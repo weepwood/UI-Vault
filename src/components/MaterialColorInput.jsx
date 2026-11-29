@@ -1,6 +1,6 @@
-import {useState} from 'react';
+import React from 'react';
 export function HexColorInput({color,disabled,onCommit,label="当前色标 HEX"}){
- const [draft,setDraft]=useState(null);
+ const [draft,setDraft]=React.useState(null);
  const value=draft??color.toUpperCase();
  const valid=/^#[0-9a-f]{6}$/i.test(value);
  function commit(){if(valid&&value.toLowerCase()!==color.toLowerCase())onCommit(value.toLowerCase());setDraft(null);}
