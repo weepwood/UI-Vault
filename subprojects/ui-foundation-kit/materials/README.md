@@ -20,3 +20,13 @@ uses the original pure workbench schema module to avoid diverging validation.
 The supported model is two optional middle stops and two shadow layers, not an
 arbitrary-length editor. Preserve both license notices. Candidate only; test
 the target host before use.
+
+## 1.2.0-rc.2: typed contracts and optional history
+
+The delivered declarations cover MaterialValues, editor callbacks, numeric
+keys and materialStyle. The optional pure material-history.js reducer supports
+begin/patch/end, cancel, undo and redo with at most 50 history entries. Use
+begin/end for a continuous interaction; host actions own when to cancel or
+commit. Pointer cancellation in the original editor ends the transaction
+at the last applied position; an explicit history cancel restores the initial
+snapshot. Do not interpret native CSS disclosure as physical spring motion.

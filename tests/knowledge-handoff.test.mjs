@@ -27,7 +27,7 @@ async function fixtureRegistry(root){
   const target=join(kit,path);await mkdir(dirname(target),{recursive:true});
   await cp(join(ROOT,REGISTRY_ROOT,path),target,{recursive:true});
  }
- for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','assets/core/demo-parameters.js']){
+ for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','src/components/material-contract.d.ts','src/components/material-history.js','src/components/material-history.d.ts','src/components/GradientStopEditor.d.ts','src/components/ShadowLayerEditor.d.ts','src/components/ContinuousDisclosure.jsx','src/components/ContinuousDisclosure.d.ts','assets/ui/continuous-disclosure.css','assets/core/demo-parameters.js']){
   const target=join(root,path);await mkdir(dirname(target),{recursive:true});await cp(join(ROOT,path),target);
  }
  execFileSync(process.execPath,[join(kit,'scripts/build-tokens.mjs')],{stdio:'pipe'});

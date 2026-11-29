@@ -51,3 +51,8 @@ test('知识交付与设计规范单独修改仍触发真实浏览器验收',()=
 });
 
  test('材质交付样式和参数契约单独变化触发构建',()=>{for(const path of ['subprojects/ui-foundation-kit/materials/material.css','src/components/material-contract.js'])assert.deepEqual(pr([path]),{...fast,build:true});});
+
+test('新资产预览、连续开合及历史状态走视觉门禁，声明走构建门禁',()=>{
+ for(const path of ['src/components/RegistryAssetPreview.jsx','src/components/ContinuousDisclosure.jsx','src/components/material-history.js'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
+ for(const path of ['src/components/ContinuousDisclosure.d.ts','src/components/GradientStopEditor.d.ts'])assert.deepEqual(pr([path]),{...fast,build:true});
+});

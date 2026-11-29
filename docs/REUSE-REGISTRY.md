@@ -143,3 +143,17 @@ node scripts/install-registry.mjs --verify dist/registry /path/to/host foundatio
 MRR 远端 integration/v1.2 实时核对 `542b6ebc4b22102839f95150e845cb8c4666e858`。新隔离夹具复制该提交 FilterBar 的三个真实文件闭包，保留原夹具其它依赖；候选仅将 rootWidth 提交延迟至下一帧并在卸载取消，未修改来源仓库。WebKit 原版1100px三次均出现 ResizeObserver 通知，390px三次无；候选两宽度共6/6零通知，12/12交互及尺寸稳定断言通过。证据 `reuse-trial/mrr-latest-filter-20261129-a`（首次验证脚本的 evaluate 返回值错误保留，修正后 `browser-results-v2.json` 为有效记录），候选 patch 与构建摘要私有留存，不自动登记或发布。仍须 MRR 来源项目正式采纳、集成及复验；grid 测量等其它路径未认证，原 V0.11 阻塞不关闭。
 
 最终 `npm run check:fast` 424/424、11 语义色、ESLint 及 `npm run react:build` 通过。新增 Registry 源码/交付样式变更纳入构建风险，渐变文件纳入视觉风险。未运行完整静态站点构建/check-dist 或四浏览器正式门禁；不推送、合并、发布。所有新私有证据仅本地，既有索引/历史锁不变。
+
+## 核心资产工程化第三批（2026-11-29）
+
+基线 cebdea0。Foundation 研发候选 1.2.0-rc.2，公共 Registry 15 项，主站 0.10.0 与 V0.11 冻结不变。材质新增可选纯 reducer 历史、最多50项、begin/patch/end/cancel/undo/redo、21 字段 TS 契约、各组件声明；宿主拥有状态与事务边界，原色标 pointercancel 按最后应用位置结束，显式 cancel 才回到初始值。独立连续开合 React 模块 `foundation-react-continuous-disclosure` 使用 Designed to Scale 研究的独立 Grid 配方（340ms/220ms/300ms），保持 DOM、inert 和 aria-hidden、焦点保护及减少动态效果，不声称物理速度继承。仅 React/Token，未新增动画依赖；弹簧、手势、动态页签与拖拽重排未正式交付。
+
+现有 Registry 浏览器直接增加四类源码交互预览（HEX、渐变、阴影、连续开合），模块切换重置预览、局部主题、参数/撤销重做/禁用/内容数量，保留依赖链、复制命令、组合计划。预览执行内置源码而非下载 JSON；局部主题按现有 Foundation 语义色映射，不改变全站。其他模块仍显示交付信息，不冒充通用属性编辑器。
+
+实际证据均在私有 reuse-trial，不覆盖历史：
+- registry-third-20261129-c：安装25/25，从实际文件构建，1100浅/390深，色标50→65拖拽合并一次撤销/重做、阴影撤销、模块切换、原生 Grid 中途反向、关闭 inert/aria-hidden 且无法聚焦、减少动画、内容自然尺寸及0横溢。rc.1→rc.2 使用真实历史 Registry 安装及隔离更新候选，原安装保留；同 requested 集合。初试可访问性断言失败后加入 aria-hidden；主站减少动画规则为0.01ms，按实际有效时长核查，不要求覆盖全局安全规则。
+- registry-third-site-20261129-a：实际完整 dist UI-Vault 打开 Foundation 源码/Registry；1440浅、390深局部预览，真实参数、撤销、剪贴板命令、切换及0 Registry 横溢，截图和摘要保留。未替代正式视觉基线。
+- effect-material-registry-20261129-a：真实 background-effects 固定 556221f，锁字节一致的现有依赖隔离副本，21/21 安装，真实 TS/Vite，Veil Rays 预览框 CSS 材质（不是 shader、源码导出或全站主题）。明暗两主题下拖拽50→65、撤销/重做、方向键66且不会切换宿主效果、真实阴影换序/撤销、画布挂载无异常。宿主未修改，未测全部 GPU 效果及正式发布。
+- registry-third-frameworks-20261129：固定锁 npm ci --offline 115 包，React/Radix 和 Vue/Reka 分别16/16实际安装构建。Chromium 1100浅/390深四场景：输入与开关、键盘页签、Dialog/Popover Escape 焦点恢复、禁用项/受控选择、边缘定位及真实背景色。初次即时定位读数失败，等待正常定位后实际边界通过；未保证首帧无偏移。Element Plus 沿用上批原私有夹具证据，本轮未再运行 MRR；没有声称统一了三个库的所有 API 或实际业务宿主。
+
+使用现有版本指纹、构建和验证机制；新 CSS 纳入缓存检查、新预览/历史/开合纳入视觉风险。完整字体构建使用隔离 Python venv、锁定 fontTools 4.60.2 和缓存上游字体，不降低 TLS；完整静态构建、check-dist 实际通过，1128 个知识发布文件、531 公共资产、9份字体2.25MiB。未执行正式四浏览器发布门禁；Firefox 和 MRR 来源阻塞不关闭。所有新增试验仅本地，不推送、不合并、不发布。

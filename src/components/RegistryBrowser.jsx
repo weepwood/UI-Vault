@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {resolveAsset} from '../../assets/core/render.js';
 import {readRegistryIndex,registryDependencyList,registryCommands} from '../../assets/core/registry-browser.js';
 
+import {RegistryAssetPreview} from './RegistryAssetPreview.jsx';
 import {REGISTRY_PROFILES} from '../../assets/core/registry-profiles.js';
 
 const groups=[['base','基础 Token / CSS'],['react','React 源码'],['vue','Vue 源码']];
@@ -35,6 +36,7 @@ export function RegistryBrowser({onCopyText}){
         {groups.map(([key,label])=><optgroup key={key} label={label}>{index.items.filter(item=>item.framework===key).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>)}
       </select></label>
       <div className="registry-module-info"><code>{selected.id}</code><a href={resolveAsset('registry/'+selected.path)} download={selected.id+'.json'}>下载模块 JSON</a></div></>}
+      {!profile&&<RegistryAssetPreview key={selected.id} id={selected.id}/>}
       {profile&&<div className="registry-module-info"><span>{profile.purpose}</span><a href={resolveAsset('registry/profiles.json')} download="profiles.json">组合计划 JSON</a></div>}
       <div className="registry-dependencies"><strong>安装模块依赖链 · {modules.length} 项</strong><ol>{modules.map(item=><li key={item.id}><span>{item.title}</span><small>{item.fileCount} 个登记文件{item.runtime.length?' · '+item.runtime.map(([name,range])=>name+' '+range).join(' / '):''}</small></li>)}</ol></div>
       <p>在可信 UI-Vault 仓库根目录完成构建后执行；将 ./my-project 替换为已存在的目标父目录。CLI 会创建 ui-foundation 子目录，不安装框架依赖，也不覆盖已有文件。</p>

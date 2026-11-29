@@ -78,7 +78,7 @@ assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'React 组件�
 const core=await readFile(join(out,'assets/core/workbench.js'),'utf8');
 assert.match(core,new RegExp('from [\\\x27"][.]/icons[.]js[?]v='+jsFingerprint),'子模块没有使用同一版本标记');
 const versionedCSS=await readFile(join(out,`assets/styles.${cssFingerprint}.css`),'utf8');
-for(const componentPath of ['./fonts/975-yuan.css','./ui/controls.css','./ui/dropdown.css','./ui/project-row.css','./ui/dialog.css','./ui/preview-toolbar.css','./ui/directory-controls.css']){
+for(const componentPath of ['./fonts/975-yuan.css','./ui/controls.css','./ui/dropdown.css','./ui/project-row.css','./ui/dialog.css','./ui/preview-toolbar.css','./ui/directory-controls.css','./ui/continuous-disclosure.css']){
   assert.ok(versionedCSS.includes('@import url("'+componentPath+'?v='+cssFingerprint+'")'),'主站 CSS 依赖版本不一致：'+componentPath);
   assert.ok((await stat(resolve(out,'assets',componentPath))).isFile(),'缺少 CSS 依赖：'+componentPath);
 }

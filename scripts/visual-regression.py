@@ -2876,7 +2876,7 @@ def verify_registry_browser(browser, origin):
             page.get_by_text("无法读取 Registry。",exact=False).wait_for()
             page.get_by_role("button",name="重试",exact=True).click()
             select=page.get_by_role("combobox",name="选择 Registry 模块")
-            expect(select.locator("option")).to_have_count(11)
+            expect(select.locator("option")).to_have_count(15)
             select.select_option("foundation-vue-primitives")
             expect(page.locator(".registry-dependencies li")).to_have_count(4)
             assert "reka-ui 2.10.1" in page.locator(".registry-dependencies").inner_text()
