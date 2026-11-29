@@ -22,10 +22,13 @@ const {items}=await inspectCatalog(),index=await buildKnowledgeIndex(ROOT,items)
 // Build the registry from sources in each fixture; never consume another test's
 // generated dist directory, or depend on test order/runner platform.
 async function fixtureRegistry(root){
- const kit=join(root,'foundation-source');
- for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','scripts/build-tokens.mjs','adapters/react','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
+ const kit=join(root,REGISTRY_ROOT);
+ for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','materials','scripts/build-tokens.mjs','adapters/react','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
   const target=join(kit,path);await mkdir(dirname(target),{recursive:true});
   await cp(join(ROOT,REGISTRY_ROOT,path),target,{recursive:true});
+ }
+ for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','assets/core/demo-parameters.js']){
+  const target=join(root,path);await mkdir(dirname(target),{recursive:true});await cp(join(ROOT,path),target);
  }
  execFileSync(process.execPath,[join(kit,'scripts/build-tokens.mjs')],{stdio:'pipe'});
  await writeRegistry(kit,join(root,'registry'));

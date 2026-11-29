@@ -1,6 +1,8 @@
 import {readFile,lstat,realpath,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
+const materialShared=['materials/material.css','materials/README.md'];
+const materialContract=['src/components/material-contract.js','assets/core/demo-parameters.js'];
 const entries=[
   {id:'foundation-tokens',title:'UI Foundation Design Tokens',kind:'tokens',dependencies:[],files:['tokens/foundation.json','tokens/themes.json','dist/theme.css','dist/tokens.json','dist/tokens.ts','dist/tokens.rs','LICENSE']},
   {id:'foundation-base',title:'UI Foundation 基础 CSS',kind:'css',dependencies:['foundation-tokens'],files:['styles/base.css']},
@@ -12,24 +14,31 @@ const entries=[
   {id:'foundation-vue-input',title:'Vue Input 源码适配器',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiInput.vue']},
   {id:'foundation-vue-switch',title:'Vue Switch 源码适配器',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiSwitch.vue']},
   {id:'foundation-react-primitives',title:'React Tabs / Dialog / Select / Popover',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20','radix-ui':'1.4.3'},dependencies:['foundation-components'],files:['adapters/react/UiPrimitives.jsx','adapters/react/PRIMITIVES.md']},
-  {id:'foundation-vue-primitives',title:'Vue Tabs / Dialog / Select / Popover',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4','reka-ui':'2.10.1'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiPrimitives.js','adapters/vue/PRIMITIVES.md']}
+  {id:'foundation-vue-primitives',title:'Vue Tabs / Dialog / Select / Popover',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4','reka-ui':'2.10.1'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiPrimitives.js','adapters/vue/PRIMITIVES.md']},
+  {id:'foundation-react-hex-color',title:'React HEX 颜色输入',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-tokens'],files:materialShared,publicFiles:['src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','LICENSE']},
+  {id:'foundation-react-gradient-editor',title:'React 渐变色标编辑器',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-react-hex-color'],files:[],publicFiles:['src/components/GradientStopEditor.jsx',...materialContract]},
+  {id:'foundation-react-shadow-editor',title:'React 双层阴影编辑器',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-react-hex-color'],files:[],publicFiles:['src/components/ShadowLayerEditor.jsx',...materialContract]}
 ];
 export const REGISTRY_FORMAT='ui-vault-foundation-registry';
 export const REGISTRY_ROOT='subprojects/ui-foundation-kit';
 const hash=content=>createHash('sha256').update(content).digest('hex');
 export async function buildRegistry(root){
   const base=await realpath(root);
-  async function read(path){
-    const file=resolve(base,path);
-    if(!file.startsWith(base+sep)||!(await lstat(file)).isFile()||!(await realpath(file)).startsWith(base+sep))throw Error('不安全的 Registry 文件：'+path);
+  async function read(path,sourceRoot=base,destination=path){
+    const file=resolve(sourceRoot,path);
+    if(!file.startsWith(sourceRoot+sep)||!(await lstat(file)).isFile()||(await realpath(file))!==file)throw Error('不安全的 Registry 文件：'+path);
     const content=await readFile(file,'utf8');
-    return {path,sha256:hash(content),content};
+    return {path:destination,sha256:hash(content),content};
   }
+  // Only explicit public source paths above are eligible; never enumerate private data.
+  const publicRoot=await realpath(resolve(base,'../..'));
+  if(resolve(publicRoot,REGISTRY_ROOT)!==base)throw Error('Registry 必须使用完整 UI-Vault 源码树');
+
   const version=JSON.parse((await read('package.json')).content).version;
   if(!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version))throw Error('Foundation 版本无效');
   const items=[];
   for(const entry of entries){
-    const files=await Promise.all(entry.files.map(read));
+    const files=await Promise.all([...entry.files.map(path=>read(path)),...(entry.publicFiles||[]).map(path=>read(path,publicRoot,path==='LICENSE'?'materials/LICENSE':path))]);
     items.push({format:REGISTRY_FORMAT,protocolVersion:1,id:entry.id,title:entry.title,kind:entry.kind,version,license:'MIT',
       dependencies:[...entry.dependencies],files,delivery:'vendored-snapshot',
       ...(entry.framework?{framework:entry.framework,runtime:entry.runtime}:{}),

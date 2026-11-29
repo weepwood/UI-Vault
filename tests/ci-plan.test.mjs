@@ -28,7 +28,7 @@ test('main push 和定期刷新仅构建部署，手动 quick 可额外验证',(
 });
 
 test('主站共享 CSS、目录和参数控件变更触发 Chromium 验收',()=>{
-  for(const path of ['assets/styles.css','assets/ui/controls.css','assets/ui/dialog.css','src/components/ProjectList.jsx','src/components/VirtualProjectList.jsx','src/components/DemoParameterPanel.jsx','src/components/MaterialActions.jsx','src/components/BezierEditor.jsx','assets/core/demo-parameters.js'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
+  for(const path of ['assets/styles.css','assets/ui/controls.css','assets/ui/dialog.css','src/components/ProjectList.jsx','src/components/VirtualProjectList.jsx','src/components/DemoParameterPanel.jsx','src/components/MaterialActions.jsx','src/components/GradientStopEditor.jsx','src/components/BezierEditor.jsx','assets/core/demo-parameters.js'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
 });
 
 test('发布浏览器审计代码变更触发完整验收',()=>{
@@ -49,3 +49,5 @@ test('知识交付与设计规范单独修改仍触发真实浏览器验收',()=
  for(const path of ['src/components/DesignPlan.jsx','src/components/DesignPlanPreview.jsx','src/components/DesignRegistryDelivery.jsx','src/components/DesignMaterialDelivery.jsx','assets/core/design-material.js','assets/core/design-registry-delivery.js','assets/core/design-plan.js','assets/core/design-plan-style.js','assets/core/knowledge-composition.js','assets/core/knowledge-record.js','assets/core/knowledge-search.js','assets/core/knowledge-template.js'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
  assert.deepEqual(pr(['assets/core/knowledge-experimental.js','docs/KNOWLEDGE-INDEX.md']),fast);
 });
+
+ test('材质交付样式和参数契约单独变化触发构建',()=>{for(const path of ['subprojects/ui-foundation-kit/materials/material.css','src/components/material-contract.js'])assert.deepEqual(pr([path]),{...fast,build:true});});

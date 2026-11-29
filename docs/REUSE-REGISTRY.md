@@ -118,3 +118,28 @@ node scripts/install-registry.mjs --host-check /trusted/new /path/to/host founda
 ### 未关闭的来源及交付问题
 
 只读核查本地已取得的 MRR origin/integration/v1.2 542b6ebc：筛选栏仍直接使用 useElementSize 的 rootWidth；历史隔离 rAF 修复未成为已验证的新来源版本。继续保持 V0.11 该缺陷与 Firefox 环境门禁，不改动 MRR 或 FrameSlice。日期/时间、弹窗、分页已有交付零冲突不等于本轮新真实宿主验证；继续优先复用现有依赖并独立取证。
+
+## 核心资产工程化第二批（2026-11-29）
+
+### 材质单项交付
+
+Foundation 研发候选版本 `1.2.0-rc.1`（主站仍为 0.10.0，不代表 V0.11 发布）。Registry 由 11 增至 14 项，新增 `foundation-react-hex-color`、`foundation-react-gradient-editor`、`foundation-react-shadow-editor`。渐变从原 MaterialActions 分离并由原入口重导出，复用真实组件；颜色提供 TS 声明，渐变/阴影共享仅 21 个材质字段的受控参数契约（沿用原纯参数模块而非复制校验算法）及 `.ui-material-editor` 作用域样式。三个单项安装均保留 Foundation 与 UI-Vault 原 MIT 许可，不引入 Radix；公共 Registry 只读取明确白名单内的公开源码，拒绝符号链接，完整源码树构建。交付说明：`subprojects/ui-foundation-kit/materials/README.md`。
+
+实际安装命令（从完整源码树构建 Registry，宿主父目录须已存在；已有安装不覆盖）：
+
+```sh
+node scripts/install-registry.mjs --plan dist/registry /path/to/host foundation-react-gradient-editor foundation-react-shadow-editor
+node scripts/install-registry.mjs --host-check dist/registry /path/to/host foundation-react-gradient-editor foundation-react-shadow-editor
+node scripts/install-registry.mjs dist/registry /path/to/host foundation-react-gradient-editor foundation-react-shadow-editor
+node scripts/install-registry.mjs --verify dist/registry /path/to/host foundation-react-gradient-editor foundation-react-shadow-editor
+```
+
+实际组合安装 16/16 文件摘要一致；从安装目录 bundle、经典 JSX、Chromium 浅色1100px及深色390px色标/角度/颜色、阴影换序/数值/关闭恢复、禁用均通过，0横溢、0 pageerror。单项安装及双 JSX 编译自动化覆盖；历史知识交付夹具补齐公开文件，不放宽原校验。私有运行证据：`reuse-trial/material-registry-20261129-final`。新增 HEX 在真实 background-effects 固定提交 `556221f4065893e186311939e663a380abc0cff8` 隔离副本内使用实际 Registry 安装（12/12 文件）、宿主 React 19.2.6、无额外依赖；锁一致的现有依赖隔离复制、TSC/Vite 构建、Veil Rays 实际编辑器明暗两主题、非法 HEX/提交/取消/原生颜色双向同步/真实画布及无异常均通过，证据 `reuse-trial/effect-hex-registry-20261129-a`。原宿主并行修改不动，未做全部效果 GPU 与发布认证。结合上一批 Book3D 原源码移植，HEX 已有两真实宿主证据，但不是全部资产 L4；渐变/阴影尚缺真实业务宿主及拖拽/全状态验收。
+
+### 私有资产复验与来源缺陷
+
+`recheck-delivery-overlays.mjs` 使用原已封存 bundle、来源锁及实际字节重新核验，不改历史索引。TODO 日期/时间（Radix Popover）及 MRR Dialog（Element Plus）在 390px viewport、240px 容器双主题，窄屏横向定位、Escape 关闭及焦点恢复、实际门户内容背景色分别通过；日期非法拒绝及提交、时间选取及非法值不提交、MRR 游标越界拒绝及可达页跳转通过，8/8、0 pageerror，证据 `reuse-trial/delivery-overlay-20261129-b`。未发现适配日期/时间的另一真实 React 业务场景，不强行增加无关功能；此次为隔离夹具复验，未完成日期/时间真实跨宿主或新增 Reka 验收。FrameSlice 总量分页保留零基页码及真实 total/pages 契约，既有 inftab-mirror 固定宿主证据 12/12/2 与双主题未重新运行，不将 MRR 的 maxReachablePage 当作真实总页数。
+
+MRR 远端 integration/v1.2 实时核对 `542b6ebc4b22102839f95150e845cb8c4666e858`。新隔离夹具复制该提交 FilterBar 的三个真实文件闭包，保留原夹具其它依赖；候选仅将 rootWidth 提交延迟至下一帧并在卸载取消，未修改来源仓库。WebKit 原版1100px三次均出现 ResizeObserver 通知，390px三次无；候选两宽度共6/6零通知，12/12交互及尺寸稳定断言通过。证据 `reuse-trial/mrr-latest-filter-20261129-a`（首次验证脚本的 evaluate 返回值错误保留，修正后 `browser-results-v2.json` 为有效记录），候选 patch 与构建摘要私有留存，不自动登记或发布。仍须 MRR 来源项目正式采纳、集成及复验；grid 测量等其它路径未认证，原 V0.11 阻塞不关闭。
+
+最终 `npm run check:fast` 424/424、11 语义色、ESLint 及 `npm run react:build` 通过。新增 Registry 源码/交付样式变更纳入构建风险，渐变文件纳入视觉风险。未运行完整静态站点构建/check-dist 或四浏览器正式门禁；不推送、合并、发布。所有新私有证据仅本地，既有索引/历史锁不变。
