@@ -29,3 +29,28 @@ test('实际 CLI 从本地 Registry 安装依赖并生成锁文件，拒绝不�
   await assert.rejects(readLocalRegistry(source),/路径/);
  }finally{await rm(temp,{recursive:true,force:true});}
 });
+
+test('实际 CLI 版本预检、隔离候选、冲突退出 2 与宿主核查',async()=>{
+ const temp=await mkdtemp(join(tmpdir(),'ui-vault-update-cli-')),source=join(temp,'registry'),next=join(temp,'next'),host=join(temp,'host');
+ const cli='scripts/install-registry.mjs',ids=['foundation-react-input'];
+ try{
+  await mkdir(host);await writeFile(join(host,'package.json'),JSON.stringify({dependencies:{react:'^19.0.0'}}));
+  await mkdir(join(host,'node_modules/react'),{recursive:true});
+  await writeFile(join(host,'node_modules/react/package.json'),JSON.stringify({name:'react',version:'19.3.1'}));
+  execFileSync(process.execPath,[join(resolve(REGISTRY_ROOT),'scripts/build-tokens.mjs')]);
+  await writeRegistry(resolve(REGISTRY_ROOT),source);await writeRegistry(resolve(REGISTRY_ROOT),next);
+  execFileSync(process.execPath,[cli,source,host,...ids]);
+  const call=(...args)=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8'});
+  let run=call('--host-check',next,host,...ids);
+  assert.equal(run.status,0,run.stderr);assert.equal(JSON.parse(run.stdout).readyForReview,true);
+  run=call('--preflight-update',source,next,host,...ids);
+  assert.equal(run.status,0,run.stderr);assert.equal(JSON.parse(run.stdout).readyForReview,true);
+  run=call('--prepare-update',source,next,host,'candidate',...ids);
+  assert.equal(run.status,0,run.stderr);assert.equal(JSON.parse(run.stdout).sourcePreserved,true);
+  const original=join(host,'ui-foundation/LICENSE');await writeFile(original,'local customization');
+  run=call('--preflight-update',source,next,host,...ids);
+  assert.equal(run.status,2);assert.equal(JSON.parse(run.stdout).readyForReview,false);
+  run=call('--prepare-update',source,next,host,'conflict',...ids);
+  assert.equal(run.status,1);assert.equal(await readFile(original,'utf8'),'local customization');
+ }finally{await rm(temp,{recursive:true,force:true});}
+});

@@ -4,8 +4,9 @@ import {readFile,realpath,lstat} from 'node:fs/promises';
 import {resolve,join,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {inspectRegistryHost} from './lib/registry-host.mjs';
 import {isDeepStrictEqual} from 'node:util';
-import {installRegistrySnapshot,planRegistryInstall,verifyRegistrySnapshot} from './lib/registry-install.mjs';
+import {installRegistrySnapshot,planRegistryInstall,verifyRegistrySnapshot,preflightRegistryUpdate,prepareRegistryUpdate} from './lib/registry-install.mjs';
 export async function readLocalRegistry(directory){
  const root=await realpath(directory);
  async function read(path){
@@ -28,10 +29,22 @@ export async function readLocalRegistry(directory){
  return {index,items};
 }
 async function main(){
- const args=process.argv.slice(2),mode=['--plan','--verify'].includes(args[0])?args.shift():'install';
+ const args=process.argv.slice(2);
+ if(['--preflight-update','--prepare-update'].includes(args[0])){
+  const mode=args.shift(),previous=args.shift(),next=args.shift(),parent=args.shift();
+  const name=mode==='--prepare-update'?args.shift():undefined;
+  if(!previous||!next||!parent||!args.length||(mode==='--prepare-update'&&!name))throw Error('用法：--preflight-update <old-registry> <new-registry> <host> <ids...> 或 --prepare-update <old-registry> <new-registry> <host> <candidate-name> <ids...>');
+  const oldRegistry=await readLocalRegistry(previous),newRegistry=await readLocalRegistry(next);
+  const result=mode==='--prepare-update'?await prepareRegistryUpdate(oldRegistry,newRegistry,args,parent,name):await preflightRegistryUpdate(oldRegistry,newRegistry,args,parent);
+  console.log(JSON.stringify(result,null,2));
+  if(mode==='--preflight-update'&&!result.readyForReview)process.exitCode=2;
+  return;
+ }
+ const mode=['--plan','--verify','--host-check'].includes(args[0])?args.shift():'install';
  const [directory,parent,...ids]=args;
- if(!directory||!parent||!ids.length)throw Error('用法：node scripts/install-registry.mjs [--plan|--verify] dist/registry /path/to/project foundation-react-input ...');
+ if(!directory||!parent||!ids.length)throw Error('用法：node scripts/install-registry.mjs [--plan|--verify|--host-check] dist/registry /path/to/project foundation-react-input ...');
  const registry=await readLocalRegistry(directory);
+ if(mode==='--host-check'){const report=await inspectRegistryHost(registry,ids,parent);console.log(JSON.stringify(report,null,2));if(!report.readyForReview)process.exitCode=2;return;}
  if(mode==='--verify'){const result=await verifyRegistrySnapshot(registry,ids,parent);console.log(JSON.stringify(result,null,2));if(!result.verified)process.exitCode=1;return;}
  if(mode==='--plan'){const plan=planRegistryInstall(registry,ids);console.log(JSON.stringify({...plan,target:resolve(parent,'ui-foundation'),files:plan.files.map(({path,sha256})=>({path,sha256}))},null,2));return;}
  const result=await installRegistrySnapshot(registry,ids,parent);

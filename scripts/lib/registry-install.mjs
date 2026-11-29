@@ -1,4 +1,4 @@
-import {mkdir,writeFile,rm,realpath,lstat,readFile} from 'node:fs/promises';
+import {mkdir,writeFile,rm,realpath,lstat,readFile,readdir} from 'node:fs/promises';
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
@@ -27,7 +27,7 @@ export function planRegistryInstall(registry,requested){
       files.set(key,file);
     }
     for(const [name,range] of Object.entries(item.runtime||{})){
-      if(typeof range!=='string'||!range.trim()||!/^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(name))throw Error('运行时依赖无效：'+id);
+      if(typeof range!=='string'||!range.trim()||!/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name))throw Error('运行时依赖无效：'+id);
       if(runtime.has(name)&&runtime.get(name)!==range)throw Error('运行时版本冲突：'+name);
       runtime.set(name,range);
     }
@@ -99,4 +99,50 @@ export async function installRegistrySnapshot(registry,requested,parent,name='ui
     await writeFile(resolve(target,'REGISTRY-LOCK.json'),JSON.stringify(registryLock(plan,requested),null,2)+'\n',{flag:'wx'});
   }catch(error){await rm(target,{recursive:true,force:true});throw error;}
   return {target,modules:plan.modules,runtime:plan.runtime,files:files.map(({path,sha256})=>({path,sha256}))};
+}
+
+// Public Registry migration deliberately uses two trusted snapshots, never the
+// installed lock as a source of truth. An isolated candidate is not an in-place update.
+export async function preflightRegistryUpdate(previous,next,requested,parent){
+  const before=planRegistryInstall(previous,requested),after=planRegistryInstall(next,requested);
+  const verification=await verifyRegistrySnapshot(previous,requested,parent);
+  const oldFiles=new Map(before.files.map(f=>[f.path,f.sha256]));
+  const newFiles=new Map(after.files.map(f=>[f.path,f.sha256]));
+  const changes=[...new Set([...oldFiles.keys(),...newFiles.keys()])].sort().map(path=>{
+    const from=oldFiles.get(path)??null,to=newFiles.get(path)??null;
+    return {path,before:from,after:to,status:from===to?'unchanged':from===null?'added':to===null?'removed':'changed'};
+  });
+  const runtimeChanges=[...new Set([...Object.keys(before.runtime),...Object.keys(after.runtime)])].sort()
+    .filter(name=>before.runtime[name]!==after.runtime[name])
+    .map(name=>({package:name,before:before.runtime[name]??null,after:after.runtime[name]??null}));
+  const unexpected=[];
+  const allowed=new Set(['REGISTRY-LOCK.json',...oldFiles.keys()]);
+  const directories=new Set();
+  for(const path of allowed){const parts=path.split('/');for(let i=1;i<parts.length;i++)directories.add(parts.slice(0,i).join('/'));}
+  // Do not descend unknown directories or symlinks. Missing or unsafe root was
+  // already reported by verification; avoid following an unsafe root here.
+  if(verification.verified){
+    async function walk(dir,prefix=''){
+      for(const entry of await readdir(dir,{withFileTypes:true})){
+        const path=prefix+entry.name;
+        if(directories.has(path)&&entry.isDirectory()&&!entry.isSymbolicLink())await walk(resolve(dir,entry.name),path+'/');
+        else if(!allowed.has(path))unexpected.push(path);
+      }
+    }
+    await walk(verification.target);
+  }
+  unexpected.sort();
+  return {from:before.registryVersion,to:after.registryVersion,changes,runtimeChanges,issues:verification.issues,unexpected,readyForReview:verification.verified&&unexpected.length===0,writePerformed:false};
+}
+export async function prepareRegistryUpdate(previous,next,requested,parent,name){
+  if(typeof name!=='string'||!/^[a-zA-Z0-9_-]+$/.test(name)||!safePath(name)||name.toLowerCase()==='ui-foundation')throw Error('候选目录名不合法');
+  const plan=await preflightRegistryUpdate(previous,next,requested,parent);
+  if(!plan.readyForReview)throw Error('旧安装存在冲突，拒绝生成候选');
+  const root=await realpath(parent);
+  if((await readdir(root)).some(entry=>entry.toLowerCase()===name.toLowerCase()))throw Error('候选目录已存在或大小写冲突');
+  const candidate=await installRegistrySnapshot(next,requested,parent,name);
+  const verified=await verifyRegistrySnapshot(next,requested,parent,name);
+  const preserved=await preflightRegistryUpdate(previous,next,requested,parent);
+  if(!verified.verified||!preserved.readyForReview)throw Error('候选或原安装复验失败；保留候选供诊断，不切换宿主');
+  return {plan,candidate,verified:true,sourcePreserved:true,notice:'独立候选；未切换宿主、未安装依赖。'};
 }

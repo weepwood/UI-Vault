@@ -84,3 +84,19 @@ node scripts/install-registry.mjs --verify dist/registry /path/to/project founda
 参考 [Grafana Dashboard links](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/manage-dashboard-links/)，优先将现有专用页面、权限和查询能力连接起来，而非建立重复监控。使用真实容器宽度安排3/2/1列入口；区域跳转移动键盘焦点。来源和事件筛选只统计已加载数据，首次失败、空态、刷新失败保留旧结果应有独立表达。
 
 历史事务的前后值与流程状态必须区分：没有关系证据的流程事件不画成实际状态变化；候选、历史观察和实时状态不能混用。少量固定证据优先语义化对比和成熟时间线；需要编辑节点和边时才评估 Vue Flow，复杂已确认只读关系再评估 ECharts graph。合成浏览器案例已验证规则直达、失败重试、前后值、来源筛选、焦点和专用页导航（Chromium/WebKit）；不分发业务源码或数据，不把页面跳转视作因果分析。
+
+## 公共 Registry 安全升级预检（2026-11-29，研发分支）
+
+复用既有可信 Registry 与锁协议，不新增后台服务。旧、新 Registry 均由用户显式指定且必须可信；同一组 requested ID 在两版分别解析依赖闭包。新增命令：
+
+```sh
+node scripts/install-registry.mjs --preflight-update /trusted/old /trusted/new /path/to/host foundation-react-input
+node scripts/install-registry.mjs --prepare-update /trusted/old /trusted/new /path/to/host ui-foundation-candidate foundation-react-input
+node scripts/install-registry.mjs --host-check /trusted/new /path/to/host foundation-react-input
+```
+
+预检输出新增/删除/变化/不变的文件摘要、运行时声明变化、旧锁与文件实际冲突及额外路径；冲突退出 2。候选仅排他创建宿主父目录中的独立新目录，原 ui-foundation 不变，分别复验旧安装和新候选，不自动切换引用、安装依赖、三方合并或写入业务文件。反向指定可信版本可生成回退候选。失败复验保留候选供人工诊断。必须在静止且可信的单用户工作区运行，不声称抵御并发文件替换；同一 requested 集合，不支持自动模块改名或迁移。
+
+宿主检查仅读 package.json 与本地直接 node_modules 包元数据；明确区分 compatible/incompatible/missing/undeclared/unknown。只支持 Foundation 当前使用的精确稳定版本及简单双边范围，不自行实现完整 semver、peer 依赖求解或 workspace 解析，不跟随包目录符号链接。宿主声明值仅供人工复核，实际安装满足要求不代表应用可编译运行。检查不通过退出 2；文件错误退出 1。
+
+本轮真实只读检查 TODO、Book3D-Studio、background-effects 的 foundation-react-primitives，React 实装分别为 19.3.1、19.0.0、19.2.6，均满足要求，但均未安装或声明独立 radix-ui 1.4.3；不能将已有的单独 Radix 包视为聚合包已存在。后续按宿主实际依赖选择适配，而非强行新增一套依赖。三个宿主未改动。

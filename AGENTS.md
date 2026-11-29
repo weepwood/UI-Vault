@@ -460,3 +460,9 @@ V0.10收口复核：PR #146 的 b23dfc3 首轮修复后正式远端45661183471�
 
 - PR #148 隔离分支，实测原站进度面板为 CSS Grid 0fr/1fr（340ms），透明度 220ms、箭头 300ms；更新独立演示默认 Grid，弹簧保留增强对照；复刻真实浅色实体控件，不影响主站。原始记录仅本地保存；规范见 docs/DESIGNED-TO-SCALE-STUDY.md。
 - 独立构建与 UI-Vault sandbox Chromium 专项：`python scripts/visual-designed-to-scale.py --browser chromium`。Firefox/WebKit 缺锁定浏览器运行时，不计通过；不改全局系统安全设置。未将独立配方推广为 Foundation 公共引擎，不擅自合并或正式发布。
+
+### 2026-11-29 公共 Registry 安全交付专项
+
+- 独立研发工作区基于远端 main f1d14fb（#147、#148 已合并）；保留原 unified 的设计词汇修改及冻结候选。不改版本、私有快照或原宿主，不推送、合并、发布。
+- 公共 Registry 新增可信双版本预检、隔离候选与只读宿主依赖证据，沿用原锁/安装器；拒绝篡改、本地改动、额外路径、候选覆盖、Windows 保留名称及大小写冲突。支持反向候选但不自动切换。宿主检查不是完整 semver/peer 求解；三真实 React 宿主均缺聚合 radix-ui 包，后续按原依赖适配。
+- 验证：快速门禁 417 项通过（之后小幅加固依赖名路径与真实反向候选测试，针对性 9 项及 Lint 通过），私有 Registry 只读 verify 3/25/59。此批未新增私有组件、未运行实际宿主 UI 或四浏览器发布验收；V0.11 阻塞不变。详细命令及边界见 docs/REUSE-REGISTRY.md。
