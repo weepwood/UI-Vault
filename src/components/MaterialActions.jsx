@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import React from 'react';
 import {HexColorInput} from './MaterialColorInput.jsx';
 export {ShadowActions} from './ShadowLayerEditor.jsx';
 const CURVES=Object.freeze([
@@ -9,8 +9,8 @@ const CURVES=Object.freeze([
   {label:'柔和',points:[20,80,20,100]}
 ]);
 export function GradientStopEditor({values,disabled,onPatch,onStart,onMove,onEnd,onEditStart,onEditEnd,numberProps}){
-  const ref=useRef(null),active=useRef(null);
-  const [selected,setSelected]=useState('surface');
+  const ref=React.useRef(null),active=React.useRef(null);
+  const [selected,setSelected]=React.useState('surface');
   const middle=[{key:'gradientMidPosition',label:'第一中色标',color:values.gradientMidColor,position:values.gradientMidPosition,enabled:values.gradientMid},{key:'gradientMid2Position',label:'第二中色标',color:values.gradientMid2Color,position:values.gradientMid2Position,enabled:values.gradientMid2}].filter(s=>s.enabled);
   const stops=[{key:'surface',label:'起始色标',color:values.surface,position:0},...middle.map(stop=>({...stop,key:stop.key==='gradientMidPosition'?'gradientMidColor':'gradientMid2Color'})),{key:'gradientEnd',label:'结束色标',color:values.gradientEnd,position:100}];
   const chosen=stops.find(stop=>stop.key===selected)||stops[0];

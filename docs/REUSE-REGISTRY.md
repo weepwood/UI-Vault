@@ -100,3 +100,21 @@ node scripts/install-registry.mjs --host-check /trusted/new /path/to/host founda
 宿主检查仅读 package.json 与本地直接 node_modules 包元数据；明确区分 compatible/incompatible/missing/undeclared/unknown。只支持 Foundation 当前使用的精确稳定版本及简单双边范围，不自行实现完整 semver、peer 依赖求解或 workspace 解析，不跟随包目录符号链接。宿主声明值仅供人工复核，实际安装满足要求不代表应用可编译运行。检查不通过退出 2；文件错误退出 1。
 
 本轮真实只读检查 TODO、Book3D-Studio、background-effects 的 foundation-react-primitives，React 实装分别为 19.3.1、19.0.0、19.2.6，均满足要求，但均未安装或声明独立 radix-ui 1.4.3；不能将已有的单独 Radix 包视为聚合包已存在。后续按宿主实际依赖选择适配，而非强行新增一套依赖。三个宿主未改动。
+
+## 核心控件实际宿主与独立材质闭包（2026-11-29）
+
+本轮不新增 Registry 管理模块，也不自动晋升资产。9 个既有私有交付候选（SmartSelect、SearchField、NumberControl、DatePicker、TimeControl、Segmented、MRR 分页/弹窗、FrameSlice 分页）分别使用可信历史预检，全部零冲突；未覆盖旧交付目录。MRR 游标与 FrameSlice 真实总量分页的语义仍严格分离。
+
+### Book3D 实际检查器复用
+
+`scripts/verify-book-inspector-host.mjs` 从固定宿主 Git 提交导出白名单源码，核对 TODO NumberControl 锁和文件摘要，原样复制闭包；保留宿主页数草稿、提交/取消及范围约束，并复用 UI-Vault 原 HexColorInput。首次严格离线 npm ci 因镜像源 tarball 未缓存失败；显式使用现有安装的隔离 APFS 副本，核对宿主锁字节一致及 npm ls --depth=0，再运行真实 TypeScript/Vite 构建，不称为重新恢复完整锁环境。首次颜色控件挂载失败，浏览器明确报告 React is not defined；在原组件显式绑定 React 后，经典和自动 JSX runtime 独立编译/渲染测试通过。修复提交 39c76e6 的实际 Book3D 隔离复验通过：12→13 步进、17 确认、22 取消、999 限制为 40；HEX 非法拒绝、确认 #123456、真实 viewport 背景色同步、取消草稿、画布可见、无 pageerror。采用宿主实际 React 19.0.0、Lucide 与原 Radix Select，不引入聚合 radix-ui。未修改宿主原工作区；单一宿主、未做双主题/全业务认证。新证据保存在私有 reuse-trial/book-inspector-20261129-d，不覆盖旧索引，也不宣称 L4。
+
+### 材质编辑器源码闭包
+
+继续使用 MaterialActions、ShadowLayerEditor、MaterialColorInput 真实实现，不重写 UI；修复前两者经典 JSX 运行所需 React 绑定。`tests/material-editor-closure.test.mjs` 在两种 JSX runtime 独立 bundle 及实际服务端渲染。`scripts/verify-material-editor-runtime.mjs` 复用 WARM_LAYOUT_FIELDS、normalizeParameters、warmLayoutCssValues 及主站样式，在隔离 Chromium 页面验证浅色 1100px / 深色 390px：键盘色标位置、渐变角度、HEX 提交及实际渐变、阴影换序、第二层数值与关闭/恢复、禁用状态，文档横溢 0、无 pageerror。截图及报告留私有目录，未替代主站视觉基线，非两个实际业务宿主、非独立可安装 Registry 模块。后续须分离通用样式与协议契约并取得第二真实宿主证据。
+
+运行脚本所需变量及路径见脚本开头；试验名称必须为新目录，显式指定现有浏览器可执行文件。未执行自动安装、自动升级宿主或私有资产公开分发。最终快速门禁 421/421、11 组语义色、ESLint 及 React 主站构建通过，尚未执行正式完整构建/四浏览器发布验收。
+
+### 未关闭的来源及交付问题
+
+只读核查本地已取得的 MRR origin/integration/v1.2 542b6ebc：筛选栏仍直接使用 useElementSize 的 rootWidth；历史隔离 rAF 修复未成为已验证的新来源版本。继续保持 V0.11 该缺陷与 Firefox 环境门禁，不改动 MRR 或 FrameSlice。日期/时间、弹窗、分页已有交付零冲突不等于本轮新真实宿主验证；继续优先复用现有依赖并独立取证。

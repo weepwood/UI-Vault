@@ -1,8 +1,8 @@
-import {useRef,useState} from 'react';
+import React from 'react';
 import {HexColorInput} from './MaterialColorInput.jsx';
 export function ShadowActions({values,disabled,onPatch,onEditStart,onEditEnd,numberProps}){
-  const lastOpacity=useRef({});
-  const [selected,setSelected]=useState('shadow');
+  const lastOpacity=React.useRef({});
+  const [selected,setSelected]=React.useState('shadow');
   const layers=[['shadow','主阴影'],['shadow2','第二层阴影']];
   if(values.shadowReversed)layers.reverse();
   const colorKey=selected+'Color';
