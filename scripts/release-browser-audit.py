@@ -87,6 +87,27 @@ def design_workflow(page,origin):
     assert {f["path"]:f["sha256"] for f in doc["files"]}=={f["path"]:f["sha256"] for f in expected["files"]}
     assert page.locator(".knowledge-record").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
 
+def ai_reference_workflow(page,origin):
+    """Verify actual prompt download and the original source delivery boundary."""
+    page.goto(origin+"?asset=workbench-components",wait_until="domcontentloaded")
+    page.locator("#preview-info").click()
+    page.locator("#tab-ai").click()
+    prompt=page.get_by_role("button",name="PROMPT.md",exact=True)
+    expect(prompt).to_be_enabled(timeout=20000)
+    with page.expect_download() as download:
+        prompt.click()
+    value=download.value.path().read_text("utf-8")
+    assert download.value.suggested_filename=="PROMPT.md"
+    assert "# PROMPT.md" in value and "- ID：workbench-components" in value
+    assert "## 参考文件：src/components/SearchField.jsx" not in value
+    full=page.get_by_role("button",name="下载完整资料",exact=True)
+    with page.expect_download() as download:
+        full.click()
+    text=download.value.path().read_text("utf-8")
+    assert "## 参考文件：src/components/SearchField.jsx" in text
+    assert "export function SearchField" in text
+    assert len(text.encode("utf-8"))<=192*1024
+
 def main():
     OUTPUT.mkdir(exist_ok=True)
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(QuietHandler,directory=str(DIST)))
@@ -108,6 +129,8 @@ def main():
                             blockers+=scan(page,f"{scheme}-{width}-parameters")
                             design_workflow(page,origin)
                             blockers+=scan(page,f"{scheme}-{width}-design-workflow")
+                            ai_reference_workflow(page,origin)
+                            blockers+=scan(page,f"{scheme}-{width}-ai-reference")
                         finally:
                             context.close()
             for name in ("firefox","webkit"):

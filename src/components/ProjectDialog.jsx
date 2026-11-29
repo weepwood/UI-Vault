@@ -7,6 +7,7 @@ import {getSourceFiles,downloadSourceText} from '../../assets/core/source-files.
 import {getRepositoryArchiveUrl,getStandaloneBundlePath,getFoundationProjectPath} from '../../assets/core/project-delivery.js';
 import {assetReuseManifest} from '../../assets/core/reuse-manifest.js';
 import {ProjectHealthPanel} from './ProjectHealthPanel.jsx';
+import {AIContextPanel} from './AIContext.jsx';
 import {DesignGuide} from './DesignGuide.jsx';
 import {SourceCode} from './SourceCode.jsx';
 import {RegistryBrowser} from './RegistryBrowser.jsx';
@@ -188,7 +189,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   function tabKeys(event){
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
-    const tabs=asset?.designGuidePath?['overview','source','page-info','design-guide']:['overview','source','page-info'];
+    const tabs=asset?.designGuidePath?['overview','source','ai','page-info','design-guide']:['overview','source','ai','page-info'];
     const index=tabs.indexOf(tab);
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
     setTab(next);
@@ -233,6 +234,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
         tabIndex={tab==='source'?0:-1} ref={sourceTab} onClick={()=>setTab('source')}>
         <Icon name="code-xml"/><span>源代码</span>
       </button>
+      <button id="tab-ai" type="button" role="tab" data-info-tab="ai" aria-selected={String(tab==='ai')} aria-controls="dialog-ai" tabIndex={tab==='ai'?0:-1} onClick={()=>setTab('ai')}><Icon name="copy"/><span>AI 提示词</span></button>
       <button id="tab-page-info" type="button" role="tab" data-info-tab="page-info"
         aria-selected={String(tab==='page-info')} aria-controls="dialog-page-info"
         tabIndex={tab==='page-info'?0:-1} onClick={()=>setTab('page-info')}>
@@ -252,8 +254,6 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     </section>
     <section id="dialog-source" className={'dialog-pane dialog-source-pane'+(registryActive?' registry-source-pane':'')} role="tabpanel"
       aria-labelledby="tab-source" tabIndex={0} hidden={tab!=='source'}>
-      {!registryActive&&<button type="button" className="source-compact-toggle" aria-expanded={sourceToolsOpen} aria-controls="source-delivery-tools" onClick={()=>setSourceToolsOpen(value=>!value)}>{sourceToolsOpen?'收起交付工具':'交付与阅读工具'}<Icon name="chevron-down"/></button>}
-      <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={sourceToolsOpen||registryActive}>
       <div className="source-actions" hidden={registryActive}>
         <div className="source-file-controls">
           {files.length>1
@@ -272,6 +272,14 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
             onClick={downloadCurrent}>
             <Icon name="download"/><span>下载文件</span>
           </button>
+          <a id="source-repo" hidden={asset?.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
+            <Icon name="external-link"/><span>GitHub 源码</span>
+          </a>
+        </div>
+      </div>
+      <button type="button" className="source-compact-toggle" aria-expanded={sourceToolsOpen||registryActive} aria-controls="source-delivery-tools" onClick={()=>{if(registryActive){setRegistryOpen(false);setSourceToolsOpen(false);}else setSourceToolsOpen(value=>!value);}}>{sourceToolsOpen||registryActive?'收起高级工具':'高级交付与阅读工具'}<Icon name="chevron-down"/></button>
+      <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={sourceToolsOpen||registryActive}>
+      <div className="source-buttons" hidden={registryActive}>
           {standaloneBundle&&<a id="source-bundle" href={resolveAsset(standaloneBundle)}
             download={asset.id+'.zip'} className="source-standalone-action" title="仅包含该 Demo 已审核的独立文件">
             <Icon name="download"/><span>下载独立演示 ZIP</span>
@@ -282,10 +290,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
             title="GitHub 仓库快照；若当前资源属于仓库子目录，压缩包将包含完整仓库">
             <Icon name="download"/><span>下载完整仓库 ZIP</span>
           </a>}
-          <a id="source-repo" hidden={asset?.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
-            <Icon name="external-link"/><span>GitHub 源码</span>
-          </a>
-        </div>
+
       </div>
       <p className="source-delivery-note" role="note" hidden={registryActive}>
         {asset?.privateSnapshot?'历史源码、版本哈希及变更证据位于主预览区。没有独立交付包。':foundationProject?'Foundation 源码工程包含可离线构建的 Token/CSS、静态演示与 React/Vue/GPUI 适配源码及说明。Vue 示例包含 npm 锁文件，使用 npm ci 安装；本包不含 node_modules。':asset?.source==='external'
@@ -305,6 +310,9 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       {files.length>1&&<details className="source-file-browser" key={asset?.id+':'+asset?.preview}><summary>源码文件目录 · {files.length} 项</summary><ul aria-label="已登记源码文件">{files.map(file=><li key={file.path}><button type="button" onClick={()=>setFilePath(file.path)} aria-pressed={file.path===selectedFile?.path}><Icon name="file-code"/><span>{file.name}</span><small>{file.path.slice(0,file.path.lastIndexOf('/'))}</small></button></li>)}</ul></details>}
       <pre tabIndex={0} aria-label="源码阅读区" className={'source-view'+(wrapSource?' source-view-wrap':'')}><SourceCode text={isCurrent?source.text:'选择“源代码”查看项目实现。'} language={selectedFile?.language} enabled={Boolean(highlightSource&&open&&tab==='source'&&isCurrent&&source.ready)}/></pre>
       </div></>}
+    </section>
+    <section id="dialog-ai" className="dialog-pane" role="tabpanel" aria-labelledby="tab-ai" tabIndex={0} hidden={tab!=='ai'}>
+      {open&&tab==='ai'&&<AIContextPanel key={asset?.id+":"+asset?.preview+":"+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}/>}
     </section>
     <section id="dialog-page-info" className="dialog-pane page-info-pane" role="tabpanel"
       aria-labelledby="tab-page-info" tabIndex={0} hidden={tab!=='page-info'}>

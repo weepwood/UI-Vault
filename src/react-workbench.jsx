@@ -516,7 +516,7 @@ function WorkbenchPortals({nodes}){
       versionId={state.versionId} onChangeVersion={changeVersion}
       privateStudyOptions={studyOptions} privateViewId={studyMode||activePrivateView?.id||'archive'} onPrivateView={id=>setPrivateView({assetId:selected?.id,id})}
       liked={liked} onFavorite={()=>favorite(selected?.id)}
-      onInfo={()=>{closeDock();if(selected)setDialogOpen(true);}}
+      onCopyText={copyText} notify={notify} onInfo={()=>{closeDock();if(selected)setDialogOpen(true);}}
       parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset)?()=>{if(dockOpen)closeDock();else{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}:undefined}
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen}/>,nodes.topbar)}
@@ -526,19 +526,13 @@ function WorkbenchPortals({nodes}){
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
     </div>,nodes.parameterDock)}
-    {createPortal(<ProjectOperationsPanel projects={state.projects} assets={state.assets}
+    {createPortal(operationsActive&&<ProjectOperationsPanel projects={state.projects} assets={state.assets}
       health={projectHealthSnapshot} preview={previewHealthSnapshot}
       onMenuToggle={onMenuToggle} menuOpen={menuOpen}/>,nodes.operations)}
     {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
-      visible={settingsActive}/>,nodes.settings)}
+      visible={settingsActive} onOperations={()=>{menu(false);openView('operations');setDialogOpen(false);requestAnimationFrame(()=>document.getElementById('operations-title')?.focus({preventScroll:true}));}}/>,nodes.settings)}
     {createPortal(<>
-      <a id="operations-open" className="sidebar-settings sidebar-operations" href="./?view=operations"
-        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':'false'}
-        onClick={event=>{event.preventDefault();menu(false);openView('operations');setDialogOpen(false);
-          requestAnimationFrame(()=>document.getElementById('operations-title')?.focus({preventScroll:true}));}}>
-        <UIIcon name="chart-no-axes-column"/><span>项目状态</span>
-      </a>
       <a id="settings-open" className="sidebar-settings" href="./?view=settings"
       aria-label="打开工作台设置" title="设置"
       aria-current={settingsActive?'page':'false'}

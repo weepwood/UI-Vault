@@ -43,7 +43,7 @@ function Section({id,active,children}){
     {children}
   </section>;
 }
-export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen}){
+export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen,onOperations}){
   const [section,setSection]=useState('appearance');
   const scrollRef=useRef(null);
   const active=pages.find(page=>page.id===section)||pages[0];
@@ -122,6 +122,11 @@ export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen})
               target="_blank" rel="noopener noreferrer" aria-label="打开 UI Vault GitHub 仓库">
               <span className="settings-repo-icon"><Icon name="github"/></span>
               <span className="settings-repo-text"><strong>GitHub</strong><small>weepwood/UI-Vault</small></span>
+              <Icon name="external-link"/>
+            </a>
+            <a id="operations-open" className="settings-repo-link" href="./?view=operations" aria-label="项目状态管理" onClick={event=>{if(onOperations){event.preventDefault();onOperations();}}}>
+              <span className="settings-repo-icon"><Icon name="chart-no-axes-column"/></span>
+              <span className="settings-repo-text"><strong>高级 · 项目状态</strong><small>代码检查、部署与预览证据</small></span>
               <Icon name="external-link"/>
             </a>
           </div>

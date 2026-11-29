@@ -168,8 +168,8 @@ export function useWorkbench(){
   },[state.active,state.versionId]);
   const menu=useCallback(value=>dispatch({type:'menu',value}),[]);
   const copyText=useCallback(async(text,message)=>{
-    try{await navigator.clipboard.writeText(text);notify(message);}
-    catch{notify('复制失败，请检查浏览器剪贴板权限');}
+    try{await navigator.clipboard.writeText(text);notify(message);return true;}
+    catch{notify('复制失败，请检查浏览器剪贴板权限');return false;}
   },[notify]);
   const copyLink=useCallback(()=>{
     if(state.active)void copyText(router.assetURL(state.active.id,state.versionId).href,'项目链接已复制');
