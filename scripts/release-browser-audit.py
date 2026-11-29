@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """正式验收：主站 axe 扫描及 Firefox/WebKit 基础交互；不将第三方 iframe 算作主站通过。"""
 import json
+from subprocess import check_output
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
@@ -71,7 +73,18 @@ def design_workflow(page,origin):
     with page.expect_download() as download:
         delivery.get_by_role("button",name="下载 Registry 设计交付 JSON",exact=True).click()
     doc=json.loads(download.value.path().read_text("utf-8"))
-    assert doc["version"]==2 and doc["profile"]=="react" and doc["design"]["proposal"]["spacing"]==22 and len(doc["files"])==16
+    assert doc["version"]==2 and doc["profile"]=="react" and doc["design"]["proposal"]["spacing"]==22
+    # Verify the downloaded lock against the actual installer, not a stale
+    # literal file count or a closure reconstructed from the download itself.
+    requested=["foundation-react-button","foundation-react-input","foundation-react-switch","foundation-react-primitives"]
+    assert doc["requested"]==requested
+    with TemporaryDirectory(prefix="ui-vault-release-plan-") as host:
+        expected=json.loads(check_output(["node",str(ROOT/"scripts/install-registry.mjs"),"--plan",str(DIST/"registry"),host,*requested],cwd=ROOT,text=True))
+    assert doc["registryVersion"]==expected["registryVersion"]
+    assert [m["id"] for m in doc["modules"]]==[m["id"] for m in expected["modules"]]
+    assert doc["runtime"]==expected["runtime"]
+    assert len(doc["files"])==len(expected["files"])>0
+    assert {f["path"]:f["sha256"] for f in doc["files"]}=={f["path"]:f["sha256"] for f in expected["files"]}
     assert page.locator(".knowledge-record").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
 
 def main():
