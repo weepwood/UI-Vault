@@ -86,7 +86,7 @@ test('搜索输入不再出现独立黑色焦点边框，并支持清除、回�
   assert.match(search,/event.key==='Escape'&&value/);
   assert.match(search,/event.key==='Enter'&&value.trim\(\)/);
   assert.match(react,/query={state.query}/);
-  assert.match(hooks,/case 'query':setCatalogQuery\(next,action.value\);return next;/);
+  assert.match(read('src/workbench-reducer.js'),/case 'query':setCatalogQuery\(next,action.value\);return next;/);
   // 具体标签候选行为由 React 行为测试覆盖，保留主工作台使用共享筛选 Hook 的集成守卫。
   assert.match(hooks,/const \{filtered,tags,facets\}=useCatalogResults\(state\)/);
 });

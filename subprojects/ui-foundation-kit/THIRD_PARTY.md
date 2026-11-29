@@ -9,3 +9,5 @@
 - **Web Interface Guidelines** — https://github.com/vercel-labs/web-interface-guidelines — 作为设计审核参考，而非复制其全文。
 
 本包自写的 Token、CSS recipes、演示和构建脚本以 MIT 协议发布。使用第三方库时以其实际安装版本的许可证为准。
+
+- Radix UI 1.4.3 和 dnd-kit core 6.3.1 / sortable 10.0.0 / utilities 3.2.2：MIT。Registry 源码适配器使用这些 npm 依赖，不复制依赖实现；使用者需保留实际依赖许可。

@@ -94,11 +94,11 @@ test('项目说明安全转义并带有源码、技术栈与手工精调说明',
   assert.match(content,/data-copy-link="true"/);
 });
 test('设备模式、历史路由与收藏在 React Hook 中同步，iframe 不随筛选重载',async()=>{
- const [hooks,preview,router]=await Promise.all([
-  'src/useWorkbench.js','src/components/PreviewFrame.jsx','assets/core/workbench-router.js'
+ const [hooks,preview,router,reducer]=await Promise.all([
+  'src/useWorkbench.js','src/components/PreviewFrame.jsx','assets/core/workbench-router.js','src/workbench-reducer.js'
  ].map(read));
- assert.match(hooks,/case 'previewMode'/);
- assert.match(hooks,/changePreviewMode\(next,action.value\)/);
+ assert.match(reducer,/case 'previewMode'/);
+ assert.match(reducer,/changePreviewMode\(next,action.value\)/);
  assert.match(preview,/applyPreviewLayout\(stage,frame.current,mode,customWidth\)/);
  assert.match(hooks,/router.setAsset\(id,options.historyMode\|\|'push',version\)/);
  assert.match(hooks,/router.subscribe\(/);

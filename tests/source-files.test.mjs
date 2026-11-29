@@ -13,6 +13,7 @@ test('旧单文件 HTML 自动成为可下载源码，不需要修改历史元�
     path:'demos/example/index.html',name:'index.html',label:'index.html',language:'HTML'
   }]);
   assert.deepEqual(getSourceFiles({...asset,copyable:false}),[]);
+  assert.deepEqual(getSourceFiles({...asset,copyable:undefined}),[]);
   assert.deepEqual(getSourceFiles({...asset,source:'external'}),[]);
 });
 test('多文件源码遵循显式顺序，支持 CSS JS TSX Vue WGSL 与 Rust',()=>{

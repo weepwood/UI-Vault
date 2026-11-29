@@ -1,5 +1,5 @@
 import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
-import {readFileSync} from 'node:fs';
+import {assetSchema,checkMetadataShape} from './metadata-schema.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import {SOURCE_EXTENSIONS,safeSourcePath} from '../../assets/core/source-files.js';
@@ -9,12 +9,12 @@ import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ASSET_FIELDS=new Set(Object.keys(JSON.parse(readFileSync(new URL('../../catalog/asset.schema.json',import.meta.url),'utf8')).properties));
+const ASSET_FIELDS=new Set(Object.keys(assetSchema.properties));
 export const ENTRY_DIR = join(ROOT, 'catalog', 'assets');
 export const MANIFEST_PATH = join(ROOT, 'content', 'assets.json');
 export const CATEGORY_PATH = join(ROOT, 'content', 'categories.json');
-export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const COVERS = new Set(['warm','glass','aurora','editor','style','mosaic','motion','native']);
+export const SLUG = new RegExp(assetSchema.properties.id.pattern);
+export const COVERS = new Set(assetSchema.properties.cover.enum);
 
 const isText = value => typeof value === 'string' && value.trim().length > 0;
 const isStrings = value => Array.isArray(value) && value.length > 0 && value.every(isText);
@@ -38,6 +38,7 @@ export function checkEntry(entry, categories, fileName='') {
   const errors=[];
   const where = entry && isText(entry.id) ? entry.id : fileName || '未知资产';
   if(!entry || typeof entry !== 'object' || Array.isArray(entry)) return [where+': 资产必须为对象'];
+  errors.push(...checkMetadataShape('asset',entry,where));
   for(const key of Object.keys(entry))if(!ASSET_FIELDS.has(key))errors.push(where+': 未知资产字段 '+key);
   if(!SLUG.test(entry.id ?? '')) errors.push(where+': id 必须为英文小写 slug');
   if(fileName && entry.id+'.json' !== fileName) errors.push(where+': 文件名必须与 id 一致');
@@ -111,7 +112,7 @@ export function checkEntry(entry, categories, fileName='') {
   if(entry.bundleFiles!==undefined){
     const paths=entry.bundleFiles;
     const directory=typeof entry.preview==='string'?entry.preview.slice(0,entry.preview.lastIndexOf('/')+1):'';
-    const published=new Set(entry.publish||[]);
+    const published=new Set(Array.isArray(entry.publish)?entry.publish:[]);
     if(entry.source!=='local'||!Array.isArray(paths)||paths.length<1||paths.length>50||
       (entry.copyable===true?paths.length!==1:paths.length<2)||
       new Set(paths).size!==paths.length||!paths.includes(entry.preview)||
@@ -151,7 +152,7 @@ export function checkEntry(entry, categories, fileName='') {
   if(entry.curated!==undefined && typeof entry.curated!=='boolean')errors.push(where+': curated 必须是布尔值');
   if(entry.curated){
     if(entry.source!=='local')errors.push(where+': 手工精选必须是本仓库可运行的 local Demo');
-    if(!['draft','refining','stable'].includes(entry.curationStage))errors.push(where+': 未知的手工精调状态');
+    if(!assetSchema.properties.curationStage.enum.includes(entry.curationStage))errors.push(where+': 未知的手工精调状态');
     if(!safeRelativePath(entry.tuningGuide,'docs/'))errors.push(where+': tuningGuide 必须是 docs/ 下的安全相对路径');
     if(!Array.isArray(entry.tuningPoints)||entry.tuningPoints.length<1||entry.tuningPoints.length>8||
       !entry.tuningPoints.every(x=>isText(x)&&x.length<=200))errors.push(where+': tuningPoints 必须是 1–8 条具体精调目标');

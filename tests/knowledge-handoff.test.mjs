@@ -13,6 +13,7 @@ import {designHandoffMarkdown} from '../assets/core/knowledge-template.js';
 import {composeKnowledge,compositionMarkdown} from '../assets/core/knowledge-composition.js';
 import {verifyHandoff,verifyComposition,verifyDesignPlan,verifyDesignRegistryDelivery} from '../scripts/verify-knowledge-handoff.mjs';
 import {foundationBaseline,createDesignPlan,validateDesignPlan,designPlanMarkdown} from '../assets/core/design-plan.js';
+import {componentPublicFiles} from '../scripts/lib/component-assets.mjs';
 import {writeRegistry,REGISTRY_ROOT} from '../scripts/lib/reuse-registry.mjs';
 import {readRegistryIndex} from '../assets/core/registry-browser.js';
 import {designRegistryDelivery} from '../assets/core/design-registry-delivery.js';
@@ -22,10 +23,13 @@ const {items}=await inspectCatalog(),index=await buildKnowledgeIndex(ROOT,items)
 // Build the registry from sources in each fixture; never consume another test's
 // generated dist directory, or depend on test order/runner platform.
 async function fixtureRegistry(root){
- const kit=join(root,'foundation-source');
- for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','scripts/build-tokens.mjs','adapters/react','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
+ const kit=join(root,REGISTRY_ROOT);
+ for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','materials','scripts/build-tokens.mjs','adapters/react','adapters/shared','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
   const target=join(kit,path);await mkdir(dirname(target),{recursive:true});
   await cp(join(ROOT,REGISTRY_ROOT,path),target,{recursive:true});
+ }
+ for(const path of componentPublicFiles()){
+  const target=join(root,path);await mkdir(dirname(target),{recursive:true});await cp(join(ROOT,path),target);
  }
  execFileSync(process.execPath,[join(kit,'scripts/build-tokens.mjs')],{stdio:'pipe'});
  await writeRegistry(kit,join(root,'registry'));

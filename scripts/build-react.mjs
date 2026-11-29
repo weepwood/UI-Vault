@@ -10,6 +10,8 @@ const shared = {
   platform:'browser',
   target:['chrome109','safari16'],
   jsx:'automatic',
+  // Preserve legacy demo compilation; canonical TS assets are emitted separately by tsc.
+  tsconfigRaw:{compilerOptions:{}},
   minify:true,
   legalComments:'eof',
   sourcemap:false,

@@ -3,8 +3,18 @@ on:
   pull_request:
     paths:
       - 'subprojects/ui-foundation-kit/**'
+      - 'src/typed/**'
+      - 'scripts/typed/**'
+      - 'scripts/sync-typed-assets.mjs'
+      - 'tsconfig.json'
       - 'scripts/lib/reuse-registry.mjs'
+      - 'scripts/lib/component-assets.mjs'
+      - 'assets/ui/layout-motion.css'
+      - 'src/components/AnimatedTabs.jsx'
+      - 'src/components/SortableList.jsx'
       - 'scripts/lib/registry-install.mjs'
+      - 'assets/core/registry-browser.js'
+      - 'scripts/lib/registry-host.mjs'
       - 'scripts/install-registry.mjs'
       - 'scripts/verify-registry-frameworks.mjs'
       - 'scripts/verify-registry-runtime.py'
@@ -31,6 +41,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
       - name: 从已验收的完整锁文件安装隔离工具链
         run: |
           mkdir -p "$RUNNER_TEMP/registry-runtime"

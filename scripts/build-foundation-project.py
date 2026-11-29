@@ -14,6 +14,10 @@ TARGET = ROOT / "dist" / "downloads" / "ui-foundation-kit-project.zip"
 FILES = (
     "AGENTS.md", "INTEGRATION.md", "LICENSE", "README.md", "STACK.md", "THIRD_PARTY.md", "package.json",
     "adapters/gpui/README.md",
+    "adapters/shared/primitive-contract.d.ts",
+    "adapters/react/UiPrimitives.d.ts", "adapters/react/UiButton.d.ts",
+    "adapters/react/UiInput.d.ts", "adapters/react/UiSwitch.d.ts",
+    "adapters/vue/src/components/UiPrimitives.d.ts",
     "adapters/react/PRIMITIVES.md", "adapters/react/README.md", "adapters/react/UiButton.jsx",
     "adapters/react/UiInput.jsx", "adapters/react/UiPrimitives.jsx", "adapters/react/UiSwitch.jsx",
     "adapters/vue/PRIMITIVES.md", "adapters/vue/README.md", "adapters/vue/index.html",

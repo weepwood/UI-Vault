@@ -35,7 +35,7 @@ export function cardMarkup(a,favorites,labels) {
 export function detailMarkup(a,favorites,labels) {
   const safe=escapeHtml, local=a.source==='local',liked=favorites.has(a.id);
   const repoURL=local?'https://github.com/weepwood/UI-Vault/blob/main/'+a.code.split('/').map(encodeURIComponent).join('/'):a.url;
-  const canCopy=local&&a.copyable!==false;
+  const canCopy=local&&a.copyable===true;
   const sourceLinks=[
     ...(a.originRepo?[{label:'原始项目',href:a.originRepo}]:[]),
     ...(a.sourceUrl?[{label:'关键源码',href:a.sourceUrl}]:[]),

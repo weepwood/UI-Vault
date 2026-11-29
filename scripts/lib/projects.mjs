@@ -1,5 +1,5 @@
 import {readFile,readdir,writeFile} from 'node:fs/promises';
-import {readFileSync} from 'node:fs';
+import {projectSchema,checkMetadataShape} from './metadata-schema.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname,join} from 'node:path';
 import {normalizeEol} from './text.mjs';
@@ -7,8 +7,8 @@ import {normalizeEol} from './text.mjs';
 export const PROJECT_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 export const PROJECT_ENTRY_DIR=join(PROJECT_ROOT,'catalog/projects');
 export const PROJECT_MANIFEST_PATH=join(PROJECT_ROOT,'content/projects.json');
-const PROJECT_KEYS=new Set(Object.keys(JSON.parse(readFileSync(new URL('../../catalog/project.schema.json',import.meta.url),'utf8')).properties));
-const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PROJECT_KEYS=new Set(Object.keys(projectSchema.properties));
+const SLUG=new RegExp(projectSchema.properties.id.pattern);
 const owner=/^[A-Za-z0-9-]+$/;
 const repo=/^[A-Za-z0-9._-]+$/;
 
@@ -31,11 +31,12 @@ export function formatProjectManifest(items){
 export function checkProject(entry,fileName=''){
   const label=entry?.id||fileName||'未知项目',errors=[];
   if(!entry||typeof entry!=='object'||Array.isArray(entry))return [label+': 项目必须为对象'];
+  errors.push(...checkMetadataShape('project',entry,label));
   for(const key of Object.keys(entry))if(!PROJECT_KEYS.has(key))errors.push(label+': 未知项目字段 '+key);
   if(!SLUG.test(entry.id??''))errors.push(label+': 项目 ID 必须为小写 slug');
   if(fileName&&entry.id+'.json'!==fileName)errors.push(label+': 文件名与 ID 不一致');
   if(typeof entry.name!=='string'||!entry.name.trim()||entry.name.length>100)errors.push(label+': 项目名称必须为 1–100 字符');
-  if(!['workspace','managed','reference'].includes(entry.kind))errors.push(label+': 未知项目类型');
+  if(!projectSchema.properties.kind.enum.includes(entry.kind))errors.push(label+': 未知项目类型');
   const canonical=canonicalGitHubRepository(entry.repository);
   if(!canonical||canonical!==entry.repository)errors.push(label+': repository 必须为标准 GitHub 仓库根链接');
   if(canonical){
