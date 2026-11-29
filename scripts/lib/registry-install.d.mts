@@ -6,3 +6,10 @@ export declare function verifyRegistrySnapshot(registry: RegistrySnapshot, reque
 export declare function installRegistrySnapshot(registry: RegistrySnapshot, requested: readonly string[], parent: string, name?: string): Promise<InstallResult>;
 export declare function preflightRegistryUpdate(previous: RegistrySnapshot, next: RegistrySnapshot, requested: readonly string[], parent: string): Promise<UpdatePlan>;
 export declare function prepareRegistryUpdate(previous: RegistrySnapshot, next: RegistrySnapshot, requested: readonly string[], parent: string, name: string): Promise<UpdateResult>;
+/** SHA-256 of the validated snapshot's deterministic JSON representation. Not a signature. */
+export declare function registryFingerprint(registry: RegistrySnapshot): {
+    registryVersion: string;
+    modules: number;
+    files: number;
+    sha256: string;
+};

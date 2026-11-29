@@ -26,7 +26,7 @@ export function projectRowSubtitle(asset,labels={}) {
 
 export function projectInfoMarkup(asset,labels) {
   if(asset.privateSnapshot)return '<p>'+safe(asset.description)+'</p><p>仅本地 · 版本与文件证据请在主预览区查看。不得视为可安装组件。</p>';
-  const local=asset.source==='local',copyable=local&&asset.copyable!==false;
+  const local=asset.source==='local',copyable=local&&asset.copyable===true;
   const repoUrl=local?'https://github.com/weepwood/UI-Vault/blob/main/'+asset.code.split('/').map(encodeURIComponent).join('/'):asset.url;
   const hasOriginCredit=Boolean(asset.originRepo&&asset.originName&&asset.originDemoUrl);
   // External links belong to the parent ProjectDialog, never the sandboxed iframe.

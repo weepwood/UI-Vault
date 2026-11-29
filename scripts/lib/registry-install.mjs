@@ -6,10 +6,12 @@ import { isDeepStrictEqual } from 'node:util';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const safePath = (value) => typeof value === 'string' && value.split('/').every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part) && !part.endsWith('.') && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part));
 export function planRegistryInstall(registry, requested) {
-    if (registry?.index?.format !== 'ui-vault-foundation-registry' || registry.index.protocolVersion !== 1 || !Array.isArray(registry.items) || !Array.isArray(requested) || !requested.length)
+    if (registry?.index?.format !== 'ui-vault-foundation-registry' || registry.index.protocolVersion !== 1 || typeof registry.index.version !== 'string' || !registry.index.version.trim() || !Array.isArray(registry.items) || !Array.isArray(requested) || !requested.length || requested.some(id => typeof id !== 'string' || !/^[-a-z0-9]+$/.test(id)))
         throw Error('Registry 协议错误');
     const items = new Map(), files = new Map(), directoryNames = new Map(), visiting = new Set(), visited = new Set(), modules = [], runtime = new Map();
     for (const item of registry.items) {
+        if (!item || typeof item.id !== 'string' || !/^[-a-z0-9]+$/.test(item.id))
+            throw Error('模块 ID 无效');
         if (items.has(item.id))
             throw Error('重复模块');
         items.set(item.id, item);
@@ -26,7 +28,7 @@ export function planRegistryInstall(registry, requested) {
         for (const dependency of item.dependencies)
             visit(dependency);
         for (const file of item.files) {
-            if (!safePath(file.path) || file.path.split('/')[0].toLowerCase() === 'registry-lock.json' || typeof file.content !== 'string' || hash(file.content) !== file.sha256)
+            if (!file || !safePath(file.path) || file.path.split('/')[0]?.toLowerCase() === 'registry-lock.json' || typeof file.content !== 'string' || hash(file.content) !== file.sha256)
                 throw Error('文件路径或哈希不合法');
             const segments = file.path.split('/');
             for (let i = 1; i < segments.length; i++) {
@@ -40,6 +42,8 @@ export function planRegistryInstall(registry, requested) {
                 throw Error('文件冲突：' + file.path);
             files.set(key, file);
         }
+        if (item.runtime !== undefined && (!item.runtime || typeof item.runtime !== 'object' || Array.isArray(item.runtime)))
+            throw Error('运行时依赖无效：' + id);
         for (const [name, range] of Object.entries(item.runtime || {})) {
             if (typeof range !== 'string' || !range.trim() || !/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name))
                 throw Error('运行时依赖无效：' + id);
@@ -208,4 +212,12 @@ export async function prepareRegistryUpdate(previous, next, requested, parent, n
     if (!verified.verified || !preserved.readyForReview)
         throw Error('候选或原安装复验失败；保留候选供诊断，不切换宿主');
     return { plan, candidate, verified: true, sourcePreserved: true, notice: '独立候选；未切换宿主、未安装依赖。' };
+}
+/** SHA-256 of the validated snapshot's deterministic JSON representation. Not a signature. */
+export function registryFingerprint(registry) {
+    const requested = registry.index.items.map(item => item.id);
+    if (requested.length !== registry.items.length || new Set(requested).size !== requested.length)
+        throw Error('Registry 索引与模块数量不一致');
+    const plan = planRegistryInstall(registry, requested);
+    return { registryVersion: plan.registryVersion, modules: plan.modules.length, files: plan.files.length, sha256: hash(JSON.stringify(registry)) };
 }

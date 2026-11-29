@@ -6,8 +6,9 @@ export function GradientStopEditor({ values, disabled, onPatch, onStart, onMove,
     const [selected, setSelected] = React.useState('surface');
     const allMiddle = [{ key: 'gradientMidPosition', label: '第一中色标', color: values.gradientMidColor, position: values.gradientMidPosition, enabled: values.gradientMid }, { key: 'gradientMid2Position', label: '第二中色标', color: values.gradientMid2Color, position: values.gradientMid2Position, enabled: values.gradientMid2 }];
     const middle = allMiddle.filter(s => s.enabled);
-    const stops = [{ key: 'surface', label: '起始色标', color: values.surface, position: 0 }, ...middle.map(stop => ({ ...stop, key: (stop.key === 'gradientMidPosition' ? 'gradientMidColor' : 'gradientMid2Color') })), { key: 'gradientEnd', label: '结束色标', color: values.gradientEnd, position: 100 }];
-    const chosen = stops.find(stop => stop.key === selected) || stops[0];
+    const first = { key: 'surface', label: '起始色标', color: values.surface, position: 0 };
+    const stops = [first, ...middle.map(stop => ({ ...stop, key: (stop.key === 'gradientMidPosition' ? 'gradientMidColor' : 'gradientMid2Color') })), { key: 'gradientEnd', label: '结束色标', color: values.gradientEnd, position: 100 }];
+    const chosen = stops.find(stop => stop.key === selected) || first;
     const sorted = [...middle].sort((a, b) => a.position - b.position);
     const background = 'linear-gradient(90deg, ' + [values.surface, ...sorted.map(s => s.color + ' ' + s.position + '%'), values.gradientEnd].join(', ') + ')';
     function start(event, key) {

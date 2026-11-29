@@ -42,6 +42,8 @@ async function copyTree(relativeDir,extensions) {
   for(const file of files){
     if(file.name.startsWith('.'))throw new Error('公开资源目录包含隐藏文件：'+relativeDir+'/'+file.name);
     const rel=relativeDir+'/'+file.name;
+    // Internal TypeScript declaration, colocated for compiler resolution only.
+    if(rel==='assets/core/workbench-state.d.ts'&&file.isFile())continue;
     if(file.isDirectory())await copyTree(rel,extensions);
     else if(file.isFile() && extensions.has(extname(file.name).toLowerCase())){
       await copy(rel);

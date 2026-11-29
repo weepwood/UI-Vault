@@ -8,6 +8,7 @@ import {buildRegistry,REGISTRY_ROOT} from './lib/reuse-registry.mjs';
 import {buildKnowledgeIndex} from './lib/knowledge-index.mjs';
 import {buildRegistryProfiles} from './lib/registry-profiles.mjs';
 const out=resolve(ROOT,'dist');
+await assert.rejects(stat(join(out,'assets/core/workbench-state.d.ts')),{code:'ENOENT'},'内部类型声明不得进入静态站点');
 const {errors,items}=await inspectCatalog();
 if(errors.length)throw Error(errors.join('\n'));
 const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/showcase/workbench-system.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/projects.json','content/project-health.json','content/preview-health.json','content/categories.json'];

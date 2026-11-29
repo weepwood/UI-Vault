@@ -6,23 +6,23 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {inspectRegistryHost} from './lib/registry-host.mjs';
 import {isDeepStrictEqual} from 'node:util';
-import {installRegistrySnapshot,planRegistryInstall,verifyRegistrySnapshot,preflightRegistryUpdate,prepareRegistryUpdate} from './lib/registry-install.mjs';
+import {installRegistrySnapshot,planRegistryInstall,verifyRegistrySnapshot,preflightRegistryUpdate,prepareRegistryUpdate,registryFingerprint} from './lib/registry-install.mjs';
 export async function readLocalRegistry(directory){
  const root=await realpath(directory);
  async function read(path){
   const target=resolve(root,path);
   if(!target.startsWith(root+sep))throw Error('Registry 路径越界');
   const stat=await lstat(target);
-  if(!stat.isFile()||stat.size>5*1024*1024||!(await realpath(target)).startsWith(root+sep))throw Error('Registry 文件不安全');
+  if(!stat.isFile()||stat.size>5*1024*1024||(await realpath(target))!==target)throw Error('Registry 文件不安全');
   return JSON.parse(await readFile(target,'utf8'));
  }
  const index=await read('index.json');
  if(index?.format!=='ui-vault-foundation-registry'||index.protocolVersion!==1||!Array.isArray(index.items)||index.items.length>100)throw Error('Registry 索引无效');
  const items=[],seen=new Set();
  for(const row of index.items){
-  if(typeof row.id!=='string'||!/^[a-z0-9-]+$/.test(row.id)||seen.has(row.id)||row.path!=='items/'+row.id+'.json')throw Error('Registry 索引路径无效');
+  if(!row||typeof row.id!=='string'||!/^[a-z0-9-]+$/.test(row.id)||seen.has(row.id)||row.path!=='items/'+row.id+'.json')throw Error('Registry 索引路径无效');
   seen.add(row.id);const item=await read(row.path);
-  if(item.id!==row.id||item.kind!==row.kind||JSON.stringify(item.dependencies)!==JSON.stringify(row.dependencies)||item.files?.length!==row.fileCount||item.framework!==row.framework||!isDeepStrictEqual(item.runtime,row.runtime))throw Error('Registry 索引与模块不一致');
+  if(!item||item.id!==row.id||item.kind!==row.kind||JSON.stringify(item.dependencies)!==JSON.stringify(row.dependencies)||item.files?.length!==row.fileCount||item.framework!==row.framework||!isDeepStrictEqual(item.runtime,row.runtime))throw Error('Registry 索引与模块不一致');
   if(row.files!==undefined&&!isDeepStrictEqual(row.files,item.files.map(({path,sha256})=>({path,sha256}))))throw Error("Registry 索引文件摘要不一致");
   items.push(item);
  }
@@ -30,6 +30,7 @@ export async function readLocalRegistry(directory){
 }
 async function main(){
  const args=process.argv.slice(2);
+ if(args[0]==='--fingerprint'){if(args.length!==2)throw Error('用法：--fingerprint <registry>');console.log(JSON.stringify(registryFingerprint(await readLocalRegistry(args[1])),null,2));return;}
  if(['--preflight-update','--prepare-update'].includes(args[0])){
   const mode=args.shift(),previous=args.shift(),next=args.shift(),parent=args.shift();
   const name=mode==='--prepare-update'?args.shift():undefined;

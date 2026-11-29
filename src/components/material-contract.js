@@ -24,5 +24,8 @@ export function normalizeMaterial(values, { complete = true } = {}) {
 export function materialStyle(values) {
     const normalized = normalizeMaterial(values);
     const css = warmLayoutCssValues({ ...warmDefaults, ...normalized });
-    return { backgroundColor: normalized.surface, backgroundImage: css['--warm-card-gradient'], boxShadow: css['--warm-card-shadow'] };
+    const backgroundImage = css['--warm-card-gradient'], boxShadow = css['--warm-card-shadow'];
+    if (typeof backgroundImage !== 'string' || typeof boxShadow !== 'string')
+        throw Error('材质 CSS 生成契约不完整');
+    return { backgroundColor: normalized.surface, backgroundImage, boxShadow };
 }

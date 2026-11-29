@@ -171,3 +171,17 @@ React / Vue：共享 Option、TabItem、ValueState、OpenState、PortalHost、�
 证据（全部私有新目录、不覆盖历史）：`registry-ts-20261129-final` 实际29/29 安装、1100浅/390深、原 Grid/材质、弹簧中间帧反向、取消、拖拽释放、自然高度调整、减少动画、键盘、0横溢及页面异常；`effect-material-ts-20261129-a` 真实 background-effects 固定556221f 的隔离依赖副本、21/21 安装、实际 strict 宿主 TSC/Vite 和双主题材质交互通过。上述运行证据取得后仅追加材质/动效交付说明，最终安装复验另记。旧 rc.1→rc.3 实际隔离候选通过；`registry-ts-rc2-upgrade-20261129` 从固定 `17524a7` 重建 rc.2 并隔离安装后生成 rc.3 候选，15个文件变化，原安装保留；上一批私有 rc.2 运行目录仅24/25匹配固定提交，原因是当时运行证据生成后补写 materials/README.md，锁摘要随之不同。此处不将原目录冒充最终提交快照、不修改其历史锁或 README。正式发布门禁及 Firefox/MRR 来源阻塞保持不变。
 
 最终封存：`registry-ts-20261129-sealed`、`effect-material-ts-20261129-sealed` 重跑全部对应浏览器操作及实际宿主 TSC/Vite；与最终 dist/registry 逐文件及版本锁复验分别29/29、21/21。真实 dist `registry-ts-site-20261129-final` 1440浅/390深 Registry 切换、复制、材质撤销及弹簧减少动画通过，无横溢。最终完整 npm run check：432/432、27生成文件一致性、11语义色、ESLint、字体/React/静态构建/check-dist 全通过；1128发布知识文件，531资产，字体2.25MiB。首次失败的3个测试（2个共享声明夹具、1个TS路径CI规则）、1处未用导入已修复并复验；esbuild旧图鉴产物字节不变。未执行完整正式四浏览器或远程CI。
+
+## 工程架构与研发效率治理（2026-11-29）
+
+基线 `0917b5b`；主站 0.10.0、Foundation 研发候选 `1.2.0-rc.4`。16 个模块、50 个去重交付文件，v1 协议、旧 ID 和依赖锁不变。新增 CLI `--fingerprint` 对完整已读取的快照计算 SHA-256（不是签名）；本轮指纹 `e6f54bc38cef0931587ce12c2f2ba5253f468aae1758d42e0e1c4fd4391f3e52`。拒绝模块/依赖异常与索引、文件中间路径符号链接。由固定基线重建 rc.3 并与原封存安装逐文件校验 29/29，独立 rc.4 候选 29/29、仅 3 个源码变化、无运行依赖变化、旧安装完整，见私有 engineering-rc3-upgrade-rc4。未切换真实宿主。
+
+严格索引检查与 TS ESLint 已启用；核心 workbench-state 迁移、纯 reducer 与 Hook 副作用分离；29 个兼容产物一致性。内部 workbench-state.d.ts 精确排除静态发布并断言不存在，保留原版本化相对导入。资产与项目结构使用已有 JSON Schema 2020-12 + Ajv（conditional required 的 authoring lint 例外不影响实例校验），原业务及许可规则保留；531 资产、37 项目结构通过。复制交付需显式 copyable:true，原目录数据不改。模块图静态相对运行时导入 128 节点、206 边、无环（不含动态导入及包内部依赖）。生成映射暂仍显式。审查其余大型组件后不机械拆分。
+
+CI 未知核心运行源码保守触发 build/visual；普通独立 Demo 和文档维持原路径，正式门禁不减。Token 每文件原子写入且相同内容不改 mtime，四并发构建/重复构建测试通过；不是整个文件集事务。定向复验使用 Node 原生测试入口，尚未合并全部重复夹具。AGENTS 与 ROADMAP 历史原文独立归档，保留未关闭事项。
+
+验收：最终完整 npm run check 440/440、29 生成产物、11 语义色、ESLint、真实字体/React/静态构建/check-dist 全通过，1128 知识文件、531 资产、字体 2.25 MiB；静态入口及独立图鉴不额外改动。私有 registry-engineering-site-rc4：1440 浅/390 深真实 dist 交互与复制，无横溢；registry-engineering-runtime-rc4：安装 29/29、1100 浅/390 深独立组件拖拽/撤销、连续及弹簧动画、中断、取消、减少动画、自然高度、键盘通过。未执行正式四浏览器或远程 CI；既有 Firefox/MRR 阻塞保留。
+
+性能证据：engineering-baseline-0917b5b.json 与 engineering-candidate-rc4.json 使用同一 Mac Chromium 159.0.8154.6、阻断外网、531 真实资产。六查询各 2 次预热及 10 次采样，结果 ID 摘要全部相同，查询中位数范围 0.66–2.01 → 0.65–2.03ms；主站就绪 295→310ms，Registry 打开 164→156ms；12 轮材质/弹簧切换约 50ms/轮，GC 后堆增量 400696→361544 字节，Documents 4→4；节点增量 61、监听器增量 7 两轮一致。单次诊断未证明速度改善或长期无泄漏，不增加 Worker、缓存层或重型优化。补充 engineering-candidate-rc4-ui.json：实际全局搜索结果可见 18–30ms，三次资产切换（标题及 iframe URL 已更新）393–1002ms；含自动化等待，不等价于 iframe 内容可交互延迟，未做同口径历史对照。所有运行证据独立于 Git，candidate sourceHead 为工作树基线，bundleSha256 与 Registry 指纹绑定实际产物。
+
+未启用 exactOptionalPropertyTypes、未完整迁移 React 业务或所有协议；保留现有发布安全边界。历史私有资产、锁及来源项目不改，不推送、不合并、不发布。

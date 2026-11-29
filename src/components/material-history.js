@@ -22,14 +22,16 @@ export function reduceMaterialHistory(state, action) {
         case 'end': return state.transaction ? record(state, state.transaction) : state;
         case 'cancel': return state.transaction ? { ...state, values: state.transaction, transaction: null } : state;
         case 'undo': {
-            if (state.transaction || !state.past.length)
+            const previous = state.past.at(-1);
+            if (state.transaction || !previous)
                 return state;
-            return { ...state, values: state.past[state.past.length - 1], past: state.past.slice(0, -1), future: [state.values, ...state.future] };
+            return { ...state, values: previous, past: state.past.slice(0, -1), future: [state.values, ...state.future] };
         }
         case 'redo': {
-            if (state.transaction || !state.future.length)
+            const following = state.future[0];
+            if (state.transaction || !following)
                 return state;
-            return { ...state, values: state.future[0], past: [...state.past, state.values].slice(-limit), future: state.future.slice(1) };
+            return { ...state, values: following, past: [...state.past, state.values].slice(-limit), future: state.future.slice(1) };
         }
         default: throw TypeError('未知材质历史操作');
     }

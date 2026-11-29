@@ -5,6 +5,7 @@
 import js from '@eslint/js';
 import hooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
 export default [
   {
@@ -23,6 +24,7 @@ export default [
     ],
   },
   js.configs.recommended,
+  ...tseslint.configs.recommended.map(config=>({...config,files:['src/typed/**/*.{ts,tsx}','scripts/typed/**/*.mts','tests/types/**/*.{ts,tsx}']})),
   {
     rules: {
       // 本仓库大量使用 `catch {}` 表达"预期中的可忽略失败"，允许空 catch 块。

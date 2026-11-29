@@ -6,6 +6,15 @@ const foundation=JSON.parse(fs.readFileSync(path.join(root,'tokens/foundation.js
 const palette=JSON.parse(fs.readFileSync(path.join(root,'tokens/themes.json'),'utf8'));
 const out=path.join(root,'dist');
 fs.mkdirSync(out,{recursive:true});
+// Concurrent read-only Registry tests used to truncate the same output files.
+// Publish complete files by rename, and leave byte-identical outputs untouched.
+function writeToken(name,content){
+ const target=path.join(out,name);
+ try{if(fs.readFileSync(target,'utf8')===content)return;}catch(error){if(error.code!=='ENOENT')throw error;}
+ const temporary=fs.mkdtempSync(path.join(out,'.token-'));
+ try{const file=path.join(temporary,name);fs.writeFileSync(file,content,{flag:'wx'});fs.renameSync(file,target);}
+ finally{fs.rmSync(temporary,{recursive:true,force:true});}
+}
 const direct={};
 for(const group of ['space','radius','type','motion','size']){
  for(const [key,val] of Object.entries(foundation[group])){
@@ -27,9 +36,9 @@ for(const [accent,modes] of Object.entries(palette.accents)){
  css+='@media (prefers-color-scheme: dark) {\n  [data-accent="'+accent+'"]:not([data-theme="light"]):not([data-theme="dark"]) {\n'+decl(modes.dark).split('\n').map(x=>'  '+x).join('\n')+'\n  }\n}\n\n';
 }
 css+='[data-density="compact"] { --ui-row-height: 30px; }\n';
-fs.writeFileSync(path.join(out,'theme.css'),css);
-fs.writeFileSync(path.join(out,'tokens.json'),JSON.stringify({foundation,...palette},null,2)+'\n');
-fs.writeFileSync(path.join(out,'tokens.ts'),'// Generated; do not edit.\nexport const foundationTokens = '+JSON.stringify(foundation,null,2)+' as const;\nexport const semanticTokens = '+JSON.stringify(palette,null,2)+' as const;\nexport type ThemeName = keyof typeof semanticTokens.themes;\nexport type AccentName = keyof typeof semanticTokens.accents;\n');
+writeToken('theme.css',css);
+writeToken('tokens.json',JSON.stringify({foundation,...palette},null,2)+'\n');
+writeToken('tokens.ts','// Generated; do not edit.\nexport const foundationTokens = '+JSON.stringify(foundation,null,2)+' as const;\nexport const semanticTokens = '+JSON.stringify(palette,null,2)+' as const;\nexport type ThemeName = keyof typeof semanticTokens.themes;\nexport type AccentName = keyof typeof semanticTokens.accents;\n');
 const rustKey=k=>(/^[0-9]/.test(k)?'S'+k:k).replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/-/g,'_').toUpperCase();
 const rustGroup=(name,vals,depth)=>' '.repeat(depth)+'pub mod '+(name==='type'?'typography':name)+' {\n'+Object.entries(vals).filter(([k])=>!k.startsWith('$')).map(([k,v])=>' '.repeat(depth+4)+'pub const '+rustKey(k)+': &str = '+JSON.stringify(v.$value)+';').join('\n')+'\n'+' '.repeat(depth)+'}\n';
 let rs='// Generated. Parse these strings into GPUI types at the adapter boundary.\npub mod ui_tokens {\n';
@@ -44,5 +53,5 @@ for(const [name,modes] of Object.entries(palette.accents)){
  rs+='        }\n';
 }
 rs+='    }\n}\n';
-fs.writeFileSync(path.join(out,'tokens.rs'),rs);
+writeToken('tokens.rs',rs);
 console.log('Built '+Object.keys(direct).length+' foundation tokens and '+Object.keys(palette.accents).length+' accents.');

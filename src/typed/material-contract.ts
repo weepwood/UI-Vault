@@ -43,5 +43,7 @@ export function normalizeMaterial(values:unknown,{complete=true}:{complete?:bool
 export function materialStyle(values:MaterialValues):{backgroundColor:string;backgroundImage:string;boxShadow:string}{
  const normalized=normalizeMaterial(values);
  const css=warmLayoutCssValues({...warmDefaults,...normalized}) as Record<string,string>;
- return {backgroundColor:normalized.surface,backgroundImage:css['--warm-card-gradient'],boxShadow:css['--warm-card-shadow']};
+ const backgroundImage=css['--warm-card-gradient'],boxShadow=css['--warm-card-shadow'];
+ if(typeof backgroundImage!=='string'||typeof boxShadow!=='string')throw Error('材质 CSS 生成契约不完整');
+ return {backgroundColor:normalized.surface,backgroundImage,boxShadow};
 }

@@ -1,6 +1,6 @@
 # UI-Vault 当前架构
 
-更新：2026-11-23。本文描述当前主分支之后本轮工程治理 PR 中的实际设计；历史阶段说明保留在 Git 历史与 `DESIGN-HISTORY.md` 中。
+更新：2026-11-29。描述当前独立研发分支的实际架构；发布状态及历史记录见 ROADMAP 与 docs/history。
 
 ## 项目定位
 
@@ -14,6 +14,7 @@ index.html  （三栏外壳、初始回退 DOM）
        └─ assets/react-workbench.js  （esbuild 构建）
             ├─ src/react-workbench.jsx   React 单根 + Portals
             ├─ src/useWorkbench.js       useReducer + Effects
+            ├─ src/workbench-reducer.js    无 DOM 的纯状态转换
             ├─ src/components/          目录、预览、菜单、设置和 Dialog
             └─ assets/core/             可测试的纯函数
                  ├─ catalog.js          搜索/排序/过滤
@@ -53,7 +54,7 @@ scripts/build.mjs        （白名单静态发布）
 dist/ → GitHub Pages
 ```
 
-`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段；`scripts/lib/catalog.mjs` 执行运行时及跨字段验证。两个文件需要一起更新，严禁直接编辑生成的 `content/assets.json`。
+`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段；`scripts/lib/catalog.mjs` 执行运行时及跨字段验证。JSON Schema 2020-12 由 Ajv 实际验证；手写语义检查保留，新增字段需同步必要的业务规则，严禁直接编辑生成的 `content/assets.json`。
 
 `source=local` 的资源由 `preview` 指向本地 Demo HTML；`source=external` 可登记真实存在的 `siteUrl`，在 iframe 加载失败或被 CSP 拦截时保留原站链接。
 
@@ -72,7 +73,8 @@ dist/ → GitHub Pages
 ```text
 npm ci
 npm run check
-  ├─ 资产目录验证
+  ├─ 严格类型与兼容产物逐字节检查
+  ├─ Schema + 资产目录语义验证
   ├─ Node 单元 / 协议回归
   ├─ 设计对比度审计
   ├─ React + 图鉴 + 字体构建
@@ -95,3 +97,12 @@ npm run check
 不统一迁移所有 HTML/Vue/React Demo，不建立账号系统，不要求数据库，不自动抓取私有仓库，不把第三方设计参考当作已授权可安装组件。
 
 进一步的组件行为测试、无障碍审计、性能预算和多技术栈安装支持见 `ROADMAP.md`。
+
+
+## TypeScript 与交付边界
+
+- src/typed 与 scripts/typed 为已迁移核心资产和 Registry 的维护源；tsc 固定生成旧路径兼容 JS/JSX/MJS 与声明，非全库 TS。
+- 主站状态模型 canonical src/typed/workbench-state.ts，生成 assets/core/workbench-state.js；纯 reducer 不依赖 window，Hook 负责路由、存储及副作用。
+- 原 CSS/HTML Demo 与跨框架适配器保持独立。Registry 以显式模块白名单、依赖闭包及 v1 版本锁交付；新 fingerprint 对实际完整快照校验，不新增协议或服务。
+- 静态相对 import 图在维护源码范围内验证循环，类型专用边及动态 import 不在本次认证范围。
+- 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。

@@ -54,3 +54,20 @@ test('实际 CLI 版本预检、隔离候选、冲突退出 2 与宿主核查',a
   assert.equal(run.status,1);assert.equal(await readFile(original,'utf8'),'local customization');
  }finally{await rm(temp,{recursive:true,force:true});}
 });
+
+test('Registry 指纹绑定完整快照，拒绝索引内部符号链接',async()=>{
+ const temp=await mkdtemp(join(tmpdir(),'ui-vault-fingerprint-')),source=join(temp,'registry');
+ try{
+  execFileSync(process.execPath,[join(resolve(REGISTRY_ROOT),'scripts/build-tokens.mjs')]);await writeRegistry(resolve(REGISTRY_ROOT),source);
+  const call=()=>JSON.parse(execFileSync(process.execPath,['scripts/install-registry.mjs','--fingerprint',source],{encoding:'utf8'}));
+  const before=call();assert.match(before.sha256,/^[a-f0-9]{64}$/);assert.equal(before.modules,16);assert.deepEqual(call(),before);
+  const file=join(source,'items/foundation-tokens.json'),item=JSON.parse(await readFile(file,'utf8'));
+  item.notice+=' 说明变更';await writeFile(file,JSON.stringify(item));assert.notEqual(call().sha256,before.sha256);
+  if(process.platform!=='win32'){
+   const {rename,symlink}=await import('node:fs/promises');
+   await rename(join(source,'items'),join(source,'real-items'));
+   await symlink(join(source,'real-items'),join(source,'items'),'dir');
+   await assert.rejects(readLocalRegistry(source),/不安全/);
+  }
+ }finally{await rm(temp,{recursive:true,force:true});}
+});

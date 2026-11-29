@@ -19,9 +19,9 @@ export function safeSourcePath(path,assetId){
 }
 export function getSourceFiles(asset){
   if(asset?.source!=='local')return [];
-  // 旧单文件资产沿用 code；明确标记为多文件的资产必须列出可公开的文件。
+  // 仅显式允许单文件交付时回退到 code；其它资产必须登记公开源码文件。
   const entries=Array.isArray(asset.sourceFiles)?asset.sourceFiles:
-    asset.copyable!==false&&asset.code?[{path:asset.code}]:[];
+    asset.copyable===true&&asset.code?[{path:asset.code}]:[];
   const seen=new Set();
   return entries.map(item=>{
     const path=item?.path;
