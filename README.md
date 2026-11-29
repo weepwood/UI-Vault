@@ -1,6 +1,11 @@
-# UI Vault · 个人 UI 设计资产工作台
+# UI Vault · 面向 AI 的可视化设计资产库
 
-将喜欢的 UI 风格、组件、动效、布局和可运行 Demo 持续收藏到同一个工作台。
+浏览喜欢的 UI 风格、组件、动效、布局和可运行 Demo，预览真实效果，一键复制设计提示词与可附带源码，再交给 AI 在目标项目适配。
+
+- 预览顶部「复制给 AI」：复制当前资产及版本的参考上下文。
+- 「资料 / 源码」→「AI 提示词」：单独复制或下载 PROMPT.md，也可下载完整 AI-CONTEXT.md。
+- 源码标签可直接选择、复制、下载单个文件；Registry 与 ZIP 在高级工具中。
+- [AI 资产参考与复用协议](docs/AI-ASSET-REFERENCE.md)（含边界和验收方法）。
 
 - [GitHub 仓库](https://github.com/weepwood/UI-Vault)
 - [Project 注册表](docs/PROJECT-REGISTRY.md)

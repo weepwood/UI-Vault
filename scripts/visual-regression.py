@@ -1663,6 +1663,7 @@ def verify_expanded_workbench_screenshots(browser, origin):
                 page.locator(".source-file-browser summary").click()
                 page.locator(".source-file-browser").get_by_role("button",name="styles.css",exact=False).click()
                 page.wait_for_function("()=>document.querySelector('#source-status')?.textContent.startsWith('CSS ·')")
+                page.get_by_role("button",name="高级交付与阅读工具").click()
                 assert page.locator(".source-current-path").inner_text().endswith("/styles.css")
                 page.get_by_role("checkbox",name="自动换行").check()
                 assert page.locator(".source-view").evaluate("(el)=>getComputedStyle(el).whiteSpace")=="pre-wrap"
@@ -1707,10 +1708,10 @@ def verify_compact_source_reader(browser, origin):
             }""")
             assert abs(dialog.bounding_box()["height"]-before)<=2
             page.screenshot(path=str(OUTPUT/f"source-compact-{width}x{height}-{theme}.png"))
-            page.get_by_role("button",name="交付与阅读工具").click()
+            page.get_by_role("button",name="高级交付与阅读工具").click()
             expect(page.locator("#source-reuse-manifest")).to_be_visible()
             expect(page.locator("#source-foundation-project")).to_be_visible()
-            page.get_by_role("button",name="收起交付工具").click()
+            page.get_by_role("button",name="收起高级工具").click()
             expect(page.locator("#source-reuse-manifest")).to_be_hidden()
             code.focus()
             expect(code).to_be_focused()
@@ -1866,6 +1867,7 @@ def verify_material_tokens_and_registry_link(browser, origin):
             page.locator(".source-file-browser").get_by_role("button",name="SearchField.jsx",exact=False).click()
             expect(page.locator("#source-code")).to_contain_text("export function SearchField")
             source=page.locator("#source-code").text_content()
+            page.get_by_role("button",name="高级交付与阅读工具").click()
             page.get_by_role("button",name="浏览通用 Foundation Registry",exact=True).click()
             expect(page.get_by_role("combobox",name="选择 Registry 模块")).to_be_visible()
             page.get_by_role("combobox",name="选择 Registry 交付组合").select_option("vue")
@@ -2871,7 +2873,7 @@ def verify_registry_browser(browser, origin):
             page.locator("#preview-info").click()
             page.locator("#tab-source").click()
             assert not reads
-            if width<=360:page.get_by_role("button",name="交付与阅读工具").click()
+            page.get_by_role("button",name="高级交付与阅读工具").click()
             page.get_by_role("button",name="浏览 Foundation Registry").click()
             page.get_by_text("无法读取 Registry。",exact=False).wait_for()
             page.get_by_role("button",name="重试",exact=True).click()
@@ -3013,6 +3015,8 @@ def verify_release_keyboard_and_performance(browser, origin):
         page.locator("#tab-overview").focus()
         page.keyboard.press("ArrowRight")
         assert page.locator("#tab-source").get_attribute("aria-selected")=="true"
+        page.keyboard.press("ArrowRight")
+        assert page.locator("#tab-ai").get_attribute("aria-selected")=="true"
         page.keyboard.press("ArrowRight")
         assert page.locator("#tab-page-info").get_attribute("aria-selected")=="true"
         panel=page.locator(".demo-parameter-panel")

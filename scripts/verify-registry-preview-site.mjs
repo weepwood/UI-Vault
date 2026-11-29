@@ -32,7 +32,7 @@ try{
   await page.goto(base+'?asset=ui-foundation-kit',{waitUntil:'domcontentloaded'});
   await page.locator('#preview-info').click();await page.locator('#tab-source').click();
   const button=page.getByRole('button',{name:'浏览 Foundation Registry',exact:true});
-  const tools=page.getByRole('button',{name:'交付与阅读工具'});
+  const tools=page.getByRole('button',{name:'高级交付与阅读工具'});
   await expect(button.or(tools).first()).toBeVisible();
   if(!(await button.isVisible()))await tools.click();
   await button.click();

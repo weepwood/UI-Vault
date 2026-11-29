@@ -25,7 +25,9 @@ test('管理视图保持原三栏 iframe 组件隔离，不在预览 iframe 中�
  const hooks=read('src/useWorkbench.js');
  assert.doesNotMatch(frame,/projectStatusRows|deployment\.state|collectPreviewHealth/);
  assert.match(hooks,/fetchJSON\('content\/preview-health\.json'/);
- assert.match(app,/createPortal\(<ProjectOperationsPanel/);
+ assert.match(app,/createPortal\(operationsActive&&<ProjectOperationsPanel/);
+ assert.match(read("src/components/SettingsPanel.jsx"),/id="operations-open"/);
+ assert.doesNotMatch(app,/id="operations-open"/);
 });
 
 test('左侧分类、搜索会从管理页返回预览，移动端切换管理页关闭导航遮罩',()=>{
