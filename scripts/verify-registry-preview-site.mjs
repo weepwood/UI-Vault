@@ -34,7 +34,7 @@ try{
   const button=page.getByRole('button',{name:'浏览 Foundation Registry',exact:true});
   if(!(await button.isVisible()))await page.getByRole('button',{name:'交付与阅读工具'}).click();
   await button.click();
-  const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(15);
+  const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(16);
   await select.selectOption('foundation-react-gradient-editor');
   const preview=page.getByRole('region',{name:'Registry 实际组件预览'});
   await preview.getByLabel('预览主题').selectOption(theme);
@@ -44,6 +44,7 @@ try{
   const copied=await page.evaluate('navigator.clipboard.readText()');if(!copied.endsWith('foundation-react-gradient-editor'))throw Error('复制错误');
   const file=join(out,theme+'-gradient.png');await page.screenshot({path:file});
   await select.selectOption('foundation-react-continuous-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
+  await select.selectOption('foundation-react-spring-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.locator('.ui-spring-fold')).toHaveAttribute('data-motion-state','idle');await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
   await select.selectOption('foundation-react-gradient-editor');await expect(stop).toHaveAttribute('aria-valuenow','50');
   const geometry=await page.locator('.registry-browser').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));if(geometry.scroll>geometry.client+1)throw Error('Registry 横溢 '+JSON.stringify(geometry));
   if(errors.length)throw Error(errors.join('\n'));

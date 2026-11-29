@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'subprojects/ui-foundation-kit/**'
+      - 'src/typed/**'
+      - 'scripts/typed/**'
+      - 'scripts/sync-typed-assets.mjs'
+      - 'tsconfig.json'
       - 'scripts/lib/reuse-registry.mjs'
       - 'scripts/lib/registry-install.mjs'
       - 'scripts/install-registry.mjs'
@@ -31,6 +35,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
       - name: 从已验收的完整锁文件安装隔离工具链
         run: |
           mkdir -p "$RUNNER_TEMP/registry-runtime"

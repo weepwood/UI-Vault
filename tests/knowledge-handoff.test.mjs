@@ -23,11 +23,11 @@ const {items}=await inspectCatalog(),index=await buildKnowledgeIndex(ROOT,items)
 // generated dist directory, or depend on test order/runner platform.
 async function fixtureRegistry(root){
  const kit=join(root,REGISTRY_ROOT);
- for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','materials','scripts/build-tokens.mjs','adapters/react','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
+ for(const path of ['package.json','LICENSE','INTEGRATION.md','tokens','styles','materials','scripts/build-tokens.mjs','adapters/react','adapters/shared','adapters/vue/src/components','adapters/vue/README.md','adapters/vue/PRIMITIVES.md']){
   const target=join(kit,path);await mkdir(dirname(target),{recursive:true});
   await cp(join(ROOT,REGISTRY_ROOT,path),target,{recursive:true});
  }
- for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','src/components/material-contract.d.ts','src/components/material-history.js','src/components/material-history.d.ts','src/components/GradientStopEditor.d.ts','src/components/ShadowLayerEditor.d.ts','src/components/ContinuousDisclosure.jsx','src/components/ContinuousDisclosure.d.ts','assets/ui/continuous-disclosure.css','assets/core/demo-parameters.js']){
+ for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','src/components/material-contract.d.ts','src/components/material-history.js','src/components/material-history.d.ts','src/components/GradientStopEditor.d.ts','src/components/ShadowLayerEditor.d.ts','src/components/ContinuousDisclosure.jsx','src/components/ContinuousDisclosure.d.ts','src/components/SpringDisclosure.jsx','src/components/SpringDisclosure.d.ts','src/components/spring-motion.js','src/components/spring-motion.d.ts','assets/ui/continuous-disclosure.css','assets/core/demo-parameters.js']){
   const target=join(root,path);await mkdir(dirname(target),{recursive:true});await cp(join(ROOT,path),target);
  }
  execFileSync(process.execPath,[join(kit,'scripts/build-tokens.mjs')],{stdio:'pipe'});

@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 test('Registry 浏览器对全部已登记模块的依赖顺序与 CLI 一致',async()=>{
   execFileSync(process.execPath,[REGISTRY_ROOT+'/scripts/build-tokens.mjs']);
   const registry=await buildRegistry(REGISTRY_ROOT),index=readRegistryIndex(registry.index);
-  assert.equal(index.items.length,15);
+  assert.equal(index.items.length,16);
   for(const item of index.items){
     const plan=planRegistryInstall(registry,[item.id]);
     assert.deepEqual(registryDependencyList(index,item.id).map(row=>row.id),plan.modules.map(row=>row.id));

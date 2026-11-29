@@ -56,3 +56,5 @@ test('新资产预览、连续开合及历史状态走视觉门禁，声明走�
  for(const path of ['src/components/RegistryAssetPreview.jsx','src/components/ContinuousDisclosure.jsx','src/components/material-history.js'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
  for(const path of ['src/components/ContinuousDisclosure.d.ts','src/components/GradientStopEditor.d.ts'])assert.deepEqual(pr([path]),{...fast,build:true});
 });
+
+test('TypeScript 原生资产及编译配置纳入构建和视觉风险',()=>{assert.deepEqual(pr(['src/typed/SpringDisclosure.tsx']),{...fast,build:true,visual:true});assert.deepEqual(pr(['tsconfig.json']),{...fast,build:true});});

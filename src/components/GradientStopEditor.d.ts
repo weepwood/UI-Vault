@@ -1,12 +1,11 @@
-import type {InputHTMLAttributes,ReactNode} from 'react';
-import type {MaterialValues,MaterialKey,MaterialNumberKey} from './material-contract.js';
-export interface MaterialEditorProps {
- values:MaterialValues; disabled?:boolean; onPatch:(patch:Partial<MaterialValues>)=>void;
- onEditStart:(key:MaterialKey)=>void; onEditEnd:(key:MaterialKey)=>void;
- numberProps:(key:MaterialNumberKey)=>InputHTMLAttributes<HTMLInputElement>;
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+import React from 'react';
+export type { MaterialEditorProps } from './material-contract.js';
+import type { MaterialEditorProps } from './material-contract.js';
+type PositionKey = 'gradientMidPosition' | 'gradientMid2Position';
+export interface GradientEditorProps extends MaterialEditorProps {
+    onStart: (key: PositionKey) => void;
+    onMove: (key: PositionKey, value: number) => void;
+    onEnd: () => void;
 }
-export function GradientStopEditor(props:MaterialEditorProps&{
- onStart:(key:'gradientMidPosition'|'gradientMid2Position')=>void;
- onMove:(key:'gradientMidPosition'|'gradientMid2Position',value:number)=>void;
- onEnd:()=>void;
-}):ReactNode;
+export declare function GradientStopEditor({ values, disabled, onPatch, onStart, onMove, onEnd, onEditStart, onEditEnd, numberProps }: GradientEditorProps): React.JSX.Element;

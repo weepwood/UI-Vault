@@ -157,3 +157,17 @@ MRR 远端 integration/v1.2 实时核对 `542b6ebc4b22102839f95150e845cb8c4666e8
 - registry-third-frameworks-20261129：固定锁 npm ci --offline 115 包，React/Radix 和 Vue/Reka 分别16/16实际安装构建。Chromium 1100浅/390深四场景：输入与开关、键盘页签、Dialog/Popover Escape 焦点恢复、禁用项/受控选择、边缘定位及真实背景色。初次即时定位读数失败，等待正常定位后实际边界通过；未保证首帧无偏移。Element Plus 沿用上批原私有夹具证据，本轮未再运行 MRR；没有声称统一了三个库的所有 API 或实际业务宿主。
 
 使用现有版本指纹、构建和验证机制；新 CSS 纳入缓存检查、新预览/历史/开合纳入视觉风险。完整字体构建使用隔离 Python venv、锁定 fontTools 4.60.2 和缓存上游字体，不降低 TLS；完整静态构建、check-dist 实际通过，1128 个知识发布文件、531 公共资产、9份字体2.25MiB。未执行正式四浏览器发布门禁；Firefox 和 MRR 来源阻塞不关闭。所有新增试验仅本地，不推送、不合并、不发布。
+
+## TypeScript 渐进式工程化第一批（2026-11-29）
+
+基线 `17524a7`，Foundation 研发候选 `1.2.0-rc.3`，主站仍为 0.10.0。公共 Registry 16 项、协议 v1 不变。固定 TypeScript 5.9.3、React 19 类型、Node 22 类型、Vue 3.5.24（类型检查开发依赖），复用现有 esbuild 和 Node CLI。根 tsconfig strict/noUnusedLocals/noUnusedParameters、skipLibCheck=false；只纳入 `src/typed`、`scripts/typed`、`tests/types`，已有 JS 可被导入但 checkJs=false，不声称全库类型安全。ESLint 仍检查既有 JS/JSX 与生成兼容实现，不新增 TypeScript ESLint 解析器。旧 esbuild 构建显式隔离 tsconfig 选项，防止独立 Ant/Material Web 图鉴的既有编译产物改变；实际两图鉴 Git 字节无变化。
+
+开发规则：只修改 `src/typed` 下 HEX/渐变/阴影/Grid 开合/材质参数/历史状态/弹簧及 `scripts/typed` 下 Registry 构建、安装、协议实现；使用 `npm run types:sync` 生成旧路径兼容 JS/JSX/MJS 及声明，27 个文件由固定 tsc 同源生成并提交。`npm run typecheck` 在临时目录严格编译、逐字节检查，拒绝过期产物，不写工作树；快速/完整检查与 deploy、Registry CI 均执行。Registry 不强制宿主安装 TS，原安装路径、ID、JSON 结构、锁、哈希/路径/冲突/运行时校验不变；仍以运行时验证为信任边界。材质表与 TS 的21字段/类型对照检查，旧参数校验器保持单一来源。
+
+React / Vue：共享 Option、TabItem、ValueState、OpenState、PortalHost、按钮/字段语义。React 交付原语、Button/Input/Switch 的生成声明；Vue 原语生成声明，原 SFC 已用 TypeScript。各自保留 value/onValueChange、modelValue/update:modelValue 及 open 事件，不重写 Radix/Reka 或统一其完整 API。Root 正反类型用例及实际 Registry 安装后的消费端 strict tsc 证明错误选择值、非法材质属性、协议版本、preflight 写入标志被拒绝；`registry-ts-frameworks-20261129-a` 初始锁 npm ci --offline 115包，另仅在新试验目录安装两份固定 React 类型包，React 21/21、Vue 18/18 文件安装、独立构建、消费者类型检查及四主题/宽度场景 Chromium 浮层定位、焦点、表单和主题通过。Element Plus 使用既有验收，本轮未重新运行 MRR。
+
+新增 `foundation-react-spring-disclosure`：复用原独立临界阻尼研究，解析步进 ω=21、idle/springing/dragging 判别联合、目标反向位置与速度继承、跟手与释放速度投影、pointercancel 回归受控目标、自然高度 ResizeObserver、减少动态效果与收敛/卸载停止 RAF。原 Grid 模块保持独立，不称物理弹簧。新模块仅 React/Token，无额外运行时依赖；单项安装、双 JSX 编译和精确步进/速度/范围/异常数值单测通过。Registry 实际预览加入弹簧。仅一维高度/指针手势，不是通用 FLIP、复杂多指或重排引擎。真实业务宿主手势与硬件触控尚未认证。
+
+证据（全部私有新目录、不覆盖历史）：`registry-ts-20261129-final` 实际29/29 安装、1100浅/390深、原 Grid/材质、弹簧中间帧反向、取消、拖拽释放、自然高度调整、减少动画、键盘、0横溢及页面异常；`effect-material-ts-20261129-a` 真实 background-effects 固定556221f 的隔离依赖副本、21/21 安装、实际 strict 宿主 TSC/Vite 和双主题材质交互通过。上述运行证据取得后仅追加材质/动效交付说明，最终安装复验另记。旧 rc.1→rc.3 实际隔离候选通过；`registry-ts-rc2-upgrade-20261129` 从固定 `17524a7` 重建 rc.2 并隔离安装后生成 rc.3 候选，15个文件变化，原安装保留；上一批私有 rc.2 运行目录仅24/25匹配固定提交，原因是当时运行证据生成后补写 materials/README.md，锁摘要随之不同。此处不将原目录冒充最终提交快照、不修改其历史锁或 README。正式发布门禁及 Firefox/MRR 来源阻塞保持不变。
+
+最终封存：`registry-ts-20261129-sealed`、`effect-material-ts-20261129-sealed` 重跑全部对应浏览器操作及实际宿主 TSC/Vite；与最终 dist/registry 逐文件及版本锁复验分别29/29、21/21。真实 dist `registry-ts-site-20261129-final` 1440浅/390深 Registry 切换、复制、材质撤销及弹簧减少动画通过，无横溢。最终完整 npm run check：432/432、27生成文件一致性、11语义色、ESLint、字体/React/静态构建/check-dist 全通过；1128发布知识文件，531资产，字体2.25MiB。首次失败的3个测试（2个共享声明夹具、1个TS路径CI规则）、1处未用导入已修复并复验；esbuild旧图鉴产物字节不变。未执行完整正式四浏览器或远程CI。

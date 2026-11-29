@@ -485,3 +485,9 @@ V0.10收口复核：PR #146 的 b23dfc3 首轮修复后正式远端45661183471�
 - background-effects 固定556221f 隔离宿主21/21安装、锁一致依赖副本、TSC/Vite、双主题真实框材质及拖拽/撤销、方向键不切换宿主、阴影换序通过；不改变shader/导出，不改宿主。React/Radix、Vue/Reka锁定离线安装构建各16/16，双主题四场景焦点/边缘浮层/表单/主题通过；Element Plus 沿用此前证据，未作全面 API 统一。弹簧、手势、动态页签、重排待正式交付。
 - 完整静态构建及check-dist通过，实际证据见 docs/REUSE-REGISTRY.md；保持正式四浏览器门禁与Firefox/MRR来源阻塞。原 unified 和并行宿主保持不变，不推送、合并、发布。
 - 第三批最终完整 npm run check：428/428 单测、11组语义色、ESLint、字体/React/静态构建和 check-dist 全通过；未进行完整四浏览器发布验收。
+
+### 2026-11-29 TypeScript 渐进式工程化第一批
+
+- 基线17524a7，Foundation 1.2.0-rc.3 / 16模块，主站0.10.0。固定TS5.9.3，strict/noUnused/skipLibCheck=false；原JS可引用但checkJs=false，不做全库机械迁移。核心材质、Grid及新弹簧实现改为src/typed唯一源码；Registry实际构建/安装/升级及协议类型在scripts/typed，自动生成27个旧路径兼容文件。仅编辑canonical源，npm run types:sync生成、npm run typecheck临时编译逐字节复验；快速、完整及CI均纳入。旧esbuild显式隔离TS配置，原独立图鉴产物字节不变。
+- 共享React/Vue原语语义类型，保留原Radix/Reka原生API及Vue SFC，实际安装消费者TS检查与双框架4场景Chromium通过。弹簧模块单独交付，解析临界阻尼、反向速度、指针拖拽/取消、自然高度、减少动画、停止RAF，未完成通用FLIP/多指/重排。真实background-effects材质TS/Vite及双主题通过；JS/TS兼容。历史rc.2证据与最终提交README一文件差异明示保留，固定提交重建rc.2→rc.3隔离更新通过；详细证据docs/REUSE-REGISTRY.md。未动来源/并行工作区，不推送、合并、发布；V0.11门禁不降，Firefox/MRR阻塞不关。
+- 最终完整 npm run check：432/432、27生成文件、11语义色、Lint、字体/React/静态构建/check-dist全通过；真实dist双宽度/主题、最终安装29/29及实际宿主21/21封存后与dist摘要一致。未执行正式四浏览器或远程CI。

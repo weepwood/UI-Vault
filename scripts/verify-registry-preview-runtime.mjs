@@ -12,7 +12,7 @@ const root=resolve('.'),data=await realpath(process.env.UI_VAULT_DATA),name=proc
 if(root===data||root.startsWith(data+sep)||data.startsWith(root+sep)||!/^[a-z0-9][a-z0-9-]{0,79}$/.test(name||''))throw Error('独立新试验目录必填');
 try{execFileSync('git',['-C',data,'rev-parse','--is-inside-work-tree'],{stdio:'ignore'});throw Error('私有目录位于 Git 中');}catch(e){if(e.status!==128)throw e;}
 const out=join(data,'reuse-trial',name);await mkdir(out,{mode:0o700});
-const ids=['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure'];
+const ids=['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure'];
 execFileSync(process.execPath,[REGISTRY_ROOT+'/scripts/build-tokens.mjs']);
 const registry=await buildRegistry(resolve(REGISTRY_ROOT));
 const {target}=await installRegistrySnapshot(registry,ids,out);
@@ -29,7 +29,7 @@ const preview=(await readFile(join(root,'src/components/RegistryAssetPreview.jsx
 await writeFile(join(out,'RegistryAssetPreview.jsx'),preview);
 const app=`import React from 'react';import {createRoot} from 'react-dom/client';
 import {RegistryAssetPreview} from './RegistryAssetPreview.jsx';
-function App(){const [id,setId]=React.useState('foundation-react-gradient-editor');return <main><select aria-label="资产" value={id} onChange={e=>setId(e.target.value)}>{['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure'].map(id=><option key={id}>{id}</option>)}</select><RegistryAssetPreview key={id} id={id}/></main>};
+function App(){const [id,setId]=React.useState('foundation-react-gradient-editor');return <main><select aria-label="资产" value={id} onChange={e=>setId(e.target.value)}>{['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure'].map(id=><option key={id}>{id}</option>)}</select><RegistryAssetPreview key={id} id={id}/></main>};
 createRoot(document.getElementById('app')).render(<App/>);`;
 const bundle=await build({stdin:{contents:app,resolveDir:out,loader:'jsx'},nodePaths:[join(root,'node_modules')],bundle:true,write:false,jsx:'automatic'});
 const require=createRequire(resolve(process.env.UI_VAULT_BROWSER_HOST,'package.json')),{chromium}=require('playwright'),{expect}=require('@playwright/test');
@@ -55,8 +55,24 @@ try{
   const focused=await hiddenContent.evaluate(e=>{const input=e.querySelector('input');input.focus();return e.contains(e.ownerDocument.activeElement);});if(focused)throw Error('折叠内容仍可聚焦');
   await page.emulateMedia({reducedMotion:'reduce'});await trigger.click();const duration=await fold.evaluate(e=>parseFloat(e.ownerDocument.defaultView.getComputedStyle(e).transitionDuration));if(duration>0.000011)throw Error('减少动态效果仍有过渡 '+duration);await expect.poll(async()=>(await fold.boundingBox()).height).toBeGreaterThan(1);
   await page.getByRole('button',{name:'增加内容'}).click();await expect(page.getByRole('checkbox',{name:'阶段 3'})).toBeVisible();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.getByLabel('资产').selectOption(ids[3]);await page.getByLabel('预览主题').selectOption(theme);
+  const spring=page.locator('.ui-spring-fold'),springTrigger=page.getByRole('button',{name:'进度面板'}),grip=page.getByRole('button',{name:'拖动开合面板'});
+  await expect(spring).toHaveAttribute('data-motion-state','idle');const naturalHeight=(await spring.boundingBox()).height;
+  await springTrigger.click();await page.waitForTimeout(65);
+  const first=(await spring.boundingBox()).height;if(!(first>0&&first<naturalHeight))throw Error('弹簧无中间帧');
+  await springTrigger.click();await expect(spring).toHaveAttribute('data-motion-state','idle');await expect.poll(async()=>Math.abs((await spring.boundingBox()).height-naturalHeight)).toBeLessThan(1);
+  await springTrigger.click();await expect(spring).toHaveAttribute('data-motion-state','idle');await expect.poll(async()=>(await spring.boundingBox()).height).toBeLessThan(1);
+  const gripBox=await grip.boundingBox();
+  await page.mouse.move(gripBox.x+gripBox.width/2,gripBox.y+gripBox.height/2);await page.mouse.down();await page.mouse.move(gripBox.x+gripBox.width/2,gripBox.y+gripBox.height/2+naturalHeight*.4,{steps:5});
+  await expect(spring).toHaveAttribute('data-motion-state','dragging');await grip.dispatchEvent('pointercancel',{pointerId:1,pointerType:'mouse'});await page.mouse.up();await expect(spring).toHaveAttribute('data-motion-state','idle');await expect(springTrigger).toHaveAttribute('aria-expanded','false');
+  await page.mouse.move(gripBox.x+gripBox.width/2,gripBox.y+gripBox.height/2);await page.mouse.down();await page.mouse.move(gripBox.x+gripBox.width/2,gripBox.y+gripBox.height/2+naturalHeight*.85,{steps:10});
+  await expect(spring).toHaveAttribute('data-motion-state','dragging');await page.mouse.up();await expect(springTrigger).toHaveAttribute('aria-expanded','true');await expect(spring).toHaveAttribute('data-motion-state','idle');
+  await page.getByRole('button',{name:'增加内容'}).click();await expect.poll(async()=>(await spring.boundingBox()).height).toBeGreaterThan(naturalHeight+10);await expect(spring).toHaveAttribute('data-motion-state','idle');
+  await page.emulateMedia({reducedMotion:'reduce'});await springTrigger.click();await expect(spring).toHaveAttribute('data-motion-state','idle');await expect.poll(async()=>(await spring.boundingBox()).height).toBeLessThan(1);
+  await grip.press('ArrowDown');await expect(springTrigger).toHaveAttribute('aria-expanded','true');await expect(spring).toHaveAttribute('data-motion-state','idle');
   if(errors.length)throw Error(errors.join('\n'));const geometry=await page.evaluate('({width:innerWidth,scrollWidth:document.documentElement.scrollWidth})');if(geometry.scrollWidth>width)throw Error('横向溢出');
-  const file=join(out,theme+'.png');await page.screenshot({path:file,fullPage:true});results.push({width,theme,openHeight,mid,geometry,sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
+  const file=join(out,theme+'.png');await page.screenshot({path:file,fullPage:true});results.push({width,theme,openHeight,mid,geometry,springMid:first,springNatural:naturalHeight,sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
  }
  await writeFile(join(out,'result.json'),JSON.stringify({status:'passed',verified,upgrade,results,scope:'installed source and actual preview component, isolated fixture'},null,2)+'\n');console.log(JSON.stringify({verified,upgrade:upgrade.readyForReview,results}));
 }finally{await browser.close();}
