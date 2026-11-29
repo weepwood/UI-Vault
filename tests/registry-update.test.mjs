@@ -84,3 +84,19 @@ test('宿主版本证据区分真实安装、缺失、未声明及不支持范�
   assert.equal((await inspectRegistryHost(reg,ids,dir)).readyForReview,true);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('运行依赖名称与对象原型重合时也按真实声明比较，安装名保持跨平台',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'registry-own-keys-'));
+ try{
+  const old=registry('1.0.0',[],{}),next=registry('1.1.0',[],{constructor:'1.0.0'});
+  await installRegistrySnapshot(old,ids,dir);
+  assert.deepEqual((await preflightRegistryUpdate(old,next,ids,dir)).runtimeChanges,[{package:'constructor',before:null,after:'1.0.0'}]);
+  await assert.rejects(installRegistrySnapshot(next,ids,dir,'UI-FOUNDATION'),/冲突|EEXIST/);
+  await assert.rejects(installRegistrySnapshot(next,ids,dir,'AUX'),/目录名/);
+  await assert.rejects(verifyRegistrySnapshot(next,ids,dir,'CON'),/目录名/);
+  await writeFile(join(dir,'package.json'),JSON.stringify({dependencies:{},devDependencies:{constructor:'1.0.0'}}));
+  await mkdir(join(dir,'node_modules','constructor'),{recursive:true});
+  await writeFile(join(dir,'node_modules','constructor','package.json'),JSON.stringify({name:'constructor',version:'1.0.0'}));
+  const host=await inspectRegistryHost(next,ids,dir);assert.equal(host.dependencies[0].declared,'1.0.0');assert.equal(host.readyForReview,true);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

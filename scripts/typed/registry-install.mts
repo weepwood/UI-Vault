@@ -3,8 +3,9 @@ import {mkdir,writeFile,rm,realpath,lstat,readFile,readdir} from 'node:fs/promis
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
+import {validRegistryRuntimeName,validRegistryFilePath,readRegistryIndex,assertRegistryModuleMatchesIndex} from '../../assets/core/registry-browser.js';
 const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
-const safePath=(value:unknown):value is string=>typeof value==='string'&&value.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part)&&!part.endsWith('.')&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part));
+const safePath=(value:unknown):value is string=>validRegistryFilePath(value);
 export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly string[]):InstallPlan{
   if(registry?.index?.format!=='ui-vault-foundation-registry'||registry.index.protocolVersion!==1||typeof registry.index.version!=='string'||!registry.index.version.trim()||!Array.isArray(registry.items)||!Array.isArray(requested)||!requested.length||requested.some(id=>typeof id!=='string'||!/^[-a-z0-9]+$/.test(id)))throw Error('Registry 协议错误');
   const items=new Map<string,RegistryModule>(),files=new Map<string,RegistryFile>(),directoryNames=new Map<string,string>(),visiting=new Set<string>(),visited=new Set<string>(),modules:InstallPlan["modules"]=[],runtime=new Map<string,string>();
@@ -29,7 +30,7 @@ export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly
     }
     if(item.runtime!==undefined&&(!item.runtime||typeof item.runtime!=='object'||Array.isArray(item.runtime)))throw Error('运行时依赖无效：'+id);
     for(const [name,range] of Object.entries(item.runtime||{})){
-      if(typeof range!=='string'||!range.trim()||!/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name))throw Error('运行时依赖无效：'+id);
+      if(typeof range!=='string'||!range.trim()||!validRegistryRuntimeName(name))throw Error('运行时依赖无效：'+id);
       if(runtime.has(name)&&runtime.get(name)!==range)throw Error('运行时版本冲突：'+name);
       runtime.set(name,range);
     }
@@ -49,7 +50,7 @@ function registryLock(plan:InstallPlan,requested:readonly string[]):RegistryLock
 // No writes, no dependency execution, no automatic repair. Never follow a symlink
 // within the installed directory, including ancestor directories of a registered file.
 export async function verifyRegistrySnapshot(registry:RegistrySnapshot,requested:readonly string[],parent:string,name='ui-foundation'):Promise<VerificationResult>{
-  if(!/^[a-zA-Z0-9_-]+$/.test(name))throw Error('目标目录名不合法');
+  if(typeof name!=='string'||!/^[a-zA-Z0-9_-]+$/.test(name)||!safePath(name))throw Error('目标目录名不合法');
   const plan=planRegistryInstall(registry,requested),expected=registryLock(plan,requested);
   const root=await realpath(parent),target=resolve(root,name),issues:VerificationIssue[]=[];
   let checked=0;
@@ -86,10 +87,11 @@ export async function verifyRegistrySnapshot(registry:RegistrySnapshot,requested
   return {target,registryVersion:plan.registryVersion,verified:issues.length===0,checked,total:plan.files.length,issues};
 }
 export async function installRegistrySnapshot(registry:RegistrySnapshot,requested:readonly string[],parent:string,name='ui-foundation'):Promise<InstallResult>{
-  if(!/^[a-zA-Z0-9_-]+$/.test(name))throw Error('目标目录名不合法');
+  if(typeof name!=='string'||!/^[a-zA-Z0-9_-]+$/.test(name)||!safePath(name))throw Error('目标目录名不合法');
   const plan=planRegistryInstall(registry,requested),{files}=plan;
   const root=await realpath(parent),target=resolve(root,name);
   // 排他创建：不覆盖既有目录或符号链接；失败仅移除本次新建目录。
+  if((await readdir(root)).some(entry=>entry!==name&&entry.toLowerCase()===name.toLowerCase()))throw Error('目标目录大小写冲突');
   await mkdir(target);
   try{
     for(const file of files){
@@ -114,9 +116,10 @@ export async function preflightRegistryUpdate(previous:RegistrySnapshot,next:Reg
     const from=oldFiles.get(path)??null,to=newFiles.get(path)??null;
     return {path,before:from,after:to,status:from===to?'unchanged':from===null?'added':to===null?'removed':'changed'};
   });
+  const runtimeValue=(runtime:InstallPlan['runtime'],name:string)=>Object.hasOwn(runtime,name)?runtime[name]??null:null;
   const runtimeChanges:RuntimeChange[]=[...new Set([...Object.keys(before.runtime),...Object.keys(after.runtime)])].sort()
-    .filter(name=>before.runtime[name]!==after.runtime[name])
-    .map(name=>({package:name,before:before.runtime[name]??null,after:after.runtime[name]??null}));
+    .filter(name=>runtimeValue(before.runtime,name)!==runtimeValue(after.runtime,name))
+    .map(name=>({package:name,before:runtimeValue(before.runtime,name),after:runtimeValue(after.runtime,name)}));
   const unexpected:string[]=[];
   const allowed=new Set(['REGISTRY-LOCK.json',...oldFiles.keys()]);
   const directories=new Set();
@@ -151,8 +154,11 @@ export async function prepareRegistryUpdate(previous:RegistrySnapshot,next:Regis
 
 /** SHA-256 of the validated snapshot's deterministic JSON representation. Not a signature. */
 export function registryFingerprint(registry:RegistrySnapshot){
+ readRegistryIndex(registry.index);
  const requested=registry.index.items.map(item=>item.id);
  if(requested.length!==registry.items.length||new Set(requested).size!==requested.length)throw Error('Registry 索引与模块数量不一致');
+ const modulesById=new Map(registry.items.map(item=>[item.id,item]));
+ for(const row of registry.index.items)assertRegistryModuleMatchesIndex(registry.index,row,modulesById.get(row.id));
  const plan=planRegistryInstall(registry,requested);
  return {registryVersion:plan.registryVersion,modules:plan.modules.length,files:plan.files.length,sha256:hash(JSON.stringify(registry))};
 }

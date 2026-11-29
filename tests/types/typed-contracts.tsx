@@ -31,4 +31,6 @@ const badNumber:Parameters<React.ComponentProps<typeof GradientStopEditor>['numb
 const badLock:RegistryLock['version']=2;
 // @ts-expect-error preflight never writes
 const badPlan:UpdatePlan['writePerformed']=true;
-void [select,vueSelect,dialog,vueDialog,missing,badVue,badNumber,badLock,badPlan];
+// @ts-expect-error optional property is omitted or boolean, not explicitly undefined
+const invalidDisabled:Pick<React.ComponentProps<typeof GradientStopEditor>,'disabled'>={disabled:undefined};
+void [invalidDisabled,select,vueSelect,dialog,vueDialog,missing,badVue,badNumber,badLock,badPlan];

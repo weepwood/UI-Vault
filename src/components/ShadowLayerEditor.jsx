@@ -1,7 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import React from 'react';
 import { HexColorInput } from './MaterialColorInput.jsx';
-export function ShadowActions({ values, disabled, onPatch, onEditStart, onEditEnd, numberProps }) {
+export function ShadowActions({ values, disabled = false, onPatch, onEditStart, onEditEnd, numberProps }) {
     const lastOpacity = React.useRef({});
     const [selected, setSelected] = React.useState('shadow');
     const layers = [['shadow', '主阴影'], ['shadow2', '第二层阴影']];

@@ -185,3 +185,14 @@ CI 未知核心运行源码保守触发 build/visual；普通独立 Demo 和文�
 性能证据：engineering-baseline-0917b5b.json 与 engineering-candidate-rc4.json 使用同一 Mac Chromium 159.0.8154.6、阻断外网、531 真实资产。六查询各 2 次预热及 10 次采样，结果 ID 摘要全部相同，查询中位数范围 0.66–2.01 → 0.65–2.03ms；主站就绪 295→310ms，Registry 打开 164→156ms；12 轮材质/弹簧切换约 50ms/轮，GC 后堆增量 400696→361544 字节，Documents 4→4；节点增量 61、监听器增量 7 两轮一致。单次诊断未证明速度改善或长期无泄漏，不增加 Worker、缓存层或重型优化。补充 engineering-candidate-rc4-ui.json：实际全局搜索结果可见 18–30ms，三次资产切换（标题及 iframe URL 已更新）393–1002ms；含自动化等待，不等价于 iframe 内容可交互延迟，未做同口径历史对照。所有运行证据独立于 Git，candidate sourceHead 为工作树基线，bundleSha256 与 Registry 指纹绑定实际产物。
 
 未启用 exactOptionalPropertyTypes、未完整迁移 React 业务或所有协议；保留现有发布安全边界。历史私有资产、锁及来源项目不改，不推送、不合并、不发布。
+
+## 累计工程审查与交付边界收口（2026-11-29）
+
+基线 739184e；相对本地 origin/main f1d14fb 的七个提交共 123 个变更文件。优先复核公共 Registry、生成类型、宿主版本检查、安装更新协议和回归门禁；未声称对全部 123 个文件完成独立逐行审查。
+
+- 浏览器与 CLI 复用公开 v1 索引校验和路径、运行依赖名称判断；拒绝 Windows 保留名、锁文件路径、重复依赖、非字符串哈希、空范围和大小写文件冲突。支持 scoped 包名；索引与模块标题、版本、协议、许可、依赖、文件摘要一致性由同一规则核对。旧索引可缺少文件摘要；实际文件内容仍由 CLI 安装闭包校验。完整指纹进一步核对索引与各模块，保持既有 JSON 表示和 SHA-256 算法，不宣称签名或防御并发不可信目录替换。
+- 安装输出 indexSha256 绑定本次读取的索引字节，不再安装后重新读取；snapshotSha256 绑定本次加载的快照 JSON 表示（并非全部未选模块已安装或已验证）；完整 --fingerprint 才校验全部闭包。版本差异与宿主声明只读取自有键，避免 constructor 等合法依赖名称命中对象原型。拒绝目标大小写冲突及跨平台保留目录名，原安装权限策略不变。
+- 启用 exactOptionalPropertyTypes：渐变和阴影控件显式默认 disabled=false，新增反向类型断言；无新增依赖，29 个兼容产物一致性。Foundation 研发候选 1.2.0-rc.5，主站 0.10.0 不变；新增共享索引与宿主检查文件触发 Registry 独立 CI（尚未触发远端工作流）。
+- rc.1、rc.3、rc.4 真实历史快照读取与全闭包指纹通过，rc.3/rc.4 既有摘要一致。rc.4→rc.5 使用私有 engineering-rc4-upgrade-rc5，实际历史安装 29/29、独立候选 29/29；2 个交付文件改变，依赖不变、旧安装保持完整。16 模块、50 个去重文件，新指纹 d9cef34d1df7c0f50de66fd9059da73f3f4555a500a8383d194223c5dd898d29。
+- 完整 npm run check 443/443、严格类型、11 语义色、lint、字体/React/静态构建及产物验证通过；最终恢复原 mkdir 权限策略后再次通过 15/15 定向测试、typecheck 和 lint。真实 Chromium 1440 浅/390 深主站 Registry，1100 浅/390 深独立安装组件，拖拽/撤销、弹簧反向、取消、减少动画、键盘及横向溢出检查通过。证据 registry-engineering-site-rc5 与 registry-engineering-runtime-rc5 保留于 Git 外，运行结果不代表正式截图基线审查或四浏览器认证。
+- Firefox 仍仅有 mini.local 在线；不重复无变化的启动失败试验。MRR 本地 release/v1.2.0-candidate-20261129 04330eb9 与设计分支 87e38ee7 的筛选栏仍为直接 useElementSize(root)，未采纳此前 rAF 隔离候选，保持来源阻塞；不修改 MRR。正式远端 CI、四浏览器门禁及实际宿主升级尚未完成；不推送、合并、发布。

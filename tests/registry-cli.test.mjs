@@ -71,3 +71,23 @@ test('Registry 指纹绑定完整快照，拒绝索引内部符号链接',async(
   }
  }finally{await rm(temp,{recursive:true,force:true});}
 });
+
+test('CLI、完整指纹与浏览器共享索引约束，历史无文件摘要索引仍可用',async()=>{
+ const {registryFingerprint}=await import('../scripts/lib/registry-install.mjs');
+ const {createHash}=await import('node:crypto');
+ const temp=await mkdtemp(join(tmpdir(),'ui-vault-registry-consistency-')),source=join(temp,'registry'),host=join(temp,'host');
+ try{
+  await mkdir(host);execFileSync(process.execPath,[join(resolve(REGISTRY_ROOT),'scripts/build-tokens.mjs')]);await writeRegistry(resolve(REGISTRY_ROOT),source);
+  const path=join(source,'index.json'),bytes=await readFile(path),registry=await readLocalRegistry(source);
+  const install=JSON.parse(execFileSync(process.execPath,['scripts/install-registry.mjs',source,host,'foundation-react-input'],{encoding:'utf8'}));
+  assert.equal(install.indexSha256,createHash('sha256').update(bytes).digest('hex'));
+  assert.equal(install.snapshotSha256,registryFingerprint(registry).sha256);
+  const changed=structuredClone(registry);changed.index.items[0].title+=' 不一致';
+  assert.throws(()=>registryFingerprint(changed),/不一致/);
+  await writeFile(path,JSON.stringify(changed.index));await assert.rejects(readLocalRegistry(source),/不一致/);
+  const historical=structuredClone(registry.index);for(const row of historical.items)delete row.files;
+  await writeFile(path,JSON.stringify(historical));assert.equal((await readLocalRegistry(source)).items.length,registry.items.length);
+  const malformed=structuredClone(registry.index);malformed.items[0].files[0].path='AUX.txt';
+  await writeFile(path,JSON.stringify(malformed));await assert.rejects(readLocalRegistry(source),/摘要无效/);
+ }finally{await rm(temp,{recursive:true,force:true});}
+});

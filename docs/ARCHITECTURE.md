@@ -106,3 +106,5 @@ npm run check
 - 原 CSS/HTML Demo 与跨框架适配器保持独立。Registry 以显式模块白名单、依赖闭包及 v1 版本锁交付；新 fingerprint 对实际完整快照校验，不新增协议或服务。
 - 静态相对 import 图在维护源码范围内验证循环，类型专用边及动态 import 不在本次认证范围。
 - 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。
+
+公开 Registry 索引结构由 assets/core/registry-browser.js 统一执行；CLI 和完整快照指纹同时核对原始模块描述与索引，保留旧索引可选文件摘要。CLI 仍独立核验实际内容哈希与安装闭包。

@@ -36,7 +36,7 @@ export async function inspectRegistryHost(registry,requested,parent){
   const manifest=await readJson(root,['package.json']);
   const dependencies=[];
   for(const [name,required] of Object.entries(runtime)){
-    const declared=manifest.dependencies?.[name]??manifest.devDependencies?.[name]??manifest.peerDependencies?.[name]??manifest.optionalDependencies?.[name]??null;
+    const declared=['dependencies','devDependencies','peerDependencies','optionalDependencies'].map(key=>manifest?.[key]).filter(value=>value&&typeof value==='object'&&!Array.isArray(value)).find(value=>Object.hasOwn(value,name))?.[name]??null;
     let installed=null,status,reason=null;
     try{
       const pkg=await readJson(root,['node_modules',...name.split('/'),'package.json']);

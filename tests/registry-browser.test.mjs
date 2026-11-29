@@ -29,3 +29,17 @@ test('Registry 浏览器拒绝外部路径、非法命令 ID、缺失和循环�
   }
   assert.throws(()=>registryCommands('foundation-x;echo unsafe'),/Registry/);
 });
+
+test('公开索引支持 scoped npm 名称并拒绝不安全文件、空范围和重复依赖',async()=>{
+ const {index}=await buildRegistry(REGISTRY_ROOT);
+ const scoped=structuredClone(index);scoped.items.find(i=>i.framework==='react').runtime['@scope/pkg']='1.0.0';
+ assert.ok(readRegistryIndex(scoped).items.some(i=>i.runtime.some(([name])=>name==='@scope/pkg')));
+ for(const mutate of [
+   i=>{i.items[0].files[0].path='AUX.txt';},
+   i=>{i.items[0].files[0].path='REGISTRY-LOCK.json/file';},
+   i=>{i.items[0].files[0].sha256=[i.items[0].files[0].sha256];},
+   i=>{i.items[0].framework=null;},
+   i=>{i.items.find(x=>x.framework==='react').runtime.react=' ';},
+   i=>{i.items[1].dependencies.push(i.items[1].dependencies[0]);},
+ ]){const copy=structuredClone(index);mutate(copy);assert.throws(()=>readRegistryIndex(copy),/Registry/);}
+});

@@ -1,7 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import React from 'react';
 import { HexColorInput } from './MaterialColorInput.jsx';
-export function GradientStopEditor({ values, disabled, onPatch, onStart, onMove, onEnd, onEditStart, onEditEnd, numberProps }) {
+export function GradientStopEditor({ values, disabled = false, onPatch, onStart, onMove, onEnd, onEditStart, onEditEnd, numberProps }) {
     const ref = React.useRef(null), active = React.useRef(null);
     const [selected, setSelected] = React.useState('surface');
     const allMiddle = [{ key: 'gradientMidPosition', label: '第一中色标', color: values.gradientMidColor, position: values.gradientMidPosition, enabled: values.gradientMid }, { key: 'gradientMid2Position', label: '第二中色标', color: values.gradientMid2Color, position: values.gradientMid2Position, enabled: values.gradientMid2 }];

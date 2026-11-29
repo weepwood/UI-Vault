@@ -4,7 +4,7 @@ import type {MaterialEditorProps} from './material-contract.js';
 import type {MaterialNumberKey} from './material-contract.js';
 type Layer='shadow'|'shadow2';
 type OpacityKey='shadowOpacity'|'shadow2Opacity';
-export function ShadowActions({values,disabled,onPatch,onEditStart,onEditEnd,numberProps}:MaterialEditorProps){
+export function ShadowActions({values,disabled=false,onPatch,onEditStart,onEditEnd,numberProps}:MaterialEditorProps){
   const lastOpacity=React.useRef<Partial<Record<OpacityKey,number>>>({});
   const [selected,setSelected]=React.useState<Layer>('shadow');
   const layers:[Layer,string][]=[['shadow','主阴影'],['shadow2','第二层阴影']];

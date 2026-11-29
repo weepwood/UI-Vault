@@ -7,7 +7,7 @@ type ColorKey='surface'|'gradientMidColor'|'gradientMid2Color'|'gradientEnd';
 export interface GradientEditorProps extends MaterialEditorProps {
  onStart:(key:PositionKey)=>void; onMove:(key:PositionKey,value:number)=>void; onEnd:()=>void;
 }
-export function GradientStopEditor({values,disabled,onPatch,onStart,onMove,onEnd,onEditStart,onEditEnd,numberProps}:GradientEditorProps){
+export function GradientStopEditor({values,disabled=false,onPatch,onStart,onMove,onEnd,onEditStart,onEditEnd,numberProps}:GradientEditorProps){
   const ref=React.useRef<HTMLDivElement>(null),active=React.useRef<{key:PositionKey;id:number}|null>(null);
   const [selected,setSelected]=React.useState<ColorKey>('surface');
   const allMiddle:{key:PositionKey;label:string;color:string;position:number;enabled:boolean}[]=[{key:'gradientMidPosition',label:'第一中色标',color:values.gradientMidColor,position:values.gradientMidPosition,enabled:values.gradientMid},{key:'gradientMid2Position',label:'第二中色标',color:values.gradientMid2Color,position:values.gradientMid2Position,enabled:values.gradientMid2}];
