@@ -63,3 +63,23 @@ export function assertRegistryModuleMatchesIndex(index,row,item){
  if(row.files!==undefined&&row.files.some((file,i)=>file.path!==item.files[i]?.path||file.sha256!==item.files[i]?.sha256))
    throw Error('Registry 索引文件摘要不一致：'+row.id);
 }
+
+
+// Index-only inspection, not a byte verification or installation claim.
+export function registryClosureSummary(modules){
+ const files=new Map(),runtime=new Map(),conflicts=[];
+ let complete=true;
+ for(const item of modules){
+  if(!item.files)complete=false;
+  for(const file of item.files??[]){
+   const key=file.path.toLowerCase(),previous=files.get(key);
+   if(previous&&(previous.path!==file.path||previous.sha256!==file.sha256))conflicts.push('文件：'+file.path);
+   else if(!previous)files.set(key,file);
+  }
+  for(const [name,range] of item.runtime){
+   if(runtime.has(name)&&runtime.get(name)!==range)conflicts.push('依赖：'+name);
+   else runtime.set(name,range);
+  }
+ }
+ return {complete,files:[...files.values()],runtime:[...runtime],conflicts};
+}

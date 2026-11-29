@@ -2,8 +2,7 @@ import type {RegistrySnapshot,RegistryIndex,RegistryModule,RegistryKind,Registry
 import {readFile,lstat,realpath,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
-const materialShared=['materials/material.css','materials/README.md'];
-const materialContract=['src/components/material-contract.js','src/components/material-contract.d.ts','src/components/material-history.js','src/components/material-history.d.ts','assets/core/demo-parameters.js'];
+import {componentAssets} from '../lib/component-assets.mjs';
 interface RegistryEntry {id:string;title:string;kind:RegistryKind;framework?:RegistryFramework;runtime?:RuntimeDependencies;dependencies:string[];files:string[];publicFiles?:string[]}
 const entries:RegistryEntry[]=[
   {id:'foundation-tokens',title:'UI Foundation Design Tokens',kind:'tokens',dependencies:[],files:['tokens/foundation.json','tokens/themes.json','dist/theme.css','dist/tokens.json','dist/tokens.ts','dist/tokens.rs','LICENSE']},
@@ -17,11 +16,7 @@ const entries:RegistryEntry[]=[
   {id:'foundation-vue-switch',title:'Vue Switch 源码适配器',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiSwitch.vue']},
   {id:'foundation-react-primitives',title:'React Tabs / Dialog / Select / Popover',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20','radix-ui':'1.4.3'},dependencies:['foundation-components'],files:['adapters/react/UiPrimitives.jsx','adapters/react/UiPrimitives.d.ts','adapters/shared/primitive-contract.d.ts','adapters/react/PRIMITIVES.md']},
   {id:'foundation-vue-primitives',title:'Vue Tabs / Dialog / Select / Popover',kind:'framework-source',framework:'vue',runtime:{vue:'>=3.5 <4','reka-ui':'2.10.1'},dependencies:['foundation-components'],files:['adapters/vue/src/components/UiPrimitives.js','adapters/vue/src/components/UiPrimitives.d.ts','adapters/shared/primitive-contract.d.ts','adapters/vue/PRIMITIVES.md']},
-  {id:'foundation-react-hex-color',title:'React HEX 颜色输入',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-tokens'],files:materialShared,publicFiles:['src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','LICENSE']},
-  {id:'foundation-react-gradient-editor',title:'React 渐变色标编辑器',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-react-hex-color'],files:[],publicFiles:['src/components/GradientStopEditor.jsx','src/components/GradientStopEditor.d.ts',...materialContract]},
-  {id:'foundation-react-shadow-editor',title:'React 双层阴影编辑器',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-react-hex-color'],files:[],publicFiles:['src/components/ShadowLayerEditor.jsx','src/components/ShadowLayerEditor.d.ts',...materialContract]},
-  {id:'foundation-react-continuous-disclosure',title:'React 连续开合面板',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-tokens'],files:['materials/MOTION.md'],publicFiles:['src/components/ContinuousDisclosure.jsx','src/components/ContinuousDisclosure.d.ts','assets/ui/continuous-disclosure.css','LICENSE']},
-  {id:'foundation-react-spring-disclosure',title:'React 弹簧手势开合面板',kind:'framework-source',framework:'react',runtime:{react:'>=19 <20'},dependencies:['foundation-tokens'],files:['materials/MOTION.md'],publicFiles:['src/components/SpringDisclosure.jsx','src/components/SpringDisclosure.d.ts','src/components/spring-motion.js','src/components/spring-motion.d.ts','assets/ui/continuous-disclosure.css','LICENSE']}
+  ...componentAssets.map(({id,title,dependencies,files,publicFiles,runtime})=>({id,title,kind:'framework-source' as const,framework:'react' as const,dependencies,files,publicFiles,runtime}))
 ];
 export const REGISTRY_FORMAT='ui-vault-foundation-registry';
 export const REGISTRY_ROOT='subprojects/ui-foundation-kit';

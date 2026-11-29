@@ -196,3 +196,19 @@ CI 未知核心运行源码保守触发 build/visual；普通独立 Demo 和文�
 - rc.1、rc.3、rc.4 真实历史快照读取与全闭包指纹通过，rc.3/rc.4 既有摘要一致。rc.4→rc.5 使用私有 engineering-rc4-upgrade-rc5，实际历史安装 29/29、独立候选 29/29；2 个交付文件改变，依赖不变、旧安装保持完整。16 模块、50 个去重文件，新指纹 d9cef34d1df7c0f50de66fd9059da73f3f4555a500a8383d194223c5dd898d29。
 - 完整 npm run check 443/443、严格类型、11 语义色、lint、字体/React/静态构建及产物验证通过；最终恢复原 mkdir 权限策略后再次通过 15/15 定向测试、typecheck 和 lint。真实 Chromium 1440 浅/390 深主站 Registry，1100 浅/390 深独立安装组件，拖拽/撤销、弹簧反向、取消、减少动画、键盘及横向溢出检查通过。证据 registry-engineering-site-rc5 与 registry-engineering-runtime-rc5 保留于 Git 外，运行结果不代表正式截图基线审查或四浏览器认证。
 - Firefox 仍仅有 mini.local 在线；不重复无变化的启动失败试验。MRR 本地 release/v1.2.0-candidate-20261129 04330eb9 与设计分支 87e38ee7 的筛选栏仍为直接 useElementSize(root)，未采纳此前 rAF 隔离候选，保持来源阻塞；不修改 MRR。正式远端 CI、四浏览器门禁及实际宿主升级尚未完成；不推送、合并、发布。
+
+## 资产生产、布局动效与真实宿主（2026-11-29）
+
+基线 300e26a；Foundation 研发候选 1.2.0-rc.6，主站 0.10.0。18 模块、58 去重交付文件，v1 协议、原资产 ID 与锁格式不变；完整指纹 9a826ec4f171da656f2b8da503fd1f8a50254d51b1ded6b9347df22620a58a04。公共目录仍 531 个资产；Registry 新增模块不是新增目录 Demo。
+
+生产流程：在 scripts/lib/component-assets.mjs 登记类型化公开组件及固定依赖、显式公开文件，src/typed 维护 TS/TSX，npm run types:sync 生成兼容文件和声明（35 个），预览在 RegistryAssetPreview 中使用实际组件；Registry 构建和知识交付夹具读取同一登记清单。新增自动测试遍历登记、生成目标、实际预览支持、静态 import 及运行依赖闭包、索引和 CLI 文件/依赖一致性，保留既有安全白名单。未构建新管理平台、未自动发现私有文件；静态检查不覆盖所有动态导入。展厅增加宽度 280/480/自适应、双主题、禁用、时长、空列表、重置，Registry 详情展示版本、去重交付文件、依赖与索引冲突提示；仅索引信息，不冒充文件校验。
+
+新增 foundation-react-animated-tabs：Radix Tabs 1.4.3（底层 react-tabs 1.1.13）负责受控语义、键盘、禁用和焦点；WAAPI 指示器按实际几何 FLIP、取中断帧当前位置和宽度重定向、ResizeObserver 重测、减少动画即时定位。不宣称物理速度继承、通用多维布局或面板形变引擎。新增 foundation-react-sortable-list：复用 TODO 已使用的 dnd-kit core 6.3.1、sortable 10.0.0、utilities 3.2.2，React/ReactDOM 19；受控 ID 列表、指针手柄、键盘操作、Escape 取消、减少动画、禁用/空状态，不实现跨列表/虚拟化/业务持久化。依赖固定，MIT 实际许可在 assets/vendor/Layout-motion-LICENSE.txt；React19 缺失的全局 JSX.Element/IntrinsicElements 仅由独立声明桥补齐，保持 skipLibCheck=false 和严格类型。主站 React bundle 本机未压缩 631450 字节；未实施新分包或全站性能前后对照。
+
+真实证据（Git 外新目录，不覆盖历史）：registry-layout-runtime-rc6-final，37/37 真实安装，1100浅/390深；原材质撤销、开合/弹簧反向取消、减少动画，新页签中断采样位置和宽度差均0px、选中状态确实改变，方向键跳过禁用、宽度重测、减少动画，排序键盘提交/取消、指针重排至第三位、禁用/空/重置及无横向溢出。首次验收依次发现键盘传感器延迟注册、重置后视觉几何仍过渡、dnd-kit pointer release 后 50ms 文档 click guard，分别等待实际 drag 状态/碰撞/几何收敛以及明确的库清理窗口；未改期望顺序或减弱断言。registry-layout-site-rc6-b，1440浅/390深真实 dist，页签/排序、闭包展开及复制命令、无横溢，截图摘要保留。正式视觉基线未自动更新；Python 视觉回归新增对应场景，完整正式四浏览器和远程 CI 未执行。
+
+真实 TODO 固定 a012057908a770fe256b0f357cf3ff890e6c5f39，原锁 SHA256 4ca8d905e8842f0606886dcb5b6c83770bf52df62251f3f900584a5025e3c5ee。首次从宿主依赖目录复制后 Vite 缺少已声明的 Radix Select；在新隔离目录 todo-sortable-rc6-b 按原锁 npm ci --offline --ignore-scripts 成功，原锁不变，14/14 安装及直接运行时版本检查通过，实际 TODO Vite 构建成功。设置组件展厅浅/深均键盘重排 b,a,c，宽563/scroll563，真实任务 localStorage 比较不变，原工作树不变。仅接入真实应用的展厅隔离样例，不接管任务业务排序、不声称实际数据迁移或移动真机触控验收。
+
+layout-rc5-upgrade-rc6：从此前真实 rc.5 dist 封存快照，验证实际旧安装29/29；相同已存在的材质和开合 requested 集合升级候选29/29，反向回退候选29/29，原安装均保留，交付文件变化0（仅版本锁变化），新模块单独安装。本轮不把旧版不存在的新模块描述为可直接升级；没有切换真实宿主。Firefox 独立环境、MRR 筛选栏来源及正式发布门禁依旧未关闭。
+
+最终完整 npm run check：446/446、35 个生成产物、11 组语义色、ESLint、字体/React/静态构建及 check-dist 全通过；最终 dist 指纹与封存独立安装37/37及真实TODO14/14再次逐文件匹配。原图鉴生成字节未变，原 TODO 与 UI-Vault-unified 并行工作区状态保留。已审查本批源码、生成映射、依赖锁、测试及证据；尚非累计全部历史文件逐行独立认证。

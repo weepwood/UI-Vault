@@ -155,6 +155,7 @@ Frame Lab 的 12 项资产依赖主站共享 reference-shell CSS/JS，不得标�
 - 参数编辑只用于登记资产；白名单 CSS/消息协议、保留断点和默认值、显式导入确认；不自动应用导入文件，不重建 iframe。实测应用、重置、撤销、超时恢复；不降低现有延迟及几何门禁。
 - TypeScript 的维护源码位于 src/typed 与 scripts/typed；原 JS/JSX/MJS 和声明是兼容产物，修改后执行 types:sync。严格索引检查、精确可选属性检查、TS Lint、运行时校验和逐字节一致性均保留。主站尚为混合源码；不机械迁移独立 Demo。
 - Registry 仍是 v1 源码快照协议，不自动安装依赖/执行源码/覆盖宿主；资产 ID、锁、依赖闭包、路径及 SHA-256 保持向后兼容。框架适配改动必须走独立 Registry runtime 验收（真实复制、编译、浏览器操作）；Vue 源码 ZIP 使用真实锁与独立 CI。版本指纹不是签名。浏览器与 CLI 共用公开索引校验；旧索引可缺少文件摘要，但真实安装内容和锁仍须校验。
+- 公开类型化 React 资产优先在 scripts/lib/component-assets.mjs 登记（生成路径、依赖闭包、公开文件）；预览必须直接使用实际组件。使用 types:sync / typecheck、完整 Registry 闭包和真实浏览器验收；新依赖固定版本并登记实际许可。动效和排序不得绕过宿主业务状态。
 - 私有历史锁与证据只读，新增试验用独立 Git 外目录；最终运行证据必须关联准确快照和实际提交/源码摘要。保留完整正式 Windows、Chromium、Firefox、WebKit 和无障碍门禁，不自动更新基线。
 - 当前候选与发布状态见 [ROADMAP](docs/ROADMAP.md)、[Registry](docs/REUSE-REGISTRY.md)、[V0.11 冻结记录](docs/releases/v0.11.0-rc.md)。本地独立研发分支不得擅自推送、合并、发布；Firefox/MRR 原来源阻塞尚未关闭。
 - 历次执行记录已原样存档 [历史 AGENTS](docs/history/AGENTS-through-0917b5b.md)，仅作证据，不能把其中已过时的任务、分支或 CI 状态当作当前指令。

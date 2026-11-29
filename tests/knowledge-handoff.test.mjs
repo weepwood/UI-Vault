@@ -13,6 +13,7 @@ import {designHandoffMarkdown} from '../assets/core/knowledge-template.js';
 import {composeKnowledge,compositionMarkdown} from '../assets/core/knowledge-composition.js';
 import {verifyHandoff,verifyComposition,verifyDesignPlan,verifyDesignRegistryDelivery} from '../scripts/verify-knowledge-handoff.mjs';
 import {foundationBaseline,createDesignPlan,validateDesignPlan,designPlanMarkdown} from '../assets/core/design-plan.js';
+import {componentPublicFiles} from '../scripts/lib/component-assets.mjs';
 import {writeRegistry,REGISTRY_ROOT} from '../scripts/lib/reuse-registry.mjs';
 import {readRegistryIndex} from '../assets/core/registry-browser.js';
 import {designRegistryDelivery} from '../assets/core/design-registry-delivery.js';
@@ -27,7 +28,7 @@ async function fixtureRegistry(root){
   const target=join(kit,path);await mkdir(dirname(target),{recursive:true});
   await cp(join(ROOT,REGISTRY_ROOT,path),target,{recursive:true});
  }
- for(const path of ['LICENSE','src/components/MaterialColorInput.jsx','src/components/MaterialColorInput.d.ts','src/components/GradientStopEditor.jsx','src/components/ShadowLayerEditor.jsx','src/components/material-contract.js','src/components/material-contract.d.ts','src/components/material-history.js','src/components/material-history.d.ts','src/components/GradientStopEditor.d.ts','src/components/ShadowLayerEditor.d.ts','src/components/ContinuousDisclosure.jsx','src/components/ContinuousDisclosure.d.ts','src/components/SpringDisclosure.jsx','src/components/SpringDisclosure.d.ts','src/components/spring-motion.js','src/components/spring-motion.d.ts','assets/ui/continuous-disclosure.css','assets/core/demo-parameters.js']){
+ for(const path of componentPublicFiles()){
   const target=join(root,path);await mkdir(dirname(target),{recursive:true});await cp(join(ROOT,path),target);
  }
  execFileSync(process.execPath,[join(kit,'scripts/build-tokens.mjs')],{stdio:'pipe'});

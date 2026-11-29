@@ -1,4 +1,6 @@
 import React from 'react';
+import type {AnimatedTabsProps} from '../../src/typed/AnimatedTabs.jsx';
+import type {SortableListProps} from '../../src/typed/SortableList.jsx';
 import {h} from 'vue';
 import {GradientStopEditor} from '../../src/typed/GradientStopEditor.jsx';
 import {MATERIAL_DEFAULTS,normalizeMaterial} from '../../src/typed/material-contract.js';
@@ -34,3 +36,9 @@ const badPlan:UpdatePlan['writePerformed']=true;
 // @ts-expect-error optional property is omitted or boolean, not explicitly undefined
 const invalidDisabled:Pick<React.ComponentProps<typeof GradientStopEditor>,'disabled'>={disabled:undefined};
 void [invalidDisabled,select,vueSelect,dialog,vueDialog,missing,badVue,badNumber,badLock,badPlan];
+
+// @ts-expect-error sortable IDs must be strings
+const badSortable:SortableListProps['items']=[{id:4,label:'x'}];
+// @ts-expect-error tab values must be strings
+const badTab:AnimatedTabsProps['value']=1;
+void [badSortable,badTab];

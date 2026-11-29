@@ -32,9 +32,11 @@ try{
   await page.goto(base+'?asset=ui-foundation-kit',{waitUntil:'domcontentloaded'});
   await page.locator('#preview-info').click();await page.locator('#tab-source').click();
   const button=page.getByRole('button',{name:'浏览 Foundation Registry',exact:true});
-  if(!(await button.isVisible()))await page.getByRole('button',{name:'交付与阅读工具'}).click();
+  const tools=page.getByRole('button',{name:'交付与阅读工具'});
+  await expect(button.or(tools).first()).toBeVisible();
+  if(!(await button.isVisible()))await tools.click();
   await button.click();
-  const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(16);
+  const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(18);
   await select.selectOption('foundation-react-gradient-editor');
   const preview=page.getByRole('region',{name:'Registry 实际组件预览'});
   await preview.getByLabel('预览主题').selectOption(theme);
@@ -45,10 +47,21 @@ try{
   const file=join(out,theme+'-gradient.png');await page.screenshot({path:file});
   await select.selectOption('foundation-react-continuous-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
   await select.selectOption('foundation-react-spring-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.locator('.ui-spring-fold')).toHaveAttribute('data-motion-state','idle');await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
+  await select.selectOption('foundation-react-animated-tabs');await preview.getByLabel('预览宽度').selectOption('280');
+  await preview.getByRole('tab',{name:'活动记录'}).click();await expect(preview.getByRole('tab',{name:'活动记录'})).toHaveAttribute('aria-selected','true');
+  await expect(preview.getByRole('tabpanel')).toHaveText('最近更新、任务与变更');
+  await page.locator('.registry-closure-files summary').click();await expect(page.locator('.registry-closure-files')).toContainText('src/components/AnimatedTabs.jsx');
+  const tabsFile=join(out,theme+'-tabs.png');await page.screenshot({path:tabsFile});
+  await select.selectOption('foundation-react-sortable-list');
+  const handle=preview.getByRole('button',{name:'移动 起草方案'});await handle.focus();await handle.press('Space');await expect(preview.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));await handle.press('ArrowDown');await expect(preview.locator('[aria-live]').filter({hasText:'over droppable area review'})).toHaveCount(1);await handle.press('Space');
+  await expect(preview.locator('[data-sortable-id]').first()).toHaveAttribute('data-sortable-id','review');
+  await page.getByRole('button',{name:'复制预检命令',exact:true}).click();
+  if(!(await page.evaluate('navigator.clipboard.readText()')).endsWith('foundation-react-sortable-list'))throw Error('排序资产复制错误');
+  const listFile=join(out,theme+'-list.png');await page.screenshot({path:listFile});
   await select.selectOption('foundation-react-gradient-editor');await expect(stop).toHaveAttribute('aria-valuenow','50');
   const geometry=await page.locator('.registry-browser').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));if(geometry.scroll>geometry.client+1)throw Error('Registry 横溢 '+JSON.stringify(geometry));
   if(errors.length)throw Error(errors.join('\n'));
-  results.push({width,theme,geometry,sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
+  results.push({width,theme,geometry,tabsSha256:createHash('sha256').update(await readFile(tabsFile)).digest('hex'),listSha256:createHash('sha256').update(await readFile(listFile)).digest('hex'),sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
  }
  await writeFile(join(out,'result.json'),JSON.stringify({status:'passed',results},null,2)+'\n');console.log(JSON.stringify(results));
 }finally{await browser?.close();await new Promise(ok=>server.close(ok));}

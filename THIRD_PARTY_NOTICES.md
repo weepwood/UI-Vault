@@ -25,3 +25,5 @@ UI-Vault 包含原创代码、第三方开源组件，以及用于研究的外�
 基于本轮 528 项目录的许可说明文本筛查，33 项明确标有未声明/未核实等字样：30 项为 Style Atlas 本地展示，均未标记可复制；3 项为 Background Effects、Emboss Poster Lab、Glass Lab 外部索引。本次未核实上游最新许可证或全部素材权利，不将筛查视为授权证明。12 项 Frame Lab 的共享资源依赖另行修正，教学样例的许可说明不自动扩展为商业再分发许可。
 
 - PrismJS 1.30.0（MIT，Copyright 2012 Lea Verou）：用于独立源码解析 Worker，仅使用 tokenize，不启用 DOM 高亮插件；保留 `assets/vendor/Prism-LICENSE.txt`。版本和 tarball integrity 固定，待真实 npm ci 验证。上游 https://github.com/PrismJS/prism/tree/v1.30.0 。
+
+- Radix UI 1.4.3（Tabs 使用 @radix-ui/react-tabs 1.1.13）及 dnd-kit core 6.3.1 / sortable 10.0.0 / utilities 3.2.2 / accessibility 3.1.1：MIT；主站按需打包交互实现，保留实际 npm 许可文本 `assets/vendor/Layout-motion-LICENSE.txt`。Registry 只交付原创适配器，宿主按声明版本自行安装运行时。

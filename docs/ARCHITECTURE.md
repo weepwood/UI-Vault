@@ -108,3 +108,5 @@ npm run check
 - 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。
 
 公开 Registry 索引结构由 assets/core/registry-browser.js 统一执行；CLI 和完整快照指纹同时核对原始模块描述与索引，保留旧索引可选文件摘要。CLI 仍独立核验实际内容哈希与安装闭包。
+
+已类型化的公开 React 资产由 scripts/lib/component-assets.mjs 显式登记：生成映射、Registry 模块文件与依赖、隔离测试夹具共享该来源。Registry 实际预览使用内置 React 实现，不执行下载 JSON；索引闭包仅展示已登记去重文件与运行依赖，CLI 负责真实字节校验。动态页签使用 Radix 语义与 WAAPI FLIP，单列排序使用 dnd-kit 受控 ID 序列。

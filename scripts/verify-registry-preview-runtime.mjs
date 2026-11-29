@@ -12,7 +12,7 @@ const root=resolve('.'),data=await realpath(process.env.UI_VAULT_DATA),name=proc
 if(root===data||root.startsWith(data+sep)||data.startsWith(root+sep)||!/^[a-z0-9][a-z0-9-]{0,79}$/.test(name||''))throw Error('独立新试验目录必填');
 try{execFileSync('git',['-C',data,'rev-parse','--is-inside-work-tree'],{stdio:'ignore'});throw Error('私有目录位于 Git 中');}catch(e){if(e.status!==128)throw e;}
 const out=join(data,'reuse-trial',name);await mkdir(out,{mode:0o700});
-const ids=['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure'];
+const ids=['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure','foundation-react-animated-tabs','foundation-react-sortable-list'];
 execFileSync(process.execPath,[REGISTRY_ROOT+'/scripts/build-tokens.mjs']);
 const registry=await buildRegistry(resolve(REGISTRY_ROOT));
 const {target}=await installRegistrySnapshot(registry,ids,out);
@@ -29,11 +29,11 @@ const preview=(await readFile(join(root,'src/components/RegistryAssetPreview.jsx
 await writeFile(join(out,'RegistryAssetPreview.jsx'),preview);
 const app=`import React from 'react';import {createRoot} from 'react-dom/client';
 import {RegistryAssetPreview} from './RegistryAssetPreview.jsx';
-function App(){const [id,setId]=React.useState('foundation-react-gradient-editor');return <main><select aria-label="资产" value={id} onChange={e=>setId(e.target.value)}>{['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure'].map(id=><option key={id}>{id}</option>)}</select><RegistryAssetPreview key={id} id={id}/></main>};
+function App(){const [id,setId]=React.useState('foundation-react-gradient-editor');return <main><select aria-label="资产" value={id} onChange={e=>setId(e.target.value)}>{['foundation-react-gradient-editor','foundation-react-shadow-editor','foundation-react-continuous-disclosure','foundation-react-spring-disclosure','foundation-react-animated-tabs','foundation-react-sortable-list'].map(id=><option key={id}>{id}</option>)}</select><RegistryAssetPreview key={id} id={id}/></main>};
 createRoot(document.getElementById('app')).render(<App/>);`;
 const bundle=await build({stdin:{contents:app,resolveDir:out,loader:'jsx'},nodePaths:[join(root,'node_modules')],bundle:true,write:false,jsx:'automatic'});
 const require=createRequire(resolve(process.env.UI_VAULT_BROWSER_HOST,'package.json')),{chromium}=require('playwright'),{expect}=require('@playwright/test');
-const css=(await readFile(join(target,'dist/theme.css'),'utf8'))+'\n'+(await readFile(join(target,'materials/material.css'),'utf8'))+'\n'+(await readFile(join(target,'assets/ui/continuous-disclosure.css'),'utf8'))+'\n'+(await readFile(join(root,'assets/styles.css'),'utf8')).split('\n').filter(s=>!s.startsWith('@import')).join('\n')+'\n'+(await readFile(join(root,'assets/ui/dialog.css'),'utf8'))+'\nbody{display:block;overflow:auto}main{max-width:480px;margin:16px auto;padding:12px;box-sizing:border-box}';
+const css=(await readFile(join(target,'dist/theme.css'),'utf8'))+'\n'+(await readFile(join(target,'materials/material.css'),'utf8'))+'\n'+(await readFile(join(target,'assets/ui/continuous-disclosure.css'),'utf8'))+'\n'+(await readFile(join(target,'assets/ui/layout-motion.css'),'utf8'))+'\n'+(await readFile(join(root,'assets/styles.css'),'utf8')).split('\n').filter(s=>!s.startsWith('@import')).join('\n')+'\n'+(await readFile(join(root,'assets/ui/dialog.css'),'utf8'))+'\nbody{display:block;overflow:auto}main{max-width:480px;margin:16px auto;padding:12px;box-sizing:border-box}';
 const browser=await chromium.launch({executablePath:process.env.UI_VAULT_CHROMIUM});const results=[];
 try{
  for(const [width,theme] of [[1100,'light'],[390,'dark']]){
@@ -71,8 +71,63 @@ try{
   await page.getByRole('button',{name:'增加内容'}).click();await expect.poll(async()=>(await spring.boundingBox()).height).toBeGreaterThan(naturalHeight+10);await expect(spring).toHaveAttribute('data-motion-state','idle');
   await page.emulateMedia({reducedMotion:'reduce'});await springTrigger.click();await expect(spring).toHaveAttribute('data-motion-state','idle');await expect.poll(async()=>(await spring.boundingBox()).height).toBeLessThan(1);
   await grip.press('ArrowDown');await expect(springTrigger).toHaveAttribute('aria-expanded','true');await expect(spring).toHaveAttribute('data-motion-state','idle');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.getByLabel('资产').selectOption(ids[4]);await page.getByLabel('预览主题').selectOption(theme);
+  await page.getByLabel('动效时长').selectOption('500');
+  const indicator=page.locator('.ui-animated-tab-indicator'),tab=page.getByRole('tab',{name:'详细设置'});
+  await expect(indicator).toBeVisible();
+  await tab.click();
+  await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().some(a=>a.playState==='running'))).toBe(true);
+  const interrupted=await indicator.boundingBox();
+  // Dispatch in the same page evaluation as the read, so Playwright's actionability waiting
+  // cannot accidentally turn an interruption check into a settled-animation check.
+  const continuity=await page.evaluate(async()=>{
+   const indicator=globalThis.document.querySelector('.ui-animated-tab-indicator'),before=indicator.getBoundingClientRect();
+   const next=globalThis.document.querySelector('[role=tab][data-state=inactive]');
+   next.dispatchEvent(new globalThis.MouseEvent('mousedown',{bubbles:true,button:0}));
+   await new Promise(globalThis.requestAnimationFrame);
+   const after=indicator.getBoundingClientRect();
+   return {selected:next.getAttribute('aria-selected'),delta:Math.abs(after.left-before.left),widthDelta:Math.abs(after.width-before.width)};
+  });
+  if(continuity.selected!=='true'||continuity.delta>30||continuity.widthDelta>20)throw Error('FLIP 中断跳变 '+JSON.stringify(continuity));
+  await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().length)).toBe(0);
+  await tab.click();await tab.press('ArrowRight');await expect(page.getByRole('tab',{name:'概览'})).toHaveAttribute('aria-selected','true');
+  await page.getByLabel('预览宽度').selectOption('280');
+  await expect.poll(()=>indicator.evaluate(e=>{const active=e.parentElement.querySelector('[aria-selected=true]');return Math.abs(e.getBoundingClientRect().left-active.getBoundingClientRect().left)+Math.abs(e.getBoundingClientRect().width-active.getBoundingClientRect().width)})).toBeLessThan(1);
+  await page.emulateMedia({reducedMotion:'reduce'});await page.getByRole('tab',{name:'活动记录'}).click();await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().length)).toBe(0);
+  await page.getByLabel('禁用交互').check();await expect(tab).toBeDisabled();
+  await page.getByLabel('资产').selectOption(ids[5]);await page.getByLabel('预览主题').selectOption(theme);
+  const order=()=>page.locator('[data-sortable-id]').evaluateAll(rows=>rows.map(e=>e.dataset.sortableId));
+  const handle=page.getByRole('button',{name:'移动 起草方案'});
+  await handle.focus();await handle.press('Space');await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');
+  await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));
+  await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'over droppable area review'})).toHaveCount(1);await handle.press('Space');
+  await expect.poll(order).toEqual(['review','draft','test','ship']);
+  await handle.focus();await handle.press('Space');await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'over droppable area test'})).toHaveCount(1);await handle.press('Escape');
+  await expect.poll(order).toEqual(['review','draft','test','ship']);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.getByRole('button',{name:'重置状态'}).click();
+  await expect.poll(order).toEqual(['draft','review','test','ship']);
+  await expect.poll(()=>page.locator('[data-sortable-id]').evaluateAll(rows=>rows.every((e,i)=>e.getAnimations().length===0&&(!i||e.getBoundingClientRect().top>=rows[i-1].getBoundingClientRect().bottom)))).toBe(true);
+  const a=await handle.boundingBox(),b=await page.getByRole('button',{name:'移动 交互验收'}).boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2+8);
+  await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:12});
+  await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));
+  await expect(page.locator('[aria-live]').filter({hasText:'over droppable area test'})).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(order).toEqual(['review','test','draft','ship']);
+  await expect.poll(()=>page.locator('[data-sortable-id]').evaluateAll(rows=>rows.every((e,i)=>e.dataset.dragging==='false'&&e.getAnimations().length===0&&(!i||e.getBoundingClientRect().top>=rows[i-1].getBoundingClientRect().bottom)))).toBe(true);
+  // dnd-kit intentionally keeps its document click guard for 50ms after
+  // pointer release. Test the next distinct interaction after that cleanup,
+  // not a click intentionally suppressed by the drag sensor.
+  await page.waitForTimeout(60);
+  await page.getByLabel('禁用交互').check();await expect(handle).toBeDisabled();
+  await page.getByLabel('空列表').check();await expect(page.getByText('没有交付步骤')).toBeVisible();await expect(page.locator('[data-sortable-id]')).toHaveCount(0);
+  await page.getByRole('button',{name:'重置状态'}).click();await expect.poll(order).toEqual(['draft','review','test','ship']);
   if(errors.length)throw Error(errors.join('\n'));const geometry=await page.evaluate('({width:innerWidth,scrollWidth:document.documentElement.scrollWidth})');if(geometry.scrollWidth>width)throw Error('横向溢出');
-  const file=join(out,theme+'.png');await page.screenshot({path:file,fullPage:true});results.push({width,theme,openHeight,mid,geometry,springMid:first,springNatural:naturalHeight,sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
+  const file=join(out,theme+'.png');await page.screenshot({path:file,fullPage:true});results.push({width,theme,openHeight,mid,geometry,springMid:first,springNatural:naturalHeight,interrupted,continuity,layoutOrder:await order(),sha256:createHash('sha256').update(await readFile(file)).digest('hex')});await ctx.close();
  }
  await writeFile(join(out,'result.json'),JSON.stringify({status:'passed',verified,upgrade,results,scope:'installed source and actual preview component, isolated fixture'},null,2)+'\n');console.log(JSON.stringify({verified,upgrade:upgrade.readyForReview,results}));
 }finally{await browser.close();}

@@ -60,7 +60,7 @@ test('Registry 指纹绑定完整快照，拒绝索引内部符号链接',async(
  try{
   execFileSync(process.execPath,[join(resolve(REGISTRY_ROOT),'scripts/build-tokens.mjs')]);await writeRegistry(resolve(REGISTRY_ROOT),source);
   const call=()=>JSON.parse(execFileSync(process.execPath,['scripts/install-registry.mjs','--fingerprint',source],{encoding:'utf8'}));
-  const before=call();assert.match(before.sha256,/^[a-f0-9]{64}$/);assert.equal(before.modules,16);assert.deepEqual(call(),before);
+  const before=call();assert.match(before.sha256,/^[a-f0-9]{64}$/);assert.equal(before.modules,18);assert.deepEqual(call(),before);
   const file=join(source,'items/foundation-tokens.json'),item=JSON.parse(await readFile(file,'utf8'));
   item.notice+=' 说明变更';await writeFile(file,JSON.stringify(item));assert.notEqual(call().sha256,before.sha256);
   if(process.platform!=='win32'){

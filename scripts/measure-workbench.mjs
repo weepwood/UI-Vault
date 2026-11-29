@@ -41,7 +41,7 @@ try{
  const entry=await page.evaluate('performance.getEntriesByType("navigation")[0].toJSON()');
  await page.locator('#preview-info').click();await page.locator('#tab-source').click();
  const button=page.getByRole('button',{name:'浏览 Foundation Registry',exact:true});if(!(await button.isVisible()))await page.getByRole('button',{name:'交付与阅读工具'}).click();
- const r=performance.now();await button.click();const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(16);const registryMs=performance.now()-r;
+ const r=performance.now();await button.click();const select=page.getByLabel('选择 Registry 模块',{exact:true});await expect(select.locator('option')).toHaveCount(18);const registryMs=performance.now()-r;
  const preview=page.getByRole('region',{name:'Registry 实际组件预览'});const cycles=[];await select.selectOption('foundation-react-gradient-editor');await expect(preview.getByRole('slider',{name:'第一中色标'})).toBeVisible();const before=await heap();
  for(let i=0;i<12;i++){const a=performance.now();await select.selectOption('foundation-react-spring-disclosure');await expect(preview.locator('.ui-spring-fold')).toHaveAttribute('data-motion-state','idle');await preview.getByRole('button',{name:'进度面板'}).click();await select.selectOption('foundation-react-gradient-editor');await expect(preview.getByRole('slider',{name:'第一中色标'})).toBeVisible();cycles.push(performance.now()-a);}
  const after=await heap();
