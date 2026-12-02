@@ -28,6 +28,27 @@
 .project-panel .directory-active-filters .ui-icon {width:11px;height:11px;flex:none;}
 .project-panel .directory-facets {display:grid;gap:8px;max-height:min(43vh,340px);scrollbar-gutter:stable;overflow-y:auto;overscroll-behavior:contain;padding:8px 2px 4px;margin-top:8px;border-top:1px solid var(--line-soft);}
 .project-panel .directory-facets[hidden] {display:none;}
+/* Retain the outgoing form only as inert paint. It no longer occupies list space. */
+.project-panel :is(.directory-facet-surface,.directory-facets[data-directory-exit]) {
+  position:absolute;left:var(--directory-motion-x);top:var(--directory-motion-y);
+  width:var(--directory-motion-width);height:var(--directory-motion-height);
+  margin:0;pointer-events:none;box-sizing:border-box;
+}
+.project-panel .directory-facet-surface {
+  z-index:0;transform-origin:top left;background:var(--surface);border-top:1px solid var(--line-soft);
+}
+.project-panel .directory-facet-surface[hidden] {display:none}
+/* The expanding plate sits behind both controls, including at the shared first frame. */
+.project-panel .directory-tools:has(.directory-facet-surface:not([hidden])) .list-controls-filters {
+  position:relative;z-index:2;
+}
+.project-panel .directory-tools:has(.directory-facet-surface:not([hidden])) .list-controls-filters::before {
+  content:"";position:absolute;inset:0;z-index:-1;background:var(--surface);pointer-events:none;
+}
+.project-panel .directory-facets:not([hidden]) {position:relative}
+.project-panel .directory-facets[data-directory-exit][hidden] {
+  display:grid!important;z-index:1;max-height:none;
+}
 .project-panel .directory-facet-field {display:grid;gap:4px;min-width:0;color:var(--muted);font-size:11px;}
 .project-panel .directory-facet-field select {width:100%;padding:0 6px;}
 .project-panel .directory-clear {color:var(--accent);font-size:11px;}
