@@ -1147,24 +1147,43 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
 /* 全局搜索：扩宽结果视图，透光外框实际模糊背后的内容。 */
 .command-palette-overlay{
  position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;
- padding:20px;background:rgba(13,21,27,.4);
- -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
- animation:command-palette-backdrop-in var(--motion-base,160ms) ease-out both;
+ padding:20px;
 }
+.command-palette-overlay[data-search-open="false"]{pointer-events:none}
+.command-palette-veil{
+ position:absolute;inset:0;pointer-events:none;visibility:hidden;
+}
+.command-palette-overlay,.command-palette-veil{
+ background:rgba(13,21,27,.4);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+}
+.command-palette-overlay[data-search-moving]{
+ background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.command-palette-overlay[data-search-moving] .command-palette-veil{visibility:visible}
 .command-palette-panel{
  position:relative;isolation:isolate;display:flex;flex-direction:column;gap:10px;
  width:min(720px,calc(100vw - 32px));max-height:min(740px,calc(100dvh - 32px));
- padding:10px;border:1px solid rgba(255,255,255,.68);border-radius:20px;
- background:rgba(247,249,250,.78);color:var(--ink);
+ padding:10px;border:1px solid transparent;border-radius:20px;color:var(--ink);
+}
+.command-palette-surface{
+ position:absolute;inset:-1px;z-index:-1;border-radius:inherit;pointer-events:none;transform-origin:top left;visibility:hidden;
+}
+.command-palette-panel,.command-palette-surface{
+ border:1px solid rgba(255,255,255,.68);background:rgba(247,249,250,.78);
  -webkit-backdrop-filter:blur(28px) saturate(155%);
  backdrop-filter:blur(28px) saturate(155%);
  box-shadow:0 24px 84px rgba(8,18,25,.25),inset 0 1px rgba(255,255,255,.62);
- animation:command-palette-panel-in var(--motion-slow,220ms) var(--ease-out) both;
 }
-.command-palette-panel::before{
+.command-palette-panel::before,.command-palette-surface::before{
  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
  background:linear-gradient(145deg,rgba(255,255,255,.19),transparent 45%);
 }
+.command-palette-overlay[data-search-moving] .command-palette-panel{
+ background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.command-palette-overlay[data-search-moving] .command-palette-panel::before{visibility:hidden}
+.command-palette-overlay[data-search-moving] .command-palette-surface{visibility:visible}
+.command-palette-overlay[data-search-open="false"]:not([data-search-moving]){visibility:hidden}
 .command-palette-field{
  display:flex;align-items:center;gap:13px;flex:none;min-height:56px;
  padding:11px 17px;border:1px solid var(--line);border-radius:12px;
@@ -1262,16 +1281,14 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
  border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
  color:var(--muted);background:var(--surface);
 }
-html[data-theme="dark"] .command-palette-panel{
+html[data-theme="dark"] .command-palette-panel,html[data-theme="dark"] .command-palette-surface{
  background:rgba(26,33,38,.83);border-color:rgba(255,255,255,.15);
  box-shadow:0 28px 90px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.07);
 }
-html[data-theme="dark"] .command-palette-panel::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
+html[data-theme="dark"] :is(.command-palette-panel,.command-palette-surface)::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
 html[data-theme="dark"] .command-palette-field{background:rgba(22,28,33,.64)}
 html[data-theme="dark"] .command-palette-listcard{background:rgba(18,24,29,.6)}
 html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
-@keyframes command-palette-backdrop-in{from{opacity:0}to{opacity:1}}
-@keyframes command-palette-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:560px){
  .command-palette-overlay{padding:12px}
  .command-palette-panel{width:100%;max-height:calc(100dvh - 24px);padding:7px;border-radius:16px}
@@ -1295,11 +1312,8 @@ html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
 }
 
 @media(prefers-reduced-motion:reduce){
- .command-palette-overlay,.command-palette-panel{animation:none}
  .command-palette-item{transition:none}
 }
-html[data-motion="reduced"] .command-palette-overlay,
-html[data-motion="reduced"] .command-palette-panel{animation:none}
 html[data-motion="reduced"] .command-palette-item{transition:none}
 
 /* 导航纵向节奏保持恒定：分类标签在窄栏仅不可见，仍占据 27px 布局槽。 */

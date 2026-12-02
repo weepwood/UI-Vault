@@ -11,9 +11,96 @@ const MatchTitle=React.memo(function MatchTitle({title,query}){
     :<React.Fragment key={index}>{part.text}</React.Fragment>)}</>;
 });
 
+const SEARCH_MOTION_QUERY='(prefers-reduced-motion: reduce)';
+const SEARCH_MOTION_EASE='cubic-bezier(.32,.72,0,1)';
+const SEARCH_MOTION_DURATION={pointer:280,touch:420,keyboard:200};
+
+function usePaletteMotion(open,input,onExitComplete){
+  const overlayRef=useRef(null),surfaceRef=useRef(null),veilRef=useRef(null);
+  const motion=useRef([]);
+  const wasOpen=useRef(false);
+  const cancel=useCallback(()=>{
+    const previous=motion.current;
+    motion.current=[];
+    for(const animation of previous)animation.cancel();
+  },[]);
+
+  useLayoutEffect(()=>{
+    if(!input)return;
+    const surface=surfaceRef.current,veil=veilRef.current,overlay=overlayRef.current;
+    const fields=Array.from(overlay.querySelectorAll('.command-palette-field,.command-palette-body'));
+    const previous=motion.current;
+    const reversing=previous.length>0;
+    const transform=reversing?getComputedStyle(surface).transform:null;
+    const opacity=node=>Number(getComputedStyle(node).opacity);
+    const veilFrom=reversing?opacity(veil):open?0:1;
+    const fieldsFrom=fields.map(node=>reversing?opacity(node):open?0:1);
+    cancel();
+    const hadOpen=wasOpen.current;
+    wasOpen.current=open;
+    const reduced=matchMedia(SEARCH_MOTION_QUERY).matches||document.documentElement.dataset.motion==='reduced';
+    if(reduced||typeof surface.animate!=='function'||(!open&&!hadOpen&&!reversing)){
+      delete overlay.dataset.searchMoving;
+      if(!open)onExitComplete();
+      return;
+    }
+    const anchor=document.getElementById('preview-search')?.getBoundingClientRect();
+    const target=surface.getBoundingClientRect();
+    const anchored=anchor?.width&&target.width&&target.height;
+    const collapsed=anchored?`translate(${anchor.left-target.left}px,${anchor.top-target.top}px) scale(${anchor.width/target.width},${anchor.height/target.height})`:'none';
+    const duration=anchored?(SEARCH_MOTION_DURATION[input.current]??SEARCH_MOTION_DURATION.keyboard):150;
+    const play=(element,frames,easing='linear')=>element.animate(frames,{duration,easing,fill:'both'});
+    const terminal=open?'none':collapsed;
+    const surfaceFrames=anchored?[{transform:transform??(open?collapsed:'none')},{transform:terminal}]:
+      [{opacity:open?0:1},{opacity:open?1:0}];
+    const primary=play(surface,surfaceFrames,SEARCH_MOTION_EASE);
+    motion.current=[
+      primary,
+      play(veil,[{opacity:veilFrom},{opacity:open?1:0}]),
+      ...fields.map((node,index)=>{
+        const from=fieldsFrom[index];
+        return play(node,open?[{opacity:from},{opacity:from,offset:reversing?0.2:0.5},{opacity:1}]:
+          [{opacity:from},{opacity:0,offset:0.3},{opacity:0}]);
+      })
+    ];
+    overlay.dataset.searchMoving='true';
+    primary.onfinish=()=>{
+      if(motion.current[0]!==primary)return;
+      if(!open){onExitComplete();return;}
+      cancel();
+      delete overlay.dataset.searchMoving;
+    };
+  },[open,input,onExitComplete,cancel]);
+
+  useLayoutEffect(()=>{
+    if(!input)return;
+    const media=matchMedia(SEARCH_MOTION_QUERY);
+    const settle=()=>{
+      if(!motion.current.length)return;
+      cancel();
+      delete overlayRef.current?.dataset.searchMoving;
+      if(!open)onExitComplete();
+    };
+    const onPreference=()=>{if(media.matches||document.documentElement.dataset.motion==='reduced')settle();};
+    const observer=new MutationObserver(onPreference);
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+    media.addEventListener?.('change',onPreference);
+    window.addEventListener('resize',settle);
+    return ()=>{
+      observer.disconnect();
+      media.removeEventListener?.('change',onPreference);
+      window.removeEventListener('resize',settle);
+    };
+  },[open,input,onExitComplete,cancel]);
+  useLayoutEffect(()=>cancel,[cancel]);
+
+  return {overlayRef,surfaceRef,veilRef};
+}
+
 // 按参考 Command Palette 的设计独立实现：中央面板、渐变光晕、固定高度结果、键盘高亮。
 // 搜索状态由弹窗局部参数提供，输入不会修改第二栏 ProjectList。
-export function CompactSearchPanel({inputRef,value,onChange,items,loading,recentIds=EMPTY_RECENT,onChoose,onClose}){
+export function CompactSearchPanel({inputRef,value,onChange,items,loading,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
+  const {overlayRef,surfaceRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
   // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
   const [selection,setSelection]=useState({query:value,index:0});
   if(selection.query!==value)setSelection({query:value,index:0});
@@ -44,9 +131,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
   // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
   const active=selection.query===value&&selection.index<flat.length?selection.index:0;
   useLayoutEffect(()=>{
+    if(!open)return;
     inputRef.current?.focus({preventScroll:true});
     inputRef.current?.select();
-  },[inputRef]);
+  },[inputRef,open]);
   useLayoutEffect(()=>{
     listRef.current?.scrollTo({top:0});
     return ()=>cancelAnimationFrame(revealFrame.current);
@@ -124,11 +212,14 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
   };
   let rowIndex=-1;
   const shownCount=flat.length;
-  return <div className="command-palette-overlay" onMouseDown={event=>{
-      if(event.target===event.currentTarget)onClose(true);
+  return <div className="command-palette-overlay" ref={overlayRef} inert={!open} aria-hidden={!open||undefined}
+    data-search-open={open} onMouseDown={event=>{
+      if(open&&event.target===event.currentTarget)onClose(true);
     }}>
+    <span className="command-palette-veil" ref={veilRef} aria-hidden="true"/>
     <section id="compact-search-dialog" className="command-palette-panel" role="dialog"
       aria-modal="true" aria-label="搜索 UI Vault 项目" onKeyDown={handleKeyDown}>
+      <span className="command-palette-surface" ref={surfaceRef} aria-hidden="true"/>
       <div className="command-palette-field">
         <Icon name="search"/>
         <input id="compact-search-input" ref={inputRef} type="text" role="combobox"

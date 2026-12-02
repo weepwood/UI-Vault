@@ -3336,6 +3336,83 @@ def verify_topbar_alignment(browser, origin):
     print("目录与 Topbar 对齐回归通过：五组视口、动态撑高与恢复。")
 
 
+def verify_search_palette_motion(browser, origin):
+    """Ensure the search shell reverses on the same node without relocating input or focus."""
+    for mode, width, duration in (("pointer",1440,280),("keyboard",1440,200),("touch",390,420)):
+        context=browser.new_context(viewport={"width":width,"height":844},
+                                    is_mobile=mode=="touch",has_touch=mode=="touch",
+                                    reduced_motion="no-preference")
+        page=context.new_page()
+        try:
+            page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+            trigger=page.locator("#preview-search")
+            trigger.wait_for(state="visible")
+            panel=page.locator("#compact-search-dialog")
+            field=page.locator("#compact-search-input")
+            if mode=="keyboard":
+                trigger.focus()
+                page.keyboard.press("Control+k")
+            elif mode=="touch":
+                trigger.tap()
+            else:
+                trigger.click()
+            sample=panel.evaluate("""async (panel,duration)=>{
+              const surface=panel.querySelector('.command-palette-surface'),overlay=panel.parentElement;
+              const input=panel.querySelector('input'),anchor=document.querySelector('#preview-search');
+              const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
+              const pause=async time=>{
+                const animation=surface.getAnimations()[0];
+                if(!animation)throw Error('Missing surface motion');
+                animation.pause();await animation.ready;animation.currentTime=time;
+                return animation;
+              };
+              const frame=()=>new Promise(requestAnimationFrame);
+              const enter=await pause(0);
+              const first=box(surface),start=box(anchor),inputPosition=box(input);
+              enter.currentTime=duration*.24;
+              const middle=box(surface),inputStable=box(input).every((x,i)=>Math.abs(x-inputPosition[i])<0.2);
+              const focused=document.activeElement===input;
+              input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true,isComposing:true}));
+              const imeKeptOpen=overlay.dataset.searchOpen==='true';
+              input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+              await frame();
+              const leave=await pause(0);
+              const reverse=box(surface),inert=overlay.inert;
+              leave.currentTime=duration*.25;
+              const beforeReopen=box(surface);
+              document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
+              await frame();
+              const reopened=await pause(0);
+              const reopen=box(surface);
+              reopened.finish();
+              await frame();await frame();
+              return {start,first,middle,reverse,beforeReopen,reopen,focused,inert,inputStable,imeKeptOpen,
+                sameNode:document.querySelector('.command-palette-surface')===surface,
+                duration:enter.effect.getTiming().duration,focusReturned:document.activeElement===input};
+            }""",duration)
+            assert sample["duration"]==duration and sample["sameNode"], sample
+            assert all(sample[k] for k in ("focused","inert","inputStable","imeKeptOpen","focusReturned")), sample
+            for a,b in (("start","first"),("middle","reverse"),("beforeReopen","reopen")):
+                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+            field.fill("液态")
+            field.press("Escape")
+            assert field.input_value()==""
+            field.press("Escape")
+            panel.wait_for(state="detached")
+            assert trigger.evaluate("el => document.activeElement===el")
+            page.emulate_media(reduced_motion="reduce")
+            page.keyboard.press("Control+k")
+            assert not panel.locator("..").get_attribute("data-search-moving")
+            page.keyboard.press("Escape")
+            panel.wait_for(state="detached")
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            page.keyboard.press("Control+k")
+            assert not panel.locator("..").get_attribute("data-search-moving")
+        finally:
+            context.close()
+
+
 def verify_search_experience(browser, origin):
     """Command Palette 全局搜索：居中、结果过滤、键盘导航、第二栏及 iframe 不变。"""
     for width,height in ((1440,900),(390,844)):
@@ -4087,6 +4164,7 @@ def main():
                     verify_sidebar_transition_no_reflow,
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
+                    verify_search_palette_motion,
                     verify_directory_visual_density,
                     verify_topbar_alignment,
                     verify_directory_facets,

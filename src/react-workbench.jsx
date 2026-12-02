@@ -224,14 +224,17 @@ function WorkbenchPortals({nodes}){
   const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
   const [navCollapsed,setNavCollapsed]=useState(()=>readNavCollapsed());
   const [compactSearchOpen,setCompactSearchOpen]=useState(false);
+  const [searchMounted,setSearchMounted]=useState(false);
+  const searchInputMode=useRef('keyboard');
+  const searchFocusFrame=useRef(0);
   const [paletteQuery,setPaletteQuery]=useState('');
   const [commandRecent,setCommandRecent]=useState(()=>readCommandRecent());
   const compactSearchInputRef=useRef(null);
   const searchReturnFocus=useRef(null);
   // 与 state.query / filtered 完全隔离；不会引发第二栏重新筛选。
   const paletteItems=useMemo(
-    ()=>compactSearchOpen?searchCommandAssets(state.assets,paletteQuery,state.labels):EMPTY_PALETTE_RESULTS,
-    [compactSearchOpen,state.assets,paletteQuery,state.labels]
+    ()=>searchMounted?searchCommandAssets(state.assets,paletteQuery,state.labels):EMPTY_PALETTE_RESULTS,
+    [searchMounted,state.assets,paletteQuery,state.labels]
   );
   // 图标栏进入完整宽度前不展示长文字，避免网格动画中汉字被压成竖排。
   const previousNav=useRef({collapsed:navCollapsed,mobile});
@@ -324,15 +327,21 @@ function WorkbenchPortals({nodes}){
     background.forEach(node=>node.setAttribute('inert',''));
     return ()=>background.forEach((node,index)=>node.toggleAttribute('inert',states[index]));
   },[nodes,compactSearchOpen]);
-  const openPalette=useCallback(()=>{
+  const openPalette=useCallback(event=>{
+    cancelAnimationFrame(searchFocusFrame.current);
+    const native=event?.nativeEvent;
+    searchInputMode.current=!native||native.detail===0?'keyboard':
+      native.pointerType==='touch'||native.sourceCapabilities?.firesTouchEvents?'touch':'pointer';
     searchReturnFocus.current=document.activeElement;
     setPaletteQuery('');
+    setSearchMounted(true);
     setCompactSearchOpen(true);
     if(mobile)menu(false);
   },[mobile,menu]);
   const closePalette=useCallback((restoreFocus=false)=>{
     setCompactSearchOpen(false);
-    if(restoreFocus)requestAnimationFrame(()=>{
+    cancelAnimationFrame(searchFocusFrame.current);
+    if(restoreFocus)searchFocusFrame.current=requestAnimationFrame(()=>{
       const previous=searchReturnFocus.current;
       const fallback=document.getElementById(settingsActive?'settings-title':operationsActive?'operations-title':'preview-search');
       if(previous?.isConnected&&!previous.closest?.('[inert],[hidden]')&&previous.getClientRects().length){
@@ -342,6 +351,8 @@ function WorkbenchPortals({nodes}){
       fallback?.focus({preventScroll:true});
     });
   },[settingsActive,operationsActive]);
+  const finishSearchExit=useCallback(()=>setSearchMounted(false),[]);
+  useEffect(()=>()=>cancelAnimationFrame(searchFocusFrame.current),[]);
   useEffect(()=>{
     const onToggle=()=>{
       setCompactSearchOpen(false);
@@ -515,8 +526,9 @@ function WorkbenchPortals({nodes}){
   },[nodes]);
 
   return <>
-    {compactSearchOpen&&createPortal(
-      <CompactSearchPanel inputRef={compactSearchInputRef}
+    {searchMounted&&createPortal(
+      <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
+        motionInput={searchInputMode} onExitComplete={finishSearchExit}
         value={paletteQuery} onChange={setPaletteQuery}
         items={paletteItems} loading={state.loading} recentIds={commandRecent}
         onClose={closePalette} onChoose={id=>{
