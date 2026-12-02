@@ -189,6 +189,111 @@ def capture_all(browser, origin, directory):
     return results
 
 
+def verify_viewport_menu_motion(browser, origin):
+    """The real anchored menu reverses from the current frame, without moving the iframe."""
+    context = browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="no-preference")
+    try:
+        page = context.new_page()
+        page.goto(origin+"?asset=editor-shell", wait_until="domcontentloaded")
+        trigger=page.locator("#viewport-current")
+        panel=page.locator("#viewport-options")
+        surface=panel.locator(".viewport-menu-surface")
+        trigger.wait_for(state="visible")
+        page.evaluate("window.menuFrame=document.querySelector('#preview-stage iframe')")
+        # Make both interrupted transitions deterministic without evaluating through a fixed delay.
+        sample=page.evaluate("""async () => {
+          const trigger=document.querySelector('#viewport-current'),panel=document.querySelector('#viewport-options');
+          const surface=panel.querySelector('.viewport-menu-surface'),hot=panel.querySelector('.viewport-preset');
+          const click=()=>trigger.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+          const frame=()=>new Promise(requestAnimationFrame);
+          const pauseAt=async time=>{
+            const motion=surface.getAnimations()[0];
+            motion.pause(); await motion.ready; motion.currentTime=time;
+            return getComputedStyle(surface).transform;
+          };
+          click(); await frame();
+          const staticHot=hot.getBoundingClientRect();
+          const opening=surface.getAnimations()[0];
+          const settings=opening.effect.getTiming();
+          const rows=[...panel.querySelectorAll('.viewport-preset')].map(row=>row.getAnimations()[0].effect.getTiming().delay);
+          const from=await pauseAt(74);
+          click(); await frame();
+          const reverse=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
+          const closed=panel.inert && trigger.getAttribute('aria-expanded')==='false';
+          const closeFrame=await pauseAt(65);
+          const stable=hot.getBoundingClientRect();
+          click(); await frame();
+          const resumed=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
+          return {from,reverse,closeFrame,resumed,closed,rows,stableHits:staticHot.left===stable.left&&staticHot.top===stable.top,duration:settings.duration,ease:settings.easing,same:panel===document.querySelector('#viewport-options')};
+        }""")
+        assert sample["same"] and sample["closed"] and sample["stableHits"], sample
+        assert sample["from"]==sample["reverse"] and sample["closeFrame"]==sample["resumed"], sample
+        assert sample["duration"]==240 and sample["rows"]==[120,145,170,195], sample
+        assert sample["ease"]=="cubic-bezier(0.32, 0.72, 0, 1)", sample
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        settled=panel.evaluate("""panel=>{
+          const box=panel.getBoundingClientRect(),plate=panel.querySelector('.viewport-menu-surface').getBoundingClientRect();
+          const button=document.getElementById('viewport-current').getBoundingClientRect();
+          return {width:box.width,gap:box.top-button.bottom,edge:Math.abs(plate.right-box.right)};
+        }""")
+        assert settled=={"width":238,"gap":8,"edge":0},settled
+        trigger.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(panel).to_be_hidden()
+        trigger.press("ArrowDown")
+        expect(panel.locator('[data-preview-size="fluid"]')).to_be_focused()
+        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==180
+        for _ in range(4):
+            page.keyboard.press("Tab")
+        expect(panel.locator("#viewport-custom-input")).to_be_focused()
+        panel.locator("#viewport-custom-input").fill("973")
+        panel.locator("#viewport-custom-input").press("Enter")
+        expect(trigger).to_be_focused()
+        expect(page.locator("#preview-stage")).to_have_attribute("data-size","custom")
+        expect(panel).to_be_hidden()
+        assert page.evaluate("window.menuFrame===document.querySelector('#preview-stage iframe')")
+        trigger.click()
+        expect(panel).to_have_attribute("data-viewport-menu-in-flight", "")
+        page.set_viewport_size({"width":1320,"height":850})
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        expect(panel).to_be_visible()
+        trigger.press("Escape")
+        expect(panel).to_be_hidden()
+        for policy in ("site","os"):
+            if policy=="site":
+                page.evaluate("document.documentElement.dataset.motion='reduced'")
+            else:
+                page.evaluate("document.documentElement.dataset.motion='system'")
+                page.emulate_media(reduced_motion="reduce")
+                page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            trigger.press("Enter")
+            expect(panel).to_be_visible()
+            assert not surface.evaluate("node => node.getAnimations().length"), policy
+            assert panel.get_attribute("data-viewport-menu-in-flight") is None
+            trigger.press("Escape")
+            expect(panel).to_be_hidden()
+        print("设备菜单：桌面、键盘、快速反向、两种减弱动效与 iframe 连续性通过",flush=True)
+    finally:
+        context.close()
+    context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="no-preference")
+    try:
+        page=context.new_page()
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        trigger=page.locator("#viewport-current")
+        panel=page.locator("#viewport-options")
+        surface=panel.locator(".viewport-menu-surface")
+        trigger.tap()
+        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==360
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        box=panel.bounding_box()
+        assert box and box["x"]>=0 and box["x"]+box["width"]<=390,box
+        trigger.tap()
+        expect(panel).to_be_hidden()
+        print("设备菜单：390px 触屏、最终落位与关闭通过",flush=True)
+    finally:
+        context.close()
+
+
 def verify_react_interactions(browser, origin):
     """同一 Chromium 会话验证 React 状态、iframe 保留、Dialog 和设置持久化。"""
     context = browser.new_context(
@@ -3860,6 +3965,7 @@ def main():
                 # 每项场景使用独立上下文；收集全部故障，避免一个失败遮蔽其他发布风险。
                 checks = (
                     verify_react_interactions,
+                    verify_viewport_menu_motion,
                     verify_project_health_and_grouping,
                     verify_landfolio_version_switch,
                     verify_project_operations,

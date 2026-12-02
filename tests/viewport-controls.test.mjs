@@ -56,7 +56,7 @@ test('设备切换器按点击展开，保留键盘与焦点，支持自定义�
  for(const token of ['function ViewportSwitcher',"event.key==='Escape'",
    "'ArrowDown','ArrowUp','Home','End'",
    'data-preview-size={item.mode}','aria-pressed={String(mode===item.mode)}',
-   'trigger.current?.focus','onClick={()=>setExpanded(state=>!state)}',
+   'trigger.current?.focus','onClick={event=>setExpanded(state=>!state,inputFor(event))}',
    'onCustomWidth(Number(draft))','calculatePreviewLayout']){
    assert.ok(component.includes(token),'设备选择器缺少：'+token);
  }
@@ -71,8 +71,23 @@ test('设备切换器按点击展开，保留键盘与焦点，支持自定义�
 test('Tab 保留面板内原生顺序，自定义宽度可由键盘到达',()=>{
  const component=read('src/components/ViewportSwitcher.jsx');
  assert.doesNotMatch(component,/event.key==='Tab'[^\n]*setExpanded/);
- assert.match(component,/onBlur=\{event=>\{if\(!event\.currentTarget\.contains\(event\.relatedTarget\)\)setExpanded\(false\)/);
+ assert.match(component,/onBlur=\{event=>\{if\(!event\.currentTarget\.contains\(event\.relatedTarget\)\)setExpanded\(false,lastPointer.current\)/);
  assert.match(component,/event.target!==trigger.current&&!buttons.current.includes\(event.target\)/);
  assert.match(component,/index<0\?\(event.key==='ArrowDown'\?0:last\)/);
  assert.doesNotMatch(component,/aria-haspopup="true"/);
+});
+
+test('设备菜单用单一真实节点接管动画，语义关闭不等待退场',()=>{
+ const component=read('src/components/ViewportSwitcher.jsx');
+ const css=read('assets/ui/preview-toolbar.css');
+ assert.equal(component.match(/id="viewport-options"/g).length,1);
+ assert.match(component,/inert=\{!expanded\} aria-hidden=\{!expanded\}/);
+ assert.match(component,/interrupted\?getComputedStyle\(plate\)[.]transform/);
+ assert.match(component,/input!=='keyboard'/);
+ assert.match(component,/const moving=plate[.]animate/);
+ assert.match(css,/[.]viewport-menu-surface\{[\s\S]*?pointer-events:none/);
+ assert.match(component,/matchMedia\(motionQuery\)[.]matches/);
+ assert.match(component,/dataset[.]motion==='reduced'/);
+ assert.match(css,/hidden\]\[data-viewport-menu-in-flight\]\{display:flex!important\}/);
+ assert.doesNotMatch(css,/@keyframes viewport-menu-in/);
 });
