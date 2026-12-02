@@ -1124,11 +1124,23 @@ def verify_directory_facets(browser, origin):
             tech.select_option(value)
             assert 0 < int(page.locator("#results-count").inner_text()) <= local_count
             assert page.locator(".directory-active-filters button").count() == 3
-            page.locator(".directory-reset").click()
+            reset=page.locator(".directory-reset")
+            reset.focus()
+            reset.press("Enter")
             assert int(page.locator("#results-count").inner_text()) == before
+            assert toggle.evaluate("el => el===document.activeElement")
+            toggle.press("Escape")
+            assert toggle.get_attribute("aria-expanded") == "false"
+            if width<761:
+                assert page.locator("#library-rail").evaluate("el => el.classList.contains('is-open')")
+            toggle.press("Enter")
             source.focus()
             source.press("Escape")
             assert toggle.get_attribute("aria-expanded") == "false"
+            assert toggle.evaluate("el => el===document.activeElement")
+            if width<761:
+                toggle.press("Escape")
+                assert not page.locator("#library-rail").evaluate("el => el.classList.contains('is-open')")
         finally:
             context.close()
     print("目录组合筛选通过：桌面、窄屏、手机、计数、组合清除与 Escape。")

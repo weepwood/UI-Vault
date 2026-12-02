@@ -209,6 +209,14 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
     remove();
     if(hadFocus)filterTrigger.current?.focus({preventScroll:true});
   };
+  const closeFiltersOnEscape=event=>{
+    if(!expanded||event.key!=='Escape'||event.isComposing||event.nativeEvent?.isComposing||event.keyCode===229)return;
+    // First Escape belongs to the expanded filter, not to the mobile directory behind it.
+    event.stopPropagation();
+    prepareFilterMotion('keyboard');
+    filterTrigger.current?.focus({preventScroll:true});
+    setExpanded(false);
+  };
   const activeCount=selected.length+Number(Boolean(state.reuse));
   const reuseLabel=reuseLevels.find(level=>level.id===state.reuse)?.label||state.reuse;
   return <>
@@ -224,6 +232,7 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
           icons={{featured:'layers',newest:'calendar-days',az:'arrow-up-down'}} className="select-field--sort"/>
         <button type="button" ref={filterTrigger} className="directory-filter-toggle"
           aria-controls="directory-facets" aria-expanded={expanded} data-active={activeCount>0}
+          onKeyDown={closeFiltersOnEscape}
           onClick={event=>{
             const {detail,pointerType,sourceCapabilities}=event.nativeEvent;
             prepareFilterMotion(detail===0?'keyboard':pointerType==='touch'||sourceCapabilities?.firesTouchEvents?'touch':'pointer');
@@ -253,13 +262,7 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
       <span ref={filterSurface} className="directory-facet-surface" hidden aria-hidden="true"/>
       <div id="directory-facets" ref={filterPanel} className="directory-facets" hidden={!expanded} inert={!expanded}
         aria-hidden={!expanded||undefined}
-        onKeyDown={event=>{
-          if(event.key!=='Escape'||event.isComposing||event.nativeEvent?.isComposing||event.keyCode===229)return;
-          event.stopPropagation();
-          prepareFilterMotion('keyboard');
-          filterTrigger.current?.focus({preventScroll:true});
-          setExpanded(false);
-        }}>
+        onKeyDown={closeFiltersOnEscape}>
         <div className="directory-facet-heading"><strong>分组与展示</strong><span>{count} 项</span></div>
         {onDensity&&<div className="directory-density-control" role="group" aria-label="目录密度">{[['comfortable','舒适'],['compact','紧凑']].map(([value,label])=><button key={value} type="button" aria-pressed={state.preferences.density===value} onClick={()=>onDensity(value)}>{label}</button>)}</div>}
         <label className="directory-facet-field" htmlFor="directory-group"><span>结果分组</span>
@@ -287,7 +290,7 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
           </select>
           {facetSelection(state[field.key]).length>0&&<span className="directory-preset-hint">已选 {facetSelection(state[field.key]).length} 项 · 继续选择可追加</span>}
         </label>)}
-        <button type="button" className="directory-clear directory-reset" onClick={onClear} disabled={!activeCount}>清除筛选条件</button>
+        <button type="button" className="directory-clear directory-reset" onClick={event=>applyFilterRemoval(event,onClear)} disabled={!activeCount}>清除筛选条件</button>
         <details className="directory-management"><summary>筛选方案与列表设置</summary><div className="directory-preset-editor">
           <label htmlFor="directory-preset-name">保存当前筛选方案</label>
           <div className="directory-preset-quick">
