@@ -3561,6 +3561,62 @@ def verify_search_row_continuity(browser, origin):
         context.close()
 
 
+def verify_asset_delivery_labels(browser, origin):
+    """实际目录与全局搜索使用同一交付标注，保留键盘选择且文字不越界。"""
+    samples = {
+        "argus-ui": "仅参考",
+        "continuous-progress-panel": "源码参考",
+        "command-palette": "可独立交付",
+        "batch-selection-table": "可独立交付",
+    }
+    for width, height, theme in ((1440, 900, "light"), (768, 900, "dark"), (390, 844, "dark")):
+        context = browser.new_context(
+            viewport={"width": width, "height": height}, color_scheme=theme, reduced_motion="reduce"
+        )
+        try:
+            page = context.new_page()
+            page.goto(origin+"?asset=argus-ui", wait_until="domcontentloaded")
+            page.locator("#preview-search").wait_for(state="visible")
+            if width < 761:
+                page.locator("#menu-toggle").click()
+            toggle = page.locator(".directory-filter-toggle")
+            toggle.click()
+            page.locator(".directory-management summary").click()
+            page.locator(".directory-full-list input").check()
+            toggle.click()
+            if width < 761:
+                page.keyboard.press("Escape")
+            for asset, expected in samples.items():
+                page.locator("#preview-search").click()
+                field = page.locator("#compact-search-input")
+                field.fill(asset)
+                option = page.locator(f'[data-command-id="{asset}"]')
+                option.locator(".asset-delivery-label").wait_for(state="visible")
+                assert option.locator(".asset-delivery-label").inner_text() == expected
+                assert option.locator(".asset-delivery-context").inner_text()
+                assert field.get_attribute("aria-activedescendant") == option.get_attribute("id")
+                field.press("Enter")
+                page.locator("#compact-search-dialog").wait_for(state="hidden")
+                if width < 761:
+                    page.locator("#menu-toggle").click()
+                row = page.locator(f'#gallery .project-row[data-open="{asset}"]')
+                label = row.locator(".asset-delivery-label")
+                label.scroll_into_view_if_needed(timeout=10000)
+                assert label.is_visible()
+                assert label.inner_text() == expected
+                assert row.get_attribute("aria-current") == "true"
+                assert expected in row.get_attribute("aria-label")
+                assert label.evaluate("""el => {
+                    const label = el.getBoundingClientRect(), line=el.parentElement.getBoundingClientRect();
+                    return label.left >= line.left && label.right <= line.right + 1;
+                }""")
+                if width < 761:
+                    page.keyboard.press("Escape")
+            print(f"交付标签通过：{width}px / {theme} / 外部、源码、HTML、ZIP")
+        finally:
+            context.close()
+
+
 def verify_search_experience(browser, origin):
     """Command Palette 全局搜索：居中、结果过滤、键盘导航、第二栏及 iframe 不变。"""
     for width,height in ((1440,900),(390,844)):
@@ -4312,6 +4368,7 @@ def main():
                     verify_sidebar_transition_no_reflow,
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
+                    verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,
                     verify_directory_visual_density,

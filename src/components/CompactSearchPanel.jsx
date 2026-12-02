@@ -1,5 +1,6 @@
 import React,{useCallback,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Icon} from './Icon.jsx';
+import {getAssetDeliveryLabel} from '../../assets/core/project-delivery.js';
 import {projectEmoji} from '../../assets/core/workbench.js';
 import {highlightSearchText,searchMatchDetail} from '../../assets/core/catalog.js';
 
@@ -200,8 +201,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
   // Matching descriptions depend on the query/result set, not pointer or keyboard focus.
   const details=useMemo(()=>flat.map(item=>{
     const matched=value.trim()?searchMatchDetail(item,value):null;
-    return matched?(matched.label+' · '+matched.text):
-      (item.subtitle||item.description||item.projectId||'UI Vault');
+    return {
+      delivery:getAssetDeliveryLabel(item),
+      context:matched?(matched.label+' · '+matched.text):(item.subtitle||item.description||item.projectId||'UI Vault')
+    };
   }),[flat,value]);
   // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
   const active=selection.query===value&&selection.index<flat.length?selection.index:0;
@@ -330,7 +333,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
                   <span className="command-palette-item-icon project-row-emoji" aria-hidden="true">{projectEmoji(item.id)}</span>
                   <span className="command-palette-item-copy">
                     <span className="command-palette-item-label"><MatchTitle title={item.title} query={value}/></span>
-                    <span className="command-palette-item-detail">{detail}</span>
+                    <span className="command-palette-item-detail asset-delivery-line">
+                      <span className="asset-delivery-label">{detail.delivery}</span>
+                      <span className="asset-delivery-context">{detail.context}</span>
+                    </span>
                   </span>
                   <span className="command-palette-item-meta">{item.projectId||'UI-Vault'}</span>
                 </button>;

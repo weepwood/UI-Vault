@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {checkEntry,inspectCatalog} from '../scripts/lib/catalog.mjs';
-import {getStandaloneBundlePath,getRepositoryArchiveUrl,getFoundationProjectPath} from '../assets/core/project-delivery.js';
+import {getAssetDeliveryLabel,getStandaloneBundlePath,getRepositoryArchiveUrl,getFoundationProjectPath} from '../assets/core/project-delivery.js';
 
 const data=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url),'utf8'));
 const assets=data('content/assets.json');
@@ -54,4 +54,17 @@ test('Notion 演示与独立源项目的存储修复保持一致',()=>{
     assert.equal(demo,source);
     if(name.endsWith('.js'))assert.match(demo,/try\{(?:return )?window\.localStorage\./);
   }
+});
+
+test('交付标注区分参考、文件和独立运行，不从精选状态或上游仓库推断',()=>{
+  const asset={id:'example',source:'local',code:'demos/effects/example/index.html'};
+  assert.equal(getAssetDeliveryLabel({...asset,curated:true,curationStage:'stable'}),'仅参考');
+  assert.equal(getAssetDeliveryLabel({...asset,source:'external',originRepo:'https://github.com/example/ui',copyable:true,bundleFiles:['index.html']}),'仅参考');
+  assert.equal(getAssetDeliveryLabel({...asset,sourceFiles:[{path:asset.code}]}),'源码参考');
+  assert.equal(getAssetDeliveryLabel({...asset,sourceFiles:[{path:'demos/../private.txt'}]}),'仅参考');
+  assert.equal(getAssetDeliveryLabel({...asset,copyable:true,code:'demos/../index.html'}),'仅参考');
+  assert.equal(getAssetDeliveryLabel({...asset,copyable:true}),'可独立交付');
+  assert.equal(getAssetDeliveryLabel({...asset,bundleFiles:['index.html']}),'可独立交付');
+  assert.equal(getAssetDeliveryLabel({id:'ui-foundation-kit',source:'local',preview:'demos/experiments/ui-foundation-kit/index.html'}),'可独立交付');
+  assert.equal(getAssetDeliveryLabel({...asset,privateSnapshot:true,copyable:true,bundleFiles:['index.html']}),'本地档案');
 });

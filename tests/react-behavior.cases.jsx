@@ -155,6 +155,34 @@ test('SearchField 有值时出现清除按钮，点击清空并回调 onChange',
   unmount();
 });
 
+test('目录与全局搜索显示一致的交付标注，保留匹配说明和选中行为', () => {
+  const items=[
+    {...asset,id:'reference',source:'external'},
+    {...asset,id:'source',sourceFiles:[{path:'demos/example/readme.md'}]},
+    {...asset,id:'archive',bundleFiles:['index.html']},
+    {...asset,id:'private',privateSnapshot:true}
+  ];
+  const inputRef={current:null};
+  const selected=[];
+  const onSelect=id=>selected.push(id);
+  const {container,unmount}=render(<>
+    <ProjectList items={items} labels={labels} selectedId="" onSelect={onSelect} query="按钮"/>
+    <CompactSearchPanel inputRef={inputRef} value="按钮" items={items} loading={false}
+      onChange={()=>{}} onClose={()=>{}} onChoose={onSelect}/>
+  </>);
+  try {
+    const expected=['仅参考','源码参考','可独立交付','本地档案'];
+    for(const selector of ['.project-row','[data-command-index]']){
+      const rows=$$(container,selector);
+      assert.deepEqual(rows.map(row=>$(row,'.asset-delivery-label').textContent),expected);
+      assert.ok(rows.every(row=>$(row,'.asset-delivery-context').textContent.includes('按钮')));
+      fire(rows[2],'click');
+    }
+    assert.deepEqual(selected,['archive','archive']);
+    assert.match($(container,'.project-row[data-open=archive]').getAttribute('aria-label'),/可独立交付/);
+  }finally{unmount();}
+});
+
 test('全局搜索往返查询不恢复旧高亮，Enter 选择当前第一项', () => {
   const items=[asset,{...asset,id:'other-button',title:'另一个按钮'}];
   const inputRef={current:null};
