@@ -122,6 +122,12 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
     const link=document.createElement('a');link.href=url;link.download='ui-vault-filter-presets.json';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
+  // 筛选芯片或清除按钮会被卸载，不能把键盘焦点留在已移除的节点。
+  const applyFilterRemoval=(event,remove)=>{
+    const hadFocus=document.activeElement===event.currentTarget;
+    remove();
+    if(hadFocus)filterTrigger.current?.focus({preventScroll:true});
+  };
   const activeCount=selected.length+Number(Boolean(state.reuse));
   const reuseLabel=reuseLevels.find(level=>level.id===state.reuse)?.label||state.reuse;
   return <>
@@ -153,11 +159,11 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
         <button type="button" disabled={!presetChoice} onClick={()=>{const preset=presets.find(item=>item.name===presetChoice);if(preset)onApplyPreset(preset.filters);}}>应用</button>
       </div>}
       {activeCount>0&&<div className="directory-active-filters" aria-label="已选筛选">
-        {state.reuse&&<button type="button" onClick={()=>onReuse('')} title={'移除'+reuseLabel}>{reuseLabel}<UIIcon name="x"/></button>}
-        {selected.map(field=><button type="button" key={field.key+':'+field.value} onClick={()=>removeFacet(field.key,field.value)}
-          title={'移除'+facetLabel(field.key,field.value,state.projects)}>
+        {state.reuse&&<button type="button" onClick={event=>applyFilterRemoval(event,()=>onReuse(''))} aria-label={'移除筛选：'+reuseLabel} title={'移除'+reuseLabel}>{reuseLabel}<UIIcon name="x"/></button>}
+        {selected.map(field=><button type="button" key={field.key+':'+field.value} onClick={event=>applyFilterRemoval(event,()=>removeFacet(field.key,field.value))}
+          aria-label={'移除筛选：'+facetLabel(field.key,field.value,state.projects)} title={'移除'+facetLabel(field.key,field.value,state.projects)}>
           <span>{facetLabel(field.key,field.value,state.projects)}</span><UIIcon name="x"/></button>)}
-        <button type="button" className="directory-clear" onClick={onClear}>清除</button>
+        <button type="button" className="directory-clear" onClick={event=>applyFilterRemoval(event,onClear)}>清除</button>
       </div>}
       <div id="directory-facets" className="directory-facets" hidden={!expanded}
         onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setExpanded(false);filterTrigger.current?.focus();}}}>
@@ -381,19 +387,25 @@ function WorkbenchPortals({nodes}){
     nodes.rail.inert=mobile&&!menuOpen;
     if(notLibrary||menuOpen)closeDropdowns();
   },[nodes,settingsActive,operationsActive,notLibrary,menuOpen,mobile]);
-  useEffect(()=>{
-    const close=()=>{
-      menu(false);
+  useLayoutEffect(()=>{
+    if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus({preventScroll:true});
+  },[nodes,menuOpen]);
+  const closeDirectoryAndRestoreFocus=useCallback(()=>{
+    menu(false);
+    // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
+    requestAnimationFrame(()=>{
       const target=document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle');
       target?.focus({preventScroll:true});
-    };
-    nodes.dismiss.addEventListener('click',close);
-    nodes.shade.addEventListener('click',close);
+    });
+  },[menu,settingsActive,operationsActive]);
+  useEffect(()=>{
+    nodes.dismiss.addEventListener('click',closeDirectoryAndRestoreFocus);
+    nodes.shade.addEventListener('click',closeDirectoryAndRestoreFocus);
     return ()=>{
-      nodes.dismiss.removeEventListener('click',close);
-      nodes.shade.removeEventListener('click',close);
+      nodes.dismiss.removeEventListener('click',closeDirectoryAndRestoreFocus);
+      nodes.shade.removeEventListener('click',closeDirectoryAndRestoreFocus);
     };
-  },[nodes,menu,settingsActive,operationsActive]);
+  },[nodes,closeDirectoryAndRestoreFocus]);
   useEffect(()=>{
     const onKey=event=>{
       // 项目说明是原生模态框，快捷键不应在它下方开启另一层面板。
@@ -406,8 +418,7 @@ function WorkbenchPortals({nodes}){
       }
       if(event.key==='Escape'&&menuOpen){
         event.preventDefault();
-        menu(false);
-        document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle')?.focus({preventScroll:true});
+        closeDirectoryAndRestoreFocus();
         return;
       }
       const editable=Boolean(event.target?.closest?.('input,textarea,select,[contenteditable="true"]'));
@@ -425,7 +436,7 @@ function WorkbenchPortals({nodes}){
     };
     document.addEventListener('keydown',onKey);
     return ()=>document.removeEventListener('keydown',onKey);
-  },[nodes,menuOpen,menu,settingsActive,operationsActive,compactSearchOpen,closePalette,openPalette]);
+  },[nodes,menuOpen,compactSearchOpen,closePalette,openPalette,closeDirectoryAndRestoreFocus]);
 
   useEffect(()=>{
     const resetControl=nodes.reset;

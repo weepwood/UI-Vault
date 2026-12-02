@@ -41,3 +41,10 @@ test('编辑输入时的斜杠不抢焦点，切换到桌面宽度时自动收�
   has(react,"window.matchMedia('(max-width:760px)')",'缺少移动端断点');
   has(react,'if(!query.matches)menu(false)','切换到桌面宽度时应收起目录');
 });
+
+test('打开抽屉与移除筛选会保持键盘焦点可追踪',()=>{
+ has(react,'if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus','打开目录时焦点进入抽屉');
+ has(react,'if(hadFocus)filterTrigger.current?.focus','移除筛选后恢复到筛选触发器');
+ assert.match(react,/closeDirectoryAndRestoreFocus=useCallback\(\(\)=>\{\s*menu\(false\);[\s\S]*?requestAnimationFrame/);
+ has(react,"aria-label={'移除筛选：'",'移除按钮需要说明动作');
+});
