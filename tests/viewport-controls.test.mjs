@@ -67,3 +67,12 @@ test('设备切换器按点击展开，保留键盘与焦点，支持自定义�
  assert.match(preview,/onPointerMove={moveWidth}/);
  assert.doesNotMatch(app,/viewportTrigger[.]addEventListener|viewportOptions[.]addEventListener/);
 });
+
+test('Tab 保留面板内原生顺序，自定义宽度可由键盘到达',()=>{
+ const component=read('src/components/ViewportSwitcher.jsx');
+ assert.doesNotMatch(component,/event.key==='Tab'[^\n]*setExpanded/);
+ assert.match(component,/onBlur=\{event=>\{if\(!event\.currentTarget\.contains\(event\.relatedTarget\)\)setExpanded\(false\)/);
+ assert.match(component,/event.target!==trigger.current&&!buttons.current.includes\(event.target\)/);
+ assert.match(component,/index<0\?\(event.key==='ArrowDown'\?0:last\)/);
+ assert.doesNotMatch(component,/aria-haspopup="true"/);
+});

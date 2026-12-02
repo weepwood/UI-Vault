@@ -262,9 +262,9 @@ function WorkbenchPortals({nodes}){
       if(link){if(!notLibrary&&selected?.id===assetId)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     }
   },[notLibrary,selected?.id]);
-  const onSelect=useCallback(id=>{
+  const onSelect=useCallback((id,focusPreview=false)=>{
     selectAsset(id);
-    if(mobile)requestAnimationFrame(()=>document.getElementById('preview-title')?.focus({preventScroll:true}));
+    if(mobile||focusPreview)requestAnimationFrame(()=>document.getElementById('preview-title')?.focus({preventScroll:true}));
   },[selectAsset,mobile]);
 
   // 两阶段展开：宽度动画期间文字保持透明且不换行，布局完成后再淡入。
@@ -307,6 +307,14 @@ function WorkbenchPortals({nodes}){
       nodes.shell.classList.remove('is-nav-revealing');
     };
   },[nodes,navCollapsed,mobile]);
+  // 命令面板是 body portal，隔离背景时不卸载底下的预览 iframe。
+  useLayoutEffect(()=>{
+    if(!compactSearchOpen)return;
+    const background=[nodes.shell,nodes.skipLink];
+    const states=background.map(node=>node.hasAttribute('inert'));
+    background.forEach(node=>node.setAttribute('inert',''));
+    return ()=>background.forEach((node,index)=>node.toggleAttribute('inert',states[index]));
+  },[nodes,compactSearchOpen]);
   const openPalette=useCallback(()=>{
     searchReturnFocus.current=document.activeElement;
     setPaletteQuery('');
@@ -317,11 +325,14 @@ function WorkbenchPortals({nodes}){
     setCompactSearchOpen(false);
     if(restoreFocus)requestAnimationFrame(()=>{
       const previous=searchReturnFocus.current;
-      const fallback=document.getElementById('preview-search');
-      const target=previous?.isConnected&&previous.getClientRects().length?previous:fallback;
-      target?.focus({preventScroll:true});
+      const fallback=document.getElementById(settingsActive?'settings-title':operationsActive?'operations-title':'preview-search');
+      if(previous?.isConnected&&!previous.closest?.('[inert],[hidden]')&&previous.getClientRects().length){
+        previous.focus({preventScroll:true});
+        if(document.activeElement===previous&&previous!==document.body)return;
+      }
+      fallback?.focus({preventScroll:true});
     });
-  },[]);
+  },[settingsActive,operationsActive]);
   useEffect(()=>{
     const onToggle=()=>{
       setCompactSearchOpen(false);
@@ -382,6 +393,8 @@ function WorkbenchPortals({nodes}){
   },[nodes,menu,settingsActive,operationsActive]);
   useEffect(()=>{
     const onKey=event=>{
+      // 项目说明是原生模态框，快捷键不应在它下方开启另一层面板。
+      if(event.defaultPrevented||event.isComposing||event.keyCode===229||nodes.dialog.open)return;
       if(event.key==='Escape'&&compactSearchOpen){
         if(event.target.closest?.('#compact-search-dialog'))return; // 弹窗内部：先清空，再退出。
         event.preventDefault();
@@ -409,7 +422,7 @@ function WorkbenchPortals({nodes}){
     };
     document.addEventListener('keydown',onKey);
     return ()=>document.removeEventListener('keydown',onKey);
-  },[menuOpen,menu,settingsActive,operationsActive,compactSearchOpen,closePalette,openPalette]);
+  },[nodes,menuOpen,menu,settingsActive,operationsActive,compactSearchOpen,closePalette,openPalette]);
 
   useEffect(()=>{
     const resetControl=nodes.reset;
@@ -496,7 +509,7 @@ function WorkbenchPortals({nodes}){
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
           if(state.view!=='library')openView('library');
-          onSelect(id);
+          onSelect(id,true);
         }}/>,document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
     {createPortal(<CategoryNavigation categories={state.categories} current={state.category}
@@ -567,7 +580,7 @@ function WorkbenchPortals({nodes}){
 export function mountWorkbench(){
   const $=selector=>document.querySelector(selector);
   const nodes={
-    shell:$('.app-shell'),rail:$('#library-rail'),main:$('#main'),
+    shell:$('.app-shell'),skipLink:$('.skip-link'),rail:$('#library-rail'),main:$('#main'),
     projectPanel:$('#project-panel'),shade:$('#mobile-shade'),
     quickFilters:$('.quick-filters'),categories:$('#category-nav'),
     listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),

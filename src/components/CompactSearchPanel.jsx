@@ -96,10 +96,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
     if(item)onChoose(item.id);
   };
   const handleKeyDown=(event)=>{
-    if(event.isComposing||event.keyCode===229)return;
+    if(event.isComposing||event.nativeEvent?.isComposing||event.keyCode===229)return;
     if(event.key==='Escape'){
       event.preventDefault();event.stopPropagation();
-      if(value)onChange('');
+      if(value){onChange('');inputRef.current?.focus({preventScroll:true});}
       else onClose(true);
       return;
     }
@@ -141,6 +141,8 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
         {value&&<button className="command-palette-clear" type="button" aria-label="清空搜索"
           onClick={()=>{onChange('');inputRef.current?.focus();}}><Icon name="x"/></button>}
         <span className="command-palette-count" aria-label={'匹配 '+items.length+' 项'}>{loading?'…':items.length}</span>
+        <button className="command-palette-close" type="button" aria-label="关闭全局搜索"
+          onClick={()=>onClose(true)}>关闭</button>
       </div>
       <div className="command-palette-body">
         <div className="command-palette-listcard">
