@@ -48,56 +48,285 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>编辑器布局 · UI Vault</title><style>
-*{box-sizing:border-box}body{margin:0;background:#151718;color:#c5c9c9;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:12px}.app{min-height:100vh;display:grid;grid-template-columns:48px 190px minmax(0,1fr)}.rail{background:#1b1e1f;border-right:1px solid #2d3031;display:flex;align-items:center;flex-direction:column;gap:19px;padding:20px 0}.rail span{font-size:20px;color:#728082}.rail span:first-child{color:#b8cfd3}.side{background:#1d2021;border-right:1px solid #303333;padding:20px 12px}.side strong{font-size:10px;letter-spacing:.09em;color:#899393}.file{padding:9px 10px;color:#9da9aa;border-radius:6px}.file.selected{background:#303738;color:#dbe7e7}.side small{color:#637576;display:block;margin:28px 10px 12px;letter-spacing:.09em}.main{min-width:0;overflow:hidden}.tabs{height:47px;background:#1e2223;border-bottom:1px solid #303637;display:flex;align-items:center;padding:0 14px;gap:16px}.tab{padding:15px 13px;background:#171b1c;color:#d4dddd;border-top:2px solid #81b5b0}.crumb{padding:15px 22px;color:#728484}.code{font:13px/2 "SFMono-Regular",Consolas,monospace;padding:14px 28px;white-space:pre;overflow-x:auto;color:#a9b7ba}.num{color:#46575a;user-select:none}.pink{color:#e6a3ad}.teal{color:#8bc8bc}.orange{color:#e8ba8c}.status{height:28px;position:fixed;bottom:0;left:0;right:0;background:#2b5354;color:#d6ebea;padding:6px 15px;font-size:10px;display:flex;justify-content:space-between}
-@media(max-width:660px){.app{grid-template-columns:40px minmax(0,1fr)}.side{display:none}.rail{gap:12px}.code{padding:12px;font-size:11px}}
-
-/* Lucide icons are embedded in this standalone sandboxed Demo. */
-.lucide-demo-icon{width:16px;height:16px;flex:none;vertical-align:-.15em}
-.rail span{display:grid;place-items:center;width:30px;height:28px}
-.rail span .lucide-demo-icon{width:19px;height:19px}
-.side small,.file,.tab,.status>span{display:flex;align-items:center;gap:7px}
-.side small .lucide-demo-icon{width:13px;height:13px}
-.file .lucide-demo-icon,.tab .lucide-demo-icon{width:14px;height:14px}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>编辑器布局 · UI Vault</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas:#171b1c; --rail:#1b2021; --panel:#202627; --line:#333c3d;
+  --text:#dde6e4; --muted:#a0afad; --subtle:#869895; --accent:#a6ddd0;
+  --hover:#293334; --current:#2b3d3b; --radius:6px;
+  font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--canvas);color:var(--text)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:where(button,input,pre):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:46px 206px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 28px}
+.rail,.side{border-right:1px solid var(--line)}
+.rail{background:var(--rail);display:flex;align-items:center;flex-direction:column;gap:8px;padding:10px 0}
+.rail button{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:var(--radius);background:transparent;color:var(--muted)}
+.rail button:hover{background:var(--hover);color:var(--text)}
+.rail button[aria-expanded=true]{background:var(--current);color:var(--accent)}
+.rail .lucide-demo-icon{width:18px;height:18px}
+.side{background:var(--panel);overflow:auto;padding:14px 10px}
+.side h1{font-size:13px;margin:0 6px 14px;font-weight:640}
+.search{display:flex;align-items:center;gap:4px;margin:0 2px 15px;padding:2px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius)}
+.search input{width:100%;min-width:0;border:0;background:transparent;border-radius:4px;padding:5px 6px;outline-offset:0}
+.search input::placeholder{color:var(--subtle)}
+.search button{background:none;border:0;border-radius:4px;color:var(--muted);padding:4px 6px;font-size:11px}
+.search button:hover{color:var(--accent)}
+.group h2{font-size:10px;font-weight:650;letter-spacing:.06em;color:var(--subtle);margin:13px 6px 5px;text-transform:uppercase}
+.file,.tab,.status span,.group h2{display:flex;align-items:center;gap:7px}
+.file{width:100%;min-height:31px;padding:4px 8px;border:0;border-radius:var(--radius);background:none;color:var(--muted);text-align:left}
+.file:hover,.tab:hover{background:var(--hover);color:var(--text)}
+.file[aria-current=true]{background:var(--current);color:var(--accent);font-weight:620}
+#results{color:var(--muted);margin:0 6px;font-size:12px}
+.main{min-width:0;min-height:0;display:grid;grid-template-rows:42px auto minmax(0,1fr)}
+.tabs{display:flex;min-width:0;overflow-x:auto;background:var(--rail);border-bottom:1px solid var(--line)}
+.tab{flex:none;min-height:39px;padding:7px 12px;border:0;border-right:1px solid var(--line);border-bottom:2px solid transparent;background:none;color:var(--muted);white-space:nowrap}
+.tab[aria-selected=true]{border-bottom-color:var(--accent);background:var(--canvas);color:var(--text)}
+.crumb{padding:11px 18px;color:var(--muted);font-size:12px}
+.crumb strong{color:var(--text)}
+.code{margin:0;overflow:auto;padding:9px 20px 28px 14px;font:13px/1.8 "SFMono-Regular",Consolas,monospace;color:var(--text)}
+.code .row{display:block;min-height:1.8em}
+.num{display:inline-block;width:3ch;text-align:right;margin-right:2ch;color:var(--subtle);user-select:none;font-variant-numeric:tabular-nums}
+.keyword{color:#e6afb8}.string{color:var(--accent)}.comment{color:var(--subtle)}
+.status{grid-column:1/-1;background:var(--rail);border-top:1px solid var(--line);color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:11px}
+.lucide-demo-icon{width:14px;height:14px;flex:none}
 .status .lucide-demo-icon{width:12px;height:12px}
-.status>span{gap:6px}
-</style></head><body><div class="app"><nav class="rail" aria-label="工作区"><span title="项目视图" aria-label="项目视图"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" />
-  <rect width="7" height="7" x="14" y="3" rx="1" />
-  <rect width="7" height="7" x="14" y="14" rx="1" />
-  <rect width="7" height="7" x="3" y="14" rx="1" /></svg></span><span title="搜索" aria-label="搜索"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" /></svg></span><span title="文件" aria-label="文件"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg></span><span title="设置" aria-label="设置"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
-  <circle cx="12" cy="12" r="3" /></svg></span></nav><aside class="side"><strong>EXPLORER</strong><small><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>UI-VAULT</span></small><div class="file selected"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+.app[data-sidebar=closed]{grid-template-columns:46px 0 minmax(0,1fr)}
+@media(max-width:660px){.app{grid-template-columns:40px minmax(0,1fr)}.rail,.side{display:none}.main{grid-column:1/-1}.code{padding:8px 12px;font-size:12px}.app[data-sidebar=closed]{grid-template-columns:40px minmax(0,1fr)}}
+</style></head>
+<body>
+<div class="app" data-sidebar="open">
+  <div class="rail" role="group" aria-label="工作区操作">
+    <button id="toggle-files" type="button" aria-expanded="true" aria-controls="explorer" aria-label="切换文件面板" title="切换文件面板"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg></button>
+    <button id="find-file" type="button" aria-label="查找文件" title="查找文件"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" />
+  <circle cx="11" cy="11" r="8" /></svg></button>
+  </div>
+  <aside class="side" id="explorer" aria-labelledby="explorer-title">
+    <h1 id="explorer-title">文件浏览器</h1>
+    <div class="search">
+      <input id="query" type="text" aria-label="按名称查找文件" placeholder="查找文件…" autocomplete="off" spellcheck="false">
+      <button id="clear" type="button" hidden>清除</button>
+    </div>
+    <div class="group">
+      <h2><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / design</span></h2>
+      <button class="file" type="button" data-file="design" aria-current="true"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
-  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>design.ts</span></div><div class="file"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>design.ts</span></button>
+      <button class="file" type="button" data-file="tokens"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
-  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>tokens.css</span></div><div class="file"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>tokens.css</span></button>
+      <button class="file" type="button" data-file="readme"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 9H8" />
   <path d="M16 13H8" />
-  <path d="M16 17H8" /></svg><span>README.md</span></div><small>COMPONENTS</small><div class="file"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M16 17H8" /></svg><span>README.md</span></button>
+    </div>
+    <div class="group">
+      <h2><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / components</span></h2>
+      <button class="file" type="button" data-file="button"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
-  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>Button.vue</span></div><div class="file"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>Button.vue</span></button>
+      <button class="file" type="button" data-file="card"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
-  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>Card.vue</span></div></aside><main class="main"><div class="tabs"><span class="tab"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>Card.vue</span></button>
+    </div>
+    <p id="results" role="status"></p>
+  </aside>
+  <main class="main" aria-label="只读编辑器">
+    <div class="tabs" role="tablist" aria-label="打开的文件">
+      <button class="tab" type="button" role="tab" data-file="design" id="tab-design" aria-controls="code" aria-selected="true"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
-  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>design.ts</span></span><span>tokens.css</span><span>README.md</span></div><div class="crumb">src / design / design.ts</div><div class="code"><span class="num"> 1</span>  <span class="pink">export const</span> <span class="teal">designSystem</span> = {
-<span class="num"> 2</span>    <span class="orange">name</span>: <span class="teal">'quiet-workspace'</span>,
-<span class="num"> 3</span>    <span class="orange">theme</span>: {
-<span class="num"> 4</span>      <span class="orange">surface</span>: <span class="teal">'#1d2021'</span>,
-<span class="num"> 5</span>      <span class="orange">accent</span>: <span class="teal">'#8bc8bc'</span>,
-<span class="num"> 6</span>      <span class="orange">radius</span>: <span class="teal">'10px'</span>,
-<span class="num"> 7</span>    },
-<span class="num"> 8</span>    <span class="orange">principles</span>: [
-<span class="num"> 9</span>      <span class="teal">'clarity'</span>,
-<span class="num">10</span>      <span class="teal">'focus'</span>,
-<span class="num">11</span>      <span class="teal">'restraint'</span>
-<span class="num">12</span>    ]
-<span class="num">13</span>  }</div></main></div><div class="status"><span><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6a9 9 0 0 0-9 9V3" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></svg><span>design.ts</span></button>
+      <button class="tab" type="button" role="tab" data-file="tokens" id="tab-tokens" aria-controls="code" aria-selected="false" tabindex="-1"><span>tokens.css</span></button>
+      <button class="tab" type="button" role="tab" data-file="readme" id="tab-readme" aria-controls="code" aria-selected="false" tabindex="-1"><span>README.md</span></button>
+      <button class="tab" type="button" role="tab" data-file="button" id="tab-button" aria-controls="code" aria-selected="false" tabindex="-1" hidden><span>Button.vue</span></button>
+      <button class="tab" type="button" role="tab" data-file="card" id="tab-card" aria-controls="code" aria-selected="false" tabindex="-1" hidden><span>Card.vue</span></button>
+    </div>
+    <div class="crumb"><span id="folder">src / design</span> / <strong id="filename">design.ts</strong></div>
+    <pre class="code" id="code" role="tabpanel" aria-labelledby="tab-design" tabindex="0"></pre>
+  </main>
+  <footer class="status">
+    <span><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6a9 9 0 0 0-9 9V3" />
   <circle cx="18" cy="6" r="3" />
-  <circle cx="6" cy="18" r="3" /></svg><span>main</span><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
-  <path d="m16 9-5.5 5.5L8 12" /></svg><span>No problems</span></span><span>TypeScript · UTF-8 · Spaces: 2</span></div></body></html>
+  <circle cx="6" cy="18" r="3" /></svg><span>main · 只读示例</span></span>
+    <span><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" /></svg><span id="language">TypeScript · UTF-8</span></span>
+  </footer>
+</div>
+<script>
+const files = {
+  design: { name:'design.ts', folder:'design', language:'TypeScript', source:`// Theme contract for the editor shell.
+export const designSystem = {
+  name: 'quiet-workspace',
+  theme: {
+    surface: '#202627',
+    accent: '#a6ddd0',
+    radius: '6px',
+  },
+  principles: ['clarity', 'focus', 'restraint'],
+} as const;` },
+  tokens: { name:'tokens.css', folder:'design', language:'CSS', source:`/* Use semantic names, not palette names. */
+:root {
+  --surface-editor: #171b1c;
+  --surface-panel: #202627;
+  --border-subtle: #333c3d;
+  --text-primary: #dde6e4;
+  --text-secondary: #a0afad;
+  --accent-focus: #a6ddd0;
+  --radius-control: 6px;
+}` },
+  readme: { name:'README.md', folder:'design', language:'Markdown', source:`# Quiet Workspace
+
+A read-only editor layout study.
+
+- Select a file to open its source snapshot.
+- Use Left / Right to move between open tabs.
+- Filter the explorer without changing the active file.
+- Bring your own editor engine for editing and saving.` },
+  button: { name:'Button.vue', folder:'components', language:'Vue', source:`<template>
+  <button type="button" class="control">
+    <slot />
+  </button>
+</template>
+
+<style scoped>
+.control:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+</style>` },
+  card: { name:'Card.vue', folder:'components', language:'Vue', source:`<template>
+  <section class="panel">
+    <slot />
+  </section>
+</template>
+
+<style scoped>
+.panel {
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+</style>` },
+};
+const $ = (selector) => document.querySelector(selector);
+const tabs = [...document.querySelectorAll('.tab')];
+const fileButtons = [...document.querySelectorAll('.file')];
+const groups = [...document.querySelectorAll('.group')];
+const query = $('#query');
+const code = $('#code');
+
+function renderSource(source) {
+  const rows = source.split('\n').map((line, index) => {
+    const row = document.createElement('span');
+    row.className = 'row';
+    const number = document.createElement('span');
+    number.className = 'num';
+    number.setAttribute('aria-hidden', 'true');
+    number.textContent = index + 1;
+    row.append(number);
+    const pattern = /(\/\/.*|\/\*.*?\*\/)|('[^']*'|"[^"]*")|(\b(?:export|const|as)\b)/g;
+    let end = 0;
+    for (const match of line.matchAll(pattern)) {
+      row.append(line.slice(end, match.index));
+      const token = document.createElement('span');
+      token.className = match[1] ? 'comment' : match[2] ? 'string' : 'keyword';
+      token.textContent = match[0];
+      row.append(token);
+      end = match.index + match[0].length;
+    }
+    row.append(line.slice(end));
+    return row;
+  });
+  const content = document.createElement('code');
+  content.replaceChildren(...rows);
+  code.replaceChildren(content);
+  code.scrollTo(0, 0);
+}
+
+function openFile(id, focusTab = false) {
+  const file = files[id];
+  const current = tabs.find(tab => tab.dataset.file === id);
+  current.hidden = false;
+  for (const tab of tabs) {
+    tab.setAttribute('aria-selected', String(tab === current));
+    tab.tabIndex = tab === current ? 0 : -1;
+  }
+  for (const button of fileButtons) {
+    if (button.dataset.file === id) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  }
+  $('#folder').textContent = 'src / ' + file.folder;
+  $('#filename').textContent = file.name;
+  $('#language').textContent = file.language + ' · UTF-8';
+  code.setAttribute('aria-labelledby', current.id);
+  renderSource(file.source);
+  if (focusTab) current.focus();
+}
+
+function filterFiles() {
+  const term = query.value.trim().toLowerCase();
+  let matches = 0;
+  for (const button of fileButtons) {
+    button.hidden = !files[button.dataset.file].name.toLowerCase().includes(term);
+    if (!button.hidden) matches++;
+  }
+  for (const group of groups) group.hidden = !group.querySelector('.file:not([hidden])');
+  $('#clear').hidden = !query.value;
+  $('#results').textContent = matches ? '' : '没有匹配的文件';
+}
+
+function clearSearch() {
+  query.value = '';
+  query.focus();
+  filterFiles();
+}
+
+function showExplorer(visible) {
+  $('#explorer').hidden = !visible;
+  $('.app').dataset.sidebar = visible ? 'open' : 'closed';
+  $('#toggle-files').setAttribute('aria-expanded', String(visible));
+}
+
+for (const button of [...fileButtons, ...tabs]) {
+  button.addEventListener('click', () => openFile(button.dataset.file));
+}
+$('.tabs').addEventListener('keydown', (event) => {
+  const visible = tabs.filter(tab => !tab.hidden);
+  const index = visible.indexOf(event.target);
+  if (index < 0) return;
+  const last = visible.length - 1;
+  let next;
+  if (event.key === 'ArrowRight') next = (index + 1) % visible.length;
+  else if (event.key === 'ArrowLeft') next = (index + last) % visible.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = last;
+  else return;
+  event.preventDefault();
+  openFile(visible[next].dataset.file, true);
+});
+$('#toggle-files').addEventListener('click', () => showExplorer($('#explorer').hidden));
+$('#find-file').addEventListener('click', () => { showExplorer(true); query.focus(); });
+query.addEventListener('input', filterFiles);
+query.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && query.value) { event.stopPropagation(); clearSearch(); }
+  if (event.key === 'Enter') {
+    const first = fileButtons.find(button => !button.hidden);
+    if (first) { event.preventDefault(); openFile(first.dataset.file, true); }
+  }
+});
+$('#clear').addEventListener('click', clearSearch);
+openFile('design');
+</script></body></html>
