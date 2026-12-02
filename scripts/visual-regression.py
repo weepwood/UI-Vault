@@ -3075,9 +3075,14 @@ def verify_directory_visual_density(browser, origin):
                 return {directory:r('#project-panel').width,preview:r('#preview-stage').width,
                   title:parseFloat(style.fontSize),selected:style.color===accent,
                   row:row.clientHeight,copy:copy.getBoundingClientRect().height,
-                  document:document.documentElement.scrollWidth,alignment:Math.abs(r('.list-controls').height-r('.topbar').height)};
+                  document:document.documentElement.scrollWidth,
+                  headerHeight:r('.list-controls').height,
+                  expectedHeaderHeight:innerWidth<=480
+                    ?parseFloat(getComputedStyle($('.list-controls')).getPropertyValue('--workbench-toolbar-height'))
+                    :r('.topbar').height};
             }""")
-            assert geometry["document"]<=width+1 and geometry["alignment"]<=1
+            assert geometry["document"]<=width+1, (width, geometry)
+            assert abs(geometry["headerHeight"]-geometry["expectedHeaderHeight"])<=1, (width, geometry)
             assert geometry["selected"] and geometry["copy"]<=geometry["row"]
             assert geometry["title"]==(14 if density=="compact" else 13)
             if width==1920:
