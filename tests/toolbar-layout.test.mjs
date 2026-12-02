@@ -21,7 +21,7 @@ test('原站入口保留，Topbar 不再渲染影响高度的沙箱说明',()=>{
   assert.match(frame,/sandbox=\{sandbox\}/);
 });
 
-test('目录标题与 Topbar 保持对齐，筛选与分组位于独立工具行',()=>{
+test('目录标题并排时与 Topbar 对齐，堆叠时保留单行高度',()=>{
   const html=read('index.html');
   const react=read('src/react-workbench.jsx');
   const css=read('assets/styles.css')+'\n'+read('assets/ui/directory-controls.css');
@@ -29,6 +29,7 @@ test('目录标题与 Topbar 保持对齐，筛选与分组位于独立工具行
   assert.match(toolbarCss,/--workbench-toolbar-height:56px/);
   assert.match(toolbarCss,/\.topbar\{height:auto;min-height:var\(--workbench-toolbar-height\)/);
   assert.match(css,/\.project-panel \.list-controls \{[^}]*height:var\(--list-controls-height,var\(--workbench-toolbar-height\)\)/s);
+  assert.match(css,/@media\(max-width:480px\) \{\s*\.project-panel \.list-controls \{height:var\(--workbench-toolbar-height\);\}/);
   assert.match(html,/class="list-controls-filters"/);
   assert.match(react,/className="list-controls-filters"/);
   assert.match(html,/id="sort"/);
