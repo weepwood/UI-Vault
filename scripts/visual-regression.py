@@ -400,6 +400,16 @@ def verify_dialog_tab_motion(browser, origin):
             page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
             assert trigger.evaluate("el => el === document.activeElement")
             assert not errors, errors
+            # The reuse shortcut activates the same tab path and preserves disclosure focus.
+            trigger.tap() if touch else trigger.click()
+            dialog.wait_for(state="visible")
+            overview.tap() if touch else overview.click()
+            shortcut=page.get_by_role("button",name="复用与 AI 接入")
+            if touch: shortcut.tap()
+            else: shortcut.press("Enter")
+            assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == (420 if touch else 200)
+            expect(tabs.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
+            expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
         finally:
             context.close()
 

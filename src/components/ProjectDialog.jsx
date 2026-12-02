@@ -274,9 +274,12 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     prepareTabIndicator(next,input);
     setTab(next);
   }
-  function clickTab(event){
+  function tabInput(event,fallback='pointer'){
     const {pointerType,detail}=event.nativeEvent;
-    activateTab(event.currentTarget.dataset.infoTab,detail===0?'keyboard':pointerType==='touch'?'touch':pointerType?'pointer':lastTabPointer.current);
+    return detail===0?'keyboard':pointerType==='touch'?'touch':pointerType?'pointer':fallback;
+  }
+  function clickTab(event){
+    activateTab(event.currentTarget.dataset.infoTab,tabInput(event,lastTabPointer.current));
   }
   function tabKeys(event){
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -342,10 +345,10 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     <section id="dialog-overview" className="dialog-pane" role="tabpanel"
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>
       {asset&&!asset.privateSnapshot&&<div className="knowledge-entry knowledge-entry--shortcut">
-        <button type="button" aria-controls="project-knowledge-entry" onClick={()=>{
+        <button type="button" aria-controls="project-knowledge-entry" onClick={event=>{
           routeFocusToKnowledge.current=true;
           setKnowledgeOpen(true);
-          setTab('page-info');
+          activateTab('page-info',tabInput(event));
         }}>复用与 AI 接入</button>
         <span>查看许可声明、交付方式与当前版本的 AI 接入清单</span>
       </div>}
