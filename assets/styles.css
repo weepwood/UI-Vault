@@ -1354,11 +1354,23 @@ html[data-motion="reduced"] .command-palette-item{transition:none}
 .directory-import-label input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .directory-import-label:focus-within {outline:2px solid var(--focus);outline-offset:1px;}
 
-/* 只在未收到 load 或异常时显示恢复操作；load 本身不证明外站可交互。 */
-.preview-recovery{position:absolute;z-index:4;top:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;font-size:12px}
-.preview-recovery span{flex:1 1 160px;min-width:0}
-.preview-recovery button,.preview-recovery a{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--accent);font:inherit;text-decoration:none;white-space:nowrap}
+/* 加载进度不遮挡操作；错误给恢复动作，外部页面只提供收起的帮助。 */
+.preview-loading-label{position:absolute;z-index:4;top:9px;left:9px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);font-size:12px;pointer-events:none}
+.preview-recovery{position:absolute;z-index:4;top:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;font-size:13px}
+.preview-recovery-copy{flex:1 1 190px;min-width:0}
+.preview-recovery p{margin:3px 0 0;color:var(--muted);line-height:1.55}
+.preview-recovery-actions{display:flex;flex-wrap:wrap;gap:6px}
+.preview-recovery button,.preview-recovery a{display:inline-flex;align-items:center;min-height:32px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--accent);font:inherit;text-decoration:none}
 .preview-recovery button:hover,.preview-recovery a:hover{background:var(--hover)}
+.preview-recovery :is(button,a,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.preview-recovery--optional{display:block;right:auto;max-width:min(360px,calc(100% - 16px));padding:0}
+.preview-recovery--optional summary{cursor:pointer;padding:7px 10px;line-height:1.4;color:var(--muted)}
+.preview-recovery-body{padding:0 10px 10px}
+.preview-recovery-body .preview-recovery-actions{margin-top:8px}
+@media(max-width:760px){
+ .preview-recovery button,.preview-recovery a,.preview-recovery--optional summary{min-height:44px}
+ .preview-recovery--optional summary{padding-block:12px}
+}
 
 /* 参数编辑停靠在当前预览内部，不创建新的工作台或覆盖 iframe。 */
 #parameter-dock[hidden]{display:none}

@@ -3,7 +3,7 @@ import {applyPreviewLayout,calculatePreviewLayout,normalizeCustomWidth,PREVIEW_W
 import {resolveAsset} from '../../assets/core/render.js';
 import {getPreviewPolicy} from '../../assets/core/preview-policy.js';
 import {Icon} from './WorkbenchSelect.jsx';
-import {supportsPreviewReady,readyRequest,isReadyReply} from '../../assets/core/preview-ready.js';
+import {supportsPreviewReady,readyRequest,isReadyReply,hasRecentEmbedBlock,previewRecoveryCopy} from '../../assets/core/preview-ready.js';
 
 function previewUrl(asset){
   const orb = asset.id === 'liquid-orb' || asset.id === 'liquid-orb-thinking-dialog';
@@ -21,7 +21,7 @@ function previewUrl(asset){
 // 少数站点不会触发 load（或被浏览器拦截后不回报），超时后也收起进度条，不让它一直转。
 const LOAD_TIMEOUT_MS=12000;
 
-function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}){
+function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,externalEvidence}){
   const frame=useRef(null);
   const resizeHandle=useRef(null);
   const resizeDrag=useRef(null);
@@ -32,7 +32,9 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}
   const assetId=asset?.id,assetSource=asset?.source,assetPreview=asset?.preview;
   // 玻璃球预览需要跟随布局比例：只有这两个 Demo 接收 setDisplayScale 消息。
   const orbScaleTarget=asset?(asset.id==='liquid-orb'||asset.id==='liquid-orb-thinking-dialog'):false;
-  const src=!asset?null:asset.source==='local'?previewUrl(asset):asset.siteUrl||null;
+  const external=assetSource==='external';
+  const blocked=hasRecentEmbedBlock(asset,externalEvidence);
+  const src=!asset||blocked?null:asset.source==='local'?previewUrl(asset):asset.siteUrl||null;
   // 同一资产的多版本共享一个 iframe：初始 src 保持固定，后续版本使用子框架
   // location.replace，避免 iframe 自身向顶层联合历史记录追加条目。
   // 故意只跟随资产身份冻结入口地址：src 变化必须走上面的替换式导航，不能重建 iframe 节点。
@@ -93,6 +95,8 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}
   function retry(){
     if(!src||!frame.current)return;
     challenge.current=null;setReadyProof(null);
+    // 正在操作的按钮会在 pending 状态卸载，先把键盘焦点移回预览标题。
+    if(document.activeElement?.matches('.preview-recovery button'))document.getElementById('preview-title')?.focus({preventScroll:true});
     setNavigation(previous=>({page,attempt:previous.attempt+1,status:'pending'}));
     // 失败重试需要实际新导航；同 URL 的 replace 可能仅更新 hash。
     // 显式重试导航当前节点，普通资产切换/设备调整保持现有节点语义。
@@ -101,12 +105,24 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}
     try{frame.current.contentWindow.location.replace(url.href);}
     catch{frame.current.src=url.href;}
   }
-  const progress=framePending&&<div className="preview-progress" role="progressbar" aria-label="正在加载预览"/>;
-  const recovery=page&&(status==='timeout'||status==='error')&&<div className="preview-recovery" role="status">
-    <span>{status==='timeout'?'暂未收到加载事件；无法确认页面是否可交互。':'预览报告加载异常。'}</span>
+  const progress=framePending&&<>
+    <div className="preview-progress" role="progressbar" aria-label="正在加载预览"/>
+    <div className="preview-loading-label" role="status">正在加载预览…</div>
+  </>;
+  const recoveryCopy=page?previewRecoveryCopy(status,external):null;
+  const actions=recoveryCopy&&<div className="preview-recovery-actions">
     <button type="button" onClick={retry}>重试预览</button>
-    <a href={src} target="_blank" rel="noopener noreferrer">单独打开</a>
+    <a href={src} target="_blank" rel="noopener noreferrer">{external?'在原站查看':'单独打开'}</a>
   </div>;
+  const recovery=recoveryCopy&&(status==='loaded'
+    ?<details className="preview-recovery preview-recovery--optional" key={page}>
+      <summary>{recoveryCopy.title}</summary>
+      <div className="preview-recovery-body"><p>{recoveryCopy.detail}</p>{actions}</div>
+    </details>
+    :<div className="preview-recovery">
+      <div className="preview-recovery-copy" role="status"><strong>{recoveryCopy.title}</strong><p>{recoveryCopy.detail}</p></div>
+      {actions}
+    </div>);
   // 尺寸计算只在挂载、模式切换和容器尺寸变化时运行（见下方 ResizeObserver）。
   const applyFrameLayout=useCallback(()=>{
     if(!assetId||assetSource!=='local'||!frame.current)return;
@@ -203,6 +219,14 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}
         onKeyDown={resizeWithKeyboard}><span aria-hidden="true"/></div>}
       {progress}{recovery}</>;
   }
+  if(blocked){
+    return <div className="preview-placeholder preview-blocked">
+      <Icon name="external-link"/>
+      <strong role="status">检测到原站限制嵌入</strong>
+      <p>最近一次检测发现禁止内嵌的响应头。无需重复等待，可在浏览器的新标签页打开原站。</p>
+      <a href={asset.siteUrl} target="_blank" rel="noopener noreferrer"><Icon name="external-link"/>在原站查看</a>
+    </div>;
+  }
   if(asset.siteUrl){
     return <><iframe ref={frame} className="live-frame" data-preview-frame="external"
       data-external-link-bridge={asset.externalLinkBridge===true?'true':undefined}
@@ -224,5 +248,5 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading}
 export const PreviewFrame=memo(PreviewContent,(before,after)=>
   before.asset?.id===after.asset?.id&&before.asset?.preview===after.asset?.preview&&
   before.asset?.siteUrl===after.asset?.siteUrl&&before.mode===after.mode&&before.error===after.error&&
-  before.loading===after.loading&&before.customWidth===after.customWidth&&
+  before.loading===after.loading&&before.externalEvidence===after.externalEvidence&&before.customWidth===after.customWidth&&
   before.onCustomWidth===after.onCustomWidth);

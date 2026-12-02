@@ -19,3 +19,16 @@ export function externalPreviewEvidence(row){
   if(row.http==='reachable')return '最近检测 HTTP 可达；iframe 可交互性仍未知';
   return '外站状态未核实；iframe 可交互性未知';
 }
+
+
+// 响应头快照只是最近一次检测，离线、过期或不可达都不能推断禁止嵌入。
+export function hasRecentEmbedBlock(asset,row){
+  return asset?.source==='external'&&Boolean(asset.siteUrl)&&row?.kind==='external-site'&&
+    row.stale===false&&row.framePolicy==='blocked';
+}
+export function previewRecoveryCopy(status,external){
+  if(status==='timeout')return {title:'预览还没有响应',detail:'暂未收到加载信号。可以重试，也可以单独打开。'};
+  if(status==='error')return {title:'预览加载异常',detail:'浏览器报告此预览未能加载。请重试或单独打开。'};
+  if(status==='loaded'&&external)return {title:'预览空白？',detail:'本站无法确认外部页面在预览框内是否可用。可重试或到原站查看。'};
+  return null;
+}

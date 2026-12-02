@@ -1,3 +1,4 @@
+import {snapshotRow} from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
 import {CategoryNavigation} from './components/CategoryNavigation.jsx';
@@ -238,6 +239,8 @@ function WorkbenchPortals({nodes}){
   const previewAsset=activePrivateView?{...effectiveAsset,preview:activePrivateView.preview,privateLive:true}:effectiveAsset;
   const settingsActive=state.view==='settings';
   const operationsActive=state.view==='operations';
+  const previewAssetId=previewAsset?.source==='external'?previewAsset.id:null;
+  const externalEvidence=useMemo(()=>snapshotRow(previewHealthSnapshot,previewAssetId),[previewHealthSnapshot,previewAssetId]);
   const notLibrary=settingsActive||operationsActive;
   const liked=selected?state.favorites.has(selected.id):false;
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
@@ -534,7 +537,7 @@ function WorkbenchPortals({nodes}){
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen}/>,nodes.topbar)}
     {createPortal(studyMode==='delivery'?<PrivateVersionPanel key={selected.id} asset={selected} notify={notify}/>:studyMode?<PrivateStudyPanel key={selected.id+studyMode} asset={selected} assets={state.assets} mode={studyMode} notify={notify}/>:<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
-      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading}/>,nodes.stage)}
+      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
