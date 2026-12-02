@@ -1,13 +1,14 @@
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import {assetSchema,checkMetadataShape} from './metadata-schema.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import {SOURCE_EXTENSIONS,safeSourcePath} from '../../assets/core/source-files.js';
 import {PREVIEW_CAPABILITIES} from '../../assets/core/preview-policy.js';
-import {inspectProjects,canonicalGitHubRepository,PROJECT_MANIFEST_PATH} from './projects.mjs';
+import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
 import {readMetadataDirectory,readMetadataJson} from './metadata-source.mjs';
+import {replaceCatalogManifests} from './catalog-write.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const ENTRY_DIR = join(ROOT, 'catalog', 'assets');
@@ -255,18 +256,12 @@ export async function inspectCatalog({checkGenerated=true}={}) {
   }
   return {errors,items,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest};
 }
-export async function saveManifest() {
-  const result=await inspectCatalog({checkGenerated:false});
-  if(result.errors.length) throw new Error(result.errors.join('\n'));
-  await writeFile(MANIFEST_PATH,result.manifest,'utf8');
-  return result.items.length;
-}
-
 // Validate both source sets before writing either generated manifest.
 export async function syncCatalogManifests() {
   const result=await inspectCatalog({checkGenerated:false});
   if(result.errors.length)throw Error(result.errors.join('\n'));
-  await writeFile(PROJECT_MANIFEST_PATH,result.projectManifest,'utf8');
-  await writeFile(MANIFEST_PATH,result.manifest,'utf8');
+  await replaceCatalogManifests(join(ROOT,'content'),[
+    {name:'projects.json',contents:result.projectManifest},{name:'assets.json',contents:result.manifest}
+  ]);
   return {projects:result.projects.length,assets:result.items.length};
 }

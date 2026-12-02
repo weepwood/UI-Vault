@@ -1,4 +1,4 @@
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {projectSchema,checkMetadataShape} from './metadata-schema.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname,join} from 'node:path';
@@ -77,10 +77,4 @@ export async function inspectProjects({checkGenerated=true}={}){
     }catch{errors.push('content/projects.json 缺失：请运行 npm run catalog:sync');}
   }
   return {errors,projects,manifest,sourceValid};
-}
-export async function saveProjectManifest(){
-  const result=await inspectProjects({checkGenerated:false});
-  if(result.errors.length)throw Error(result.errors.join('\n'));
-  await writeFile(PROJECT_MANIFEST_PATH,result.manifest,'utf8');
-  return result.projects.length;
 }

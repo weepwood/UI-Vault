@@ -1,7 +1,8 @@
-import {syncCatalogManifests,inspectCatalog} from './lib/catalog.mjs';
+import {ROOT,syncCatalogManifests,inspectCatalog} from './lib/catalog.mjs';
+import {withCatalogWriteLock} from './lib/catalog-write.mjs';
 const command=process.argv[2] ?? 'check';
 if(command==='sync') {
-  try { const {projects,assets}=await syncCatalogManifests(); console.log('已生成 '+projects+' 条 Project 与 '+assets+' 条 Asset。'); }
+  try { const {projects,assets}=await withCatalogWriteLock(ROOT,syncCatalogManifests); console.log('已生成 '+projects+' 条 Project 与 '+assets+' 条 Asset。'); }
   catch(e){console.error(e.message);process.exitCode=1;}
 } else if(command==='check'){
   const {errors,items}=await inspectCatalog();
