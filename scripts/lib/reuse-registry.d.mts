@@ -4,3 +4,4 @@ export declare const REGISTRY_FORMAT = "ui-vault-foundation-registry";
 export declare const REGISTRY_ROOT = "subprojects/ui-foundation-kit";
 export declare function buildRegistry(root: string): Promise<RegistrySnapshot>;
 export declare function writeRegistry(root: string, out: string): Promise<RegistryIndex>;
+export declare function writeRegistrySnapshot({ index, items }: RegistrySnapshot, out: string): Promise<void>;

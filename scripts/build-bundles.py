@@ -2,6 +2,7 @@
 """基于显式元数据打包独立静态 Demo，绝不扫描仓库、下载外站或读取私有文件。"""
 from __future__ import annotations
 import json
+import os
 import hashlib
 import sys
 import zipfile
@@ -12,7 +13,9 @@ from urllib.parse import urlsplit, unquote
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist"
+# The top-level build may supply an isolated path; normal verification reads dist.
+STAGED_DIST = os.environ.get("UI_VAULT_BUILD_DIST") if sys.argv[1:] == ["--build"] else None
+DIST = Path(STAGED_DIST) if STAGED_DIST else ROOT / "dist"
 MANIFEST = ROOT / "content" / "assets.json"
 MAX_FILE_SIZE = 15 * 1024 * 1024
 MAX_TOTAL_SIZE = 30 * 1024 * 1024
