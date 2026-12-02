@@ -51,7 +51,7 @@ test('关闭弹窗后恢复打开前的焦点',()=>{
 
 test('页签指示线独立于焦点与静止边框，动画只使用 transform',()=>{
   const css=readFileSync(new URL('../assets/ui/dialog.css',import.meta.url),'utf8');
-  has('className="dialog-tab-indicator" ref={tabIndicator.indicator} aria-hidden="true"');
+  has('className="dialog-tab-indicator" ref={indicator} aria-hidden="true"');
   has("activateTab(next,'keyboard')");
   has('prefers-reduced-motion: reduce');
   assert.match(css,/\.dialog-tab-indicator\{[^}]*pointer-events:none/);

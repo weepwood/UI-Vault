@@ -151,7 +151,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   const [loadedSource,setSource]=useState({id:null,path:null,text:'',status:'',ready:false});
   const [pageInfo,setPageInfo]=useState({id:null,info:null});
   const assetId=asset?.id,assetSource=asset?.source,assetPreview=asset?.preview;
-  const tabIndicator=useDialogTabIndicator(tab,open,assetId);
+  const {tabList,indicator,prepare:prepareTabIndicator}=useDialogTabIndicator(tab,open,assetId);
   const files=getSourceFiles(asset);
   const selectedFile=files.find(file=>file.path===filePath)||files[0];
   // 源码面板的显示状态按“资产 + 文件”派生：已取回的同一文件一直复用（来回切换标签不闪加载态、
@@ -263,7 +263,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     if(event.target.closest('[data-copy-link]'))onCopyLink();
   }
   function activateTab(next,input){
-    tabIndicator.prepare(next,input);
+    prepareTabIndicator(next,input);
     setTab(next);
   }
   function clickTab(event){
@@ -307,7 +307,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       <button type="button" id="dialog-close" className="dialog-close" aria-label="关闭项目说明"
         onClick={()=>onOpenChange(false)}><Icon name="x"/></button>
     </header>
-    <div className="dialog-tabs" ref={tabIndicator.tabList} role="tablist" aria-label="项目资料类型" onKeyDown={tabKeys}
+    <div className="dialog-tabs" ref={tabList} role="tablist" aria-label="项目资料类型" onKeyDown={tabKeys}
       onPointerDownCapture={event=>{lastTabPointer.current=event.pointerType==='touch'?'touch':'pointer';}}>
       <button id="tab-overview" type="button" role="tab" data-info-tab="overview"
         aria-selected={String(tab==='overview')} aria-controls="dialog-overview"
@@ -329,7 +329,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
         tabIndex={tab==='design-guide'?0:-1} onClick={clickTab}>
         <Icon name="file-text"/><span>Design.md</span>
       </button>}
-      <span className="dialog-tab-indicator" ref={tabIndicator.indicator} aria-hidden="true"/>
+      <span className="dialog-tab-indicator" ref={indicator} aria-hidden="true"/>
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel"
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>
