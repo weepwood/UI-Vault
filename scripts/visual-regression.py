@@ -2888,7 +2888,7 @@ def verify_registry_browser(browser, origin):
             preview.get_by_label("预览宽度").select_option("280")
             preview.get_by_role("tab",name="活动记录").click()
             expect(preview.get_by_role("tab",name="活动记录")).to_have_attribute("aria-selected","true")
-            expect(preview.get_by_role("tabpanel")).to_have_text("最近更新、任务与变更")
+            expect(preview.get_by_role("tabpanel")).to_contain_text("最近更新、任务与变更")
             select.select_option("foundation-react-sortable-list")
             handle=preview.get_by_role("button",name="移动 起草方案")
             handle.focus()

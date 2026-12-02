@@ -48,9 +48,61 @@ try{
   await select.selectOption('foundation-react-continuous-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
   await select.selectOption('foundation-react-spring-disclosure');await preview.getByRole('button',{name:'进度面板'}).click();await expect(preview.locator('.ui-spring-fold')).toHaveAttribute('data-motion-state','idle');await expect(preview.getByRole('button',{name:'进度面板'})).toHaveAttribute('aria-expanded','false');
   await select.selectOption('foundation-react-animated-tabs');await preview.getByLabel('预览宽度').selectOption('280');
-  await preview.getByRole('tab',{name:'活动记录'}).click();await expect(preview.getByRole('tab',{name:'活动记录'})).toHaveAttribute('aria-selected','true');
-  await expect(preview.getByRole('tabpanel')).toHaveText('最近更新、任务与变更');
+  const overview=preview.getByRole('tab',{name:'概览'}),activity=preview.getByRole('tab',{name:'活动记录'}),settings=preview.getByRole('tab',{name:'详细设置'});
+  const panel=preview.getByRole('tabpanel'),indicator=preview.locator('.ui-animated-tab-indicator');
+  await expect(settings).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(settings).toHaveCSS('border-top-width','0px');
+  await overview.press('ArrowRight');
+  await expect(activity).toBeFocused();
+  await expect(activity).toHaveAttribute('aria-selected','true');
+  await expect(panel).toContainText('最近更新、任务与变更');
+  await preview.getByLabel('键盘选中').selectOption('manual');
+  await activity.press('ArrowRight');
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveAttribute('aria-selected','false');
+  await expect(panel).toContainText('最近更新、任务与变更');
+  await settings.press('Enter');
+  await expect(settings).toHaveAttribute('aria-selected','true');
+  await expect(panel).toContainText('工作区配置');
+  await settings.press('ArrowRight');
+  await expect(overview).toBeFocused();
+  await expect(settings).toHaveAttribute('aria-selected','true');
+  await overview.press('Space');
+  await expect(overview).toHaveAttribute('aria-selected','true');
+  await preview.getByRole('checkbox',{name:'禁用交互'}).check();
+  await expect(activity).toBeDisabled();
+  await expect(panel).toContainText('工作区概览');
+  await preview.getByRole('checkbox',{name:'禁用交互'}).uncheck();
+  await expect(indicator).toBeVisible();
+  await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().length)).toBe(0);
+  if(theme==='light'){
+   await preview.getByLabel('预览宽度').selectOption('fluid');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   const duration=preview.getByLabel('动效时长');
+   await duration.selectOption('500');
+   await settings.click();
+   await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().some(a=>a.playState==='running'))).toBe(true);
+   // Capture the mid-flight position in the same tick that the second input is delivered.
+   const reversal=await indicator.evaluate(async e=>{
+    const before=e.getBoundingClientRect();
+    const next=e.parentElement.querySelector('[role=tab]:first-of-type');
+    next.dispatchEvent(new globalThis.MouseEvent('mousedown',{bubbles:true,button:0}));
+    await new Promise(globalThis.requestAnimationFrame);
+    const after=e.getBoundingClientRect();
+    return {left:Math.abs(after.left-before.left),width:Math.abs(after.width-before.width)};
+   });
+   await expect(overview).toHaveAttribute('aria-selected','true');
+   if(reversal.left>30||reversal.width>20)throw Error('页签动画中断跳变 '+JSON.stringify(reversal));
+   await duration.selectOption('0');
+   await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().length)).toBe(0);
+   await expect.poll(()=>indicator.evaluate(e=>{
+    const active=e.parentElement.querySelector('[aria-selected=true]').getBoundingClientRect(),rect=e.getBoundingClientRect();
+    return Math.abs(rect.left-active.left)+Math.abs(rect.width-active.width);
+   })).toBeLessThan(1);
+   await page.emulateMedia({reducedMotion:'reduce'});
+  }
   await page.locator('.registry-closure-files summary').click();await expect(page.locator('.registry-closure-files')).toContainText('src/components/AnimatedTabs.jsx');
+  await preview.getByRole('tablist',{name:'工作区页签'}).evaluate(node=>node.scrollIntoView({block:'center'}));
   const tabsFile=join(out,theme+'-tabs.png');await page.screenshot({path:tabsFile});
   await select.selectOption('foundation-react-sortable-list');
   const list=preview.getByRole('list',{name:'交付步骤'});

@@ -13,6 +13,8 @@ export interface AnimatedTabsProps {
     label: string;
     disabled?: boolean;
     duration?: number;
+    /** Use manual for panels with expensive work: focus moves without selecting. */
+    activationMode?: 'automatic' | 'manual';
 }
 /** A visual-only FLIP indicator; Radix owns tab semantics, focus and keyboard navigation. */
-export declare function AnimatedTabs({ items, value, onValueChange, label, disabled, duration }: AnimatedTabsProps): React.JSX.Element;
+export declare function AnimatedTabs({ items, value, onValueChange, label, disabled, duration, activationMode }: AnimatedTabsProps): React.JSX.Element;
