@@ -2896,7 +2896,7 @@ def verify_registry_browser(browser, origin):
             expect(preview.locator("[data-sortable-id=draft]")).to_have_attribute("data-dragging","true")
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             handle.press("ArrowDown")
-            expect(preview.locator("[aria-live]").filter(has_text="over droppable area review")).to_have_count(1)
+            expect(preview.locator("[aria-live]").filter(has_text="「起草方案」移到第 2 项。")).to_have_count(1)
             handle.press("Space")
             expect(preview.locator("[data-sortable-id]").first).to_have_attribute("data-sortable-id","review")
             select.select_option("foundation-vue-primitives")

@@ -36,7 +36,13 @@ const tabItems=[
  {value:'settings',label:'详细设置',content:'调整工作空间属性'},
  {value:'locked',label:'禁用',content:'不可选',disabled:true}
 ];
-const sortableItems=[{id:'draft',label:'起草方案'},{id:'review',label:'审查设计'},{id:'test',label:'交互验收'},{id:'ship',label:'交付资产'}];
+const releaseSteps=[
+ {id:'draft',label:'起草方案',detail:'定稿结构、用途与复用范围'},
+ {id:'review',label:'审查设计',detail:'核对状态、层级与可访问性'},
+ {id:'test',label:'交互验收',detail:'验证鼠标、键盘与停止操作'},
+ {id:'ship',label:'交付资产',detail:'整理源码、说明与许可'}
+];
+const sortableItems=releaseSteps.map(({id,label,detail})=>({id,label,content:<><strong className="registry-sortable-title">{label}</strong><small className="registry-sortable-detail">{detail}</small></>}));
 function LayoutPreview({id}){
  const [value,setValue]=useState('overview'),[ids,setIds]=useState(sortableItems.map(i=>i.id)),[disabled,setDisabled]=useState(false),[duration,setDuration]=useState(240),[empty,setEmpty]=useState(false);
  return <>
@@ -44,8 +50,9 @@ function LayoutPreview({id}){
   {id===tabsId?<label>动效时长 <select value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value="0">即时</option><option value="240">240ms</option><option value="500">500ms</option></select></label>:<label><input type="checkbox" checked={empty} onChange={e=>setEmpty(e.target.checked)}/>空列表</label>}
   <button type="button" onClick={()=>{setValue('overview');setIds(sortableItems.map(i=>i.id));setDisabled(false);setDuration(240);setEmpty(false);}}>重置状态</button></div>
   {id===tabsId?<AnimatedTabs items={tabItems} label="工作区页签" value={value} onValueChange={setValue} disabled={disabled} duration={duration}/>:<>
-   <SortableList items={empty?[]:ids.map(key=>sortableItems.find(item=>item.id===key))} label="交付步骤" onReorder={setIds} disabled={disabled}/>
-   {empty?<p role="status">没有交付步骤</p>:<output aria-label="当前排序">{ids.map(key=>sortableItems.find(item=>item.id===key).label).join(' → ')}</output>}</>}
+   <p className="registry-sortable-hint">拖动左侧手柄，或用右侧箭头逐项移动。键盘可在手柄上用空格拿起与放下，Escape 取消。</p>
+   <SortableList items={empty?[]:ids.map(key=>sortableItems.find(item=>item.id===key))} label="交付步骤" onReorder={setIds} disabled={disabled} showMoveButtons/>
+   {empty?<p className="registry-sortable-empty" role="status">没有交付步骤。取消「空列表」可恢复当前顺序。</p>:<p className="registry-sortable-hint"><strong>当前顺序：</strong>{ids.map(key=>sortableItems.find(item=>item.id===key).label).join(' → ')}</p>}</>}
  </>;
 }
 export function RegistryAssetPreview({id}){
