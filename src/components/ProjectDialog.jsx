@@ -147,6 +147,14 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   const [registryOpen,setRegistryOpen]=useState(false);
   const [sourceToolsOpen,setSourceToolsOpen]=useState(false);
   const [knowledgeOpen,setKnowledgeOpen]=useState(false);
+  const knowledgeDisclosure=useRef(null);
+  const routeFocusToKnowledge=useRef(false);
+  useLayoutEffect(()=>{
+    if(!open){routeFocusToKnowledge.current=false;return;}
+    if(tab!=='page-info'||!knowledgeOpen||!routeFocusToKnowledge.current)return;
+    routeFocusToKnowledge.current=false;
+    knowledgeDisclosure.current?.focus();
+  },[open,tab,knowledgeOpen]);
   // 只保存“真正取回（或失败）的源码”；加载占位与未打开时的提示由下面的 source 在渲染期派生。
   const [loadedSource,setSource]=useState({id:null,path:null,text:'',status:'',ready:false});
   const [pageInfo,setPageInfo]=useState({id:null,info:null});
@@ -333,6 +341,14 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel"
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>
+      {asset&&!asset.privateSnapshot&&<div className="knowledge-entry knowledge-entry--shortcut">
+        <button type="button" aria-controls="project-knowledge-entry" onClick={()=>{
+          routeFocusToKnowledge.current=true;
+          setKnowledgeOpen(true);
+          setTab('page-info');
+        }}>复用与 AI 接入</button>
+        <span>查看许可声明、交付方式与当前版本的 AI 接入清单</span>
+      </div>}
       <div id="project-info" className="project-info" onClick={infoClick}
         dangerouslySetInnerHTML={{__html:asset?projectInfoMarkup(asset,labels):''}}/>
       {asset?.relatedAssets?.length>0&&<section className="project-info"><h3>同类设计研究</h3><p>参考候选，不表示实现等价或已通过复用验证。</p><div className="project-links">{asset.relatedAssets.map(r=><button key={r.id} type="button" onClick={()=>onRelatedAsset?.(r.id)}>{r.title} · {r.relationship}</button>)}</div></section>}
@@ -408,7 +424,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       {open&&tab==='page-info'&&parameterSchemaFor(asset)&&onEditParameters&&<button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
       {open&&tab==='page-info'&&parameterSchemaFor(asset)&&<DemoParameterPanel key={asset.id+':'+asset.preview} asset={asset} notify={notify}/>}
       <PageInfoPanel info={pageInfo.id===asset?.id?pageInfo.info:null} asset={asset}/>
-      {asset&&!asset.privateSnapshot&&<div className="knowledge-entry"><button type="button" aria-expanded={knowledgeOpen} onClick={()=>setKnowledgeOpen(value=>!value)}>{knowledgeOpen?'收起 AI 复用证据':'查看 AI 复用证据'}</button>{open&&tab==='page-info'&&knowledgeOpen&&<KnowledgeRecord key={asset.id+':'+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}
+      {asset&&!asset.privateSnapshot&&<div className="knowledge-entry" id="project-knowledge-entry"><button type="button" ref={knowledgeDisclosure} aria-expanded={knowledgeOpen} onClick={()=>setKnowledgeOpen(value=>!value)}>{knowledgeOpen?'收起 AI 复用证据':'查看 AI 复用证据'}</button>{open&&tab==='page-info'&&knowledgeOpen&&<KnowledgeRecord key={asset.id+':'+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}
         onOpenSource={path=>{if(!files.some(file=>file.path===path))return;setFilePath(path);setRegistryOpen(false);setTab('source');sourceTab.current?.focus();}}
         onOpenGuide={asset.designGuidePath?()=>{setTab('design-guide');root.querySelector('#tab-design-guide')?.focus();}:undefined}
         onOpenRegistry={registryAvailable?()=>{setRegistryOpen(true);setTab('source');sourceTab.current?.focus();}:undefined}/>}</div>}

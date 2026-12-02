@@ -3139,11 +3139,24 @@ def verify_knowledge_record(browser, origin):
             page.goto(origin+"?asset=website-style-bauhaus",wait_until="domcontentloaded")
             page.locator("#preview-info").click()
             assert not reads
-            page.locator("#tab-page-info").click()
-            assert not reads
-            page.get_by_role("button",name="查看 AI 复用证据").click()
+            if width==320:
+                page.locator("#tab-page-info").click()
+                assert not reads
+                page.get_by_role("button",name="查看 AI 复用证据").click()
+            else:
+                shortcut=page.get_by_role("button",name="复用与 AI 接入")
+                expect(shortcut).to_be_in_viewport()
+                if width==1440: shortcut.press("Enter")
+                else: shortcut.click()
+                expect(page.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
+                expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
             page.get_by_text("知识索引暂不可用或版本不一致。",exact=False).wait_for()
             page.get_by_role("button",name="重试",exact=True).click()
+            page.get_by_role("button",name="复制 AI 接入清单").click()
+            handoff=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
+            assert handoff["assetId"]=="website-style-bauhaus" and handoff["assetVersion"]=="original"
+            assert handoff["provenance"]["license"] and handoff["delivery"]["mode"]
+            assert handoff["verification"]["status"]=="build-time-evidence-not-runtime-verification"
             page.get_by_role("button",name="复制知识 JSON").click()
             record=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
             assert record["record"]["key"]=="website-style-bauhaus/original"
