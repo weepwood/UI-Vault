@@ -3413,6 +3413,54 @@ def verify_search_palette_motion(browser, origin):
             context.close()
 
 
+def verify_search_row_continuity(browser, origin):
+    """Retained results move by asset ID; the real hit target and active option are not animated."""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="no-preference")
+    page=context.new_page()
+    try:
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        page.locator("#preview-search").click()
+        page.wait_for_function("!document.querySelector('.command-palette-overlay').hasAttribute('data-search-moving')")
+        field=page.locator("#compact-search-input")
+        row=page.locator('[data-command-id="glass-panel"]')
+        title=row.locator(".command-palette-item-copy")
+        field.fill("glass")
+        row.wait_for(state="visible")
+        row.evaluate("el => {window.retainedSearchRow=el}")
+        old=title.bounding_box()["y"]
+        field.fill("glass 系统")
+        sample=title.evaluate("""async el=>{
+          const a=el.getAnimations()[0];
+          if(!a)throw Error('Retained visible result did not animate');
+          a.pause();await a.ready;a.currentTime=0;
+          const rect=el.getBoundingClientRect(),row=el.closest('[role="option"]');
+          const result={first:rect.top,hit:row.getBoundingClientRect().top,
+            duration:a.effect.getTiming().duration,parentAnimations:row.getAnimations().length,
+            same:row===window.retainedSearchRow};
+          a.currentTime=90;
+          result.middle=el.getBoundingClientRect().top;
+          return result;
+        }""")
+        assert sample["same"] and sample["duration"]==180 and sample["parentAnimations"]==0, sample
+        assert abs(sample["first"]-old)<1 and sample["middle"]>sample["first"], sample
+        assert field.evaluate("el => document.activeElement===el && el.getAttribute('aria-activedescendant')==='command-result-0'")
+        field.fill("glass")
+        reversal=title.evaluate("""async el=>{
+          const a=el.getAnimations()[0];a.pause();await a.ready;a.currentTime=0;
+          return el.getBoundingClientRect().top;
+        }""")
+        assert abs(reversal-sample["middle"])<1, (reversal,sample)
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("document.querySelector('[data-command-id=glass-panel] .command-palette-item-copy').getAnimations().length===0")
+        assert abs(title.bounding_box()["y"]-old)<1
+        field.fill("glass 系统")
+        assert title.evaluate("el => el.getAnimations().length")==0
+        field.fill("no-matching-item-20261202")
+        assert page.get_by_role("status").filter(has_text="没有找到").is_visible()
+    finally:
+        context.close()
+
+
 def verify_search_experience(browser, origin):
     """Command Palette 全局搜索：居中、结果过滤、键盘导航、第二栏及 iframe 不变。"""
     for width,height in ((1440,900),(390,844)):
@@ -4165,6 +4213,7 @@ def main():
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
                     verify_search_palette_motion,
+                    verify_search_row_continuity,
                     verify_directory_visual_density,
                     verify_topbar_alignment,
                     verify_directory_facets,

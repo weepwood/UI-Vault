@@ -12,6 +12,7 @@ const MatchTitle=React.memo(function MatchTitle({title,query}){
 });
 
 const SEARCH_MOTION_QUERY='(prefers-reduced-motion: reduce)';
+const searchMotionReduced=()=>matchMedia(SEARCH_MOTION_QUERY).matches||document.documentElement.dataset.motion==='reduced';
 const SEARCH_MOTION_EASE='cubic-bezier(.32,.72,0,1)';
 const SEARCH_MOTION_DURATION={pointer:280,touch:420,keyboard:200};
 
@@ -38,7 +39,7 @@ function usePaletteMotion(open,input,onExitComplete){
     cancel();
     const hadOpen=wasOpen.current;
     wasOpen.current=open;
-    const reduced=matchMedia(SEARCH_MOTION_QUERY).matches||document.documentElement.dataset.motion==='reduced';
+    const reduced=searchMotionReduced();
     if(reduced||typeof surface.animate!=='function'||(!open&&!hadOpen&&!reversing)){
       delete overlay.dataset.searchMoving;
       if(!open)onExitComplete();
@@ -81,7 +82,7 @@ function usePaletteMotion(open,input,onExitComplete){
       delete overlayRef.current?.dataset.searchMoving;
       if(!open)onExitComplete();
     };
-    const onPreference=()=>{if(media.matches||document.documentElement.dataset.motion==='reduced')settle();};
+    const onPreference=()=>{if(searchMotionReduced())settle();};
     const observer=new MutationObserver(onPreference);
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
     media.addEventListener?.('change',onPreference);
@@ -97,6 +98,79 @@ function usePaletteMotion(open,input,onExitComplete){
   return {overlayRef,surfaceRef,veilRef};
 }
 
+// 只延续当前结果组里仍在视口内的同一资产；按钮本身不移动，点击与 ARIA 立即更新。
+function useResultMotion(listRef,open,value,enabled){
+  const snapshot=useRef(null),animations=useRef(new Set());
+  const stop=useCallback(()=>{
+    for(const animation of animations.current)animation.cancel();
+    animations.current.clear();
+  },[]);
+  const visibleRows=list=>{
+    const {top}=list.getBoundingClientRect(),bottom=top+list.clientHeight;
+    const rows=[];
+    for(const row of list.querySelectorAll('[data-command-id]')){
+      const rect=row.getBoundingClientRect();
+      if(rect.top>=bottom)break;
+      if(rect.top>=top&&rect.bottom<=bottom+1)rows.push({row,rect});
+    }
+    return rows;
+  };
+
+  const capture=next=>{
+    const list=listRef.current;
+    snapshot.current=null;
+    if(!enabled||!open||!list||typeof list.animate!=='function'||searchMotionReduced()||
+      !value.trim()||!next.trim()||list.scrollTop||list.closest('[data-search-moving]')){
+      stop();
+      return;
+    }
+    const rows=new Map(visibleRows(list).map(({row,rect})=>[row.dataset.commandId,{
+      row,top:rect.top,parts:Array.from(row.children).map(node=>node.getBoundingClientRect().top)
+    }]));
+    snapshot.current={next,rows};
+  };
+
+  useLayoutEffect(()=>{
+    const previous=snapshot.current;
+    snapshot.current=null;
+    stop();
+    if(!previous||previous.next!==value||!open||searchMotionReduced())return;
+    const list=listRef.current;
+    if(!list||list.scrollTop)return;
+    for(const {row,rect} of visibleRows(list)){
+      const old=previous.rows.get(row.dataset.commandId);
+      if(old?.row!==row||Math.abs(old.top-rect.top)>220)continue;
+      for(const [index,node] of Array.from(row.children).entries()){
+        const dy=old.parts[index]-node.getBoundingClientRect().top;
+        if(Math.abs(dy)<1)continue;
+        const animation=node.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],
+          {duration:180,easing:'ease-in-out'});
+        animations.current.add(animation);
+        animation.onfinish=()=>animations.current.delete(animation);
+      }
+    }
+  },[open,value,listRef,stop]);
+
+  useLayoutEffect(()=>{
+    if(!enabled||!open)return;
+    const list=listRef.current,media=matchMedia(SEARCH_MOTION_QUERY);
+    const onPreference=()=>{if(searchMotionReduced())stop();};
+    const observer=new MutationObserver(onPreference);
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+    media.addEventListener?.('change',onPreference);
+    list?.addEventListener('scroll',stop,{passive:true});
+    window.addEventListener('resize',stop);
+    return ()=>{
+      stop();
+      observer.disconnect();
+      media.removeEventListener?.('change',onPreference);
+      list?.removeEventListener('scroll',stop);
+      window.removeEventListener('resize',stop);
+    };
+  },[enabled,open,listRef,stop]);
+  return capture;
+}
+
 // 按参考 Command Palette 的设计独立实现：中央面板、渐变光晕、固定高度结果、键盘高亮。
 // 搜索状态由弹窗局部参数提供，输入不会修改第二栏 ProjectList。
 export function CompactSearchPanel({inputRef,value,onChange,items,loading,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
@@ -109,6 +183,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
   const limit=limitState.query===value?limitState.limit:MAX_RESULTS;
   if(limitState.query!==value)setLimitState({query:value,limit:MAX_RESULTS});
   const listRef=useRef(null);
+  const captureRows=useResultMotion(listRef,open,value,Boolean(motionInput));
   const nextPageFocus=useRef(null);
   const revealFrame=useRef(0);
   const groups=useMemo(()=>{
@@ -228,7 +303,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
           aria-activedescendant={!loading&&shownCount?'command-result-'+active:undefined}
           aria-label="全局搜索项目" aria-keyshortcuts="Control+K Meta+K"
           placeholder="搜索项目、设计风格或技术栈…" value={value} maxLength={160}
-          onChange={event=>onChange(event.target.value)}/>
+          onChange={event=>{const next=event.target.value;captureRows(next);onChange(next);}}/>
         {value&&<button className="command-palette-clear" type="button" aria-label="清空搜索"
           onClick={()=>{onChange('');inputRef.current?.focus();}}><Icon name="x"/></button>}
         <span className="command-palette-count" aria-label={'匹配 '+items.length+' 项'}>{loading?'…':items.length}</span>
@@ -249,7 +324,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
                 const detail=details[index];
                 return <button type="button" key={item.id} id={'command-result-'+index}
                   className={'command-palette-item compact-search-result'+(active===index?' is-active':'')}
-                  data-command-index={index} role="option" aria-selected={active===index} tabIndex={-1}
+                  data-command-index={index} data-command-id={item.id} role="option" aria-selected={active===index} tabIndex={-1}
                   onPointerMove={()=>{if(active!==index)setActive(index);}}
                   onMouseDown={event=>event.preventDefault()} onClick={()=>choose(index)}>
                   <span className="command-palette-item-icon project-row-emoji" aria-hidden="true">{projectEmoji(item.id)}</span>
