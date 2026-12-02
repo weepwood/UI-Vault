@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { resolve, dirname, join } from 'node:path';
-import { ENTRY_DIR, ROOT, SLUG, inspectCatalog, saveManifest } from './lib/catalog.mjs';
+import { resolve, join } from 'node:path';
+import { ENTRY_DIR, ROOT, SLUG, inspectCatalog, syncCatalogManifests } from './lib/catalog.mjs';
+import {withCatalogWriteLock,withNewCatalogFiles} from './lib/catalog-write.mjs';
 
 const kinds={components:['component','glass'],effects:['effect','aurora'],layouts:['layout','warm'],experiments:['demo','style']};
 const [kind,id,...rest]=process.argv.slice(2);
@@ -10,17 +10,7 @@ if(!kind || kind==='--help'){console.log(usage);process.exit(0);}
 if(!Object.hasOwn(kinds,kind) || !SLUG.test(id??'') || !rest.join(' ').trim()){
   console.error('参数无效。\n'+usage);process.exit(1);
 }
-const existing=await inspectCatalog();
-if(existing.errors.length){console.error(existing.errors.join('\n'));process.exit(1);}
-if(existing.items.some(x=>x.id===id)){console.error('已存在同名资产：'+id);process.exit(1);}
-const title=rest.join(' ').trim();
-const rel='demos/'+kind+'/'+id+'/index.html';
-const htmlPath=resolve(ROOT,rel);
-const metaPath=join(ENTRY_DIR,id+'.json');
-for(const file of [htmlPath,metaPath]) {
-  try{await stat(file);console.error('文件已存在：'+file);process.exit(1);}
-  catch(e){if(e.code!=='ENOENT')throw e;}
-}
+const title=rest.join(' ').trim(),rel='demos/'+kind+'/'+id+'/index.html';
 const escape=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lines=[
 '<!doctype html>','<html lang="zh-CN">','<head>',
@@ -50,13 +40,17 @@ const lines=[
 '  </script>','</body>','</html>',''
 ];
 const entry={id,title,subtitle:'Original UI Demo',description:'新建 Demo，待补充设计说明与使用场景。',type:kinds[kind][0],source:'local',tags:['设计实验'],technologies:['HTML','CSS','JavaScript'],preview:rel,code:rel,copyable:true,license:'原创示例',cover:kinds[kind][1],featured:false,projectId:'ui-vault',created:new Date().toISOString().slice(0,10)};
-await mkdir(dirname(htmlPath),{recursive:true});
 try{
-  await writeFile(htmlPath,lines.join('\n'),{flag:'wx'});
-  await writeFile(metaPath,JSON.stringify(entry,null,2)+'\n',{flag:'wx'});
-  await saveManifest();
-  console.log('已创建 '+rel+'\n元数据：catalog/assets/'+id+'.json\n已更新 content/assets.json');
-}catch(e){
-  await rm(htmlPath,{force:true}); await rm(metaPath,{force:true});
-  console.error('创建失败，已撤销新建文件：'+e.message);process.exitCode=1;
+  await withCatalogWriteLock(ROOT,async()=>{
+    const existing=await inspectCatalog();
+    if(existing.errors.length)throw Error(existing.errors.join('\n'));
+    if(existing.items.some(x=>x.id===id))throw Error('已存在同名资产：'+id);
+    await withNewCatalogFiles(ROOT,[
+      {path:resolve(ROOT,rel),contents:lines.join('\n')},
+      {path:join(ENTRY_DIR,id+'.json'),contents:JSON.stringify(entry,null,2)+'\n'}
+    ],syncCatalogManifests);
+    console.log('已创建 '+rel+'\n元数据：catalog/assets/'+id+'.json\n已更新 content/assets.json');
+  });
+}catch(error){
+  console.error('创建失败：'+error.message);process.exitCode=1;
 }

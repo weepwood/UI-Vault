@@ -1,3 +1,4 @@
+import {snapshotRow} from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
 import {CategoryNavigation} from './components/CategoryNavigation.jsx';
@@ -121,6 +122,12 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
     const link=document.createElement('a');link.href=url;link.download='ui-vault-filter-presets.json';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
+  // 筛选芯片或清除按钮会被卸载，不能把键盘焦点留在已移除的节点。
+  const applyFilterRemoval=(event,remove)=>{
+    const hadFocus=document.activeElement===event.currentTarget;
+    remove();
+    if(hadFocus)filterTrigger.current?.focus({preventScroll:true});
+  };
   const activeCount=selected.length+Number(Boolean(state.reuse));
   const reuseLabel=reuseLevels.find(level=>level.id===state.reuse)?.label||state.reuse;
   return <>
@@ -152,11 +159,11 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
         <button type="button" disabled={!presetChoice} onClick={()=>{const preset=presets.find(item=>item.name===presetChoice);if(preset)onApplyPreset(preset.filters);}}>应用</button>
       </div>}
       {activeCount>0&&<div className="directory-active-filters" aria-label="已选筛选">
-        {state.reuse&&<button type="button" onClick={()=>onReuse('')} title={'移除'+reuseLabel}>{reuseLabel}<UIIcon name="x"/></button>}
-        {selected.map(field=><button type="button" key={field.key+':'+field.value} onClick={()=>removeFacet(field.key,field.value)}
-          title={'移除'+facetLabel(field.key,field.value,state.projects)}>
+        {state.reuse&&<button type="button" onClick={event=>applyFilterRemoval(event,()=>onReuse(''))} aria-label={'移除筛选：'+reuseLabel} title={'移除'+reuseLabel}>{reuseLabel}<UIIcon name="x"/></button>}
+        {selected.map(field=><button type="button" key={field.key+':'+field.value} onClick={event=>applyFilterRemoval(event,()=>removeFacet(field.key,field.value))}
+          aria-label={'移除筛选：'+facetLabel(field.key,field.value,state.projects)} title={'移除'+facetLabel(field.key,field.value,state.projects)}>
           <span>{facetLabel(field.key,field.value,state.projects)}</span><UIIcon name="x"/></button>)}
-        <button type="button" className="directory-clear" onClick={onClear}>清除</button>
+        <button type="button" className="directory-clear" onClick={event=>applyFilterRemoval(event,onClear)}>清除</button>
       </div>}
       <div id="directory-facets" className="directory-facets" hidden={!expanded}
         onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setExpanded(false);filterTrigger.current?.focus();}}}>
@@ -238,6 +245,8 @@ function WorkbenchPortals({nodes}){
   const previewAsset=activePrivateView?{...effectiveAsset,preview:activePrivateView.preview,privateLive:true}:effectiveAsset;
   const settingsActive=state.view==='settings';
   const operationsActive=state.view==='operations';
+  const previewAssetId=previewAsset?.source==='external'?previewAsset.id:null;
+  const externalEvidence=useMemo(()=>snapshotRow(previewHealthSnapshot,previewAssetId),[previewHealthSnapshot,previewAssetId]);
   const notLibrary=settingsActive||operationsActive;
   const liked=selected?state.favorites.has(selected.id):false;
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
@@ -262,9 +271,9 @@ function WorkbenchPortals({nodes}){
       if(link){if(!notLibrary&&selected?.id===assetId)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     }
   },[notLibrary,selected?.id]);
-  const onSelect=useCallback(id=>{
+  const onSelect=useCallback((id,focusPreview=false)=>{
     selectAsset(id);
-    if(mobile)requestAnimationFrame(()=>document.getElementById('preview-title')?.focus({preventScroll:true}));
+    if(mobile||focusPreview)requestAnimationFrame(()=>document.getElementById('preview-title')?.focus({preventScroll:true}));
   },[selectAsset,mobile]);
 
   // 两阶段展开：宽度动画期间文字保持透明且不换行，布局完成后再淡入。
@@ -307,6 +316,14 @@ function WorkbenchPortals({nodes}){
       nodes.shell.classList.remove('is-nav-revealing');
     };
   },[nodes,navCollapsed,mobile]);
+  // 命令面板是 body portal，隔离背景时不卸载底下的预览 iframe。
+  useLayoutEffect(()=>{
+    if(!compactSearchOpen)return;
+    const background=[nodes.shell,nodes.skipLink];
+    const states=background.map(node=>node.hasAttribute('inert'));
+    background.forEach(node=>node.setAttribute('inert',''));
+    return ()=>background.forEach((node,index)=>node.toggleAttribute('inert',states[index]));
+  },[nodes,compactSearchOpen]);
   const openPalette=useCallback(()=>{
     searchReturnFocus.current=document.activeElement;
     setPaletteQuery('');
@@ -317,11 +334,14 @@ function WorkbenchPortals({nodes}){
     setCompactSearchOpen(false);
     if(restoreFocus)requestAnimationFrame(()=>{
       const previous=searchReturnFocus.current;
-      const fallback=document.getElementById('preview-search');
-      const target=previous?.isConnected&&previous.getClientRects().length?previous:fallback;
-      target?.focus({preventScroll:true});
+      const fallback=document.getElementById(settingsActive?'settings-title':operationsActive?'operations-title':'preview-search');
+      if(previous?.isConnected&&!previous.closest?.('[inert],[hidden]')&&previous.getClientRects().length){
+        previous.focus({preventScroll:true});
+        if(document.activeElement===previous&&previous!==document.body)return;
+      }
+      fallback?.focus({preventScroll:true});
     });
-  },[]);
+  },[settingsActive,operationsActive]);
   useEffect(()=>{
     const onToggle=()=>{
       setCompactSearchOpen(false);
@@ -367,21 +387,29 @@ function WorkbenchPortals({nodes}){
     nodes.rail.inert=mobile&&!menuOpen;
     if(notLibrary||menuOpen)closeDropdowns();
   },[nodes,settingsActive,operationsActive,notLibrary,menuOpen,mobile]);
-  useEffect(()=>{
-    const close=()=>{
-      menu(false);
+  useLayoutEffect(()=>{
+    if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus({preventScroll:true});
+  },[nodes,menuOpen]);
+  const closeDirectoryAndRestoreFocus=useCallback(()=>{
+    menu(false);
+    // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
+    requestAnimationFrame(()=>{
       const target=document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle');
       target?.focus({preventScroll:true});
-    };
-    nodes.dismiss.addEventListener('click',close);
-    nodes.shade.addEventListener('click',close);
+    });
+  },[menu,settingsActive,operationsActive]);
+  useEffect(()=>{
+    nodes.dismiss.addEventListener('click',closeDirectoryAndRestoreFocus);
+    nodes.shade.addEventListener('click',closeDirectoryAndRestoreFocus);
     return ()=>{
-      nodes.dismiss.removeEventListener('click',close);
-      nodes.shade.removeEventListener('click',close);
+      nodes.dismiss.removeEventListener('click',closeDirectoryAndRestoreFocus);
+      nodes.shade.removeEventListener('click',closeDirectoryAndRestoreFocus);
     };
-  },[nodes,menu,settingsActive,operationsActive]);
+  },[nodes,closeDirectoryAndRestoreFocus]);
   useEffect(()=>{
     const onKey=event=>{
+      // 项目说明是原生模态框，快捷键不应在它下方开启另一层面板。
+      if(event.defaultPrevented||event.isComposing||event.keyCode===229||nodes.dialog.open)return;
       if(event.key==='Escape'&&compactSearchOpen){
         if(event.target.closest?.('#compact-search-dialog'))return; // 弹窗内部：先清空，再退出。
         event.preventDefault();
@@ -390,8 +418,7 @@ function WorkbenchPortals({nodes}){
       }
       if(event.key==='Escape'&&menuOpen){
         event.preventDefault();
-        menu(false);
-        document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle')?.focus({preventScroll:true});
+        closeDirectoryAndRestoreFocus();
         return;
       }
       const editable=Boolean(event.target?.closest?.('input,textarea,select,[contenteditable="true"]'));
@@ -409,7 +436,7 @@ function WorkbenchPortals({nodes}){
     };
     document.addEventListener('keydown',onKey);
     return ()=>document.removeEventListener('keydown',onKey);
-  },[menuOpen,menu,settingsActive,operationsActive,compactSearchOpen,closePalette,openPalette]);
+  },[nodes,menuOpen,compactSearchOpen,closePalette,openPalette,closeDirectoryAndRestoreFocus]);
 
   useEffect(()=>{
     const resetControl=nodes.reset;
@@ -496,7 +523,7 @@ function WorkbenchPortals({nodes}){
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
           if(state.view!=='library')openView('library');
-          onSelect(id);
+          onSelect(id,true);
         }}/>,document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
     {createPortal(<CategoryNavigation categories={state.categories} current={state.category}
@@ -521,7 +548,7 @@ function WorkbenchPortals({nodes}){
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen}/>,nodes.topbar)}
     {createPortal(studyMode==='delivery'?<PrivateVersionPanel key={selected.id} asset={selected} notify={notify}/>:studyMode?<PrivateStudyPanel key={selected.id+studyMode} asset={selected} assets={state.assets} mode={studyMode} notify={notify}/>:<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
-      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading}/>,nodes.stage)}
+      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
@@ -533,15 +560,15 @@ function WorkbenchPortals({nodes}){
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
       visible={settingsActive}/>,nodes.settings)}
     {createPortal(<>
-      <a id="operations-open" className="sidebar-settings sidebar-operations" href="./?view=operations"
-        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':'false'}
+      <a id="operations-open" className="sidebar-destination sidebar-operations" href="./?view=operations"
+        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':undefined}
         onClick={event=>{event.preventDefault();menu(false);openView('operations');setDialogOpen(false);
           requestAnimationFrame(()=>document.getElementById('operations-title')?.focus({preventScroll:true}));}}>
         <UIIcon name="chart-no-axes-column"/><span>项目状态</span>
       </a>
-      <a id="settings-open" className="sidebar-settings" href="./?view=settings"
+      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings"
       aria-label="打开工作台设置" title="设置"
-      aria-current={settingsActive?'page':'false'}
+      aria-current={settingsActive?'page':undefined}
       onClick={event=>{
         event.preventDefault();
         menu(false);
@@ -550,7 +577,7 @@ function WorkbenchPortals({nodes}){
         requestAnimationFrame(()=>document.getElementById('settings-title')?.focus({preventScroll:true}));
       }}>
       <UIIcon name="settings"/><span>设置</span>
-    </a></>,nodes.settingsLink)}
+    </a></>,nodes.sidebarDestinations)}
     {createPortal(notice,nodes.toast)}
     <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
@@ -567,12 +594,12 @@ function WorkbenchPortals({nodes}){
 export function mountWorkbench(){
   const $=selector=>document.querySelector(selector);
   const nodes={
-    shell:$('.app-shell'),rail:$('#library-rail'),main:$('#main'),
+    shell:$('.app-shell'),skipLink:$('.skip-link'),rail:$('#library-rail'),main:$('#main'),
     projectPanel:$('#project-panel'),shade:$('#mobile-shade'),
     quickFilters:$('.quick-filters'),categories:$('#category-nav'),
     listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),
     topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),operations:$('#operations-view'),
-    settingsLink:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
+    sidebarDestinations:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
     dialog:$('#project-dialog'),
     toast:$('#toast'),reset:$('#reset-filters'),empty:$('#empty'),
     emptyReset:$('#clear-filters'),emptyMessage:$('#empty-message'),
@@ -581,7 +608,7 @@ export function mountWorkbench(){
   const missing=Object.entries(nodes).filter(([,el])=>!el).map(([key])=>key);
   if(missing.length)throw Error('React 工作台缺少挂载节点：'+missing.join(', '));
   for(const key of ['quickFilters','categories','listControls','directoryTools','gallery',
-    'topbar','stage','parameterDock','settings','operations','settingsLink','dialog','toast']){
+    'topbar','stage','parameterDock','settings','operations','sidebarDestinations','dialog','toast']){
     nodes[key].replaceChildren();
   }
   const mount=document.createElement('div');

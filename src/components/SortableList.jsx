@@ -13,24 +13,59 @@ function useReducedMotion() {
     const subscribe = React.useCallback((notify) => { const m = matchMedia(query); m.addEventListener('change', notify); return () => m.removeEventListener('change', notify); }, []);
     return React.useSyncExternalStore(subscribe, () => matchMedia(query).matches, () => true);
 }
-function Row({ item, disabled, reduced }) {
+function MoveButton({ direction, label, disabled, atEdge, onMove }) {
+    const name = (direction === -1 ? '上移 ' : '下移 ') + label;
+    return <button type="button" className="ui-sortable-step" disabled={disabled} aria-disabled={atEdge || undefined} aria-label={name} title={name} onClick={() => { if (!disabled && !atEdge)
+        onMove(direction); }}>
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+   <path d={direction === -1 ? 'M5 15.5 12 9l7 6.5' : 'M5 8.5 12 15l7-6.5'}/>
+  </svg>
+ </button>;
+}
+function Row({ item, index, total, disabled, reduced, showMoveButtons, onMove }) {
     const sortable = useSortable({ id: item.id, disabled, ...(reduced ? { transition: null, animateLayoutChanges: () => false } : {}) });
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = sortable;
     return <li ref={setNodeRef} data-sortable-id={item.id} data-dragging={isDragging} className="ui-sortable-row" style={{ transform: CSS.Translate.toString(transform), transition: reduced ? 'none' : transition }}>
   <button ref={setActivatorNodeRef} type="button" className="ui-sortable-handle" {...attributes} {...listeners} disabled={disabled} aria-label={'移动 ' + item.label}><span aria-hidden="true">⠿</span></button>
   <div className="ui-sortable-content">{item.content ?? item.label}</div>
+  {showMoveButtons && <div className="ui-sortable-steps">
+   <MoveButton direction={-1} label={item.label} disabled={disabled} atEdge={index === 0} onMove={direction => onMove(item.id, direction)}/>
+   <MoveButton direction={1} label={item.label} disabled={disabled} atEdge={index === total - 1} onMove={direction => onMove(item.id, direction)}/>
+  </div>}
  </li>;
 }
-/** Controlled single-column ordering. dnd-kit owns pointer and keyboard sensors, collision and announcements. */
-export function SortableList({ items, onReorder, label, disabled = false }) {
+/** Controlled single-column ordering. dnd-kit owns drag sensors and collisions. */
+export function SortableList({ items, onReorder, label, disabled = false, showMoveButtons = false }) {
     const reduced = useReducedMotion();
+    const [directMove, setDirectMove] = React.useState(null);
     const ids = items.map(item => item.id);
     if (new Set(ids).size !== ids.length || ids.some(id => !id))
         throw Error('SortableList requires unique non-empty IDs');
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-    const finish = ({ active, over }) => { if (!disabled && over && active.id !== over.id && typeof active.id === 'string' && typeof over.id === 'string' && ids.includes(active.id) && ids.includes(over.id))
-        onReorder(reorderIds(ids, active.id, over.id)); };
-    return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={finish} accessibility={{ screenReaderInstructions: { draggable: '按空格开始移动，方向键调整顺序，再按空格确认，Escape 取消。' } }}>
-  <SortableContext items={ids} strategy={verticalListSortingStrategy}><ul className="ui-sortable-list" aria-label={label}>{items.map(item => <Row key={item.id} item={item} disabled={disabled} reduced={reduced}/>)}</ul></SortableContext>
+    const itemLabel = (id) => items.find(item => item.id === id)?.label ?? String(id);
+    const position = (id) => ids.findIndex(key => key === id) + 1;
+    const announcements = {
+        onDragStart: ({ active }) => `已拿起「${itemLabel(active.id)}」，第 ${position(active.id)} 项，共 ${ids.length} 项。`,
+        onDragOver: ({ active, over }) => over ? `「${itemLabel(active.id)}」移到第 ${position(over.id)} 项。` : '未找到放置位置。',
+        onDragEnd: ({ active, over }) => over && active.id !== over.id ? `「${itemLabel(active.id)}」的放置位置：第 ${position(over.id)} 项。` : '顺序未改变。',
+        onDragCancel: ({ active }) => `已取消移动「${itemLabel(active.id)}」，顺序未改变。`
+    };
+    const finish = ({ active, over }) => {
+        if (!disabled && over && active.id !== over.id && typeof active.id === 'string' && typeof over.id === 'string' && ids.includes(active.id) && ids.includes(over.id))
+            onReorder(reorderIds(ids, active.id, over.id));
+    };
+    const move = (id, direction) => {
+        const from = ids.indexOf(id), to = from + direction, target = ids[to];
+        if (disabled || from < 0 || target === undefined)
+            return;
+        setDirectMove({ id, to });
+        onReorder(reorderIds(ids, id, target));
+    };
+    const confirmed = directMove && items[directMove.to]?.id === directMove.id;
+    return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setDirectMove(null)} onDragEnd={finish} accessibility={{ announcements, screenReaderInstructions: { draggable: '按空格开始移动，用上下方向键调整顺序，再按空格确认，Escape 取消。' } }}>
+  <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+   <ul className="ui-sortable-list" aria-label={label}>{items.map((item, index) => <Row key={item.id} item={item} index={index} total={items.length} disabled={disabled} reduced={reduced} showMoveButtons={showMoveButtons} onMove={move}/>)}</ul>
+  </SortableContext>
+  {showMoveButtons && <span className="ui-sortable-status" role="status">{confirmed ? `已将「${itemLabel(directMove.id)}」移到第 ${directMove.to + 1} 项。` : ''}</span>}
  </DndContext>;
 }

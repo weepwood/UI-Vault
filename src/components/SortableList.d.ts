@@ -11,7 +11,9 @@ export interface SortableListProps {
     onReorder: (ids: string[]) => void;
     label: string;
     disabled?: boolean;
+    /** Also offer click/tap controls that do not require dragging. */
+    showMoveButtons?: boolean;
 }
 export declare function reorderIds(ids: readonly string[], active: string, over: string): string[];
-/** Controlled single-column ordering. dnd-kit owns pointer and keyboard sensors, collision and announcements. */
-export declare function SortableList({ items, onReorder, label, disabled }: SortableListProps): React.JSX.Element;
+/** Controlled single-column ordering. dnd-kit owns drag sensors and collisions. */
+export declare function SortableList({ items, onReorder, label, disabled, showMoveButtons }: SortableListProps): React.JSX.Element;

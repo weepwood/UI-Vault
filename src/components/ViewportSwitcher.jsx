@@ -82,8 +82,8 @@ export function ViewportSwitcher({
     if(event.key==='Escape'&&expanded){
       event.preventDefault();event.stopPropagation();close(true);return;
     }
-    if(event.key==='Tab'&&expanded){setExpanded(false);return;}
-    if(event.target.closest('input'))return;
+    // Tab / Shift+Tab 走原生顺序，离开整个控件时由 onBlur 收起。
+    if(event.target!==trigger.current&&!buttons.current.includes(event.target))return;
     if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
     event.preventDefault();
     if(!expanded){
@@ -92,7 +92,9 @@ export function ViewportSwitcher({
       return;
     }
     const index=buttons.current.indexOf(document.activeElement);
-    const next=event.key==='Home'?0:event.key==='End'?VIEWPORT_PRESETS.length-1:
+    const last=VIEWPORT_PRESETS.length-1;
+    const next=event.key==='Home'?0:event.key==='End'?last:
+      index<0?(event.key==='ArrowDown'?0:last):
       (index+(event.key==='ArrowDown'?1:-1)+VIEWPORT_PRESETS.length)%VIEWPORT_PRESETS.length;
     buttons.current[next]?.focus({preventScroll:true});
   }
@@ -101,7 +103,7 @@ export function ViewportSwitcher({
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setExpanded(false);}}>
     <button type="button" id="viewport-current" className="viewport-current"
       ref={trigger} aria-expanded={String(expanded)} aria-controls="viewport-options"
-      aria-haspopup="true" aria-label={'当前预览：'+current.name+'，点击选择设备'}
+      aria-label={'当前预览：'+current.name+'，点击选择设备'}
       title={current.name+(selectedWidth?' · '+selectedWidth+' px':' · 填满可用区域')}
       onClick={()=>setExpanded(state=>!state)}>
       <span id="viewport-current-icon" className="viewport-current-icon" aria-hidden="true">

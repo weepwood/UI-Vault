@@ -2888,7 +2888,7 @@ def verify_registry_browser(browser, origin):
             preview.get_by_label("预览宽度").select_option("280")
             preview.get_by_role("tab",name="活动记录").click()
             expect(preview.get_by_role("tab",name="活动记录")).to_have_attribute("aria-selected","true")
-            expect(preview.get_by_role("tabpanel")).to_have_text("最近更新、任务与变更")
+            expect(preview.get_by_role("tabpanel")).to_contain_text("最近更新、任务与变更")
             select.select_option("foundation-react-sortable-list")
             handle=preview.get_by_role("button",name="移动 起草方案")
             handle.focus()
@@ -2896,7 +2896,7 @@ def verify_registry_browser(browser, origin):
             expect(preview.locator("[data-sortable-id=draft]")).to_have_attribute("data-dragging","true")
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             handle.press("ArrowDown")
-            expect(preview.locator("[aria-live]").filter(has_text="over droppable area review")).to_have_count(1)
+            expect(preview.locator("[aria-live]").filter(has_text="「起草方案」移到第 2 项。")).to_have_count(1)
             handle.press("Space")
             expect(preview.locator("[data-sortable-id]").first).to_have_attribute("data-sortable-id","review")
             select.select_option("foundation-vue-primitives")
@@ -3075,9 +3075,14 @@ def verify_directory_visual_density(browser, origin):
                 return {directory:r('#project-panel').width,preview:r('#preview-stage').width,
                   title:parseFloat(style.fontSize),selected:style.color===accent,
                   row:row.clientHeight,copy:copy.getBoundingClientRect().height,
-                  document:document.documentElement.scrollWidth,alignment:Math.abs(r('.list-controls').height-r('.topbar').height)};
+                  document:document.documentElement.scrollWidth,
+                  headerHeight:r('.list-controls').height,
+                  expectedHeaderHeight:innerWidth<=480
+                    ?parseFloat(getComputedStyle($('.list-controls')).getPropertyValue('--workbench-toolbar-height'))
+                    :r('.topbar').height};
             }""")
-            assert geometry["document"]<=width+1 and geometry["alignment"]<=1
+            assert geometry["document"]<=width+1, (width, geometry)
+            assert abs(geometry["headerHeight"]-geometry["expectedHeaderHeight"])<=1, (width, geometry)
             assert geometry["selected"] and geometry["copy"]<=geometry["row"]
             assert geometry["title"]==(14 if density=="compact" else 13)
             if width==1920:
@@ -3089,7 +3094,7 @@ def verify_directory_visual_density(browser, origin):
 
 
 def verify_topbar_alignment(browser, origin):
-    """项目目录的底部分隔线必须与预览 Topbar 对齐，包括内容撑高后的响应式状态。"""
+    """并排时目录与 Topbar 对齐；堆叠抽屉不继承预览工具栏的高度。"""
     for width in (1440, 1024, 820, 590, 390):
         context = browser.new_context(
             viewport={"width": width, "height": 844},
@@ -3107,7 +3112,10 @@ def verify_topbar_alignment(browser, origin):
                 const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
                 const sameHeight = a.height > 0 && Math.abs(a.height - b.height) <= 1;
                 // 480px 以下目录抽屉上下堆叠，项目栏不与右侧主顶栏同起点。
-                if (innerWidth <= 480) return sameHeight;
+                if (innerWidth <= 480) {
+                    const compactHeight = parseFloat(getComputedStyle(left).getPropertyValue('--workbench-toolbar-height'));
+                    return compactHeight > 0 && Math.abs(a.height - compactHeight) <= 1;
+                }
                 return sameHeight && Math.abs(a.top - b.top) <= 1 &&
                     Math.abs(a.bottom - b.bottom) <= 1;
             }"""
@@ -3116,9 +3124,21 @@ def verify_topbar_alignment(browser, origin):
             page.wait_for_function(aligned, timeout=5000)
             page.locator(".topbar").evaluate("(el) => el.style.removeProperty('min-height')")
             page.wait_for_function(aligned, timeout=5000)
+            if width<=480:
+                page.locator("#menu-toggle").click()
+                page.wait_for_function("""() => {
+                    const sidebar=document.querySelector('#library-rail .sidebar');
+                    const last=sidebar.querySelector('#category-nav .nav-button:last-child');
+                    const footer=sidebar.querySelector('.sidebar-footer');
+                    sidebar.scrollTop=sidebar.scrollHeight;
+                    const rect=last.getBoundingClientRect(), f=footer.getBoundingClientRect();
+                    const target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+                    return rect.bottom<=f.top+1 && last.contains(target) &&
+                        Array.from(footer.querySelectorAll('.sidebar-destination')).every(el=>el.getBoundingClientRect().height>=44);
+                }""",timeout=5000)
         finally:
             context.close()
-    print("目录与 Topbar 对齐回归通过：五组视口、动态撑高与恢复。")
+    print("目录标题回归通过：并排对齐，堆叠模式不随预览工具栏变高。")
 
 
 def verify_search_experience(browser, origin):

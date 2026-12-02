@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>表格批量选择 · UI Vault</title>
+<style>
+:root{color-scheme:light;--paper:#f3f3ed;--panel:#fffef9;--ink:#1d2621;--muted:#4e5d53;--line:#d5ded3;--accent:#265c48;--soft:#e9f2eb;--alert:#92381e;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}
+main{width:min(100% - 36px,770px);margin:0 auto;padding:30px 0 34px}
+header{margin-bottom:20px}.series{font:600 11px/1.4 ui-monospace,monospace;color:var(--accent);letter-spacing:.12em}
+h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-.035em;line-height:1.2}h2{font-size:18px;line-height:1.3}
+.intro,.source,.muted{color:var(--muted);font-size:13px}.source{padding-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:white;background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:#214a3b}
+button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
+.table-wrap{overflow-x:auto}.table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:620;background:#f8faf6}
+th:first-child,td:first-child{padding-inline:14px;width:45px}tbody tr:has(input:checked){background:var(--soft)}
+input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}
+.modebar{display:flex;align-items:center;min-height:58px;padding:9px 13px;background:var(--soft);border-bottom:1px solid var(--line)}
+.modebar .toolbar{width:100%}.modebar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.modebar strong{font-size:14px}
+.details{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px}.details p{flex:1 1 165px}
+.pager{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+</style>
+</head><body>
+<main>
+<header><p class="series">02 / BULK WORKFLOW</p><h1>表格批量选择</h1><p class="intro">素材审核队列 · 全选只作用于当前页。批量归档可以撤销，不删除任何条目。</p></header>
+<section class="card" aria-label="示例素材审核表">
+<div class="modebar"><div class="toolbar" id="filters"><label for="filter">筛选状态 <select id="filter"><option value="all">全部状态</option><option>待复核</option><option>已复核</option></select></label></div>
+<div class="toolbar" id="selected" hidden><strong id="count"></strong><button type="button" class="action primary" id="archive">归档所选</button><button type="button" class="action" id="clear">取消选择</button></div></div>
+<div class="table-wrap" role="region" aria-label="素材审核数据"><table aria-label="素材审核队列">
+<thead><tr><th scope="col"><input type="checkbox" id="all" aria-label="选择本页全部条目"></th><th scope="col">名称</th><th scope="col">类型</th><th scope="col">状态</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="details"><p class="status" role="status" id="note" tabindex="-1"></p><button class="action" type="button" id="undo" hidden>撤销归档</button><div class="pager"><button class="action" type="button" id="prev">上一页</button><span id="page"></span><button class="action" type="button" id="next">下一页</button></div></div>
+</section><p class="source">案例参考：IBM Carbon Design System · Data table。原创演示，未引入 Carbon 组件。</p>
+</main>
+<script>
+const $=selector=>document.querySelector(selector);
+const data=[
+ ['A01','月度用量卡片','组件','待复核'],['A02','项目页眉','布局','已复核'],['A03','筛选快捷操作','交互','待复核'],['A04','离线提示条','组件','待复核'],
+ ['A05','对照检查表','布局','已复核'],['A06','发布范围选择器','交互','待复核'],['A07','便捷搜索栏','组件','已复核']
+];
+const size=4,selected=new Set(),archived=new Set();
+const all=$('#all'),rows=$('#rows'),filter=$('#filter'),note=$('#note'),undo=$('#undo'),prev=$('#prev'),next=$('#next');
+let page=0,visible=[],mostRecent=[];
+function updateSelection(announce=false){
+ const count=selected.size;
+ $('#filters').hidden=!!count;$('#selected').hidden=!count;
+ $('#count').textContent='本页已选 '+count+' 项';
+ if(announce)note.textContent=count?'本页已选 '+count+' 项。':'本页未选择条目。';
+ all.checked=visible.length>0&&count===visible.length;
+ all.indeterminate=count>0&&count<visible.length;
+ for(const checkbox of rows.querySelectorAll('input'))checkbox.checked=selected.has(checkbox.value);
+}
+function render(message=''){
+ const filtered=data.filter(([id,,,state])=>!archived.has(id)&&(filter.value==='all'||state===filter.value));
+ const pages=Math.max(1,Math.ceil(filtered.length/size));
+ page=Math.max(0,Math.min(page,pages-1));visible=filtered.slice(page*size,(page+1)*size);
+ rows.replaceChildren();
+ for(const [id,name,kind,state] of visible){
+  const row=document.createElement('tr');
+  const select=row.insertCell(),checkbox=document.createElement('input');
+  checkbox.type='checkbox';checkbox.value=id;checkbox.setAttribute('aria-label','选择 '+name);
+  checkbox.addEventListener('change',()=>{if(checkbox.checked)selected.add(id);else selected.delete(id);updateSelection(true);});
+  select.append(checkbox);
+  for(const value of [name,kind,state])row.insertCell().textContent=value;
+  rows.append(row);
+ }
+ if(!visible.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent='当前没有可处理的素材。';}
+ all.disabled=!visible.length;prev.disabled=page===0;next.disabled=page+1===pages;
+ $('#page').textContent=(page+1)+' / '+pages;
+ note.textContent=message||'共 '+filtered.length+' 项，可选择本页条目。';
+ undo.hidden=!mostRecent.length;updateSelection();
+}
+all.addEventListener('change',()=>{
+ selected.clear();if(all.checked)for(const [id] of visible)selected.add(id);updateSelection(true);
+});
+$('#clear').addEventListener('click',()=>{selected.clear();updateSelection();note.textContent='已取消选择。';all.focus();});
+filter.addEventListener('change',()=>{selected.clear();page=0;render();});
+function movePage(delta){
+ const hadSelection=!!selected.size;selected.clear();page+=delta;
+ render(hadSelection?'已切换页面并清除上一页选择。':'已切换页面。');(all.disabled?note:all).focus();
+}
+prev.addEventListener('click',()=>movePage(-1));next.addEventListener('click',()=>movePage(1));
+$('#archive').addEventListener('click',()=>{
+ mostRecent=[...selected];for(const id of mostRecent)archived.add(id);
+ selected.clear();render('已归档 '+mostRecent.length+' 项。可撤销本次操作。');undo.focus();
+});
+undo.addEventListener('click',()=>{
+ const count=mostRecent.length;for(const id of mostRecent)archived.delete(id);
+ mostRecent=[];selected.clear();render('已恢复 '+count+' 项。');note.focus();
+});
+render();
+</script>
+</body></html>

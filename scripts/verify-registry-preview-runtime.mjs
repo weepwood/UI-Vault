@@ -101,9 +101,9 @@ try{
   const handle=page.getByRole('button',{name:'移动 起草方案'});
   await handle.focus();await handle.press('Space');await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');
   await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));
-  await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'over droppable area review'})).toHaveCount(1);await handle.press('Space');
+  await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'「起草方案」移到第 2 项。'})).toHaveCount(1);await handle.press('Space');
   await expect.poll(order).toEqual(['review','draft','test','ship']);
-  await handle.focus();await handle.press('Space');await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'over droppable area test'})).toHaveCount(1);await handle.press('Escape');
+  await handle.focus();await handle.press('Space');await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'「起草方案」移到第 3 项。'})).toHaveCount(1);await handle.press('Escape');
   await expect.poll(order).toEqual(['review','draft','test','ship']);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.getByRole('button',{name:'重置状态'}).click();
@@ -115,7 +115,7 @@ try{
   await expect(page.locator('[data-sortable-id=draft]')).toHaveAttribute('data-dragging','true');
   await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:12});
   await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));
-  await expect(page.locator('[aria-live]').filter({hasText:'over droppable area test'})).toHaveCount(1);
+  await expect(page.locator('[aria-live]').filter({hasText:'「起草方案」移到第 3 项。'})).toHaveCount(1);
   await page.mouse.up();
   await expect.poll(order).toEqual(['review','test','draft','ship']);
   await expect.poll(()=>page.locator('[data-sortable-id]').evaluateAll(rows=>rows.every((e,i)=>e.dataset.dragging==='false'&&e.getAnimations().length===0&&(!i||e.getBoundingClientRect().top>=rows[i-1].getBoundingClientRect().bottom)))).toBe(true);

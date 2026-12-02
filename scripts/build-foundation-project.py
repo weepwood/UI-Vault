@@ -3,6 +3,7 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "subprojects" / "ui-foundation-kit"
-TARGET = ROOT / "dist" / "downloads" / "ui-foundation-kit-project.zip"
+# The top-level build may supply an isolated path; normal verification reads dist.
+STAGED_DIST = os.environ.get("UI_VAULT_BUILD_DIST") if sys.argv[1:] == ["--build"] else None
+DIST = Path(STAGED_DIST) if STAGED_DIST else ROOT / "dist"
+TARGET = DIST / "downloads" / "ui-foundation-kit-project.zip"
 FILES = (
     "AGENTS.md", "INTEGRATION.md", "LICENSE", "README.md", "STACK.md", "THIRD_PARTY.md", "package.json",
     "adapters/gpui/README.md",

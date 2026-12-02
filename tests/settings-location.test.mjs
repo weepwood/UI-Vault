@@ -5,7 +5,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('设置在工作台右侧两栏原位展示，左侧导航保留',()=>{
   const html=read('index.html');
-  const footer=html.indexOf('<div class="sidebar-footer">');
+  const footer=html.indexOf('<nav class="sidebar-footer"');
   const link=html.indexOf('id="settings-open"');
   const appEnd=html.indexOf('</div>\n<dialog id="project-dialog"');
   const settings=html.indexOf('id="settings-view"');
@@ -62,4 +62,19 @@ test('项目 emoji 继续无边框无底色',()=>{
   const def=css.slice(css.lastIndexOf('.project-panel .project-row-icon.project-row-emoji'));
   assert.match(def,/border:0/);
   assert.match(def,/background:transparent/);
+});
+
+test('项目状态和设置是同级链接，路由选中与悬停视觉分离',()=>{
+ const html=read('index.html');
+ const workbench=read('src/react-workbench.jsx');
+ const css=read('assets/styles.css');
+ const nav=html.slice(html.indexOf('<nav class="sidebar-footer"'),html.indexOf('</nav>',html.indexOf('<nav class="sidebar-footer"')));
+ assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['operations-open','operations'],['settings-open','settings']]);
+ assert.match(workbench,/id="operations-open" className="sidebar-destination sidebar-operations"/);
+ assert.match(workbench,/aria-current={operationsActive\?'page':undefined}/);
+ assert.match(workbench,/aria-current={settingsActive\?'page':undefined}/);
+ assert.match(css,/sidebar-destination:not\(\[aria-current="page"\]\):hover \{ background:var\(--hover\)/);
+ assert.match(css,/sidebar-destination\[aria-current="page"\] \{ background:var\(--accent-soft\)/);
+ assert.match(css,/sidebar-destination\[aria-current="page"\]::before/);
+ assert.match(css,/sidebar-destination:focus-visible/);
 });

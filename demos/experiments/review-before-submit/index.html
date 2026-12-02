@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提交前复核 · UI Vault</title>
+<style>
+:root{color-scheme:light;--paper:#f3f3ed;--panel:#fffef9;--ink:#1d2621;--muted:#4e5d53;--line:#d5ded3;--accent:#265c48;--soft:#e9f2eb;--alert:#92381e;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}
+main{width:min(100% - 36px,770px);margin:0 auto;padding:30px 0 34px}
+header{margin-bottom:20px}.series{font:600 11px/1.4 ui-monospace,monospace;color:var(--accent);letter-spacing:.12em}
+h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-.035em;line-height:1.2}h2{font-size:18px;line-height:1.3}
+.intro,.source,.muted{color:var(--muted);font-size:13px}.source{padding-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:white;background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:#214a3b}
+button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
+.review{padding:6px 18px}.rows{margin:0}.rows>div{display:grid;grid-template-columns:minmax(82px,.7fr) minmax(0,2fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--muted);font-size:13px}dd{margin:0;overflow-wrap:anywhere;font-weight:620}dd.edit-action{font-weight:400}
+.editor{padding:14px;margin:12px 0;background:var(--soft);border-radius:8px}.editor h2{margin-bottom:9px}.editor label{display:block;font-size:13px;margin-bottom:4px}
+.editor input,.editor select{max-width:100%;width:100%;margin-bottom:8px}.editor .error{margin:0 0 8px}
+.bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:14px 0}.bottom p{flex:1 1 190px}
+@media(max-width:440px){.rows>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}.rows dt{grid-column:1/-1}}
+</style>
+</head><body>
+<main>
+<header><p class="series">01 / FORM REVIEW</p><h1>提交前复核</h1><p class="intro">素材入库 · 只改有问题的一项，确认后回到原位。本例不会提交真实数据。</p></header>
+<section class="card review" aria-label="素材复核">
+<dl class="rows">
+<div><dt>素材名称</dt><dd data-value="name"></dd><dd class="edit-action"><button class="action edit" type="button" data-key="name" aria-label="修改素材名称">修改</button></dd></div>
+<div><dt>所属合集</dt><dd data-value="collection"></dd><dd class="edit-action"><button class="action edit" type="button" data-key="collection" aria-label="修改所属合集">修改</button></dd></div>
+<div><dt>发布范围</dt><dd data-value="scope"></dd><dd class="edit-action"><button class="action edit" type="button" data-key="scope" aria-label="修改发布范围">修改</button></dd></div>
+</dl>
+<section class="editor" id="editor" aria-labelledby="edit-title" hidden>
+<h2 id="edit-title">修改字段</h2>
+<label id="text-label" for="text-value">值</label><input id="text-value" type="text" maxlength="100" aria-describedby="edit-error">
+<label id="scope-label" for="scope-value" hidden>发布范围</label><select id="scope-value" hidden><option>仅自己</option><option>团队可见</option></select>
+<p id="edit-error" class="error" role="alert"></p>
+<div class="toolbar"><button class="action primary" type="button" id="save">保存修改</button><button class="action" type="button" id="cancel">取消</button></div>
+</section>
+<div class="bottom"><p class="status" role="status" id="status">请核对信息后再确认入库。</p><button class="action primary" type="button" id="confirm">确认入库</button><button class="action" type="button" id="reset" hidden>重新演示</button></div>
+</section>
+<p class="source">案例参考：GOV.UK Design System · Check answers。原创演示，未使用其标识或源码。</p>
+</main>
+<script>
+const $=selector=>document.querySelector(selector);
+const original={name:'月度用量卡片',collection:'分析工作台',scope:'仅自己'};
+const labels={name:'素材名称',collection:'所属合集',scope:'发布范围'};
+let values={...original},editing=null,trigger=null;
+const editButtons=[...document.querySelectorAll('.edit')],editor=$('#editor'),input=$('#text-value'),choice=$('#scope-value'),error=$('#edit-error'),status=$('#status'),confirm=$('#confirm'),reset=$('#reset');
+function render(){for(const [key,value] of Object.entries(values))$(`[data-value="${key}"]`).textContent=value;}
+function leave(){
+ editor.hidden=true;confirm.disabled=false;for(const button of editButtons)button.disabled=false;
+ input.removeAttribute('aria-invalid');error.textContent='';
+ const target=trigger;editing=null;trigger=null;target?.focus();
+}
+for(const button of editButtons)button.addEventListener('click',()=>{
+ trigger=button;editing=button.dataset.key;const scope=editing==='scope';
+ $('#edit-title').textContent='修改'+labels[editing];
+ $('#text-label').textContent=labels[editing];$('#text-label').hidden=input.hidden=scope;
+ $('#scope-label').hidden=choice.hidden=!scope;
+ input.value=scope?'':values[editing];choice.value=values.scope;
+ error.textContent='';input.removeAttribute('aria-invalid');
+ editor.hidden=false;confirm.disabled=true;for(const item of editButtons)item.disabled=true;(scope?choice:input).focus();
+});
+function save(){
+ if(!editing)return;
+ const value=editing==='scope'?choice.value:input.value.trim();
+ if(!value){error.textContent='请填写'+labels[editing]+'。';input.setAttribute('aria-invalid','true');input.focus();return;}
+ values[editing]=value;status.textContent='已更新'+labels[editing]+'，请再次核对。';
+ render();leave();
+}
+$('#save').addEventListener('click',save);
+$('#cancel').addEventListener('click',leave);
+input.addEventListener('input',()=>{error.textContent='';input.removeAttribute('aria-invalid');});
+editor.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){event.preventDefault();leave();}
+ if(event.key==='Enter'&&event.target===input){event.preventDefault();save();}
+});
+confirm.addEventListener('click',()=>{
+ confirm.hidden=true;reset.hidden=false;for(const button of editButtons)button.hidden=true;
+ status.textContent='已确认入库（演示）。没有发送任何资料。';reset.focus();
+});
+reset.addEventListener('click',()=>{
+ values={...original};render();reset.hidden=true;confirm.hidden=false;
+ for(const button of editButtons)button.hidden=false;
+ status.textContent='请核对信息后再确认入库。';editButtons[0].focus();
+});
+render();
+</script>
+</body></html>
