@@ -242,6 +242,8 @@ UI Vault 是用来**查找、查看、复制、复用 UI 资产**的个人工作
 ## 项目状态管理视图
 
 - 状态表格是独立视图 `?view=operations`，与三栏预览分离；默认资源预览和设置的视觉基线不应因状态页面而变化。
+- 左下角的「项目状态」与「设置」是同级导航链接，各占一行，均不嵌入对方视图。只有当前路由使用 `aria-current="page"`、强调底色和短竖线；非当前项悬停只提供中性底色，键盘焦点用独立描边。窄屏保留 44 px 触控高度，折叠时保留可访问名称和图标。
+- 导航分组与焦点、选中态的区分参考 [Apple HIG：Focus and selection](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection/)；当前页语义参考 [WAI-ARIA：aria-current](https://www.w3.org/TR/wai-aria/#aria-current)。沿用本站设计令牌，不引入新依赖。
 - 同一来源项目只显示一行项目状态，展开后查看每个资产的具体响应；使用搜索和三维状态筛选，不添加没有意义的评分与进度环。
 - 分离代码检查、真实部署记录、HTTP 可达性与 iframe 可交互验收，所有未知状态明确标注，不能把 load/HTTP 200 当作成功。
 - 移动端使用现有导航遮罩与焦点恢复，管理页自身滚动，预览 iframe 保持挂载状态。

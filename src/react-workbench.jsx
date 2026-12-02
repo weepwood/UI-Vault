@@ -546,15 +546,15 @@ function WorkbenchPortals({nodes}){
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
       visible={settingsActive}/>,nodes.settings)}
     {createPortal(<>
-      <a id="operations-open" className="sidebar-settings sidebar-operations" href="./?view=operations"
-        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':'false'}
+      <a id="operations-open" className="sidebar-destination sidebar-operations" href="./?view=operations"
+        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':undefined}
         onClick={event=>{event.preventDefault();menu(false);openView('operations');setDialogOpen(false);
           requestAnimationFrame(()=>document.getElementById('operations-title')?.focus({preventScroll:true}));}}>
         <UIIcon name="chart-no-axes-column"/><span>项目状态</span>
       </a>
-      <a id="settings-open" className="sidebar-settings" href="./?view=settings"
+      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings"
       aria-label="打开工作台设置" title="设置"
-      aria-current={settingsActive?'page':'false'}
+      aria-current={settingsActive?'page':undefined}
       onClick={event=>{
         event.preventDefault();
         menu(false);
@@ -563,7 +563,7 @@ function WorkbenchPortals({nodes}){
         requestAnimationFrame(()=>document.getElementById('settings-title')?.focus({preventScroll:true}));
       }}>
       <UIIcon name="settings"/><span>设置</span>
-    </a></>,nodes.settingsLink)}
+    </a></>,nodes.sidebarDestinations)}
     {createPortal(notice,nodes.toast)}
     <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
@@ -585,7 +585,7 @@ export function mountWorkbench(){
     quickFilters:$('.quick-filters'),categories:$('#category-nav'),
     listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),
     topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),operations:$('#operations-view'),
-    settingsLink:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
+    sidebarDestinations:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
     dialog:$('#project-dialog'),
     toast:$('#toast'),reset:$('#reset-filters'),empty:$('#empty'),
     emptyReset:$('#clear-filters'),emptyMessage:$('#empty-message'),
@@ -594,7 +594,7 @@ export function mountWorkbench(){
   const missing=Object.entries(nodes).filter(([,el])=>!el).map(([key])=>key);
   if(missing.length)throw Error('React 工作台缺少挂载节点：'+missing.join(', '));
   for(const key of ['quickFilters','categories','listControls','directoryTools','gallery',
-    'topbar','stage','parameterDock','settings','operations','settingsLink','dialog','toast']){
+    'topbar','stage','parameterDock','settings','operations','sidebarDestinations','dialog','toast']){
     nodes[key].replaceChildren();
   }
   const mount=document.createElement('div');
