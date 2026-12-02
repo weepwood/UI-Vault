@@ -1017,6 +1017,81 @@ def verify_rare_interactions(browser, origin):
 
 
 
+def verify_directory_filter_motion(browser, origin):
+    """Preserve filter placement, anchors and keyboard semantics through reversals."""
+    for touch, width, duration in ((False,1440,240),(True,390,360)):
+        context=browser.new_context(viewport={"width":width,"height":844},
+                                    is_mobile=touch,has_touch=touch,reduced_motion="no-preference")
+        page=context.new_page()
+        try:
+            page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+            if touch:
+                page.locator("#menu-toggle").tap()
+            button=page.locator(".directory-filter-toggle")
+            button.wait_for(state="visible")
+            if touch:
+                page.wait_for_function("""() => document.querySelector('#library-rail').getAnimations().length===0""")
+            panel=page.locator("#directory-facets")
+            surface=page.locator(".directory-facet-surface")
+            button.tap() if touch else button.click()
+            sample=button.evaluate("""async (trigger,{touch,duration})=>{
+              const form=document.querySelector('#directory-facets');
+              const plate=document.querySelector('.directory-facet-surface');
+              const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
+              const next=()=>new Promise(requestAnimationFrame);
+              const pause=async time=>{
+                const a=plate.getAnimations()[0];
+                if(!a)throw Error('Filter surface did not animate');
+                a.pause();await a.ready;a.currentTime=time;return a;
+              };
+              const click=()=>trigger.dispatchEvent(new PointerEvent('click',{
+                bubbles:true,detail:1,pointerType:touch?'touch':'mouse'
+              }));
+              const enter=await pause(0);
+              const start=box(trigger),first=box(plate),formRest=box(form);
+              enter.currentTime=duration*.24;
+              const mid=box(plate),stable=box(form),alpha=getComputedStyle(form).opacity;
+              click();await next();
+              const leave=await pause(0);
+              const reverse=box(plate),outgoing=box(form),disabled=form.hidden&&form.inert;
+              leave.currentTime=duration*.25;
+              const beforeReopen=box(plate);
+              click();await next();
+              const reopened=await pause(0);
+              const reentry=box(plate);
+              reopened.currentTime=duration;
+              const last=box(plate);
+              reopened.finish();await next();await next();
+              return {start,first,formRest,mid,stable,alpha,reverse,outgoing,disabled,beforeReopen,reentry,last,
+                duration:enter.effect.getTiming().duration, settled:plate.hidden};
+            }""",{"touch":touch,"duration":duration})
+            assert sample["duration"]==duration and sample["disabled"] and sample["settled"], sample
+            assert sample["alpha"]=="0", sample
+            for a,b in (("start","first"),("formRest","stable"),("formRest","outgoing"),
+                        ("mid","reverse"),("beforeReopen","reentry"),("last","formRest")):
+                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+            source=page.locator("#source-filter")
+            source.select_option("local")
+            source.focus()
+            source.press("Escape")
+            assert button.get_attribute("aria-expanded")=="false"
+            assert button.evaluate("el => el===document.activeElement")
+            assert surface.evaluate("el => el.getAnimations()[0].effect.getTiming().duration")==180
+            page.emulate_media(reduced_motion="reduce")
+            surface.wait_for(state="hidden")
+            panel.wait_for(state="hidden")
+            button.click()
+            panel.wait_for(state="visible")
+            assert surface.get_attribute("hidden") is not None
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            button.click()
+            panel.wait_for(state="hidden")
+            assert surface.get_attribute("hidden") is not None
+        finally:
+            context.close()
+
+
 def verify_directory_facets(browser, origin):
     """目录标题不拥挤、组合筛选可操作，分面切换不影响全局搜索入口。"""
     for width in (1440, 820, 390):
@@ -4217,6 +4292,7 @@ def main():
                     verify_directory_visual_density,
                     verify_topbar_alignment,
                     verify_directory_facets,
+                    verify_directory_filter_motion,
                     verify_directory_workspace,
                     verify_large_directory_groups,
                     verify_synthetic_grouped_directory,
