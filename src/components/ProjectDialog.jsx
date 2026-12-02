@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {projectInfoMarkup} from '../../assets/core/workbench.js';
 import {resolveAsset} from '../../assets/core/render.js';
@@ -33,6 +33,81 @@ function lockDialogHeight(root){
   if(height<=0)return;
   root.style.height=Math.ceil(height)+'px';
   root.dataset.stableHeight='true';
+}
+
+const TAB_MOTION_DURATION={pointer:280,touch:420,keyboard:200};
+const TAB_MOTION_EASE='cubic-bezier(.32,.72,0,1)';
+const TAB_MOTION_QUERY='(prefers-reduced-motion: reduce)';
+function canMoveTabIndicator(){
+  return !matchMedia(TAB_MOTION_QUERY).matches&&!matchMedia('(forced-colors: active)').matches&&
+    document.documentElement.dataset.motion!=='reduced';
+}
+
+function useDialogTabIndicator(tab,open,assetId){
+  const tabList=useRef(null),indicator=useRef(null),pending=useRef(null),active=useRef(null);
+
+  useLayoutEffect(()=>{
+    const list=tabList.current,marker=indicator.current;
+    const request=pending.current;
+    pending.current=null;
+    active.current?.cancel();
+    active.current=null;
+    if(!list||!marker)return;
+    delete list.dataset.indicatorMoving;
+    if(!open||!request||request.tab!==tab||request.assetId!==assetId||
+      typeof marker.animate!=='function'||!canMoveTabIndicator())return;
+    const target=list.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect();
+    if(!target?.width)return;
+    const origin=marker.getBoundingClientRect();
+    const from=request.rect;
+    // 静止时保留原按钮边框；移动时只画一条线。交接前后使用同一组边框坐标。
+    const transform=box=>`translate(${box.left-origin.left}px,${box.bottom-origin.bottom}px) scaleX(${box.width})`;
+    const animation=marker.animate([
+      {transform:transform(from)},
+      {transform:transform(target)}
+    ],{duration:TAB_MOTION_DURATION[request.input],easing:TAB_MOTION_EASE,fill:'both'});
+    active.current=animation;
+    list.dataset.indicatorMoving='true';
+    animation.onfinish=()=>{
+      if(active.current!==animation)return;
+      delete list.dataset.indicatorMoving;
+      active.current=null;
+      animation.cancel();
+    };
+  },[tab,open,assetId]);
+
+  useEffect(()=>{
+    if(!open)return;
+    const list=tabList.current;
+    if(!list)return;
+    const settle=()=>{
+      pending.current=null;
+      active.current?.cancel();
+      active.current=null;
+      delete list.dataset.indicatorMoving;
+    };
+    const media=[matchMedia(TAB_MOTION_QUERY),matchMedia('(forced-colors: active)')];
+    const onPreferenceChange=()=>{if(!canMoveTabIndicator())settle();};
+    const observer=new MutationObserver(onPreferenceChange);
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+    for(const query of media)query.addEventListener?.('change',onPreferenceChange);
+    window.addEventListener('resize',settle);
+    return ()=>{
+      settle();
+      observer.disconnect();
+      for(const query of media)query.removeEventListener?.('change',onPreferenceChange);
+      window.removeEventListener('resize',settle);
+    };
+  },[open]);
+
+  function prepare(next,input){
+    const list=tabList.current;
+    if(!list||next===tab||!canMoveTabIndicator())return;
+    const visibleIndicator=active.current?indicator.current:list.querySelector('[role="tab"][aria-selected="true"]');
+    const rect=visibleIndicator?.getBoundingClientRect();
+    if(rect?.width)pending.current={tab:next,assetId,input,rect};
+  }
+  return {tabList,indicator,prepare};
 }
 
 function PageInfoPanel({info,asset}){
@@ -76,6 +151,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   const [loadedSource,setSource]=useState({id:null,path:null,text:'',status:'',ready:false});
   const [pageInfo,setPageInfo]=useState({id:null,info:null});
   const assetId=asset?.id,assetSource=asset?.source,assetPreview=asset?.preview;
+  const tabIndicator=useDialogTabIndicator(tab,open,assetId);
   const files=getSourceFiles(asset);
   const selectedFile=files.find(file=>file.path===filePath)||files[0];
   // 源码面板的显示状态按“资产 + 文件”派生：已取回的同一文件一直复用（来回切换标签不闪加载态、
@@ -93,6 +169,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     :sourcePlaceholder;
   const savedFocus=useRef(null);
   const sourceTab=useRef(null);
+  const lastTabPointer=useRef('pointer');
   // 切换资产必须同步丢弃上一次的标签页、源码与页面信息：若改成渲染期派生，
   // 再次打开同一资产时会命中旧内容而不再重新请求源码（现有测试也锁定了这个 effect 形态）。
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -185,13 +262,21 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     if(copy){onCopySource(copy.dataset.copy);return;}
     if(event.target.closest('[data-copy-link]'))onCopyLink();
   }
+  function activateTab(next,input){
+    tabIndicator.prepare(next,input);
+    setTab(next);
+  }
+  function clickTab(event){
+    const {pointerType,detail}=event.nativeEvent;
+    activateTab(event.currentTarget.dataset.infoTab,detail===0?'keyboard':pointerType==='touch'?'touch':pointerType?'pointer':lastTabPointer.current);
+  }
   function tabKeys(event){
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
     const tabs=asset?.designGuidePath?['overview','source','page-info','design-guide']:['overview','source','page-info'];
     const index=tabs.indexOf(tab);
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
-    setTab(next);
+    activateTab(next,'keyboard');
     document.getElementById('tab-'+next)?.focus();
   }
   const registryAvailable=['ui-foundation-kit','workbench-components'].includes(asset?.id);
@@ -222,27 +307,29 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       <button type="button" id="dialog-close" className="dialog-close" aria-label="关闭项目说明"
         onClick={()=>onOpenChange(false)}><Icon name="x"/></button>
     </header>
-    <div className="dialog-tabs" role="tablist" aria-label="项目资料类型" onKeyDown={tabKeys}>
+    <div className="dialog-tabs" ref={tabIndicator.tabList} role="tablist" aria-label="项目资料类型" onKeyDown={tabKeys}
+      onPointerDownCapture={event=>{lastTabPointer.current=event.pointerType==='touch'?'touch':'pointer';}}>
       <button id="tab-overview" type="button" role="tab" data-info-tab="overview"
         aria-selected={String(tab==='overview')} aria-controls="dialog-overview"
-        tabIndex={tab==='overview'?0:-1} onClick={()=>setTab('overview')}>
+        tabIndex={tab==='overview'?0:-1} onClick={clickTab}>
         <Icon name="book-open"/><span>项目说明</span>
       </button>
       <button id="tab-source" type="button" role="tab" data-info-tab="source"
         aria-selected={String(tab==='source')} aria-controls="dialog-source"
-        tabIndex={tab==='source'?0:-1} ref={sourceTab} onClick={()=>setTab('source')}>
+        tabIndex={tab==='source'?0:-1} ref={sourceTab} onClick={clickTab}>
         <Icon name="code-xml"/><span>源代码</span>
       </button>
       <button id="tab-page-info" type="button" role="tab" data-info-tab="page-info"
         aria-selected={String(tab==='page-info')} aria-controls="dialog-page-info"
-        tabIndex={tab==='page-info'?0:-1} onClick={()=>setTab('page-info')}>
+        tabIndex={tab==='page-info'?0:-1} onClick={clickTab}>
         <Icon name="info"/><span>页面信息</span>
       </button>
       {asset?.designGuidePath&&<button id="tab-design-guide" type="button" role="tab" data-info-tab="design-guide"
         aria-selected={String(tab==='design-guide')} aria-controls="dialog-design-guide"
-        tabIndex={tab==='design-guide'?0:-1} onClick={()=>setTab('design-guide')}>
+        tabIndex={tab==='design-guide'?0:-1} onClick={clickTab}>
         <Icon name="file-text"/><span>Design.md</span>
       </button>}
+      <span className="dialog-tab-indicator" ref={tabIndicator.indicator} aria-hidden="true"/>
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel"
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>

@@ -15,9 +15,13 @@
 .dialog-kind{font-size:11px;color:var(--accent);font-weight:600}
 .dialog-heading h2{margin:4px 0 0;font-size:20px;letter-spacing:-.035em;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dialog-close{width:31px;height:31px}
-.dialog-tabs{display:flex;align-items:center;gap:4px;padding:0 22px;border-bottom:1px solid var(--line);flex:none}
-.dialog-tabs button{display:inline-flex;gap:7px;align-items:center;justify-content:center;color:var(--muted);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 14px;margin:0 0 -1px;font-size:12px;transition:color var(--motion-fast,120ms) ease,border-color var(--motion-base,160ms) var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+.dialog-tabs{position:relative;display:flex;align-items:center;gap:4px;padding:0 22px;border-bottom:1px solid var(--line);flex:none}
+.dialog-tabs button{display:inline-flex;gap:7px;align-items:center;justify-content:center;color:var(--muted);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 14px;margin:0 0 -1px;font-size:12px;transition:color var(--motion-fast,120ms) ease}
 .dialog-tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
+/* 保留按钮的 2px 静止边框与点击范围；过渡期间由一条不可交互的指示线接管。 */
+.dialog-tab-indicator{position:absolute;left:0;top:0;width:1px;height:2px;transform-origin:left center;background:var(--accent);pointer-events:none;visibility:hidden;z-index:1}
+.dialog-tabs[data-indicator-moving] .dialog-tab-indicator{visibility:visible}
+.dialog-tabs[data-indicator-moving] button[aria-selected="true"]{border-bottom-color:transparent}
 .dialog-tabs button:hover{color:var(--ink)}
 .dialog-tabs .ui-icon{width:15px;height:15px}
 .dialog-pane{min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 22px 25px}

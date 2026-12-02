@@ -294,6 +294,116 @@ def verify_viewport_menu_motion(browser, origin):
         context.close()
 
 
+def verify_dialog_tab_motion(browser, origin):
+    """Exercise shared underline geometry, interruption, input paths and immediate fallbacks."""
+    for touch, theme in ((False, "light"), (True, "dark")):
+        context = browser.new_context(
+            viewport={"width":390,"height":844} if touch else {"width":1440,"height":900},
+            has_touch=touch, is_mobile=touch, color_scheme=theme, reduced_motion="no-preference",
+        )
+        try:
+            page = context.new_page()
+            errors = track_page_errors(page)
+            page.goto(origin+"?asset=editor-shell", wait_until="domcontentloaded")
+            trigger = page.locator("#preview-info")
+            trigger.tap() if touch else trigger.click()
+            dialog = page.locator("#project-dialog")
+            dialog.wait_for(state="visible")
+            # Keep the dialog's existing opening transition out of the geometry comparison.
+            dialog.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+            tabs = dialog.locator(".dialog-tabs")
+            marker = tabs.locator(".dialog-tab-indicator")
+            overview = tabs.locator("#tab-overview")
+            source = tabs.locator("#tab-source")
+            duration = 420 if touch else 280
+            sample = tabs.evaluate("""async (el, {touch,duration}) => {
+              const marker=el.querySelector('.dialog-tab-indicator');
+              const old=el.querySelector('#tab-overview'),next=el.querySelector('#tab-source');
+              const click=target=>target.dispatchEvent(new PointerEvent('click',{
+                bubbles:true,detail:1,pointerType:touch?'touch':'mouse'
+              }));
+              const rect=node=>{
+                const {left,width,bottom}=node.getBoundingClientRect();
+                return [left,width,bottom];
+              };
+              const pause=async time=>{
+                const animation=marker.getAnimations()[0];
+                if(!animation)throw Error('Missing tab indicator animation');
+                animation.pause(); await animation.ready; animation.currentTime=time;
+                return animation;
+              };
+              const frame=()=>new Promise(requestAnimationFrame);
+              const oldRest=rect(old),height=el.closest('dialog').getBoundingClientRect().height;
+              click(next); await frame();
+              const animation=await pause(0);
+              const first=rect(marker);
+              const borderDuring=getComputedStyle(next).borderBottomColor;
+              animation.currentTime=duration*.25;
+              const mid=rect(marker);
+              const nextRest=rect(next);
+              click(old); await frame();
+              const reversed=await pause(0);
+              const reentry=rect(marker);
+              reversed.currentTime=duration;
+              const end=rect(marker);
+              reversed.finish(); await frame(); await frame();
+              return {oldRest,nextRest,first,mid,reentry,end,borderDuring,
+                duration:animation.effect.getTiming().duration,
+                sameNode:marker===el.querySelector('.dialog-tab-indicator'),
+                selected:el.querySelector('[aria-selected="true"]').id,
+                heightDelta:el.closest('dialog').getBoundingClientRect().height-height};
+            }""", {"touch":touch, "duration":duration})
+            def same_geometry(a, b):
+                return all(abs(x-y)<0.8 for x,y in zip(a,b))
+            assert sample["duration"] == duration and sample["sameNode"]
+            assert same_geometry(sample["first"],sample["oldRest"]), sample
+            assert sample["oldRest"][0] < sample["mid"][0] < sample["nextRest"][0], sample
+            assert same_geometry(sample["mid"],sample["reentry"]), sample
+            assert same_geometry(sample["end"],sample["oldRest"]), sample
+            assert sample["borderDuring"] == "rgba(0, 0, 0, 0)" and sample["selected"] == "tab-overview", sample
+            assert abs(sample["heightDelta"])<1 and not tabs.get_attribute("data-indicator-moving"), sample
+            assert overview.evaluate("el => getComputedStyle(el).borderBottomColor") != sample["borderDuring"]
+            assert marker.get_attribute("aria-hidden") == "true"
+            assert marker.evaluate("el => getComputedStyle(el).pointerEvents") == "none"
+            if touch:
+                source.tap()
+                assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == duration
+            else:
+                overview.focus()
+                page.keyboard.press("ArrowRight")
+                assert source.evaluate("el => el === document.activeElement && el.tabIndex === 0")
+                assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == 200
+
+            # Both live OS changes and the app's preference must settle immediately.
+            page.emulate_media(reduced_motion="reduce")
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            assert source.get_attribute("aria-selected") == "true"
+            overview.click()
+            assert overview.get_attribute("aria-selected") == "true"
+            assert not tabs.get_attribute("data-indicator-moving")
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            source.click()
+            assert page.locator("#dialog-source").is_visible()
+            assert not tabs.get_attribute("data-indicator-moving")
+
+            page.evaluate("delete document.documentElement.dataset.motion")
+            overview.click()
+            assert tabs.get_attribute("data-indicator-moving") == "true"
+            page.set_viewport_size({"width":380,"height":844} if touch else {"width":1366,"height":900})
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            # The native close event is asynchronous; verify cleanup after React receives it.
+            source.click()
+            assert tabs.get_attribute("data-indicator-moving") == "true"
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden")
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            assert trigger.evaluate("el => el === document.activeElement")
+            assert not errors, errors
+        finally:
+            context.close()
+
+
 def verify_react_interactions(browser, origin):
     """同一 Chromium 会话验证 React 状态、iframe 保留、Dialog 和设置持久化。"""
     context = browser.new_context(
@@ -3966,6 +4076,7 @@ def main():
                 checks = (
                     verify_react_interactions,
                     verify_viewport_menu_motion,
+                    verify_dialog_tab_motion,
                     verify_project_health_and_grouping,
                     verify_landfolio_version_switch,
                     verify_project_operations,
