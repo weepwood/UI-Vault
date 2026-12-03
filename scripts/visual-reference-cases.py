@@ -260,6 +260,58 @@ def disclosure(frame):
     expect(frame.get_by_role("status")).to_contain_text("3×")
 
 
+def draft_save(frame):
+    draft = frame.get_by_role("textbox", name="素材说明")
+    notice = frame.locator("#notice")
+    save = frame.locator("#save")
+    revision = frame.locator("#revision")
+    # IME composition can change a draft without starting the save timer.
+    draft.dispatch_event("compositionstart")
+    draft.fill("组词中的草稿")
+    draft.evaluate("() => new Promise(resolve => setTimeout(resolve, 650))")
+    expect(revision).to_have_text("已确认版本 · 1")
+    expect(notice).to_have_attribute("data-phase", "pending")
+    draft.dispatch_event("compositionend")
+    expect(notice).to_have_attribute("data-phase", "saving")
+    draft.fill("更新的现场草稿")
+    expect(draft).to_be_focused()
+    expect(revision).to_have_text("已确认版本 · 2")
+    expect(draft).to_have_value("更新的现场草稿")
+    expect(revision).to_have_text("已确认版本 · 3")
+    frame.locator("summary").press("Enter")
+    fail = frame.get_by_role("button", name="让下次保存失败")
+    fail.press("Enter")
+    draft.fill("失败仍保留")
+    save.press("Enter")
+    expect(notice).to_have_attribute("data-phase", "error")
+    expect(draft).to_have_value("失败仍保留")
+    expect(revision).to_have_text("已确认版本 · 3")
+    save.press("Enter")
+    expect(revision).to_have_text("已确认版本 · 4")
+    external = frame.get_by_role("button", name="让另一端更新")
+    external.press("Enter")
+    draft.fill("冲突时的草稿")
+    save.press("Enter")
+    expect(notice).to_have_attribute("data-phase", "conflict")
+    expect(frame.locator("#remote-text")).to_contain_text("版本 5")
+    external.press("Enter")
+    keep = frame.get_by_role("button", name="保存我的草稿")
+    keep.press("Enter")
+    expect(frame.locator("#remote-text")).to_contain_text("版本 6")
+    expect(keep).to_be_focused()
+    expect(draft).to_have_value("冲突时的草稿")
+    keep.press("Enter")
+    expect(draft).to_be_focused()
+    expect(revision).to_have_text("已确认版本 · 7")
+    external.press("Enter")
+    draft.fill("可以放弃的草稿")
+    save.press("Enter")
+    frame.get_by_role("button", name="使用另一端版本").press("Enter")
+    expect(draft).to_be_focused()
+    expect(draft).to_have_value("另一端已更新这份素材说明（版本 8）。")
+    expect(notice).to_have_attribute("data-phase", "saved")
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -270,6 +322,7 @@ CASES = [
     ("applied-filter-chips", "筛选条件与结果", filters),
     ("file-selection-queue", "文件选择与校验队列", file_queue),
     ("advanced-setting-disclosure", "高级设置渐进展开", disclosure),
+    ("draft-save-conflict", "草稿保存与冲突处理", draft_save),
 ]
 
 
