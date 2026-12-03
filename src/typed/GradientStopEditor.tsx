@@ -17,8 +17,14 @@ export function GradientStopEditor({values,disabled=false,onPatch,onStart,onMove
   const chosen=stops.find(stop=>stop.key===selected)||first;
   const sorted=[...middle].sort((a,b)=>a.position-b.position);
   const background='linear-gradient(90deg, '+[values.surface,...sorted.map(s=>s.color+' '+s.position+'%'),values.gradientEnd].join(', ')+')';
+  React.useLayoutEffect(()=>{
+    const current=active.current;
+    if(current&&(disabled||!values.gradient||!(current.key==='gradientMidPosition'?values.gradientMid:values.gradientMid2))){
+      active.current=null;onEnd();
+    }
+  },[disabled,values.gradient,values.gradientMid,values.gradientMid2,onEnd]);
   function start(event:React.PointerEvent<HTMLButtonElement>,key:PositionKey){
-    if(disabled||!values.gradient||event.button!==0||active.current)return;
+    if(disabled||!values.gradient||event.button!==0||!event.isPrimary||active.current)return;
     event.preventDefault();setSelected(key==='gradientMidPosition'?'gradientMidColor':'gradientMid2Color');event.currentTarget.focus({preventScroll:true});event.currentTarget.setPointerCapture(event.pointerId);active.current={key,id:event.pointerId};onStart(key);
   }
   function move(event:React.PointerEvent<HTMLButtonElement>){

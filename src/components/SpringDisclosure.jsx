@@ -3,7 +3,7 @@ import React from 'react';
 import { idleMotion, retargetMotion, advanceMotion, beginMotionDrag, moveMotionDrag, releaseMotionDrag } from './spring-motion.js';
 function makeController(fold, inner, initial) {
     let open = initial, height = inner.getBoundingClientRect().height, state = idleMotion(open ? height : 0);
-    let raf = 0, last = 0, origin = 0, originPosition = 0, destroyed = false;
+    let raf = 0, last = 0, origin = 0, originPosition = 0, dragMoved = false, destroyed = false;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const paint = () => { fold.style.height = state.position + 'px'; fold.dataset.motionState = state.status; };
     const stop = () => { if (raf)
@@ -30,12 +30,27 @@ function makeController(fold, inner, initial) {
         setOpen(next) { if (next === open)
             return; open = next; retarget(); },
         begin(id, y, time) { if (state.status === 'dragging')
-            return; stop(); origin = y; originPosition = state.position; state = beginMotionDrag(state, id, time); paint(); },
-        move(id, y, time) { state = moveMotionDrag(state, id, originPosition + y - origin, time, height); paint(); },
-        release(id, time) { if (state.status !== 'dragging')
-            return null; const next = releaseMotionDrag(state, id, time, height, reduced.matches); if (!next)
-            return null; state = retargetMotion({ ...state, velocity: next.state.velocity }, target(), reduced.matches); paint(); schedule(); return next.open; },
-        cancel(id) { if (state.status === 'dragging' && state.pointerId === id)
+            return; stop(); origin = y; originPosition = state.position; dragMoved = false; state = beginMotionDrag({ ...state, velocity: 0 }, id, time); paint(); },
+        move(id, y, time) { if (state.status !== 'dragging' || state.pointerId !== id)
+            return; if (Math.abs(y - origin) >= 4)
+            dragMoved = true; if (!dragMoved)
+            return; state = moveMotionDrag(state, id, originPosition + y - origin, time, height); paint(); },
+        release(id, time) {
+            if (state.status !== 'dragging' || state.pointerId !== id)
+                return null;
+            if (!dragMoved) {
+                retarget();
+                return null;
+            }
+            const next = releaseMotionDrag(state, id, time, height, reduced.matches);
+            if (!next)
+                return null; // Keep the controlled target until the owner confirms the request. Preserve release velocity even when the owner declines.
+            state = retargetMotion({ ...state, velocity: next.state.velocity }, target(), reduced.matches);
+            paint();
+            schedule();
+            return next.open;
+        },
+        cancel(id) { if (state.status === 'dragging' && (id === undefined || state.pointerId === id))
             retarget(); },
         destroy() { destroyed = true; stop(); resize.disconnect(); reduced.removeEventListener('change', preference); }
     };
@@ -56,7 +71,12 @@ export function SpringDisclosure({ open, onOpenChange, label, children, disabled
             trigger.current?.focus();
         controller.current?.setOpen(open);
     }, [open]);
-    const end = (event) => { const next = controller.current?.release(event.pointerId, event.timeStamp); if (next !== null && next !== undefined)
+    React.useLayoutEffect(() => { if (disabled)
+        controller.current?.cancel(); }, [disabled]);
+    const end = (event) => { if (disabled) {
+        controller.current?.cancel(event.pointerId);
+        return;
+    } const next = controller.current?.release(event.pointerId, event.timeStamp); if (next !== null && next !== undefined)
         onOpenChange(next); };
     return <section className="ui-continuous-disclosure ui-spring-disclosure" data-open={open}>
   <button ref={trigger} className="ui-disclosure-trigger" type="button" aria-expanded={open} aria-controls={id} disabled={disabled} onClick={() => onOpenChange(!open)}>{label}<span className="ui-disclosure-chevron" aria-hidden="true">›</span></button>
@@ -66,6 +86,7 @@ export function SpringDisclosure({ open, onOpenChange, label, children, disabled
         onOpenChange(event.key === 'ArrowDown');
     } }} onClick={event => { if (event.detail === 0)
         onOpenChange(!open); }} onPointerDown={event => { if (event.button !== 0 || !event.isPrimary)
-        return; event.currentTarget.setPointerCapture(event.pointerId); controller.current?.begin(event.pointerId, event.clientY, event.timeStamp); }} onPointerMove={event => controller.current?.move(event.pointerId, event.clientY, event.timeStamp)} onPointerUp={end} onPointerCancel={event => controller.current?.cancel(event.pointerId)} onLostPointerCapture={event => controller.current?.cancel(event.pointerId)}>⋯</button>
+        return; event.currentTarget.setPointerCapture(event.pointerId); controller.current?.begin(event.pointerId, event.clientY, event.timeStamp); }} onPointerMove={event => { if (!disabled)
+        controller.current?.move(event.pointerId, event.clientY, event.timeStamp); }} onPointerUp={end} onPointerCancel={event => controller.current?.cancel(event.pointerId)} onLostPointerCapture={event => controller.current?.cancel(event.pointerId)}>⋯</button>
  </section>;
 }

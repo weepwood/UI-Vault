@@ -16,3 +16,11 @@ test('选择 V2 后切换预览和源码且不更换主条目 ID',()=>{
  assert.equal(next.projectId,'ref-ctlsim-landfolio');
  assert.equal(src.preview,'demos/a.html');
 });
+test('原始单文件复制许可不能自动继承至其他视觉版本',()=>{
+ const original={...src,copyable:true,bundleFiles:['demos/a.html'],publish:['demos/a.css']};
+ const variant=selectAssetVersion(original,'landfolio-bauhaus');
+ assert.equal(variant.copyable,false);
+ assert.equal(variant.bundleFiles,undefined);
+ assert.equal(variant.publish,undefined);
+ assert.equal(original.copyable,true);
+});

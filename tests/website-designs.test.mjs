@@ -59,12 +59,13 @@ test('每个风格都有独立 HTML 源码与对应 Markdown 指南',()=>{
 test('项目资料弹窗包含按需加载的 Design.md、复制和下载',()=>{
   const dialog=file('src/components/ProjectDialog.jsx');
   const reader=file('src/components/DesignGuide.jsx');
-  assert.ok(dialog.includes('Design.md'));
+  assert.ok(dialog.includes('设计指南'));
   assert.ok(dialog.includes('design-guide'));
   assert.ok(reader.includes('downloadSourceText'));
   assert.ok(reader.includes('onCopyText'));
   assert.ok(reader.includes('AbortController'));
-  assert.ok(reader.includes('fetch(url'));
+  assert.ok(reader.includes('readSourceText(path'));
+  assert.ok(reader.includes('safeSourcePath(path,assetId)'));
   assert.ok(reader.includes('resolveAsset(path)'));
   assert.ok(!reader.includes('designGuideUrl'));
 });

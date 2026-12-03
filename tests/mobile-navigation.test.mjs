@@ -13,7 +13,6 @@ test('移动菜单打开、关闭和设置视图切换会同步 inert、遮罩�
   for(const token of [
     'nodes.rail.inert=mobile&&!menuOpen',
     'nodes.main.inert=menuOpen||notLibrary',
-    'nodes.operations.inert=menuOpen||!operationsActive',
     'nodes.settings.inert=menuOpen||!settingsActive',
     'nodes.shade.hidden=!menuOpen',
     "nodes.rail.classList.toggle('is-open',menuOpen)",
@@ -21,7 +20,7 @@ test('移动菜单打开、关闭和设置视图切换会同步 inert、遮罩�
   ])has(react,token,'移动目录状态同步缺少');
   has(toolbar,'aria-expanded={String(menuOpen)}','菜单按钮未同步 aria-expanded');
   // 收起菜单后焦点回到当前视图的菜单按钮。
-  has(react,"document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle')",'收起菜单未恢复焦点');
+  has(react,"document.getElementById(settingsActive?'settings-menu-toggle':'menu-toggle')",'收起菜单未恢复焦点');
   // 移动抽屉内也保留全局入口，点击后关闭抽屉并聚焦中央命令面板。
   has(react,'if(mobile)menu(false)','移动端打开全局搜索前应关闭抽屉');
   has(react,'setCompactSearchOpen(true)','未提供全局搜索入口');

@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {downloadSourceText} from '../../assets/core/source-files.js';
+import {downloadSourceText,readSourceText,safeSourcePath} from '../../assets/core/source-files.js';
 import {resolveAsset} from '../../assets/core/render.js';
 import {Icon} from './Icon.jsx';
 
@@ -81,7 +81,8 @@ export function MarkdownGuide({text}){
 }
 export function DesignGuide({asset,onCopyText,notify}){
   const path=asset?.designGuidePath;
-  const url=path?resolveAsset(path):null;
+  const assetId=asset?.id;
+  const url=asset?.source==='local'&&!asset?.privateSnapshot&&safeSourcePath(path,assetId)&&path.endsWith('.md')?resolveAsset(path):null;
   const [retry,setRetry]=useState(0);
   // 只保存“真正取回的内容”：缓存命中与加载中的状态不再写进 effect，
   // 而是在渲染期由缓存 + 本次请求键（url+retry）派生。
@@ -89,13 +90,9 @@ export function DesignGuide({asset,onCopyText,notify}){
   useEffect(()=>{
     if(!url||guideCache.has(url))return;
     const controller=new AbortController();
-    fetch(url,{signal:controller.signal,cache:'force-cache'})
-      .then(async response=>{
-        if(!response.ok)throw Error('HTTP '+response.status);
-        const text=await response.text();
-        if(!text.trim())throw Error('设计指南内容为空');
-        return text;
-      }).then(text=>{
+    readSourceText(path,{assetId,signal:controller.signal})
+      .then(text=>{
+        if(!text.trim()||text.includes('\0'))throw Error('设计指南内容无效');
         if(controller.signal.aborted)return;
         guideCache.set(url,text);
         if(guideCache.size>MAX_CACHED_GUIDES)guideCache.delete(guideCache.keys().next().value);
@@ -105,13 +102,13 @@ export function DesignGuide({asset,onCopyText,notify}){
         setLoaded({url,retry,status:'error',text:'',error:error.message||'网络请求失败'});
       });
     return ()=>controller.abort();
-  },[url,retry]);
+  },[url,path,assetId,retry]);
   // 缓存命中直接可读；否则只有与当前 url+retry 对应的那次请求结果才算数。
   const cached=url?guideCache.get(url):undefined;
   const attempt=loaded.url===url&&loaded.retry===retry?loaded:null;
   const ready=cached!==undefined||attempt?.status==='ready';
   const text=cached!==undefined?cached:attempt?attempt.text:'';
-  const status=ready?'ready':attempt?attempt.status:'loading';
+  const status=!url?'error':ready?'ready':attempt?attempt.status:'loading';
   function download(){
     if(!ready)return;
     try{downloadSourceText(text,path.split('/').at(-1));notify('设计指南已下载');}
@@ -129,13 +126,13 @@ export function DesignGuide({asset,onCopyText,notify}){
         <button type="button" disabled={!ready} onClick={download}>
           <Icon name="download"/>下载
         </button>
-        <a href={url} target="_blank" rel="noopener noreferrer"><Icon name="external-link"/>查看归档文件</a>
+        {url&&<a href={url} target="_blank" rel="noopener noreferrer"><Icon name="external-link"/>查看归档文件</a>}
       </div>
     </div>
     {ready?<MarkdownGuide text={text}/>:status==='error'
       ?<div className="design-guide-state" role="alert"><strong>暂时无法读取设计指南</strong>
-        <p>可能是网络中断或 UI-Vault 尚未发布此文件。{attempt?.error}</p>
-        <button type="button" onClick={()=>setRetry(n=>n+1)}>重试加载</button>
+        <p>可能是网络中断或 UI-Vault 尚未发布此文件。{url?attempt?.error:'未登记有效的公开 Markdown 路径。'}</p>
+        {url&&<button type="button" onClick={()=>setRetry(n=>n+1)}>重试加载</button>}
       </div>
       :<div className="design-guide-state" role="status">正在从 UI-Vault 加载 Markdown…</div>}
   </div>;

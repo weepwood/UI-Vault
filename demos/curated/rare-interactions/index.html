@@ -71,6 +71,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
 .picker-trigger>.chevron{margin-left:auto;transition:transform var(--motion);width:16px}
 .picker-trigger[aria-expanded=true]>.chevron{transform:rotate(180deg)}
 .picker-menu{position:absolute;z-index:10;top:calc(100% + 6px);left:0;right:0;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 32px rgba(0,0,0,.12);background:var(--surface);padding:6px}
+.picker-menu{overflow:auto;overscroll-behavior:contain}.picker-menu.opens-up{top:auto;bottom:calc(100% + 6px)}
 .picker-option{background:transparent;border:0;width:100%;padding:10px 12px;text-align:left;display:flex;align-items:center;gap:10px;border-radius:8px}
 .picker-option:hover,.picker-option[aria-selected=true]{background:var(--surface-alt)}
 .picker-option:focus-visible{outline-offset:-3px}
@@ -147,7 +148,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
 .toast-item svg{margin-top:2px}
 .toast-item b{font-size:12px;display:block}
 .toast-item p{font-size:11px;color:var(--muted);margin:4px 0 0;line-height:1.5}
-.toast-item .toast-close{margin-left:auto;border:0;background:transparent;color:var(--muted);border-radius:5px;padding:2px}
+.toast-item .toast-close{flex:none;min-width:32px;min-height:32px;display:grid;place-items:center;margin-left:auto;border:0;background:transparent;color:var(--muted);border-radius:5px;padding:6px;min-width:32px;min-height:32px}
 .footer{margin-top:26px;border-top:1px solid var(--line);padding:18px 0 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .footer p{font-size:11px;color:var(--muted);margin:0;line-height:1.8}
 .footer a{font-size:11px}
@@ -194,9 +195,9 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
         <div class="picker-area">
           <button class="picker-trigger" type="button" id="modelTrigger" aria-haspopup="listbox" aria-controls="modelList" aria-expanded="false"><span class="provider-icon" aria-hidden="true">✳</span><span><span class="picker-title" id="modelName">Standard</span><br><span class="picker-sub" id="modelDescription">日常对话与快速任务</span></span><svg class="chevron" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
           <div class="picker-menu" role="listbox" aria-label="可选模式" id="modelList" hidden>
-            <button type="button" class="picker-option" role="option" aria-selected="true" data-model="Standard" data-description="日常对话与快速任务"><span><b>Standard</b><small>快速回复，平衡体验</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
-            <button type="button" class="picker-option" role="option" aria-selected="false" data-model="Focused" data-description="专注分析与推理"><span><b>Focused</b><small>更适合复杂任务</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
-            <button type="button" class="picker-option" role="option" aria-selected="false" data-model="Creative" data-description="探索多种表达方式"><span><b>Creative</b><small>创意草案与发散思考</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
+            <button type="button" class="picker-option" role="option" tabindex="-1" aria-selected="true" data-model="Standard" data-description="日常对话与快速任务"><span><b>Standard</b><small>快速回复，平衡体验</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
+            <button type="button" class="picker-option" role="option" tabindex="-1" aria-selected="false" data-model="Focused" data-description="专注分析与推理"><span><b>Focused</b><small>更适合复杂任务</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
+            <button type="button" class="picker-option" role="option" tabindex="-1" aria-selected="false" data-model="Creative" data-description="探索多种表达方式"><span><b>Creative</b><small>创意草案与发散思考</small></span><svg aria-hidden="true"><use href="#ic-check"/></svg></button>
           </div>
         </div>
         <div class="micro-label">支持 ↑↓ 选择、Enter 确认、Esc 关闭。</div>
@@ -294,6 +295,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
       if (visible) count++;
     });
     $('#visibleCount').textContent = '显示 ' + count + ' / 8';
+    closeModel();
     requestAnimationFrame(moveSlider);
   }));
 
@@ -332,6 +334,10 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
   };
   const openModel = () => {
     modelList.hidden = false;
+    const rect=modelTrigger.getBoundingClientRect(),below=innerHeight-rect.bottom-12,above=rect.top-12;
+    const upward=below<modelList.scrollHeight+6&&above>below;
+    modelList.classList.toggle('opens-up',upward);
+    modelList.style.maxHeight=Math.max(0,(upward?above:below)-6)+'px';
     modelTrigger.setAttribute('aria-expanded', 'true');
     modelOptions[Math.max(0, selectedModel())].focus();
   };
@@ -351,7 +357,8 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
       closeModel(true);
     });
     option.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); closeModel(true); }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeModel(true); }
+      if (event.key === 'Tab') { closeModel(true); return; }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         modelOptions[(index + modelOptions.length + (event.key === 'ArrowDown' ? 1 : -1)) % modelOptions.length].focus();
@@ -362,9 +369,11 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
       }
     });
   });
-  document.addEventListener('pointerdown', event => {
-    if (!modelList.hidden && !$('.picker-area').contains(event.target)) closeModel();
-  });
+  const dismissModel=event=>{if(!modelList.hidden&&!$('.picker-area').contains(event.target))closeModel();};
+  document.addEventListener('pointerdown',dismissModel);
+  document.addEventListener('focusin',dismissModel);
+  window.addEventListener('resize',()=>{if(!modelList.hidden)closeModel(modelList.contains(document.activeElement));});
+  document.addEventListener('scroll',event=>{if(!modelList.hidden&&!modelList.contains(event.target))closeModel(modelList.contains(document.activeElement));},{capture:true,passive:true});
 
   let counterValue = 2480;
   let paintedValue = counterValue;
@@ -525,7 +534,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     $('#deleteTrigger').focus();
   });
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229) return;
     if (!modelList.hidden) { closeModel(true); return; }
     if (!$('#deleteConfirm').hidden) { closeConfirm(); return; }
     if (!$('#notificationPanel').hidden) {
@@ -536,6 +545,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
   });
 
   let toastId = 0;
+  const toastCleanups=new WeakMap();
   const toastCopy = {
     success: ['操作完成', '演示状态已更新。', 'check'],
     warning: ['请确认设置', '这是一条需要注意的提示。', 'info'],
@@ -560,16 +570,28 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     close.type = 'button';
     close.setAttribute('aria-label', '关闭消息');
     close.append(icon('x'));
+    const origin=document.activeElement;
     close.addEventListener('click', () => removeToast());
-    let timeout = setTimeout(removeToast, 4300);
+    let timeout;
+    const pause=()=>clearTimeout(timeout);
+    const resume=()=>{pause();if(!toast.matches(':hover')&&!toast.contains(document.activeElement))timeout=setTimeout(removeToast,4300);};
+    toast.addEventListener('pointerenter',pause);
+    toast.addEventListener('pointerleave',resume);
+    toast.addEventListener('focusin',pause);
+    toast.addEventListener('focusout',event=>{if(!toast.contains(event.relatedTarget)){pause();if(!toast.matches(':hover'))timeout=setTimeout(removeToast,4300);}});
+    toastCleanups.set(toast,removeToast);
     function removeToast() {
       clearTimeout(timeout);
+      toastCleanups.delete(toast);
+      const restore=toast.contains(document.activeElement);
       toast.remove();
+      if(restore&&origin?.isConnected&&!origin.closest('[hidden]'))origin.focus({preventScroll:true});
     }
     toast.append(close);
     $('#toastHost').prepend(toast);
+    resume();
     const all = $$('.toast-item');
-    all.slice(3).forEach(item => item.remove());
+    all.slice(3).forEach(item => toastCleanups.get(item)?.());
   }
   $$('[data-toast]').forEach(button => button.addEventListener('click', () => showToast(button.dataset.toast)));
 })();

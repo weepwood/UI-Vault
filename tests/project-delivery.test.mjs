@@ -65,6 +65,6 @@ test('交付标注区分参考、文件和独立运行，不从精选状态或�
   assert.equal(getAssetDeliveryLabel({...asset,copyable:true,code:'demos/../index.html'}),'仅参考');
   assert.equal(getAssetDeliveryLabel({...asset,copyable:true}),'可独立交付');
   assert.equal(getAssetDeliveryLabel({...asset,bundleFiles:['index.html']}),'可独立交付');
-  assert.equal(getAssetDeliveryLabel({id:'ui-foundation-kit',source:'local',preview:'demos/experiments/ui-foundation-kit/index.html'}),'可独立交付');
+  assert.equal(getAssetDeliveryLabel({id:'ui-foundation-kit',source:'local',preview:'demos/experiments/ui-foundation-kit/index.html'}),'仅参考');
   assert.equal(getAssetDeliveryLabel({...asset,privateSnapshot:true,copyable:true,bundleFiles:['index.html']}),'本地档案');
 });

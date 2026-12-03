@@ -527,3 +527,25 @@ export function popularTags(assets,limit=10,selected=''){
   if(selected&&!tags.includes(selected))tags.push(selected);
   return tags;
 }
+
+
+// A small runtime boundary for broken or mixed static catalog responses.
+// Full schema and license/path rules remain build-time responsibilities.
+export function validateRuntimeCatalog(assets,categories,projects){
+ const text=value=>typeof value==='string'&&value.trim().length>0;
+ const strings=value=>Array.isArray(value)&&value.every(v=>typeof v==='string');
+ const records=(rows,valid)=>{
+   if(!Array.isArray(rows))return false;
+   const ids=new Set();
+   return rows.every(row=>{
+     if(!row||typeof row!=='object'||!text(row.id)||ids.has(row.id)||!valid(row))return false;
+     ids.add(row.id);return true;
+   });
+ };
+ if(!records(categories,row=>text(row.label))||!records(projects,row=>text(row.name))||
+    !records(assets,row=>text(row.title)&&text(row.description)&&text(row.type)&&strings(row.tags)&&strings(row.technologies)&&
+      (row.source==='local'?text(row.preview)&&text(row.code):row.source==='external'&&text(row.url))&&
+      ['reuseNotes','tuningPoints'].every(key=>row[key]===undefined||strings(row[key]))&&
+      ['versions','sourceFiles','privateViews','relatedAssets'].every(key=>row[key]===undefined||Array.isArray(row[key]))))
+   throw Error('资源清单格式不正确');
+}

@@ -12,7 +12,9 @@ test('完整验收包含锁定的 axe、跨浏览器冒烟和可复核报告',()
  assert.match(script,/"firefox","webkit"/);
  assert.match(script,/raise AssertionError/);
  const workflow=read('.github/workflows/deploy.yml');
- assert.match(workflow,/playwright install firefox webkit --with-deps/);
+ assert.match(workflow,/playwright install webkit --with-deps/);
+ assert.doesNotMatch(workflow,/playwright install firefox/);
+ assert.match(script,/if args.include_firefox else \("webkit",\)/);
  assert.match(workflow,/run: python scripts\/release-browser-audit.py/);
 });
 test('独立运行网络隔离使用 context.route 而非重复页面夹具',()=>{

@@ -160,22 +160,22 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
     return ()=>observer.disconnect();
   },[applyFrameLayout,assetId,assetSource,assetPreview]);
   function dragWidth(event){
-    if(event.button!==0||!frame.current)return;
+    if(event.button!==0||!event.isPrimary||resizeDrag.current||!frame.current)return;
     const stage=frame.current.parentElement;
     const layout=calculatePreviewLayout(stage.clientWidth,stage.clientHeight,mode,customWidth);
     if(!layout)return;
     event.preventDefault();
-    resizeDrag.current={startX:event.clientX,width:layout.width,scale:layout.scale};
+    resizeDrag.current={pointerId:event.pointerId,startX:event.clientX,width:layout.width,scale:layout.scale};
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function moveWidth(event){
-    if(!resizeDrag.current)return;
+    if(resizeDrag.current?.pointerId!==event.pointerId)return;
     const {startX,width,scale}=resizeDrag.current;
     const delta=(event.clientX-startX)*2/scale;
     onCustomWidth?.(normalizeCustomWidth(Math.round((width+delta)/10)*10));
   }
   function stopWidth(event){
-    if(!resizeDrag.current)return;
+    if(resizeDrag.current?.pointerId!==event.pointerId)return;
     resizeDrag.current=null;
     if(event.currentTarget.hasPointerCapture?.(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
@@ -197,6 +197,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
   if(!asset){
     return <div className="preview-placeholder"><Icon name={error?'alert-circle':'search'}/>
       <p>{error||'左侧没有匹配项。请更换搜索关键词或点击“重置筛选”。'}</p>
+      {error&&<button type="button" onClick={()=>window.location.reload()}>重新加载目录</button>}
     </div>;
   }
   if(asset.source==='local'){
@@ -215,7 +216,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
         aria-valuetext={(mode==='custom'?customWidth:PREVIEW_WIDTHS[mode])+' 像素'}
         title="拖动改变预览宽度 · 方向键微调"
         onPointerDown={dragWidth} onPointerMove={moveWidth}
-        onPointerUp={stopWidth} onPointerCancel={stopWidth}
+        onPointerUp={stopWidth} onPointerCancel={stopWidth} onLostPointerCapture={stopWidth}
         onKeyDown={resizeWithKeyboard}><span aria-hidden="true"/></div>}
       {progress}{recovery}</>;
   }
@@ -247,6 +248,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
 // React.memo 配合稳定 iframe 元素确保收藏、设置、筛选、通知都不会产生页面重载。
 export const PreviewFrame=memo(PreviewContent,(before,after)=>
   before.asset?.id===after.asset?.id&&before.asset?.preview===after.asset?.preview&&
-  before.asset?.siteUrl===after.asset?.siteUrl&&before.mode===after.mode&&before.error===after.error&&
+  before.asset?.siteUrl===after.asset?.siteUrl&&before.asset?.source===after.asset?.source&&
+  before.asset?.privateLive===after.asset?.privateLive&&before.asset?.previewCapabilities===after.asset?.previewCapabilities&&before.mode===after.mode&&before.error===after.error&&
   before.loading===after.loading&&before.externalEvidence===after.externalEvidence&&before.customWidth===after.customWidth&&
   before.onCustomWidth===after.onCustomWidth);

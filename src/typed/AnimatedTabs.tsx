@@ -43,6 +43,7 @@ export function AnimatedTabs({items,value,onValueChange,label,disabled=false,dur
  React.useLayoutEffect(()=>{animate();},[animate,value,items]);
  React.useLayoutEffect(()=>{
   const host=list.current;if(!host)return;
+  if(typeof ResizeObserver!=='function'){window.addEventListener('resize',animate);return()=>window.removeEventListener('resize',animate);}
   const observer=new ResizeObserver(animate);observer.observe(host);
   for(const tab of host.querySelectorAll('[role="tab"]'))observer.observe(tab);
   // Re-observe when tabs are inserted or reordered, without clearing the current geometry.

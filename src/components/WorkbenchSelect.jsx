@@ -9,11 +9,12 @@ export function WorkbenchSelect({id,label,value,onChange,options,icon='bookmark'
   const [open,setOpen]=useState(false);
   // Close during render when disabled, before effects or focus can reopen a stale menu.
   if(disabled&&open)setOpen(false);
+  if(!options.length&&open)setOpen(false);
   const host=useRef(null),trigger=useRef(null),optionRefs=useRef([]),menu=useRef(null);
   const initialFocus=useRef(0),anchorRect=useRef(null);
   const generated=useId();
   const menuId=(id||generated)+'-listbox';
-  const selected=options.find(option=>option.value===value)||options[0];
+  const selected=options.find(option=>option.value===value);
   const iconFor=val=>Object.hasOwn(icons,val)?icons[val]:icon;
   // 展开期间登记到共享注册表，让 closeDropdowns() 能在切换视图或打开移动目录时收起本菜单。
   useEffect(()=>{
@@ -86,13 +87,13 @@ export function WorkbenchSelect({id,label,value,onChange,options,icon='bookmark'
     focusOption(initialFocus.current);
   },[open,focusOption,dataSetting]);
   function reveal(index){
-    if(disabled)return;
+    if(disabled||!options.length)return;
     closeDropdowns();
     initialFocus.current=index;
     setOpen(true);
   }
   function choose(next){
-    if(disabled)return;
+    if(disabled||!options.some(option=>option.value===next))return;
     if(next!==value)onChange(next);
     setOpen(false);
     trigger.current?.focus({preventScroll:true});
@@ -115,17 +116,19 @@ export function WorkbenchSelect({id,label,value,onChange,options,icon='bookmark'
       (current+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;
     focusOption(next);
   }
-  return <div className={'select-field '+className+(open?' is-open':'')+(value&&(id==='sort'?value!=='featured':id==='tag-filter')?' has-filter':'')} ref={host} data-disabled={disabled||undefined} data-invalid={invalid||undefined}>
-    <select id={id} data-setting={dataSetting} aria-label={label} value={value} onChange={event=>{if(!disabled)onChange(event.target.value);}} disabled={disabled} hidden tabIndex={-1}>
+  return <div className={'select-field '+className+(open?' is-open':'')+(value&&(id==='sort'?value!=='featured':id==='tag-filter')?' has-filter':'')} ref={host} data-disabled={disabled||!options.length||undefined} data-invalid={invalid||undefined}>
+    <select id={id} data-setting={dataSetting} aria-label={label} value={value} onChange={event=>{if(!disabled)onChange(event.target.value);}} disabled={disabled||!options.length} hidden tabIndex={-1}>
+      {!selected&&<option value={value} disabled>请选择</option>}
       {options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
     <button ref={trigger} type="button" className="select-trigger" aria-haspopup="listbox"
-      aria-controls={menuId} aria-expanded={String(open&&!disabled)} disabled={disabled}
+      aria-controls={menuId} aria-expanded={String(open&&!disabled)} disabled={disabled||!options.length}
       aria-invalid={invalid||undefined} aria-describedby={describedBy}
-      aria-label={label+'：'+(selected?.label||'')}
+      aria-label={label+'：'+(selected?.label||'请选择')}
+      aria-disabled={!options.length||undefined}
       onClick={()=>open?setOpen(false):reveal(Math.max(0,options.findIndex(x=>x.value===value)))}
       onKeyDown={event=>{
-        if(disabled)return;
+        if(disabled||!options.length)return;
         if(event.key==='ArrowDown'||event.key==='ArrowUp'||event.key==='Home'||event.key==='End'){
           if(!open&&(event.key==='Home'||event.key==='End'))return;
           event.preventDefault();
@@ -135,7 +138,7 @@ export function WorkbenchSelect({id,label,value,onChange,options,icon='bookmark'
         }else if(event.key==='Escape'&&open){event.preventDefault();setOpen(false);}
       }}>
       <span className="select-leading" aria-hidden="true"><Icon name={iconFor(value)}/></span>
-      <span className="select-value">{selected?.label||''}</span>
+      <span className="select-value">{selected?.label||'请选择'}</span>
       <span className="select-chevron" aria-hidden="true"><Icon name="chevron-down"/></span>
     </button>
     <div ref={menu} id={menuId} className="select-popover" role="listbox" aria-label={label} hidden={!open||disabled}>

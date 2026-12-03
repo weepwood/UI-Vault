@@ -52,7 +52,7 @@ test('设置在同一工作台切换并与路由历史同步',()=>{
  assert.match(hooks,/router[.]subscribe/);
  assert.ok(router.includes("host.addEventListener('popstate'"));
  assert.ok(router.includes("url.searchParams.set('view',mode)"));
- assert.ok(router.includes("'settings','operations','library'"));
+ assert.ok(router.includes("'settings','library'"));
  assert.match(css,/[.]app-shell[.]is-settings[\s\S]*?grid-template-columns:var\(--navigation-width\) minmax\(0,1fr\)/);
  assert.match(css,/[.]app-shell[.]is-settings [.]library-rail [.]project-panel \{ display:none; \}/);
 });
@@ -64,14 +64,13 @@ test('项目 emoji 继续无边框无底色',()=>{
   assert.match(def,/background:transparent/);
 });
 
-test('项目状态和设置是同级链接，路由选中与悬停视觉分离',()=>{
+test('设置是唯一页脚入口，路由选中与悬停视觉分离',()=>{
  const html=read('index.html');
  const workbench=read('src/react-workbench.jsx');
  const css=read('assets/styles.css');
  const nav=html.slice(html.indexOf('<nav class="sidebar-footer"'),html.indexOf('</nav>',html.indexOf('<nav class="sidebar-footer"')));
- assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['operations-open','operations'],['settings-open','settings']]);
- assert.match(workbench,/id="operations-open" className="sidebar-destination sidebar-operations"/);
- assert.match(workbench,/aria-current={operationsActive\?'page':undefined}/);
+ assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['settings-open','settings']]);
+ assert.doesNotMatch(workbench,/id="operations-open"/);
  assert.match(workbench,/aria-current={settingsActive\?'page':undefined}/);
  assert.match(css,/sidebar-destination:not\(\[aria-current="page"\]\):hover \{ background:var\(--hover\)/);
  assert.match(css,/sidebar-destination\[aria-current="page"\] \{ background:var\(--accent-soft\)/);

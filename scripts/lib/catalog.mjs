@@ -45,7 +45,7 @@ export function checkEntry(entry, categories, fileName='') {
     if(entry?.curated===true&&entry.source!=='local')errors.push(where+': /curated 手工精选必须是本仓库可运行的 local Demo');
     return errors;
   }
-  if(!SLUG.test(entry.id ?? '')) errors.push(where+': id 必须为英文小写 slug');
+  if(!SLUG.test(entry.id ?? '')||entry.id.startsWith('private-')) errors.push(where+': id 必须为英文小写 slug');
   if(fileName && entry.id+'.json' !== fileName) errors.push(where+': 文件名必须与 id 一致');
   if(!isText(entry.title) || !isText(entry.description)) errors.push(where+': 标题与描述不可为空');
   if(Array.isArray(categories)&&categories.length&&!categories.some(x=>x?.id===entry.type)) errors.push(where+': 未注册的资产分类 '+String(entry.type));
@@ -73,7 +73,7 @@ export function checkEntry(entry, categories, fileName='') {
         const keys=['id','label','preview','code','designGuidePath','description','originRepo','sourceUrl','license','projectId'];
         if(Object.keys(version).some(key=>!keys.includes(key))||keys.some(key=>!Object.hasOwn(version,key)))
           errors.push(where+': 版本字段不完整或包含未登记字段');
-        if(!SLUG.test(version.id??'')||seenIds.has(version.id))errors.push(where+': 重复或无效版本 ID '+version.id);
+        if(!SLUG.test(version.id??'')||version.id==='original'||seenIds.has(version.id))errors.push(where+': 重复或无效版本 ID '+version.id);
         seenIds.add(version.id);
         if(!isText(version.label)||version.label.length>100||!isText(version.description)||version.description.length>500)
           errors.push(where+': 版本标签或说明无效');
@@ -177,7 +177,7 @@ export function checkEntry(entry, categories, fileName='') {
   return errors;
 }
 export function safeRelativePath(value,prefix) {
-  if(typeof value !== 'string' || !value.startsWith(prefix) || value.includes('\\') || value.includes('?') || value.includes('#')) return false;
+  if(typeof value !== 'string' || value.toLowerCase().startsWith('demos/private-registry/') || !value.startsWith(prefix) || value.includes('\\') || value.includes('?') || value.includes('#')) return false;
   const parts=value.split('/');
   return parts.every(x=>x!=='' && !x.startsWith('.') && x!=='.' && x!=='..' && /^[a-zA-Z0-9_\-./]+$/.test(x));
 }

@@ -15,7 +15,7 @@ on:
         description: '在 CI 基线环境重新生成 Chromium 视觉基线（产物形式上传，需人工审核后提交 tests/visual-baselines.json）'
         type: boolean
         default: false
-  # 定期从公开 GitHub API 刷新来源 Project 状态，不需要提交生成文件。
+  # 定期检查外部预览可用性，不需要提交生成文件。
   schedule:
     - cron: '31 5 * * 2'
 permissions:
@@ -123,8 +123,8 @@ jobs:
       - name: 安装正式验收的跨浏览器环境
         id: release_browser_environment
         if: ${{ !cancelled() && steps.chromium_environment.outcome == 'success' && needs.plan.outputs.full == 'true' && inputs.regenerate-baselines != true }}
-        run: python -m playwright install firefox webkit --with-deps
-      - name: 正式验收 axe 无障碍与跨浏览器冒烟
+        run: python -m playwright install webkit --with-deps
+      - name: 正式验收 axe 无障碍与 WebKit 冒烟（Firefox 不在当前支持范围）
         if: ${{ !cancelled() && steps.release_browser_environment.outcome == 'success' && needs.plan.outputs.full == 'true' && inputs.regenerate-baselines != true }}
         run: python scripts/release-browser-audit.py
       - name: 上传重生成的视觉基线（供人工审核后提交）
@@ -144,13 +144,6 @@ jobs:
           path: visual-output/
           if-no-files-found: ignore
           retention-days: 10
-      # 此步的网络故障不应阻断 UI-Vault 发布；构建产物已有离线“未核实”占位。
-      - name: 刷新已公开来源项目的 GitHub 状态
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true
-        continue-on-error: true
-        env:
-          GH_PROJECT_HEALTH_TOKEN: ${{ github.token }}
-        run: node scripts/project-health.mjs --live
       - name: 采集预览站点 HTTP 与 iframe 限制证据
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true
         continue-on-error: true

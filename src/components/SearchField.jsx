@@ -14,7 +14,7 @@ export function SearchField({value,onChange,onSubmit,searchRef,id='search',contr
       aria-keyshortcuts={shortcuts||undefined} aria-controls={controls} disabled={disabled}
       aria-invalid={invalid||undefined} aria-describedby={describedBy}
       onKeyDown={event=>{
-        if(disabled)return;
+        if(disabled||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;
         if(event.key==='Escape'&&onEscape){event.preventDefault();event.stopPropagation();onEscape();return;}
         if(event.key==='Escape'&&value){event.preventDefault();event.stopPropagation();onChange('');}
         if(event.key==='Enter'&&value.trim()){

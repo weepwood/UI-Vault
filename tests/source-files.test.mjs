@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getSourceFiles,downloadSourceText,SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
+import {getSourceFiles,downloadSourceText,SOURCE_EXTENSIONS,readSourceText,writePreparedClipboard} from '../assets/core/source-files.js';
 import {checkEntry} from '../scripts/lib/catalog.mjs';
 
 const asset={id:'example',title:'示例',description:'测试',type:'demo',source:'local',
@@ -56,8 +56,10 @@ test('React 源码弹窗具有文件选择、按文件读取、复制和下载',
   const {readFile}=await import('node:fs/promises');
   const dialog=await readFile(new URL('../src/components/ProjectDialog.jsx',import.meta.url),'utf8');
   assert.match(dialog,/getSourceFiles\(asset\)/);
-  assert.match(dialog,/<WorkbenchSelect id="source-file-select"/);
-  assert.match(dialog,/resolveAsset\(path\)/);
+  assert.match(dialog,/className="source-file-browser"/);
+  assert.match(dialog,/source-tree-current/);
+  assert.doesNotMatch(dialog,/id="source-file-select"/);
+  assert.match(dialog,/readSourceText\(path,\{assetId:asset.id,signal:controller.signal\}\)/);
   assert.match(dialog,/source\.path===selectedFile\?\.path/);
   assert.match(dialog,/id="source-download"/);
   assert.match(dialog,/downloadSourceText\(source\.text,selectedFile\.name\)/);
@@ -99,4 +101,44 @@ test('从真实登记文件在隔离目录编译接入文档的React示例',asyn
   assert.ok(result.outputFiles.some(f=>f.path.endsWith('.js')&&f.text.includes('reuse-result')));
   assert.ok(result.outputFiles.some(f=>f.path.endsWith('.css')&&f.text.includes('.search-field')&&f.text.includes('.wb-reuse-theme[data-theme=')));
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('私有标识与路径不进入公开源码浏览或目录构建',()=>{
+ const secret='demos/private-registry/sample/index.html';
+ assert.deepEqual(getSourceFiles({...asset,sourceFiles:[{path:secret}]}),[]);
+ assert.deepEqual(getSourceFiles({...asset,privateSnapshot:true}),[]);
+ assert.deepEqual(getSourceFiles({...asset,id:'private-sample'}),[]);
+ assert.ok(checkEntry({...asset,preview:secret,code:secret},categories).length);
+ assert.ok(checkEntry({...asset,sourceFiles:[{path:secret}]},categories).length);
+ assert.ok(checkEntry({...asset,designGuidePath:'demos/private-registry/sample/Design.md'},categories).length);
+});
+
+test('公开源码读取严格限制大小、拒绝跳转并响应取消',async()=>{
+ const base='https://example.test/UI-Vault/';
+ const path='demos/example/index.html';
+ assert.equal(await readSourceText(path,{base,fetcher:async(url,opts)=>{assert.equal(url,base+path);assert.equal(opts.redirect,'error');return new Response('中文');}}),'中文');
+ await assert.rejects(readSourceText(path,{base,max:4,fetcher:async()=>new Response('中文')}),/大小上限/);
+ await assert.rejects(readSourceText('demos/Private-Registry/example/index.html',{base,fetcher:()=>{throw Error('不得读取')}}),/非公开源码路径/);
+ const controller=new AbortController();
+ controller.abort();
+ await assert.rejects(readSourceText(path,{base,signal:controller.signal,fetcher:()=>{throw Error('不得读取')}}),{name:'AbortError'});
+ await assert.rejects(readSourceText(path,{base,timeout:5,fetcher:(_url,{signal})=>new Promise((_r,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))}),/超时/);
+});
+
+test('异步剪贴板在手势阶段立即调用，取消后不写入旧文本',async()=>{
+ let resolve,invoked=false,stored='';
+ const controller=new AbortController();
+ const prepared=new Promise(r=>resolve=r);
+ class Item{constructor(data){this.data=data;}}
+ const clipboard={async write(items){invoked=true;stored=await (await items[0].data['text/plain']).text();}};
+ const operation=writePreparedClipboard(prepared,{signal:controller.signal,clipboard,Item});
+ assert.equal(invoked,true);
+ resolve('当前资产');
+ await operation;
+ assert.equal(stored,'当前资产');
+ const stale=new AbortController();
+ let finish;
+ const pending=writePreparedClipboard(new Promise(r=>finish=r),{signal:stale.signal,clipboard,Item});
+ stale.abort();finish('旧资产');
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(stored,'当前资产');
 });

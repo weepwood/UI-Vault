@@ -435,7 +435,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;box-shadow:0 1px 4px 
 @keyframes fxArcL{from{background-position:0 0}to{background-position:calc(var(--s) * 120) 0}}
 @keyframes fxArcR{from{background-position:calc(var(--s) * 180) 0}to{background-position:calc(var(--s) * 60) 0}}
 
-@media(prefers-reduced-motion:reduce){.scene *,.scene::before,.scene::after{animation-play-state:paused!important}}
+@media(prefers-reduced-motion:reduce){.scene *,.scene::before,.scene::after,.item:hover .scene.thumb *,.item:hover .scene.thumb::before,.item:hover .scene.thumb::after{animation-play-state:paused!important}}
+html.document-hidden .scene *,html.document-hidden .scene::before,html.document-hidden .scene::after,html.document-hidden .item:hover .scene.thumb *{animation-play-state:paused!important}
 .scene.offscreen *,.scene.offscreen::before,.scene.offscreen::after{animation-play-state:paused!important}
 .scene>i{contain:layout paint}
 
@@ -1337,7 +1338,21 @@ const SKINS=[
  {id:'brutal',n:'新野兽派',d:'粗描边 · 硬投影 · 高饱和撞色',c:['#fff3d1','#ffd23f','#ff4f8b']}
 ];
 let S=Object.assign({},DEF);
-try{Object.assign(S,JSON.parse(localStorage.getItem('backdrop-studio')||'{}'))}catch(e){}
+try{
+ const saved=JSON.parse(localStorage.getItem('backdrop-studio')||'{}');
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+  for(const key of Object.keys(DEF))if(typeof saved[key]===typeof DEF[key])S[key]=saved[key];
+ }
+}catch(e){}
+if(!FX.some(f=>f.id===S.fx))S.fx=DEF.fx;
+if(!Number.isInteger(S.pal)||S.pal<0||S.pal>=P.length)S.pal=DEF.pal;
+for(const [key,min,max,step] of [['int',20,100,1],['spd',25,300,5],['blr',0,70,1]]){
+ S[key]=Number.isFinite(S[key])?Math.min(max,Math.max(min,Math.round(S[key]/step)*step)):DEF[key];
+}
+for(const [key,allowed] of Object.entries({motion:['dynamic','static'],device:['desktop','mobile'],cat:['all',...Object.keys(CAT)],skin:SKINS.map(k=>k.id),tpl:['none','hero','card','dash']})){
+ if(!allowed.includes(S[key]))S[key]=DEF[key];
+}
+S.q=S.q.slice(0,200);
 const save=()=>{try{localStorage.setItem('backdrop-studio',JSON.stringify(S))}catch(e){}};
 const fx=()=>FX.find(f=>f.id===S.fx)||FX[0];
 
@@ -1426,7 +1441,7 @@ function update(){
   document.documentElement.dataset.skin=S.skin;
   $('#skinName').textContent=SKINS.find(k=>k.id===S.skin).n;
   $$('.sk').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===S.skin)));
-  const bg=$('#appbg');bg.dataset.engine=isEng(f)?'2d':'';bg.dataset.fx=f.id;paint(bg,S.pal);bg.style.setProperty('--int',S.int/100);bg.style.setProperty('--blur',S.blr);
+  const bg=$('#appbg');bg.classList.toggle('static',S.motion==='static');bg.dataset.engine=isEng(f)?'2d':'';bg.dataset.fx=f.id;paint(bg,S.pal);bg.style.setProperty('--int',S.int/100);bg.style.setProperty('--blur',S.blr);
   // keep active thumb colored with current palette
   $$('.item').forEach(b=>{const sc=b.firstElementChild;const id=b.dataset.id;paint(sc,id===S.fx?S.pal:FX.find(x=>x.id===id).pal)});
   thumbs.forEach(th=>{const pl=th.id===S.fx?S.pal:FXI[th.id].pal;if(pl!==th.pal){th.pal=pl;th.dirty=true}});
@@ -1476,7 +1491,7 @@ frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();m
   $('#toolbar').classList.remove('hide');});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#skinPop').hidden){togglePop(false);$('#skinBtn').focus();return}
-  if(e.target.matches('input')||$('#dlg').open)return;
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.target.matches('input,select,textarea,[contenteditable=true]')||$('#dlg').open)return;
   if((e.key===' '||e.key==='Enter')&&e.target.closest('button'))return;
   if(e.target.closest('.skin-pop'))return;
   if(e.key==='t'||e.key==='T'){cycleSkin();return}
@@ -1486,7 +1501,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='r'||e.key==='R')shuffle();
   else if(e.key==='f'||e.key==='F')$('#full').click();
 });
-document.addEventListener('visibilitychange',()=>stage.style.animationPlayState=document.hidden?'paused':'');
+document.addEventListener('visibilitychange',()=>{document.documentElement.classList.toggle('document-hidden',document.hidden);if(!document.hidden)stageDirty=true;});
 
 
 /* ---------- render loop：帧率上限 + 像素预算 + 不可见即暂停 + WebGL 自动兜底 ---------- */

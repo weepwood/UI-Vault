@@ -65,15 +65,15 @@ test('设置视图导航保留项目 ID，并支持返回和取消订阅',()=>{
   assert.equal(events.length,1);
 });
 
-test('项目状态管理是独立可分享视图，旧资源深链接保留',()=>{
+test('旧项目状态链接回到资产展示，保留资产深链接',()=>{
  const host=createHost('https://example.test/UI-Vault/?asset=demo&view=operations');
  const router=createWorkbenchRouter(host);
- assert.deepEqual(router.read(),{asset:'demo',view:'operations',variant:'original'});
+ assert.deepEqual(router.read(),{asset:'demo',view:'library',variant:'original'});
  router.setView('library','push');
  assert.equal(router.read().view,'library');
  assert.equal(router.read().asset,'demo');
- router.setView('operations','push');
- assert.equal(new URL(host.location.href).searchParams.get('view'),'operations');
+ assert.throws(()=>router.setView('operations','push'),RangeError);
+ assert.equal(new URL(host.location.href).searchParams.has('view'),false);
 });
 
 

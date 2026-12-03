@@ -36,7 +36,7 @@ test('切换项目取消旧的源码请求，晚到的响应不能覆盖新项�
 test('多文件 Demo 不能当作单文件复制；外部项目不发起源码请求',()=>{
   assert.deepEqual(getSourceFiles(asset('many',{copyable:false})),[]);
   assert.deepEqual(getSourceFiles(asset('remote',{source:'external',code:undefined})),[]);
-  const fetchAt=dialog.indexOf('fetch(resolveAsset(path)');
+  const fetchAt=dialog.indexOf('readSourceText(path,');
   assert.ok(fetchAt>0,'缺少本地源码请求');
   assert.ok(dialog.indexOf("if(asset.source!=='local'){")<fetchAt,'外部项目必须在请求之前返回');
   assert.ok(dialog.indexOf('if(!selectedFile){')<fetchAt,'未登记源码文件时必须在请求之前返回');

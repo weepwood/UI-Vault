@@ -18,6 +18,7 @@ export function selectAssetVersion(asset,id){
     license:version.license||asset.license,
     projectId:version.projectId||asset.projectId,
     // 对话框必须显示版本对应的源码；不能误下载原始版本的独立包。
+    copyable:false,
     bundleFiles:undefined,
     publish:undefined
   };

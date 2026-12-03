@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""正式验收：主站 axe 扫描及 Firefox/WebKit 基础交互；不将第三方 iframe 算作主站通过。"""
+"""正式验收：主站 axe 扫描及 WebKit 基础交互（Firefox 可选）；不将第三方 iframe 算作主站通过。"""
 import json
-from subprocess import check_output
-from tempfile import TemporaryDirectory
+import argparse
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
@@ -47,47 +46,27 @@ def open_parameters(page):
     return panel
 
 def design_workflow(page,origin):
-    """Release smoke of the new actual knowledge-to-delivery UI, not a mock."""
-    page.goto(origin+"?asset=workbench-components",wait_until="domcontentloaded")
+    """Cross-browser reference export without relying on clipboard permission support."""
+    page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
     page.locator("#preview-info").click()
-    page.locator("#tab-page-info").click()
-    page.get_by_role("button",name="查看 AI 复用证据").click()
-    page.locator(".knowledge-composition > summary").click()
-    plan=page.locator(".design-plan")
-    plan.locator(":scope > summary").click()
-    spacing=plan.get_by_label("规范基础间距",exact=True)
-    expect(spacing).to_have_value("12")
-    spacing.fill("22")
-    plan.get_by_label("规范表面颜色",exact=True).fill("#e3e5eb")
-    plan.get_by_role("button",name="同步尺寸至另一主题").click()
-    theme=plan.get_by_label("规范基准主题")
-    theme.select_option("dark")
-    expect(spacing).to_have_value("22")
-    expect(plan.get_by_label("规范表面颜色",exact=True)).to_have_value("#191e27")
-    theme.select_option("light")
-    expect(plan.get_by_label("规范表面颜色",exact=True)).to_have_value("#e3e5eb")
-    plan.get_by_role("button",name="工程交付",exact=True).click()
-    delivery=plan.locator(".design-registry-delivery")
-    delivery.get_by_label("规范 Registry 组合").select_option("react")
-    expect(delivery.get_by_text("已锁定",exact=False)).to_be_visible()
+    expect(page.get_by_role("button",name="仅复制提示词",exact=True)).to_be_enabled()
+    page.get_by_text("查看资料与下载",exact=True).click()
     with page.expect_download() as download:
-        delivery.get_by_role("button",name="下载 Registry 设计交付 JSON",exact=True).click()
-    doc=json.loads(download.value.path().read_text("utf-8"))
-    assert doc["version"]==2 and doc["profile"]=="react" and doc["design"]["proposal"]["spacing"]==22
-    # Verify the downloaded lock against the actual installer, not a stale
-    # literal file count or a closure reconstructed from the download itself.
-    requested=["foundation-react-button","foundation-react-input","foundation-react-switch","foundation-react-primitives"]
-    assert doc["requested"]==requested
-    with TemporaryDirectory(prefix="ui-vault-release-plan-") as host:
-        expected=json.loads(check_output(["node",str(ROOT/"scripts/install-registry.mjs"),"--plan",str(DIST/"registry"),host,*requested],cwd=ROOT,text=True))
-    assert doc["registryVersion"]==expected["registryVersion"]
-    assert [m["id"] for m in doc["modules"]]==[m["id"] for m in expected["modules"]]
-    assert doc["runtime"]==expected["runtime"]
-    assert len(doc["files"])==len(expected["files"])>0
-    assert {f["path"]:f["sha256"] for f in doc["files"]}=={f["path"]:f["sha256"] for f in expected["files"]}
-    assert page.locator(".knowledge-record").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        page.get_by_role("button",name="PROMPT.md",exact=True).click()
+    prompt=download.value.path().read_text("utf-8")
+    assert "- ID：command-palette" in prompt
+    assert "## 参考文件：demos/curated/command-palette/index.html" not in prompt
+    with page.expect_download() as download:
+        page.get_by_role("button",name="下载参考资料",exact=True).click()
+    text=download.value.path().read_text("utf-8")
+    assert "## 参考文件：demos/curated/command-palette/index.html" in text
+    assert text.startswith(prompt)
+    assert page.locator(".ai-context-panel").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-firefox",action="store_true",help="可选 Firefox 专项，不属于当前发布门禁")
+    args=parser.parse_args()
     OUTPUT.mkdir(exist_ok=True)
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(QuietHandler,directory=str(DIST)))
     Thread(target=server.serve_forever,daemon=True).start()
@@ -110,7 +89,7 @@ def main():
                             blockers+=scan(page,f"{scheme}-{width}-design-workflow")
                         finally:
                             context.close()
-            for name in ("firefox","webkit"):
+            for name in (("firefox","webkit") if args.include_firefox else ("webkit",)):
                 try:
                     with closing(getattr(p,name).launch()) as browser:
                         context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN")

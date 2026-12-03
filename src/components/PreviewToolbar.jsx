@@ -1,10 +1,11 @@
 import {useState} from 'react';
+import {AIQuickCopy} from './AIContext.jsx';
 import {ViewportSwitcher} from './ViewportSwitcher.jsx';
 export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../../assets/core/github-source-link.js';
-export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,privateStudyOptions=[],liked,onFavorite,
-  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,onParameters,parametersOpen=false}){
+export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
+  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,onParameters,parametersOpen=false,onCopyText,notify}){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
   const [favoritePulse,setFavoritePulse]=useState(0);
   const kind=asset?(labels[asset.type]||asset.type)+' · '+
@@ -30,7 +31,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
     <div className="topbar-tools">
       <ViewportSwitcher mode={previewMode} customWidth={customWidth} onChange={onChangePreview}
         onCustomWidth={onCustomWidth} stageElement={stageElement} visible={asset?.source==='local'}/>
-      {(asset?.privateViews?.length>0||privateStudyOptions.length>0)&&<WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId||'archive'} onChange={onPrivateView} options={[{value:'archive',label:'历史与源码'},...(asset.privateViews||[]).map(v=>({value:v.id,label:v.label})),...privateStudyOptions]} icon="layers" className="select-field--version"/>}
+      {(asset?.privateViews?.length>0)&&<WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId||'archive'} onChange={onPrivateView} options={[{value:'archive',label:'历史与源码'},...(asset.privateViews||[]).map(v=>({value:v.id,label:v.label}))]} icon="layers" className="select-field--version"/>}
       {versions.length>0&&<WorkbenchSelect id="asset-version" label="切换设计版本" value={versionId}
         onChange={onChangeVersion} options={versionOptions} icon="layers" className="select-field--version"/>}
       <button id="preview-search" className="topbar-search-action" type="button"
@@ -40,6 +41,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
       {onParameters&&<button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">
+        {onCopyText&&effectiveAsset&&!effectiveAsset.privateSnapshot&&<AIQuickCopy key={effectiveAsset.id+":"+effectiveAsset.preview+":"+versionId} asset={effectiveAsset} version={versionId} onCopyText={onCopyText} notify={notify}/>}
         <button type="button" id="preview-info" className="info-action" aria-label="项目说明 / 源码" aria-haspopup="dialog"
           aria-controls="project-dialog" disabled={!asset} onClick={onInfo}>
           <Icon name="book-open"/><span>项目说明 / 源码</span>

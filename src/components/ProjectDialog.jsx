@@ -2,15 +2,12 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {projectInfoMarkup} from '../../assets/core/workbench.js';
 import {resolveAsset} from '../../assets/core/render.js';
-import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
-import {getSourceFiles,downloadSourceText} from '../../assets/core/source-files.js';
-import {getRepositoryArchiveUrl,getStandaloneBundlePath,getFoundationProjectPath} from '../../assets/core/project-delivery.js';
-import {assetReuseManifest} from '../../assets/core/reuse-manifest.js';
-import {ProjectHealthPanel} from './ProjectHealthPanel.jsx';
+import {Icon} from './WorkbenchSelect.jsx';
+import {getSourceFiles,downloadSourceText,readSourceText} from '../../assets/core/source-files.js';
+import {getRepositoryArchiveUrl,getStandaloneBundlePath} from '../../assets/core/project-delivery.js';
 import {DesignGuide} from './DesignGuide.jsx';
+import {AIContextPanel} from './AIContext.jsx';
 import {SourceCode} from './SourceCode.jsx';
-import {RegistryBrowser} from './RegistryBrowser.jsx';
-import {KnowledgeRecord} from './KnowledgeRecord.jsx';
 import {DemoParameterPanel} from './DemoParameterPanel.jsx';
 import {parameterSchemaFor} from '../../assets/core/demo-parameters.js';
 
@@ -139,22 +136,13 @@ function PageInfoPanel({info,asset}){
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,projectHealthSnapshot=null,open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
+export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
   const [tab,setTab]=useState('overview');
   const [filePath,setFilePath]=useState('');
+  const [sourceRetry,setSourceRetry]=useState(0);
   const [wrapSource,setWrapSource]=useState(false);
   const [highlightSource,setHighlightSource]=useState(false);
-  const [registryOpen,setRegistryOpen]=useState(false);
   const [sourceToolsOpen,setSourceToolsOpen]=useState(false);
-  const [knowledgeOpen,setKnowledgeOpen]=useState(false);
-  const knowledgeDisclosure=useRef(null);
-  const routeFocusToKnowledge=useRef(false);
-  useLayoutEffect(()=>{
-    if(!open){routeFocusToKnowledge.current=false;return;}
-    if(tab!=='page-info'||!knowledgeOpen||!routeFocusToKnowledge.current)return;
-    routeFocusToKnowledge.current=false;
-    knowledgeDisclosure.current?.focus();
-  },[open,tab,knowledgeOpen]);
   // 只保存“真正取回（或失败）的源码”；加载占位与未打开时的提示由下面的 source 在渲染期派生。
   const [loadedSource,setSource]=useState({id:null,path:null,text:'',status:'',ready:false});
   const [pageInfo,setPageInfo]=useState({id:null,info:null});
@@ -181,12 +169,12 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   // 切换资产必须同步丢弃上一次的标签页、源码与页面信息：若改成渲染期派生，
   // 再次打开同一资产时会命中旧内容而不再重新请求源码（现有测试也锁定了这个 effect 形态）。
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(()=>{setTab('overview');setRegistryOpen(false);setKnowledgeOpen(false);setSourceToolsOpen(false);setFilePath('');setSource({id:null,path:null,text:'',status:'',ready:false});setPageInfo({id:null,info:null});},[assetId,assetPreview]);
+  useEffect(()=>{setTab('overview');setSourceToolsOpen(false);setFilePath('');setSource({id:null,path:null,text:'',status:'',ready:false});setPageInfo({id:null,info:null});},[assetId,assetPreview]);
   useEffect(()=>{
     if(!root)return;
     if(open&&assetId){
-      savedFocus.current=document.activeElement;
       if(!root.open){
+        savedFocus.current=document.activeElement;
         root.showModal();
         lockDialogHeight(root);
       }
@@ -194,7 +182,10 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
   },[root,open,assetId]);
   useEffect(()=>{
     if(!root)return;
+    let backdropPointer=null;
     const close=()=>{
+      if(root.open)return;
+      backdropPointer=null;
       root.style.removeProperty('height');
       delete root.dataset.stableHeight;
       onOpenChange(false);
@@ -202,15 +193,22 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       if(target?.isConnected&&!target.disabled&&!target.closest?.('[inert]'))target.focus?.({preventScroll:true});
       savedFocus.current=null;
     };
-    const outer=event=>{
-      if(event.target!==root)return;
+    const outside=event=>{
       const rect=root.getBoundingClientRect();
-      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)
-        onOpenChange(false);
+      return event.target===root&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom);
     };
+    const down=event=>{backdropPointer=event.isPrimary&&event.button===0&&outside(event)?event.pointerId:null;};
+    const up=event=>{
+      const dismiss=backdropPointer===event.pointerId&&outside(event);
+      backdropPointer=null;
+      if(dismiss)onOpenChange(false);
+    };
+    const cancel=()=>{backdropPointer=null;};
     root.addEventListener('close',close);
-    root.addEventListener('click',outer);
-    return ()=>{root.removeEventListener('close',close);root.removeEventListener('click',outer);};
+    root.addEventListener('pointerdown',down);
+    root.addEventListener('pointerup',up);
+    root.addEventListener('pointercancel',cancel);
+    return ()=>{root.removeEventListener('close',close);root.removeEventListener('pointerdown',down);root.removeEventListener('pointerup',up);root.removeEventListener('pointercancel',cancel);};
   },[root,onOpenChange]);
   useEffect(()=>{
     if(!open||tab!=='source'||!asset)return;
@@ -226,11 +224,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     // 仅在文件发生变化或尚未成功加载时请求。来回切换说明与源码时复用已显示内容，避免先闪出加载态。
     if(source.id===asset.id&&source.path===path&&source.ready)return;
     const controller=new AbortController();
-    fetch(resolveAsset(path),{cache:'no-cache',signal:controller.signal})
-      .then(async response=>{
-        if(!response.ok)throw Error('HTTP '+response.status);
-        return response.text();
-      })
+    readSourceText(path,{assetId:asset.id,signal:controller.signal})
       .then(code=>{
         if(!controller.signal.aborted)setSource({id:asset.id,path,text:code,status:selectedFile.language+' · '+code.split('\n').length+' 行',ready:true});
       })
@@ -244,7 +238,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     // 把它们写进依赖会让本 effect 自己写入的结果再次把它唤醒（重复请求同一文件），
     // 所以这里故意只依赖请求键：资产、标签页与文件路径。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[asset?.id,open,tab,selectedFile?.path]);
+  },[asset?.id,open,tab,selectedFile?.path,sourceRetry]);
   useEffect(()=>{
     if(!assetId||assetSource!=='local')return;
     const receive=event=>{
@@ -290,20 +284,12 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
     activateTab(next,'keyboard');
     document.getElementById('tab-'+next)?.focus();
   }
-  const registryAvailable=['ui-foundation-kit','workbench-components'].includes(asset?.id);
-  const registryActive=registryOpen&&registryAvailable;
   const kind=asset?(labels[asset.type]||asset.type)+' · '+
     (asset.privateSnapshot?'本地源码档案':asset.source==='local'?'本地 Demo':asset.siteUrl?'在线预览':'外部项目'):'项目资料';
   const isCurrent=source.id===asset?.id&&source.path===selectedFile?.path;
   // 独立交付文件通过静态白名单生成；外部仓库由 GitHub 提供整仓快照。
   const standaloneBundle=getStandaloneBundlePath(asset);
-  const foundationProject=getFoundationProjectPath(asset);
   const repositoryArchive=getRepositoryArchiveUrl(asset);
-  function downloadReuseManifest(){
-    if(!asset)return;
-    try{downloadSourceText(JSON.stringify(assetReuseManifest(asset),null,2)+'\n',asset.id+'-reuse.json');notify('复用清单已下载');}
-    catch{notify('复用清单下载失败');}
-  }
   function downloadCurrent(){
     if(!isCurrent||!source.ready||!selectedFile)return;
     try{const name=downloadSourceText(source.text,selectedFile.name);notify('已下载 '+name);}
@@ -338,38 +324,29 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       {asset?.designGuidePath&&<button id="tab-design-guide" type="button" role="tab" data-info-tab="design-guide"
         aria-selected={String(tab==='design-guide')} aria-controls="dialog-design-guide"
         tabIndex={tab==='design-guide'?0:-1} onClick={clickTab}>
-        <Icon name="file-text"/><span>Design.md</span>
+        <Icon name="file-text"/><span>设计指南</span>
       </button>}
       <span className="dialog-tab-indicator" ref={indicator} aria-hidden="true"/>
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel"
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>
-      {asset&&!asset.privateSnapshot&&<div className="knowledge-entry knowledge-entry--shortcut">
-        <button type="button" aria-controls="project-knowledge-entry" onClick={event=>{
-          routeFocusToKnowledge.current=true;
-          setKnowledgeOpen(true);
-          activateTab('page-info',tabInput(event));
-        }}>复用与 AI 接入</button>
-        <span>查看许可声明、交付方式与当前版本的 AI 接入清单</span>
-      </div>}
+      {open&&tab==='overview'&&asset&&!asset.privateSnapshot&&<AIContextPanel key={asset.id+":"+asset.preview+":"+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}/>}
+      {['ui-foundation-kit','workbench-components'].includes(asset?.id)&&<button type="button" className="parameter-dock-launch" onClick={()=>onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
       <div id="project-info" className="project-info" onClick={infoClick}
         dangerouslySetInnerHTML={{__html:asset?projectInfoMarkup(asset,labels):''}}/>
       {asset?.relatedAssets?.length>0&&<section className="project-info"><h3>同类设计研究</h3><p>参考候选，不表示实现等价或已通过复用验证。</p><div className="project-links">{asset.relatedAssets.map(r=><button key={r.id} type="button" onClick={()=>onRelatedAsset?.(r.id)}>{r.title} · {r.relationship}</button>)}</div></section>}
     </section>
-    <section id="dialog-source" className={'dialog-pane dialog-source-pane'+(registryActive?' registry-source-pane':'')} role="tabpanel"
+    <section id="dialog-source" className="dialog-pane dialog-source-pane" role="tabpanel"
       aria-labelledby="tab-source" tabIndex={0} hidden={tab!=='source'}>
-      {!registryActive&&<button type="button" className="source-compact-toggle" aria-expanded={sourceToolsOpen} aria-controls="source-delivery-tools" onClick={()=>setSourceToolsOpen(value=>!value)}>{sourceToolsOpen?'收起交付工具':'交付与阅读工具'}<Icon name="chevron-down"/></button>}
-      <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={sourceToolsOpen||registryActive}>
-      <div className="source-actions" hidden={registryActive}>
+      {<button type="button" className="source-compact-toggle" aria-expanded={sourceToolsOpen} aria-controls="source-delivery-tools" onClick={()=>setSourceToolsOpen(value=>!value)}>{sourceToolsOpen?'收起交付工具':'交付与阅读工具'}<Icon name="chevron-down"/></button>}
+      <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={sourceToolsOpen}>
+      <div className="source-actions">
         <div className="source-file-controls">
-          {files.length>1
-            ?<WorkbenchSelect id="source-file-select" label="选择源码文件" icon="file-code"
-              value={selectedFile?.path||''} onChange={setFilePath}
-              options={files.map(file=>({value:file.path,label:file.label}))}/>
-            :selectedFile?<span className="source-file-label">{selectedFile.name}</span>:null}
+          {files.length===1&&selectedFile&&<span className="source-file-label">{selectedFile.name}</span>}
           <span id="source-status" role="status">{isCurrent?source.status:'选择源码标签后加载'}</span>
+          {isCurrent&&source.status==='源码加载失败'&&<button type="button" className="text-reset" onClick={()=>{setSource({id:null,path:null,text:'',status:'',ready:false});setSourceRetry(n=>n+1);}}>重新读取源码</button>}
         </div>
-        <div className="source-buttons" role="group" aria-label="当前资源交付操作">
+        <div className="source-buttons" role="group" aria-label="源码操作">
           <button type="button" id="source-copy" disabled={!isCurrent||!source.ready}
             onClick={()=>onCopyText(source.text,'项目源码已复制')}>
             <Icon name="copy"/><span>复制源码</span>
@@ -382,7 +359,6 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
             download={asset.id+'.zip'} className="source-standalone-action" title="仅包含该 Demo 已审核的独立文件">
             <Icon name="download"/><span>下载独立演示 ZIP</span>
           </a>}
-          {foundationProject&&<a id="source-foundation-project" href={resolveAsset(foundationProject)} download="ui-foundation-kit-project.zip" className="source-standalone-action" title="含 Token、CSS、构建脚本、框架适配器和许可；不含 node_modules"><Icon name="download"/><span>下载 Foundation 源码工程</span></a>}
           {repositoryArchive&&<a id="source-repo-archive" href={repositoryArchive}
             target="_blank" rel="noopener noreferrer"
             title="GitHub 仓库快照；若当前资源属于仓库子目录，压缩包将包含完整仓库">
@@ -393,24 +369,21 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
           </a>
         </div>
       </div>
-      <p className="source-delivery-note" role="note" hidden={registryActive}>
-        {asset?.privateSnapshot?'历史源码、版本哈希及变更证据位于主预览区。没有独立交付包。':foundationProject?'Foundation 源码工程包含可离线构建的 Token/CSS、静态演示与 React/Vue/GPUI 适配源码及说明。Vue 示例包含 npm 锁文件，使用 npm ci 安装；本包不含 node_modules。':asset?.source==='external'
-          ?'外部项目仍在原仓库独立维护。仓库 ZIP 是完整源码快照，不保证仅包含当前演示，也不代表已获得商业复用许可。'
+      <p className="source-delivery-note" role="note">
+        {asset?.privateSnapshot?'历史源码、版本哈希及变更证据位于主预览区。没有独立交付包。':asset?.source==='external'
+          ?'仓库 ZIP 包含完整项目；复用前请核对许可证与依赖。'
           :standaloneBundle
             ?'独立演示 ZIP 只包含该页面需要的已登记静态文件，可脱离 UI-Vault 工作台使用。'
             :asset?.copyable===true
               ?'该 Demo 是可独立保存的单文件页面；如需复用，请保留源码中的来源与许可证说明。'
-              :'当前项目尚未登记可独立交付的完整文件包。请通过 GitHub 查阅依赖和构建方式，避免仅复制 HTML 导致功能缺失。'}
+              :'源码供参考；依赖与构建方式请查看原项目。'}
       </p>
-      <div className="source-delivery-note source-manifest-actions"><button type="button" id="source-reuse-manifest" hidden={registryActive} onClick={downloadReuseManifest} disabled={!asset}>导出复用清单 JSON</button>{registryAvailable&&<button type="button" aria-expanded={registryOpen} onClick={event=>{event.currentTarget.closest('.dialog-source-pane').scrollTop=0;setRegistryOpen(value=>!value);}}>{registryOpen?'返回源码':asset?.id==='workbench-components'?'浏览通用 Foundation Registry':'浏览 Foundation Registry'}</button>}</div>
-      {registryActive&&asset?.id==='workbench-components'&&<p className="source-delivery-note">当前浏览的是通用 Foundation 组件及 Token 安装入口，不是 SearchField / WorkbenchSelect 的独立安装包。返回源码可查看真实工作台实现与接入说明。</p>}
-      {!registryActive&&selectedFile&&<div className="source-reader-tools"><span className="source-current-path" title={selectedFile.path}>{selectedFile.path}</span><label className="source-wrap-toggle"><input type="checkbox" checked={wrapSource} onChange={event=>setWrapSource(event.target.checked)}/> 自动换行</label><label className="source-wrap-toggle"><input type="checkbox" checked={highlightSource} onChange={event=>setHighlightSource(event.target.checked)}/> 语法高亮</label></div>}
+      {selectedFile&&<div className="source-reader-tools"><span className="source-current-path" title={selectedFile.path}>{selectedFile.path}</span><label className="source-wrap-toggle"><input type="checkbox" checked={wrapSource} onChange={event=>setWrapSource(event.target.checked)}/> 自动换行</label><label className="source-wrap-toggle"><input type="checkbox" checked={highlightSource} onChange={event=>setHighlightSource(event.target.checked)}/> 语法高亮</label></div>}
       </div>
-      {registryActive?open&&tab==='source'&&<RegistryBrowser onCopyText={onCopyText}/>:<>
       <div className="source-reader-layout">
-      {files.length>1&&<details className="source-file-browser" key={asset?.id+':'+asset?.preview}><summary>源码文件目录 · {files.length} 项</summary><ul aria-label="已登记源码文件">{files.map(file=><li key={file.path}><button type="button" onClick={()=>setFilePath(file.path)} aria-pressed={file.path===selectedFile?.path}><Icon name="file-code"/><span>{file.name}</span><small>{file.path.slice(0,file.path.lastIndexOf('/'))}</small></button></li>)}</ul></details>}
+      {files.length>1&&<details className="source-file-browser" key={asset?.id+':'+asset?.preview}><summary><span className="source-tree-current">{selectedFile?.name||'选择文件'}</span><span className="source-tree-count">{files.length} 个文件</span></summary><ul aria-label="已登记源码文件">{files.map(file=><li key={file.path}><button type="button" onClick={()=>setFilePath(file.path)} aria-pressed={file.path===selectedFile?.path}><Icon name="file-code"/><span>{file.name}</span><small>{file.path.slice(0,file.path.lastIndexOf('/'))}</small></button></li>)}</ul></details>}
       <pre tabIndex={0} aria-label="源码阅读区" className={'source-view'+(wrapSource?' source-view-wrap':'')}><SourceCode text={isCurrent?source.text:'选择“源代码”查看项目实现。'} language={selectedFile?.language} enabled={Boolean(highlightSource&&open&&tab==='source'&&isCurrent&&source.ready)}/></pre>
-      </div></>}
+      </div>
     </section>
     <section id="dialog-page-info" className="dialog-pane page-info-pane" role="tabpanel"
       aria-labelledby="tab-page-info" tabIndex={0} hidden={tab!=='page-info'}>
@@ -423,14 +396,9 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
         <a hidden={project.privateSnapshot} href={project.repository} target="_blank" rel="noopener noreferrer"
           title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>
       </section>}
-      <ProjectHealthPanel project={project} snapshot={projectHealthSnapshot}/>
       {open&&tab==='page-info'&&parameterSchemaFor(asset)&&onEditParameters&&<button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
       {open&&tab==='page-info'&&parameterSchemaFor(asset)&&<DemoParameterPanel key={asset.id+':'+asset.preview} asset={asset} notify={notify}/>}
       <PageInfoPanel info={pageInfo.id===asset?.id?pageInfo.info:null} asset={asset}/>
-      {asset&&!asset.privateSnapshot&&<div className="knowledge-entry" id="project-knowledge-entry"><button type="button" ref={knowledgeDisclosure} aria-expanded={knowledgeOpen} onClick={()=>setKnowledgeOpen(value=>!value)}>{knowledgeOpen?'收起 AI 复用证据':'查看 AI 复用证据'}</button>{open&&tab==='page-info'&&knowledgeOpen&&<KnowledgeRecord key={asset.id+':'+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}
-        onOpenSource={path=>{if(!files.some(file=>file.path===path))return;setFilePath(path);setRegistryOpen(false);setTab('source');sourceTab.current?.focus();}}
-        onOpenGuide={asset.designGuidePath?()=>{setTab('design-guide');root.querySelector('#tab-design-guide')?.focus();}:undefined}
-        onOpenRegistry={registryAvailable?()=>{setRegistryOpen(true);setTab('source');sourceTab.current?.focus();}:undefined}/>}</div>}
     </section>
     {asset?.designGuidePath&&<section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel"
       aria-labelledby="tab-design-guide" tabIndex={0} hidden={tab!=='design-guide'}>

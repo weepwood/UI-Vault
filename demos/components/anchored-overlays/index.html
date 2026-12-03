@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>锚点浮层 · Popover 与 Tooltip</title>
+<style>
+:root{color-scheme:light;--canvas:#f3f5f6;--surface:#fff;--ink:#26313a;--muted:#606d77;--line:#dce2e5;--accent:#385e7b;--soft:#eaf0f4;--shadow:0 8px 28px #2037481c;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#181e23;--surface:#222b32;--ink:#eaf0f4;--muted:#abb9c4;--line:#3b4953;--accent:#a3cbea;--soft:#30414e;--shadow:0 8px 28px #0005}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:24px 16px}
+main{width:min(100%,440px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}p{margin:0;font-size:13px;color:var(--muted)}
+.panel{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.row+.row{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
+.row strong{display:block;font-size:14px;font-weight:600;margin-bottom:3px}
+button{font:inherit;min-height:44px;cursor:pointer;white-space:nowrap;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 12px}
+button:hover,button[aria-expanded=true]{background:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.popover{position:fixed;z-index:5;width:min(240px,calc(100vw - 24px));padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain}
+[hidden]{display:none!important}.popover:not([hidden]){animation:appear 140ms cubic-bezier(.2,.8,.2,1);transform-origin:var(--origin,top right)}
+@keyframes appear{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.popover h2{font-size:13px;margin:0 0 8px}.choices{display:grid;gap:4px}.choices label{display:flex;gap:8px;align-items:center;padding:8px 6px;border-radius:6px;cursor:pointer;min-height:40px}.choices label:hover{background:var(--soft)}
+input{accent-color:var(--accent)}.popover footer{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}.popover footer button{min-height:36px}.primary{color:var(--accent);font-weight:600}
+.tip-wrap{position:relative;flex:none}.tip-trigger{width:44px;padding:0;font-size:17px;font-weight:650}
+.tooltip{position:absolute;right:0;bottom:100%;width:max-content;max-width:min(220px,calc(100vw - 72px));padding-bottom:6px;z-index:4;pointer-events:auto}
+.tooltip.opens-down{bottom:auto;top:100%;padding-bottom:0;padding-top:6px}
+.tooltip span{display:block;padding:8px 10px;border-radius:7px;background:var(--ink);color:var(--surface);font-size:12px;overflow-wrap:anywhere}
+.result{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+@media(max-width:360px){.panel{padding:16px}.row{gap:8px}.row p{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.popover:not([hidden]){animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>浮层交互</h1>
+<p>轻量设置面板与辅助说明，保持主任务可操作。</p>
+<section class="panel" aria-label="浮层示例">
+<div class="row"><div><strong>显示密度</strong><p id="density">当前：标准</p></div><button id="open" type="button" aria-expanded="false" aria-controls="popover">调整密度</button></div>
+<div class="row"><div><strong>辅助说明</strong><p>悬停或键盘聚焦查看说明。</p></div><div class="tip-wrap" id="tip-wrap"><button type="button" id="tip" class="tip-trigger" aria-label="关于显示密度" aria-describedby="tooltip">?</button><div id="tooltip" class="tooltip" role="tooltip" hidden><span>密度仅调整列表间距，不影响实际内容。</span></div></div></div>
+<p class="result" id="result" role="status">所有操作均为本地演示。</p>
+</section>
+<div class="popover" id="popover" role="group" aria-labelledby="popover-title" hidden>
+<h2 id="popover-title">显示密度</h2>
+<div class="choices"><label><input type="radio" name="density" value="紧凑">紧凑</label><label><input type="radio" name="density" value="标准">标准</label><label><input type="radio" name="density" value="舒展">舒展</label></div>
+<footer><button id="cancel" type="button">取消</button><button id="apply" class="primary" type="button">应用</button></footer>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),trigger=$('open'),panel=$('popover');
+const radios=[...panel.querySelectorAll('input')];
+let committed='标准';
+function close(restore=false){if(panel.hidden)return;panel.hidden=true;trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus({preventScroll:true});}
+function open(){
+ radios.forEach(r=>r.checked=r.value===committed);
+ panel.hidden=false;panel.style.maxHeight='';panel.style.transform='none';
+ const r=trigger.getBoundingClientRect(),gap=6,margin=12;
+ const below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
+ const upward=below<panel.offsetHeight&&above>below;
+ panel.style.maxHeight=Math.max(0,upward?above:below)+'px';
+ panel.style.left=Math.max(margin,Math.min(r.right-panel.offsetWidth,innerWidth-margin-panel.offsetWidth))+'px';
+ panel.style.top=(upward?r.top-gap-panel.offsetHeight:r.bottom+gap)+'px';
+ panel.style.setProperty('--origin',upward?'bottom right':'top right');panel.style.transform='';
+ trigger.setAttribute('aria-expanded','true');
+ radios.find(r=>r.checked)?.focus({preventScroll:true});
+}
+trigger.addEventListener('click',()=>panel.hidden?open():close(true));
+$('cancel').addEventListener('click',()=>close(true));
+$('apply').addEventListener('click',()=>{committed=radios.find(r=>r.checked)?.value||committed;$('density').textContent='当前：'+committed;$('result').textContent='已应用：'+committed;close(true);});
+document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!trigger.contains(e.target))close();});
+document.addEventListener('focusin',e=>{if(!panel.contains(e.target)&&!trigger.contains(e.target))close();});
+panel.addEventListener('keydown',e=>{if(e.key==='Tab'){
+ const controls=[radios.find(r=>r.checked),$('cancel'),$('apply')].filter(Boolean);
+ const edge=e.shiftKey?controls[0]:controls[controls.length-1];
+ if(document.activeElement===edge){close(true);}
+}});
+window.addEventListener('resize',()=>close(panel.contains(document.activeElement)));
+document.addEventListener('scroll',e=>{if(!panel.contains(e.target))close(panel.contains(document.activeElement));},{capture:true,passive:true});
+const wrap=$('tip-wrap'),tip=$('tip'),tooltip=$('tooltip');
+let hover=false,focused=false,dismissed=false;
+function positionTip(){
+ if(tooltip.hidden)return;
+ const r=tip.getBoundingClientRect(),above=r.top-8,below=innerHeight-r.bottom-8;
+ tooltip.classList.toggle('opens-down',above<tooltip.offsetHeight&&below>above);
+}
+function showTip(){tooltip.hidden=dismissed||!(hover||focused);positionTip();}
+window.addEventListener('resize',positionTip);
+document.addEventListener('scroll',positionTip,{capture:true,passive:true});
+wrap.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;hover=true;dismissed=false;showTip();});
+wrap.addEventListener('pointerleave',()=>{hover=false;if(!focused)dismissed=false;showTip();});
+tip.addEventListener('focus',()=>{focused=true;dismissed=false;showTip();});
+tip.addEventListener('blur',()=>{focused=false;if(!hover)dismissed=false;showTip();});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.isComposing||e.keyCode===229)return;
+ if(!panel.hidden){e.preventDefault();close(true);}
+ else if(!tooltip.hidden){e.preventDefault();dismissed=true;showTip();}
+});
+</script>
+</body>
+</html>

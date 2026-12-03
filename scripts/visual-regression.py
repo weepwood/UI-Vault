@@ -10,6 +10,7 @@ import argparse
 import base64
 import io
 import json
+import re
 import os
 from pathlib import Path
 import threading
@@ -400,16 +401,9 @@ def verify_dialog_tab_motion(browser, origin):
             page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
             assert trigger.evaluate("el => el === document.activeElement")
             assert not errors, errors
-            # The reuse shortcut activates the same tab path and preserves disclosure focus.
-            trigger.tap() if touch else trigger.click()
-            dialog.wait_for(state="visible")
-            overview.tap() if touch else overview.click()
-            shortcut=page.get_by_role("button",name="复用与 AI 接入")
-            if touch: shortcut.tap()
-            else: shortcut.press("Enter")
-            assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == (420 if touch else 200)
-            expect(tabs.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
-            expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
+            # AI reference is now a direct action; tab interruption and focus
+            # restoration were checked above without using an engineering shortcut.
+            expect(page.locator("#preview-ai-copy")).to_be_visible()
         finally:
             context.close()
 
@@ -961,6 +955,167 @@ def verify_glass_materials(browser, origin):
             context.close()
     print("Glass Lab 回归通过：旧资产深链接、在线 iframe、材质内容及桌面/移动端预览。")
 
+def verify_curated_asset_polish(browser, origin):
+    """Guard actual asset behavior without adding another testing platform."""
+    for width in (1440,390,320):
+        context=browser.new_context(viewport={"width":width,"height":844},reduced_motion="reduce")
+        try:
+            page=context.new_page()
+            for asset in ("command-palette","message-motion-lab","desktop-shell-lab"):
+                page.goto(origin+"?asset="+asset,wait_until="domcontentloaded")
+                f=page.frame_locator("#preview-stage iframe")
+                expect(f.locator("body")).to_be_visible()
+                assert f.locator("html").evaluate("e=>e.scrollWidth<=innerWidth+1")
+                if asset=="command-palette":
+                    q=f.locator("#q")
+                    q.fill("设置")
+                    expect(f.locator("#count")).to_have_text("1")
+                    q.press("Escape")
+                    expect(q).to_have_value("")
+                    q.press("Tab")
+                    assert not q.evaluate("e=>document.activeElement===e"),"Tab must leave the input"
+                elif asset=="message-motion-lab":
+                    reply=f.locator("#reply-block")
+                    expect(reply).to_be_hidden()
+                    f.get_by_role("button",name="回复这条消息").first.click()
+                    expect(reply).to_be_visible()
+                    f.locator("#clear-reply").click()
+                    expect(reply).to_be_hidden()
+                    f.locator("#message-input").fill("验收消息")
+                    f.locator("#message-input").press("Enter")
+                    expect(f.locator("#messages")).to_contain_text("验收消息")
+                    expect(reply).to_be_hidden()
+                    assert f.locator(".motion-ghost").count()==0
+                    f.locator("#change-chat").click()
+                    expect(f.locator("#messages")).not_to_contain_text("验收消息")
+                    f.locator("#change-chat").click()
+                    expect(f.locator("#messages")).to_contain_text("验收消息")
+                    if width==1440:
+                        r=f.locator(".bubble").first.bounding_box()
+                        x,y=r["x"]+20,r["y"]+15
+                        page.mouse.move(x,y)
+                        page.mouse.down()
+                        page.mouse.move(x+70,y,steps=5)
+                        page.mouse.move(x+5,y,steps=5)
+                        page.mouse.up()
+                        expect(reply).to_be_hidden()
+                        page.mouse.move(x,y)
+                        page.mouse.down()
+                        page.mouse.move(x+70,y,steps=5)
+                        page.mouse.up()
+                        expect(reply).to_be_visible()
+                else:
+                    left,right=f.locator("#toggle-side"),f.locator("#toggle-inspector")
+                    if width<=390:
+                        expect(left).to_have_attribute("aria-pressed","false")
+                        expect(right).to_have_attribute("aria-pressed","false")
+                        left.click()
+                        expect(left).to_have_attribute("aria-pressed","true")
+                        right.click()
+                        expect(left).to_have_attribute("aria-pressed","false")
+                        expect(right).to_have_attribute("aria-pressed","true")
+                        right.click()
+                        expect(right).to_have_attribute("aria-pressed","false")
+                        expect(f.locator("#side")).to_be_hidden()
+                        expect(f.locator("#inspector")).to_be_hidden()
+                    else:
+                        bar=f.locator("[data-edge=left]")
+                        bar.focus()
+                        bar.press("ArrowRight")
+                        expect(bar).to_have_attribute("aria-valuenow","198")
+                    f.locator("#open-commands").click()
+                    expect(f.locator("#command-dialog")).to_be_visible()
+                    f.locator("#command-search").press("Escape")
+                    expect(f.locator("#command-dialog")).to_be_hidden()
+        finally:
+            context.close()
+
+
+def verify_anchored_overlays(browser,origin,*,read_clipboard=True):
+    import time
+    # Hoverable description, Escape dismissal, re-entry and a short viewport.
+    with browser.new_context(viewport={"width":320,"height":300},reduced_motion="reduce") as c:
+        page=c.new_page()
+        page.goto(origin+"demos/components/anchored-overlays/index.html",wait_until="domcontentloaded")
+        tip,tooltip=page.locator("#tip"),page.locator("#tooltip")
+        tip.scroll_into_view_if_needed()
+        tip.hover()
+        expect(tooltip).to_be_visible()
+        tooltip.hover()
+        expect(tooltip).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(tooltip).to_be_hidden()
+        page.mouse.move(1,1)
+        tip.hover()
+        expect(tooltip).to_be_visible()
+        # Extend only the test document to put the real anchor near the top edge.
+        page.evaluate("()=>{document.body.style.paddingBottom='500px';window.scrollTo(0,document.querySelector('#tip').getBoundingClientRect().top+scrollY-12)}")
+        tip.focus()
+        expect(tooltip).to_have_class("tooltip opens-down")
+        assert tooltip.evaluate("e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1}")
+    out=OUTPUT
+    OUTPUT.mkdir(parents=True,exist_ok=True)
+    for w,h,t in [(1440,900,'light'),(390,844,'dark'),(320,460,'light')]:
+        with browser.new_context(viewport={'width':w,'height':h},color_scheme=t,reduced_motion='reduce',permissions=['clipboard-read','clipboard-write'] if read_clipboard else []) as c:
+            page=c.new_page()
+            errors=track_page_errors(page)
+            page.goto(origin+'?asset=anchored-overlays',wait_until='domcontentloaded')
+            f=page.frame_locator('#preview-stage iframe')
+            trigger=f.locator('#open');panel=f.locator('#popover');tip=f.locator('#tip');tooltip=f.locator('#tooltip')
+            trigger.click();expect(panel).to_be_visible()
+            assert panel.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1}"),w
+            page.screenshot(path=f'{out}/popover-{w}-{t}-{browser.browser_type.name}.png')
+            f.get_by_role('radio',name='舒展').check()
+            f.locator('#cancel').click()
+            expect(panel).to_be_hidden();expect(trigger).to_be_focused()
+            expect(f.locator('#density')).to_have_text('当前：标准')
+            trigger.click();f.get_by_role('radio',name='紧凑').check();f.locator('#apply').click()
+            expect(f.locator('#density')).to_have_text('当前：紧凑');expect(trigger).to_be_focused()
+            trigger.click();page.keyboard.press('Escape');expect(panel).to_be_hidden();expect(trigger).to_be_focused()
+            trigger.click();box=page.locator('#preview-stage iframe').bounding_box();page.mouse.click(box['x']+3,box['y']+3);expect(panel).to_be_hidden();tip.focus();expect(tooltip).to_be_visible()
+            page.keyboard.press('Escape');expect(tooltip).to_be_hidden()
+            tip.focus();f.locator('h1').click();tip.focus();expect(tooltip).to_be_visible()
+            page.screenshot(path=f'{out}/tooltip-{w}-{t}-{browser.browser_type.name}.png')
+            trigger.click();expect(panel).to_be_visible();page.keyboard.press('Tab');page.keyboard.press('Tab');page.keyboard.press('Tab');expect(panel).to_be_hidden()
+            assert f.locator('html').evaluate('e=>e.scrollWidth<=innerWidth+1')
+            page.bring_to_front();page.locator('#preview-ai-copy').focus()
+            if read_clipboard:page.evaluate("()=>navigator.clipboard.writeText('')")
+            page.locator('#preview-ai-copy').click()
+            if read_clipboard:
+                until=time.monotonic()+15
+                while time.monotonic()<until:
+                    text=page.evaluate('()=>navigator.clipboard.readText()')
+                    if '- ID：anchored-overlays' in text and '## 参考文件：demos/components/anchored-overlays/index.html' in text:break
+                    time.sleep(.1)
+                assert 'demos/components/anchored-overlays/DESIGN.md' in text and '## 参考文件：demos/components/anchored-overlays/index.html' in text
+                print('PASS clipboard',w,len(text.encode()),flush=True)
+            else:expect(page.locator('#toast')).to_contain_text('AI 参考资料已复制',timeout=15000)
+            assert not errors,errors
+            print('PASS overlays',browser.browser_type.name,w,flush=True)
+def verify_overlay_lifecycle(browser,origin):
+    with browser.new_context(viewport={'width':1440,'height':900},reduced_motion='reduce') as c:
+        page=c.new_page()
+        page.goto(origin+'?asset=command-palette',wait_until='domcontentloaded')
+        trigger=page.locator('#preview-info');trigger.click()
+        dialog=page.locator('#project-dialog');expect(dialog).to_be_visible()
+        r=dialog.bounding_box();x=r['x']+40;y=r['y']+35
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(5,5,steps=8);page.mouse.up()
+        expect(dialog).to_be_visible()
+        page.mouse.click(5,5);expect(dialog).to_be_hidden();expect(trigger).to_be_focused()
+        trigger.click();page.keyboard.press('Escape');expect(dialog).to_be_hidden()
+        trigger.click();expect(dialog).to_be_visible();page.keyboard.press('Escape');expect(dialog).to_be_hidden()
+        print('PASS dialog gesture and focus',flush=True)
+        page.goto(origin+'demos/curated/rare-interactions/index.html',wait_until='domcontentloaded')
+        model=page.locator('#modelTrigger');model.click();expect(page.locator('#modelList')).to_be_visible()
+        page.keyboard.press('Tab');expect(page.locator('#modelList')).to_be_hidden()
+        model.click();page.locator('#counterPlus').focus();expect(page.locator('#modelList')).to_be_hidden()
+        btn=page.locator('[data-toast="info"]')
+        for _ in range(5):btn.click()
+        expect(page.locator('.toast-item')).to_have_count(3)
+        close=page.locator('.toast-close').first;close.focus();page.wait_for_timeout(4500);expect(close).to_be_focused()
+        close.click();expect(btn).to_be_focused()
+        print('PASS model and toast lifecycle',flush=True)
+
 def verify_rare_interactions(browser, origin):
     """Rare UI 启发的原创 Demo：桌面和手机均须完整交互，不依赖外部组件源码。"""
     for name, width, height in [("desktop", 1280, 800), ("mobile", 390, 844)]:
@@ -1368,7 +1523,7 @@ def verify_startup_and_short_shell(browser, origin):
         held.pop().continue_()
         page.locator("#preview-stage iframe").wait_for(state="attached")
         # wait_for_function uses the browser resource timing buffer, so no missed event race.
-        page.wait_for_function("""() => ['project-health.json','preview-health.json'].every(name =>
+        page.wait_for_function("""() => ['preview-health.json'].every(name =>
           performance.getEntriesByType('resource').some(entry=>entry.name.includes('/content/'+name)))""")
         for width,height in ((1440,900),(1024,400),(667,300),(390,280)):
             page.set_viewport_size({"width":width,"height":height})
@@ -2020,10 +2175,10 @@ def verify_compact_source_reader(browser, origin):
             assert abs(dialog.bounding_box()["height"]-before)<=2
             page.screenshot(path=str(OUTPUT/f"source-compact-{width}x{height}-{theme}.png"))
             page.get_by_role("button",name="交付与阅读工具").click()
-            expect(page.locator("#source-reuse-manifest")).to_be_visible()
-            expect(page.locator("#source-foundation-project")).to_be_visible()
+            expect(page.locator("#source-copy")).to_be_visible()
+            expect(page.locator("#source-reuse-manifest,#source-foundation-project")).to_have_count(0)
             page.get_by_role("button",name="收起交付工具").click()
-            expect(page.locator("#source-reuse-manifest")).to_be_hidden()
+            expect(page.locator("#source-reuse-manifest")).to_have_count(0)
             code.focus()
             expect(code).to_be_focused()
             page.keyboard.press("Escape")
@@ -2178,14 +2333,12 @@ def verify_material_tokens_and_registry_link(browser, origin):
             page.locator(".source-file-browser").get_by_role("button",name="SearchField.jsx",exact=False).click()
             expect(page.locator("#source-code")).to_contain_text("export function SearchField")
             source=page.locator("#source-code").text_content()
-            page.get_by_role("button",name="浏览通用 Foundation Registry",exact=True).click()
-            expect(page.get_by_role("combobox",name="选择 Registry 模块")).to_be_visible()
-            page.get_by_role("combobox",name="选择 Registry 交付组合").select_option("vue")
-            expect(page.locator(".registry-commands")).to_contain_text("install-registry")
-            expect(page.get_by_text("当前浏览的是通用 Foundation 组件及 Token 安装入口",exact=False)).to_be_visible()
-            page.screenshot(path=str(OUTPUT/f"material-token-registry-{width}-{theme}.png"))
-            page.get_by_role("button",name="返回源码",exact=True).click()
             assert page.locator("#source-code").text_content()==source
+            page.keyboard.press("Escape")
+            page.goto(origin+"?asset=interaction-examples",wait_until="domcontentloaded")
+            frame=page.frame_locator("#preview-stage iframe")
+            frame.get_by_label("组件",exact=True).select_option("foundation-react-gradient-editor")
+            expect(frame.get_by_role("slider",name="第一中色标",exact=True)).to_be_visible()
             assert not errors,errors
         finally:
             context.close()
@@ -2349,6 +2502,69 @@ def verify_notion_header_quality(browser, origin):
             context.close()
 
 
+def verify_native_form_controls(browser, origin, *, clipboard_read=True):
+    """Native date/time/number/switch, draft validation and real AI handoff."""
+    import time
+    for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,720,"light")):
+        context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,
+                                    reduced_motion="reduce",permissions=["clipboard-read","clipboard-write"] if clipboard_read else [])
+        try:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            page.goto(origin+"?asset=form-controls",wait_until="domcontentloaded")
+            frame=page.frame_locator("#preview-stage iframe")
+            date,clock,minutes,enabled=[frame.locator("#"+key) for key in ("date","time","minutes","enabled")]
+            expect(date).to_be_visible()
+            assert frame.locator("html").evaluate("e=>e.scrollWidth<=innerWidth+1")
+            page.screenshot(path=str(OUTPUT/f"native-form-{width}-{theme}.png"))
+            date.fill("")
+            frame.locator("#apply").click()
+            expect(date).to_have_attribute("aria-invalid","true")
+            expect(date).to_be_focused()
+            date.fill("2026-12-04")
+            clock.fill("08:30")
+            minutes.fill("13")
+            frame.locator("#apply").click()
+            expect(minutes).to_have_attribute("aria-invalid","true")
+            expect(minutes).to_be_focused()
+            expect(frame.locator("#minutes-error")).to_contain_text("5 的倍数")
+            minutes.fill("125")
+            expect(frame.locator("#minutes-error")).to_contain_text("0–120")
+            minutes.fill("25")
+            expect(frame.locator("#minutes-error")).to_be_empty()
+            enabled.focus()
+            enabled.press("Space")
+            expect(enabled).not_to_be_checked()
+            frame.locator("#apply").click()
+            expect(frame.locator("#result")).to_contain_text("2026-12-04 08:30 · 提前 25 分钟 · 关闭")
+            frame.locator("#reset").click()
+            expect(minutes).to_have_value("15")
+            expect(clock).to_have_value("09:00")
+            expect(enabled).to_be_checked()
+            expect(frame.locator("#result")).to_have_text("尚未应用设置。")
+            page.bring_to_front()
+            page.locator("#preview-ai-copy").focus()
+            if clipboard_read:
+                page.evaluate("()=>navigator.clipboard.writeText('')")
+            page.locator("#preview-ai-copy").click()
+            if clipboard_read:
+                deadline=time.monotonic()+15
+                copied=""
+                while time.monotonic()<deadline:
+                    copied=page.evaluate("()=>navigator.clipboard.readText()")
+                    if "- ID：form-controls" in copied and "## 参考文件：demos/components/form-controls/index.html" in copied:break
+                    time.sleep(.1)
+                assert "- ID：form-controls" in copied and "## 参考文件：demos/components/form-controls/index.html" in copied
+                assert "demos/components/form-controls/DESIGN.md" in copied
+                print("Native forms and AI clipboard:",width,theme,len(copied.encode("utf-8")))
+            else:
+                expect(page.locator("#toast")).to_contain_text("AI 参考资料已复制",timeout=15000)
+                print("Native forms and clipboard success feedback:",width,theme)
+            assert not errors,errors
+        finally:
+            context.close()
+
+
 def verify_showcase_form_states(browser, origin):
     """真实共享控件的错误、禁用、加载、键盘与焦点恢复。"""
     for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,640,"light")):
@@ -2364,6 +2580,10 @@ def verify_showcase_form_states(browser, origin):
             mode=frame.locator("#wb-play-state")
             slider=frame.locator("#wb-play-range")
             search.fill("玻璃")
+            search.dispatch_event("keydown",{"key":"Escape","isComposing":True})
+            expect(search).to_have_value("玻璃")
+            search.dispatch_event("keydown",{"key":"Enter","isComposing":True})
+            expect(search).to_have_value("玻璃")
             mode.select_option("error")
             expect(search).to_have_attribute("aria-invalid","true")
             expect(trigger).to_have_attribute("aria-invalid","true")
@@ -2751,496 +2971,191 @@ def verify_design_recipe_lab(browser, origin):
             context.close()
 
 
-def verify_knowledge_delivery(browser, origin):
-    """版本级证据与真实交付文件匹配；源码、指南、Registry 及配方关联。"""
-    import hashlib
-    for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,640,"light")):
-        context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,reduced_motion="reduce",accept_downloads=True)
+def verify_catalog_and_source_recovery(browser, origin):
+    """Catalog errors must not erase deep links; failed sources can retry in place."""
+    context=browser.new_context(viewport={"width":1440,"height":900},permissions=["clipboard-read","clipboard-write"])
+    try:
         page=context.new_page()
-        errors=track_page_errors(page)
+        target=origin+"?asset=website-style-bauhaus&variant=landfolio-bauhaus"
+        for body in ("unavailable","[null]"):
+            context.route("**/content/assets.json",lambda route:route.fulfill(status=503 if body=="unavailable" else 200,content_type="application/json",body=body))
+            page.goto(target,wait_until="domcontentloaded")
+            retry=page.get_by_role("button",name="重新加载目录",exact=True)
+            expect(retry).to_be_visible()
+            assert page.url==target,page.url
+            context.unroute("**/content/assets.json")
+            retry.click()
+            expect(page.locator("#preview-stage iframe")).to_have_attribute("src",re.compile("landfolio/themes/bauhaus.html"))
+            assert page.url==target,page.url
+        page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
+        page.locator("#preview-stage iframe").wait_for(state="attached")
+        page.locator("#preview-info").click()
+        # Only intercept after opening the overview, so the live preview is not blocked.
+        context.route("**/demos/curated/command-palette/index.html",lambda route:route.fulfill(status=503,body="unavailable"))
+        page.locator("#tab-source").click()
+        retry=page.get_by_role("button",name="重新读取源码",exact=True)
+        expect(retry).to_be_visible()
+        expect(page.locator("#source-copy")).to_be_disabled()
+        context.unroute("**/demos/curated/command-palette/index.html")
+        retry.click()
+        expect(page.locator("#source-copy")).to_be_enabled()
+        page.locator("#source-copy").click()
+        page.wait_for_function("async()=> (await navigator.clipboard.readText()).includes('<!DOCTYPE html>') || (await navigator.clipboard.readText()).includes('<!doctype html>')")
+        expect(page.get_by_role("button",name="重新读取源码",exact=True)).to_have_count(0)
+    finally:
+        context.close()
+
+
+def verify_ai_reference(browser, origin):
+    """Actual clipboard, current source/variant, preserved iframe and responsive bounds."""
+    import time
+    def await_clipboard(page,predicate):
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            value=page.evaluate("()=>navigator.clipboard.readText()")
+            if predicate(value):return value
+            time.sleep(.1)
+        raise AssertionError("Clipboard did not contain the expected current reference")
+    for width,theme in ((1440,"light"),(768,"dark"),(390,"dark"),(320,"light")):
+        context=browser.new_context(viewport={"width":width,"height":900},color_scheme=theme,
+                                    reduced_motion="reduce",permissions=["clipboard-read","clipboard-write"],accept_downloads=True)
         try:
-            def open_record(asset_id):
-                page.goto(origin+"?asset="+asset_id,wait_until="domcontentloaded")
-                page.locator("#preview-info").click()
-                page.locator("#tab-page-info").click()
-                page.get_by_role("button",name="查看 AI 复用证据").click()
-                expect(page.get_by_role("button",name="下载 AI 接入清单")).to_be_visible()
-                return page.locator(".knowledge-record")
-            knowledge=open_record("workbench-components")
-            knowledge.locator(".knowledge-evidence summary").click()
-            source=knowledge.get_by_role("button",name="查看SearchField.jsx",exact=True)
-            expect(source).to_be_visible()
-            with page.expect_download() as info:
-                knowledge.get_by_role("button",name="下载 AI 接入清单").click()
-            doc=json.loads(info.value.path().read_text("utf-8"))
-            assert doc["format"]=="ui-vault-ai-handoff" and doc["assetVersion"]=="original"
-            file=next(f for f in doc["delivery"]["sourceFiles"] if f["path"]=="src/components/SearchField.jsx")
-            actual=(DIST/file["path"]).read_bytes()
-            assert file["sha256"]==hashlib.sha256(actual).hexdigest() and file["bytes"]==len(actual)
-            assert doc["relatedRegistry"]["scope"]=="general-foundation-not-workbench-package"
-            import subprocess
-            verified=json.loads(subprocess.check_output(["node",str(ROOT/"scripts/verify-knowledge-handoff.mjs"),"--handoff",str(info.value.path()),"--root",str(DIST)],encoding="utf-8"))
-            assert verified["verified"] and verified["checked"]>0
-            with page.expect_download() as template:
-                knowledge.get_by_role("button",name="下载 DESIGN.md",exact=True).click()
-            markdown=template.value.path().read_text("utf-8")
-            assert "# DESIGN.md" in markdown and file["path"] in markdown and file["sha256"] in markdown and "非法律审查" in markdown
-            assert knowledge.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            knowledge.locator(".knowledge-evidence").scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"knowledge-delivery-{width}-{theme}.png"))
-            source.click()
-            expect(page.locator("#source-code")).to_contain_text("export function SearchField")
-            expect(page.locator("#tab-source")).to_be_focused()
-            page.locator("#tab-page-info").click()
-            page.locator(".knowledge-record").get_by_role("button",name="浏览通用 Foundation Registry").click()
-            expect(page.get_by_role("combobox",name="选择 Registry 模块")).to_be_visible()
-            page.get_by_role("button",name="返回源码",exact=True).click()
-            expect(page.locator("#source-code")).to_contain_text("export function SearchField")
-            knowledge=open_record("website-style-bauhaus")
-            knowledge.locator(".knowledge-recipe summary").filter(has_text="功能优先的模块化网格").click()
-            assert "asset=design-recipe-lab" in knowledge.get_by_role("link",name="设计配方实验室（新标签页）").get_attribute("href")
-            href=knowledge.get_by_role("link",name="打开对应实验（独立页）").get_attribute("href")
-            independent=context.new_page()
-            try:
-                independent.goto(href,wait_until="domcontentloaded")
-                expect(independent.locator("#recipe-nav button").first).to_have_attribute("aria-pressed","true")
-                independent.goto(origin+"demos/experiments/design-recipe-lab/index.html?recipe=restrained-reading")
-                expect(independent.locator("#recipe-nav button").nth(4)).to_have_attribute("aria-pressed","true")
-            finally:
-                independent.close()
-            knowledge.locator(".knowledge-evidence summary").click()
-            knowledge.get_by_role("button",name="查看设计指南",exact=True).click()
-            expect(page.locator("#tab-design-guide")).to_have_attribute("aria-selected","true")
-            knowledge=open_record("design-recipe-lab")
-            expect(knowledge.locator(".knowledge-recipe")).to_have_count(6)
-            knowledge.locator(".knowledge-search summary").click()
-            query=knowledge.get_by_label("知识检索关键词",exact=True)
-            query.fill("SearchField.jsx")
-            results=knowledge.locator(".knowledge-search .knowledge-search-results")
-            expect(results.locator("li")).to_have_count(1)
-            assert "asset=workbench-components" in results.locator("a").get_attribute("href")
-            query.fill("")
-            knowledge.get_by_label("知识检索配方",exact=True).select_option("functional-grid")
-            expect(results.locator("a[href*='asset=design-recipe-lab']")).to_be_visible()
-            expect(results.locator("a[href$='asset=website-style-bauhaus']")).to_be_visible()
-            knowledge.get_by_label("知识检索交付方式",exact=True).select_option("single-html")
-            expect(results.locator("a[href*='asset=design-recipe-lab']")).to_be_visible()
-            assert all("单文件 HTML" in t for t in results.locator("small").all_text_contents())
-            knowledge.get_by_label("知识检索配方",exact=True).select_option("")
-            knowledge.get_by_label("知识检索交付方式",exact=True).select_option("")
-            query.fill("极夜")
-            expect(results.locator("a[href*='variant=landfolio-polar-night']")).to_be_visible()
-            query.fill("not-a-real-asset-zzzz")
-            expect(knowledge.get_by_text("匹配 0 项",exact=True)).to_be_visible()
-            assert knowledge.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            page.screenshot(path=str(OUTPUT/f"knowledge-search-{width}-{theme}.png"))
-            knowledge=open_record("workbench-components")
-            knowledge.locator(".knowledge-search summary").click()
-            search=knowledge.get_by_label("知识检索关键词",exact=True)
-            hits=knowledge.locator(".knowledge-search .knowledge-search-results")
-            for asset_id in ("design-recipe-lab","website-style-bauhaus"):
-                search.fill(asset_id)
-                hits.locator("li").filter(has=page.locator(f'a[href$="asset={asset_id}"]')).get_by_role("button",name="加入交付组合",exact=True).click()
-            composition=knowledge.locator(".knowledge-composition")
-            composition.locator(":scope > summary").click()
-            knowledge.get_by_label("组合设计场景",exact=True).select_option("dense-workbench")
-            expect(composition.get_by_text("适用范围需复核",exact=False).first).to_be_visible()
-            with page.expect_download() as combination:
-                composition.get_by_role("button",name="下载组合 JSON",exact=True).click()
-            bundle=json.loads(combination.value.path().read_text("utf-8"))
-            assert [(e["role"],e["handoff"]["assetId"]) for e in bundle["entries"]]==[("primary","workbench-components"),("reference","design-recipe-lab"),("reference","website-style-bauhaus")]
-            assert len({f["path"] for f in bundle["files"]})==len(bundle["files"])
-            assert len(bundle["recipes"])==6
-            report=json.loads(subprocess.check_output(["node",str(ROOT/"scripts/verify-knowledge-handoff.mjs"),"--handoff",str(combination.value.path()),"--root",str(DIST)],encoding="utf-8"))
-            assert report["verified"] and report["assets"]==3 and report["uniqueRegisteredFiles"]==len(bundle["files"])
-            with page.expect_download() as template:
-                composition.get_by_role("button",name="下载组合 DESIGN.md",exact=True).click()
-            assert "主资产与参考资产" in template.value.path().read_text("utf-8")
-            composition.scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"knowledge-composition-{width}-{theme}.png"))
-            plan=composition.locator(".design-plan")
-            plan.locator(":scope > summary").click()
-            spacing=plan.get_by_label("规范基础间距",exact=True)
-            radius=plan.get_by_label("规范圆角",exact=True)
-            spacing.fill("20")
-            radius.fill("14")
-            plan.get_by_label("规范表面材质",exact=True).select_option("frosted")
-            expect(plan.get_by_text("3 项规范差异",exact=False)).to_be_visible()
-            plan.get_by_label("规范正文颜色",exact=True).fill("#ffffff")
-            expect(plan.get_by_role("status").filter(has_text="正文对比 1.00:1 · 需复核")).to_be_visible()
-            plan.get_by_label("规范正文颜色",exact=True).fill("#17212f")
-            radius.fill("49")
-            expect(plan.get_by_role("button",name="下载设计规范 JSON",exact=True)).to_be_disabled()
-            radius.fill("14")
-            plan.get_by_label("设计方案名称",exact=True).fill("验收组合")
-            plan.get_by_role("button",name="保存设计方案",exact=True).click()
-            expect(plan.get_by_text("设计方案已保存",exact=True)).to_be_visible()
-            with page.expect_download() as spec_download:
-                plan.get_by_role("button",name="下载设计规范 JSON",exact=True).click()
-            spec=json.loads(spec_download.value.path().read_text("utf-8"))
-            assert spec["format"]=="ui-vault-design-plan"
-            assert len(spec["composition"]["entries"])==3
-            assert spec["baseline"]["tokens"]["spacing"]==12 and spec["proposal"]["spacing"]==20
-            assert next(c for c in spec["difference"]["changes"] if c["key"]=="spacing")["delta"]==8
-            assert len(spec["baseline"]["sourceFiles"])==2
-            checked=json.loads(subprocess.check_output(["node",str(ROOT/"scripts/verify-knowledge-handoff.mjs"),"--handoff",str(spec_download.value.path()),"--root",str(DIST)],encoding="utf-8"))
-            assert checked["verified"] and len(checked["baselineFiles"])==2
-            with page.expect_download() as spec_md:
-                plan.get_by_role("button",name="下载规范 DESIGN.md",exact=True).click()
-            assert "基础间距 | 12px | 20px" in spec_md.value.path().read_text("utf-8")
-            spacing.fill("25")
-            plan.get_by_label("导入规范 JSON",exact=True).set_input_files({"name":"plan.json","mimeType":"application/json","buffer":json.dumps(spec).encode()})
-            expect(plan.get_by_text("规范已检查，等待明确恢复",exact=True)).to_be_visible()
-            expect(spacing).to_have_value("25")
-            plan.get_by_role("button",name="确认恢复导入规范",exact=True).click()
-            expect(spacing).to_have_value("20")
-            expect(plan.get_by_text("导入规范已恢复；未应用到预览",exact=True)).to_be_visible()
-            bad={**spec,"difference":{**spec["difference"],"contrast":100}}
-            plan.get_by_label("导入规范 JSON",exact=True).set_input_files({"name":"bad.json","mimeType":"application/json","buffer":json.dumps(bad).encode()})
-            expect(plan.get_by_text("规范文件无效或与当前登记数据不匹配，未恢复",exact=True)).to_be_visible()
-            expect(spacing).to_have_value("20")
-
-            preview_details=plan.locator(".design-plan-preview")
-            preview_details.locator("summary").click()
-            sample=preview_details.get_by_role("region",name="真实组件规范预览")
-            search=sample.get_by_role("searchbox",name="规范预览搜索")
-            expect(search).to_be_visible()
-            expect(sample).to_have_css("gap","20px")
-            expect(sample.locator(".search-field")).to_have_css("border-radius","14px")
-            expect(sample.locator(".search-field")).to_have_css("background-color","rgb(255, 255, 255)")
-            search.fill("设计")
-            expect(sample.locator("output")).to_contain_text("设计")
-            sample.get_by_role("button",name="清除搜索内容").click()
-            expect(search).to_be_focused()
-            trigger=sample.get_by_role("button",name="规范预览密度：紧凑")
-            trigger.focus()
-            trigger.press("ArrowDown")
-            sample.get_by_role("option",name="紧凑").press("End")
-            sample.get_by_role("option",name="舒展").press("Enter")
-            expect(sample.locator("output")).to_contain_text("舒展")
-            expect(sample.get_by_role("button",name="规范预览密度：舒展")).to_be_focused()
-            with page.expect_download() as css_download:
-                preview_details.get_by_role("button",name="下载局部规范 CSS",exact=True).click()
-            css=css_download.value.path().read_text("utf-8")
-            assert "--plan-space:20px;" in css and "--plan-radius:14px;" in css
-            assert "backdrop-filter:" not in css
-            # Actual downloaded CSS applies to a separate opt-in host, not to the surrounding dialog.
-            metrics=sample.evaluate("""(e,css)=>{
-                const copy=e.cloneNode(true);
-                copy.removeAttribute('style');copy.hidden=true;
-                const sheet=document.createElement('style');sheet.textContent=css;
-                e.parentNode.append(sheet,copy);copy.hidden=false;
-                const result=[getComputedStyle(copy).gap,getComputedStyle(copy.querySelector('.search-field')).borderRadius,getComputedStyle(copy.querySelector('input')).fontSize];
-                copy.remove();sheet.remove();return result;
-            }""",css)
-            assert metrics==["20px","14px","14px"],metrics
-            assert knowledge.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            sample.scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"design-plan-components-{width}-{theme}.png"))
-            preview_details.locator("summary").click()
-            delivery=plan.locator(".design-registry-delivery")
-            delivery.locator("summary").click()
-            for profile,count in (("css",3),("react",7),("vue",7)):
-                delivery.get_by_label("规范 Registry 组合").select_option(profile)
-                expect(delivery.get_by_role("status")).to_contain_text(f"{count} 个依赖模块")
-                with page.expect_download() as registry_download:
-                    delivery.get_by_role("button",name="下载 Registry 设计交付 JSON").click()
-                registry_doc=json.loads(registry_download.value.path().read_text("utf-8"))
-                assert registry_doc["profile"]==profile and registry_doc["design"]==spec
-                registry_report=json.loads(subprocess.check_output(["node",str(ROOT/"scripts/verify-knowledge-handoff.mjs"),"--handoff",str(registry_download.value.path()),"--root",str(DIST)],encoding="utf-8"))
-                assert registry_report["verified"] and registry_report["locked"] and len(registry_report["registry"]["modules"])==count
-                assert registry_doc["version"]==2 and len(registry_doc["files"])==len(registry_report["registry"]["files"])
-                if width==1440:
-                    handoffs=OUTPUT/"design-registry-runtime";handoffs.mkdir(exist_ok=True)
-                    registry_download.value.save_as(str(handoffs/(profile+".json")))
-                    with page.expect_download() as foundation_css:
-                        delivery.get_by_role("button",name="下载 Foundation 规范 CSS").click()
-                    foundation_css.value.save_as(str(handoffs/"light.css"))
-            delivery.scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"design-registry-delivery-{width}-{theme}.png"))
-            delivery.locator("summary").click()
-            material=plan.locator(".design-material-delivery")
-            material.locator("summary").click()
-            # Produce a genuine v1 snapshot via the existing Warm Workbench exporter.
-            raw=subprocess.check_output(["node","--input-type=module","-e","import {WARM_LAYOUT_FIELDS as f} from './assets/core/demo-parameters.js';import {exportMaterialSnapshot as exp} from './assets/core/material-presets.js';console.log(exp({...Object.fromEntries(f.map(x=>[x.key,x.default])),gradient:true,gradientAngle:90,shadowOpacity:25}));"],cwd=ROOT,encoding="utf-8")
-            field=material.get_by_label("规范材质快照",exact=True)
-            field.set_input_files({"name":"material.json","mimeType":"application/json","buffer":raw.encode()})
-            expect(material.get_by_text("材质已检查，等待明确应用",exact=True)).to_be_visible()
-            expect(material.locator(".plan-material-surface")).to_have_count(0)
-            material.get_by_role("button",name="确认应用材质",exact=True).click()
-            swatch=material.locator(".plan-material-surface")
-            expect(swatch).to_be_visible()
-            assert "linear-gradient(90deg" in swatch.evaluate("e=>getComputedStyle(e).backgroundImage")
-            assert "0.25" in swatch.evaluate("e=>getComputedStyle(e).boxShadow")
-            with page.expect_download() as material_css:
-                material.get_by_role("button",name="下载规范材质 CSS").click()
-            css=material_css.value.path().read_text("utf-8")
-            assert "linear-gradient(90deg" in css and "0.25" in css and "backdrop-filter:" not in css
-            field.set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b'{"version":2}'})
-            expect(material.get_by_text("材质文件无效，未应用",exact=True)).to_be_visible()
-            expect(swatch).to_be_visible()
-            expect(spacing).to_have_value("20")
-            # Save an actual material-bearing revision and independently verify its JSON.
-            spacing.fill("22")
-            plan.get_by_role("button",name="保存新版本",exact=True).click()
-            expect(plan.get_by_text("历史版本已保存",exact=True)).to_be_visible()
-            with page.expect_download() as attached:
-                plan.get_by_role("button",name="下载设计规范 JSON",exact=True).click()
-            attached_doc=json.loads(attached.value.path().read_text("utf-8"))
-            assert attached_doc["version"]==2 and attached_doc["materialAttachment"]
-            assert json.loads(subprocess.check_output(["node",str(ROOT/"scripts/verify-knowledge-handoff.mjs"),"--handoff",str(attached.value.path()),"--root",str(DIST)],encoding="utf-8"))["verified"]
-            # Restoring a saved revision must invalidate a previously staged material.
-            field.set_input_files({"name":"stale.json","mimeType":"application/json","buffer":raw.encode()})
-            expect(material.get_by_role("button",name="确认应用材质",exact=True)).to_be_visible()
-            plan.get_by_label("方案历史版本").select_option("0")
-            plan.get_by_role("button",name="恢复设计方案",exact=True).click()
-            expect(spacing).to_have_value("20")
-            expect(material.get_by_role("button",name="确认应用材质",exact=True)).to_have_count(0)
-            expect(swatch).to_have_count(0)
-            plan.get_by_label("方案历史版本").select_option("current")
-            plan.get_by_role("button",name="恢复设计方案",exact=True).click()
-            expect(spacing).to_have_value("22")
-            expect(swatch).to_be_visible()
-            plan.get_by_role("button",name="检查基准迁移").click()
-            expect(plan.get_by_text("迁移待确认，保留原绝对目标值",exact=True)).to_be_visible()
-            plan.get_by_role("button",name="确认迁移规范").click()
-            expect(spacing).to_have_value("22")
-            swatch.scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"design-material-delivery-{width}-{theme}.png"))
-            material.get_by_role("button",name="移除规范材质").click()
-            expect(swatch).to_have_count(0)
-            material.locator("summary").click()
-            plan.scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT/f"design-plan-{width}-{theme}.png"))
-            knowledge=open_record("workbench-components")
-            composition=knowledge.locator(".knowledge-composition")
-            composition.locator(":scope > summary").click()
-            plan=composition.locator(".design-plan")
-            plan.locator(":scope > summary").click()
-            plan.get_by_label("已保存设计方案",exact=True).select_option("验收组合")
-            plan.get_by_role("button",name="恢复设计方案",exact=True).click()
-            expect(plan.get_by_label("规范基础间距",exact=True)).to_have_value("22")
-            plan.locator(".design-material-delivery > summary").click()
-            expect(plan.locator(".plan-material-surface")).to_be_visible()
-            plan.locator(".design-material-delivery > summary").click()
-            plan.get_by_label("方案历史版本").select_option("0")
-            plan.get_by_role("button",name="恢复设计方案",exact=True).click()
-            expect(plan.get_by_text("设计方案已恢复；未应用到预览",exact=True)).to_be_visible()
-            expect(plan.get_by_label("规范基础间距",exact=True)).to_have_value("20")
-            expect(plan.get_by_label("规范圆角",exact=True)).to_have_value("14")
-            expect(composition.locator(":scope > summary")).to_contain_text("3/6")
-            expect(knowledge.get_by_label("组合设计场景",exact=True)).to_have_value("dense-workbench")
-            plan.get_by_label("规范基准主题",exact=True).select_option("dark")
-            expect(plan.get_by_label("规范表面颜色",exact=True)).to_have_value("#191e27")
-            preview_details=plan.locator(".design-plan-preview")
-            preview_details.locator("summary").click()
-            sample=preview_details.get_by_role("region",name="真实组件规范预览")
-            expect(sample).to_have_css("background-color","rgb(25, 30, 39)")
-            expect(sample).to_have_css("gap","12px")
-            expect(sample.locator(".search-field")).to_have_css("border-radius","10px")
-            expect(sample.locator("input[type=search]")).to_have_css("font-size","14px")
-            host=knowledge.evaluate("e=>getComputedStyle(e).getPropertyValue('--surface').trim()")
-            plan.get_by_label("规范表面颜色",exact=True).fill("#243345")
-            expect(sample.locator(".search-field")).to_have_css("background-color","rgb(36, 51, 69)")
-            assert knowledge.evaluate("e=>getComputedStyle(e).getPropertyValue('--surface').trim()")==host
-            # The host intentionally enforces .01ms !important to preserve transitionend.
-            assert sample.locator(".select-trigger").evaluate("e=>getComputedStyle(e).transitionDuration.split(',').every(v=>parseFloat(v)<=0.00001)")
-            with page.expect_download() as dark_css:
-                preview_details.get_by_role("button",name="下载局部规范 CSS",exact=True).click()
-            assert '[data-theme="dark"]' in dark_css.value.path().read_text("utf-8")
-            if width==1440:
-                delivery=plan.locator(".design-registry-delivery")
-                delivery.locator("summary").click()
-                with page.expect_download() as foundation_dark:
-                    delivery.get_by_role("button",name="下载 Foundation 规范 CSS").click()
-                foundation_dark.value.save_as(str(OUTPUT/"design-registry-runtime"/"dark.css"))
-                with page.expect_download() as dark_doc:
-                    plan.get_by_role("button",name="下载设计规范 JSON",exact=True).click()
-                dark_doc.value.save_as(str(OUTPUT/"design-registry-runtime"/"dark.json"))
-                delivery.locator("summary").click()
-
-            page.screenshot(path=str(OUTPUT/f"design-plan-components-dark-{width}-{theme}.png"))
-            preview_details.locator("summary").click()
-
-            plan.get_by_role("button",name="删除设计方案",exact=True).click()
-            expect(plan.get_by_text("设计方案已删除",exact=True)).to_be_visible()
-            expect(plan.get_by_label("已保存设计方案",exact=True).locator("option")).to_have_count(1)
-            composition.get_by_role("button",name="移除 website-style-bauhaus/original",exact=True).click()
-            expect(composition.locator(":scope > summary")).to_contain_text("2/6")
-            assert knowledge.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            assert not errors,errors
-        finally:
-            context.close()
-
-
-def verify_design_workflow(browser, origin):
-    for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,640,"light")):
-        context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,reduced_motion="reduce",accept_downloads=True)
-        page=context.new_page()
-        errors=track_page_errors(page)
-        baseline_reads=[]
-        registry_reads=[]
-        def baseline_route(route):
-            baseline_reads.append(route.request.url)
-            if len(baseline_reads)==1:route.fulfill(status=503,body="temporary")
-            else:route.continue_()
-        def registry_route(route):
-            registry_reads.append(route.request.url)
-            route.continue_()
-        context.route("**/registry/items/foundation-tokens.json",baseline_route)
-        context.route("**/registry/index.json",registry_route)
-        try:
-            page.goto(origin+"?asset=workbench-components",wait_until="domcontentloaded")
-            page.locator("#preview-info").click()
-            page.locator("#tab-page-info").click()
-            page.get_by_role("button",name="查看 AI 复用证据").click()
-            composition=page.locator(".knowledge-composition")
-            composition.locator(":scope > summary").click()
-            plan=composition.locator(".design-plan")
-            expect(plan.locator(":scope > summary")).to_be_visible()
-            assert not baseline_reads and not registry_reads
-            plan.locator(":scope > summary").click()
-            plan.get_by_role("button",name="重试读取规范基准").click()
-            color=plan.get_by_label("规范表面颜色",exact=True)
-            expect(color).to_have_value("#ffffff")
-            assert len(baseline_reads)==2 and not registry_reads
-            spacing=plan.get_by_label("规范基础间距")
-            spacing.fill("22")
-            color.fill("bad")
-            expect(color).to_have_attribute("aria-invalid","true")
-            expect(plan.get_by_role("button",name="下载设计规范 JSON")).to_be_disabled()
-            plan.get_by_label("选择表面颜色",exact=True).fill("#e3e5eb")
-            expect(color).to_have_value("#e3e5eb")
-            plan.get_by_role("button",name="同步尺寸至另一主题").click()
-            themes=plan.get_by_label("规范基准主题")
-            themes.select_option("dark")
-            expect(spacing).to_have_value("22")
-            expect(color).to_have_value("#191e27")
-            color.fill("#243345")
-            themes.select_option("light")
-            expect(color).to_have_value("#e3e5eb")
-            expect(spacing).to_have_value("22")
-            nav=plan.get_by_role("navigation",name="设计工作流")
-            nav.get_by_role("button",name="工程交付",exact=True).click()
-            delivery=plan.locator(".design-registry-delivery")
-            expect(delivery.get_by_label("规范 Registry 组合")).to_be_visible()
-            assert len(registry_reads)==1
-            expect(delivery.get_by_text("状态色 · 对比适配",exact=False)).to_be_visible()
-            nav.get_by_role("button",name="保存恢复",exact=True).click()
-            expect(plan.locator(".design-plan-storage input").first).to_be_focused()
-            assert page.locator(".knowledge-record").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            page.screenshot(path=str(OUTPUT/f"design-workflow-{width}-{theme}.png"))
-            assert not errors,errors
-        finally:context.close()
-
-
-def verify_knowledge_record(browser, origin):
-    """按需读取真实发布知识索引，保留版本与证据边界。"""
-    for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,640,"light")):
-        context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,reduced_motion="reduce",locale="zh-CN",permissions=["clipboard-read","clipboard-write"])
-        reads=[]
-        try:
-            def route_index(route):
-                reads.append(route.request.url)
-                if len(reads)==1:route.fulfill(status=503,body="temporary unavailable")
-                else:route.continue_()
-            context.route("**/content/knowledge-index.json",route_index)
             page=context.new_page()
-            page.goto(origin+"?asset=website-style-bauhaus",wait_until="domcontentloaded")
+            errors=track_page_errors(page)
+            requests=[]
+            page.on("request",lambda request:requests.append(request.url))
+            page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
+            frame=page.locator("#preview-stage iframe")
+            frame.wait_for(state="attached")
+            page.evaluate("window.__aiFrame=document.querySelector('#preview-stage iframe')")
+            action=page.locator("#preview-ai-copy")
+            expect(action).to_be_enabled()
+            page.bring_to_front()
+            action.focus()
+            page.evaluate("()=>navigator.clipboard.writeText('')")
+            action.click()
+            copied=await_clipboard(page,lambda text:"## 参考文件：demos/curated/command-palette/index.html" in text)
+            assert "## 参考文件：demos/curated/command-palette/index.html" in copied
+            assert page.evaluate("window.__aiFrame===document.querySelector('#preview-stage iframe')")
+            box=action.bounding_box()
+            assert box and box["x"]>=0 and box["x"]+box["width"]<=width+1,box
             page.locator("#preview-info").click()
-            assert not reads
-            if width==320:
-                page.locator("#tab-page-info").click()
-                assert not reads
-                page.get_by_role("button",name="查看 AI 复用证据").click()
-            else:
-                shortcut=page.get_by_role("button",name="复用与 AI 接入")
-                expect(shortcut).to_be_in_viewport()
-                if width==1440: shortcut.press("Enter")
-                else: shortcut.click()
-                expect(page.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
-                expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
-            page.get_by_text("知识索引暂不可用或版本不一致。",exact=False).wait_for()
-            page.get_by_role("button",name="重试",exact=True).click()
-            page.get_by_role("button",name="复制 AI 接入清单").click()
-            handoff=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
-            assert handoff["assetId"]=="website-style-bauhaus" and handoff["assetVersion"]=="original"
-            assert handoff["provenance"]["license"] and handoff["delivery"]["mode"]
-            assert handoff["verification"]["status"]=="build-time-evidence-not-runtime-verification"
-            page.get_by_role("button",name="复制知识 JSON").click()
-            record=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
-            assert record["record"]["key"]=="website-style-bauhaus/original"
-            assert any(recipe["id"]=="functional-grid" for recipe in record["recipes"])
-            assert len(reads)==2
-            assert page.locator(".knowledge-record").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
-            page.screenshot(path=str(OUTPUT/f"knowledge-record-{theme}-{width}.png"))
+            expect(page.get_by_role("button",name="仅复制提示词",exact=True)).to_be_enabled()
+            page.get_by_role("button",name="仅复制提示词",exact=True).click()
+            prompt=await_clipboard(page,lambda text:"# PROMPT.md" in text and "## 参考文件：demos/curated/command-palette/index.html" not in text)
+            assert "# PROMPT.md" in prompt and "## 参考文件：demos/curated/command-palette/index.html" not in prompt
+            page.get_by_text("查看资料与下载",exact=True).click()
+            with page.expect_download() as download:
+                page.get_by_role("button",name="PROMPT.md",exact=True).click()
+            assert download.value.path().read_text("utf-8")==prompt
             page.keyboard.press("Escape")
-            expect(page.locator("#preview-info")).to_be_focused()
+            expect(page.locator("#project-dialog")).to_be_hidden()
+            assert page.evaluate("window.__aiFrame===document.querySelector('#preview-stage iframe')")
+            page.goto(origin+"?asset=website-style-bauhaus&variant=landfolio-bauhaus",wait_until="domcontentloaded")
+            page.locator("#preview-ai-copy").click()
+            variant=await_clipboard(page,lambda text:"- 版本：landfolio-bauhaus" in text)
+            assert "demos/experiments/landfolio/designs/bauhaus.md" in variant
+            assert "## 参考文件：demos/experiments/website-designs/examples/Bauhaus.html" not in variant
+            assert not any("/registry/" in url or "knowledge-index.json" in url for url in requests)
+            page.screenshot(path=str(OUTPUT/f"ai-reference-{width}-{theme}.png"))
+            assert not errors,errors
         finally:
             context.close()
 
 
-def verify_registry_browser(browser, origin):
-    """真实发布 Registry 索引，按需读取、失败重试、跨主题浏览及复制命令。"""
-    for width,height,theme in ((1440,900,"light"),(390,844,"dark"),(320,640,"light")):
-        context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",locale="zh-CN",color_scheme=theme,permissions=["clipboard-read","clipboard-write"])
-        reads=[]
-        try:
-            def registry_route(route):
-                reads.append(route.request.url)
-                if len(reads)==1: route.fulfill(status=503,body="temporary unavailable")
-                else: route.continue_()
-            context.route("**/registry/index.json",registry_route)
+def verify_shared_element_continuity(browser, origin):
+    """Measure the same painted rectangle before and after a FLIP interruption."""
+    for width,height in ((1440,900),(390,844),(320,720)):
+        with browser.new_context(viewport={"width":width,"height":height},reduced_motion="no-preference") as context:
             page=context.new_page()
-            page.goto(origin+"?asset=ui-foundation-kit",wait_until="domcontentloaded")
-            page.locator("#preview-info").click()
-            page.locator("#tab-source").click()
-            assert not reads
-            if width<=360:page.get_by_role("button",name="交付与阅读工具").click()
-            page.get_by_role("button",name="浏览 Foundation Registry").click()
-            page.get_by_text("无法读取 Registry。",exact=False).wait_for()
-            page.get_by_role("button",name="重试",exact=True).click()
-            select=page.get_by_role("combobox",name="选择 Registry 模块")
-            expect(select.locator("option")).to_have_count(18)
-            select.select_option("foundation-react-spring-disclosure")
-            spring=page.locator(".registry-asset-preview .ui-spring-fold")
-            expect(spring).to_have_attribute("data-motion-state","idle")
-            page.locator(".registry-asset-preview").get_by_role("button",name="进度面板",exact=True).click()
-            expect(spring).to_have_attribute("data-motion-state","idle")
-            expect(page.locator(".registry-asset-preview").get_by_role("button",name="进度面板",exact=True)).to_have_attribute("aria-expanded","false")
-            select.select_option("foundation-react-animated-tabs")
-            preview=page.get_by_role("region",name="Registry 实际组件预览")
-            preview.get_by_label("预览宽度").select_option("280")
-            preview.get_by_role("tab",name="活动记录").click()
-            expect(preview.get_by_role("tab",name="活动记录")).to_have_attribute("aria-selected","true")
-            expect(preview.get_by_role("tabpanel")).to_contain_text("最近更新、任务与变更")
-            select.select_option("foundation-react-sortable-list")
-            handle=preview.get_by_role("button",name="移动 起草方案")
-            handle.focus()
-            handle.press("Space")
-            expect(preview.locator("[data-sortable-id=draft]")).to_have_attribute("data-dragging","true")
-            page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
-            handle.press("ArrowDown")
-            expect(preview.locator("[aria-live]").filter(has_text="「起草方案」移到第 2 项。")).to_have_count(1)
-            handle.press("Space")
-            expect(preview.locator("[data-sortable-id]").first).to_have_attribute("data-sortable-id","review")
-            select.select_option("foundation-vue-primitives")
-            expect(page.locator(".registry-dependencies li")).to_have_count(4)
-            assert "reka-ui 2.10.1" in page.locator(".registry-dependencies").inner_text()
-            assert page.locator(".registry-module-info a").get_attribute("href").endswith("/registry/items/foundation-vue-primitives.json")
-            page.screenshot(path=str(OUTPUT/f"registry-browser-{theme}-{width}.png"))
-            page.get_by_role("button",name="复制预检命令").click()
-            assert page.evaluate("()=>navigator.clipboard.readText()")=="node scripts/install-registry.mjs --plan dist/registry ./my-project foundation-vue-primitives"
-            assert page.locator(".registry-browser").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
-            page.get_by_role("combobox",name="选择 Registry 交付组合").select_option("vue")
-            expect(page.locator(".registry-dependencies li")).to_have_count(7)
-            page.get_by_role("button",name="复制预检命令").click()
-            assert page.evaluate("()=>navigator.clipboard.readText()")=="node scripts/install-registry.mjs --plan dist/registry ./my-project foundation-vue-button foundation-vue-input foundation-vue-switch foundation-vue-primitives"
-            page.screenshot(path=str(OUTPUT/f"registry-profile-{theme}-{width}.png"))
-            page.get_by_role("button",name="返回源码").click()
-            expect(page.locator(".registry-browser")).to_have_count(0)
-            expect(page.locator(".source-view")).to_be_visible()
-            assert len(reads)==2
+            page.goto(origin+"?asset=shared-element-motion",wait_until="domcontentloaded")
+            frame=page.frame_locator("#preview-stage iframe")
+            expect(frame.locator("[data-id=design]")).to_be_visible()
+            result=frame.locator("#stage").evaluate("""stage=>{
+              const card=stage.querySelector('[data-id=design]'),button=card.querySelector('button');
+              document.querySelector('#duration').value='500';
+              button.click();const first=card.getAnimations()[0];first.pause();first.currentTime=180;
+              const before=card.getBoundingClientRect();
+              button.click();const second=card.getAnimations()[0];second.pause();second.currentTime=0;
+              const after=card.getBoundingClientRect();
+              const delta=Math.max(...['x','y','width','height'].map(k=>Math.abs(before[k]-after[k])));
+              second.finish();return {delta,same:card===stage.querySelector('[data-id=design]'),expanded:button.getAttribute('aria-expanded')};
+            }""")
+            assert result["delta"]<1.5 and result["same"] and result["expanded"]=="false",result
+            page.emulate_media(reduced_motion="reduce")
+            frame.locator("[data-id=motion] button").click()
+            expect(frame.locator("#detail-motion")).to_be_visible()
+            assert frame.locator("html").evaluate("e=>e.scrollWidth<=innerWidth+1")
+    with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="no-preference") as context:
+        page=context.new_page()
+        page.goto(origin+"?asset=interaction-examples",wait_until="domcontentloaded")
+        frame=page.frame_locator("#preview-stage iframe")
+        frame.get_by_label("组件",exact=True).select_option("foundation-react-spring-disclosure")
+        fold=frame.locator(".ui-spring-fold")
+        grip=frame.locator(".ui-spring-grip")
+        trigger=frame.get_by_role("button",name="进度面板",exact=True)
+        expect(fold).to_have_attribute("data-motion-state","idle")
+        trigger.click()
+        r=grip.bounding_box()
+        page.mouse.move(r["x"]+r["width"]/2,r["y"]+r["height"]/2)
+        page.mouse.down()
+        page.wait_for_timeout(50)
+        page.mouse.up()
+        expect(trigger).to_have_attribute("aria-expanded","false")
+        expect(fold).to_have_attribute("data-motion-state","idle")
+        assert fold.evaluate("e=>e.getBoundingClientRect().height")<1
+        r=grip.bounding_box()
+        x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x,y+120,steps=8)
+        page.mouse.up()
+        expect(trigger).to_have_attribute("aria-expanded","true")
+        expect(fold).to_have_attribute("data-motion-state","idle")
+
+
+def verify_interaction_examples(browser, origin):
+    """Every retained component is accessible as a normal standalone asset."""
+    for width,theme in ((1440,"light"),(390,"dark")):
+        context=browser.new_context(viewport={"width":width,"height":900},color_scheme=theme,reduced_motion="reduce")
+        try:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            page.goto(origin+"?asset=interaction-examples",wait_until="domcontentloaded")
+            frame=page.frame_locator("#preview-stage iframe")
+            chooser=frame.get_by_label("组件",exact=True)
+            expect(chooser).to_be_visible()
+            assert chooser.locator("option").count()==7
+            for asset in ("hex-color","gradient-editor","shadow-editor","continuous-disclosure","spring-disclosure","animated-tabs","sortable-list"):
+                chooser.select_option("foundation-react-"+asset)
+                expect(frame.locator(".registry-preview-stage")).to_be_visible()
+                frame.get_by_label("预览主题").select_option(theme)
+                if asset=="hex-color":
+                    field=frame.get_by_label("表面 HEX")
+                    field.fill("#aabbcc")
+                    field.press("Enter")
+                    expect(field).to_have_value("#AABBCC")
+                elif asset=="gradient-editor":
+                    stop=frame.get_by_role("slider",name="第一中色标",exact=True)
+                    stop.press("ArrowRight")
+                    expect(stop).to_have_attribute("aria-valuenow","51")
+                elif asset=="shadow-editor":
+                    frame.get_by_role("button",name="交换阴影层顺序").click()
+                    expect(frame.get_by_role("button",name="撤销",exact=True)).to_be_enabled()
+                elif asset in ("continuous-disclosure","spring-disclosure"):
+                    button=frame.get_by_role("button",name="进度面板",exact=True)
+                    button.click()
+                    expect(button).to_have_attribute("aria-expanded","false")
+                elif asset=="animated-tabs":
+                    tab=frame.get_by_role("tab",name="活动记录")
+                    tab.click()
+                    expect(tab).to_have_attribute("aria-selected","true")
+                else:
+                    frame.get_by_role("button",name="下移 起草方案").click()
+                    expect(frame.locator("[data-sortable-id]").first).to_have_attribute("data-sortable-id","review")
+            assert frame.locator("html").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.screenshot(path=str(OUTPUT/f"interaction-examples-{width}-{theme}.png"))
+            assert not errors,errors
         finally:
             context.close()
 
@@ -3738,6 +3653,51 @@ def verify_search_experience(browser, origin):
     print("全局搜索回归通过：桌面/手机居中、搜索结果、键盘操作、清空与第二栏及 iframe 独立。")
 
 
+def verify_material_edit_boundaries(browser, origin):
+    """Invalid persisted material settings and interrupted edit transactions."""
+    with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce") as context:
+        context.add_init_script("""try{localStorage.setItem('backdrop-studio',JSON.stringify({fx:'invalid',pal:9999,int:-50,spd:0,blr:1000,q:12,motion:'bad',skin:'glass',tpl:'bad'}))}catch{}""")
+        page=context.new_page()
+        page.goto(origin+"demos/effects/aurora-field/index.html",wait_until="domcontentloaded")
+        expect(page.locator("#stage")).to_have_attribute("data-fx","aurora")
+        expect(page.locator("#int")).to_have_value("20")
+        expect(page.locator("#spd")).to_have_value("25")
+        expect(page.locator("#blr")).to_have_value("70")
+        page.locator("[data-motion=static]").click()
+        assert page.locator("#appbg").evaluate("e=>e.classList.contains('static')")
+        page.locator(".item[data-id=aurora]").hover()
+        assert page.locator(".item[data-id=aurora] .l1").evaluate("e=>getComputedStyle(e).animationPlayState")=="paused"
+    with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce") as context:
+        page=context.new_page()
+        page.goto(origin+"?asset=interaction-examples",wait_until="domcontentloaded")
+        frame=page.frame_locator("#preview-stage iframe")
+        chooser=frame.get_by_label("组件",exact=True)
+        chooser.select_option("foundation-react-hex-color")
+        field=frame.get_by_label("表面 HEX")
+        field.fill("#abcdef")
+        field.dispatch_event("keydown",{"key":"Escape","isComposing":True})
+        expect(field).to_have_value("#abcdef")
+        field.press("Enter")
+        expect(field).to_have_value("#ABCDEF")
+        chooser.select_option("foundation-react-gradient-editor")
+        stop=frame.get_by_role("slider",name="第一中色标",exact=True)
+        expect(stop).to_be_visible()
+        rect=stop.bounding_box()
+        x,y=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+55,y,steps=5)
+        assert int(stop.get_attribute("aria-valuenow"))>50
+        undo=frame.get_by_role("button",name="撤销",exact=True)
+        expect(undo).to_be_disabled()
+        frame.get_by_label("禁用编辑").evaluate("e=>e.click()")
+        expect(stop).to_be_disabled()
+        page.mouse.up()
+        expect(undo).to_be_enabled()
+        undo.click()
+        expect(stop).to_have_attribute("aria-valuenow","50")
+
+
 def verify_background_lab(browser, origin):
     """背景实验室：工作台布局、分类筛选、模板、参数与导出。"""
     for name, width, height, reduced in (
@@ -3882,10 +3842,7 @@ def verify_project_health_and_grouping(browser, origin):
         card.wait_for(state="visible")
         assert "Style Atlas" in card.inner_text(), "缺少项目来源说明"
         assert card.locator("a").get_attribute("href") == "https://github.com/weepwood/style-atlas"
-        health = page.locator(".project-health-panel")
-        health.wait_for(state="visible")
-        assert "暂无近期核验" in health.inner_text(), "离线快照不应伪造实时检查状态"
-        assert "Actions 成功不代表网页已发布" in health.inner_text(), "缺少状态准确性说明"
+        assert page.locator(".project-health-panel").count()==0
         page.keyboard.press("Escape")
         assert "asset=atlas-academia" in page.url, "旧资产深链接被分组流程改写"
         assert page.evaluate("() => document.querySelector('#preview-stage iframe') === window.__groupIframe"), "查看仓库状态重建 iframe"
@@ -3927,7 +3884,10 @@ def verify_settings_popover_boundaries(browser, origin):
             expect(popup).to_be_hidden()
             if height==400:
                 trigger.click()
-                page.locator(".settings-scroll").evaluate("e=>e.scrollTop=0")
+                # A shorter settings header may leave the trigger visible at scrollTop=0.
+                # Exercise a real anchor movement in either direction, rather than a no-op.
+                moved=page.locator(".settings-scroll").evaluate("e=>{const before=e.scrollTop;e.scrollTop=before>0?0:e.scrollHeight;return Math.abs(e.scrollTop-before)}")
+                assert moved>=1, "测试必须实际滚动设置容器"
                 expect(popup).to_be_hidden()
                 expect(trigger).to_be_focused()
         finally:
@@ -3998,108 +3958,29 @@ def verify_control_reduced_motion(browser, origin):
 
 
 def verify_project_operations(browser, origin):
-    """独立状态管理页的真实筛选、资产跳转、移动导航与未知态回归。"""
-    context = browser.new_context(viewport={"width": 1440, "height": 900},
-                                  device_scale_factor=1, reduced_motion="reduce", locale="zh-CN")
-    page = context.new_page()
-    try:
-        page.goto(origin + "?view=operations&asset=atlas-academia", wait_until="domcontentloaded")
-        page.locator("#operations-title").wait_for(state="visible", timeout=30000)
-        page.locator(".ops-project").first.wait_for(state="visible")
-        expected = page.evaluate("async () => (await (await fetch(\'./content/projects.json\')).json()).length")
-        assert page.locator(".ops-project").count() == expected, "状态页与实际项目注册表数量不一致"
-        assert f"显示 {expected} / {expected}" in page.locator(".ops-result-header").inner_text()
-        assert "部署未核实" in page.locator(".ops-project").first.inner_text(), "离线构建不得伪造部署成功"
-        page.locator("#operations-query").fill("style atlas")
-        assert page.locator(".ops-project").count() == 1, "项目名搜索失败"
-        group = page.locator('[data-project-id="style-atlas"]')
-        assert group.count() == 1
-        group.locator("summary").click()
-        assert group.locator(".ops-assets li").count() == 57, "展开后未列出 57 条资产"
-        first = group.locator('a[href*="?asset=atlas-academia"]')
-        assert first.count() == 1, "资产深链接丢失"
-        page.locator(".ops-reset").click()
-        chooser = page.locator("#operations-code").locator("xpath=..")
-        trigger = chooser.locator(".select-trigger")
-        options = chooser.locator('[role="option"]')
-        trigger.click()
-        # Send End immediately after the click: opening must not defer initial focus
-        # to an animation frame that can overwrite the user's next keystroke.
-        page.keyboard.press("End")
-        expect(options.last).to_be_focused()
-        page.keyboard.press("Home")
-        expect(options.first).to_be_focused()
-        page.keyboard.press("Escape")
-        expect(trigger).to_be_focused()
-        expect(chooser.locator('[role="listbox"]')).to_be_hidden()
-        trigger.click()
-        page.keyboard.press("Tab")
-        expect(page.locator("#operations-deploy").locator("xpath=..").locator(".select-trigger")).to_be_focused()
-        expect(chooser.locator('[role="listbox"]')).to_be_hidden()
-        trigger.click()
-        page.keyboard.press("Shift+Tab")
-        expect(page.locator("#operations-query")).to_be_focused()
-        expect(chooser.locator('[role="listbox"]')).to_be_hidden()
-        trigger.click()
-        chooser.locator('[data-value="failure"]').click()
-        assert page.locator(".ops-project").count() == 0, "代码检查失败筛选未生效"
-        assert f"显示 0 / {expected}" in page.locator(".ops-result-header").inner_text()
-        page.locator(".ops-empty button").click()
-        assert page.locator(".ops-project").count() == expected, "清除筛选未恢复完整项目清单"
-        page.locator("#settings-open").click()
-        page.locator("#settings-title").wait_for(state="visible")
-        page.go_back(wait_until="domcontentloaded")
-        page.locator("#operations-title").wait_for(state="visible")
-        assert "asset=atlas-academia" in page.url, "管理视图历史导航丢失资产深链接"
-    finally:
-        context.close()
-    mobile = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-    page = mobile.new_page()
-    try:
-        page.goto(origin + "?view=operations", wait_until="domcontentloaded")
-        page.locator("#operations-title").wait_for(state="visible", timeout=30000)
-        chooser = page.locator("#operations-code").locator("xpath=..")
-        chooser.locator(".select-trigger").click()
-        popup = chooser.locator('[role="listbox"]')
-        expect(popup).to_be_visible()
-        # Reduced motion is not required: wait for the actual rendered bounds.
-        page.wait_for_function("""() => {
-          const r = document.querySelector('#operations-code').parentElement.querySelector('[role=listbox]').getBoundingClientRect();
-          return r.left >= 11 && r.right <= innerWidth - 11 && r.top >= 11 && r.bottom <= innerHeight - 11;
-        }""")
-        page.keyboard.press("Escape")
-        expect(popup).to_be_hidden()
-        # Exercise the collision branch and the bounded listbox scroll on a short viewport.
-        page.set_viewport_size({"width": 390, "height": 400})
-        chooser.locator(".select-trigger").click()
-        page.keyboard.press("End")
-        expect(chooser.locator('[role="option"]').last).to_be_focused()
-        expect(popup).to_have_attribute("data-placement", "top")
+    """历史状态链接回到资产预览；不再请求运维状态或提供管理导航。"""
+    for width in (1440, 390):
+        context=browser.new_context(viewport={"width":width,"height":900},reduced_motion="reduce",locale="zh-CN")
         try:
-            page.wait_for_function("""() => {
-              const menu = document.querySelector('#operations-code').parentElement.querySelector('[role=listbox]');
-              const r = menu.getBoundingClientRect(), last = menu.lastElementChild.getBoundingClientRect();
-              return r.left >= 11 && r.right <= innerWidth - 11 && r.top >= 11 && r.bottom <= innerHeight - 11
-                && menu.scrollTop > 0 && last.bottom <= r.bottom + 1;
-            }""")
-        except Exception:
-            print("下拉短视口诊断：",popup.evaluate("""menu=>({
-              bounds:menu.getBoundingClientRect().toJSON(),last:menu.lastElementChild.getBoundingClientRect().toJSON(),
-              scrollTop:menu.scrollTop,clientHeight:menu.clientHeight,scrollHeight:menu.scrollHeight,
-              placement:menu.dataset.placement,viewport:[innerWidth,innerHeight]
-            })"""),flush=True)
-            page.screenshot(path=str(OUTPUT/"operations-short-viewport-failure.png"))
-            raise
-        page.keyboard.press("Escape")
-        expect(popup).to_be_hidden()
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.locator("#operations-menu-toggle").click()
-        assert "is-open" in (page.locator("#library-rail").get_attribute("class") or ""), "状态页无法打开移动端导航"
-        page.keyboard.press("Escape")
-        assert "is-open" not in (page.locator("#library-rail").get_attribute("class") or ""), "状态页移动端导航无法关闭"
-    finally:
-        mobile.close()
-    print(f"项目状态管理回归通过：三轴筛选、{expected} 项目/57 Atlas 资产、路由历史、移动端与未知态。")
+            page=context.new_page()
+            requests=[]
+            page.on("request",lambda request:requests.append(request.url))
+            page.goto(origin+"?view=operations&asset=atlas-academia",wait_until="domcontentloaded")
+            page.locator("#preview-stage iframe").wait_for(state="attached")
+            assert "asset=atlas-academia" in page.url
+            assert "view=operations" not in page.url
+            assert page.locator("#operations-open,#operations-view").count()==0
+            assert not any("/content/project-health.json" in url for url in requests)
+            if width==390:
+                page.locator("#menu-toggle").click()
+            page.locator("#settings-open").click()
+            expect(page.locator("#settings-title")).to_be_visible()
+            page.go_back(wait_until="domcontentloaded")
+            expect(page.locator("#preview-stage iframe")).to_be_visible()
+            assert "asset=atlas-academia" in page.url
+        finally:
+            context.close()
+
 
 def verify_sidebar_collapse(browser, origin):
     """Logo 悬停替换图标、桌面收缩与恢复、持久化、移动端不退化。"""
@@ -4419,6 +4300,7 @@ def main():
                     verify_expanded_workbench_screenshots,
                     verify_compact_source_reader,
                     verify_showcase_discovery,
+                    verify_native_form_controls,
                     verify_showcase_form_states,
                     verify_notion_storage_fallback,
                     verify_notion_header_quality,
@@ -4430,17 +4312,21 @@ def main():
                     verify_recipe_parameter_contract,
                     verify_recipe_replay,
                     verify_recipe_file_replay,
-                    verify_knowledge_record,
-                    verify_knowledge_delivery,
-                    verify_design_workflow,
-                    verify_registry_browser,
+                    verify_catalog_and_source_recovery,
+                    verify_ai_reference,
+                    verify_shared_element_continuity,
+                    verify_interaction_examples,
                     verify_standalone_delivery,
                     verify_release_keyboard_and_performance,
                     verify_liquid_orb_unified,
                     verify_liquid_orb_fallback,
                     verify_endfield_typography,
                     verify_glass_materials,
+                    verify_curated_asset_polish,
+                    verify_anchored_overlays,
+                    verify_overlay_lifecycle,
                     verify_rare_interactions,
+                    verify_material_edit_boundaries,
                     verify_background_lab,
                 )
                 for check in checks:

@@ -1,44 +1,22 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {ROOT,inspectCatalog} from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
-import {buildRegistry,REGISTRY_ROOT} from './lib/reuse-registry.mjs';
-import {buildKnowledgeIndex} from './lib/knowledge-index.mjs';
-import {buildRegistryProfiles} from './lib/registry-profiles.mjs';
 const out=resolve(ROOT,'dist');
 await assert.rejects(stat(join(out,'assets/core/workbench-state.d.ts')),{code:'ENOENT'},'内部类型声明不得进入静态站点');
 const {errors,items}=await inspectCatalog();
 if(errors.length)throw Error(errors.join('\n'));
-const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/vendor/Layout-motion-LICENSE.txt','assets/showcase/workbench-system.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/projects.json','content/project-health.json','content/preview-health.json','content/categories.json'];
+const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/vendor/Layout-motion-LICENSE.txt','assets/showcase/workbench-system.js','assets/showcase/interaction-examples.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/projects.json','content/preview-health.json','content/categories.json'];
 for(const a of items){
   if(a.source==='local'){paths.push(a.preview);if(a.copyable!==false)paths.push(a.code);if(a.publish)paths.push(...a.publish);if(a.sourceFiles)paths.push(...a.sourceFiles.map(file=>file.path));if(a.designGuidePath)paths.push(a.designGuidePath);for(const version of a.versions||[]){paths.push(version.preview,version.code,version.designGuidePath);}}
   if(a.coverImage)paths.push(a.coverImage);
 }
 for(const p of new Set(paths))assert.ok((await stat(join(out,p))).isFile(),'缺失发布文件：'+p);
 
-const expectedRegistry=await buildRegistry(resolve(ROOT,REGISTRY_ROOT));
-assert.deepEqual(JSON.parse(await readFile(join(out,'registry/index.json'),'utf8')),expectedRegistry.index,'Registry 索引与当前 Foundation 不一致');
-for(const item of expectedRegistry.items){
-  assert.deepEqual(JSON.parse(await readFile(join(out,'registry/items',item.id+'.json'),'utf8')),item,'Registry 文件内容、版本或哈希不一致：'+item.id);
-}
-assert.deepEqual(JSON.parse(await readFile(join(out,'registry/profiles.json'),'utf8')),buildRegistryProfiles(expectedRegistry),'组合安装计划与真实 Registry 不一致');
-const knowledge=JSON.parse(await readFile(join(out,'content/knowledge-index.json'),'utf8'));
-assert.deepEqual(knowledge,await buildKnowledgeIndex(ROOT,items),'知识索引与登记资产不一致');
-const knowledgeFiles=new Map();
-for(const row of knowledge.records)for(const file of [row.preview,row.guide,...row.delivery.sourceFiles].filter(Boolean))knowledgeFiles.set(file.path,file.sha256);
-for(const [path,sha256] of knowledgeFiles)assert.equal(createHash('sha256').update(await readFile(join(out,path))).digest('hex'),sha256,'知识证据发布文件哈希不一致：'+path);
-console.log('知识索引证据校验通过：'+knowledgeFiles.size+' 个实际发布文件。');
-const publishedHealth=JSON.parse(await readFile(join(out,'content/project-health.json'),'utf8'));
-const registeredProjects=JSON.parse(await readFile(join(out,'content/projects.json'),'utf8'));
-assert.equal(publishedHealth.version,1,'项目健康快照协议版本不正确');
-assert.equal(publishedHealth.checkedAt,null,'普通静态构建不得伪造实时检查状态');
-assert.deepEqual(Object.keys(publishedHealth.projects).sort(),registeredProjects.map(p=>p.id).sort(),
-  '项目健康快照未覆盖所有已登记 Project');
-for(const row of Object.values(publishedHealth.projects)){
-  assert.equal(row.repositoryStatus,'unverified','离线构建不应声称仓库可访问');
-  assert.equal(row.actionsStatus,'unknown','离线构建不应声称 Actions 已成功');
+// Product boundary: legacy engineering outputs and private snapshots must not be published.
+for(const path of ['registry','content/knowledge-index.json','content/project-health.json','downloads/ui-foundation-kit-project.zip','demos/private-registry']){
+  await assert.rejects(stat(join(out,path)),{code:'ENOENT'},'不得发布历史工程制品或私有数据：'+path);
 }
 const previewHealth=JSON.parse(await readFile(join(out,'content/preview-health.json'),'utf8'));
 assert.equal(previewHealth.version,1,'预览快照协议版本不正确');
@@ -116,5 +94,4 @@ assert.ok(entryCSS.includes('fonts/975-yuan.css'),'主样式未引用 WOFF2 子�
 assert.ok(!entryCSS.includes('raw.githubusercontent.com/lxgw/975Yuan'),'不应继续引用外链 TTF');
 // ZIP 只允许包含资产清单声明的文件，内容与独立入口必须一致。
 runPythonOrThrow(['scripts/build-bundles.py','--verify'],{cwd:ROOT});
-runPythonOrThrow(['scripts/build-foundation-project.py','--verify'],{cwd:ROOT});
 console.log('静态产物完整性检查成功；网页字体总计 '+(totalFontBytes/1024/1024).toFixed(2)+' MiB（按字符范围加载）。');

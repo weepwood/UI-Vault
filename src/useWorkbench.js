@@ -2,10 +2,12 @@ import {createWorkbenchState,hasActiveCatalogFilters} from '../assets/core/workb
 import {workbenchReducer} from './workbench-reducer.js';
 export {workbenchReducer};
 import {useCallback,useEffect,useLayoutEffect,useReducer,useRef,useState} from 'react';
+import {validateRuntimeCatalog} from '../assets/core/catalog.js';
 import {useCatalogResults} from './useCatalogResults.js';
 import {loadFavorites,saveFavorites} from '../assets/core/favorites.js';
+import {safeSourcePath,readSourceText,writePreparedClipboard} from '../assets/core/source-files.js';
 import {resolveAsset} from '../assets/core/render.js';
-import {resolveVersionId} from '../assets/core/asset-versions.js';
+import {resolveVersionId,selectAssetVersion} from '../assets/core/asset-versions.js';
 import {createWorkbenchRouter} from '../assets/core/workbench-router.js';
 import {readViewportSession,saveViewportSession} from '../assets/core/viewport-session.js';
 import {loadSettings,applySettings,SETTINGS_KEY} from '../assets/core/settings.js';
@@ -20,7 +22,7 @@ function initial(){
     view:router.read().view,versionId:'original',menuOpen:false,loading:true,error:null};
 }
 async function fetchJSON(path,signal){
-  const response=await fetch(resolveAsset(path),{cache:'no-cache',signal});
+  const response=await fetch(resolveAsset(path),{cache:'no-cache',redirect:'error',signal});
   if(!response.ok)throw Error('请求失败：'+path+' · HTTP '+response.status);
   return response.json();
 }
@@ -33,39 +35,35 @@ export function useWorkbench(){
   const [state,dispatch]=useReducer(workbenchReducer,undefined,initial);
   const [notice,setNotice]=useReducer((_old,next)=>next,'');
   const [noticeRevision,setNoticeRevision]=useState(0);
-  const [projectHealthSnapshot,setProjectHealthSnapshot]=useState(null);
   const [previewHealthSnapshot,setPreviewHealthSnapshot]=useState(null);
   const previousSettings=useRef(state.preferences);
   const initialized=useRef(false);
+  const sourceCopyRequest=useRef(null);
+  useLayoutEffect(()=>()=>sourceCopyRequest.current?.abort(),[state.active?.id,state.versionId,state.view]);
   const notify=useCallback(message=>{
     setNotice(message);
     setNoticeRevision(revision=>revision+1);
   },[]);
   useEffect(()=>{
     const controller=new AbortController();
+    let disposed=false,timedOut=false;
+    const timeout=setTimeout(()=>{timedOut=true;controller.abort();},20000);
     Promise.all([
       fetchJSON('content/assets.json',controller.signal),
       fetchJSON('content/categories.json',controller.signal),
       fetchJSON('content/projects.json',controller.signal)
     ]).then(([assets,categories,projects])=>{
-      if(!Array.isArray(assets)||!Array.isArray(categories)||!Array.isArray(projects))throw Error('资源清单格式不正确');
+      if(disposed||controller.signal.aborted)return;
+      validateRuntimeCatalog(assets,categories,projects);
       dispatch({type:'catalog',assets,categories,projects,routeAsset:router.read().asset,routeVariant:router.read().variant});
     }).catch(error=>{
-      if(error.name==='AbortError')return;
+      if(disposed)return;
+      controller.abort();
       console.error('UI-Vault React 工作台：',error);
-      dispatch({type:'error',message:'项目加载失败，请检查网络连接和静态站点构建。'});
-    });
-    return ()=>controller.abort();
+      dispatch({type:'error',message:timedOut?'项目目录加载超时，请重试。':'项目加载失败，请检查网络连接和静态站点构建。'});
+    }).finally(()=>clearTimeout(timeout));
+    return ()=>{disposed=true;clearTimeout(timeout);controller.abort();};
   },[]);
-  // 项目健康信息可选加载，与主目录生命周期隔离：失败时不阻断搜索和 iframe。
-  useEffect(()=>{
-    if(state.loading||state.error)return;
-    const controller=new AbortController();
-    fetchJSON('content/project-health.json',controller.signal)
-      .then(data=>{if(data?.version===1&&data.projects&&typeof data.projects==='object')setProjectHealthSnapshot(data);})
-      .catch(()=>{}); // 网络失败保留“未核实”，不是“没有项目”
-    return ()=>controller.abort();
-  },[state.loading,state.error]);
   // 预览响应头与 Project 代码/部署状态独立采样；失败不阻断工作台运行。
   useEffect(()=>{
     if(state.loading||state.error)return;
@@ -79,8 +77,8 @@ export function useWorkbench(){
   useEffect(()=>{
     // versionId 也必须进依赖：router.navigate 在 href 相同时直接返回 false，
     // 因此版本没写进 URL 时（首次加载、切换项目归位 V1）这里才会真正补一次 replace。
-    if(!state.loading)router.setAsset(state.active?.id||null,'replace',state.versionId);
-  },[state.active?.id,state.loading,state.versionId]);
+    if(!state.loading&&!state.error)router.setAsset(state.active?.id||null,'replace',state.versionId);
+  },[state.active?.id,state.loading,state.error,state.versionId]);
   useEffect(()=>{
     if(!initialized.current){initialized.current=true;return;}
     // 持久化失败只能在写入后回报；用微任务把提示排到 effect 之外，
@@ -168,23 +166,27 @@ export function useWorkbench(){
   },[state.active,state.versionId]);
   const menu=useCallback(value=>dispatch({type:'menu',value}),[]);
   const copyText=useCallback(async(text,message)=>{
-    try{await navigator.clipboard.writeText(text);notify(message);}
-    catch{notify('复制失败，请检查浏览器剪贴板权限');}
+    try{await navigator.clipboard.writeText(text);notify(message);return true;}
+    catch{notify('复制失败，请检查浏览器剪贴板权限');return false;}
   },[notify]);
   const copyLink=useCallback(()=>{
     if(state.active)void copyText(router.assetURL(state.active.id,state.versionId).href,'项目链接已复制');
   },[state.active,state.versionId,copyText]);
   const copySource=useCallback(async(id)=>{
-    const asset=state.assets.find(a=>a.id===id&&a.source==='local'&&a.copyable===true);
-    if(!asset)return;
+    const original=state.assets.find(a=>a.id===id);
+    const asset=selectAssetVersion(original,id===state.active?.id?state.versionId:'original');
+    if(!asset||asset.source!=='local'||asset.privateSnapshot||asset.copyable!==true||!safeSourcePath(asset.code,asset.id))return;
+    sourceCopyRequest.current?.abort();
+    const controller=new AbortController();
+    sourceCopyRequest.current=controller;
     try{
-      const response=await fetch(resolveAsset(asset.code));
-      if(!response.ok)throw Error('HTTP '+response.status);
-      await copyText(await response.text(),'单文件 Demo 源码已复制');
-    }catch{notify('源码读取失败，请在 GitHub 打开对应文件');}
-  },[state.assets,copyText,notify]);
+      await writePreparedClipboard(readSourceText(asset.code,{assetId:asset.id,signal:controller.signal}),{signal:controller.signal});
+      if(!controller.signal.aborted)notify('单文件 Demo 源码已复制');
+    }catch{if(!controller.signal.aborted){controller.abort();notify('源码复制失败，请打开源码标签后复制或下载');}}
+    finally{if(sourceCopyRequest.current===controller)sourceCopyRequest.current=null;}
+  },[state.assets,state.active?.id,state.versionId,notify]);
 
-  return {state,filtered,tags,facets,filteredActive,projectHealthSnapshot,previewHealthSnapshot,notice,noticeRevision,notify,
+  return {state,filtered,tags,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,
     dispatch,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
 }
