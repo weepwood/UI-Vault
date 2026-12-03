@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>高级设置渐进展开 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.field{display:grid;gap:5px;max-width:260px}.field label{font-weight:650}details{border:1px solid var(--rule);border-radius:9px}summary{cursor:pointer;min-height:44px;padding:12px;overflow-wrap:anywhere}summary strong{margin-inline-end:8px}#advanced-state{font-size:12px;color:var(--muted)}details[open] summary{border-bottom:1px solid var(--rule)}.fields{padding:12px;display:grid;gap:8px}.choice{display:flex;align-items:center;gap:6px;min-height:44px}.choice input{min-height:0!important;accent-color:var(--accent)}.error{color:var(--error);font-size:13px}
+
+</style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>高级设置渐进展开</h1><p class="muted">让常用操作先完成，只有需要时才展开细节</p></header>
+
+<form id="form" class="panel stack" novalidate>
+ <div class="field"><label for="format">导出格式</label><select id="format"><option>PNG</option><option>JPEG</option></select></div>
+ <details id="advanced"><summary><strong>高级设置</strong><span id="advanced-state"></span></summary>
+  <div class="fields"><div class="field"><label for="scale">缩放倍数</label><input id="scale" type="number" min="1" max="3" step="1" value="1" required aria-describedby="base-hint"><small id="base-hint">支持 1、2 或 3 倍。默认 1 倍。</small><p class="error" id="scale-error" hidden>请输入 1、2 或 3。</p></div>
+  <label class="choice"><input type="checkbox" id="include" checked> 附带设计说明</label></div>
+ </details>
+ <div class="line"><button class="primary" id="confirm" type="button">确认预设</button><p id="notice" role="status" class="muted"></p></div>
+</form>
+</main><script>
+
+const get=id=>document.getElementById(id);
+const scale=get('scale'),include=get('include'),advanced=get('advanced'),notice=get('notice'),format=get('format');
+let attempted=false;
+function update(){
+ const valid=scale.validity.valid;
+ const issue=attempted&&!valid;
+ get('scale-error').hidden=!issue;
+ if(issue)scale.setAttribute('aria-invalid','true');else scale.removeAttribute('aria-invalid');
+ scale.setAttribute('aria-describedby',issue?'base-hint scale-error':'base-hint');
+ get('advanced-state').textContent=(valid?scale.value+'×':'倍数待修正')+' · '+(include.checked?'含设计说明':'不含设计说明');
+ return valid;
+}
+get('form').addEventListener('input',()=>{notice.textContent='';update();});
+function confirmPreset(){
+ attempted=true;
+ if(!update()){notice.textContent='';advanced.open=true;scale.focus();return;}
+ notice.textContent='已确认 '+format.value+'，'+get('advanced-state').textContent+'。本例不导出文件。';
+}
+get('confirm').addEventListener('click',confirmPreset);
+scale.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();confirmPreset();}});
+get('form').addEventListener('submit',event=>{event.preventDefault();confirmPreset();});
+update();
+
+</script></body></html>

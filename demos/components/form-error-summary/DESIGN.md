@@ -1,0 +1,12 @@
+# 表单错误摘要
+
+参考 [GOV.UK Error summary](https://design-system.service.gov.uk/components/error-summary/)、[Recover from validation errors](https://design-system.service.gov.uk/patterns/validation/)及 [GOV.UK Frontend](https://github.com/alphagov/govuk-frontend)。
+
+## 可复用方法
+
+提交失败时移动焦点到摘要，再按 DOM 顺序列出具体可修复项。错误信息与字段提示建立关联，不依赖颜色或 placeholder。用户修正某一项后，保留其他字段输入；首次提交前不要一键入就显示错误。演示只校验本地字段；宿主的 API 必须重新校验，并保留后端错误和超时状态。邮箱的格式约束不应比业务实际需要更严格。
+
+验收：空表提交后焦点到摘要；链接可把焦点送至正确字段；改对一项后只去除一项；没有错误后消除摘要；未发送网络请求。
+
+
+代码、文案及样例数据为本仓原创；外部来源只作方法参考，未打包第三方代码或媒体。

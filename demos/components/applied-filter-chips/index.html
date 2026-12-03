@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>筛选条件与结果 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+form{display:flex;align-items:end;gap:8px 11px;flex-wrap:wrap}.field{display:grid;gap:4px}.field label{font-size:13px;font-weight:650}#active{border-top:1px solid var(--rule);padding-top:12px;gap:8px}#active strong{font-size:13px}#chips button{background:var(--soft);border-radius:100px;color:var(--accent)}ul{list-style:none;margin:0;padding:0}li{display:flex;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--rule);padding:10px 0}
+
+:root{--bg:light-dark(#edf1f4,#1f2024);--surface:light-dark(#f9fcfe,#26282e);--accent:light-dark(#284e72,#a7c6e5);--soft:light-dark(#e5edf5,#30414f)}
+</style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>筛选条件与结果</h1><p class="muted">同时看见已应用条件，以及条件为何改变列表</p></header>
+
+<section class="panel stack" aria-labelledby="scope">
+ <h2 id="scope">设计交付清单</h2>
+ <form id="filters"><div class="field"><label for="status">状态</label><select id="status"><option value="">全部状态</option><option>待复核</option><option>已通过</option></select></div>
+ <div class="field"><label for="kind">类型</label><select id="kind"><option value="">全部类型</option><option>组件</option><option>页面</option></select></div>
+ <button class="primary" id="apply" type="button" aria-describedby="draft">应用筛选</button></form>
+ <p id="draft" class="muted">筛选条件与列表一致。</p>
+ <div id="active" class="stack" hidden><div class="line"><strong>已应用</strong><button type="button" id="clear">清除全部</button></div><div id="chips" class="line"></div></div>
+ <p id="count" role="status" class="muted"></p>
+ <ul id="rows" aria-label="匹配资产"></ul><p id="none" hidden>没有符合当前组合的资产。移除一项条件可扩大范围。</p>
+</section>
+</main><script>
+
+const get=id=>document.getElementById(id);
+const fields=[get('status'),get('kind')], state={status:'',kind:''};
+const data=[['导航标签','待复核','组件'],['筛选工作台','待复核','页面'],['色彩检查器','已通过','组件']];
+function describeDraft(){
+ const changed=fields.some(field=>field.value!==state[field.id]);
+ get('draft').textContent=changed?'有未应用的更改，列表仍按已应用条件显示。':'筛选条件与列表一致。';
+}
+function render(){
+ describeDraft();
+ const values=Object.entries(state).filter(([,value])=>value);
+ const chips=get('chips');chips.replaceChildren();get('active').hidden=!values.length;
+ for(const [id,value] of values){
+  const chip=document.createElement('button');chip.type='button';chip.dataset.key=id;
+  chip.textContent=value+' ×';chip.setAttribute('aria-label','移除'+(id==='status'?'状态':'类型')+'：'+value);
+  chips.append(chip);
+ }
+ const rows=data.filter(([,status,kind])=>(!state.status||status===state.status)&&(!state.kind||kind===state.kind));
+ const list=get('rows');list.replaceChildren();list.hidden=!rows.length;
+ for(const [name,status,kind] of rows){
+  const item=document.createElement('li'),meta=document.createElement('small');
+  meta.textContent=status+' / '+kind;item.append(name,meta);list.append(item);
+ }
+ get('none').hidden=!!rows.length;
+ get('count').textContent=rows.length+' 项匹配资产，'+values.length+' 项条件已应用。';
+}
+function apply(){for(const f of fields)state[f.id]=f.value;render();}
+get('apply').addEventListener('click',apply);
+get('filters').addEventListener('change',describeDraft);
+get('filters').addEventListener('submit',event=>{event.preventDefault();apply();});
+get('chips').addEventListener('click',event=>{
+ const chip=event.target.closest('button[data-key]');if(!chip)return;
+ const id=chip.dataset.key;state[id]='';get(id).value='';render();get(id).focus();
+});
+get('clear').addEventListener('click',()=>{for(const f of fields)state[f.id]=f.value='';render();fields[0].focus();});
+render();
+
+</script></body></html>

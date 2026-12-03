@@ -13,9 +13,9 @@ h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
-button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:var(--accent-hover)}
-button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
+button.action:hover:not([aria-disabled="true"]){background:var(--soft)}button.primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}button.primary:hover:not([aria-disabled="true"]){background:var(--accent-hover)}
+button[aria-disabled="true"]{opacity:.82;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{min-height:1.55em;color:var(--muted);font-size:13px}.access{margin:4px 0 0;border-inline-start:2px solid var(--line);padding-inline-start:12px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
 .options{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;gap:9px;align-items:center;flex-wrap:wrap}.options label{font-weight:620;font-size:13px}
@@ -34,6 +34,7 @@ button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visi
 <div class="state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="state-symbol"></path></svg></div>
 <span class="pill" id="badge"></span><h2 id="title" tabindex="-1"></h2><p id="message"></p>
 <div class="toolbar"><button class="action primary" id="action" type="button"></button></div>
+<p class="access" id="access" hidden>联系工作区管理员，提供清单名称与申请理由。本演示不会发送请求。</p>
 <ul id="items" class="list" hidden></ul>
 <p id="result" class="status" role="status"></p>
 </div></section>
@@ -41,7 +42,8 @@ button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visi
 </main>
 <script>
 const $=selector=>document.querySelector(selector);
-const scenario=$('#scenario'),badge=$('#badge'),title=$('#title'),message=$('#message'),action=$('#action'),items=$('#items'),result=$('#result');
+const scenario=$('#scenario'),badge=$('#badge'),title=$('#title'),message=$('#message'),action=$('#action'),items=$('#items'),result=$('#result'),access=$('#access');
+let retryTimer, pending=false;
 const symbols={first:'M12 5v14M5 12h14',filter:'M3 5h18l-7 8v6l-4-2v-4z',failed:'M12 3 2 20h20L12 3zm0 6v4m0 3v.1',denied:'M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3',ready:'m5 12 4 4L19 6'};
 function icon(state){$('#sample').dataset.state=state;$('#state-symbol').setAttribute('d',symbols[state]);}
 const states={
@@ -51,19 +53,37 @@ const states={
  denied:{badge:'权限不足',title:'你无法查看此清单',message:'请联系工作区管理员核对权限。本例只演示能给出的下一步。',action:'查看访问方式'}
 };
 function render(){
+ clearTimeout(retryTimer);pending=false;action.removeAttribute('aria-disabled');
+ access.hidden=true;action.removeAttribute('aria-controls');action.removeAttribute('aria-expanded');
  const state=states[scenario.value];
  icon(scenario.value);
  badge.textContent=state.badge;title.textContent=state.title;message.textContent=state.message;
  action.textContent=state.action;action.hidden=false;items.hidden=true;items.replaceChildren();result.textContent='';
+ if(scenario.value==='denied'){action.setAttribute('aria-controls','access');action.setAttribute('aria-expanded','false');}
+}
+function showItems(values){
+ const restoreFocus=document.activeElement===action;
+ pending=false;action.removeAttribute('aria-disabled');
+ icon('ready');badge.textContent='可继续工作';title.textContent='团队任务';message.textContent='以下是演示数据。';
+ for(const value of values){const item=document.createElement('li');item.textContent=value;items.append(item);}
+ items.hidden=false;action.hidden=true;result.textContent='已显示 '+values.length+' 项示例任务。';
+ if(restoreFocus)title.focus();
 }
 scenario.addEventListener('change',render);
 action.addEventListener('click',()=>{
+ if(action.hidden||pending)return;
  const state=states[scenario.value];
- if(action.hidden)return;
- if(!state.items){result.textContent='真实产品应展示管理员联系方式或内置申请入口；演示不发送申请。';return;}
- icon('ready');badge.textContent='可继续工作';title.textContent='团队任务';message.textContent='以下是演示数据。';
- for(const value of state.items){const item=document.createElement('li');item.textContent=value;items.append(item);}
- items.hidden=false;action.hidden=true;result.textContent='已显示 '+state.items.length+' 项示例任务。';title.focus();
+ if(scenario.value==='denied'){
+  access.hidden=!access.hidden;
+  action.setAttribute('aria-expanded',String(!access.hidden));
+  action.textContent=access.hidden?state.action:'收起访问方式';
+  return;
+ }
+ if(scenario.value!=='failed'){showItems(state.items);return;}
+ pending=true;
+ action.setAttribute('aria-disabled','true');action.textContent='正在重试…';
+ result.textContent='正在重新读取任务。';
+ retryTimer=setTimeout(()=>showItems(state.items),600);
 });
 render();
 </script>

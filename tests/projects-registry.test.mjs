@@ -33,7 +33,7 @@ test('Project 清单完整、唯一，且与每条 Asset 一一关联',async()=>
   assert.ok(c.items.every(x=>ids.has(x.projectId)));
   assert.equal(c.items.filter(x=>x.projectId==='style-atlas').length,57);
   assert.equal(c.items.filter(x=>x.projectId==='page-mirror').length,24);
-  assert.equal(c.items.filter(x=>x.projectId==='ui-vault').length,21);
+  assert.equal(c.items.filter(x=>x.projectId==='ui-vault').length,27);
   assert.equal(formatProjectManifest(result.projects.slice().reverse()),result.manifest);
 });
 
@@ -54,5 +54,21 @@ test('交互参考以可运行样例登记，保留原始来源与迁移指南',
     assert.equal(asset.copyable,true);
     assert.deepEqual(asset.bundleFiles,[asset.preview]);
     assert.equal(asset.designGuidePath,'demos/experiments/'+id+'/DESIGN.md');
+  }
+});
+
+
+test('工作流示例为原创独立组件，设计资料和源码有明确入口',async()=>{
+  const {items,errors}=await inspectCatalog();
+  assert.deepEqual(errors,[]);
+  for(const id of ['job-recovery-panel','visual-comparison-slider','form-error-summary','applied-filter-chips','file-selection-queue','advanced-setting-disclosure']){
+    const asset=items.find(a=>a.id===id);
+    assert.equal(asset.type,'component');
+    assert.equal(asset.projectId,'ui-vault');
+    assert.equal(asset.source,'local');
+    assert.equal(asset.license,'原创示例');
+    assert.equal(asset.copyable,true);
+    assert.equal(asset.code,asset.preview);
+    assert.equal(asset.designGuidePath,`demos/components/${id}/DESIGN.md`);
   }
 });

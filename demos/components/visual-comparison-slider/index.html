@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>前后对照滑杆 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--paper:light-dark(#f4f0e8,#211f1c);--surface:light-dark(#fffaf2,#2c2924);--ink:light-dark(#302c27,#f8f0e5);--muted:light-dark(#625b53,#c9beb0);--line:light-dark(#d9cfc1,#5b5146);--accent:light-dark(#7d382b,#ffb5a2)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{width:min(760px,100% - 32px);margin:auto;padding:clamp(24px,6vw,58px) 0}
+h1,p,figure{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.18;letter-spacing:-.04em;margin:5px 0}
+.kicker,.percentage{font:600 12px/1.4 ui-monospace,monospace;color:var(--accent);letter-spacing:.07em}
+.intro,.description,figcaption{font-size:13px;color:var(--muted)}header{margin-bottom:20px}
+.sample{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);padding:clamp(12px,3vw,20px)}
+.stage{--split:50%;position:relative;aspect-ratio:2/1;overflow:hidden;border-radius:9px;isolation:isolate;background:#304c59}
+.art{display:block;position:absolute;inset:0;width:100%;height:100%}
+.before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.divider{position:absolute;inset-block:0;left:var(--split);border-left:2px solid white;box-shadow:0 0 3px #0008;transform:translateX(-50%)}
+.stage[data-edge] .divider{display:none}
+.legend,.controls,.presets{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.legend{justify-content:space-between;margin:0 0 8px;color:var(--muted);font-size:12px}
+.legend span::before{content:"";width:.65em;height:.65em;display:inline-block;margin-inline-end:.45em;background:#a84939;border:1px solid currentColor;border-radius:50%}
+.legend span+span::before{background:#577989}
+.controls{justify-content:space-between;margin-top:12px}.controls label{font-size:13px;font-weight:650}
+input{margin:0;width:100%;min-height:44px;accent-color:var(--accent);cursor:ew-resize}
+.presets{justify-content:space-between;gap:6px}
+button{min-height:44px;background:transparent;color:var(--ink);font:inherit;font-size:13px;border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer;flex:1 1 auto}
+button:hover{border-color:var(--accent)}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.description{margin-top:10px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<header><p class="kicker">可复用交互 / 视觉校对</p><h1>前后对照滑杆</h1><p class="intro">在同一构图下比较两版封面配色。调整下方滑杆，或跳到任意一版。</p></header>
+<figure class="sample">
+ <div class="legend" aria-hidden="true"><span>旧版 · 暖陶</span><span>新版 · 海盐</span></div>
+ <div id="stage" class="stage" aria-hidden="true">
+  <svg class="art" viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg">
+   <title>新版海盐封面</title>
+   <rect width="720" height="360" fill="#e4eeeb"/>
+   <circle cx="504" cy="126" r="74" fill="#dbb686"/>
+   <path d="M0 251 140 111 251 210 367 142 492 249 613 193 720 231V360H0Z" fill="#75a0a8"/>
+   <path d="M0 277 169 207 262 267 414 204 565 284 720 226V360H0Z" fill="#3a6173"/>
+   <path d="M0 308 140 273 262 305 443 271 584 306 720 269V360H0Z" fill="#234554"/>
+   <path d="M28 31h664v298H28Z" stroke="#faf8ee" stroke-opacity=".6" fill="none"/>
+   <text x="54" y="104" font-family="Georgia,serif" font-size="43" letter-spacing="2" fill="#162f37">TERRAIN</text>
+   <text x="56" y="134" font-family="monospace" font-size="13" letter-spacing="3" fill="#284953">FIELD STUDIES / 01</text>
+  </svg>
+  <svg class="art before" viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg">
+   <title>旧版暖陶封面</title>
+   <rect width="720" height="360" fill="#f3e0c7"/>
+   <circle cx="504" cy="126" r="74" fill="#e0a35d"/>
+   <path d="M0 251 140 111 251 210 367 142 492 249 613 193 720 231V360H0Z" fill="#cd795d"/>
+   <path d="M0 277 169 207 262 267 414 204 565 284 720 226V360H0Z" fill="#9f4c3f"/>
+   <path d="M0 308 140 273 262 305 443 271 584 306 720 269V360H0Z" fill="#68382f"/>
+   <path d="M28 31h664v298H28Z" stroke="#fff6e5" stroke-opacity=".7" fill="none"/>
+   <text x="54" y="104" font-family="Georgia,serif" font-size="43" letter-spacing="2" fill="#3c2621">TERRAIN</text>
+   <text x="56" y="134" font-family="monospace" font-size="13" letter-spacing="3" fill="#6f4334">FIELD STUDIES / 01</text>
+  </svg>
+  <span class="divider"></span>
+ </div>
+ <div class="controls"><label for="reveal">旧版显示比例</label><span aria-hidden="true" id="percentage" class="percentage">50%</span></div>
+ <input type="range" id="reveal" min="0" max="100" value="50" step="1">
+ <div class="presets"><button type="button" data-split="100">只看旧版</button><button type="button" data-split="50">各看一半</button><button type="button" data-split="0">只看新版</button></div>
+ <figcaption class="description">两版都使用相同的地形轮廓与文字位置。旧版为米色、砖红与深棕；新版为浅灰绿、蓝灰与深青。图形为原创 SVG。</figcaption>
+ <span id="preset-status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></span>
+</figure>
+</main>
+<script>
+const slider=document.querySelector('#reveal');
+const stage=document.querySelector('#stage');
+const percentage=document.querySelector('#percentage');
+const status=document.querySelector('#preset-status');
+function update(){
+ const value=slider.valueAsNumber;
+ stage.style.setProperty('--split',value+'%');
+ stage.toggleAttribute('data-edge',value===0||value===100);
+ percentage.textContent=value+'%';
+}
+slider.addEventListener('input',()=>{if(status.textContent)status.textContent='';update();});
+document.querySelector('.presets').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-split]');if(!button)return;
+ slider.value=button.dataset.split;update();
+ status.textContent=button.textContent+'，旧版占 '+slider.value+'%。';
+});
+update();
+</script>
+</body>
+</html>

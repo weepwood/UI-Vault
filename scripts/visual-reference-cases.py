@@ -58,6 +58,7 @@ def batch(frame):
     expect(undo).to_be_focused()
     undo.click()
     expect(item).to_be_visible()
+    expect(item).to_be_focused()
     expect(frame.get_by_role("status")).to_have_text("已恢复 1 项。")
     frame.get_by_label("筛选状态").select_option("待复核")
     expect(frame.locator("#rows tr")).to_have_count(4)
@@ -69,26 +70,214 @@ def empty(frame):
         ("first", "新增示例任务", "已显示 1 项示例任务。"),
         ("filter", "清除筛选", "已显示 2 项示例任务。"),
         ("failed", "重试加载", "已显示 2 项示例任务。"),
-        ("denied", "查看访问方式", "演示不发送申请"),
+        ("denied", "查看访问方式", None),
     ]:
         select.select_option(scenario)
-        frame.get_by_role("button", name=label, exact=True).click()
-        expect(frame.get_by_role("status")).to_contain_text(result)
+        button = frame.get_by_role("button", name=label, exact=True)
+        button.press("Enter")
         if scenario == "denied":
             expect(frame.locator("#items")).to_be_hidden()
+            expect(frame.locator("#access")).to_contain_text("不会发送请求")
+            close = frame.get_by_role("button", name="收起访问方式")
+            expect(close).to_be_focused()
+            expect(close).to_have_attribute("aria-expanded", "true")
+            close.press("Enter")
+            expect(frame.locator("#access")).to_be_hidden()
+            expect(button).to_have_attribute("aria-expanded", "false")
         else:
+            if scenario == "failed":
+                expect(frame.locator("#action")).to_have_attribute("aria-disabled", "true")
+                expect(frame.locator("#action")).to_be_focused()
+            expect(frame.get_by_role("status")).to_contain_text(result)
             expect(frame.get_by_role("heading", name="团队任务")).to_be_focused()
+
+    # Cross the original retry deadline without allowing old data/focus to win.
+    select.select_option("failed")
+    frame.locator("#action").press("Enter")
+    select.focus()
+    select.select_option("denied")
+    frame.locator("#sample").evaluate("node => new Promise(resolve => setTimeout(resolve, 700))")
+    expect(frame.get_by_role("heading", name="你无法查看此清单")).to_be_visible()
+    expect(frame.locator("#items")).to_be_hidden()
+    expect(select).to_be_focused()
+
+
+def recovery(frame):
+    run = frame.locator("#run")
+    phase = frame.locator("#phase")
+    progress = frame.get_by_role("progressbar", name="已处理文件")
+    reset = frame.get_by_role("button", name="重置示例")
+    expect(progress).to_have_attribute("value", "0")
+    run.press("Enter")
+    expect(run).to_have_attribute("aria-disabled", "true")
+    run.press("Enter")
+    expect(phase).to_have_text("部分失败")
+    expect(progress).to_have_attribute("value", "4")
+    expect(frame.locator('li[data-state="done"]')).to_have_count(3)
+    expect(frame.locator('li[data-state="failed"]')).to_contain_text("图标清单.svg")
+    expect(run).to_be_focused()
+    run.press("Enter")
+    expect(progress).to_have_attribute("value", "3")
+    expect(frame.locator('li[data-state="done"]')).to_have_count(3)
+    expect(frame.locator('li[data-state="working"]')).to_contain_text("图标清单.svg")
+    expect(phase).to_have_text("全部完成")
+    expect(frame.get_by_role("status")).to_have_text("4 个文件全部导出。")
+    expect(run).to_be_focused()
+    reset.click()
+    run.click()
+    reset.click()
+    frame.locator("#job").evaluate("node => new Promise(resolve => setTimeout(resolve, 650))")
+    expect(phase).to_have_text("等待开始")
+    expect(frame.locator('li[data-state="queued"]')).to_have_count(4)
+    expect(reset).to_be_focused()
+
+
+def comparison(frame):
+    slider = frame.get_by_role("slider", name="旧版显示比例")
+    stage = frame.locator("#stage")
+    marker = stage.locator(".divider")
+    expect(slider).to_have_value("50")
+    before_rect = stage.locator(".before").bounding_box()
+    slider.press("ArrowRight")
+    expect(slider).to_have_value("51")
+    expect(frame.locator("#percentage")).to_have_text("51%")
+    expect(stage).to_have_css("--split", "51%")
+    assert before_rect == stage.locator(".before").bounding_box()
+    slider.press("Home")
+    expect(slider).to_have_value("0")
+    expect(marker).to_be_hidden()
+    slider.press("End")
+    expect(slider).to_have_value("100")
+    expect(marker).to_be_hidden()
+    half = frame.get_by_role("button", name="各看一半")
+    half.press("Space")
+    expect(marker).to_be_visible()
+    expect(half).to_be_focused()
+    expect(frame.get_by_role("status")).to_contain_text("旧版占 50%")
+    expect(frame.locator("#percentage")).to_have_text("50%")
+
+
+def form_errors(frame):
+    submit = frame.get_by_role("button", name="检查并提交")
+    submit.press("Enter")
+    summary = frame.locator("#summary")
+    expect(summary).to_be_focused()
+    expect(summary.get_by_role("link")).to_have_count(2)
+    summary.get_by_role("link", name="填写资产名称。").press("Enter")
+    name = frame.get_by_role("textbox", name="资产名称")
+    expect(name).to_be_focused()
+    name.fill("海盐封面")
+    expect(summary.get_by_role("link")).to_have_count(1)
+    email = frame.get_by_role("textbox", name="联系邮箱")
+    email.fill("invalid")
+    expect(email).to_have_attribute("aria-describedby", "hint contact-error")
+    submit.click()
+    expect(summary).to_be_focused()
+    summary.get_by_role("link").press("Enter")
+    expect(email).to_be_focused()
+    email.fill("design@example.com")
+    expect(summary).to_be_hidden()
+    expect(name).to_have_value("海盐封面")
+    submit.click()
+    expect(frame.get_by_role("status")).to_contain_text("未发送")
+
+
+def filters(frame):
+    state = frame.get_by_label("状态", exact=True)
+    kind = frame.get_by_label("类型", exact=True)
+    count = frame.get_by_role("status")
+    state.select_option("已通过")
+    kind.select_option("页面")
+    expect(count).to_contain_text("3 项匹配")
+    expect(frame.locator("#draft")).to_contain_text("有未应用的更改")
+    frame.get_by_role("button", name="应用筛选").press("Enter")
+    expect(count).to_contain_text("0 项匹配资产，2 项条件")
+    expect(frame.locator("#none")).to_be_visible()
+    expect(frame.locator("#draft")).to_contain_text("筛选条件与列表一致")
+    kind.select_option("组件")
+    frame.get_by_role("button", name="移除状态：已通过").press("Enter")
+    expect(state).to_be_focused()
+    expect(count).to_contain_text("1 项匹配资产，1 项条件")
+    expect(frame.locator("#rows")).to_contain_text("筛选工作台")
+    expect(kind).to_have_value("组件")
+    expect(frame.locator("#draft")).to_contain_text("有未应用的更改")
+    frame.get_by_role("button", name="清除全部").press("Enter")
+    expect(state).to_be_focused()
+    expect(count).to_contain_text("3 项匹配")
+
+
+def file_queue(frame):
+    file_input = frame.locator("#file")
+    notice = frame.get_by_role("status")
+    frame.get_by_role("button", name="加载示例文件").press("Enter")
+    expect(notice).to_have_text("1 项通过，2 项未通过。")
+    frame.get_by_role("button", name="加载示例文件").press("Enter")
+    expect(notice).to_contain_text("3 项重复")
+    file_input.set_input_files([
+        {"name": "local.png", "mimeType": "image/png", "buffer": b"fixture"},
+        {"name": "empty.png", "mimeType": "image/png", "buffer": b""},
+    ])
+    expect(frame.locator("#queue li")).to_have_count(5)
+    expect(frame.locator("#queue li").filter(has_text="empty.png")).to_contain_text("文件为空")
+    expect(frame.locator("#queue li").filter(has_text="local.png")).to_contain_text("已通过本地预检")
+    last = frame.get_by_role("button", name="移除 empty.png", exact=True)
+    last.press("Enter")
+    expect(frame.get_by_role("button", name="移除 local.png", exact=True)).to_be_focused()
+    while frame.locator("#queue button").count():
+        frame.locator("#queue button").last.press("Enter")
+    expect(file_input).to_be_focused()
+    expect(frame.locator("#queue")).to_be_hidden()
+    file_input.set_input_files([
+        {"name": f"asset-{n}.jpg", "mimeType": "image/jpeg", "buffer": b"fixture"}
+        for n in range(13)
+    ])
+    expect(frame.locator("#queue li")).to_have_count(12)
+    expect(notice).to_contain_text("1 项超出队列上限")
+
+
+def disclosure(frame):
+    summary = frame.locator("summary")
+    panel = frame.locator("#advanced")
+    scale = frame.get_by_role("spinbutton", name="缩放倍数")
+    assert panel.get_attribute("open") is None
+    summary.press("Enter")
+    expect(scale).to_be_visible()
+    scale.fill("2")
+    summary.press("Enter")
+    expect(scale).to_be_hidden()
+    expect(summary).to_contain_text("2×")
+    summary.press("Enter")
+    expect(scale).to_have_value("2")
+    scale.fill("4")
+    summary.press("Enter")
+    expect(scale).to_be_hidden()
+    confirm = frame.get_by_role("button", name="确认预设")
+    confirm.press("Enter")
+    expect(scale).to_be_focused()
+    expect(scale).to_have_attribute("aria-invalid", "true")
+    scale.fill("3")
+    confirm.press("Enter")
+    expect(frame.get_by_role("status")).to_contain_text("3×")
 
 
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
     ("contextual-empty-states", "空态与解决路径", empty),
+    ("job-recovery-panel", "任务进度与失败重试", recovery),
+    ("visual-comparison-slider", "前后对照滑杆", comparison),
+    ("form-error-summary", "表单错误摘要", form_errors),
+    ("applied-filter-chips", "筛选条件与结果", filters),
+    ("file-selection-queue", "文件选择与校验队列", file_queue),
+    ("advanced-setting-disclosure", "高级设置渐进展开", disclosure),
 ]
 
 
+EXPERIMENTS = {"review-before-submit", "batch-selection-table", "contextual-empty-states"}
+
 def verify(browser, origin, output):
     context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    context.grant_permissions(["clipboard-read", "clipboard-write"])
     context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
     page = context.new_page()
     errors = []
@@ -105,21 +294,45 @@ def verify(browser, origin, output):
             if output:
                 iframe.screenshot(path=str(output/(slug+".png")))
             exercise(frame)
+            if slug not in EXPERIMENTS:
+                page.get_by_role("button", name="复制给 AI", exact=True).click()
+                expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
+                data = page.evaluate("() => navigator.clipboard.readText()")
+                assert "ID："+slug in data
+                assert "参考文件：demos/components/"+slug+"/DESIGN.md" in data
+                assert "参考文件：demos/components/"+slug+"/index.html" in data
+                assert data.count("## 参考文件：") == 2, slug
             page.locator("#preview-info").click()
             page.locator("#tab-design-guide").click()
-            expect(page.locator("#dialog-design-guide")).to_contain_text("可复用方法")
+            expect(page.locator("#dialog-design-guide")).to_contain_text(
+                "接入宿主" if slug == "job-recovery-panel" else "可复用方法"
+            )
             print("PASS", slug, "sandbox interaction and Design.md", flush=True)
         assert not errors, errors
     finally:
         context.close()
-    context = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    context = browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True, is_mobile=True, color_scheme="dark", reduced_motion="reduce")
     try:
         page = context.new_page()
         for slug, title, _ in CASES:
-            page.goto(origin+"demos/experiments/"+slug+"/index.html", wait_until="domcontentloaded")
+            category = "experiments" if slug in EXPERIMENTS else "components"
+            page.goto(origin+"demos/"+category+"/"+slug+"/index.html", wait_until="domcontentloaded")
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), slug
-        print("PASS standalone pages at 390px", flush=True)
+            if category == "components":
+                page.add_script_tag(path=ROOT/"node_modules/axe-core/axe.min.js")
+                result = page.evaluate("() => axe.run()")
+                violations = [rule["id"] for rule in result["violations"]]
+                assert not violations, (slug, violations)
+            if slug == "visual-comparison-slider":
+                page.get_by_role("button", name="只看新版").tap()
+                expect(page.get_by_role("slider")).to_have_value("0")
+                page.get_by_role("button", name="只看旧版").tap()
+                expect(page.get_by_role("slider")).to_have_value("100")
+                page.get_by_role("button", name="各看一半").tap()
+                if output:
+                    page.screenshot(path=str(output/"visual-comparison-slider-dark-320.png"))
+        print("PASS standalone pages at 320px dark, touch presets", flush=True)
     finally:
         context.close()
 

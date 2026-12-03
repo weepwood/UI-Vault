@@ -10,6 +10,25 @@
 | [表格批量选择](../demos/experiments/batch-selection-table/DESIGN.md) | [Carbon · Data table](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) | 多选审核、任务归档 |
 | [空态与解决路径](../demos/experiments/contextual-empty-states/DESIGN.md) | [Atlassian · Empty state](https://atlassian.design/content/designing-messages/empty-state/) | 首次使用、搜索无结果、加载失败和权限不足 |
 
+## 按任务流程补充的案例
+
+- [任务进度与失败重试](../demos/components/job-recovery-panel/DESIGN.md)：[Carbon 进度条](https://www.carbondesignsystem.com/building-blocks/core/components/progress-bar/guidelines)、[React Aria ProgressBar](https://react-aria.adobe.com/ProgressBar) 与 [React Spectrum 源仓](https://github.com/adobe/react-spectrum)。把可知总量、逐项回执和只重试失败做成一个可以实际操作的例子，而非只收录一个进度条外观。
+- [前后对照滑杆](../demos/components/visual-comparison-slider/DESIGN.md)：参考 [GitHub 图像差异](https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files#viewing-image-differences)和 [img-comparison-slider](https://github.com/sneas/img-comparison-slider)，用两份同构图的原创配色做对照。只裁切、不缩放，补无需拖动的键盘与单击路径。
+- 打磨现有[空态与解决路径](../demos/experiments/contextual-empty-states/DESIGN.md)：补真实会等待的模拟重试、过期反馈与权限说明，区分请求状态和空数据。
+- 方法参考：[Emil Kowalski：什么时候不做动画](https://emilkowal.ski/ui/you-dont-need-animations)与 [Rauno Freiberg：交互设计里不显眼的细节](https://rauno.me/craft/interaction-design)。本轮反馈靠稳定焦点与布局、状态文字和数量，不靠闪烁、连续位移或 Toast 替代结果。X 上检索到的线索以可直接核对的作者文档为准。另参照 [X Engineering 的组件化设计回顾](https://blog.x.com/en/engineering/buildingfasterwithcomponents)，用具有清楚输入、操作和结果的独立组件，而不拷贝完整宿主或视觉资产。
+
+## 工具界面专题：按实际工作顺序补齐
+
+| 组件 | 借鉴与改造 | 刻意保留的边界 |
+| --- | --- | --- |
+| [表单错误摘要](../demos/components/form-error-summary/DESIGN.md) | [GOV.UK Error summary](https://design-system.service.gov.uk/components/error-summary/)，克制的暖纸色与统一错误线 | 不把浏览器格式检查冒充业务校验，不因报错清空输入 |
+| [筛选条件与结果](../demos/components/applied-filter-chips/DESIGN.md) | [Carbon Filtering](https://v10.carbondesignsystem.com/patterns/filtering/)与 [Atlassian Tags](https://atlassian.design/components/tag/tag/usage)，冷蓝色工具面和可移除条件 | 草稿不自动生效，空组合提示比单纯「0」有用 |
+| [文件选择与校验队列](../demos/components/file-selection-queue/DESIGN.md) | [GOV.UK File upload](https://design-system.service.gov.uk/components/file-upload/)，柔紫中性表面，不靠大片成败色 | 不读取字节或上传；客户端预检不是安全验证 |
+| [高级设置渐进展开](../demos/components/advanced-setting-disclosure/DESIGN.md) | [Carbon Disclosures](https://www.carbondesignsystem.com/building-blocks/core/patterns/disclosures) 与 [React Aria](https://react-aria.adobe.com/Disclosure)，用稳定摘要替代复杂过渡 | 必填、危险或权限决定项不应默认隐藏 |
+| [表格批量选择](../demos/experiments/batch-selection-table/DESIGN.md) | 归档保留单次撤销；撤销时回到当前可见的第一条恢复记录 | 保留当前页与筛选，找不到恢复项时回到状态提示 |
+
+这些资产用不同的表面与强调色练习语义层次，但交互契约固定：焦点可见、键盘可达、核心动作清楚、状态不依赖动画或颜色。迁移时使用宿主自己的色板，不将示例 CSS 变成新的全站主题或依赖。表单演示在主站受限预览内执行本地动作，不打开表单提交权限；真实宿主可使用自身的 submit 流程。
+
 ## 后续怎么收集与集成
 
 1. **按问题收集，不按品牌凑数。** 先写清「什么人、在什么情况下、完成什么动作」，再查已有资产是否已覆盖该行为。
