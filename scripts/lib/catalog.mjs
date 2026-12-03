@@ -1,4 +1,4 @@
-import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import {assetSchema,checkMetadataShape} from './metadata-schema.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, resolve, sep } from 'node:path';
@@ -7,9 +7,10 @@ import {PREVIEW_CAPABILITIES} from '../../assets/core/preview-policy.js';
 import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
+import {readMetadataDirectory,readMetadataJson} from './metadata-source.mjs';
+import {replaceCatalogManifests} from './catalog-write.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ASSET_FIELDS=new Set(Object.keys(assetSchema.properties));
 export const ENTRY_DIR = join(ROOT, 'catalog', 'assets');
 export const MANIFEST_PATH = join(ROOT, 'content', 'assets.json');
 export const CATEGORY_PATH = join(ROOT, 'content', 'categories.json');
@@ -23,27 +24,31 @@ export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.i
 
 export function checkCategories(categories) {
   const errors=[];
-  if(!Array.isArray(categories) || !categories.length) return ['分类配置必须是非空数组'];
+  if(!Array.isArray(categories) || !categories.length) return ['content/categories.json: / 分类配置必须是非空数组'];
   const seen = new Set();
-  for(const item of categories) {
-    if(!item || !SLUG.test(item.id ?? '') || item.id === 'all') errors.push('分类 ID 格式错误或使用了保留 ID');
-    if(!isText(item?.label) || !isText(item?.symbol)) errors.push('分类缺少 label/symbol');
-    if(seen.has(item?.id)) errors.push('重复的分类：'+item.id);
-    seen.add(item?.id);
+  for(const [index,item] of categories.entries()){
+    const label='content/categories.json: /'+index;
+    if(!item||typeof item!=='object'||Array.isArray(item)){errors.push(label+' 应为对象');continue;}
+    if(typeof item.id!=='string'||!SLUG.test(item.id)||item.id==='all')errors.push(label+'/id 分类 ID 格式错误或使用了保留 ID');
+    else if(seen.has(item.id))errors.push(label+'/id 重复的分类：'+item.id);
+    else seen.add(item.id);
+    if(!isText(item.label))errors.push(label+'/label 分类缺少非空名称');
+    if(!isText(item.symbol))errors.push(label+'/symbol 分类缺少非空符号');
   }
   return errors;
 }
 const safeSourceFilePath=(path,id)=>safeSourcePath(path,id);
 export function checkEntry(entry, categories, fileName='') {
-  const errors=[];
-  const where = entry && isText(entry.id) ? entry.id : fileName || '未知资产';
-  if(!entry || typeof entry !== 'object' || Array.isArray(entry)) return [where+': 资产必须为对象'];
-  errors.push(...checkMetadataShape('asset',entry,where));
-  for(const key of Object.keys(entry))if(!ASSET_FIELDS.has(key))errors.push(where+': 未知资产字段 '+key);
+  const where=fileName?'catalog/assets/'+fileName:typeof entry?.id==='string'?entry.id:'未知资产';
+  const errors=checkMetadataShape('asset',entry,where);
+  if(errors.length){
+    if(entry?.curated===true&&entry.source!=='local')errors.push(where+': /curated 手工精选必须是本仓库可运行的 local Demo');
+    return errors;
+  }
   if(!SLUG.test(entry.id ?? '')) errors.push(where+': id 必须为英文小写 slug');
   if(fileName && entry.id+'.json' !== fileName) errors.push(where+': 文件名必须与 id 一致');
   if(!isText(entry.title) || !isText(entry.description)) errors.push(where+': 标题与描述不可为空');
-  if(!categories.some(x=>x.id===entry.type)) errors.push(where+': 未注册的资产分类 '+String(entry.type));
+  if(Array.isArray(categories)&&categories.length&&!categories.some(x=>x?.id===entry.type)) errors.push(where+': 未注册的资产分类 '+String(entry.type));
   if(!Array.isArray(entry.tags) || !entry.tags.every(isText)) errors.push(where+': tags 必须是字符串数组（元素非空，允许为空数组）');
   if(!isStrings(entry.technologies)) errors.push(where+': technologies 必须是非空字符串数组');
   else if(new Set(entry.technologies.map(value=>value.trim().toLowerCase())).size!==entry.technologies.length)errors.push(where+': technologies 存在大小写或空白重复');
@@ -185,69 +190,65 @@ async function safeExistingFile(rel) {
   } catch { return false; }
 }
 export async function loadSource() {
-  const categories=JSON.parse(await readFile(CATEGORY_PATH,'utf8'));
-  const files=(await readdir(ENTRY_DIR,{withFileTypes:true})).filter(f=>f.name.endsWith('.json'));
-  const entries=await Promise.all(files.map(async file=>{
-    if(!file.isFile()) throw new Error('元数据不允许符号链接或子目录：'+file.name);
-    const parsed=JSON.parse(await readFile(join(ENTRY_DIR,file.name),'utf8'));
-    return {fileName:file.name,entry:parsed};
-  }));
-  return {categories,entries};
+  const [categories,assets]=await Promise.all([
+    readMetadataJson(ROOT,'content/categories.json'),
+    readMetadataDirectory(ROOT,'catalog/assets')
+  ]);
+  return {categories:categories.value,entries:assets.entries,
+    errors:[...(categories.error?[categories.error]:checkCategories(categories.value)),...assets.errors]};
 }
 export async function inspectCatalog({checkGenerated=true}={}) {
-  const errors=[];
-  let source;
-  try { source=await loadSource(); } catch(e) { return {errors:['读取分类/资产失败：'+e.message],items:[],categories:[]}; }
-  errors.push(...checkCategories(source.categories));
-  const projectsResult=await inspectProjects({checkGenerated});
-  errors.push(...projectsResult.errors);
+  const [source,projectsResult]=await Promise.all([loadSource(),inspectProjects({checkGenerated})]);
+  const errors=[...source.errors,...projectsResult.errors];
   const projectsById=new Map(projectsResult.projects.map(p=>[p.id,p]));
   const ids=new Set(),items=[],publishedVariantPaths=new Set(),localPreviewPaths=new Map();
-  for(const {fileName,entry} of source.entries) {
-    errors.push(...checkEntry(entry,source.categories,fileName));
-    if(!entry.projectId||!projectsById.has(entry.projectId))errors.push(entry.id+': projectId 必须指向已注册 Project');
-    else{
-      const project=projectsById.get(entry.projectId);
+  for(const {fileName,entry,path} of source.entries) {
+    const problems=checkEntry(entry,source.categories,fileName);
+    if(problems.length){errors.push(...problems);continue;}
+    const project=projectsById.get(entry.projectId);
+    if(!entry.projectId||(!project&&projectsResult.sourceValid))errors.push(path+': /projectId 必须指向已注册 Project');
+    if(project){
       const original=entry.originRepo||(entry.source==='external'?entry.url:null);
       const candidate=canonicalGitHubRepository(original);
       // 本地 Demo 可以来自上游研究项目，但不能把来源仓库绑定到错误的 Project。
       if(candidate&&candidate.toLowerCase()!==project.repository.toLowerCase())
-        errors.push(entry.id+': projectId 与来源仓库不一致：'+entry.projectId);
+        errors.push(path+': projectId 与来源仓库不一致：'+entry.projectId);
     }
-    if(ids.has(entry.id)) errors.push('重复的资产 ID: '+entry.id);
+    if(ids.has(entry.id)) errors.push(path+': 重复的资产 ID '+entry.id);
     ids.add(entry.id);
     items.push(entry);
     if(entry.source==='local') {
-      if(localPreviewPaths.has(entry.preview))errors.push(entry.id+': 本地预览地址重复 '+localPreviewPaths.get(entry.preview));
+      if(localPreviewPaths.has(entry.preview))errors.push(path+': 本地预览地址重复 '+localPreviewPaths.get(entry.preview));
       localPreviewPaths.set(entry.preview,entry.id);
-      for(const v of entry.versions||[]){
-        if(v?.projectId&&!projectsById.has(v.projectId))errors.push(entry.id+': 版本 projectId 未登记 '+v.projectId);
-        else if(v?.projectId&&canonicalGitHubRepository(v.originRepo)?.toLowerCase()!==projectsById.get(v.projectId).repository.toLowerCase())
-          errors.push(entry.id+': 版本来源仓库和 projectId 不一致');
+      for(const [index,v] of (entry.versions||[]).entries()){
+        const versionProject=projectsById.get(v.projectId),location=path+': /versions/'+index;
+        if(!versionProject&&projectsResult.sourceValid)errors.push(location+'/projectId 版本 projectId 未登记 '+v.projectId);
+        else if(versionProject&&canonicalGitHubRepository(v.originRepo)?.toLowerCase()!==versionProject.repository.toLowerCase())
+          errors.push(location+'/originRepo 版本来源仓库和 projectId 不一致');
         if(v?.preview&&safeRelativePath(v.preview,'demos/')){
-          if(!(await safeExistingFile(v.preview)))errors.push(entry.id+': 缺少版本 HTML '+v.preview);
-          if(publishedVariantPaths.has(v.preview))errors.push(entry.id+': 版本 HTML 被重复引用 '+v.preview);
+          if(!(await safeExistingFile(v.preview)))errors.push(path+': 缺少版本 HTML '+v.preview);
+          if(publishedVariantPaths.has(v.preview))errors.push(path+': 版本 HTML 被重复引用 '+v.preview);
           publishedVariantPaths.add(v.preview);
         }
         if(v?.designGuidePath&&safeRelativePath(v.designGuidePath,'demos/')&&!(await safeExistingFile(v.designGuidePath)))
-          errors.push(entry.id+': 缺少版本设计指南 '+v.designGuidePath);
+          errors.push(path+': 缺少版本设计指南 '+v.designGuidePath);
       }
       for(const key of ['preview','code']) {
-        if(safeRelativePath(entry[key],'demos/') && !(await safeExistingFile(entry[key]))) errors.push(entry.id+': 缺少 '+key+' 源文件 '+entry[key]);
+        if(safeRelativePath(entry[key],'demos/') && !(await safeExistingFile(entry[key]))) errors.push(path+': 缺少 '+key+' 源文件 '+entry[key]);
       }
-      if(entry.designGuidePath&&safeRelativePath(entry.designGuidePath,'demos/')&&!(await safeExistingFile(entry.designGuidePath)))errors.push(entry.id+': 缺少设计指南 '+entry.designGuidePath);
+      if(entry.designGuidePath&&safeRelativePath(entry.designGuidePath,'demos/')&&!(await safeExistingFile(entry.designGuidePath)))errors.push(path+': 缺少设计指南 '+entry.designGuidePath);
       for(const file of entry.sourceFiles||[]){
-        if(safeSourceFilePath(file?.path,entry.id)&&!(await safeExistingFile(file.path)))errors.push(entry.id+': 缺少源码文件 '+file.path);
+        if(safeSourceFilePath(file?.path,entry.id)&&!(await safeExistingFile(file.path)))errors.push(path+': 缺少源码文件 '+file.path);
       }
       for(const file of entry.bundleFiles||[]){
-        if(safeRelativePath(file,'demos/')&&!(await safeExistingFile(file)))errors.push(entry.id+': 独立演示包缺少文件 '+file);
+        if(safeRelativePath(file,'demos/')&&!(await safeExistingFile(file)))errors.push(path+': 独立演示包缺少文件 '+file);
       }
     }
-    if(entry.coverImage && safeRelativePath(entry.coverImage,'media/') && !(await safeExistingFile(entry.coverImage))) errors.push(entry.id+': 找不到封面图片 '+entry.coverImage);
-    if(entry.curated && safeRelativePath(entry.tuningGuide,'docs/') && !(await safeExistingFile(entry.tuningGuide)))errors.push(entry.id+': 找不到精调指南 '+entry.tuningGuide);
+    if(entry.coverImage && safeRelativePath(entry.coverImage,'media/') && !(await safeExistingFile(entry.coverImage))) errors.push(path+': 找不到封面图片 '+entry.coverImage);
+    if(entry.curated && safeRelativePath(entry.tuningGuide,'docs/') && !(await safeExistingFile(entry.tuningGuide)))errors.push(path+': 找不到精调指南 '+entry.tuningGuide);
   }
   const manifest=formatManifest(items);
-  if(checkGenerated) {
+  if(checkGenerated&&errors.length===0) {
     try {
       const actual=normalizeEol(await readFile(MANIFEST_PATH,'utf8'));
       if(actual!==manifest) errors.push('content/assets.json 与独立资产元数据不同步：请运行 node scripts/catalog.mjs sync');
@@ -255,9 +256,12 @@ export async function inspectCatalog({checkGenerated=true}={}) {
   }
   return {errors,items,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest};
 }
-export async function saveManifest() {
+// Validate both source sets before writing either generated manifest.
+export async function syncCatalogManifests() {
   const result=await inspectCatalog({checkGenerated:false});
-  if(result.errors.length) throw new Error(result.errors.join('\n'));
-  await writeFile(MANIFEST_PATH,result.manifest,'utf8');
-  return result.items.length;
+  if(result.errors.length)throw Error(result.errors.join('\n'));
+  await replaceCatalogManifests(join(ROOT,'content'),[
+    {name:'projects.json',contents:result.projectManifest},{name:'assets.json',contents:result.manifest}
+  ]);
+  return {projects:result.projects.length,assets:result.items.length};
 }

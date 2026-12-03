@@ -63,7 +63,7 @@ try{
   await expect(handle).toBeVisible();const before=await page.evaluate(()=>globalThis.localStorage.getItem('todo-workbench-v1'));
   await handle.focus();await handle.press('Space');await expect(section.locator('[data-sortable-id=a]')).toHaveAttribute('data-dragging','true');
   await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>globalThis.requestAnimationFrame(resolve))));
-  await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'over droppable area b'})).toHaveCount(1);await handle.press('Space');
+  await handle.press('ArrowDown');await expect(page.locator('[aria-live]').filter({hasText:'「确认需求」移到第 2 项。'})).toHaveCount(1);await handle.press('Space');
   const order=()=>section.locator('[data-sortable-id]').evaluateAll(rows=>rows.map(e=>e.dataset.sortableId));
   await expect.poll(order).toEqual(['b','a','c']);
   await expect.poll(()=>page.evaluate(()=>globalThis.localStorage.getItem('todo-workbench-v1'))).toBe(before);

@@ -1,13 +1,13 @@
-import {readFile,readdir,writeFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {projectSchema,checkMetadataShape} from './metadata-schema.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname,join} from 'node:path';
 import {normalizeEol} from './text.mjs';
+import {readMetadataDirectory} from './metadata-source.mjs';
 
 export const PROJECT_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 export const PROJECT_ENTRY_DIR=join(PROJECT_ROOT,'catalog/projects');
 export const PROJECT_MANIFEST_PATH=join(PROJECT_ROOT,'content/projects.json');
-const PROJECT_KEYS=new Set(Object.keys(projectSchema.properties));
 const SLUG=new RegExp(projectSchema.properties.id.pattern);
 const owner=/^[A-Za-z0-9-]+$/;
 const repo=/^[A-Za-z0-9._-]+$/;
@@ -29,10 +29,9 @@ export function formatProjectManifest(items){
   return JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')),null,2)+'\n';
 }
 export function checkProject(entry,fileName=''){
-  const label=entry?.id||fileName||'未知项目',errors=[];
-  if(!entry||typeof entry!=='object'||Array.isArray(entry))return [label+': 项目必须为对象'];
-  errors.push(...checkMetadataShape('project',entry,label));
-  for(const key of Object.keys(entry))if(!PROJECT_KEYS.has(key))errors.push(label+': 未知项目字段 '+key);
+  const label=fileName?'catalog/projects/'+fileName:typeof entry?.id==='string'?entry.id:'未知项目';
+  const errors=checkMetadataShape('project',entry,label);
+  if(errors.length)return errors;
   if(!SLUG.test(entry.id??''))errors.push(label+': 项目 ID 必须为小写 slug');
   if(fileName&&entry.id+'.json'!==fileName)errors.push(label+': 文件名与 ID 不一致');
   if(typeof entry.name!=='string'||!entry.name.trim()||entry.name.length>100)errors.push(label+': 项目名称必须为 1–100 字符');
@@ -55,38 +54,27 @@ export function checkProject(entry,fileName=''){
   return errors;
 }
 export async function inspectProjects({checkGenerated=true}={}){
-  const errors=[],projects=[];
-  let entries;
-  try{entries=(await readdir(PROJECT_ENTRY_DIR,{withFileTypes:true})).filter(f=>f.name.endsWith('.json'));}
-  catch(e){return {errors:['无法读取项目注册表：'+e.message],projects,manifest:formatProjectManifest(projects)};}
-  const ids=new Set(),repositories=new Set();
-  for(const f of entries){
-    if(!f.isFile()){errors.push('项目元数据不允许子目录或符号链接：'+f.name);continue;}
-    let item;
-    try{item=JSON.parse(await readFile(join(PROJECT_ENTRY_DIR,f.name),'utf8'));}
-    catch(e){errors.push(f.name+': JSON 无法读取：'+e.message);continue;}
-    errors.push(...checkProject(item,f.name));
-    if(ids.has(item.id))errors.push(item.id+': 重复项目 ID');
+  const {entries,errors}=await readMetadataDirectory(PROJECT_ROOT,'catalog/projects');
+  const projects=[],ids=new Set(),repositories=new Set();
+  for(const {entry:item,fileName,path} of entries){
+    const problems=checkProject(item,fileName);
+    if(problems.length){errors.push(...problems);continue;}
+    if(ids.has(item.id))errors.push(path+': 重复项目 ID '+item.id);
     ids.add(item.id);
     if(typeof item.repository==='string'){
       const canonical=item.repository.toLowerCase();
-      if(repositories.has(canonical))errors.push(item.id+': 重复登记同一仓库 '+item.repository);
+      if(repositories.has(canonical))errors.push(path+': 重复登记同一仓库 '+item.repository);
       repositories.add(canonical);
     }
     projects.push(item);
   }
   const manifest=formatProjectManifest(projects);
-  if(checkGenerated){
+  const sourceValid=errors.length===0;
+  if(checkGenerated&&sourceValid){
     try{
       const current=normalizeEol(await readFile(PROJECT_MANIFEST_PATH,'utf8'));
       if(current!==manifest)errors.push('content/projects.json 未同步：请运行 npm run catalog:sync');
     }catch{errors.push('content/projects.json 缺失：请运行 npm run catalog:sync');}
   }
-  return {errors,projects,manifest};
-}
-export async function saveProjectManifest(){
-  const result=await inspectProjects({checkGenerated:false});
-  if(result.errors.length)throw Error(result.errors.join('\n'));
-  await writeFile(PROJECT_MANIFEST_PATH,result.manifest,'utf8');
-  return result.projects.length;
+  return {errors,projects,manifest,sourceValid};
 }

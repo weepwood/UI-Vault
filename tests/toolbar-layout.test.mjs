@@ -21,7 +21,7 @@ test('原站入口保留，Topbar 不再渲染影响高度的沙箱说明',()=>{
   assert.match(frame,/sandbox=\{sandbox\}/);
 });
 
-test('目录标题与 Topbar 保持对齐，筛选与分组位于独立工具行',()=>{
+test('目录标题并排时与 Topbar 对齐，堆叠时保留单行高度',()=>{
   const html=read('index.html');
   const react=read('src/react-workbench.jsx');
   const css=read('assets/styles.css')+'\n'+read('assets/ui/directory-controls.css');
@@ -29,6 +29,7 @@ test('目录标题与 Topbar 保持对齐，筛选与分组位于独立工具行
   assert.match(toolbarCss,/--workbench-toolbar-height:56px/);
   assert.match(toolbarCss,/\.topbar\{height:auto;min-height:var\(--workbench-toolbar-height\)/);
   assert.match(css,/\.project-panel \.list-controls \{[^}]*height:var\(--list-controls-height,var\(--workbench-toolbar-height\)\)/s);
+  assert.match(css,/@media\(max-width:480px\) \{\s*\.project-panel \.list-controls \{height:var\(--workbench-toolbar-height\);\}/);
   assert.match(html,/class="list-controls-filters"/);
   assert.match(react,/className="list-controls-filters"/);
   assert.match(html,/id="sort"/);
@@ -49,4 +50,13 @@ test('目录栏使用 ResizeObserver 跟随 Topbar 的真实盒子高度',()=>{
   assert.match(react,/entry\?\.borderBoxSize/);
   assert.match(react,/controls\.style\.setProperty\('--list-controls-height',height\+'px'\)/);
   assert.match(react,/controls\.style\.removeProperty\('--list-controls-height'\)/);
+});
+
+test('手机工具栏保住标题空间、触控尺寸和设备弹层边界',()=>{
+ const css=read('assets/styles.css');
+ const mobile=css.slice(css.indexOf('/* 手机把项目识别'),css.indexOf('/* v1.1 交互反馈'));
+ assert.match(mobile,/flex-direction:column;align-items:stretch/);
+ assert.match(mobile,/-webkit-line-clamp:2/);
+ assert.match(mobile,/width:44px;height:44px;min-width:44px/);
+ assert.match(mobile,/viewport-options\{inset-inline-start:0;inset-inline-end:auto/);
 });

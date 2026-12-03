@@ -455,14 +455,21 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 }
 @media(max-width:360px) { .settings-grid { grid-template-columns:1fr; } }
 
-/* 左下角保留唯一设置入口；GitHub 已迁移到 settings.html 的关于区。 */
-.library-rail .sidebar-footer { display:flex;align-items:center;justify-content:stretch;gap:0;margin-top:auto;flex:none; }
-.library-rail .sidebar-footer .sidebar-settings { display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);font-size:12px;transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease; }
-.library-rail .sidebar-footer .sidebar-settings:hover { background:var(--accent-soft);color:var(--accent); }
-.library-rail .sidebar-footer .sidebar-settings .ui-icon { width:17px;height:17px; }
+/* 同级目的地逐行呈现。悬停、按下、焦点与当前页面各有独立语义。 */
+.library-rail .sidebar-footer { display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:3px;margin-top:auto;flex:none; }
+.library-rail .sidebar-footer .sidebar-destination { position:relative;display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);font-size:12px;transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease; }
+.library-rail .sidebar-footer .sidebar-destination:not([aria-current="page"]):hover { background:var(--hover);color:var(--text); }
+.library-rail .sidebar-footer .sidebar-destination:not([aria-current="page"]):active { background:var(--hover);border-color:var(--line);color:var(--text); }
+.library-rail .sidebar-footer .sidebar-destination:focus-visible { outline:2px solid var(--focus);outline-offset:-2px; }
+.library-rail .sidebar-footer .sidebar-destination[aria-current="page"] { background:var(--accent-soft);color:var(--accent); }
+.library-rail .sidebar-footer .sidebar-destination[aria-current="page"]::before { content:"";position:absolute;inset-block:10px;inset-inline-start:2px;width:2px;border-radius:999px;background:var(--accent);pointer-events:none; }
+.library-rail .sidebar-footer .sidebar-destination .ui-icon { width:17px;height:17px; }
+@media(max-width:760px) {
+  .library-rail .sidebar-footer .sidebar-destination { min-height:44px; }
+}
 @media(max-width:480px) {
   .library-rail .sidebar-footer { display:flex;position:sticky;bottom:0;z-index:2;background:var(--sidebar);padding:5px 2px 7px;margin-top:4px; }
-  .library-rail .sidebar-footer .sidebar-settings { min-height:32px;padding:5px 9px; }
+  .library-rail .sidebar-footer .sidebar-destination { padding:5px 9px; }
 }
 
 /* 与排序和标签完全相同的下拉菜单结构与交互。 */
@@ -820,6 +827,29 @@ body.settings-body { min-height:100vh;min-height:100dvh;background:var(--canvas)
  * 保持两栏共用 56px 基线，让 ResizeObserver 只负责真实内容撑高部分。 */
 .main > .topbar { min-height:var(--workbench-toolbar-height); }
 
+/* 手机把项目识别与动作分层，但仍使用同一个工具栏；不重排键盘顺序。 */
+@media(max-width:480px){
+  .main > .topbar{flex-direction:column;align-items:stretch;gap:6px;padding:6px 10px 8px}
+  .main > .topbar .topbar-project{width:100%;flex:none;gap:8px}
+  .main > .topbar .project-identity h1{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    font-size:16px;line-height:1.3;white-space:normal;overflow-wrap:anywhere
+  }
+  .main > .topbar .topbar-tools{flex:none;width:100%;flex-wrap:wrap;justify-content:flex-start;gap:5px}
+  .main > .topbar .topbar-actions{gap:5px;margin-inline-start:auto}
+  .main > .topbar :is(.menu-toggle,.topbar-search-action,.info-action,.square-action,.open-action){
+    width:44px;height:44px;min-width:44px;min-height:44px;flex-basis:44px
+  }
+  .main > .topbar .viewport-controls{width:44px;height:44px;min-width:44px;flex-basis:44px}
+  .main > .topbar .viewport-current{height:44px;justify-content:center;padding:0}
+  .main > .topbar .viewport-current :is(.viewport-current-label,.viewport-current-chevron){display:none}
+  .main > .topbar .viewport-options{inset-inline-start:0;inset-inline-end:auto;transform-origin:top left}
+  .main > .topbar .select-field--version{width:44px;min-width:44px;flex-basis:44px}
+  .main > .topbar .select-field--version .select-trigger{height:44px}
+  .library-rail .sidebar-dismiss{width:44px;height:44px}
+}
+
+
 
 /* v1.1 交互反馈与动效（2026-11-22）
  * 只给用户触发的操作和加载过程加反馈，不给列表或卡片加入场动画。
@@ -881,9 +911,6 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
 .app-shell.is-operations>.main,.app-shell.is-operations>.settings-view{display:none}
 .operations-view[hidden]{display:none!important}
 .app-shell.is-operations>.operations-view{display:block;min-height:0;min-width:0;height:100%;overflow:hidden;background:var(--surface)}
-.library-rail .sidebar-footer .sidebar-operations{flex:1 1 55%;min-width:0}
-.library-rail .sidebar-footer #settings-open{flex:1 1 45%;min-width:0}
-.library-rail .sidebar-footer .sidebar-settings[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
 .ops-shell{height:100%;min-width:0;min-height:0;display:flex;flex-direction:column}
 .ops-header{display:flex;align-items:center;gap:14px;flex:none;padding:22px clamp(18px,3vw,36px);border-bottom:1px solid var(--line)}
 .ops-header>div{min-width:0}.ops-eyebrow{font-size:10px;font-weight:650;letter-spacing:.07em;color:var(--muted)}
@@ -973,7 +1000,7 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
   .app-shell.is-nav-collapsed .category-section > .section-row,
   .app-shell.is-nav-collapsed .quick-filters .filter-button > span,
   .app-shell.is-nav-collapsed .category-nav .nav-button > span:not(.nav-index),
-  .app-shell.is-nav-collapsed .sidebar-footer .sidebar-settings > span {
+  .app-shell.is-nav-collapsed .sidebar-footer .sidebar-destination > span {
     display:none;
   }
   .app-shell.is-nav-collapsed .brand { justify-content:center; }
@@ -1002,7 +1029,7 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
     padding:8px 0 10px;margin-top:auto;gap:4px;
     flex-direction:column;align-items:center;
   }
-  .app-shell.is-nav-collapsed .library-rail .sidebar-footer .sidebar-settings {
+  .app-shell.is-nav-collapsed .library-rail .sidebar-footer .sidebar-destination {
     flex:none;display:flex;align-items:center;justify-content:center;
     width:40px;min-height:38px;height:38px;padding:0;gap:0;
   }
@@ -1025,14 +1052,14 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
   .library-rail .quick-filters .filter-button > span,
   .library-rail .category-nav .nav-button > span:not(.nav-index),
   .library-rail .category-section > .section-row,
-  .library-rail .sidebar-footer .sidebar-settings > span {
+  .library-rail .sidebar-footer .sidebar-destination > span {
     white-space:nowrap;
   }
   .library-rail .brand-type,
   .library-rail .quick-filters .filter-button > span,
   .library-rail .category-nav .nav-button > span:not(.nav-index),
   .library-rail .category-section > .section-row,
-  .library-rail .sidebar-footer .sidebar-settings > span,
+  .library-rail .sidebar-footer .sidebar-destination > span,
   .library-rail .library-search {
     transition:opacity 125ms var(--ease-out);
   }
@@ -1046,7 +1073,7 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
   .app-shell.is-nav-revealing .library-rail .quick-filters .filter-button > span,
   .app-shell.is-nav-revealing .library-rail .category-nav .nav-button > span:not(.nav-index),
   .app-shell.is-nav-revealing .library-rail .category-section > .section-row,
-  .app-shell.is-nav-revealing .library-rail .sidebar-footer .sidebar-settings > span {
+  .app-shell.is-nav-revealing .library-rail .sidebar-footer .sidebar-destination > span {
     opacity:0;
     pointer-events:none;
   }
@@ -1061,7 +1088,7 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
     flex:0 0 17px;transform:none;transition:none;
   }
   .library-rail .nav-index{width:20px;height:20px;flex:0 0 20px}
-  .library-rail .sidebar-footer .sidebar-settings .ui-icon{
+  .library-rail .sidebar-footer .sidebar-destination .ui-icon{
     width:17px;height:17px;min-width:17px;flex:0 0 17px;transition:none;
   }
   .app-shell.is-nav-collapsed .library-rail .sidebar{padding:17px 11px 0}
@@ -1120,24 +1147,43 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
 /* 全局搜索：扩宽结果视图，透光外框实际模糊背后的内容。 */
 .command-palette-overlay{
  position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;
- padding:20px;background:rgba(13,21,27,.4);
- -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
- animation:command-palette-backdrop-in var(--motion-base,160ms) ease-out both;
+ padding:20px;
 }
+.command-palette-overlay[data-search-open="false"]{pointer-events:none}
+.command-palette-veil{
+ position:absolute;inset:0;pointer-events:none;visibility:hidden;
+}
+.command-palette-overlay,.command-palette-veil{
+ background:rgba(13,21,27,.4);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+}
+.command-palette-overlay[data-search-moving]{
+ background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.command-palette-overlay[data-search-moving] .command-palette-veil{visibility:visible}
 .command-palette-panel{
  position:relative;isolation:isolate;display:flex;flex-direction:column;gap:10px;
  width:min(720px,calc(100vw - 32px));max-height:min(740px,calc(100dvh - 32px));
- padding:10px;border:1px solid rgba(255,255,255,.68);border-radius:20px;
- background:rgba(247,249,250,.78);color:var(--ink);
+ padding:10px;border:1px solid transparent;border-radius:20px;color:var(--ink);
+}
+.command-palette-surface{
+ position:absolute;inset:-1px;z-index:-1;border-radius:inherit;pointer-events:none;transform-origin:top left;visibility:hidden;
+}
+.command-palette-panel,.command-palette-surface{
+ border:1px solid rgba(255,255,255,.68);background:rgba(247,249,250,.78);
  -webkit-backdrop-filter:blur(28px) saturate(155%);
  backdrop-filter:blur(28px) saturate(155%);
  box-shadow:0 24px 84px rgba(8,18,25,.25),inset 0 1px rgba(255,255,255,.62);
- animation:command-palette-panel-in var(--motion-slow,220ms) var(--ease-out) both;
 }
-.command-palette-panel::before{
+.command-palette-panel::before,.command-palette-surface::before{
  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
  background:linear-gradient(145deg,rgba(255,255,255,.19),transparent 45%);
 }
+.command-palette-overlay[data-search-moving] .command-palette-panel{
+ background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.command-palette-overlay[data-search-moving] .command-palette-panel::before{visibility:hidden}
+.command-palette-overlay[data-search-moving] .command-palette-surface{visibility:visible}
+.command-palette-overlay[data-search-open="false"]:not([data-search-moving]){visibility:hidden}
 .command-palette-field{
  display:flex;align-items:center;gap:13px;flex:none;min-height:56px;
  padding:11px 17px;border:1px solid var(--line);border-radius:12px;
@@ -1158,6 +1204,16 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
 .command-palette-clear:hover{color:var(--ink)}
 .command-palette-clear:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .command-palette-clear .ui-icon{width:15px;height:15px}
+.command-palette-close{
+ min-height:36px;flex:none;padding:0 9px;border:0;border-radius:7px;
+ background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;
+}
+.command-palette-close:hover{background:var(--hover);color:var(--ink)}
+.command-palette-close:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:480px){
+ .command-palette-field{gap:8px;padding-inline:10px}
+ .command-palette-close{min-width:44px;min-height:44px}
+}
 .command-palette-count{
  min-width:28px;height:24px;display:grid;place-items:center;flex:none;
  padding:0 6px;border-radius:6px;background:var(--hover);color:var(--muted);
@@ -1225,16 +1281,14 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
  border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
  color:var(--muted);background:var(--surface);
 }
-html[data-theme="dark"] .command-palette-panel{
+html[data-theme="dark"] .command-palette-panel,html[data-theme="dark"] .command-palette-surface{
  background:rgba(26,33,38,.83);border-color:rgba(255,255,255,.15);
  box-shadow:0 28px 90px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.07);
 }
-html[data-theme="dark"] .command-palette-panel::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
+html[data-theme="dark"] :is(.command-palette-panel,.command-palette-surface)::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
 html[data-theme="dark"] .command-palette-field{background:rgba(22,28,33,.64)}
 html[data-theme="dark"] .command-palette-listcard{background:rgba(18,24,29,.6)}
 html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
-@keyframes command-palette-backdrop-in{from{opacity:0}to{opacity:1}}
-@keyframes command-palette-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:560px){
  .command-palette-overlay{padding:12px}
  .command-palette-panel{width:100%;max-height:calc(100dvh - 24px);padding:7px;border-radius:16px}
@@ -1258,11 +1312,8 @@ html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
 }
 
 @media(prefers-reduced-motion:reduce){
- .command-palette-overlay,.command-palette-panel{animation:none}
  .command-palette-item{transition:none}
 }
-html[data-motion="reduced"] .command-palette-overlay,
-html[data-motion="reduced"] .command-palette-panel{animation:none}
 html[data-motion="reduced"] .command-palette-item{transition:none}
 
 /* 导航纵向节奏保持恒定：分类标签在窄栏仅不可见，仍占据 27px 布局槽。 */
@@ -1340,11 +1391,23 @@ html[data-motion="reduced"] .command-palette-item{transition:none}
 .directory-import-label input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .directory-import-label:focus-within {outline:2px solid var(--focus);outline-offset:1px;}
 
-/* 只在未收到 load 或异常时显示恢复操作；load 本身不证明外站可交互。 */
-.preview-recovery{position:absolute;z-index:4;top:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;font-size:12px}
-.preview-recovery span{flex:1 1 160px;min-width:0}
-.preview-recovery button,.preview-recovery a{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--accent);font:inherit;text-decoration:none;white-space:nowrap}
+/* 加载进度不遮挡操作；错误给恢复动作，外部页面只提供收起的帮助。 */
+.preview-loading-label{position:absolute;z-index:4;top:9px;left:9px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);font-size:12px;pointer-events:none}
+.preview-recovery{position:absolute;z-index:4;top:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;font-size:13px}
+.preview-recovery-copy{flex:1 1 190px;min-width:0}
+.preview-recovery p{margin:3px 0 0;color:var(--muted);line-height:1.55}
+.preview-recovery-actions{display:flex;flex-wrap:wrap;gap:6px}
+.preview-recovery button,.preview-recovery a{display:inline-flex;align-items:center;min-height:32px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--accent);font:inherit;text-decoration:none}
 .preview-recovery button:hover,.preview-recovery a:hover{background:var(--hover)}
+.preview-recovery :is(button,a,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.preview-recovery--optional{display:block;right:auto;max-width:min(360px,calc(100% - 16px));padding:0}
+.preview-recovery--optional summary{cursor:pointer;padding:7px 10px;line-height:1.4;color:var(--muted)}
+.preview-recovery-body{padding:0 10px 10px}
+.preview-recovery-body .preview-recovery-actions{margin-top:8px}
+@media(max-width:760px){
+ .preview-recovery button,.preview-recovery a,.preview-recovery--optional summary{min-height:44px}
+ .preview-recovery--optional summary{padding-block:12px}
+}
 
 /* 参数编辑停靠在当前预览内部，不创建新的工作台或覆盖 iframe。 */
 #parameter-dock[hidden]{display:none}

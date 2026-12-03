@@ -189,6 +189,231 @@ def capture_all(browser, origin, directory):
     return results
 
 
+def verify_viewport_menu_motion(browser, origin):
+    """The real anchored menu reverses from the current frame, without moving the iframe."""
+    context = browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="no-preference")
+    try:
+        page = context.new_page()
+        page.goto(origin+"?asset=editor-shell", wait_until="domcontentloaded")
+        trigger=page.locator("#viewport-current")
+        panel=page.locator("#viewport-options")
+        surface=panel.locator(".viewport-menu-surface")
+        trigger.wait_for(state="visible")
+        page.evaluate("window.menuFrame=document.querySelector('#preview-stage iframe')")
+        # Make both interrupted transitions deterministic without evaluating through a fixed delay.
+        sample=page.evaluate("""async () => {
+          const trigger=document.querySelector('#viewport-current'),panel=document.querySelector('#viewport-options');
+          const surface=panel.querySelector('.viewport-menu-surface'),hot=panel.querySelector('.viewport-preset');
+          const click=()=>trigger.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+          const frame=()=>new Promise(requestAnimationFrame);
+          const pauseAt=async time=>{
+            const motion=surface.getAnimations()[0];
+            motion.pause(); await motion.ready; motion.currentTime=time;
+            return getComputedStyle(surface).transform;
+          };
+          click(); await frame();
+          const staticHot=hot.getBoundingClientRect();
+          const opening=surface.getAnimations()[0];
+          const settings=opening.effect.getTiming();
+          const rows=[...panel.querySelectorAll('.viewport-preset')].map(row=>row.getAnimations()[0].effect.getTiming().delay);
+          const from=await pauseAt(74);
+          click(); await frame();
+          const reverse=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
+          const closed=panel.inert && trigger.getAttribute('aria-expanded')==='false';
+          const closeFrame=await pauseAt(65);
+          const stable=hot.getBoundingClientRect();
+          click(); await frame();
+          const resumed=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
+          return {from,reverse,closeFrame,resumed,closed,rows,stableHits:staticHot.left===stable.left&&staticHot.top===stable.top,duration:settings.duration,ease:settings.easing,same:panel===document.querySelector('#viewport-options')};
+        }""")
+        assert sample["same"] and sample["closed"] and sample["stableHits"], sample
+        assert sample["from"]==sample["reverse"] and sample["closeFrame"]==sample["resumed"], sample
+        assert sample["duration"]==240 and sample["rows"]==[120,145,170,195], sample
+        assert sample["ease"]=="cubic-bezier(0.32, 0.72, 0, 1)", sample
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        settled=panel.evaluate("""panel=>{
+          const box=panel.getBoundingClientRect(),plate=panel.querySelector('.viewport-menu-surface').getBoundingClientRect();
+          const button=document.getElementById('viewport-current').getBoundingClientRect();
+          return {width:box.width,gap:box.top-button.bottom,edge:Math.abs(plate.right-box.right)};
+        }""")
+        assert settled=={"width":238,"gap":8,"edge":0},settled
+        trigger.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(panel).to_be_hidden()
+        trigger.press("ArrowDown")
+        expect(panel.locator('[data-preview-size="fluid"]')).to_be_focused()
+        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==180
+        for _ in range(4):
+            page.keyboard.press("Tab")
+        expect(panel.locator("#viewport-custom-input")).to_be_focused()
+        panel.locator("#viewport-custom-input").fill("973")
+        panel.locator("#viewport-custom-input").press("Enter")
+        expect(trigger).to_be_focused()
+        expect(page.locator("#preview-stage")).to_have_attribute("data-size","custom")
+        expect(panel).to_be_hidden()
+        assert page.evaluate("window.menuFrame===document.querySelector('#preview-stage iframe')")
+        trigger.click()
+        expect(panel).to_have_attribute("data-viewport-menu-in-flight", "")
+        page.set_viewport_size({"width":1320,"height":850})
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        expect(panel).to_be_visible()
+        trigger.press("Escape")
+        expect(panel).to_be_hidden()
+        for policy in ("site","os"):
+            if policy=="site":
+                page.evaluate("document.documentElement.dataset.motion='reduced'")
+            else:
+                page.evaluate("document.documentElement.dataset.motion='system'")
+                page.emulate_media(reduced_motion="reduce")
+                page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            trigger.press("Enter")
+            expect(panel).to_be_visible()
+            assert not surface.evaluate("node => node.getAnimations().length"), policy
+            assert panel.get_attribute("data-viewport-menu-in-flight") is None
+            trigger.press("Escape")
+            expect(panel).to_be_hidden()
+        print("设备菜单：桌面、键盘、快速反向、两种减弱动效与 iframe 连续性通过",flush=True)
+    finally:
+        context.close()
+    context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="no-preference")
+    try:
+        page=context.new_page()
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        trigger=page.locator("#viewport-current")
+        panel=page.locator("#viewport-options")
+        surface=panel.locator(".viewport-menu-surface")
+        trigger.tap()
+        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==360
+        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        box=panel.bounding_box()
+        assert box and box["x"]>=0 and box["x"]+box["width"]<=390,box
+        trigger.tap()
+        expect(panel).to_be_hidden()
+        print("设备菜单：390px 触屏、最终落位与关闭通过",flush=True)
+    finally:
+        context.close()
+
+
+def verify_dialog_tab_motion(browser, origin):
+    """Exercise shared underline geometry, interruption, input paths and immediate fallbacks."""
+    for touch, theme in ((False, "light"), (True, "dark")):
+        context = browser.new_context(
+            viewport={"width":390,"height":844} if touch else {"width":1440,"height":900},
+            has_touch=touch, is_mobile=touch, color_scheme=theme, reduced_motion="no-preference",
+        )
+        try:
+            page = context.new_page()
+            errors = track_page_errors(page)
+            page.goto(origin+"?asset=editor-shell", wait_until="domcontentloaded")
+            trigger = page.locator("#preview-info")
+            trigger.tap() if touch else trigger.click()
+            dialog = page.locator("#project-dialog")
+            dialog.wait_for(state="visible")
+            # Keep the dialog's existing opening transition out of the geometry comparison.
+            dialog.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+            tabs = dialog.locator(".dialog-tabs")
+            marker = tabs.locator(".dialog-tab-indicator")
+            overview = tabs.locator("#tab-overview")
+            source = tabs.locator("#tab-source")
+            duration = 420 if touch else 280
+            sample = tabs.evaluate("""async (el, {touch,duration}) => {
+              const marker=el.querySelector('.dialog-tab-indicator');
+              const old=el.querySelector('#tab-overview'),next=el.querySelector('#tab-source');
+              const click=target=>target.dispatchEvent(new PointerEvent('click',{
+                bubbles:true,detail:1,pointerType:touch?'touch':'mouse'
+              }));
+              const rect=node=>{
+                const {left,width,bottom}=node.getBoundingClientRect();
+                return [left,width,bottom];
+              };
+              const pause=async time=>{
+                const animation=marker.getAnimations()[0];
+                if(!animation)throw Error('Missing tab indicator animation');
+                animation.pause(); await animation.ready; animation.currentTime=time;
+                return animation;
+              };
+              const frame=()=>new Promise(requestAnimationFrame);
+              const oldRest=rect(old),height=el.closest('dialog').getBoundingClientRect().height;
+              click(next); await frame();
+              const animation=await pause(0);
+              const first=rect(marker);
+              const borderDuring=getComputedStyle(next).borderBottomColor;
+              animation.currentTime=duration*.25;
+              const mid=rect(marker);
+              const nextRest=rect(next);
+              click(old); await frame();
+              const reversed=await pause(0);
+              const reentry=rect(marker);
+              reversed.currentTime=duration;
+              const end=rect(marker);
+              reversed.finish(); await frame(); await frame();
+              return {oldRest,nextRest,first,mid,reentry,end,borderDuring,
+                duration:animation.effect.getTiming().duration,
+                sameNode:marker===el.querySelector('.dialog-tab-indicator'),
+                selected:el.querySelector('[aria-selected="true"]').id,
+                heightDelta:el.closest('dialog').getBoundingClientRect().height-height};
+            }""", {"touch":touch, "duration":duration})
+            def same_geometry(a, b):
+                return all(abs(x-y)<0.8 for x,y in zip(a,b))
+            assert sample["duration"] == duration and sample["sameNode"]
+            assert same_geometry(sample["first"],sample["oldRest"]), sample
+            assert sample["oldRest"][0] < sample["mid"][0] < sample["nextRest"][0], sample
+            assert same_geometry(sample["mid"],sample["reentry"]), sample
+            assert same_geometry(sample["end"],sample["oldRest"]), sample
+            assert sample["borderDuring"] == "rgba(0, 0, 0, 0)" and sample["selected"] == "tab-overview", sample
+            assert abs(sample["heightDelta"])<1 and not tabs.get_attribute("data-indicator-moving"), sample
+            assert overview.evaluate("el => getComputedStyle(el).borderBottomColor") != sample["borderDuring"]
+            assert marker.get_attribute("aria-hidden") == "true"
+            assert marker.evaluate("el => getComputedStyle(el).pointerEvents") == "none"
+            if touch:
+                source.tap()
+                assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == duration
+            else:
+                overview.focus()
+                page.keyboard.press("ArrowRight")
+                assert source.evaluate("el => el === document.activeElement && el.tabIndex === 0")
+                assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == 200
+
+            # Both live OS changes and the app's preference must settle immediately.
+            page.emulate_media(reduced_motion="reduce")
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            assert source.get_attribute("aria-selected") == "true"
+            overview.click()
+            assert overview.get_attribute("aria-selected") == "true"
+            assert not tabs.get_attribute("data-indicator-moving")
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            source.click()
+            assert page.locator("#dialog-source").is_visible()
+            assert not tabs.get_attribute("data-indicator-moving")
+
+            page.evaluate("delete document.documentElement.dataset.motion")
+            overview.click()
+            assert tabs.get_attribute("data-indicator-moving") == "true"
+            page.set_viewport_size({"width":380,"height":844} if touch else {"width":1366,"height":900})
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            # The native close event is asynchronous; verify cleanup after React receives it.
+            source.click()
+            assert tabs.get_attribute("data-indicator-moving") == "true"
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden")
+            page.wait_for_function("!document.querySelector('.dialog-tabs').hasAttribute('data-indicator-moving')")
+            assert trigger.evaluate("el => el === document.activeElement")
+            assert not errors, errors
+            # The reuse shortcut activates the same tab path and preserves disclosure focus.
+            trigger.tap() if touch else trigger.click()
+            dialog.wait_for(state="visible")
+            overview.tap() if touch else overview.click()
+            shortcut=page.get_by_role("button",name="复用与 AI 接入")
+            if touch: shortcut.tap()
+            else: shortcut.press("Enter")
+            assert marker.evaluate("el => el.getAnimations()[0]?.effect.getTiming().duration") == (420 if touch else 200)
+            expect(tabs.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
+            expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
+        finally:
+            context.close()
+
+
 def verify_react_interactions(browser, origin):
     """同一 Chromium 会话验证 React 状态、iframe 保留、Dialog 和设置持久化。"""
     context = browser.new_context(
@@ -802,6 +1027,81 @@ def verify_rare_interactions(browser, origin):
 
 
 
+def verify_directory_filter_motion(browser, origin):
+    """Preserve filter placement, anchors and keyboard semantics through reversals."""
+    for touch, width, duration in ((False,1440,240),(True,390,360)):
+        context=browser.new_context(viewport={"width":width,"height":844},
+                                    is_mobile=touch,has_touch=touch,reduced_motion="no-preference")
+        page=context.new_page()
+        try:
+            page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+            if touch:
+                page.locator("#menu-toggle").tap()
+            button=page.locator(".directory-filter-toggle")
+            button.wait_for(state="visible")
+            if touch:
+                page.wait_for_function("""() => document.querySelector('#library-rail').getAnimations().length===0""")
+            panel=page.locator("#directory-facets")
+            surface=page.locator(".directory-facet-surface")
+            button.tap() if touch else button.click()
+            sample=button.evaluate("""async (trigger,{touch,duration})=>{
+              const form=document.querySelector('#directory-facets');
+              const plate=document.querySelector('.directory-facet-surface');
+              const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
+              const next=()=>new Promise(requestAnimationFrame);
+              const pause=async time=>{
+                const a=plate.getAnimations()[0];
+                if(!a)throw Error('Filter surface did not animate');
+                a.pause();await a.ready;a.currentTime=time;return a;
+              };
+              const click=()=>trigger.dispatchEvent(new PointerEvent('click',{
+                bubbles:true,detail:1,pointerType:touch?'touch':'mouse'
+              }));
+              const enter=await pause(0);
+              const start=box(trigger),first=box(plate),formRest=box(form);
+              enter.currentTime=duration*.24;
+              const mid=box(plate),stable=box(form),alpha=getComputedStyle(form).opacity;
+              click();await next();
+              const leave=await pause(0);
+              const reverse=box(plate),outgoing=box(form),disabled=form.hidden&&form.inert;
+              leave.currentTime=duration*.25;
+              const beforeReopen=box(plate);
+              click();await next();
+              const reopened=await pause(0);
+              const reentry=box(plate);
+              reopened.currentTime=duration;
+              const last=box(plate);
+              reopened.finish();await next();await next();
+              return {start,first,formRest,mid,stable,alpha,reverse,outgoing,disabled,beforeReopen,reentry,last,
+                duration:enter.effect.getTiming().duration, settled:plate.hidden};
+            }""",{"touch":touch,"duration":duration})
+            assert sample["duration"]==duration and sample["disabled"] and sample["settled"], sample
+            assert sample["alpha"]=="0", sample
+            for a,b in (("start","first"),("formRest","stable"),("formRest","outgoing"),
+                        ("mid","reverse"),("beforeReopen","reentry"),("last","formRest")):
+                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+            source=page.locator("#source-filter")
+            source.select_option("local")
+            source.focus()
+            source.press("Escape")
+            assert button.get_attribute("aria-expanded")=="false"
+            assert button.evaluate("el => el===document.activeElement")
+            assert surface.evaluate("el => el.getAnimations()[0].effect.getTiming().duration")==180
+            page.emulate_media(reduced_motion="reduce")
+            surface.wait_for(state="hidden")
+            panel.wait_for(state="hidden")
+            button.click()
+            panel.wait_for(state="visible")
+            assert surface.get_attribute("hidden") is not None
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            button.click()
+            panel.wait_for(state="hidden")
+            assert surface.get_attribute("hidden") is not None
+        finally:
+            context.close()
+
+
 def verify_directory_facets(browser, origin):
     """目录标题不拥挤、组合筛选可操作，分面切换不影响全局搜索入口。"""
     for width in (1440, 820, 390):
@@ -834,11 +1134,23 @@ def verify_directory_facets(browser, origin):
             tech.select_option(value)
             assert 0 < int(page.locator("#results-count").inner_text()) <= local_count
             assert page.locator(".directory-active-filters button").count() == 3
-            page.locator(".directory-reset").click()
+            reset=page.locator(".directory-reset")
+            reset.focus()
+            reset.press("Enter")
             assert int(page.locator("#results-count").inner_text()) == before
+            assert toggle.evaluate("el => el===document.activeElement")
+            toggle.press("Escape")
+            assert toggle.get_attribute("aria-expanded") == "false"
+            if width<761:
+                assert page.locator("#library-rail").evaluate("el => el.classList.contains('is-open')")
+            toggle.press("Enter")
             source.focus()
             source.press("Escape")
             assert toggle.get_attribute("aria-expanded") == "false"
+            assert toggle.evaluate("el => el===document.activeElement")
+            if width<761:
+                toggle.press("Escape")
+                assert not page.locator("#library-rail").evaluate("el => el.classList.contains('is-open')")
         finally:
             context.close()
     print("目录组合筛选通过：桌面、窄屏、手机、计数、组合清除与 Escape。")
@@ -2837,11 +3149,24 @@ def verify_knowledge_record(browser, origin):
             page.goto(origin+"?asset=website-style-bauhaus",wait_until="domcontentloaded")
             page.locator("#preview-info").click()
             assert not reads
-            page.locator("#tab-page-info").click()
-            assert not reads
-            page.get_by_role("button",name="查看 AI 复用证据").click()
+            if width==320:
+                page.locator("#tab-page-info").click()
+                assert not reads
+                page.get_by_role("button",name="查看 AI 复用证据").click()
+            else:
+                shortcut=page.get_by_role("button",name="复用与 AI 接入")
+                expect(shortcut).to_be_in_viewport()
+                if width==1440: shortcut.press("Enter")
+                else: shortcut.click()
+                expect(page.locator("#tab-page-info")).to_have_attribute("aria-selected","true")
+                expect(page.get_by_role("button",name="收起 AI 复用证据")).to_be_focused()
             page.get_by_text("知识索引暂不可用或版本不一致。",exact=False).wait_for()
             page.get_by_role("button",name="重试",exact=True).click()
+            page.get_by_role("button",name="复制 AI 接入清单").click()
+            handoff=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
+            assert handoff["assetId"]=="website-style-bauhaus" and handoff["assetVersion"]=="original"
+            assert handoff["provenance"]["license"] and handoff["delivery"]["mode"]
+            assert handoff["verification"]["status"]=="build-time-evidence-not-runtime-verification"
             page.get_by_role("button",name="复制知识 JSON").click()
             record=json.loads(page.evaluate("()=>navigator.clipboard.readText()"))
             assert record["record"]["key"]=="website-style-bauhaus/original"
@@ -2888,7 +3213,7 @@ def verify_registry_browser(browser, origin):
             preview.get_by_label("预览宽度").select_option("280")
             preview.get_by_role("tab",name="活动记录").click()
             expect(preview.get_by_role("tab",name="活动记录")).to_have_attribute("aria-selected","true")
-            expect(preview.get_by_role("tabpanel")).to_have_text("最近更新、任务与变更")
+            expect(preview.get_by_role("tabpanel")).to_contain_text("最近更新、任务与变更")
             select.select_option("foundation-react-sortable-list")
             handle=preview.get_by_role("button",name="移动 起草方案")
             handle.focus()
@@ -2896,7 +3221,7 @@ def verify_registry_browser(browser, origin):
             expect(preview.locator("[data-sortable-id=draft]")).to_have_attribute("data-dragging","true")
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             handle.press("ArrowDown")
-            expect(preview.locator("[aria-live]").filter(has_text="over droppable area review")).to_have_count(1)
+            expect(preview.locator("[aria-live]").filter(has_text="「起草方案」移到第 2 项。")).to_have_count(1)
             handle.press("Space")
             expect(preview.locator("[data-sortable-id]").first).to_have_attribute("data-sortable-id","review")
             select.select_option("foundation-vue-primitives")
@@ -3075,9 +3400,14 @@ def verify_directory_visual_density(browser, origin):
                 return {directory:r('#project-panel').width,preview:r('#preview-stage').width,
                   title:parseFloat(style.fontSize),selected:style.color===accent,
                   row:row.clientHeight,copy:copy.getBoundingClientRect().height,
-                  document:document.documentElement.scrollWidth,alignment:Math.abs(r('.list-controls').height-r('.topbar').height)};
+                  document:document.documentElement.scrollWidth,
+                  headerHeight:r('.list-controls').height,
+                  expectedHeaderHeight:innerWidth<=480
+                    ?parseFloat(getComputedStyle($('.list-controls')).getPropertyValue('--workbench-toolbar-height'))
+                    :r('.topbar').height};
             }""")
-            assert geometry["document"]<=width+1 and geometry["alignment"]<=1
+            assert geometry["document"]<=width+1, (width, geometry)
+            assert abs(geometry["headerHeight"]-geometry["expectedHeaderHeight"])<=1, (width, geometry)
             assert geometry["selected"] and geometry["copy"]<=geometry["row"]
             assert geometry["title"]==(14 if density=="compact" else 13)
             if width==1920:
@@ -3089,7 +3419,7 @@ def verify_directory_visual_density(browser, origin):
 
 
 def verify_topbar_alignment(browser, origin):
-    """项目目录的底部分隔线必须与预览 Topbar 对齐，包括内容撑高后的响应式状态。"""
+    """并排时目录与 Topbar 对齐；堆叠抽屉不继承预览工具栏的高度。"""
     for width in (1440, 1024, 820, 590, 390):
         context = browser.new_context(
             viewport={"width": width, "height": 844},
@@ -3107,7 +3437,10 @@ def verify_topbar_alignment(browser, origin):
                 const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
                 const sameHeight = a.height > 0 && Math.abs(a.height - b.height) <= 1;
                 // 480px 以下目录抽屉上下堆叠，项目栏不与右侧主顶栏同起点。
-                if (innerWidth <= 480) return sameHeight;
+                if (innerWidth <= 480) {
+                    const compactHeight = parseFloat(getComputedStyle(left).getPropertyValue('--workbench-toolbar-height'));
+                    return compactHeight > 0 && Math.abs(a.height - compactHeight) <= 1;
+                }
                 return sameHeight && Math.abs(a.top - b.top) <= 1 &&
                     Math.abs(a.bottom - b.bottom) <= 1;
             }"""
@@ -3116,9 +3449,202 @@ def verify_topbar_alignment(browser, origin):
             page.wait_for_function(aligned, timeout=5000)
             page.locator(".topbar").evaluate("(el) => el.style.removeProperty('min-height')")
             page.wait_for_function(aligned, timeout=5000)
+            if width<=480:
+                page.locator("#menu-toggle").click()
+                page.wait_for_function("""() => {
+                    const sidebar=document.querySelector('#library-rail .sidebar');
+                    const last=sidebar.querySelector('#category-nav .nav-button:last-child');
+                    const footer=sidebar.querySelector('.sidebar-footer');
+                    sidebar.scrollTop=sidebar.scrollHeight;
+                    const rect=last.getBoundingClientRect(), f=footer.getBoundingClientRect();
+                    const target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+                    return rect.bottom<=f.top+1 && last.contains(target) &&
+                        Array.from(footer.querySelectorAll('.sidebar-destination')).every(el=>el.getBoundingClientRect().height>=44);
+                }""",timeout=5000)
         finally:
             context.close()
-    print("目录与 Topbar 对齐回归通过：五组视口、动态撑高与恢复。")
+    print("目录标题回归通过：并排对齐，堆叠模式不随预览工具栏变高。")
+
+
+def verify_search_palette_motion(browser, origin):
+    """Ensure the search shell reverses on the same node without relocating input or focus."""
+    for mode, width, duration in (("pointer",1440,280),("keyboard",1440,200),("touch",390,420)):
+        context=browser.new_context(viewport={"width":width,"height":844},
+                                    is_mobile=mode=="touch",has_touch=mode=="touch",
+                                    reduced_motion="no-preference")
+        page=context.new_page()
+        try:
+            page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+            trigger=page.locator("#preview-search")
+            trigger.wait_for(state="visible")
+            panel=page.locator("#compact-search-dialog")
+            field=page.locator("#compact-search-input")
+            if mode=="keyboard":
+                trigger.focus()
+                page.keyboard.press("Control+k")
+            elif mode=="touch":
+                trigger.tap()
+            else:
+                trigger.click()
+            sample=panel.evaluate("""async (panel,duration)=>{
+              const surface=panel.querySelector('.command-palette-surface'),overlay=panel.parentElement;
+              const input=panel.querySelector('input'),anchor=document.querySelector('#preview-search');
+              const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
+              const pause=async time=>{
+                const animation=surface.getAnimations()[0];
+                if(!animation)throw Error('Missing surface motion');
+                animation.pause();await animation.ready;animation.currentTime=time;
+                return animation;
+              };
+              const frame=()=>new Promise(requestAnimationFrame);
+              const enter=await pause(0);
+              const first=box(surface),start=box(anchor),inputPosition=box(input);
+              enter.currentTime=duration*.24;
+              const middle=box(surface),inputStable=box(input).every((x,i)=>Math.abs(x-inputPosition[i])<0.2);
+              const focused=document.activeElement===input;
+              input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true,isComposing:true}));
+              const imeKeptOpen=overlay.dataset.searchOpen==='true';
+              input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+              await frame();
+              const leave=await pause(0);
+              const reverse=box(surface),inert=overlay.inert;
+              leave.currentTime=duration*.25;
+              const beforeReopen=box(surface);
+              document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
+              await frame();
+              const reopened=await pause(0);
+              const reopen=box(surface);
+              reopened.finish();
+              await frame();await frame();
+              return {start,first,middle,reverse,beforeReopen,reopen,focused,inert,inputStable,imeKeptOpen,
+                sameNode:document.querySelector('.command-palette-surface')===surface,
+                duration:enter.effect.getTiming().duration,focusReturned:document.activeElement===input};
+            }""",duration)
+            assert sample["duration"]==duration and sample["sameNode"], sample
+            assert all(sample[k] for k in ("focused","inert","inputStable","imeKeptOpen","focusReturned")), sample
+            for a,b in (("start","first"),("middle","reverse"),("beforeReopen","reopen")):
+                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+            field.fill("液态")
+            field.press("Escape")
+            assert field.input_value()==""
+            field.press("Escape")
+            panel.wait_for(state="detached")
+            assert trigger.evaluate("el => document.activeElement===el")
+            page.emulate_media(reduced_motion="reduce")
+            page.keyboard.press("Control+k")
+            assert not panel.locator("..").get_attribute("data-search-moving")
+            page.keyboard.press("Escape")
+            panel.wait_for(state="detached")
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.documentElement.dataset.motion='reduced'")
+            page.keyboard.press("Control+k")
+            assert not panel.locator("..").get_attribute("data-search-moving")
+        finally:
+            context.close()
+
+
+def verify_search_row_continuity(browser, origin):
+    """Retained results move by asset ID; the real hit target and active option are not animated."""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="no-preference")
+    page=context.new_page()
+    try:
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        page.locator("#preview-search").click()
+        page.wait_for_function("!document.querySelector('.command-palette-overlay').hasAttribute('data-search-moving')")
+        field=page.locator("#compact-search-input")
+        row=page.locator('[data-command-id="glass-panel"]')
+        title=row.locator(".command-palette-item-copy")
+        field.fill("glass")
+        row.wait_for(state="visible")
+        row.evaluate("el => {window.retainedSearchRow=el}")
+        old=title.bounding_box()["y"]
+        field.fill("glass 系统")
+        sample=title.evaluate("""async el=>{
+          const a=el.getAnimations()[0];
+          if(!a)throw Error('Retained visible result did not animate');
+          a.pause();await a.ready;a.currentTime=0;
+          const rect=el.getBoundingClientRect(),row=el.closest('[role="option"]');
+          const result={first:rect.top,hit:row.getBoundingClientRect().top,
+            duration:a.effect.getTiming().duration,parentAnimations:row.getAnimations().length,
+            same:row===window.retainedSearchRow};
+          a.currentTime=90;
+          result.middle=el.getBoundingClientRect().top;
+          return result;
+        }""")
+        assert sample["same"] and sample["duration"]==180 and sample["parentAnimations"]==0, sample
+        assert abs(sample["first"]-old)<1 and sample["middle"]>sample["first"], sample
+        assert field.evaluate("el => document.activeElement===el && el.getAttribute('aria-activedescendant')==='command-result-0'")
+        field.fill("glass")
+        reversal=title.evaluate("""async el=>{
+          const a=el.getAnimations()[0];a.pause();await a.ready;a.currentTime=0;
+          return el.getBoundingClientRect().top;
+        }""")
+        assert abs(reversal-sample["middle"])<1, (reversal,sample)
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("document.querySelector('[data-command-id=glass-panel] .command-palette-item-copy').getAnimations().length===0")
+        assert abs(title.bounding_box()["y"]-old)<1
+        field.fill("glass 系统")
+        assert title.evaluate("el => el.getAnimations().length")==0
+        field.fill("no-matching-item-20261202")
+        assert page.get_by_role("status").filter(has_text="没有找到").is_visible()
+    finally:
+        context.close()
+
+
+def verify_asset_delivery_labels(browser, origin):
+    """实际目录与全局搜索使用同一交付标注，保留键盘选择且文字不越界。"""
+    samples = {
+        "argus-ui": "仅参考",
+        "continuous-progress-panel": "源码参考",
+        "command-palette": "可独立交付",
+        "batch-selection-table": "可独立交付",
+    }
+    for width, height, theme in ((1440, 900, "light"), (768, 900, "dark"), (390, 844, "dark")):
+        context = browser.new_context(
+            viewport={"width": width, "height": height}, color_scheme=theme, reduced_motion="reduce"
+        )
+        try:
+            page = context.new_page()
+            page.goto(origin+"?asset=argus-ui", wait_until="domcontentloaded")
+            page.locator("#preview-search").wait_for(state="visible")
+            if width < 761:
+                page.locator("#menu-toggle").click()
+            toggle = page.locator(".directory-filter-toggle")
+            toggle.click()
+            page.locator(".directory-management summary").click()
+            page.locator(".directory-full-list input").check()
+            toggle.click()
+            if width < 761:
+                page.keyboard.press("Escape")
+            for asset, expected in samples.items():
+                page.locator("#preview-search").click()
+                field = page.locator("#compact-search-input")
+                field.fill(asset)
+                option = page.locator(f'[data-command-id="{asset}"]')
+                option.locator(".asset-delivery-label").wait_for(state="visible")
+                assert option.locator(".asset-delivery-label").inner_text() == expected
+                assert option.locator(".asset-delivery-context").inner_text()
+                assert field.get_attribute("aria-activedescendant") == option.get_attribute("id")
+                field.press("Enter")
+                page.locator("#compact-search-dialog").wait_for(state="hidden")
+                if width < 761:
+                    page.locator("#menu-toggle").click()
+                row = page.locator(f'#gallery .project-row[data-open="{asset}"]')
+                label = row.locator(".asset-delivery-label")
+                label.scroll_into_view_if_needed(timeout=10000)
+                assert label.is_visible()
+                assert label.inner_text() == expected
+                assert row.get_attribute("aria-current") == "true"
+                assert expected in row.get_attribute("aria-label")
+                assert label.evaluate("""el => {
+                    const label = el.getBoundingClientRect(), line=el.parentElement.getBoundingClientRect();
+                    return label.left >= line.left && label.right <= line.right + 1;
+                }""")
+                if width < 761:
+                    page.keyboard.press("Escape")
+            print(f"交付标签通过：{width}px / {theme} / 外部、源码、HTML、ZIP")
+        finally:
+            context.close()
 
 
 def verify_search_experience(browser, origin):
@@ -3860,6 +4386,8 @@ def main():
                 # 每项场景使用独立上下文；收集全部故障，避免一个失败遮蔽其他发布风险。
                 checks = (
                     verify_react_interactions,
+                    verify_viewport_menu_motion,
+                    verify_dialog_tab_motion,
                     verify_project_health_and_grouping,
                     verify_landfolio_version_switch,
                     verify_project_operations,
@@ -3870,9 +4398,13 @@ def main():
                     verify_sidebar_transition_no_reflow,
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
+                    verify_asset_delivery_labels,
+                    verify_search_palette_motion,
+                    verify_search_row_continuity,
                     verify_directory_visual_density,
                     verify_topbar_alignment,
                     verify_directory_facets,
+                    verify_directory_filter_motion,
                     verify_directory_workspace,
                     verify_large_directory_groups,
                     verify_synthetic_grouped_directory,

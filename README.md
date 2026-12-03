@@ -86,6 +86,12 @@ npm run build
 node scripts/check-dist.mjs
 ```
 
+静态构建先在同一文件系统的临时目录内生成页面、Registry 与下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物；正式发布仍需单独通过 `node scripts/check-dist.mjs`。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`；若 `dist/` 缺失，先恢复备份再清理遗留锁。
+
+资产与项目元数据报错会标注实际文件及字段路径（例如 `catalog/assets/example.json: Schema /sourceFiles/0/path`）。先修复源文件，再运行 `npm run catalog:sync`；任一源文件校验失败时，不重写现有清单。
+
+新增 Demo、登记参考与清单同步共用写入锁。遇到已有文件不会覆盖；新增失败只清理本次创建的文件。若命令被强制结束而留下 `.catalog-write-lock/`，先确认没有写入命令在运行，并核对现有登记及清单备份，再清理锁并运行校验。
+
 `npm run check` 会运行以上全部步骤。日常 PR 执行快速检查，高风险变更按路径升级至专项构建、Chromium 或 Windows；手动 full 和 v* tag 完整验收。main 仅校验资产协议、构建与检查发布目录后自动部署 GitHub Pages。详见 [仓库治理](docs/REPOSITORY-GOVERNANCE.md)。
 
 构建产物为 `dist/`，使用发布白名单，避免公开 `catalog/`、`scripts/`、`tests/` 等内部目录。保持资产 ID、原有 `demos/.../index.html` 路径和浏览器收藏兼容。

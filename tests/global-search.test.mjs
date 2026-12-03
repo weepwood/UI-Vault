@@ -64,8 +64,24 @@ test('首屏壳节点校验应使用顶栏搜索入口，不阻止 React 挂载'
  assert.doesNotMatch(startup,/'nav-expand-search'/);
 });
 
-test('关闭命令面板时不排序和匹配整个全局目录',()=>{
+test('搜索面板卸载后不排序和匹配全局目录，退场与背景隔离解耦',()=>{
  const workbench=read('src/react-workbench.jsx');
- assert.match(workbench,/compactSearchOpen\?searchCommandAssets\(state.assets,paletteQuery,state.labels\):EMPTY_PALETTE_RESULTS/);
- assert.match(workbench,/\[compactSearchOpen,state.assets,paletteQuery,state.labels\]/);
+ assert.match(workbench,/searchMounted\?searchCommandAssets\(state.assets,paletteQuery,state.labels\):EMPTY_PALETTE_RESULTS/);
+ assert.match(workbench,/\[searchMounted,state.assets,paletteQuery,state.labels\]/);
+ assert.match(workbench,/onExitComplete=\{finishSearchExit\}/);
+ assert.match(workbench,/if\(!compactSearchOpen\)return;/);
+});
+
+test('全局搜索显式关闭、隔离背景并恢复有效焦点',()=>{
+ const workbench=read('src/react-workbench.jsx');
+ const panel=read('src/components/CompactSearchPanel.jsx');
+ const css=read('assets/styles.css');
+ assert.match(panel,/aria-label="关闭全局搜索"\s+onClick=\{\(\)=>onClose\(true\)\}/);
+ assert.match(panel,/if\(value\)\{onChange\(''\);inputRef\.current\?\.focus/);
+ assert.match(workbench,/background=\[nodes\.shell,nodes\.skipLink\]/);
+ assert.match(workbench,/node\.toggleAttribute\('inert',states\[index\]\)/);
+ assert.match(workbench,/previous\.closest\?\.\('\[inert\],\[hidden\]'\)/);
+ assert.match(workbench,/event\.isComposing\|\|event\.keyCode===229\|\|nodes\.dialog\.open/);
+ assert.match(workbench,/onSelect\(id,true\)/);
+ assert.match(css,/\.command-palette-close:focus-visible/);
 });

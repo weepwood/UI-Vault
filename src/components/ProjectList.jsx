@@ -1,4 +1,5 @@
 import React from 'react';
+import {getAssetDeliveryLabel} from '../../assets/core/project-delivery.js';
 import {projectEmoji,projectRowSubtitle} from '../../assets/core/workbench.js';
 import {highlightSearchText,searchMatchDetail} from '../../assets/core/catalog.js';
 import {groupAssetsByProject,groupCatalogAssets} from '../../assets/core/projects.js';
@@ -12,16 +13,20 @@ function SearchHighlight({value,query}){
     part.matched?<mark key={i} className="search-match">{part.text}</mark>:part.text)}</>;
 }
 export function ProjectRow({asset,labels,selected,onSelect,query='',position,setSize}){
+  const delivery=getAssetDeliveryLabel(asset);
   const match=query.trim()?searchMatchDetail(asset,query,labels):null;
   return <article className={'project-item'+(selected?' is-selected':'')} role="listitem" data-id={asset.id} aria-posinset={position} aria-setsize={setSize}>
     <button className="project-row" type="button" data-open={asset.id}
-      aria-current={String(selected)} aria-label={'预览 '+asset.title} onClick={()=>onSelect(asset.id)}>
+      aria-current={String(selected)} aria-label={'预览 '+asset.title+'，'+delivery} onClick={()=>onSelect(asset.id)}>
       <span className="project-row-icon project-row-emoji" aria-hidden="true">{projectEmoji(asset.id)}</span>
       <span className="project-row-copy">
         <span className="project-row-title"><SearchHighlight value={asset.title} query={query}/></span>
-        <span className="project-row-subtitle">{match
+        <span className="project-row-subtitle asset-delivery-line">
+          <span className="asset-delivery-label">{delivery}</span>
+          <span className="asset-delivery-context">{match
           ?<><span className="search-match-label">{match.label}</span> · <SearchHighlight value={match.text} query={query}/></>
           :projectRowSubtitle(asset,labels)}</span>
+        </span>
       </span>
     </button>
   </article>;

@@ -48,11 +48,14 @@ export async function buildRegistry(root) {
     return { index, items };
 }
 export async function writeRegistry(root, out) {
-    const { index, items } = await buildRegistry(root);
+    const snapshot = await buildRegistry(root);
+    await writeRegistrySnapshot(snapshot, out);
+    return snapshot.index;
+}
+export async function writeRegistrySnapshot({ index, items }, out) {
     await mkdir(resolve(out, 'items'), { recursive: true });
     const write = async (path, value) => { const target = resolve(out, path); await mkdir(dirname(target), { recursive: true }); await writeFile(target, JSON.stringify(value, null, 2) + '\n', 'utf8'); };
     await write('index.json', index);
     for (const item of items)
         await write('items/' + item.id + '.json', item);
-    return index;
 }

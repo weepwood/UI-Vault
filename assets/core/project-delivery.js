@@ -1,3 +1,5 @@
+import {getSourceFiles,safeSourcePath} from './source-files.js';
+
 // 外部仓库保持独立；仅对明确的 GitHub 仓库地址提供整仓下载快照。
 export function getRepositoryArchiveUrl(asset){
   if(asset?.source!=='external')return null;
@@ -22,4 +24,17 @@ export function getStandaloneBundlePath(asset){
 // 独立工程仅限已审查的 Foundation 自有源码；不是任意 sourceFiles 的归档。
 export function getFoundationProjectPath(asset){
   return asset?.source==='local'&&asset.id==='ui-foundation-kit'&&asset.preview==='demos/experiments/ui-foundation-kit/index.html'?'downloads/ui-foundation-kit-project.zip':null;
+}
+
+// 目录展示的是可取得的文件形态，不沿用「已验证 / 可安装」等复用质量分面。
+const DELIVERY_LABELS=Object.freeze({
+  standalone:'可独立交付', source:'源码参考', reference:'仅参考', private:'本地档案'
+});
+export function getAssetDeliveryLabel(asset){
+  if(asset?.privateSnapshot)return DELIVERY_LABELS.private;
+  if(asset?.source!=='local')return DELIVERY_LABELS.reference;
+  const singleHtml=asset.copyable===true&&typeof asset.code==='string'&&
+    asset.code.endsWith('.html')&&safeSourcePath(asset.code);
+  if(singleHtml||getStandaloneBundlePath(asset)||getFoundationProjectPath(asset))return DELIVERY_LABELS.standalone;
+  return getSourceFiles(asset).length?DELIVERY_LABELS.source:DELIVERY_LABELS.reference;
 }

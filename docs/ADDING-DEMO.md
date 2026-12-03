@@ -33,6 +33,10 @@ npm run dev
 - [ ] 元数据同步且 `npm run check` 通过
 - [ ] 中文提交信息，清晰描述变更
 
+## 设计参考案例
+
+将官方参考转成独立可试的样例时，按 [UI 设计参考案例](DESIGN-REFERENCE-CASES.md) 记录来源、使用场景、迁移方法和验收边界；不要把第三方授权推定为本仓可再分发。
+
 ## 手工精选 Demo：不使用批量生成
 
 当目的是从其他仓库移植一个**实际可操作**的 UI 交互，先由人选定具体设计与原始文件，不走批量仓库扫描。优先在 `demos/curated/<slug>/index.html` 中放置独立实现；标注来源与单独调参点。编辑其独立 `catalog/assets/<slug>.json`，新增 `curated:true`、`curationStage:"draft"`、`tuningPoints` 与 `tuningGuide:"docs/CURATED-LABS.md"`，再运行 `npm run catalog:sync`。

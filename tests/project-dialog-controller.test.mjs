@@ -48,3 +48,14 @@ test('关闭弹窗后恢复打开前的焦点',()=>{
   has("root.addEventListener('close',close)");
   has("root.removeEventListener('close',close)");
 });
+
+test('页签指示线独立于焦点与静止边框，动画只使用 transform',()=>{
+  const css=readFileSync(new URL('../assets/ui/dialog.css',import.meta.url),'utf8');
+  has('className="dialog-tab-indicator" ref={indicator} aria-hidden="true"');
+  has("activateTab(next,'keyboard')");
+  has('prefers-reduced-motion: reduce');
+  assert.match(css,/\.dialog-tab-indicator\{[^}]*pointer-events:none/);
+  assert.match(css,/button\[aria-selected="true"\]\{[^}]*border-bottom-color:var\(--accent\)/);
+  const animation=dialog.match(/marker\.animate\(\[([\s\S]*?)\]/)?.[1];
+  assert.deepEqual(animation?.match(/\w+(?=:)/g),['transform','transform']);
+});
