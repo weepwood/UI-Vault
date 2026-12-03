@@ -35,6 +35,6 @@ export function getAssetDeliveryLabel(asset){
   if(asset?.source!=='local')return DELIVERY_LABELS.reference;
   const singleHtml=asset.copyable===true&&typeof asset.code==='string'&&
     asset.code.endsWith('.html')&&safeSourcePath(asset.code);
-  if(singleHtml||getStandaloneBundlePath(asset)||getFoundationProjectPath(asset))return DELIVERY_LABELS.standalone;
+  if(singleHtml||getStandaloneBundlePath(asset) )return DELIVERY_LABELS.standalone;
   return getSourceFiles(asset).length?DELIVERY_LABELS.source:DELIVERY_LABELS.reference;
 }

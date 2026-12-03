@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>共享元素 · 连续卡片展开</title>
+<style>
+:root{color-scheme:light;--canvas:#f0f2f4;--surface:#fff;--ink:#27323b;--muted:#63707a;--line:#d9e0e5;--accent:#456e86;--soft:#e7eef2;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#181e23;--surface:#232b32;--ink:#e7eef3;--muted:#abb9c4;--line:#3f4a54;--accent:#a4c7dd;--soft:#30424e}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);padding:clamp(16px,5vw,48px)}
+main{max-width:620px;margin:auto}h1{font-size:22px;letter-spacing:-.025em;margin:0 0 5px}p{margin:0;color:var(--muted);font-size:13px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}
+button,select{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px}button{cursor:pointer}button:hover{background:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0}
+.stage[data-active]:not([data-active=""]){grid-template-columns:minmax(0,1fr)}
+.card{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden;transform-origin:top left}
+.card[data-active=true]{grid-column:1/-1}
+.card-toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:76px;border:0;border-radius:0;background:transparent}
+.mark{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:17px;font-weight:650}
+.card-title{flex:1;min-width:0}.card-title strong{display:block;font-size:14px}.card-title small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.arrow{font-size:18px;color:var(--muted);flex:none}
+.card[data-active=true] .arrow{transform:rotate(90deg)}
+.detail{border-top:1px solid var(--line);padding:14px 16px 18px}
+.detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.detail dt{font-size:11px;color:var(--muted)}.detail dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
+[hidden]{display:none!important}.note{margin-top:16px}
+@media(max-width:420px){.stage{grid-template-columns:minmax(0,1fr)}.detail dl{gap:8px}.card-toggle{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>连续卡片展开</h1>
+<p>同一个卡片从列表进入详情，再回到列表。可以在动画中再次点击。</p>
+<div class="toolbar"><button id="reset" type="button">全部收起</button><label>时长 <select id="duration"><option value="260">260ms</option><option value="500">500ms</option><option value="0">即时</option></select></label></div>
+<div class="stage" id="stage" data-active="">
+<article class="card" data-id="design"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-design"><span class="mark" aria-hidden="true">D</span><span class="card-title"><strong>设计研究</strong><small>布局、颜色与交互</small></span><span class="arrow" aria-hidden="true">›</span></button><div class="detail" id="detail-design" hidden><p>在同一个卡片内展开详情，不另建一份重复标题或图标。</p><dl><div><dt>状态</dt><dd>待复核</dd></div><div><dt>重点</dt><dd>视觉层级</dd></div></dl></div></article>
+<article class="card" data-id="motion"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-motion"><span class="mark" aria-hidden="true">M</span><span class="card-title"><strong>交互动效</strong><small>连续性与反馈</small></span><span class="arrow" aria-hidden="true">›</span></button><div class="detail" id="detail-motion" hidden><p>中途切换目标时从正在显示的位置开始，而不是从旧终点重新播放。</p><dl><div><dt>状态</dt><dd>可预览</dd></div><div><dt>重点</dt><dd>中断与反向</dd></div></dl></div></article>
+</div>
+<p class="note" id="status" role="status">当前：列表</p>
+</main>
+<script>
+const stage=document.querySelector('#stage'),cards=[...stage.querySelectorAll('.card')],duration=document.querySelector('#duration');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map();
+let active='';
+function cancel(){for(const animation of running.values())animation.cancel();running.clear();}
+function change(next){
+ if(next===active)return;
+ // Read the currently painted geometry before cancelling any animation.
+ const first=new Map(cards.map(card=>[card,card.getBoundingClientRect()]));
+ cancel();active=next;stage.dataset.active=active;
+ for(const card of cards){
+  const open=card.dataset.id===active;
+  card.dataset.active=String(open);
+  card.querySelector('.card-toggle').setAttribute('aria-expanded',String(open));
+  card.querySelector('.detail').hidden=!open;
+ }
+ document.querySelector('#status').textContent='当前：'+(active?cards.find(card=>card.dataset.id===active).querySelector('strong').textContent:'列表');
+ const ms=Number(duration.value);
+ if(reduced.matches||!ms||typeof stage.animate!=='function')return;
+ const last=new Map(cards.map(card=>[card,card.getBoundingClientRect()]));
+ for(const card of cards){
+  const a=first.get(card),b=last.get(card);
+  if(!a.width||!a.height||!b.width||!b.height)continue;
+  const x=a.left-b.left,y=a.top-b.top,sx=a.width/b.width,sy=a.height/b.height;
+  if(Math.abs(x)+Math.abs(y)<.25&&Math.abs(sx-1)+Math.abs(sy-1)<.005)continue;
+  const animation=card.animate([{transform:'translate('+x+'px,'+y+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.75,.25,1)'});
+  running.set(card,animation);animation.onfinish=()=>{if(running.get(card)===animation)running.delete(card);};
+ }
+}
+for(const card of cards)card.querySelector('.card-toggle').addEventListener('click',()=>change(active===card.dataset.id?'':card.dataset.id));
+document.querySelector('#reset').addEventListener('click',()=>change(''));
+duration.addEventListener('change',()=>{if(Number(duration.value)===0)cancel();});
+reduced.addEventListener('change',()=>{if(reduced.matches)cancel();});
+// Viewport changes settle to the new layout instead of animating stale coordinates.
+window.addEventListener('resize',cancel);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&event.keyCode!==229&&active)change('');});
+</script>
+</body>
+</html>

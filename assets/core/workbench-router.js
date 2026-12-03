@@ -6,10 +6,11 @@ export function createWorkbenchRouter(host=window){
   if(!host?.location||!host?.history)throw new TypeError('路由需要 location 与 history');
   const read=()=>{
     const url=new URL(host.location.href);
-    return {asset:url.searchParams.get('asset'),variant:url.searchParams.get('variant')||'original',view:['settings','operations'].includes(url.searchParams.get('view'))?url.searchParams.get('view'):'library'};
+    return {asset:url.searchParams.get('asset'),variant:url.searchParams.get('variant')||'original',view:url.searchParams.get('view')==='settings'?'settings':'library'};
   };
   const assetURL=(id,variant='original')=>{
     const url=new URL(host.location.href);
+    if(url.searchParams.get('view')==='operations')url.searchParams.delete('view');
     if(id)url.searchParams.set('asset',id);
     else url.searchParams.delete('asset');
     if(id&&variant&&variant!=='original')url.searchParams.set('variant',variant);
@@ -25,7 +26,7 @@ export function createWorkbenchRouter(host=window){
   };
   const viewURL=mode=>{
     const url=new URL(host.location.href);
-    if(mode==='settings'||mode==='operations')url.searchParams.set('view',mode);
+    if(mode==='settings')url.searchParams.set('view',mode);
     else url.searchParams.delete('view');
     return url;
   };
@@ -43,7 +44,7 @@ export function createWorkbenchRouter(host=window){
     return navigate(variantURL(id),historyMode,{variant:id});
   }
   function setView(mode,historyMode=null){
-    if(!['settings','operations','library'].includes(mode))throw new RangeError('未知视图');
+    if(!['settings','library'].includes(mode))throw new RangeError('未知视图');
     return navigate(viewURL(mode),historyMode,{view:mode});
   }
   function subscribe(listener){

@@ -41,6 +41,7 @@ await Promise.all([
     entryPoints:[resolve(ROOT,'demos/experiments/atlas-client-material/src/main.js')],
     outfile:resolve(ROOT,'assets/style-atlas/material3-demo.js')
   }),
+  build({...shared,format:'iife',entryPoints:[resolve(ROOT,'demos/components/interaction-examples/demo.jsx')],outfile:resolve(ROOT,'assets/showcase/interaction-examples.js')}),
   build({
     ...shared,
     // 组件展厅直接渲染 src/components/ 中的主站组件。展厅在工作台中运行于

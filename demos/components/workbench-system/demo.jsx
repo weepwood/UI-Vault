@@ -297,12 +297,18 @@ function initShell(){
   for(const field of [dialogLabel,dialogAction,dialogBackdrop])field.addEventListener('input',updateDialog);
   window.addEventListener('wb-reset-demo',()=>{dialogLabel.value='项目说明示例';dialogAction.value='知道了';dialogBackdrop.checked=true;updateDialog();});
   updateDialog();
-  $('#wb-open-dialog').addEventListener('click',()=>{dialog.showModal();report('对话框已打开');});
+  $('#wb-open-dialog').addEventListener('click',()=>{if(!dialog.open)dialog.showModal();report('对话框已打开');});
   $('#wb-close-dialog').addEventListener('click',()=>dialog.close());
   $('#wb-dialog-confirm').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>report('对话框已关闭'));
-  dialog.addEventListener('click',event=>{
-    if(event.target===dialog&&dialogBackdrop.checked)dialog.close();
+  let backdropPointer=null;
+  const outside=event=>{const r=dialog.getBoundingClientRect();return event.target===dialog&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom);};
+  dialog.addEventListener('pointerdown',event=>{backdropPointer=event.isPrimary&&event.button===0&&outside(event)?event.pointerId:null;});
+  dialog.addEventListener('pointercancel',()=>{backdropPointer=null;});
+  dialog.addEventListener('close',()=>{backdropPointer=null;});
+  dialog.addEventListener('pointerup',event=>{
+    const close=backdropPointer===event.pointerId&&outside(event)&&dialogBackdrop.checked;
+    backdropPointer=null;if(close)dialog.close();
   });
 
   const colorNames=['--surface','--canvas','--sidebar','--ink','--text','--muted','--line','--accent','--accent-soft','--focus'];

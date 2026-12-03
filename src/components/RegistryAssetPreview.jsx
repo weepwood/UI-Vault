@@ -79,6 +79,6 @@ export function RegistryAssetPreview({id}){
  return <section className="registry-asset-preview" data-preview-theme={theme} aria-label="Registry 实际组件预览">
   <div className="registry-preview-tools"><strong>实际组件预览</strong><label>预览主题 <select value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">浅色</option><option value="dark">深色</option></select></label><label>预览宽度 <select value={width} onChange={e=>setWidth(e.target.value)}><option value="fluid">自适应</option><option value="280">280px</option><option value="480">480px</option></select></label></div>
   <div className="registry-preview-stage" style={{maxWidth:width==='fluid'?'100%':width+'px'}}>{id===motionId||id===springId?<MotionPreview spring={id===springId}/>:id===tabsId?<TabsPreview/>:id===sortId?<SortPreview/>:<MaterialPreview key={id} id={id}/>}</div>
-  <p>使用当前站点内置源码进行交互，不执行下载的 JSON；宿主安装结果仍须 CLI 复验。</p>
+  <p>直接运行当前站点的组件源码，供设计与交互参考。</p>
  </section>;
 }

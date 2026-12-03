@@ -1,19 +1,14 @@
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import {execFileSync} from 'node:child_process';
 import { dirname, resolve, sep, extname } from 'node:path';
 import { ROOT, inspectCatalog, safeRelativePath } from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
 import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
-import {buildRegistry,writeRegistrySnapshot,REGISTRY_ROOT} from './lib/reuse-registry.mjs';
-import {writeKnowledgeIndex} from './lib/knowledge-index.mjs';
-import {writeRegistryProfiles} from './lib/registry-profiles.mjs';
 import {versionCssImports} from './lib/css-revision.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
-import {emptyProjectHealth} from '../assets/core/project-health.js';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
 
-const {errors,items,manifest,projectManifest}=await inspectCatalog();
+const {errors,items,manifest}=await inspectCatalog();
 if(errors.length){console.error(errors.join('\n'));process.exit(1);}
 if(items.some(a=>a.privateSnapshot||a.id.startsWith('private-')||a.preview?.startsWith('demos/private-registry/')))throw Error('公开构建拒绝私有资产');
 const allowed=new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.avif','.gif','.woff2','.woff','.ttf','.otf','.wasm','.webm','.mp4','.txt','.md']);
@@ -29,13 +24,14 @@ async function buildStaticSite(out){
   const base=await realpath(ROOT);
 
   async function copy(rel,{sourceFile=false}={}) {
+    if(rel.toLowerCase().startsWith('demos/private-registry/'))throw new Error('禁止发布私有资产：'+rel);
     if(rel.split('/').some(p=>!p || p.startsWith('.') || p==='..'))throw new Error('不安全的发布路径：'+rel);
     const from=resolve(ROOT,rel),to=resolve(out,rel);
     if(!from.startsWith(ROOT+sep) || !to.startsWith(out+sep))throw new Error('越界的发布路径：'+rel);
     const info=await lstat(from);
     if(!info.isFile()||info.isSymbolicLink())throw new Error('仅允许发布普通文件：'+rel);
     const real=await realpath(from);
-    if(!real.startsWith(base+sep))throw new Error('发布路径指向仓库外部：'+rel);
+    if(!real.startsWith(base+sep)||real!==resolve(base,rel))throw new Error('发布路径越界或包含符号链接：'+rel);
     if(!allowed.has(extname(rel).toLowerCase())&&!(sourceFile&&SOURCE_EXTENSIONS.includes(extname(rel).toLowerCase())))
       throw new Error('发布了不允许的文件类型：'+rel);
     await mkdir(dirname(to),{recursive:true});
@@ -125,16 +121,8 @@ async function buildStaticSite(out){
   // 仅对显式审查通过的本地 Demo 生成独立 ZIP，不打包整个仓库或外部依赖。
   const pythonOptions={cwd:ROOT,env:{...process.env,UI_VAULT_BUILD_DIST:out}};
   runPythonOrThrow(['scripts/build-bundles.py','--build'],pythonOptions);
-  // 只发布明确属于 MIT Foundation 的固定文件，不从第三方目录抓取组件。
-  execFileSync(process.execPath,[REGISTRY_ROOT+'/scripts/build-tokens.mjs'],{cwd:ROOT,stdio:'inherit'});
-  const registry=await buildRegistry(resolve(ROOT,REGISTRY_ROOT));
-  await writeRegistrySnapshot(registry,resolve(out,'registry'));
-  await writeRegistryProfiles(registry,resolve(out,'registry'));
-  await writeKnowledgeIndex(ROOT,items,out);
-  runPythonOrThrow(['scripts/build-foundation-project.py','--build'],pythonOptions);
-  // 离线构建时生成未核实状态占位，不伪造远端成功。
+  // Retain only the offline preview evidence consumed by PreviewFrame.
   for(const [name,snapshot] of [
-    ['project-health',emptyProjectHealth(JSON.parse(projectManifest))],
     ['preview-health',createOfflinePreviewSnapshot(JSON.parse(manifest))]
   ]){
     await writeFile(resolve(out,'content',name+'.json'),JSON.stringify(snapshot,null,2)+'\n','utf8');

@@ -41,7 +41,7 @@ test('React Dialog 具备原生关闭、标签页、AbortController 与焦点恢
  assert.match(app,/mountWorkbench\(\)/);
  assert.match(react,/<ProjectDialog root={nodes.dialog}/);
  for(const token of ['root.showModal()','root.close()','new AbortController()',
-   "root.addEventListener('close'","root.addEventListener('click'",
+   "root.addEventListener('close'","root.addEventListener('pointerdown'","root.addEventListener('pointerup'","root.addEventListener('pointercancel'",
    "['ArrowLeft','ArrowRight','Home','End']",
    'aria-selected={String(tab===','onCopyText(source.text']){
    assert.ok(dialog.includes(token),'React Dialog 缺少：'+token);

@@ -1,12 +1,14 @@
 # UI Vault · 个人 UI 设计资产工作台
 
+UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实预览、复制设计说明/Prompt/获准源码。目标项目负责适配、安装、测试。旧 Registry、Foundation 工程交付与私有研究平台停止扩展。历史资产和安全边界保留。
+
 将喜欢的 UI 风格、组件、动效、布局和可运行 Demo 持续收藏到同一个工作台。
 
 - [GitHub 仓库](https://github.com/weepwood/UI-Vault)
 - [Project 注册表](docs/PROJECT-REGISTRY.md)
 - [预期 GitHub Pages 站点](https://weepwood.github.io/UI-Vault/)（以部署结果为准）
-- [新增 Demo](docs/ADDING-DEMO.md) · [框架扩展指南](docs/EXTENDING.md) · [多框架与独立交付规范](docs/MULTI-FRAMEWORK.md) · [架构](docs/ARCHITECTURE.md)
-- [设计规范](DESIGN.md) · [改善 AI 生成 UI 的研究与开源项目](docs/AI-DESIGN-RESEARCH.md) · [设计知识索引与 AI 复用协议](docs/KNOWLEDGE-INDEX.md)
+- [新增 Demo](docs/ADDING-DEMO.md) · [框架扩展指南](docs/EXTENDING.md) · [历史多框架资料](docs/MULTI-FRAMEWORK.md) · [架构](docs/ARCHITECTURE.md)
+- [设计规范](DESIGN.md) · [改善 AI 生成 UI 的研究与开源项目](docs/AI-DESIGN-RESEARCH.md) · [当前 AI 参考流程](docs/SIMPLIFIED-WORKFLOW.md)
 - 许可：原创内容依 [LICENSE](LICENSE)（MIT）；第三方素材与其授权边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## React 工作台（统一 Hooks）
@@ -15,7 +17,7 @@
 
 - 真实组件和统一 React Root：`src/react-workbench.jsx`、`src/components/`
 - 资源过滤、状态纯函数、收藏和设置存储协议继续复用 `assets/core/`
-- 主站 CSS、Lucide、静态构建白名单及 9 组 Chromium 视觉基线保持兼容
+- 主站 CSS、Lucide 与静态构建白名单保留；旧 9 组 Chromium 截图基线仍待按实际产品变更复核
 - **各独立 Demo 不迁移**：HTML/Vue/React/网页镜像继续按原路径运行并经 iframe 展示
 
 具体约束和后续优化见 [React 工作台架构说明](docs/REACT-MIGRATION.md)。[共享组件 CSS 与视觉回归](docs/CSS-MODULES-VISUAL.md)。
@@ -31,7 +33,7 @@
 - [在 UI-Vault 中打开组件展厅](https://weepwood.github.io/UI-Vault/?asset=workbench-components)：直接预览、点击并检查工作台原有组件。
 - [组件来源、分级与统一规划](docs/COMPONENT-SYSTEM.md)：Workbench 与 UI Foundation Kit 的所有权边界、组件清单、抽取次序及交互验收标准。
 - [演示代码](demos/components/workbench-system/)：六组组件示例，`demo.jsx` 直接渲染主站 `src/components/` 中的 React 组件，样式来自 `assets/styles.css`。
-- 不将多文件组件演示伪装成单文件可复制代码；实际通用化由 `subprojects/ui-foundation-kit/` 继续承担。
+- 不将多文件组件演示伪装成单文件可复制代码；原有 Foundation 源码作为参考保留，不再扩展为组件分发平台。
 
 ## 子项目 · UI Foundation Kit
 
@@ -75,7 +77,7 @@ npm run check                 # 正式发布或构建专项（额外含构建与
 - `scripts/`：Demo 生成、结构校验、目录构建
 - `tests/`：纯函数与资产契约回归测试
 
-小型原创 Demo 直接保存可运行代码；大型独立项目只保存引用与说明。**只有单文件自包含 Demo 才提供一键复制；不能复制第三方代码后冒充原创。**
+小型原创 Demo 直接保存可运行代码；大型独立项目只保存引用与说明。「复制给 AI」提供当前版本说明与明确获准的参考源码；只有满足独立运行条件的单文件 Demo 才可标记为可独立复制。不能复制第三方代码后冒充原创。
 
 ## 检查与构建
 
@@ -86,7 +88,7 @@ npm run build
 node scripts/check-dist.mjs
 ```
 
-静态构建先在同一文件系统的临时目录内生成页面、Registry 与下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物；正式发布仍需单独通过 `node scripts/check-dist.mjs`。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`；若 `dist/` 缺失，先恢复备份再清理遗留锁。
+静态构建先在同一文件系统的临时目录内生成页面与既有独立 Demo 下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物；正式发布仍需单独通过 `node scripts/check-dist.mjs`。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`；若 `dist/` 缺失，先恢复备份再清理遗留锁。
 
 资产与项目元数据报错会标注实际文件及字段路径（例如 `catalog/assets/example.json: Schema /sourceFiles/0/path`）。先修复源文件，再运行 `npm run catalog:sync`；任一源文件校验失败时，不重写现有清单。
 
@@ -135,27 +137,23 @@ npm run check           # 完整 CI 等价检查
 
 **侧边栏与全局搜索：** 桌面浏览器鼠标悬停左上角 UI Vault 图标可收缩或展开导航，状态会在本地保存。侧栏在两种状态下都只保留固定尺寸的搜索图标；点击后居中显示 Command Palette，全局快捷键 `Ctrl/⌘ + K` 与 `/` 同样可打开。面板包含搜索结果、分组、键盘导航、最近打开及空态。**输入搜索不会修改第二栏目录的筛选、排序、列表或 iframe**，只有选中结果才打开对应项目。移动端也使用同一中央搜索面板。
 
-## 项目状态 · 统一管理视图
+## 来源与预览状态
 
-从左下角「项目状态」进入 `?view=operations`，可同时筛选来源仓库的最近一次代码检查、经 GitHub Deployments 确认的实际部署状态，以及资产级 HTTP/iframe 限制证据；还能按来源项目展开每个 Demo 的证据与原预览入口。
+项目来源仅用于资产组织和链接；旧项目状态管理页已退出主站，历史 `?view=operations` 链接回到资产展示。保留离线预览证据与真实加载/失败反馈，不将 HTTP 200、iframe load 或 CI 成功视为完整交互、部署成功的证据。旧运维说明见 [历史运维契约](docs/PROJECT-OPERATIONS.md)，不再要求配置状态采集服务。
 
-注意：**Actions 成功不等于部署成功，Pages 构建完成不等于发布成功，HTTP 200 及 iframe load 也不等于页面可交互**。缺少部署提供方记录的 Netlify/Vercel 项目显示未核实，不伪造状态。独立仓库继续独立 CI/构建/部署，不复用 UI-Vault 运行时代码。详见 [运维与状态采集契约](docs/PROJECT-OPERATIONS.md)。
+来源 Project 与 Asset 保持独立登记，以 `projectId` 分组。实际数量以生成的 `content/assets.json` 为准；原有链接、收藏和独立预览保留。详情可查看来源、设计指南及获准源码，不再查询项目 Actions/部署状态。
 
-## Project / Asset 双层管理
-
-来源 Project 与具体 Asset 分开管理，现有 528 条资产与来源项目通过 `projectId` 关联。排序菜单新增「按项目分组」，页面信息展示来源仓库和关联数量；原有链接、收藏及 iframe 不变。详见 [Project 注册表](docs/PROJECT-REGISTRY.md)。项目「页面信息」还可查看公开 GitHub 仓库的最近核验结果，默认分支、许可证字段与 Actions 状态；无数据或超过 14 天会标为未核实/过期，不能当作网页可嵌入或已发布的证明。
-
-## 多框架独立交付
+## 独立 Demo 与原有下载包
 
 - 外部 React、Vue 等项目继续使用独立 GitHub 仓库与各自 CI，UI-Vault 仅通过受限 iframe 预览。
 - 源码弹窗对 GitHub 外部项目提供**完整仓库 ZIP**入口（快照，不包括版本历史；如为子目录资源仍下载整仓）。
 - 对人工确认文件完整、许可明确的本地多文件 Demo，使用 `bundleFiles` 生成**可脱离 UI-Vault 的静态 ZIP**；首个示例为 Notion Design Demo。
 - `sourceFiles` 是代码浏览清单，`bundleFiles` 是独立交付清单，两者不应混淆；未确认的第三方素材不自动打包。
-- 共享仅从 UI Foundation Kit 的语义 Token 开始；成熟可复用组件再按框架分别发布，独立项目不直接依赖 UI-Vault 的 React 业务组件。
+- 现有 Foundation Token 仅作可选参考；目标项目自行选择既有组件和框架，不要求发布 Registry、统一工程包或宿主认证。
 
 完整原则与示例见 [多框架项目管理规范](docs/MULTI-FRAMEWORK.md)。
 
-## 当前工作台结构（2026-11）
+## 当前工作台结构
 
 - **三栏**：导航与设置 / 项目目录 / 常驻 iframe 预览；移动端按需展开目录。
 - **统一 React 运行态**：`src/useWorkbench.js` 是 UI 状态协调点，`src/components/` 负责交互组件，`assets/core/` 保存纯逻辑。

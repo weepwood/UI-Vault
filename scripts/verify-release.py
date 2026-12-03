@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 ORIGIN = "https://weepwood.github.io/UI-Vault/"
-FILES = ("index.html", "content/assets.json", "registry/index.json", "downloads/notion-design-demo.zip")
+FILES = ("index.html", "content/assets.json", "assets/showcase/interaction-examples.js", "downloads/notion-design-demo.zip")
 
 def main():
     root = Path(sys.argv[1])

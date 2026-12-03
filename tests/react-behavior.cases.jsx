@@ -289,3 +289,30 @@ test('Foundation React Button 保留原生事件、默认类型及加载禁用�
   assert.equal(button.disabled,true);assert.equal(button.getAttribute('aria-busy'),'true');
   unmount();
 });
+
+
+test('WorkbenchSelect 无有效值不冒充首项，空选项关闭菜单且真实禁用',()=>{
+  const options=[{value:'a',label:'第一项'},{value:'b',label:'第二项'}],changes=[];
+  const props={id:'missing-select',label:'选项',value:'removed',onChange:value=>changes.push(value)};
+  const {container,rerender,unmount}=render(<WorkbenchSelect {...props} options={options}/>);
+  const trigger=$(container,'button.select-trigger');
+  assert.equal($(trigger,'.select-value').textContent,'请选择');
+  assert.equal($(container,'select').value,'removed');
+  assert.equal($$(container,'[role=option][aria-selected=true]').length,0);
+  fire(trigger,'click');
+  assert.equal(trigger.getAttribute('aria-expanded'),'true');
+  rerender(<WorkbenchSelect {...props} options={[]}/>);
+  assert.equal(trigger.getAttribute('aria-expanded'),'false');
+  assert.equal(trigger.disabled,true);
+  assert.equal($(container,'select').disabled,true);
+  assert.equal($(container,'[role=listbox]').hidden,true);
+  fire(trigger,'keydown',{key:'ArrowDown'});
+  assert.equal(trigger.getAttribute('aria-expanded'),'false');
+  assert.deepEqual(changes,[]);
+  rerender(<WorkbenchSelect {...props} options={options}/>);
+  assert.equal(trigger.disabled,false);
+  fire(trigger,'click');
+  fire($(container,'[role=option][data-value=b]'),'click');
+  assert.deepEqual(changes,['b']);
+  unmount();
+});

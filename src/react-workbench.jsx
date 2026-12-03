@@ -19,14 +19,11 @@ import {selectAssetVersion} from '../assets/core/asset-versions.js';
 import {WorkbenchSelect,Icon as UIIcon} from './components/WorkbenchSelect.jsx';
 import {PreviewToolbar} from './components/PreviewToolbar.jsx';
 import {PreviewFrame} from './components/PreviewFrame.jsx';
-import {PrivateVersionPanel} from './components/PrivateVersionPanel.jsx';
-import {PrivateStudyPanel,privateStudyOptions} from './components/PrivateStudyPanel.jsx';
 import {ProjectDialog} from './components/ProjectDialog.jsx';
 import {DemoParameterPanel} from './components/DemoParameterPanel.jsx';
 import {ParameterDockResize} from './components/ParameterDockResize.jsx';
 import {parameterSchemaFor} from '../assets/core/demo-parameters.js';
 import {SettingsPanel} from './components/SettingsPanel.jsx';
-import {ProjectOperationsPanel} from './components/ProjectOperationsPanel.jsx';
 import {closeDropdowns} from '../assets/core/dropdown.js';
 import {getExternalLinkNotice} from '../assets/core/external-link-message.js';
 import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from '../assets/core/sidebar-collapse.js';
@@ -263,23 +260,11 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
       <div id="directory-facets" ref={filterPanel} className="directory-facets" hidden={!expanded} inert={!expanded}
         aria-hidden={!expanded||undefined}
         onKeyDown={closeFiltersOnEscape}>
-        <div className="directory-facet-heading"><strong>分组与展示</strong><span>{count} 项</span></div>
-        {onDensity&&<div className="directory-density-control" role="group" aria-label="目录密度">{[['comfortable','舒适'],['compact','紧凑']].map(([value,label])=><button key={value} type="button" aria-pressed={state.preferences.density===value} onClick={()=>onDensity(value)}>{label}</button>)}</div>}
-        <label className="directory-facet-field" htmlFor="directory-group"><span>结果分组</span>
-          <select id="directory-group" value={group} onChange={event=>onGroup(event.target.value)}>
-            {groupOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label className="directory-facet-field" htmlFor="reuse-filter"><span>复用程度</span>
-          <select id="reuse-filter" aria-label="按复用程度筛选" value={state.reuse} onChange={event=>onReuse(event.target.value)}>
-            {[{id:'',label:'全部复用'},...reuseLevels].map(level=><option key={level.id} value={level.id}>{level.label}</option>)}
-          </select>
-        </label>
-        <div className="directory-facet-heading"><strong>资源筛选</strong><span>{activeCount} 项已选</span></div>
+        <div className="directory-facet-heading"><strong>筛选资产</strong><span>{activeCount} 项已选</span></div>
         {facetFields.map(field=><label className="directory-facet-field" key={field.key} htmlFor={field.id}>
           <span>{field.label}</span>
           <select id={field.id} value={facetSelection(state[field.key])[0]||''} onChange={event=>addFacet(field.key,event.target.value)}>
-            <option value="">{field.empty}（清除本维度）</option>
+            <option value="">{field.empty}</option>
             {field.key==='style'?groupStyleOptions(facets.style||[]).map(group=><optgroup key={group.label} label={group.label}>
               {group.items.map(option=><option key={option.value} value={option.value}
                 disabled={facetSelection(state[field.key]).slice(1).includes(option.value)}>{option.value}（{option.count}）</option>)}
@@ -288,9 +273,21 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
               {facetLabel(field.key,option.value,state.projects)}（{option.count}）
             </option>)}
           </select>
-          {facetSelection(state[field.key]).length>0&&<span className="directory-preset-hint">已选 {facetSelection(state[field.key]).length} 项 · 继续选择可追加</span>}
+          {facetSelection(state[field.key]).length>0&&<span className="directory-preset-hint">已选 {facetSelection(state[field.key]).length} 项</span>}
         </label>)}
+        <label className="directory-facet-field" htmlFor="reuse-filter"><span>复用程度</span>
+          <select id="reuse-filter" aria-label="按复用程度筛选" value={state.reuse} onChange={event=>onReuse(event.target.value)}>
+            {[{id:'',label:'全部复用'},...reuseLevels].map(level=><option key={level.id} value={level.id}>{level.label}</option>)}
+          </select>
+        </label>
         <button type="button" className="directory-clear directory-reset" onClick={event=>applyFilterRemoval(event,onClear)} disabled={!activeCount}>清除筛选条件</button>
+        <div className="directory-facet-heading"><strong>列表显示</strong><span>{count} 项</span></div>
+        {onDensity&&<div className="directory-density-control" role="group" aria-label="目录密度">{[['comfortable','舒适'],['compact','紧凑']].map(([value,label])=><button key={value} type="button" aria-pressed={state.preferences.density===value} onClick={()=>onDensity(value)}>{label}</button>)}</div>}
+        <label className="directory-facet-field" htmlFor="directory-group"><span>结果分组</span>
+          <select id="directory-group" value={group} onChange={event=>onGroup(event.target.value)}>
+            {groupOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
         <details className="directory-management"><summary>筛选方案与列表设置</summary><div className="directory-preset-editor">
           <label htmlFor="directory-preset-name">保存当前筛选方案</label>
           <div className="directory-preset-quick">
@@ -312,7 +309,7 @@ export function ListControls({state,facets,onSort,onFacet,onReuse,onClear,onGrou
 }
 function WorkbenchPortals({nodes}){
   const app=useWorkbench();
-  const {state,filtered,facets,filteredActive,projectHealthSnapshot,previewHealthSnapshot,notice,noticeRevision,notify,openView,
+  const {state,filtered,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
     copyText,copyLink,copySource}=app;
@@ -339,14 +336,11 @@ function WorkbenchPortals({nodes}){
   const effectiveAsset=useMemo(()=>selectAssetVersion(selected,state.versionId),[selected,state.versionId]);
   const [privateView,setPrivateView]=useState({assetId:null,id:'archive'});
   const activePrivateView=privateView.assetId===selected?.id?selected?.privateViews?.find(v=>v.id===privateView.id):null;
-  const studyOptions=useMemo(()=>selected?.privateSnapshot?['compare','composition'].filter(mode=>privateStudyOptions(selected,state.assets,mode).length>=2).map(mode=>({value:mode,label:mode==='compare'?'并排运行比较':'项目资产组合'})).concat(selected.privateDeliveryVersions?.length?[{value:'delivery',label:'版本交付与预检'}]:[]):[],[selected,state.assets]);
-  const studyMode=privateView.assetId===selected?.id&&studyOptions.some(o=>o.value===privateView.id)?privateView.id:null;
   const previewAsset=activePrivateView?{...effectiveAsset,preview:activePrivateView.preview,privateLive:true}:effectiveAsset;
   const settingsActive=state.view==='settings';
-  const operationsActive=state.view==='operations';
   const previewAssetId=previewAsset?.source==='external'?previewAsset.id:null;
   const externalEvidence=useMemo(()=>snapshotRow(previewHealthSnapshot,previewAssetId),[previewHealthSnapshot,previewAssetId]);
-  const notLibrary=settingsActive||operationsActive;
+  const notLibrary=settingsActive;
   const liked=selected?state.favorites.has(selected.id):false;
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
   // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
@@ -439,14 +433,14 @@ function WorkbenchPortals({nodes}){
     cancelAnimationFrame(searchFocusFrame.current);
     if(restoreFocus)searchFocusFrame.current=requestAnimationFrame(()=>{
       const previous=searchReturnFocus.current;
-      const fallback=document.getElementById(settingsActive?'settings-title':operationsActive?'operations-title':'preview-search');
+      const fallback=document.getElementById(settingsActive?'settings-title':'preview-search');
       if(previous?.isConnected&&!previous.closest?.('[inert],[hidden]')&&previous.getClientRects().length){
         previous.focus({preventScroll:true});
         if(document.activeElement===previous&&previous!==document.body)return;
       }
       fallback?.focus({preventScroll:true});
     });
-  },[settingsActive,operationsActive]);
+  },[settingsActive]);
   const finishSearchExit=useCallback(()=>setSearchMounted(false),[]);
   useEffect(()=>()=>cancelAnimationFrame(searchFocusFrame.current),[]);
   useEffect(()=>{
@@ -478,22 +472,19 @@ function WorkbenchPortals({nodes}){
   },[menu]);
   useLayoutEffect(()=>{
     nodes.shell.classList.toggle('is-settings',settingsActive);
-    nodes.shell.classList.toggle('is-operations',operationsActive);
     // 挂载区显隐/inert 在 effect 内直接写 DOM 是既有设计（AGENTS.md 第 9-12 条），
     // 改成 state 渲染会重建 iframe；同块的 inert 与 settings.hidden 写法还被
     // tests/mobile-navigation.test.mjs、tests/settings-location.test.mjs 锁定。
     // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
-    nodes.operations.hidden=!operationsActive;
     nodes.settings.hidden=!settingsActive;
     nodes.projectPanel.inert=notLibrary;
     nodes.rail.classList.toggle('is-open',menuOpen);
     nodes.shade.hidden=!menuOpen;
     nodes.main.inert=menuOpen||notLibrary;
-    nodes.operations.inert=menuOpen||!operationsActive;
     nodes.settings.inert=menuOpen||!settingsActive;
     nodes.rail.inert=mobile&&!menuOpen;
     if(notLibrary||menuOpen)closeDropdowns();
-  },[nodes,settingsActive,operationsActive,notLibrary,menuOpen,mobile]);
+  },[nodes,settingsActive,notLibrary,menuOpen,mobile]);
   useLayoutEffect(()=>{
     if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus({preventScroll:true});
   },[nodes,menuOpen]);
@@ -501,10 +492,10 @@ function WorkbenchPortals({nodes}){
     menu(false);
     // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
     requestAnimationFrame(()=>{
-      const target=document.getElementById(settingsActive?'settings-menu-toggle':operationsActive?'operations-menu-toggle':'menu-toggle');
+      const target=document.getElementById(settingsActive?'settings-menu-toggle':'menu-toggle');
       target?.focus({preventScroll:true});
     });
-  },[menu,settingsActive,operationsActive]);
+  },[menu,settingsActive]);
   useEffect(()=>{
     nodes.dismiss.addEventListener('click',closeDirectoryAndRestoreFocus);
     nodes.shade.addEventListener('click',closeDirectoryAndRestoreFocus);
@@ -548,7 +539,7 @@ function WorkbenchPortals({nodes}){
   useEffect(()=>{
     const resetControl=nodes.reset;
     const emptyReset=nodes.emptyReset;
-    const handle=()=>reset();
+    const handle=()=>state.error?window.location.reload():reset();
     resetControl.addEventListener('click',handle);
     emptyReset.addEventListener('click',handle);
     // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
@@ -557,11 +548,12 @@ function WorkbenchPortals({nodes}){
     resetControl.hidden=!filteredActive;
     // 目录还在加载时不显示空状态，否则首屏会先闪出“没有找到项目”。
     nodes.empty.hidden=state.loading||(filtered.length>0&&!state.error);
+    emptyReset.textContent=state.error?'重新加载':'显示全部项目';
     nodes.emptyMessage.textContent=state.error||
       (state.favoritesOnly&&state.favorites.size===0?'这里还没有收藏的项目。':
         state.query.trim()?'没有找到与“'+state.query.trim().slice(0,36)+'”匹配的项目。请尝试减少关键词或清除筛选条件。':
         '没有找到符合当前条件的项目。');
-    nodes.resultsStatus.textContent=state.loading?'正在加载项目目录…':state.query.trim()?
+    nodes.resultsStatus.textContent=state.loading?'正在加载项目目录…':state.error?'目录加载失败':state.query.trim()?
       '搜索“'+state.query.trim().slice(0,36)+'”，找到 '+filtered.length+' 个项目':
       '当前显示 '+filtered.length+' 个项目';
     return ()=>{
@@ -649,31 +641,22 @@ function WorkbenchPortals({nodes}){
       previewMode={state.previewSize} customWidth={state.customWidth}
       onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
       versionId={state.versionId} onChangeVersion={changeVersion}
-      privateStudyOptions={studyOptions} privateViewId={studyMode||activePrivateView?.id||'archive'} onPrivateView={id=>setPrivateView({assetId:selected?.id,id})}
+      privateViewId={activePrivateView?.id||'archive'} onPrivateView={id=>setPrivateView({assetId:selected?.id,id})}
       liked={liked} onFavorite={()=>favorite(selected?.id)}
       onInfo={()=>{closeDock();if(selected)setDialogOpen(true);}}
       parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset)?()=>{if(dockOpen)closeDock();else{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}:undefined}
       onMenu={onMenuToggle} menuOpen={menuOpen}
-      onSearch={openPalette} searchOpen={compactSearchOpen}/>,nodes.topbar)}
-    {createPortal(studyMode==='delivery'?<PrivateVersionPanel key={selected.id} asset={selected} notify={notify}/>:studyMode?<PrivateStudyPanel key={selected.id+studyMode} asset={selected} assets={state.assets} mode={studyMode} notify={notify}/>:<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
+      onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>,nodes.topbar)}
+    {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
       onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
     </div>,nodes.parameterDock)}
-    {createPortal(<ProjectOperationsPanel projects={state.projects} assets={state.assets}
-      health={projectHealthSnapshot} preview={previewHealthSnapshot}
-      onMenuToggle={onMenuToggle} menuOpen={menuOpen}/>,nodes.operations)}
     {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
       visible={settingsActive}/>,nodes.settings)}
     {createPortal(<>
-      <a id="operations-open" className="sidebar-destination sidebar-operations" href="./?view=operations"
-        aria-label="项目状态管理" title="项目状态管理" aria-current={operationsActive?'page':undefined}
-        onClick={event=>{event.preventDefault();menu(false);openView('operations');setDialogOpen(false);
-          requestAnimationFrame(()=>document.getElementById('operations-title')?.focus({preventScroll:true}));}}>
-        <UIIcon name="chart-no-axes-column"/><span>项目状态</span>
-      </a>
       <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings"
       aria-label="打开工作台设置" title="设置"
       aria-current={settingsActive?'page':undefined}
@@ -690,7 +673,6 @@ function WorkbenchPortals({nodes}){
     <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
-      projectHealthSnapshot={projectHealthSnapshot}
       open={dialogOpen} onOpenChange={onDialogChange} onCopySource={copySource}
       onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/>
   </>;
@@ -706,7 +688,7 @@ export function mountWorkbench(){
     projectPanel:$('#project-panel'),shade:$('#mobile-shade'),
     quickFilters:$('.quick-filters'),categories:$('#category-nav'),
     listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),
-    topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),operations:$('#operations-view'),
+    topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),
     sidebarDestinations:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
     dialog:$('#project-dialog'),
     toast:$('#toast'),reset:$('#reset-filters'),empty:$('#empty'),
@@ -716,7 +698,7 @@ export function mountWorkbench(){
   const missing=Object.entries(nodes).filter(([,el])=>!el).map(([key])=>key);
   if(missing.length)throw Error('React 工作台缺少挂载节点：'+missing.join(', '));
   for(const key of ['quickFilters','categories','listControls','directoryTools','gallery',
-    'topbar','stage','parameterDock','settings','operations','sidebarDestinations','dialog','toast']){
+    'topbar','stage','parameterDock','settings','sidebarDestinations','dialog','toast']){
     nodes[key].replaceChildren();
   }
   const mount=document.createElement('div');

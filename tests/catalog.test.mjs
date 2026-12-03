@@ -62,3 +62,14 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
     assert.ok(a.tuningPoints.length>1);
   }
 });
+
+ test('运行时拒绝空记录、重复 ID 和错误字段类型，完整目录保持兼容',async()=>{
+ const {validateRuntimeCatalog}=await import('../assets/core/catalog.js');
+ const assets=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+ const categories=JSON.parse(await readFile(join(ROOT,'content/categories.json'),'utf8'));
+ const projects=JSON.parse(await readFile(join(ROOT,'content/projects.json'),'utf8'));
+ assert.doesNotThrow(()=>validateRuntimeCatalog(assets,categories,projects));
+ for(const invalid of [[null],[assets[0],assets[0]],[{...assets[0],tags:'invalid'}],[{...assets[0],title:null}]]){
+  assert.throws(()=>validateRuntimeCatalog(invalid,categories,projects),/格式不正确/);
+ }
+ });

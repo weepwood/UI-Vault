@@ -5,7 +5,6 @@ import {ROOT} from './lib/catalog.mjs';
 import {privateDataRoot} from './product-registry.mjs';
 import {readPrivateCatalog,renderPrivateRecord,PRIVATE_PREFIX} from './lib/product-registry/local-catalog.mjs';
 import {relatedAssets,findUses,reuseTrialSummary,designProfiles,revisionChanges} from './lib/product-registry/research.mjs';
-import {createDelivery,deliverySupported,preflightDelivery} from './lib/product-registry/delivery.mjs';
 import {verifiedLivePreviews,readVisualDifferences} from './lib/product-registry/live-preview.mjs';
 const dist=await realpath(resolve(ROOT,'dist')), dataRoot=privateDataRoot();
 const readJSON=async p=>JSON.parse(await readFile(resolve(dist,p),'utf8'));
@@ -28,10 +27,6 @@ for(const record of catalog.records.values()){
  if(record.liveRows?.length){record.asset.subtitle='真实项目 · 已验收隔离预览';record.asset.description='固定 Git 提交的真实项目资产，具有源码、历史和已验收运行证据；未自动晋升为公共资产。';record.asset.reuseNotes=['隔离预览使用合成数据及现有依赖','项目专属资产，交付须经宿主适配及验证'];}
  record.comparison=record.asset.relatedAssets.filter(a=>a.relationship==='同类项目资产').map(a=>{const related=catalog.records.get(a.id),v=related?.historical?.findLast(x=>x.commit===related.versions.at(-1).commit)||related?.historical?.at(-1);return v?{title:a.title,...v}:null;}).filter(Boolean);
  record.reuseTrials=reuseTrialSummary(dataRoot,record);
- if(!candidateMode&&deliverySupported(record.asset.id)){
-  record.asset.privateDeliveryVersions=record.versions.flatMap(v=>{try{const lock=createDelivery(record,v.key,live).lock;return [{snapshot:v.key,commit:v.commit,revision:lock.revision,files:lock.files.length,runtime:lock.runtime}];}catch{return [];}});
-  try{record.delivery=createDelivery(record,record.versions.at(-1).key,live).lock;}catch{record.delivery=null;}
- }
  if(record.historical?.length)record.visualDiffs=diffs.filter(d=>d.project===record.versions.at(-1).project);
  try{record.uses=findUses(record);}catch{record.uses=null;}
 }
@@ -55,15 +50,6 @@ createServer(async(req,res)=>{
     const entry=live.get(liveMatch[1]+'/'+liveMatch[2]);
     return entry?finish(200,entry.bytes,{...headers,'content-type':mime['.html'],'content-security-policy':entry.csp}):finish(404,'Not found',headers);
   }
-  const preflight=/^demos\/private-registry\/([a-z0-9-]+)\/preflight\.json$/.exec(path);
-  if(preflight){
-   const record=catalog.records.get(preflight[1]),params=new URL(req.url,'http://'+host).searchParams;
-   if(candidateMode||!record||!deliverySupported(record.asset.id))return finish(404,'Not found',headers);
-   const name=params.get('name'),snapshot=params.get('snapshot');
-   if(!name||!(/^[a-z0-9][a-z0-9-]{0,79}$/).test(name)||!snapshot||!(/^[a-f0-9]{64}$/).test(snapshot))return finish(400,JSON.stringify({error:'交付名称或快照无效'}),{...headers,'content-type':mime['.json']});
-   try{return finish(200,JSON.stringify(preflightDelivery(dataRoot,name,record,snapshot,live)),{...headers,'content-type':mime['.json']});}
-   catch{return finish(409,JSON.stringify({error:'交付不存在、锁不可信或版本证据缺失；请通过本地 CLI 核对。'}),{...headers,'content-type':mime['.json']});}
-  }
   const match=/^demos\/private-registry\/([a-z0-9-]+)\/index\.html$/.exec(path);
   const record=match&&catalog.records.get(match[1]);
   if(!record)return finish(404,'Not found',headers);
@@ -75,4 +61,4 @@ createServer(async(req,res)=>{
   const type=mime[extname(target)]||'application/octet-stream';
   return finish(200,await readFile(target),{'content-type':type,...(path===''||path==='index.html'?{'content-security-policy':"frame-ancestors 'none'"}:{})});
  }catch{return finish(404,'Not found');}
-}).listen(port,'127.0.0.1',()=>console.log('UI-Vault 本地完整模式 → http://'+host+' · '+catalog.records.size+' 私有档案'));
+}).listen(port,'127.0.0.1',()=>console.log('UI-Vault 本地资产参考 → http://'+host+' · '+catalog.records.size+' 私有档案'));

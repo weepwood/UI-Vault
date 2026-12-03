@@ -116,8 +116,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .preview-placeholder>.ui-icon{width:35px;height:35px;opacity:.55}
 .preview-placeholder p{max-width:440px;margin:0;font-size:12px;line-height:1.7}
 .preview-placeholder strong{color:var(--ink);font-size:17px;font-weight:650}
-.preview-placeholder a{display:inline-flex;align-items:center;gap:7px;color:#fff;background:var(--ink);padding:10px 14px;border-radius:7px;font-size:12px;margin-top:4px;transition:background-color var(--motion-fast) ease}
-.preview-placeholder a:hover{background:#33434b}
+.preview-placeholder :is(a,button){border:0;cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:#fff;background:var(--ink);padding:10px 14px;border-radius:7px;font-size:12px;margin-top:4px;transition:background-color var(--motion-fast) ease}
+.preview-placeholder :is(a,button):hover{background:#33434b}
 .preview-placeholder a .ui-icon{width:14px;height:14px}
 
 .mobile-shade{display:none}
@@ -837,6 +837,8 @@ body.settings-body { min-height:100vh;min-height:100dvh;background:var(--canvas)
   }
   .main > .topbar .topbar-tools{flex:none;width:100%;flex-wrap:wrap;justify-content:flex-start;gap:5px}
   .main > .topbar .topbar-actions{gap:5px;margin-inline-start:auto}
+  /* Source links remain available in the project information dialog. */
+  .main > .topbar .topbar-actions #preview-github{display:none}
   .main > .topbar :is(.menu-toggle,.topbar-search-action,.info-action,.square-action,.open-action){
     width:44px;height:44px;min-width:44px;min-height:44px;flex-basis:44px
   }
@@ -873,8 +875,8 @@ html[data-theme="dark"][data-accent="violet"] { --accent-line:#56497a; --accent-
 /* 深色主题下“单独打开”和来源链接原本没有悬停反馈（深色规则优先级更高）。 */
 .menu-toggle:active { background:var(--hover-strong); }
 html[data-theme="dark"] .open-action:hover:not(:disabled),
-html[data-theme="dark"] .preview-placeholder a:hover { background:#c9d5dd;border-color:#c9d5dd; }
-html[data-theme="dark"] .preview-placeholder a { background:#e2e9ee;color:#15232b; }
+html[data-theme="dark"] .preview-placeholder :is(a,button):hover { background:#c9d5dd;border-color:#c9d5dd; }
+html[data-theme="dark"] .preview-placeholder :is(a,button) { background:#e2e9ee;color:#15232b; }
 
 /* 预览加载：切换项目后，iframe 加载完成前顶部显示一条细进度条。 */
 .preview-progress {
@@ -1769,3 +1771,46 @@ html[data-theme=dark]{--workbench-directory-surface:var(--surface);--workbench-p
 .private-version table{width:100%;border-collapse:collapse;table-layout:fixed}.private-version th,.private-version td{text-align:left;padding:9px 6px;border-bottom:1px solid #8883;overflow-wrap:anywhere}
 .private-version pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#8881;padding:12px;border-radius:6px}.private-version .is-conflict{color:var(--danger,#b34c43)}
 @media(max-width:700px){.private-version{padding:12px}.private-version-form{grid-template-columns:1fr}}
+
+
+/* Product polish: one primary action in the workbench, neutral navigation links. */
+.app-shell .topbar .topbar-actions #preview-ai-copy:not(:disabled){
+  background:var(--ink);color:var(--surface);border-color:var(--ink);font-weight:650;box-shadow:none;
+}
+.app-shell .topbar .topbar-actions #preview-ai-copy:hover:not(:disabled){opacity:.88}
+.app-shell .topbar .topbar-actions #preview-open:not([hidden]){
+  background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:var(--control-inset);font-weight:500;
+}
+.app-shell .topbar .topbar-actions #preview-open:hover{background:var(--hover);color:var(--accent);border-color:var(--accent-line)}
+.source-file-browser summary{display:flex;align-items:center;gap:6px;list-style:none;min-width:0;min-height:30px}
+.source-file-browser summary::-webkit-details-marker{display:none}
+.source-file-browser summary::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);flex:none;margin-inline:2px 5px}
+.source-file-browser[open] summary::before{transform:rotate(45deg)}
+.source-tree-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:12px;font-weight:600}
+.source-tree-count{margin-inline-start:auto;font-size:11px;white-space:nowrap}
+@media(max-width:480px){.source-file-browser summary{min-height:36px}.source-file-browser li button{min-height:40px}}
+
+
+/* Keep supporting metadata flat in dark mode too, overriding legacy card theme. */
+html[data-theme="dark"] .project-info .meta-grid>div{background:transparent;border:0}
+html[data-theme="dark"] .project-info .tag-list span{background:transparent;border-color:var(--line-soft)}
+.app-shell .topbar #preview-ai-copy .ai-action-short{display:none}
+@media(max-width:480px){
+ .app-shell .topbar #preview-ai-copy>.ui-icon,.app-shell .topbar #preview-ai-copy .ai-action-label{display:none}
+ .app-shell .topbar #preview-ai-copy .ai-action-short{display:inline;font-size:14px;font-weight:700;letter-spacing:.02em}
+}
+
+/* Settings titles must inherit the active semantic palette, not legacy light-only ink. */
+.app-shell.is-settings .settings-view .settings-header h1{color:var(--ink)}
+.app-shell.is-settings .settings-view .settings-header{justify-content:flex-start}
+#parameter-dock .parameter-live-toggle{min-height:30px;padding-inline:5px;cursor:pointer;border-radius:var(--workbench-control-radius,7px)}
+#parameter-dock .parameter-live-toggle:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+#parameter-dock .parameter-live-toggle input{width:16px;height:16px;margin:0}
+@media(max-width:760px){
+ .app-shell.is-settings .settings-view .settings-header{align-items:center;gap:12px}
+ .app-shell.is-settings .settings-view .settings-mobile-menu{margin:0;flex:none;width:44px;height:44px}
+ .app-shell.is-settings .settings-view .settings-header>div{flex:1;min-width:0}
+ .app-shell.is-settings .settings-view .settings-eyebrow{display:none}
+ .app-shell.is-settings .settings-view .settings-header h1{font-size:22px;line-height:1.25}
+ .app-shell.is-settings .settings-view .settings-intro{margin-top:4px}
+}
