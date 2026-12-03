@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草稿保存与冲突处理 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif;--paper:light-dark(#eef1f5,#20232b);--card:light-dark(#fafcff,#292e3a);--ink:light-dark(#1e2b3c,#f0f3fa);--quiet:light-dark(#4e5c72,#b9c5d9);--line:light-dark(#cbd4e1,#526078);--accent:light-dark(#254e7e,#afcdf5);--on:light-dark(#fff,#172b48);--warn:light-dark(#8a3923,#ffc1ac);--warn-bg:light-dark(#f9ebe4,#483029)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,58px) 0}
+h1,h2,p,pre{margin:0}h1{font-size:clamp(25px,5vw,40px);line-height:1.16;margin:5px 0;letter-spacing:-.04em}h2{font-size:16px}header{margin-bottom:18px}.kicker{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.note,small{color:var(--quiet);font-size:13px}.sheet{display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(13px,4vw,26px)}
+.toolbar,.status-row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}label{font-weight:650}
+textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px}
+textarea{width:100%;min-height:148px;resize:vertical;padding:10px 12px;line-height:1.65}
+button{min-height:44px;cursor:pointer;font-size:13px;font-weight:650;padding:6px 12px}
+button:hover:not([aria-disabled=true]){border-color:var(--accent)}button[aria-disabled=true]{color:var(--quiet);cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#notice{font-size:13px;flex:1 1 190px;color:var(--quiet)}#notice[data-phase="conflict"],#notice[data-phase="error"]{color:var(--warn);font-weight:650}
+#conflict{border:1px solid var(--line);border-inline-start:3px solid var(--warn);border-radius:8px;background:var(--warn-bg);padding:12px;display:grid;gap:8px}
+#conflict pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0}#conflict .toolbar{justify-content:start}
+details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;min-height:44px;display:list-item;padding-top:9px;font-size:13px}
+details .toolbar{justify-content:start}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><p class="kicker">可复用交互 / 保存反馈</p><h1>草稿保存与冲突处理</h1><p class="note">编辑一段素材说明，观察保存回执、失败重试与另一端改动。</p></header>
+<section class="sheet" aria-label="素材说明编辑器">
+ <div class="toolbar"><label for="draft">素材说明</label><small id="revision"></small></div>
+ <textarea id="draft" rows="4" maxlength="600" aria-describedby="limits">封面以海盐蓝为主，保留原构图。</textarea>
+ <p id="limits" class="note">最多 600 字符。仅在当前页面模拟保存，不发送或持久化。</p>
+ <div class="status-row"><p id="notice" role="status"></p><button type="button" id="save">立即保存</button></div>
+ <section id="conflict" aria-labelledby="conflict-title" hidden>
+  <h2 id="conflict-title">另一端有更新</h2>
+  <p class="note">你的草稿仍在上方。先对照另一端的版本，再决定用哪份。</p>
+  <pre id="remote-text" aria-label="另一端版本"></pre>
+  <div class="toolbar"><button type="button" id="accept">使用另一端版本</button><button type="button" class="primary" id="keep">保存我的草稿</button></div>
+ </section>
+ <details><summary>模拟网络与版本场景</summary><div class="toolbar">
+  <button type="button" id="fail">让下次保存失败</button><button type="button" id="external">让另一端更新</button>
+ </div><p class="note" role="status" id="scenario"></p></details>
+</section>
+</main><script>
+const get=id=>document.getElementById(id);
+const draft=get('draft'),notice=get('notice'),panel=get('conflict'),save=get('save');
+let server={revision:1,text:draft.value}, known=server, requested=null, conflict=null, timer, failOnce=false, composing=false;
+function status(phase,text){
+ notice.dataset.phase=phase;
+ if(notice.textContent!==text)notice.textContent=text;
+ save.textContent=phase==='error'?'重试保存':'立即保存';
+ save.setAttribute('aria-disabled',String(!!requested||!!conflict||draft.value===known.text||composing));
+ get('revision').textContent='已确认版本 · '+known.revision;
+}
+function saved(){status('saved','已保存到演示会话。');}
+function queue(){
+ clearTimeout(timer);
+ if(conflict)return;
+ if(requested){status('saving','上一版正在保存，最新草稿仍保留。');return;}
+ if(draft.value===known.text){saved();return;}
+ status('pending','有未保存的更改。');
+ if(!composing)timer=setTimeout(start,550);
+}
+function showConflict(){
+ conflict=server;get('remote-text').textContent=conflict.text;panel.hidden=false;
+ status('conflict','检测到版本冲突，未覆盖任何一方。');
+}
+function start(){
+ clearTimeout(timer);
+ if(requested||conflict||composing||draft.value===known.text)return;
+ const sent={revision:known.revision,text:draft.value};
+ requested=sent;status('saving','正在保存当前草稿…');
+ setTimeout(()=>{
+  requested=null;
+  if(server.revision!==sent.revision){showConflict();return;}
+  if(failOnce){failOnce=false;if(draft.value===known.text)saved();else status('error','保存失败，草稿仍在。可重试。');return;}
+  known=server={revision:server.revision+1,text:sent.text};
+  if(draft.value===known.text)saved();else queue();
+ },520);
+}
+function resolve(accept){
+ if(!conflict)return;
+ if(server.revision!==conflict.revision){showConflict();return;}
+ const restoreFocus=panel.contains(document.activeElement);
+ known=conflict;conflict=null;panel.hidden=true;
+ if(accept)draft.value=known.text;
+ if(restoreFocus)draft.focus();
+ if(draft.value===known.text)saved();else start();
+}
+draft.addEventListener('input',queue);
+draft.addEventListener('compositionstart',()=>{composing=true;clearTimeout(timer);});
+draft.addEventListener('compositionend',()=>{composing=false;queue();});
+save.addEventListener('click',start);
+get('accept').addEventListener('click',()=>resolve(true));
+get('keep').addEventListener('click',()=>resolve(false));
+get('fail').addEventListener('click',()=>{failOnce=true;get('scenario').textContent='已设置一次模拟失败。';});
+get('external').addEventListener('click',()=>{
+ const revision=server.revision+1;
+ server={revision,text:'另一端已更新这份素材说明（版本 '+revision+'）。'};
+ get('scenario').textContent='另一端已生成版本 '+revision+'；下一次保存时进行比较。';
+});
+saved();
+</script></body></html>

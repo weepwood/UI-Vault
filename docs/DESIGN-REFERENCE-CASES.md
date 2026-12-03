@@ -25,6 +25,7 @@
 | [筛选条件与结果](../demos/components/applied-filter-chips/DESIGN.md) | [Carbon Filtering](https://v10.carbondesignsystem.com/patterns/filtering/)与 [Atlassian Tags](https://atlassian.design/components/tag/tag/usage)，冷蓝色工具面和可移除条件 | 草稿不自动生效，空组合提示比单纯「0」有用 |
 | [文件选择与校验队列](../demos/components/file-selection-queue/DESIGN.md) | [GOV.UK File upload](https://design-system.service.gov.uk/components/file-upload/)，柔紫中性表面，不靠大片成败色 | 不读取字节或上传；客户端预检不是安全验证 |
 | [高级设置渐进展开](../demos/components/advanced-setting-disclosure/DESIGN.md) | [Carbon Disclosures](https://www.carbondesignsystem.com/building-blocks/core/patterns/disclosures) 与 [React Aria](https://react-aria.adobe.com/Disclosure)，用稳定摘要替代复杂过渡 | 必填、危险或权限决定项不应默认隐藏 |
+| [草稿保存与冲突处理](../demos/components/draft-save-conflict/DESIGN.md) | [Primer Saving](https://primer.style/product/ui-patterns/saving/)与 [HTTP 条件请求](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Conditional_requests)，在原位显示保存、失败和冲突 | 不覆盖正在编辑的草稿；再次发现远端版本变化时重新确认；静态预览不联网 |
 | [表格批量选择](../demos/experiments/batch-selection-table/DESIGN.md) | 归档保留单次撤销；撤销时回到当前可见的第一条恢复记录 | 保留当前页与筛选，找不到恢复项时回到状态提示 |
 
 这些资产用不同的表面与强调色练习语义层次，但交互契约固定：焦点可见、键盘可达、核心动作清楚、状态不依赖动画或颜色。迁移时使用宿主自己的色板，不将示例 CSS 变成新的全站主题或依赖。表单演示在主站受限预览内执行本地动作，不打开表单提交权限；真实宿主可使用自身的 submit 流程。
