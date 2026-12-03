@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件选择与校验队列 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+label{font-weight:650}input[type=file]{max-width:100%;min-width:0}input::file-selector-button{min-height:44px;font:inherit;border:1px solid var(--rule);background:var(--soft);color:var(--ink);border-radius:7px;margin-inline-end:6px;padding:4px 8px}ul{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;border-top:1px solid var(--rule);padding:8px 0}li strong{overflow-wrap:anywhere;font-size:14px}li small{grid-row:2}.error{color:var(--error)}li button{grid-column:2;grid-row:1/span 2}
+
+:root{--bg:light-dark(#f1eef4,#1f2024);--surface:light-dark(#fdfaff,#26282e);--accent:light-dark(#584775,#c9b7e8);--soft:light-dark(#ede7f3,#3e354e)}
+</style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>文件选择与校验队列</h1><p class="muted">选择之后先预检，不把文件选择当成上传成功</p></header>
+
+<section class="panel stack" aria-labelledby="panel-title">
+ <h2 id="panel-title">准备入库的图像</h2>
+ <div class="stack"><label for="file">添加 PNG 或 JPEG 文件</label><input id="file" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="bounds"><p class="muted" id="bounds">每张 2 MiB 以内，最多 12 条记录。本页只读取名称、大小和给定类型，不上传。</p></div>
+ <div><button id="demo" type="button">加载示例文件</button></div>
+ <p id="notice" role="status" class="muted">队列为空。</p>
+ <ul id="queue" aria-label="文件校验结果" hidden></ul>
+</section>
+</main><script>
+
+const get=id=>document.getElementById(id);
+const file=get('file'),queue=get('queue'),notice=get('notice');
+const records=[];let next=1;
+const mime={'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg'};
+function classify(entry){
+ const allowed=mime[entry.name.toLowerCase().split('.').at(-1)];
+ if(!entry.name.includes('.')||!allowed||(entry.type&&allowed!==entry.type))return '仅支持 PNG、JPEG';
+ if(!entry.size)return '文件为空';
+ if(entry.size>2*1024*1024)return '大于 2 MiB';
+ return '';
+}
+function render(){
+ queue.replaceChildren();queue.hidden=!records.length;
+ for(const record of records){
+  const row=document.createElement('li'),name=document.createElement('strong'),status=document.createElement('small'),remove=document.createElement('button');
+  name.textContent=record.name;status.textContent=record.error?'未通过：'+record.error:'已通过本地预检';
+  if(record.error)status.className='error';
+  remove.type='button';remove.dataset.id=record.id;remove.textContent='移除';remove.setAttribute('aria-label','移除 '+record.name);
+  row.append(name,status,remove);queue.append(row);
+ }
+}
+function append(entries){
+ let passed=0,rejected=0,duplicate=0,overflow=0;
+ for(const entry of entries){
+  if(records.some(r=>r.name===entry.name&&r.size===entry.size&&r.modified===entry.lastModified&&r.type===entry.type)){duplicate++;continue;}
+  if(records.length>=12){overflow++;continue;}
+  const error=classify(entry);
+  records.push({id:next++,name:entry.name,size:entry.size,type:entry.type,modified:entry.lastModified,error});
+  if(error)rejected++;else passed++;
+ }
+ render();
+ notice.textContent=[passed+' 项通过',rejected+' 项未通过',duplicate?duplicate+' 项重复，已跳过':'',overflow?overflow+' 项超出队列上限':''].filter(Boolean).join('，')+'。';
+}
+file.addEventListener('change',()=>{append(Array.from(file.files));file.value='';});
+get('demo').addEventListener('click',()=>append([
+ {name:'浅色卡片.png',type:'image/png',size:24576,lastModified:0},
+ {name:'封面候选.jpg',type:'image/jpeg',size:3*1024*1024,lastModified:0},
+ {name:'说明.txt',type:'text/plain',size:64,lastModified:0}
+]));
+queue.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-id]');if(!button)return;
+ const index=records.findIndex(r=>r.id===Number(button.dataset.id));if(index<0)return;
+ const [removed]=records.splice(index,1);render();
+ notice.textContent='已移除 '+removed.name+'。剩余 '+records.length+' 项。';
+ (queue.querySelectorAll('button')[Math.min(index,records.length-1)]||file).focus();
+});
+
+</script></body></html>

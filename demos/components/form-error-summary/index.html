@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>表单错误摘要 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#summary{border:2px solid var(--error);border-radius:8px;padding:12px 14px}#summary h2,.problem{color:var(--error)}#errors{margin:6px 0 0;padding-inline-start:22px}.field{display:grid;gap:5px}.field label{font-weight:650}.field input{width:100%}.field input[aria-invalid=true]{border-color:var(--error)}.problem{font-size:13px}
+
+:root{--bg:light-dark(#f5efe7,#1f2024);--surface:light-dark(#fffcf5,#26282e);--accent:light-dark(#6b4430,#edbb9e);--soft:light-dark(#f2e7db,#44382e)}
+</style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>表单错误摘要</h1><p class="muted">保留输入，让用户快速找到并修复错误</p></header>
+
+<form class="panel stack" id="form" novalidate>
+ <section id="summary" aria-labelledby="problem" tabindex="-1" hidden><h2 id="problem">请修正下面的问题</h2><ul id="errors"></ul></section>
+ <div class="field"><label for="name">资产名称</label><input id="name" autocomplete="off" required><p id="name-error" class="problem" hidden></p></div>
+ <div class="field"><label for="contact">联系邮箱</label><input id="contact" type="email" autocomplete="email" required aria-describedby="hint"><p id="hint" class="muted">例如 design@example.com。此练习不发送或保存。</p><p id="contact-error" class="problem" hidden></p></div>
+ <div class="line"><button class="primary" id="action" type="button">检查并提交</button><p id="notice" role="status" class="muted"></p></div>
+</form>
+</main><script>
+
+const get=id=>document.getElementById(id);
+const form=get('form'), summary=get('summary'), errors=get('errors'), notice=get('notice');
+const fields=[get('name'),get('contact')];let attempted=false;
+function issue(field){
+ if(field.id==='name')return field.value.trim()?'':'填写资产名称。';
+ if(!field.value.trim())return '填写联系邮箱。';
+ return field.validity.typeMismatch?'输入有效的邮箱，例如 design@example.com。':'';
+}
+function validate(){
+ errors.replaceChildren();
+ for(const field of fields){
+  const text=issue(field), hint=field.id==='contact'?['hint']:[], row=get(field.id+'-error');
+  row.textContent=text;row.hidden=!text;
+  if(text){field.setAttribute('aria-invalid','true');hint.push(row.id);}
+  else field.removeAttribute('aria-invalid');
+  if(hint.length)field.setAttribute('aria-describedby',hint.join(' '));else field.removeAttribute('aria-describedby');
+  if(!text)continue;
+  const item=document.createElement('li'),link=document.createElement('a');
+  link.href='#'+field.id;link.textContent=text;item.append(link);errors.append(item);
+ }
+ summary.hidden=!errors.childElementCount;
+ return !errors.childElementCount;
+}
+summary.addEventListener('click',event=>{
+ const link=event.target.closest('a');if(!link)return;
+ event.preventDefault();get(link.hash.slice(1)).focus();
+});
+form.addEventListener('input',()=>{notice.textContent='';if(attempted)validate();});
+function check(){
+ attempted=true;notice.textContent='';
+ if(!validate()){summary.focus();return;}
+ notice.textContent='校验通过。演示未发送任何信息。';
+}
+get('action').addEventListener('click',check);
+form.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing&&fields.includes(event.target)){event.preventDefault();check();}});
+form.addEventListener('submit',event=>{event.preventDefault();check();});
+
+</script></body></html>

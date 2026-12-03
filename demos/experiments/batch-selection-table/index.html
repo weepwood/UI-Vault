@@ -97,8 +97,10 @@ $('#archive').addEventListener('click',()=>{
 });
 undo.addEventListener('click',()=>{
  if(!mostRecent.length)return;
- const count=mostRecent.length;for(const id of mostRecent)archived.delete(id);
- mostRecent=[];selected.clear();render('已恢复 '+count+' 项。');note.focus();
+ const restored=new Set(mostRecent);for(const id of restored)archived.delete(id);
+ mostRecent=[];selected.clear();render('已恢复 '+restored.size+' 项。');
+ const firstVisible=[...rows.querySelectorAll('input')].find(input=>restored.has(input.value));
+ (firstVisible||note).focus();
 });
 render();
 </script>
