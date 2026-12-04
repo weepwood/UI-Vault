@@ -1204,6 +1204,181 @@ def luminous_motion(frame,page):
     frame.locator("#reset").click()
 
 
+
+
+def studio_workspace(frame):
+    expect(frame.locator("#content h1")).to_have_text("品牌系统 2.0")
+    expect(frame.locator("#inspector-heading")).to_have_text("项目属性")
+    expect(frame.locator("#bottom-panel")).to_be_visible()
+    width=frame.locator("body").evaluate("()=>innerWidth")
+    def open_sidebar_if_needed():
+        if width<=760 and frame.locator("#sidebar").get_attribute("data-open")!="true":
+            frame.locator("#toggle-sidebar").click()
+    def open_inspector_if_needed():
+        if width<=960 and frame.locator("#inspector").get_attribute("data-open")!="true":
+            frame.locator("#toggle-inspector").click()
+
+    # Projects keep their own task and file records.
+    open_sidebar_if_needed()
+    frame.locator('[data-project="mobile"]').click()
+    expect(frame.locator("#breadcrumb-title")).to_have_text("移动端体验")
+    frame.get_by_role("tab", name="任务").click()
+    expect(frame.locator(".task-row")).to_have_count(2)
+    frame.get_by_role("tab", name="文件").click()
+    expect(frame.locator(".file-row")).to_have_count(2)
+    open_sidebar_if_needed()
+    frame.locator('[data-project="brand"]').click()
+    expect(frame.locator(".file-row")).to_have_count(5)
+
+    # Task list, search, selection and inspector remain synchronized.
+    frame.get_by_role("tab", name="任务").click()
+    expect(frame.locator(".task-row")).to_have_count(5)
+    frame.get_by_role("searchbox", name="搜索任务").fill("筛选交互")
+    expect(frame.locator(".task-row")).to_have_count(1)
+    task_button=frame.get_by_role("button", name="完善表格与筛选交互", exact=True)
+    task_button.click()
+    open_inspector_if_needed()
+    expect(frame.locator("#inspector-heading")).to_have_text("任务属性")
+    expect(frame.locator(".inspector-title")).to_have_text("完善表格与筛选交互")
+    status=frame.get_by_label("状态", exact=True)
+    status.select_option("已完成")
+    expect(status).to_be_focused()
+    expect(frame.locator(".status-chip")).to_have_text("已完成")
+    priority=frame.locator("#inspector-priority")
+    priority.select_option("紧急")
+    expect(priority).to_have_value("紧急")
+    frame.get_by_role("searchbox", name="搜索任务").fill("")
+    frame.get_by_label("筛选任务状态").select_option("待处理")
+    expect(frame.locator(".task-row")).to_have_count(2)
+    expect(frame.locator(".empty-state")).to_have_count(0)
+    frame.get_by_label("筛选任务状态").select_option("all")
+    frame.get_by_role("searchbox", name="搜索任务").fill("not-a-real-task")
+    expect(frame.locator(".empty-state")).to_be_visible()
+    frame.get_by_role("searchbox", name="搜索任务").fill("")
+
+    # A user-entered title is rendered as text, not interpreted as markup.
+    frame.locator("#inspector-close").click()
+    frame.locator("#create-task").click()
+    dialog=frame.get_by_role("dialog", name="新建任务")
+    task_title=dialog.get_by_label("任务名称")
+    task_title.fill('<img src=x onerror=alert(1)>')
+    task_title.evaluate("e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:229,which:229,isComposing:true,bubbles:true,cancelable:true}))")
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="创建任务").click()
+    expect(dialog).not_to_be_visible()
+    expect(frame.locator(".inspector-title")).to_have_text('<img src=x onerror=alert(1)>')
+    assert frame.locator(".inspector-title img").count()==0
+    assert frame.locator("#content img").count()==0
+    expect(frame.get_by_role("button", name='<img src=x onerror=alert(1)>', exact=True)).to_be_visible()
+    frame.locator("#create-task").click()
+    frame.locator("#task-name").fill("键盘创建任务")
+    frame.locator("#task-name").press("Enter")
+    expect(frame.locator("#task-dialog")).not_to_be_visible()
+    expect(frame.get_by_role("button", name="键盘创建任务", exact=True)).to_be_visible()
+
+    # File selection updates the same inspector without opening a second window.
+    frame.get_by_role("tab", name="文件").click()
+    file=frame.get_by_role("button", name="semantic-tokens.json")
+    file.click()
+    open_inspector_if_needed()
+    expect(frame.locator("#inspector-heading")).to_have_text("文件属性")
+    expect(frame.locator(".inspector-title")).to_have_text("semantic-tokens.json")
+    frame.locator("#inspector-close").click()
+
+    # Bottom panel tabs, visibility and keyboard resizing.
+    frame.get_by_role("tab", name="问题").click()
+    expect(frame.locator("#bottom-body")).to_contain_text("待复核")
+    frame.get_by_role("tab", name="终端").click()
+    expect(frame.locator("#bottom-body")).to_contain_text("不会执行系统命令")
+    resize=frame.locator("#bottom-resizer")
+    old=int(resize.get_attribute("aria-valuenow"))
+    resize.focus();resize.press("ArrowUp")
+    assert int(resize.get_attribute("aria-valuenow"))==old+8
+    resize.press("Home");expect(resize).to_have_attribute("aria-valuenow","96")
+    resize.press("End");expect(resize).to_have_attribute("aria-valuenow","280")
+    frame.get_by_role("button", name="隐藏底部面板").click()
+    expect(frame.locator("#bottom-panel")).to_be_hidden()
+    frame.get_by_role("button", name="显示底部面板").click()
+    expect(frame.locator("#bottom-panel")).to_be_visible()
+
+    # Splitters have bounded keyboard movement.
+    left=frame.get_by_role("separator", name="调整项目导航宽度")
+    width=int(left.get_attribute("aria-valuenow"))
+    left.focus();left.press("ArrowRight")
+    assert int(left.get_attribute("aria-valuenow"))==width+8
+    left.press("Home");expect(left).to_have_attribute("aria-valuenow",left.get_attribute("aria-valuemin"))
+    left.press("End");expect(left).to_have_attribute("aria-valuenow",left.get_attribute("aria-valuemax"))
+    if width > 960:
+        right=frame.get_by_role("separator", name="调整检查器宽度")
+        right.focus();right.press("Home");expect(right).to_have_attribute("aria-valuenow",right.get_attribute("aria-valuemin"))
+        right.press("End");expect(right).to_have_attribute("aria-valuenow",right.get_attribute("aria-valuemax"))
+
+    # Pointer resizing must respect the same bounds as keyboard resizing.
+    if width > 960:
+        def drag(handle, dx=0, dy=0):
+            box=handle.bounding_box()
+            x=box["x"]+box["width"]/2
+            y=box["y"]+box["height"]/2
+            frame.page.mouse.move(x,y)
+            frame.page.mouse.down()
+            frame.page.mouse.move(x+dx,y+dy)
+            frame.page.mouse.up()
+        drag(left,dx=1000)
+        expect(left).to_have_attribute("aria-valuenow","320")
+        drag(left,dx=-1000)
+        expect(left).to_have_attribute("aria-valuenow","180")
+        drag(right,dx=-1000)
+        expect(right).to_have_attribute("aria-valuenow","340")
+        drag(right,dx=1000)
+        expect(right).to_have_attribute("aria-valuenow","200")
+        drag(resize,dy=-1000)
+        expect(resize).to_have_attribute("aria-valuenow","280")
+        drag(resize,dy=1000)
+        expect(resize).to_have_attribute("aria-valuenow","96")
+
+    # Command palette: filtering, empty state, IME guard, execution and focus return.
+    trigger=frame.get_by_role("button", name="搜索页面与命令")
+    trigger.click()
+    command=frame.get_by_role("combobox", name="搜索命令")
+    command.fill("没有此命令")
+    expect(frame.locator(".command-empty")).to_be_visible()
+    command.fill("打开项目文件")
+    command.press("Enter")
+    expect(frame.get_by_role("tab", name="文件")).to_have_attribute("aria-selected","true")
+    expect(trigger).to_be_focused()
+    trigger.press("Control+k")
+    expect(frame.get_by_role("dialog", name="命令面板")).to_be_visible()
+    command=frame.get_by_role("combobox", name="搜索命令")
+    command.fill("新建任务")
+    command.evaluate("e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:229,which:229,isComposing:true,bubbles:true,cancelable:true}))")
+    expect(frame.get_by_role("dialog", name="命令面板")).to_be_visible()
+    expect(frame.locator("#task-dialog")).to_be_hidden()
+    command.press("Enter")
+    expect(frame.locator("#task-dialog")).to_be_visible()
+    frame.locator("#cancel-task").click()
+    expect(frame.locator("#task-dialog")).to_be_hidden()
+    expect(trigger).to_be_focused()
+    trigger.press("Control+k")
+    command=frame.get_by_role("combobox", name="搜索命令")
+    command.fill("打开任务")
+    command.press("Escape")
+    expect(frame.get_by_role("dialog", name="命令面板")).not_to_be_visible()
+    expect(trigger).to_be_focused()
+
+    # Appearance controls affect the whole shell.
+    theme=frame.get_by_role("button", name="切换深色主题")
+    theme.click()
+    expect(frame.locator("body")).to_have_attribute("data-theme","dark")
+    density=frame.get_by_role("button", name="切换紧凑密度")
+    density.click()
+    expect(frame.locator("body")).to_have_attribute("data-density","compact")
+    frame.get_by_role("button", name="切换标准密度").click()
+    expect(frame.locator("body")).to_have_attribute("data-density","comfortable")
+    theme=frame.get_by_role("button", name="切换浅色主题")
+    theme.click()
+    expect(frame.locator("body")).to_have_attribute("data-theme","light")
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -1228,10 +1403,15 @@ CASES = [
     ("editorial-composition-study", "构图标本 · 生成式编辑排版", editorial_composition),
     ("magnetic-view-switcher", "磁吸切换 · 稳定命中区", magnetic_views),
     ("luminous-flow-field", "光流场 · 程序化光影", luminous_field),
+    ("studio-project-workbench", "Studio Workspace · 多面板项目工作台", studio_workspace),
 ]
 
 
 EXPERIMENTS = {"review-before-submit", "batch-selection-table", "contextual-empty-states"}
+CURATED_ASSETS = {"studio-project-workbench"}
+
+def asset_category(slug):
+    return "curated" if slug in CURATED_ASSETS else "experiments" if slug in EXPERIMENTS else "components"
 
 def verify(browser, origin, output):
     context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
@@ -1248,7 +1428,10 @@ def verify(browser, origin, output):
             expect(iframe).to_have_attribute("src", re.compile("/"+slug+"/index[.]html"))
             assert "allow-same-origin" not in (iframe.get_attribute("sandbox") or "")
             frame = iframe.content_frame
-            expect(frame.get_by_role("heading", name=title, exact=True)).to_be_visible()
+            if slug in CURATED_ASSETS:
+                expect(frame.locator("#content h1")).to_have_text("品牌系统 2.0")
+            else:
+                expect(frame.get_by_role("heading", name=title, exact=True)).to_be_visible()
             if output:
                 iframe.screenshot(path=str(output/(slug+".png")))
             exercise(frame)
@@ -1267,8 +1450,9 @@ def verify(browser, origin, output):
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
                 data = page.evaluate("() => navigator.clipboard.readText()")
                 assert "ID："+slug in data
-                assert "参考文件：demos/components/"+slug+"/DESIGN.md" in data
-                assert "参考文件：demos/components/"+slug+"/index.html" in data
+                category = asset_category(slug)
+                assert "参考文件：demos/"+category+"/"+slug+"/DESIGN.md" in data
+                assert "参考文件：demos/"+category+"/"+slug+"/index.html" in data
                 assert data.count("## 参考文件：") == 2, slug
             page.locator("#preview-info").click()
             page.locator("#tab-design-guide").click()
@@ -1307,15 +1491,30 @@ def verify(browser, origin, output):
     try:
         page = context.new_page()
         for slug, title, _ in CASES:
-            category = "experiments" if slug in EXPERIMENTS else "components"
+            category = asset_category(slug)
             page.goto(origin+"demos/"+category+"/"+slug+"/index.html", wait_until="domcontentloaded")
-            expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+            if slug in CURATED_ASSETS:
+                expect(page.locator("#content h1")).to_have_text("品牌系统 2.0")
+            else:
+                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), slug
-            if category == "components":
+            if category in {"components", "curated"}:
                 page.add_script_tag(path=ROOT/"node_modules/axe-core/axe.min.js")
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+                if slug in CURATED_ASSETS:
+                    page.locator("#theme-toggle").click()
+                    page.wait_for_timeout(220)
+                    dark_overview = page.evaluate("() => axe.run()")
+                    dark_violations = [rule["id"] for rule in dark_overview["violations"]]
+                    assert not dark_violations, (slug, "dark overview", dark_violations)
+                    page.get_by_role("tab", name="任务").click()
+                    page.locator("[data-task-select]").first.click()
+                    page.wait_for_timeout(220)
+                    dark_tasks = page.evaluate("() => axe.run()")
+                    task_violations = [rule["id"] for rule in dark_tasks["violations"]]
+                    assert not task_violations, (slug, "dark tasks", task_violations)
             if slug == "luminous-flow-field":
                 page.locator("#show-caption").uncheck()
                 expect(page.locator("#caption")).to_be_hidden()

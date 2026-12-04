@@ -54,6 +54,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅复现视觉结构与交互方式，**没有复制或移植原站源码**；原站为构建后的 React 打包产物，未引用其代码或素材。
 - 目前仅完成元数据、语法与本地 Chromium 实际渲染检查，不将这些结果称为长期视觉验收。
 
+## 6. [Studio Workspace · 多面板项目工作台](../demos/curated/studio-project-workbench/index.html)
+
+- 来源：[Tauri Desktop Kit · DesktopShell.vue](https://github.com/weepwood/Tauri-Desktop-Kit/blob/main/packages/shell/src/DesktopShell.vue) 与 [TitleBar.vue](https://github.com/weepwood/Tauri-Desktop-Kit/blob/main/packages/shell/src/TitleBar.vue)。
+- 文件：demos/curated/studio-project-workbench/index.html，单文件自包含，支持复制给 AI 参考。
+- 当前能力：活动轨道、项目侧栏、主内容、上下文检查器、底部输出面板；概览/任务/文件/动态视图；项目切换、任务筛选与状态更新、文件检查器、新建任务、命令面板、主题/密度、面板拖动与键盘尺寸调节。
+- 优先精调：工作区面板比例、底部面板信息密度、任务/文件检查器上下文一致性、960px/760px 响应式重构和命令面板焦点恢复。
+- 设计依据：[Apple HIG Split Views](https://developer.apple.com/design/human-interface-guidelines/split-views)、[Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars)、[Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) 与 [Fluent 2 Layout](https://fluent2.microsoft.design/layout)。
+- 边界：项目、任务、文件和终端内容均为本地模拟；没有 Tauri IPC、真实文件系统、终端执行、远程 API 或持久化。只独立重实现布局与交互原则，没有复制上游 Vue 组件源码。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
