@@ -1052,6 +1052,63 @@ def editorial_composition(frame):
     assert signature()==initial
 
 
+def magnetic_views(frame):
+    items=frame.locator("#items")
+    expect(items).to_have_attribute("data-view","list")
+    expect(frame.locator("#view-title")).to_have_text("列表视图")
+    first=items.locator(".item").first
+    old=first.bounding_box()
+    frame.get_by_role("button",name="网格",exact=True).click()
+    expect(items).to_have_attribute("data-view","grid")
+    assert first.bounding_box()["width"]<old["width"]
+    expect(frame.get_by_role("button",name="网格",exact=True)).to_have_attribute("aria-pressed","true")
+    frame.get_by_role("button",name="画廊",exact=True).press("Space")
+    expect(items).to_have_attribute("data-view","gallery")
+    assert first.locator(".art").bounding_box()["height"]>90
+    frame.locator("#bounds").check()
+    expect(frame.locator("#dock")).to_have_attribute("data-bounds","true")
+    frame.locator("#motion").uncheck()
+    frame.get_by_role("button",name="列表",exact=True).press("Enter")
+    expect(items).to_have_attribute("data-view","list")
+    frame.locator("#motion").check()
+    frame.locator("#bounds").uncheck()
+
+
+def magnetic_pointer(frame,page):
+    b=frame.get_by_role("button",name="网格",exact=True)
+    b.scroll_into_view_if_needed()
+    frame.locator("#strength").fill("100")
+    r=b.bounding_box()
+    left,top,w,h=[r[k] for k in ("x","y","width","height")]
+    def state():return b.evaluate("e=>({...states.get(e),raf})")
+    def settle():
+        b.evaluate("e=>new Promise((resolve,reject)=>{let n=0;function check(){if(!raf)return resolve();if(++n>180)return reject(Error('animation did not settle'));requestAnimationFrame(check)}check()})")
+    page.mouse.move(left+w-3,top+h-3)
+    b.evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    assert state()["tx"]>0 and state()["ty"]>0
+    assert b.bounding_box()==r
+    assert b.evaluate("e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.right-2,r.top+r.height/2)===e}")
+    page.mouse.move(left+3,top+3)
+    assert state()["tx"]<0 and state()["ty"]<0
+    assert b.bounding_box()==r
+    page.mouse.click(left+3,top+3)
+    expect(frame.locator("#items")).to_have_attribute("data-view","grid")
+    page.mouse.move(left+w/2,top-15)
+    settle()
+    assert state()["x"]==state()["y"]==state()["vx"]==state()["vy"]==state()["raf"]==0,state()
+    # Deterministic instant retarget preserves velocity and position.
+    continuity=b.evaluate("""e=>{reset();const s=states.get(e),now=performance.now();last=now;Object.assign(s,{x:1.2,y:-.6,vx:8,vy:-4,tx:3,ty:2});retarget(e,-3,-2,now);const result={...s};reset();return result}""")
+    assert all(abs(continuity[k]-v)<1e-10 for k,v in {"x":1.2,"y":-.6,"vx":8,"vy":-4,"tx":-3,"ty":-2}.items()),continuity
+    page.mouse.move(left+w-3,top+h-3)
+    b.evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    page.emulate_media(reduced_motion="reduce")
+    b.evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    assert state()["x"]==state()["y"]==state()["raf"]==0
+    page.mouse.move(left+3,top+3)
+    assert state()["tx"]==state()["ty"]==0
+    page.emulate_media(reduced_motion="no-preference")
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -1074,6 +1131,7 @@ CASES = [
     ("linked-activity-timeline", "活动时间轴 · 区间联动", activity_timeline),
     ("canvas-alignment-workbench", "设计画布 · 智能吸附与对齐", canvas_alignment),
     ("editorial-composition-study", "构图标本 · 生成式编辑排版", editorial_composition),
+    ("magnetic-view-switcher", "磁吸切换 · 稳定命中区", magnetic_views),
 ]
 
 
@@ -1137,6 +1195,11 @@ def verify(browser, origin, output):
         frame=page.locator('#preview-stage iframe[data-preview-frame="local"]').content_frame
         expect(frame.locator("#knob")).to_be_visible()
         print("PASS spring physics",spring_physics(frame),flush=True)
+        page.goto(origin+"?asset=magnetic-view-switcher",wait_until="domcontentloaded")
+        frame=page.locator('#preview-stage iframe[data-preview-frame="local"]').content_frame
+        expect(frame.locator("#dock")).to_be_visible()
+        magnetic_pointer(frame,page)
+        print("PASS magnetic pointer continuity and stable target",flush=True)
     finally:
         motion_context.close()
     context = browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True, is_mobile=True, color_scheme="dark", reduced_motion="reduce")
@@ -1152,6 +1215,9 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "magnetic-view-switcher":
+                page.get_by_role("button",name="网格",exact=True).tap()
+                expect(page.locator("#items")).to_have_attribute("data-view","grid")
             if slug == "editorial-composition-study":
                 page.locator("#geometry").tap()
                 expect(page.locator("#poster")).to_have_attribute("data-mode","geometry")

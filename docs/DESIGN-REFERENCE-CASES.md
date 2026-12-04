@@ -115,3 +115,7 @@
 ## 设计语言深化（第13批）
 
 编辑器布局原型保留原工业紧凑默认样式，新增 Apple 启发的独立圆角分区、Fluent 启发的线性导航及现代主义网格三种设计语言，全部支持深浅及系统主题，独立于文件状态。基线实测320px文件导航与入口不可见，改为窄屏水平工具轨道、目录/代码交替与选择后回焦活动标签；桌面/窄屏目录状态分离，跨断点回焦，IME合成不触发查找命令。首轮axe发现标题及导航地标问题已修复；截图复核发现清除按钮断行，已修复并纳入回归。最终npm run check 484/484、类型、Lint、构建及静态产物通过；Chromium/WebKit三尺寸×四风格×两主题48组验证；两浏览器各三尺寸持久化文件状态、主题、IME、跨断点、清除按钮断言通过；两组320px模拟触控和各八种配色axe通过，原编辑器文件/标签/搜索专项双浏览器通过。Chromium三尺寸实际剪贴板含HTML与指南（35015字节），WebKit验证成功提示。完整业务模式21/21、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/design-language/{check-closure.log,browser-closure.log,reference-cases.log}及截图。原556项资产全部保留，仅editor-shell目录项改变。设计语言为原创Web启发实现，非原生控件或官方认证，无真实文件编辑、主题持久化、跨OS字体一致性及完整辅助技术验收；未开展Firefox、性能或正式发布全量回归。无新增依赖，未推送发布。
+
+## 高级微交互（第14批）
+
+[磁吸切换 · 稳定命中区](../demos/components/magnetic-view-switcher/DESIGN.md)：固定原生按钮与非命中装饰层分离，临界阻尼双轴解析状态、目标中断保留速度，真实列表/网格/画廊共享数据及DOM。可调强度、可见命中区及减少动效。最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组真实鼠标、布局、键盘及几何/速度连续性、离开归零、减少动效通过；两组320px模拟触控与axe通过。首轮命中测试选取圆角外坐标误判，改测直边内合法位置，不修改产品命中逻辑，保留失败日志。Chromium三尺寸真实剪贴板含HTML与指南（14709字节），WebKit验证成功提示。完整业务模式22/22、独立动效及320px页面通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/magnetic-view/{check-final.log,browser.log,browser-retry.log,reference-cases.log}及截图。目标幅度5px不等于任意初速严格瞬时幅度上限；非触屏拖拽、非完整屏幕阅读器或真实宿主验收；未进行Firefox、性能与发布全量回归。无新增依赖、不推送发布。
