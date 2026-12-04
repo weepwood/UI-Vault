@@ -95,3 +95,9 @@
 - [活动时间轴 · 区间联动](../demos/components/linked-activity-timeline/DESIGN.md)：固定纵轴的28天堆叠总览、区间预览与提交分离、真实汇总与分类/单日明细共享数据口径。原生日期与预设作为非拖拽替代；明确标记合成数据，不连接用户活动。
 
 本轮验收：公开资产553→554，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组联动与布局通过；独立核对固定模拟记录28天合计8295分钟、默认14天4657分钟、最后7天2376分钟，零活动日期无峰值且分类比例0%，明细日期与范围约束一致。双浏览器桌面真实鼠标反向拖选、预览期间指标保持、模拟pointercancel回退、松开提交及点击零活动单日通过；两次320px模拟触控与axe通过。修复定义列表中非dt/dd说明节点；旧驱动对原生option通用禁用断言误判，改用disabled属性与:disabled双重核验，未放宽产品约束。Chromium三尺寸实际剪贴板含完整HTML和指南（19999字节），WebKit核对成功反馈。完整业务模式19/19、独立320px页面与既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/linked-timeline/{check-closure.log,browser-final.log,reference-cases.log}及截图，保留早期失败记录。固定28天合成记录，不连接真实个人数据；尚未验证实体触屏拖动（触屏走原生选择器）、完整屏幕阅读器、真实宿主数据集成、Firefox、性能或发布全量回归；无新增依赖，未推送发布。
+
+## 画布坐标与智能吸附
+
+- [设计画布 · 智能吸附与对齐](../demos/components/canvas-alignment-workbench/DESIGN.md)：世界/屏幕坐标分离、中心锚定缩放、边缘中心参考线、网格与合法边界、精确坐标及撤销。有限场景，不替代成熟无限画布引擎。
+
+本轮验收：公开资产554→555，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组交互与布局通过；0.5/1/2倍世界/屏幕坐标往返误差低于1e-9，6屏幕px吸附阈值内外候选分别验证；桌面真实指针拖动、模拟pointercancel回退、释放提交、撤销、中心锚定缩放、1px参考线位置与宽度、放大后网格吸附及平移不修改对象坐标通过。原生坐标校验、视口操作保留草稿、越界对齐拒绝、两次320px模拟触控和axe通过。Chromium三尺寸真实剪贴板含HTML与指南（20858字节），WebKit核对成功反馈。完整业务模式20/20、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/canvas-alignment/{check-closure.log,browser-final.log,reference-cases.log}及截图。本例为有限场景，不宣称完整无限画布；无真实多点触屏拖动、对象缩放旋转、多选、复杂历史或真实宿主集成，未完成完整屏幕阅读器、Firefox、性能或发布全量验收。未新增依赖，未推送发布。

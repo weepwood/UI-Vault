@@ -1,0 +1,90 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>设计画布 · 智能吸附与对齐</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f3;--panel:#fff;--ink:#25323d;--muted:#596c7b;--line:#d5dfe6;--soft:#f4f7f9;--stage:#dce4e9;--paper:#f9fbfc;--grid:#a4b6c44d;--accent:#285e9c;--selected:#e3eefb;--guide:#b33b78;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191f26;--panel:#252e37;--ink:#e9eff5;--muted:#b2c0ce;--line:#435360;--soft:#303b46;--stage:#182129;--paper:#273541;--grid:#9aafc233;--accent:#a8ceff;--selected:#354f6d;--guide:#ff9dce}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1080px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{color:var(--muted);font-size:12px;margin-top:5px}button,input,select{font:inherit;color:inherit}button,select,input[type=number]{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px}button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}button:disabled,button[aria-disabled=true]{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.shell{margin-top:20px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}.top{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 248px}.canvas{min-width:0;padding:12px;display:flex;flex-direction:column;gap:10px}.viewbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.zoom{display:flex;align-items:center;gap:5px}.zoom button{min-width:44px;padding:5px}.zoom output{font-size:12px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}.stage{height:390px;min-width:0;position:relative;overflow:hidden;isolation:isolate;background:var(--stage);border-radius:10px;touch-action:pan-y;user-select:none;cursor:default}.stage[data-pan=true]{cursor:grab}.stage[data-drag=true]{cursor:grabbing}.world{position:absolute;left:0;top:0;width:640px;height:420px;transform-origin:0 0;background:var(--paper);background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);background-size:16px 16px;box-shadow:0 4px 20px #0002}.world[data-grid=false]{background-image:none}.object{position:absolute;border-radius:10px;padding:12px;color:#26343d;box-shadow:0 3px 8px #132c3d20;border:1px solid #344f5d35;cursor:move;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.object b{font-size:14px}.object span{font-size:11px}.object .art{height:52px;position:relative;overflow:hidden;border-radius:5px;background:#ffffff38}.art::before,.art::after{content:"";position:absolute;background:currentColor;opacity:.33}.art::before{width:70%;height:130%;left:38%;top:-40%;border-radius:50%;transform:rotate(-20deg)}.art::after{width:35%;aspect-ratio:1;left:14%;top:20%;border-radius:50%}.object[data-id=b] .art::before{border-radius:5px;transform:rotate(24deg)}.object[data-id=c] .art::after{border-radius:4px;transform:rotate(-24deg)}.object[data-selected=true]{outline:2px solid var(--accent);outline-offset:3px}.stage[data-pan=true] .object{cursor:grab}.guides{position:absolute;inset:0;pointer-events:none;z-index:2}.guide{position:absolute;background:var(--guide)}.guide.x{width:1px;top:0;bottom:0}.guide.y{height:1px;left:0;right:0}.stage-note{position:absolute;left:8px;bottom:8px;font-size:10px;background:var(--panel);color:var(--muted);padding:4px 7px;border-radius:5px;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}.inspector{min-width:0;padding:14px;background:var(--soft);border-left:1px solid var(--line);display:grid;align-content:start;gap:12px}.field{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600}.field select,.field input{width:100%;min-width:0}.xy{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xy input{font-variant-numeric:tabular-nums;padding-inline:6px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pair button{font-size:12px;padding:6px}.check{display:flex;align-items:center;gap:6px;min-height:30px;font-size:12px}.check input{accent-color:var(--accent)}.section{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}.status{padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.inspector{border-left:0;border-top:1px solid var(--line)}.stage{height:280px}.top{padding:12px}.actions{width:100%}.actions button{flex:1;padding-inline:6px}.canvas{padding:10px}.check{min-height:44px}}
+</style></head><body><main>
+<header><h1>设计画布 · 智能吸附与对齐</h1><p class="hint">在同一世界坐标系中移动对象、平移视口及缩放。支持精确坐标与参考线。</p></header>
+<section class="shell" aria-label="设计画布工作区"><div class="top"><h2>Composition / 640 × 420</h2><div class="actions"><button id="pan" aria-pressed="false">平移模式</button><button id="undo" disabled>撤销移动</button><button id="reset">恢复示例</button></div></div>
+<div class="layout"><div class="canvas"><div class="viewbar"><h2>对象画布</h2><div class="zoom"><button id="out" aria-label="缩小">−</button><output id="zoom">100%</output><button id="in" aria-label="放大">+</button><button id="fit">适应画布</button></div></div>
+<div id="stage" class="stage" aria-hidden="true"><div id="world" class="world" data-grid="true"><div class="object" data-id="a" style="background:#cddfdc"><div class="art"></div><b>海盐 / 01</b><span>色彩研究</span></div><div class="object" data-id="b" style="background:#edc6b0"><div class="art"></div><b>暖陶 / 02</b><span>构成研究</span></div><div class="object" data-id="c" style="background:#dfd7ed"><div class="art"></div><b>薄雾 / 03</b><span>版式研究</span></div></div><div class="guides"><i id="gx" class="guide x" hidden></i><i id="gy" class="guide y" hidden></i></div><span id="stage-note" class="stage-note">世界坐标 · 16px 网格</span></div>
+<p class="hint">鼠标拖动对象或空白处；平移模式可从对象上拖动视口。触屏与键盘可使用右侧坐标、对齐及视口按钮，不依赖拖拽。Esc 取消手势。</p>
+</div><section class="inspector" aria-labelledby="inspect"><h2 id="inspect">位置与对齐</h2><label class="field" for="selected">当前对象<select id="selected"><option value="a">海盐 / 01</option><option value="b">暖陶 / 02</option><option value="c">薄雾 / 03</option></select></label>
+<div class="xy"><label class="field" for="x">X<input id="x" type="number" step="1" min="0"></label><label class="field" for="y">Y<input id="y" type="number" step="1" min="0"></label></div><button id="apply">应用坐标</button>
+<div class="section"><label class="check"><input id="grid" type="checkbox" checked>16px 网格吸附</label><label class="check"><input id="smart" type="checkbox" checked>对象智能吸附</label><label class="field" for="reference">对齐目标<select id="reference"></select></label><div class="pair"><button id="left">左对齐</button><button id="top">顶对齐</button></div></div>
+<div class="section"><h2>视口平移</h2><div class="pair"><button data-pan="left">向左</button><button data-pan="right">向右</button><button data-pan="up">向上</button><button data-pan="down">向下</button></div></div></section></div><p id="status" class="status" role="status">已选择海盐 / 01。</p></section></main>
+<script>
+const $=id=>document.getElementById(id),stage=$('stage'),world=$('world'),nodes=[...world.querySelectorAll('.object')],W=640,H=420;
+const initial={a:{x:64,y:64,w:208,h:128,name:'海盐 / 01'},b:{x:352,y:96,w:208,h:128,name:'暖陶 / 02'},c:{x:176,y:272,w:240,h:112,name:'薄雾 / 03'}};
+let shapes=clone(initial),selected='a',camera={x:0,y:0,z:1},history=null,drag=null,pan=false;
+function clone(v){return JSON.parse(JSON.stringify(v));}
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),say=s=>$('status').textContent=s;
+function point(e){const r=stage.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+function toWorld(p){return {x:(p.x-camera.x)/camera.z,y:(p.y-camera.y)/camera.z};}
+function toScreen(p){return {x:p.x*camera.z+camera.x,y:p.y*camera.z+camera.y};}
+function fit(fields=false){const z=Math.min(1,(stage.clientWidth-24)/W,(stage.clientHeight-24)/H);camera={z:Math.max(.25,z),x:0,y:0};camera.x=(stage.clientWidth-W*camera.z)/2;camera.y=(stage.clientHeight-H*camera.z)/2;render(fields);}
+function zoom(z){if(clamp(z,.25,2)===camera.z)return;cancel();const p={x:stage.clientWidth/2,y:stage.clientHeight/2},anchor=toWorld(p);camera.z=clamp(z,.25,2);camera.x=p.x-anchor.x*camera.z;camera.y=p.y-anchor.y*camera.z;render(false);}
+function limit(s,p){return {x:clamp(p.x,0,W-s.w),y:clamp(p.y,0,H-s.h)};}
+function snapAxis(id,axis,value){
+ const shape=shapes[id],size=axis==='x'?'w':'h',bound=(axis==='x'?W:H)-shape[size],threshold=6/camera.z;
+ let best=null;
+ if($('smart').checked)for(const [otherId,other] of Object.entries(shapes)){
+  if(otherId===id)continue;
+  for(const offset of [0,shape[size]/2,shape[size]])for(const edge of [other[axis],other[axis]+other[size]/2,other[axis]+other[size]]){
+   const next=edge-offset,d=Math.abs(next-value);
+   if(next>=0&&next<=bound&&d<=threshold&&(!best||d<best.d))best={value:next,d,guide:edge};
+  }
+ }
+ if(best)return best;
+ const next=Math.round(value/16)*16;
+ return {value:$('grid').checked?clamp(next,0,bound):clamp(Math.round(value),0,bound),guide:null};
+}
+function guides(x,y){for(const [id,v,axis] of [['gx',x,'x'],['gy',y,'y']]){const n=$(id);n.hidden=v===null;if(v!==null)n.style[axis==='x'?'left':'top']=(v*camera.z+camera[axis])+'px';}}
+function syncFields(){const s=shapes[selected];$('selected').value=selected;$('x').value=s.x;$('y').value=s.y;$('x').max=W-s.w;$('y').max=H-s.h;$('x').removeAttribute('aria-invalid');$('y').removeAttribute('aria-invalid');const previous=$('reference').value;$('reference').replaceChildren(...Object.entries(shapes).filter(([id])=>id!==selected).map(([id,v])=>new Option(v.name,id)));if(previous!==selected&&shapes[previous])$('reference').value=previous;}
+function render(fields=true){
+ world.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';world.dataset.grid=String($('grid').checked);$('stage-note').textContent=$('grid').checked?'世界坐标 · 16px 网格':'世界坐标 · 网格已关闭';
+ for(const n of nodes){const s=shapes[n.dataset.id];Object.assign(n.style,{left:s.x+'px',top:s.y+'px',width:s.w+'px',height:s.h+'px'});n.dataset.selected=String(n.dataset.id===selected);}
+ stage.dataset.pan=String(pan);$('pan').setAttribute('aria-pressed',String(pan));$('zoom').textContent=Math.round(camera.z*100)+'%';$('out').setAttribute('aria-disabled',String(camera.z<=.25));$('in').setAttribute('aria-disabled',String(camera.z>=2));$('undo').disabled=!history;
+ if(fields)syncFields();
+}
+function finish(cancelled=false){
+ if(!drag)return;const d=drag;drag=null;delete stage.dataset.drag;if(stage.hasPointerCapture(d.id))stage.releasePointerCapture(d.id);guides(null,null);
+ if(cancelled){shapes=d.shapes;camera=d.camera;render();say('已取消手势，位置未改变。');return;}
+ if(d.type==='object'&&d.moved&&JSON.stringify(shapes)!==JSON.stringify(d.shapes)){history=d.shapes;say('已移动 '+shapes[selected].name+'，可撤销。');}
+ render();
+}
+function cancel(){finish(true);}
+stage.addEventListener('pointerdown',e=>{
+ if(drag||!e.isPrimary||e.button!==0||e.pointerType==='touch')return;
+ e.preventDefault();const hit=e.target.closest('.object'),p=point(e),type=!pan&&hit?'object':'pan';
+ if(type==='object')selected=hit.dataset.id;
+ drag={id:e.pointerId,type,p,world:toWorld(p),shapes:clone(shapes),camera:{...camera},moved:false};stage.setPointerCapture(e.pointerId);stage.dataset.drag='true';render();
+});
+function move(e){
+ if(!drag||drag.id!==e.pointerId)return;const d=drag,p=point(e),dx=p.x-d.p.x,dy=p.y-d.p.y;
+ if(!d.moved&&Math.hypot(dx,dy)<4)return;d.moved=true;
+ if(d.type==='pan'){camera={...d.camera,x:d.camera.x+dx,y:d.camera.y+dy};render(false);return;}
+ const a=d.shapes[selected],v=toWorld(p),raw=limit(a,{x:a.x+v.x-d.world.x,y:a.y+v.y-d.world.y});
+ const x=snapAxis(selected,'x',raw.x),y=snapAxis(selected,'y',raw.y);
+ shapes[selected]={...a,x:x.value,y:y.value};render();guides(x.guide,y.guide);
+}
+stage.addEventListener('pointermove',move);
+stage.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){move(e);finish();}});
+for(const t of ['pointercancel','lostpointercapture'])stage.addEventListener(t,e=>{if(drag?.id===e.pointerId)cancel();});
+window.addEventListener('blur',cancel);window.addEventListener('resize',()=>{cancel();fit();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();cancel();}});
+function apply(p){cancel();const s=shapes[selected],next=limit(s,p);if(next.x!==p.x||next.y!==p.y){say('目标位置超出场景边界，未移动。');return;}if(s.x===next.x&&s.y===next.y){say('位置未改变。');return;}history=clone(shapes);shapes[selected]={...s,...next};render();say('已移动 '+s.name+'，可撤销。');}
+$('apply').addEventListener('click',()=>{const s=shapes[selected];for(const key of ['x','y']){const n=$(key),v=n.valueAsNumber;if(!Number.isFinite(v)||!Number.isInteger(v)||v<0||v>Number(n.max)){n.setAttribute('aria-invalid','true');n.focus();say('请输入 '+key.toUpperCase()+' 的有效整数坐标（0–'+n.max+'）。');return;}}apply({x:$('x').valueAsNumber,y:$('y').valueAsNumber});});
+for(const k of ['x','y'])$(k).addEventListener('input',()=>$(k).removeAttribute('aria-invalid'));
+$('selected').addEventListener('change',()=>{const id=$('selected').value;cancel();selected=id;render();say('已选择 '+shapes[id].name+'。');});
+for(const k of ['grid','smart'])$(k).addEventListener('change',()=>{cancel();render(false);});
+$('left').addEventListener('click',()=>apply({x:shapes[$('reference').value].x,y:shapes[selected].y}));
+$('top').addEventListener('click',()=>apply({x:shapes[selected].x,y:shapes[$('reference').value].y}));
+$('pan').addEventListener('click',()=>{cancel();pan=!pan;render(false);});
+$('out').addEventListener('click',()=>zoom(camera.z/1.25));$('in').addEventListener('click',()=>zoom(camera.z*1.25));$('fit').addEventListener('click',()=>{cancel();fit();});
+for(const b of document.querySelectorAll('[data-pan]:not(#stage)'))b.addEventListener('click',()=>{cancel();const d=b.dataset.pan;camera.x+=d==='left'?-48:d==='right'?48:0;camera.y+=d==='up'?-48:d==='down'?48:0;render(false);});
+$('undo').addEventListener('click',()=>{cancel();if(!history)return;shapes=history;history=null;render();$('selected').focus();say('已撤销上次对象移动。');});
+$('reset').addEventListener('click',()=>{cancel();shapes=clone(initial);selected='a';history=null;pan=false;$('grid').checked=$('smart').checked=true;fit(true);say('已恢复示例。');});
+fit(true);
+</script></body></html>

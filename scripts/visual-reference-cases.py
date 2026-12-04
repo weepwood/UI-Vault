@@ -898,6 +898,120 @@ def activity_pointer(frame,page):
     frame.locator("#last14").click()
 
 
+def canvas_alignment(frame):
+    x=frame.locator("#x");y=frame.locator("#y")
+    expect(x).to_have_value("64")
+    expect(y).to_have_value("64")
+    frame.locator("#in").click()
+    expect(x).to_have_value("64")
+    x.fill("123");y.fill("45")
+    frame.locator("#out").click()
+    expect(x).to_have_value("123")
+    frame.locator("#apply").click()
+    expect(frame.locator(".object[data-id=a]")).to_have_css("left","123px")
+    frame.locator("#undo").click()
+    expect(x).to_have_value("64")
+    x.fill("999")
+    frame.locator("#apply").click()
+    expect(x).to_have_attribute("aria-invalid","true")
+    expect(x).to_be_focused()
+    expect(frame.locator(".object[data-id=a]")).to_have_css("left","64px")
+    frame.locator("#selected").select_option("b")
+    expect(x).to_have_value("352")
+    frame.locator("#reference").select_option("a")
+    frame.locator("#left").click()
+    expect(x).to_have_value("64")
+    frame.locator("#top").click()
+    expect(y).to_have_value("64")
+    frame.locator("#undo").click()
+    expect(y).to_have_value("96")
+    frame.locator("#reset").click()
+    # Round trip and screen-space threshold at multiple zoom levels.
+    result=frame.locator("#stage").evaluate("""e=>{
+      const before={...camera},p={x:123.4,y:56.7},results=[];
+      for(const z of [.5,1,2]){
+        camera={x:21,y:-19,z};
+        const q=toWorld(toScreen(p));
+        const inside=snapAxis('a','x',352-5.5/z);
+        const outside=snapAxis('a','x',352-6.5/z);
+        results.push({error:Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y)),inside:inside.guide,outside:outside.guide});
+      }
+      camera=before;render(false);return results;
+    }""")
+    assert all(r["error"]<1e-9 and r["inside"]==352 and r["outside"] is None for r in result),result
+    frame.locator("#selected").select_option("b")
+    x.fill("432")
+    frame.locator("#apply").click()
+    frame.locator("#selected").select_option("c")
+    frame.locator("#reference").select_option("b")
+    frame.locator("#left").click()
+    expect(frame.locator("#status")).to_contain_text("超出场景边界")
+    expect(x).to_have_value("176")
+    frame.locator("#undo").click()
+    frame.locator("#grid").uncheck()
+    frame.locator("#smart").uncheck()
+    expect(frame.locator("#stage-note")).to_have_text("世界坐标 · 网格已关闭")
+    frame.locator("#reset").click()
+
+
+def canvas_pointer(frame,page):
+    stage=frame.locator("#stage")
+    frame.locator("#reset").click()
+    frame.locator("#grid").uncheck()
+    frame.locator("#smart").uncheck()
+    obj=frame.locator(".object[data-id=a]")
+    r=obj.bounding_box();z=stage.evaluate("e=>camera.z")
+    x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+    stage.evaluate("e=>e.addEventListener('pointerdown',v=>e.dataset.testPointer=v.pointerId,{once:true})")
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+32*z,y+24*z,steps=8)
+    expect(frame.locator("#x")).to_have_value("96")
+    expect(frame.locator("#y")).to_have_value("88")
+    stage.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{pointerId:Number(e.dataset.testPointer),bubbles:true}))")
+    page.mouse.up()
+    expect(frame.locator("#x")).to_have_value("64")
+    expect(frame.locator("#undo")).to_be_disabled()
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+32*z,y+24*z,steps=8);page.mouse.up()
+    expect(frame.locator("#x")).to_have_value("96")
+    frame.locator("#undo").click()
+    expect(frame.locator("#x")).to_have_value("64")
+    # Zoom around the viewport center without altering objects.
+    center=stage.evaluate("e=>toWorld({x:e.clientWidth/2,y:e.clientHeight/2})")
+    frame.locator("#in").click()
+    after=stage.evaluate("e=>toWorld({x:e.clientWidth/2,y:e.clientHeight/2})")
+    assert abs(center["x"]-after["x"])<1e-8 and abs(center["y"]-after["y"])<1e-8
+    frame.locator("#fit").click()
+    frame.locator("#smart").check()
+    r=obj.bounding_box();z=stage.evaluate("e=>camera.z")
+    x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+    # Right edge of A snaps to left edge of B at world x=352.
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+80*z-3,y,steps=8)
+    expect(frame.locator("#x")).to_have_value("144")
+    expect(frame.locator("#gx")).to_be_visible()
+    assert frame.locator("#gx").evaluate("e=>Math.abs(e.getBoundingClientRect().width-1)<.1")
+    assert stage.evaluate("e=>Math.abs(document.querySelector('#gx').getBoundingClientRect().left-e.getBoundingClientRect().left-toScreen({x:352,y:0}).x)<1")
+    page.mouse.up()
+    expect(frame.locator("#gx")).to_be_hidden()
+    frame.locator("#undo").click()
+    expect(frame.locator("#x")).to_have_value("64")
+    frame.locator("#smart").uncheck()
+    frame.locator("#grid").check()
+    frame.locator("#in").click()
+    r=obj.bounding_box();z=stage.evaluate("e=>camera.z")
+    x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+21*z,y+21*z,steps=6);page.mouse.up()
+    expect(frame.locator("#x")).to_have_value("80")
+    expect(frame.locator("#y")).to_have_value("80")
+    frame.locator("#undo").click()
+    frame.locator("#fit").click()
+    frame.locator("#pan").click()
+    r=obj.bounding_box();x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+    before=stage.evaluate("e=>camera.x")
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+30,y+15,steps=6);page.mouse.up()
+    assert abs(stage.evaluate("e=>camera.x")-before-30)<1
+    expect(frame.locator("#x")).to_have_value("64")
+    frame.locator("#reset").click()
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -918,6 +1032,7 @@ CASES = [
     ("spring-detent-slider", "弹簧停靠 · 手势驱动", spring_detent),
     ("directional-material-swatch", "方向性材质 · 拉丝与磨砂", directional_material),
     ("linked-activity-timeline", "活动时间轴 · 区间联动", activity_timeline),
+    ("canvas-alignment-workbench", "设计画布 · 智能吸附与对齐", canvas_alignment),
 ]
 
 
@@ -950,6 +1065,8 @@ def verify(browser, origin, output):
                 tree_pointer(frame,page)
             if slug == "linked-activity-timeline":
                 activity_pointer(frame,page)
+            if slug == "canvas-alignment-workbench":
+                canvas_pointer(frame,page)
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
@@ -994,6 +1111,13 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "canvas-alignment-workbench":
+                page.locator("#selected").select_option("b")
+                page.locator("#reference").select_option("a")
+                page.locator("#left").tap()
+                expect(page.locator("#x")).to_have_value("64")
+                page.locator("#undo").tap()
+                expect(page.locator("#x")).to_have_value("352")
             if slug == "linked-activity-timeline":
                 page.locator("#last7").tap()
                 expect(page.locator("#total-note")).to_have_text("2376 分钟 / 7 天")
