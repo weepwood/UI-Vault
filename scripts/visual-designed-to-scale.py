@@ -159,6 +159,57 @@ def editor(page, origin, output):
     expect(page.get_by_role('tabpanel')).to_contain_text('Quiet Workspace')
     print("PASS editor iframe and standalone, file search, source, ARIA and keyboard",flush=True)
 
+def editor_languages(browser,origin):
+    for width in (1440,390,320):
+        with browser.new_context(viewport={"width":width,"height":800},color_scheme="dark") as ctx:
+            page=ctx.new_page()
+            page.goto(origin+"demos/layouts/editor-shell/index.html")
+            page.locator("#find-file").click()
+            page.locator("#query").fill("Card")
+            page.locator("#query").press("Enter")
+            expect(page.locator("#filename")).to_have_text("Card.vue")
+            expect(page.locator("#tab-card")).to_be_focused()
+            for style in ("industrial","apple","fluent","grid"):
+                page.locator("#style").select_option(style)
+                for theme in ("light","dark"):
+                    page.locator("#theme").select_option(theme)
+                    expect(page.locator("html")).to_have_attribute("data-theme",theme)
+                    expect(page.locator("#filename")).to_have_text("Card.vue")
+                    expect(page.locator("#code")).to_be_visible()
+                    no_overflow(page)
+                page.locator("#find-file").click()
+                expect(page.locator("#query")).to_have_value("Card")
+                assert page.locator("#clear").evaluate("e=>getComputedStyle(e).whiteSpace==='nowrap'&&e.scrollWidth<=e.clientWidth+1")
+                page.locator("#query").evaluate("""e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true}))""")
+                expect(page.locator("#query")).to_have_value("Card")
+                if width<660:
+                    expect(page.locator(".main")).to_be_hidden()
+                    page.locator("#query").press("Escape")
+                    expect(page.locator("#query")).to_have_value("")
+                    page.locator("#query").press("Escape")
+                    expect(page.locator("#toggle-files")).to_be_focused()
+                    page.locator("#find-file").click()
+                    page.locator("#query").fill("Card")
+                    page.locator("#query").press("Enter")
+                else:
+                    page.locator("#toggle-files").click()
+                    expect(page.locator("#explorer")).to_be_hidden()
+            page.locator("#theme").select_option("system")
+            page.emulate_media(color_scheme="light")
+            expect(page.locator("html")).to_have_attribute("data-theme","light")
+            # Resize with separate desktop and narrow disclosure state.
+            page.set_viewport_size({"width":900,"height":800})
+            page.locator("#find-file").click()
+            expect(page.locator("#explorer")).to_be_visible()
+            page.set_viewport_size({"width":320,"height":760})
+            expect(page.locator("#explorer")).to_be_hidden()
+            expect(page.locator("#toggle-files")).to_be_focused()
+            page.set_viewport_size({"width":900,"height":800})
+            expect(page.locator("#explorer")).to_be_visible()
+            expect(page.locator("#filename")).to_have_text("Card.vue")
+            print("PASS editor languages",width,flush=True)
+
+
 def atlas(page, origin, output):
     page.goto(origin+"?asset=designed-to-scale-atlas",wait_until="domcontentloaded")
     iframe=page.locator('#preview-stage iframe[data-preview-frame="local"]')
@@ -246,6 +297,7 @@ def main():
                         assert not errors,errors
                     finally:
                         ctx.close()
+                editor_languages(browser,origin)
                 mobile(browser,origin,args.output)
                 print("PASS",args.browser,browser.version,flush=True)
             finally:

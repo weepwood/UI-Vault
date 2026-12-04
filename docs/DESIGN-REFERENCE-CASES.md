@@ -111,3 +111,7 @@
 ## 既有资产深度精修（第12批）
 
 锚点浮层与共享元素卡片两项精修，不新增资产。基线双浏览器复现 Shift+Tab 离开当前文档焦点、外置焦点描边被裁切的样式条件；修复明确键盘出口和内缩描边。密度设置由纯文字状态变为真实三行资源预览，标准/紧凑/舒展实测38/28/48px，未应用草稿及取消不改变行高；Popover开启抑制底层Tooltip，操作控件44px。外部背景点击保留浏览器默认焦点行为，不强制恢复。共享卡片保留同一DOM与FLIP，优化标题、矢量箭头、层叠和动画对象清理。最终npm run check 484/484、类型、Lint、构建与静态产物通过；Chromium/WebKit三尺寸分别验证两资产（12组），真实中断连续性专项双浏览器通过，四次320px模拟触控与axe通过，Chromium实际剪贴板含完整HTML与指南，WebKit验证成功提示。新增断言落入 scripts/visual-regression.py；完整业务模式21/21、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/deep-polish/{before.log,check-final.log,browser-final.log,reference-cases.log}及截图。资产仍556项。未测试真实屏幕阅读器、全部资产、Firefox、性能与发布全量回归；未新增依赖，未推送发布。
+
+## 设计语言深化（第13批）
+
+编辑器布局原型保留原工业紧凑默认样式，新增 Apple 启发的独立圆角分区、Fluent 启发的线性导航及现代主义网格三种设计语言，全部支持深浅及系统主题，独立于文件状态。基线实测320px文件导航与入口不可见，改为窄屏水平工具轨道、目录/代码交替与选择后回焦活动标签；桌面/窄屏目录状态分离，跨断点回焦，IME合成不触发查找命令。首轮axe发现标题及导航地标问题已修复；截图复核发现清除按钮断行，已修复并纳入回归。最终npm run check 484/484、类型、Lint、构建及静态产物通过；Chromium/WebKit三尺寸×四风格×两主题48组验证；两浏览器各三尺寸持久化文件状态、主题、IME、跨断点、清除按钮断言通过；两组320px模拟触控和各八种配色axe通过，原编辑器文件/标签/搜索专项双浏览器通过。Chromium三尺寸实际剪贴板含HTML与指南（35015字节），WebKit验证成功提示。完整业务模式21/21、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/design-language/{check-closure.log,browser-closure.log,reference-cases.log}及截图。原556项资产全部保留，仅editor-shell目录项改变。设计语言为原创Web启发实现，非原生控件或官方认证，无真实文件编辑、主题持久化、跨OS字体一致性及完整辅助技术验收；未开展Firefox、性能或正式发布全量回归。无新增依赖，未推送发布。
