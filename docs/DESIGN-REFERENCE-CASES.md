@@ -107,3 +107,7 @@
 - [构图标本 · 生成式编辑排版](../demos/components/editorial-composition-study/DESIGN.md)：同一主题三种真实版式、有限色盘、比例排版、确定性程序图形及辅助网格；借鉴现代主义网格和编辑排版方法，全部原创，不复制历史作品。
 
 本轮验收：公开资产555→556，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组交互与布局通过；每组3版式×3色盘×2留白端点共18项几何检查，合计108组，另有密度端点、种子改变/恢复的真实SVG断言、辅助网格及模式切换。两次320px模拟触控及axe通过。真实截图复核后调松标题字距，页脚调整2:1，默认中文孤行消除；三色盘纸面文字对比度11.95/11.90/12.62:1（计算值）。Chromium三尺寸实际剪贴板含HTML与指南，WebKit核对成功反馈；最终指南章节名称统一为可复用方法，未改变原测试，完整业务模式21/21、独立320px页面与既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/editorial-composition/{check-closure.log,browser-final.log,reference-cases-final.log}及截图，保留首次指南格式断言失败日志。原创数字版面标本，未完成印刷色彩管理、导出、跨系统字体精确一致性、完整屏幕阅读器及真实宿主集成；未进行Firefox、性能或发布全量回归，无新增依赖，未推送发布。
+
+## 既有资产深度精修（第12批）
+
+锚点浮层与共享元素卡片两项精修，不新增资产。基线双浏览器复现 Shift+Tab 离开当前文档焦点、外置焦点描边被裁切的样式条件；修复明确键盘出口和内缩描边。密度设置由纯文字状态变为真实三行资源预览，标准/紧凑/舒展实测38/28/48px，未应用草稿及取消不改变行高；Popover开启抑制底层Tooltip，操作控件44px。外部背景点击保留浏览器默认焦点行为，不强制恢复。共享卡片保留同一DOM与FLIP，优化标题、矢量箭头、层叠和动画对象清理。最终npm run check 484/484、类型、Lint、构建与静态产物通过；Chromium/WebKit三尺寸分别验证两资产（12组），真实中断连续性专项双浏览器通过，四次320px模拟触控与axe通过，Chromium实际剪贴板含完整HTML与指南，WebKit验证成功提示。新增断言落入 scripts/visual-regression.py；完整业务模式21/21、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/deep-polish/{before.log,check-final.log,browser-final.log,reference-cases.log}及截图。资产仍556项。未测试真实屏幕阅读器、全部资产、Firefox、性能与发布全量回归；未新增依赖，未推送发布。

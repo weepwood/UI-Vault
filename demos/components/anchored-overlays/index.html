@@ -23,7 +23,7 @@ input{accent-color:var(--accent)}.popover footer{display:flex;justify-content:fl
 .tooltip{position:absolute;right:0;bottom:100%;width:max-content;max-width:min(220px,calc(100vw - 72px));padding-bottom:6px;z-index:4;pointer-events:auto}
 .tooltip.opens-down{bottom:auto;top:100%;padding-bottom:0;padding-top:6px}
 .tooltip span{display:block;padding:8px 10px;border-radius:7px;background:var(--ink);color:var(--surface);font-size:12px;overflow-wrap:anywhere}
-.result{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+.sample{margin-top:18px;padding:12px;background:var(--canvas);border:1px solid var(--line);border-radius:10px}.sample-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;color:var(--muted)}.sample-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sample-list li{display:flex;align-items:center;gap:9px;padding:var(--row-pad,10px) 9px;border-radius:6px;background:var(--surface);font-size:12px;min-width:0}.sample-list[data-density="紧凑"]{--row-pad:5px}.sample-list[data-density="舒展"]{--row-pad:15px}.sample-list li svg{width:16px;height:16px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.sample-list li span{flex:1;min-width:0;overflow-wrap:anywhere}.sample-list li small{font-size:10px;color:var(--muted);white-space:nowrap}.result{margin-top:12px;font-size:12px}.popover footer button{min-height:44px}.choices label{min-height:44px}
 @media(max-width:360px){.panel{padding:16px}.row{gap:8px}.row p{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.popover:not([hidden]){animation:none}}
 </style>
@@ -35,7 +35,7 @@ input{accent-color:var(--accent)}.popover footer{display:flex;justify-content:fl
 <section class="panel" aria-label="浮层示例">
 <div class="row"><div><strong>显示密度</strong><p id="density">当前：标准</p></div><button id="open" type="button" aria-expanded="false" aria-controls="popover">调整密度</button></div>
 <div class="row"><div><strong>辅助说明</strong><p>悬停或键盘聚焦查看说明。</p></div><div class="tip-wrap" id="tip-wrap"><button type="button" id="tip" class="tip-trigger" aria-label="关于显示密度" aria-describedby="tooltip">?</button><div id="tooltip" class="tooltip" role="tooltip" hidden><span>密度仅调整列表间距，不影响实际内容。</span></div></div></div>
-<p class="result" id="result" role="status">所有操作均为本地演示。</p>
+<div class="sample"><div class="sample-head"><strong>列表预览</strong><span>3 项资源</span></div><ul class="sample-list" id="sample" data-density="标准" aria-label="密度效果预览"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM15 4v5h4M8 13h8M8 16h6"/></svg><span>设计说明</span><small>文档</small></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m6 16 4-5 4 4 3-3 3 4"/></svg><span>构图参考</span><small>图像</small></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h6l2 2h8v12H4z"/></svg><span>交互样本</span><small>目录</small></li></ul></div><p class="result" id="result" role="status">所有操作均为本地演示。</p>
 </section>
 <div class="popover" id="popover" role="group" aria-labelledby="popover-title" hidden>
 <h2 id="popover-title">显示密度</h2>
@@ -50,7 +50,7 @@ let committed='标准';
 function close(restore=false){if(panel.hidden)return;panel.hidden=true;trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus({preventScroll:true});}
 function open(){
  radios.forEach(r=>r.checked=r.value===committed);
- panel.hidden=false;panel.style.maxHeight='';panel.style.transform='none';
+ dismissed=true;showTip();panel.hidden=false;panel.style.maxHeight='';panel.style.transform='none';
  const r=trigger.getBoundingClientRect(),gap=6,margin=12;
  const below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
  const upward=below<panel.offsetHeight&&above>below;
@@ -63,13 +63,13 @@ function open(){
 }
 trigger.addEventListener('click',()=>panel.hidden?open():close(true));
 $('cancel').addEventListener('click',()=>close(true));
-$('apply').addEventListener('click',()=>{committed=radios.find(r=>r.checked)?.value||committed;$('density').textContent='当前：'+committed;$('result').textContent='已应用：'+committed;close(true);});
+$('apply').addEventListener('click',()=>{committed=radios.find(r=>r.checked)?.value||committed;$('density').textContent='当前：'+committed;$('sample').dataset.density=committed;$('result').textContent='已应用：'+committed;close(true);});
 document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!trigger.contains(e.target))close();});
 document.addEventListener('focusin',e=>{if(!panel.contains(e.target)&&!trigger.contains(e.target))close();});
 panel.addEventListener('keydown',e=>{if(e.key==='Tab'){
  const controls=[radios.find(r=>r.checked),$('cancel'),$('apply')].filter(Boolean);
  const edge=e.shiftKey?controls[0]:controls[controls.length-1];
- if(document.activeElement===edge){close(true);}
+ if(document.activeElement===edge){e.preventDefault();close(true);if(!e.shiftKey)tip.focus({preventScroll:true});}
 }});
 window.addEventListener('resize',()=>close(panel.contains(document.activeElement)));
 document.addEventListener('scroll',e=>{if(!panel.contains(e.target))close(panel.contains(document.activeElement));},{capture:true,passive:true});
@@ -80,7 +80,7 @@ function positionTip(){
  const r=tip.getBoundingClientRect(),above=r.top-8,below=innerHeight-r.bottom-8;
  tooltip.classList.toggle('opens-down',above<tooltip.offsetHeight&&below>above);
 }
-function showTip(){tooltip.hidden=dismissed||!(hover||focused);positionTip();}
+function showTip(){tooltip.hidden=!panel.hidden||dismissed||!(hover||focused);positionTip();}
 window.addEventListener('resize',positionTip);
 document.addEventListener('scroll',positionTip,{capture:true,passive:true});
 wrap.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;hover=true;dismissed=false;showTip();});

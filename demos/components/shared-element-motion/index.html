@@ -10,14 +10,14 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);padding:clamp(16px,5vw,48px)}
 main{max-width:620px;margin:auto}h1{font-size:22px;letter-spacing:-.025em;margin:0 0 5px}p{margin:0;color:var(--muted);font-size:13px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}
-button,select{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px}button{cursor:pointer}button:hover{background:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px}button{cursor:pointer}button:hover{background:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0}
 .stage[data-active]:not([data-active=""]){grid-template-columns:minmax(0,1fr)}
 .card{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden;transform-origin:top left}
-.card[data-active=true]{grid-column:1/-1}
-.card-toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:76px;border:0;border-radius:0;background:transparent}
+.card[data-active=true]{grid-column:1/-1;z-index:1;border-color:var(--accent)}
+.card-toggle:focus-visible{outline-offset:-3px;outline-width:2px;border-radius:10px}.card-toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:76px;border:0;border-radius:0;background:transparent}
 .mark{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:17px;font-weight:650}
-.card-title{flex:1;min-width:0}.card-title strong{display:block;font-size:14px}.card-title small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.arrow{font-size:18px;color:var(--muted);flex:none}
+.card-title{flex:1;min-width:0}.card-title strong{display:block;font-size:15px;letter-spacing:-.015em}.card-title small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.arrow{display:grid;place-items:center;width:20px;height:20px;color:var(--muted);flex:none}.arrow svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .card[data-active=true] .arrow{transform:rotate(90deg)}
 .detail{border-top:1px solid var(--line);padding:14px 16px 18px}
 .detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
@@ -32,8 +32,8 @@ button,select{font:inherit;min-height:36px;border:1px solid var(--line);border-r
 <p>同一个卡片从列表进入详情，再回到列表。可以在动画中再次点击。</p>
 <div class="toolbar"><button id="reset" type="button">全部收起</button><label>时长 <select id="duration"><option value="260">260ms</option><option value="500">500ms</option><option value="0">即时</option></select></label></div>
 <div class="stage" id="stage" data-active="">
-<article class="card" data-id="design"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-design"><span class="mark" aria-hidden="true">D</span><span class="card-title"><strong>设计研究</strong><small>布局、颜色与交互</small></span><span class="arrow" aria-hidden="true">›</span></button><div class="detail" id="detail-design" hidden><p>在同一个卡片内展开详情，不另建一份重复标题或图标。</p><dl><div><dt>状态</dt><dd>待复核</dd></div><div><dt>重点</dt><dd>视觉层级</dd></div></dl></div></article>
-<article class="card" data-id="motion"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-motion"><span class="mark" aria-hidden="true">M</span><span class="card-title"><strong>交互动效</strong><small>连续性与反馈</small></span><span class="arrow" aria-hidden="true">›</span></button><div class="detail" id="detail-motion" hidden><p>中途切换目标时从正在显示的位置开始，而不是从旧终点重新播放。</p><dl><div><dt>状态</dt><dd>可预览</dd></div><div><dt>重点</dt><dd>中断与反向</dd></div></dl></div></article>
+<article class="card" data-id="design"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-design"><span class="mark" aria-hidden="true">D</span><span class="card-title"><strong>设计研究</strong><small>布局、颜色与交互</small></span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></button><div class="detail" id="detail-design" hidden><p>在同一个卡片内展开详情，不另建一份重复标题或图标。</p><dl><div><dt>状态</dt><dd>待复核</dd></div><div><dt>重点</dt><dd>视觉层级</dd></div></dl></div></article>
+<article class="card" data-id="motion"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-motion"><span class="mark" aria-hidden="true">M</span><span class="card-title"><strong>交互动效</strong><small>连续性与反馈</small></span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></button><div class="detail" id="detail-motion" hidden><p>中途切换目标时从正在显示的位置开始，而不是从旧终点重新播放。</p><dl><div><dt>状态</dt><dd>可预览</dd></div><div><dt>重点</dt><dd>中断与反向</dd></div></dl></div></article>
 </div>
 <p class="note" id="status" role="status">当前：列表</p>
 </main>
@@ -63,7 +63,7 @@ function change(next){
   const x=a.left-b.left,y=a.top-b.top,sx=a.width/b.width,sy=a.height/b.height;
   if(Math.abs(x)+Math.abs(y)<.25&&Math.abs(sx-1)+Math.abs(sy-1)<.005)continue;
   const animation=card.animate([{transform:'translate('+x+'px,'+y+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.75,.25,1)'});
-  running.set(card,animation);animation.onfinish=()=>{if(running.get(card)===animation)running.delete(card);};
+  running.set(card,animation);animation.onfinish=()=>{if(running.get(card)===animation){running.delete(card);animation.cancel();}};
  }
 }
 for(const card of cards)card.querySelector('.card-toggle').addEventListener('click',()=>change(active===card.dataset.id?'':card.dataset.id));

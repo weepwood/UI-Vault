@@ -1076,7 +1076,16 @@ def verify_anchored_overlays(browser,origin,*,read_clipboard=True):
             page.keyboard.press('Escape');expect(tooltip).to_be_hidden()
             tip.focus();f.locator('h1').click();tip.focus();expect(tooltip).to_be_visible()
             page.screenshot(path=f'{out}/tooltip-{w}-{t}-{browser.browser_type.name}.png')
-            trigger.click();expect(panel).to_be_visible();page.keyboard.press('Tab');page.keyboard.press('Tab');page.keyboard.press('Tab');expect(panel).to_be_hidden()
+            trigger.click();expect(panel).to_be_visible();page.keyboard.press('Shift+Tab');expect(panel).to_be_hidden();expect(trigger).to_be_focused()
+            trigger.click();expect(panel).to_be_visible();page.keyboard.press('Tab');page.keyboard.press('Tab');page.keyboard.press('Tab');expect(panel).to_be_hidden();expect(tip).to_be_focused()
+            sample=f.locator('#sample li').first
+            compact=sample.bounding_box()['height']
+            trigger.click();f.get_by_role('radio',name='舒展').check()
+            assert sample.bounding_box()['height']==compact
+            f.locator('#cancel').click()
+            assert sample.bounding_box()['height']==compact
+            trigger.click();f.get_by_role('radio',name='舒展').check();f.locator('#apply').click()
+            assert abs(sample.bounding_box()['height']-compact-20)<.1
             assert f.locator('html').evaluate('e=>e.scrollWidth<=innerWidth+1')
             page.bring_to_front();page.locator('#preview-ai-copy').focus()
             if read_clipboard:page.evaluate("()=>navigator.clipboard.writeText('')")
@@ -3071,6 +3080,10 @@ def verify_shared_element_continuity(browser, origin):
             page.goto(origin+"?asset=shared-element-motion",wait_until="domcontentloaded")
             frame=page.frame_locator("#preview-stage iframe")
             expect(frame.locator("[data-id=design]")).to_be_visible()
+            toggle=frame.locator("[data-id=design] button")
+            toggle.focus()
+            expect(toggle).to_be_focused()
+            assert toggle.evaluate("e=>parseFloat(getComputedStyle(e).outlineOffset)<0")
             result=frame.locator("#stage").evaluate("""stage=>{
               const card=stage.querySelector('[data-id=design]'),button=card.querySelector('button');
               document.querySelector('#duration').value='500';
