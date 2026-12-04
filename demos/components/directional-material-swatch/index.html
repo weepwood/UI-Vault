@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>方向性材质 · 拉丝与磨砂</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f2;--surface:#fff;--ink:#28323a;--muted:#596975;--line:#d8e0e5;--soft:#f4f6f7;--accent:#426d7b;--selected:#e3eef0;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181f25;--surface:#252e36;--ink:#e9eff3;--muted:#b4c1cb;--line:#45525e;--soft:#303b44;--accent:#a4d4df;--selected:#354d55}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,input:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.workbench{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.presets{display:flex;gap:6px;flex-wrap:wrap}.presets button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 252px}.preview{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}.scene{flex:1;min-height:310px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:24px 18px;background:radial-gradient(ellipse at 35% 12%,#52626d,#202931 65%,#192229);border-radius:12px;overflow:hidden}.plate{position:relative;width:min(100%,470px);aspect-ratio:480/256;isolation:isolate;border-radius:20px;background:var(--fallback,#aab6bd);border:1px solid #ffffff64;box-shadow:0 3px 1px #0b141a8c,0 12px 28px #0007,0 30px 60px #0004;overflow:hidden}.plate canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.plate::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 1px 2px #ffffffb0,inset 0 -2px 3px #17232c65,inset 1px 0 1px #ffffff40; border:1px solid #ffffff40}.plate[data-edge=off]::after{display:none}.plate[data-edge=off]{box-shadow:none;border-color:transparent}.bolt{position:absolute;width:7px;height:7px;border-radius:50%;background:linear-gradient(145deg,#fff8,#24313a80);border:1px solid #27323c50;box-shadow:0 1px 1px #fff6}.bolt:nth-of-type(1){left:10px;top:10px}.bolt:nth-of-type(2){right:10px;top:10px}.bolt:nth-of-type(3){left:10px;bottom:10px}.bolt:nth-of-type(4){right:10px;bottom:10px}.scene-caption{display:flex;justify-content:space-between;gap:10px;width:min(100%,470px);color:#e0eaf0;font-size:11px;letter-spacing:.06em;flex-wrap:wrap}.scene-caption strong{font-weight:600;font-size:12px}.description{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.description span{font-size:12px;color:var(--muted)}.description button{font-size:12px}.controls{background:var(--soft);border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:12px;min-width:0}.field{display:grid;gap:5px}.field>div{display:flex;justify-content:space-between;align-items:center;gap:6px}.field label{font-size:12px;font-weight:600}.field output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.field input{width:100%;min-width:0;margin:0;height:28px;accent-color:var(--accent)}.separator{border-top:1px solid var(--line);margin:2px 0}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}.reset{font-size:12px}
+@media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.scene{min-height:235px;padding:18px 12px}.plate{border-radius:13px}.top{padding:12px}.presets{width:100%}.presets button{flex:1;padding-inline:6px}.scene-caption{letter-spacing:0}}
+</style></head><body><main>
+<header><h1>方向性材质 · 拉丝与磨砂</h1><p class="hint">同一块样片，观察纹理、粗糙度与方向性高光的关系。</p></header>
+<section class="workbench" aria-label="方向性材质实验"><div class="top"><div><h2>Surface / 材质样片</h2><p id="renderer" class="hint">正在生成表面…</p></div><div class="presets" role="group" aria-label="材质预设"><button id="aluminum" aria-pressed="true">拉丝铝</button><button id="ceramic" aria-pressed="false">磨砂陶瓷</button><button id="titanium" aria-pressed="false">缎面钛</button></div></div>
+<div class="layout"><div class="preview"><div class="scene"><div class="plate" id="plate" data-edge="on" role="img" aria-label="拉丝铝材质样片"><canvas id="surface" width="480" height="256" aria-hidden="true"></canvas><i class="bolt" aria-hidden="true"></i><i class="bolt" aria-hidden="true"></i><i class="bolt" aria-hidden="true"></i><i class="bolt" aria-hidden="true"></i></div><div class="scene-caption"><strong id="sample-name">01 / 拉丝铝</strong><span id="sample-state">方向性高光</span></div></div><div class="description"><span>原创程序纹理 · 固定样片坐标</span><button id="edge" aria-pressed="true">边缘光与阴影</button></div><p class="hint">材质为二维视觉近似，预设不代表真实材料的测量参数。</p></div>
+<section class="controls" aria-labelledby="parameters"><h2 id="parameters">材质参数</h2>
+<div class="field"><div><label for="rough">粗糙度</label><output id="rough-value" for="rough">32%</output></div><input id="rough" type="range" min="0" max="100" value="32"></div>
+<div class="field"><div><label for="aniso">方向性</label><output id="aniso-value" for="aniso">78%</output></div><input id="aniso" type="range" min="0" max="100" value="78"></div>
+<div class="field"><div><label for="angle">纹理角度</label><output id="angle-value" for="angle">0°</output></div><input id="angle" type="range" min="0" max="180" step="5" value="0"></div>
+<div class="field"><div><label for="grain">纹理强度</label><output id="grain-value" for="grain">38%</output></div><input id="grain" type="range" min="0" max="100" value="38"></div>
+<div class="separator"></div><div class="field"><div><label for="light-x">光源横向位置</label><output id="light-x-value" for="light-x">32%</output></div><input id="light-x" type="range" min="0" max="100" value="32"></div>
+<div class="field"><div><label for="light-y">光源纵向位置</label><output id="light-y-value" for="light-y">35%</output></div><input id="light-y" type="range" min="0" max="100" value="35"></div>
+<button class="reset" id="reset">恢复当前材质</button></section></div><p class="status" id="status" role="status">选择预设或调整参数；边缘光与材质像素分别渲染。</p></section>
+</main><script>
+const $=id=>document.getElementById(id),canvas=$('surface'),plate=$('plate');
+const presets={aluminum:{name:'拉丝铝',n:'01',base:[132,145,155],spec:[108,113,115],rough:32,aniso:78,angle:0,grain:38,'light-x':32,'light-y':35},ceramic:{name:'磨砂陶瓷',n:'02',base:[175,163,145],spec:[64,59,52],rough:82,aniso:0,angle:0,grain:30,'light-x':32,'light-y':35},titanium:{name:'缎面钛',n:'03',base:[106,108,121],spec:[116,110,104],rough:46,aniso:48,angle:35,grain:24,'light-x':32,'light-y':35}};
+const keys=['rough','aniso','angle','grain','light-x','light-y'];
+let preset='aluminum',context=null,failed=false,scheduled=false;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+function hash(x,y){let n=Math.imul(x,374761393)^Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
+function noise(x,y){
+ const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,u=a*a*(3-2*a),v=b*b*(3-2*b);
+ return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;
+}
+function params(){return Object.fromEntries(keys.map(k=>[k,Number($(k).value)]));}
+function model(p){const t=p.angle*Math.PI/180,r=p.rough/100,a=p.aniso/100;return {c:Math.cos(t),s:Math.sin(t),r,a,major:(.085+.27*r)*(1+2.6*a),minor:(.085+.27*r)/(1+.7*a),amp:1-.62*r,x:p['light-x']/100,y:p['light-y']/100,grain:p.grain/100};}
+function highlight(x,y,m){
+ // Aspect-correct coordinates, rotated ellipse in the tangent plane; no BRDF claim.
+ const dx=(x-m.x)*480/256,dy=y-m.y,u=dx*m.c+dy*m.s,v=-dx*m.s+dy*m.c;
+ return m.amp*Math.exp(-.5*((u/m.major)**2+(v/m.minor)**2));
+}
+function pixel(x,y,m,p){
+ const u=x*m.c+y*m.s,v=-x*m.s+y*m.c;
+ const brush=(noise(u*.018,v*.86)-.5)*2,matte=(noise(x*.65,y*.65)-.5)*2;
+ const grain=((1-m.a)*matte+m.a*brush)*m.grain*24;
+ const h=highlight(x/480,y/256,m),shade=(.5-y/256)*19+Math.sin(x/480*Math.PI)*6;
+ return p.base.map((c,k)=>clamp(c+shade+grain+p.spec[k]*h,0,255));
+}
+function sync(){
+ const p=params(),m=presets[preset];
+ for(const k of keys)$(k+'-value').textContent=p[k]+(k==='angle'?'°':'%');
+ for(const k of Object.keys(presets))$(k).setAttribute('aria-pressed',String(k===preset));
+ plate.style.setProperty('--fallback','rgb('+m.base.join(',')+')');
+ plate.setAttribute('aria-label',m.name+'材质样片'+(failed?'，实色降级':''));
+ $('sample-name').textContent=m.n+' / '+m.name;
+ $('sample-state').textContent=failed?'实色降级':p.aniso===0?'各向同性高光':'方向性高光';
+ $('renderer').textContent=failed?'Canvas 不可用 · 实色降级':'Canvas 2D · 确定性程序纹理';
+ for(const k of keys)$(k).disabled=failed;
+}
+function fallback(){failed=true;canvas.hidden=true;sync();$('status').textContent='材质渲染不可用，保留实色样片与预设切换。';if(document.activeElement?.disabled)$(preset).focus();}
+function render(){
+ scheduled=false;sync();if(failed)return;
+ try{
+  if(!context)context=canvas.getContext('2d');if(!context)throw Error('Canvas unavailable');
+  const p=presets[preset],m=model(params()),out=context.createImageData(480,256);
+  for(let y=0;y<256;y++)for(let x=0;x<480;x++){const c=pixel(x,y,m,p),i=(y*480+x)*4;out.data[i]=c[0];out.data[i+1]=c[1];out.data[i+2]=c[2];out.data[i+3]=255;}
+  context.putImageData(out,0,0);
+ }catch(e){fallback();}
+}
+function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(render);}}
+function choose(k){preset=k;for(const key of keys)$(key).value=presets[k][key];sync();schedule();$('status').textContent=failed?'已选择'+presets[k].name+'实色降级。':'已应用'+presets[k].name+'预设。';}
+for(const k of Object.keys(presets))$(k).addEventListener('click',()=>choose(k));
+for(const k of keys)$(k).addEventListener('input',()=>{sync();schedule();});
+$('reset').addEventListener('click',()=>choose(preset));
+$('edge').addEventListener('click',()=>{const on=plate.dataset.edge!=='on';plate.dataset.edge=on?'on':'off';$('edge').setAttribute('aria-pressed',String(on));});
+canvas.addEventListener('contextlost',fallback);sync();schedule();
+</script></body></html>

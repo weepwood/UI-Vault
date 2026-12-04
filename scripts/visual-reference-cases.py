@@ -783,6 +783,61 @@ def spring_physics(frame):
     return result
 
 
+def directional_material(frame):
+    canvas=frame.locator("#surface")
+    expect(frame.locator("#renderer")).to_contain_text("Canvas 2D")
+    def settle():
+        canvas.evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    def signature():
+        settle()
+        return canvas.evaluate("""e=>{
+          const d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;
+          let h=2166136261;for(const v of d)h=Math.imul(h^v,16777619);
+          return h>>>0;
+        }""")
+    def readpoints():
+        settle()
+        return canvas.evaluate("""e=>[[240,128],[290,128],[240,178]].map(([x,y])=>e.getContext('2d').getImageData(x,y,1,1).data[0])""")
+    initial=signature()
+    frame.locator("#edge").click()
+    expect(frame.locator("#plate")).to_have_attribute("data-edge","off")
+    assert signature()==initial
+    frame.locator("#edge").click()
+    for k,v in [("grain","0"),("light-x","50"),("light-y","50"),("rough","32"),("aniso","90"),("angle","0")]:
+        frame.locator("#"+k).fill(v)
+    horizontal=readpoints()
+    frame.locator("#angle").fill("90")
+    vertical=readpoints()
+    assert horizontal[1]>vertical[1]+10 and vertical[2]>horizontal[2]+10,(horizontal,vertical)
+    frame.locator("#aniso").fill("0")
+    iso=signature()
+    frame.locator("#angle").fill("0")
+    assert signature()==iso
+    low=readpoints()
+    frame.locator("#rough").fill("100")
+    high=readpoints()
+    assert low[0]>high[0]+20,(low,high)
+    current=signature()
+    frame.locator("#light-x").fill("80")
+    assert signature()!=current
+    current=signature()
+    frame.locator("#grain").fill("100")
+    assert signature()!=current
+    frame.locator("#reset").click()
+    assert signature()==initial
+    frame.locator("#ceramic").click()
+    expect(frame.locator("#aniso")).to_have_value("0")
+    expect(frame.locator("#rough")).to_have_value("82")
+    ceramic=signature()
+    assert ceramic!=initial
+    frame.locator("#titanium").click()
+    expect(frame.locator("#angle")).to_have_value("35")
+    assert signature() not in [initial,ceramic]
+    frame.locator("#aluminum").click()
+    assert signature()==initial
+    return {"horizontal":horizontal,"vertical":vertical,"rough_low":low,"rough_high":high}
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -801,6 +856,7 @@ CASES = [
     ("refractive-glass-panel", "玻璃浮层 · 背景折射", glass_material),
     ("editor-selection-motion", "编辑器选区 · 连续形变", editor_selection),
     ("spring-detent-slider", "弹簧停靠 · 手势驱动", spring_detent),
+    ("directional-material-swatch", "方向性材质 · 拉丝与磨砂", directional_material),
 ]
 
 
@@ -875,6 +931,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "directional-material-swatch":
+                page.locator("#ceramic").tap()
+                expect(page.locator("#rough")).to_have_value("82")
+                page.locator("#edge").tap()
+                expect(page.locator("#plate")).to_have_attribute("data-edge","off")
             if slug == "spring-detent-slider":
                 page.get_by_role("button",name="展开",exact=True).tap()
                 expect(page.locator("#position")).to_have_text("2.00")
