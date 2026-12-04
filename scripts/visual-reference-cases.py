@@ -732,6 +732,57 @@ def selection_continuity(frame):
     return result
 
 
+def spring_detent(frame):
+    knob=frame.get_by_role("slider",name="停靠位置")
+    expect(knob).to_have_attribute("aria-valuenow","1")
+    knob.press("End")
+    expect(knob).to_have_attribute("aria-valuetext","展开")
+    expect(frame.locator("#position")).to_have_text("2.00")
+    knob.press("ArrowLeft")
+    expect(frame.locator("#position")).to_have_text("1.00")
+    knob.press("Home")
+    expect(frame.locator("#position")).to_have_text("0.00")
+    frame.locator("#damping").select_option("0.68")
+    frame.get_by_role("button",name="展开",exact=True).click()
+    expect(frame.locator("#phase")).to_have_text("静止")
+    expect(frame.locator("#position")).to_have_text("2.00")
+    frame.locator("#reset").click()
+    expect(frame.locator("#damping")).to_have_value("1")
+    expect(frame.locator("#position")).to_have_text("1.00")
+
+
+def spring_physics(frame):
+    result=frame.locator("#knob").evaluate("""e=>{
+      const errors=[],overshoot=[];
+      for(const z of [1,.68]){
+        const initial={x:0,v:1.7,target:2},a=step(initial,.24,z),b=step(step(initial,.11,z),.13,z);
+        errors.push(Math.abs(a.x-b.x),Math.abs(a.v-b.v));
+        const values=Array.from({length:200},(_,i)=>step({x:0,v:0,target:2},i/200,z).x);
+        overshoot.push(Math.max(...values));
+      }
+      const fixed=performance.now();
+      stop();state={x:.7,v:2.4,target:2};phase='spring';last=fixed;
+      retarget(0,fixed);const reversed={...state};
+      retarget(2,fixed);const restored={...state};
+      settle();
+      // Deterministically exercise timestamp quantization independently of hardware.
+      state={x:1,v:0,target:1};phase='drag';
+      drag={id:7,target:1,startX:100,startPos:1,lastX:100,lastTime:10,lastMove:10,moved:false,width:200};
+      move({pointerId:7,clientX:120,timeStamp:10});
+      move({pointerId:7,clientX:140,timeStamp:10});
+      const equalTime={x:state.x,v:state.v,lastX:drag.lastX};
+      drag=null;settle();
+      return {errors,overshoot,reversed,restored,equalTime};
+
+    }""")
+    assert max(result["errors"])<1e-10,result
+    assert result["overshoot"][0]<=2 and result["overshoot"][1]>2.05,result
+    for key,target in [("reversed",0),("restored",2)]:
+        assert result[key]=={"x":.7,"v":2.4,"target":target},result
+    assert result["equalTime"]=={"x":1.4,"v":0,"lastX":140},result
+    return result
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -749,6 +800,7 @@ CASES = [
     ("hierarchy-resource-tree", "资源树 · 层级拖拽", resource_tree),
     ("refractive-glass-panel", "玻璃浮层 · 背景折射", glass_material),
     ("editor-selection-motion", "编辑器选区 · 连续形变", editor_selection),
+    ("spring-detent-slider", "弹簧停靠 · 手势驱动", spring_detent),
 ]
 
 
@@ -804,6 +856,10 @@ def verify(browser, origin, output):
         expect(frame.locator("#outline")).to_be_visible()
         frame.locator("#outline").evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         print("PASS selection continuity", selection_continuity(frame), flush=True)
+        page.goto(origin+"?asset=spring-detent-slider",wait_until="domcontentloaded")
+        frame=page.locator('#preview-stage iframe[data-preview-frame="local"]').content_frame
+        expect(frame.locator("#knob")).to_be_visible()
+        print("PASS spring physics",spring_physics(frame),flush=True)
     finally:
         motion_context.close()
     context = browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True, is_mobile=True, color_scheme="dark", reduced_motion="reduce")
@@ -819,6 +875,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "spring-detent-slider":
+                page.get_by_role("button",name="展开",exact=True).tap()
+                expect(page.locator("#position")).to_have_text("2.00")
+                page.locator("#reset").tap()
+                expect(page.locator("#position")).to_have_text("1.00")
             if slug == "editor-selection-motion":
                 page.locator("#multi").tap()
                 page.locator('.object[data-id="b"]').tap()

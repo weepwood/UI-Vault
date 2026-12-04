@@ -77,3 +77,9 @@
 - [编辑器选区 · 连续形变](../demos/components/editor-selection-motion/DESIGN.md)：单一共享几何边框、真实多选包围盒、布局切换及动画中断重定向，不缩放对象文字。通过 WAAPI 中途暂停并测量前后矩形验证几何连续性；不是严格速度继承、自由框选或完整画布编辑器。
 
 本轮验收：公开资产 550→551，最终 npm run check 484/484、类型、Lint、构建及静态产物通过。Chromium/WebKit × 1440/390/320 六组交互及几何测试；每组五次受控 WAAPI 中断重定向，30 次起始矩形最大误差均为 0 CSS px，始终只有一个当前动画，旧动画取消、结束后零残留；减少动效、跨尺寸收敛、双浏览器320px模拟触控及 axe 通过。单列布局原切换无可见变化，已调整为首尾强调高度交换并增加真实几何断言。Chromium 三尺寸系统剪贴板含 HTML 与指南（19183 字节）；WebKit 390px 首次最终测试系统剪贴板权限拒绝，应用明确反馈失败；独立重试三尺寸均成功反馈，未直接读回 WebKit 剪贴板。完整业务模式 16/16、独立真实动效回归及320px深色页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/editor-selection-motion/{check-final.log,browser-final.log,webkit-retry.log,reference-cases.log} 与截图。本例仅同一未变换容器的装饰边框几何连续性，不等于严格速度继承或跨路由共享元素，不包含对象拖动、自由框选、完整屏幕阅读器验收；未开展 Firefox、性能或发布全量回归，未推送发布。
+
+## 弹簧与手势停靠
+
+- [弹簧停靠 · 手势驱动](../demos/components/spring-detent-slider/DESIGN.md)：临界/欠阻尼解析步进、连续目标重定向、抓握接管、释放预测和停顿清零。理论阶跃响应与实时运动数据独立显示；不是实际手势历史曲线或完整物理引擎。
+
+本轮验收：公开资产551→552；最终 npm run check 484/484、类型、Lint、构建及静态产物通过。Chromium/WebKit × 1440/390/320 六组手势与解析模型测试、两个浏览器的320px模拟触控按钮与 axe 通过。受控同一时刻反向重定向保留 x=0.7、v=2.4；分段/一次解析步进最大数值误差 1.56e-15；零初速两段行程欠阻尼采样峰值 2.10849。真实鼠标取消、停顿后释放及减少动效通过。WebKit 实际事件出现共享时间戳，原实现丢失末端位置导致停顿后误判；改为总是更新坐标、仅正时间差估算速度、释放前清理陈旧速度，并加入确定性同时间戳回归。修复后全组通过。Chromium 三尺寸实际剪贴板含完整 HTML 和指南（16943字节）；WebKit 验证成功反馈。完整业务模式17/17、真实动效解析专项及320px独立页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/spring-detent/{check-time-fix.log,browser-time-fix.log,reference-cases-final.log}及截图，保留之前失败日志。本例未验证真实触屏拖动、屏幕阅读器、任意初速下的视觉边界、实际业务集成、Firefox、性能及发布全量回归；无新增依赖，不推送发布。
