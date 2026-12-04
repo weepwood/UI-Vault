@@ -101,3 +101,9 @@
 - [设计画布 · 智能吸附与对齐](../demos/components/canvas-alignment-workbench/DESIGN.md)：世界/屏幕坐标分离、中心锚定缩放、边缘中心参考线、网格与合法边界、精确坐标及撤销。有限场景，不替代成熟无限画布引擎。
 
 本轮验收：公开资产554→555，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组交互与布局通过；0.5/1/2倍世界/屏幕坐标往返误差低于1e-9，6屏幕px吸附阈值内外候选分别验证；桌面真实指针拖动、模拟pointercancel回退、释放提交、撤销、中心锚定缩放、1px参考线位置与宽度、放大后网格吸附及平移不修改对象坐标通过。原生坐标校验、视口操作保留草稿、越界对齐拒绝、两次320px模拟触控和axe通过。Chromium三尺寸真实剪贴板含HTML与指南（20858字节），WebKit核对成功反馈。完整业务模式20/20、独立320px页面及既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/canvas-alignment/{check-closure.log,browser-final.log,reference-cases.log}及截图。本例为有限场景，不宣称完整无限画布；无真实多点触屏拖动、对象缩放旋转、多选、复杂历史或真实宿主集成，未完成完整屏幕阅读器、Firefox、性能或发布全量验收。未新增依赖，未推送发布。
+
+## 构图、色彩与编辑排版
+
+- [构图标本 · 生成式编辑排版](../demos/components/editorial-composition-study/DESIGN.md)：同一主题三种真实版式、有限色盘、比例排版、确定性程序图形及辅助网格；借鉴现代主义网格和编辑排版方法，全部原创，不复制历史作品。
+
+本轮验收：公开资产555→556，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组交互与布局通过；每组3版式×3色盘×2留白端点共18项几何检查，合计108组，另有密度端点、种子改变/恢复的真实SVG断言、辅助网格及模式切换。两次320px模拟触控及axe通过。真实截图复核后调松标题字距，页脚调整2:1，默认中文孤行消除；三色盘纸面文字对比度11.95/11.90/12.62:1（计算值）。Chromium三尺寸实际剪贴板含HTML与指南，WebKit核对成功反馈；最终指南章节名称统一为可复用方法，未改变原测试，完整业务模式21/21、独立320px页面与既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/editorial-composition/{check-closure.log,browser-final.log,reference-cases-final.log}及截图，保留首次指南格式断言失败日志。原创数字版面标本，未完成印刷色彩管理、导出、跨系统字体精确一致性、完整屏幕阅读器及真实宿主集成；未进行Firefox、性能或发布全量回归，无新增依赖，未推送发布。

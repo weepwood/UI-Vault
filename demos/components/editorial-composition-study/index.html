@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>构图标本 · 生成式编辑排版</title>
+<style>
+:root{color-scheme:light;--bg:#eef0f1;--surface:#fff;--ink:#242c33;--muted:#596671;--line:#d7dee3;--soft:#f4f6f7;--accent:#395f7d;--selected:#e3edf5;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1a2027;--surface:#252d35;--ink:#edf1f5;--muted:#b4c0cb;--line:#44515e;--soft:#303b45;--accent:#afcfea;--selected:#364c5f}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,28px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:5px}button,input,select{font:inherit;color:inherit}button,select{border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:44px;padding:8px 10px}button{cursor:pointer}button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell{margin-top:20px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.modes{display:flex;gap:6px;flex-wrap:wrap}.modes button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 240px}.display{padding:18px;min-width:0;background:var(--soft);display:flex;flex-direction:column;align-items:center;gap:10px}.poster{width:min(100%,480px);aspect-ratio:4/5;container-type:inline-size;position:relative;isolation:isolate;box-shadow:0 1px 2px #141e2820,0 10px 30px #141e2818;background:var(--paper);color:var(--p-ink);overflow:hidden}
+.poster-inner{height:100%;display:grid;padding:var(--margin,7cqw);gap:3cqw;position:relative;grid-template-rows:auto auto minmax(0,1fr) auto;align-items:start}.masthead{display:flex;justify-content:space-between;align-items:start;gap:2cqw;border-bottom:1px solid currentColor;padding-bottom:2cqw;font:600 2.5cqw/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}.issue{font-variant-numeric:tabular-nums;white-space:nowrap}.headline{font:760 13cqw/.88 system-ui,-apple-system,sans-serif;letter-spacing:-.045em;text-transform:uppercase;overflow-wrap:normal}.headline span{display:block}.art{width:100%;height:100%;min-height:0;display:block;overflow:hidden}.foot{display:grid;grid-template-columns:2fr 1fr;gap:3cqw;border-top:1px solid currentColor;padding-top:2.4cqw;align-items:end}.foot p{font:500 2.65cqw/1.45 system-ui,-apple-system,sans-serif}.foot .index{font:700 7cqw/1 system-ui,sans-serif;text-align:right;letter-spacing:-.06em}.poster[data-mode=editorial] .poster-inner{grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:4cqw}.poster[data-mode=editorial] .masthead,.poster[data-mode=editorial] .headline,.poster[data-mode=editorial] .foot{grid-column:1/-1}.poster[data-mode=editorial] .headline{font:400 15cqw/.87 Georgia,"Times New Roman",serif;text-transform:none;letter-spacing:-.045em}.poster[data-mode=editorial] .art{grid-column:1/-1}.poster[data-mode=geometry] .poster-inner{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;gap:3cqw}.poster[data-mode=geometry] .masthead,.poster[data-mode=geometry] .art,.poster[data-mode=geometry] .headline,.poster[data-mode=geometry] .foot{grid-column:1/-1}.poster[data-mode=geometry] .art{grid-row:2}.poster[data-mode=geometry] .headline{grid-row:3;font-size:10cqw;letter-spacing:-.04em}.poster[data-mode=geometry] .headline span{display:inline}.poster[data-mode=geometry] .headline span+span::before{content:" "}.poster[data-grid=true] .poster-inner::after{content:"";position:absolute;inset:var(--margin,7cqw);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),var(--guide) calc(25% - 1px),var(--guide) 25%),repeating-linear-gradient(0deg,transparent 0,transparent calc(4cqw - 1px),var(--guide) calc(4cqw - 1px),var(--guide) 4cqw);border:1px solid var(--guide);pointer-events:none;z-index:2}
+.caption{width:min(100%,480px);display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px;flex-wrap:wrap}.controls{min-width:0;border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:14px}.field{display:grid;gap:6px;font-size:12px;font-weight:600;min-width:0}.field select{width:100%;min-width:0}.field input[type=range]{width:100%;margin:0;height:30px;accent-color:var(--accent)}.field-head{display:flex;justify-content:space-between;gap:8px}.field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}.palette{display:flex;gap:4px}.palette span{height:28px;flex:1;border:1px solid var(--line);border-radius:5px}.section{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}.check{display:flex;gap:8px;align-items:center;font-size:12px;min-height:44px}.check input{accent-color:var(--accent)}.seed{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12px}.seed strong{font:600 13px/1.4 ui-monospace,monospace}.note{font-size:12px;color:var(--muted);line-height:1.65}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+@media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.display{padding:12px}.top{padding:12px}.modes{width:100%}.modes button{flex:1;padding-inline:5px}}
+</style></head><body><main>
+<header><h1>构图标本 · 生成式编辑排版</h1><p class="hint">同一主题，以网格、编辑排版与几何构图表达不同的视觉重心。</p></header>
+<section class="shell" aria-label="编辑排版样例"><div class="top"><div><h2>FORM STUDIES / 01</h2><p class="hint">原创双语展览标本 · 可重复生成</p></div><div class="modes" role="group" aria-label="构图模式"><button id="grid" aria-pressed="true">理性网格</button><button id="editorial" aria-pressed="false">编辑排版</button><button id="geometry" aria-pressed="false">几何海报</button></div></div>
+<div class="layout"><div class="display"><article class="poster" id="poster" data-mode="grid" data-grid="false" aria-label="形与秩序展览海报"><div class="poster-inner"><div class="masthead"><span>FORM / FIELD<br>形与秩序 · 视觉研究</span><span class="issue">VOL. 01<br>STUDY SERIES</span></div><h2 class="headline"><span>Form</span><span>&amp; Field</span></h2><svg id="art" class="art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><div class="foot"><p>形式不是装饰，而是秩序与变化之间的关系。<br>Notes on rhythm, scale and space.</p><div class="index">01—26</div></div></div></article><div class="caption"><span>4:5 / 可缩放版面</span><span id="caption">理性网格 · 系统无衬线</span></div></div>
+<section class="controls" aria-labelledby="parameters"><h2 id="parameters">构图参数</h2><label class="field" for="palette">色彩方案<select id="palette"><option value="paper">纸白 / 矿物蓝</option><option value="ember">暖纸 / 朱砂红</option><option value="night">夜色 / 硫磺黄</option></select></label><div class="palette" id="swatches" aria-hidden="true"></div>
+<div class="field"><div class="field-head"><label for="margin">版面留白</label><output id="margin-value" for="margin">7%</output></div><input id="margin" type="range" min="5" max="11" value="7" step="1"></div>
+<div class="field"><div class="field-head"><label for="density">图形密度</label><output id="density-value" for="density">6</output></div><input id="density" type="range" min="3" max="10" value="6" step="1"></div>
+<div class="section"><div class="seed"><span>图形种子</span><strong id="seed-value">0042</strong></div><button id="regenerate">生成下一构图</button><label class="check"><input type="checkbox" id="guides">显示构图网格</label><button id="reset">恢复初始标本</button></div><div class="section"><h2>设计说明</h2><p class="note" id="note">以清晰的文字层级、左对齐和规律间距建立秩序；图形在有界区域内重复与变化。</p><p class="note">只使用系统字体和程序图形，不加载外部字体、图片或素材。</p></div></section></div><p class="status" id="status" role="status">已应用理性网格。</p></section></main>
+<script>
+const $=id=>document.getElementById(id),poster=$('poster'),art=$('art'),ns='http://www.w3.org/2000/svg';
+const palettes={paper:['#efece4','#202d35','#245d89','#b9c8c6','#d8b77f'],ember:['#f4e9d8','#342820','#ad3a29','#dba88c','#536a61'],night:['#20272d','#f1eadb','#d9ce68','#687f91','#b8b1a4']};
+const modes={grid:['理性网格','系统无衬线','以清晰的文字层级、左对齐和规律间距建立秩序；图形在有界区域内重复与变化。'],editorial:['编辑排版','系统衬线','以高反差标题和紧凑图文分隔形成编辑感；曲线与大面积负空间减弱机械网格。'],geometry:['几何海报','系统无衬线','让图形先于文字，利用重叠、尺度对比与偏心布局建立视觉重心。']};
+let mode='grid',seed=42;
+function rng(n){return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
+function el(tag,attrs){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;}
+function draw(){
+ const p=palettes[$('palette').value],n=Number($('density').value),random=rng(seed);
+ const defs=el('defs',{}),clip=el('clipPath',{id:'art-clip'});clip.append(el('rect',{width:360,height:220}));defs.append(clip);
+ const g=el('g',{'clip-path':'url(#art-clip)'});art.replaceChildren(defs,g);
+ g.append(el('rect',{width:360,height:220,fill:p[3]}));
+ if(mode==='grid'){
+  const w=360/n;
+  for(let i=0;i<n;i++){
+   const x=i*w,h=50+random()*155;
+   g.append(el('rect',{x:x+1,y:220-h,width:w-2,height:h,fill:i%3===0?p[2]:i%3===1?p[1]:p[4]}));
+   g.append(el('circle',{cx:x+w/2,cy:220-h,r:w*.43,fill:i%2?p[4]:p[2]}));
+  }
+ }else if(mode==='editorial'){
+  g.append(el('ellipse',{cx:275,cy:115,rx:110,ry:142,fill:p[2],transform:'rotate(-24 275 115)'}));
+  for(let i=0;i<n;i++){const y=16+i*185/(n-1),bend=55+random()*60;g.append(el('path',{d:'M-10 '+y+' C90 '+(y-bend)+', 155 '+(y+bend)+', 370 '+(y-16),fill:'none',stroke:i%2?p[1]:p[4],'stroke-width':2.2}));}
+  g.append(el('circle',{cx:65,cy:165,r:25+random()*20,fill:p[1]}));
+ }else{
+  for(let i=0;i<n;i++){
+   const x=20+random()*320,y=8+random()*204,r=28+random()*66,color=[p[2],p[1],p[4]][i%3];
+   g.append(i%2?el('rect',{x:x-r,y:y-r,width:r*2,height:r*2,fill:color,transform:'rotate('+Math.round(random()*90)+' '+x+' '+y+')'}):el('circle',{cx:x,cy:y,r,fill:color}));
+  }
+  g.append(el('path',{d:'M-20 235L380 -15',stroke:p[3],'stroke-width':3,fill:'none'}));
+ }
+}
+function render(){
+ const p=palettes[$('palette').value];poster.dataset.mode=mode;poster.dataset.grid=String($('guides').checked);
+ for(const [key,value] of [['--paper',p[0]],['--p-ink',p[1]],['--guide',p[2]+'68'],['--margin',$('margin').value+'cqw']])poster.style.setProperty(key,value);
+ $('margin-value').textContent=$('margin').value+'%';$('density-value').textContent=$('density').value;$('seed-value').textContent=String(seed).padStart(4,'0');
+ $('swatches').replaceChildren(...p.map(color=>{const s=document.createElement('span');s.style.background=color;return s;}));
+ for(const k of Object.keys(modes))$(k).setAttribute('aria-pressed',String(mode===k));
+ $('caption').textContent=modes[mode][0]+' · '+modes[mode][1];$('note').textContent=modes[mode][2];draw();
+}
+for(const k of Object.keys(modes))$(k).addEventListener('click',()=>{mode=k;render();$('status').textContent='已应用'+modes[k][0]+'。';});
+for(const id of ['palette','margin','density','guides'])$(id).addEventListener('input',render);
+$('regenerate').addEventListener('click',()=>{seed=(seed+1)%10000;render();$('status').textContent='已生成种子 '+String(seed).padStart(4,'0')+' 的构图。';});
+$('reset').addEventListener('click',()=>{mode='grid';seed=42;$('palette').value='paper';$('margin').value=7;$('density').value=6;$('guides').checked=false;render();$('status').textContent='已恢复初始标本。';});
+render();
+</script></body></html>

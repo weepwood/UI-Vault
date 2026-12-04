@@ -1012,6 +1012,46 @@ def canvas_pointer(frame,page):
     frame.locator("#reset").click()
 
 
+def editorial_composition(frame):
+    poster=frame.locator("#poster")
+    art=frame.locator("#art")
+    def signature():return art.evaluate("e=>e.innerHTML")
+    initial=signature()
+    expect(frame.locator("#seed-value")).to_have_text("0042")
+    frame.locator("#regenerate").click()
+    expect(frame.locator("#seed-value")).to_have_text("0043")
+    assert signature()!=initial
+    frame.locator("#reset").click()
+    assert signature()==initial
+    frame.locator("#density").fill("10")
+    assert art.locator("g > rect").count()==11
+    frame.locator("#density").fill("3")
+    assert art.locator("g > rect").count()==4
+    frame.locator("#guides").check()
+    expect(poster).to_have_attribute("data-grid","true")
+    for mode in ("grid","editorial","geometry"):
+        frame.locator("#"+mode).click()
+        expect(poster).to_have_attribute("data-mode",mode)
+        assert art.locator("g > *").count()>=4
+        for palette in ("paper","ember","night"):
+            frame.locator("#palette").select_option(palette)
+            for margin in ("5","11"):
+                frame.locator("#margin").fill(margin)
+                assert poster.evaluate("""e=>{
+                  const r=e.getBoundingClientRect(),h=e.querySelector('.headline'),a=e.querySelector('.art'),f=e.querySelector('.foot');
+                  const rects=[h,a,f].map(n=>n.getBoundingClientRect());
+                  return Math.abs(r.width/r.height-.8)<.01&&rects.every(q=>q.left>=r.left-.5&&q.right<=r.right+.5&&q.top>=r.top-.5&&q.bottom<=r.bottom+.5&&q.height>0)
+                  &&h.scrollWidth<=h.clientWidth+1&&f.scrollWidth<=f.clientWidth+1
+                  &&(e.dataset.mode==='geometry'?rects[1].bottom<=rects[0].top+1:rects[0].bottom<=rects[1].top+1)
+                  &&Math.max(rects[0].bottom,rects[1].bottom)<=rects[2].top+1;
+                }"""),(mode,palette,margin,poster.bounding_box())
+    frame.locator("#reset").click()
+    expect(poster).to_have_attribute("data-grid","false")
+    expect(frame.locator("#palette")).to_have_value("paper")
+    expect(frame.locator("#margin")).to_have_value("7")
+    assert signature()==initial
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -1033,6 +1073,7 @@ CASES = [
     ("directional-material-swatch", "方向性材质 · 拉丝与磨砂", directional_material),
     ("linked-activity-timeline", "活动时间轴 · 区间联动", activity_timeline),
     ("canvas-alignment-workbench", "设计画布 · 智能吸附与对齐", canvas_alignment),
+    ("editorial-composition-study", "构图标本 · 生成式编辑排版", editorial_composition),
 ]
 
 
@@ -1111,6 +1152,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "editorial-composition-study":
+                page.locator("#geometry").tap()
+                expect(page.locator("#poster")).to_have_attribute("data-mode","geometry")
+                page.locator("#regenerate").tap()
+                expect(page.locator("#seed-value")).to_have_text("0043")
             if slug == "canvas-alignment-workbench":
                 page.locator("#selected").select_option("b")
                 page.locator("#reference").select_option("a")
