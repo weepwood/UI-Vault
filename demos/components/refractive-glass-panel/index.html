@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>玻璃浮层 · 背景折射</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f4;--surface:#fff;--ink:#25313d;--muted:#5a697a;--line:#d8e0e8;--soft:#f4f6fa;--accent:#315d98;--selected:#e3edf9;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181e26;--surface:#242d38;--ink:#edf2f8;--muted:#b0bfce;--line:#425161;--soft:#303c49;--accent:#a8ccff;--selected:#354c68}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,3vw,36px)}main{max-width:1040px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px;cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,input:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.workbench{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.top .hint{margin:0}.mode{display:flex;gap:5px;flex-wrap:wrap}.mode button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 258px}.preview{min-width:0;padding:14px;display:flex;flex-direction:column}.scene{flex:1 0 auto;position:relative;isolation:isolate;overflow:hidden;border-radius:12px;height:clamp(290px,38vw,390px);background:radial-gradient(circle at 25% 32%,#789ebd,transparent 45%),radial-gradient(circle at 85% 72%,#d9aa91,transparent 42%),linear-gradient(125deg,#304c72,#7c8eaa 55%,#394d68)}.scene>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.glass{position:absolute;width:min(82%,374px);height:174px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:26px;overflow:hidden;isolation:isolate;background:#26364b;box-shadow:0 20px 42px #15243c65,0 3px 8px #14263f35}.glass>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 #ffffffd9,inset 1px 0 0 #ffffff72,inset 0 -1px 0 #ffffff52,inset 0 -3px 6px #162d4340;border:1px solid #ffffff50;background:linear-gradient(140deg,#ffffff18,transparent 36%,transparent 70%,#ffffff0b)}.glass[data-mode=solid]::after{box-shadow:none;background:none;border-color:#698096}.glass[data-mode=solid]{background:#26364b}.glass-content{position:relative;z-index:1;margin:19px 16px 0;color:#fff;background:#132236dd;border:1px solid #ffffff26;border-radius:13px;padding:12px;display:grid;gap:6px}.glass-content .eyebrow{font-size:10px;letter-spacing:.12em;color:#dce8f4;font-weight:650}.glass-content strong{font-size:19px;letter-spacing:-.025em}.glass-content p{font-size:11px;color:#dce8f4}.chip{position:absolute;z-index:1;right:16px;bottom:14px;color:white;background:#132236e8;border:1px solid #ffffff38;border-radius:999px;padding:4px 9px;font-size:10px;font-weight:600}.stage-label{position:absolute;left:13px;top:12px;background:#16283be6;color:#f3f7fb;font-size:10px;padding:4px 8px;border-radius:5px;letter-spacing:.07em}.caption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}.controls{min-width:0;background:var(--soft);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:14px}.field{display:grid;gap:6px;min-width:0}.field>div{display:flex;justify-content:space-between;gap:8px;align-items:center}.field label{font-size:12px;font-weight:600}.field output{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.field input{width:100%;min-width:0;height:30px;margin:0;accent-color:var(--accent)}.reset{width:100%;font-size:12px}.status{font-size:12px;color:var(--muted);padding:10px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere;min-height:40px}.divider{border-top:1px solid var(--line)}
+@media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.top{padding:12px}.mode{width:100%}.mode button{flex:1;padding:8px 5px}.scene{flex:none;height:310px}.glass-content{margin:17px 13px 0;padding:10px}.glass-content strong{font-size:17px}.chip{right:13px}.stage-label{font-size:9px}}
+</style>
+</head>
+<body><main>
+<header><h1>玻璃浮层 · 背景折射</h1><p class="hint">同一幅背景，比较边缘位移、局部漫射与实色表面。文字保持独立可读。</p></header>
+<section class="workbench" aria-label="玻璃材质样例">
+<div class="top"><div><h2>Material / 局部光学</h2><p class="hint" id="renderer">正在初始化背景采样…</p></div><div class="mode" role="group" aria-label="材质模式"><button id="refract" aria-pressed="true">折射采样</button><button id="flat" aria-pressed="false">无位移</button><button id="solid" aria-pressed="false">实色</button></div></div>
+<div class="layout">
+<div class="preview"><div class="scene" id="scene"><canvas id="background" aria-hidden="true"></canvas><span class="stage-label">STUDIO / 01</span>
+<article class="glass" id="glass" data-mode="refract" aria-label="玻璃材质预览"><canvas id="lens" aria-hidden="true"></canvas><div class="glass-content"><span class="eyebrow">MATERIAL STUDY</span><strong>流动的空间层次</strong><p>背景采样与边缘光 · 内容独立于材质</p></div><span class="chip" id="lens-label">REFRACTION</span></article>
+</div><div class="caption"><span>原创几何背景 · 固定场景采样</span><span id="sample-note">圆角边缘位移</span></div></div>
+<section class="controls" aria-labelledby="control-title"><h2 id="control-title">材质参数</h2>
+<div class="field"><div><label for="bend">折射强度</label><output id="bend-value" for="bend">18 px</output></div><input id="bend" type="range" min="0" max="28" step="1" value="18"></div>
+<div class="field"><div><label for="edge">边缘宽度</label><output id="edge-value" for="edge">26 px</output></div><input id="edge" type="range" min="8" max="40" step="1" value="26"></div>
+<div class="field"><div><label for="frost">漫射半径</label><output id="frost-value" for="frost">3 px</output></div><input id="frost" type="range" min="0" max="12" step="1" value="3"></div>
+<div class="field"><div><label for="tint">色层混合</label><output id="tint-value" for="tint">12%</output></div><input id="tint" type="range" min="0" max="60" step="1" value="12"></div>
+<div class="divider"></div><div class="field"><div><label for="offset">背景偏移</label><output id="offset-value" for="offset">0 px</output></div><input id="offset" type="range" min="-100" max="100" step="5" value="0"></div>
+<button id="reset" class="reset">恢复默认材质</button><p class="hint">实色模式不采样。漫射为五点邻域混合，不是物理散射模拟。</p>
+</section></div><p id="status" class="status" role="status">背景折射仅作用于此原创 Canvas，不采集页面或屏幕。</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),scene=$('scene'),glass=$('glass'),background=$('background'),lens=$('lens');
+const keys=['bend','edge','frost','tint','offset'],defaults={bend:18,edge:26,frost:3,tint:12,offset:0};
+const reduce=matchMedia('(prefers-reduced-transparency: reduce)');
+let mode=reduce.matches?'solid':'refract',failed=false,scheduled=false,sourceKey='',pixels=null,bgContext=null,lensContext=null;
+const get=key=>Number($(key).value),clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function label(){
+ const actual=failed?'solid':mode;
+ for(const key of ['refract','flat','solid']){$(key).setAttribute('aria-pressed',String(key===actual));$(key).disabled=failed&&key!=='solid';}
+ for(const key of keys){$(key+'-value').textContent=get(key)+(key==='tint'?'%':' px');$(key).disabled=key==='offset'?failed:actual==='solid'||(actual==='flat'&&['bend','edge'].includes(key));}
+ glass.dataset.mode=actual;lens.hidden=actual==='solid';
+ $('lens-label').textContent=actual==='refract'?'REFRACTION':actual==='flat'?'FLAT SAMPLE':'SOLID';
+ $('sample-note').textContent=actual==='refract'?'圆角边缘位移':actual==='flat'?'原位背景采样':'不透明表面';
+ $('renderer').textContent=failed?'Canvas 不可用 · 实色降级':actual==='solid'?'实色模式 · 不读取背景像素':'Canvas 2D · 局部真实像素采样';
+}
+function fallback(){
+ const focused=document.activeElement;
+ failed=true;pixels=null;background.hidden=true;lens.hidden=true;label();
+ if(focused?.disabled)$('solid').focus();
+ $('status').textContent='背景采样不可用，已切换到实色表面；文本与操作保持可用。';
+}
+function sceneDraw(w,h,shift){
+ background.width=w;background.height=h;
+ const c=bgContext;const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#274666');g.addColorStop(.48,'#7e9bb1');g.addColorStop(1,'#374966');c.fillStyle=g;c.fillRect(0,0,w,h);
+ c.save();c.translate(shift,0);
+ const glow=c.createRadialGradient(w*.73,h*.60,8,w*.73,h*.60,w*.57);glow.addColorStop(0,'#eec3a2');glow.addColorStop(.55,'#d49e91');glow.addColorStop(1,'#bb879100');c.fillStyle=glow;c.fillRect(-w,0,w*3,h);
+ c.fillStyle='#c7d7de';c.beginPath();c.ellipse(w*.30,h*.32,w*.29,h*.47,-.58,0,Math.PI*2);c.fill();
+ const a=c.createLinearGradient(w*.18,0,w*.65,h);a.addColorStop(0,'#b1d5d3');a.addColorStop(.6,'#4c7c87');a.addColorStop(1,'#315c76');c.fillStyle=a;
+ c.beginPath();c.moveTo(-w*.1,h*.83);c.bezierCurveTo(w*.20,h*.35,w*.43,h*.97,w*.73,h*.42);c.lineTo(w*1.2,h*1.2);c.lineTo(-w*.1,h*1.2);c.closePath();c.fill();
+ c.strokeStyle='#f0f3e6b0';c.lineWidth=1.4;
+ for(let i=0;i<9;i++){c.beginPath();c.moveTo(-w*.12,h*(.21+i*.073));c.bezierCurveTo(w*.30,h*(.12+i*.087),w*.62,h*(.94-i*.058),w*1.15,h*(.30+i*.055));c.stroke();}
+ c.strokeStyle='#263c5755';c.lineWidth=1;
+ for(let i=-4;i<15;i++){c.beginPath();c.moveTo(w*i/10,0);c.lineTo(w*i/10+w*.29,h);c.stroke();}
+ c.fillStyle='#f4e1c9';c.beginPath();c.arc(w*.79,h*.23,Math.min(w,h)*.075,0,Math.PI*2);c.fill();c.restore();
+}
+function sample(x,y,channel,w,h){
+ x=clamp(x,0,w-1);y=clamp(y,0,h-1);
+ const x0=Math.floor(x),y0=Math.floor(y),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=x-x0,fy=y-y0;
+ const a=pixels[(y0*w+x0)*4+channel]*(1-fx)+pixels[(y0*w+x1)*4+channel]*fx;
+ const b=pixels[(y1*w+x0)*4+channel]*(1-fx)+pixels[(y1*w+x1)*4+channel]*fx;
+ return a*(1-fy)+b*fy;
+}
+function render(){
+ scheduled=false;label();if(failed)return;
+ try{
+  if(!bgContext)bgContext=background.getContext('2d',{willReadFrequently:true});
+  if(!lensContext)lensContext=lens.getContext('2d');
+  if(!bgContext||!lensContext)throw Error('Canvas 2D unavailable');
+  const sr=scene.getBoundingClientRect(),r=glass.getBoundingClientRect();
+  const w=Math.max(1,Math.round(sr.width)),h=Math.max(1,Math.round(sr.height)),shift=get('offset');
+  const key=w+'x'+h+':'+shift;
+  if(key!==sourceKey){sceneDraw(w,h,shift);sourceKey=key;pixels=null;}
+  if(mode==='solid'){pixels=null;return;}
+  if(!pixels)pixels=bgContext.getImageData(0,0,w,h).data;
+  const lw=Math.max(1,Math.round(r.width)),lh=Math.max(1,Math.round(r.height));
+  lens.width=lw;lens.height=lh;
+  const output=lensContext.createImageData(lw,lh),out=output.data,ox=(r.left-sr.left)*w/sr.width,oy=(r.top-sr.top)*h/sr.height;
+  const sx=w/sr.width,sy=h/sr.height,rx=r.width/lw,ry=r.height/lh,halfW=r.width/2,halfH=r.height/2,R=26;
+  const bend=mode==='flat'?0:get('bend'),edge=get('edge'),f=get('frost'),t=get('tint')/100,tone=[211,232,245];
+  for(let y=0;y<lh;y++)for(let x=0;x<lw;x++){
+   const px=(x+.5)*rx,py=(y+.5)*ry,dx=px-halfW,dy=py-halfH;
+   // Rounded rectangle signed distance; normal points away from the interior.
+   const qx=Math.abs(dx)-(halfW-R),qy=Math.abs(dy)-(halfH-R);
+   const qox=Math.max(qx,0),qoy=Math.max(qy,0),length=Math.hypot(qox,qoy);
+   const distance=length+Math.min(Math.max(qx,qy),0)-R;
+   let nx=0,ny=0;
+   if(length>0){nx=Math.sign(dx)*qox/length;ny=Math.sign(dy)*qoy/length;}
+   else if(qx>qy)nx=Math.sign(dx);else ny=Math.sign(dy);
+   const weight=clamp(1+distance/edge,0,1),shift=bend*weight*weight;
+   const u=ox+(px-nx*shift)*sx-.5,v=oy+(py-ny*shift)*sy-.5,i=(y*lw+x)*4;
+   for(let k=0;k<3;k++){
+    let value=sample(u,v,k,w,h);
+    if(f)value=(value*2+sample(u+f*sx,v,k,w,h)+sample(u-f*sx,v,k,w,h)+sample(u,v+f*sy,k,w,h)+sample(u,v-f*sy,k,w,h))/6;
+    out[i+k]=value*(1-t)+tone[k]*t;
+   }out[i+3]=255;
+  }
+  lensContext.putImageData(output,0,0);
+ }catch(error){fallback();}
+}
+function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(render);}}
+function choose(next){if(failed)return;mode=next;label();schedule();}
+for(const key of ['refract','flat','solid'])$(key).addEventListener('click',()=>choose(key));
+for(const key of keys)$(key).addEventListener('input',()=>{label();schedule();});
+$('reset').addEventListener('click',()=>{for(const key of keys)$(key).value=defaults[key];choose(reduce.matches?'solid':'refract');label();});
+reduce.addEventListener('change',()=>{if(reduce.matches)choose('solid');});
+for(const c of [background,lens])c.addEventListener('contextlost',fallback);
+window.addEventListener('resize',schedule);
+if(typeof ResizeObserver==='function')new ResizeObserver(schedule).observe(scene);
+label();schedule();
+</script></body></html>

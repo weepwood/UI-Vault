@@ -595,6 +595,59 @@ def tree_pointer(frame,page):
 
 
 
+def glass_material(frame):
+    renderer=frame.locator("#renderer")
+    lens=frame.locator("#lens")
+    expect(renderer).to_contain_text("Canvas 2D")
+    def settle():
+        lens.evaluate("e=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    def pixels():
+        return lens.evaluate("e=>{const ctx=e.getContext('2d');return Array.from(ctx.getImageData(0,0,e.width,e.height).data)}")
+    frame.locator("#frost").fill("0")
+    frame.locator("#tint").fill("0")
+    frame.locator("#flat").click()
+    settle()
+    flat=pixels()
+    # Independently compare the undistorted sample with bilinear interpolation of the source.
+    result=lens.evaluate("""e=>{
+      const bg=document.querySelector('#background'),b=bg.getBoundingClientRect(),r=e.getBoundingClientRect(),w=bg.width,h=bg.height;
+      const src=bg.getContext('2d').getImageData(0,0,w,h).data,d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;
+      let max=0;
+      for(const y of [2,Math.floor(e.height/2),e.height-3])for(const x of [2,Math.floor(e.width/2),e.width-3]){
+        const u=(r.left-b.left+(x+.5)*r.width/e.width)*w/b.width-.5,v=(r.top-b.top+(y+.5)*r.height/e.height)*h/b.height-.5;
+        const x0=Math.floor(u),y0=Math.floor(v),a=u-x0,c=v-y0;
+        for(let k=0;k<3;k++){
+          const get=(xx,yy)=>src[(yy*w+xx)*4+k];
+          const value=(get(x0,y0)*(1-a)+get(x0+1,y0)*a)*(1-c)+(get(x0,y0+1)*(1-a)+get(x0+1,y0+1)*a)*c;
+          max=Math.max(max,Math.abs(d[(y*e.width+x)*4+k]-value));
+        }
+      }return max;
+    }""")
+    assert result<=1.5,result
+    frame.locator("#refract").click()
+    settle()
+    bent=pixels()
+    w=lens.evaluate("e=>e.width");h=lens.evaluate("e=>e.height")
+    center=(h//2*w+w//2)*4
+    assert flat[center:center+4]==bent[center:center+4]
+    assert sum(a!=b for a,b in zip(flat,bent))>100
+    frame.locator("#bend").fill("0")
+    settle()
+    assert pixels()==flat
+    frame.locator("#offset").fill("70")
+    settle()
+    assert pixels()!=flat
+    frame.locator("#solid").click()
+    expect(lens).to_be_hidden()
+    expect(frame.locator("#bend")).to_be_disabled()
+    expect(renderer).to_contain_text("不读取背景像素")
+    frame.locator("#reset").click()
+    expect(frame.locator("#bend")).to_have_value("18")
+    expect(frame.locator("#frost")).to_have_value("3")
+    expect(lens).to_be_visible()
+    settle()
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -610,6 +663,7 @@ CASES = [
     ("contextual-floating-toolbar", "浮动工具栏 · 选区操作", floating_toolbar),
     ("adjustable-property-inspector", "属性检查器 · 可调整分栏", property_inspector),
     ("hierarchy-resource-tree", "资源树 · 层级拖拽", resource_tree),
+    ("refractive-glass-panel", "玻璃浮层 · 背景折射", glass_material),
 ]
 
 
@@ -670,6 +724,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "refractive-glass-panel":
+                page.locator("#solid").tap()
+                expect(page.locator("#lens")).to_be_hidden()
+                page.locator("#reset").tap()
+                expect(page.locator("#lens")).to_be_visible()
             if slug == "hierarchy-resource-tree":
                 page.locator("#target").select_option("media")
                 page.locator("#move").tap()

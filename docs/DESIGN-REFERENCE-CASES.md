@@ -65,3 +65,9 @@
 - [资源树 · 层级拖拽](../demos/components/hierarchy-resource-tree/DESIGN.md)：依据 W3C APG Tree View 的树形语义、焦点与多选模式；真实父子关系、前后插入、文件夹移入、祖先去重、循环拒绝、单步撤销和移动面板。触控使用非拖拽替代，不访问本机文件。
 
 本轮验收：公开资产 548→549，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组测试通过；桌面真实鼠标验证非法后代、前后插入、移入文件夹、取消、祖先与后代多选去重及撤销，窄屏键盘与移动面板验证根目录、文件目标拒绝、无变化不写历史。两次 320px 模拟触控与 axe 通过；完整业务模式14/14、独立320px深色页面通过。真实截图验证展开文件夹后方插入线位于子树末尾、窄屏层级无横向溢出。Chromium 三尺寸系统剪贴板含完整 HTML 与设计指南（23322 字节），WebKit 验证成功反馈。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/resource-tree/{check-closure.log,browser-final.log,reference-cases.log} 及截图。本例无真实文件操作、触屏拖动、自动滚动/展开、连续范围选区及完整屏幕阅读器测试，未运行 Firefox、性能与正式发布全量回归。未推送发布。
+
+## 局部折射与玻璃表面
+
+- [玻璃浮层 · 背景折射](../demos/components/refractive-glass-panel/DESIGN.md)：自有 Canvas 的真实像素映射、圆角距离场与法线位移、五点漫射、色层、高光和双层阴影。无位移与实色对照，文字独立，能力失败时明确降级，不宣称系统级液态玻璃或任意 DOM 折射。
+
+本轮验收：公开资产 549→550，最终 npm run check 484/484、类型、Lint、构建及静态产物通过。Chromium/WebKit × 1440/390/320 六组像素及布局测试通过：独立计算原位双线性采样的误差≤1.5，开启位移后边缘改变而中心不变，零位移与原位逐像素一致，背景偏移改变采样；两浏览器分别验证强制读取异常、模拟减少透明度偏好时不采样、320px 模拟触控与 axe。截图审查后桌面预览填满可用空间。Chromium 三尺寸系统剪贴板含完整 HTML 与设计指南（19185 字节），WebKit 验证成功反馈。完整业务模式 15/15、独立 320px 深色页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/refractive-glass/{check-closure.log,browser-final.log,reference-cases.log} 与截图。此为原创局部二维采样近似，非三维物理光学或系统 Liquid Glass，不采集任意 DOM 或屏幕；未进行实际低端硬件、性能基准、Firefox 或发布全量回归。未推送发布。
