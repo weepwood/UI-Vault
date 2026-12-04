@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>光流场 · 程序化光影</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f3;--surface:#fff;--ink:#26343e;--muted:#536675;--line:#d6dfe7;--soft:#f4f7f9;--accent:#275e8b;--selected:#dcebf7;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#182128;--surface:#25313b;--ink:#edf3f7;--muted:#b8c7d2;--line:#445464;--soft:#303d48;--accent:#b0d7ff;--selected:#354e66}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.03em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,select,input{font:inherit;color:inherit}button,select{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 11px}button{cursor:pointer}button:hover:not(:disabled):not([aria-disabled=true]){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,button[aria-disabled=true],input:disabled,select:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.shell{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}.top{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 236px}.preview{min-width:0;padding:16px;display:grid;gap:12px;align-content:start}.scene{position:relative;isolation:isolate;aspect-ratio:720/400;min-height:240px;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 75% 40%,var(--fallback,#29476a),#0b1423 70%);color:#f0f5fb}.scene canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}.scene-copy{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;align-items:flex-start;padding:clamp(14px,3vw,28px);pointer-events:none}.caption-plate{max-width:100%;background:#101a29;border:1px solid #526174;border-radius:8px;padding:12px 16px;color:#f0f5fb}.caption-plate small{display:block;font-size:10px;letter-spacing:.13em;color:#b9c9da}.caption-plate strong{display:block;font:600 clamp(21px,3vw,34px)/1.15 system-ui,sans-serif;letter-spacing:-.04em;margin-top:5px}.caption-plate p{font-size:11px;color:#c4d2e1;margin-top:6px}.meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.controls{background:var(--soft);border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:14px;min-width:0}.field{display:grid;gap:6px;font-size:12px;font-weight:600;min-width:0}.field select,.field input{width:100%;min-width:0}.field input{height:30px;margin:0;accent-color:var(--accent)}.field-head{display:flex;justify-content:space-between;gap:8px}.field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}.check{display:flex;align-items:center;gap:7px;min-height:44px;font-size:12px}.check input{accent-color:var(--accent)}.status{padding:11px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+@media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.top{padding:12px}.scene{min-height:220px}.actions{width:100%}.actions button{flex:1}.caption-plate{padding:10px 12px}}
+</style></head><body><main>
+<header><h1>光流场 · 程序化光影</h1><p class="hint">连续流线、局部发光与沿线粒子；将艺术背景和真实内容分离。</p></header>
+<section class="shell" aria-label="程序化光场示例"><div class="top"><div><h2>FIELD / 01</h2><p class="hint" id="renderer">Canvas 2D · 原创曲线场</p></div><div class="actions"><button id="play" aria-pressed="false">播放光流</button><button id="reset">恢复默认</button></div></div>
+<div class="layout"><div class="preview"><div id="scene" class="scene"><canvas id="field" width="720" height="400" aria-hidden="true"></canvas><div class="scene-copy"><div class="caption-plate" id="caption"><small>FIELD NOTES / 01</small><strong>Quiet current</strong><p>流动、秩序与空间。</p></div></div></div><div class="meta"><span>720 × 400 · 固定逻辑像素</span><span id="mode">静态帧</span></div><p class="hint">默认静止，播放需主动开启。内容使用独立不透明色层，不依赖变化中的背景对比度。</p></div>
+<section class="controls" aria-labelledby="parameters"><h2 id="parameters">光场参数</h2><label class="field" for="palette">光色<select id="palette"><option value="ice">冰蓝 / 青绿</option><option value="ember">琥珀 / 朱红</option><option value="violet">靛紫 / 银蓝</option></select></label>
+<div class="field"><div class="field-head"><label for="density">流线密度</label><output id="density-value" for="density">24</output></div><input id="density" type="range" min="8" max="40" step="4" value="24"></div>
+<div class="field"><div class="field-head"><label for="bend">曲率</label><output id="bend-value" for="bend">60%</output></div><input id="bend" type="range" min="0" max="100" value="60"></div>
+<div class="field"><div class="field-head"><label for="phase">时间相位</label><output id="phase-value" for="phase">0°</output></div><input id="phase" type="range" min="0" max="359" value="0"></div>
+<label class="check"><input id="particles" type="checkbox" checked>沿线光点</label><label class="check"><input id="show-caption" type="checkbox" checked>显示内容层</label></section></div><p class="status" id="status" role="status">静态光场已就绪。</p></section>
+</main><script>
+const $=id=>document.getElementById(id),canvas=$('field'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const palettes={ice:['#0b1423','#264568','#6dc9d9','#8eecdf'],ember:['#1e1119','#66332e','#e7a16a','#ffe3a6'],violet:['#151326','#42346e','#a7a2f6','#c7d8ff']};
+let ctx=null,failed=false,playing=false,raf=0,last=null,phase=0;
+const tau=Math.PI*2;
+function point(i,n,t,bend,p){const spread=(i/(n-1)-.5)*250,envelope=Math.sin(Math.PI*t),x=-35+t*790,y=195+spread*(.62+.46*t)+bend*envelope*(78*Math.sin(t*tau+p+i*.085)+31*Math.sin(t*tau*1.7-p+i*.12));return [x,y];}
+function draw(){
+ if(failed)return;
+ try{
+  if(!ctx)ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+  const c=palettes[$('palette').value],n=Number($('density').value),b=Number($('bend').value)/100,p=phase/360*tau;
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.fillStyle=c[0];ctx.fillRect(0,0,720,400);
+  const glow=ctx.createRadialGradient(470,180,0,470,180,365);glow.addColorStop(0,c[1]);glow.addColorStop(1,c[0]);ctx.fillStyle=glow;ctx.fillRect(0,0,720,400);
+  for(let i=0;i<n;i++){
+   ctx.beginPath();for(let j=0;j<=80;j++){const q=point(i,n,j/80,b,p);if(j===0)ctx.moveTo(...q);else ctx.lineTo(...q);}
+   const grad=ctx.createLinearGradient(0,0,720,0);grad.addColorStop(0,c[2]+'00');grad.addColorStop(.42,c[2]+'a0');grad.addColorStop(.75,c[3]+'c0');grad.addColorStop(1,c[3]+'25');
+   ctx.strokeStyle=grad;ctx.lineWidth=i%5===0?6:2;ctx.globalAlpha=.11;ctx.stroke();ctx.globalAlpha=.9;ctx.lineWidth=i%5===0?1.6:.75;ctx.stroke();
+   if($('particles').checked&&i%2===0){const t=(i*.137+phase/360)%1,q=point(i,n,t,b,p);ctx.globalAlpha=Math.sin(Math.PI*t)*.85;ctx.fillStyle=c[3];ctx.beginPath();ctx.arc(q[0],q[1],i%4===0?2.2:1.2,0,tau);ctx.fill();}
+  }
+  ctx.globalAlpha=1;
+ }catch(e){fallback();}
+}
+function sync(){const p=palettes[$('palette').value];$('scene').style.setProperty('--fallback',p[1]);$('density-value').textContent=$('density').value;$('bend-value').textContent=$('bend').value+'%';$('phase').value=Math.floor(phase);$('phase-value').textContent=Math.floor(phase)+'°';$('caption').hidden=!$('show-caption').checked;$('play').setAttribute('aria-pressed',String(playing));$('play').textContent=playing?'暂停光流':'播放光流';$('play').disabled=failed;$('play').setAttribute('aria-disabled',String(failed||reduced.matches));$('mode').textContent=failed?'静态降级':reduced.matches?'减少动效 · 静态帧':playing?'动态光流':'静态帧';}
+function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0;last=null;sync();}
+function fallback(){failed=true;stop();canvas.hidden=true;$('renderer').textContent='Canvas 不可用 · 静态渐变';for(const k of ['density','bend','phase','particles'])$(k).disabled=true;$('status').textContent='已降级为静态渐变，保留色盘和内容层。';if(document.activeElement?.disabled)$('palette').focus();}
+function tick(now){raf=0;if(!playing||reduced.matches||document.hidden||failed){stop();return;}if(last!==null)phase=(phase+Math.max(0,now-last)*.018)%360;last=now;sync();draw();if(playing&&!failed)raf=requestAnimationFrame(tick);}
+$('play').addEventListener('click',()=>{if(playing){stop();$('status').textContent='已暂停光流。';return;}if(failed||reduced.matches||document.hidden)return;playing=true;last=null;sync();raf=requestAnimationFrame(tick);$('status').textContent='正在播放光流。';});
+$('phase').addEventListener('input',()=>{const value=Number($('phase').value);stop();phase=value;sync();draw();});
+for(const k of ['palette','density','bend','particles','show-caption'])$(k).addEventListener('input',()=>{sync();draw();});
+$('reset').addEventListener('click',()=>{stop();phase=0;$('palette').value='ice';$('density').value=24;$('bend').value=60;$('particles').checked=$('show-caption').checked=true;sync();draw();$('status').textContent=failed?'已恢复默认静态渐变。':'已恢复默认静态光场。';});
+reduced.addEventListener('change',()=>{stop();$('status').textContent=reduced.matches?'已按系统偏好停止动效。':'可主动播放光流。';});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();$('status').textContent='页面隐藏，光流已暂停。';}});
+canvas.addEventListener('contextlost',fallback);sync();draw();
+</script></body></html>

@@ -119,3 +119,7 @@
 ## 高级微交互（第14批）
 
 [磁吸切换 · 稳定命中区](../demos/components/magnetic-view-switcher/DESIGN.md)：固定原生按钮与非命中装饰层分离，临界阻尼双轴解析状态、目标中断保留速度，真实列表/网格/画廊共享数据及DOM。可调强度、可见命中区及减少动效。最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组真实鼠标、布局、键盘及几何/速度连续性、离开归零、减少动效通过；两组320px模拟触控与axe通过。首轮命中测试选取圆角外坐标误判，改测直边内合法位置，不修改产品命中逻辑，保留失败日志。Chromium三尺寸真实剪贴板含HTML与指南（14709字节），WebKit验证成功提示。完整业务模式22/22、独立动效及320px页面通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/magnetic-view/{check-final.log,browser.log,browser-retry.log,reference-cases.log}及截图。目标幅度5px不等于任意初速严格瞬时幅度上限；非触屏拖拽、非完整屏幕阅读器或真实宿主验收；未进行Firefox、性能与发布全量回归。无新增依赖、不推送发布。
+
+## 创意视觉效果（第15批）
+
+[光流场 · 程序化光影](../demos/components/luminous-flow-field/DESIGN.md)：原创二维程序曲线、双层光泽、沿线光点、三套光色和独立不透明内容层；默认静态、显式播放、相位周期闭合、手动暂停与静态降级。审查时修正相位公式周期，避免360度回绕时几何跳变。最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组像素签名、曲线闭合、参数、内容层隔离、播放/暂停、减少动效、模拟页面隐藏测试通过；两组模拟触控与axe及两组Canvas不可用降级通过。Chromium三尺寸实际剪贴板完整HTML与指南（14982字节），WebKit验证成功反馈。完整业务模式23/23、独立光流生命周期及320px页面通过。真实截图已复核。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/luminous-flow/{check-final.log,browser.log,reference-cases.log}及截图。二维Canvas视觉近似而非GPU shader、流体动力学、体积光或高DPI原生精度；隐藏事件为模拟，未测试真实设备、完整屏幕阅读器、性能或发布全量回归。无新增依赖，未推送发布。

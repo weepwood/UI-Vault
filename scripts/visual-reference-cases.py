@@ -1109,6 +1109,70 @@ def magnetic_pointer(frame,page):
     page.emulate_media(reduced_motion="no-preference")
 
 
+def luminous_field(frame):
+    canvas=frame.locator("#field")
+    expect(canvas).to_be_visible()
+    def sig():
+        return canvas.evaluate("""e=>{let h=2166136261;for(const v of e.getContext('2d').getImageData(0,0,e.width,e.height).data)h=Math.imul(h^v,16777619);return h>>>0}""")
+    original=sig()
+    frame.locator("#show-caption").uncheck()
+    expect(frame.locator("#caption")).to_be_hidden()
+    assert sig()==original
+    frame.locator("#show-caption").check()
+    frame.locator("#particles").uncheck()
+    assert sig()!=original
+    frame.locator("#particles").check()
+    assert sig()==original
+    frame.locator("#phase").fill("120")
+    expect(frame.locator("#phase-value")).to_have_text("120°")
+    assert sig()!=original
+    frame.locator("#phase").fill("0")
+    assert sig()==original
+    frame.locator("#density").fill("40")
+    assert sig()!=original
+    frame.locator("#density").fill("24")
+    frame.locator("#bend").fill("0")
+    assert sig()!=original
+    frame.locator("#bend").fill("60")
+    for palette in ("ember","violet"):
+        frame.locator("#palette").select_option(palette)
+        assert sig()!=original
+    frame.locator("#reset").click()
+    assert sig()==original
+    assert canvas.evaluate("""e=>{for(let i=0;i<24;i++)for(let j=0;j<=80;j++){const a=point(i,24,j/80,.6,0),b=point(i,24,j/80,.6,Math.PI*2);if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9)return false}return true}""")
+    expect(frame.locator("#play")).to_have_attribute("aria-disabled","true")
+
+
+def luminous_motion(frame,page):
+    play=frame.locator("#play")
+    canvas=frame.locator("#field")
+    frame.locator("#phase").fill("100")
+    play.click()
+    expect(play).to_have_attribute("aria-pressed","true")
+    canvas.evaluate("e=>new Promise(r=>{function check(){if(phase>101)return r();requestAnimationFrame(check)}check()})")
+    play.click()
+    expect(play).to_have_attribute("aria-pressed","false")
+    frozen=canvas.evaluate("e=>phase")
+    page.wait_for_timeout(140)
+    assert canvas.evaluate("e=>phase=== "+str(frozen)+" && raf===0")
+    play.click()
+    frame.locator("#phase").fill("230")
+    expect(play).to_have_attribute("aria-pressed","false")
+    expect(frame.locator("#phase-value")).to_have_text("230°")
+    play.click()
+    page.emulate_media(reduced_motion="reduce")
+    expect(play).to_have_attribute("aria-disabled","true")
+    assert canvas.evaluate("e=>!playing&&raf===0")
+    page.emulate_media(reduced_motion="no-preference")
+    expect(play).to_have_attribute("aria-disabled","false")
+    play.click()
+    # Simulate visibility notification without relying on headless tab visibility policy.
+    canvas.evaluate("e=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;}")
+    expect(play).to_have_attribute("aria-pressed","false")
+    assert canvas.evaluate("e=>!playing&&raf===0")
+    frame.locator("#reset").click()
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -1132,6 +1196,7 @@ CASES = [
     ("canvas-alignment-workbench", "设计画布 · 智能吸附与对齐", canvas_alignment),
     ("editorial-composition-study", "构图标本 · 生成式编辑排版", editorial_composition),
     ("magnetic-view-switcher", "磁吸切换 · 稳定命中区", magnetic_views),
+    ("luminous-flow-field", "光流场 · 程序化光影", luminous_field),
 ]
 
 
@@ -1200,6 +1265,11 @@ def verify(browser, origin, output):
         expect(frame.locator("#dock")).to_be_visible()
         magnetic_pointer(frame,page)
         print("PASS magnetic pointer continuity and stable target",flush=True)
+        page.goto(origin+"?asset=luminous-flow-field",wait_until="domcontentloaded")
+        frame=page.locator('#preview-stage iframe[data-preview-frame="local"]').content_frame
+        expect(frame.locator("#field")).to_be_visible()
+        luminous_motion(frame,page)
+        print("PASS luminous motion lifecycle",flush=True)
     finally:
         motion_context.close()
     context = browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True, is_mobile=True, color_scheme="dark", reduced_motion="reduce")
@@ -1215,6 +1285,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "luminous-flow-field":
+                page.locator("#show-caption").uncheck()
+                expect(page.locator("#caption")).to_be_hidden()
+                page.locator("#reset").tap()
+                expect(page.locator("#caption")).to_be_visible()
             if slug == "magnetic-view-switcher":
                 page.get_by_role("button",name="网格",exact=True).tap()
                 expect(page.locator("#items")).to_have_attribute("data-view","grid")
