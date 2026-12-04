@@ -500,6 +500,101 @@ def inspector_pointer(frame,page):
     assert frame.locator("#canvas").evaluate("e=>e.getBoundingClientRect().width")>=300
 
 
+def resource_tree(frame):
+    tree=frame.get_by_role("tree",name="项目资源树")
+    def item(id):return tree.locator('[role=treeitem][data-id="'+id+'"]')
+    def parent(id):return item(id).evaluate("e=>e.parentElement.closest('[role=treeitem]')?.dataset.id??null")
+    expect(item("palette")).to_have_attribute("aria-selected","true")
+    item("brand").press("Home")
+    expect(item("brand")).to_be_focused()
+    item("brand").press("ArrowLeft")
+    expect(item("brand")).to_have_attribute("aria-expanded","false")
+    expect(item("palette")).to_have_count(0)
+    item("brand").press("ArrowRight")
+    expect(item("palette")).to_have_attribute("aria-selected","true")
+    item("brand").press(" ")
+    expect(item("brand")).to_have_attribute("aria-selected","true")
+    expect(frame.locator("#summary")).to_contain_text("实际移动 1 项")
+    frame.locator("#target").select_option("logo")
+    expect(frame.locator("#move")).to_be_disabled()
+    expect(frame.locator("#validation")).to_contain_text("后代")
+    frame.locator("#relation").select_option("after")
+    expect(frame.locator("#move")).to_be_disabled()
+    frame.locator("#target").select_option("media")
+    frame.locator("#relation").select_option("inside")
+    frame.locator("#move").click()
+    assert parent("brand")=="media"
+    assert parent("logo")=="brand" and parent("palette")=="brand"
+    expect(item("brand")).to_be_focused()
+    expect(frame.locator("#inventory")).to_have_text("8 项资源 · 1 项选中")
+    frame.locator("#undo").click()
+    assert parent("brand") is None
+    expect(item("palette")).to_have_attribute("aria-selected","true")
+    frame.locator("#clear").click()
+    expect(frame.locator("#move")).to_be_disabled()
+    item("palette").press(" ")
+    item("cover").press(" ")
+    frame.locator("#target").select_option("notes")
+    frame.locator("#relation").select_option("before")
+    frame.locator("#move").click()
+    assert parent("palette") is None and parent("cover") is None
+    assert tree.locator(":scope > [role=treeitem]").evaluate_all("es=>es.map(e=>e.dataset.id)")==["brand","media","palette","cover","notes"]
+    frame.locator("#undo").click()
+    assert parent("palette")=="brand" and parent("cover")=="media"
+    frame.locator("#reset").click()
+    frame.locator("#target").select_option("brand")
+    frame.locator("#relation").select_option("inside")
+    frame.locator("#move").click()
+    expect(frame.locator("#status")).to_have_text("资源已在该位置。")
+    expect(frame.locator("#undo")).to_be_disabled()
+    frame.locator("#target").select_option("notes")
+    expect(frame.locator("#move")).to_be_disabled()
+    expect(frame.locator("#validation")).to_have_text("只能移入文件夹。")
+    frame.locator("#target").select_option("@root")
+    frame.locator("#move").click()
+    assert parent("palette") is None
+    frame.locator("#undo").click()
+    assert parent("palette")=="brand"
+    assert tree.locator('[role=treeitem][tabindex="0"]').count()==1
+    frame.locator("#reset").click()
+
+
+def tree_pointer(frame,page):
+    tree=frame.locator("#tree")
+    def drag(source,target,ratio,*,cancel=False):
+        grip=tree.locator('[data-node="'+source+'"] .grip')
+        row=tree.locator('[data-node="'+target+'"]')
+        a,b=grip.bounding_box(),row.bounding_box()
+        x,y=a["x"]+a["width"]/2,a["y"]+a["height"]/2
+        tree.evaluate("e=>e.addEventListener('pointerdown',v=>e.dataset.testPointer=v.pointerId,{once:true})")
+        page.mouse.move(x,y);page.mouse.down()
+        page.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]*ratio,steps=8)
+        if cancel:
+            tree.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{pointerId:Number(e.dataset.testPointer),bubbles:true}))")
+        page.mouse.up()
+    frame.locator("#reset").click()
+    drag("brand","logo",.5)
+    expect(frame.locator("#status")).to_contain_text("后代")
+    expect(frame.locator("#undo")).to_be_disabled()
+    drag("palette","media",.5,cancel=True)
+    expect(frame.locator("#status")).to_contain_text("取消拖动")
+    assert tree.locator('[data-id="palette"]').evaluate("e=>e.parentElement.closest('[role=treeitem]').dataset.id")=="brand"
+    drag("palette","media",.5)
+    assert tree.locator('[data-id="palette"]').evaluate("e=>e.parentElement.closest('[role=treeitem]').dataset.id")=="media"
+    frame.locator("#undo").click()
+    drag("palette","notes",.15)
+    assert tree.locator(":scope > [role=treeitem]").evaluate_all("es=>es.map(e=>e.dataset.id)")==["brand","media","palette","notes"]
+    frame.locator("#undo").click()
+    tree.locator('[data-id="brand"]').press(" ")
+    expect(frame.locator("#summary")).to_contain_text("实际移动 1 项")
+    drag("brand","media",.5)
+    assert tree.locator('[data-id="brand"]').evaluate("e=>e.parentElement.closest('[role=treeitem]').dataset.id")=="media"
+    assert tree.locator('[data-id="palette"]').evaluate("e=>e.parentElement.closest('[role=treeitem]').dataset.id")=="brand"
+    frame.locator("#undo").click()
+    frame.locator("#reset").click()
+
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -514,6 +609,7 @@ CASES = [
     ("timeline-range-selector", "时间范围 · 双端裁剪", timeline_range),
     ("contextual-floating-toolbar", "浮动工具栏 · 选区操作", floating_toolbar),
     ("adjustable-property-inspector", "属性检查器 · 可调整分栏", property_inspector),
+    ("hierarchy-resource-tree", "资源树 · 层级拖拽", resource_tree),
 ]
 
 
@@ -542,6 +638,8 @@ def verify(browser, origin, output):
                 timeline_pointer(frame,page)
             if slug == "adjustable-property-inspector":
                 inspector_pointer(frame,page)
+            if slug == "hierarchy-resource-tree":
+                tree_pointer(frame,page)
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
@@ -572,6 +670,12 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "hierarchy-resource-tree":
+                page.locator("#target").select_option("media")
+                page.locator("#move").tap()
+                expect(page.locator("#status")).to_contain_text("已移动")
+                page.locator("#undo").tap()
+                expect(page.locator("#status")).to_contain_text("已撤销")
             if slug == "adjustable-property-inspector":
                 expect(page.locator("#divider")).to_be_hidden()
                 page.locator("#toggle").tap()

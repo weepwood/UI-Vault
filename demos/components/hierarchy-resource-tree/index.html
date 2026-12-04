@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资源树 · 层级拖拽</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f3;--panel:#fff;--ink:#25323d;--muted:#5e6e7d;--line:#d9e0e6;--soft:#f4f6f8;--accent:#276b72;--selected:#e0efef;--danger:#9b3934;--error-bg:#fae9e7;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#192126;--panel:#242e35;--ink:#e6eef3;--muted:#aebfca;--line:#46545f;--soft:#303d45;--accent:#9ddbd9;--selected:#304b50;--danger:#ffb8b0;--error-bg:#563733}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,3vw,36px)}main{max-width:960px;margin:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:15px}h3{font-size:12px}header p,.hint,.status{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px}button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.shell{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,30%)}.tree-panel{min-width:0;padding:14px 12px}.move-panel{min-width:0;padding:16px;border-left:1px solid var(--line);background:var(--soft)}.tree,.tree [role=group]{list-style:none;margin:0;padding:0}.tree{padding:2px 0;user-select:none}.tree [role=group]{padding-left:18px;border-left:1px solid var(--line);margin-left:15px}.treeitem{outline:none;position:relative}.treeitem[data-after-subtree=true]::after{content:"";position:absolute;bottom:-2px;left:3px;right:3px;height:2px;background:var(--accent);border-radius:2px;z-index:1;pointer-events:none}.treeitem[data-after-subtree=true]>.tree-row::after{display:none}.tree-row{display:flex;align-items:center;gap:6px;position:relative;min-height:42px;padding:3px 6px;border:1px solid transparent;border-radius:7px;cursor:pointer}.tree-row:hover{background:var(--soft)}.treeitem[aria-selected=true]>.tree-row{background:var(--selected);border-color:var(--accent)}.treeitem:focus-visible>.tree-row{outline:2px solid var(--accent);outline-offset:-2px}.disclosure{width:24px;height:30px;display:grid;place-items:center;color:var(--muted);flex-shrink:0}.disclosure[data-folder=true]{cursor:pointer}.disclosure svg,.kind svg,.grip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.kind{display:flex;color:var(--accent);flex-shrink:0}.name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.badge{font-size:11px;color:var(--muted);white-space:nowrap}.grip{display:grid;place-items:center;width:30px;height:36px;flex-shrink:0;color:var(--muted);cursor:grab;touch-action:pan-y}.grip:active{cursor:grabbing}.tree-row[data-drop=before]::before,.tree-row[data-drop=after]::after{content:"";position:absolute;left:3px;right:3px;height:2px;background:var(--accent);border-radius:2px;z-index:1}.tree-row[data-drop=before]::before{top:-2px}.tree-row[data-drop=after]::after{bottom:-2px}.tree-row[data-drop=inside]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--selected)}.tree-row[data-drop=invalid]{outline:2px solid var(--danger);outline-offset:-2px;background:var(--error-bg)}.tree[data-dragging=true] .grip{cursor:grabbing}.drop-note{min-height:24px;font-size:12px;color:var(--muted);padding:4px 6px}.drop-note[data-invalid=true]{color:var(--danger)}.fields{display:grid;gap:12px;margin-top:16px}.fields label{font-size:12px;font-weight:600;display:grid;gap:5px}.fields select{width:100%;min-width:0}.primary{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:600}.primary:hover:not(:disabled){background:var(--accent);filter:brightness(.93)}.summary{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;overflow-wrap:anywhere}.status{margin:0;padding:12px 16px;border-top:1px solid var(--line);min-height:43px;overflow-wrap:anywhere}.hint{overflow-wrap:anywhere}.empty{padding:12px;color:var(--muted)}
+@media(max-width:640px){.layout{grid-template-columns:minmax(0,1fr)}.move-panel{border-left:0;border-top:1px solid var(--line)}.tree-panel{padding:10px 6px}.tree [role=group]{padding-left:10px;margin-left:12px}.tree-row{min-height:44px;padding-inline:3px;gap:4px}.badge{display:none}.grip{width:28px}.top{padding:12px}.actions{width:100%}.actions button{flex:1}.name{font-size:12px}}
+</style>
+</head>
+<body>
+<main><header><h1>资源树 · 层级拖拽</h1><p>整理素材的真实父子关系；拖动把手或使用移动面板，不修改本机文件。</p></header>
+<section class="shell" aria-label="素材资源管理器">
+<div class="top"><div><h2>项目资源</h2><p class="hint" id="inventory"></p></div><div class="actions"><button id="clear">清空选择</button><button id="undo" disabled>撤销移动</button><button id="reset">恢复示例</button></div></div>
+<div class="layout">
+<div class="tree-panel"><ul id="tree" class="tree" role="tree" aria-label="项目资源树" aria-multiselectable="true" aria-describedby="tree-help"></ul><p id="drop-note" class="drop-note" aria-hidden="true"></p><p class="hint" id="tree-help">点选或空格切换选中；方向键浏览与展开，Home/End 跳转。拖动右侧把手，在目标行上、中、下区域分别插入前方、移入或插入后方。</p></div>
+<section class="move-panel" aria-labelledby="move-title"><h2 id="move-title">移动所选资源</h2><p class="hint">移动整个子树；同时选中父节点和后代时，只移动父节点。</p><p class="summary" id="summary">尚未选择</p>
+<div class="fields"><label for="target">目标位置<select id="target"></select></label><label for="relation">放置方式<select id="relation"><option value="inside">移入文件夹 / 根目录</option><option value="before">插入目标前方</option><option value="after">插入目标后方</option></select></label><button id="move" class="primary" disabled>移动所选</button></div><p class="hint" id="validation"></p></section>
+</div><p id="status" class="status" role="status">已准备好。</p></section></main>
+<script>
+const $=id=>document.getElementById(id),tree=$('tree');
+const seed=[{id:'brand',name:'品牌设计',folder:true,parent:null},{id:'logo',name:'标志与图标',folder:true,parent:'brand'},{id:'symbol',name:'品牌标志.svg',parent:'logo'},{id:'palette',name:'配色方案.json',parent:'brand'},{id:'media',name:'媒体素材',folder:true,parent:null},{id:'cover',name:'封面构图.png',parent:'media'},{id:'motion',name:'动效参考',folder:true,parent:'media'},{id:'notes',name:'设计说明.md',parent:null}];
+let data=seed.map(n=>({...n})),expanded=new Set(['brand','logo','media']),selected=new Set(['palette']),focusId='palette',history=null,drag=null;
+const icons={folder:'M3 6h7l2 2h9v11H3z',file:'M6 3h8l4 4v14H6zM14 3v5h4',grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',right:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6'};
+const svg=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
+const get=id=>data.find(n=>n.id===id),children=id=>data.filter(n=>n.parent===id);
+function ancestors(id){const result=[];let n=get(id);while(n&&n.parent!==null){result.push(n.parent);n=get(n.parent);}return result;}
+function ordered(parent=null){return children(parent).flatMap(n=>[n,...ordered(n.id)]);}
+function visible(parent=null){return children(parent).flatMap(n=>[n,...(expanded.has(n.id)?visible(n.id):[])]);}
+function roots(ids=selected){return ordered().filter(n=>ids.has(n.id)&&!ancestors(n.id).some(p=>ids.has(p))).map(n=>n.id);}
+function say(s){$('status').textContent=s;}
+function path(n){return [...ancestors(n.id).reverse().map(id=>get(id).name),n.name].join(' / ');}
+function validate(ids,target,relation){
+ if(!ids.length)return '请先选择资源。';
+ const t=get(target);
+ if(target===null&&relation!=='inside')return '根目录只支持移入。';
+ if(target!==null&&!t)return '目标不存在。';
+ if(relation==='inside'&&t&&!t.folder)return '只能移入文件夹。';
+ if(t&&ids.some(id=>id===t.id||ancestors(t.id).includes(id)))return '不能移动到自身或自己的后代。';
+ return '';
+}
+function save(){history={data:data.map(n=>({...n})),expanded:[...expanded],selected:[...selected],focusId};}
+function perform(ids,target,relation){
+ const reason=validate(ids,target,relation);if(reason){say(reason);return false;}
+ const t=get(target),parent=relation==='inside'?target:t.parent;
+ const moved=ids.map(get),rest=data.filter(n=>!ids.includes(n.id));
+ let index=rest.length;
+ if(relation==='before')index=rest.findIndex(n=>n.id===target);
+ if(relation==='after')index=rest.findIndex(n=>n.id===target)+1;
+ const next=[...rest.slice(0,index),...moved.map(n=>({...n,parent})),...rest.slice(index)];
+ // Sibling order is the order in data; descendants retain stable IDs and parent links.
+ const structure=rows=>JSON.stringify([null,...rows.filter(n=>n.folder).map(n=>n.id).sort()].map(p=>rows.filter(n=>n.parent===p).map(n=>n.id)));
+ if(structure(next)===structure(data)){say('资源已在该位置。');return false;}
+ save();data=next;selected=new Set(ids);focusId=ids[0];
+ for(const id of ancestors(focusId))expanded.add(id);
+ render(true);say('已移动 '+ids.length+' 项至 '+(parent===null?'根目录':get(parent).name)+'，可撤销。');return true;
+}
+function setFocus(id,focus=true){
+ focusId=id;for(const el of tree.querySelectorAll('[role=treeitem]'))el.tabIndex=el.dataset.id===id?0:-1;
+ if(focus)tree.querySelector('[data-id="'+id+'"]')?.focus();
+}
+function renderNodes(parent,group){
+ for(const n of children(parent)){
+  const li=document.createElement('li');li.className='treeitem';li.dataset.id=n.id;li.setAttribute('role','treeitem');li.setAttribute('aria-label',n.name);li.setAttribute('aria-selected',String(selected.has(n.id)));li.tabIndex=n.id===focusId?0:-1;
+  if(n.folder&&children(n.id).length)li.setAttribute('aria-expanded',String(expanded.has(n.id)));
+  const row=document.createElement('div');row.className='tree-row';row.dataset.node=n.id;
+  const disclosure=document.createElement('span');disclosure.className='disclosure';disclosure.dataset.folder=String(!!n.folder&&children(n.id).length>0);disclosure.setAttribute('aria-hidden','true');if(n.folder&&children(n.id).length)disclosure.innerHTML=svg(icons[expanded.has(n.id)?'down':'right']);
+  const kind=document.createElement('span');kind.className='kind';kind.setAttribute('aria-hidden','true');kind.innerHTML=svg(icons[n.folder?'folder':'file']);
+  const name=document.createElement('span');name.className='name';name.textContent=n.name;
+  const badge=document.createElement('span');badge.className='badge';badge.setAttribute('aria-hidden','true');badge.textContent=n.folder?children(n.id).length+' 项':'文件';
+  const grip=document.createElement('span');grip.className='grip';grip.setAttribute('aria-hidden','true');grip.innerHTML=svg(icons.grip);
+  row.append(disclosure,kind,name,badge,grip);li.append(row);group.append(li);
+  if(n.folder&&children(n.id).length&&expanded.has(n.id)){const sub=document.createElement('ul');sub.setAttribute('role','group');li.append(sub);renderNodes(n.id,sub);}
+ }
+}
+function updateControls(){
+ const ids=roots(),target=$('target'),previous=target.value||'@root';
+ target.replaceChildren(new Option('根目录','@root'),...ordered().map(n=>new Option(path(n),n.id)));
+ if([...target.options].some(o=>o.value===previous))target.value=previous;
+ $('inventory').textContent=data.length+' 项资源 · '+selected.size+' 项选中';
+ $('summary').textContent=ids.length?ids.map(id=>get(id).name).join('、')+'（实际移动 '+ids.length+' 项）':'尚未选择';
+ $('undo').disabled=!history;$('clear').disabled=!selected.size;updateValidation();
+}
+function updateValidation(){
+ const t=$('target').value,relation=$('relation').value;
+ const reason=validate(roots(),t==='@root'?null:t,relation);
+ $('validation').textContent=reason||'位置有效，移动后可撤销。';$('move').disabled=!!reason;
+}
+function render(focus=false){
+ const list=visible();if(!list.some(n=>n.id===focusId))focusId=list[0]?.id;
+ tree.replaceChildren();renderNodes(null,tree);updateControls();if(focus&&focusId)setFocus(focusId);
+}
+function toggleSelection(id){if(selected.has(id))selected.delete(id);else selected.add(id);render(true);say('已选择 '+selected.size+' 项。');}
+function toggleFolder(id){if(expanded.has(id))expanded.delete(id);else expanded.add(id);render(true);}
+let suppressClick=false;
+tree.addEventListener('click',e=>{
+ const row=e.target.closest('.tree-row');if(!row||suppressClick)return;
+ const id=row.dataset.node;focusId=id;
+ if(e.target.closest('.disclosure')&&get(id).folder&&children(id).length){toggleFolder(id);return;}
+ toggleSelection(id);
+});
+tree.addEventListener('focusin',e=>{const li=e.target.closest('[role=treeitem]');if(li)setFocus(li.dataset.id,false);});
+tree.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
+ if(e.key==='Escape'&&drag){e.preventDefault();cancelDrag();return;}
+ const li=e.target.closest('[role=treeitem]');if(!li)return;
+ const n=get(li.dataset.id),list=visible(),i=list.findIndex(v=>v.id===n.id);let next;
+ if(e.key==='ArrowDown')next=list[Math.min(i+1,list.length-1)].id;
+ else if(e.key==='ArrowUp')next=list[Math.max(i-1,0)].id;
+ else if(e.key==='Home')next=list[0].id;
+ else if(e.key==='End')next=list.at(-1).id;
+ else if(e.key==='ArrowRight'){if(n.folder&&children(n.id).length&&!expanded.has(n.id)){e.preventDefault();toggleFolder(n.id);return;}next=children(n.id)[0]?.id;}
+ else if(e.key==='ArrowLeft'){if(n.folder&&children(n.id).length&&expanded.has(n.id)){e.preventDefault();toggleFolder(n.id);return;}next=n.parent;}
+ else if(e.key===' '){e.preventDefault();toggleSelection(n.id);return;}
+ else if(e.key==='Enter'&&n.folder&&children(n.id).length){e.preventDefault();toggleFolder(n.id);return;}
+ else return;
+ e.preventDefault();if(next)setFocus(next);
+});
+function clearDrop(){for(const row of tree.querySelectorAll('[data-drop]'))delete row.dataset.drop;for(const li of tree.querySelectorAll('[data-after-subtree]'))delete li.dataset.afterSubtree;$('drop-note').textContent='';delete $('drop-note').dataset.invalid;}
+function endDrag(){if(!drag)return;const d=drag;drag=null;clearDrop();delete tree.dataset.dragging;if(tree.hasPointerCapture(d.pointer))tree.releasePointerCapture(d.pointer);return d;}
+function cancelDrag(){if(!drag)return;const d=endDrag();if(d.started){suppressClick=true;setTimeout(()=>suppressClick=false,0);say('已取消拖动，资源未改变。');}}
+tree.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('.grip')||!e.isPrimary||e.button!==0||drag||e.pointerType==='touch')return;
+ const row=e.target.closest('.tree-row'),id=row.dataset.node;
+ setFocus(id);
+ drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,id,started:false,drop:null};
+ tree.setPointerCapture(e.pointerId);
+});
+function updateDrop(e){
+ if(!drag||drag.pointer!==e.pointerId)return;
+ if(!drag.started&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
+ if(!drag.started){drag.started=true;drag.ids=roots(selected.has(drag.id)?selected:new Set([drag.id]));tree.dataset.dragging='true';}
+ clearDrop();drag.drop=null;
+ const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tree-row');if(!row||!tree.contains(row))return;
+ const r=row.getBoundingClientRect(),fraction=(e.clientY-r.top)/r.height,t=get(row.dataset.node);
+ const relation=fraction<.27?'before':fraction>.73?'after':t.folder?'inside':fraction<.5?'before':'after';
+ const reason=validate(drag.ids,t.id,relation);row.dataset.drop=reason?'invalid':relation;
+ if(!reason&&relation==='after'&&t.folder&&expanded.has(t.id)&&children(t.id).length)row.parentElement.dataset.afterSubtree='true';
+ $('drop-note').textContent=reason||({before:'插入前方：',after:'插入同级后方：',inside:'移入：'}[relation]+t.name);
+ $('drop-note').dataset.invalid=String(!!reason);drag.drop={target:t.id,relation,reason};
+}
+tree.addEventListener('pointermove',updateDrop);
+tree.addEventListener('pointerup',e=>{
+ if(drag?.pointer!==e.pointerId)return;updateDrop(e);const d=endDrag();
+ if(!d.started){focusId=d.id;toggleSelection(d.id);suppressClick=true;setTimeout(()=>suppressClick=false,0);return;}
+ suppressClick=true;setTimeout(()=>suppressClick=false,0);
+ if(!d.drop||d.drop.reason){say(d.drop?.reason||'已取消拖动，资源未改变。');return;}
+ perform(d.ids,d.drop.target,d.drop.relation);
+});
+for(const type of ['pointercancel','lostpointercapture'])tree.addEventListener(type,e=>{if(drag?.pointer===e.pointerId)cancelDrag();});
+window.addEventListener('blur',cancelDrag);window.addEventListener('resize',cancelDrag);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();cancelDrag();}});
+$('target').addEventListener('change',updateValidation);$('relation').addEventListener('change',updateValidation);
+$('move').addEventListener('click',()=>{cancelDrag();perform(roots(),$('target').value==='@root'?null:$('target').value,$('relation').value);});
+$('clear').addEventListener('click',()=>{cancelDrag();selected.clear();render(true);say('已清空选择。');});
+$('undo').addEventListener('click',()=>{if(!history)return;cancelDrag();data=history.data;expanded=new Set(history.expanded);selected=new Set(history.selected);focusId=history.focusId;history=null;render(true);say('已撤销上次移动。');});
+$('reset').addEventListener('click',()=>{cancelDrag();data=seed.map(n=>({...n}));expanded=new Set(['brand','logo','media']);selected=new Set(['palette']);focusId='palette';history=null;$('target').value='@root';$('relation').value='inside';render(true);say('已恢复示例。');});
+render();
+</script></body></html>
