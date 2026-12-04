@@ -47,3 +47,9 @@
 - [时间范围 · 双端裁剪](../demos/components/timeline-range-selector/DESIGN.md)：参考 W3C APG 双端滑杆与 MDN Pointer Events，独立时间区间、键盘和原子分秒输入。拖动取消恢复起始区间，应用只确认本地快照。适合媒体、时间窗口和范围处理，不宣称真实音频裁剪或屏幕阅读器完整认证。
 
 本轮实际验收：以 ba4dcc5 为基线，公开资产 545→546，原始资产均保留。最终 npm run check 484/484、类型、Lint、构建及静态产物检查通过。Chromium/WebKit × 1440/390/320 三尺寸时间范围交互、真实鼠标拖动与模拟 pointercancel 后恢复均通过；320px 触控预设和独立 axe 检查通过。Chromium 三尺寸真实剪贴板均附最新 HTML 与指南（16740 字节）；WebKit 仅核对成功反馈。完整业务案例脚本 11/11 通过，320px 深色独立页面检查通过。原任务进度条关联 label 在本机旧 Chromium 驱动中可访问名称为空，补 aria-labelledby 后保留原断言并通过。外部波形为视觉示意，不验收真实媒体、物理触屏拖拽或屏幕阅读器。证据位于 Git 外 artifacts/UI-Vault/asset-refinement-20261204/。未运行性能、Firefox 或正式发布全量回归。
+
+## 上下文操作
+
+- [浮动工具栏 · 选区操作](../demos/components/contextual-floating-toolbar/DESIGN.md)：依据 W3C APG Toolbar Pattern，原创素材板真实多选、批量标记/复制/移除、单步撤销、锚点上下避让与窄屏底部备用；单 Tab 停靠点和方向导航，不修改真实文件，不建设通用浮层管理器。
+
+本轮验收：公开资产 546→547。最终 484/484 单测、类型检查、Lint、静态构建通过；Chromium/WebKit × 1440/390/320 六组浮层与批量操作专项，双浏览器320px模拟触控与 axe 扫描均通过；实际选中卡片、复制达到12项上限、撤销、Escape回焦、单Tab停靠、锚点离屏后底部备用和视口边界断言通过。Chromium 三组系统剪贴板包含完整 HTML 与指南（20120字节），WebKit核对成功反馈。完整业务案例12/12、独立320px深色页面通过。实际截图发现数字属性选择器和选中悬停底色问题，已修复并复验；测试夹具因操作名称由标记变成取消重点而调整，保留真实名称和焦点断言。证据为 Git 外 artifacts/UI-Vault/asset-refinement-20261204/floating-toolbar/ 下 check-final-2.log、browser-final.log、reference-cases.log、截图。本地原创示例不修改真实文件，无真实硬件/屏幕阅读器全面验收，不涉及 Firefox、性能或发布全量回归；未推送发布。

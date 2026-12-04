@@ -373,6 +373,64 @@ def timeline_pointer(frame, page):
     expect(start).to_have_attribute("aria-valuenow","42")
 
 
+def floating_toolbar(frame):
+    toolbar=frame.get_by_role("toolbar",name="选区操作",exact=True)
+    first=frame.locator('.tile[data-id="1"]')
+    second=frame.locator('.tile[data-id="2"]')
+    expect(first).to_have_attribute("aria-pressed","true")
+    expect(toolbar).to_be_visible()
+    assert first.locator(".art").evaluate("e=>getComputedStyle(e, '::before').borderRadius") != second.locator(".art").evaluate("e=>getComputedStyle(e, '::before').borderRadius")
+    second.click()
+    expect(frame.locator("#count")).to_have_text("2 项")
+    frame.get_by_role("button",name="选区操作",exact=True).click()
+    mark=toolbar.get_by_role("button",name="标记重点",exact=True)
+    expect(mark).to_be_focused()
+    assert toolbar.locator('button[tabindex="0"]').count()==1
+    mark.press("ArrowRight")
+    copy=toolbar.get_by_role("button",name="复制选中素材")
+    expect(copy).to_be_focused()
+    copy.press("Home")
+    expect(mark).to_be_focused()
+    mark.press("Enter")
+    expect(first).to_have_accessible_name("海盐 · 几何，重点")
+    expect(second).to_have_accessible_name("暖陶 · 构成，重点")
+    unmark=toolbar.get_by_role("button",name="取消重点标记",exact=True)
+    expect(unmark).to_be_focused()
+    unmark.press("ArrowRight")
+    copy.press("Enter")
+    expect(frame.locator(".tile")).to_have_count(6)
+    expect(frame.locator('.tile[aria-pressed="true"]')).to_have_count(2)
+    expect(copy).to_be_focused()
+    copy.press("ArrowRight")
+    remove=toolbar.get_by_role("button",name="移除选中素材")
+    expect(remove).to_be_focused()
+    remove.press("Enter")
+    expect(toolbar).to_be_hidden()
+    expect(frame.locator(".tile")).to_have_count(4)
+    frame.get_by_role("button",name="撤销",exact=True).click()
+    expect(frame.locator(".tile")).to_have_count(6)
+    expect(frame.locator('.tile[aria-pressed="true"]')).to_have_count(2)
+    frame.get_by_role("button",name="选区操作",exact=True).click()
+    toolbar.locator('button[tabindex="0"]').press("Escape")
+    expect(toolbar).to_be_hidden()
+    expect(frame.locator('.tile[data-id="6"]')).to_be_focused()
+    frame.get_by_role("button",name="重置",exact=True).click()
+    expect(first).to_have_attribute("aria-pressed","true")
+    expect(frame.locator(".tile")).to_have_count(4)
+    for _ in range(8):
+        toolbar.get_by_role("button",name="复制选中素材").click()
+    expect(frame.locator(".tile")).to_have_count(12)
+    expect(toolbar.get_by_role("button",name="复制选中素材")).to_be_disabled()
+    frame.get_by_role("button",name="选区操作",exact=True).click()
+    focused=toolbar.locator('button[tabindex="0"]')
+    expect(focused).to_be_focused()
+    focused.press("Home")
+    toolbar.locator('button[tabindex="0"]').press("ArrowRight")
+    expect(toolbar.get_by_role("button",name="移除选中素材")).to_be_focused()
+    frame.get_by_role("button",name="重置",exact=True).click()
+    expect(frame.locator(".tile")).to_have_count(4)
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -385,6 +443,7 @@ CASES = [
     ("advanced-setting-disclosure", "高级设置渐进展开", disclosure),
     ("draft-save-conflict", "草稿保存与冲突处理", draft_save),
     ("timeline-range-selector", "时间范围 · 双端裁剪", timeline_range),
+    ("contextual-floating-toolbar", "浮动工具栏 · 选区操作", floating_toolbar),
 ]
 
 
