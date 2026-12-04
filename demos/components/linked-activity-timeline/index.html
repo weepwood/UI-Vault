@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>活动时间轴 · 区间联动</title>
+<style>
+:root{color-scheme:light;--bg:#edf1f4;--surface:#fff;--ink:#24323e;--muted:#586979;--line:#d8e1e8;--soft:#f4f7f9;--accent:#305e8e;--selected:#e2edf9;--blue:#477db1;--teal:#358479;--gold:#a66a30;--blue-ink:#345e90;--teal-ink:#27675e;--gold-ink:#86521f;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#182027;--surface:#252f39;--ink:#eaf0f6;--muted:#b1bfcc;--line:#435362;--soft:#303d49;--accent:#a5cbf4;--selected:#344d66;--blue:#80acd9;--teal:#78bfb0;--gold:#e2b075;--blue-ink:#b3d7ff;--teal-ink:#a4e2d1;--gold-ink:#f4cd9f}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1040px;margin:auto}h1,h2,h3,p,dl,dd{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:15px}h3{font-size:13px}.hint{font-size:12px;color:var(--muted);margin-top:5px}button,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:7px 10px}button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.shell{margin-top:20px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}.head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.presets{display:flex;gap:6px;flex-wrap:wrap}.presets button{font-size:12px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}.metric{background:var(--surface);padding:16px 18px;min-width:0}.metric dt{font-size:12px;color:var(--muted)}.metric dd:not(.metric-note){font-size:clamp(20px,3vw,30px);font-weight:650;letter-spacing:-.035em;font-variant-numeric:tabular-nums;margin:4px 0}.metric .metric-note{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.overview{padding:18px}.overview-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px}.legend span{display:flex;gap:5px;align-items:center}.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}.blue{background:var(--blue)}.teal{background:var(--teal)}.gold{background:var(--gold)}
+.chart{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px;margin-top:18px}.scale{height:152px;display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}.plot{position:relative;height:152px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%);touch-action:pan-y;cursor:crosshair;user-select:none}.bars{position:absolute;inset:0;display:grid;grid-template-columns:repeat(28,minmax(0,1fr));pointer-events:none}.day{min-width:0;height:100%;padding-inline:clamp(1px,.28vw,3px);display:flex;flex-direction:column-reverse;justify-content:flex-start;opacity:.36}.day[data-in=true]{opacity:1}.seg{display:block;flex:none;min-height:0}.seg:last-child{border-radius:2px 2px 0 0}.selection{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 8%,transparent);outline:1px solid var(--accent);outline-offset:-1px;pointer-events:none;z-index:1}.selection::before,.selection::after{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}.selection::before{left:0}.selection::after{right:0}.axis{grid-column:2;display:grid;grid-template-columns:repeat(28,minmax(0,1fr));font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}.axis span{justify-self:center;white-space:nowrap}.axis span:nth-child(1){grid-column:1;justify-self:start}.axis span:nth-child(2){grid-column:7}.axis span:nth-child(3){grid-column:14}.axis span:nth-child(4){grid-column:21}.axis span:nth-child(5){grid-column:28;justify-self:end}.range-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;max-width:410px}.range-tools label,.detail-select{display:grid;gap:5px;font-size:12px;font-weight:600;min-width:0}.range-tools select,.detail-select select{width:100%;min-width:0}.range-text{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);margin-top:10px}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--line)}.section{min-width:0;padding:18px}.section+.section{border-left:1px solid var(--line)}.dist{display:grid;gap:12px;margin-top:16px}.dist-row{display:grid;gap:5px}.dist-label{display:flex;gap:6px;justify-content:space-between;font-size:12px;align-items:center}.dist-label b{font-weight:600;font-variant-numeric:tabular-nums}.dist-label span{display:flex;gap:6px;align-items:center}.track{height:7px;border-radius:4px;background:var(--soft);overflow:hidden}.fill{height:100%;border-radius:4px}.detail-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.detail-select{flex:0 1 140px}.detail{display:grid;gap:9px;margin-top:12px}.detail-row{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;color:var(--muted)}.detail-row strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.detail-total{border-top:1px solid var(--line);padding-top:8px}.footer{padding:10px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:640px){.head,.section,.overview{padding:14px}.presets{width:100%}.presets button{flex:1;padding-inline:5px}.lower{grid-template-columns:minmax(0,1fr)}.section+.section{border-left:0;border-top:1px solid var(--line)}.metric{padding:12px 8px}.metric dt{font-size:11px}.metric dd:not(.metric-note){font-size:20px}.metric .metric-note{font-size:10px}.chart{grid-template-columns:26px minmax(0,1fr);gap:4px}.plot,.scale{height:128px}.legend{gap:8px}.axis span:nth-child(2),.axis span:nth-child(4){display:none}.range-tools{gap:8px}.range-tools select{padding-inline:4px}.detail-select{flex:1;min-width:110px}}
+</style></head><body><main>
+<header><h1>活动时间轴 · 区间联动</h1><p class="hint">从全局趋势中选择区间，同时观察活动总量、分类构成与单日明细。</p></header>
+<section class="shell" aria-label="活动分析示例"><div class="head"><div><h2>工作活动 / 28 天</h2><p class="hint">2026 年 11 月 1–28 日 · 固定模拟数据 · 单位：分钟</p></div><div class="presets" role="group" aria-label="日期范围预设"><button id="all" aria-pressed="false">全部 28 天</button><button id="last14" aria-pressed="true">最后 14 天</button><button id="last7" aria-pressed="false">最后 7 天</button></div></div>
+<dl class="metrics"><div class="metric"><dt>累计时长</dt><dd id="total">—</dd><dd class="metric-note" id="total-note"></dd></div><div class="metric"><dt>日均时长</dt><dd id="average">—</dd><dd class="metric-note">包含零活动日期</dd></div><div class="metric"><dt>峰值日期</dt><dd id="peak">—</dd><dd class="metric-note" id="peak-note"></dd></div></dl>
+<section class="overview" aria-labelledby="overview-title"><div class="overview-head"><h2 id="overview-title">每日活动分布</h2><div class="legend" aria-label="分类图例"><span><i class="swatch blue"></i>开发</span><span><i class="swatch teal"></i>设计</span><span><i class="swatch gold"></i>研究</span></div></div><p class="hint" id="chart-help">鼠标拖动选择区间，点击定位单日；触屏或键盘使用下方日期选择器。Esc 取消尚未完成的拖动。</p>
+<div class="chart"><div class="scale" aria-hidden="true"><span>480</span><span>360</span><span>240</span><span>120</span><span>0</span></div><div class="plot" id="plot" aria-hidden="true"><div id="bars" class="bars"></div><div id="selection" class="selection"></div></div><div class="axis" aria-hidden="true"><span>11/01</span><span>11/07</span><span>11/14</span><span>11/21</span><span>11/28</span></div></div>
+<div class="range-tools"><label for="start">起始日期<select id="start"></select></label><label for="end">结束日期<select id="end"></select></label></div><p class="range-text" id="range-text"></p></section>
+<div class="lower"><section class="section" aria-labelledby="dist-title"><h2 id="dist-title">区间分类构成</h2><p class="hint">各分类占所选区间总时长的比例</p><div id="dist" class="dist"></div></section><section class="section" aria-labelledby="detail-title"><div class="detail-head"><div><h2 id="detail-title">单日明细</h2><p class="hint">仅显示选中区间内的日期</p></div><label class="detail-select" for="day">查看日期<select id="day"></select></label></div><div id="detail" class="detail"></div></section></div><p id="status" class="footer" role="status">已选择最后 14 天。</p></section>
+</main><script>
+const $=id=>document.getElementById(id),plot=$('plot'),bars=$('bars');
+const labels=['开发','设计','研究'],classes=['blue','teal','gold'];
+// Explicit synthetic integer-minute records, including two zero-activity days.
+const values=[[120,72,38],[175,54,62],[202,88,35],[148,115,50],[235,82,45],[0,0,0],[52,30,70],[180,96,44],[225,74,58],[158,132,49],[260,100,52],[210,92,48],[65,42,80],[0,0,0],[172,98,46],[224,72,70],[186,145,48],[278,90,54],[240,106,59],[90,45,92],[58,40,68],[168,103,56],[215,120,50],[252,88,62],[198,142,65],[280,112,62],[84,40,90],[60,52,77]];
+const total=a=>a.reduce((s,x)=>s+x,0),fmt=n=>n+' 分钟',date=i=>'11月'+String(i+1).padStart(2,'0')+'日';
+let range=[14,27],day=27,drag=null;
+const dayNodes=values.map((v,i)=>{const n=document.createElement('div');n.className='day';n.dataset.index=i;v.forEach((x,k)=>{const s=document.createElement('span');s.className='seg '+classes[k];s.style.height=x/480*100+'%';n.append(s);});bars.append(n);return n;});
+for(const id of ['start','end'])$(id).append(...values.map((_,i)=>new Option(date(i),i)));
+function summary(r){
+ const rows=values.slice(r[0],r[1]+1),sums=labels.map((_,k)=>rows.reduce((s,v)=>s+v[k],0)),sum=total(sums);
+ let peak=r[0];for(let i=r[0]+1;i<=r[1];i++)if(total(values[i])>total(values[peak]))peak=i;
+ return {sums,sum,peak,days:rows.length};
+}
+function time(n){return (n/60).toFixed(1)+' h';}
+function rangeLabel(r,temporary=false){$('range-text').textContent=date(r[0])+' – '+date(r[1])+' · '+(r[1]-r[0]+1)+' 天'+(temporary?' · 预览，松开应用':'');}
+function preview(r,temporary=false){
+ rangeLabel(r,temporary);
+ $('selection').style.left=r[0]/28*100+'%';$('selection').style.width=(r[1]-r[0]+1)/28*100+'%';
+ dayNodes.forEach((n,i)=>n.dataset.in=String(i>=r[0]&&i<=r[1]));
+}
+function updateDetail(){
+ const v=values[day];$('detail').replaceChildren(...labels.map((label,k)=>row(label,fmt(v[k]))),row('合计',fmt(total(v)),true));
+}
+function row(label,value,end=false){const n=document.createElement('div');n.className='detail-row'+(end?' detail-total':'');const l=document.createElement('span'),r=document.createElement('strong');l.textContent=label;r.textContent=value;n.append(l,r);return n;}
+function render(){
+ const [a,b]=range,s=summary(range);day=Math.min(b,Math.max(a,day));
+ preview(range);$('start').value=a;$('end').value=b;
+ for(const o of $('start').options)o.disabled=Number(o.value)>b;
+ for(const o of $('end').options)o.disabled=Number(o.value)<a;
+ for(const [id,start] of [['all',0],['last14',14],['last7',21]])$(id).setAttribute('aria-pressed',String(a===start&&b===27));
+ $('total').textContent=time(s.sum);$('total-note').textContent=fmt(s.sum)+' / '+s.days+' 天';
+ $('average').textContent=time(s.sum/s.days);
+ $('peak').textContent=s.sum?date(s.peak).replace('11月','11/').replace('日',''):'—';$('peak-note').textContent=s.sum?fmt(total(values[s.peak])):'区间无活动';
+ $('range-text').textContent=date(a)+' – '+date(b)+' · '+s.days+' 天';
+ $('dist').replaceChildren(...labels.map((l,k)=>{
+  const n=document.createElement('div');n.className='dist-row';const top=document.createElement('div');top.className='dist-label';
+  const title=document.createElement('span'),swatch=document.createElement('i');swatch.className='swatch '+classes[k];title.append(swatch,l);
+  const value=document.createElement('b');const percentage=s.sum?s.sums[k]/s.sum*100:0;value.textContent=fmt(s.sums[k])+' · '+percentage.toFixed(1)+'%';
+  top.append(title,value);const track=document.createElement('div');track.className='track';track.setAttribute('aria-hidden','true');const fill=document.createElement('div');fill.className='fill '+classes[k];fill.style.width=percentage+'%';track.append(fill);n.append(top,track);return n;
+ }));
+ $('day').replaceChildren(...values.slice(a,b+1).map((_,i)=>new Option(date(a+i),a+i)));$('day').value=day;updateDetail();
+}
+function commit(a,b){range=[Math.min(a,b),Math.max(a,b)];render();$('status').textContent='已选择 '+date(range[0])+' 至 '+date(range[1])+'，共 '+(range[1]-range[0]+1)+' 天。';}
+function index(e){const r=plot.getBoundingClientRect();return Math.max(0,Math.min(27,Math.floor((e.clientX-r.left)/r.width*28)));}
+function cancel(){if(!drag)return;const d=drag;drag=null;if(plot.hasPointerCapture(d.id))plot.releasePointerCapture(d.id);preview(range);$('status').textContent='已取消区间选择，保留原日期范围。';}
+plot.addEventListener('pointerdown',e=>{
+ if(drag||!e.isPrimary||e.button!==0||e.pointerType==='touch')return;
+ e.preventDefault();drag={id:e.pointerId,start:index(e),end:index(e)};plot.setPointerCapture(e.pointerId);preview([drag.start,drag.end],true);
+});
+plot.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){drag.end=index(e);preview([Math.min(drag.start,drag.end),Math.max(drag.start,drag.end)],true);}});
+plot.addEventListener('pointerup',e=>{if(drag?.id!==e.pointerId)return;const d=drag;drag=null;if(plot.hasPointerCapture(d.id))plot.releasePointerCapture(d.id);commit(d.start,index(e));});
+for(const t of ['pointercancel','lostpointercapture'])plot.addEventListener(t,e=>{if(drag?.id===e.pointerId)cancel();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();cancel();}});window.addEventListener('blur',cancel);window.addEventListener('resize',cancel);
+for(const [id,a] of [['all',0],['last14',14],['last7',21]])$(id).addEventListener('click',()=>{cancel();commit(a,27);});
+$('start').addEventListener('change',()=>{cancel();commit(Number($('start').value),range[1]);});
+$('end').addEventListener('change',()=>{cancel();commit(range[0],Number($('end').value));});
+$('day').addEventListener('change',()=>{day=Number($('day').value);updateDetail();$('status').textContent='正在查看 '+date(day)+' 的活动明细。';});
+render();
+</script></body></html>

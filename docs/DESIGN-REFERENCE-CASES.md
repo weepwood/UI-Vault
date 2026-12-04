@@ -89,3 +89,9 @@
 - [方向性材质 · 拉丝与磨砂](../demos/components/directional-material-swatch/DESIGN.md)：固定种子方向噪声、旋转椭圆高光、粗糙度、方向性、角度与光源控制；独立边缘层、实色降级和三种原创艺术预设。参考方向粗糙度概念，不宣称真实 BRDF 或材料测量。
 
 本轮验收：公开资产552→553，npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组像素与布局通过；0°/90° 高光红通道采样中心/右/下分别 225/219/150 与 225/153/216，各向同性且无纹理时旋转像素签名不变，粗糙度32%→100%中心红通道225→179，光源与纹理改变签名、重置恢复原签名、边缘层切换不改变底图；两浏览器320px模拟触控与 axe、强制 Canvas 不可用实色降级通过。实际三预设桌面及窄屏截图已复核。Chromium 三尺寸真实剪贴板含完整 HTML 和指南（16111字节），WebKit验证成功反馈。完整业务模式18/18、既有动效专项、独立320px页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/directional-material/{check.log,browser.log,reference-cases.log}及截图。二维艺术近似而非完整物理 BRDF、真实测量材质、高DPI原生精度或生产性能认证；未测试实体触屏/完整屏幕阅读器、真实宿主集成、Firefox、性能和正式发布全量回归。无新增依赖，未推送发布。
+
+## 活动数据与区间联动
+
+- [活动时间轴 · 区间联动](../demos/components/linked-activity-timeline/DESIGN.md)：固定纵轴的28天堆叠总览、区间预览与提交分离、真实汇总与分类/单日明细共享数据口径。原生日期与预设作为非拖拽替代；明确标记合成数据，不连接用户活动。
+
+本轮验收：公开资产553→554，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组联动与布局通过；独立核对固定模拟记录28天合计8295分钟、默认14天4657分钟、最后7天2376分钟，零活动日期无峰值且分类比例0%，明细日期与范围约束一致。双浏览器桌面真实鼠标反向拖选、预览期间指标保持、模拟pointercancel回退、松开提交及点击零活动单日通过；两次320px模拟触控与axe通过。修复定义列表中非dt/dd说明节点；旧驱动对原生option通用禁用断言误判，改用disabled属性与:disabled双重核验，未放宽产品约束。Chromium三尺寸实际剪贴板含完整HTML和指南（19999字节），WebKit核对成功反馈。完整业务模式19/19、独立320px页面与既有动效专项通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/linked-timeline/{check-closure.log,browser-final.log,reference-cases.log}及截图，保留早期失败记录。固定28天合成记录，不连接真实个人数据；尚未验证实体触屏拖动（触屏走原生选择器）、完整屏幕阅读器、真实宿主数据集成、Firefox、性能或发布全量回归；无新增依赖，未推送发布。

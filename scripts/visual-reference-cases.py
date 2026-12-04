@@ -838,6 +838,66 @@ def directional_material(frame):
     return {"horizontal":horizontal,"vertical":vertical,"rough_low":low,"rough_high":high}
 
 
+def activity_timeline(frame):
+    def assert_range(start,end,minutes,days,peak):
+        expect(frame.locator("#start")).to_have_value(str(start))
+        expect(frame.locator("#end")).to_have_value(str(end))
+        expect(frame.locator("#total-note")).to_have_text(f"{minutes} 分钟 / {days} 天")
+        expect(frame.locator("#peak")).to_have_text(peak)
+        assert frame.locator("#day option").count()==days
+        assert frame.locator('.day[data-in="true"]').count()==days
+    assert_range(14,27,4657,14,"11/26")
+    expect(frame.locator("#average")).to_have_text("5.5 h")
+    expect(frame.locator("#dist .dist-label b").nth(0)).to_have_text("2505 分钟 · 53.8%")
+    frame.locator("#last7").click()
+    assert_range(21,27,2376,7,"11/26")
+    expect(frame.locator("#day")).to_have_value("27")
+    frame.locator("#day").select_option("25")
+    expect(frame.locator("#detail .detail-total")).to_contain_text("454 分钟")
+    frame.locator("#all").click()
+    assert_range(0,27,8295,28,"11/26")
+    expect(frame.locator("#average")).to_have_text("4.9 h")
+    frame.locator("#start").select_option("5")
+    frame.locator("#end").select_option("5")
+    assert_range(5,5,0,1,"—")
+    expect(frame.locator("#average")).to_have_text("0.0 h")
+    expect(frame.locator("#day")).to_have_value("5")
+    assert frame.locator("#dist .dist-label b").all_text_contents()==["0 分钟 · 0.0%"]*3
+    assert frame.locator("#start option[value='6']").evaluate("e=>e.disabled && e.matches(':disabled')")
+    assert frame.locator("#end option[value='4']").evaluate("e=>e.disabled && e.matches(':disabled')")
+    frame.locator("#all").click()
+    frame.locator("#start").select_option("2")
+    frame.locator("#end").select_option("8")
+    assert_range(2,8,1829,7,"11/05")
+    expect(frame.locator("#day")).to_have_value("5")
+    frame.locator("#last14").click()
+    assert_range(14,27,4657,14,"11/26")
+
+
+def activity_pointer(frame,page):
+    plot=frame.locator("#plot")
+    plot.scroll_into_view_if_needed()
+    r=plot.bounding_box()
+    def x(i):return r["x"]+(i+.5)*r["width"]/28
+    y=r["y"]+r["height"]*.45
+    plot.evaluate("e=>e.addEventListener('pointerdown',v=>e.dataset.testPointer=v.pointerId,{once:true})")
+    page.mouse.move(x(9),y);page.mouse.down()
+    page.mouse.move(x(4),y,steps=8)
+    expect(frame.locator("#range-text")).to_contain_text("预览")
+    expect(frame.locator("#total-note")).to_have_text("4657 分钟 / 14 天")
+    plot.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{pointerId:Number(e.dataset.testPointer),bubbles:true}))")
+    page.mouse.up()
+    expect(frame.locator("#range-text")).not_to_contain_text("预览")
+    expect(frame.locator("#total-note")).to_have_text("4657 分钟 / 14 天")
+    page.mouse.move(x(9),y);page.mouse.down();page.mouse.move(x(4),y,steps=8);page.mouse.up()
+    expect(frame.locator("#start")).to_have_value("4")
+    expect(frame.locator("#end")).to_have_value("9")
+    expect(frame.locator("#total-note")).to_have_text("1530 分钟 / 6 天")
+    page.mouse.click(x(5),y)
+    expect(frame.locator("#total-note")).to_have_text("0 分钟 / 1 天")
+    frame.locator("#last14").click()
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -857,6 +917,7 @@ CASES = [
     ("editor-selection-motion", "编辑器选区 · 连续形变", editor_selection),
     ("spring-detent-slider", "弹簧停靠 · 手势驱动", spring_detent),
     ("directional-material-swatch", "方向性材质 · 拉丝与磨砂", directional_material),
+    ("linked-activity-timeline", "活动时间轴 · 区间联动", activity_timeline),
 ]
 
 
@@ -887,6 +948,8 @@ def verify(browser, origin, output):
                 inspector_pointer(frame,page)
             if slug == "hierarchy-resource-tree":
                 tree_pointer(frame,page)
+            if slug == "linked-activity-timeline":
+                activity_pointer(frame,page)
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
@@ -931,6 +994,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "linked-activity-timeline":
+                page.locator("#last7").tap()
+                expect(page.locator("#total-note")).to_have_text("2376 分钟 / 7 天")
+                page.locator("#day").select_option("25")
+                expect(page.locator("#detail .detail-total")).to_contain_text("454 分钟")
             if slug == "directional-material-swatch":
                 page.locator("#ceramic").tap()
                 expect(page.locator("#rough")).to_have_value("82")
