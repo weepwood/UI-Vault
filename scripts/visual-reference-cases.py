@@ -431,6 +431,75 @@ def floating_toolbar(frame):
     expect(frame.locator(".tile")).to_have_count(4)
 
 
+def property_inspector(frame):
+    splitter=frame.get_by_role("separator",name="属性检查器宽度")
+    panel=frame.locator("#inspector")
+    toggle=frame.locator("#toggle")
+    expect(panel).to_be_visible()
+    expect(splitter).to_have_attribute("aria-valuenow","264")
+    splitter.press("ArrowLeft")
+    expect(splitter).to_have_attribute("aria-valuenow","274")
+    splitter.press("End")
+    expect(splitter).to_have_attribute("aria-valuenow",splitter.get_attribute("aria-valuemax"))
+    splitter.press("Home")
+    expect(splitter).to_have_attribute("aria-valuenow","220")
+    splitter.press("Enter")
+    expect(panel).to_be_hidden()
+    expect(splitter).to_have_attribute("aria-valuenow","0")
+    expect(splitter).to_be_focused()
+    splitter.press("Enter")
+    expect(panel).to_be_visible()
+    expect(splitter).to_have_attribute("aria-valuenow","220")
+    frame.locator("#name").fill("新卡片 A")
+    frame.locator("#radius").fill("30")
+    frame.locator("#padding").fill("32")
+    frame.locator("#tone").select_option("clay")
+    frame.get_by_role("radio",name="居中").check()
+    expect(frame.locator("#preview-title")).to_have_text("新卡片 A")
+    assert frame.locator("#preview").evaluate("e=>getComputedStyle(e).borderTopLeftRadius")=="30px"
+    assert frame.locator("#preview").evaluate("e=>getComputedStyle(e).paddingTop")=="32px"
+    assert frame.locator("#preview").evaluate("e=>getComputedStyle(e).textAlign")=="center"
+    frame.locator("#b").click()
+    expect(frame.locator("#name")).to_have_value("薄雾 · 版式研究")
+    expect(frame.locator("#radius")).to_have_value("8")
+    frame.locator("#name").fill("新卡片 B")
+    frame.locator("#a").click()
+    expect(frame.locator("#name")).to_have_value("新卡片 A")
+    expect(frame.locator("#tone")).to_have_value("clay")
+    frame.locator("#property-reset").click()
+    expect(frame.locator("#name")).to_have_value("海盐 · 色彩研究")
+    expect(splitter).to_have_attribute("aria-valuenow","220")
+    frame.locator("#b").click()
+    expect(frame.locator("#name")).to_have_value("新卡片 B")
+    toggle.click()
+    expect(panel).to_be_hidden()
+    toggle.click()
+    expect(splitter).to_have_attribute("aria-valuenow","220")
+    frame.locator("#layout-reset").click()
+    expect(splitter).to_have_attribute("aria-valuenow","264")
+    expect(frame.locator("#name")).to_have_value("新卡片 B")
+
+
+def inspector_pointer(frame,page):
+    splitter=frame.locator("#divider")
+    rect=splitter.bounding_box()
+    x,y=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
+    splitter.evaluate("e=>e.addEventListener('pointerdown',event=>e.dataset.testPointer=event.pointerId,{once:true})")
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x-50,y,steps=5)
+    expect(splitter).to_have_attribute("aria-valuenow","314")
+    splitter.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{pointerId:Number(e.dataset.testPointer),bubbles:true}))")
+    page.mouse.up()
+    expect(splitter).to_have_attribute("aria-valuenow","264")
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x-50,y,steps=5)
+    page.mouse.up()
+    expect(splitter).to_have_attribute("aria-valuenow","314")
+    assert frame.locator("#canvas").evaluate("e=>e.getBoundingClientRect().width")>=300
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -444,6 +513,7 @@ CASES = [
     ("draft-save-conflict", "草稿保存与冲突处理", draft_save),
     ("timeline-range-selector", "时间范围 · 双端裁剪", timeline_range),
     ("contextual-floating-toolbar", "浮动工具栏 · 选区操作", floating_toolbar),
+    ("adjustable-property-inspector", "属性检查器 · 可调整分栏", property_inspector),
 ]
 
 
@@ -470,6 +540,8 @@ def verify(browser, origin, output):
             exercise(frame)
             if slug == "timeline-range-selector":
                 timeline_pointer(frame,page)
+            if slug == "adjustable-property-inspector":
+                inspector_pointer(frame,page)
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
@@ -500,6 +572,12 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "adjustable-property-inspector":
+                expect(page.locator("#divider")).to_be_hidden()
+                page.locator("#toggle").tap()
+                expect(page.locator("#inspector")).to_be_hidden()
+                page.locator("#toggle").tap()
+                expect(page.locator("#inspector")).to_be_visible()
             if slug == "timeline-range-selector":
                 page.locator("#full").tap()
                 expect(page.locator("#duration")).to_have_text("02:00")

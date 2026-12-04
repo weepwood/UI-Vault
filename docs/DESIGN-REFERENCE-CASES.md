@@ -53,3 +53,9 @@
 - [浮动工具栏 · 选区操作](../demos/components/contextual-floating-toolbar/DESIGN.md)：依据 W3C APG Toolbar Pattern，原创素材板真实多选、批量标记/复制/移除、单步撤销、锚点上下避让与窄屏底部备用；单 Tab 停靠点和方向导航，不修改真实文件，不建设通用浮层管理器。
 
 本轮验收：公开资产 546→547。最终 484/484 单测、类型检查、Lint、静态构建通过；Chromium/WebKit × 1440/390/320 六组浮层与批量操作专项，双浏览器320px模拟触控与 axe 扫描均通过；实际选中卡片、复制达到12项上限、撤销、Escape回焦、单Tab停靠、锚点离屏后底部备用和视口边界断言通过。Chromium 三组系统剪贴板包含完整 HTML 与指南（20120字节），WebKit核对成功反馈。完整业务案例12/12、独立320px深色页面通过。实际截图发现数字属性选择器和选中悬停底色问题，已修复并复验；测试夹具因操作名称由标记变成取消重点而调整，保留真实名称和焦点断言。证据为 Git 外 artifacts/UI-Vault/asset-refinement-20261204/floating-toolbar/ 下 check-final-2.log、browser-final.log、reference-cases.log、截图。本地原创示例不修改真实文件，无真实硬件/屏幕阅读器全面验收，不涉及 Firefox、性能或发布全量回归；未推送发布。
+
+## 可调整分栏与属性检查器
+
+- [属性检查器 · 可调整分栏](../demos/components/adjustable-property-inspector/DESIGN.md)：独立的对象属性编辑、真实几何宽度约束、键盘 separator、捕获取消和内联降级。布局偏好与对象状态相互独立，避免将示例误作完整编辑器。
+
+本轮验收：公开资产 547→548，最终 npm run check 484/484、类型、Lint、构建与静态产物通过。Chromium/WebKit × 1440/390/320 六组交互，双浏览器跨断点偏好恢复、320px 模拟触控与 axe 通过。桌面指针拖动及模拟 pointercancel 回退、两个对象属性隔离、键盘宽度约束、折叠恢复和窄屏内联通过。实际测得 690px 视口时原 clientWidth=647 而几何宽 646.625，画布 299.625px，已改用真实几何宽向下取整并保留最小 300px 断言；修复主内容内辅助地标为命名 section。Chromium 三尺寸系统剪贴板含完整 HTML 与指南（18822 字节），WebKit 验证成功反馈。完整业务案例13/13、独立320px深色页面通过。证据为 Git 外 artifacts/UI-Vault/asset-refinement-20261204/property-inspector/{check-final-2.log,browser-final-2.log,reference-cases.log} 和截图。未验证真实触屏拖分隔条、完整屏幕阅读器、宿主容器集成；未开展 Firefox、性能或发布全量回归。未推送发布。
