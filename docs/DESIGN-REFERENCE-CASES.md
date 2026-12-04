@@ -41,3 +41,9 @@
 使用时可把「宿主约束 + 指南行为 + 对应源码」一起交给 AI：保留项目自己的设计 Token、数据与授权机制，只移植已证明有意义的状态变化。
 
 本批浏览器验收：构建后运行 `python scripts/visual-reference-cases.py`（需要 Playwright Chromium）。
+
+## 精确范围控制
+
+- [时间范围 · 双端裁剪](../demos/components/timeline-range-selector/DESIGN.md)：参考 W3C APG 双端滑杆与 MDN Pointer Events，独立时间区间、键盘和原子分秒输入。拖动取消恢复起始区间，应用只确认本地快照。适合媒体、时间窗口和范围处理，不宣称真实音频裁剪或屏幕阅读器完整认证。
+
+本轮实际验收：以 ba4dcc5 为基线，公开资产 545→546，原始资产均保留。最终 npm run check 484/484、类型、Lint、构建及静态产物检查通过。Chromium/WebKit × 1440/390/320 三尺寸时间范围交互、真实鼠标拖动与模拟 pointercancel 后恢复均通过；320px 触控预设和独立 axe 检查通过。Chromium 三尺寸真实剪贴板均附最新 HTML 与指南（16740 字节）；WebKit 仅核对成功反馈。完整业务案例脚本 11/11 通过，320px 深色独立页面检查通过。原任务进度条关联 label 在本机旧 Chromium 驱动中可访问名称为空，补 aria-labelledby 后保留原断言并通过。外部波形为视觉示意，不验收真实媒体、物理触屏拖拽或屏幕阅读器。证据位于 Git 外 artifacts/UI-Vault/asset-refinement-20261204/。未运行性能、Firefox 或正式发布全量回归。

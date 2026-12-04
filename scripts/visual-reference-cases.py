@@ -312,6 +312,67 @@ def draft_save(frame):
     expect(notice).to_have_attribute("data-phase", "saved")
 
 
+def timeline_range(frame):
+    start=frame.get_by_role("slider",name="起始时间",exact=True)
+    end=frame.get_by_role("slider",name="结束时间",exact=True)
+    first=frame.get_by_label("起点（分:秒）")
+    last=frame.get_by_label("终点（分:秒）")
+    expect(start).to_have_attribute("aria-valuenow","18")
+    start.press("End")
+    expect(start).to_have_attribute("aria-valuenow","85")
+    expect(end).to_have_attribute("aria-valuemin","90")
+    end.press("Home")
+    expect(end).to_have_attribute("aria-valuenow","90")
+    expect(frame.locator("#duration")).to_have_text("00:05")
+    start.press("Home")
+    end.press("End")
+    expect(frame.locator("#duration")).to_have_text("02:00")
+    first.fill("01:40")
+    last.fill("01:42")
+    last.press("Enter")
+    expect(last).to_have_attribute("aria-invalid","true")
+    expect(first).to_have_value("01:40")
+    expect(start).to_have_attribute("aria-valuenow","0")
+    last.fill("01:55")
+    last.press("Enter")
+    expect(start).to_have_attribute("aria-valuenow","100")
+    expect(end).to_have_attribute("aria-valuenow","115")
+    frame.get_by_role("button",name="应用范围").click()
+    expect(frame.get_by_role("status")).to_contain_text("01:40 – 01:55")
+    expect(frame.get_by_role("button",name="应用范围")).to_be_disabled()
+    first.fill("01:35")
+    expect(frame.get_by_role("button",name="应用范围")).to_be_enabled()
+    first.press("Escape")
+    expect(first).to_have_value("01:40")
+    frame.get_by_role("button",name="恢复默认").click()
+    expect(start).to_have_attribute("aria-valuenow","18")
+    start.press("PageUp")
+    expect(start).to_have_attribute("aria-valuenow","28")
+    expect(end).to_have_attribute("aria-valuemin","33")
+
+
+def timeline_pointer(frame, page):
+    start=frame.locator("#start")
+    rail=frame.locator("#rail")
+    frame.locator("#reset").click()
+    rect=start.bounding_box()
+    width=rail.bounding_box()["width"]
+    x,y=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
+    start.evaluate("e=>e.addEventListener('pointerdown',event=>e.dataset.testPointer=event.pointerId,{once:true})")
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+width*.2,y,steps=7)
+    expect(start).to_have_attribute("aria-valuenow","42")
+    start.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{pointerId:Number(e.dataset.testPointer),bubbles:true}))")
+    page.mouse.up()
+    expect(start).to_have_attribute("aria-valuenow","18")
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+width*.2,y,steps=7)
+    page.mouse.up()
+    expect(start).to_have_attribute("aria-valuenow","42")
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -323,6 +384,7 @@ CASES = [
     ("file-selection-queue", "文件选择与校验队列", file_queue),
     ("advanced-setting-disclosure", "高级设置渐进展开", disclosure),
     ("draft-save-conflict", "草稿保存与冲突处理", draft_save),
+    ("timeline-range-selector", "时间范围 · 双端裁剪", timeline_range),
 ]
 
 
@@ -347,6 +409,8 @@ def verify(browser, origin, output):
             if output:
                 iframe.screenshot(path=str(output/(slug+".png")))
             exercise(frame)
+            if slug == "timeline-range-selector":
+                timeline_pointer(frame,page)
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
@@ -377,6 +441,11 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "timeline-range-selector":
+                page.locator("#full").tap()
+                expect(page.locator("#duration")).to_have_text("02:00")
+                page.locator("#reset").tap()
+                expect(page.locator("#duration")).to_have_text("01:12")
             if slug == "visual-comparison-slider":
                 page.get_by_role("button", name="只看新版").tap()
                 expect(page.get_by_role("slider")).to_have_value("0")

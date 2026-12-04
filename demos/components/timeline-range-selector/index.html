@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>时间范围 · 双端裁剪</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#222d3a;--muted:#586778;--line:#d8e0e8;--track:#e9eef3;--accent:#285c9d;--accent-text:#fff;--select:#dce9fa;--wave:#8a9aaf;--selected-wave:#3868a5;--error:#9f3527;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181e26;--panel:#222b36;--ink:#e7edf5;--muted:#aebdce;--line:#414e5e;--track:#2d3846;--accent:#a5caff;--accent-text:#182d47;--select:#344d6c;--wave:#8496ad;--selected-wave:#c4ddff;--error:#ffb5a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,4vw,48px)}main{max-width:680px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,4vw,29px);letter-spacing:-.025em}h2{font-size:14px}p,.secondary{color:var(--muted);font-size:13px}header>p{margin-top:5px}.panel{margin-top:22px;padding:clamp(16px,4vw,24px);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 32px #101e3010}.summary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.summary strong{font-size:27px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.summary .duration{display:flex;flex-direction:column}.summary .secondary{font-size:12px}
+.timeline{margin:20px 0 14px;padding-inline:22px}.ruler{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;margin-bottom:8px}.rail{position:relative;height:84px;isolation:isolate;--start:15%;--end:75%}.rail-bg,.band{position:absolute;inset:0;border-radius:8px;pointer-events:none}.rail-bg{background:var(--track);border:1px solid var(--line)}.band{left:var(--start);right:calc(100% - var(--end));background:var(--select);border:1px solid var(--accent);border-radius:3px;z-index:1}.wave{position:absolute;inset:8px 3px;display:flex;align-items:center;gap:2px;pointer-events:none;z-index:2;overflow:hidden}.wave i{flex:1;min-width:1px;background:var(--wave);border-radius:2px}.wave i[data-selected=true]{background:var(--selected-wave)}.thumb{position:absolute;z-index:3;top:0;bottom:0;width:44px;transform:translateX(-50%);cursor:ew-resize;touch-action:none;outline:none;display:grid;place-items:center}.thumb.start{left:var(--start)}.thumb.end{left:var(--end)}.thumb:focus-visible,.thumb[data-dragging=true]{z-index:4}.thumb::before{content:"";position:absolute;inset:0 16px;border-radius:4px;background:var(--accent);border:1px solid var(--panel)}.thumb::after{content:"";width:3px;height:21px;border-inline:1px solid var(--accent-text);position:relative}.thumb:focus-visible::before{outline:2px solid var(--accent);outline-offset:2px}.thumb[data-dragging=true]::before{box-shadow:0 0 0 3px var(--select)}.rail[data-active=end] .end,.rail[data-active=start] .start{z-index:4}.hint{font-size:12px;margin-top:10px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}.field{min-width:0}.field label{display:block;font-size:12px;font-weight:600;margin-bottom:6px}.field input{width:100%;min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font:inherit;font-variant-numeric:tabular-nums}.field input[aria-invalid=true]{border-color:var(--error)}.error{color:var(--error);font-size:12px;margin-top:5px}.error:empty{display:none}.actions{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}button{font:inherit;min-height:44px;border:1px solid var(--line);color:var(--ink);background:var(--panel);border-radius:8px;padding:8px 12px;cursor:pointer}button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}button:hover:not(.primary){background:var(--track)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.result{margin-top:14px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.actions>div{display:flex;gap:8px;flex-wrap:wrap}button:disabled{opacity:.55;cursor:default}
+@media(max-width:380px){.ruler span:nth-child(2),.ruler span:nth-child(4){display:none}.fields{gap:8px}.panel{padding:14px}.summary strong{font-size:24px}.actions>div{width:100%}.actions>div button{flex:1}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>时间范围 · 双端裁剪</h1><p>选择一段连续时间，用于后续导出或范围处理。</p></header>
+<section class="panel" aria-labelledby="title">
+<div class="summary"><div><h2 id="title">录音片段 01</h2><p>示例波形 · 全长 02:00</p></div><div class="duration"><span class="secondary">选中时长</span><strong id="duration">01:12</strong></div></div>
+<div class="timeline">
+<div class="ruler" aria-hidden="true"><span>00:00</span><span>00:30</span><span>01:00</span><span>01:30</span><span>02:00</span></div>
+<div id="rail" class="rail" role="group" aria-label="时间范围滑杆">
+<div class="rail-bg"></div><div class="band"></div><div class="wave" id="wave" aria-hidden="true"></div>
+<div class="thumb start" id="start" role="slider" tabindex="0" aria-label="起始时间" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="85" aria-valuenow="18" aria-valuetext="00:18" aria-describedby="hint"></div>
+<div class="thumb end" id="end" role="slider" tabindex="0" aria-label="结束时间" aria-orientation="horizontal" aria-valuemin="23" aria-valuemax="120" aria-valuenow="90" aria-valuetext="01:30" aria-describedby="hint"></div>
+</div>
+<p id="hint" class="hint">拖动任一边缘，或用方向键调整 1 秒、Page Up/Down 调整 10 秒。最短 5 秒。输入分秒后按 Enter 更新预览。</p>
+</div>
+<div class="fields">
+<div class="field"><label for="from">起点（分:秒）</label><input id="from" type="text" inputmode="text" maxlength="5" value="00:18" aria-describedby="from-error"><p id="from-error" class="error" role="alert"></p></div>
+<div class="field"><label for="to">终点（分:秒）</label><input id="to" type="text" inputmode="text" maxlength="5" value="01:30" aria-describedby="to-error"><p id="to-error" class="error" role="alert"></p></div>
+</div>
+<div class="actions"><button id="full">选择全段</button><div><button id="reset">恢复默认</button><button id="apply" class="primary">应用范围</button></div></div>
+<p id="result" class="result" role="status">尚未应用。这里只演示范围选择，不处理音频。</p>
+</section>
+</main>
+<script>
+const MAX=120,MIN=5,$=id=>document.getElementById(id);
+const rail=$('rail'),thumbs={start:$('start'),end:$('end')},fields={start:$('from'),end:$('to')},errors={start:$('from-error'),end:$('to-error')};
+let range={start:18,end:90},drag=null,applied=null;
+const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const parse=s=>{const m=/^(\d{1,2}):([0-5]\d)$/.exec(s.trim());return m?Number(m[1])*60+Number(m[2]):NaN;};
+const bars=Array.from({length:96},(_,i)=>{const b=document.createElement('i');b.style.height=(14+Math.round(70*Math.abs(Math.sin(i*.71)*Math.cos(i*.19)+.11*Math.sin(i*2.3))))+'%';$('wave').append(b);return b;});
+function bounds(key){return key==='start'?[0,range.end-MIN]:[range.start+MIN,MAX];}
+function clearError(key){errors[key].textContent='';fields[key].removeAttribute('aria-invalid');}
+function render(){
+ rail.style.setProperty('--start',range.start/MAX*100+'%');rail.style.setProperty('--end',range.end/MAX*100+'%');
+ $('duration').textContent=fmt(range.end-range.start);
+ for(const key of ['start','end']){
+  const [min,max]=bounds(key),thumb=thumbs[key];thumb.setAttribute('aria-valuemin',min);thumb.setAttribute('aria-valuemax',max);thumb.setAttribute('aria-valuenow',range[key]);thumb.setAttribute('aria-valuetext',fmt(range[key]));
+  fields[key].value=fmt(range[key]);clearError(key);
+ }
+ for(let i=0;i<bars.length;i++){const t=(i+.5)/bars.length*MAX;bars[i].dataset.selected=String(t>=range.start&&t<=range.end);}
+ updateApply();
+}
+function set(key,value){const [min,max]=bounds(key);range[key]=Math.min(max,Math.max(min,Math.round(value)));render();}
+function finish(cancel=false){if(!drag)return;const {key,id,original}=drag;drag=null;delete thumbs[key].dataset.dragging;if(thumbs[key].hasPointerCapture(id))thumbs[key].releasePointerCapture(id);if(cancel){range=original;render();}}
+function move(event){if(!drag||drag.id!==event.pointerId)return;const rect=rail.getBoundingClientRect();if(rect.width>0)set(drag.key,(event.clientX-rect.left-drag.offset)/rect.width*MAX);}
+for(const key of ['start','end']){
+ const thumb=thumbs[key],field=fields[key];
+ thumb.addEventListener('focus',()=>rail.dataset.active=key);
+ thumb.addEventListener('pointerdown',event=>{
+  if(drag||!event.isPrimary||event.button!==0)return;
+  event.preventDefault();thumb.focus();const rect=rail.getBoundingClientRect();
+  drag={key,id:event.pointerId,original:{...range},offset:event.clientX-(rect.left+range[key]/MAX*rect.width)};
+  thumb.setPointerCapture(event.pointerId);thumb.dataset.dragging='true';
+ });
+ thumb.addEventListener('pointermove',move);
+ thumb.addEventListener('pointerup',event=>{if(drag?.id===event.pointerId){move(event);finish();}});
+ thumb.addEventListener('pointercancel',event=>{if(drag?.id===event.pointerId)finish(true);});
+ thumb.addEventListener('lostpointercapture',event=>{if(drag?.id===event.pointerId)finish(true);});
+ thumb.addEventListener('keydown',event=>{
+  if(event.isComposing)return;
+  if(event.key==='Escape'&&drag){event.preventDefault();finish(true);return;}
+  const [min,max]=bounds(key),steps={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-10,PageUp:10};
+  if(event.key in steps){event.preventDefault();finish();set(key,range[key]+steps[event.key]);}
+  else if(event.key==='Home'||event.key==='End'){event.preventDefault();finish();set(key,event.key==='Home'?min:max);}
+ });
+ field.addEventListener('input',()=>{clearError(key);updateApply();});
+ field.addEventListener('keydown',event=>{if(event.isComposing||event.keyCode===229)return;if(event.key==='Enter'){event.preventDefault();commitDraft();}else if(event.key==='Escape'){event.preventDefault();field.value=fmt(range[key]);clearError(key);updateApply();}});
+
+}
+window.addEventListener('blur',()=>finish(true));
+window.addEventListener('resize',()=>finish(true));
+$('full').addEventListener('click',()=>{finish();range={start:0,end:MAX};render();});
+$('reset').addEventListener('click',()=>{finish();range={start:18,end:90};render();});
+function updateApply(){
+ const start=parse(fields.start.value),end=parse(fields.end.value);
+ $('apply').disabled=!!applied&&applied.start===start&&applied.end===end;
+}
+function commitDraft(){
+ const start=parse(fields.start.value),end=parse(fields.end.value);
+ for(const key of ['start','end'])clearError(key);
+ if(!Number.isFinite(start)||start<0||start>MAX-MIN){fields.start.setAttribute('aria-invalid','true');errors.start.textContent='请输入 00:00 – 01:55 之间的时间。';fields.start.focus();return false;}
+ if(!Number.isFinite(end)||end>MAX||end<start+MIN){fields.end.setAttribute('aria-invalid','true');errors.end.textContent='结束时间须至少比起点晚 5 秒，且不超过 02:00。';fields.end.focus();return false;}
+ range={start,end};render();return true;
+}
+$('apply').addEventListener('click',()=>{
+ finish();
+ if(!commitDraft())return;
+ applied={...range};render();$('result').textContent='上次应用 '+fmt(range.start)+' – '+fmt(range.end)+'（'+fmt(range.end-range.start)+'）。仅当前演示状态。';$('result').tabIndex=-1;$('result').focus();
+});
+render();
+</script>
+</body>
+</html>
