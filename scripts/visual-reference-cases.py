@@ -648,6 +648,90 @@ def glass_material(frame):
     settle()
 
 
+def editor_selection(frame):
+    a=frame.locator('.object[data-id="a"]')
+    b=frame.locator('.object[data-id="b"]')
+    c=frame.locator('.object[data-id="c"]')
+    outline=frame.locator("#outline")
+    def aligned():
+        expect(outline).to_be_visible()
+        assert outline.evaluate("""e=>{
+          const r=e.getBoundingClientRect(),rs=[...document.querySelectorAll('.object[aria-pressed="true"]')].map(o=>o.getBoundingClientRect());
+          return Math.abs(r.left-Math.min(...rs.map(r=>r.left))+4)<1
+          &&Math.abs(r.top-Math.min(...rs.map(r=>r.top))+4)<1
+          &&Math.abs(r.right-Math.max(...rs.map(r=>r.right))-4)<1
+          &&Math.abs(r.bottom-Math.max(...rs.map(r=>r.bottom))-4)<1;
+        }""")
+    frame.locator("#duration").select_option("0")
+    aligned()
+    b.click()
+    expect(b).to_have_attribute("aria-pressed","true")
+    expect(a).to_have_attribute("aria-pressed","false")
+    aligned()
+    frame.locator("#multi").click()
+    c.click()
+    expect(frame.locator("#count")).to_have_text("2 项选中")
+    expect(outline).to_have_attribute("data-group","true")
+    aligned()
+    old_size=a.evaluate("e=>[e.offsetWidth,e.offsetHeight]")
+    frame.locator("#layout").click()
+    assert a.evaluate("e=>[e.offsetWidth,e.offsetHeight]")!=old_size
+    aligned()
+    frame.locator("#multi").click()
+    expect(c).to_have_attribute("aria-pressed","true")
+    expect(b).to_have_attribute("aria-pressed","false")
+    aligned()
+    c.press("ArrowLeft")
+    expect(b).to_be_focused()
+    expect(c).to_have_attribute("aria-pressed","true")
+    b.press("Space")
+    aligned()
+    b.press("Escape")
+    expect(outline).to_be_hidden()
+    expect(b).to_be_focused()
+    expect(frame.locator("#clear")).to_be_disabled()
+    b.press("Space")
+    aligned()
+    frame.locator("#clear").click()
+    expect(frame.locator("#multi")).to_be_focused()
+    expect(outline).to_be_hidden()
+    frame.locator("#reset").click()
+    expect(a).to_have_attribute("aria-pressed","true")
+    expect(frame.locator("#duration")).to_have_value("280")
+
+
+def selection_continuity(frame):
+    # Freeze an actual WAAPI animation midway, retarget synchronously and
+    # compare the rendered geometry before/after replacing it.
+    result=frame.locator("#outline").evaluate("""e=>{
+      const a=document.querySelector('.object[data-id="a"]'),b=document.querySelector('.object[data-id="b"]'),c=document.querySelector('.object[data-id="c"]'),d=document.querySelector('#duration');
+      d.value='700';d.dispatchEvent(new Event('change'));
+      const rect=()=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+      const jumps=[],counts=[];
+      for(const target of [b,a,c,b,a]){
+        const previous=e.getAnimations()[0];
+        if(previous){previous.pause();previous.currentTime=240;}
+        const before=rect();
+        target.click();
+        const current=e.getAnimations()[0];
+        if(!current)throw Error('expected animation');
+        current.pause();current.currentTime=0;
+        const after=rect();
+        jumps.push(Math.max(...before.map((x,i)=>Math.abs(x-after[i]))));
+        counts.push(e.getAnimations().length);
+        if(previous&&previous.playState!=='idle')throw Error('previous animation retained');
+      }
+      const current=e.getAnimations()[0];current.finish();
+      return {jumps,counts,pressed:a.getAttribute('aria-pressed')};
+    }""")
+    assert max(result["jumps"])<=1,result
+    assert result["counts"]==[1]*5 and result["pressed"]=="true",result
+    expect(frame.locator("#outline")).to_have_count(1)
+    frame.locator("#outline").evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    assert frame.locator("#outline").evaluate("e=>e.getAnimations().length")==0
+    return result
+
+
 CASES = [
     ("review-before-submit", "提交前复核", review),
     ("batch-selection-table", "表格批量选择", batch),
@@ -664,6 +748,7 @@ CASES = [
     ("adjustable-property-inspector", "属性检查器 · 可调整分栏", property_inspector),
     ("hierarchy-resource-tree", "资源树 · 层级拖拽", resource_tree),
     ("refractive-glass-panel", "玻璃浮层 · 背景折射", glass_material),
+    ("editor-selection-motion", "编辑器选区 · 连续形变", editor_selection),
 ]
 
 
@@ -711,6 +796,16 @@ def verify(browser, origin, output):
         assert not errors, errors
     finally:
         context.close()
+    motion_context = browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="no-preference")
+    try:
+        page=motion_context.new_page()
+        page.goto(origin+"?asset=editor-selection-motion",wait_until="domcontentloaded")
+        frame=page.locator('#preview-stage iframe[data-preview-frame="local"]').content_frame
+        expect(frame.locator("#outline")).to_be_visible()
+        frame.locator("#outline").evaluate("e=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        print("PASS selection continuity", selection_continuity(frame), flush=True)
+    finally:
+        motion_context.close()
     context = browser.new_context(viewport={"width": 320, "height": 760}, has_touch=True, is_mobile=True, color_scheme="dark", reduced_motion="reduce")
     try:
         page = context.new_page()
@@ -724,6 +819,12 @@ def verify(browser, origin, output):
                 result = page.evaluate("() => axe.run()")
                 violations = [rule["id"] for rule in result["violations"]]
                 assert not violations, (slug, violations)
+            if slug == "editor-selection-motion":
+                page.locator("#multi").tap()
+                page.locator('.object[data-id="b"]').tap()
+                expect(page.locator("#count")).to_have_text("2 项选中")
+                page.locator("#clear").tap()
+                expect(page.locator("#outline")).to_be_hidden()
             if slug == "refractive-glass-panel":
                 page.locator("#solid").tap()
                 expect(page.locator("#lens")).to_be_hidden()

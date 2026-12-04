@@ -71,3 +71,9 @@
 - [玻璃浮层 · 背景折射](../demos/components/refractive-glass-panel/DESIGN.md)：自有 Canvas 的真实像素映射、圆角距离场与法线位移、五点漫射、色层、高光和双层阴影。无位移与实色对照，文字独立，能力失败时明确降级，不宣称系统级液态玻璃或任意 DOM 折射。
 
 本轮验收：公开资产 549→550，最终 npm run check 484/484、类型、Lint、构建及静态产物通过。Chromium/WebKit × 1440/390/320 六组像素及布局测试通过：独立计算原位双线性采样的误差≤1.5，开启位移后边缘改变而中心不变，零位移与原位逐像素一致，背景偏移改变采样；两浏览器分别验证强制读取异常、模拟减少透明度偏好时不采样、320px 模拟触控与 axe。截图审查后桌面预览填满可用空间。Chromium 三尺寸系统剪贴板含完整 HTML 与设计指南（19185 字节），WebKit 验证成功反馈。完整业务模式 15/15、独立 320px 深色页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/refractive-glass/{check-closure.log,browser-final.log,reference-cases.log} 与截图。此为原创局部二维采样近似，非三维物理光学或系统 Liquid Glass，不采集任意 DOM 或屏幕；未进行实际低端硬件、性能基准、Firefox 或发布全量回归。未推送发布。
+
+## 编辑器选区与空间连续性
+
+- [编辑器选区 · 连续形变](../demos/components/editor-selection-motion/DESIGN.md)：单一共享几何边框、真实多选包围盒、布局切换及动画中断重定向，不缩放对象文字。通过 WAAPI 中途暂停并测量前后矩形验证几何连续性；不是严格速度继承、自由框选或完整画布编辑器。
+
+本轮验收：公开资产 550→551，最终 npm run check 484/484、类型、Lint、构建及静态产物通过。Chromium/WebKit × 1440/390/320 六组交互及几何测试；每组五次受控 WAAPI 中断重定向，30 次起始矩形最大误差均为 0 CSS px，始终只有一个当前动画，旧动画取消、结束后零残留；减少动效、跨尺寸收敛、双浏览器320px模拟触控及 axe 通过。单列布局原切换无可见变化，已调整为首尾强调高度交换并增加真实几何断言。Chromium 三尺寸系统剪贴板含 HTML 与指南（19183 字节）；WebKit 390px 首次最终测试系统剪贴板权限拒绝，应用明确反馈失败；独立重试三尺寸均成功反馈，未直接读回 WebKit 剪贴板。完整业务模式 16/16、独立真实动效回归及320px深色页面通过。证据 Git 外 artifacts/UI-Vault/asset-refinement-20261204/editor-selection-motion/{check-final.log,browser-final.log,webkit-retry.log,reference-cases.log} 与截图。本例仅同一未变换容器的装饰边框几何连续性，不等于严格速度继承或跨路由共享元素，不包含对象拖动、自由框选、完整屏幕阅读器验收；未开展 Firefox、性能或发布全量回归，未推送发布。

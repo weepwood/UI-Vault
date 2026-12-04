@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>编辑器选区 · 连续形变</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f3;--panel:#fff;--ink:#26313d;--muted:#596a79;--line:#d8e0e7;--soft:#f4f6f8;--canvas:#e9edf1;--accent:#285d9d;--selected:#e0ebfa;--accent-ink:#fff;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181e25;--panel:#242c35;--ink:#edf2f6;--muted:#adbdca;--line:#43505d;--soft:#303a45;--canvas:#1c242d;--accent:#a7caff;--selected:#344c69;--accent-ink:#172c46}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:960px;margin:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);min-height:44px;border-radius:8px;padding:8px 10px}button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
+.shell{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 224px}.canvas{min-width:0;padding:16px;background:var(--canvas)}.canvas-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.canvas-head span{font:11px/1.5 ui-monospace,monospace;color:var(--muted)}.stage{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:12px;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:14px 14px;border-radius:10px;min-width:0}
+.object{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:left;gap:6px;min-width:0;height:120px;border-radius:10px;padding:9px;background:var(--panel);position:relative;overflow-wrap:anywhere}.object:first-of-type{grid-column:1/-1}.stage[data-layout=bottom] .object:first-of-type{grid-column:auto}.stage[data-layout=bottom] .object:last-of-type{grid-column:1/-1}.object[aria-pressed=true]{background:var(--panel);border-color:var(--accent)}.object:hover:not(:disabled){background:var(--soft)}.object[aria-pressed=true]:hover{background:var(--panel)}.art{height:68px;border-radius:5px;position:relative;isolation:isolate;overflow:hidden;display:block;background:var(--art);color:var(--art-ink)}.art::before,.art::after{content:"";position:absolute;pointer-events:none}.art::before{width:58%;height:150%;top:-35%;left:35%;border-radius:50%;border:1px solid currentColor;transform:rotate(-25deg);opacity:.8}.art::after{width:28%;aspect-ratio:1;top:20%;left:12%;border-radius:50%;background:currentColor;opacity:.6}.object[data-id=b] .art::before{border-radius:0;transform:rotate(28deg);height:80%;top:8%}.object[data-id=b] .art::after{border-radius:4px;transform:rotate(-24deg)}.object[data-id=c] .art::before{background:currentColor;opacity:.28;top:15%;left:45%}.object[data-id=c] .art::after{left:20%;top:-25%}.object .name{font-size:12px;font-weight:650;display:flex;align-items:center;gap:5px;justify-content:space-between}.object .state{font-size:10px;color:var(--accent);white-space:nowrap}.outline{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none;border:1.5px solid var(--accent);border-radius:13px;box-shadow:0 0 0 1px var(--panel);box-sizing:border-box}.corner{width:7px;height:7px;position:absolute;background:var(--panel);border:1.5px solid var(--accent);border-radius:2px}.corner:nth-child(1){top:-4px;left:-4px}.corner:nth-child(2){top:-4px;right:-4px}.corner:nth-child(3){bottom:-4px;left:-4px}.corner:nth-child(4){bottom:-4px;right:-4px}.outline[data-group=true]{border-style:dashed}.outline[data-group=true] .corner{border-radius:50%}
+.inspector{padding:16px;min-width:0;background:var(--soft);border-left:1px solid var(--line)}.section{padding:14px 0;border-bottom:1px solid var(--line)}.section:first-of-type{padding-top:12px}.section:last-child{border-bottom:0}.selection-title{font-size:16px;font-weight:650;overflow-wrap:anywhere}.numbers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.numbers div{padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0}.numbers dt{font-size:10px;color:var(--muted)}.numbers dd{font:13px/1.5 ui-monospace,monospace;margin:2px 0 0;overflow-wrap:anywhere}.field{display:grid;gap:6px;font-size:12px;font-weight:600}.field select{width:100%;min-width:0}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}.canvas .hint{margin-top:14px}
+@media(max-width:640px){.layout{grid-template-columns:minmax(0,1fr)}.inspector{border-left:0;border-top:1px solid var(--line)}.canvas{padding:12px}.top{padding:12px}.actions{width:100%}.actions button{flex:1;padding-inline:7px}.stage{gap:14px}.object{height:108px}.art{height:58px}}
+@media(max-width:380px){.stage{grid-template-columns:minmax(0,1fr);gap:12px}.object,.object:first-of-type,.stage[data-layout=bottom] .object:last-of-type{grid-column:auto}.object{height:92px}.art{height:46px}.stage[data-layout=top] .object:first-of-type,.stage[data-layout=bottom] .object:last-of-type{height:124px}.stage[data-layout=top] .object:first-of-type .art,.stage[data-layout=bottom] .object:last-of-type .art{height:78px}}
+</style>
+</head>
+<body><main>
+<header><h1>编辑器选区 · 连续形变</h1><p class="hint">选区边框在对象之间移动，而文字与内容保持独立。快速切换可中断正在播放的动画。</p></header>
+<section class="shell" aria-label="对象选区编辑器">
+<div class="top"><div><h2>Composition / 选区实验</h2><p class="hint">单选、多选和布局切换</p></div><div class="actions"><button id="multi" aria-pressed="false">多选模式</button><button id="layout" aria-pressed="false">切换布局</button><button id="clear">清空选择</button></div></div>
+<div class="layout">
+<section class="canvas" aria-labelledby="canvas-title"><div class="canvas-head"><h2 id="canvas-title">对象画布</h2><span>3 OBJECTS / 01</span></div>
+<div id="stage" class="stage" role="group" aria-label="选择画布对象" data-layout="top">
+<button class="object" data-id="a" aria-label="海盐 · 几何" aria-pressed="true" style="--art:#cddfdc;--art-ink:#345e55"><span class="art" aria-hidden="true"></span><span class="name"><span>海盐 · 几何</span><span class="state" aria-hidden="true">已选</span></span></button>
+<button class="object" data-id="b" aria-label="暖陶 · 构成" aria-pressed="false" style="--art:#edc6b0;--art-ink:#854f3d"><span class="art" aria-hidden="true"></span><span class="name"><span>暖陶 · 构成</span><span class="state" aria-hidden="true"></span></span></button>
+<button class="object" data-id="c" aria-label="薄雾 · 色场" aria-pressed="false" style="--art:#dfd7ed;--art-ink:#64537f"><span class="art" aria-hidden="true"></span><span class="name"><span>薄雾 · 色场</span><span class="state" aria-hidden="true"></span></span></button>
+<div id="outline" class="outline" aria-hidden="true"><i class="corner"></i><i class="corner"></i><i class="corner"></i><i class="corner"></i></div>
+</div><p class="hint">点击对象或使用 Tab、空格选择；方向键切换相邻对象焦点，Esc 清空选区。边角仅标记边界，不是尺寸拖动手柄。</p></section>
+<section class="inspector" aria-labelledby="inspector-title"><h2 id="inspector-title">选区检查器</h2>
+<div class="section"><p id="selection-title" class="selection-title">海盐 · 几何</p><p class="hint" id="count">1 项选中</p><dl class="numbers"><div><dt>X</dt><dd id="x">—</dd></div><div><dt>Y</dt><dd id="y">—</dd></div><div><dt>宽度</dt><dd id="w">—</dd></div><div><dt>高度</dt><dd id="h">—</dd></div></dl><p class="hint">显示目标几何尺寸，而非中间帧。</p></div>
+<div class="section"><label class="field" for="duration">过渡时长<select id="duration"><option value="280">自然 · 280ms</option><option value="700">慢速观察 · 700ms</option><option value="0">即时 · 0ms</option></select></label><p class="hint" id="motion-note">从当前显示位置继续，不等待旧动画结束。</p></div>
+<div class="section"><button id="reset">恢复初始选区</button><p class="hint">数据仅存在于当前演示。</p></div>
+</section></div><p id="status" class="status" role="status">已选择海盐 · 几何。</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),stage=$('stage'),outline=$('outline'),objects=[...stage.querySelectorAll('.object')],reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let selected=new Set(['a']),multi=false,last='a',layout='top',running=null;
+const pad=4,props=['left','top','width','height'];
+const node=id=>objects.find(o=>o.dataset.id===id),say=s=>$('status').textContent=s;
+function localRect(el){const a=el.getBoundingClientRect(),b=stage.getBoundingClientRect();return {left:a.left-b.left-stage.clientLeft,top:a.top-b.top-stage.clientTop,width:a.width,height:a.height};}
+function bounds(){
+ const rs=objects.filter(o=>selected.has(o.dataset.id)).map(localRect);if(!rs.length)return null;
+ const l=Math.min(...rs.map(r=>r.left)),t=Math.min(...rs.map(r=>r.top)),r=Math.max(...rs.map(r=>r.left+r.width)),b=Math.max(...rs.map(r=>r.top+r.height));
+ return {left:l-pad,top:t-pad,width:r-l+pad*2,height:b-t+pad*2};
+}
+function css(r){return Object.fromEntries(props.map(k=>[k,r[k]+'px']));}
+function cancel(){if(running){const old=running;running=null;old.cancel();}}
+function duration(){return reduced.matches?0:Number($('duration').value);}
+function motionNote(){$('motion-note').textContent=reduced.matches?'系统减少动效 · 即时更新':duration()?'从当前显示位置继续，不等待旧动画结束。':'即时模式 · 不播放过渡';}
+function commit(start,animate=true){
+ cancel();
+ const target=bounds();outline.hidden=!target;
+ const ids=objects.filter(o=>selected.has(o.dataset.id));
+ for(const o of objects){const on=selected.has(o.dataset.id);o.setAttribute('aria-pressed',String(on));o.querySelector('.state').textContent=on?'已选':'';}
+ $('multi').setAttribute('aria-pressed',String(multi));$('layout').setAttribute('aria-pressed',String(layout==='bottom'));$('clear').disabled=!target;
+ $('selection-title').textContent=ids.length===1?ids[0].getAttribute('aria-label'):ids.length?ids.length+' 个对象':'未选择';
+ $('count').textContent=ids.length+' 项选中';outline.dataset.group=String(ids.length>1);
+ for(const [id,key] of [['x','left'],['y','top'],['w','width'],['h','height']])$(id).textContent=target?Math.round(target[key])+' px':'—';
+ motionNote();if(!target)return;
+ Object.assign(outline.style,css(target));
+ const ms=duration();
+ if(!animate||!start||!ms||typeof outline.animate!=='function'||props.every(k=>Math.abs(start[k]-target[k])<.25))return;
+ const animation=outline.animate([css(start),css(target)],{duration:ms,easing:'cubic-bezier(.2,.75,.25,1)'});
+ running=animation;
+ animation.finished.then(()=>{if(running===animation){running=null;animation.cancel();}},()=>{if(running===animation)running=null;});
+}
+function update(change,animate=true){const before=outline.hidden?null:localRect(outline);change();stage.dataset.layout=layout;commit(before,animate);}
+function describe(){say(selected.size?'已选择 '+selected.size+' 项。':'已清空选区。');}
+function select(id){update(()=>{if(multi){if(selected.has(id))selected.delete(id);else{selected.add(id);last=id;}}else{selected=new Set([id]);last=id;}});describe();}
+for(const o of objects){o.addEventListener('click',()=>select(o.dataset.id));o.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
+ const index=objects.indexOf(o),delta={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];
+ if(delta){e.preventDefault();objects[(index+delta+objects.length)%objects.length].focus();}
+});}
+$('multi').addEventListener('click',()=>{update(()=>{multi=!multi;if(!multi&&selected.size>1)selected=new Set([selected.has(last)?last:[...selected].at(-1)]);});describe();});
+$('layout').addEventListener('click',()=>{update(()=>layout=layout==='top'?'bottom':'top');say('已切换对象布局，选区保持。');});
+function clear(){update(()=>selected.clear());describe();}
+$('clear').addEventListener('click',()=>{clear();$('multi').focus();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229&&selected.size&&(stage.contains(document.activeElement)||document.activeElement===$('multi'))){e.preventDefault();clear();}});
+$('duration').addEventListener('change',()=>commit(null,false));
+$('reset').addEventListener('click',()=>{update(()=>{selected=new Set(['a']);multi=false;last='a';layout='top';$('duration').value='280';});say('已恢复初始选区。');});
+reduced.addEventListener('change',()=>commit(null,false));
+window.addEventListener('resize',()=>commit(null,false));
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>commit(null,false)).observe(stage);
+commit(null,false);
+</script></body></html>
