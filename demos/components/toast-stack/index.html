@@ -40,9 +40,21 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 <script>
 const stack=document.getElementById('stack'),live=document.getElementById('live');
 const kinds={ok:['保存成功','更改已写入本地演示数据。'],warn:['空间不足','演示空间已使用 86%，建议清理旧版本。'],error:['同步失败','网络中断，更改将在恢复后重试。']};
-let seq=0;const timers=new Map();
+let seq=0;const timers=new Map();let paused=false;
+function schedule(toast,ms){
+  const t={remaining:ms,startedAt:Date.now(),id:0};
+  t.id=setTimeout(()=>dismiss(toast),ms);timers.set(toast,t);
+}
+function pauseAll(){
+  if(paused)return;paused=true;
+  for(const t of timers.values()){clearTimeout(t.id);t.remaining-=Date.now()-t.startedAt;}
+}
+function resumeAll(){
+  if(!paused)return;paused=false;
+  for(const [toast,t] of timers) {clearTimeout(t.id);t.startedAt=Date.now();t.id=setTimeout(()=>dismiss(toast),Math.max(t.remaining,0));}
+}
 function dismiss(toast){
-  clearTimeout(timers.get(toast));timers.delete(toast);
+  const t=timers.get(toast);if(t)clearTimeout(t.id);timers.delete(toast);
   toast.style.opacity='0';toast.style.transform='translateY(8px)';
   setTimeout(()=>toast.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);
 }
@@ -55,12 +67,18 @@ function push(kind){
   x.addEventListener('click',()=>dismiss(toast));
   toast.append(text,x);stack.prepend(toast);
   live.textContent=`新通知：${title}。${body}`;
-  timers.set(toast,setTimeout(()=>dismiss(toast),6000));
+  if(paused){timers.set(toast,{remaining:6000,startedAt:Date.now(),id:0});}
+  else schedule(toast,6000);
 }
-stack.addEventListener('pointerenter',()=>stack.classList.add('expanded'));
-stack.addEventListener('pointerleave',()=>stack.classList.remove('expanded'));
-stack.addEventListener('focusin',()=>stack.classList.add('expanded'));
-stack.addEventListener('focusout',()=>{if(!stack.contains(document.activeElement))stack.classList.remove('expanded');});
+let hovering=false,focusing=false;
+function syncExpand(){
+  if(hovering||focusing){stack.classList.add('expanded');pauseAll();}
+  else{stack.classList.remove('expanded');resumeAll();}
+}
+stack.addEventListener('pointerenter',()=>{hovering=true;syncExpand();});
+stack.addEventListener('pointerleave',()=>{hovering=false;syncExpand();});
+stack.addEventListener('focusin',()=>{focusing=true;syncExpand();});
+stack.addEventListener('focusout',()=>{if(!stack.contains(document.activeElement)){focusing=false;syncExpand();}});
 document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>push(b.dataset.kind)));
 push('ok');
 </script></body></html>

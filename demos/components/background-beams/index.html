@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>光束背景 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 14px}
+.stage{position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(120% 140% at 50% 0%,#1b2b26 0%,#101815 55%,#0a0f0d 100%);min-height:340px;display:grid;place-items:center;padding:28px}
+.stage svg.beams{position:absolute;inset:0;width:100%;height:100%}
+.beam{fill:none;stroke:url(#beamGrad);stroke-width:1.6;stroke-linecap:round;pathLength:1;stroke-dasharray:.16 1.16;animation:flow linear infinite;opacity:.85}
+.beam.thin{stroke-width:1;opacity:.5}
+@keyframes flow{from{stroke-dashoffset:1.32}to{stroke-dashoffset:0}}
+.stage.paused .beam{animation-play-state:paused}
+.hero{position:relative;text-align:center;color:#eef3ee;max-width:430px}
+.hero h2{margin:0 0 8px;font-size:clamp(22px,4.5vw,30px)}
+.hero p{margin:0;color:#a9bcb1;font-size:14px}
+.hero .cta{margin-top:16px;background:#eef3ee;color:#12291d;border:0}
+@media (prefers-reduced-motion: reduce){.beam{animation:none;stroke-dasharray:none;opacity:.35}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>光束背景</h1><p class="muted">深色横幅里沿曲线流动的光束，为标题区垫一层安静的能量感</p></header>
+<div class="controls">
+  <button type="button" id="toggle" aria-pressed="true">暂停光束</button>
+</div>
+<section class="stage" id="stage" aria-label="光束背景演示区">
+  <svg class="beams" viewBox="0 0 600 340" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#7ee2a8" stop-opacity="0"/>
+        <stop offset=".5" stop-color="#a6d8bd"/>
+        <stop offset="1" stop-color="#7ee2a8" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path class="beam" style="animation-duration:7s" d="M-20 300 C140 260 180 90 330 70 S560 30 630 10"/>
+    <path class="beam thin" style="animation-duration:9s;animation-delay:-3s" d="M-20 330 C160 300 240 160 380 130 S580 90 630 70"/>
+    <path class="beam" style="animation-duration:8s;animation-delay:-5s" d="M-20 240 C120 230 220 40 400 30 S590 -10 640 -20"/>
+    <path class="beam thin" style="animation-duration:11s;animation-delay:-1.5s" d="M-20 90 C150 120 260 300 430 320 S600 330 640 320"/>
+    <path class="beam" style="animation-duration:10s;animation-delay:-6.5s" d="M60 -20 C120 120 90 240 200 350"/>
+    <path class="beam thin" style="animation-duration:12s;animation-delay:-8s" d="M420 -20 C400 110 470 230 430 350"/>
+    <path class="beam" style="animation-duration:9.5s;animation-delay:-2.2s" d="M-20 160 C180 150 330 210 640 180"/>
+  </svg>
+  <div class="hero"><h2>让背景自己流动起来</h2><p>光束只是装饰层：走预设曲线、互不干扰正文，对辅助技术隐藏，减少动效时退化为静态淡线。</p><button type="button" class="cta" id="ctaBtn">开始使用</button></div>
+</section>
+<p class="muted" style="margin-top:12px" role="status" id="status">光束沿 SVG 路径流动中；暂停后停在当前相位，不跳变。</p>
+</main>
+<script>
+const stage=document.getElementById('stage'),toggle=document.getElementById('toggle'),status=document.getElementById('status');
+toggle.addEventListener('click',()=>{
+  const paused=stage.classList.toggle('paused');
+  toggle.setAttribute('aria-pressed',String(!paused));
+  toggle.textContent=paused?'继续流动':'暂停光束';
+  status.textContent=paused?'光束已暂停（静态淡线仍在）。':'光束继续沿 SVG 路径流动。';
+});
+document.getElementById('ctaBtn').addEventListener('click',()=>{status.textContent='演示按钮：实际项目中这里跳转到注册或文档。';});
+</script></body></html>

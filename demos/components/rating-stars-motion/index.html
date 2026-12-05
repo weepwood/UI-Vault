@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>评分星级 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--star:light-dark(#d99a16,#f2c96d);--star-off:light-dark(#d8ddd6,#4a554e)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.stars{display:inline-flex;gap:6px;padding:10px;border-radius:14px;cursor:pointer}
+.stars:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.star{position:relative;width:44px;height:44px;flex:none}
+.star svg{width:44px;height:44px;display:block}
+.star .base{fill:var(--star-off)}
+.star .fillwrap{position:absolute;inset:0;overflow:hidden;width:0}
+.star .fillwrap svg{fill:var(--star)}
+.star.pop{animation:pop .38s cubic-bezier(.3,1.6,.4,1)}
+@keyframes pop{40%{transform:scale(1.22) rotate(-5deg)}}
+.verdict{font-size:19px;font-weight:700;margin:10px 0 2px;min-height:1.5em}
+.verdict small{color:var(--muted);font-weight:500;font-size:14px}
+.row{margin-top:14px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>评分星级</h1><p class="muted">点亮星星时逐颗弹一下：支持半星、悬停预览与键盘打分</p></header>
+<section class="panel">
+  <div class="stars" id="stars" tabindex="0" role="slider" aria-label="评分，0 到 5 分，步进 0.5" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="未评分"></div>
+  <p class="verdict" id="verdict">还没评分 <small>点星星的左半给半星，右半给整星</small></p>
+  <p class="muted" role="status" id="status">键盘：聚焦星尺后用 ← → 调整（0.5 步进），Home / End 跳到两端。</p>
+  <div class="row"><button type="button" id="clear">清除评分</button></div>
+</section>
+</main>
+<script>
+const starsEl=document.getElementById('stars'),verdict=document.getElementById('verdict'),status=document.getElementById('status');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const PATH='M22 2.6l6.3 13.4 14.7 1.8-10.8 10.1 2.8 14.6L22 35.4l-13 7.1 2.8-14.6L1 17.8 15.7 16z';
+let value=0,preview=null;
+const starEls=[];
+for(let i=0;i<5;i++){
+  const s=document.createElement('span');s.className='star';s.setAttribute('aria-hidden','true');
+  s.innerHTML=`<svg class="base" viewBox="0 0 44 44"><path d="${PATH}"/></svg><span class="fillwrap"><svg viewBox="0 0 44 44"><path d="${PATH}"/></svg></span>`;
+  starsEl.append(s);starEls.push(s);
+}
+const WORDS=[[0,'还没评分'],[1,'很差'],[2,'不太行'],[3,'一般'],[3.5,'还不错'],[4,'很好'],[4.5,'非常好'],[5,'完美']];
+function word(v){let w='还没评分';for(const [t,t2] of WORDS)if(v>=t)w=t2;return w;}
+function paint(v,animateFrom){
+  starEls.forEach((s,i)=>{
+    const fill=Math.max(0,Math.min(1,v-i));
+    s.querySelector('.fillwrap').style.width=(fill*44)+'px';
+    if(animateFrom!==undefined&&v>i&&i>=animateFrom&&!reduce.matches){
+      s.classList.remove('pop');void s.offsetWidth;
+      s.style.animationDelay=(i*45)+'ms';s.classList.add('pop');
+    }
+  });
+  starsEl.setAttribute('aria-valuenow',String(v));
+  starsEl.setAttribute('aria-valuetext',v?`${v} 分，${word(v)}`:'未评分');
+  verdict.innerHTML=v?`${v} 分 <small>${word(v)}</small>`:'还没评分 <small>点星星的左半给半星，右半给整星</small>';
+}
+function fromEvent(e){
+  const r=starsEl.getBoundingClientRect();
+  const x=(e.clientX-r.left-10); // 减去容器左内边距
+  const per=44+6;
+  const idx=Math.floor(x/per),frac=(x-idx*per)/44;
+  if(idx<0)return 0;if(idx>4)return 5;
+  return Math.max(0.5,idx+(frac<=0.5?0.5:1));
+}
+starsEl.addEventListener('pointermove',e=>{preview=fromEvent(e);paint(preview);});
+starsEl.addEventListener('pointerleave',()=>{preview=null;paint(value);});
+starsEl.addEventListener('click',e=>{
+  const old=value;value=fromEvent(e);
+  paint(value,Math.floor(Math.min(old,value)));
+  status.textContent=`已评分 ${value} 分：${word(value)}。`;
+});
+starsEl.addEventListener('keydown',e=>{
+  const old=value;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp')value=Math.min(5,value+0.5);
+  else if(e.key==='ArrowLeft'||e.key==='ArrowDown')value=Math.max(0,value-0.5);
+  else if(e.key==='Home')value=0;
+  else if(e.key==='End')value=5;
+  else return;
+  e.preventDefault();paint(value,Math.floor(Math.min(old,value)));
+  status.textContent=`已评分 ${value} 分：${word(value)}。`;
+});
+document.getElementById('clear').addEventListener('click',()=>{value=0;paint(0);status.textContent='评分已清除。';starsEl.focus();});
+paint(0);
+</script></body></html>

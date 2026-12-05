@@ -16,11 +16,11 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 .controls{display:flex;gap:8px;flex-wrap:wrap}
 .hold-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .hold-btn{position:relative;overflow:hidden;min-width:230px;min-height:52px;border-radius:12px;border:1px solid light-dark(#c98a7a,#7a4a3e);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-.hold-btn .fill{position:absolute;inset:0;width:0%;background:light-dark(#f3d2c8,#5c3226);z-index:0;transition:none}
+.hold-btn .fill{position:absolute;inset:0;width:100%;transform:scaleX(0);transform-origin:left center;background:light-dark(#f3d2c8,#5c3226);z-index:0;transition:none}
 .hold-btn .label{position:relative;z-index:1}
 .hold-btn.holding{transform:scale(.985)}
 .hold-btn.done{border-color:var(--accent);background:var(--soft)}
-.hold-btn.done .fill{background:var(--soft);width:100%!important}
+.hold-btn.done .fill{background:var(--soft);transform:scaleX(1)}
 .progress-note{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style></head>
@@ -44,7 +44,7 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 const btn=document.getElementById('holdBtn'),fill=document.getElementById('holdFill'),label=document.getElementById('holdLabel'),state=document.getElementById('holdState'),live=document.getElementById('live'),resetBtn=document.getElementById('resetBtn');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DURATION=1200;let raf=null,startAt=null,progress=0,done=false,holding=false;
-function render(){fill.style.width=(progress*100).toFixed(1)+'%';state.textContent=done?'已执行删除（演示）':`当前进度：${Math.round(progress*100)}%`;}
+function render(){fill.style.transform=`scaleX(${progress.toFixed(3)})`;state.textContent=done?'已执行删除（演示）':`当前进度：${Math.round(progress*100)}%`;}
 function step(ts){
   if(!holding)return;
   if(startAt===null)startAt=ts-progress*DURATION;

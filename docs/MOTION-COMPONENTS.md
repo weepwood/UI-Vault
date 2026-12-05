@@ -1,11 +1,11 @@
 # 动效组件库（Motion Components）
 
-「动效组件库」资产（已收录三批，共 34 个）：把在网上看到并喜欢的交互组件，用原生 HTML/CSS/JavaScript **原创实现**收进 UI-Vault，
+「动效组件库」资产（已收录四批，共 44 个）：把在网上看到并喜欢的交互组件，用原生 HTML/CSS/JavaScript **原创实现**收进 UI-Vault，
 用于个人展示与跨项目复用。每个组件都是自包含单文件 Demo，可在工作台直接预览、复制源码，
 并附一段可粘贴给 AI 的复刻提示词——凭提示词就能让 AI 在任何项目里重新生成等效组件。
 
 交互形态的灵感来源：第一、二批是 [beUI Motion 组件页](https://beui.dev/components/motion)，
-第三批是 Magic UI、React Bits、Cult UI 等来源（见 [设计来源索引](DESIGN-SOURCES.md)）；
+第三批是 Magic UI、React Bits、Cult UI 等来源，第四批是 Aceternity、shadcn/ui、Magic UI、Uiverse 与 GitHub 贡献图（见 [设计来源索引](DESIGN-SOURCES.md)）；
 **只参考交互形态，不复制其源码**。全部代码、文案与样例数据为本仓原创，资产许可标注「原创示例」。
 
 ## 第一批组件（2026-12-06，共 12 个）
@@ -58,6 +58,23 @@
 | 文字流光 | `demos/components/shine-text/index.html` | 高光周期性扫过标题文字，可暂停/调速 |
 | 便当网格 | `demos/components/bento-grid-layout/index.html` | 大小功能格拼成信息墙，面积即主次 |
 | 模糊淡入揭示 | `demos/components/blur-fade-reveal/index.html` | 内容滚入视口时从模糊中浮现，只播一次 |
+
+## 第四批组件（2026-12-06，共 10 个）
+
+灵感来自 Aceternity、shadcn/ui、Magic UI、Uiverse 的代表组件与 GitHub 贡献图，全部原创实现；同轮还对已有组件做了一次证据驱动的审计修复（流星隐藏暂停、三处进度填充改 scaleX、滑动列表补逐行 aria-label 等，详见仓库外报告 ROUND4-REPORT）。
+
+| 组件 | 预览路径 | 一句话交互 |
+| --- | --- | --- |
+| 光束背景 | `demos/components/background-beams/index.html` | 光段沿 SVG 曲线错峰流动，可暂停 |
+| 眩光悬停卡片 | `demos/components/glare-hover/index.html` | 斜向高光随指针角度扫过，卡片不倾斜 |
+| 文字生成揭示 | `demos/components/text-generate-effect/index.html` | 整段文案逐词从模糊中浮现 |
+| 人物头像悬停提示 | `demos/components/animated-tooltip-people/index.html` | 姓名卡带弹性跟随一排头像 |
+| 验证码输入 | `demos/components/otp-input/index.html` | 分格输入、粘贴分发、自动跳格 |
+| 骨架屏 | `demos/components/skeleton-shimmer/index.html` | 微光扫过占位，内容淡入替换 |
+| 贡献热力图 | `demos/components/calendar-heatmap/index.html` | 52 周活跃度五级色阶，方向键逐格 |
+| 滚动进度指示 | `demos/components/scroll-progress-indicator/index.html` | 顶部进度条与百分比圆环同步 |
+| 定价切换 | `demos/components/pricing-toggle/index.html` | 月/年切换，价格滚动、省额明示 |
+| 评分星级 | `demos/components/rating-stars-motion/index.html` | 逐星弹性点亮，支持半星与键盘打分 |
 
 每个组件的目录构成：
 

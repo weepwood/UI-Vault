@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>贡献热力图 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
+--l0:light-dark(#e6eae4,#2c352f);--l1:light-dark(#bfe3c8,#1d4d31);--l2:light-dark(#7cc793,#2a7a48);--l3:light-dark(#3da564,#35a45c);--l4:light-dark(#1d7a41,#4cc273)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.months{display:flex;gap:3px;margin:0 0 6px 30px;font-size:11px;color:var(--muted)}
+.months span{flex:none}
+.heat{display:flex;gap:3px}
+.wdays{display:grid;grid-template-rows:repeat(7,11px);gap:3px;font-size:10px;color:var(--muted);margin-right:4px;line-height:11px}
+.wdays span{height:11px}
+.cols{display:flex;gap:3px}
+.col{display:grid;grid-template-rows:repeat(7,11px);gap:3px}
+.cell{width:11px;height:11px;border-radius:3px;background:var(--l0);border:0;padding:0;cursor:pointer}
+.cell[data-l="1"]{background:var(--l1)}.cell[data-l="2"]{background:var(--l2)}.cell[data-l="3"]{background:var(--l3)}.cell[data-l="4"]{background:var(--l4)}
+.cell:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cell.active{box-shadow:0 0 0 2px var(--accent)}
+.legend{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);margin-top:12px}
+.legend .cell{cursor:default}
+.readout{margin-top:10px;font-size:14px;min-height:1.6em}
+.readout b{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>贡献热力图</h1><p class="muted">一年的活跃度收进一张格子图：颜色越深，提交越多</p></header>
+<section class="panel">
+  <div class="scroll">
+    <div class="months" id="months" aria-hidden="true"></div>
+    <div class="heat">
+      <div class="wdays" aria-hidden="true"><span></span><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span></div>
+      <div class="cols" id="cols" role="grid" aria-label="过去 52 周的每日提交热力图，方向键可逐格查看"></div>
+    </div>
+  </div>
+  <p class="readout" role="status" id="readout">把指针停在格子上，或聚焦后用方向键逐格查看某天的提交数。</p>
+  <div class="legend" aria-hidden="true">少 <span class="cell"></span><span class="cell" data-l="1"></span><span class="cell" data-l="2"></span><span class="cell" data-l="3"></span><span class="cell" data-l="4"></span> 多 · 演示数据由固定种子生成，每次打开一致</div>
+</section>
+</main>
+<script>
+const colsEl=document.getElementById('cols'),monthsEl=document.getElementById('months'),readout=document.getElementById('readout');
+const WEEKS=52,CELL=14; // 11px 格 + 3px 间距
+// 固定种子伪随机，保证演示数据稳定
+let seed=20261206;function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;}
+const today=new Date();today.setHours(0,0,0,0);
+const start=new Date(today);start.setDate(start.getDate()-((WEEKS-1)*7+today.getDay()));
+const cells=[];let activeIdx=-1,total=0,maxStreak=0,streak=0;
+const fmt=d=>`${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`;
+let lastMonth=-1;
+for(let w=0;w<WEEKS;w++){
+  const col=document.createElement('div');col.className='col';
+  const first=new Date(start);first.setDate(first.getDate()+w*7);
+  const lab=document.createElement('span');lab.style.width=CELL+'px';
+  lab.textContent=(first.getMonth()!==lastMonth&&w>0)?`${first.getMonth()+1}月`:'';if(w===0)lab.textContent=`${first.getMonth()+1}月`;
+  lastMonth=first.getMonth();monthsEl.append(lab);
+  for(let d=0;d<7;d++){
+    const date=new Date(start);date.setDate(date.getDate()+w*7+d);
+    const future=date>today;
+    const base=future?0:Math.max(0,Math.round((rnd()*1.4+(date.getDay()===0||date.getDay()===6?-0.55:0.25))*5)-1);
+    const count=future?0:base;
+    const level=count===0?0:count<=2?1:count<=4?2:count<=7?3:4;
+    total+=count;if(count>0){streak++;maxStreak=Math.max(maxStreak,streak);}else streak=0;
+    const c=document.createElement('button');c.type='button';c.className='cell';c.dataset.l=String(level);
+    c.tabIndex=-1;c.setAttribute('role','gridcell');
+    c.setAttribute('aria-label',future?`${fmt(date)}，未来日期`:`${fmt(date)}，${count} 次提交`);
+    const idx=cells.length;
+    c.addEventListener('pointerenter',()=>show(idx));
+    c.addEventListener('click',()=>activate(idx,true));
+    cells.push({el:c,date,count,future});
+    col.append(c);
+  }
+  colsEl.append(col);
+}
+function show(i){
+  const {date,count,future}=cells[i];
+  readout.innerHTML=future?`<b>${fmt(date)}</b> · 未来日期，暂无数据`:`<b>${fmt(date)}</b> · <b>${count}</b> 次提交`;
+}
+function activate(i,focus){
+  if(activeIdx>=0)cells[activeIdx].el.classList.remove('active');
+  activeIdx=i;
+  cells.forEach((c,k)=>c.el.tabIndex=k===i?0:-1);
+  cells[i].el.classList.add('active');
+  show(i);
+  if(focus)cells[i].el.focus();
+}
+cells.forEach((c,i)=>c.el.addEventListener('focus',()=>activate(i,false)));
+colsEl.addEventListener('keydown',e=>{
+  if(activeIdx<0)return;
+  const moves={ArrowRight:7,ArrowLeft:-7,ArrowDown:1,ArrowUp:-1};
+  if(!(e.key in moves))return;
+  e.preventDefault();
+  const next=Math.max(0,Math.min(cells.length-1,activeIdx+moves[e.key]));
+  activate(next,true);
+});
+activate(cells.length-1,false);
+readout.innerHTML=`过去一年共 <b>${total}</b> 次提交 · 最长连续 <b>${maxStreak}</b> 天（演示数据）。聚焦格子后可用方向键逐格查看。`;
+</script></body></html>

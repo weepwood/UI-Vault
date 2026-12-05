@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>滚动进度指示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.reader{position:relative;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.bar{position:absolute;top:0;left:0;right:0;height:4px;background:transparent;z-index:2}
+.bar i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center}
+.scroller{height:300px;overflow-y:auto;padding:20px 22px;overscroll-behavior:contain}
+.scroller h2{margin:0 0 10px;font-size:19px}
+.scroller p{margin:0 0 12px;font-size:14.5px;line-height:1.85;color:var(--ink)}
+.scroller p.dim{color:var(--muted)}
+.ring-wrap{display:flex;align-items:center;gap:14px;margin-top:16px}
+.ring{transform:rotate(-90deg)}
+.ring .track{stroke:var(--soft)}
+.ring .prog{stroke:var(--accent);stroke-linecap:round}
+.pct{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滚动进度指示</h1><p class="muted">读到哪里，一眼可见：顶部进度条与百分比圆环同步一处滚动</p></header>
+<section class="panel">
+  <div class="reader">
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="scroller" id="scroller" tabindex="0" aria-label="演示文章，可滚动">
+      <h2>为什么长文章需要进度感</h2>
+      <p>读者打开一篇长文时，心里会先估算成本：还要滑多久、读到哪了、值不值得读完。进度指示把这份不确定感变成一个随时可查的数字，让人愿意开始，也更容易坚持到底。</p>
+      <p>实现上只需要监听滚动容器：进度 = 已滚距离 ÷ 可滚总距离。关键不在公式，而在节流——滚动事件每秒可触发上百次，必须用 requestAnimationFrame 合并到每帧最多写一次样式，并且只写 transform 与 stroke-dashoffset 这类合成属性。</p>
+      <p class="dim">（占位段落）把反馈放在离内容最近的地方：进度条贴着阅读区顶部，圆环放在区外，两者读同一个进度值，避免各算各的出现不一致。</p>
+      <p>圆环用 SVG 的 stroke-dasharray 表达：周长固定，把 dashoffset 从全长减到 0 就是从 0% 到 100%。数字用 tabular-nums 等宽数字，避免百分比跳动时宽度抖动。</p>
+      <p class="dim">（占位段落）进度到 100% 时不要急着庆祝：给出「已读完」的状态即可，额外的弹窗和动效只会打断刚刚读完的人。</p>
+      <p>最后提醒：进度指示只对「线性阅读」的内容有意义。文档站、设置页这类跳读型页面，强行加进度条反而会误导。</p>
+      <p>—— 演示文章结束 ——</p>
+    </div>
+  </div>
+  <div class="ring-wrap">
+    <svg class="ring" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+      <circle class="track" cx="32" cy="32" r="26" fill="none" stroke-width="6"/>
+      <circle class="prog" id="ringProg" cx="32" cy="32" r="26" fill="none" stroke-width="6" stroke-dasharray="163.4" stroke-dashoffset="163.4"/>
+    </svg>
+    <div><div class="pct" id="pct">0%</div><p class="muted" role="status" id="status" style="margin:0">滚动上方文章区试试；聚焦文章区后可用方向键 / PageDown 滚动。</p></div>
+  </div>
+</section>
+</main>
+<script>
+const scroller=document.getElementById('scroller'),barFill=document.getElementById('barFill'),ringProg=document.getElementById('ringProg'),pct=document.getElementById('pct'),status=document.getElementById('status');
+const CIRC=163.4;let ticking=false,lastPct=-1;
+function update(){
+  ticking=false;
+  const max=scroller.scrollHeight-scroller.clientHeight;
+  const p=max>0?Math.min(1,scroller.scrollTop/max):0;
+  barFill.style.transform=`scaleX(${p.toFixed(4)})`;
+  ringProg.style.strokeDashoffset=(CIRC*(1-p)).toFixed(1);
+  const v=Math.round(p*100);
+  if(v!==lastPct){lastPct=v;pct.textContent=v+'%';if(v===100)status.textContent='已读完这篇演示文章。';}
+}
+scroller.addEventListener('scroll',()=>{
+  if(!ticking){ticking=true;requestAnimationFrame(update);}
+},{passive:true});
+update();
+</script></body></html>

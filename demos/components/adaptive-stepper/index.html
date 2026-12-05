@@ -16,7 +16,7 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 .controls{display:flex;gap:8px;flex-wrap:wrap}
 .stepper{position:relative;display:flex;justify-content:space-between;margin:8px 4px 0}
 .stepper::before{content:"";position:absolute;left:16px;right:16px;top:16px;height:3px;background:var(--rule);border-radius:99px}
-.line-fill{position:absolute;left:16px;top:16px;height:3px;background:var(--accent);border-radius:99px;transition:width .45s cubic-bezier(.3,1,.4,1);width:0}
+.line-fill{position:absolute;left:16px;top:16px;height:3px;background:var(--accent);border-radius:99px;width:calc(100% - 32px);transform:scaleX(0);transform-origin:left center;transition:transform .45s cubic-bezier(.3,1,.4,1)}
 .step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;min-height:0;padding:0;width:64px}
 .dot{width:32px;height:32px;border-radius:50%;background:var(--surface);border:2px solid var(--rule);display:grid;place-items:center;font-weight:700;font-size:13px;transition:background .3s,border-color .3s,color .3s}
 .step.done .dot{background:var(--accent);border-color:var(--accent);color:var(--on)}
@@ -70,7 +70,7 @@ function go(n){
     if(i===cur)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
     el.disabled=i>cur;
   });
-  fill.style.width=`calc((100% - 32px) * ${cur/(STEPS.length-1)})`;
+  fill.style.transform=`scaleX(${cur/(STEPS.length-1)})`;
   title.textContent=`第 ${cur+1} 步 · ${STEPS[cur][0]}`;
   body.textContent=STEPS[cur][1];
   panel.classList.remove('swap');void panel.offsetWidth;panel.classList.add('swap');

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>验证码输入 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.otp{display:flex;gap:10px;justify-content:center;margin:20px 0 6px}
+.otp input{width:52px;height:60px;text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--surface);border:1.5px solid var(--rule);border-radius:12px;caret-color:var(--accent);transition:border-color .18s,transform .18s}
+.otp input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent);transform:translateY(-2px)}
+.otp input.filled{border-color:var(--accent)}
+.otp .sep{align-self:center;color:var(--muted);font-weight:700}
+.otp.err input{border-color:var(--error);animation:shake .3s ease}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.otp.done input{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.row{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+@media (max-width:480px){.otp{gap:6px}.otp input{width:44px;height:54px}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>验证码输入</h1><p class="muted">分格输入短信验证码：自动跳格、粘贴分发、退格回退</p></header>
+<section class="panel">
+  <p class="muted" style="margin:0">演示验证码已发送到 138****2048（演示）。<br>在任意格粘贴整串数字会自动分发；本演示任意 6 位数字均可通过。</p>
+  <div class="otp" id="otp" role="group" aria-label="六位验证码">
+    <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="验证码第 1 位">
+    <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 2 位">
+    <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 3 位">
+    <span class="sep" aria-hidden="true">–</span>
+    <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 4 位">
+    <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 5 位">
+    <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 6 位">
+  </div>
+  <p class="muted" role="status" id="status">已输入 0 / 6 位。</p>
+  <div class="row">
+    <button type="button" class="primary" id="verify" disabled>验证</button>
+    <button type="button" id="clear">清空重输</button>
+  </div>
+</section>
+</main>
+<script>
+const inputs=[...document.querySelectorAll('#otp input')],otp=document.getElementById('otp'),status=document.getElementById('status'),verify=document.getElementById('verify');
+function refresh(){
+  const n=inputs.filter(i=>i.value).length;
+  inputs.forEach(i=>i.classList.toggle('filled',Boolean(i.value)));
+  verify.disabled=n!==inputs.length;
+  if(!otp.classList.contains('done'))status.textContent=`已输入 ${n} / 6 位。`;
+}
+function setAt(i,ch){inputs[i].value=ch;inputs[i].classList.add('filled');}
+inputs.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{
+    const digits=inp.value.replace(/\D/g,'');
+    if(digits.length>1){ // 在单格里打/贴出多位时按粘贴分发
+      digits.slice(0,inputs.length-i).split('').forEach((ch,k)=>setAt(i+k,ch));
+      const next=Math.min(inputs.length-1,i+digits.length);inputs[next].focus();
+    }else{
+      inp.value=digits;
+      if(digits&&i<inputs.length-1)inputs[i+1].focus();
+    }
+    otp.classList.remove('err');refresh();
+  });
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Backspace'&&!inp.value&&i>0){inputs[i-1].focus();inputs[i-1].value='';refresh();}
+    if(e.key==='ArrowLeft'&&i>0){e.preventDefault();inputs[i-1].focus();}
+    if(e.key==='ArrowRight'&&i<inputs.length-1){e.preventDefault();inputs[i+1].focus();}
+  });
+  inp.addEventListener('paste',e=>{
+    e.preventDefault();
+    const text=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,inputs.length);
+    if(!text)return;
+    inputs.forEach((el,k)=>setAt(k,text[k]||''));
+    inputs[Math.min(text.length,inputs.length-1)].focus();
+    refresh();
+  });
+  inp.addEventListener('focus',()=>inp.select());
+});
+verify.addEventListener('click',()=>{
+  otp.classList.remove('err');void otp.offsetWidth;
+  otp.classList.add('done');
+  status.textContent=`验证码 ${inputs.map(i=>i.value).join('')} 验证通过（演示）。`;
+  verify.disabled=true;
+});
+document.getElementById('clear').addEventListener('click',()=>{
+  inputs.forEach(i=>i.value='');otp.classList.remove('done','err');refresh();inputs[0].focus();
+  status.textContent='已清空，请输入验证码。';
+});
+inputs[0].focus();
+</script></body></html>

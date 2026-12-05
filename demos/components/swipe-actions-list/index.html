@@ -59,11 +59,11 @@ function removeRow(wrap,action){
 function makeRow([title,time]){
   const li=document.createElement('li');li.className='swipe';
   const actions=document.createElement('div');actions.className='actions';
-  const arch=document.createElement('button');arch.type='button';arch.className='act-archive';arch.textContent='归档';
-  const del=document.createElement('button');del.type='button';del.className='act-delete';del.textContent='删除';
+  const arch=document.createElement('button');arch.type='button';arch.className='act-archive';arch.textContent='归档';arch.setAttribute('aria-label',`归档「${title}」`);
+  const del=document.createElement('button');del.type='button';del.className='act-delete';del.textContent='删除';del.setAttribute('aria-label',`删除「${title}」`);
   arch.addEventListener('click',()=>removeRow(li,'archive'));
   del.addEventListener('click',()=>{
-    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='确认删除';live.textContent='再次点击删除按钮确认删除';setTimeout(()=>{del.classList.remove('armed');del.textContent='删除';},2600);return;}
+    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='确认删除';del.setAttribute('aria-label',`确认删除「${title}」`);live.textContent='再次点击删除按钮确认删除';setTimeout(()=>{del.classList.remove('armed');del.textContent='删除';del.setAttribute('aria-label',`删除「${title}」`);},2600);return;}
     removeRow(li,'delete');
   });
   actions.append(arch,del);
@@ -101,7 +101,7 @@ document.getElementById('undoBtn').addEventListener('click',()=>{
   const {node,idx}=lastRemoved;
   node.classList.remove('removing');
   node.querySelector('.row').style.transform='';node.classList.remove('open');
-  const del=node.querySelector('.act-delete');del.classList.remove('armed');del.textContent='删除';
+  const del=node.querySelector('.act-delete');del.classList.remove('armed');del.textContent='删除';del.setAttribute('aria-label',del.getAttribute('aria-label').replace('确认删除','删除'));
   listEl.insertBefore(node,listEl.children[idx]||null);
   lastRemoved=null;undoBar.classList.remove('show');
   live.textContent='已撤销，消息已恢复';

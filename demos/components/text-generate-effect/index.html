@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字生成揭示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.controls label{font-size:13px;font-weight:650;display:flex;gap:8px;align-items:center}
+.gen{font-size:clamp(19px,3.6vw,25px);line-height:1.65;font-weight:600;margin:22px 0 6px;min-height:3.3em}
+.gen .w{display:inline-block;opacity:0;filter:blur(7px);transform:translateY(5px);transition:opacity .45s ease,filter .45s ease,transform .45s ease}
+.gen.play .w{opacity:1;filter:blur(0);transform:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion: reduce){.gen .w{transition:none;filter:none;transform:none}.gen.play .w{opacity:1}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文字生成揭示</h1><p class="muted">整段文案像被「生成」出来一样逐词浮现：每个词从模糊中变清晰</p></header>
+<section class="panel">
+  <div class="controls">
+    <button type="button" class="primary" id="replay">重新生成</button>
+    <label>词间隔 <input type="range" id="gap" min="40" max="220" step="20" value="110" aria-label="逐词间隔毫秒"></label>
+    <span class="muted" id="gapVal">110ms</span>
+  </div>
+  <p class="gen" id="gen" aria-hidden="true"></p>
+  <p class="sr-only" id="fullText">好的界面动效不是装饰，而是把注意力按顺序递到读者眼前：先给结论，再给理由，最后给行动。</p>
+  <p class="muted" role="status" id="status">与逐字遮罩（文字分段揭示）、乱码锁定（文字解码）的区别：本组件以「词」为单位做模糊→清晰的渐进生成。</p>
+</section>
+</main>
+<script>
+const WORDS=['好的','界面','动效','不是','装饰，','而是','把','注意力','按','顺序','递到','读者','眼前：','先给','结论，','再给','理由，','最后','给','行动。'];
+const gen=document.getElementById('gen'),status=document.getElementById('status'),gap=document.getElementById('gap'),gapVal=document.getElementById('gapVal');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const spans=WORDS.map(w=>{
+  const s=document.createElement('span');s.className='w';s.textContent=w;s.setAttribute('aria-hidden','true');
+  gen.append(s);gen.append(document.createTextNode(' '));return s;
+});
+function play(){
+  gen.classList.remove('play');
+  spans.forEach(s=>s.style.transitionDelay='0ms');
+  void gen.offsetWidth;
+  const step=reduce.matches?0:Number(gap.value);
+  spans.forEach((s,i)=>s.style.transitionDelay=(i*step)+'ms');
+  gen.classList.add('play');
+  status.textContent='正在逐词生成文案…';
+  clearTimeout(play._t);
+  play._t=setTimeout(()=>{status.textContent='生成完成，整段文案已可读。';},reduce.matches?60:spans.length*step+480);
+}
+gap.addEventListener('input',()=>{gapVal.textContent=gap.value+'ms';});
+document.getElementById('replay').addEventListener('click',play);
+play();
+</script></body></html>
