@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>聚光灯卡片 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--glow:light-dark(rgb(217 119 6/.16),rgb(242 201 109/.14))}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+@media (max-width:620px){.grid{grid-template-columns:1fr}}
+.card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:20px;min-height:150px}
+.card::before{content:"";position:absolute;inset:0;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),var(--glow),transparent 65%);opacity:0;transition:opacity .35s;pointer-events:none}
+.card:hover::before,.card:focus-visible::before{opacity:1}
+.card h2{margin:0 0 6px;font-size:17px;position:relative}
+.card p{margin:0;color:var(--muted);font-size:13.5px;position:relative}
+.card .num{font:700 12px ui-monospace,monospace;color:var(--accent);position:relative}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>聚光灯卡片</h1><p class="muted">光斑跟随指针在卡片表面移动，像手电照过一组特性卡</p></header>
+<section class="grid" id="grid" aria-label="特性卡片组">
+  <article class="card" tabindex="0"><span class="num">01</span><h2>本地优先</h2><p>数据留在设备上，离线也能完整工作，同步只是可选项。</p></article>
+  <article class="card" tabindex="0"><span class="num">02</span><h2>键盘友好</h2><p>焦点落到卡片上时光斑回到中心，键盘用户同样得到反馈。</p></article>
+  <article class="card" tabindex="0"><span class="num">03</span><h2>零依赖</h2><p>一个指针监听加两个 CSS 变量，不需要任何动画库。</p></article>
+</section>
+<p class="muted" style="margin-top:14px">把指针在卡片组上移动试试；光斑坐标写在每张卡自己的变量上，互不干扰。</p>
+</main>
+<script>
+const grid=document.getElementById('grid');
+grid.addEventListener('pointermove',e=>{
+  const card=e.target.closest('.card');if(!card)return;
+  const r=card.getBoundingClientRect();
+  card.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');
+  card.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%');
+});
+grid.querySelectorAll('.card').forEach(c=>c.addEventListener('focus',()=>{
+  c.style.setProperty('--mx','50%');c.style.setProperty('--my','50%');
+}));
+</script>
+</body></html>

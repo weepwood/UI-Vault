@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字解码揭示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--scramble:light-dark(#b06f13,#f2c96d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,5vw,36px);margin-top:20px;text-align:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.dec{font:700 clamp(26px,6vw,42px)/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;min-height:1.4em;margin:10px 0 4px}
+.dec .s{color:var(--scramble)}
+.dec-sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文字解码揭示</h1><p class="muted">标题从乱码里逐字锁定，像信号被解码出来</p></header>
+<section class="panel">
+  <p class="dec" id="dec" aria-hidden="true"></p>
+  <p class="sr" id="plain">信号已锁定，欢迎回来</p>
+  <p class="dec-sub">悬停标题或点按钮可重播；真实文本始终保留给辅助技术，乱码只是视觉层。</p>
+  <button type="button" id="replay">重新解码</button>
+</section>
+</main>
+<script>
+const el=document.getElementById('dec');
+const TARGET='信号已锁定，欢迎回来';
+const CHARS='!<>-_\\/[]{}=+*^?#01アイウエオカキクケコサシスセソ';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let raf=null;
+function render(done){
+  let out='';
+  for(let i=0;i<TARGET.length;i++){
+    if(i<done)out+='<span>'+TARGET[i]+'</span>';
+    else if(TARGET[i]==='，')out+='<span>，</span>';
+    else out+='<span class="s">'+CHARS[Math.floor(Math.random()*CHARS.length)]+'</span>';
+  }
+  el.innerHTML=out;
+}
+function play(){
+  cancelAnimationFrame(raf);
+  if(reduced.matches){el.textContent=TARGET;return;}
+  const start=performance.now(),perChar=90,hold=260;
+  (function frame(now){
+    const done=Math.min(TARGET.length,Math.floor((now-start-hold)/perChar)+1);
+    render(Math.max(0,done));
+    if(done<TARGET.length)raf=requestAnimationFrame(frame);
+    else el.textContent=TARGET;
+  })(start);
+}
+el.addEventListener('pointerenter',play);
+document.getElementById('replay').addEventListener('click',play);
+play();
+</script>
+</body></html>

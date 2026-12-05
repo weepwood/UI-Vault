@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>轨道环绕 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.orbit{position:relative;width:min(340px,84vw);aspect-ratio:1;margin:8px auto 18px}
+.core{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-weight:800;font-size:19px}
+.ring{position:absolute;border:1px dashed var(--rule);border-radius:50%;animation:spin var(--t,18s) linear infinite}
+.ring.r1{inset:52px}.ring.r2{inset:6px;--t:30s;animation-direction:reverse}
+.orb{position:absolute;top:0;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--surface);border:1px solid var(--rule);display:grid;place-items:center;font-size:17px;animation:spin var(--t,18s) linear infinite reverse}
+.r2 .orb{animation-duration:30s;animation-direction:normal}
+.paused .ring,.paused .orb{animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb{animation-name:counter}
+@keyframes counter{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(-360deg)}}
+.r2 .orb{animation-name:counter2}
+@keyframes counter2{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>轨道环绕</h1><p class="muted">图标沿双层轨道反向绕中心旋转，常用于集成生态展示</p></header>
+<section class="panel">
+  <div class="orbit" id="orbit" aria-hidden="true">
+    <div class="ring r1"><span class="orb">✉️</span><span class="orb" style="top:100%;left:50%">🗓️</span></div>
+    <div class="ring r2"><span class="orb">💬</span><span class="orb" style="top:50%;left:100%">☁️</span><span class="orb" style="top:50%;left:0">🔔</span></div>
+    <div class="core">Vault</div>
+  </div>
+  <p class="muted">内圈顺时针、外圈逆时针，图标用反向动画保持正立。这一区域纯装饰，信息已在正文说明。</p>
+  <button type="button" id="toggle" aria-pressed="false" style="margin-top:12px">暂停环绕</button>
+</section>
+</main>
+<script>
+const orbit=document.getElementById('orbit'),btn=document.getElementById('toggle');
+btn.addEventListener('click',()=>{
+  const off=orbit.classList.toggle('paused');
+  btn.setAttribute('aria-pressed',String(off));btn.textContent=off?'继续环绕':'暂停环绕';
+});
+</script>
+</body></html>

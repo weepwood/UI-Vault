@@ -1,10 +1,11 @@
 # 动效组件库（Motion Components）
 
-「动效组件库」资产（已收录两批，共 24 个）：把在网上看到并喜欢的交互组件，用原生 HTML/CSS/JavaScript **原创实现**收进 UI-Vault，
+「动效组件库」资产（已收录三批，共 34 个）：把在网上看到并喜欢的交互组件，用原生 HTML/CSS/JavaScript **原创实现**收进 UI-Vault，
 用于个人展示与跨项目复用。每个组件都是自包含单文件 Demo，可在工作台直接预览、复制源码，
 并附一段可粘贴给 AI 的复刻提示词——凭提示词就能让 AI 在任何项目里重新生成等效组件。
 
-交互形态的灵感来源是 [beUI Motion 组件页](https://beui.dev/components/motion)；
+交互形态的灵感来源：第一、二批是 [beUI Motion 组件页](https://beui.dev/components/motion)，
+第三批是 Magic UI、React Bits、Cult UI 等来源（见 [设计来源索引](DESIGN-SOURCES.md)）；
 **只参考交互形态，不复制其源码**。全部代码、文案与样例数据为本仓原创，资产许可标注「原创示例」。
 
 ## 第一批组件（2026-12-06，共 12 个）
@@ -40,6 +41,23 @@
 | 展开搜索框 | `demos/components/expandable-search/index.html` | 图标点击展开输入，失焦自动收起 |
 | 悬浮动作菜单 | `demos/components/floating-action-menu/index.html` | FAB 展开子动作，交错入场 |
 | 通知徽章 | `demos/components/notification-badge-pop/index.html` | 数字变化弹跳，99+ 与点状两形态 |
+
+## 第三批组件（2026-12-06，共 10 个）
+
+灵感来自 Magic UI、React Bits、Cult UI 的代表组件（许可证分级见 [设计来源索引](DESIGN-SOURCES.md)），全部原创实现。
+
+| 组件 | 预览路径 | 一句话交互 |
+| --- | --- | --- |
+| 流光边框卡片 | `demos/components/border-beam-card/index.html` | 光束沿边框巡游，速度三档可调、可暂停 |
+| 流星背景 | `demos/components/meteors-background/index.html` | 流星随机斜划深色横幅，密度可调 |
+| 聚光灯卡片 | `demos/components/spotlight-card/index.html` | 光斑跟随指针照亮特性卡，焦点时回中心 |
+| 灵动岛通知 | `demos/components/dynamic-island/index.html` | 顶部胶囊按事件弹性展开，自动收回 |
+| 文字解码揭示 | `demos/components/decrypted-text/index.html` | 标题从乱码逐字锁定成真文 |
+| 轨道环绕 | `demos/components/orbiting-circles/index.html` | 图标沿双层轨道反向环绕并保持正立 |
+| 列表逐项入场 | `demos/components/animated-list-feed/index.html` | 条目交错浮现，新项从顶部滑入 |
+| 文字流光 | `demos/components/shine-text/index.html` | 高光周期性扫过标题文字，可暂停/调速 |
+| 便当网格 | `demos/components/bento-grid-layout/index.html` | 大小功能格拼成信息墙，面积即主次 |
+| 模糊淡入揭示 | `demos/components/blur-fade-reveal/index.html` | 内容滚入视口时从模糊中浮现，只播一次 |
 
 每个组件的目录构成：
 

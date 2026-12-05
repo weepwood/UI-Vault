@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>列表逐项入场 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.feed{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:12px 14px;opacity:0;transform:translateY(14px) scale(.98);transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.item.in{opacity:1;transform:none}
+.item .av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-weight:700;font-size:14px}
+.item b{font-size:14px}
+.item p{margin:1px 0 0;color:var(--muted);font-size:13px}
+.item time{margin-left:auto;flex:none;color:var(--muted);font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion: reduce){.item{opacity:1;transform:none;transition:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>列表逐项入场</h1><p class="muted">新动态从顶部滑入，首屏条目按顺序交错浮现</p></header>
+<section class="panel">
+  <button type="button" id="push">收到一条新动态</button>
+  <ul class="feed" id="feed"></ul>
+  <p class="sr" id="live" role="status"></p>
+</section>
+</main>
+<script>
+const feed=document.getElementById('feed'),live=document.getElementById('live');
+const seed=[
+  ['林','林小满','发布了新组件「弹性手风琴」的调参记录。','2 分钟前'],
+  ['顾','顾之遥','把深色主题的对比度问题标记为已解决。','18 分钟前'],
+  ['沈','沈亦舟','收藏了流光边框卡片，附复用笔记。','42 分钟前']
+];
+const fresh=[
+  ['苏','苏蔓','评论了你的工作台：三栏布局在平板上很稳。'],
+  ['贺','贺临川','上传了 4 张新的材质参考图。'],
+  ['唐','唐梨','把项目里程碑推进到「验收」阶段。']
+];
+let fi=0;
+function item([ini,name,text,time],animate){
+  const li=document.createElement('li');li.className='item';
+  const av=document.createElement('span');av.className='av';av.textContent=ini;av.setAttribute('aria-hidden','true');
+  const body=document.createElement('div');const b=document.createElement('b');b.textContent=name;
+  const p=document.createElement('p');p.textContent=text;body.append(b,p);
+  const t=document.createElement('time');t.textContent=time;
+  li.append(av,body,t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>li.classList.add('in')));
+  if(!animate)li.classList.add('in');
+  return li;
+}
+seed.forEach((s,i)=>{const li=item(s,false);li.style.transitionDelay=(i*90)+'ms';feed.append(li);requestAnimationFrame(()=>li.classList.add('in'));});
+document.getElementById('push').addEventListener('click',()=>{
+  const f=fresh[fi%fresh.length];fi++;
+  feed.prepend(item([...f,'刚刚'],true));
+  live.textContent='新动态：'+f[1]+'，'+f[2];
+  while(feed.children.length>6)feed.lastElementChild.remove();
+});
+</script>
+</body></html>

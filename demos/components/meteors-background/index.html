@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>流星背景 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:20px 0 14px}
+.controls label{font-size:13px;font-weight:650;display:flex;gap:8px;align-items:center}
+.stage{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(160deg,#101623,#1d2a44 60%,#27354f);min-height:320px;display:grid;place-items:center;padding:24px}
+.meteor{position:absolute;top:-10%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgb(255 255 255/.6);animation:fall linear forwards;pointer-events:none}
+.meteor::before{content:"";position:absolute;top:50%;right:1px;transform:translateY(-50%);width:110px;height:1px;background:linear-gradient(to left,rgb(255 255 255/.85),transparent)}
+@keyframes fall{to{transform:translate(-46vh,52vh) rotate(0.001deg);opacity:0}}
+.hero{position:relative;text-align:center;color:#eef2ff;max-width:420px}
+.hero h2{margin:0 0 8px;font-size:clamp(22px,4.5vw,30px)}
+.hero p{margin:0;color:#b9c4de;font-size:14px}
+@media (prefers-reduced-motion: reduce){.meteor{display:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>流星背景</h1><p class="muted">深色横幅上不时划过的流星，为标题区添一点夜空感</p></header>
+<div class="controls">
+  <label>流星密度 <input type="range" id="rate" min="1" max="10" value="5" aria-label="流星密度"></label>
+  <button type="button" id="once">划过一颗</button>
+</div>
+<section class="stage" id="stage" aria-label="流星背景演示区">
+  <div class="hero"><h2>把想法，发布到星空下</h2><p>流星只是装饰层：正文保持高对比与可读，装饰元素对辅助技术隐藏，减少动效时完全停用。</p></div>
+</section>
+<p class="muted" style="margin-top:12px">密度滑杆控制生成间隔；每颗流星动画结束后自动移除节点，不留 DOM 垃圾。</p>
+</main>
+<script>
+const stage=document.getElementById('stage'),rate=document.getElementById('rate');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function meteor(){
+  if(reduced.matches)return;
+  const m=document.createElement('span');m.className='meteor';m.setAttribute('aria-hidden','true');
+  m.style.left=(8+Math.random()*88)+'%';
+  m.style.animationDuration=(0.7+Math.random()*0.9)+'s';
+  m.addEventListener('animationend',()=>m.remove());
+  stage.prepend(m);
+}
+let timer=null;
+function schedule(){
+  clearInterval(timer);
+  if(reduced.matches)return;
+  timer=setInterval(()=>{if(Math.random()<0.75)meteor();},Math.max(240,2600-rate.value*230));
+}
+rate.addEventListener('input',schedule);
+document.getElementById('once').addEventListener('click',meteor);
+reduced.addEventListener?.('change',schedule);
+schedule();
+</script>
+</body></html>
