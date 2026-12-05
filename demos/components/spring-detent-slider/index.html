@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>弹簧停靠 · 手势驱动</title>
+<style>
+:root{color-scheme:light;--bg:#edf1f4;--panel:#fff;--ink:#26333f;--muted:#5b6b7a;--line:#d7dfe7;--soft:#f4f6f8;--accent:#2d6485;--selected:#e0edf5;--track:#e2e9ef;--thumb:#fff;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181f26;--panel:#242d36;--ink:#edf2f7;--muted:#b0bfcd;--line:#435261;--soft:#303d49;--accent:#a4d5f4;--selected:#344f64;--track:#34414e;--thumb:#344c61}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,4vw,40px);background:var(--bg);color:var(--ink)}main{max-width:760px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:44px}button{cursor:pointer}button:hover{background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.panel{margin-top:22px;padding:clamp(14px,3vw,24px);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #142b3c0b}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading strong{font-size:22px;letter-spacing:-.025em}.stage{margin:22px 0 12px;padding:20px clamp(40px,8vw,64px) 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}.rail{height:64px;position:relative;display:flex;justify-content:space-between;align-items:center;isolation:isolate}.rail::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;transform:translateY(-50%);border-radius:10px;background:var(--track);border:1px solid var(--line)}.stop{height:10px;width:10px;border-radius:50%;background:var(--muted);position:absolute;left:0;top:50%;transform:translate(-50%,-50%)}.stop:nth-child(2){left:50%}.stop:nth-child(3){left:100%}.stop[data-target=true]{background:var(--accent);box-shadow:0 0 0 4px var(--selected)}.knob{position:absolute;z-index:2;top:50%;left:0;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:var(--thumb);border:2px solid var(--accent);box-shadow:0 5px 12px #101d3026;display:grid;place-items:center;color:var(--accent);cursor:grab;touch-action:none;user-select:none;outline:none}.knob:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.knob[data-dragging=true]{cursor:grabbing;background:var(--selected)}.knob svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}.labels{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted);margin-top:8px}.labels span:first-child{transform:translateX(-30%)}.labels span:last-child{transform:translateX(30%)}.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.choices button{padding-inline:5px;font-size:12px}.controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.field{display:grid;gap:6px;flex:1;min-width:160px;font-size:12px;font-weight:600}.field select{width:100%;min-width:0}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.metrics div{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--soft);min-width:0}.metrics span{display:block;font-size:11px;color:var(--muted)}.metrics strong{font:14px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}.status{font-size:12px;color:var(--muted);margin-top:14px}.curve{width:100%;display:block;height:76px;margin-top:16px;border-bottom:1px solid var(--line);overflow:visible}.curve path{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}.curve line{stroke:var(--muted);stroke-dasharray:3 3;stroke-width:.6}.curve-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:380px){.stage{padding-inline:40px}.metrics div{padding:6px}.metrics strong{font-size:12px}.controls button{width:100%}.heading strong{font-size:20px}}
+</style></head><body><main>
+<header><h1>弹簧停靠 · 手势驱动</h1><p class="hint">三段停靠控制器：拖动、释放、反向切换，观察连续位置与速度。</p></header>
+<section class="panel" aria-labelledby="title"><div class="heading"><div><h2 id="title">停靠状态</h2><p class="hint">以同一动力学状态驱动滑块</p></div><strong id="target-name">平衡</strong></div>
+<div class="stage"><div class="rail" id="rail"><i class="stop" aria-hidden="true"></i><i class="stop" aria-hidden="true"></i><i class="stop" aria-hidden="true"></i><div id="knob" class="knob" role="slider" tabindex="0" aria-label="停靠位置" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="平衡" aria-describedby="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7v10m4-10v10m4-10v10"/></svg></div></div><div class="labels" aria-hidden="true"><span>紧凑</span><span>平衡</span><span>展开</span></div></div>
+<div class="choices" role="group" aria-label="选择停靠位置"><button data-stop="0" aria-pressed="false">紧凑</button><button data-stop="1" aria-pressed="true">平衡</button><button data-stop="2" aria-pressed="false">展开</button></div>
+<p class="hint" id="help">拖动滑块或使用方向键、Home/End；释放时根据位置与短时速度选择停靠点。Esc 取消手势。</p>
+<div class="controls"><label class="field" for="damping">阻尼模式<select id="damping"><option value="1">临界阻尼 · ζ 1.00</option><option value="0.68">轻回弹 · ζ 0.68</option></select></label><button id="reset">恢复默认</button></div>
+<div class="metrics" aria-label="实时运动数据"><div><span>位置 / 段</span><strong id="position">1.00</strong></div><div><span>速度 / 段每秒</span><strong id="velocity">0.00</strong></div><div><span>状态</span><strong id="phase">静止</strong></div></div>
+<svg class="curve" viewBox="0 0 300 65" preserveAspectRatio="none" role="img" aria-label="当前阻尼模式下从静止到目标的理论响应曲线"><line x1="0" y1="15" x2="300" y2="15"/><path id="curve" d=""/></svg><div class="curve-axis" aria-hidden="true"><span>0s</span><span>1s</span></div><p class="hint">理论阶跃响应（初速度为零），不是当前手势历史曲线。</p><p id="status" class="status" role="status">已选择平衡。</p>
+</section></main><script>
+const $=id=>document.getElementById(id),rail=$('rail'),knob=$('knob'),buttons=[...document.querySelectorAll('[data-stop]')],stops=[...document.querySelectorAll('.stop')],names=['紧凑','平衡','展开'],reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const omega=18,clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+let state={x:1,v:0,target:1},zeta=1,phase='idle',raf=0,last=0,drag=null;
+// Exact solution of x'' + 2*zeta*omega*x' + omega^2*(x-target)=0.
+function step(s,dt,z=zeta){
+ const d=s.x-s.target,v=s.v,decay=z*omega,e=Math.exp(-decay*dt);
+ if(z===1){const b=v+omega*d;return {x:s.target+(d+b*dt)*e,v:(v-omega*b*dt)*e,target:s.target};}
+ const f=omega*Math.sqrt(1-z*z),b=(v+decay*d)/f,cos=Math.cos(f*dt),sin=Math.sin(f*dt),q=d*cos+b*sin;
+ return {x:s.target+e*q,v:e*(-decay*q-d*f*sin+b*f*cos),target:s.target};
+}
+function paint(){
+ knob.style.left=state.x/2*100+'%';knob.dataset.dragging=String(phase==='drag');knob.setAttribute('aria-valuenow',state.target);knob.setAttribute('aria-valuetext',names[state.target]);
+ $('target-name').textContent=names[state.target];$('position').textContent=state.x.toFixed(2);$('velocity').textContent=state.v.toFixed(2);$('phase').textContent=({idle:'静止',spring:'弹簧',drag:'拖动'})[phase];
+ for(let i=0;i<3;i++){buttons[i].setAttribute('aria-pressed',String(i===state.target));stops[i].dataset.target=String(i===state.target);}
+}
+function curve(){const points=Array.from({length:101},(_,i)=>[i*3,60-45*step({x:0,v:0,target:1},i/100).x]);$('curve').setAttribute('d',points.map((p,i)=>(i?'L':'M')+p.map(n=>n.toFixed(2)).join(' ')).join(' '));}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;}
+function settle(){stop();state={x:state.target,v:0,target:state.target};phase='idle';paint();}
+function sample(now){if(phase==='spring'){state=step(state,Math.max(0,(now-last)/1000));last=Math.max(last,now);}}
+function frame(now){raf=0;if(phase!=='spring')return;sample(now);if(Math.abs(state.x-state.target)<.0005&&Math.abs(state.v)<.008){settle();return;}paint();raf=requestAnimationFrame(frame);}
+function retarget(target,now=performance.now()){
+ sample(now);stop();state={...state,target};phase='spring';last=now;
+ if(reduced.matches||Math.abs(state.x-target)<.0005&&Math.abs(state.v)<.008)settle();else{paint();raf=requestAnimationFrame(frame);}
+}
+function say(s){$('status').textContent=s;}
+function takeDrag(){const d=drag;if(!d)return null;drag=null;if(knob.hasPointerCapture(d.id))knob.releasePointerCapture(d.id);return d;}
+function cancelDrag(){const d=takeDrag();if(!d)return;state.v=0;retarget(d.target);say('已取消手势，恢复原停靠点。');}
+function choose(target){if(drag)cancelDrag();retarget(clamp(target,0,2));say('已选择'+names[state.target]+'。');}
+for(const b of buttons)b.addEventListener('click',()=>choose(Number(b.dataset.stop)));
+knob.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'&&drag){e.preventDefault();cancelDrag();return;}const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(delta||e.key==='Home'||e.key==='End'){e.preventDefault();choose(e.key==='Home'?0:e.key==='End'?2:state.target+delta);}});
+knob.addEventListener('pointerdown',e=>{
+ if(drag||!e.isPrimary||e.button!==0)return;e.preventDefault();knob.focus();sample(performance.now());stop();
+ drag={id:e.pointerId,target:state.target,startX:e.clientX,startPos:state.x,lastX:e.clientX,lastTime:e.timeStamp,lastMove:e.timeStamp,moved:false,width:rail.getBoundingClientRect().width};
+ phase='drag';state.v=0;knob.setPointerCapture(e.pointerId);paint();
+});
+function move(e){
+ if(!drag||e.pointerId!==drag.id||!drag.width)return;
+ if(!drag.moved&&Math.abs(e.clientX-drag.startX)<4)return;
+ if(e.clientX===drag.lastX)return;
+ const x=clamp(drag.startPos+(e.clientX-drag.startX)*2/drag.width,0,2),dt=(e.timeStamp-drag.lastTime)/1000;
+ state={...state,x,v:dt>0?clamp((x-state.x)/dt,-6,6):state.v};drag.moved=true;drag.lastX=e.clientX;drag.lastTime=Math.max(drag.lastTime,e.timeStamp);drag.lastMove=Math.max(drag.lastMove,e.timeStamp);paint();
+}
+knob.addEventListener('pointermove',move);
+knob.addEventListener('pointerup',e=>{
+ if(!drag||e.pointerId!==drag.id)return;const stale=e.timeStamp-drag.lastMove>100;move(e);const d=takeDrag();
+ if(!d.moved||stale)state.v=0;
+ const target=d.moved?clamp(Math.round(state.x+state.v*.12),0,2):d.target;
+ retarget(target);say('已停靠至'+names[target]+'。');
+});
+for(const type of ['pointercancel','lostpointercapture'])knob.addEventListener(type,e=>{if(drag?.id===e.pointerId)cancelDrag();});
+window.addEventListener('blur',cancelDrag);window.addEventListener('resize',cancelDrag);
+$('damping').addEventListener('change',()=>{sample(performance.now());zeta=Number($('damping').value);curve();paint();});
+$('reset').addEventListener('click',()=>{if(drag)cancelDrag();sample(performance.now());zeta=1;$('damping').value='1';curve();choose(1);});
+reduced.addEventListener('change',()=>{if(reduced.matches){if(drag)cancelDrag();settle();}});
+curve();paint();
+</script></body></html>

@@ -5,7 +5,7 @@
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-form{display:flex;align-items:end;gap:8px 11px;flex-wrap:wrap}.field{display:grid;gap:4px}.field label{font-size:13px;font-weight:650}#active{border-top:1px solid var(--rule);padding-top:12px;gap:8px}#active strong{font-size:13px}#chips button{background:var(--soft);border-radius:100px;color:var(--accent)}ul{list-style:none;margin:0;padding:0}li{display:flex;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--rule);padding:10px 0}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}.field select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:44px;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat}.form-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.draft-note{padding:9px 11px;border-left:2px solid var(--rule);background:var(--soft);border-radius:0 6px 6px 0}.draft-note[data-dirty=true]{border-left-color:var(--accent)}.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.result-head h3{margin:0;font-size:14px}.result-head p{font-variant-numeric:tabular-nums}.row-title{font-weight:550}#clear{margin-inline-start:auto}#chips{gap:6px}#chips button{padding-inline:12px}#none{padding:12px;border:1px dashed var(--rule);border-radius:8px;font-size:13px;color:var(--muted)}.field{display:grid;gap:4px}.field label{font-size:13px;font-weight:650}#active{border-top:1px solid var(--rule);padding-top:12px;gap:8px}#active strong{font-size:13px}#chips button{background:var(--soft);border-radius:100px;color:var(--accent)}ul{list-style:none;margin:0;padding:0}li{display:flex;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--rule);padding:10px 0}
 
 :root{--bg:light-dark(#edf1f4,#1f2024);--surface:light-dark(#f9fcfe,#26282e);--accent:light-dark(#284e72,#a7c6e5);--soft:light-dark(#e5edf5,#30414f)}
 </style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>筛选条件与结果</h1><p class="muted">同时看见已应用条件，以及条件为何改变列表</p></header>
@@ -14,10 +14,10 @@ form{display:flex;align-items:end;gap:8px 11px;flex-wrap:wrap}.field{display:gri
  <h2 id="scope">设计交付清单</h2>
  <form id="filters"><div class="field"><label for="status">状态</label><select id="status"><option value="">全部状态</option><option>待复核</option><option>已通过</option></select></div>
  <div class="field"><label for="kind">类型</label><select id="kind"><option value="">全部类型</option><option>组件</option><option>页面</option></select></div>
- <button class="primary" id="apply" type="button" aria-describedby="draft">应用筛选</button></form>
- <p id="draft" class="muted">筛选条件与列表一致。</p>
+ <div class="form-actions"><button class="primary" id="apply" type="button" aria-describedby="draft">应用筛选</button><button id="discard" type="button" aria-describedby="draft">放弃修改</button></div></form>
+ <p id="draft" class="muted draft-note">筛选条件与列表一致。</p>
  <div id="active" class="stack" hidden><div class="line"><strong>已应用</strong><button type="button" id="clear">清除全部</button></div><div id="chips" class="line"></div></div>
- <p id="count" role="status" class="muted"></p>
+ <div class="result-head"><h3>匹配结果</h3><p id="count" role="status" class="muted"></p></div>
  <ul id="rows" aria-label="匹配资产"></ul><p id="none" hidden>没有符合当前组合的资产。移除一项条件可扩大范围。</p>
 </section>
 </main><script>
@@ -27,6 +27,7 @@ const fields=[get('status'),get('kind')], state={status:'',kind:''};
 const data=[['导航标签','待复核','组件'],['筛选工作台','待复核','页面'],['色彩检查器','已通过','组件']];
 function describeDraft(){
  const changed=fields.some(field=>field.value!==state[field.id]);
+ get('draft').dataset.dirty=String(changed);for(const id of ['apply','discard'])get(id).setAttribute('aria-disabled',String(!changed));
  get('draft').textContent=changed?'有未应用的更改，列表仍按已应用条件显示。':'筛选条件与列表一致。';
 }
 function render(){
@@ -42,13 +43,14 @@ function render(){
  const list=get('rows');list.replaceChildren();list.hidden=!rows.length;
  for(const [name,status,kind] of rows){
   const item=document.createElement('li'),meta=document.createElement('small');
-  meta.textContent=status+' / '+kind;item.append(name,meta);list.append(item);
+  const title=document.createElement('span');title.className='row-title';title.textContent=name;meta.textContent=status+' / '+kind;item.append(title,meta);list.append(item);
  }
  get('none').hidden=!!rows.length;
  get('count').textContent=rows.length+' 项匹配资产，'+values.length+' 项条件已应用。';
 }
-function apply(){for(const f of fields)state[f.id]=f.value;render();}
+function apply(){if(get('apply').getAttribute('aria-disabled')==='true')return;for(const f of fields)state[f.id]=f.value;render();}
 get('apply').addEventListener('click',apply);
+get('discard').addEventListener('click',()=>{if(get('discard').getAttribute('aria-disabled')==='true')return;for(const f of fields)f.value=state[f.id];describeDraft();});
 get('filters').addEventListener('change',describeDraft);
 get('filters').addEventListener('submit',event=>{event.preventDefault();apply();});
 get('chips').addEventListener('click',event=>{

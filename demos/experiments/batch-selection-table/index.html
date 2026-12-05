@@ -14,17 +14,17 @@ h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:var(--accent-hover)}
-button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled,button[aria-disabled=true]{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
-.table-wrap{overflow-x:auto}.table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.table-wrap{overflow-x:auto}.table-wrap table{width:100%;min-width:286px;border-collapse:collapse;text-align:left;font-size:14px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:620;background:var(--header)}
-th:first-child,td:first-child{padding:0;width:44px}.check-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.row-state{display:inline-flex;align-items:center;gap:5px;font-size:12px}.row-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}.row-state[data-state="已复核"]::before{background:var(--accent)}tbody tr:has(input:checked){background:var(--soft)}
+th:first-child,td:first-child{padding:0;width:44px;position:sticky;left:0;z-index:1;background:var(--panel)}thead th:first-child{background:var(--header)}tbody tr:has(input:checked) td:first-child{background:var(--soft)}tbody th[scope=row]{font-weight:550;color:var(--ink);background:transparent}.check-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.row-state{display:inline-flex;align-items:center;gap:5px;font-size:12px}.row-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}.row-state[data-state="已复核"]::before{background:var(--accent)}tbody tr:has(input:checked){background:var(--soft)}
 input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}
 .modebar{display:flex;align-items:center;min-height:58px;padding:9px 13px;background:var(--soft);border-bottom:1px solid var(--line)}
 .modebar .toolbar{width:100%}.modebar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.modebar strong{font-size:14px}
-.details{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px}.details p{flex:1 1 165px}
+.scope-line{padding:9px 13px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.scope-line strong{font-weight:600;color:var(--ink)}.undo-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.undo-group small{font-size:12px;color:var(--muted)}.details{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px}.details p{flex:1 1 165px}
 .pager{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#191e1b;--panel:#222925;--ink:#ecf0ec;--muted:#b1beb4;--line:#414e45;--accent:#a4d3b9;--soft:#304239;--alert:#ffb6a0;--on-accent:#172c21;--accent-hover:#b5dfc7;--header:#29332d}}
 @media(max-width:440px){main{width:calc(100% - 24px);padding-top:24px}h1{font-size:26px}button.action,select,input:not([type=checkbox]){min-height:44px}}
@@ -35,10 +35,10 @@ input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-
 <section class="card" aria-label="示例素材审核表">
 <div class="modebar"><div class="toolbar" id="filters"><label for="filter">筛选状态 <select id="filter"><option value="all">全部状态</option><option>待复核</option><option>已复核</option></select></label></div>
 <div class="toolbar" id="selected" hidden><strong id="count"></strong><button type="button" class="action primary" id="archive">归档所选</button><button type="button" class="action" id="clear">取消选择</button></div></div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="素材审核数据"><table aria-label="素材审核队列">
+<div class="scope-line"><strong id="scope-summary"></strong><span id="page-summary"></span></div><div class="table-wrap" tabindex="0" role="region" aria-label="素材审核数据"><table aria-label="素材审核队列">
 <thead><tr><th scope="col"><label class="check-hit"><input type="checkbox" id="all" aria-label="选择本页全部条目"></label></th><th scope="col">名称</th><th scope="col">类型</th><th scope="col">状态</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
-<div class="details"><p class="status" role="status" id="note" tabindex="-1"></p><button class="action" type="button" id="undo" hidden>撤销归档</button><div class="pager"><button class="action" type="button" id="prev">上一页</button><span id="page"></span><button class="action" type="button" id="next">下一页</button></div></div>
+<div class="details"><p class="status" role="status" id="note" tabindex="-1"></p><div class="undo-group" id="undo-group" hidden><small id="undo-scope"></small><button class="action" type="button" id="undo" aria-describedby="undo-scope">撤销归档</button></div><div class="pager"><button class="action" type="button" id="prev">上一页</button><span id="page"></span><button class="action" type="button" id="next">下一页</button></div></div>
 </section><p class="source">案例参考：IBM Carbon Design System · Data table。原创演示，未引入 Carbon 组件。</p>
 </main>
 <script>
@@ -70,15 +70,17 @@ function render(message=''){
   checkbox.type='checkbox';checkbox.value=id;checkbox.setAttribute('aria-label','选择 '+name);
   checkbox.addEventListener('change',()=>{if(checkbox.checked)selected.add(id);else selected.delete(id);updateSelection(true);});
   const hit=document.createElement('label');hit.className='check-hit';hit.append(checkbox);select.append(hit);
-  for(const value of [name,kind])row.insertCell().textContent=value;
+  const nameCell=document.createElement('th');nameCell.scope='row';nameCell.textContent=name;row.append(nameCell);row.insertCell().textContent=kind;
   const status=document.createElement('span');status.className='row-state';status.dataset.state=state;status.textContent=state;row.insertCell().append(status);
   rows.append(row);
  }
  if(!visible.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent='当前没有可处理的素材。';}
  all.disabled=!visible.length;prev.disabled=page===0;next.disabled=page+1===pages;
  $('#page').textContent=(page+1)+' / '+pages;
+ $('#scope-summary').textContent=filter.value==='all'?'全部状态':filter.value;
+ $('#page-summary').textContent=filtered.length?'第 '+(page*size+1)+'–'+(page*size+visible.length)+' 项 / 共 '+filtered.length+' 项':'0 项 / 共 0 项';
  note.textContent=message||'共 '+filtered.length+' 项，可选择本页条目。';
- undo.hidden=!mostRecent.length;updateSelection();
+ $('#undo-group').hidden=!mostRecent.length;$('#undo-scope').textContent='上次归档 '+mostRecent.length+' 项';updateSelection();
 }
 all.addEventListener('change',()=>{
  selected.clear();if(all.checked)for(const [id] of visible)selected.add(id);updateSelection(true);
@@ -97,8 +99,8 @@ $('#archive').addEventListener('click',()=>{
 });
 undo.addEventListener('click',()=>{
  if(!mostRecent.length)return;
- const restored=new Set(mostRecent);for(const id of restored)archived.delete(id);
- mostRecent=[];selected.clear();render('已恢复 '+restored.size+' 项。');
+ const hadSelection=selected.size>0;const restored=new Set(mostRecent);for(const id of restored)archived.delete(id);
+ mostRecent=[];selected.clear();render('已恢复 '+restored.size+' 项。'+(hadSelection?'已清除当前页选择。':''));
  const firstVisible=[...rows.querySelectorAll('input')].find(input=>restored.has(input.value));
  (firstVisible||note).focus();
 });

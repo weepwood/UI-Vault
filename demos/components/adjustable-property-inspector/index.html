@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>属性检查器 · 可调整分栏</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f3;--surface:#fff;--ink:#25313d;--muted:#596a7a;--line:#d7dfe7;--soft:#f4f6f8;--accent:#326e81;--selected:#e1eef1;--canvas:#e8edf1;--tile:#fff;--tile-ink:#26333c;--tile-muted:#546573;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191f26;--surface:#242c35;--ink:#edf2f7;--muted:#b0bfcc;--line:#41505d;--soft:#303b45;--accent:#9bd2df;--selected:#324b54;--canvas:#1d252e;--tile:#2a3541;--tile-ink:#edf2f7;--tile-muted:#b8c6d2}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,3vw,36px)}main{max-width:1080px;margin:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,28px);letter-spacing:-.025em}header p,.hint,.status{font-size:12px;color:var(--muted);margin-top:6px}button,input,select{font:inherit;color:inherit}button,select{min-height:40px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}button{cursor:pointer}button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.shell{margin-top:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.top h2{font-size:14px}.top-actions{display:flex;gap:6px;flex-wrap:wrap}.top-actions button{font-size:12px}.split{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--inspector,264px);min-height:480px}.canvas{min-width:0;background:var(--canvas);padding:20px;display:flex;flex-direction:column;gap:18px}.canvas-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.tabs{display:flex;gap:6px}.tabs button{font-size:12px;min-width:64px}.board{flex:1;display:grid;place-items:center;min-height:235px;padding:16px 0;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px;border:1px solid var(--line);border-radius:9px}.preview{width:min(100%,300px);padding:var(--pad,20px);border-radius:var(--radius,16px);background:var(--tile);color:var(--tile-ink);box-shadow:0 8px 26px #00000013;border:1px solid var(--line);text-align:var(--align,left);overflow-wrap:anywhere}.swatch{height:74px;border-radius:calc(var(--radius,16px)*.65);position:relative;overflow:hidden;background:var(--tone,#a5c9c5)}.swatch:before{content:"";position:absolute;border:1px solid #182d3644;border-radius:50%;width:55%;height:150%;left:34%;top:-45%;transform:rotate(-25deg)}.swatch:after{content:"";position:absolute;width:34%;aspect-ratio:1;border-radius:50%;background:#16394738;top:25%;left:17%}.preview h3{font-size:17px;margin-top:14px}.preview p{font-size:12px;color:var(--tile-muted);margin-top:6px}.preview .chip{display:inline-block;margin-top:14px;background:var(--tone);color:#203039;font-size:11px;border-radius:5px;padding:4px 8px;font-weight:600}.canvas .hint{margin:0}
+.divider{position:relative;background:var(--surface);border-inline:1px solid var(--line);cursor:col-resize;touch-action:none;user-select:none;display:grid;place-items:center;outline:none}.divider::after{content:"";width:3px;height:38px;border-radius:4px;background:var(--muted);opacity:.55}.divider:hover,.divider:focus-visible,.divider[data-dragging=true]{background:var(--selected)}.divider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.divider[data-dragging=true]::after{background:var(--accent);opacity:1}
+.inspector{min-width:0;padding:16px 14px;background:var(--surface)}.inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}.inspector-head h2{font-size:14px}.tag{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.section{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:12px}.section h3{font-size:12px;font-weight:650}.field{display:grid;gap:6px;min-width:0}.field label,.field legend{font-size:12px;font-weight:550}.field input[type=text],.field select{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--surface);min-height:40px;padding:8px}.field input[type=range]{width:100%;min-width:0;accent-color:var(--accent);margin:0;height:28px}.field .labelrow{display:flex;justify-content:space-between;gap:8px;align-items:center}.field output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.field fieldset{padding:0;margin:0;border:0;min-width:0}.choices{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.choices label{display:flex;align-items:center;gap:4px;min-height:32px}.choices input{accent-color:var(--accent)}.reset{width:100%;font-size:12px}.status{padding:0 14px 12px;margin-top:10px}.split[data-narrow=true]{grid-template-columns:minmax(0,1fr);min-height:0}.split[data-narrow=true] .canvas{padding:14px}.split[data-narrow=true] .inspector{border-top:1px solid var(--line)}.split[data-narrow=true] .divider{display:none}.split[data-narrow=true] .board{min-height:220px}.shell:has(.split[data-narrow=true]) .top-actions button{min-height:44px}.split[data-narrow=true] .inspector input[type=text],.split[data-narrow=true] .inspector select,.split[data-narrow=true] .inspector button,.split[data-narrow=true] .choices label{min-height:44px}
+</style>
+</head>
+<body>
+<main><header><h1>属性检查器 · 可调整分栏</h1><p>选择对象，修改参数；调整检查器宽度时保留画布最小空间。</p></header>
+<section class="shell" aria-label="设计工作区">
+<div class="top"><h2>卡片设计 / 实时预览</h2><div class="top-actions"><button id="toggle" aria-controls="inspector" aria-expanded="true">收起检查器</button><button id="layout-reset">恢复布局</button></div></div>
+<div class="split" id="split">
+<section class="canvas" id="canvas" aria-labelledby="canvas-title"><div class="canvas-head"><h2 id="canvas-title">画布</h2><div class="tabs" role="group" aria-label="选择对象"><button id="a" aria-pressed="true">卡片 A</button><button id="b" aria-pressed="false">卡片 B</button></div></div>
+<div class="board"><article class="preview" id="preview"><div class="swatch" aria-hidden="true"></div><h3 id="preview-title">海盐 · 色彩研究</h3><p>通过表面、间距与圆角建立清晰的视觉层次。</p><span class="chip">设计样本</span></article></div><p class="hint">两张卡片的属性分别保存，仅当前会话内有效。</p></section>
+<div class="divider" id="divider" role="separator" aria-label="属性检查器宽度" aria-controls="inspector" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="360" aria-valuenow="264" tabindex="0" title="方向键调整，Enter 折叠或恢复"></div>
+<section class="inspector" id="inspector" aria-labelledby="inspector-title">
+<div class="inspector-head"><h2 id="inspector-title">属性检查器</h2><span class="tag" id="width-label">264 px</span></div>
+<div class="section"><h3>内容</h3><div class="field"><label for="name">标题</label><input id="name" type="text" maxlength="42" value="海盐 · 色彩研究"></div></div>
+<div class="section"><h3>外观与布局</h3>
+<div class="field"><div class="labelrow"><label for="radius">圆角</label><output id="radius-value" for="radius">16 px</output></div><input id="radius" type="range" min="0" max="32" step="2" value="16"></div>
+<div class="field"><div class="labelrow"><label for="padding">内边距</label><output id="padding-value" for="padding">20 px</output></div><input id="padding" type="range" min="8" max="32" step="2" value="20"></div>
+<div class="field"><label for="tone">材质配色</label><select id="tone"><option value="sea">海盐绿</option><option value="clay">暖陶橙</option><option value="fog">薄雾紫</option><option value="blue">墨蓝</option></select></div>
+<div class="field"><fieldset><legend>文字对齐</legend><div class="choices"><label><input type="radio" name="align" value="left" checked>左对齐</label><label><input type="radio" name="align" value="center">居中</label></div></fieldset></div>
+</div>
+<button id="property-reset" class="reset">恢复当前对象属性</button>
+</section></div><p id="status" class="status" role="status">正在编辑卡片 A。</p>
+</section><p class="hint">拖动分隔条或用方向键调整 10px；Home/End 到边界，Enter 折叠或恢复。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),split=$('split'),divider=$('divider'),inspector=$('inspector'),toggle=$('toggle');
+const colors={sea:'#a5c9c5',clay:'#e6b79d',fog:'#c9b8df',blue:'#aebfdd'};
+const defaults={a:{name:'海盐 · 色彩研究',radius:16,padding:20,tone:'sea',align:'left'},b:{name:'薄雾 · 版式研究',radius:8,padding:24,tone:'fog',align:'center'}};
+let models={a:{...defaults.a},b:{...defaults.b}},active='a',preferred=264,desktopOpen=true,mobileOpen=true,drag=null,wasNarrow=null;
+const containerWidth=()=>Math.floor(split.getBoundingClientRect().width),narrow=()=>containerWidth()<640,clamp=(v,min,max)=>Math.min(max,Math.max(min,Math.round(v)));
+const maxWidth=()=>Math.max(220,Math.min(360,containerWidth()-12-300));
+function visible(){return narrow()?mobileOpen:desktopOpen;}
+function status(s){$('status').textContent=s;}
+function syncLayout(){
+ const small=narrow();
+ if(wasNarrow!==null&&wasNarrow!==small&&drag)finish(true,false);
+ const open=visible(),max=maxWidth(),width=small?containerWidth():open?clamp(preferred,220,max):0;
+ const focus=document.activeElement;
+ split.dataset.narrow=String(small);split.style.setProperty('--inspector',width+'px');
+ inspector.hidden=!open;divider.hidden=small;
+ toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'收起检查器':'展开检查器';
+ divider.setAttribute('aria-valuemax',max);divider.setAttribute('aria-valuenow',small?0:width);
+ divider.setAttribute('aria-valuetext',!open?'已收起':small?'内联面板':width+' 像素');
+ $('width-label').textContent=small?'内联':width+' px';
+ if((!open&&inspector.contains(focus))||(small&&focus===divider))toggle.focus();
+ wasNarrow=small;
+}
+function renderProperties(){
+ const m=models[active];$('preview-title').textContent=m.name.trim()||'未命名卡片';
+ const preview=$('preview');for(const [k,v] of Object.entries({radius:m.radius+'px',pad:m.padding+'px',tone:colors[m.tone],align:m.align}))preview.style.setProperty('--'+k,v);
+ for(const k of ['a','b'])$(k).setAttribute('aria-pressed',String(k===active));
+}
+function syncFields(){
+ const m=models[active];for(const k of ['name','radius','padding','tone'])$(k).value=m[k];
+ for(const k of ['radius','padding'])$(k+'-value').textContent=m[k]+' px';
+ for(const radio of inspector.querySelectorAll('[name=align]'))radio.checked=radio.value===m.align;
+ renderProperties();
+}
+function setOpen(open){finish(true);if(narrow())mobileOpen=open;else desktopOpen=open;syncLayout();status(open?'检查器已展开。':'检查器已收起。');}
+function resize(value){preferred=clamp(value,220,maxWidth());desktopOpen=true;syncLayout();}
+function finish(cancel=false,refresh=true){if(!drag)return;const d=drag;drag=null;delete divider.dataset.dragging;if(divider.hasPointerCapture(d.id))divider.releasePointerCapture(d.id);if(cancel){preferred=d.preferred;desktopOpen=d.open;}if(refresh)syncLayout();}
+divider.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||drag||narrow())return;
+ e.preventDefault();divider.focus();drag={id:e.pointerId,x:e.clientX,width:Number(divider.getAttribute('aria-valuenow')),preferred,open:desktopOpen};divider.setPointerCapture(e.pointerId);divider.dataset.dragging='true';
+});
+function move(e){if(drag?.id!==e.pointerId)return;const delta=drag.x-e.clientX;if(!drag.open&&Math.abs(delta)<4)return;resize(drag.width+delta);}
+divider.addEventListener('pointermove',move);
+divider.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){move(e);finish();}});
+for(const type of ['pointercancel','lostpointercapture'])divider.addEventListener(type,e=>{if(drag?.id===e.pointerId)finish(true);});
+divider.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
+ if(e.key==='Escape'&&drag){e.preventDefault();finish(true);return;}
+ if(!['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;
+ e.preventDefault();finish();
+ if(e.key==='Enter'){setOpen(!desktopOpen);return;}
+ const width=Number(divider.getAttribute('aria-valuenow'))||220;
+ resize(e.key==='Home'?220:e.key==='End'?maxWidth():width+(e.key==='ArrowLeft'?10:-10));
+});
+window.addEventListener('blur',()=>finish(true));
+window.addEventListener('resize',()=>{finish(true);syncLayout();});
+toggle.addEventListener('click',()=>setOpen(!visible()));
+$('layout-reset').addEventListener('click',()=>{finish(true);preferred=264;desktopOpen=mobileOpen=true;syncLayout();status('已恢复默认布局。');});
+for(const k of ['a','b'])$(k).addEventListener('click',()=>{active=k;syncFields();status('正在编辑卡片 '+k.toUpperCase()+'。');});
+for(const k of ['name','radius','padding','tone'])$(k).addEventListener('input',()=>{
+ models[active][k]=['radius','padding'].includes(k)?Number($(k).value):$(k).value;
+ if(k==='radius'||k==='padding')$(k+'-value').textContent=models[active][k]+' px';
+ renderProperties();
+});
+for(const radio of inspector.querySelectorAll('[name=align]'))radio.addEventListener('change',()=>{models[active].align=radio.value;renderProperties();});
+$('property-reset').addEventListener('click',()=>{models[active]={...defaults[active]};syncFields();status('已恢复卡片 '+active.toUpperCase()+' 的默认属性。');});
+syncFields();syncLayout();
+</script>
+</body></html>

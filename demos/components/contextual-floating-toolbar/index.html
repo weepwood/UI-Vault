@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浮动工具栏 · 选区操作</title>
+<style>
+:root{color-scheme:light;--bg:#edf0f2;--surface:#fff;--ink:#263038;--muted:#5c6974;--line:#d7dfe5;--accent:#326b61;--selected:#e4f0eb;--hover:#f2f5f4;--danger:#a43e33;--bar:#fff;--shadow:0 12px 32px #182d3d20,0 2px 6px #182d3d10;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#192025;--surface:#242d33;--ink:#eaf0f3;--muted:#b2c0c9;--line:#46535c;--accent:#a2d5c0;--selected:#30483f;--hover:#303c42;--danger:#ffb8ad;--bar:#2a343a;--shadow:0 12px 32px #0006,0 2px 6px #0003}}
+*{box-sizing:border-box}html{scroll-padding-bottom:108px}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,4vw,44px) clamp(12px,4vw,44px) 148px}main{max-width:760px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,4vw,29px);letter-spacing:-.025em}header p,.hint,.status{font-size:13px;color:var(--muted);margin-top:6px}button{font:inherit;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}button:hover:not(:disabled){background:var(--hover)}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}[hidden]{display:none!important}
+.board{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:clamp(12px,3vw,22px)}.board-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}h2{font-size:16px}.board-head .actions{display:flex;gap:8px;flex-wrap:wrap}.board-head .actions button{font-size:12px}.hint{margin-top:8px}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:76px}.tile{min-width:0;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:10px;border-radius:12px;padding:10px;position:relative}.tile[aria-pressed=true]{box-shadow:0 0 0 1px var(--accent)}.tile[aria-pressed=true]:hover{background:var(--selected)}.art{position:relative;display:block;isolation:isolate;height:clamp(76px,13vw,122px);overflow:hidden;border-radius:7px;background:var(--art-bg);color:var(--art-ink)}.art::before,.art::after{content:"";position:absolute;pointer-events:none}.art::before{width:62%;height:132%;border:1px solid currentColor;border-radius:50%;top:-40%;left:18%;opacity:.65;transform:rotate(-24deg)}.art::after{width:35%;aspect-ratio:1;top:24%;left:12%;border-radius:50%;background:currentColor;opacity:.7}.art[data-kind="2"]::before{border-radius:3px;transform:rotate(-20deg);height:75%;width:60%;left:38%;top:12%}.art[data-kind="2"]::after{border-radius:3px;transform:rotate(25deg);width:25%;left:16%}.art[data-kind="3"]::before{border-radius:50%;width:80%;height:80%;left:42%;top:23%;background:currentColor;opacity:.3}.art[data-kind="3"]::after{width:45%;left:11%;top:-17%}.art[data-kind="4"]::before{border-radius:0;transform:rotate(32deg);width:48%;height:180%;left:42%;top:-35%}.art[data-kind="4"]::after{width:20%;height:88%;border-radius:0;transform:rotate(-35deg);left:25%;top:20%}.art span{position:absolute;z-index:1;bottom:7px;right:10px;font-size:10px;letter-spacing:.12em;font-weight:650}.check{position:absolute;right:16px;top:16px;z-index:2;width:24px;height:24px;display:grid;place-items:center;border:1px solid #fff;background:#fff;color:#253b34;border-radius:7px;opacity:0}.tile[aria-pressed=true] .check{opacity:1}.meta{display:flex;justify-content:space-between;align-items:center;gap:5px;min-width:0}.meta strong{font-size:13px;overflow-wrap:anywhere}.mark{color:var(--accent);font-size:11px;font-weight:650;flex-shrink:0}.meta-sub{font-size:11px;color:var(--muted)}.empty{grid-column:1/-1;padding:28px 12px;text-align:center;color:var(--muted)}.status{margin-top:18px;overflow-wrap:anywhere}
+.toolbar{position:fixed;z-index:10;display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 24px);padding:5px;background:var(--bar);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);left:12px;top:12px;flex-wrap:wrap}.toolbar .selection{padding:0 8px;font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}.toolbar button{display:flex;align-items:center;justify-content:center;gap:5px;border:0;background:transparent;padding:0 9px;min-height:44px;min-width:44px;font-size:12px;white-space:nowrap}.toolbar button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.toolbar button[data-action=remove]{color:var(--danger)}.toolbar button[data-action=close]{min-width:44px;padding:0}.toolbar[data-placement=dock]{border-radius:14px}.toolbar button:focus-visible{outline-offset:-2px}
+@media(max-width:480px){.tiles{gap:10px;margin-top:16px}.tile{padding:7px;gap:7px}.check{right:11px;top:11px}.toolbar{gap:2px}.toolbar .selection{padding:0 4px}.toolbar button{padding:0 6px}.toolbar button:not([data-action=close]) svg{display:none}.board-head .actions{width:100%}.board-head .actions button{flex:1}.meta{align-items:flex-start;flex-wrap:wrap}.art span{font-size:8px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>浮动工具栏 · 选区操作</h1><p>点选素材以批量操作，工具栏跟随选区。选中状态不依赖鼠标悬停。</p></header>
+<section class="board" aria-labelledby="board-title">
+<div class="board-head"><div><h2 id="board-title">设计素材板</h2><p id="inventory" class="hint"></p></div><div class="actions"><button id="jump" aria-controls="toolbar">选区操作</button><button id="undo" disabled>撤销</button><button id="reset">重置</button></div></div>
+<p class="hint" id="help">单击或按空格选择任意素材；选区操作进入工具栏，方向键切换操作，Esc 取消选择。</p>
+<div id="toolbar" class="toolbar" role="toolbar" aria-label="选区操作" hidden>
+<span class="selection" id="count" aria-hidden="true"></span>
+<button type="button" data-action="mark" aria-label="标记重点"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg><span id="mark-label">重点</span></button>
+<button type="button" data-action="copy" aria-label="复制选中素材"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>复制</span></button>
+<button type="button" data-action="remove" aria-label="移除选中素材"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span>移除</span></button>
+<button type="button" data-action="close" aria-label="取消选择"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<div class="tiles" id="tiles" role="group" aria-label="素材选择"></div>
+<p id="status" class="status" role="status">已准备好。</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const bar=$('toolbar'),tiles=$('tiles'),buttons=[...bar.querySelectorAll('button')],limit=12;
+const initial=[{id:1,title:'海盐 · 几何',kind:1,bg:'#cddfdc',ink:'#345e55',marked:false},{id:2,title:'暖陶 · 构成',kind:2,bg:'#edc6b0',ink:'#854f3d',marked:false},{id:3,title:'薄雾 · 色场',kind:3,bg:'#dfd7ed',ink:'#64537f',marked:false},{id:4,title:'墨蓝 · 线面',kind:4,bg:'#ced9ed',ink:'#405879',marked:false}];
+let items=initial.map(x=>({...x})),selected=new Set([1]),anchor=1,nextId=5,history=null,activeAction='mark';
+const nodes=new Map();
+function say(text){$('status').textContent=text;}
+function chooseAnchor(){if(!selected.has(anchor))anchor=[...selected].at(-1)??null;}
+function snapshot(){history={items:items.map(x=>({...x})),selected:[...selected],anchor};}
+function cardNode(item){
+ const node=document.createElement('button');node.type='button';node.className='tile';node.dataset.id=item.id;
+ node.innerHTML='<span class="art" aria-hidden="true"><span></span></span><span class="check" aria-hidden="true">✓</span><span class="meta"><strong></strong><span class="mark"></span></span><span class="meta-sub">原创构图样例</span>';
+ node.addEventListener('focus',()=>{
+  if(bar.hidden||bar.dataset.placement!=='dock')return;
+  const r=node.getBoundingClientRect(),b=bar.getBoundingClientRect();
+  if(r.bottom>b.top&&r.top<b.bottom&&r.left<b.right&&r.right>b.left)window.scrollBy(0,r.bottom-b.top+12);
+ });
+ node.addEventListener('click',()=>{if(selected.has(item.id))selected.delete(item.id);else{selected.add(item.id);anchor=item.id;}chooseAnchor();render();say(selected.size?'已选择 '+selected.size+' 项。':'已取消选择。');});
+ return node;
+}
+function renderCards(){
+ const ids=new Set(items.map(x=>x.id));
+ for(const [id,node] of nodes)if(!ids.has(id)){node.remove();nodes.delete(id);}
+ for(const [index,item] of items.entries()){
+  let node=nodes.get(item.id);if(!node){node=cardNode(item);nodes.set(item.id,node);}
+  const art=node.querySelector('.art');art.dataset.kind=item.kind;art.style.setProperty('--art-bg',item.bg);art.style.setProperty('--art-ink',item.ink);art.querySelector('span').textContent='FORM / 0'+item.kind;
+  node.querySelector('strong').textContent=item.title;node.querySelector('.mark').textContent=item.marked?'★ 重点':'';
+  node.setAttribute('aria-label',item.title+(item.marked?'，重点':''));
+  node.setAttribute('aria-pressed',String(selected.has(item.id)));
+  if(tiles.children[index]!==node)tiles.insertBefore(node,tiles.children[index]??null);
+ }
+ let empty=tiles.querySelector('.empty');
+ if(!items.length&&!empty){empty=document.createElement('p');empty.className='empty';empty.textContent='素材板为空，可撤销移除或重置。';tiles.append(empty);}
+ else if(items.length&&empty)empty.remove();
+}
+function available(){return buttons.filter(b=>!b.disabled);}
+function rove(focus=false){
+ const usable=available();let active=usable.find(b=>b.dataset.action===activeAction)??usable[0];
+ activeAction=active?.dataset.action??'mark';for(const b of buttons)b.tabIndex=b===active?0:-1;
+ if(focus&&active)active.focus();
+}
+function position(){
+ if(bar.hidden)return;
+ const margin=12,gap=10,w=bar.offsetWidth,h=bar.offsetHeight;
+ const width=document.documentElement.clientWidth,height=window.innerHeight;
+ const rects=[...selected].map(id=>nodes.get(id)?.getBoundingClientRect()).filter(r=>r&&r.bottom>margin&&r.top<height-margin);
+ const preferred=nodes.get(anchor)?.getBoundingClientRect();
+ const r=preferred&&preferred.bottom>margin&&preferred.top<height-margin?preferred:rects.at(-1);
+ const x=r?Math.max(margin,Math.min(width-w-margin,r.left+r.width/2-w/2)):Math.max(margin,(width-w)/2);
+ const blocks=[...nodes.values(),document.querySelector('.board-head'),$('help'),$('status')].map(n=>n.getBoundingClientRect());
+ const free=y=>y>=margin&&y+h<=height-margin&&!blocks.some(b=>x<b.right&&x+w>b.left&&y<b.bottom&&y+h>b.top);
+ let y,placement='dock',left=Math.max(margin,(width-w)/2);
+ if(width>480&&r){
+  if(free(r.top-h-gap)){y=r.top-h-gap;placement='above';left=x;}
+  else if(free(r.bottom+gap)){y=r.bottom+gap;placement='below';left=x;}
+ }
+ if(y===undefined)y=Math.max(margin,height-h-margin);
+ bar.dataset.placement=placement;bar.style.left=Math.round(left)+'px';bar.style.top=Math.round(y)+'px';
+}
+function render(){
+ renderCards();chooseAnchor();
+ $('inventory').textContent=items.length+' 项素材 · '+selected.size+' 项选中';
+ $('count').textContent=selected.size+' 项';$('jump').disabled=!selected.size;$('undo').disabled=!history;
+ const focused=document.activeElement,hasFocus=bar.contains(focused);
+ bar.hidden=!selected.size;
+ if(selected.size){
+  const allMarked=items.filter(x=>selected.has(x.id)).every(x=>x.marked);
+  const mark=buttons[0];mark.setAttribute('aria-label',allMarked?'取消重点标记':'标记重点');$('mark-label').textContent=allMarked?'取消重点':'重点';
+  buttons[1].disabled=items.length+selected.size>limit;
+  rove(hasFocus&&focused.disabled);position();
+ }
+}
+function clear(){const id=anchor;selected.clear();anchor=null;render();(nodes.get(id)??$('reset')).focus();say('已取消选择。');}
+function run(action){
+ if(!selected.size)return;
+ if(action==='close'){clear();return;}
+ if(action==='copy'&&items.length+selected.size>limit)return;
+ snapshot();const count=selected.size;
+ if(action==='mark'){
+  const value=!items.filter(x=>selected.has(x.id)).every(x=>x.marked);
+  items=items.map(x=>selected.has(x.id)?{...x,marked:value}:x);
+  render();say((value?'已标记 ':'已取消 ')+count+' 项重点，可撤销。');
+ }else if(action==='copy'){
+  const copies=items.filter(x=>selected.has(x.id)).map(x=>({...x,id:nextId++,title:x.title+' 副本'}));
+  items.push(...copies);selected=new Set(copies.map(x=>x.id));anchor=copies.at(-1).id;render();nodes.get(anchor)?.scrollIntoView({block:'nearest',inline:'nearest'});position();say('已复制 '+count+' 项，当前选中副本，可撤销。');
+ }else if(action==='remove'){
+  const index=items.findIndex(x=>x.id===anchor);
+  items=items.filter(x=>!selected.has(x.id));selected.clear();anchor=null;render();
+  (nodes.get(items[Math.min(Math.max(index,0),items.length-1)]?.id)??$('undo')).focus();
+  say('已移除 '+count+' 项，可撤销。');
+ }
+}
+for(const b of buttons){b.addEventListener('focus',()=>{activeAction=b.dataset.action;rove();});b.addEventListener('click',()=>run(b.dataset.action));}
+bar.addEventListener('keydown',event=>{
+ if(event.isComposing||event.keyCode===229)return;
+ const usable=available(),i=usable.indexOf(document.activeElement);
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)||i<0)return;
+ event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?usable.length-1:(i+(event.key==='ArrowRight'?1:-1)+usable.length)%usable.length;
+ activeAction=usable[next].dataset.action;rove(true);
+});
+$('jump').addEventListener('click',()=>rove(true));
+$('undo').addEventListener('click',()=>{if(!history)return;items=history.items;selected=new Set(history.selected);anchor=history.anchor;history=null;render();(nodes.get(anchor)??$('reset')).focus();say('已撤销上次操作。');});
+$('reset').addEventListener('click',()=>{items=initial.map(x=>({...x}));selected=new Set([1]);anchor=1;nextId=5;history=null;render();say('已恢复初始素材板。');});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing&&event.keyCode!==229&&selected.size&&(bar.contains(document.activeElement)||tiles.contains(document.activeElement)||document.activeElement===$('jump'))){event.preventDefault();clear();}});
+window.addEventListener('resize',position);
+document.addEventListener('scroll',position,{capture:true,passive:true});
+render();say('已选择 1 项。');
+</script>
+</body>
+</html>

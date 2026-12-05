@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head>
+<!doctype html><html lang="zh-CN" data-style="industrial" data-theme="dark"><head>
 <!--
 These inline SVG paths are from Lucide Icons (https://lucide.dev/).
 They are bundled in each standalone HTML demo so sandboxed iframe previews and
@@ -56,7 +56,7 @@ SOFTWARE.
   color-scheme: dark;
   --canvas:#171b1c; --rail:#1b2021; --panel:#202627; --line:#333c3d;
   --text:#dde6e4; --muted:#a0afad; --subtle:#869895; --accent:#a6ddd0;
-  --hover:#293334; --current:#2b3d3b; --radius:6px;
+  --hover:#293334; --current:#2b3d3b; --radius:6px; --keyword:#e6afb8; --side-width:206px; --rail-width:46px;
   font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -73,14 +73,14 @@ button{cursor:pointer}
 .rail button[aria-expanded=true]{background:var(--current);color:var(--accent)}
 .rail .lucide-demo-icon{width:18px;height:18px}
 .side{background:var(--panel);overflow:auto;padding:14px 10px}
-.side h1{font-size:13px;margin:0 6px 14px;font-weight:640}
+.side h2{font-size:13px;margin:0 6px 14px;font-weight:640}
 .search{display:flex;align-items:center;gap:4px;margin:0 2px 15px;padding:2px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius)}
-.search input{width:100%;min-width:0;border:0;background:transparent;border-radius:4px;padding:5px 6px;outline-offset:0}
+.search input{flex:1;width:0;min-width:0;border:0;background:transparent;border-radius:4px;padding:5px 6px;outline-offset:0}
 .search input::placeholder{color:var(--subtle)}
-.search button{background:none;border:0;border-radius:4px;color:var(--muted);padding:4px 6px;font-size:11px}
+.search button{flex:none;white-space:nowrap;background:none;border:0;border-radius:4px;color:var(--muted);padding:4px 6px;font-size:11px}
 .search button:hover{color:var(--accent)}
-.group h2{font-size:10px;font-weight:650;letter-spacing:.06em;color:var(--subtle);margin:13px 6px 5px;text-transform:uppercase}
-.file,.tab,.status span,.group h2{display:flex;align-items:center;gap:7px}
+.group h3{font-size:10px;font-weight:650;letter-spacing:.06em;color:var(--subtle);margin:13px 6px 5px;text-transform:uppercase}
+.file,.tab,.status span,.group h3{display:flex;align-items:center;gap:7px}
 .file{width:100%;min-height:31px;padding:4px 8px;border:0;border-radius:var(--radius);background:none;color:var(--muted);text-align:left}
 .file:hover,.tab:hover{background:var(--hover);color:var(--text)}
 .file[aria-current=true]{background:var(--current);color:var(--accent);font-weight:620}
@@ -94,28 +94,91 @@ button{cursor:pointer}
 .code{margin:0;overflow:auto;padding:9px 20px 28px 14px;font:13px/1.8 "SFMono-Regular",Consolas,monospace;color:var(--text)}
 .code .row{display:block;min-height:1.8em}
 .num{display:inline-block;width:3ch;text-align:right;margin-right:2ch;color:var(--subtle);user-select:none;font-variant-numeric:tabular-nums}
-.keyword{color:#e6afb8}.string{color:var(--accent)}.comment{color:var(--subtle)}
+.keyword{color:var(--keyword)}.string{color:var(--accent)}.comment{color:var(--subtle)}
 .status{grid-column:1/-1;background:var(--rail);border-top:1px solid var(--line);color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:11px}
 .lucide-demo-icon{width:14px;height:14px;flex:none}
 .status .lucide-demo-icon{width:12px;height:12px}
 .app[data-sidebar=closed]{grid-template-columns:46px 0 minmax(0,1fr)}
-@media(max-width:660px){.app{grid-template-columns:40px minmax(0,1fr)}.rail,.side{display:none}.main{grid-column:1/-1}.code{padding:8px 12px;font-size:12px}.app[data-sidebar=closed]{grid-template-columns:40px minmax(0,1fr)}}
+/* Shared semantics; each language changes spatial structure and selection feedback. */
+.app{grid-template-columns:var(--rail-width) var(--side-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 30px;grid-template-areas:"header header header" "rail side main" "status status status"}
+.app[data-sidebar=closed]{grid-template-columns:var(--rail-width) 0 minmax(0,1fr)}
+.rail{grid-area:rail}.side{grid-area:side}.main{grid-area:main}.status{grid-area:status}
+.header{grid-area:header;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--rail);min-width:0}
+.header h1{font-size:13px;letter-spacing:-.015em;margin:0;font-weight:650}.header p{font-size:11px;color:var(--muted);margin:2px 0 0}
+.style-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}.style-tools label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.style-tools select{font:inherit;min-height:34px;max-width:100%;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:5px}
+.rail button{width:36px;height:40px}.file{min-height:36px}.search input{min-height:34px}.status{white-space:nowrap;overflow:hidden}
+:root[data-theme=light]{color-scheme:light;--canvas:#f8faf9;--rail:#edf2ef;--panel:#f1f5f3;--line:#ccd7d2;--text:#263631;--muted:#4e625a;--subtle:#52665e;--accent:#236c5a;--hover:#e3ebe7;--current:#d9ebe4;--keyword:#964052}
+:root[data-style=apple]{--side-width:224px;--rail-width:50px;--radius:9px;--canvas:#f7f8fa;--rail:#eef0f4;--panel:#e7eaf0;--line:#cbd1da;--text:#202936;--muted:#4f5d6e;--subtle:#556374;--accent:#185bb2;--hover:#dce3ed;--current:#cfdef2;--keyword:#91477e;color-scheme:light}
+:root[data-style=apple][data-theme=dark]{color-scheme:dark;--canvas:#20252e;--rail:#282f3a;--panel:#313947;--line:#495565;--text:#edf1f7;--muted:#b8c4d3;--subtle:#afbdce;--accent:#a8ccff;--hover:#3b4656;--current:#3a5373;--keyword:#efb6d5}
+[data-style=apple] .app{gap:8px;padding:0 8px 8px;background:var(--rail)}
+[data-style=apple] .header{padding:10px 8px;border:0}
+[data-style=apple] .rail,[data-style=apple] .side,[data-style=apple] .main{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+[data-style=apple] .side{overflow:auto;padding:14px 12px}
+[data-style=apple] .main{background:var(--canvas);grid-template-rows:48px auto minmax(0,1fr)}
+[data-style=apple] .tabs{align-items:center;gap:4px;padding:5px 8px;background:var(--canvas)}
+[data-style=apple] .tab{min-height:34px;border:0;border-radius:7px;padding:5px 10px}
+[data-style=apple] .tab[aria-selected=true]{background:var(--current);color:var(--accent)}
+[data-style=apple] .status{border:0}
+[data-style=apple] .app[data-sidebar=closed]{grid-template-columns:var(--rail-width) minmax(0,1fr);grid-template-areas:"header header" "rail main" "status status"}
+:root[data-style=fluent]{--side-width:216px;--rail-width:48px;--radius:4px;--canvas:#fff;--rail:#f3f3f3;--panel:#f7f7f7;--line:#d1d1d1;--text:#242424;--muted:#515151;--subtle:#626262;--accent:#075da8;--hover:#e9e9e9;--current:#e1ecf8;--keyword:#9d3b62;color-scheme:light}
+:root[data-style=fluent][data-theme=dark]{color-scheme:dark;--canvas:#202020;--rail:#292929;--panel:#292929;--line:#464646;--text:#f0f0f0;--muted:#c2c2c2;--subtle:#adadad;--accent:#95c9ff;--hover:#383838;--current:#34465b;--keyword:#edb5cf}
+[data-style=fluent] .file{position:relative;padding-left:12px;min-height:40px}
+[data-style=fluent] .file[aria-current=true]::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;background:var(--accent);border-radius:2px}
+[data-style=fluent] .side{padding:16px 8px}
+[data-style=fluent] .side h2{font-size:15px}
+[data-style=fluent] .tabs{background:var(--canvas)}
+[data-style=fluent] .tab{border-right:0;min-height:42px;border-bottom-width:3px}
+[data-style=fluent] .crumb{border-bottom:1px solid var(--line)}
+:root[data-style=grid]{--side-width:232px;--rail-width:48px;--radius:0px;--canvas:#f6f3eb;--rail:#e7e2d6;--panel:#f0ece2;--line:#bcb5a7;--text:#282820;--muted:#514e44;--subtle:#59564b;--accent:#9b3927;--hover:#e6dfd2;--current:#e3d8c7;--keyword:#9b3927;color-scheme:light}
+:root[data-style=grid][data-theme=dark]{color-scheme:dark;--canvas:#262723;--rail:#33342e;--panel:#2d2e29;--line:#595b50;--text:#f1ede2;--muted:#c8c2b1;--subtle:#b9b39f;--accent:#ffad96;--hover:#404139;--current:#493d34;--keyword:#ffad96}
+[data-style=grid] .header{border-bottom:2px solid var(--text);padding:12px 16px}
+[data-style=grid] .header h1{font-size:18px;letter-spacing:-.045em}
+[data-style=grid] .side{padding:16px 12px}
+[data-style=grid] .side h2{font-size:17px;letter-spacing:-.035em}
+[data-style=grid] .group h3{border-top:1px solid var(--line);padding-top:12px;letter-spacing:.08em}
+[data-style=grid] .file{min-height:40px;border-bottom:1px solid var(--line)}
+[data-style=grid] .file[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
+[data-style=grid] .tabs{border-bottom:2px solid var(--text)}
+[data-style=grid] .tab[aria-selected=true]{background:var(--current);border-bottom:3px solid var(--accent)}
+[data-style=grid] .crumb{padding:14px 18px;font-weight:600}
+[data-style=grid] .search input,[data-style=grid] .search button{border-radius:0}
+@media(max-width:660px){
+ .app,.app[data-sidebar=closed],[data-style=apple] .app[data-sidebar=closed]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 48px minmax(0,1fr) 30px;grid-template-areas:"header" "rail" "main" "status";gap:0;padding:0}
+ .app[data-sidebar=open]{grid-template-rows:auto 48px minmax(0,1fr) 30px;grid-template-areas:"header" "rail" "side" "status"}
+ .app[data-sidebar=open] .main{display:none}
+ .rail{display:flex;flex-direction:row;justify-content:flex-start;padding:2px 12px;gap:8px;border-right:0;border-bottom:1px solid var(--line)}
+ .rail button{width:44px;height:44px}
+ .side{border:0;padding:14px;overflow:auto;min-height:0}.file{min-height:44px}
+ .header{padding:9px 12px;gap:8px}.header h1{font-size:13px}
+ .style-tools{width:100%;gap:8px}.style-tools label{flex:1;min-width:0}.style-tools select{flex:1;min-width:0;min-height:44px}
+ .code{padding:8px 12px;font-size:12px}
+ .tab{min-height:44px}
+ [data-style=apple] .app{gap:0;padding:0}
+ [data-style=apple] .rail,[data-style=apple] .side,[data-style=apple] .main{border-radius:0;border:0}
+ [data-style=apple] .rail{border-bottom:1px solid var(--line)}
+ [data-style=apple] .app[data-sidebar=open]{grid-template-areas:"header" "rail" "side" "status"}
+ [data-style=apple] .header{padding:9px 12px}
+ [data-style=apple] .tab{min-height:44px}
+ .status{padding:0 8px;font-size:10px;gap:6px}
+}
 </style></head>
 <body>
 <div class="app" data-sidebar="open">
-  <div class="rail" role="group" aria-label="工作区操作">
+  <header class="header"><div><h1>只读编辑器 · 设计语言</h1><p id="style-description">紧凑工具轨道 · 工业式分区</p></div><div class="style-tools"><label for="style">设计语言<select id="style"><option value="industrial">工业 / 紧凑</option><option value="apple">Apple 启发</option><option value="fluent">Fluent 启发</option><option value="grid">现代主义网格</option></select></label><label for="theme">主题<select id="theme"><option value="dark">深色</option><option value="light">浅色</option><option value="system">系统</option></select></label></div></header>
+  <nav class="rail" aria-label="工作区操作">
     <button id="toggle-files" type="button" aria-expanded="true" aria-controls="explorer" aria-label="切换文件面板" title="切换文件面板"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg></button>
     <button id="find-file" type="button" aria-label="查找文件" title="查找文件"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" />
   <circle cx="11" cy="11" r="8" /></svg></button>
-  </div>
+  </nav>
   <aside class="side" id="explorer" aria-labelledby="explorer-title">
-    <h1 id="explorer-title">文件浏览器</h1>
+    <h2 id="explorer-title">文件浏览器</h2>
     <div class="search">
       <input id="query" type="text" aria-label="按名称查找文件" placeholder="查找文件…" autocomplete="off" spellcheck="false">
       <button id="clear" type="button" hidden>清除</button>
     </div>
     <div class="group">
-      <h2><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / design</span></h2>
+      <h3><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / design</span></h3>
       <button class="file" type="button" data-file="design" aria-current="true"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
@@ -131,7 +194,7 @@ button{cursor:pointer}
   <path d="M16 17H8" /></svg><span>README.md</span></button>
     </div>
     <div class="group">
-      <h2><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / components</span></h2>
+      <h3><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg><span>src / components</span></h3>
       <button class="file" type="button" data-file="button"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
   <path d="M14 2v5a1 1 0 0 0 1 1h5" />
   <path d="M10 12.5 8 15l2 2.5" />
@@ -227,6 +290,19 @@ const fileButtons = [...document.querySelectorAll('.file')];
 const groups = [...document.querySelectorAll('.group')];
 const query = $('#query');
 const code = $('#code');
+const narrow=matchMedia('(max-width:660px)'), systemDark=matchMedia('(prefers-color-scheme:dark)');
+let desktopOpen=true,mobileOpen=false;
+const descriptions={industrial:'紧凑工具轨道 · 工业式分区',apple:'独立圆角侧栏 · 内容优先',fluent:'线性选中指示 · 一致间距',grid:'结构分隔 · 文字与网格秩序'};
+function applyStyle(){
+ const style=$('#style').value,theme=$('#theme').value;
+ document.documentElement.dataset.style=style;
+ document.documentElement.dataset.theme=theme==='system'?(systemDark.matches?'dark':'light'):theme;
+ $('#style-description').textContent=descriptions[style];
+}
+$('#style').addEventListener('change',applyStyle);
+$('#theme').addEventListener('change',applyStyle);
+systemDark.addEventListener('change',applyStyle);
+applyStyle();
 
 function renderSource(source) {
   const rows = source.split('\n').map((line, index) => {
@@ -273,7 +349,9 @@ function openFile(id, focusTab = false) {
   $('#language').textContent = file.language + ' · UTF-8';
   code.setAttribute('aria-labelledby', current.id);
   renderSource(file.source);
+  if (narrow.matches && mobileOpen) { showExplorer(false); focusTab=true; }
   if (focusTab) current.focus();
+  current.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 
 function filterFiles() {
@@ -294,16 +372,20 @@ function clearSearch() {
   filterFiles();
 }
 
-function showExplorer(visible) {
+function showExplorer(visible,remember=true) {
+  if(remember){if(narrow.matches)mobileOpen=visible;else desktopOpen=visible;}
   $('#explorer').hidden = !visible;
   $('.app').dataset.sidebar = visible ? 'open' : 'closed';
   $('#toggle-files').setAttribute('aria-expanded', String(visible));
 }
+function syncViewport(){const focused=document.activeElement;showExplorer(narrow.matches?mobileOpen:desktopOpen,false);if((narrow.matches&&mobileOpen&&$('.main').contains(focused))||($('#explorer').hidden&&$('#explorer').contains(focused)))$('#toggle-files').focus();}
+narrow.addEventListener('change',syncViewport);
 
 for (const button of [...fileButtons, ...tabs]) {
   button.addEventListener('click', () => openFile(button.dataset.file));
 }
 $('.tabs').addEventListener('keydown', (event) => {
+  if(event.isComposing||event.keyCode===229)return;
   const visible = tabs.filter(tab => !tab.hidden);
   const index = visible.indexOf(event.target);
   if (index < 0) return;
@@ -321,12 +403,15 @@ $('#toggle-files').addEventListener('click', () => showExplorer($('#explorer').h
 $('#find-file').addEventListener('click', () => { showExplorer(true); query.focus(); });
 query.addEventListener('input', filterFiles);
 query.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && query.value) { event.stopPropagation(); clearSearch(); }
+  if(event.isComposing||event.keyCode===229)return;
+  if (event.key === 'Escape' && query.value) { event.stopPropagation(); clearSearch(); return; }
+  if(event.key==='Escape'&&narrow.matches&&mobileOpen&&!query.value){showExplorer(false);$('#toggle-files').focus();return;}
   if (event.key === 'Enter') {
     const first = fileButtons.find(button => !button.hidden);
     if (first) { event.preventDefault(); openFile(first.dataset.file, true); }
   }
 });
 $('#clear').addEventListener('click', clearSearch);
+syncViewport();
 openFile('design');
 </script></body></html>
