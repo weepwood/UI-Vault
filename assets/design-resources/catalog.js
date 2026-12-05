@@ -1,5 +1,5 @@
 // UI Vault 设计资源唯一数据源：可添加资源，不嵌入第三方代码。
-// kind: skill | doc | site | tool
+// kind: skill | doc | site | tool | book
 window.UI_VAULT_DESIGN_RESOURCES = [
   {
     "id": "aiforui-skills",
@@ -769,5 +769,239 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "验收"
     ],
     "badge": "官方文档"
+  },
+  {
+    "id": "refactoring-ui-book",
+    "title": "Refactoring UI",
+    "kind": "book",
+    "topic": "视觉层级",
+    "source": "Adam Wathan、Steve Schoger",
+    "url": "https://refactoringui.com/",
+    "summary": "从开发者角度讲视觉层级、间距、排版与配色，用具体对比解释取舍。",
+    "usage": "先用字号、字重和留白把主信息排清楚，再决定哪些地方确实需要颜色或边框。",
+    "tags": [
+      "书籍",
+      "层级",
+      "间距",
+      "排版"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "practical-ui-book",
+    "title": "Practical UI",
+    "kind": "book",
+    "topic": "视觉层级",
+    "source": "Adham Dannaway",
+    "url": "https://www.practical-ui.com/",
+    "summary": "用组件实例讲颜色、排版、间距和易用性，适合逐条复查局部界面。",
+    "usage": "拿同一张卡片检查分组、动作强弱、长标题和状态是否仍易读，不套整套样式。",
+    "tags": [
+      "书籍",
+      "视觉",
+      "组件",
+      "可用性"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "designing-interfaces-book",
+    "title": "Designing Interfaces · 第 3 版",
+    "kind": "book",
+    "topic": "组件",
+    "source": "Jenifer Tidwell、Charles Brewer、Aynne Valencia",
+    "url": "https://www.oreilly.com/library/view/designing-interfaces-3rd/9781492051954/",
+    "summary": "面向屏幕产品的交互模式参考书，适合比较组织内容、导航与操作方式。",
+    "usage": "先判断列表、卡片还是表格更适合当前任务，再查具体控件的行为规则。",
+    "tags": [
+      "书籍",
+      "交互模式",
+      "导航",
+      "表格"
+    ],
+    "badge": "出版社目录"
+  },
+  {
+    "id": "design-of-everyday-things-book",
+    "title": "The Design of Everyday Things · 修订扩充版",
+    "kind": "book",
+    "topic": "产品体验",
+    "source": "Don Norman",
+    "url": "https://jnd.org/books/the-design-of-everyday-things-revised-and-expanded-edition/",
+    "summary": "从日常产品解释用户如何发现操作、形成预期并理解反馈。",
+    "usage": "检查复制、删除或保存前是否知道会发生什么，执行后是否能看懂真实结果。",
+    "tags": [
+      "书籍",
+      "设计心理学",
+      "反馈",
+      "防错"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "dont-make-me-think-book",
+    "title": "Don’t Make Me Think · 第 4 版",
+    "kind": "book",
+    "topic": "产品体验",
+    "source": "Steve Krug",
+    "url": "https://www.stevekrug.com/dont-make-me-think/",
+    "summary": "从扫读、导航和可用性测试理解怎么降低陌生界面的理解成本。",
+    "usage": "检查新用户能否不看手册找到组件说明，并区分复制提示词和复制源码。",
+    "tags": [
+      "书籍",
+      "可用性",
+      "导航",
+      "任务测试"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "forms-that-work-book",
+    "title": "Forms that Work",
+    "kind": "book",
+    "topic": "组件",
+    "source": "Caroline Jarrett、Gerry Gaffney",
+    "url": "https://www.oreilly.com/library/view/forms-that-work/9780080948485/",
+    "summary": "把表单当作一段与用户的对话，先梳理提问、顺序和理解，再处理界面。",
+    "usage": "审查字段为什么必要、用什么词提问、填写失败后能否继续。",
+    "tags": [
+      "书籍",
+      "表单",
+      "信息架构",
+      "错误恢复"
+    ],
+    "badge": "书籍目录"
+  },
+  {
+    "id": "nng-complex-ui-heuristics",
+    "title": "NN/G · 复杂界面的可用性启发式",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "Nielsen Norman Group",
+    "url": "https://www.nngroup.com/articles/usability-heuristics-complex-applications/",
+    "summary": "用复杂应用中的例子说明状态可见性、效率、识别优先和错误恢复。",
+    "usage": "评审高密度工作台时，先看下一步是否清晰，而不是先讨论阴影或圆角。",
+    "tags": [
+      "启发式",
+      "工作台",
+      "任务流"
+    ],
+    "badge": "研究机构文章"
+  },
+  {
+    "id": "carbon-data-table-guide",
+    "title": "Carbon · 数据表格设计与批量操作",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "IBM Carbon Design System",
+    "url": "https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines",
+    "summary": "从行高、工具栏、排序到批量操作模式，讨论高密度数据表格。",
+    "usage": "给批量操作写明作用范围；筛选前后核对选中计数和实际影响的对象。",
+    "tags": [
+      "表格",
+      "密度",
+      "批量操作",
+      "排序"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "w3c-apg-table",
+    "title": "WAI-ARIA APG · Table",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/table/",
+    "summary": "区分展示性的表格结构和需要组合键盘导航的交互网格。",
+    "usage": "主要任务是阅览、比较及使用少量独立控件时，先评估原生表格。",
+    "tags": [
+      "语义",
+      "表格",
+      "键盘"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "w3c-apg-grid",
+    "title": "WAI-ARIA APG · Grid",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/grid/",
+    "summary": "定义可按方向键导航的组合式网格，涵盖焦点管理和常见操作。",
+    "usage": "确实需要单元格导航或编辑时才选 Grid；不要因为用了 CSS Grid 就添加 ARIA grid。",
+    "tags": [
+      "Grid",
+      "单元格",
+      "焦点",
+      "键盘"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "baymard-inline-validation",
+    "title": "Baymard · 行内校验何时出现",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "Edward Scott / Baymard Institute",
+    "url": "https://baymard.com/research-articles/inline-form-validation",
+    "summary": "公开电商可用性研究：避免在用户尚未填完时急着报错，修正后移除过时错误。",
+    "usage": "用于提出本项目的校验时机假设；不把电商研究比例套用到工作台。",
+    "tags": [
+      "表单",
+      "行内校验",
+      "错误恢复"
+    ],
+    "badge": "公开研究"
+  },
+  {
+    "id": "govuk-usability-testing",
+    "title": "GOV.UK · 主持式可用性测试",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "GOV.UK Service Manual",
+    "url": "https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing",
+    "summary": "借助任务和现场观察理解用户在哪里卡住；测试任务不提示操作路径。",
+    "usage": "请参与者从空白入口完成任务，记录首次误点、是否提示过、有没有误判为完成。",
+    "tags": [
+      "用户研究",
+      "任务测试",
+      "可用性"
+    ],
+    "badge": "官方手册"
+  },
+  {
+    "id": "hax-efficient-correction",
+    "title": "Microsoft HAX · 让用户能纠正 AI",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Microsoft Research",
+    "url": "https://www.microsoft.com/en-us/haxtoolkit/guideline/support-efficient-correction/",
+    "summary": "为使用 AI 的终端用户保留编辑、修正与恢复途径。",
+    "usage": "设计 AI 建议或预览时，让用户能先编辑再应用，取消或撤回时保留原状态。",
+    "tags": [
+      "人机交互",
+      "AI",
+      "撤销",
+      "编辑"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "openai-frontend-workflow",
+    "title": "OpenAI · 以真实内容和浏览器改进 AI 前端",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "OpenAI Developers",
+    "url": "https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4",
+    "summary": "用真实内容、明确视觉参考和渲染结果给 AI 反馈，而不只看初稿。",
+    "usage": "把实际数据、现用 Token 和浏览器验收给 AI；不要照搬营销页的布局限制。",
+    "tags": [
+      "AI",
+      "视觉参考",
+      "真实内容",
+      "浏览器"
+    ],
+    "badge": "官方文章"
   }
 ];

@@ -23,9 +23,15 @@ test('设计资源栏目完整登记且资源原站为安全 HTTPS',async()=>{
   const records=Array.from(ctx.window.UI_VAULT_DESIGN_RESOURCES);
   assert.ok(records.length>=30,'设计资源数量不应少于 30');
   assert.equal(new Set(records.map(x=>x.id)).size,records.length);
+  const books=records.filter(record=>record.kind==='book');
+  assert.ok(books.length>=6);
+  assert.ok(books.every(record=>record.tags.includes('书籍')));
+  for(const id of ['refactoring-ui-book','designing-interfaces-book','forms-that-work-book']) {
+    assert.ok(books.some(record=>record.id===id), '书籍分类缺少 '+id);
+  }
   for(const resource of records) {
     assert.match(resource.id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-    assert.ok(['skill','site','doc','tool'].includes(resource.kind));
+    assert.ok(['skill','site','doc','tool','book'].includes(resource.kind));
     assert.ok(resource.title&&resource.summary&&resource.usage&&resource.source);
     assert.ok(Array.isArray(resource.tags)&&resource.tags.length);
     const url=new URL(resource.url);
@@ -38,6 +44,7 @@ test('资源索引支持查询、分类、收藏、空态和无障碍交互',asy
   const html=await readFile(join(ROOT,'demos/experiments/design-resource-library/index.html'),'utf8');
   const js=await readFile(join(ROOT,'assets/design-resources/library.js'),'utf8');
   assert.ok(html.includes('data-kind="skill"')&&html.includes('data-kind="doc"')&&html.includes('data-kind="site"'));
+  assert.ok(html.includes('data-kind="book"')&&js.includes("book:'书籍'"));
   assert.ok(html.includes('aria-live="polite"')&&html.includes('prefers-reduced-motion'));
   assert.ok(html.includes('assets/design-resources/catalog.js'));
   assert.ok(js.includes("query.addEventListener('input',render)"));
