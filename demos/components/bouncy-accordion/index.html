@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>弹性手风琴 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.acc{border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.item+.item{border-top:1px solid var(--rule)}
+.head{width:100%;display:flex;align-items:center;gap:10px;background:var(--surface);border:0;min-height:54px;padding:10px 16px;font-weight:650;font-size:15px;text-align:left}
+.head:hover{background:var(--soft)}
+.head .chev{margin-left:auto;flex:none;transition:transform .45s cubic-bezier(.34,1.56,.64,1);color:var(--accent)}
+.head[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s cubic-bezier(.34,1.45,.5,1)}
+.item.open .body{grid-template-rows:1fr}
+.body>div{overflow:hidden;min-height:0}
+.body p{margin:0;padding:2px 16px 16px;color:var(--muted);font-size:14px;line-height:1.7}
+.badge{font-size:11px;font-weight:700;color:var(--on);background:var(--accent);border-radius:999px;padding:2px 8px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>弹性手风琴</h1><p class="muted">展开时带轻微过冲的弹簧曲线，一次只展开一项</p></header>
+<section class="panel">
+  <div class="acc" id="acc"></div>
+  <p class="muted" role="status" id="status" style="margin-top:14px">标题是原生按钮，Enter / 空格 与点击等价，焦点样式独立可见。</p>
+</section>
+</main>
+<script>
+const data=[
+ ['如何把组件复制到其他项目？','打开工作台的源码弹窗，复制这个单文件 HTML，粘贴到目标项目即可。它没有外部依赖；接入 React 时把结构改写为 JSX、把脚本改为状态与事件处理即可，样式可保留为 CSS Modules 或 styled-jsx。', '可复制'],
+ ['动效参数在哪里调整？','展开时长与弹簧感集中在 .body 的 transition 与 cubic-bezier(.34,1.45,.5,1)：第二个控制点的 y 大于 1 产生过冲。数值越大回弹越明显，建议不超过 1.6，避免内容抖动影响阅读。', null],
+ ['为什么一次只展开一项？','单开模式让页面高度变化可预测，适合设置页与 FAQ。需要多开时，把 toggle 里的「关闭其他项」去掉即可，其余逻辑不变。', null],
+ ['减少动效时如何处理？','检测到 prefers-reduced-motion 后，所有过渡被压到近乎瞬时，但展开状态、aria-expanded 与焦点行为保持不变——去掉的是运动，不是功能。', null]
+];
+const acc=document.getElementById('acc'),status=document.getElementById('status');
+data.forEach(([title,body,badge],i)=>{
+  const item=document.createElement('div');item.className='item'+(i===0?' open':'');
+  const h=document.createElement('h3');h.style.margin='0';
+  const btn=document.createElement('button');btn.type='button';btn.className='head';
+  btn.id=`head-${i}`;btn.setAttribute('aria-expanded',String(i===0));btn.setAttribute('aria-controls',`body-${i}`);
+  btn.innerHTML=`<span></span>${badge?'<span class="badge"></span>':''}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>`;
+  btn.querySelector('span').textContent=title;
+  if(badge)btn.querySelector('.badge').textContent=badge;
+  const region=document.createElement('div');region.className='body';region.id=`body-${i}`;
+  region.setAttribute('role','region');region.setAttribute('aria-labelledby',`head-${i}`);
+  const inner=document.createElement('div');const p=document.createElement('p');p.textContent=body;inner.append(p);region.append(inner);
+  btn.addEventListener('click',()=>{
+    const willOpen=!item.classList.contains('open');
+    acc.querySelectorAll('.item').forEach(it=>{it.classList.remove('open');it.querySelector('.head').setAttribute('aria-expanded','false');});
+    if(willOpen){item.classList.add('open');btn.setAttribute('aria-expanded','true');}
+    status.textContent=willOpen?`已展开「${title}」`:'已全部收起。';
+  });
+  h.append(btn);item.append(h,region);acc.append(item);
+});
+</script></body></html>

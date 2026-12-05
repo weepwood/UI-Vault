@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>主题切换开关 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.preview{--p-bg:#f7f5ee;--p-surface:#fffefa;--p-ink:#26221a;--p-muted:#6f675a;--p-accent:#b4762a;border:1px solid var(--rule);border-radius:14px;background:var(--p-bg);color:var(--p-ink);padding:20px;transition:background .5s,color .5s}
+.preview[data-theme="dark"]{--p-bg:#191c22;--p-surface:#23262e;--p-ink:#eef0f4;--p-muted:#a7adb9;--p-accent:#f0b95e}
+.preview .bar{display:flex;align-items:center;gap:12px}
+.preview .card{margin-top:14px;background:var(--p-surface);border-radius:10px;padding:14px 16px;transition:background .5s}
+.preview .card b{display:block;margin-bottom:4px}
+.preview .card p{margin:0;color:var(--p-muted);font-size:13px}
+.switch{margin-left:auto;flex:none;width:76px;height:42px;border-radius:999px;border:1px solid var(--rule);background:var(--soft);position:relative;padding:0}
+.knob{position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;background:var(--accent);display:grid;place-items:center;transition:transform .55s cubic-bezier(.34,1.5,.5,1),background .4s}
+.switch[aria-checked="true"] .knob{transform:translateX(34px)}
+.knob svg{width:20px;height:20px;color:var(--on)}
+.knob .moon{display:none}
+.switch[aria-checked="true"] .knob .sun{display:none}
+.switch[aria-checked="true"] .knob .moon{display:block}
+.knob .rays{transform-origin:center;transition:transform .55s}
+.switch[aria-checked="true"] .rays{transform:rotate(90deg) scale(.4)}
+.row{margin-top:14px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>主题切换开关</h1><p class="muted">日月图标在滑块内形变切换，预览区配色同步过渡</p></header>
+<section class="panel">
+  <div class="preview" id="preview" data-theme="light">
+    <div class="bar">
+      <strong>阅读偏好</strong>
+      <button type="button" class="switch" id="switch" role="switch" aria-checked="false" aria-label="深色主题">
+        <span class="knob" aria-hidden="true">
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/><g class="rays"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></g></svg>
+          <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.6 14.5A8.8 8.8 0 0 1 9.5 3.4a.6.6 0 0 0-.8-.8 10.5 10.5 0 1 0 12.7 12.7.6.6 0 0 0-.8-.8z"/></svg>
+        </span>
+      </button>
+    </div>
+    <div class="card"><b>示例内容卡片</b><p>切换开关时，只有预览区的局部主题变化，演示页面外框不受影响；真实项目里应把选择写到根节点的数据属性或 class，并持久化。</p></div>
+  </div>
+  <p class="muted row" id="status" role="status">当前为浅色。开关是原生按钮，空格/回车可切换。</p>
+</section>
+</main>
+<script>
+const sw=document.getElementById('switch'),preview=document.getElementById('preview'),status=document.getElementById('status');
+if(matchMedia('(prefers-color-scheme: dark)').matches){preview.dataset.theme='dark';sw.setAttribute('aria-checked','true');status.textContent='已按系统偏好初始化为深色。开关是原生按钮，空格/回车可切换。';}
+sw.addEventListener('click',()=>{
+  const dark=preview.dataset.theme!=='dark';
+  preview.dataset.theme=dark?'dark':'light';
+  sw.setAttribute('aria-checked',String(dark));
+  status.textContent=dark?'已切换为深色主题。':'已切换为浅色主题。';
+});
+</script></body></html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>无限跑马灯 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f6f1e7,#211d18);--surface:light-dark(#fdfaf2,#2b2620);--ink:light-dark(#2c2519,#f3ecdd);--muted:light-dark(#6b5d45,#cbbfa5);--rule:light-dark(#ddd0b8,#5c5138);--accent:light-dark(#7a4a21,#eec27f);--on:light-dark(#fff,#2b1f0d);--soft:light-dark(#f1e8d2,#3a332a);--speed:26s}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:40px;padding:5px 14px;font-size:13px;font-weight:650}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.marquee{overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:var(--soft);padding:16px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.track{display:flex;width:max-content;animation:scroll var(--speed) linear infinite}
+.marquee:hover .track,.marquee:focus-within .track{animation-play-state:paused}
+.track.paused{animation-play-state:paused}
+.group{display:flex;gap:12px;padding-right:12px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:9px 18px;font-weight:650;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.controls .spacer{flex:1}
+@media (prefers-reduced-motion: reduce){.track{animation:none}.marquee{overflow-x:auto;-webkit-mask-image:none;mask-image:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>无限跑马灯</h1><p class="muted">两组相同内容首尾相接的无缝滚动，悬停或聚焦时自动暂停</p></header>
+<section class="panel">
+  <div class="marquee" id="marquee">
+    <div class="track" id="track"></div>
+  </div>
+  <div class="controls">
+    <button type="button" id="toggle" aria-pressed="false">暂停滚动</button>
+    <span class="spacer"></span>
+    <button type="button" data-speed="40s">慢速</button>
+    <button type="button" data-speed="26s" aria-pressed="true">常速</button>
+    <button type="button" data-speed="13s">快速</button>
+  </div>
+  <p class="muted" id="status" role="status" style="margin-top:12px">内容重复一份仅用于视觉衔接，屏幕阅读器只会读到一组。</p>
+</section>
+</main>
+<script>
+const words=['弹性曲线','微交互','状态反馈','共享元素','惯性滚动','手势驱动','焦点管理','减少动效','无缝循环','渐进增强'];
+const track=document.getElementById('track'),toggle=document.getElementById('toggle'),status=document.getElementById('status');
+function group(hidden){
+  const g=document.createElement('div');g.className='group';
+  if(hidden)g.setAttribute('aria-hidden','true');
+  for(const w of words){
+    const chip=document.createElement('span');chip.className='chip';
+    const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');
+    chip.append(dot,document.createTextNode(w));g.append(chip);
+  }
+  return g;
+}
+track.append(group(false),group(true));
+toggle.addEventListener('click',()=>{
+  const paused=track.classList.toggle('paused');
+  toggle.setAttribute('aria-pressed',String(paused));
+  toggle.textContent=paused?'继续滚动':'暂停滚动';
+  status.textContent=paused?'已暂停滚动。':'滚动已继续。';
+});
+document.querySelectorAll('[data-speed]').forEach(btn=>btn.addEventListener('click',()=>{
+  document.documentElement.style.setProperty('--speed',btn.dataset.speed);
+  document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  status.textContent=`速度已切换为「${btn.textContent}」。`;
+}));
+</script></body></html>

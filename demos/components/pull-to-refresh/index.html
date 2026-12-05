@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>下拉刷新 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.stage{border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.ptr{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:13px;transition:height .3s ease}
+.stage.drag .ptr{transition:none}
+.ptr .arrow{display:inline-block;transition:transform .2s;font-size:16px}
+.ptr.ready .arrow{transform:rotate(180deg)}
+.spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--accent);animation:spin .7s linear infinite;display:none}
+.ptr.loading .spinner{display:block}
+.ptr.loading .arrow{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.feed{list-style:none;margin:0;padding:10px 14px;background:var(--surface)}
+.feed li{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--rule);font-size:14px}
+.feed li:last-child{border-bottom:0}
+.feed time{color:var(--muted);font-size:12px;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>下拉刷新</h1><p class="muted">拉动阻尼、释放触发、完成反馈</p></header>
+<section class="panel">
+  <div class="stage" id="stage" aria-label="下拉刷新演示区">
+    <div class="ptr" id="ptr"><span class="arrow" aria-hidden="true">↓</span><span class="spinner" aria-hidden="true"></span><span id="ptrText">下拉刷新</span></div>
+    <ul class="feed" id="feed"></ul>
+  </div>
+  <p class="muted" style="margin-top:12px">在上方列表区按住向下拖动：拉动距离带阻尼，超过阈值后松手触发刷新；键盘用户可用下方按钮得到同样结果。</p>
+  <div class="controls" style="margin-top:10px"><button type="button" class="primary" id="refreshBtn">模拟刷新</button></div>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const stage=document.getElementById('stage'),ptr=document.getElementById('ptr'),ptrText=document.getElementById('ptrText'),feed=document.getElementById('feed'),live=document.getElementById('live');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ITEMS=['设计评审稿 v3 已上传','构建 #248 通过全部检查','新成员 林晓 加入了项目','素材库同步完成','周报模板已更新'];
+let minutes=[2,18,46,90,150],drag=null,busy=false;
+function render(){
+  feed.innerHTML='';
+  ITEMS.forEach((t,i)=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=t;const tm=document.createElement('time');tm.textContent=minutes[i]<60?`${minutes[i]} 分钟前`:`${Math.floor(minutes[i]/60)} 小时前`;li.append(s,tm);feed.appendChild(li);});
+}
+function refresh(){
+  if(busy)return;busy=true;
+  ptr.classList.add('loading');ptr.classList.remove('ready');ptr.style.height='52px';ptrText.textContent='正在刷新…';live.textContent='正在刷新';
+  setTimeout(()=>{
+    minutes=minutes.map(m=>m+7);minutes[0]=0;
+    render();
+    ptrText.textContent='已更新';live.textContent='刷新完成，列表已更新';
+    setTimeout(()=>{ptr.style.height='0px';ptr.classList.remove('loading');ptrText.textContent='下拉刷新';busy=false;},reduced?60:420);
+  },reduced?120:900);
+}
+stage.addEventListener('pointerdown',e=>{
+  if(busy||e.target.closest('button'))return;
+  drag={y:e.clientY};stage.classList.add('drag');stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const dy=Math.max(0,e.clientY-drag.y);
+  const shown=Math.min(76,dy*0.5);
+  ptr.style.height=shown+'px';
+  ptr.classList.toggle('ready',shown>=56);
+  ptrText.textContent=shown>=56?'松开刷新':'下拉刷新';
+});
+function endDrag(e){
+  if(!drag)return;
+  const dy=Math.max(0,e.clientY-drag.y);drag=null;stage.classList.remove('drag');
+  if(dy*0.5>=56){refresh();}
+  else{ptr.style.height='0px';ptr.classList.remove('ready');ptrText.textContent='下拉刷新';}
+}
+stage.addEventListener('pointerup',endDrag);
+stage.addEventListener('pointercancel',endDrag);
+document.getElementById('refreshBtn').addEventListener('click',refresh);
+render();
+
+</script></body></html>

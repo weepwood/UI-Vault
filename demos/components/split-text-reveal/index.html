@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字分段揭示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1.page{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,5vw,40px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.reveal{font-size:clamp(30px,7vw,52px);line-height:1.25;font-weight:750;letter-spacing:-.02em;margin:0}
+.reveal .line{display:block;overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+.reveal .ch{display:inline-block;transform:translateY(115%);transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.reveal.play .ch{transform:translateY(0)}
+.sub{margin-top:18px;color:var(--muted);max-width:34em}
+.sub .w{display:inline-block;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.reveal-wrap.play .sub .w{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal .ch,.sub .w{transform:none!important;opacity:1!important;transition:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1 class="page">文字分段揭示</h1><p class="muted">标题逐字从遮罩中上浮，副文案逐词淡入，节奏分层</p></header>
+<section class="panel">
+  <div class="reveal-wrap" id="wrap">
+    <h2 class="reveal" id="reveal" aria-label="把喜欢的组件，收进自己的库">把喜欢的组件，<br>收进自己的库</h2>
+    <p class="sub" id="sub">先看懂交互，再原创实现；把源码和复刻提示词一起保存，下次在任何项目里都能快速复用。</p>
+  </div>
+  <p style="margin-top:22px"><button type="button" id="replay">重新播放</button></p>
+  <p class="muted" role="status" id="status">标题对屏幕阅读器始终是完整一句话，拆分只影响视觉呈现。</p>
+</section>
+</main>
+<script>
+const reveal=document.getElementById('reveal'),sub=document.getElementById('sub'),wrap=document.getElementById('wrap');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let delay=0;
+for(const node of [...reveal.childNodes]){
+  if(node.nodeName==='BR')continue;
+  const line=document.createElement('span');line.className='line';
+  for(const ch of node.textContent){
+    const s=document.createElement('span');s.className='ch';s.textContent=ch;s.setAttribute('aria-hidden','true');
+    s.style.transitionDelay=(delay*45)+'ms';delay++;line.append(s);
+  }
+  node.replaceWith(line);
+}
+sub.textContent='';
+let wDelay=0;
+for(const part of '先看懂交互，再原创实现；把源码和复刻提示词一起保存，下次在任何项目里都能快速复用。'.split(/(?<=，|；|。)/)){
+  const w=document.createElement('span');w.className='w';w.textContent=part;w.setAttribute('aria-hidden','true');
+  w.style.transitionDelay=(500+wDelay*160)+'ms';wDelay++;sub.append(w);
+}
+sub.setAttribute('aria-label','先看懂交互，再原创实现；把源码和复刻提示词一起保存，下次在任何项目里都能快速复用。');
+function play(){
+  wrap.classList.remove('play');reveal.classList.remove('play');
+  void wrap.offsetWidth;
+  requestAnimationFrame(()=>{wrap.classList.add('play');reveal.classList.add('play');});
+}
+if(reduce.matches){wrap.classList.add('play');reveal.classList.add('play');}
+else setTimeout(play,150);
+document.getElementById('replay').addEventListener('click',play);
+</script></body></html>

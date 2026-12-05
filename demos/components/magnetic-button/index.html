@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>磁吸按钮 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.zone{display:grid;place-items:center;min-height:240px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft)}
+.magnet{border:0;border-radius:999px;background:var(--accent);color:var(--on);padding:16px 34px;font-size:16px;font-weight:650;will-change:transform;box-shadow:0 10px 24px rgb(0 0 0/.18)}
+.magnet span{display:inline-block;will-change:transform}
+.magnet:active{filter:brightness(1.08)}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.row output{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>磁吸按钮</h1><p class="muted">指针靠近时按钮被轻轻吸附，离开后弹性回到原位</p></header>
+<section class="panel">
+  <div class="zone" id="zone">
+    <button type="button" class="magnet" id="magnet"><span>开始使用</span></button>
+  </div>
+  <div class="row"><p class="muted" id="status" role="status">把指针移到虚线区域内，靠近按钮试试。键盘用户可直接 Tab 聚焦并回车。</p><output id="count" aria-label="点击次数">已点击 0 次</output></div>
+</section>
+</main>
+<script>
+const zone=document.getElementById('zone'),btn=document.getElementById('magnet'),label=btn.querySelector('span'),
+status=document.getElementById('status'),count=document.getElementById('count');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let tx=0,ty=0,x=0,y=0,vx=0,vy=0,raf=0,clicks=0;
+function loop(){
+  vx+=(tx-x)*.14;vy+=(ty-y)*.14;vx*=.76;vy*=.76;x+=vx;y+=vy;
+  btn.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
+  label.style.transform=`translate(${(x*.25).toFixed(2)}px,${(y*.25).toFixed(2)}px)`;
+  if(Math.abs(tx-x)+Math.abs(ty-y)+Math.abs(vx)+Math.abs(vy)>.05){raf=requestAnimationFrame(loop);}
+  else{x=tx;y=ty;btn.style.transform=`translate(${x}px,${y}px)`;label.style.transform=`translate(${x*.25}px,${y*.25}px)`;raf=0;}
+}
+function kick(){if(!raf)raf=requestAnimationFrame(loop);}
+zone.addEventListener('pointermove',event=>{
+  if(reduce.matches)return;
+  const r=btn.getBoundingClientRect(),cx=r.left+r.width/2-x,cy=r.top+r.height/2-y;
+  const dx=event.clientX-cx,dy=event.clientY-cy,dist=Math.hypot(dx,dy),max=110;
+  if(dist<max+60){const pull=.38*(1-dist/(max+140));tx=dx*pull;ty=dy*pull;}
+  else{tx=0;ty=0;}
+  kick();
+});
+zone.addEventListener('pointerleave',()=>{tx=0;ty=0;if(!reduce.matches)kick();});
+btn.addEventListener('click',()=>{clicks++;count.textContent=`已点击 ${clicks} 次`;status.textContent='按钮已触发，磁吸只改变位置，不改变点击语义。';});
+</script></body></html>

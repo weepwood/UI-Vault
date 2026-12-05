@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>滑动操作列表 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.swipe-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.swipe{position:relative;border-radius:10px;overflow:hidden}
+.swipe .actions{position:absolute;inset:0 0 0 auto;display:flex;width:148px}
+.swipe .actions button{flex:1;border:0;border-radius:0;color:#fff;font-weight:650;min-height:0}
+.act-archive{background:light-dark(#5b7a68,#3d5748)}
+.act-delete{background:light-dark(#b3402a,#8f3524)}
+.act-delete.armed{background:light-dark(#8f1f10,#6d1a0e)}
+.row{position:relative;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;font-size:14px;transition:transform .28s cubic-bezier(.3,1,.4,1);touch-action:pan-y;cursor:grab}
+.swipe.drag .row{transition:none}
+.row .meta{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.swipe.removing .row{opacity:0;transform:translateX(-30px)!important;transition:opacity .25s,transform .25s}
+.undo-bar{display:none;margin-top:12px;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;font-size:13px}
+.undo-bar.show{display:flex}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滑动操作列表</h1><p class="muted">横滑露出操作，删除两步确认</p></header>
+<section class="panel">
+  <p class="muted" style="margin-top:0">向左滑一行露出「归档 / 删除」：归档点一次即移除；删除需点两次（先变成「确认删除」）防误触。键盘 Tab 聚焦到操作按钮时该行自动滑开。移除后可撤销。</p>
+  <ul class="swipe-list" id="swipeList"></ul>
+  <div class="undo-bar" id="undoBar"><span id="undoText"></span><button type="button" id="undoBtn">撤销</button></div>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const listEl=document.getElementById('swipeList'),live=document.getElementById('live'),undoBar=document.getElementById('undoBar'),undoText=document.getElementById('undoText');
+const ROWS=[['会议纪要待整理','10:24'],['机票订单已出票','昨天'],['设计稿评论 3 条','昨天'],['服务器费用账单','周一']];
+let lastRemoved=null,undoTimer=null;
+function closeAll(except){document.querySelectorAll('.swipe').forEach(s=>{if(s!==except){s.querySelector('.row').style.transform='';s.classList.remove('open');}});}
+function removeRow(wrap,action){
+  const idx=[...listEl.children].indexOf(wrap);
+  wrap.classList.add('removing');
+  setTimeout(()=>{
+    lastRemoved={node:wrap,idx};
+    wrap.remove();
+    undoText.textContent=action==='archive'?'已归档 1 条消息':'已删除 1 条消息';
+    undoBar.classList.add('show');
+    live.textContent=undoText.textContent+'，可撤销';
+    clearTimeout(undoTimer);undoTimer=setTimeout(()=>{undoBar.classList.remove('show');lastRemoved=null;},6000);
+  },240);
+}
+function makeRow([title,time]){
+  const li=document.createElement('li');li.className='swipe';
+  const actions=document.createElement('div');actions.className='actions';
+  const arch=document.createElement('button');arch.type='button';arch.className='act-archive';arch.textContent='归档';
+  const del=document.createElement('button');del.type='button';del.className='act-delete';del.textContent='删除';
+  arch.addEventListener('click',()=>removeRow(li,'archive'));
+  del.addEventListener('click',()=>{
+    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='确认删除';live.textContent='再次点击删除按钮确认删除';setTimeout(()=>{del.classList.remove('armed');del.textContent='删除';},2600);return;}
+    removeRow(li,'delete');
+  });
+  actions.append(arch,del);
+  const row=document.createElement('div');row.className='row';
+  const s=document.createElement('span');s.textContent=title;
+  const meta=document.createElement('span');meta.className='meta';meta.textContent=time;
+  row.append(s,meta);li.append(actions,row);
+  li.addEventListener('focusin',()=>{closeAll(li);row.style.transform='translateX(-148px)';li.classList.add('open');});
+  let drag=null;
+  row.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button'))return;
+    drag={x:e.clientX,base:li.classList.contains('open')?-148:0,moved:false};
+    li.classList.add('drag');row.setPointerCapture(e.pointerId);
+  });
+  row.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const dx=Math.max(-148,Math.min(0,drag.base+(e.clientX-drag.x)));
+    if(Math.abs(e.clientX-drag.x)>4)drag.moved=true;
+    row.style.transform=`translateX(${dx}px)`;
+  });
+  function end(e){
+    if(!drag)return;li.classList.remove('drag');
+    const dx=Math.max(-148,Math.min(0,drag.base+(e.clientX-drag.x)));
+    drag=null;
+    if(dx<-74){closeAll(li);row.style.transform='translateX(-148px)';li.classList.add('open');}
+    else{row.style.transform='';li.classList.remove('open');}
+  }
+  row.addEventListener('pointerup',end);
+  row.addEventListener('pointercancel',end);
+  return li;
+}
+ROWS.forEach(r=>listEl.appendChild(makeRow(r)));
+document.getElementById('undoBtn').addEventListener('click',()=>{
+  if(!lastRemoved)return;
+  const {node,idx}=lastRemoved;
+  node.classList.remove('removing');
+  node.querySelector('.row').style.transform='';node.classList.remove('open');
+  const del=node.querySelector('.act-delete');del.classList.remove('armed');del.textContent='删除';
+  listEl.insertBefore(node,listEl.children[idx]||null);
+  lastRemoved=null;undoBar.classList.remove('show');
+  live.textContent='已撤销，消息已恢复';
+});
+
+</script></body></html>

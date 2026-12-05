@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>数字计数动画 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{background:var(--soft);border:1px solid var(--rule);border-radius:12px;padding:18px 16px}
+.stat b{display:block;font-size:clamp(28px,6vw,40px);line-height:1.1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.stat span{font-size:13px;color:var(--muted)}
+.spacer{height:34vh}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>数字计数动画</h1><p class="muted">统计数字进入视口时才开始滚动计数，缓动收尾不跳动</p></header>
+<section class="panel">
+  <p class="muted">向下滚动页面，数字进入视口后开始计数；也可以直接点「重新播放」。最终值始终写在无障碍文本里，动画只是视觉增强。</p>
+  <div class="spacer" aria-hidden="true"></div>
+  <div class="grid" id="grid">
+    <div class="stat"><b data-count="571" data-suffix="">0</b><span>已收录资产</span></div>
+    <div class="stat"><b data-count="12580" data-suffix="">0</b><span>累计复用次数</span></div>
+    <div class="stat"><b data-count="98" data-suffix="%">0</b><span>构建通过率</span></div>
+  </div>
+  <p style="margin-top:16px"><button type="button" id="replay">重新播放</button></p>
+  <p class="muted" id="status" role="status">等待数字进入视口。</p>
+</section>
+</main>
+<script>
+const status=document.getElementById('status'),nums=[...document.querySelectorAll('[data-count]')];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+function fmt(v,el){return Math.round(v).toLocaleString('zh-CN')+el.dataset.suffix;}
+function play(el){
+  const target=Number(el.dataset.count),dur=1300,t0=performance.now();
+  if(reduce.matches){el.textContent=fmt(target,el);return;}
+  function frame(now){
+    const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(2,-10*p);
+    el.textContent=fmt(target*(p===1?1:e),el);
+    if(p<1)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+function playAll(){nums.forEach(play);status.textContent='计数完成：571 项资产、12,580 次复用、98% 构建通过率。';}
+const io=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){io.disconnect();playAll();}
+},{threshold:.35});
+io.observe(document.getElementById('grid'));
+document.getElementById('replay').addEventListener('click',playAll);
+</script></body></html>

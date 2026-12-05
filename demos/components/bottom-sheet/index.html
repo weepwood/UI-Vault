@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>底部抽屉 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.stage{position:relative;height:400px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden;padding:16px}
+.backdrop{position:absolute;inset:0;background:rgb(10 15 12/.45);opacity:0;pointer-events:none;transition:opacity .3s}
+.stage.open .backdrop{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:86%;background:var(--surface);border-radius:16px 16px 0 0;border-top:1px solid var(--rule);box-shadow:0 -14px 34px rgb(0 0 0/.22);transform:translateY(102%);transition:transform .38s cubic-bezier(.32,.9,.3,1);display:flex;flex-direction:column}
+.sheet.dragging{transition:none}
+.grab{display:flex;justify-content:center;padding:10px 0 4px;background:none;border:0;width:100%;min-height:0;cursor:grab;touch-action:none}
+.grab::before{content:"";width:44px;height:5px;border-radius:99px;background:var(--rule)}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:2px 18px 10px;border-bottom:1px solid var(--rule)}
+.sheet-head b{font-size:15px}
+.sheet-head .x{margin-left:auto;min-height:34px;width:34px;padding:0;border-radius:8px}
+.sheet-body{padding:14px 18px;overflow:auto}
+.sheet-body li{margin:6px 0}
+.detents{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>底部抽屉</h1><p class="muted">拖拽把手多档吸附，遮罩同步淡入</p></header>
+<section class="panel">
+  <div class="stage" id="stage">
+    <p class="muted" style="margin:0 0 10px">演示舞台：抽屉只在这块区域内升降。点「打开抽屉」后，拖动顶部把手可在半屏 / 全屏 / 窥视三档之间吸附；拖过窥视档继续下拉即关闭。</p>
+    <button type="button" class="primary" id="openBtn">打开底部抽屉</button>
+    <div class="backdrop" id="backdrop"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="演示底部抽屉" aria-hidden="true">
+      <button type="button" class="grab" id="grab" aria-label="拖动调整抽屉高度，点击切换档位"></button>
+      <div class="sheet-head"><b>分享到</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
+      <div class="sheet-body">
+        <ul style="margin:0;padding-left:18px">
+          <li>复制链接</li>
+          <li>发送给朋友</li>
+          <li>保存到收藏夹</li>
+          <li>生成海报图片</li>
+          <li>举报或反馈</li>
+        </ul>
+        <p class="muted">抽屉内容可滚动；把手与下方档位按钮提供等价的键盘操作路径。</p>
+      </div>
+    </div>
+  </div>
+  <div class="detents" role="group" aria-label="抽屉档位">
+    <button type="button" data-detent="peek">窥视档</button>
+    <button type="button" data-detent="half">半屏档</button>
+    <button type="button" data-detent="full">全屏档</button>
+  </div>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const stage=document.getElementById('stage'),sheet=document.getElementById('sheet'),backdrop=document.getElementById('backdrop'),grab=document.getElementById('grab'),live=document.getElementById('live'),openBtn=document.getElementById('openBtn');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NAMES={peek:'窥视档',half:'半屏档',full:'全屏档',closed:'已关闭'};
+let detent='closed',drag=null,suppressClick=false;
+function offsets(){const h=sheet.offsetHeight;return{full:0,half:h*0.42,peek:h*0.76,closed:h*1.02};}
+function apply(name,announce=true){
+  detent=name;const off=offsets();
+  sheet.style.transform=name==='closed'?'translateY(102%)':`translateY(${off[name]}px)`;
+  const open=name!=='closed';
+  stage.classList.toggle('open',open);
+  sheet.setAttribute('aria-hidden',String(!open));
+  if(announce)live.textContent=`底部抽屉：${NAMES[name]}`;
+}
+function openSheet(){apply('half');document.getElementById('closeBtn').focus({preventScroll:true});}
+function closeSheet(){apply('closed');openBtn.focus({preventScroll:true});}
+openBtn.addEventListener('click',openSheet);
+document.getElementById('closeBtn').addEventListener('click',closeSheet);
+backdrop.addEventListener('click',closeSheet);
+document.querySelectorAll('[data-detent]').forEach(b=>b.addEventListener('click',()=>apply(b.dataset.detent)));
+grab.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}const order=['peek','half','full'];const next=order[(order.indexOf(detent)+1)%order.length];apply(detent==='closed'?'half':next);});
+grab.addEventListener('pointerdown',e=>{
+  if(detent==='closed')return;
+  drag={y:e.clientY,base:offsets()[detent],moved:false};
+  grab.setPointerCapture(e.pointerId);sheet.classList.add('dragging');
+});
+grab.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const h=sheet.offsetHeight;const dy=e.clientY-drag.y;
+  if(Math.abs(dy)>3){drag.moved=true;suppressClick=true;}
+  const next=Math.max(0,Math.min(h*1.02,drag.base+dy));
+  sheet.style.transform=`translateY(${next}px)`;
+});
+grab.addEventListener('pointerup',e=>{
+  if(!drag)return;sheet.classList.remove('dragging');
+  const h=sheet.offsetHeight;const cur=Math.max(0,Math.min(h*1.02,drag.base+(e.clientY-drag.y)));
+  drag=null;
+  const off=offsets();
+  if(cur>off.peek+h*0.14){closeSheet();return;}
+  const nearest=['full','half','peek'].reduce((a,b)=>Math.abs(off[b]-cur)<Math.abs(off[a]-cur)?b:a,'half');
+  apply(nearest);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detent!=='closed')closeSheet();});
+apply('closed',false);
+
+</script></body></html>
