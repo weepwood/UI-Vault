@@ -28,6 +28,8 @@
 
 初期收录 **30 条**（其中 10 条设计网站），例如 AI for UI、Jakub Krehel、Vercel 指南、Mobbin、Recent、Landdding、60fps、Footer Design、Iconly 等。
 
+2026-12-05 增补 [UI／UX 组件设计与 AI 协作研究](UI-UX-AI-RESEARCH.md) 专题，收录作者博客、社区复现与规范文档。X 帖标为待核对的线索，方法以可阅读的作者原文为依据。用 `IME`、`焦点`、`前后截图` 等词可检索对应资料。
+
 ## 浏览器设置指南
 
 - `browser-flags-guide`：对应 Chrome / Edge 的 Flags 与正式设置；支持搜索、建议筛选、完整地址复制及详情说明。

@@ -480,5 +480,294 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "流程"
     ],
     "badge": "设计网站"
+  },
+  {
+    "id": "emil-x-design-taste",
+    "title": "Emil Kowalski · X 动效设计线索",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Emil Kowalski / X",
+    "url": "https://x.com/emilkowalski/status/2114808624052621391",
+    "summary": "社交线索，正文未完整核对；可用方法以作者博客为准。",
+    "usage": "找动效案例后，补写触发、锚点、中断和何时不加动画。",
+    "tags": [
+      "X",
+      "交互动效",
+      "待核对"
+    ],
+    "badge": "社交线索"
+  },
+  {
+    "id": "addy-x-ai-workflow",
+    "title": "Addy Osmani · X AI 工程线索",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Addy Osmani / X",
+    "url": "https://x.com/addyosmani/status/2113677798774898773",
+    "summary": "社交线索，正文未完整核对；可用方法以作者长文为准。",
+    "usage": "要求 AI 交付浏览器操作证据，而不只是说实现已完成。",
+    "tags": [
+      "X",
+      "AI",
+      "验收"
+    ],
+    "badge": "社交线索"
+  },
+  {
+    "id": "emil-agents-with-taste",
+    "title": "Agents with Taste",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Emil Kowalski",
+    "url": "https://emilkowal.ski/ui/agents-with-taste",
+    "summary": "借助有场景、有对照的规则，将设计判断传达给 AI。",
+    "usage": "把“动效要自然”改成明确的触发频率、方向和不做动效的场景。",
+    "tags": [
+      "AI",
+      "动效",
+      "审美"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "emil-origin-aware",
+    "title": "Origin-aware Animations",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Emil Kowalski",
+    "url": "https://emilkowal.ski/ui/origin-aware-animations",
+    "summary": "弹出层缩放的原点随触发控件与实际落位而变化。",
+    "usage": "检查菜单在视口边缘翻转后，是否仍从靠近触发器的边角展开。",
+    "tags": [
+      "Popover",
+      "锚点",
+      "动效"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "addy-ai-coding-workflow",
+    "title": "My LLM Coding Workflow",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Addy Osmani",
+    "url": "https://addyo.substack.com/p/my-llm-coding-workflow-going-into",
+    "summary": "用明确范围、可验证的检查点和测试反馈约束 AI 工程迭代。",
+    "usage": "为 UI 修改提供前后截图与浏览器测试输出，分别证明视觉和行为。",
+    "tags": [
+      "AI",
+      "验收",
+      "浏览器"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "brad-frost-component-recipes",
+    "title": "Components, Recipes, and Snowflakes",
+    "kind": "doc",
+    "topic": "设计系统",
+    "source": "Brad Frost",
+    "url": "https://bradfrost.com/blog/post/design-system-components-recipes-and-snowflakes/",
+    "summary": "区分基础组件、可复用组合与一次性页面特例。",
+    "usage": "菜单打开确认弹窗适合做组合范例，不必给全局菜单新增业务属性。",
+    "tags": [
+      "组件组合",
+      "Recipe",
+      "Token"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "sara-focus-indicators",
+    "title": "可访问的焦点指示器",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Sara Soueidan",
+    "url": "https://www.sarasoueidan.com/blog/focus-indicators/",
+    "summary": "用可见、清晰且不被遮挡的视觉反馈表达键盘焦点。",
+    "usage": "按 Tab 检查浅色和深色主题，尤其是滚动、遮挡或裁切处的焦点环。",
+    "tags": [
+      "focus-visible",
+      "无障碍",
+      "键盘"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "josh-css-transitions",
+    "title": "An Interactive Guide to CSS Transitions",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Josh W. Comeau",
+    "url": "https://www.joshwcomeau.com/animation/css-transitions/",
+    "summary": "交互示例对比 CSS 过渡的缓动、变换及触发方式。",
+    "usage": "用相同终态比较不同缓动；检查 hover 不改变热区、减少动态效果可用。",
+    "tags": [
+      "CSS",
+      "缓动",
+      "动效"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "radix-menu-dialog-focus",
+    "title": "Radix 社区 · 菜单打开 Dialog 的焦点交接",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "Radix GitHub Discussions",
+    "url": "https://github.com/radix-ui/primitives/discussions/1830",
+    "summary": "社区复现：菜单关闭的焦点恢复可能与弹窗初始聚焦争抢。",
+    "usage": "用真实键盘回归测试从菜单到弹窗，再从 Esc 回到仍存在的按钮。",
+    "tags": [
+      "社区",
+      "Radix",
+      "焦点"
+    ],
+    "badge": "社区讨论"
+  },
+  {
+    "id": "mantine-combobox-ime",
+    "title": "Mantine 社区 · 输入法选词误提交 Combobox",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "Mantine GitHub Issues",
+    "url": "https://github.com/mantinedev/mantine/issues/5934",
+    "summary": "可复现报告：输入法用 Enter 确认候选时误提交组件的高亮结果。",
+    "usage": "在中文 IME 未完成时禁止提交；自动测试之后再用真实输入法复核。",
+    "tags": [
+      "社区",
+      "Combobox",
+      "IME",
+      "中文输入法"
+    ],
+    "badge": "可复现问题"
+  },
+  {
+    "id": "reddit-uxdesign-ai-drift",
+    "title": "r/UXDesign · AI 实现与 Figma 不一致",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Reddit / r/UXDesign",
+    "url": "https://www.reddit.com/r/UXDesign/comments/1ycqbf5/devs_are_using_ai_to_build_interfaces_but_the/",
+    "summary": "从业者个案：界面成品会偏离设计，讨论涉及设计系统上下文。",
+    "usage": "用于提出对比实验，不把帖子当作某种工具普遍有效或无效的证据。",
+    "tags": [
+      "社区",
+      "Figma",
+      "AI"
+    ],
+    "badge": "社区经验"
+  },
+  {
+    "id": "hn-css-transitions",
+    "title": "Hacker News · CSS Transitions 教程讨论",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Hacker News",
+    "url": "https://news.ycombinator.com/item?id=26274516",
+    "summary": "教程周边的社群讨论；技术细节应回到作者的可运行示例核对。",
+    "usage": "观察其他实践者如何解释缓动和动效取舍。",
+    "tags": [
+      "社区",
+      "CSS",
+      "动效"
+    ],
+    "badge": "社区讨论"
+  },
+  {
+    "id": "w3c-apg-combobox",
+    "title": "WAI-ARIA APG · Combobox",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/combobox/",
+    "summary": "区分可编辑与仅选择变体的角色、键盘和状态，示例不是合规认证。",
+    "usage": "约定方向键、Enter、Esc、焦点和选择值如何变化，再进入视觉设计。",
+    "tags": [
+      "Combobox",
+      "键盘",
+      "无障碍"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "govuk-error-summary",
+    "title": "GOV.UK · Error Summary",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "GOV.UK Design System",
+    "url": "https://design-system.service.gov.uk/components/error-summary/",
+    "summary": "表单错误汇总、字段内提示、锚点定位与焦点流。",
+    "usage": "长表单提交失败时保留输入，让用户能直接跳到需要修正的字段。",
+    "tags": [
+      "表单",
+      "错误恢复",
+      "无障碍"
+    ],
+    "badge": "官方范例"
+  },
+  {
+    "id": "carbon-empty-states",
+    "title": "Carbon · Empty States",
+    "kind": "doc",
+    "topic": "设计系统",
+    "source": "IBM Carbon Design System",
+    "url": "https://www.carbondesignsystem.com/building-blocks/core/patterns/empty-states",
+    "summary": "按情境设计空态，而不是用一条默认文案覆盖所有无数据场景。",
+    "usage": "把首次无数据、筛选无结果和请求失败分开，给不同的下一步。",
+    "tags": [
+      "空状态",
+      "筛选",
+      "表格"
+    ],
+    "badge": "官方范例"
+  },
+  {
+    "id": "figma-code-connect-mapping",
+    "title": "Figma Code Connect · 代码映射",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Figma",
+    "url": "https://developers.figma.com/docs/code-connect/code-connect-ui-setup/",
+    "summary": "将设计组件映射到项目里实际存在的实现，减少设计与源码脱节。",
+    "usage": "仅在已有真实组件、变体和明确路径时考虑接入；小项目先直接列路径。",
+    "tags": [
+      "Figma",
+      "设计系统",
+      "AI"
+    ],
+    "badge": "官方文档"
+  },
+  {
+    "id": "storybook-interaction-testing",
+    "title": "Storybook · 组件交互测试",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Storybook",
+    "url": "https://storybook.js.org/docs/writing-tests/interaction-testing",
+    "summary": "用交互步骤与断言验证组件在具体状态中的行为。",
+    "usage": "已有 Storybook 时复用故事；没有时优先复用项目浏览器测试。",
+    "tags": [
+      "Storybook",
+      "状态",
+      "验收"
+    ],
+    "badge": "官方文档"
+  },
+  {
+    "id": "playwright-aria-snapshots",
+    "title": "Playwright · ARIA 快照",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Microsoft Playwright",
+    "url": "https://playwright.dev/docs/aria-snapshots",
+    "summary": "对页面的可访问树做结构断言；不取代视觉截图或实际读屏。",
+    "usage": "确认按钮角色和状态仍可读，再用键盘操作断言焦点及结果。",
+    "tags": [
+      "Playwright",
+      "无障碍",
+      "验收"
+    ],
+    "badge": "官方文档"
   }
 ];
