@@ -126,6 +126,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入其依赖；拖放计数、校验与队列代码为独立实现。
 - 链式内嵌第 7 轮（2026-12-07，主题：文件交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 14. [分步表单 · 逐步校验、回退保留与草稿恢复](../demos/curated/multi-step-form-lab/index.html)
+
+- 来源：[Carbon Design System · Progress indicator](https://v10.carbondesignsystem.com/components/progress-indicator/usage/) 与表单模式的交互方向；上游 [carbon-design-system/carbon](https://github.com/carbon-design-system/carbon)（IBM）为 Apache-2.0 许可证，复用已注册参考项目。
+- 文件：`demos/curated/multi-step-form-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，数据为虚构演示数据不真提交。
+- 当前能力：资料/偏好/确认三步逐步校验并聚焦首错，进度指示 `aria-current="step"`、已完成步可跳回未达步禁用，回退保留已填、向前跳与提交前逐歩复检，草稿防抖保存到本机并可恢复/丢弃，严格度/保存间隔/切换动效可调，键盘与 aria-live 完整。与自适应步骤器（步骤器动效）、整表错误汇总、内联编辑的区别是跨步表单状态机与草稿持久化。
+- 优先精调：严格校验报错时机、草稿恢复横幅文案、跳步复检停点标记、滑动切换与焦点落点、窄屏进度标签方位感。
+- 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入其依赖；校验、进度与草稿代码为独立实现。
+- 链式内嵌第 8 轮（2026-12-07，主题：表单流程实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
