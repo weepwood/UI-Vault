@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>权限矩阵实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --added（新增授权色）/ --removed（移除授权色）/
+   --mixed（半选色）与圆角 --radius、行高 --row 可调。
+   布局阈值：960px 以下控制栏移到舞台下方；矩阵始终横向滚动且首列粘性，不压缩角色列。
+   交互参数：JS 顶部 PARAMS（dependencyLink 依赖联动开关、saveDelayMs 模拟保存延迟、
+   startCollapsed 分组默认折叠）。依赖传播在 applyGrant / applyRevoke（补齐前置、级联取消依赖者），
+   行列汇总在 syncHeaders，变更对比在 computeChanges，键盘网格导航在 onGridKeydown。
+   网格遵循 APG Grid Pattern：整个矩阵只有一个 Tab 停靠点（roving tabindex），方向键在单元格间移动。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--added:#137333;--added-soft:#e2f2e6;
+--removed:#b3261e;--removed-soft:#fbe7e5;--mixed:#b26a00;--mixed-soft:#fdf0dc;
+--radius:16px;--row:42px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn:hover{border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.dirty{font-size:12px;color:var(--mixed);font-weight:650}
+.matrix-scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-height:560px}
+table.matrix{border-collapse:separate;border-spacing:0;width:100%;min-width:640px}
+.matrix th,.matrix td{padding:0 10px;height:var(--row);border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;background:var(--surface)}
+.matrix thead th{position:sticky;top:0;z-index:3;background:var(--panel);font-size:13px}
+.matrix th.rowhead,.matrix td.rowhead{position:sticky;left:0;z-index:2;text-align:left;min-width:196px;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+.matrix thead th.rowhead{z-index:4;background:var(--panel)}
+.role-name{font-weight:650}.role-meta{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+.perm-name{font-weight:560}.perm-dep{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+tr.group-row td{background:var(--panel);text-align:left;font-weight:650;font-size:12px;letter-spacing:.02em}
+tr.group-row td.rowhead{background:var(--panel)}
+.group-toggle{border:0;background:none;color:var(--ink);font:inherit;font-weight:650;padding:4px 2px;display:inline-flex;gap:6px;align-items:center}
+.group-toggle .chev{display:inline-block;transition:transform .18s ease}
+.group-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.group-count{color:var(--muted);font-weight:400;font-size:11px;margin-left:8px}
+.cellbox{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.cellbox:disabled{cursor:not-allowed}
+td.is-added{background:var(--added-soft)}td.is-removed{background:var(--removed-soft)}
+td.is-added .cellbox{accent-color:var(--added)}td.is-removed .cellbox{accent-color:var(--removed)}
+td.is-locked{color:var(--muted);background:var(--panel)}
+.lock-tag{display:block;font-size:10px;color:var(--muted)}
+td.is-broken{box-shadow:inset 0 0 0 2px var(--removed)}
+.head-check{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0}
+.rowhead-inner{display:flex;align-items:center;gap:9px}
+.summary{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}
+.summary h3{font-size:13px;margin:0 0 6px}
+.summary p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}
+.change-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:12px;max-height:180px;overflow:auto}
+.change-list li{display:flex;gap:8px;align-items:baseline}
+.tag{flex:none;font-size:11px;font-weight:650;border-radius:999px;padding:1px 8px}
+.tag.add{color:var(--added);background:var(--added-soft)}
+.tag.del{color:var(--removed);background:var(--removed-soft)}
+.tag.warn{color:var(--removed);background:var(--removed-soft)}
+.controls .field{margin-bottom:14px}
+.controls label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
+.controls .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:4px 0 0}
+.controls input[type="range"]{width:100%}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.readout div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
+.readout b{display:block;font-size:16px}.readout span{font-size:11px;color:var(--muted)}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.7}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:960px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>权限矩阵 · 角色列批量授权、依赖联动与变更摘要</h1>
+      <p class="sub">虚构的后台权限矩阵：行是分组权限、列是角色。勾选「发布内容」会自动补齐它依赖的「编辑 / 查看」，取消「查看」会级联取消依赖它的权限；管理员列锁定。所有改动先与已保存快照对比出变更摘要，保存只是模拟，不会真的写入。</p>
+    </div>
+    <span class="source">手工精选 · draft</span>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-labelledby="stage-title">
+      <h2 id="stage-title">角色 × 权限</h2>
+      <p class="note">键盘：Tab 进入矩阵后用方向键在单元格间移动（整个矩阵只有一个 Tab 停靠点），空格勾选，Home / End 到行首行尾，Ctrl+Home / Ctrl+End 到左上 / 右下，PageUp / PageDown 跳 5 行。行首与列首的复选框是整行 / 整列全选，半选态表示部分授权。</p>
+      <div class="toolbar">
+        <button class="btn primary" id="save-btn" type="button" disabled>保存变更（模拟）</button>
+        <button class="btn" id="undo-btn" type="button" disabled>撤销全部变更</button>
+        <button class="btn" id="expand-btn" type="button">展开全部分组</button>
+        <button class="btn" id="collapse-btn" type="button">折叠全部分组</button>
+        <span class="dirty" id="dirty-flag" hidden>有未保存变更</span>
+      </div>
+      <div class="matrix-scroll">
+        <table class="matrix" id="matrix" role="grid" aria-label="角色权限矩阵" aria-rowcount="15" aria-colcount="5"></table>
+      </div>
+      <div class="summary" aria-labelledby="summary-title">
+        <h3 id="summary-title">变更摘要（与已保存快照对比）</h3>
+        <p id="summary-text">暂无变更。勾选或取消任意单元格后，这里会列出新增与移除的授权。</p>
+        <ul class="change-list" id="change-list"></ul>
+      </div>
+    </section>
+
+    <aside class="controls" aria-labelledby="controls-title">
+      <h2 id="controls-title">调节</h2>
+      <p class="note">关掉依赖联动可以对照「只改一格」时会出现多少依赖不一致——真实后台通常不允许保存这种状态。</p>
+      <div class="field">
+        <label class="switch"><input type="checkbox" id="dep-link" checked> 依赖联动（自动补齐 / 级联取消）</label>
+        <p class="hint">开：授权时补齐全部前置权限，取消时级联取消依赖者。关：每格独立，摘要区会标出依赖不一致。</p>
+      </div>
+      <div class="field">
+        <label for="save-delay">模拟保存延迟 <span id="save-delay-val">600ms</span></label>
+        <input type="range" id="save-delay" min="0" max="2000" step="100" value="600">
+        <p class="hint">保存期间按钮禁用并播报进度，完成后当前矩阵成为新的已保存快照。</p>
+      </div>
+      <div class="field">
+        <label class="switch"><input type="checkbox" id="only-changed"> 只看有变更的行</label>
+        <p class="hint">隐藏与已保存快照一致的权限行，方便保存前复核。</p>
+      </div>
+      <div class="readout" aria-label="矩阵读数">
+        <div><b id="ro-granted">0</b><span>当前授权格（不含管理员）</span></div>
+        <div><b id="ro-changed">0</b><span>未保存变更</span></div>
+        <div><b id="ro-added">0</b><span>新增授权</span></div>
+        <div><b id="ro-removed">0</b><span>移除授权</span></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/grid/">W3C WAI-ARIA Authoring Practices Guide · Grid Pattern</a>
+    （复合控件只有一个 Tab 停靠点、方向键在单元格间移动、Home/End 与 Ctrl+Home/Ctrl+End 定位、单元格内单个复选框时焦点落在复选框上）。
+    APG 以 W3C Software and Document License 发布，本实验为独立重实现，未复制或移植 APG 示例源码，未引入依赖；角色与权限均为虚构演示数据，保存为本地模拟。
+  </footer>
+</div>
+<p class="sr-only" role="status" aria-live="polite" id="live"></p>
+
+<script>
+'use strict';
+/* 参数：dependencyLink 依赖联动、saveDelayMs 模拟保存延迟、onlyChanged 只看变更行。 */
+const PARAMS={dependencyLink:true,saveDelayMs:600,onlyChanged:false};
+
+const ROLES=[
+  {id:'admin',name:'管理员',locked:true,meta:'全部权限 · 锁定'},
+  {id:'editor',name:'编辑者',meta:'内容生产'},
+  {id:'reviewer',name:'审核者',meta:'内容把关'},
+  {id:'viewer',name:'访客',meta:'只读'}
+];
+const GROUPS=[
+  {id:'content',name:'内容管理',perms:[
+    {id:'content.view',name:'查看内容'},
+    {id:'content.create',name:'创建内容',deps:['content.view']},
+    {id:'content.edit',name:'编辑内容',deps:['content.view']},
+    {id:'content.publish',name:'发布内容',deps:['content.edit']},
+    {id:'content.delete',name:'删除内容',deps:['content.edit']}
+  ]},
+  {id:'member',name:'成员管理',perms:[
+    {id:'member.view',name:'查看成员'},
+    {id:'member.invite',name:'邀请成员',deps:['member.view']},
+    {id:'member.remove',name:'移除成员',deps:['member.view']}
+  ]},
+  {id:'system',name:'系统设置',perms:[
+    {id:'system.view',name:'查看设置'},
+    {id:'system.config',name:'修改配置',deps:['system.view']},
+    {id:'system.audit',name:'查看审计日志',deps:['system.view']}
+  ]}
+];
+const PERMS=GROUPS.flatMap(g=>g.perms.map(p=>({...p,groupId:g.id,groupName:g.name})));
+const PERM_BY_ID=new Map(PERMS.map(p=>[p.id,p]));
+const EDITABLE_ROLES=ROLES.filter(r=>!r.locked);
+const key=(permId,roleId)=>permId+'|'+roleId;
+
+/* 初始授权（虚构）：编辑者可生产内容，审核者可看与发布，访客只读。 */
+const INITIAL=new Set([
+  key('content.view','editor'),key('content.create','editor'),key('content.edit','editor'),
+  key('member.view','editor'),
+  key('content.view','reviewer'),key('content.edit','reviewer'),key('content.publish','reviewer'),
+  key('member.view','reviewer'),key('system.audit','reviewer'),
+  key('content.view','viewer')
+]);
+let grants=new Set(INITIAL);      /* 当前编辑态 */
+let saved=new Set(INITIAL);       /* 已保存快照，变更摘要与它对比 */
+const collapsedGroups=new Set();
+let focusPos={row:0,col:0};       /* roving tabindex 的逻辑位置：row 0 为列首行，col 0 为行首列 */
+let saving=false;
+
+const $=id=>document.getElementById(id);
+const matrixEl=$('matrix'),liveEl=$('live');
+function announce(msg){liveEl.textContent='';requestAnimationFrame(()=>{liveEl.textContent=msg;});}
+function permLabel(id){const p=PERM_BY_ID.get(id);return p.groupName+' · '+p.name;}
+function roleLabel(id){return ROLES.find(r=>r.id===id).name;}
+
+/* 依赖闭包：授权一个权限需要的全部前置（传递）。 */
+function dependencyClosure(permId){
+  const out=[];const seen=new Set();
+  const walk=id=>{for(const dep of PERM_BY_ID.get(id).deps||[]){if(!seen.has(dep)){seen.add(dep);out.push(dep);walk(dep);}}};
+  walk(permId);return out;
+}
+/* 反向依赖：依赖某权限的全部权限（传递），取消时级联。 */
+function dependentsClosure(permId){
+  const out=[];const seen=new Set([permId]);
+  let frontier=[permId];
+  while(frontier.length){
+    const next=[];
+    for(const p of PERMS){
+      if(seen.has(p.id))continue;
+      if((p.deps||[]).some(d=>frontier.includes(d))){seen.add(p.id);out.push(p.id);next.push(p.id);}
+    }
+    frontier=next;
+  }
+  return out;
+}
+/* 授权：联动开时连同前置一起授予，返回实际新增的权限 id 列表。 */
+function applyGrant(permId,roleId){
+  const targets=PARAMS.dependencyLink?[permId,...dependencyClosure(permId)]:[permId];
+  const changed=[];
+  for(const id of targets){if(!grants.has(key(id,roleId))){grants.add(key(id,roleId));changed.push(id);}}
+  return changed;
+}
+/* 取消：联动开时连同依赖者一起取消，返回实际移除的权限 id 列表。 */
+function applyRevoke(permId,roleId){
+  const targets=PARAMS.dependencyLink?[permId,...dependentsClosure(permId)]:[permId];
+  const changed=[];
+  for(const id of targets){if(grants.delete(key(id,roleId)))changed.push(id);}
+  return changed;
+}
+function toggleCell(permId,roleId){
+  const granted=grants.has(key(permId,roleId));
+  const changed=granted?applyRevoke(permId,roleId):applyGrant(permId,roleId);
+  const extra=changed.filter(id=>id!==permId);
+  let msg=(granted?'已取消':'已授予')+roleLabel(roleId)+'「'+permLabel(permId)+'」';
+  if(extra.length)msg+=(granted?'，并级联取消 ':'，并自动补齐 ')+extra.map(id=>'「'+PERM_BY_ID.get(id).name+'」').join('、');
+  announce(msg+'。'+changeSummaryText());
+  render();
+}
+/* 整行 / 整列批量：目标态取「未全选则全选，已全选则全清」，逐格走同一套依赖逻辑。 */
+function toggleRow(permId){
+  const allOn=EDITABLE_ROLES.every(r=>grants.has(key(permId,r.id)));
+  for(const r of EDITABLE_ROLES){if(allOn)applyRevoke(permId,r.id);else applyGrant(permId,r.id);}
+  announce((allOn?'已取消全部角色的':'已授予全部角色')+'「'+permLabel(permId)+'」。'+changeSummaryText());
+  render();
+}
+function toggleColumn(roleId){
+  const allOn=PERMS.every(p=>grants.has(key(p.id,roleId)));
+  for(const p of PERMS){if(allOn)applyRevoke(p.id,roleId);else applyGrant(p.id,roleId);}
+  announce((allOn?'已清空':'已授予')+roleLabel(roleId)+'的全部权限。'+changeSummaryText());
+  render();
+}
+
+/* 与已保存快照对比：新增 / 移除明细。 */
+function computeChanges(){
+  const added=[],removed=[];
+  for(const k of grants)if(!saved.has(k))added.push(k);
+  for(const k of saved)if(!grants.has(k))removed.push(k);
+  const byPermRole=(a,b)=>a.localeCompare(b);
+  return {added:added.sort(byPermRole),removed:removed.sort(byPermRole)};
+}
+/* 依赖不一致：已授权但缺前置（只可能在关掉联动时出现）。 */
+function brokenDependencies(){
+  const broken=[];
+  for(const k of grants){
+    const [permId,roleId]=k.split('|');
+    for(const dep of PERM_BY_ID.get(permId).deps||[]){
+      if(!grants.has(key(dep,roleId)))broken.push({permId,roleId,dep});
+    }
+  }
+  return broken;
+}
+function changeSummaryText(){
+  const {added,removed}=computeChanges();
+  if(!added.length&&!removed.length)return '当前与已保存快照一致。';
+  return '未保存变更 '+(added.length+removed.length)+' 项（新增 '+added.length+'、移除 '+removed.length+'）。';
+}
+
+/* 行 / 列汇总态：all / some / none，驱动半选态。 */
+function aggregateState(keys){
+  const on=keys.filter(k=>grants.has(k)).length;
+  return on===0?'none':on===keys.length?'all':'some';
+}
+function syncHeaders(){
+  for(const p of PERMS){
+    const box=matrixEl.querySelector('[data-row-select="'+p.id+'"]');
+    if(!box)continue;
+    const state=aggregateState(EDITABLE_ROLES.map(r=>key(p.id,r.id)));
+    box.checked=state==='all';box.indeterminate=state==='some';
+    box.setAttribute('aria-label','全部角色 · '+permLabel(p.id)+(state==='some'?'（部分授权）':''));
+  }
+  for(const r of EDITABLE_ROLES){
+    const box=matrixEl.querySelector('[data-col-select="'+r.id+'"]');
+    if(!box)continue;
+    const state=aggregateState(PERMS.map(p=>key(p.id,r.id)));
+    box.checked=state==='all';box.indeterminate=state==='some';
+    box.setAttribute('aria-label',r.name+' · 全部权限'+(state==='some'?'（部分授权）':''));
+  }
+}
+
+function visiblePerms(){
+  if(!PARAMS.onlyChanged)return PERMS;
+  const {added,removed}=computeChanges();
+  const changedPerms=new Set([...added,...removed].map(k=>k.split('|')[0]));
+  return PERMS.filter(p=>changedPerms.has(p.id));
+}
+
+function render(){
+  const {added,removed}=computeChanges();
+  const addedSet=new Set(added),removedSet=new Set(removed);
+  const brokenSet=new Set(brokenDependencies().map(b=>key(b.permId,b.roleId)));
+  const shown=new Set(visiblePerms().map(p=>p.id));
+
+  let html='<thead><tr role="row" aria-rowindex="1">';
+  html+='<th class="rowhead" role="columnheader" aria-colindex="1">权限 \\ 角色</th>';
+  ROLES.forEach((role,i)=>{
+    html+='<th role="columnheader" aria-colindex="'+(i+2)+'"><div class="head-check">'
+      +'<span><span class="role-name">'+role.name+'</span><span class="role-meta">'+role.meta+'</span></span>';
+    if(role.locked){
+      html+='<span class="lock-tag">列锁定</span>';
+    }else{
+      html+='<input class="cellbox" type="checkbox" data-col-select="'+role.id+'" data-nav="0,'+(i+1)+'" tabindex="-1">';
+    }
+    html+='</div></th>';
+  });
+  html+='</tr></thead><tbody>';
+
+  let rowIndex=1; /* aria-rowindex 从表头行 1 起 */
+  let navRow=0;   /* 键盘导航行号：0 为列首行，其后每个可见权限行 +1 */
+  for(const group of GROUPS){
+    const groupPerms=group.perms.filter(p=>shown.has(p.id));
+    if(PARAMS.onlyChanged&&!groupPerms.length)continue;
+    rowIndex++;
+    const collapsed=collapsedGroups.has(group.id)&&!PARAMS.onlyChanged;
+    const grantedInGroup=group.perms.reduce((n,p)=>n+EDITABLE_ROLES.filter(r=>grants.has(key(p.id,r.id))).length,0);
+    html+='<tr class="group-row" role="row" aria-rowindex="'+rowIndex+'">'
+      +'<td class="rowhead" role="rowheader" aria-colindex="1" colspan="'+(ROLES.length+1)+'">'
+      +'<button class="group-toggle" type="button" data-group-toggle="'+group.id+'" aria-expanded="'+(!collapsed)+'">'
+      +'<span class="chev" aria-hidden="true">▾</span>'+group.name+'</button>'
+      +'<span class="group-count">'+group.perms.length+' 项权限 · 已授权 '+grantedInGroup+' 格（不含管理员）</span>'
+      +'</td></tr>';
+    if(collapsed)continue;
+    for(const perm of groupPerms){
+      rowIndex++;navRow++;
+      const depText=(perm.deps&&perm.deps.length)
+        ?'依赖：'+perm.deps.map(d=>PERM_BY_ID.get(d).name).join('、'):'无前置依赖';
+      html+='<tr role="row" aria-rowindex="'+rowIndex+'">';
+      html+='<td class="rowhead" role="rowheader" aria-colindex="1"><div class="rowhead-inner">'
+        +'<input class="cellbox" type="checkbox" data-row-select="'+perm.id+'" data-nav="'+navRow+',0" tabindex="-1">'
+        +'<span><span class="perm-name">'+perm.name+'</span><span class="perm-dep">'+depText+'</span></span>'
+        +'</div></td>';
+      ROLES.forEach((role,i)=>{
+        const k=key(perm.id,role.id);
+        if(role.locked){
+          html+='<td class="is-locked" role="gridcell" aria-colindex="'+(i+2)+'">'
+            +'<input class="cellbox" type="checkbox" checked disabled aria-label="管理员 · '+permLabel(perm.id)+'（已锁定，始终授权）">'
+            +'<span class="lock-tag">锁定</span></td>';
+          return;
+        }
+        const cls=addedSet.has(k)?' is-added':removedSet.has(k)?' is-removed':'';
+        const broken=brokenSet.has(k)?' is-broken':'';
+        html+='<td class="'+(cls+broken).trim()+'" role="gridcell" aria-colindex="'+(i+2)+'">'
+          +'<input class="cellbox" type="checkbox" data-cell="'+k+'" data-nav="'+navRow+','+(i+1)+'" tabindex="-1"'
+          +(grants.has(k)?' checked':'')
+          +' aria-label="'+role.name+' · '+permLabel(perm.id)+(broken?'（依赖不一致：缺少前置权限）':'')+'">'
+          +'</td>';
+      });
+      html+='</tr>';
+    }
+  }
+  html+='</tbody>';
+  matrixEl.innerHTML=html;
+  matrixEl.setAttribute('aria-rowcount',String(rowIndex));
+  syncHeaders();
+  restoreFocusTabIndex();
+  renderSummary(added,removed);
+}
+
+/* roving tabindex：只有 focusPos 处的复选框进 Tab 序列；位置失效时回落到第一个。 */
+function navBoxes(){
+  return [...matrixEl.querySelectorAll('[data-nav]')].map(el=>{
+    const [row,col]=el.dataset.nav.split(',').map(Number);
+    return {el,row,col};
+  });
+}
+function restoreFocusTabIndex(){
+  const boxes=navBoxes();
+  if(!boxes.length)return;
+  let target=boxes.find(b=>b.row===focusPos.row&&b.col===focusPos.col);
+  if(!target){
+    target=boxes.reduce((best,b)=>(Math.abs(b.row-focusPos.row)+Math.abs(b.col-focusPos.col)
+      <Math.abs(best.row-focusPos.row)+Math.abs(best.col-focusPos.col)?b:best),boxes[0]);
+    focusPos={row:target.row,col:target.col};
+  }
+  for(const b of boxes)b.el.tabIndex=(b===target?0:-1);
+}
+function focusAt(row,col){
+  const boxes=navBoxes();
+  const target=boxes.find(b=>b.row===row&&b.col===col);
+  if(!target)return false;
+  focusPos={row,col};
+  for(const b of boxes)b.el.tabIndex=(b===target?0:-1);
+  target.el.focus();
+  return true;
+}
+/* APG Grid 键盘：方向键逐格、Home/End 行首尾、Ctrl+Home/End 首尾、PageUp/Down 跳 5 行。 */
+function onGridKeydown(event){
+  const el=event.target.closest('[data-nav]');
+  if(!el)return;
+  const [row,col]=el.dataset.nav.split(',').map(Number);
+  const boxes=navBoxes();
+  const maxRow=Math.max(...boxes.map(b=>b.row));
+  const maxCol=Math.max(...boxes.map(b=>b.col));
+  let next=null;
+  switch(event.key){
+    case 'ArrowRight':next=[row,Math.min(col+1,maxCol)];break;
+    case 'ArrowLeft':next=[row,Math.max(col-1,0)];break;
+    case 'ArrowDown':next=[Math.min(row+1,maxRow),col];break;
+    case 'ArrowUp':next=[Math.max(row-1,0),col];break;
+    case 'PageDown':next=[Math.min(row+5,maxRow),col];break;
+    case 'PageUp':next=[Math.max(row-5,0),col];break;
+    case 'Home':next=event.ctrlKey||event.metaKey?[0,0]:[row,0];break;
+    case 'End':next=event.ctrlKey||event.metaKey?[maxRow,maxCol]:[row,maxCol];break;
+    default:return;
+  }
+  event.preventDefault();
+  /* 目标格可能不存在（如列首行没有行首列、管理员列无复选框）：同行/同列就近找。 */
+  if(focusAt(next[0],next[1]))return;
+  const sameRow=boxes.filter(b=>b.row===next[0]).sort((a,b)=>Math.abs(a.col-next[1])-Math.abs(b.col-next[1]))[0];
+  if(sameRow)focusAt(sameRow.row,sameRow.col);
+}
+
+function renderSummary(added,removed){
+  const broken=brokenDependencies();
+  const total=added.length+removed.length;
+  $('ro-granted').textContent=String(grants.size);
+  $('ro-changed').textContent=String(total);
+  $('ro-added').textContent=String(added.length);
+  $('ro-removed').textContent=String(removed.length);
+  $('dirty-flag').hidden=total===0;
+  $('save-btn').disabled=total===0||saving;
+  $('undo-btn').disabled=total===0||saving;
+  const list=$('change-list');
+  if(!total&&!broken.length){
+    $('summary-text').textContent='暂无变更。勾选或取消任意单元格后，这里会列出新增与移除的授权。';
+    list.innerHTML='';return;
+  }
+  $('summary-text').textContent=changeSummaryText()
+    +(broken.length?' 另有 '+broken.length+' 处依赖不一致（已授权但缺前置），保存前应先处理。':'');
+  const item=(k,kind)=>{
+    const [permId,roleId]=k.split('|');
+    return '<li><span class="tag '+(kind==='add'?'add':'del')+'">'+(kind==='add'?'新增':'移除')+'</span>'
+      +'<span>'+roleLabel(roleId)+' · '+permLabel(permId)+'</span></li>';
+  };
+  list.innerHTML=added.map(k=>item(k,'add')).join('')+removed.map(k=>item(k,'del')).join('')
+    +broken.map(b=>'<li><span class="tag warn">依赖不一致</span><span>'+roleLabel(b.roleId)+' · '
+      +permLabel(b.permId)+' 缺少前置「'+PERM_BY_ID.get(b.dep).name+'」</span></li>').join('');
+}
+
+/* 模拟保存：延迟后当前矩阵成为新快照；不写任何存储。 */
+function saveChanges(){
+  const {added,removed}=computeChanges();
+  if(saving||(!added.length&&!removed.length))return;
+  saving=true;renderSummary(added,removed);
+  $('save-btn').textContent='保存中…';
+  announce('正在模拟保存 '+(added.length+removed.length)+' 项变更。');
+  setTimeout(()=>{
+    saved=new Set(grants);saving=false;
+    $('save-btn').textContent='保存变更（模拟）';
+    announce('已模拟保存，当前矩阵成为新的已保存快照。');
+    render();
+  },PARAMS.saveDelayMs);
+}
+function undoAll(){
+  if(saving)return;
+  grants=new Set(saved);
+  announce('已撤销全部未保存变更，回到已保存快照。');
+  render();
+}
+
+matrixEl.addEventListener('change',event=>{
+  const el=event.target;
+  if(el.dataset.cell){const [permId,roleId]=el.dataset.cell.split('|');toggleCell(permId,roleId);}
+  else if(el.dataset.rowSelect)toggleRow(el.dataset.rowSelect);
+  else if(el.dataset.colSelect)toggleColumn(el.dataset.colSelect);
+});
+matrixEl.addEventListener('click',event=>{
+  const btn=event.target.closest('[data-group-toggle]');
+  if(!btn)return;
+  const id=btn.dataset.groupToggle;
+  if(collapsedGroups.has(id))collapsedGroups.delete(id);else collapsedGroups.add(id);
+  render();
+  const again=matrixEl.querySelector('[data-group-toggle="'+id+'"]');
+  if(again)again.focus();
+});
+matrixEl.addEventListener('keydown',onGridKeydown);
+matrixEl.addEventListener('focusin',event=>{
+  const el=event.target.closest('[data-nav]');
+  if(!el)return;
+  const [row,col]=el.dataset.nav.split(',').map(Number);
+  focusPos={row,col};restoreFocusTabIndex();
+});
+$('save-btn').addEventListener('click',saveChanges);
+$('undo-btn').addEventListener('click',undoAll);
+$('expand-btn').addEventListener('click',()=>{collapsedGroups.clear();render();announce('已展开全部分组。');});
+$('collapse-btn').addEventListener('click',()=>{
+  for(const g of GROUPS)collapsedGroups.add(g.id);
+  render();announce('已折叠全部分组。');
+});
+$('dep-link').addEventListener('change',event=>{
+  PARAMS.dependencyLink=event.target.checked;
+  announce(event.target.checked?'依赖联动已开启：授权补齐前置、取消级联依赖者。'
+    :'依赖联动已关闭：每格独立，依赖不一致会在摘要区标出。');
+  render();
+});
+$('save-delay').addEventListener('input',event=>{
+  PARAMS.saveDelayMs=Number(event.target.value);
+  $('save-delay-val').textContent=PARAMS.saveDelayMs+'ms';
+});
+$('only-changed').addEventListener('change',event=>{
+  PARAMS.onlyChanged=event.target.checked;
+  render();
+  announce(event.target.checked?'只显示有变更的权限行。':'显示全部权限行。');
+});
+
+render();
+</script>
+</body>
+</html>

@@ -27,7 +27,8 @@ const curated=[
   {id:'mention-completion-lab',events:['detectTrigger','filterMembers','positionPopup','insertMention','adjacentChip','deleteChip','refreshSummary','serializeEditor','suppressedKey','compositionstart','aria-expanded','aria-activedescendant','role="listbox"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/combobox']},
   {id:'diff-viewer-lab',events:['computeLineDiff','lcsOps','pairWordDiff','tokenize','buildRows','renderSplit','renderUnified','syncPaneScroll','goToHunk','expandedFolds','ignoreWhitespace','contextLines','aria-live','prefers-reduced-motion','github.com/kpdecker/jsdiff']},
   {id:'week-schedule-lab',events:['layoutDayEvents','findConflicts','candidateConflicts','snapMinutes','startPointerDrag','updateDragPreview','commitEventChange','resizeEvent','onEventKeydown','renderCalendar','renderNowLine','visibleDays','rejectConflicts','aria-live','prefers-reduced-motion','fullcalendar.io/docs/event-dragging-resizing']},
-  {id:'merge-conflict-lab',events:['resolveConflict','resetConflict','buildResult','conflictLines','unresolvedCount','goToConflict','acceptAll','renderConflicts','renderResult','bothOrder','showBase','aria-live','prefers-reduced-motion','code.visualstudio.com/docs/sourcecontrol/merge-conflicts']}
+  {id:'merge-conflict-lab',events:['resolveConflict','resetConflict','buildResult','conflictLines','unresolvedCount','goToConflict','acceptAll','renderConflicts','renderResult','bothOrder','showBase','aria-live','prefers-reduced-motion','code.visualstudio.com/docs/sourcecontrol/merge-conflicts']},
+  {id:'permission-matrix-lab',events:['applyGrant','applyRevoke','dependencyClosure','dependentsClosure','computeChanges','brokenDependencies','syncHeaders','aggregateState','toggleRow','toggleColumn','onGridKeydown','saveChanges','undoAll','dependencyLink','role="grid"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/grid']}
 ];
 
 for(const item of curated){
