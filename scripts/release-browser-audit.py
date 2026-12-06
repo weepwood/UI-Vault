@@ -45,6 +45,26 @@ def open_parameters(page):
     panel.get_by_label("基础圆角",exact=True).wait_for(state="visible",timeout=10000)
     return panel
 
+def vocabulary_workflow(page,origin):
+    """Exercise the registered, sandboxed vocabulary demo and its actual controls."""
+    page.goto(origin+"?asset=design-vocabulary",wait_until="domcontentloaded")
+    frame=page.frame_locator(SELECTOR)
+    expect(frame.locator("#count")).to_have_text("85 / 85 个词汇")
+    frame.locator("#search").fill("同心圆角")
+    expect(frame.locator("#count")).to_have_text("1 / 85 个词汇")
+    expect(frame.locator("#term-name")).to_have_text("Concentric Radius")
+    frame.locator("#demo-range").focus()
+    page.keyboard.press("End")
+    assert frame.locator(".radius-outer").evaluate("e=>e.style.getPropertyValue('--r')")=="36px"
+    frame.locator("#search").fill("不存在的词汇")
+    expect(frame.locator("#content")).to_be_hidden()
+    frame.locator("#search").fill("")
+    frame.locator("#source").select_option("ui-vault-extension")
+    expect(frame.locator("#count")).to_have_text("5 / 85 个词汇")
+    frame.locator("#source").select_option("")
+    frame.locator("#theme").click()
+    assert frame.locator("html").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+
 def design_workflow(page,origin):
     """Cross-browser reference export without relying on clipboard permission support."""
     page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
@@ -81,6 +101,7 @@ def main():
                         context=browser.new_context(viewport={"width":width,"height":900},color_scheme=scheme,reduced_motion="reduce",locale="zh-CN")
                         try:
                             page=context.new_page()
+                            vocabulary_workflow(page,origin)
                             ready(page,origin)
                             blockers+=scan(page,f"{scheme}-{width}-workbench")
                             open_parameters(page)
