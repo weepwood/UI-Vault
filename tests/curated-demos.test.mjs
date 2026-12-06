@@ -57,6 +57,7 @@ const curated=[
   {id:'prize-wheel-lab',events:['drawPrize','weightedPick','pityPool','isPityDraw','applyResult','rarityStats','sectorAngles','targetRotation','spinWheel','finishSpin','addChances','resetDemo','renderWheel','renderOdds','renderHistory','renderStats','role="progressbar"','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/overview']},
   {id:'flight-checkin-lab',events:['validateStep','goStep','seatZone','seatFee','toggleSeat','baggageFee','totalFee','confirmCheckin','cancelCheckin','onSeatKeydown','tickCountdown','renderSteps','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/grid']},
   {id:'pet-adoption-lab',events:['matchesFilters','filterPets','sortPets','toggleFavorite','toggleCompare','compareRows','renderPets','renderCompare','validateStep','goStep','startApply','submitApplication','advanceReview','withdrawApplication','avatarSvg','ageLabel','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/overview']},
+  {id:'telehealth-lab',events:['filterDoctorsByDept','estimatedWaitMinutes','rxItemsFor','computeBill','selectDoctor','startQueue','tickQueue','cancelQueue','admitPatient','pushMessage','doctorSay','chooseQuickReply','sendMessage','finishConsult','renderDoctors','renderQueue','renderChat','renderPrescription','choosePharmacy','confirmPickup','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/overview']},
 ];
 
 for(const item of curated){

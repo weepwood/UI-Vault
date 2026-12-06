@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线问诊 · 排队候诊、图文问诊与处方单</title>
+<style>
+/* TUNING
+   主题：雾青底色 + 深青主色，状态色仅用于候诊/接诊/完成三态。
+   布局阈值：>980px 医生列左置 + 问诊区右置；<=980px 单列堆叠，步骤条横向滚动。
+   可调交互：排队推进间隔与速度档 PARAMS.queueTickMs、预计等待口径（前方人数 × 人均分钟）、
+   aria-live 节流 PARAMS.announceThrottleMs、医生回复延迟 PARAMS.replyDelayMs。
+*/
+:root{--bg:#eef4f3;--panel:#fbfdfc;--ink:#1d2b2a;--muted:#5f7370;--line:#d3e0dc;--accent:#0f766e;--accent-soft:#d9ece8;--warn:#b45309;--warn-soft:#f7e8d3;--ok:#2f7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 14px;max-width:76ch}
+.notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:0;list-style:none}
+.steps li{border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);background:#fff}
+.steps li[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.steps li.done{color:var(--ok);border-color:var(--ok)}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.doctors{display:grid;gap:10px}
+.doctor{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px;text-align:left;cursor:pointer;font:inherit;width:100%}
+.doctor[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+.doctor:disabled{opacity:.5;cursor:not-allowed}
+.doctor .name{font-weight:700;font-size:15px}
+.doctor .meta{color:var(--muted);font-size:13px;margin-top:2px}
+.doctor .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.badge{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.badge.busy{background:var(--warn-soft);color:var(--warn)}
+.badge.off{background:#e5e7eb;color:#6b7280}
+.fee{margin-left:auto;font-weight:700;color:var(--accent)}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.queue-big{font-size:34px;font-weight:800;color:var(--accent);line-height:1.1}
+.progress{height:10px;background:#e2ece9;border-radius:999px;overflow:hidden;margin:12px 0}
+.progress>i{display:block;height:100%;background:var(--accent);transition:width .4s ease}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+select,input[type="text"]{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.chat{display:grid;gap:10px;max-height:420px;overflow:auto;padding:4px 2px}
+.msg{max-width:82%;border-radius:14px;padding:9px 13px;font-size:14px}
+.msg .who{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg.doctor{background:#fff;border:1px solid var(--line);justify-self:start}
+.msg.me{background:var(--accent);color:#fff;justify-self:end}
+.msg.me .who{color:#cfe8e2}
+.msg.system{background:var(--warn-soft);justify-self:center;text-align:center;font-size:13px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.composer{display:flex;gap:8px}
+.composer input{flex:1;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}
+td.num,th.num{text-align:right}
+.rx{border:1px dashed var(--accent);border-radius:12px;padding:14px;background:#fff}
+.rx h3{margin:0 0 4px}
+.meta{color:var(--muted);font-size:13px}
+.total{font-size:18px;font-weight:800;color:var(--accent)}
+.radio-row{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0}
+.radio-row label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:14px}
+footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线问诊 · 排队候诊、图文问诊与处方单</h1>
+<p class="lede">虚构科室与医生：选医生后排队候诊，序号递减并估算等待；接诊后图文问诊（预设快捷回复或自由输入），结束生成虚构处方单卡片并试算取药方式。</p>
+<p class="notice" role="note"><strong>模拟演示：</strong>医生回复由本地脚本模拟，不连接真实医疗服务，不作医疗建议、不下诊断；处方单为虚构样式，不能凭此购药。如有紧急情况请线下就医或拨打急救电话。</p>
+
+<ol class="steps" id="stepBar" aria-label="问诊步骤"></ol>
+
+<div class="layout">
+<section class="panel" aria-labelledby="doctorTitle">
+<h2 id="doctorTitle">1 · 选择科室与医生</h2>
+<div class="chips" id="deptChips" role="group" aria-label="科室筛选"></div>
+<div class="doctors" id="doctorList"></div>
+<div class="controls">
+<button class="act primary" id="startQueueBtn" type="button" disabled>开始排队候诊</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+<p class="meta" id="selectedSummary" style="margin-top:12px"></p>
+</section>
+
+<div>
+<section class="panel" id="queuePanel" aria-labelledby="queueTitle" hidden>
+<h2 id="queueTitle">2 · 排队候诊（模拟）</h2>
+<p class="meta" id="queueDoctor"></p>
+<p><span class="queue-big" id="queueAhead">–</span> <span class="meta">人在您前面</span></p>
+<div class="progress" role="progressbar" id="queueProgress" aria-label="候诊进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="queueProgressBar" style="width:0%"></i></div>
+<p class="meta" id="queueEta"></p>
+<div class="controls">
+<button class="act" id="advanceQueueBtn" type="button">模拟推进一位</button>
+<label><input type="checkbox" id="autoQueue" checked> 自动推进</label>
+<label>速度
+<select id="queueSpeed">
+<option value="2600">慢</option>
+<option value="1600" selected>正常</option>
+<option value="800">快</option>
+</select></label>
+<button class="act" id="cancelQueueBtn" type="button">取消排队</button>
+</div>
+</section>
+
+<section class="panel" id="chatPanel" aria-labelledby="chatTitle" hidden>
+<h2 id="chatTitle">3 · 图文问诊（脚本模拟）</h2>
+<div class="chat" id="chatLog" aria-label="问诊消息"></div>
+<div class="quick" id="quickReplies" role="group" aria-label="快捷回复"></div>
+<form class="composer" id="composer">
+<label class="sr" for="chatInput">输入消息</label>
+<input type="text" id="chatInput" placeholder="输入消息，Enter 发送（模拟）" autocomplete="off">
+<button class="act primary" type="submit" id="sendBtn">发送</button>
+</form>
+<div class="controls">
+<button class="act" id="finishBtn" type="button">结束问诊，生成演示处方</button>
+<span class="meta" id="chatHint"></span>
+</div>
+</section>
+
+<section class="panel" id="rxPanel" aria-labelledby="rxTitle" hidden>
+<h2 id="rxTitle">4 · 处方单与取药试算（虚构）</h2>
+<div class="rx" id="rxCard"></div>
+<fieldset style="border:0;margin:0;padding:0">
+<legend style="font-weight:600;font-size:14px;margin-top:14px">取药方式</legend>
+<div class="radio-row" id="pharmacyOptions"></div>
+</fieldset>
+<div id="billBody"></div>
+<div class="controls">
+<button class="act primary" id="confirmPickupBtn" type="button">确认取药方式（模拟）</button>
+<button class="act" id="newConsultBtn" type="button">再来一次问诊</button>
+<span class="meta" id="pickupStatus"></span>
+</div>
+</section>
+
+<section class="panel" id="idlePanel" aria-labelledby="idleTitle">
+<h2 id="idleTitle">候诊说明</h2>
+<p class="meta">先在左侧选一位可接诊的医生，再点「开始排队候诊」。前方人数会按模拟节奏递减，预计等待 = 前方人数 × 该医生人均接诊分钟；轮到您时自动接诊。离线医生不可排队，忙碌医生人均耗时更长。</p>
+</section>
+</div>
+</div>
+<div class="sr" id="liveRegion" aria-live="polite"></div>
+</main>
+<footer>
+<p>来源参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单、通知与加载状态反馈方向（模式由多个组件组合解决一个用户需求，等待与状态变化须有明确反馈）。独立重实现，未复制 Carbon 源码或图标；科室、医生、药品与费用均为虚构演示数据。</p>
+</footer>
+<script>
+'use strict';
+const PARAMS={queueTickMs:1600,replyDelayMs:650,announceThrottleMs:1200};
+// PURE-LOGIC-START
+const DOCTORS=[
+ {id:'lin',name:'林小满',dept:'内科',title:'主治医师',feeCents:3900,ahead:3,avgMin:4,rating:'4.9',status:'online',tags:'呼吸道 · 慢病随访'},
+ {id:'zhou',name:'周亦舟',dept:'内科',title:'副主任医师',feeCents:5900,ahead:6,avgMin:5,rating:'4.8',status:'online',tags:'消化 · 体检解读'},
+ {id:'chen',name:'陈一诺',dept:'皮肤科',title:'主治医师',feeCents:4500,ahead:2,avgMin:3,rating:'4.9',status:'online',tags:'湿疹 · 痤疮'},
+ {id:'shen',name:'沈嘉树',dept:'皮肤科',title:'副主任医师',feeCents:6900,ahead:0,avgMin:4,rating:'5.0',status:'online',tags:'过敏 · 银屑病'},
+ {id:'gu',name:'顾清晏',dept:'儿科',title:'主治医师',feeCents:4900,ahead:4,avgMin:5,rating:'4.9',status:'online',tags:'发热 · 喂养咨询'},
+ {id:'tang',name:'唐星野',dept:'儿科',title:'副主任医师',feeCents:7900,ahead:8,avgMin:6,rating:'4.8',status:'offline',tags:'呼吸 · 生长发育'},
+ {id:'xu',name:'许知遥',dept:'眼科',title:'主治医师',feeCents:5500,ahead:5,avgMin:7,rating:'4.7',status:'busy',tags:'干眼 · 视疲劳'},
+ {id:'jiang',name:'江晚晴',dept:'眼科',title:'副主任医师',feeCents:7900,ahead:2,avgMin:5,rating:'4.9',status:'online',tags:'屈光 · 眼底筛查'}
+];
+const RX_BY_DEPT={
+ '内科':[{name:'示例颗粒 A（虚构）',spec:'10 袋/盒',qty:2,priceCents:1800},{name:'示例片剂 B（虚构）',spec:'24 片/盒',qty:1,priceCents:2450}],
+ '皮肤科':[{name:'示例外用膏 C（虚构）',spec:'20g/支',qty:1,priceCents:1800},{name:'示例洗剂 D（虚构）',spec:'100ml/瓶',qty:1,priceCents:3200}],
+ '儿科':[{name:'示例口服液 E（虚构）',spec:'6 支/盒',qty:1,priceCents:2850},{name:'示例贴剂 F（虚构）',spec:'4 贴/盒',qty:1,priceCents:1600}],
+ '眼科':[{name:'示例滴眼液 G（虚构）',spec:'10ml/瓶',qty:1,priceCents:2200},{name:'示例眼贴 H（虚构）',spec:'8 片/盒',qty:1,priceCents:1950}]
+};
+const PHARMACY=[
+ {id:'pickup',label:'院内自取',feeCents:0,eta:'今日 18:00 前（模拟）'},
+ {id:'delivery',label:'同城配送',feeCents:800,eta:'明日送达（模拟）'},
+ {id:'express',label:'加急配送',feeCents:1800,eta:'约 2 小时（模拟）'}
+];
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function filterDoctorsByDept(list,dept){return dept==='全部'?list.slice():list.filter(d=>d.dept===dept);}
+function estimatedWaitMinutes(ahead,avgMin){return Math.max(0,ahead)*avgMin;}
+function rxItemsFor(dept){return (RX_BY_DEPT[dept]||RX_BY_DEPT['内科']).map(x=>({...x}));}
+function computeBill(consultFeeCents,items,deliveryCents){
+ const medsCents=items.reduce((s,x)=>s+x.qty*x.priceCents,0);
+ return {consultCents:consultFeeCents,medsCents,deliveryCents,totalCents:consultFeeCents+medsCents+deliveryCents};
+}
+// PURE-LOGIC-END
+const SCRIPT=[
+ {doctor:'您好，我是{doctor}。这是模拟问诊界面，不作诊断。先请您描述主要不适，以及开始了多久。',quick:['症状出现两天','症状出现一周','想咨询检查结果','想咨询复查安排']},
+ {doctor:'收到。期间有没有发热、明显疼痛加重，或呼吸困难等紧急情况？如有紧急情况，请立即线下就医或拨打急救电话，不要等线上回复。',quick:['没有紧急情况','有轻微不适加重','想先了解就诊流程']},
+ {doctor:'好的。再确认一下：您是否有已知的药物过敏史？这里只是模拟记录，不作真实判断。',quick:['无已知过敏','有过敏史，会线下告知','不确定']},
+ {doctor:'信息已记录（模拟）。真实诊疗需医生结合检查判断，本演示不下诊断。接下来生成一张虚构处方单样式，供界面演示。',quick:['好的，生成演示处方','想补充一句说明']}
+];
+const state={dept:'全部',doctorId:null,phase:'idle',ahead:0,initialAhead:0,stage:0,messages:[],pharmacyId:'pickup',pickupConfirmed:false,autoQueue:true,queueTimer:null,replyTimer:null,lastAnnounceAt:0};
+const $=id=>document.getElementById(id);
+const els={deptChips:$('deptChips'),doctorList:$('doctorList'),startQueueBtn:$('startQueueBtn'),selectedSummary:$('selectedSummary'),stepBar:$('stepBar'),idlePanel:$('idlePanel'),queuePanel:$('queuePanel'),chatPanel:$('chatPanel'),rxPanel:$('rxPanel'),queueDoctor:$('queueDoctor'),queueAhead:$('queueAhead'),queueEta:$('queueEta'),queueProgress:$('queueProgress'),queueProgressBar:$('queueProgressBar'),chatLog:$('chatLog'),quickReplies:$('quickReplies'),chatInput:$('chatInput'),chatHint:$('chatHint'),rxCard:$('rxCard'),pharmacyOptions:$('pharmacyOptions'),billBody:$('billBody'),pickupStatus:$('pickupStatus'),live:$('liveRegion')};
+function announce(text,urgent){
+ const now=Date.now();
+ if(!urgent&&now-state.lastAnnounceAt<PARAMS.announceThrottleMs)return;
+ state.lastAnnounceAt=now;els.live.textContent=text;
+}
+function doctorById(id){return DOCTORS.find(d=>d.id===id)||null;}
+function statusLabel(s){return s==='online'?'可接诊':s==='busy'?'忙碌中':'离线';}
+function renderSteps(){
+ const steps=['选医生','排队候诊','图文问诊','处方取药'];
+ const current=state.phase==='idle'?0:state.phase==='queueing'?1:state.phase==='consulting'?2:3;
+ els.stepBar.replaceChildren(...steps.map((label,i)=>{
+  const li=document.createElement('li');li.textContent=(i+1)+' '+label;
+  if(i===current)li.setAttribute('aria-current','step');
+  if(i<current)li.className='done';
+  return li;
+ }));
+}
+function renderDoctors(){
+ const depts=['全部',...new Set(DOCTORS.map(d=>d.dept))];
+ els.deptChips.replaceChildren(...depts.map(dept=>{
+  const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=dept;
+  b.setAttribute('aria-pressed',String(state.dept===dept));
+  b.addEventListener('click',()=>{state.dept=dept;renderDoctors();});
+  return b;
+ }));
+ const list=filterDoctorsByDept(DOCTORS,state.dept);
+ els.doctorList.replaceChildren(...list.map(d=>{
+  const b=document.createElement('button');b.type='button';b.className='doctor';
+  b.disabled=d.status==='offline'||state.phase!=='idle';
+  b.setAttribute('aria-pressed',String(state.doctorId===d.id));
+  b.setAttribute('aria-label',d.name+'，'+d.dept+d.title+'，'+statusLabel(d.status)+'，前方'+d.ahead+'人，问诊费'+formatMoney(d.feeCents));
+  const name=document.createElement('span');name.className='name';name.textContent=d.name+' · '+d.title;
+  const meta=document.createElement('div');meta.className='meta';meta.textContent=d.dept+' · '+d.tags+' · 评分 '+d.rating;
+  const row=document.createElement('div');row.className='row';
+  const badge=document.createElement('span');badge.className='badge'+(d.status==='busy'?' busy':d.status==='offline'?' off':'');badge.textContent=statusLabel(d.status);
+  const queue=document.createElement('span');queue.className='meta';queue.textContent=d.status==='offline'?'暂不可排队':'前方 '+d.ahead+' 人 · 约等 '+estimatedWaitMinutes(d.ahead,d.avgMin)+' 分钟';
+  const fee=document.createElement('span');fee.className='fee';fee.textContent=formatMoney(d.feeCents);
+  row.append(badge,queue,fee);b.append(name,meta,row);
+  b.addEventListener('click',()=>selectDoctor(d.id));
+  return b;
+ }));
+ const d=doctorById(state.doctorId);
+ els.startQueueBtn.disabled=!d||d.status==='offline'||state.phase!=='idle';
+ els.selectedSummary.textContent=d?('已选：'+d.dept+' '+d.name+'（'+d.title+'），问诊费 '+formatMoney(d.feeCents)+'，前方 '+d.ahead+' 人。'):'尚未选择医生。';
+}
+function selectDoctor(id){
+ if(state.phase!=='idle')return;
+ state.doctorId=id;renderDoctors();
+ const d=doctorById(id);announce('已选择'+d.dept+d.name+'，前方'+d.ahead+'人。',true);
+}
+function setPhase(phase){
+ state.phase=phase;
+ els.idlePanel.hidden=phase!=='idle';
+ els.queuePanel.hidden=phase!=='queueing';
+ els.chatPanel.hidden=phase!=='consulting';
+ els.rxPanel.hidden=phase!=='finished';
+ renderSteps();renderDoctors();
+}
+function stopQueueTimer(){if(state.queueTimer){clearInterval(state.queueTimer);state.queueTimer=null;}}
+function startQueueTimer(){
+ stopQueueTimer();
+ if(!state.autoQueue||state.phase!=='queueing')return;
+ state.queueTimer=setInterval(tickQueue,Number($('queueSpeed').value)||PARAMS.queueTickMs);
+}
+function startQueue(){
+ const d=doctorById(state.doctorId);
+ if(!d||d.status==='offline'||state.phase!=='idle')return;
+ state.ahead=d.ahead;state.initialAhead=d.ahead;
+ setPhase('queueing');renderQueue();
+ if(state.ahead===0){admitPatient();return;}
+ announce('已进入候诊队列，前方'+state.ahead+'人，预计等待约'+estimatedWaitMinutes(state.ahead,d.avgMin)+'分钟。',true);
+ startQueueTimer();
+}
+function renderQueue(){
+ const d=doctorById(state.doctorId);if(!d)return;
+ els.queueDoctor.textContent=d.dept+' · '+d.name+'（'+d.title+'）· 人均接诊约 '+d.avgMin+' 分钟';
+ els.queueAhead.textContent=String(state.ahead);
+ const total=Math.max(1,state.initialAhead);
+ const pct=state.initialAhead===0?100:Math.round((state.initialAhead-state.ahead)/total*100);
+ els.queueProgress.setAttribute('aria-valuenow',String(pct));
+ els.queueProgressBar.style.width=pct+'%';
+ els.queueEta.textContent=state.ahead===0?'已轮到您，正在接诊…':'预计等待约 '+estimatedWaitMinutes(state.ahead,d.avgMin)+' 分钟（模拟估算，实际以接诊为准）。';
+}
+function tickQueue(){
+ if(state.phase!=='queueing')return;
+ if(state.ahead>0)state.ahead-=1;
+ renderQueue();
+ if(state.ahead===0){admitPatient();return;}
+ announce('候诊推进，前方还有'+state.ahead+'人。');
+}
+function cancelQueue(){
+ if(state.phase!=='queueing')return;
+ stopQueueTimer();setPhase('idle');
+ announce('已取消排队，可重新选择医生。',true);
+}
+function admitPatient(){
+ stopQueueTimer();state.stage=0;state.messages=[];
+ setPhase('consulting');
+ pushMessage('system','已接诊（模拟）。以下医生回复由本地脚本生成，不作医疗建议。');
+ doctorSay(SCRIPT[0]);
+ announce('已接诊，开始图文问诊（模拟）。',true);
+ els.chatInput.focus();
+}
+function pushMessage(from,text){
+ state.messages.push({from,text});renderChat();
+}
+function renderChat(){
+ const d=doctorById(state.doctorId);
+ els.chatLog.replaceChildren(...state.messages.map(m=>{
+  const div=document.createElement('div');div.className='msg '+m.from;
+  if(m.from!=='system'){
+   const who=document.createElement('span');who.className='who';
+   who.textContent=m.from==='doctor'?(d?d.name+'医生（模拟）':'医生（模拟）'):'我';
+   div.append(who);
+  }
+  div.append(document.createTextNode(m.text));
+  return div;
+ }));
+ els.chatLog.scrollTop=els.chatLog.scrollHeight;
+ const stage=SCRIPT[state.stage];
+ const quick=state.phase==='consulting'&&stage?stage.quick:[];
+ els.quickReplies.replaceChildren(...quick.map(text=>{
+  const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=text;
+  b.addEventListener('click',()=>chooseQuickReply(text));
+  return b;
+ }));
+ els.chatHint.textContent=state.phase==='consulting'?('模拟进度 '+(Math.min(state.stage+1,SCRIPT.length))+' / '+SCRIPT.length):'';
+}
+function doctorSay(step){
+ const d=doctorById(state.doctorId);
+ pushMessage('doctor',step.doctor.replace('{doctor}',d?d.name:''));
+ announce('医生（模拟）发来一条消息。');
+}
+function chooseQuickReply(text){sendMessage(text);}
+function sendMessage(rawText){
+ const text=String(rawText||'').trim();
+ if(state.phase!=='consulting'||!text)return;
+ pushMessage('me',text);els.chatInput.value='';
+ const answeredStage=state.stage;
+ state.stage+=1;renderChat();
+ if(state.replyTimer)clearTimeout(state.replyTimer);
+ state.replyTimer=setTimeout(()=>{
+  if(state.phase!=='consulting')return;
+  if(answeredStage>=SCRIPT.length-1){
+   if(text.includes('补充')){
+    pushMessage('doctor','请直接在输入框补充，发送后即生成演示处方。');
+    state.stage=SCRIPT.length;renderChat();return;
+   }
+   finishConsult();return;
+  }
+  if(state.stage>=SCRIPT.length){finishConsult();return;}
+  doctorSay(SCRIPT[state.stage]);renderChat();
+ },PARAMS.replyDelayMs);
+}
+function finishConsult(){
+ if(state.phase!=='consulting')return;
+ if(state.replyTimer)clearTimeout(state.replyTimer);
+ state.pickupConfirmed=false;
+ setPhase('finished');renderPrescription();
+ announce('问诊结束（模拟），已生成虚构处方单，请选择取药方式。',true);
+}
+function renderPrescription(){
+ const d=doctorById(state.doctorId);if(!d)return;
+ const items=rxItemsFor(d.dept);
+ const title=document.createElement('h3');title.textContent='处方单（虚构演示）';
+ const meta=document.createElement('p');meta.className='meta';
+ meta.textContent=d.dept+' · '+d.name+'（'+d.title+'）· 编号 RX-DEMO-0047 · 本卡片不能凭此购药';
+ const table=document.createElement('table');
+ const thead=document.createElement('thead');
+ thead.innerHTML='<tr><th scope="col">药品（虚构）</th><th scope="col">规格</th><th scope="col" class="num">数量</th><th scope="col" class="num">金额</th></tr>';
+ const tbody=document.createElement('tbody');
+ for(const item of items){
+  const tr=document.createElement('tr');
+  const cells=[item.name,item.spec,String(item.qty),formatMoney(item.qty*item.priceCents)];
+  cells.forEach((text,i)=>{const td=document.createElement('td');td.textContent=text;if(i>=2)td.className='num';tr.append(td);});
+  tbody.append(tr);
+ }
+ table.append(thead,tbody);
+ const note=document.createElement('p');note.className='meta';note.textContent='用法用量不在本演示中给出；真实用药请遵线下医嘱。';
+ els.rxCard.replaceChildren(title,meta,table,note);
+ els.pharmacyOptions.replaceChildren(...PHARMACY.map(p=>{
+  const label=document.createElement('label');
+  const input=document.createElement('input');input.type='radio';input.name='pharmacy';input.value=p.id;
+  input.checked=state.pharmacyId===p.id;input.disabled=state.pickupConfirmed;
+  input.addEventListener('change',()=>choosePharmacy(p.id));
+  label.append(input,document.createTextNode(p.label+'（'+(p.feeCents?formatMoney(p.feeCents):'免运费')+' · '+p.eta+'）'));
+  return label;
+ }));
+ renderBill(items);
+ $('confirmPickupBtn').disabled=state.pickupConfirmed;
+ els.pickupStatus.textContent=state.pickupConfirmed?'已确认（模拟），不会真实下单。':'';
+}
+function renderBill(items){
+ const d=doctorById(state.doctorId);if(!d)return;
+ const pharmacy=PHARMACY.find(p=>p.id===state.pharmacyId)||PHARMACY[0];
+ const bill=computeBill(d.feeCents,items||rxItemsFor(d.dept),pharmacy.feeCents);
+ const table=document.createElement('table');
+ const rows=[['问诊费',bill.consultCents],['药品小计（虚构）',bill.medsCents],[pharmacy.label,bill.deliveryCents]];
+ const tbody=document.createElement('tbody');
+ for(const [label,cents] of rows){
+  const tr=document.createElement('tr');
+  const th=document.createElement('th');th.scope='row';th.textContent=label;
+  const td=document.createElement('td');td.className='num';td.textContent=formatMoney(cents);
+  tr.append(th,td);tbody.append(tr);
+ }
+ const tr=document.createElement('tr');
+ const th=document.createElement('th');th.scope='row';th.textContent='应付合计（模拟）';
+ const td=document.createElement('td');td.className='num total';td.textContent=formatMoney(bill.totalCents);
+ tr.append(th,td);tbody.append(tr);table.append(tbody);
+ els.billBody.replaceChildren(table);
+}
+function choosePharmacy(id){
+ if(state.pickupConfirmed)return;
+ state.pharmacyId=id;renderPrescription();
+ const p=PHARMACY.find(x=>x.id===id);
+ announce('取药方式已改为'+p.label+'，合计已重算。');
+}
+function confirmPickup(){
+ if(state.phase!=='finished'||state.pickupConfirmed)return;
+ state.pickupConfirmed=true;renderPrescription();
+ announce('取药方式已确认（模拟），不会真实下单。',true);
+}
+function resetDemo(){
+ stopQueueTimer();if(state.replyTimer)clearTimeout(state.replyTimer);
+ Object.assign(state,{dept:'全部',doctorId:null,ahead:0,initialAhead:0,stage:0,messages:[],pharmacyId:'pickup',pickupConfirmed:false});
+ setPhase('idle');announce('演示已重置。',true);
+}
+$('startQueueBtn').addEventListener('click',startQueue);
+$('resetBtn').addEventListener('click',resetDemo);
+$('advanceQueueBtn').addEventListener('click',tickQueue);
+$('cancelQueueBtn').addEventListener('click',cancelQueue);
+$('autoQueue').addEventListener('change',e=>{state.autoQueue=e.target.checked;startQueueTimer();});
+$('queueSpeed').addEventListener('change',startQueueTimer);
+$('composer').addEventListener('submit',e=>{e.preventDefault();sendMessage(els.chatInput.value);});
+$('finishBtn').addEventListener('click',finishConsult);
+$('confirmPickupBtn').addEventListener('click',confirmPickup);
+$('newConsultBtn').addEventListener('click',resetDemo);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&state.phase==='queueing')cancelQueue();
+});
+setPhase('idle');
+</script>
+</body>
+</html>
