@@ -16,7 +16,8 @@ const curated=[
   {id:'sticky-scrollytelling-lab',events:['IntersectionObserver','rootMargin','stickyTop','stepHeight','goToStep','aria-live','prefers-reduced-motion','github.com/russellsamora/scrollama']},
   {id:'flip-grid-lab',events:['flipRearrange','firstRects','getBoundingClientRect','stagger','exitScale','aria-live','prefers-reduced-motion','motion.dev/docs/react-layout-animations']},
   {id:'chart-brush-lab',events:['brushSelection','snapHours','handleWidth','pointerdown','pointermove','setPointerCapture','dblclick','aria-live','prefers-reduced-motion','d3js.org/d3-brush']},
-  {id:'inline-edit-lab',events:['startEdit','commitEdit','cancelEdit','undoLast','validateField','saveDelayMs','undoWindowMs','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/forms-pattern']}
+  {id:'inline-edit-lab',events:['startEdit','commitEdit','cancelEdit','undoLast','validateField','saveDelayMs','undoWindowMs','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/forms-pattern']},
+  {id:'drop-upload-lab',events:['handleDrop','validateFile','enqueueFiles','pumpQueue','pauseItem','cancelItem','retryItem','totalProgress','dragDepth','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/file-uploader']}
 ];
 
 for(const item of curated){

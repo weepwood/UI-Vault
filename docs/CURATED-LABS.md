@@ -117,6 +117,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入其依赖；状态机、校验与撤销代码为独立实现。
 - 链式内嵌第 6 轮（2026-12-07，主题：表单/数据编辑实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 13. [拖放上传 · 拖入高亮、类型校验与队列进度](../demos/curated/drop-upload-lab/index.html)
+
+- 来源：[Carbon Design System · File uploader](https://v10.carbondesignsystem.com/components/file-uploader/usage/) 拖放变体的交互方向；上游 [carbon-design-system/carbon](https://github.com/carbon-design-system/carbon)（IBM）为 Apache-2.0 许可证，复用已注册参考项目。
+- 文件：`demos/curated/drop-upload-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，只读文件元数据不真上传。
+- 当前能力：拖入高亮与计数、点击选择、粘贴加入与演示文件；类型/大小/重复三关校验，拒绝项留队写清原因；队列按并发模拟进度，逐项暂停/继续/取消/失败重试/移除，总进度与状态计数实时汇总，键盘与 aria-live 完整。与文件选择校验队列（点击预检）的区别是拖放入口与队列进度状态机。
+- 优先精调：拖入高亮强度与防闪烁、拒绝文案位置、并发与速度下的推进节奏、失败断点重试连续性、总进度分母口径说明。
+- 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入其依赖；拖放计数、校验与队列代码为独立实现。
+- 链式内嵌第 7 轮（2026-12-07，主题：文件交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
