@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线推箱子 · 推箱移动、死锁提示与步数求解</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 玩家与强调（朱红）、--ok 归位绿、--line 墙体与分隔线、--box 箱子棕、--hint 提示蓝。
+   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按关卡宽高比用 CSS grid 呈现，格子最小 26px。
+   可调交互：关卡地图布局与箱数递进、死锁判定口径（墙角与贴墙段）、提示求解方式（BFS 推箱搜索与展开上限）、步数与推箱数双统计、计时启动方式。
+   数据边界：关卡为本地预置虚构地图，状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--hint:#1a56c4;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--box:#a05a2c;--wall:#3c4043}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{display:grid;gap:2px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;max-width:520px;margin:0 auto}
+.cell{aspect-ratio:1;border-radius:4px;background:var(--soft);position:relative;min-width:0}
+.cell.wall{background:var(--wall)}
+.cell.goal::after{content:"";position:absolute;inset:32%;border:2px dashed var(--ok);border-radius:50%}
+.cell.box{background:var(--box);box-shadow:inset 0 0 0 3px #7c421c}
+.cell.box.ongoal{background:var(--ok);box-shadow:inset 0 0 0 3px #0b5225}
+.cell.player{background:var(--accent);border-radius:50%}
+.cell.player.ongoal{box-shadow:0 0 0 3px #f3c1bd}
+.cell.hint{box-shadow:0 0 0 3px var(--hint)}
+.cell.dead{box-shadow:inset 0 0 0 3px var(--accent)}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin-top:12px}
+.dpad button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 0;cursor:pointer;font-size:16px}
+.dpad .sp{visibility:hidden}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线推箱子 · 推箱移动、死锁提示与步数求解</h1>
+<p class="sub">虚构演示：用方向键或点按移动小人，把所有箱子推到绿色虚线圈的目标点上。箱子只能推、不能拉；推入墙角或贴墙死段（且不在目标点）会形成死锁并标红提示，可撤销或重开。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>关卡</h2>
+<div class="row" role="group" aria-label="关卡选择" id="level-row"></div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本关</button>
+<button class="act" type="button" id="undo">撤销一步</button>
+<button class="act" type="button" id="hint">提示下一步</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：焦点在棋盘时，方向键或 WASD 移动，U 撤销，H 提示，P 暂停；也可点按与小人相邻的格子移动，或用下方方向按钮。提示用推箱状态的广度优先搜索求出一条可通关路径的下一步（不保证步数最优）。</p>
+<div class="dpad" aria-label="方向按钮">
+<span class="sp"></span><button type="button" data-dir="up" aria-label="向上移动">↑</button><span class="sp"></span>
+<button type="button" data-dir="left" aria-label="向左移动">←</button><button type="button" data-dir="down" aria-label="向下移动">↓</button><button type="button" data-dir="right" aria-label="向右移动">→</button>
+</div>
+</section>
+<section class="card" aria-label="推箱子棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board" id="board" role="grid" aria-label="推箱子棋盘" tabindex="0"></div>
+<div class="feedback" id="feedback">选择关卡后，用方向键移动小人推箱。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。推箱子为经典益智玩法机制，关卡地图与文案均为自写虚构，成绩只在页面内存。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const LEVELS=[
+{id:1,name:'一推到位',level:'入门',map:['######','#    #','# @$ #','#  . #','######']},
+{id:2,name:'双箱归位',level:'入门',map:['#######','#     #','# $$  #','# .. @#','#######']},
+{id:3,name:'拐弯抹角',level:'进阶',map:['########','#  .   #','#  $   #','# @$ . #','########']},
+{id:4,name:'三箱列阵',level:'进阶',map:['#########','#   .   #','# $$    #','# .  $@ #','#   .   #','#########']},
+{id:5,name:'四通八达',level:'挑战',map:['##########','#  .     #','# $ $ .  #','#  @ $   #','# .  $ . #','##########']}
+];
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const DIRNAMES={up:'上',down:'下',left:'左',right:'右'};
+const hooks={render:function(){},announce:function(){}};
+const state={level:1,status:'ready',player:[0,0],boxes:[],moves:0,pushes:0,elapsed:0,paused:false,history:[],hintCell:null,feedback:'选择关卡后，用方向键移动小人推箱。',feedbackKind:''};
+function levelData(){return LEVELS.find(function(l){return l.id===state.level;})||LEVELS[0];}
+function cellKey(x,y){return x+','+y;}
+function parseLevel(lv){const walls=new Set(),goals=new Set(),boxes=[];let player=[0,0];lv.map.forEach(function(row,y){String(row).split('').forEach(function(ch,x){const k=cellKey(x,y);if(ch==='#')walls.add(k);if(ch==='.'||ch==='*'||ch==='+')goals.add(k);if(ch==='$'||ch==='*')boxes.push(k);if(ch==='@'||ch==='+')player=[x,y];});});return{walls:walls,goals:goals,boxes:boxes,player:player,w:Math.max.apply(null,lv.map.map(function(r){return r.length;})),h:lv.map.length};}
+function parsed(){if(parsed._id!==state.level){parsed._v=parseLevel(levelData());parsed._id=state.level;}return parsed._v;}
+function isWall(x,y){const p=parsed();return x<0||y<0||x>=p.w||y>=p.h||p.walls.has(cellKey(x,y));}
+function isGoal(x,y){return parsed().goals.has(cellKey(x,y));}
+function boxAt(x,y){return state.boxes.indexOf(cellKey(x,y))>=0;}
+function boxesOnGoals(){const g=parsed().goals;return state.boxes.filter(function(b){return g.has(b);}).length;}
+function progressRate(){const total=parsed().boxes.length;return total?Math.round(boxesOnGoals()/total*100):0;}
+function isCleared(){const total=parsed().boxes.length;return total>0&&boxesOnGoals()===total;}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function reachableCells(boxes,player){const p=parsed();const boxSet=new Set(boxes);const seen=new Set([cellKey(player[0],player[1])]);const q=[player];while(q.length){const cur=q.pop();Object.keys(DIRS).forEach(function(d){const nx=cur[0]+DIRS[d][0],ny=cur[1]+DIRS[d][1];const k=cellKey(nx,ny);if(p.walls.has(k)||boxSet.has(k)||seen.has(k))return;seen.add(k);q.push([nx,ny]);});}return seen;}
+function walkPath(boxes,from,to){const p=parsed();const boxSet=new Set(boxes);const start=cellKey(from[0],from[1]),goal=cellKey(to[0],to[1]);if(start===goal)return[];const prev={};prev[start]=null;const q=[[from[0],from[1]]];while(q.length){const cur=q.shift();const ck=cellKey(cur[0],cur[1]);let done=false;Object.keys(DIRS).forEach(function(d){if(done)return;const nx=cur[0]+DIRS[d][0],ny=cur[1]+DIRS[d][1];const k=cellKey(nx,ny);if(p.walls.has(k)||boxSet.has(k)||k in prev)return;prev[k]={from:ck,dir:d};if(k===goal)done=true;else q.push([nx,ny]);});if(done)break;}if(!(goal in prev))return null;const path=[];let k=goal;while(prev[k]){path.unshift(prev[k].dir);k=prev[k].from;}return path;}
+function deadlockedBoxes(){const p=parsed();const out=[];state.boxes.forEach(function(b){if(p.goals.has(b))return;const parts=b.split(',');const x=Number(parts[0]),y=Number(parts[1]);const up=p.walls.has(cellKey(x,y-1)),down=p.walls.has(cellKey(x,y+1)),left=p.walls.has(cellKey(x-1,y)),right=p.walls.has(cellKey(x+1,y));let dead=false;
+if((up||down)&&(left||right))dead=true;
+if(!dead&&(up||down)){const wy=up?y-1:y+1;let x0=x;while(!p.walls.has(cellKey(x0-1,y))&&p.walls.has(cellKey(x0-1,wy)))x0--;let x1=x;while(!p.walls.has(cellKey(x1+1,y))&&p.walls.has(cellKey(x1+1,wy)))x1++;const closedL=p.walls.has(cellKey(x0-1,y)),closedR=p.walls.has(cellKey(x1+1,y));let hasGoal=false;for(let i=x0;i<=x1;i++)if(p.goals.has(cellKey(i,y)))hasGoal=true;if(closedL&&closedR&&!hasGoal)dead=true;}
+if(!dead&&(left||right)){const wx=left?x-1:x+1;let y0=y;while(!p.walls.has(cellKey(x,y0-1))&&p.walls.has(cellKey(wx,y0-1)))y0--;let y1=y;while(!p.walls.has(cellKey(x,y1+1))&&p.walls.has(cellKey(wx,y1+1)))y1++;const closedT=p.walls.has(cellKey(x,y0-1)),closedB=p.walls.has(cellKey(x,y1+1));let hasGoal=false;for(let j=y0;j<=y1;j++)if(p.goals.has(cellKey(x,j)))hasGoal=true;if(closedT&&closedB&&!hasGoal)dead=true;}
+if(dead)out.push(b);});return out;}
+function isDeadlocked(){return deadlockedBoxes().length>0;}
+function canMove(dir){const d=DIRS[dir];if(!d)return{ok:false,reason:'missing'};if(state.status==='won')return{ok:false,reason:'won'};if(state.paused)return{ok:false,reason:'paused'};const tx=state.player[0]+d[0],ty=state.player[1]+d[1];if(isWall(tx,ty))return{ok:false,reason:'wall'};if(boxAt(tx,ty)){const bx=tx+d[0],by=ty+d[1];if(isWall(bx,by))return{ok:false,reason:'box-wall'};if(boxAt(bx,by))return{ok:false,reason:'box-box'};return{ok:true,push:true};}return{ok:true,push:false};}
+const REASONS={'wall':'前方是墙，无法移动。','box-wall':'箱子后面是墙，推不动。','box-box':'箱子后面还有箱子，推不动。','paused':'已暂停，先恢复再继续。','won':'本关已通关，可重开或换关。','missing':'方向无效。'};
+function movePlayer(dir){const chk=canMove(dir);if(!chk.ok){setFeedback(REASONS[chk.reason]||'无法移动。','bad',true);hooks.render();return false;}
+state.history.push({player:[state.player[0],state.player[1]],boxes:state.boxes.slice(),moves:state.moves,pushes:state.pushes});
+state.hintCell=null;const d=DIRS[dir];const tx=state.player[0]+d[0],ty=state.player[1]+d[1];
+if(chk.push){const bk=cellKey(tx,ty);state.boxes=state.boxes.filter(function(b){return b!==bk;});state.boxes.push(cellKey(tx+d[0],ty+d[1]));state.pushes++;}
+state.player=[tx,ty];state.moves++;if(state.status==='ready')state.status='playing';
+if(isCleared()){state.status='won';setFeedback('通关！共 '+state.moves+' 步、推箱 '+state.pushes+' 次，用时 '+formatTime(state.elapsed)+'。','ok',true);}
+else if(chk.push&&isDeadlocked()){setFeedback('已推箱，但有箱子进入死锁位置（标红），本关已无法完成，可撤销一步或重开。','bad',true);}
+else if(chk.push){setFeedback('推箱一次，已归位 '+boxesOnGoals()+'/'+state.boxes.length+' 个箱子。','',false);}
+else setFeedback('已向'+DIRNAMES[dir]+'移动。','',false);
+hooks.render();return true;}
+function undoMove(){if(!state.history.length){setFeedback('没有可撤销的步数。','bad',true);return false;}
+const prev=state.history.pop();state.player=prev.player;state.boxes=prev.boxes;state.moves=prev.moves;state.pushes=prev.pushes;state.hintCell=null;if(state.status==='won')state.status='playing';setFeedback('已撤销一步，回到第 '+state.moves+' 步。','',true);hooks.render();return true;}
+function solveHint(){const p=parsed();const goals=p.goals;const keyOf=function(boxes,rep){return boxes.slice().sort().join('|')+'@'+rep;};const canon=function(boxes,player){const r=reachableCells(boxes,player);return Array.from(r).sort()[0];};
+const startRep=canon(state.boxes,state.player);const seen=new Set([keyOf(state.boxes,startRep)]);const q=[{boxes:state.boxes.slice(),player:state.player.slice(),first:null}];let expanded=0;const CAP=60000;
+while(q.length){const cur=q.shift();expanded++;if(expanded>CAP)return null;
+if(cur.boxes.every(function(b){return goals.has(b);}))return cur.first;
+const reach=reachableCells(cur.boxes,cur.player);
+for(let bi=0;bi<cur.boxes.length;bi++){const parts=cur.boxes[bi].split(',');const bx=Number(parts[0]),by=Number(parts[1]);
+const dirNames=Object.keys(DIRS);for(let di=0;di<dirNames.length;di++){const d=dirNames[di];const dx=DIRS[d][0],dy=DIRS[d][1];const stand=[bx-dx,by-dy];const dest=cellKey(bx+dx,by+dy);
+if(!reach.has(cellKey(stand[0],stand[1])))continue;if(p.walls.has(dest)||cur.boxes.indexOf(dest)>=0)continue;
+const nb=cur.boxes.filter(function(b){return b!==cur.boxes[bi];});nb.push(dest);const rep=canon(nb,[bx,by]);const k=keyOf(nb,rep);if(seen.has(k))continue;seen.add(k);
+q.push({boxes:nb,player:[bx,by],first:cur.first||{boxFrom:cur.boxes[bi],stand:stand,dir:d}});}}}
+return null;}
+function hintMove(){if(state.status==='won'){setFeedback('本关已通关。','ok',true);return null;}
+const first=solveHint();if(!first){state.hintCell=null;setFeedback('提示：当前局面已无解（可能已死锁），建议撤销一步或重开本关。','bad',true);hooks.render();return null;}
+const stand=first.stand;
+if(state.player[0]===stand[0]&&state.player[1]===stand[1]){state.hintCell=first.boxFrom;setFeedback('提示：向'+DIRNAMES[first.dir]+'推箱子。','',true);hooks.render();return first.dir;}
+const path=walkPath(state.boxes,state.player,stand);if(!path||!path.length){state.hintCell=null;setFeedback('提示：先走到箱子后方。','',true);hooks.render();return null;}
+const step=path[0];const d=DIRS[step];state.hintCell=cellKey(state.player[0]+d[0],state.player[1]+d[1]);setFeedback('提示：先向'+DIRNAMES[step]+'走，前往下一只箱子后方。','',true);hooks.render();return step;}
+function loadLevel(){const p=parsed();state.player=p.player.slice();state.boxes=p.boxes.slice();state.moves=0;state.pushes=0;state.elapsed=0;state.paused=false;state.history=[];state.hintCell=null;state.status='ready';}
+function restartGame(){loadLevel();setFeedback('已重开「'+levelData().name+'」，用方向键移动小人推箱。','',true);hooks.render();}
+function selectLevel(id){if(!LEVELS.some(function(l){return l.id===id;}))return false;state.level=id;loadLevel();setFeedback('已切换到「'+levelData().name+'」，用方向键移动小人推箱。','',true);hooks.render();return true;}
+function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续推箱。','',true);hooks.render();return state.paused;}
+function tickTimer(){if(state.status==='playing'&&!state.paused)state.elapsed++;return state.elapsed;}
+function advanceTimer(sec){const n=Math.max(0,Math.floor(Number(sec)||0));for(let i=0;i<n;i++)tickTimer();hooks.render();return state.elapsed;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// === LOGIC END ===
+const board=document.getElementById('board'),statsEl=document.getElementById('stats'),feedbackEl=document.getElementById('feedback'),liveEl=document.getElementById('live'),levelInfo=document.getElementById('level-info'),barEl=document.getElementById('progress-bar'),levelRow=document.getElementById('level-row'),pauseBtn=document.getElementById('pause-toggle');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastAnnounce=0;
+hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
+hooks.render=renderAll;
+function renderBoard(){const p=parsed();const dead=new Set(deadlockedBoxes());board.style.gridTemplateColumns='repeat('+p.w+',1fr)';let html='';
+for(let y=0;y<p.h;y++){for(let x=0;x<p.w;x++){const k=cellKey(x,y);let cls='cell';let label='空地';
+if(p.walls.has(k)){cls+=' wall';label='墙';}
+if(p.goals.has(k)){cls+=' goal';label='目标点';}
+if(state.boxes.indexOf(k)>=0){cls=p.goals.has(k)?'cell box ongoal':'cell box';label=p.goals.has(k)?'箱子，已归位':'箱子';if(dead.has(k)){cls+=' dead';label='箱子，已死锁';}}
+if(state.player[0]===x&&state.player[1]===y){cls=p.goals.has(k)?'cell player ongoal':'cell player';label='小人';}
+if(state.hintCell===k)cls+=' hint';
+html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-label="'+escapeHtml(label)+'，第 '+(y+1)+' 行第 '+(x+1)+' 列"></div>';}}
+board.innerHTML=html;
+board.setAttribute('aria-label','推箱子棋盘，关卡 '+levelData().name+'，已归位 '+boxesOnGoals()+'/'+state.boxes.length+' 个箱子，小人在第 '+(state.player[1]+1)+' 行第 '+(state.player[0]+1)+' 列');}
+function renderStats(){statsEl.innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.pushes+'</b><span>推箱</span></div><div><b>'+boxesOnGoals()+'/'+state.boxes.length+'</b><span>已归位</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';const lv=levelData();levelInfo.textContent='关卡「'+lv.name+'」（'+lv.level+'）：'+state.boxes.length+' 个箱子、'+state.boxes.length+' 个目标点。';}
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
+Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('aria-pressed',Number(btn.dataset.level)===state.level?'true':'false');});}
+LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
+board.addEventListener('click',function(ev){const cellEl=ev.target.closest('[data-x]');if(!cellEl)return;const x=Number(cellEl.dataset.x),y=Number(cellEl.dataset.y);const dx=x-state.player[0],dy=y-state.player[1];if(Math.abs(dx)+Math.abs(dy)!==1)return;const dir=dx===1?'right':dx===-1?'left':dy===1?'down':'up';movePlayer(dir);});
+board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
+function onBoardKeydown(ev){const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}
+if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
+if(ev.key==='p'||ev.key==='P'){ev.preventDefault();togglePause();return;}
+const dir=map[ev.key];if(dir){ev.preventDefault();movePlayer(dir);}}
+document.getElementById('restart').addEventListener('click',restartGame);
+document.getElementById('undo').addEventListener('click',undoMove);
+document.getElementById('hint').addEventListener('click',hintMove);
+pauseBtn.addEventListener('click',togglePause);
+Array.prototype.forEach.call(document.querySelectorAll('[data-dir]'),function(btn){btn.addEventListener('click',function(){movePlayer(btn.dataset.dir);board.focus();});});
+loadLevel();
+if(!reduced){setInterval(function(){const before=state.elapsed;tickTimer();if(state.elapsed!==before)renderStats();},1000);}
+renderAll();
+</script>
+</main>
+</body>
+</html>

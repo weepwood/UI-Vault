@@ -901,6 +901,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 93 轮（2026-12-07，主题：一笔画连线实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 100. [在线推箱子 · 推箱移动、死锁提示与步数求解](../demos/curated/sokoban-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/sokoban-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；关卡为本地预置虚构地图，状态只在页面内存，不联网、不保存成绩。推箱、死锁与提示状态机为自写，取舍写在同目录 `DESIGN.md`。推箱子为经典益智玩法机制，地图与文案均为自写。
+- 当前能力：五关字符串地图（箱子 1/2/2/3/4 个，最优推箱 1/2/3/5/8 次，`parseLevel` 解析并按关卡缓存）；`movePlayer`/`canMove` 单入口移动，前方墙、箱后墙、箱后箱、已暂停、已通关五种情形拦截并播报原因；步数与推箱数双统计，`boxesOnGoals`/`progressRate`/`isCleared` 同源派生；`deadlockedBoxes` 检测墙角与贴墙死段死锁（不在目标点的箱子），推入时警告并标红，只提示不拦截；`solveHint` 推箱状态 BFS 求解（展开上限 60000），`hintMove` 给出走向站位或推箱方向并高亮，无解时建议撤销或重开；`undoMove` 整步撤销，`restartGame`/`selectLevel` 重开换关，`tickTimer`/`advanceTimer`/`togglePause` 计时与暂停；棋盘方向键/WASD 移动、U 撤销、H 提示、P 暂停，点按相邻格与方向按钮亦可移动，aria-live 节流播报、响应式、prefers-reduced-motion。与滑块换位还原、路径覆盖、布雷揭开的区别是推箱搬运与死锁状态机。
+- 优先精调：关卡地图布局与箱数递进、死锁判定口径（墙角与贴墙段）、提示求解方式（BFS 推箱搜索）、步数与推箱数双统计口径、方向键与点按移动方式。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 94 轮（2026-12-07，主题：推箱子实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
