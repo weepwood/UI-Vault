@@ -37,7 +37,8 @@ const curated=[
   {id:'pivot-table-lab',events:['moveField','canDrop','computePivot','aggregateCell','filteredRows','orderedKeys','reorderInZone','summaryText','drop-hot','aria-live','prefers-reduced-motion','github.com/nicolaskruchten/pivottable']},
   {id:'flow-graph-lab',events:['validateConnection','connectNodes','findSnapTarget','reaches','topoOrder','deleteSelected','pushHistory','undo','redo','screenToWorld','fitView','zoomAt','aria-live','prefers-reduced-motion','github.com/xyflow/xyflow']},
   {id:'map-cluster-lab',events:['generateStores','clusterMarkers','visibleBounds','zoomToBounds','spiderfyCluster','zoomToShowLayer','selectStore','highlightStore','renderList','syncListSelection','fitMap','zoomAt','panBy','aria-live','prefers-reduced-motion','github.com/Leaflet/Leaflet.markercluster']},
-  {id:'audio-waveform-lab',events:['generatePeaks','clampSelection','snapTime','timeToX','xToTime','startDrag','moveDrag','endDrag','advancePlayhead','togglePlay','setSelection','clearSelection','selectChapter','zoomAt','renderWaveform','formatTime','aria-live','prefers-reduced-motion','github.com/katspaugh/wavesurfer.js']}
+  {id:'audio-waveform-lab',events:['generatePeaks','clampSelection','snapTime','timeToX','xToTime','startDrag','moveDrag','endDrag','advancePlayhead','togglePlay','setSelection','clearSelection','selectChapter','zoomAt','renderWaveform','formatTime','aria-live','prefers-reduced-motion','github.com/katspaugh/wavesurfer.js']},
+  {id:'undo-history-lab',events:['executeCommand','mergeIntoCurrent','jumpToNode','undoCommand','redoCommand','pruneHistory','undoDepth','redoDepth','renderTimeline','renderCanvas','startDrag','preferredChild','aria-live','prefers-reduced-motion','codemirror.net/docs/ref']}
 ];
 
 for(const item of curated){
