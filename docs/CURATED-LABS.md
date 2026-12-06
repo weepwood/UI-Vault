@@ -1018,6 +1018,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Motion 源码**，未引入其依赖；进度派生与位移钳制代码为独立实现。
 - 链式内嵌第 106 轮（2026-12-07，主题：分层视差实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 113. [在线磁吸悬停 · 指针吸附、位移上限与回弹衰减](../demos/curated/magnetic-hover-lab/index.html)
+
+- 来源：[Motion · Gestures](https://motion.dev/docs/react-gestures) 文档的手势方向（手势包含 hover/tap/pan/drag/focus/inView；hover 以 onHoverStart/onHoverEnd 标记进入与离开、whileHover 给出悬停期间动画目标，focus 按 :focus-visible 同口径判定并以 whileFocus 给出聚焦目标）；实施前实际打开官方手势文档页核实，上游 motiondivision/motion 为 MIT，复用已注册参考项目 `ref-motiondivision-motion`。
+- 文件：`demos/curated/magnetic-hover-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；元素文案为本地虚构占位，状态只在页面内存，不联网、不保存数据。吸附、钳制与弹簧回弹状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类，是链式内嵌第一篇元素级指针吸附微交互实验（此前 effect 类多为整场或单体动效）。
+- 当前能力：六个尺寸各异的虚构元素（168×52 主按钮 / 220×128 卡片 / 76×76 圆形徽章 / 148×42 标签条 / 128×128 方卡 / 264×84 横幅）各自独立吸附：`radiusFor` 按元素对角线派生半径（对角线/2 + 48px，再乘倍率滑杆 0.6–1.6），`targetOffset` 以权重 (1 − 距离/半径) 实现近强远弱、半径外目标为 0，目标位移逐轴钳制到 `capFor`（宽/高 × 0.35）；`stepFrame` 以欠阻尼弹簧（STIFFNESS 180 / DAMPING 14、半隐式欧拉、逻辑时钟）推进，离开后过冲衰减、位置与速度双阈值静止时结算回弹时长并累计次数；吸附强度滑杆 0–1.5、全部复位；键盘聚焦按固定上浮口径等价触发（`focusTarget` 向上 min(6px, 上限Y) 并描边，注明不模拟指针位置）；`prefers-reduced-motion` 时 `snapToTargets` 直接定位、回弹时长记 0 并注明口径；逐元素位移读数（半径、偏移 x/y、双轴上限、四态）与全局统计同源派生（`itemReadout`/`summary`），aria-live 节流播报。与 spring-cursor-lab 的区别是被移动的是多个目标元素本身（对方是独立跟随体追赶指针、目标不动），与 inertia-throw-lab 的区别是无拖拽只有悬停吸附（对方为动量抛掷），与普通资产 magnetic-button 的区别是多元素对照实验台（对方为单个主按钮的固定口径成品组件）。
+- 优先精调：CAP_RATIO 位移上限比例、强度与权重曲线手感、半径尺寸派生公式与倍率范围、弹簧刚度/阻尼与回弹时长、聚焦上浮量。
+- 授权边界：仅参考交互方向，**没有复制 Motion 源码**，未引入其依赖；吸附与弹簧状态机代码为独立实现。
+- 链式内嵌第 107 轮（2026-12-07，主题：磁吸悬停实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
