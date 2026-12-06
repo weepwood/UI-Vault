@@ -34,7 +34,8 @@ const curated=[
   {id:'image-crop-lab',events:['clampCrop','startCropDrag','moveCropDrag','endCropDrag','onCropKeydown','setRatio','confirmCrop','cropPixels','setPointerCapture','role="slider"','aria-valuetext','aria-live','prefers-reduced-motion','github.com/fengyuanchen/cropperjs']},
   {id:'import-mapping-lab',events:['autoMapColumns','similarityScore','mappingConflicts','missingRequired','validateRows','validateCell','rowOutcome','renderPreview','goToErrorRow','simulateImport','strictMode','aria-live','prefers-reduced-motion','github.com/beamworks/react-csv-importer']},
   {id:'gantt-lab',events:['startTaskDrag','moveTaskDrag','endTaskDrag','cascadeShift','findConflicts','criticalPath','fixConflicts','onBarKeydown','renderGantt','renderDependencies','autoShift','aria-live','prefers-reduced-motion','github.com/frappe/gantt']},
-  {id:'pivot-table-lab',events:['moveField','canDrop','computePivot','aggregateCell','filteredRows','orderedKeys','reorderInZone','summaryText','drop-hot','aria-live','prefers-reduced-motion','github.com/nicolaskruchten/pivottable']}
+  {id:'pivot-table-lab',events:['moveField','canDrop','computePivot','aggregateCell','filteredRows','orderedKeys','reorderInZone','summaryText','drop-hot','aria-live','prefers-reduced-motion','github.com/nicolaskruchten/pivottable']},
+  {id:'flow-graph-lab',events:['validateConnection','connectNodes','findSnapTarget','reaches','topoOrder','deleteSelected','pushHistory','undo','redo','screenToWorld','fitView','zoomAt','aria-live','prefers-reduced-motion','github.com/xyflow/xyflow']}
 ];
 
 for(const item of curated){
