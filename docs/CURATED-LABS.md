@@ -982,6 +982,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与路径搜索代码为独立实现。
 - 链式内嵌第 102 轮（2026-12-07，主题：连连看实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 109. [在线双向一笔画 · 双端接力、边不重复与关卡进度](../demos/curated/two-way-stroke-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/two-way-stroke-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；关卡图为本地预置的虚构演示，状态只在页面内存，不联网、不保存成绩。双头状态机、提示求解与死路判定为自写，取舍写在同目录 `DESIGN.md`。一笔画为经典图论玩法机制，关卡图、配色与文案自写，不使用商业游戏素材。
+- 当前能力：五关预置图（4/5/8/9/12 条边，每关连通且恰好 2 个奇点），双笔头固定从两个奇点出发（`startNodes`），`moveHeadTo`/`canMoveTo` 为活动头单入口走子（同一节点/无边跳点/边已走/已暂停/已通关五种情形拦截播报），`switchHead` 切换活动头（按钮/Tab/点选另一笔头，点选不耗边），已走边按笔头分色、步数按 `headMoves` 分头统计；通关只看走完全部边——双头从两奇点出发时走完必然汇合（奇偶性推论，端点互换情形不成立）；`headStuck`/`isStuck` 区分单头无路与双头死路，单头无路时反馈提示切换；`hintMove` 先用 `remainingReachable` 检查剩余边与双头连通性，再用 `eulerTrailBetween`（Hierholzer）求双头间欧拉 trail，甲取首边、乙取末边给出下一步，断开时建议撤销；`undoMove` 整步撤销并切回该步笔头，计时开局推进、暂停冻结，节点原生按钮、画布方向键走子、U 撤销、H 提示，aria-live 节流播报、响应式、prefers-reduced-motion。与 one-stroke-lab 的区别是双当前节点接力状态机（对方为单起点单笔、玩家自选起点、提示为单头欧拉 trail），与 flow-graph-lab 的区别是图固定且只能沿未走边行走（对方为连线编辑器），与 whiteboard-freehand-lab 的区别是有边不重复约束与胜负判定（对方为自由手绘）。
+- 优先精调：关卡图结构与边数递进、双头起点口径、活动头切换方式、提示求解方式、单头与双头死路判定口径。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与欧拉路径求解代码为独立实现。
+- 链式内嵌第 103 轮（2026-12-07，主题：一笔画双向变体实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
