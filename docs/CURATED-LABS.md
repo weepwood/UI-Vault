@@ -820,6 +820,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 84 轮（2026-12-07，主题：单词背诵实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 91. [在线数独 · 棋盘填数、冲突提示与候选笔记](../demos/curated/sudoku-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/sudoku-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；关卡为虚构演示题目，答案只在页面内存，不联网、不保存成绩。冲突判定、笔记与计时状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：六个关卡按入门/进阶/挑战筛选（`filterPuzzles`/`givenCount`），9×9 棋盘点击/键盘选格填数，`conflictCells` 行列宫重复实时高亮并计数，与答案不符另计错误；候选笔记模式（`toggleNotesMode`）小字标注，正式填数清理同伴候选（`clearPeerNotes`）；`useHint` 揭示并锁定一格，`undoMove` 撤销整步，`eraseCell`/`restartPuzzle` 擦除与重开；计时开始/暂停/手动推进（`tickTimer`/`advanceTimer`/`toggleTimer`，减少动效时静态计数），`filledCount`/`isComplete`/`remainingCounts` 进度与剩余个数同源派生；棋盘方向键漫游、数字键填数、N 笔记、H 提示、U 撤销，aria-live 播报、响应式、prefers-reduced-motion。与座位图选座锁定、权限矩阵网格、五连判定的区别是数独约束冲突与候选笔记状态机。
+- 优先精调：关卡构成与难度分级口径、冲突与错误双口径判定、候选笔记标注与同伴清理规则、提示揭示与锁定规则、计时推进方式与完成判定。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 85 轮（2026-12-07，主题：数独填数实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
