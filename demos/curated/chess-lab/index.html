@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线国际象棋 · 残局挑战、走子校验与棋谱复盘</title>
+<style>
+/* TUNING
+主题：胡桃木棋盘 + 白黑棋子字形；选中用双环、合法落点用圆点、吃子落点用外圈、
+将军用朱红脉冲（reduced-motion 关闭），不只靠颜色区分。残局虚构，
+对手（黑方）为本地脚本模拟并明确标注，不联网对弈。
+布局阈值：>1040px 左侧棋盘 + 右侧关卡/棋谱栏；<1040px 单列，棋盘保持 1:1。
+可调交互：残局关卡在 PUZZLES，子力价值在 PIECE_VALUES，
+对手强度抖动在 LEVELS，形势估算口径在 evaluateBoard。
+*/
+:root{--bg:#efe9dd;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#6b4f2a;--accent-dark:#4e3818;--accent-soft:#f3e5cb;--light-sq:#f0d9b5;--dark-sq:#b58863;--red:#b03a2e;--red-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.puzzles{display:grid;gap:8px;margin-top:10px}
+.puzzle{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;text-align:left;width:100%}
+.puzzle[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.puzzle b{font-size:14px}
+.puzzle span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;color:var(--muted);margin-left:6px;vertical-align:1px}
+.board-wrap{max-width:560px;margin:0 auto}
+.coords{display:grid;grid-template-columns:repeat(8,1fr);text-align:center;color:var(--muted);font-size:12px;margin:0 0 4px 22px}
+.board-flex{display:flex}
+.row-nums{display:flex;flex-direction:column;width:22px}
+.row-nums span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+.board{flex:1;display:grid;grid-template-columns:repeat(8,1fr);border:2px solid var(--accent-dark);border-radius:8px;overflow:hidden}
+.cell{position:relative;aspect-ratio:1;border:0;cursor:pointer;padding:0;font:inherit;display:flex;align-items:center;justify-content:center}
+.cell.light{background:var(--light-sq)}
+.cell.dark{background:var(--dark-sq)}
+.cell .piece{font-size:clamp(26px,6vw,44px);line-height:1;z-index:2;pointer-events:none}
+.cell.white .piece{color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.cell.black .piece{color:#1a1a1a;text-shadow:0 1px 1px rgba(255,255,255,.5)}
+.cell.selected{box-shadow:inset 0 0 0 4px var(--accent-dark)}
+.cell.last{box-shadow:inset 0 0 0 4px rgba(192,57,43,.65)}
+.cell.selected.last{box-shadow:inset 0 0 0 4px var(--accent-dark),inset 0 0 0 8px rgba(192,57,43,.65)}
+.cell.target .dot{position:absolute;left:50%;top:50%;width:30%;height:30%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(29,122,95,.8);z-index:3;pointer-events:none}
+.cell.capture .dot{width:94%;height:94%;background:transparent;border:4px solid rgba(29,122,95,.95)}
+.cell.in-check{background:var(--red-soft)}
+.cell.in-check .piece{animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.18)}}
+.cell:focus-visible{outline:3px solid var(--accent-dark);outline-offset:-3px;z-index:4}
+.cell:disabled{cursor:default}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.player{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px}
+.player.turn{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.player b{display:block;font-size:14px}
+.player span{color:var(--muted);font-size:12px;display:block}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.puzzle:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.promo{border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px}
+.promo .row{margin-top:6px}
+.meter{height:14px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0;display:flex}
+.meter i{display:block;height:100%}
+.meter .white-bar{background:#f7f2e4}
+.meter .black-bar{background:#3a3a3a}
+.moves{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px}
+.moves ol{margin:0;padding-left:26px;font-size:13px}
+.moves li{padding:2px 4px;border-radius:6px;cursor:pointer}
+.moves li.now{background:var(--accent-soft);font-weight:700}
+.moves li:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.card.lose{border-color:var(--red);background:var(--red-soft)}
+.card.draw{border-color:var(--amber);background:var(--amber-soft)}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线国际象棋 · 残局挑战、走子校验与棋谱复盘</h1>
+<p class="lede">虚构演示：残局关卡你执白先行，对手（黑方）由本地脚本模拟应招并明确标注，不联网对弈、不保存棋谱。点击白子或用方向键漫游后按回车选子，合法落点会高亮；送王、被钉住、王车易位穿过被攻击格等非法走法会被拦截并说明原因。兵到底线可选择升变棋子。可悔棋、重开、认输、提和，终局后可步进复盘整盘棋谱。</p>
+<div class="layout">
+<section class="panel" aria-labelledby="board-title">
+<h2 id="board-title">棋盘（白方在下）</h2>
+<div class="board-wrap">
+<div class="coords" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+<div class="board-flex">
+<div class="row-nums" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+<div class="board" id="board" role="grid" aria-label="国际象棋棋盘，8 列乘 8 行，方向键漫游，回车选子或落子"></div>
+</div>
+</div>
+<p class="hint" id="board-hint"></p>
+<div id="promo"></div>
+<div class="row">
+<button class="act" id="undo" type="button">悔棋</button>
+<button class="act" id="restart" type="button">重开本关</button>
+<button class="act" id="hint-btn" type="button">看提示</button>
+<button class="act" id="draw" type="button">提和</button>
+<button class="act" id="resign" type="button">认输</button>
+</div>
+<div id="result"></div>
+</section>
+<div>
+<section class="panel" aria-labelledby="puzzle-title">
+<h2 id="puzzle-title">残局关卡</h2>
+<div class="chips" id="filters" role="group" aria-label="难度筛选"></div>
+<div class="puzzles" id="puzzles"></div>
+<p class="hint" id="puzzle-goal"></p>
+<h3>对手强度（脚本模拟）</h3>
+<div class="chips" id="levels" role="group" aria-label="对手强度"></div>
+</section>
+<section class="panel" aria-labelledby="status-title">
+<h2 id="status-title">对局状态</h2>
+<div class="players">
+<div class="player" id="player-white"><b>白方（你）</b><span id="white-note">执白先行</span></div>
+<div class="player" id="player-black"><b>黑方（脚本模拟）</b><span id="black-note">本地启发式应招</span></div>
+</div>
+<h3>形势估算（子力示意）</h3>
+<div class="meter" aria-hidden="true"><i class="white-bar" id="white-bar"></i><i class="black-bar" id="black-bar"></i></div>
+<p class="hint" id="eval-text"></p>
+<h3>棋谱复盘</h3>
+<div class="moves" id="moves"></div>
+<div class="row">
+<button class="act" id="review-prev" type="button">上一步</button>
+<button class="act" id="review-next" type="button">下一步</button>
+<button class="act" id="review-exit" type="button">回到对局</button>
+</div>
+<p class="hint" id="review-note"></p>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。残局为虚构局面，对手由本地脚本模拟，不联网对弈、不保存任何信息。</footer>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>
+'use strict';
+const FILES='abcdefgh';
+const GLYPHS={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const NAMES={K:'王',Q:'后',R:'车',B:'象',N:'马',P:'兵'};
+const PIECE_VALUES={P:100,N:320,B:330,R:500,Q:950,K:0};
+const LEVELS=[{id:'easy',name:'简单',jitter:220},{id:'normal',name:'普通',jitter:70},{id:'hard',name:'认真',jitter:0}];
+const PUZZLES=[
+ {id:'c1',name:'车兵残局',level:'入门',goal:'用车和兵逼退黑王，争取升变或将死。',fen:'8/5k2/4p3/4K3/8/8/4P3/4R3'},
+ {id:'c2',name:'后翼清场',level:'入门',goal:'白后对黑方三兵，注意黑王位置，别被逼和。',fen:'6k1/5ppp/8/8/8/8/5PPP/3Q2K1'},
+ {id:'c3',name:'双车对峙',level:'进阶',goal:'车兵残局先抢入侵点，黑车会反击你的底线兵。',fen:'r5k1/5ppp/8/8/8/8/5PPP/R5K1'},
+ {id:'c4',name:'轻子配合',level:'进阶',goal:'象马配合限制黑王，兵链推进时小心黑兵反击。',fen:'6k1/5p2/6p1/8/8/8/5PPP/2B1N1K1'},
+ {id:'c5',name:'双兵赛跑',level:'挑战',goal:'双方兵都临近升变：先升变未必先赢，算清将军次序。',fen:'8/P7/8/8/8/8/6p1/4K2k'},
+ {id:'c6',name:'后车大战',level:'挑战',goal:'白车对黑后，守住底线并寻找闷杀或逼和机会。',fen:'6k1/8/6q1/8/8/8/5PPP/3R2K1'}
+];
+const FILTERS=['全部','入门','进阶','挑战'];
+const state={filter:'全部',puzzleId:'c1',levelId:'normal',board:[],turn:'w',selected:null,targets:[],history:[],viewIndex:null,over:false,result:'',focus:52,moved:new Set(),ep:null,pendingPromo:null,log:[]};
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function colorOf(p){return p?(p===p.toUpperCase()?'w':'b'):null;}
+function typeOf(p){return p?p.toUpperCase():null;}
+function rc(i){return [Math.floor(i/8),i%8];}
+function idx(r,c){return r*8+c;}
+function inside(r,c){return r>=0&&r<8&&c>=0&&c<8;}
+function squareName(i){const [r,c]=rc(i);return FILES[c]+(8-r);}
+function buildBoard(fen){
+  const board=new Array(64).fill(null);let i=0;
+  for(const ch of fen){if(ch==='/')continue;if(/\d/.test(ch)){i+=Number(ch);}else{board[i++]=ch;}}
+  return board;
+}
+function kingIndex(board,color){return board.indexOf(color==='w'?'K':'k');}
+function isSquareAttacked(board,target,by){
+  const [tr,tc]=rc(target);
+  const pawnDir=by==='w'?1:-1; // attacker pawn sits one row behind its march
+  for(const dc of [-1,1]){const r=tr+pawnDir,c=tc+dc;if(inside(r,c)&&board[idx(r,c)]===(by==='w'?'P':'p'))return true;}
+  for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){
+    const r=tr+dr,c=tc+dc;if(inside(r,c)&&board[idx(r,c)]===(by==='w'?'N':'n'))return true;
+  }
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue;const r=tr+dr,c=tc+dc;
+    if(inside(r,c)&&board[idx(r,c)]===(by==='w'?'K':'k'))return true;
+  }
+  const rays=[[[[-1,0],[1,0],[0,-1],[0,1]],'RQ'],[[[-1,-1],[-1,1],[1,-1],[1,1]],'BQ']];
+  for(const [dirs,types] of rays){
+    for(const [dr,dc] of dirs){
+      let r=tr+dr,c=tc+dc;
+      while(inside(r,c)){
+        const p=board[idx(r,c)];
+        if(p){if(colorOf(p)===by&&types.includes(typeOf(p)))return true;break;}
+        r+=dr;c+=dc;
+      }
+    }
+  }
+  return false;
+}
+function inCheck(board,color){return isSquareAttacked(board,kingIndex(board,color),color==='w'?'b':'w');}
+function pseudoMoves(board,i,ep,moved){
+  const piece=board[i];if(!piece)return[];
+  const color=colorOf(piece),type=typeOf(piece),[r,c]=rc(i),moves=[];
+  const push=(to,extra)=>moves.push(Object.assign({from:i,to,piece,captured:board[to]||null},extra||{}));
+  const step=(dr,dc)=>{const nr=r+dr,nc=c+dc;if(!inside(nr,nc))return;const t=board[idx(nr,nc)];if(!t||colorOf(t)!==color)push(idx(nr,nc));};
+  const slide=dirs=>{for(const [dr,dc] of dirs){let nr=r+dr,nc=c+dc;while(inside(nr,nc)){const t=board[idx(nr,nc)];if(!t)push(idx(nr,nc));else{if(colorOf(t)!==color)push(idx(nr,nc));break;}nr+=dr;nc+=dc;}}};
+  if(type==='P'){
+    const dir=color==='w'?-1:1,startRow=color==='w'?6:1,lastRow=color==='w'?0:7;
+    const one=idx(r+dir,c);
+    if(inside(r+dir,c)&&!board[one]){
+      if(r+dir===lastRow){for(const pr of ['Q','R','B','N'])push(one,{promotion:pr});}
+      else push(one);
+      const two=idx(r+2*dir,c);
+      if(r===startRow&&!board[two])push(two,{double:true});
+    }
+    for(const dc of [-1,1]){
+      const nr=r+dir,nc=c+dc;if(!inside(nr,nc))continue;
+      const to=idx(nr,nc),t=board[to];
+      if(t&&colorOf(t)!==color){
+        if(nr===lastRow){for(const pr of ['Q','R','B','N'])push(to,{promotion:pr});}
+        else push(to);
+      }else if(ep===to){
+        push(to,{enPassant:true,captured:color==='w'?'p':'P'});
+      }
+    }
+  }else if(type==='N'){
+    for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])step(dr,dc);
+  }else if(type==='B'){slide([[-1,-1],[-1,1],[1,-1],[1,1]]);}
+  else if(type==='R'){slide([[-1,0],[1,0],[0,-1],[0,1]]);}
+  else if(type==='Q'){slide([[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]);}
+  else if(type==='K'){
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(dr||dc)step(dr,dc);}
+    const home=color==='w'?60:4;
+    if(i===home&&moved&&!moved.has(i)&&!inCheck(board,color)){
+      const enemy=color==='w'?'b':'w';
+      const tryCastle=(rookFrom,rookTo,kingTo,empty,path)=>{
+        if(board[rookFrom]!==(color==='w'?'R':'r')||moved.has(rookFrom))return;
+        if(empty.some(s=>board[s]))return;
+        if(path.some(s=>isSquareAttacked(board,s,enemy)))return;
+        push(kingTo,{castle:{rookFrom,rookTo}});
+      };
+      if(color==='w'){tryCastle(63,61,62,[61,62],[61,62]);tryCastle(56,59,58,[57,58,59],[58,59]);}
+      else{tryCastle(7,5,6,[5,6],[5,6]);tryCastle(0,3,2,[1,2,3],[2,3]);}
+    }
+  }
+  return moves;
+}
+function applyMove(board,move){
+  const next=board.slice();
+  next[move.from]=null;
+  if(move.enPassant){const [r,c]=rc(move.to);next[idx(r+(colorOf(move.piece)==='w'?1:-1),c)]=null;}
+  next[move.to]=move.promotion?(colorOf(move.piece)==='w'?move.promotion:move.promotion.toLowerCase()):move.piece;
+  if(move.castle){next[move.castle.rookTo]=next[move.castle.rookFrom];next[move.castle.rookFrom]=null;}
+  return next;
+}
+function legalMovesFor(board,i,ep,moved){
+  const piece=board[i];if(!piece)return[];
+  const color=colorOf(piece);
+  return pseudoMoves(board,i,ep,moved).filter(m=>{
+    if(typeOf(m.captured)==='K')return false;
+    return !inCheck(applyMove(board,m),color);
+  });
+}
+function allLegalMoves(board,color,ep,moved){
+  const out=[];
+  for(let i=0;i<64;i++)if(board[i]&&colorOf(board[i])===color)out.push(...legalMovesFor(board,i,ep,moved));
+  return out;
+}
+function moveReason(board,from,to,ep,moved){
+  const piece=board[from];
+  if(!piece)return'该格没有棋子。';
+  if(colorOf(piece)!=='w')return'这是黑子，你执白。';
+  const target=board[to];
+  if(target&&colorOf(target)==='w')return'落点有自己的棋子。';
+  const pseudo=pseudoMoves(board,from,ep,moved).filter(m=>m.to===to);
+  if(!pseudo.length){
+    const type=typeOf(piece);
+    if(type==='K'&&Math.abs(rc(to)[1]-rc(from)[1])===2)return'王车易位条件不满足：王或车已移动、路径有子，或王正被将军/要穿过被攻击的格子。';
+    if(type==='P')return'兵只能直进一格（首步可两格）、斜吃一格，吃过路兵仅限紧接对方兵走两格之后。';
+    return NAMES[type]+'不能这样走，或路径被棋子挡住。';
+  }
+  if(!legalMovesFor(board,from,ep,moved).some(m=>m.to===to)){
+    return inCheck(board,'w')?'你正被将军，这步不能解除将军。':'这步会让你的王暴露在攻击下（送王或被钉住）。';
+  }
+  return'';
+}
+function evaluateBoard(board){
+  let score=0;
+  for(let i=0;i<64;i++){
+    const p=board[i];if(!p)continue;
+    const [r,c]=rc(i);
+    const center=(3.5-Math.abs(3.5-r))+(3.5-Math.abs(3.5-c));
+    const v=PIECE_VALUES[typeOf(p)]+center*4;
+    score+=colorOf(p)==='w'?v:-v;
+  }
+  return score;
+}
+function moveLabel(board,move){
+  if(move.castle)return move.to>move.from?'O-O':'O-O-O';
+  const type=typeOf(move.piece);
+  let s=(type==='P'?'':type)+squareName(move.from)+(move.captured?'x':'-')+squareName(move.to);
+  if(move.promotion)s+='='+move.promotion;
+  if(move.enPassant)s+=' e.p.';
+  const next=applyMove(board,move);
+  const enemy=colorOf(move.piece)==='w'?'b':'w';
+  if(inCheck(next,enemy))s+=allLegalMoves(next,enemy,null,new Set()).length?'#':'+';
+  return s;
+}
+function chooseOpponentMove(board,ep,moved,levelId){
+  const moves=allLegalMoves(board,'b',ep,moved);
+  if(!moves.length)return null;
+  const jitter=(LEVELS.find(l=>l.id===levelId)||LEVELS[1]).jitter;
+  let best=null,bestScore=-Infinity;
+  moves.forEach((m,n)=>{
+    const next=applyMove(board,m);
+    let score=-evaluateBoard(next);
+    if(m.captured)score+=PIECE_VALUES[typeOf(m.captured)]*0.6;
+    if(inCheck(next,'w'))score+=allLegalMoves(next,'w',null,new Set()).length?60:100000;
+    if(m.promotion)score+=800;
+    score+=jitter?((m.from*31+m.to*17+n*13)%jitter):0;
+    if(score>bestScore){bestScore=score;best=m;}
+  });
+  return best;
+}
+function filterPuzzles(filter){return PUZZLES.filter(p=>filter==='全部'||p.level===filter);}
+function snapshot(label){
+  return {board:state.board.slice(),label,moved:new Set(state.moved),ep:state.ep,turn:state.turn};
+}
+function announce(msg){$('live').textContent=msg;}
+function addLog(msg){state.log.unshift(msg);state.log=state.log.slice(0,6);}
+function currentPuzzle(){return PUZZLES.find(p=>p.id===state.puzzleId);}
+function selectPuzzle(id){
+  const p=PUZZLES.find(x=>x.id===id);if(!p)return;
+  state.puzzleId=id;state.board=buildBoard(p.fen);state.turn='w';state.selected=null;state.targets=[];
+  state.history=[{board:state.board.slice(),label:'开局',moved:new Set(),ep:null,turn:'w'}];
+  state.viewIndex=null;state.over=false;state.result='';state.moved=new Set();state.ep=null;state.pendingPromo=null;state.focus=52;
+  addLog('进入关卡「'+p.name+'」，你执白先行。');
+  announce('关卡'+p.name+'，你执白先行。'+p.goal);
+  renderAll();
+}
+function setFilter(f){state.filter=f;renderPuzzles();}
+function setLevel(id){state.levelId=id;renderLevels();announce('对手强度：'+LEVELS.find(l=>l.id===id).name);}
+function finishCheck(){
+  const moves=allLegalMoves(state.board,state.turn,state.ep,state.moved);
+  if(moves.length)return false;
+  state.over=true;
+  if(inCheck(state.board,state.turn)){
+    state.result=state.turn==='b'?'将死！你获胜。':'你被将死，黑方获胜。';
+  }else{
+    state.result='逼和：轮到行棋的一方无合法走法但未被将军，和棋。';
+  }
+  addLog(state.result);announce(state.result);
+  return true;
+}
+function commitMove(move){
+  const label=moveLabel(state.board,move);
+  const color=colorOf(move.piece);
+  state.board=applyMove(state.board,move);
+  state.moved.add(move.from);
+  if(move.castle)state.moved.add(move.castle.rookFrom);
+  state.ep=move.double?(move.from+move.to)/2:null;
+  state.turn=color==='w'?'b':'w';
+  state.selected=null;state.targets=[];state.pendingPromo=null;
+  state.history.push(snapshot(label));
+  const check=inCheck(state.board,state.turn);
+  addLog((color==='w'?'白':'黑')+'：'+label+(check&&!state.over?'，将军！':''));
+  if(!finishCheck())announce((color==='w'?'你走了 ':'黑方走了 ')+label+(check?'，将军。':''));
+}
+function opponentMove(){
+  if(state.over||state.turn!=='b')return;
+  const move=chooseOpponentMove(state.board,state.ep,state.moved,state.levelId);
+  if(!move){finishCheck();renderAll();return;}
+  commitMove(move);
+  renderAll();
+}
+function playerMove(move){
+  commitMove(move);
+  renderAll();
+  if(!state.over&&state.turn==='b')setTimeout(opponentMove,350);
+}
+function selectCell(i){
+  if(state.viewIndex!==null){announce('复盘中不能走子，先回到对局。');return;}
+  if(state.over){announce('对局已结束，可重开或复盘。');return;}
+  if(state.turn!=='w'){announce('黑方思考中。');return;}
+  if(state.pendingPromo){announce('请先选择升变棋子。');return;}
+  state.focus=i;
+  if(state.selected!==null){
+    const options=legalMovesFor(state.board,state.selected,state.ep,state.moved).filter(m=>m.to===i);
+    if(options.length){
+      if(options[0].promotion){state.pendingPromo={from:state.selected,to:i,options};renderAll();announce('兵到底线，请选择升变棋子。');return;}
+      playerMove(options[0]);return;
+    }
+    if(i===state.selected){state.selected=null;state.targets=[];renderAll();return;}
+    if(state.board[i]&&colorOf(state.board[i])==='w'){/* reselect below */}
+    else{announce(moveReason(state.board,state.selected,i,state.ep,state.moved));renderBoard();return;}
+  }
+  if(state.board[i]&&colorOf(state.board[i])==='w'){
+    state.selected=i;
+    state.targets=legalMovesFor(state.board,i,state.ep,state.moved);
+    announce('已选'+squareName(i)+'的'+NAMES[typeOf(state.board[i])]+'，'+state.targets.length+' 个合法落点。');
+  }else if(state.board[i]){
+    announce('这是黑子，你执白。');
+  }else{
+    announce(squareName(i)+' 是空格，先选一枚白子。');
+  }
+  renderAll();
+}
+function choosePromotion(type){
+  if(!state.pendingPromo)return;
+  const move=state.pendingPromo.options.find(m=>m.promotion===type);
+  if(move)playerMove(move);
+}
+function cancelPromotion(){state.pendingPromo=null;announce('已取消升变选择。');renderAll();}
+function undoMove(){
+  if(state.history.length<=1||state.turn!=='w'&&!state.over){announce('当前没有可悔的回合。');return;}
+  const steps=state.over&&state.turn==='w'?1:Math.min(2,state.history.length-1);
+  for(let n=0;n<steps;n++)state.history.pop();
+  const snap=state.history[state.history.length-1];
+  state.board=snap.board.slice();state.moved=new Set(snap.moved);state.ep=snap.ep;state.turn=snap.turn;
+  state.over=false;state.result='';state.selected=null;state.targets=[];state.viewIndex=null;state.pendingPromo=null;
+  addLog('悔棋，回到第 '+Math.ceil((state.history.length-1)/2)+' 回合。');
+  announce('已悔棋，轮到你走。');
+  renderAll();
+}
+function restartGame(){selectPuzzle(state.puzzleId);}
+function resignGame(){
+  if(state.over)return;
+  state.over=true;state.result='你认输，黑方获胜。';
+  addLog(state.result);announce(state.result);renderAll();
+}
+function offerDraw(){
+  if(state.over)return;
+  const score=evaluateBoard(state.board);
+  if(score>=-150){state.over=true;state.result='黑方接受提和，和棋。';}
+  else state.result='';
+  addLog(state.over?state.result:'黑方拒绝提和，形势对它有利。');
+  announce(state.over?state.result:'黑方拒绝提和。');
+  renderAll();
+}
+function showHint(){
+  if(state.over||state.turn!=='w'||state.viewIndex!==null){announce('当前无法提示。');return;}
+  const moves=allLegalMoves(state.board,'w',state.ep,state.moved);
+  let best=null,bestScore=-Infinity;
+  for(const m of moves){
+    const next=applyMove(state.board,m);
+    let score=evaluateBoard(next)+(m.captured?PIECE_VALUES[typeOf(m.captured)]*0.6:0);
+    if(inCheck(next,'b'))score+=allLegalMoves(next,'b',null,new Set()).length?60:100000;
+    if(score>bestScore){bestScore=score;best=m;}
+  }
+  if(best){state.focus=best.from;announce('提示：可考虑 '+moveLabel(state.board,best)+'（脚本启发式，仅供参考）。');addLog('提示：'+moveLabel(state.board,best));renderAll();}
+}
+function stepReview(delta){
+  const max=state.history.length-1;
+  const cur=state.viewIndex===null?max:state.viewIndex;
+  const next=Math.max(0,Math.min(max,cur+delta));
+  state.viewIndex=next===max?null:next;
+  announce(next===0?'复盘：开局局面。':'复盘：第 '+next+' 手 '+state.history[next].label);
+  renderAll();
+}
+function jumpToMove(n){
+  const max=state.history.length-1;
+  state.viewIndex=n>=max?null:n;
+  announce(n===0?'复盘：开局局面。':'复盘：第 '+n+' 手 '+state.history[n].label);
+  renderAll();
+}
+function exitReview(){state.viewIndex=null;announce('已回到对局局面。');renderAll();}
+function onBoardKeydown(e){
+  const [r,c]=rc(state.focus);let nr=r,nc=c;
+  if(e.key==='ArrowUp')nr=Math.max(0,r-1);
+  else if(e.key==='ArrowDown')nr=Math.min(7,r+1);
+  else if(e.key==='ArrowLeft')nc=Math.max(0,c-1);
+  else if(e.key==='ArrowRight')nc=Math.min(7,c+1);
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();selectCell(state.focus);return;}
+  else if(e.key==='Escape'){state.selected=null;state.targets=[];state.pendingPromo=null;renderAll();return;}
+  else return;
+  e.preventDefault();
+  state.focus=idx(nr,nc);
+  renderBoard();
+  const el=document.querySelector('[data-cell="'+state.focus+'"]');
+  if(el)el.focus();
+}
+function renderPuzzles(){
+  $('filters').innerHTML=FILTERS.map(f=>'<button type="button" class="chip" data-filter="'+f+'" aria-pressed="'+(state.filter===f)+'">'+f+'</button>').join('');
+  document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.filter)));
+  $('puzzles').innerHTML=filterPuzzles(state.filter).map(p=>
+    '<button type="button" class="puzzle" data-puzzle="'+p.id+'" aria-pressed="'+(state.puzzleId===p.id)+'"><b>'+escapeHtml(p.name)+'</b><span class="tag">'+p.level+'</span><span>'+escapeHtml(p.goal)+'</span></button>').join('')
+    ||'<p class="hint">该难度暂无关卡。</p>';
+  document.querySelectorAll('[data-puzzle]').forEach(b=>b.addEventListener('click',()=>selectPuzzle(b.dataset.puzzle)));
+  $('puzzle-goal').textContent='当前关卡目标：'+currentPuzzle().goal;
+}
+function renderLevels(){
+  $('levels').innerHTML=LEVELS.map(l=>'<button type="button" class="chip" data-level="'+l.id+'" aria-pressed="'+(state.levelId===l.id)+'">'+l.name+'</button>').join('');
+  document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>setLevel(b.dataset.level)));
+}
+function renderBoard(){
+  const view=state.viewIndex===null?state.history[state.history.length-1]:state.history[state.viewIndex];
+  const board=view.board;
+  const lastMove=state.viewIndex===null?state.history.length-1:state.viewIndex;
+  const targetSet=new Map(state.viewIndex===null?state.targets.map(m=>[m.to,m]):[]);
+  const checkColor=inCheck(board,'w')?'w':(inCheck(board,'b')?'b':null);
+  let html='';
+  for(let i=0;i<64;i++){
+    const [r,c]=rc(i),p=board[i];
+    const classes=['cell',(r+c)%2?'dark':'light'];
+    if(p)classes.push(colorOf(p)==='w'?'white':'black');
+    if(state.selected===i&&state.viewIndex===null)classes.push('selected');
+    if(targetSet.has(i)){classes.push('target');if(targetSet.get(i).captured)classes.push('capture');}
+    if(p&&typeOf(p)==='K'&&colorOf(p)===checkColor)classes.push('in-check');
+    const label=squareName(i)+(p?'，'+(colorOf(p)==='w'?'白':'黑')+NAMES[typeOf(p)]:'，空格')+(targetSet.has(i)?'，合法落点':'');
+    html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-cell="'+i+'" tabindex="'+(state.focus===i?'0':'-1')+'" aria-label="'+label+'">'
+      +(p?'<span class="piece" aria-hidden="true">'+GLYPHS[p]+'</span>':'')
+      +(targetSet.has(i)?'<span class="dot" aria-hidden="true"></span>':'')+'</button>';
+  }
+  $('board').innerHTML=html;
+  document.querySelectorAll('[data-cell]').forEach(el=>el.addEventListener('click',()=>selectCell(Number(el.dataset.cell))));
+  const hint=state.viewIndex!==null?'复盘中：第 '+state.viewIndex+' 手 '+view.label+'（禁止走子）'
+    :state.over?state.result
+    :state.pendingPromo?'兵到底线，请选择升变棋子。'
+    :state.turn==='w'?(inCheck(state.board,'w')?'你被将军，必须应将。':'轮到你走（执白）。')
+    :'黑方（脚本模拟）思考中…';
+  $('board-hint').textContent=hint;
+  $('promo').innerHTML=state.pendingPromo
+    ?'<div class="promo" role="group" aria-label="选择升变棋子">升变为：<div class="row">'
+      +['Q','R','B','N'].map(t=>'<button type="button" class="act" data-promo="'+t+'">'+GLYPHS[t]+' '+NAMES[t]+'</button>').join('')
+      +'<button type="button" class="act" id="promo-cancel">取消</button></div></div>':'';
+  document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>choosePromotion(b.dataset.promo)));
+  const cancel=$('promo-cancel');if(cancel)cancel.addEventListener('click',cancelPromotion);
+  $('result').innerHTML=state.over
+    ?'<div class="card'+(state.result.includes('黑方获胜')?' lose':state.result.includes('和')?' draw':'')+'" role="status">'+escapeHtml(state.result)+' 可步进复盘，或重开本关。</div>':'';
+}
+function renderStatus(){
+  $('player-white').classList.toggle('turn',!state.over&&state.turn==='w');
+  $('player-black').classList.toggle('turn',!state.over&&state.turn==='b');
+  $('white-note').textContent=state.over?'对局结束':(inCheck(state.board,'w')?'被将军！':'执白先行');
+  $('black-note').textContent=state.over?'对局结束':(inCheck(state.board,'b')?'被将军！':'本地启发式应招');
+  const score=evaluateBoard(state.board);
+  const pct=Math.max(5,Math.min(95,50+score/30));
+  $('white-bar').style.width=pct+'%';$('black-bar').style.width=(100-pct)+'%';
+  $('eval-text').textContent='子力估算 '+(score>0?'白方 +':score<0?'黑方 +':'均势 ')+(score?Math.abs(score):'')+'（仅子力与中心占位示意，不是引擎评估）。';
+  const cur=state.viewIndex===null?state.history.length-1:state.viewIndex;
+  $('moves').innerHTML=state.history.length>1
+    ?'<ol>'+state.history.slice(1).map((h,n)=>'<li tabindex="0" data-move="'+(n+1)+'" class="'+(cur===n+1?'now':'')+'">'+(n%2?'黑':'白')+' '+escapeHtml(h.label)+'</li>').join('')+'</ol>'
+    :'<p class="hint">尚未走子。</p>';
+  document.querySelectorAll('[data-move]').forEach(el=>{
+    el.addEventListener('click',()=>jumpToMove(Number(el.dataset.move)));
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jumpToMove(Number(el.dataset.move));}});
+  });
+  $('review-note').textContent=state.viewIndex===null?'当前为对局局面，共 '+(state.history.length-1)+' 手。':'复盘位置：第 '+state.viewIndex+' / '+(state.history.length-1)+' 手。';
+  $('log').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');
+  $('undo').disabled=state.history.length<=1;
+  $('resign').disabled=state.over;$('draw').disabled=state.over;$('hint-btn').disabled=state.over;
+}
+function renderAll(){renderPuzzles();renderLevels();renderBoard();renderStatus();}
+$('board').addEventListener('keydown',onBoardKeydown);
+$('undo').addEventListener('click',undoMove);
+$('restart').addEventListener('click',restartGame);
+$('hint-btn').addEventListener('click',showHint);
+$('draw').addEventListener('click',offerDraw);
+$('resign').addEventListener('click',resignGame);
+$('review-prev').addEventListener('click',()=>stepReview(-1));
+$('review-next').addEventListener('click',()=>stepReview(1));
+$('review-exit').addEventListener('click',exitReview);
+selectPuzzle('c1');
+</script>
+</body>
+</html>
