@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线分层视差 · 滚动进度、层深系数与位移钳制</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 主操作与进度（蓝）、--warn 已钳制提示（橙）、--line 分隔线、--hl 里程碑高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台高 400px（<640px 时 300px）；滚动轨道可视高 240px、内含 1500px 长轨道。
+   视差参数：MAX_SHIFT=110 为位移基准；五层深度系数 远景天空 0.12 / 远山 0.28 / 中景丘陵 0.50 / 近景树影 0.80 / 前景草叶 -0.45（负值反向）；每层 overscan（防露白余量）分别为 20/45/80/120/70px，层高 = 舞台高 + 2×overscan，位移 = (进度-0.5)×2×MAX_SHIFT×深度×倍率 后钳制到 ±overscan。
+   可调交互：层深倍率滑杆 0–2（步进 0.1，放大后近景/前景先触钳制）；驱动模式 滚动驱动 / 手动步进（减少动效默认手动）；手动滑杆与 ±10% 步进按钮驱动同一状态机；里程碑 25/50/75/100% 节流播报。
+   与 sticky-scrollytelling-lab 的区别：对方是粘性舞台 + 离散步进叙事，本实验是连续滚动进度同源派生多层位移；与 flip-grid-lab 的区别：对方是布局 FLIP 位移动画，本实验无布局变化、只有层位移。
+   数据边界：场景图形与文案为本地虚构占位（内嵌 SVG），状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,input[type="range"]:focus-visible,.scroller:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:52px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.layers{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.layers th,table.layers td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.layers td.off{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.clamped{background:#fef3e2;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.muted{color:var(--muted);font-size:13px}
+.pbar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin:4px 0 12px}
+.pbar .fill{display:block;height:100%;background:var(--accent);transform-origin:left center;transform:scaleX(0)}
+.stage{position:relative;height:400px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#dceefb}
+@media(max-width:640px){.stage{height:300px}}
+.layer{position:absolute;left:0;width:100%;will-change:transform;pointer-events:none}
+.layer svg{display:block;width:100%;height:100%}
+.scroller{height:240px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px;background:#fff}
+.scroller.off{overflow-y:hidden}
+.track{height:1500px;position:relative;background:repeating-linear-gradient(#fff 0 74px,#f0f0ee 74px 75px)}
+.track .mark{position:absolute;left:12px;font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:1px 10px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线分层视差 · 滚动进度、层深系数与位移钳制</h1>
+<p class="sub">虚构演示（动效实验）：滚动下方轨道得到 0–1 的滚动进度，舞台里五层虚构场景（天空、远山、丘陵、树影、前景草叶）按各自深度系数同源派生纵向位移——远层动得少、近层动得多、前景层反向。位移被钳制在每层的防露白余量内，放大「层深倍率」可以亲眼看到近景与前景先触钳制。减少动效偏好下不随滚动位移，改用手动滑杆步进驱动同一状态机。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>驱动模式</h2>
+<div class="row">
+<button class="act" type="button" id="mode-scroll" aria-pressed="true">滚动驱动</button>
+<button class="act" type="button" id="mode-manual" aria-pressed="false">手动步进</button>
+</div>
+<p class="muted" id="mode-note">滚动驱动：滚动右侧「滚动轨道」或聚焦轨道后按方向键，进度随滚动位置变化。</p>
+<h2 style="margin-top:18px">手动进度</h2>
+<div class="row">
+<input type="range" id="progress-slider" min="0" max="100" step="1" value="0" aria-label="手动进度（百分比）">
+<span class="rval" id="progress-val">0%</span>
+</div>
+<div class="row">
+<button class="act" type="button" id="step-start">回到起点</button>
+<button class="act" type="button" id="step-back">−10%</button>
+<button class="act" type="button" id="step-fwd">+10%</button>
+<button class="act" type="button" id="step-end">到终点</button>
+</div>
+<h2 style="margin-top:18px">层深倍率</h2>
+<div class="row">
+<input type="range" id="scale-slider" min="0" max="2" step="0.1" value="1" aria-label="层深倍率">
+<span class="rval" id="scale-val">×1.0</span>
+</div>
+<p class="muted">倍率放大的是原始位移；每层实际位移仍被钳制在 ±overscan（防露白余量）内，触界的层会在下表标「已钳制」。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="layers" id="layer-table" aria-label="各层位移读数"></table>
+<div class="feedback" id="feedback">正在初始化场景…</div>
+</section>
+<section class="card" aria-label="视差舞台与滚动轨道">
+<h2 id="stage-title">舞台 · 五层场景</h2>
+<div class="pbar" role="progressbar" aria-label="滚动进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbar"><span class="fill" id="pbar-fill"></span></div>
+<div class="stage" id="stage" aria-label="分层视差舞台（纯装饰场景，读数见左侧表格）"></div>
+<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="滚动轨道：滚动此处驱动视差进度">
+<div class="track" id="track"></div>
+</div>
+<p class="muted">键盘：滚动驱动模式下聚焦轨道后用方向键 / PageUp / PageDown 滚动；手动步进模式下用进度滑杆的方向键或上方步进按钮。舞台本身为装饰，全部数值读数在左侧表格中，屏幕阅读器可由里程碑播报得知进度节点。</p>
+</section>
+</div>
+<footer>动效方向参考 <a href="https://motion.dev/docs/react-use-scroll">Motion · useScroll</a> 的滚动关联动画方向（以 scrollYProgress 0–1 进度驱动进度条与视差、useTransform 做值映射），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖。场景图形与文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const MAX_SHIFT=110,DEFAULT_SCALE=1;
+const LAYERS=[
+{id:'sky',name:'远景 · 天空',depth:0.12,overscan:20},
+{id:'far',name:'远山',depth:0.28,overscan:45},
+{id:'mid',name:'中景 · 丘陵',depth:0.5,overscan:80},
+{id:'near',name:'近景 · 树影',depth:0.8,overscan:120},
+{id:'front',name:'前景 · 草叶（反向）',depth:-0.45,overscan:70}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function progressFromScroll(scrollTop,scrollHeight,clientHeight){const range=scrollHeight-clientHeight;if(range<=0)return 0;return clamp(scrollTop/range,0,1);}
+function scrollTopForProgress(progress,scrollHeight,clientHeight){const range=Math.max(0,scrollHeight-clientHeight);return Math.round(clamp(progress,0,1)*range);}
+function rawOffset(layer,progress,scale){return (progress-0.5)*2*MAX_SHIFT*layer.depth*scale;}
+function clampOffset(value,overscan){return clamp(value,-overscan,overscan);}
+function layerOffset(layer,progress,scale){return Math.round(clampOffset(rawOffset(layer,progress,scale),layer.overscan));}
+function layerOffsets(progress,scale){return LAYERS.map(function(l){const raw=rawOffset(l,progress,scale);return{id:l.id,offset:Math.round(clampOffset(raw,l.overscan)),clamped:Math.abs(raw)>l.overscan+0.001};});}
+function milestoneFor(progress){if(progress>=1)return 100;if(progress>=0.75)return 75;if(progress>=0.5)return 50;if(progress>=0.25)return 25;return 0;}
+function stepProgress(progress,delta){return clamp(Math.round((progress+delta)*1000)/1000,0,1);}
+const state={progress:0,depthScale:DEFAULT_SCALE,mode:'scroll',lastMilestone:0,feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function setProgress(p,source){p=clamp(Number(p)||0,0,1);state.progress=p;const m=milestoneFor(p);
+if(m!==state.lastMilestone){state.lastMilestone=m;if(m>0)setFeedback('进度到达 '+m+'% 里程碑：五层位移已按深度系数重新派生'+(sceneSummary().clampedCount?'，其中 '+sceneSummary().clampedCount+' 层触及钳制':'')+'。','ok',true);}
+hooks.render();return state.progress;}
+function setDepthScale(v){v=clamp(Number(v)||0,0,2);state.depthScale=Math.round(v*10)/10;const c=sceneSummary().clampedCount;setFeedback('层深倍率设为 ×'+state.depthScale.toFixed(1)+'：原始位移按倍率放大，实际位移仍钳制在各层防露白余量内'+(c?'，当前 '+c+' 层已钳制':'，当前没有层触及钳制')+'。','',true);hooks.render();return state.depthScale;}
+function setMode(mode){if(mode!=='scroll'&&mode!=='manual')return false;state.mode=mode;setFeedback(mode==='scroll'?'驱动模式=滚动驱动：滚动右侧轨道改变进度，层位移随滚动连续变化。':'驱动模式=手动步进：滚动轨道停用，用进度滑杆或步进按钮推进同一状态机。','',true);hooks.render();return true;}
+function sceneSummary(){const offs=layerOffsets(state.progress,state.depthScale);return{progress:Math.round(state.progress*100),scale:state.depthScale,offsets:offs,clampedCount:offs.filter(function(o){return o.clamped;}).length,milestone:state.lastMilestone};}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const scrollerEl=document.getElementById('scroller');
+const SCENES={
+sky:'<svg viewBox="0 0 800 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="460" fill="#bfe0f7"/><circle cx="620" cy="165" r="52" fill="#ffd76e"/><ellipse cx="180" cy="145" rx="90" ry="24" fill="#ffffff" opacity="0.85"/><ellipse cx="430" cy="105" rx="70" ry="19" fill="#ffffff" opacity="0.7"/><ellipse cx="300" cy="225" rx="110" ry="26" fill="#ffffff" opacity="0.55"/></svg>',
+far:'<svg viewBox="0 0 800 510" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><polygon points="0,390 140,230 300,390" fill="#8fb4d9"/><polygon points="200,400 400,195 620,400" fill="#7ba7d2"/><polygon points="480,400 660,240 800,400" fill="#8fb4d9"/><polygon points="400,195 438,245 362,245" fill="#eef6fd"/></svg>',
+mid:'<svg viewBox="0 0 800 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0,380 Q200,300 420,370 T800,350 V580 H0 Z" fill="#7cb069"/><path d="M0,440 Q260,370 520,430 T800,410 V580 H0 Z" fill="#679c54"/></svg>',
+near:'<svg viewBox="0 0 800 660" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0,470 Q240,400 480,460 T800,440 V660 H0 Z" fill="#3f704d"/><g fill="#2c5238"><rect x="118" y="390" width="10" height="85"/><circle cx="123" cy="362" r="42"/><rect x="648" y="375" width="12" height="100"/><circle cx="654" cy="342" r="50"/><rect x="420" y="415" width="8" height="65"/><circle cx="424" cy="395" r="32"/></g></svg>',
+front:'<svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#1e3a29" opacity="0.92"><path d="M0,560 V470 Q60,420 90,490 Q120,410 160,495 Q200,430 230,560 Z"/><path d="M560,560 Q600,420 640,495 Q680,400 720,490 Q760,430 800,480 V560 Z"/><path d="M240,560 Q270,490 300,545 Q330,495 360,560 Z"/></g></svg>'};
+const layerEls={};
+LAYERS.forEach(function(l){const d=document.createElement('div');d.className='layer';d.setAttribute('data-layer',l.id);d.style.top=(-l.overscan)+'px';d.style.height='calc(100% + '+(2*l.overscan)+'px)';d.innerHTML=SCENES[l.id];stageEl.appendChild(d);layerEls[l.id]=d;});
+document.getElementById('track').innerHTML=[0,25,50,75,100].map(function(m){return '<span class="mark" style="top:'+(m===100?'calc(100% - 34px)':'calc('+(m*0.96)+'% + 8px)')+'">进度 '+m+'%</span>';}).join('');
+let lastAnnounce=0,syncing=false;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderStage(){const offs=layerOffsets(state.progress,state.depthScale);offs.forEach(function(o){layerEls[o.id].style.transform='translateY('+o.offset+'px)';});
+const pct=Math.round(state.progress*100);const bar=document.getElementById('pbar');bar.setAttribute('aria-valuenow',String(pct));document.getElementById('pbar-fill').style.transform='scaleX('+state.progress+')';
+document.getElementById('stage-title').textContent='舞台 · 五层场景（进度 '+pct+'%）';
+if(state.mode==='manual'){syncing=true;scrollerEl.scrollTop=scrollTopForProgress(state.progress,scrollerEl.scrollHeight,scrollerEl.clientHeight);syncing=false;}}
+function renderReadout(){const s=sceneSummary();
+document.getElementById('stats').innerHTML='<div><b>'+s.progress+'%</b><span>滚动进度</span></div><div><b>×'+s.scale.toFixed(1)+'</b><span>层深倍率</span></div><div><b>'+s.clampedCount+' 层</b><span>已触钳制</span></div><div><b>'+s.milestone+'%</b><span>已达里程碑</span></div>';
+document.getElementById('layer-table').innerHTML='<tr><th>层</th><th>深度系数</th><th style="text-align:right">位移</th><th>状态</th></tr>'+LAYERS.map(function(l,i){const o=s.offsets[i];return '<tr><td>'+l.name+'</td><td>'+l.depth.toFixed(2)+'</td><td class="off">'+(o.offset>0?'+':'')+o.offset+'px</td><td><span class="tag'+(o.clamped?' clamped':'')+'">'+(o.clamped?'已钳制 ±'+l.overscan+'px':'余量 ±'+l.overscan+'px')+'</span></td></tr>';}).join('');
+document.getElementById('progress-slider').value=String(Math.round(state.progress*100));
+document.getElementById('progress-val').textContent=Math.round(state.progress*100)+'%';
+document.getElementById('scale-slider').value=String(state.depthScale);
+document.getElementById('scale-val').textContent='×'+state.depthScale.toFixed(1);
+document.getElementById('mode-scroll').setAttribute('aria-pressed',state.mode==='scroll'?'true':'false');
+document.getElementById('mode-manual').setAttribute('aria-pressed',state.mode==='manual'?'true':'false');
+scrollerEl.classList.toggle('off',state.mode==='manual');
+scrollerEl.setAttribute('tabindex',state.mode==='manual'?'-1':'0');
+document.getElementById('mode-note').textContent=state.mode==='scroll'?'滚动驱动：滚动右侧「滚动轨道」或聚焦轨道后按方向键，进度随滚动位置变化。':'手动步进：轨道已停用，用左侧进度滑杆（方向键可微调）或步进按钮推进；舞台位移由同一个人进度值派生。';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+function renderAll(){renderStage();renderReadout();}
+hooks.render=renderAll;
+function onScrollerScroll(){if(syncing||state.mode!=='scroll')return;setProgress(progressFromScroll(scrollerEl.scrollTop,scrollerEl.scrollHeight,scrollerEl.clientHeight),'scroll');}
+function onSliderInput(){const p=Number(document.getElementById('progress-slider').value)/100;setProgress(p,'manual');if(state.mode==='scroll'){syncing=true;scrollerEl.scrollTop=scrollTopForProgress(p,scrollerEl.scrollHeight,scrollerEl.clientHeight);syncing=false;}}
+scrollerEl.addEventListener('scroll',onScrollerScroll,{passive:true});
+document.getElementById('progress-slider').addEventListener('input',onSliderInput);
+document.getElementById('scale-slider').addEventListener('input',function(){setDepthScale(Number(this.value));});
+document.getElementById('mode-scroll').addEventListener('click',function(){setMode('scroll');});
+document.getElementById('mode-manual').addEventListener('click',function(){setMode('manual');});
+function stepTo(p,label){if(state.mode!=='manual')setMode('manual');setProgress(p,'manual');setFeedback(label+'：进度 '+Math.round(state.progress*100)+'%，五层位移已重新派生。','ok',true);hooks.render();}
+document.getElementById('step-start').addEventListener('click',function(){stepTo(0,'回到起点');});
+document.getElementById('step-end').addEventListener('click',function(){stepTo(1,'到达终点');});
+document.getElementById('step-back').addEventListener('click',function(){stepTo(stepProgress(state.progress,-0.1),'后退一步');});
+document.getElementById('step-fwd').addEventListener('click',function(){stepTo(stepProgress(state.progress,0.1),'前进一步');});
+if(reducedMotion){state.mode='manual';setFeedback('检测到减少动效偏好：已默认手动步进模式，滚动轨道不驱动位移；用进度滑杆或步进按钮推进，五层位移仍由同一进度值派生。','',false);}
+else{setFeedback('滚动右侧轨道试试：进度从 0 到 100%，远层位移小、近层位移大、前景层反向；把层深倍率逐步放大，可以看到近景、前景、中景先后触及钳制，×2.0 时五层全部触界。','',false);}
+renderAll();
+</script>
+</body>
+</html>

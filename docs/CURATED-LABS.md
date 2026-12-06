@@ -1009,6 +1009,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考布局与交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；分配算法与状态机代码为独立实现。
 - 链式内嵌第 105 轮（2026-12-07，主题：瀑布流布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 112. [在线分层视差 · 滚动进度、层深系数与位移钳制](../demos/curated/parallax-lab/index.html)
+
+- 来源：[Motion · useScroll](https://motion.dev/docs/react-use-scroll) 文档的滚动关联动画方向（`useScroll` 用于创建进度指示器与视差等滚动关联动画，`scrollYProgress` 为 0–1 进度、可直接驱动进度条 `scaleX` 或经 `useTransform` 映射样式值，`container` 选项可跟踪指定可滚动元素）；实施前实际打开官方 useScroll 文档页核实，上游 motiondivision/motion 为 MIT，复用已注册参考项目 `ref-motiondivision-motion`。
+- 文件：`demos/curated/parallax-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景图形为内嵌 SVG 的本地虚构占位，状态只在页面内存，不联网、不保存数据。滚动进度派生、层位移与钳制状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类，是链式内嵌第一篇滚动进度驱动的 curated 实验（此前动效实验均为指针驱动）。
+- 当前能力：五层虚构场景（远景天空 0.12 / 远山 0.28 / 中景丘陵 0.50 / 近景树影 0.80 / 前景草叶 −0.45 反向）共用一个进度值：`progressFromScroll` 由滚动轨道位置同源派生 0–1 进度，`rawOffset` 按 (进度−0.5)×2×110×深度×倍率算原始位移，`clampOffset` 钳制到各层防露白余量 ±overscan（20/45/80/120/70px，层高 = 舞台高 + 2×余量）；层深倍率滑杆 0–2 可调，触界先后为近景 ×1.36、前景 ×1.41、中景 ×1.45、远山 ×1.46、天空 ×1.52，读数表逐层标示位移与「已钳制」；滚动驱动与手动步进双模式共用同一状态机（`scrollTopForProgress` 逆运算同步轨道位置），手动滑杆与 ±10% 步进按钮在两种模式下都可用；里程碑 25/50/75/100% 经 aria-live 节流播报，进度条以 scaleX 同步；`prefers-reduced-motion` 时默认手动步进、关停 transition，轨道可聚焦且方向键可达。与 sticky-scrollytelling-lab 的区别是连续进度派生多层位移而非粘性离散步进叙事，与 flip-grid-lab 的区别是无布局变化只有层位移，与 spring-cursor-lab/inertia-throw-lab 的区别是输入源为滚动而非指针。
+- 优先精调：五层深度系数与前景反向系数、MAX_SHIFT 位移基准、各层 overscan 余量、倍率上限与触界顺序、里程碑档位与步进步长。
+- 授权边界：仅参考交互方向，**没有复制 Motion 源码**，未引入其依赖；进度派生与位移钳制代码为独立实现。
+- 链式内嵌第 106 轮（2026-12-07，主题：分层视差实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
