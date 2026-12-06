@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>导入字段映射实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --ok / --warn / --bad
+   与圆角 --radius 可调；错误色只用于校验失败，警告色只用于宽松模式下
+   可导入的软错误，避免与品牌色混淆。
+   布局阈值：920px 以下映射表与预览上下堆叠，表格横向滚动且首列粘性。
+   交互参数：JS 顶部 PARAMS（autoMapThreshold 自动映射置信阈值、
+   previewRowsDefault 预览行数、importStepMs 模拟导入每行间隔）。
+   状态模型只有一份 mapping（源列下标 -> 目标字段 id 或空）；冲突、必填
+   缺失、逐行校验全部由它派生，改下拉即全量重算，不维护第二份状态。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--ok:#0e7c3e;--ok-soft:#e2f2e7;--warn:#9a6200;
+--warn-soft:#fdf0d3;--bad:#b3261e;--bad-soft:#fbe7e5;--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{margin-bottom:14px}h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.card h2{font-size:13px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 12px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.switch{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;background:var(--panel)}
+.chip.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.chip.warn{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+.chip.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{background:var(--panel);font-size:12px;color:var(--muted);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+.src-name{font-weight:600;white-space:nowrap}
+.samples{color:var(--muted);font-size:12px;line-height:1.6;min-width:150px}
+.type-tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:11px;color:var(--muted);white-space:nowrap}
+select{max-width:190px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.conf{font-size:12px;color:var(--muted);white-space:nowrap}
+.status{font-size:12px;font-weight:600;white-space:nowrap}
+.status.ok{color:var(--ok)}.status.warn{color:var(--warn)}.status.bad{color:var(--bad)}.status.idle{color:var(--muted)}
+tr.row-conflict td{background:var(--bad-soft)}
+tr.row-unmapped td{background:var(--panel)}
+.preview td{white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.preview td.cell-error{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.preview td.cell-warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.preview td.cell-empty{color:var(--muted)}
+.preview tr.row-error td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.preview tr.flash td{background:var(--accent-soft)}
+.req{color:var(--bad);font-weight:700}
+.progress{height:10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .18s linear}
+.result{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);line-height:1.7}
+.result[hidden]{display:none}
+pre.failed{white-space:pre-wrap;word-break:break-all;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;max-height:220px;overflow:auto}
+footer{color:var(--muted);font-size:12px;line-height:1.7}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:920px){.preview td{max-width:150px}select{max-width:150px}}
+@media (prefers-reduced-motion:reduce){.progress i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>导入字段映射 · 列对齐、类型校验与错误行预览</h1>
+<p class="sub">虚构的员工名单 CSV 共 14 行、8 列。先把源列对齐到目标字段，必填未映射或重复映射会拦截导入；逐行类型校验实时标错，可只看错误行，确认后再模拟导入。数据为虚构演示，不会真正导入或保存。</p>
+</header>
+
+<section class="card" aria-labelledby="map-title">
+<h2 id="map-title">① 字段映射</h2>
+<p class="note">打开页面已按列名相似度自动预映射并给出置信度；改任意下拉，冲突、必填与校验结果立即重算。把两列映射到同一字段、或把必填字段改成「不导入」，可以看到拦截。</p>
+<div class="toolbar">
+<button class="btn" id="auto-btn" type="button">重新自动映射</button>
+<button class="btn" id="clear-btn" type="button">清空映射</button>
+<label class="switch"><input type="checkbox" id="strict-toggle" checked> 严格校验（软错误也算失败行）</label>
+</div>
+<div class="summary" id="summary" aria-label="映射汇总"></div>
+<div class="table-scroll">
+<table aria-label="源列到目标字段的映射">
+<thead><tr><th scope="col">源列（CSV 表头）</th><th scope="col">样例值</th><th scope="col">推断类型</th><th scope="col">目标字段</th><th scope="col">置信度</th><th scope="col">状态</th></tr></thead>
+<tbody id="mapping-body"></tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="preview-title">
+<h2 id="preview-title">② 导入预览与逐行校验</h2>
+<p class="note">预览按当前映射呈现目标字段；红色单元格是硬错误（必填为空、邮箱/日期/数字格式、工号重复），黄色是软错误（部门不在枚举内）。严格校验时软错误行也不导入，宽松时按原文导入并计数警告。</p>
+<div class="toolbar">
+<label class="switch"><input type="checkbox" id="errors-only"> 只看错误行</label>
+<label class="switch">预览行数
+<select id="preview-count" aria-label="预览行数">
+<option value="5">前 5 行</option>
+<option value="10" selected>前 10 行</option>
+<option value="14">全部 14 行</option>
+</select></label>
+<button class="btn" id="prev-error" type="button">上一处错误行</button>
+<button class="btn" id="next-error" type="button">下一处错误行</button>
+</div>
+<div class="table-scroll">
+<table class="preview" aria-label="按映射呈现的导入预览">
+<thead id="preview-head"></thead>
+<tbody id="preview-body"></tbody>
+</table>
+</div>
+<p class="note" id="preview-note" style="margin-top:10px"></p>
+</section>
+
+<section class="card" aria-labelledby="import-title">
+<h2 id="import-title">③ 模拟导入</h2>
+<p class="note" id="import-note"></p>
+<div class="toolbar">
+<button class="btn primary" id="import-btn" type="button">开始模拟导入</button>
+<button class="btn" id="reset-btn" type="button">重置演示</button>
+</div>
+<div class="progress" role="progressbar" aria-label="模拟导入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><i id="progress-bar"></i></div>
+<div class="result" id="result" hidden></div>
+</section>
+
+<footer>
+<p>交互方向参考 <a href="https://github.com/beamworks/react-csv-importer">beamworks/react-csv-importer</a>（MIT 许可证，仓库已归档）的列映射与原始数据预览流程；本页为独立重实现，未复制其源码、未引入依赖，自动匹配、校验与导入模拟均为自写。员工数据为虚构演示数据。</p>
+</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+
+<script>
+'use strict';
+const PARAMS={autoMapThreshold:0.45,previewRowsDefault:10,importStepMs:90};
+
+const TARGET_FIELDS=[
+ {id:'name',label:'姓名',type:'text',required:true,aliases:['姓名','名字','name','员工姓名']},
+ {id:'email',label:'邮箱',type:'email',required:true,aliases:['邮箱','邮箱地址','email','电子邮箱','mail']},
+ {id:'dept',label:'部门',type:'enum',required:false,options:['产品','研发','设计','运营'],aliases:['部门','dept','department','所属部门']},
+ {id:'hireDate',label:'入职日期',type:'date',required:true,aliases:['入职日期','入职时间','hiredate','startdate','到岗日期']},
+ {id:'empNo',label:'工号',type:'text',required:true,unique:true,aliases:['工号','员工编号','empno','employeeid','编号']},
+ {id:'salary',label:'月薪',type:'number',required:false,aliases:['月薪','薪资','工资','salary','月薪（元）']},
+ {id:'note',label:'备注',type:'text',required:false,aliases:['备注','说明','note','remark']}
+];
+
+const SOURCE_COLUMNS=[
+ {header:'姓名',inferred:'文本'},
+ {header:'邮箱地址',inferred:'邮箱'},
+ {header:'部门',inferred:'枚举'},
+ {header:'入职日期',inferred:'日期'},
+ {header:'工号',inferred:'文本'},
+ {header:'月薪（元）',inferred:'数字'},
+ {header:'备注',inferred:'文本'},
+ {header:'旧系统ID',inferred:'文本'}
+];
+
+/* 虚构 14 行，列顺序与 SOURCE_COLUMNS 一致；刻意埋了格式错误、重复工号与枚举外部门。 */
+const ROWS=[
+ ['林小满','lin.xiaoman@example.com','产品','2024-03-04','E1001','18500','产品经理','OLD-881'],
+ ['周亦舟','zhou.yizhou@example.com','研发','2023-07-17','E1002','24000','','OLD-882'],
+ ['陈默','chen.mo@','研发','2024-11-01','E1003','22500','邮箱少了域名','OLD-883'],
+ ['苏青禾','su.qinghe@example.com','设计','2025-02-10','E1004','19800','','OLD-884'],
+ ['','wu.tong@example.com','运营','2024-06-24','E1005','15200','姓名为空','OLD-885'],
+ ['吴桐','wu.tong2@example.com','运营','2024-06-24','E1005','15200','工号与上一行重复','OLD-886'],
+ ['郑好','zheng.hao@example.com','市场部','2022-09-05','E1006','21000','部门不在枚举内','OLD-887'],
+ ['何佳','he.jia@example.com','研发','2026-13-40','E1007','26000','日期不存在','OLD-888'],
+ ['罗一舟','luo.yizhou@example.com','产品','2023-04-11','E1008','面议','月薪不是数字','OLD-889'],
+ ['唐果','tang.guo@example.com','设计','2024-08-19','E1009','17600','','OLD-890'],
+ ['许诺','xu.nuo@example.com','研发','2021-12-01','E1010','28500','资深工程师','OLD-891'],
+ ['沈遥','shen.yao@example.com','运营','2025-05-06','E1011','14900','','OLD-892'],
+ ['顾南','gu.nan@example.com','产品','2024-01-15','E1012','20100','','OLD-893'],
+ ['陆则明','lu.zeming@example.com','研发','2023-10-09','E1013','23800','','OLD-894']
+];
+
+/* mapping: 源列下标 -> 目标字段 id（'' 表示不导入）。confidence: 自动映射置信度，手动改后清零。 */
+let mapping=SOURCE_COLUMNS.map(()=>'');
+let confidence=SOURCE_COLUMNS.map(()=>0);
+let strictMode=true;
+let errorsOnly=false;
+let previewCount=PARAMS.previewRowsDefault;
+let errorCursor=-1;
+let importing=false;
+let importTimer=null;
+
+const $=id=>document.getElementById(id);
+const live=$('live');
+function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function fieldById(id){return TARGET_FIELDS.find(f=>f.id===id)||null;}
+function normalize(s){return String(s).toLowerCase().replace(/[\s（）()_\-]/g,'');}
+
+/* 列名与字段别名的相似度：完全相等 1，包含关系按长度比，其余用二元组 Dice 系数。 */
+function similarityScore(header,field){
+ const h=normalize(header);
+ let best=0;
+ for(const alias of field.aliases){
+  const a=normalize(alias);
+  if(h===a)return 1;
+  if(h.includes(a)||a.includes(h))best=Math.max(best,Math.min(h.length,a.length)/Math.max(h.length,a.length));
+  const grams=s=>{const g=new Set();for(let i=0;i<s.length-1;i++)g.add(s.slice(i,i+2));return g;};
+  const gh=grams(h),ga=grams(a);
+  if(gh.size&&ga.size){
+   let hit=0;gh.forEach(g=>{if(ga.has(g))hit++;});
+   best=Math.max(best,2*hit/(gh.size+ga.size));
+  }
+ }
+ return best;
+}
+
+/* 贪心自动映射：所有（源列，字段）候选按置信度降序占用，低于阈值不映射。 */
+function autoMapColumns(){
+ const candidates=[];
+ SOURCE_COLUMNS.forEach((col,i)=>{
+  TARGET_FIELDS.forEach(f=>{
+   const score=similarityScore(col.header,f);
+   if(score>=PARAMS.autoMapThreshold)candidates.push({col:i,field:f.id,score});
+  });
+ });
+ candidates.sort((a,b)=>b.score-a.score);
+ mapping=SOURCE_COLUMNS.map(()=>'');
+ confidence=SOURCE_COLUMNS.map(()=>0);
+ const usedFields=new Set();
+ for(const c of candidates){
+  if(mapping[c.col]||usedFields.has(c.field))continue;
+  mapping[c.col]=c.field;
+  confidence[c.col]=c.score;
+  usedFields.add(c.field);
+ }
+}
+
+function mappingConflicts(){
+ const byField=new Map();
+ mapping.forEach((fieldId,i)=>{
+  if(!fieldId)return;
+  if(!byField.has(fieldId))byField.set(fieldId,[]);
+  byField.get(fieldId).push(i);
+ });
+ const conflicts=new Map();
+ byField.forEach((cols,fieldId)=>{if(cols.length>1)cols.forEach(i=>conflicts.set(i,fieldId));});
+ return conflicts;
+}
+
+function missingRequired(){
+ const mapped=new Set(mapping.filter(Boolean));
+ return TARGET_FIELDS.filter(f=>f.required&&!mapped.has(f.id));
+}
+
+function validateCell(field,value,rowIndex,seenUnique){
+ const v=String(value??'').trim();
+ if(field.required&&!v)return{level:'error',reason:'必填为空'};
+ if(!v)return null;
+ if(field.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return{level:'error',reason:'邮箱格式不正确'};
+ if(field.type==='number'&&!/^-?\d+(\.\d+)?$/.test(v))return{level:'error',reason:'不是数字'};
+ if(field.type==='date'){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if(!m)return{level:'error',reason:'日期格式应为 YYYY-MM-DD'};
+  const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3])
+   return{level:'error',reason:'日期不存在'};
+ }
+ if(field.type==='enum'&&!field.options.includes(v))
+  return{level:'warn',reason:'不在可选值（'+field.options.join('/')+'）内'};
+ if(field.unique){
+  if(seenUnique.has(v))return{level:'error',reason:'与第 '+(seenUnique.get(v)+1)+' 行重复'};
+  seenUnique.set(v,rowIndex);
+ }
+ return null;
+}
+
+/* 按当前映射逐行校验，返回每行 {cells: Map字段->问题, hasError, hasWarn}。 */
+function validateRows(){
+ const colOfField=new Map();
+ mapping.forEach((fieldId,i)=>{if(fieldId&&!colOfField.has(fieldId))colOfField.set(fieldId,i);});
+ const seenByField=new Map();
+ return ROWS.map((row,rowIndex)=>{
+  const cells=new Map();
+  let hasError=false,hasWarn=false;
+  for(const field of TARGET_FIELDS){
+   if(!colOfField.has(field.id)){
+    if(field.required){cells.set(field.id,{level:'error',reason:'必填字段未映射'});hasError=true;}
+    continue;
+   }
+   if(field.unique&&!seenByField.has(field.id))seenByField.set(field.id,new Map());
+   const problem=validateCell(field,row[colOfField.get(field.id)],rowIndex,seenByField.get(field.id)||new Map());
+   if(problem){
+    cells.set(field.id,problem);
+    if(problem.level==='error')hasError=true;else hasWarn=true;
+   }
+  }
+  return{cells,hasError,hasWarn};
+ });
+}
+
+function rowOutcome(v){
+ if(v.hasError)return'fail';
+ if(v.hasWarn&&strictMode)return'fail';
+ if(v.hasWarn)return'warn';
+ return'ok';
+}
+
+function renderSummary(validated){
+ const conflicts=mappingConflicts();
+ const missing=missingRequired();
+ const mappedCount=mapping.filter(Boolean).length;
+ const outcomes=validated.map(rowOutcome);
+ const ok=outcomes.filter(o=>o==='ok').length;
+ const warn=outcomes.filter(o=>o==='warn').length;
+ const fail=outcomes.filter(o=>o==='fail').length;
+ const chips=[
+  {text:'已映射 '+mappedCount+' / '+SOURCE_COLUMNS.length+' 列',cls:mappedCount?'ok':''},
+  {text:missing.length?'必填缺失：'+missing.map(f=>f.label).join('、'):'必填字段齐全',cls:missing.length?'bad':'ok'},
+  {text:conflicts.size?'重复映射 '+new Set(conflicts.values()).size+' 个字段':'无重复映射',cls:conflicts.size?'bad':'ok'},
+  {text:'可导入 '+ok+' 行',cls:'ok'},
+  {text:'警告行 '+warn,cls:warn?'warn':''},
+  {text:'失败行 '+fail,cls:fail?'bad':''}
+ ];
+ $('summary').innerHTML=chips.map(c=>'<span class="chip '+c.cls+'">'+c.text+'</span>').join('');
+ const blocked=missing.length>0||conflicts.size>0;
+ $('import-btn').disabled=blocked||importing;
+ $('import-note').textContent=blocked
+  ?'导入已被拦截：'+[missing.length?'必填字段未映射（'+missing.map(f=>f.label).join('、')+'）':'',conflicts.size?'存在重复映射':''].filter(Boolean).join('；')+'。修正映射后才能开始。'
+  :'映射完整。模拟导入将逐行处理 '+ROWS.length+' 行：成功 '+(ok+warn)+' 行（含警告 '+warn+' 行），失败 '+fail+' 行。';
+ return{blocked,ok,warn,fail};
+}
+
+function renderMapping(){
+ const conflicts=mappingConflicts();
+ const body=$('mapping-body');
+ body.innerHTML='';
+ SOURCE_COLUMNS.forEach((col,i)=>{
+  const tr=document.createElement('tr');
+  if(conflicts.has(i))tr.className='row-conflict';
+  else if(!mapping[i])tr.className='row-unmapped';
+  const samples=ROWS.slice(0,3).map(r=>r[i]||'（空）').join('、');
+  const options=['<option value="">不导入</option>'].concat(TARGET_FIELDS.map(f=>
+   '<option value="'+f.id+'"'+(mapping[i]===f.id?' selected':'')+'>'+f.label+(f.required?' *':'')+'（'+f.type+'）</option>')).join('');
+  let status,statusCls;
+  if(conflicts.has(i)){status='重复映射';statusCls='bad';}
+  else if(mapping[i]){status='已映射';statusCls='ok';}
+  else{status='不导入';statusCls='idle';}
+  tr.innerHTML='<td class="src-name"></td><td class="samples"></td>'+
+   '<td><span class="type-tag">'+col.inferred+'</span></td>'+
+   '<td><select aria-label="源列「'+col.header+'」映射到目标字段">'+options+'</select></td>'+
+   '<td class="conf">'+(confidence[i]?Math.round(confidence[i]*100)+'%':'手动')+'</td>'+
+   '<td class="status '+statusCls+'">'+status+'</td>';
+  tr.children[0].textContent=col.header;
+  tr.children[1].textContent=samples+' …';
+  tr.querySelector('select').addEventListener('change',e=>{
+   mapping[i]=e.target.value;
+   confidence[i]=0;
+   errorCursor=-1;
+   renderAll();
+   const f=fieldById(mapping[i]);
+   announce('源列「'+col.header+'」'+(f?'已映射到「'+f.label+'」':'已设为不导入')+'。');
+  });
+  body.appendChild(tr);
+ });
+}
+
+function renderPreview(validated){
+ const colOfField=new Map();
+ mapping.forEach((fieldId,i)=>{if(fieldId&&!colOfField.has(fieldId))colOfField.set(fieldId,i);});
+ $('preview-head').innerHTML='<tr><th scope="col">行</th>'+TARGET_FIELDS.map(f=>
+  '<th scope="col">'+f.label+(f.required?' <span class="req" aria-label="必填">*</span>':'')+
+  (colOfField.has(f.id)?'':'<br><span class="status bad">未映射</span>')+'</th>').join('')+
+  '<th scope="col">行状态</th></tr>';
+ const body=$('preview-body');
+ body.innerHTML='';
+ let shown=0;
+ ROWS.forEach((row,rowIndex)=>{
+  const v=validated[rowIndex];
+  const outcome=rowOutcome(v);
+  if(errorsOnly&&outcome==='ok')return;
+  if(shown>=previewCount)return;
+  shown++;
+  const tr=document.createElement('tr');
+  tr.dataset.row=String(rowIndex);
+  tr.tabIndex=-1;
+  if(outcome==='fail')tr.className='row-error';
+  let html='<td>'+(rowIndex+1)+'</td>';
+  for(const field of TARGET_FIELDS){
+   const raw=colOfField.has(field.id)?row[colOfField.get(field.id)]:'';
+   const problem=v.cells.get(field.id);
+   const cls=problem?(problem.level==='error'?'cell-error':'cell-warn'):(raw?'':'cell-empty');
+   const label=problem?' aria-label="'+field.label+'：'+(raw||'空')+'，'+problem.reason+'" title="'+problem.reason+'"':'';
+   html+='<td class="'+cls+'"'+label+'>'+escapeHtml(raw||'（空）')+(problem?' ⚠':'')+'</td>';
+  }
+  const statusText=outcome==='ok'?'<span class="status ok">可导入</span>'
+   :outcome==='warn'?'<span class="status warn">警告导入</span>'
+   :'<span class="status bad">失败</span>';
+  html+='<td>'+statusText+'</td>';
+  tr.innerHTML=html;
+  body.appendChild(tr);
+ });
+ if(!shown){
+  body.innerHTML='<tr><td colspan="'+(TARGET_FIELDS.length+2)+'">当前筛选下没有要显示的行。</td></tr>';
+ }
+ const failRows=validated.map((v,i)=>rowOutcome(v)==='fail'?i+1:null).filter(Boolean);
+ $('preview-note').textContent='显示 '+shown+' 行；失败行共 '+failRows.length+' 行'+
+  (failRows.length?'（第 '+failRows.join('、')+' 行）':'')+'。悬停或聚焦红色单元格可读错误原因。';
+}
+
+function escapeHtml(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderAll(){
+ const validated=validateRows();
+ renderMapping();
+ renderPreview(validated);
+ renderSummary(validated);
+ return validated;
+}
+
+function goToErrorRow(direction){
+ const validated=validateRows();
+ const failIdx=validated.map((v,i)=>rowOutcome(v)==='fail'?i:null).filter(v=>v!==null);
+ if(!failIdx.length){announce('当前没有失败行。');return;}
+ errorCursor=(errorCursor+direction+failIdx.length)%failIdx.length;
+ const rowIndex=failIdx[errorCursor];
+ if(errorsOnly||rowIndex>=previewCount){
+  /* 目标行不在当前预览时先放宽显示条件，保证能定位到它。 */
+  errorsOnly=false;$('errors-only').checked=false;
+  if(rowIndex>=previewCount){previewCount=ROWS.length;$('preview-count').value=String(ROWS.length);}
+  renderAll();
+ }
+ const tr=document.querySelector('tr[data-row="'+rowIndex+'"]');
+ if(!tr)return;
+ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ tr.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+ tr.classList.add('flash');
+ setTimeout(()=>tr.classList.remove('flash'),1200);
+ tr.focus({preventScroll:true});
+ const reasons=[...validated[rowIndex].cells.entries()].map(([id,p])=>fieldById(id).label+'：'+p.reason).join('；');
+ announce('第 '+(rowIndex+1)+' 行失败，'+reasons+'。');
+}
+
+function simulateImport(){
+ const validated=validateRows();
+ const {blocked}=renderSummary(validated);
+ if(blocked||importing)return;
+ importing=true;
+ $('import-btn').disabled=true;
+ $('result').hidden=true;
+ const outcomes=validated.map(rowOutcome);
+ let done=0;
+ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const stepMs=reduce?10:PARAMS.importStepMs;
+ clearInterval(importTimer);
+ importTimer=setInterval(()=>{
+  done++;
+  const pct=Math.round(done/ROWS.length*100);
+  $('progress-bar').style.width=pct+'%';
+  $('progress').setAttribute('aria-valuenow',String(pct));
+  if(done>=ROWS.length){
+   clearInterval(importTimer);
+   importing=false;
+   const ok=outcomes.filter(o=>o==='ok').length;
+   const warn=outcomes.filter(o=>o==='warn').length;
+   const failIdx=outcomes.map((o,i)=>o==='fail'?i:null).filter(v=>v!==null);
+   const colOfField=new Map();
+   mapping.forEach((fieldId,i)=>{if(fieldId&&!colOfField.has(fieldId))colOfField.set(fieldId,i);});
+   const failedText=failIdx.map(i=>{
+    const reasons=[...validated[i].cells.entries()].map(([id,p])=>fieldById(id).label+'：'+p.reason).join('；');
+    return '第 '+(i+1)+' 行\t'+ROWS[i].join(',')+'\t# '+reasons;
+   }).join('\n');
+   $('result').innerHTML='<strong>模拟导入完成。</strong>成功 '+(ok+warn)+' 行（其中警告导入 '+warn+' 行），失败 '+failIdx.length+' 行。'+
+    (failIdx.length?'<div style="margin-top:8px"><button class="btn" id="toggle-failed" type="button" aria-expanded="false">查看失败行清单</button>'+
+     '<pre class="failed" id="failed-list" hidden></pre></div>':'');
+   $('result').hidden=false;
+   if(failIdx.length){
+    $('failed-list').textContent=failedText;
+    $('toggle-failed').addEventListener('click',e=>{
+     const list=$('failed-list');
+     list.hidden=!list.hidden;
+     e.currentTarget.setAttribute('aria-expanded',String(!list.hidden));
+     e.currentTarget.textContent=list.hidden?'查看失败行清单':'收起失败行清单';
+    });
+   }
+   renderAll();
+   announce('模拟导入完成，成功 '+(ok+warn)+' 行，失败 '+failIdx.length+' 行。');
+  }
+ },stepMs);
+ announce('开始模拟导入，共 '+ROWS.length+' 行。');
+}
+
+function resetDemo(){
+ clearInterval(importTimer);
+ importing=false;
+ strictMode=true;$('strict-toggle').checked=true;
+ errorsOnly=false;$('errors-only').checked=false;
+ previewCount=PARAMS.previewRowsDefault;$('preview-count').value=String(previewCount);
+ errorCursor=-1;
+ $('progress-bar').style.width='0';
+ $('progress').setAttribute('aria-valuenow','0');
+ $('result').hidden=true;
+ autoMapColumns();
+ renderAll();
+ announce('演示已重置并重新自动映射。');
+}
+
+$('auto-btn').addEventListener('click',()=>{autoMapColumns();errorCursor=-1;renderAll();announce('已按列名相似度重新自动映射。');});
+$('clear-btn').addEventListener('click',()=>{mapping=SOURCE_COLUMNS.map(()=>'');confidence=SOURCE_COLUMNS.map(()=>0);errorCursor=-1;renderAll();announce('映射已清空，必填字段未映射，导入被拦截。');});
+$('strict-toggle').addEventListener('change',e=>{strictMode=e.target.checked;errorCursor=-1;renderAll();announce(strictMode?'已切换为严格校验，软错误行不导入。':'已切换为宽松校验，软错误行按原文导入并警告。');});
+$('errors-only').addEventListener('change',e=>{errorsOnly=e.target.checked;renderAll();});
+$('preview-count').addEventListener('change',e=>{previewCount=+e.target.value;renderAll();});
+$('prev-error').addEventListener('click',()=>goToErrorRow(-1));
+$('next-error').addEventListener('click',()=>goToErrorRow(1));
+$('import-btn').addEventListener('click',simulateImport);
+$('reset-btn').addEventListener('click',resetDemo);
+
+autoMapColumns();
+renderAll();
+</script>
+</body>
+</html>

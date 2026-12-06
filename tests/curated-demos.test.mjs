@@ -31,7 +31,8 @@ const curated=[
   {id:'permission-matrix-lab',events:['applyGrant','applyRevoke','dependencyClosure','dependentsClosure','computeChanges','brokenDependencies','syncHeaders','aggregateState','toggleRow','toggleColumn','onGridKeydown','saveChanges','undoAll','dependencyLink','role="grid"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/grid']},
   {id:'faceted-filter-lab',events:['commitFilters','matchesState','applyFilters','facetCount','activeConditions','withoutCondition','relaxSuggestions','removeCondition','clearAllFilters','clearDimension','undoFilters','redoFilters','serializeHash','restoreFromHash','copyShareLink','tagMode','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/filtering']},
   {id:'notification-center-lab',events:['unreadCount','markRead','deleteItems','undoLast','undoStack','simulateArrival','setAutoArrival','grouped','visibleItems','hiddenNew','onItemKeydown','aria-live','prefers-reduced-motion','carbondesignsystem.com/building-blocks/core/patterns/notifications']},
-  {id:'image-crop-lab',events:['clampCrop','startCropDrag','moveCropDrag','endCropDrag','onCropKeydown','setRatio','confirmCrop','cropPixels','setPointerCapture','role="slider"','aria-valuetext','aria-live','prefers-reduced-motion','github.com/fengyuanchen/cropperjs']}
+  {id:'image-crop-lab',events:['clampCrop','startCropDrag','moveCropDrag','endCropDrag','onCropKeydown','setRatio','confirmCrop','cropPixels','setPointerCapture','role="slider"','aria-valuetext','aria-live','prefers-reduced-motion','github.com/fengyuanchen/cropperjs']},
+  {id:'import-mapping-lab',events:['autoMapColumns','similarityScore','mappingConflicts','missingRequired','validateRows','validateCell','rowOutcome','renderPreview','goToErrorRow','simulateImport','strictMode','aria-live','prefers-reduced-motion','github.com/beamworks/react-csv-importer']}
 ];
 
 for(const item of curated){
