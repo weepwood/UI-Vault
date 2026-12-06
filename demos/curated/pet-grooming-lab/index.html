@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线宠物美容 · 门店美容师筛选、造型选择与洗护进度</title>
+<style>
+/* TUNING
+主题：暖纸底 + 青绿点缀；时段占用、洗护阶段与护理备注均用文字加边框/纹理
+双表达，不只靠颜色区分。宠物与美容师虚构，不作医疗建议。
+布局阈值：>1040px 左侧宠物/美容师/造型/时段 + 右侧试算/进度栏；<1040px 单列。
+可调交互：宠物在 PETS，美容师在 GROOMERS，套餐在 PACKAGES，附加项在 ADDONS，
+接送在 TRANSPORTS，护理备注在 CARE_NOTES，取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#f4f2ea;--panel:#fffefa;--ink:#29332f;--muted:#68736d;--line:#d9ddd2;--accent:#17705f;--accent-dark:#0f5548;--accent-soft:#e0f0ea;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#f4f2ea 0 6px,#d9ddd2 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:left}
+.task b{display:block;font-size:13px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线宠物美容 · 门店美容师筛选、造型选择与洗护进度</h1>
+<p class="lede">虚构演示：宠物、门店、美容师、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不作诊断与用药建议，不真预约、不联网、不保存。先选宠物档案推导洗护时长与基础价，再选造型套餐、美容师与时段，预约后模拟洗护五阶段进度。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-pet">
+<h2 id="h-pet">1 · 选宠物档案</h2>
+<div class="options" id="pets"></div>
+<p class="hint" id="pet-hint"></p>
+<h3>护理备注（演示勾选）</h3>
+<div id="care-area"></div>
+<p class="hint">备注仅用于演示交接信息；如宠物有皮肤、耳道等异常，请咨询兽医，本页不作医疗判断。</p>
+</section>
+<section class="panel" aria-labelledby="h-groomer">
+<h2 id="h-groomer">2 · 选门店美容师</h2>
+<div class="chips" id="store-chips" role="group" aria-label="按门店筛选"></div>
+<div class="row">
+<label>擅长 <select id="specialty" aria-label="擅长物种">
+<option value="全部">全部</option><option value="犬">犬</option><option value="猫">猫</option><option value="全能">全能</option>
+</select></label>
+<label>距离上限 <select id="distance-cap" aria-label="距离上限">
+<option value="0">不限</option><option value="2">2 公里内</option><option value="4">4 公里内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="distance">距离最近</option><option value="feeAsc">服务费低到高</option><option value="jobs">洗护单数</option>
+</select></label>
+</div>
+<div class="options" id="groomers" style="margin-top:12px"></div>
+<p class="hint" id="groomer-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 造型套餐与附加项</h2>
+<div class="options" id="packages"></div>
+<h3>附加项</h3>
+<div class="chips" id="addons" role="group" aria-label="附加项"></div>
+<h3>接送方式</h3>
+<div class="chips" id="transports" role="group" aria-label="接送方式"></div>
+<p class="hint">基础价与时长由物种、体重与毛长推导；套餐倍率放大基础价，美容师服务费按套餐价比例计。</p>
+</section>
+<section class="panel" aria-labelledby="h-slot">
+<h2 id="h-slot">4 · 预约时段</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">时段按美容师独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book">预约洗护（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">洗护进度</h2>
+<div id="order"><p class="hint">尚未预约洗护。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。宠物与美容师均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["09:00","10:30","13:00","15:00","17:00"],cancelFreeHours:12,cancelRate:0.2,depositRate:0.3};
+const PETS=[
+{id:"p1",name:"团子",species:"犬",breed:"比熊（虚构）",weightKg:6,coat:"卷毛",note:"毛量多，需蓬松造型"},
+{id:"p2",name:"豆包",species:"猫",breed:"英短（虚构）",weightKg:4.5,coat:"短毛",note:"怕吹风，动作放轻"},
+{id:"p3",name:"大福",species:"犬",breed:"金毛（虚构）",weightKg:28,coat:"长毛",note:"体型大，换毛季浮毛多"}];
+const STORES=["全部","滨江店","城西店","大学城店"];
+const GROOMERS=[
+{id:"g1",name:"林小满",store:"滨江店",specialty:"全能",rating:4.9,distanceKm:1.2,jobs:1860,feeRate:0.12,note:"犬猫造型都可"},
+{id:"g2",name:"陈一舟",store:"滨江店",specialty:"犬",rating:4.8,distanceKm:1.6,jobs:1420,feeRate:0.08,note:"大型犬洗护熟练"},
+{id:"g3",name:"苏蔓",store:"城西店",specialty:"猫",rating:5.0,distanceKm:3.1,jobs:980,feeRate:0.15,note:"猫咪低压洗护"},
+{id:"g4",name:"何清晏",store:"城西店",specialty:"全能",rating:4.7,distanceKm:2.4,jobs:860,feeRate:0.05,note:"基础洗护性价比高"},
+{id:"g5",name:"罗一帆",store:"大学城店",specialty:"犬",rating:4.9,distanceKm:4.2,jobs:2100,feeRate:0.18,note:"精致造型口碑好"},
+{id:"g6",name:"唐小满",store:"大学城店",specialty:"猫",rating:4.8,distanceKm:3.8,jobs:760,feeRate:0.1,note:"短毛猫护理细致"},
+{id:"g7",name:"周以宁",store:"滨江店",specialty:"犬",rating:4.6,distanceKm:0.8,jobs:620,feeRate:0,note:"新晋美容师"},
+{id:"g8",name:"吴桐",store:"城西店",specialty:"全能",rating:4.9,distanceKm:1.9,jobs:1680,feeRate:0.1,note:"长毛梳理耐心"}];
+const PACKAGES=[
+{id:"basic",name:"基础洗护",factor:1,extraMinutes:0,note:"洗澡吹干与基础梳理"},
+{id:"styling",name:"精致造型",factor:1.55,extraMinutes:45,note:"含造型修剪（仅犬）"},
+{id:"spa",name:"SPA 护理",factor:1.9,extraMinutes:70,note:"含护理浸泡与按摩演示"}];
+const ADDONS=[
+{id:"nails",name:"指甲修剪",cents:2000,minutes:10},
+{id:"teeth",name:"牙齿清洁",cents:3000,minutes:10},
+{id:"deshed",name:"除浮毛",cents:4000,minutes:20},
+{id:"fragrance",name:"香氛护理",cents:1500,minutes:5}];
+const TRANSPORTS=[
+{id:"self",name:"自行送店",cents:0},
+{id:"pickup",name:"上门接送",cents:3000}];
+const CARE_NOTES=["怕吹风，低噪档","怕生，独立笼位","毛发易打结","耳部需留意（仅交接）","皮肤敏感（仅交接）","接回前电话确认"];
+const STAGES=["待接宠","洗护中","造型中","待接回","已完成"];
+let state;
+function initialState(){return{petId:"p1",store:"全部",specialty:"全部",distanceCap:0,sort:"rating",groomerId:"g1",packageId:"basic",addons:new Set(),transportId:"self",careNotes:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function petById(id){return PETS.find(p=>p.id===id);}
+function groomerById(id){return GROOMERS.find(g=>g.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function transportById(id){return TRANSPORTS.find(t=>t.id===id);}
+function weightBand(pet){if(pet.weightKg<=5)return{label:"5kg 内",minutes:0,cents:0};if(pet.weightKg<=10)return{label:"5–10kg",minutes:15,cents:2000};if(pet.weightKg<=20)return{label:"10–20kg",minutes:30,cents:5000};return{label:"20kg 以上",minutes:50,cents:9000};}
+function coatBand(pet){if(pet.coat==="短毛")return{minutes:0,cents:0};if(pet.coat==="卷毛")return{minutes:20,cents:3000};return{minutes:35,cents:5000};}
+function baseEstimate(pet){const speciesMinutes=pet.species==="犬"?70:55;const speciesCents=pet.species==="犬"?9000:8000;const w=weightBand(pet);const c=coatBand(pet);return{minutes:speciesMinutes+w.minutes+c.minutes,cents:speciesCents+w.cents+c.cents,weightLabel:w.label};}
+function estimatedMinutes(){const pet=petById(state.petId);const pkg=packageById(state.packageId);const addonMinutes=ADDONS.filter(a=>state.addons.has(a.id)).reduce((s,a)=>s+a.minutes,0);return baseEstimate(pet).minutes+pkg.extraMinutes+addonMinutes;}
+function filterGroomers(){return GROOMERS.filter(g=>(state.store==="全部"||g.store===state.store)&&(state.specialty==="全部"||g.specialty===state.specialty)&&(state.distanceCap===0||g.distanceKm<=state.distanceCap));}
+function sortGroomers(list){const arr=list.slice();if(state.sort==="distance")arr.sort((a,b)=>a.distanceKm-b.distanceKm);else if(state.sort==="feeAsc")arr.sort((a,b)=>a.feeRate-b.feeRate||b.rating-a.rating);else if(state.sort==="jobs")arr.sort((a,b)=>b.jobs-a.jobs);else arr.sort((a,b)=>b.rating-a.rating||b.jobs-a.jobs);return arr;}
+function specialtyFits(groomer,pet){return groomer.specialty==="全能"||groomer.specialty===pet.species;}
+function setStore(v){state.store=v;renderAll();}
+function setSpecialty(v){state.specialty=v;renderAll();}
+function setDistanceCap(v){state.distanceCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function selectPet(id){state.petId=id;const pet=petById(id);if(pet.species==="猫"&&state.packageId==="styling")state.packageId="basic";const est=baseEstimate(pet);announce("已选择宠物 "+pet.name+"，预计基础洗护 "+est.minutes+" 分钟");renderAll();}
+function selectGroomer(id){state.groomerId=id;state.slotKey=null;const g=groomerById(id);announce("已选择美容师 "+g.name+"（"+g.store+"）");renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function selectTransport(id){state.transportId=id;renderAll();}
+function careProgress(){return{done:state.careNotes.size,total:CARE_NOTES.length,pct:Math.round(state.careNotes.size/CARE_NOTES.length*100)};}
+function toggleCareNote(i){state.careNotes.has(i)?state.careNotes.delete(i):state.careNotes.add(i);const p=careProgress();announce("护理备注已勾选 "+p.done+"/"+p.total+" 项");renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(groomerId,dayOffset,time){let h=0;const s=groomerId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(groomerId,dayOffset,time){return groomerId+"|"+dayOffset+"|"+time;}
+function slotState(dayOffset,time){const key=slotKeyOf(state.groomerId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.groomerId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
+function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.groomerId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const pet=petById(state.petId);const groomer=groomerById(state.groomerId);const pkg=packageById(state.packageId);const base=baseEstimate(pet);const packageCents=Math.round(base.cents*pkg.factor);const groomerFeeCents=Math.round(packageCents*groomer.feeRate);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);const transportCents=transportById(state.transportId).cents;const totalCents=packageCents+groomerFeeCents+addonsCents+transportCents;return{baseMinutes:base.minutes,baseCents:base.cents,packageCents,groomerFeeCents,addonRows,addonsCents,transportCents,totalCents,depositCents:Math.round(totalCents*PARAMS.depositRate),minutes:estimatedMinutes()};}
+function bookingBlocker(){if(state.order&&state.order.stage<4)return"已有进行中的洗护订单，完成或取消后再预约。";const pet=petById(state.petId);const groomer=groomerById(state.groomerId);if(!filterGroomers().some(g=>g.id===groomer.id))return"所选美容师不在当前筛选结果中，请调整筛选或重新选择。";if(!specialtyFits(groomer,pet))return groomer.name+" 擅长"+groomer.specialty+"，与"+pet.name+"（"+pet.species+"）不匹配，请换一位美容师。";if(pet.species==="猫"&&state.packageId==="styling")return"精致造型套餐仅适用于犬，猫咪请选基础洗护或 SPA 护理。";if(!state.slotKey)return"请先选择预约时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
+function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();state.order={petId:state.petId,groomerId:state.groomerId,packageId:state.packageId,transportId:state.transportId,careNotes:[...state.careNotes],slotKey:slotKeyOf(state.groomerId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,depositCents:q.depositCents,minutes:q.minutes};announce("洗护预约成功（模拟），订金 "+formatMoney(q.depositCents));log("已预约 "+petById(state.petId).name+" 洗护 · "+groomerById(state.groomerId).name+" · "+dateLabel(Number(day),time)+"，预计 "+q.minutes+" 分钟。");renderAll();}
+function advanceOrder(){const o=state.order;if(!o||o.stage>=4)return;o.stage++;announce("洗护进度："+STAGES[o.stage]);log("洗护推进到「"+STAGES[o.stage]+"」。");if(o.stage===4)log("洗护完成（模拟），请接回宠物并核对护理备注。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.totalCents*PARAMS.cancelRate);}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("洗护已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消洗护预约。":"已取消洗护预约，收取消费 "+formatMoney(fee)+"（演示）。");log("取消洗护预约，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待接宠订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.groomerId,o.day,time);announce("洗护已改期到 "+dateLabel(o.day,time));log("洗护改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function renderPets(){$("pets").innerHTML=PETS.map(p=>{const est=baseEstimate(p);return '<button type="button" class="option" aria-pressed="'+(state.petId===p.id)+'" data-pet="'+p.id+'"><b>'+escapeHtml(p.name)+" · "+p.species+"</b><span>"+escapeHtml(p.breed)+" · "+p.weightKg+"kg · "+p.coat+"</span><span>"+escapeHtml(p.note)+" · 基础约 "+est.minutes+" 分钟 / "+formatMoney(est.cents)+"</span></button>";}).join("");document.querySelectorAll("[data-pet]").forEach(b=>b.addEventListener("click",()=>selectPet(b.dataset.pet)));const pet=petById(state.petId);const est=baseEstimate(pet);$("pet-hint").textContent="当前宠物："+pet.name+"（"+pet.species+"，"+est.weightLabel+"，"+pet.coat+"），基础洗护约 "+est.minutes+" 分钟、"+formatMoney(est.cents)+"；套餐与附加项会在右侧试算中叠加。";}
+function renderCare(){const p=careProgress();let html='<p class="hint">已勾选 '+p.done+"/"+p.total+' 项护理备注，预约时会冻结到订单交接单（演示）。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="护理备注勾选进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';CARE_NOTES.forEach((name,i)=>{const done=state.careNotes.has(i);html+='<button type="button" class="task" aria-pressed="'+done+'" data-care="'+i+'"><b>'+escapeHtml(name)+"</b><span>"+(done?"已备注":"未备注")+"</span></button>";});html+="</div>";$("care-area").innerHTML=html;document.querySelectorAll("[data-care]").forEach(b=>b.addEventListener("click",()=>toggleCareNote(Number(b.dataset.care))));}
+function renderGroomers(){$("store-chips").innerHTML=STORES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.store===s)+'" data-store="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-store]").forEach(b=>b.addEventListener("click",()=>setStore(b.dataset.store)));const pet=petById(state.petId);const list=sortGroomers(filterGroomers());$("groomers").innerHTML=list.length?list.map(g=>'<button type="button" class="option" aria-pressed="'+(state.groomerId===g.id)+'" data-groomer="'+g.id+'"><b>'+escapeHtml(g.name)+" · "+g.store+"</b><span>擅长"+g.specialty+" · 评分 "+g.rating.toFixed(1)+" · "+g.distanceKm+"km · 已洗护 "+g.jobs+" 单</span><span>"+escapeHtml(g.note)+" · 服务费 "+Math.round(g.feeRate*100)+"%"+(specialtyFits(g,pet)?"":" · 与当前宠物不匹配")+"</span></button>").join(""):'<p class="hint">没有符合筛选的美容师，请放宽条件。</p>';document.querySelectorAll("[data-groomer]").forEach(b=>b.addEventListener("click",()=>selectGroomer(b.dataset.groomer)));const cur=groomerById(state.groomerId);$("groomer-hint").textContent="当前选择："+cur.name+"（"+cur.store+"，擅长"+cur.specialty+"）"+(list.some(g=>g.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。")+(specialtyFits(cur,pet)?"":"；与"+pet.name+"物种不匹配，预约将被拦截。");}
+function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 基础价 ×"+p.factor+(p.extraMinutes?" · +"+p.extraMinutes+" 分钟":"")+"</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));$("transports").innerHTML=TRANSPORTS.map(t=>'<button type="button" class="chip" aria-pressed="'+(state.transportId===t.id)+'" data-transport="'+t.id+'">'+t.name+(t.cents?" +"+formatMoney(t.cents):" 免费")+"</button>").join("");document.querySelectorAll("[data-transport]").forEach(b=>b.addEventListener("click",()=>selectTransport(b.dataset.transport)));}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+groomerById(state.groomerId).name+"未来 "+PARAMS.days+" 天，预计洗护 "+estimatedMinutes()+" 分钟。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderQuote(){const q=computeQuote();const pet=petById(state.petId);const groomer=groomerById(state.groomerId);const pkg=packageById(state.packageId);let rows="<tr><td>基础洗护（"+escapeHtml(pet.name)+" "+pet.species+" "+baseEstimate(pet).weightLabel+" "+pet.coat+"）</td><td>"+formatMoney(q.baseCents)+"</td></tr><tr><td>"+pkg.name+"套餐（×"+pkg.factor+"）</td><td>"+formatMoney(q.packageCents)+"</td></tr>";if(q.groomerFeeCents)rows+="<tr><td>美容师服务费（"+escapeHtml(groomer.name)+" "+Math.round(groomer.feeRate*100)+"%）</td><td>"+formatMoney(q.groomerFeeCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+="<tr><td>"+transportById(state.transportId).name+"</td><td>"+formatMoney(q.transportCents)+"</td></tr>";rows+='<tr class="total"><td>合计（预计 '+q.minutes+' 分钟）</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>订金（30%）</td><td>"+formatMoney(q.depositCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const pet=petById(o.petId);const groomer=groomerById(o.groomerId);const fee=cancelFeeCents();const notes=o.careNotes.map(i=>CARE_NOTES[i]);html+="<p><b>"+escapeHtml(pet.name)+" · "+packageById(o.packageId).name+" · "+escapeHtml(groomer.name)+"（"+groomer.store+"）</b><br>"+dateLabel(o.day,o.time)+" · 预计 "+o.minutes+" 分钟 · 合计 "+formatMoney(o.totalCents)+" · 订金 "+formatMoney(o.depositCents)+"<br>接送："+transportById(o.transportId).name+" · 护理备注："+(notes.length?notes.map(escapeHtml).join("、"):"无")+"</p>"+stageHtml(o.stage);if(o.stage===3)html+='<div class="card">洗护已完成造型（模拟）：宠物待接回，请核对护理备注后确认完成。</div>';if(o.stage===4)html+='<div class="card">洗护已完成（模拟）：'+escapeHtml(pet.name)+' 已接回，本次合计 '+formatMoney(o.totalCents)+'。如有皮肤耳道异常请咨询兽医，本页不作医疗判断。</div>';html+='<div class="row">';if(o.stage<4)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<4)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消预约"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未预约洗护。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderPets();renderCare();renderGroomers();renderOptions();renderSlots();renderQuote();renderOrder();}
+$("specialty").addEventListener("change",e=>setSpecialty(e.target.value));
+$("distance-cap").addEventListener("change",e=>setDistanceCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book").addEventListener("click",placeOrder);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>
