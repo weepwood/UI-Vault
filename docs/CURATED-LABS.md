@@ -234,6 +234,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入依赖；状态机、计数与序列化代码为独立实现。
 - 链式内嵌第 19 轮（2026-12-07，主题：筛选交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 26. [通知中心 · 未读管理、分组折叠与批量已读](../demos/curated/notification-center-lab/index.html)
+
+- 来源：[Carbon Design System · Notifications 模式](https://www.carbondesignsystem.com/building-blocks/core/patterns/notifications) 的通知中心方向（通知分任务触发与系统触发两类，notification panel 是由用户开闭的通知中心，只发必要的通知并限定在相关界面范围）；上游 [carbon-design-system/carbon](https://github.com/carbon-design-system/carbon)（IBM）为 Apache-2.0 许可证，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/notification-center-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，通知为虚构演示数据，不会真正发送。计数同源与定向撤销为自写，服务端同步与推送取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构通知收件箱按今天/昨天/更早或类型分组折叠，全部/未读/已读页签与类型筛选，单条点击、整组、批量勾选与全部标已读（只记录真正变化的条目）；删除与标已读进撤销栈，撤销按原下标与原已读态恢复，新通知到达不进撤销栈、不会被撤销误删；模拟或自动到达插入顶部只播报与角标脉冲、不抢焦点，被当前筛选隐藏时显式计数提示；未读角标、页签、分组头与标题计数全部由 `unreadCount()` 派生；键盘 ↑↓/Enter/X/Delete 与 Ctrl/⌘+Z。与瞬时通知堆叠、角标动效、对话消息动效的区别是持久收件箱的已读状态机。
+- 优先精调：未读底色与选中描边叠加辨识度、操作按钮悬停显现的可发现性、撤销条停留与文案节奏、自动到达播报合并、折叠组未读提醒强度。
+- 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入依赖；收件箱状态机、计数与撤销代码为独立实现。
+- 链式内嵌第 20 轮（2026-12-07，主题：消息交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

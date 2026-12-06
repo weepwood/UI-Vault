@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>通知中心实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --unread（未读强调色）/
+   --badge（角标色）与圆角 --radius 可调；四种类型色在 .type-* 里。
+   布局阈值：860px 以下控制栏移到列表上方；列表项操作按钮窄屏常显、宽屏悬停/聚焦显现。
+   交互参数：JS 顶部 PARAMS（autoArrivalMs 自动到达间隔、undoToastMs 撤销条停留、
+   groupBy 默认分组方式）。未读计数只有一个来源 unreadCount()，角标、页签、分组头
+   全部由它派生，避免多处计数漂移；撤销走定向逆操作（undoStack 存被删项的原下标
+   与被改项的原已读态），新通知到达不进撤销栈，撤销不会误删刚到达的通知。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--unread:#0f62fe;--unread-soft:#eef5ff;--badge:#da1e28;
+--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.bell{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:999px;
+padding:8px 16px 8px 12px;display:inline-flex;gap:8px;align-items:center;font-weight:650}
+.bell .dot{position:absolute;top:-7px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
+background:var(--badge);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.bell .dot[hidden]{display:none}
+@keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.bell .dot.pulse{animation:pulse .45s ease}
+.layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:14px;align-items:start}
+.rail,.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.rail h2,.stage h2{font-size:13px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.tabs{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.tab{display:flex;justify-content:space-between;align-items:center;border:1px solid transparent;background:none;
+border-radius:10px;padding:8px 10px;text-align:left;color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--accent-soft);border-color:var(--line);font-weight:650}
+.tab .cnt{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.field{margin:12px 0}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.field select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn:disabled{color:var(--muted);cursor:not-allowed;opacity:.6}
+.btn.block{width:100%;margin-top:8px}
+.stage-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.summary{color:var(--muted);font-size:12px}
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--accent-soft);
+border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0}
+.batch[hidden]{display:none}.batch strong{font-size:13px}
+.hidden-hint{background:#fdf0dc;border:1px solid #ecd9ae;color:#7a5200;border-radius:12px;
+padding:8px 12px;margin:10px 0;font-size:13px}
+.hidden-hint[hidden]{display:none}
+.group{margin-top:14px}
+.group-head{display:flex;align-items:center;gap:8px;width:100%}
+.group-toggle{flex:1;display:flex;align-items:center;gap:8px;border:0;background:none;padding:6px 2px;
+font-weight:700;font-size:13px;color:var(--ink);text-align:left}
+.group-toggle .chev{transition:transform .18s ease;color:var(--muted)}
+.group-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.group-toggle .gcnt{color:var(--muted);font-weight:400;font-size:12px}
+.group-read{border:0;background:none;color:var(--accent);font-size:12px;padding:4px 2px}
+.group-read:disabled{color:var(--muted);cursor:not-allowed}
+.items{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.item{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:start;
+border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:var(--surface)}
+.item.is-unread{background:var(--unread-soft);border-color:#c4dcfb}
+.item.is-selected{outline:2px solid var(--accent);outline-offset:-1px}
+.item input[type="checkbox"]{width:16px;height:16px;margin-top:2px;accent-color:var(--accent)}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+font-size:13px;color:#fff;flex:none}
+.type-mention{background:#8a3ffc}.type-comment{background:#007d79}
+.type-task{background:#b26a00}.type-system{background:#525252}
+.item-main{min-width:0}
+.item-title{font-weight:650;line-height:1.45}
+.item.is-read .item-title{font-weight:500;color:var(--muted)}
+.item-body{color:var(--muted);line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.item-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--panel)}
+.unread-dot{width:8px;height:8px;border-radius:50%;background:var(--unread);display:inline-block}
+.item-actions{display:flex;flex-direction:column;gap:4px}
+.item-actions button{border:1px solid var(--line);background:var(--surface);border-radius:8px;
+padding:4px 9px;font-size:12px;color:var(--ink);white-space:nowrap}
+@media(hover:hover) and (min-width:861px){
+.item-actions{opacity:0}.item:hover .item-actions,.item:focus-within .item-actions{opacity:1}}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;color:var(--muted);line-height:1.7}
+.undo{position:sticky;bottom:14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+background:#1e2b34;color:#fff;border-radius:14px;padding:11px 14px;box-shadow:0 10px 28px rgb(20 35 45/.25)}
+.undo[hidden]{display:none}
+.undo button{border:1px solid rgb(255 255 255/.4);background:none;color:#fff;border-radius:9px;padding:5px 12px}
+.undo .undo-btn{font-weight:700;color:#8fc1ff}
+.keys{color:var(--muted);font-size:12px;line-height:1.8;margin-top:14px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--panel);font-family:inherit}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.tabs{flex-direction:row;flex-wrap:wrap}
+.tab{flex:1}.item{grid-template-columns:auto minmax(0,1fr) auto}.avatar{display:none}}
+@media (prefers-reduced-motion: reduce){
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>通知中心 · 未读管理、分组折叠与批量已读</h1>
+    <p class="sub">虚构通知收件箱：未读角标、页签与分组计数同源派生；单条、批量、整组与全部标已读，删除与标已读可撤销并恢复原位置；模拟新通知到达不抢焦点。数据虚构，不会真正发送或保存。</p>
+  </div>
+  <button class="bell" id="bellBtn" type="button" aria-label="通知，未读 0 条">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    通知<span class="dot" id="bellBadge" aria-hidden="true">0</span>
+  </button>
+</header>
+
+<div class="layout">
+  <aside class="rail" aria-label="筛选与操作">
+    <h2>收件箱</h2>
+    <p class="note">按状态与类型筛选；计数随已读状态实时同步。</p>
+    <div class="tabs" role="tablist" aria-label="按状态筛选" id="statusTabs">
+      <button class="tab" type="button" role="tab" data-status="all" aria-selected="true">全部<span class="cnt" id="cntAll"></span></button>
+      <button class="tab" type="button" role="tab" data-status="unread" aria-selected="false">未读<span class="cnt" id="cntUnread"></span></button>
+      <button class="tab" type="button" role="tab" data-status="read" aria-selected="false">已读<span class="cnt" id="cntRead"></span></button>
+    </div>
+    <div class="field">
+      <label for="typeFilter">类型</label>
+      <select id="typeFilter">
+        <option value="all">全部类型</option>
+        <option value="mention">提及</option>
+        <option value="comment">评论</option>
+        <option value="task">任务</option>
+        <option value="system">系统</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="groupBy">分组方式</label>
+      <select id="groupBy">
+        <option value="day">按日期（今天 / 昨天 / 更早）</option>
+        <option value="type">按类型</option>
+      </select>
+    </div>
+    <button class="btn block" id="markAllBtn" type="button">全部标为已读</button>
+    <button class="btn block primary" id="simulateBtn" type="button">模拟新通知到达</button>
+    <div class="field">
+      <label for="autoArrival">自动到达</label>
+      <select id="autoArrival">
+        <option value="0">关闭</option>
+        <option value="9000">每 9 秒一条</option>
+        <option value="4500">每 4.5 秒一条</option>
+      </select>
+    </div>
+    <button class="btn block" id="resetBtn" type="button">重置演示数据</button>
+  </aside>
+
+  <main class="stage" aria-label="通知列表">
+    <div class="stage-head">
+      <h2 id="listTitle">全部通知</h2>
+      <span class="summary" id="summary"></span>
+    </div>
+    <label class="summary"><input type="checkbox" id="selectVisible"> 全选当前可见</label>
+    <div class="batch" id="batchBar" hidden>
+      <strong id="batchText"></strong>
+      <button class="btn" id="batchReadBtn" type="button">标为已读</button>
+      <button class="btn" id="batchDeleteBtn" type="button">删除</button>
+      <button class="btn" id="batchClearBtn" type="button">取消选择</button>
+    </div>
+    <div class="hidden-hint" id="hiddenHint" hidden></div>
+    <div id="groups"></div>
+    <div class="undo" id="undoBar" hidden>
+      <span id="undoText"></span>
+      <button class="undo-btn" id="undoBtn" type="button">撤销</button>
+      <button id="undoCloseBtn" type="button">关闭</button>
+    </div>
+    <p class="keys">键盘：聚焦通知后 <kbd>↑</kbd><kbd>↓</kbd> 移动，<kbd>Enter</kbd> 切换已读，<kbd>X</kbd> 勾选批量，<kbd>Delete</kbd> 删除，<kbd>Ctrl/⌘+Z</kbd> 撤销。</p>
+  </main>
+</div>
+
+<footer>
+  设计参考：<a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/notifications">Carbon Design System · Notifications 模式</a>
+  （通知分任务触发与系统触发两类，notification panel 是由用户开闭的通知中心；只发必要的通知并限定在相关界面范围）。
+  上游 <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。
+  本页为独立重实现，未复制 Carbon 源码、未引入依赖；通知为虚构演示数据。
+</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</div>
+
+<script>
+"use strict";
+/* PARAMS：autoArrivalMs 为自动到达间隔（0 关闭，界面可改）；undoToastMs 为撤销条
+   自动隐藏时长（隐藏后 Ctrl/⌘+Z 仍可撤销）；groupBy 默认按日期分组。 */
+const PARAMS={autoArrivalMs:0,undoToastMs:9000,groupBy:"day"};
+const TYPE_LABEL={mention:"提及",comment:"评论",task:"任务",system:"系统"};
+const DAY_LABEL={today:"今天",yesterday:"昨天",earlier:"更早"};
+const SEED=[
+ {id:"n1",type:"mention",day:"today",time:"09:42",from:"林小满",title:"林小满在《筛选改版》里提到了你",body:"「@你 分面计数口径想再确认一下：单独命中还是叠加命中？」",read:false},
+ {id:"n2",type:"task",day:"today",time:"09:15",from:"任务系统",title:"任务「通知中心实验」被指派给你",body:"截止今天 18:00，优先级高；包含未读计数与撤销恢复两项验收。",read:false},
+ {id:"n3",type:"comment",day:"today",time:"08:57",from:"陈默",title:"陈默评论了你的提交",body:"「撤销恢复原位置这点做得对，批量删除后计数也没有漂移。」",read:false},
+ {id:"n4",type:"system",day:"today",time:"08:30",from:"系统",title:"今晚 23:00 例行维护",body:"维护约 30 分钟，期间通知投递可能延迟，不影响已读状态。",read:true},
+ {id:"n5",type:"comment",day:"yesterday",time:"17:20",from:"苏青",title:"苏青回复了你的评论",body:"「分组折叠后整组标已读的入口放组头，确实比进列表里找快。」",read:false},
+ {id:"n6",type:"mention",day:"yesterday",time:"15:03",from:"周亦",title:"周亦在周会纪要里提到了你",body:"「下周演示顺序由 @你 负责串场，材料周五前冻结。」",read:false},
+ {id:"n7",type:"task",day:"yesterday",time:"11:48",from:"任务系统",title:"任务「权限矩阵」已完成",body:"依赖联动与变更摘要已通过检查，等待人工评审后升级阶段。",read:true},
+ {id:"n8",type:"system",day:"yesterday",time:"09:00",from:"系统",title:"存储空间使用率 82%",body:"建议清理旧的演示截图与导出包，或扩容到下一档。",read:true},
+ {id:"n9",type:"comment",day:"earlier",time:"周一 16:12",from:"何田",title:"何田评论了《周视图日程》",body:"「三方重叠分三栏后标题截断有点狠，想看看最小列宽的取舍。」",read:false},
+ {id:"n10",type:"task",day:"earlier",time:"周一 10:05",from:"任务系统",title:"任务「双栏差异对比」评审到期",body:"评审意见请在本周内回复，逾期将自动顺延到下一迭代。",read:true},
+ {id:"n11",type:"mention",day:"earlier",time:"上周五 14:26",from:"林小满",title:"林小满分享了筛选模式参考",body:"「Carbon 的 filtering 模式里已应用筛选指示写得很细，@你 看看。」",read:true},
+ {id:"n12",type:"system",day:"earlier",time:"上周四 08:00",from:"系统",title:"新版本可用",body:"工作台有可用更新，刷新页面即可，本地收藏与设置不受影响。",read:true}
+];
+const INCOMING=[
+ {type:"mention",from:"苏青",title:"苏青在《通知中心》里提到了你",body:"「@你 新通知到达时不要抢焦点，这条就是来验证的。」"},
+ {type:"task",from:"任务系统",title:"任务「图片裁剪实验」已创建",body:"候选排期在下一轮，包含比例锁定与键盘微调。"},
+ {type:"comment",from:"周亦",title:"周亦评论了你的实验",body:"「角标和页签计数同源之后，再没对不上过。」"},
+ {type:"system",from:"系统",title:"备份完成",body:"本地演示数据快照已生成，未上传任何内容。"}
+];
+let items=structuredClone(SEED);
+let filterStatus="all",filterType="all",groupBy=PARAMS.groupBy;
+let selected=new Set(),collapsed=new Set(),undoStack=[],incomingIndex=0,hiddenNew=0;
+let autoTimer=null,undoTimer=null,focusId=null;
+const $=id=>document.getElementById(id);
+const live=$("live");
+function announce(msg){live.textContent="";requestAnimationFrame(()=>{live.textContent=msg;});}
+function unreadCount(){return items.filter(i=>!i.read).length;}
+function visibleItems(){
+  return items.filter(i=>(filterStatus==="all"||(filterStatus==="unread"?!i.read:i.read))
+    &&(filterType==="all"||i.type===filterType));
+}
+function groupKey(item){return groupBy==="day"?item.day:item.type;}
+function groupLabel(key){return groupBy==="day"?DAY_LABEL[key]:TYPE_LABEL[key];}
+function grouped(list){
+  const order=groupBy==="day"?["today","yesterday","earlier"]:["mention","comment","task","system"];
+  const map=new Map(order.map(k=>[k,[]]));
+  for(const item of list){if(!map.has(groupKey(item)))map.set(groupKey(item),[]);map.get(groupKey(item)).push(item);}
+  return [...map.entries()].filter(([,rows])=>rows.length);
+}
+function pushUndo(action){
+  undoStack.push(action);if(undoStack.length>30)undoStack.shift();
+  $("undoText").textContent=action.label;
+  $("undoBar").hidden=false;
+  clearTimeout(undoTimer);
+  undoTimer=setTimeout(()=>{$("undoBar").hidden=true;},PARAMS.undoToastMs);
+}
+function markRead(ids,read,label){
+  const changed=[];
+  for(const id of ids){const item=items.find(i=>i.id===id);
+    if(item&&item.read!==read){changed.push({id,prev:item.read});item.read=read;}}
+  if(!changed.length){announce("没有需要变更的通知。");return;}
+  pushUndo({kind:"read",changed,label:label||("已将 "+changed.length+" 条标为"+(read?"已读":"未读")+"。")});
+  announce((label||("已将 "+changed.length+" 条标为"+(read?"已读":"未读")+"。"))+"剩余未读 "+unreadCount()+" 条。");
+  render();
+}
+function deleteItems(ids){
+  const removed=[];
+  items=items.filter((item,index)=>{if(ids.includes(item.id)){removed.push({item,index});return false;}return true;});
+  if(!removed.length)return;
+  for(const {item} of removed)selected.delete(item.id);
+  pushUndo({kind:"delete",removed,label:"已删除 "+removed.length+" 条通知。"});
+  announce("已删除 "+removed.length+" 条通知，可撤销。剩余未读 "+unreadCount()+" 条。");
+  render();
+}
+function undoLast(){
+  const action=undoStack.pop();if(!action){announce("没有可撤销的操作。");return;}
+  if(action.kind==="read"){
+    for(const {id,prev} of action.changed){const item=items.find(i=>i.id===id);if(item)item.read=prev;}
+  }else if(action.kind==="delete"){
+    for(const {item,index} of [...action.removed].sort((a,b)=>a.index-b.index))
+      items.splice(Math.min(index,items.length),0,item);
+  }
+  $("undoBar").hidden=true;
+  announce("已撤销。当前未读 "+unreadCount()+" 条，共 "+items.length+" 条。");
+  render();
+}
+function simulateArrival(){
+  const tpl=INCOMING[incomingIndex++%INCOMING.length];
+  const now=new Date();
+  const item={id:"n"+Date.now()+"-"+incomingIndex,type:tpl.type,day:"today",
+    time:String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"),
+    from:tpl.from,title:tpl.title,body:tpl.body,read:false};
+  items.unshift(item);
+  const visible=visibleItems().some(i=>i.id===item.id);
+  if(!visible)hiddenNew++;
+  const badge=$("bellBadge");
+  badge.classList.remove("pulse");void badge.offsetWidth;badge.classList.add("pulse");
+  announce("新通知："+item.title+"。未读共 "+unreadCount()+" 条。"+(visible?"":"（被当前筛选隐藏）"));
+  render(true);
+}
+function setAutoArrival(ms){
+  PARAMS.autoArrivalMs=ms;clearInterval(autoTimer);autoTimer=null;
+  if(ms>0)autoTimer=setInterval(simulateArrival,ms);
+}
+function syncCounts(){
+  const unread=unreadCount();
+  $("bellBadge").textContent=unread>99?"99+":String(unread);
+  $("bellBadge").hidden=unread===0;
+  $("bellBtn").setAttribute("aria-label","通知，未读 "+unread+" 条");
+  $("cntAll").textContent=items.length;
+  $("cntUnread").textContent=unread;
+  $("cntRead").textContent=items.length-unread;
+  $("markAllBtn").disabled=unread===0;
+  document.title=(unread?"（"+unread+"）":"")+"通知中心实验 · 手工精调 · UI Vault";
+}
+function render(keepFocus){
+  syncCounts();
+  const list=visibleItems();
+  $("listTitle").textContent={all:"全部通知",unread:"未读通知",read:"已读通知"}[filterStatus]
+    +(filterType==="all"?"":" · "+TYPE_LABEL[filterType]);
+  $("summary").textContent="显示 "+list.length+" / "+items.length+" 条 · 未读 "+unreadCount()+" 条";
+  const visibleIds=list.map(i=>i.id);
+  for(const id of [...selected])if(!items.some(i=>i.id===id))selected.delete(id);
+  const selVisible=visibleIds.filter(id=>selected.has(id));
+  $("selectVisible").checked=visibleIds.length>0&&selVisible.length===visibleIds.length;
+  $("selectVisible").indeterminate=selVisible.length>0&&selVisible.length<visibleIds.length;
+  $("batchBar").hidden=selected.size===0;
+  $("batchText").textContent="已选 "+selected.size+" 条";
+  $("hiddenHint").hidden=hiddenNew===0;
+  if(hiddenNew>0)$("hiddenHint").textContent="有 "+hiddenNew+" 条新通知被当前筛选隐藏，切换到「全部」即可查看。";
+  const root=$("groups");root.textContent="";
+  if(!list.length){
+    const empty=document.createElement("div");empty.className="empty";
+    empty.textContent=filterStatus==="unread"?"太好了，未读已经清空。切换到「全部」可以回看已读通知。"
+      :"当前筛选下没有通知。放宽类型或状态筛选试试。";
+    root.append(empty);return;
+  }
+  for(const [key,rows] of grouped(list)){
+    const section=document.createElement("section");section.className="group";
+    const head=document.createElement("div");head.className="group-head";
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="group-toggle";
+    const isCollapsed=collapsed.has(groupBy+":"+key);
+    toggle.setAttribute("aria-expanded",String(!isCollapsed));
+    const groupUnread=rows.filter(i=>!i.read).length;
+    toggle.innerHTML='<span class="chev" aria-hidden="true">▾</span>';
+    const name=document.createElement("span");name.textContent=groupLabel(key);toggle.append(name);
+    const cnt=document.createElement("span");cnt.className="gcnt";
+    cnt.textContent=rows.length+" 条"+(groupUnread?" · 未读 "+groupUnread:"");toggle.append(cnt);
+    toggle.addEventListener("click",()=>{
+      const k=groupBy+":"+key;
+      if(collapsed.has(k))collapsed.delete(k);else collapsed.add(k);
+      render(true);
+    });
+    const groupRead=document.createElement("button");groupRead.type="button";groupRead.className="group-read";
+    groupRead.textContent="本组全部已读";groupRead.disabled=groupUnread===0;
+    groupRead.addEventListener("click",()=>markRead(rows.map(i=>i.id),true,"已将「"+groupLabel(key)+"」组 "+groupUnread+" 条标为已读。"));
+    head.append(toggle,groupRead);section.append(head);
+    if(!isCollapsed){
+      const ul=document.createElement("ul");ul.className="items";
+      for(const item of rows)ul.append(renderItem(item));
+      section.append(ul);
+    }
+    root.append(section);
+  }
+  if(keepFocus&&focusId){
+    const el=root.querySelector('[data-id="'+CSS.escape(focusId)+'"]');
+    if(el&&document.activeElement!==el&&document.activeElement.closest(".stage"))el.focus({preventScroll:true});
+  }
+}
+function renderItem(item){
+  const li=document.createElement("li");
+  li.className="item "+(item.read?"is-read":"is-unread")+(selected.has(item.id)?" is-selected":"");
+  li.dataset.id=item.id;li.tabIndex=item.id===focusId||(!focusId)?0:-1;
+  if(!focusId)focusId=item.id;
+  li.setAttribute("aria-label",(item.read?"已读":"未读")+"，"+TYPE_LABEL[item.type]+"，"+item.title);
+  const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(item.id);
+  check.setAttribute("aria-label","选择："+item.title);
+  check.addEventListener("change",()=>{
+    if(check.checked)selected.add(item.id);else selected.delete(item.id);
+    render(true);
+  });
+  const avatar=document.createElement("span");avatar.className="avatar type-"+item.type;
+  avatar.textContent=item.from.slice(0,1);avatar.setAttribute("aria-hidden","true");
+  const main=document.createElement("div");main.className="item-main";
+  const title=document.createElement("div");title.className="item-title";title.textContent=item.title;
+  const body=document.createElement("div");body.className="item-body";body.textContent=item.body;
+  const meta=document.createElement("div");meta.className="item-meta";
+  if(!item.read){const dot=document.createElement("span");dot.className="unread-dot";dot.setAttribute("aria-hidden","true");meta.append(dot);}
+  const chip=document.createElement("span");chip.className="chip";chip.textContent=TYPE_LABEL[item.type];
+  const when=document.createElement("span");when.textContent=DAY_LABEL[item.day]+" "+item.time+" · "+item.from;
+  meta.append(chip,when);main.append(title,body,meta);
+  const actions=document.createElement("div");actions.className="item-actions";
+  const readBtn=document.createElement("button");readBtn.type="button";readBtn.tabIndex=-1;
+  readBtn.textContent=item.read?"标未读":"标已读";
+  readBtn.addEventListener("click",()=>{focusId=item.id;markRead([item.id],!item.read);});
+  const delBtn=document.createElement("button");delBtn.type="button";delBtn.tabIndex=-1;
+  delBtn.textContent="删除";
+  delBtn.addEventListener("click",()=>{focusId=null;deleteItems([item.id]);});
+  actions.append(readBtn,delBtn);
+  li.append(check,avatar,main,actions);
+  li.addEventListener("focus",()=>{focusId=item.id;});
+  li.addEventListener("click",e=>{
+    if(e.target.closest("button,input"))return;
+    focusId=item.id;
+    if(!item.read)markRead([item.id],true,"已将「"+item.title+"」标为已读。");
+  });
+  li.addEventListener("keydown",e=>onItemKeydown(e,item));
+  return li;
+}
+function onItemKeydown(e,item){
+  const rows=[...document.querySelectorAll(".item")];
+  const idx=rows.findIndex(el=>el.dataset.id===item.id);
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    const next=rows[idx+(e.key==="ArrowDown"?1:-1)];
+    if(next){focusId=next.dataset.id;rows.forEach(el=>el.tabIndex=el===next?0:-1);next.focus();}
+  }else if(e.key==="Enter"){
+    e.preventDefault();focusId=item.id;markRead([item.id],!item.read);
+  }else if(e.key.toLowerCase()==="x"){
+    e.preventDefault();
+    if(selected.has(item.id))selected.delete(item.id);else selected.add(item.id);
+    focusId=item.id;render(true);
+    const el=document.querySelector('[data-id="'+CSS.escape(item.id)+'"]');if(el)el.focus();
+  }else if(e.key==="Delete"||e.key==="Backspace"){
+    e.preventDefault();
+    const neighbor=rows[idx+1]||rows[idx-1];
+    focusId=neighbor?neighbor.dataset.id:null;
+    deleteItems([item.id]);
+    if(focusId){const el=document.querySelector('[data-id="'+CSS.escape(focusId)+'"]');if(el)el.focus();}
+  }
+}
+$("statusTabs").addEventListener("click",e=>{
+  const tab=e.target.closest("[data-status]");if(!tab)return;
+  filterStatus=tab.dataset.status;hiddenNew=0;focusId=null;
+  for(const t of document.querySelectorAll("#statusTabs .tab"))
+    t.setAttribute("aria-selected",String(t===tab));
+  announce("已切换到"+tab.textContent.trim()+"，显示 "+visibleItems().length+" 条。");
+  render();
+});
+$("typeFilter").addEventListener("change",e=>{
+  filterType=e.target.value;hiddenNew=0;focusId=null;render();
+  announce("类型筛选："+(filterType==="all"?"全部类型":TYPE_LABEL[filterType])+"，显示 "+visibleItems().length+" 条。");
+});
+$("groupBy").addEventListener("change",e=>{
+  groupBy=e.target.value;render(true);
+  announce("已按"+(groupBy==="day"?"日期":"类型")+"分组。");
+});
+$("markAllBtn").addEventListener("click",()=>markRead(items.map(i=>i.id),true,"已将全部未读标为已读。"));
+$("simulateBtn").addEventListener("click",simulateArrival);
+$("autoArrival").addEventListener("change",e=>{
+  setAutoArrival(Number(e.target.value));
+  announce(Number(e.target.value)?"自动到达已开启。":"自动到达已关闭。");
+});
+$("resetBtn").addEventListener("click",()=>{
+  items=structuredClone(SEED);selected.clear();collapsed.clear();undoStack=[];
+  hiddenNew=0;focusId=null;$("undoBar").hidden=true;
+  announce("演示数据已重置，未读 "+unreadCount()+" 条。");render();
+});
+$("selectVisible").addEventListener("change",e=>{
+  const ids=visibleItems().map(i=>i.id);
+  if(e.target.checked)ids.forEach(id=>selected.add(id));
+  else ids.forEach(id=>selected.delete(id));
+  render(true);
+});
+$("batchReadBtn").addEventListener("click",()=>{
+  markRead([...selected],true,"已将选中的通知标为已读。");selected.clear();render(true);
+});
+$("batchDeleteBtn").addEventListener("click",()=>deleteItems([...selected]));
+$("batchClearBtn").addEventListener("click",()=>{selected.clear();render(true);});
+$("undoBtn").addEventListener("click",undoLast);
+$("undoCloseBtn").addEventListener("click",()=>{$("undoBar").hidden=true;});
+$("bellBtn").addEventListener("click",()=>{
+  filterStatus="unread";hiddenNew=0;focusId=null;
+  for(const t of document.querySelectorAll("#statusTabs .tab"))
+    t.setAttribute("aria-selected",String(t.dataset.status==="unread"));
+  render();
+  announce("已打开未读列表，共 "+unreadCount()+" 条未读。");
+  const first=document.querySelector(".item");if(first)first.focus();
+});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("input,select,textarea")){
+    e.preventDefault();undoLast();
+  }
+});
+render();
+</script>
+</body>
+</html>
