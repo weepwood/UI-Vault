@@ -22,7 +22,8 @@ const curated=[
   {id:'virtual-scroll-lab',events:['getVirtualRange','renderWindow','scrollToIndex','prependRows','anchorScroll','overscan','aria-activedescendant','aria-setsize','aria-posinset','aria-live','prefers-reduced-motion','tanstack.com/virtual/latest/docs/api/virtualizer']},
   {id:'modal-dialog-lab',events:['openDialog','closeTopDialog','trapTabKey','focusStack','setBackgroundInert','lockScroll','returnFocus','aria-modal','aria-labelledby','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/dialog-modal']},
   {id:'cascade-tree-lab',events:['toggleNode','setSubtreeChecked','syncAncestors','nodeState','applySearch','onTreeKeydown','aria-multiselectable','aria-checked','mixed','aria-expanded','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/treeview']},
-  {id:'kanban-drag-lab',events:['startPointerDrag','computeDropTarget','moveCard','pickUpCard','moveCarryTarget','dropCarriedCard','cancelCarry','autoScrollStep','isColumnFull','wipLimit','aria-live','prefers-reduced-motion','atlassian.design/components/pragmatic-drag-and-drop']}
+  {id:'kanban-drag-lab',events:['startPointerDrag','computeDropTarget','moveCard','pickUpCard','moveCarryTarget','dropCarriedCard','cancelCarry','autoScrollStep','isColumnFull','wipLimit','aria-live','prefers-reduced-motion','atlassian.design/components/pragmatic-drag-and-drop']},
+  {id:'rich-text-toolbar-lab',events:['syncToolbarState','selectionchange','toggleInlineMark','wrapRange','splitUnwrap','setBlockFormat','clearFormatting','pendingMarks','pushHistory','undoEdit','redoEdit','onToolbarKeydown','aria-pressed','role="toolbar"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/toolbar']}
 ];
 
 for(const item of curated){

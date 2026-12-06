@@ -171,6 +171,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Pragmatic drag and drop 源码**，未引入其依赖；拖拽、落点判定与键盘搬运代码为独立实现。
 - 链式内嵌第 12 轮（2026-12-07，主题：拖拽交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 19. [富文本工具栏 · 选区状态同步与快捷键](../demos/curated/rich-text-toolbar-lab/index.html)
+
+- 来源：[W3C APG · Toolbar Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) 的工具栏焦点管理方向（单一 Tab 停靠点、方向键 roving tabindex、为编辑器工具栏提供快捷键入口）；APG 以 W3C Software and Document License 发布（署名复用），复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/rich-text-toolbar-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，文档为虚构演示数据。格式化不用已弃用的 `document.execCommand`，行内标记与撤销栈为自写 Range 操作，生产取舍（文档模型编辑器）写在同目录 `DESIGN.md`。
+- 当前能力：contenteditable 虚构文档，`selectionchange` 同步按钮 `aria-pressed`（可关掉对照状态过期），加粗/斜体/下划线/行内代码/占位链接与标题/引用/列表切换，折叠选区待输入标记，撤销/重做快照栈恢复选区偏移，Ctrl/⌘+B/I/U/Z 快捷键，Alt+F10 进入工具栏、方向键 roving tabindex、Esc 返回编辑区，字数与栈深度读数，aria-live 播报。与编辑器外壳、选区形变动效、素材浮动工具栏、内联编辑的区别是文本选区格式状态同步这一状态机。
+- 优先精调：跨标记边界的按下态判定口径、待输入标记保留时机、打字入栈防抖与撤销粒度、禁用按钮跳过、窄屏折行顺序一致性。
+- 授权边界：仅参考交互方向，**没有复制或移植 APG 示例源码**，未引入依赖；选区同步、格式化与撤销栈代码为独立实现。
+- 链式内嵌第 13 轮（2026-12-07，主题：编辑器交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
