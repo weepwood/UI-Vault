@@ -928,6 +928,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 96 轮（2026-12-07，主题：节奏敲击实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 103. [在线四子棋 · 落子重力、连四判定与棋谱复盘](../demos/curated/connect-four-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/connect-four-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；对局虚构，对手为本地启发式脚本（非真实 AI），状态只在页面内存，不联网对弈、不保存成绩。落子、判定、对手选列与复盘状态机为自写，取舍写在同目录 `DESIGN.md`。标题用通用称呼「四子棋」，不使用 Connect Four 商标与商业游戏素材。
+- 当前能力：7 列 × 6 行棋盘，`landingRow` 重力落点（落到该列最低空格），`dropColumn` 单入口落子（已结束/已暂停/复盘中/未轮到/列号无效/列已满六种情形拦截播报），`playTurn` 落子后 `findWinLine` 四方向连四判定与 `winLine` 高亮，手数 42 无连四判平局；`chooseOpponentColumn` 三档难度（入门种子随机不看胜负手、进阶取胜着不堵着、挑战胜着 > 堵着 > `linePotential` 连子潜力启发式），同种子选列可复现；`undoMove` 悔棋整步（连对手应招一并回退），`replayBoard`/`stepReplay`/`exitReplay` 棋谱步进复盘，`tickTimer`/`advanceTimer`/`togglePause` 计时与暂停（落第一子后推进）；棋盘 role=grid 方向键漫游焦点、回车/空格落子，七个按列落子按钮，aria-live 节流播报、响应式、prefers-reduced-motion。与自由落子五连、残局走子校验的区别是按列重力落子与连四状态机。
+- 优先精调：对手难度分档与堵着口径、启发式连子潜力权重与种子抖动、落子后对手延迟与动画、获胜连线与最后一手表达、悔棋整步与复盘步进口径。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 97 轮（2026-12-07，主题：四子棋实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
