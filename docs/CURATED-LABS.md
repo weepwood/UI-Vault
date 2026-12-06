@@ -937,6 +937,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 97 轮（2026-12-07，主题：四子棋实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 104. [在线弹球接球 · 轨迹预测、接球角度与耐久计分](../demos/curated/paddle-ball-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/paddle-ball-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；状态只在页面内存，不联网、不保存成绩。步进、预测、接球与耐久状态机为自写，取舍写在同目录 `DESIGN.md`。弹球接球为经典街机玩法机制，场地、配色与文案均为自写，不使用商业游戏素材。
+- 当前能力：20×24 离散网格场地（无砖块），`predictPath` 发球前按当前速度方向纯模拟（含墙体反弹、上限 300 步）给出轨迹点列、渲染为蓝点，`landingX` 给出预测落点列并以橙环标注，未发球时小球吸附挡板中央、预测随挡板移动更新；`stepBall` 单入口步进，`catchBall` 按落点分区决定反弹横向速度（左 -1/右 +1/中保持），`scoreForCatch` 接球 +10、连击每满 5 次 +20，`speedLevel`/`stepInterval` 每 5 次接球升一级（160→70 毫秒），`missLife` 漏接扣耐久 1 点（共 3 点）并清零连击、耗尽判终局；发球方向由 `mulberry32(种子+发球计数)` 决定可复现，种子输入/换种子/重开，`tickTimer`/`advanceTimer`/`togglePause` 计时与暂停；键盘 ← →/空格/P、指针与触屏按钮控制，场地 role=grid、aria-live 节流播报、响应式、prefers-reduced-motion（手动步进）。与反弹消砖关卡、蛇身移动、随机冒头的区别是无砖块的轨迹预测与接球角度状态机。
+- 优先精调：轨迹预测步数上限与落点口径、挡板宽度与接球分区角度、接球计分与连击里程碑、速度等级曲线、发球方向种子分布。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 98 轮（2026-12-07，主题：弹球接球实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
