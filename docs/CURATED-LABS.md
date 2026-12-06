@@ -946,6 +946,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 98 轮（2026-12-07，主题：弹球接球实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 105. [在线数织 · 行列计数、填涂推理与完成判定](../demos/curated/nonogram-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/nonogram-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；状态只在页面内存，不联网、不保存成绩。线索派生、填涂判定与提示状态机为自写，取舍写在同目录 `DESIGN.md`。数织为经典逻辑拼图玩法机制，图案与文案均为自写虚构，不使用商业游戏素材。
+- 当前能力：三档预置图案（爱心 5×5/小船 10×10/蘑菇 15×15），`rowClues`/`colClues` 由图案同源派生连续段计数线索；`paintCell` 按填涂/标叉模式切换、`cycleCell` 三态循环（空格）、`markCell` 右键标叉，已暂停/已完成拦截播报；`lineSatisfied` 判断行列填涂段与线索一致后置灰（只表示段长吻合、位置未必唯一，页面已注明），焦点行列高亮与五格分隔线；`checkErrors` 校验只标填错格不代改，`hintMove` 提示直接代填一格，`isSolved` 逐格与图案一致判完成，`correctCount`/`progressRate` 同源派生，`undoMove` 撤销，`tickTimer`/`advanceTimer`/`togglePause` 计时与暂停；棋盘 role=grid、每格原生按钮、方向键漫游焦点、aria-live 节流播报、响应式、prefers-reduced-motion。与数独的数字唯一性约束、扫雷的邻雷线索、绘画练习的自由临摹区别是按计数线索填涂成图的状态机。
+- 优先精调：图案尺寸与线索派生口径、模式切换与三态循环按键、线索置灰口径、校验与提示的辅助边界、焦点行列高亮表达。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 99 轮（2026-12-07，主题：数织实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
