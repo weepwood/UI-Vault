@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宠物医疗 · 医院医生筛选、就诊预约与疫苗提醒</title>
+<style>
+/* TUNING
+主题：薄荷绿底 + 深青点缀；疫苗到期、时段占用与就诊阶段用文字与纹理双表达，
+不只靠颜色区分已逾期/临近到期/正常与可约/已约/已过。
+布局阈值：>1040px 左侧宠物/医生/就诊/时段 + 右侧试算/预约栏；<1040px 单列堆叠。
+可调交互：宠物与疫苗在 PETS，医生在 DOCTORS，就诊类型与附加项在 VISITS/ADDONS，
+时段与取消费在 PARAMS，阶段在 STAGES，临近到期阈值在 PARAMS.soonDays。
+*/
+:root{--bg:#eef6f1;--panel:#fbfffc;--ink:#1f3329;--muted:#5f7769;--line:#d7e6dc;--accent:#0f766e;--accent-dark:#0b5a54;--accent-soft:#dff2ec;--amber:#9a5a12;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:94ch}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.vaccines{list-style:none;margin:10px 0 0;padding:0}
+.vaccines li{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px}
+.vaccines b{display:block;font-size:14px}
+.vaccines span{color:var(--muted);font-size:12px}
+.badge{flex:none;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff}
+.badge.overdue{background:var(--bad-soft);color:var(--bad);border-color:#f2c1bc}
+.badge.soon{background:var(--amber-soft);color:var(--amber);border-color:#ecd9ae}
+.badge.ok{background:var(--ok-soft);color:var(--ok);border-color:#bcdccf}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#eef3ef 0 6px,#dde8df 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.act[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--amber-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--ok-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.card{border:2px dashed var(--accent);border-radius:14px;padding:14px;background:var(--accent-soft);font-size:13px;margin-top:12px;white-space:pre-wrap;word-break:break-word}
+.card b{display:block;font-size:15px;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>宠物医疗 · 医院医生筛选、就诊预约与疫苗提醒</h1>
+<p class="lede">虚构演示：选宠物查看疫苗记录推导的到期状态，按科室、距离与排序筛选医院医生，选就诊类型与附加项试算费用，预约日期时段后模拟候诊、就诊与完成；疫苗就诊完成会更新到期记录。宠物、医院、医生、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；本页不作诊断与用药建议，不真预约、不联网、不保存。宠物不适请及时线下就医。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-pet">
+<h2 id="h-pet">1 · 宠物档案与疫苗记录</h2>
+<div class="options" id="petOptions"></div>
+<ul class="vaccines" id="vaccineList"></ul>
+<div class="row">
+<button class="act" id="reminderBtn" type="button" aria-pressed="true">疫苗到期提醒：已开启</button>
+<span class="hint" id="reminderHint"></span>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-doc">
+<h2 id="h-doc">2 · 医院医生筛选</h2>
+<h3>科室</h3>
+<div class="chips" id="deptChips" role="group" aria-label="科室筛选"></div>
+<h3>距离上限</h3>
+<div class="chips" id="distanceChips" role="group" aria-label="距离上限"></div>
+<h3>排序</h3>
+<div class="chips" id="sortChips" role="group" aria-label="排序方式"></div>
+<div class="options" id="doctorOptions" style="margin-top:12px"></div>
+<p class="hint" id="doctorHint"></p>
+</section>
+<section class="panel" aria-labelledby="h-visit">
+<h2 id="h-visit">3 · 就诊类型与附加项</h2>
+<div class="options" id="visitOptions"></div>
+<h3>附加项（可选）</h3>
+<div class="chips" id="addonChips" role="group" aria-label="附加项"></div>
+<p class="hint" id="visitHint"></p>
+</section>
+<section class="panel" aria-labelledby="h-slots">
+<h2 id="h-slots">4 · 就诊日期与时段</h2>
+<div class="chips" id="dateChips" role="group" aria-label="就诊日期"></div>
+<div class="slots" id="slotGrid" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
+<button class="act" id="clock6Btn" type="button">模拟时钟 +6 小时</button>
+<button class="act" id="clockDayBtn" type="button">模拟时钟 +1 天</button>
+<span class="hint" id="clockHint"></span>
+</div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">试算</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="bookBtn" type="button">确认预约（演示）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">预约与就诊进度</h2>
+<div id="orderBox"></div>
+</section>
+<section class="panel" aria-labelledby="h-log">
+<h2 id="h-log">动态</h2>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈方向（Apache-2.0，IBM）。本页为独立重实现，未复制 Carbon 源码或图标；宠物、医院、医生与费用均为虚构演示数据，不作诊断与用药建议。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const PARAMS={soonDays:30,slotHours:[9,10,11,14,15],days:5,cancelFreeHours:12,cancelRate:0.2};
+const PETS=[
+ {id:'doubao',name:'豆包',species:'猫',age:'2 岁',weightKg:4.2,vaccineFeeCents:18000,vaccines:[
+   {id:'triple',name:'猫三联',dueInDays:-10},{id:'rabies',name:'狂犬疫苗',dueInDays:20},{id:'deworm',name:'体内驱虫',dueInDays:90}]},
+ {id:'tuanzi',name:'团子',species:'狗',age:'5 岁',weightKg:12.0,vaccineFeeCents:22000,vaccines:[
+   {id:'six',name:'犬六联',dueInDays:45},{id:'rabies',name:'狂犬疫苗',dueInDays:-5},{id:'deworm',name:'体内驱虫',dueInDays:15}]},
+ {id:'niangao',name:'年糕',species:'猫',age:'8 岁',weightKg:5.1,vaccineFeeCents:18000,vaccines:[
+   {id:'triple',name:'猫三联',dueInDays:120},{id:'rabies',name:'狂犬疫苗',dueInDays:150},{id:'deworm',name:'体内驱虫',dueInDays:60}]}
+];
+const DOCTORS=[
+ {id:'d1',name:'林医生',hospital:'安宠动物医院（虚构）',dept:'免疫接种',rating:4.9,distanceKm:1.2,feeCents:3000,years:9},
+ {id:'d2',name:'周医生',hospital:'安宠动物医院（虚构）',dept:'内科',rating:4.8,distanceKm:1.2,feeCents:6000,years:12},
+ {id:'d3',name:'吴医生',hospital:'乐爪宠物诊所（虚构）',dept:'免疫接种',rating:4.7,distanceKm:2.6,feeCents:2000,years:6},
+ {id:'d4',name:'郑医生',hospital:'乐爪宠物诊所（虚构）',dept:'外科',rating:4.9,distanceKm:2.6,feeCents:8000,years:14},
+ {id:'d5',name:'何医生',hospital:'青禾动物医院（虚构）',dept:'眼科',rating:4.6,distanceKm:4.1,feeCents:7000,years:8},
+ {id:'d6',name:'罗医生',hospital:'青禾动物医院（虚构）',dept:'牙科',rating:4.8,distanceKm:4.1,feeCents:6500,years:10},
+ {id:'d7',name:'唐医生',hospital:'远山宠物医院（虚构）',dept:'内科',rating:4.5,distanceKm:7.8,feeCents:4000,years:5},
+ {id:'d8',name:'冯医生',hospital:'远山宠物医院（虚构）',dept:'外科',rating:4.7,distanceKm:7.8,feeCents:5500,years:11}
+];
+const DEPTS=['全部','免疫接种','内科','外科','眼科','牙科'];
+const DISTANCES=[{id:0,label:'不限距离'},{id:3,label:'3 公里内'},{id:5,label:'5 公里内'}];
+const SORTS=[{id:'rating',label:'评分优先'},{id:'distance',label:'距离优先'},{id:'fee',label:'诊费优先'}];
+const VISITS=[
+ {id:'vaccine',name:'疫苗接种',desc:'按宠物品种计疫苗费',baseCents:null},
+ {id:'checkup',name:'年度体检',desc:'基础体检套餐（演示）',baseCents:29900},
+ {id:'outpatient',name:'普通门诊',desc:'面诊评估（演示）',baseCents:8000}
+];
+const ADDONS=[
+ {id:'antibody',name:'抗体检测',cents:15000},
+ {id:'blood',name:'血常规',cents:8000},
+ {id:'deworm',name:'体内驱虫',cents:6000}
+];
+const STAGES=[
+ {id:'booked',name:'待就诊',desc:'预约已确认，请按时到院（演示）'},
+ {id:'waiting',name:'候诊中',desc:'已签到，等待叫号（演示）'},
+ {id:'visiting',name:'就诊中',desc:'医生面诊中（演示）'},
+ {id:'done',name:'已完成',desc:'就诊完成，记录已更新（演示）'}
+];
+let state;
+function freshState(){
+ return {petId:'doubao',dept:'全部',distanceCap:0,sort:'rating',doctorId:'d1',visitId:'vaccine',
+  addons:{},day:1,slotHour:10,othersTaken:{},clockHours:0,booking:null,
+  reminders:{doubao:true,tuanzi:true,niangao:true},
+  vaccines:JSON.parse(JSON.stringify(PETS.map(p=>({petId:p.id,items:p.vaccines})))),
+  log:['演示开始：宠物、医院与医生均为虚构，他人预约由本地脚本模拟。']};
+}
+state=freshState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function petOf(id){return PETS.find(p=>p.id===(id||state.petId));}
+function doctorOf(id){return DOCTORS.find(d=>d.id===(id||state.doctorId));}
+function visitOf(id){return VISITS.find(v=>v.id===(id||state.visitId));}
+function clockDays(){return Math.floor(state.clockHours/24);}
+function vaccineItems(petId){return state.vaccines.find(v=>v.petId===(petId||state.petId)).items;}
+function vaccineStatus(item){
+ const daysLeft=item.dueInDays-clockDays();
+ if(daysLeft<0)return {code:'overdue',label:'已逾期 '+(-daysLeft)+' 天',daysLeft};
+ if(daysLeft<=PARAMS.soonDays)return {code:'soon',label:daysLeft===0?'今天到期':daysLeft+' 天后到期',daysLeft};
+ return {code:'ok',label:daysLeft+' 天后到期',daysLeft};
+}
+function dueVaccines(petId){return vaccineItems(petId).filter(i=>vaccineStatus(i).code!=='ok');}
+function filterDoctors(){
+ return DOCTORS.filter(d=>(state.dept==='全部'||d.dept===state.dept)&&(!state.distanceCap||d.distanceKm<=state.distanceCap));
+}
+function sortDoctors(list){
+ const arr=list.slice();
+ if(state.sort==='distance')arr.sort((a,b)=>a.distanceKm-b.distanceKm||b.rating-a.rating);
+ else if(state.sort==='fee')arr.sort((a,b)=>a.feeCents-b.feeCents||b.rating-a.rating);
+ else arr.sort((a,b)=>b.rating-a.rating||a.distanceKm-b.distanceKm);
+ return arr;
+}
+function computeQuote(){
+ const pet=petOf(),doctor=doctorOf(),visit=visitOf();
+ const visitCents=visit.id==='vaccine'?pet.vaccineFeeCents:visit.baseCents;
+ const lines=[
+  {label:visit.name+(visit.id==='vaccine'?'（'+pet.species+'）':''),cents:visitCents},
+  {label:'医生诊费 · '+doctor.name,sub:doctor.hospital,cents:doctor.feeCents}
+ ];
+ let addonsCents=0;
+ for(const a of ADDONS)if(state.addons[a.id]){lines.push({label:'附加项 · '+a.name,cents:a.cents});addonsCents+=a.cents;}
+ const totalCents=visitCents+doctor.feeCents+addonsCents;
+ return {lines,visitCents,doctorFeeCents:doctor.feeCents,addonsCents,totalCents};
+}
+function slotKey(doctorId,day,hour){return doctorId+'|'+day+'|'+hour;}
+function seedTaken(doctorId,day,hour){
+ const idx=DOCTORS.findIndex(d=>d.id===doctorId);
+ return ((idx*13+day*7+hour*5)%9)<3;
+}
+function slotStartHours(day,hour){return day*24+(hour-8);}
+function slotState(doctorId,day,hour){
+ if(slotStartHours(day,hour)<=state.clockHours)return 'past';
+ const key=slotKey(doctorId,day,hour);
+ if(state.booking&&state.booking.stage<3&&slotKey(state.booking.doctorId,state.booking.day,state.booking.hour)===key)return 'mine';
+ if(seedTaken(doctorId,day,hour)||state.othersTaken[key])return 'taken';
+ return 'free';
+}
+function dateLabel(day){
+ const names=['今天','明天','后天'];
+ const d=new Date();d.setDate(d.getDate()+day);
+ const base=(d.getMonth()+1)+'月'+d.getDate()+'日';
+ return (names[day]?names[day]+' · ':'')+base;
+}
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);announce(msg);}
+function selectPet(id){state.petId=id;log('已切换宠物：'+petOf().name+'（'+petOf().species+'），到期提醒 '+(dueVaccines().length?dueVaccines().length+' 项需留意':'无')+'。');renderAll();}
+function toggleReminder(){
+ state.reminders[state.petId]=!state.reminders[state.petId];
+ log(petOf().name+' 的疫苗到期提醒已'+(state.reminders[state.petId]?'开启':'关闭')+'（演示，不发送真实通知）。');
+ renderAll();
+}
+function setDept(dept){state.dept=dept;renderAll();}
+function setDistanceCap(cap){state.distanceCap=cap;renderAll();}
+function setSort(sort){state.sort=sort;renderAll();}
+function selectDoctor(id){state.doctorId=id;log('已选择 '+doctorOf().hospital+' · '+doctorOf().name+'（'+doctorOf().dept+'）。');renderAll();}
+function selectVisitType(id){state.visitId=id;renderAll();}
+function toggleAddon(id){state.addons[id]=!state.addons[id];renderAll();}
+function selectDate(day){state.day=day;renderAll();}
+function selectSlot(hour){
+ if(slotState(state.doctorId,state.day,hour)!=='free'){announce('该时段不可约，请换一个时段。');return;}
+ state.slotHour=hour;renderAll();
+}
+function simulateOthers(){
+ let n=0;
+ for(const d of DOCTORS)for(let day=0;day<PARAMS.days;day++)for(const h of PARAMS.slotHours){
+  const key=slotKey(d.id,day,h);
+  if(slotState(d.id,day,h)==='free'&&((day*3+h+d.id.charCodeAt(1))%11===0)){state.othersTaken[key]=true;n++;}
+ }
+ log('脚本模拟他人预约占用了 '+n+' 个时段（演示标注）。');
+ renderAll();
+}
+function orderBlocker(){
+ if(state.booking&&state.booking.stage<3)return '已有进行中的预约，请先完成或取消后再预约。';
+ if(!filterDoctors().some(d=>d.id===state.doctorId))return '所选医生不在当前筛选结果中，请调整筛选或重新选择医生。';
+ const s=slotState(state.doctorId,state.day,state.slotHour);
+ if(s==='past')return '所选时段已过，请换一个时段。';
+ if(s!=='free')return '所选时段已被预约，请换一个时段。';
+ return '';
+}
+function placeBooking(){
+ const blocker=orderBlocker();
+ if(blocker){log('预约拦截：'+blocker);renderAll();return false;}
+ const q=computeQuote();
+ state.booking={petId:state.petId,doctorId:state.doctorId,visitId:state.visitId,day:state.day,hour:state.slotHour,
+  totalCents:q.totalCents,stage:0,addons:Object.keys(state.addons).filter(k=>state.addons[k])};
+ log('预约成功（演示）：'+petOf().name+' · '+visitOf().name+'，'+dateLabel(state.day)+' '+state.slotHour+':00，'+doctorOf().name+'，合计 '+formatMoney(q.totalCents)+'。');
+ renderAll();return true;
+}
+function advanceVisit(){
+ const b=state.booking;if(!b||b.stage>=3)return;
+ b.stage++;
+ if(b.stage===3){
+  if(b.visitId==='vaccine'){
+   const items=vaccineItems(b.petId).slice().sort((a,c)=>vaccineStatus(a).daysLeft-vaccineStatus(c).daysLeft);
+   const target=items[0];
+   target.dueInDays=clockDays()+365;
+   log('就诊完成（演示）：'+petOf(b.petId).name+' 的「'+target.name+'」记录已更新，下次到期约 365 天后。');
+  }else{
+   log('就诊完成（演示）：面诊记录已生成；本页不作诊断与用药建议，如有异常请遵线下医嘱。');
+  }
+ }else{
+  log('就诊进度：'+STAGES[b.stage].name+'（演示推进）。');
+ }
+ renderAll();
+}
+function cancelFeeCents(){
+ const b=state.booking;if(!b||b.stage>=3)return null;
+ if(b.stage>0)return null;
+ const hoursUntil=slotStartHours(b.day,b.hour)-state.clockHours;
+ if(hoursUntil>PARAMS.cancelFreeHours)return 0;
+ return Math.round(b.totalCents*PARAMS.cancelRate);
+}
+function cancelBooking(){
+ const b=state.booking;if(!b)return;
+ const fee=cancelFeeCents();
+ if(fee===null){log('取消拦截：就诊已开始或已完成，不能取消（演示规则）。');renderAll();return;}
+ log('预约已取消（演示），取消费 '+formatMoney(fee)+'，时段已释放。');
+ state.booking=null;renderAll();
+}
+function rescheduleBooking(){
+ const b=state.booking;if(!b||b.stage!==0){log('改期拦截：仅待就诊阶段可改期。');renderAll();return;}
+ if(b.day===state.day&&b.hour===state.slotHour){log('改期提示：请先在上方选择一个新的日期时段。');renderAll();return;}
+ const s=slotState(b.doctorId,state.day,state.slotHour);
+ if(s!=='free'){log('改期拦截：新时段不可约，请换一个时段。');renderAll();return;}
+ b.day=state.day;b.hour=state.slotHour;
+ log('改期成功（演示）：新时段 '+dateLabel(b.day)+' '+b.hour+':00，同一位医生。');
+ renderAll();
+}
+function advanceClock(hours){
+ state.clockHours+=hours;
+ let extra='';
+ const due=PETS.filter(p=>state.reminders[p.id]&&dueVaccines(p.id).length);
+ if(due.length)extra=' 疫苗提醒（演示）：'+due.map(p=>p.name+' 有 '+dueVaccines(p.id).length+' 项到期需留意').join('；')+'。';
+ log('模拟时钟推进 '+hours+' 小时，当前为第 '+(clockDays()+1)+' 天。'+extra);
+ renderAll();
+}
+function resetDemo(){state=freshState();log('演示已重置。');renderAll();}
+function onSlotKeydown(event){
+ const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'];
+ if(!keys.includes(event.key))return;
+ event.preventDefault();
+ const btns=[...document.querySelectorAll('#slotGrid .slot:not(:disabled)')];
+ const i=btns.indexOf(document.activeElement);if(i<0)return;
+ const step=(event.key==='ArrowRight'||event.key==='ArrowDown')?1:-1;
+ const next=btns[(i+step+btns.length)%btns.length];if(next)next.focus();
+}
+function renderPets(){
+ $('petOptions').innerHTML=PETS.map(p=>{
+  const due=dueVaccines(p.id).length;
+  return '<button type="button" class="option" aria-pressed="'+(p.id===state.petId)+'" data-pet="'+p.id+'"><b>'+escapeHtml(p.name)+' · '+p.species+'</b><span>'+p.age+' · '+p.weightKg+' kg'+(due?' · '+due+' 项疫苗需留意':' · 疫苗记录正常')+'</span></button>';
+ }).join('');
+ document.querySelectorAll('[data-pet]').forEach(el=>el.addEventListener('click',()=>selectPet(el.dataset.pet)));
+ $('vaccineList').innerHTML=vaccineItems().map(item=>{
+  const s=vaccineStatus(item);
+  return '<li><div><b>'+escapeHtml(item.name)+'</b><span>演示记录 · 阈值 '+PARAMS.soonDays+' 天内为临近到期</span></div><span class="badge '+s.code+'">'+s.label+'</span></li>';
+ }).join('');
+ const on=state.reminders[state.petId];
+ $('reminderBtn').setAttribute('aria-pressed',String(on));
+ $('reminderBtn').textContent='疫苗到期提醒：'+(on?'已开启':'已关闭');
+ $('reminderHint').textContent=dueVaccines().length?petOf().name+' 有 '+dueVaccines().length+' 项疫苗已逾期或临近到期，建议预约接种（演示提示）。':'当前宠物疫苗记录均在正常区间。';
+}
+function renderDoctors(){
+ $('deptChips').innerHTML=DEPTS.map(d=>'<button type="button" class="chip" aria-pressed="'+(d===state.dept)+'" data-dept="'+d+'">'+d+'</button>').join('');
+ document.querySelectorAll('[data-dept]').forEach(el=>el.addEventListener('click',()=>setDept(el.dataset.dept)));
+ $('distanceChips').innerHTML=DISTANCES.map(d=>'<button type="button" class="chip" aria-pressed="'+(d.id===state.distanceCap)+'" data-dist="'+d.id+'">'+d.label+'</button>').join('');
+ document.querySelectorAll('[data-dist]').forEach(el=>el.addEventListener('click',()=>setDistanceCap(Number(el.dataset.dist))));
+ $('sortChips').innerHTML=SORTS.map(s=>'<button type="button" class="chip" aria-pressed="'+(s.id===state.sort)+'" data-sort="'+s.id+'">'+s.label+'</button>').join('');
+ document.querySelectorAll('[data-sort]').forEach(el=>el.addEventListener('click',()=>setSort(el.dataset.sort)));
+ const list=sortDoctors(filterDoctors());
+ $('doctorOptions').innerHTML=list.length?list.map(d=>
+  '<button type="button" class="option" aria-pressed="'+(d.id===state.doctorId)+'" data-doctor="'+d.id+'"><b>'+escapeHtml(d.name)+' · '+d.dept+'</b><span>'+escapeHtml(d.hospital)+'</span><span>评分 '+d.rating+' · '+d.distanceKm+' 公里 · 执业 '+d.years+' 年 · 诊费 '+formatMoney(d.feeCents)+'</span></button>'
+ ).join(''):'<p class="hint">当前筛选下没有医生，请放宽科室或距离。</p>';
+ document.querySelectorAll('[data-doctor]').forEach(el=>el.addEventListener('click',()=>selectDoctor(el.dataset.doctor)));
+ $('doctorHint').textContent=list.some(d=>d.id===state.doctorId)?'共 '+list.length+' 位医生可选（虚构名录）。':'所选医生不在当前筛选结果中，试算仍按所选医生计算，预约会被拦截。';
+}
+function renderOptions(){
+ $('visitOptions').innerHTML=VISITS.map(v=>{
+  const cents=v.id==='vaccine'?petOf().vaccineFeeCents:v.baseCents;
+  return '<button type="button" class="option" aria-pressed="'+(v.id===state.visitId)+'" data-visit="'+v.id+'"><b>'+v.name+' · '+formatMoney(cents)+'</b><span>'+v.desc+'</span></button>';
+ }).join('');
+ document.querySelectorAll('[data-visit]').forEach(el=>el.addEventListener('click',()=>selectVisitType(el.dataset.visit)));
+ $('addonChips').innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+Boolean(state.addons[a.id])+'" data-addon="'+a.id+'">'+a.name+' +'+formatMoney(a.cents)+'</button>').join('');
+ document.querySelectorAll('[data-addon]').forEach(el=>el.addEventListener('click',()=>toggleAddon(el.dataset.addon)));
+ $('visitHint').textContent=state.visitId==='vaccine'&&dueVaccines().length?'当前宠物有疫苗已逾期或临近到期，疫苗接种完成后将更新最紧迫一项的到期记录（演示）。':'附加项为演示项目，是否需要请以线下医生评估为准。';
+}
+function renderSlots(){
+ $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,day)=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
+ document.querySelectorAll('[data-day]').forEach(el=>el.addEventListener('click',()=>selectDate(Number(el.dataset.day))));
+ const labels={free:'可约',taken:'已约',mine:'我的预约',past:'已过'};
+ $('slotGrid').innerHTML=PARAMS.slotHours.map(hour=>{
+  const s=slotState(state.doctorId,state.day,hour);
+  return '<button type="button" class="slot'+(s!=='free'?' full':'')+'" aria-pressed="'+(hour===state.slotHour&&s==='free')+'" data-hour="'+hour+'" '+(s!=='free'?'disabled':'')+'><b>'+hour+':00</b><span>'+labels[s]+' · '+doctorOf().name+'</span></button>';
+ }).join('');
+ document.querySelectorAll('#slotGrid .slot').forEach(el=>{
+  el.addEventListener('click',()=>selectSlot(Number(el.dataset.hour)));
+  el.addEventListener('keydown',onSlotKeydown);
+ });
+ $('clockHint').textContent='模拟时钟：第 '+(clockDays()+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
+}
+function renderQuote(){
+ const q=computeQuote();const blocker=orderBlocker();
+ $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约：'+escapeHtml(petOf().name)+' · '+visitOf().name+'，'+dateLabel(state.day)+' '+state.slotHour+':00，'+escapeHtml(doctorOf().name)+'。</div>';
+ $('quoteList').innerHTML=q.lines.map(l=>'<li><span>'+escapeHtml(l.label)+(l.sub?'<span class="sub"> '+escapeHtml(l.sub)+'</span>':'')+'</span><span>'+formatMoney(l.cents)+'</span></li>').join('')
+  +'<li class="total"><span>合计（整数分试算）</span><span>'+formatMoney(q.totalCents)+'</span></li>';
+ $('bookBtn').disabled=Boolean(blocker);
+}
+function renderOrder(){
+ const b=state.booking;
+ if(!b){$('orderBox').innerHTML='<p class="hint">暂无预约。选好宠物、医生、就诊类型与时段后确认预约；取消规则：距就诊 '+PARAMS.cancelFreeHours+' 小时外免费，'+PARAMS.cancelFreeHours+' 小时内收合计 20%，就诊开始后不可取消（演示规则）。</p>';return;}
+ const fee=cancelFeeCents();
+ const stages=STAGES.map((s,i)=>'<li class="'+(i<b.stage||b.stage===3?'done':i===b.stage?'now':'')+'"><span class="dot">'+(i<b.stage||b.stage===3?'✓':i+1)+'</span><div><b>'+s.name+'</b><span>'+s.desc+'</span></div></li>').join('');
+ let card='';
+ if(b.stage===3)card='<div class="card"><b>就诊记录（虚构演示）</b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+' · '+escapeHtml(doctorOf(b.doctorId).hospital)+' '+escapeHtml(doctorOf(b.doctorId).name)+'\n合计 '+formatMoney(b.totalCents)+'。本记录不作诊断与用药建议，后续安排请遵线下医嘱。</div>';
+ $('orderBox').innerHTML='<p><b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+'</b><br><span class="hint">'+escapeHtml(doctorOf(b.doctorId).hospital)+' · '+escapeHtml(doctorOf(b.doctorId).name)+'（'+doctorOf(b.doctorId).dept+'）<br>'+dateLabel(b.day)+' '+b.hour+':00 · 合计 '+formatMoney(b.totalCents)+(b.stage<3?' · 当前取消费 '+(fee===null?'不可取消':formatMoney(fee)):'')+'</span></p>'
+  +'<ol class="stages">'+stages+'</ol>'+card
+  +'<div class="row">'
+  +(b.stage<3?'<button class="act primary" id="advanceBtn" type="button">推进就诊（演示）</button>':'')
+  +(b.stage===0?'<button class="act" id="rescheduleBtn" type="button">改期到所选时段</button><button class="act" id="cancelBtn" type="button">取消预约</button>':'')
+  +'</div>';
+ const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceVisit);
+ const res=$('rescheduleBtn');if(res)res.addEventListener('click',rescheduleBooking);
+ const can=$('cancelBtn');if(can)can.addEventListener('click',cancelBooking);
+}
+function renderLog(){$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');}
+function renderAll(){renderPets();renderDoctors();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();}
+$('reminderBtn').addEventListener('click',toggleReminder);
+$('othersBtn').addEventListener('click',simulateOthers);
+$('clock6Btn').addEventListener('click',()=>advanceClock(6));
+$('clockDayBtn').addEventListener('click',()=>advanceClock(24));
+$('bookBtn').addEventListener('click',placeBooking);
+$('resetBtn').addEventListener('click',resetDemo);
+renderAll();
+</script>
+</body>
+</html>
