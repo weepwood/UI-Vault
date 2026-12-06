@@ -81,6 +81,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Motion 源码**，未引入其依赖；弹簧积分与渲染代码为独立实现。触摸设备无悬停时圆环仅在按住舞台时出现。
 - 链式内嵌第 2 轮（2026-12-07，主题：弹簧光标跟随）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 9. [粘性视觉 · 滚动叙事布局](../demos/curated/sticky-scrollytelling-lab/index.html)
+
+- 来源：[Scrollama](https://github.com/russellsamora/scrollama)（Russell Samora，MIT 许可证）以 IntersectionObserver 判定叙事步骤、CSS `position: sticky` 固定图形的 scrollytelling 交互方向；仓库原在 `russellgoldenberg/scrollama`，实施前已核实现规范地址与许可证。
+- 文件：`demos/curated/sticky-scrollytelling-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接。
+- 当前能力：左侧粘性视觉面板随右侧五段步骤滚动切换五层场景（全景、峰值、对比、趋势、行动），判定带 `rootMargin` 收窄到视口中部；步骤进度条与百分比、圆点导航、上一步 / 下一步、键盘方向键与 PageUp / PageDown、粘性偏移与步高滑杆、移动端顶部粘性、减少动效直接切换。
+- 优先精调：粘性偏移与面板高度比例、步高 82vh 的阅读节奏、判定带切换点、移动端顶部粘性遮挡上限、场景淡入位移。
+- 授权边界：仅参考交互方向，**没有复制或移植 Scrollama 源码**，未引入其依赖；判定与渲染代码为独立实现，页面数据为虚构演示数据。与应用壳布局的区别是编辑型内容叙事，而非工作台分栏。
+- 链式内嵌第 3 轮（2026-12-07，主题：布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
