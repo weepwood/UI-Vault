@@ -19,7 +19,8 @@ const curated=[
   {id:'inline-edit-lab',events:['startEdit','commitEdit','cancelEdit','undoLast','validateField','saveDelayMs','undoWindowMs','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/forms-pattern']},
   {id:'drop-upload-lab',events:['handleDrop','validateFile','enqueueFiles','pumpQueue','pauseItem','cancelItem','retryItem','totalProgress','dragDepth','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/file-uploader']},
   {id:'multi-step-form-lab',events:['validateStep','goToStep','jumpToStep','saveDraft','restoreDraft','discardDraft','localStorage','aria-current','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/progress-indicator']},
-  {id:'virtual-scroll-lab',events:['getVirtualRange','renderWindow','scrollToIndex','prependRows','anchorScroll','overscan','aria-activedescendant','aria-setsize','aria-posinset','aria-live','prefers-reduced-motion','tanstack.com/virtual/latest/docs/api/virtualizer']}
+  {id:'virtual-scroll-lab',events:['getVirtualRange','renderWindow','scrollToIndex','prependRows','anchorScroll','overscan','aria-activedescendant','aria-setsize','aria-posinset','aria-live','prefers-reduced-motion','tanstack.com/virtual/latest/docs/api/virtualizer']},
+  {id:'modal-dialog-lab',events:['openDialog','closeTopDialog','trapTabKey','focusStack','setBackgroundInert','lockScroll','returnFocus','aria-modal','aria-labelledby','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/dialog-modal']}
 ];
 
 for(const item of curated){
