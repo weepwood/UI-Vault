@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智能家居场景 · 设备联动、场景触发与能耗汇总</title>
+<style>
+/* TUNING
+   主题：暖灰家居面板 + 琥珀强调；设备状态用开关位置、符号芯片与文字共同表达，
+   离线设备置灰并明确标注「离线」，不只靠颜色区分。
+   布局：顶部能耗读数，场景卡片一行，房间三列设备卡，底部自动化规则与事件日志；
+   980px 以下房间两列，640px 以下单列。
+   交互：场景一键应用逐台写入并在日志逐台列示，离线设备跳过并说明；
+   自动化规则可启停，传感器事件为本地模拟触发；能耗按额定功率与当前状态实时汇总，
+   今日用电按模拟时钟累计。键盘：全部原生开关/滑杆/按钮，数字键 1–4 应用场景。 */
+:root{--bg:#171512;--panel:#221f1a;--panel2:#2b2721;--ink:#f5efe4;--muted:#b8ab94;--line:#3d372d;--accent:#f5b544;--accent2:#7dd3a8;--bad:#f87171;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#4a3517 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:27px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12.5px}
+.scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.scene{text-align:left;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:14px;padding:14px;cursor:pointer;font:inherit}
+.scene:hover{border-color:var(--accent)}
+.scene[aria-pressed="true"]{border-color:var(--accent);background:#3a2c14;box-shadow:inset 0 0 0 1px var(--accent)}
+.scene b{display:block;font-size:16px;margin-bottom:4px}
+.scene small{color:var(--muted);line-height:1.45;display:block}
+.scene .key{float:right;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:12px}
+.rooms{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+.room h3{margin:0 0 4px;font-size:16px}
+.room .roompower{color:var(--muted);font-size:13px;margin:0 0 12px;font-variant-numeric:tabular-nums}
+.device{border:1px solid var(--line);background:#1b1813;border-radius:12px;padding:12px;margin-bottom:10px}
+.device.offline{opacity:.55;border-style:dashed}
+.device .top{display:flex;align-items:center;gap:10px}
+.device .icon{font-size:20px;width:28px;text-align:center}
+.device .name{font-weight:700;flex:1;min-width:0}
+.device .kind{color:var(--muted);font-size:12.5px}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.chip.on{color:#241a05;background:var(--accent);border-color:var(--accent);font-weight:700}
+.chip.offline{color:var(--bad);border-color:var(--bad)}
+.switch{position:relative;width:48px;height:27px;border-radius:99px;border:1px solid var(--line);background:#100e0a;cursor:pointer;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:left .18s,background .18s}
+.switch[aria-checked="true"]{background:#6b4d12;border-color:var(--accent)}
+.switch[aria-checked="true"]::after{left:24px;background:var(--accent)}
+.switch:disabled{cursor:not-allowed;opacity:.5}
+.sliderrow{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted);font-size:13px}
+.sliderrow label{min-width:52px}
+.sliderrow input{flex:1;accent-color:var(--accent);height:26px;min-width:0}
+.sliderrow output{min-width:58px;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.device .watt{color:var(--muted);font-size:12.5px;margin-top:8px;font-variant-numeric:tabular-nums}
+.bottom{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.rule{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);background:#1b1813;border-radius:12px;padding:12px;margin-bottom:10px}
+.rule .body{flex:1;min-width:0}
+.rule b{display:block}
+.rule p{margin:2px 0;color:var(--muted);font-size:13px}
+.rule .last{font-size:12.5px;color:var(--accent2)}
+.sensors{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:99px;padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.log li{border-top:1px dashed var(--line);padding:7px 2px;font-size:13.5px;color:var(--muted)}
+.log li:first-child{border-top:0}
+.log .t{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:8px}
+.log li.warn{color:#fca5a5}
+.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:12px}
+.field{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:11px 0;color:var(--muted);font-size:14px}
+.field output{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range].param{width:150px;accent-color:var(--accent)}
+footer{color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:980px){.rooms{grid-template-columns:repeat(2,1fr)}.scenes{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.bottom{grid-template-columns:1fr}}
+@media(max-width:640px){.rooms,.scenes{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.switch::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>智能家居场景 · 设备联动、场景触发与能耗汇总</h1>
+<p>虚构三房间十三台设备：灯光亮度与色温、空调温度、窗帘开合、智能插座。场景一键应用逐台写入，离线设备跳过并说明；自动化规则可启停，由下方按钮模拟传感器事件触发；能耗按额定功率与当前状态实时汇总，今日用电随模拟时钟累计。不连接真实家居设备。</p>
+</header>
+
+<section class="stats" aria-label="能耗与状态汇总" id="stats"></section>
+
+<section class="card" aria-labelledby="scene-h">
+<h2 id="scene-h">场景</h2>
+<p class="sub">点击应用（或按数字键 1–4）。当前状态与场景一致时卡片高亮；离线设备会被跳过并在日志说明。</p>
+<div class="scenes" id="scenes"></div>
+<div class="controls">
+<button id="undo-btn" disabled>撤销上次场景/自动化</button>
+<button id="reset-btn">重置演示数据</button>
+</div>
+</section>
+
+<section aria-label="房间与设备"><div class="rooms" id="rooms"></div></section>
+
+<div class="bottom">
+<section class="card" aria-labelledby="auto-h">
+<h2 id="auto-h">自动化规则（模拟传感器）</h2>
+<p class="sub">规则开关决定传感器事件是否执行动作。当前环境读数：<span id="sensor-readout">—</span></p>
+<div id="rules"></div>
+<h2 style="margin-top:18px">模拟传感器事件</h2>
+<div class="sensors">
+<button data-sensor="sunset">🌇 模拟日落</button>
+<button data-sensor="away">🚪 模拟无人 30 分钟</button>
+<button data-sensor="dry">💧 模拟湿度降至 35%</button>
+<button data-sensor="hot">🌡 模拟室温升至 29°C</button>
+<button data-sensor="home">🏠 模拟有人回家</button>
+</div>
+<div class="field"><label for="simspeed">模拟时钟速度</label>
+<span><input class="param" id="simspeed" type="range" min="0" max="120" step="10" value="30"> <output id="simspeed-out">30 分钟/秒</output></span></div>
+<div class="field"><label for="tariff">电价（元/kWh）</label>
+<span><input class="param" id="tariff" type="range" min="30" max="120" step="5" value="60"> <output id="tariff-out">¥0.60</output></span></div>
+</section>
+
+<section class="card" aria-labelledby="log-h">
+<h2 id="log-h">事件日志</h2>
+<p class="sub">场景逐台写入、自动化触发与跳过原因都记录在这里（最新在上）。</p>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+
+<footer>
+<p>设计参考：<a href="https://github.com/home-assistant/frontend" style="color:var(--accent)">Home Assistant 前端</a>的实体状态、场景（scene）与自动化（automation）方向，Apache-2.0；本页为独立重实现，未复制其源码，未引入依赖，设备与能耗均为虚构演示数据，不连接真实家居。</p>
+</footer>
+</div>
+<p class="sr" role="status" aria-live="polite" id="live"></p>
+
+<script>
+'use strict';
+/* 参数：模拟时钟、电价与能耗口径集中在此，见 CSS 顶部 TUNING。 */
+const PARAMS={simMinutesPerSecond:30,tariffYuanPerKwh:0.6,logLimit:40};
+const ROOMS=['客厅','卧室','书房'];
+const KIND_META={light:{icon:'💡',label:'灯光'},climate:{icon:'❄️',label:'空调'},cover:{icon:'🪟',label:'窗帘'},switch:{icon:'🔌',label:'智能插座'}};
+function freshDevices(){return[
+ {id:'living-main',room:'客厅',name:'客厅主灯',kind:'light',on:true,brightness:80,tempK:4000,ratedW:36,online:true},
+ {id:'living-floor',room:'客厅',name:'落地灯',kind:'light',on:false,brightness:60,tempK:3000,ratedW:12,online:true},
+ {id:'living-ac',room:'客厅',name:'客厅空调',kind:'climate',on:true,temp:25,ratedW:1100,online:true},
+ {id:'living-curtain',room:'客厅',name:'客厅窗帘',kind:'cover',on:true,open:70,ratedW:8,online:true},
+ {id:'living-tv',room:'客厅',name:'电视插座',kind:'switch',on:true,ratedW:95,online:true},
+ {id:'bed-lamp',room:'卧室',name:'床头灯',kind:'light',on:false,brightness:40,tempK:2700,ratedW:9,online:true},
+ {id:'bed-ac',room:'卧室',name:'卧室空调',kind:'climate',on:false,temp:26,ratedW:900,online:true},
+ {id:'bed-curtain',room:'卧室',name:'卧室窗帘',kind:'cover',on:false,open:0,ratedW:8,online:false},
+ {id:'bed-humidifier',room:'卧室',name:'加湿器插座',kind:'switch',on:false,ratedW:30,online:true},
+ {id:'study-desk',room:'书房',name:'书房台灯',kind:'light',on:true,brightness:90,tempK:4500,ratedW:11,online:true},
+ {id:'study-strip',room:'书房',name:'氛围灯带',kind:'light',on:false,brightness:50,tempK:3200,ratedW:18,online:false},
+ {id:'study-curtain',room:'书房',name:'书房窗帘',kind:'cover',on:true,open:45,ratedW:8,online:true},
+ {id:'study-pc',room:'书房',name:'电脑插座',kind:'switch',on:true,ratedW:180,online:true}
+];}
+const SCENES=[
+ {id:'home',name:'回家模式',desc:'客厅主灯与落地灯亮起，窗帘打开，空调 25°C',targets:{'living-main':{on:true,brightness:85,tempK:4000},'living-floor':{on:true,brightness:60},'living-curtain':{on:true,open:80},'living-ac':{on:true,temp:25},'living-tv':{on:true}}},
+ {id:'movie',name:'观影模式',desc:'客厅调暗、窗帘关闭，电视插座通电',targets:{'living-main':{on:true,brightness:15,tempK:2700},'living-floor':{on:false},'living-curtain':{on:true,open:0},'living-tv':{on:true},'study-desk':{on:false}}},
+ {id:'sleep',name:'睡眠模式',desc:'全屋灯光关闭，卧室空调 26°C、窗帘关闭',targets:{'living-main':{on:false},'living-floor':{on:false},'living-tv':{on:false},'bed-lamp':{on:true,brightness:20,tempK:2700},'bed-ac':{on:true,temp:26},'bed-curtain':{on:true,open:0},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}},
+ {id:'away',name:'离家模式',desc:'关闭灯光、空调与插座，窗帘半开通风',targets:{'living-main':{on:false},'living-floor':{on:false},'living-ac':{on:false},'living-tv':{on:false},'living-curtain':{on:true,open:50},'bed-lamp':{on:false},'bed-ac':{on:false},'bed-humidifier':{on:false},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}}
+];
+const RULES=[
+ {id:'sunset-lights',name:'日落开灯',desc:'光照低于阈值时，打开客厅主灯与落地灯（70%）',sensor:'sunset'},
+ {id:'away-ac',name:'无人关空调',desc:'无人满 30 分钟时，关闭全部空调',sensor:'away'},
+ {id:'dry-humidifier',name:'湿度低开加湿器',desc:'湿度低于 40% 时，打开加湿器插座',sensor:'dry'},
+ {id:'hot-ac',name:'高温开空调',desc:'室温高于 28°C 时，客厅空调开至 24°C',sensor:'hot'},
+ {id:'home-scene',name:'回家自动场景',desc:'检测到有人回家时，应用「回家模式」',sensor:'home'}
+];
+function freshState(){return{devices:freshDevices(),rules:RULES.map(r=>({...r,enabled:r.id!=='hot-ac',lastTriggered:null})),
+ sensors:{tempC:26.5,humidity:52,lux:420,occupied:true},todayKwh:1.86,simMinutes:19*60+24,log:[],undoSnapshot:null,lastScene:null};}
+let state=freshState();
+const $=id=>document.getElementById(id);
+const deviceById=(s,id)=>s.devices.find(d=>d.id===id);
+/* 能耗模型：额定功率 × 状态系数。灯光按亮度比例，空调按与 26°C 的温差
+   提高负载率，窗帘仅待机小功率，插座通电即额定功率。离线/关闭为 0。 */
+function devicePower(d){
+ if(!d.online||!d.on)return 0;
+ if(d.kind==='light')return d.ratedW*d.brightness/100;
+ if(d.kind==='climate')return d.ratedW*(0.5+Math.min(Math.abs(d.temp-26),6)/12);
+ if(d.kind==='cover')return d.open>0?5:2;
+ return d.ratedW;
+}
+const totalPower=s=>s.devices.reduce((sum,d)=>sum+devicePower(d),0);
+const roomPower=(s,room)=>s.devices.filter(d=>d.room===room).reduce((sum,d)=>sum+devicePower(d),0);
+function formatPower(w){return w>=1000?(w/1000).toFixed(2)+' kW':Math.round(w)+' W';}
+function formatClock(min){const m=((Math.round(min)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function describeDevice(d){
+ if(!d.online)return'离线';
+ if(!d.on)return'已关闭';
+ if(d.kind==='light')return'亮度 '+d.brightness+'% · '+d.tempK+'K';
+ if(d.kind==='climate')return'制冷 '+d.temp+'°C';
+ if(d.kind==='cover')return'开合 '+d.open+'%';
+ return'已通电';
+}
+function snapshotDevices(s){return JSON.parse(JSON.stringify(s.devices));}
+function pushLog(s,text,warn){s.log.unshift({at:formatClock(s.simMinutes),text,warn:!!warn});s.log=s.log.slice(0,PARAMS.logLimit);}
+/* 场景应用单入口：逐台写入，离线跳过并记录；返回 {applied,skipped} 供播报。 */
+function applyScene(s,sceneId){
+ const scene=SCENES.find(x=>x.id===sceneId);if(!scene)return{applied:[],skipped:[]};
+ s.undoSnapshot=snapshotDevices(s);
+ const applied=[],skipped=[];
+ for(const[id,target]of Object.entries(scene.targets)){
+  const d=deviceById(s,id);if(!d)continue;
+  if(!d.online){skipped.push(d.name);pushLog(s,'⚠ '+scene.name+'：'+d.name+' 离线，已跳过',true);continue;}
+  Object.assign(d,target);applied.push(d.name);
+  pushLog(s,scene.name+' → '+d.name+'：'+describeDevice(d));
+ }
+ s.lastScene=sceneId;
+ return{applied,skipped,scene};
+}
+function sceneMatches(s,scene){
+ return Object.entries(scene.targets).every(([id,target])=>{
+  const d=deviceById(s,id);if(!d||!d.online)return true;
+  return Object.entries(target).every(([k,v])=>d[k]===v);
+ });
+}
+function toggleDevice(s,id){
+ const d=deviceById(s,id);if(!d||!d.online)return null;
+ d.on=!d.on;
+ if(d.kind==='cover'&&d.on&&d.open===0)d.open=50;
+ if(d.kind==='cover'&&!d.on)d.open=0;
+ pushLog(s,(d.on?'打开 ':'关闭 ')+d.name+'（'+describeDevice(d)+'）');
+ return d;
+}
+function setDeviceValue(s,id,key,value){
+ const d=deviceById(s,id);if(!d||!d.online)return null;
+ d[key]=value;
+ if(key==='open')d.on=value>0;
+ if((key==='brightness'||key==='temp')&&value>0)d.on=true;
+ return d;
+}
+/* 自动化单入口：传感器事件先更新环境读数，再按规则启停决定是否执行动作。 */
+function applyAutomation(s,rule){
+ const applied=[],skipped=[];
+ const set=(id,target)=>{
+  const d=deviceById(s,id);if(!d)return;
+  if(!d.online){skipped.push(d.name);pushLog(s,'⚠ 自动化「'+rule.name+'」：'+d.name+' 离线，已跳过',true);return;}
+  Object.assign(d,target);applied.push(d.name);
+  pushLog(s,'自动化「'+rule.name+'」→ '+d.name+'：'+describeDevice(d));
+ };
+ if(rule.id==='sunset-lights'){set('living-main',{on:true,brightness:70});set('living-floor',{on:true,brightness:70});}
+ if(rule.id==='away-ac'){set('living-ac',{on:false});set('bed-ac',{on:false});}
+ if(rule.id==='dry-humidifier'){set('bed-humidifier',{on:true});}
+ if(rule.id==='hot-ac'){set('living-ac',{on:true,temp:24});}
+ if(rule.id==='home-scene'){const r=applyScene(s,'home');applied.push(...r.applied);skipped.push(...r.skipped);}
+ rule.lastTriggered=formatClock(s.simMinutes);
+ return{applied,skipped};
+}
+function simulateSensor(s,kind){
+ if(kind==='sunset')s.sensors.lux=60;
+ if(kind==='away')s.sensors.occupied=false;
+ if(kind==='dry')s.sensors.humidity=35;
+ if(kind==='hot')s.sensors.tempC=29;
+ if(kind==='home'){s.sensors.occupied=true;s.sensors.lux=300;}
+ const rule=s.rules.find(r=>r.sensor===kind);
+ if(!rule)return{triggered:false,reason:'无对应规则'};
+ if(!rule.enabled){pushLog(s,'传感器事件已到达，但规则「'+rule.name+'」已停用，未执行',true);return{triggered:false,reason:'规则已停用',rule};}
+ s.undoSnapshot=snapshotDevices(s);
+ const result=applyAutomation(s,rule);
+ return{triggered:true,rule,...result};
+}
+/* 模拟时钟：推进分钟数并按当前功率累计今日用电（kWh）。 */
+function tickEnergy(s,minutes){
+ s.simMinutes+=minutes;
+ s.todayKwh+=totalPower(s)/1000*(minutes/60);
+ return s.todayKwh;
+}
+function undoLast(s){
+ if(!s.undoSnapshot)return false;
+ s.devices=s.undoSnapshot;s.undoSnapshot=null;s.lastScene=null;
+ pushLog(s,'已撤销上次场景/自动化，设备状态恢复');
+ return true;
+}
+function announce(text){$('live').textContent='';requestAnimationFrame(()=>{$('live').textContent=text;});}
+function renderStats(){
+ const w=totalPower(state);
+ const onCount=state.devices.filter(d=>d.online&&d.on).length;
+ const offline=state.devices.filter(d=>!d.online).length;
+ const top=[...state.devices].sort((a,b)=>devicePower(b)-devicePower(a))[0];
+ $('stats').innerHTML=[
+  [formatPower(w),'当前总功率'],
+  [state.todayKwh.toFixed(2)+' kWh','今日已用电（模拟）· 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2)],
+  [onCount+' / '+state.devices.length+' 台','开启中设备'+(offline?' · '+offline+' 台离线':'')],
+  [top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—','当前最大耗电设备']
+ ].map(([b,span])=>'<div class="stat"><b></b><span></span></div>').join('');
+ [...$('stats').children].forEach((el,i)=>{el.querySelector('b').textContent=[formatPower(w),state.todayKwh.toFixed(2)+' kWh',onCount+' / '+state.devices.length+' 台',top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—'][i];
+  el.querySelector('span').textContent=['当前总功率','今日已用电（模拟）· 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2),'开启中设备'+(offline?' · '+offline+' 台离线':''),'当前最大耗电设备'][i];});
+}
+function renderScenes(){
+ $('scenes').innerHTML='';
+ SCENES.forEach((scene,i)=>{
+  const btn=document.createElement('button');btn.className='scene';btn.type='button';
+  btn.setAttribute('aria-pressed',String(sceneMatches(state,scene)));
+  btn.innerHTML='<span class="key">'+(i+1)+'</span><b></b><small></small>';
+  btn.querySelector('b').textContent=scene.name;btn.querySelector('small').textContent=scene.desc;
+  btn.addEventListener('click',()=>doScene(scene.id));
+  $('scenes').append(btn);
+ });
+ $('undo-btn').disabled=!state.undoSnapshot;
+}
+function sliderRow(d,key,label,min,max,step,format){
+ const row=document.createElement('div');row.className='sliderrow';
+ const lab=document.createElement('label');lab.textContent=label;lab.htmlFor='s-'+d.id+'-'+key;
+ const input=document.createElement('input');input.type='range';input.id='s-'+d.id+'-'+key;
+ input.min=min;input.max=max;input.step=step;input.value=d[key];input.disabled=!d.online;
+ input.setAttribute('aria-label',d.name+label);
+ const out=document.createElement('output');out.textContent=format(d[key]);
+ input.addEventListener('input',()=>{
+  setDeviceValue(state,d.id,key,Number(input.value));
+  out.textContent=format(Number(input.value));renderStats();renderScenes();syncDeviceCard(d);
+ });
+ input.addEventListener('change',()=>{pushLog(state,d.name+' '+label+'调至 '+format(d[key]));renderLog();announce(d.name+label+format(d[key])+'，当前总功率 '+formatPower(totalPower(state)));});
+ row.append(lab,input,out);return row;
+}
+function syncDeviceCard(d){
+ const card=document.querySelector('[data-device="'+d.id+'"]');if(!card)return;
+ card.querySelector('.switch').setAttribute('aria-checked',String(d.on));
+ const chip=card.querySelector('.chip');
+ chip.textContent=!d.online?'⚠ 离线':d.on?'● 开启':'○ 关闭';
+ chip.className='chip'+(!d.online?' offline':d.on?' on':'');
+ card.querySelector('.watt').textContent=describeDevice(d)+' · 当前 '+formatPower(devicePower(d))+'（额定 '+d.ratedW+' W）';
+ const roomEl=card.closest('.room').querySelector('.roompower');
+ roomEl.textContent='房间功率 '+formatPower(roomPower(state,d.room));
+}
+function renderRooms(){
+ const host=$('rooms');host.innerHTML='';
+ for(const room of ROOMS){
+  const sec=document.createElement('section');sec.className='card room';
+  sec.setAttribute('aria-label',room+'设备');
+  const h=document.createElement('h3');h.textContent=room;
+  const rp=document.createElement('p');rp.className='roompower';
+  rp.textContent='房间功率 '+formatPower(roomPower(state,room));
+  sec.append(h,rp);
+  for(const d of state.devices.filter(x=>x.room===room)){
+   const card=document.createElement('article');card.className='device'+(d.online?'':' offline');
+   card.dataset.device=d.id;
+   const top=document.createElement('div');top.className='top';
+   top.innerHTML='<span class="icon" aria-hidden="true"></span><span class="name"></span><span class="chip"></span>';
+   top.querySelector('.icon').textContent=KIND_META[d.kind].icon;
+   const nameEl=top.querySelector('.name');nameEl.textContent=d.name;
+   const kind=document.createElement('span');kind.className='kind';kind.textContent=' '+KIND_META[d.kind].label;
+   nameEl.append(kind);
+   const sw=document.createElement('button');sw.type='button';sw.className='switch';sw.setAttribute('role','switch');
+   sw.setAttribute('aria-checked',String(d.on));sw.setAttribute('aria-label',d.name+'开关');
+   sw.disabled=!d.online;
+   sw.addEventListener('click',()=>{toggleDevice(state,d.id);renderAll();
+    announce(d.name+(d.on?'已打开':'已关闭')+'，当前总功率 '+formatPower(totalPower(state)));});
+   top.append(sw);card.append(top);
+   if(d.kind==='light'){
+    card.append(sliderRow(d,'brightness','亮度',5,100,5,v=>v+'%'));
+    card.append(sliderRow(d,'tempK','色温',2700,6500,100,v=>v+'K'));
+   }
+   if(d.kind==='climate')card.append(sliderRow(d,'temp','温度',16,30,1,v=>v+'°C'));
+   if(d.kind==='cover')card.append(sliderRow(d,'open','开合',0,100,5,v=>v+'%'));
+   const watt=document.createElement('p');watt.className='watt';card.append(watt);
+   sec.append(card);
+  }
+  host.append(sec);
+ }
+ state.devices.forEach(syncDeviceCard);
+}
+function renderRules(){
+ const host=$('rules');host.innerHTML='';
+ for(const rule of state.rules){
+  const row=document.createElement('div');row.className='rule';
+  const body=document.createElement('div');body.className='body';
+  const b=document.createElement('b');b.textContent=rule.name;
+  const p=document.createElement('p');p.textContent=rule.desc;
+  const last=document.createElement('p');last.className='last';
+  last.textContent=rule.lastTriggered?'上次触发 '+rule.lastTriggered:'尚未触发';
+  body.append(b,p,last);
+  const sw=document.createElement('button');sw.type='button';sw.className='switch';sw.setAttribute('role','switch');
+  sw.setAttribute('aria-checked',String(rule.enabled));sw.setAttribute('aria-label','自动化规则'+rule.name);
+  sw.addEventListener('click',()=>{rule.enabled=!rule.enabled;renderRules();
+   pushLog(state,'规则「'+rule.name+'」已'+(rule.enabled?'启用':'停用'));renderLog();
+   announce('规则'+rule.name+(rule.enabled?'已启用':'已停用'));});
+  row.append(body,sw);host.append(row);
+ }
+ const s=state.sensors;
+ $('sensor-readout').textContent='室温 '+s.tempC+'°C · 湿度 '+s.humidity+'% · 光照 '+s.lux+' lux · '+(s.occupied?'有人在家':'无人')+' · 模拟时间 '+formatClock(state.simMinutes);
+}
+function renderLog(){
+ const host=$('log');host.innerHTML='';
+ if(!state.log.length){const li=document.createElement('li');li.textContent='暂无事件，先应用一个场景或模拟传感器事件。';host.append(li);return;}
+ for(const item of state.log){
+  const li=document.createElement('li');if(item.warn)li.className='warn';
+  const t=document.createElement('span');t.className='t';t.textContent=item.at;
+  li.append(t,document.createTextNode(item.text));host.append(li);
+ }
+}
+function renderAll(){renderStats();renderScenes();renderRooms();renderRules();renderLog();}
+function doScene(sceneId){
+ const r=applyScene(state,sceneId);renderAll();
+ announce('已应用'+r.scene.name+'，写入 '+r.applied.length+' 台'+(r.skipped.length?'，跳过离线 '+r.skipped.join('、'):'')+'，当前总功率 '+formatPower(totalPower(state)));
+}
+document.querySelectorAll('[data-sensor]').forEach(btn=>btn.addEventListener('click',()=>{
+ const r=simulateSensor(state,btn.dataset.sensor);renderAll();
+ if(r.triggered)announce('自动化「'+r.rule.name+'」已触发，写入 '+r.applied.length+' 台'+(r.skipped.length?'，跳过离线 '+r.skipped.join('、'):'')+'，当前总功率 '+formatPower(totalPower(state)));
+ else announce('传感器事件已到达，但规则「'+(r.rule?r.rule.name:'')+'」'+r.reason+'，未执行');
+}));
+$('undo-btn').addEventListener('click',()=>{if(undoLast(state)){renderAll();announce('已撤销，当前总功率 '+formatPower(totalPower(state)));}});
+$('reset-btn').addEventListener('click',()=>{state=freshState();pushLog(state,'演示数据已重置');renderAll();announce('演示数据已重置');});
+$('simspeed').addEventListener('input',e=>{PARAMS.simMinutesPerSecond=Number(e.target.value);
+ $('simspeed-out').textContent=PARAMS.simMinutesPerSecond===0?'暂停':PARAMS.simMinutesPerSecond+' 分钟/秒';});
+$('tariff').addEventListener('input',e=>{PARAMS.tariffYuanPerKwh=Number(e.target.value)/100;
+ $('tariff-out').textContent='¥'+PARAMS.tariffYuanPerKwh.toFixed(2);renderStats();});
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
+ const idx=['1','2','3','4'].indexOf(e.key);
+ if(idx>=0){doScene(SCENES[idx].id);}
+});
+pushLog(state,'演示开始：客厅主灯、空调与书房台灯开启，卧室窗帘与氛围灯带离线');
+renderAll();
+setInterval(()=>{
+ if(PARAMS.simMinutesPerSecond>0){tickEnergy(state,PARAMS.simMinutesPerSecond);renderStats();renderRules();}
+},1000);
+</script>
+</body>
+</html>
