@@ -13,7 +13,8 @@ const curated=[
   {id:'command-palette',events:['palette:select','aria-activedescendant','aria-selected','compositionend','No commands found','prefers-reduced-motion']},
   {id:'inertia-throw-lab',events:['pointerdown','pointermove','setPointerCapture','elasticClamp','springK','aria-live','prefers-reduced-motion','motion.dev/docs/react-drag']},
   {id:'spring-cursor-lab',events:['pointermove','pointerleave','springStep','snapPull','hoverScale','aria-live','prefers-reduced-motion','motion.dev/docs/react-use-spring']},
-  {id:'sticky-scrollytelling-lab',events:['IntersectionObserver','rootMargin','stickyTop','stepHeight','goToStep','aria-live','prefers-reduced-motion','github.com/russellsamora/scrollama']}
+  {id:'sticky-scrollytelling-lab',events:['IntersectionObserver','rootMargin','stickyTop','stepHeight','goToStep','aria-live','prefers-reduced-motion','github.com/russellsamora/scrollama']},
+  {id:'flip-grid-lab',events:['flipRearrange','firstRects','getBoundingClientRect','stagger','exitScale','aria-live','prefers-reduced-motion','motion.dev/docs/react-layout-animations']}
 ];
 
 for(const item of curated){
