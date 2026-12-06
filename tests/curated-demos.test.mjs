@@ -35,7 +35,8 @@ const curated=[
   {id:'import-mapping-lab',events:['autoMapColumns','similarityScore','mappingConflicts','missingRequired','validateRows','validateCell','rowOutcome','renderPreview','goToErrorRow','simulateImport','strictMode','aria-live','prefers-reduced-motion','github.com/beamworks/react-csv-importer']},
   {id:'gantt-lab',events:['startTaskDrag','moveTaskDrag','endTaskDrag','cascadeShift','findConflicts','criticalPath','fixConflicts','onBarKeydown','renderGantt','renderDependencies','autoShift','aria-live','prefers-reduced-motion','github.com/frappe/gantt']},
   {id:'pivot-table-lab',events:['moveField','canDrop','computePivot','aggregateCell','filteredRows','orderedKeys','reorderInZone','summaryText','drop-hot','aria-live','prefers-reduced-motion','github.com/nicolaskruchten/pivottable']},
-  {id:'flow-graph-lab',events:['validateConnection','connectNodes','findSnapTarget','reaches','topoOrder','deleteSelected','pushHistory','undo','redo','screenToWorld','fitView','zoomAt','aria-live','prefers-reduced-motion','github.com/xyflow/xyflow']}
+  {id:'flow-graph-lab',events:['validateConnection','connectNodes','findSnapTarget','reaches','topoOrder','deleteSelected','pushHistory','undo','redo','screenToWorld','fitView','zoomAt','aria-live','prefers-reduced-motion','github.com/xyflow/xyflow']},
+  {id:'map-cluster-lab',events:['generateStores','clusterMarkers','visibleBounds','zoomToBounds','spiderfyCluster','zoomToShowLayer','selectStore','highlightStore','renderList','syncListSelection','fitMap','zoomAt','panBy','aria-live','prefers-reduced-motion','github.com/Leaflet/Leaflet.markercluster']}
 ];
 
 for(const item of curated){
