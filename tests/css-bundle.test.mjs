@@ -41,7 +41,12 @@ test('CSS 合并：真实主站入口合并后无 @import 残留且包含全部�
   const paths=[...entry.matchAll(/@import\s+url\(\s*["'](\.\/[^"'?#\s]+\.css)["']\s*\)/g)].map(m=>m[1]);
   assert.equal(paths.length,9,'主站入口应登记 9 条相对 @import');
   const contents=new Map();
-  for(const path of paths)contents.set(path,await readFile(join(ROOT,'assets',path.slice(2)),'utf8'));
+  // Font CSS is generated at build time; the unit test uses a deterministic fixture.
+  // The real build/check-dist still requires the actual generated font stylesheet.
+  for(const path of paths){
+    const css=path==='./fonts/975-yuan.css'?'@font-face{font-family:test;src:url("./975yuan-400-latin.woff2") format("woff2");}':await readFile(join(ROOT,'assets',path.slice(2)),'utf8');
+    contents.set(path,css);
+  }
   const bundled=minifyCss(bundleCssImports(entry,contents));
   assert.ok(!bundled.includes('@import'),'合并产物不得残留 @import');
   for(const sentinel of ['fonts/975yuan-400-latin.woff2','.search-field','.select-field--sort','.project-item','.project-dialog','.topbar-project','.project-panel','.ui-continuous-disclosure','.ui-animated-tabs']){
