@@ -486,6 +486,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 47 轮（2026-12-07，主题：医疗交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 54. [二手验机 · 验机报告、成色分级与议价出价](../demos/curated/secondhand-inspection-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/secondhand-inspection-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；商品、验机结果与卖家回应均为虚构演示数据，卖家还价由本地脚本模拟，不真交易、不联网、不保存。成色、议价与担保状态机为自写，签发与托管取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构二手手机验机报告 13 项，逐项通过/瑕疵/异常与扣分，瑕疵点位在机身 SVG 示意上编号并与报告行双向定位；`inspectionScore`/`gradeFor` 派生成色分级，`referenceRangeCents` 派生参考价区间；金额全程整数分，`parseOfferCents`/`validateOffer` 出价校验（非法报错、不低于标价警告、低于底价警告）；`sellerRespond` 模拟卖家还价（让步幅度与最多轮次可调，底价之上差距小或最后一轮接受，低于底价最后一轮拒绝关闭），接受还价或出价成交后进入担保交易四步逐步推进，可重新议价，aria-live 播报、响应式、prefers-reduced-motion。与促销试算、价格筛选、履约节点的区别是验机成色派生与双边议价状态机。
+- 优先精调：验机项与扣分权重、成色分档阈值、参考价折算口径、底价与让步幅度默认值、点位示意与报告联动。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 48 轮（2026-12-07，主题：二手交易实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
