@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线打字 · 文本筛选、逐字输入与速度统计</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与当前字（朱红）、--ok 正确绿、--bad 错误红、--line 分隔线、--soft 浅底。
+   布局阈值：>=900px 双栏（左筛选/统计，右练习区），<900px 单栏；练习文本等宽大字号、行高 1.9。
+   可调交互：文本构成与长度分档、限时时长档位、WPM 口径（正确字符/5/分钟）、退格修正规则、打卡门槛。
+   数据边界：练习文本虚构、输入只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--bad:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.passage:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.texts{display:grid;gap:8px;margin-top:8px}
+.text-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;background:#fff;cursor:pointer;width:100%}
+.text-card[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.text-card b{display:block;font-size:15px}
+.text-card span{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.passage{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC",monospace;font-size:21px;line-height:1.9;letter-spacing:.02em;background:var(--soft);border-radius:12px;padding:18px;min-height:150px;cursor:text;word-break:break-all}
+.passage .ch{border-radius:3px}
+.passage .done{color:var(--ok)}
+.passage .wrong{color:#fff;background:var(--bad)}
+.passage .current{box-shadow:inset 0 -3px 0 var(--accent);background:#fff}
+.passage .pending{color:var(--muted)}
+input.capture{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;margin-top:12px}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--bad)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线打字 · 文本筛选、逐字输入与速度统计</h1>
+<p class="sub">虚构练习文本：按语言、难度与长度筛选，点练习区或下方输入框开始逐字输入；对错即时高亮，退格可回退修正。输入只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="文本筛选与统计">
+<h2>筛选文本</h2>
+<div class="row" id="lang-filters" role="group" aria-label="语言筛选"></div>
+<div class="row" id="level-filters" role="group" aria-label="难度筛选"></div>
+<div class="row" id="length-filters" role="group" aria-label="长度筛选"></div>
+<div class="texts" id="texts"></div>
+<h2 style="margin-top:18px">本轮统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="progress-info"></p>
+<p class="muted">口径：WPM = 正确字符 ÷ 5 ÷ 分钟；准确率 = 正确击键 ÷ 总击键（退格不计）。减少动效偏好下计时改为静态计数、手动推进。</p>
+</section>
+<section class="card" aria-label="打字练习区">
+<h2 id="passage-title">练习区</h2>
+<div class="row" id="mode-controls" role="group" aria-label="模式与时长"></div>
+<div class="passage" id="passage" tabindex="0" role="textbox" aria-label="练习文本，聚焦后直接打字" aria-readonly="true"></div>
+<input class="capture" id="capture" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="打字输入框（支持中文输入法）" placeholder="点这里或上方文本后开始打字…">
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本轮</button>
+<button class="act" type="button" id="next-text">下一篇</button>
+<button class="act" type="button" id="advance-timer">推进 10 秒</button>
+<button class="act" type="button" id="checkin">练习打卡</button>
+</div>
+<div class="feedback" id="feedback">选好文本后开始输入，首字落下即开始计时。</div>
+<p class="muted" id="checkin-info"></p>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。练习文本为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const TEXTS=[
+ {id:'t1',title:'晨间市集',lang:'中文',level:'入门',body:'清晨的市场刚刚醒来，摊主把青菜一捆捆摆齐，豆浆的热气慢慢升起来。'},
+ {id:'t2',title:'河边步道',lang:'中文',level:'入门',body:'傍晚沿着河边慢慢走，风把水面吹出细纹，远处的桥亮起一串暖黄的灯。'},
+ {id:'t3',title:'旧书店',lang:'中文',level:'进阶',body:'巷子深处有一家旧书店，木架上堆着泛黄的诗集与地图，老板记得每位常客偏爱的作者，泡茶时总要多添一杯。'},
+ {id:'t4',title:'山间列车',lang:'中文',level:'挑战',body:'列车穿过雾气弥漫的峡谷，窗外的松林与溪流交替掠过；乘客低声交谈，广播提醒前方到站，行李架上的背包轻轻晃动，仿佛也在数着剩余的里程。'},
+ {id:'t5',title:'Morning Desk',lang:'英文',level:'入门',body:'the quick brown fox jumps over the lazy dog near the river bank'},
+ {id:'t6',title:'Quiet Library',lang:'英文',level:'进阶',body:'In the quiet library, readers turn pages slowly while rain taps the tall windows and the clock counts the afternoon away.'},
+ {id:'t7',title:'Harbor Lights',lang:'英文',level:'挑战',body:'When the harbor lights flicker on at dusk, fishing boats drift home through silver water, and gulls circle above the market square, calling to one another across the cooling air.'},
+ {id:'t8',title:'数字与符号',lang:'混合',level:'挑战',body:'订单 A-1024 已确认：总价 368.50 元，取货码 7319；请在 18:30 前到 2 号柜台，电话 400-800-1234。'}
+];
+const LANGS=['全部','中文','英文','混合'];
+const LEVELS=['全部','入门','进阶','挑战'];
+const LENGTHS=[{key:'all',label:'全部长度'},{key:'short',label:'短篇 ≤40'},{key:'medium',label:'中篇 41–90'},{key:'long',label:'长篇 >90'}];
+const DURATIONS=[30,60,120];
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state={lang:'全部',level:'全部',length:'all',selectedId:'t1',mode:'full',duration:60,pos:0,results:[],attempts:0,correctAttempts:0,seconds:0,started:false,finished:false,timerId:null,checkins:0,checkinMinutes:0,lastMilestone:0,feedback:'选好文本后开始输入，首字落下即开始计时。',feedbackKind:''};
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function textLength(text){return [...text.body].length;}
+function lengthBand(text){const n=textLength(text);return n<=40?'short':n<=90?'medium':'long';}
+function filterTexts(){return TEXTS.filter(t=>(state.lang==='全部'||t.lang===state.lang)&&(state.level==='全部'||t.level===state.level)&&(state.length==='all'||lengthBand(t)===state.length));}
+function sortTexts(list){return [...list].sort((a,b)=>textLength(a)-textLength(b)||a.id.localeCompare(b.id));}
+function currentText(){return TEXTS.find(t=>t.id===state.selectedId)||TEXTS[0];}
+function correctCount(){return state.results.filter(Boolean).length;}
+function accuracyRate(){return state.attempts?state.correctAttempts/state.attempts:1;}
+function wordsPerMinute(){if(!state.seconds)return 0;return correctCount()/5/(state.seconds/60);}
+function charsPerMinute(){if(!state.seconds)return 0;return correctCount()/(state.seconds/60);}
+function progressRate(){const n=textLength(currentText());return n?state.pos/n:0;}
+function formatTime(seconds){const m=Math.floor(seconds/60),s=seconds%60;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function announce(msg){document.getElementById('live').textContent=msg;}
+function setFeedback(msg,kind){state.feedback=msg;state.feedbackKind=kind||'';announce(msg);}
+function stopTimer(){if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
+function startTimer(){if(reducedMotion||state.timerId||state.finished)return;state.timerId=setInterval(tickTimer,1000);}
+function tickTimer(){if(!state.started||state.finished)return;state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}renderStats();}
+function advanceTimer(){if(!state.started||state.finished){setFeedback('先输入第一个字开始计时，再推进时间。','bad');renderAll();return;}for(let i=0;i<10;i++){state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}}setFeedback('已推进 10 秒，用时 '+formatTime(state.seconds)+'。','');renderAll();}
+function startSession(){stopTimer();state.pos=0;state.results=[];state.attempts=0;state.correctAttempts=0;state.seconds=0;state.started=false;state.finished=false;state.lastMilestone=0;const cap=document.getElementById('capture');if(cap)cap.value='';setFeedback('「'+currentText().title+'」共 '+textLength(currentText())+' 字，'+(state.mode==='timed'?'限时 '+state.duration+' 秒':'全文模式')+'。开始输入，首字落下即计时。','');renderAll();}
+function selectText(id){if(!TEXTS.some(t=>t.id===id))return;state.selectedId=id;startSession();}
+function nextText(){const list=sortTexts(filterTexts());const pool=list.length?list:TEXTS;const idx=pool.findIndex(t=>t.id===state.selectedId);selectText(pool[(idx+1)%pool.length].id);}
+function setFilter(kind,value){state[kind]=value;const list=filterTexts();if(list.length&&!list.some(t=>t.id===state.selectedId)){state.selectedId=sortTexts(list)[0].id;}startSession();}
+function setMode(mode){state.mode=mode;startSession();}
+function setDuration(seconds){state.duration=seconds;if(state.mode!=='timed')state.mode='timed';startSession();}
+function milestoneCheck(){const pct=Math.floor(progressRate()*100);const mark=[25,50,75].filter(m=>pct>=m).pop()||0;if(mark>state.lastMilestone){state.lastMilestone=mark;announce('进度 '+mark+'%，当前 '+Math.round(wordsPerMinute())+' WPM，准确率 '+Math.round(accuracyRate()*100)+'%');}}
+function processChar(ch){if(state.finished||!ch)return;const chars=[...currentText().body];if(state.pos>=chars.length)return;if(!state.started){state.started=true;startTimer();}const ok=ch===chars[state.pos];state.results[state.pos]=ok;state.pos++;state.attempts++;if(ok)state.correctAttempts++;milestoneCheck();if(state.pos>=chars.length){finishSession('done');return;}renderAll();}
+function backspace(){if(state.finished||state.pos===0)return;state.pos--;state.results.length=state.pos;renderAll();}
+function finishSession(reason){if(state.finished)return;state.finished=true;stopTimer();const wpm=Math.round(wordsPerMinute()),acc=Math.round(accuracyRate()*100);setFeedback((reason==='time'?'时间到！':'全文完成！')+'用时 '+formatTime(state.seconds)+'，完成 '+state.pos+' / '+textLength(currentText())+' 字，正确 '+correctCount()+' 字，'+wpm+' WPM（'+Math.round(charsPerMinute())+' 字/分钟），准确率 '+acc+'%。可打卡累计，或重开再练。','ok');renderAll();}
+function practiceCheckin(){if(!state.finished){setFeedback('先完成一轮练习（全文打完或限时结束），再打卡。','bad');renderAll();return;}state.checkins++;state.checkinMinutes+=Math.max(1,Math.round(state.seconds/60));setFeedback('打卡成功：累计 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。','ok');renderAll();}
+function resetDemo(){state.lang='全部';state.level='全部';state.length='all';state.selectedId='t1';state.mode='full';state.duration=60;state.checkins=0;state.checkinMinutes=0;startSession();}
+function onTypingKeydown(event){if(event.metaKey||event.ctrlKey||event.altKey)return;if(event.key==='Backspace'){event.preventDefault();backspace();return;}if(event.key&&event.key.length===1){event.preventDefault();processChar(event.key);}}
+function onCaptureInput(event){const input=event.target;if(event.isComposing)return;const value=input.value;input.value='';for(const ch of value)processChar(ch);}
+function chip(label,pressed,onclick){return '<button class="chip" type="button" aria-pressed="'+pressed+'" data-act="'+onclick+'">'+escapeHtml(label)+'</button>';}
+function renderFilters(){
+ document.getElementById('lang-filters').innerHTML=LANGS.map(l=>chip(l,state.lang===l,'lang:'+l)).join('');
+ document.getElementById('level-filters').innerHTML=LEVELS.map(l=>chip(l,state.level===l,'level:'+l)).join('');
+ document.getElementById('length-filters').innerHTML=LENGTHS.map(l=>chip(l.label,state.length===l.key,'length:'+l.key)).join('');
+ document.querySelectorAll('[data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');setFilter(kind,value);}));
+}
+function renderTexts(){const list=sortTexts(filterTexts());const box=document.getElementById('texts');
+ box.innerHTML=list.length?list.map(t=>'<button class="text-card" type="button" aria-pressed="'+(t.id===state.selectedId)+'" data-text="'+t.id+'"><b>'+escapeHtml(t.title)+'</b><span>'+t.lang+' · '+t.level+' · '+textLength(t)+' 字</span></button>').join(''):'<p class="muted">没有符合筛选的文本，换个条件试试。</p>';
+ box.querySelectorAll('[data-text]').forEach(btn=>btn.addEventListener('click',()=>selectText(btn.dataset.text)));}
+function renderStats(){const remain=state.mode==='timed'?Math.max(0,state.duration-state.seconds):null;
+ document.getElementById('stats').innerHTML=
+  '<div><b>'+Math.round(wordsPerMinute())+'</b><span>WPM</span></div>'+
+  '<div><b>'+Math.round(accuracyRate()*100)+'%</b><span>准确率</span></div>'+
+  '<div><b>'+state.pos+'/'+textLength(currentText())+'</b><span>已输入</span></div>'+
+  '<div><b>'+(remain===null?formatTime(state.seconds):formatTime(remain))+'</b><span>'+(remain===null?'用时':'剩余')+'</span></div>';
+ document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';
+ document.getElementById('progress-info').textContent='进度 '+Math.round(progressRate()*100)+'%，正确 '+correctCount()+' 字，击键 '+state.attempts+' 次，'+Math.round(charsPerMinute())+' 字/分钟。';
+ document.getElementById('checkin-info').textContent='累计打卡 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。';}
+function renderPassage(){const chars=[...currentText().body];
+ document.getElementById('passage-title').textContent='练习区 · '+currentText().title+'（'+currentText().lang+' · '+currentText().level+'）';
+ document.getElementById('passage').innerHTML=chars.map((ch,i)=>{
+  const cls=i<state.pos?(state.results[i]?'done':'wrong'):i===state.pos&&!state.finished?'current':'pending';
+  return '<span class="ch '+cls+'">'+escapeHtml(ch===' '?'␣':ch)+'</span>';}).join('');}
+function renderControls(){
+ document.getElementById('mode-controls').innerHTML=
+  chip('全文模式',state.mode==='full','mode:full')+chip('限时模式',state.mode==='timed','mode:timed')+
+  DURATIONS.map(d=>chip(d+' 秒',state.mode==='timed'&&state.duration===d,'duration:'+d)).join('');
+ document.querySelectorAll('#mode-controls [data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');if(kind==='mode')setMode(value);else setDuration(Number(value));}));
+ const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+function renderAll(){renderFilters();renderTexts();renderStats();renderPassage();renderControls();}
+document.getElementById('passage').addEventListener('keydown',onTypingKeydown);
+document.getElementById('capture').addEventListener('input',onCaptureInput);
+document.getElementById('capture').addEventListener('keydown',event=>{if(event.key==='Backspace'&&!event.target.value){event.preventDefault();backspace();}});
+document.getElementById('restart').addEventListener('click',startSession);
+document.getElementById('next-text').addEventListener('click',nextText);
+document.getElementById('advance-timer').addEventListener('click',advanceTimer);
+document.getElementById('checkin').addEventListener('click',practiceCheckin);
+startSession();
+</script>
+</body>
+</html>
