@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线会议 · 入会等候、参会者网格与屏幕共享控制</title>
+<style>
+/* TUNING
+   主题：深色会议舞台 + 中性面板；--accent 控制主操作与发言描边，--danger 只用于离开/静音警示。
+   布局：桌面主区（舞台/网格）+ 可收起聊天侧栏；≤860px 侧栏下移、网格两列。
+   交互：每页参会者 4/6/9 可调（--page-size 仅作记录，实际由 JS state.pageSize 驱动）；
+   模拟推进节奏 state.autoMs；aria-live 节流间隔 ANNOUNCE_MIN_MS。
+   头像为内嵌 SVG 占位，不访问真实摄像头/麦克风；他人行为由本地脚本模拟。 */
+:root{--bg:#101318;--panel:#1a1f28;--panel2:#222936;--line:#333d4f;--text:#eef2f8;--muted:#9aa7ba;--accent:#4f8cff;--ok:#37c978;--warn:#f5b544;--danger:#f0564f;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 0}
+.badge{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
+.hidden{display:none!important}
+/* 入会预览 */
+.preview{display:grid;grid-template-columns:minmax(260px,1.2fr) 1fr;gap:20px;align-items:start}
+.selfview{aspect-ratio:16/9;background:linear-gradient(145deg,#26324a,#171d29);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden}
+.selfview .camoff{color:var(--muted);font-size:13px}
+.selfview .nametag{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;font-size:12px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.field input[type=text]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.switchrow{display:flex;gap:10px;flex-wrap:wrap}
+.tgl{flex:1;min-width:130px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.tgl[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tgl .st{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.primary{background:var(--accent);border:1px solid var(--accent);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;width:100%}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--text);padding:9px 14px;border-radius:10px}
+.note{font-size:12px;color:var(--muted);line-height:1.6}
+/* 等候室 */
+.waiting{text-align:center;padding:34px 18px}
+.spinner{width:44px;height:44px;margin:0 auto 14px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+progress{width:min(420px,90%);height:8px}
+/* 会议 */
+.meeting{display:grid;grid-template-columns:1fr 300px;gap:14px;margin-top:16px;align-items:start}
+.meeting.nochat{grid-template-columns:1fr}
+.stage{background:#0b0e13;border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-height:340px}
+.shareview{aspect-ratio:16/8;background:linear-gradient(150deg,#f4f6fb,#dfe7f5);color:#1c2739;border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.shareview h2{margin:0;font-size:20px}
+.shareview .bar{height:10px;border-radius:5px;background:#b9c8e4}
+.shareview .bar.short{width:55%}
+.sharewho{font-size:12px;color:var(--muted);margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.grid.strip{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:12px}
+.tile{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:14px 10px 10px;text-align:center;position:relative;min-height:128px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.tile.speaking{border-color:var(--ok)}
+.tile .nm{font-size:13px;font-weight:600}
+.tile .meta{font-size:11px;color:var(--muted)}
+.tile .flags{position:absolute;top:8px;right:8px;display:flex;gap:4px;font-size:12px}
+.tile .role{position:absolute;top:8px;left:8px;font-size:11px;color:var(--warn)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.ctl{min-width:92px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:13px}
+.ctl .st{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.ctl[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ctl.off{color:#ffb3ae;border-color:#6b3532}
+.ctl.leave{background:var(--danger);border-color:var(--danger);color:#fff}
+.ctl:disabled{opacity:.45;cursor:not-allowed}
+.simbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+.simbar select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+/* 聊天 */
+.chat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;max-height:640px}
+.chat h2{font-size:15px;margin:0;padding:14px 16px 8px}
+.msgs{flex:1;overflow:auto;padding:6px 16px;display:flex;flex-direction:column;gap:10px;min-height:180px}
+.msg{font-size:13px;line-height:1.5}
+.msg .who{color:var(--muted);font-size:11px}
+.msg.me{align-self:flex-end;background:#24406e;border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:88%}
+.msg.other{background:var(--panel2);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:88%}
+.msg.sys{align-self:center;color:var(--muted);font-size:12px}
+.chat form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.chat input{flex:1;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.chat button{padding:9px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.unread{display:inline-block;min-width:18px;text-align:center;background:var(--danger);color:#fff;border-radius:999px;font-size:11px;padding:1px 5px;margin-left:4px}
+.confirm{margin-top:14px;border:1px solid #6b3532;background:#2a1b1e;border-radius:12px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+footer{margin-top:26px;color:var(--muted);font-size:12px;line-height:1.7}
+footer a{color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.preview{grid-template-columns:1fr}.meeting{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.chat{max-height:420px}}
+@media (prefers-reduced-motion: reduce){.spinner{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>在线会议 · 入会等候、参会者网格与屏幕共享控制</h1>
+    <p class="sub">虚构会议演示：不访问真实摄像头/麦克风，他人发言、举手、入离会与聊天均由本地脚本模拟。</p>
+  </div>
+  <span class="badge" id="phaseBadge">入会预览</span>
+</header>
+
+<!-- 入会预览 -->
+<section class="card" id="previewCard" aria-labelledby="previewTitle">
+  <div class="preview">
+    <div>
+      <div class="selfview" id="selfView"></div>
+      <p class="note">预览为 SVG 头像占位。关闭摄像头后他人只看到你的头像与姓名；关闭麦克风入会后默认静音。</p>
+    </div>
+    <div>
+      <h2 id="previewTitle" style="margin-top:0;font-size:17px">加入「产品周会（虚构）」</h2>
+      <div class="field">
+        <label for="nameInput">显示名称</label>
+        <input type="text" id="nameInput" value="我（演示）" maxlength="16" autocomplete="off">
+      </div>
+      <div class="field switchrow">
+        <button type="button" class="tgl" id="preMic" aria-pressed="true">麦克风<span class="st" id="preMicSt">已开启</span></button>
+        <button type="button" class="tgl" id="preCam" aria-pressed="true">摄像头<span class="st" id="preCamSt">已开启</span></button>
+      </div>
+      <button type="button" class="primary" id="joinBtn">申请加入会议</button>
+      <p class="note">会议已开启等候室：申请后需主持人放行（本演示由脚本模拟放行）。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 等候室 -->
+<section class="card waiting hidden" id="waitingCard" aria-labelledby="waitingTitle">
+  <div class="spinner" aria-hidden="true"></div>
+  <h2 id="waitingTitle" style="font-size:17px">已在等候室</h2>
+  <p class="note" id="waitingText">主持人很快会让你加入…</p>
+  <progress id="waitingProgress" max="3" value="0" aria-label="放行进度"></progress>
+  <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <button type="button" class="ghost" id="waitTickBtn">模拟等待一步</button>
+    <button type="button" class="ghost" id="cancelWaitBtn">取消申请</button>
+  </div>
+</section>
+
+<!-- 会议中 -->
+<div class="meeting nochat hidden" id="meetingWrap">
+  <section class="stage" aria-label="会议舞台">
+    <div id="stageMain"></div>
+    <div class="pager" id="pager"></div>
+    <div class="controls" id="controls" role="toolbar" aria-label="会议控制"></div>
+    <div class="confirm hidden" id="leaveConfirm" role="alertdialog" aria-labelledby="leaveTitle">
+      <span id="leaveTitle">确定要离开会议吗？离开后可重新申请加入。</span>
+      <span style="display:flex;gap:8px">
+        <button type="button" class="ghost" id="leaveCancelBtn">继续参会</button>
+        <button type="button" class="ctl leave" id="leaveOkBtn" style="min-width:0">确认离开</button>
+      </span>
+    </div>
+    <div class="simbar">
+      <strong style="color:var(--text)">模拟</strong>
+      <button type="button" class="ghost" id="simTickBtn">推进一拍</button>
+      <label><input type="checkbox" id="autoSim"> 自动推进</label>
+      <label>每页
+        <select id="pageSizeSel" aria-label="每页参会者数">
+          <option value="4">4 人</option>
+          <option value="6" selected>6 人</option>
+          <option value="9">9 人</option>
+        </select>
+      </label>
+      <span id="simHint">他人发言/举手/入离会/聊天由脚本轮换模拟。</span>
+    </div>
+  </section>
+  <aside class="chat hidden" id="chatPanel" aria-label="会议聊天">
+    <h2>聊天 <span class="note" id="chatHint">消息仅本页模拟</span></h2>
+    <div class="msgs" id="msgs"></div>
+    <form id="chatForm">
+      <input type="text" id="chatInput" placeholder="发送消息…" maxlength="120" autocomplete="off" aria-label="聊天输入">
+      <button type="submit">发送</button>
+    </form>
+  </aside>
+</div>
+
+<!-- 已离开 -->
+<section class="card waiting hidden" id="leftCard">
+  <h2 style="font-size:17px">你已离开会议</h2>
+  <p class="note" id="leftSummary"></p>
+  <button type="button" class="primary" id="rejoinBtn" style="width:auto;padding:11px 26px">重新加入</button>
+</section>
+
+<footer>
+  设计参考：<a href="https://carbondesignsystem.com/patterns/overview/" target="_blank" rel="noreferrer">Carbon Design System · Patterns</a>
+  的状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈），上游 carbon-design-system/carbon（IBM）为 Apache-2.0。
+  本页为独立重实现，未复制 Carbon 源码或图标，未引入依赖；会议、参会者与聊天均为虚构演示数据，
+  他人行为由本地脚本模拟并明确标注，不真入会、不采集真实音视频、不联网、不保存。
+  快捷键（非输入状态）：M 静音 · V 视频 · S 共享 · H 举手 · C 聊天。
+</footer>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+'use strict';
+const ANNOUNCE_MIN_MS=1200;
+const COLORS=['#4f8cff','#37c978','#f5b544','#e06bb0','#8b7cf0','#3fb6c9','#f07f4f','#7ac74f','#c95f5f','#5f8fc9','#b08a3e','#6bb08a'];
+const OTHERS=[
+  ['林主持','主持人'],['陈产品','产品'],['王设计','设计'],['赵前端','前端'],['刘后端','后端'],
+  ['周测试','测试'],['吴运营','运营'],['郑数据','数据'],['孙算法','算法'],['钱市场','市场'],['冯支持','支持']
+];
+const CHAT_SCRIPT=['议程第二项的排期我更新在文档里了。','这个数据口径和上周一致吗？','我这边可以先出一个初版方案。','同意，先按这个节奏推进。','稍后我把链接发到群里。','这一页的结论需要再确认一次。'];
+const state={
+  phase:'preview', // preview | waiting | meeting | left
+  myName:'我（演示）',micOn:true,camOn:true,handRaised:false,
+  waitingStep:0,waitingNeed:3,
+  participants:[], // {id,name,role,color,micOn,camOn,hand,speaking,present,isMe}
+  sharingId:null, // 正在共享屏幕的参会者 id
+  chatOpen:false,unread:0,messages:[],
+  page:0,pageSize:6,simStep:0,autoMs:2600,chatIdx:0,joinedAtStep:0
+};
+let autoTimer=null,lastAnnounceAt=0,pendingAnnounce=null,announceTimer=null;
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announceThrottled(msg){
+  const now=Date.now();
+  const speak=t=>{lastAnnounceAt=Date.now();$('live').textContent=t};
+  if(now-lastAnnounceAt>=ANNOUNCE_MIN_MS){speak(msg);return}
+  pendingAnnounce=msg;
+  if(!announceTimer)announceTimer=setTimeout(()=>{announceTimer=null;if(pendingAnnounce){speak(pendingAnnounce);pendingAnnounce=null}},ANNOUNCE_MIN_MS-(now-lastAnnounceAt));
+}
+function avatarSvg(p,size){
+  const initial=esc(p.name.replace(/（.*?）/g,'').slice(0,1)||'?');
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 64 64" role="img" aria-label="'+esc(p.name)+' 头像占位">'
+    +'<circle cx="32" cy="32" r="30" fill="'+p.color+'"/>'
+    +'<circle cx="32" cy="25" r="10" fill="rgba(255,255,255,.85)"/>'
+    +'<path d="M12 56c4-11 12-16 20-16s16 5 20 16" fill="rgba(255,255,255,.85)"/>'
+    +'<text x="32" y="60" text-anchor="middle" font-size="0">'+initial+'</text></svg>';
+}
+function buildParticipants(){
+  state.participants=[{id:'me',name:state.myName,role:'我',color:COLORS[0],micOn:state.micOn,camOn:state.camOn,hand:false,speaking:false,present:true,isMe:true}];
+  OTHERS.forEach((o,i)=>{
+    state.participants.push({id:'p'+i,name:o[0],role:o[1],color:COLORS[(i+1)%COLORS.length],
+      micOn:i%3!==2,camOn:i%4!==3,hand:false,speaking:false,present:i<8,isMe:false});
+  });
+}
+function me(){return state.participants.find(p=>p.isMe)}
+function presentList(){return state.participants.filter(p=>p.present)}
+function visibleParticipants(){
+  const list=presentList();
+  const pages=Math.max(1,Math.ceil(list.length/state.pageSize));
+  if(state.page>=pages)state.page=pages-1;
+  if(state.page<0)state.page=0;
+  return list.slice(state.page*state.pageSize,(state.page+1)*state.pageSize);
+}
+function unreadCount(){return state.unread}
+
+/* 入会流程 */
+function joinMeeting(){
+  const name=$('nameInput').value.trim();
+  if(!name){announceThrottled('请先填写显示名称');$('nameInput').focus();return}
+  state.myName=name;state.phase='waiting';state.waitingStep=0;
+  renderAll();announceThrottled('已申请加入，正在等候室等待主持人放行');
+}
+function requestAdmission(){ // 模拟主持人放行进度
+  if(state.phase!=='waiting')return;
+  state.waitingStep++;
+  if(state.waitingStep>=state.waitingNeed)admitFromWaiting();
+  else{renderWaiting();announceThrottled('仍在等候室，主持人尚未放行')}
+}
+function admitFromWaiting(){
+  buildParticipants();
+  state.phase='meeting';state.page=0;state.sharingId=null;state.handRaised=false;
+  state.messages=[{who:'系统',text:'你已加入会议。他人行为由本地脚本模拟。',kind:'sys'}];
+  state.unread=0;state.joinedAtStep=state.simStep;
+  renderAll();announceThrottled('主持人已放行，你已加入会议，共 '+presentList().length+' 人在会');
+}
+function cancelWaiting(){
+  state.phase='preview';renderAll();announceThrottled('已取消入会申请');
+}
+function leaveMeeting(){
+  state.phase='left';stopAuto();
+  $('leftSummary').textContent='本次参会共经历 '+Math.max(0,state.simStep-state.joinedAtStep)+' 拍模拟推进，聊天 '+state.messages.filter(m=>m.kind!=='sys').length+' 条。';
+  renderAll();announceThrottled('你已离开会议');
+}
+function rejoinMeeting(){
+  state.phase='preview';renderAll();announceThrottled('回到入会预览，可再次申请加入');
+}
+
+/* 控制条 */
+function toggleMic(){
+  if(state.phase!=='meeting')return;
+  state.micOn=!state.micOn;me().micOn=state.micOn;
+  if(!state.micOn)me().speaking=false;
+  renderMeeting();announceThrottled(state.micOn?'麦克风已开启':'已静音');
+}
+function toggleCam(){
+  if(state.phase!=='meeting')return;
+  state.camOn=!state.camOn;me().camOn=state.camOn;
+  renderMeeting();announceThrottled(state.camOn?'摄像头已开启（占位画面）':'摄像头已关闭');
+}
+function toggleShare(){
+  if(state.phase!=='meeting')return;
+  if(state.sharingId==='me'){state.sharingId=null;announceThrottled('已停止共享屏幕')}
+  else if(state.sharingId){
+    const other=state.participants.find(p=>p.id===state.sharingId);
+    announceThrottled((other?other.name:'他人')+' 正在共享，需其停止后你才能共享');return;
+  }else{state.sharingId='me';announceThrottled('你正在共享屏幕（虚构幻灯片）')}
+  renderMeeting();
+}
+function toggleHand(){
+  if(state.phase!=='meeting')return;
+  state.handRaised=!state.handRaised;me().hand=state.handRaised;
+  renderMeeting();announceThrottled(state.handRaised?'已举手，主持人可见':'已放下手');
+}
+function toggleChat(open){
+  state.chatOpen=typeof open==='boolean'?open:!state.chatOpen;
+  if(state.chatOpen)state.unread=0;
+  renderMeeting();
+  if(state.chatOpen)$('chatInput').focus();
+}
+
+/* 聊天 */
+function pushMessage(who,text,kind){
+  state.messages.push({who,text,kind:kind||'other'});
+  if(kind==='other'&&!state.chatOpen)state.unread++;
+}
+function sendChat(text){
+  const t=text.trim();if(!t)return;
+  pushMessage(state.myName,t,'me');
+  renderChat();renderControls();
+}
+function receiveChat(from){
+  const text=CHAT_SCRIPT[state.chatIdx%CHAT_SCRIPT.length];state.chatIdx++;
+  pushMessage(from.name,text,'other');
+  renderChat();renderControls();
+  announceThrottled(state.chatOpen?from.name+' 发来消息':'聊天有新消息，未读 '+state.unread+' 条');
+}
+
+/* 脚本模拟：发言轮换 / 举手 / 入离会 / 聊天 / 他人共享 */
+function rotateSpeaker(){
+  const candidates=presentList().filter(p=>!p.isMe&&p.micOn);
+  state.participants.forEach(p=>p.speaking=false);
+  if(!candidates.length)return null;
+  const speaker=candidates[state.simStep%candidates.length];
+  speaker.speaking=true;
+  return speaker;
+}
+function simulateJoinLeave(){
+  const absent=state.participants.filter(p=>!p.isMe&&!p.present);
+  const presentOthers=presentList().filter(p=>!p.isMe&&p.role!=='主持人');
+  // 偶数拍有人加入（若有缺席），奇数拍有人离开（保留至少 5 人）
+  if(state.simStep%2===0&&absent.length){
+    const p=absent[0];p.present=true;
+    pushMessage('系统',p.name+' 加入了会议','sys');
+    announceThrottled(p.name+' 加入会议，共 '+presentList().length+' 人');
+    return p;
+  }
+  if(presentOthers.length>5){
+    const p=presentOthers[presentOthers.length-1];
+    p.present=false;p.speaking=false;p.hand=false;
+    if(state.sharingId===p.id)state.sharingId=null;
+    pushMessage('系统',p.name+' 离开了会议','sys');
+    announceThrottled(p.name+' 离开会议，共 '+presentList().length+' 人');
+    return p;
+  }
+  return null;
+}
+function tickSimulation(){
+  if(state.phase==='waiting'){requestAdmission();return}
+  if(state.phase!=='meeting')return;
+  state.simStep++;
+  const speaker=rotateSpeaker();
+  const others=presentList().filter(p=>!p.isMe);
+  // 举手轮换
+  others.forEach(p=>p.hand=false);
+  if(state.simStep%3===1&&others.length){
+    const raiser=others[state.simStep%others.length];
+    raiser.hand=true;
+    announceThrottled(raiser.name+' 举手了');
+  }
+  // 每 4 拍一条聊天
+  if(state.simStep%4===2&&speaker)receiveChat(speaker);
+  // 每 6 拍入离会
+  if(state.simStep%6===0)simulateJoinLeave();
+  // 第 8 拍主持人共享、第 12 拍停止（若我未在共享）
+  if(state.simStep===8&&!state.sharingId){
+    const host=state.participants.find(p=>p.role==='主持人');
+    if(host&&host.present){state.sharingId=host.id;announceThrottled(host.name+' 开始共享屏幕')}
+  }
+  if(state.simStep===12&&state.sharingId&&state.sharingId!=='me'){
+    state.sharingId=null;announceThrottled('屏幕共享已结束');
+  }
+  renderMeeting();
+}
+function startAuto(){
+  stopAuto();
+  autoTimer=setInterval(tickSimulation,state.autoMs);
+}
+function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null}}
+
+/* 渲染 */
+function renderPreview(){
+  const p={name:state.myName,color:COLORS[0]};
+  $('selfView').innerHTML=state.camOn
+    ?avatarSvg(p,110)+'<span class="nametag">'+esc(state.myName)+(state.micOn?'':' · 已静音')+'</span>'
+    :avatarSvg(p,72)+'<span class="camoff">摄像头已关闭</span><span class="nametag">'+esc(state.myName)+'</span>';
+  $('preMic').setAttribute('aria-pressed',String(state.micOn));
+  $('preCam').setAttribute('aria-pressed',String(state.camOn));
+  $('preMicSt').textContent=state.micOn?'已开启':'已静音';
+  $('preCamSt').textContent=state.camOn?'已开启':'已关闭';
+}
+function renderWaiting(){
+  $('waitingProgress').value=state.waitingStep;
+  $('waitingProgress').max=state.waitingNeed;
+  $('waitingText').textContent='主持人很快会让你加入…（模拟放行进度 '+state.waitingStep+'/'+state.waitingNeed+'）';
+}
+function tileHtml(p){
+  const flags=(p.hand?'<span title="举手">✋</span>':'')
+    +(p.micOn?'':'<span title="已静音">🔇</span>')
+    +(state.sharingId===p.id?'<span title="正在共享">🖥</span>':'');
+  const body=p.camOn?avatarSvg(p,58):avatarSvg(p,58);
+  return '<div class="tile'+(p.speaking?' speaking':'')+'" aria-label="'+esc(p.name)+(p.speaking?'，正在发言':'')+(p.micOn?'':'，已静音')+(p.hand?'，已举手':'')+'">'
+    +'<span class="role">'+esc(p.role)+'</span><span class="flags">'+flags+'</span>'
+    +body+'<span class="nm">'+esc(p.name)+(p.isMe?'（我）':'')+'</span>'
+    +'<span class="meta">'+(p.speaking?'正在发言':p.camOn?'摄像头开':'摄像头关')+'</span></div>';
+}
+function renderStage(){
+  const sharing=state.sharingId?state.participants.find(p=>p.id===state.sharingId):null;
+  const tiles=visibleParticipants().map(tileHtml).join('');
+  if(sharing){
+    $('stageMain').innerHTML='<div class="shareview" aria-label="共享画面占位"><h2>季度复盘 · 要点（虚构幻灯片）</h2>'
+      +'<div class="bar"></div><div class="bar short"></div><div class="bar"></div>'
+      +'<p style="margin:6px 0 0;font-size:13px">共享内容为占位示意，不采集真实屏幕。</p></div>'
+      +'<p class="sharewho">'+esc(sharing.name)+' 正在共享屏幕</p>'
+      +'<div class="grid strip">'+tiles+'</div>';
+  }else{
+    $('stageMain').innerHTML='<div class="grid">'+tiles+'</div>';
+  }
+  const pages=Math.max(1,Math.ceil(presentList().length/state.pageSize));
+  $('pager').innerHTML='<button type="button" class="ghost" id="pagePrev" '+(state.page<=0?'disabled':'')+'>上一页</button>'
+    +'<span>参会者 '+presentList().length+' 人 · 第 '+(state.page+1)+' / '+pages+' 页</span>'
+    +'<button type="button" class="ghost" id="pageNext" '+(state.page>=pages-1?'disabled':'')+'>下一页</button>';
+  const prev=$('pagePrev'),next=$('pageNext');
+  if(prev)prev.addEventListener('click',()=>pageParticipants(-1));
+  if(next)next.addEventListener('click',()=>pageParticipants(1));
+}
+function pageParticipants(delta){
+  const pages=Math.max(1,Math.ceil(presentList().length/state.pageSize));
+  state.page=Math.min(pages-1,Math.max(0,state.page+delta));
+  renderStage();
+}
+function renderControls(){
+  const sharingOther=state.sharingId&&state.sharingId!=='me';
+  $('controls').innerHTML=
+    '<button type="button" class="ctl'+(state.micOn?'':' off')+'" id="ctlMic" aria-pressed="'+state.micOn+'">'+(state.micOn?'🎙 麦克风':'🔇 已静音')+'<span class="st">M</span></button>'
+    +'<button type="button" class="ctl'+(state.camOn?'':' off')+'" id="ctlCam" aria-pressed="'+state.camOn+'">'+(state.camOn?'📷 视频':'🚫 视频关')+'<span class="st">V</span></button>'
+    +'<button type="button" class="ctl" id="ctlShare" aria-pressed="'+(state.sharingId==='me')+'" '+(sharingOther?'disabled title="他人正在共享"':'')+'>🖥 共享<span class="st">'+(state.sharingId==='me'?'共享中 · S':sharingOther?'他人共享中':'S')+'</span></button>'
+    +'<button type="button" class="ctl" id="ctlHand" aria-pressed="'+state.handRaised+'">✋ 举手<span class="st">'+(state.handRaised?'已举手 · H':'H')+'</span></button>'
+    +'<button type="button" class="ctl" id="ctlChat" aria-pressed="'+state.chatOpen+'">💬 聊天'+(state.unread&&!state.chatOpen?'<span class="unread">'+state.unread+'</span>':'')+'<span class="st">C</span></button>'
+    +'<button type="button" class="ctl leave" id="ctlLeave">离开<span class="st">结束参会</span></button>';
+  $('ctlMic').addEventListener('click',toggleMic);
+  $('ctlCam').addEventListener('click',toggleCam);
+  $('ctlShare').addEventListener('click',toggleShare);
+  $('ctlHand').addEventListener('click',toggleHand);
+  $('ctlChat').addEventListener('click',()=>toggleChat());
+  $('ctlLeave').addEventListener('click',()=>{$('leaveConfirm').classList.remove('hidden');$('leaveOkBtn').focus()});
+}
+function renderChat(){
+  $('msgs').innerHTML=state.messages.map(m=>{
+    if(m.kind==='sys')return '<div class="msg sys">'+esc(m.text)+'</div>';
+    return '<div class="msg '+m.kind+'"><div class="who">'+esc(m.who)+'</div>'+esc(m.text)+'</div>';
+  }).join('');
+  $('msgs').scrollTop=$('msgs').scrollHeight;
+}
+function renderMeeting(){
+  $('meetingWrap').classList.toggle('nochat',!state.chatOpen);
+  $('chatPanel').classList.toggle('hidden',!state.chatOpen);
+  renderStage();renderControls();renderChat();
+}
+function renderAll(){
+  $('previewCard').classList.toggle('hidden',state.phase!=='preview');
+  $('waitingCard').classList.toggle('hidden',state.phase!=='waiting');
+  $('meetingWrap').classList.toggle('hidden',state.phase!=='meeting');
+  $('leftCard').classList.toggle('hidden',state.phase!=='left');
+  $('phaseBadge').textContent={preview:'入会预览',waiting:'等候室',meeting:'会议中 · '+presentList().length+' 人',left:'已离开'}[state.phase];
+  if(state.phase==='preview')renderPreview();
+  if(state.phase==='waiting')renderWaiting();
+  if(state.phase==='meeting')renderMeeting();
+}
+
+/* 事件绑定 */
+$('preMic').addEventListener('click',()=>{state.micOn=!state.micOn;renderPreview()});
+$('preCam').addEventListener('click',()=>{state.camOn=!state.camOn;renderPreview()});
+$('nameInput').addEventListener('input',e=>{state.myName=e.target.value.trim()||'我（演示）';renderPreview()});
+$('joinBtn').addEventListener('click',joinMeeting);
+$('waitTickBtn').addEventListener('click',requestAdmission);
+$('cancelWaitBtn').addEventListener('click',cancelWaiting);
+$('simTickBtn').addEventListener('click',tickSimulation);
+$('autoSim').addEventListener('change',e=>{if(e.target.checked)startAuto();else stopAuto()});
+$('pageSizeSel').addEventListener('change',e=>{state.pageSize=Number(e.target.value);state.page=0;renderStage()});
+$('chatForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  sendChat($('chatInput').value);
+  $('chatInput').value='';
+});
+$('leaveCancelBtn').addEventListener('click',()=>$('leaveConfirm').classList.add('hidden'));
+$('leaveOkBtn').addEventListener('click',()=>{$('leaveConfirm').classList.add('hidden');leaveMeeting()});
+$('rejoinBtn').addEventListener('click',rejoinMeeting);
+document.addEventListener('keydown',e=>{
+  const tag=(e.target&&e.target.tagName)||'';
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(state.phase!=='meeting')return;
+  const k=e.key.toLowerCase();
+  if(k==='m')toggleMic();
+  else if(k==='v')toggleCam();
+  else if(k==='s')toggleShare();
+  else if(k==='h')toggleHand();
+  else if(k==='c')toggleChat();
+  else if(k==='escape'&&state.chatOpen)toggleChat(false);
+});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  $('simHint').textContent='已检测到减少动效偏好：自动推进默认关闭，可用「推进一拍」手动模拟。';
+}
+renderAll();
+</script>
+</body>
+</html>
