@@ -847,6 +847,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 87 轮（2026-12-07，主题：打字练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 94. [在线落块 · 方块下落、消行计分与等级加速](../demos/curated/falling-blocks-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式，Loading 覆盖等待与处理中的反馈）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/falling-blocks-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；棋盘本地种子生成，状态只在页面内存，不联网、不保存成绩。下落、旋转、消行与计分状态机为自写，取舍写在同目录 `DESIGN.md`。Tetris 为注册商标，标题与文案只用通用称呼「落块」，不使用官方素材。
+- 当前能力：10×20 棋盘，`mulberry32` 确定性种子与 `createBag` 7-bag 生成七种方块序列，同种子可复现，种子输入/换种子/重开；`collides`/`shapeCells` 移动与旋转判定，`rotatePiece` 简化踢墙（0/−1/+1/−2/+2 偏移）；`stepDown` 重力步进、`softDrop` 软降每格 +1 分、`hardDrop` 按 `ghostY` 幽灵位置硬降每格 +2 分，幽灵块描边预览；`lockPiece` 锁定后 `clearLines` 消行，`scoreForLines` 按 100/300/500/800 × 等级计分、连消另加 50 × combo × 等级，`levelForLines`/`dropInterval` 等级随消行加速下落；`holdPiece` 暂存交换每块限一次，下一块预览；`togglePause` 暂停、生成碰撞判终局；非减少动效时按等级间隔自动下落并在升级时变速，减少动效时不自动下落、改用手动步进；键盘 ← → 移动、↑ 旋转、↓ 软降、空格硬降、C 暂存、P 暂停，另有触屏按钮，aria-live 节流播报（仅消行/升级/终局等关键事件）、响应式、prefers-reduced-motion。与五连判定、种子布雷揭开、座位图选座锁定的区别是方块下落、旋转锁定与消行计分状态机。
+- 优先精调：方块形状与 7-bag 序列规则、消行计分与连消奖励、等级阈值与加速曲线、旋转踢墙与锁定规则、暂存交换与终局判定。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 88 轮（2026-12-07，主题：落块益智实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
