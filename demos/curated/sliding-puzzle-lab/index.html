@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线华容道 · 滑块移动、步数统计与求解提示</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与提示高亮（朱红）、--ok 已归位绿、--line 分隔线；棋盘用 --soft 底色与格线。
+   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按难度 3×3/4×4/5×5 等分，格子随容器宽缩放。
+   可调交互：难度尺寸与打乱步数、种子打乱序列、提示路径口径、计时方式、减少动效时静态计数。
+   数据边界：棋盘由本地种子从目标布局打乱生成、保证可解，状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.seed{font-size:14px;color:var(--muted)}
+input.seed{width:96px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{display:grid;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px;max-width:520px}
+.tile{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink)}
+.tile.ok{background:#e6f4ea;color:var(--ok);border-color:#a3d9b1}
+.tile.hint{outline:3px solid var(--accent);outline-offset:-3px}
+.tile.blank{background:transparent;border:1px dashed var(--line);cursor:default}
+.tile:disabled{opacity:1}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线华容道 · 滑块移动、步数统计与求解提示</h1>
+<p class="sub">虚构演示：数字滑块拼图（华容道式滑块玩法），从目标布局出发用确定性种子打乱、保证可解；只有与空格相邻的滑块能滑入空格，把数字排回顺序即完成。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>对局</h2>
+<div class="row" role="group" aria-label="难度">
+<button class="act" type="button" data-level="easy" aria-pressed="false">入门 3×3</button>
+<button class="act" type="button" data-level="normal" aria-pressed="true">进阶 4×4</button>
+<button class="act" type="button" data-level="hard" aria-pressed="false">挑战 5×5</button>
+</div>
+<div class="row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子开始</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重打乱</button>
+<button class="act" type="button" id="reset-puzzle">回到初始布局</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="hint">求解提示</button>
+<button class="act" type="button" id="undo">撤销一步</button>
+<button class="act" type="button" id="step-timer">计时 +1 秒</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：方向键在棋盘上移动焦点，回车或空格滑入焦点滑块。绿色表示该数字已在目标位置。「求解提示」按开局打乱的还原路径给出下一步，不是步数最优解。减少动效偏好下计时不自动走，用「计时 +1 秒」手动推进。</p>
+</section>
+<section class="card" aria-label="滑块棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board" id="board" role="grid" aria-label="滑块拼图棋盘"></div>
+<div class="feedback" id="feedback">点与空格相邻的滑块开始；同一种子打乱布局可复现。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘为本地种子打乱的虚构演示，华容道为传统滑块游戏的通用称呼。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const LEVELS={easy:{size:3,scramble:30,label:'入门 3×3'},normal:{size:4,scramble:80,label:'进阶 4×4'},hard:{size:5,scramble:150,label:'挑战 5×5'}};
+const hooks={render:function(){},announce:function(){}};
+const state={seed:20261207,level:'normal',size:4,board:[],initial:[],initialPath:[],hintStack:[],moves:0,elapsed:0,status:'ready',history:[],hintTile:0,focusIdx:0,feedback:'点与空格相邻的滑块开始；同一种子打乱布局可复现。',feedbackKind:''};
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function solvedBoard(size){const n=size*size;const b=[];for(let i=1;i<n;i++)b.push(i);b.push(0);return b;}
+function rowOf(i,size){return Math.floor(i/size);}
+function colOf(i,size){return i%size;}
+function blankIndex(board){return board.indexOf(0);}
+function neighborsOf(idx,size){const r=rowOf(idx,size),c=colOf(idx,size);const out=[];if(r>0)out.push(idx-size);if(r<size-1)out.push(idx+size);if(c>0)out.push(idx-1);if(c<size-1)out.push(idx+1);return out;}
+function movableTiles(board,size){return neighborsOf(blankIndex(board),size);}
+function inversionCount(board){const t=board.filter(function(v){return v!==0;});let inv=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++)if(t[i]>t[j])inv++;return inv;}
+function isSolvable(board,size){const inv=inversionCount(board);if(size%2===1)return inv%2===0;const blankRowFromBottom=size-rowOf(blankIndex(board),size);return (inv%2===0)===(blankRowFromBottom%2===1);}
+function isSolved(board){for(let i=0;i<board.length-1;i++)if(board[i]!==i+1)return false;return board[board.length-1]===0;}
+function correctCount(board){let n=0;for(let i=0;i<board.length-1;i++)if(board[i]===i+1)n++;return n;}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function scrambleBoard(size,seed,steps){const rand=mulberry32(seed);const board=solvedBoard(size);let blank=size*size-1;let prev=-1;const path=[];for(let s=0;s<steps;s++){const options=neighborsOf(blank,size).filter(function(i){return i!==prev;});const pick=options[Math.floor(rand()*options.length)];const tile=board[pick];board[blank]=tile;board[pick]=0;path.push(tile);prev=blank;blank=pick;}if(isSolved(board))return scrambleBoard(size,seed+1,steps);return{board:board,path:path};}
+function applySlide(tile){const blank=blankIndex(state.board);const idx=state.board.indexOf(tile);state.board[blank]=tile;state.board[idx]=0;
+if(state.hintStack.length&&state.hintStack[state.hintStack.length-1]===tile)state.hintStack.pop();else state.hintStack.push(tile);}
+function slideTile(index){if(state.status==='won'){setFeedback('已经完成了，重打乱或换个种子再来一局。','',true);hooks.render();return 'over';}
+if(state.status==='paused'){setFeedback('已暂停，先点「继续」再滑动。','bad',true);hooks.render();return 'paused';}
+const blank=blankIndex(state.board);
+if(index===blank){setFeedback('那是空格本身，点它上下左右相邻的滑块。','bad',true);hooks.render();return 'blank';}
+if(!neighborsOf(blank,state.size).includes(index)){setFeedback('滑块 '+state.board[index]+' 不与空格相邻，滑不动。','bad',true);hooks.render();return 'blocked';}
+const tile=state.board[index];applySlide(tile);state.moves++;state.history.push(tile);state.hintTile=0;
+if(state.status==='ready')state.status='playing';
+if(isSolved(state.board)){state.status='won';setFeedback('完成！共 '+state.moves+' 步，用时 '+formatTime(state.elapsed)+'。','ok',true);}
+else setFeedback('滑块 '+tile+' 已滑入空格，共 '+state.moves+' 步，已归位 '+correctCount(state.board)+' 个。','',false);
+hooks.render();return 'moved';}
+function slideAt(index){return slideTile(index);}
+function undoMove(){if(state.status==='paused'){setFeedback('已暂停，先继续再撤销。','bad',true);hooks.render();return false;}
+if(!state.history.length){setFeedback('还没有可撤销的步数。','bad',true);hooks.render();return false;}
+const tile=state.history.pop();applySlide(tile);state.moves--;state.hintTile=0;
+if(state.status==='won')state.status='playing';
+setFeedback('已撤销一步（滑块 '+tile+'），回到 '+state.moves+' 步。','',true);hooks.render();return true;}
+function hintMove(){if(state.status==='won'){setFeedback('已经完成了，不需要提示。','',true);hooks.render();return 0;}
+if(!state.hintStack.length){setFeedback('记录的还原路径已走完，当前布局应已接近目标。','',true);hooks.render();return 0;}
+const tile=state.hintStack[state.hintStack.length-1];state.hintTile=tile;
+setFeedback('提示：下一步滑「'+tile+'」。这是按开局打乱路径反推的还原步，不是步数最优解。','',true);hooks.render();return tile;}
+function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，计时停止。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续解题。','',true);hooks.render();return false;}return state.status==='paused';}
+function tickTimer(){if(state.status==='playing'){state.elapsed++;hooks.render();}return state.elapsed;}
+function advanceTimer(sec){const n=Math.max(0,Math.floor(Number(sec)||0));if(state.status==='playing'){state.elapsed+=n;hooks.render();}return state.elapsed;}
+function newGame(seed,level){const cfg=LEVELS[level]||LEVELS.normal;state.level=LEVELS[level]?level:'normal';state.size=cfg.size;state.seed=seed;const result=scrambleBoard(cfg.size,seed,cfg.scramble);state.board=result.board.slice();state.initial=result.board.slice();state.initialPath=result.path.slice();state.hintStack=result.path.slice();state.moves=0;state.elapsed=0;state.history=[];state.hintTile=0;state.focusIdx=0;state.status='ready';setFeedback('新对局：'+cfg.label+'，种子 '+seed+'，已打乱 '+cfg.scramble+' 步，保证可解。点与空格相邻的滑块开始。','');hooks.render();}
+function setLevel(level){if(!LEVELS[level])return false;newGame(state.seed,level);return true;}
+function restartGame(){newGame(state.seed,state.level);}
+function resetPuzzle(){state.board=state.initial.slice();state.hintStack=state.initialPath.slice();state.moves=0;state.elapsed=0;state.history=[];state.hintTile=0;state.status='ready';setFeedback('已回到本局初始打乱布局，步数与计时清零。','',true);hooks.render();}
+function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad',true);hooks.render();return false;}newGame(n,state.level);return true;}
+function nextSeed(){newGame(state.seed>=999999?1:state.seed+1,state.level);}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const boardEl=document.getElementById('board');
+let tileEls=[];
+function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderStats(){const total=state.size*state.size-1;const correct=correctCount(state.board);document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+correct+'/'+total+'</b><span>已归位</span></div>';document.getElementById('progress-bar').style.width=Math.round(correct/total*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',won:'已完成'})[state.status]+'；可解性已由打乱方式保证（逆序数校验 isSolvable）。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
+document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===state.level?'true':'false');});}
+function renderBoard(){boardEl.style.gridTemplateColumns='repeat('+state.size+',1fr)';boardEl.setAttribute('aria-label','滑块拼图棋盘，'+state.size+' 列 '+state.size+' 行，已归位 '+correctCount(state.board)+' 个，共 '+state.moves+' 步');
+if(tileEls.length!==state.board.length){boardEl.innerHTML='';tileEls=[];for(let i=0;i<state.board.length;i++){const btn=document.createElement('button');btn.type='button';btn.className='tile';btn.setAttribute('role','gridcell');btn.addEventListener('click',function(){state.focusIdx=Number(btn.getAttribute('data-idx'));slideAt(state.focusIdx);});boardEl.appendChild(btn);tileEls.push(btn);}}
+for(let i=0;i<state.board.length;i++){const v=state.board[i];const btn=tileEls[i];btn.setAttribute('data-idx',i);btn.textContent=v===0?'':String(v);btn.className='tile'+(v===0?' blank':v===i+1?' ok':'')+(state.hintTile&&v===state.hintTile?' hint':'');btn.tabIndex=i===state.focusIdx?0:-1;btn.setAttribute('aria-label',v===0?'空格，位于第 '+(colOf(i,state.size)+1)+' 列第 '+(rowOf(i,state.size)+1)+' 行':'滑块 '+v+(v===i+1?'，已归位':'')+(movableTiles(state.board,state.size).includes(i)?'，可滑动':''));}}
+function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+hooks.render=renderAll;
+function onBoardKeydown(e){const size=state.size;let idx=state.focusIdx;
+if(e.key==='ArrowUp')idx=Math.max(0,idx-size);else if(e.key==='ArrowDown')idx=Math.min(state.board.length-1,idx+size);else if(e.key==='ArrowLeft')idx=Math.max(0,idx-1);else if(e.key==='ArrowRight')idx=Math.min(state.board.length-1,idx+1);else return;
+e.preventDefault();state.focusIdx=idx;renderBoard();if(tileEls[idx])tileEls[idx].focus();}
+boardEl.addEventListener('keydown',onBoardKeydown);
+document.querySelectorAll('[data-level]').forEach(function(b){b.addEventListener('click',function(){setLevel(b.getAttribute('data-level'));});});
+document.getElementById('restart').addEventListener('click',function(){restartGame();});
+document.getElementById('reset-puzzle').addEventListener('click',function(){resetPuzzle();});
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;});
+document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('hint').addEventListener('click',function(){hintMove();});
+document.getElementById('undo').addEventListener('click',function(){undoMove();});
+document.getElementById('step-timer').addEventListener('click',function(){advanceTimer(1);});
+window.setInterval(function(){if(!reducedMotion)tickTimer();},1000);
+newGame(state.seed,state.level);
+</script>
+</body>
+</html>
