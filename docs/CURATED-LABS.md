@@ -180,6 +180,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 APG 示例源码**，未引入依赖；选区同步、格式化与撤销栈代码为独立实现。
 - 链式内嵌第 13 轮（2026-12-07，主题：编辑器交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 20. [提及补全 · @触发、候选导航与标签芯片](../demos/curated/mention-completion-lab/index.html)
+
+- 来源：[W3C APG · Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) 的可编辑组合框补全方向（建议浮层随输入开闭、焦点留在输入区用 `aria-activedescendant` 导航、Esc 关闭保留已输入内容、Enter 接受建议）；APG 以 W3C Software and Document License 发布（署名复用），复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/mention-completion-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，成员与评论为虚构演示数据，不会真正发送。生产取舍（成员接口防抖竞态、ProseMirror/Tiptap mention 节点模型）写在同目录 `DESIGN.md`。
+- 当前能力：contenteditable 评论框输入触发字符后按姓名/拼音首字母过滤虚构成员并高亮命中，候选浮层定位光标附近，↑↓ 循环导航、Enter/Tab 确认、Esc 关闭保留文本且同一触发词不自动重开，输入法组合期间暂停检测；确认插入 `contenteditable=false` 提及芯片、退格/删除整删，已提及汇总去重，模拟发送输出正文与成员 ID；触发字符（@/#）、候选上限、重复提及、首字母匹配可调，aria-expanded/activedescendant/live 完整。与封闭清单组合框、全局命令面板、富文本工具栏的区别是自由文本流中的触发检测与芯片生命周期这一状态机。
+- 优先精调：触发前置条件宽严、名称与首字母排序权重、浮层定位夹取、Esc 抑制恢复时机、去重口径。
+- 授权边界：仅参考交互方向，**没有复制或移植 APG 示例源码**，未引入依赖；触发检测、过滤排序与芯片代码为独立实现。
+- 链式内嵌第 14 轮（2026-12-07，主题：输入交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

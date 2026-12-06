@@ -23,7 +23,8 @@ const curated=[
   {id:'modal-dialog-lab',events:['openDialog','closeTopDialog','trapTabKey','focusStack','setBackgroundInert','lockScroll','returnFocus','aria-modal','aria-labelledby','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/dialog-modal']},
   {id:'cascade-tree-lab',events:['toggleNode','setSubtreeChecked','syncAncestors','nodeState','applySearch','onTreeKeydown','aria-multiselectable','aria-checked','mixed','aria-expanded','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/treeview']},
   {id:'kanban-drag-lab',events:['startPointerDrag','computeDropTarget','moveCard','pickUpCard','moveCarryTarget','dropCarriedCard','cancelCarry','autoScrollStep','isColumnFull','wipLimit','aria-live','prefers-reduced-motion','atlassian.design/components/pragmatic-drag-and-drop']},
-  {id:'rich-text-toolbar-lab',events:['syncToolbarState','selectionchange','toggleInlineMark','wrapRange','splitUnwrap','setBlockFormat','clearFormatting','pendingMarks','pushHistory','undoEdit','redoEdit','onToolbarKeydown','aria-pressed','role="toolbar"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/toolbar']}
+  {id:'rich-text-toolbar-lab',events:['syncToolbarState','selectionchange','toggleInlineMark','wrapRange','splitUnwrap','setBlockFormat','clearFormatting','pendingMarks','pushHistory','undoEdit','redoEdit','onToolbarKeydown','aria-pressed','role="toolbar"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/toolbar']},
+  {id:'mention-completion-lab',events:['detectTrigger','filterMembers','positionPopup','insertMention','adjacentChip','deleteChip','refreshSummary','serializeEditor','suppressedKey','compositionstart','aria-expanded','aria-activedescendant','role="listbox"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/combobox']}
 ];
 
 for(const item of curated){
