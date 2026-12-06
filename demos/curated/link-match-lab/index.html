@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线连连看 · 图案配对、转弯路径与消除判定</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作（朱红）、--ok 消除绿、--bad 拦截红、--line 网格线、--path 连线蓝；12 种图案用 s1…s12 色类区分（符号+颜色双编码，不只靠颜色）。
+   布局阈值：>=900px 双栏（左种子/统计/操作，右牌阵），<900px 单栏；牌阵舞台按扩展网格 10×8 等比（棋盘 8×6 + 外圈一格绕行带），最大宽 560px。
+   可调交互：转弯上限（MAX_TURNS=2）、消除基础分与连击步进（scoreForClear）、洗牌重试上限、撤销历史上限、计时推进方式。
+   数据边界：牌阵本地种子生成、状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--bad:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell:#efece2;--path:#1a56c4}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.seed{font-size:14px;color:var(--muted)}
+input.seed{width:96px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.stage{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:10/8;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage svg polyline{fill:none;stroke:var(--path);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+.tile{position:absolute;padding:0;border:0;background:transparent;cursor:pointer}
+.tile .face{position:absolute;inset:3px;border:1px solid var(--line);border-radius:8px;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:clamp(15px,3.6vw,24px);line-height:1}
+.tile:disabled{cursor:default}
+.tile:disabled .face{background:transparent;border-color:transparent;color:transparent}
+.tile.sel .face{box-shadow:0 0 0 2px var(--accent);background:#fbeae8}
+.tile.hint .face{box-shadow:0 0 0 2px var(--path)}
+.tile:focus-visible{outline:none}
+.tile:focus-visible .face{outline:2px solid var(--accent);outline-offset:1px}
+.s1{color:#b3261e}.s2{color:#7a4fa3}.s3{color:#c2185b}.s4{color:#137333}.s5{color:#b06000}.s6{color:#1a56c4}.s7{color:#a3540a}.s8{color:#00696d}.s9{color:#5b6068}.s10{color:#8e24aa}.s11{color:#33691e}.s12{color:#ad1457}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--bad)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.stage svg polyline{opacity:1}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线连连看 · 图案配对、转弯路径与消除判定</h1>
+<p class="sub">虚构演示牌阵：8×6 共 24 对图案（种子确定性布阵、保证成对）。点选两张同图案牌，连线不超过两次转弯、不穿过其他牌（可以绕出棋盘外圈）即可消除；消除 +10 分，连击不断每多一对 +5 分。选错或无路可走会播报原因并断连击；无任何可消除配对时可洗牌重排剩余牌。牌阵本地生成，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="种子与统计">
+<h2>种子</h2>
+<div class="row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子重开</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<p class="muted" id="progress-info"></p>
+<div class="row">
+<button class="act" type="button" id="toggle-pause" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="advance-timer">推进 10 秒</button>
+<button class="act" type="button" id="hint">提示一对</button>
+<button class="act" type="button" id="shuffle">洗牌</button>
+<button class="act" type="button" id="undo">撤销一步</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+<p class="muted">键盘：方向键在牌之间移动焦点，回车或空格选中；H 提示，U 撤销，P 暂停。减少动效偏好下计时改为静态计数、手动推进，牌阵无消除动画、静态呈现。</p>
+</section>
+<section class="card" aria-label="连连看牌阵">
+<h2 id="board-title">牌阵</h2>
+<div class="stage" id="board" role="grid" aria-label="连连看牌阵，方向键移动焦点，回车选中图案牌"></div>
+<div class="row" style="justify-content:center;margin-top:12px">
+<button class="act primary" type="button" id="restart">重开本局</button>
+</div>
+<div class="feedback" id="feedback">点任意一张牌开始：再选一张同图案牌，连线 ≤2 次转弯即可消除。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。连连看为经典配对消除玩法机制，图案符号、配色与文案均为自写，不使用商业游戏素材；牌阵为本地种子生成的虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const COLS=8,ROWS=6,CELLS=COLS*ROWS,EW=COLS+2,EH=ROWS+2,MAX_TURNS=2,HISTORY_LIMIT=60,SHUFFLE_TRIES=60;
+const SYMBOLS=[{g:'★',n:'星星'},{g:'☾',n:'月亮'},{g:'✿',n:'花朵'},{g:'♪',n:'音符'},{g:'☀',n:'太阳'},{g:'♥',n:'爱心'},{g:'●',n:'圆点'},{g:'▲',n:'三角'},{g:'◆',n:'菱形'},{g:'✚',n:'十字'},{g:'◐',n:'半圆'},{g:'✦',n:'闪光'}];
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state={seed:20261207,rand:null,board:new Array(CELLS).fill(0),selected:-1,score:0,best:0,moves:0,clears:0,combo:0,bestCombo:0,shuffles:0,history:[],started:false,finished:false,paused:false,seconds:0,timerOn:false,timerId:null,lastPath:[],lastPair:[],hintPair:[],feedback:'点任意一张牌开始：再选一张同图案牌，连线 ≤2 次转弯即可消除。',feedbackKind:''};
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function mulberry32(seed){let a=seed>>>0;const rng=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};rng.snapshot=function(){return a;};rng.restore=function(v){a=v>>>0;};return rng;}
+function extOf(i){return (Math.floor(i/COLS)+1)*EW+(i%COLS)+1;}
+function passable(board,ext,targetExt){const ex=ext%EW,ey=Math.floor(ext/EW);if(ex===0||ey===0||ex===EW-1||ey===EH-1)return true;if(ext===targetExt)return true;return board[(ey-1)*COLS+(ex-1)]===0;}
+function findPath(board,a,b,maxTurns){const sa=extOf(a),sb=extOf(b);const best=new Map();const parent=new Map();const queue=[];function push(idx,dir,turns,prevKey){const key=idx*4+dir;if(best.has(key)&&best.get(key)<=turns)return;best.set(key,turns);parent.set(key,prevKey);queue.push({idx:idx,dir:dir,turns:turns,key:key});}
+ for(let d=0;d<4;d++){const nx=(sa%EW)+DIRS[d][0],ny=Math.floor(sa/EW)+DIRS[d][1];if(nx<0||ny<0||nx>=EW||ny>=EH)continue;const n=ny*EW+nx;if(passable(board,n,sb))push(n,d,0,-1);}
+ while(queue.length){let bi=0;for(let i=1;i<queue.length;i++)if(queue[i].turns<queue[bi].turns)bi=i;const cur=queue.splice(bi,1)[0];
+  if(cur.idx===sb){const cells=[];let k=cur.key;while(k!==-1){cells.push(Math.floor(k/4));k=parent.get(k);}cells.reverse();return{path:[sa].concat(cells),turns:cur.turns};}
+  const cx=cur.idx%EW,cy=Math.floor(cur.idx/EW);
+  for(let d=0;d<4;d++){const nx=cx+DIRS[d][0],ny=cy+DIRS[d][1];if(nx<0||ny<0||nx>=EW||ny>=EH)continue;const n=ny*EW+nx;const nt=cur.turns+(d===cur.dir?0:1);if(nt>maxTurns)continue;if(passable(board,n,sb))push(n,d,nt,cur.key);}}
+ return null;}
+function canClearPair(board,a,b){if(a===b||!board[a]||board[a]!==board[b])return null;return findPath(board,a,b,MAX_TURNS);}
+function pathReason(board,a,b){if(!board[a]||!board[b])return '有一张牌已经消除了。';if(board[a]!==board[b])return '图案不同（'+SYMBOLS[board[a]-1].n+' 与 '+SYMBOLS[board[b]-1].n+'），连击中断。';if(findPath(board,a,b,MAX_TURNS))return '';if(findPath(board,a,b,99))return '转弯超限：有路可通，但需要超过两次转弯，连击中断。';return '路径被挡：两张牌之间无路可通（外圈也绕不过去），连击中断。';}
+function findAnyPair(board){const bySymbol=new Map();for(let i=0;i<CELLS;i++){if(!board[i])continue;if(!bySymbol.has(board[i]))bySymbol.set(board[i],[]);bySymbol.get(board[i]).push(i);}for(const list of bySymbol.values()){for(let x=0;x<list.length;x++)for(let y=x+1;y<list.length;y++){const res=findPath(board,list[x],list[y],MAX_TURNS);if(res)return{a:list[x],b:list[y],path:res.path,turns:res.turns};}}return null;}
+function remainingPairs(board){let n=0;for(let i=0;i<CELLS;i++)if(board[i])n++;return n/2;}
+function isDeadlocked(board){return remainingPairs(board)>0&&!findAnyPair(board);}
+function scoreForClear(combo){return 10+(combo-1)*5;}
+function buildBoard(rand){let tiles=[];for(let s=1;s<=SYMBOLS.length;s++)for(let k=0;k<4;k++)tiles.push(s);let board=null;for(let attempt=0;attempt<200;attempt++){const arr=tiles.slice();for(let i=arr.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));const t=arr[i];arr[i]=arr[j];arr[j]=t;}board=arr;if(findAnyPair(board))break;}return board;}
+function formatTime(seconds){const m=Math.floor(seconds/60),s=seconds%60;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function cellLabel(i){const v=state.board[i];const pos='第 '+(Math.floor(i/COLS)+1)+' 行第 '+(i%COLS+1)+' 列';return v?pos+'，'+SYMBOLS[v-1].n:pos+'，已消除';}
+function announce(msg){document.getElementById('live').textContent=msg;}
+let lastAnnounce=0;
+function setFeedback(msg,kind){state.feedback=msg;state.feedbackKind=kind||'';const now=Date.now();if(now-lastAnnounce>600||kind){announce(msg);lastAnnounce=now;}}
+function snapshot(){return{board:state.board.slice(),score:state.score,moves:state.moves,clears:state.clears,combo:state.combo,bestCombo:state.bestCombo,shuffles:state.shuffles,rngState:state.rand?state.rand.snapshot():0,finished:state.finished};}
+function clearPair(a,b,path){state.history.push(snapshot());if(state.history.length>HISTORY_LIMIT)state.history.shift();state.board[a]=0;state.board[b]=0;state.combo++;if(state.combo>state.bestCombo)state.bestCombo=state.combo;const gained=scoreForClear(state.combo);state.score+=gained;if(state.score>state.best)state.best=state.score;state.clears++;state.lastPath=path;state.lastPair=[a,b];state.hintPair=[];return gained;}
+function selectCell(i){if(state.finished){setFeedback('本局已完成：全部图案消除。用时 '+formatTime(state.seconds)+'，得分 '+state.score+'。重开或换个种子再来。','ok');renderAll();return;}
+ if(state.paused){setFeedback('已暂停，先取消暂停再选牌。','bad');renderAll();return;}
+ if(!state.board[i]){setFeedback(cellLabel(i)+'，这张牌已经消除了。','bad');renderAll();return;}
+ if(!state.started){state.started=true;startTimer();}
+ if(state.selected===-1){state.selected=i;state.lastPath=[];state.hintPair=[];setFeedback('已选中'+cellLabel(i)+'，再选一张同图案牌。','');renderAll();return;}
+ if(state.selected===i){state.selected=-1;setFeedback('已取消选中'+cellLabel(i)+'。','');renderAll();return;}
+ const a=state.selected;state.moves++;
+ const reason=pathReason(state.board,a,i);
+ if(reason){state.combo=0;state.selected=i;setFeedback(reason+' 已改选'+cellLabel(i)+'。','bad');renderAll();return;}
+ const res=canClearPair(state.board,a,i);const symName=SYMBOLS[state.board[a]-1].n;const gained=clearPair(a,i,res.path);state.selected=-1;
+ if(remainingPairs(state.board)===0){finishGame();return;}
+ if(isDeadlocked(state.board))setFeedback('消除一对'+symName+' +'+gained+' 分（连击 '+state.combo+'）。但剩余 '+remainingPairs(state.board)+' 对已无可消除配对：死局，可洗牌重排或撤销。','bad');
+ else setFeedback('消除一对'+symName+' +'+gained+' 分（'+res.turns+' 次转弯，连击 '+state.combo+'），剩余 '+remainingPairs(state.board)+' 对。','ok');
+ renderAll();}
+function finishGame(){state.finished=true;stopTimer();if(state.score>state.best)state.best=state.score;setFeedback('全部消除完成！用时 '+formatTime(state.seconds)+'，共选对 '+state.clears+' 对、尝试 '+state.moves+' 次，最高连击 '+state.bestCombo+'，得分 '+state.score+'。重开或换个种子再来。','ok');renderAll();}
+function shuffleRemaining(){if(state.finished){setFeedback('本局已完成，不需要洗牌。','bad');renderAll();return;}
+ if(state.paused){setFeedback('已暂停，先取消暂停再洗牌。','bad');renderAll();return;}
+ const pos=[];const vals=[];for(let i=0;i<CELLS;i++)if(state.board[i]){pos.push(i);vals.push(state.board[i]);}
+ if(pos.length<2){setFeedback('剩余牌不足一对，无需洗牌。','bad');renderAll();return;}
+ state.history.push(snapshot());if(state.history.length>HISTORY_LIMIT)state.history.shift();
+ for(let attempt=0;attempt<SHUFFLE_TRIES;attempt++){const arr=vals.slice();for(let i=arr.length-1;i>0;i--){const j=Math.floor(state.rand()*(i+1));const t=arr[i];arr[i]=arr[j];arr[j]=t;}pos.forEach((p,k)=>{state.board[p]=arr[k];});if(findAnyPair(state.board))break;}
+ state.shuffles++;state.selected=-1;state.lastPath=[];state.hintPair=[];
+ if(findAnyPair(state.board))setFeedback('已洗牌（第 '+state.shuffles+' 次）：剩余 '+remainingPairs(state.board)+' 对重排完成，已有可消除配对。','');
+ else setFeedback('已洗牌（第 '+state.shuffles+' 次），但仍无可消除配对，可再次洗牌。','bad');
+ renderAll();}
+function showHint(){if(state.finished){setFeedback('本局已完成，不需要提示。','bad');renderAll();return;}
+ if(state.paused){setFeedback('已暂停，先取消暂停再用提示。','bad');renderAll();return;}
+ const pair=findAnyPair(state.board);
+ if(!pair){setFeedback('当前没有可消除的配对：牌阵已死局，建议洗牌重排剩余牌。','bad');renderAll();return;}
+ state.hintPair=[pair.a,pair.b];state.lastPath=pair.path;
+ setFeedback('提示：'+cellLabel(pair.a)+' 与 '+cellLabel(pair.b)+' 可消除（'+pair.turns+' 次转弯）。','');renderAll();}
+function undoMove(){const snap=state.history.pop();if(!snap){setFeedback('没有可撤销的步数。','bad');renderAll();return;}
+ state.board=snap.board;state.score=snap.score;state.moves=snap.moves;state.clears=snap.clears;state.combo=snap.combo;state.bestCombo=snap.bestCombo;state.shuffles=snap.shuffles;state.finished=snap.finished;if(state.rand)state.rand.restore(snap.rngState);state.selected=-1;state.lastPath=[];state.lastPair=[];state.hintPair=[];
+ setFeedback('已撤销一步：剩余 '+remainingPairs(state.board)+' 对，得分 '+state.score+'。','');renderAll();}
+function newGame(){state.rand=mulberry32(state.seed);state.board=buildBoard(state.rand);state.selected=-1;state.score=0;state.moves=0;state.clears=0;state.combo=0;state.bestCombo=0;state.shuffles=0;state.history=[];state.started=false;state.finished=false;state.paused=false;state.seconds=0;stopTimer();state.lastPath=[];state.lastPair=[];state.hintPair=[];setFeedback('新局开始（种子 '+state.seed+'）：24 对图案已布阵，点两张同图案牌、连线 ≤2 次转弯消除。','');renderAll();}
+function restartGame(){newGame();}
+function applySeed(){const v=parseInt(document.getElementById('seed-input').value,10);state.seed=Number.isFinite(v)&&v>0?v:1;document.getElementById('seed-input').value=state.seed;newGame();}
+function nextSeed(){state.seed=state.seed%999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
+function tickTimer(){if(!state.timerOn||state.paused||state.finished)return;state.seconds++;renderStats();}
+function advanceTimer(seconds){state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
+function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true;if(!reducedMotion)state.timerId=setInterval(tickTimer,1000);}
+function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
+function togglePause(){if(state.finished)return;state.paused=!state.paused;if(state.paused){setFeedback('已暂停在 '+formatTime(state.seconds)+'，选牌与计时都冻结。','');}else{setFeedback(reducedMotion?'已继续（静态计数，用「推进 10 秒」手动推进）。':'已继续。','');}renderAll();}
+function resetDemo(){state.seed=20261207;state.best=0;document.getElementById('seed-input').value=state.seed;newGame();}
+function onBoardKeydown(event){const k=event.key;const target=event.target;const idx=target&&target.dataset?Number(target.dataset.idx):NaN;
+ if(k==='h'||k==='H'){event.preventDefault();showHint();return;}
+ if(k==='u'||k==='U'){event.preventDefault();undoMove();return;}
+ if(k==='p'||k==='P'){event.preventDefault();togglePause();return;}
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)||!Number.isFinite(idx))return;
+ event.preventDefault();const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-COLS,ArrowDown:COLS}[k];const horiz=k==='ArrowLeft'||k==='ArrowRight';let n=idx;
+ while(true){const next=n+step;if(next<0||next>=CELLS)break;if(horiz&&Math.floor(next/COLS)!==Math.floor(n/COLS))break;n=next;if(state.board[n])break;}
+ const btn=document.querySelector('.tile[data-idx="'+n+'"]');if(btn)btn.focus();}
+function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+remainingPairs(state.board)+'</b><span>剩余对数</span></div><div><b>'+state.combo+'</b><span>当前连击</span></div>';document.getElementById('progress-info').textContent='用时 '+formatTime(state.seconds)+' · 已消除 '+state.clears+' 对 · 尝试 '+state.moves+' 次 · 最高连击 '+state.bestCombo+' · 洗牌 '+state.shuffles+' 次'+(state.finished?' · 已完成。':isDeadlocked(state.board)?' · 当前死局，建议洗牌。':'');const btn=document.getElementById('toggle-pause');btn.textContent=state.paused?'继续':'暂停';btn.setAttribute('aria-pressed',String(state.paused));document.getElementById('undo').disabled=!state.history.length;}
+function renderBoard(){document.getElementById('board-title').textContent='牌阵 · 8×6 · 种子 '+state.seed+' · 剩余 '+remainingPairs(state.board)+' 对'+(state.finished?' · 已完成':'');const board=document.getElementById('board');let html='';
+ if(state.lastPath.length>1){const pts=state.lastPath.map(e=>((e%EW)+0.5)+','+(Math.floor(e/EW)+0.5)).join(' ');html+='<svg viewBox="0 0 '+EW+' '+EH+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'"/></svg>';}
+ for(let i=0;i<CELLS;i++){const v=state.board[i];const ex=(i%COLS)+1,ey=Math.floor(i/COLS)+1;const cls=['tile'];if(i===state.selected)cls.push('sel');if(state.hintPair.includes(i))cls.push('hint');
+  html+='<button type="button" class="'+cls.join(' ')+'" data-idx="'+i+'" style="left:'+(ex*10)+'%;top:'+(ey*12.5)+'%;width:10%;height:12.5%" aria-label="'+escapeHtml(cellLabel(i))+'"'+(v?'':' disabled')+'><span class="face s'+v+'">'+(v?SYMBOLS[v-1].g:'')+'</span></button>';}
+ board.innerHTML=html;const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+function renderControls(){}
+function renderAll(){renderStats();renderBoard();renderControls();}
+document.getElementById('board').addEventListener('click',event=>{const btn=event.target.closest('.tile');if(btn)selectCell(Number(btn.dataset.idx));});
+document.getElementById('board').addEventListener('keydown',onBoardKeydown);
+document.getElementById('restart').addEventListener('click',restartGame);
+document.getElementById('apply-seed').addEventListener('click',applySeed);
+document.getElementById('next-seed').addEventListener('click',nextSeed);
+document.getElementById('toggle-pause').addEventListener('click',togglePause);
+document.getElementById('advance-timer').addEventListener('click',()=>advanceTimer(10));
+document.getElementById('hint').addEventListener('click',showHint);
+document.getElementById('shuffle').addEventListener('click',shuffleRemaining);
+document.getElementById('undo').addEventListener('click',undoMove);
+document.getElementById('reset').addEventListener('click',resetDemo);
+newGame();
+</script>
+</body>
+</html>

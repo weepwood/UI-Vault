@@ -973,6 +973,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 101 轮（2026-12-07，主题：数字合并实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 108. [在线连连看 · 图案配对、转弯路径与消除判定](../demos/curated/link-match-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/link-match-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；牌阵为本地种子生成的虚构演示，状态只在页面内存，不联网、不保存成绩。布阵、路径判定、计分与死局状态机为自写，取舍写在同目录 `DESIGN.md`。连连看为经典配对消除玩法机制，图案符号、配色与文案自写，不使用商业游戏素材。
+- 当前能力：8×6 牌阵 24 对图案，`buildBoard` 用 `mulberry32` 确定性种子布阵并保证成对、开局至少一对可消除，同种子可复现，种子输入/换种子/重开（`applySeed`/`nextSeed`/`restartGame`）；`findPath` 在扩展网格（棋盘 + 外圈一格绕行带）上按（格，方向）状态搜索转弯数最小的路径，上限 2 次转弯，`canClearPair`/`pathReason` 给出消除判定与三种失败原因（图案不同/转弯超限/路径被挡），失败断连击并改选新牌；`clearPair` 消除计分（`scoreForClear` 基础 10 分、连击每多一对 +5），连线路径以 SVG 高亮；`findAnyPair`/`isDeadlocked` 死局检测，`showHint` 提示一对并高亮路径，`shuffleRemaining` 种子重排剩余牌（图案多重集合不变、重试至出现可消除配对）；`undoMove` 整步撤销并回滚随机源状态（上限 60 步），步数/剩余对数/连击/洗牌次数统计，计时首选后推进、暂停冻结，棋盘方向键漫游焦点、回车/空格选中、H 提示、U 撤销、P 暂停，aria-live 节流播报、响应式、prefers-reduced-motion。与 memory-match-lab 的区别是牌面可见、难点在转弯路径判定（对方为翻面记忆配对、无路径判定），与 nonogram-lab 的区别是有配对消除与路径搜索（对方为线索填涂），与 minesweeper-lab 的区别是两选配对连线（对方为布雷揭开）。
+- 优先精调：转弯上限与外圈绕行宽度、棋盘尺寸与图案种数、连击计分步进、失败改选口径、提示是否计成本。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与路径搜索代码为独立实现。
+- 链式内嵌第 102 轮（2026-12-07，主题：连连看实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
