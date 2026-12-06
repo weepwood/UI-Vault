@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健身活动环 · 三环进度、周趋势与目标调整</title>
+<style>
+/* TUNING
+   主题：深色可穿戴仪表盘 + 活动红 / 锻炼绿 / 站立青三环；状态不只靠颜色，
+   每环同时给数值、百分比与「已达标 / 还差多少」文字，超 100% 以第二圈亮段呈现。
+   布局：桌面左三环与目标、右周趋势与统计，920px 以下单列；趋势柱可点选日期。
+   交互：目标滑杆实时重算完成率、达标与连续天数；模拟今日推进只改虚构数据。
+   键盘：日期与指标均为原生按钮，方向键切换日期，滑杆原生步进，变化 aria-live 播报。 */
+:root{--bg:#101318;--panel:#1a1f27;--panel2:#222936;--ink:#f2f4f8;--muted:#a7b0bf;--line:#303949;--move:#fa2d55;--exercise:#a6ff00;--stand:#04c7dd;--gold:#ffd60a;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 20% -10%,#263148 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:27px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:82ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:18px;align-items:start}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:16px}
+.day{border:1px solid var(--line);background:#151a22;color:var(--muted);border-radius:12px;padding:8px 2px;cursor:pointer;font:inherit}
+.day b{display:block;color:var(--ink);font-size:15px}.day[aria-pressed="true"]{border-color:#fff;background:#2b3446;color:#fff}
+.day .dot{display:block;width:7px;height:7px;border-radius:50%;background:#46536a;margin:5px auto 0}.day.all .dot{background:var(--gold)}
+.ringwrap{display:grid;grid-template-columns:280px 1fr;gap:20px;align-items:center}
+svg.rings{width:280px;height:280px;max-width:100%}
+.ringtrack{fill:none;stroke-width:25;opacity:.22}.ringprog{fill:none;stroke-width:25;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .45s ease}
+.ringover{fill:none;stroke-width:11;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;filter:brightness(1.35);transition:stroke-dashoffset .45s ease}
+.centerlabel{font-size:15px;fill:var(--muted);text-anchor:middle}.centervalue{font-size:31px;font-weight:800;fill:#fff;text-anchor:middle}
+.metric{border-top:1px dashed var(--line);padding:11px 0}.metric:first-child{border-top:0}
+.metric .top{display:flex;justify-content:space-between;gap:12px}.metric b{font-size:16px}.metric .val{font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric .note{color:var(--muted);font-size:13px}.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.bar{height:7px;background:#0d1015;border-radius:99px;overflow:hidden;margin-top:7px}.bar i{display:block;height:100%;border-radius:99px;transition:width .35s}
+.goals label{display:block;margin:13px 0}.goals .row{display:flex;justify-content:space-between;gap:12px}
+input[type=range]{width:100%;accent-color:#fff;height:28px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#151a22;color:var(--ink);border-radius:99px;padding:6px 14px}
+button:hover:not(:disabled){border-color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.primary{background:#fff;color:#111;border-color:#fff;font-weight:700}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tabs button[aria-pressed="true"]{background:#fff;color:#111;border-color:#fff;font-weight:700}
+.trend{position:relative;height:230px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;padding:22px 4px 0}
+.goalline{position:absolute;left:0;right:0;border-top:1px dashed #8b96a8;color:var(--muted);font-size:11px}.goalline span{position:absolute;right:0;top:-18px}
+.col{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;background:none;border:0;border-radius:10px;padding:0 2px;color:var(--muted)}
+.col .fill{width:min(38px,80%);border-radius:8px 8px 3px 3px;min-height:4px;transition:height .35s}.col[aria-pressed="true"]{background:rgba(255,255,255,.07);color:#fff}
+.col .num{font-size:12px;font-variant-numeric:tabular-nums}.col .lab{font-size:12.5px;padding-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.stat{background:#151a22;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:21px}.stat span{color:var(--muted);font-size:12.5px}
+details{margin-top:14px;color:var(--muted)}summary{cursor:pointer;color:var(--ink)}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{border-top:1px solid var(--line);padding:6px;text-align:right}th:first-child,td:first-child{text-align:left}
+footer{color:var(--muted);font-size:13px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:920px){.layout{grid-template-columns:1fr}.ringwrap{grid-template-columns:1fr;justify-items:center}.metriclist{width:100%}}
+@media(max-width:560px){.days{gap:4px}.day{padding:6px 0}.stats{grid-template-columns:1fr}.trend{gap:5px}}
+@media(prefers-reduced-motion:reduce){.ringprog,.ringover,.bar i,.col .fill{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>健身活动环</h1>
+<p>一周虚构活动数据：活动、锻炼、站立三环同屏呈现，超过目标会绕出第二圈；切换日期看周趋势，拖动目标滑杆立即重算完成率、达标日与连续天数。数据为演示虚构，不连接设备、不保存，也不构成健康或医疗建议。</p>
+</header>
+<div class="layout">
+<main>
+<section class="card" aria-labelledby="day-h">
+<h2 id="day-h">本周活动</h2>
+<p class="sub" id="day-sub">选择日期查看三环；金点表示三项目标全部达成。左右方向键可切换日期。</p>
+<div class="days" id="days" role="group" aria-label="选择日期"></div>
+<div class="ringwrap">
+<svg class="rings" id="rings" viewBox="0 0 280 280" role="img" aria-labelledby="rings-title rings-desc">
+<title id="rings-title">三环进度</title><desc id="rings-desc"></desc>
+</svg>
+<div class="metriclist" id="metrics"></div>
+</div>
+<div class="actions">
+<button class="primary" id="advance-btn" type="button">模拟今日推进</button>
+<button id="auto-btn" type="button" aria-pressed="false">自动推进</button>
+<button id="reset-btn" type="button">重置演示数据</button>
+</div>
+</section>
+<section class="card" aria-labelledby="trend-h">
+<h2 id="trend-h">周趋势</h2>
+<p class="sub">柱高按当前目标换算，虚线是 100% 目标线；点任意一天同步上方三环。</p>
+<div class="tabs" id="metric-tabs" role="group" aria-label="趋势指标"></div>
+<div class="trend" id="trend"></div>
+<div class="stats" id="stats"></div>
+<details>
+<summary>查看一周数据表</summary>
+<div id="table-wrap"></div>
+</details>
+</section>
+</main>
+<aside>
+<section class="card goals" aria-labelledby="goal-h">
+<h2 id="goal-h">每日目标</h2>
+<p class="sub">调整后整周完成率、达标与连续天数立即重算；目标只用于本页演示。</p>
+<div id="goal-controls"></div>
+</section>
+<section class="card" aria-labelledby="read-h">
+<h2 id="read-h">怎么读第二圈</h2>
+<p class="sub" style="margin:0">粗环走满一圈代表 100%；超过后，内侧亮细线从顶部继续绕行，百分比仍显示真实值，例如 125% 表示多完成四分之一圈。完成率不封顶，但达标判断只看是否达到 100%。</p>
+</section>
+</aside>
+</div>
+<footer>设计参考：<a href="https://v10.carbondesignsystem.com/data-visualization/simple-charts/">Carbon Design System · Simple charts</a>（IBM，Apache-2.0）的数据可视化方向（柱状图比较离散值与趋势、仪表/计量图表达进度），复用已注册参考项目 ref-carbon-design-system；独立重实现，未复制其源码或图表库。活动数据为虚构演示数据。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</div>
+<script>
+'use strict';
+/*CORE-START*/
+const PARAMS={advance:{move:45,exercise:4,stand:1},autoMs:900,maxRatio:2};
+const METRICS=[
+  {id:'move',name:'活动',unit:'千卡',color:'#fa2d55',goal:600,min:300,max:1000,step:10},
+  {id:'exercise',name:'锻炼',unit:'分钟',color:'#a6ff00',goal:30,min:10,max:90,step:5},
+  {id:'stand',name:'站立',unit:'小时',color:'#04c7dd',goal:12,min:6,max:16,step:1}
+];
+const INITIAL_DAYS=[
+  {label:'周一',date:'12月1日',move:520,exercise:24,stand:10},
+  {label:'周二',date:'12月2日',move:645,exercise:36,stand:12},
+  {label:'周三',date:'12月3日',move:710,exercise:42,stand:13},
+  {label:'周四',date:'12月4日',move:430,exercise:18,stand:9},
+  {label:'周五',date:'12月5日',move:780,exercise:48,stand:14},
+  {label:'周六',date:'12月6日',move:560,exercise:22,stand:11},
+  {label:'周日',date:'12月7日',move:320,exercise:12,stand:7}
+];
+const TODAY_INDEX=5;
+function cloneDays(){return INITIAL_DAYS.map(day=>({...day}))}
+function ratioOf(value,goal){return goal>0?value/goal:0}
+function percentOf(value,goal){return Math.round(ratioOf(value,goal)*100)}
+function ringSegments(ratio){
+  const capped=Math.max(0,Math.min(PARAMS.maxRatio,ratio));
+  return {base:Math.min(1,capped),overflow:Math.max(0,capped-1),percent:Math.round(ratio*100)};
+}
+function isDayComplete(day,goals){return METRICS.every(metric=>day[metric.id]>=goals[metric.id])}
+function currentStreak(days,goals,endIndex){
+  let streak=0;
+  for(let i=endIndex;i>=0;i--){if(!isDayComplete(days[i],goals))break;streak++}
+  return streak;
+}
+function weeklySummary(days,goals){
+  const completeDays=days.filter(day=>isDayComplete(day,goals)).length;
+  const totals={};const averages={};
+  for(const metric of METRICS){totals[metric.id]=days.reduce((sum,day)=>sum+day[metric.id],0);averages[metric.id]=Math.round(totals[metric.id]/days.length)}
+  let bestIndex=0,bestScore=-1;
+  days.forEach((day,index)=>{const score=METRICS.reduce((sum,metric)=>sum+Math.min(1.5,ratioOf(day[metric.id],goals[metric.id])),0);if(score>bestScore){bestScore=score;bestIndex=index}});
+  return {completeDays,totals,averages,bestIndex,streak:currentStreak(days,goals,TODAY_INDEX)};
+}
+function advanceToday(days){
+  const day=days[TODAY_INDEX];
+  for(const metric of METRICS)day[metric.id]+=PARAMS.advance[metric.id];
+  return day;
+}
+/*CORE-END*/
+const state={days:cloneDays(),goals:Object.fromEntries(METRICS.map(m=>[m.id,m.goal])),selected:TODAY_INDEX,trendMetric:'move',autoTimer:null};
+const $=id=>document.getElementById(id);
+const live=$('live');
+function announce(message){live.textContent='';requestAnimationFrame(()=>{live.textContent=message})}
+function metricById(id){return METRICS.find(metric=>metric.id===id)}
+function selectedDay(){return state.days[state.selected]}
+function ringCircle(radius,className,color,fraction){
+  const circumference=2*Math.PI*radius;
+  return `<circle class="${className}" cx="140" cy="140" r="${radius}" stroke="${color}" stroke-dasharray="${circumference}" stroke-dashoffset="${circumference*(1-fraction)}"/>`;
+}
+function renderDays(){
+  $('days').innerHTML=state.days.map((day,index)=>`
+    <button class="day ${isDayComplete(day,state.goals)?'all':''}" type="button" data-day="${index}" aria-pressed="${index===state.selected}" aria-label="${day.label} ${day.date}${index===TODAY_INDEX?'，今天':''}${isDayComplete(day,state.goals)?'，三环全部达标':''}">
+      <b>${day.label.slice(1)}</b>${day.date.replace('12月','')}<span class="dot" aria-hidden="true"></span>
+    </button>`).join('');
+  $('days').querySelectorAll('[data-day]').forEach(button=>button.addEventListener('click',()=>selectDay(Number(button.dataset.day),true)));
+}
+function renderRings(){
+  const day=selectedDay();const radii=[112,82,52];let svg='';
+  METRICS.forEach((metric,index)=>{
+    const ratio=ratioOf(day[metric.id],state.goals[metric.id]);const segment=ringSegments(ratio);
+    svg+=ringCircle(radii[index],'ringtrack',metric.color,1);
+    svg+=ringCircle(radii[index],'ringprog',metric.color,segment.base);
+    if(segment.overflow>0)svg+=ringCircle(radii[index]-9,'ringover',metric.color,segment.overflow);
+  });
+  const average=Math.round(METRICS.reduce((sum,m)=>sum+percentOf(day[m.id],state.goals[m.id]),0)/3);
+  svg+=`<text class="centerlabel" x="140" y="132">${day.label}</text><text class="centervalue" x="140" y="164">${average}%</text><text class="centerlabel" x="140" y="186">平均完成</text>`;
+  $('rings').innerHTML=`<title id="rings-title">${day.label}三环进度</title><desc id="rings-desc">${METRICS.map(m=>`${m.name} ${day[m.id]}${m.unit}，目标 ${state.goals[m.id]}${m.unit}，完成 ${percentOf(day[m.id],state.goals[m.id])}%`).join('；')}</desc>`+svg;
+  $('metrics').innerHTML=METRICS.map(metric=>{
+    const value=day[metric.id],goal=state.goals[metric.id],percent=percentOf(value,goal),remaining=Math.max(0,goal-value);
+    return `<div class="metric">
+      <div class="top"><b><span class="swatch" style="background:${metric.color}"></span>${metric.name}</b><span class="val">${value} / ${goal} ${metric.unit} · ${percent}%</span></div>
+      <div class="bar" role="progressbar" aria-label="${metric.name}完成率" aria-valuemin="0" aria-valuemax="200" aria-valuenow="${Math.min(200,percent)}" aria-valuetext="${percent}%"><i style="width:${Math.min(100,percent)}%;background:${metric.color}"></i></div>
+      <div class="note">${remaining===0?`已达标${value>goal?`，超出 ${value-goal} ${metric.unit}`:''}`:`还差 ${remaining} ${metric.unit}`}</div>
+    </div>`;
+  }).join('');
+}
+function renderGoals(){
+  $('goal-controls').innerHTML=METRICS.map(metric=>`
+    <label><span class="row"><span><span class="swatch" style="background:${metric.color}"></span>${metric.name}目标</span><output id="goal-out-${metric.id}">${state.goals[metric.id]} ${metric.unit}</output></span>
+    <input type="range" id="goal-${metric.id}" min="${metric.min}" max="${metric.max}" step="${metric.step}" value="${state.goals[metric.id]}" aria-label="${metric.name}每日目标"></label>`).join('');
+  METRICS.forEach(metric=>{
+    $('goal-'+metric.id).addEventListener('input',event=>{
+      state.goals[metric.id]=Number(event.target.value);
+      $('goal-out-'+metric.id).textContent=`${state.goals[metric.id]} ${metric.unit}`;
+      renderAll(false);
+      const summary=weeklySummary(state.days,state.goals);
+      announce(`${metric.name}目标改为 ${state.goals[metric.id]}${metric.unit}，本周三环全达标 ${summary.completeDays} 天，连续达标 ${summary.streak} 天。`);
+    });
+  });
+}
+function renderTrend(){
+  const metric=metricById(state.trendMetric);const goal=state.goals[metric.id];
+  $('metric-tabs').innerHTML=METRICS.map(item=>`<button type="button" data-metric="${item.id}" aria-pressed="${item.id===state.trendMetric}">${item.name}</button>`).join('');
+  $('metric-tabs').querySelectorAll('[data-metric]').forEach(button=>button.addEventListener('click',()=>{state.trendMetric=button.dataset.metric;renderTrend();announce(`周趋势切换为${metricById(state.trendMetric).name}。`)}));
+  const maxRatio=Math.max(1.2,...state.days.map(day=>ratioOf(day[metric.id],goal)));
+  const goalBottom=34+(1/maxRatio)*72;
+  $('trend').innerHTML=`<div class="goalline" style="bottom:${goalBottom}%"><span>目标 ${goal}${metric.unit}</span></div>`+state.days.map((day,index)=>{
+    const percent=percentOf(day[metric.id],goal);const height=Math.max(3,ratioOf(day[metric.id],goal)/maxRatio*72);
+    return `<button class="col" type="button" data-trend-day="${index}" aria-pressed="${index===state.selected}" aria-label="${day.label}${metric.name} ${day[metric.id]}${metric.unit}，完成 ${percent}%">
+      <span class="num">${day[metric.id]}</span><span class="fill" style="height:${height}%;background:${metric.color};opacity:${percent>=100?1:.55}"></span><span class="lab">${day.label.slice(1)}</span>
+    </button>`;
+  }).join('');
+  $('trend').querySelectorAll('[data-trend-day]').forEach(button=>button.addEventListener('click',()=>selectDay(Number(button.dataset.trendDay),true)));
+  const summary=weeklySummary(state.days,state.goals);
+  $('stats').innerHTML=`
+    <div class="stat"><b>${summary.completeDays} / 7 天</b><span>三环全部达标</span></div>
+    <div class="stat"><b>${summary.streak} 天</b><span>截至今天连续达标</span></div>
+    <div class="stat"><b>${state.days[summary.bestIndex].label}</b><span>综合完成最高</span></div>`;
+  $('table-wrap').innerHTML=`<table><thead><tr><th>日期</th>${METRICS.map(m=>`<th>${m.name}</th>`).join('')}<th>全达标</th></tr></thead><tbody>${
+    state.days.map(day=>`<tr><td>${day.label}</td>${METRICS.map(m=>`<td>${day[m.id]}${m.unit}（${percentOf(day[m.id],state.goals[m.id])}%）</td>`).join('')}<td>${isDayComplete(day,state.goals)?'是':'否'}</td></tr>`).join('')
+  }</tbody></table>`;
+}
+function renderAll(includeGoals=true){renderDays();renderRings();renderTrend();if(includeGoals)renderGoals()}
+function selectDay(index,shouldAnnounce){
+  state.selected=Math.max(0,Math.min(state.days.length-1,index));renderAll(false);
+  if(shouldAnnounce){const day=selectedDay();announce(`${day.label}：${METRICS.map(m=>`${m.name}完成 ${percentOf(day[m.id],state.goals[m.id])}%`).join('，')}。`)}
+}
+function doAdvance(){
+  const day=advanceToday(state.days);state.selected=TODAY_INDEX;renderAll(false);
+  announce(`今日推进：活动 ${day.move} 千卡，锻炼 ${day.exercise} 分钟，站立 ${day.stand} 小时。${isDayComplete(day,state.goals)?'三环全部达标。':''}`);
+}
+function stopAuto(){if(state.autoTimer)clearInterval(state.autoTimer);state.autoTimer=null;$('auto-btn').setAttribute('aria-pressed','false');$('auto-btn').textContent='自动推进'}
+$('advance-btn').addEventListener('click',doAdvance);
+$('auto-btn').addEventListener('click',()=>{
+  if(state.autoTimer){stopAuto();announce('已暂停自动推进。');return}
+  state.autoTimer=setInterval(doAdvance,PARAMS.autoMs);$('auto-btn').setAttribute('aria-pressed','true');$('auto-btn').textContent='暂停推进';announce('开始自动推进虚构今日活动。');
+});
+$('reset-btn').addEventListener('click',()=>{stopAuto();state.days=cloneDays();state.selected=TODAY_INDEX;renderAll(false);announce('演示数据已重置。')});
+document.addEventListener('keydown',event=>{
+  if(event.target.matches('input,textarea,select'))return;
+  if(event.key==='ArrowLeft'){event.preventDefault();selectDay(state.selected-1,true)}
+  if(event.key==='ArrowRight'){event.preventDefault();selectDay(state.selected+1,true)}
+  if(event.key==='Home'){event.preventDefault();selectDay(0,true)}
+  if(event.key==='End'){event.preventDefault();selectDay(state.days.length-1,true)}
+});
+renderAll(true);
+</script>
+</body>
+</html>
