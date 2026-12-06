@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>合并冲突解决实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent，当前侧 --current-*（蓝）、
+   传入侧 --incoming-*（绿）、共同祖先 --base-*（灰）、未解决 --danger-* 与
+   已解决 --ok-* 可调；三栏最小宽度与结果区字号在下方媒体查询调整。
+   布局阈值：1080px 以下控制栏移到舞台下方；860px 以下冲突三栏改单列堆叠，
+   顺序保持祖先→当前→传入，避免窄屏横向挤压代码行。
+   交互参数：JS 顶部 PARAMS（showBase 是否显示共同祖先、bothOrder 保留双方的
+   默认顺序、showResult 结果区显隐）。
+   状态模型：SEGMENTS 是 common 行段与 conflict 块的序列；每个冲突只存
+   resolution（null/current/incoming/both/manual）与 manualText，结果由
+   buildResult 实时拼装，未解决块以冲突标记占位。全部解决前「完成合并」禁用。
+   键盘：n/p 或 Alt+↑/↓ 在冲突间导航；聚焦冲突卡后 c 接受当前、i 接受传入、
+   b 保留双方、m 手动编辑、u 撤销本块决定（输入框内不触发）。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--line-soft:#e7edf1;--accent:#0f62fe;--accent-soft:#e3eff8;--radius:16px;
+--current-bg:#e8f0fe;--current-line:#0f62fe;--current-ink:#174ea6;
+--incoming-bg:#e6f4ea;--incoming-line:#188038;--incoming-ink:#0d652d;
+--base-bg:#f1f4f6;--base-line:#8a9ba5;--base-ink:#43565f;
+--danger:#b42318;--danger-bg:#fff1f0;--danger-line:#f3b8b2;
+--ok:#137333;--ok-bg:#e6f4ea;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1260px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
+border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted)}
+.pill strong{color:var(--ink)}
+.pill.danger{border-color:var(--danger-line);background:var(--danger-bg);color:var(--danger)}
+.pill.danger strong{color:var(--danger)}
+.pill.ok{border-color:#a8dab5;background:var(--ok-bg);color:var(--ok)}
+.pill.ok strong{color:var(--ok)}
+.progress{height:8px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin:0 0 14px}
+.progress-bar{height:100%;background:var(--accent);width:0;transition:width .25s ease}
+.common{font-family:var(--mono);font-size:12.5px;line-height:1.65;color:var(--muted);
+background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}
+.conflict{border:1.5px solid var(--danger-line);border-radius:14px;padding:12px;margin:0 0 14px;background:#fff}
+.conflict.resolved{border-color:#a8dab5}
+.conflict.active{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.conflict-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.conflict-head h3{font-size:13px;margin:0}
+.badge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line)}
+.conflict.resolved .badge{background:var(--ok-bg);color:var(--ok);border-color:#a8dab5}
+.conflict-head .hint{color:var(--muted);font-size:12px}
+.sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sides.no-base{grid-template-columns:repeat(2,minmax(0,1fr))}
+.side{border:1px solid;border-radius:10px;padding:9px 11px;min-width:0}
+.side h4{margin:0 0 6px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.side pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.side.base{background:var(--base-bg);border-color:var(--base-line);color:var(--base-ink)}
+.side.current{background:var(--current-bg);border-color:var(--current-line);color:var(--current-ink)}
+.side.incoming{background:var(--incoming-bg);border-color:var(--incoming-line);color:var(--incoming-ink)}
+.side .empty{font-style:italic;opacity:.75}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.actions .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.manual{margin-top:11px}
+.manual label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.manual textarea{width:100%;min-height:74px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+font-family:var(--mono);font-size:12.5px;line-height:1.65;resize:vertical;background:var(--surface);color:var(--ink)}
+.result-wrap{margin-top:4px}
+.result{border:1px solid var(--line);border-radius:12px;background:#fbfcfd;overflow:auto;max-height:420px}
+.result table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:12.5px;line-height:1.65}
+.result td{padding:1px 10px;vertical-align:top;white-space:pre-wrap;word-break:break-word}
+.result td.no{width:44px;text-align:right;color:var(--muted);user-select:none;border-right:1px solid var(--line-soft)}
+.result tr.marker td{background:var(--danger-bg);color:var(--danger);font-weight:700}
+.result tr.from-current td{background:var(--current-bg)}
+.result tr.from-incoming td{background:var(--incoming-bg)}
+.result tr.from-manual td{background:#fef7e0}
+.controls .field{margin-bottom:14px}
+.controls label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.controls select{width:100%;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--surface);color:var(--ink)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink)}
+.check input{margin-top:2px}
+.readout{font-size:12px;color:var(--muted);line-height:1.8;border-top:1px solid var(--line-soft);padding-top:10px}
+.readout strong{color:var(--ink)}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:14px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1080px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.sides,.sides.no-base{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>合并冲突解决 · 三方对比、逐块选择与结果预览</h1>
+    <p class="sub">虚构配置文件 <code>release.config</code> 有 4 处冲突：逐块对比共同祖先、当前（ours）与传入（theirs），接受一侧、保留双方或手动编辑；结果实时拼装，全部解决后才能完成合并。不会写任何文件。</p>
+  </div>
+  <span class="source">手工精选 · draft</span>
+</header>
+
+<div class="layout">
+<main class="stage" aria-labelledby="stage-title">
+  <h2 id="stage-title">冲突块</h2>
+  <p class="note">键盘：<kbd>n</kbd>/<kbd>p</kbd> 或 Alt+↑/↓ 导航冲突；聚焦冲突卡后 <kbd>c</kbd> 当前、<kbd>i</kbd> 传入、<kbd>b</kbd> 双方、<kbd>m</kbd> 手动、<kbd>u</kbd> 撤销本块。</p>
+  <div class="toolbar">
+    <span class="pill" id="progress-pill">已解决 <strong id="resolved-count">0 / 4</strong></span>
+    <span class="pill danger" id="unresolved-pill">未解决 <strong id="unresolved-count">4</strong></span>
+    <span class="spacer"></span>
+    <button class="btn" id="prev-conflict" type="button">上一处冲突</button>
+    <button class="btn" id="next-conflict" type="button">下一处冲突</button>
+    <button class="btn" id="accept-all-current" type="button">全部接受当前</button>
+    <button class="btn" id="accept-all-incoming" type="button">全部接受传入</button>
+    <button class="btn" id="reset-all" type="button">重置</button>
+  </div>
+  <div class="progress" role="progressbar" id="merge-progress" aria-label="冲突解决进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+  <div id="segments"></div>
+
+  <section class="result-wrap" id="result-section" aria-labelledby="result-title">
+    <div class="toolbar">
+      <h2 id="result-title" style="margin:0">结果预览</h2>
+      <span class="pill" id="result-state">含未解决标记</span>
+      <span class="spacer"></span>
+      <button class="btn" id="copy-result" type="button">复制结果</button>
+      <button class="btn primary" id="complete-merge" type="button" disabled>完成合并（模拟）</button>
+    </div>
+    <div class="result" id="result" tabindex="0" aria-label="合并结果预览，未解决块以冲突标记占位"></div>
+  </section>
+</main>
+
+<aside class="controls" aria-labelledby="controls-title">
+  <h2 id="controls-title">调节器</h2>
+  <p class="note">对照不同呈现与默认策略；决定本身只存在本页内存。</p>
+  <div class="field">
+    <label class="check"><input type="checkbox" id="show-base" checked> 显示共同祖先（base）</label>
+  </div>
+  <div class="field">
+    <label for="both-order">「保留双方」的默认顺序</label>
+    <select id="both-order">
+      <option value="current-first">当前在前，传入在后</option>
+      <option value="incoming-first">传入在前，当前在后</option>
+    </select>
+  </div>
+  <div class="field">
+    <label class="check"><input type="checkbox" id="show-result" checked> 显示结果预览</label>
+  </div>
+  <div class="readout" id="readout" aria-label="状态读数"></div>
+</aside>
+</div>
+
+<footer>
+  交互方向参考 <a href="https://code.visualstudio.com/docs/sourcecontrol/merge-conflicts">VS Code 官方合并冲突文档</a> 的三方合并编辑器（Incoming / Current / Result 三栏、逐块接受、未解决计数、手动编辑结果、全部解决后 Complete Merge）；
+  上游 <a href="https://github.com/microsoft/vscode">microsoft/vscode</a>（Code-OSS）为 MIT 许可证。本页为独立重实现，未复制或移植 VS Code 源码，未引入依赖；文本为虚构演示数据，不会写文件或提交。
+</footer>
+<p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+
+<script>
+'use strict';
+const PARAMS={showBase:true,bothOrder:'current-first',showResult:true};
+
+/* 虚构三方文本：common 为双方一致段，conflict 含 base/current/incoming 三版 */
+const SEGMENTS=[
+  {kind:'common',lines:['# release.config（虚构演示）','[service]','name = "vault-preview"']},
+  {kind:'conflict',id:'conflict-port',title:'服务端口与超时',
+   base:['port = 4173','timeout_ms = 3000'],
+   current:['port = 4173','timeout_ms = 5000','retry = 2'],
+   incoming:['port = 4180','timeout_ms = 3000','keep_alive = true']},
+  {kind:'common',lines:['','[assets]','catalog = "catalog/assets"']},
+  {kind:'conflict',id:'conflict-cache',title:'缓存策略',
+   base:['cache = "memory"'],
+   current:['cache = "memory"','cache_ttl_s = 60'],
+   incoming:['cache = "disk"','cache_dir = ".cache/preview"']},
+  {kind:'common',lines:['','[preview]','sandbox = true']},
+  {kind:'conflict',id:'conflict-flags',title:'预览开关（一侧删除）',
+   base:['legacy_banner = true','beta_panel = false'],
+   current:[],
+   incoming:['legacy_banner = false','beta_panel = true','beta_panel_title = "实验面板"']},
+  {kind:'common',lines:['','[logging]','level = "info"']},
+  {kind:'conflict',id:'conflict-log',title:'日志格式',
+   base:['format = "text"'],
+   current:['format = "json"','redact = ["token", "cookie"]'],
+   incoming:['format = "text"','rotate_mb = 20','keep_days = 7']},
+  {kind:'common',lines:['','[end]']}
+];
+
+const state={activeIndex:0,completed:false};
+const conflicts=SEGMENTS.filter(s=>s.kind==='conflict');
+for(const c of conflicts){c.resolution=null;c.manualText='';c.bothOrder=null;}
+
+const $=id=>document.getElementById(id);
+const segmentsEl=$('segments'),resultEl=$('result'),liveEl=$('live');
+
+function announce(message){liveEl.textContent='';requestAnimationFrame(()=>{liveEl.textContent=message;});}
+function unresolvedCount(){return conflicts.filter(c=>!c.resolution).length;}
+function resolvedCount(){return conflicts.length-unresolvedCount();}
+
+function conflictLines(c){
+  if(c.resolution==='current')return c.current.map(text=>({text,from:'from-current'}));
+  if(c.resolution==='incoming')return c.incoming.map(text=>({text,from:'from-incoming'}));
+  if(c.resolution==='both'){
+    const order=c.bothOrder||PARAMS.bothOrder;
+    const first=order==='incoming-first'?c.incoming:c.current;
+    const second=order==='incoming-first'?c.current:c.incoming;
+    const firstFrom=order==='incoming-first'?'from-incoming':'from-current';
+    const secondFrom=order==='incoming-first'?'from-current':'from-incoming';
+    return [...first.map(text=>({text,from:firstFrom})),...second.map(text=>({text,from:secondFrom}))];
+  }
+  if(c.resolution==='manual'){
+    return c.manualText.split('\n').map(text=>({text,from:'from-manual'}));
+  }
+  return [
+    {text:'<<<<<<< 当前（ours）',from:'marker'},
+    ...c.current.map(text=>({text,from:'from-current'})),
+    {text:'=======',from:'marker'},
+    ...c.incoming.map(text=>({text,from:'from-incoming'})),
+    {text:'>>>>>>> 传入（theirs）',from:'marker'}
+  ];
+}
+
+function buildResult(){
+  const rows=[];
+  for(const seg of SEGMENTS){
+    if(seg.kind==='common')for(const text of seg.lines)rows.push({text,from:''});
+    else rows.push(...conflictLines(seg));
+  }
+  return rows;
+}
+
+function resolutionLabel(c){
+  if(!c.resolution)return '未解决';
+  if(c.resolution==='current')return '已接受当前';
+  if(c.resolution==='incoming')return '已接受传入';
+  if(c.resolution==='both')return '已保留双方（'+((c.bothOrder||PARAMS.bothOrder)==='incoming-first'?'传入在前':'当前在前')+'）';
+  return '已手动编辑';
+}
+
+function sideElement(label,cls,lines){
+  const side=document.createElement('div');side.className='side '+cls;
+  const h4=document.createElement('h4');
+  const name=document.createElement('span');name.textContent=label;
+  const count=document.createElement('span');count.textContent=lines.length+' 行';
+  h4.append(name,count);
+  const pre=document.createElement('pre');
+  if(!lines.length)pre.className='empty';
+  pre.textContent=lines.length?lines.join('\n'):'（本侧已删除此段）';
+  side.append(h4,pre);
+  return side;
+}
+
+function renderConflicts(){
+  segmentsEl.textContent='';
+  let conflictIndex=-1;
+  for(const seg of SEGMENTS){
+    if(seg.kind==='common'){
+      const div=document.createElement('div');
+      div.className='common';div.textContent=seg.lines.join('\n');
+      div.setAttribute('aria-label','双方一致段');
+      segmentsEl.appendChild(div);
+      continue;
+    }
+    conflictIndex+=1;
+    const idx=conflictIndex,c=seg;
+    const card=document.createElement('section');
+    card.className='conflict'+(c.resolution?' resolved':'')+(idx===state.activeIndex?' active':'');
+    card.id=c.id;card.tabIndex=0;
+    card.setAttribute('aria-label','冲突 '+(idx+1)+'：'+c.title+'，'+resolutionLabel(c));
+    const head=document.createElement('div');head.className='conflict-head';
+    const h3=document.createElement('h3');h3.textContent='冲突 '+(idx+1)+' · '+c.title;
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=resolutionLabel(c);
+    const hint=document.createElement('span');hint.className='hint';
+    hint.textContent=c.resolution?'可改选或撤销本块决定':'请选择接受哪一侧';
+    head.append(h3,badge,hint);card.appendChild(head);
+
+    const sides=document.createElement('div');
+    sides.className='sides'+(PARAMS.showBase?'':' no-base');
+    const defs=[];
+    if(PARAMS.showBase)defs.push(['共同祖先 base','base',c.base]);
+    defs.push(['当前 current（ours）','current',c.current]);
+    defs.push(['传入 incoming（theirs）','incoming',c.incoming]);
+    for(const [label,cls,lines] of defs)sides.appendChild(sideElement(label,cls,lines));
+    card.appendChild(sides);
+
+    const actions=document.createElement('div');actions.className='actions';
+    const defs2=[
+      ['current','接受当前'],['incoming','接受传入'],['both','保留双方'],['manual','手动编辑']
+    ];
+    for(const [value,label] of defs2){
+      const btn=document.createElement('button');
+      btn.type='button';btn.className='btn';btn.textContent=label;
+      btn.setAttribute('aria-pressed',String(c.resolution===value));
+      btn.addEventListener('click',()=>resolveConflict(idx,value));
+      actions.appendChild(btn);
+    }
+    const undo=document.createElement('button');
+    undo.type='button';undo.className='btn';undo.textContent='撤销本块';
+    undo.disabled=!c.resolution;
+    undo.addEventListener('click',()=>resetConflict(idx));
+    actions.appendChild(undo);
+    card.appendChild(actions);
+
+    if(c.resolution==='manual'){
+      const manual=document.createElement('div');manual.className='manual';
+      const label=document.createElement('label');
+      label.htmlFor=c.id+'-manual';label.textContent='手动结果（逐行写入结果预览，可为空行）';
+      const area=document.createElement('textarea');
+      area.id=c.id+'-manual';area.value=c.manualText;area.spellcheck=false;
+      area.addEventListener('input',()=>{
+        c.manualText=area.value;state.completed=false;renderResult();renderStatus();
+      });
+      manual.append(label,area);card.appendChild(manual);
+    }
+
+    card.addEventListener('focus',()=>{state.activeIndex=idx;markActive();});
+    card.addEventListener('click',()=>{state.activeIndex=idx;markActive();});
+    card.addEventListener('keydown',event=>onConflictKeydown(event,idx));
+    segmentsEl.appendChild(card);
+  }
+}
+
+function markActive(){
+  conflicts.forEach((c,i)=>{
+    const el=$(c.id);if(el)el.classList.toggle('active',i===state.activeIndex);
+  });
+}
+
+function renderResult(){
+  const rows=buildResult();
+  const table=document.createElement('table');
+  rows.forEach((row,i)=>{
+    const tr=document.createElement('tr');if(row.from)tr.className=row.from;
+    const no=document.createElement('td');no.className='no';no.textContent=String(i+1);
+    const td=document.createElement('td');td.textContent=row.text||' ';
+    tr.append(no,td);table.appendChild(tr);
+  });
+  resultEl.textContent='';resultEl.appendChild(table);
+  $('result-section').style.display=PARAMS.showResult?'':'none';
+  $('result-state').textContent=unresolvedCount()?'含 '+unresolvedCount()+' 处未解决标记':'无冲突标记，可完成合并';
+}
+
+function renderStatus(){
+  const done=resolvedCount(),left=unresolvedCount();
+  $('resolved-count').textContent=done+' / '+conflicts.length;
+  $('unresolved-count').textContent=String(left);
+  $('unresolved-pill').className='pill '+(left?'danger':'ok');
+  $('progress-bar').style.width=(done/conflicts.length*100)+'%';
+  $('merge-progress').setAttribute('aria-valuenow',String(done));
+  $('complete-merge').disabled=left>0||state.completed;
+  $('complete-merge').textContent=state.completed?'已完成合并（模拟）':'完成合并（模拟）';
+  $('readout').innerHTML=
+    '当前冲突：<strong>第 '+(state.activeIndex+1)+' / '+conflicts.length+' 处</strong><br>'+
+    '未解决：<strong>'+left+' 处</strong><br>'+
+    '结果行数：<strong>'+buildResult().length+' 行</strong><br>'+
+    '状态：<strong>'+(state.completed?'已模拟完成':left?'解决中':'可完成合并')+'</strong>';
+}
+
+function renderAll(){renderConflicts();renderResult();renderStatus();}
+
+function resolveConflict(index,value){
+  const c=conflicts[index];
+  state.activeIndex=index;state.completed=false;
+  if(value==='manual'&&!c.manualText){
+    const order=PARAMS.bothOrder;
+    const first=order==='incoming-first'?c.incoming:c.current;
+    const second=order==='incoming-first'?c.current:c.incoming;
+    c.manualText=[...first,...second].join('\n');
+  }
+  if(value==='both')c.bothOrder=PARAMS.bothOrder;
+  c.resolution=value;
+  renderAll();
+  const card=$(c.id);
+  if(card)card.focus({preventScroll:true});
+  if(value==='manual'){
+    const area=$(c.id+'-manual');if(area)area.focus();
+  }
+  announce('冲突 '+(index+1)+'「'+c.title+'」'+resolutionLabel(c)+'，还剩 '+unresolvedCount()+' 处未解决。');
+}
+
+function resetConflict(index){
+  const c=conflicts[index];
+  state.activeIndex=index;state.completed=false;
+  c.resolution=null;c.bothOrder=null;
+  renderAll();
+  const card=$(c.id);if(card)card.focus({preventScroll:true});
+  announce('冲突 '+(index+1)+' 已撤销决定，还剩 '+unresolvedCount()+' 处未解决。');
+}
+
+function goToConflict(direction,onlyUnresolved){
+  const total=conflicts.length;
+  for(let step=1;step<=total;step+=1){
+    const idx=((state.activeIndex+direction*step)%total+total)%total;
+    if(onlyUnresolved&&conflicts[idx].resolution&&unresolvedCount()>0)continue;
+    state.activeIndex=idx;
+    renderConflicts();renderStatus();
+    const card=$(conflicts[idx].id);
+    if(card){
+      card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      card.focus({preventScroll:true});
+    }
+    announce('冲突 '+(idx+1)+'「'+conflicts[idx].title+'」，'+resolutionLabel(conflicts[idx])+'。');
+    return;
+  }
+}
+
+function acceptAll(value){
+  for(const c of conflicts){c.resolution=value;c.bothOrder=null;}
+  state.completed=false;renderAll();
+  announce('已全部接受'+(value==='current'?'当前':'传入')+'，未解决 0 处。保留双方与手动编辑仍可逐块改选。');
+}
+
+function resetAll(){
+  for(const c of conflicts){c.resolution=null;c.manualText='';c.bothOrder=null;}
+  state.activeIndex=0;state.completed=false;renderAll();
+  announce('已重置全部冲突，未解决 '+unresolvedCount()+' 处。');
+}
+
+function onConflictKeydown(event,index){
+  const tag=(event.target.tagName||'').toLowerCase();
+  if(tag==='textarea'||tag==='input'||tag==='select')return;
+  const key=event.key.toLowerCase();
+  const map={c:'current',i:'incoming',b:'both',m:'manual'};
+  if(map[key]){event.preventDefault();resolveConflict(index,map[key]);}
+  else if(key==='u'){event.preventDefault();resetConflict(index);}
+}
+
+document.addEventListener('keydown',event=>{
+  const tag=(event.target.tagName||'').toLowerCase();
+  if(tag==='textarea'||tag==='input'||tag==='select')return;
+  if(event.altKey&&event.key==='ArrowDown'){event.preventDefault();goToConflict(1,true);}
+  else if(event.altKey&&event.key==='ArrowUp'){event.preventDefault();goToConflict(-1,true);}
+  else if(!event.altKey&&!event.metaKey&&!event.ctrlKey&&event.key.toLowerCase()==='n'){goToConflict(1,true);}
+  else if(!event.altKey&&!event.metaKey&&!event.ctrlKey&&event.key.toLowerCase()==='p'){goToConflict(-1,true);}
+});
+
+$('prev-conflict').addEventListener('click',()=>goToConflict(-1,true));
+$('next-conflict').addEventListener('click',()=>goToConflict(1,true));
+$('accept-all-current').addEventListener('click',()=>acceptAll('current'));
+$('accept-all-incoming').addEventListener('click',()=>acceptAll('incoming'));
+$('reset-all').addEventListener('click',resetAll);
+$('show-base').addEventListener('change',event=>{
+  PARAMS.showBase=event.target.checked;renderConflicts();
+  announce(PARAMS.showBase?'已显示共同祖先。':'已隐藏共同祖先，只对比当前与传入。');
+});
+$('both-order').addEventListener('change',event=>{
+  PARAMS.bothOrder=event.target.value;
+  announce('保留双方的默认顺序已改为'+(PARAMS.bothOrder==='incoming-first'?'传入在前':'当前在前')+'，之后逐块选择时生效。');
+});
+$('show-result').addEventListener('change',event=>{
+  PARAMS.showResult=event.target.checked;renderResult();
+});
+$('copy-result').addEventListener('click',async()=>{
+  const text=buildResult().map(r=>r.text).join('\n');
+  try{
+    await navigator.clipboard.writeText(text);
+    announce('结果已复制，共 '+buildResult().length+' 行'+(unresolvedCount()?'，仍含未解决标记':'')+'。');
+  }catch(error){
+    announce('浏览器未允许复制，请在结果预览中手动选择文本。');
+  }
+});
+$('complete-merge').addEventListener('click',()=>{
+  if(unresolvedCount()>0)return;
+  state.completed=true;renderStatus();
+  announce('合并已模拟完成：4 处冲突全部解决，结果 '+buildResult().length+' 行。真实流程还应运行测试后再提交。');
+});
+
+renderAll();
+</script>
+</body>
+</html>
