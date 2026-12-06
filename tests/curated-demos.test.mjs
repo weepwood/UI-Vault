@@ -36,7 +36,8 @@ const curated=[
   {id:'gantt-lab',events:['startTaskDrag','moveTaskDrag','endTaskDrag','cascadeShift','findConflicts','criticalPath','fixConflicts','onBarKeydown','renderGantt','renderDependencies','autoShift','aria-live','prefers-reduced-motion','github.com/frappe/gantt']},
   {id:'pivot-table-lab',events:['moveField','canDrop','computePivot','aggregateCell','filteredRows','orderedKeys','reorderInZone','summaryText','drop-hot','aria-live','prefers-reduced-motion','github.com/nicolaskruchten/pivottable']},
   {id:'flow-graph-lab',events:['validateConnection','connectNodes','findSnapTarget','reaches','topoOrder','deleteSelected','pushHistory','undo','redo','screenToWorld','fitView','zoomAt','aria-live','prefers-reduced-motion','github.com/xyflow/xyflow']},
-  {id:'map-cluster-lab',events:['generateStores','clusterMarkers','visibleBounds','zoomToBounds','spiderfyCluster','zoomToShowLayer','selectStore','highlightStore','renderList','syncListSelection','fitMap','zoomAt','panBy','aria-live','prefers-reduced-motion','github.com/Leaflet/Leaflet.markercluster']}
+  {id:'map-cluster-lab',events:['generateStores','clusterMarkers','visibleBounds','zoomToBounds','spiderfyCluster','zoomToShowLayer','selectStore','highlightStore','renderList','syncListSelection','fitMap','zoomAt','panBy','aria-live','prefers-reduced-motion','github.com/Leaflet/Leaflet.markercluster']},
+  {id:'audio-waveform-lab',events:['generatePeaks','clampSelection','snapTime','timeToX','xToTime','startDrag','moveDrag','endDrag','advancePlayhead','togglePlay','setSelection','clearSelection','selectChapter','zoomAt','renderWaveform','formatTime','aria-live','prefers-reduced-motion','github.com/katspaugh/wavesurfer.js']}
 ];
 
 for(const item of curated){
