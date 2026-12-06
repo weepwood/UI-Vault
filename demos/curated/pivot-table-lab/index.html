@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据透视表 · 字段拖拽到行列值区域与聚合重算</title>
+<style>
+/* TUNING: 精调入口
+   --accent 主色 / --heat 热力底色 / --zone-bg 区域底色 / --chip-bg 芯片底色
+   热力强度在脚本 PARAMS.heatAlpha；默认分区在 PARAMS.defaultZones；
+   明细条数与种子在 PARAMS.rowCount / PARAMS.seed；聚合口径见 aggregateCell。 */
+:root{
+  --accent:#2563eb; --accent-soft:#dbeafe; --heat:37,99,235;
+  --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --zone-bg:#f8fafc;
+  --chip-bg:#fff; --chip-dim:#eff6ff; --chip-measure:#fef3c7;
+  --danger:#dc2626; --radius:12px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f1f5f9}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.6}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px}
+.controls label{display:flex;gap:6px;align-items:center}
+select,button{font:inherit}
+select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.zone{border:1.5px dashed #cbd5e1;border-radius:var(--radius);background:var(--zone-bg);padding:10px 12px;min-height:76px;transition:border-color .15s,background .15s}
+.zone.pool{grid-column:1/-1;min-height:64px}
+.zone.drop-hot{border-color:var(--accent);background:var(--accent-soft)}
+.zone.drop-bad{border-color:var(--danger);background:#fef2f2}
+.zone h2{font-size:12px;margin:0 0 8px;color:var(--muted);letter-spacing:.08em;font-weight:600}
+.zone h2 .hint{font-weight:400;letter-spacing:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:flex-start}
+.empty-hint{color:#94a3b8;font-size:12px;padding:7px 2px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #bfdbfe;border-radius:999px;background:var(--chip-dim);font-size:13px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.chip.measure{background:var(--chip-measure);border-color:#fde68a}
+.chip.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.chip.dragging{opacity:.35}
+.chip .kind{font-size:10px;color:var(--muted)}
+.chip .x{border:none;background:none;padding:0 2px;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.chip .x:hover{color:var(--danger)}
+.drag-ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 8px 24px rgba(15,23,42,.25)}
+.filter-values{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px}
+.filter-values fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0}
+.filter-values legend{font-size:11px;color:var(--muted);padding:0 4px}
+.filter-values label{display:inline-flex;gap:4px;align-items:center;margin-right:8px;cursor:pointer}
+.readout{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--muted)}
+.readout b{color:var(--ink);font-variant-numeric:tabular-nums}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}
+th{background:#f8fafc;font-weight:600}
+th.row-head,td.row-head{text-align:left;background:#f8fafc;font-weight:600}
+td.total,th.total{background:#eff6ff;font-weight:700}
+td.grand{background:var(--accent-soft);font-weight:700}
+td.blank{color:#cbd5e1}
+caption{text-align:left;font-size:12px;color:var(--muted);padding-bottom:8px}
+.kbd-help{font-size:12px;color:var(--muted);line-height:1.8}
+kbd{background:#f1f5f9;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit;font-size:11px}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:20px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:640px){.zones{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.zone{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>数据透视表 · 字段拖拽到行列值区域与聚合重算</h1>
+  <p class="sub">虚构销售明细 <span id="rowCountLabel"></span> 条。把字段芯片拖进「行 / 列 / 值 / 筛选」四区（也可以点选芯片再点区域，或用键盘快捷键搬运），交叉表立刻按组合键分组聚合重算，带行列小计与总计。维度字段只能进 行/列/筛选，数值字段只能进 值，拖错区域会拒绝并说明原因。</p>
+
+  <section class="panel" aria-label="透视设置">
+    <div class="controls">
+      <label>聚合方式
+        <select id="aggregator">
+          <option value="sum">求和</option>
+          <option value="count">计数</option>
+          <option value="avg">平均</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="heatToggle" checked> 热力底色</label>
+      <label><input type="checkbox" id="totalsToggle" checked> 显示小计与总计</label>
+      <label>热力强度 <input type="range" id="heatAlpha" min="0.1" max="0.85" step="0.05" value="0.55"></label>
+      <button type="button" id="resetBtn">重置布局</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="字段区域">
+    <div class="zones" id="zones"></div>
+    <p class="kbd-help">键盘：聚焦芯片后按 <kbd>R</kbd> 行 / <kbd>C</kbd> 列 / <kbd>V</kbd> 值 / <kbd>F</kbd> 筛选 / <kbd>0</kbd> 回字段池，<kbd>←</kbd><kbd>→</kbd> 在区内调序（顺序决定分组层级），<kbd>Delete</kbd> 移回字段池。</p>
+  </section>
+
+  <section class="panel" aria-label="透视结果">
+    <div class="readout" id="readout"></div>
+    <div class="table-wrap" id="tableWrap" style="margin-top:12px"></div>
+  </section>
+
+  <p class="sr-only" aria-live="polite" id="live"></p>
+
+  <footer>
+    交互方向参考 <a href="https://github.com/nicolaskruchten/pivottable" target="_blank" rel="noopener">PivotTable.js</a>（Nicolas Kruchten，MIT 许可证）的拖拽分区透视 UI：把属性拖进行/列区域、选择聚合与筛选。本实验为独立重实现，未复制或移植其源码，未引入依赖；明细为虚构演示数据，不保存、不外发。分组、聚合与拖拽代码为自写，复用边界见同目录 DESIGN.md。
+  </footer>
+</main>
+
+<script>
+'use strict';
+const PARAMS = {
+  seed: 20261207,
+  rowCount: 240,
+  heatAlpha: 0.55,
+  defaultZones: { rows:['region'], cols:['category'], values:['amount'], filters:['channel'] }
+};
+const FIELDS = [
+  { id:'region',   label:'地区', kind:'dim',     values:['华东','华北','华南','西部'] },
+  { id:'category', label:'品类', kind:'dim',     values:['服饰','数码','家居','食品'] },
+  { id:'channel',  label:'渠道', kind:'dim',     values:['线上','门店','经销'] },
+  { id:'month',    label:'月份', kind:'dim',     values:['1月','2月','3月','4月','5月','6月'] },
+  { id:'amount',   label:'金额', kind:'measure', unit:'元' },
+  { id:'qty',      label:'数量', kind:'measure', unit:'件' }
+];
+const FIELD = Object.fromEntries(FIELDS.map(f => [f.id, f]));
+const ZONES = [
+  { id:'pool',    label:'字段池', hint:'未使用的字段' },
+  { id:'rows',    label:'行',     hint:'维度字段，顺序即层级' },
+  { id:'cols',    label:'列',     hint:'维度字段，顺序即层级' },
+  { id:'values',  label:'值',     hint:'数值字段，可多选' },
+  { id:'filters', label:'筛选',   hint:'维度字段，按取值多选过滤' }
+];
+const AGG_LABEL = { sum:'求和', count:'计数', avg:'平均' };
+
+/* ---------- 虚构明细：确定性种子，保证每次打开数据一致 ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function generateRows(){
+  const rnd = mulberry32(PARAMS.seed);
+  const pick = arr => arr[Math.floor(rnd()*arr.length)];
+  const rows = [];
+  for (let i=0;i<PARAMS.rowCount;i++){
+    const category = pick(FIELD.category.values);
+    const base = { '服饰':320, '数码':1450, '家居':680, '食品':120 }[category];
+    const qty = 1 + Math.floor(rnd()*8);
+    rows.push({
+      region: pick(FIELD.region.values),
+      category,
+      channel: pick(FIELD.channel.values),
+      month: pick(FIELD.month.values),
+      qty,
+      amount: Math.round(base * qty * (0.6 + rnd()*0.9))
+    });
+  }
+  return rows;
+}
+const ROWS = generateRows();
+
+/* ---------- 状态：唯一真相是 zones 分区 + 筛选取值 + 聚合方式 ---------- */
+const state = {
+  zones: structuredClone(PARAMS.defaultZones),
+  aggregator: 'sum',
+  heat: true,
+  totals: true,
+  heatAlpha: PARAMS.heatAlpha,
+  excluded: {},        // filterFieldId -> Set(被取消勾选的取值)
+  selected: null       // 点选待放置的字段 id
+};
+function zoneOf(fieldId){
+  for (const z of ['rows','cols','values','filters'])
+    if (state.zones[z].includes(fieldId)) return z;
+  return 'pool';
+}
+function canDrop(fieldId, zoneId){
+  if (zoneId === 'pool') return { ok:true };
+  const kind = FIELD[fieldId].kind;
+  if (zoneId === 'values' && kind !== 'measure')
+    return { ok:false, reason:`「${FIELD[fieldId].label}」是维度字段，不能放进值区；值区只接受数值字段（金额 / 数量）` };
+  if (zoneId !== 'values' && kind !== 'dim')
+    return { ok:false, reason:`「${FIELD[fieldId].label}」是数值字段，只能放进值区聚合，不能作行 / 列 / 筛选维度` };
+  return { ok:true };
+}
+function moveField(fieldId, zoneId, index){
+  const check = canDrop(fieldId, zoneId);
+  if (!check.ok){ announce(check.reason); return false; }
+  const from = zoneOf(fieldId);
+  if (from !== 'pool') state.zones[from] = state.zones[from].filter(id => id !== fieldId);
+  if (zoneId !== 'pool'){
+    const arr = state.zones[zoneId];
+    const at = index == null ? arr.length : Math.max(0, Math.min(index, arr.length));
+    arr.splice(at, 0, fieldId);
+  }
+  if (zoneId !== 'filters') delete state.excluded[fieldId];
+  state.selected = null;
+  renderAll();
+  const zoneLabel = ZONES.find(z => z.id === zoneId).label;
+  announce(`「${FIELD[fieldId].label}」已移入${zoneLabel}区。${summaryText()}`);
+  refocusChip(fieldId);
+  return true;
+}
+function reorderInZone(fieldId, delta){
+  const zoneId = zoneOf(fieldId);
+  if (zoneId === 'pool') return;
+  const arr = state.zones[zoneId];
+  const i = arr.indexOf(fieldId), j = i + delta;
+  if (j < 0 || j >= arr.length) return;
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  renderAll(); refocusChip(fieldId);
+  announce(`「${FIELD[fieldId].label}」在${ZONES.find(z=>z.id===zoneId).label}区移到第 ${j+1} 位。${summaryText()}`);
+}
+
+/* ---------- 聚合：单元格存 {sum,count}，平均的小计按原始量加权，不平均平均值 ---------- */
+function filteredRows(){
+  return ROWS.filter(row => state.zones.filters.every(fid => {
+    const ex = state.excluded[fid];
+    return !ex || !ex.has(row[fid]);
+  }));
+}
+function keyOf(row, fieldIds){ return fieldIds.map(id => row[id]).join('\u0001'); }
+function orderedKeys(rows, fieldIds){
+  if (!fieldIds.length) return [[]];
+  const seen = new Map();
+  for (const row of rows){
+    const parts = fieldIds.map(id => row[id]);
+    seen.set(parts.join('\u0001'), parts);
+  }
+  const rank = (fid, v) => FIELD[fid].values.indexOf(v);
+  return [...seen.values()].sort((a,b) => {
+    for (let i=0;i<fieldIds.length;i++){
+      const d = rank(fieldIds[i], a[i]) - rank(fieldIds[i], b[i]);
+      if (d) return d;
+    }
+    return 0;
+  });
+}
+function computePivot(){
+  const rows = filteredRows();
+  const { rows:rowFields, cols:colFields, values:valueFields } = state.zones;
+  const rowKeys = orderedKeys(rows, rowFields);
+  const colKeys = orderedKeys(rows, colFields);
+  const cells = new Map();   // rowKey|colKey|measure -> {sum,count}
+  const bump = (rk, ck, mid, row) => {
+    const k = rk + '\u0002' + ck + '\u0002' + mid;
+    const cell = cells.get(k) || { sum:0, count:0 };
+    cell.sum += row[mid]; cell.count += 1;
+    cells.set(k, cell);
+  };
+  for (const row of rows){
+    const rk = keyOf(row, rowFields), ck = keyOf(row, colFields);
+    for (const mid of valueFields){
+      bump(rk, ck, mid, row);
+      bump(rk, '*', mid, row);       // 行小计
+      bump('*', ck, mid, row);       // 列小计
+      bump('*', '*', mid, row);      // 总计
+    }
+  }
+  return { rows, rowKeys, colKeys, cells };
+}
+function aggregateCell(cell){
+  if (!cell || cell.count === 0) return null;
+  if (state.aggregator === 'count') return cell.count;
+  if (state.aggregator === 'avg') return cell.sum / cell.count;
+  return cell.sum;
+}
+function formatValue(v, measureId){
+  if (v == null) return '—';
+  const rounded = state.aggregator === 'avg' ? Math.round(v) : v;
+  return rounded.toLocaleString('zh-CN');
+}
+function summaryText(){
+  const { rows, rowKeys, colKeys } = computePivot();
+  const v = state.zones.values.map(id => FIELD[id].label).join('、') || '无';
+  return `当前按 ${state.zones.rows.map(id=>FIELD[id].label).join('×') || '（无行维度）'} × ${state.zones.cols.map(id=>FIELD[id].label).join('×') || '（无列维度）'} 对「${v}」${AGG_LABEL[state.aggregator]}，筛选后 ${rows.length} 条明细，交叉表 ${rowKeys.length} 行 × ${colKeys.length} 列。`;
+}
+
+/* ---------- 渲染 ---------- */
+const zonesEl = document.getElementById('zones');
+const liveEl = document.getElementById('live');
+function announce(msg){ liveEl.textContent = ''; requestAnimationFrame(() => liveEl.textContent = msg); }
+function chipHTML(fieldId){
+  const f = FIELD[fieldId];
+  const inZone = zoneOf(fieldId) !== 'pool';
+  return `<span class="chip ${f.kind === 'measure' ? 'measure' : ''} ${state.selected === fieldId ? 'selected' : ''}"
+    tabindex="0" role="button" data-field="${fieldId}"
+    aria-pressed="${state.selected === fieldId}"
+    aria-label="字段 ${f.label}，${f.kind === 'measure' ? '数值' : '维度'}，当前在${ZONES.find(z=>z.id===zoneOf(fieldId)).label}区。拖拽或按 R C V F 0 搬运">
+    ${f.label}<span class="kind">${f.kind === 'measure' ? '数值' : '维度'}</span>
+    ${inZone ? `<button type="button" class="x" data-remove="${fieldId}" aria-label="把${f.label}移回字段池">×</button>` : ''}
+  </span>`;
+}
+function renderZones(){
+  zonesEl.innerHTML = ZONES.map(zone => {
+    const fields = zone.id === 'pool'
+      ? FIELDS.map(f => f.id).filter(id => zoneOf(id) === 'pool')
+      : state.zones[zone.id];
+    const chips = fields.length
+      ? fields.map(chipHTML).join('')
+      : `<span class="empty-hint">${zone.id === 'values' ? '把金额 / 数量拖到这里' : '把字段拖到这里'}</span>`;
+    let filterUI = '';
+    if (zone.id === 'filters' && fields.length){
+      filterUI = '<div class="filter-values">' + fields.map(fid =>
+        `<fieldset><legend>${FIELD[fid].label}</legend>` +
+        FIELD[fid].values.map(v => {
+          const ex = state.excluded[fid];
+          const checked = !ex || !ex.has(v);
+          return `<label><input type="checkbox" data-filter-field="${fid}" data-filter-value="${v}" ${checked ? 'checked' : ''}>${v}</label>`;
+        }).join('') + '</fieldset>'
+      ).join('') + '</div>';
+    }
+    return `<div class="zone ${zone.id === 'pool' ? 'pool' : ''}" data-zone="${zone.id}">
+      <h2>${zone.label} <span class="hint">${zone.hint}</span></h2>
+      <div class="chips">${chips}</div>${filterUI}</div>`;
+  }).join('');
+}
+function renderTable(){
+  const wrap = document.getElementById('tableWrap');
+  const { rows, rowKeys, colKeys, cells } = computePivot();
+  const { rows:rowFields, cols:colFields, values:valueFields } = state.zones;
+  document.getElementById('readout').innerHTML =
+    `<span>明细 <b>${ROWS.length}</b> 条</span><span>筛选后 <b>${rows.length}</b> 条</span>` +
+    `<span>交叉表 <b>${rowKeys.length}</b> 行 × <b>${colKeys.length}</b> 列</span>` +
+    `<span>聚合 <b>${AGG_LABEL[state.aggregator]}</b>${valueFields.length ? '（' + valueFields.map(id=>FIELD[id].label).join('、') + '）' : ''}</span>`;
+  if (!valueFields.length){
+    wrap.innerHTML = '<p class="empty-hint">值区为空：把「金额」或「数量」拖进值区后，这里会出现交叉表。</p>';
+    return;
+  }
+  if (!rows.length){
+    wrap.innerHTML = '<p class="empty-hint">筛选后没有明细：放宽筛选区的取值勾选。</p>';
+    return;
+  }
+  const multiMeasure = valueFields.length > 1;
+  const get = (rk, ck, mid) => aggregateCell(cells.get(rk + '\u0002' + ck + '\u0002' + mid));
+  let max = 0;
+  if (state.heat) for (const rk of rowKeys) for (const ck of colKeys) for (const mid of valueFields){
+    const v = get(rk.join('\u0001'), ck.join('\u0001'), mid);
+    if (v != null && v > max) max = v;
+  }
+  const heatStyle = v => (state.heat && v != null && max > 0)
+    ? ` style="background:rgba(var(--heat),${(0.06 + state.heatAlpha * v / max).toFixed(3)})"` : '';
+  const colSpanPerKey = valueFields.length;
+  let html = '<table><caption>' +
+    `${rowFields.map(id=>FIELD[id].label).join(' × ') || '全部'}（行）× ${colFields.map(id=>FIELD[id].label).join(' × ') || '全部'}（列），${valueFields.map(id=>FIELD[id].label).join('、')}${AGG_LABEL[state.aggregator]}` +
+    '</caption><thead>';
+  if (colFields.length){
+    html += '<tr>' + rowFields.map(id => `<th class="row-head" rowspan="${multiMeasure ? 2 : 1}">${FIELD[id].label}</th>`).join('');
+    if (!rowFields.length) html += `<th class="row-head" rowspan="${multiMeasure ? 2 : 1}"></th>`;
+    for (const ck of colKeys) html += `<th colspan="${colSpanPerKey}">${ck.join(' · ')}</th>`;
+    if (state.totals) html += `<th class="total" colspan="${colSpanPerKey}">合计</th>`;
+    html += '</tr>';
+  }
+  if (multiMeasure || !colFields.length){
+    html += '<tr>';
+    if (!colFields.length) html += rowFields.map(id => `<th class="row-head">${FIELD[id].label}</th>`).join('') || '<th class="row-head"></th>';
+    const groups = colFields.length ? colKeys.length + (state.totals ? 1 : 0) : 1;
+    for (let g=0; g<groups; g++)
+      for (const mid of valueFields)
+        html += `<th class="${colFields.length && state.totals && g === groups-1 ? 'total' : ''}">${FIELD[mid].label}${state.aggregator==='count'?'（条）':'（'+FIELD[mid].unit+'）'}</th>`;
+    html += '</tr>';
+  }
+  html += '</thead><tbody>';
+  for (const rk of rowKeys){
+    html += '<tr>';
+    if (rowFields.length) rk.forEach(part => html += `<td class="row-head">${part}</td>`);
+    else html += '<td class="row-head">全部</td>';
+    for (const ck of colKeys) for (const mid of valueFields){
+      const v = get(rk.join('\u0001'), ck.join('\u0001'), mid);
+      html += `<td class="${v == null ? 'blank' : ''}"${heatStyle(v)}>${formatValue(v, mid)}</td>`;
+    }
+    if (state.totals && colFields.length) for (const mid of valueFields){
+      const v = get(rk.join('\u0001'), '*', mid);
+      html += `<td class="total">${formatValue(v, mid)}</td>`;
+    }
+    html += '</tr>';
+  }
+  if (state.totals && rowFields.length){
+    html += '<tr><td class="row-head total" colspan="' + Math.max(1, rowFields.length) + '">合计</td>';
+    for (const ck of colKeys) for (const mid of valueFields){
+      const v = get('*', ck.join('\u0001'), mid);
+      html += `<td class="total">${formatValue(v, mid)}</td>`;
+    }
+    if (colFields.length) for (const mid of valueFields){
+      const v = get('*', '*', mid);
+      html += `<td class="grand">${formatValue(v, mid)}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+function renderAll(){ renderZones(); renderTable(); }
+function refocusChip(fieldId){
+  const el = zonesEl.querySelector(`[data-field="${fieldId}"]`);
+  if (el) el.focus({ preventScroll:true });
+}
+
+/* ---------- 指针拖拽：阈值启动、影子跟随、落点区高亮（合法/拒绝两色） ---------- */
+let drag = null;
+zonesEl.addEventListener('pointerdown', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip || e.target.closest('[data-remove]')) return;
+  drag = { fieldId: chip.dataset.field, startX:e.clientX, startY:e.clientY, active:false, ghost:null, hotZone:null };
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.active){
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+    drag.active = true;
+    const src = zonesEl.querySelector(`[data-field="${drag.fieldId}"]`);
+    drag.ghost = src.cloneNode(true);
+    drag.ghost.classList.add('drag-ghost');
+    drag.ghost.querySelector('.x')?.remove();
+    document.body.appendChild(drag.ghost);
+    src.classList.add('dragging');
+  }
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top = e.clientY + 'px';
+  const zoneEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('.zone');
+  zonesEl.querySelectorAll('.zone').forEach(z => z.classList.remove('drop-hot','drop-bad'));
+  drag.hotZone = zoneEl ? zoneEl.dataset.zone : null;
+  if (zoneEl) zoneEl.classList.add(canDrop(drag.fieldId, drag.hotZone).ok ? 'drop-hot' : 'drop-bad');
+});
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const { fieldId, active, hotZone } = drag;
+  drag.ghost?.remove();
+  zonesEl.querySelectorAll('.zone').forEach(z => z.classList.remove('drop-hot','drop-bad'));
+  drag = null;
+  if (!active){
+    /* 单击：点选 / 取消点选，之后点区域放置 */
+    state.selected = state.selected === fieldId ? null : fieldId;
+    renderZones(); refocusChip(fieldId);
+    if (state.selected) announce(`已选中「${FIELD[fieldId].label}」，点任意区域放置，或按 R C V F 0 搬运。`);
+    return;
+  }
+  if (hotZone && hotZone !== zoneOf(fieldId)) moveField(fieldId, hotZone);
+  else renderZones();
+});
+window.addEventListener('pointercancel', () => { drag?.ghost?.remove(); drag = null; renderZones(); });
+zonesEl.addEventListener('click', e => {
+  const removeBtn = e.target.closest('[data-remove]');
+  if (removeBtn){ moveField(removeBtn.dataset.remove, 'pool'); return; }
+  const zoneEl = e.target.closest('.zone');
+  if (zoneEl && state.selected && !e.target.closest('.chip') && !e.target.closest('input')){
+    if (zoneEl.dataset.zone !== zoneOf(state.selected)) moveField(state.selected, zoneEl.dataset.zone);
+    else { state.selected = null; renderZones(); }
+  }
+});
+
+/* ---------- 键盘搬运 ---------- */
+const KEY_ZONE = { r:'rows', c:'cols', v:'values', f:'filters', '0':'pool' };
+zonesEl.addEventListener('keydown', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const fieldId = chip.dataset.field;
+  const key = e.key.toLowerCase();
+  if (KEY_ZONE[key]){ e.preventDefault(); moveField(fieldId, KEY_ZONE[key]); }
+  else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); moveField(fieldId, 'pool'); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); reorderInZone(fieldId, -1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); reorderInZone(fieldId, 1); }
+  else if (e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();
+    state.selected = state.selected === fieldId ? null : fieldId;
+    renderZones(); refocusChip(fieldId);
+  }
+});
+
+/* ---------- 筛选取值与控制栏 ---------- */
+zonesEl.addEventListener('change', e => {
+  const box = e.target.closest('[data-filter-field]');
+  if (!box) return;
+  const fid = box.dataset.filterField, val = box.dataset.filterValue;
+  state.excluded[fid] = state.excluded[fid] || new Set();
+  if (box.checked) state.excluded[fid].delete(val); else state.excluded[fid].add(val);
+  renderTable();
+  announce(`${FIELD[fid].label} ${box.checked ? '包含' : '排除'}「${val}」。${summaryText()}`);
+});
+document.getElementById('aggregator').addEventListener('change', e => {
+  state.aggregator = e.target.value; renderTable();
+  announce(`聚合方式改为${AGG_LABEL[state.aggregator]}。${summaryText()}`);
+});
+document.getElementById('heatToggle').addEventListener('change', e => { state.heat = e.target.checked; renderTable(); });
+document.getElementById('totalsToggle').addEventListener('change', e => { state.totals = e.target.checked; renderTable(); });
+document.getElementById('heatAlpha').addEventListener('input', e => { state.heatAlpha = Number(e.target.value); renderTable(); });
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state.zones = structuredClone(PARAMS.defaultZones);
+  state.excluded = {}; state.selected = null; state.aggregator = 'sum';
+  document.getElementById('aggregator').value = 'sum';
+  renderAll();
+  announce(`已重置为默认布局。${summaryText()}`);
+});
+
+document.getElementById('rowCountLabel').textContent = ROWS.length;
+renderAll();
+</script>
+</body>
+</html>
