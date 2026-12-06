@@ -387,6 +387,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 FullCalendar 源码**，未引入其依赖；网格、排布与拖选代码为独立实现。
 - 链式内嵌第 36 轮（2026-12-07，主题：日历交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 43. [订单状态时间线 · 物流节点、异常标记与预计到达](../demos/curated/order-timeline-lab/index.html)
+
+- 来源：[Carbon Design System · Status indicators](https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators) 的状态指示方向（符号、形状、颜色、文字至少三要素齐备，异常取最高关注色）；实施前实际打开官方模式页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/order-timeline-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；订单为虚构演示数据，不联网、不保存。状态派生与预计到达推导为自写，事件流合并与时效估算取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构订单 7 个物流节点，唯一状态 `state`（当前下标、异常、展开集合），`nodeState` 单入口派生已完成/进行中/待发生/异常，状态同时用 ✓/●/!/○ 符号、文字芯片与颜色表达；`etaTime` 单入口推导预计到达，注入延误或退回顺延 ETA（退回额外加回程时长），延误滑杆 2–48 小时实时调整，恢复正常回到原计划；模拟推进一站、自动推进、异常中禁止推进，节点详情逐个/全部展开收起，进度条与剩余时长同源读数，键盘上下移动节点、Enter 展开、Home/End 跳首尾，aria-current/aria-expanded/aria-live、响应式、prefers-reduced-motion。与通知已读管理、用户分步填写、多任务排期的区别是单订单履约节点状态机与异常顺延。
+- 优先精调：异常与完成色对比、延误范围与退回额外时长、详情默认展开策略、自动推进间隔、窄屏时刻列换行。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 37 轮（2026-12-07，主题：订单交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
