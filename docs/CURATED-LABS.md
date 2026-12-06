@@ -72,6 +72,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Motion 源码**，未引入其依赖；物理积分与渲染代码为独立实现。
 - 链式内嵌第 1 轮（2026-12-07，主题：动效实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 8. [弹簧光标跟随 · 滞后圆环与悬停吸附](../demos/curated/spring-cursor-lab/index.html)
+
+- 来源：[Motion 官方 useSpring 指南](https://motion.dev/docs/react-use-spring)（含 “Follow pointer with spring” 示例）的弹簧追赶交互方向；上游 [motiondivision/motion](https://github.com/motiondivision/motion)（Matt Perry / Motion Division）为 MIT 许可证，复用已注册参考项目。
+- 文件：`demos/curated/spring-cursor-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接。
+- 当前能力：圆环以弹簧积分滞后追赶指针，悬停/聚焦目标时放大并吸附、按压收缩；刚度/阻尼/直径滑杆、吸附与隐藏系统光标开关、自动巡游、键盘虚拟指针、滞后与速度读数。与磁吸按钮的区别是移动圆环本身、目标不动。
+- 优先精调：刚度/阻尼下的滞后与过冲、放大倍数与吸附强度的贴合感、按压收缩回弹、标签可读性。
+- 授权边界：仅参考交互方向，**没有复制或移植 Motion 源码**，未引入其依赖；弹簧积分与渲染代码为独立实现。触摸设备无悬停时圆环仅在按住舞台时出现。
+- 链式内嵌第 2 轮（2026-12-07，主题：弹簧光标跟随）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

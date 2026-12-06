@@ -11,7 +11,8 @@ const curated=[
   {id:'studio-project-workbench',events:['activity-rail','bottom-resizer','command-dialog','data-task-select','data-complete','inspector-status','task-dialog','aria-activedescendant','aria-autocomplete="list"','event.isComposing','keyCode===229','setPaneWidth','aria-valuetext','setBottomHeight','getClientRects','command-option-','prefers-reduced-motion']},
   {id:'message-motion-lab',events:['messages','message-input','easing','duration','pointermove','toggleReaction','prefers-reduced-motion']},
   {id:'command-palette',events:['palette:select','aria-activedescendant','aria-selected','compositionend','No commands found','prefers-reduced-motion']},
-  {id:'inertia-throw-lab',events:['pointerdown','pointermove','setPointerCapture','elasticClamp','springK','aria-live','prefers-reduced-motion','motion.dev/docs/react-drag']}
+  {id:'inertia-throw-lab',events:['pointerdown','pointermove','setPointerCapture','elasticClamp','springK','aria-live','prefers-reduced-motion','motion.dev/docs/react-drag']},
+  {id:'spring-cursor-lab',events:['pointermove','pointerleave','springStep','snapPull','hoverScale','aria-live','prefers-reduced-motion','motion.dev/docs/react-use-spring']}
 ];
 
 for(const item of curated){
