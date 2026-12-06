@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>定价页区块 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#eef2e8,#313b34)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(1080px,100% - 32px);margin:auto;padding:26px 0 clamp(30px,6vw,56px)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.topnav{display:flex;align-items:center;gap:22px;padding:10px 2px 22px}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.logo i{display:inline-block;width:11px;height:11px;border-radius:3.5px;background:var(--accent);margin-right:8px}
+.topnav nav{display:flex;gap:18px;margin-left:8px}
+.topnav nav a{color:var(--muted);text-decoration:none;font-size:14px}
+.topnav nav a[aria-current]{color:var(--ink);font-weight:600}
+.topnav .cta{margin-left:auto;border:0;background:var(--accent);color:var(--on);font:inherit;font-weight:600;border-radius:9px;padding:8px 16px;cursor:pointer}
+.head{text-align:center;padding:clamp(14px,4vw,34px) 0 8px}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent);text-align:center}
+h1{font-size:clamp(28px,5.4vw,42px);line-height:1.18;margin:6px 0 10px;letter-spacing:-.03em;text-align:center}
+.sub{color:var(--muted);text-align:center;max-width:560px;margin:0 auto}
+.bill{display:flex;align-items:center;justify-content:center;gap:12px;margin:26px 0 6px;font-size:15px}
+.bill .opt{color:var(--muted)}
+.bill .opt.on{color:var(--ink);font-weight:700}
+.switch{width:56px;height:30px;border-radius:99px;border:1px solid var(--rule);background:var(--soft);position:relative;cursor:pointer;flex:none;padding:0}
+.switch .knob{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--accent);transition:left .32s cubic-bezier(.34,1.5,.4,1)}
+.switch[aria-checked="true"] .knob{left:29px}
+.save{font-size:12px;font-weight:700;color:var(--on);background:var(--accent);border-radius:99px;padding:2.5px 9px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px;align-items:stretch}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:24px 22px;display:flex;flex-direction:column;position:relative}
+.card.hot{border:2px solid var(--accent);box-shadow:0 18px 44px rgb(36 89 68/.14)}
+.hotbadge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on);font-size:12px;font-weight:700;border-radius:99px;padding:3px 12px;white-space:nowrap}
+.card h2{font-size:17px;margin:0 0 4px}
+.card .for{color:var(--muted);font-size:13px;min-height:2.6em}
+.price{display:flex;align-items:baseline;gap:5px;margin:14px 0 2px}
+.price .cur{font-size:19px;font-weight:700}
+.price .num{font-size:42px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.price .per{color:var(--muted)}
+.billnote{color:var(--muted);font-size:12.5px;min-height:1.6em}
+.card ul{list-style:none;margin:16px 0 20px;padding:0;display:grid;gap:9px;font-size:14px}
+.card li{padding-left:24px;position:relative}
+.card li::before{content:"✓";position:absolute;left:2px;color:var(--accent);font-weight:800}
+.card li.off{color:var(--muted)}
+.card li.off::before{content:"—";color:var(--muted)}
+.card .buy{margin-top:auto;border-radius:10px;font:inherit;font-weight:600;padding:11px;cursor:pointer;border:1px solid var(--accent);background:none;color:var(--accent)}
+.card .buy.solid{background:var(--accent);color:var(--on);border-color:var(--accent)}
+h3.sect{font-size:20px;margin:44px 0 6px;letter-spacing:-.01em}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:14px;background:var(--surface);margin-top:14px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{padding:11px 16px;text-align:left;border-bottom:1px solid var(--rule)}
+thead th{background:var(--soft);font-size:13.5px}
+tbody tr:last-child td{border-bottom:0}
+td.y{color:var(--accent);font-weight:700}
+td.n{color:var(--muted)}
+.faq{margin-top:14px;display:grid;gap:10px}
+.qa{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.qa button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;color:var(--ink);font:inherit;font-weight:600;padding:15px 18px;cursor:pointer;text-align:left}
+.qa .ans{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.3,1.15,.3,1)}
+.qa.open .ans{grid-template-rows:1fr}
+.qa .ansin{overflow:hidden;min-height:0}
+.qa .ans p{margin:0;padding:0 18px 16px;color:var(--muted);font-size:14px}
+.qa .chev{color:var(--muted);transition:transform .3s ease}
+.qa.open .chev{transform:rotate(180deg)}
+.foot{margin-top:44px;border-top:1px solid var(--rule);padding-top:18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;color:var(--muted);font-size:13px}
+@media (max-width:820px){.cards{grid-template-columns:1fr}.card.hot{order:-1}.topnav nav{display:none}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main id="top">
+<div class="topnav">
+  <span class="logo"><i></i>栖云协作</span>
+  <nav aria-label="页面导航"><a href="#plans">功能</a><a href="#top" aria-current="page">定价</a><a href="#compare">对比</a><a href="#faq">常见问题</a></nav>
+  <button class="cta" type="button">免费开始</button>
+</div>
+<header class="head">
+  <p class="tag">PAGE PATTERNS / 整页模式 · 定价</p>
+  <h1>按团队现在的规模付费，<br>长大了再升级</h1>
+  <p class="sub">三档方案覆盖个人到中型团队，随时升降级、按差额折算。下面价格与品牌均为演示虚构。</p>
+  <div class="bill">
+    <span class="opt on" id="optM">按月付</span>
+    <button class="switch" id="billswitch" type="button" role="switch" aria-checked="false" aria-label="切换按年付费"><span class="knob"></span></button>
+    <span class="opt" id="optY">按年付</span>
+    <span class="save">年付省 20%</span>
+  </div>
+</header>
+<section class="cards" id="plans" aria-label="方案列表">
+  <article class="card">
+    <h2>入门版</h2><p class="for">个人试水与轻量记录</p>
+    <div class="price"><span class="cur">¥</span><span class="num" data-m="0" data-y="0">0</span><span class="per">/ 月</span></div>
+    <p class="billnote">免费，长期可用</p>
+    <ul>
+      <li>3 个项目 · 200 MB 空间</li><li>基础块编辑与历史版本 7 天</li><li>社区支持</li>
+      <li class="off">多人实时协作</li><li class="off">高级权限与审计</li>
+    </ul>
+    <button class="buy" type="button">免费开始</button>
+  </article>
+  <article class="card hot">
+    <span class="hotbadge">最受欢迎</span>
+    <h2>专业版</h2><p class="for">小团队日常协作主力</p>
+    <div class="price"><span class="cur">¥</span><span class="num" data-m="39" data-y="31">39</span><span class="per">/ 月</span></div>
+    <p class="billnote" data-note>按月付费，随时取消</p>
+    <ul>
+      <li>无限项目 · 100 GB 空间</li><li>多人实时协作与评论</li><li>历史版本 90 天 · 回收站恢复</li><li>访客链接与基础权限</li>
+      <li class="off">单点登录与审计日志</li>
+    </ul>
+    <button class="buy solid" type="button">开始 14 天试用</button>
+  </article>
+  <article class="card">
+    <h2>团队版</h2><p class="for">多团队与合规要求</p>
+    <div class="price"><span class="cur">¥</span><span class="num" data-m="99" data-y="79">99</span><span class="per">/ 月</span></div>
+    <p class="billnote" data-note>按月付费，随时取消</p>
+    <ul>
+      <li>包含专业版全部能力</li><li>空间 1 TB · 部门级权限</li><li>单点登录与审计日志</li><li>专属客户成功与优先支持</li><li>99.9% 可用性承诺</li>
+    </ul>
+    <button class="buy" type="button">联系销售</button>
+  </article>
+</section>
+<h3 class="sect" id="compare">特性对比</h3>
+<div class="tablewrap"><table>
+  <thead><tr><th scope="col">特性</th><th scope="col">入门版</th><th scope="col">专业版</th><th scope="col">团队版</th></tr></thead>
+  <tbody>
+    <tr><td>项目数量</td><td>3 个</td><td>无限</td><td>无限</td></tr>
+    <tr><td>存储空间</td><td>200 MB</td><td>100 GB</td><td>1 TB</td></tr>
+    <tr><td>历史版本保留</td><td>7 天</td><td>90 天</td><td>永久</td></tr>
+    <tr><td>实时协作</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>访客链接</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>单点登录 / 审计</td><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+    <tr><td>支持响应</td><td>社区</td><td>48 小时</td><td>优先 · 4 小时</td></tr>
+  </tbody>
+</table></div>
+<h3 class="sect">常见问题</h3>
+<div class="faq" id="faq">
+  <div class="qa"><button type="button" aria-expanded="false">年付中途升级，怎么计费？<span class="chev">⌄</span></button><div class="ans"><div class="ansin"><p>按剩余天数折算差额，立即生效；本区块为演示实现，真实产品接入支付时以订单页金额为准，折算规则写进条款而不是只放在 FAQ。</p></div></div></div>
+  <div class="qa"><button type="button" aria-expanded="false">可以先试用再付费吗？<span class="chev">⌄</span></button><div class="ans"><div class="ansin"><p>专业版提供 14 天全功能试用，不绑卡；试用结束自动降为入门版，已有数据保留 90 天。</p></div></div></div>
+  <div class="qa"><button type="button" aria-expanded="false">团队人数变化时席位怎么算？<span class="chev">⌄</span></button><div class="ans"><div class="ansin"><p>按月增减席位，新增立即开通、减少在下个周期生效；访客不占席位。价格区展示的是每席位月价，页面上已注明口径。</p></div></div></div>
+  <div class="qa"><button type="button" aria-expanded="false">能开发票或签对公合同吗？<span class="chev">⌄</span></button><div class="ans"><div class="ansin"><p>团队版支持对公付款与增值税发票，入门版与专业版支持电子发票；合同与发票入口在结算页，不要只藏在帮助中心。</p></div></div></div>
+</div>
+<footer class="foot"><span>栖云协作 · 演示品牌</span><span>价格、额度与政策均为虚构，仅用于页面模式演示</span></footer>
+</main>
+<script>
+const sw=document.getElementById('billswitch'),optM=document.getElementById('optM'),optY=document.getElementById('optY');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let yearly=false;
+function animateNum(el,to){
+  const from=parseInt(el.textContent,10)||0;
+  if(el._animId)cancelAnimationFrame(el._animId);
+  if(reduced||from===to){el.textContent=to;el._animId=null;return;}
+  const t0=performance.now(),dur=380;
+  const step=t=>{
+    const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(from+(to-from)*e);
+    el._animId=p<1?requestAnimationFrame(step):null;
+  };
+  el._animId=requestAnimationFrame(step);
+}
+sw.addEventListener('click',()=>{
+  yearly=!yearly;
+  sw.setAttribute('aria-checked',String(yearly));
+  optM.classList.toggle('on',!yearly);optY.classList.toggle('on',yearly);
+  document.querySelectorAll('.num').forEach(el=>animateNum(el,parseInt(yearly?el.dataset.y:el.dataset.m,10)));
+  document.querySelectorAll('[data-note]').forEach(el=>{el.textContent=yearly?'按年付折算的月价，一次付清':'按月付费，随时取消';});
+});
+document.querySelectorAll('.qa').forEach(qa=>{
+  const btn=qa.querySelector('button');
+  btn.addEventListener('click',()=>{
+    const open=qa.classList.toggle('open');
+    btn.setAttribute('aria-expanded',String(open));
+  });
+});
+document.querySelectorAll('.buy,.cta').forEach(b=>b.addEventListener('click',()=>{
+  const old=b.textContent;b.textContent='演示区块 · 未接支付';b.disabled=true;
+  setTimeout(()=>{b.textContent=old;b.disabled=false;},1400);
+}));
+</script>
+</body></html>

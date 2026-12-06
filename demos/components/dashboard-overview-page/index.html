@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>仪表盘总览页 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--up:light-dark(#1c7c43,#7fd6a4);--down:light-dark(#c0362c,#ff9d94)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--rule);padding:20px 14px;background:var(--surface);position:sticky;top:0;height:100vh}
+.logo{font-weight:800;font-size:17px;letter-spacing:-.02em;padding:2px 10px 16px}
+.logo small{display:block;font:600 10.5px/1.5 ui-monospace,monospace;letter-spacing:.08em;color:var(--accent)}
+nav{display:grid;gap:2px}
+nav a{display:flex;gap:10px;align-items:center;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:9px;font-weight:600;font-size:14px}
+nav a:hover{color:var(--ink);background:light-dark(#eef2ec,#2e3833)}
+nav a[aria-current="page"]{color:var(--ink);background:light-dark(#e3ede4,#31453a)}
+nav a .ic{width:18px;text-align:center;flex:none}
+.side-note{margin:18px 10px 0;font-size:12px;color:var(--muted);border-top:1px solid var(--rule);padding-top:12px}
+.wrap{min-width:0}
+section[id]{scroll-margin-top:92px}
+.cards,.grid2,.panel{min-width:0}
+header.top{display:flex;align-items:center;gap:14px;padding:16px clamp(16px,3vw,30px);border-bottom:1px solid var(--rule);background:var(--surface);position:sticky;top:0;z-index:3}
+header.top h1{font-size:19px;margin:0;letter-spacing:-.02em}
+header.top .sub{color:var(--muted);font-size:12.5px}
+header.top .who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-size:13px;font-weight:700}
+main{padding:clamp(16px,3vw,30px);display:grid;gap:18px;max-width:1180px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:16px;animation:rise .5s cubic-bezier(.3,1.2,.3,1) backwards}
+.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.card .k{font-size:12.5px;color:var(--muted);font-weight:600}
+.card .v{font-size:27px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.delta{font-size:12.5px;font-weight:700}
+.delta.up{color:var(--up)}.delta.down{color:var(--down)}
+.delta span{color:var(--muted);font-weight:500}
+.grid2{display:grid;grid-template-columns:1.9fr 1fr;gap:14px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:18px}
+.panel h2{font-size:15px;margin:0 0 4px}
+.panel .hint{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+svg{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--muted);font-size:12px;font-weight:700}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:light-dark(#e3ede4,#31453a);color:var(--accent)}
+.pill.warn{background:light-dark(#fdeeda,#4d3a1d);color:light-dark(#9a6206,#f2c879)}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.feed li{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.feed li:last-child{border-bottom:0}
+.feed .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin-top:7px;flex:none}
+.feed .t{font-size:13.5px}
+.feed .when{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media (max-width:640px){.layout{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}nav{grid-template-columns:repeat(3,1fr)}.side-note{display:none}header.top{position:static}.tablewrap{overflow-x:auto}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body>
+<div class="layout">
+<aside>
+  <div class="logo">松果工作台<small>GENERIC DASHBOARD</small></div>
+  <nav aria-label="主导航">
+    <a href="#overview" aria-current="page"><span class="ic" aria-hidden="true">▦</span>总览</a>
+    <a href="#orders"><span class="ic" aria-hidden="true">≡</span>订单</a>
+    <a href="#activity"><span class="ic" aria-hidden="true">◔</span>动态</a>
+    <a href="#overview"><span class="ic" aria-hidden="true">◈</span>报表</a>
+    <a href="#orders"><span class="ic" aria-hidden="true">⚙</span>设置</a>
+  </nav>
+  <p class="side-note">整页模式示例：导航锚点全部落到本页真实区块；数据均为虚构。</p>
+</aside>
+<div class="wrap">
+<header class="top">
+  <div><h1>总览</h1><div class="sub">2026 年 12 月 · 本月数据（虚构示例）</div></div>
+  <div class="who"><span>林小禾</span><span class="avatar" aria-hidden="true">禾</span></div>
+</header>
+<main>
+  <section class="cards" id="overview" aria-label="关键指标">
+    <article class="card"><div class="k">总营收</div><div class="v">¥ 486,200</div><div class="delta up">▲ 12.4% <span>较上月</span></div></article>
+    <article class="card"><div class="k">新增订单</div><div class="v">3,842</div><div class="delta up">▲ 8.1% <span>较上月</span></div></article>
+    <article class="card"><div class="k">活跃用户</div><div class="v">12,608</div><div class="delta down">▼ 1.9% <span>较上月</span></div></article>
+    <article class="card"><div class="k">退款率</div><div class="v">0.8%</div><div class="delta up">▼ 0.2pt <span>较上月（下降为好）</span></div></article>
+  </section>
+  <div class="grid2">
+    <section class="panel" aria-labelledby="chart-h">
+      <h2 id="chart-h">营收趋势</h2><p class="hint">近 7 天营收（千元），内联 SVG 绘制，无图表库</p>
+      <svg viewBox="0 0 560 210" role="img" aria-label="折线图：近 7 天营收从 52 千元波动上升到 88 千元，周三为低点 40 千元">
+        <g stroke="var(--rule)" stroke-width="1"><line x1="36" y1="30" x2="536" y2="30"/><line x1="36" y1="80" x2="536" y2="80"/><line x1="36" y1="130" x2="536" y2="130"/><line x1="36" y1="180" x2="536" y2="180"/></g>
+        <path d="M36 96 L119 74 L203 116 L286 60 L369 84 L453 44 L536 34 L536 180 L36 180 Z" fill="var(--accent)" opacity=".14"/>
+        <path d="M36 96 L119 74 L203 116 L286 60 L369 84 L453 44 L536 34" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <g fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5">
+          <circle cx="36" cy="96" r="4"/><circle cx="119" cy="74" r="4"/><circle cx="203" cy="116" r="4"/><circle cx="286" cy="60" r="4"/><circle cx="369" cy="84" r="4"/><circle cx="453" cy="44" r="4"/><circle cx="536" cy="34" r="4"/>
+        </g>
+        <g fill="var(--muted)" font-size="11" text-anchor="middle">
+          <text x="36" y="200">周一</text><text x="119" y="200">周二</text><text x="203" y="200">周三</text><text x="286" y="200">周四</text><text x="369" y="200">周五</text><text x="453" y="200">周六</text><text x="536" y="200">周日</text>
+        </g>
+      </svg>
+      <svg viewBox="0 0 560 130" role="img" aria-label="柱状图：各渠道订单量，应用内 1240、网页 860、小程序 690、线下 310" style="margin-top:10px">
+        <g fill="var(--accent)">
+          <rect x="56" y="18" width="52" height="92" rx="5"/><rect x="176" y="46" width="52" height="64" rx="5" opacity=".75"/><rect x="296" y="60" width="52" height="50" rx="5" opacity=".55"/><rect x="416" y="88" width="52" height="22" rx="5" opacity=".4"/>
+        </g>
+        <g fill="var(--muted)" font-size="11" text-anchor="middle">
+          <text x="82" y="126">应用内</text><text x="202" y="126">网页</text><text x="322" y="126">小程序</text><text x="442" y="126">线下</text>
+        </g>
+      </svg>
+    </section>
+    <section class="panel" id="activity" aria-labelledby="feed-h">
+      <h2 id="feed-h">最新动态</h2><p class="hint">团队与系统的近期活动（虚构）</p>
+      <ul class="feed">
+        <li><span class="dot"></span><span class="t">陈默发布了「秋季上新」活动页</span><span class="when">12 分钟前</span></li>
+        <li><span class="dot"></span><span class="t">订单 #8841 已完成退款 ¥259</span><span class="when">48 分钟前</span></li>
+        <li><span class="dot"></span><span class="t">库存预警：手工皂礼盒仅剩 12 件</span><span class="when">2 小时前</span></li>
+        <li><span class="dot"></span><span class="t">林小禾调整了运费模板（华东区）</span><span class="when">昨天</span></li>
+        <li><span class="dot"></span><span class="t">周报已生成：营收与渠道占比</span><span class="when">昨天</span></li>
+      </ul>
+    </section>
+  </div>
+  <section class="panel" id="orders" aria-labelledby="tbl-h">
+    <h2 id="tbl-h">最近订单</h2><p class="hint">最近 5 笔订单（虚构数据），状态用文字徽标而非仅靠颜色区分</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>订单号</th><th>客户</th><th>商品</th><th>状态</th><th class="num">金额</th></tr></thead>
+      <tbody>
+        <tr><td>#8856</td><td>苏晴</td><td>陶土花器 · 大</td><td><span class="pill">已发货</span></td><td class="num">¥ 328</td></tr>
+        <tr><td>#8855</td><td>王屿</td><td>手工皂礼盒 ×2</td><td><span class="pill">已完成</span></td><td class="num">¥ 516</td></tr>
+        <tr><td>#8854</td><td>李棠</td><td>亚麻桌旗</td><td><span class="pill warn">待付款</span></td><td class="num">¥ 129</td></tr>
+        <tr><td>#8853</td><td>赵聆</td><td>藤编收纳筐</td><td><span class="pill">已完成</span></td><td class="num">¥ 268</td></tr>
+        <tr><td>#8852</td><td>周遥</td><td>陶土花器 · 小</td><td><span class="pill warn">退款中</span></td><td class="num">¥ 198</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <footer>松果工作台为虚构品牌，本页全部数据为演示示例；页面骨架（侧栏 / 顶栏 / 指标卡 / 图表区 / 表格 / 活动流）可整体复制后替换为真实数据。</footer>
+</main>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动效警告横幅 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stack{display:grid;gap:10px;margin-bottom:18px}
+.stack:empty{margin-bottom:0}
+.banner{display:flex;gap:11px;align-items:flex-start;border:1px solid;border-radius:12px;padding:12px 14px;animation:bin .38s cubic-bezier(.3,1.25,.4,1)}
+.banner.leaving{animation:bout .3s ease forwards}
+@keyframes bin{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes bout{to{opacity:0;transform:translateY(-6px) scale(.98)}}
+.banner .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:#fff;margin-top:1px}
+.banner .tx{flex:1;min-width:0;font-size:13.5px}
+.banner .tx b{display:block;font-size:14px;margin-bottom:1px}
+.banner .x{flex:none;border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 5px;cursor:pointer;border-radius:6px;opacity:.75}
+.banner .x:hover{opacity:1}
+.b-info{background:light-dark(#e8f0fb,#22344d);border-color:light-dark(#b9cfe9,#3d5a80);color:light-dark(#1d3f6e,#cfe2f7)}
+.b-info .ic{background:light-dark(#2f6fb4,#5b93d6)}
+.b-success{background:light-dark(#e6f3e4,#22392a);border-color:light-dark(#b3d9ae,#3f6b4c);color:light-dark(#1e5631,#cdf0d2)}
+.b-success .ic{background:light-dark(#2e7d3f,#57a773)}
+.b-warning{background:light-dark(#fbf0d3,#453a1c);border-color:light-dark(#e6cf8f,#7a652f);color:light-dark(#6b4e10,#f5e3ae)}
+.b-warning .ic{background:light-dark(#a97b12,#c9a227)}
+.b-error{background:light-dark(#fbe7e4,#472723);border-color:light-dark(#efa89f,#7c443c);color:light-dark(#7c2115,#f8d2cc)}
+.b-error .ic{background:light-dark(#c03a2a,#d96a58)}
+.article{border-top:1px solid var(--rule);padding-top:16px}
+.article h2{font-size:16.5px;margin:0 0 6px}
+.article p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;border-top:1px solid var(--rule);padding-top:16px}
+.btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;border-radius:9px;padding:7px 13px;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
+.status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:12px 0 0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>动效警告横幅</h1><p class="muted">嵌在页面内容流顶部的区块级通知：四种语义色、入场与收起动效、最多同时显示三条（多的排队）、可关闭；它和浮层 Toast 的分工是「页面内嵌、与内容同级」对「悬浮、短暂路过」</p></header>
+<section class="panel">
+  <div class="stack" id="stack" aria-label="通知横幅区"></div>
+  <div class="article">
+    <h2>本周工作区动态</h2>
+    <p>横幅出现时会把正文自然推下、收起时正文回位——这是内嵌横幅与浮层通知最直观的区别：它不遮挡内容，也不要求用户先处理完才能继续阅读。</p>
+    <p>信息与成功横幅 8 秒后自动收起，警告 12 秒，错误不自动消失、必须手动关闭；悬停或键盘聚焦到横幅区时，全部自动计时冻结。</p>
+  </div>
+  <div class="controls">
+    <button class="btn" type="button" data-fire="info">信息</button>
+    <button class="btn" type="button" data-fire="success">成功</button>
+    <button class="btn" type="button" data-fire="warning">警告</button>
+    <button class="btn" type="button" data-fire="error">错误</button>
+    <button class="btn" type="button" id="rotateBtn" aria-pressed="false">自动轮换：关</button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</section>
+</main>
+<script>
+"use strict";
+const TYPES={
+info:{icon:'i',label:'信息',ttl:8000,title:'新版本说明已发布',body:'工作台新增了按来源筛选，点右上角「项目说明」可以查看这次更新的完整清单。'},
+success:{icon:'✓',label:'成功',ttl:8000,title:'保存成功',body:'当前视图的筛选与排序已经保存，下次打开会自动恢复到这个状态。'},
+warning:{icon:'!',label:'警告',ttl:12000,title:'存储空间即将用满',body:'附件空间已使用 92%，建议清理过期导出文件，或联系管理员扩容。'},
+error:{icon:'×',label:'错误',ttl:0,title:'同步失败',body:'与源仓库的同步在第 3 步中断，已保留本地修改；请检查网络后手动重试，错误横幅不会自动消失。'}
+};
+const ORDER=['info','success','warning','error'];
+const MAXV=3;
+const stack=document.getElementById('stack'),status=document.getElementById('status');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let queue=[],rotateTimer=null,rotateIdx=0,seq=0;
+function visible(){return stack.querySelectorAll('.banner').length;}
+function announce(msg){status.textContent=msg;}
+function armTimer(el,type){
+  const ttl=TYPES[type].ttl;
+  if(!ttl)return;
+  el._remain=ttl;el._stamp=null;el._timer=null;
+  const step=()=>{
+    if(el._paused||!el.isConnected)return;
+    el._stamp=performance.now();
+    el._timer=setTimeout(()=>dismiss(el),el._remain);
+  };
+  el._start=step;
+  el._freeze=()=>{
+    if(el._timer){clearTimeout(el._timer);el._timer=null;el._remain-=performance.now()-el._stamp;}
+  };
+  step();
+}
+function setPausedAll(v){
+  stack.querySelectorAll('.banner').forEach(el=>{
+    if(!el._start)return;
+    if(v&&!el._paused){el._paused=true;el._freeze&&el._freeze();}
+    else if(!v&&el._paused){el._paused=false;el._start();}
+  });
+}
+stack.addEventListener('pointerenter',()=>setPausedAll(true));
+stack.addEventListener('pointerleave',()=>setPausedAll(false));
+stack.addEventListener('focusin',()=>setPausedAll(true));
+stack.addEventListener('focusout',e=>{if(!stack.contains(e.relatedTarget))setPausedAll(false);});
+function show(type){
+  const T=TYPES[type];seq+=1;
+  const el=document.createElement('div');
+  el.className='banner b-'+type;el.dataset.type=type;el.dataset.seq=seq;
+  if(type==='error')el.setAttribute('role','alert');else el.setAttribute('role','status');
+  const ic=document.createElement('span');ic.className='ic';ic.setAttribute('aria-hidden','true');ic.textContent=T.icon;
+  const tx=document.createElement('div');tx.className='tx';
+  const b=document.createElement('b');b.textContent=T.title;
+  const body=document.createElement('span');body.textContent=T.body;
+  tx.append(b,body);
+  const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';
+  x.setAttribute('aria-label','关闭这条'+T.label+'通知');
+  x.addEventListener('click',()=>dismiss(el,true));
+  el.append(ic,tx,x);
+  stack.appendChild(el);
+  armTimer(el,type);
+  announce('已显示一条'+T.label+'通知：'+T.title+(queue.length?'（队列中还有 '+queue.length+' 条）':''));
+}
+function dismiss(el,manual){
+  if(!el.isConnected||el.classList.contains('leaving'))return;
+  if(el._timer)clearTimeout(el._timer);
+  const done=()=>{
+    el.remove();
+    if(queue.length&&visible()<MAXV)show(queue.shift());
+  };
+  if(reduced){done();return;}
+  el.classList.add('leaving');
+  el.addEventListener('animationend',done,{once:true});
+  setTimeout(done,340);
+}
+function fire(type){
+  if(visible()<MAXV)show(type);
+  else{queue.push(type);announce('显示区已满，这条'+TYPES[type].label+'通知已排队（队列 '+queue.length+' 条）');}
+}
+document.querySelectorAll('[data-fire]').forEach(btn=>{
+  btn.addEventListener('click',()=>fire(btn.dataset.fire));
+});
+const rotateBtn=document.getElementById('rotateBtn');
+rotateBtn.addEventListener('click',()=>{
+  const on=rotateBtn.getAttribute('aria-pressed')!=='true';
+  rotateBtn.setAttribute('aria-pressed',String(on));
+  rotateBtn.textContent='自动轮换：'+(on?'开':'关');
+  if(on){rotateTimer=setInterval(()=>{fire(ORDER[rotateIdx%ORDER.length]);rotateIdx+=1;},4000);announce('自动轮换已开启，每 4 秒依次推送一条通知');}
+  else{clearInterval(rotateTimer);rotateTimer=null;announce('自动轮换已关闭');}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPausedAll(true);else if(!stack.matches(':hover'))setPausedAll(false);});
+show('info');
+</script>
+</body></html>

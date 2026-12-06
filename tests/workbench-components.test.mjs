@@ -80,7 +80,7 @@ test('主站与展厅共用同一组件文件，展厅 bundle 独立构建',asyn
   ].map(read));
   assert.match(react,/import \{ProjectRow,ProjectList\} from '[.]\/components\/ProjectList[.]jsx'/);
   assert.match(react,/import \{CategoryNavigation\} from '[.]\/components\/CategoryNavigation[.]jsx'/);
-  assert.match(react,/import \{CompactSearchPanel\} from '[.]\/components\/CompactSearchPanel[.]jsx'/);
+  assert.match(react,/const CompactSearchPanel=lazy\(\(\)=>import\('[.]\/components\/CompactSearchPanel[.]jsx'\)/);
   assert.doesNotMatch(react,/function (ProjectRow|ProjectList|CategoryNavigation|SearchField|Icon)\(/,
     '组件定义应只存在于 src/components/');
   assert.match(toolbar,/export \{ViewportSwitcher\}/);
@@ -93,6 +93,8 @@ test('主站与展厅共用同一组件文件，展厅 bundle 独立构建',asyn
   const entry=builder.slice(builder.lastIndexOf('build({',at),at);
   assert.match(entry,/format:'iife'/,'展厅 bundle 必须是经典脚本');
   assert.match(ignore,/^assets\/showcase\/$/m);
+  assert.match(builder,/splitting:true/,'主 bundle 应启用代码分割以便懒加载低频面板');
+  assert.match(ignore,/^assets\/chunks\/$/m,'懒加载 chunk 目录应被 gitignore');
 });
 
 test('展厅用主站 token、适配窄屏，不替换原来的全局组件样式',async()=>{

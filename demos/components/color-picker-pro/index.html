@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自定义取色器 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sv{position:relative;height:210px;border-radius:12px;cursor:crosshair;touch-action:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15)}
+.svthumb{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgb(0 0 0/.45),inset 0 0 0 1px rgb(0 0 0/.2);transform:translate(-50%,-50%);cursor:grab;background:transparent}
+.svthumb:active{cursor:grabbing}
+.rows{margin-top:16px;display:grid;gap:12px}
+.sld{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:12px}
+.sld label{font-size:13px;color:var(--muted);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:99px;cursor:pointer;border:0;padding:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
+.hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.alpha{background:linear-gradient(90deg,transparent,var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
+.tools{display:flex;gap:10px;align-items:stretch;margin-top:16px}
+.big{width:64px;height:48px;border-radius:10px;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);background:linear-gradient(var(--ac,#3e63dd),var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
+.drop{flex:1;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-weight:600;border-radius:10px;padding:10px;cursor:pointer}
+.drop:hover{border-color:var(--accent)}
+.drop[hidden]{display:none}
+.formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
+.fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
+.fmt:hover{border-color:var(--accent)}
+.fmt .k{font:600 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:38px;flex:none}
+.fmt .v{font-variant-numeric:tabular-nums}
+.fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
+.status{min-height:1.6em;text-align:center;color:var(--accent);font-weight:600;margin:12px 0 0}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>自定义取色器</h1><p class="muted">在饱和度面板上任意取色，色相与透明度独立调节，四种格式点按复制；和「动效颜色选择器」的分工是：那边从预设色板里挑，这边自由取任意颜色</p></header>
+<section class="panel">
+  <div class="sv" id="sv">
+    <button class="svthumb" id="svthumb" type="button" role="slider" aria-label="饱和度与明度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"></button>
+  </div>
+  <div class="rows">
+    <div class="sld"><label for="hue">色相</label><input type="range" class="hue" id="hue" min="0" max="360" value="222" aria-describedby="status"></div>
+    <div class="sld"><label for="alpha">透明度</label><input type="range" class="alpha" id="alpha" min="0" max="100" value="100"></div>
+  </div>
+  <div class="tools">
+    <div class="big" id="big" aria-hidden="true"></div>
+    <button class="drop" id="drop" type="button" hidden>用吸管从屏幕取色（EyeDropper）</button>
+  </div>
+  <div class="formats" id="formats" aria-label="色值输出，点按复制"></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <p class="kbd">面板可拖拽 · 圆点聚焦后方向键调饱和度/明度（Shift 加速）· 滑杆为原生 range</p>
+</section>
+</main>
+<script>
+"use strict";
+const sv=document.getElementById('sv'),thumb=document.getElementById('svthumb'),
+hueEl=document.getElementById('hue'),alphaEl=document.getElementById('alpha'),
+big=document.getElementById('big'),formatsEl=document.getElementById('formats'),
+status=document.getElementById('status'),dropBtn=document.getElementById('drop');
+let H=222,S=72,V=64,A=1;
+function hsv2rgb(h,s,v){s/=100;v/=100;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
+if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
+return[Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];}
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
+return[h, mx?d/mx*100:0, mx*100];}
+function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0;const l=(mx+mn)/2,d=mx-mn;
+if(d){s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
+return[Math.round(h),Math.round(s*100),Math.round(l*100)];}
+const hex2=v=>v.toString(16).padStart(2,'0').toUpperCase();
+function render(){
+const[r,g,b]=hsv2rgb(H,S,V);
+const pure=hsv2rgb(H,100,100);
+sv.style.background=`linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),rgb(${pure[0]},${pure[1]},${pure[2]})`;
+thumb.style.left=S+'%';thumb.style.top=(100-V)+'%';
+thumb.style.background=`rgb(${r},${g},${b})`;
+thumb.setAttribute('aria-valuenow',Math.round(S));
+thumb.setAttribute('aria-valuetext',`饱和度 ${Math.round(S)}%，明度 ${Math.round(V)}%，当前色 #${hex2(r)}${hex2(g)}${hex2(b)}`);
+const col=`rgba(${r},${g},${b},${A})`;
+document.documentElement.style.setProperty('--ac',col);
+alphaEl.style.setProperty('--ac',`rgb(${r},${g},${b})`);
+const[h2,s2,l2]=rgb2hsl(r,g,b);
+const fmts=[['HEX',`#${hex2(r)}${hex2(g)}${hex2(b)}`],['RGB',`rgb(${r}, ${g}, ${b})`],['HSL',`hsl(${h2}, ${s2}%, ${l2}%)`],['RGBA',`rgba(${r}, ${g}, ${b}, ${A.toFixed(2)})`]];
+formatsEl.innerHTML='';
+for(const[k,v]of fmts){const btn=document.createElement('button');btn.type='button';btn.className='fmt';
+btn.innerHTML=`<span class="k">${k}</span><span class="v"></span><span class="cp">复制</span>`;
+btn.querySelector('.v').textContent=v;
+btn.addEventListener('click',()=>copy(v));formatsEl.appendChild(btn);}
+}
+async function copy(text){
+try{await navigator.clipboard.writeText(text);status.textContent=`已复制 ${text}`;}
+catch(e){status.textContent=`复制失败，色值是 ${text}，请手动复制`;}
+}
+function fromEvent(e){const r=sv.getBoundingClientRect();
+S=Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
+V=Math.min(100,Math.max(0,100-(e.clientY-r.top)/r.height*100));render();}
+let dragging=false;
+sv.addEventListener('pointerdown',e=>{dragging=true;sv.setPointerCapture(e.pointerId);fromEvent(e);thumb.focus();});
+sv.addEventListener('pointermove',e=>{if(dragging)fromEvent(e);});
+sv.addEventListener('pointerup',()=>dragging=false);
+sv.addEventListener('pointercancel',()=>dragging=false);
+thumb.addEventListener('keydown',e=>{
+const step=e.shiftKey?10:2;let used=true;
+if(e.key==='ArrowRight')S=Math.min(100,S+step);
+else if(e.key==='ArrowLeft')S=Math.max(0,S-step);
+else if(e.key==='ArrowUp')V=Math.min(100,V+step);
+else if(e.key==='ArrowDown')V=Math.max(0,V-step);
+else used=false;
+if(used){e.preventDefault();render();}});
+hueEl.addEventListener('input',()=>{H=+hueEl.value;render();});
+alphaEl.addEventListener('input',()=>{A=+alphaEl.value/100;render();});
+if('EyeDropper' in window){
+dropBtn.hidden=false;
+dropBtn.addEventListener('click',async()=>{
+try{const res=await new window.EyeDropper().open();
+const hex=res.sRGBHex.replace('#','');
+const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
+[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);status.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;render();
+}catch(e){status.textContent='取色已取消';}});
+}
+render();
+</script>
+</body></html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>右键菜单 · 光标原点展开</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
+main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
+.stage{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.files{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.file{display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.file:hover{background:var(--soft)}
+.file.sel{border-color:var(--accent);background:var(--soft)}
+.file svg{width:20px;height:20px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.file .nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .mt{font-size:11.5px;color:var(--muted);white-space:nowrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{margin:14px 2px 0;font-size:12px;color:var(--muted)}
+.ctx{position:fixed;z-index:9;width:232px;max-width:calc(100vw - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+[hidden]{display:none!important}
+.ctx .hl{position:absolute;z-index:0;border-radius:8px;background:var(--soft);opacity:0;pointer-events:none;transition:top .16s cubic-bezier(.2,.8,.2,1),height .16s cubic-bezier(.2,.8,.2,1),opacity .12s}
+.ctxlabel{padding:7px 9px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:6px 9px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.mi .lbl{flex:1;min-width:0}
+.mi .sc{font-size:11px;color:var(--muted)}
+.mi .tick{width:16px;flex:none;text-align:center;font-size:13px;color:var(--accent);visibility:hidden}
+.mi[aria-checked="true"] .tick{visibility:visible}
+.mi.danger{color:var(--danger)}
+.msep{height:1px;margin:5px 4px;background:var(--line)}
+.result{margin:14px 2px 0;font-size:12.5px;color:var(--muted);min-height:1.5em}
+@media(prefers-reduced-motion:reduce){.ctx .hl{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>右键菜单</h1>
+<p class="lede">在对象上右键（触摸长按，键盘 Shift+F10）唤出的上下文菜单：从光标落点以裁剪形变展开，内容随目标而变。</p>
+<section class="stage" id="stage" aria-label="文件列表演示区">
+<ul class="files">
+<li><button class="file" type="button" data-name="季度报告.pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span class="nm">季度报告.pdf</span><span class="mt">PDF · 2.4 MB</span></button></li>
+<li><button class="file" type="button" data-name="发布计划.md"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span class="nm">发布计划.md</span><span class="mt">Markdown · 18 KB</span></button></li>
+<li><button class="file" type="button" data-name="界面截图.png"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3-3 3 3"/></svg><span class="nm">界面截图.png</span><span class="mt">PNG · 860 KB</span></button></li>
+</ul>
+<p class="hint">在任意文件行上右键试试；在空白处右键，菜单作用于「当前文件夹」。选中行会被标记。</p>
+</section>
+<p class="result" id="result" role="status">菜单未打开。</p>
+</main>
+<div class="ctx" id="ctx" role="menu" aria-label="上下文菜单" hidden>
+<div class="hl" id="hl" aria-hidden="true"></div>
+<div class="ctxlabel" id="ctxlabel" role="presentation">当前文件夹</div>
+<button class="mi" type="button" role="menuitem" data-act="打开"><span class="lbl">打开</span><span class="sc">Enter</span></button>
+<button class="mi" type="button" role="menuitem" data-act="新窗口打开"><span class="lbl">在新窗口打开</span></button>
+<div class="msep" role="separator"></div>
+<button class="mi" type="button" role="menuitem" data-act="复制链接"><span class="lbl">复制链接</span></button>
+<button class="mi" type="button" role="menuitem" data-act="重命名"><span class="lbl">重命名</span><span class="sc">F2</span></button>
+<button class="mi" type="button" role="menuitemcheckbox" aria-checked="false" data-check="置顶"><span class="tick" aria-hidden="true">✓</span><span class="lbl">置顶</span></button>
+<div class="msep" role="separator"></div>
+<button class="mi danger" type="button" role="menuitem" data-act="移到废纸篓"><span class="lbl">移到废纸篓</span><span class="sc">⌫</span></button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage'),ctx=$('ctx'),hl=$('hl'),ctxlabel=$('ctxlabel'),result=$('result');
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const files=[...stage.querySelectorAll('.file')];
+let isOpen=false,active=null,returnFocus=null,targetName='当前文件夹',morphAnim=null;
+let typeBuf='',typeTimer=null,pressTimer=null,pressStart=null;
+
+const items=()=>[...ctx.querySelectorAll('.mi')].filter(el=>!el.disabled);
+function moveHL(item){
+  if(!item){hl.style.opacity='0';return;}
+  const hr=ctx.getBoundingClientRect(),r=item.getBoundingClientRect();
+  hl.style.left=(r.left-hr.left)+'px';hl.style.width=r.width+'px';
+  hl.style.top=(r.top-hr.top)+'px';hl.style.height=r.height+'px';hl.style.opacity='1';
+}
+function setActive(item,{focus=false}={}){active=item;moveHL(item);if(focus&&item)item.focus({preventScroll:true});}
+function announce(t){result.textContent=t;}
+
+function openMenu(x,y,{keyboard=false,fromEl=null,name='当前文件夹'}={}){
+  targetName=name;ctxlabel.textContent=name;
+  returnFocus=fromEl||document.activeElement;
+  files.forEach(f=>f.classList.toggle('sel',!!fromEl&&f===fromEl));
+  isOpen=true;ctx.hidden=false;
+  // 先以隐藏外尺寸量取，再钳制进视口
+  const w=ctx.offsetWidth,h=ctx.offsetHeight,m=8;
+  const left=Math.max(m,Math.min(x,innerWidth-w-m));
+  const top=Math.max(m,Math.min(y,innerHeight-h-m));
+  ctx.style.left=left+'px';ctx.style.top=top+'px';
+  setActive(items()[0],{focus:true});
+  announce('已为「'+name+'」打开右键菜单。');
+  if(morphAnim){morphAnim.cancel();morphAnim=null;}
+  if(!keyboard&&!RM.matches&&ctx.animate){
+    const ox=Math.max(0,Math.min(x-left,w)),oy=Math.max(0,Math.min(y-top,h));
+    morphAnim=ctx.animate([
+      {clipPath:`circle(0% at ${ox}px ${oy}px)`,opacity:.4},
+      {clipPath:`circle(142% at ${ox}px ${oy}px)`,opacity:1}
+    ],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
+}
+function closeMenu(restore=true){
+  if(!isOpen)return;isOpen=false;
+  if(morphAnim){morphAnim.cancel();morphAnim=null;}
+  ctx.hidden=true;active=null;hl.style.opacity='0';
+  if(restore&&returnFocus&&returnFocus.focus)returnFocus.focus({preventScroll:true});
+}
+function activate(item){
+  if(!item)return;
+  if(item.dataset.check!==undefined){
+    const now=item.getAttribute('aria-checked')!=='true';
+    item.setAttribute('aria-checked',String(now));
+    announce('已'+(now?'置顶':'取消置顶')+'「'+targetName+'」，菜单保持打开。');return;
+  }
+  announce('已对「'+targetName+'」执行：'+item.dataset.act+'。');
+  closeMenu(true);
+}
+
+/* 右键唤出 */
+stage.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  const row=e.target.closest('.file');
+  openMenu(e.clientX,e.clientY,{fromEl:row||null,name:row?row.dataset.name:'当前文件夹'});
+});
+/* 长按唤出（触摸） */
+stage.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  pressStart={x:e.clientX,y:e.clientY};
+  const row=e.target.closest('.file');
+  clearTimeout(pressTimer);
+  pressTimer=setTimeout(()=>{openMenu(pressStart.x,pressStart.y,{fromEl:row||null,name:row?row.dataset.name:'当前文件夹'});},600);
+});
+stage.addEventListener('pointermove',e=>{
+  if(pressStart&&Math.hypot(e.clientX-pressStart.x,e.clientY-pressStart.y)>10){clearTimeout(pressTimer);pressStart=null;}
+});
+['pointerup','pointercancel'].forEach(t=>stage.addEventListener(t,()=>{clearTimeout(pressTimer);pressStart=null;}));
+/* 键盘唤出：Shift+F10 / 菜单键 */
+files.forEach(f=>f.addEventListener('keydown',e=>{
+  if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){
+    e.preventDefault();
+    const r=f.getBoundingClientRect();
+    openMenu(r.left+10,r.bottom+2,{keyboard:true,fromEl:f,name:f.dataset.name});
+  }
+}));
+ctx.addEventListener('pointerover',e=>{
+  const row=e.target.closest('.mi');if(row)setActive(row);
+});
+ctx.addEventListener('click',e=>{
+  const row=e.target.closest('.mi');if(row)activate(row);
+});
+ctx.addEventListener('keydown',e=>{
+  const cur=document.activeElement.closest?document.activeElement.closest('.mi'):null;
+  const level=items(),idx=cur?level.indexOf(cur):-1;
+  const go=i=>{const n=level.length;setActive(level[(i%n+n)%n],{focus:true});};
+  switch(e.key){
+    case 'ArrowDown':e.preventDefault();go(idx+1);break;
+    case 'ArrowUp':e.preventDefault();go(idx-1);break;
+    case 'Home':e.preventDefault();go(0);break;
+    case 'End':e.preventDefault();go(level.length-1);break;
+    case 'Escape':e.preventDefault();announce('菜单已关闭。');closeMenu(true);break;
+    case 'Tab':closeMenu(false);break;
+    case 'Enter':case ' ':if(cur){e.preventDefault();activate(cur);}break;
+    default:
+      if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        typeBuf+=e.key.toLowerCase();clearTimeout(typeTimer);typeTimer=setTimeout(()=>typeBuf='',600);
+        for(let k=0;k<level.length;k++){
+          const it=level[(idx+1+k)%level.length];
+          if(it.textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
+        }
+      }
+  }
+});
+document.addEventListener('pointerdown',e=>{if(isOpen&&!ctx.contains(e.target))closeMenu(false);},true);
+document.addEventListener('scroll',()=>closeMenu(false),{capture:true,passive:true});
+addEventListener('resize',()=>closeMenu(false));
+</script>
+</body>
+</html>

@@ -47,7 +47,7 @@ for(let i=0;i<5;i++){
 }
 const WORDS=[[0,'还没评分'],[1,'很差'],[2,'不太行'],[3,'一般'],[3.5,'还不错'],[4,'很好'],[4.5,'非常好'],[5,'完美']];
 function word(v){let w='还没评分';for(const [t,t2] of WORDS)if(v>=t)w=t2;return w;}
-function paint(v,animateFrom){
+function paint(v,animateFrom,commit=true){
   starEls.forEach((s,i)=>{
     const fill=Math.max(0,Math.min(1,v-i));
     s.querySelector('.fillwrap').style.width=(fill*44)+'px';
@@ -56,6 +56,7 @@ function paint(v,animateFrom){
       s.style.animationDelay=(i*45)+'ms';s.classList.add('pop');
     }
   });
+  if(!commit)return; // 悬停预览只改填充与评语，不写无障碍数值（落值才更新 aria）
   starsEl.setAttribute('aria-valuenow',String(v));
   starsEl.setAttribute('aria-valuetext',v?`${v} 分，${word(v)}`:'未评分');
   verdict.innerHTML=v?`${v} 分 <small>${word(v)}</small>`:'还没评分 <small>点星星的左半给半星，右半给整星</small>';
@@ -68,7 +69,7 @@ function fromEvent(e){
   if(idx<0)return 0;if(idx>4)return 5;
   return Math.max(0.5,idx+(frac<=0.5?0.5:1));
 }
-starsEl.addEventListener('pointermove',e=>{preview=fromEvent(e);paint(preview);});
+starsEl.addEventListener('pointermove',e=>{preview=fromEvent(e);paint(preview,undefined,false);});
 starsEl.addEventListener('pointerleave',()=>{preview=null;paint(value);});
 starsEl.addEventListener('click',e=>{
   const old=value;value=fromEvent(e);

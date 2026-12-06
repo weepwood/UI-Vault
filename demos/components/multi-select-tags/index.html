@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>多选标签输入 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--chip:light-dark(#e6efe7,#33413a)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.box{position:relative}
+.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:9px 10px;background:var(--surface);cursor:text;transition:border-color .2s ease}
+.field:focus-within{border-color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:99px;padding:4px 6px 4px 12px;font-size:13.5px;font-weight:600}
+.chip.enter{animation:pop .28s cubic-bezier(.34,1.6,.4,1)}
+.chip.out{animation:shrink .18s ease forwards}
+.chip button{border:0;background:none;color:var(--muted);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
+.chip button:hover{color:var(--ink);background:light-dark(#d3ded4,#46564d)}
+.more{font-size:13px;color:var(--muted);font-weight:600;padding:4px 2px}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes shrink{to{opacity:0;transform:scale(.7)}}
+.field input{flex:1;min-width:130px;border:0;background:none;color:var(--ink);font:inherit;padding:6px 4px;outline:none}
+.list{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 14px 34px rgb(0 0 0/.16);z-index:5;max-height:264px;overflow:auto}
+.list[hidden]{display:none}
+.opt{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
+.opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
+.opt[aria-selected="true"] .tick{visibility:visible}
+.opt.active{background:light-dark(#e9f1ea,#31453a)}
+.opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
+.empty{padding:14px 10px;color:var(--muted);font-size:13.5px;text-align:center}
+.readout{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
+.readout b{color:var(--ink)}
+.status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>多选标签输入</h1><p class="muted">输入过滤候选、回车或点选成标签，标签带弹性入场与收缩离场；最多选 5 个，超出部分在折叠计数里汇总</p></header>
+<section class="panel">
+  <div class="box">
+    <div class="field" id="field">
+      <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="输入关键词过滤技能标签" placeholder="输入关键词，如「设计」…" autocomplete="off">
+    </div>
+    <div class="list" id="list" role="listbox" aria-label="候选标签" aria-multiselectable="true" hidden></div>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <p class="readout" id="readout"></p>
+  <p class="kbd">↑↓ 移动 · Enter 选中/取消 · Backspace（空输入时）删最后一个标签 · Esc 收起</p>
+</section>
+</main>
+<script>
+"use strict";
+const ALL=['交互设计','视觉设计','动效设计','设计系统','用户研究','信息架构','原型制作','可用性测试','前端开发','无障碍','数据可视化','品牌设计'];
+const MAX=5, SHOW=3;
+const field=document.getElementById('field'),input=document.getElementById('input'),
+list=document.getElementById('list'),status=document.getElementById('status'),readout=document.getElementById('readout');
+let selected=['交互设计','动效设计'], activeIdx=-1, open=false;
+let knownChips=new Set();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function announce(msg){status.textContent=msg;}
+function renderField(){
+field.querySelectorAll('.chip,.more').forEach(n=>n.remove());
+const visible=selected.slice(0,SHOW), rest=selected.length-visible.length;
+for(const name of visible){
+const chip=document.createElement('span');chip.className='chip'+(knownChips.has(name)?'':' enter');
+const label=document.createElement('span');label.textContent=name;chip.appendChild(label);
+const btn=document.createElement('button');btn.type='button';btn.textContent='×';
+btn.setAttribute('aria-label',`移除标签 ${name}`);
+btn.addEventListener('click',()=>removeTag(name,chip));
+chip.appendChild(btn);field.insertBefore(chip,input);
+}
+if(rest>0){const m=document.createElement('span');m.className='more';m.textContent=`+${rest} 个`;m.title=selected.slice(SHOW).join('、');field.insertBefore(m,input);}
+knownChips=new Set(selected);
+readout.innerHTML='';const b=document.createElement('b');b.textContent=`已选 ${selected.length} / ${MAX}：`;
+readout.append(b,document.createTextNode(selected.length?selected.join('、'):'（无）'));
+input.placeholder=selected.length>=MAX?'已达上限，先移除一个标签':'输入关键词过滤候选…';
+}
+function removeTag(name,chip){
+const done=()=>{selected=selected.filter(s=>s!==name);renderField();renderList();announce(`已移除 ${name}，还可选 ${MAX-selected.length} 个`);input.focus();};
+if(chip&&!reduced.matches){chip.classList.add('out');chip.addEventListener('animationend',done,{once:true});setTimeout(()=>{if(selected.includes(name))done();},220);}
+else done();
+}
+function candidates(){
+const q=input.value.trim().toLowerCase();
+return ALL.filter(n=>!q||n.toLowerCase().includes(q));
+}
+function renderList(){
+const items=candidates();list.innerHTML='';
+if(!items.length){const d=document.createElement('div');d.className='empty';d.textContent='没有匹配的候选标签';list.appendChild(d);activeIdx=-1;return;}
+items.forEach((name,i)=>{
+const o=document.createElement('button');o.type='button';o.className='opt'+(i===activeIdx?' active':'');
+o.setAttribute('role','option');o.id='opt-'+i;
+o.setAttribute('aria-selected',selected.includes(name)?'true':'false');
+const q=input.value.trim();
+if(q){const idx=name.toLowerCase().indexOf(q.toLowerCase());
+const a=document.createElement('span');a.textContent=name.slice(0,idx);
+const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
+const c=document.createElement('span');c.textContent=name.slice(idx+q.length);
+o.append(a,mk,c);}
+else o.textContent=name;
+const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';o.appendChild(tick);
+o.addEventListener('click',()=>toggle(name));
+o.addEventListener('mousemove',()=>{if(activeIdx!==i){activeIdx=i;paintActive();}});
+list.appendChild(o);
+});
+input.setAttribute('aria-activedescendant',activeIdx>=0?'opt-'+activeIdx:'');
+}
+function paintActive(){
+[...list.querySelectorAll('.opt')].forEach((o,i)=>o.classList.toggle('active',i===activeIdx));
+input.setAttribute('aria-activedescendant',activeIdx>=0?'opt-'+activeIdx:'');
+}
+function setOpen(v){open=v;list.hidden=!v;input.setAttribute('aria-expanded',String(v));if(v)renderList();}
+function toggle(name){
+if(selected.includes(name)){selected=selected.filter(s=>s!==name);announce(`已取消 ${name}`);}
+else if(selected.length>=MAX){announce(`最多选 ${MAX} 个，先移除一个再选`);renderList();return;}
+else{selected.push(name);announce(`已选 ${name}，共 ${selected.length} 个`);}
+input.value='';activeIdx=-1;renderField();renderList();
+}
+input.addEventListener('focus',()=>setOpen(true));
+input.addEventListener('input',()=>{activeIdx=candidates().length?0:-1;setOpen(true);renderList();});
+input.addEventListener('keydown',e=>{
+const items=candidates();
+if(e.key==='ArrowDown'){e.preventDefault();if(!open)setOpen(true);activeIdx=Math.min(items.length-1,activeIdx+1);paintActive();}
+else if(e.key==='ArrowUp'){e.preventDefault();activeIdx=Math.max(0,activeIdx-1);paintActive();}
+else if(e.key==='Enter'){e.preventDefault();if(activeIdx>=0&&items[activeIdx])toggle(items[activeIdx]);}
+else if(e.key==='Escape'){setOpen(false);}
+else if(e.key==='Backspace'&&!input.value&&selected.length){removeTag(selected[selected.length-1],field.querySelector('.chip:last-of-type'));}
+});
+field.addEventListener('click',e=>{if(e.target===field)input.focus();});
+document.addEventListener('click',e=>{if(!e.target.closest('.box'))setOpen(false);});
+renderField();
+</script>
+</body></html>

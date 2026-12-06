@@ -1,4 +1,4 @@
-import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {applyPreviewLayout,calculatePreviewLayout,normalizeCustomWidth,PREVIEW_WIDTHS,MIN_CUSTOM_WIDTH,MAX_CUSTOM_WIDTH} from '../../assets/core/preview.js';
 import {resolveAsset} from '../../assets/core/render.js';
 import {getPreviewPolicy} from '../../assets/core/preview-policy.js';
@@ -35,16 +35,21 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
   const external=assetSource==='external';
   const blocked=hasRecentEmbedBlock(asset,externalEvidence);
   const src=!asset||blocked?null:asset.source==='local'?previewUrl(asset):asset.siteUrl||null;
-  // 同一资产的多版本共享一个 iframe：初始 src 保持固定，后续版本使用子框架
-  // location.replace，避免 iframe 自身向顶层联合历史记录追加条目。
-  // 故意只跟随资产身份冻结入口地址：src 变化必须走上面的替换式导航，不能重建 iframe 节点。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const iframeEntrySrc=useMemo(()=>src,[asset?.id,asset?.source]);
+  // iframe 的 src 属性只承担首次挂载：入口地址在组件生命周期内冻结为首个本地预览地址。
+  // 此后一切子框架导航（切换资产、切换版本）都走 contentWindow.location.replace——
+  // 若让 React 改写 src 属性，子框架导航会向顶层联合历史追加条目，浏览器后退将先退
+  // 子框架：外壳资产已回退、预览却停在原地（或反之），需要按两次后退才恢复一致。
+  // 第十二轮动线实测确认该错位真实存在，故把既有的「同资产版本切换用 replace」推广到全部切换。
+  const [frameEntry,setFrameEntry]=useState({src:undefined});
+  if(frameEntry.src===undefined||(frameEntry.src===null&&src))setFrameEntry({src});
+  const iframeEntrySrc=frameEntry.src;
   const lastFrameNavigation=useRef({assetId:null,src:null});
   useLayoutEffect(()=>{
     if(!assetId||assetSource!=='local'||!frame.current)return;
     const previous=lastFrameNavigation.current;
-    if(previous.assetId===assetId&&previous.src!==src){
+    // 触发替换的两种情形：目标地址变了（切换资产/版本），或 iframe 刚经历重挂载
+    //（如从外部预览切回）而其 src 属性只能载入冻结的入口地址、与当前目标不一致。
+    if(previous.src!==null&&src&&(previous.src!==src||iframeEntrySrc!==src)){
       try{
         // sandbox iframe 使用 opaque origin；跨域仅允许导航，不读取子文档。
         frame.current.contentWindow.location.replace(src);
@@ -54,7 +59,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
       }
     }
     lastFrameNavigation.current={assetId,src};
-  },[assetId,assetSource,src]);
+  },[assetId,assetSource,src,iframeEntrySrc]);
   // 记录“已加载完成的页面”，与当前页面比较即可得出是否在加载，切换项目时无需额外重置。
   // 只比较 # 之前的部分：仅改动 hash 时 iframe 不会重新加载，也不会触发 load 事件。
   const page=src?src.split('#')[0]:null;

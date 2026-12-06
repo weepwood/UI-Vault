@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>可搜索下拉选择 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.box{position:relative}
+.field{display:flex;align-items:center;border:1px solid var(--rule);border-radius:12px;background:var(--surface);transition:border-color .2s ease}
+.field:focus-within{border-color:var(--accent)}
+.field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;padding:12px 14px;outline:none}
+.chev{flex:none;border:0;background:none;color:var(--muted);font-size:17px;padding:10px 14px;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.4,.4,1)}
+.field.open .chev{transform:rotate(180deg)}
+.list{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 14px 34px rgb(0 0 0/.16);z-index:5;max-height:280px;overflow:auto;transform-origin:top;animation:drop .18s ease}
+.list[hidden]{display:none}
+@keyframes drop{from{opacity:0;transform:scaleY(.92) translateY(-4px)}to{opacity:1;transform:none}}
+.opt{display:flex;width:100%;align-items:baseline;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
+.opt .code{font:600 11px/1 ui-monospace,monospace;color:var(--muted);letter-spacing:.04em}
+.opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
+.opt[aria-selected="true"] .tick{visibility:visible}
+.opt.active{background:light-dark(#e9f1ea,#31453a)}
+.opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
+.empty{padding:16px 10px;color:var(--muted);font-size:13.5px;text-align:center}
+.empty button{margin-top:8px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
+.readout{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
+.readout b{color:var(--ink);font-variant-numeric:tabular-nums}
+.status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>可搜索下拉选择</h1><p class="muted">单选选择器：输入即过滤候选、匹配文字高亮，键盘全程可达；和「展开搜索框」的分工是：那边是纯搜索入口，这边是从固定清单里选定一个值</p></header>
+<section class="panel">
+  <div class="box">
+    <div class="field" id="field">
+      <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="选择城市，可输入关键词过滤" placeholder="选择城市，输入如「南」过滤…" autocomplete="off">
+      <button class="chev" id="chev" type="button" tabindex="-1" aria-hidden="true">⌄</button>
+    </div>
+    <div class="list" id="list" role="listbox" aria-label="城市候选" hidden></div>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <p class="readout" id="readout">当前选择：<b>未选择</b></p>
+  <p class="kbd">↑↓ 移动 · Enter 选定 · Esc 收起（再按一次清空输入）· Home / End 跳到首尾</p>
+</section>
+</main>
+<script>
+"use strict";
+const CITIES=[['上海','SHA'],['北京','PEK'],['广州','CAN'],['深圳','SZX'],['成都','CTU'],['杭州','HGH'],['南京','NKG'],['武汉','WUH'],['西安','XIY'],['重庆','CKG'],['长沙','CSX'],['青岛','TAO']];
+const field=document.getElementById('field'),input=document.getElementById('input'),
+list=document.getElementById('list'),status=document.getElementById('status'),readout=document.getElementById('readout');
+let value=null, activeIdx=-1, open=false;
+function filtered(){
+const q=input.value.trim().toLowerCase();
+if(value&&input.value===value[0])return CITIES;
+return CITIES.filter(([n,c])=>!q||n.toLowerCase().includes(q)||c.toLowerCase().includes(q));
+}
+function renderList(){
+const items=filtered();list.innerHTML='';
+if(!items.length){
+const d=document.createElement('div');d.className='empty';
+d.append(document.createTextNode('没有匹配的城市，换个关键词试试'));
+const clr=document.createElement('button');clr.type='button';clr.textContent='清空输入';
+clr.addEventListener('click',()=>{input.value='';activeIdx=-1;renderList();input.focus();});
+d.append(document.createElement('br'),clr);list.appendChild(d);activeIdx=-1;syncActive();return;
+}
+items.forEach(([name,code],i)=>{
+const o=document.createElement('button');o.type='button';o.className='opt'+(i===activeIdx?' active':'');
+o.setAttribute('role','option');o.id='opt-'+i;
+o.setAttribute('aria-selected',value&&value[0]===name?'true':'false');
+const q=input.value.trim();
+if(q&&!(value&&input.value===value[0])){
+const idx=name.toLowerCase().indexOf(q.toLowerCase());
+if(idx>=0){const a=document.createElement('span');a.textContent=name.slice(0,idx);
+const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
+const c=document.createElement('span');c.textContent=name.slice(idx+q.length);o.append(a,mk,c);}
+else o.textContent=name;
+}else o.textContent=name;
+const cd=document.createElement('span');cd.className='code';cd.textContent=code;o.appendChild(cd);
+const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';o.appendChild(tick);
+o.addEventListener('click',()=>choose([name,code]));
+o.addEventListener('mousemove',()=>{if(activeIdx!==i){activeIdx=i;paint();}});
+list.appendChild(o);
+});
+syncActive();
+}
+function syncActive(){input.setAttribute('aria-activedescendant',activeIdx>=0?'opt-'+activeIdx:'');}
+function paint(){[...list.querySelectorAll('.opt')].forEach((o,i)=>o.classList.toggle('active',i===activeIdx));syncActive();}
+function setOpen(v){open=v;list.hidden=!v;field.classList.toggle('open',v);input.setAttribute('aria-expanded',String(v));if(v)renderList();}
+function choose(city){
+value=city;input.value=city[0];setOpen(false);
+readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent=`${city[0]}（${city[1]}）`;readout.appendChild(b);
+status.textContent=`已选择 ${city[0]}`;
+input.focus();
+}
+input.addEventListener('focus',()=>setOpen(true));
+input.addEventListener('input',()=>{const items=filtered();activeIdx=items.length?0:-1;setOpen(true);renderList();});
+input.addEventListener('keydown',e=>{
+const items=filtered();
+if(e.key==='ArrowDown'){e.preventDefault();if(!open)setOpen(true);activeIdx=Math.min(items.length-1,activeIdx+1);paint();}
+else if(e.key==='ArrowUp'){e.preventDefault();activeIdx=Math.max(0,activeIdx-1);paint();}
+else if(e.key==='Home'&&open){e.preventDefault();activeIdx=items.length?0:-1;paint();}
+else if(e.key==='End'&&open){e.preventDefault();activeIdx=items.length-1;paint();}
+else if(e.key==='Enter'){e.preventDefault();if(open&&activeIdx>=0&&items[activeIdx])choose(items[activeIdx]);}
+else if(e.key==='Escape'){if(open)setOpen(false);else{input.value='';value=null;readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);}}
+});
+document.getElementById('chev').addEventListener('click',()=>{const was=open;input.focus();setOpen(!was);});
+document.addEventListener('click',e=>{if(!e.target.closest('.box'))setOpen(false);});
+</script>
+</body></html>

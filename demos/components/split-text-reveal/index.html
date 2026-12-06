@@ -18,6 +18,8 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 .sub{margin-top:18px;color:var(--muted);max-width:34em}
 .sub .w{display:inline-block;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
 .reveal-wrap.play .sub .w{opacity:1;transform:none}
+/* 重播复位：禁用过渡地瞬时回到起点，再恢复过渡重新播放（避免移除/恢复播放类在同一帧被合并、过渡不触发） */
+.reveal-wrap.reset .ch,.reveal-wrap.reset .w{transition:none!important}
 @media (prefers-reduced-motion: reduce){.reveal .ch,.sub .w{transform:none!important;opacity:1!important;transition:none!important}}
 </style></head>
 <body><main>
@@ -52,9 +54,11 @@ for(const part of '先看懂交互，再原创实现；把源码和复刻提示�
 }
 sub.setAttribute('aria-label','先看懂交互，再原创实现；把源码和复刻提示词一起保存，下次在任何项目里都能快速复用。');
 function play(){
+  wrap.classList.add('reset');
   wrap.classList.remove('play');reveal.classList.remove('play');
   void wrap.offsetWidth;
-  requestAnimationFrame(()=>{wrap.classList.add('play');reveal.classList.add('play');});
+  wrap.classList.remove('reset');
+  wrap.classList.add('play');reveal.classList.add('play');
 }
 if(reduce.matches){wrap.classList.add('play');reveal.classList.add('play');}
 else setTimeout(play,150);

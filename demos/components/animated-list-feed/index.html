@@ -42,7 +42,7 @@ const fresh=[
   ['唐','唐梨','把项目里程碑推进到「验收」阶段。']
 ];
 let fi=0;
-function item([ini,name,text,time],animate){
+function item([ini,name,text,time]){
   const li=document.createElement('li');li.className='item';
   const av=document.createElement('span');av.className='av';av.textContent=ini;av.setAttribute('aria-hidden','true');
   const body=document.createElement('div');const b=document.createElement('b');b.textContent=name;
@@ -50,13 +50,12 @@ function item([ini,name,text,time],animate){
   const t=document.createElement('time');t.textContent=time;
   li.append(av,body,t);
   requestAnimationFrame(()=>requestAnimationFrame(()=>li.classList.add('in')));
-  if(!animate)li.classList.add('in');
   return li;
 }
-seed.forEach((s,i)=>{const li=item(s,false);li.style.transitionDelay=(i*90)+'ms';feed.append(li);requestAnimationFrame(()=>li.classList.add('in'));});
+seed.forEach((s,i)=>{const li=item(s);li.style.transitionDelay=(i*90)+'ms';feed.append(li);});
 document.getElementById('push').addEventListener('click',()=>{
   const f=fresh[fi%fresh.length];fi++;
-  feed.prepend(item([...f,'刚刚'],true));
+  feed.prepend(item([...f,'刚刚']));
   live.textContent='新动态：'+f[1]+'，'+f[2];
   while(feed.children.length>6)feed.lastElementChild.remove();
 });

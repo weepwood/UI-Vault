@@ -10,10 +10,12 @@ X（Twitter）账号的代表项目以其本人发布/维护的开源项目为�
 - **有条件**：满足附加条件才能用，逐条看说明；本仓只借鉴形态、原创实现。
 - **只参考不复制**：灵感站、逐作者授权与付费层，只能看形态与思路，禁止复制代码与素材。
 
-其中 15 个来源已登记为 catalog 参考资产（在工作台搜名称即可）：
+其中 18 个来源已登记为 catalog 参考资产（在工作台搜名称即可）：
 `uiverse`、`magic-ui`、`react-bits`、`inspira-ui`、`shadcn-ui`、`daisyui`、
 `aceternity-ui`、`motion-primitives`、`cult-ui`、`animata`、`hyperui`、
-`codrops`、`mobbin`、`component-gallery`、`60fps-design`。
+`codrops`、`mobbin`、`component-gallery`、`60fps-design`、`calendarcn`、
+`full-calendar-shadcn`、`beui`（第二十七轮补登记：此前各批组件以 sourceUrl 逐件引用 beUI，
+本体未建参考登记，本轮补齐）。
 
 ## 一、可直接复制（MIT / Apache-2.0）
 
@@ -27,7 +29,7 @@ X（Twitter）账号的代表项目以其本人发布/维护的开源项目为�
 | Inspira UI | https://inspira-ui.com | Vue 版 Aceternity/Magic 移植，MIT（已登记） |
 | shadcn/ui | https://ui.shadcn.com | 复制模式源头与注册表标准（已登记） |
 | daisyUI | https://daisyui.com | 语义类名 + 主题体系，零 JS（已登记） |
-| beUI | https://beui.dev | MIT 动效件，前两批动效组件的形态参考（已收录） |
+| beUI | https://beui.dev | MIT 动效件，多批动效组件的形态参考（已登记，仓库 starc007/ui-components） |
 | Animista / Animate.css | https://animista.net ／ https://animate.style | 纯 CSS 关键帧预设，原生项目直接用 |
 | Preline UI | https://preline.co | 300+ 件 + 原生 JS 交互插件，全免费层厚道 |
 | Flowbite（核心） | https://flowbite.com | 原生 JS 交互件最全（日期选择器等），Pro 另付费 |
@@ -54,6 +56,8 @@ GitHub 仓库（星数为 2026 年快照量级）：
 | unovue/inspira-ui | https://github.com/unovue/inspira-ui | ~5 千星，Vue 动效移植（MIT） |
 | emilkowalski/sonner · /vaul | https://github.com/emilkowalski/sonner | Toast / Drawer 的「手感」参考实现（MIT） |
 | pacocoursey/cmdk | https://github.com/pacocoursey/cmdk | ⌘K 命令面板标准实现（MIT） |
+| vmnog/calendarcn | https://github.com/vmnog/calendarcn | Notion 风格周视图日历，shadcn/ui 生态（MIT，已登记） |
+| yassir-jeraidi/full-calendar | https://github.com/yassir-jeraidi/full-calendar | shadcn/ui 五视图日程组件，拖拽排程（MIT，已登记） |
 
 ## 二、有条件（附加条款，逐条看清）
 

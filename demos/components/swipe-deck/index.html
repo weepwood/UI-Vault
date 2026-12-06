@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>卡片滑动牌堆 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2f4f1,#16181a);--surface:light-dark(#ffffff,#232629);--ink:light-dark(#23282a,#eef1ee);--muted:light-dark(#67706b,#9aa39c);--rule:light-dark(#dde2dc,#3d423f);--accent:light-dark(#1f7a55,#4cc38a);--danger:light-dark(#c0453e,#e06c60);--card:light-dark(#fdfdfb,#2b2f2c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+/* 牌堆：卡片绝对定位叠放，只有顶卡可拖；底层卡按深度缩放下移 */
+.deck{position:relative;height:330px;max-width:400px;margin:6px auto 0;outline-offset:6px}
+.scard{position:absolute;inset:0;background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 16px 30px -18px rgb(30 40 35/.35);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s;will-change:transform}
+.scard .art{height:150px;flex:0 0 auto}
+.scard .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.scard h2{font-size:19px;margin:0;letter-spacing:-.01em}
+.scard p{margin:0;font-size:13.5px;color:var(--muted)}
+.scard .kind{margin-top:auto;font:600 11.5px/1.5 ui-monospace,monospace;letter-spacing:.05em;color:var(--accent)}
+.scard.top{cursor:grab;touch-action:none}
+.scard.top:active{cursor:grabbing}
+.scard.dragging{transition:none}
+.scard.gone{pointer-events:none}
+.stamp{position:absolute;top:14px;padding:3px 10px;border:2px solid currentColor;border-radius:8px;font-weight:750;font-size:14px;letter-spacing:.12em;opacity:0;pointer-events:none;background:rgb(255 255 255/.14)}
+.stamp.keep{right:14px;color:var(--accent);transform:rotate(8deg)}
+.stamp.skip{left:14px;color:var(--danger);transform:rotate(-8deg)}
+.deck-empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px}
+.deck-empty.show{display:grid}
+.deck-empty h2{margin:0 0 6px;font-size:19px}
+.deck-empty p{margin:0;color:var(--muted);font-size:13.5px}
+.controls{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:22px}
+.cbtn{width:52px;height:52px;border-radius:50%;border:1px solid var(--rule);background:var(--card);font-size:21px;line-height:1;cursor:pointer;color:var(--ink);display:grid;place-items:center;transition:transform .18s,border-color .18s}
+.cbtn:hover{transform:translateY(-2px)}
+.cbtn.skip{color:var(--danger)}
+.cbtn.keep{color:var(--accent);width:60px;height:60px;font-size:25px}
+.cbtn.undo{font-size:18px}
+.cbtn:disabled{opacity:.38;cursor:not-allowed;transform:none}
+.status{text-align:center;color:var(--muted);font-size:13px;margin:16px 0 0;min-height:20px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:10px}
+@media (max-width:560px){.deck{height:310px}.scard .art{height:132px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>卡片滑动牌堆</h1><p class="muted">一叠灵感卡片：顶卡可以拖着甩出去，右甩收藏、左甩跳过，底层卡会跟着放大顶上来；不想拖时用下方按钮或方向键也一样</p></header>
+<section class="panel">
+  <div class="deck" id="deck" tabindex="0" role="group" aria-label="卡片牌堆：左右方向键收藏或跳过顶卡，也可以拖拽顶卡">
+    <div class="deck-empty" id="empty">
+      <div><h2>这叠卡片翻完了</h2><p id="emptyText">收藏 0 张 · 跳过 0 张</p>
+      <p style="margin-top:14px"><button type="button" class="cbtn undo" id="restart" style="display:inline-grid;width:auto;height:auto;padding:9px 18px;border-radius:999px;font-size:14px">↺ 重新开始</button></p></div>
+    </div>
+  </div>
+  <div class="controls">
+    <button type="button" class="cbtn skip" id="btnSkip" aria-label="跳过顶卡">✕</button>
+    <button type="button" class="cbtn undo" id="btnUndo" aria-label="撤销上一张">↩</button>
+    <button type="button" class="cbtn keep" id="btnKeep" aria-label="收藏顶卡">♥</button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <p class="kbd">拖拽顶卡左右甩出 · ← 跳过 / → 收藏 · 按钮同样可用</p>
+</section>
+<script>
+"use strict";
+const CARDS=[
+ {title:"苔原绿玻璃",kind:"材质灵感",desc:"半透明的苔藓绿玻璃，边缘带一点粗粝的磨砂感，适合用在自然系产品的卡片底衬与弹窗毛玻璃层。",art:"linear-gradient(135deg,#7fae7a,#3d6b4f 55%,#274435)"},
+ {title:"深夜电台界面",kind:"布局灵感",desc:"深色底上只有一条发光的频率刻度，播放键悬在正中；其余信息全部退到第二层，安静得像凌晨一点的播音室。",art:"linear-gradient(160deg,#1d2438,#0f1420 60%,#05070c)"},
+ {title:"纸片阴影层级",kind:"阴影灵感",desc:"不用模糊大阴影，改用三层错开的硬边投影模拟纸片叠放：每层偏移 2px，层级关系一眼可辨，印刷感很强。",art:"linear-gradient(135deg,#f3e9d2,#e3d3ac 60%,#cbb37e)"},
+ {title:"手写批注排版",kind:"字体灵感",desc:"正文保持规整的无衬线体，批注用手写风字体斜挂在段落右侧并带一条细引线，像编辑在稿纸上留的铅笔字。",art:"linear-gradient(150deg,#eef0f4,#d8dee9 55%,#b9c4d8)"},
+ {title:"黄昏渐变网格",kind:"配色灵感",desc:"把日落拆成 5×5 的色格：从左上蜜桃橙一路沉到右下深靛蓝，任何一格单独拿出来都能当一组完整的界面配色。",art:"linear-gradient(135deg,#ffb36b,#e56b6f 45%,#5b4a8a 80%,#2c2a55)"}
+];
+const deck=document.getElementById("deck"),empty=document.getElementById("empty"),emptyText=document.getElementById("emptyText"),
+ status=document.getElementById("status"),btnSkip=document.getElementById("btnSkip"),btnKeep=document.getElementById("btnKeep"),
+ btnUndo=document.getElementById("btnUndo"),restart=document.getElementById("restart");
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let order=CARDS.map((_,i)=>i);   // 还在牌堆里的卡片下标，[0] 为顶卡
+let history=[];                  // {idx, verdict:'keep'|'skip'}
+const els=new Map();
+function build(){
+  CARDS.forEach((c,i)=>{
+    const el=document.createElement("article");el.className="scard";el.dataset.idx=i;
+    const art=document.createElement("div");art.className="art";art.style.background=c.art;art.setAttribute("aria-hidden","true");
+    const body=document.createElement("div");body.className="body";
+    const h=document.createElement("h2");h.textContent=c.title;
+    const p=document.createElement("p");p.textContent=c.desc;
+    const k=document.createElement("span");k.className="kind";k.textContent=c.kind;
+    body.append(h,p,k);
+    const keep=document.createElement("span");keep.className="stamp keep";keep.textContent="收藏";
+    const skip=document.createElement("span");skip.className="stamp skip";skip.textContent="跳过";
+    el.append(art,body,keep,skip);deck.insertBefore(el,empty);els.set(i,el);
+  });
+}
+function layout(){
+  order.forEach((idx,depth)=>{
+    const el=els.get(idx);el.style.display="";el.classList.remove("gone");
+    el.classList.toggle("top",depth===0);
+    el.style.zIndex=String(100-depth);
+    if(!el.classList.contains("dragging")&&!el.dataset.flying){
+      el.style.transform=depth===0?"":`translateY(${depth*12}px) scale(${1-depth*.045})`;
+      el.style.opacity=depth>2?"0":"1";
+    }
+    el.setAttribute("aria-hidden",depth===0?"false":"true");
+  });
+  const done=order.length===0;
+  empty.classList.toggle("show",done);
+  const keeps=history.filter(h=>h.verdict==="keep").length,skips=history.length-keeps;
+  emptyText.textContent=`收藏 ${keeps} 张 · 跳过 ${skips} 张`;
+  btnSkip.disabled=btnKeep.disabled=done;btnUndo.disabled=history.length===0;
+  status.textContent=done?"全部翻完，可以撤销最后一张或重新开始":`第 ${history.length+1} 张 / 共 ${CARDS.length} 张：${CARDS[order[0]].title}`;
+}
+function decide(verdict){
+  if(!order.length)return;
+  const idx=order[0],el=els.get(idx),dir=verdict==="keep"?1:-1;
+  history.push({idx,verdict});order.shift();
+  el.classList.remove("top");
+  if(reduced){el.style.display="none";layout();announce(idx,verdict);return;}
+  el.dataset.flying="1";
+  el.style.transform=`translateX(${dir*130}%) rotate(${dir*16}deg)`;el.style.opacity="0";
+  layout(); // 底层卡先顶上来
+  setTimeout(()=>{delete el.dataset.flying;
+    if(order.includes(idx)){const st=status.textContent;layout();status.textContent=st;return;} // 飞出途中被撤销/重开：卡已回堆，不再隐藏也不播报，仅刷新分层并保留当时的状态文案
+    el.style.display="none";announce(idx,verdict);},300);
+}
+function announce(idx,verdict){
+  const c=CARDS[idx];
+  status.textContent=`${verdict==="keep"?"已收藏":"已跳过"}《${c.title}》`+(order.length?`，下一张：${CARDS[order[0]].title}`:"，这叠卡片翻完了");
+}
+function undo(){
+  const last=history.pop();if(!last)return;
+  order.unshift(last.idx);
+  const el=els.get(last.idx);el.style.display="";el.style.transform="";el.style.opacity="1";
+  layout();status.textContent=`已撤销，回到《${CARDS[last.idx].title}》`;
+}
+/* 顶卡拖拽：pointer 事件统一鼠标/触摸，位移过阈值甩出、否则弹回 */
+let drag=null;
+deck.addEventListener("pointerdown",e=>{
+  const top=order.length?els.get(order[0]):null;
+  if(!top||!e.target.closest(".scard")||e.target.closest(".scard")!==top)return;
+  drag={x0:e.clientX,y0:e.clientY,el:top};
+  top.classList.add("dragging");top.setPointerCapture(e.pointerId);
+});
+deck.addEventListener("pointermove",e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x0,dy=(e.clientY-drag.y0)*.35;
+  drag.el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/16}deg)`;
+  drag.el.querySelector(".stamp.keep").style.opacity=String(Math.min(1,Math.max(0,(dx-36)/70)));
+  drag.el.querySelector(".stamp.skip").style.opacity=String(Math.min(1,Math.max(0,(-dx-36)/70)));
+});
+function endDrag(e){
+  if(!drag)return;
+  const dx=e.clientX-drag.x0,el=drag.el;drag=null;
+  el.classList.remove("dragging");
+  el.querySelector(".stamp.keep").style.opacity="0";el.querySelector(".stamp.skip").style.opacity="0";
+  if(Math.abs(dx)>88){decide(dx>0?"keep":"skip");}
+  else{el.style.transform="";layout();}
+}
+deck.addEventListener("pointerup",endDrag);
+deck.addEventListener("pointercancel",endDrag);
+btnSkip.addEventListener("click",()=>decide("skip"));
+btnKeep.addEventListener("click",()=>decide("keep"));
+btnUndo.addEventListener("click",undo);
+restart.addEventListener("click",()=>{order=CARDS.map((_,i)=>i);history=[];els.forEach(el=>{el.style.display="";el.style.transform="";el.style.opacity="1"});layout();});
+deck.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"){e.preventDefault();decide("keep");}
+  else if(e.key==="ArrowLeft"){e.preventDefault();decide("skip");}
+});
+build();layout();
+</script>
+</main></body></html>

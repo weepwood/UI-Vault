@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>更新日志页 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;
+--canvas:light-dark(#f3f5f4,#121614);--surface:light-dark(#ffffff,#1d2421);--surface2:light-dark(#e9edea,#262e2a);
+--ink:light-dark(#22302a,#e9f1ec);--muted:light-dark(#5f6f66,#a3b3a9);--line:light-dark(#d9e0db,#39443e);
+--acc:light-dark(#1d6f4e,#7fd6ac);--acc-soft:light-dark(#e2f2e9,#22392e);
+--feat:light-dark(#1d6f4e,#7fd6ac);--feat-bg:light-dark(#e2f2e9,#22392e);
+--imp:light-dark(#205c9e,#93c2f2);--imp-bg:light-dark(#e4eefa,#243447);
+--fix:light-dark(#8a6414,#e8c96a);--fix-bg:light-dark(#f8efcd,#3d3419);
+--brk:light-dark(#b3372f,#ff9d94);--brk-bg:light-dark(#fbe7e4,#402723);
+font:15px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--canvas);color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+header.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:13px;padding:14px clamp(16px,4vw,36px);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .mark{width:34px;height:34px;border-radius:10px;background:var(--acc);color:light-dark(#fff,#0e241a);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
+header.top h1{font-size:18px;margin:0;letter-spacing:-.01em}
+header.top h1 small{display:block;font:600 10.5px/1.4 ui-monospace,monospace;letter-spacing:.1em;color:var(--muted)}
+header.top .latest{margin-left:auto;font:700 12.5px/1 ui-monospace,monospace;background:var(--acc-soft);color:var(--acc);padding:7px 12px;border-radius:99px;white-space:nowrap}
+.bar{max-width:1080px;margin:0 auto;padding:22px clamp(16px,4vw,36px) 4px}
+.bar h2{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.bar p.lede{margin:0 0 18px;color:var(--muted);font-size:14px;max-width:56em}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters .flabel{font-size:12.5px;font-weight:700;color:var(--muted);margin-right:2px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 13px/1 inherit;padding:8px 14px;border-radius:99px;cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+.chip:hover{border-color:var(--acc);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0e241a)}
+.fstatus{margin:12px 0 0;font-size:13px;color:var(--muted);min-height:1.6em}
+.fstatus b{color:var(--ink);font-variant-numeric:tabular-nums}
+.layout{max-width:1080px;margin:0 auto;padding:10px clamp(16px,4vw,36px) 56px;display:grid;grid-template-columns:172px minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:start}
+nav.rail{position:sticky;top:86px;display:grid;gap:2px}
+nav.rail .rlabel{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+nav.rail a{display:flex;align-items:baseline;gap:8px;padding:7px 10px;border-radius:9px;color:var(--muted);text-decoration:none;font:600 13.5px/1.35 ui-monospace,monospace;transition:background-color .2s ease,color .2s ease}
+nav.rail a small{font:500 11.5px/1.35 system-ui,sans-serif;letter-spacing:0}
+nav.rail a:hover{background:var(--surface2);color:var(--ink)}
+nav.rail a[aria-current="true"]{background:var(--acc-soft);color:var(--acc)}
+main{display:grid;gap:20px;min-width:0}
+section.ver{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px clamp(18px,3vw,30px) 20px;scroll-margin-top:84px;box-shadow:0 1px 2px light-dark(#22302a0d,#00000040)}
+section.ver.reveal{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s cubic-bezier(.3,1,.3,1)}
+section.ver.reveal.in{opacity:1;transform:none}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:6px}
+.vhead .v{font:800 24px/1.1 ui-monospace,monospace;letter-spacing:-.03em}
+.vhead time{color:var(--muted);font-size:13px}
+.tag{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;letter-spacing:.02em}
+.tag.latest{background:var(--acc);color:light-dark(#fff,#0e241a)}
+.tag.major{background:var(--brk-bg);color:var(--brk)}
+.vhead .cnt{margin-left:auto;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.vnote{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.callout{display:flex;gap:10px;background:var(--brk-bg);border:1px solid var(--brk);border-radius:12px;padding:12px 14px;font-size:13.5px;margin:0 0 16px;color:var(--ink)}
+.callout b{color:var(--brk);flex:none}
+ul.items{list-style:none;margin:0;padding:0;display:grid}
+ul.items li{display:flex;gap:11px;padding:9px 0;border-top:1px dashed var(--line);align-items:baseline}
+ul.items li:first-child{border-top:0}
+.cat{flex:none;font-size:11.5px;font-weight:700;padding:2.5px 9px;border-radius:99px;translate:0 -1px;white-space:nowrap}
+.cat.feat{background:var(--feat-bg);color:var(--feat)}
+.cat.imp{background:var(--imp-bg);color:var(--imp)}
+.cat.fix{background:var(--fix-bg);color:var(--fix)}
+.cat.brk{background:var(--brk-bg);color:var(--brk)}
+ul.items .tx{font-size:14.5px}
+ul.items .tx small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.empty-note{display:none;color:var(--muted);font-size:13.5px;border-top:1px dashed var(--line);padding:12px 0 4px;margin:0}
+section.ver.filtered-out .empty-note{display:block}
+footer{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,36px) 44px;color:var(--muted);font-size:12.5px}
+@media (max-width:900px){
+ .layout{grid-template-columns:1fr}
+ nav.rail{position:static;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+ nav.rail .rlabel{width:100%;margin-bottom:2px}
+ nav.rail a{border:1px solid var(--line);background:var(--surface)}
+}
+@media (prefers-reduced-motion: reduce){
+ html{scroll-behavior:auto}
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ section.ver.reveal{opacity:1;transform:none}
+}
+</style></head>
+<body>
+<header class="top">
+  <span class="mark" aria-hidden="true">栖</span>
+  <h1>栖迟笔记<small>CHANGELOG · 更新日志</small></h1>
+  <span class="latest">最新 v3.2.0</span>
+</header>
+
+<div class="bar">
+  <h2>更新日志</h2>
+  <p class="lede">栖迟笔记每个版本的变更都记录在这里：新功能、改进、修复与破坏性变更分开标注。按类别筛选可以只看你关心的那一类；破坏性变更会额外给出升级注意。</p>
+  <div class="filters" role="group" aria-label="按变更类别筛选">
+    <span class="flabel" aria-hidden="true">类别</span>
+    <button type="button" class="chip" data-filter="all" aria-pressed="true">全部</button>
+    <button type="button" class="chip" data-filter="feat" aria-pressed="false">新功能</button>
+    <button type="button" class="chip" data-filter="imp" aria-pressed="false">改进</button>
+    <button type="button" class="chip" data-filter="fix" aria-pressed="false">修复</button>
+    <button type="button" class="chip" data-filter="brk" aria-pressed="false">破坏性变更</button>
+  </div>
+  <p class="fstatus" role="status" id="fstatus"></p>
+</div>
+
+<div class="layout">
+  <nav class="rail" aria-label="版本目录">
+    <p class="rlabel">版本目录</p>
+    <a href="#v3-2-0" data-rail="v3-2-0">v3.2.0<small>11-28</small></a>
+    <a href="#v3-1-0" data-rail="v3-1-0">v3.1.0<small>10-19</small></a>
+    <a href="#v3-0-0" data-rail="v3-0-0">v3.0.0<small>09-02</small></a>
+    <a href="#v2-6-1" data-rail="v2-6-1">v2.6.1<small>08-14</small></a>
+    <a href="#v2-6-0" data-rail="v2-6-0">v2.6.0<small>07-30</small></a>
+  </nav>
+
+  <main id="main">
+    <section class="ver reveal" id="v3-2-0" aria-labelledby="h3-2-0">
+      <div class="vhead"><span class="v" id="h3-2-0">v3.2.0</span><time datetime="2026-11-28">2026 年 11 月 28 日</time><span class="tag latest">最新版本</span><span class="cnt"></span></div>
+      <p class="vnote">本版主打双向链接与导出：写长文时回链关系一眼可见，导出的 PDF 也带大纲书签。</p>
+      <ul class="items">
+        <li data-cat="feat"><span class="cat feat">新功能</span><span class="tx">反链面板：文末自动汇总引用了本文的笔记<small>在文档信息面板里可开关，支持按引用次数排序。</small></span></li>
+        <li data-cat="feat"><span class="cat feat">新功能</span><span class="tx">导出 PDF 时生成大纲书签，标题层级与文档结构一致</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">全文搜索重排索引，万级笔记库的搜索耗时从约 900ms 降到 120ms 以内</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">同步冲突不再整页拦截，改为在冲突段落旁给出合并提示</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">深色模式下代码块行号对比度过低，已按表面色重新取阶</span></li>
+      </ul>
+      <p class="empty-note">本版本没有此类变更。</p>
+    </section>
+
+    <section class="ver reveal" id="v3-1-0" aria-labelledby="h3-1-0">
+      <div class="vhead"><span class="v" id="h3-1-0">v3.1.0</span><time datetime="2026-10-19">2026 年 10 月 19 日</time><span class="cnt"></span></div>
+      <p class="vnote">画布白板上线，适合把散落的笔记先摊开再归类。</p>
+      <ul class="items">
+        <li data-cat="feat"><span class="cat feat">新功能</span><span class="tx">画布白板：把笔记卡片拖到无限画布上连线分组<small>白板内容随工作区同步，导出为图片时保留连线。</small></span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">启动时只加载最近打开的工作区，其余按需加载，冷启动快约 40%</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">标签输入支持拼音首字母匹配</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">从浏览器剪藏时偶发丢失图片 alt 文本</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">窗口宽度小于 720px 时侧栏折叠按钮与标题重叠</span></li>
+      </ul>
+      <p class="empty-note">本版本没有此类变更。</p>
+    </section>
+
+    <section class="ver reveal" id="v3-0-0" aria-labelledby="h3-0-0">
+      <div class="vhead"><span class="v" id="h3-0-0">v3.0.0</span><time datetime="2026-09-02">2026 年 9 月 2 日</time><span class="tag major">含破坏性变更</span><span class="cnt"></span></div>
+      <p class="vnote">大版本升级：多空间工作区落地，同时停用两项旧协议，升级前请先看升级注意。</p>
+      <p class="callout"><b>升级注意</b><span>升级后首次启动会迁移本地库（约 1 万篇笔记需 2 分钟），迁移期间请勿强制退出；旧版客户端将无法与 3.0 之后的版本同步。</span></p>
+      <ul class="items">
+        <li data-cat="brk"><span class="cat brk">破坏性</span><span class="tx">停用旧版同步协议 v1，2.x 客户端需升级后才能继续同步</span></li>
+        <li data-cat="brk"><span class="cat brk">破坏性</span><span class="tx">插件 API v1 下线，插件需改用 v2 的文档事件接口</span></li>
+        <li data-cat="feat"><span class="cat feat">新功能</span><span class="tx">多空间工作区：个人、团队与公开空间彼此隔离，可分别设置同步策略</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">编辑器渲染改走增量更新，长文档滚动不再掉帧</span></li>
+      </ul>
+      <p class="empty-note">本版本没有此类变更。</p>
+    </section>
+
+    <section class="ver reveal" id="v2-6-1" aria-labelledby="h2-6-1">
+      <div class="vhead"><span class="v" id="h2-6-1">v2.6.1</span><time datetime="2026-08-14">2026 年 8 月 14 日</time><span class="cnt"></span></div>
+      <p class="vnote">维护版本，集中处理 2.6.0 上线后收到的三处反馈。</p>
+      <ul class="items">
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">离线编辑后恢复网络时，队列里靠后的改动偶发覆盖较新的内容</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">导出 Markdown 时表格内的竖线未转义，导致表格错列</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">回收站批量还原超过 100 篇时进度条卡在 99%</span></li>
+      </ul>
+      <p class="empty-note">本版本没有此类变更。</p>
+    </section>
+
+    <section class="ver reveal" id="v2-6-0" aria-labelledby="h2-6-0">
+      <div class="vhead"><span class="v" id="h2-6-0">v2.6.0</span><time datetime="2026-07-30">2026 年 7 月 30 日</time><span class="cnt"></span></div>
+      <p class="vnote">每日回顾与模板库同版抵达。</p>
+      <ul class="items">
+        <li data-cat="feat"><span class="cat feat">新功能</span><span class="tx">每日回顾：首页汇总当天新建与改动的笔记，可一键生成日记页</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">模板库改为按场景分组（会议、读书、项目），并支持收藏常用模板</span></li>
+        <li data-cat="imp"><span class="cat imp">改进</span><span class="tx">附件上传改为分片续传，弱网下失败可从断点继续</span></li>
+        <li data-cat="fix"><span class="cat fix">修复</span><span class="tx">打印预览里跨页表格的表头不重复显示</span></li>
+      </ul>
+      <p class="empty-note">本版本没有此类变更。</p>
+    </section>
+  </main>
+</div>
+
+<footer>栖迟笔记与全部版本内容均为虚构示例，本页是可整体复制的更新日志页模式（整页模式第六弹）。</footer>
+
+<script>
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const sections=[...document.querySelectorAll('section.ver')];
+const items=[...document.querySelectorAll('ul.items li')];
+const status=document.querySelector('#fstatus');
+const CATNAME={all:'全部',feat:'新功能',imp:'改进',fix:'修复',brk:'破坏性变更'};
+
+/* 每版条数标注 */
+for(const sec of sections){
+  const n=sec.querySelectorAll('ul.items li').length;
+  sec.querySelector('.cnt').textContent=n+' 条变更';
+}
+
+/* 入场揭示：滚入视口时逐版淡入上浮；RM 下 CSS 已直达终态，这里只补 .in 保持状态一致 */
+if('IntersectionObserver' in window && !RM.matches){
+  const io=new IntersectionObserver(es=>{
+    for(const e of es){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }
+  },{threshold:.08});
+  sections.forEach((s,i)=>{ s.style.transitionDelay=(i%3)*70+'ms'; io.observe(s); });
+}else{
+  sections.forEach(s=>s.classList.add('in'));
+}
+
+/* 目录锚点：先把目标区块无过渡揭示到终态再滚动——未揭示区块带着 translateY(16px)，
+   浏览器按变换后的视觉盒计算滚动目标，到达后变换归零会让落点上移 16px、顶边被吸顶页头压住 */
+for(const a of document.querySelectorAll('nav.rail a')){
+  a.addEventListener('click',ev=>{
+    const sec=document.getElementById(a.dataset.rail);
+    if(!sec)return;
+    ev.preventDefault();
+    if(!sec.classList.contains('in')){
+      sec.style.transition='none'; sec.classList.add('in');
+      void sec.offsetWidth;
+      sec.style.transition='';
+    }
+    sec.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'});
+    history.replaceState(null,'','#'+sec.id);
+  });
+}
+
+/* 版本目录滚动侦测：当前版在目录里高亮 */
+const railLinks=new Map([...document.querySelectorAll('nav.rail a')].map(a=>[a.dataset.rail,a]));
+if('IntersectionObserver' in window){
+  const spy=new IntersectionObserver(es=>{
+    for(const e of es){
+      if(e.isIntersecting){
+        railLinks.forEach(a=>a.removeAttribute('aria-current'));
+        const link=railLinks.get(e.target.id);
+        if(link)link.setAttribute('aria-current','true');
+      }
+    }
+  },{rootMargin:'-30% 0px -60% 0px'});
+  sections.forEach(s=>spy.observe(s));
+}
+
+/* 类别筛选：不匹配的条目隐藏，整版无可见条目时给出占位说明；计数经 role=status 读出 */
+function applyFilter(key){
+  let visible=0; const hitVers=new Set();
+  for(const li of items){
+    const show=key==='all'||li.dataset.cat===key;
+    li.hidden=!show;
+    if(show){ visible++; hitVers.add(li.closest('section').id); }
+  }
+  for(const sec of sections){
+    const any=[...sec.querySelectorAll('ul.items li')].some(li=>!li.hidden);
+    sec.classList.toggle('filtered-out',!any);
+  }
+  status.innerHTML=key==='all'
+    ? '显示全部 <b>'+visible+'</b> 条变更，分布在 <b>'+sections.length+'</b> 个版本。'
+    : '「'+CATNAME[key]+'」共 <b>'+visible+'</b> 条，分布在 <b>'+hitVers.size+'</b> 个版本。';
+}
+const chips=[...document.querySelectorAll('.chip')];
+for(const chip of chips){
+  chip.addEventListener('click',()=>{
+    chips.forEach(c=>c.setAttribute('aria-pressed',String(c===chip)));
+    applyFilter(chip.dataset.filter);
+  });
+}
+applyFilter('all');
+</script>
+</body></html>

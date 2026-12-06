@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日历选择器 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
+--weekend:light-dark(#8a5a1b,#e8b06a);--past:light-dark(#a9b3a6,#5c6a60)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cal{max-width:420px;margin:0 auto}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.calhead h2{font-size:19px;margin:0;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;width:36px;height:36px;cursor:pointer}
+.navbtn:hover{background:light-dark(#eef2e8,#313b34)}
+.gridwrap{overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;transition:transform .22s ease,opacity .22s ease}
+.grid.slide-l{transform:translateX(-14px);opacity:0}
+.grid.slide-r{transform:translateX(14px);opacity:0}
+.wday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}
+.day{aspect-ratio:1;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day:hover{background:light-dark(#eef2e8,#313b34)}
+.day.weekend{color:var(--weekend)}
+.day.other{color:var(--past);cursor:default}
+.day.past{color:var(--past);cursor:not-allowed;text-decoration:line-through;text-decoration-color:light-dark(#c3cbc0,#46544a)}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:700}
+.day.selected{background:var(--accent);color:var(--on);font-weight:700}
+.day.selected:hover{background:var(--accent)}
+.readout{margin-top:14px;text-align:center;font-size:15px;min-height:1.6em}
+.readout b{font-variant-numeric:tabular-nums}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>日历选择器</h1><p class="muted">月视图里挑一天：今天高亮、周末区分色、过去的日子选不了</p></header>
+<section class="panel">
+  <div class="cal">
+    <div class="calhead">
+      <button class="navbtn" id="prev" type="button" aria-label="上个月">‹</button>
+      <h2 id="title" aria-live="polite"></h2>
+      <button class="navbtn" id="next" type="button" aria-label="下个月">›</button>
+    </div>
+    <div class="gridwrap">
+      <div class="grid" id="grid" role="grid" aria-label="月视图日历，方向键移动日期，PgUp/PgDn 切换月份"></div>
+    </div>
+    <p class="readout" role="status" id="readout">点一个日期，或用键盘选一天。</p>
+    <p class="kbd">方向键移动日期 · PgUp / PgDn 切换月份 · Enter 选中</p>
+  </div>
+</section>
+</main>
+<script>
+const gridEl=document.getElementById('grid'),titleEl=document.getElementById('title'),
+readout=document.getElementById('readout'),
+prevEl=document.getElementById('prev'),nextEl=document.getElementById('next');
+const WD=['日','一','二','三','四','五','六'];
+const HEAD=['一','二','三','四','五','六','日']; // 表头按周一起始排，与网格列对齐（WD 仍按 getDay() 索引供日期格式化用）
+const today=new Date();today.setHours(0,0,0,0);
+let viewY=today.getFullYear(),viewM=today.getMonth();
+let selected=null; // Date 或 null
+let focusDate=new Date(today);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sameDay=(a,b)=>a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+const fmt=d=>`${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日 星期${WD[d.getDay()]}`;
+
+function render(dir,after){
+  titleEl.textContent=`${viewY} 年 ${viewM+1} 月`;
+  const draw=()=>{
+    gridEl.innerHTML='';
+    HEAD.forEach(w=>{
+      const s=document.createElement('div');s.className='wday';s.textContent=w;
+      s.setAttribute('aria-hidden','true');gridEl.append(s);
+    });
+    const first=new Date(viewY,viewM,1);
+    const lead=(first.getDay()+6)%7; // 周一起始
+    const start=new Date(viewY,viewM,1-lead);
+    for(let i=0;i<42;i++){
+      const d=new Date(start);d.setDate(d.getDate()+i);
+      const inMonth=d.getMonth()===viewM;
+      const past=d<today&&!sameDay(d,today);
+      const weekend=d.getDay()===0||d.getDay()===6;
+      const b=document.createElement('button');b.type='button';b.className='day';
+      b.textContent=d.getDate();
+      b.setAttribute('role','gridcell');
+      b.tabIndex=sameDay(d,focusDate)?0:-1;
+      if(weekend)b.classList.add('weekend');
+      if(!inMonth)b.classList.add('other');
+      if(past)b.classList.add('past');
+      if(sameDay(d,today))b.classList.add('today');
+      if(sameDay(d,selected))b.classList.add('selected');
+      const label=`${fmt(d)}${sameDay(d,today)?'，今天':''}${past?'，已过去，不可选':''}`;
+      b.setAttribute('aria-label',label);
+      if(past||!inMonth){b.setAttribute('aria-disabled','true');}
+      else{
+        b.addEventListener('click',()=>{select(d,true);});
+      }
+      b.addEventListener('focus',()=>{focusDate=new Date(d);});
+      gridEl.append(b);
+    }
+  };
+  if(dir&&!reduced){
+    gridEl.classList.add(dir>0?'slide-l':'slide-r');
+    setTimeout(()=>{draw();gridEl.classList.remove('slide-l','slide-r');if(after)after();},200);
+  }else{draw();if(after)after();}
+}
+// 切月重绘会整体替换日期格：焦点若在旧格上，重绘后必须落到新网格的焦点格，否则键盘导航中断。
+// 仅当焦点原本在网格内（键盘路径）才恢复；按钮点击路径焦点留在按钮上，不抢。
+function refocusIfInside(wasInside){
+  if(!wasInside)return;
+  const btn=gridEl.querySelector('.day:not(.other):not(.past)[tabindex="0"]');
+  if(btn)btn.focus();
+}
+function select(d,focus){
+  selected=new Date(d);focusDate=new Date(d);
+  viewY=d.getFullYear();viewM=d.getMonth(); // 视图跟随选中日期（如 Home 从别月回今天），否则选中日不在网格内、无高亮也无焦点格
+  readout.innerHTML=`已选 <b>${fmt(d)}</b>${sameDay(d,today)?'（今天）':''}。`;
+  render(0);
+  if(focus){
+    const btn=gridEl.querySelector('.day:not(.other):not(.past)[tabindex="0"]');
+    if(btn)btn.focus();
+  }
+}
+function moveFocus(delta){
+  const wasInside=gridEl.contains(document.activeElement);
+  const d=new Date(focusDate);d.setDate(d.getDate()+delta);
+  if(d<today){d.setTime(today.getTime());}
+  const ny=d.getFullYear(),nm=d.getMonth();
+  focusDate=d;
+  if(ny!==viewY||nm!==viewM){viewY=ny;viewM=nm;render(delta>0?1:-1,()=>refocusIfInside(wasInside));}
+  else render(0,()=>refocusIfInside(wasInside));
+}
+function shiftMonth(delta){
+  const d=new Date(focusDate);
+  const target=new Date(d.getFullYear(),d.getMonth()+delta,1);
+  const days=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();
+  const nd=new Date(target.getFullYear(),target.getMonth(),Math.min(d.getDate(),days));
+  if(nd<today)nd.setTime(today.getTime());
+  const wasInside=gridEl.contains(document.activeElement);
+  focusDate=nd;viewY=nd.getFullYear();viewM=nd.getMonth();
+  render(delta,()=>refocusIfInside(wasInside));
+}
+gridEl.addEventListener('keydown',e=>{
+  switch(e.key){
+    case 'ArrowRight':e.preventDefault();moveFocus(1);break;
+    case 'ArrowLeft':e.preventDefault();moveFocus(-1);break;
+    case 'ArrowDown':e.preventDefault();moveFocus(7);break;
+    case 'ArrowUp':e.preventDefault();moveFocus(-7);break;
+    case 'PageDown':e.preventDefault();shiftMonth(1);break;
+    case 'PageUp':e.preventDefault();shiftMonth(-1);break;
+    case 'Enter':
+    case ' ':e.preventDefault();if(focusDate>=today)select(focusDate,false);break;
+    case 'Home':e.preventDefault();select(new Date(today),true);break;
+  }
+});
+prevEl.addEventListener('click',()=>shiftMonth(-1));
+nextEl.addEventListener('click',()=>shiftMonth(1));
+render(0);
+</script></body></html>

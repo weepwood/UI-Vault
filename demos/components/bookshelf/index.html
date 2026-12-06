@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>书架 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3efe7,#1d1a16);--surface:light-dark(#fdfbf5,#28231d);--ink:light-dark(#2c2620,#f0e9dd);--muted:light-dark(#6f6455,#b3a78f);--rule:light-dark(#ddd2bf,#4d4436);--accent:light-dark(#8a5a2b,#d9a45f);--plank:light-dark(#a4713d,#6e4c26);--plank-edge:light-dark(#7d5527,#4e3517)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+/* 书架：书脊底边对齐站在同一块隔板上，隔板用上下两面做出厚度 */
+.shelf{padding:30px 10px 0;overflow:hidden}
+.books{display:flex;align-items:flex-end;gap:6px;padding:0 14px;min-height:212px}
+.plank{height:14px;border-radius:3px;background:linear-gradient(180deg,var(--plank),var(--plank-edge));box-shadow:0 14px 22px -12px rgb(60 40 15/.45);margin:0 2px}
+.book{position:relative;flex:0 0 auto;width:var(--w);height:var(--h);border:0;padding:0;cursor:pointer;border-radius:3px 3px 1px 1px;color:#f5eedd;
+  background:linear-gradient(90deg,rgb(0 0 0/.28),transparent 18%,rgb(255 255 255/.13) 38%,transparent 62%,rgb(0 0 0/.22)),var(--c);
+  box-shadow:inset 0 -3px 0 rgb(0 0 0/.18),2px 3px 6px rgb(60 40 15/.25);
+  transition:transform .34s cubic-bezier(.32,.72,0,1),box-shadow .34s cubic-bezier(.32,.72,0,1)}
+.book::before,.book::after{content:"";position:absolute;left:0;right:0;height:5px;background:rgb(255 255 255/.16);box-shadow:0 1px 0 rgb(0 0 0/.15)}
+.book::before{top:12px}.book::after{bottom:12px}
+.book:hover,.book:focus-visible{transform:translateY(-8px)}
+.book.lean{transform:rotate(-8deg);transform-origin:bottom left;margin-left:10px}
+.book.lean:hover,.book.lean:focus-visible{transform:rotate(-8deg) translateY(-6px)}
+.book[aria-pressed="true"]{transform:translateY(-18px) scale(1.07);z-index:2;box-shadow:inset 0 -3px 0 rgb(0 0 0/.18),0 18px 24px -10px rgb(60 40 15/.5)}
+.book.lean[aria-pressed="true"]{transform:rotate(0) translateY(-18px) scale(1.07)}
+.spine{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:100%;padding:20px 0 18px;pointer-events:none}
+.spine .t{writing-mode:vertical-rl;font-size:14.5px;font-weight:650;letter-spacing:.14em}
+.spine .a{writing-mode:vertical-rl;font-size:10px;opacity:.75;letter-spacing:.08em}
+.detail{margin-top:26px;border-top:1px dashed var(--rule);padding-top:18px;min-height:118px}
+.detail h2{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
+.detail .meta{color:var(--accent);font-size:12.5px;font-weight:600;margin:0 0 8px}
+.detail p{margin:0;font-size:14px}
+.detail .empty{color:var(--muted)}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:16px}
+@media (max-width:560px){.books{gap:4px;padding:0 6px;min-height:188px}.book{width:calc(var(--w)*.74);height:calc(var(--h)*.9)}.spine .t{font-size:12.5px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>书架</h1><p class="muted">一排书脊站在隔板上：悬停时书微微探头，点选后整本被抽出立起，下方同步换上这本书的简介；最后一本斜靠着，像随手放回去的样子</p></header>
+<section class="panel">
+  <div class="shelf">
+    <div class="books" id="books" role="group" aria-label="书架上的书，点选抽出一本">
+      <button type="button" class="book" style="--w:42px;--h:186px;--c:#2e5941" aria-pressed="false"><span class="spine"><span class="t">山雾信札</span><span class="a">林晚舟</span></span></button>
+      <button type="button" class="book" style="--w:38px;--h:172px;--c:#33658a" aria-pressed="false"><span class="spine"><span class="t">潮汐手记</span><span class="a">顾海青</span></span></button>
+      <button type="button" class="book" style="--w:50px;--h:196px;--c:#c8b28a" aria-pressed="false"><span class="spine"><span class="t">纸上园林</span><span class="a">苏砚秋</span></span></button>
+      <button type="button" class="book" style="--w:44px;--h:190px;--c:#2f3e63" aria-pressed="false"><span class="spine"><span class="t">夜航西行</span><span class="a">陈渡</span></span></button>
+      <button type="button" class="book" style="--w:36px;--h:166px;--c:#b06f28" aria-pressed="false"><span class="spine"><span class="t">琥珀标本</span><span class="a">唐亦安</span></span></button>
+      <button type="button" class="book" style="--w:34px;--h:158px;--c:#5f8d87" aria-pressed="false"><span class="spine"><span class="t">风的形状</span><span class="a">白栖</span></span></button>
+      <button type="button" class="book" style="--w:46px;--h:182px;--c:#9c4038" aria-pressed="false"><span class="spine"><span class="t">深蓝厨房</span><span class="a">沈知遥</span></span></button>
+      <button type="button" class="book lean" style="--w:40px;--h:176px;--c:#5b5470" aria-pressed="false"><span class="spine"><span class="t">星尘账本</span><span class="a">陆星回</span></span></button>
+    </div>
+    <div class="plank" aria-hidden="true"></div>
+  </div>
+  <div class="detail" role="status" aria-live="polite" id="detail">
+    <p class="empty">还没有抽出任何一本。点选一本书，或用方向键在书脊之间移动后按回车。</p>
+  </div>
+  <p class="kbd">点选抽出 / 再点放回 · ← → 移动焦点 · Esc 放回当前书</p>
+</section>
+</main>
+<script>
+const BOOKS=[
+ {title:'山雾信札',author:'林晚舟',kind:'散文集',note:'写给山里邮局的四十封信：雾起时投递，雾散时抵达。每篇都附一张手绘的等高线小图。'},
+ {title:'潮汐手记',author:'顾海青',kind:'观察随笔',note:'在灯塔值守的三个夏天里记录的潮汐、鸟群与夜航船，时间全部按涨潮时刻标注。'},
+ {title:'纸上园林',author:'苏砚秋',kind:'设计读本',note:'把苏州园林的借景与留白拆成十二个可复用的版式手法，配折页拉开的平面图。'},
+ {title:'夜航西行',author:'陈渡',kind:'长篇小说',note:'一艘夜航船沿江西行，七位乘客各自带着一件不能见光的行李。天亮之前，必须有一个人下船。'},
+ {title:'琥珀标本',author:'唐亦安',kind:'自然科普',note:'从一块琥珀里的蚊子讲到整个白垩纪：标本照片全部来自作者十年的野外采集。'},
+ {title:'风的形状',author:'白栖',kind:'诗集',note:'六十首短诗，按风向分组：北风是短句，东风是长句，无风的日子只有标题。'},
+ {title:'深蓝厨房',author:'沈知遥',kind:'食谱手记',note:'只用深色器皿盛放的四十道菜。每道菜先写气味，再写做法，最后写适合配哪场雨。'},
+ {title:'星尘账本',author:'陆星回',kind:'科幻小说',note:'星际货运公司的会计发现，账本上每年都会多出一笔寄往不存在坐标的运费。'}
+];
+const booksEl=document.getElementById('books');
+const detail=document.getElementById('detail');
+const buttons=[...booksEl.querySelectorAll('.book')];
+let selected=-1;
+function render(){
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+  if(selected<0){
+    detail.innerHTML='<p class="empty">还没有抽出任何一本。点选一本书，或用方向键在书脊之间移动后按回车。</p>';
+    return;
+  }
+  const b=BOOKS[selected];
+  detail.innerHTML='';
+  const h=document.createElement('h2');h.textContent='《'+b.title+'》';
+  const meta=document.createElement('p');meta.className='meta';
+  meta.textContent=b.author+' · '+b.kind+' · 架上第 '+(selected+1)+' 本';
+  const note=document.createElement('p');note.textContent=b.note;
+  detail.append(h,meta,note);
+}
+buttons.forEach((btn,i)=>{
+  btn.addEventListener('click',()=>{selected=selected===i?-1:i;render();});
+});
+booksEl.addEventListener('keydown',e=>{
+  const i=buttons.indexOf(document.activeElement);
+  if(i<0)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    const d=e.key==='ArrowRight'?1:-1;
+    buttons[(i+d+buttons.length)%buttons.length].focus();
+  }else if(e.key==='Escape'&&selected>=0){
+    selected=-1;render();
+  }
+});
+render();
+</script>
+</body></html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>荧光笔标亮 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.doc{position:relative;padding:clamp(18px,4vw,30px);border:1px solid var(--rule);border-radius:12px;background:light-dark(#fffdf4,#22261f)}
+.doc p{position:relative;z-index:1;margin:0;font-size:clamp(17px,2.6vw,20px);line-height:2.05;letter-spacing:.01em}
+.doc .mk{padding:0 .08em}
+#ink{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:visible}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.btn{padding:9px 16px;border-radius:10px;border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.legend li{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);border:1px solid var(--rule);border-radius:999px;padding:4px 10px}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.readout{margin-top:12px;font-size:14px;min-height:1.6em;text-align:center}
+.hint{margin:6px 0 0;text-align:center}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>荧光笔标亮</h1><p class="muted">像真人拿记号笔划重点：涂抹、划线、圈选、删除线，逐个画出来并留在纸上</p></header>
+<section class="panel">
+  <div class="doc" id="doc">
+    <p>评审一份落地页文案时，先找到<span class="mk" data-action="highlight">第一眼</span>要传达的那句话，拿荧光笔涂上；把<span class="mk" data-action="underline">留白</span>这种容易被忽略的要求划线提醒；<span class="mk" data-action="circle">对比度</span>不合格的地方直接圈出来打回；至于「元素<span class="mk" data-action="strike">越多越好</span>」这类结论，划掉，改成克制优先。</p>
+    <svg id="ink" aria-hidden="true"></svg>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="replay">重新标注</button>
+    <ul class="legend" aria-label="标注类型图例">
+      <li><span class="dot" style="background:#f5c518"></span>涂抹</li>
+      <li><span class="dot" style="background:#22a06b"></span>下划线</li>
+      <li><span class="dot" style="background:#e5484d"></span>圈选</li>
+      <li><span class="dot" style="background:#3e7bfa"></span>删除线</li>
+    </ul>
+  </div>
+  <p class="readout" role="status" id="readout">滚动到这里时，标注会自动画出。</p>
+  <p class="muted hint">标注画在文字背后的一层 SVG 上，文字本身始终可读、可选中</p>
+</section>
+</main>
+<script>
+const doc=document.getElementById('doc'),ink=document.getElementById('ink'),
+      readout=document.getElementById('readout'),replayBtn=document.getElementById('replay');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COLORS={highlight:'#f5c518',underline:'#22a06b',circle:'#e5484d',strike:'#3e7bfa'};
+const NAMES={highlight:'涂抹',underline:'下划线',circle:'圈选',strike:'删除线'};
+const marks=[...doc.querySelectorAll('.mk')];
+let revealed=false,anims=[],revealGen=0;
+// 固定种子抖动：同一短语每次重画的笔触一致，像同一个人画的（mulberry32）
+function rng(seed){let a=seed>>>0;return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+function linePath(x0,y0,x1,y1,rand,amp){
+  const n=Math.max(3,Math.round(Math.abs(x1-x0)/26));
+  let d=`M ${x0.toFixed(1)} ${y0.toFixed(1)}`;
+  for(let i=1;i<=n;i++){
+    const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t+(rand()*2-1)*amp;
+    d+=` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
+}
+function buildPaths(){
+  const base=doc.getBoundingClientRect();
+  ink.setAttribute('viewBox',`0 0 ${base.width} ${base.height}`);
+  ink.setAttribute('width',base.width);ink.setAttribute('height',base.height);
+  ink.innerHTML='';
+  const paths=[];
+  marks.forEach((mk,mi)=>{
+    const action=mk.dataset.action,color=COLORS[action],rand=rng(97+mi*131);
+    [...mk.getClientRects()].forEach(rect=>{
+      const x=rect.left-base.left,y=rect.top-base.top,w=rect.width,h=rect.height;
+      let d='',width=2.6,opacity=1;
+      if(action==='highlight'){
+        d=linePath(x-2,y+h*0.58,x+w+2,y+h*0.58,rand,1.3);
+        width=h*0.64;opacity=.48;
+      }else if(action==='underline'){
+        const yb=y+h-1.5;
+        d=linePath(x-1,yb,x+w+1,yb,rand,1.1);
+        width=2.8;
+      }else if(action==='strike'){
+        d=linePath(x-2,y+h*0.56,x+w+2,y+h*0.44,rand,1.0);
+        width=2.8;
+      }else{ // circle：绕短语一圈半，手绘收笔略过头
+        const cx=x+w/2,cy=y+h/2,rx=w/2+6,ry=h/2+4;
+        const steps=28;let pts=[];
+        for(let i=0;i<=steps;i++){
+          const a=-Math.PI/2+ (i/steps)*Math.PI*2*1.12;
+          pts.push([cx+Math.cos(a)*rx+(rand()*2-1)*1.4,cy+Math.sin(a)*ry+(rand()*2-1)*1.4]);
+        }
+        d=pts.map((p,i)=>(i?'L':'M')+` ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+        width=2.6;
+      }
+      const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+      p.setAttribute('d',d);p.setAttribute('fill','none');
+      p.setAttribute('stroke',color);p.setAttribute('stroke-width',width);
+      p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');
+      p.setAttribute('opacity',opacity);
+      ink.append(p);paths.push(p);
+    });
+  });
+  return paths;
+}
+function reveal(animate){
+  const gen=++revealGen; // 轮次令牌：上一轮的延时播报回调在本轮开始后作废，避免抢先误报完成
+  anims.forEach(a=>a.cancel());anims=[];
+  const paths=buildPaths();
+  let total=0;
+  paths.forEach((p,i)=>{
+    const len=p.getTotalLength();
+    p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+    if(animate&&!reduce){
+      const dur=Math.min(880,Math.max(260,len*1.15));
+      const a=p.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:dur,delay:i*170,easing:'cubic-bezier(.4,0,.3,1)',fill:'forwards'});
+      anims.push(a);total=Math.max(total,i*170+dur);
+    }else{
+      p.style.strokeDashoffset=0;
+    }
+  });
+  revealed=true;
+  const done=()=>{readout.textContent='已完成 4 处标注：涂抹「第一眼」、下划线「留白」、圈选「对比度」、删除线「越多越好」。';};
+  if(animate&&!reduce)setTimeout(()=>{if(gen===revealGen)done();},total+40);else done();
+}
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting&&!revealed){reveal(true);io.disconnect();}});
+},{threshold:.35});
+io.observe(doc);
+replayBtn.addEventListener('click',()=>reveal(true));
+let rsz;window.addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if(revealed)reveal(false);},160);});
+if(reduce){/* 减少动效：不自动播动画，滚动进入时直接呈现终态 */}
+</script></body></html>

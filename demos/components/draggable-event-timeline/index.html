@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>事件时间线 · 可拖拽聚焦</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--shadow:0 12px 32px light-dark(#20374822,#00000066);--cw:min(300px,76vw);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
+main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
+.stage{margin-top:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.viewport{position:relative;height:404px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.viewport.dragging{cursor:grabbing}
+.years{position:absolute;inset:0;pointer-events:none}
+.year{position:absolute;top:22px;font-size:92px;font-weight:800;letter-spacing:-.04em;color:light-dark(#26313a10,#eaf0f412);transform:translateX(-50%);white-space:nowrap}
+.track{position:absolute;top:50%;left:0;display:flex;gap:56px;will-change:transform}
+.card{flex:none;width:var(--cw);padding:16px 16px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow);will-change:transform,opacity}
+.card time{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+.card h3{margin:5px 0 10px;font-size:17px;letter-spacing:-.01em}
+.card .media{height:104px;border-radius:9px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.card .media svg{width:78%;height:70%}
+.card .meta{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.card[aria-current="true"]{border-color:var(--accent)}
+.tick{position:absolute;bottom:-30px;width:1px;height:9px;background:var(--line)}
+.tick.tall{height:15px}
+.axis{position:absolute;left:0;right:0;bottom:44px;height:1px;background:var(--line)}
+.controls{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.controls button{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.controls button:hover{background:var(--soft)}
+.controls button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.result{flex:1;margin:0;font-size:12.5px;color:var(--muted);text-align:right}
+@media(max-width:560px){.viewport{height:372px}.year{font-size:64px}}
+@media(prefers-reduced-motion:reduce){.card{box-shadow:var(--shadow)}}
+</style>
+</head>
+<body>
+<main>
+<h1>事件时间线</h1>
+<p class="lede">按日期排布的事件卡轨道：拖拽带惯性滑动，松手后最近的事件弹回中央并放大，年份大字在背景以较慢速度视差漂移。</p>
+<section class="stage" aria-label="事件时间线演示">
+<div class="viewport" id="viewport">
+<div class="years" id="years" aria-hidden="true"></div>
+<div class="axis" aria-hidden="true"></div>
+<div class="track" id="track" role="group" aria-label="潮汐笔记发布历程"></div>
+</div>
+<div class="controls">
+<button id="prev" type="button">← 上一个</button>
+<button id="next" type="button">下一个 →</button>
+<p class="result" id="result" role="status"></p>
+</div>
+</section>
+</main>
+<script>
+const EVENTS=[
+ {date:'2025 年 3 月',title:'立项启动',meta:'内部代号「潮汐」确定 · 团队 4 人',art:'seed'},
+ {date:'2025 年 6 月',title:'公开测试',meta:'首批 800 名用户进入测试',art:'bars'},
+ {date:'2025 年 9 月',title:'离线同步上线',meta:'冲突合并策略通过评审',art:'sync'},
+ {date:'2025 年 12 月',title:'协作空间',meta:'多人实时编辑进入灰度',art:'grid'},
+ {date:'2026 年 2 月',title:'移动端 2.0',meta:'离线优先架构完成迁移',art:'phone'},
+ {date:'2026 年 5 月',title:'模板市场',meta:'首批 120 套社区模板上架',art:'bars2'},
+ {date:'2026 年 8 月',title:'桌面端发布',meta:'三端数据格式正式统一',art:'win'},
+ {date:'2026 年 11 月',title:'百万用户',meta:'注册用户突破 1,000,000',art:'peak'}
+];
+const ART={
+ seed:'<svg viewBox="0 0 100 60" aria-hidden="true"><circle cx="50" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M50 6v8M50 46v8M26 30h8M66 30h8" stroke="currentColor" stroke-width="2"/></svg>',
+ bars:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M14 48V30M32 48V20M50 48V26M68 48V14M86 48V22" stroke="currentColor" stroke-width="6"/></svg>',
+ bars2:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M14 48V22M32 48V32M50 48V16M68 48V28M86 48V10" stroke="currentColor" stroke-width="6"/></svg>',
+ sync:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M28 22a16 16 0 0 1 26-8l6 6M72 38a16 16 0 0 1-26 8l-6-6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M60 12v9h-9M40 48v-9h9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+ grid:'<svg viewBox="0 0 100 60" aria-hidden="true"><g fill="currentColor" opacity=".8"><rect x="18" y="10" width="18" height="18" rx="3"/><rect x="42" y="10" width="18" height="18" rx="3" opacity=".55"/><rect x="66" y="10" width="18" height="18" rx="3" opacity=".3"/><rect x="18" y="34" width="18" height="18" rx="3" opacity=".45"/><rect x="42" y="34" width="18" height="18" rx="3" opacity=".75"/><rect x="66" y="34" width="18" height="18" rx="3" opacity=".5"/></g></svg>',
+ phone:'<svg viewBox="0 0 100 60" aria-hidden="true"><rect x="38" y="6" width="24" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M45 16h10M44 26h12M44 34h8" stroke="currentColor" stroke-width="2.2"/></svg>',
+ win:'<svg viewBox="0 0 100 60" aria-hidden="true"><rect x="16" y="10" width="68" height="42" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 20h68M22 15h.5M27 15h.5" stroke="currentColor" stroke-width="2.2"/></svg>',
+ peak:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M8 50 34 34l14 8L78 12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M64 12h14v14" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>'
+};
+const viewport=document.getElementById('viewport'),track=document.getElementById('track'),yearsEl=document.getElementById('years'),result=document.getElementById('result');
+const prevB=document.getElementById('prev'),nextB=document.getElementById('next');
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const GAP=56;
+let cards=[],cw=300,step=356,vw=0,x=0,targetX=0,vx=0,idx=2,rafId=null,drag=null;
+
+EVENTS.forEach((ev,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='card';b.dataset.i=i;
+  b.setAttribute('aria-label',ev.date+' · '+ev.title);
+  b.innerHTML='<time>'+ev.date+'</time><h3>'+ev.title+'</h3><div class="media" style="color:var(--accent)">'+ART[ev.art]+'</div><p class="meta">'+ev.meta+'</p>';
+  track.appendChild(b);cards.push(b);
+  // 缝隙标尺刻度
+  if(i<EVENTS.length-1){
+    for(let k=0;k<5;k++){
+      const t=document.createElement('span');
+      t.className='tick'+(k===2?' tall':'');t.dataset.gap=i;t.dataset.k=k;
+      track.appendChild(t);
+    }
+  }
+});
+function layoutTicks(){
+  cards.forEach((c,i)=>{
+    if(i>=EVENTS.length-1)return;
+    const base=i*step+cw+GAP/2;
+    track.querySelectorAll('.tick[data-gap="'+i+'"]').forEach(t=>{
+      t.style.left=(base+(Number(t.dataset.k)-2)*9)+'px';
+    });
+  });
+}
+function buildYears(){
+  yearsEl.innerHTML='';
+  const span={};
+  EVENTS.forEach((ev,i)=>{
+    const y=ev.date.slice(0,4);
+    if(!span[y])span[y]=[i,i];else span[y][1]=i;
+  });
+  // 年份大字定位在该年事件跨度的中点：定位在首卡时，初始聚焦第 3 个事件的视图里两个年份都恰好落在舞台外（实测读图发现）
+  Object.entries(span).forEach(([y,[a,b]])=>{
+    const s=document.createElement('span');s.className='year';s.textContent=y;
+    s.style.left=(((a+b)/2)*step+cw/2)+'px';yearsEl.appendChild(s);
+  });
+}
+const offsetFor=i=>vw/2-(i*step+cw/2);
+function render(){
+  track.style.transform='translate('+x+'px,-50%)';
+  const pf=RM.matches?1:.35;
+  yearsEl.style.transform='translateX('+(x*pf+(1-pf)*offsetFor(2))+'px)';
+  const center=vw/2;
+  cards.forEach((c,i)=>{
+    const cc=i*step+cw/2+x;
+    const t=Math.min(Math.abs(cc-center)/step,1);
+    c.style.transform='scale('+(1-.16*t).toFixed(4)+')';
+    c.style.opacity=(1-.45*t).toFixed(3);
+  });
+}
+function settle(announce=true){
+  cards.forEach((c,i)=>{
+    c.setAttribute('aria-current',String(i===idx));
+    c.tabIndex=i===idx?0:-1;
+  });
+  prevB.disabled=idx===0;nextB.disabled=idx===EVENTS.length-1;
+  if(announce)result.textContent='当前聚焦：'+EVENTS[idx].date+' · '+EVENTS[idx].title+'（第 '+(idx+1)+' / '+EVENTS.length+' 个）';
+}
+function spring(){
+  if(rafId!==null)return;
+  const loop=()=>{
+    vx+=(targetX-x)*.085;vx*=.78;x+=vx;
+    if(Math.abs(targetX-x)<.4&&Math.abs(vx)<.4){x=targetX;vx=0;rafId=null;render();settle();return;}
+    render();rafId=requestAnimationFrame(loop);
+  };
+  rafId=requestAnimationFrame(loop);
+}
+function goTo(i,{focus=false,announce=true}={}){
+  idx=Math.max(0,Math.min(EVENTS.length-1,i));
+  targetX=offsetFor(idx);
+  if(focus)cards[idx].focus({preventScroll:true});
+  if(RM.matches){if(rafId){cancelAnimationFrame(rafId);rafId=null;}x=targetX;vx=0;render();settle(announce);return;}
+  settle(false);spring();
+  if(announce)result.textContent='正在移动到：'+EVENTS[idx].date+' · '+EVENTS[idx].title;
+}
+function measure(){
+  vw=viewport.clientWidth;cw=cards[0].offsetWidth;step=cw+GAP;
+  layoutTicks();x=targetX=offsetFor(idx);render();settle(false);
+}
+buildYears();measure();settle();
+
+/* 拖拽：指针捕获 + 速度投影 + 弹簧吸附 */
+viewport.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.controls'))return;
+  if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+  drag={id:e.pointerId,sx:e.clientX,ox:x,moved:0,lastX:e.clientX,lastT:performance.now(),vel:0,card:e.target.closest('.card')};
+  viewport.setPointerCapture(e.pointerId);
+  viewport.classList.add('dragging');
+});
+viewport.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.sx;drag.moved=Math.max(drag.moved,Math.abs(dx));
+  const now=performance.now(),dt=Math.max(now-drag.lastT,1);
+  drag.vel=.7*drag.vel+.3*((e.clientX-drag.lastX)/dt*16);
+  drag.lastX=e.clientX;drag.lastT=now;
+  let nx=drag.ox+dx;
+  const hi=offsetFor(0),lo=offsetFor(EVENTS.length-1);
+  if(nx>hi)nx=hi+(nx-hi)*.35;else if(nx<lo)nx=lo+(nx-lo)*.35;
+  x=nx;vx=0;render();
+});
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  const wasDrag=drag.moved>=6,card=drag.card,vel=drag.vel;
+  drag=null;viewport.classList.remove('dragging');
+  if(!wasDrag&&card){goTo(Number(card.dataset.i),{focus:true});return;}
+  const projected=x+vel*11;
+  let best=0,bd=1e9;
+  for(let i=0;i<EVENTS.length;i++){const d=Math.abs(offsetFor(i)-projected);if(d<bd){bd=d;best=i;}}
+  goTo(best);
+}
+viewport.addEventListener('pointerup',endDrag);
+viewport.addEventListener('pointercancel',endDrag);
+/* 键盘：方向键让焦点与轨道一起走 */
+track.addEventListener('keydown',e=>{
+  const card=e.target.closest('.card');if(!card)return;
+  const i=Number(card.dataset.i);
+  if(e.key==='ArrowRight'){e.preventDefault();goTo(i+1,{focus:true});}
+  else if(e.key==='ArrowLeft'){e.preventDefault();goTo(i-1,{focus:true});}
+  else if(e.key==='Home'){e.preventDefault();goTo(0,{focus:true});}
+  else if(e.key==='End'){e.preventDefault();goTo(EVENTS.length-1,{focus:true});}
+});
+prevB.addEventListener('click',()=>goTo(idx-1));
+nextB.addEventListener('click',()=>goTo(idx+1));
+addEventListener('resize',measure);
+</script>
+</body>
+</html>

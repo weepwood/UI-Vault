@@ -75,9 +75,13 @@ test('分享按钮跟随同一资产的版本切换更新闭包',()=>{
 });
 
 
-test('风格版本切换使用 iframe replace 导航，避免污染浏览器历史',()=>{
+test('资产与风格版本切换使用 iframe replace 导航，避免污染浏览器历史',()=>{
  const preview=read('src/components/PreviewFrame.jsx');
  assert.ok(preview.includes('contentWindow.location.replace(src)'));
- assert.ok(preview.includes('useMemo(()=>src,[asset?.id,asset?.source])'));
+ // src 属性只承担首次挂载：入口地址冻结在 ref 中，切换资产/版本一律走 replace，
+ // 否则子框架导航会向联合历史追加条目，浏览器后退时外壳与预览错位。
+ assert.ok(preview.includes('if(frameEntry.src===undefined||(frameEntry.src===null&&src))setFrameEntry({src})'));
+ assert.ok(preview.includes('previous.src!==src||iframeEntrySrc!==src'));
+ assert.ok(preview.includes('src={iframeEntrySrc}'));
  assert.ok(preview.includes('data-preview-url={src}'));
 });

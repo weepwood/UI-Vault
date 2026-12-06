@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>图片查看器 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(760px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.thumb{border:1px solid var(--rule);background:none;padding:0;border-radius:12px;overflow:hidden;cursor:pointer;color:var(--ink);font:inherit;text-align:left}
+.thumb .pic{display:block;aspect-ratio:4/3}
+.thumb .pic svg{width:100%;height:100%;display:block}
+.thumb .cap{display:block;padding:8px 11px;font-size:13.5px;font-weight:600}
+.thumb:hover{border-color:var(--accent)}
+.thumb:hover .pic svg{transform:scale(1.05)}
+.thumb .pic svg{transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+.thumb .pic{overflow:hidden}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:16px}
+.lb{position:fixed;inset:0;z-index:50;display:none;background:light-dark(rgb(24 28 25/.9),rgb(8 10 9/.94));color:#f2f5f2}
+.lb.open{display:flex;flex-direction:column}
+.lbtop{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.lbcount{font-variant-numeric:tabular-nums;font-weight:600}
+.lbcap{color:#c8d2c9;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbbtns{margin-left:auto;display:flex;gap:8px}
+.lbbtn{width:38px;height:38px;border-radius:10px;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
+.lbbtn:hover{background:rgb(255 255 255/.2)}
+.viewport{flex:1;overflow:hidden;position:relative;touch-action:none}
+.inner{position:absolute;inset:0;display:grid;place-items:center;will-change:transform}
+.holder{width:min(86vw,980px);aspect-ratio:4/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0/.5)}
+.holder svg{width:100%;height:100%;display:block}
+.holder.from-r{animation:inR .38s cubic-bezier(.2,.9,.3,1)}
+.holder.from-l{animation:inL .38s cubic-bezier(.2,.9,.3,1)}
+.holder.fade{animation:fadeIn .3s ease}
+@keyframes inR{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-56px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.navbtn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgb(255 255 255/.35);background:rgb(0 0 0/.35);color:#fff;font-size:22px;cursor:pointer;z-index:3}
+.navbtn:hover{background:rgb(0 0 0/.6)}
+.navprev{left:14px}.navnext{right:14px}
+@media (max-width:560px){.gallery{grid-template-columns:repeat(2,1fr)}.holder{width:92vw}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>图片查看器</h1><p class="muted">点缩略图打开大图：滚轮缩放、拖拽平移、方向键翻页；六张图都是页面内生成的 SVG 场景，没有外部图片</p></header>
+<section class="panel">
+  <div class="gallery" id="gallery"></div>
+  <p class="kbd">Enter 打开 · Esc 关闭 · ← / → 切换 · + / − 缩放 · 双击切换 2 倍</p>
+</section>
+</main>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="图片查看器">
+  <div class="lbtop">
+    <span class="lbcount" id="lbcount">1 / 6</span>
+    <span class="lbcap" id="lbcap"></span>
+    <div class="lbbtns">
+      <button class="lbbtn" id="zoomout" type="button" aria-label="缩小">−</button>
+      <button class="lbbtn" id="zoomin" type="button" aria-label="放大">+</button>
+      <button class="lbbtn" id="zoomreset" type="button" aria-label="重置缩放">1:1</button>
+      <button class="lbbtn" id="lbclose" type="button" aria-label="关闭查看器">✕</button>
+    </div>
+  </div>
+  <div class="viewport" id="viewport">
+    <div class="inner" id="inner"><div class="holder" id="holder"></div></div>
+    <button class="navbtn navprev" id="prev" type="button" aria-label="上一张">‹</button>
+    <button class="navbtn navnext" id="next" type="button" aria-label="下一张">›</button>
+  </div>
+</div>
+<script>
+function scene(inner){return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-hidden="true">'+inner+'</svg>';}
+const SLIDES=[
+ {title:'山间日出',sub:'层峦与初阳 · 几何风景',svg:scene('<rect width="400" height="300" fill="#f7c873"/><circle cx="200" cy="128" r="42" fill="#e5484d" opacity=".85"/><path d="M0 210 L110 120 L210 205 L300 130 L400 215 L400 300 L0 300 Z" fill="#7a4a63"/><path d="M0 250 L140 170 L260 245 L400 180 L400 300 L0 300 Z" fill="#472b3a"/>')},
+ {title:'海岸波浪',sub:'三层浪与留白 · 几何风景',svg:scene('<rect width="400" height="300" fill="#bfe3ea"/><path d="M0 120 Q 50 90 100 120 T 200 120 T 300 120 T 400 120 L400 300 L0 300 Z" fill="#4fa3c4"/><path d="M0 175 Q 50 145 100 175 T 200 175 T 300 175 T 400 175 L400 300 L0 300 Z" fill="#22708f"/><path d="M0 235 Q 50 205 100 235 T 200 235 T 300 235 T 400 235 L400 300 L0 300 Z" fill="#0f4c64"/><circle cx="330" cy="55" r="24" fill="#fff" opacity=".8"/>')},
+ {title:'都市夜色',sub:'楼群剪影与窗光 · 几何风景',svg:scene('<rect width="400" height="300" fill="#1d2440"/><circle cx="330" cy="52" r="22" fill="#f4e9c8"/><g fill="#0d1020"><rect x="20" y="110" width="60" height="190"/><rect x="95" y="70" width="48" height="230"/><rect x="158" y="130" width="70" height="170"/><rect x="243" y="90" width="52" height="210"/><rect x="310" y="140" width="66" height="160"/></g><g fill="#ffd66e"><rect x="34" y="130" width="9" height="12"/><rect x="56" y="160" width="9" height="12"/><rect x="108" y="96" width="8" height="11"/><rect x="122" y="140" width="8" height="11"/><rect x="176" y="156" width="10" height="12"/><rect x="258" y="120" width="8" height="11"/><rect x="330" y="166" width="9" height="12"/><rect x="352" y="196" width="9" height="12"/></g>')},
+ {title:'林间雾气',sub:'针叶林与雾带 · 几何风景',svg:scene('<rect width="400" height="300" fill="#cfded2"/><g fill="#3d5c46"><path d="M40 230 L80 110 L120 230 Z"/><path d="M110 240 L155 90 L200 240 Z"/><path d="M190 235 L230 120 L270 235 Z"/><path d="M260 245 L305 100 L350 245 Z"/></g><rect y="150" width="400" height="26" fill="#eef4ee" opacity=".75"/><rect y="205" width="400" height="30" fill="#eef4ee" opacity=".85"/><rect y="245" width="400" height="55" fill="#2c4233"/>')},
+ {title:'沙漠黄昏',sub:'沙丘曲线与落日 · 几何风景',svg:scene('<rect width="400" height="300" fill="#f2a65e"/><circle cx="200" cy="150" r="48" fill="#d96f32"/><path d="M0 190 Q 130 140 260 185 T 400 175 L400 300 L0 300 Z" fill="#c97b3d"/><path d="M0 240 Q 160 195 400 235 L400 300 L0 300 Z" fill="#9c5527"/><rect x="316" y="196" width="7" height="34" rx="3" fill="#5d7a3a"/><rect x="305" y="204" width="16" height="7" rx="3.5" fill="#5d7a3a"/><rect x="322" y="210" width="14" height="7" rx="3.5" fill="#5d7a3a"/>')},
+ {title:'极光之夜',sub:'光带与星野 · 几何风景',svg:scene('<rect width="400" height="300" fill="#0b1026"/><g fill="#fff"><circle cx="40" cy="40" r="1.8"/><circle cx="120" cy="70" r="1.3"/><circle cx="210" cy="34" r="1.6"/><circle cx="300" cy="60" r="1.2"/><circle cx="360" cy="30" r="1.7"/><circle cx="80" cy="110" r="1.1"/><circle cx="250" cy="100" r="1.2"/></g><path d="M-20 170 Q 120 60 240 130 T 430 90 L430 150 Q 260 200 120 130 T -20 220 Z" fill="#3ddc97" opacity=".55"/><path d="M-20 200 Q 140 110 280 160 T 430 140 L430 190 Q 240 235 110 175 T -20 250 Z" fill="#7a5cff" opacity=".4"/><path d="M0 300 L0 255 L90 225 L180 252 L270 228 L400 258 L400 300 Z" fill="#060913"/>')}
+];
+const gallery=document.getElementById('gallery'),lb=document.getElementById('lb'),
+holder=document.getElementById('holder'),inner=document.getElementById('inner'),
+viewport=document.getElementById('viewport'),lbcount=document.getElementById('lbcount'),
+lbcap=document.getElementById('lbcap'),closeBtn=document.getElementById('lbclose');
+let cur=0,scale=1,tx=0,ty=0,lastThumb=null;
+SLIDES.forEach((s,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='thumb';
+  b.setAttribute('aria-label','打开大图：'+s.title);
+  const pic=document.createElement('span');pic.className='pic';pic.innerHTML=s.svg;
+  const cap=document.createElement('span');cap.className='cap';cap.textContent=s.title;
+  b.append(pic,cap);b.addEventListener('click',()=>open(i,b));
+  gallery.appendChild(b);
+});
+function applyTransform(){
+  const mx=Math.max(0,(holder.offsetWidth*scale-viewport.clientWidth)/2),
+        my=Math.max(0,(holder.offsetHeight*scale-viewport.clientHeight)/2);
+  tx=Math.min(mx,Math.max(-mx,tx));ty=Math.min(my,Math.max(-my,ty));
+  inner.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
+}
+function show(i,dir){
+  cur=(i+SLIDES.length)%SLIDES.length;
+  scale=1;tx=0;ty=0;applyTransform();
+  holder.innerHTML=SLIDES[cur].svg;
+  holder.className='holder '+(dir==='next'?'from-r':dir==='prev'?'from-l':'fade');
+  lbcount.textContent=(cur+1)+' / '+SLIDES.length;
+  lbcap.textContent=SLIDES[cur].title+' · '+SLIDES[cur].sub;
+}
+function open(i,btn){
+  lastThumb=btn;lb.classList.add('open');document.body.style.overflow='hidden';
+  show(i,null);closeBtn.focus();
+}
+function close(){
+  lb.classList.remove('open');document.body.style.overflow='';
+  if(lastThumb)lastThumb.focus();
+}
+function setZoom(s){
+  scale=Math.min(3,Math.max(1,s));
+  if(scale===1){tx=0;ty=0;}
+  applyTransform();
+}
+closeBtn.addEventListener('click',close);
+document.getElementById('prev').addEventListener('click',()=>show(cur-1,'prev'));
+document.getElementById('next').addEventListener('click',()=>show(cur+1,'next'));
+document.getElementById('zoomin').addEventListener('click',()=>setZoom(scale*1.3));
+document.getElementById('zoomout').addEventListener('click',()=>setZoom(scale/1.3));
+document.getElementById('zoomreset').addEventListener('click',()=>setZoom(1));
+viewport.addEventListener('wheel',e=>{
+  if(!lb.classList.contains('open'))return;
+  e.preventDefault();setZoom(scale*(e.deltaY<0?1.12:0.89));
+},{passive:false});
+viewport.addEventListener('dblclick',e=>{
+  if(e.target.closest('button'))return;
+  setZoom(scale>1?1:2);
+});
+let drag=null;
+viewport.addEventListener('pointerdown',e=>{
+  if(scale<=1||e.target.closest('button'))return;
+  drag={x:e.clientX-tx,y:e.clientY-ty};
+  viewport.setPointerCapture(e.pointerId);
+});
+viewport.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  tx=e.clientX-drag.x;ty=e.clientY-drag.y;applyTransform();
+});
+['pointerup','pointercancel'].forEach(ev=>viewport.addEventListener(ev,()=>{drag=null;}));
+let downBg=false;
+lb.addEventListener('pointerdown',e=>{downBg=e.target===viewport||e.target===inner;});
+lb.addEventListener('click',e=>{if(downBg&&(e.target===viewport||e.target===inner))close();});
+document.addEventListener('keydown',e=>{
+  if(!lb.classList.contains('open'))return;
+  if(e.key==='Escape')close();
+  else if(e.key==='ArrowRight')show(cur+1,'next');
+  else if(e.key==='ArrowLeft')show(cur-1,'prev');
+  else if(e.key==='+'||e.key==='=')setZoom(scale*1.3);
+  else if(e.key==='-')setZoom(scale/1.3);
+  else if(e.key==='0')setZoom(1);
+});
+</script>
+</body></html>

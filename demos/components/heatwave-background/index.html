@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>热浪背景 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2f1ec,#17181a);--surface:light-dark(#ffffff,#232529);--ink:light-dark(#26282a,#eef0ee);--muted:light-dark(#6d716c,#9ba19a);--rule:light-dark(#dedbd2,#3d4045);--accent:light-dark(#c2410c,#ffb37a);--stage:#0d0a24;--stage-ink:#fff6e8}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+/* 舞台：Canvas 铺满，标题压在热场之上（canvas 本身对读屏隐藏）；舞台恒为深色，热力色带才成立 */
+.stage{position:relative;border-radius:12px;overflow:hidden;background:var(--stage);height:340px;cursor:crosshair}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .hero{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;pointer-events:none}
+.stage .hero h2{color:var(--stage-ink);font-size:clamp(24px,5.4vw,38px);margin:0 0 8px;letter-spacing:-.02em;text-shadow:0 2px 22px rgb(0 0 0/.6)}
+.stage .hero p{color:#ffd9a8;margin:0;font-size:14px;text-shadow:0 1px 12px rgb(0 0 0/.65)}
+.controls{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-top:18px}
+.ctl{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted);flex:1;min-width:150px}
+.ctl output{color:var(--ink);font-weight:650}
+input[type="range"]{width:100%;accent-color:var(--accent)}
+.pbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+.pbtn:hover{border-color:var(--accent);color:var(--accent)}
+.readout{font:600 11.5px/1.6 ui-monospace,monospace;color:var(--muted);margin-top:12px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:10px}
+@media (max-width:560px){.stage{height:280px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>热浪背景</h1><p class="muted">舞台底部单点热源不断升起同心热环，热值按热力色带分级着色；移动指针会在场上留下升温的热痕，点击则向外送出一圈热波——整套效果只用 Canvas 2D 逐格采样，不用 WebGL</p></header>
+<section class="panel">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="hero"><div>
+      <h2>像热成像一样看背景</h2>
+      <p>移动指针加热 · 点击发出热波 · 离开视口自动暂停</p>
+    </div></div>
+  </div>
+  <div class="controls">
+    <label class="ctl">热环流速 <output id="oSpeed">1.0×</output>
+      <input type="range" id="rSpeed" min="0" max="2" step="0.2" value="1"></label>
+    <label class="ctl">光标热度 <output id="oHeat">1.0×</output>
+      <input type="range" id="rHeat" min="0" max="2" step="0.2" value="1"></label>
+    <button type="button" class="pbtn" id="btnPause" aria-pressed="false">暂停</button>
+  </div>
+  <p class="readout" id="readout">初始化…</p>
+  <p class="kbd">热痕约 1.6 秒冷却 · 热波扩散约 1.2 秒消退 · 减少动态偏好下只绘制一帧静态热环</p>
+</section>
+<script>
+"use strict";
+const stage=document.getElementById("stage"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const rSpeed=document.getElementById("rSpeed"),rHeat=document.getElementById("rHeat"),
+ oSpeed=document.getElementById("oSpeed"),oHeat=document.getElementById("oHeat"),
+ btn=document.getElementById("btnPause"),readout=document.getElementById("readout");
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const CELL=6,LEVELS=16,TRAIL_MS=1600,PULSE_MS=1200;
+/* 热力色带（冷→热）：深靛沉入舞台底色，逐级蓝→青→绿→黄→橙→亮黄白；量化 16 级出等温带感 */
+const STOPS=[[13,10,36],[27,32,110],[31,64,193],[0,111,214],[0,169,143],[66,186,64],[171,207,47],[255,179,0],[255,87,34],[255,243,176]];
+function buildLUT(){
+  const lut=[];
+  for(let i=0;i<LEVELS;i++){
+    const t=i/(LEVELS-1)*(STOPS.length-1),k=Math.min(STOPS.length-2,Math.floor(t)),f=t-k;
+    const a=STOPS[k],b=STOPS[k+1];
+    lut.push(`rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`);
+  }
+  return lut;
+}
+const LUT=buildLUT();
+let W=0,H=0,raf=0,running=false,manualPause=false,inView=true,phase=0,lastTs=0;
+let trail=[],pulses=[],lastTrailAt=0;
+/* 热场：底部中心热源的同心环（随距离衰减）+ 纵向基底热 + 光标热痕（高斯+时间衰减）+ 点击热波（扩散环前沿） */
+function heat(x,y,now){
+  const sx=W/2,sy=H+26;
+  const d=Math.hypot(x-sx,y-sy);
+  const ring=Math.pow(.5+.5*Math.sin(d*.052-phase),1.6);
+  let v=.34*ring*Math.exp(-d/(H*1.9))+.13*(1-y/H)+.05;
+  for(const p of trail){
+    const age=(now-p.t)/TRAIL_MS;if(age>1)continue;
+    const dd=(x-p.x)*(x-p.x)+(y-p.y)*(y-p.y);
+    v+=p.s*(1-age)*Math.exp(-dd/2600);
+  }
+  for(const p of pulses){
+    const age=(now-p.t)/PULSE_MS;if(age>1)continue;
+    const r=age*430,dd=Math.hypot(x-p.x,y-p.y)-r;
+    v+=.85*(1-age)*Math.exp(-(dd*dd)/1800);
+  }
+  return v>1?1:v;
+}
+function draw(now){
+  const cols=Math.ceil(W/CELL),rows=Math.ceil(H/CELL);
+  ctx.fillStyle=LUT[0];ctx.fillRect(0,0,W,H);
+  for(let j=0;j<rows;j++){
+    for(let i=0;i<cols;i++){
+      const v=heat(i*CELL+CELL/2,j*CELL+CELL/2,now);
+      const lv=Math.min(LEVELS-1,Math.floor(v*LEVELS));
+      if(lv===0)continue;
+      ctx.fillStyle=LUT[lv];
+      ctx.fillRect(i*CELL,j*CELL,CELL+1,CELL+1);
+    }
+  }
+  readout.textContent=`网格 ${cols} × ${rows} ＝ ${cols*rows} 个采样点 · 格距 ${CELL}px · 热力 ${LEVELS} 级 · 热痕 ${trail.length} 点 · ${running?"运行中":(reduced?"静态帧（减少动态偏好）":"已暂停")}`;
+}
+function loop(ts){
+  if(!running)return;
+  const dt=Math.min(50,ts-lastTs);lastTs=ts;
+  phase+=dt*.0021*Number(rSpeed.value);
+  const now=performance.now();
+  trail=trail.filter(p=>now-p.t<TRAIL_MS);
+  pulses=pulses.filter(p=>now-p.t<PULSE_MS);
+  draw(now);
+  raf=requestAnimationFrame(loop);
+}
+function sync(){
+  const should=!reduced&&!manualPause&&inView&&!document.hidden;
+  if(should&&!running){running=true;lastTs=performance.now();raf=requestAnimationFrame(loop);}
+  else if(!should&&running){running=false;cancelAnimationFrame(raf);draw(performance.now());}
+  else if(!should){draw(performance.now());}
+  btn.textContent=manualPause?"继续":"暂停";
+  btn.setAttribute("aria-pressed",String(manualPause));
+}
+function resize(){
+  const rect=stage.getBoundingClientRect();
+  const dpr=Math.min(1.5,devicePixelRatio||1);
+  W=Math.round(rect.width);H=Math.round(rect.height);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw(performance.now());
+}
+function stagePos(e){const r=stage.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+stage.addEventListener("pointermove",e=>{
+  if(reduced)return;
+  const now=performance.now();
+  if(now-lastTrailAt<24)return;                    // 热痕采样节流，避免点列过密
+  lastTrailAt=now;
+  const p=stagePos(e);
+  trail.push({x:p.x,y:p.y,t:now,s:.5*Number(rHeat.value)});
+  if(trail.length>90)trail.splice(0,trail.length-90);
+});
+stage.addEventListener("pointerdown",e=>{
+  if(reduced)return;
+  const p=stagePos(e);
+  pulses.push({x:p.x,y:p.y,t:performance.now()});
+  if(pulses.length>4)pulses.splice(0,pulses.length-4);
+});
+new ResizeObserver(resize).observe(stage);
+new IntersectionObserver(en=>{inView=en[0].isIntersecting;sync();},{threshold:.05}).observe(stage);
+document.addEventListener("visibilitychange",sync);
+rSpeed.addEventListener("input",()=>{oSpeed.textContent=Number(rSpeed.value).toFixed(1)+"×";if(!running)draw(performance.now());});
+rHeat.addEventListener("input",()=>{oHeat.textContent=Number(rHeat.value).toFixed(1)+"×";});
+btn.addEventListener("click",()=>{manualPause=!manualPause;sync();});
+resize();sync();
+</script>
+</main></body></html>

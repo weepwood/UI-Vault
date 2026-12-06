@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>打字机文本 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dots{display:flex;gap:6px;margin-left:auto;align-items:center}
+.dots button{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:grid;place-items:center}
+.dots button i{width:8px;height:8px;border-radius:50%;background:var(--rule);display:block}
+.dots button[aria-current="true"]{border-color:var(--accent)}
+.dots button[aria-current="true"] i{background:var(--accent)}
+.typebox{font-size:clamp(19px,3.6vw,25px);line-height:1.65;font-weight:600;margin:22px 0 6px;min-height:3.3em}
+.cursor{display:inline-block;width:2.5px;height:1.02em;background:var(--accent);margin-left:2px;vertical-align:-0.14em;animation:blink 1.06s steps(1) infinite}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion: reduce){.cursor{animation:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>打字机文本</h1><p class="muted">多句短语逐字打出、停顿、删掉再换下一句：像真人敲键盘一样有节奏</p></header>
+<section class="panel">
+  <div class="controls">
+    <button type="button" class="primary" id="pause" aria-pressed="false">暂停</button>
+    <button type="button" id="restart">重新开始</button>
+    <div class="dots" id="dots" role="group" aria-label="短语切换"></div>
+  </div>
+  <p class="typebox"><span id="typed" aria-hidden="true"></span><span class="cursor" id="cursor" aria-hidden="true"></span></p>
+  <p class="sr-only" id="fullText"></p>
+  <p class="muted" role="status" id="status">正在逐字打出第 1 句。</p>
+</section>
+</main>
+<script>
+const PHRASES=['把想法一字一句打出来，节奏由你定。','写错了？删掉重来，也是一种前进。','先给结论，再补理由，最后给行动。'];
+const TYPE_MS=95,DELETE_MS=38,HOLD_MS=1500,GAP_MS=420,PUNCT_PAUSE=360;
+const PUNCT='，。；：？！、';
+const typed=document.getElementById('typed'),fullText=document.getElementById('fullText'),status=document.getElementById('status');
+const pauseBtn=document.getElementById('pause'),dotsEl=document.getElementById('dots');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let pi=0,ci=0,mode='typing',timer=null,manualPause=false,autoPaused=false;
+const dots=PHRASES.map((_,i)=>{
+  const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`跳到第 ${i+1} 句`);
+  b.setAttribute('aria-current',i===0?'true':'false');b.innerHTML='<i></i>';
+  b.addEventListener('click',()=>jump(i));
+  dotsEl.append(b);return b;
+});
+function render(){typed.textContent=PHRASES[pi].slice(0,ci);}
+function announce(){status.textContent=reduce.matches?`减少动效模式：直接显示第 ${pi+1} 句全文。`:`正在逐字打出第 ${pi+1} 句（共 ${PHRASES.length} 句）。`;}
+function setPhrase(i){
+  pi=i;ci=0;mode='typing';
+  dots.forEach((d,k)=>d.setAttribute('aria-current',k===pi?'true':'false'));
+  fullText.textContent=PHRASES[pi];
+  if(reduce.matches)ci=PHRASES[pi].length; // 减少动效时任何切句都直接给全文
+  render();announce();
+}
+function delay(){
+  if(mode==='typing'){
+    const prev=PHRASES[pi][ci-1];
+    return TYPE_MS+(prev&&PUNCT.includes(prev)?PUNCT_PAUSE:0);
+  }
+  if(mode==='holding')return HOLD_MS;
+  if(mode==='deleting')return DELETE_MS;
+  return GAP_MS;
+}
+function step(){
+  const text=PHRASES[pi];
+  if(mode==='typing'){
+    ci++;
+    render();
+    if(ci>=text.length)mode='holding';
+  }else if(mode==='holding'){
+    mode='deleting';
+  }else if(mode==='deleting'){
+    ci--;
+    render();
+    if(ci<=0)mode='gap';
+  }else{ // gap → 下一句
+    setPhrase((pi+1)%PHRASES.length);
+  }
+  timer=setTimeout(step,delay());
+}
+function start(){clearTimeout(timer);timer=setTimeout(step,delay());}
+function stop(){clearTimeout(timer);timer=null;}
+function jump(i){setPhrase(i);if(!manualPause&&!reduce.matches)start();}
+pauseBtn.addEventListener('click',()=>{
+  manualPause=!manualPause;
+  pauseBtn.setAttribute('aria-pressed',String(manualPause));
+  pauseBtn.textContent=manualPause?'继续':'暂停';
+  if(manualPause){stop();status.textContent='已暂停。';}
+  else{announce();start();}
+});
+document.getElementById('restart').addEventListener('click',()=>{setPhrase(0);if(!manualPause&&!reduce.matches)start();});
+document.addEventListener('visibilitychange',()=>{
+  if(reduce.matches)return;
+  if(document.hidden){if(timer!==null){autoPaused=true;stop();}}
+  else if(autoPaused&&!manualPause){autoPaused=false;start();}
+});
+setPhrase(0);
+if(reduce.matches){
+  ci=PHRASES[0].length;render();
+  pauseBtn.disabled=true;
+  status.textContent='已启用减少动效：直接显示全文，不逐字播放。';
+}else{
+  start();
+}
+</script></body></html>

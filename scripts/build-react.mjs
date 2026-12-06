@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import {ROOT} from './lib/catalog.mjs';
 import {resolve} from 'node:path';
+import {rm} from 'node:fs/promises';
 
 // 只打包主站 React 组件：demos/** 和 subprojects/** 保留各自运行框架。
 // 构建产物仍交给现有白名单发布器统一指纹化，兼容 GitHub Pages 子路径。
@@ -18,12 +19,19 @@ const shared = {
   logLevel:'info'
 };
 
+// 主 bundle 启用代码分割：懒加载面板（搜索/项目弹窗/参数面板）的 chunk 输出到
+// assets/chunks/（内容哈希命名、已 gitignore）。构建前清掉旧 chunk，避免哈希轮换后残留。
+await rm(resolve(ROOT,'assets/chunks'),{recursive:true,force:true});
+
 await Promise.all([
   build({...shared,format:'iife',entryPoints:[resolve(ROOT,'src/source-highlight-worker.js')],outfile:resolve(ROOT,'assets/source-highlight-worker.js')}),
   build({
     ...shared,
+    splitting:true,
     entryPoints:[resolve(ROOT,'src/react-workbench.jsx')],
-    outfile:resolve(ROOT,'assets/react-workbench.js')
+    outdir:resolve(ROOT,'assets'),
+    entryNames:'react-workbench',
+    chunkNames:'chunks/[name]-[hash]'
   }),
   build({
     ...shared,
