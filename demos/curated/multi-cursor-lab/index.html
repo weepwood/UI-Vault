@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码编辑多光标 · 多选区同步编辑与列选择</title>
+<style>
+/* TUNING
+   主题 Token：--bg/--panel/--ink/--muted/--line/--accent（主选区）/--second（次选区），
+   改色只动变量即可；编辑器为深色面，--code-* 控制代码区。
+   布局阈值：900px 以下工具栏换行、编辑器横向滚动，行高与字宽由脚本测量。
+   可调交互：脚本顶部 PARAMS（字号、光标闪烁、整词匹配、撤销上限），
+   界面内滑杆与开关与 PARAMS 同源。 */
+:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#7a7264;--line:#ddd5c4;--accent:#b3541e;--second:#2e6f6a;--radius:14px;
+--code-bg:#26221c;--code-ink:#ece5d8;--code-muted:#9a8f7a;--code-line:rgba(255,255,255,.06);--sel-main:rgba(224,122,58,.45);--sel-second:rgba(72,169,160,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:24px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 18px;max-width:74ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#editorWrap{overflow:auto;border-radius:10px;background:var(--code-bg);max-height:460px}
+#editor{position:relative;min-height:300px;padding:12px 0;cursor:text;outline-offset:-2px}
+#editor:focus-visible{outline:2px solid var(--accent)}
+.line{position:relative;height:22px;line-height:22px;white-space:pre;color:var(--code-ink);
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.line.current{background:var(--code-line)}
+.line .no{position:absolute;left:0;width:44px;text-align:right;padding-right:12px;color:var(--code-muted);user-select:none;font-size:.85em}
+.line .text{position:absolute;left:56px;top:0}
+#overlay{position:absolute;inset:0;pointer-events:none}
+.selRect{position:absolute;border-radius:2px}
+.selRect.main{background:var(--sel-main)}
+.selRect.second{background:var(--sel-second)}
+.cursorBar{position:absolute;width:2px;height:20px;margin-top:1px}
+.cursorBar.main{background:#f0954f}
+.cursorBar.second{background:#5fc4b8}
+.blink .cursorBar{animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.readout{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:13px;margin-top:10px}
+.readout b{color:var(--ink);font-variant-numeric:tabular-nums}
+.controls{display:grid;gap:10px;margin-top:14px;font-size:14px}
+.controls label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.controls input[type=range]{flex:1;min-width:120px;max-width:320px}
+.hint{color:var(--muted);font-size:13px;margin-top:10px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff;font:12px ui-monospace,monospace}
+footer{color:var(--muted);font-size:13px;margin-top:22px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){#editorWrap{max-height:380px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>代码编辑多光标</h1>
+  <p class="sub">虚构代码文本上的多选区编辑：Alt+点击添加光标、双击选词后 Ctrl/⌘+D 逐个选同词、Alt+拖拽列选择，打字与退格在所有选区同步生效，重叠选区自动合并。主选区为橙色，次选区为青色。</p>
+  <section class="card" aria-label="多光标编辑器">
+    <div class="toolbar">
+      <button type="button" id="nextBtn" class="primary">选下一个同词</button>
+      <button type="button" id="allBtn">全选同词</button>
+      <button type="button" id="aboveBtn">上方加光标</button>
+      <button type="button" id="belowBtn">下方加光标</button>
+      <button type="button" id="collapseBtn">收回单光标</button>
+      <button type="button" id="undoBtn">撤销</button>
+      <button type="button" id="resetBtn">重置演示</button>
+    </div>
+    <div id="editorWrap">
+      <div id="editor" class="blink" tabindex="0" role="textbox" aria-multiline="true"
+        aria-label="虚构代码编辑区。点击定位，Alt 加点击添加光标，双击选词，Ctrl 或 Command 加 D 选下一个同词，Alt 加拖拽列选择，Esc 收回单光标。"></div>
+    </div>
+    <div class="readout">
+      <span>选区 <b id="selCount">1</b> 个</span>
+      <span>主选区 <b id="mainPos">第 1 行，第 1 列</b></span>
+      <span>已选字符 <b id="selChars">0</b></span>
+      <span>文档 <b id="docInfo">—</b></span>
+    </div>
+    <div class="controls">
+      <label>字号 <input type="range" id="fontSize" min="12" max="18" step="1" value="14"> <b id="fontSizeVal">14px</b></label>
+      <label><input type="checkbox" id="blinkToggle" checked> 光标闪烁（减少动效时自动停用）</label>
+      <label><input type="checkbox" id="wholeWordToggle" checked> 选同词时整词匹配</label>
+    </div>
+    <p class="hint">试一试：双击任意一个 <kbd>total</kbd> → 连按 <kbd>Ctrl/⌘+D</kbd> 把其余 total 逐个选上 → 直接打字改名，所有选区同步替换。键盘：方向键移动全部光标，<kbd>Shift</kbd>+方向键扩选，<kbd>Ctrl/⌘+Alt+↑/↓</kbd> 上下加光标，<kbd>Esc</kbd> 收回单光标，<kbd>Ctrl/⌘+Z</kbd> 撤销。Alt+拖拽为列选择。</p>
+  </section>
+  <footer>设计参考 <a href="https://codemirror.net/docs/ref/">CodeMirror 6 多选区</a>（MIT 许可证）的交互方向：<code>EditorState.allowMultipleSelections</code> 允许多个选区范围、<code>drawSelection</code> 自绘主/次选区与光标、重叠范围自动合并排序、一个范围标记为主选区、<code>replaceSelection</code> / <code>changeByRange</code> 对每个选区同步应用编辑。本页为独立重实现，未复制或移植 CodeMirror 源码，未引入任何依赖；代码文本为虚构演示数据，不保存、不外发。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const PARAMS={fontSize:14,blink:true,wholeWord:true,undoLimit:100};
+const LINE_H=22,GUTTER=56;
+const INITIAL_DOC=[
+'// 虚构订单汇总（演示数据）',
+'function summarize(items) {',
+'  let total = 0;',
+'  let count = 0;',
+'  for (const item of items) {',
+'    const price = item.price;',
+'    const qty = item.qty;',
+'    total += price * qty;',
+'    count += qty;',
+'    if (price > 100) {',
+'      total -= price * 0.05;',
+'    }',
+'  }',
+'  const average = count ? total / count : 0;',
+'  return { total, count, average };',
+'}',
+'',
+'const report = summarize(cart);',
+'console.log("total:", report.total);',
+'console.log("count:", report.count);'
+].join('\n');
+
+let doc=INITIAL_DOC;
+let selections=[{anchor:0,head:0}]; // 唯一状态：选区数组 + 主选区下标
+let mainIndex=0;
+let undoStack=[],redoStack=[];
+let charW=8.4;
+
+const $=id=>document.getElementById(id);
+const editor=$('editor'),live=$('live');
+function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+
+/* ---------- 坐标换算：文档是扁平字符串，行列由偏移派生 ---------- */
+function lineStarts(){
+  const starts=[0];
+  for(let i=0;i<doc.length;i++) if(doc[i]==='\n') starts.push(i+1);
+  return starts;
+}
+function posToLineCol(pos){
+  const starts=lineStarts();
+  let line=0;
+  while(line+1<starts.length&&starts[line+1]<=pos) line++;
+  return {line,col:pos-starts[line]};
+}
+function lineLength(line){
+  const starts=lineStarts();
+  const start=starts[line];
+  const end=line+1<starts.length?starts[line+1]-1:doc.length;
+  return end-start;
+}
+function lineColToPos(line,col){
+  const starts=lineStarts();
+  const l=Math.max(0,Math.min(line,starts.length-1));
+  const c=Math.max(0,Math.min(col,lineLength(l)));
+  return starts[l]+c;
+}
+function rangeOf(sel){return {from:Math.min(sel.anchor,sel.head),to:Math.max(sel.anchor,sel.head)};}
+
+/* ---------- 选区规范化：排序 + 重叠/相接合并，主选区跟随 ---------- */
+function mergeRanges(list,mainRef){
+  const sorted=list.map((s,i)=>({...s,wasMain:i===mainRef}))
+    .sort((a,b)=>rangeOf(a).from-rangeOf(b).from||rangeOf(a).to-rangeOf(b).to);
+  const merged=[];
+  for(const sel of sorted){
+    const r=rangeOf(sel);
+    const last=merged[merged.length-1];
+    if(last&&r.from<=rangeOf(last).to){
+      // 合并：保留先到者的方向，头取更远一端
+      const lastR=rangeOf(last);
+      const newTo=Math.max(lastR.to,r.to);
+      if(last.head>=last.anchor) last.head=newTo; else last.anchor=newTo;
+      last.wasMain=last.wasMain||sel.wasMain;
+    }else merged.push({...sel});
+  }
+  let main=merged.findIndex(s=>s.wasMain);
+  if(main<0) main=0;
+  merged.forEach(s=>delete s.wasMain);
+  return {selections:merged,mainIndex:main};
+}
+function normalizeSelections(announceMerge){
+  const before=selections.length;
+  const out=mergeRanges(selections,mainIndex);
+  selections=out.selections;mainIndex=out.mainIndex;
+  if(announceMerge&&selections.length<before)
+    announce('选区重叠，已自动合并为 '+selections.length+' 个选区');
+}
+
+/* ---------- 编辑：对每个选区同步应用（changeByRange 的等价物） ---------- */
+function pushUndo(){
+  undoStack.push({doc,selections:JSON.parse(JSON.stringify(selections)),mainIndex});
+  if(undoStack.length>PARAMS.undoLimit) undoStack.shift();
+  redoStack=[];
+}
+function applyEdit(editFn,label){
+  pushUndo();
+  // 从前往后改并累计偏移量 shift：每个选区的旧坐标 + shift 即新坐标
+  const order=selections.map((s,i)=>({s,i})).sort((a,b)=>rangeOf(a.s).from-rangeOf(b.s).from);
+  const next=new Array(selections.length);
+  const origDoc=doc;
+  let shift=0;
+  for(const {s,i} of order){
+    const r=rangeOf(s);
+    const res=editFn(origDoc,r,s); // {from,to,text,cursor} 以旧文档坐标描述替换
+    doc=doc.slice(0,res.from+shift)+res.text+doc.slice(res.to+shift);
+    next[i]={anchor:res.cursor+shift,head:res.cursor+shift};
+    shift+=res.text.length-(res.to-res.from);
+  }
+  selections=next;
+  normalizeSelections(false);
+  renderEditor();
+  if(label) announce(label+'，共 '+selections.length+' 个选区');
+}
+function replaceSelections(text){
+  applyEdit((d,r)=>({from:r.from,to:r.to,text,cursor:r.from+text.length}),
+    text==='\n'?'已在所有选区换行':'已在 '+selections.length+' 个选区同步输入');
+}
+function deleteSelections(forward){
+  let changed=false;
+  applyEdit((d,r)=>{
+    if(r.from!==r.to){changed=true;return {from:r.from,to:r.to,text:'',cursor:r.from};}
+    if(forward&&r.from<d.length){changed=true;return {from:r.from,to:r.from+1,text:'',cursor:r.from};}
+    if(!forward&&r.from>0){changed=true;return {from:r.from-1,to:r.from,text:'',cursor:r.from-1};}
+    return {from:r.from,to:r.to,text:'',cursor:r.from};
+  },changed?(forward?'已同步向前删除':'已同步退格删除'):null);
+  if(!changed){undoStack.pop();renderEditor();}
+}
+
+/* ---------- 选词与同词多选 ---------- */
+function wordAt(pos){
+  const isWord=ch=>/[A-Za-z0-9_$]/.test(ch||'');
+  let from=pos,to=pos;
+  while(from>0&&isWord(doc[from-1])) from--;
+  while(to<doc.length&&isWord(doc[to])) to++;
+  return from===to?null:{from,to,text:doc.slice(from,to)};
+}
+function occurrencesOf(text){
+  const out=[];let idx=0;
+  while(true){
+    const found=doc.indexOf(text,idx);
+    if(found<0) break;
+    const before=doc[found-1],after=doc[found+text.length];
+    const boundary=!/[\w$]/.test(before||'')&&!/[\w$]/.test(after||'');
+    if(!PARAMS.wholeWord||boundary) out.push({from:found,to:found+text.length});
+    idx=found+1;
+  }
+  return out;
+}
+function selectNextOccurrence(){
+  const main=selections[mainIndex],r=rangeOf(main);
+  if(r.from===r.to){
+    const w=wordAt(r.from);
+    if(!w){announce('光标处没有可选取的词');return;}
+    selections[mainIndex]={anchor:w.from,head:w.to};
+    normalizeSelections(false);renderEditor();
+    announce('已选中「'+w.text+'」，再按一次选下一个');
+    return;
+  }
+  const text=doc.slice(r.from,r.to);
+  const occ=occurrencesOf(text);
+  const taken=new Set(selections.map(s=>rangeOf(s).from));
+  const after=occ.filter(o=>o.from>r.from&&!taken.has(o.from));
+  const before=occ.filter(o=>o.from<r.from&&!taken.has(o.from));
+  const next=after[0]||before[0];
+  if(!next){announce('「'+text+'」的全部 '+occ.length+' 处都已选中');return;}
+  selections.push({anchor:next.from,head:next.to});
+  mainIndex=selections.length-1;
+  normalizeSelections(false);renderEditor();
+  announce('已选 '+selections.length+' / '+occ.length+' 处「'+text+'」');
+}
+function selectAllOccurrences(){
+  const main=selections[mainIndex],r=rangeOf(main);
+  const w=r.from===r.to?wordAt(r.from):{from:r.from,to:r.to,text:doc.slice(r.from,r.to)};
+  if(!w){announce('光标处没有可选取的词');return;}
+  const occ=occurrencesOf(w.text);
+  selections=occ.map(o=>({anchor:o.from,head:o.to}));
+  mainIndex=Math.max(0,occ.findIndex(o=>o.from===w.from));
+  normalizeSelections(false);renderEditor();
+  announce('已全选 '+selections.length+' 处「'+w.text+'」');
+}
+
+/* ---------- 添加光标 / 列选择 / 收回 ---------- */
+function addCursor(pos,label){
+  selections.push({anchor:pos,head:pos});
+  mainIndex=selections.length-1;
+  normalizeSelections(true);renderEditor();
+  const lc=posToLineCol(pos);
+  announce((label||'已添加光标')+'，共 '+selections.length+' 个选区，主选区在第 '+(lc.line+1)+' 行');
+}
+function addCursorVertical(dir){
+  const main=selections[mainIndex];
+  const lc=posToLineCol(main.head);
+  const targetLine=lc.line+dir;
+  if(targetLine<0||targetLine>=lineStarts().length){announce(dir<0?'已到第一行':'已到最后一行');return;}
+  addCursor(lineColToPos(targetLine,lc.col),dir<0?'已在上方添加光标':'已在下方添加光标');
+}
+function columnSelect(a,b,quiet){ // a/b 为 {line,col}
+  const l1=Math.min(a.line,b.line),l2=Math.max(a.line,b.line);
+  const c1=Math.min(a.col,b.col),c2=Math.max(a.col,b.col);
+  selections=[];
+  for(let line=l1;line<=l2;line++){
+    const from=lineColToPos(line,c1),to=lineColToPos(line,c2);
+    selections.push({anchor:from,head:to});
+  }
+  mainIndex=b.line>=a.line?selections.length-1:0;
+  normalizeSelections(false);renderEditor();
+  if(!quiet) announce('列选择：第 '+(l1+1)+'–'+(l2+1)+' 行，共 '+selections.length+' 个选区');
+}
+function collapseToMain(){
+  const main=selections[mainIndex];
+  selections=[{anchor:main.head,head:main.head}];
+  mainIndex=0;renderEditor();
+  announce('已收回单光标');
+}
+
+/* ---------- 键盘移动：全部选区一起动，纵向保留目标列 ---------- */
+function moveSelections(key,extend){
+  selections=selections.map(sel=>{
+    const r=rangeOf(sel);
+    if(key==='ArrowLeft'||key==='ArrowRight'){
+      const dir=key==='ArrowLeft'?-1:1;
+      if(extend) return {anchor:sel.anchor,head:Math.max(0,Math.min(doc.length,sel.head+dir))};
+      if(r.from!==r.to) {const p=dir<0?r.from:r.to;return {anchor:p,head:p};}
+      const p=Math.max(0,Math.min(doc.length,sel.head+dir));
+      return {anchor:p,head:p};
+    }
+    if(key==='ArrowUp'||key==='ArrowDown'){
+      const dir=key==='ArrowUp'?-1:1;
+      const lc=posToLineCol(sel.head);
+      const goal=sel.goalCol!=null?sel.goalCol:lc.col;
+      const pos=lineColToPos(lc.line+dir,goal);
+      return extend?{anchor:sel.anchor,head:pos,goalCol:goal}:{anchor:pos,head:pos,goalCol:goal};
+    }
+    if(key==='Home'||key==='End'){
+      const lc=posToLineCol(sel.head);
+      const pos=key==='Home'?lineColToPos(lc.line,0):lineColToPos(lc.line,lineLength(lc.line));
+      return extend?{anchor:sel.anchor,head:pos}:{anchor:pos,head:pos};
+    }
+    return sel;
+  });
+  normalizeSelections(true);renderEditor();
+}
+
+/* ---------- 渲染：行、选区矩形、光标全部由状态派生 ---------- */
+function measureChar(){
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.font=PARAMS.fontSize+'px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  charW=ctx.measureText('MMMMMMMMMM').width/10;
+}
+function renderEditor(){
+  const lines=doc.split('\n');
+  const mainLine=posToLineCol(selections[mainIndex].head).line;
+  const maxLen=Math.max(...lines.map(l=>l.length),10);
+  editor.style.width=(GUTTER+maxLen*charW+48)+'px';
+  editor.style.fontSize=PARAMS.fontSize+'px';
+  editor.classList.toggle('blink',PARAMS.blink);
+  let html='';
+  lines.forEach((text,i)=>{
+    html+='<div class="line'+(i===mainLine?' current':'')+'"><span class="no">'+(i+1)+
+      '</span><span class="text">'+escapeHtml(text||' ')+'</span></div>';
+  });
+  html+='<div id="overlay" aria-hidden="true">';
+  selections.forEach((sel,i)=>{
+    const r=rangeOf(sel),cls=i===mainIndex?'main':'second';
+    if(r.from!==r.to){
+      const a=posToLineCol(r.from),b=posToLineCol(r.to);
+      for(let line=a.line;line<=b.line;line++){
+        const c1=line===a.line?a.col:0;
+        const c2=line===b.line?b.col:lineLength(line)+1;
+        html+='<div class="selRect '+cls+'" style="left:'+(GUTTER+c1*charW)+'px;top:'+(12+line*LINE_H)+
+          'px;width:'+Math.max(charW,(c2-c1)*charW)+'px;height:'+LINE_H+'px"></div>';
+      }
+    }
+    const h=posToLineCol(sel.head);
+    html+='<div class="cursorBar '+cls+'" style="left:'+(GUTTER+h.col*charW-1)+'px;top:'+(12+h.line*LINE_H)+'px"></div>';
+  });
+  html+='</div>';
+  editor.innerHTML=html;
+  const main=selections[mainIndex],mlc=posToLineCol(main.head);
+  $('selCount').textContent=selections.length;
+  $('mainPos').textContent='第 '+(mlc.line+1)+' 行，第 '+(mlc.col+1)+' 列';
+  $('selChars').textContent=selections.reduce((n,s)=>{const r=rangeOf(s);return n+(r.to-r.from);},0);
+  $('docInfo').textContent=lines.length+' 行 / '+doc.length+' 字符';
+  $('undoBtn').disabled=!undoStack.length;
+}
+function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ---------- 指针：点击定位 / Alt+点击加光标 / 拖拽选区 / Alt+拖拽列选择 ---------- */
+let drag=null;
+function eventLineCol(e){
+  const rect=editor.getBoundingClientRect();
+  const x=e.clientX-rect.left-GUTTER, y=e.clientY-rect.top-12;
+  const line=Math.max(0,Math.min(lineStarts().length-1,Math.floor(y/LINE_H)));
+  const col=Math.max(0,Math.round(x/charW));
+  return {line,col};
+}
+editor.addEventListener('pointerdown',e=>{
+  editor.focus();
+  const lc=eventLineCol(e);
+  drag={start:lc,alt:e.altKey,shift:e.shiftKey,moved:false,prev:JSON.parse(JSON.stringify(selections)),prevMain:mainIndex};
+  editor.setPointerCapture(e.pointerId);
+});
+editor.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const lc=eventLineCol(e);
+  if(lc.line!==drag.start.line||lc.col!==drag.start.col) drag.moved=true;
+  if(!drag.moved) return;
+  if(drag.alt){columnSelect(drag.start,lc,true);return;}
+  const anchor=lineColToPos(drag.start.line,drag.start.col);
+  const head=lineColToPos(lc.line,lc.col);
+  selections=[{anchor,head}];mainIndex=0;renderEditor();
+});
+editor.addEventListener('pointerup',e=>{
+  if(!drag) return;
+  const lc=eventLineCol(e);
+  const pos=lineColToPos(lc.line,lc.col);
+  if(!drag.moved){
+    if(drag.alt){selections=drag.prev;mainIndex=drag.prevMain;addCursor(pos);}
+    else if(drag.shift){
+      selections[mainIndex]={anchor:selections[mainIndex].anchor,head:pos};
+      normalizeSelections(true);renderEditor();
+    }else{selections=[{anchor:pos,head:pos}];mainIndex=0;renderEditor();}
+  }
+  if(drag.alt&&drag.moved) columnSelect(drag.start,lc);
+  drag=null;
+});
+editor.addEventListener('dblclick',e=>{
+  const lc=eventLineCol(e);
+  const w=wordAt(lineColToPos(lc.line,lc.col));
+  if(w){selections=[{anchor:w.from,head:w.to}];mainIndex=0;renderEditor();
+    announce('已选中「'+w.text+'」，Ctrl/⌘+D 选下一个');}
+});
+
+/* ---------- 键盘全流程 ---------- */
+editor.addEventListener('keydown',e=>{
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&(e.key==='d'||e.key==='D')){e.preventDefault();selectNextOccurrence();return;}
+  if(mod&&e.shiftKey&&(e.key==='l'||e.key==='L')){e.preventDefault();selectAllOccurrences();return;}
+  if(mod&&e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+    e.preventDefault();addCursorVertical(e.key==='ArrowUp'?-1:1);return;}
+  if(mod&&(e.key==='z'||e.key==='Z')){
+    e.preventDefault();
+    const from=e.shiftKey?redoStack:undoStack, to=e.shiftKey?undoStack:redoStack;
+    if(!from.length){announce(e.shiftKey?'没有可重做的编辑':'没有可撤销的编辑');return;}
+    to.push({doc,selections:JSON.parse(JSON.stringify(selections)),mainIndex});
+    const snap=from.pop();doc=snap.doc;selections=snap.selections;mainIndex=snap.mainIndex;
+    renderEditor();announce(e.shiftKey?'已重做':'已撤销');return;
+  }
+  if(mod&&(e.key==='a'||e.key==='A')){
+    e.preventDefault();selections=[{anchor:0,head:doc.length}];mainIndex=0;renderEditor();
+    announce('已全选文档');return;
+  }
+  if(e.key==='Escape'){e.preventDefault();collapseToMain();return;}
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+    e.preventDefault();moveSelections(e.key,e.shiftKey);return;}
+  if(e.key==='Backspace'){e.preventDefault();deleteSelections(false);return;}
+  if(e.key==='Delete'){e.preventDefault();deleteSelections(true);return;}
+  if(e.key==='Enter'){e.preventDefault();replaceSelections('\n');return;}
+  if(e.key==='Tab'){e.preventDefault();replaceSelections('  ');return;}
+  if(e.key.length===1&&!mod&&!e.altKey){e.preventDefault();replaceSelections(e.key);}
+});
+
+/* ---------- 工具栏与参数 ---------- */
+$('nextBtn').addEventListener('click',()=>{editor.focus();selectNextOccurrence();});
+$('allBtn').addEventListener('click',()=>{editor.focus();selectAllOccurrences();});
+$('aboveBtn').addEventListener('click',()=>{editor.focus();addCursorVertical(-1);});
+$('belowBtn').addEventListener('click',()=>{editor.focus();addCursorVertical(1);});
+$('collapseBtn').addEventListener('click',()=>{editor.focus();collapseToMain();});
+$('undoBtn').addEventListener('click',()=>{
+  editor.focus();
+  editor.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
+});
+$('resetBtn').addEventListener('click',()=>{
+  doc=INITIAL_DOC;selections=[{anchor:0,head:0}];mainIndex=0;undoStack=[];redoStack=[];
+  renderEditor();editor.focus();announce('已重置演示文档');
+});
+$('fontSize').addEventListener('input',e=>{
+  PARAMS.fontSize=+e.target.value;$('fontSizeVal').textContent=PARAMS.fontSize+'px';
+  measureChar();renderEditor();
+});
+$('blinkToggle').addEventListener('change',e=>{PARAMS.blink=e.target.checked;renderEditor();});
+$('wholeWordToggle').addEventListener('change',e=>{
+  PARAMS.wholeWord=e.target.checked;
+  announce(PARAMS.wholeWord?'选同词改为整词匹配':'选同词改为子串匹配');
+});
+
+measureChar();
+renderEditor();
+</script>
+</body>
+</html>
