@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线绘画 · 范画筛选、构图进度与作品点评</title>
+<style>
+/* TUNING
+主题：画布米白底 + 墨蓝 + 赭石点缀；时段占用、点评阶段与构图步骤完成均用文字加边框/纹理
+双表达，不只靠颜色区分。范画与价格虚构，范画示意为内嵌 SVG 占位。
+布局阈值：>1040px 左侧范画/构图/课时包/时段 + 右侧试算/点评栏；<1040px 单列。
+可调交互：范画在 PAINTINGS，构图步骤池在 STEP_POOL，课时包在 PACKAGES，
+附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#eef1f4;--panel:#fbfcfd;--ink:#22303c;--muted:#68788a;--line:#ccd6df;--accent:#9a5b2e;--accent-dark:#7a4520;--accent-soft:#f7ead9;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#eef1f4 0 6px,#ccd6df 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.task b{display:block;font-size:15px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.task.now{border-style:dashed}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+.stage-view{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;text-align:center}
+.stage-view svg{max-width:340px;width:100%;height:auto}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线绘画 · 范画筛选、构图进度与作品点评</h1>
+<p class="lede">虚构演示：范画、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实绘画图像，范画示意为内嵌 SVG 占位，不真上课、不上传作品、不联网、不保存。先筛选范画，再勾选构图步骤推进进度，用九宫格与对角线辅助线查看构图，选课时包与时段提交作品点评。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-book">
+<h2 id="h-book">1 · 选临摹范画</h2>
+<div class="chips" id="theme-chips" role="group" aria-label="按题材筛选"></div>
+<div class="row">
+<label>难度 <select id="level" aria-label="难度">
+<option value="全部">全部</option><option value="入门">入门</option><option value="进阶">进阶</option><option value="高阶">高阶</option>
+</select></label>
+<label>步骤上限 <select id="step-cap" aria-label="步骤上限">
+<option value="0">不限</option><option value="8">8 步内</option><option value="10">10 步内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="priceAsc">单节价低到高</option><option value="steps">步骤少到多</option><option value="learners">学员数</option>
+</select></label>
+</div>
+<div class="options" id="books" style="margin-top:12px"></div>
+<p class="hint" id="book-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-steps">
+<h2 id="h-steps">2 · 构图步骤与辅助线</h2>
+<div class="stage-view" id="stage-view"></div>
+<div class="row">
+<button class="act" type="button" id="guide-grid" aria-pressed="true">九宫格辅助线</button>
+<button class="act" type="button" id="guide-diag" aria-pressed="false">对角线辅助线</button>
+<button class="act" type="button" id="guide-clear">关闭辅助线</button>
+<span class="hint" id="guide-hint"></span>
+</div>
+<div id="steps-area" style="margin-top:12px"></div>
+<h3>临摹打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="临摹打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 点评课时包与附加项</h2>
+<div class="options" id="packages"></div>
+<h3>附加项</h3>
+<div class="chips" id="addons" role="group" aria-label="附加项"></div>
+<p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。单节价为一次作品点评的价格。</p>
+</section>
+<section class="panel" aria-labelledby="h-slot">
+<h2 id="h-slot">4 · 预约作品点评时段</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">时段按范画独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book">提交作品点评（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">点评进度</h2>
+<div id="order"><p class="hint">尚未提交作品点评。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。范画与价格均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["09:00","11:00","14:00","16:00","19:00"],cancelFreeHours:12,cancelRate:0.2};
+const THEMES=["全部","风景","静物","人物","动物","建筑"];
+const STEP_POOL=["观察轮廓","确定视平线","大形体块","明暗分区","主体定位","背景铺色","中间调过渡","细节刻画","边缘处理","高光点缀","整体调整","落款装裱"];
+const PAINTINGS=[
+{id:"p1",name:"山间清晨",theme:"风景",level:"入门",stepCount:8,rating:4.8,learners:3900,priceCents:10000,offset:0,note:"地平线与远近层次"},
+{id:"p2",name:"海边灯塔",theme:"风景",level:"进阶",stepCount:10,rating:4.9,learners:2400,priceCents:13000,offset:2,note:"透视与光影"},
+{id:"p3",name:"陶罐与苹果",theme:"静物",level:"入门",stepCount:8,rating:4.8,learners:3300,priceCents:9000,offset:1,note:"明暗五大调"},
+{id:"p4",name:"花瓶与衬布",theme:"静物",level:"进阶",stepCount:12,rating:4.9,learners:1800,priceCents:14000,offset:0,note:"质感与空间"},
+{id:"p5",name:"侧脸速写",theme:"人物",level:"进阶",stepCount:10,rating:4.8,learners:2100,priceCents:15000,offset:1,note:"头颈肩关系"},
+{id:"p6",name:"全身动态",theme:"人物",level:"高阶",stepCount:12,rating:4.9,learners:960,priceCents:19000,offset:0,note:"动态线与重心"},
+{id:"p7",name:"窗台的猫",theme:"动物",level:"入门",stepCount:8,rating:4.7,learners:2800,priceCents:11000,offset:3,note:"毛发分组"},
+{id:"p8",name:"老街屋檐",theme:"建筑",level:"高阶",stepCount:12,rating:4.9,learners:870,priceCents:18000,offset:0,note:"一点透视与街景"}];
+const PACKAGES=[
+{id:"p1",name:"单次点评",count:1,discount:1,note:"先评一次"},
+{id:"p10",name:"10 节课时包",count:10,discount:0.95,note:"95 折"},
+{id:"p20",name:"20 节课时包",count:20,discount:0.88,note:"88 折"}];
+const ADDONS=[
+{id:"composition",name:"构图精讲包",cents:12900},
+{id:"oneonone",name:"1 对 1 改画",cents:19900},
+{id:"exhibit",name:"作品装框名额",cents:15900}];
+const CHECKIN_MINUTES=[15,30,45];
+const STAGES=["待点评","点评中","已反馈"];
+let state;
+function initialState(){return{theme:"全部",level:"全部",stepCap:0,sort:"rating",paintingId:"p1",guides:{grid:true,diag:false},doneSteps:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function paintingById(id){return PAINTINGS.find(b=>b.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function filterPaintings(){return PAINTINGS.filter(b=>(state.theme==="全部"||b.theme===state.theme)&&(state.level==="全部"||b.level===state.level)&&(state.stepCap===0||b.stepCount<=state.stepCap));}
+function sortPaintings(list){const arr=list.slice();if(state.sort==="priceAsc")arr.sort((a,b)=>a.priceCents-b.priceCents||b.rating-a.rating);else if(state.sort==="steps")arr.sort((a,b)=>a.stepCount-b.stepCount||b.rating-a.rating);else if(state.sort==="learners")arr.sort((a,b)=>b.learners-a.learners);else arr.sort((a,b)=>b.rating-a.rating||b.learners-a.learners);return arr;}
+function setTheme(v){state.theme=v;renderAll();}
+function setLevel(v){state.level=v;renderAll();}
+function setStepCap(v){state.stepCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function selectPainting(id){state.paintingId=id;state.slotKey=null;const b=paintingById(id);announce("已选择范画 "+b.name+"（"+b.theme+" · "+b.level+"）");renderAll();}
+function stepsOf(book){const out=[];for(let i=0;i<book.stepCount;i++)out.push(STEP_POOL[(book.offset+i)%STEP_POOL.length]);return out;}
+function doneSet(paintingId){if(!state.doneSteps[paintingId])state.doneSteps[paintingId]=new Set();return state.doneSteps[paintingId];}
+function compositionProgress(paintingId){const book=paintingById(paintingId||state.paintingId);const done=doneSet(book.id).size;const total=book.stepCount;return{done,total,pct:Math.round(done/total*100)};}
+function currentStep(paintingId){const book=paintingById(paintingId||state.paintingId);const done=doneSet(book.id);const steps=stepsOf(book);for(let i=0;i<steps.length;i++)if(!done.has(i))return{index:i,name:steps[i]};return null;}
+function toggleGuide(name){state.guides[name]=!state.guides[name];announce((name==="grid"?"九宫格":"对角线")+"辅助线已"+(state.guides[name]?"开启":"关闭")+"（示意）");renderAll();}
+function clearGuides(){state.guides={grid:false,diag:false};announce("辅助线已全部关闭。");renderAll();}
+function toggleStep(i){const done=doneSet(state.paintingId);done.has(i)?done.delete(i):done.add(i);const p=compositionProgress();announce("构图步骤已完成 "+p.done+"/"+p.total+"，进度 "+p.pct+"%");renderAll();}
+function checkinOf(paintingId){if(!state.checkins[paintingId])state.checkins[paintingId]={count:0,minutes:0};return state.checkins[paintingId];}
+function practiceCheckin(minutes){if(compositionProgress().done===0){announce("请先勾选至少一个构图步骤，再临摹打卡。");return;}const rec=checkinOf(state.paintingId);rec.count++;rec.minutes+=minutes;announce("临摹打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(paintingById(state.paintingId).name+" 临摹打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(paintingId,dayOffset,time){let h=0;const s=paintingId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(paintingId,dayOffset,time){return paintingId+"|"+dayOffset+"|"+time;}
+function slotState(dayOffset,time){const key=slotKeyOf(state.paintingId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.paintingId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
+function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.paintingId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const book=paintingById(state.paintingId);const pkg=packageById(state.packageId);const packCents=Math.round(book.priceCents*pkg.count*pkg.discount);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents:book.priceCents,count:pkg.count,discount:pkg.discount,packCents,perLessonCents:Math.round(packCents/pkg.count),addonRows,addonsCents,totalCents:packCents+addonsCents};}
+function bookingBlocker(){if(state.order&&state.order.stage<2)return"已有进行中的作品点评，完成或取消后再提交。";const book=paintingById(state.paintingId);if(!filterPaintings().some(b=>b.id===book.id))return"所选范画不在当前筛选结果中，请调整筛选或重新选择。";if(compositionProgress().done===0)return"请先勾选至少一个已完成构图步骤，再提交作品点评。";if(!state.slotKey)return"请先选择点评时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
+function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();const p=compositionProgress();state.order={paintingId:state.paintingId,packageId:state.packageId,slotKey:slotKeyOf(state.paintingId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,perLessonCents:q.perLessonCents,remaining:q.count,submittedDone:p.done,submittedTotal:p.total};announce("作品点评提交成功（模拟），构图已完成 "+p.done+"/"+p.total+" 步，课时包共 "+q.count+" 节");log("已提交 "+paintingById(state.paintingId).name+" 作品点评 · "+dateLabel(Number(day),time)+"，课时包 "+q.count+" 节。");renderAll();}
+function advanceOrder(){const o=state.order;if(!o||o.stage>=2)return;o.stage++;if(o.stage===2){o.remaining=Math.max(0,o.remaining-1);log("点评反馈已生成（模拟），扣减 1 节，课时包剩余 "+o.remaining+" 节。");}announce("点评进度："+STAGES[o.stage]);log("点评推进到「"+STAGES[o.stage]+"」。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.perLessonCents*PARAMS.cancelRate);}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("点评已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消作品点评。":"已取消作品点评，收取消费 "+formatMoney(fee)+"（演示）。");log("取消作品点评，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待点评订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.paintingId,o.day,time);announce("点评已改期到 "+dateLabel(o.day,time));log("点评改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function guideOverlay(){let out="";if(state.guides.grid)out+='<path d="M80 0 V180 M160 0 V180 M0 60 H240 M0 120 H240" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.8"/>';if(state.guides.diag)out+='<path d="M0 0 L240 180 M240 0 L0 180" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.8"/>';return out;}
+function sceneSvg(){const cur=currentStep();return '<svg viewBox="0 0 240 180" role="img" aria-label="范画构图示意占位图（非真实范画）"><rect x="0" y="0" width="240" height="180" fill="#dcebf5"/><circle cx="185" cy="42" r="20" fill="#e8b34b"/><path d="M0 150 L70 70 L120 125 L165 60 L240 150 L240 180 L0 180 Z" fill="#7fa36b"/><path d="M0 165 Q60 150 120 163 T240 160 L240 180 L0 180 Z" fill="#4e7d8c"/><rect x="28" y="118" width="34" height="26" fill="#b06a3b"/><path d="M24 118 L45 100 L66 118 Z" fill="#8c4a2b"/>'+guideOverlay()+'</svg><p class="hint">当前构图步骤：'+(cur?escapeHtml(cur.name)+"（第 "+(cur.index+1)+" 步）":"全部完成")+" · 辅助线：九宫格"+(state.guides.grid?"开":"关")+" / 对角线"+(state.guides.diag?"开":"关")+"（SVG 占位示意）</p>";}
+function renderStage(){$("stage-view").innerHTML=sceneSvg();const cur=currentStep();$("guide-hint").textContent=cur?"当前步骤："+cur.name:"本范画构图步骤已全部完成。";$("guide-grid").setAttribute("aria-pressed",state.guides.grid);$("guide-diag").setAttribute("aria-pressed",state.guides.diag);}
+function renderPaintings(){$("theme-chips").innerHTML=THEMES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.theme===s)+'" data-theme="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-theme]").forEach(b=>b.addEventListener("click",()=>setTheme(b.dataset.theme)));const list=sortPaintings(filterPaintings());$("books").innerHTML=list.length?list.map(b=>'<button type="button" class="option" aria-pressed="'+(state.paintingId===b.id)+'" data-book="'+b.id+'"><b>'+escapeHtml(b.name)+"</b><span>"+b.theme+" · "+b.level+" · 共 "+b.stepCount+" 步</span><span>评分 "+b.rating.toFixed(1)+" · 学员 "+b.learners+" · 单节点评 "+formatMoney(b.priceCents)+" · "+escapeHtml(b.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的范画，请放宽条件。</p>';document.querySelectorAll("[data-book]").forEach(b=>b.addEventListener("click",()=>selectPainting(b.dataset.book)));const cur=paintingById(state.paintingId);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.theme+" · "+cur.level+"）"+(list.some(b=>b.id===cur.id)?"":"；不在当前筛选结果中，提交点评将被拦截。");}
+function renderSteps(){const book=paintingById(state.paintingId);const p=compositionProgress();const cur=currentStep();const done=doneSet(book.id);let html='<p class="hint">'+escapeHtml(book.name)+' 构图步骤：已完成 '+p.done+"/"+p.total+' 步，进度 '+p.pct+'%。虚线框为当前步骤。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="构图进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';stepsOf(book).forEach((ch,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-step="'+i+'" aria-label="构图步骤 '+escapeHtml(ch)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前步骤":"未完成")+'"><b>'+escapeHtml(ch)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前步骤":"未完成")+"</span></button>";});html+="</div>";$("steps-area").innerHTML=html;document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>toggleStep(Number(b.dataset.step))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(book.id);$("checkin-hint").textContent="须先勾选至少一个构图步骤才能打卡；本范画已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
+function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+paintingById(state.paintingId).name+"未来 "+PARAMS.days+" 天。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderQuote(){const q=computeQuote();const book=paintingById(state.paintingId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(book.name)+" 单节点评价</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+q.count+" 节 × "+Math.round(q.discount*100)+"%）</td><td>"+formatMoney(q.packCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"（一次性）</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（折合每节 '+formatMoney(q.perLessonCents)+'）</td><td>'+formatMoney(q.totalCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const book=paintingById(o.paintingId);const fee=cancelFeeCents();html+="<p><b>"+escapeHtml(book.name)+" · "+packageById(o.packageId).name+"</b><br>"+dateLabel(o.day,o.time)+" · 提交时构图已完成 "+o.submittedDone+"/"+o.submittedTotal+" 步 · 合计 "+formatMoney(o.totalCents)+"<br>课时包剩余 "+o.remaining+" 节</p>"+stageHtml(o.stage);if(o.stage===2)html+='<div class="card">点评反馈（脚本模拟）：主体定位与明暗分区已稳，建议下一轮先压暗背景、再提亮主体边缘，整体关系会更集中。已扣减 1 节，课时包剩余 '+o.remaining+" 节。</div>";html+='<div class="row">';if(o.stage<2)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<2)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消点评"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未提交作品点评。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderPaintings();renderStage();renderSteps();renderOptions();renderSlots();renderQuote();renderOrder();}
+$("level").addEventListener("change",e=>setLevel(e.target.value));
+$("step-cap").addEventListener("change",e=>setStepCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("guide-grid").addEventListener("click",()=>toggleGuide("grid"));
+$("guide-diag").addEventListener("click",()=>toggleGuide("diag"));
+$("guide-clear").addEventListener("click",clearGuides);
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book").addEventListener("click",placeOrder);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>

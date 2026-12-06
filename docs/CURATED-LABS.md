@@ -738,6 +738,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 75 轮（2026-12-07，主题：围棋对弈实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 82. [在线绘画 · 范画筛选、构图进度与作品点评](../demos/curated/painting-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/painting-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；范画、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实绘画图像，范画示意为内嵌 SVG 占位，不真上课、不上传作品、不联网、不保存。筛选、构图步骤、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八幅范画，`filterPaintings` 按题材、难度与步骤数上限筛选，`sortPaintings` 按评分、单节价、步骤数或学员数排序，所选不在结果中拦截提交；每幅 8–12 个构图步骤勾选（`toggleStep`/`compositionProgress`/`currentStep`）同源派生进度与当前步骤，九宫格与对角线辅助线开关（`toggleGuide`/`clearGuides`/`guideOverlay`）叠加 SVG 示意，`practiceCheckin` 须先勾步骤才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`），提交点评须至少勾选一个步骤；未来五天每日五时段按范画独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待点评、点评中、已反馈并扣减 1 节，改期取消按距点评时长判定免费或单节价 20%、点评开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与白板自由手绘、图片裁剪、字帖单字临摹的区别是题材难度筛选、构图步骤进度与辅助线开关点评状态机。
+- 优先精调：范画构成与单节点评价格梯度、构图步骤数与进度口径、辅助线示意方式、课时包折扣与附加项构成、时段粒度与取消阶梯。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 76 轮（2026-12-07，主题：绘画临摹实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
