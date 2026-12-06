@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线瑜伽 · 课程筛选、体式序列与跟练进度</title>
+<style>
+/* TUNING
+主题：鼠尾草绿底 + 深青点缀；时段占用、跟练阶段与体式完成均用文字加边框/纹理
+双表达，不只靠颜色区分。课程与价格虚构，体式示意为内嵌 SVG 占位。
+布局阈值：>1040px 左侧课程/体式/课时包/时段 + 右侧试算/跟练栏；<1040px 单列。
+可调交互：课程在 COURSES，体式池在 POSE_POOL，课时包在 PACKAGES，
+附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#eef3ec;--panel:#fbfdf9;--ink:#24352b;--muted:#6d7f72;--line:#cfdccf;--accent:#2e7d6b;--accent-dark:#1f5c4e;--accent-soft:#e0f0e8;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#eef3ec 0 6px,#cfdccf 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.task b{display:block;font-size:15px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.task.now{border-style:dashed}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+.stage-view{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;text-align:center}
+.stage-view svg{max-width:260px;width:100%;height:auto}
+.breath{transform-origin:60px 52px;animation:breath 4s ease-in-out infinite alternate}
+@keyframes breath{from{transform:scale(.82)}to{transform:scale(1.18)}}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线瑜伽 · 课程筛选、体式序列与跟练进度</h1>
+<p class="lede">虚构演示：课程、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音视频，体式示意为内嵌 SVG 占位，不作健身或医疗建议，不真上课、不联网、不保存。先筛选课程，再勾选体式推进序列进度，调节单体式保持秒数与呼吸节奏示意，选课时包与时段预约跟练。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-course">
+<h2 id="h-course">1 · 选瑜伽课程</h2>
+<div class="chips" id="style-chips" role="group" aria-label="按流派筛选"></div>
+<div class="row">
+<label>强度 <select id="intensity" aria-label="强度">
+<option value="全部">全部</option><option value="低">低</option><option value="中">中</option><option value="高">高</option>
+</select></label>
+<label>时长上限 <select id="duration-cap" aria-label="时长上限">
+<option value="0">不限</option><option value="30">30 分钟内</option><option value="45">45 分钟内</option><option value="60">60 分钟内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="priceAsc">单节价低到高</option><option value="duration">时长短到长</option><option value="learners">学员数</option>
+</select></label>
+</div>
+<div class="options" id="courses" style="margin-top:12px"></div>
+<p class="hint" id="course-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-poses">
+<h2 id="h-poses">2 · 体式序列与呼吸示意</h2>
+<div class="stage-view" id="stage-view"></div>
+<div class="row">
+<button class="act" type="button" id="hold-minus">保持 −5 秒</button>
+<button class="act" type="button" id="hold-plus">保持 +5 秒</button>
+<button class="act" type="button" id="breathing" aria-pressed="false">呼吸节奏：关</button>
+<span class="hint" id="hold-hint"></span>
+</div>
+<div id="poses-area" style="margin-top:12px"></div>
+<h3>跟练打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="跟练打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 课时包与附加项</h2>
+<div class="options" id="packages"></div>
+<h3>附加项</h3>
+<div class="chips" id="addons" role="group" aria-label="附加项"></div>
+<p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。单节价为一节跟练课的价格。</p>
+</section>
+<section class="panel" aria-labelledby="h-slot">
+<h2 id="h-slot">4 · 预约跟练时段</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">时段按课程独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book">预约跟练（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">跟练进度</h2>
+<div id="order"><p class="hint">尚未预约跟练。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。课程与价格均为虚构演示，不作健身或医疗建议。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["07:00","09:00","12:00","18:00","20:00"],cancelFreeHours:12,cancelRate:0.2,holdMin:10,holdMax:90,holdStep:5};
+const STYLES=["全部","哈他","流瑜伽","阴瑜伽","阿斯汤加","修复瑜伽"];
+const POSE_POOL=["山式","猫牛式","下犬式","战士一式","战士二式","三角式","树式","眼镜蛇式","桥式","婴儿式","坐姿前屈","仰卧扭转","平板式","船式","鸽子式","摊尸式"];
+const COURSES=[
+{id:"y1",name:"哈他基础晨练",style:"哈他",intensity:"低",durationMin:30,rating:4.8,learners:5200,priceCents:8000,poseCount:8,offset:0,note:"站姿根基与呼吸"},
+{id:"y2",name:"哈他体式精讲",style:"哈他",intensity:"中",durationMin:45,rating:4.9,learners:3100,priceCents:11000,poseCount:10,offset:2,note:"逐个体式对齐要点"},
+{id:"y3",name:"流瑜伽串联入门",style:"流瑜伽",intensity:"中",durationMin:40,rating:4.8,learners:3600,priceCents:10000,poseCount:10,offset:4,note:"呼吸带动体式流动"},
+{id:"y4",name:"流瑜伽力量进阶",style:"流瑜伽",intensity:"高",durationMin:60,rating:4.9,learners:1900,priceCents:14000,poseCount:12,offset:6,note:"核心与支撑串联"},
+{id:"y5",name:"阴瑜伽睡前放松",style:"阴瑜伽",intensity:"低",durationMin:45,rating:4.9,learners:2800,priceCents:9000,poseCount:8,offset:8,note:"长时保持与静观"},
+{id:"y6",name:"阴瑜伽深度伸展",style:"阴瑜伽",intensity:"中",durationMin:60,rating:4.8,learners:1500,priceCents:12000,poseCount:10,offset:10,note:"髋部与脊柱伸展"},
+{id:"y7",name:"阿斯汤加序列一",style:"阿斯汤加",intensity:"高",durationMin:75,rating:4.9,learners:1100,priceCents:16000,poseCount:12,offset:1,note:"固定序列与凝视点"},
+{id:"y8",name:"修复瑜伽舒缓",style:"修复瑜伽",intensity:"低",durationMin:30,rating:4.7,learners:2300,priceCents:7000,poseCount:8,offset:12,note:"辅具支撑与放松"}];
+const PACKAGES=[
+{id:"p1",name:"单节体验",count:1,discount:1,note:"先练一节"},
+{id:"p10",name:"10 节课时包",count:10,discount:0.95,note:"95 折"},
+{id:"p20",name:"20 节课时包",count:20,discount:0.88,note:"88 折"}];
+const ADDONS=[
+{id:"chart",name:"体式图谱包",cents:12900},
+{id:"oneonone",name:"1 对 1 体式纠正",cents:19900},
+{id:"mat",name:"瑜伽垫礼包",cents:15900}];
+const CHECKIN_MINUTES=[15,30,45];
+const STAGES=["待上课","跟练中","反馈中","已完成"];
+let state;
+function initialState(){return{style:"全部",intensity:"全部",durationCap:0,sort:"rating",courseId:"y1",holdSeconds:30,breathing:false,donePoses:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function courseById(id){return COURSES.find(c=>c.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function filterCourses(){return COURSES.filter(c=>(state.style==="全部"||c.style===state.style)&&(state.intensity==="全部"||c.intensity===state.intensity)&&(state.durationCap===0||c.durationMin<=state.durationCap));}
+function sortCourses(list){const arr=list.slice();if(state.sort==="priceAsc")arr.sort((a,b)=>a.priceCents-b.priceCents||b.rating-a.rating);else if(state.sort==="duration")arr.sort((a,b)=>a.durationMin-b.durationMin||b.rating-a.rating);else if(state.sort==="learners")arr.sort((a,b)=>b.learners-a.learners);else arr.sort((a,b)=>b.rating-a.rating||b.learners-a.learners);return arr;}
+function setStyle(v){state.style=v;renderAll();}
+function setIntensity(v){state.intensity=v;renderAll();}
+function setDurationCap(v){state.durationCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function selectCourse(id){state.courseId=id;state.slotKey=null;const c=courseById(id);announce("已选择课程 "+c.name+"（"+c.style+" · 强度"+c.intensity+"）");renderAll();}
+function posesOf(course){const out=[];for(let i=0;i<course.poseCount;i++)out.push(POSE_POOL[(course.offset+i)%POSE_POOL.length]);return out;}
+function doneSet(courseId){if(!state.donePoses[courseId])state.donePoses[courseId]=new Set();return state.donePoses[courseId];}
+function poseProgress(courseId){const course=courseById(courseId||state.courseId);const done=doneSet(course.id).size;const total=course.poseCount;return{done,total,pct:Math.round(done/total*100)};}
+function currentPose(courseId){const course=courseById(courseId||state.courseId);const done=doneSet(course.id);const poses=posesOf(course);for(let i=0;i<poses.length;i++)if(!done.has(i))return{index:i,name:poses[i]};return null;}
+function togglePose(i){const done=doneSet(state.courseId);done.has(i)?done.delete(i):done.add(i);const p=poseProgress();announce("体式已完成 "+p.done+"/"+p.total+"，序列进度 "+p.pct+"%");renderAll();}
+function stepHold(delta){state.holdSeconds=Math.max(PARAMS.holdMin,Math.min(PARAMS.holdMax,state.holdSeconds+delta));announce("单体式保持时长："+state.holdSeconds+" 秒（演示）");renderAll();}
+function toggleBreathing(){state.breathing=!state.breathing;announce("呼吸节奏示意已"+(state.breathing?"开启：圆圈随吸气放大、呼气缩小":"关闭"));renderAll();}
+function checkinOf(courseId){if(!state.checkins[courseId])state.checkins[courseId]={count:0,minutes:0};return state.checkins[courseId];}
+function practiceCheckin(minutes){if(poseProgress().done===0){announce("请先勾选至少一个体式，再跟练打卡。");return;}const rec=checkinOf(state.courseId);rec.count++;rec.minutes+=minutes;announce("跟练打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(courseById(state.courseId).name+" 跟练打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(courseId,dayOffset,time){let h=0;const s=courseId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(courseId,dayOffset,time){return courseId+"|"+dayOffset+"|"+time;}
+function slotState(dayOffset,time){const key=slotKeyOf(state.courseId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.courseId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
+function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.courseId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const course=courseById(state.courseId);const pkg=packageById(state.packageId);const packCents=Math.round(course.priceCents*pkg.count*pkg.discount);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents:course.priceCents,count:pkg.count,discount:pkg.discount,packCents,perLessonCents:Math.round(packCents/pkg.count),addonRows,addonsCents,totalCents:packCents+addonsCents};}
+function bookingBlocker(){if(state.order&&state.order.stage<3)return"已有进行中的跟练预约，完成或取消后再预约。";const course=courseById(state.courseId);if(!filterCourses().some(c=>c.id===course.id))return"所选课程不在当前筛选结果中，请调整筛选或重新选择。";if(!state.slotKey)return"请先选择跟练时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
+function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();const p=poseProgress();state.order={courseId:state.courseId,packageId:state.packageId,slotKey:slotKeyOf(state.courseId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,perLessonCents:q.perLessonCents,remaining:q.count,holdSeconds:state.holdSeconds,posesDone:p.done,posesTotal:p.total};announce("跟练预约成功（模拟），课时包共 "+q.count+" 节");log("已预约 "+courseById(state.courseId).name+" · "+dateLabel(Number(day),time)+"，课时包 "+q.count+" 节。");renderAll();}
+function advanceOrder(){const o=state.order;if(!o||o.stage>=3)return;o.stage++;if(o.stage===3){o.remaining=Math.max(0,o.remaining-1);log("课后反馈已生成（模拟），扣减 1 节，课时包剩余 "+o.remaining+" 节。");}announce("跟练进度："+STAGES[o.stage]);log("跟练推进到「"+STAGES[o.stage]+"」。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.perLessonCents*PARAMS.cancelRate);}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("跟练已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消跟练预约。":"已取消跟练预约，收取消费 "+formatMoney(fee)+"（演示）。");log("取消跟练预约，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待上课订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.courseId,o.day,time);announce("跟练已改期到 "+dateLabel(o.day,time));log("跟练改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function poseSvg(){const cur=currentPose();const name=cur?cur.name:"序列完成";const lean=cur?(cur.index%5-2)*7:0;const breathCls=state.breathing?' class="breath"':"";return '<svg viewBox="0 0 120 120" role="img" aria-label="体式示意占位图（非真实教学图）"><line x1="14" y1="104" x2="106" y2="104" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/><g'+breathCls+'><circle cx="60" cy="52" r="26" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" opacity="0.65"/></g><g transform="rotate('+lean+' 60 104)" stroke="var(--accent-dark)" stroke-width="4" stroke-linecap="round" fill="none"><circle cx="60" cy="30" r="7" fill="var(--accent-dark)" stroke="none"/><path d="M60 38 V72 M60 48 L40 62 M60 48 L80 62 M60 72 L46 102 M60 72 L74 102"/></g></svg><p class="hint">当前体式：'+escapeHtml(name)+(cur?"（第 "+(cur.index+1)+" 个）":"")+" · 保持 "+state.holdSeconds+" 秒 · 呼吸节奏示意"+(state.breathing?"开（吸气放大 / 呼气缩小）":"关")+"（SVG 占位示意）</p>";}
+function renderStage(){$("stage-view").innerHTML=poseSvg();$("hold-hint").textContent="单体式保持 "+state.holdSeconds+" 秒（"+PARAMS.holdMin+"–"+PARAMS.holdMax+" 秒，步进 "+PARAMS.holdStep+" 秒）";$("hold-minus").disabled=state.holdSeconds<=PARAMS.holdMin;$("hold-plus").disabled=state.holdSeconds>=PARAMS.holdMax;const b=$("breathing");b.setAttribute("aria-pressed",String(state.breathing));b.textContent="呼吸节奏："+(state.breathing?"开":"关");}
+function renderCourses(){$("style-chips").innerHTML=STYLES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.style===s)+'" data-style="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));const list=sortCourses(filterCourses());$("courses").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.courseId===c.id)+'" data-course="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.style+" · 强度"+c.intensity+" · "+c.durationMin+" 分钟 · "+c.poseCount+" 个体式</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的课程，请放宽条件。</p>';document.querySelectorAll("[data-course]").forEach(b=>b.addEventListener("click",()=>selectCourse(b.dataset.course)));const cur=courseById(state.courseId);$("course-hint").textContent="当前选择："+cur.name+"（"+cur.style+" · 强度"+cur.intensity+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
+function renderPoses(){const course=courseById(state.courseId);const p=poseProgress();const cur=currentPose();const done=doneSet(course.id);let html='<p class="hint">'+escapeHtml(course.name)+' 体式序列：已完成 '+p.done+"/"+p.total+' 个，进度 '+p.pct+'%。虚线框为当前体式。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="体式序列进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';posesOf(course).forEach((name,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-pose="'+i+'" aria-label="体式 '+escapeHtml(name)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+'"><b>'+escapeHtml(name)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+"</span></button>";});html+="</div>";$("poses-area").innerHTML=html;document.querySelectorAll("[data-pose]").forEach(b=>b.addEventListener("click",()=>togglePose(Number(b.dataset.pose))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(course.id);$("checkin-hint").textContent="须先勾选至少一个体式才能打卡；本课程已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
+function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+courseById(state.courseId).name+"未来 "+PARAMS.days+" 天。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderQuote(){const q=computeQuote();const course=courseById(state.courseId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(course.name)+" 单节价</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+q.count+" 节 × "+Math.round(q.discount*100)+"%）</td><td>"+formatMoney(q.packCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"（一次性）</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（折合每节 '+formatMoney(q.perLessonCents)+'）</td><td>'+formatMoney(q.totalCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const course=courseById(o.courseId);const fee=cancelFeeCents();html+="<p><b>"+escapeHtml(course.name)+" · "+packageById(o.packageId).name+"</b><br>"+dateLabel(o.day,o.time)+" · 预约时体式 "+o.posesDone+"/"+o.posesTotal+" · 保持 "+o.holdSeconds+" 秒 · 合计 "+formatMoney(o.totalCents)+"<br>课时包剩余 "+o.remaining+" 节</p>"+stageHtml(o.stage);if(o.stage===3)html+='<div class="card">课后反馈（脚本模拟）：序列完成度不错，建议下一轮在下犬式多停留两个呼吸再进入串联。已扣减 1 节，课时包剩余 '+o.remaining+" 节。</div>";html+='<div class="row">';if(o.stage<3)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<3)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消预约"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未预约跟练。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderCourses();renderStage();renderPoses();renderOptions();renderSlots();renderQuote();renderOrder();}
+$("intensity").addEventListener("change",e=>setIntensity(e.target.value));
+$("duration-cap").addEventListener("change",e=>setDurationCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("hold-minus").addEventListener("click",()=>stepHold(-PARAMS.holdStep));
+$("hold-plus").addEventListener("click",()=>stepHold(PARAMS.holdStep));
+$("breathing").addEventListener("click",toggleBreathing);
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book").addEventListener("click",placeOrder);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>
