@@ -56,6 +56,7 @@ const curated=[
   {id:'smart-home-lab',events:['applyScene','sceneMatches','toggleDevice','setDeviceValue','simulateSensor','applyAutomation','devicePower','totalPower','roomPower','tickEnergy','undoLast','snapshotDevices','renderRooms','renderScenes','renderRules','renderStats','aria-checked','aria-live','prefers-reduced-motion','github.com/home-assistant/frontend']},
   {id:'prize-wheel-lab',events:['drawPrize','weightedPick','pityPool','isPityDraw','applyResult','rarityStats','sectorAngles','targetRotation','spinWheel','finishSpin','addChances','resetDemo','renderWheel','renderOdds','renderHistory','renderStats','role="progressbar"','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/overview']},
   {id:'flight-checkin-lab',events:['validateStep','goStep','seatZone','seatFee','toggleSeat','baggageFee','totalFee','confirmCheckin','cancelCheckin','onSeatKeydown','tickCountdown','renderSteps','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/grid']},
+  {id:'pet-adoption-lab',events:['matchesFilters','filterPets','sortPets','toggleFavorite','toggleCompare','compareRows','renderPets','renderCompare','validateStep','goStep','startApply','submitApplication','advanceReview','withdrawApplication','avatarSvg','ageLabel','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/overview']},
 ];
 
 for(const item of curated){
