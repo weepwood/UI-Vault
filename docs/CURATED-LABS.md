@@ -919,6 +919,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 95 轮（2026-12-07，主题：打地鼠实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 102. [在线节奏敲击 · 音符下落、判定线敲击与连击计分](../demos/curated/rhythm-tap-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/rhythm-tap-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；谱面由本地种子生成（虚构谱面，不使用受版权保护乐曲），状态只在页面内存，不联网、不保存成绩。谱面、判定、计分与计时状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：四条轨道，三档难度（基准间隔 620/480/360 毫秒、下落时长 2600/2100/1600 毫秒、谱面 45/50/55 秒）；`buildChart` 用 `mulberry32` 确定性种子生成谱面（阶段加速每 15 秒 ×0.88、间隔抖动、相邻尽量不同轨），同种子可复现，种子输入/换种子/重开（`applySeed`/`nextSeed`/`restartGame`）；`tapLane` 单入口敲击判定（未开始/已暂停/已结束/轨道无效拦截播报），`judgeDelta` 偏差 ≤60 毫秒完美、≤130 毫秒良好，`scoreForJudge` 完美 300/良好 100、连击每满 10 次 +100，窗口内无音符空敲断连击，`expireNotes` 超窗判错过断连击；`accuracyRate`/`progressRate`/`judgedCount` 同源派生，`finishGame` 成绩小结（判定分布、准确率、最高连击），本页最高分仅会话内统计；`tickTimer`/`advanceTimer`/`togglePause` 游戏时钟推进、手动步进与暂停，减少动效时不自动推进、音符跳格下落；D/F/J/K 敲击、P 暂停，敲击区原生按钮，声音默认关、开启后 WebAudio 合成短音（不加载外部音频），aria-live 节流播报、响应式、prefers-reduced-motion。与指法练习、逐字输入、随机冒头的区别是音符下落与判定线时机判定状态机。
+- 优先精调：难度谱面密度与下落时长、判定窗口完美与良好毫秒、计分口径与连击奖励、谱面阶段加速曲线、声音开关与合成音高。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 96 轮（2026-12-07，主题：节奏敲击实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线节奏敲击 · 音符下落、判定线敲击与连击计分</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 判定强调（朱红）、--ok 完美绿、--good 良好蓝、--line 分隔线、--lane1..4 四轨音符色。
+   布局阈值：>=900px 双栏（左控制/统计，右轨道区），<900px 单栏；轨道区固定高度，音符按游戏时钟百分比定位。
+   可调交互：难度谱面密度与下落时长、判定窗口（完美/良好毫秒）、计分口径与连击奖励、谱面阶段加速曲线、声音开关与合成音高。
+   数据边界：谱面由本地种子生成（虚构、无受版权保护乐曲），状态只在页面内存，不联网、不保存成绩；声音默认关，开启后仅用 WebAudio 合成短音，不加载外部音频。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--good:#1a56c4;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--lane1:#b3261e;--lane2:#b8860b;--lane3:#137333;--lane4:#1a56c4}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.hitbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:110px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.track{position:relative;height:430px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#fff,#fafaf8);overflow:hidden}
+.lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.lanes>div{border-right:1px solid var(--soft)}
+.lanes>div:last-child{border-right:0}
+.judgeline{position:absolute;left:0;right:0;top:88%;height:3px;background:var(--accent);opacity:.75}
+.judgeline::after{content:"判定线";position:absolute;right:8px;top:-20px;font-size:12px;color:var(--accent)}
+.note{position:absolute;width:64%;height:34px;margin-left:18%;border-radius:10px;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px;transform:translateY(-50%)}
+.note.l0{background:var(--lane1)}.note.l1{background:var(--lane2)}.note.l2{background:var(--lane3)}.note.l3{background:var(--lane4)}
+.judgeflash{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:30px;font-weight:800;pointer-events:none}
+.judgeflash.perfect{color:var(--ok)}.judgeflash.good{color:var(--good)}.judgeflash.miss{color:var(--accent)}
+.hitrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.hitbtn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px 4px;cursor:pointer;font-size:14px;text-align:center}
+.hitbtn b{display:block;font-size:17px}
+.hitbtn:active{background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线节奏敲击 · 音符下落、判定线敲击与连击计分</h1>
+<p class="sub">虚构演示：音符沿四条轨道匀速下落，到达判定线时按对应轨道键（D / F / J / K）或点按下方敲击区。偏差 ≤60 毫秒判「完美」，≤130 毫秒判「良好」，错过判定线判「错过」并断连击；空敲也会断连击。谱面由种子生成、后段更密，声音默认关。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>难度</h2>
+<div class="row" role="group" aria-label="难度选择" id="difficulty-row"></div>
+<div class="row">
+<label for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" value="20261207" min="1" max="999999999">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="start">开始 / 重开</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="advance">步进 0.1 秒</button>
+<button class="act" type="button" id="sound-toggle" aria-pressed="false">声音：关</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="round-info"></p>
+<p class="muted">键盘：D / F / J / K 敲击四条轨道，P 暂停；判定与计时都按游戏时钟。减少动效时不自动推进，改用「步进 0.1 秒」手动推进，音符按步进跳格下落，判定口径不变（此时毫秒数是游戏内时间）。声音开启后用 WebAudio 合成短音，不加载外部音频。</p>
+</section>
+<section class="card" aria-label="节奏敲击轨道">
+<h2 id="track-title">轨道</h2>
+<div class="track" id="track" role="grid" aria-label="四条音符轨道，音符向判定线下落">
+<div class="lanes" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
+<div class="judgeline" aria-hidden="true"></div>
+<div id="notes"></div>
+<div class="judgeflash" id="judge-flash" aria-hidden="true"></div>
+</div>
+<div class="hitrow" id="hitrow"></div>
+<div class="feedback" id="feedback">选择难度后点「开始 / 重开」。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。谱面为本地种子生成的虚构谱面，不使用受版权保护乐曲与商业游戏素材，成绩只在页面内存。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const LANES=4,PERFECT_WINDOW=60,GOOD_WINDOW=130;
+const LANE_KEYS=['D','F','J','K'],LANE_FREQ=[262,294,330,392];
+const DIFFICULTIES=[
+{id:'easy',name:'入门',gapMs:620,travelMs:2600,chartMs:45000},
+{id:'normal',name:'进阶',gapMs:480,travelMs:2100,chartMs:50000},
+{id:'hard',name:'挑战',gapMs:360,travelMs:1600,chartMs:55000}
+];
+const hooks={render:function(){},announce:function(){},sound:function(){}};
+const state={difficulty:'easy',seed:20261207,status:'ready',paused:false,elapsedMs:0,notes:[],durationMs:0,score:0,perfect:0,good:0,miss:0,emptyTaps:0,combo:0,bestCombo:0,lastJudge:'',bestScore:0,soundOn:false,feedback:'选择难度后点「开始 / 重开」。',feedbackKind:''};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function difficultyData(){return DIFFICULTIES.find(function(d){return d.id===state.difficulty;})||DIFFICULTIES[0];}
+function buildChart(seed,diffId){const d=DIFFICULTIES.find(function(x){return x.id===diffId;})||DIFFICULTIES[0];const rng=mulberry32(seed);const notes=[];let t=d.travelMs;let lastLane=-1;
+while(t<=d.chartMs){let lane=Math.floor(rng()*LANES);if(lane===lastLane&&rng()<0.7){lane=(lane+1+Math.floor(rng()*(LANES-1)))%LANES;}
+lastLane=lane;notes.push({lane:lane,hitMs:Math.round(t),judged:''});const phase=Math.min(3,Math.floor(t/15000));const gap=d.gapMs*(1-0.12*phase)*(0.8+rng()*0.45);t+=gap;}
+return notes;}
+function noteY(note){const d=difficultyData();const p=(state.elapsedMs-(note.hitMs-d.travelMs))/d.travelMs;return p*88;}
+function judgeDelta(deltaMs){const a=Math.abs(deltaMs);if(a<=PERFECT_WINDOW)return 'perfect';if(a<=GOOD_WINDOW)return 'good';return null;}
+function scoreForJudge(kind,combo){const base=kind==='perfect'?300:kind==='good'?100:0;const bonus=(kind!=='miss'&&combo>0&&combo%10===0)?100:0;return base+bonus;}
+function totalNotes(){return state.notes.length;}
+function judgedCount(){return state.perfect+state.good+state.miss;}
+function accuracyRate(){const j=judgedCount();return j?Math.round((state.perfect+state.good*0.5)/j*100):0;}
+function progressRate(){return state.durationMs?Math.min(100,Math.round(state.elapsedMs/state.durationMs*100)):0;}
+function formatTime(ms){const sec=Math.ceil(Math.max(0,ms)/1000);const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function expireNotes(){let gone=0;for(const n of state.notes){if(!n.judged&&state.elapsedMs-n.hitMs>GOOD_WINDOW){n.judged='miss';state.miss++;gone++;}}
+if(gone>0){if(state.combo>0)state.combo=0;state.lastJudge='miss';setFeedback('错过 '+gone+' 个音符，连击清零。','bad',false);}return gone;}
+function finishGame(){state.status='ended';if(state.score>state.bestScore)state.bestScore=state.score;setFeedback('本局结束：得分 '+state.score+'，完美 '+state.perfect+'、良好 '+state.good+'、错过 '+state.miss+'，准确率 '+accuracyRate()+'%，最高连击 '+state.bestCombo+'。','ok',true);}
+function tickTimer(dtMs){if(state.status!=='playing'||state.paused)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;expireNotes();
+if(judgedCount()>=totalNotes()||state.elapsedMs>=state.durationMs){if(state.elapsedMs>=state.durationMs){for(const n of state.notes){if(!n.judged){n.judged='miss';state.miss++;}}}finishGame();}
+hooks.render();return state.elapsedMs;}
+function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
+const REASONS={'not-started':'还没开始，先点「开始 / 重开」。','paused':'已暂停，先恢复再继续。','ended':'本局已结束，可重开一局。'};
+function tapLane(lane){if(state.status!=='playing'){setFeedback(REASONS[state.status==='ended'?'ended':'not-started'],'bad',true);hooks.render();return false;}
+if(state.paused){setFeedback(REASONS.paused,'bad',true);hooks.render();return false;}
+if(!(lane>=0&&lane<LANES)){setFeedback('轨道编号无效。','bad',true);hooks.render();return false;}
+let best=null,bestAbs=Infinity;for(const n of state.notes){if(n.lane!==lane||n.judged)continue;const delta=state.elapsedMs-n.hitMs;const a=Math.abs(delta);if(a<=GOOD_WINDOW&&a<bestAbs){best=n;bestAbs=a;}}
+if(!best){state.emptyTaps++;state.combo=0;state.lastJudge='miss';setFeedback('空敲：第 '+(lane+1)+' 轨判定窗口内没有音符，连击清零。','bad',true);hooks.render();return false;}
+const kind=judgeDelta(state.elapsedMs-best.hitMs);best.judged=kind;if(kind==='perfect')state.perfect++;else state.good++;state.combo++;if(state.combo>state.bestCombo)state.bestCombo=state.combo;const points=scoreForJudge(kind,state.combo);state.score+=points;state.lastJudge=kind;
+setFeedback((kind==='perfect'?'完美':'良好')+' +'+points+' 分，连击 '+state.combo+'。',kind==='perfect'?'ok':'',state.combo%10===0);
+hooks.sound(lane,kind);hooks.render();return true;}
+function resetRound(){state.notes=buildChart(state.seed,state.difficulty);state.durationMs=state.notes.length?state.notes[state.notes.length-1].hitMs+1000:0;state.status='ready';state.paused=false;state.elapsedMs=0;state.score=0;state.perfect=0;state.good=0;state.miss=0;state.emptyTaps=0;state.combo=0;state.bestCombo=0;state.lastJudge='';}
+function startGame(){resetRound();state.status='playing';setFeedback('开始！音符到达判定线时按 D / F / J / K 或点按敲击区。','',true);hooks.render();return true;}
+function restartGame(){return startGame();}
+function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成谱面。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed+1);}
+function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度，点「开始 / 重开」。','',true);hooks.render();return true;}
+function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续敲击。','',true);hooks.render();return state.paused;}
+function toggleSound(){state.soundOn=!state.soundOn;hooks.render();return state.soundOn;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// === LOGIC END ===
+const track=document.getElementById('track'),notesEl=document.getElementById('notes'),flashEl=document.getElementById('judge-flash'),statsEl=document.getElementById('stats'),feedbackEl=document.getElementById('feedback'),liveEl=document.getElementById('live'),roundInfo=document.getElementById('round-info'),barEl=document.getElementById('progress-bar'),diffRow=document.getElementById('difficulty-row'),hitRow=document.getElementById('hitrow'),pauseBtn=document.getElementById('pause-toggle'),soundBtn=document.getElementById('sound-toggle'),seedInput=document.getElementById('seed-input');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastAnnounce=0,audioCtx=null;
+hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
+hooks.sound=function(lane,kind){if(!state.soundOn)return;try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=LANE_FREQ[lane]||262;gain.gain.setValueAtTime(0.12,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.18);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+0.2);}catch(e){}};
+hooks.render=renderAll;
+function renderTrack(){const d=difficultyData();let html='';
+for(const n of state.notes){if(n.judged)continue;const p=(state.elapsedMs-(n.hitMs-d.travelMs))/d.travelMs;if(p<-0.1||p>1.3)continue;const y=noteY(n);html+='<div class="note l'+n.lane+'" style="left:'+(n.lane*25)+'%;top:'+y.toFixed(1)+'%" aria-hidden="true">'+LANE_KEYS[n.lane]+'</div>';}
+notesEl.innerHTML=html;
+track.setAttribute('aria-label','四条音符轨道：已判定 '+judgedCount()+' / '+totalNotes()+'，连击 '+state.combo);
+flashEl.textContent=state.lastJudge==='perfect'?'完美':state.lastJudge==='good'?'良好':state.lastJudge==='miss'?'错过':'';
+flashEl.className='judgeflash'+(state.lastJudge?' '+state.lastJudge:'');}
+function renderStats(){statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+accuracyRate()+'%</b><span>准确率</span></div><div><b>'+formatTime(Math.max(0,state.durationMs-state.elapsedMs))+'</b><span>剩余</span></div>';
+barEl.style.width=progressRate()+'%';const d=difficultyData();
+roundInfo.textContent='难度「'+d.name+'」：完美 '+state.perfect+'、良好 '+state.good+'、错过 '+state.miss+'、空敲 '+state.emptyTaps+'，已判定 '+judgedCount()+' / '+totalNotes()+'，最高连击 '+state.bestCombo+'，本页最高分 '+state.bestScore+'。';}
+function renderAll(){renderTrack();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';soundBtn.setAttribute('aria-pressed',state.soundOn?'true':'false');soundBtn.textContent='声音：'+(state.soundOn?'开':'关');seedInput.value=state.seed;
+Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});}
+DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
+LANE_KEYS.forEach(function(key,i){const b=document.createElement('button');b.className='hitbtn';b.type='button';b.dataset.lane=i;b.setAttribute('aria-label','敲击第 '+(i+1)+' 轨，键 '+key);b.innerHTML='<b>'+key+'</b>第 '+(i+1)+' 轨';b.addEventListener('click',function(){tapLane(i);});hitRow.appendChild(b);});
+function onTrackKeydown(ev){const tag=(ev.target&&ev.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ev.isComposing)return;
+const key=String(ev.key||'').toUpperCase();const lane=LANE_KEYS.indexOf(key);
+if(lane>=0){ev.preventDefault();tapLane(lane);return;}
+if(key==='P'){ev.preventDefault();togglePause();}}
+document.addEventListener('keydown',onTrackKeydown);
+document.getElementById('start').addEventListener('click',startGame);
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
+document.getElementById('next-seed').addEventListener('click',nextSeed);
+document.getElementById('advance').addEventListener('click',function(){advanceTimer(100);});
+pauseBtn.addEventListener('click',togglePause);
+soundBtn.addEventListener('click',toggleSound);
+resetRound();
+if(!reduced){setInterval(function(){if(state.status==='playing'&&!state.paused)tickTimer(50);},50);}
+renderAll();
+</script>
+</main>
+</body>
+</html>
