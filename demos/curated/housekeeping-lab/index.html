@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家政保洁 · 服务试算、时段预约与阿姨派单</title>
+<style>
+/* TUNING
+   主题：米白纸底 + 深青主色；时段状态用文字 + 纹理双表达（已约斜纹、我的预约实心勾、超时段灰显）。
+   布局阈值：>1020px 试算区 + 右侧订单栏；<1020 单列堆叠，时段表横向滚动。
+   可调交互：服务单价与建议时长系数在脚本顶部 SERVICES，改期免费提前小时数与爽约费比例在 PARAMS。
+*/
+:root{--bg:#f2f4f1;--panel:#fffefa;--ink:#1f2a26;--muted:#66756e;--line:#d9e2dc;--accent:#0f6b5c;--accent-soft:#e0f0ea;--ok:#2e7d4f;--warn:#9a6a10;--bad:#b3261e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:78ch}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip small{opacity:.75}
+.svc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.svc{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.svc[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.svc b{display:block;font-size:15px}
+.svc span{color:var(--muted);font-size:12px;display:block}
+.svc .price{color:var(--accent);font-weight:700;font-size:14px;margin-top:4px}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row label{font-size:13px;color:var(--muted)}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
+.readout{font-weight:700;min-width:64px}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.stepper{display:inline-flex;align-items:center;gap:8px}
+.stepper button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit}
+.stepper button:disabled{opacity:.4;cursor:not-allowed}
+.addons{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.addon{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.addon b{font-size:14px;display:block}
+.addon span{color:var(--muted);font-size:12px}
+.addon.on{border-color:var(--accent);background:var(--accent-soft)}
+.scroll{overflow-x:auto}
+table.slots{border-collapse:separate;border-spacing:6px;min-width:720px;width:100%}
+table.slots th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
+table.slots th.today{color:var(--accent)}
+table.slots td{padding:0}
+.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.35}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot.free:hover{border-color:var(--accent);color:var(--accent)}
+.slot.taken{background:repeating-linear-gradient(45deg,#eef1ee 0 6px,#e2e8e2 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot.mine small{color:#cde8df}
+.slot.picked{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.slot.past,.slot.toolate{background:#f4f6f4;color:#a9b5ae;cursor:not-allowed}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:#fdf6e3;border:1px solid #ead9a8;color:#6b520d}
+.banner.err{background:#fdecea;border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:var(--accent-soft);border-color:#bcdccf;color:#0b4a3e}
+.cleaner{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-weight:800;color:var(--accent);font-size:18px;flex:none}
+.cleaner b{display:block}
+.cleaner span{color:var(--muted);font-size:12px;display:block}
+.steps{display:flex;gap:0;margin:12px 0;list-style:none;padding:0}
+.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#cfd8d2}
+.steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#cfd8d2}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ok);font-weight:600}
+.steps li.done::before{background:var(--ok)}
+.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--accent);font-weight:700}
+.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}.svc-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>家政保洁 · 服务试算、时段预约与阿姨派单</h1>
+  <p class="lede">虚构保洁服务演示：选服务类型，按面积与户型推导建议时长，附加项实时试算（整数分）；选日期时段下单后模拟派单阿姨，改期与取消按距开始时长判定费用。房源式时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="svc-h">
+        <h2 id="svc-h">1 · 服务类型与房屋</h2>
+        <div class="svc-grid" id="svcGrid" role="group" aria-label="服务类型"></div>
+        <h3>房屋面积与户型</h3>
+        <div class="row">
+          <label for="areaRange">面积</label>
+          <input type="range" id="areaRange" min="30" max="200" step="5" value="90">
+          <span class="readout" id="areaOut">90㎡</span>
+        </div>
+        <div class="chips" id="layoutChips" role="group" aria-label="户型" style="margin-top:10px"></div>
+        <div class="row">
+          <label>服务时长</label>
+          <span class="stepper">
+            <button type="button" id="durMinus" aria-label="减少半小时">−</button>
+            <b id="durOut">4 小时</b>
+            <button type="button" id="durPlus" aria-label="增加半小时">＋</button>
+          </span>
+          <button type="button" class="act" id="durSuggest">用建议时长</button>
+        </div>
+        <p class="hint" id="durHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="addon-h">
+        <h2 id="addon-h">2 · 附加项</h2>
+        <div class="addons" id="addonGrid"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="slot-h">
+        <h2 id="slot-h">3 · 预约日期与时段</h2>
+        <p class="hint" id="slotHint"></p>
+        <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约时段"></table></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="act" id="simulateBtn">模拟他人预约（脚本）</button>
+          <span class="hint">斜纹为已约占用；选定时段后在右侧确认下单。</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="quote-h">
+        <h2 id="quote-h">试算明细</h2>
+        <ul class="quote" id="quoteList"></ul>
+        <p class="hint" id="quoteNote"></p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="orderBtn">确认下单（模拟）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
+        <h2 id="order-h">我的订单</h2>
+        <div id="orderBody"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="clock-h">
+        <h2 id="clock-h">模拟时钟与规则</h2>
+        <p class="hint" id="clockOut"></p>
+        <div class="row">
+          <button type="button" class="act" id="clock6">推进 6 小时</button>
+          <button type="button" class="act" id="clock24">推进 1 天</button>
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+        <p class="hint">改期/取消规则：距开始超过 12 小时免费；2–12 小时收订单金额 20%；2 小时内不可取消（可改期一次，收 20%）。</p>
+        <h3>动态</h3>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的表单与状态反馈方向，独立重实现，未复制其源码或图标。服务、阿姨与预约均为虚构演示数据。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；试算 computeQuote、占用 slotState、派单 advanceDispatch、改期取消
+   cancelFeeCents 均为单入口派生，金额全程整数分。模拟时钟 nowHours 以演示起点为 0。 */
+const PARAMS={freeChangeHours:12,noCancelHours:2,feeRatio:0.2,dayStartHour:8,dayEndHour:21};
+const SERVICES={
+  daily:{id:'daily',name:'日常保洁',desc:'地面、厨卫、家具表面常规清洁',rateCents:4500,unit:'hour',perSqmHours:25,minHours:2},
+  deep:{id:'deep',name:'深度保洁',desc:'边角水垢、油污与缝隙重点处理',rateCents:7000,unit:'hour',perSqmHours:18,minHours:3},
+  renovation:{id:'renovation',name:'开荒保洁',desc:'装修后粉尘、胶渍与玻璃全面清理',rateCents:1200,unit:'sqm',perSqmHours:20,minHours:3}
+};
+const LAYOUTS=[{id:'1br',name:'一居',rooms:2},{id:'2br',name:'两居',rooms:3},{id:'3br',name:'三居',rooms:4},{id:'4br',name:'四居及以上',rooms:5}];
+const ADDONS=[
+  {id:'window',name:'擦窗（全屋）',priceCents:8000,desc:'内外玻璃与窗框'},
+  {id:'fridge',name:'冰箱清洁',priceCents:6000,desc:'除霜、去味与擦拭'},
+  {id:'hood',name:'油烟机清洗',priceCents:12000,desc:'滤网与机身去油'},
+  {id:'ac',name:'空调清洗',priceCents:9900,desc:'每台，含滤网与出风口',qty:true,maxQty:4},
+  {id:'wardrobe',name:'衣柜整理',priceCents:5000,desc:'换季分类与收纳'}
+];
+const CLEANERS=[
+  {id:'c1',name:'王阿姨',rating:4.9,distanceKm:1.2,jobs:862,tags:'深度保洁专长'},
+  {id:'c2',name:'李阿姨',rating:4.8,distanceKm:2.6,jobs:517,tags:'擦窗好评多'},
+  {id:'c3',name:'张阿姨',rating:4.7,distanceKm:3.4,jobs:389,tags:'开荒经验丰富'}
+];
+const SLOT_HOURS=[8,10,13,15,17,19];
+const DAY_LABELS=['今天','明天','后天'];
+let state;
+function freshState(){
+  return {serviceId:'daily',area:90,layoutId:'2br',durationHours:null,
+    addons:{},acQty:1,picked:null,othersTaken:new Set(),nowHours:0,
+    order:null,log:[]};
+}
+state=freshState();
+const $=id=>document.getElementById(id);
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function layoutOf(){return LAYOUTS.find(l=>l.id===state.layoutId);}
+function suggestedHours(serviceId,area,rooms){
+  const svc=SERVICES[serviceId];
+  const raw=area/svc.perSqmHours+(rooms-3)*0.5;
+  return Math.min(8,Math.max(svc.minHours,Math.round(raw*2)/2));
+}
+function durationHours(){
+  if(state.durationHours!=null)return state.durationHours;
+  return suggestedHours(state.serviceId,state.area,layoutOf().rooms);
+}
+function computeQuote(){
+  const svc=SERVICES[state.serviceId],hours=durationHours();
+  const baseCents=svc.unit==='hour'?Math.round(svc.rateCents*hours):svc.rateCents*state.area;
+  const lines=[{label:svc.name,sub:svc.unit==='hour'?formatMoney(svc.rateCents)+'/小时 × '+hours+' 小时':formatMoney(svc.rateCents)+'/㎡ × '+state.area+'㎡',cents:baseCents}];
+  for(const addon of ADDONS){
+    if(!state.addons[addon.id])continue;
+    const qty=addon.qty?state.acQty:1;
+    lines.push({label:addon.name,sub:qty>1?formatMoney(addon.priceCents)+' × '+qty+' 台':'固定价',cents:addon.priceCents*qty});
+  }
+  const totalCents=lines.reduce((s,l)=>s+l.cents,0);
+  return {lines,totalCents,hours};
+}
+/* 时段：day 0..4，hour 为开始小时；占用三源合并（种子预置/模拟他人/我的订单）。 */
+function seedOccupied(day,hour){
+  let h=(day*31+hour*17+7)%13;
+  return h<4; /* 约三成预置占用，确定性种子 */
+}
+function slotKey(day,hour){return day+'-'+hour;}
+function slotStartHours(day,hour){return day*24+(hour-8);} /* 以今天 8:00 为 0 点 */
+function slotState(day,hour){
+  const start=slotStartHours(day,hour);
+  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(start<state.nowHours)return 'past';
+  if(hour+durationHours()>PARAMS.dayEndHour)return 'toolate';
+  if(seedOccupied(day,hour)||state.othersTaken.has(slotKey(day,hour)))return 'taken';
+  return 'free';
+}
+function dateLabel(day){
+  if(day<DAY_LABELS.length)return DAY_LABELS[day];
+  const d=new Date();d.setDate(d.getDate()+day);
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function clockLabel(){
+  const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
+  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+}
+function setService(id){
+  state.serviceId=id;state.durationHours=null;state.picked=null;
+  renderAll();announce('已切换为'+SERVICES[id].name+'，建议时长 '+durationHours()+' 小时，应付 '+formatMoney(computeQuote().totalCents));
+}
+function setArea(area){
+  state.area=area;state.durationHours=null;
+  renderAll();
+}
+function toggleAddon(id){
+  state.addons[id]=!state.addons[id];
+  renderAll();announce(ADDONS.find(a=>a.id===id).name+(state.addons[id]?'已加入':'已移除')+'，应付 '+formatMoney(computeQuote().totalCents));
+}
+function selectSlot(day,hour){
+  const st=slotState(day,hour);
+  if(st!=='free'){announce(st==='taken'?'该时段已被约满':st==='past'?'该时段已过':'该时段开始后服务将超过 21:00，请选更早时段');return;}
+  state.picked={day,hour};renderSlots();renderQuote();
+  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计 '+durationHours()+' 小时');
+}
+function simulateOthers(){
+  const free=[];
+  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  if(!free.length){announce('未来五天已无空余时段可模拟');return;}
+  const pick=free[Math.floor(Math.random()*free.length)];
+  state.othersTaken.add(slotKey(pick[0],pick[1]));
+  const msg='模拟他人预约了 '+dateLabel(pick[0])+' '+pick[1]+':00（脚本模拟）';
+  if(state.picked&&state.picked.day===pick[0]&&state.picked.hour===pick[1]){
+    state.picked=null;log(msg+'，你选的时段被占走，请重选');announce(msg+'，你选的时段被占走，请重新选择');
+  }else{log(msg);announce(msg);}
+  renderSlots();renderQuote();
+}
+function placeOrder(){
+  if(state.order&&state.order.status!=='cancelled'){announce('已有进行中订单，先取消或完成后再下单');return;}
+  if(!state.picked){announce('请先选择预约时段');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){
+    announce('所选时段刚被约满，请重新选择');state.picked=null;renderSlots();renderQuote();return;
+  }
+  const quote=computeQuote();
+  state.order={serviceId:state.serviceId,area:state.area,layoutId:state.layoutId,
+    hours:quote.hours,totalCents:quote.totalCents,day:state.picked.day,hour:state.picked.hour,
+    status:'dispatching',cleaner:null,rescheduled:false};
+  state.picked=null;
+  log('下单成功（模拟），'+dateLabel(state.order.day)+' '+state.order.hour+':00，'+formatMoney(quote.totalCents)+'，正在派单');
+  announce('下单成功，正在为您派单');
+  renderAll();
+}
+function assignCleaner(){
+  /* 派单匹配：开荒优先开荒专长，深度优先深度专长，其余按评分与距离综合。 */
+  const want=state.order.serviceId==='renovation'?'开荒':state.order.serviceId==='deep'?'深度':null;
+  const scored=CLEANERS.map(c=>({c,score:c.rating*2-c.distanceKm*0.2+(want&&c.tags.includes(want)?1:0)}));
+  scored.sort((a,b)=>b.score-a.score);
+  return scored[0].c;
+}
+function advanceDispatch(){
+  if(!state.order||state.order.status!=='dispatching')return;
+  state.order.cleaner=assignCleaner();
+  state.order.status='assigned';
+  log('已派单：'+state.order.cleaner.name+'（评分 '+state.order.cleaner.rating+'，距您 '+state.order.cleaner.distanceKm+'km）');
+  announce('已派单，'+state.order.cleaner.name+' 将在 '+dateLabel(state.order.day)+' '+state.order.hour+':00 上门');
+  renderAll();
+}
+function hoursUntilStart(){return slotStartHours(state.order.day,state.order.hour)-state.nowHours;}
+function cancelFeeCents(order,hoursLeft){
+  if(hoursLeft>PARAMS.freeChangeHours)return 0;
+  return Math.round(order.totalCents*PARAMS.feeRatio);
+}
+function cancelOrder(){
+  if(!state.order||state.order.status==='cancelled')return;
+  const left=hoursUntilStart();
+  if(left<=PARAMS.noCancelHours){announce('距开始不足 2 小时，不可取消，可改期一次');log('取消被拦截：距开始 '+left.toFixed(1)+' 小时');return;}
+  const fee=cancelFeeCents(state.order,left);
+  state.order.status='cancelled';
+  log('订单已取消（模拟），'+(fee?'收取取消费 '+formatMoney(fee):'免费取消')+'，时段已释放');
+  announce('订单已取消，'+(fee?'取消费 '+formatMoney(fee):'免费取消'));
+  renderAll();
+}
+function rescheduleOrder(){
+  if(!state.order||state.order.status==='cancelled')return;
+  if(!state.picked){announce('先在时段表中选一个新的时段，再点改期');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
+  const left=hoursUntilStart();
+  const fee=left>PARAMS.freeChangeHours?0:cancelFeeCents(state.order,left);
+  const from=dateLabel(state.order.day)+' '+state.order.hour+':00';
+  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;
+  state.picked=null;
+  log('已改期：'+from+' → '+dateLabel(state.order.day)+' '+state.order.hour+':00'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  announce('改期成功'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  renderAll();
+}
+function advanceClock(hours){
+  state.nowHours+=hours;
+  log('模拟时钟推进到 '+clockLabel());
+  renderAll();
+}
+/* 渲染 */
+function renderServices(){
+  $('svcGrid').innerHTML=Object.values(SERVICES).map(svc=>
+    '<button type="button" class="svc" data-svc="'+svc.id+'" aria-pressed="'+(state.serviceId===svc.id)+'"><b>'+svc.name+'</b><span>'+svc.desc+'</span><span class="price">'+formatMoney(svc.rateCents)+(svc.unit==='hour'?'/小时':'/㎡')+'</span></button>').join('');
+  $('layoutChips').innerHTML=LAYOUTS.map(l=>
+    '<button type="button" class="chip" data-layout="'+l.id+'" aria-pressed="'+(state.layoutId===l.id)+'">'+l.name+'</button>').join('');
+  $('areaOut').textContent=state.area+'㎡';
+  $('areaRange').value=state.area;
+  const hours=durationHours(),suggested=suggestedHours(state.serviceId,state.area,layoutOf().rooms);
+  $('durOut').textContent=hours+' 小时';
+  $('durMinus').disabled=hours<=SERVICES[state.serviceId].minHours;
+  $('durPlus').disabled=hours>=8;
+  $('durHint').textContent='按 '+state.area+'㎡ · '+layoutOf().name+' 推导建议 '+suggested+' 小时（最少 '+SERVICES[state.serviceId].minHours+' 小时，可 ±0.5 小时调整，超时按单价续费口径试算）。';
+}
+function renderAddons(){
+  $('addonGrid').innerHTML=ADDONS.map(a=>{
+    const on=!!state.addons[a.id];
+    const qty=a.qty&&on?'<span class="stepper"><button type="button" data-ac="-1" aria-label="减少空调台数" '+(state.acQty<=1?'disabled':'')+'>−</button><b>'+state.acQty+' 台</b><button type="button" data-ac="1" aria-label="增加空调台数" '+(state.acQty>=a.maxQty?'disabled':'')+'>＋</button></span>':'';
+    return '<div class="addon'+(on?' on':'')+'"><div><b>'+a.name+'</b><span>'+a.desc+' · '+formatMoney(a.priceCents)+(a.qty?'/台':'')+'</span></div>'+qty+
+      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'">'+(on?'移除':'加入')+'</button></div>';
+  }).join('');
+}
+function renderSlots(){
+  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+    const st=slotState(day,hour);
+    const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
+    const label=st==='mine'?'✓ 我的预约':st==='taken'?'已约满':st==='past'?'已过':st==='toolate'?'太晚':picked?'已选':'可约';
+    const cls=picked?'picked':st;
+    const disabled=st!=='free'?'disabled':'';
+    return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
+      ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
+  }).join('')+'</tr>').join('');
+  $('slotTable').innerHTML=head+rows;
+  $('slotHint').textContent='服务时长 '+durationHours()+' 小时，开始时段须保证 21:00 前结束；方向键在时段间漫游，Enter 选定。';
+}
+function renderQuote(){
+  const quote=computeQuote();
+  $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
+    '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
+  const hasOrder=state.order&&state.order.status!=='cancelled';
+  $('quoteNote').textContent=hasOrder?'已有进行中订单；改期时先在上方选新时段，再到订单卡点改期。':
+    state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计 '+quote.hours+' 小时。':'尚未选择时段，选定后可下单。';
+  $('orderBtn').disabled=hasOrder||!state.picked;
+}
+function renderOrder(){
+  const panel=$('orderPanel'),order=state.order;
+  if(!order){panel.hidden=true;return;}
+  panel.hidden=false;
+  const stageIdx=order.status==='cancelled'?-1:order.status==='dispatching'?1:2;
+  const steps=['已下单','派单中','阿姨已接单'].map((s,i)=>
+    '<li class="'+(i<stageIdx?'done':i===stageIdx?'now':'')+'"'+(i===stageIdx?' aria-current="step"':'')+'>'+s+'</li>').join('');
+  let html='';
+  if(order.status==='cancelled'){
+    html='<div class="banner err">订单已取消，时段已释放。可以重新选时段下单。</div>';
+  }else{
+    const left=hoursUntilStart();
+    const fee=cancelFeeCents(order,left);
+    html='<p style="margin:0 0 4px"><b>'+SERVICES[order.serviceId].name+'</b> · '+order.area+'㎡ · '+order.hours+' 小时</p>'+
+      '<p class="hint" style="margin:0">上门：'+dateLabel(order.day)+' '+order.hour+':00（距开始 '+left.toFixed(1)+' 小时）· 应付 '+formatMoney(order.totalCents)+(order.rescheduled?' · 已改期':'')+'</p>'+
+      '<ol class="steps">'+steps+'</ol>';
+    if(order.status==='dispatching'){
+      html+='<div class="banner">正在为您匹配附近阿姨（模拟派单）…</div>'+
+        '<button type="button" class="act primary" id="dispatchBtn">推进派单（模拟）</button> ';
+    }else if(order.cleaner){
+      const c=order.cleaner;
+      html+='<div class="cleaner"><div class="avatar" aria-hidden="true">'+c.name[0]+'</div><div><b>'+c.name+'</b><span>评分 '+c.rating+' · 已接 '+c.jobs+' 单 · 距您 '+c.distanceKm+'km</span><span>'+c.tags+' · 预计提前 10 分钟到达（模拟）</span></div></div>';
+    }
+    html+='<p class="hint">现在取消：'+(left<=PARAMS.noCancelHours?'距开始不足 2 小时，不可取消':fee?'收取消费 '+formatMoney(fee)+'（20%）':'免费取消')+'；改期同口径。</p>'+
+      '<div class="row"><button type="button" class="act" id="rescheduleBtn">改期到已选时段</button>'+
+      '<button type="button" class="act" id="cancelBtn" '+(left<=PARAMS.noCancelHours?'disabled':'')+'>取消订单</button></div>';
+  }
+  $('orderBody').innerHTML=html;
+  const d=$('dispatchBtn');if(d)d.addEventListener('click',advanceDispatch);
+  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleOrder);
+  const c=$('cancelBtn');if(c)c.addEventListener('click',cancelOrder);
+}
+function renderLog(){
+  $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+}
+function renderAll(){renderServices();renderAddons();renderSlots();renderQuote();renderOrder();renderLog();}
+/* 事件 */
+$('svcGrid').addEventListener('click',e=>{const b=e.target.closest('[data-svc]');if(b)setService(b.dataset.svc);});
+$('layoutChips').addEventListener('click',e=>{const b=e.target.closest('[data-layout]');if(b){state.layoutId=b.dataset.layout;state.durationHours=null;renderAll();}});
+$('areaRange').addEventListener('input',e=>setArea(Number(e.target.value)));
+$('durMinus').addEventListener('click',()=>{state.durationHours=Math.max(SERVICES[state.serviceId].minHours,durationHours()-0.5);state.picked=null;renderAll();});
+$('durPlus').addEventListener('click',()=>{state.durationHours=Math.min(8,durationHours()+0.5);state.picked=null;renderAll();});
+$('durSuggest').addEventListener('click',()=>{state.durationHours=null;renderAll();announce('已恢复建议时长 '+durationHours()+' 小时');});
+$('addonGrid').addEventListener('click',e=>{
+  const ac=e.target.closest('[data-ac]');
+  if(ac){state.acQty=Math.min(4,Math.max(1,state.acQty+Number(ac.dataset.ac)));renderAll();return;}
+  const b=e.target.closest('[data-addon]');if(b)toggleAddon(b.dataset.addon);
+});
+$('slotTable').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
+});
+function onSlotKeydown(e){
+  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
+  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
+  const hi=SLOT_HOURS.indexOf(hour);
+  let nd=day,nh=hi;
+  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
+  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
+  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
+  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
+  else return;
+  e.preventDefault();
+  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
+  if(target)target.focus();
+}
+$('slotTable').addEventListener('keydown',onSlotKeydown);
+$('simulateBtn').addEventListener('click',simulateOthers);
+$('orderBtn').addEventListener('click',placeOrder);
+$('clock6').addEventListener('click',()=>advanceClock(6));
+$('clock24').addEventListener('click',()=>advanceClock(24));
+$('resetBtn').addEventListener('click',()=>{state=freshState();log('演示已重置');renderAll();announce('演示已重置');});
+renderAll();
+</script>
+</body>
+</html>
