@@ -910,6 +910,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 94 轮（2026-12-07，主题：推箱子实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 101. [在线打地鼠 · 地洞冒头、反应计时与连击计分](../demos/curated/whack-mole-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/whack-mole-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；冒头序列由本地种子生成，状态只在页面内存，不联网、不保存成绩。冒头、判定、计分与计时状态机为自写，取舍写在同目录 `DESIGN.md`。打地鼠为经典街机玩法机制，目标图案与文案均为自写。
+- 当前能力：三档难度（入门 3×3/进阶 4×3/挑战 4×3），`mulberry32` 确定性种子生成冒头序列（`spawnTarget` 避开当前目标与上一洞位、金色目标概率 15%），同种子可复现，种子输入/换种子/重开（`applySeed`/`nextSeed`/`restartGame`）；单局 60 秒、四个 15 秒阶段递进（`phaseForElapsed`，冒头间隔与停留每阶段缩短 8%，阶段 ≥2 并发 +1）；`whackHole` 单入口敲击判定（未开始/已暂停/已结束拦截播报），命中按游戏时钟算反应毫秒，`scoreForHit` 普通 10 分/金色 30 分/连击每满 5 次 +20，敲空与 `expireTargets` 过期都清零连击；`hitRate`/`avgReaction`/`progressRate` 同源派生，`finishGame` 成绩小结（得分、命中率、最高连击、平均反应），本页最高分仅会话内统计；`tickTimer`/`advanceTimer`/`togglePause` 游戏时钟推进、手动步进与暂停，减少动效时不自动推进、冒头静态呈现；地洞原生按钮、方向键漫游焦点、P 暂停，aria-live 节流播报、响应式、prefers-reduced-motion。与反弹物理步进、逐字输入统计、方块下落锁定的区别是随机目标冒头与反应判定状态机。
+- 优先精调：难度网格与冒头停留基准、难度阶段递进曲线、金色目标概率与分值、连击奖励口径、反应计时与手动步进口径。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 95 轮（2026-12-07，主题：打地鼠实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
