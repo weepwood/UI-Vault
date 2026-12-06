@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线课程 · 学习进度、章节解锁与测验反馈</title>
+<style>
+/* TUNING
+   主题：暖灰底色 + 靛蓝主色，状态色仅用于完成/锁定/答对/答错。
+   布局阈值：>1020px 章节目录左置 + 课时内容右置；<=1020px 单列堆叠，目录在上。
+   可调交互：测验及格线 PARAMS.passScore、每章课时构成 CHAPTERS、
+   解锁规则 chapterUnlocked（前置章节全部完成才解锁下一章）。
+*/
+:root{--bg:#f2f0ea;--panel:#fdfcf9;--ink:#26241f;--muted:#6f6a5e;--line:#ddd6c8;--accent:#3b4a8f;--accent-soft:#e2e5f4;--warn:#b45309;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#2f7d4f;--ok-soft:#e0efe4;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 14px;max-width:78ch}
+.notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
+.layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.progress-track{height:12px;border-radius:999px;background:var(--accent-soft);overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:999px;transition:width .35s ease}
+.progress-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+.progress-meta strong{color:var(--ink);font-size:16px}
+.chapter{border-top:1px solid var(--line);padding:12px 0 4px}
+.chapter:first-of-type{border-top:0;padding-top:0}
+.chapter-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.chapter-head h3{font-size:15px;margin:0}
+.chapter-head .pct{font-size:12px;color:var(--muted);white-space:nowrap}
+.chapter.locked{opacity:.62}
+.lock-note{font-size:13px;color:var(--warn);margin:4px 0 8px}
+ul.lessons{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px}
+button.lesson{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;cursor:pointer;font:inherit;font-size:14px}
+button.lesson[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
+button.lesson:disabled{cursor:not-allowed;opacity:.55}
+.lesson .st{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff;color:var(--muted)}
+.lesson.done .st{background:var(--ok);border-color:var(--ok);color:#fff}
+.lesson .tt{flex:1}
+.lesson .kind{font-size:12px;color:var(--muted);white-space:nowrap}
+.badge{display:inline-block;font-size:11px;border-radius:999px;padding:1px 9px;font-weight:700;white-space:nowrap}
+.badge.done{background:var(--ok-soft);color:var(--ok)}
+.badge.lock{background:var(--warn-soft);color:var(--warn)}
+.badge.open{background:var(--accent-soft);color:var(--accent)}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.meta{color:var(--muted);font-size:13px}
+.stage{border:1px dashed var(--line);border-radius:12px;background:#fff;padding:22px;text-align:center;color:var(--muted)}
+.stage .big{font-size:34px;line-height:1.2}
+.q{border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px;margin:0 0 14px}
+.q legend{font-weight:600;padding:0 6px}
+.q label{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;cursor:pointer}
+.q label.right{border-color:var(--ok);background:var(--ok-soft)}
+.q label.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.feedback{font-size:13px;margin-top:9px;min-height:20px}
+.feedback.ok{color:var(--ok)}
+.feedback.err{color:var(--bad)}
+.cert{border:2px solid var(--accent);border-radius:var(--radius);background:linear-gradient(160deg,#fff,var(--accent-soft));padding:24px;text-align:center}
+.cert .seal{font-size:40px}
+.cert h3{margin:6px 0 4px;font-size:22px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线课程 · 学习进度、章节解锁与测验反馈</h1>
+<p class="lede">虚构课程《界面动效入门》共四章十二节：前一章全部完成才解锁下一章，视频与图文课时标记完成推进总进度，随堂测验单选即时判分并给出解析，答错可重答、记录最高分，全部完成生成结业卡片。</p>
+<p class="notice">演示说明：课程、课时与题目均为虚构数据，不真上课、不联网、不保存；进度只存在于本页内存，刷新即重置。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-progress">
+<h2 id="h-progress">学习进度</h2>
+<div class="progress-track"><div class="progress-fill" id="progress-fill" role="progressbar" aria-label="课程总进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+<div class="progress-meta"><span>总进度 <strong id="progress-pct">0%</strong></span><span id="progress-count"></span></div>
+<div class="controls">
+<button class="act primary" id="btn-continue" type="button">继续学习</button>
+<button class="act" id="btn-reset" type="button">重置进度</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-catalog">
+<h2 id="h-catalog">章节目录</h2>
+<div id="catalog"></div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-lesson">
+<h2 id="h-lesson">当前课时</h2>
+<div id="lesson-body"></div>
+</section>
+<section class="panel" id="cert-panel" aria-labelledby="h-cert" hidden>
+<h2 id="h-cert">结业卡片</h2>
+<div id="cert-body"></div>
+</section>
+</div>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<footer>
+<p>来源参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈）。独立重实现，未复制 Carbon 源码或图标；课程与题目均为虚构演示数据。</p>
+</footer>
+<script>
+"use strict";
+const PARAMS = { passScore: 2 };
+const KIND = { video: "▶ 视频", article: "▤ 图文", quiz: "✎ 测验" };
+const CHAPTERS = [
+  { id: "ch1", title: "第 1 章 · 动效基础", lessons: [
+    { id: "l1", kind: "video", title: "为什么界面需要动效", minutes: 8, body: "动效的职责是交代状态变化的来龙去脉：元素从哪来、到哪去、谁影响了谁。本节用三个对照例子说明有无动效时用户的心智模型差异。" },
+    { id: "l2", kind: "article", title: "时长与缓动曲线", minutes: 6, body: "小元素 150–250ms、大面积位移 300–500ms 是常用区间；缓动曲线决定加速与减速的分配，入场宜减速、离场宜加速，线性只适合匀速循环。" },
+    { id: "l3", kind: "quiz", title: "随堂测验 · 基础概念", minutes: 5, questions: [
+      { q: "下拉菜单展开最合适的时长区间是？", options: ["30–60ms", "150–250ms", "800–1000ms"], answer: 1, why: "小元素展开在 150–250ms 既能被感知又不拖沓；太短等于没有动效，太长会挡住操作。" },
+      { q: "元素入场动画通常采用哪种缓动？", options: ["加速（ease-in）", "减速（ease-out）", "线性（linear）"], answer: 1, why: "入场先快后慢地落位，符合物体减速停稳的直觉，也让最终位置更易锁定。" },
+      { q: "动效的首要职责是？", options: ["显得高级", "交代状态变化的来龙去脉", "填充等待时间"], answer: 1, why: "动效服务于理解：说明元素来源、去向与因果关系，装饰性只是附带收益。" },
+    ] },
+  ] },
+  { id: "ch2", title: "第 2 章 · 布局连续性", lessons: [
+    { id: "l4", kind: "video", title: "FLIP 网格重排", minutes: 11, body: "筛选与排序后整组卡片瞬间跳位会丢失追踪。FLIP 先记录旧位置、改布局后量新位置、用 transform 拉回旧位再播放到新位，保持元素身份连续。" },
+    { id: "l5", kind: "article", title: "共享元素过渡", minutes: 7, body: "同一元素在列表与详情两态之间变形迁移时，保持其身份不变、只变几何与内容，用户无需重新寻找目标；注意两态的圆角与裁剪要同步插值。" },
+    { id: "l6", kind: "quiz", title: "随堂测验 · 布局动效", minutes: 5, questions: [
+      { q: "FLIP 的四个步骤顺序是？", options: ["First、Last、Invert、Play", "Fade、Layout、Invert、Play", "First、Layout、Insert、Paint"], answer: 0, why: "先量旧位（First），改布局量新位（Last），用 transform 拉回旧位（Invert），再播放到新位（Play）。" },
+      { q: "FLIP 优先用 transform 而不是改 top/left 的原因是？", options: ["代码更短", "transform 不触发布局重排，合成层完成更流畅", "top/left 不能动画"], answer: 1, why: "transform 只影响合成，不触发重排与重绘，整组元素同时移动时帧率更稳。" },
+      { q: "共享元素过渡最关键的不变量是？", options: ["颜色不变", "元素身份可追踪", "时长固定 300ms"], answer: 1, why: "用户要能认出这还是同一个元素，几何与内容可以变，身份连续性不能断。" },
+    ] },
+  ] },
+  { id: "ch3", title: "第 3 章 · 手势与物理", lessons: [
+    { id: "l7", kind: "video", title: "惯性抛掷与弹性边界", minutes: 10, body: "松手后保留速度采样得到的动量，用指数摩擦衰减，撞墙反弹，越界时弹性拉伸再弹簧回位；参数要在跟手感与可控性之间取舍。" },
+    { id: "l8", kind: "article", title: "弹簧参数：刚度与阻尼", minutes: 6, body: "刚度决定回位快慢，阻尼决定振荡衰减。临界阻尼不回弹、欠阻尼有弹性感；光标跟随类场景常用欠阻尼制造滞后追赶感。" },
+    { id: "l9", kind: "quiz", title: "随堂测验 · 物理动效", minutes: 5, questions: [
+      { q: "抛掷松手速度应如何采样？", options: ["只看最后一帧", "取松手前约 100ms 的位移平均", "用拖拽全程平均"], answer: 1, why: "短窗口平均既贴近松手意图，又能平滑单帧抖动；全程平均会被起手慢速拖低。" },
+      { q: "弹簧阻尼低于临界值时的表现是？", options: ["永不回位", "越过目标后振荡衰减", "匀速回位"], answer: 1, why: "欠阻尼会冲过目标并来回振荡，振幅随时间衰减，这正是弹性感的来源。" },
+      { q: "越界弹性拉伸的常见系数约为？", options: ["1.0（不拉伸）", "0.35 左右", "2.0（放大两倍）"], answer: 1, why: "约 0.35 的阻尼系数让越界位移明显小于手指位移，传达边界感又不僵硬。" },
+    ] },
+  ] },
+  { id: "ch4", title: "第 4 章 · 无障碍与收尾", lessons: [
+    { id: "l10", kind: "video", title: "减少动效的降级策略", minutes: 9, body: "prefers-reduced-motion 下位移类动画应直接落位或改为淡入淡出，信息传达不能只靠运动；自动播放与视差要可暂停。" },
+    { id: "l11", kind: "article", title: "动效验收清单", minutes: 5, body: "逐项检查：键盘可达、焦点可见、状态有文字播报、窄屏不溢出、减少动效可降级、快速连点可打断。没有真实渲染证据时不声称视觉已验收。" },
+    { id: "l12", kind: "quiz", title: "结业测验 · 综合", minutes: 6, questions: [
+      { q: "减少动效模式下，卡片重排应如何处理？", options: ["照常滑动", "直接落位，必要时淡入淡出", "禁止筛选"], answer: 1, why: "位移动画对前庭敏感用户不友好，直接落位并保留结果播报即可传达变化。" },
+      { q: "动画进行中用户再次触发同一操作，理想行为是？", options: ["忽略点击", "从当前视觉位置打断并重算", "排队等动画播完"], answer: 1, why: "以当前视觉位置为起点重算新动画，响应跟手且不跳变；忽略或排队都会显得迟钝。" },
+      { q: "状态变化只用颜色表达的问题是？", options: ["不够好看", "色觉差异用户无法区分，须加符号或文字", "渲染更慢"], answer: 1, why: "状态至少用符号、形状、颜色、文字中的两到三要素共同表达，不能只靠颜色。" },
+    ] },
+  ] },
+];
+const ALL_LESSONS = CHAPTERS.flatMap((c) => c.lessons.map((l) => ({ ...l, chapterId: c.id })));
+const state = {
+  completed: new Set(),
+  quizBest: {},
+  quizAnswers: {},
+  currentLessonId: "l1",
+};
+const $ = (id) => document.getElementById(id);
+function announce(msg) { $("live").textContent = msg; }
+function lessonById(id) { return ALL_LESSONS.find((l) => l.id === id); }
+function chapterOf(lessonId) { return CHAPTERS.find((c) => c.lessons.some((l) => l.id === lessonId)); }
+function lessonComplete(lesson) {
+  if (lesson.kind === "quiz") return (state.quizBest[lesson.id] ?? 0) >= PARAMS.passScore;
+  return state.completed.has(lesson.id);
+}
+function chapterComplete(chapter) { return chapter.lessons.every(lessonComplete); }
+function chapterUnlocked(index) {
+  if (index === 0) return true;
+  return chapterComplete(CHAPTERS[index - 1]);
+}
+function courseProgress() {
+  const done = ALL_LESSONS.filter(lessonComplete).length;
+  return { done, total: ALL_LESSONS.length, pct: Math.round((done / ALL_LESSONS.length) * 100) };
+}
+function gradeQuiz(lesson) {
+  const answers = state.quizAnswers[lesson.id] || {};
+  return lesson.questions.reduce((sum, q, i) => sum + (answers[i] === q.answer ? 1 : 0), 0);
+}
+function selectLesson(id) {
+  const lesson = lessonById(id);
+  const idx = CHAPTERS.indexOf(chapterOf(id));
+  if (!chapterUnlocked(idx)) { announce("该章节尚未解锁，请先完成前一章全部课时。"); return; }
+  state.currentLessonId = id;
+  renderCatalog();
+  renderLesson();
+  announce("已打开课时：" + lesson.title);
+}
+function toggleLessonComplete(id) {
+  const lesson = lessonById(id);
+  if (lesson.kind === "quiz") return;
+  if (state.completed.has(id)) {
+    state.completed.delete(id);
+    announce("已取消完成：" + lesson.title + "。后续章节可能重新锁定，已完成记录保留。");
+  } else {
+    state.completed.add(id);
+    const idx = CHAPTERS.indexOf(chapterOf(id));
+    const next = CHAPTERS[idx + 1];
+    announce("已完成：" + lesson.title + (next && chapterUnlocked(idx + 1) ? "。" + next.title + " 已解锁。" : "。"));
+  }
+  renderAll();
+}
+function answerQuestion(lessonId, qIndex, optionIndex) {
+  if (!state.quizAnswers[lessonId]) state.quizAnswers[lessonId] = {};
+  state.quizAnswers[lessonId][qIndex] = optionIndex;
+  const lesson = lessonById(lessonId);
+  const q = lesson.questions[qIndex];
+  announce(optionIndex === q.answer ? "第 " + (qIndex + 1) + " 题答对了。" : "第 " + (qIndex + 1) + " 题答错了，可查看解析后重答。");
+  renderLesson();
+}
+function submitQuiz(id) {
+  const lesson = lessonById(id);
+  const answers = state.quizAnswers[id] || {};
+  if (Object.keys(answers).length < lesson.questions.length) {
+    announce("还有题目未作答，答完三题后再提交。");
+    return;
+  }
+  const score = gradeQuiz(lesson);
+  const prevBest = state.quizBest[id] ?? 0;
+  state.quizBest[id] = Math.max(prevBest, score);
+  const passed = score >= PARAMS.passScore;
+  const idx = CHAPTERS.indexOf(chapterOf(id));
+  const next = CHAPTERS[idx + 1];
+  announce("测验提交：得分 " + score + " / " + lesson.questions.length + "，最高分 " + state.quizBest[id] + "。" +
+    (passed ? "已通过，本节完成。" + (next && chapterUnlocked(idx + 1) ? next.title + " 已解锁。" : "") : "未达到及格线 " + PARAMS.passScore + " 分，可重答后再提交。"));
+  renderAll();
+}
+function continueLearning() {
+  const idx = CHAPTERS.findIndex((c, i) => chapterUnlocked(i) && !chapterComplete(c));
+  const chapter = idx === -1 ? CHAPTERS[CHAPTERS.length - 1] : CHAPTERS[idx];
+  const lesson = chapter.lessons.find((l) => !lessonComplete(l)) || chapter.lessons[chapter.lessons.length - 1];
+  selectLesson(lesson.id);
+  const el = document.querySelector('[data-lesson="' + lesson.id + '"]');
+  if (el) el.focus();
+}
+function resetCourse() {
+  state.completed.clear();
+  state.quizBest = {};
+  state.quizAnswers = {};
+  state.currentLessonId = "l1";
+  announce("进度已重置，从第 1 章开始。");
+  renderAll();
+}
+function renderProgress() {
+  const p = courseProgress();
+  const fill = $("progress-fill");
+  fill.style.width = p.pct + "%";
+  fill.setAttribute("aria-valuenow", String(p.pct));
+  $("progress-pct").textContent = p.pct + "%";
+  $("progress-count").textContent = "已完成 " + p.done + " / " + p.total + " 节";
+  $("btn-continue").textContent = p.done === p.total ? "复习最后一节" : "继续学习";
+}
+function renderCatalog() {
+  const box = $("catalog");
+  box.replaceChildren();
+  CHAPTERS.forEach((chapter, ci) => {
+    const unlocked = chapterUnlocked(ci);
+    const doneCount = chapter.lessons.filter(lessonComplete).length;
+    const wrap = document.createElement("div");
+    wrap.className = "chapter" + (unlocked ? "" : " locked");
+    const head = document.createElement("div");
+    head.className = "chapter-head";
+    const h = document.createElement("h3");
+    h.textContent = chapter.title;
+    const pct = document.createElement("span");
+    pct.className = "pct";
+    pct.textContent = unlocked ? doneCount + " / " + chapter.lessons.length + " 节" : "🔒 未解锁";
+    head.append(h, pct);
+    wrap.append(head);
+    if (!unlocked) {
+      const note = document.createElement("p");
+      note.className = "lock-note";
+      note.textContent = "完成「" + CHAPTERS[ci - 1].title + "」全部课时后解锁。";
+      wrap.append(note);
+    }
+    const ul = document.createElement("ul");
+    ul.className = "lessons";
+    chapter.lessons.forEach((lesson) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lesson" + (lessonComplete(lesson) ? " done" : "");
+      btn.dataset.lesson = lesson.id;
+      btn.disabled = !unlocked;
+      btn.setAttribute("aria-current", String(state.currentLessonId === lesson.id));
+      const st = document.createElement("span");
+      st.className = "st";
+      st.textContent = lessonComplete(lesson) ? "✓" : unlocked ? "○" : "🔒";
+      st.setAttribute("aria-hidden", "true");
+      const tt = document.createElement("span");
+      tt.className = "tt";
+      tt.textContent = lesson.title;
+      const kind = document.createElement("span");
+      kind.className = "kind";
+      kind.textContent = KIND[lesson.kind] + " · " + lesson.minutes + " 分钟" +
+        (lesson.kind === "quiz" && state.quizBest[lesson.id] != null ? " · 最高 " + state.quizBest[lesson.id] + " 分" : "");
+      btn.append(st, tt, kind);
+      btn.addEventListener("click", () => selectLesson(lesson.id));
+      li.append(btn);
+      ul.append(li);
+    });
+    wrap.append(ul);
+    box.append(wrap);
+  });
+}
+function renderLesson() {
+  const lesson = lessonById(state.currentLessonId);
+  const chapter = chapterOf(lesson.id);
+  const box = $("lesson-body");
+  box.replaceChildren();
+  const meta = document.createElement("p");
+  meta.className = "meta";
+  meta.textContent = chapter.title + " · " + KIND[lesson.kind] + " · 约 " + lesson.minutes + " 分钟";
+  const title = document.createElement("h3");
+  title.textContent = lesson.title;
+  title.style.margin = "4px 0 12px";
+  box.append(meta, title);
+  if (lesson.kind !== "quiz") {
+    const stage = document.createElement("div");
+    stage.className = "stage";
+    const big = document.createElement("div");
+    big.className = "big";
+    big.textContent = lesson.kind === "video" ? "▶" : "▤";
+    big.setAttribute("aria-hidden", "true");
+    const cap = document.createElement("p");
+    cap.textContent = lesson.kind === "video" ? "虚构视频占位（不加载真实媒体）" : "虚构图文正文";
+    stage.append(big, cap);
+    const body = document.createElement("p");
+    body.textContent = lesson.body;
+    const controls = document.createElement("div");
+    controls.className = "controls";
+    const done = lessonComplete(lesson);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "act" + (done ? "" : " primary");
+    btn.textContent = done ? "✓ 已完成（点击取消）" : "标记完成";
+    btn.setAttribute("aria-pressed", String(done));
+    btn.addEventListener("click", () => toggleLessonComplete(lesson.id));
+    const badge = document.createElement("span");
+    badge.className = "badge " + (done ? "done" : "open");
+    badge.textContent = done ? "已完成" : "未完成";
+    controls.append(btn, badge);
+    box.append(stage, body, controls);
+    return;
+  }
+  const intro = document.createElement("p");
+  intro.className = "meta";
+  intro.textContent = "共 " + lesson.questions.length + " 题单选，选中即判分并显示解析；答错可改选重答。提交后记录最高分，达到 " + PARAMS.passScore + " 分本节完成。" +
+    (state.quizBest[lesson.id] != null ? "当前最高分 " + state.quizBest[lesson.id] + " 分。" : "尚未提交过。");
+  box.append(intro);
+  const answers = state.quizAnswers[lesson.id] || {};
+  lesson.questions.forEach((q, qi) => {
+    const fs = document.createElement("fieldset");
+    fs.className = "q";
+    const legend = document.createElement("legend");
+    legend.textContent = "第 " + (qi + 1) + " 题 · " + q.q;
+    fs.append(legend);
+    q.options.forEach((opt, oi) => {
+      const label = document.createElement("label");
+      if (answers[qi] != null) {
+        if (oi === q.answer) label.className = "right";
+        else if (answers[qi] === oi) label.className = "wrong";
+      }
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = lesson.id + "-q" + qi;
+      radio.checked = answers[qi] === oi;
+      radio.addEventListener("change", () => answerQuestion(lesson.id, qi, oi));
+      const span = document.createElement("span");
+      span.textContent = "ABCD"[oi] + ". " + opt +
+        (answers[qi] != null && oi === q.answer ? " ✓" : "") +
+        (answers[qi] === oi && oi !== q.answer ? " ✗" : "");
+      label.append(radio, span);
+      fs.append(label);
+    });
+    const fb = document.createElement("p");
+    fb.className = "feedback" + (answers[qi] == null ? "" : answers[qi] === q.answer ? " ok" : " err");
+    fb.textContent = answers[qi] == null ? "" :
+      (answers[qi] === q.answer ? "答对了。" : "答错了，可改选重答。") + "解析：" + q.why;
+    fs.append(fb);
+    box.append(fs);
+  });
+  const controls = document.createElement("div");
+  controls.className = "controls";
+  const submit = document.createElement("button");
+  submit.type = "button";
+  submit.className = "act primary";
+  submit.textContent = "提交测验";
+  submit.addEventListener("click", () => submitQuiz(lesson.id));
+  const badge = document.createElement("span");
+  const done = lessonComplete(lesson);
+  badge.className = "badge " + (done ? "done" : "open");
+  badge.textContent = done ? "已通过" : "未通过";
+  controls.append(submit, badge);
+  box.append(controls);
+}
+function renderCertificate() {
+  const p = courseProgress();
+  const panel = $("cert-panel");
+  const box = $("cert-body");
+  if (p.done < p.total) { panel.hidden = true; box.replaceChildren(); return; }
+  panel.hidden = false;
+  box.replaceChildren();
+  const cert = document.createElement("div");
+  cert.className = "cert";
+  const seal = document.createElement("div");
+  seal.className = "seal";
+  seal.textContent = "🎓";
+  seal.setAttribute("aria-hidden", "true");
+  const h = document.createElement("h3");
+  h.textContent = "结业证书 · 界面动效入门";
+  const quizSummary = ALL_LESSONS.filter((l) => l.kind === "quiz")
+    .map((l) => l.title.replace("随堂测验 · ", "").replace("结业测验 · ", "结业") + " " + (state.quizBest[l.id] ?? 0) + "/" + l.questions.length)
+    .join(" · ");
+  const lines = [
+    "全部 " + p.total + " 节课时已完成，四章测验均已通过。",
+    "测验最高分：" + quizSummary,
+    "虚构演示结业卡片，不联网、不保存、不具任何效力。",
+  ];
+  cert.append(seal, h);
+  lines.forEach((line) => {
+    const el = document.createElement("p");
+    el.className = "meta";
+    el.textContent = line;
+    cert.append(el);
+  });
+  box.append(cert);
+}
+function renderAll() {
+  renderProgress();
+  renderCatalog();
+  renderLesson();
+  renderCertificate();
+}
+$("btn-continue").addEventListener("click", continueLearning);
+$("btn-reset").addEventListener("click", resetCourse);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.dataset.lesson) return;
+  const buttons = [...document.querySelectorAll("button.lesson:not(:disabled)")];
+  const i = buttons.indexOf(target);
+  const next = buttons[i + (event.key === "ArrowDown" ? 1 : -1)];
+  if (next) { event.preventDefault(); next.focus(); }
+});
+renderAll();
+</script>
+</body>
+</html>
