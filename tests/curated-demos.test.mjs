@@ -25,7 +25,8 @@ const curated=[
   {id:'kanban-drag-lab',events:['startPointerDrag','computeDropTarget','moveCard','pickUpCard','moveCarryTarget','dropCarriedCard','cancelCarry','autoScrollStep','isColumnFull','wipLimit','aria-live','prefers-reduced-motion','atlassian.design/components/pragmatic-drag-and-drop']},
   {id:'rich-text-toolbar-lab',events:['syncToolbarState','selectionchange','toggleInlineMark','wrapRange','splitUnwrap','setBlockFormat','clearFormatting','pendingMarks','pushHistory','undoEdit','redoEdit','onToolbarKeydown','aria-pressed','role="toolbar"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/toolbar']},
   {id:'mention-completion-lab',events:['detectTrigger','filterMembers','positionPopup','insertMention','adjacentChip','deleteChip','refreshSummary','serializeEditor','suppressedKey','compositionstart','aria-expanded','aria-activedescendant','role="listbox"','aria-live','prefers-reduced-motion','w3.org/WAI/ARIA/apg/patterns/combobox']},
-  {id:'diff-viewer-lab',events:['computeLineDiff','lcsOps','pairWordDiff','tokenize','buildRows','renderSplit','renderUnified','syncPaneScroll','goToHunk','expandedFolds','ignoreWhitespace','contextLines','aria-live','prefers-reduced-motion','github.com/kpdecker/jsdiff']}
+  {id:'diff-viewer-lab',events:['computeLineDiff','lcsOps','pairWordDiff','tokenize','buildRows','renderSplit','renderUnified','syncPaneScroll','goToHunk','expandedFolds','ignoreWhitespace','contextLines','aria-live','prefers-reduced-motion','github.com/kpdecker/jsdiff']},
+  {id:'week-schedule-lab',events:['layoutDayEvents','findConflicts','candidateConflicts','snapMinutes','startPointerDrag','updateDragPreview','commitEventChange','resizeEvent','onEventKeydown','renderCalendar','renderNowLine','visibleDays','rejectConflicts','aria-live','prefers-reduced-motion','fullcalendar.io/docs/event-dragging-resizing']}
 ];
 
 for(const item of curated){

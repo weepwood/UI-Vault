@@ -198,6 +198,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互与粒度方向，**没有复制或移植 jsdiff 源码**，未引入其依赖；对齐、折叠、同步与导航代码为独立实现。
 - 链式内嵌第 15 轮（2026-12-07，主题：对比交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 22. [周视图日程 · 事件块拖拽改期与重叠排布](../demos/curated/week-schedule-lab/index.html)
+
+- 来源：[FullCalendar 官方 Event Dragging & Resizing 文档](https://fullcalendar.io/docs/event-dragging-resizing) 的 `editable`、`snapDuration`、`eventOverlap` 交互方向；上游 [fullcalendar/fullcalendar](https://github.com/fullcalendar/fullcalendar) 为 MIT 许可证，新注册参考项目 `ref-fullcalendar-fullcalendar`。仓库已有 `ref-yassir-jeraidi-full-calendar` 是另一个 shadcn/ui 日程组件，不是官方 FullCalendar，故不复用，避免来源混淆。
+- 文件：`demos/curated/week-schedule-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，日程为虚构演示数据，不会真正保存。分钟数时间模型、重叠分栏与拖拽预览为自写，跨天/重复/时区取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构一周事件按起止分钟定位，小时/半小时网格、午休带与周一当前时刻线；同日重叠事件按时间连通簇自动分栏（周二三方重叠分三栏，簇外不被压窄）；指针拖拽跨天改期、拖底边改时长，默认吸附 15 分钟（可调 30/60），ghost 预览落点且其他事件实时重排，Esc 取消；键盘方向键改期、Shift+↑/↓ 改时长、PgUp/PgDn 移动一小时，提交后焦点回位并 aria-live 播报；同一负责人重叠标红并汇总冲突组数，可开启冲突拒绝落点；显示时段、小时高度、周末显隐可调。与外部索引 `full-calendar-shadcn`、日历选择器、日期范围、热力图、线性时间线的区别是周时间网格内的事件定位、重叠分栏与拖拽改期这一状态机。
+- 优先精调：三栏以上重叠标题截断与最小列宽、冲突红描边与分类色层级、ghost 与原位透明度、60 分钟吸附下短事件落点手感、窄屏横滚方位感。
+- 授权边界：仅参考交互方向，**没有复制或移植 FullCalendar 源码**，未引入其依赖；排布、拖拽与冲突判定代码为独立实现。
+- 链式内嵌第 16 轮（2026-12-07，主题：日程交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
