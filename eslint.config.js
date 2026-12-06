@@ -51,13 +51,14 @@ export default [
       'react-hooks/set-state-in-effect': 'error',
       'react-hooks/immutability': 'error',
       'react-hooks/exhaustive-deps': 'error',
-      // 其余 Compiler 语义规则当前零违规，仍留 warn 以便新场景逐步收敛。
-      'react-hooks/purity': 'warn',
-      'react-hooks/preserve-manual-memoization': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/globals': 'warn',
-      'react-hooks/error-boundaries': 'warn',
-      'react-hooks/static-components': 'warn',
+      // 其余 Compiler 语义规则在 2026-12-06 复验时仍为零违规（eslint --max-warnings 0 通过），
+      // 一并改为 error 作棘轮，避免后续迭代悄悄回退；确需豁免时按仓库惯例逐处写明原因。
+      'react-hooks/purity': 'error',
+      'react-hooks/preserve-manual-memoization': 'error',
+      'react-hooks/refs': 'error',
+      'react-hooks/globals': 'error',
+      'react-hooks/error-boundaries': 'error',
+      'react-hooks/static-components': 'error',
     },
   },
   {

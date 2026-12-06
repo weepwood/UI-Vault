@@ -6,7 +6,7 @@
   const results = $('#results'), count = $('#count'), query = $('#query');
   const filters = [...document.querySelectorAll('[data-kind]')];
   const favoriteIds = new Set(); // iframe sandbox 为不持久化环境，收藏只在当前页面会话有效
-  const labels = {skill:'AI Skill',site:'设计网站',doc:'规范文档',tool:'组件与工具'};
+  const labels = {skill:'AI Skill',site:'设计网站',doc:'规范文档',tool:'组件与工具',book:'书籍'};
   const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let active='all';
   function render(){
