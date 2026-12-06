@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>加载指示器集合 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(860px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;border-radius:9px;padding:7px 14px;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
+.status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:10px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:8px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.stage{height:74px;display:flex;align-items:center;justify-content:center}
+.card h2{font-size:15px;margin:0}
+.card p{margin:0;font-size:12.5px;color:var(--muted);flex:1}
+.copy{align-self:flex-start;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:12.5px;border-radius:8px;padding:5px 11px;cursor:pointer}
+.copy:hover{border-color:var(--accent)}
+/* ---- 1 环形旋转 ---- */
+.ld-ring{width:38px;height:38px;border-radius:50%;border:4px solid var(--rule);border-top-color:var(--accent);animation:ldspin 0.9s linear infinite}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+/* ---- 2 三点弹跳 ---- */
+.ld-dots{display:flex;gap:7px}
+.ld-dots i{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:ldbounce 1.1s ease-in-out infinite}
+.ld-dots i:nth-child(2){animation-delay:.14s}.ld-dots i:nth-child(3){animation-delay:.28s}
+@keyframes ldbounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-11px)}}
+/* ---- 3 脉冲圆点 ---- */
+.ld-pulse{width:16px;height:16px;border-radius:50%;background:var(--accent);animation:ldpulse 1.5s ease-out infinite}
+@keyframes ldpulse{0%{box-shadow:0 0 0 0 light-dark(rgb(36 89 68/.35),rgb(166 216 189/.35))}70%{box-shadow:0 0 0 16px transparent}100%{box-shadow:0 0 0 0 transparent}}
+/* ---- 4 声波条 ---- */
+.ld-eq{display:flex;gap:4px;align-items:flex-end;height:34px}
+.ld-eq i{width:5px;border-radius:3px;background:var(--accent);animation:ldeq 1s ease-in-out infinite}
+.ld-eq i:nth-child(1){height:40%}.ld-eq i:nth-child(2){height:85%;animation-delay:.12s}.ld-eq i:nth-child(3){height:60%;animation-delay:.24s}.ld-eq i:nth-child(4){height:95%;animation-delay:.36s}.ld-eq i:nth-child(5){height:50%;animation-delay:.48s}
+@keyframes ldeq{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+.ld-eq i{transform-origin:bottom}
+/* ---- 5 不定进度条 ---- */
+.ld-bar{width:150px;height:6px;border-radius:99px;background:var(--rule);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:40%;border-radius:99px;background:var(--accent);animation:ldbar 1.3s ease-in-out infinite}
+@keyframes ldbar{0%{transform:translateX(-110%)}100%{transform:translateX(400px)}}
+/* ---- 6 双环追逐 ---- */
+.ld-dual{position:relative;width:40px;height:40px}
+.ld-dual i{position:absolute;inset:0;border-radius:50%;border:3.5px solid transparent}
+.ld-dual i:first-child{border-top-color:var(--accent);animation:ldspin 1s linear infinite}
+.ld-dual i:last-child{inset:7px;border-bottom-color:var(--muted);animation:ldspinr .7s linear infinite}
+@keyframes ldspinr{to{transform:rotate(-360deg)}}
+/* ---- 7 骨架微光 ---- */
+.ld-shimmer{width:150px}
+.ld-shimmer i{display:block;height:10px;border-radius:5px;margin-bottom:8px;background:linear-gradient(100deg,var(--rule) 40%,light-dark(#e8ece7,#3a453e) 50%,var(--rule) 60%);background-size:200% 100%;animation:ldshim 1.4s linear infinite}
+.ld-shimmer i:first-child{width:55%}
+.ld-shimmer i:last-child{margin-bottom:0}
+@keyframes ldshim{to{background-position:-200% 0}}
+/* ---- 8 翻转方块 ---- */
+.ld-flip{width:30px;height:30px;border-radius:7px;background:var(--accent);animation:ldflip 1.6s cubic-bezier(.5,.1,.4,.9) infinite}
+@keyframes ldflip{0%{transform:perspective(120px) rotateX(0) rotateY(0)}50%{transform:perspective(120px) rotateX(-180deg) rotateY(0)}100%{transform:perspective(120px) rotateX(-180deg) rotateY(-180deg)}}
+/* ---- 9 轨道圆点 ---- */
+.ld-orbit{position:relative;width:44px;height:44px;animation:ldspin 1.6s linear infinite}
+.ld-orbit i{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--accent)}
+.ld-orbit i:nth-child(1){transform:rotate(0deg) translateY(-19px)}
+.ld-orbit i:nth-child(2){transform:rotate(120deg) translateY(-19px);opacity:.6}
+.ld-orbit i:nth-child(3){transform:rotate(240deg) translateY(-19px);opacity:.3}
+.paused .stage *{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){
+  .stage *{animation:none!important}
+  .ld-dots i,.ld-eq i{opacity:.75}
+}
+</style></head>
+<body><main id="top">
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>加载指示器集合</h1><p class="muted">九种原创加载动效陈列在一页：每种标注适用场景，点卡片上的「复制此款」可以单独带走那一款的 HTML + CSS 片段；骨架屏那种整页占位不在这里，去看骨架屏组件</p></header>
+<div class="toolbar">
+  <button class="btn" id="pauseBtn" type="button" aria-pressed="false">暂停全部</button>
+  <span class="muted">减少动效模式下全部自动静止，只保留形状本身</span>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+"use strict";
+const LOADERS=[
+{id:'ring',name:'环形旋转',scene:'通用首选：按钮内、卡片区、整页等待都能用，不抢注意力。',html:'<span class="ld-ring" role="status" aria-label="加载中"></span>',css:'.ld-ring{display:inline-block;box-sizing:border-box;width:38px;height:38px;border-radius:50%;border:4px solid #d4dcd3;border-top-color:#245944;animation:ldspin .9s linear infinite}\n@keyframes ldspin{to{transform:rotate(360deg)}}\n@media (prefers-reduced-motion: reduce){.ld-ring{animation-duration:2.4s}}',demo:'<span class="ld-ring" role="status" aria-label="加载中"></span>'},
+{id:'dots',name:'三点弹跳',scene:'对话与消息场景：AI 正在输入、评论发送中，轻快不正式。',html:'<span class="ld-dots" role="status" aria-label="加载中"><i></i><i></i><i></i></span>',css:'.ld-dots{display:inline-flex;gap:7px}\n.ld-dots i{width:10px;height:10px;border-radius:50%;background:#245944;animation:ldbounce 1.1s ease-in-out infinite}\n.ld-dots i:nth-child(2){animation-delay:.14s}\n.ld-dots i:nth-child(3){animation-delay:.28s}\n@keyframes ldbounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-11px)}}\n@media (prefers-reduced-motion: reduce){.ld-dots i{animation:none}}',demo:'<span class="ld-dots" role="status" aria-label="加载中"><i></i><i></i><i></i></span>'},
+{id:'pulse',name:'脉冲圆点',scene:'状态指示：录制中、直播中、设备在线等待，用呼吸感表达「活着」。',html:'<span class="ld-pulse" role="status" aria-label="进行中"></span>',css:'.ld-pulse{display:inline-block;width:16px;height:16px;border-radius:50%;background:#245944;animation:ldpulse 1.5s ease-out infinite}\n@keyframes ldpulse{0%{box-shadow:0 0 0 0 rgb(36 89 68/.35)}70%{box-shadow:0 0 0 16px transparent}100%{box-shadow:0 0 0 0 transparent}}\n@media (prefers-reduced-motion: reduce){.ld-pulse{animation:none}}',demo:'<span class="ld-pulse" role="status" aria-label="进行中"></span>'},
+{id:'eq',name:'声波条',scene:'音频与媒体：语音输入、音乐加载、录音电平，形态本身即语义。',html:'<span class="ld-eq" role="status" aria-label="加载中"><i></i><i></i><i></i><i></i><i></i></span>',css:'.ld-eq{display:inline-flex;gap:4px;align-items:flex-end;height:34px}\n.ld-eq i{width:5px;border-radius:3px;background:#245944;transform-origin:bottom;animation:ldeq 1s ease-in-out infinite}\n.ld-eq i:nth-child(1){height:40%}.ld-eq i:nth-child(2){height:85%;animation-delay:.12s}.ld-eq i:nth-child(3){height:60%;animation-delay:.24s}.ld-eq i:nth-child(4){height:95%;animation-delay:.36s}.ld-eq i:nth-child(5){height:50%;animation-delay:.48s}\n@keyframes ldeq{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}\n@media (prefers-reduced-motion: reduce){.ld-eq i{animation:none}}',demo:'<span class="ld-eq" role="status" aria-label="加载中"><i></i><i></i><i></i><i></i><i></i></span>'},
+{id:'bar',name:'不定进度条',scene:'顶部全局加载：路由切换、请求进行中但不知道总量时用，不要拿它冒充真实百分比。',html:'<span class="ld-bar" role="status" aria-label="加载中"><i></i></span>',css:'.ld-bar{display:block;width:150px;height:6px;border-radius:99px;background:#d4dcd3;overflow:hidden}\n.ld-bar i{display:block;height:100%;width:40%;border-radius:99px;background:#245944;animation:ldbar 1.3s ease-in-out infinite}\n@keyframes ldbar{0%{transform:translateX(-110%)}100%{transform:translateX(400px)}}\n@media (prefers-reduced-motion: reduce){.ld-bar i{animation:none;transform:translateX(70%)}}',demo:'<span class="ld-bar" role="status" aria-label="加载中"><i></i></span>'},
+{id:'dual',name:'双环追逐',scene:'品牌感等待页：双环反向旋转比单环更有设计感，适合启动屏与大区块加载。',html:'<span class="ld-dual" role="status" aria-label="加载中"><i></i><i></i></span>',css:'.ld-dual{position:relative;display:inline-block;width:40px;height:40px}\n.ld-dual i{position:absolute;inset:0;border-radius:50%;border:3.5px solid transparent}\n.ld-dual i:first-child{border-top-color:#245944;animation:ldspin 1s linear infinite}\n.ld-dual i:last-child{inset:7px;border-bottom-color:#515e56;animation:ldspinr .7s linear infinite}\n@keyframes ldspin{to{transform:rotate(360deg)}}\n@keyframes ldspinr{to{transform:rotate(-360deg)}}\n@media (prefers-reduced-motion: reduce){.ld-dual i{animation-duration:3s}}',demo:'<span class="ld-dual" role="status" aria-label="加载中"><i></i><i></i></span>'},
+{id:'shimmer',name:'骨架微光',scene:'文本行占位：列表与段落加载时先垫一行行灰条；整页骨架布局去看骨架屏组件。',html:'<span class="ld-shimmer" role="status" aria-label="加载中"><i></i><i></i><i></i></span>',css:'.ld-shimmer{display:block;width:150px}\n.ld-shimmer i{display:block;height:10px;border-radius:5px;margin-bottom:8px;background:linear-gradient(100deg,#d4dcd3 40%,#e8ece7 50%,#d4dcd3 60%);background-size:200% 100%;animation:ldshim 1.4s linear infinite}\n.ld-shimmer i:first-child{width:55%}\n.ld-shimmer i:last-child{margin-bottom:0}\n@keyframes ldshim{to{background-position:-200% 0}}\n@media (prefers-reduced-motion: reduce){.ld-shimmer i{animation:none}}',demo:'<span class="ld-shimmer" role="status" aria-label="加载中"><i></i><i></i><i></i></span>'},
+{id:'flip',name:'翻转方块',scene:'活泼场景：工具类小应用、游戏化产品，正式后台慎用。',html:'<span class="ld-flip" role="status" aria-label="加载中"></span>',css:'.ld-flip{display:inline-block;width:30px;height:30px;border-radius:7px;background:#245944;animation:ldflip 1.6s cubic-bezier(.5,.1,.4,.9) infinite}\n@keyframes ldflip{0%{transform:perspective(120px) rotateX(0) rotateY(0)}50%{transform:perspective(120px) rotateX(-180deg) rotateY(0)}100%{transform:perspective(120px) rotateX(-180deg) rotateY(-180deg)}}\n@media (prefers-reduced-motion: reduce){.ld-flip{animation:none}}',demo:'<span class="ld-flip" role="status" aria-label="加载中"></span>'},
+{id:'orbit',name:'轨道圆点',scene:'科技感场景：数据同步、节点连接等待，三点渐隐带出旋转方向。',html:'<span class="ld-orbit" role="status" aria-label="加载中"><i></i><i></i><i></i></span>',css:'.ld-orbit{position:relative;display:inline-block;width:44px;height:44px;animation:ldspin 1.6s linear infinite}\n.ld-orbit i{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#245944}\n.ld-orbit i:nth-child(1){transform:rotate(0deg) translateY(-19px)}\n.ld-orbit i:nth-child(2){transform:rotate(120deg) translateY(-19px);opacity:.6}\n.ld-orbit i:nth-child(3){transform:rotate(240deg) translateY(-19px);opacity:.3}\n@keyframes ldspin{to{transform:rotate(360deg)}}\n@media (prefers-reduced-motion: reduce){.ld-orbit{animation-duration:4s}}',demo:'<span class="ld-orbit" role="status" aria-label="加载中"><i></i><i></i><i></i></span>'}
+];
+const grid=document.getElementById('grid'),status=document.getElementById('status');
+LOADERS.forEach(L=>{
+  const card=document.createElement('article');card.className='card';card.dataset.loader=L.id;
+  const stage=document.createElement('div');stage.className='stage';stage.innerHTML=L.demo;
+  const h=document.createElement('h2');h.textContent=L.name;
+  const p=document.createElement('p');p.textContent=L.scene;
+  const btn=document.createElement('button');btn.type='button';btn.className='copy';btn.textContent='复制此款';
+  btn.setAttribute('aria-label','复制「'+L.name+'」的 HTML 与 CSS 片段');
+  btn.addEventListener('click',async()=>{
+    const text=L.html+'\n<style>\n'+L.css+'\n</style>';
+    let ok=false;
+    try{await navigator.clipboard.writeText(text);ok=true;}
+    catch(e){
+      const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.select();
+      try{ok=document.execCommand('copy');}catch(_){ok=false;}
+      ta.remove();
+    }
+    status.textContent=ok?('已复制「'+L.name+'」片段，粘贴到页面即可用'):('复制失败，请打开 DESIGN.md 手动取「'+L.name+'」片段');
+  });
+  card.append(stage,h,p,btn);grid.appendChild(card);
+});
+const pauseBtn=document.getElementById('pauseBtn');
+pauseBtn.addEventListener('click',()=>{
+  const on=document.body.classList.toggle('paused');
+  pauseBtn.setAttribute('aria-pressed',String(on));
+  pauseBtn.textContent=on?'继续全部':'暂停全部';
+  status.textContent=on?'已暂停全部加载动效':'已继续全部加载动效';
+});
+</script>
+</body></html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>通知堆叠 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;min-height:300px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.stack{position:absolute;right:16px;bottom:16px;width:min(320px,calc(100% - 32px));display:flex;flex-direction:column;gap:8px}
+.toast{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:10px;padding:11px 12px;box-shadow:0 10px 22px rgb(0 0 0/.13);font-size:13px;transition:transform .35s cubic-bezier(.22,1.2,.36,1),opacity .3s;animation:in .35s cubic-bezier(.22,1.2,.36,1)}
+.toast.warn{border-left-color:var(--warn)}.toast.error{border-left-color:var(--error)}
+.toast b{display:block;font-size:13px}
+.toast p{margin:1px 0 0;color:var(--muted)}
+.toast .x{margin-left:auto;flex:none;min-height:32px;width:32px;padding:0;border-radius:6px;border:0;background:transparent;font-size:15px}
+.stack:not(.expanded) .toast:nth-child(n+2){margin-top:-46px;transform:scale(.94);opacity:.75;pointer-events:none}
+.stack:not(.expanded) .toast:nth-child(n+3){transform:scale(.88);opacity:.45}
+.stack:not(.expanded) .toast:first-child{position:relative;z-index:2}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>通知堆叠</h1><p class="muted">多条通知收起为一摞，悬停或聚焦时展开，逐条可关闭</p></header>
+<section class="panel">
+  <div class="controls">
+    <button type="button" data-kind="ok">发送成功通知</button>
+    <button type="button" data-kind="warn">发送提醒通知</button>
+    <button type="button" data-kind="error">发送错误通知</button>
+  </div>
+  <p class="muted" style="margin-top:14px">连续发送多条后，把指针移到右下角的通知摞上即可展开；通知 6 秒后自动消失，悬停时暂停计时。</p>
+  <div class="stack" id="stack" aria-label="通知列表"></div>
+  <p class="sr" id="live" role="status"></p>
+</section>
+</main>
+<script>
+const stack=document.getElementById('stack'),live=document.getElementById('live');
+const kinds={ok:['保存成功','更改已写入本地演示数据。'],warn:['空间不足','演示空间已使用 86%，建议清理旧版本。'],error:['同步失败','网络中断，更改将在恢复后重试。']};
+let seq=0;const timers=new Map();let paused=false;
+function schedule(toast,ms){
+  const t={remaining:ms,startedAt:Date.now(),id:0};
+  t.id=setTimeout(()=>dismiss(toast),ms);timers.set(toast,t);
+}
+function pauseAll(){
+  if(paused)return;paused=true;
+  for(const t of timers.values()){clearTimeout(t.id);t.remaining-=Date.now()-t.startedAt;}
+}
+function resumeAll(){
+  if(!paused)return;paused=false;
+  for(const [toast,t] of timers) {clearTimeout(t.id);t.startedAt=Date.now();t.id=setTimeout(()=>dismiss(toast),Math.max(t.remaining,0));}
+}
+function dismiss(toast){
+  const t=timers.get(toast);if(t)clearTimeout(t.id);timers.delete(toast);
+  toast.style.opacity='0';toast.style.transform='translateY(8px)';
+  setTimeout(()=>toast.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);
+}
+function push(kind){
+  const [title,body]=kinds[kind];seq++;
+  const toast=document.createElement('div');toast.className='toast'+(kind==='ok'?'':kind==='warn'?' warn':' error');
+  const text=document.createElement('div');const b=document.createElement('b');b.textContent=title;
+  const p=document.createElement('p');p.textContent=body+`（#${seq}）`;text.append(b,p);
+  const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.setAttribute('aria-label',`关闭通知：${title}`);
+  x.addEventListener('click',()=>dismiss(toast));
+  toast.append(text,x);stack.prepend(toast);
+  live.textContent=`新通知：${title}。${body}`;
+  if(paused){timers.set(toast,{remaining:6000,startedAt:Date.now(),id:0});}
+  else schedule(toast,6000);
+}
+let hovering=false,focusing=false;
+function syncExpand(){
+  if(hovering||focusing){stack.classList.add('expanded');pauseAll();}
+  else{stack.classList.remove('expanded');resumeAll();}
+}
+stack.addEventListener('pointerenter',()=>{hovering=true;syncExpand();});
+stack.addEventListener('pointerleave',()=>{hovering=false;syncExpand();});
+stack.addEventListener('focusin',()=>{focusing=true;syncExpand();});
+stack.addEventListener('focusout',()=>{if(!stack.contains(document.activeElement)){focusing=false;syncExpand();}});
+document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>push(b.dataset.kind)));
+push('ok');
+</script></body></html>

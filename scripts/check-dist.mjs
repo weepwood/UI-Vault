@@ -57,9 +57,30 @@ assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'React 组件�
 const core=await readFile(join(out,'assets/core/workbench.js'),'utf8');
 assert.match(core,new RegExp('from [\\\x27"][.]/icons[.]js[?]v='+jsFingerprint),'子模块没有使用同一版本标记');
 const versionedCSS=await readFile(join(out,`assets/styles.${cssFingerprint}.css`),'utf8');
-for(const componentPath of ['./fonts/975-yuan.css','./ui/controls.css','./ui/dropdown.css','./ui/project-row.css','./ui/dialog.css','./ui/preview-toolbar.css','./ui/directory-controls.css','./ui/continuous-disclosure.css','./ui/layout-motion.css']){
-  assert.ok(versionedCSS.includes('@import url("'+componentPath+'?v='+cssFingerprint+'")'),'主站 CSS 依赖版本不一致：'+componentPath);
+// 主站 CSS 已在构建期合并压缩：版本化产物不得残留 @import，且每个被内联的
+// 组件样式都必须留下可辨识标记；源组件文件仍按原路径发布供旧入口兼容。
+assert.ok(!versionedCSS.includes('@import'),'版本化主站 CSS 应已构建期合并，不得残留 @import');
+const bundleSentinels={
+  './fonts/975-yuan.css':'fonts/975yuan-400-latin.woff2',
+  './ui/controls.css':'.search-field',
+  './ui/dropdown.css':'.select-field--sort',
+  './ui/project-row.css':'.project-item',
+  './ui/dialog.css':'.project-dialog',
+  './ui/preview-toolbar.css':'.topbar-project',
+  './ui/directory-controls.css':'.project-panel',
+  './ui/continuous-disclosure.css':'.ui-continuous-disclosure',
+  './ui/layout-motion.css':'.ui-animated-tabs'
+};
+for(const [componentPath,sentinel] of Object.entries(bundleSentinels)){
+  assert.ok(versionedCSS.includes(sentinel),'主站 CSS 合并产物缺少组件样式：'+componentPath);
   assert.ok((await stat(resolve(out,'assets',componentPath))).isFile(),'缺少 CSS 依赖：'+componentPath);
+}
+// 发布清单为紧凑序列化：解析结果必须与源清单逐字段一致，且字节数更小。
+for(const manifestPath of ['content/assets.json','content/projects.json','content/categories.json']){
+  const published=await readFile(join(out,manifestPath),'utf8');
+  const source=await readFile(join(ROOT,manifestPath),'utf8');
+  assert.deepEqual(JSON.parse(published),JSON.parse(source),'发布清单与源清单解析结果不一致：'+manifestPath);
+  assert.ok(published.length<source.length,'发布清单未紧凑序列化：'+manifestPath);
 }
 // 模块化业务代码通过 esbuild 收纳进一个 React bundle，页面不再请求旧控制器。
 assert.ok(!entry.includes('core/workbench-state.js'),'旧业务状态不应从主入口重复加载');

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拖拽排序列表 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sort-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:14px;transition:transform .18s ease,box-shadow .18s}
+.sort-item.dragging{transition:none;box-shadow:0 14px 28px rgb(0 0 0/.2);border-color:var(--accent);position:relative;z-index:5}
+.grip{cursor:grab;touch-action:none;background:none;border:0;min-height:36px;width:32px;padding:0;color:var(--muted);font-size:16px;letter-spacing:2px}
+.grip:active{cursor:grabbing}
+.sort-item .mv{margin-left:auto;display:flex;gap:4px}
+.sort-item .mv button{min-height:32px;width:32px;padding:0;border-radius:6px}
+.rank{font:700 12px ui-monospace,monospace;color:var(--accent);width:18px;text-align:center}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>拖拽排序列表</h1><p class="muted">指针拖拽让位，键盘可排序</p></header>
+<section class="panel">
+  <p class="muted" style="margin-top:0">拖动每行左侧的把手排序：被拖行跟随指针，其余行平滑让位；也可以用每行右侧的 ↑ ↓ 按钮（键盘）逐位移动。当前顺序：<b id="orderText"></b></p>
+  <ul class="sort-list" id="sortList"></ul>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const list=document.getElementById('sortList'),live=document.getElementById('live'),orderText=document.getElementById('orderText');
+const NAMES=['封面图','标题文案','价格模块','用户评价','购买按钮'];
+function announce(){
+  const names=[...list.children].map(li=>li.dataset.name);
+  orderText.textContent=names.join(' → ');
+  [...list.children].forEach((li,i)=>li.querySelector('.rank').textContent=String(i+1));
+}
+function makeItem(name){
+  const li=document.createElement('li');li.className='sort-item';li.dataset.name=name;
+  const grip=document.createElement('button');grip.type='button';grip.className='grip';grip.textContent='⠿';grip.setAttribute('aria-label',`拖动${name}排序`);
+  const rank=document.createElement('span');rank.className='rank';
+  const label=document.createElement('span');label.textContent=name;
+  const mv=document.createElement('span');mv.className='mv';
+  const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label',`上移${name}`);
+  const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label',`下移${name}`);
+  up.addEventListener('click',()=>{const prev=li.previousElementSibling;if(prev){list.insertBefore(li,prev);announce();live.textContent=`${name} 已上移到第 ${[...list.children].indexOf(li)+1} 位`;up.focus();}});
+  down.addEventListener('click',()=>{const next=li.nextElementSibling;if(next){list.insertBefore(next,li);announce();live.textContent=`${name} 已下移到第 ${[...list.children].indexOf(li)+1} 位`;down.focus();}});
+  mv.append(up,down);li.append(grip,rank,label,mv);
+  grip.addEventListener('pointerdown',e=>startDrag(e,li,grip));
+  return li;
+}
+function startDrag(e,li,grip){
+  if(e.button!==undefined&&e.button!==0)return;
+  e.preventDefault();
+  const items=[...list.children];const startIndex=items.indexOf(li);
+  const H=li.offsetHeight+8;let target=startIndex;
+  li.classList.add('dragging');grip.setPointerCapture(e.pointerId);
+  const startY=e.clientY;
+  function shiftSiblings(){
+    [...list.children].forEach((it,i)=>{
+      if(it===li)return;
+      let dy=0;
+      if(startIndex<target&&i>startIndex&&i<=target)dy=-H;
+      if(startIndex>target&&i<startIndex&&i>=target)dy=H;
+      it.style.transform=dy?`translateY(${dy}px)`:'';
+    });
+    li.style.transform=`translateY(${(target-startIndex)*H}px)`;
+  }
+  function move(ev){
+    const dy=ev.clientY-startY;
+    target=Math.max(0,Math.min(items.length-1,startIndex+Math.round(dy/H)));
+    li.style.transform=`translateY(${dy}px)`;
+    shiftSiblings();
+    li.style.transform=`translateY(${dy}px)`;
+  }
+  function up(ev){
+    grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);
+    const ordered=[...list.children];
+    ordered.splice(startIndex,1);ordered.splice(target,0,li);
+    [...list.children].forEach(it=>{it.style.transition='none';it.style.transform='';});
+    ordered.forEach(it=>list.appendChild(it));
+    requestAnimationFrame(()=>{[...list.children].forEach(it=>it.style.transition='');li.classList.remove('dragging');});
+    announce();
+    live.textContent=`${li.dataset.name} 已移到第 ${target+1} 位`;
+  }
+  grip.addEventListener('pointermove',move);
+  grip.addEventListener('pointerup',up);
+  grip.addEventListener('pointercancel',up);
+}
+NAMES.forEach(n=>list.appendChild(makeItem(n)));
+announce();
+
+</script></body></html>

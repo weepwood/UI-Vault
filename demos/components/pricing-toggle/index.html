@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>定价切换 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.seg{display:flex;background:var(--soft);border:1px solid var(--rule);border-radius:999px;padding:4px;width:fit-content;margin:0 auto;position:relative}
+.seg button{position:relative;z-index:1;border:0;background:none;padding:8px 20px;border-radius:999px;font-weight:650;font-size:14px;min-height:40px;color:var(--muted)}
+.seg button[aria-pressed="true"]{color:var(--on)}
+.seg .thumb{position:absolute;top:4px;bottom:4px;border-radius:999px;background:var(--accent);transition:left .38s cubic-bezier(.3,1.2,.4,1),width .38s cubic-bezier(.3,1.2,.4,1)}
+.save{font-size:11px;font-weight:700;background:light-dark(#f2c96d,#8a5a13);color:light-dark(#5c3d05,#ffe9b0);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+.plan{border:1px solid var(--rule);border-radius:14px;padding:18px 16px;background:var(--surface)}
+.plan.hot{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.plan h2{margin:0 0 2px;font-size:16px}
+.plan .price{font-size:30px;font-weight:780;font-variant-numeric:tabular-nums;margin:8px 0 0}
+.plan .price small{font-size:13px;color:var(--muted);font-weight:500}
+.plan .bill{color:var(--muted);font-size:12.5px;min-height:1.6em;margin:2px 0 10px}
+.plan ul{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.9}
+@media (max-width:560px){.plans{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>定价切换</h1><p class="muted">月付与年付一键切换：价格滚动到位，年付的好处当场算给你看</p></header>
+<section class="panel">
+  <div class="seg" role="group" aria-label="计费周期">
+    <span class="thumb" id="thumb" aria-hidden="true"></span>
+    <button type="button" id="btnMonthly" aria-pressed="true">按月付</button>
+    <button type="button" id="btnYearly" aria-pressed="false">按年付<span class="save">省 20%</span></button>
+  </div>
+  <div class="plans" id="plans"></div>
+  <p class="muted" role="status" id="status" style="text-align:center;margin:16px 0 0">当前为按月付价格（演示数据）。</p>
+</section>
+</main>
+<script>
+const PLANS=[
+ ['入门版',25,['3 个项目','基础组件库','社区支持'],false],
+ ['专业版',49,['无限项目','全部组件与动效','优先支持'],true],
+ ['团队版',99,['专业版全部功能','多人协作与评审','专属客户成功'],false]
+];
+const plansEl=document.getElementById('plans'),status=document.getElementById('status'),thumb=document.getElementById('thumb');
+const btnM=document.getElementById('btnMonthly'),btnY=document.getElementById('btnYearly');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let yearly=false;const shown=PLANS.map(p=>p[1]);
+const cards=PLANS.map(([name,monthly,feats,hot],i)=>{
+  const el=document.createElement('article');el.className='plan'+(hot?' hot':'');
+  el.innerHTML=`<h2>${name}${hot?' · 最受欢迎':''}</h2><p class="price">¥<span class="num">${monthly}</span><small> / 月</small></p><p class="bill"></p><ul>${feats.map(f=>`<li>${f}</li>`).join('')}</ul>`;
+  plansEl.append(el);return el;
+});
+function placeThumb(){
+  const b=yearly?btnY:btnM;
+  thumb.style.left=b.offsetLeft+'px';thumb.style.width=b.offsetWidth+'px';
+}
+function tween(i,from,to){
+  const numEl=cards[i].querySelector('.num');
+  if(reduce.matches||from===to){numEl.textContent=String(to);shown[i]=to;return;}
+  const t0=performance.now(),D=480;
+  (function frame(ts){
+    const k=Math.min(1,(ts-t0)/D),e=1-Math.pow(1-k,3);
+    const v=Math.round(from+(to-from)*e);
+    numEl.textContent=String(v);
+    if(k<1)requestAnimationFrame(frame);else shown[i]=to;
+  })(t0);
+}
+function render(animate){
+  PLANS.forEach(([name,monthly],i)=>{
+    const target=yearly?Math.round(monthly*0.8):monthly;
+    if(animate)tween(i,shown[i],target);else{shown[i]=target;cards[i].querySelector('.num').textContent=String(target);}
+    cards[i].querySelector('.bill').textContent=yearly?`按年支付 ¥${target*12}，已省 ¥${(monthly-target)*12}`:'按月支付，随时取消';
+  });
+  status.textContent=yearly?'当前为按年付价格：每月价已按八折滚动到位，年总额见各卡片。':'当前为按月付价格（演示数据）。';
+}
+function setYearly(v){
+  yearly=v;
+  btnM.setAttribute('aria-pressed',String(!v));btnY.setAttribute('aria-pressed',String(v));
+  placeThumb();render(true);
+}
+btnM.addEventListener('click',()=>setYearly(false));
+btnY.addEventListener('click',()=>setYearly(true));
+placeThumb();render(false);
+addEventListener('resize',placeThumb);
+</script></body></html>

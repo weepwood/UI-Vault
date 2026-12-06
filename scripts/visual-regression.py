@@ -4165,6 +4165,31 @@ def verify_compact_search_and_fixed_icons(browser, origin):
     print('图标与窄栏搜索回归通过：两档桌面宽度 SVG 尺寸稳定、浮层筛选、关闭和 iframe 保持。')
 
 
+def verify_preview_external_to_local(browser, origin):
+    """真实 Chromium：直接打开外站再选择本地 Demo，不继承外站地址或权限。"""
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce", locale="zh-CN")
+    page = context.new_page()
+    try:
+        serve_stub(page, "https://weepwood.github.io/Emboss-Lab/**", EMBOSS_LAB_FIXTURE)
+        page.goto(origin + "?asset=emboss-poster-lab", wait_until="domcontentloaded")
+        external = page.locator('#preview-stage iframe[data-preview-frame="external"]')
+        external.wait_for(state="attached", timeout=20000)
+        page.frame_locator('#preview-stage iframe[data-preview-frame="external"]').locator("#emboss-fixture-ready").wait_for(state="visible", timeout=20000)
+        page.evaluate("() => window.__externalFrame = document.querySelector('#preview-stage iframe')")
+        row = page.locator(".project-row").filter(has_text="暖色工作台").first
+        row.click(timeout=15000)
+        local = page.locator('#preview-stage iframe[data-preview-frame="local"]')
+        local.wait_for(state="attached", timeout=15000)
+        assert "demos/layouts/warm-workbench/index.html" in local.get_attribute("src")
+        assert local.get_attribute("sandbox") == "allow-scripts"
+        assert page.evaluate("() => window.__externalFrame !== document.querySelector('#preview-stage iframe')")
+        page.wait_for_function("() => document.querySelector('#preview-stage iframe')?.dataset.previewStatus === 'loaded'", timeout=15000)
+        assert "demos/layouts/warm-workbench/index.html" in local.element_handle().content_frame().url
+    finally:
+        context.close()
+    print("外站到本地 Demo 导航回归通过：实际 URL、权限、节点隔离。")
+
+
 def verify_landfolio_version_switch(browser, origin):
     """同风格 V1/V2 仅切换实现，不污染资产 ID、收藏或弹窗资料。"""
     context = browser.new_context(viewport={"width": 1440, "height": 900},
@@ -4284,6 +4309,7 @@ def main():
                     verify_dialog_tab_motion,
                     verify_project_health_and_grouping,
                     verify_landfolio_version_switch,
+                    verify_preview_external_to_local,
                     verify_project_operations,
                     verify_settings_popover_boundaries,
                     verify_control_reduced_motion,

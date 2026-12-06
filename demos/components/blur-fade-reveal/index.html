@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模糊淡入揭示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.reveal{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .7s ease,transform .7s ease,filter .7s ease}
+.reveal.in{opacity:1;transform:none;filter:blur(0)}
+.block{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(18px,4vw,26px);margin-top:16px}
+.block h2{margin:0 0 6px;font-size:19px}
+.block p{margin:0;color:var(--muted);font-size:14px}
+.spacer{height:34vh;display:grid;place-items:center;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;filter:none;transition:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>模糊淡入揭示</h1><p class="muted">内容滚入视口时从模糊里浮现，向下滚动逐段观看</p></header>
+<div style="margin-top:16px"><button type="button" id="replay">回到顶部重播</button></div>
+<section class="block reveal"><h2>第一段 · 先被看见</h2><p>首屏内容直接以揭示态出现，不等滚动，避免空白开场。</p></section>
+<div class="spacer" aria-hidden="true">↓ 继续滚动</div>
+<section class="block reveal"><h2>第二段 · 进入即揭示</h2><p>IntersectionObserver 在元素进入视口约 20% 时触发，模糊、上移与透明度同时收尾。</p></section>
+<div class="spacer" aria-hidden="true">↓ 还有一段</div>
+<section class="block reveal"><h2>第三段 · 只播一次</h2><p>揭示后解除观察，滚回去再回来不会重复播放，避免阅读干扰。需要重播时用顶部按钮统一重置。</p></section>
+<div class="spacer" aria-hidden="true">— 结束 —</div>
+</main>
+<script>
+const blocks=[...document.querySelectorAll('.reveal')];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let io=null;
+function arm(){
+  if(io)io.disconnect();
+  if(reduced.matches){blocks.forEach(b=>b.classList.add('in'));return;}
+  io=new IntersectionObserver(es=>es.forEach(e=>{
+    if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}
+  }),{threshold:0.2});
+  blocks.forEach(b=>io.observe(b));
+}
+document.getElementById('replay').addEventListener('click',()=>{
+  blocks.forEach(b=>b.classList.remove('in'));
+  scrollTo({top:0,behavior:reduced.matches?'auto':'smooth'});
+  setTimeout(arm,60);
+});
+arm();
+</script>
+</body></html>

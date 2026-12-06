@@ -4,7 +4,7 @@ import { dirname, resolve, sep, extname } from 'node:path';
 import { ROOT, inspectCatalog, safeRelativePath } from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
 import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
-import {versionCssImports} from './lib/css-revision.mjs';
+import {bundleCssImports,minifyCss} from './lib/css-revision.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
 
@@ -56,6 +56,12 @@ async function buildStaticSite(out){
     }
   }
   for(const rel of ['index.html','settings.html','favicon.svg','content/assets.json','content/projects.json','content/categories.json'])await copy(rel);
+  // 发布清单用紧凑序列化：解析结果与源文件逐字段一致，仅去掉排版空白，
+  // 降低首屏传输与解析体积；源文件保持可读格式与 Git 友好性不变。
+  for(const rel of ['content/assets.json','content/projects.json','content/categories.json']){
+    const target=resolve(out,rel);
+    await writeFile(target,JSON.stringify(JSON.parse(await readFile(target,'utf8'))),'utf8');
+  }
   await copyTree('assets',webAssets);
   await copyTree('content/tokens',tokenAssets);
   const included=new Set();
@@ -85,11 +91,24 @@ async function buildStaticSite(out){
    * 对每次构建生成相同的内容指纹，使 HTML、样式、入口模块与 ES module 依赖版本一致。
    * 保留 dist/assets/app.js 及 styles.css 供旧入口兼容；新入口一律使用指纹文件名。
    */
+  // 主站 CSS 在构建期合并并压缩：把 styles.css 登记的相对 @import 依次内联到
+  // 原位置（级联顺序不变），消除串行请求瀑布；源文件组织保持不变。
+  // 合并产物参与指纹计算，合并/压缩逻辑变化也会刷新版本，避免缓存旧样式。
+  const entryStylesSource=await readFile(resolve(out,'assets/styles.css'),'utf8');
+  const importPaths=[...entryStylesSource.matchAll(/@import\s+url\(\s*["'](\.\/[^"'?#\s]+\.css)["']\s*\)/g)].map(m=>m[1]);
+  const importContents=new Map();
+  for(const importPath of importPaths){
+    importContents.set(importPath,await readFile(resolve(out,'assets',importPath.slice(2)),'utf8'));
+  }
+  const bundledStyles=minifyCss(bundleCssImports(entryStylesSource,importContents));
+  if(bundledStyles.includes('@import'))throw new Error('主站 CSS 合并后仍残留 @import，拒绝发布');
   const hash=createHash('sha256');
   for(const relative of ['index.html','settings.html',...versionedAssets.sort()]){
     hash.update(relative+'\0');
     hash.update(await readFile(resolve(out,relative)));
   }
+  hash.update('assets/styles.bundle\0');
+  hash.update(bundledStyles);
   const assetRevision=hash.digest('hex').slice(0,16);
   // 主站只有一个交互入口；settings.html 为旧地址兼容跳转页。
   const htmlPath=resolve(out,'index.html');
@@ -100,8 +119,7 @@ async function buildStaticSite(out){
   html=html.replace('href="./assets/styles.css"',`href="./assets/styles.${assetRevision}.css"`);
   html=html.replace('src="./assets/app.js"',`src="./assets/app.${assetRevision}.js"`);
   await writeFile(htmlPath,html,'utf8');
-  const entryStyles=await readFile(resolve(out,'assets/styles.css'),'utf8');
-  await writeFile(resolve(out,`assets/styles.${assetRevision}.css`),versionCssImports(entryStyles,assetRevision),'utf8');
+  await writeFile(resolve(out,`assets/styles.${assetRevision}.css`),bundledStyles,'utf8');
 
   // 保持依赖图中的所有 JS 模块使用本次构建的相同指纹；源仓库代码保持原样。
   function withRevision(importSource){
@@ -125,6 +143,6 @@ async function buildStaticSite(out){
   for(const [name,snapshot] of [
     ['preview-health',createOfflinePreviewSnapshot(JSON.parse(manifest))]
   ]){
-    await writeFile(resolve(out,'content',name+'.json'),JSON.stringify(snapshot,null,2)+'\n','utf8');
+    await writeFile(resolve(out,'content',name+'.json'),JSON.stringify(snapshot),'utf8');
   }
 }

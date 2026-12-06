@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>航班座位图 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2f5,#14181c);--surface:light-dark(#ffffff,#22272c);--ink:light-dark(#1f262b,#edf1f4);--muted:light-dark(#68737c,#9aa6ae);--rule:light-dark(#d9e0e5,#3c434a);--accent:light-dark(#1668b4,#5ea9e6);--seat:light-dark(#e8eef2,#333a41);--seat-border:light-dark(#b9c7d0,#525c64);--taken:light-dark(#c9d1d7,#2a2f34);--leg:light-dark(#1f7a55,#4cc38a)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted);margin-bottom:18px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:16px;border-radius:5px 5px 3px 3px;border:1px solid var(--seat-border);background:var(--seat);display:inline-block}
+.sw.sel{background:var(--accent);border-color:var(--accent)}
+.sw.taken{background:var(--taken);border-color:transparent}
+.sw.leg{border-color:var(--leg);box-shadow:inset 0 -3px 0 var(--leg)}
+/* 机舱：机头示意 + 逐排座位，过道居中，排号在过道里 */
+.cabin{border:1px solid var(--rule);border-radius:120px 120px 18px 18px;padding:26px 10px 18px;background:light-dark(#f7fafc,#1b1f24);max-width:430px;margin:auto}
+.nose{text-align:center;color:var(--muted);font-size:11.5px;letter-spacing:.28em;margin-bottom:14px}
+.rowline{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
+.rowline.exit{margin-top:13px}
+.exit-tag{text-align:center;font-size:11px;color:var(--leg);font-weight:650;letter-spacing:.14em;margin:10px 0 4px}
+.aisle{width:30px;text-align:center;font:600 11px/1 ui-monospace,monospace;color:var(--muted)}
+.seat{width:37px;height:37px;border-radius:9px 9px 4px 4px;border:1px solid var(--seat-border);background:var(--seat);color:var(--ink);font:600 11.5px/1 ui-monospace,monospace;cursor:pointer;padding:0;position:relative;transition:background .15s,transform .15s}
+.seat:hover:not(:disabled){transform:translateY(-1px);border-color:var(--accent)}
+.seat.legroom{box-shadow:inset 0 -4px 0 var(--leg)}
+.seat[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.seat:disabled{background:var(--taken);border-color:transparent;color:light-dark(#8b98a1,#5a646c);cursor:not-allowed}
+.summary{margin-top:20px;border-top:1px dashed var(--rule);padding-top:16px;min-height:96px}
+.summary h2{font-size:15px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--rule);border-radius:999px;padding:4px 12px;font-size:13px;background:light-dark(#f4f8fa,#262c32)}
+.chip b{color:var(--accent)}
+.total{margin-top:12px;font-size:14px}
+.total b{font-size:17px;color:var(--accent)}
+.clear{margin-left:12px;border:1px solid var(--rule);background:none;color:var(--muted);border-radius:999px;padding:4px 14px;font-size:13px;cursor:pointer}
+.clear:hover{color:var(--ink);border-color:var(--muted)}
+.status{color:var(--muted);font-size:13px;margin:10px 0 0;min-height:20px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+@media (max-width:560px){.seat{width:32px;height:34px}.aisle{width:24px}.cabin{padding:22px 4px 14px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>航班座位图</h1><p class="muted">单通道客机 10 排座位：前两排是加长空间的优选座位、第 6 排为紧急出口排，灰色是已售出；点选座位后下方实时汇总座位号与选座费，最多选 4 个</p></header>
+<section class="panel">
+  <div class="legend" aria-hidden="true">
+    <span><i class="sw"></i>可选</span>
+    <span><i class="sw sel"></i>已选</span>
+    <span><i class="sw taken"></i>已售出</span>
+    <span><i class="sw leg"></i>加长腿部空间</span>
+  </div>
+  <div class="cabin" id="cabin">
+    <p class="nose">机 头</p>
+    <!-- 座位由脚本按排生成：A B C · 过道 · D E F -->
+  </div>
+  <div class="summary">
+    <h2>已选座位 <span class="muted" id="countNote">（0 / 4）</span></h2>
+    <div class="chips" id="chips"><span class="muted">还没有选座，点任意可选座位开始。</span></div>
+    <p class="total">选座费合计 <b id="total">¥0</b><button type="button" class="clear" id="clear" hidden>清空</button></p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <p class="kbd">点选 / 方向键在座位间移动 · Enter 或空格选中/取消</p>
+</section>
+<script>
+"use strict";
+const COLS=["A","B","C","D","E","F"];
+const TAKEN=new Set(["1B","2E","3C","4A","5D","6B","7F","8C","9A","10D","10E"]);
+const MAX=4;
+const cabin=document.getElementById("cabin"),chips=document.getElementById("chips"),totalEl=document.getElementById("total"),
+ status=document.getElementById("status"),countNote=document.getElementById("countNote"),clearBtn=document.getElementById("clear");
+const selected=new Set();
+const seatEls=new Map();
+function zoneOf(row){return row<=2?{name:"优选座位",price:180,leg:true}:{name:"标准座位",price:60,leg:row===6};}
+function posOf(col){return col==="A"||col==="F"?"靠窗":(col==="C"||col==="D"?"靠过道":"中间");}
+function build(){
+  for(let row=1;row<=10;row++){
+    if(row===6){const t=document.createElement("p");t.className="exit-tag";t.textContent="— 紧急出口排 · 腿部空间加长 —";cabin.append(t);}
+    const line=document.createElement("div");line.className="rowline"+(row===6?" exit":"");
+    COLS.forEach((col,ci)=>{
+      if(ci===3){const a=document.createElement("span");a.className="aisle";a.textContent=row;a.setAttribute("aria-hidden","true");line.append(a);}
+      const id=row+col,z=zoneOf(row),taken=TAKEN.has(id);
+      const b=document.createElement("button");b.type="button";b.className="seat"+(z.leg?" legroom":"");b.textContent=col;
+      b.dataset.id=id;b.dataset.row=row;b.dataset.col=ci;
+      b.setAttribute("aria-pressed","false");
+      if(taken){b.disabled=true;b.setAttribute("aria-label",`${id} ${posOf(col)}，已售出`);}
+      else b.setAttribute("aria-label",`${id} ${posOf(col)}，${z.name}，选座费 ${z.price} 元${row===6?"，紧急出口排，腿部空间加长":z.leg?"，腿部空间加长":""}`);
+      b.tabIndex=(row===1&&col==="A")?0:-1;
+      b.addEventListener("click",()=>toggle(id));
+      b.addEventListener("keydown",onKey);
+      line.append(b);seatEls.set(id,b);
+    });
+    cabin.append(line);
+  }
+}
+function toggle(id){
+  const el=seatEls.get(id),row=Number(id.slice(0,-1)),z=zoneOf(row);
+  if(selected.has(id)){selected.delete(id);el.setAttribute("aria-pressed","false");status.textContent=`已取消 ${id}`;}
+  else{
+    if(selected.size>=MAX){status.textContent=`最多选 ${MAX} 个座位，先取消一个再选`;return;}
+    selected.add(id);el.setAttribute("aria-pressed","true");
+    status.textContent=`已选 ${id}（${z.name} ¥${z.price}）`;
+  }
+  renderSummary();
+}
+function renderSummary(){
+  chips.replaceChildren();
+  const list=[...selected].sort((a,b)=>parseInt(a)-parseInt(b)||a.slice(-1).localeCompare(b.slice(-1)));
+  if(!list.length){const s=document.createElement("span");s.className="muted";s.textContent="还没有选座，点任意可选座位开始。";chips.append(s);}
+  let sum=0;
+  list.forEach(id=>{const z=zoneOf(Number(id.slice(0,-1)));sum+=z.price;
+    const c=document.createElement("span");c.className="chip";c.innerHTML="";const b=document.createElement("b");b.textContent=id;
+    c.append(b,document.createTextNode(` ${z.name} ¥${z.price}`));chips.append(c);});
+  totalEl.textContent="¥"+sum;
+  countNote.textContent=`（${selected.size} / ${MAX}）`;
+  clearBtn.hidden=selected.size===0;
+}
+/* 方向键网格漫游：只保留一个 Tab 停靠点，箭头在座位格间移动（跳过已售出） */
+function onKey(e){
+  const el=e.currentTarget,row=Number(el.dataset.row),ci=Number(el.dataset.col);
+  const d={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];
+  if(!d)return;e.preventDefault();
+  let r=row,c=ci;
+  for(let step=0;step<12;step++){
+    r+=d[0];c+=d[1];
+    if(r<1||r>10||c<0||c>5)return;
+    const next=seatEls.get(r+COLS[c]);
+    if(next&&!next.disabled){seatEls.forEach(s=>s.tabIndex=-1);next.tabIndex=0;next.focus();return;}
+  }
+}
+clearBtn.addEventListener("click",()=>{
+  selected.forEach(id=>seatEls.get(id).setAttribute("aria-pressed","false"));
+  selected.clear();renderSummary();status.textContent="已清空全部已选座位";
+});
+build();renderSummary();
+</script>
+</main></body></html>

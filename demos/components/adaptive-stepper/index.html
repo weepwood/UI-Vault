@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自适应步骤器 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.stepper{position:relative;display:flex;justify-content:space-between;margin:8px 4px 0}
+.stepper::before{content:"";position:absolute;left:16px;right:16px;top:16px;height:3px;background:var(--rule);border-radius:99px}
+.line-fill{position:absolute;left:16px;top:16px;height:3px;background:var(--accent);border-radius:99px;width:calc(100% - 32px);transform:scaleX(0);transform-origin:left center;transition:transform .45s cubic-bezier(.3,1,.4,1)}
+.step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;min-height:0;padding:0;width:64px}
+.dot{width:32px;height:32px;border-radius:50%;background:var(--surface);border:2px solid var(--rule);display:grid;place-items:center;font-weight:700;font-size:13px;transition:background .3s,border-color .3s,color .3s}
+.step.done .dot{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.step.current .dot{border-color:var(--accent);color:var(--accent);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.step .sname{font-size:12px;color:var(--muted)}
+.step.current .sname{color:var(--ink);font-weight:700}
+.step-panel{margin-top:20px;border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
+.step-panel.swap{animation:swap .3s ease}
+@keyframes swap{from{opacity:0;transform:translateY(8px)}}
+.step-panel h2{margin:0 0 4px;font-size:18px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>自适应步骤器</h1><p class="muted">步骤推进，连接线生长</p></header>
+<section class="panel">
+  <div class="stepper" id="stepper">
+    <span class="line-fill" id="lineFill" aria-hidden="true"></span>
+  </div>
+  <div class="step-panel" id="stepPanel">
+    <h2 id="stepTitle"></h2>
+    <p class="muted" id="stepBody" style="margin:0"></p>
+  </div>
+  <div class="controls" style="margin-top:16px">
+    <button type="button" id="backBtn">上一步</button>
+    <button type="button" class="primary" id="nextBtn">下一步</button>
+  </div>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const stepper=document.getElementById('stepper'),fill=document.getElementById('lineFill'),panel=document.getElementById('stepPanel'),title=document.getElementById('stepTitle'),body=document.getElementById('stepBody'),live=document.getElementById('live'),backBtn=document.getElementById('backBtn'),nextBtn=document.getElementById('nextBtn');
+const STEPS=[['填写信息','填写收件人与联系方式，演示数据不会提交。'],['确认订单','核对商品、数量与金额，确认后进入支付。'],['支付','选择支付方式并完成付款（演示不会真实扣款）。'],['完成','订单已生成，进度条全满，所有步骤变为对勾。']];
+let cur=0;const stepEls=[];
+STEPS.forEach(([name],i)=>{
+  const b=document.createElement('button');b.type='button';b.className='step';
+  const dot=document.createElement('span');dot.className='dot';dot.textContent=String(i+1);
+  const nm=document.createElement('span');nm.className='sname';nm.textContent=name;
+  b.append(dot,nm);
+  b.setAttribute('aria-label',`步骤 ${i+1}：${name}`);
+  b.addEventListener('click',()=>{if(i<cur)go(i);});
+  stepper.appendChild(b);stepEls.push(b);
+});
+function go(n){
+  cur=Math.max(0,Math.min(STEPS.length-1,n));
+  stepEls.forEach((el,i)=>{
+    el.classList.toggle('done',i<cur||(cur===STEPS.length-1));
+    el.classList.toggle('current',i===cur&&cur!==STEPS.length-1);
+    el.querySelector('.dot').textContent=(i<cur||cur===STEPS.length-1)?'✓':String(i+1);
+    if(i===cur)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+    el.disabled=i>cur;
+  });
+  fill.style.transform=`scaleX(${cur/(STEPS.length-1)})`;
+  title.textContent=`第 ${cur+1} 步 · ${STEPS[cur][0]}`;
+  body.textContent=STEPS[cur][1];
+  panel.classList.remove('swap');void panel.offsetWidth;panel.classList.add('swap');
+  backBtn.disabled=cur===0;
+  nextBtn.textContent=cur===STEPS.length-1?'已完成':(cur===STEPS.length-2?'完成':'下一步');
+  nextBtn.disabled=cur===STEPS.length-1;
+  live.textContent=cur===STEPS.length-1?'流程已完成':`当前第 ${cur+1} 步：${STEPS[cur][0]}`;
+}
+backBtn.addEventListener('click',()=>go(cur-1));
+nextBtn.addEventListener('click',()=>go(cur+1));
+go(0);
+
+</script></body></html>

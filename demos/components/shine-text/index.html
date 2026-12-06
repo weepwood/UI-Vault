@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字流光 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--base:light-dark(#8a938a,#5d6a61);--hi:light-dark(#1d2b21,#f4f8f4)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(24px,5vw,44px);margin-top:20px;text-align:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.shine{font-size:clamp(30px,7vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.25;margin:6px 0 10px;background:linear-gradient(110deg,var(--base) 40%,var(--hi) 50%,var(--base) 60%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sweep 3.2s linear infinite}
+.shine.paused{animation-play-state:paused}
+@keyframes sweep{from{background-position:130% 0}to{background-position:-90% 0}}
+.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+@media (prefers-reduced-motion: reduce){.shine{animation:none;color:var(--ink);background:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文字流光</h1><p class="muted">一道高光周期性扫过标题文字，低调地抓住视线</p></header>
+<section class="panel">
+  <p class="shine" id="shine">让每一次发布都闪闪发光</p>
+  <p class="muted">流光只改背景渐变的位置，文字本体保持静态；减少动效时直接以正文色显示。</p>
+  <div class="controls">
+    <button type="button" id="toggle" aria-pressed="false">暂停流光</button>
+    <button type="button" id="speed" aria-pressed="false">慢速模式</button>
+  </div>
+</section>
+</main>
+<script>
+const shine=document.getElementById('shine');
+const toggle=document.getElementById('toggle'),speed=document.getElementById('speed');
+toggle.addEventListener('click',()=>{
+  const off=shine.classList.toggle('paused');
+  toggle.setAttribute('aria-pressed',String(off));toggle.textContent=off?'继续流光':'暂停流光';
+});
+speed.addEventListener('click',()=>{
+  const slow=speed.getAttribute('aria-pressed')!=='true';
+  speed.setAttribute('aria-pressed',String(slow));
+  shine.style.animationDuration=slow?'6.5s':'3.2s';speed.textContent=slow?'常速模式':'慢速模式';
+});
+</script>
+</body></html>

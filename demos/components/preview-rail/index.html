@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>预览轨道 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{position:relative;height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--rule)}
+.art{position:absolute;inset:0;opacity:0;transform:translateY(14px) scale(1.02);transition:opacity .45s ease,transform .45s ease;pointer-events:none}
+.art.on{opacity:1;transform:none;pointer-events:auto}
+.art .cap{position:absolute;left:20px;bottom:16px;right:20px;color:#fff;text-shadow:0 1px 8px rgb(0 0 0/.45)}
+.art .cap h2{margin:0;font-size:23px;line-height:1.25;letter-spacing:-.02em}
+.art .cap p{margin:2px 0 0;font-size:13px;opacity:.92;max-width:52ch}
+.railwrap{display:flex;align-items:stretch;gap:8px;margin-top:14px}
+.nav{flex:0 0 auto;width:38px;border:1px solid var(--rule);border-radius:10px;background:transparent;color:var(--ink);font-size:17px;cursor:pointer}
+.nav:hover{border-color:var(--accent);color:var(--accent)}
+.rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scroll-behavior:smooth;flex:1}
+.thumb{flex:0 0 86px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;cursor:pointer;position:relative;transition:flex-basis .35s ease,border-color .2s ease;overflow:hidden}
+.thumb span{position:absolute;left:6px;bottom:4px;font-size:11px;color:#fff;text-shadow:0 1px 5px rgb(0 0 0/.5)}
+.thumb[aria-pressed="true"]{flex-basis:128px;border-color:var(--accent)}
+.readout{margin-top:12px;font-size:14px;min-height:1.6em;text-align:center}
+@media (max-width:480px){.thumb{flex-basis:70px}.thumb[aria-pressed="true"]{flex-basis:104px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}.art{transition:opacity .2s ease!important}.rail{scroll-behavior:auto}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>预览轨道</h1><p class="muted">横向缩略图轨道，选中项放大并同步切换大图预览</p></header>
+<section class="panel">
+  <div class="stage" id="stage"></div>
+  <div class="railwrap">
+    <button type="button" class="nav" id="prevBtn" aria-label="上一个">‹</button>
+    <div class="rail" id="rail" role="group" aria-label="作品缩略图轨道"></div>
+    <button type="button" class="nav" id="nextBtn" aria-label="下一个">›</button>
+  </div>
+  <p class="readout" role="status" id="readout"></p>
+</section>
+</main>
+<script>
+const works=[
+  {name:'峡谷日出',desc:'暖橙渐变与层叠山脊，旅行专题页头图。',art:'linear-gradient(160deg,#f59e0b,#ef4444 55%,#7c2d12)'},
+  {name:'深海静默',desc:'深蓝到青色的纵深渐变，水下氛围背景。',art:'linear-gradient(160deg,#0ea5e9,#1e3a8a 60%,#020617)'},
+  {name:'森野呼吸',desc:'苔绿与雾白，植物园导览的视觉主图。',art:'linear-gradient(160deg,#84cc16,#166534 60%,#052e16)'},
+  {name:'霓虹夜市',desc:'品红与电蓝对撞，都市夜生活海报底图。',art:'linear-gradient(160deg,#ec4899,#8b5cf6 55%,#1e1b4b)'},
+  {name:'极地极光',desc:'青绿光带漂移的极夜天空，科普专题封面。',art:'linear-gradient(160deg,#2dd4bf,#0f766e 50%,#042f2e)'},
+  {name:'沙丘黄昏',desc:'沙金到暮紫的地平线，户外品牌视觉。',art:'linear-gradient(160deg,#fbbf24,#b45309 55%,#451a03)'}
+];
+const stage=document.getElementById('stage'),rail=document.getElementById('rail'),
+      readout=document.getElementById('readout');
+let cur=0;
+works.forEach((w,i)=>{
+  const art=document.createElement('div');
+  art.className='art';art.style.background=w.art;art.setAttribute('aria-hidden','true');
+  art.innerHTML=`<div class="cap"><h2></h2><p></p></div>`;
+  art.querySelector('h2').textContent=w.name;
+  art.querySelector('p').textContent=w.desc;
+  stage.appendChild(art);
+  const b=document.createElement('button');
+  b.type='button';b.className='thumb';b.style.background=w.art;
+  b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',`预览 ${w.name}`);
+  const s=document.createElement('span');s.textContent=w.name;b.appendChild(s);
+  b.addEventListener('click',()=>select(i,true));
+  rail.appendChild(b);
+});
+const arts=[...stage.children],thumbs=[...rail.children];
+function select(i,focusThumb){
+  cur=(i+works.length)%works.length;
+  arts.forEach((a,k)=>{a.classList.toggle('on',k===cur);a.setAttribute('aria-hidden',k===cur?'false':'true');});
+  thumbs.forEach((t,k)=>t.setAttribute('aria-pressed',k===cur?'true':'false'));
+  if(focusThumb)thumbs[cur].focus(); // 必须先聚焦：focus() 会取消尚未开始的平滑滚动，曾导致键盘 End/方向键选末项时轨道不滚入
+  thumbs[cur].scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  readout.innerHTML=`当前：<b>${works[cur].name}</b>（${cur+1} / ${works.length}）—— ${works[cur].desc}`;
+}
+document.getElementById('prevBtn').addEventListener('click',()=>select(cur-1,false));
+document.getElementById('nextBtn').addEventListener('click',()=>select(cur+1,false));
+rail.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){e.preventDefault();select(cur+1,true);}
+  if(e.key==='ArrowLeft'){e.preventDefault();select(cur-1,true);}
+  if(e.key==='Home'){e.preventDefault();select(0,true);}
+  if(e.key==='End'){e.preventDefault();select(works.length-1,true);}
+});
+select(0,false);
+</script></body></html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>滚轮选择器 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#edf1f4,#1f2024);--surface:light-dark(#f9fcfe,#26282e);--ink:light-dark(#1f2a33,#eef3ee);--muted:light-dark(#4d5f6e,#b6c7d4);--rule:light-dark(#ccd8e2,#4c5a68);--accent:light-dark(#284e72,#a7c6e5);--on:light-dark(#fff,#10222f);--soft:light-dark(#e5edf5,#30414f)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.stage{display:grid;place-items:center;padding:8px 0}
+.picker-wrap{position:relative;width:min(280px,100%)}
+.wheel{height:200px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid var(--rule);border-radius:14px;background:var(--soft);padding:80px 0;scrollbar-width:none;overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wheel:focus-visible{outline-offset:2px}
+.opt{height:40px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:16px;color:var(--muted);cursor:pointer;user-select:none;transition:color .15s,font-weight .15s}
+.opt[aria-selected="true"]{color:var(--ink);font-weight:700;font-size:18px}
+.band{position:absolute;left:10px;right:10px;top:50%;height:40px;transform:translateY(-50%);border-top:1px solid var(--accent);border-bottom:1px solid var(--accent);border-radius:6px;pointer-events:none}
+.fade{position:absolute;inset:0;border-radius:14px;pointer-events:none;background:linear-gradient(var(--soft),transparent 32%,transparent 68%,var(--soft));opacity:.55}
+.readout{margin-top:16px;text-align:center}
+.readout output{font-size:17px;font-weight:700}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滚轮选择器</h1><p class="muted">iOS 式惯性滚轮：滚动松手后自动吸附到最近的选项</p></header>
+<section class="panel">
+  <div class="stage">
+    <div class="picker-wrap">
+      <div class="wheel" id="wheel" role="listbox" tabindex="0" aria-label="会前提醒时间，方向键可调整"></div>
+      <div class="band" aria-hidden="true"></div>
+      <div class="fade" aria-hidden="true"></div>
+    </div>
+  </div>
+  <p class="readout muted">当前选择：<output id="out">提前 15 分钟提醒</output></p>
+  <p class="muted" role="status" id="status" style="text-align:center">滚动、点按选项或聚焦后用 ↑ ↓ 方向键。</p>
+</section>
+</main>
+<script>
+const values=[5,10,15,20,30,45,60,90,120];
+const wheel=document.getElementById('wheel'),out=document.getElementById('out'),status=document.getElementById('status');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const H=40;let selected=2,timer=0;
+const opts=values.map((v,i)=>{
+  const o=document.createElement('div');o.className='opt';o.textContent=`${v} 分钟`;
+  o.setAttribute('role','option');o.id=`opt-${i}`;o.setAttribute('aria-selected',String(i===selected));
+  o.addEventListener('click',()=>go(i));wheel.append(o);return o;
+});
+function render(){
+  opts.forEach((o,i)=>o.setAttribute('aria-selected',String(i===selected)));
+  wheel.setAttribute('aria-activedescendant',`opt-${selected}`);
+  out.textContent=`提前 ${values[selected]} 分钟提醒`;
+}
+function go(i){
+  selected=Math.max(0,Math.min(values.length-1,i));render();
+  wheel.scrollTo({top:selected*H,behavior:reduce.matches?'auto':'smooth'});
+}
+wheel.addEventListener('scroll',()=>{
+  clearTimeout(timer);
+  timer=setTimeout(()=>{
+    const i=Math.round(wheel.scrollTop/H);
+    if(i!==selected){selected=Math.max(0,Math.min(values.length-1,i));render();status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
+    else wheel.scrollTo({top:selected*H,behavior:reduce.matches?'auto':'smooth'});
+  },90);
+},{passive:true});
+wheel.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();go(selected+1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
+  if(e.key==='ArrowUp'){e.preventDefault();go(selected-1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
+});
+requestAnimationFrame(()=>{wheel.scrollTop=selected*H;render();});
+</script></body></html>

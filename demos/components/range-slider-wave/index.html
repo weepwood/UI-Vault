@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>波形滑杆 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+.stage{padding:66px 10px 0}
+.hit{position:relative;height:56px;cursor:pointer;touch-action:none}
+.wave{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.wave .base{fill:none;stroke:var(--rule);stroke-width:5;stroke-linecap:round}
+.wave .glow{fill:light-dark(rgb(36 89 68/.10),rgb(166 216 189/.12));stroke:none}
+.wave .line{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.thumb{position:absolute;top:50%;left:45%;width:27px;height:27px;border-radius:50%;background:var(--surface);border:2.5px solid var(--accent);transform:translate(-50%,-50%);cursor:grab;z-index:2}
+.thumb:active{cursor:grabbing}
+.bubble{position:absolute;bottom:calc(100% + 16px);left:45%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;border-radius:9px;padding:4px 10px;white-space:nowrap;pointer-events:none}
+.bubble::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.ticks{position:relative;height:22px;margin:2px 10px 0}
+.ticks i{position:absolute;top:0;width:1.5px;height:8px;background:var(--muted);transform:translateX(-50%)}
+.ticks span{position:absolute;top:9px;transform:translateX(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.readout{margin-top:26px;text-align:center;font-size:15.5px;min-height:1.7em}
+.readout b{font-variant-numeric:tabular-nums;font-size:19px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>波形滑杆</h1><p class="muted">按下拖拽时轨道在拇指处隆起成一道波峰，拖得越快峰越高；数值气泡骑在波峰上随波起伏，松手后波形缓缓落平</p></header>
+<section class="panel">
+  <div class="stage">
+    <div class="hit" id="hit">
+      <div class="bubble" id="bubble">45</div>
+      <svg class="wave" id="wave" viewBox="0 0 600 56" preserveAspectRatio="none" aria-hidden="true">
+        <path class="glow" id="glow" d=""/>
+        <path class="base" id="base" d=""/>
+        <path class="line" id="line" d=""/>
+      </svg>
+      <div class="thumb" id="thumb" role="slider" tabindex="0" aria-label="音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45" aria-valuetext="45"></div>
+    </div>
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </div>
+  <p class="readout" role="status" id="readout">当前值 <b>45</b></p>
+  <p class="kbd">拖拽拇指或轨道 · 方向键 ±1 · PgUp / PgDn ±10 · Home / End 到两端</p>
+</section>
+</main>
+<script>
+"use strict";
+const hit=document.getElementById('hit'),thumb=document.getElementById('thumb'),
+bubble=document.getElementById('bubble'),readout=document.getElementById('readout'),
+ticksEl=document.getElementById('ticks'),
+baseP=document.getElementById('base'),lineP=document.getElementById('line'),glowP=document.getElementById('glow');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+for(let v=0;v<=100;v+=10){
+  const t=document.createElement('i');t.style.left=v+'%';ticksEl.appendChild(t);
+  if(v%50===0){const s=document.createElement('span');s.style.left=v+'%';s.textContent=v;ticksEl.appendChild(s);}
+}
+const W=600,MID=28,AMP=17,SIG=52;
+let value=45,dragging=false,amp=0,targetAmp=0,bobPhase=0,rafId=null,lastX=0,lastT=0;
+function waveY(x,cx,a){
+  const d=(x-cx)/SIG;
+  return MID-a*Math.exp(-d*d);
+}
+function draw(){
+  const cx=value/100*W;
+  let base='',line='',glow='';
+  for(let x=0;x<=W;x+=10){
+    const y=waveY(x,cx,amp);
+    base+=(x===0?'M':'L')+x.toFixed(1)+' '+y.toFixed(1);
+    if(x<=cx)line+=(x===0?'M':'L')+x.toFixed(1)+' '+y.toFixed(1);
+    glow+=(x===0?'M':'L')+x.toFixed(1)+' '+y.toFixed(1);
+  }
+  glow+='L'+W+' 56L0 56Z';
+  baseP.setAttribute('d',base);lineP.setAttribute('d',line);glowP.setAttribute('d',glow);
+  const bob=reduced?0:Math.sin(bobPhase)*amp*0.22;
+  bubble.style.bottom='calc(100% + '+(16+amp+bob).toFixed(1)+'px)';
+}
+function paint(){
+  thumb.style.left=value+'%';bubble.style.left=value+'%';
+  bubble.textContent=Math.round(value);
+  thumb.setAttribute('aria-valuenow',Math.round(value));
+  thumb.setAttribute('aria-valuetext',String(Math.round(value)));
+  draw();
+}
+function loop(){
+  amp+=(targetAmp-amp)*0.14;
+  if(Math.abs(targetAmp-amp)<0.05)amp=targetAmp;
+  if(dragging)bobPhase+=0.16;
+  draw();
+  if(dragging||amp>0.05)rafId=requestAnimationFrame(loop);
+  else{rafId=null;draw();}
+}
+function kick(){if(rafId===null)rafId=requestAnimationFrame(loop);}
+function readoutUpdate(){readout.innerHTML='当前值 <b>'+Math.round(value)+'</b>';}
+function valueFromEvent(e){
+  const r=hit.getBoundingClientRect();
+  return Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
+}
+hit.addEventListener('pointerdown',e=>{
+  dragging=true;hit.setPointerCapture(e.pointerId);
+  lastX=e.clientX;lastT=performance.now();
+  value=valueFromEvent(e);targetAmp=reduced?0:AMP*0.55;
+  paint();kick();readoutUpdate();thumb.focus();
+});
+hit.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const now=performance.now(),dt=Math.max(1,now-lastT);
+  const vel=Math.abs(e.clientX-lastX)/dt;
+  value=valueFromEvent(e);
+  if(!reduced)targetAmp=AMP*(0.55+Math.min(0.45,vel*0.5));
+  lastX=e.clientX;lastT=now;paint();
+});
+function endDrag(){if(!dragging)return;dragging=false;targetAmp=0;kick();}
+hit.addEventListener('pointerup',endDrag);
+hit.addEventListener('pointercancel',endDrag);
+thumb.addEventListener('keydown',e=>{
+  let n=null;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp')n=value+1;
+  else if(e.key==='ArrowLeft'||e.key==='ArrowDown')n=value-1;
+  else if(e.key==='PageUp')n=value+10;
+  else if(e.key==='PageDown')n=value-10;
+  else if(e.key==='Home')n=0;
+  else if(e.key==='End')n=100;
+  else return;
+  e.preventDefault();
+  value=Math.min(100,Math.max(0,n));
+  if(!reduced){targetAmp=AMP*0.4;dragging=false;setTimeout(()=>{targetAmp=0;kick();},130);}
+  paint();kick();readoutUpdate();
+});
+paint();readoutUpdate();
+</script>
+</body></html>

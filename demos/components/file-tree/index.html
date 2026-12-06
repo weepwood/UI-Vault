@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件树 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
+--folder:light-dark(#8a6d1b,#e3c268);--hl:light-dark(#e2efe4,#2e4636);--badge:light-dark(#e8e4d6,#39423c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font:600 13px/1.6 ui-monospace,monospace;color:var(--muted);margin:0 0 12px;min-height:1.6em}
+.crumbs b{color:var(--ink);font-weight:600}
+.crumbs .sep{color:var(--rule);padding:0 2px}
+.tree{position:relative;border:1px solid var(--rule);border-radius:10px;padding:6px 4px;overflow:hidden}
+.hl{position:absolute;top:0;left:4px;right:4px;height:34px;border-radius:8px;background:var(--hl);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .15s;pointer-events:none;opacity:0}
+.node{position:relative;z-index:1}
+.row{display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;width:100%;cursor:pointer;border-radius:8px;white-space:nowrap}
+.row:hover{background:light-dark(#00000010,#ffffff10)}
+.row .caret{flex:none;width:16px;text-align:center;color:var(--muted);font-size:11px;transition:transform .25s ease}
+.row[aria-expanded="true"] .caret{transform:rotate(90deg)}
+.row .icon{flex:none;width:18px;text-align:center;font-size:14px}
+.row .folder{color:var(--folder)}
+.row .badge{flex:none;font:600 9px/1 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:var(--badge);border-radius:4px;padding:3px 4px}
+.row .name{overflow:hidden;text-overflow:ellipsis}
+.children{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;padding-left:18px}
+.children>.inner{overflow:hidden;min-height:0}
+.node.open>.children{grid-template-rows:1fr}
+.readout{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;min-height:3.2em}
+.readout .path{font:600 13px/1.6 ui-monospace,monospace;word-break:break-all}
+.readout .sum{color:var(--muted);font-size:13px;margin-top:2px}
+.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文件树</h1><p class="muted">项目文件一览无余：展开文件夹、点开文件，路径与摘要即刻读出</p></header>
+<section class="panel">
+  <p class="crumbs" id="crumbs" aria-label="当前选中路径"></p>
+  <div class="tree" id="tree" role="tree" aria-label="示例项目文件树">
+    <div class="hl" id="hl" aria-hidden="true"></div>
+  </div>
+  <div class="readout" role="status" id="readout"><p class="path">ui-vault /</p><p class="sum">项目根目录。点击文件夹展开，点击文件查看摘要；键盘 ↑ ↓ 移动、→ 展开、← 折叠、Enter 打开。</p></div>
+  <p class="kbd">↑ ↓ 移动 · → 展开 / 进入 · ← 折叠 / 返回父级 · Enter 打开</p>
+</section>
+</main>
+<script>
+const treeEl=document.getElementById('tree'),hl=document.getElementById('hl'),
+crumbsEl=document.getElementById('crumbs'),readout=document.getElementById('readout');
+// 原创示例数据：一个虚构前端项目的目录结构
+const DATA=[
+ {name:'index.html',type:'html',summary:'站点入口：三栏布局的挂载点与顶栏。'},
+ {name:'README.md',type:'md',summary:'项目简介、快速开始与目录说明。'},
+ {name:'assets',children:[
+   {name:'app.js',type:'js',summary:'静态页版本校验与工作台挂载逻辑。'},
+   {name:'style.css',type:'css',summary:'主站三栏布局与深浅主题变量。'},
+   {name:'logo.png',type:'img',summary:'站点标志，120 × 120 像素。'},
+ ]},
+ {name:'demos',children:[
+   {name:'components',children:[
+     {name:'calendar-heatmap',children:[{name:'index.html',type:'html',summary:'贡献热力图演示：52 周 × 7 天格子图。'}]},
+     {name:'file-tree',children:[{name:'index.html',type:'html',summary:'本组件的演示文件，也就是你正在看的这一页。'}]},
+   ]},
+   {name:'effects',children:[{name:'aurora',children:[{name:'index.html',type:'html',summary:'极光背景动效演示。'}]}]},
+ ]},
+ {name:'catalog',children:[
+   {name:'assets.json',type:'json',summary:'全部资产的聚合索引，由 catalog:sync 生成。'},
+   {name:'projects.json',type:'json',summary:'来源项目的聚合索引。'},
+ ]},
+ {name:'docs',children:[
+   {name:'DESIGN.md',type:'md',summary:'当前有效的设计规范与禁止事项。'},
+   {name:'EXTENDING.md',type:'md',summary:'新增资产的操作步骤。'},
+ ]},
+];
+const BADGE={html:'HTML',css:'CSS',js:'JS',md:'MD',json:'JSON',img:'PNG'};
+const ICON={html:'◈',css:'✎',js:'⌘',md:'¶',json:'{ }',img:'▣'};
+const nodes=[];let selected=null;
+
+function build(items,parent,level,path){
+  const recs=[];
+  items.forEach(item=>{
+    const node=document.createElement('div');node.className='node';
+    const row=document.createElement('button');row.type='button';row.className='row';
+    row.setAttribute('role','treeitem');row.setAttribute('aria-level',String(level));
+    row.tabIndex=-1;
+    const full=path+'/'+item.name;
+    const isFolder=!!item.children;
+    if(isFolder){row.setAttribute('aria-expanded','false');}
+    const caret=document.createElement('span');caret.className='caret';caret.textContent=isFolder?'▸':'';
+    const icon=document.createElement('span');icon.className='icon'+(isFolder?' folder':'');icon.textContent=isFolder?'▤':ICON[item.type]||'·';
+    const name=document.createElement('span');name.className='name';name.textContent=item.name;
+    row.append(caret,icon,name);
+    if(!isFolder){const b=document.createElement('span');b.className='badge';b.textContent=BADGE[item.type]||'FILE';row.append(b);}
+    node.append(row);
+    const rec={el:row,node,item,parent,full,isFolder,children:[],open:false};
+    nodes.push(rec);recs.push(rec);
+    if(isFolder){
+      const wrap=document.createElement('div');wrap.className='children';
+      const inner=document.createElement('div');inner.className='inner';
+      wrap.append(inner);node.append(wrap);
+      rec.children=build(item.children,rec,level+1,full);
+      rec.children.forEach(c=>inner.append(c.node));
+    }
+    if(!parent)treeEl.append(node);
+  });
+  return recs;
+}
+build(DATA,null,1,'ui-vault');
+
+function visibleNodes(){
+  return nodes.filter(n=>{let p=n.parent;while(p){if(!p.open)return false;p=p.parent;}return true;});
+}
+function moveHl(){
+  if(!selected){hl.style.opacity='0';return;}
+  const row=selected.el;
+  const top=row.getBoundingClientRect().top-treeEl.getBoundingClientRect().top-treeEl.clientTop;
+  hl.style.opacity='1';
+  hl.style.transform=`translateY(${top}px)`;
+  hl.style.height=row.offsetHeight+'px';
+}
+function renderCrumbs(){
+  const parts=selected?selected.full.split('/'):[ 'ui-vault' ];
+  crumbsEl.innerHTML='';
+  parts.forEach((p,i)=>{
+    if(i>0){const s=document.createElement('span');s.className='sep';s.textContent='›';crumbsEl.append(s);}
+    const el=document.createElement(i===parts.length-1?'b':'span');el.textContent=p;crumbsEl.append(el);
+  });
+}
+function select(rec,focus){
+  if(selected)selected.el.tabIndex=-1;
+  selected=rec;rec.el.tabIndex=0;
+  if(focus)rec.el.focus();
+  moveHl();renderCrumbs();
+}
+function openFolder(rec,open){
+  rec.open=open;rec.node.classList.toggle('open',open);
+  rec.el.setAttribute('aria-expanded',String(open));
+  requestAnimationFrame(moveHl);
+}
+function showFile(rec){
+  readout.innerHTML='';
+  const p=document.createElement('p');p.className='path';p.textContent=rec.full;
+  const s=document.createElement('p');s.className='sum';s.textContent=rec.item.summary||'（无摘要）';
+  readout.append(p,s);
+}
+function showFolder(rec){
+  const n=rec.children.length;
+  readout.innerHTML='';
+  const p=document.createElement('p');p.className='path';p.textContent=rec.full+' /';
+  const s=document.createElement('p');s.className='sum';s.textContent=`文件夹，内含 ${n} 项。${rec.open?'已展开。':'已折叠，按 → 展开。'}`;
+  readout.append(p,s);
+}
+function activate(rec){
+  select(rec,true);
+  if(rec.isFolder){openFolder(rec,!rec.open);showFolder(rec);}
+  else showFile(rec);
+}
+nodes.forEach(rec=>{
+  rec.el.addEventListener('click',()=>activate(rec));
+  rec.el.addEventListener('focus',()=>{if(selected!==rec)select(rec,false);});
+});
+treeEl.addEventListener('keydown',e=>{
+  if(!selected)return;
+  const vis=visibleNodes(),i=vis.indexOf(selected);
+  const step=d=>{const n=vis[Math.max(0,Math.min(vis.length-1,i+d))];select(n,true);};
+  switch(e.key){
+    case 'ArrowDown':e.preventDefault();step(1);break;
+    case 'ArrowUp':e.preventDefault();step(-1);break;
+    case 'ArrowRight':
+      e.preventDefault();
+      if(selected.isFolder&&!selected.open){openFolder(selected,true);showFolder(selected);}
+      else if(selected.isFolder&&selected.children.length){select(selected.children[0],true);}
+      break;
+    case 'ArrowLeft':
+      e.preventDefault();
+      if(selected.isFolder&&selected.open){openFolder(selected,false);showFolder(selected);}
+      else if(selected.parent){select(selected.parent,true);}
+      break;
+    case 'Enter':e.preventDefault();activate(selected);break;
+    case 'Home':e.preventDefault();select(vis[0],true);break;
+    case 'End':e.preventDefault();select(vis[vis.length-1],true);break;
+  }
+});
+window.addEventListener('resize',moveHl);
+select(nodes[0],false);
+renderCrumbs();
+</script></body></html>

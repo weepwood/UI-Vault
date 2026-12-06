@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { render, fire } from './helpers/react-harness.mjs';
 import { Icon } from '../src/components/Icon.jsx';
+import { PreviewFrame } from '../src/components/PreviewFrame.jsx';
 import { WorkbenchSelect } from '../src/components/WorkbenchSelect.jsx';
 import { ProjectList, ProjectRow } from '../src/components/ProjectList.jsx';
 import { SearchField } from '../src/components/SearchField.jsx';
@@ -315,4 +316,25 @@ test('WorkbenchSelect 无有效值不冒充首项，空选项关闭菜单且真�
   fire($(container,'[role=option][data-value=b]'),'click');
   assert.deepEqual(changes,['b']);
   unmount();
+});
+
+test('PreviewFrame 外部参考首屏切换本地 Demo 不继承外站 URL，且信任边界更换 iframe',()=>{
+  const external={...asset,id:'external-fixture',source:'external',siteUrl:'about:blank'};
+  const local={...asset,id:'local-fixture',preview:'demos/local-fixture/index.html'};
+  const {container,rerender,unmount}=render(<PreviewFrame asset={external} mode="fluid"/>);
+  try {
+    const externalFrame=$(container,'iframe[data-preview-frame="external"]');
+    assert.ok(externalFrame);
+    rerender(<PreviewFrame asset={local} mode="fluid"/>);
+    const localFrame=$(container,'iframe[data-preview-frame="local"]');
+    assert.ok(localFrame);
+    assert.notEqual(localFrame,externalFrame,'外部与本地预览不能复用同一浏览上下文');
+    assert.ok(localFrame.getAttribute('src').endsWith('/demos/local-fixture/index.html'));
+    assert.equal(localFrame.getAttribute('src'),localFrame.getAttribute('data-preview-url'));
+    assert.equal(localFrame.getAttribute('sandbox'),'allow-scripts');
+    rerender(<PreviewFrame asset={{...local,id:'local-2',preview:'demos/local-2/index.html'}} mode="fluid"/>);
+    assert.equal($(container,'iframe[data-preview-frame="local"]'),localFrame,'本地资产切换保持节点稳定');
+    rerender(<PreviewFrame asset={external} mode="fluid"/>);
+    assert.notEqual($(container,'iframe[data-preview-frame="external"]'),localFrame);
+  } finally { unmount(); }
 });

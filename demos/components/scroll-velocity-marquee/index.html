@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>滚动速度跑马灯 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(760px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0 64px}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+h2{font-size:19px;margin:0 0 8px;letter-spacing:-.02em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.controls label{font-size:13px;font-weight:650;display:flex;gap:8px;align-items:center}
+input[type="range"]{accent-color:var(--accent);width:120px}
+.readout{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-top:14px}
+.readout output{font:600 13px/1.5 ui-monospace,monospace}
+.band{margin:26px calc(50% - 50vw + 16px);border-block:1px solid var(--rule);background:var(--surface);overflow:hidden;padding:10px 0}
+.band .lane{overflow:hidden;white-space:nowrap}
+.band .lane + .lane{margin-top:6px}
+.track{display:inline-flex;will-change:transform}
+.track span{font:700 clamp(17px,3.4vw,23px)/1.3 ui-monospace,"PingFang SC",monospace;padding-right:.9em;white-space:nowrap}
+.lane.b .track span{color:var(--muted);font-weight:600}
+article{padding:8px 0}
+article p{line-height:1.85;color:var(--ink)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滚动速度跑马灯</h1><p class="muted">这两行字跑多快、往哪跑、歪多少，全由你滚动页面的速度说了算：滚得越急，它们跑得越快、倾斜越大；向上滚，它们还会倒着跑</p></header>
+<section class="panel">
+  <div class="controls">
+    <label>基准速度 <input type="range" id="base" min="0" max="60" step="2" value="24" aria-label="基准速度（像素每秒）"> <output id="baseOut" for="base">24px/s</output></label>
+    <label>速度增益 <input type="range" id="gain" min="0" max="3" step="0.2" value="1.4" aria-label="滚动速度增益倍数"> <output id="gainOut" for="gain">×1.4</output></label>
+    <button type="button" class="primary" id="nudge">向下滚动一屏</button>
+  </div>
+  <div class="readout">
+    <output id="readout">滚动速度 0px/s · 合成速度 +24px/s · 倾斜 0.0°</output>
+  </div>
+</section>
+
+<div class="band" aria-hidden="true">
+  <div class="lane a"><div class="track" id="trackA"></div></div>
+  <div class="lane b"><div class="track" id="trackB"></div></div>
+</div>
+
+<article>
+  <h2>先往下滚一滚</h2>
+  <p>普通的跑马灯按固定速度自己跑，和页面没有关系。这一款把滚动本身当作输入：每一帧都量一次页面滚过的距离，换算成滚动速度，再叠加到跑马灯的基准速度上。轻滚时它只是比基准快一点；猛地一甩，它会瞬间加速到几倍，并随着惯性慢慢衰减回基准——像被你的手推了一把。</p>
+  <p>倾斜也是同一个信号的映射：速度越大，整行字沿滚动方向倾斜得越明显，停下后自己回正。倾斜角做了 ±14° 钳制，避免快滚时字歪到读不清。</p>
+  <p>为什么不用原始的 scroll 事件数值？因为滚动事件的派发节奏和渲染帧并不对齐：滚轮一格可能攒出一个大跳变，触控板则是一串越来越密的小步。用帧间差分加指数平滑量到的速度曲线连续得多，加速和衰减都跟手——这也是读出区里那个数字看起来「有惯性」的原因。把增益滑杆拉到 ×3 再猛滚一次，能看到合成速度冲到每秒上千像素，随后用大约一秒的时间常数尾巴衰减回基准；把增益拉到 0，则无论怎么滚都只有基准速度，适合对比手感差异。</p>
+</article>
+
+<div class="band" aria-hidden="true">
+  <div class="lane a"><div class="track" id="trackA2"></div></div>
+  <div class="lane b"><div class="track" id="trackB2"></div></div>
+</div>
+
+<article>
+  <h2>再往回滚，看它倒着跑</h2>
+  <p>合成速度是带符号的：向下滚为正、向上滚为负。当向上滚的速度超过基准速度时，合成速度变负，两行字会真的反向流动——下行道与上行道始终保持相反方向，像双向车道。第二行（灰色）永远与第一行反向，用来衬托方向感。</p>
+  <p>实现上是单条 requestAnimationFrame 循环：滚动速度用约 260ms 的时间常数做指数平滑（原始 scroll 事件一帧一跳，直接用会抖），位移对一组内容的宽度取模实现无缝循环。页面隐藏时浏览器自动暂停 rAF，不需要额外的定时器管理。</p>
+  <p>如果你开启了系统的「减少动态效果」，两行字会完全静止，只保留可读的静态排版——速度驱动的位移与倾斜都属于可关断的装饰性动效。</p>
+  <p>这类「输入驱动」的动效有个共同的验收要点：静止时不能自己乱动，快动时不能丢帧，回正时不能过冲。采样时可以盯住读出区三项数字——滚动速度应在停滚后约一秒内衰减到个位数，合成速度回到基准 ±2px/s 以内，倾斜回到 0.0°；三项都回得干净，才算衰减模型没有残留状态。本页两组横幅共用同一条驱动循环，第二组是第一组的同信号复现，用来在长页面里随时复验。</p>
+</article>
+<p class="sr-only">本页包含两组由滚动速度驱动的跑马灯横幅，文字为「滚动越快，跑得越快」与「方向也会跟着变」，属于装饰性动效。</p>
+</main>
+<script>
+const PHRASE_A='滚动越快 · 跑得越快 · ',PHRASE_B='方向也会跟着变 · ';
+function fillTrack(el,phrase){
+  const set=document.createElement('span');set.textContent=phrase.repeat(4);
+  el.append(set,set.cloneNode(true));
+  return set;
+}
+const tracks=[
+  {el:document.getElementById('trackA'),set:null,off:0,sign:1},
+  {el:document.getElementById('trackB'),set:null,off:0,sign:-1},
+  {el:document.getElementById('trackA2'),set:null,off:0,sign:1},
+  {el:document.getElementById('trackB2'),set:null,off:0,sign:-1},
+];
+tracks[0].set=fillTrack(tracks[0].el,PHRASE_A);tracks[1].set=fillTrack(tracks[1].el,PHRASE_B);
+tracks[2].set=fillTrack(tracks[2].el,PHRASE_A);tracks[3].set=fillTrack(tracks[3].el,PHRASE_B);
+const readout=document.getElementById('readout'),baseIn=document.getElementById('base'),gainIn=document.getElementById('gain'),
+  baseOut=document.getElementById('baseOut'),gainOut=document.getElementById('gainOut');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let base=24,gain=1.4,smoothV=0,skew=0,lastY=scrollY,last=performance.now();
+function frame(now){
+  const dt=Math.min(64,now-last);last=now;
+  const y=scrollY,instV=dt>0?(y-lastY)/dt*1000:0;lastY=y;
+  /* 滚动速度指数平滑（τ≈260ms）：原始帧间差分太抖，平滑后衰减也自然 */
+  smoothV+=(instV-smoothV)*(1-Math.exp(-dt/260));
+  if(Math.abs(smoothV)<0.5&&instV===0)smoothV=0;
+  const v=reduce.matches?0:base+smoothV*gain;
+  const skewT=reduce.matches?0:Math.max(-14,Math.min(14,v*0.045));
+  skew+=(skewT-skew)*(1-Math.exp(-dt/180));
+  for(const t of tracks){
+    const w=t.set.offsetWidth||1;
+    t.off=(t.off+v*t.sign*dt/1000)%w;if(t.off<0)t.off+=w;
+    t.el.style.transform=`translateX(${-t.off.toFixed(1)}px) skewX(${t.sign>0?skew.toFixed(2):(-skew).toFixed(2)}deg)`;
+  }
+  readout.textContent=reduce.matches?'减少动效模式：跑马灯静止':`滚动速度 ${Math.round(smoothV)}px/s · 合成速度 ${v>=0?'+':''}${Math.round(v)}px/s · 倾斜 ${skew.toFixed(1)}°`;
+  requestAnimationFrame(frame);
+}
+baseIn.addEventListener('input',()=>{base=+baseIn.value;baseOut.textContent=`${base}px/s`;});
+gainIn.addEventListener('input',()=>{gain=+gainIn.value;gainOut.textContent=`×${gain.toFixed(1)}`;});
+document.getElementById('nudge').addEventListener('click',()=>{
+  scrollBy({top:innerHeight*0.9,behavior:reduce.matches?'auto':'smooth'});
+});
+addEventListener('resize',()=>{/* offsetWidth 每帧读取，无需缓存 */});
+requestAnimationFrame(frame);
+</script>
+</body></html>

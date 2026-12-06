@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下拉菜单 · 滑动高亮与子菜单</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
+main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
+.stage{margin-top:22px;padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-height:300px}
+.menuwrap{position:relative;width:max-content;max-width:100%;margin:6px auto 0}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-weight:600}
+.trigger:hover{background:var(--soft)}
+.trigger svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.menu{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:248px;max-width:calc(100vw - 32px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.menu.drop-up{top:auto;bottom:calc(100% + 6px)}
+.menu:not([hidden]){animation:menu-in .16s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
+.menu.drop-up:not([hidden]){transform-origin:bottom left}
+@keyframes menu-in{from{opacity:0;transform:scale(.96) translateY(-3px)}to{opacity:1;transform:none}}
+[hidden]{display:none!important}
+.hl{position:absolute;z-index:0;border-radius:8px;background:var(--soft);opacity:0;pointer-events:none;transition:top .18s cubic-bezier(.2,.8,.2,1),height .18s cubic-bezier(.2,.8,.2,1),opacity .12s}
+.mi{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:6px 9px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px}
+.mi svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mi .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .sc{font-size:11px;color:var(--muted);letter-spacing:.02em}
+.mi .tick{width:16px;flex:none;text-align:center;font-size:13px;color:var(--accent);visibility:hidden}
+.mi[aria-checked="true"] .tick{visibility:visible}
+.mi.danger{color:var(--danger)}
+.mi:disabled{opacity:.45;cursor:default}
+.mi .chev{margin-left:auto;width:14px;height:14px}
+.mlabel{padding:7px 9px 3px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.msep{height:1px;margin:5px 4px;background:var(--line)}
+.subwrap{position:relative}
+.submenu{position:absolute;z-index:7;left:calc(100% + 4px);top:-6px;width:196px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.submenu.flip{left:auto;right:calc(100% + 4px)}
+.submenu:not([hidden]){animation:sub-in .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
+.submenu.flip:not([hidden]){transform-origin:top right}
+@keyframes sub-in{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:none}}
+.hint{margin:18px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.result{margin:14px 2px 0;font-size:12.5px;color:var(--muted);min-height:1.5em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.menu:not([hidden]),.submenu:not([hidden]){animation:none}.hl{transition:none}.trigger svg{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>下拉菜单</h1>
+<p class="lede">从触发按钮展开的动作菜单：高亮块在行间滑动，子菜单带对角线宽限，复选与单选项选中后不关菜单。</p>
+<section class="stage" aria-label="下拉菜单演示">
+<div class="menuwrap">
+<button class="trigger" id="trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">我的账户 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div class="menu" id="menu" role="menu" aria-labelledby="trigger" hidden>
+<div class="hl" id="hl" aria-hidden="true"></div>
+<div class="mlabel" role="presentation">账户</div>
+<button class="mi" type="button" role="menuitem" data-act="个人资料"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg><span class="lbl">个人资料</span><span class="sc">⇧⌘P</span></button>
+<button class="mi" type="button" role="menuitem" data-act="账单"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span class="lbl">账单</span><span class="sc">⌘B</span></button>
+<button class="mi" type="button" role="menuitem" data-act="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="lbl">设置</span><span class="sc">⌘,</span></button>
+<div class="subwrap">
+<button class="mi" id="subtrigger" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="submenu" data-sub="1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="17" cy="6" r="2.4"/><circle cx="17" cy="18" r="2.4"/><path d="m8.2 10.8 6.6-3.6M8.2 13.2l6.6 3.6"/></svg><span class="lbl">分享到</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<div class="submenu" id="submenu" role="menu" aria-labelledby="subtrigger" hidden>
+<button class="mi" type="button" role="menuitem" data-act="邮件分享"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span class="lbl">邮件</span></button>
+<button class="mi" type="button" role="menuitem" data-act="消息分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/></svg><span class="lbl">消息</span></button>
+<button class="mi" type="button" role="menuitem" data-act="复制链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.6-5.6l-1.7 1.7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.6 5.6l1.7-1.7"/></svg><span class="lbl">复制链接</span></button>
+</div>
+</div>
+<div class="msep" role="separator"></div>
+<div class="mlabel" role="presentation">视图</div>
+<button class="mi" type="button" role="menuitemcheckbox" aria-checked="true" data-check="显示状态栏"><span class="tick" aria-hidden="true">✓</span><span class="lbl">显示状态栏</span></button>
+<button class="mi" type="button" role="menuitemcheckbox" aria-checked="false" data-check="紧凑行高"><span class="tick" aria-hidden="true">✓</span><span class="lbl">紧凑行高</span></button>
+<div class="msep" role="separator"></div>
+<div class="mlabel" role="presentation">面板位置</div>
+<button class="mi" type="button" role="menuitemradio" aria-checked="true" data-radio="面板位置" data-val="底部"><span class="tick" aria-hidden="true">✓</span><span class="lbl">底部</span></button>
+<button class="mi" type="button" role="menuitemradio" aria-checked="false" data-radio="面板位置" data-val="右侧"><span class="tick" aria-hidden="true">✓</span><span class="lbl">右侧</span></button>
+<button class="mi" type="button" role="menuitemradio" aria-checked="false" data-radio="面板位置" data-val="隐藏" disabled><span class="tick" aria-hidden="true">✓</span><span class="lbl">隐藏</span></button>
+<div class="msep" role="separator"></div>
+<button class="mi danger" type="button" role="menuitem" data-act="退出登录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h11"/></svg><span class="lbl">退出登录</span><span class="sc">⇧⌘Q</span></button>
+</div>
+</div>
+<p class="hint">悬停或方向键移动时高亮滑动跟随；「分享到」有子菜单，斜向移向子菜单不会误关；Esc 逐层关闭。</p>
+</section>
+<p class="result" id="result" role="status">菜单未打开。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const trigger=$('trigger'),menu=$('menu'),hl=$('hl'),submenu=$('submenu'),subtrigger=$('subtrigger'),result=$('result');
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+let isOpen=false,active=null,subIsOpen=false;
+let graceTimer=null,subTimer=null,pendingRow=null;
+let lastPX=null,lastPY=null,lastDX=0;
+let typeBuf='',typeTimer=null;
+
+const mainItems=()=>[...menu.querySelectorAll(':scope > .mi, :scope > .subwrap > .mi')].filter(el=>!el.disabled);
+const subItems=()=>[...submenu.querySelectorAll('.mi')].filter(el=>!el.disabled);
+const inSub=el=>!!el.closest('.submenu');
+
+function moveHL(item){
+  if(!item){hl.style.opacity='0';return;}
+  const host=item.closest('.submenu')||menu;
+  const hr=host.getBoundingClientRect(),r=item.getBoundingClientRect();
+  if(host===menu){
+    hl.style.left=(r.left-hr.left)+'px';hl.style.width=r.width+'px';
+    hl.style.top=(r.top-hr.top)+'px';hl.style.height=r.height+'px';
+  }else{
+    // 子菜单高亮复用同一块：换算到菜单坐标系
+    const mr=menu.getBoundingClientRect();
+    hl.style.left=(r.left-mr.left)+'px';hl.style.width=r.width+'px';
+    hl.style.top=(r.top-mr.top)+'px';hl.style.height=r.height+'px';
+  }
+  hl.style.opacity='1';
+}
+function setActive(item,{focus=false}={}){
+  active=item;moveHL(item);
+  if(focus&&item)item.focus({preventScroll:true});
+}
+function clearGrace(){if(graceTimer){clearTimeout(graceTimer);graceTimer=null;}pendingRow=null;}
+function openSub(){
+  if(subIsOpen)return;subIsOpen=true;
+  submenu.hidden=false;subtrigger.setAttribute('aria-expanded','true');
+  const wr=subtrigger.closest('.subwrap').getBoundingClientRect();
+  submenu.classList.toggle('flip',wr.right+200>innerWidth-12);
+  // 窄屏钳制：翻左可能把子菜单推出左缘（375px 实测 L=-64），用独立 translate 属性平移回视口
+  // （translate 与入场动画的 transform 互不覆盖；margin 在 right 定位下方向相反，不可用；
+  //   几何同样用 offset 布局值，不用被入场动画变换污染的 getBoundingClientRect）
+  submenu.style.translate='0px 0px';
+  const sw2=submenu.offsetParent.getBoundingClientRect();
+  const sLeft=sw2.left+submenu.offsetLeft,sRight=sLeft+submenu.offsetWidth;
+  let shift=0;
+  if(sLeft<8)shift=8-sLeft;
+  else if(sRight>innerWidth-8)shift=(innerWidth-8)-sRight;
+  if(shift)submenu.style.translate=shift+'px 0px';
+}
+function closeSub(){
+  if(!subIsOpen)return;subIsOpen=false;clearGrace();
+  if(subTimer){clearTimeout(subTimer);subTimer=null;}
+  submenu.hidden=true;subtrigger.setAttribute('aria-expanded','false');
+  submenu.style.translate='0px 0px';
+  if(active&&inSub(active))setActive(subtrigger);
+}
+function openMenu(last=false){
+  if(isOpen)return;isOpen=true;
+  menu.hidden=false;trigger.setAttribute('aria-expanded','true');
+  const tr=trigger.getBoundingClientRect();
+  menu.classList.toggle('drop-up',innerHeight-tr.bottom<menu.offsetHeight+14&&tr.top>menu.offsetHeight+14);
+  // 窄屏钳制：菜单 248px 在 375px 下右缘实测 377 出屏 2px，平移回视口。
+  // 必须用 offset 布局几何：getBoundingClientRect 在打开瞬间读到的是入场动画 scale(.96) 的变换后包围盒（右缘恰 367、刚好不触发钳制），动画结束才暴露出屏。
+  menu.style.translate='0px 0px';
+  const mw=menu.offsetParent.getBoundingClientRect();
+  const mLeft=mw.left+menu.offsetLeft,mRight=mLeft+menu.offsetWidth;
+  let mshift=0;
+  if(mLeft<8)mshift=8-mLeft;
+  else if(mRight>innerWidth-8)mshift=(innerWidth-8)-mRight;
+  if(mshift)menu.style.translate=mshift+'px 0px';
+  const list=mainItems();
+  setActive(last?list[list.length-1]:list[0],{focus:true});
+  result.textContent='菜单已打开。';
+}
+function closeMenu(restore=true){
+  if(!isOpen)return;isOpen=false;closeSub();
+  menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+  menu.style.translate='0px 0px';
+  active=null;hl.style.opacity='0';
+  if(restore)trigger.focus({preventScroll:true});
+}
+function announce(t){result.textContent=t;}
+function activate(item){
+  if(!item||item.disabled)return;
+  if(item.dataset.sub){subIsOpen?closeSub():(openSub(),setActive(subItems()[0],{focus:true}));return;}
+  if(item.dataset.check!==undefined){
+    const now=item.getAttribute('aria-checked')!=='true';
+    item.setAttribute('aria-checked',String(now));
+    announce('「'+item.dataset.check+'」已'+(now?'开启':'关闭')+'，菜单保持打开。');return;
+  }
+  if(item.dataset.radio!==undefined){
+    menu.querySelectorAll('[data-radio="'+item.dataset.radio+'"]').forEach(el=>el.setAttribute('aria-checked',String(el===item)));
+    announce('「'+item.dataset.radio+'」已设为「'+item.dataset.val+'」，菜单保持打开。');return;
+  }
+  announce('已选择：'+(item.dataset.act||item.textContent.trim())+'。');
+  closeMenu(true);
+}
+
+/* 指针：滑动高亮 + 子菜单对角线宽限 */
+menu.addEventListener('pointermove',e=>{
+  if(lastPX!==null)lastDX=e.clientX-lastPX;
+  lastPX=e.clientX;lastPY=e.clientY;
+});
+function headingToSub(){
+  if(!subIsOpen)return false;
+  const r=submenu.getBoundingClientRect();
+  return lastDX>1&&lastPX!==null&&lastPX<r.left+6&&lastPY>r.top-14&&lastPY<r.bottom+14;
+}
+menu.addEventListener('pointerover',e=>{
+  const row=e.target.closest('.mi');if(!row||row.disabled)return;
+  if(inSub(row)){clearGrace();setActive(row);return;}
+  if(row===subtrigger){
+    clearGrace();setActive(row);
+    if(!subIsOpen){clearTimeout(subTimer);subTimer=setTimeout(openSub,110);}
+    return;
+  }
+  if(subIsOpen&&headingToSub()){
+    // 斜向移向子菜单：延迟切换，指针进入子菜单或停下后再结算
+    pendingRow=row;clearGrace();
+    graceTimer=setTimeout(()=>{if(pendingRow){closeSub();setActive(pendingRow);}pendingRow=null;},340);
+    return;
+  }
+  clearGrace();
+  if(subIsOpen)closeSub();
+  setActive(row);
+});
+submenu.addEventListener('pointerenter',()=>{clearGrace();});
+menu.addEventListener('pointerleave',()=>{hl.style.opacity='0';});
+menu.addEventListener('click',e=>{
+  const row=e.target.closest('.mi');if(row)activate(row);
+});
+
+/* 键盘 */
+trigger.addEventListener('click',()=>isOpen?closeMenu(true):openMenu(false));
+trigger.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();openMenu(false);}
+  else if(e.key==='ArrowUp'){e.preventDefault();openMenu(true);}
+});
+menu.addEventListener('keydown',e=>{
+  const cur=document.activeElement.closest?document.activeElement.closest('.mi'):null;
+  const level=(cur&&inSub(cur))?subItems():mainItems();
+  const idx=cur?level.indexOf(cur):-1;
+  const go=i=>{const n=level.length;setActive(level[(i%n+n)%n],{focus:true});};
+  switch(e.key){
+    case 'ArrowDown':e.preventDefault();go(idx+1);break;
+    case 'ArrowUp':e.preventDefault();go(idx-1);break;
+    case 'Home':e.preventDefault();go(0);break;
+    case 'End':e.preventDefault();go(level.length-1);break;
+    case 'ArrowRight':
+      if(cur===subtrigger){e.preventDefault();openSub();setActive(subItems()[0],{focus:true});}
+      break;
+    case 'ArrowLeft':
+      if(cur&&inSub(cur)){e.preventDefault();closeSub();setActive(subtrigger,{focus:true});}
+      break;
+    case 'Escape':
+      e.preventDefault();
+      if(subIsOpen&&(cur&&inSub(cur))){closeSub();setActive(subtrigger,{focus:true});}
+      else{announce('菜单已关闭。');closeMenu(true);}
+      break;
+    case 'Tab':closeMenu(false);break;
+    case 'Enter':case ' ':
+      if(cur){e.preventDefault();activate(cur);}
+      break;
+    default:
+      if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        typeBuf+=e.key.toLowerCase();
+        clearTimeout(typeTimer);typeTimer=setTimeout(()=>typeBuf='',600);
+        const start=idx+1;
+        for(let k=0;k<level.length;k++){
+          const it=level[(start+k)%level.length];
+          if(it.textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
+        }
+      }
+  }
+});
+document.addEventListener('pointerdown',e=>{
+  if(isOpen&&!menu.contains(e.target)&&!trigger.contains(e.target))closeMenu(false);
+});
+document.addEventListener('scroll',()=>{if(isOpen)closeMenu(false);},{capture:true,passive:true});
+addEventListener('resize',()=>closeMenu(false));
+</script>
+</body>
+</html>

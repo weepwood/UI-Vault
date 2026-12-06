@@ -549,7 +549,11 @@ document.addEventListener('keydown', e => {
 addEventListener('resize', () => paint(false, true));
 
 render('');
-try { input.focus({ preventScroll: true }); } catch (_) {}
+// 仅在顶层打开或已有用户交互时自动聚焦：嵌入预览 iframe 且无用户激活时调用 focus()
+// 会被浏览器权限策略拦截并在控制台报 focus-without-user-activation 违规。
+if (window === window.top || (navigator.userActivation && navigator.userActivation.hasBeenActive)) {
+  try { input.focus({ preventScroll: true }); } catch (_) {}
+}
 } catch (err) { console.warn("[palette]", err); }
 })();
 </script>

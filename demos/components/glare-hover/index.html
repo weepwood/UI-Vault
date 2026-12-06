@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>眩光悬停卡片 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.glare-card{position:relative;display:block;width:100%;text-align:left;overflow:hidden;border:1px solid var(--rule);border-radius:16px;padding:26px;background:linear-gradient(150deg,var(--soft),var(--surface) 55%);--angle:115deg}
+.glare-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(var(--angle),transparent 42%,light-dark(rgb(255 255 255/.55),rgb(255 255 255/.16)) 50%,transparent 58%);opacity:0;transition:opacity .3s;pointer-events:none}
+.glare-card:hover::after,.glare-card:focus-visible::after{opacity:1}
+.glare-card.sweep::after{opacity:1;animation:sweep .8s ease}
+@keyframes sweep{from{transform:translateX(-45%) rotate(0.001deg)}to{transform:translateX(45%) rotate(0.001deg)}}
+.glare-card h2{margin:0 0 6px;font-size:20px}
+.glare-card p{margin:0;color:var(--muted);font-size:14px;max-width:46ch}
+.glare-card .price{margin-top:14px;font-size:26px;font-weight:750}
+.glare-card .price small{font-size:13px;color:var(--muted);font-weight:500}
+.row{margin-top:14px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>眩光悬停卡片</h1><p class="muted">一道斜光随指针角度扫过卡面——只有眩光、没有倾斜，卡片本身保持端正</p></header>
+<section class="panel">
+  <button type="button" class="glare-card" id="card">
+    <h2>团队版 · 演示套餐</h2>
+    <p>把指针在卡面上移动，眩光的角度会实时朝向指针；点按（或触屏点按）会触发一次完整扫过。键盘聚焦时眩光以默认角度亮起。</p>
+    <p class="price">¥49<small> / 人 / 月（演示价格）</small></p>
+  </button>
+  <p class="muted row" role="status" id="status">与 3D 倾斜卡片的区别：本组件不做透视倾斜，只有一层跟随角度的斜向高光。</p>
+</section>
+</main>
+<script>
+const card=document.getElementById('card'),status=document.getElementById('status');
+card.addEventListener('pointermove',e=>{
+  const r=card.getBoundingClientRect();
+  const x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
+  const deg=Math.atan2(y,x)*180/Math.PI+90;
+  card.style.setProperty('--angle',deg.toFixed(1)+'deg');
+});
+card.addEventListener('click',()=>{
+  card.classList.remove('sweep');void card.offsetWidth;card.classList.add('sweep');
+  status.textContent='已触发一次扫过（演示，不会真的订阅）。';
+});
+card.addEventListener('animationend',()=>card.classList.remove('sweep'));
+</script></body></html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>滚动逐词揭示 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hint{display:flex;align-items:center;gap:8px;margin-top:18px;color:var(--muted);font-size:13px}
+.hint .arr{display:inline-block;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(4px)}}
+.track{position:relative;height:260vh;margin-top:8px}
+.sticky{position:sticky;top:0;min-height:100vh;display:grid;place-items:center;padding:24px 0}
+.para{font-size:clamp(24px,4.6vw,36px);font-weight:750;line-height:1.65;letter-spacing:.01em;max-width:600px;margin:0}
+.para .w{opacity:.13}
+.meter{margin-top:28px;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.meter .bar{width:150px;height:6px;border-radius:99px;background:var(--soft);overflow:hidden}
+.meter .bar i{display:block;height:100%;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center}
+.meter output{font:600 13px/1 ui-monospace,monospace;color:var(--ink);min-width:3.2em}
+.after{padding:8px 0 30vh}
+.track.static{height:auto}
+.track.static .sticky{position:static;min-height:0;padding:36px 0}
+.track.static .para .w{opacity:1}
+@media (prefers-reduced-motion: reduce){.hint .arr{animation:none}.para .w{opacity:1}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滚动逐词揭示</h1><p class="muted">一段话钉在视口中央，滚动进度逐词点亮文本：滚多少，亮多少，回滚则熄灭</p></header>
+<p class="hint"><span class="arr" aria-hidden="true">↓</span> 向下滚动进入揭示区，读完后可继续滚到页尾</p>
+<div class="track" id="track">
+  <div class="sticky">
+    <div>
+      <p class="para" id="para" aria-hidden="true"></p>
+      <p class="sr" id="plain">好的界面不会催促读者。它把重要的句子放在长路上，让每一次滚动都点亮下一段话——注意力走多远，文字就醒来多少。</p>
+      <div class="meter"><span>揭示进度</span><span class="bar"><i id="barFill"></i></span><output id="pct" aria-hidden="true">0%</output></div>
+    </div>
+  </div>
+</div>
+<div class="after">
+  <p class="muted">揭示完成后段落随页面滚走。与一次性入场不同，这里的亮度始终由滚动位置决定：回滚到一半，文本就回到半亮。</p>
+  <button type="button" id="top">回到顶部重读</button>
+</div>
+</main>
+<script>
+const TOKENS=['好的界面','不会催促','读者。','它把重要的句子','放在长路上，','让每一次滚动','都点亮','下一段话——','注意力','走多远，','文字就','醒来多少。'];
+const track=document.getElementById('track'),para=document.getElementById('para'),barFill=document.getElementById('barFill'),pct=document.getElementById('pct');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const spans=TOKENS.map(t=>{const s=document.createElement('span');s.className='w';s.textContent=t;para.append(s);return s;});
+let ticking=false;
+function update(){
+  ticking=false;
+  if(reduced.matches)return;
+  const r=track.getBoundingClientRect();
+  const total=track.offsetHeight-innerHeight;
+  const p=Math.min(1,Math.max(0,-r.top/Math.max(1,total)));
+  const n=spans.length;
+  spans.forEach((s,i)=>{
+    const local=Math.min(1,Math.max(0,p*n-i));
+    s.style.opacity=(0.13+0.87*local).toFixed(3);
+  });
+  barFill.style.transform='scaleX('+p.toFixed(3)+')';
+  pct.textContent=Math.round(p*100)+'%';
+}
+function onScroll(){if(!ticking){ticking=true;requestAnimationFrame(update);}}
+function arm(){
+  if(reduced.matches){track.classList.add('static');spans.forEach(s=>s.style.opacity='');barFill.style.transform='scaleX(1)';pct.textContent='100%';return;}
+  track.classList.remove('static');update();
+}
+addEventListener('scroll',onScroll,{passive:true});
+addEventListener('resize',onScroll);
+reduced.addEventListener?.('change',arm);
+document.getElementById('top').addEventListener('click',()=>scrollTo({top:0,behavior:reduced.matches?'auto':'smooth'}));
+arm();
+</script>
+</body></html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动效分页 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.pager{position:relative;display:flex;gap:2px;align-items:center;background:var(--soft);border:1px solid var(--rule);border-radius:99px;padding:4px;width:fit-content;max-width:100%;flex-wrap:wrap}
+.pill{position:absolute;top:4px;bottom:4px;border-radius:99px;background:var(--accent);transition:transform .38s cubic-bezier(.3,1.3,.4,1),width .38s cubic-bezier(.3,1.3,.4,1);z-index:0}
+.page-btn{position:relative;z-index:1;background:transparent;border:0;min-width:40px;min-height:36px;border-radius:99px;padding:4px 0;font-weight:650}
+.page-btn[aria-current="page"]{color:var(--on)}
+.nav-btn{min-height:36px;border-radius:99px}
+.pager-wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.page-view{margin-top:18px;border:1px solid var(--rule);border-radius:12px;padding:18px;background:var(--surface)}
+.page-view h2{margin:0 0 6px;font-size:19px}
+.page-view.swap{animation:swap .32s ease}
+@keyframes swap{from{opacity:0;transform:translateX(14px)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>动效分页</h1><p class="muted">当前页胶囊滑动，内容滑入替换</p></header>
+<section class="panel">
+  <div class="pager-wrap">
+    <button type="button" class="nav-btn" id="prevBtn">← 上一页</button>
+    <div class="pager" id="pager" role="navigation" aria-label="分页">
+      <span class="pill" id="pill" aria-hidden="true"></span>
+    </div>
+    <button type="button" class="nav-btn" id="nextBtn">下一页 →</button>
+  </div>
+  <div class="page-view" id="pageView">
+    <h2 id="pageTitle">第 1 页 · 概览</h2>
+    <p class="muted" id="pageBody" style="margin:0">这是第 1 页的演示内容。切换页码时，胶囊指示滑到目标页码下方，内容区整体滑入替换。</p>
+  </div>
+  <p class="sr-only" id="live" role="status"></p>
+</section>
+
+</main>
+<script>
+const pager=document.getElementById('pager'),pill=document.getElementById('pill'),view=document.getElementById('pageView'),title=document.getElementById('pageTitle'),body=document.getElementById('pageBody'),live=document.getElementById('live');
+const TOPICS=['概览','数据表','图表','成员','权限','素材','设置','归档'];
+const TOTAL=TOPICS.length;let current=1;const btns=[];
+for(let i=1;i<=TOTAL;i++){
+  const b=document.createElement('button');b.type='button';b.className='page-btn';b.textContent=String(i);
+  b.setAttribute('aria-label',`第 ${i} 页：${TOPICS[i-1]}`);
+  b.addEventListener('click',()=>go(i));
+  pager.appendChild(b);btns.push(b);
+}
+function place(animate=true){
+  const b=btns[current-1];
+  pill.style.width=b.offsetWidth+'px';
+  pill.style.transform=`translateX(${b.offsetLeft-4}px)`;
+}
+function go(n,focus=false){
+  current=Math.max(1,Math.min(TOTAL,n));
+  btns.forEach((b,i)=>{if(i===current-1)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  place();
+  title.textContent=`第 ${current} 页 · ${TOPICS[current-1]}`;
+  body.textContent=`这是第 ${current} 页的演示内容。切换页码时，胶囊指示滑到目标页码下方，内容区整体滑入替换。`;
+  view.classList.remove('swap');void view.offsetWidth;view.classList.add('swap');
+  live.textContent=`已切换到第 ${current} 页：${TOPICS[current-1]}`;
+  if(focus)btns[current-1].focus();
+  document.getElementById('prevBtn').disabled=current===1;
+  document.getElementById('nextBtn').disabled=current===TOTAL;
+}
+document.getElementById('prevBtn').addEventListener('click',()=>go(current-1));
+document.getElementById('nextBtn').addEventListener('click',()=>go(current+1));
+pager.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')go(current+1,true);
+  if(e.key==='ArrowLeft')go(current-1,true);
+});
+addEventListener('resize',()=>place(false));
+go(1);
+
+</script></body></html>

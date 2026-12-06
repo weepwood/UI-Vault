@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>便当网格 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b);--bar:light-dark(#7fb08f,#a6d8bd)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(760px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(104px,auto);gap:12px;margin-top:20px}
+.cell{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:16px;overflow:hidden}
+.cell h2{margin:0 0 4px;font-size:15px}
+.cell p{margin:0;color:var(--muted);font-size:12.5px}
+.big{grid-column:span 2;grid-row:span 2}
+.wide{grid-column:span 2}
+.bars{display:flex;align-items:flex-end;gap:6px;height:96px;margin-top:12px}
+.bars i{flex:1;background:var(--bar);border-radius:4px 4px 0 0;min-height:12%}
+.num{font:800 30px/1.1 ui-monospace,monospace}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:38px;padding:4px 12px;font-size:13px;font-weight:650;margin-top:10px}
+button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.prog{height:8px;border-radius:99px;background:var(--soft);margin-top:12px;overflow:hidden}
+.prog i{display:block;height:100%;width:100%;transform:scaleX(.68);transform-origin:left center;background:var(--accent);border-radius:99px;transition:transform .5s ease}
+@media (max-width:620px){.bento{grid-template-columns:repeat(2,1fr)}.big{grid-column:span 2}.wide{grid-column:span 2}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>便当网格</h1><p class="muted">大小不一的功能格拼成一面信息墙，主次靠面积说话</p></header>
+<section class="bento" aria-label="便当网格布局演示">
+  <article class="cell big"><h2>本周活跃趋势</h2><p>大格留给最重要的图表，占据 2×2 面积。</p><div class="bars" aria-hidden="true"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:88%"></i><i style="height:100%"></i></div></article>
+  <article class="cell"><h2>访客</h2><p class="num" id="visits">1,284</p><p>较上周 +12%</p></article>
+  <article class="cell"><h2>专注模式</h2><p>减少打扰的开关格。</p><button type="button" id="focusBtn" aria-pressed="false">开启专注</button></article>
+  <article class="cell wide"><h2>存储用量</h2><p>已用 68%，宽格放进度与说明。</p><div class="prog"><i id="progBar"></i></div><button type="button" id="cleanBtn">模拟清理 +10%</button></article>
+  <article class="cell"><h2>快捷入口</h2><p>新建、导入、分享三个动作收进一格。</p></article>
+  <article class="cell"><h2>状态</h2><p>全部服务正常 · 更新于刚刚</p></article>
+</section>
+<p class="muted" style="margin-top:14px">窄屏时网格收为两列，大格与宽格保持整行；每格都是独立功能块，可单独替换。</p>
+</main>
+<script>
+const focusBtn=document.getElementById('focusBtn'),progBar=document.getElementById('progBar');
+focusBtn.addEventListener('click',()=>{
+  const on=focusBtn.getAttribute('aria-pressed')!=='true';
+  focusBtn.setAttribute('aria-pressed',String(on));focusBtn.textContent=on?'关闭专注':'开启专注';
+});
+let used=68;
+document.getElementById('cleanBtn').addEventListener('click',e=>{
+  used=Math.max(18,used-10);progBar.style.transform=`scaleX(${used/100})`;
+  e.currentTarget.textContent=used<=18?'已清理完毕':'模拟清理 +10%（当前 '+used+'%）';
+});
+</script>
+</body></html>

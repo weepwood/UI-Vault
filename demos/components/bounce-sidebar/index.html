@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>弹跳侧边栏 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--pill:light-dark(#dcebe2,#33503f)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.frame{display:flex;height:400px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:light-dark(#efede3,#171b19)}
+.bar{flex:0 0 auto;width:196px;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:var(--surface);border-right:1px solid var(--rule);transition:width .5s cubic-bezier(.34,1.45,.5,1)}
+.bar.closed{width:60px}
+.bar .item{display:flex;align-items:center;gap:11px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;padding:9px 10px;border-radius:9px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
+.bar .item .ic{flex:0 0 auto;width:20px;text-align:center;font-size:16px;line-height:1}
+.bar .item .lb{transition:opacity .18s ease}
+.bar.closed .item .lb{opacity:0}
+.bar .item[aria-pressed="true"]{background:var(--pill);color:var(--ink);font-weight:600}
+.bar .item:hover{color:var(--ink)}
+.bar .sp{flex:1}
+.toggle{align-self:flex-start}
+.stage{flex:1;padding:20px;overflow:hidden}
+.stage h2{margin:2px 0 6px;font-size:19px}
+.stage p{color:var(--muted);font-size:13.5px;margin:0;max-width:38ch}
+.readout{margin-top:14px;font-size:14px;min-height:1.6em;text-align:center}
+.bar.opening .item{animation:in .45s cubic-bezier(.3,1.5,.4,1) backwards}
+.bar.opening .item:nth-child(2){animation-delay:.03s}.bar.opening .item:nth-child(3){animation-delay:.06s}
+.bar.opening .item:nth-child(4){animation-delay:.09s}.bar.opening .item:nth-child(5){animation-delay:.12s}
+.bar.opening .item:nth-child(6){animation-delay:.15s}
+@keyframes in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.bar{transition:none}.bar .item .lb{transition:none}.bar.opening .item{animation:none}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>弹跳侧边栏</h1><p class="muted">图标侧边栏弹性展开与收起，菜单项在展开时交错入场</p></header>
+<section class="panel">
+  <div class="frame">
+    <nav class="bar" id="bar" aria-label="示例应用导航">
+      <button type="button" class="item toggle" id="toggle" aria-expanded="true" aria-controls="bar"><span class="ic" aria-hidden="true">☰</span><span class="lb">收起侧栏</span></button>
+    </nav>
+    <div class="stage"><h2 id="stageTitle">工作台</h2><p id="stageDesc">点左侧开关展开或收起侧栏；展开时宽度带过冲弹性，菜单项逐个滑入。点任意菜单项，这里会读出当前页。</p></div>
+  </div>
+  <p class="readout" role="status" id="readout">侧栏已展开 · 当前页：工作台</p>
+</section>
+</main>
+<script>
+const items=[
+  {icon:'▦',name:'工作台',desc:'点左侧开关展开或收起侧栏；展开时宽度带过冲弹性，菜单项逐个滑入。点任意菜单项，这里会读出当前页。'},
+  {icon:'✎',name:'文档',desc:'文档页示例：侧栏收起时只保留图标，悬停或聚焦可读出名称（aria-label）。'},
+  {icon:'▤',name:'表格',desc:'表格页示例：展开状态下图标与文字并排，当前页有共享高亮底色。'},
+  {icon:'◔',name:'报表',desc:'报表页示例：切换页面不改变侧栏的展开状态。'},
+  {icon:'⚙',name:'设置',desc:'设置页示例：窄屏打开时默认收起，避免挤压内容区。'}
+];
+const bar=document.getElementById('bar'),toggle=document.getElementById('toggle'),
+      readout=document.getElementById('readout'),
+      stageTitle=document.getElementById('stageTitle'),stageDesc=document.getElementById('stageDesc');
+let cur=0,open=true;
+const btns=items.map((d,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='item';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',d.name);
+  const ic=document.createElement('span');ic.className='ic';ic.setAttribute('aria-hidden','true');ic.textContent=d.icon;
+  const lb=document.createElement('span');lb.className='lb';lb.textContent=d.name;
+  b.append(ic,lb);
+  b.addEventListener('click',()=>pick(i));
+  bar.appendChild(b);
+  return b;
+});
+const sp=document.createElement('div');sp.className='sp';bar.appendChild(sp);
+bar.appendChild(toggle);
+function say(){readout.textContent=`侧栏已${open?'展开':'收起'} · 当前页：${items[cur].name}`;}
+function pick(i){
+  cur=i;
+  btns.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur?'true':'false'));
+  stageTitle.textContent=items[cur].name;stageDesc.textContent=items[cur].desc;
+  say();
+}
+function setOpen(v){
+  open=v;
+  bar.classList.toggle('closed',!open);
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.querySelector('.lb').textContent=open?'收起侧栏':'展开侧栏';
+  toggle.setAttribute('aria-label',open?'收起侧栏':'展开侧栏');
+  if(open){bar.classList.remove('opening');void bar.offsetWidth;bar.classList.add('opening');}
+  say();
+}
+toggle.addEventListener('click',()=>setOpen(!open));
+if(matchMedia('(max-width: 560px)').matches)setOpen(false);
+pick(0);
+</script></body></html>

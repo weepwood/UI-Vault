@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D 倾斜卡片 · UI Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2eff6,#1e1b24);--surface:light-dark(#fcfbfe,#292533);--ink:light-dark(#262133,#f0edf7);--muted:light-dark(#5c5470,#c2bad4);--rule:light-dark(#d6cfe4,#544c6b);--accent:light-dark(#5b3a8e,#cdb2f5);--on:light-dark(#fff,#221536);--soft:light-dark(#eae4f5,#372f4a)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:40px;padding:5px 14px;font-size:13px;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.stage{display:grid;place-items:center;perspective:950px;padding:14px 0 6px}
+.card{position:relative;width:min(350px,100%);border-radius:18px;padding:22px;color:#fdfaff;background:linear-gradient(135deg,#4b2d82,#7a4fc0 55%,#a678e8);box-shadow:0 24px 44px rgb(43 16 84/.35);transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,1.4,.36,1);overflow:hidden}
+.card.moving{transition:transform .07s linear}
+.card h2{margin:0 0 6px;font-size:21px;letter-spacing:-.02em}
+.card p{margin:0;color:#e6dcfa;font-size:13px;line-height:1.65}
+.card .stats{display:flex;gap:22px;margin-top:20px;transform:translateZ(34px)}
+.card .stats b{display:block;font-size:19px}
+.card .stats span{font-size:12px;color:#d9cbf7}
+.glare{position:absolute;inset:0;background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgb(255 255 255/.28),transparent 65%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover .glare,.card:focus-visible .glare{opacity:1}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>3D 倾斜卡片</h1><p class="muted">指针驱动的透视倾斜与跟随高光，内容层保持独立浮起</p></header>
+<section class="panel">
+  <div class="stage">
+    <article class="card" id="card" tabindex="0" aria-label="倾斜卡片示例，可用方向键调整倾斜，Esc 复位">
+      <div class="glare" aria-hidden="true"></div>
+      <h2>季度设计评审</h2>
+      <p>把指针移到卡片上，从不同方向观察倾斜与高光；聚焦卡片后也可以用方向键调整，Esc 复位。</p>
+      <div class="stats"><div><b>12</b><span>参评方案</span></div><div><b>4.8</b><span>平均评分</span></div><div><b>3</b><span>待决事项</span></div></div>
+    </article>
+  </div>
+  <div class="controls">
+    <button type="button" data-tilt="-8,12">向左倾</button>
+    <button type="button" data-tilt="-8,-12">向右倾</button>
+    <button type="button" id="reset">重置视角</button>
+  </div>
+  <p class="muted" id="status" role="status" style="margin-top:12px">当前倾斜：X 0° / Y 0°。</p>
+</section>
+</main>
+<script>
+const card=document.getElementById('card'),status=document.getElementById('status');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let rx=0,ry=0;
+function apply(announce=true){
+  card.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
+  if(announce)status.textContent=`当前倾斜：X ${rx.toFixed(0)}° / Y ${ry.toFixed(0)}°。`;
+}
+card.addEventListener('pointermove',e=>{
+  if(reduce.matches)return;
+  const r=card.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+  rx=-(py-.5)*14;ry=(px-.5)*16;
+  card.classList.add('moving');
+  card.style.setProperty('--gx',(px*100)+'%');card.style.setProperty('--gy',(py*100)+'%');
+  apply();
+});
+function reset(){rx=0;ry=0;card.classList.remove('moving');apply();}
+card.addEventListener('pointerleave',reset);
+card.addEventListener('keydown',e=>{
+  const step=3;let used=true;
+  if(e.key==='ArrowUp')rx=Math.max(-14,rx-step);
+  else if(e.key==='ArrowDown')rx=Math.min(14,rx+step);
+  else if(e.key==='ArrowLeft')ry=Math.max(-16,ry-step);
+  else if(e.key==='ArrowRight')ry=Math.min(16,ry+step);
+  else if(e.key==='Escape')reset();
+  else used=false;
+  if(used){e.preventDefault();card.classList.remove('moving');apply();}
+});
+document.querySelectorAll('[data-tilt]').forEach(b=>b.addEventListener('click',()=>{
+  [rx,ry]=b.dataset.tilt.split(',').map(Number);card.classList.remove('moving');apply();
+}));
+document.getElementById('reset').addEventListener('click',reset);
+</script></body></html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>流光边框卡片 · UI Vault</title>
+<style>
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--beam:light-dark(#d97706,#f2c96d)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
+button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.beam-card{position:relative;border-radius:16px;padding:26px;background:var(--surface);isolation:isolate}
+.beam-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:conic-gradient(from var(--a),transparent 0 62%,var(--beam) 82%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin var(--dur,7s) linear infinite;z-index:-1}
+.beam-card::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--rule);z-index:-2}
+.beam-card h2{margin:0 0 6px;font-size:20px}
+.beam-card p{margin:0;color:var(--muted);font-size:14px}
+.paused::before{animation-play-state:paused}
+@keyframes spin{to{--a:360deg}}
+@supports not (background:conic-gradient(from var(--a),red,blue)){.beam-card::before{background:conic-gradient(from 20deg,transparent 0 62%,var(--beam) 82%,transparent 100%);animation:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style></head>
+<body><main>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>流光边框卡片</h1><p class="muted">一段光束沿卡片边框持续巡游，突出主推内容而不抢正文</p></header>
+<section class="panel">
+  <div class="controls" role="group" aria-label="流光速度">
+    <button type="button" data-dur="12s">慢速</button>
+    <button type="button" data-dur="7s" aria-pressed="true">常速</button>
+    <button type="button" data-dur="3.5s">快速</button>
+    <button type="button" id="pause" aria-pressed="false">暂停流光</button>
+  </div>
+  <article class="beam-card" id="card">
+    <h2>专业版 · 团队协作</h2>
+    <p>无限项目、版本历史与优先支持。边框流光只用于页面上唯一的主推卡片，多张同时巡游会互相稀释注意力。</p>
+  </article>
+  <p class="muted" style="margin-top:14px">实现要点： conic-gradient 光束经 mask 只保留边框环带，@property 让角度可动画；不支持的浏览器自动退化为静态光斑。</p>
+</section>
+</main>
+<script>
+const card=document.getElementById('card'),pause=document.getElementById('pause');
+document.querySelectorAll('[data-dur]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-dur]').forEach(x=>x.setAttribute('aria-pressed','false'));
+  b.setAttribute('aria-pressed','true');card.style.setProperty('--dur',b.dataset.dur);
+}));
+pause.addEventListener('click',()=>{
+  const off=card.classList.toggle('paused');
+  pause.setAttribute('aria-pressed',String(off));pause.textContent=off?'继续流光':'暂停流光';
+});
+</script>
+</body></html>
