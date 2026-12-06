@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>双栏差异对比实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent 与增删色 --add-bg / --del-bg /
+   行内词级高亮 --add-word / --del-word / 折叠行 --fold-bg 可调；行高 --row-h 固定以保证双栏对齐。
+   布局阈值：900px 以下控制栏移到舞台下方；双栏在窄屏仍并排横滚，避免行号对齐丢失。
+   交互参数：JS 顶部 PARAMS（contextLines 折叠上下文行数、syncScroll 双栏同步滚动、
+   ignoreWhitespace 忽略行首尾空白、wordHighlight 行内词级高亮）。
+   算法：computeLineDiff 自写 LCS 动态规划做行级对齐（等价于 jsdiff diffLines 的粒度选择，
+   生产大文件应换 Myers 算法，取舍见 DESIGN.md）；pairWordDiff 对成对增删行做词级 LCS 高亮；
+   buildRows 把 ops 折叠成带 hunk 编号的行模型，renderSplit / renderUnified 共用同一行模型；
+   goToHunk 做上一处/下一处变更导航，syncPaneScroll 双栏滚动镜像（syncing 标志防回环）。
+   键盘：n / p 或 Alt+↓ / Alt+↑ 跳变更（焦点在控件里时不劫持），折叠行是真按钮可回车展开。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--add-bg:#e6f4ea;--add-ink:#137333;--add-word:#a8dab5;
+--del-bg:#fce8e6;--del-ink:#a50e0e;--del-word:#f2b8b5;--fold-bg:#eef3f7;--radius:16px;--row-h:22px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:74ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.filebar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);
+border-bottom:0;border-radius:12px 12px 0 0;background:var(--panel);padding:8px 12px;font-size:12px}
+.filebar .name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600}
+.stat-add{color:var(--add-ink);font-weight:700}.stat-del{color:var(--del-ink);font-weight:700}
+.filebar .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn:hover{border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.panes{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:0 0 12px 12px;overflow:hidden}
+.panes.unified{grid-template-columns:1fr}
+.pane{overflow:auto;max-height:520px;background:var(--surface)}
+.pane+.pane{border-left:1px solid var(--line)}
+.pane-head{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);
+padding:6px 12px;font-size:12px;color:var(--muted)}
+table.diff{border-collapse:collapse;width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+table.diff td{height:var(--row-h);padding:0 10px;white-space:pre;vertical-align:middle}
+td.no{width:44px;min-width:44px;text-align:right;color:var(--muted);background:var(--panel);
+border-right:1px solid var(--line);user-select:none;padding-right:8px}
+td.sign{width:20px;min-width:20px;text-align:center;user-select:none;color:var(--muted)}
+tr.add td.code{background:var(--add-bg)}tr.add td.sign{color:var(--add-ink);font-weight:700}
+tr.del td.code{background:var(--del-bg)}tr.del td.sign{color:var(--del-ink);font-weight:700}
+tr.blank td.code{background:repeating-linear-gradient(-45deg,#f4f7f9 0 6px,#edf1f4 6px 12px)}
+tr.current td.code{box-shadow:inset 3px 0 0 var(--accent)}
+.word-add{background:var(--add-word);border-radius:3px}
+.word-del{background:var(--del-word);border-radius:3px}
+tr.fold td{background:var(--fold-bg);padding:0}
+.fold-btn{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);
+font:inherit;font-size:12px;padding:5px 12px}
+.fold-btn:hover{color:var(--accent)}
+.readout{color:var(--muted);font-size:12px;line-height:1.8;margin-top:10px}
+.ctrl{display:grid;gap:12px}
+.ctrl label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.ctrl input[type="range"]{width:100%}
+.ctrl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13px}
+.val{color:var(--ink);font-weight:600}
+.seg{display:flex;gap:6px}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.pane{max-height:420px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>双栏差异对比 · 行级 diff、同步滚动与变更导航</h1>
+<p class="sub">两份虚构配置逐行对齐：增删行高亮、成对行再做词级高亮，未变更区段可折叠；双栏同步滚动，<b>n</b>/<b>p</b> 在变更之间跳转。</p>
+</div>
+<span class="source">参考 jsdiff 粒度方向 · 独立重实现</span>
+</header>
+<div class="layout">
+<section class="stage" aria-labelledby="stage-title">
+<h2 id="stage-title">配置变更评审（虚构）</h2>
+<p class="note">试试切换统一/双栏、关掉同步滚动对照、把上下文行数拉到 0，或打开「忽略空白」看仅缩进变化的行消失。</p>
+<div class="filebar">
+<span class="name">service.config.js</span>
+<span id="stats"></span>
+<span class="spacer"></span>
+<button class="btn" id="prevBtn" type="button">↑ 上一处</button>
+<button class="btn" id="nextBtn" type="button">↓ 下一处</button>
+<span class="readout" id="hunkReadout" style="margin:0"></span>
+</div>
+<div class="panes" id="panes"></div>
+<p class="readout" id="readout"></p>
+</section>
+<aside class="controls" aria-labelledby="ctrl-title">
+<h2 id="ctrl-title">精调参数</h2>
+<p class="note">改参数后立刻重算 diff；折叠行可点击展开，展开状态在重算后保留。</p>
+<div class="ctrl">
+<label>视图
+<span class="seg" role="group" aria-label="视图切换">
+<button class="btn" id="viewSplit" type="button" aria-pressed="true">双栏</button>
+<button class="btn" id="viewUnified" type="button" aria-pressed="false">统一</button>
+</span></label>
+<label>折叠上下文行数 <span class="val" id="ctxVal"></span>
+<input type="range" id="ctxRange" min="0" max="8" step="1" value="3"></label>
+<label class="check"><input type="checkbox" id="syncCheck" checked> 双栏同步滚动</label>
+<label class="check"><input type="checkbox" id="wsCheck"> 忽略行首尾空白</label>
+<label class="check"><input type="checkbox" id="wordCheck" checked> 行内词级高亮</label>
+</div>
+</aside>
+</div>
+<footer>
+交互与粒度方向参考 <a href="https://github.com/kpdecker/jsdiff">jsdiff（kpdecker/jsdiff）</a> 的 diffLines / diffWords 分工与 GitHub diff 视图的双栏/统一切换、折叠未变更区段做法；jsdiff 为 BSD-3-Clause 许可证。本页 LCS 行级对齐与词级高亮为独立重实现，未复制源码、未引入依赖，文本为虚构演示数据。
+</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+const PARAMS={contextLines:3,syncScroll:true,ignoreWhitespace:false,wordHighlight:true,view:'split'};
+const OLD_TEXT=[
+'// 服务配置（虚构演示数据）',
+'export const config = {',
+'  name: "asset-service",',
+'  version: "1.4.0",',
+'  host: "127.0.0.1",',
+'  port: 8080,',
+'  timeoutMs: 3000,',
+'  retries: 2,',
+'',
+'  cache: {',
+'    enabled: true,',
+'    ttlSeconds: 300,',
+'    maxEntries: 500,',
+'  },',
+'',
+'  logging: {',
+'    level: "info",',
+'    format: "text",',
+'    file: "/var/log/asset.log",',
+'  },',
+'',
+'  features: {',
+'    search: true,',
+'    favorites: true,',
+'    export: false,',
+'  },',
+'',
+'  limits: {',
+'    uploadMb: 20,',
+'    batchSize: 100,',
+'  },',
+'};',
+'',
+'export function endpoint(path) {',
+'  return `http://${config.host}:${config.port}${path}`;',
+'}',
+].join('\n');
+const NEW_TEXT=[
+'// 服务配置（虚构演示数据）',
+'export const config = {',
+'  name: "asset-service",',
+'  version: "1.5.0",',
+'  host: "0.0.0.0",',
+'  port: 8080,',
+'  timeoutMs: 5000,',
+'  retries: 3,',
+'  keepAlive: true,',
+'',
+'  cache: {',
+'    enabled: true,',
+'    ttlSeconds: 600,',
+'    maxEntries: 500,',
+'    staleWhileRevalidate: true,',
+'  },',
+'',
+'  logging: {',
+'    level: "info",',
+'    format: "json",',
+'    file: "/var/log/asset.log",',
+'  },',
+'',
+'  features: {',
+'    search: true,',
+'    favorites: true,',
+'    export: true,',
+'    sharing: false,',
+'  },',
+'',
+'  limits: {',
+'      uploadMb: 50,',
+'    batchSize: 100,',
+'  },',
+'};',
+'',
+'export function endpoint(path) {',
+'  const base = `http://${config.host}:${config.port}`;',
+'  return base + path;',
+'}',
+].join('\n');
+const $=id=>document.getElementById(id);
+const panesEl=$('panes'),liveEl=$('live');
+let ops=[],rows=[],hunks=[],currentHunk=-1;
+const expandedFolds=new Set();
+let announceTimer=0;
+function announce(msg){clearTimeout(announceTimer);announceTimer=setTimeout(()=>{liveEl.textContent=msg;},60);}
+/* LCS 动态规划：返回对齐 ops。行数小（演示规模）时 O(n·m) 足够；
+   生产大文件应换 Myers O(ND) 或直接用 jsdiff，取舍见 DESIGN.md。 */
+function lcsOps(a,b,eq){
+  const n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Uint32Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+    dp[i][j]=eq(a[i],b[j])?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const out=[];let i=0,j=0;
+  while(i<n&&j<m){
+    if(eq(a[i],b[j])){out.push({type:'eq',a:i,b:j});i++;j++;}
+    else if(dp[i+1][j]>=dp[i][j+1]){out.push({type:'del',a:i});i++;}
+    else{out.push({type:'add',b:j});j++;}
+  }
+  while(i<n)out.push({type:'del',a:i++});
+  while(j<m)out.push({type:'add',b:j++});
+  return out;
+}
+function computeLineDiff(){
+  const oldLines=OLD_TEXT.split('\n'),newLines=NEW_TEXT.split('\n');
+  const norm=s=>PARAMS.ignoreWhitespace?s.trim():s;
+  ops=lcsOps(oldLines,newLines,(x,y)=>norm(x)===norm(y)).map(op=>({
+    type:op.type,
+    oldNo:op.a===undefined?null:op.a+1,
+    newNo:op.b===undefined?null:op.b+1,
+    oldText:op.a===undefined?null:oldLines[op.a],
+    newText:op.b===undefined?null:newLines[op.b],
+  }));
+  pairWordDiff();
+}
+/* 成对增删行做词级高亮：hunk 内 del 与 add 按序配对，token 级 LCS 标出变化段。 */
+function tokenize(s){return s.split(/(\s+|[{}()[\];:,.=<>+\-*/'"`])/).filter(t=>t!=='');}
+function pairWordDiff(){
+  let i=0;
+  while(i<ops.length){
+    if(ops[i].type==='eq'){i++;continue;}
+    let j=i;const dels=[],adds=[];
+    while(j<ops.length&&ops[j].type!=='eq'){(ops[j].type==='del'?dels:adds).push(ops[j]);j++;}
+    const pairs=Math.min(dels.length,adds.length);
+    for(let k=0;k<pairs;k++){
+      const aT=tokenize(dels[k].oldText),bT=tokenize(adds[k].newText);
+      const tOps=lcsOps(aT,bT,(x,y)=>x===y);
+      dels[k].wordSegs=tOps.filter(o=>o.type!=='add').map(o=>({text:aT[o.a],changed:o.type==='del'}));
+      adds[k].wordSegs=tOps.filter(o=>o.type!=='del').map(o=>({text:bT[o.b],changed:o.type==='add'}));
+    }
+    i=j;
+  }
+}
+/* 行模型：eq 长段按 contextLines 折叠；每个变更段是一个 hunk，行带 hunk 编号供导航。 */
+function buildRows(){
+  rows=[];hunks=[];
+  let i=0;
+  const pushEqRun=(run,keepHead,keepTail)=>{
+    const ctx=PARAMS.contextLines;
+    const head=keepHead?Math.min(ctx,run.length):0;
+    const tail=keepTail?Math.min(ctx,run.length-head):0;
+    const hidden=run.length-head-tail;
+    for(let k=0;k<head;k++)rows.push({kind:'eq',op:run[k]});
+    if(hidden>0){
+      const key='fold@'+run[head].oldNo;
+      if(expandedFolds.has(key))for(let k=head;k<run.length-tail;k++)rows.push({kind:'eq',op:run[k]});
+      else rows.push({kind:'fold',key,count:hidden});
+    }
+    for(let k=run.length-tail;k<run.length;k++)rows.push({kind:'eq',op:run[k]});
+  };
+  while(i<ops.length){
+    if(ops[i].type==='eq'){
+      let j=i;while(j<ops.length&&ops[j].type==='eq')j++;
+      pushEqRun(ops.slice(i,j),i>0,j<ops.length);
+      i=j;
+    }else{
+      let j=i;const dels=[],adds=[];
+      while(j<ops.length&&ops[j].type!=='eq'){(ops[j].type==='del'?dels:adds).push(ops[j]);j++;}
+      const hunkIdx=hunks.length;
+      hunks.push({index:hunkIdx,firstRow:rows.length,adds:adds.length,dels:dels.length,
+        oldStart:dels.length?dels[0].oldNo:(adds[0].newNo),newStart:adds.length?adds[0].newNo:dels[0].oldNo});
+      const len=Math.max(dels.length,adds.length);
+      for(let k=0;k<len;k++)rows.push({kind:'change',del:dels[k]||null,add:adds[k]||null,hunk:hunkIdx});
+      i=j;
+    }
+  }
+}
+function codeCell(op,side){
+  const td=document.createElement('td');td.className='code';
+  if(!op)return td;
+  const text=side==='old'?op.oldText:op.newText;
+  if(PARAMS.wordHighlight&&op.wordSegs){
+    for(const seg of op.wordSegs){
+      if(seg.changed){const s=document.createElement('span');
+        s.className=side==='old'?'word-del':'word-add';s.textContent=seg.text;td.append(s);}
+      else td.append(document.createTextNode(seg.text));
+    }
+  }else td.textContent=text;
+  return td;
+}
+function noCell(no){const td=document.createElement('td');td.className='no';td.textContent=no??'';return td;}
+function signCell(sign){const td=document.createElement('td');td.className='sign';td.textContent=sign;return td;}
+function foldRow(row,colspan){
+  const tr=document.createElement('tr');tr.className='fold';
+  const td=document.createElement('td');td.colSpan=colspan;
+  const btn=document.createElement('button');btn.type='button';btn.className='fold-btn';
+  btn.textContent='⋯ 展开 '+row.count+' 行未变更';
+  btn.setAttribute('aria-label','展开折叠的 '+row.count+' 行未变更内容');
+  btn.addEventListener('click',()=>{expandedFolds.add(row.key);render();announce('已展开 '+row.count+' 行未变更内容');});
+  td.append(btn);tr.append(td);return tr;
+}
+function renderSplit(){
+  panesEl.className='panes';panesEl.innerHTML='';
+  const mkPane=title=>{
+    const pane=document.createElement('div');pane.className='pane';
+    const head=document.createElement('div');head.className='pane-head';head.textContent=title;
+    const table=document.createElement('table');table.className='diff';
+    table.setAttribute('aria-label',title);
+    const tbody=document.createElement('tbody');table.append(tbody);
+    pane.append(head,table);panesEl.append(pane);
+    return{pane,tbody};
+  };
+  const left=mkPane('旧版本 v1.4.0'),right=mkPane('新版本 v1.5.0');
+  rows.forEach((row,idx)=>{
+    if(row.kind==='fold'){left.tbody.append(foldRow(row,2));right.tbody.append(foldRow(row,2));return;}
+    const mk=(op,side)=>{
+      const tr=document.createElement('tr');tr.dataset.row=idx;
+      if(row.kind==='change'){
+        tr.className=op?(side==='old'?'del':'add'):'blank';
+        if(row.hunk===currentHunk)tr.classList.add('current');
+      }
+      tr.append(noCell(op?(side==='old'?op.oldNo:op.newNo):null),codeCell(op,side));
+      return tr;
+    };
+    if(row.kind==='eq'){left.tbody.append(mk(row.op,'old'));right.tbody.append(mk(row.op,'new'));}
+    else{left.tbody.append(mk(row.del,'old'));right.tbody.append(mk(row.add,'new'));}
+  });
+  syncPaneScroll(left.pane,right.pane);
+}
+function renderUnified(){
+  panesEl.className='panes unified';panesEl.innerHTML='';
+  const pane=document.createElement('div');pane.className='pane';
+  const head=document.createElement('div');head.className='pane-head';head.textContent='统一视图（− 旧 / + 新）';
+  const table=document.createElement('table');table.className='diff';table.setAttribute('aria-label','统一差异视图');
+  const tbody=document.createElement('tbody');table.append(tbody);pane.append(head,table);panesEl.append(pane);
+  rows.forEach((row,idx)=>{
+    if(row.kind==='fold'){tbody.append(foldRow(row,4));return;}
+    const mk=(op,cls,sign)=>{
+      const tr=document.createElement('tr');tr.className=cls;tr.dataset.row=idx;
+      if(row.kind==='change'&&row.hunk===currentHunk)tr.classList.add('current');
+      tr.append(noCell(op?op.oldNo:null),noCell(op?op.newNo:null),signCell(sign),codeCell(op,cls==='del'?'old':'new'));
+      return tr;
+    };
+    if(row.kind==='eq')tbody.append(mk(row.op,'',' '));
+    else{
+      if(row.del)tbody.append(mk(row.del,'del','−'));
+      if(row.add)tbody.append(mk(row.add,'add','+'));
+    }
+  });
+}
+/* 双栏同步滚动：镜像 scrollTop/Left，syncing 标志防止两边互相触发回环。 */
+function syncPaneScroll(a,b){
+  let syncing=false;
+  const mirror=(from,to)=>()=>{
+    if(!PARAMS.syncScroll||syncing)return;
+    syncing=true;to.scrollTop=from.scrollTop;to.scrollLeft=from.scrollLeft;
+    requestAnimationFrame(()=>{syncing=false;});
+  };
+  a.addEventListener('scroll',mirror(a,b),{passive:true});
+  b.addEventListener('scroll',mirror(b,a),{passive:true});
+}
+function goToHunk(delta){
+  if(!hunks.length){announce('没有变更');return;}
+  currentHunk=(currentHunk+delta+hunks.length)%hunks.length;
+  render();
+  const hunk=hunks[currentHunk];
+  const target=panesEl.querySelector('[data-row="'+hunk.firstRow+'"]');
+  if(target){
+    const pane=target.closest('.pane');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.scrollTo({top:Math.max(0,target.offsetTop-70),behavior:reduced?'auto':'smooth'});
+  }
+  updateHunkReadout();
+  announce('第 '+(currentHunk+1)+' 处变更，共 '+hunks.length+' 处：新增 '+hunk.adds+' 行，删除 '+hunk.dels+' 行');
+}
+function updateHunkReadout(){
+  $('hunkReadout').textContent=hunks.length?
+    (currentHunk>=0?'变更 '+(currentHunk+1)+' / '+hunks.length:'共 '+hunks.length+' 处变更'):'无变更';
+  $('prevBtn').disabled=$('nextBtn').disabled=!hunks.length;
+}
+function render(){
+  computeLineDiff();buildRows();
+  if(currentHunk>=hunks.length)currentHunk=hunks.length-1;
+  if(PARAMS.view==='split')renderSplit();else renderUnified();
+  const adds=ops.filter(o=>o.type==='add').length,dels=ops.filter(o=>o.type==='del').length;
+  $('stats').innerHTML='<span class="stat-add">+'+adds+'</span> <span class="stat-del">−'+dels+'</span>';
+  $('readout').textContent='共 '+hunks.length+' 处变更（新增 '+adds+' 行、删除 '+dels+' 行）；'+
+    (PARAMS.ignoreWhitespace?'已忽略行首尾空白，仅缩进变化不计为变更；':'')+
+    '快捷键 n / p 或 Alt+↓ / Alt+↑ 跳转变更。';
+  updateHunkReadout();
+}
+$('viewSplit').addEventListener('click',()=>setView('split'));
+$('viewUnified').addEventListener('click',()=>setView('unified'));
+function setView(view){
+  PARAMS.view=view;
+  $('viewSplit').setAttribute('aria-pressed',String(view==='split'));
+  $('viewUnified').setAttribute('aria-pressed',String(view==='unified'));
+  render();announce(view==='split'?'已切换到双栏视图':'已切换到统一视图');
+}
+$('ctxRange').addEventListener('input',e=>{
+  PARAMS.contextLines=Number(e.target.value);
+  $('ctxVal').textContent=PARAMS.contextLines+' 行';render();
+});
+$('syncCheck').addEventListener('change',e=>{PARAMS.syncScroll=e.target.checked;
+  announce(PARAMS.syncScroll?'双栏同步滚动已开启':'双栏同步滚动已关闭，可独立滚动对照');});
+$('wsCheck').addEventListener('change',e=>{PARAMS.ignoreWhitespace=e.target.checked;render();
+  announce(PARAMS.ignoreWhitespace?'已忽略行首尾空白':'已恢复空白敏感比较');});
+$('wordCheck').addEventListener('change',e=>{PARAMS.wordHighlight=e.target.checked;render();});
+$('prevBtn').addEventListener('click',()=>goToHunk(-1));
+$('nextBtn').addEventListener('click',()=>goToHunk(1));
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if(t.matches('input,select,textarea,[contenteditable]'))return;
+  if(e.altKey&&e.key==='ArrowDown'){e.preventDefault();goToHunk(1);}
+  else if(e.altKey&&e.key==='ArrowUp'){e.preventDefault();goToHunk(-1);}
+  else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&(e.key==='n'||e.key==='N'))goToHunk(1);
+  else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&(e.key==='p'||e.key==='P'))goToHunk(-1);
+});
+$('ctxVal').textContent=PARAMS.contextLines+' 行';
+render();
+</script>
+</body>
+</html>
