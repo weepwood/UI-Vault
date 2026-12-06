@@ -783,6 +783,16 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 80 轮（2026-12-07，主题：国际象棋残局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+
+## 87. [在线吉他 · 和弦练习、指板图与调音器](../demos/curated/guitar-practice-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/guitar-practice-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；和弦、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音频，调音偏差为脚本模拟，指板为内嵌示意，声音默认关闭、开启后仅由用户点击触发且可静音，不真上课、不联网、不保存。筛选、指板按压、调音、试算与陪练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八个和弦，`filterChords` 按调性、难度与小节数上限筛选，`sortChords` 按评分、单节价、小节数或学员数排序，所选不在结果中拦截预约；六弦五品指板 `pressCell` 点品格设置按压点、`cycleMarker` 循环空弦/不拨/未定，目标按压点朱红描边加手指编号双表达、横按品位浅色列标注，`toggleTargetHint` 可关闭提示盲按，`checkFingering` 逐弦比对、错误播报具体弦号、全部正确按当前调性进行转换到下一个和弦并累计轮次；调音器 `selectString` 选弦、`stepTuning` 以 5 音分步进拧紧放松、`tunerLabel` 按 ±5 音分容差判定准音/偏低/偏高、`simulateDrift` 模拟跑弦；练习小节勾选（`toggleSection`/`sectionProgress`/`currentSection`）同源派生进度，`practiceCheckin` 须先完成转换或勾小节才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`）；未来五天每日五时段按和弦独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待上课、陪练中、反馈中、已完成并扣减 1 节，改期取消按距上课时长判定免费或单节价 20%、陪练开始后拦截，指板与时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与乐器陪练老师筛选、钢琴键盘指法节拍器、播放队列的区别是调性难度筛选、指板按压判定转换与模拟调音器状态机。
+- 优先精调：和弦构成与单节陪练价格梯度、指型判定与转换进行构成、调音步进容差与跑弦模拟口径、课时包折扣与附加项构成、时段粒度与取消阶梯。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 81 轮（2026-12-07，主题：吉他练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

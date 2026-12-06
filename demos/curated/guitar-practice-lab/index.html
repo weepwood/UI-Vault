@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线吉他 · 和弦练习、指板图与调音器</title>
+<style>
+/* TUNING
+主题：原木暖白底 + 深棕指板 + 朱红点缀；时段占用、陪练阶段、目标按压点与调音偏差
+均用文字加边框/标记双表达，不只靠颜色区分。和弦与价格虚构，指板为内嵌示意。
+布局阈值：>1040px 左侧和弦/指板/调音器/课时包/时段 + 右侧试算/陪练栏；<1040px 单列。
+可调交互：和弦在 CHORDS，转换进行在 PROGRESSIONS，小节池在 SECTION_POOL，
+琴弦在 STRINGS，课时包在 PACKAGES，附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#f4efe6;--panel:#fdfbf7;--ink:#2b2118;--muted:#7d6f5e;--line:#e0d3bd;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#f4efe6 0 6px,#e0d3bd 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,.fret:focus-visible,.marker:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.task b{display:block;font-size:15px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.task.now{border-style:dashed}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+.fretboard{display:grid;grid-template-columns:64px 44px repeat(5,1fr);gap:0;border:2px solid #4a3421;border-radius:12px;overflow:hidden;background:#6b4a2f}
+.fb-head,.fb-string{display:contents}
+.fb-cell{height:44px;display:flex;align-items:center;justify-content:center;color:#f4e8d8;font-size:12px;border-bottom:1px solid #54391f}
+.fb-head .fb-cell{background:#4a3421;font-weight:700;height:32px}
+button.fret,button.marker{position:relative;border:none;border-right:2px solid #c9a86a;border-bottom:1px solid #54391f;background:transparent;cursor:pointer;font:inherit;color:#f4e8d8;height:44px;padding:0}
+button.marker{border-right:4px solid #f4e8d8;font-size:15px}
+.fret .dot{display:none;width:26px;height:26px;line-height:26px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;text-align:center}
+.fret.pressed .dot{display:block}
+.fret.target{box-shadow:inset 0 0 0 3px #ffd9d2}
+.fret .tfinger{position:absolute;right:4px;top:2px;font-size:11px;color:#ffd9d2;font-weight:700}
+.fret.barre{background:rgba(255,217,210,.28)}
+.marker .tfinger{font-size:11px;color:#ffd9d2;display:block}
+.seq{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.seq .step{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;font-weight:700}
+.seq .step.now{background:var(--accent);border-color:var(--accent);color:#fff}
+.seq .step.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.tuner-meter{position:relative;height:26px;border:1px solid var(--line);border-radius:999px;background:linear-gradient(90deg,var(--amber-soft),#fff 42%,var(--ok-soft) 50%,#fff 58%,var(--amber-soft));margin:10px 0}
+.tuner-meter i{position:absolute;top:2px;bottom:2px;width:4px;border-radius:2px;background:var(--accent);transform:translateX(-50%)}
+.tuner-meter .center{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ok)}
+.cents{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}.fretboard{grid-template-columns:52px 38px repeat(5,1fr)}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线吉他 · 和弦练习、指板图与调音器</h1>
+<p class="lede">虚构演示：和弦、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音频，调音偏差为脚本模拟，指板为内嵌示意，声音默认关闭、开启后仅由你的点击触发且可随时静音，不真上课、不联网、不保存。先筛选和弦，再在指板上点出按压位置完成转换序列，用调音器把每根弦拧到准音。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-book">
+<h2 id="h-book">1 · 选练习和弦</h2>
+<div class="chips" id="key-chips" role="group" aria-label="按调性筛选"></div>
+<div class="row">
+<label>难度 <select id="level" aria-label="难度">
+<option value="全部">全部</option><option value="入门">入门</option><option value="进阶">进阶</option><option value="高阶">高阶</option>
+</select></label>
+<label>小节上限 <select id="section-cap" aria-label="小节上限">
+<option value="0">不限</option><option value="8">8 节内</option><option value="10">10 节内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="priceAsc">单节价低到高</option><option value="sections">小节少到多</option><option value="learners">学员数</option>
+</select></label>
+</div>
+<div class="options" id="books" style="margin-top:12px"></div>
+<p class="hint" id="book-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-board">
+<h2 id="h-board">2 · 指板按压与和弦转换</h2>
+<div class="seq" id="progression" aria-label="和弦转换序列"></div>
+<div class="fretboard" id="fretboard" role="grid" aria-label="吉他指板示意，六弦五品"></div>
+<p class="hint" id="finger-hint"></p>
+<div class="row">
+<button class="act primary" type="button" id="check-fingering">检查按压</button>
+<button class="act" type="button" id="reset-attempt">清空按压</button>
+<button class="act" type="button" id="target-hint" aria-pressed="true">目标指法提示：开</button>
+<button class="act" type="button" id="sound" aria-pressed="false">声音：关</button>
+<span class="hint">点品格设置该弦按压点；点左侧标记循环空弦 ○ / 不拨 × / 未定。方向键可在指板格间漫游。</span>
+</div>
+<h3>调音器（脚本模拟偏差）</h3>
+<div class="chips" id="strings" role="group" aria-label="选择要调的弦"></div>
+<div class="tuner-meter" id="tuner-meter" aria-hidden="true"></div>
+<div class="row">
+<button class="act" type="button" id="tune-loosen">放松 −5 音分</button>
+<span class="cents" id="cents-label">—</span>
+<button class="act" type="button" id="tune-tighten">拧紧 +5 音分</button>
+<button class="act" type="button" id="drift">模拟跑弦（演示）</button>
+<button class="act" type="button" id="play-string">拨弦试听</button>
+</div>
+<p class="hint" id="tuner-hint"></p>
+<div id="sections-area" style="margin-top:12px"></div>
+<h3>练习打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 陪练课时包与附加项</h2>
+<div class="options" id="packages"></div>
+<h3>附加项</h3>
+<div class="chips" id="addons" role="group" aria-label="附加项"></div>
+<p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。单节价为一次陪练点评的价格。</p>
+</section>
+<section class="panel" aria-labelledby="h-slot">
+<h2 id="h-slot">4 · 预约陪练时段</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">时段按和弦独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book">预约陪练（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">陪练进度</h2>
+<div id="order"><p class="hint">尚未预约陪练。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。和弦与价格均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["09:00","11:00","14:00","16:00","19:00"],cancelFreeHours:12,cancelRate:0.2,tuneStep:5,tuneTolerance:5,centsMax:60};
+const KEYS=["全部","C大调","G大调","F大调","D大调"];
+const SECTION_POOL=["空弦拨奏","单弦爬格","和弦按压","转换慢练","横按耐力","扫弦节奏","分解和弦","切音技巧","变调夹应用","全曲连贯","录音自检","速度提升"];
+/* frets/fingers 按 6 弦到 1 弦：-1 不拨，0 空弦，正数为品位；barre 为横按品位，0 表示无横按 */
+const CHORDS=[
+{id:"g1",name:"C 和弦",key:"C大调",level:"入门",sectionCount:8,rating:4.8,learners:5200,priceCents:8000,offset:0,frets:[-1,3,2,0,1,0],fingers:[0,3,2,0,1,0],barre:0,note:"无名指压五弦三品"},
+{id:"g2",name:"G 和弦",key:"G大调",level:"入门",sectionCount:8,rating:4.7,learners:4800,priceCents:8500,offset:1,frets:[3,2,0,0,0,3],fingers:[2,1,0,0,0,3],barre:0,note:"三根空弦共鸣"},
+{id:"g3",name:"Am 和弦",key:"C大调",level:"入门",sectionCount:10,rating:4.8,learners:4600,priceCents:8000,offset:2,frets:[-1,0,2,2,1,0],fingers:[0,0,2,3,1,0],barre:0,note:"与 C 指型相近"},
+{id:"g4",name:"Em 和弦",key:"G大调",level:"入门",sectionCount:8,rating:4.6,learners:4300,priceCents:7500,offset:0,frets:[0,2,2,0,0,0],fingers:[0,2,3,0,0,0],barre:0,note:"两指入门和弦"},
+{id:"g5",name:"Dm 和弦",key:"F大调",level:"进阶",sectionCount:10,rating:4.7,learners:2600,priceCents:11000,offset:1,frets:[-1,-1,0,2,3,1],fingers:[0,0,0,2,3,1],barre:0,note:"无名指跨弦"},
+{id:"g6",name:"D 和弦",key:"D大调",level:"进阶",sectionCount:10,rating:4.8,learners:2400,priceCents:11500,offset:2,frets:[-1,-1,0,2,3,2],fingers:[0,0,0,1,3,2],barre:0,note:"小三角指型"},
+{id:"g7",name:"F 和弦",key:"F大调",level:"进阶",sectionCount:12,rating:4.9,learners:2100,priceCents:14000,offset:0,frets:[1,3,3,2,1,1],fingers:[1,3,4,2,1,1],barre:1,note:"一品大横按"},
+{id:"g8",name:"Bm 和弦",key:"D大调",level:"高阶",sectionCount:12,rating:4.9,learners:1200,priceCents:17000,offset:3,frets:[-1,2,4,4,3,2],fingers:[0,1,3,4,2,1],barre:2,note:"二品横按小调"}];
+const PROGRESSIONS={"C大调":["g1","g3","g7","g2"],"G大调":["g2","g4","g1","g6"],"F大调":["g7","g5","g1","g2"],"D大调":["g6","g8","g2","g1"]};
+const STRINGS=[
+{name:"6弦 E2",freq:82.41,seed:-34},{name:"5弦 A2",freq:110,seed:22},{name:"4弦 D3",freq:146.83,seed:-12},
+{name:"3弦 G3",freq:196,seed:8},{name:"2弦 B3",freq:246.94,seed:-26},{name:"1弦 E4",freq:329.63,seed:16}];
+const DRIFT=[9,-11,7,-8,12,-6];
+const PACKAGES=[
+{id:"p1",name:"单次陪练",count:1,discount:1,note:"先陪一次"},
+{id:"p10",name:"10 节课时包",count:10,discount:0.95,note:"95 折"},
+{id:"p20",name:"20 节课时包",count:20,discount:0.88,note:"88 折"}];
+const ADDONS=[
+{id:"chordbook",name:"和弦图谱包",cents:9900},
+{id:"oneonone",name:"1 对 1 纠错",cents:18900},
+{id:"recital",name:"汇报演出名额",cents:14900}];
+const CHECKIN_MINUTES=[15,30,45];
+const STAGES=["待上课","陪练中","反馈中","已完成"];
+let state;let audioCtx=null;
+function initialState(){return{key:"全部",level:"全部",sectionCap:0,sort:"rating",chordId:"g1",progressionKey:"C大调",attempt:[null,null,null,null,null,null],showTarget:true,transitionsDone:0,roundsDone:0,wrongChecks:0,sound:false,tunerString:0,cents:STRINGS.map(s=>s.seed),tuned:new Set(),doneSections:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function chordById(id){return CHORDS.find(c=>c.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function filterChords(){return CHORDS.filter(c=>(state.key==="全部"||c.key===state.key)&&(state.level==="全部"||c.level===state.level)&&(state.sectionCap===0||c.sectionCount<=state.sectionCap));}
+function sortChords(list){const arr=list.slice();if(state.sort==="priceAsc")arr.sort((a,b)=>a.priceCents-b.priceCents||b.rating-a.rating);else if(state.sort==="sections")arr.sort((a,b)=>a.sectionCount-b.sectionCount||b.rating-a.rating);else if(state.sort==="learners")arr.sort((a,b)=>b.learners-a.learners);else arr.sort((a,b)=>b.rating-a.rating||b.learners-a.learners);return arr;}
+function setKey(v){state.key=v;renderAll();}
+function setLevel(v){state.level=v;renderAll();}
+function setSectionCap(v){state.sectionCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function progressionOf(chord){return PROGRESSIONS[state.progressionKey]||PROGRESSIONS[chord.key];}
+function selectChord(id){state.chordId=id;state.progressionKey=chordById(id).key;state.slotKey=null;state.attempt=[null,null,null,null,null,null];const c=chordById(id);announce("已选择 "+c.name+"（"+c.key+" · "+c.level+(c.barre?" · "+c.barre+" 品横按":"")+"），在指板上点出按压位置");renderAll();}
+function pressCell(stringIndex,fret){state.attempt[stringIndex]=state.attempt[stringIndex]===fret?null:fret;announce((6-stringIndex)+" 弦"+(state.attempt[stringIndex]===null?"已清除按压":"按 "+fret+" 品"));renderAll();}
+function cycleMarker(stringIndex){const cur=state.attempt[stringIndex];state.attempt[stringIndex]=cur===0?-1:cur===-1?null:0;const v=state.attempt[stringIndex];announce((6-stringIndex)+" 弦标记为"+(v===0?"空弦":v===-1?"不拨":"未定"));renderAll();}
+function correctStrings(){const chord=chordById(state.chordId);const wrong=[];for(let i=0;i<6;i++)if(state.attempt[i]!==chord.frets[i])wrong.push(i);return wrong;}
+function checkFingering(){const chord=chordById(state.chordId);const wrong=correctStrings();if(wrong.length){state.wrongChecks++;announce(chord.name+" 按压还差 "+wrong.length+" 根弦：第 "+wrong.map(i=>6-i).join("、")+" 弦不对（已检查错 "+state.wrongChecks+" 次）");renderAll();return false;}
+state.transitionsDone++;const prog=progressionOf(chord);const idx=prog.indexOf(chord.id);const nextId=prog[(idx+1)%prog.length];if(idx===prog.length-1){state.roundsDone++;log(chord.key+" 转换进行完成一轮，累计 "+state.roundsDone+" 轮。");}
+announce(chord.name+" 按压正确！转换到下一个和弦 "+chordById(nextId).name+"，已完成转换 "+state.transitionsDone+" 次");
+log(chord.name+" 按压正确，转换到 "+chordById(nextId).name+"。");
+state.chordId=nextId;state.slotKey=null;state.attempt=[null,null,null,null,null,null];renderAll();return true;}
+function resetAttempt(){state.attempt=[null,null,null,null,null,null];announce("按压已清空。");renderAll();}
+function toggleTargetHint(){state.showTarget=!state.showTarget;announce("目标指法提示已"+(state.showTarget?"开启":"关闭（盲按练习）"));renderAll();}
+function playTone(freq){if(!state.sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.frequency.value=freq;gain.gain.setValueAtTime(0.12,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.9);osc.connect(gain).connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+0.95);}catch(e){}}
+function toggleSound(){state.sound=!state.sound;announce("声音已"+(state.sound?"开启（仅由你的点击触发）":"关闭"));renderAll();}
+function tunerLabel(cents){if(Math.abs(cents)<=PARAMS.tuneTolerance)return"准音";return cents<0?"偏低":"偏高";}
+function selectString(i){state.tunerString=i;announce("已选择 "+STRINGS[i].name+"，当前偏差 "+state.cents[i]+" 音分（"+tunerLabel(state.cents[i])+"，脚本模拟）");renderAll();}
+function stepTuning(delta){const i=state.tunerString;state.cents[i]=Math.min(PARAMS.centsMax,Math.max(-PARAMS.centsMax,state.cents[i]+delta));if(Math.abs(state.cents[i])<=PARAMS.tuneTolerance){if(!state.tuned.has(i)){state.tuned.add(i);log(STRINGS[i].name+" 已调准（"+state.cents[i]+" 音分），已调准 "+state.tuned.size+"/6 根弦。");}}else state.tuned.delete(i);
+announce(STRINGS[i].name+" 偏差 "+state.cents[i]+" 音分，"+tunerLabel(state.cents[i])+"；已调准 "+state.tuned.size+"/6 根弦");renderAll();}
+function simulateDrift(){for(let i=0;i<6;i++){state.cents[i]=Math.min(PARAMS.centsMax,Math.max(-PARAMS.centsMax,state.cents[i]+DRIFT[i]));if(Math.abs(state.cents[i])>PARAMS.tuneTolerance)state.tuned.delete(i);}
+announce("模拟跑弦：各弦偏差已变化，已调准 "+state.tuned.size+"/6 根弦（演示）");log("模拟跑弦，已调准降为 "+state.tuned.size+"/6。");renderAll();}
+function playString(){const i=state.tunerString;playTone(STRINGS[i].freq*Math.pow(2,state.cents[i]/1200));announce("拨弦试听 "+STRINGS[i].name+(state.sound?"":"（声音关闭，仅示意）"));}
+function sectionsOf(chord){const out=[];for(let i=0;i<chord.sectionCount;i++)out.push(SECTION_POOL[(chord.offset+i)%SECTION_POOL.length]);return out;}
+function doneSet(chordId){if(!state.doneSections[chordId])state.doneSections[chordId]=new Set();return state.doneSections[chordId];}
+function sectionProgress(chordId){const chord=chordById(chordId||state.chordId);const done=doneSet(chord.id).size;const total=chord.sectionCount;return{done,total,pct:Math.round(done/total*100)};}
+function currentSection(chordId){const chord=chordById(chordId||state.chordId);const done=doneSet(chord.id);const secs=sectionsOf(chord);for(let i=0;i<secs.length;i++)if(!done.has(i))return{index:i,name:secs[i]};return null;}
+function toggleSection(i){const done=doneSet(state.chordId);done.has(i)?done.delete(i):done.add(i);const p=sectionProgress();announce("练习小节已完成 "+p.done+"/"+p.total+"，进度 "+p.pct+"%");renderAll();}
+function checkinOf(chordId){if(!state.checkins[chordId])state.checkins[chordId]={count:0,minutes:0};return state.checkins[chordId];}
+function practiceCheckin(minutes){if(state.transitionsDone===0&&sectionProgress().done===0){announce("请先完成一次和弦转换或勾选一个练习小节，再打卡。");return;}const rec=checkinOf(state.chordId);rec.count++;rec.minutes+=minutes;announce("练习打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(chordById(state.chordId).name+" 练习打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(chordId,dayOffset,time){let h=0;const s=chordId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(chordId,dayOffset,time){return chordId+"|"+dayOffset+"|"+time;}
+function slotState(dayOffset,time){const key=slotKeyOf(state.chordId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.chordId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
+function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.chordId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const chord=chordById(state.chordId);const pkg=packageById(state.packageId);const packCents=Math.round(chord.priceCents*pkg.count*pkg.discount);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents:chord.priceCents,count:pkg.count,discount:pkg.discount,packCents,perLessonCents:Math.round(packCents/pkg.count),addonRows,addonsCents,totalCents:packCents+addonsCents};}
+function bookingBlocker(){if(state.order&&state.order.stage<3)return"已有进行中的陪练，完成或取消后再预约。";const chord=chordById(state.chordId);if(!filterChords().some(c=>c.id===chord.id))return"所选和弦不在当前筛选结果中，请调整筛选或重新选择。";if(sectionProgress().done===0)return"请先勾选至少一个已完成练习小节，再预约陪练。";if(!state.slotKey)return"请先选择陪练时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
+function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();const p=sectionProgress();state.order={chordId:state.chordId,packageId:state.packageId,slotKey:slotKeyOf(state.chordId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,perLessonCents:q.perLessonCents,remaining:q.count,submittedDone:p.done,submittedTotal:p.total,transitions:state.transitionsDone};announce("陪练预约成功（模拟），小节已完成 "+p.done+"/"+p.total+"，课时包共 "+q.count+" 节");log("已预约 "+chordById(state.chordId).name+" 陪练 · "+dateLabel(Number(day),time)+"，课时包 "+q.count+" 节。");renderAll();}
+function advanceOrder(){const o=state.order;if(!o||o.stage>=3)return;o.stage++;if(o.stage===3){o.remaining=Math.max(0,o.remaining-1);log("陪练反馈已生成（模拟），扣减 1 节，课时包剩余 "+o.remaining+" 节。");}announce("陪练进度："+STAGES[o.stage]);log("陪练推进到「"+STAGES[o.stage]+"」。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.perLessonCents*PARAMS.cancelRate);}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("陪练已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消陪练。":"已取消陪练，收取消费 "+formatMoney(fee)+"（演示）。");log("取消陪练，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待上课订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.chordId,o.day,time);announce("陪练已改期到 "+dateLabel(o.day,time));log("陪练改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function onFretKeydown(ev){const cur=document.activeElement;if(!cur.dataset||cur.dataset.r===undefined)return;let r=Number(cur.dataset.r),c=Number(cur.dataset.c);if(ev.key==="ArrowDown")r=Math.min(5,r+1);else if(ev.key==="ArrowUp")r=Math.max(0,r-1);else if(ev.key==="ArrowRight")c=Math.min(5,c+1);else if(ev.key==="ArrowLeft")c=Math.max(0,c-1);else return;ev.preventDefault();const next=$("fretboard").querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(next)next.focus();}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function renderChords(){$("key-chips").innerHTML=KEYS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.key===s)+'" data-key="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-key]").forEach(b=>b.addEventListener("click",()=>setKey(b.dataset.key)));const list=sortChords(filterChords());$("books").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.chordId===c.id)+'" data-chord="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.key+" · "+c.level+" · 共 "+c.sectionCount+" 节"+(c.barre?" · "+c.barre+" 品横按":"")+"</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节陪练 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的和弦，请放宽条件。</p>';document.querySelectorAll("[data-chord]").forEach(b=>b.addEventListener("click",()=>selectChord(b.dataset.chord)));const cur=chordById(state.chordId);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.key+" · "+cur.level+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约陪练将被拦截。");}
+function renderFretboard(){const chord=chordById(state.chordId);const prog=progressionOf(chord);
+$("progression").innerHTML='<span class="hint">'+state.progressionKey+" 转换进行：</span>"+prog.map(id=>'<span class="step'+(id===chord.id?" now":"")+'">'+escapeHtml(chordById(id).name.replace(" 和弦",""))+"</span>").join('<span aria-hidden="true">→</span>')+'<span class="hint">已完成转换 '+state.transitionsDone+" 次 · 完整轮次 "+state.roundsDone+"</span>";
+let html='<div class="fb-head"><div class="fb-cell">弦</div><div class="fb-cell">空/不拨</div>'+[1,2,3,4,5].map(f=>'<div class="fb-cell">'+f+" 品"+(chord.barre===f?"（横按）":"")+"</div>").join("")+"</div>";
+for(let row=0;row<6;row++){const i=5-row;const stringNo=6-i;const target=chord.frets[i];const attempt=state.attempt[i];
+html+='<div class="fb-string"><div class="fb-cell">'+stringNo+" 弦</div>";
+html+='<button type="button" class="marker" data-r="'+row+'" data-c="0" data-marker="'+i+'" aria-label="'+stringNo+" 弦标记，当前"+(attempt===0?"空弦":attempt===-1?"不拨":"未定")+(state.showTarget?"，目标"+(target===0?"空弦":target===-1?"不拨":"按 "+target+" 品"):"")+'">'+(attempt===0?"○":attempt===-1?"×":"？")+(state.showTarget&&(target===0||target===-1)?'<span class="tfinger">目标'+(target===0?"○":"×")+"</span>":"")+"</button>";
+for(let fret=1;fret<=5;fret++){const isTarget=state.showTarget&&target===fret;const pressed=attempt===fret;
+html+='<button type="button" class="fret'+(pressed?" pressed":"")+(isTarget?" target":"")+(chord.barre===fret?" barre":"")+'" data-r="'+row+'" data-c="'+fret+'" data-string="'+i+'" data-fret="'+fret+'" aria-pressed="'+pressed+'" aria-label="'+stringNo+" 弦 "+fret+" 品"+(isTarget?"，目标按压点，"+chord.fingers[i]+" 指":"")+(pressed?"，已按压":"")+'"><span class="dot">'+(pressed?(isTarget?chord.fingers[i]:"●"):"")+"</span>"+(isTarget?'<span class="tfinger">'+chord.fingers[i]+"指</span>":"")+"</button>";}
+html+="</div>";}
+$("fretboard").innerHTML=html;
+$("fretboard").querySelectorAll("[data-string]").forEach(b=>{b.addEventListener("click",()=>pressCell(Number(b.dataset.string),Number(b.dataset.fret)));b.addEventListener("keydown",onFretKeydown);});
+$("fretboard").querySelectorAll("[data-marker]").forEach(b=>{b.addEventListener("click",()=>cycleMarker(Number(b.dataset.marker)));b.addEventListener("keydown",onFretKeydown);});
+const wrong=correctStrings();
+$("finger-hint").textContent="目标 "+chord.name+"："+(state.showTarget?"朱红描边为目标按压点，数字为手指编号（1 食指至 4 无名指）"+(chord.barre?"，"+chord.barre+" 品浅色列为食指横按":"")+"；":"目标提示已关闭，盲按练习；")+"当前已对 "+(6-wrong.length)+"/6 根弦，检查错 "+state.wrongChecks+" 次。";
+$("target-hint").textContent="目标指法提示："+(state.showTarget?"开":"关");$("target-hint").setAttribute("aria-pressed",state.showTarget);
+$("sound").textContent="声音："+(state.sound?"开":"关");$("sound").setAttribute("aria-pressed",state.sound);}
+function renderTuner(){$("strings").innerHTML=STRINGS.map((s,i)=>'<button type="button" class="chip" aria-pressed="'+(state.tunerString===i)+'" data-tstring="'+i+'">'+s.name+(state.tuned.has(i)?" ✓":"")+"</button>").join("");
+document.querySelectorAll("[data-tstring]").forEach(b=>b.addEventListener("click",()=>selectString(Number(b.dataset.tstring))));
+const i=state.tunerString;const cents=state.cents[i];const pct=(cents+PARAMS.centsMax)/(PARAMS.centsMax*2)*100;
+$("tuner-meter").innerHTML='<span class="center"></span><i style="left:'+pct+'%"></i>';
+$("cents-label").textContent=(cents>0?"+":"")+cents+" 音分 · "+tunerLabel(cents);
+$("tuner-hint").textContent=STRINGS[i].name+" 标准频率 "+STRINGS[i].freq+" Hz，偏差 "+cents+" 音分（"+tunerLabel(cents)+"，±"+PARAMS.tuneTolerance+" 音分内为准音）；已调准 "+state.tuned.size+"/6 根弦。偏差为脚本模拟，不采集真实音频。";}
+function renderSections(){const chord=chordById(state.chordId);const p=sectionProgress();const cur=currentSection();const done=doneSet(chord.id);let html='<h3>练习小节进度</h3><p class="hint">'+escapeHtml(chord.name)+' 小节：已完成 '+p.done+"/"+p.total+' 节，进度 '+p.pct+'%。虚线框为当前小节。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="和弦小节进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';sectionsOf(chord).forEach((ch,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-section="'+i+'" aria-label="练习小节 '+escapeHtml(ch)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+'"><b>'+escapeHtml(ch)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+"</span></button>";});html+="</div>";$("sections-area").innerHTML=html;document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click",()=>toggleSection(Number(b.dataset.section))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(chord.id);$("checkin-hint").textContent="完成一次转换或勾选小节后可打卡；本和弦已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
+function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+chordById(state.chordId).name+"未来 "+PARAMS.days+" 天。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderQuote(){const q=computeQuote();const chord=chordById(state.chordId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(chord.name)+" 单节陪练价</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+q.count+" 节 × "+Math.round(q.discount*100)+"%）</td><td>"+formatMoney(q.packCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"（一次性）</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（折合每节 '+formatMoney(q.perLessonCents)+'）</td><td>'+formatMoney(q.totalCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const chord=chordById(o.chordId);const fee=cancelFeeCents();html+="<p><b>"+escapeHtml(chord.name)+" · "+packageById(o.packageId).name+"</b><br>"+dateLabel(o.day,o.time)+" · 预约时小节已完成 "+o.submittedDone+"/"+o.submittedTotal+" · 已完成转换 "+o.transitions+" 次 · 合计 "+formatMoney(o.totalCents)+"<br>课时包剩余 "+o.remaining+" 节</p>"+stageHtml(o.stage);if(o.stage===3)html+='<div class="card">陪练反馈（脚本模拟）：转换已连贯，建议下一轮关掉目标指法提示盲按，并把横按和弦单独慢练。已扣减 1 节，课时包剩余 '+o.remaining+" 节。</div>";html+='<div class="row">';if(o.stage<3)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<3)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消陪练"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未预约陪练。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderChords();renderFretboard();renderTuner();renderSections();renderOptions();renderSlots();renderQuote();renderOrder();}
+$("level").addEventListener("change",e=>setLevel(e.target.value));
+$("section-cap").addEventListener("change",e=>setSectionCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("check-fingering").addEventListener("click",checkFingering);
+$("reset-attempt").addEventListener("click",resetAttempt);
+$("target-hint").addEventListener("click",toggleTargetHint);
+$("sound").addEventListener("click",toggleSound);
+$("tune-loosen").addEventListener("click",()=>stepTuning(-PARAMS.tuneStep));
+$("tune-tighten").addEventListener("click",()=>stepTuning(PARAMS.tuneStep));
+$("drift").addEventListener("click",simulateDrift);
+$("play-string").addEventListener("click",playString);
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book").addEventListener("click",placeOrder);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>
