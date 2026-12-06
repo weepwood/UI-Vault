@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>汽车保养 · 保养项目试算、门店时段与工单进度</title>
+<style>
+/* TUNING
+   主题：浅灰蓝纸底 + 深蓝主色；到期状态用文字 + 符号双表达（已逾期红、即将到期黄、正常绿），时段已约斜纹。
+   布局阈值：>1020px 项目区 + 右侧试算/工单栏；<1020 单列堆叠，时段表横向滚动。
+   可调交互：保养周期与配件价在脚本顶部 ITEMS，门店工时费率在 SHOPS，到期提醒里程在 PARAMS。
+*/
+:root{--bg:#eef1f5;--panel:#fdfefe;--ink:#1d2733;--muted:#62707e;--line:#d5dde6;--accent:#1a5fb4;--accent-soft:#e1edfa;--ok:#2e7d4f;--warn:#9a6a10;--bad:#b3261e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:78ch}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip small{opacity:.75}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row label{font-size:13px;color:var(--muted)}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
+.readout{font-weight:700;min-width:84px}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.items{display:grid;gap:8px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:12px;align-items:center}
+.item.on{border-color:var(--accent);background:var(--accent-soft)}
+.item input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.item .grow{flex:1}
+.item b{font-size:14px}
+.item span{color:var(--muted);font-size:12px;display:block}
+.item .price{text-align:right;font-size:13px;white-space:nowrap}
+.item .price b{color:var(--accent)}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
+.tag.overdue{background:#fdecea;color:var(--bad)}
+.tag.soon{background:#fdf6e3;color:var(--warn)}
+.tag.ok{background:#e6f4ec;color:var(--ok)}
+.meter{height:6px;border-radius:3px;background:#e3e9f0;margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok)}
+.meter i.soon{background:#d9a514}
+.meter i.overdue{background:var(--bad)}
+.shops{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.shop{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.shop[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.shop b{display:block;font-size:15px}
+.shop span{color:var(--muted);font-size:12px;display:block}
+.shop .price{color:var(--accent);font-weight:700;font-size:14px;margin-top:4px}
+.scroll{overflow-x:auto}
+table.slots{border-collapse:separate;border-spacing:6px;min-width:720px;width:100%}
+table.slots th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
+table.slots th.today{color:var(--accent)}
+table.slots td{padding:0}
+.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.35}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot.free:hover{border-color:var(--accent);color:var(--accent)}
+.slot.taken{background:repeating-linear-gradient(45deg,#eef1f5 0 6px,#dde5ee 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot.mine small{color:#cfe2f6}
+.slot.picked{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.slot.past,.slot.toolate{background:#f2f5f8;color:#9fb0c0;cursor:not-allowed}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:#fdf6e3;border:1px solid #ead9a8;color:#6b520d}
+.banner.err{background:#fdecea;border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:var(--accent-soft);border-color:#bcd4ef;color:#123f74}
+.steps{display:flex;gap:0;margin:12px 0;list-style:none;padding:0}
+.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#c3d2e2}
+.steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#c3d2e2}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ok);font-weight:600}
+.steps li.done::before{background:var(--ok)}
+.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--accent);font-weight:700}
+.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}.shops{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>汽车保养 · 保养项目试算、门店时段与工单进度</h1>
+  <p class="lede">虚构汽车保养演示：选车型、拖里程，按保养周期推导每项到期状态，勾选项目实时试算配件与工时（整数分）；选门店工位时段下单后，工单按接车、检测、施工、质检、交车模拟推进，检测增项可确认或拒绝并重算。工位占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="car-h">
+        <h2 id="car-h">1 · 车型与里程</h2>
+        <div class="chips" id="vehicleChips" role="group" aria-label="车型"></div>
+        <div class="row">
+          <label for="mileageRange">当前里程</label>
+          <input type="range" id="mileageRange" min="0" max="200000" step="1000" value="68000">
+          <span class="readout" id="mileageOut">68,000 km</span>
+        </div>
+        <p class="hint" id="dueHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="item-h">
+        <h2 id="item-h">2 · 保养项目</h2>
+        <div class="items" id="itemList"></div>
+        <p class="hint">已逾期与即将到期项目默认勾选；取消勾选只影响本次试算，不改变到期判定。配件价为虚构演示价。</p>
+      </section>
+
+      <section class="panel" aria-labelledby="shop-h">
+        <h2 id="shop-h">3 · 门店与工位时段</h2>
+        <div class="shops" id="shopGrid" role="group" aria-label="门店"></div>
+        <p class="hint" id="slotHint" style="margin-top:12px"></p>
+        <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约工位时段"></table></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="act" id="simulateBtn">模拟他人预约（脚本）</button>
+          <span class="hint">斜纹为工位已约满；选定时段后在右侧确认下单。</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="quote-h">
+        <h2 id="quote-h">试算明细</h2>
+        <ul class="quote" id="quoteList"></ul>
+        <p class="hint" id="quoteNote"></p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="orderBtn">确认预约（模拟）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
+        <h2 id="order-h">我的工单</h2>
+        <div id="orderBody"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="clock-h">
+        <h2 id="clock-h">模拟时钟与规则</h2>
+        <p class="hint" id="clockOut"></p>
+        <div class="row">
+          <button type="button" class="act" id="clock6">推进 6 小时</button>
+          <button type="button" class="act" id="clock24">推进 1 天</button>
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+        <p class="hint">规则：接车前可免费取消或改期；接车后不可取消。检测发现增项时须确认后才施工并计入总价，拒绝不影响已选项目。</p>
+        <h3>动态</h3>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的表单与状态反馈方向，独立重实现，未复制其源码或图标。车型、门店、价格与预约均为虚构演示数据。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；到期判定 itemStatus、试算 computeQuote、占用 slotState、
+   工单推进 advanceWorkOrder、增项 confirmExtra/rejectExtra 均为单入口，金额全程整数分。
+   模拟时钟 nowHours 以演示起点（今天 8:00）为 0。 */
+const PARAMS={soonKm:3000,dayStartHour:8,dayEndHour:18};
+const VEHICLES=[
+  {id:'sedan',name:'虚构家轿 A',desc:'1.5L 自然吸气 · 2021 款',partsRatio:1},
+  {id:'suv',name:'虚构 SUV B',desc:'2.0T 四驱 · 2022 款',partsRatio:1.35},
+  {id:'ev',name:'虚构电车 C',desc:'纯电后驱 · 2023 款',partsRatio:0.8}
+];
+/* intervalKm 保养周期；lastDoneKm 上次保养里程（虚构保养记录）；partsCents 配件价（家轿基准）。 */
+const ITEMS=[
+  {id:'oil',name:'机油 + 机油滤芯',intervalKm:10000,lastDoneKm:58000,partsCents:38900,laborMin:40},
+  {id:'air-filter',name:'空气滤芯',intervalKm:20000,lastDoneKm:48000,partsCents:8900,laborMin:15},
+  {id:'cabin-filter',name:'空调滤芯',intervalKm:20000,lastDoneKm:58000,partsCents:7900,laborMin:15},
+  {id:'spark',name:'火花塞（4 支）',intervalKm:40000,lastDoneKm:28000,partsCents:35600,laborMin:45},
+  {id:'brake-fluid',name:'刹车油',intervalKm:40000,lastDoneKm:28000,partsCents:14900,laborMin:40},
+  {id:'gearbox-oil',name:'变速箱油',intervalKm:60000,lastDoneKm:0,partsCents:68900,laborMin:70},
+  {id:'front-pad',name:'前刹车片',intervalKm:50000,lastDoneKm:18000,partsCents:42900,laborMin:50},
+  {id:'rear-pad',name:'后刹车片',intervalKm:70000,lastDoneKm:0,partsCents:38900,laborMin:50},
+  {id:'tires',name:'轮胎换位 + 动平衡',intervalKm:20000,lastDoneKm:58000,partsCents:0,laborMin:30},
+  {id:'coolant',name:'防冻液',intervalKm:80000,lastDoneKm:0,partsCents:19900,laborMin:35}
+];
+const EXTRA_ITEM={id:'throttle',name:'节气门清洗（检测建议）',partsCents:9900,laborMin:35,
+  reason:'检测发现节气门积碳偏多，怠速略有抖动（模拟检测结果）。'};
+const SHOPS=[
+  {id:'s1',name:'城东旗舰店',rating:4.9,distanceKm:2.1,laborRateCents:12000,bays:3},
+  {id:'s2',name:'城西快修店',rating:4.7,distanceKm:4.8,laborRateCents:9000,bays:2},
+  {id:'s3',name:'城南社区店',rating:4.6,distanceKm:1.3,laborRateCents:8000,bays:1}
+];
+const SLOT_HOURS=[8,10,13,15,16];
+const DAY_LABELS=['今天','明天','后天'];
+const STAGES=['已预约','接车','检测','施工','质检','交车'];
+let state;
+function freshState(){
+  return {vehicleId:'sedan',mileage:68000,checked:{},shopId:'s1',
+    picked:null,othersTaken:new Set(),nowHours:0,order:null,log:[]};
+}
+state=freshState();
+syncCheckedToDue();
+const $=id=>document.getElementById(id);
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function vehicleOf(){return VEHICLES.find(v=>v.id===state.vehicleId);}
+function shopOf(){return SHOPS.find(s=>s.id===state.shopId);}
+function itemStatus(item,mileage){
+  const remainingKm=item.lastDoneKm+item.intervalKm-mileage;
+  const status=remainingKm<0?'overdue':remainingKm<=PARAMS.soonKm?'soon':'ok';
+  return {status,remainingKm};
+}
+function dueItems(mileage){
+  return ITEMS.filter(item=>itemStatus(item,mileage).status!=='ok');
+}
+function syncCheckedToDue(){
+  state.checked={};
+  for(const item of dueItems(state.mileage))state.checked[item.id]=true;
+}
+function selectedItems(){return ITEMS.filter(item=>state.checked[item.id]);}
+function laborMinutes(items){return items.reduce((s,item)=>s+item.laborMin,0);}
+function computeQuote(items,shop,extra){
+  const ratio=vehicleOf().partsRatio;
+  const lines=items.map(item=>{
+    const partsCents=Math.round(item.partsCents*ratio);
+    const laborCents=Math.round(shop.laborRateCents*item.laborMin/60);
+    return {label:item.name,sub:'配件 '+formatMoney(partsCents)+' · 工时 '+item.laborMin+' 分钟',cents:partsCents+laborCents};
+  });
+  if(extra){
+    const partsCents=Math.round(EXTRA_ITEM.partsCents*ratio);
+    const laborCents=Math.round(shop.laborRateCents*EXTRA_ITEM.laborMin/60);
+    lines.push({label:EXTRA_ITEM.name,sub:'配件 '+formatMoney(partsCents)+' · 工时 '+EXTRA_ITEM.laborMin+' 分钟',cents:partsCents+laborCents});
+  }
+  const totalCents=lines.reduce((s,l)=>s+l.cents,0);
+  const minutes=laborMinutes(items)+(extra?EXTRA_ITEM.laborMin:0);
+  return {lines,totalCents,minutes};
+}
+/* 工位时段：day 0..4，hour 为开始小时；占用三源合并（种子预置/模拟他人/我的工单）。
+   工位容量随门店 bays：种子占用数达到 bays 才算约满。 */
+function seedTakenCount(day,hour,shopId){
+  let h=(day*31+hour*17+shopId.charCodeAt(1)*7+5)%11;
+  return h<3?3:h<6?2:h<8?1:0;
+}
+function slotKey(day,hour){return state.shopId+'-'+day+'-'+hour;}
+function slotStartHours(day,hour){return day*24+(hour-8);} /* 以今天 8:00 为 0 点 */
+function slotState(day,hour){
+  const start=slotStartHours(day,hour);
+  if(state.order&&state.order.status!=='cancelled'&&state.order.shopId===state.shopId&&state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(start<state.nowHours)return 'past';
+  const minutes=laborMinutes(selectedItems());
+  if(hour+Math.ceil(minutes/60)>PARAMS.dayEndHour)return 'toolate';
+  const taken=seedTakenCount(day,hour,state.shopId)+(state.othersTaken.has(slotKey(day,hour))?1:0);
+  if(taken>=shopOf().bays)return 'taken';
+  return 'free';
+}
+function dateLabel(day){
+  if(day<DAY_LABELS.length)return DAY_LABELS[day];
+  const d=new Date();d.setDate(d.getDate()+day);
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function clockLabel(){
+  const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
+  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+}
+function setVehicle(id){
+  state.vehicleId=id;state.picked=null;
+  renderAll();announce('已切换为'+vehicleOf().name+'，配件价按系数 '+vehicleOf().partsRatio+' 试算，应付 '+formatMoney(computeQuote(selectedItems(),shopOf(),false).totalCents));
+}
+function setMileage(mileage){
+  state.mileage=mileage;syncCheckedToDue();state.picked=null;
+  renderAll();
+}
+function toggleItem(id){
+  state.checked[id]=!state.checked[id];state.picked=null;
+  renderAll();
+  const item=ITEMS.find(i=>i.id===id);
+  announce(item.name+(state.checked[id]?'已加入':'已移除')+'，应付 '+formatMoney(computeQuote(selectedItems(),shopOf(),false).totalCents));
+}
+function setShop(id){
+  state.shopId=id;state.picked=null;
+  renderAll();announce('已切换到'+shopOf().name+'，工时费 '+formatMoney(shopOf().laborRateCents)+'/小时，应付 '+formatMoney(computeQuote(selectedItems(),shopOf(),false).totalCents));
+}
+function selectSlot(day,hour){
+  const st=slotState(day,hour);
+  if(st!=='free'){announce(st==='taken'?'该时段工位已约满':st==='past'?'该时段已过':'所选项目施工将超过 18:00 关门，请选更早时段或减少项目');return;}
+  state.picked={day,hour};renderSlots();renderQuote();
+  announce('已选 '+dateLabel(day)+' '+hour+':00 到店，预计施工 '+laborMinutes(selectedItems())+' 分钟');
+}
+function simulateOthers(){
+  const free=[];
+  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  if(!free.length){announce('未来五天已无空余工位可模拟');return;}
+  const pick=free[Math.floor(Math.random()*free.length)];
+  state.othersTaken.add(slotKey(pick[0],pick[1]));
+  const msg='模拟他人预约了 '+shopOf().name+' '+dateLabel(pick[0])+' '+pick[1]+':00 的工位（脚本模拟）';
+  if(state.picked&&state.picked.day===pick[0]&&state.picked.hour===pick[1]&&slotState(pick[0],pick[1])!=='free'){
+    state.picked=null;log(msg+'，你选的时段被占满，请重选');announce(msg+'，你选的时段被占满，请重新选择');
+  }else{log(msg);announce(msg);}
+  renderSlots();renderQuote();
+}
+function placeOrder(){
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'){announce('已有进行中工单，先完成或取消后再预约');return;}
+  if(!selectedItems().length){announce('请至少勾选一个保养项目');return;}
+  if(!state.picked){announce('请先选择到店时段');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){
+    announce('所选时段工位刚被约满，请重新选择');state.picked=null;renderSlots();renderQuote();return;
+  }
+  const items=selectedItems(),shop=shopOf(),quote=computeQuote(items,shop,false);
+  state.order={vehicleId:state.vehicleId,mileage:state.mileage,itemIds:items.map(i=>i.id),
+    shopId:shop.id,day:state.picked.day,hour:state.picked.hour,
+    totalCents:quote.totalCents,minutes:quote.minutes,stage:0,status:'booked',extra:'pending'};
+  state.picked=null;
+  log('预约成功（模拟），'+shop.name+' '+dateLabel(state.order.day)+' '+state.order.hour+':00，'+items.length+' 个项目，应付 '+formatMoney(quote.totalCents));
+  announce('预约成功，请按时到店；工单可在右侧模拟推进');
+  renderAll();
+}
+function orderQuote(){
+  const order=state.order;
+  const items=ITEMS.filter(i=>order.itemIds.includes(i.id));
+  const shop=SHOPS.find(s=>s.id===order.shopId);
+  return computeQuote(items,shop,order.extra==='confirmed');
+}
+function advanceWorkOrder(){
+  const order=state.order;
+  if(!order||order.status==='cancelled'||order.status==='done')return;
+  if(order.stage===2&&order.extra==='pending'){announce('检测发现增项建议，请先确认或拒绝增项再继续施工');return;}
+  order.stage+=1;
+  if(order.stage>=STAGES.length-1){
+    order.stage=STAGES.length-1;order.status='done';
+    log('工单已交车（模拟），实付 '+formatMoney(orderQuote().totalCents));
+    announce('保养完成已交车，实付 '+formatMoney(orderQuote().totalCents));
+  }else{
+    order.status='working';
+    log('工单推进到「'+STAGES[order.stage]+'」（模拟）');
+    announce('工单已推进到'+STAGES[order.stage]+(order.stage===2?'，检测发现增项建议待确认':''));
+  }
+  renderAll();
+}
+function confirmExtra(){
+  const order=state.order;
+  if(!order||order.extra!=='pending')return;
+  order.extra='confirmed';
+  log('已确认检测增项：'+EXTRA_ITEM.name+'，总价更新为 '+formatMoney(orderQuote().totalCents));
+  announce('增项已确认，总价 '+formatMoney(orderQuote().totalCents));
+  renderAll();
+}
+function rejectExtra(){
+  const order=state.order;
+  if(!order||order.extra!=='pending')return;
+  order.extra='rejected';
+  log('已拒绝检测增项：'+EXTRA_ITEM.name+'，总价保持 '+formatMoney(orderQuote().totalCents));
+  announce('增项已拒绝，总价保持 '+formatMoney(orderQuote().totalCents));
+  renderAll();
+}
+function cancelOrder(){
+  const order=state.order;
+  if(!order||order.status==='cancelled'||order.status==='done')return;
+  if(order.stage>=1){announce('已接车施工，不可取消');return;}
+  order.status='cancelled';
+  log('预约已取消（模拟），工位时段已释放');
+  announce('预约已取消，时段已释放');
+  renderAll();
+}
+function rescheduleOrder(){
+  const order=state.order;
+  if(!order||order.status==='cancelled'||order.status==='done')return;
+  if(order.stage>=1){announce('已接车，不可改期');return;}
+  if(state.shopId!==order.shopId){announce('改期须在原门店时段表中选新时段');return;}
+  if(!state.picked){announce('先在时段表中选一个新的时段，再点改期');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
+  const from=dateLabel(order.day)+' '+order.hour+':00';
+  order.day=state.picked.day;order.hour=state.picked.hour;
+  state.picked=null;
+  log('已改期：'+from+' → '+dateLabel(order.day)+' '+order.hour+':00（免费）');
+  announce('改期成功');
+  renderAll();
+}
+function advanceClock(hours){
+  state.nowHours+=hours;
+  log('模拟时钟推进到 '+clockLabel());
+  renderAll();
+}
+/* 渲染 */
+function renderCar(){
+  $('vehicleChips').innerHTML=VEHICLES.map(v=>
+    '<button type="button" class="chip" data-vehicle="'+v.id+'" aria-pressed="'+(state.vehicleId===v.id)+'">'+v.name+' <small>'+v.desc+'</small></button>').join('');
+  $('mileageOut').textContent=state.mileage.toLocaleString('zh-CN')+' km';
+  $('mileageRange').value=state.mileage;
+  const due=dueItems(state.mileage);
+  const overdue=due.filter(i=>itemStatus(i,state.mileage).status==='overdue').length;
+  $('dueHint').textContent='按上次保养记录推导：已逾期 '+overdue+' 项、即将到期（'+PARAMS.soonKm.toLocaleString('zh-CN')+' km 内）'+(due.length-overdue)+' 项，已默认勾选。拖动里程可重新推导。';
+}
+function renderItems(){
+  const ratio=vehicleOf().partsRatio;
+  $('itemList').innerHTML=ITEMS.map(item=>{
+    const {status,remainingKm}=itemStatus(item,state.mileage);
+    const on=!!state.checked[item.id];
+    const used=Math.min(1,Math.max(0,(state.mileage-item.lastDoneKm)/item.intervalKm));
+    const tag=status==='overdue'?'<span class="tag overdue">! 已逾期 '+Math.abs(remainingKm).toLocaleString('zh-CN')+' km</span>'
+      :status==='soon'?'<span class="tag soon">◐ 剩 '+remainingKm.toLocaleString('zh-CN')+' km</span>'
+      :'<span class="tag ok">✓ 还剩 '+remainingKm.toLocaleString('zh-CN')+' km</span>';
+    const partsCents=Math.round(item.partsCents*ratio);
+    return '<label class="item'+(on?' on':'')+'"><input type="checkbox" data-item="'+item.id+'" '+(on?'checked':'')+
+      ' aria-label="'+item.name+'"><span class="grow"><b>'+item.name+'</b>'+tag+
+      '<span>周期 '+item.intervalKm.toLocaleString('zh-CN')+' km · 上次 '+(item.lastDoneKm?item.lastDoneKm.toLocaleString('zh-CN')+' km':'未记录（按 0 计）')+'</span>'+
+      '<span class="meter" aria-hidden="true"><i class="'+status+'" style="width:'+Math.round(used*100)+'%"></i></span></span>'+
+      '<span class="price"><b>'+formatMoney(partsCents)+'</b><span>配件 · 工时 '+item.laborMin+' 分钟</span></span></label>';
+  }).join('');
+}
+function renderShops(){
+  $('shopGrid').innerHTML=SHOPS.map(s=>
+    '<button type="button" class="shop" data-shop="'+s.id+'" aria-pressed="'+(state.shopId===s.id)+'"><b>'+s.name+'</b><span>评分 '+s.rating+' · 距您 '+s.distanceKm+'km · '+s.bays+' 个工位</span><span class="price">工时 '+formatMoney(s.laborRateCents)+'/小时</span></button>').join('');
+}
+function renderSlots(){
+  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+    const st=slotState(day,hour);
+    const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
+    const left=shopOf().bays-seedTakenCount(day,hour,state.shopId)-(state.othersTaken.has(slotKey(day,hour))?1:0);
+    const label=st==='mine'?'✓ 我的预约':st==='taken'?'工位已满':st==='past'?'已过':st==='toolate'?'太晚':picked?'已选':'剩 '+left+' 工位';
+    const cls=picked?'picked':st;
+    const disabled=st!=='free'?'disabled':'';
+    return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
+      ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
+  }).join('')+'</tr>').join('');
+  $('slotTable').innerHTML=head+rows;
+  $('slotHint').textContent=shopOf().name+' · 已选项目预计施工 '+laborMinutes(selectedItems())+' 分钟，开始时段须保证 18:00 前完工；方向键在时段间漫游，Enter 选定。';
+}
+function renderQuote(){
+  const items=selectedItems(),quote=computeQuote(items,shopOf(),false);
+  $('quoteList').innerHTML=(quote.lines.length?quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join(''):'<li><span>尚未勾选项目</span><span>¥0.00</span></li>')+
+    '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
+  const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';
+  $('quoteNote').textContent=hasOrder?'已有进行中工单；接车前改期先在上方选新时段，再到工单卡点改期。':
+    state.picked?'已选 '+shopOf().name+' '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计施工 '+quote.minutes+' 分钟。':
+    items.length?'尚未选择时段，选定后可预约。':'先勾选至少一个保养项目。';
+  $('orderBtn').disabled=hasOrder||!state.picked||!items.length;
+}
+function renderOrder(){
+  const panel=$('orderPanel'),order=state.order;
+  if(!order){panel.hidden=true;return;}
+  panel.hidden=false;
+  const shop=SHOPS.find(s=>s.id===order.shopId);
+  const quote=orderQuote();
+  let html='';
+  if(order.status==='cancelled'){
+    html='<div class="banner err">预约已取消，工位时段已释放。可以重新选时段预约。</div>';
+  }else{
+    const steps=STAGES.map((s,i)=>
+      '<li class="'+(i<order.stage||order.status==='done'?'done':i===order.stage?'now':'')+'"'+(i===order.stage&&order.status!=='done'?' aria-current="step"':'')+'>'+s+'</li>').join('');
+    html='<p style="margin:0 0 4px"><b>'+VEHICLES.find(v=>v.id===order.vehicleId).name+'</b> · '+order.mileage.toLocaleString('zh-CN')+' km · '+order.itemIds.length+' 个项目</p>'+
+      '<p class="hint" style="margin:0">'+shop.name+' · '+dateLabel(order.day)+' '+order.hour+':00 到店 · 预计施工 '+quote.minutes+' 分钟 · 应付 '+formatMoney(quote.totalCents)+'</p>'+
+      '<ol class="steps">'+steps+'</ol>';
+    if(order.status==='done'){
+      html+='<div class="banner ok">保养完成已交车（模拟），实付 '+formatMoney(quote.totalCents)+'。下次保养里程已按本次项目重置的口径见 DESIGN.md。</div>';
+    }else if(order.stage===2&&order.extra==='pending'){
+      html+='<div class="banner">检测建议增项：<b>'+EXTRA_ITEM.name+'</b>，'+EXTRA_ITEM.reason+'增项价 '+formatMoney(computeQuote([],shop,true).totalCents)+'（含工时）。确认后施工并计入总价。</div>'+
+        '<div class="row"><button type="button" class="act primary" id="extraYes">确认增项</button>'+
+        '<button type="button" class="act" id="extraNo">拒绝增项</button></div>';
+    }else{
+      html+='<div class="row"><button type="button" class="act primary" id="advanceBtn">推进到「'+STAGES[order.stage+1]+'」（模拟）</button></div>';
+    }
+    if(order.extra==='confirmed')html+='<p class="hint">检测增项已确认并计入总价。</p>';
+    if(order.extra==='rejected')html+='<p class="hint">检测增项已拒绝，总价未变。</p>';
+    if(order.status!=='done'){
+      html+='<p class="hint">'+(order.stage>=1?'已接车，不可取消或改期。':'接车前可免费取消或改期。')+'</p>'+
+        '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(order.stage>=1?'disabled':'')+'>改期到已选时段</button>'+
+        '<button type="button" class="act" id="cancelBtn" '+(order.stage>=1?'disabled':'')+'>取消预约</button></div>';
+    }
+  }
+  $('orderBody').innerHTML=html;
+  const a=$('advanceBtn');if(a)a.addEventListener('click',advanceWorkOrder);
+  const y=$('extraYes');if(y)y.addEventListener('click',confirmExtra);
+  const n=$('extraNo');if(n)n.addEventListener('click',rejectExtra);
+  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleOrder);
+  const c=$('cancelBtn');if(c)c.addEventListener('click',cancelOrder);
+}
+function renderLog(){
+  $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+}
+function renderAll(){renderCar();renderItems();renderShops();renderSlots();renderQuote();renderOrder();renderLog();}
+/* 事件 */
+$('vehicleChips').addEventListener('click',e=>{const b=e.target.closest('[data-vehicle]');if(b)setVehicle(b.dataset.vehicle);});
+$('mileageRange').addEventListener('input',e=>setMileage(Number(e.target.value)));
+$('itemList').addEventListener('change',e=>{const b=e.target.closest('[data-item]');if(b)toggleItem(b.dataset.item);});
+$('shopGrid').addEventListener('click',e=>{const b=e.target.closest('[data-shop]');if(b)setShop(b.dataset.shop);});
+$('slotTable').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
+});
+function onSlotKeydown(e){
+  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
+  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
+  const hi=SLOT_HOURS.indexOf(hour);
+  let nd=day,nh=hi;
+  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
+  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
+  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
+  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
+  else return;
+  e.preventDefault();
+  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
+  if(target)target.focus();
+}
+$('slotTable').addEventListener('keydown',onSlotKeydown);
+$('simulateBtn').addEventListener('click',simulateOthers);
+$('orderBtn').addEventListener('click',placeOrder);
+$('clock6').addEventListener('click',()=>advanceClock(6));
+$('clock24').addEventListener('click',()=>advanceClock(24));
+$('resetBtn').addEventListener('click',()=>{state=freshState();syncCheckedToDue();log('演示已重置');renderAll();announce('演示已重置');});
+renderAll();
+</script>
+</body>
+</html>
