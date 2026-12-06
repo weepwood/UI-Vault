@@ -20,7 +20,9 @@ export const COVERS = new Set(assetSchema.properties.cover.enum);
 const isText = value => typeof value === 'string' && value.trim().length > 0;
 const isStrings = value => Array.isArray(value) && value.length > 0 && value.every(isText);
 export {normalizeEol};
-export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')),null,2)+'\n';
+// 生成清单为紧凑 JSON：权威元数据在 catalog/assets/<id>.json 逐条维护，
+// content/assets.json 只供主站首屏加载，不手改；紧凑格式控制清单体积预算。
+export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')))+'\n';
 
 export function checkCategories(categories) {
   const errors=[];
