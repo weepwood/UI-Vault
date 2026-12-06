@@ -1000,6 +1000,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与成绩结算代码为独立实现。
 - 链式内嵌第 104 轮（2026-12-07，主题：数织竞速变体实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 111. [在线瀑布流 · 列高均衡、增量追加与断点重排](../demos/curated/masonry-lab/index.html)
+
+- 来源：[Carbon Design System · 2x Grid](https://carbondesignsystem.com/guidelines/2x-grid/overview/) 布局指南的断点与列结构方向（断点内列数固定、流式网格按列分配、动态内容先分清用户目标是看更多条目还是每条看更多）与 [Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的状态反馈方向；实施前实际打开官方 2x Grid 指南与模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/masonry-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；卡片主题与文案为本地虚构占位，状态只在页面内存，不联网、不保存数据。列高分配与增量/重排状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第一篇非 component 类 curated 实验。
+- 当前能力：确定性种子（`mulberry32`）生成不等高虚构卡片（16 个虚构主题、高度 3–8 单位 ×24px、骨架行数 2–5），初始 12 张、每批追加 6 张且序号不重号；`assignColumns` 最矮列优先贪心全量分配（同高取最左列），`columnHeights`/`heightSpread`/`balanceRate` 同源派生列高、列高差与均衡率；`addBatch` 走 `placeAppend` 只放新卡片、已有卡片一张不动，`removeCard` 删除只留空缺使列高差扩大，`rebalance` 全量重排并用 `countMoved` 统计换列数；列数 1/2/3/4 可手动切换或自动跟随画布容器宽度断点（`columnsForWidth` <560/860/1180px，ResizeObserver 防抖触发）；焦点双模式——Tab 恒为 DOM 按列顺序并以 `orderMismatch` 量化与阅读顺序的错位，方向键在视觉模式按列几何步进、阅读模式沿生成序号步进，Delete 删除聚焦卡片；aria-live 节流播报、响应式、prefers-reduced-motion 静态呈现。与 flip-grid-lab 的区别是关注列高分配而非 FLIP 位移动画，与 virtual-scroll-lab 的区别是全量渲染不等高卡片而非等高行虚拟窗口，与 sticky-scrollytelling-lab 的区别是布局变化来自追加/删除/重排/断点而非滚动驱动。
+- 优先精调：断点阈值与列数档位、卡片高度单位范围与列间距、批大小与初始卡片数、增量追加与全量重排的触发策略、焦点双模式步进口径。
+- 授权边界：仅参考布局与交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；分配算法与状态机代码为独立实现。
+- 链式内嵌第 105 轮（2026-12-07，主题：瀑布流布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
