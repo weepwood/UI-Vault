@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线数织竞速 · 限时填涂、错误计数与完赛成绩</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与填涂格、--muted 次级与已完成线索、--accent 主操作与判错（朱红）、--ok 完成绿、--warn 提示橙、--line 分隔线；焦点行列用浅黄高亮、五格分隔用深一号线、判错格红框闪示。
+   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按图案边长等分，格子随容器宽缩放，15×15 时线索字号自动收紧。
+   可调交互：三档图案与各自限时、错填罚时秒数与错误上限、提示次数上限与扣分、每格填对分与完赛剩余时间奖励、填涂/标叉模式与三态循环。
+   与 nonogram-lab 的区别：本实验是竞速口径——倒计时、落子即时判定（错填/错标当场拦下并罚时）、三错提前结束、提示限量扣分、禁用撤销；对方是教学口径（事后校验标错、正计时、提示代填不限量）。
+   数据边界：图案为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--hl:#fdf3d8;--mark:#8a8f98}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:600px}
+.corner{background:var(--soft)}
+.clue{background:var(--soft);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25}
+.clue.done{color:var(--muted);opacity:.55}
+.clue.col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 0;font-size:13px}
+.clue.row{display:flex;justify-content:flex-end;align-items:center;gap:5px;padding:0 6px;font-size:13px;white-space:nowrap}
+.board.small .clue{font-size:11px}
+.cell{aspect-ratio:1;background:var(--cell-bg);border:0;padding:0;cursor:pointer;position:relative;font-size:13px;color:var(--mark)}
+.cell.hl{background:var(--hl)}
+.cell.fill{background:var(--ink)}
+.cell.mark::after{content:"×";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+.cell.sepR{box-shadow:inset -2px 0 0 #9a9ea6}
+.cell.sepB{box-shadow:inset 0 -2px 0 #9a9ea6}
+.cell.sepR.sepB{box-shadow:inset -2px 0 0 #9a9ea6,inset 0 -2px 0 #9a9ea6}
+.cell.hint{box-shadow:inset 0 0 0 3px var(--warn)}
+.cell.err{background:var(--bad);box-shadow:inset 0 0 0 3px var(--accent)}
+.cell:disabled{cursor:not-allowed;opacity:.75}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:var(--bad);color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线数织竞速 · 限时填涂、错误计数与完赛成绩</h1>
+<p class="sub">虚构演示（竞速口径）：在限时内按行列线索填涂拼图。落子即时判定——填对计分；填错或标错当场拦下，记一次错误并扣 10 秒，错误满 3 次或倒计时归零立即结束；提示每局限 3 次且每次扣 15 分；竞速禁用撤销。完赛成绩 = 填对得分 − 提示扣分 + 剩余时间奖励。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>题目（限时）</h2>
+<div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本题</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="undo">撤销（竞速禁用）</button>
+<button class="act" type="button" id="advance">推进 1 秒</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="mode-fill" aria-pressed="true">填涂模式</button>
+<button class="act" type="button" id="mode-mark" aria-pressed="false">标叉模式</button>
+<button class="act" type="button" id="hint">提示一格（限 3 次）</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：方向键在棋盘上移动焦点，回车按当前模式操作焦点格，空格循环三态，M 切换模式，U 撤销（竞速禁用，会说明原因），H 提示，P 暂停。空格循环到填涂/标叉同样即时判定。线索数字表示该行/列中连续填涂段的长度，多段之间至少隔一格；线索置灰表示该行列的填涂段已与线索一致（不代表位置唯一确定）。减少动效偏好下倒计时不自动推进，用「推进 1 秒」手动推进，判定口径不变。</p>
+</section>
+<section class="card" aria-label="数织竞速棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board" id="board" role="grid" aria-label="数织竞速棋盘" tabindex="-1"></div>
+<div class="feedback" id="feedback">选择题目后点任意格开始倒计时；先看线索最长的行列。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。数织为经典逻辑拼图玩法机制，图案与文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const PUZZLES=[
+{name:'爱心',level:'入门',limit:120,rows:['X...X','XX.XX','XXXXX','.XXX.','..X..']},
+{name:'小船',level:'进阶',limit:300,rows:['....X.....','...XX.....','...XXX....','...XXXX...','...XXXXX..','.XXXXXXX..','..XXXXX...','XXXXXXXXXX','.XXXXXXXX.','..XXXXXX..']},
+{name:'蘑菇',level:'挑战',limit:600,rows:['....XXXXXXX....','..XXXXXXXXXXX..','.XXXXXXXXXXXXX.','.XX..XXXXX..XX.','.XXXXXXXXXXXXX.','..XXXXXXXXXXX..','....XXXXXXX....','......XXX......','.....XXXXX.....','.....XXXXX.....','....XXXXXXX....','....XXXXXXX....','....XXXXXXX....','....XXXXXXX....','....XXXXXXX....']}
+];
+const MAX_ERRORS=3,PENALTY_SECONDS=10,HINT_LIMIT=3,SCORE_PER_FILL=10,HINT_COST=15,TIME_BONUS_PER_SEC=2;
+const REASONS={paused:'已暂停，先继续再操作。',won:'本局已完赛，可重开或换题。',lost:'本局已结束，可重开或换题。'};
+const hooks={render:function(){},announce:function(){}};
+const state={puzzle:0,grid:[],mode:'fill',status:'playing',started:false,steps:0,errors:0,hints:0,remaining:0,focusIdx:0,hintIdx:-1,errorIdx:-1,finishReason:'',feedback:'选择题目后点任意格开始倒计时；先看线索最长的行列。',feedbackKind:''};
+function puzzleData(i){const p=PUZZLES[i];return{name:p.name,level:p.level,size:p.rows.length,limit:p.limit,rows:p.rows};}
+function solutionOf(i){const out=[];for(const row of PUZZLES[i].rows)for(const ch of row)out.push(ch==='X'?1:0);return out;}
+function cluesForLine(line){const out=[];let run=0;for(const v of line){if(v===1){run++;}else if(run){out.push(run);run=0;}}if(run)out.push(run);return out.length?out:[0];}
+function rowClues(i){const p=PUZZLES[i],n=p.rows.length,out=[];for(let r=0;r<n;r++){const line=[];for(let c=0;c<n;c++)line.push(p.rows[r][c]==='X'?1:0);out.push(cluesForLine(line));}return out;}
+function colClues(i){const p=PUZZLES[i],n=p.rows.length,out=[];for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(p.rows[r][c]==='X'?1:0);out.push(cluesForLine(line));}return out;}
+function lineSatisfied(cells,clues){const runs=cluesForLine(cells.map(v=>v===1?1:0));if(runs.length!==clues.length)return false;return runs.every((v,k)=>v===clues[k]);}
+function size(){return PUZZLES[state.puzzle].rows.length;}
+function solution(){return solutionOf(state.puzzle);}
+function timeLimit(){return PUZZLES[state.puzzle].limit;}
+function usedSeconds(){return timeLimit()-state.remaining;}
+function totalFilled(){return solution().reduce((a,b)=>a+b,0);}
+function correctCount(){const sol=solution();let n=0;for(let i=0;i<sol.length;i++)if(state.grid[i]===1&&sol[i]===1)n++;return n;}
+function isSolved(){const sol=solution();for(let i=0;i<sol.length;i++){if((state.grid[i]===1)!==(sol[i]===1))return false;}return true;}
+function progressRate(){const t=totalFilled();return t?Math.round(correctCount()/t*100):0;}
+function currentScore(){return Math.max(0,correctCount()*SCORE_PER_FILL-state.hints*HINT_COST);}
+function finalScore(){return currentScore()+(state.status==='won'?state.remaining*TIME_BONUS_PER_SEC:0);}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function finishGame(reason){state.finishReason=reason;
+if(reason==='win'){state.status='won';setFeedback('完赛！图案「'+PUZZLES[state.puzzle].name+'」已拼出：成绩 '+finalScore()+' 分（填对 '+correctCount()+' 格 ×'+SCORE_PER_FILL+' − 提示 '+state.hints+' 次 ×'+HINT_COST+' + 剩余 '+formatTime(state.remaining)+' 奖励 '+state.remaining*TIME_BONUS_PER_SEC+'），错误 '+state.errors+'/'+MAX_ERRORS+'，用时 '+formatTime(usedSeconds())+'。','ok',true);}
+else if(reason==='errors'){state.status='lost';setFeedback('错误已达 '+MAX_ERRORS+' 次，本局提前结束：成绩 '+finalScore()+' 分，填对 '+correctCount()+'/'+totalFilled()+' 格，用时 '+formatTime(usedSeconds())+'。可重开或换题。','bad',true);}
+else{state.status='lost';setFeedback('时间到，本局结束：成绩 '+finalScore()+' 分，填对 '+correctCount()+'/'+totalFilled()+' 格，错误 '+state.errors+'/'+MAX_ERRORS+'。可重开或换题。','bad',true);}
+hooks.render();}
+function registerError(idx,kind){const n=size(),r=Math.floor(idx/n)+1,c=idx%n+1;state.errors++;state.errorIdx=idx;state.remaining=Math.max(0,state.remaining-PENALTY_SECONDS);state.started=true;
+if(state.errors>=MAX_ERRORS){finishGame('errors');return false;}
+if(state.remaining<=0){finishGame('time');return false;}
+setFeedback((kind==='fill'?'填错了':'标错了')+'：第 '+r+' 行第 '+c+' 列'+(kind==='fill'?'不应填涂':'其实应填涂')+'，已拦下。错误 '+state.errors+'/'+MAX_ERRORS+'，扣 '+PENALTY_SECONDS+' 秒，剩余 '+formatTime(state.remaining)+'。','bad',true);hooks.render();return false;}
+function attemptSet(idx,value){if(state.status!=='playing'){setFeedback(REASONS[state.status]||'当前状态不能操作。','bad',true);hooks.render();return false;}
+if(state.grid[idx]===value)return false;
+const sol=solution();
+if(value===1&&sol[idx]===0)return registerError(idx,'fill');
+if(value===2&&sol[idx]===1)return registerError(idx,'mark');
+state.grid[idx]=value;state.steps++;state.started=true;state.hintIdx=-1;state.errorIdx=-1;afterChange(idx);return true;}
+function afterChange(idx){const n=size(),r=Math.floor(idx/n)+1,c=idx%n+1;
+if(isSolved()){finishGame('win');return;}
+const rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const rowLine=[],colLine=[];for(let k=0;k<n;k++){rowLine.push(state.grid[(r-1)*n+k]);colLine.push(state.grid[k*n+(c-1)]);}
+if(lineSatisfied(rowLine,rc[r-1])&&lineSatisfied(colLine,cc[c-1]))setFeedback('第 '+r+' 行与第 '+c+' 列的填涂段都与线索一致。','ok',false);
+else if(lineSatisfied(rowLine,rc[r-1]))setFeedback('第 '+r+' 行的填涂段与线索一致，线索已置灰。','ok',false);
+else if(lineSatisfied(colLine,cc[c-1]))setFeedback('第 '+c+' 列的填涂段与线索一致，线索已置灰。','ok',false);
+hooks.render();}
+function paintCell(idx){if(state.status!=='playing'){setFeedback(REASONS[state.status]||'当前状态不能操作。','bad',true);hooks.render();return false;}
+const target=state.mode==='fill'?(state.grid[idx]===1?0:1):(state.grid[idx]===2?0:2);return attemptSet(idx,target);}
+function cycleCell(idx){if(state.status!=='playing'){setFeedback(REASONS[state.status]||'当前状态不能操作。','bad',true);hooks.render();return false;}
+return attemptSet(idx,(state.grid[idx]+1)%3);}
+function markCell(idx){if(state.status!=='playing'){setFeedback(REASONS[state.status]||'当前状态不能操作。','bad',true);hooks.render();return false;}
+return attemptSet(idx,state.grid[idx]===2?0:2);}
+function setMode(m){if(m!=='fill'&&m!=='mark')return false;state.mode=m;setFeedback(m==='fill'?'已切换到填涂模式。':'已切换到标叉模式。','',false);hooks.render();return true;}
+function undoMove(){setFeedback('竞速模式禁用撤销：落子即时判定，错填错标会被当场拦下并罚时，不需要事后回退。','bad',true);hooks.render();return false;}
+function hintMove(){if(state.status!=='playing'){setFeedback(REASONS[state.status]||'当前状态不能提示。','bad',true);hooks.render();return -1;}
+if(state.hints>=HINT_LIMIT){setFeedback('提示次数已用完（每局限 '+HINT_LIMIT+' 次）。','bad',true);hooks.render();return -1;}
+const sol=solution(),n=size();
+for(let i=0;i<sol.length;i++){if(sol[i]===1&&state.grid[i]!==1){state.hints++;state.grid[i]=1;state.steps++;state.started=true;state.hintIdx=i;state.errorIdx=-1;setFeedback('提示（'+state.hints+'/'+HINT_LIMIT+'，扣 '+HINT_COST+' 分）：第 '+(Math.floor(i/n)+1)+' 行第 '+(i%n+1)+' 列应填涂，已替你填上。','ok',true);afterChangeSilent();hooks.render();return i;}}
+setFeedback('没有可提示的格子了。','',true);hooks.render();return -1;}
+function afterChangeSilent(){if(isSolved())finishGame('win');}
+function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，倒计时冻结。按 P 或点「继续」恢复。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续竞速。','',true);hooks.render();return false;}return state.status==='paused';}
+function tickTimer(){if(state.status==='playing'&&state.started){if(state.remaining>0)state.remaining--;if(state.remaining<=0){finishGame('time');}}return state.remaining;}
+function advanceTimer(){if(state.status==='playing'){if(state.remaining>0)state.remaining--;if(state.remaining<=0){finishGame('time');}else hooks.render();}return state.remaining;}
+function newGame(i){state.puzzle=i;const n=size();state.grid=new Array(n*n).fill(0);state.status='playing';state.started=false;state.steps=0;state.errors=0;state.hints=0;state.remaining=timeLimit();state.focusIdx=0;state.hintIdx=-1;state.errorIdx=-1;state.finishReason='';setFeedback('题目「'+PUZZLES[i].name+'」（'+PUZZLES[i].level+' · '+n+'×'+n+' · 限时 '+formatTime(timeLimit())+'）：点任意格开始倒计时，错填错标扣 '+PENALTY_SECONDS+' 秒。','');hooks.render();}
+function selectPuzzle(i){if(!PUZZLES[i]){setFeedback('题目不存在。','bad',true);hooks.render();return false;}newGame(i);return true;}
+function restartGame(){newGame(state.puzzle);}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const boardEl=document.getElementById('board');
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function cellLabel(idx){const n=size(),r=Math.floor(idx/n)+1,c=idx%n+1;const s=state.grid[idx]===1?'已填涂':(state.grid[idx]===2?'已标叉':'空白');return '第 '+r+' 行第 '+c+' 列，'+s+(idx===state.errorIdx?'，上次判错位置':'');}
+function renderStats(){const over=state.status==='won'||state.status==='lost';const score=over?finalScore():currentScore();
+document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.remaining)+'</b><span>剩余时间</span></div><div><b>'+score+'</b><span>得分</span></div><div><b>'+state.errors+'/'+MAX_ERRORS+'</b><span>错误</span></div><div><b>'+state.hints+'/'+HINT_LIMIT+'</b><span>提示</span></div><div><b>'+correctCount()+'/'+totalFilled()+'</b><span>填对格</span></div><div><b>'+({playing:state.started?'竞速中':'未开始',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]+'</b><span>状态</span></div>';
+document.getElementById('progress-bar').style.width=progressRate()+'%';
+const p=puzzleData(state.puzzle);document.getElementById('level-info').textContent='题目「'+p.name+'」（'+p.level+' · '+p.size+'×'+p.size+' · 限时 '+formatTime(p.limit)+'）；模式：'+(state.mode==='fill'?'填涂':'标叉')+'；错填/错标扣 '+PENALTY_SECONDS+' 秒，满 '+MAX_ERRORS+' 次错误提前结束；提示每次扣 '+HINT_COST+' 分；完赛每剩余 1 秒 +'+TIME_BONUS_PER_SEC+' 分'+(reducedMotion?'；减少动效：倒计时手动推进。':'')+'。';
+const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
+document.getElementById('mode-fill').setAttribute('aria-pressed',state.mode==='fill'?'true':'false');
+document.getElementById('mode-mark').setAttribute('aria-pressed',state.mode==='mark'?'true':'false');
+document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+p.size+'×'+p.size+'）';
+const sw=document.getElementById('puzzle-switch');sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+' · '+formatTime(pz.limit)+'</button>';}).join('');
+sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
+function renderBoard(){const n=size(),rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const fr=Math.floor(state.focusIdx/n),fc=state.focusIdx%n;const disabled=state.status!=='playing';
+boardEl.className='board'+(n>=15?' small':'');boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
+let html='<div class="corner" aria-hidden="true"></div>';
+for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(state.grid[r*n+c]);html+='<div class="clue col'+(lineSatisfied(line,cc[c])?' done':'')+'" aria-hidden="true">'+cc[c].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';}
+for(let r=0;r<n;r++){const line=[];for(let c2=0;c2<n;c2++)line.push(state.grid[r*n+c2]);
+html+='<div class="clue row'+(lineSatisfied(line,rc[r])?' done':'')+'" aria-hidden="true">'+rc[r].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';
+for(let c=0;c<n;c++){const idx=r*n+c;let cls='cell';if(state.grid[idx]===1)cls+=' fill';if(state.grid[idx]===2)cls+=' mark';if(fr===r||fc===c)cls+=' hl';if((c+1)%5===0&&c!==n-1)cls+=' sepR';if((r+1)%5===0&&r!==n-1)cls+=' sepB';if(idx===state.hintIdx)cls+=' hint';if(idx===state.errorIdx)cls+=' err';
+html+='<button type="button" class="'+cls+'" data-idx="'+idx+'" aria-label="'+cellLabel(idx)+'"'+(disabled?' disabled':'')+'></button>';}}
+boardEl.innerHTML=html;
+boardEl.setAttribute('aria-label','数织竞速棋盘 '+n+'×'+n+'，题目 '+PUZZLES[state.puzzle].name+'，剩余 '+formatTime(state.remaining)+'，错误 '+state.errors+'/'+MAX_ERRORS+'，已填对 '+correctCount()+' 格，共 '+totalFilled()+' 格，状态 '+({playing:'竞速中',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]);
+boardEl.querySelectorAll('button.cell').forEach(function(b){const idx=Number(b.getAttribute('data-idx'));
+b.addEventListener('click',function(){state.focusIdx=idx;paintCell(idx);});
+b.addEventListener('contextmenu',function(e){e.preventDefault();state.focusIdx=idx;markCell(idx);});
+b.addEventListener('focus',function(){if(state.focusIdx!==idx){state.focusIdx=idx;renderBoardOnly();}});
+b.addEventListener('pointerenter',function(){if(state.focusIdx!==idx){state.focusIdx=idx;renderBoardOnly();}});});}
+function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus){const b=boardEl.querySelector('button.cell[data-idx="'+state.focusIdx+'"]');if(b)b.focus();}}
+function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+hooks.render=renderAll;
+function focusCell(idx){state.focusIdx=idx;renderBoardOnly();const b=boardEl.querySelector('button.cell[data-idx="'+idx+'"]');if(b)b.focus();}
+function onBoardKeydown(e){const n=size();const r=Math.floor(state.focusIdx/n),c=state.focusIdx%n;const k=e.key;
+if(k==='ArrowLeft'){e.preventDefault();focusCell(r*n+Math.max(0,c-1));}
+else if(k==='ArrowRight'){e.preventDefault();focusCell(r*n+Math.min(n-1,c+1));}
+else if(k==='ArrowUp'){e.preventDefault();focusCell(Math.max(0,r-1)*n+c);}
+else if(k==='ArrowDown'){e.preventDefault();focusCell(Math.min(n-1,r+1)*n+c);}
+else if(k==='Enter'){e.preventDefault();paintCell(state.focusIdx);}
+else if(k===' '){e.preventDefault();cycleCell(state.focusIdx);}
+else if(k==='m'||k==='M'){e.preventDefault();setMode(state.mode==='fill'?'mark':'fill');}
+else if(k==='u'||k==='U'){e.preventDefault();undoMove();}
+else if(k==='h'||k==='H'){e.preventDefault();hintMove();}
+else if(k==='p'||k==='P'){e.preventDefault();togglePause();}}
+boardEl.addEventListener('keydown',onBoardKeydown);
+document.getElementById('restart').addEventListener('click',function(){restartGame();});
+document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('undo').addEventListener('click',function(){undoMove();});
+document.getElementById('advance').addEventListener('click',function(){advanceTimer();});
+document.getElementById('mode-fill').addEventListener('click',function(){setMode('fill');});
+document.getElementById('mode-mark').addEventListener('click',function(){setMode('mark');});
+document.getElementById('hint').addEventListener('click',function(){hintMove();});
+window.setInterval(function(){if(reducedMotion)return;const before=state.remaining,st=state.status;tickTimer();if(state.remaining!==before&&state.status===st)renderStats();},1000);
+newGame(0);
+</script>
+</body>
+</html>

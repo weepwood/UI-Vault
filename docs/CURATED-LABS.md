@@ -991,6 +991,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与欧拉路径求解代码为独立实现。
 - 链式内嵌第 103 轮（2026-12-07，主题：一笔画双向变体实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 110. [在线数织竞速 · 限时填涂、错误计数与完赛成绩](../demos/curated/nonogram-race-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/nonogram-race-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；图案为本地预置的虚构演示，状态只在页面内存，不联网、不保存成绩。即时判定、罚时与成绩结算状态机为自写，取舍写在同目录 `DESIGN.md`。数织为经典逻辑拼图玩法机制，图案、配色与文案自写，不使用商业游戏素材。
+- 当前能力：三档预置图案（爱心 5×5·15 格·限时 120 秒 / 小船 10×10·51 格·300 秒 / 蘑菇 15×15·119 格·600 秒），行列线索由图案同源派生（`cluesForLine`/`rowClues`/`colClues`），`lineSatisfied` 段长吻合后线索置灰；落子单入口 `attemptSet` 即时判定——填对落子、填错或标错走 `registerError` 当场拦下（不落子、错误 +1、扣 10 秒、判错格红框），清空永远允许，盘面恒无错格；错误满 3 次 `finishGame('errors')` 提前结束，罚时扣到 0 或倒计时归零 `finishGame('time')`，全部格子与图案一致 `finishGame('win')` 完赛；成绩同源派生（`currentScore` 填对 ×10 − 提示 ×15 下限 0，`finalScore` 完赛再加剩余秒数 ×2）；`hintMove` 提示限 3 次、每次代填一格并扣分，`undoMove` 竞速禁用并说明理由；`tickTimer` 首次落子后倒计时、暂停冻结，减少动效时 `advanceTimer` 手动推进；棋盘 role=grid、每格原生按钮含行列三态 aria-label、方向键漫游焦点并高亮整行整列、五格分隔线，aria-live 节流播报、响应式、prefers-reduced-motion。与 nonogram-lab 的区别是判定与计时状态机（对方教学口径：事后校验标错、正计时、提示不限量、可撤销；本实验竞速口径：即时判定罚时、倒计时、三错结束、提示限量扣分、禁用撤销），与 sudoku-lab 的区别是约束为行列计数线索且有罚时结算（对方为数字唯一性约束），与 typing-lab 的区别是填涂推理而非逐字输入。
+- 优先精调：三档限时标定、罚时秒数与错误上限、提示扣分与次数上限、完赛时间奖励口径、判错格的视觉反馈方式。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与成绩结算代码为独立实现。
+- 链式内嵌第 104 轮（2026-12-07，主题：数织竞速变体实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
