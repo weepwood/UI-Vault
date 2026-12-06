@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复诊配药 · 续方审核、医保结算与配送跟踪</title>
+<style>
+/* TUNING
+   主题：浅青灰纸底 + 深青主色；审核、医保与配送状态均用文字和符号双表达，不只靠颜色。
+   布局阈值：>1020px 左侧处方/药品、右侧审核结算；<1020px 单列堆叠，结算表可横向滚动。
+   可调交互：虚构处方与药品在 PRESCRIPTIONS，医保比例/起付线/封顶线在 INSURANCE_PLANS，
+   配送费与阶段在 DELIVERY_METHODS；金额全程整数分。
+*/
+:root{--bg:#edf3f2;--panel:#fdfefe;--ink:#1d2b2a;--muted:#61726f;--line:#d3dfdc;--accent:#0f766e;--accent-soft:#e0f2ef;--ok:#2e7d4f;--warn:#93630b;--bad:#b3261e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 14px;max-width:82ch}
+.notice{border:1px solid #ead9a8;background:#fdf6e3;color:#6b520d;border-radius:12px;padding:10px 12px;margin-bottom:20px;font-size:13px}
+.layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;color:inherit}
+.card[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.card b{display:block;font-size:15px}
+.card span{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
+.tag.ok{background:#e6f4ec;color:var(--ok)}
+.tag.warn{background:#fdf6e3;color:var(--warn)}
+.tag.bad{background:#fdecea;color:var(--bad)}
+.tag.info{background:var(--accent-soft);color:var(--accent)}
+.meds{display:grid;gap:8px}
+.med{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:12px;align-items:center}
+.med.on{border-color:var(--accent);background:var(--accent-soft)}
+.med input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.med .grow{flex:1;min-width:0}
+.med b{font-size:14px}
+.med span{color:var(--muted);font-size:12px;display:block}
+.qty{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.qty button{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit}
+.qty output{min-width:52px;text-align:center;font-weight:700}
+.price{text-align:right;font-size:13px;white-space:nowrap;min-width:82px}
+.price b{color:var(--accent)}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;color:var(--muted);font-weight:600}
+select,input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:#fdf6e3;border:1px solid #ead9a8;color:#6b520d}
+.banner.err{background:#fdecea;border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f4ec;border-color:#bfe3cc;color:#1d5c38}
+.banner.info{background:var(--accent-soft);border-color:#b9ddd7;color:#0b4f4a}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto}
+table.settle{width:100%;border-collapse:collapse;font-size:13px;min-width:300px}
+table.settle th,table.settle td{padding:7px 4px;border-bottom:1px dashed var(--line);text-align:right;vertical-align:top}
+table.settle th:first-child,table.settle td:first-child{text-align:left}
+table.settle tr.total td{border-bottom:0;font-size:16px;font-weight:800;padding-top:10px}
+table.settle .sub{color:var(--muted);font-size:12px;display:block;font-weight:400}
+.steps{display:flex;margin:12px 0;list-style:none;padding:0}
+.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#b9cdc9}
+.steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#b9cdc9}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ok);font-weight:600}
+.steps li.done::before,.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--accent);font-weight:700}
+.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+@media (max-width:620px){.med{align-items:flex-start;flex-wrap:wrap}.price{text-align:left}.steps li{font-size:11px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>复诊配药 · 续方审核、医保结算与配送跟踪</h1>
+  <p class="lede">虚构复诊配药演示：选择历史处方与药品后提交续方申请，由本地脚本模拟药师审核；审核通过后切换医保类型、起付线与封顶线实时试算统筹支付和个人自付（整数分），再选择取药方式并推进配送进度。</p>
+  <p class="notice"><strong>虚构模拟：</strong>处方、药品、医生、药师、医保参数与配送均为演示数据；不作医疗建议、不下诊断、不写用法用量，页面处方不能凭此购药。不联网、不保存、不真实结算。</p>
+
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="rx-h">
+        <h2 id="rx-h">1 · 历史处方</h2>
+        <div class="cards" id="prescriptionGrid" role="group" aria-label="历史处方"></div>
+        <p class="hint" id="prescriptionHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="med-h">
+        <h2 id="med-h">2 · 本次续方药品</h2>
+        <div class="meds" id="medicineList"></div>
+        <p class="hint">只展示虚构药品名称、规格占位、数量与金额，不展示用法用量。数量不得超过历史处方上限；甲类按全额计入医保基数，乙类先自付 20%，自费类不计入。</p>
+      </section>
+
+      <section class="panel" aria-labelledby="condition-h">
+        <h2 id="condition-h">3 · 续方前确认</h2>
+        <div class="field">
+          <label for="conditionSelect">近况变化（模拟审核依据）</label>
+          <select id="conditionSelect">
+            <option value="stable">无明显变化，按原处方续方</option>
+            <option value="changed">症状有变化，希望调整药品</option>
+            <option value="allergy">出现疑似不良反应</option>
+          </select>
+        </div>
+        <p class="hint">选择“症状有变化”或“疑似不良反应”时，模拟药师会驳回续方并提示重新问诊；这只是交互状态演示，不是医疗判断。</p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="submitBtn">提交续方申请（模拟）</button>
+          <button type="button" class="act" id="advanceReviewBtn" disabled>推进药师审核</button>
+        </div>
+        <div id="reviewBody" style="margin-top:14px"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="insurance-h">
+        <h2 id="insurance-h">医保结算试算</h2>
+        <div class="field">
+          <label>医保类型</label>
+          <div class="chips" id="insuranceChips" role="group" aria-label="医保类型"></div>
+        </div>
+        <div class="field">
+          <label for="deductibleSelect">本年度剩余起付线</label>
+          <select id="deductibleSelect">
+            <option value="0">已达起付线（剩余 ¥0）</option>
+            <option value="10000">还差 ¥100</option>
+            <option value="30000">还差 ¥300</option>
+            <option value="80000">还差 ¥800</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="capSelect">本年度统筹支付剩余额度（封顶线）</label>
+          <select id="capSelect">
+            <option value="500000">剩余 ¥5,000</option>
+            <option value="100000">剩余 ¥1,000</option>
+            <option value="10000">剩余 ¥100</option>
+            <option value="0">已达封顶线（剩余 ¥0）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>取药方式</label>
+          <div class="chips" id="deliveryChips" role="group" aria-label="取药方式"></div>
+        </div>
+        <div class="scroll"><table class="settle" id="settlementTable" aria-label="医保结算明细"></table></div>
+        <p class="hint" id="settlementNote"></p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="confirmBtn" disabled>确认结算并下单（模拟）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
+        <h2 id="order-h">配药与配送进度</h2>
+        <div id="orderBody"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="log-h">
+        <h2 id="log-h">模拟动态</h2>
+        <div class="row">
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+        <ul class="log" id="logList" style="margin-top:10px"></ul>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的表单与状态反馈方向，独立重实现，未复制其源码或图标。处方、药品、医保与配送均为虚构演示数据。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；续方审核 submitRefill/advanceReview、医保试算 computeSettlement、
+   下单 confirmOrder、配送 advanceDelivery 均为单入口，金额全程整数分。
+   药师审核与配送由本地脚本模拟并明确标注，不联网、不保存。 */
+/* PURE-LOGIC-START */
+const PRESCRIPTIONS=[
+  {id:'rx-a',name:'历史处方 A',doctor:'虚构医生甲',issued:'32 天前',validDays:58,status:'valid',
+   note:'仍在续方有效期内',medicines:[
+    {id:'a1',name:'示例药品 A',spec:'规格占位 · 盒装',category:'甲类',unitCents:4860,maxQty:4,defaultQty:2},
+    {id:'a2',name:'示例药品 B',spec:'规格占位 · 盒装',category:'乙类',unitCents:7250,maxQty:3,defaultQty:1},
+    {id:'a3',name:'示例药品 C',spec:'规格占位 · 盒装',category:'自费',unitCents:3180,maxQty:2,defaultQty:1}
+   ]},
+  {id:'rx-b',name:'历史处方 B',doctor:'虚构医生乙',issued:'76 天前',validDays:9,status:'soon',
+   note:'临近续方截止，请尽快提交',medicines:[
+    {id:'b1',name:'示例药品 D',spec:'规格占位 · 盒装',category:'甲类',unitCents:9640,maxQty:3,defaultQty:2},
+    {id:'b2',name:'示例药品 E',spec:'规格占位 · 盒装',category:'乙类',unitCents:5520,maxQty:4,defaultQty:2}
+   ]},
+  {id:'rx-c',name:'历史处方 C',doctor:'虚构医生丙',issued:'128 天前',validDays:-14,status:'expired',
+   note:'已超过续方期限，模拟审核将驳回',medicines:[
+    {id:'c1',name:'示例药品 F',spec:'规格占位 · 盒装',category:'甲类',unitCents:4380,maxQty:4,defaultQty:2},
+    {id:'c2',name:'示例药品 G',spec:'规格占位 · 盒装',category:'乙类',unitCents:6890,maxQty:2,defaultQty:1}
+   ]}
+];
+const INSURANCE_PLANS=[
+  {id:'employee',name:'职工医保',rate:0.8},
+  {id:'resident',name:'居民医保',rate:0.6},
+  {id:'self',name:'自费',rate:0}
+];
+const DELIVERY_METHODS=[
+  {id:'pickup',name:'药房自取',feeCents:0,stages:['待配药','配药完成','等待自取','已取药']},
+  {id:'standard',name:'普通配送',feeCents:600,stages:['待配药','已打包','配送中','已送达']},
+  {id:'express',name:'加急配送',feeCents:1500,stages:['待配药','已打包','加急配送中','已送达']}
+];
+const REVIEW_STAGES=['已提交','药师审核中','审核结果'];
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function eligibleCents(medicine,qty){
+  const amount=medicine.unitCents*qty;
+  if(medicine.category==='甲类')return amount;
+  if(medicine.category==='乙类')return Math.round(amount*0.8);
+  return 0;
+}
+function computeSettlement(input){
+  const lines=input.medicines.map(item=>({
+    id:item.medicine.id,name:item.medicine.name,category:item.medicine.category,qty:item.qty,
+    amountCents:item.medicine.unitCents*item.qty,
+    eligibleCents:eligibleCents(item.medicine,item.qty)
+  }));
+  const drugCents=lines.reduce((sum,line)=>sum+line.amountCents,0);
+  const eligibleBaseCents=lines.reduce((sum,line)=>sum+line.eligibleCents,0);
+  const categorySelfCents=drugCents-eligibleBaseCents;
+  const deductibleAppliedCents=Math.min(eligibleBaseCents,input.deductibleCents);
+  const afterDeductibleCents=Math.max(0,eligibleBaseCents-input.deductibleCents);
+  const pooledBeforeCapCents=Math.round(afterDeductibleCents*input.rate);
+  const pooledCents=Math.min(pooledBeforeCapCents,input.capRemainingCents);
+  const capLimitedCents=pooledBeforeCapCents-pooledCents;
+  const deliveryCents=input.deliveryFeeCents;
+  const totalCents=drugCents+deliveryCents;
+  const selfCents=totalCents-pooledCents;
+  return {lines,drugCents,eligibleBaseCents,categorySelfCents,deductibleAppliedCents,
+    afterDeductibleCents,pooledBeforeCapCents,pooledCents,capLimitedCents,
+    deliveryCents,totalCents,selfCents};
+}
+function reviewOutcome(prescription,condition,selectedCount){
+  if(selectedCount===0)return {approved:false,reason:'尚未选择药品，请至少选择一种后再提交。'};
+  if(prescription.status==='expired')return {approved:false,reason:'历史处方已超过续方期限，模拟药师驳回；请重新问诊后开具新处方。'};
+  if(condition==='changed')return {approved:false,reason:'近况已有变化，模拟药师驳回续方；调整药品须重新问诊评估。'};
+  if(condition==='allergy')return {approved:false,reason:'存在疑似不良反应，模拟药师驳回续方；请尽快联系医生或线下就医评估。'};
+  return {approved:true,reason:'处方在有效期内且近况无变化，模拟药师审核通过，可进入医保结算。'};
+}
+/* PURE-LOGIC-END */
+let state;
+function freshState(){
+  return {prescriptionId:'rx-a',selected:{},quantities:{},condition:'stable',
+    review:{phase:'idle',stage:0,approved:false,reason:''},
+    insuranceId:'employee',deductibleCents:10000,capRemainingCents:500000,
+    deliveryId:'standard',order:null,log:[]};
+}
+state=freshState();
+resetMedicineSelection();
+const $=id=>document.getElementById(id);
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
+function prescriptionOf(){return PRESCRIPTIONS.find(item=>item.id===state.prescriptionId);}
+function insuranceOf(){return INSURANCE_PLANS.find(item=>item.id===state.insuranceId);}
+function deliveryOf(){return DELIVERY_METHODS.find(item=>item.id===state.deliveryId);}
+function selectedMedicines(){
+  return prescriptionOf().medicines
+    .filter(medicine=>state.selected[medicine.id])
+    .map(medicine=>({medicine,qty:state.quantities[medicine.id]||medicine.defaultQty}));
+}
+function currentSettlement(){
+  return computeSettlement({medicines:selectedMedicines(),rate:insuranceOf().rate,
+    deductibleCents:state.deductibleCents,capRemainingCents:state.capRemainingCents,
+    deliveryFeeCents:deliveryOf().feeCents});
+}
+function resetMedicineSelection(){
+  state.selected={};state.quantities={};
+  prescriptionOf().medicines.forEach(medicine=>{
+    state.selected[medicine.id]=true;
+    state.quantities[medicine.id]=medicine.defaultQty;
+  });
+}
+function locked(){return Boolean(state.order);}
+function selectPrescription(id){
+  if(locked()||state.review.phase==='reviewing')return;
+  state.prescriptionId=id;
+  resetMedicineSelection();
+  state.review={phase:'idle',stage:0,approved:false,reason:''};
+  log('已切换到'+prescriptionOf().name+'，药品选择已按历史处方重置。');
+  announce('已选择'+prescriptionOf().name);
+  renderAll();
+}
+function toggleMedicine(id,checked){
+  if(locked()||state.review.phase==='reviewing'||state.review.phase==='approved')return;
+  state.selected[id]=checked;
+  if(state.review.phase==='rejected')state.review={phase:'idle',stage:0,approved:false,reason:''};
+  renderAll();
+}
+function setQuantity(id,delta){
+  if(locked()||state.review.phase==='reviewing'||state.review.phase==='approved')return;
+  const medicine=prescriptionOf().medicines.find(item=>item.id===id);
+  const next=Math.max(1,Math.min(medicine.maxQty,(state.quantities[id]||medicine.defaultQty)+delta));
+  state.quantities[id]=next;
+  state.selected[id]=true;
+  if(state.review.phase==='rejected')state.review={phase:'idle',stage:0,approved:false,reason:''};
+  announce(medicine.name+'数量 '+next+' 盒');
+  renderAll();
+}
+function submitRefill(){
+  if(locked()||state.review.phase==='reviewing'||state.review.phase==='approved')return;
+  if(selectedMedicines().length===0){
+    state.review={phase:'rejected',stage:2,approved:false,reason:reviewOutcome(prescriptionOf(),state.condition,0).reason};
+    log('续方申请未通过：未选择药品。');
+    announce(state.review.reason);
+    renderAll();
+    return;
+  }
+  state.review={phase:'reviewing',stage:0,approved:false,reason:'申请已提交，等待模拟药师审核。'};
+  log('续方申请已提交（模拟），等待药师审核。');
+  announce('续方申请已提交，等待模拟药师审核');
+  renderAll();
+}
+function advanceReview(){
+  if(state.review.phase!=='reviewing')return;
+  if(state.review.stage===0){
+    state.review.stage=1;
+    state.review.reason='模拟药师正在核对处方有效期、药品清单与近况确认。';
+    log('模拟药师开始审核。');
+    announce('模拟药师审核中');
+  }else{
+    const outcome=reviewOutcome(prescriptionOf(),state.condition,selectedMedicines().length);
+    state.review={phase:outcome.approved?'approved':'rejected',stage:2,
+      approved:outcome.approved,reason:outcome.reason};
+    log(outcome.approved?'模拟药师审核通过，可确认医保结算。':'模拟药师驳回：'+outcome.reason);
+    announce(outcome.reason);
+  }
+  renderAll();
+}
+function selectInsurance(id){
+  if(locked())return;
+  state.insuranceId=id;
+  announce('已切换为'+insuranceOf().name+'，结算已重算');
+  renderAll();
+}
+function setDeductible(cents){
+  if(locked())return;
+  state.deductibleCents=Number(cents);
+  renderAll();
+}
+function setCapRemaining(cents){
+  if(locked())return;
+  state.capRemainingCents=Number(cents);
+  renderAll();
+}
+function selectDelivery(id){
+  if(locked())return;
+  state.deliveryId=id;
+  announce('已选择'+deliveryOf().name+'，结算已重算');
+  renderAll();
+}
+function confirmOrder(){
+  if(state.review.phase!=='approved'||state.order)return;
+  const settlement=currentSettlement();
+  state.order={stage:0,deliveryId:state.deliveryId,settlement,
+    prescriptionName:prescriptionOf().name,insuranceName:insuranceOf().name};
+  log('已确认模拟结算，个人自付 '+formatMoney(settlement.selfCents)+'，进入待配药。');
+  announce('模拟下单成功，个人自付 '+formatMoney(settlement.selfCents));
+  renderAll();
+}
+function advanceDelivery(){
+  if(!state.order)return;
+  const method=DELIVERY_METHODS.find(item=>item.id===state.order.deliveryId);
+  if(state.order.stage>=method.stages.length-1)return;
+  state.order.stage+=1;
+  log('配送进度推进：'+method.stages[state.order.stage]+'（模拟）。');
+  announce(method.stages[state.order.stage]);
+  renderAll();
+}
+function cancelOrder(){
+  if(!state.order||state.order.stage>0)return;
+  state.order=null;
+  log('已取消模拟订单，审核通过状态保留，可重新确认结算。');
+  announce('模拟订单已取消');
+  renderAll();
+}
+function resetDemo(){
+  state=freshState();
+  resetMedicineSelection();
+  log('演示已重置。');
+  announce('演示已重置');
+  renderAll();
+}
+function statusTag(prescription){
+  if(prescription.status==='expired')return '<span class="tag bad">! 已过期</span>';
+  if(prescription.status==='soon')return '<span class="tag warn">◐ 临近截止</span>';
+  return '<span class="tag ok">✓ 有效</span>';
+}
+function renderPrescriptions(){
+  $('prescriptionGrid').innerHTML=PRESCRIPTIONS.map(prescription=>
+    '<button type="button" class="card" data-rx="'+prescription.id+'" aria-pressed="'+
+    (prescription.id===state.prescriptionId)+'" '+(locked()||state.review.phase==='reviewing'?'disabled':'')+'>'+
+    '<b>'+prescription.name+statusTag(prescription)+'</b>'+
+    '<span>'+prescription.doctor+' · '+prescription.issued+'开具</span>'+
+    '<span>'+(prescription.validDays>=0?'续方有效期剩余 '+prescription.validDays+' 天':'已超过续方期限 '+Math.abs(prescription.validDays)+' 天')+'</span>'+
+    '<span>'+prescription.note+'</span></button>').join('');
+  document.querySelectorAll('[data-rx]').forEach(button=>{
+    button.addEventListener('click',()=>selectPrescription(button.dataset.rx));
+  });
+  $('prescriptionHint').textContent='当前选择：'+prescriptionOf().name+'。切换处方会重置药品勾选与审核状态；审核中和下单后锁定。';
+}
+function renderMedicines(){
+  const disabled=locked()||state.review.phase==='reviewing'||state.review.phase==='approved';
+  $('medicineList').innerHTML=prescriptionOf().medicines.map(medicine=>{
+    const qty=state.quantities[medicine.id]||medicine.defaultQty;
+    const on=Boolean(state.selected[medicine.id]);
+    return '<div class="med'+(on?' on':'')+'">'+
+      '<input type="checkbox" id="med-'+medicine.id+'" data-med="'+medicine.id+'" '+(on?'checked':'')+' '+(disabled?'disabled':'')+'>'+
+      '<div class="grow"><label for="med-'+medicine.id+'"><b>'+medicine.name+'</b></label>'+
+      '<span>'+medicine.spec+' · '+medicine.category+' · 历史上限 '+medicine.maxQty+' 盒</span></div>'+
+      '<div class="qty" aria-label="'+medicine.name+'数量">'+
+      '<button type="button" data-dec="'+medicine.id+'" '+(disabled||qty<=1?'disabled':'')+' aria-label="减少'+medicine.name+'">−</button>'+
+      '<output aria-live="off">'+qty+' 盒</output>'+
+      '<button type="button" data-inc="'+medicine.id+'" '+(disabled||qty>=medicine.maxQty?'disabled':'')+' aria-label="增加'+medicine.name+'">+</button></div>'+
+      '<div class="price"><b>'+formatMoney(medicine.unitCents*qty)+'</b><span>'+formatMoney(medicine.unitCents)+' / 盒</span></div></div>';
+  }).join('');
+  document.querySelectorAll('[data-med]').forEach(input=>{
+    input.addEventListener('change',()=>toggleMedicine(input.dataset.med,input.checked));
+  });
+  document.querySelectorAll('[data-inc]').forEach(button=>{
+    button.addEventListener('click',()=>setQuantity(button.dataset.inc,1));
+  });
+  document.querySelectorAll('[data-dec]').forEach(button=>{
+    button.addEventListener('click',()=>setQuantity(button.dataset.dec,-1));
+  });
+}
+function renderReview(){
+  const review=state.review;
+  $('conditionSelect').value=state.condition;
+  $('conditionSelect').disabled=locked()||review.phase==='reviewing'||review.phase==='approved';
+  $('submitBtn').disabled=locked()||review.phase==='reviewing'||review.phase==='approved';
+  $('submitBtn').textContent=review.phase==='rejected'?'修改后重新提交（模拟）':'提交续方申请（模拟）';
+  $('advanceReviewBtn').disabled=review.phase!=='reviewing';
+  if(review.phase==='idle'){
+    $('reviewBody').innerHTML='<p class="hint">尚未提交。选择历史处方 C、症状变化或疑似不良反应，可查看模拟驳回路径。</p>';
+    return;
+  }
+  const bannerClass=review.phase==='approved'?'ok':review.phase==='rejected'?'err':'info';
+  const title=review.phase==='approved'?'✓ 审核通过':review.phase==='rejected'?'! 审核驳回':'◐ 审核进行中';
+  $('reviewBody').innerHTML=
+    '<ol class="steps" aria-label="续方审核进度">'+REVIEW_STAGES.map((stage,index)=>
+      '<li class="'+(index<review.stage?'done':index===review.stage?'now':'')+'">'+stage+'</li>').join('')+'</ol>'+
+    '<div class="banner '+bannerClass+'"><strong>'+title+'（脚本模拟）：</strong>'+review.reason+'</div>';
+}
+function renderSettlement(){
+  $('insuranceChips').innerHTML=INSURANCE_PLANS.map(plan=>
+    '<button type="button" class="chip" data-insurance="'+plan.id+'" aria-pressed="'+
+    (plan.id===state.insuranceId)+'" '+(locked()?'disabled':'')+'>'+plan.name+
+    (plan.rate?' '+Math.round(plan.rate*100)+'%':'')+'</button>').join('');
+  document.querySelectorAll('[data-insurance]').forEach(button=>{
+    button.addEventListener('click',()=>selectInsurance(button.dataset.insurance));
+  });
+  $('deductibleSelect').value=String(state.deductibleCents);
+  $('capSelect').value=String(state.capRemainingCents);
+  $('deductibleSelect').disabled=locked()||state.insuranceId==='self';
+  $('capSelect').disabled=locked()||state.insuranceId==='self';
+  $('deliveryChips').innerHTML=DELIVERY_METHODS.map(method=>
+    '<button type="button" class="chip" data-delivery="'+method.id+'" aria-pressed="'+
+    (method.id===state.deliveryId)+'" '+(locked()?'disabled':'')+'>'+method.name+' '+
+    (method.feeCents?formatMoney(method.feeCents):'免费')+'</button>').join('');
+  document.querySelectorAll('[data-delivery]').forEach(button=>{
+    button.addEventListener('click',()=>selectDelivery(button.dataset.delivery));
+  });
+  const s=currentSettlement();
+  const rows=s.lines.map(line=>'<tr><td>'+line.name+' × '+line.qty+
+    '<span class="sub">'+line.category+' · 医保基数 '+formatMoney(line.eligibleCents)+'</span></td><td>'+
+    formatMoney(line.amountCents)+'</td></tr>').join('');
+  $('settlementTable').innerHTML='<tbody>'+(rows||'<tr><td>尚未选择药品</td><td>¥0.00</td></tr>')+
+    '<tr><td>药品合计<span class="sub">医保基数 '+formatMoney(s.eligibleBaseCents)+'，类别先自付 '+formatMoney(s.categorySelfCents)+'</span></td><td>'+formatMoney(s.drugCents)+'</td></tr>'+
+    '<tr><td>起付线抵扣<span class="sub">剩余起付线 '+formatMoney(state.deductibleCents)+'</span></td><td>−'+formatMoney(s.deductibleAppliedCents)+'</td></tr>'+
+    '<tr><td>统筹支付<span class="sub">'+insuranceOf().name+' '+(insuranceOf().rate?Math.round(insuranceOf().rate*100)+'%':'不报销')+
+    (s.capLimitedCents?'，封顶线少付 '+formatMoney(s.capLimitedCents):'')+'</span></td><td>−'+formatMoney(s.pooledCents)+'</td></tr>'+
+    '<tr><td>'+deliveryOf().name+'<span class="sub">配送费不计入医保</span></td><td>'+formatMoney(s.deliveryCents)+'</td></tr>'+
+    '<tr class="total"><td>个人自付</td><td>'+formatMoney(s.selfCents)+'</td></tr></tbody>';
+  $('settlementNote').textContent=state.review.phase==='approved'
+    ?'模拟审核已通过，可确认结算；下单后医保与取药方式锁定。'
+    :'试算可先查看；须模拟药师审核通过后才能确认结算。';
+  $('confirmBtn').disabled=state.review.phase!=='approved'||locked()||selectedMedicines().length===0;
+}
+function renderOrder(){
+  const panel=$('orderPanel');
+  panel.hidden=!state.order;
+  if(!state.order){$('orderBody').innerHTML='';return;}
+  const method=DELIVERY_METHODS.find(item=>item.id===state.order.deliveryId);
+  const s=state.order.settlement;
+  const done=state.order.stage>=method.stages.length-1;
+  $('orderBody').innerHTML=
+    '<div class="banner info"><strong>'+state.order.prescriptionName+'</strong> · '+state.order.insuranceName+
+    ' · '+method.name+'<br>统筹支付 '+formatMoney(s.pooledCents)+'，个人自付 '+formatMoney(s.selfCents)+'（模拟）</div>'+
+    '<ol class="steps" aria-label="配药配送进度">'+method.stages.map((stage,index)=>
+      '<li class="'+(index<state.order.stage?'done':index===state.order.stage?'now':'')+'">'+stage+'</li>').join('')+'</ol>'+
+    '<p class="hint">当前状态：'+method.stages[state.order.stage]+'。进度由按钮模拟推进，不连接真实药房或物流。</p>'+
+    '<div class="row" style="margin-top:10px">'+
+    '<button type="button" class="act primary" id="advanceDeliveryBtn" '+(done?'disabled':'')+'>推进进度（模拟）</button>'+
+    '<button type="button" class="act" id="cancelOrderBtn" '+(state.order.stage>0?'disabled':'')+'>取消订单</button></div>'+
+    (state.order.stage>0&&!done?'<p class="hint">已开始配药后不可取消（演示规则）。</p>':'');
+  $('advanceDeliveryBtn').addEventListener('click',advanceDelivery);
+  $('cancelOrderBtn').addEventListener('click',cancelOrder);
+}
+function renderLog(){
+  $('logList').innerHTML=state.log.length
+    ?state.log.map(item=>'<li>'+item+'</li>').join('')
+    :'<li>暂无动态。提交续方后，这里记录审核、结算与配送变化。</li>';
+}
+function renderAll(){
+  renderPrescriptions();
+  renderMedicines();
+  renderReview();
+  renderSettlement();
+  renderOrder();
+  renderLog();
+}
+$('conditionSelect').addEventListener('change',event=>{
+  state.condition=event.target.value;
+  if(state.review.phase==='rejected')state.review={phase:'idle',stage:0,approved:false,reason:''};
+  renderAll();
+});
+$('submitBtn').addEventListener('click',submitRefill);
+$('advanceReviewBtn').addEventListener('click',advanceReview);
+$('deductibleSelect').addEventListener('change',event=>setDeductible(event.target.value));
+$('capSelect').addEventListener('change',event=>setCapRemaining(event.target.value));
+$('confirmBtn').addEventListener('click',confirmOrder);
+$('resetBtn').addEventListener('click',resetDemo);
+renderAll();
+</script>
+</body>
+</html>
