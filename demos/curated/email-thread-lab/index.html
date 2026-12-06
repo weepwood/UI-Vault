@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>邮件线程实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --unread（未读强调色）/
+   --quote（引用竖线色）与圆角 --radius 可调；引用层级缩进在 .quote 里按深度递增。
+   布局阈值：760px 以下线程头改为两行、批量条按钮换行；引用缩进窄屏减半。
+   交互参数：JS 顶部 PARAMS（summaryChars 折叠摘要长度、undoToastMs 撤销条停留）。
+   唯一状态是 threads 数组（archived 与每封邮件的 unread 都在其中），未读计数
+   全部由 unreadCount()/threadUnread() 派生；展开状态只存 expandedThreads /
+   expandedQuotes 两个 Set，渲染不写回数据。批量操作与单条操作共用 applyChange
+   单入口并记录定向逆操作，撤销恢复原归档/已读态与原位置（列表顺序不变）。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--unread:#0f62fe;--unread-soft:#eef5ff;--quote:#9db8c6;
+--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:920px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.counts{display:flex;gap:8px;flex-wrap:wrap}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--muted)}
+.count strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.count.hot strong{color:var(--unread)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);
+border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:7px 12px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:650}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 12px;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn:disabled{color:var(--muted);cursor:not-allowed;opacity:.6}
+.spacer{flex:1}
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--accent-soft);
+border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:12px}
+.batch[hidden]{display:none}.batch strong{font-size:13px}
+.threads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.thread{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.thread.is-unread{border-color:#c4dcfb}
+.thread-head{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px}
+.thread-head input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent)}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+font-size:13px;color:#fff;flex:none;background:#007d79}
+.avatar.alt{background:#8a3ffc}.avatar.alt2{background:#b26a00}.avatar.alt3{background:#525252}
+.thread-main{min-width:0}
+.thread-toggle{display:flex;align-items:center;gap:8px;border:0;background:none;padding:2px 0;
+text-align:left;color:var(--ink);font-weight:650;font-size:14px;max-width:100%}
+.thread-toggle .chev{transition:transform .18s ease;color:var(--muted);flex:none}
+.thread-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.thread-toggle .subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread-meta{color:var(--muted);font-size:12px;margin-top:3px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.badge{background:var(--unread);color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;
+display:inline-grid;place-items:center;font-size:11px;font-weight:700}
+.thread-actions{display:flex;gap:6px}
+.mini{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 9px;font-size:12px;color:var(--ink)}
+.thread-panel{border-top:1px solid var(--line);background:var(--panel);padding:6px 14px 14px}
+.thread-panel[hidden]{display:none}
+.message{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:11px 13px;margin-top:10px}
+.message.is-unread{border-left:3px solid var(--unread)}
+.msg-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+.msg-from{font-weight:650}.msg-time{color:var(--muted);font-size:12px}
+.unread-dot{width:8px;height:8px;border-radius:50%;background:var(--unread);display:inline-block}
+.msg-body{line-height:1.65;margin:6px 0 0;overflow-wrap:anywhere}
+.quote{margin:10px 0 0 10px;border-left:3px solid var(--quote);padding:2px 0 2px 12px}
+.quote .quote{margin-left:8px}
+.quote-toggle{display:flex;align-items:center;gap:7px;border:1px dashed var(--line);background:var(--panel);
+border-radius:8px;padding:5px 10px;color:var(--muted);font-size:12px;max-width:100%;text-align:left}
+.quote-toggle .chev{transition:transform .18s ease;flex:none}
+.quote-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.quote-toggle .qsum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quote-body{margin-top:8px}
+.quote-body[hidden]{display:none}
+.quote-meta{color:var(--muted);font-size:12px;margin-bottom:4px}
+.quote-lines{line-height:1.65;color:#3d4f5a;overflow-wrap:anywhere}
+.quote-lines p{margin:0 0 6px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
+padding:28px;text-align:center;color:var(--muted)}
+.toast{position:sticky;bottom:14px;margin-top:14px;background:#1e2b34;color:#fff;border-radius:12px;
+padding:11px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.toast[hidden]{display:none}
+.toast button{border:1px solid #5a6b76;background:none;color:#fff;border-radius:8px;padding:5px 12px;font-weight:650}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:18px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:760px){
+  .thread-head{grid-template-columns:auto auto minmax(0,1fr)}
+  .thread-actions{grid-column:3;justify-content:flex-start}
+  .quote{margin-left:4px;padding-left:8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .thread-toggle .chev,.quote-toggle .chev{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>邮件线程 · 引用折叠、已读状态与批量归档</h1>
+      <p class="sub">虚构邮件线程：多层引用默认折叠为一行摘要，点击展开；未读计数、勾选批量归档/标已读都可撤销恢复。展开与折叠遵循 Disclosure 模式（按钮 + <code>aria-expanded</code>）。数据为虚构演示，不真发送、不保存。</p>
+    </div>
+    <div class="counts" aria-label="计数">
+      <span class="count hot">未读邮件 <strong id="cnt-unread">0</strong></span>
+      <span class="count">未读线程 <strong id="cnt-threads">0</strong></span>
+      <span class="count">已归档 <strong id="cnt-archived">0</strong></span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="视图">
+      <button type="button" data-view="inbox" aria-pressed="true">收件箱</button>
+      <button type="button" data-view="archived" aria-pressed="false">已归档</button>
+      <button type="button" data-view="all" aria-pressed="false">全部</button>
+    </div>
+    <button type="button" class="btn" id="expand-threads">展开全部线程</button>
+    <button type="button" class="btn" id="collapse-threads">收起全部线程</button>
+    <button type="button" class="btn" id="expand-quotes">展开全部引用</button>
+    <button type="button" class="btn" id="collapse-quotes">折叠全部引用</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="reset">重置演示</button>
+  </div>
+
+  <div class="batch" id="batch" hidden>
+    <strong id="batch-label">已选 0 个线程</strong>
+    <button type="button" class="btn primary" id="batch-archive">批量归档</button>
+    <button type="button" class="btn" id="batch-read">批量标已读</button>
+    <button type="button" class="btn" id="batch-clear">取消选择</button>
+  </div>
+
+  <ul class="threads" id="threads"></ul>
+  <div class="empty" id="empty" hidden>这个视图里没有线程。切回「收件箱」或撤销刚才的操作。</div>
+
+  <div class="toast" id="toast" hidden>
+    <span id="toast-text"></span>
+    <button type="button" id="toast-undo">撤销</button>
+  </div>
+
+  <p class="sr-only" role="status" aria-live="polite" id="live"></p>
+
+  <footer>
+    交互方向参考 WAI-ARIA Authoring Practices Guide 的
+    <a href="https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/">Disclosure (Show/Hide) Pattern</a>
+    （披露按钮切换内容可见性，<code>aria-expanded</code> 同步状态，Enter/Space 激活），
+    APG 以 W3C Software and Document License 发布。独立重实现，未复制 APG 示例源码，未引入依赖。
+    键盘：线程标题上 ↑/↓ 移动、Home/End 跳首尾、X 勾选、Enter 展开/收起；Ctrl/⌘+Z 撤销上一步批量/单条操作。
+  </footer>
+</div>
+
+<script>
+'use strict';
+/* PARAMS：summaryChars 折叠摘要截断长度；undoToastMs 撤销条停留毫秒。 */
+const PARAMS={summaryChars:42,undoToastMs:9000};
+
+function q(id,from,time,lines,children){return{id,from,time,lines,children:children||[]};}
+function m(id,from,time,unread,body,quotes){return{id,from,time,unread,body,quotes:quotes||[]};}
+function seedThreads(){return [
+ {id:'t1',subject:'Re: 发布窗口确认（周五 19:00）',archived:false,messages:[
+   m('t1m1','林小满','周一 09:12',false,['这周的发布窗口还是周五 19:00 吗？回滚预案需要提前一天冻结。']),
+   m('t1m2','陈亦舟','周一 10:03',false,['是的，周五 19:00。回滚预案我周三下班前发出来。'],
+     [q('t1q1','林小满','周一 09:12',['这周的发布窗口还是周五 19:00 吗？','回滚预案需要提前一天冻结。'])]),
+   m('t1m3','林小满','周二 08:47',true,['预案收到了。还有一个问题：灰度比例先 5% 还是直接 20%？'],
+     [q('t1q2','陈亦舟','周一 10:03',['是的，周五 19:00。','回滚预案我周三下班前发出来。'],
+       [q('t1q2a','林小满','周一 09:12',['这周的发布窗口还是周五 19:00 吗？','回滚预案需要提前一天冻结。'])])]),
+   m('t1m4','陈亦舟','周二 09:15',true,['先 5% 观察两小时，指标正常再升到 20%。我把节奏写进发布单了。'],
+     [q('t1q3','林小满','周二 08:47',['预案收到了。','还有一个问题：灰度比例先 5% 还是直接 20%？'],
+       [q('t1q3a','陈亦舟','周一 10:03',['是的，周五 19:00。','回滚预案我周三下班前发出来。'],
+         [q('t1q3b','林小满','周一 09:12',['这周的发布窗口还是周五 19:00 吗？','回滚预案需要提前一天冻结。'])])])])
+ ]},
+ {id:'t2',subject:'设计评审纪要与待办',archived:false,messages:[
+   m('t2m1','苏晴','周一 14:20',false,['纪要整理好了，三个待办都标了负责人和截止时间。']),
+   m('t2m2','何远','周一 16:41',true,['第二个待办的截止时间能不能顺延到下周二？依赖的接口还没联调完。'],
+     [q('t2q1','苏晴','周一 14:20',['纪要整理好了，三个待办都标了负责人和截止时间。','其中第二个待办依赖搜索接口联调。'])])
+ ]},
+ {id:'t3',subject:'Re: Re: 报销单据补交提醒',archived:false,messages:[
+   m('t3m1','财务系统','上周五 17:30',false,['您有一张差旅报销单缺少住宿发票，请在本周内补交。']),
+   m('t3m2','我','上周六 11:02',false,['发票已经重新上传，麻烦确认一下。'],
+     [q('t3q1','财务系统','上周五 17:30',['您有一张差旅报销单缺少住宿发票，请在本周内补交。'])]),
+   m('t3m3','财务系统','周一 09:00',true,['已收到补交单据，审核通过，预计三个工作日内到账。'],
+     [q('t3q2','我','上周六 11:02',['发票已经重新上传，麻烦确认一下。'],
+       [q('t3q2a','财务系统','上周五 17:30',['您有一张差旅报销单缺少住宿发票，请在本周内补交。'])])])
+ ]},
+ {id:'t4',subject:'周会材料汇总（请提前阅读）',archived:false,messages:[
+   m('t4m1','周宁','周二 07:58',true,['本周材料汇总在附件里，重点看第三部分的排期风险。']),
+   m('t4m2','周宁','周二 08:20',true,['补充：排期风险那页的数据更新了一版，以最新附件为准。'],
+     [q('t4q1','周宁','周二 07:58',['本周材料汇总在附件里，重点看第三部分的排期风险。'])])
+ ]},
+ {id:'t5',subject:'Re: 旧版接口下线通知',archived:false,messages:[
+   m('t5m1','平台组','上周三 15:00',false,['旧版接口将于月底下线，请各业务方完成迁移并回复确认。']),
+   m('t5m2','我','上周三 17:26',false,['已完成迁移，联调通过。'],
+     [q('t5q1','平台组','上周三 15:00',['旧版接口将于月底下线，请各业务方完成迁移并回复确认。'])])
+ ]},
+ {id:'t6',subject:'读书会本月书目投票',archived:false,messages:[
+   m('t6m1','阿棠','周日 20:14',false,['本月候选三本，投票截止周三晚上，得票最高的一本下周开读。'])
+ ]},
+ {id:'t7',subject:'Re: 团建地点征集',archived:false,messages:[
+   m('t7m1','人事组','上周二 10:00',false,['下月团建地点征集，欢迎回复建议，预算内都可以提。']),
+   m('t7m2','何远','上周二 11:37',false,['提议去郊野公园，可以骑行加野餐。'],
+     [q('t7q1','人事组','上周二 10:00',['下月团建地点征集，欢迎回复建议，预算内都可以提。'])])
+ ]}
+];}
+
+let threads=seedThreads();
+let view='inbox';
+const expandedThreads=new Set(['t1']);
+const expandedQuotes=new Set();
+const selected=new Set();
+const undoStack=[];
+let toastTimer=null;
+
+const $=id=>document.getElementById(id);
+const live=$('live');
+function announce(text){live.textContent='';requestAnimationFrame(()=>{live.textContent=text;});}
+
+/* 计数全部派生：未读只看 threads 里的 unread/archived，不另存计数。 */
+function threadUnread(thread){return thread.messages.filter(msg=>msg.unread).length;}
+function unreadCount(){return threads.filter(t=>!t.archived)
+  .reduce((sum,t)=>sum+threadUnread(t),0);}
+function unreadThreadCount(){return threads.filter(t=>!t.archived&&threadUnread(t)>0).length;}
+function visibleThreads(){
+  if(view==='archived')return threads.filter(t=>t.archived);
+  if(view==='all')return threads.slice();
+  return threads.filter(t=>!t.archived);
+}
+function quoteLineCount(quote){
+  return quote.lines.length+quote.children.reduce((s,c)=>s+quoteLineCount(c),0);
+}
+function quoteSummary(quote){
+  const first=quote.lines[0]||'';
+  const text=first.length>PARAMS.summaryChars?first.slice(0,PARAMS.summaryChars)+'…':first;
+  return '引用 · '+quote.from+' · '+quoteLineCount(quote)+' 行 · '+text;
+}
+function collectQuoteIds(quote,out){out.push(quote.id);quote.children.forEach(c=>collectQuoteIds(c,out));return out;}
+function allQuoteIds(list){
+  const out=[];
+  list.forEach(t=>t.messages.forEach(msg=>msg.quotes.forEach(qt=>collectQuoteIds(qt,out))));
+  return out;
+}
+
+function toggleThread(id){
+  if(expandedThreads.has(id))expandedThreads.delete(id);else expandedThreads.add(id);
+  renderThreads();
+  const thread=threads.find(t=>t.id===id);
+  announce((expandedThreads.has(id)?'已展开线程「':'已收起线程「')+thread.subject+'」，共 '
+    +thread.messages.length+' 封邮件，未读 '+threadUnread(thread)+' 封。');
+}
+function toggleQuote(id){
+  if(expandedQuotes.has(id))expandedQuotes.delete(id);else expandedQuotes.add(id);
+  renderThreads();
+  announce(expandedQuotes.has(id)?'已展开引用。':'已折叠引用。');
+}
+function setAllThreads(open){
+  visibleThreads().forEach(t=>{if(open)expandedThreads.add(t.id);else expandedThreads.delete(t.id);});
+  renderThreads();
+  announce(open?'已展开当前视图全部线程。':'已收起当前视图全部线程。');
+}
+function setAllQuotes(open){
+  allQuoteIds(visibleThreads()).forEach(id=>{
+    if(open)expandedQuotes.add(id);else expandedQuotes.delete(id);
+  });
+  renderThreads();
+  announce(open?'已展开当前视图全部引用。':'已折叠当前视图全部引用。');
+}
+function toggleSelect(id,checked){
+  if(checked)selected.add(id);else selected.delete(id);
+  renderBatch();
+}
+
+/* 所有归档/已读变更收口在 applyChange：先快照受影响线程的原状态再改，
+   撤销按快照定向恢复，列表顺序从不改变，原位置自然保留。 */
+function snapshotOf(list){
+  return list.map(t=>({id:t.id,archived:t.archived,
+    unread:t.messages.map(msg=>msg.unread)}));
+}
+function applyChange(list,label,mutate){
+  if(!list.length)return;
+  undoStack.push({label,before:snapshotOf(list)});
+  list.forEach(mutate);
+  renderThreads();
+  showToast(label+'。当前未读 '+unreadCount()+' 封。');
+  announce(label+'。当前未读 '+unreadCount()+' 封，可撤销。');
+}
+function markThreadRead(thread,read){thread.messages.forEach(msg=>{msg.unread=!read;});}
+function batchArchive(){
+  const list=threads.filter(t=>selected.has(t.id));
+  const restore=view==='archived';
+  selected.clear();
+  applyChange(list,(restore?'已恢复 ':'已归档 ')+list.length+' 个线程',
+    t=>{t.archived=!restore;});
+}
+function batchMarkRead(){
+  const list=threads.filter(t=>selected.has(t.id));
+  selected.clear();
+  applyChange(list,'已将 '+list.length+' 个线程标为已读',t=>markThreadRead(t,true));
+}
+function undoLast(){
+  const entry=undoStack.pop();
+  if(!entry){announce('没有可撤销的操作。');return;}
+  entry.before.forEach(snap=>{
+    const thread=threads.find(t=>t.id===snap.id);
+    if(!thread)return;
+    thread.archived=snap.archived;
+    thread.messages.forEach((msg,i)=>{msg.unread=snap.unread[i];});
+  });
+  hideToast();renderThreads();
+  announce('已撤销：'+entry.label+'。当前未读 '+unreadCount()+' 封。');
+}
+function showToast(text){
+  $('toast-text').textContent=text;
+  $('toast').hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(hideToast,PARAMS.undoToastMs);
+}
+function hideToast(){$('toast').hidden=true;clearTimeout(toastTimer);}
+
+function renderBatch(){
+  const n=selected.size;
+  $('batch').hidden=n===0;
+  $('batch-label').textContent='已选 '+n+' 个线程';
+  $('batch-archive').textContent=view==='archived'?'批量恢复到收件箱':'批量归档';
+}
+function renderCounts(){
+  $('cnt-unread').textContent=unreadCount();
+  $('cnt-threads').textContent=unreadThreadCount();
+  $('cnt-archived').textContent=threads.filter(t=>t.archived).length;
+}
+
+function el(tag,className,text){
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!=null)node.textContent=text;
+  return node;
+}
+function renderQuote(quote){
+  const wrap=el('div','quote');
+  const open=expandedQuotes.has(quote.id);
+  const btn=el('button','quote-toggle');
+  btn.type='button';
+  btn.setAttribute('aria-expanded',String(open));
+  btn.setAttribute('aria-controls','quote-'+quote.id);
+  btn.append(el('span','chev','▾'),el('span','qsum',quoteSummary(quote)));
+  btn.addEventListener('click',()=>toggleQuote(quote.id));
+  const body=el('div','quote-body');
+  body.id='quote-'+quote.id;
+  body.hidden=!open;
+  body.append(el('div','quote-meta',quote.from+' · '+quote.time+' 写道：'));
+  const lines=el('div','quote-lines');
+  quote.lines.forEach(line=>lines.append(el('p',null,line)));
+  body.append(lines);
+  quote.children.forEach(child=>body.append(renderQuote(child)));
+  wrap.append(btn,body);
+  return wrap;
+}
+function renderMessage(msg){
+  const card=el('article','message'+(msg.unread?' is-unread':''));
+  const head=el('div','msg-head');
+  if(msg.unread)head.append(el('span','unread-dot'));
+  head.append(el('span','msg-from',msg.from),el('span','msg-time',msg.time));
+  if(msg.unread)head.append(el('span','msg-time','未读'));
+  card.append(head);
+  msg.body.forEach(p=>card.append(el('p','msg-body',p)));
+  msg.quotes.forEach(qt=>card.append(renderQuote(qt)));
+  return card;
+}
+function onThreadKeydown(event,id){
+  const headers=[...document.querySelectorAll('.thread-toggle')];
+  const index=headers.indexOf(event.currentTarget);
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    event.preventDefault();
+    const next=headers[index+(event.key==='ArrowDown'?1:-1)];
+    if(next)next.focus();
+  }else if(event.key==='Home'){event.preventDefault();if(headers[0])headers[0].focus();}
+  else if(event.key==='End'){event.preventDefault();if(headers.length)headers[headers.length-1].focus();}
+  else if(event.key.toLowerCase()==='x'){
+    event.preventDefault();
+    toggleSelect(id,!selected.has(id));
+    const box=document.querySelector('input[data-select="'+id+'"]');
+    if(box)box.checked=selected.has(id);
+    announce(selected.has(id)?'已勾选该线程。':'已取消勾选该线程。');
+  }
+}
+const AVATAR_CLASSES=['avatar','avatar alt','avatar alt2','avatar alt3'];
+function renderThreads(){
+  renderCounts();renderBatch();
+  const list=$('threads');
+  list.textContent='';
+  const visible=visibleThreads();
+  $('empty').hidden=visible.length>0;
+  visible.forEach((thread,index)=>{
+    const unread=threadUnread(thread);
+    const open=expandedThreads.has(thread.id);
+    const item=el('li','thread'+(unread?' is-unread':''));
+    const head=el('div','thread-head');
+    const box=document.createElement('input');
+    box.type='checkbox';box.checked=selected.has(thread.id);
+    box.dataset.select=thread.id;
+    box.setAttribute('aria-label','选择线程：'+thread.subject);
+    box.addEventListener('change',()=>toggleSelect(thread.id,box.checked));
+    const latest=thread.messages[thread.messages.length-1];
+    const avatar=el('span',AVATAR_CLASSES[index%AVATAR_CLASSES.length],latest.from.slice(0,1));
+    avatar.setAttribute('aria-hidden','true');
+    const main=el('div','thread-main');
+    const toggle=el('button','thread-toggle');
+    toggle.type='button';
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.setAttribute('aria-controls','panel-'+thread.id);
+    toggle.append(el('span','chev','▾'),el('span','subject',thread.subject));
+    toggle.addEventListener('click',()=>toggleThread(thread.id));
+    toggle.addEventListener('keydown',event=>onThreadKeydown(event,thread.id));
+    const meta=el('div','thread-meta');
+    meta.append(el('span',null,latest.from+' 等 · '+thread.messages.length+' 封 · 最新 '+latest.time));
+    if(unread)meta.append(el('span','badge',String(unread)));
+    if(thread.archived)meta.append(el('span',null,'已归档'));
+    main.append(toggle,meta);
+    const actions=el('div','thread-actions');
+    const readBtn=el('button','mini',unread?'标已读':'标未读');
+    readBtn.type='button';
+    readBtn.addEventListener('click',()=>{
+      applyChange([thread],'已将「'+thread.subject+'」标为'+(unread?'已读':'未读'),
+        t=>markThreadRead(t,unread>0));
+    });
+    const archBtn=el('button','mini',thread.archived?'恢复':'归档');
+    archBtn.type='button';
+    archBtn.addEventListener('click',()=>{
+      applyChange([thread],'已'+(thread.archived?'恢复':'归档')+'「'+thread.subject+'」',
+        t=>{t.archived=!t.archived;});
+    });
+    actions.append(readBtn,archBtn);
+    head.append(box,avatar,main,actions);
+    item.append(head);
+    const panel=el('div','thread-panel');
+    panel.id='panel-'+thread.id;
+    panel.hidden=!open;
+    thread.messages.forEach(msg=>panel.append(renderMessage(msg)));
+    item.append(panel);
+    list.append(item);
+  });
+}
+
+document.querySelectorAll('[data-view]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    view=btn.dataset.view;
+    document.querySelectorAll('[data-view]').forEach(b=>
+      b.setAttribute('aria-pressed',String(b===btn)));
+    selected.clear();
+    renderThreads();
+    announce('已切换到'+btn.textContent+'视图，共 '+visibleThreads().length+' 个线程。');
+  });
+});
+$('expand-threads').addEventListener('click',()=>setAllThreads(true));
+$('collapse-threads').addEventListener('click',()=>setAllThreads(false));
+$('expand-quotes').addEventListener('click',()=>setAllQuotes(true));
+$('collapse-quotes').addEventListener('click',()=>setAllQuotes(false));
+$('batch-archive').addEventListener('click',batchArchive);
+$('batch-read').addEventListener('click',batchMarkRead);
+$('batch-clear').addEventListener('click',()=>{selected.clear();renderThreads();announce('已取消全部选择。');});
+$('toast-undo').addEventListener('click',undoLast);
+$('reset').addEventListener('click',()=>{
+  threads=seedThreads();view='inbox';
+  expandedThreads.clear();expandedThreads.add('t1');
+  expandedQuotes.clear();selected.clear();undoStack.length=0;hideToast();
+  document.querySelectorAll('[data-view]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.view==='inbox')));
+  renderThreads();
+  announce('演示已重置。当前未读 '+unreadCount()+' 封。');
+});
+document.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){
+    event.preventDefault();undoLast();
+  }
+});
+renderThreads();
+</script>
+</body>
+</html>

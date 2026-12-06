@@ -360,6 +360,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 y-protocols/Yjs 源码**，未引入其依赖；模拟、映射与渲染代码为独立实现。
 - 链式内嵌第 33 轮（2026-12-07，主题：协作交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 40. [邮件线程 · 引用折叠、已读状态与批量归档](../demos/curated/email-thread-lab/index.html)
+
+- 来源：[WAI-ARIA APG Disclosure (Show/Hide) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) 的披露方向（按钮切换内容可见性、`aria-expanded` 同步状态、可选 `aria-controls`、Enter/Space 激活）；实施前实际打开官方模式页核实，APG 以 W3C Software and Document License 发布，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/email-thread-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；邮件为虚构演示数据，不真发送、不保存。引用树、计数派生与撤销快照为自写，服务端引用解析与幂等取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构邮件线程 7 条，最新线程默认展开；每封邮件的多层引用默认折叠为一行摘要（发件人、含嵌套总行数、首行截断），逐层点击展开/收起，展开/收起全部线程与全部引用独立控制；未读计数由 `unreadCount`/`threadUnread` 派生且只统计未归档，线程角标与顶部计数同步；勾选批量归档/标已读、已归档视图批量恢复、单条标已读/未读与归档/恢复共用 `applyChange` 单入口并快照逆操作，撤销条或 Ctrl/⌘+Z 恢复原状态与原位置；收件箱/已归档/全部视图切换，键盘上下移动线程、X 勾选、Enter 展开，aria-expanded/aria-live、响应式、prefers-reduced-motion。与通知中心已读管理、对话动效、文本对比的区别是邮件引用层级折叠与线程级批量归档状态机。
+- 优先精调：引用摘要长度与首行暴露、默认展开层级、未读强调口径、批量条与撤销停留、键盘键位。
+- 授权边界：仅参考交互方向，**没有复制 APG 示例源码**，未引入其依赖；引用树、计数与撤销代码为独立实现。
+- 链式内嵌第 34 轮（2026-12-07，主题：邮件交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
