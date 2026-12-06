@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>婚礼策划 · 预算分配、供应商排期与筹备清单</title>
+<style>
+/* TUNING
+   主题：暖白底 + 酒红主色 + 香槟金点缀；预算状态用文字 + 进度条双表达（正常/接近上限/超支），
+   档期状态用文字 + 纹理双表达（已约斜纹、我已订实心勾），任务逾期用文字徽标，不只靠颜色。
+   布局阈值：>1020px 策划区 + 右侧汇总/清单栏；<1020 单列堆叠。
+   可调交互：品类与默认分配在脚本顶部 CATEGORIES，供应商名录与订金比例在 SUPPLIERS，
+   筹备任务与阶段在 TASKS，超支预警阈值在 PARAMS。
+*/
+:root{--bg:#faf6f2;--panel:#fffdfa;--ink:#2b2226;--muted:#7a6a70;--line:#e7dcd6;--accent:#8c2f45;--accent-soft:#f7e8ec;--gold:#b08a3c;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:82ch}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips .cap{font-size:13px;color:var(--muted);margin-right:2px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.budget-row{display:grid;grid-template-columns:92px 1fr 150px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.budget-row:last-child{border-bottom:0}
+.budget-row b{font-size:14px}
+.budget-row .nums{font-size:12px;color:var(--muted);text-align:right}
+.budget-row .nums strong{color:var(--ink);font-size:13px}
+input[type="range"]{width:100%;accent-color:var(--accent)}
+.bar{height:8px;border-radius:99px;background:#efe4de;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:99px;transition:width .25s}
+.bar.near i{background:var(--warn)}
+.bar.over i{background:var(--bad)}
+.total-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.total-row output{font-size:20px;font-weight:800;color:var(--accent)}
+.total-row input[type="range"]{flex:1;min-width:180px}
+.suppliers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+.supplier{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;text-align:left}
+.supplier.mine{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.supplier.taken{background:repeating-linear-gradient(45deg,#f6efe9 0 6px,#eee2d8 6px 12px);color:var(--muted)}
+.supplier b{display:block;font-size:15px}
+.supplier span{color:var(--muted);font-size:12px;display:block}
+.supplier .price{color:var(--gold);font-weight:700;font-size:14px;margin-top:4px}
+.supplier .state{font-size:12px;font-weight:700;margin-top:4px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--gold);color:#fff;margin-left:6px;vertical-align:2px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px;margin-top:8px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.tasks{list-style:none;margin:0;padding:0}
+.tasks li{padding:5px 0;border-bottom:1px dashed var(--line)}
+.tasks label{display:flex;gap:9px;align-items:center;cursor:pointer;font-size:14px}
+.tasks input{width:17px;height:17px;accent-color:var(--accent);flex:none}
+.tasks .done{color:var(--muted);text-decoration:line-through}
+.tasks .due{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
+.tasks .overdue{color:var(--bad);font-weight:700}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}.budget-row{grid-template-columns:76px 1fr 120px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>婚礼策划 · 预算分配、供应商排期与筹备清单</h1>
+  <p class="lede">虚构婚礼策划演示：总预算按品类滑杆分配并与已订金额对比，超支预警并拦截预订；供应商按品类筛选，婚期当天档期占用由固定种子预置、他人预订由本地脚本模拟并明确标注；订金按比例整数分试算；筹备任务按距婚期天数分组勾选，模拟时钟推进后逾期任务高亮。供应商与价格均为虚构，不真预订、不联网、不保存。</p>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="budget-h">
+        <h2 id="budget-h">1 · 总预算与品类分配</h2>
+        <div class="total-row">
+          <label for="totalBudget">总预算</label>
+          <input type="range" id="totalBudget" min="8" max="50" step="1" value="20" aria-describedby="totalBudgetOut">
+          <output id="totalBudgetOut" for="totalBudget">¥200,000.00</output>
+        </div>
+        <p class="hint" id="allocHint"></p>
+        <div id="budgetRows"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="supplier-h">
+        <h2 id="supplier-h">2 · 供应商与婚期档期</h2>
+        <div class="chips" id="catChips" role="group" aria-label="供应商品类"></div>
+        <div class="suppliers" id="supplierGrid"></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="act" id="simulateBtn">模拟他人预订（脚本）</button>
+          <span class="hint">斜纹为婚期当天档期已被约；每个品类最多订一家，报价超过该品类分配预算会被拦截。</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="summary-h">
+        <h2 id="summary-h">已订汇总与订金</h2>
+        <div id="summaryBanner"></div>
+        <ul class="quote" id="summaryList"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="task-h">
+        <h2 id="task-h">筹备清单</h2>
+        <p class="hint" id="taskHint"></p>
+        <div class="bar" role="progressbar" id="taskBar" aria-label="筹备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
+        <div id="taskGroups"></div>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act" id="advance7Btn">模拟推进 7 天</button>
+          <button type="button" class="act" id="advance30Btn">模拟推进 30 天</button>
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="log-h">
+        <h2 id="log-h">动态</h2>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </div>
+  <p class="sr-only" role="status" aria-live="polite" id="live"></p>
+  <footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈方向（Apache-2.0）；本页为独立重实现，未复制 Carbon 源码或图标，供应商、价格与档期均为虚构演示数据。</footer>
+</main>
+<script>
+'use strict';
+/* 数据与参数：金额全程整数分，1 万元 = 1000000 分 */
+const WAN = 1000000;
+const PARAMS = { nearRatio: 0.85, startDaysLeft: 90 };
+const CATEGORIES = [
+  { id: 'venue', name: '场地', alloc: 25 },
+  { id: 'catering', name: '餐饮', alloc: 30 },
+  { id: 'photo', name: '摄影摄像', alloc: 12 },
+  { id: 'makeup', name: '妆造', alloc: 8 },
+  { id: 'dress', name: '婚纱礼服', alloc: 10 },
+  { id: 'floral', name: '花艺布置', alloc: 15 },
+];
+const SUPPLIERS = [
+  { id: 'venue-1', cat: 'venue', name: '云栖草坪庄园', note: '户外草坪 · 容纳 300 人', rating: 4.8, priceCents: 42000 * 100, depositRate: 0.3 },
+  { id: 'venue-2', cat: 'venue', name: '澜庭宴会中心', note: '无柱宴会厅 · 容纳 500 人', rating: 4.9, priceCents: 58000 * 100, depositRate: 0.3 },
+  { id: 'catering-1', cat: 'catering', name: '山外山宴席', note: '20 桌 · 含酒水套餐', rating: 4.7, priceCents: 56000 * 100, depositRate: 0.2 },
+  { id: 'catering-2', cat: 'catering', name: '锦瑟私房菜', note: '20 桌 · 定制菜单', rating: 4.9, priceCents: 64000 * 100, depositRate: 0.2 },
+  { id: 'photo-1', cat: 'photo', name: '拾光影像', note: '双机位摄影 + 单机位摄像', rating: 4.8, priceCents: 18000 * 100, depositRate: 0.5 },
+  { id: 'photo-2', cat: 'photo', name: '胶片日记工作室', note: '胶片 + 数码双修', rating: 4.9, priceCents: 26000 * 100, depositRate: 0.5 },
+  { id: 'makeup-1', cat: 'makeup', name: '阿May 妆造', note: '新娘全天跟妆 · 含妈妈妆', rating: 4.8, priceCents: 9000 * 100, depositRate: 0.5 },
+  { id: 'makeup-2', cat: 'makeup', name: '造型师 Lina', note: '明星同款妆造团队', rating: 4.9, priceCents: 15000 * 100, depositRate: 0.5 },
+  { id: 'dress-1', cat: 'dress', name: '白栀婚纱馆', note: '主纱 + 秀禾 + 敬酒服租赁', rating: 4.7, priceCents: 16000 * 100, depositRate: 0.5 },
+  { id: 'dress-2', cat: 'dress', name: 'Atelier 轻奢定制', note: '半定制主纱 · 含伴娘服', rating: 4.9, priceCents: 24000 * 100, depositRate: 0.5 },
+  { id: 'floral-1', cat: 'floral', name: '野有蔓草花艺', note: '仪式区 + 迎宾区鲜花', rating: 4.6, priceCents: 22000 * 100, depositRate: 0.3 },
+  { id: 'floral-2', cat: 'floral', name: '繁花造景', note: '全场吊顶花艺造景', rating: 4.8, priceCents: 34000 * 100, depositRate: 0.3 },
+];
+/* 种子预置：婚期当天已被他人约走的供应商 */
+const SEED_TAKEN = ['makeup-2', 'dress-2'];
+const TASKS = [
+  { id: 't1', phase: '提前筹备', name: '确定婚期与宾客名单', dueDaysBefore: 75 },
+  { id: 't2', phase: '提前筹备', name: '订场地与餐饮', dueDaysBefore: 70 },
+  { id: 't3', phase: '提前筹备', name: '订摄影摄像与妆造', dueDaysBefore: 65 },
+  { id: 't4', phase: '中期确认', name: '试纱并确定礼服', dueDaysBefore: 45 },
+  { id: 't5', phase: '中期确认', name: '确认花艺布置方案', dueDaysBefore: 40 },
+  { id: 't6', phase: '中期确认', name: '发电子请柬并统计人数', dueDaysBefore: 35 },
+  { id: 't7', phase: '临近婚期', name: '与主持人对流程', dueDaysBefore: 21 },
+  { id: 't8', phase: '临近婚期', name: '确认桌位图与座位卡', dueDaysBefore: 14 },
+  { id: 't9', phase: '临近婚期', name: '结清各供应商尾款排期', dueDaysBefore: 10 },
+  { id: 't10', phase: '最后一周', name: '彩排并确认接亲路线', dueDaysBefore: 5 },
+  { id: 't11', phase: '最后一周', name: '准备红包与应急包', dueDaysBefore: 3 },
+  { id: 't12', phase: '最后一周', name: '早睡，迎接婚礼日', dueDaysBefore: 1 },
+];
+
+function freshState() {
+  const alloc = {};
+  for (const c of CATEGORIES) alloc[c.id] = c.alloc;
+  return {
+    totalBudgetWan: 20,
+    alloc,
+    filterCat: 'all',
+    bookings: {},        // catId -> supplierId
+    othersTaken: [],     // 脚本模拟他人预订
+    tasksDone: {},
+    daysLeft: PARAMS.startDaysLeft,
+    log: [],
+  };
+}
+let state = freshState();
+
+const $ = (id) => document.getElementById(id);
+function formatMoney(cents) {
+  return '¥' + (cents / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function catOf(id) { return CATEGORIES.find((c) => c.id === id); }
+function supplierOf(id) { return SUPPLIERS.find((s) => s.id === id); }
+
+/* 预算派生：全部整数分 */
+function allocTotalPct() { return CATEGORIES.reduce((sum, c) => sum + state.alloc[c.id], 0); }
+function categoryBudgetCents(catId) {
+  return Math.round(state.totalBudgetWan * WAN * state.alloc[catId] / 100);
+}
+function bookedCents(catId) {
+  const sid = state.bookings[catId];
+  return sid ? supplierOf(sid).priceCents : 0;
+}
+function totalBookedCents() { return CATEGORIES.reduce((sum, c) => sum + bookedCents(c.id), 0); }
+function depositCents(supplier) { return Math.round(supplier.priceCents * supplier.depositRate); }
+function totalDepositCents() {
+  return Object.values(state.bookings).reduce((sum, sid) => sum + depositCents(supplierOf(sid)), 0);
+}
+function budgetStatus(catId) {
+  const budget = categoryBudgetCents(catId);
+  const booked = bookedCents(catId);
+  if (booked > budget) return 'over';
+  if (budget > 0 && booked / budget >= PARAMS.nearRatio) return 'near';
+  return 'ok';
+}
+
+/* 档期三源合并：种子预置 / 模拟他人 / 我的预订 */
+function supplierState(supplier) {
+  if (state.bookings[supplier.cat] === supplier.id) return 'mine';
+  if (SEED_TAKEN.includes(supplier.id) || state.othersTaken.includes(supplier.id)) return 'taken';
+  return 'free';
+}
+function filterSuppliers() {
+  return SUPPLIERS.filter((s) => state.filterCat === 'all' || s.cat === state.filterCat);
+}
+/* 预订拦截：返回原因字符串，null 表示可订 */
+function bookingBlocker(supplier) {
+  if (supplierState(supplier) === 'taken') return supplier.name + ' 婚期当天档期已被约';
+  if (state.bookings[supplier.cat]) return catOf(supplier.cat).name + ' 已订 ' + supplierOf(state.bookings[supplier.cat]).name + '，请先取消再换订';
+  const budget = categoryBudgetCents(supplier.cat);
+  if (supplier.priceCents > budget) {
+    return '超支拦截：' + supplier.name + ' 报价 ' + formatMoney(supplier.priceCents) +
+      ' 超过' + catOf(supplier.cat).name + '分配预算 ' + formatMoney(budget) +
+      '（差 ' + formatMoney(supplier.priceCents - budget) + '），请先调高分配或总预算';
+  }
+  return null;
+}
+function bookSupplier(id) {
+  const supplier = supplierOf(id);
+  const blocker = bookingBlocker(supplier);
+  if (blocker) { announce(blocker, 'err'); return false; }
+  state.bookings[supplier.cat] = supplier.id;
+  announce('已订 ' + catOf(supplier.cat).name + '「' + supplier.name + '」，订金 ' + formatMoney(depositCents(supplier)), 'ok');
+  render();
+  return true;
+}
+function cancelBooking(catId) {
+  const sid = state.bookings[catId];
+  if (!sid) return;
+  delete state.bookings[catId];
+  announce('已取消' + catOf(catId).name + '「' + supplierOf(sid).name + '」，档期已释放（演示不涉及订金退还）');
+  render();
+}
+function simulateOthers() {
+  const candidate = SUPPLIERS.find((s) => supplierState(s) === 'free' && !state.bookings[s.cat]);
+  if (!candidate) { announce('没有可被模拟预订的空闲供应商了'); return; }
+  state.othersTaken.push(candidate.id);
+  announce('模拟他人预订（脚本）：' + catOf(candidate.cat).name + '「' + candidate.name + '」婚期档期已被约走');
+  render();
+}
+
+/* 筹备任务 */
+function taskStatus(task) {
+  if (state.tasksDone[task.id]) return 'done';
+  if (state.daysLeft < task.dueDaysBefore) return 'overdue';
+  return 'todo';
+}
+function taskProgress() {
+  const done = TASKS.filter((t) => state.tasksDone[t.id]).length;
+  return { done, total: TASKS.length, pct: Math.round(done / TASKS.length * 100) };
+}
+function toggleTask(id) {
+  const task = TASKS.find((t) => t.id === id);
+  state.tasksDone[id] = !state.tasksDone[id];
+  const p = taskProgress();
+  announce((state.tasksDone[id] ? '已完成「' : '已取消完成「') + task.name + '」，筹备进度 ' + p.done + '/' + p.total);
+  renderTasks();
+}
+function advanceClock(days) {
+  state.daysLeft = Math.max(0, state.daysLeft - days);
+  const overdue = TASKS.filter((t) => taskStatus(t) === 'overdue').length;
+  announce('模拟时钟推进 ' + days + ' 天，距婚期还有 ' + state.daysLeft + ' 天' +
+    (overdue ? '，有 ' + overdue + ' 项任务已逾期' : '，暂无逾期任务'));
+  renderTasks();
+}
+
+/* 控件动作 */
+function setTotalBudget(wan) {
+  state.totalBudgetWan = wan;
+  renderBudget(); renderSuppliers(); renderSummary();
+}
+function setAlloc(catId, pct) {
+  state.alloc[catId] = pct;
+  renderBudget(); renderSuppliers(); renderSummary();
+}
+function setFilter(catId) { state.filterCat = catId; renderSuppliers(); }
+function resetDemo() {
+  state = freshState();
+  $('totalBudget').value = '20';
+  announce('演示已重置');
+  render();
+}
+
+function announce(message, kind) {
+  state.log.unshift(message);
+  state.log = state.log.slice(0, 30);
+  $('live').textContent = message;
+  const banner = $('summaryBanner');
+  banner.textContent = '';
+  if (kind) {
+    const div = document.createElement('div');
+    div.className = 'banner' + (kind === 'err' ? ' err' : kind === 'ok' ? ' ok' : '');
+    div.textContent = message;
+    banner.appendChild(div);
+  }
+  renderLog();
+}
+function renderLog() {
+  const list = $('logList');
+  list.textContent = '';
+  for (const item of state.log) {
+    const li = document.createElement('li');
+    li.textContent = item;
+    list.appendChild(li);
+  }
+}
+
+function renderBudget() {
+  $('totalBudgetOut').textContent = formatMoney(state.totalBudgetWan * WAN);
+  const totalPct = allocTotalPct();
+  const allocated = Math.round(state.totalBudgetWan * WAN * totalPct / 100);
+  $('allocHint').textContent = '已分配 ' + totalPct + '%（' + formatMoney(allocated) + '）' +
+    (totalPct > 100 ? '，超过总预算 ' + formatMoney(allocated - state.totalBudgetWan * WAN) + '，请下调某品类' :
+     totalPct < 100 ? '，尚有 ' + (100 - totalPct) + '% 未分配' : '，刚好分完');
+  const wrap = $('budgetRows');
+  wrap.textContent = '';
+  for (const cat of CATEGORIES) {
+    const budget = categoryBudgetCents(cat.id);
+    const booked = bookedCents(cat.id);
+    const status = budgetStatus(cat.id);
+    const row = document.createElement('div');
+    row.className = 'budget-row';
+    const name = document.createElement('b');
+    name.textContent = cat.name;
+    const mid = document.createElement('div');
+    const slider = document.createElement('input');
+    slider.type = 'range'; slider.min = '0'; slider.max = '60'; slider.step = '1';
+    slider.value = String(state.alloc[cat.id]);
+    slider.setAttribute('aria-label', cat.name + '预算占比');
+    slider.addEventListener('input', () => setAlloc(cat.id, Number(slider.value)));
+    const bar = document.createElement('div');
+    bar.className = 'bar' + (status === 'over' ? ' over' : status === 'near' ? ' near' : '');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', cat.name + '已订占分配预算');
+    bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+    const ratio = budget > 0 ? Math.min(100, Math.round(booked / budget * 100)) : 0;
+    bar.setAttribute('aria-valuenow', String(ratio));
+    const fill = document.createElement('i');
+    fill.style.width = ratio + '%';
+    bar.appendChild(fill);
+    mid.append(slider, bar);
+    const nums = document.createElement('div');
+    nums.className = 'nums';
+    const strong = document.createElement('strong');
+    strong.textContent = state.alloc[cat.id] + '% · ' + formatMoney(budget);
+    nums.appendChild(strong);
+    const sub = document.createElement('div');
+    sub.textContent = booked
+      ? '已订 ' + formatMoney(booked) + (status === 'over' ? '（超支）' : status === 'near' ? '（接近上限）' : '')
+      : '尚未预订';
+    nums.appendChild(sub);
+    row.append(name, mid, nums);
+    wrap.appendChild(row);
+  }
+}
+
+function renderSuppliers() {
+  const chips = $('catChips');
+  chips.textContent = '';
+  const filters = [{ id: 'all', name: '全部品类' }].concat(CATEGORIES);
+  for (const f of filters) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'chip';
+    btn.textContent = f.name;
+    btn.setAttribute('aria-pressed', String(state.filterCat === f.id));
+    btn.addEventListener('click', () => setFilter(f.id));
+    chips.appendChild(btn);
+  }
+  const grid = $('supplierGrid');
+  grid.textContent = '';
+  for (const s of filterSuppliers()) {
+    const st = supplierState(s);
+    const card = document.createElement('div');
+    card.className = 'supplier' + (st === 'mine' ? ' mine' : st === 'taken' ? ' taken' : '');
+    const title = document.createElement('b');
+    title.textContent = s.name;
+    const tag = document.createElement('span');
+    tag.className = 'tag'; tag.textContent = catOf(s.cat).name;
+    title.appendChild(tag);
+    const note = document.createElement('span');
+    note.textContent = s.note + ' · 评分 ' + s.rating;
+    const price = document.createElement('span');
+    price.className = 'price';
+    price.textContent = formatMoney(s.priceCents) + ' · 订金 ' + Math.round(s.depositRate * 100) + '%（' + formatMoney(depositCents(s)) + '）';
+    const stateLine = document.createElement('span');
+    stateLine.className = 'state';
+    const blocker = st === 'free' ? bookingBlocker(s) : null;
+    stateLine.textContent = st === 'mine' ? '✓ 我已订（婚期档期锁定）'
+      : st === 'taken' ? '婚期当天档期已被约'
+      : blocker ? '可订档期，但当前预算下会被拦截'
+      : '婚期当天可订';
+    card.append(title, note, price, stateLine);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    if (st === 'mine') {
+      btn.className = 'act'; btn.textContent = '取消预订';
+      btn.addEventListener('click', () => cancelBooking(s.cat));
+    } else {
+      btn.className = 'act primary'; btn.textContent = '预订婚期档期';
+      btn.disabled = st === 'taken';
+      btn.addEventListener('click', () => bookSupplier(s.id));
+    }
+    card.appendChild(btn);
+    grid.appendChild(card);
+  }
+}
+
+function renderSummary() {
+  const list = $('summaryList');
+  list.textContent = '';
+  let bookedCount = 0;
+  for (const cat of CATEGORIES) {
+    const sid = state.bookings[cat.id];
+    const li = document.createElement('li');
+    const left = document.createElement('span');
+    const right = document.createElement('span');
+    if (sid) {
+      bookedCount += 1;
+      const s = supplierOf(sid);
+      left.textContent = cat.name + ' · ' + s.name;
+      right.textContent = formatMoney(s.priceCents);
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      sub.textContent = '订金 ' + formatMoney(depositCents(s));
+      left.appendChild(sub);
+    } else {
+      left.textContent = cat.name;
+      right.textContent = '未订';
+      right.className = 'sub';
+    }
+    li.append(left, right);
+    list.appendChild(li);
+  }
+  const total = totalBookedCents();
+  const deposit = totalDepositCents();
+  const rows = [
+    ['已订合计（' + bookedCount + '/' + CATEGORIES.length + ' 个品类）', formatMoney(total)],
+    ['订金合计（预订时支付）', formatMoney(deposit)],
+    ['尾款合计（婚前结清）', formatMoney(total - deposit)],
+    ['总预算剩余', formatMoney(state.totalBudgetWan * WAN - total)],
+  ];
+  rows.forEach(([label, value], i) => {
+    const li = document.createElement('li');
+    if (i === 0) li.className = 'total';
+    const left = document.createElement('span'); left.textContent = label;
+    const right = document.createElement('span'); right.textContent = value;
+    li.append(left, right);
+    list.appendChild(li);
+  });
+}
+
+function renderTasks() {
+  const p = taskProgress();
+  const overdue = TASKS.filter((t) => taskStatus(t) === 'overdue').length;
+  $('taskHint').textContent = '距婚期还有 ' + state.daysLeft + ' 天 · 已完成 ' + p.done + '/' + p.total +
+    (overdue ? ' · ' + overdue + ' 项逾期' : '');
+  const bar = $('taskBar');
+  bar.setAttribute('aria-valuenow', String(p.pct));
+  bar.firstElementChild.style.width = p.pct + '%';
+  const wrap = $('taskGroups');
+  wrap.textContent = '';
+  const phases = [...new Set(TASKS.map((t) => t.phase))];
+  for (const phase of phases) {
+    const h = document.createElement('h3');
+    h.textContent = phase;
+    wrap.appendChild(h);
+    const ul = document.createElement('ul');
+    ul.className = 'tasks';
+    for (const task of TASKS.filter((t) => t.phase === phase)) {
+      const status = taskStatus(task);
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = status === 'done';
+      box.addEventListener('change', () => toggleTask(task.id));
+      const text = document.createElement('span');
+      text.textContent = task.name;
+      if (status === 'done') text.className = 'done';
+      const due = document.createElement('span');
+      due.className = 'due' + (status === 'overdue' ? ' overdue' : '');
+      due.textContent = status === 'overdue' ? '已逾期（应于婚前 ' + task.dueDaysBefore + ' 天完成）'
+        : '婚前 ' + task.dueDaysBefore + ' 天';
+      label.append(box, text, due);
+      li.appendChild(label);
+      ul.appendChild(li);
+    }
+    wrap.appendChild(ul);
+  }
+}
+
+function render() { renderBudget(); renderSuppliers(); renderSummary(); renderTasks(); renderLog(); }
+
+$('totalBudget').addEventListener('input', (e) => setTotalBudget(Number(e.target.value)));
+$('simulateBtn').addEventListener('click', simulateOthers);
+$('advance7Btn').addEventListener('click', () => advanceClock(7));
+$('advance30Btn').addEventListener('click', () => advanceClock(30));
+$('resetBtn').addEventListener('click', resetDemo);
+render();
+</script>
+</body>
+</html>

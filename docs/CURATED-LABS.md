@@ -594,6 +594,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 59 轮（2026-12-07，主题：法律服务实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 66. [婚礼策划 · 预算分配、供应商排期与筹备清单](../demos/curated/wedding-planning-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/wedding-planning-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；供应商、价格与档期均为虚构演示数据，他人预订由本地脚本模拟并明确标注，不真预订、不联网、不保存。预算分配、档期与清单状态机为自写，服务端库存取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构婚期（距婚期 90 天）与总预算滑杆，六个品类占比滑杆分配，`allocTotalPct` 汇总提示超分/未分完，`categoryBudgetCents` 与已订金额对比派生正常/接近上限/超支三态（`budgetStatus`）；十二家供应商按品类筛选，婚期档期 `supplierState` 三源合并判定（种子预置、模拟他人、我的预订），每品类最多订一家，`bookingBlocker` 拦截档期已约、品类已订与报价超品类预算（给出差额）；订金按比例整数分试算（`depositCents`），汇总已订/订金/尾款/剩余；筹备任务十二项按距婚期阶段分组勾选，模拟时钟推进后逾期高亮，aria-live 播报、响应式、prefers-reduced-motion。与促销试算、甘特排期、看板拖拽的区别是预算分配、供应商档期与筹备清单联动状态机。
+- 优先精调：品类构成与默认分配占比、供应商报价与订金比例、超支预警阈值、筹备任务与阶段划分、总预算范围。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 60 轮（2026-12-07，主题：婚礼策划实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
