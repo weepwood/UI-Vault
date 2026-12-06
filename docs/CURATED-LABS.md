@@ -829,6 +829,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 85 轮（2026-12-07，主题：数独填数实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 92. [在线扫雷 · 棋盘揭开、标记旗帜与计时](../demos/curated/minesweeper-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/minesweeper-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；棋盘本地种子生成，状态只在页面内存，不联网、不保存成绩。布雷、揭开、标记与计时状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：难度预设入门 9×9·10 雷、进阶 16×16·40 雷、专家 16×30·99 雷（`setLevel`/`newGame`），种子可输入、换种子与重开（`applySeed`/`nextSeed`/`restartGame`）；`mulberry32` 确定性种子，`plantMines` 首击后布雷且首击格及八邻域为安全区，同种子同首击可复现；`revealCell` 揭开、空白 `floodReveal` 洪泛展开、数字线索 1–8 配色，插旗格拦截揭开；`cycleFlag` 无/旗帜/问号循环标记（右键、F 键或插旗模式 `toggleFlagMode`），`remainingMines` 剩余雷数同源派生；已揭开数字格 `chordReveal` 双击展开（旗数对齐才展开）；揭开全部安全格判胜并自动补旗，踩雷判负揭示全部雷、标错旗帜高亮；计时首击自动开始、可暂停/手动推进（`tickTimer`/`advanceTimer`/`toggleTimer`，减少动效时静态计数），棋盘方向键漫游、回车揭开、F 标记，aria-live 播报、响应式、prefers-reduced-motion。与五连判定、座位图选座锁定、权限矩阵网格的区别是种子布雷、洪泛揭开与标记推理状态机。
+- 优先精调：难度尺寸与雷数预设、种子布雷与首击安全区口径、插旗问号循环标记规则、双击展开与洪泛揭开判定、计时推进方式与胜负判定。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 86 轮（2026-12-07，主题：扫雷棋盘实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
