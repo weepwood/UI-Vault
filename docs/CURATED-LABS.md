@@ -865,6 +865,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 89 轮（2026-12-07，主题：记忆翻牌实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 96. [在线贪吃蛇 · 方向控制、食物计分与速度等级](../demos/curated/snake-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/snake-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；食物位置本地种子生成，状态只在页面内存，不联网、不保存成绩。移动、转向、计分与速度状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：20×20 网格，`mulberry32` 确定性种子与 `spawnFood` 从空格抽取食物，同种子食物序列可复现，种子输入/换种子/重开（`applySeed`/`nextSeed`/`restartGame`）；`setDirection` 转向队列以队列末尾方向为参照拦截 180 度掉头与同向重复、最多排队 2 条，`stepGame` 单入口移动（墙体判负、自咬按是否吃食区分尾格让位口径）；吃食长身，`scoreForFood` 基础 10 分 + 连吃窗口 15 步内 +5×combo 奖励，`levelForScore` 每 5 个食物升 1 级（上限 10 级）、`stepInterval` 220→70 毫秒逐级加速，界面层按等级间隔步进、升级即时变速；`togglePause` 暂停、`tickTimer` 用时，本局最高分仅会话内统计；减少动效时不自动移动、方向键转向后步进一步或用「步进一步」逐格推进；键盘方向键/WASD 转向、空格或 P 暂停，另有触屏方向按钮，aria-live 节流播报（进食/升级/终局/暂停）、响应式、prefers-reduced-motion。与方块下落消行、种子布雷揭开、五连判定应招的区别是蛇身移动、生长与速度等级状态机。
+- 优先精调：棋盘尺寸与食物种子生成规则、转向队列长度与防掉头口径、连吃窗口步数与奖励分值、等级阈值与步进加速曲线、尾格让位与终局判定规则。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 90 轮（2026-12-07，主题：贪吃蛇实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
