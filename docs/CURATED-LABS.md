@@ -369,6 +369,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 APG 示例源码**，未引入其依赖；引用树、计数与撤销代码为独立实现。
 - 链式内嵌第 34 轮（2026-12-07，主题：邮件交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 41. [搜索建议 · 命中高亮、最近搜索与键盘循环](../demos/curated/search-suggest-lab/index.html)
+
+- 来源：[WAI-ARIA APG Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) 的可编辑 combobox 方向（任意输入、浮层建议、焦点留在输入框以 `aria-activedescendant` 导航、Esc 关闭不改输入、Enter 接受建议）；实施前实际打开官方模式页核实，APG 以 W3C Software and Document License 发布，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/search-suggest-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；资产名录为虚构演示数据，不联网、不保存。分组派生、高亮区间合并与序号竞态为自写，服务端建议与持久化取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构名录 30 条，多关键词「与」语义即时过滤，`highlightMatches` 合并命中区间后以 `mark` 高亮（文本节点插入、不拼 HTML）；空查询给最近搜索与热门词，输入后给命中的最近与匹配结果；上下键跨组循环、Home/End、Enter 确认写入最近搜索（去重置顶、上限 8）、Esc 关闭保留输入再按清空、最近项 Delete 单删与整组清空；防抖与模拟异步延迟/抖动可调，`runSearch` 序号校验丢弃乱序过期结果并计数，输入法组合期间不搜索不确认，aria-expanded/activedescendant/live、响应式、prefers-reduced-motion。与封闭清单单选、命令浮层、触发补全的区别是分组搜索建议与竞态状态机。
+- 优先精调：防抖与延迟默认值、分组顺序与结果上限、高亮强度、最近搜索上限与删除入口、键盘循环与 Esc 行为。
+- 授权边界：仅参考交互方向，**没有复制 APG 示例源码**，未引入其依赖；分组、高亮与竞态代码为独立实现。
+- 链式内嵌第 35 轮（2026-12-07，主题：搜索交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

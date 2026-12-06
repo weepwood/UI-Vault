@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜索建议 · 命中高亮、最近搜索与键盘循环</title>
+<style>
+/* TUNING
+   主题：纸面目录 + 墨绿强调；命中高亮用暖黄底，避免只靠颜色区分（同时加粗）。
+   布局：桌面左搜索右读数，760px 以下单列；建议浮层最大高 420px 内滚。
+   交互：防抖 0–400ms、模拟延迟 0–900ms、结果上限 3–12 均在控制栏可调；
+   键盘上下循环、Enter 确认、Esc 关闭保留输入；输入法组合期间不搜索不确认。 */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#68736c;--line:#ddd5c6;--accent:#17604a;--accent-soft:#e2efe8;--mark:#ffe08a;--danger:#b3402e;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:26px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:72ch}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.searchbox{position:relative}
+.searchbox label{font-weight:600;display:block;margin-bottom:8px}
+.inputrow{display:flex;gap:8px}
+.inputrow input{flex:1;min-width:0;padding:12px 14px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.inputrow input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 14px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.popup{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(29,36,32,.16);max-height:420px;overflow:auto;padding:6px}
+.popup[hidden]{display:none}
+.group-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px;color:var(--muted);font-size:12.5px;font-weight:600;letter-spacing:.04em}
+.group-head button{border:0;padding:2px 6px;color:var(--muted);font-size:12.5px;background:none}
+.group-head button:hover{color:var(--danger)}
+.option{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;cursor:pointer}
+.option.active{background:var(--accent-soft)}
+.option .kind{flex:none;font-size:11.5px;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 7px;line-height:1.7}
+.option .main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.option .meta{flex:none;color:var(--muted);font-size:12.5px}
+.option mark{background:var(--mark);color:inherit;font-weight:700;border-radius:2px;padding:0 1px}
+.option .del{flex:none;border:0;background:none;color:var(--muted);padding:2px 6px;border-radius:6px}
+.option .del:hover{color:var(--danger)}
+.empty{padding:16px 12px;color:var(--muted)}
+.empty button{margin-top:8px}
+.hint{color:var(--muted);font-size:13px;margin-top:10px}
+kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace}
+.result{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
+.result h2{font-size:16px;margin:0 0 8px}
+.result ul{margin:0;padding-left:18px;color:var(--muted)}
+.controls{display:grid;gap:14px}
+.controls h2{font-size:16px;margin:0}
+.ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:4px}
+.ctl input[type=range]{width:100%}
+.ctl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.readout{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:13.5px;border-top:1px dashed var(--line);padding-top:12px}
+.readout dt{color:var(--muted)}.readout dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+.pending{color:var(--accent);font-weight:600}
+footer{color:var(--muted);font-size:13px;margin-top:22px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:760px){.layout{grid-template-columns:1fr}.option .meta{display:none}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>搜索建议</h1>
+<p>虚构资产名录的建议列表：输入即时过滤并高亮命中片段（支持多关键词），建议按最近搜索、热门词与匹配结果分组；上下键循环导航，Enter 确认并写入最近搜索，Esc 关闭但保留输入。防抖与模拟异步延迟可调，迟到的乱序结果会被丢弃并计数。</p>
+</header>
+<div class="layout">
+<section class="card">
+<div class="searchbox">
+<label for="q">搜索资产</label>
+<div class="inputrow">
+<input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="popup" aria-autocomplete="list" aria-activedescendant="" autocomplete="off" placeholder="试试输入：拖拽 / 表格 公式 / 光标">
+<button id="go" class="primary" type="button">搜索</button>
+</div>
+<div id="popup" class="popup" role="listbox" aria-label="搜索建议" hidden></div>
+</div>
+<p class="hint"><kbd>↑</kbd><kbd>↓</kbd> 循环导航 · <kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 关闭保留输入 · 最近搜索项上按 <kbd>Delete</kbd> 删除该条 · 输入法组合期间不触发搜索</p>
+<div class="result" id="result" aria-label="搜索结果">
+<h2>尚未搜索</h2>
+<ul><li>确认一条建议或直接回车后，这里显示命中的虚构资产。</li></ul>
+</div>
+</section>
+<aside class="card controls" aria-label="调节与读数">
+<h2>调节</h2>
+<div class="ctl"><label>防抖 <span id="debounceVal"></span></label><input id="debounce" type="range" min="0" max="400" step="20" value="120"></div>
+<div class="ctl"><label>模拟异步延迟 <span id="latencyVal"></span></label><input id="latency" type="range" min="0" max="900" step="50" value="250"></div>
+<div class="ctl"><label>结果上限 <span id="limitVal"></span></label><input id="limit" type="range" min="3" max="12" step="1" value="8"></div>
+<div class="ctl"><label class="check"><input id="jitter" type="checkbox" checked> 延迟带随机抖动（制造乱序）</label></div>
+<div class="ctl"><label class="check"><input id="highlight" type="checkbox" checked> 命中片段高亮</label></div>
+<dl class="readout">
+<dt>状态</dt><dd id="roState">空闲</dd>
+<dt>请求序号</dt><dd id="roSeq">0</dd>
+<dt>丢弃的过期结果</dt><dd id="roStale">0</dd>
+<dt>上次实际延迟</dt><dd id="roLatency">—</dd>
+<dt>当前建议数</dt><dd id="roCount">0</dd>
+<dt>最近搜索条数</dt><dd id="roRecent">0</dd>
+</dl>
+</aside>
+</div>
+<footer>交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/combobox/">WAI-ARIA APG Combobox Pattern</a>（W3C Software and Document License）：可编辑 combobox、listbox 浮层、焦点留在输入框并以 aria-activedescendant 导航、Esc 关闭不改输入。本实验为独立重实现，未复制 APG 示例源码；名录为虚构演示数据，不联网、不保存。</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+const PARAMS={recentCap:8,hotWords:['拖拽','表格','光标','筛选','时间轴','撤销']};
+const CATALOG=[
+['看板拖拽','组件','跨列 移动 落点 键盘',96],['甘特图','组件','任务 依赖 拖拽 排期',88],
+['视频时间轴','组件','片段 分割 吸附 拖拽',91],['音频波形选区','组件','拖选 循环 播放头',74],
+['表格公式','组件','引用 高亮 重算 循环',93],['数据透视表','组件','字段 拖拽 聚合 小计',85],
+['权限矩阵','组件','角色 授权 依赖 批量',79],['组合筛选','组件','条件 芯片 计数 撤销',90],
+['代码编辑多光标','组件','多选区 同词 列选择',87],['协作文档光标','组件','远端 在场 选区 同步',82],
+['提及补全','组件','触发 候选 芯片 键盘',76],['富文本工具栏','组件','选区 格式 快捷键',80],
+['邮件线程','组件','引用 折叠 归档 未读',71],['通知中心','组件','未读 分组 批量 撤销',84],
+['流程图节点连线','组件','端口 建边 环路 缩放',89],['地图标记聚类','组件','缩放 聚类 列表 联动',77],
+['图片裁剪','组件','裁剪框 比例 锁定 键盘',73],['导入字段映射','组件','列对齐 校验 错误行',78],
+['撤销历史面板','组件','命令 时间线 分支 跳转',86],['虚拟滚动长列表','组件','窗口 渲染 锚定 键盘',92],
+['级联多选树','组件','父子 半选 展开 搜索',75],['模态对话框','组件','焦点 陷阱 背景 隔离',83],
+['内联编辑','组件','就地 改值 校验 撤销',72],['分步表单','组件','逐步 校验 草稿 恢复',81],
+['图表框选刷选','效果','选区 联动 统计 吸附',70],['FLIP 网格重排','效果','筛选 打乱 平滑 换位',94],
+['弹簧光标跟随','效果','弹簧 滞后 吸附 按压',69],['惯性抛掷','效果','动量 弹性 边界 拖拽',68],
+['粘性滚动叙事','布局','粘性 步骤 进度 键盘',67],['周视图日程','布局','事件 拖拽 改期 重叠',95]
+].map((r,i)=>({id:'a'+i,name:r[0],category:r[1],tags:r[2],heat:r[3]}));
+const $=id=>document.getElementById(id);
+const input=$('q'),popup=$('popup'),live=$('live');
+const state={query:'',open:false,groups:[],flat:[],active:-1,recent:['拖拽','表格 公式','光标'],composing:false,seq:0,stale:0,pending:false,lastLatency:null};
+let debounceTimer=null;
+function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function keywords(q){return q.trim().toLowerCase().split(/\s+/).filter(Boolean);}
+function matchItem(item,kws){const hay=(item.name+' '+item.category+' '+item.tags).toLowerCase();return kws.every(k=>hay.includes(k));}
+function matchText(text,kws){const hay=text.toLowerCase();return kws.every(k=>hay.includes(k));}
+function highlightMatches(text,kws){
+  const frag=document.createDocumentFragment();
+  if(!$('highlight').checked||!kws.length){frag.append(text);return frag;}
+  const lower=text.toLowerCase(),intervals=[];
+  for(const k of kws){let i=0;while((i=lower.indexOf(k,i))!==-1){intervals.push([i,i+k.length]);i+=k.length;}}
+  if(!intervals.length){frag.append(text);return frag;}
+  intervals.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const merged=[];for(const iv of intervals){const last=merged[merged.length-1];if(last&&iv[0]<=last[1])last[1]=Math.max(last[1],iv[1]);else merged.push([...iv]);}
+  let pos=0;
+  for(const [s,e] of merged){if(s>pos)frag.append(text.slice(pos,s));const m=document.createElement('mark');m.textContent=text.slice(s,e);frag.append(m);pos=e;}
+  if(pos<text.length)frag.append(text.slice(pos));
+  return frag;
+}
+function buildGroups(query){
+  const kws=keywords(query),groups=[];
+  if(!kws.length){
+    if(state.recent.length)groups.push({key:'recent',title:'最近搜索',items:state.recent.map(t=>({kind:'recent',text:t}))});
+    groups.push({key:'hot',title:'热门词',items:PARAMS.hotWords.map(t=>({kind:'hot',text:t}))});
+    return groups;
+  }
+  const recentHit=state.recent.filter(t=>matchText(t,kws));
+  if(recentHit.length)groups.push({key:'recent',title:'最近搜索',items:recentHit.map(t=>({kind:'recent',text:t}))});
+  const limit=Number($('limit').value);
+  const results=CATALOG.filter(it=>matchItem(it,kws)).sort((a,b)=>b.heat-a.heat).slice(0,limit);
+  groups.push({key:'result',title:'匹配结果',items:results.map(it=>({kind:'result',text:it.name,item:it}))});
+  return groups;
+}
+function scheduleSearch(){
+  if(state.composing)return;
+  clearTimeout(debounceTimer);
+  const wait=Number($('debounce').value);
+  state.pending=true;renderReadout();
+  debounceTimer=setTimeout(runSearch,wait);
+}
+function runSearch(){
+  const seq=++state.seq,query=input.value;
+  const base=Number($('latency').value);
+  const delay=base+($('jitter').checked?Math.round(Math.random()*base):0);
+  const started=performance.now();
+  setTimeout(()=>{
+    if(seq!==state.seq){state.stale++;renderReadout();return;}
+    state.pending=false;state.lastLatency=Math.round(performance.now()-started);
+    state.query=query;state.groups=buildGroups(query);state.active=-1;state.open=true;
+    renderPopup();renderReadout();
+    const n=state.flat.length;
+    announce(n?('共 '+n+' 条建议'):'没有匹配的建议');
+  },delay);
+}
+function openPopup(){state.groups=buildGroups(input.value);state.active=-1;state.open=true;renderPopup();renderReadout();}
+function closePopup(){state.open=false;state.active=-1;renderPopup();renderReadout();}
+function renderPopup(){
+  popup.replaceChildren();state.flat=[];
+  popup.hidden=!state.open;
+  input.setAttribute('aria-expanded',String(state.open));
+  if(!state.open){input.setAttribute('aria-activedescendant','');return;}
+  const kws=keywords(state.query);
+  let any=false;
+  for(const group of state.groups){
+    const head=document.createElement('div');head.className='group-head';
+    const title=document.createElement('span');title.textContent=group.title;head.append(title);
+    if(group.key==='recent'){
+      const clear=document.createElement('button');clear.type='button';clear.textContent='清空';
+      clear.addEventListener('mousedown',e=>e.preventDefault());
+      clear.addEventListener('click',clearRecent);head.append(clear);
+    }
+    popup.append(head);
+    for(const entry of group.items){
+      any=true;
+      const idx=state.flat.length;state.flat.push(entry);
+      const el=document.createElement('div');
+      el.className='option'+(idx===state.active?' active':'');
+      el.id='opt-'+idx;el.setAttribute('role','option');
+      el.setAttribute('aria-selected',String(idx===state.active));
+      const kind=document.createElement('span');kind.className='kind';
+      kind.textContent=entry.kind==='recent'?'最近':entry.kind==='hot'?'热门':entry.item.category;
+      const main=document.createElement('span');main.className='main';
+      main.append(highlightMatches(entry.text,kws));
+      el.append(kind,main);
+      if(entry.kind==='result'){
+        const meta=document.createElement('span');meta.className='meta';
+        meta.append(highlightMatches(entry.item.tags,kws));el.append(meta);
+      }
+      if(entry.kind==='recent'){
+        const del=document.createElement('button');del.type='button';del.className='del';
+        del.textContent='×';del.setAttribute('aria-label','删除最近搜索 '+entry.text);del.tabIndex=-1;
+        del.addEventListener('mousedown',e=>e.preventDefault());
+        del.addEventListener('click',e=>{e.stopPropagation();removeRecent(entry.text);});
+        el.append(del);
+      }
+      el.addEventListener('mousedown',e=>e.preventDefault());
+      el.addEventListener('mouseenter',()=>setActive(idx));
+      el.addEventListener('click',()=>confirmEntry(entry));
+      popup.append(el);
+    }
+  }
+  if(!any||state.flat.length===0){
+    const empty=document.createElement('div');empty.className='empty';
+    empty.append('没有匹配「'+state.query+'」的资产。试试减少一个关键词，或换热门词。');
+    const btn=document.createElement('button');btn.type='button';btn.textContent='清空输入看热门词';
+    btn.addEventListener('mousedown',e=>e.preventDefault());
+    btn.addEventListener('click',()=>{input.value='';state.query='';openPopup();input.focus();});
+    empty.append(document.createElement('br'),btn);popup.append(empty);
+  }
+  input.setAttribute('aria-activedescendant',state.active>=0?'opt-'+state.active:'');
+}
+function setActive(idx){
+  state.active=idx;
+  [...popup.querySelectorAll('.option')].forEach((el,i)=>{
+    el.classList.toggle('active',i===idx);
+    el.setAttribute('aria-selected',String(i===idx));
+    if(i===idx)el.scrollIntoView({block:'nearest'});
+  });
+  input.setAttribute('aria-activedescendant',idx>=0?'opt-'+idx:'');
+}
+function moveActive(delta){
+  if(!state.open){openPopup();if(!state.flat.length)return;}
+  const n=state.flat.length;if(!n)return;
+  const next=state.active<0?(delta>0?0:n-1):(state.active+delta+n)%n;
+  setActive(next);
+}
+function pushRecent(text){
+  const t=text.trim();if(!t)return;
+  state.recent=[t,...state.recent.filter(x=>x!==t)].slice(0,PARAMS.recentCap);
+}
+function removeRecent(text){
+  state.recent=state.recent.filter(x=>x!==text);
+  announce('已删除最近搜索 '+text);
+  state.groups=buildGroups(input.value);state.active=-1;renderPopup();renderReadout();input.focus();
+}
+function clearRecent(){
+  state.recent=[];announce('已清空最近搜索');
+  state.groups=buildGroups(input.value);state.active=-1;renderPopup();renderReadout();input.focus();
+}
+function confirmEntry(entry){confirmSearch(entry?entry.text:input.value);}
+function confirmSearch(text){
+  const t=text.trim();if(!t){openPopup();return;}
+  input.value=t;state.query=t;pushRecent(t);closePopup();
+  const kws=keywords(t),hits=CATALOG.filter(it=>matchItem(it,kws)).sort((a,b)=>b.heat-a.heat);
+  const box=$('result');box.replaceChildren();
+  const h=document.createElement('h2');h.textContent='「'+t+'」命中 '+hits.length+' 条';box.append(h);
+  const ul=document.createElement('ul');
+  if(!hits.length){const li=document.createElement('li');li.textContent='没有命中，已记入最近搜索，可减少关键词重试。';ul.append(li);}
+  for(const it of hits.slice(0,8)){const li=document.createElement('li');li.textContent=it.name+' · '+it.category+' · '+it.tags;ul.append(li);}
+  box.append(ul);
+  announce('已搜索 '+t+'，命中 '+hits.length+' 条');
+  renderReadout();
+}
+function renderReadout(){
+  $('roState').innerHTML=state.pending?'<span class="pending">请求中…</span>':(state.open?'建议展开':'空闲');
+  $('roSeq').textContent=state.seq;
+  $('roStale').textContent=state.stale;
+  $('roLatency').textContent=state.lastLatency==null?'—':state.lastLatency+' ms';
+  $('roCount').textContent=state.open?state.flat.length:0;
+  $('roRecent').textContent=state.recent.length;
+  $('debounceVal').textContent=$('debounce').value+' ms';
+  $('latencyVal').textContent=$('latency').value+' ms';
+  $('limitVal').textContent=$('limit').value+' 条';
+}
+function onInputKeydown(e){
+  if(state.composing||e.isComposing)return;
+  if(e.key==='ArrowDown'){e.preventDefault();moveActive(1);}
+  else if(e.key==='ArrowUp'){e.preventDefault();moveActive(-1);}
+  else if(e.key==='Home'&&state.open&&state.flat.length){e.preventDefault();setActive(0);}
+  else if(e.key==='End'&&state.open&&state.flat.length){e.preventDefault();setActive(state.flat.length-1);}
+  else if(e.key==='Enter'){e.preventDefault();confirmEntry(state.active>=0?state.flat[state.active]:null);}
+  else if(e.key==='Escape'){
+    if(state.open){e.preventDefault();closePopup();announce('已关闭建议，输入保留');}
+    else if(input.value){input.value='';state.query='';announce('已清空输入');}
+  }
+  else if(e.key==='Delete'&&state.active>=0&&state.flat[state.active].kind==='recent'){
+    e.preventDefault();removeRecent(state.flat[state.active].text);
+  }
+  else if(e.key==='Tab'){closePopup();}
+}
+input.addEventListener('input',()=>{if(!state.composing)scheduleSearch();});
+input.addEventListener('keydown',onInputKeydown);
+input.addEventListener('focus',()=>{if(!state.open)openPopup();});
+input.addEventListener('blur',()=>setTimeout(closePopup,120));
+input.addEventListener('compositionstart',()=>{state.composing=true;});
+input.addEventListener('compositionend',()=>{state.composing=false;scheduleSearch();});
+$('go').addEventListener('click',()=>confirmSearch(input.value));
+for(const id of ['debounce','latency','limit','jitter','highlight']){
+  $(id).addEventListener('input',()=>{renderReadout();if(state.open&&document.activeElement===input)scheduleSearch();});
+}
+renderReadout();
+</script>
+</body>
+</html>
