@@ -44,11 +44,13 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 
 ## 设计资源栏目
 
-- [设计网站与规范索引](https://weepwood.github.io/UI-Vault/?asset=design-resource-library)：分类、搜索和跳转至原站，收录 30 条资料。
+- [设计网站与规范索引](https://weepwood.github.io/UI-Vault/?asset=design-resource-library)：分类、搜索和跳转至原站。
 - [AI UI Skills 使用手册](https://weepwood.github.io/UI-Vault/?asset=design-skill-handbook)：Skills 使用场景、官方安装命令和 Prompt 模板。
 - [Chrome / Edge Flags 设置指南](https://weepwood.github.io/UI-Vault/?asset=browser-flags-guide)：按浏览器查阅实验开关、正式设置与风险说明，支持搜索、复制内部地址与配置清单。
 - [Flags 指南核对记录](docs/BROWSER-FLAGS-AUDIT.md)：整理历史 Flag、有效的正式设置和仍需在实际浏览器确认的入口。
 - [栏目维护说明](docs/DESIGN-RESOURCES.md) · [Skills Markdown 手册](docs/UI-SKILLS-HANDBOOK.md)。
+- [UI／UX 组件设计与 AI 协作研究](docs/UI-UX-AI-RESEARCH.md)：组件状态、键盘与焦点、AI 提示词与验收。
+- [UI／UX 阅读路线](docs/UI-UX-READING-PATHS.md)：把书籍与公开文章用于视觉层级、复杂组件和可用性练习。
 - 资源统一维护于 `assets/design-resources/catalog.js`，不复制第三方站点素材。
 
 ## 快速开始

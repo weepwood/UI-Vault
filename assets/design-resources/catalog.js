@@ -1,5 +1,5 @@
 // UI Vault 设计资源唯一数据源：可添加资源，不嵌入第三方代码。
-// kind: skill | doc | site | tool
+// kind: skill | doc | site | tool | book
 window.UI_VAULT_DESIGN_RESOURCES = [
   {
     "id": "aiforui-skills",
@@ -480,5 +480,528 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "流程"
     ],
     "badge": "设计网站"
+  },
+  {
+    "id": "emil-x-design-taste",
+    "title": "Emil Kowalski · X 动效设计线索",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Emil Kowalski / X",
+    "url": "https://x.com/emilkowalski/status/2114808624052621391",
+    "summary": "社交线索，正文未完整核对；可用方法以作者博客为准。",
+    "usage": "找动效案例后，补写触发、锚点、中断和何时不加动画。",
+    "tags": [
+      "X",
+      "交互动效",
+      "待核对"
+    ],
+    "badge": "社交线索"
+  },
+  {
+    "id": "addy-x-ai-workflow",
+    "title": "Addy Osmani · X AI 工程线索",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Addy Osmani / X",
+    "url": "https://x.com/addyosmani/status/2113677798774898773",
+    "summary": "社交线索，正文未完整核对；可用方法以作者长文为准。",
+    "usage": "要求 AI 交付浏览器操作证据，而不只是说实现已完成。",
+    "tags": [
+      "X",
+      "AI",
+      "验收"
+    ],
+    "badge": "社交线索"
+  },
+  {
+    "id": "emil-agents-with-taste",
+    "title": "Agents with Taste",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Emil Kowalski",
+    "url": "https://emilkowal.ski/ui/agents-with-taste",
+    "summary": "借助有场景、有对照的规则，将设计判断传达给 AI。",
+    "usage": "把“动效要自然”改成明确的触发频率、方向和不做动效的场景。",
+    "tags": [
+      "AI",
+      "动效",
+      "审美"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "emil-origin-aware",
+    "title": "Origin-aware Animations",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Emil Kowalski",
+    "url": "https://emilkowal.ski/ui/origin-aware-animations",
+    "summary": "弹出层缩放的原点随触发控件与实际落位而变化。",
+    "usage": "检查菜单在视口边缘翻转后，是否仍从靠近触发器的边角展开。",
+    "tags": [
+      "Popover",
+      "锚点",
+      "动效"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "addy-ai-coding-workflow",
+    "title": "My LLM Coding Workflow",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Addy Osmani",
+    "url": "https://addyo.substack.com/p/my-llm-coding-workflow-going-into",
+    "summary": "用明确范围、可验证的检查点和测试反馈约束 AI 工程迭代。",
+    "usage": "为 UI 修改提供前后截图与浏览器测试输出，分别证明视觉和行为。",
+    "tags": [
+      "AI",
+      "验收",
+      "浏览器"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "brad-frost-component-recipes",
+    "title": "Components, Recipes, and Snowflakes",
+    "kind": "doc",
+    "topic": "设计系统",
+    "source": "Brad Frost",
+    "url": "https://bradfrost.com/blog/post/design-system-components-recipes-and-snowflakes/",
+    "summary": "区分基础组件、可复用组合与一次性页面特例。",
+    "usage": "菜单打开确认弹窗适合做组合范例，不必给全局菜单新增业务属性。",
+    "tags": [
+      "组件组合",
+      "Recipe",
+      "Token"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "sara-focus-indicators",
+    "title": "可访问的焦点指示器",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Sara Soueidan",
+    "url": "https://www.sarasoueidan.com/blog/focus-indicators/",
+    "summary": "用可见、清晰且不被遮挡的视觉反馈表达键盘焦点。",
+    "usage": "按 Tab 检查浅色和深色主题，尤其是滚动、遮挡或裁切处的焦点环。",
+    "tags": [
+      "focus-visible",
+      "无障碍",
+      "键盘"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "josh-css-transitions",
+    "title": "An Interactive Guide to CSS Transitions",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Josh W. Comeau",
+    "url": "https://www.joshwcomeau.com/animation/css-transitions/",
+    "summary": "交互示例对比 CSS 过渡的缓动、变换及触发方式。",
+    "usage": "用相同终态比较不同缓动；检查 hover 不改变热区、减少动态效果可用。",
+    "tags": [
+      "CSS",
+      "缓动",
+      "动效"
+    ],
+    "badge": "作者博客"
+  },
+  {
+    "id": "radix-menu-dialog-focus",
+    "title": "Radix 社区 · 菜单打开 Dialog 的焦点交接",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "Radix GitHub Discussions",
+    "url": "https://github.com/radix-ui/primitives/discussions/1830",
+    "summary": "社区复现：菜单关闭的焦点恢复可能与弹窗初始聚焦争抢。",
+    "usage": "用真实键盘回归测试从菜单到弹窗，再从 Esc 回到仍存在的按钮。",
+    "tags": [
+      "社区",
+      "Radix",
+      "焦点"
+    ],
+    "badge": "社区讨论"
+  },
+  {
+    "id": "mantine-combobox-ime",
+    "title": "Mantine 社区 · 输入法选词误提交 Combobox",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "Mantine GitHub Issues",
+    "url": "https://github.com/mantinedev/mantine/issues/5934",
+    "summary": "可复现报告：输入法用 Enter 确认候选时误提交组件的高亮结果。",
+    "usage": "在中文 IME 未完成时禁止提交；自动测试之后再用真实输入法复核。",
+    "tags": [
+      "社区",
+      "Combobox",
+      "IME",
+      "中文输入法"
+    ],
+    "badge": "可复现问题"
+  },
+  {
+    "id": "reddit-uxdesign-ai-drift",
+    "title": "r/UXDesign · AI 实现与 Figma 不一致",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Reddit / r/UXDesign",
+    "url": "https://www.reddit.com/r/UXDesign/comments/1ycqbf5/devs_are_using_ai_to_build_interfaces_but_the/",
+    "summary": "从业者个案：界面成品会偏离设计，讨论涉及设计系统上下文。",
+    "usage": "用于提出对比实验，不把帖子当作某种工具普遍有效或无效的证据。",
+    "tags": [
+      "社区",
+      "Figma",
+      "AI"
+    ],
+    "badge": "社区经验"
+  },
+  {
+    "id": "hn-css-transitions",
+    "title": "Hacker News · CSS Transitions 教程讨论",
+    "kind": "doc",
+    "topic": "动效",
+    "source": "Hacker News",
+    "url": "https://news.ycombinator.com/item?id=26274516",
+    "summary": "教程周边的社群讨论；技术细节应回到作者的可运行示例核对。",
+    "usage": "观察其他实践者如何解释缓动和动效取舍。",
+    "tags": [
+      "社区",
+      "CSS",
+      "动效"
+    ],
+    "badge": "社区讨论"
+  },
+  {
+    "id": "w3c-apg-combobox",
+    "title": "WAI-ARIA APG · Combobox",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/combobox/",
+    "summary": "区分可编辑与仅选择变体的角色、键盘和状态，示例不是合规认证。",
+    "usage": "约定方向键、Enter、Esc、焦点和选择值如何变化，再进入视觉设计。",
+    "tags": [
+      "Combobox",
+      "键盘",
+      "无障碍"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "govuk-error-summary",
+    "title": "GOV.UK · Error Summary",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "GOV.UK Design System",
+    "url": "https://design-system.service.gov.uk/components/error-summary/",
+    "summary": "表单错误汇总、字段内提示、锚点定位与焦点流。",
+    "usage": "长表单提交失败时保留输入，让用户能直接跳到需要修正的字段。",
+    "tags": [
+      "表单",
+      "错误恢复",
+      "无障碍"
+    ],
+    "badge": "官方范例"
+  },
+  {
+    "id": "carbon-empty-states",
+    "title": "Carbon · Empty States",
+    "kind": "doc",
+    "topic": "设计系统",
+    "source": "IBM Carbon Design System",
+    "url": "https://www.carbondesignsystem.com/building-blocks/core/patterns/empty-states",
+    "summary": "按情境设计空态，而不是用一条默认文案覆盖所有无数据场景。",
+    "usage": "把首次无数据、筛选无结果和请求失败分开，给不同的下一步。",
+    "tags": [
+      "空状态",
+      "筛选",
+      "表格"
+    ],
+    "badge": "官方范例"
+  },
+  {
+    "id": "figma-code-connect-mapping",
+    "title": "Figma Code Connect · 代码映射",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Figma",
+    "url": "https://developers.figma.com/docs/code-connect/code-connect-ui-setup/",
+    "summary": "将设计组件映射到项目里实际存在的实现，减少设计与源码脱节。",
+    "usage": "仅在已有真实组件、变体和明确路径时考虑接入；小项目先直接列路径。",
+    "tags": [
+      "Figma",
+      "设计系统",
+      "AI"
+    ],
+    "badge": "官方文档"
+  },
+  {
+    "id": "storybook-interaction-testing",
+    "title": "Storybook · 组件交互测试",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Storybook",
+    "url": "https://storybook.js.org/docs/writing-tests/interaction-testing",
+    "summary": "用交互步骤与断言验证组件在具体状态中的行为。",
+    "usage": "已有 Storybook 时复用故事；没有时优先复用项目浏览器测试。",
+    "tags": [
+      "Storybook",
+      "状态",
+      "验收"
+    ],
+    "badge": "官方文档"
+  },
+  {
+    "id": "playwright-aria-snapshots",
+    "title": "Playwright · ARIA 快照",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "Microsoft Playwright",
+    "url": "https://playwright.dev/docs/aria-snapshots",
+    "summary": "对页面的可访问树做结构断言；不取代视觉截图或实际读屏。",
+    "usage": "确认按钮角色和状态仍可读，再用键盘操作断言焦点及结果。",
+    "tags": [
+      "Playwright",
+      "无障碍",
+      "验收"
+    ],
+    "badge": "官方文档"
+  },
+  {
+    "id": "refactoring-ui-book",
+    "title": "Refactoring UI",
+    "kind": "book",
+    "topic": "视觉层级",
+    "source": "Adam Wathan、Steve Schoger",
+    "url": "https://refactoringui.com/",
+    "summary": "从开发者角度讲视觉层级、间距、排版与配色，用具体对比解释取舍。",
+    "usage": "先用字号、字重和留白把主信息排清楚，再决定哪些地方确实需要颜色或边框。",
+    "tags": [
+      "书籍",
+      "层级",
+      "间距",
+      "排版"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "practical-ui-book",
+    "title": "Practical UI",
+    "kind": "book",
+    "topic": "视觉层级",
+    "source": "Adham Dannaway",
+    "url": "https://www.practical-ui.com/",
+    "summary": "用组件实例讲颜色、排版、间距和易用性，适合逐条复查局部界面。",
+    "usage": "拿同一张卡片检查分组、动作强弱、长标题和状态是否仍易读，不套整套样式。",
+    "tags": [
+      "书籍",
+      "视觉",
+      "组件",
+      "可用性"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "designing-interfaces-book",
+    "title": "Designing Interfaces · 第 3 版",
+    "kind": "book",
+    "topic": "组件",
+    "source": "Jenifer Tidwell、Charles Brewer、Aynne Valencia",
+    "url": "https://www.oreilly.com/library/view/designing-interfaces-3rd/9781492051954/",
+    "summary": "面向屏幕产品的交互模式参考书，适合比较组织内容、导航与操作方式。",
+    "usage": "先判断列表、卡片还是表格更适合当前任务，再查具体控件的行为规则。",
+    "tags": [
+      "书籍",
+      "交互模式",
+      "导航",
+      "表格"
+    ],
+    "badge": "出版社目录"
+  },
+  {
+    "id": "design-of-everyday-things-book",
+    "title": "The Design of Everyday Things · 修订扩充版",
+    "kind": "book",
+    "topic": "产品体验",
+    "source": "Don Norman",
+    "url": "https://jnd.org/books/the-design-of-everyday-things-revised-and-expanded-edition/",
+    "summary": "从日常产品解释用户如何发现操作、形成预期并理解反馈。",
+    "usage": "检查复制、删除或保存前是否知道会发生什么，执行后是否能看懂真实结果。",
+    "tags": [
+      "书籍",
+      "设计心理学",
+      "反馈",
+      "防错"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "dont-make-me-think-book",
+    "title": "Don’t Make Me Think · 第 4 版",
+    "kind": "book",
+    "topic": "产品体验",
+    "source": "Steve Krug",
+    "url": "https://www.stevekrug.com/dont-make-me-think/",
+    "summary": "从扫读、导航和可用性测试理解怎么降低陌生界面的理解成本。",
+    "usage": "检查新用户能否不看手册找到组件说明，并区分复制提示词和复制源码。",
+    "tags": [
+      "书籍",
+      "可用性",
+      "导航",
+      "任务测试"
+    ],
+    "badge": "作者书页"
+  },
+  {
+    "id": "forms-that-work-book",
+    "title": "Forms that Work",
+    "kind": "book",
+    "topic": "组件",
+    "source": "Caroline Jarrett、Gerry Gaffney",
+    "url": "https://www.oreilly.com/library/view/forms-that-work/9780080948485/",
+    "summary": "把表单当作一段与用户的对话，先梳理提问、顺序和理解，再处理界面。",
+    "usage": "审查字段为什么必要、用什么词提问、填写失败后能否继续。",
+    "tags": [
+      "书籍",
+      "表单",
+      "信息架构",
+      "错误恢复"
+    ],
+    "badge": "书籍目录"
+  },
+  {
+    "id": "nng-complex-ui-heuristics",
+    "title": "NN/G · 复杂界面的可用性启发式",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "Nielsen Norman Group",
+    "url": "https://www.nngroup.com/articles/usability-heuristics-complex-applications/",
+    "summary": "用复杂应用中的例子说明状态可见性、效率、识别优先和错误恢复。",
+    "usage": "评审高密度工作台时，先看下一步是否清晰，而不是先讨论阴影或圆角。",
+    "tags": [
+      "启发式",
+      "工作台",
+      "任务流"
+    ],
+    "badge": "研究机构文章"
+  },
+  {
+    "id": "carbon-data-table-guide",
+    "title": "Carbon · 数据表格设计与批量操作",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "IBM Carbon Design System",
+    "url": "https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines",
+    "summary": "从行高、工具栏、排序到批量操作模式，讨论高密度数据表格。",
+    "usage": "给批量操作写明作用范围；筛选前后核对选中计数和实际影响的对象。",
+    "tags": [
+      "表格",
+      "密度",
+      "批量操作",
+      "排序"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "w3c-apg-table",
+    "title": "WAI-ARIA APG · Table",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/table/",
+    "summary": "区分展示性的表格结构和需要组合键盘导航的交互网格。",
+    "usage": "主要任务是阅览、比较及使用少量独立控件时，先评估原生表格。",
+    "tags": [
+      "语义",
+      "表格",
+      "键盘"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "w3c-apg-grid",
+    "title": "WAI-ARIA APG · Grid",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C / APG",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/grid/",
+    "summary": "定义可按方向键导航的组合式网格，涵盖焦点管理和常见操作。",
+    "usage": "确实需要单元格导航或编辑时才选 Grid；不要因为用了 CSS Grid 就添加 ARIA grid。",
+    "tags": [
+      "Grid",
+      "单元格",
+      "焦点",
+      "键盘"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "baymard-inline-validation",
+    "title": "Baymard · 行内校验何时出现",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "Edward Scott / Baymard Institute",
+    "url": "https://baymard.com/research-articles/inline-form-validation",
+    "summary": "公开电商可用性研究：避免在用户尚未填完时急着报错，修正后移除过时错误。",
+    "usage": "用于提出本项目的校验时机假设；不把电商研究比例套用到工作台。",
+    "tags": [
+      "表单",
+      "行内校验",
+      "错误恢复"
+    ],
+    "badge": "公开研究"
+  },
+  {
+    "id": "govuk-usability-testing",
+    "title": "GOV.UK · 主持式可用性测试",
+    "kind": "doc",
+    "topic": "产品体验",
+    "source": "GOV.UK Service Manual",
+    "url": "https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing",
+    "summary": "借助任务和现场观察理解用户在哪里卡住；测试任务不提示操作路径。",
+    "usage": "请参与者从空白入口完成任务，记录首次误点、是否提示过、有没有误判为完成。",
+    "tags": [
+      "用户研究",
+      "任务测试",
+      "可用性"
+    ],
+    "badge": "官方手册"
+  },
+  {
+    "id": "hax-efficient-correction",
+    "title": "Microsoft HAX · 让用户能纠正 AI",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "Microsoft Research",
+    "url": "https://www.microsoft.com/en-us/haxtoolkit/guideline/support-efficient-correction/",
+    "summary": "为使用 AI 的终端用户保留编辑、修正与恢复途径。",
+    "usage": "设计 AI 建议或预览时，让用户能先编辑再应用，取消或撤回时保留原状态。",
+    "tags": [
+      "人机交互",
+      "AI",
+      "撤销",
+      "编辑"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "openai-frontend-workflow",
+    "title": "OpenAI · 以真实内容和浏览器改进 AI 前端",
+    "kind": "doc",
+    "topic": "AI 工作流",
+    "source": "OpenAI Developers",
+    "url": "https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4",
+    "summary": "用真实内容、明确视觉参考和渲染结果给 AI 反馈，而不只看初稿。",
+    "usage": "把实际数据、现用 Token 和浏览器验收给 AI；不要照搬营销页的布局限制。",
+    "tags": [
+      "AI",
+      "视觉参考",
+      "真实内容",
+      "浏览器"
+    ],
+    "badge": "官方文章"
   }
 ];
