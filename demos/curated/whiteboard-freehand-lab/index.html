@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>白板手绘实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent 与笔色板可调；画布为
+   点阵白板，逻辑坐标固定 960×600，渲染按容器宽度等比缩放并乘
+   devicePixelRatio，笔触数据只存逻辑坐标，导出 SVG 与屏幕同源。
+   布局阈值：920px 以下控制栏移到画布下方。
+   交互参数：JS 顶部 PARAMS（boardW/boardH 逻辑尺寸、defaultSize 笔宽、
+   defaultSmoothing 平滑强度、recognize 识别阈值）。
+   笔触只有一个入口 finishStroke()：平滑、压感宽度与形状识别都在这里
+   收口；渲染只有一个入口 renderBoard()，撤销/重做/橡皮/导出共用
+   同一份 strokes 状态，避免各写一份几何。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--bad:#d92d20;--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{margin-bottom:14px}h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:82ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
+.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar .group{display:flex;gap:6px;align-items:center}
+.toolbar .sep{width:1px;height:22px;background:var(--line)}
+.toolbar button{border:1px solid var(--line);background:var(--surface);border-radius:10px;
+padding:6px 12px;color:var(--ink)}
+.toolbar button:hover{border-color:var(--accent);color:var(--accent)}
+.toolbar button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.toolbar button:disabled{opacity:.45;cursor:not-allowed}
+.swatch{width:26px;height:26px;border-radius:50%;padding:0!important;border:2px solid var(--line)!important}
+.swatch[aria-pressed="true"]{border-color:var(--ink)!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.board-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fdfdfb}
+canvas#board{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+canvas#board.erasing{cursor:cell}
+.controls{display:grid;gap:12px}
+.controls label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.controls .row{display:flex;gap:8px;flex-wrap:wrap}
+.controls button,.controls select{border:1px solid var(--line);background:var(--surface);
+border-radius:10px;padding:6px 12px;color:var(--ink)}
+.controls button:hover{border-color:var(--accent);color:var(--accent)}
+.controls button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.check{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:8px!important;color:var(--ink)!important}
+.readout{display:grid;gap:6px;font-size:12px;color:var(--muted);line-height:1.6}
+.readout b{color:var(--ink);font-variant-numeric:tabular-nums}
+textarea#svgOut{width:100%;min-height:96px;border:1px solid var(--line);border-radius:10px;
+padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;
+background:var(--panel);color:var(--ink);resize:vertical}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>白板手绘 · 笔触平滑、压感模拟与形状识别</h1>
+<p class="sub">虚构白板（逻辑坐标 960×600，不保存）。指针采样点经平滑后渲染，
+线宽由真实压感（压感笔）或速度模拟决定：画得越慢越粗。开启「形状识别」后，
+接近直线、矩形、椭圆的笔触会在松手时吸附为标准形状并播报；也可以用形状工具
+直接拖出。橡皮按整笔删除，撤销/重做与导出 SVG 共用同一份笔触状态。</p>
+</header>
+<div class="layout">
+<section class="stage-card" aria-labelledby="stage-title">
+<h2 id="stage-title">白板</h2>
+<p class="note">快捷键：P 笔、E 橡皮、L 直线、R 矩形、O 椭圆、[ ] 调笔宽、
+Ctrl/⌘+Z 撤销、Shift+Ctrl/⌘+Z 重做。触摸与压感笔均可直接画。</p>
+<div class="toolbar" role="toolbar" aria-label="绘图工具">
+<div class="group" role="group" aria-label="工具">
+<button type="button" data-tool="pen" aria-pressed="true">笔 (P)</button>
+<button type="button" data-tool="eraser" aria-pressed="false">橡皮 (E)</button>
+<button type="button" data-tool="line" aria-pressed="false">直线 (L)</button>
+<button type="button" data-tool="rect" aria-pressed="false">矩形 (R)</button>
+<button type="button" data-tool="ellipse" aria-pressed="false">椭圆 (O)</button>
+</div>
+<div class="sep" aria-hidden="true"></div>
+<div class="group" role="group" aria-label="笔色" id="swatches"></div>
+<div class="sep" aria-hidden="true"></div>
+<div class="group">
+<button type="button" id="undoBtn">撤销</button>
+<button type="button" id="redoBtn">重做</button>
+<button type="button" id="clearBtn">清空</button>
+</div>
+</div>
+<div class="board-wrap">
+<canvas id="board" width="960" height="600" tabindex="0" role="application"
+aria-label="虚构白板画布：用指针或触摸绘制，P 笔、E 橡皮、L 直线、R 矩形、O 椭圆切换工具"></canvas>
+</div>
+</section>
+<aside class="rail" aria-labelledby="rail-title">
+<h2 id="rail-title">控制与读数</h2>
+<p class="note">平滑强度改变已有笔触的渲染拟合（原始采样点不变）；
+关掉压感模拟后线宽恒定，可对照差别。</p>
+<div class="controls">
+<label>笔宽 <span><b id="sizeVal">4</b> px</span>
+<input id="sizeRange" type="range" min="1" max="16" step="1" value="4" aria-label="笔宽"></label>
+<label>平滑强度 <span><b id="smoothVal">0.6</b></span>
+<input id="smoothRange" type="range" min="0" max="1" step="0.1" value="0.6" aria-label="平滑强度"></label>
+<label class="check"><input id="pressureToggle" type="checkbox" checked>
+<span>压感变宽（真实压感优先，否则按速度模拟）</span></label>
+<label class="check"><input id="recognizeToggle" type="checkbox" checked>
+<span>松手时形状识别吸附（直线 / 矩形 / 椭圆）</span></label>
+<div class="row">
+<button type="button" id="recognizeLastBtn">识别上一笔</button>
+<button type="button" id="demoBtn">载入示例笔触</button>
+</div>
+<div class="readout" aria-label="读数">
+<span>笔触 <b id="strokeCount">0</b> 条 · 采样点 <b id="pointCount">0</b> 个</span>
+<span>当前工具 <b id="toolName">笔</b> · 压感来源 <b id="pressureSource">—</b></span>
+<span>上一笔 <b id="lastStroke">—</b></span>
+</div>
+<label>导出 SVG（与画布同源生成）
+<textarea id="svgOut" readonly aria-label="导出的 SVG 文本"></textarea></label>
+<div class="row">
+<button type="button" id="exportBtn">生成 SVG</button>
+<button type="button" id="copySvgBtn">复制 SVG</button>
+</div>
+</div>
+</aside>
+</div>
+<footer>交互方向参考 <a href="https://github.com/excalidraw/excalidraw">Excalidraw</a>
+（开源虚拟白板，MIT 许可证）的自由手绘、形状工具与橡皮方向；本页为独立重实现，
+未复制或移植其源码，未引入任何依赖。画布内容为虚构演示数据，不保存、不外发。
+识别阈值与压感曲线是演示启发式，真实产品需按设备采样率与笔迹模型校准，见同目录 DESIGN.md。</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+/* PARAMS：逻辑尺寸、默认笔宽/平滑、识别阈值集中在此，便于精调。 */
+const PARAMS={boardW:960,boardH:600,defaultSize:4,defaultSmoothing:0.6,
+  colors:['#1e2b34','#0f62fe','#d92d20','#067647','#b54708','#7a5af8'],
+  recognize:{lineDeviation:0.06,closeRatio:0.18,minSize:36,rectCorner:0.32},
+  eraserRadius:14,historyLimit:80};
+const $=id=>document.getElementById(id);
+const canvas=$('board'),ctx=canvas.getContext('2d');
+const state={tool:'pen',color:PARAMS.colors[0],size:PARAMS.defaultSize,
+  smoothing:PARAMS.defaultSmoothing,pressure:true,recognize:true,
+  strokes:[],drawing:null,undoStack:[],redoStack:[],nextId:1,lastPressureSource:'—'};
+const TOOL_NAMES={pen:'笔',eraser:'橡皮',line:'直线',rect:'矩形',ellipse:'椭圆'};
+
+function announce(msg){$('live').textContent=msg;}
+function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+/* 压感宽度单入口：真实 pressure（0..1 且指针类型为 pen）优先；
+   否则按相邻采样速度模拟——慢而粗、快而细；关掉开关则恒定。 */
+function strokeWidthFor(point,prev,baseSize){
+  if(!state.pressure)return baseSize;
+  if(point.pressure>0&&point.pointerType==='pen'){
+    state.lastPressureSource='真实压感';
+    return Math.max(0.6,baseSize*(0.35+point.pressure*1.3));
+  }
+  state.lastPressureSource='速度模拟';
+  if(!prev)return baseSize;
+  const dt=Math.max(1,point.t-prev.t),speed=dist(point,prev)/dt; // px/ms
+  const factor=clamp(1.5-speed*0.55,0.35,1.5);
+  return Math.max(0.6,baseSize*factor);
+}
+
+/* 平滑单入口：强度 0 返回原始点；>0 做 Chaikin 切角迭代，
+   强度映射为迭代次数与切角比例，端点保留。原始采样不被改写。 */
+function smoothPoints(points,strength){
+  if(points.length<3||strength<=0)return points.slice();
+  let pts=points.slice();
+  const rounds=strength<0.4?1:strength<0.8?2:3;
+  const cut=0.12+strength*0.16;
+  for(let r=0;r<rounds;r++){
+    const next=[pts[0]];
+    for(let i=0;i<pts.length-1;i++){
+      const a=pts[i],b=pts[i+1];
+      next.push({x:a.x+(b.x-a.x)*cut,y:a.y+(b.y-a.y)*cut,w:a.w+(b.w-a.w)*cut,t:a.t});
+      next.push({x:a.x+(b.x-a.x)*(1-cut),y:a.y+(b.y-a.y)*(1-cut),w:a.w+(b.w-a.w)*(1-cut),t:b.t});
+    }
+    next.push(pts[pts.length-1]);
+    pts=next;
+  }
+  return pts;
+}
+
+function pathLength(points){let s=0;for(let i=1;i<points.length;i++)s+=dist(points[i-1],points[i]);return s;}
+function boundsOf(points){
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const p of points){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);
+    maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);}
+  return{x:minX,y:minY,w:maxX-minX,h:maxY-minY};
+}
+/* 形状识别单入口：返回 {kind,...} 或 null。
+   直线看弦的最大偏离；闭合笔触再分矩形（四角方向突变）与椭圆（平滑）。 */
+function recognizeShape(points){
+  if(points.length<6)return null;
+  const b=boundsOf(points),len=pathLength(points);
+  if(len<PARAMS.recognize.minSize)return null;
+  const first=points[0],last=points[points.length-1];
+  const chord=dist(first,last);
+  let maxDev=0;
+  if(chord>1){
+    for(const p of points){
+      const dev=Math.abs((last.y-first.y)*p.x-(last.x-first.x)*p.y+last.x*first.y-last.y*first.x)/chord;
+      maxDev=Math.max(maxDev,dev);
+    }
+  }
+  if(chord>PARAMS.recognize.minSize&&maxDev/chord<PARAMS.recognize.lineDeviation){
+    return{kind:'line',x1:first.x,y1:first.y,x2:last.x,y2:last.y};
+  }
+  const closed=chord/Math.max(1,len)<PARAMS.recognize.closeRatio;
+  if(!closed||b.w<PARAMS.recognize.minSize||b.h<PARAMS.recognize.minSize)return null;
+  /* 数方向突变：相邻段夹角余弦低于阈值记一个拐角；
+     矩形约 4 个集中拐角，椭圆方向渐变、拐角分散且多。 */
+  let corners=0;
+  const step=Math.max(1,Math.floor(points.length/40));
+  for(let i=step;i+step<points.length;i+=step){
+    const a=points[i-step],c=points[i],d=points[i+step];
+    const v1={x:c.x-a.x,y:c.y-a.y},v2={x:d.x-c.x,y:d.y-c.y};
+    const m1=Math.hypot(v1.x,v1.y),m2=Math.hypot(v2.x,v2.y);
+    if(m1<2||m2<2)continue;
+    const cos=(v1.x*v2.x+v1.y*v2.y)/(m1*m2);
+    if(cos<1-PARAMS.recognize.rectCorner)corners++;
+  }
+  if(corners>=3&&corners<=6)return{kind:'rect',x:b.x,y:b.y,w:b.w,h:b.h};
+  return{kind:'ellipse',x:b.x,y:b.y,w:b.w,h:b.h};
+}
+
+function snapshot(){return JSON.stringify(state.strokes);}
+function pushHistory(){
+  state.undoStack.push(snapshot());
+  if(state.undoStack.length>PARAMS.historyLimit)state.undoStack.shift();
+  state.redoStack.length=0;
+}
+function undoStroke(){
+  if(!state.undoStack.length){announce('没有可撤销的笔触');return;}
+  state.redoStack.push(snapshot());
+  state.strokes=JSON.parse(state.undoStack.pop());
+  renderBoard();announce('已撤销，剩余 '+state.strokes.length+' 条笔触');
+}
+function redoStroke(){
+  if(!state.redoStack.length){announce('没有可重做的笔触');return;}
+  state.undoStack.push(snapshot());
+  state.strokes=JSON.parse(state.redoStack.pop());
+  renderBoard();announce('已重做，共 '+state.strokes.length+' 条笔触');
+}
+
+/* 橡皮命中：自由笔触看点到折线距离，形状看点到描边距离。 */
+function distToSegment(p,a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy||1;
+  const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len2,0,1);
+  return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));
+}
+function strokeHit(stroke,p){
+  const r=PARAMS.eraserRadius+stroke.size/2;
+  if(stroke.kind==='free'){
+    const pts=smoothPoints(stroke.points,state.smoothing);
+    for(let i=1;i<pts.length;i++)if(distToSegment(p,pts[i-1],pts[i])<r)return true;
+    return pts.length===1&&dist(p,pts[0])<r;
+  }
+  if(stroke.kind==='line')return distToSegment(p,{x:stroke.x1,y:stroke.y1},{x:stroke.x2,y:stroke.y2})<r;
+  if(stroke.kind==='rect'){
+    const c=[{x:stroke.x,y:stroke.y},{x:stroke.x+stroke.w,y:stroke.y},
+      {x:stroke.x+stroke.w,y:stroke.y+stroke.h},{x:stroke.x,y:stroke.y+stroke.h}];
+    for(let i=0;i<4;i++)if(distToSegment(p,c[i],c[(i+1)%4])<r)return true;
+    return false;
+  }
+  const cx=stroke.x+stroke.w/2,cy=stroke.y+stroke.h/2;
+  const nx=(p.x-cx)/(stroke.w/2||1),ny=(p.y-cy)/(stroke.h/2||1);
+  return Math.abs(Math.hypot(nx,ny)-1)*Math.min(stroke.w,stroke.h)/2<r;
+}
+function eraseAt(p){
+  for(let i=state.strokes.length-1;i>=0;i--){
+    if(strokeHit(state.strokes[i],p)){
+      pushHistory();
+      const removed=state.strokes.splice(i,1)[0];
+      renderBoard();
+      announce('已擦除一条'+(removed.kind==='free'?'笔触':TOOL_NAMES[removed.kind])+'，剩余 '+state.strokes.length+' 条');
+      return true;
+    }
+  }
+  return false;
+}
+
+function drawStroke(c,stroke){
+  c.strokeStyle=stroke.color;c.fillStyle=stroke.color;
+  c.lineCap='round';c.lineJoin='round';
+  if(stroke.kind==='free'){
+    const pts=smoothPoints(stroke.points,state.smoothing);
+    if(pts.length===1){c.beginPath();c.arc(pts[0].x,pts[0].y,pts[0].w/2,0,Math.PI*2);c.fill();return;}
+    for(let i=1;i<pts.length;i++){
+      c.beginPath();c.lineWidth=(pts[i-1].w+pts[i].w)/2;
+      c.moveTo(pts[i-1].x,pts[i-1].y);c.lineTo(pts[i].x,pts[i].y);c.stroke();
+    }
+    return;
+  }
+  c.lineWidth=stroke.size;c.beginPath();
+  if(stroke.kind==='line'){c.moveTo(stroke.x1,stroke.y1);c.lineTo(stroke.x2,stroke.y2);}
+  else if(stroke.kind==='rect'){c.rect(stroke.x,stroke.y,stroke.w,stroke.h);}
+  else{c.ellipse(stroke.x+stroke.w/2,stroke.y+stroke.h/2,Math.abs(stroke.w/2),Math.abs(stroke.h/2),0,0,Math.PI*2);}
+  c.stroke();
+}
+function renderBoard(){
+  const dpr=window.devicePixelRatio||1;
+  const cssW=canvas.clientWidth||PARAMS.boardW;
+  const scale=cssW/PARAMS.boardW;
+  canvas.width=Math.round(PARAMS.boardW*scale*dpr);
+  canvas.height=Math.round(PARAMS.boardH*scale*dpr);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  ctx.fillStyle='#fdfdfb';ctx.fillRect(0,0,PARAMS.boardW,PARAMS.boardH);
+  ctx.fillStyle='#d8e0e6';
+  for(let x=24;x<PARAMS.boardW;x+=24)for(let y=24;y<PARAMS.boardH;y+=24){
+    ctx.beginPath();ctx.arc(x,y,1.2,0,Math.PI*2);ctx.fill();
+  }
+  for(const s of state.strokes)drawStroke(ctx,s);
+  if(state.drawing)drawStroke(ctx,state.drawing);
+  const pts=state.strokes.reduce((n,s)=>n+(s.kind==='free'?s.points.length:0),0);
+  $('strokeCount').textContent=state.strokes.length;
+  $('pointCount').textContent=pts;
+  $('toolName').textContent=TOOL_NAMES[state.tool];
+  $('pressureSource').textContent=state.pressure?state.lastPressureSource:'已关闭';
+  $('undoBtn').disabled=!state.undoStack.length;
+  $('redoBtn').disabled=!state.redoStack.length;
+}
+
+/* 完成笔触单入口：识别吸附、入栈、播报都在这里。 */
+function finishStroke(stroke){
+  let note='';
+  if(stroke.kind==='free'&&state.recognize){
+    const shape=recognizeShape(stroke.points);
+    if(shape){
+      stroke=Object.assign({id:stroke.id,color:stroke.color,size:stroke.size},shape);
+      note='，已识别吸附为'+TOOL_NAMES[shape.kind];
+    }
+  }
+  pushHistory();
+  state.strokes.push(stroke);
+  $('lastStroke').textContent=(stroke.kind==='free'
+    ?'自由笔触 '+stroke.points.length+' 点':TOOL_NAMES[stroke.kind])+' · 线宽 '+stroke.size;
+  renderBoard();
+  announce('已添加一条笔触'+note+'，共 '+state.strokes.length+' 条');
+}
+function recognizeLast(){
+  for(let i=state.strokes.length-1;i>=0;i--){
+    const s=state.strokes[i];
+    if(s.kind!=='free')continue;
+    const shape=recognizeShape(s.points);
+    if(!shape){announce('上一条自由笔触未识别为直线、矩形或椭圆');return;}
+    pushHistory();
+    state.strokes[i]=Object.assign({id:s.id,color:s.color,size:s.size},shape);
+    renderBoard();
+    announce('已把上一笔识别吸附为'+TOOL_NAMES[shape.kind]);
+    return;
+  }
+  announce('没有可识别的自由笔触');
+}
+
+function boardPos(e){
+  const r=canvas.getBoundingClientRect();
+  return{x:clamp((e.clientX-r.left)/r.width*PARAMS.boardW,0,PARAMS.boardW),
+    y:clamp((e.clientY-r.top)/r.height*PARAMS.boardH,0,PARAMS.boardH),
+    pressure:e.pressure||0,pointerType:e.pointerType,t:performance.now()};
+}
+canvas.addEventListener('pointerdown',e=>{
+  canvas.setPointerCapture(e.pointerId);
+  const p=boardPos(e);
+  if(state.tool==='eraser'){state.drawing={kind:'eraser'};eraseAt(p);return;}
+  if(state.tool==='pen'){
+    p.w=strokeWidthFor(p,null,state.size);
+    state.drawing={id:state.nextId++,kind:'free',color:state.color,size:state.size,points:[p]};
+  }else if(state.tool==='line'){
+    state.drawing={id:state.nextId++,kind:'line',color:state.color,size:state.size,
+      x1:p.x,y1:p.y,x2:p.x,y2:p.y};
+  }else{
+    state.drawing={id:state.nextId++,kind:state.tool,color:state.color,size:state.size,
+      x:p.x,y:p.y,w:0,h:0,anchorX:p.x,anchorY:p.y};
+  }
+  renderBoard();
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!state.drawing)return;
+  const p=boardPos(e),d=state.drawing;
+  if(d.kind==='eraser'){eraseAt(p);return;}
+  if(d.kind==='free'){
+    const prev=d.points[d.points.length-1];
+    if(dist(p,prev)<1.5)return;
+    p.w=strokeWidthFor(p,prev,state.size);
+    d.points.push(p);
+  }else if(d.kind==='line'){d.x2=p.x;d.y2=p.y;}
+  else{
+    d.x=Math.min(d.anchorX,p.x);d.y=Math.min(d.anchorY,p.y);
+    d.w=Math.abs(p.x-d.anchorX);d.h=Math.abs(p.y-d.anchorY);
+  }
+  renderBoard();
+});
+function endPointer(){
+  if(!state.drawing)return;
+  const d=state.drawing;state.drawing=null;
+  if(d.kind==='eraser'){renderBoard();return;}
+  if(d.kind==='free'&&d.points.length<2&&pathLength(d.points)<2){
+    /* 单击落一个点也算一笔，保留。 */
+  }
+  if((d.kind==='rect'||d.kind==='ellipse')&&(d.w<4||d.h<4)){renderBoard();announce('形状太小，已取消');return;}
+  if(d.kind==='line'&&Math.hypot(d.x2-d.x1,d.y2-d.y1)<4){renderBoard();announce('直线太短，已取消');return;}
+  delete d.anchorX;delete d.anchorY;
+  finishStroke(d);
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',()=>{state.drawing=null;renderBoard();});
+
+function setTool(tool){
+  state.tool=tool;
+  document.querySelectorAll('[data-tool]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
+  canvas.classList.toggle('erasing',tool==='eraser');
+  renderBoard();announce('当前工具：'+TOOL_NAMES[tool]);
+}
+document.querySelectorAll('[data-tool]').forEach(b=>
+  b.addEventListener('click',()=>setTool(b.dataset.tool)));
+
+const swatches=$('swatches');
+PARAMS.colors.forEach((color,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='swatch';b.style.background=color;
+  b.setAttribute('aria-label','笔色 '+color);
+  b.setAttribute('aria-pressed',String(i===0));
+  b.addEventListener('click',()=>{
+    state.color=color;
+    swatches.querySelectorAll('.swatch').forEach(s=>s.setAttribute('aria-pressed',String(s===b)));
+    announce('笔色已切换为 '+color);
+  });
+  swatches.appendChild(b);
+});
+$('sizeRange').addEventListener('input',e=>{
+  state.size=Number(e.target.value);$('sizeVal').textContent=state.size;});
+$('smoothRange').addEventListener('input',e=>{
+  state.smoothing=Number(e.target.value);
+  $('smoothVal').textContent=state.smoothing.toFixed(1);renderBoard();});
+$('pressureToggle').addEventListener('change',e=>{
+  state.pressure=e.target.checked;renderBoard();
+  announce('压感变宽'+(state.pressure?'已开启':'已关闭，线宽恒定'));});
+$('recognizeToggle').addEventListener('change',e=>{
+  state.recognize=e.target.checked;
+  announce('形状识别吸附'+(state.recognize?'已开启':'已关闭'));});
+$('undoBtn').addEventListener('click',undoStroke);
+$('redoBtn').addEventListener('click',redoStroke);
+$('clearBtn').addEventListener('click',()=>{
+  if(!state.strokes.length){announce('白板已经是空的');return;}
+  pushHistory();state.strokes=[];renderBoard();announce('已清空白板，可撤销恢复');});
+$('recognizeLastBtn').addEventListener('click',recognizeLast);
+
+/* 示例笔触：程序生成的虚构曲线与近似矩形，方便立刻试识别与橡皮。 */
+function demoStrokes(){
+  const curve=[],box=[];
+  for(let i=0;i<=60;i++){
+    const t=i/60;
+    curve.push({x:90+t*360,y:180-Math.sin(t*Math.PI)*90,w:3+Math.sin(t*Math.PI)*3,t:i*16,pressure:0,pointerType:'mouse'});
+  }
+  const corners=[[560,110],[820,110],[820,300],[560,300],[560,110]];
+  for(let s=0;s<4;s++){
+    for(let i=0;i<=24;i++){
+      const t=i/24,a=corners[s],b=corners[s+1];
+      box.push({x:a[0]+(b[0]-a[0])*t+Math.sin(i*1.7)*2,y:a[1]+(b[1]-a[1])*t+Math.cos(i*1.3)*2,
+        w:4,t:(s*24+i)*16,pressure:0,pointerType:'mouse'});
+    }
+  }
+  return[
+    {id:state.nextId++,kind:'free',color:PARAMS.colors[1],size:4,points:curve},
+    {id:state.nextId++,kind:'free',color:PARAMS.colors[3],size:4,points:box},
+    {id:state.nextId++,kind:'ellipse',color:PARAMS.colors[4],size:4,x:150,y:330,w:300,h:170},
+    {id:state.nextId++,kind:'line',color:PARAMS.colors[2],size:4,x1:560,y1:470,x2:850,y2:380}
+  ];
+}
+$('demoBtn').addEventListener('click',()=>{
+  pushHistory();state.strokes=demoStrokes();renderBoard();
+  announce('已载入 4 条示例笔触，其中绿色近似矩形可点「识别上一笔」试吸附');});
+
+/* 导出 SVG 单入口：与画布同源，自由笔触逐段 line 保留变宽。 */
+function exportSvg(){
+  const parts=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+PARAMS.boardW+' '+PARAMS.boardH+'" width="'+PARAMS.boardW+'" height="'+PARAMS.boardH+'">',
+    '<rect width="100%" height="100%" fill="#fdfdfb"/>'];
+  const n=v=>Math.round(v*10)/10;
+  for(const s of state.strokes){
+    if(s.kind==='free'){
+      const pts=smoothPoints(s.points,state.smoothing);
+      for(let i=1;i<pts.length;i++){
+        parts.push('<line x1="'+n(pts[i-1].x)+'" y1="'+n(pts[i-1].y)+'" x2="'+n(pts[i].x)+
+          '" y2="'+n(pts[i].y)+'" stroke="'+s.color+'" stroke-width="'+n((pts[i-1].w+pts[i].w)/2)+
+          '" stroke-linecap="round"/>');
+      }
+      if(pts.length===1)parts.push('<circle cx="'+n(pts[0].x)+'" cy="'+n(pts[0].y)+
+        '" r="'+n(pts[0].w/2)+'" fill="'+s.color+'"/>');
+    }else if(s.kind==='line'){
+      parts.push('<line x1="'+n(s.x1)+'" y1="'+n(s.y1)+'" x2="'+n(s.x2)+'" y2="'+n(s.y2)+
+        '" stroke="'+s.color+'" stroke-width="'+s.size+'" stroke-linecap="round"/>');
+    }else if(s.kind==='rect'){
+      parts.push('<rect x="'+n(s.x)+'" y="'+n(s.y)+'" width="'+n(s.w)+'" height="'+n(s.h)+
+        '" fill="none" stroke="'+s.color+'" stroke-width="'+s.size+'"/>');
+    }else{
+      parts.push('<ellipse cx="'+n(s.x+s.w/2)+'" cy="'+n(s.y+s.h/2)+'" rx="'+n(s.w/2)+
+        '" ry="'+n(s.h/2)+'" fill="none" stroke="'+s.color+'" stroke-width="'+s.size+'"/>');
+    }
+  }
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+$('exportBtn').addEventListener('click',()=>{
+  $('svgOut').value=exportSvg();
+  announce('已生成 SVG，共 '+state.strokes.length+' 条笔触');});
+$('copySvgBtn').addEventListener('click',async()=>{
+  if(!$('svgOut').value)$('svgOut').value=exportSvg();
+  try{await navigator.clipboard.writeText($('svgOut').value);announce('SVG 已复制到剪贴板');}
+  catch(err){$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
+});
+
+document.addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||tag==='select')return;
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redoStroke():undoStroke();return;}
+  if(mod)return;
+  const key=e.key.toLowerCase();
+  if(key==='p')setTool('pen');
+  else if(key==='e')setTool('eraser');
+  else if(key==='l')setTool('line');
+  else if(key==='r')setTool('rect');
+  else if(key==='o')setTool('ellipse');
+  else if(key==='['||key===']'){
+    state.size=clamp(state.size+(key===']'?1:-1),1,16);
+    $('sizeRange').value=state.size;$('sizeVal').textContent=state.size;
+    announce('笔宽 '+state.size+' px');
+  }
+});
+window.addEventListener('resize',renderBoard);
+state.strokes=demoStrokes();
+renderBoard();
+</script>
+</body>
+</html>
