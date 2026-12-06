@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线翻译 · 字数试算、译者匹配与译稿进度</title>
+<style>
+/* TUNING
+主题：墨蓝 + 青绿点缀；字数口径、试算明细、译稿阶段与分段交付状态用文字
+与纹理双表达，不只靠颜色区分待匹配/翻译中/校对/已交付/返修。
+布局阈值：>1040px 左侧原文/语种领域/加急 + 右侧试算/订单栏；<1040px 单列堆叠。
+可调交互：语种方向在 DIRECTIONS，领域在 DOMAINS，加急档位在 RUSH，
+译者在 TRANSLATORS，计费口径与取消阶梯在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#eef2f5;--panel:#fdfefe;--ink:#1e2a33;--muted:#5f7180;--line:#d7e0e7;--accent:#175d8a;--accent-dark:#0f4466;--accent-soft:#e3eff7;--teal:#177e70;--teal-soft:#e0f2ee;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:92ch}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+textarea{width:100%;min-height:170px;border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;resize:vertical;background:#fff}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
+.count{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.count b{display:block;font-size:19px}
+.count span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote.sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--teal-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages.dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done.dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.stages li.now.dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.progress{height:10px;background:#dde7ee;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width.25s ease}
+.segments{display:grid;gap:10px;margin-top:12px}
+.segment{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;font-size:13px}
+.segment.locked{background:repeating-linear-gradient(45deg,#f2f5f7 0 6px,#e2eaf0 6px 12px);color:var(--muted)}
+.segment b{display:block;font-size:13px;margin-bottom:4px}
+.segment p{margin:4px 0;overflow-wrap:anywhere}
+.segment.draft{color:var(--accent-dark);background:var(--accent-soft);border-radius:8px;padding:7px 9px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线翻译 · 字数试算、译者匹配与译稿进度</h1>
+<p class="lede">虚构演示：粘贴或输入原文实时统计计费字数，选语种方向、领域与加急档位试算，下单后模拟译者匹配、接单、翻译、校对与分段交付，交付后可申请返修。原文只在当前页面内存中计数，不上传、不保存、不联网；译者、单价与译文片段均为虚构模拟，不真下单。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-source">
+<h2 id="h-source">1 · 原文与计费字数</h2>
+<label class="hint" for="sourceText">原文（演示文本可直接修改；内容不会离开本页）</label>
+<textarea id="sourceText" aria-describedby="countHint"></textarea>
+<div class="counts" id="countGrid" aria-label="字数统计"></div>
+<p class="hint" id="countHint">计费口径：汉字/假名/谚文逐字计 1，英文单词计 1，数字串计 1；空格与标点不计。不足 500 计费单位按 500 起算。</p>
+<div class="row">
+<button class="act" id="sampleBtn" type="button">填入虚构样例</button>
+<button class="act" id="clearBtn" type="button">清空原文</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-options">
+<h2 id="h-options">2 · 语种方向与领域</h2>
+<div class="options" id="directionOptions"></div>
+<h3>领域（影响单价与译者匹配）</h3>
+<div class="chips" id="domainChips" role="group" aria-label="翻译领域"></div>
+<h3>交付档位</h3>
+<div class="options" id="rushOptions"></div>
+<p class="hint" id="matchHint"></p>
+<div class="row">
+<button class="act" id="busyBtn" type="button">模拟译者忙碌变化（演示）</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-segments">
+<h2 id="h-segments">3 · 分段交付预览</h2>
+<p class="hint">原文按段落/句号切成最多四段；下单推进后逐段解锁模拟译文片段，未解锁段落以斜纹表示。</p>
+<div class="segments" id="segmentGrid"></div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="orderBtn" type="button">确认下单（模拟）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+<p class="hint">下单后冻结字数与报价快照；翻译开始后取消按进度扣费，交付后改走返修。</p>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">订单与译稿进度</h2>
+<div id="orderBox"><p class="hint">尚未下单。确认原文与档位后点「确认下单」。</p></div>
+</section>
+<section class="panel" aria-labelledby="h-log">
+<h2 id="h-log">动态</h2>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（上游 carbon-design-system/carbon，Apache-2.0）；本页为独立重实现，未复制 Carbon 源码或图标。译者、单价与译文片段均为虚构演示数据，原文仅在本页内存计数。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const DIRECTIONS=[
+{id:'zh-en',name:'中译英',desc:'中文 → English',rateCentsPer1000:18000},
+{id:'en-zh',name:'英译中',desc:'English → 中文',rateCentsPer1000:16000},
+{id:'zh-ja',name:'中译日',desc:'中文 → 日本語',rateCentsPer1000:20000},
+{id:'ja-zh',name:'日译中',desc:'日本語 → 中文',rateCentsPer1000:19000},
+{id:'zh-fr',name:'中译法',desc:'中文 → Français',rateCentsPer1000:22000}
+];
+const DOMAINS=[
+{id:'general',name:'通用',mult:1},
+{id:'tech',name:'技术',mult:1.35},
+{id:'legal',name:'法律',mult:1.6},
+{id:'medical',name:'医学',mult:1.7}
+];
+const RUSH=[
+{id:'standard',name:'标准',desc:'按排期交付',mult:1,unitsPerHour:800},
+{id:'urgent',name:'加急',desc:'优先排期',mult:1.5,unitsPerHour:1400},
+{id:'express',name:'特急',desc:'专人加急处理',mult:2.2,unitsPerHour:2400}
+];
+const TRANSLATORS=[
+{id:'t1',name:'林晓（虚构）',directions:['zh-en','en-zh'],domains:['general','tech'],rating:4.9,capacity:9000},
+{id:'t2',name:'陈默（虚构）',directions:['zh-en','zh-fr'],domains:['legal','general'],rating:4.8,capacity:7000},
+{id:'t3',name:'佐藤葵（虚构）',directions:['zh-ja','ja-zh'],domains:['general','tech'],rating:4.9,capacity:8000},
+{id:'t4',name:'周宁（虚构）',directions:['zh-en','en-zh','zh-ja'],domains:['medical'],rating:5.0,capacity:6000},
+{id:'t5',name:'高远（虚构）',directions:['ja-zh','zh-ja'],domains:['legal','medical'],rating:4.7,capacity:6500},
+{id:'t6',name:'苏晴（虚构）',directions:['zh-fr','zh-en'],domains:['tech','general'],rating:4.6,capacity:10000}
+];
+const STAGES=[
+{id:'matching',name:'译者匹配',desc:'按语种、领域与档期匹配译者（模拟）'},
+{id:'accepted',name:'已接单',desc:'译者确认接单，取消仍免费'},
+{id:'translating',name:'翻译中',desc:'逐段交付模拟译文片段'},
+{id:'proofreading',name:'校对中',desc:'术语与格式校对'},
+{id:'delivered',name:'已交付',desc:'全段解锁，可申请返修'}
+];
+const PARAMS={minUnits:500,maxSegments:4,maxRevisions:2,proofreadRate:0.12};
+const SAMPLE='本产品说明书适用于虚构演示场景。The quick brown fox jumps over 12 lazy dogs.\n第二段介绍安装步骤与注意事项，请在操作前确认电源已经断开。\n第三段说明保修范围：自购买之日起 24 个月内，非人为损坏可免费维修。\n最后一段提醒用户保留购买凭证，以便后续查询服务记录。';
+const state={directionId:'zh-en',domainId:'general',rushId:'standard',source:SAMPLE,busy:new Set(),order:null,log:[]};
+const $=id=>document.getElementById(id);
+function direction(){return DIRECTIONS.find(d=>d.id===state.directionId)}
+function domain(){return DOMAINS.find(d=>d.id===state.domainId)}
+function rush(){return RUSH.find(r=>r.id===state.rushId)}
+function formatMoney(cents){return '¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){if(typeof document!=='undefined')$('live').textContent=msg}
+function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);renderLog();announce(msg)}
+function renderLog(){if(typeof document==='undefined')return;$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')||'<li>暂无动态</li>'}
+function countText(text){
+const cjk=(text.match(/[㐀-鿿぀-ヿ가-힯]/g)||[]).length;
+const latinWords=(text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g)||[]).length;
+const numbers=(text.match(/\d+(?:[.,]\d+)?/g)||[]).length;
+return {totalChars:[...text].length,cjk,latinWords,numbers,billable:cjk+latinWords+numbers};
+}
+function billableUnits(text){return countText(text==null?state.source:text).billable}
+function computeQuote(){
+const counts=countText(state.source);
+const chargedUnits=Math.max(counts.billable,PARAMS.minUnits);
+const base=Math.round(chargedUnits/1000*direction().rateCentsPer1000*domain().mult);
+const proofread=Math.round(base*PARAMS.proofreadRate);
+const rushFee=Math.round((base+proofread)*(rush().mult-1));
+const total=counts.billable?base+proofread+rushFee:0;
+return {counts,chargedUnits,base,proofread,rushFee,total,hours:estimatedHours(counts.billable)};
+}
+function estimatedHours(units){
+if(!units)return 0;
+return Math.max(4,Math.ceil(units/rush().unitsPerHour)+2);
+}
+function matchTranslator(){
+const candidates=TRANSLATORS.filter(t=>!state.busy.has(t.id)&&t.directions.includes(state.directionId));
+if(!candidates.length)return null;
+return candidates.map(t=>({t,score:(t.domains.includes(state.domainId)?100:0)+t.rating*10+Math.min(t.capacity,10000)/1000}))
+.sort((a,b)=>b.score-a.score)[0].t;
+}
+function setDirection(id){state.directionId=id;renderAll();log('语种方向改为'+direction().name+'。')}
+function setDomain(id){state.domainId=id;renderAll();log('领域改为'+domain().name+'（单价 ×'+domain().mult+'）。')}
+function setRush(id){state.rushId=id;renderAll();log('交付档位改为'+rush().name+'（费用 ×'+rush().mult+'）。')}
+function onSourceInput(value){state.source=value;renderCounts();renderQuote();renderSegments()}
+function fillSample(){state.source=SAMPLE;if(typeof document!=='undefined')$('sourceText').value=SAMPLE;renderAll();log('已填入虚构样例原文。')}
+function clearSource(){state.source='';if(typeof document!=='undefined')$('sourceText').value='';renderAll();log('原文已清空（仅清除本页内存）。')}
+function simulateBusy(){
+const pool=TRANSLATORS.filter(t=>t.directions.includes(state.directionId));
+const target=pool[state.busy.size%pool.length]||TRANSLATORS[0];
+if(state.busy.has(target.id)){state.busy.delete(target.id);log('模拟：译者'+target.name+'恢复可接单。')}
+else{state.busy.add(target.id);log('模拟：译者'+target.name+'暂时忙碌，匹配结果已更新。')}
+renderAll();
+}
+function segmentList(text){
+const parts=(text||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+let segs=parts.length?parts:[];
+if(segs.length<2&&segs.length===1)segs=segs[0].split(/(?<=[。！？.!?])\s*/).map(s=>s.trim()).filter(Boolean);
+if(!segs.length)return [];
+if(segs.length<=PARAMS.maxSegments)return segs;
+const head=segs.slice(0,PARAMS.maxSegments-1);
+head.push(segs.slice(PARAMS.maxSegments-1).join(' '));
+return head;
+}
+function deliveredSegments(order){
+if(!order)return 0;
+const total=order.segments.length;
+if(order.stage==='delivered'||order.stage==='revision')return total;
+if(order.stage==='proofreading')return Math.max(1,Math.ceil(total*0.75));
+if(order.stage==='translating')return Math.max(1,Math.ceil(total*0.4));
+return 0;
+}
+function orderBlocker(){
+if(state.order&&!['cancelled'].includes(state.order.stage))return '已有进行中的模拟订单，请先完成或取消。';
+const q=computeQuote();
+if(!q.counts.billable)return '原文为空或没有可计费内容，请先输入原文。';
+if(!matchTranslator())return '当前方向暂无可接单译者（模拟忙碌），可点「模拟译者忙碌变化」恢复。';
+return '';
+}
+function placeOrder(){
+const blocker=orderBlocker();
+if(blocker){log('下单被拦截：'+blocker);renderQuote();return false}
+const q=computeQuote();const t=matchTranslator();
+state.order={stage:'matching',translatorId:t.id,translatorName:t.name,directionId:state.directionId,domainId:state.domainId,rushId:state.rushId,units:q.counts.billable,chargedUnits:q.chargedUnits,totalCents:q.total,hours:q.hours,segments:segmentList(state.source),revisions:0,version:1,cancelFeeCents:0};
+log('模拟订单已创建：'+direction().name+' · '+domain().name+' · '+rush().name+'，计费 '+q.counts.billable+' 单位，匹配译者'+t.name+'，预计 '+q.hours+' 小时内交付。');
+renderAll();return true;
+}
+function advanceOrder(){
+const o=state.order;if(!o)return false;
+const flow=['matching','accepted','translating','proofreading','delivered'];
+if(o.stage==='revision'){o.stage='delivered';o.version++;log('返修完成，译稿已更新为 v'+o.version+' 并重新交付（模拟）。');renderAll();return true}
+const i=flow.indexOf(o.stage);
+if(i<0||i===flow.length-1){log('订单已交付，可申请返修或重置演示。');return false}
+o.stage=flow[i+1];
+log('译稿进度推进到「'+STAGES.find(s=>s.id===o.stage).name+'」，已解锁 '+deliveredSegments(o)+' / '+o.segments.length+' 段。');
+renderAll();return true;
+}
+function requestRevision(){
+const o=state.order;
+if(!o||o.stage!=='delivered'){log('只有已交付订单可申请返修。');return false}
+if(o.revisions>=PARAMS.maxRevisions){log('返修次数已达上限（'+PARAMS.maxRevisions+' 次，模拟规则）。');renderOrder();return false}
+o.revisions++;o.stage='revision';
+log('已提交第 '+o.revisions+' 次返修申请（模拟），推进进度后生成新版本。');
+renderAll();return true;
+}
+function cancelFeeCents(order){
+if(!order)return 0;
+if(order.stage==='matching'||order.stage==='accepted')return 0;
+if(order.stage==='translating')return Math.round(order.totalCents*0.3);
+if(order.stage==='proofreading')return Math.round(order.totalCents*0.6);
+return null;
+}
+function cancelOrder(){
+const o=state.order;if(!o)return false;
+const fee=cancelFeeCents(o);
+if(fee===null){log('已交付订单不可取消，可申请返修。');renderOrder();return false}
+o.cancelFeeCents=fee;o.stage='cancelled';
+log('模拟订单已取消，取消费用 '+formatMoney(fee)+'，应退 '+formatMoney(o.totalCents-fee)+'。');
+renderAll();return true;
+}
+function resetDemo(){
+state.directionId='zh-en';state.domainId='general';state.rushId='standard';state.source=SAMPLE;state.busy=new Set();state.order=null;state.log=[];
+if(typeof document!=='undefined')$('sourceText').value=SAMPLE;
+renderAll();log('演示已重置。');
+}
+function renderOptions(){
+if(typeof document==='undefined')return;
+$('directionOptions').innerHTML=DIRECTIONS.map(d=>'<button type="button" class="option" data-direction="'+d.id+'" aria-pressed="'+(d.id===state.directionId)+'"><b>'+d.name+'</b><span>'+d.desc+'</span><span>'+formatMoney(d.rateCentsPer1000)+' / 千计费单位</span></button>').join('');
+$('domainChips').innerHTML=DOMAINS.map(d=>'<button type="button" class="chip" data-domain="'+d.id+'" aria-pressed="'+(d.id===state.domainId)+'">'+d.name+' ×'+d.mult+'</button>').join('');
+$('rushOptions').innerHTML=RUSH.map(r=>'<button type="button" class="option" data-rush="'+r.id+'" aria-pressed="'+(r.id===state.rushId)+'"><b>'+r.name+' ×'+r.mult+'</b><span>'+r.desc+'</span><span>约 '+r.unitsPerHour.toLocaleString()+' 单位/小时</span></button>').join('');
+document.querySelectorAll('[data-direction]').forEach(b=>b.addEventListener('click',()=>setDirection(b.dataset.direction)));
+document.querySelectorAll('[data-domain]').forEach(b=>b.addEventListener('click',()=>setDomain(b.dataset.domain)));
+document.querySelectorAll('[data-rush]').forEach(b=>b.addEventListener('click',()=>setRush(b.dataset.rush)));
+const t=matchTranslator();
+$('matchHint').textContent=t?('当前预计匹配：'+t.name+'，评分 '+t.rating.toFixed(1)+'，擅长 '+t.domains.map(id=>DOMAINS.find(d=>d.id===id).name).join('、')+(t.domains.includes(state.domainId)?'（领域匹配）':'（领域不完全匹配，已按评分兜底）')+'。'):'当前方向暂无可接单译者（模拟忙碌）。';
+}
+function renderCounts(){
+if(typeof document==='undefined')return;
+const c=countText(state.source);
+$('countGrid').innerHTML=[
+[c.billable,'计费单位'],[c.cjk,'汉字/假名/谚文'],[c.latinWords,'英文单词'],[c.numbers,'数字串'],[c.totalChars,'总字符（含标点空格）']
+].map(x=>'<div class="count"><b>'+x[0].toLocaleString()+'</b><span>'+x[1]+'</span></div>').join('');
+}
+function renderQuote(){
+if(typeof document==='undefined')return;
+const q=computeQuote();const blocker=orderBlocker();
+$('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可下单（模拟）：预计 '+q.hours+' 小时内交付，译者匹配见左侧提示。</div>';
+$('quoteList').innerHTML=
+'<li><span>计费单位 <span class="sub">'+q.counts.billable.toLocaleString()+'，按 '+q.chargedUnits.toLocaleString()+' 起算</span></span><b>'+direction().name+'</b></li>'+
+'<li><span>翻译费 <span class="sub">'+formatMoney(direction().rateCentsPer1000)+'/千 × 领域 '+domain().mult+'</span></span><b>'+formatMoney(q.base)+'</b></li>'+
+'<li><span>校对费 <span class="sub">翻译费的 12%</span></span><b>'+formatMoney(q.proofread)+'</b></li>'+
+'<li><span>加急费 <span class="sub">'+rush().name+' ×'+rush().mult+'</span></span><b>'+formatMoney(q.rushFee)+'</b></li>'+
+'<li class="total"><span>合计</span><b>'+formatMoney(q.total)+'</b></li>';
+$('orderBtn').disabled=Boolean(blocker);
+}
+function renderSegments(){
+if(typeof document==='undefined')return;
+const segs=state.order?state.order.segments:segmentList(state.source);
+const unlocked=deliveredSegments(state.order);
+if(!segs.length){$('segmentGrid').innerHTML='<p class="hint">暂无原文分段。</p>';return}
+$('segmentGrid').innerHTML=segs.map((s,i)=>{
+const open=i<unlocked;
+return '<article class="segment'+(open?'':' locked')+'"><b>第 '+(i+1)+' 段 · '+(open?'已交付预览':'待交付')+'</b><p>'+escapeHtml(s)+'</p>'+(open?'<p class="draft">此处为虚构占位，不代表真实翻译结果。</p>':'<p>推进译稿进度后解锁本段模拟译文。</p>')+'</article>';
+}).join('');
+}
+function renderOrder(){
+if(typeof document==='undefined')return;
+const o=state.order;
+if(!o){$('orderBox').innerHTML='<p class="hint">尚未下单。确认原文与档位后点「确认下单」。</p>';return}
+const dir=DIRECTIONS.find(d=>d.id===o.directionId),dom=DOMAINS.find(d=>d.id===o.domainId),r=RUSH.find(x=>x.id===o.rushId);
+let html='<p class="hint">'+dir.name+' · '+dom.name+' · '+r.name+' · 计费 '+o.units.toLocaleString()+' 单位 · 译者 '+escapeHtml(o.translatorName)+' · 预计 '+o.hours+' 小时</p>';
+html+='<p class="hint">订单总额 '+formatMoney(o.totalCents)+' · 译稿版本 v'+o.version+' · 已返修 '+o.revisions+' / '+PARAMS.maxRevisions+' 次</p>';
+if(o.stage==='cancelled'){
+html+='<div class="banner err">订单已取消：取消费用 '+formatMoney(o.cancelFeeCents)+'，应退 '+formatMoney(o.totalCents-o.cancelFeeCents)+'（模拟）。</div>';
+}else{
+const flow=STAGES.map(s=>s.id);
+const now=o.stage==='revision'?'delivered':o.stage;
+const idx=flow.indexOf(now);
+const pct=o.stage==='revision'?92:Math.round((idx+1)/flow.length*100);
+html+='<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'" aria-label="译稿进度"><i style="width:'+pct+'%"></i></div>';
+html+='<ol class="stages">'+STAGES.map((s,i)=>'<li class="'+(i<idx||o.stage==='delivered'?'done':i===idx?'now':'')+'"><span class="dot">'+(i<idx||o.stage==='delivered'?'✓':i+1)+'</span><span><b>'+s.name+(o.stage==='revision'&&s.id==='delivered'?'（返修中）':'')+'</b><span>'+s.desc+'</span></span></li>').join('')+'</ol>';
+const fee=cancelFeeCents(o);
+html+='<p class="hint">'+(fee===null?'已交付不可取消，可申请返修。':'当前取消费用 '+formatMoney(fee)+'（接单前免费、翻译中 30%、校对中 60%）。')+'</p>';
+html+='<div class="row"><button type="button" class="act primary" id="advanceBtn">'+(o.stage==='revision'?'完成返修（模拟）':o.stage==='delivered'?'已交付':'推进进度（模拟）')+'</button>';
+if(o.stage==='delivered')html+='<button type="button" class="act" id="revisionBtn">申请返修</button>';
+if(fee!==null)html+='<button type="button" class="act" id="cancelBtn">取消订单</button>';
+html+='</div>';
+}
+$('orderBox').innerHTML=html;
+const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceOrder);
+const rev=$('revisionBtn');if(rev)rev.addEventListener('click',requestRevision);
+const can=$('cancelBtn');if(can)can.addEventListener('click',cancelOrder);
+}
+function renderAll(){renderOptions();renderCounts();renderQuote();renderSegments();renderOrder();renderLog()}
+function init(){
+$('sourceText').value=state.source;
+$('sourceText').addEventListener('input',e=>onSourceInput(e.target.value));
+$('sampleBtn').addEventListener('click',fillSample);
+$('clearBtn').addEventListener('click',clearSource);
+$('busyBtn').addEventListener('click',simulateBusy);
+$('orderBtn').addEventListener('click',placeOrder);
+$('resetBtn').addEventListener('click',resetDemo);
+renderAll();
+log('演示就绪：原文仅在本页内存计数，译者与单价均为虚构。');
+}
+if(typeof document!=='undefined')init();
+</script>
+</body>
+</html>
