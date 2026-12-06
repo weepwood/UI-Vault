@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线五子棋 · 棋盘对弈、胜负判定与棋谱复盘</title>
+<style>
+/* TUNING
+主题：暖木棋盘底 + 墨黑/米白棋子；最后一手朱红圈、获胜连线金色描边加序号、
+提示点虚线圈，多重表达不只靠颜色区分。对局虚构，对手（白棋）为本地脚本
+攻防评分模拟并明确标注，不联网对弈、不保存棋谱。
+布局阈值：>1040px 左侧棋盘 + 右侧状态/棋谱栏；<1040px 单列，棋盘保持正方形。
+可调交互：棋盘路数在 SIZE，胜负连子数在 WIN_LEN，对手难度在 DIFFICULTIES，
+攻防评分权重在 scorePoint / chooseOpponentMove，形势提示口径在 threatLabel。
+规则取舍：自由规则，不设三三/四四/长连禁手，长连（≥6）同样判胜，见 DESIGN.md。
+*/
+:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--danger:#b3261e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:7px 16px;cursor:pointer;font:inherit;font-size:14px}
+.btn.secondary{background:#fff;color:var(--accent-dark)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.okbox{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.board-wrap{max-width:640px;margin:0 auto}
+.coords{display:grid;grid-template-columns:repeat(15,1fr);text-align:center;color:var(--muted);font-size:11px;margin:0 0 4px 22px}
+.board-flex{display:flex}.row-nums{display:flex;flex-direction:column;width:22px}.row-nums span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
+.board{flex:1;display:grid;grid-template-columns:repeat(15,1fr);background:var(--board);border:2px solid var(--board-line);border-radius:8px;padding:4px}
+.point{position:relative;aspect-ratio:1;border:0;background:transparent;cursor:pointer;padding:0;font:inherit}
+.point::before,.point::after{content:"";position:absolute;background:var(--board-line)}
+.point::before{left:0;right:0;top:50%;height:1px}
+.point::after{top:0;bottom:0;left:50%;width:1px}
+.point.edge-l::before{left:50%}.point.edge-r::before{right:50%}
+.point.edge-t::after{top:50%}.point.edge-b::after{bottom:50%}
+.point .star{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--board-line);z-index:0}
+.point .stone{position:absolute;inset:4%;border-radius:50%;z-index:1;display:none;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.point.black .stone{display:flex;background:radial-gradient(circle at 35% 30%,#5a5a5a,#111 70%);color:#f3e5cb;box-shadow:0 1px 2px rgba(0,0,0,.45)}
+.point.white .stone{display:flex;background:radial-gradient(circle at 35% 30%,#fff,#d8d2c4 75%);color:#6b4413;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.point.last .stone{outline:3px solid #c0392b;outline-offset:-5px}
+.point.win .stone{outline:3px solid #d4a017;outline-offset:1px}
+.point .ghost{position:absolute;inset:4%;border-radius:50%;z-index:1;display:none}
+.point:hover .ghost,.point:focus-visible .ghost{display:block;background:rgba(20,20,20,.35)}
+.point.occupied:hover .ghost,.point.occupied:focus-visible .ghost{display:none}
+.point .hintmark{position:absolute;inset:8%;border:2px dashed var(--ok);border-radius:50%;z-index:2;display:none}
+.point.hinted .hintmark{display:block}
+.point:focus-visible{outline:2px solid var(--accent-dark);outline-offset:-2px;z-index:3}
+.status-line{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.turn-dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid var(--board-line)}
+.turn-dot.black{background:#111}.turn-dot.white{background:#fff}
+.moves{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px}
+.moves ol{margin:0;padding-left:26px}
+.moves li{margin:2px 0}
+.moves button{border:0;background:none;cursor:pointer;font:inherit;font-size:13px;padding:2px 6px;border-radius:6px;color:var(--ink)}
+.moves button[aria-current="true"]{background:var(--accent-soft);font-weight:700}
+.moves button:hover{background:var(--accent-soft)}
+.empty{color:var(--muted);font-size:13px;margin:4px}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>在线五子棋 · 棋盘对弈、胜负判定与棋谱复盘</h1>
+  <p class="lede">15 路棋盘，你执黑先行，对手（白棋）由本地脚本按成五、堵五、活四、活三攻防评分应招，明确标注为模拟，不联网对弈、不保存棋谱。采用自由规则：不设三三、四四、长连禁手，长连同样判胜。点击交叉点或用方向键漫游后回车落子；可悔棋、认输、重开，并按棋谱步进复盘。</p>
+  <div class="layout">
+    <section class="panel" aria-labelledby="board-title">
+      <h2 id="board-title">棋盘</h2>
+      <div class="status-line" id="status-line"></div>
+      <div class="board-wrap">
+        <div class="coords" id="coords" aria-hidden="true"></div>
+        <div class="board-flex">
+          <div class="row-nums" id="row-nums" aria-hidden="true"></div>
+          <div class="board" id="board" role="grid" aria-label="五子棋棋盘，15 路"></div>
+        </div>
+      </div>
+      <p class="hint">坐标：列 A–O、行 15–1。方向键移动焦点，回车或空格落子。最后一手朱红圈，获胜连线金色描边并标序号，提示点绿色虚线圈。</p>
+      <div id="notice"></div>
+    </section>
+    <div>
+      <section class="panel" aria-labelledby="control-title">
+        <h2 id="control-title">对局控制</h2>
+        <h3>对手强度（脚本模拟）</h3>
+        <div class="chips" id="difficulty-chips" role="group" aria-label="对手强度"></div>
+        <h3>操作</h3>
+        <div class="chips">
+          <button class="btn" id="hint-btn" type="button">形势提示</button>
+          <button class="btn secondary" id="undo-btn" type="button">悔棋</button>
+          <button class="btn secondary" id="resign-btn" type="button">认输</button>
+          <button class="btn secondary" id="restart-btn" type="button">重开</button>
+        </div>
+        <p class="hint" id="threat-hint">形势提示会标出当前攻防评分最高的一点，并说明双方威胁。</p>
+      </section>
+      <section class="panel" aria-labelledby="moves-title">
+        <h2 id="moves-title">棋谱与复盘</h2>
+        <div class="chips" style="margin-bottom:10px">
+          <button class="btn secondary" id="review-prev" type="button">上一步</button>
+          <button class="btn secondary" id="review-next" type="button">下一步</button>
+          <button class="btn secondary" id="review-exit" type="button">回到对局</button>
+        </div>
+        <div class="moves" id="moves"></div>
+        <p class="hint">复盘中禁止落子；点棋谱任意一手可跳转到该局面。</p>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（Apache-2.0），独立重实现，未复制其源码或图标。对局虚构，对手为本地脚本模拟。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const SIZE=15,WIN_LEN=5,BLACK=1,WHITE=2;
+const DIRS=[[0,1],[1,0],[1,1],[1,-1]];
+const STAR_POINTS=[[3,3],[3,11],[11,3],[11,11],[7,7]];
+const DIFFICULTIES=[{id:'easy',label:'简单',jitter:900},{id:'normal',label:'普通',jitter:250},{id:'serious',label:'认真',jitter:0}];
+const state={board:emptyBoard(),moves:[],turn:BLACK,winner:0,winLine:[],finished:false,resultText:'',difficulty:'normal',reviewIndex:null,hintCell:null,focus:{r:7,c:7},message:'你执黑先行，点击交叉点落子。'};
+function emptyBoard(){return Array.from({length:SIZE},()=>Array(SIZE).fill(0));}
+function inBoard(r,c){return r>=0&&r<SIZE&&c>=0&&c<SIZE;}
+function cloneBoard(board){return board.map(row=>row.slice());}
+function moveLabel(r,c){return String.fromCharCode(65+c)+(SIZE-r);}
+function colorName(color){return color===BLACK?'黑棋':'白棋';}
+function lineThrough(board,r,c,color){
+  for(const[dr,dc]of DIRS){
+    const cells=[[r,c]];
+    for(const sign of[1,-1]){
+      let nr=r+dr*sign,nc=c+dc*sign;
+      while(inBoard(nr,nc)&&board[nr][nc]===color){cells.push([nr,nc]);nr+=dr*sign;nc+=dc*sign;}
+    }
+    if(cells.length>=WIN_LEN){
+      cells.sort((a,b)=>(a[0]-b[0])||(a[1]-b[1]));
+      return cells;
+    }
+  }
+  return null;
+}
+function isWinningMove(board,r,c,color){
+  if(board[r][c])return false;
+  board[r][c]=color;const line=lineThrough(board,r,c,color);board[r][c]=0;
+  return line;
+}
+function windowScore(own){
+  if(own>=5)return 100000;
+  if(own===4)return 8000;
+  if(own===3)return 600;
+  if(own===2)return 60;
+  if(own===1)return 6;
+  return 0;
+}
+function scorePoint(board,r,c,color){
+  if(board[r][c])return -1;
+  const opp=color===BLACK?WHITE:BLACK;
+  let total=0;
+  for(const[dr,dc]of DIRS){
+    for(let offset=-(WIN_LEN-1);offset<=0;offset++){
+      let own=1,blocked=false;
+      for(let k=0;k<WIN_LEN;k++){
+        const nr=r+dr*(offset+k),nc=c+dc*(offset+k);
+        if(!inBoard(nr,nc)){blocked=true;break;}
+        if(offset+k===0)continue;
+        if(board[nr][nc]===opp){blocked=true;break;}
+        if(board[nr][nc]===color)own++;
+      }
+      if(!blocked)total+=windowScore(own);
+    }
+  }
+  const center=SIZE-1-Math.abs(r-7)-Math.abs(c-7);
+  return total+center;
+}
+function candidateCells(board){
+  const seen=new Set(),cells=[];
+  let stones=0;
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c])stones++;
+  if(!stones)return[[7,7]];
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    if(!board[r][c])continue;
+    for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){
+      const nr=r+dr,nc=c+dc,key=nr*SIZE+nc;
+      if(inBoard(nr,nc)&&!board[nr][nc]&&!seen.has(key)){seen.add(key);cells.push([nr,nc]);}
+    }
+  }
+  return cells;
+}
+function bestPoint(board,color){
+  let best=null;
+  for(const[r,c]of candidateCells(board)){
+    const score=scorePoint(board,r,c,color);
+    if(!best||score>best.score)best={r,c,score};
+  }
+  return best;
+}
+function chooseOpponentMove(board,difficultyId){
+  const diff=DIFFICULTIES.find(d=>d.id===difficultyId)||DIFFICULTIES[1];
+  let best=null;
+  for(const[r,c]of candidateCells(board)){
+    const attack=scorePoint(board,r,c,WHITE);
+    const defense=scorePoint(board,r,c,BLACK);
+    const jitter=diff.jitter?((r*31+c*17)%diff.jitter):0;
+    const total=attack+defense*0.92+jitter;
+    if(!best||total>best.total)best={r,c,total,attack,defense};
+  }
+  return best;
+}
+function threatLabel(board){
+  const blackBest=bestPoint(board,BLACK),whiteBest=bestPoint(board,WHITE);
+  const parts=[];
+  if(blackBest&&blackBest.score>=100000)parts.push('黑棋下一步可成五');
+  else if(blackBest&&blackBest.score>=8000)parts.push('黑棋已有冲四/活四威胁');
+  else if(blackBest&&blackBest.score>=600)parts.push('黑棋有活三一带威胁');
+  if(whiteBest&&whiteBest.score>=100000)parts.push('白棋下一步可成五，须优先堵');
+  else if(whiteBest&&whiteBest.score>=8000)parts.push('白棋已有冲四/活四威胁');
+  else if(whiteBest&&whiteBest.score>=600)parts.push('白棋有活三一带威胁');
+  if(!parts.length)parts.push('双方暂无直接成五或活四威胁，可抢占要点扩张');
+  return parts.join('；')+'。';
+}
+function boardAt(index){
+  const board=emptyBoard();
+  const upto=index===null?state.moves.length:index;
+  for(let i=0;i<upto;i++){const m=state.moves[i];board[m.r][m.c]=m.color;}
+  return board;
+}
+function announce(text){state.message=text;const el=document.getElementById('live');if(el)el.textContent=text;}
+function finishGame(winner,line,text){
+  state.finished=true;state.winner=winner;state.winLine=line||[];state.resultText=text;announce(text);
+}
+function applyMove(r,c,color){
+  state.board[r][c]=color;
+  state.moves.push({r,c,color});
+  state.hintCell=null;
+  const line=lineThrough(state.board,r,c,color);
+  if(line){finishGame(color,line,colorName(color)+'在 '+moveLabel(r,c)+' 落子连成五子，'+(color===BLACK?'你获胜。':'脚本对手获胜。'));return true;}
+  if(state.moves.length>=SIZE*SIZE){finishGame(0,[],'棋盘下满仍未连五，本局和棋。');return true;}
+  state.turn=color===BLACK?WHITE:BLACK;
+  return false;
+}
+function opponentMove(){
+  if(state.finished||state.turn!==WHITE)return null;
+  const choice=chooseOpponentMove(state.board,state.difficulty);
+  if(!choice)return null;
+  const done=applyMove(choice.r,choice.c,WHITE);
+  if(!done)announce('白棋（脚本模拟）落子 '+moveLabel(choice.r,choice.c)+'，轮到你。'+threatLabel(state.board));
+  renderAll();
+  return choice;
+}
+function placeStone(r,c){
+  if(state.reviewIndex!==null){announce('复盘中禁止落子，先回到对局。');renderAll();return false;}
+  if(state.finished){announce('本局已结束，重开后可再下。');renderAll();return false;}
+  if(state.turn!==BLACK){announce('白棋思考中，稍等脚本应招。');return false;}
+  if(!inBoard(r,c)||state.board[r][c]){announce(moveLabel(r,c)+' 已有棋子，不能重复落子。');renderAll();return false;}
+  state.focus={r,c};
+  const done=applyMove(r,c,BLACK);
+  renderAll();
+  if(!done){
+    const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced)opponentMove();else setTimeout(opponentMove,320);
+  }
+  return true;
+}
+function undoMove(){
+  if(!state.moves.length){announce('还没有落子，无棋可悔。');return;}
+  state.reviewIndex=null;
+  const steps=state.moves[state.moves.length-1].color===WHITE?Math.min(2,state.moves.length):1;
+  for(let i=0;i<steps;i++){const m=state.moves.pop();state.board[m.r][m.c]=0;}
+  state.finished=false;state.winner=0;state.winLine=[];state.resultText='';state.turn=BLACK;state.hintCell=null;
+  announce('已悔棋回退 '+steps+' 手，轮到你落子。');renderAll();
+}
+function resignGame(){
+  if(state.finished)return;
+  state.reviewIndex=null;
+  finishGame(WHITE,[],'你认输，本局脚本对手（白棋）获胜。');renderAll();
+}
+function restartGame(){
+  state.board=emptyBoard();state.moves=[];state.turn=BLACK;state.winner=0;state.winLine=[];
+  state.finished=false;state.resultText='';state.reviewIndex=null;state.hintCell=null;state.focus={r:7,c:7};
+  announce('已重开，你执黑先行。');renderAll();
+}
+function setDifficulty(id){
+  state.difficulty=id;
+  const diff=DIFFICULTIES.find(d=>d.id===id);
+  announce('对手强度切换为'+(diff?diff.label:id)+'（脚本模拟，强度只改变评分抖动）。');renderAll();
+}
+function showHint(){
+  if(state.finished){announce('本局已结束，无需提示。');return;}
+  if(state.reviewIndex!==null){announce('复盘中不给提示，回到对局后再看。');return;}
+  const attack=bestPoint(state.board,BLACK),defense=bestPoint(state.board,WHITE);
+  const pick=defense&&defense.score>=8000&&defense.score>attack.score?defense:attack;
+  state.hintCell=pick?{r:pick.r,c:pick.c}:null;
+  announce('形势提示：'+threatLabel(state.board)+(pick?' 建议关注 '+moveLabel(pick.r,pick.c)+'。':''));
+  renderAll();
+}
+function stepReview(delta){
+  const current=state.reviewIndex===null?state.moves.length:state.reviewIndex;
+  const next=Math.max(0,Math.min(state.moves.length,current+delta));
+  state.reviewIndex=next===state.moves.length&&delta>0?null:next;
+  announce(state.reviewIndex===null?'已回到对局局面。':'复盘第 '+next+' 手'+(next?'：'+colorName(state.moves[next-1].color)+' '+moveLabel(state.moves[next-1].r,state.moves[next-1].c):'（空盘）')+'。');
+  renderAll();
+}
+function jumpToMove(index){
+  state.reviewIndex=index>=state.moves.length?null:index;
+  announce(state.reviewIndex===null?'已回到对局局面。':'复盘第 '+index+' 手'+(index?'：'+colorName(state.moves[index-1].color)+' '+moveLabel(state.moves[index-1].r,state.moves[index-1].c):'（空盘）')+'。');
+  renderAll();
+}
+function exitReview(){state.reviewIndex=null;announce('已回到对局局面。');renderAll();}
+function onBoardKeydown(event){
+  const key=event.key;let{r,c}=state.focus;
+  if(key==='ArrowUp')r=Math.max(0,r-1);
+  else if(key==='ArrowDown')r=Math.min(SIZE-1,r+1);
+  else if(key==='ArrowLeft')c=Math.max(0,c-1);
+  else if(key==='ArrowRight')c=Math.min(SIZE-1,c+1);
+  else if(key==='Enter'||key===' '){event.preventDefault();placeStone(r,c);focusCell();return;}
+  else return;
+  event.preventDefault();state.focus={r,c};renderBoard();focusCell();
+}
+function focusCell(){
+  const el=document.querySelector('[data-r="'+state.focus.r+'"][data-c="'+state.focus.c+'"]');
+  if(el)el.focus();
+}
+function escapeHtml(text){return String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function renderBoard(){
+  const boardEl=document.getElementById('board');if(!boardEl)return;
+  const view=boardAt(state.reviewIndex);
+  const lastIndex=(state.reviewIndex===null?state.moves.length:state.reviewIndex)-1;
+  const last=lastIndex>=0?state.moves[lastIndex]:null;
+  const winSet=new Map(state.reviewIndex===null?state.winLine.map(([r,c],i)=>[r*SIZE+c,i+1]):[]);
+  let html='';
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    const v=view[r][c];
+    const classes=['point'];
+    if(c===0)classes.push('edge-l');if(c===SIZE-1)classes.push('edge-r');
+    if(r===0)classes.push('edge-t');if(r===SIZE-1)classes.push('edge-b');
+    if(v===BLACK)classes.push('black','occupied');if(v===WHITE)classes.push('white','occupied');
+    if(last&&last.r===r&&last.c===c)classes.push('last');
+    if(winSet.has(r*SIZE+c))classes.push('win');
+    if(state.hintCell&&state.hintCell.r===r&&state.hintCell.c===c&&!v)classes.push('hinted');
+    const star=STAR_POINTS.some(([sr,sc])=>sr===r&&sc===c)?'<span class="star" aria-hidden="true"></span>':'';
+    const label=moveLabel(r,c)+(v?' '+colorName(v):' 空点')+(winSet.has(r*SIZE+c)?' 获胜连线第'+winSet.get(r*SIZE+c)+'子':'');
+    html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-r="'+r+'" data-c="'+c+'" tabindex="'+(state.focus.r===r&&state.focus.c===c?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'+star+'<span class="ghost" aria-hidden="true"></span><span class="hintmark" aria-hidden="true"></span><span class="stone" aria-hidden="true">'+(winSet.get(r*SIZE+c)||'')+'</span></button>';
+  }
+  boardEl.innerHTML=html;
+  boardEl.querySelectorAll('.point').forEach(el=>{
+    el.addEventListener('click',()=>{state.focus={r:+el.dataset.r,c:+el.dataset.c};placeStone(+el.dataset.r,+el.dataset.c);});
+    el.addEventListener('keydown',onBoardKeydown);
+    el.addEventListener('focus',()=>{state.focus={r:+el.dataset.r,c:+el.dataset.c};});
+  });
+}
+function renderStatus(){
+  const el=document.getElementById('status-line');if(!el)return;
+  let text;
+  if(state.reviewIndex!==null)text='复盘中：第 '+state.reviewIndex+' / '+state.moves.length+' 手';
+  else if(state.finished)text=state.resultText;
+  else text='<span class="turn-dot '+(state.turn===BLACK?'black':'white')+'" aria-hidden="true"></span>'+(state.turn===BLACK?'轮到你（黑棋）':'白棋（脚本模拟）思考中')+' · 已下 '+state.moves.length+' 手';
+  el.innerHTML='<strong>'+text+'</strong>';
+  const notice=document.getElementById('notice');
+  if(notice)notice.innerHTML=state.finished&&state.reviewIndex===null?'<div class="'+(state.winner===BLACK?'okbox':'warn')+'">'+escapeHtml(state.resultText)+' 可步进复盘或重开。</div>':'';
+  const undo=document.getElementById('undo-btn');if(undo)undo.disabled=!state.moves.length;
+  const resign=document.getElementById('resign-btn');if(resign)resign.disabled=state.finished;
+  const hint=document.getElementById('hint-btn');if(hint)hint.disabled=state.finished||state.reviewIndex!==null;
+  const prev=document.getElementById('review-prev');if(prev)prev.disabled=!state.moves.length||state.reviewIndex===0;
+  const next=document.getElementById('review-next');if(next)next.disabled=state.reviewIndex===null;
+  const exit=document.getElementById('review-exit');if(exit)exit.disabled=state.reviewIndex===null;
+}
+function renderMoves(){
+  const el=document.getElementById('moves');if(!el)return;
+  if(!state.moves.length){el.innerHTML='<p class="empty">尚未落子。第一手建议天元 H8 附近。</p>';return;}
+  const current=state.reviewIndex===null?state.moves.length:state.reviewIndex;
+  let html='<ol>';
+  state.moves.forEach((m,i)=>{
+    html+='<li><button type="button" data-index="'+(i+1)+'" aria-current="'+(current===i+1)+'">'+colorName(m.color)+' '+moveLabel(m.r,m.c)+'</button></li>';
+  });
+  html+='</ol>';
+  el.innerHTML=html;
+  el.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>jumpToMove(+btn.dataset.index)));
+}
+function renderControls(){
+  const el=document.getElementById('difficulty-chips');if(!el)return;
+  el.innerHTML=DIFFICULTIES.map(d=>'<button type="button" class="chip" data-id="'+d.id+'" aria-pressed="'+(state.difficulty===d.id)+'">'+d.label+'</button>').join('');
+  el.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=>setDifficulty(btn.dataset.id)));
+}
+function renderCoords(){
+  const coords=document.getElementById('coords'),rows=document.getElementById('row-nums');
+  if(coords&&!coords.children.length)coords.innerHTML=Array.from({length:SIZE},(_,c)=>'<span>'+String.fromCharCode(65+c)+'</span>').join('');
+  if(rows&&!rows.children.length)rows.innerHTML=Array.from({length:SIZE},(_,r)=>'<span>'+(SIZE-r)+'</span>').join('');
+}
+function renderAll(){renderCoords();renderBoard();renderStatus();renderMoves();renderControls();}
+function resetDemo(){restartGame();}
+if(typeof document!=='undefined'&&document.getElementById('board')){
+  document.getElementById('hint-btn').addEventListener('click',showHint);
+  document.getElementById('undo-btn').addEventListener('click',undoMove);
+  document.getElementById('resign-btn').addEventListener('click',resignGame);
+  document.getElementById('restart-btn').addEventListener('click',restartGame);
+  document.getElementById('review-prev').addEventListener('click',()=>stepReview(-1));
+  document.getElementById('review-next').addEventListener('click',()=>stepReview(1));
+  document.getElementById('review-exit').addEventListener('click',exitReview);
+  renderAll();
+}
+</script>
+</body>
+</html>
