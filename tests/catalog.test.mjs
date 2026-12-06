@@ -52,7 +52,7 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
   const result=await inspectCatalog();
   assert.deepEqual(result.errors,[]);
   const curated=result.items.filter(x=>x.curated);
-  const ids=['command-palette','desktop-shell-lab','studio-project-workbench','gr8r-task-workbench','message-motion-lab','rare-interactions','inertia-throw-lab','spring-cursor-lab','sticky-scrollytelling-lab','flip-grid-lab','chart-brush-lab','inline-edit-lab','drop-upload-lab','multi-step-form-lab'];
+  const ids=['command-palette','desktop-shell-lab','studio-project-workbench','gr8r-task-workbench','message-motion-lab','rare-interactions','inertia-throw-lab','spring-cursor-lab','sticky-scrollytelling-lab','flip-grid-lab','chart-brush-lab','inline-edit-lab','drop-upload-lab','multi-step-form-lab','virtual-scroll-lab'];
   assert.deepEqual(curated.map(x=>x.id).sort(),ids.sort());
   for(const a of curated){
     assert.equal(a.source,'local');assert.equal(a.copyable,true);

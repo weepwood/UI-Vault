@@ -135,6 +135,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制或移植 Carbon 源码**，未引入其依赖；校验、进度与草稿代码为独立实现。
 - 链式内嵌第 8 轮（2026-12-07，主题：表单流程实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 15. [虚拟滚动长列表 · 窗口渲染、键盘定位与滚动锚定](../demos/curated/virtual-scroll-lab/index.html)
+
+- 来源：[TanStack Virtual 官方文档](https://tanstack.com/virtual/latest/docs/api/virtualizer) 的窗口化交互方向；上游 [TanStack/virtual](https://github.com/TanStack/virtual)（TanStack）为 MIT 许可证，新注册参考项目 `ref-tanstack-virtual`。
+- 文件：`demos/curated/virtual-scroll-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接，日志为虚构演示数据。
+- 当前能力：一万条虚构日志只渲染可视窗口，行高 / overscan / 总条数可调并显示 DOM 行数与渲染耗时；键盘方向键、翻页、首尾移动活动行，行号输入居中定位，行带 `aria-setsize` / `aria-posinset`；顶部插入 50 条时滚动锚定首行不跳位，可关开关对照。与批量选择、排序表格、图片墙无限拼贴的区别是固定行高长列表的窗口渲染与锚定。
+- 优先精调：overscan 与快速滚动空白闪现、行高切换锚定落点、连续顶部插入的累积偏移、定位平滑滚动方位感、窄屏信息密度。
+- 授权边界：仅参考交互方向，**没有复制或移植 TanStack Virtual 源码**，未引入其依赖；窗口计算、定位与锚定代码为独立实现。
+- 链式内嵌第 9 轮（2026-12-07，主题：性能/列表实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

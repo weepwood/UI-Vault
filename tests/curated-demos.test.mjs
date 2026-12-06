@@ -18,7 +18,8 @@ const curated=[
   {id:'chart-brush-lab',events:['brushSelection','snapHours','handleWidth','pointerdown','pointermove','setPointerCapture','dblclick','aria-live','prefers-reduced-motion','d3js.org/d3-brush']},
   {id:'inline-edit-lab',events:['startEdit','commitEdit','cancelEdit','undoLast','validateField','saveDelayMs','undoWindowMs','aria-live','prefers-reduced-motion','carbondesignsystem.com/patterns/forms-pattern']},
   {id:'drop-upload-lab',events:['handleDrop','validateFile','enqueueFiles','pumpQueue','pauseItem','cancelItem','retryItem','totalProgress','dragDepth','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/file-uploader']},
-  {id:'multi-step-form-lab',events:['validateStep','goToStep','jumpToStep','saveDraft','restoreDraft','discardDraft','localStorage','aria-current','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/progress-indicator']}
+  {id:'multi-step-form-lab',events:['validateStep','goToStep','jumpToStep','saveDraft','restoreDraft','discardDraft','localStorage','aria-current','aria-live','prefers-reduced-motion','carbondesignsystem.com/components/progress-indicator']},
+  {id:'virtual-scroll-lab',events:['getVirtualRange','renderWindow','scrollToIndex','prependRows','anchorScroll','overscan','aria-activedescendant','aria-setsize','aria-posinset','aria-live','prefers-reduced-motion','tanstack.com/virtual/latest/docs/api/virtualizer']}
 ];
 
 for(const item of curated){
