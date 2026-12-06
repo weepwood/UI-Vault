@@ -2,13 +2,14 @@ import {snapshotRow} from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
 import {CategoryNavigation} from './components/CategoryNavigation.jsx';
+import {CompactSearchPanel} from './components/CompactSearchPanel.jsx';
 
 // React 单根通过 Portals 接管所有交互区域。
 // ProjectRow、ProjectList、CategoryNavigation、SearchField 拆到 src/components/，
 // 主站与组件展厅（demos/components/workbench-system/）共用同一实现。
 export {ProjectRow,ProjectList,CategoryNavigation};
 
-import {Suspense,lazy,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useWorkbench} from './useWorkbench.js';
 import {REUSE_LEVELS,facetSelection,normalizeFacetSelection} from '../assets/core/catalog.js';
@@ -18,6 +19,8 @@ import {selectAssetVersion} from '../assets/core/asset-versions.js';
 import {WorkbenchSelect,Icon as UIIcon} from './components/WorkbenchSelect.jsx';
 import {PreviewToolbar} from './components/PreviewToolbar.jsx';
 import {PreviewFrame} from './components/PreviewFrame.jsx';
+import {ProjectDialog} from './components/ProjectDialog.jsx';
+import {DemoParameterPanel} from './components/DemoParameterPanel.jsx';
 import {ParameterDockResize} from './components/ParameterDockResize.jsx';
 import {parameterSchemaFor} from '../assets/core/demo-parameters.js';
 import {SettingsPanel} from './components/SettingsPanel.jsx';
@@ -25,13 +28,6 @@ import {closeDropdowns} from '../assets/core/dropdown.js';
 import {getExternalLinkNotice} from '../assets/core/external-link-message.js';
 import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from '../assets/core/sidebar-collapse.js';
 import {searchCommandAssets,readCommandRecent,addCommandRecent} from '../assets/core/global-search.js';
-
-// 低频面板按需懒加载（构建期代码分割，见 scripts/build-react.mjs）：
-// 搜索面板、项目弹窗、参数面板都只在用户主动打开时才挂载，不进首屏 bundle。
-// 设置面板是可深链接直达的主视图，保持静态导入。
-const CompactSearchPanel=lazy(()=>import('./components/CompactSearchPanel.jsx').then(module=>({default:module.CompactSearchPanel})));
-const ProjectDialog=lazy(()=>import('./components/ProjectDialog.jsx').then(module=>({default:module.ProjectDialog})));
-const DemoParameterPanel=lazy(()=>import('./components/DemoParameterPanel.jsx').then(module=>({default:module.DemoParameterPanel})));
 
 const EMPTY_PALETTE_RESULTS=Object.freeze([]);
 const sortOptions=[
@@ -353,10 +349,6 @@ function WorkbenchPortals({nodes}){
   const [dialogState,setDialogState]=useState({key:dialogKey,open:false});
   if(dialogState.key!==dialogKey)setDialogState({key:dialogKey,open:false});
   const dialogOpen=dialogState.open;
-  // 项目弹窗懒加载：首次打开时才挂载并触发 chunk 加载，之后保持挂载，
-  // 保证原生 dialog 的开关时序与静态导入时完全一致。
-  const [dialogMounted,setDialogMounted]=useState(false);
-  if(dialogOpen&&!dialogMounted)setDialogMounted(true);
   const dockKey=dialogKey+'|'+(effectiveAsset?.preview||'');
   const [dockState,setDockState]=useState({key:dockKey,open:false});
   if(dockState.key!==dockKey)setDockState({key:dockKey,open:false});
@@ -623,7 +615,7 @@ function WorkbenchPortals({nodes}){
 
   return <>
     {searchMounted&&createPortal(
-      <Suspense fallback={null}><CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
+      <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
         motionInput={searchInputMode} onExitComplete={finishSearchExit}
         value={paletteQuery} onChange={setPaletteQuery}
         items={paletteItems} loading={state.loading} recentIds={commandRecent}
@@ -632,7 +624,7 @@ function WorkbenchPortals({nodes}){
           closePalette(false);
           if(state.view!=='library')openView('library');
           onSelect(id,true);
-        }}/></Suspense>,document.body)}
+        }}/>,document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
     {createPortal(<CategoryNavigation categories={state.categories} current={state.category}
       settingsActive={notLibrary} onChange={id=>filter('category',id)}/>,nodes.categories)}
@@ -659,7 +651,7 @@ function WorkbenchPortals({nodes}){
       onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
-      <Suspense fallback={null}><DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/></Suspense>
+      <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
     </div>,nodes.parameterDock)}
     {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
@@ -678,11 +670,11 @@ function WorkbenchPortals({nodes}){
       <UIIcon name="settings"/><span>设置</span>
     </a></>,nodes.sidebarDestinations)}
     {createPortal(notice,nodes.toast)}
-    {dialogMounted&&<Suspense fallback={null}><ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
+    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
       open={dialogOpen} onOpenChange={onDialogChange} onCopySource={copySource}
-      onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/></Suspense>}
+      onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/>
   </>;
 }
 /**

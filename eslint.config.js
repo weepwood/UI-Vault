@@ -16,7 +16,6 @@ export default [
       '.cache/**',
       'visual-output/**',
       'assets/react-workbench.js', // esbuild 生成的主站运行时
-      'assets/chunks/**',          // esbuild 代码分割生成的懒加载 chunk
       'assets/source-highlight-worker.js', // esbuild 生成的 Worker（源文件仍检查）
       'assets/showcase/**',        // esbuild 生成的组件展厅运行时
       'assets/style-atlas/**',     // esbuild 生成的图鉴运行时

@@ -69,7 +69,7 @@ test('全局搜索为居中对话框，入口位于设备选择器和说明按�
  assert.doesNotMatch(html,/class="library-search"/);
  assert.match(jsx,/const \[paletteQuery,setPaletteQuery\]=useState\(''\)/);
  assert.match(jsx,/value=\{paletteQuery\} onChange=\{setPaletteQuery\}/);
- assert.match(jsx,/createPortal\(\s*<Suspense fallback=\{null\}><CompactSearchPanel/);
+ assert.match(jsx,/createPortal\(\s*<CompactSearchPanel/);
  assert.match(panel,/id="compact-search-dialog"/);
  assert.match(panel,/id="compact-search-input"/);
  assert.match(css,/\.command-palette-overlay/);
