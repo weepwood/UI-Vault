@@ -63,6 +63,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 设计依据：[Apple HIG Split Views](https://developer.apple.com/design/human-interface-guidelines/split-views)、[Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars)、[Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) 与 [Fluent 2 Layout](https://fluent2.microsoft.design/layout)。
 - 边界：项目、任务、文件和终端内容均为本地模拟；没有 Tauri IPC、真实文件系统、终端执行、远程 API 或持久化。只独立重实现布局与交互原则，没有复制上游 Vue 组件源码。
 
+## 7. [惯性抛掷 · 弹性边界与动量](../demos/curated/inertia-throw-lab/index.html)
+
+- 来源：[Motion 官方拖拽指南](https://motion.dev/docs/react-drag) 的 dragMomentum、dragElastic 与 dragConstraints 交互方向；上游 [motiondivision/motion](https://github.com/motiondivision/motion)（Matt Perry / Motion Division）为 MIT 许可证。
+- 文件：`demos/curated/inertia-throw-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接。
+- 当前能力：三张卡片可拖拽抛掷，松手保留释放速度、指数摩擦滑行、撞墙反弹、越界弹性拉伸与弹簧回位；摩擦/反弹/弹性滑杆、动量与减少动效开关、随机抛掷与全部回位、键盘方向键抛掷与 Home 回位、状态与速度读数。
+- 优先精调：释放速度采样窗口与上限的甩动手感、摩擦与反弹的滑行距离、越界弹性与回位弹簧的过冲、窄屏竞技场与卡片比例。
+- 授权边界：仅参考交互方向，**没有复制或移植 Motion 源码**，未引入其依赖；物理积分与渲染代码为独立实现。
+- 链式内嵌第 1 轮（2026-12-07，主题：动效实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>惯性抛掷实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent 与三张卡片的 --puck-a/b/c。
+   布局阈值：900px 以下控制栏移到竞技场下方；竞技场高度用 clamp 随视口收缩。
+   交互参数：JS 顶部 PARAMS（摩擦、反弹、弹性拉伸、弹簧刚度/阻尼、静止阈值），
+   控制栏滑杆只改运行时副本，不改默认值。卡片尺寸由 --puck-w / --puck-h 决定，
+   改尺寸后物理边界会自动按新尺寸重算。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#5d6f7a;
+  --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8;
+  --puck-a:#1f6fb2; --puck-b:#c2543a; --puck-c:#2e7d5b;
+  --puck-w:118px; --puck-h:76px; --radius:14px;
+  --arena-h:clamp(320px,58vh,520px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:62ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:start}
+.arena{position:relative;height:var(--arena-h);background:var(--surface);border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;touch-action:none;
+  background-image:radial-gradient(circle,#d3dde4 1.2px,transparent 1.3px);background-size:26px 26px}
+.arena .bounds-note{position:absolute;left:12px;top:10px;font-size:11px;color:var(--muted);
+  background:color-mix(in srgb,var(--surface) 82%,transparent);padding:2px 8px;border-radius:999px;pointer-events:none}
+.puck{position:absolute;left:0;top:0;width:var(--puck-w);height:var(--puck-h);border-radius:var(--radius);
+  color:#fff;padding:10px 12px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
+  box-shadow:0 6px 18px rgb(20 40 55 / .18);will-change:transform}
+.puck:active{cursor:grabbing}
+.puck[data-kind="a"]{background:var(--puck-a)}
+.puck[data-kind="b"]{background:var(--puck-b)}
+.puck[data-kind="c"]{background:var(--puck-c)}
+.puck strong{display:block;font-size:14px}
+.puck small{display:block;margin-top:3px;font-size:11px;opacity:.88;line-height:1.45}
+.puck.is-dragging{box-shadow:0 14px 30px rgb(20 40 55 / .28)}
+.puck.is-selected{outline:2px solid var(--ink);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:10px;padding:9px 6px;font-size:13px}
+.actions button:hover{background:var(--accent-soft)}
+.readout{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);
+  line-height:1.75;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:12px 2px 0}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;
+  color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:start}
+  .panel h2{grid-column:1/-1}
+}
+@media (max-width:480px){
+  :root{--puck-w:104px;--puck-h:70px;--arena-h:clamp(300px,52vh,420px)}
+  h1{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0ms!important;animation-duration:0ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>惯性抛掷 · 弹性边界与动量</h1>
+      <p class="sub">抓住任意一张卡片甩出去：松手后它带着释放速度继续滑行，撞墙反弹、被摩擦慢慢停下；拖出边界时会被弹性拉住，松手后弹簧回位。</p>
+    </div>
+    <p class="source">设计参考：<a href="https://motion.dev/docs/react-drag" target="_blank" rel="noreferrer">Motion 拖拽指南</a>（MIT）</p>
+  </header>
+
+  <div class="layout">
+    <section class="arena" id="arena" aria-label="抛掷竞技场">
+      <span class="bounds-note">边界内自由滑行 · 越界弹性拉伸</span>
+      <div class="puck" data-kind="a" tabindex="0" role="button"
+           aria-label="卡片甲，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
+        <strong>卡片甲</strong><small>拖我，甩出去</small>
+      </div>
+      <div class="puck" data-kind="b" tabindex="0" role="button"
+           aria-label="卡片乙，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
+        <strong>卡片乙</strong><small>撞墙会反弹</small>
+      </div>
+      <div class="puck" data-kind="c" tabindex="0" role="button"
+           aria-label="卡片丙，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
+        <strong>卡片丙</strong><small>越界被拉住</small>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="物理参数">
+      <h2>物理参数</h2>
+      <div class="group">
+        <label for="friction">摩擦（越大停得越快）<output id="friction-out">0.9</output></label>
+        <input id="friction" type="range" min="0" max="3" step="0.1" value="0.9">
+      </div>
+      <div class="group">
+        <label for="bounce">撞墙反弹<output id="bounce-out">0.72</output></label>
+        <input id="bounce" type="range" min="0" max="0.95" step="0.01" value="0.72">
+      </div>
+      <div class="group">
+        <label for="elastic">越界弹性拉伸<output id="elastic-out">0.35</output></label>
+        <input id="elastic" type="range" min="0" max="1" step="0.05" value="0.35">
+      </div>
+      <label class="check"><input id="momentum" type="checkbox" checked> 松手保留动量</label>
+      <label class="check"><input id="reduce" type="checkbox"> 减少动效（无惯性与反弹）</label>
+      <div class="actions">
+        <button type="button" id="throw-all">随机抛掷</button>
+        <button type="button" id="reset">全部回位</button>
+      </div>
+      <div class="readout" aria-hidden="true">
+        选中：<strong id="ro-name">卡片甲</strong><br>
+        状态：<strong id="ro-state">静止</strong><br>
+        速度：<strong id="ro-vel">0 px/s</strong>
+      </div>
+    </aside>
+  </div>
+
+  <p class="hint">键盘：Tab 聚焦卡片，方向键给它一个初速度（Shift 更大），Home 让它回位。系统开启「减少动态效果」时自动关闭惯性与反弹，拖拽本身仍可用。</p>
+
+  <footer>
+    署名与来源：本实验参考 <a href="https://motion.dev/docs/react-drag" target="_blank" rel="noreferrer">Motion（原 Framer Motion）官方拖拽指南</a>
+    中 dragMomentum（松手动量）、dragElastic（越界弹性）与 dragConstraints（边界约束）的交互方向，
+    由 <a href="https://github.com/motiondivision/motion" target="_blank" rel="noreferrer">motiondivision/motion</a> 项目（作者 Matt Perry / Motion Division，MIT 许可证）提出。
+    本页为独立重实现：物理积分、指针采样与渲染代码均为本仓库原创，未复制或移植 Motion 的源码，也未引入其依赖；全部状态只在本页内存中。
+  </footer>
+  <p class="sr-only" role="status" aria-live="polite" id="live"></p>
+</div>
+
+<script>
+"use strict";
+/* TUNING（物理）：friction 为指数摩擦系数（1/s）；bounce 为撞墙速度保留比；
+   elastic 为越界拖拽的跟随比例（0=硬墙，1=完全跟随）；
+   springK/springC 为越界松手后的回位弹簧刚度与阻尼；restSpeed 以下视为静止。 */
+const PARAMS = { friction: 0.9, bounce: 0.72, elastic: 0.35, springK: 180, springC: 22, restSpeed: 8 };
+const arena = document.getElementById("arena");
+const live = document.getElementById("live");
+const media = matchMedia("(prefers-reduced-motion: reduce)");
+const ui = {
+  friction: document.getElementById("friction"),
+  bounce: document.getElementById("bounce"),
+  elastic: document.getElementById("elastic"),
+  momentum: document.getElementById("momentum"),
+  reduce: document.getElementById("reduce"),
+  name: document.getElementById("ro-name"),
+  state: document.getElementById("ro-state"),
+  vel: document.getElementById("ro-vel")
+};
+const reduced = () => ui.reduce.checked || media.matches;
+
+const pucks = [...arena.querySelectorAll(".puck")].map((el, i) => ({
+  el, name: el.querySelector("strong").textContent,
+  x: 0, y: 0, vx: 0, vy: 0, home: { x: 0, y: 0 },
+  dragging: false, pointerId: null, grabDX: 0, grabDY: 0,
+  samples: [], wasMoving: false, index: i
+}));
+let selected = pucks[0];
+let rafId = 0, lastT = 0;
+
+function bounds() {
+  const a = arena.getBoundingClientRect();
+  const p = pucks[0].el.getBoundingClientRect();
+  return { maxX: Math.max(0, a.width - p.width), maxY: Math.max(0, a.height - p.height) };
+}
+function layoutHomes(keepPositions) {
+  const { maxX, maxY } = bounds();
+  pucks.forEach((p, i) => {
+    p.home = { x: Math.min(maxX, 24 + i * (maxX / 3)), y: Math.min(maxY, 56 + (i % 2) * 96) };
+    if (!keepPositions) { p.x = p.home.x; p.y = p.home.y; p.vx = 0; p.vy = 0; }
+    p.x = Math.min(Math.max(p.x, 0), maxX);
+    p.y = Math.min(Math.max(p.y, 0), maxY);
+    render(p);
+  });
+}
+function render(p) {
+  p.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px)";
+}
+function select(p) {
+  selected = p;
+  pucks.forEach(q => q.el.classList.toggle("is-selected", q === p));
+  ui.name.textContent = p.name;
+}
+function announce(text) { live.textContent = text; }
+
+/* 越界弹性：目标位置超出边界的部分只跟随 elastic 比例 */
+function elasticClamp(value, max) {
+  if (value < 0) return value * PARAMS.elastic;
+  if (value > max) return max + (value - max) * PARAMS.elastic;
+  return value;
+}
+
+function step(now) {
+  rafId = 0;
+  const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000 || 0.016));
+  lastT = now;
+  const { maxX, maxY } = bounds();
+  let anyMoving = false;
+
+  for (const p of pucks) {
+    if (p.dragging) { anyMoving = true; continue; }
+    const speed = Math.hypot(p.vx, p.vy);
+    const outside = p.x < 0 || p.x > maxX || p.y < 0 || p.y > maxY;
+    if (speed < PARAMS.restSpeed && !outside) {
+      if (p.wasMoving) { p.wasMoving = false; p.vx = 0; p.vy = 0; if (p === selected) announce(p.name + "已停下"); }
+      continue;
+    }
+    anyMoving = true; p.wasMoving = true;
+
+    if (outside) {
+      /* 弹簧回位：把越界的卡片拉回最近的边界内侧 */
+      const tx = Math.min(Math.max(p.x, 0), maxX);
+      const ty = Math.min(Math.max(p.y, 0), maxY);
+      p.vx += (-PARAMS.springK * (p.x - tx) - PARAMS.springC * p.vx) * dt;
+      p.vy += (-PARAMS.springK * (p.y - ty) - PARAMS.springC * p.vy) * dt;
+    } else {
+      const decay = Math.exp(-PARAMS.friction * dt);
+      p.vx *= decay; p.vy *= decay;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    /* 撞墙反弹：仅在由内向外穿越边界时反转对应速度分量 */
+    if (p.x < 0 && p.vx < 0 && !outside) { p.x = 0; p.vx = -p.vx * PARAMS.bounce; }
+    if (p.x > maxX && p.vx > 0 && !outside) { p.x = maxX; p.vx = -p.vx * PARAMS.bounce; }
+    if (p.y < 0 && p.vy < 0 && !outside) { p.y = 0; p.vy = -p.vy * PARAMS.bounce; }
+    if (p.y > maxY && p.vy > 0 && !outside) { p.y = maxY; p.vy = -p.vy * PARAMS.bounce; }
+    render(p);
+  }
+
+  const s = selected;
+  ui.state.textContent = s.dragging ? "拖拽中"
+    : Math.hypot(s.vx, s.vy) >= PARAMS.restSpeed ? "惯性滑行" : "静止";
+  ui.vel.textContent = Math.round(Math.hypot(s.vx, s.vy)) + " px/s";
+  if (anyMoving) rafId = requestAnimationFrame(step);
+}
+function wake() {
+  if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(step); }
+}
+
+for (const p of pucks) {
+  p.el.addEventListener("pointerdown", e => {
+    select(p);
+    p.dragging = true; p.pointerId = e.pointerId;
+    p.el.setPointerCapture(e.pointerId);
+    p.el.classList.add("is-dragging");
+    const rect = arena.getBoundingClientRect();
+    p.grabDX = e.clientX - rect.left - p.x;
+    p.grabDY = e.clientY - rect.top - p.y;
+    p.vx = 0; p.vy = 0; p.wasMoving = false;
+    p.samples = [{ t: performance.now(), x: p.x, y: p.y }];
+    wake();
+  });
+  p.el.addEventListener("pointermove", e => {
+    if (!p.dragging || e.pointerId !== p.pointerId) return;
+    const rect = arena.getBoundingClientRect();
+    const { maxX, maxY } = bounds();
+    p.x = elasticClamp(e.clientX - rect.left - p.grabDX, maxX);
+    p.y = elasticClamp(e.clientY - rect.top - p.grabDY, maxY);
+    const now = performance.now();
+    p.samples.push({ t: now, x: p.x, y: p.y });
+    p.samples = p.samples.filter(s => now - s.t <= 120);
+    render(p);
+  });
+  const release = e => {
+    if (!p.dragging || e.pointerId !== p.pointerId) return;
+    p.dragging = false; p.pointerId = null;
+    p.el.classList.remove("is-dragging");
+    if (ui.momentum.checked && !reduced() && p.samples.length > 1) {
+      const first = p.samples[0], last = p.samples[p.samples.length - 1];
+      const span = Math.max(16, last.t - first.t) / 1000;
+      p.vx = (last.x - first.x) / span;
+      p.vy = (last.y - first.y) / span;
+      const cap = 2400, sp = Math.hypot(p.vx, p.vy);
+      if (sp > cap) { p.vx *= cap / sp; p.vy *= cap / sp; }
+    } else if (reduced()) {
+      const { maxX, maxY } = bounds();
+      p.x = Math.min(Math.max(p.x, 0), maxX);
+      p.y = Math.min(Math.max(p.y, 0), maxY);
+      p.vx = 0; p.vy = 0; render(p);
+    }
+    wake();
+  };
+  p.el.addEventListener("pointerup", release);
+  p.el.addEventListener("pointercancel", release);
+  p.el.addEventListener("focus", () => select(p));
+  p.el.addEventListener("keydown", e => {
+    const stepV = e.shiftKey ? 900 : 420;
+    const dirs = { ArrowLeft: [-stepV, 0], ArrowRight: [stepV, 0], ArrowUp: [0, -stepV], ArrowDown: [0, stepV] };
+    if (dirs[e.key]) {
+      e.preventDefault();
+      if (reduced()) {
+        const { maxX, maxY } = bounds();
+        p.x = Math.min(Math.max(p.x + dirs[e.key][0] / 14, 0), maxX);
+        p.y = Math.min(Math.max(p.y + dirs[e.key][1] / 14, 0), maxY);
+        render(p);
+      } else {
+        p.vx = dirs[e.key][0]; p.vy = dirs[e.key][1]; wake();
+      }
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      p.x = p.home.x; p.y = p.home.y; p.vx = 0; p.vy = 0; render(p);
+      announce(p.name + "已回位");
+    }
+  });
+}
+
+function bindSlider(input, out, key) {
+  input.addEventListener("input", () => {
+    PARAMS[key] = Number(input.value);
+    document.getElementById(out).textContent = input.value;
+  });
+}
+bindSlider(ui.friction, "friction-out", "friction");
+bindSlider(ui.bounce, "bounce-out", "bounce");
+bindSlider(ui.elastic, "elastic-out", "elastic");
+
+document.getElementById("throw-all").addEventListener("click", () => {
+  if (reduced()) { announce("减少动效已开启，不抛掷"); return; }
+  for (const p of pucks) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 700 + Math.random() * 800;
+    p.vx = Math.cos(angle) * speed;
+    p.vy = Math.sin(angle) * speed;
+  }
+  announce("三张卡片已随机抛掷");
+  wake();
+});
+document.getElementById("reset").addEventListener("click", () => {
+  layoutHomes(false);
+  announce("全部卡片已回位");
+  wake();
+});
+ui.reduce.addEventListener("change", () => {
+  if (reduced()) pucks.forEach(p => { p.vx = 0; p.vy = 0; });
+  wake();
+});
+media.addEventListener("change", wake);
+new ResizeObserver(() => layoutHomes(true)).observe(arena);
+
+layoutHomes(false);
+select(pucks[0]);
+wake();
+</script>
+</body>
+</html>
