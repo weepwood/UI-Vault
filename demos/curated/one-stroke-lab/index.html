@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线一笔画 · 路径连线、关卡进度与步数统计</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 当前节点与已走边（朱红）、--ok 通关绿、--line 未走边与分隔线；提示边用 --hint 蓝虚线区分。
+   布局阈值：>=900px 双栏（左控制/统计，右画布），<900px 单栏；画布为正方形，节点按钮 40px 圆点按关卡坐标归一化定位。
+   可调交互：关卡图结构与边数、奇点提示口径、提示求解方式（Hierholzer 欧拉 trail）、死路判定与撤销规则、计时启动方式。
+   数据边界：关卡为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--hint:#1a56c4;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{position:relative;width:100%;max-width:520px;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 auto}
+.board svg{position:absolute;inset:0;width:100%;height:100%}
+.edge{stroke:var(--line);stroke-width:2.5}
+.edge.used{stroke:var(--accent);stroke-width:4}
+.edge.hint{stroke:var(--hint);stroke-width:4;stroke-dasharray:7 5}
+.node{position:absolute;width:40px;height:40px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:15px;font-weight:600;cursor:pointer;padding:0}
+.node.current{background:var(--accent);border-color:var(--accent);color:#fff}
+.node.odd{box-shadow:0 0 0 3px #f3c1bd}
+.node:disabled{opacity:.45;cursor:not-allowed}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线一笔画 · 路径连线、关卡进度与步数统计</h1>
+<p class="sub">虚构演示：点选任意节点起笔，沿边逐个走到相邻节点，每条边只能走一次，走完所有边即通关。粉色光圈标出奇点（度为奇数的节点）；两奇点图须从一个奇点起笔、另一个收笔，全偶点图可任意起笔回到起点。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>关卡</h2>
+<div class="row" role="group" aria-label="关卡选择" id="level-row"></div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本关</button>
+<button class="act" type="button" id="undo">撤销一步</button>
+<button class="act" type="button" id="hint">提示下一边</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：Tab 移到节点按钮后回车走子；焦点在画布区域时，方向键按该方向沿边走到相邻节点，U 撤销，H 提示。走错死路时当前节点无未走边相连，可撤销或重开。提示按剩余图的欧拉路径求解：若剩余图已无法一笔走完，提示会建议撤销。</p>
+</section>
+<section class="card" aria-label="一笔画画布">
+<h2 id="board-title">画布</h2>
+<div class="board" id="board" role="grid" aria-label="一笔画画布，点选节点逐边连线" tabindex="0"></div>
+<div class="feedback" id="feedback">选择关卡后，点任意节点起笔。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。关卡图为本地预置的虚构演示，成绩只在页面内存。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const LEVELS=[
+{id:1,name:'小屋',level:'入门',nodes:{a:[1,3],b:[3,3],c:[3,1],d:[1,1],e:[2,0]},edges:[['a','b'],['b','c'],['c','d'],['d','a'],['d','e'],['e','c']]},
+{id:2,name:'蝴蝶',level:'入门',nodes:{s:[2,2],l1:[0,1],l2:[0,3],r1:[4,1],r2:[4,3]},edges:[['s','l1'],['l1','l2'],['l2','s'],['s','r1'],['r1','r2'],['r2','s']]},
+{id:3,name:'信封',level:'进阶',nodes:{a:[0,3],b:[3,3],c:[3,0],d:[0,0],e:[1.5,-1]},edges:[['a','b'],['b','c'],['c','d'],['d','a'],['a','c'],['b','d'],['d','e'],['e','c']]},
+{id:4,name:'钻石',level:'进阶',nodes:{t:[2,0],r:[4,2],b:[2,4],l:[0,2],c:[2,2]},edges:[['t','r'],['r','b'],['b','l'],['l','t'],['t','c'],['b','c'],['l','c'],['r','c'],['l','r']]},
+{id:5,name:'五角星',level:'挑战',nodes:{p0:[2,0],p1:[3.9,1.38],p2:[3.18,3.62],p3:[0.82,3.62],p4:[0.1,1.38]},edges:[['p0','p1'],['p1','p2'],['p2','p3'],['p3','p4'],['p4','p0'],['p0','p2'],['p2','p4'],['p4','p1'],['p1','p3'],['p3','p0']]}
+];
+const hooks={render:function(){},announce:function(){}};
+const state={level:1,status:'ready',current:null,path:[],used:[],elapsed:0,paused:false,hintEdge:null,feedback:'选择关卡后，点任意节点起笔。',feedbackKind:''};
+function levelGraph(){return LEVELS.find(function(l){return l.id===state.level;})||LEVELS[0];}
+function edgeKey(a,b){return a<b?a+'|'+b:b+'|'+a;}
+function degreeOf(id){return levelGraph().edges.filter(function(e){return e[0]===id||e[1]===id;}).length;}
+function oddNodes(){return Object.keys(levelGraph().nodes).filter(function(id){return degreeOf(id)%2===1;});}
+function edgesUsed(){return state.used.length;}
+function unusedEdges(){const g=levelGraph();return g.edges.filter(function(e){return state.used.indexOf(edgeKey(e[0],e[1]))<0;});}
+function neighborsOf(id){const out=[];levelGraph().edges.forEach(function(e){if(e[0]===id)out.push(e[1]);else if(e[1]===id)out.push(e[0]);});return out;}
+function progressRate(){const total=levelGraph().edges.length;return total?Math.round(state.used.length/total*100):0;}
+function isCleared(){return state.used.length===levelGraph().edges.length&&levelGraph().edges.length>0;}
+function isStuck(){if(!state.current||state.status!=='drawing')return false;if(unusedEdges().length===0)return false;return neighborsOf(state.current).every(function(n){return state.used.indexOf(edgeKey(state.current,n))>=0;});}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function nodePos(id){const g=levelGraph();const pts=Object.values(g.nodes);const xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});const minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys);const p=g.nodes[id];const x=maxX===minX?50:10+(p[0]-minX)/(maxX-minX)*80;const y=maxY===minY?50:10+(p[1]-minY)/(maxY-minY)*80;return{x:x,y:y};}
+function eulerTrail(start){const rest=unusedEdges().map(function(e){return[e[0],e[1]];});const adj={};rest.forEach(function(e,i){(adj[e[0]]=adj[e[0]]||[]).push(i);(adj[e[1]]=adj[e[1]]||[]).push(i);});const usedLocal={};const stack=[start];const circuit=[];while(stack.length){const v=stack[stack.length-1];const list=adj[v]||[];let advanced=false;while(list.length){const ei=list.pop();if(usedLocal[ei])continue;usedLocal[ei]=true;const e=rest[ei];stack.push(e[0]===v?e[1]:e[0]);advanced=true;break;}if(!advanced){circuit.push(stack.pop());}}circuit.reverse();if(circuit.length-1!==rest.length)return null;for(let i=0;i<circuit.length-1;i++){if(edgeKey(circuit[i],circuit[i+1])!==edgeKey(circuit[i],circuit[i+1]))return null;}return circuit;}
+function canMoveTo(id){const g=levelGraph();if(!g.nodes[id])return{ok:false,reason:'missing'};if(state.status==='cleared')return{ok:false,reason:'cleared'};if(state.paused)return{ok:false,reason:'paused'};if(!state.current)return{ok:true,reason:'start'};if(id===state.current)return{ok:false,reason:'same'};const key=edgeKey(state.current,id);const exists=g.edges.some(function(e){return edgeKey(e[0],e[1])===key;});if(!exists)return{ok:false,reason:'no-edge'};if(state.used.indexOf(key)>=0)return{ok:false,reason:'used'};return{ok:true,reason:'move'};}
+const REASONS={'same':'已在该节点，请选择相邻节点。','no-edge':'与当前节点之间没有边，不能跳点。','used':'这条边已经走过，不能重复。','paused':'已暂停，先恢复再继续。','cleared':'本关已通关，可重开或换关。','missing':'节点不存在。'};
+function moveToNode(id){const chk=canMoveTo(id);if(!chk.ok){setFeedback(REASONS[chk.reason]||'无法移动。','bad',true);hooks.render();return false;}
+state.hintEdge=null;
+if(!state.current){state.current=id;state.path=[id];state.status='drawing';setFeedback('已在节点 '+id.toUpperCase()+' 起笔，沿边点选下一个节点。','',true);hooks.render();return true;}
+state.used.push(edgeKey(state.current,id));state.path.push(id);state.current=id;
+if(isCleared()){state.status='cleared';setFeedback('通关！共 '+state.used.length+' 条边，用时 '+formatTime(state.elapsed)+'。','ok',true);}
+else if(isStuck()){setFeedback('走到节点 '+id.toUpperCase()+' 后无未走边可走，已成死路，可撤销一步或重开。','bad',true);}
+else setFeedback('已走到节点 '+id.toUpperCase()+'，已走 '+state.used.length+'/'+levelGraph().edges.length+' 条边。','',false);
+hooks.render();return true;}
+function undoMove(){if(state.status==='cleared'){setFeedback('已通关，重开本关再练习。','bad',true);return false;}
+if(!state.path.length)return false;
+state.hintEdge=null;
+if(state.path.length===1){state.path=[];state.current=null;state.status='ready';setFeedback('已撤销起笔，可重新选择起点。','',true);hooks.render();return true;}
+const prev=state.path[state.path.length-2];const cur=state.path[state.path.length-1];const key=edgeKey(prev,cur);state.used=state.used.filter(function(k){return k!==key;});state.path.pop();state.current=prev;state.status='drawing';setFeedback('已撤销一步，回到节点 '+prev.toUpperCase()+'。','',true);hooks.render();return true;}
+function hintMove(){if(state.status==='cleared'){setFeedback('本关已通关。','ok',true);return null;}
+if(!state.current){const odds=oddNodes();const start=odds.length?odds[0]:Object.keys(levelGraph().nodes)[0];state.hintEdge=null;setFeedback('提示：从奇点 '+start.toUpperCase()+' 起笔'+(odds.length?'（奇点共 '+odds.length+' 个）':'（全偶点，任意节点起笔）')+'。','',true);hooks.render();return start;}
+const trail=eulerTrail(state.current);if(!trail||trail.length<2){state.hintEdge=null;setFeedback('提示：剩余边已无法一笔走完，建议撤销一步或重开本关。','bad',true);hooks.render();return null;}
+state.hintEdge=[state.current,trail[1]];setFeedback('提示：下一步走 '+state.current.toUpperCase()+' → '+trail[1].toUpperCase()+'。','',true);hooks.render();return trail[1];}
+function restartGame(){state.current=null;state.path=[];state.used=[];state.elapsed=0;state.paused=false;state.status='ready';state.hintEdge=null;setFeedback('已重开「'+levelGraph().name+'」，点任意节点起笔。','',true);hooks.render();}
+function selectLevel(id){if(!LEVELS.some(function(l){return l.id===id;}))return false;state.level=id;restartGame();return true;}
+function togglePause(){if(state.status!=='drawing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续连线。','',true);hooks.render();return state.paused;}
+function tickTimer(){if(state.status==='drawing'&&!state.paused)state.elapsed++;return state.elapsed;}
+function advanceTimer(sec){const n=Math.max(0,Math.floor(Number(sec)||0));for(let i=0;i<n;i++)tickTimer();hooks.render();return state.elapsed;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// === LOGIC END ===
+const board=document.getElementById('board'),statsEl=document.getElementById('stats'),feedbackEl=document.getElementById('feedback'),liveEl=document.getElementById('live'),levelInfo=document.getElementById('level-info'),barEl=document.getElementById('progress-bar'),levelRow=document.getElementById('level-row'),pauseBtn=document.getElementById('pause-toggle');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastAnnounce=0;
+hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='drawing')return;lastAnnounce=now;liveEl.textContent=msg;};
+hooks.render=renderAll;
+function renderBoard(){const g=levelGraph();let lines='';g.edges.forEach(function(e){const p1=nodePos(e[0]),p2=nodePos(e[1]);const key=edgeKey(e[0],e[1]);let cls='edge';if(state.used.indexOf(key)>=0)cls+=' used';if(state.hintEdge&&edgeKey(state.hintEdge[0],state.hintEdge[1])===key)cls+=' hint';lines+='<line class="'+cls+'" x1="'+p1.x+'" y1="'+p1.y+'" x2="'+p2.x+'" y2="'+p2.y+'"/>';});
+let html='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>';
+const odds=oddNodes();
+Object.keys(g.nodes).forEach(function(id){const p=nodePos(id);let cls='node';if(state.current===id)cls+=' current';if(odds.indexOf(id)>=0)cls+=' odd';html+='<button type="button" class="'+cls+'" data-node="'+escapeHtml(id)+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="节点 '+escapeHtml(id.toUpperCase())+(odds.indexOf(id)>=0?'，奇点':'')+(state.current===id?'，当前节点':'')+'">'+escapeHtml(id.toUpperCase())+'</button>';});
+board.innerHTML=html;
+board.setAttribute('aria-label','一笔画画布，关卡 '+g.name+'，已走 '+state.used.length+'/'+g.edges.length+' 条边'+(state.current?'，当前节点 '+state.current.toUpperCase():''));}
+function renderStats(){const g=levelGraph();const odds=oddNodes();statsEl.innerHTML='<div><b>'+state.used.length+'/'+g.edges.length+'</b><span>已走边</span></div><div><b>'+progressRate()+'%</b><span>进度</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';levelInfo.textContent='关卡「'+g.name+'」（'+g.level+'）：'+g.edges.length+' 条边，奇点 '+odds.length+' 个'+(odds.length===2?'，须从一个奇点起笔、另一个收笔':odds.length===0?'，全偶点可任意起笔并回到起点':'')+'。';}
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
+Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('aria-pressed',Number(btn.dataset.level)===state.level?'true':'false');});}
+LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
+board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-node]');if(btn)moveToNode(btn.dataset.node);});
+board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
+function onBoardKeydown(ev){if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
+if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(ev.key)<0)return;ev.preventDefault();if(!state.current)return;const g=levelGraph();const cur=g.nodes[state.current];const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];let best=null,bestScore=0.55;neighborsOf(state.current).forEach(function(n){const p=g.nodes[n];const dx=p[0]-cur[0],dy=p[1]-cur[1];const len=Math.hypot(dx,dy);if(!len)return;const dot=(dx*dir[0]+dy*dir[1])/len;const usedPenalty=state.used.indexOf(edgeKey(state.current,n))>=0?0.3:0;const score=dot-usedPenalty;if(score>bestScore){bestScore=score;best=n;}});if(best)moveToNode(best);else setFeedback('该方向没有可走的相邻节点。','bad',true);}
+document.getElementById('restart').addEventListener('click',restartGame);
+document.getElementById('undo').addEventListener('click',undoMove);
+document.getElementById('hint').addEventListener('click',hintMove);
+pauseBtn.addEventListener('click',togglePause);
+if(!reduced){setInterval(function(){const before=state.elapsed;tickTimer();if(state.elapsed!==before)renderStats();},1000);}
+renderAll();
+</script>
+</main>
+</body>
+</html>

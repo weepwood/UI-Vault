@@ -892,6 +892,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 92 轮（2026-12-07，主题：打砖块实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 99. [在线一笔画 · 路径连线、关卡进度与步数统计](../demos/curated/one-stroke-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向（Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/one-stroke-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；关卡图为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。走子、提示与死路状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：五关预置图（小屋 6 边/2 奇点、蝴蝶 6 边/0 奇点、信封 8 边/2 奇点、钻石 9 边/2 奇点、五角星 10 边/0 奇点），奇点粉圈标注；`moveToNode`/`canMoveTo` 单入口逐边走子，同一节点、无边跳点、边已走、已暂停、已通关五种情形拦截并播报原因；`isStuck` 死路判定、`isCleared` 通关判定同源派生；`hintMove` 未起笔推荐奇点起点，已起笔用 `eulerTrail`（Hierholzer）对剩余边求欧拉 trail 给出下一边并高亮，剩余图断开时建议撤销；`undoMove` 回退整步，`restartGame`/`selectLevel` 重开换关，`tickTimer`/`advanceTimer`/`togglePause` 计时与暂停；节点原生按钮可达，画布方向键按方向向量选相邻节点走子、U 撤销、H 提示，aria-live 节流播报、响应式、prefers-reduced-motion。与自由手绘、连线编辑器、滑块还原的区别是路径覆盖（欧拉 trail）约束状态机。
+- 优先精调：关卡图结构与边数递进、奇点标注与起笔提示口径、提示求解方式（欧拉 trail）、死路判定与撤销规则、方向键选边方向判定。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 93 轮（2026-12-07，主题：一笔画连线实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
