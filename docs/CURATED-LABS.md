@@ -567,6 +567,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 56 轮（2026-12-07，主题：宠物服务实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 63. [健身直播课 · 课表预约、弹幕互动与跟练进度](../demos/curated/fitness-live-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/fitness-live-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；教练、课程、弹幕与观看人数均为虚构演示数据，他人弹幕由本地脚本模拟并明确标注，不真直播、不采集音视频、不联网、不保存。课表三态、弹幕与跟练状态机为自写，流媒体与审核取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构五节课，`classStatus` 由模拟时钟派生未开播/直播中/回放三态，未开播可 `toggleReserve` 预约提醒，`advanceClock` 推进到开播时播报、直播结束转回放；`tickDanmaku` 按密度档位（稀疏/适中/密集）脚本模拟弹幕滚动，`sendDanmaku` 发送自己的弹幕并经 `containsBlocked` 屏蔽词拦截计数，回放不可发送，弹幕可关闭、自动模拟可开关；跟练动作逐个 `completeMove` 推进，`followProgress` 同源派生进度条，全部完成 `checkIn` 生成打卡卡片；aria-live 节流播报关键事件，响应式、prefers-reduced-motion 时弹幕静止列表呈现。与会议控制、播放队列、私教约课的区别是直播弹幕与跟练状态机。
+- 优先精调：课表构成与开播偏移、弹幕密度档位与轨道速度、屏蔽词表与拦截文案、跟练动作构成与打卡条件、静止列表条数。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 57 轮（2026-12-07，主题：直播互动实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
