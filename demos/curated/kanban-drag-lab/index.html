@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>看板拖拽实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --danger（超限拒绝）与圆角 --radius、列宽 --col-w 可调。
+   布局阈值：900px 以下控制栏移到舞台下方；看板本身横向滚动，列宽不压缩，窄屏靠横滚 + 边缘自动滚动。
+   交互参数：JS 顶部 PARAMS（wipLimit 进行中列容量、ghostOpacity 拖拽影子透明度、
+   indicatorStyle 落点指示样式 block/line、autoScrollSpeed 边缘自动滚动速度、dragThreshold 拖拽启动阈值）；
+   指针拖拽在 startPointerDrag / computeDropTarget / autoScrollStep，键盘搬运在 pickUpCard /
+   moveCarryTarget / dropCarriedCard，落位提交统一走 moveCard，WIP 校验在 isColumnFull。
+   键盘是拖拽的等价替代：空格拿起、方向键选落点、回车放下、Esc 取消，每步 aria-live 播报。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
+--radius:16px;--col-w:252px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.board{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-gutter:stable}
+.column{flex:0 0 var(--col-w);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;max-height:520px}
+.column.is-target{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.column.is-full-target{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+.col-head{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+.col-head h3{font-size:13px;margin:0;flex:1}
+.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 8px}
+.count.is-over{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.wip{font-size:11px;color:var(--muted)}
+.card-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px;min-height:64px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px 11px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:border-color .15s ease,box-shadow .15s ease}
+.card:hover{border-color:var(--accent)}
+.card:active{cursor:grabbing}
+.card.is-source{opacity:.35;border-style:dashed}
+.card.is-carried{border-color:var(--accent);box-shadow:0 6px 18px rgba(15,98,254,.22);transform:rotate(-1deg)}
+.card .title{font-weight:600;line-height:1.45}
+.card .meta{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:11px;color:var(--muted)}
+.tag{border-radius:999px;padding:1px 7px;background:var(--accent-soft);color:var(--accent)}
+.tag.warn{background:#fdf0dc;color:#b26a00}.tag.done{background:#e5f3e8;color:var(--ok)}
+.pts{margin-left:auto;font-variant-numeric:tabular-nums}
+.indicator{flex:none;border-radius:11px;border:2px dashed var(--accent);background:var(--accent-soft);min-height:44px;display:grid;place-items:center;color:var(--accent);font-size:12px}
+.indicator.line{min-height:0;height:4px;border:0;border-radius:2px;background:var(--accent);padding:0}
+.indicator.is-invalid{border-color:var(--danger);background:var(--danger-soft);color:var(--danger)}
+.indicator.line.is-invalid{background:var(--danger)}
+.ghost{position:fixed;z-index:50;pointer-events:none;margin:0;box-shadow:0 14px 34px rgba(30,43,52,.28);transform:rotate(2deg)}
+.empty{color:var(--muted);font-size:12px;text-align:center;padding:14px 0;border:1px dashed var(--line);border-radius:11px}
+.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.ctl input[type="range"]{width:100%;accent-color:var(--accent)}
+.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
+.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.card.is-carried,.ghost{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>看板拖拽 · 跨列移动、落点指示与键盘搬运</h1>
+    <p class="sub">三列虚构看板：拖卡片跨列或列内重排，落点有占位指示，拖到边缘自动滚动，Esc 取消；「进行中」列有 WIP 容量上限，超限拒绝落点。键盘等价操作：聚焦卡片空格拿起、方向键选落点、回车放下。数据全部虚构。</p>
+  </div>
+  <span class="source">手工精选 · draft</span>
+</header>
+<div class="layout">
+<section class="stage" aria-label="看板拖拽实验舞台">
+  <h2>任务看板（指针拖拽与键盘搬运等价）</h2>
+  <p class="note">指针：按住卡片拖动，影子跟随、原位变虚，蓝色占位是落点，红色表示该列已达 WIP 上限；拖到看板左右边缘或列上下边缘自动滚动；Esc 取消回原位。键盘：Tab 聚焦卡片，空格拿起，←→ 换列、↑↓ 选位置，回车放下，Esc 取消。</p>
+  <div class="board" id="board" aria-label="虚构任务看板"></div>
+  <p class="status" id="statusLine">尚未移动卡片。</p>
+</section>
+<aside class="controls" aria-label="实验参数">
+  <h2>可调参数</h2>
+  <p class="note">改参数立即生效；WIP 上限只作用于「进行中」列，已在列内的卡片列内重排不受限。</p>
+  <div class="ctl"><label for="wipRange">进行中 WIP 上限 <span id="wipVal"></span></label>
+    <input id="wipRange" type="range" min="2" max="6" step="1"></div>
+  <div class="ctl"><label for="ghostRange">拖拽影子透明度 <span id="ghostVal"></span></label>
+    <input id="ghostRange" type="range" min="40" max="100" step="5"></div>
+  <div class="ctl"><label for="indicatorSelect">落点指示样式</label>
+    <select id="indicatorSelect"><option value="block">占位块（撑开列表）</option><option value="line">指示线（不撑开）</option></select></div>
+  <div class="ctl"><label for="scrollRange">边缘自动滚动速度 <span id="scrollVal"></span></label>
+    <input id="scrollRange" type="range" min="2" max="20" step="1"></div>
+  <div class="ctl"><button type="button" class="btn" id="resetBtn">重置看板</button></div>
+  <div class="readout" id="readout"></div>
+</aside>
+</div>
+<footer>
+  交互方向参考 Atlassian 的 <a href="https://atlassian.design/components/pragmatic-drag-and-drop">Pragmatic drag and drop 官方文档</a>（落点指示、自动滚动、为辅助技术提供等价操作）；上游 <a href="https://github.com/atlassian/pragmatic-drag-and-drop">atlassian/pragmatic-drag-and-drop</a> 为 Apache-2.0 许可证。本实验为独立重实现，未复制或移植其源码、未引入依赖，指针拖拽与键盘搬运代码均为原创；卡片数据为虚构演示数据。
+</footer>
+<p class="sr-only" role="status" aria-live="polite" id="live"></p>
+</div>
+<script>
+'use strict';
+const PARAMS={wipLimit:4,ghostOpacity:0.85,indicatorStyle:'block',autoScrollSpeed:10,dragThreshold:6};
+const INITIAL=[
+ {id:'todo',title:'待办',cards:[
+  {id:'c1',title:'整理资产目录的空状态文案',tag:'文案',tagClass:'',pts:2},
+  {id:'c2',title:'给预览区补键盘快捷键说明',tag:'无障碍',tagClass:'warn',pts:3},
+  {id:'c3',title:'核对深色主题下边框对比度',tag:'视觉',tagClass:'',pts:2},
+  {id:'c4',title:'导出收藏清单为 Markdown',tag:'功能',tagClass:'',pts:5},
+  {id:'c5',title:'清理过期演示的截图基线',tag:'维护',tagClass:'',pts:1}]},
+ {id:'doing',title:'进行中',cards:[
+  {id:'c6',title:'重构目录行虚拟窗口',tag:'性能',tagClass:'warn',pts:8},
+  {id:'c7',title:'命令面板拼音首字母匹配',tag:'搜索',tagClass:'',pts:5},
+  {id:'c8',title:'详情页参数编辑撤销栈',tag:'交互',tagClass:'',pts:5}]},
+ {id:'done',title:'已完成',cards:[
+  {id:'c9',title:'三栏布局折叠动画',tag:'布局',tagClass:'done',pts:3},
+  {id:'c10',title:'收藏存储键迁移',tag:'数据',tagClass:'done',pts:2},
+  {id:'c11',title:'图标子集裁剪脚本',tag:'工具',tagClass:'done',pts:3}]}
+];
+let columns=structuredClone(INITIAL);
+let lastMove='尚未移动卡片。';
+const board=document.getElementById('board');
+const live=document.getElementById('live');
+const statusLine=document.getElementById('statusLine');
+const readout=document.getElementById('readout');
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function findCard(cardId){
+  for(const col of columns){const index=col.cards.findIndex(c=>c.id===cardId);if(index>=0)return{col,index,card:col.cards[index]};}
+  return null;
+}
+function isColumnFull(col,cardId){
+  if(col.id!=='doing')return false;
+  const already=col.cards.some(c=>c.id===cardId);
+  return !already&&col.cards.length>=PARAMS.wipLimit;
+}
+function moveCard(cardId,toColId,toIndex){
+  const from=findCard(cardId);if(!from)return false;
+  const to=columns.find(c=>c.id===toColId);
+  if(isColumnFull(to,cardId))return false;
+  from.col.cards.splice(from.index,1);
+  let index=Math.max(0,Math.min(toIndex,to.cards.length));
+  to.cards.splice(index,0,from.card);
+  lastMove='已将「'+from.card.title+'」移动到「'+to.title+'」列第 '+(index+1)+' 位。';
+  statusLine.innerHTML='';const s=document.createElement('strong');s.textContent=lastMove;statusLine.append(s);
+  announce(lastMove);
+  return true;
+}
+function cardEl(card,col){
+  const el=document.createElement('article');
+  el.className='card';el.tabIndex=0;el.dataset.cardId=card.id;el.dataset.colId=col.id;
+  el.setAttribute('aria-label',card.title+'，位于'+col.title+'列。按空格拿起，方向键选落点，回车放下。');
+  const t=document.createElement('div');t.className='title';t.textContent=card.title;
+  const m=document.createElement('div');m.className='meta';
+  const tag=document.createElement('span');tag.className='tag '+card.tagClass;tag.textContent=card.tag;
+  const pts=document.createElement('span');pts.className='pts';pts.textContent=card.pts+' 点';
+  m.append(tag,pts);el.append(t,m);
+  return el;
+}
+function render(focusCardId){
+  board.innerHTML='';
+  for(const col of columns){
+    const section=document.createElement('section');
+    section.className='column';section.dataset.colId=col.id;
+    section.setAttribute('aria-label',col.title+'列，共 '+col.cards.length+' 张卡片');
+    const head=document.createElement('div');head.className='col-head';
+    const h=document.createElement('h3');h.textContent=col.title;
+    const count=document.createElement('span');count.className='count';
+    if(col.id==='doing'){
+      count.textContent=col.cards.length+' / '+PARAMS.wipLimit;
+      if(col.cards.length>=PARAMS.wipLimit)count.classList.add('is-over');
+    }else count.textContent=String(col.cards.length);
+    head.append(h,count);
+    if(col.id==='doing'){const w=document.createElement('span');w.className='wip';w.textContent='WIP 上限';head.append(w);}
+    const list=document.createElement('div');list.className='card-list';list.dataset.colId=col.id;
+    if(col.cards.length===0){const e=document.createElement('div');e.className='empty';e.textContent='空列，拖卡片到这里';list.append(e);}
+    for(const card of col.cards)list.append(cardEl(card,col));
+    section.append(head,list);board.append(section);
+  }
+  readout.innerHTML='';
+  const lines=columns.map(c=>c.title+' <strong>'+c.cards.length+'</strong> 张').join(' · ');
+  const p=document.createElement('div');p.innerHTML=lines;readout.append(p);
+  const p2=document.createElement('div');p2.textContent='最近移动：'+lastMove;readout.append(p2);
+  if(focusCardId){
+    const el=board.querySelector('[data-card-id="'+focusCardId+'"]');
+    if(el)el.focus();
+  }
+}
+
+/* ---------- 落点指示 ---------- */
+let indicator=null;
+function showIndicator(colId,index,valid){
+  hideIndicator();
+  const list=board.querySelector('.card-list[data-col-id="'+colId+'"]');
+  if(!list)return;
+  const empty=list.querySelector('.empty');if(empty)empty.remove();
+  indicator=document.createElement('div');
+  indicator.className='indicator'+(PARAMS.indicatorStyle==='line'?' line':'')+(valid?'':' is-invalid');
+  indicator.setAttribute('aria-hidden','true');
+  if(PARAMS.indicatorStyle==='block')indicator.textContent=valid?'松手放到这里':'该列已达 WIP 上限';
+  const cards=[...list.querySelectorAll('.card:not(.is-source):not(.is-carried)')];
+  if(index>=cards.length)list.append(indicator);else list.insertBefore(indicator,cards[index]);
+  for(const s of board.querySelectorAll('.column'))s.classList.remove('is-target','is-full-target');
+  const section=board.querySelector('.column[data-col-id="'+colId+'"]');
+  if(section)section.classList.add(valid?'is-target':'is-full-target');
+}
+function hideIndicator(){
+  if(indicator){indicator.remove();indicator=null;}
+  for(const s of board.querySelectorAll('.column'))s.classList.remove('is-target','is-full-target');
+}
+
+/* ---------- 指针拖拽 ---------- */
+let drag=null;
+function computeDropTarget(x,y,cardId){
+  let targetCol=null;
+  for(const section of board.querySelectorAll('.column')){
+    const r=section.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right){targetCol=section.dataset.colId;break;}
+  }
+  if(!targetCol)return null;
+  const list=board.querySelector('.card-list[data-col-id="'+targetCol+'"]');
+  const cards=[...list.querySelectorAll('.card:not(.is-source)')];
+  let index=cards.length;
+  for(let i=0;i<cards.length;i++){
+    const r=cards[i].getBoundingClientRect();
+    if(y<r.top+r.height/2){index=i;break;}
+  }
+  const col=columns.find(c=>c.id===targetCol);
+  return{colId:targetCol,index,valid:!isColumnFull(col,cardId)};
+}
+function autoScrollStep(){
+  if(!drag)return;
+  const edge=44,speed=PARAMS.autoScrollSpeed;
+  const br=board.getBoundingClientRect();
+  if(drag.x<br.left+edge)board.scrollLeft-=speed;
+  else if(drag.x>br.right-edge)board.scrollLeft+=speed;
+  const list=board.querySelector('.card-list[data-col-id="'+(drag.target?drag.target.colId:'')+'"]');
+  if(list){
+    const lr=list.getBoundingClientRect();
+    if(drag.y<lr.top+edge)list.scrollTop-=speed;
+    else if(drag.y>lr.bottom-edge)list.scrollTop+=speed;
+  }
+  drag.raf=requestAnimationFrame(autoScrollStep);
+}
+function startPointerDrag(e,cardId,sourceEl){
+  const rect=sourceEl.getBoundingClientRect();
+  const ghost=sourceEl.cloneNode(true);
+  ghost.classList.add('ghost');ghost.classList.remove('is-source');
+  ghost.style.width=rect.width+'px';
+  ghost.style.left=rect.left+'px';ghost.style.top=rect.top+'px';
+  ghost.style.opacity=String(PARAMS.ghostOpacity);
+  document.body.append(ghost);
+  sourceEl.classList.add('is-source');
+  drag={cardId,ghost,sourceEl,pointerId:e.pointerId,
+    offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top,
+    x:e.clientX,y:e.clientY,target:null,raf:0};
+  drag.target=computeDropTarget(e.clientX,e.clientY,cardId);
+  if(drag.target)showIndicator(drag.target.colId,drag.target.index,drag.target.valid);
+  drag.raf=requestAnimationFrame(autoScrollStep);
+  const found=findCard(cardId);
+  announce('已拿起「'+found.card.title+'」，拖到目标列松手放下，按 Esc 取消。');
+}
+function endPointerDrag(commit){
+  if(!drag)return;
+  cancelAnimationFrame(drag.raf);
+  const{cardId,target,sourceEl,ghost}=drag;
+  ghost.remove();hideIndicator();drag=null;
+  if(commit&&target&&target.valid){
+    moveCard(cardId,target.colId,target.index);
+    render(cardId);
+  }else{
+    if(commit&&target&&!target.valid){
+      const col=columns.find(c=>c.id===target.colId);
+      const msg='「'+col.title+'」列已达 WIP 上限 '+PARAMS.wipLimit+'，卡片已回到原位。';
+      statusLine.textContent=msg;announce(msg);
+    }else if(!commit){
+      announce('已取消拖拽，卡片回到原位。');
+    }
+    render(cardId);
+  }
+  if(sourceEl)sourceEl.classList.remove('is-source');
+}
+let pending=null;
+board.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.card');if(!el||carry)return;
+  pending={cardId:el.dataset.cardId,el,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
+});
+window.addEventListener('pointermove',e=>{
+  if(pending&&!drag){
+    if(Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>=PARAMS.dragThreshold){
+      startPointerDrag(e,pending.cardId,pending.el);pending=null;
+    }
+    return;
+  }
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  drag.x=e.clientX;drag.y=e.clientY;
+  drag.ghost.style.left=(e.clientX-drag.offsetX)+'px';
+  drag.ghost.style.top=(e.clientY-drag.offsetY)+'px';
+  const target=computeDropTarget(e.clientX,e.clientY,drag.cardId);
+  if(target&&(!drag.target||target.colId!==drag.target.colId||target.index!==drag.target.index||target.valid!==drag.target.valid)){
+    drag.target=target;showIndicator(target.colId,target.index,target.valid);
+  }
+});
+window.addEventListener('pointerup',e=>{
+  pending=null;
+  if(drag&&e.pointerId===drag.pointerId)endPointerDrag(true);
+});
+window.addEventListener('pointercancel',()=>{pending=null;if(drag)endPointerDrag(false);});
+
+/* ---------- 键盘搬运 ---------- */
+let carry=null;
+function pickUpCard(cardId){
+  const found=findCard(cardId);if(!found)return;
+  carry={cardId,fromCol:found.col.id,fromIndex:found.index,
+    targetCol:found.col.id,targetIndex:found.index};
+  const el=board.querySelector('[data-card-id="'+cardId+'"]');
+  if(el)el.classList.add('is-carried');
+  showIndicator(carry.targetCol,carry.targetIndex,true);
+  announce('已拿起「'+found.card.title+'」，当前在「'+found.col.title+'」列第 '+(found.index+1)+' 位。方向键选落点，回车放下，Esc 取消。');
+}
+function moveCarryTarget(dx,dy){
+  if(!carry)return;
+  const colIdx=columns.findIndex(c=>c.id===carry.targetCol);
+  let nextColIdx=Math.max(0,Math.min(columns.length-1,colIdx+dx));
+  carry.targetCol=columns[nextColIdx].id;
+  const col=columns[nextColIdx];
+  const maxIndex=col.cards.filter(c=>c.id!==carry.cardId).length;
+  carry.targetIndex=Math.max(0,Math.min(maxIndex,carry.targetIndex+dy));
+  const valid=!isColumnFull(col,carry.cardId);
+  showIndicator(carry.targetCol,carry.targetIndex,valid);
+  const found=findCard(carry.cardId);
+  announce('「'+found.card.title+'」落点：「'+col.title+'」列第 '+(carry.targetIndex+1)+' 位'+(valid?'':'，该列已达 WIP 上限，不能放下')+'。');
+}
+function dropCarriedCard(){
+  if(!carry)return;
+  const col=columns.find(c=>c.id===carry.targetCol);
+  if(isColumnFull(col,carry.cardId)){
+    announce('「'+col.title+'」列已达 WIP 上限 '+PARAMS.wipLimit+'，不能放下。换一列或按 Esc 取消。');
+    return;
+  }
+  const{cardId,targetCol,targetIndex}=carry;
+  carry=null;hideIndicator();
+  moveCard(cardId,targetCol,targetIndex);
+  render(cardId);
+}
+function cancelCarry(){
+  if(!carry)return;
+  const{cardId}=carry;carry=null;hideIndicator();
+  announce('已取消搬运，卡片留在原位。');
+  render(cardId);
+}
+board.addEventListener('keydown',e=>{
+  if(drag&&e.key==='Escape'){e.preventDefault();endPointerDrag(false);return;}
+  const el=e.target.closest('.card');if(!el)return;
+  const cardId=el.dataset.cardId;
+  if(!carry){
+    if(e.key===' '||e.key==='Enter'){e.preventDefault();pickUpCard(cardId);}
+    return;
+  }
+  if(carry.cardId!==cardId)return;
+  if(e.key==='ArrowLeft'){e.preventDefault();moveCarryTarget(-1,0);}
+  else if(e.key==='ArrowRight'){e.preventDefault();moveCarryTarget(1,0);}
+  else if(e.key==='ArrowUp'){e.preventDefault();moveCarryTarget(0,-1);}
+  else if(e.key==='ArrowDown'){e.preventDefault();moveCarryTarget(0,1);}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();dropCarriedCard();}
+  else if(e.key==='Escape'){e.preventDefault();cancelCarry();}
+});
+window.addEventListener('keydown',e=>{
+  if(drag&&e.key==='Escape'){e.preventDefault();endPointerDrag(false);}
+});
+
+/* ---------- 参数与重置 ---------- */
+const wipRange=document.getElementById('wipRange'),wipVal=document.getElementById('wipVal');
+const ghostRange=document.getElementById('ghostRange'),ghostVal=document.getElementById('ghostVal');
+const indicatorSelect=document.getElementById('indicatorSelect');
+const scrollRange=document.getElementById('scrollRange'),scrollVal=document.getElementById('scrollVal');
+function syncControls(){
+  wipRange.value=PARAMS.wipLimit;wipVal.textContent=PARAMS.wipLimit+' 张';
+  ghostRange.value=Math.round(PARAMS.ghostOpacity*100);ghostVal.textContent=Math.round(PARAMS.ghostOpacity*100)+'%';
+  indicatorSelect.value=PARAMS.indicatorStyle;
+  scrollRange.value=PARAMS.autoScrollSpeed;scrollVal.textContent=PARAMS.autoScrollSpeed+' px/帧';
+}
+wipRange.addEventListener('input',()=>{PARAMS.wipLimit=Number(wipRange.value);syncControls();render();});
+ghostRange.addEventListener('input',()=>{PARAMS.ghostOpacity=Number(ghostRange.value)/100;syncControls();});
+indicatorSelect.addEventListener('change',()=>{
+  PARAMS.indicatorStyle=indicatorSelect.value;
+  if(carry)moveCarryTarget(0,0);
+  else if(drag&&drag.target)showIndicator(drag.target.colId,drag.target.index,drag.target.valid);
+});
+scrollRange.addEventListener('input',()=>{PARAMS.autoScrollSpeed=Number(scrollRange.value);syncControls();});
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  if(drag)endPointerDrag(false);
+  carry=null;hideIndicator();
+  columns=structuredClone(INITIAL);
+  lastMove='看板已重置。';statusLine.textContent=lastMove;
+  render();announce('看板已重置为初始状态。');
+});
+syncControls();
+render();
+</script>
+</body>
+</html>
