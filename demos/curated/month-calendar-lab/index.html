@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日历月视图 · 跨周拖选建日程与事件条排布</title>
+<style>
+/* TUNING
+   主题：纸面月历 + 墨绿强调；事件按分类四色平涂，今天用描边环而非整格染色。
+   布局：桌面左月历右控制栏，860px 以下单列；格高随可见 lane 数派生，不写死。
+   交互：每格最多显示 2–4 条（滑杆）、周起始周一/周日、相邻月填充日可隐藏；
+   指针跨周拖选、键盘方向键移动焦点日、Shift+方向键扩选、Enter 建日程。 */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#68736c;--line:#ddd5c6;--accent:#17604a;--accent-soft:#dcebe2;--sel:#ffe9a8;--danger:#b3402e;--radius:14px;--lane-h:22px;--date-h:30px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:26px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:76ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.cal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cal-head h2{font-size:20px;margin:0;flex:1;min-width:140px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 13px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.weekday-row,.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.weekday-row{color:var(--muted);font-size:12.5px;font-weight:600;text-align:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.week{position:relative;border-bottom:1px solid var(--line)}
+.cell{position:relative;border-right:1px solid var(--line);padding:4px 6px;touch-action:none;user-select:none;-webkit-user-select:none;min-width:0}
+.cell:last-child{border-right:0}
+.cell .dnum{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:99px;font-size:13px;font-variant-numeric:tabular-nums}
+.cell.outside{background:#f7f3ea;color:var(--muted)}
+.cell.outside .dnum{opacity:.55}
+.cell.weekend{background:#faf6ec}
+.cell.today .dnum{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700;color:var(--accent)}
+.cell.selected{background:var(--sel)}
+.cell.focused{box-shadow:inset 0 0 0 2px var(--accent)}
+.cell.hidden-date .dnum{visibility:hidden}
+.event-layer{position:absolute;left:0;right:0;top:var(--date-h);pointer-events:none}
+.event-bar{position:absolute;height:19px;border:0;border-radius:6px;color:#fff;font-size:12px;line-height:19px;padding:0 7px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.event-bar.cont-left{border-top-left-radius:0;border-bottom-left-radius:0}
+.event-bar.cont-right{border-top-right-radius:0;border-bottom-right-radius:0}
+.event-bar.picked{box-shadow:0 0 0 2px var(--ink)}
+.cat-work{background:#2e6f5e}.cat-meet{background:#3d6391}.cat-deadline{background:#b3402e}.cat-leave{background:#8a6d2f}
+.more-btn{position:absolute;height:19px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;padding:0 6px;text-align:left;pointer-events:auto;cursor:pointer}
+.more-btn:hover{text-decoration:underline}
+.hint{color:var(--muted);font-size:13px;margin-top:12px}
+kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace}
+.controls{display:grid;gap:14px}
+.controls h2{font-size:16px;margin:0}
+.ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:4px}
+.ctl input[type=range]{width:100%}
+.ctl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.ctl input[type=text],.ctl select{width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.readout{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:13.5px;border-top:1px dashed var(--line);padding-top:12px;margin:0}
+.readout dt{color:var(--muted)}.readout dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+.detail{border-top:1px dashed var(--line);padding-top:12px;font-size:13.5px;color:var(--muted)}
+.detail strong{color:var(--ink)}
+footer{color:var(--muted);font-size:13px;margin-top:22px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.event-bar{font-size:11px;padding:0 4px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>日历月视图</h1>
+<p>虚构一个月的日程排布：跨天事件按周分段成条，同日堆叠超过上限折叠为「+N 更多」；在格子上拖选连续日期（可跨周）即可新建日程，键盘方向键移动焦点日、Shift 扩选、Enter 确认。月份切换、今天定位与周起始都可调。</p>
+</header>
+<div class="layout">
+<section class="card" aria-label="月历">
+<div class="cal-head">
+<button id="prevMonth" type="button" aria-label="上个月">← 上月</button>
+<h2 id="monthTitle"></h2>
+<button id="todayBtn" type="button">今天</button>
+<button id="nextMonth" type="button" aria-label="下个月">下月 →</button>
+</div>
+<div class="weekday-row" id="weekdayRow" aria-hidden="true"></div>
+<div id="grid" role="grid" aria-label="月历网格，拖选日期新建日程"></div>
+<p class="hint">拖选连续日期后在右侧命名创建；<kbd>←→↑↓</kbd> 移动焦点日，<kbd>Shift</kbd>+方向键扩选，<kbd>Enter</kbd> 创建，<kbd>Esc</kbd> 清除选区，<kbd>PageUp</kbd>/<kbd>PageDown</kbd> 切月，<kbd>T</kbd> 回到今天。点事件条查看详情。</p>
+</section>
+<aside class="card controls" aria-label="控制栏">
+<h2>新建日程</h2>
+<div class="ctl"><label for="newTitle">标题</label><input id="newTitle" type="text" value="新日程" maxlength="24"></div>
+<div class="ctl"><label for="newCat">分类</label>
+<select id="newCat"><option value="work">工作</option><option value="meet">会议</option><option value="deadline">截止</option><option value="leave">假期</option></select></div>
+<div class="btnrow">
+<button id="createBtn" class="primary" type="button">在选区创建</button>
+<button id="undoBtn" type="button" disabled>撤销</button>
+</div>
+<h2>排布参数</h2>
+<div class="ctl"><label for="maxLanes">每格最多显示 <span id="maxLanesVal">3 条</span></label>
+<input id="maxLanes" type="range" min="2" max="4" step="1" value="3"></div>
+<div class="ctl"><label for="weekStart">周起始</label>
+<select id="weekStart"><option value="1">周一</option><option value="0">周日</option></select></div>
+<div class="ctl"><label class="check"><input id="showOutside" type="checkbox" checked> 显示相邻月填充日</label></div>
+<dl class="readout">
+<dt>选中范围</dt><dd id="roRange">未选</dd>
+<dt>本月事件</dt><dd id="roMonth">–</dd>
+<dt>事件总数</dt><dd id="roTotal">–</dd>
+<dt>溢出隐藏</dt><dd id="roHidden">–</dd>
+</dl>
+<div class="detail" id="detail">点任意事件条，这里显示起止日期与分类，可删除（可撤销）。</div>
+</aside>
+</div>
+<footer>交互方向参考 <a href="https://fullcalendar.io/docs/month-view">FullCalendar 月视图（dayGridMonth）</a> 与 <a href="https://fullcalendar.io/docs/selectable">selectable 拖选</a>（<a href="https://github.com/fullcalendar/fullcalendar">fullcalendar/fullcalendar</a>，MIT 许可证）；本页为独立重实现，未复制其源码，日程为虚构演示数据，不保存。</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state（视图年月、事件、选区、焦点日、展开周、参数）；
+   网格日期、周分段与 lane 排布全部派生。日期一律用 UTC 零点毫秒，避免时区漂移。 */
+const DAY=86400000;
+const PARAMS={laneHeight:22,dateHeight:30,moreHeight:22};
+const TODAY=Date.UTC(2026,11,7); /* 演示「今天」固定为 2026-12-07 */
+const CATS={work:'工作',meet:'会议',deadline:'截止',leave:'假期'};
+let nextId=100;
+function d(y,m,day){return Date.UTC(y,m-1,day);}
+const state={
+  viewYear:2026,viewMonth:11, /* 0 基月份 */
+  weekStart:1,maxLanes:3,showOutside:true,
+  focusDate:TODAY,anchor:null,selection:null, /* selection={start,end} 含端点 */
+  expandedWeeks:new Set(),pickedId:null,undoStack:[],
+  events:[
+    {id:1,title:'跨月排期',start:d(2026,11,30),end:d(2026,12,4),cat:'work'},
+    {id:2,title:'新员工入职',start:d(2026,12,1),end:d(2026,12,1),cat:'meet'},
+    {id:3,title:'供应商会议',start:d(2026,12,3),end:d(2026,12,3),cat:'meet'},
+    {id:4,title:'产品评审周',start:d(2026,12,7),end:d(2026,12,11),cat:'work'},
+    {id:5,title:'设计走查',start:d(2026,12,9),end:d(2026,12,9),cat:'meet'},
+    {id:6,title:'客户访谈',start:d(2026,12,9),end:d(2026,12,9),cat:'meet'},
+    {id:7,title:'版本冻结',start:d(2026,12,9),end:d(2026,12,9),cat:'deadline'},
+    {id:8,title:'团建报名截止',start:d(2026,12,9),end:d(2026,12,9),cat:'deadline'},
+    {id:9,title:'内部培训',start:d(2026,12,14),end:d(2026,12,15),cat:'work'},
+    {id:10,title:'季度复盘',start:d(2026,12,15),end:d(2026,12,16),cat:'meet'},
+    {id:11,title:'上线窗口',start:d(2026,12,18),end:d(2026,12,21),cat:'deadline'},
+    {id:12,title:'假期值班',start:d(2026,12,24),end:d(2027,1,2),cat:'leave'},
+    {id:13,title:'财务对账',start:d(2026,12,28),end:d(2026,12,30),cat:'work'},
+    {id:14,title:'元旦假期',start:d(2027,1,1),end:d(2027,1,1),cat:'leave'}
+  ]
+};
+function addDays(ts,n){return ts+n*DAY;}
+function fmtDate(ts){const t=new Date(ts);return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0');}
+function fmtShort(ts){const t=new Date(ts);return (t.getUTCMonth()+1)+'月'+t.getUTCDate()+'日';}
+/* 月历网格：6 周 × 7 天，含相邻月填充日。weekStart 1=周一 0=周日。 */
+function monthGrid(year,month,weekStart){
+  const first=Date.UTC(year,month,1);
+  const offset=(new Date(first).getUTCDay()-weekStart+7)%7;
+  const start=addDays(first,-offset);
+  const weeks=[];
+  for(let w=0;w<6;w++){const days=[];for(let i=0;i<7;i++)days.push(addDays(start,w*7+i));weeks.push(days);}
+  return weeks;
+}
+/* 一周内的事件分段与 lane 排布：跨天事件裁剪到本周，贪心分 lane（长事件优先占低 lane）。
+   返回 segments（可见）与 overflow（每列隐藏条数）。expanded 时不截断。 */
+function layoutWeek(weekDays,events,maxLanes,expanded){
+  const weekStart=weekDays[0],weekEnd=weekDays[6];
+  const segs=events.filter(e=>e.end>=weekStart&&e.start<=weekEnd).map(e=>{
+    const s=Math.max(e.start,weekStart),en=Math.min(e.end,weekEnd);
+    return {event:e,colStart:Math.round((s-weekStart)/DAY),colEnd:Math.round((en-weekStart)/DAY),
+      contLeft:e.start<weekStart,contRight:e.end>weekEnd,lane:-1};
+  }).sort((a,b)=>a.colStart-b.colStart||(b.colEnd-b.colStart)-(a.colEnd-a.colStart)||a.event.id-b.event.id);
+  const laneEnds=[];
+  for(const seg of segs){
+    let lane=laneEnds.findIndex(end=>end<seg.colStart);
+    if(lane===-1){lane=laneEnds.length;laneEnds.push(seg.colEnd);}else laneEnds[lane]=seg.colEnd;
+    seg.lane=lane;
+  }
+  const limit=expanded?Infinity:maxLanes;
+  const visible=segs.filter(s=>s.lane<limit);
+  const overflow=[0,0,0,0,0,0,0];
+  for(const s of segs)if(s.lane>=limit)for(let c=s.colStart;c<=s.colEnd;c++)overflow[c]++;
+  const laneCount=expanded?laneEnds.length:Math.min(laneEnds.length,maxLanes);
+  return {segments:visible,overflow,laneCount,totalLanes:laneEnds.length,hidden:segs.length-visible.length};
+}
+function selectionRange(){return state.selection;}
+function setSelection(a,b){
+  state.selection=a==null?null:{start:Math.min(a,b),end:Math.max(a,b)};
+}
+function pushUndo(){state.undoStack.push(JSON.stringify(state.events));if(state.undoStack.length>30)state.undoStack.shift();}
+function createEvent(title,cat){
+  const sel=selectionRange();if(!sel)return null;
+  pushUndo();
+  const ev={id:nextId++,title:title||'新日程',start:sel.start,end:sel.end,cat:cat||'work'};
+  state.events.push(ev);state.pickedId=ev.id;
+  return ev;
+}
+function deleteEvent(id){
+  const i=state.events.findIndex(e=>e.id===id);if(i===-1)return null;
+  pushUndo();const [gone]=state.events.splice(i,1);
+  if(state.pickedId===id)state.pickedId=null;
+  return gone;
+}
+function undoLast(){
+  const snap=state.undoStack.pop();if(snap==null)return false;
+  state.events=JSON.parse(snap);state.pickedId=null;return true;
+}
+function shiftMonth(delta){
+  const t=new Date(Date.UTC(state.viewYear,state.viewMonth+delta,1));
+  state.viewYear=t.getUTCFullYear();state.viewMonth=t.getUTCMonth();
+  state.expandedWeeks.clear();
+}
+function announce(msg){const el=document.getElementById('live');if(el)el.textContent=msg;}
+function render(){
+  const weeks=monthGrid(state.viewYear,state.viewMonth,state.weekStart);
+  document.getElementById('monthTitle').textContent=state.viewYear+' 年 '+(state.viewMonth+1)+' 月';
+  const names=['日','一','二','三','四','五','六'];
+  const wr=document.getElementById('weekdayRow');wr.textContent='';
+  for(let i=0;i<7;i++){const s=document.createElement('span');s.textContent='周'+names[(state.weekStart+i)%7];wr.appendChild(s);}
+  const grid=document.getElementById('grid');grid.textContent='';
+  let hiddenTotal=0;
+  weeks.forEach((days,wi)=>{
+    const expanded=state.expandedWeeks.has(wi);
+    const lay=layoutWeek(days,state.events,state.maxLanes,expanded);
+    hiddenTotal+=lay.hidden;
+    const hasOverflow=lay.overflow.some(n=>n>0)||expanded&&lay.totalLanes>state.maxLanes;
+    const weekEl=document.createElement('div');weekEl.className='week';weekEl.setAttribute('role','row');
+    weekEl.style.height=(PARAMS.dateHeight+lay.laneCount*PARAMS.laneHeight+(hasOverflow?PARAMS.moreHeight:6))+'px';
+    days.forEach(ts=>{
+      const t=new Date(ts),inMonth=t.getUTCMonth()===state.viewMonth;
+      const cell=document.createElement('div');cell.className='cell';cell.dataset.date=String(ts);
+      cell.setAttribute('role','gridcell');
+      if(!inMonth)cell.classList.add('outside');
+      if(!inMonth&&!state.showOutside)cell.classList.add('hidden-date');
+      if(t.getUTCDay()===0||t.getUTCDay()===6)cell.classList.add('weekend');
+      if(ts===TODAY)cell.classList.add('today');
+      const sel=state.selection;
+      const inSel=!!sel&&ts>=sel.start&&ts<=sel.end;
+      if(inSel)cell.classList.add('selected');
+      if(ts===state.focusDate)cell.classList.add('focused');
+      cell.tabIndex=ts===state.focusDate?0:-1;
+      cell.setAttribute('aria-selected',inSel?'true':'false');
+      const dayEvents=state.events.filter(e=>ts>=e.start&&ts<=e.end);
+      cell.setAttribute('aria-label',fmtDate(ts)+(ts===TODAY?'，今天':'')+(inMonth?'':'，相邻月')+'，'+dayEvents.length+' 个日程');
+      const num=document.createElement('span');num.className='dnum';num.textContent=t.getUTCDate();
+      cell.appendChild(num);weekEl.appendChild(cell);
+    });
+    const layer=document.createElement('div');layer.className='event-layer';
+    for(const seg of lay.segments){
+      const bar=document.createElement('button');bar.type='button';
+      bar.className='event-bar cat-'+seg.event.cat+(seg.contLeft?' cont-left':'')+(seg.contRight?' cont-right':'')+(state.pickedId===seg.event.id?' picked':'');
+      bar.style.left='calc('+(seg.colStart*100/7)+'% + 3px)';
+      bar.style.width='calc('+((seg.colEnd-seg.colStart+1)*100/7)+'% - 6px)';
+      bar.style.top=(seg.lane*PARAMS.laneHeight)+'px';
+      bar.textContent=(seg.contLeft?'‹ ':'')+seg.event.title+(seg.contRight?' ›':'');
+      bar.setAttribute('aria-label',seg.event.title+'，'+fmtShort(seg.event.start)+'到'+fmtShort(seg.event.end)+'，'+CATS[seg.event.cat]);
+      bar.addEventListener('click',()=>{state.pickedId=seg.event.id;render();announce('已选中日程：'+seg.event.title);});
+      layer.appendChild(bar);
+    }
+    if(hasOverflow){
+      days.forEach((ts,col)=>{
+        if(!expanded&&lay.overflow[col]===0)return;
+        if(expanded&&col!==0)return;
+        const btn=document.createElement('button');btn.type='button';btn.className='more-btn';
+        btn.style.left='calc('+(col*100/7)+'% + 3px)';
+        btn.style.top=(lay.laneCount*PARAMS.laneHeight)+'px';
+        btn.textContent=expanded?'收起':'+'+lay.overflow[col]+' 更多';
+        btn.setAttribute('aria-expanded',expanded?'true':'false');
+        btn.setAttribute('aria-label',expanded?'收起本周溢出日程':fmtShort(ts)+' 还有 '+lay.overflow[col]+' 个日程，点击展开本周');
+        btn.addEventListener('click',()=>{expanded?state.expandedWeeks.delete(wi):state.expandedWeeks.add(wi);render();
+          announce(expanded?'已收起本周溢出日程':'已展开本周全部日程');});
+        layer.appendChild(btn);
+      });
+    }
+    weekEl.appendChild(layer);grid.appendChild(weekEl);
+  });
+  const sel=state.selection;
+  document.getElementById('roRange').textContent=sel?fmtShort(sel.start)+' – '+fmtShort(sel.end)+'（'+(Math.round((sel.end-sel.start)/DAY)+1)+' 天）':'未选';
+  const mStart=Date.UTC(state.viewYear,state.viewMonth,1),mEnd=Date.UTC(state.viewYear,state.viewMonth+1,0);
+  document.getElementById('roMonth').textContent=state.events.filter(e=>e.end>=mStart&&e.start<=mEnd).length+' 个';
+  document.getElementById('roTotal').textContent=state.events.length+' 个';
+  document.getElementById('roHidden').textContent=hiddenTotal+' 段';
+  document.getElementById('createBtn').disabled=!sel;
+  document.getElementById('undoBtn').disabled=state.undoStack.length===0;
+  renderDetail();
+}
+function renderDetail(){
+  const box=document.getElementById('detail');box.textContent='';
+  const ev=state.events.find(e=>e.id===state.pickedId);
+  if(!ev){box.textContent='点任意事件条，这里显示起止日期与分类，可删除（可撤销）。';return;}
+  const strong=document.createElement('strong');strong.textContent=ev.title;box.appendChild(strong);
+  box.appendChild(document.createTextNode(' · '+CATS[ev.cat]+' · '+fmtDate(ev.start)+' – '+fmtDate(ev.end)+'（'+(Math.round((ev.end-ev.start)/DAY)+1)+' 天） '));
+  const del=document.createElement('button');del.type='button';del.textContent='删除';
+  del.addEventListener('click',()=>{const gone=deleteEvent(ev.id);render();if(gone)announce('已删除日程：'+gone.title+'，可撤销');});
+  box.appendChild(del);
+}
+function focusCell(){
+  const el=document.querySelector('.cell[data-date="'+state.focusDate+'"]');
+  if(el)el.focus();
+}
+function moveFocus(deltaDays,extend){
+  state.focusDate=addDays(state.focusDate,deltaDays);
+  const t=new Date(state.focusDate);
+  if(t.getUTCFullYear()!==state.viewYear||t.getUTCMonth()!==state.viewMonth){
+    state.viewYear=t.getUTCFullYear();state.viewMonth=t.getUTCMonth();state.expandedWeeks.clear();
+  }
+  if(extend){if(state.anchor==null)state.anchor=addDays(state.focusDate,-deltaDays);setSelection(state.anchor,state.focusDate);}
+  else{state.anchor=state.focusDate;setSelection(state.focusDate,state.focusDate);}
+  render();focusCell();
+  const sel=state.selection;
+  announce(fmtShort(state.focusDate)+'，已选 '+fmtShort(sel.start)+' 到 '+fmtShort(sel.end)+'，共 '+(Math.round((sel.end-sel.start)/DAY)+1)+' 天');
+}
+function doCreate(){
+  const title=document.getElementById('newTitle').value.trim();
+  const cat=document.getElementById('newCat').value;
+  const ev=createEvent(title,cat);if(!ev)return;
+  render();announce('已创建日程：'+ev.title+'，'+fmtShort(ev.start)+' 到 '+fmtShort(ev.end));
+}
+function init(){
+  const grid=document.getElementById('grid');
+  let dragging=false;
+  function cellDateFromPoint(x,y){
+    const el=document.elementFromPoint(x,y);
+    const cell=el&&el.closest?el.closest('.cell'):null;
+    return cell?Number(cell.dataset.date):null;
+  }
+  grid.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.event-bar,.more-btn'))return;
+    const ts=cellDateFromPoint(e.clientX,e.clientY);if(ts==null)return;
+    dragging=true;state.anchor=ts;state.focusDate=ts;setSelection(ts,ts);
+    grid.setPointerCapture(e.pointerId);render();focusCell();
+  });
+  grid.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    const ts=cellDateFromPoint(e.clientX,e.clientY);if(ts==null)return;
+    state.focusDate=ts;setSelection(state.anchor,ts);render();
+  });
+  function endDrag(){
+    if(!dragging)return;dragging=false;focusCell();
+    const sel=state.selection;
+    if(sel)announce('已选 '+fmtShort(sel.start)+' 到 '+fmtShort(sel.end)+'，共 '+(Math.round((sel.end-sel.start)/DAY)+1)+' 天，可在右侧创建日程');
+  }
+  grid.addEventListener('pointerup',endDrag);
+  grid.addEventListener('pointercancel',endDrag);
+  grid.addEventListener('keydown',e=>{
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+    if(step!=null){e.preventDefault();moveFocus(step,e.shiftKey);}
+    else if(e.key==='Enter'){e.preventDefault();if(state.selection)doCreate();}
+    else if(e.key==='Escape'){state.selection=null;state.anchor=null;render();focusCell();announce('已清除选区');}
+    else if(e.key==='PageUp'){e.preventDefault();shiftMonth(-1);render();announce('已切换到 '+state.viewYear+' 年 '+(state.viewMonth+1)+' 月');}
+    else if(e.key==='PageDown'){e.preventDefault();shiftMonth(1);render();announce('已切换到 '+state.viewYear+' 年 '+(state.viewMonth+1)+' 月');}
+    else if(e.key==='t'||e.key==='T'){goToday();}
+  });
+  function goToday(){
+    state.viewYear=2026;state.viewMonth=11;state.focusDate=TODAY;state.anchor=TODAY;
+    setSelection(TODAY,TODAY);state.expandedWeeks.clear();render();focusCell();
+    announce('已回到今天，'+fmtShort(TODAY));
+  }
+  document.getElementById('prevMonth').addEventListener('click',()=>{shiftMonth(-1);render();announce(state.viewYear+' 年 '+(state.viewMonth+1)+' 月');});
+  document.getElementById('nextMonth').addEventListener('click',()=>{shiftMonth(1);render();announce(state.viewYear+' 年 '+(state.viewMonth+1)+' 月');});
+  document.getElementById('todayBtn').addEventListener('click',goToday);
+  document.getElementById('createBtn').addEventListener('click',doCreate);
+  document.getElementById('undoBtn').addEventListener('click',()=>{if(undoLast()){render();announce('已撤销上一步');}});
+  const lanes=document.getElementById('maxLanes');
+  lanes.addEventListener('input',()=>{state.maxLanes=Number(lanes.value);
+    document.getElementById('maxLanesVal').textContent=state.maxLanes+' 条';render();});
+  document.getElementById('weekStart').addEventListener('change',e=>{state.weekStart=Number(e.target.value);state.expandedWeeks.clear();render();
+    announce(state.weekStart===1?'周起始改为周一':'周起始改为周日');});
+  document.getElementById('showOutside').addEventListener('change',e=>{state.showOutside=e.target.checked;render();});
+  setSelection(TODAY,TODAY);state.anchor=TODAY;
+  render();
+}
+if(typeof document!=='undefined')init();
+</script>
+</body>
+</html>

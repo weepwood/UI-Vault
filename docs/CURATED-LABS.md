@@ -378,6 +378,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 APG 示例源码**，未引入其依赖；分组、高亮与竞态代码为独立实现。
 - 链式内嵌第 35 轮（2026-12-07，主题：搜索交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 42. [日历月视图 · 跨周拖选建日程与事件条排布](../demos/curated/month-calendar-lab/index.html)
+
+- 来源：[FullCalendar 月视图（dayGridMonth）](https://fullcalendar.io/docs/month-view) 与 [selectable 拖选](https://fullcalendar.io/docs/selectable) 方向（月历网格含相邻月填充日、拖拽高亮多日选区、跨天事件条跨格渲染）；实施前实际打开官方文档核实，上游为 MIT 许可证，复用已注册参考项目 `ref-fullcalendar-fullcalendar`。
+- 文件：`demos/curated/month-calendar-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；日程为虚构演示数据，不保存。网格生成、周分段与 lane 排布为自写，日期模型与溢出取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构一个月 14 个事件，`monthGrid` 生成 6 周网格含填充日，`layoutWeek` 把跨天事件按周裁剪分段、贪心分 lane，同日堆叠超过上限（2–4 条可调）折叠为「+N 更多」整周展开；指针跨周拖选、键盘方向键移动焦点日与 Shift 扩选共用 `setSelection`，Enter 或按钮在选区创建日程，点事件条看详情可删除，创建/删除可撤销；月份切换、今天定位、周起始周一/周日、填充日显隐，grid 语义、aria-selected/aria-live、响应式、prefers-reduced-motion、触摸可用。与周网格分钟定位、任务依赖排期、日期选择器的区别是月视图事件排布与溢出折叠状态机。
+- 优先精调：每格显示上限与溢出展开方式、分类色与续接标记、拖选高亮层级、周起始默认、窄屏标题截断。
+- 授权边界：仅参考交互方向，**没有复制或移植 FullCalendar 源码**，未引入其依赖；网格、排布与拖选代码为独立实现。
+- 链式内嵌第 36 轮（2026-12-07，主题：日历交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
