@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线花店 · 花束定制、配送时段与贺卡留言</title>
+<style>
+/* TUNING
+主题：奶油底 + 玫瑰红点缀；时段余量、节日溢价与订单阶段用文字与纹理双表达，
+不只靠颜色区分可约/已满/已过与制作/配送/送达。
+布局阈值：>1040px 左侧款式/花材/贺卡/时段 + 右侧试算/订单栏；<1040px 单列堆叠。
+可调交互：款式与花材单价在 STYLES/FLOWERS，包装与附加项在 PACKAGING/ADDONS，
+节日溢价在 FESTIVALS，时段容量与取消费在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#faf5ef;--panel:#fffdfa;--ink:#33261f;--muted:#7d6a5e;--line:#eadfd2;--accent:#b23a48;--accent-dark:#8c2b38;--accent-soft:#fbe9ea;--teal:#1d7a5f;--teal-soft:#e2f2ea;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:92ch}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip .tag{font-size:11px;font-weight:700}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.stem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#fff;margin-bottom:8px}
+.stem .name{flex:1}
+.stem .name b{display:block;font-size:14px}
+.stem .name span{color:var(--muted);font-size:12px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit;font-size:16px;line-height:1}
+.stepper output{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums;font-size:13px}
+.progress{height:10px;background:#f0e2d4;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width.25s ease}
+textarea,input[type="text"]{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.field label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+.count{text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
+.count.over{color:var(--bad);font-weight:700}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#f4ece2 0 6px,#e8dcc9 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--teal-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.card{border:2px dashed var(--accent);border-radius:14px;padding:14px;background:var(--accent-soft);font-size:13px;margin-top:12px;white-space:pre-wrap;word-break:break-word}
+.card b{display:block;font-size:15px;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线花店 · 花束定制、配送时段与贺卡留言</h1>
+<p class="lede">虚构演示：选花束款式后增减花材支数、换包装档位与附加项，选配送日期（演示节日有溢价系数）与时段（每时段有制作容量），填写贺卡留言后下单，模拟接单、制作、出库、配送与送达。花束、价格、节日与预约均为虚构，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-style">
+<h2 id="h-style">1 · 花束款式与花材定制</h2>
+<div class="options" id="styleOptions"></div>
+<h3>花材支数（总支数 5–60 支）</h3>
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" aria-label="花材总支数" id="stemProgress"><i style="width:0%"></i></div>
+<div id="stemBox"></div>
+<p class="hint" id="stemHint"></p>
+</section>
+<section class="panel" aria-labelledby="h-pack">
+<h2 id="h-pack">2 · 包装与附加项</h2>
+<div class="options" id="packOptions"></div>
+<h3>附加项（可选）</h3>
+<div class="chips" id="addonChips" role="group" aria-label="附加项"></div>
+<div class="row">
+<button class="act" id="expressBtn" type="button" aria-pressed="false">同城加急配送 +¥20.00</button>
+<span class="hint">加急费不参与满额免配送费抵扣。</span>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-card">
+<h2 id="h-card">3 · 贺卡留言</h2>
+<div class="field">
+<label for="cardTo">收花人称呼（可选）</label>
+<input type="text" id="cardTo" maxlength="20" placeholder="例如：小满">
+<label for="cardMessage">留言（最多 60 字）</label>
+<textarea id="cardMessage" placeholder="写一句想对收花人说的话，内容只在本页演示、不保存。"></textarea>
+<div class="count" id="cardCount">0 / 60 字</div>
+<label for="cardFrom">署名（可选）</label>
+<input type="text" id="cardFrom" maxlength="20" placeholder="例如：阿澈">
+</div>
+<p class="hint">留言超字数会拦截下单；清空留言则不附贺卡。</p>
+</section>
+<section class="panel" aria-labelledby="h-slots">
+<h2 id="h-slots">4 · 配送日期与时段</h2>
+<div class="chips" id="dateChips" role="group" aria-label="配送日期"></div>
+<p class="hint" id="festivalHint"></p>
+<div class="slots" id="slotGrid" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
+<button class="act" id="clockBtn" type="button">模拟时钟 +6 小时</button>
+<span class="hint" id="clockHint"></span>
+</div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">试算</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="orderBtn" type="button">确认下单（模拟）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">订单进度</h2>
+<div id="orderBox"><p class="hint">尚未下单。选好花束、贺卡与配送时段后，在试算栏确认下单。</p></div>
+<h3>演示日志</h3>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（IBM，上游 Apache-2.0）；本页为独立重实现，未复制 Carbon 源码或图标。花束、价格、节日、时段与订单均为虚构演示数据，他人预约由本地脚本模拟。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const FLOWERS=[
+ {id:'rose',name:'红玫瑰',note:'主花 · 经典款',priceCents:800},
+ {id:'lily',name:'香水百合',note:'主花 · 清香',priceCents:1200},
+ {id:'sunflower',name:'向日葵',note:'主花 · 明亮',priceCents:1000},
+ {id:'tulip',name:'郁金香',note:'主花 · 柔和',priceCents:900},
+ {id:'gypsophila',name:'满天星',note:'配花 · 填充',priceCents:400},
+ {id:'eucalyptus',name:'尤加利叶',note:'叶材 · 点缀',priceCents:300},
+];
+const STYLES=[
+ {id:'classic-rose',name:'经典玫瑰花束',note:'玫瑰 11 · 满天星 5 · 尤加利 3',stems:{rose:11,gypsophila:5,eucalyptus:3}},
+ {id:'lily-garden',name:'百合花园花束',note:'百合 5 · 郁金香 6 · 尤加利 4',stems:{lily:5,tulip:6,eucalyptus:4}},
+ {id:'sunshine',name:'向日葵阳光束',note:'向日葵 7 · 满天星 6 · 尤加利 3',stems:{sunflower:7,gypsophila:6,eucalyptus:3}},
+ {id:'pastel-mix',name:'粉彩混搭花束',note:'郁金香 8 · 玫瑰 5 · 满天星 5',stems:{tulip:8,rose:5,gypsophila:5}},
+];
+const PACKAGING=[
+ {id:'kraft',name:'简约牛皮纸',note:'基础包装',priceCents:0},
+ {id:'giftbox',name:'精致礼盒',note:'硬质礼盒 + 丝带',priceCents:3900},
+ {id:'satin',name:'高端缎带礼盒',note:'缎面礼盒 + 手提袋',priceCents:7900},
+];
+const ADDONS=[
+ {id:'bear',name:'毛绒小熊',priceCents:4900},
+ {id:'chocolate',name:'手工巧克力',priceCents:5900},
+ {id:'candle',name:'香薰蜡烛',priceCents:6900},
+];
+const FESTIVALS={2:{name:'花朝节（演示节日）',rate:1.5},5:{name:'感恩花日（演示节日）',rate:1.3}};
+const SLOT_TIMES=[{label:'09:00–11:00',start:9},{label:'11:00–13:00',start:11},{label:'14:00–16:00',start:14},{label:'16:00–18:00',start:16}];
+const STAGES=[
+ {id:'accepted',name:'待接单',note:'花店确认花材库存'},
+ {id:'making',name:'制作中',note:'花艺师按定制支数制作'},
+ {id:'shipped',name:'已出库',note:'包装完成，等待骑手取件'},
+ {id:'delivering',name:'配送中',note:'骑手同城配送'},
+ {id:'delivered',name:'已送达',note:'收花人签收（模拟）'},
+];
+const PARAMS={minStems:5,maxStems:60,maxPerFlower:30,slotCapacity:3,deliveryFeeCents:1500,freeDeliveryFromCents:29900,expressFeeCents:2000,cardMaxChars:60,makingCancelRate:0.3};
+const state={
+ styleId:'classic-rose',
+ stems:{rose:11,lily:0,sunflower:0,tulip:0,gypsophila:5,eucalyptus:3},
+ packagingId:'giftbox',
+ addons:new Set(),
+ express:false,
+ cardTo:'',cardMessage:'',cardFrom:'',
+ day:1,slot:null,
+ othersTaken:{},othersCursor:0,
+ clockHours:0,
+ order:null,orderSeq:0,
+ log:[],
+};
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function announce(msg){$('live').textContent=msg;}
+function addLog(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);renderLog();}
+function dateLabel(day){
+ const d=new Date();d.setDate(d.getDate()+day);
+ const week='日一二三四五六'[d.getDay()];
+ return (day===0?'今天':day===1?'明天':(d.getMonth()+1)+'月'+d.getDate()+'日')+' 周'+week;
+}
+function clockLabel(){
+ const abs=8+state.clockHours,day=Math.floor(abs/24),hour=abs%24;
+ return '模拟时钟：'+dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+}
+function flowerById(id){return FLOWERS.find(f=>f.id===id);}
+function totalStems(){return FLOWERS.reduce((sum,f)=>sum+(state.stems[f.id]||0),0);}
+function festivalRate(day){const f=FESTIVALS[day];return f?f.rate:1;}
+function slotKey(day,slot){return day+':'+slot;}
+function seedTakenCount(day,slot){return Math.min(PARAMS.slotCapacity,((day+1)*(slot+2))%5);}
+function slotState(day,slot){
+ const startAbs=day*24+(SLOT_TIMES[slot].start-8);
+ if(state.clockHours>=startAbs+2)return{state:'past',taken:PARAMS.slotCapacity,remaining:0};
+ let taken=seedTakenCount(day,slot)+(state.othersTaken[slotKey(day,slot)]||0);
+ if(state.order&&state.order.status==='active'&&state.order.day===day&&state.order.slot===slot)taken+=1;
+ const remaining=Math.max(0,PARAMS.slotCapacity-taken);
+ return{state:remaining>0?'available':'full',taken,remaining};
+}
+function cardLength(){return [...state.cardMessage.trim()].length;}
+function validateCard(){
+ const len=cardLength();
+ if(len>PARAMS.cardMaxChars)return{ok:false,reason:'贺卡留言 '+len+' 字，超过 '+PARAMS.cardMaxChars+' 字上限，请删减后再下单。'};
+ return{ok:true,len};
+}
+function computeQuote(){
+ const flowerCents=FLOWERS.reduce((sum,f)=>sum+(state.stems[f.id]||0)*f.priceCents,0);
+ const rate=festivalRate(state.day);
+ const premiumCents=Math.round(flowerCents*(rate-1));
+ const packagingCents=PACKAGING.find(p=>p.id===state.packagingId).priceCents;
+ const addonCents=ADDONS.filter(a=>state.addons.has(a.id)).reduce((sum,a)=>sum+a.priceCents,0);
+ const goodsCents=flowerCents+premiumCents+packagingCents+addonCents;
+ const deliveryCents=goodsCents>=PARAMS.freeDeliveryFromCents?0:PARAMS.deliveryFeeCents;
+ const expressCents=state.express?PARAMS.expressFeeCents:0;
+ return{flowerCents,rate,premiumCents,packagingCents,addonCents,goodsCents,deliveryCents,expressCents,totalCents:goodsCents+deliveryCents+expressCents};
+}
+function orderBlocker(){
+ const stems=totalStems();
+ if(stems<PARAMS.minStems)return'花材总支数 '+stems+' 支，至少需要 '+PARAMS.minStems+' 支才能成束。';
+ if(stems>PARAMS.maxStems)return'花材总支数 '+stems+' 支，超过单束上限 '+PARAMS.maxStems+' 支，请减少支数或拆单。';
+ const card=validateCard();
+ if(!card.ok)return card.reason;
+ if(state.slot===null)return'请先选择配送时段。';
+ const s=slotState(state.day,state.slot);
+ if(s.state==='past')return'所选时段已过，请改选其他时段。';
+ if(s.state==='full')return'所选时段制作容量已满（脚本模拟他人预约占用），请改选其他时段。';
+ if(state.order&&state.order.status==='active')return'已有进行中的模拟订单，请先完成或取消后再下新单。';
+ return'';
+}
+function selectStyle(id){
+ const style=STYLES.find(s=>s.id===id);if(!style)return;
+ state.styleId=id;
+ for(const f of FLOWERS)state.stems[f.id]=style.stems[f.id]||0;
+ announce('已切换为'+style.name+'，花材支数已按款式重置，可继续增减定制。');
+ renderAll();
+}
+function changeStems(id,delta){
+ const next=Math.max(0,Math.min(PARAMS.maxPerFlower,(state.stems[id]||0)+delta));
+ if(next===state.stems[id])return;
+ state.stems[id]=next;
+ announce(flowerById(id).name+'调整为 '+next+' 支，总支数 '+totalStems()+' 支。');
+ renderStems();renderQuote();
+}
+function setPackaging(id){state.packagingId=id;renderPackaging();renderQuote();}
+function toggleAddon(id){
+ if(state.addons.has(id))state.addons.delete(id);else state.addons.add(id);
+ renderPackaging();renderQuote();
+}
+function toggleExpress(){state.express=!state.express;$('expressBtn').setAttribute('aria-pressed',String(state.express));renderQuote();}
+function selectDate(day){
+ state.day=day;state.slot=null;
+ const f=FESTIVALS[day];
+ announce('配送日期选为'+dateLabel(day)+(f?'，'+f.name+'花材溢价系数 ×'+f.rate:'，无节日溢价')+'。');
+ renderDates();renderSlots();renderQuote();
+}
+function selectSlot(slot){
+ const s=slotState(state.day,slot);
+ if(s.state!=='available'){announce(s.state==='past'?'该时段已过。':'该时段制作容量已满。');return;}
+ state.slot=slot;
+ announce('已选配送时段 '+dateLabel(state.day)+' '+SLOT_TIMES[slot].label+'，剩余容量 '+s.remaining+' 单。');
+ renderSlots();renderQuote();
+}
+function simulateOthers(){
+ for(let i=0;i<SLOT_TIMES.length*7;i++){
+  state.othersCursor=(state.othersCursor+1)%(7*SLOT_TIMES.length);
+  const day=Math.floor(state.othersCursor/SLOT_TIMES.length),slot=state.othersCursor%SLOT_TIMES.length;
+  if(slotState(day,slot).state==='available'){
+   const key=slotKey(day,slot);
+   state.othersTaken[key]=(state.othersTaken[key]||0)+1;
+   const msg='脚本模拟他人预约占用了 '+dateLabel(day)+' '+SLOT_TIMES[slot].label+' 的 1 个制作名额。';
+   addLog(msg);announce(msg);
+   if(day===state.day&&slot===state.slot&&slotState(day,slot).state!=='available'){state.slot=null;announce('你所选的时段刚被模拟预约占满，请重新选择。');}
+   renderSlots();renderQuote();return;
+  }
+ }
+ announce('未来七天时段容量已全部占满（模拟）。');
+}
+function advanceClock(){
+ state.clockHours+=6;
+ if(state.slot!==null&&slotState(state.day,state.slot).state==='past'){state.slot=null;announce('模拟时钟推进后，所选时段已过，请重新选择。');}
+ addLog(clockLabel()+'。');announce(clockLabel()+'。');
+ renderSlots();renderQuote();
+}
+function setCardMessage(value){state.cardMessage=value;renderCardCount();renderQuote();}
+function placeOrder(){
+ const blocker=orderBlocker();
+ if(blocker){announce(blocker);renderQuote();return;}
+ const quote=computeQuote();
+ state.orderSeq+=1;
+ state.order={
+  id:'FL'+String(state.orderSeq).padStart(4,'0'),status:'active',stageIndex:0,
+  styleName:STYLES.find(s=>s.id===state.styleId).name,
+  stems:{...state.stems},totalStems:totalStems(),
+  packagingName:PACKAGING.find(p=>p.id===state.packagingId).name,
+  addons:ADDONS.filter(a=>state.addons.has(a.id)).map(a=>a.name),
+  express:state.express,day:state.day,slot:state.slot,
+  cardTo:state.cardTo.trim(),cardMessage:state.cardMessage.trim(),cardFrom:state.cardFrom.trim(),
+  quote,feeCents:0,
+ };
+ state.slot=null;
+ const msg='模拟订单 '+state.order.id+' 已下单，'+dateLabel(state.order.day)+' '+SLOT_TIMES[state.order.slot].label+' 配送，合计 '+formatMoney(quote.totalCents)+'。';
+ addLog(msg);announce(msg);
+ renderAll();
+}
+function advanceOrder(){
+ const order=state.order;
+ if(!order||order.status!=='active')return;
+ if(order.stageIndex>=STAGES.length-1)return;
+ order.stageIndex+=1;
+ const stage=STAGES[order.stageIndex];
+ if(order.stageIndex===STAGES.length-1)order.status='delivered';
+ const msg='订单 '+order.id+' 进度：'+stage.name+'。';
+ addLog(msg);announce(msg);
+ renderOrder();renderSlots();renderQuote();
+}
+function cancelFeeCents(order){
+ if(!order||order.status!=='active')return null;
+ if(order.stageIndex===0)return 0;
+ if(order.stageIndex===1)return Math.round(order.quote.totalCents*PARAMS.makingCancelRate);
+ return null;
+}
+function cancelOrder(){
+ const order=state.order;
+ const fee=cancelFeeCents(order);
+ if(fee===null){announce('订单已出库或已结束，不能取消。');return;}
+ order.status='cancelled';order.feeCents=fee;
+ const msg='订单 '+order.id+' 已取消，取消费 '+formatMoney(fee)+'（演示口径），时段容量已释放。';
+ addLog(msg);announce(msg);
+ renderAll();
+}
+function rescheduleOrder(){
+ const order=state.order;
+ if(!order||order.status!=='active'||order.stageIndex!==0){announce('只有待接单阶段可改配送时段。');return;}
+ if(state.slot===null){announce('请先在时段区选一个新时段，再点改期。');return;}
+ const target=slotState(state.day,state.slot);
+ if(target.state!=='available'){announce('新时段不可用，请改选。');return;}
+ const oldDay=order.day,oldSlot=order.slot;
+ order.day=state.day;order.slot=state.slot;state.slot=null;
+ const msg='订单 '+order.id+' 配送时段已由 '+dateLabel(oldDay)+' '+SLOT_TIMES[oldSlot].label+' 改为 '+dateLabel(order.day)+' '+SLOT_TIMES[order.slot].label+'。';
+ addLog(msg);announce(msg);
+ renderAll();
+}
+function resetDemo(){
+ state.styleId='classic-rose';
+ state.stems={rose:11,lily:0,sunflower:0,tulip:0,gypsophila:5,eucalyptus:3};
+ state.packagingId='giftbox';state.addons=new Set();state.express=false;
+ state.cardTo='';state.cardMessage='';state.cardFrom='';
+ state.day=1;state.slot=null;state.othersTaken={};state.othersCursor=0;
+ state.clockHours=0;state.order=null;state.log=[];
+ $('cardTo').value='';$('cardMessage').value='';$('cardFrom').value='';
+ $('expressBtn').setAttribute('aria-pressed','false');
+ announce('演示已重置。');
+ renderAll();
+}
+function onSlotKeydown(event){
+ const btn=event.target.closest('[data-slot]');if(!btn)return;
+ const idx=Number(btn.dataset.slot);
+ const cols=Math.max(1,Math.round($('slotGrid').offsetWidth/136));
+ let next=null;
+ if(event.key==='ArrowRight')next=idx+1;
+ else if(event.key==='ArrowLeft')next=idx-1;
+ else if(event.key==='ArrowDown')next=idx+cols;
+ else if(event.key==='ArrowUp')next=idx-cols;
+ else return;
+ event.preventDefault();
+ const target=$('slotGrid').querySelector('[data-slot="'+next+'"]');
+ if(target)target.focus();
+}
+function renderStyles(){
+ $('styleOptions').innerHTML=STYLES.map(s=>
+  '<button type="button" class="option" data-style="'+s.id+'" aria-pressed="'+(state.styleId===s.id)+'"><b>'+escapeHtml(s.name)+'</b><span>'+escapeHtml(s.note)+'</span></button>'
+ ).join('');
+}
+function renderStems(){
+ $('stemBox').innerHTML=FLOWERS.map(f=>{
+  const n=state.stems[f.id]||0;
+  return '<div class="stem"><div class="name"><b>'+escapeHtml(f.name)+'</b><span>'+escapeHtml(f.note)+' · '+formatMoney(f.priceCents)+'/支</span></div>'
+   +'<div class="stepper"><button type="button" data-stem="'+f.id+'" data-delta="-1" aria-label="减少'+escapeHtml(f.name)+'"'+(n<=0?' disabled':'')+'>−</button>'
+   +'<output aria-label="'+escapeHtml(f.name)+'支数">'+n+' 支</output>'
+   +'<button type="button" data-stem="'+f.id+'" data-delta="1" aria-label="增加'+escapeHtml(f.name)+'"'+(n>=PARAMS.maxPerFlower?' disabled':'')+'>+</button></div></div>';
+ }).join('');
+ const total=totalStems();
+ const bar=$('stemProgress');
+ bar.setAttribute('aria-valuenow',String(total));
+ bar.firstElementChild.style.width=Math.min(100,total/PARAMS.maxStems*100)+'%';
+ $('stemHint').textContent='当前总支数 '+total+' 支（成束范围 '+PARAMS.minStems+'–'+PARAMS.maxStems+' 支，单种花材最多 '+PARAMS.maxPerFlower+' 支）。';
+}
+function renderPackaging(){
+ $('packOptions').innerHTML=PACKAGING.map(p=>
+  '<button type="button" class="option" data-pack="'+p.id+'" aria-pressed="'+(state.packagingId===p.id)+'"><b>'+escapeHtml(p.name)+'</b><span>'+escapeHtml(p.note)+' · '+(p.priceCents?formatMoney(p.priceCents):'免费')+'</span></button>'
+ ).join('');
+ $('addonChips').innerHTML=ADDONS.map(a=>
+  '<button type="button" class="chip" data-addon="'+a.id+'" aria-pressed="'+state.addons.has(a.id)+'">'+escapeHtml(a.name)+' '+formatMoney(a.priceCents)+'</button>'
+ ).join('');
+}
+function renderCardCount(){
+ const len=cardLength(),el=$('cardCount');
+ el.textContent=len+' / '+PARAMS.cardMaxChars+' 字';
+ el.classList.toggle('over',len>PARAMS.cardMaxChars);
+}
+function renderDates(){
+ $('dateChips').innerHTML=Array.from({length:7},(_,day)=>{
+  const f=FESTIVALS[day];
+  return '<button type="button" class="chip" data-day="'+day+'" aria-pressed="'+(state.day===day)+'">'+dateLabel(day)+(f?' <span class="tag">'+escapeHtml(f.name)+' ×'+f.rate+'</span>':'')+'</button>';
+ }).join('');
+ const f=FESTIVALS[state.day];
+ $('festivalHint').textContent=f
+  ? dateLabel(state.day)+' 为'+f.name+'，花材部分按 ×'+f.rate+' 溢价试算（包装、附加项与配送费不溢价）。'
+  : dateLabel(state.day)+' 无节日溢价，花材按原价试算。带节日标记的日期为演示溢价。';
+}
+function renderSlots(){
+ $('slotGrid').innerHTML=SLOT_TIMES.map((t,slot)=>{
+  const s=slotState(state.day,slot);
+  const label=s.state==='past'?'已过':s.state==='full'?'容量已满':'剩余 '+s.remaining+' 单';
+  return '<button type="button" class="slot'+(s.state!=='available'?' full':'')+'" data-slot="'+slot+'" aria-pressed="'+(state.slot===slot)+'"'+(s.state!=='available'?' disabled':'')+'><b>'+t.label+'</b><span>'+label+'（容量 '+PARAMS.slotCapacity+' 单）</span></button>';
+ }).join('');
+ $('clockHint').textContent=clockLabel()+'；斜纹为已满或已过。';
+}
+function renderQuote(){
+ const q=computeQuote(),blocker=orderBlocker();
+ const banner=$('quoteBanner');
+ if(blocker)banner.innerHTML='<div class="banner err" role="alert">'+escapeHtml(blocker)+'</div>';
+ else if(q.rate>1)banner.innerHTML='<div class="banner">'+escapeHtml(FESTIVALS[state.day].name)+'：花材溢价系数 ×'+q.rate+'，已计入试算。</div>';
+ else banner.innerHTML='<div class="banner ok">可下单：'+dateLabel(state.day)+' '+SLOT_TIMES[state.slot].label+' 配送。</div>';
+ const rows=[
+  ['花材小计（'+totalStems()+' 支）',q.flowerCents],
+ ];
+ if(q.premiumCents>0)rows.push(['节日溢价（花材 ×'+q.rate+'）',q.premiumCents]);
+ rows.push(['包装 · '+PACKAGING.find(p=>p.id===state.packagingId).name,q.packagingCents]);
+ if(q.addonCents>0)rows.push(['附加项',q.addonCents]);
+ rows.push([q.deliveryCents===0?'配送费（满 '+formatMoney(PARAMS.freeDeliveryFromCents)+' 免）':'配送费',q.deliveryCents]);
+ if(q.expressCents>0)rows.push(['同城加急',q.expressCents]);
+ $('quoteList').innerHTML=rows.map(r=>'<li><span>'+escapeHtml(r[0])+'</span><span>'+formatMoney(r[1])+'</span></li>').join('')
+  +'<li class="total"><span>合计</span><span>'+formatMoney(q.totalCents)+'</span></li>'
+  +'<li><span class="sub">金额全程整数分试算；下单后冻结快照，改定制不影响已下订单。</span></li>';
+ $('orderBtn').disabled=Boolean(blocker);
+}
+function renderOrder(){
+ const box=$('orderBox'),order=state.order;
+ if(!order){box.innerHTML='<p class="hint">尚未下单。选好花束、贺卡与配送时段后，在试算栏确认下单。</p>';return;}
+ const stemText=FLOWERS.filter(f=>order.stems[f.id]>0).map(f=>f.name+' '+order.stems[f.id]+' 支').join('、');
+ let html='<p><b>订单 '+order.id+'</b> · '+escapeHtml(order.styleName)+'（'+order.totalStems+' 支）<br>'
+  +'<span class="hint">'+escapeHtml(stemText)+'；'+escapeHtml(order.packagingName)
+  +(order.addons.length?'；附加 '+escapeHtml(order.addons.join('、')):'')
+  +(order.express?'；同城加急':'')+'<br>配送 '+dateLabel(order.day)+' '+SLOT_TIMES[order.slot].label
+  +' · 合计 '+formatMoney(order.quote.totalCents)+'</span></p>';
+ if(order.status==='cancelled'){
+  html+='<div class="banner err">订单已取消，取消费 '+formatMoney(order.feeCents)+'（演示口径）。</div>';
+ }else{
+  html+='<ol class="stages">'+STAGES.map((stage,i)=>{
+   const cls=order.status==='delivered'||i<order.stageIndex?'done':i===order.stageIndex?'now':'';
+   const mark=cls==='done'?'✓':String(i+1);
+   return '<li class="'+cls+'"><span class="dot" aria-hidden="true">'+mark+'</span><span><b>'+stage.name+'</b><span>'+stage.note+'</span></span></li>';
+  }).join('')+'</ol>';
+  if(order.status==='delivered')html+='<div class="banner ok">已送达（模拟签收）。可重置演示或继续定制新花束。</div>';
+ }
+ if(order.cardMessage){
+  html+='<div class="card"><b>贺卡（随花附送）</b>'
+   +(order.cardTo?escapeHtml(order.cardTo)+'：\n':'')
+   +escapeHtml(order.cardMessage)
+   +(order.cardFrom?'\n—— '+escapeHtml(order.cardFrom):'')+'</div>';
+ }
+ if(order.status==='active'){
+  const fee=cancelFeeCents(order);
+  html+='<div class="row">'
+   +'<button type="button" class="act primary" id="advanceBtn">推进进度（模拟）</button>'
+   +(order.stageIndex===0?'<button type="button" class="act" id="rescheduleBtn">改到所选时段</button>':'')
+   +(fee!==null?'<button type="button" class="act" id="cancelBtn">取消订单'+(fee>0?'（取消费 '+formatMoney(fee)+'）':'（免费）')+'</button>':'<span class="hint">已出库，不能取消。</span>')
+   +'</div>'
+   +(order.stageIndex===0?'<p class="hint">改期：先在上方选新日期时段，再点「改到所选时段」。</p>':'');
+ }
+ box.innerHTML=html;
+ const advance=$('advanceBtn');if(advance)advance.addEventListener('click',advanceOrder);
+ const cancel=$('cancelBtn');if(cancel)cancel.addEventListener('click',cancelOrder);
+ const reschedule=$('rescheduleBtn');if(reschedule)reschedule.addEventListener('click',rescheduleOrder);
+}
+function renderLog(){
+ $('logList').innerHTML=state.log.map(item=>'<li>'+escapeHtml(item)+'</li>').join('')||'<li>暂无日志。</li>';
+}
+function renderAll(){renderStyles();renderStems();renderPackaging();renderCardCount();renderDates();renderSlots();renderQuote();renderOrder();renderLog();}
+document.addEventListener('click',event=>{
+ const style=event.target.closest('[data-style]');if(style){selectStyle(style.dataset.style);return;}
+ const stem=event.target.closest('[data-stem]');if(stem){changeStems(stem.dataset.stem,Number(stem.dataset.delta));return;}
+ const pack=event.target.closest('[data-pack]');if(pack){setPackaging(pack.dataset.pack);return;}
+ const addon=event.target.closest('[data-addon]');if(addon){toggleAddon(addon.dataset.addon);return;}
+ const day=event.target.closest('[data-day]');if(day){selectDate(Number(day.dataset.day));return;}
+ const slot=event.target.closest('[data-slot]');if(slot){selectSlot(Number(slot.dataset.slot));}
+});
+$('expressBtn').addEventListener('click',toggleExpress);
+$('othersBtn').addEventListener('click',simulateOthers);
+$('clockBtn').addEventListener('click',advanceClock);
+$('orderBtn').addEventListener('click',placeOrder);
+$('resetBtn').addEventListener('click',resetDemo);
+$('slotGrid').addEventListener('keydown',onSlotKeydown);
+$('cardTo').addEventListener('input',e=>{state.cardTo=e.target.value;});
+$('cardFrom').addEventListener('input',e=>{state.cardFrom=e.target.value;});
+$('cardMessage').addEventListener('input',e=>setCardMessage(e.target.value));
+renderAll();
+</script>
+</body>
+</html>
