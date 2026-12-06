@@ -1027,6 +1027,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Motion 源码**，未引入其依赖；吸附与弹簧状态机代码为独立实现。
 - 链式内嵌第 107 轮（2026-12-07，主题：磁吸悬停实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 114. [在线指针光斑 · 光斑跟随、衰减半径与表面高光](../demos/curated/spotlight-lab/index.html)
+
+- 来源：[Motion · Gestures](https://motion.dev/docs/react-gestures) 文档的手势方向（手势包含 hover/tap/pan/drag/focus/inView；hover 以 onHoverStart/onHoverEnd 标记进入与离开、whileHover 给出悬停期间的动画目标，focus 按 :focus-visible 同口径判定并以 whileFocus 给出聚焦目标）；实施前实际打开官方手势文档页核实，上游 motiondivision/motion 为 MIT，复用已注册参考项目 `ref-motiondivision-motion`。
+- 文件：`demos/curated/spotlight-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；卡片文案为本地虚构占位，状态只在页面内存，不联网、不保存数据。局部坐标换算、衰减曲线与熄灭结算状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类，是链式内嵌第一篇「光照/高光」类表面效果实验（此前 effect 类均为位移类动效）。
+- 当前能力：六张尺寸各异的虚构卡片（288×150 特性卡 / 220×150 数据卡 / 260×120 协作卡 / 180×120 安全卡 / 150×150 方卡 / 320×110 横幅卡）各自独立成光：`localPoint` 把指针换算为卡片局部坐标并钳制在卡面内，`falloffAt` 以 (1 − 距离/半径)^指数 给衰减（三档曲线 linear/smooth/steep 指数 1/2/3），`gradientStops` 按 0/25/50/75/100% 五采样点生成径向渐变停靠点；`stepFrame` 以双时间常数指数趋近推进（位置 POS_TAU=55ms、亮度 LEVEL_TAU=90ms、逻辑时钟累计），指针离开后亮度跌破 FADE_EPS=0.02 结算熄灭时长并累计次数；半径滑杆 80–320px、峰值强度 0–1、衰减曲线三档切换、全部复位；键盘聚焦按中心定位等价口径（光斑移到卡片几何中心、亮度目标 FOCUS_LEVEL=0.85 并描边，注明不模拟指针位置，失焦后按指针是否仍在卡上分流）；`prefers-reduced-motion` 时 `snapToTargets` 直接定位、熄灭时长记 0 并注明口径；逐卡片光斑读数（中心位置百分比、峰值百分比、四态）与全局统计同源派生（`cardReadout`/`summary`），aria-live 节流播报。与普通资产 spotlight-card 的区别是多卡片对照实验台（对方为固定口径成品组件、共享指针追踪写 CSS 变量、无参数对照与读数），与 magnetic-hover-lab 的区别是元素不动只变表面高光层（对方为元素整体位移与弹簧回弹），与 spring-cursor-lab 的区别是光斑长在每张卡自己的表面坐标系里（对方为独立跟随体圆环）。
+- 优先精调：衰减曲线三档指数、光斑半径与卡片尺寸覆盖比例、峰值强度与 LEVEL_TAU、POS_TAU 拖尾手感、聚焦 FOCUS_LEVEL。
+- 授权边界：仅参考交互方向，**没有复制 Motion 源码**，未引入其依赖；局部坐标、衰减与熄灭状态机代码为独立实现。
+- 链式内嵌第 108 轮（2026-12-07，主题：指针光斑实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
