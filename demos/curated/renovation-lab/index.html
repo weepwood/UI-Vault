@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>装修报价 · 户型面积、材料档次与施工进度</title>
+<style>
+/* TUNING
+   主题：陶土橙 + 深青点缀；时段与施工阶段状态用文字与纹理双表达，报价逐项列明
+   人工/材料构成，不只靠颜色区分清包/半包/全包与增项状态。
+   布局阈值：>1040px 左侧户型/空间/量房时段 + 右侧试算/订单栏；<1040px 单列堆叠，时段表横向滚动。
+   可调交互：户型在 LAYOUTS，装修方式在 MODES，材料档次在 TIERS，空间项目在 SPACES，
+   施工阶段与增项在 STAGES / EXTRAS，取消阶梯在 PARAMS。
+*/
+:root{--bg:#f4efe8;--panel:#fffdf9;--ink:#33291f;--muted:#7a6c5c;--line:#e3d8c8;--accent:#b45f2d;--accent-dark:#8a451e;--accent-soft:#f7e8db;--teal:#2f6f6a;--teal-soft:#e2efec;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:88ch}
+.layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips .cap{font-size:13px;color:var(--muted);margin-right:2px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.sliderow{display:flex;gap:14px;align-items:center;margin-top:14px}
+.sliderow label{font-size:13px;color:var(--muted);flex:none}
+.sliderow output{font-weight:800;font-size:17px;min-width:76px}
+input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+.spaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin-top:12px}
+.space{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.space[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-soft);box-shadow:inset 0 0 0 1px var(--teal)}
+.space b{display:block;font-size:14px}
+.space span{color:var(--muted);font-size:12px;display:block}
+.space .amt{color:var(--accent-dark);font-weight:700;font-size:13px;margin-top:3px}
+.scroll{overflow-x:auto}
+table.slots{border-collapse:separate;border-spacing:6px;min-width:720px;width:100%}
+table.slots th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
+table.slots th.today{color:var(--accent-dark)}
+table.slots td{padding:0}
+.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.35}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot.free:hover{border-color:var(--accent);color:var(--accent-dark)}
+.slot.taken{background:repeating-linear-gradient(45deg,#f0ebe2 0 6px,#e0d5c2 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot.mine small{color:#f3ddcb}
+.slot.picked{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.slot.past{background:#f3f0ea;color:#a39a8d;cursor:not-allowed}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--teal-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.progress{height:10px;background:#ece2d2;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .25s ease}
+.extra{border:1px solid #ecd9ae;background:var(--warn-soft);border-radius:14px;padding:12px;margin-top:12px;font-size:13px}
+.extra b{font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>装修报价 · 户型面积、材料档次与施工进度</h1>
+<p class="lede">虚构演示：选户型、拉面积、切换清包/半包/全包与材料档次，增减空间项目实时试算；约量房时段后模拟施工六阶段、阶段验收与增项确认。户型、单价与时段均为虚构数据，他人预约由本地脚本模拟并明确标注，不真下单、不联网、不保存，报价不构成施工承诺。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-layout">
+<h2 id="h-layout">1 · 户型与面积</h2>
+<div class="chips" id="layoutChips" role="group" aria-label="户型"></div>
+<div class="sliderow">
+<label for="areaRange">建筑面积</label>
+<input type="range" id="areaRange" min="40" max="180" step="1" value="89" aria-describedby="areaHint">
+<output id="areaOut" for="areaRange">89 ㎡</output>
+</div>
+<p class="hint" id="areaHint"></p>
+<h3>装修方式</h3>
+<div class="options" id="modeOptions"></div>
+<h3>材料档次</h3>
+<div class="chips" id="tierChips" role="group" aria-label="材料档次"></div>
+<p class="hint" id="tierHint"></p>
+</section>
+<section class="panel" aria-labelledby="h-spaces">
+<h2 id="h-spaces">2 · 空间项目（可增减）</h2>
+<p class="hint">每项按面积推导工程量：人工占 45%、材料占 55%。清包只计人工，半包计人工 + 辅材（材料部分的 40%），全包计人工 + 全部材料；材料档次只放大材料部分。</p>
+<div class="spaces" id="spaceGrid"></div>
+</section>
+<section class="panel" aria-labelledby="h-slots">
+<h2 id="h-slots">3 · 量房时段</h2>
+<p class="hint">未来五天、每日四个时段。斜纹为已约（含脚本模拟的他人预约），方向键可在时段间漫游，Enter 选中。</p>
+<div class="scroll"><table class="slots" id="slotTable" aria-label="量房时段表"></table></div>
+<div class="row">
+<button class="act" id="simulateBtn" type="button">模拟他人预约（演示）</button>
+<button class="act" id="clockBtn" type="button">模拟时钟 +6 小时</button>
+<button class="act" id="clockDayBtn" type="button">模拟时钟 +1 天</button>
+<span class="hint" id="clockHint"></span>
+</div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">报价试算</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="orderBtn" type="button">确认量房并下单（模拟）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+<p class="hint">下单后冻结报价快照；施工中的增项经你确认后才计入总价，拒绝不计价。</p>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">订单与施工进度</h2>
+<div id="orderBox"><p class="hint">尚未下单。选好量房时段后点「确认量房并下单」。</p></div>
+</section>
+<section class="panel" aria-labelledby="h-log">
+<h2 id="h-log">动态</h2>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（上游 carbon-design-system/carbon，Apache-2.0）；本页为独立重实现，未复制 Carbon 源码或图标。户型、单价、时段与施工记录均为虚构演示数据。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const LAYOUTS=[
+ {id:'one',name:'一居室',rooms:'1 室 1 厅 1 卫',defaultArea:52,factor:0.92},
+ {id:'two',name:'两居室',rooms:'2 室 1 厅 1 卫',defaultArea:89,factor:1},
+ {id:'three',name:'三居室',rooms:'3 室 2 厅 2 卫',defaultArea:128,factor:1.08},
+ {id:'four',name:'四居室',rooms:'4 室 2 厅 2 卫',defaultArea:162,factor:1.15}
+];
+const MODES=[
+ {id:'labor',name:'清包',desc:'只包人工，主材辅材自购',materialShare:0},
+ {id:'half',name:'半包',desc:'包人工 + 辅材，主材自购',materialShare:0.4},
+ {id:'full',name:'全包',desc:'包人工 + 全部材料',materialShare:1}
+];
+const TIERS=[
+ {id:'eco',name:'经济档',mult:0.85,desc:'基础品牌，满足入住'},
+ {id:'comfort',name:'舒适档',mult:1,desc:'主流品牌，耐用优先'},
+ {id:'premium',name:'高端档',mult:1.45,desc:'进口与定制材料'}
+];
+const SPACES=[
+ {id:'living',name:'客餐厅',unitCents:150000,share:0.34,desc:'墙顶面、地面、灯具点位',on:true},
+ {id:'bedroom',name:'卧室',unitCents:118000,share:0.30,desc:'墙面、地板、衣柜基层',on:true},
+ {id:'kitchen',name:'厨房',unitCents:260000,share:0.10,desc:'橱柜、台面、水电点位',on:true},
+ {id:'bath',name:'卫生间',unitCents:290000,share:0.08,desc:'防水、瓷砖、洁具安装',on:true},
+ {id:'balcony',name:'阳台',unitCents:84000,share:0.06,desc:'封窗基层、地砖、洗衣区',on:false},
+ {id:'cabinet',name:'全屋定制柜',unitCents:100000,share:0.22,desc:'玄关柜、衣柜、餐边柜',on:false},
+ {id:'smart',name:'智能家居',unitCents:58000,share:0.12,desc:'智能开关、窗帘电机、网关',on:false},
+ {id:'heating',name:'地暖',unitCents:75000,share:0.70,desc:'盘管、分集水器、回填',on:false}
+];
+const STAGES=[
+ {id:'demo',name:'拆改',desc:'拆除、新建墙体、垃圾清运'},
+ {id:'plumbing',name:'水电',desc:'水路电路改造、打压测试'},
+ {id:'masonry',name:'泥木',desc:'防水、贴砖、吊顶与木作基层'},
+ {id:'paint',name:'油漆',desc:'墙面找平、乳胶漆涂刷'},
+ {id:'install',name:'安装',desc:'橱柜、木门、洁具与灯具安装'},
+ {id:'accept',name:'竣工验收',desc:'全屋检查、整改与交付'}
+];
+const EXTRAS={
+ plumbing:{id:'extra-plumbing',name:'增项：厨房水路改道',desc:'模拟发现原下水位置与橱柜冲突，需改道约 3 米。确认后计入总价，拒绝则维持原方案。',cents:185000},
+ masonry:{id:'extra-masonry',name:'增项：卫生间二次防水',desc:'模拟闭水试验渗漏点，建议加做一层防水。确认后计入总价，拒绝则按原工艺交付并记录。',cents:240000}
+};
+const PARAMS={laborShare:0.45,managementRate:0.06,depositRate:0.3,freeCancelHours:48,cancelFeeRate:0.2,days:5,slotHours:[9,11,14,16]};
+const state={layoutId:'two',area:89,modeId:'half',tierId:'comfort',spaces:Object.fromEntries(SPACES.map(s=>[s.id,s.on])),picked:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};
+const $=id=>document.getElementById(id);
+function layout(){return LAYOUTS.find(l=>l.id===state.layoutId)}
+function mode(){return MODES.find(m=>m.id===state.modeId)}
+function tier(){return TIERS.find(t=>t.id===state.tierId)}
+function formatMoney(cents){return '¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function announce(msg){$('live').textContent=msg}
+function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);renderLog();announce(msg)}
+function renderLog(){$('logList').innerHTML=state.log.map(m=>'<li>'+m+'</li>').join('')||'<li>暂无动态</li>'}
+function spaceAmountCents(space){
+ const base=state.area*layout().factor*space.share*space.unitCents;
+ const labor=base*PARAMS.laborShare;
+ const material=base*(1-PARAMS.laborShare)*tier().mult;
+ return Math.round(labor+material*mode().materialShare);
+}
+function computeQuote(){
+ const lines=SPACES.filter(s=>state.spaces[s.id]).map(s=>({id:s.id,name:s.name,cents:spaceAmountCents(s)}));
+ const subtotal=lines.reduce((a,l)=>a+l.cents,0);
+ const management=Math.round(subtotal*PARAMS.managementRate);
+ const total=subtotal+management;
+ return {lines,subtotal,management,total,deposit:Math.round(total*PARAMS.depositRate),perSqm:state.area?Math.round(total/state.area):0};
+}
+function setLayout(id){state.layoutId=id;state.area=layout().defaultArea;$('areaRange').value=state.area;renderAll();log('已切换户型为'+layout().name+'，面积重置为 '+state.area+' ㎡。')}
+function setArea(v){state.area=Math.min(180,Math.max(40,Math.round(v)));renderAll()}
+function setMode(id){state.modeId=id;renderAll();log('装修方式改为'+mode().name+'：'+mode().desc+'。')}
+function setTier(id){state.tierId=id;renderAll();log('材料档次改为'+tier().name+'（材料部分 ×'+tier().mult+'）。')}
+function toggleSpace(id){state.spaces[id]=!state.spaces[id];const s=SPACES.find(x=>x.id===id);renderAll();log((state.spaces[id]?'已加入':'已移除')+'空间项目「'+s.name+'」。')}
+function dateLabel(dayOffset){
+ const d=new Date();d.setDate(d.getDate()+dayOffset);
+ const wk=['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+ return (dayOffset===0?'今天':dayOffset===1?'明天':wk)+' '+(d.getMonth()+1)+'/'+d.getDate();
+}
+function slotKey(day,hour){return day+'-'+hour}
+function seedTaken(day,hour){return ((day*7+hour*3)%5)===0||((day+hour)%7)===3}
+function slotStartHours(day,hour){return day*24+hour-9}
+function slotState(day,hour){
+ if(state.order&&state.order.day===day&&state.order.hour===hour&&state.order.stageIndex<0)return 'mine';
+ if(slotStartHours(day,hour)<=state.clockOffsetHours)return 'past';
+ if(seedTaken(day,hour)||state.othersTaken.has(slotKey(day,hour)))return 'taken';
+ return 'free';
+}
+function selectSlot(day,hour){
+ const st=slotState(day,hour);
+ if(st==='taken'){log(dateLabel(day)+' '+hour+':00 已被约（含模拟他人预约），请换一个时段。');return}
+ if(st==='past'){log(dateLabel(day)+' '+hour+':00 已过模拟当前时间，不能选。');return}
+ state.picked={day,hour};renderSlots();renderQuote();
+ log('已选量房时段：'+dateLabel(day)+' '+hour+':00。');
+}
+function simulateOthers(){
+ let added=0;
+ for(let d=0;d<PARAMS.days&&added<2;d++)for(const h of PARAMS.slotHours){
+  if(added>=2)break;
+  if(slotState(d,h)==='free'&&!(state.picked&&state.picked.day===d&&state.picked.hour===h)){state.othersTaken.add(slotKey(d,h));added++}
+ }
+ renderSlots();
+ log(added?'脚本模拟：他人刚约走了 '+added+' 个量房时段（演示占用）。':'脚本模拟：没有空余时段可被他人约走。');
+}
+function orderBlocker(){
+ if(state.order)return '已有进行中的订单，先取消或完成施工再下新单。';
+ if(!SPACES.some(s=>state.spaces[s.id]))return '至少保留一个空间项目才能试算下单。';
+ if(!state.picked)return '请先选择量房时段。';
+ const st=slotState(state.picked.day,state.picked.hour);
+ if(st!=='free')return '所选时段刚被约走或已过，请重新选择。';
+ return '';
+}
+function placeOrder(){
+ const blocker=orderBlocker();
+ if(blocker){renderQuote(blocker);log('下单被拦截：'+blocker);return}
+ const q=computeQuote();
+ state.order={day:state.picked.day,hour:state.picked.hour,quote:q,extras:[],stageIndex:-1,accepted:{},pendingExtra:null,finished:false};
+ state.picked=null;renderAll();
+ log('已下单（模拟）：'+dateLabel(state.order.day)+' '+state.order.hour+':00 上门量房，冻结报价 '+formatMoney(q.total)+'，订金 '+formatMoney(q.deposit)+'。');
+}
+function hoursUntilVisit(order){return slotStartHours(order.day,order.hour)-state.clockOffsetHours}
+function cancelFeeCents(order){
+ if(!order||order.stageIndex>=0)return null;
+ if(hoursUntilVisit(order)>PARAMS.freeCancelHours)return 0;
+ return Math.round(order.quote.deposit*PARAMS.cancelFeeRate);
+}
+function cancelOrder(){
+ const o=state.order;if(!o)return;
+ if(o.stageIndex>=0){log('施工已开始，不能在线取消；真实产品需走停工结算流程。');return}
+ const fee=cancelFeeCents(o);
+ state.order=null;renderAll();
+ log(fee===0?'已取消订单，距量房超过 '+PARAMS.freeCancelHours+' 小时，免费取消、订金全额退（模拟）。':'已取消订单，距量房不足 '+PARAMS.freeCancelHours+' 小时，收取订金的 '+(PARAMS.cancelFeeRate*100)+'% 作为违约金 '+formatMoney(fee)+'（模拟）。');
+}
+function rescheduleOrder(){
+ const o=state.order;if(!o)return;
+ if(o.stageIndex>=0){log('施工已开始，不能改量房时段。');return}
+ if(!state.picked){log('改期前请先在时段表中选一个新的空余时段。');return}
+ const st=slotState(state.picked.day,state.picked.hour);
+ if(st!=='free'){log('改期被拦截：新时段已被约走或已过。');return}
+ o.day=state.picked.day;o.hour=state.picked.hour;state.picked=null;renderAll();
+ log('已改期（模拟）：新的量房时段 '+dateLabel(o.day)+' '+o.hour+':00。');
+}
+function orderTotalCents(o){return o.quote.total+o.extras.filter(e=>e.status==='confirmed').reduce((a,e)=>a+e.cents,0)}
+function advanceConstruction(){
+ const o=state.order;if(!o||o.finished)return;
+ if(o.pendingExtra){log('有待确认的增项，先确认或拒绝增项才能推进施工。');return}
+ if(o.stageIndex>=0&&!o.accepted[STAGES[o.stageIndex].id]){log('当前阶段「'+STAGES[o.stageIndex].name+'」尚未验收通过，先点阶段验收。');return}
+ o.stageIndex++;
+ if(o.stageIndex>=STAGES.length){o.finished=true;renderAll();log('竣工验收完成（模拟），订单总价 '+formatMoney(orderTotalCents(o))+'。');return}
+ const stage=STAGES[o.stageIndex];
+ const extra=EXTRAS[stage.id];
+ if(extra&&!o.extras.some(e=>e.id===extra.id)){o.pendingExtra={...extra,status:'pending'};o.extras.push(o.pendingExtra)}
+ renderAll();
+ log('施工推进到「'+stage.name+'」阶段（模拟）'+(o.pendingExtra?'，出现待确认增项：'+o.pendingExtra.name+' '+formatMoney(o.pendingExtra.cents)+'。':'。'));
+}
+function acceptStage(){
+ const o=state.order;if(!o||o.stageIndex<0||o.finished)return;
+ if(o.pendingExtra){log('增项未处理，不能验收当前阶段。');return}
+ const stage=STAGES[o.stageIndex];
+ o.accepted[stage.id]=true;renderAll();
+ log('阶段「'+stage.name+'」验收通过（模拟），可推进到下一阶段。');
+}
+function confirmExtra(){
+ const o=state.order;if(!o||!o.pendingExtra)return;
+ o.pendingExtra.status='confirmed';const name=o.pendingExtra.name,cents=o.pendingExtra.cents;o.pendingExtra=null;renderAll();
+ log('已确认增项「'+name+'」'+formatMoney(cents)+'，计入订单总价，现总价 '+formatMoney(orderTotalCents(o))+'。');
+}
+function rejectExtra(){
+ const o=state.order;if(!o||!o.pendingExtra)return;
+ o.pendingExtra.status='rejected';const name=o.pendingExtra.name;o.pendingExtra=null;renderAll();
+ log('已拒绝增项「'+name+'」，不计价，按原方案继续施工。');
+}
+function advanceClock(hours){
+ state.clockOffsetHours+=hours;renderAll();
+ log('模拟时钟推进 '+hours+' 小时（累计 +'+state.clockOffsetHours+' 小时），时段与取消规则已按新时间判定。');
+}
+function onSlotKeydown(ev){
+ const btn=ev.target.closest('.slot');if(!btn)return;
+ const day=+btn.dataset.day,hour=+btn.dataset.hour;
+ let d=day,h=hour;
+ if(ev.key==='ArrowRight')d=Math.min(PARAMS.days-1,day+1);
+ else if(ev.key==='ArrowLeft')d=Math.max(0,day-1);
+ else if(ev.key==='ArrowDown'){const i=PARAMS.slotHours.indexOf(hour);h=PARAMS.slotHours[Math.min(PARAMS.slotHours.length-1,i+1)]}
+ else if(ev.key==='ArrowUp'){const i=PARAMS.slotHours.indexOf(hour);h=PARAMS.slotHours[Math.max(0,i-1)]}
+ else return;
+ ev.preventDefault();
+ const next=document.querySelector('.slot[data-day="'+d+'"][data-hour="'+h+'"]');
+ if(next)next.focus();
+}
+function resetDemo(){
+ state.layoutId='two';state.area=89;state.modeId='half';state.tierId='comfort';
+ state.spaces=Object.fromEntries(SPACES.map(s=>[s.id,s.on]));state.picked=null;
+ state.othersTaken=new Set();state.clockOffsetHours=0;state.order=null;$('areaRange').value=89;
+ renderAll();log('演示已重置。');
+}
+function renderOptions(){
+ $('layoutChips').innerHTML='<span class="cap">户型</span>'+LAYOUTS.map(l=>'<button type="button" class="chip" aria-pressed="'+(l.id===state.layoutId)+'" data-layout="'+l.id+'">'+l.name+' · '+l.rooms+'</button>').join('');
+ $('areaOut').textContent=state.area+' ㎡';
+ $('areaHint').textContent=layout().name+'默认 '+layout().defaultArea+' ㎡，工程量系数 ×'+layout().factor+'；面积滑杆 40–180 ㎡。';
+ $('modeOptions').innerHTML=MODES.map(m=>'<button type="button" class="option" aria-pressed="'+(m.id===state.modeId)+'" data-mode="'+m.id+'"><b>'+m.name+'</b><span>'+m.desc+'</span></button>').join('');
+ $('tierChips').innerHTML=TIERS.map(t=>'<button type="button" class="chip" aria-pressed="'+(t.id===state.tierId)+'" data-tier="'+t.id+'">'+t.name+' ×'+t.mult+'</button>').join('');
+ $('tierHint').textContent=tier().desc+'；清包不含材料，档次不影响清包报价。';
+ $('clockHint').textContent='模拟当前时间：今天 9:00 起 +'+state.clockOffsetHours+' 小时';
+}
+function renderSpaces(){
+ $('spaceGrid').innerHTML=SPACES.map(s=>{
+  const on=state.spaces[s.id];
+  return '<button type="button" class="space" aria-pressed="'+on+'" data-space="'+s.id+'"><b>'+(on?'✓ ':'')+s.name+'</b><span>'+s.desc+'</span><span class="amt">'+(on?formatMoney(spaceAmountCents(s)):'未加入 · 加入约 '+formatMoney(spaceAmountCents(s)))+'</span></button>';
+ }).join('');
+}
+function renderSlots(){
+ let html='<tr><th scope="col">时段</th>'+Array.from({length:PARAMS.days},(_,d)=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+ for(const h of PARAMS.slotHours){
+  html+='<tr><th scope="row">'+h+':00</th>';
+  for(let d=0;d<PARAMS.days;d++){
+   const st=slotState(d,h);
+   const picked=state.picked&&state.picked.day===d&&state.picked.hour===h;
+   const label=st==='mine'?'我的量房':st==='taken'?'已约':st==='past'?'已过':picked?'已选':'可约';
+   html+='<td><button type="button" class="slot '+st+(picked?' picked':'')+'" data-day="'+d+'" data-hour="'+h+'" aria-pressed="'+!!picked+'" aria-label="'+dateLabel(d)+' '+h+'点 '+label+'">'+h+':00<small>'+label+'</small></button></td>';
+  }
+  html+='</tr>';
+ }
+ $('slotTable').innerHTML=html;
+}
+function renderQuote(error){
+ const q=computeQuote();
+ const banner=error?'<div class="banner err" role="alert">'+error+'</div>':state.order?'<div class="banner ok">已有订单，报价已冻结；下方为当前配置的参考试算。</div>':'';
+ $('quoteBanner').innerHTML=banner;
+ $('quoteList').innerHTML=
+  q.lines.map(l=>'<li><span>'+l.name+'</span><span>'+formatMoney(l.cents)+'</span></li>').join('')
+  +(q.lines.length?'':'<li><span class="sub">未选任何空间项目</span><span>—</span></li>')
+  +'<li><span>工程管理费 <span class="sub">（小计 '+(PARAMS.managementRate*100)+'%）</span></span><span>'+formatMoney(q.management)+'</span></li>'
+  +'<li class="total"><span>预估总价</span><span>'+formatMoney(q.total)+'</span></li>'
+  +'<li><span class="sub">每平米约</span><span class="sub">'+formatMoney(q.perSqm)+'/㎡</span></li>'
+  +'<li><span class="sub">订金（'+(PARAMS.depositRate*100)+'%）</span><span class="sub">'+formatMoney(q.deposit)+'</span></li>';
+ $('orderBtn').disabled=!!state.order;
+}
+function renderOrder(){
+ const o=state.order,box=$('orderBox');
+ if(!o){box.innerHTML='<p class="hint">尚未下单。选好量房时段后点「确认量房并下单」。</p>';return}
+ const total=orderTotalCents(o);
+ const doneCount=STAGES.filter(s=>o.accepted[s.id]).length;
+ const pct=o.finished?100:Math.round(doneCount/STAGES.length*100);
+ let html='<p><b>量房：</b>'+dateLabel(o.day)+' '+o.hour+':00 · <b>冻结报价：</b>'+formatMoney(o.quote.total)+' · <b>订金：</b>'+formatMoney(o.quote.deposit)+'</p>';
+ html+='<div class="progress" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="施工验收进度"><i style="width:'+pct+'%"></i></div>';
+ html+='<p class="hint">已验收 '+doneCount+' / '+STAGES.length+' 阶段 · 当前总价（含已确认增项）'+formatMoney(total)+'</p>';
+ html+='<ol class="stages">'+STAGES.map((s,i)=>{
+  const cls=o.accepted[s.id]?'done':i===o.stageIndex&&!o.finished?'now':'';
+  const mark=o.accepted[s.id]?'✓':String(i+1);
+  const note=o.accepted[s.id]?'已验收':i===o.stageIndex&&!o.finished?'施工中，待验收':'未开始';
+  return '<li class="'+cls+'"><span class="dot" aria-hidden="true">'+mark+'</span><span><b>'+s.name+'</b><span>'+s.desc+' · '+note+'</span></span></li>';
+ }).join('')+'</ol>';
+ if(o.extras.length)html+='<ul class="quote">'+o.extras.map(e=>'<li><span>'+e.name+'</span><span>'+(e.status==='confirmed'?formatMoney(e.cents):e.status==='rejected'?'已拒绝 · 不计价':'待确认')+'</span></li>').join('')+'</ul>';
+ if(o.pendingExtra)html+='<div class="extra" role="alert"><b>'+o.pendingExtra.name+' · '+formatMoney(o.pendingExtra.cents)+'</b><p>'+o.pendingExtra.desc+'</p><div class="row"><button class="act primary" id="confirmExtraBtn" type="button">确认增项</button><button class="act" id="rejectExtraBtn" type="button">拒绝增项</button></div></div>';
+ if(o.finished)html+='<div class="banner ok">竣工验收完成（模拟）。最终总价 '+formatMoney(total)+'，尾款按合同节点结算（演示）。</div>';
+ else{
+  html+='<div class="row">';
+  if(o.stageIndex<0)html+='<button class="act primary" id="advanceBtn" type="button">量房完成，开工（模拟）</button><button class="act" id="rescheduleBtn" type="button">改期到已选时段</button><button class="act" id="cancelBtn" type="button">取消订单</button>';
+  else{
+   if(!o.accepted[STAGES[o.stageIndex].id])html+='<button class="act" id="acceptBtn" type="button">「'+STAGES[o.stageIndex].name+'」阶段验收通过</button>';
+   html+='<button class="act primary" id="advanceBtn" type="button">'+(o.stageIndex===STAGES.length-1?'完成竣工验收':'推进到下一阶段')+'</button>';
+  }
+  html+='</div>';
+  if(o.stageIndex<0){const fee=cancelFeeCents(o);html+='<p class="hint">取消规则：距量房超过 '+PARAMS.freeCancelHours+' 小时免费；不足则收订金的 '+(PARAMS.cancelFeeRate*100)+'%（当前取消'+(fee===0?'免费':'需付 '+formatMoney(fee))+'）。施工开始后不可在线取消。</p>'}
+ }
+ box.innerHTML=html;
+ const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
+ bind('advanceBtn',advanceConstruction);bind('acceptBtn',acceptStage);
+ bind('confirmExtraBtn',confirmExtra);bind('rejectExtraBtn',rejectExtra);
+ bind('cancelBtn',cancelOrder);bind('rescheduleBtn',rescheduleOrder);
+}
+function renderAll(){renderOptions();renderSpaces();renderSlots();renderQuote();renderOrder()}
+document.addEventListener('click',ev=>{
+ const l=ev.target.closest('[data-layout]');if(l){setLayout(l.dataset.layout);return}
+ const m=ev.target.closest('[data-mode]');if(m){setMode(m.dataset.mode);return}
+ const t=ev.target.closest('[data-tier]');if(t){setTier(t.dataset.tier);return}
+ const s=ev.target.closest('[data-space]');if(s){toggleSpace(s.dataset.space);return}
+ const slot=ev.target.closest('.slot');if(slot)selectSlot(+slot.dataset.day,+slot.dataset.hour);
+});
+$('areaRange').addEventListener('input',ev=>setArea(+ev.target.value));
+$('slotTable').addEventListener('keydown',onSlotKeydown);
+$('simulateBtn').addEventListener('click',simulateOthers);
+$('clockBtn').addEventListener('click',()=>advanceClock(6));
+$('clockDayBtn').addEventListener('click',()=>advanceClock(24));
+$('orderBtn').addEventListener('click',placeOrder);
+$('resetBtn').addEventListener('click',resetDemo);
+renderAll();renderLog();
+log('演示就绪：两居室 89 ㎡、半包、舒适档，默认四个空间项目。');
+</script>
+</body>
+</html>
