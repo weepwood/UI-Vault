@@ -856,6 +856,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 88 轮（2026-12-07，主题：落块益智实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 95. [在线记忆翻牌 · 图案配对、翻牌计时与步数统计](../demos/curated/memory-match-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/memory-match-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；牌阵本地种子生成，状态只在页面内存，不联网、不保存成绩。洗牌、配对、合牌与计时状态机为自写，取舍写在同目录 `DESIGN.md`。
+- 当前能力：难度网格入门 4×3（6 对）/进阶 4×4（8 对）/挑战 6×5（15 对）（`setLevel`/`totalPairs`），`mulberry32` 确定性种子与 `buildDeck` 成对洗牌布阵，同种子可复现，种子输入/换种子/重开（`applySeed`/`nextSeed`/`restartGame`）；`flipCard` 翻两张配对判定（同符号保留、不同置待合状态），普通模式短暂停留后自动 `resolveMismatch` 合牌，减少动效时不自动合牌、由按钮/下一张/方向键先合牌；步数（每翻两张计一步）、连对与最佳连对、`accuracyRate` 配对率、`progressRate` 进度同源派生；首翻启动计时，`tickTimer`/`advanceTimer`/`toggleTimer` 计时推进、手动推进与暂停，减少动效时静态计数；全部配对生成成绩小结；牌阵方向键漫游、回车/空格翻牌，aria-live 节流播报、响应式、prefers-reduced-motion。与种子布雷揭开、五连判定、闪卡间隔重复的区别是双卡配对与消除状态机。
+- 优先精调：难度网格尺寸与图案符号集、种子洗牌与牌阵复现规则、错对停留时长与手动合牌规则、步数与配对率及连对统计口径、计时启动暂停与手动推进方式。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 89 轮（2026-12-07，主题：记忆翻牌实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
