@@ -40,16 +40,16 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
   // 若让 React 改写 src 属性，子框架导航会向顶层联合历史追加条目，浏览器后退将先退
   // 子框架：外壳资产已回退、预览却停在原地（或反之），需要按两次后退才恢复一致。
   // 第十二轮动线实测确认该错位真实存在，故把既有的「同资产版本切换用 replace」推广到全部切换。
-  const [frameEntry,setFrameEntry]=useState({src:undefined});
-  if(frameEntry.src===undefined||(frameEntry.src===null&&src))setFrameEntry({src});
-  const iframeEntrySrc=frameEntry.src;
-  const lastFrameNavigation=useRef({assetId:null,src:null});
+  const [iframeEntrySrc,setIframeEntrySrc]=useState(null);
+  // 外部参考地址不能成为本地 Demo 的冻结入口。
+  if(assetSource==='local'&&src&&!iframeEntrySrc)setIframeEntrySrc(src);
+  const lastFrameNavigation=useRef({frame:null,src:null});
   useLayoutEffect(()=>{
     if(!assetId||assetSource!=='local'||!frame.current)return;
     const previous=lastFrameNavigation.current;
-    // 触发替换的两种情形：目标地址变了（切换资产/版本），或 iframe 刚经历重挂载
-    //（如从外部预览切回）而其 src 属性只能载入冻结的入口地址、与当前目标不一致。
-    if(previous.src!==null&&src&&(previous.src!==src||iframeEntrySrc!==src)){
+    // 同一个本地 iframe 保留节点与历史；重挂载后以冻结入口为实际初始目标。
+    const previousSrc=previous.frame===frame.current?previous.src:iframeEntrySrc;
+    if(src&&previousSrc!==src){
       try{
         // sandbox iframe 使用 opaque origin；跨域仅允许导航，不读取子文档。
         frame.current.contentWindow.location.replace(src);
@@ -58,7 +58,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
         frame.current.src=src;
       }
     }
-    lastFrameNavigation.current={assetId,src};
+    lastFrameNavigation.current={frame:frame.current,src};
   },[assetId,assetSource,src,iframeEntrySrc]);
   // 记录“已加载完成的页面”，与当前页面比较即可得出是否在加载，切换项目时无需额外重置。
   // 只比较 # 之前的部分：仅改动 hash 时 iframe 不会重新加载，也不会触发 load 事件。
@@ -206,7 +206,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
     </div>;
   }
   if(asset.source==='local'){
-    return <><iframe ref={frame} className="live-frame" data-preview-frame="local"
+    return <><iframe key="local" ref={frame} className="live-frame" data-preview-frame="local"
       title={asset.title+(asset.privateLive?' 的隔离运行预览':asset.privateSnapshot?' 的源码证据档案':' 的可交互预览')} src={iframeEntrySrc} data-preview-url={src}
       data-preview-status={status} data-preview-ready={verified?'verified':readySupported?'unverified':undefined}
       onLoad={updateFrameLayout} onError={markError}
@@ -234,7 +234,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
     </div>;
   }
   if(asset.siteUrl){
-    return <><iframe ref={frame} className="live-frame" data-preview-frame="external"
+    return <><iframe key="external" ref={frame} className="live-frame" data-preview-frame="external"
       data-external-link-bridge={asset.externalLinkBridge===true?'true':undefined}
       title={asset.title+' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError}
       sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
