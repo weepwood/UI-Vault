@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>内联编辑实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，编辑态边框与已保存闪烁色由此派生。
+   布局阈值：900px 以下控制栏移到字段卡下方；字段行在 520px 以下改为标签上、值下的单列。
+   交互参数：JS 顶部 PARAMS（保存延迟 saveDelayMs、撤销窗口 undoWindowMs、校验严格度 strictValidation），
+   控制栏只改运行时副本；失焦保存与 Enter 保存共用 commitEdit，Esc 走 cancelEdit 不写值。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
+  --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
+  --ok:#137333; --ok-soft:#e6f4ea; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2{font-size:13px;margin:0 0 4px}
+.stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.fields{display:grid}
+.field{display:grid;grid-template-columns:128px minmax(0,1fr);gap:6px 16px;align-items:start;padding:13px 10px;border-top:1px solid var(--line);border-radius:10px}
+.field:first-of-type{border-top:0}
+.field.is-editing{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.field.is-saved{animation:savedFlash 1.1s ease}
+@keyframes savedFlash{0%{background:var(--ok-soft)}100%{background:transparent}}
+.field label,.field .flabel{color:var(--muted);font-size:13px;padding-top:8px}
+.view{display:flex;align-items:center;gap:8px;min-height:36px}
+.view-value{border:1px solid transparent;background:transparent;color:var(--ink);border-radius:8px;padding:7px 10px;margin-left:-10px;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.view-value:hover{border-color:var(--line);background:var(--panel)}
+.edit-btn{flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:12px}
+.edit-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.edit-btn svg{width:13px;height:13px}
+.editor{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.editor input,.editor select{flex:1 1 200px;min-height:38px;border:1px solid var(--accent);border-radius:9px;padding:8px 11px;background:var(--surface);color:var(--ink)}
+.editor input[aria-invalid="true"]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 16px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn:disabled{opacity:.55;cursor:wait}
+.hint-line{grid-column:2;color:var(--muted);font-size:12px;line-height:1.6}
+.error-line{grid-column:2;color:var(--danger);font-size:12px;line-height:1.6;font-weight:600}
+.error-line:empty{display:none}
+.undo-bar{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;border:1px solid #b9d8c2;background:var(--ok-soft);border-radius:12px;padding:11px 14px}
+.undo-bar.show{display:flex}
+.undo-bar p{margin:0;flex:1 1 240px;line-height:1.6}
+.undo-count{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.undo-track{flex:1 1 100%;height:4px;border-radius:999px;background:#cfe6d6;overflow:hidden}
+.undo-track i{display:block;height:100%;background:var(--ok);border-radius:inherit}
+.keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+.history{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.history h3{font-size:13px;margin:0}
+.history-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px;display:grid;gap:2px}
+.history-row{padding:7px 9px;border-radius:8px;color:var(--muted);font-size:12px;line-height:1.6}
+.history-row strong{color:var(--ink)}
+.empty{color:var(--muted);line-height:1.7;padding:8px;font-size:12px}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .panel h2,.history{grid-column:1/-1}
+}
+@media (max-width:520px){
+  .stage{padding:12px}
+  .field{grid-template-columns:1fr}
+  .field label,.field .flabel{padding-top:0}
+  .hint-line,.error-line{grid-column:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>内联编辑 · 就地改值与撤销恢复</h1>
+      <p class="sub">字段在查看态与编辑态之间就地切换：点值或按回车进入编辑，Enter / 失焦保存，Esc 取消，校验失败留在原地报错；保存后有一段撤销窗口可以恢复上一值。下方资料为虚构演示数据。</p>
+    </div>
+    <span class="source">参考 <a href="https://v10.carbondesignsystem.com/patterns/forms-pattern/" target="_blank" rel="noreferrer">Carbon 表单模式</a></span>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-labelledby="stage-title">
+      <h2 id="stage-title">项目资料（虚构）</h2>
+      <p class="note">一次只编辑一个字段。切换到另一个字段时，会先尝试保存当前字段；校验不过就留在原地。</p>
+      <div class="fields" id="fields"></div>
+
+      <div class="undo-bar" id="undo-bar" role="status">
+        <p id="undo-text"></p>
+        <span class="undo-count" id="undo-count"></span>
+        <button class="btn" id="undo-btn" type="button">撤销</button>
+        <button class="btn" id="undo-dismiss" type="button">关闭</button>
+        <span class="undo-track" aria-hidden="true"><i id="undo-track-fill"></i></span>
+      </div>
+
+      <p class="keys">键盘：<kbd>Tab</kbd> 到字段值，<kbd>Enter</kbd> / <kbd>F2</kbd> 开始编辑；编辑中 <kbd>Enter</kbd> 保存、<kbd>Esc</kbd> 取消；保存后 <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> 撤销（非编辑状态时）。</p>
+    </section>
+
+    <aside class="panel" aria-labelledby="panel-title">
+      <h2 id="panel-title">调参</h2>
+      <div class="group">
+        <label for="save-delay">模拟保存延迟 <output id="save-delay-out">450ms</output></label>
+        <input id="save-delay" type="range" min="0" max="1200" step="50" value="450">
+      </div>
+      <div class="group">
+        <label for="undo-window">撤销窗口 <output id="undo-window-out">8s</output></label>
+        <input id="undo-window" type="range" min="3" max="15" step="1" value="8">
+      </div>
+      <label class="check"><input id="strict" type="checkbox" checked> 严格校验（邮箱格式、长度与范围）</label>
+      <label class="check"><input id="reduce-motion" type="checkbox"> 减少动效（关掉保存闪烁）</label>
+      <button class="btn" id="reset" type="button">恢复演示数据</button>
+      <div class="history">
+        <h3>变更记录</h3>
+        <div class="history-list" id="history-list"><p class="empty">还没有变更。改任意一个字段试试。</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    设计参考：<a href="https://v10.carbondesignsystem.com/patterns/forms-pattern/" target="_blank" rel="noreferrer">Carbon Design System 表单模式</a>中「就地编辑（in-line editing）」与失焦内联校验的交互方向；上游 <a href="https://github.com/carbon-design-system/carbon" target="_blank" rel="noreferrer">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。本页为独立重实现，未复制或移植 Carbon 源码，未引入其依赖；状态机、校验与撤销逻辑均为原创，数据为虚构演示数据。
+  </footer>
+</div>
+<p class="sr-only" id="live" aria-live="polite"></p>
+
+<script>
+'use strict';
+const PARAMS={saveDelayMs:450,undoWindowMs:8000,strictValidation:true};
+const INITIAL=[
+  {id:'name',label:'项目名称',kind:'text',value:'星桥数据平台',hint:'2–24 个字符',format:v=>v},
+  {id:'owner',label:'负责人邮箱',kind:'email',value:'lin.wei@example.com',hint:'保存时校验邮箱格式',format:v=>v},
+  {id:'budget',label:'预算上限',kind:'number',value:'120000',hint:'0–1,000,000，单位元',format:v=>'¥ '+Number(v).toLocaleString('zh-CN')},
+  {id:'status',label:'项目状态',kind:'select',value:'进行中',options:['进行中','已暂停','已完成'],hint:'单选，改完即保存',format:v=>v},
+  {id:'priority',label:'优先级',kind:'select',value:'中',options:['高','中','低'],hint:'单选，改完即保存',format:v=>v}
+];
+let fields=INITIAL.map(f=>({...f}));
+let editingId=null,saving=false,lastChange=null,undoTimer=null,undoDeadline=0;
+const $=id=>document.getElementById(id);
+const fieldsEl=$('fields'),liveEl=$('live');
+const pencil='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+
+function announce(msg){liveEl.textContent='';requestAnimationFrame(()=>{liveEl.textContent=msg;});}
+function fieldById(id){return fields.find(f=>f.id===id);}
+
+function validateField(field,raw){
+  const value=String(raw).trim();
+  if(!value)return{ok:false,message:field.label+'不能为空。'};
+  if(!PARAMS.strictValidation)return{ok:true,value};
+  if(field.id==='name'&&(value.length<2||value.length>24))return{ok:false,message:'项目名称需要 2–24 个字符，当前 '+value.length+' 个。'};
+  if(field.id==='owner'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value))return{ok:false,message:'邮箱格式不对，示例：name@example.com。'};
+  if(field.id==='budget'){
+    const n=Number(value.replace(/[,\s¥]/g,''));
+    if(!Number.isFinite(n)||n<0||n>1000000)return{ok:false,message:'预算上限需要是 0–1,000,000 之间的数字。'};
+    return{ok:true,value:String(Math.round(n))};
+  }
+  return{ok:true,value};
+}
+
+function render(){
+  fieldsEl.textContent='';
+  for(const field of fields){
+    const row=document.createElement('div');
+    row.className='field'+(editingId===field.id?' is-editing':'');
+    row.dataset.field=field.id;
+    const label=document.createElement('span');
+    label.className='flabel';label.id='label-'+field.id;label.textContent=field.label;
+    row.append(label);
+    if(editingId===field.id)row.append(editorNode(field));
+    else row.append(viewNode(field));
+    const hint=document.createElement('span');
+    hint.className='hint-line';hint.id='hint-'+field.id;hint.textContent=field.hint;
+    row.append(hint);
+    const error=document.createElement('span');
+    error.className='error-line';error.id='error-'+field.id;error.setAttribute('role','alert');
+    row.append(error);
+    fieldsEl.append(row);
+  }
+}
+
+function viewNode(field){
+  const wrap=document.createElement('div');wrap.className='view';
+  const value=document.createElement('button');
+  value.type='button';value.className='view-value';value.id='view-'+field.id;
+  value.textContent=field.format(field.value);
+  value.setAttribute('aria-labelledby','label-'+field.id+' view-'+field.id);
+  value.title='点击编辑'+field.label;
+  value.addEventListener('click',()=>startEdit(field.id));
+  value.addEventListener('keydown',e=>{
+    if(e.key==='F2'){e.preventDefault();startEdit(field.id);}
+  });
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='edit-btn';
+  edit.innerHTML=pencil+'编辑';
+  edit.setAttribute('aria-label','编辑'+field.label);
+  edit.addEventListener('click',()=>startEdit(field.id));
+  wrap.append(value,edit);
+  return wrap;
+}
+
+function editorNode(field){
+  const wrap=document.createElement('div');wrap.className='editor';
+  let input;
+  if(field.kind==='select'){
+    input=document.createElement('select');
+    for(const opt of field.options){
+      const o=document.createElement('option');o.value=opt;o.textContent=opt;
+      if(opt===field.value)o.selected=true;
+      input.append(o);
+    }
+  }else{
+    input=document.createElement('input');
+    input.type=field.kind==='email'?'email':field.kind==='number'?'text':'text';
+    if(field.kind==='number')input.inputMode='numeric';
+    input.value=field.value;
+  }
+  input.id='input-'+field.id;
+  input.setAttribute('aria-labelledby','label-'+field.id);
+  input.setAttribute('aria-describedby','hint-'+field.id+' error-'+field.id);
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();commitEdit(field.id,'enter');}
+    else if(e.key==='Escape'){e.preventDefault();cancelEdit(field.id);}
+  });
+  input.addEventListener('input',()=>setError(field.id,''));
+  if(field.kind==='select')input.addEventListener('change',()=>commitEdit(field.id,'change'));
+  wrap.append(input);
+  const save=document.createElement('button');
+  save.type='button';save.className='btn primary';save.id='save-'+field.id;
+  save.textContent=saving?'保存中…':'保存';save.disabled=saving;
+  save.addEventListener('click',()=>commitEdit(field.id,'button'));
+  const cancel=document.createElement('button');
+  cancel.type='button';cancel.className='btn';cancel.textContent='取消';cancel.disabled=saving;
+  cancel.addEventListener('click',()=>cancelEdit(field.id));
+  wrap.append(save,cancel);
+  wrap.addEventListener('focusout',e=>{
+    if(saving||editingId!==field.id)return;
+    if(wrap.contains(e.relatedTarget))return;
+    commitEdit(field.id,'blur');
+  });
+  return wrap;
+}
+
+function setError(id,message){
+  const error=$('error-'+id),input=$('input-'+id);
+  if(error)error.textContent=message;
+  if(input){
+    if(message)input.setAttribute('aria-invalid','true');
+    else input.removeAttribute('aria-invalid');
+  }
+  if(message)announce(message);
+}
+
+function startEdit(id){
+  if(saving)return;
+  if(editingId&&editingId!==id){
+    const done=commitEdit(editingId,'switch');
+    if(!done)return;
+  }
+  editingId=id;render();
+  const input=$('input-'+id);
+  if(input){input.focus();if(input.select)input.select();}
+  announce('正在编辑'+fieldById(id).label+'，回车保存，Esc 取消。');
+}
+
+function cancelEdit(id){
+  if(saving)return;
+  editingId=null;render();
+  const view=$('view-'+id);if(view)view.focus();
+  announce('已取消编辑'+fieldById(id).label+'，值未改变。');
+}
+
+function commitEdit(id,via){
+  if(saving)return false;
+  const field=fieldById(id),input=$('input-'+id);
+  if(!field||!input)return false;
+  const result=validateField(field,input.value);
+  if(!result.ok){
+    setError(id,result.message);
+    if(via!=='blur')input.focus();
+    return false;
+  }
+  if(result.value===field.value){
+    editingId=null;render();
+    if(via==='enter'||via==='button'){const v=$('view-'+id);if(v)v.focus();}
+    announce(field.label+'没有变化。');
+    return true;
+  }
+  const previous=field.value;
+  saving=true;render();
+  const input2=$('input-'+id);if(input2)input2.disabled=true;
+  announce('正在保存'+field.label+'…');
+  setTimeout(()=>{
+    field.value=result.value;
+    saving=false;editingId=null;
+    lastChange={id,previous,next:result.value};
+    render();flashSaved(id);showUndo(field,previous,result.value);
+    logHistory(field,previous,result.value,'保存');
+    if(via==='enter'||via==='button'||via==='change'){
+      const v=$('view-'+id);if(v)v.focus();
+    }
+    announce(field.label+'已保存为 '+field.format(result.value)+'，可以撤销。');
+  },PARAMS.saveDelayMs);
+  return true;
+}
+
+function flashSaved(id){
+  if($('reduce-motion').checked)return;
+  const row=fieldsEl.querySelector('[data-field="'+id+'"]');
+  if(row)row.classList.add('is-saved');
+}
+
+function showUndo(field,previous,next){
+  clearInterval(undoTimer);
+  undoDeadline=Date.now()+PARAMS.undoWindowMs;
+  $('undo-text').textContent=field.label+'已从「'+field.format(previous)+'」改为「'+field.format(next)+'」。';
+  $('undo-bar').classList.add('show');
+  const tick=()=>{
+    const left=Math.max(0,undoDeadline-Date.now());
+    $('undo-count').textContent=Math.ceil(left/1000)+' 秒后不可撤销';
+    $('undo-track-fill').style.width=(left/PARAMS.undoWindowMs*100)+'%';
+    if(left<=0)hideUndo();
+  };
+  tick();undoTimer=setInterval(tick,120);
+}
+function hideUndo(){
+  clearInterval(undoTimer);undoTimer=null;lastChange=null;
+  $('undo-bar').classList.remove('show');
+}
+function undoLast(){
+  if(!lastChange||saving)return;
+  const field=fieldById(lastChange.id);
+  const beforeUndo=field.value;
+  field.value=lastChange.previous;
+  const restored=lastChange.previous;
+  hideUndo();render();flashSaved(field.id);
+  logHistory(field,beforeUndo,restored,'撤销');
+  const view=$('view-'+field.id);if(view)view.focus();
+  announce(field.label+'已撤销，恢复为 '+field.format(restored)+'。');
+}
+
+function logHistory(field,from,to,action){
+  const list=$('history-list');
+  const empty=list.querySelector('.empty');if(empty)empty.remove();
+  const row=document.createElement('p');row.className='history-row';
+  const strong=document.createElement('strong');strong.textContent=action+' · '+field.label;
+  row.append(strong,document.createTextNode('：「'+field.format(from)+'」→「'+field.format(to)+'」'));
+  list.prepend(row);
+}
+
+$('undo-btn').addEventListener('click',undoLast);
+$('undo-dismiss').addEventListener('click',()=>{hideUndo();announce('已关闭撤销提示。');});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!editingId&&lastChange){
+    e.preventDefault();undoLast();
+  }
+});
+$('save-delay').addEventListener('input',e=>{
+  PARAMS.saveDelayMs=Number(e.target.value);
+  $('save-delay-out').textContent=PARAMS.saveDelayMs+'ms';
+});
+$('undo-window').addEventListener('input',e=>{
+  PARAMS.undoWindowMs=Number(e.target.value)*1000;
+  $('undo-window-out').textContent=e.target.value+'s';
+});
+$('strict').addEventListener('change',e=>{
+  PARAMS.strictValidation=e.target.checked;
+  announce(e.target.checked?'已开启严格校验。':'已切换为宽松校验，只要求非空。');
+});
+$('reset').addEventListener('click',()=>{
+  if(saving)return;
+  fields=INITIAL.map(f=>({...f}));editingId=null;hideUndo();
+  $('history-list').innerHTML='<p class="empty">还没有变更。改任意一个字段试试。</p>';
+  render();announce('演示数据已恢复。');
+});
+if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)$('reduce-motion').checked=true;
+render();
+</script>
+</body>
+</html>
