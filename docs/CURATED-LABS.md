@@ -765,6 +765,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 78 轮（2026-12-07，主题：钢琴练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 85. [在线编程 · 题单筛选、代码编辑与判题进度](../demos/curated/coding-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Loading 与 Notifications 覆盖等待与反馈）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/coding-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；题目、通过率与判题结果均为虚构演示数据，不执行用户代码、不联网判题，判题由本地脚本按预置用例与代码关键词命中模拟并明确标注，代码只留在页面内存、不保存。筛选、编辑与判题状态机为自写，沙箱与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八道题，`filterProblems` 按难度、标签与通过率上限筛选，`sortProblems` 按通过率、提交量或用例数排序，所选不在结果中拦截提交（自测不受限）；深色代码编辑区行号同步，`onEditorKeydown` Tab 缩进与 Shift+Tab 减少缩进，各题各语言代码页面内存保留；`judgeSignals`/`verdictFor` 按解法关键词命中估算通过用例（代码过短判编译错误），`caseResult` 逐条耗时内存示意；`startJudge` 分样例自测与提交判题，`advanceJudge` 先消化队列再推进排队、编译、运行用例、完成，运行阶段先揭示一半用例；提交全过记入题单进度，`practiceCheckin` 须先通过一题才可打卡，aria-live 播报、响应式、prefers-reduced-motion。与代码编辑多光标、表格公式求值、录播章节测验的区别是题单筛选、代码编辑与模拟判题状态机。
+- 优先精调：题目构成与难度标签梯度、模拟判题关键词口径、编辑器缩进与行号同步、判题阶段与用例揭示节奏、队列模拟与打卡门槛。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
+- 链式内嵌第 79 轮（2026-12-07，主题：编程练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

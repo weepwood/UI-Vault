@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线编程 · 题单筛选、代码编辑与判题进度</title>
+<style>
+/* TUNING
+主题：纸面暖白底 + 墨色代码区 + 朱红点缀；判题阶段、用例通过/失败与题目难度
+均用文字加边框/标记双表达，不只靠颜色区分。题目虚构，判题为本地脚本模拟。
+布局阈值：>1040px 左侧题单/题目/编辑器 + 右侧判题/进度栏；<1040px 单列。
+可调交互：题目在 PROBLEMS，判题阶段在 STAGES，打卡时长在 CHECKIN_MINUTES，
+队列与取消规则在 PARAMS，模拟判题口径在 judgeSignals/verdictFor。
+*/
+:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#7a7264;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--code-bg:#26221d;--code-ink:#f2ead9;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.option .solved{color:var(--ok);font-weight:700}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 4px;border-bottom:1px dashed var(--line);text-align:left}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.pass td{color:var(--ok)}
+tr.fail td{color:var(--accent-dark);font-weight:600}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.card.bad{border-color:var(--accent);background:var(--accent-soft)}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+.sample{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sample pre,.statement{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;white-space:pre-wrap;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.sample b{font-size:12px;color:var(--muted)}
+.editor{display:grid;grid-template-columns:44px 1fr;border:1px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--code-bg)}
+.gutter{color:#9a917e;text-align:right;padding:12px 8px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #453e33}
+textarea{border:none;background:transparent;color:var(--code-ink);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:12px;min-height:220px;resize:vertical;white-space:pre;overflow:auto}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}.sample{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线编程 · 题单筛选、代码编辑与判题进度</h1>
+<p class="lede">虚构演示：题目、通过率与判题结果均为虚构数据；<strong>不执行你的代码、不联网判题</strong>，运行自测与提交判题都由本地脚本按预置用例与代码关键词命中模拟并明确标注，代码只留在页面内存、不保存。先按难度与标签筛选题目，在编辑器里写解法（Tab 缩进、行号同步），再跑样例自测、提交看判题四阶段与逐条用例结果。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-list">
+<h2 id="h-list">1 · 选题单</h2>
+<div class="chips" id="level-chips" role="group" aria-label="按难度筛选"></div>
+<div class="row">
+<label>标签 <select id="tag" aria-label="标签">
+<option value="全部">全部</option><option value="数组">数组</option><option value="字符串">字符串</option><option value="动态规划">动态规划</option><option value="图">图</option><option value="二分">二分</option><option value="栈">栈</option>
+</select></label>
+<label>通过率 <select id="rate-cap" aria-label="通过率上限">
+<option value="0">不限</option><option value="40">40% 内（较难）</option><option value="60">60% 内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rateDesc">通过率高到低</option><option value="rateAsc">通过率低到高</option><option value="submissions">提交量</option><option value="cases">用例数</option>
+</select></label>
+</div>
+<div class="options" id="problems" style="margin-top:12px"></div>
+<p class="hint" id="list-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-problem">
+<h2 id="h-problem">2 · 题目与样例</h2>
+<div id="problem"></div>
+</section>
+<section class="panel" aria-labelledby="h-editor">
+<h2 id="h-editor">3 · 代码编辑（仅页面内存）</h2>
+<div class="row" style="margin:0 0 10px">
+<label>语言 <select id="language" aria-label="语言">
+<option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="C++">C++</option>
+</select></label>
+<button class="act" type="button" id="starter">恢复模板</button>
+<span class="hint" id="code-stats"></span>
+</div>
+<div class="editor">
+<div class="gutter" id="gutter" aria-hidden="true">1</div>
+<textarea id="code" aria-label="代码编辑区，Tab 插入两个空格，Shift 加 Tab 减少缩进" spellcheck="false"></textarea>
+</div>
+<p class="hint">Tab 插入两个空格，Shift+Tab 减少当前行缩进；行号随滚动同步。模拟判题按题目关键词命中估算通过用例，补全解法关键词（如循环、排序、哈希表）可提高通过数——这只是演示口径，不代表真实判题。</p>
+<div class="row">
+<button class="act" type="button" id="selftest">运行样例自测（模拟）</button>
+<button class="act primary" type="button" id="submit">提交判题（模拟）</button>
+<button class="act" type="button" id="simulate-queue">模拟他人提交排队（演示）</button>
+</div>
+<div id="blocker"></div>
+<h3>练习打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-judge">
+<h2 id="h-judge">判题进度（模拟）</h2>
+<div id="judge"><p class="hint">尚未运行自测或提交。</p></div>
+<div class="row">
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-progress">
+<h2 id="h-progress">题单完成进度</h2>
+<div id="progress"></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。题目与判题均为虚构模拟。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={queueStart:2,queueAdd:3};
+const LEVELS=["全部","入门","进阶","挑战"];
+const STAGES=["排队","编译","运行用例","完成"];
+const CHECKIN_MINUTES=[15,30,45];
+const PROBLEMS=[
+{id:"c1",title:"两数之和",level:"入门",tags:["数组","哈希表"],passRate:72,submissions:98200,caseCount:10,timeLimitMs:1000,memoryLimitMB:256,statement:"给定整数数组与目标值，返回和为目标值的两个下标（保证恰有一解）。",samples:[{input:"nums=[2,7,11,15], target=9",output:"[0,1]"},{input:"nums=[3,2,4], target=6",output:"[1,2]"}],signals:["for","map","dict","hash","target"]},
+{id:"c2",title:"有效括号",level:"入门",tags:["字符串","栈"],passRate:68,submissions:76400,caseCount:10,timeLimitMs:1000,memoryLimitMB:256,statement:"给定只含 ()[]{} 的字符串，判断括号是否按正确顺序闭合。",samples:[{input:'s="()[]{}"',output:"true"},{input:'s="(]"',output:"false"}],signals:["stack","push","pop","for"]},
+{id:"c3",title:"最长回文子串",level:"进阶",tags:["字符串","动态规划"],passRate:45,submissions:52100,caseCount:12,timeLimitMs:2000,memoryLimitMB:256,statement:"给定字符串，返回其中最长的回文子串。",samples:[{input:'s="babad"',output:'"bab"'},{input:'s="cbbd"',output:'"bb"'}],signals:["for","dp","expand","while","max"]},
+{id:"c4",title:"合并区间",level:"进阶",tags:["数组","排序"],passRate:58,submissions:43800,caseCount:12,timeLimitMs:1000,memoryLimitMB:256,statement:"合并所有重叠区间，返回互不重叠的区间数组。",samples:[{input:"[[1,3],[2,6],[8,10]]",output:"[[1,6],[8,10]]"},{input:"[[1,4],[4,5]]",output:"[[1,5]]"}],signals:["sort","for","merge","append"]},
+{id:"c5",title:"岛屿数量",level:"进阶",tags:["图","搜索"],passRate:52,submissions:39600,caseCount:12,timeLimitMs:1000,memoryLimitMB:256,statement:"给定 01 网格，统计由相邻陆地连成的岛屿数量。",samples:[{input:'[["1","1","0"],["1","0","0"],["0","0","1"]]',output:"2"},{input:'[["0","0"],["0","0"]]',output:"0"}],signals:["dfs","bfs","visited","for","queue"]},
+{id:"c6",title:"搜索旋转数组",level:"进阶",tags:["数组","二分"],passRate:49,submissions:35200,caseCount:12,timeLimitMs:1000,memoryLimitMB:256,statement:"在旋转过的升序数组中查找目标值，要求对数时间。",samples:[{input:"nums=[4,5,6,7,0,1,2], target=0",output:"4"},{input:"nums=[4,5,6,7,0,1,2], target=3",output:"-1"}],signals:["while","mid","left","right","binary"]},
+{id:"c7",title:"编辑距离",level:"挑战",tags:["字符串","动态规划"],passRate:38,submissions:28700,caseCount:14,timeLimitMs:2000,memoryLimitMB:512,statement:"把单词 A 变成单词 B 所需的最少插入、删除、替换次数。",samples:[{input:'a="horse", b="ros"',output:"3"},{input:'a="intention", b="execution"',output:"5"}],signals:["dp","for","min","table"]},
+{id:"c8",title:"课程表拓扑",level:"挑战",tags:["图","拓扑排序"],passRate:34,submissions:21900,caseCount:14,timeLimitMs:2000,memoryLimitMB:512,statement:"给定课程先修关系，判断能否修完所有课程。",samples:[{input:"n=2, pre=[[1,0]]",output:"true"},{input:"n=2, pre=[[1,0],[0,1]]",output:"false"}],signals:["indegree","queue","topo","for","graph"]}];
+const STARTERS={
+Python:"# 在此写解法（演示：不执行代码，判题为本地模拟）\ndef solve():\n    # TODO: 补全解法\n    pass\n",
+JavaScript:"// 在此写解法（演示：不执行代码，判题为本地模拟）\nfunction solve() {\n  // TODO: 补全解法\n}\n",
+"C++":"// 在此写解法（演示：不执行代码，判题为本地模拟）\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  // TODO: 补全解法\n  return 0;\n}\n"};
+let state;
+function initialState(){return{level:"全部",tag:"全部",rateCap:0,sort:"rateDesc",problemId:"c1",language:"Python",codes:{},solved:new Set(),attempts:{},judge:null,queueAhead:PARAMS.queueStart,checkin:{count:0,minutes:0},log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function problemById(id){return PROBLEMS.find(p=>p.id===id);}
+function filterProblems(){return PROBLEMS.filter(p=>(state.level==="全部"||p.level===state.level)&&(state.tag==="全部"||p.tags.includes(state.tag))&&(state.rateCap===0||p.passRate<=state.rateCap));}
+function sortProblems(list){const arr=list.slice();if(state.sort==="rateAsc")arr.sort((a,b)=>a.passRate-b.passRate||b.submissions-a.submissions);else if(state.sort==="submissions")arr.sort((a,b)=>b.submissions-a.submissions);else if(state.sort==="cases")arr.sort((a,b)=>a.caseCount-b.caseCount||b.passRate-a.passRate);else arr.sort((a,b)=>b.passRate-a.passRate||b.submissions-a.submissions);return arr;}
+function setLevel(v){state.level=v;renderAll();}
+function setTag(v){state.tag=v;renderAll();}
+function setRateCap(v){state.rateCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function codeKey(){return state.problemId+"|"+state.language;}
+function currentCode(){const k=codeKey();if(state.codes[k]===undefined)state.codes[k]=STARTERS[state.language];return state.codes[k];}
+function selectProblem(id){saveCode();state.problemId=id;const p=problemById(id);announce("已选择题目 "+p.title+"（"+p.level+" · 通过率 "+p.passRate+"%）");renderAll();}
+function setLanguage(v){saveCode();state.language=v;announce("语言已切换为 "+v+"，各语言代码分别保留在页面内存。");renderAll();}
+function saveCode(){const el=$("code");if(el)state.codes[codeKey()]=el.value;}
+function restoreStarter(){state.codes[codeKey()]=STARTERS[state.language];announce("已恢复 "+state.language+" 模板。");renderAll();}
+function codeStats(code){const lines=code.split("\n").length;return{lines,chars:code.length};}
+function updateLineNumbers(){const el=$("code");const n=el.value.split("\n").length;let html="";for(let i=1;i<=n;i++)html+=i+"\n";$("gutter").textContent=html;$("gutter").scrollTop=el.scrollTop;const s=codeStats(el.value);$("code-stats").textContent="共 "+s.lines+" 行 · "+s.chars+" 字符（仅页面内存）";}
+function onEditorKeydown(ev){const el=ev.currentTarget;if(ev.key!=="Tab")return;ev.preventDefault();const start=el.selectionStart;const end=el.selectionEnd;const value=el.value;if(ev.shiftKey){const lineStart=value.lastIndexOf("\n",start-1)+1;const remove=value.slice(lineStart,lineStart+2)==="  "?2:value[lineStart]===" "?1:0;if(remove){el.value=value.slice(0,lineStart)+value.slice(lineStart+remove);el.selectionStart=el.selectionEnd=Math.max(lineStart,start-remove);}}else{el.value=value.slice(0,start)+"  "+value.slice(end);el.selectionStart=el.selectionEnd=start+2;}saveCode();updateLineNumbers();}
+function judgeSignals(code,problem){const lower=code.toLowerCase();const hits=problem.signals.filter(s=>lower.includes(s));return{hits,total:problem.signals.length,ratio:problem.signals.length?hits.length/problem.signals.length:0};}
+function verdictFor(code,problem,mode){const total=mode==="self"?problem.samples.length:problem.caseCount;if(code.trim().length<15)return{verdict:"编译错误（模拟）",passed:0,total,compileError:true};const sig=judgeSignals(code,problem);const passed=sig.ratio>=1?total:Math.floor(total*sig.ratio);return{verdict:passed===total?"通过（模拟）":"答案错误（模拟）",passed,total,compileError:false,hits:sig.hits};}
+function caseResult(problem,index,passedCount,compileError){if(compileError)return{status:"未运行",timeMs:0,memoryMB:0};let h=0;const s=problem.id+"|"+index;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;const pass=index<passedCount;return{status:pass?"通过":"失败",timeMs:pass?8+h%120:problem.timeLimitMs,memoryMB:12+h%40};}
+function submitBlocker(){if(state.judge&&state.judge.stage<3)return"已有判题进行中，完成或取消后再提交。";const p=problemById(state.problemId);if(!filterProblems().some(x=>x.id===p.id))return"所选题目不在当前筛选结果中，请调整筛选或重新选择后再提交（自测不受限）。";return"";}
+function startJudge(mode){saveCode();if(mode==="submit"){const blocker=submitBlocker();if(blocker){announce(blocker);renderAll();return;}}if(state.judge&&state.judge.stage<3){announce("已有判题进行中，完成或取消后再开始。");return;}const problem=problemById(state.problemId);const code=currentCode();const result=verdictFor(code,problem,mode);state.judge={mode,problemId:problem.id,language:state.language,stage:0,revealed:0,verdict:result.verdict,passed:result.passed,total:result.total,compileError:result.compileError,hits:result.hits||[]};if(mode==="submit")state.attempts[problem.id]=(state.attempts[problem.id]||0)+1;announce((mode==="self"?"样例自测":"提交判题")+"已排队（模拟），前方 "+state.queueAhead+" 份提交。");log((mode==="self"?"运行样例自测":"提交判题")+"："+problem.title+"（"+state.language+"，模拟）。");renderAll();}
+function runSelfTest(){startJudge("self");}
+function submitJudge(){startJudge("submit");}
+function advanceJudge(){const j=state.judge;if(!j||j.stage>=3)return;if(j.stage===0&&state.queueAhead>0){state.queueAhead--;announce("判题队列推进（模拟），前方还剩 "+state.queueAhead+" 份。");renderAll();return;}j.stage++;if(j.stage===2)j.revealed=Math.ceil(j.total/2);if(j.stage===3){j.revealed=j.total;const problem=problemById(j.problemId);if(j.mode==="submit"&&j.passed===j.total&&!j.compileError){const first=!state.solved.has(j.problemId);state.solved.add(j.problemId);log(problem.title+" 判题通过（模拟）"+(first?"，首次通过。":"。"));}announce("判题完成（模拟）："+j.verdict+"，通过 "+j.passed+"/"+j.total+" 个用例。");log("判题完成（模拟）："+problem.title+" "+j.verdict+"，"+j.passed+"/"+j.total+"。");}else announce("判题进度（模拟）："+STAGES[j.stage]);renderAll();}
+function cancelJudge(){const j=state.judge;if(!j||j.stage>=3)return;state.judge=null;announce("已取消本次判题（模拟），不计入通过。");log("取消判题（模拟）。");renderAll();}
+function simulateQueue(){state.queueAhead+=PARAMS.queueAdd;announce("脚本模拟他人提交，判题队列前方增加到 "+state.queueAhead+" 份（演示）。");log("模拟他人提交排队，前方 "+state.queueAhead+" 份。");renderAll();}
+function solvedProgress(){const done=state.solved.size;const total=PROBLEMS.length;return{done,total,pct:Math.round(done/total*100)};}
+function practiceCheckin(minutes){if(state.solved.size===0){announce("请先通过至少一道题，再练习打卡。");return;}state.checkin.count++;state.checkin.minutes+=minutes;announce("练习打卡成功：本次 "+minutes+" 分钟，累计 "+state.checkin.count+" 次共 "+state.checkin.minutes+" 分钟（演示）");log("练习打卡 "+minutes+" 分钟，累计 "+state.checkin.minutes+" 分钟。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function renderProblems(){$("level-chips").innerHTML=LEVELS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.level===s)+'" data-level="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-level]").forEach(b=>b.addEventListener("click",()=>setLevel(b.dataset.level)));const list=sortProblems(filterProblems());$("problems").innerHTML=list.length?list.map(p=>'<button type="button" class="option" aria-pressed="'+(state.problemId===p.id)+'" data-problem="'+p.id+'"><b>'+escapeHtml(p.title)+(state.solved.has(p.id)?' <span class="solved">已通过</span>':"")+"</b><span>"+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"%</span><span>提交 "+p.submissions+" · 用例 "+p.caseCount+" · 时限 "+p.timeLimitMs+"ms</span></button>").join(""):'<p class="hint">没有符合筛选的题目，请放宽条件。</p>';document.querySelectorAll("[data-problem]").forEach(b=>b.addEventListener("click",()=>selectProblem(b.dataset.problem)));const cur=problemById(state.problemId);$("list-hint").textContent="当前选择："+cur.title+"（"+cur.level+"）"+(list.some(p=>p.id===cur.id)?"":"；不在当前筛选结果中，提交判题将被拦截。");}
+function renderProblem(){const p=problemById(state.problemId);let html="<p><b>"+escapeHtml(p.title)+"</b> · "+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"% · 提交 "+p.submissions+"<br>时间限制 "+p.timeLimitMs+"ms · 内存限制 "+p.memoryLimitMB+"MB · 判题用例 "+p.caseCount+" 个 · 本题已提交 "+(state.attempts[p.id]||0)+" 次（模拟）</p>";html+='<div class="statement">'+escapeHtml(p.statement)+"</div>";p.samples.forEach((s,i)=>{html+='<div class="sample"><div><b>样例 '+(i+1)+' 输入</b><pre>'+escapeHtml(s.input)+'</pre></div><div><b>样例 '+(i+1)+' 输出</b><pre>'+escapeHtml(s.output)+"</pre></div></div>";});$("problem").innerHTML=html;}
+function renderEditor(){const el=$("code");const code=currentCode();if(el.value!==code)el.value=code;$("language").value=state.language;updateLineNumbers();const blocker=submitBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("submit").disabled=!!blocker;$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));$("checkin-hint").textContent="须先通过至少一道题才能打卡；已打卡 "+state.checkin.count+" 次，累计 "+state.checkin.minutes+" 分钟（演示记录）。";}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderJudge(){const el=$("judge");const j=state.judge;let html="<p class=\"hint\">判题队列前方 "+state.queueAhead+" 份提交（模拟）。</p>";if(!j){el.innerHTML=html+'<p class="hint">尚未运行自测或提交。</p>';return;}const problem=problemById(j.problemId);html+="<p><b>"+(j.mode==="self"?"样例自测":"提交判题")+" · "+escapeHtml(problem.title)+"</b>（"+j.language+"，模拟）</p>"+stageHtml(j.stage);if(j.stage===0)html+='<p class="hint">排队中：前方 '+state.queueAhead+" 份，推进判题可逐份消化队列。</p>";if(j.compileError&&j.stage>=2)html+='<div class="card bad">编译错误（模拟）：代码过短或未补全解法，用例未运行。请补全后重新提交。</div>';if(j.revealed>0&&!j.compileError){html+="<table><tr><th>用例</th><th>结果</th><th class=\"num\">耗时</th><th class=\"num\">内存</th></tr>";for(let i=0;i<j.revealed;i++){const r=caseResult(problem,i,j.passed,j.compileError);html+='<tr class="'+(r.status==="通过"?"pass":"fail")+'"><td>'+(j.mode==="self"?"样例 ":"用例 ")+(i+1)+"</td><td>"+r.status+'</td><td class="num">'+r.timeMs+'ms</td><td class="num">'+r.memoryMB+"MB</td></tr>";}html+="</table>";if(j.stage<3)html+='<p class="hint">已揭示 '+j.revealed+"/"+j.total+" 个用例结果（模拟）。</p>";}if(j.stage===3){const ok=j.passed===j.total&&!j.compileError;html+='<div class="card'+(ok?"":" bad")+'">'+j.verdict+"：通过 "+j.passed+"/"+j.total+" 个用例"+(j.hits.length?"；命中的解法关键词："+j.hits.join("、"):"；未命中解法关键词")+"。判题为本地脚本模拟，不代表真实运行结果。</div>";}html+='<div class="row">';if(j.stage<3)html+='<button class="act primary" type="button" id="advance-judge">模拟推进：'+(j.stage===0&&state.queueAhead>0?"消化队列":STAGES[j.stage+1])+"</button>";if(j.stage<3)html+='<button class="act" type="button" id="cancel-judge">取消判题</button>';html+="</div>";el.innerHTML=html;const adv=$("advance-judge");if(adv)adv.addEventListener("click",advanceJudge);const cc=$("cancel-judge");if(cc)cc.addEventListener("click",cancelJudge);}
+function renderProgress(){const p=solvedProgress();$("progress").innerHTML='<p class="hint">题单已通过 '+p.done+"/"+p.total+" 题，进度 "+p.pct+'%。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="题单完成进度"><i style="width:'+p.pct+'%"></i></div><p class="hint">'+PROBLEMS.map(x=>escapeHtml(x.title)+(state.solved.has(x.id)?"（已通过）":"")).join("、")+"</p>";$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderProblems();renderProblem();renderEditor();renderJudge();renderProgress();}
+$("tag").addEventListener("change",e=>setTag(e.target.value));
+$("rate-cap").addEventListener("change",e=>setRateCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("language").addEventListener("change",e=>setLanguage(e.target.value));
+$("starter").addEventListener("click",restoreStarter);
+$("code").addEventListener("keydown",onEditorKeydown);
+$("code").addEventListener("input",()=>{saveCode();updateLineNumbers();});
+$("code").addEventListener("scroll",()=>{$("gutter").scrollTop=$("code").scrollTop;});
+$("selftest").addEventListener("click",runSelfTest);
+$("submit").addEventListener("click",submitJudge);
+$("simulate-queue").addEventListener("click",simulateQueue);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>
