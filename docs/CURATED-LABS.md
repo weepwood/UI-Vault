@@ -1279,6 +1279,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Loading 模式的骨架态口径方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。看板与数值均为自写虚构。
 - 链式内嵌第 135 轮（2026-12-07，主题：骨架屏实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 142. [在线计数徽章 · 聚合口径、溢出封顶与已读清零](../demos/curated/count-badge-lab/index.html)
+
+- 来源：[Carbon Design System · Status indicators 模式](https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators) 的 Badge indicator 小节（带数字徽章用于有新条目或更新条目的确切计数、且用户需要知道更新数量时，最常出现在头部通知区、与头像或图标并用，徽章显示在幽灵图标按钮之上、用户确认后清除，带数字徽章计数上限为三位数、最后一位用加号；无数字圆点徽章用于有新通知但确切数量未知或不重要时）与 Carbon 官方 Svelte 组件库的 [BadgeIndicator 文档](https://svelte.carbondesignsystem.com/components/BadgeIndicator)（省略 count 或为 0 时呈现空圆点、数值大于 999 显示「999+」、字符串可覆盖封顶、UI Shell 头部通知为典型位置）；实施前实际打开两个官方页面核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。Carbon 主站没有独立的计数徽章组件页（口径散在模式页与 Svelte 文档中），如实标注；封顶档位 Carbon 口径为三位数上限，本实验为便于小计数对照改作 9+ / 99+ 两档实验变量，多来源聚合、静音不计入总数与封顶变化播报均为自定口径，不冒充原文。
+- 文件：`demos/curated/count-badge-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与计数均为本地虚构占位（云岭观测站消息中心：私信 / 提及 / 待办），状态只在页面内存，不联网、不保存。聚合与封顶状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：三个来源的真实计数为唯一数据源，一切徽章由 `badgeFor` 纯函数按封顶档位与呈现模式派生——计数 0 不渲染，数字模式下超过封顶显示「9+ / 99+」，圆点模式只显点但读数表与无障碍名称仍给真实计数；总计数 `totalCount` 只汇总未静音来源，总徽章对总计数走同一次 `badgeFor`，改档位或模式时全部徽章同时重新派生、真实计数不变；一切计数变化只经 `applyEvent`（增减事件、负增量钳制到 0）与 `clearSource`（点开清零）两入口，bad-source / bad-delta / already-zero / bad-value / bad-mode / bad-cap 六类拦截分别计数；静音经 `setMuted` 只改「是否计入总徽章」，来源计数与徽章保留并标静音、取消后立即重新计入；aria-live 只播报清零、封顶进入/离开（由 `cappedIds` 前后对比派生）与拦截原因，普通增减不刷屏；本页无逻辑时钟，`prefers-reduced-motion` 只关徽章缩放过渡。与 notification-center-lab 的区别是只研究计数聚合（对方为通知列表级未读管理），与 avatar-group-lab 的 badgeLabelFor 的区别是事件驱动的多来源聚合（对方为名单折叠的静态计数），与普通资产 notification-badge-pop 的区别是口径可调可读数（对方为单徽章动效成品）。
+- 优先精调：badgeFor 的封顶与圆点派生、totalCount 的静音聚合口径、applyEvent 的钳制与封顶变化结算、clearSource 的清零与总徽章重派生、六类拦截的分类。
+- 授权边界：仅参考 Carbon Status indicators 模式与 Svelte BadgeIndicator 文档的徽章口径方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。消息中心与计数均为自写虚构。
+- 链式内嵌第 136 轮（2026-12-07，主题：计数徽章实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
