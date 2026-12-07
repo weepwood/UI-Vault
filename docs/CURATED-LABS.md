@@ -1261,6 +1261,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Motion animate() 的数值补间方向，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。指标与数值均为自写虚构。
 - 链式内嵌第 133 轮（2026-12-07，主题：数字滚动实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 140. [在线密码输入 · 规则校验、强度派生与可见性切换](../demos/curated/password-input-lab/index.html)
+
+- 来源：[Carbon Design System · Text input](https://carbondesignsystem.com/components/text-input/usage/) 用法中的 Password input 小节（密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求）与同页实时校验口径（实时校验保持数据干净、无效内容进入 error 态并给出错误信息）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。强度口径另参考 [NIST SP 800-63B](https://pages.nist.gov/800-63-3/sp800-63b.html)（美国政府出版物，公有领域）的长度优先思想：长度是首要杠杆、字符组合规则不被推荐（第 4 版为不得施加）、应允许粘贴与密码管理器、建议提供显示密码选项；本实验的简化偏离如实标注——字符类要求开关是作为实验变量保留的对照组、强度公式为自定简化（NIST 不提供强度评分公式）、长度下限三档（8/12/16）是实验变量而非 NIST 数值，均不冒充规范原文。
+- 文件：`demos/curated/password-input-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与示例密码均为本地虚构占位（云岭观测站账号注册），密码只存页面内存、不联网、不保存，页内显著提示勿输入真实密码。规则派生与强度派生为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切密码值变更只经单入口 `setPassword`（键入与粘贴都由 input 事件汇入、粘贴不拦截整段同路，非文本 bad-type 拦截、同值不重复计 edits），明文只存在 state 与输入框本身，`summary` 只派生长度、字符类构成、逐条规则结果与强度，绝不回显明文（已用断言验证）；规则集由 `checkRules` 按配置现算——长度下限三档（8/12/16，`setMinLen` 只接受这三档）与四个字符类要求开关（`setRequire` 校验 key 与布尔），改配置只改规则不改密码本身，未启用规则不参与通过判定；`confirmPassword` 在空密码或规则未全过时以 rules-unmet 拦截并逐条列出未通过规则，全过只计次不保存（演示口径）；强度由 `strengthOf` 纯函数独立派生 0–4 分（长度分 ≥8/≥12/≥20 得 1/2/3 + 多样性分 3 类 1 分、4 类 2 分 − 惩罚：`repeatRun` ≥3 扣 1、`sequenceRun` ≥4 扣 1，钳制 0–4），与规则相互独立——预置对照示例 `Password1234` 默认规则全过但强度 2（中等，含 1234 序列惩罚），长口令 `yunling station morning fog` 强度 3（较强）却因缺大写与数字不合规，关掉这两项要求后同一口令立刻合规；强度以 4 段条 + 文字等级 + 得分构成明细同源呈现、不只靠颜色；可见性切换只经 `toggleVisibility` 翻 visible，输入框节点只构建一次、仅改 type 属性，不改值、不重建、焦点与光标保持，按钮 aria-pressed 呈现状态；反馈与 aria-live 只含长度、通过条数与强度等级、不逐字播报且不含明文；本页无逻辑时钟，`prefers-reduced-motion` 只关过渡。与 tag-input-lab 的区别是单值秘密的规则/强度派生（对方为多值录入解析与分级拦截），与 inline-edit-lab 的区别是无编辑态切换、校验实时派生，与 stepper-lab 的区别是对象为文本秘密而非数值解析钳制。
+- 优先精调：setPassword 单入口与明文不进读数的边界、checkRules 的配置派生与改配置不改密码、strengthOf 的长度优先与两类惩罚、两个对照示例的独立性演示、可见性切换的单节点改 type 口径。
+- 授权边界：仅参考 Carbon Text input（Password input 小节）用法与 NIST SP 800-63B 的长度优先思想，**没有复制 Carbon 组件源码**，未引入其依赖；派生函数为独立实现。场景与示例密码均为自写虚构。
+- 链式内嵌第 134 轮（2026-12-07，主题：密码输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
