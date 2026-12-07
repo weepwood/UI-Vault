@@ -1198,6 +1198,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考标签页规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。面板文案与读数均为自写虚构。
 - 链式内嵌第 126 轮（2026-12-07，主题：标签页实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 133. [在线手风琴 · 展开折叠、单开互斥与键盘导航](../demos/curated/accordion-lab/index.html)
+
+- 来源：[W3C APG · Accordion Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/) 的手风琴规范（标题是包在标题元素内的 button 且为其唯一元素、面板可见时 aria-expanded="true"、标题以 aria-controls 指向面板、面板不可收起时标题 aria-disabled="true"、面板可选 role="region" 并以 aria-labelledby 反指标题且同时可展开面板超过约 6 个时应避免 region 泛滥、Enter/Space 切换、Tab 逐个到达所有可聚焦元素；↑/↓/Home/End 标题间移焦为模式页示例的可选键盘支持）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/accordion-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；问答文案均为本地虚构占位，状态只在页面内存，不联网、不保存。单入口、展开集合与锁定口径状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构访客常见问题 6 节（「团体接待」禁用，同时可展开的面板至多 5 个）——一切展开/收起只经单入口 `setExpanded` 改变，统一做 id 与布尔校验、禁用拦截（计数并播报原因）、同值拦截与「收起最后一节」拦截，`toggleSection` 只是取反包装；展开模式两档对照：single 单开互斥（展开一节自动收起其余，自动收起不单独计数、写进同一条播报）与 multi 允许多开（各节独立），切回单开且展开多节时经 `setMode` 保留文档顺序最靠前的一节；「允许全部收起」口径只约束单开模式——不允许时唯一展开的节被 `isCollapseLocked` 锁定、标题按 APG 条目置 aria-disabled 并标「不可收起」，收起被拦截并播报出路，关掉该口径且当前零展开时自动展开第一节可用节以满足「至少一节展开」的不变量；每节标题为原生 button 包在 h3 内，aria-expanded 标记展开态、aria-controls 指向面板，面板 role="region" 以 aria-labelledby 反指标题成对关联；键盘 Enter/Space 由原生 button 的 click 承担（keydown 不重复处理，避免双重切换），↑/↓ 经 `stepFocus`/`nextEnabledId` 在标题间移焦（首尾循环、跳过禁用节），Home/End 经 `goBoundary` 到首尾可用标题；禁用标题取 aria-disabled 保留在 Tab 顺序中、点选拦截并说明原因；展开集合、锁定状态与四项计数经 `summary` 同源派生呈现；本页无逻辑时钟，`prefers-reduced-motion` 只关停过渡。与 email-thread-lab 的区别是通用手风琴控件的展开集合口径（对方是披露模式展开邮件线程、无互斥/全关口径），与 tabs-lab 的区别是集合语义而非单值选中（对方恒一激活、面板互斥呈现，本实验多开可多节并存），与普通资产 bouncy-accordion 的区别是语义与口径实验台（对方为弹性展开动画成品组件、无口径对照）。
+- 优先精调：单入口校验与拦截口径、单开互斥的自动收起计数与切回单开的收敛口径、全关口径的锁定条件与不变量处理、标题/面板成对关联与 region 的数量取舍、Enter/Space 不重复处理与禁用标题的成对口径。
+- 授权边界：仅参考手风琴规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。问答文案均为自写虚构。
+- 链式内嵌第 127 轮（2026-12-07，主题：手风琴实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
