@@ -1225,6 +1225,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Pagination 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。记录文案均为自写虚构（种子生成）。
 - 链式内嵌第 129 轮（2026-12-07，主题：分页器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 136. [在线工具提示 · 显隐口径、延迟计时与双通道触发](../demos/curated/tooltip-lab/index.html)
+
+- 来源：[Carbon Design System · Tooltip](https://carbondesignsystem.com/components/tooltip/usage/) 用法（工具提示在悬停或聚焦时提供简短补充信息、不放完成任务所必需的信息、气泡内不放可交互元素——需要交互改用 toggletip；指针停留在触发器或气泡容器上时提示保持、移开消失；Tab 聚焦触发器显示、Esc 关闭、焦点移开消失）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。WAI-ARIA APG 没有 tooltip 独立模式页，`role="tooltip"` 与 `aria-describedby` 按 APG 通用条目落实，不冒充规范原文；Carbon 未规定具体延迟数值，本实验的延迟区间与默认值是自定口径。
+- 文件：`demos/curated/tooltip-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；仪表盘与说明文案均为本地虚构占位，状态只在页面内存，不联网、不保存。显隐状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测站仪表盘 6 个触发器，同一时刻至多一个提示可见，一切显隐只经单入口 `setTip`（id 校验、同值不重复计数、shows/hides 计数），待显示/待关闭只是带剩余毫秒的计时槽而非可见状态；悬停通道经 `hoverEnter` 登记 pending、逻辑时钟满显示延迟（0–1000ms 可调、默认 300ms）才显示，未达延迟离开取消并计 cancels；聚焦通道经 `focusIn` 立即显示并单独计 focusShows；`pressEscape` 关闭后该触发器记入 dismissed、本次悬停/聚焦内不重显（计 suppressed），只在指针离开或焦点移开时清除；离开经 `startClosing` 走关闭延迟（0–500ms 可调、默认 150ms），气泡可悬停开时移入气泡取消关闭计时、关时按已离开处理；`stepFrame` 单步钳制 100ms，`prefers-reduced-motion` 时改「推进 250ms」经 `advanceTime` 分片手动步进同一状态机；触发器与气泡只构建一次原位更新 hidden，逐触发器五种状态与六项计数经 `summary` 同源派生。与 notification-center-lab 的区别是瞬时不可交互的补充说明（对方是常驻可操作的通知列表），与普通资产 animated-tooltip-people 的区别是显隐状态机实验台（对方为单通道悬停动效成品组件、无延迟口径与读数）。
+- 优先精调：setTip 单入口与唯一可见口径、双通道延迟对照与 cancels 计数、Esc 的 dismissed 会话口径与清除时机、气泡可悬停与关闭延迟的配合、逻辑时钟单步钳制。
+- 授权边界：仅参考 Carbon Tooltip 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。文案均为自写虚构。
+- 链式内嵌第 130 轮（2026-12-07，主题：工具提示实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

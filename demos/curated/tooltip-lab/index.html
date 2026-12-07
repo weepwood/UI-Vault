@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线工具提示 · 显隐口径、延迟计时与双通道触发</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底、--tip 气泡底（深）。
+布局阈值：>=900px 双栏（左控制/读数，右仪表盘），<900px 单栏；触发器最小 44×44px，气泡最大宽 240px、位于触发器上方居中。
+来源口径：主来源为 Carbon Design System 的 Tooltip 用法（工具提示在悬停或聚焦时给出补充信息、只放简短非必要信息、不放完成任务所必需的信息、气泡内不放可交互元素——需要交互改用 toggletip；指针停留在触发器或气泡容器上时提示保持、移开消失；Tab 聚焦触发器显示、Esc 关闭、焦点移开消失）。WAI-ARIA APG 没有 tooltip 独立模式页，只有 role="tooltip" 与 aria-describedby 的通用条目，本实验按通用条目落实并如实标注，不冒充规范原文（差异写在 DESIGN）。Carbon 未规定具体延迟数值，显示/关闭延迟均为本实验自定的可调口径。
+核心口径一（唯一可见、单入口）：同一时刻至多一个提示可见，一切显隐只经 setTip(id|null, source) 落值——悬停计时到期、聚焦、Esc、关闭计时到期、点外都只调它；setTip 统一做 id 校验（bad-id/unknown-id 拦截）、同值不重复计数，并维护 shows/hides 计数。待显示（pending）与待关闭（closing）只是计时槽，不是可见状态。
+核心口径二（双通道延迟对照）：悬停通道走显示延迟 showDelayMs（0–1000ms 可调，默认 300ms）——防指针路过时闪烁；未达延迟就离开，该次待显示被取消并计 cancels。聚焦通道延迟固定 0、立即显示（键盘用户没有「路过」问题，Carbon 口径为 Tab 到达即显示），并单独计 focusShows。两个通道的延迟差异在读数区并排呈现。
+核心口径三（Esc 关闭与本次会话不重显）：Esc 关闭当前提示（或取消待显示）后，该触发器被记入 dismissed——指针仍停在它上面、或焦点仍在它上面时都不再重显；dismissed 只在指针离开或焦点移开该触发器时清除。这是「用户已明确表示不想看」的会话级口径，不是永久屏蔽。
+核心口径四（气泡可悬停与关闭延迟）：离开触发器后不立即隐藏，而是走关闭延迟 hideDelayMs（0–500ms 可调，默认 150ms）。hoverable 开（默认）时，指针在关闭延迟内移入气泡即取消关闭计时（Carbon：指针停留在气泡容器上提示保持）；hoverable 关时，移入气泡不取消、按已离开处理，气泡照常关闭。指针移出气泡后，若既不在触发器上也不聚焦，重新走关闭延迟。
+可调交互：显示延迟滑杆（0–1000ms，步进 50)、关闭延迟滑杆（0–500ms，步进 25)、气泡可悬停开关、恢复默认。
+减少动效：prefers-reduced-motion 时逻辑时钟停转，改用「推进 250ms」按钮经 advanceTime 手动步进同一 stepFrame——延迟、取消、关闭口径完全不变，只关过渡动画与自动计时。状态机口径与动效无关。
+与近邻区别：notification-center-lab 是常驻通知列表（信息持久存在、可操作）；本实验的提示是瞬时的、不可交互的补充说明，气泡内不放任何按钮/链接（需要交互的是 popover/toggletip，不是 tooltip）；rich-text-toolbar-lab 的按钮有文字标签，不靠提示解释。普通资产 animated-tooltip-people 是人物卡片悬停提示的动效成品组件（非 curated、无延迟口径与读数）。
+数据边界：仪表盘与说明文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--tip:#24272b}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px}
+.range-val{font-variant-numeric:tabular-nums;min-width:64px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:28px 14px;padding-top:34px}
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+button.trigger{min-width:44px;min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:15px}
+button.trigger:hover{background:var(--soft)}
+.cell .cap{font-size:13px;color:var(--muted)}
+.tip{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:240px;background:var(--tip);color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.tip[hidden]{display:none}
+.tip::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--tip)}
+ul.per{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+li.per{display:flex;gap:10px;align-items:baseline;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;background:#fff}
+li.per .nm{font-weight:600;flex:none}
+li.per .st{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+li.per .st.on{color:var(--accent);font-weight:600}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线工具提示 · 显隐口径、延迟计时与双通道触发</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站仪表盘上的 6 个触发器。工具提示的关键不在气泡样式，而在<strong>显隐状态机</strong>——悬停要延迟才显示（防路过闪烁）、聚焦立即显示、Esc 关闭后本次悬停/聚焦内不重显、指针移入气泡本身不消失（可悬停口径）、同一时刻至多一个可见。本实验把这些口径写成可调参数与可读数：一切显隐只经单入口 <code>setTip</code>，延迟由逻辑时钟推进。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>提示参数</h2>
+<div class="row">
+<label class="muted" for="show-delay">悬停显示延迟</label>
+<input type="range" id="show-delay" min="0" max="1000" step="50" value="300">
+<span class="range-val" id="show-delay-val">300 ms</span>
+</div>
+<div class="row">
+<label class="muted" for="hide-delay">离开关闭延迟</label>
+<input type="range" id="hide-delay" min="0" max="500" step="25" value="150">
+<span class="range-val" id="hide-delay-val">150 ms</span>
+</div>
+<div class="row">
+<button class="act" type="button" id="hoverable-toggle" aria-pressed="true">气泡可悬停：开</button>
+<button class="act" type="button" id="advance-button" hidden>推进 250ms（减少动效）</button>
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">提示读数</h2>
+<div class="stats">
+<div><b id="stat-visible">—</b><span>当前可见提示</span></div>
+<div><b id="stat-timer">—</b><span>计时槽（待显示/待关闭）</span></div>
+<div><b id="stat-delays">—</b><span>显示延迟 / 关闭延迟</span></div>
+<div><b id="stat-hoverable">—</b><span>气泡可悬停</span></div>
+<div><b id="stat-counts">—</b><span>显示 / 隐藏</span></div>
+<div><b id="stat-counts2">—</b><span>取消待显示 / Esc 关闭</span></div>
+<div><b id="stat-counts3">—</b><span>聚焦显示 / Esc 拦截重显</span></div>
+<div><b id="stat-mode">—</b><span>计时模式</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">悬停通道：把指针停在触发器上，满显示延迟才出现提示；没等满就移开，这次待显示被取消并计数（试着快速划过一排触发器）。聚焦通道：用 Tab 移到触发器上，提示立即出现、不走延迟。Esc：提示开着时按 Esc 立即关闭，且指针/焦点还停在该触发器上时不会再弹出来——移开再回来才会重新触发。气泡可悬停：提示开着时把指针从触发器移进气泡，开关为开时提示保持，为关时按已离开处理、走完关闭延迟就消失。提示里只有说明文字、没有任何可点的东西——需要交互的浮层是 toggletip/popover，不是 tooltip（Carbon 口径）。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测站仪表盘</h2>
+<div class="dash" id="dash-stage"></div>
+<p class="muted">键盘：Tab 逐个到达触发器（聚焦立即显示）· Esc 关闭当前提示 · 滑杆可用方向键调整。</p>
+</div>
+<div class="card">
+<h2>逐触发器状态</h2>
+<ul class="per" id="per-stage"></ul>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/components/tooltip/usage/">Carbon Design System · Tooltip</a> 用法（IBM，Apache-2.0：悬停或聚焦时给出简短补充信息、不放完成任务所必需的信息、气泡内不放可交互元素、指针停留在触发器或气泡上时保持、移开消失、Tab 聚焦显示、Esc 关闭、焦点移开消失）；<code>role="tooltip"</code> 与 <code>aria-describedby</code> 按 WAI-ARIA 通用条目落实（APG 没有 tooltip 独立模式页，此处不冒充规范原文）。本页为独立重实现，未复制 Carbon 组件源码。仪表盘与说明文案均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const SHOW_DELAY_MIN=0,SHOW_DELAY_MAX=1000,SHOW_DELAY_STEP=50;
+const HIDE_DELAY_MIN=0,HIDE_DELAY_MAX=500,HIDE_DELAY_STEP=25;
+const DEFAULT_SHOW_DELAY=300,DEFAULT_HIDE_DELAY=150;
+const DT_CLAMP=100;
+const TRIGGERS=[
+{id:'refresh',name:'刷新数据',tip:'重新拉取最近一小时的观测数据，约需 3 秒。'},
+{id:'export',name:'导出报表',tip:'把当前筛选范围导出为 CSV，包含气温、湿度、风速与气压四列。'},
+{id:'altitude',name:'海拔校准',tip:'主站海拔 1 842 米，校准后气压读数按标准大气压换算到海平面。'},
+{id:'battery',name:'电池电量',tip:'备用电池剩余 76%，按当前负载约可维持 9 小时，低于 20% 时自动提醒。'},
+{id:'signal',name:'信号强度',tip:'与山下中继站的链路信号良好，往返延迟约 120 毫秒。'},
+{id:'storage',name:'存储用量',tip:'本地已用 61%，原始采样保留 90 天，之后只留小时均值。'}
+];
+function tipById(id){
+if(typeof id!=='string')return null;
+return TRIGGERS.find(t=>t.id===id)||null;
+}
+function clampDelay(value,min,max,step){
+if(typeof value!=='number'||!Number.isFinite(value))return null;
+const snapped=Math.round(value/step)*step;
+return Math.min(max,Math.max(min,snapped));
+}
+const state={visibleId:null,pending:null,closing:null,
+hoverId:null,focusId:null,tipHoverId:null,dismissed:[],
+showDelayMs:DEFAULT_SHOW_DELAY,hideDelayMs:DEFAULT_HIDE_DELAY,hoverable:true,reduced:false,
+counts:{shows:0,hides:0,cancels:0,esc:0,focusShows:0,suppressed:0},lastNote:''};
+function setTip(id,source){
+if(id!==null&&!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+if(id===state.visibleId)return{ok:true,changed:false,id};
+const prev=state.visibleId;
+state.visibleId=id;
+if(id!==null){
+state.counts.shows++;
+if(source==='focus')state.counts.focusShows++;
+state.pending=null;
+if(state.closing&&state.closing.id===id)state.closing=null;
+state.lastNote='已显示「'+tipById(id).name+'」的提示（来源：'+(source||'程序')+'）';
+}else{
+state.counts.hides++;
+if(state.closing&&state.closing.id===prev)state.closing=null;
+state.lastNote='已隐藏提示（来源：'+(source||'程序')+'）';
+}
+return{ok:true,changed:true,id};
+}
+function startClosing(id,source){
+if(state.hideDelayMs<=0){setTip(null,source||'leave');return{ok:true,immediate:true};}
+state.closing={id,remainingMs:state.hideDelayMs};
+return{ok:true,immediate:false};
+}
+function hoverEnter(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+state.hoverId=id;
+if(state.closing&&state.closing.id===id)state.closing=null;
+if(state.visibleId===id)return{ok:true,changed:false,already:true};
+if(state.dismissed.includes(id)){
+state.counts.suppressed++;
+state.lastNote='「'+tipById(id).name+'」刚被 Esc 关闭，本次悬停内不重显（移开再回来才会重新触发）';
+return{ok:true,changed:false,suppressed:true};
+}
+if(state.showDelayMs<=0)return setTip(id,'hover');
+state.pending={id,remainingMs:state.showDelayMs};
+state.lastNote='已进入「'+tipById(id).name+'」，待显示 '+state.showDelayMs+' ms（未达延迟离开会被取消）';
+return{ok:true,changed:false,pending:true};
+}
+function hoverLeave(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+if(state.hoverId===id)state.hoverId=null;
+state.dismissed=state.dismissed.filter(x=>x!==id);
+if(state.pending&&state.pending.id===id){
+state.pending=null;
+state.counts.cancels++;
+state.lastNote='未达显示延迟就离开「'+tipById(id).name+'」，本次待显示已取消';
+return{ok:true,cancelled:true};
+}
+if(state.visibleId===id&&state.focusId!==id&&state.tipHoverId!==id){
+return startClosing(id,'leave');
+}
+return{ok:true,changed:false};
+}
+function focusIn(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+state.focusId=id;
+if(state.pending&&state.pending.id===id)state.pending=null;
+if(state.closing&&state.closing.id===id)state.closing=null;
+if(state.visibleId===id)return{ok:true,changed:false,already:true};
+if(state.dismissed.includes(id)){
+state.counts.suppressed++;
+state.lastNote='「'+tipById(id).name+'」刚被 Esc 关闭，本次聚焦内不重显（移开焦点再回来才会重新触发）';
+return{ok:true,changed:false,suppressed:true};
+}
+return setTip(id,'focus');
+}
+function focusOut(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+if(state.focusId===id)state.focusId=null;
+state.dismissed=state.dismissed.filter(x=>x!==id);
+if(state.visibleId===id&&state.hoverId!==id&&state.tipHoverId!==id){
+return startClosing(id,'blur');
+}
+return{ok:true,changed:false};
+}
+function tipEnter(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+state.tipHoverId=id;
+if(!state.hoverable){
+state.lastNote='气泡可悬停为关：移入气泡按已离开处理，关闭计时不取消';
+return{ok:true,changed:false,ignored:true};
+}
+if(state.closing&&state.closing.id===id){
+state.closing=null;
+state.lastNote='指针已移入气泡，关闭计时取消，提示保持';
+return{ok:true,changed:false,cancelledClose:true};
+}
+return{ok:true,changed:false};
+}
+function tipLeave(id,source){
+if(!tipById(id))return{ok:false,reason:typeof id==='string'?'unknown-id':'bad-id'};
+if(state.tipHoverId===id)state.tipHoverId=null;
+if(state.visibleId===id&&state.hoverId!==id&&state.focusId!==id){
+return startClosing(id,'tip-leave');
+}
+return{ok:true,changed:false};
+}
+function pressEscape(source){
+if(state.pending){
+const name=tipById(state.pending.id).name;
+state.pending=null;
+state.counts.cancels++;
+state.counts.esc++;
+state.lastNote='Esc 取消了「'+name+'」的待显示';
+return{ok:true,cancelled:true};
+}
+if(state.visibleId){
+const id=state.visibleId;
+if(!state.dismissed.includes(id))state.dismissed.push(id);
+state.counts.esc++;
+setTip(null,'esc');
+state.lastNote='Esc 已关闭「'+tipById(id).name+'」的提示，本次悬停/聚焦内不重显';
+return{ok:true,closed:id};
+}
+return{ok:false,reason:'nothing-open'};
+}
+function stepFrame(dt){
+if(typeof dt!=='number'||!Number.isFinite(dt)||dt<0)return{ok:false,reason:'bad-dt'};
+const step=Math.min(dt,DT_CLAMP);
+if(state.pending){
+state.pending.remainingMs-=step;
+if(state.pending.remainingMs<=0){
+const id=state.pending.id;
+state.pending=null;
+setTip(id,'hover');
+}
+}
+if(state.closing){
+state.closing.remainingMs-=step;
+if(state.closing.remainingMs<=0){
+const id=state.closing.id;
+state.closing=null;
+if(state.visibleId===id)setTip(null,'timeout');
+}
+}
+return{ok:true};
+}
+function advanceTime(ms){
+if(typeof ms!=='number'||!Number.isFinite(ms)||ms<0)return{ok:false,reason:'bad-ms'};
+let left=ms;
+while(left>0){
+const step=Math.min(left,50);
+stepFrame(step);
+left-=step;
+}
+return{ok:true};
+}
+function setShowDelay(ms,source){
+const v=clampDelay(ms,SHOW_DELAY_MIN,SHOW_DELAY_MAX,SHOW_DELAY_STEP);
+if(v===null)return{ok:false,reason:'bad-value'};
+state.showDelayMs=v;
+state.lastNote='悬停显示延迟已设为 '+v+' ms（只影响之后进入的悬停）';
+return{ok:true,value:v};
+}
+function setHideDelay(ms,source){
+const v=clampDelay(ms,HIDE_DELAY_MIN,HIDE_DELAY_MAX,HIDE_DELAY_STEP);
+if(v===null)return{ok:false,reason:'bad-value'};
+state.hideDelayMs=v;
+state.lastNote='离开关闭延迟已设为 '+v+' ms（只影响之后开始的关闭计时）';
+return{ok:true,value:v};
+}
+function setHoverable(on,source){
+if(typeof on!=='boolean')return{ok:false,reason:'bad-value'};
+state.hoverable=on;
+state.lastNote='气泡可悬停已'+(on?'开启：移入气泡可取消关闭计时':'关闭：移入气泡按已离开处理');
+return{ok:true,value:on};
+}
+function setReduced(on,source){
+if(typeof on!=='boolean')return{ok:false,reason:'bad-value'};
+state.reduced=on;
+return{ok:true,value:on};
+}
+function statusFor(id){
+if(state.visibleId===id)return state.closing&&state.closing.id===id?'待关闭':'已显示';
+if(state.pending&&state.pending.id===id)return '待显示';
+if(state.dismissed.includes(id))return '已关闭（Esc)';
+return '未显示';
+}
+function resetAll(){
+state.visibleId=null;state.pending=null;state.closing=null;
+state.hoverId=null;state.focusId=null;state.tipHoverId=null;state.dismissed=[];
+state.showDelayMs=DEFAULT_SHOW_DELAY;state.hideDelayMs=DEFAULT_HIDE_DELAY;state.hoverable=true;
+state.counts={shows:0,hides:0,cancels:0,esc:0,focusShows:0,suppressed:0};
+state.lastNote='已恢复默认：显示延迟 '+DEFAULT_SHOW_DELAY+' ms、关闭延迟 '+DEFAULT_HIDE_DELAY+' ms、气泡可悬停开';
+return{ok:true};
+}
+function summary(s){
+return{visibleId:s.visibleId,
+visibleName:s.visibleId?tipById(s.visibleId).name:null,
+pending:s.pending?{id:s.pending.id,remainingMs:Math.max(0,Math.ceil(s.pending.remainingMs))}:null,
+closing:s.closing?{id:s.closing.id,remainingMs:Math.max(0,Math.ceil(s.closing.remainingMs))}:null,
+showDelayMs:s.showDelayMs,hideDelayMs:s.hideDelayMs,hoverable:s.hoverable,reduced:s.reduced,
+per:TRIGGERS.map(t=>({id:t.id,name:t.name,status:statusFor(t.id)})),
+counts:{shows:s.counts.shows,hides:s.counts.hides,cancels:s.counts.cancels,esc:s.counts.esc,focusShows:s.counts.focusShows,suppressed:s.counts.suppressed}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const dashEl=$('dash-stage'),perEl=$('per-stage'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+// 触发器与气泡只构建一次，显隐原位更新，避免计时推进时重建打断指针/焦点。
+for(const t of TRIGGERS){
+const cell=document.createElement('div');
+cell.className='cell';
+const btn=document.createElement('button');
+btn.type='button';btn.className='trigger';btn.id='trigger-'+t.id;
+btn.textContent=t.name;
+btn.setAttribute('aria-describedby','tip-'+t.id);
+const tip=document.createElement('div');
+tip.className='tip';tip.id='tip-'+t.id;tip.setAttribute('role','tooltip');tip.hidden=true;
+tip.textContent=t.tip;
+const cap=document.createElement('span');
+cap.className='cap';cap.textContent='悬停或聚焦查看说明';
+cell.appendChild(tip);cell.appendChild(btn);cell.appendChild(cap);
+dashEl.appendChild(cell);
+btn.addEventListener('pointerenter',()=>{hoverEnter(t.id,'pointer');renderAll();});
+btn.addEventListener('pointerleave',()=>{hoverLeave(t.id,'pointer');renderAll();if(state.lastNote)setFeedback(state.lastNote);});
+btn.addEventListener('focus',()=>{focusIn(t.id,'keyboard');renderAll();if(state.lastNote)setFeedback(state.lastNote);});
+btn.addEventListener('blur',()=>{focusOut(t.id,'keyboard');renderAll();});
+tip.addEventListener('pointerenter',()=>{tipEnter(t.id,'pointer');renderAll();});
+tip.addEventListener('pointerleave',()=>{tipLeave(t.id,'pointer');renderAll();});
+}
+function renderAll(){
+const s=summary(state);
+for(const t of TRIGGERS){
+$('tip-'+t.id).hidden=s.visibleId!==t.id;
+}
+$('stat-visible').textContent=s.visibleName||'无';
+$('stat-timer').textContent=s.pending?('待显示 '+s.pending.remainingMs+' ms'):(s.closing?('待关闭 '+s.closing.remainingMs+' ms'):'无');
+$('stat-delays').textContent=s.showDelayMs+' / '+s.hideDelayMs+' ms';
+$('stat-hoverable').textContent=s.hoverable?'开':'关';
+$('stat-counts').textContent=s.counts.shows+' / '+s.counts.hides;
+$('stat-counts2').textContent=s.counts.cancels+' / '+s.counts.esc;
+$('stat-counts3').textContent=s.counts.focusShows+' / '+s.counts.suppressed;
+$('stat-mode').textContent=s.reduced?'手动步进':'自动计时';
+$('show-delay').value=String(s.showDelayMs);
+$('show-delay-val').textContent=s.showDelayMs+' ms';
+$('hide-delay').value=String(s.hideDelayMs);
+$('hide-delay-val').textContent=s.hideDelayMs+' ms';
+const hov=$('hoverable-toggle');
+hov.setAttribute('aria-pressed',String(s.hoverable));
+hov.textContent='气泡可悬停：'+(s.hoverable?'开':'关');
+$('advance-button').hidden=!s.reduced;
+let html='';
+for(const p of s.per){
+html+='<li class="per"><span class="nm">'+escapeHtml(p.name)+'</span><span class="st'+(p.status==='已显示'?' on':'')+'">'+escapeHtml(p.status)+'</span></li>';
+}
+perEl.innerHTML=html;
+}
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'){
+const res=pressEscape('keyboard');
+if(res.ok){renderAll();setFeedback(state.lastNote);}
+}
+});
+$('show-delay').addEventListener('input',e=>{setShowDelay(Number(e.target.value),'slider');renderAll();});
+$('hide-delay').addEventListener('input',e=>{setHideDelay(Number(e.target.value),'slider');renderAll();});
+$('hoverable-toggle').addEventListener('click',()=>{setHoverable(!state.hoverable,'pointer');renderAll();setFeedback(state.lastNote);});
+$('advance-button').addEventListener('click',()=>{advanceTime(250);renderAll();if(state.lastNote)setFeedback(state.lastNote);});
+$('reset-button').addEventListener('click',()=>{resetAll();renderAll();setFeedback(state.lastNote);});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+function applyReducedPref(){
+setReduced(mq.matches,'media');
+renderAll();
+}
+if(mq.addEventListener)mq.addEventListener('change',applyReducedPref);
+setReduced(mq.matches,'media');
+let lastTs=null;
+function loop(ts){
+if(lastTs===null)lastTs=ts;
+const dt=ts-lastTs;
+lastTs=ts;
+if(!state.reduced&&(state.pending||state.closing)){
+stepFrame(dt);
+renderAll();
+if(state.visibleId)setFeedback(state.lastNote);
+}
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+renderAll();
+setFeedback('已就绪：把指针停在触发器上满 '+DEFAULT_SHOW_DELAY+' ms 才显示提示，Tab 聚焦则立即显示，按 Esc 可关闭且本次停留内不重显。');
+</script>
+</body>
+</html>
