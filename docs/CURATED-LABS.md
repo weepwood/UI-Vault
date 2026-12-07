@@ -1405,6 +1405,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Motion 的 useScroll/useTransform 进度与映射口径，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。简报文案均为自写虚构。
 - 链式内嵌第 150 轮（2026-12-07，主题：逐词渐显实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 156. [在线排序表头 · 排序方向、稳定排序与多列口径](../demos/curated/sortable-table-lab/index.html)
+
+- 来源：[Carbon Design System · Data table 用法](https://carbondesignsystem.com/components/data-table/usage/)（列可按升序或降序排序，排序控件位于列头、以箭头图标指示；可排序表格有未排序、升序、降序三态，图标只在排序激活时显示、只有被排序的列显示图标、未排序图标只在悬停时可见）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。aria-sort 落实参考 W3C APG 可排序表格示例（aria-sort 设置在当前被排序列的列头上、列头文本包在 button 中）与 MDN 的 aria-sort 条目（只设置在当前被排序的列或行上、切换排序列时随之移动）。自觉差异如实标注：单列三态第三击「移除排序回到原序」、多列追加的键序列与原地翻方向/移除、切回单列舍弃次键、文本按码点比较（不用 localeCompare 以保派生可复现）、拦截计数均为自定口径。
+- 文件：`demos/curated/sortable-table-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与台账均为本地虚构占位（云岭观测站设备台账 14 行 × 5 列：设备名称、所属站点、温度读数、湿度读数、最近校准），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：排序状态只存键序列 `[{key, dir}]`、行数据永不原地排序，行序由 `sortedRows` 按键序列逐级比较纯函数派生（同值落下一键、全键同值以原始下标作最终裁决保稳定，每行呈现原序号徽标可对照）；一切排序只经单入口 `setSort`（表头原生按钮汇入，未知列记 bad-column 拦截）；切换口径两档对照——单列三态（点未排列升序成唯一键、点已升序转降序、点已降序移除排序回到原序）与多列追加（点新列以升序追加为末键、点已排列原地翻方向、点已降序从序列移除、其余键次序不变），切回单列只保留主键、舍弃次键计 truncations，未知口径记 bad-mode；aria-sort 只落在当前主键列的 th 上，次键列不带 aria-sort、只以按钮 aria-label 与键位徽标呈现，未排序列箭头只在悬停/聚焦时淡显；逐列读数（键位/方向/同值组数与涉及行数）由 `columnReadout` / `tieStatsFor` 同源派生，aria-live 只播报排序结论。与 frozen-panes-lab 的区别是行序派生对滚动冻结几何，与 treegrid-lab 的区别是平面多键排序对层级展开，与 pivot-table-lab 的区别是只重排不聚合，与普通资产 data-table-sortable 的区别是把三态/多键/稳定性摊开为实验台（对方为带搜索分页的成品组件）。
+- 优先精调：setSort 的键序列推进口径、sortedRows 的逐级比较与下标裁决、aria-sort 单列约束与次键呈现、setMode 切回单列的舍弃口径、tieStatsFor 的同值组派生。
+- 授权边界：仅参考 Carbon Data table 的排序与三态口径及 APG/MDN 的 aria-sort 条目，**没有复制 Carbon 组件源码或 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账均为自写虚构。
+- 链式内嵌第 151 轮（2026-12-07，主题：排序表头实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
