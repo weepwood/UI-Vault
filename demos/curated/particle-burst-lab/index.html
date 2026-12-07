@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线粒子迸溅 · 点按发射、重力衰减与粒子回收</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 主操作（蓝）、--warn 超限回收提示（橙）、--line 分隔线、--hl 聚焦高亮底。粒子颜色由色相调色板 HUES 派生（蓝/绿/金/红/紫/黄绿），不单独设 Token。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为流式排布区（flex wrap、间隙 34px、内边距 40px），六个虚构元素尺寸各异（168×52 主按钮 / 148×44 次按钮 / 240×140 服务卡 / 320×64 列表项 / 160×160 方形卡 / 300×96 横幅）。元素与舞台均 overflow:visible，粒子可飞出元素边界。
+   发射口径：点按在 pointerdown 即发射（与 Motion tap 的 onTapStart/whileTap「按下即响应」口径一致）；每批粒子由确定性种子 burstSeedFor(序号) 派生——burstParams 用 mulberry32 依次抽方向角（0–2π 均匀）、初速（基准 × 0.35–1.0）、寿命（600–1500ms）、尺寸（3–8px）与色相，同一种子 + 同一批次序号必然得到同一批参数，可复现、可单测。
+   物理口径：stepFrame 以逻辑时钟推进（单步 dt 钳制 50ms），每步先按重力 gravity（默认 600px/s²，滑杆 0–1200）加速 vy，再按指数阻尼 DRAG=0.6/s 衰减双轴速度，最后积分位置；粒子不透明度 particleAlpha 随年龄/寿命线性衰减、尺寸随年龄缩到一半；年龄达到寿命即回收并计自然到期 expired。
+   并发口径：全局活跃粒子上限 maxParticles（滑杆 40–400，默认 200），超限时按粒子序号回收最旧（recycled 计数），新一批照常发射——回收丢最旧、不拒最新，点按反馈永不丢失；调低上限立即回收存量。
+   可调交互：每批粒子数（4–40）、重力、初速基准（100–600px/s）、全局上限滑杆，换种子（nextSeed 换基准种子并重置批次序号），全部复位（清粒子与统计、保留参数与种子）；逐元素读数（发射批数、累计粒子、当前活跃、最近批次种子）。
+   键盘等价口径：元素为原生按钮，回车/空格触发的 click 没有指针坐标（event.detail === 0），此时以元素中心为发射源等价发射并在反馈中注明；指针点按的真实 click 不再重复发射。
+   减少动效口径：prefers-reduced-motion 时不做运动，点按只定格一帧星芒——按同一批种子参数把粒子摆到 STATIC_T=450ms 的弹道位置（位置由同一公式积分一帧得出），每元素只保留一批、再次点按替换，不计到期/回收。
+   与 ripple-lab 的区别：对方是连续几何扩散圆（单个圆面按曲线长大淡出、无离散个体、无物理）；本实验是一批离散粒子各自带速度/寿命、按重力与阻尼步进。与 spring-cursor-lab 的区别：对方是独立跟随体持续追赶指针；本实验粒子生成后与指针脱钩、按物理自生自灭。与普通资产 like-particle-button 的区别：对方是单个点赞按钮的固定口径成品组件（固定 10 颗、CSS 动画、不可调无读数）；本实验是多元素对照实验台，种子/物理/上限全部可调并有逐元素读数。
+   数据边界：元素文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;display:flex;flex-wrap:wrap;gap:34px;align-items:center;align-content:flex-start;padding:40px;border:1px dashed var(--line);border-radius:12px;background:repeating-linear-gradient(#fff 0 35px,#fafafa 35px 36px);min-height:360px;overflow:visible}
+.pb{position:relative;overflow:visible;border:1px solid var(--line);background:#fff;border-radius:12px;cursor:pointer;font-size:14px;color:var(--ink);padding:10px 14px;text-align:left;flex:none;font-family:inherit}
+.pb .lbl{position:relative;z-index:2;display:block;pointer-events:none}
+.pb .lbl b{display:block;font-size:15px}
+.pb .lbl span{color:var(--muted);font-size:12px}
+.pb.primary{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}
+.pb.primary .lbl span{color:#dbe7ff}
+.pb.ghost{background:#fff;color:var(--accent);border-color:var(--accent);text-align:center}
+.pb.banner{background:linear-gradient(90deg,#e8f0fe,#fff)}
+.pb.tile{background:#f0f7ee}
+.pb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pb .dot{position:absolute;border-radius:50%;pointer-events:none;z-index:3}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线粒子迸溅 · 点按发射、重力衰减与粒子回收</h1>
+<p class="sub">虚构演示（动效实验）：点按右侧舞台的六个虚构元素——每次点按都以点按点为发射源迸出一批离散粒子。每批粒子的方向、初速、寿命、尺寸与颜色都由确定性种子派生（同一种子同一批次可完全复现），粒子按重力加速、按阻尼衰减速度、寿命到期回收；全局活跃粒子超过上限时回收最旧。粒子数、重力、初速与并发上限可调；键盘回车/空格触发时以元素中心等价发射。减少动效偏好下只定格一帧星芒。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>每批粒子数</h2>
+<div class="row">
+<input type="range" id="count-slider" min="4" max="40" step="1" value="16" aria-label="每批粒子数">
+<span class="rval" id="count-val">16 颗</span>
+</div>
+<h2 style="margin-top:14px">重力（px/s²）</h2>
+<div class="row">
+<input type="range" id="gravity-slider" min="0" max="1200" step="50" value="600" aria-label="重力（像素每二次方秒）">
+<span class="rval" id="gravity-val">600</span>
+</div>
+<h2 style="margin-top:14px">初速基准（px/s）</h2>
+<div class="row">
+<input type="range" id="speed-slider" min="100" max="600" step="25" value="320" aria-label="初速基准（像素每秒）">
+<span class="rval" id="speed-val">320</span>
+</div>
+<p class="muted">每颗粒子的实际初速 = 基准 × 0.35–1.0（种子抽取），方向 0–2π 均匀；速度每秒按指数阻尼衰减，vy 另受重力持续加速，轨迹因此先扬后落。</p>
+<h2 style="margin-top:14px">全局并发上限</h2>
+<div class="row">
+<input type="range" id="max-slider" min="40" max="400" step="20" value="200" aria-label="全局活跃粒子上限">
+<span class="rval" id="max-val">200 颗</span>
+</div>
+<p class="muted">全部元素共享一个上限（与 ripple 的每元素上限不同）：连点迸溅超限时回收全场最旧的粒子，左侧统计会记回收数。</p>
+<div class="row">
+<button class="act" type="button" id="next-seed">换一组种子</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted" id="seed-note">当前基准种子 115 号：同一批点按顺序下，每批粒子的方向/初速/寿命完全可复现。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各元素粒子读数"></table>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+</section>
+<section class="card" aria-label="粒子舞台">
+<h2 id="stage-title">舞台 · 六个虚构元素</h2>
+<div class="stage" id="stage" aria-label="粒子舞台：在元素上点按，点按点处迸溅一批粒子"></div>
+<p class="muted">指针：在元素任意位置点按，发射源就是点按点，粒子可飞出元素边界；把重力调到 0 看直线扩散、调到 1200 看快速坠落。键盘：Tab 聚焦元素后回车/空格，以元素中心为发射源。触屏点按同指针。全部数值读数在左侧表格中。</p>
+</section>
+</div>
+<footer>点按手势方向参考 <a href="https://motion.dev/docs/react-gestures">Motion · Gestures</a> 的 tap 手势方向（按下即由 onTapStart / whileTap 给出即时反馈、回车键同样可触发 tap），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖；粒子的种子派生、重力/阻尼步进口径与并发回收口径为本实验自定。元素文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DRAG=0.6,STATIC_T=0.45,STATIC_ALPHA=0.9;
+const HUES=[210,160,20,340,265,95];
+const ELEMENTS=[
+{id:'cta',name:'主按钮 · 立即体验',w:168,h:52,kind:'primary'},
+{id:'ghost',name:'次按钮 · 查看详情',w:148,h:44,kind:'ghost'},
+{id:'card',name:'服务卡 · 云存储',w:240,h:140,kind:'card'},
+{id:'row',name:'列表项 · 通知设置',w:320,h:64,kind:'row'},
+{id:'tile',name:'方形卡 · 相册',w:160,h:160,kind:'tile'},
+{id:'banner',name:'横幅 · 限时活动',w:300,h:96,kind:'banner'}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function burstSeedFor(seq){return (state.seed*7919+seq*104729+17)>>>0;}
+function burstParams(seed,count,speedBase){const rnd=mulberry32(seed);const out=[];
+for(let i=0;i<count;i++){const ang=rnd()*Math.PI*2;const spd=speedBase*(0.35+0.65*rnd());
+out.push({angle:Math.round(ang*10000)/10000,vx:Math.round(Math.cos(ang)*spd*100)/100,vy:Math.round(Math.sin(ang)*spd*100)/100,
+life:Math.round(600+900*rnd()),size:Math.round((3+5*rnd())*10)/10,hue:HUES[Math.floor(rnd()*HUES.length)]});}
+return out;}
+function localPoint(lx,ly,w,h){if(!(w>0)||!(h>0))return{x:0,y:0};return{x:Math.round(clamp(Number(lx)||0,0,w)),y:Math.round(clamp(Number(ly)||0,0,h))};}
+function particleAlpha(p){if(p.isStatic)return STATIC_ALPHA;return Math.round(clamp(1-p.age/p.life,0,1)*100)/100;}
+function particleSize(p){if(p.isStatic)return p.size;return Math.round(Math.max(1,p.size*(1-0.5*clamp(p.age/p.life,0,1)))*10)/10;}
+const state={count:16,gravity:600,speed:320,maxParticles:200,seed:115,reduced:false,timeMs:0,burstSeq:0,particleSeq:0,
+totalEmitted:0,totalExpired:0,totalRecycled:0,feedback:'',feedbackKind:'',
+items:ELEMENTS.map(function(e){return{id:e.id,particles:[],bursts:0,emitted:0,lastSeed:null,lastVia:''};})};
+function itemOf(id){return state.items.find(function(it){return it.id===id;});}
+function elOf(id){return ELEMENTS.find(function(e){return e.id===id;});}
+function activeCount(){return state.items.reduce(function(n,it){return n+it.particles.length;},0);}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function spawnBurst(id,lx,ly,via){const it=itemOf(id);if(!it)return false;const el=elOf(id);const p=localPoint(lx,ly,el.w,el.h);
+state.burstSeq+=1;const seed=burstSeedFor(state.burstSeq);const params=burstParams(seed,state.count,state.speed);
+if(state.reduced){it.particles=params.map(function(pr){state.particleSeq+=1;
+return{id:state.particleSeq,x:Math.round((p.x+pr.vx*STATIC_T)*10)/10,y:Math.round((p.y+pr.vy*STATIC_T+0.5*state.gravity*STATIC_T*STATIC_T)*10)/10,
+vx:pr.vx,vy:pr.vy,age:0,life:pr.life,size:pr.size,hue:pr.hue,isStatic:true};});}
+else{params.forEach(function(pr){state.particleSeq+=1;
+it.particles.push({id:state.particleSeq,x:p.x,y:p.y,vx:pr.vx,vy:pr.vy,age:0,life:pr.life,size:pr.size,hue:pr.hue,isStatic:false});});
+while(activeCount()>state.maxParticles){let oldest=null,owner=null;
+state.items.forEach(function(o){o.particles.forEach(function(pt){if(!pt.isStatic&&(!oldest||pt.id<oldest.id)){oldest=pt;owner=o;}});});
+if(!oldest)break;owner.particles=owner.particles.filter(function(pt){return pt.id!==oldest.id;});state.totalRecycled+=1;}}
+it.bursts+=1;it.emitted+=params.length;state.totalEmitted+=params.length;it.lastSeed=seed;it.lastVia=via||'pointer';
+if(state.reduced){setFeedback('「'+el.name+'」已定格一帧星芒（减少动效口径）：种子 '+seed+' 派生 '+params.length+' 颗粒子摆到 '+Math.round(STATIC_T*1000)+'ms 弹道位置，不做运动，再次点按替换。','',true);}
+else if(via==='keyboard'){setFeedback('「'+el.name+'」键盘触发迸溅：无指针坐标，以元素中心 ('+p.x+', '+p.y+') 为发射源，种子 '+seed+' 派生 '+params.length+' 颗粒子。','ok',true);}
+else{setFeedback('「'+el.name+'」迸溅 '+params.length+' 颗粒子：发射源 ('+p.x+', '+p.y+')、种子 '+seed+'，重力 '+state.gravity+'px/s²、初速基准 '+state.speed+'px/s。','',false);}
+hooks.render();return true;}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,50);state.timeMs+=dt;const s=dt/1000;let active=false;
+state.items.forEach(function(it){const before=it.particles.length;
+it.particles=it.particles.filter(function(pt){return pt.isStatic||(pt.age+dt)<pt.life;});
+state.totalExpired+=before-it.particles.length;
+it.particles.forEach(function(pt){if(pt.isStatic)return;active=true;pt.age+=dt;
+pt.vy+=state.gravity*s;const damp=Math.exp(-DRAG*s);pt.vx*=damp;pt.vy*=damp;
+pt.x=Math.round((pt.x+pt.vx*s)*100)/100;pt.y=Math.round((pt.y+pt.vy*s)*100)/100;});});
+hooks.render();return active;}
+function setCount(v){v=Number(v);if(!isFinite(v))return false;state.count=Math.round(clamp(v,4,40));
+setFeedback('每批粒子数设为 '+state.count+' 颗：下一次点按起生效，存量粒子不受影响。','',true);hooks.render();return true;}
+function setGravity(v){v=Number(v);if(!isFinite(v))return false;state.gravity=Math.round(clamp(v,0,1200)/50)*50;
+setFeedback('重力设为 '+state.gravity+'px/s²：'+(state.gravity===0?'无重力，粒子沿初速方向近直线扩散（仅阻尼减速）。':'存量与新粒子都按此重力下坠。'),'',true);hooks.render();return true;}
+function setSpeed(v){v=Number(v);if(!isFinite(v))return false;state.speed=Math.round(clamp(v,100,600)/25)*25;
+setFeedback('初速基准设为 '+state.speed+'px/s：每颗实际初速为基准 × 0.35–1.0，下一次点按起生效。','',true);hooks.render();return true;}
+function setMaxParticles(v){v=Number(v);if(!isFinite(v))return false;state.maxParticles=Math.round(clamp(v,40,400)/20)*20;
+while(activeCount()>state.maxParticles){let oldest=null,owner=null;
+state.items.forEach(function(o){o.particles.forEach(function(pt){if(!pt.isStatic&&(!oldest||pt.id<oldest.id)){oldest=pt;owner=o;}});});
+if(!oldest)break;owner.particles=owner.particles.filter(function(pt){return pt.id!==oldest.id;});state.totalRecycled+=1;}
+setFeedback('全局并发上限设为 '+state.maxParticles+' 颗：超限回收全场最旧，超出部分已立即回收。','',true);hooks.render();return true;}
+function nextSeed(){state.seed+=1;state.burstSeq=0;
+setFeedback('已换基准种子为 '+state.seed+' 号，批次序号重置：同样的点按顺序会得到与上一组不同、但组内可复现的粒子参数。','ok',true);hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;if(state.reduced){state.items.forEach(function(it){it.particles=[];});}
+hooks.render();return true;}
+function resetAll(){state.items.forEach(function(it){it.particles=[];it.bursts=0;it.emitted=0;it.lastSeed=null;it.lastVia='';});
+state.totalEmitted=0;state.totalExpired=0;state.totalRecycled=0;state.burstSeq=0;
+setFeedback('已全部复位：粒子清空、发射/到期/回收统计清零、批次序号重置；粒子数、重力、初速、上限与种子参数保持不变。','ok',true);hooks.render();}
+function itemReadout(){return state.items.map(function(it){return{id:it.id,bursts:it.bursts,emitted:it.emitted,active:it.particles.length,lastSeed:it.lastSeed,lastVia:it.lastVia};});}
+function summary(){return{emitted:state.totalEmitted,expired:state.totalExpired,recycled:state.totalRecycled,active:activeCount(),
+bursts:state.items.reduce(function(n,it){return n+it.bursts;},0),seed:state.seed};}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const itemEls={};
+ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='pb '+e.kind;b.id='pb-'+e.id;
+b.style.width=e.w+'px';b.style.height=e.h+'px';b.setAttribute('aria-label',e.name+'（虚构元素，点按迸溅粒子）');
+const lbl=document.createElement('span');lbl.className='lbl';const bold=document.createElement('b');bold.textContent=e.name.split(' · ')[1]||e.name;
+const sub=document.createElement('span');sub.textContent=e.name.split(' · ')[0]+' · 点按迸溅';lbl.appendChild(bold);lbl.appendChild(sub);b.appendChild(lbl);
+stageEl.appendChild(b);itemEls[e.id]=b;});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(reducedMotion)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();const r=itemReadout();
+ELEMENTS.forEach(function(e){const b=itemEls[e.id];const it=itemOf(e.id);
+b.querySelectorAll('.dot').forEach(function(n){n.remove();});
+it.particles.forEach(function(pt){const d=document.createElement('span');d.className='dot';const sz=particleSize(pt);
+d.style.width=sz+'px';d.style.height=sz+'px';d.style.left=(pt.x-sz/2)+'px';d.style.top=(pt.y-sz/2)+'px';
+d.style.background='hsl('+pt.hue+',80%,55%)';d.style.opacity=String(particleAlpha(pt));b.appendChild(d);});});
+document.getElementById('stats').innerHTML='<div><b>'+s.emitted+' 颗</b><span>累计发射</span></div><div><b>'+s.active+' 颗</b><span>当前活跃</span></div><div><b>'+s.expired+' 颗</b><span>寿命到期回收</span></div><div><b>'+s.recycled+' 颗</b><span>超限回收</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>元素</th><th style="text-align:right">批数</th><th style="text-align:right">活跃</th><th>最近批次</th></tr>'+ELEMENTS.map(function(e){const o=r.find(function(x){return x.id===e.id;});
+const last=o.lastSeed===null?'—':'种子 '+o.lastSeed+(o.lastVia==='keyboard'?' · 键盘中心':'');
+return '<tr><td>'+e.name+'</td><td class="num">'+o.bursts+'</td><td class="num">'+o.active+'</td><td>'+(o.active>0?'<span class="tag live">'+last+'</span>':'<span class="tag">'+last+'</span>')+'</td></tr>';}).join('');
+document.getElementById('count-slider').value=String(state.count);
+document.getElementById('count-val').textContent=state.count+' 颗';
+document.getElementById('gravity-slider').value=String(state.gravity);
+document.getElementById('gravity-val').textContent=String(state.gravity);
+document.getElementById('speed-slider').value=String(state.speed);
+document.getElementById('speed-val').textContent=String(state.speed);
+document.getElementById('max-slider').value=String(state.maxParticles);
+document.getElementById('max-val').textContent=state.maxParticles+' 颗';
+document.getElementById('seed-note').textContent='当前基准种子 '+state.seed+' 号：同一批点按顺序下，每批粒子的方向/初速/寿命完全可复现。';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':'');}
+hooks.render=renderAll;
+ELEMENTS.forEach(function(e){const b=itemEls[e.id];
+b.addEventListener('pointerdown',function(ev){const rect=b.getBoundingClientRect();spawnBurst(e.id,ev.clientX-rect.left,ev.clientY-rect.top,'pointer');kick();});
+b.addEventListener('click',function(ev){if(ev.detail===0){spawnBurst(e.id,e.w/2,e.h/2,'keyboard');kick();}});});
+document.getElementById('count-slider').addEventListener('input',function(){setCount(Number(this.value));});
+document.getElementById('gravity-slider').addEventListener('input',function(){setGravity(Number(this.value));});
+document.getElementById('speed-slider').addEventListener('input',function(){setSpeed(Number(this.value));});
+document.getElementById('max-slider').addEventListener('input',function(){setMaxParticles(Number(this.value));});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setReduced(reducedMotion);
+if(reducedMotion){setFeedback('检测到减少动效偏好：点按只定格一帧星芒（粒子摆到 450ms 弹道位置），每元素只保留一批、再次点按替换；在任意元素上点按试试。','',false);}
+else{setFeedback('在任意元素上点按试试：粒子先向四周扬起、再被重力拉回坠落；把粒子数拉满并快速连点，可触发全局超限回收最旧粒子。','',false);}
+renderAll();
+</script>
+</body>
+</html>
