@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线打字机 · 逐字推进、删改节奏与光标闪烁</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 打字强调（蓝）、--ok 落位（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台大字行 min-height 固定两行高，逐字增减不引起版式跳动。
+   阶段口径：唯一状态 state（phraseIndex 当前句 / phraseElapsed 本句已用时 / timeMs 全局时钟 + 五个速度参数）。当前句依次经历四阶段——打字 typing（每 typeMs 显一字）、停留 hold（整句保持 holdMs）、删除 deleting（每 deleteMs 删一字）、间隔 gap（空屏 gapMs 后换下一句）；阶段与可见字数全部由 viewOf 按 phraseElapsed 与参数纯函数派生，不另存「当前显示文本」。
+   推进口径：一切推进只经逻辑时钟 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；phraseElapsed 越过本句周期 cycleDurOf 时经 rollCycle 换到下一句、余数带入下一句，绕回第一句计 cycles。整句落位（phraseElapsed 首次达到打字时长）经 completeCurrent 只计一次、只播报一次，逐字变化不进 live 区。
+   换句口径：手动上一句/下一句/点选句号只经单入口 goToPhrase（下标非法以 bad-index 拦截、切到当前句以 same-phrase 拦截，分别计数），成功后 phraseElapsed 归零、从整句边界重新开始，不留半截状态；stepPhrase 只是环绕取目标后汇入同一入口。
+   参数口径：打字/删除/停留/间隔/光标五参数各有范围与步进，setTypeMs 等只经 applyParam 校验（非有限数值以 bad-value 拦截）、取整钳制后写入；改参数后经 settleCycle 立即按新口径重新派生（统一结算：阶段、可见字数、落位判定当场重算），写在 DESIGN。
+   光标口径：光标相位与打字进度同源派生（cursorOnFor）——打字与删除阶段常亮，停留与间隔阶段按全局时钟以 cursorMs 为周期闪烁（前半周期亮）；光标只是呈现，不影响阶段与字数。
+   无障碍口径：逐字舞台行 aria-hidden，另置 sr-only 全文副本随当前句更新（全文对读屏始终可用，与 Motion typewriter 的 aria-label 全文口径一致）；aria-live 只播报整句落位、手动换句与拦截原因。
+   减少动效口径：prefers-reduced-motion 时停逐字与闪烁——当前句整句直接呈现（phase=static、光标恒亮）、自动时钟不推进句子，改用上一句/下一句手动切换同一状态机；落位与换句读数完整保留。
+   与 typing-lab 的区别：对方是用户亲自打字、逐字判分与速度统计（输入来自用户）；本实验是页面自动打字给用户看（输入是时间），无判分。与普通资产 typing-text 的区别：对方是节奏参数写死的成品组件（标点加停、后台暂停），本实验把四阶段、五参数与落位/换句/拦截口径摊开为可调可读数的实验台。与 count-up-lab 的区别：对方是数值连续补间，本实验是离散字数随阶段推进。
+   数据边界：标语均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:76px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:22px 18px;background:#fff}
+.type-line{font-size:30px;font-weight:700;line-height:1.4;min-height:84px;letter-spacing:.02em;word-break:break-all}
+.cursor{display:inline-block;width:11px;height:30px;margin-left:3px;background:var(--accent);vertical-align:-4px;border-radius:2px}
+.cursor.off{background:transparent}
+.stage-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.bar{height:8px;border-radius:99px;background:var(--soft);margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线打字机 · 逐字推进、删改节奏与光标闪烁</h1>
+<p class="sub">虚构演示（动效实验）：右侧舞台轮流打出四条虚构标语，每句依次经历打字、停留、删除、间隔四阶段——阶段与可见字数都由逻辑时钟按已用时纯函数派生；打字/删除速度、停留与间隔时长、光标闪烁周期都可调，手动换句从整句边界衔接、不留半截。整句打完只播报一次，逐字变化不打扰读屏。减少动效偏好下整句直接呈现、改手动换句。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>节奏参数</h2>
+<div class="row">
+<label for="type-slider" style="min-width:86px">打字速度</label>
+<input type="range" id="type-slider" min="40" max="200" step="5" value="95" aria-label="打字速度（每字毫秒）">
+<span class="rval" id="type-val">95ms/字</span>
+</div>
+<div class="row">
+<label for="delete-slider" style="min-width:86px">删除速度</label>
+<input type="range" id="delete-slider" min="15" max="80" step="1" value="38" aria-label="删除速度（每字毫秒）">
+<span class="rval" id="delete-val">38ms/字</span>
+</div>
+<div class="row">
+<label for="hold-slider" style="min-width:86px">停留时长</label>
+<input type="range" id="hold-slider" min="600" max="3000" step="100" value="1600" aria-label="整句停留时长（毫秒）">
+<span class="rval" id="hold-val">1600ms</span>
+</div>
+<div class="row">
+<label for="gap-slider" style="min-width:86px">间隔时长</label>
+<input type="range" id="gap-slider" min="0" max="1200" step="60" value="420" aria-label="句间间隔时长（毫秒）">
+<span class="rval" id="gap-val">420ms</span>
+</div>
+<div class="row">
+<label for="cursor-slider" style="min-width:86px">光标周期</label>
+<input type="range" id="cursor-slider" min="400" max="1600" step="100" value="1000" aria-label="光标闪烁周期（毫秒）">
+<span class="rval" id="cursor-val">1000ms</span>
+</div>
+<p class="muted">改任一参数立即按新口径对当前句重新派生（统一结算）：例如把打字速度调慢，当前句的阶段与可见字数当场按新速度重算。</p>
+<div class="row">
+<button class="act" type="button" id="prev-phrase">上一句</button>
+<button class="act" type="button" id="next-phrase">下一句</button>
+<button class="act" type="button" id="advance-time">推进 250ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">换句只经单入口：从整句边界重新开始，不把半句状态带过去；切到当前句会被拦截。「推进 250ms」手动驱动同一逻辑时钟，可逐段核对阶段边界。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各标语轮播读数"></table>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+</section>
+<section class="card" aria-label="打字机舞台">
+<h2 id="stage-title">舞台 · 云岭观测站标语轮播</h2>
+<div class="stagebox">
+<div class="type-line" aria-hidden="true"><span id="typed"></span><span class="cursor" id="cursor"></span></div>
+<p class="sr" id="sr-text"></p>
+<div class="bar"><i id="phase-fill" role="progressbar" aria-label="当前句可见进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+<div class="stage-meta">
+<span class="tag live" id="phase-tag">打字中</span>
+<span class="muted" id="stage-readout"></span>
+</div>
+</div>
+<div class="row" role="group" aria-label="选择标语" id="phrase-btns" style="margin-top:14px"></div>
+<p class="muted">试法：把停留时长拉到 600ms、间隔拉到 0，看四阶段如何无缝衔接；打字打到一半时点「下一句」，看它如何丢弃半句、从新句第一个字开始；逐段点「推进 250ms」核对可见字数与阶段边界（打字时长 = 字数 × 打字速度）。</p>
+</section>
+</div>
+<footer>打字机行为方向参考 <a href="https://motion.dev/docs/typewriter">Motion · typewriter()</a> 文档（以自然速度方差逐字打出、智能退格、闪烁光标，全文始终对读屏可用并以 aria-label 呈现全文，返回的 controls 提供播放/暂停与 set() 换文），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT）；typewriter 本身是 Motion+ 功能，本实验只参考其公开文档口径、独立重实现，未使用其代码或依赖。四阶段划分、匀速节奏（不做随机方差）、整句删尽再换句与落位/换句口径为本实验自定。标语均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DT_CLAMP=100,STEP_MS=250;
+const PHRASES=[
+'云岭观测站 · 记录每一次日出',
+'风从山口来，数据向云端去',
+'今夜晴空，适合看星星',
+'把天气写进日志，把日志留给明天'];
+const PARAM_RANGES={typeMs:[40,200],deleteMs:[15,80],holdMs:[600,3000],gapMs:[0,1200],cursorMs:[400,1600]};
+const PARAM_STEPS={typeMs:5,deleteMs:1,holdMs:100,gapMs:60,cursorMs:100};
+const PARAM_LABELS={typeMs:'打字速度',deleteMs:'删除速度',holdMs:'停留时长',gapMs:'间隔时长',cursorMs:'光标周期'};
+const PHASE_LABELS={typing:'打字中',hold:'整句停留',deleting:'删除中',gap:'句间间隔',static:'整句呈现'};
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function charsOf(text){return Array.from(String(text));}
+function phraseLength(i){return charsOf(PHRASES[i]).length;}
+function cycleDurOf(i){const L=phraseLength(i);return L*state.typeMs+state.holdMs+L*state.deleteMs+state.gapMs;}
+const state={phraseIndex:0,phraseElapsed:0,timeMs:0,
+typeMs:95,deleteMs:38,holdMs:1600,gapMs:420,cursorMs:1000,
+reduced:false,completedCurrent:false,
+completions:0,skips:0,cycles:0,
+rejects:{badIndex:0,samePhrase:0,badValue:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function cursorOnFor(phase){if(state.reduced)return true;
+if(phase==='typing'||phase==='deleting')return true;
+return (state.timeMs%state.cursorMs)<state.cursorMs/2;}
+function viewOf(){const text=PHRASES[state.phraseIndex];const chars=charsOf(text);const L=chars.length;
+if(state.reduced)return{index:state.phraseIndex,phase:'static',visible:L,text:text,shown:text,cursorOn:true};
+const t=state.phraseElapsed;const typeDur=L*state.typeMs;const holdEnd=typeDur+state.holdMs;const delEnd=holdEnd+L*state.deleteMs;
+let phase,visible;
+if(t<typeDur){phase='typing';visible=Math.floor(t/state.typeMs);}
+else if(t<holdEnd){phase='hold';visible=L;}
+else if(t<delEnd){phase='deleting';visible=L-Math.floor((t-holdEnd)/state.deleteMs);}
+else{phase='gap';visible=0;}
+visible=clamp(visible,0,L);
+return{index:state.phraseIndex,phase:phase,visible:visible,text:text,shown:chars.slice(0,visible).join(''),cursorOn:cursorOnFor(phase)};}
+function completeCurrent(){if(state.completedCurrent)return;state.completedCurrent=true;state.completions+=1;
+setFeedback('整句落位：「'+PHRASES[state.phraseIndex]+'」（第 '+state.completions+' 次完整呈现）。','ok',true);}
+function checkCompletion(){if(state.reduced||state.completedCurrent)return;
+if(state.phraseElapsed>=phraseLength(state.phraseIndex)*state.typeMs)completeCurrent();}
+function rollCycle(){state.phraseElapsed-=cycleDurOf(state.phraseIndex);
+state.phraseIndex=(state.phraseIndex+1)%PHRASES.length;
+if(state.phraseIndex===0)state.cycles+=1;state.completedCurrent=false;}
+function settleCycle(){let guard=0;
+while(state.phraseElapsed>=cycleDurOf(state.phraseIndex)&&guard<8){rollCycle();guard+=1;}
+checkCompletion();}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;
+if(!state.reduced){state.phraseElapsed+=dt;settleCycle();}
+hooks.render();return !state.reduced;}
+function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d);left-=d;}return true;}
+function goToPhrase(index,source){const i=Number(index);
+if(!Number.isInteger(i)||i<0||i>=PHRASES.length){state.rejects.badIndex+=1;
+setFeedback('换句被拦截：句子下标不是 0–'+(PHRASES.length-1)+' 的整数（bad-index）。','warn',true);hooks.render();return false;}
+if(i===state.phraseIndex){state.rejects.samePhrase+=1;
+setFeedback('换句被拦截：已经是第 '+(i+1)+' 句（same-phrase），不重复切换。','warn',true);hooks.render();return false;}
+state.phraseIndex=i;state.phraseElapsed=0;state.completedCurrent=false;state.skips+=1;
+setFeedback('已手动切换到第 '+(i+1)+' 句：「'+PHRASES[i]+'」'+(state.reduced?'（减少动效口径：整句直接呈现）。':'，从整句边界重新开始。'),'ok',true);
+hooks.render();return true;}
+function stepPhrase(delta){const n=PHRASES.length;const d=delta<0?-1:1;
+return goToPhrase((state.phraseIndex+d+n)%n,'step');}
+function applyParam(key,value){const v=Number(value);
+if(!isFinite(v)){state.rejects.badValue+=1;
+setFeedback('参数被拦截：'+PARAM_LABELS[key]+'不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+const range=PARAM_RANGES[key];const step=PARAM_STEPS[key];
+state[key]=Math.round(clamp(v,range[0],range[1])/step)*step;
+if(!state.reduced)settleCycle();
+hooks.render();return true;}
+function setTypeMs(v){if(!applyParam('typeMs',v))return false;
+setFeedback('打字速度设为每字 '+state.typeMs+'ms：当前句按新速度对已用时重新派生阶段与可见字数（统一结算）。','',false);hooks.render();return true;}
+function setDeleteMs(v){if(!applyParam('deleteMs',v))return false;
+setFeedback('删除速度设为每字 '+state.deleteMs+'ms：删除阶段时长按新速度重新派生（统一结算）。','',false);hooks.render();return true;}
+function setHoldMs(v){if(!applyParam('holdMs',v))return false;
+setFeedback('整句停留时长设为 '+state.holdMs+'ms：当前句周期按新口径重新派生（统一结算）。','',false);hooks.render();return true;}
+function setGapMs(v){if(!applyParam('gapMs',v))return false;
+setFeedback('句间间隔时长设为 '+state.gapMs+'ms：当前句周期按新口径重新派生（统一结算）。','',false);hooks.render();return true;}
+function setCursorMs(v){if(!applyParam('cursorMs',v))return false;
+setFeedback('光标闪烁周期设为 '+state.cursorMs+'ms：只影响停留与间隔阶段的光标相位，不影响阶段与字数。','',false);hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;state.phraseElapsed=0;state.completedCurrent=false;hooks.render();return true;}
+function resetAll(){state.phraseIndex=0;state.phraseElapsed=0;state.timeMs=0;state.completedCurrent=false;
+state.completions=0;state.skips=0;state.cycles=0;state.rejects={badIndex:0,samePhrase:0,badValue:0};
+setFeedback('已全部复位：回到第一句从头开始，落位/换句/轮次与拦截统计清零；五个节奏参数保持不变。','ok',true);hooks.render();}
+function phraseReadout(){const v=viewOf();
+return PHRASES.map(function(text,i){return{index:i,text:text,length:phraseLength(i),cycleMs:cycleDurOf(i),
+active:i===state.phraseIndex,status:i===state.phraseIndex?PHASE_LABELS[v.phase]:'待播'};});}
+function summary(){const v=viewOf();const r=state.rejects;
+return{completions:state.completions,skips:state.skips,cycles:state.cycles,
+rejects:r.badIndex+r.samePhrase+r.badValue,badIndex:r.badIndex,samePhrase:r.samePhrase,badValue:r.badValue,
+phraseIndex:state.phraseIndex,phase:v.phase,phaseLabel:PHASE_LABELS[v.phase],visible:v.visible,
+length:phraseLength(state.phraseIndex),typeMs:state.typeMs,deleteMs:state.deleteMs,
+holdMs:state.holdMs,gapMs:state.gapMs,cursorMs:state.cursorMs};}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const typedEl=document.getElementById('typed');
+const cursorEl=document.getElementById('cursor');
+const srEl=document.getElementById('sr-text');
+const btnsEl=document.getElementById('phrase-btns');
+const phraseBtns=[];
+PHRASES.forEach(function(text,i){const b=document.createElement('button');b.type='button';b.className='act';
+b.textContent='第 '+(i+1)+' 句';b.setAttribute('aria-pressed','false');
+b.setAttribute('aria-label','切换到第 '+(i+1)+' 句：'+text);
+b.addEventListener('click',function(){goToPhrase(i,'pick');kick();});
+btnsEl.appendChild(b);phraseBtns.push(b);});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
+function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();const v=viewOf();const r=phraseReadout();
+typedEl.textContent=v.shown;
+cursorEl.className='cursor'+(v.cursorOn?'':' off');
+if(srEl.textContent!==v.text)srEl.textContent=v.text;
+const fill=document.getElementById('phase-fill');
+const pct=s.length?Math.round(v.visible/s.length*100):0;
+fill.style.width=pct+'%';fill.setAttribute('aria-valuenow',String(pct));
+const tag=document.getElementById('phase-tag');tag.textContent=s.phaseLabel;
+tag.className='tag'+(s.phase==='hold'||s.phase==='static'?' armed':' live');
+document.getElementById('stage-readout').textContent='第 '+(s.phraseIndex+1)+' / '+PHRASES.length+' 句 · 可见 '+v.visible+' / '+s.length+' 字 · 本句已用 '+Math.round(state.phraseElapsed)+'ms / 周期 '+cycleDurOf(s.phraseIndex)+'ms';
+phraseBtns.forEach(function(b,i){b.setAttribute('aria-pressed',String(i===s.phraseIndex));});
+document.getElementById('stats').innerHTML='<div><b>'+s.completions+' 次</b><span>整句落位（只报一次）</span></div><div><b>'+s.skips+' 次</b><span>手动换句</span></div><div><b>'+s.cycles+' 轮</b><span>完整轮播</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏下标/同句/坏值）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>标语</th><th>状态</th><th style="text-align:right">字数</th><th style="text-align:right">单轮周期</th></tr>'+r.map(function(o){
+const cls=o.active?'tag live':'tag';
+return '<tr><td>'+escapeHtml(o.text)+'</td><td><span class="'+cls+'">'+o.status+'</span></td><td class="num">'+o.length+'</td><td class="num">'+o.cycleMs+'ms</td></tr>';}).join('');
+const pairs=[['type',s.typeMs,'ms/字'],['delete',s.deleteMs,'ms/字'],['hold',s.holdMs,'ms'],['gap',s.gapMs,'ms'],['cursor',s.cursorMs,'ms']];
+pairs.forEach(function(p){document.getElementById(p[0]+'-slider').value=String(p[1]);
+document.getElementById(p[0]+'-val').textContent=p[1]+p[2];});
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.getElementById('type-slider').addEventListener('input',function(ev){setTypeMs(Number(ev.target.value));});
+document.getElementById('delete-slider').addEventListener('input',function(ev){setDeleteMs(Number(ev.target.value));});
+document.getElementById('hold-slider').addEventListener('input',function(ev){setHoldMs(Number(ev.target.value));});
+document.getElementById('gap-slider').addEventListener('input',function(ev){setGapMs(Number(ev.target.value));});
+document.getElementById('cursor-slider').addEventListener('input',function(ev){setCursorMs(Number(ev.target.value));});
+document.getElementById('prev-phrase').addEventListener('click',function(){stepPhrase(-1);kick();});
+document.getElementById('next-phrase').addEventListener('click',function(){stepPhrase(1);kick();});
+document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
+if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+if(reducedMotion){setReduced(true);
+setFeedback('检测到减少动效偏好：已切换为整句呈现口径——不逐字、不闪烁，当前句全文直接呈现，用「上一句 / 下一句」或句号按钮手动切换。','',false);}
+else{kick();
+setFeedback('舞台就绪：第一句正在打出；整句打完会停留、删尽、间隔后换下一句，落位只播报一次。','',false);}
+renderAll();
+</script>
+</main>
+</body>
+</html>
