@@ -34,3 +34,17 @@ test('家族关系不显示缺失资产、私有档案或当前自身',()=>{
   assert.deepEqual(relatedComponentAssets(a,[a,{...b,privateSnapshot:true}]),[]);
   assert.deepEqual(relatedComponentAssets({...a,privateSnapshot:true},assets),[]);
 });
+
+test('业务家族跨技术来源，仍保留精确分类和资产边界',()=>{
+  for(const [query,ids] of [
+    ['data grid',['data-table-sortable','sortable-table-lab','frozen-panes-lab']],
+    ['层级导航',['file-tree','cascade-tree-lab','treegrid-lab']],
+    ['file upload',['file-selection-queue','drop-upload-lab']],
+    ['wizard',['multi-step-form-lab','adaptive-stepper']],
+    ['command launcher',['command-palette','nexadesk-command-ui']]
+  ]){
+    const result=filterAssets(assets,{query});
+    for(const id of ids)assert.ok(result.some(a=>a.id===id),query+' / '+id);
+  }
+  assert.equal(componentFamilyOf(byId.get('stepper-lab')),undefined,'数值步进器不属于分步流程');
+});

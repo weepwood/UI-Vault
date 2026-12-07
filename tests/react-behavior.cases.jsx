@@ -338,3 +338,34 @@ test('PreviewFrame 外部参考首屏切换本地 Demo 不继承外站 URL，且
     assert.notEqual($(container,'iframe[data-preview-frame="external"]'),localFrame);
   } finally { unmount(); }
 });
+
+test('同主题目录默认精简，搜索、筛选、收藏及当前预览仍保留变体',()=>{
+  const primary={...asset,id:'atlas-glass',title:'Atlas · 玻璃拟态',subtitle:'Glassmorphism',type:'style',tags:['风格']};
+  const alternate={...primary,id:'atlas-frame-glass',title:'Frame Lab · 玻璃拟态',tags:['布局']};
+  const website={...primary,id:'website-style-glassmorphism',title:'Glassmorphism',type:'design-style',projectId:'ref-chrislemke-website-designs',tags:['风格']};
+  const state={assets:[primary,alternate,website],labels,favorites:new Set(),category:'all',tag:'',reuse:'',query:'',sort:'featured',favoritesOnly:false,importedOnly:false,curatedOnly:false};
+  let observed;
+  function Probe({value}){observed=useCatalogResults(value);return null;}
+  const {rerender,unmount}=render(<Probe value={state}/>);
+  try{
+    assert.deepEqual(observed.filtered.map(a=>a.id),[primary.id]);
+    rerender(<Probe value={{...state,active:alternate}}/>);
+    assert.equal(observed.filtered.length,2);
+    rerender(<Probe value={{...state,query:'Glassmorphism'}}/>);
+    assert.equal(observed.filtered.length,3);
+    rerender(<Probe value={{...state,category:'design-style'}}/>);
+    assert.deepEqual(observed.filtered.map(a=>a.id),[website.id]);
+    rerender(<Probe value={{...state,projectId:website.projectId}}/>);
+    assert.deepEqual(observed.filtered.map(a=>a.id),[website.id]);
+    rerender(<Probe value={{...state,groupBy:'project'}}/>);
+    assert.equal(observed.filtered.length,3);
+    rerender(<Probe value={{...state,sort:'project'}}/>);
+    assert.equal(observed.filtered.length,3);
+    rerender(<Probe value={{...state,tag:'布局'}}/>);
+    assert.deepEqual(observed.filtered.map(a=>a.id),[alternate.id]);
+    rerender(<Probe value={{...state,favorites:new Set([alternate.id])}}/>);
+    assert.equal(observed.filtered.length,2);
+    rerender(<Probe value={{...state,favoritesOnly:true,favorites:new Set([alternate.id])}}/>);
+    assert.deepEqual(observed.filtered.map(a=>a.id),[alternate.id]);
+  }finally{unmount();}
+});

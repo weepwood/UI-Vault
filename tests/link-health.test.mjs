@@ -29,3 +29,28 @@ test('来源仓库以 Project 为单位检查一次，资产预览单独检查',
    {url:'https://github.com/weepwood/page-mirror',ids:['c']}
  ]);
 });
+
+test('外链巡检在没有 node_modules 的独立目录可读取 v2 清单并生成报告',async()=>{
+  const {mkdtemp, mkdir, copyFile, writeFile, readFile, rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const {join,dirname}=await import('node:path');
+  const {execFileSync}=await import('node:child_process');
+  const {pathToFileURL}=await import('node:url');
+  const root=await mkdtemp(join(tmpdir(),'ui-vault-link-check-'));
+  try{
+    for(const file of ['scripts/check-links.mjs','scripts/lib/link-health.mjs','assets/core/catalog-manifest.js']){
+      const target=join(root,file);
+      await mkdir(dirname(target),{recursive:true});
+      await copyFile(new URL('../'+file,import.meta.url),target);
+    }
+    await mkdir(join(root,'content'));
+    await writeFile(join(root,'package.json'),'{"type":"module"}');
+    await writeFile(join(root,'content/assets.json'),JSON.stringify({format:'ui-vault-assets/2',strings:['https://example.com/'],assets:[{id:'demo',siteUrl:0}]}));
+    await writeFile(join(root,'content/projects.json'),'[]');
+    execFileSync(process.execPath,['--input-type=module','-e',"globalThis.fetch=async()=>new Response(null,{status:200});await import(process.argv[1])",pathToFileURL(join(root,'scripts/check-links.mjs')).href],{cwd:root});
+    const result=JSON.parse(await readFile(join(root,'link-report.json'),'utf8'));
+    assert.equal(result.total,1);
+    assert.equal(result.counts.ok,1);
+    assert.match(await readFile(join(root,'link-report.md'),'utf8'),/正常：1/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

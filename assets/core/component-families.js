@@ -10,8 +10,19 @@ export const COMPONENT_FAMILIES=Object.freeze([
   {name:'对话框 · Dialog',keywords:['弹窗','模态框','modal'],ids:['modal-dialog-lab','alert-dialog-lab','morphing-modal','liquid-orb-thinking-dialog']},
   {name:'菜单 · Menu',keywords:['下拉菜单','弹出菜单'],ids:['menu-button-lab','dropdown-menu','context-menu','floating-action-menu']},
   {name:'日期选择 · Date Picker',keywords:['日期选择器','日期输入'],ids:['date-input-lab','calendar-picker','date-range-picker']},
-  {name:'搜索 · Search',keywords:['搜索框','搜索建议'],ids:['search-suggest-lab','combobox-search','expandable-search']}
-]);
+  {name:'搜索 · Search',keywords:['搜索框','搜索建议'],ids:['search-suggest-lab','combobox-search','expandable-search']},
+  {name:'数据表格 · Data Table',keywords:['数据网格','宽表','data grid'],ids:['data-table-sortable','sortable-table-lab','batch-selection-table','frozen-panes-lab']},
+  {name:'树形结构 · Tree View',keywords:['层级导航','资源树','treegrid'],ids:['file-tree','hierarchy-resource-tree','cascade-tree-lab','treegrid-lab']},
+  {name:'标签页 · Tabs',keywords:['选项卡','导航标签','tab navigation','tab'],ids:['tabs-lab','endfield-nav-tab']},
+  {name:'文件上传 · File Upload',keywords:['文件选择','文件队列','file picker'],ids:['file-selection-queue','drop-upload-lab']},
+  {name:'骨架屏 · Skeleton',keywords:['加载占位','skeleton loading'],ids:['skeleton-load-lab','skeleton-shimmer']},
+  {name:'计数徽章 · Badge',keywords:['未读徽章','计数角标','notification badge'],ids:['count-badge-lab','notification-badge-pop']},
+  {name:'进度反馈 · Progress',keywords:['进度指示','progress indicator'],ids:['progress-bar-lab','continuous-progress-panel','scroll-progress-indicator']},
+  {name:'磁吸反馈 · Magnetic Hover',keywords:['磁吸交互','指针吸附','magnetic interaction'],ids:['magnetic-button','magnetic-hover-lab','magnetic-view-switcher']},
+  {name:'轮播浏览 · Carousel',keywords:['图版浏览','缩略图导航','image carousel'],ids:['carousel-lab','cylinder-carousel','preview-rail']},
+  {name:'分步流程 · Stepper',keywords:['多步骤表单','步骤指示','wizard'],ids:['multi-step-form-lab','adaptive-stepper']},
+  {name:'命令面板 · Command Palette',keywords:['快捷启动器','动作搜索','command launcher'],ids:['command-palette','nexadesk-command-ui']}
+].map(f=>Object.freeze({...f,keywords:Object.freeze(f.keywords),ids:Object.freeze(f.ids)})));
 const byId=new Map(COMPONENT_FAMILIES.flatMap(family=>family.ids.map(id=>[id,family])));
 export function componentFamilyOf(asset){
   return asset&&!asset.privateSnapshot?byId.get(asset.id):undefined;

@@ -1,9 +1,10 @@
-import {componentFamilyOf} from './component-families.js';
+import {COMPONENT_FAMILIES,componentFamilyOf} from './component-families.js';
+import {INTERACTION_MECHANISMS,interactionMechanismsOf} from './interaction-mechanisms.js';
 import {isStyleTag,styleTagsOf} from './style-taxonomy.js';
 // 搜索只使用资产目录中可核实的元数据，不从 iframe 或第三方页面读取内容。
 const FIELD_WEIGHTS=Object.freeze({
   title:120,id:100,project:65,tags:82,technologies:72,subtitle:43,
-  family:75,category:30,description:20,notes:13,source:7
+  family:75,mechanism:74,category:30,description:20,notes:13,source:7
 });
 const TERM_ALIASES=Object.freeze({
   '玻璃':['glass'],'glass':['玻璃'],
@@ -278,7 +279,13 @@ const TERM_ALIASES=Object.freeze({
 });
 const OMIT_TOKENS=new Set(['and','or']);
 // 多词风格名必须作为整体识别，优先最长的已登记别名。
-const MAX_ALIAS_WORDS=Math.max(...Object.keys(TERM_ALIASES).map(key=>key.split(' ').length));
+const REGISTERED_PHRASES=new Set([
+  ...Object.keys(TERM_ALIASES),
+  ...[...COMPONENT_FAMILIES,...INTERACTION_MECHANISMS].flatMap(entry=>[
+    ...entry.name.split(' · '),...entry.keywords
+  ]).map(normalizeSearchText)
+].filter(text=>text.includes(' ')));
+const MAX_ALIAS_WORDS=Math.max(...[...REGISTERED_PHRASES].map(key=>key.split(' ').length));
 
 export function normalizeSearchText(value){
   return String(value??'').normalize('NFKC').toLocaleLowerCase()
@@ -292,7 +299,7 @@ export function tokenizeSearch(query){
     let matched=false;
     for(let size=Math.min(MAX_ALIAS_WORDS,words.length-i);size>1;size--){
       const phrase=words.slice(i,i+size).join(' ');
-      if(!Object.hasOwn(TERM_ALIASES,phrase))continue;
+      if(!REGISTERED_PHRASES.has(phrase))continue;
       terms.push(phrase);i+=size-1;matched=true;break;
     }
     if(!matched&&!OMIT_TOKENS.has(words[i]))terms.push(words[i]);
@@ -307,6 +314,7 @@ function searchFields(asset,labels={}){
     {key:'project',values:[asset.projectId]},
     {key:'tags',values:asset.tags||[]},
     {key:'family',values:family?[family.name,...family.keywords]:[]},
+    {key:'mechanism',values:interactionMechanismsOf(asset).flatMap(m=>[m.name,...m.keywords])},
     {key:'technologies',values:asset.technologies||[]},
     {key:'subtitle',values:[asset.subtitle]},
     {key:'category',values:[labels[asset.type],asset.type]},
@@ -338,6 +346,14 @@ function normalizedValue(value){
 function matchNormalized({text,compact},term){
   if(!text)return 0;
   if(text===term)return 1.5;
+  // Tab(s) is a short UI term, not a substring of table/stable.
+  if(term==='tab'||term==='tabs'){
+    return text.split(' ').some(word=>word==='tab'||word==='tabs')?1:0;
+  }
+  // Registered multi-word concepts require contiguous words rather than unrelated fields.
+  if(REGISTERED_PHRASES.has(term)&&!Object.hasOwn(TERM_ALIASES,term)){
+    return (' '+text+' ').includes(' '+term+' ')?1:0;
+  }
   if(text.startsWith(term))return 1.25;
   if(text.includes(term))return 1;
   // WebGPU、Vue3、Liquid-Glass 和仓库 slug 同时支持含/不含连接符的查询。
@@ -373,7 +389,7 @@ function assetRelevance(asset,terms,labels,phrase,compactPhrase){
   const {text:title,compact:compactTitle}=normalizedValue(asset.title);
   const {text:id}=normalizedValue(asset.id);
   if(title===phrase)score+=200;
-  else if(title.includes(phrase)||compactTitle.includes(compactPhrase))score+=70;
+  else if((phrase==='tab'||phrase==='tabs')?matchNormalized({text:title,compact:compactTitle},phrase)>0:title.includes(phrase)||compactTitle.includes(compactPhrase))score+=70;
   if(id===phrase)score+=120;
   return score;
 }
@@ -480,9 +496,16 @@ export function searchMatchDetail(asset,query,labels={}){
   const terms=tokenizeSearch(query);
   if(!terms.length)return null;
   const fields=searchFields(asset,labels);
-  const descriptions={tags:'标签',family:'组件家族',technologies:'技术',subtitle:'概述',
+  const descriptions={tags:'标签',family:'组件家族',mechanism:'交互机制',technologies:'技术',subtitle:'概述',
     description:'简介',notes:'复用说明',category:'分类',source:'来源',id:'资产 ID',project:'所属项目'};
-  for(const key of ['tags','family','technologies','subtitle','description','notes','category','source','project','id']){
+  const keys=['tags','family','mechanism','technologies','subtitle','description','notes','category','source','project','id'];
+  const mechanism=fields.find(field=>field.key==='mechanism');
+  const family=fields.find(field=>field.key==='family');
+  if(terms.length>1&&terms.some(term=>mechanism.values.some(value=>matchQuality(value,term)>0)&&
+    !family.values.some(value=>matchQuality(value,term)>0))){
+    keys.splice(keys.indexOf('mechanism'),1);keys.unshift('mechanism');
+  }
+  for(const key of keys){
     const field=fields.find(item=>item.key===key);
     const values=field.values.filter(Boolean).filter(value=>terms.some(term=>matchQuality(value,term)>0));
     if(!values.length)continue;

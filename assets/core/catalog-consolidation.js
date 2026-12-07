@@ -1,0 +1,34 @@
+// Explicitly reviewed same-theme browse groups. Keep original IDs, previews and licenses.
+// The primary is a directory representative, not an assertion of equivalent implementation.
+export const THEME_GROUPS=Object.freeze([
+  {name:'便当网格 · Bento Grid',primary:'atlas-bento',alternates:['atlas-frame-bento','website-style-bento-grid'],difference:'Atlas 解释尺寸层级；Frame Lab 展示统一后台样板；website_designs 提供非对称网格的网页案例与原始指南。'},
+  {name:'玻璃拟态 · Glassmorphism',primary:'atlas-glass',alternates:['atlas-frame-glass','website-style-glassmorphism'],difference:'Atlas 展示半透明浮层；Frame Lab 展示后台卡片；website_designs 提供磨砂玻璃分层的网页案例与原始指南。'},
+  {name:'新粗野主义 · Neo Brutalism',primary:'atlas-brutal',alternates:['atlas-frame-brutal'],difference:'Atlas 展示高对比品牌表达；Frame Lab 将硬边框和阴影缩小到业务后台。'},
+  {name:'包豪斯 · Bauhaus',primary:'atlas-bauhaus',alternates:['website-style-bauhaus'],difference:'Atlas 提供几何与原色的界面样板；website_designs 提供形式服从功能的网页案例与原始指南。'},
+  {name:'黏土拟态 · Claymorphism',primary:'atlas-clay',alternates:['website-style-claymorphism'],difference:'Atlas 聚焦圆润控件与阴影；website_designs 提供膨胀几何、立体表面的网页案例与原始指南。'},
+  {name:'赛博朋克 · Cyberpunk',primary:'atlas-cyber',alternates:['website-style-cyberpunk'],difference:'Atlas 聚焦终端界面；website_designs 提供霓虹、都市氛围的网页案例与原始指南。'},
+  {name:'暗黑学院 · Dark Academia',primary:'atlas-academia',alternates:['website-style-dark-academia'],difference:'Atlas 提供档案式界面；website_designs 提供暖暗色、古典教育意象的网页案例与原始指南。'},
+  {name:'水墨留白 · Ink Wash',primary:'atlas-ink-wash',alternates:['website-style-ink-wash'],difference:'Atlas 聚焦墨阶与留白的界面；website_designs 提供单色水墨美学的网页案例与原始指南。'},
+  {name:'奢华极简 · Luxury Minimalism',primary:'atlas-luxury',alternates:['website-style-luxury-minimalism'],difference:'Atlas 聚焦材质色与精确留白；website_designs 提供高端品牌、编辑排版的网页案例与原始指南。'},
+  {name:'孟菲斯 · Memphis Design',primary:'atlas-memphis',alternates:['website-style-memphis-design'],difference:'Atlas 展示活泼控件；website_designs 提供大胆几何、波形与图案的网页案例与原始指南。'},
+  {name:'新拟物柔光 · Neumorphism',primary:'atlas-neumorphism',alternates:['atlas-frame-soft','website-style-neumorphism'],difference:'Atlas 聚焦凸起和凹陷控件；Frame Lab 展示 Soft UI 后台；website_designs 提供双向阴影的网页案例与原始指南。'},
+  {name:'蒸汽波 · Vaporwave',primary:'atlas-vaporwave',alternates:['website-style-vaporwave'],difference:'Atlas 聚焦复古数字界面；website_designs 提供粉青渐变、网络怀旧的网页案例与原始指南。'},
+  {name:'日式侘寂 · Wabi-Sabi',primary:'atlas-zen',alternates:['website-style-wabi-sabi'],difference:'Atlas 提供克制的界面样板；website_designs 提供不完美、自然纹理的网页案例与原始指南。'},
+  {name:'瑞士国际主义 · Swiss Style',primary:'atlas-swiss',alternates:['atlas-frame-swiss'],difference:'Atlas 聚焦网格与无衬线版式；Frame Lab 展示红色强调、排版驱动的后台。'}
+].map(group=>Object.freeze({...group,alternates:Object.freeze(group.alternates)})));
+const byId=new Map(THEME_GROUPS.flatMap(group=>[group.primary,...group.alternates].map(id=>[id,group])));
+export function consolidatedThemeOf(asset){
+  return asset&&!asset.privateSnapshot?byId.get(asset.id):undefined;
+}
+export function relatedThemeAssets(asset,assets){
+  const group=consolidatedThemeOf(asset);
+  if(!group)return [];
+  const available=new Map(assets.filter(item=>!item.privateSnapshot).map(item=>[item.id,item]));
+  return [group.primary,...group.alternates].filter(id=>id!==asset.id&&available.has(id)).map(id=>available.get(id));
+}
+export function compactThemeBrowse(items,{activeId,favorites=new Set()}={}){
+  const present=new Set(items.filter(item=>!item.privateSnapshot).map(item=>item.id));
+  const hidden=new Set(THEME_GROUPS.filter(group=>present.has(group.primary)).flatMap(group=>
+    group.alternates.filter(id=>present.has(id)&&id!==activeId&&!favorites.has(id))));
+  return hidden.size?items.filter(item=>item.privateSnapshot||!hidden.has(item.id)):items;
+}

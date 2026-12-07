@@ -101,3 +101,35 @@ test('Atlas 与资源索引的本地设计指南可读取且不扩大自动源�
   assert.deepEqual(result.included,[plan.guide],a.id);
  }
 });
+
+test('主资产按已登记机制提供具体验收，不把约束继承给衍生版本',()=>{
+ const a=assets.find(item=>item.id==='virtual-scroll-lab');
+ const original=aiContextPlan(a).prompt;
+ assert.match(original,/滚动锚定 · Scroll Anchoring/);
+ assert.match(original,/记录 ID 和行内偏移/);
+ assert.match(original,/不代表目标项目已经通过测试/);
+ const variant=aiContextPlan(a,'other-version').prompt;
+ assert.doesNotMatch(variant,/## 针对本资产的实现约束与验收场景/);
+ assert.doesNotMatch(variant,/交互机制（主资产登记）/);
+ assert.doesNotMatch(aiContextPlan(asset).prompt,/## 针对本资产的实现约束与验收场景/);
+});
+
+test('部分源码读取失败时，仅复制源码也保留缺失清单',async()=>{
+ const a={...asset,copyable:false,designGuidePath:undefined,bundleFiles:['demos/example/ok.js','demos/example/missing.js'],sourceFiles:[{path:'demos/example/ok.js'},{path:'demos/example/missing.js'}]};
+ const r=await loadAIContext(a,'original',{base,fetcher:async url=>url.endsWith('ok.js')?new Response('export const n=1;'):new Response('',{status:404})});
+ assert.equal(r.sourceCount,1);
+ assert.match(r.sourceText,/不是完整|不等于完整/);
+ assert.match(r.sourceText,/未附带源码/);
+ assert.match(r.sourceText,/missing\.js：HTTP 404/);
+ assert.doesNotMatch(r.prompt,/export const n=1/);
+});
+
+test('区分独立演示和设计研究，精确重复备注只出现一次',()=>{
+ const p=aiContextPlan({...asset,reuseNotes:['同一条备注'],tuningPoints:['同一条备注','另一条约束']}).prompt;
+ assert.match(p,/独立演示参考/);
+ assert.equal(p.split('同一条备注').length,2);
+ assert.match(p,/精调目标：另一条约束/);
+ const r=aiContextPlan({...asset,source:'external',copyable:false}).prompt;
+ assert.match(r,/视觉、设计或交互研究参考/);
+ assert.doesNotMatch(r,/独立演示参考/);
+});
