@@ -1351,6 +1351,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG Feed 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。动态均为自写虚构。
 - 链式内嵌第 143 轮（2026-12-07，主题：信息流实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 150. [在线树形网格 · 行列导航、展开折叠与单元格焦点](../demos/curated/treegrid-lab/index.html)
+
+- 来源：[W3C APG · Treegrid Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/)（treegrid 是可交互的层级数据网格，行与单元格都可聚焦、无功能的表头除外；容器 role=treegrid、行 role=row、单元格取 rowheader/gridcell/columnheader；父行带 aria-expanded、叶子行不得带；→ 在折叠行上展开、展开行或无子行上移到首单元格、最右不动，← 在展开行上收起、首单元格回行焦点，↑/↓ 到界不动，Home/End 行上到首末行、单元格上到本行首末列，Ctrl+Home/End 同列到首末行，PageUp/PageDown 作者定步数，Enter 在仅单元格焦点模型下于带 aria-expanded 的首单元格切换展开）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：本实验取仅单元格焦点模型，← 在首列按「展开行先收起 → 回父行 → 到界拦截」（模式页无行焦点时 ← 首单元格为不动，回父行系树视图通行口径移植）、→ 在已展开父行首列进第一子行、Space 与 Enter 同路、aria-level/aria-setsize/aria-posinset 按 APG 示例实践落实、不做编辑/排序/选择。
+- 文件：`demos/curated/treegrid-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与台账均为本地虚构占位（云岭观测站设备台账三级 23 行：站点 → 设备组 → 设备，四列），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：行只存 id/父 id/四列文本，可见行由 `visibleRows` 按展开集合深度优先纯函数派生，`levelOf`/`siblingsOf` 现算每行 level 与 posinset/setsize；焦点只存行 id + 列下标，一切移动只经单入口 `moveFocus`（键盘与点选描述汇入，bad-id/bad-col/hidden-row 与 at-top/at-bottom/at-left/at-right 分别拦截计数、到界不环绕），→/← 先处理展开折叠再处理列移动或回父行，Home/End 本行首末列、Ctrl+Home/End 首末可见行同列、PageUp/PageDown 跨 5 行；展开只经 `setExpanded`（bad-id/not-expandable/same-state 三类拦截分别计数，toggleExpanded 与全部展开/折叠为其包装），焦点行被祖先折叠隐藏时经 `fixFocusVisibility` 落到最近可见祖先行、只换行不换列并计 fallbacks；单元格 roving tabindex，行集合变化才重建节点；aria-live 只播报展开折叠、落点回退与拦截。与 permission-matrix-lab 的区别是行有层级且单元格只读（对方平面可编辑），与 cascade-tree-lab 的区别是二维单元格焦点且无勾选派生（对方单列树勾选），与 frozen-panes-lab 的区别是不做冻结、处理展开改变行集合后的焦点保持。
+- 优先精调：moveFocus 的键位分派顺序、setExpanded 的三类拦截、visibleRows 的深度优先派生、fixFocusVisibility 的回退落点、rowReadout 的层级与同级位派生。
+- 授权边界：仅参考 APG Treegrid 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账均为自写虚构。
+- 链式内嵌第 144 轮（2026-12-07，主题：树形网格实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
