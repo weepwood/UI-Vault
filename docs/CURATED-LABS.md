@@ -1360,6 +1360,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG Treegrid 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账均为自写虚构。
 - 链式内嵌第 144 轮（2026-12-07，主题：树形网格实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 151. [在线警告对话框 · 破坏性确认、焦点落点与撤销口径](../demos/curated/alert-dialog-lab/index.html)
+
+- 来源：[W3C APG · Alert Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/)（警告对话框是打断流程、传达重要信息并取得回应的模态对话框；容器 role=alertdialog、aria-modal="true"、aria-labelledby 指向标题、aria-describedby 指向警告文案；键盘交互引用 Dialog 模式）与 [Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)（Tab 在对话框内成环、Escape 关闭；含不易逆转步骤时焦点宜落在最不具破坏性的动作上、Alert Dialog 正是此类情形；关闭后焦点回触发元素、触发元素已不存在时落到提供逻辑流向的元素；aria-modal 只在代码阻止背景交互且视觉遮暗同时成立时标注）；实施前实际打开两个官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：Esc 两档口径（等同取消 / 拦截须显式选择）与点遮罩共用 dismiss 通道为自定对照变量，删除记录确认后禁用其按钮是为让「触发元素已不存在」在演示里真实成立。
+- 文件：`demos/curated/alert-dialog-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与台账均为本地虚构占位（云岭观测站台账维护：删除观测记录 / 清空运行日志 / 重置控制终端），状态只在页面内存，不联网、不保存，确认只把后果记入页面内记录区、不动舞台外数据。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切打开/关闭只经单入口 `setDialog`（bad-action / at-open / not-open / done-action 分别拦截计数），打开时焦点落「取消」（最不破坏性），Tab 只在取消与确认两按钮间成环，背景 inert + 遮罩 + 滚动锁；确认只经 `confirmAction` 先记后果（一次性动作打已执行标记）再关闭，取消只经 `cancelDialog` 不产生后果；Esc 与点遮罩只经 `attemptDismiss`，两档口径对照（cancel 等同取消、单独计 dismissCancels；block 记 dismiss-blocked 并保持打开）；关闭落点由 `focusLandingFor` 纯函数派生——取消/dismiss 回触发按钮，确认且目标已随动作删除（removesTrigger）时落到后果记录区标题，其余确认回触发按钮，取消与确认的落点在读数中分开呈现；aria-live 只播报打开结论、关闭结果与拦截。与 modal-dialog-lab 的区别是中性通用模态对破坏性确认（对方处理陷阱与焦点栈，本实验处理后果不对称与口径），与 feed-lab 的区别是删除发生在对话框确认之后且落点按原因派生，与 switch-group-lab 的区别是无待生效状态、确认即记后果。
+- 优先精调：setDialog 的单入口与拦截顺序、focusLandingFor 的落点派生、attemptDismiss 的两档口径、confirmAction 的先记后果再关闭、aria-modal 的双前提落实。
+- 授权边界：仅参考 APG Alert Dialog 与 Dialog 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账与日志均为自写虚构。
+- 链式内嵌第 145 轮（2026-12-07，主题：警告对话框实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
