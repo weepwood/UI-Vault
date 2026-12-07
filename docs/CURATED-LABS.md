@@ -1333,6 +1333,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon 时间选择器的行为口径，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。班次与时间均为自写虚构。
 - 链式内嵌第 141 轮（2026-12-07，主题：时间输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 148. [在线走马灯 · 无缝循环、位移派生与暂停口径](../demos/curated/marquee-lab/index.html)
+
+- 来源：[MDN Web Docs · Using CSS animations](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations)（`animation` 子属性配置时序、@keyframes 以百分比定义过程、animation-play-state 暂停/播放、animation-iteration-count: infinite 无限重复）与 [WCAG 2.2.2 · Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)（自动开始、持续超过 5 秒且与其它内容并置的滚动信息须提供暂停/停止/隐藏机制，充分技术 SCR33 为脚本滚动加暂停机制，失败示例 F16 为无暂停机制的滚动内容，暂停后从原位恢复对非实时信息更优）；实施前实际打开两个官方页面核实，MDN 内容为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`。如实标注：MDN 没有走马灯专页，无缝手法（复制一份 + 位移对单份宽度取模）是通行实现而非文档原文，位移派生、三路暂停、改速锚定与增删相位衔接均为本实验自定口径。
+- 文件：`demos/curated/marquee-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与公告均为本地虚构占位（云岭观测站公告条，公告池 8 条、初始显示 6 条），状态只在页面内存，不联网、不保存。位移状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：状态只存显示序、每条占用宽、已行距离与速度/方向/三路暂停，单份总宽由各条宽度求和派生、位移由 `offsetAt` 按已行距离对总宽取模纯函数派生，两份内容并排、第二份 aria-hidden；`stepFrame` 逻辑时钟推进（单步钳制 100ms），圈数由 floor(distance/总宽) 变化量累计；速度（20–240px/s）与方向只经 `setSpeed`/`setDirection` 写入且不动已行距离、改动当场不跳变；悬停/聚焦/手动三路暂停经单入口 `setPause` 分开计数，任一生效即停、全部解除才恢复并计 resumes、恢复从原位继续；增删只经 `setItemActive`（unknown-id/already-active/not-active/last-item 四类拦截分别计数），总宽变化时经 `reanchor` 等比缩放已行距离保持相位比例；DOM 实测宽度经 `setItemWidths` 回填逻辑层估算占位并同样走 reanchor；滚动轨道 aria-hidden 并另置 sr-only 静态全文，aria-live 只播报手动暂停/恢复与内容增删；`prefers-reduced-motion` 时静态换行呈现全部公告。与 carousel-lab 的区别是连续位移平移而非索引切换，与 typewriter-lab 的区别是整轨位移而非逐字阶段，与普通资产 marquee-loop 的区别是参数/派生/读数摊开的实验台（对方为 CSS 动画写死时长的成品组件），与 scroll-velocity-marquee 的区别是逻辑时钟驱动而非页面滚动驱动。
+- 优先精调：offsetAt 的取模派生、setPause 的三路计数与全解除恢复、setSpeed/setDirection 的零跳变锚定、reanchor 的相位比例衔接、setItemWidths 的实测回填。
+- 授权边界：仅参考 MDN CSS 动画文档与 WCAG 2.2.2 的行为口径，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。公告均为自写虚构。
+- 链式内嵌第 142 轮（2026-12-07，主题：走马灯实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
