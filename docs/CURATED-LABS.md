@@ -1234,6 +1234,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Tooltip 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。文案均为自写虚构。
 - 链式内嵌第 130 轮（2026-12-07，主题：工具提示实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 137. [在线头像组 · 溢出折叠、计数徽章与名单展开](../demos/curated/avatar-group-lab/index.html)
+
+- 来源：Carbon Design System 主站没有头像组专门组件页，可核实的官方口径来自 Carbon 官方 Svelte 组件库的 [UserAvatarGroup](https://svelte.carbondesignsystem.com/components/UserAvatarGroup) 文档（max 限制显示数、其余成员折入「+N」溢出头像、计数超过 99 显示「99+」、max 为 0 时全显、大名单可用 total 给真实总数、悬停溢出头像可见被隐藏者姓名）；实施前实际打开官方文档页核实，上游 Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。排序口径、名单展开与增删联动为 Carbon 未规定的本实验自定口径，徽章展开按 WAI-ARIA APG Disclosure 通用条目落实（button + aria-expanded / aria-controls），APG 无头像组独立模式页，均如实标注、不冒充规范原文。
+- 文件：`demos/curated/avatar-group-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；成员姓名、岗位与在线状态均为本地虚构占位（首字加色块、无真实照片），状态只在页面内存，不联网、不保存。折叠派生与增删状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测站值班组 12 位成员——成员名单是唯一数据源，头像排、徽章与完整名单全部由纯函数 `visibleMembers` 同源派生（排序后取前 N 显示、其余计入徽章，徽章数 = 总数 − N、无溢出不渲染徽章）；最大显示数 3–8 可调（`setMaxVisible` 整数校验与拦截计数）；排序口径两档对照决定被折叠者（join 加入顺序 / online 在线优先的稳定分区，离线成员先被折叠，默认盘面两档可见集合不同）；「+N」徽章为 button + aria-expanded/aria-controls，开合只经 `setExpanded`（无溢出以 no-overflow 拦截），展开完整名单逐人呈现状态点与「显示中 / 已折叠」标记并可逐人移除，Esc 关闭归还焦点，名单内 ↑/↓/Home/End 在移除按钮间移焦；增删只经 `addMember` / `removeMember` 单入口（候选池 4 人、池空与不在组内等拦截计数），增删后折叠自动重新派生、溢出归零时名单自动收起；徽章计数上限 `badgeLabelFor` 超过 99 显示「99+」（与来源一致，本实验名单至多 16 人不会触发）；总数、显示/折叠数、在线数与逐人标记经 `summary` 同源派生；本页无逻辑时钟，`prefers-reduced-motion` 只关过渡。与普通资产 avatar-group-motion 的区别是折叠口径实验台（对方为悬停整组展开的动效成品组件、固定人数与显示数、无排序口径与读数），与 faceted-filter-lab 的区别是对象为成员名单而非已选筛选条件，与 checkbox-group-lab 的区别是名单无勾选语义。
+- 优先精调：visibleMembers 的折叠派生与无溢出不渲染徽章、排序口径对被折叠集合的影响、徽章展开的单入口与溢出归零自动收起、增删单入口的拦截口径、badgeLabelFor 的 99+ 上限。
+- 授权边界：仅参考 Carbon 官方 Svelte 组件库的溢出口径方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。成员文案均为自写虚构。
+- 链式内嵌第 131 轮（2026-12-07，主题：头像组实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
