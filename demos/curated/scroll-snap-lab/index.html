@@ -7,10 +7,10 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 吸附强调（蓝）、--ok 落位（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台视口逻辑宽 VIEW_W=624px（max-width:100%），图版定宽 PLATE_W=304px、间隔 GAP_PX=16px、步距 STEP_PX=320px，轨道以 transform translateX(-offset) 虚拟滚动，不用原生滚动条。
-   几何口径：7 张图版内容宽 CONTENT_W=2224px，MAX_SCROLL=CONTENT_W−VIEW_W=1600px；吸附点 SNAP_POINTS 由各图版起点 i×STEP_PX 钳制到 MAX_SCROLL 后去重派生（第 7 张起点 1920 钳到 1600，与第 6 张共用末点——与真实 scroll-snap 容器滚不到底时的行为一致），共 6 个落点，页号 = 吸附点下标 + 1。
+   布局：舞台优先，实验读数折叠；舞台视口宽 VIEW_W 实测 clientWidth（初始 624px），图版定宽 PLATE_W=304px、间隔 GAP_PX=16px、步距 STEP_PX=320px，轨道以 transform translateX(-offset) 虚拟滚动，不用原生滚动条。
+   几何口径：7 张图版内容宽 CONTENT_W=2224px，MAX_SCROLL=CONTENT_W−VIEW_W（初始 1600px）；吸附点 SNAP_POINTS 由各图版起点 i×STEP_PX 钳制到 MAX_SCROLL 后去重派生（第 7 张起点 1920 钳到 1600，与第 6 张共用末点——与真实 scroll-snap 容器滚不到底时的行为一致），共 6 个落点，页号 = 吸附点下标 + 1。
    状态口径：唯一滚动状态是 offset 与 velocity，一切直接定位只经单入口 setScroll（拖动汇入，bad-value 拦截、超界钳制），甩动只经 fling / releaseScroll；相位 phase 三态（idle / glide / snap）分开存储，静止判定与落点裁决只在 stepFrame 内发生。
-   惯性口径：glide 相位每步 offset += velocity×dt/1000，velocity 按 decay（每秒保留率，默认 0.22，0.05–0.6 可调）指数衰减；|velocity| 低于 REST_V=15px/s 或撞界即速度归零并进入结算。逻辑时钟 stepFrame 单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片，读数与播报都可复现。
+   惯性口径：glide 相位每步按指数衰减积分计算位移，velocity 按 decay（每秒保留率，默认 0.22，0.05–0.6 可调）指数衰减；|velocity| 低于 REST_V=15px/s 或撞界即速度归零并进入结算。逻辑时钟 stepFrame 单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片，读数与播报都可复现。
    吸附口径：结算经 snapTargetFor 裁决——mandatory 必落最近吸附点；proximity 仅当距最近吸附点 ≤ proxPx（默认 120px，40–200 可调）才落、否则就地停住计 stays。改口径/改参数只影响下一次结算，不追溯已落位结果。snap 相位以 SNAP_MS=260ms 三次 easeOut 把 offset 从 snapFrom 补间到 snapTarget。
    播报口径：落点页号由 nearestSnap 派生，finishSettle 只在页号变化时经 aria-live 播报一次；滑行与补间途中不播报。逐版读数（起点/吸附点/当前可见宽）由 plateReadout 同源派生。
    减少动效口径：prefers-reduced-motion 时无惯性、无补间——fling 退化为逐页步进、stepScroll 直接跳到相邻吸附点、stepFrame 不推进位移，口径与读数完整保留。
@@ -19,7 +19,7 @@
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:900px;margin:0 auto;padding:36px 24px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
@@ -45,10 +45,10 @@ table.items td.num{text-align:right;font-weight:600}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stagebox{border:1px solid var(--line);border-radius:12px;padding:22px 18px;background:#fff}
-.viewport{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:624px;max-width:100%;margin:0 auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.stagebox{padding:12px 0 0}
+.viewport{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:626px;max-width:100%;margin:0 auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .viewport.dragging{cursor:grabbing}
-.track{display:flex;flex-wrap:nowrap;gap:16px;width:max-content;padding:12px 0 12px 12px;will-change:transform}
+.track{display:flex;flex-wrap:nowrap;gap:16px;width:max-content;padding:12px 0;will-change:transform}
 .plate{flex:0 0 auto;width:304px;height:200px;border-radius:10px;position:relative;overflow:hidden;color:#fff}
 .plate .p-name{position:absolute;left:12px;bottom:30px;font-size:17px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.45)}
 .plate .p-note{position:absolute;left:12px;bottom:10px;font-size:12px;opacity:.92;text-shadow:0 1px 4px rgba(0,0,0,.45)}
@@ -62,19 +62,40 @@ table.items td.num{text-align:right;font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.toolbar h2{margin:0}.toolbar .row{margin:0}.navigation{display:flex;justify-content:center}.diagnostics{margin-top:18px;border-top:1px solid var(--line)}.diagnostics summary{padding:12px 0;cursor:pointer;color:var(--muted)}.diagnostics .card{border:0;background:none;padding:10px 0}button.act{min-height:36px;color:var(--ink);background:var(--card)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#9bdbb3;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#293441;--hl:#314566}.tag.armed,.feedback.ok{background:#263d31;color:var(--ok)}.tag.warn,.feedback.warn{background:#4a2e30;color:var(--warn)}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线滚动吸附 · 惯性滑行、吸附落点与静止判定</h1>
-<p class="sub">虚构演示（动效实验）：右侧横滚带排着七张虚构图版，拖动或甩动后先按速度惯性滑行、衰减到静止，再由吸附口径裁决落点——mandatory 必落最近吸附点，proximity 近距才落、远了就地停住；落点页号由吸附点下标派生、只播报一次。减少动效偏好下无惯性、步进直落吸附点。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>吸附参数</h2>
-<div class="row" role="group" aria-label="吸附口径">
+<h1>观测站图版 · 滚动吸附</h1>
+<p class="sub">拖动图版或使用方向键导航，对比强制吸附与近距吸附。</p>
+<section class="card" aria-label="滚动吸附舞台">
+<div class="toolbar"><h2>云岭观测站图版</h2><div class="row" role="group" aria-label="吸附口径">
 <button class="act" type="button" id="mode-mandatory" aria-pressed="true">强制吸附 mandatory</button>
 <button class="act" type="button" id="mode-proximity" aria-pressed="false">近距吸附 proximity</button>
 </div>
+</div>
+<div class="stagebox">
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="图版横滚带舞台：可拖动，左右方向键逐页滚动">
+<div class="track" id="track"></div>
+</div>
+<div class="navigation"><div class="row">
+<button class="act" type="button" id="fling-back">向左甩动</button>
+<button class="act" type="button" id="fling-fwd">向右甩动</button>
+<button class="act" type="button" id="step-back">上一页</button>
+<button class="act" type="button" id="step-fwd">下一页</button>
+</div>
+</div><div class="dots" id="dots" aria-hidden="true"></div>
+<div class="bar"><i id="scroll-fill" role="progressbar" aria-label="滚动行程进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+<div class="stage-meta">
+<span class="tag live" id="phase-tag">静止</span>
+<span class="muted" id="stage-readout"></span>
+</div>
+</div>
+
+</section>
+<details class="diagnostics"><summary>实验参数与状态读数</summary><div class="card">
 <div class="row">
 <label for="decay-slider" style="min-width:86px">衰减保留率</label>
 <input type="range" id="decay-slider" min="0.05" max="0.6" step="0.01" value="0.22" aria-label="惯性速度每秒保留率">
@@ -86,39 +107,18 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <span class="rval" id="prox-val">120px</span>
 </div>
 <p class="muted">改口径与参数只影响下一次结算，不追溯已落位的结果。保留率越小停得越快；近距阈值只在 proximity 口径下生效。</p>
-<h2 style="margin-top:18px">操作</h2>
+
 <div class="row">
-<button class="act" type="button" id="fling-back">向左甩动</button>
-<button class="act" type="button" id="fling-fwd">向右甩动</button>
-<button class="act" type="button" id="step-back">上一页</button>
-<button class="act" type="button" id="step-fwd">下一页</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="advance-time">推进 250ms</button>
+<label><input type="checkbox" id="manual-clock"> 手动时钟</label><button class="act" type="button" id="advance-time" disabled>推进 250ms</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<p class="muted">也可以直接拖动舞台图版：拖动经 setScroll 定位，松手按最近位移速度甩出。舞台聚焦后可用 ← / → 逐页、Home / End 到首末页。静止时点「推进 250ms」可逐段核对滑行与补间派生。</p>
+<p class="muted">也可以直接拖动舞台图版：拖动经 setScroll 定位，松手按最近位移速度甩出。舞台聚焦后可用 ← / → 逐页、Home / End 到首末页。启用手动时钟后点「推进 250ms」可逐段核对滑行与补间派生。</p>
 <h2 style="margin-top:18px">状态读数</h2>
 <div class="stats" id="stats"></div>
 <table class="items" id="plate-table" aria-label="各图版区段读数"></table>
 <div class="feedback" id="feedback">正在初始化横滚带…</div>
-</section>
-<section class="card" aria-label="滚动吸附舞台">
-<h2>舞台 · 云岭观测站图版横滚带</h2>
-<div class="stagebox">
-<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="图版横滚带舞台：可拖动，左右方向键逐页滚动">
-<div class="track" id="track"></div>
-</div>
-<div class="dots" id="dots" aria-hidden="true"></div>
-<div class="bar"><i id="scroll-fill" role="progressbar" aria-label="滚动行程进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
-<div class="stage-meta">
-<span class="tag live" id="phase-tag">静止</span>
-<span class="muted" id="stage-readout"></span>
-</div>
-</div>
-<p class="muted">试法：向右甩动后逐段点「推进 250ms」，看速度衰减、静止判定与吸附补间如何接力；切到 proximity 并把阈值调到 40px，轻轻拖到两页正中间松手，看它就地停住而不落位；把衰减保留率调到 0.6 再甩一次，对比滑行距离。末点 1600px 处第 6、7 张图版同时入框——容器滚不到第 7 张的起点，两张共用末个吸附点。</p>
-</section>
-</div>
+<p class="muted">试法：启用手动时钟并向右甩动后逐段点「推进 250ms」，看速度衰减、静止判定与吸附补间如何接力；切到 proximity 并把阈值调到 40px，轻轻拖到两页正中间松手，看它就地停住而不落位；把衰减保留率调到 0.6 再甩一次，对比滑行距离。末点随视口宽度计算，无法对齐的图版起点合并至末个吸附点。</p></div></details>
+
 <footer>吸附口径参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap/Basic_concepts">MDN Web Docs · Basic concepts of scroll snap</a>（scroll-snap-type 在容器上声明轴向与 mandatory / proximity 两档严格程度：mandatory 要求滚动结束时必须吸附到某点，proximity 只在接近吸附点时才吸附、确切距离由浏览器决定；scroll-snap-align 在子元素上声明对齐点，另有 scroll-snap-stop、scroll-margin 与 scroll-padding），MDN 内容为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。本实验以逻辑时钟 + 纯函数派生替代浏览器原生吸附行为（为可断言），惯性滑行、静止判定、近距阈值数值与落点播报均为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。图版均为自写虚构（CSS 渐变示意）。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -126,7 +126,8 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 'use strict';
 // === LOGIC START ===
 const DT_CLAMP=100,STEP_MS=250,SNAP_MS=260,REST_V=15,MAX_V=2600;
-const PLATE_W=304,GAP_PX=16,STEP_PX=320,VIEW_W=624;
+const PLATE_W=304,GAP_PX=16,STEP_PX=320;
+let VIEW_W=624;
 const PLATES=[
 {id:'startrail',name:'星轨长曝',note:'北岭垭口 · 叠加 240 帧',hue:222},
 {id:'moon',name:'月面环形山',note:'第谷环形山 · 南壁晨光',hue:210},
@@ -136,8 +137,9 @@ const PLATES=[
 {id:'saturn',name:'土星光环',note:'卡西尼缝 · 倾角 18°',hue:44},
 {id:'prominence',name:'日珥特写',note:'日面边缘 · Hα 滤镜',hue:6}];
 const CONTENT_W=PLATES.length*PLATE_W+(PLATES.length-1)*GAP_PX;
-const MAX_SCROLL=CONTENT_W-VIEW_W;
-const SNAP_POINTS=(function(){const pts=[];for(let i=0;i<PLATES.length;i+=1){const p=Math.min(i*STEP_PX,MAX_SCROLL);if(pts.indexOf(p)<0)pts.push(p);}return pts;})();
+let MAX_SCROLL=CONTENT_W-VIEW_W;
+function makeSnapPoints(){const pts=[];for(let i=0;i<PLATES.length;i+=1){const p=Math.min(i*STEP_PX,MAX_SCROLL);if(pts.indexOf(p)<0)pts.push(p);}if(pts.at(-1)!==MAX_SCROLL)pts.push(MAX_SCROLL);return pts;}
+let SNAP_POINTS=makeSnapPoints();
 const MODES=['mandatory','proximity'];
 const MODE_LABELS={mandatory:'强制吸附',proximity:'近距吸附'};
 const PHASE_LABELS={idle:'静止',glide:'惯性滑行',snap:'吸附补间'};
@@ -164,9 +166,9 @@ function setScroll(value){const v=Number(value);
 if(!isFinite(v)){state.rejects.badValue+=1;
 setFeedback('定位被拦截：不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
 cancelMotion();state.offset=clamp(v,0,MAX_SCROLL);hooks.render();return true;}
-function settleTo(target){const t=clamp(Math.round(target),0,MAX_SCROLL);
+function settleTo(target){const t=clamp(target,0,MAX_SCROLL);
 if(state.reduced){state.offset=t;finishSettle(t);hooks.render();return true;}
-if(t===state.offset){beginSettle();hooks.render();return true;}
+if(t===state.offset){finishSettle(t);return true;}
 state.phase='snap';state.snapFrom=state.offset;state.snapTarget=t;state.snapElapsed=0;hooks.render();return true;}
 function beginSettle(){const target=snapTargetFor(state.offset);
 if(target===state.offset){state.phase='idle';state.velocity=0;
@@ -185,6 +187,7 @@ function fling(v){const value=Number(v);
 if(!isFinite(value)){state.rejects.badValue+=1;
 setFeedback('甩动被拦截：速度不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
 state.counts.flings+=1;const speed=clamp(value,-MAX_V,MAX_V);
+if(Math.abs(speed)<REST_V){state.velocity=0;beginSettle();return true;}
 if(state.reduced){return stepScroll(speed<0?-1:1);}
 if(Math.abs(speed)<REST_V){state.velocity=0;beginSettle();hooks.render();return true;}
 state.velocity=speed;state.phase='glide';
@@ -194,11 +197,12 @@ function releaseScroll(v){const value=Number(v);
 if(!isFinite(value)||Math.abs(value)<REST_V){state.velocity=0;beginSettle();hooks.render();return true;}
 return fling(value);}
 function stepScroll(dir){const d=dir<0?-1:1;
+const base=state.phase==="snap"?state.snapTarget:state.offset;
 let target=null;
-if(d>0){for(let i=0;i<SNAP_POINTS.length;i+=1){if(SNAP_POINTS[i]>state.offset+0.5){target=SNAP_POINTS[i];break;}}
+if(d>0){for(let i=0;i<SNAP_POINTS.length;i+=1){if(SNAP_POINTS[i]>base+0.5){target=SNAP_POINTS[i];break;}}
 if(target===null){state.rejects.atEnd+=1;
 setFeedback('步进被拦截：已在末页吸附点 '+MAX_SCROLL+'px（at-end）。','warn',true);hooks.render();return false;}}
-else{for(let i=SNAP_POINTS.length-1;i>=0;i-=1){if(SNAP_POINTS[i]<state.offset-0.5){target=SNAP_POINTS[i];break;}}
+else{for(let i=SNAP_POINTS.length-1;i>=0;i-=1){if(SNAP_POINTS[i]<base-0.5){target=SNAP_POINTS[i];break;}}
 if(target===null){state.rejects.atStart+=1;
 setFeedback('步进被拦截：已在首个吸附点 0px（at-start）。','warn',true);hooks.render();return false;}}
 state.counts.steps+=1;cancelMotion();
@@ -209,17 +213,18 @@ setFeedback('步进到吸附点 '+target+'px（第 '+(nearestSnap(target).index+
 hooks.render();return true;}
 function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);let moved=false;
 if(!state.reduced&&dt>0){
-if(state.phase==='glide'){state.offset+=state.velocity*dt/1000;
-state.velocity*=Math.pow(state.decay,dt/1000);moved=true;
+if(state.phase==='glide'){const rate=-Math.log(state.decay);const seconds=Math.min(dt/1000,Math.max(0,Math.log(Math.abs(state.velocity)/REST_V)/rate));
+state.offset+=state.velocity*(-Math.expm1(-rate*seconds))/rate;
+state.velocity*=Math.exp(-rate*seconds);moved=true;
 if(state.offset<=0){state.offset=0;state.velocity=0;beginSettle();}
 else if(state.offset>=MAX_SCROLL){state.offset=MAX_SCROLL;state.velocity=0;beginSettle();}
-else if(Math.abs(state.velocity)<REST_V){state.velocity=0;beginSettle();}}
+else if(Math.abs(state.velocity)<=REST_V+1e-8){state.velocity=0;beginSettle();}}
 else if(state.phase==='snap'){state.snapElapsed+=dt;
 const t=Math.min(1,state.snapElapsed/SNAP_MS);const eased=1-Math.pow(1-t,3);
 state.offset=Math.round(state.snapFrom+(state.snapTarget-state.snapFrom)*eased);moved=true;
 if(t>=1){state.offset=state.snapTarget;finishSettle(state.snapTarget);}}}
 hooks.render();return moved;}
-function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));let moved=false;
+function advanceTime(ms){let left=Number(ms);if(!Number.isFinite(left)||left<=0)return false;left=Math.min(60000,left);let moved=false;
 while(left>0){const d=Math.min(DT_CLAMP,left);if(stepFrame(d))moved=true;left-=d;}return moved;}
 function setSnapMode(mode){if(MODES.indexOf(mode)<0){state.rejects.badMode+=1;
 setFeedback('口径被拦截：只接受 mandatory / proximity（bad-mode）。','warn',true);hooks.render();return false;}
@@ -238,6 +243,7 @@ state.proxPx=Math.round(clamp(v,40,200)/20)*20;
 setFeedback('近距阈值设为 '+state.proxPx+'px：只影响下一次 proximity 结算。','',false);hooks.render();return true;}
 function setReduced(on){state.reduced=!!on;
 if(state.reduced){if(state.phase==='snap'){state.offset=state.snapTarget;finishSettle(state.snapTarget);}
+else if(state.phase==='glide'){state.velocity=0;beginSettle();}
 state.velocity=0;state.phase='idle';}
 hooks.render();return true;}
 function plateReadout(index){const p=PLATES[index];if(!p)return null;
@@ -259,22 +265,27 @@ state.rejects={badValue:0,atStart:0,atEnd:0,badMode:0};
 setFeedback('已全部复位：回到首个吸附点、强制吸附口径、保留率 0.22/s、近距阈值 120px，统计清零。','ok',true);hooks.render();}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const viewportEl=document.getElementById('viewport');
 const trackEl=document.getElementById('track');
 trackEl.innerHTML=PLATES.map(function(p,i){
 return '<div class="plate" style="background:linear-gradient(160deg,hsl('+p.hue+',62%,30%),hsl('+((p.hue+40)%360)+',70%,12%))"><span class="p-idx">图版 '+(i+1)+'</span><span class="p-name">'+escapeHtml(p.name)+'</span><span class="p-note">'+escapeHtml(p.note)+'</span></div>';}).join('');
 document.getElementById('dots').innerHTML=SNAP_POINTS.map(function(){return '<i></i>';}).join('');
 let rafId=0,lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
-function kick(){if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+const manual=document.getElementById('manual-clock');
+function stopClock(){if(rafId)cancelAnimationFrame(rafId);rafId=0;lastTs=0;}
+function loop(ts){rafId=0;const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);if(state.phase!=='idle'&&!manual.checked&&!state.reduced)rafId=requestAnimationFrame(loop);else lastTs=0;}
+function kick(){if(!rafId&&!manual.checked&&!state.reduced&&state.phase!=='idle'){lastTs=0;rafId=requestAnimationFrame(loop);}}
+manual.addEventListener('change',()=>{document.getElementById('advance-time').disabled=!manual.checked;if(manual.checked)stopClock();else kick();});
+motionPreference.addEventListener('change',e=>{stopClock();setReduced(e.matches);kick();});
+
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderAll(){const s=summary();
 trackEl.style.transform='translateX('+(-state.offset)+'px)';
 const fill=document.getElementById('scroll-fill');
-const pct=Math.round(state.offset/MAX_SCROLL*100);
+const pct=MAX_SCROLL?Math.round(state.offset/MAX_SCROLL*100):100;
 fill.style.width=pct+'%';fill.setAttribute('aria-valuenow',String(pct));
 const dots=document.getElementById('dots').children;
 for(let i=0;i<dots.length;i+=1)dots[i].className=i===s.page-1?'on':'';
@@ -304,25 +315,58 @@ document.getElementById('step-fwd').addEventListener('click',function(){stepScro
 document.getElementById('step-back').addEventListener('click',function(){stepScroll(-1);kick();});
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;const moved=advanceTime(STEP_MS);
 if(state.feedback===before)setFeedback(moved?('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 推进（单步钳制 '+DT_CLAMP+'ms），偏移 '+Math.round(state.offset)+'px、速度 '+Math.round(state.velocity)+'px/s。'):('已尝试推进 '+STEP_MS+'ms：当前'+(state.reduced?'为减少动效静态口径':'处于静止')+'，偏移不变。'),'',false);renderAll();});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+document.getElementById('reset-all').addEventListener('click',function(){endDrag(null,false);stopClock();resetAll();kick();});
 let drag=null;
-viewportEl.addEventListener('pointerdown',function(ev){drag={x:ev.clientX,offset:state.offset,moves:[{x:ev.clientX,t:Date.now()}]};
-viewportEl.classList.add('dragging');viewportEl.setPointerCapture(ev.pointerId);});
-viewportEl.addEventListener('pointermove',function(ev){if(!drag)return;
-setScroll(drag.offset-(ev.clientX-drag.x));
-drag.moves.push({x:ev.clientX,t:Date.now()});if(drag.moves.length>6)drag.moves.shift();});
-function endDrag(){if(!drag)return;const m=drag.moves;drag=null;viewportEl.classList.remove('dragging');
-let v=0;if(m.length>=2){const a=m[0],b=m[m.length-1];const dt=b.t-a.t;
-if(dt>0)v=-(b.x-a.x)/dt*1000;}
-releaseScroll(v);kick();}
-viewportEl.addEventListener('pointerup',endDrag);
-viewportEl.addEventListener('pointercancel',endDrag);
+viewportEl.addEventListener('pointerdown',ev=>{
+ if(drag||!ev.isPrimary||ev.button!==0)return;
+ stopClock();cancelMotion();
+ drag={id:ev.pointerId,x:ev.clientX,offset:state.offset,moves:[{x:ev.clientX,t:ev.timeStamp}]};
+ try{viewportEl.setPointerCapture(ev.pointerId);}catch(_){drag=null;beginSettle();kick();return;}
+ viewportEl.focus({preventScroll:true});viewportEl.classList.add('dragging');ev.preventDefault();
+});
+function moveDrag(ev){
+ if(!drag||ev.pointerId!==drag.id)return;
+ setScroll(drag.offset-(ev.clientX-drag.x));
+ if(ev.clientX!==drag.moves.at(-1).x)drag.moves.push({x:ev.clientX,t:ev.timeStamp});
+ drag.moves=drag.moves.filter(m=>ev.timeStamp-m.t<=120);
+ if(!drag.moves.length)drag.moves.push({x:ev.clientX,t:ev.timeStamp});
+}
+viewportEl.addEventListener('pointermove',moveDrag);
+function endDrag(ev,commit){
+ if(!drag||(ev&&ev.pointerId!==drag.id))return;
+ if(commit&&ev)moveDrag(ev);
+ const d=drag;drag=null;viewportEl.classList.remove('dragging');
+ if(viewportEl.hasPointerCapture(d.id))viewportEl.releasePointerCapture(d.id);
+ if(!commit){setScroll(d.offset);return;}
+ const m=d.moves,a=m[0],b=m.at(-1);
+ const v=m.length>1&&ev.timeStamp-b.t<=100&&b.t>a.t?-(b.x-a.x)/(b.t-a.t)*1000:0;
+ releaseScroll(v);kick();
+}
+viewportEl.addEventListener('pointerup',ev=>endDrag(ev,true));
+for(const type of ['pointercancel','lostpointercapture'])viewportEl.addEventListener(type,ev=>endDrag(ev,false));
+window.addEventListener('blur',()=>endDrag(null,false));
+function syncGeometry(){
+ const w=viewportEl.clientWidth;
+ if(!w||w===VIEW_W)return;
+ const atEnd=Math.abs(state.offset-MAX_SCROLL)<.5;
+ if(drag)endDrag(null,false);
+ stopClock();cancelMotion();VIEW_W=w;MAX_SCROLL=Math.max(0,CONTENT_W-w);SNAP_POINTS=makeSnapPoints();
+ state.offset=atEnd?MAX_SCROLL:clamp(state.offset,0,MAX_SCROLL);
+ if(state.mode==='mandatory')state.offset=nearestSnap(state.offset).point;
+ state.lastPage=nearestSnap(state.offset).index;
+ document.getElementById('dots').innerHTML=SNAP_POINTS.map(()=>'<i></i>').join('');
+ renderAll();
+}
+new ResizeObserver(syncGeometry).observe(viewportEl);
 viewportEl.addEventListener('keydown',function(ev){
+if(ev.isComposing||ev.keyCode===229)return;
+if(ev.key==='Escape'&&drag){ev.preventDefault();endDrag(null,false);return;}
+if(drag)return;
 if(ev.key==='ArrowRight'){ev.preventDefault();stepScroll(1);kick();}
 else if(ev.key==='ArrowLeft'){ev.preventDefault();stepScroll(-1);kick();}
 else if(ev.key==='Home'){ev.preventDefault();cancelMotion();settleTo(SNAP_POINTS[0]);kick();}
 else if(ev.key==='End'){ev.preventDefault();cancelMotion();settleTo(SNAP_POINTS[SNAP_POINTS.length-1]);kick();}});
-if(reducedMotion){setReduced(true);
+if(motionPreference.matches){setReduced(true);
 setFeedback('检测到减少动效偏好：已切换为静态口径——无惯性滑行，甩动与步进直接落到相邻吸附点，口径与读数完整保留。','',false);}
 else{kick();
 setFeedback('横滚带就绪：拖动图版或点「向右甩动」出手，松手后先惯性滑行、静止再按强制吸附口径落位。','',false);}

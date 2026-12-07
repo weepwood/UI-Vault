@@ -15,13 +15,12 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .calhead h2{font-size:19px;margin:0;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;width:36px;height:36px;cursor:pointer}
-.navbtn:hover{background:light-dark(#eef2e8,#313b34)}
+.navbtn:disabled{opacity:.4;cursor:not-allowed}.navbtn:hover:not(:disabled){background:light-dark(#eef2e8,#313b34)}
 .gridwrap{overflow:hidden}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;transition:transform .22s ease,opacity .22s ease}
-.grid.slide-l{transform:translateX(-14px);opacity:0}
-.grid.slide-r{transform:translateX(14px);opacity:0}
+.grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+
 .wday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}
-.day{aspect-ratio:1;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day{aspect-ratio:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
 .day:hover{background:light-dark(#eef2e8,#313b34)}
 .day.weekend{color:var(--weekend)}
 .day.other{color:var(--past);cursor:default}
@@ -61,22 +60,28 @@ const today=new Date();today.setHours(0,0,0,0);
 let viewY=today.getFullYear(),viewM=today.getMonth();
 let selected=null; // Date 或 null
 let focusDate=new Date(today);
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let monthAnimation=null;
 const sameDay=(a,b)=>a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
 const fmt=d=>`${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日 星期${WD[d.getDay()]}`;
 
 function render(dir,after){
   titleEl.textContent=`${viewY} 年 ${viewM+1} 月`;
+  monthAnimation?.cancel();
+  prevEl.disabled=viewY===today.getFullYear()&&viewM===today.getMonth();
   const draw=()=>{
+    const header=document.createElement('div');header.className='calendar-row';header.setAttribute('role','row');
     gridEl.innerHTML='';
     HEAD.forEach(w=>{
       const s=document.createElement('div');s.className='wday';s.textContent=w;
-      s.setAttribute('aria-hidden','true');gridEl.append(s);
+      s.setAttribute('role','columnheader');header.append(s);
     });
+    gridEl.append(header);
     const first=new Date(viewY,viewM,1);
     const lead=(first.getDay()+6)%7; // 周一起始
     const start=new Date(viewY,viewM,1-lead);
+    let row;
     for(let i=0;i<42;i++){
+      if(i%7===0){row=document.createElement("div");row.className="calendar-row";row.setAttribute("role","row");gridEl.append(row);}
       const d=new Date(start);d.setDate(d.getDate()+i);
       const inMonth=d.getMonth()===viewM;
       const past=d<today&&!sameDay(d,today);
@@ -84,7 +89,9 @@ function render(dir,after){
       const b=document.createElement('button');b.type='button';b.className='day';
       b.textContent=d.getDate();
       b.setAttribute('role','gridcell');
-      b.tabIndex=sameDay(d,focusDate)?0:-1;
+      b.tabIndex=inMonth&&!past&&sameDay(d,focusDate)?0:-1;
+      b.setAttribute('aria-selected',String(inMonth&&!!sameDay(d,selected)));
+      if(sameDay(d,today))b.setAttribute('aria-current','date');
       if(weekend)b.classList.add('weekend');
       if(!inMonth)b.classList.add('other');
       if(past)b.classList.add('past');
@@ -96,14 +103,14 @@ function render(dir,after){
       else{
         b.addEventListener('click',()=>{select(d,true);});
       }
-      b.addEventListener('focus',()=>{focusDate=new Date(d);});
-      gridEl.append(b);
+      b.addEventListener('focus',()=>{if(!inMonth||past)return;focusDate=new Date(d);gridEl.querySelectorAll('.day').forEach(el=>el.tabIndex=el===b?0:-1);});
+      row.append(b);
     }
   };
-  if(dir&&!reduced){
-    gridEl.classList.add(dir>0?'slide-l':'slide-r');
-    setTimeout(()=>{draw();gridEl.classList.remove('slide-l','slide-r');if(after)after();},200);
-  }else{draw();if(after)after();}
+  draw();if(after)after();
+  if(dir&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    monthAnimation=gridEl.animate([{opacity:.5,transform:'translateX('+(dir>0?10:-10)+'px)'},{opacity:1,transform:'none'}],{duration:180,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
 }
 // 切月重绘会整体替换日期格：焦点若在旧格上，重绘后必须落到新网格的焦点格，否则键盘导航中断。
 // 仅当焦点原本在网格内（键盘路径）才恢复；按钮点击路径焦点留在按钮上，不抢。
@@ -150,8 +157,8 @@ gridEl.addEventListener('keydown',e=>{
     case 'PageDown':e.preventDefault();shiftMonth(1);break;
     case 'PageUp':e.preventDefault();shiftMonth(-1);break;
     case 'Enter':
-    case ' ':e.preventDefault();if(focusDate>=today)select(focusDate,false);break;
-    case 'Home':e.preventDefault();select(new Date(today),true);break;
+    case ' ':e.preventDefault();if(focusDate>=today)select(focusDate,true);break;
+    case 'Home':e.preventDefault();focusDate=new Date(today);viewY=today.getFullYear();viewM=today.getMonth();render(0,()=>refocusIfInside(true));break;
   }
 });
 prevEl.addEventListener('click',()=>shiftMonth(-1));

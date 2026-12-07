@@ -12,7 +12,7 @@
    交互参数：JS 顶部 PARAMS（保存延迟 saveDelayMs、撤销窗口 undoWindowMs、校验严格度 strictValidation），
    控制栏只改运行时副本；失焦保存与 Enter 保存共用 commitEdit，Esc 走 cancelEdit 不写值。 */
 :root{
-  color-scheme:light;
+  color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
   --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
@@ -23,13 +23,13 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+.wrap{max-width:900px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}
 .sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
 .source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
 .source a{color:var(--accent)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2{font-size:13px;margin:0 0 4px}
 .stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
@@ -94,6 +94,9 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+details.panel:not([open]){display:block}details.panel summary{cursor:pointer;font-weight:600}details.panel[open] summary{margin-bottom:14px}
+.field.is-editing{box-shadow:none;background:var(--panel)}
+@media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3;--ok-soft:#263d31}.btn.primary{color:#19212b}.undo-bar{border-color:var(--line)}}
 </style>
 </head>
 <body>
@@ -123,8 +126,8 @@ footer a{color:var(--accent)}
       <p class="keys">键盘：<kbd>Tab</kbd> 到字段值，<kbd>Enter</kbd> / <kbd>F2</kbd> 开始编辑；编辑中 <kbd>Enter</kbd> 保存、<kbd>Esc</kbd> 取消；保存后 <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> 撤销（非编辑状态时）。</p>
     </section>
 
-    <aside class="panel" aria-labelledby="panel-title">
-      <h2 id="panel-title">调参</h2>
+    <details class="panel" aria-labelledby="panel-title">
+      <summary id="panel-title">实验参数与变更记录</summary>
       <div class="group">
         <label for="save-delay">模拟保存延迟 <output id="save-delay-out">450ms</output></label>
         <input id="save-delay" type="range" min="0" max="1200" step="50" value="450">
@@ -140,7 +143,7 @@ footer a{color:var(--accent)}
         <h3>变更记录</h3>
         <div class="history-list" id="history-list"><p class="empty">还没有变更。改任意一个字段试试。</p></div>
       </div>
-    </aside>
+    </details>
   </div>
 
   <footer>
@@ -161,6 +164,7 @@ const INITIAL=[
 ];
 let fields=INITIAL.map(f=>({...f}));
 let editingId=null,saving=false,lastChange=null,undoTimer=null,undoDeadline=0;
+let nextEditId=null,saveTimer=null;const fieldNodes=new Map();
 const $=id=>document.getElementById(id);
 const fieldsEl=$('fields'),liveEl=$('live');
 const pencil='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
@@ -171,23 +175,21 @@ function fieldById(id){return fields.find(f=>f.id===id);}
 function validateField(field,raw){
   const value=String(raw).trim();
   if(!value)return{ok:false,message:field.label+'不能为空。'};
+  if(field.kind==='select'&&!field.options.includes(value))return{ok:false,message:'请选择有效选项。'};
+  if(field.id==='budget'){const digits=value.replace(/[,\s¥]/g,'');const n=Number(digits);if(!digits||!Number.isFinite(n)||n<0||(PARAMS.strictValidation&&n>1000000))return{ok:false,message:'请输入有效的非负预算金额。'};return{ok:true,value:String(Math.round(n))};}
   if(!PARAMS.strictValidation)return{ok:true,value};
   if(field.id==='name'&&(value.length<2||value.length>24))return{ok:false,message:'项目名称需要 2–24 个字符，当前 '+value.length+' 个。'};
   if(field.id==='owner'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value))return{ok:false,message:'邮箱格式不对，示例：name@example.com。'};
-  if(field.id==='budget'){
-    const n=Number(value.replace(/[,\s¥]/g,''));
-    if(!Number.isFinite(n)||n<0||n>1000000)return{ok:false,message:'预算上限需要是 0–1,000,000 之间的数字。'};
-    return{ok:true,value:String(Math.round(n))};
-  }
   return{ok:true,value};
 }
 
 function render(){
-  fieldsEl.textContent='';
   for(const field of fields){
+    const key=JSON.stringify([field.value,editingId===field.id,saving&&editingId===field.id]);
+    const old=fieldNodes.get(field.id);if(old?.dataset.renderKey===key)continue;
     const row=document.createElement('div');
     row.className='field'+(editingId===field.id?' is-editing':'');
-    row.dataset.field=field.id;
+    row.dataset.field=field.id;row.dataset.renderKey=key;
     const label=document.createElement('span');
     label.className='flabel';label.id='label-'+field.id;label.textContent=field.label;
     row.append(label);
@@ -199,7 +201,7 @@ function render(){
     const error=document.createElement('span');
     error.className='error-line';error.id='error-'+field.id;error.setAttribute('role','alert');
     row.append(error);
-    fieldsEl.append(row);
+    if(old)old.replaceWith(row);else fieldsEl.append(row);fieldNodes.set(field.id,row);
   }
 }
 
@@ -243,6 +245,7 @@ function editorNode(field){
   input.setAttribute('aria-labelledby','label-'+field.id);
   input.setAttribute('aria-describedby','hint-'+field.id+' error-'+field.id);
   input.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229)return;
     if(e.key==='Enter'){e.preventDefault();commitEdit(field.id,'enter');}
     else if(e.key==='Escape'){e.preventDefault();cancelEdit(field.id);}
   });
@@ -260,7 +263,11 @@ function editorNode(field){
   wrap.addEventListener('focusout',e=>{
     if(saving||editingId!==field.id)return;
     if(wrap.contains(e.relatedTarget))return;
-    commitEdit(field.id,'blur');
+    const target=e.relatedTarget?.closest('.field');
+    if(target&&target.dataset.field!==field.id&&e.relatedTarget.matches('.view-value,.edit-btn')){
+      commitEdit(field.id,'blur');return;
+    }
+    if(e.relatedTarget)commitEdit(field.id,'blur');
   });
   return wrap;
 }
@@ -276,17 +283,17 @@ function setError(id,message){
 }
 
 function startEdit(id){
-  if(saving)return;
-  if(editingId&&editingId!==id){
-    const done=commitEdit(editingId,'switch');
-    if(!done)return;
+  if(saving){nextEditId=id===editingId?null:id;return;}
+  if(editingId===id){$('input-'+id)?.focus();return;}
+  if(editingId){
+    if(!commitEdit(editingId,'switch'))return;
+    if(saving){nextEditId=id;return;}
   }
   editingId=id;render();
   const input=$('input-'+id);
   if(input){input.focus();if(input.select)input.select();}
   announce('正在编辑'+fieldById(id).label+'，回车保存，Esc 取消。');
 }
-
 function cancelEdit(id){
   if(saving)return;
   editingId=null;render();
@@ -311,18 +318,23 @@ function commitEdit(id,via){
     return true;
   }
   const previous=field.value;
-  saving=true;render();
-  const input2=$('input-'+id);if(input2)input2.disabled=true;
+  saving=true;
+  const ownedFocus=fieldsEl.querySelector('[data-field="'+id+'"]').contains(document.activeElement);
+  input.disabled=true;
+  const editor=input.closest('.editor');
+  editor.querySelectorAll('button').forEach(b=>b.disabled=true);
+  $('save-'+id).textContent='保存中…';
+  $('reset').disabled=true;
   announce('正在保存'+field.label+'…');
-  setTimeout(()=>{
-    field.value=result.value;
-    saving=false;editingId=null;
+  saveTimer=setTimeout(()=>{
+    saveTimer=null;field.value=result.value;
+    saving=false;editingId=null;$('reset').disabled=false;
     lastChange={id,previous,next:result.value};
     render();flashSaved(id);showUndo(field,previous,result.value);
     logHistory(field,previous,result.value,'保存');
-    if(via==='enter'||via==='button'||via==='change'){
-      const v=$('view-'+id);if(v)v.focus();
-    }
+    const next=nextEditId;nextEditId=null;
+    if(next){startEdit(next);return;}
+    if(ownedFocus&&document.activeElement===document.body&&via!=='blur'){const v=$('view-'+id);if(v)v.focus();}
     announce(field.label+'已保存为 '+field.format(result.value)+'，可以撤销。');
   },PARAMS.saveDelayMs);
   return true;
@@ -336,13 +348,13 @@ function flashSaved(id){
 
 function showUndo(field,previous,next){
   clearInterval(undoTimer);
-  undoDeadline=Date.now()+PARAMS.undoWindowMs;
+  const duration=PARAMS.undoWindowMs;undoDeadline=Date.now()+duration;
   $('undo-text').textContent=field.label+'已从「'+field.format(previous)+'」改为「'+field.format(next)+'」。';
   $('undo-bar').classList.add('show');
   const tick=()=>{
     const left=Math.max(0,undoDeadline-Date.now());
     $('undo-count').textContent=Math.ceil(left/1000)+' 秒后不可撤销';
-    $('undo-track-fill').style.width=(left/PARAMS.undoWindowMs*100)+'%';
+    $('undo-track-fill').style.width=(left/duration*100)+'%';
     if(left<=0)hideUndo();
   };
   tick();undoTimer=setInterval(tick,120);
@@ -352,7 +364,8 @@ function hideUndo(){
   $('undo-bar').classList.remove('show');
 }
 function undoLast(){
-  if(!lastChange||saving)return;
+  if(!lastChange||saving||editingId)return;
+  if(Date.now()>=undoDeadline){hideUndo();return;}
   const field=fieldById(lastChange.id);
   const beforeUndo=field.value;
   field.value=lastChange.previous;
@@ -375,7 +388,7 @@ function logHistory(field,from,to,action){
 $('undo-btn').addEventListener('click',undoLast);
 $('undo-dismiss').addEventListener('click',()=>{hideUndo();announce('已关闭撤销提示。');});
 document.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!editingId&&lastChange){
+  if(!e.isComposing&&!e.repeat&&!e.shiftKey&&!e.altKey&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!editingId&&lastChange&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
     e.preventDefault();undoLast();
   }
 });
@@ -389,11 +402,11 @@ $('undo-window').addEventListener('input',e=>{
 });
 $('strict').addEventListener('change',e=>{
   PARAMS.strictValidation=e.target.checked;
-  announce(e.target.checked?'已开启严格校验。':'已切换为宽松校验，只要求非空。');
+  announce(e.target.checked?'已开启严格校验。':'已切换为宽松校验，仍要求有效预算及选项。');
 });
 $('reset').addEventListener('click',()=>{
   if(saving)return;
-  fields=INITIAL.map(f=>({...f}));editingId=null;hideUndo();
+  clearTimeout(saveTimer);saveTimer=null;nextEditId=null;fields=INITIAL.map(f=>({...f}));editingId=null;hideUndo();
   $('history-list').innerHTML='<p class="empty">还没有变更。改任意一个字段试试。</p>';
   render();announce('演示数据已恢复。');
 });

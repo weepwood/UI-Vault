@@ -13,3 +13,7 @@
 适合分段停靠、工具模式、抽屉停靠位置等。宿主应复用现有选区与动画原语，按真实坐标和速度单位适配，必要时使用成熟手势库。此例未接真实业务或持久化，不做复杂碰撞、二维物理或真实硬件认证。原生单文件，无外部请求、第三方依赖或素材。
 
 参考 [OpenStax Damped Oscillations](https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations)、[Damped Springs](https://www.ryanjuckett.com/damped-springs/)（解析方程参考，原创实现）、[MDN Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events)。
+
+## 2026-12-08 动效精调
+
+保留精确弹簧解与连续速度；释放时先消费最后一帧指针位置，再判定速度是否过期；指针捕获失败回滚。轨道点击按最近停靠点选取，仍走同一动力学状态机。

@@ -8,7 +8,7 @@
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 主操作与吸附中（蓝）、--warn 回弹中提示（橙）、--line 分隔线、--hl 聚焦高亮底。
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为相对定位的流式排布区（flex wrap、间隙 28px、内边距 36px），六个虚构元素尺寸各异（168×52 主按钮 / 220×128 卡片 / 76×76 圆形徽章 / 148×42 标签条 / 128×128 方卡 / 264×84 横幅）。
-   磁吸参数：CAP_RATIO=0.35，单元素位移上限 = 元素宽/高 × 0.35（逐轴钳制）；吸附半径 radiusFor = (元素对角线/2 + 48) × 半径倍率（滑杆 0.6–1.6，默认 1.0）；目标位移 targetOffset = 指针相对元素中心的向量 × 吸附强度（滑杆 0–1.5，默认 0.6）× (1 − 距离/半径)（近强远弱、半径外为 0）。
+   磁吸参数：CAP_RATIO=0.35，单元素位移上限 = 元素宽/高 × 0.35（逐轴钳制）；吸附半径 radiusFor = (元素对角线/2 + 48) × 半径倍率（滑杆 0.6–1.6，默认 1.0）；目标位移 targetOffset = 指针相对元素中心的向量 × 吸附强度（滑杆 0–1.5，默认 0.6）× smoothstep(q)，q = 1 − 距离/半径（权重在半径边缘平滑归零）。
    回弹参数：弹簧积分 STIFFNESS=180、DAMPING=14（欠阻尼，离开后会越过原点小幅过冲再衰减）；SETTLE_POS=0.4px、SETTLE_VEL=12px/s 双阈值判定静止并结算回弹时长；聚焦等价口径：键盘聚焦时不模拟指针位置，目标位移固定为向上轻微上浮 focusTarget=(0, −min(6, 上限Y)) 并加聚焦描边，读数标「聚焦」。
    可调交互：吸附强度与吸附半径滑杆、全部复位；逐元素位移读数（偏移 x/y、位移量、状态）；aria-live 节流播报吸附开始与回弹完成；prefers-reduced-motion 时不跑弹簧、目标位移直接定位（snapToTargets），回弹时长记 0 并注明口径。
    与 spring-cursor-lab 的区别：对方是独立跟随体用位置弹簧追赶指针（目标不动），本实验是多个目标元素各自被指针吸附偏移并回弹（跟随体不存在）；与 inertia-throw-lab 的区别：对方是拖拽松手后的动量抛掷，本实验无拖拽、只有悬停吸附；与普通资产 magnetic-button 的区别：对方是单个主按钮的成品组件，本实验把多元素各自的半径/上限/回弹时长摊开成可调读数。
@@ -65,7 +65,7 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <input type="range" id="strength-slider" min="0" max="1.5" step="0.05" value="0.6" aria-label="吸附强度">
 <span class="rval" id="strength-val">0.60</span>
 </div>
-<p class="muted">目标位移 = 指针相对元素中心的向量 × 强度 × (1 − 距离/半径)，再逐轴钳制到元素宽/高的 35%。</p>
+<p class="muted">目标位移 = 指针相对元素中心的向量 × 强度 × q²(3−2q)，其中 q = 1 − 距离/半径，半径外为零，再逐轴钳制到元素宽/高的 35%。</p>
 <h2 style="margin-top:18px">吸附半径倍率</h2>
 <div class="row">
 <input type="range" id="radius-slider" min="0.6" max="1.6" step="0.1" value="1" aria-label="吸附半径倍率">
@@ -106,7 +106,7 @@ function capFor(el){return{x:el.w*CAP_RATIO,y:el.h*CAP_RATIO};}
 function radiusFor(el,scale){return (Math.hypot(el.w,el.h)/2+RADIUS_PAD)*scale;}
 function targetOffset(el,dx,dy,strength,radiusScale){const radius=radiusFor(el,radiusScale);const dist=Math.hypot(dx,dy);
 if(dist>=radius||dist===0)return{x:0,y:0,active:false,weight:0,radius:radius,dist:dist};
-const weight=1-dist/radius;const cap=capFor(el);
+const q=1-dist/radius;const weight=q*q*(3-2*q);const cap=capFor(el);
 return{x:clamp(dx*strength*weight,-cap.x,cap.x),y:clamp(dy*strength*weight,-cap.y,cap.y),active:true,weight:weight,radius:radius,dist:dist};}
 function focusTarget(el){const cap=capFor(el);return{x:0,y:-Math.min(6,cap.y)};}
 const state={strength:0.6,radiusScale:1,timeMs:0,pointer:null,lastReturnMs:null,totalReturns:0,feedback:'',feedbackKind:'',
@@ -132,7 +132,7 @@ state.items.forEach(function(it){
 const hadOffset=Math.hypot(it.x,it.y)>1;
 if((it.tx!==0||it.ty!==0)){it.returning=false;}
 else if(hadOffset&&!it.returning){it.returning=true;it.returnStart=state.timeMs;}
-springStep(it,dt);
+const n=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<n;i++)springStep(it,dt/n);
 if(isSettled(it)){it.x=it.tx;it.y=it.ty;it.vx=0;it.vy=0;
 if(it.returning){it.returning=false;state.lastReturnMs=Math.round(state.timeMs-it.returnStart);state.totalReturns+=1;
 setFeedback('「'+elOf(it.id).name+'」回弹复位完成，弹簧衰减用时 '+state.lastReturnMs+'ms（欠阻尼口径，含过冲收敛）。','ok',true);}}
@@ -161,7 +161,7 @@ returning:r.filter(function(o){return o.mode==='return';}).length,
 maxDist:r.reduce(function(m,o){return Math.max(m,o.dist);},0),
 lastReturnMs:state.lastReturnMs,totalReturns:state.totalReturns};}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const stageEl=document.getElementById('stage');
 const itemEls={};
 ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='mag '+e.kind;b.id='mag-'+e.id;
@@ -170,14 +170,14 @@ b.innerHTML='<span class="lbl"></span>';b.querySelector('.lbl').textContent=e.na
 function measureCenters(){const map={};ELEMENTS.forEach(function(e){const b=itemEls[e.id];map[e.id]={x:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2};});return map;}
 let rafId=0,lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
-function kick(){if(reducedMotion){snapToTargets();return;}if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+function kick(){if(motionPreference.matches){if(rafId)cancelAnimationFrame(rafId);rafId=0;snapToTargets();return;}if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
 let lastAnnounce=0,lastAttracted=-1;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 const MODE_LABEL={attract:'吸附中',return:'回弹中',focus:'聚焦',idle:'静止'};
 function renderAll(){const s=summary();const r=itemReadout();
 ELEMENTS.forEach(function(e){const b=itemEls[e.id];const o=r.find(function(x){return x.id===e.id;});
-b.style.transform='translate('+o.x+'px,'+o.y+'px)';
+const actual=itemOf(e.id);b.style.transform='translate('+actual.x+'px,'+actual.y+'px)';
 b.querySelector('.lbl').style.transform='translate('+(-o.x*0.25)+'px,'+(-o.y*0.25)+'px)';
 b.classList.toggle('is-focus',o.mode==='focus');});
 document.getElementById('stats').innerHTML='<div><b>'+s.attracted+' 个</b><span>吸附中</span></div><div><b>'+s.maxDist+'px</b><span>当前最大位移</span></div><div><b>'+(s.lastReturnMs===null?'—':s.lastReturnMs+'ms')+'</b><span>最近回弹时长</span></div><div><b>'+s.totalReturns+' 次</b><span>累计回弹完成</span></div>';
@@ -193,18 +193,21 @@ if(att!==lastAttracted){lastAttracted=att;if(att>0)announce('当前 '+att+' 个�
 hooks.render=renderAll;
 stageEl.addEventListener('pointermove',function(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return;
 const rect=stageEl.getBoundingClientRect();pointerMove(e.clientX-rect.left-stageEl.clientLeft,e.clientY-rect.top-stageEl.clientTop);kick();});
-stageEl.addEventListener('pointerleave',function(){pointerLeave();kick();});
+function clearPointer(){pointerLeave();kick();}
+stageEl.addEventListener('pointerleave',clearPointer);stageEl.addEventListener('pointercancel',clearPointer);
+window.addEventListener('blur',clearPointer);
+motionPreference.addEventListener('change',kick);
 ELEMENTS.forEach(function(e){const b=itemEls[e.id];
-b.addEventListener('focus',function(){setFocus(e.id,true);kick();});
+b.addEventListener('focus',function(){setFocus(e.id,b.matches(':focus-visible'));kick();});
 b.addEventListener('blur',function(){setFocus(e.id,false);kick();});
 b.addEventListener('click',function(){setFeedback('已点按「'+e.name+'」：虚构元素，无实际动作；点按语义与吸附位移互不影响。','ok',true);renderAll();});});
 document.getElementById('strength-slider').addEventListener('input',function(){setStrength(Number(this.value));kick();});
 document.getElementById('radius-slider').addEventListener('input',function(){setRadiusScale(Number(this.value));kick();});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
-window.addEventListener('resize',function(){setCenters(measureCenters());});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+new ResizeObserver(()=>{pointerLeave();setCenters(measureCenters());kick();}).observe(stageEl);
 setCenters(measureCenters());
-if(reducedMotion){setFeedback('检测到减少动效偏好：不跑弹簧积分，指针或聚焦改变目标位移时直接定位（回弹时长记 0ms 并注明口径）；把指针移到任意元素附近试试，或用 Tab 聚焦。','',false);}
-else{setFeedback('把指针移到任意元素附近试试：进入吸附半径后元素被吸向指针（近强远弱），离开后欠阻尼回弹并在读数区结算回弹时长；Tab 聚焦可等价触发吸附态。','',false);}
+if(motionPreference.matches){setFeedback('检测到减少动效偏好：不跑弹簧积分，指针或聚焦改变目标位移时直接定位（回弹时长记 0ms 并注明口径）；把指针移到任意元素附近试试，或用 Tab 聚焦。','',false);}
+else{setFeedback('把指针移到任意元素附近试试：进入吸附半径后元素被吸向指针（权重近强远弱），离开后欠阻尼回弹并在读数区结算回弹时长；Tab 聚焦可等价触发吸附态。','',false);}
 renderAll();
 </script>
 </body>

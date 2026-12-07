@@ -16,18 +16,19 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关行背景过渡，状态机不变。
    与 frozen-panes-lab 的区别：对方是粘性表头与冻结列的滚动几何，本实验是排序键序列与行序派生。与 treegrid-lab 的区别：对方是一维层级展开 × 二维单元格焦点，本实验是平面行的多键排序。与 pivot-table-lab 的区别：对方是字段拖放后的聚合重组，本实验不聚合、只重排。与普通资产 data-table-sortable 的区别：对方是带搜索过滤与分页的成品表格组件（非 curated），本实验把三态循环、多键次序与稳定性摊开为可断言的实验台。
    数据边界：设备台账均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+@media(prefers-color-scheme:dark){:root{--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#9bdbb3;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#303b49;--hl:#314566}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1040px;margin:0 auto;padding:32px 24px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
@@ -47,7 +48,10 @@ table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
 table.data th,table.data td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 table.data tbody tr{transition:background .12s ease}
 table.data tbody tr:hover{background:var(--hl)}
-table.data th[aria-sort]{background:var(--hl)}
+table.data th{background:var(--soft)}
+table.data th[aria-sort]{color:var(--accent)}
+table.data .num{text-align:right}
+button.sort-btn{min-height:32px}
 button.sort-btn{display:inline-flex;align-items:center;gap:6px;border:none;background:none;font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;border-radius:6px;color:var(--ink)}
 button.sort-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ind{font-size:12px;color:var(--accent);opacity:0;min-width:14px;text-align:center}
@@ -62,11 +66,12 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 </head>
 <body>
 <main>
-<h1>在线排序表头 · 排序方向、稳定排序与多列口径</h1>
-<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的设备台账（14 台设备 × 5 列）。点表头按钮排序，一切排序只经单入口汇入；排序状态只存键序列、行序每次现算，同值行以原始下标保稳定（每行标了原序号可对照）。切换口径可在「单列三态」与「多列追加」之间对照，aria-sort 只落在主键列上。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>切换口径</h2>
+<h1>设备台账</h1>
+<p class="sub">观测站 · 单列与多列排序，稳定行序。</p>
+<section class="card" aria-label="台账舞台">
+<h2>舞台 · 云岭观测站设备台账</h2>
+
+
 <div class="row" role="group" aria-label="排序切换口径"><span class="lbl">口径</span>
 <button class="act" type="button" data-mode="single" aria-pressed="true">单列三态</button>
 <button class="act" type="button" data-mode="multi" aria-pressed="false">多列追加</button></div>
@@ -74,13 +79,6 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <button class="act" type="button" id="clear-sort">清除排序</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<h2 style="margin-top:18px">状态读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="逐列排序读数"></table>
-<div class="feedback" id="feedback">正在初始化台账…</div>
-</section>
-<section class="card" aria-label="台账舞台">
-<h2>舞台 · 云岭观测站设备台账</h2>
 <div class="table-scroll">
 <table class="data" id="data-table" aria-label="设备台账，可按列排序">
 <caption class="sr">设备台账。带按钮的列标题可以排序；同一时刻只有主键列声明 aria-sort。</caption>
@@ -88,9 +86,14 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <tbody id="tbody"></tbody>
 </table>
 </div>
-<p class="muted">试法：单列三态下反复点同一列（升序 → 降序 → 回到原序）；切到多列追加后先点「所属站点」再点「温度读数」，站点相同的行会按温度排，表头徽标标出键位；对温度排序后看原序号——温度同为 9.5 的两行（原 #5、#7）相对次序不变，这就是稳定排序。</p>
+
 </section>
-</div>
+<details style="margin-top:20px"><summary>实验参数与状态读数</summary><h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐列排序读数"></table>
+<div class="feedback" id="feedback">正在初始化台账…</div>
+</details>
+
 <footer>排序口径参考 <a href="https://carbondesignsystem.com/components/data-table/usage/">Carbon Design System · Data table 用法</a>（列可按升序或降序排序，排序控件位于列头、以箭头图标指示；表格有未排序、升序、降序三态，图标只在排序激活时显示、只有被排序的列显示图标、未排序图标只在悬停时可见），上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 Carbon Design System；aria-sort 落实参考 W3C APG 可排序表格示例与 MDN 的 <a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-sort">aria-sort 条目</a>（aria-sort 只设置在当前被排序列的表头单元格上、取 ascending / descending，切换排序列时该属性随之移动）。自觉差异如实标注：单列三态的第三击「移除排序」、多列追加的键序列与切回单列时舍弃次键、文本按码点比较（不用 localeCompare 以保派生可复现）、拦截计数均为来源未规定的自定口径。独立重实现，未复制 Carbon 组件源码，未引入依赖。台账均为自写虚构。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -146,7 +149,7 @@ else if(state.sortKeys[at].dir==='asc'){const next=state.sortKeys.slice();next[a
 else state.sortKeys=state.sortKeys.filter(function(_,j){return j!==at;});}
 state.sorts+=1;
 const tie=tieStatsFor(key);
-setFeedback('已排序：'+describeSort()+'。'+(state.sortKeys.length&&tie.groups?'「'+col.label+'」有 '+tie.groups+' 组同值，同值行保持原始相对次序。':''),'ok',true);
+setFeedback('已排序：'+describeSort()+'。'+(state.sortKeys.length&&tie.groups?'「'+col.label+'」有 '+tie.groups+' 组同值，同值行按剩余排序键比较，全部键同值时保持原始相对次序。':''),'ok',true);
 hooks.render();return true;}
 function setMode(mode){if(mode!=='single'&&mode!=='multi'){state.rejects.badMode+=1;setFeedback('口径切换被拦截：未知口径（bad-mode）。','warn',true);hooks.render();return false;}
 if(mode===state.mode){setFeedback('切换口径已是「'+(mode==='single'?'单列三态':'多列追加')+'」，未变更。','',false);hooks.render();return true;}
@@ -176,7 +179,7 @@ setFeedback('已全部复位：清除排序，口径回到单列三态，统计�
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const headCells={};
 (function buildHead(){const tr=document.createElement('tr');
-COLUMNS.forEach(function(col){const th=document.createElement('th');th.setAttribute('scope','col');
+COLUMNS.forEach(function(col){const th=document.createElement('th');th.setAttribute('scope','col');if(col.type==='number')th.classList.add('num');
 const btn=document.createElement('button');btn.type='button';btn.className='sort-btn';btn.setAttribute('data-sort',col.key);
 btn.innerHTML='<span>'+escapeHtml(col.label)+'</span><span class="ind" aria-hidden="true">↕</span>';
 th.appendChild(btn);tr.appendChild(th);headCells[col.key]={th:th,btn:btn,ind:btn.querySelector('.ind')};});
@@ -202,7 +205,7 @@ cell.btn.setAttribute('aria-label','按'+col.label+'排序（当前'+stateText+'
 const rows=sortedRows();
 document.getElementById('tbody').innerHTML=rows.map(function(d){
 return '<tr>'+COLUMNS.map(function(col,i){const v=escapeHtml(formatCell(col,d.row));
-return i===0?'<td>'+v+'<span class="orig">原 #'+(d.index+1)+'</span></td>':'<td>'+v+'</td>';}).join('')+'</tr>';}).join('');
+return i===0?'<td>'+v+'<span class="orig">原 #'+(d.index+1)+'</span></td>':'<td'+(col.type==='number'?' class="num"':'')+'>'+v+'</td>';}).join('')+'</tr>';}).join('');
 document.getElementById('stats').innerHTML='<div><b>'+sm.sorts+' 次</b><span>有效排序（清除 '+sm.clears+' 次）</span></div><div><b>'+sm.keyCount+' 个</b><span>当前排序键（主键：'+escapeHtml(sm.primary)+'）</span></div><div><b>'+(sm.mode==='single'?'单列三态':'多列追加')+'</b><span>切换口径（舍弃次键 '+sm.truncations+' 个）</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏列 '+sm.badColumn+' · 坏口径 '+sm.badMode+'）</span></div>';
 let trs='<tr><th>列</th><th>键位</th><th>方向</th><th style="text-align:right">同值组</th></tr>';
 COLUMNS.forEach(function(col){const r=columnReadout(col.key);

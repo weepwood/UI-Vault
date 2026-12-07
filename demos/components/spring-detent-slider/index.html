@@ -10,7 +10,7 @@
 <section class="panel" aria-labelledby="title"><div class="heading"><div><h2 id="title">停靠状态</h2><p class="hint">以同一动力学状态驱动滑块</p></div><strong id="target-name">平衡</strong></div>
 <div class="stage"><div class="rail" id="rail"><i class="stop" aria-hidden="true"></i><i class="stop" aria-hidden="true"></i><i class="stop" aria-hidden="true"></i><div id="knob" class="knob" role="slider" tabindex="0" aria-label="停靠位置" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="平衡" aria-describedby="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7v10m4-10v10m4-10v10"/></svg></div></div><div class="labels" aria-hidden="true"><span>紧凑</span><span>平衡</span><span>展开</span></div></div>
 <div class="choices" role="group" aria-label="选择停靠位置"><button data-stop="0" aria-pressed="false">紧凑</button><button data-stop="1" aria-pressed="true">平衡</button><button data-stop="2" aria-pressed="false">展开</button></div>
-<p class="hint" id="help">拖动滑块或使用方向键、Home/End；释放时根据位置与短时速度选择停靠点。Esc 取消手势。</p>
+<p class="hint" id="help">拖动滑块、点击轨道或使用方向键、Home/End；释放时根据位置与短时速度选择停靠点。Esc 取消手势。</p>
 <div class="controls"><label class="field" for="damping">阻尼模式<select id="damping"><option value="1">临界阻尼 · ζ 1.00</option><option value="0.68">轻回弹 · ζ 0.68</option></select></label><button id="reset">恢复默认</button></div>
 <div class="metrics" aria-label="实时运动数据"><div><span>位置 / 段</span><strong id="position">1.00</strong></div><div><span>速度 / 段每秒</span><strong id="velocity">0.00</strong></div><div><span>状态</span><strong id="phase">静止</strong></div></div>
 <svg class="curve" viewBox="0 0 300 65" preserveAspectRatio="none" role="img" aria-label="当前阻尼模式下从静止到目标的理论响应曲线"><line x1="0" y1="15" x2="300" y2="15"/><path id="curve" d=""/></svg><div class="curve-axis" aria-hidden="true"><span>0s</span><span>1s</span></div><p class="hint">理论阶跃响应（初速度为零），不是当前手势历史曲线。</p><p id="status" class="status" role="status">已选择平衡。</p>
@@ -36,7 +36,7 @@ function settle(){stop();state={x:state.target,v:0,target:state.target};phase='i
 function sample(now){if(phase==='spring'){state=step(state,Math.max(0,(now-last)/1000));last=Math.max(last,now);}}
 function frame(now){raf=0;if(phase!=='spring')return;sample(now);if(Math.abs(state.x-state.target)<.0005&&Math.abs(state.v)<.008){settle();return;}paint();raf=requestAnimationFrame(frame);}
 function retarget(target,now=performance.now()){
- sample(now);stop();state={...state,target};phase='spring';last=now;
+ sample(now);stop();state={...state,target};phase='spring';last=Math.max(last,now);
  if(reduced.matches||Math.abs(state.x-target)<.0005&&Math.abs(state.v)<.008)settle();else{paint();raf=requestAnimationFrame(frame);}
 }
 function say(s){$('status').textContent=s;}
@@ -48,7 +48,7 @@ knob.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(
 knob.addEventListener('pointerdown',e=>{
  if(drag||!e.isPrimary||e.button!==0)return;e.preventDefault();knob.focus();sample(performance.now());stop();
  drag={id:e.pointerId,target:state.target,startX:e.clientX,startPos:state.x,lastX:e.clientX,lastTime:e.timeStamp,lastMove:e.timeStamp,moved:false,width:rail.getBoundingClientRect().width};
- phase='drag';state.v=0;knob.setPointerCapture(e.pointerId);paint();
+ phase='drag';state.v=0;try{knob.setPointerCapture(e.pointerId);}catch(_){cancelDrag();return;}paint();
 });
 function move(e){
  if(!drag||e.pointerId!==drag.id||!drag.width)return;
@@ -59,11 +59,12 @@ function move(e){
 }
 knob.addEventListener('pointermove',move);
 knob.addEventListener('pointerup',e=>{
- if(!drag||e.pointerId!==drag.id)return;const stale=e.timeStamp-drag.lastMove>100;move(e);const d=takeDrag();
+ if(!drag||e.pointerId!==drag.id)return;move(e);const stale=e.timeStamp-drag.lastMove>100;const d=takeDrag();
  if(!d.moved||stale)state.v=0;
  const target=d.moved?clamp(Math.round(state.x+state.v*.12),0,2):d.target;
  retarget(target);say('已停靠至'+names[target]+'。');
 });
+rail.addEventListener('pointerdown',e=>{if(e.target.closest('.knob')||drag||!e.isPrimary||e.button!==0)return;const r=rail.getBoundingClientRect();if(!r.width)return;knob.focus({preventScroll:true});choose(clamp(Math.round((e.clientX-r.left)*2/r.width),0,2));});
 for(const type of ['pointercancel','lostpointercapture'])knob.addEventListener(type,e=>{if(drag?.id===e.pointerId)cancelDrag();});
 window.addEventListener('blur',cancelDrag);window.addEventListener('resize',cancelDrag);
 $('damping').addEventListener('change',()=>{sample(performance.now());zeta=Number($('damping').value);curve();paint();});

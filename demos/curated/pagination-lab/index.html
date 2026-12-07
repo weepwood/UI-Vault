@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前页与链接强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右记录列表与分页条），<900px 单栏；页码按钮最小 36×36px，记录行最小高度 34px。
+布局：单一记录工作台，页长与跳转紧邻分页操作，技术读数默认折叠；页码按钮最小 36×36px，记录行最小高度 39px。浅/深色采用系统偏好。
 来源口径：主来源为 Carbon Design System 的 Pagination 用法（每页条数 Items per page、当前显示范围 Range of items、当前页与总页数 Current page、上一页/下一页按钮、分页导航变体里的省略号溢出按钮且省略号不出现在序列首尾）；WAI-ARIA APG 没有分页器专门模式页，当前页的 aria-current="page" 与 nav 地标命名按 APG 通用条目落实，不冒充规范原文（差异写在 DESIGN）。
 核心口径一（页码窗口由纯函数派生）：pageWindow(page, pageCount) 是无副作用纯函数——总页数 <= WINDOW_FULL（7）时全显；超过时保留集合 {首页 1, 末页 pageCount, 当前页-1, 当前页, 当前页+1}，排序后在不相邻处插入省略段。由此窗口天然随当前页在首/中/尾滑动（第 1 页 → 1 2 … 末页；中间页 → 1 … 当前±1 … 末页；末页 → 1 … 末页-1 末页），省略段永不出现在首尾（首页与末页恒在集合内），且窗口至多 7 项。省略段是纯呈现（span + aria-hidden），不可点、不计入可达页码。
 核心口径二（翻页单入口）：一切翻页只经 setPage(n, source)——上一页/下一页（经 stepPage 包装）、页码点选、跳转输入提交（经 commitJump 解析后）共用同一条落值路径：非整数以 bad-page 拦截；超界先钳制到 [1, 总页数] 并计 clamped、播报文案注明钳制；钳制后与当前页相同则不重复翻页。首尾页时 stepPage 的 prev/next 以 at-first/at-last 在逻辑层拦截并计数——Carbon 的产品口径是到头禁用按钮或开启循环，本实验选逻辑层拦截是为了让边界行为可断言、可读数，差异写在 DESIGN。
@@ -17,97 +17,112 @@
 减少动效：本页无逻辑时钟，翻页为直接换页；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
 与近邻区别：breadcrumb-lab 是层级路径折叠（父级链 + 当前页不可点），本实验是同层页码序列的窗口省略；anchor-nav-lab 是滚动 scrollspy；virtual-scroll-lab 是单页虚拟滚动（不分页）；普通资产 animated-pagination 是 8 页胶囊滑动的动效成品组件（非 curated，其自述页数超过 10 不适用），本实验是窗口派生与重锚口径的语义实验台。
 数据边界：记录与文案均为本地虚构占位（种子生成），状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+/* Product-facing stage: one surface, a quiet divider, aligned columns and local controls. */
+:root{color-scheme:light dark;--ink:#20242b;--muted:#626975;--accent:#245ccb;--accent-soft:#eaf1ff;--warn:#a0520b;--line:#e1e4e9;--card:#fff;--bg:#f6f7f9;--soft:#f1f3f6;--hover:#f6f8fb}
+@media(prefers-color-scheme:dark){:root{--ink:#e5e8ee;--muted:#a4aebd;--accent:#a5c1ff;--accent-soft:#263d62;--warn:#ffc489;--line:#343b46;--card:#20252d;--bg:#171b22;--soft:#2a303a;--hover:#272d37}}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input.jump{width:76px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-ul.records{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-li.rec{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:34px;font-size:14px;background:#fff}
-li.rec .code{font-variant-numeric:tabular-nums;color:var(--muted);flex:none}
-li.rec .kind{font-weight:600;flex:none}
-li.rec .station{color:var(--muted)}
-li.rec .val{margin-left:auto;font-variant-numeric:tabular-nums}
-.range-line{margin:0 0 10px;font-size:14px;color:var(--muted)}
-.pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
-button.pg{border:1px solid var(--line);background:#fff;border-radius:8px;min-width:36px;min-height:36px;padding:6px 10px;cursor:pointer;font-size:14px;font-variant-numeric:tabular-nums}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:32px clamp(16px,4vw,40px) 32px}
+h1{font-size:23px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
+.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:0 0 5px}
+.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.sub{color:var(--muted);margin:6px 0 0;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stage-heading{padding:18px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.segmented{display:inline-flex;align-items:center;gap:2px;background:var(--soft);border-radius:8px;padding:3px}
+button,input{font:inherit;color:inherit}
+button.act{border:1px solid transparent;background:transparent;border-radius:6px;min-height:32px;padding:5px 11px;cursor:pointer}
+button.act:hover{background:var(--soft)}
+.segmented button.act{min-width:38px;min-height:28px;padding:3px 8px}
+.segmented button.act[aria-pressed="true"]{background:var(--card);border-color:var(--line);font-weight:600;color:var(--ink)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.jump{width:60px;border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--card);min-height:34px;font-variant-numeric:tabular-nums}
+.jump-action{border-color:var(--line)!important}
+.muted{color:var(--muted);font-size:12px}
+.record-header,li.rec{display:grid;grid-template-columns:minmax(84px,1.05fr) minmax(66px,.8fr) minmax(145px,2fr) minmax(68px,.8fr);gap:12px;align-items:center;padding:0 20px}
+.record-header{min-height:36px;background:var(--soft);border-block:1px solid var(--line);font-size:12px;color:var(--muted)}
+.record-header span:last-child{text-align:right}
+ul.records{list-style:none;margin:0;padding:0;display:grid}
+li.rec{min-height:39px;border-bottom:1px solid var(--line)}
+li.rec:last-child{border-bottom:0}
+li.rec:hover{background:var(--hover)}
+li.rec .code,li.rec .val{font-variant-numeric:tabular-nums}
+li.rec .code,li.rec .station{color:var(--muted)}
+li.rec .kind{font-weight:500}
+li.rec .val{text-align:right;white-space:nowrap}
+.range-line{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pagination-bar{border-top:1px solid var(--line);padding:13px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pager{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+button.pg{border:1px solid transparent;background:transparent;border-radius:7px;min-width:36px;min-height:36px;padding:6px 9px;cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums;transition:background-color 120ms,color 120ms}
 button.pg:hover{background:var(--soft)}
-button.pg[aria-current="page"]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+button.pg:active{background:var(--accent-soft)}
+button.pg[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:650}
 button.pg.edge{color:var(--muted)}
-span.gap{padding:0 4px;color:var(--muted);user-select:none}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+button.pg.edge:hover{background:transparent}
+span.gap{min-width:24px;text-align:center;color:var(--muted);user-select:none}
+.feedback{margin:10px 2px 0;color:var(--muted);font-size:12px;min-height:18px}
+.diagnostics{margin-top:22px;border-top:1px solid var(--line)}
+.diagnostics summary{cursor:pointer;padding:12px 0;color:var(--muted);font-weight:500}
+.diagnostic-body{padding:0 0 10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;padding:14px 0}
+.stats b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;color:var(--muted)}
+.diagnostic-body p{margin:10px 0;max-width:76ch}
+footer{margin-top:18px;color:var(--muted);font-size:12px}
+a{color:var(--accent);text-underline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:640px){main{padding:20px 12px}.stage-heading,.pagination-bar{padding:12px}.record-header,li.rec{padding-inline:12px;gap:8px;grid-template-columns:minmax(70px,1fr) minmax(52px,.7fr) minmax(92px,1.4fr) minmax(56px,.7fr)}li.rec{font-size:12px}.page-heading{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线分页 · 页码窗口、省略折叠与每页条数</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站的观测记录列表，共 237 条（种子确定性生成），只渲染当前页切片。分页的关键不在上一页/下一页按钮，而在<strong>总页数大时页码窗口的省略口径</strong>——本实验的窗口由纯函数 <code>pageWindow</code> 同源派生（保留首页、末页与当前页 ±1，中间省略段不可点）；每页条数切换后按当前页首条记录重锚页码；跳转输入解析失败回退并播报。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>分页参数</h2>
-<div class="row">
-<span class="muted">每页条数：</span>
+<header class="page-heading">
+<div><p class="eyebrow">Pagination / 组件实验</p><h1>观测记录</h1><p class="sub">云岭观测站 · 分页窗口、条数切换与页码跳转</p></div>
+<span class="muted">237 条模拟数据</span>
+</header>
+<section class="card" aria-label="观测记录列表">
+<div class="stage-heading">
+<div><h2>全部记录</h2><p class="range-line" id="range-line">—</p></div>
+<div class="row"><span class="muted" id="page-size-label">每页条数</span>
+<div class="segmented" role="group" aria-labelledby="page-size-label">
 <button class="act" type="button" id="size-10" aria-pressed="true">10</button>
 <button class="act" type="button" id="size-20" aria-pressed="false">20</button>
 <button class="act" type="button" id="size-50" aria-pressed="false">50</button>
+</div></div>
 </div>
-<div class="row">
-<label class="muted" for="jump-input">跳转到第</label>
+<div class="record-header" aria-hidden="true"><span>编号</span><span>指标</span><span>观测站 · 时间</span><span>数值</span></div>
+<div id="list-stage"></div>
+<div class="pagination-bar">
+<div id="pager-stage"></div>
+<div class="row"><label class="muted" for="jump-input">跳至</label>
 <input class="jump" id="jump-input" type="text" inputmode="numeric" autocomplete="off" value="1">
-<span class="muted">页</span>
-<button class="act" type="button" id="jump-button">跳转</button>
+<span class="muted">页</span><button class="act jump-action" type="button" id="jump-button">跳转</button></div>
 </div>
+</section>
+<div class="feedback" id="feedback">正在初始化…</div>
+<details class="diagnostics">
+<summary>实验参数与实现说明</summary>
+<div class="diagnostic-body">
 <div class="row">
-<button class="act" type="button" id="seed-button">换种子重生成记录</button>
-<button class="act" type="button" id="reset-button">恢复默认</button>
+<button class="act jump-action" type="button" id="seed-button">换种子重生成记录</button>
+<button class="act jump-action" type="button" id="reset-button">恢复默认</button>
 </div>
-<h2 style="margin-top:18px">分页读数</h2>
 <div class="stats">
 <div><b id="stat-total">—</b><span>记录总数</span></div>
 <div><b id="stat-pages">—</b><span>总页数</span></div>
 <div><b id="stat-page">—</b><span>当前页</span></div>
-<div><b id="stat-range">—</b><span>本页范围（第 X–Y 条）</span></div>
+<div><b id="stat-range">—</b><span>本页范围</span></div>
 <div><b id="stat-window">—</b><span>页码窗口构成</span></div>
 <div><b id="stat-counts">—</b><span>翻页 / 钳制 / 边界拦截</span></div>
 <div><b id="stat-counts2">—</b><span>条数切换 / 跳转失败 / 换种子</span></div>
 <div><b id="stat-seed">—</b><span>当前种子</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
+<p class="muted">页码窗口：总页数 ≤ 7 全显，否则保留首页、末页和当前页前后各一页，中间以不可点击的省略号表示。切换每页条数时保留原首条记录所在的新页。首尾页点击仍进入逻辑层，以便观察边界拦截；生产组件宜禁用或循环。输入非安全整数时回退，超出范围的安全整数钳制到有效页。</p>
+<p class="muted">键盘：Tab 到达分页按钮与输入框，Enter / Space 激活按钮，← / → 逐页翻页，跳转框内 Enter 提交。数据仅在内存中，不联网、不保存。</p>
 </div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">页码窗口：总页数 ≤ 7 全显；超过时保留首页、末页与当前页前后各一页，其余用「…」省略段呈现（不可点）。翻到中间页试试：窗口会变成 1 … 当前±1 … 末页。边界口径：第一页点「上一页」、最后一页点「下一页」会在逻辑层被拦截并计数、播报原因——Carbon 的产品口径是到头禁用按钮或开启循环，本实验用拦截计数把边界行为做成可读数，取舍见同目录 DESIGN。每页条数切换：按原当前页的第一条记录重锚——例如每页 10 条时在第 3 页（首条是第 21 条），切到每页 20 条会落到第 2 页，第 21 条仍在当前页。跳转输入只接受整数，输错会回退到当前页并说明原因。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>观测记录</h2>
-<p class="range-line" id="range-line">—</p>
-<div id="list-stage"></div>
-<div id="pager-stage"></div>
-<p class="muted">键盘：Tab 到达各分页按钮与输入框 · 回车/空格激活按钮 · 焦点在分页按钮上时 ←/→ 逐页翻页 · 跳转输入框内回车提交。</p>
-</div>
-</div>
-</div>
+</details>
 <div class="sr" aria-live="polite" id="live"></div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/components/pagination/usage/">Carbon Design System · Pagination</a> 用法（IBM，Apache-2.0：每页条数、当前显示范围、当前页与总页数、上一页/下一页按钮、分页导航变体的省略号溢出按钮且不出现在序列首尾）；当前页的 aria-current="page" 与 nav 地标命名按 WAI-ARIA 通用条目落实（APG 没有分页器专门模式页，此处不冒充规范原文）。本页为独立重实现，未复制 Carbon 组件源码。记录文案均为虚构占位（种子生成）。</footer>
 </main>
@@ -213,13 +228,14 @@ function parseJump(text){
 if(typeof text!=='string')return{ok:false,reason:'not-integer'};
 const normalized=text.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
 if(!/^-?\d+$/.test(normalized))return{ok:false,reason:'not-integer'};
-return{ok:true,value:parseInt(normalized,10)};
+const value=Number(normalized);
+return Number.isSafeInteger(value)?{ok:true,value}:{ok:false,reason:'not-integer'};
 }
 function commitJump(text,source){
 const parsed=parseJump(text);
 if(!parsed.ok){
 state.counts.jumpErrors++;
-state.lastNote='跳转输入不是整数页码，已回退到当前第 '+state.page+' 页（未翻页）';
+state.lastNote='跳转输入不是有效的安全整数页码，已回退到当前第 '+state.page+' 页（未翻页）';
 return{ok:false,reason:'not-integer'};
 }
 return setPage(parsed.value,source||'jump');
@@ -317,7 +333,7 @@ function restoreFocus(key){
 if(!key)return;
 const parts=key.split(':');
 const sel=parts[1]===''?('[data-kind="'+parts[0]+'"]'):('[data-kind="'+parts[0]+'"][data-page="'+parts[1]+'"]');
-const el=pagerEl.querySelector(sel);
+const el=pagerEl.querySelector(sel)||pagerEl.querySelector('[aria-current=page]');
 if(el)el.focus();
 }
 function afterChange(msg){
@@ -337,12 +353,14 @@ else if(kind==='page'){setPage(Number(btn.dataset.page),'pointer');afterChange(s
 pagerEl.addEventListener('keydown',e=>{
 const btn=e.target.closest('[data-kind]');
 if(!btn)return;
-if(e.key==='ArrowLeft'){e.preventDefault();stepPage(-1,'keyboard');afterChange(state.lastNote);}
-else if(e.key==='ArrowRight'){e.preventDefault();stepPage(1,'keyboard');afterChange(state.lastNote);}
+if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+e.preventDefault();stepPage(e.key==='ArrowLeft'?-1:1,'keyboard');afterChange(state.lastNote);
+if(btn.dataset.kind==='page')pagerEl.querySelector('[aria-current=page]')?.focus();
+}
 });
 function doJump(){
-const res=commitJump(jumpEl.value,'jump');
-if(!res.ok)jumpEl.value=String(state.page);
+commitJump(jumpEl.value,'jump');
+jumpEl.value=String(state.page);
 afterChange(state.lastNote);
 jumpEl.focus();
 jumpEl.select();
@@ -357,7 +375,7 @@ $('size-'+n).addEventListener('click',()=>{setPageSize(n,'pointer');afterChange(
 $('seed-button').addEventListener('click',()=>{nextSeed('pointer');afterChange(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-setFeedback('已就绪：共 '+RECORD_COUNT+' 条记录、每页 10 条、共 '+pageCountFor(RECORD_COUNT,10)+' 页，页码窗口为 1 2 … 24 式省略呈现。');
+setFeedback('使用页码、每页条数或跳转输入浏览记录。');
 </script>
 </body>
 </html>

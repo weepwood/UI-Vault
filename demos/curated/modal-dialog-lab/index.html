@@ -12,29 +12,31 @@
    交互参数：JS 顶部 PARAMS（initialFocus 初始焦点策略、backdropClose 遮罩点击关闭、trapStrict 严格陷阱、
    scrollLock 滚动锁定）；焦点栈在 focusStack，陷阱在 trapTabKey，背景隔离在 setBackgroundInert，
    返回焦点在 returnFocus。本实验自写焦点管理以便看清机制；生产环境优先原生 <dialog> + showModal()。 */
-:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
 --accent:#0f62fe;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
 --danger:#b3261e;--danger-soft:#fdecea;--radius:16px;--backdrop:rgba(18,28,36,.52)}
+@media(prefers-color-scheme:dark){:root{--bg:#171c24;--surface:#232b36;--panel:#293340;--ink:#e5ebf2;--muted:#b2becc;--line:#394554;--accent:#8db1ff;--accent-soft:#304467;--ok:#9de0ad;--ok-soft:#253f30;--danger:#ff9c98;--danger-soft:#4b292c;--backdrop:rgba(5,9,16,.68)}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
-body.scroll-locked{overflow:hidden}
+html{scrollbar-gutter:stable}body.scroll-locked{overflow:hidden}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
 .source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0}
+.card{border:0;border-top:1px solid var(--line);padding:18px 14px;background:transparent}
 .card h3{font-size:14px;margin:0 0 6px}.card p{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:650}
 .btn:hover{border-color:var(--accent)}
-.filler{margin-top:14px;border:1px dashed var(--line);border-radius:14px;padding:14px;color:var(--muted);font-size:12px;line-height:1.9}
+@media(prefers-color-scheme:dark){.btn.primary,.btn.danger{color:#182333}}
+.filler{margin-top:14px;border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:12px;line-height:1.9}
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0;font-variant-numeric:tabular-nums}
 .status strong{color:var(--ink)}
 .ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
@@ -44,11 +46,14 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .readout strong{color:var(--ink)}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.backdrop{position:fixed;inset:0;background:var(--backdrop);display:none;align-items:center;justify-content:center;padding:18px;z-index:40}
-.backdrop.is-open{display:flex}
+.backdrop{position:fixed;inset:0;background:var(--backdrop);display:none;opacity:0;align-items:center;justify-content:center;padding:18px;z-index:40;pointer-events:none;transition:opacity 180ms ease,display 180ms allow-discrete}
+.backdrop.is-open{display:flex;opacity:1;pointer-events:auto}
+@starting-style{.backdrop.is-open{opacity:0}}
 .backdrop.is-nested{z-index:50;background:rgba(18,28,36,.38)}
 .dialog{background:var(--surface);color:var(--ink);border-radius:var(--radius);box-shadow:0 24px 64px rgba(10,20,30,.32);
-width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:22px;animation:pop .18s ease-out}
+width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;transform:translateY(6px) scale(.985);transition:transform 180ms cubic-bezier(.2,.75,.25,1)}
+.backdrop.is-open .dialog{transform:none}
+@starting-style{.backdrop.is-open .dialog{transform:translateY(6px) scale(.985)}}
 .dialog h2{font-size:17px;margin:0 28px 8px 0}.dialog h2:focus{outline:2px solid var(--accent);outline-offset:3px}
 .dialog .desc{color:var(--muted);line-height:1.7;margin:0 0 14px}
 .dialog .x{float:right;border:0;background:transparent;font-size:18px;line-height:1;padding:6px 8px;border-radius:8px;color:var(--muted)}
@@ -107,9 +112,9 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:22px;anim
   </div>
   <p class="status" id="statusLine">尚未打开过模态。</p>
 </section>
-<aside class="controls" aria-label="实验参数">
-  <h2>参数（模态打开时背景隔离，需关闭后调整）</h2>
-  <p class="note">初始焦点策略只影响表单型与长说明；破坏性确认始终先聚焦「取消」。</p>
+<details class="controls" aria-label="实验参数">
+  <summary>实验参数与焦点读数</summary>
+  <p class="note" style="margin-top:12px">初始焦点策略只影响表单型与长说明；破坏性确认始终先聚焦「取消」。</p>
   <div class="ctl">
     <label for="initialFocus">初始焦点策略</label>
     <select id="initialFocus">
@@ -128,7 +133,7 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:22px;anim
     Tab 循环回绕 <strong id="roWraps">0</strong> 次<br>
     上次返回焦点 <strong id="roReturn">—</strong>
   </div>
-</aside>
+</details>
 </div>
 <footer>
   交互方向参考 W3C WAI-ARIA Authoring Practices Guide 的
@@ -249,11 +254,20 @@ function initialTarget(id){
   if(id==="longDialog")return document.getElementById("longTitle");
   return focusableIn(dialog)[0];
 }
+function syncLayers(){
+  const top=focusStack.at(-1)?.id;
+  document.querySelectorAll("[data-backdrop-for]").forEach(layer=>{
+    const active=layer.dataset.backdropFor===top;
+    layer.inert=!active;
+    layer.querySelector(".dialog").setAttribute("aria-modal",String(active));
+  });
+}
 function openDialog(id,trigger){
   const backdrop=document.getElementById("backdrop-"+id);
   if(!backdrop||focusStack.some(f=>f.id===id))return;
   focusStack.push({id,trigger:trigger||document.activeElement});
   backdrop.classList.add("is-open");
+  syncLayers();
   setBackgroundInert(true);
   lockScroll(true);
   const target=initialTarget(id);
@@ -264,7 +278,8 @@ function openDialog(id,trigger){
 }
 function returnFocus(entry){
   const trigger=entry&&entry.trigger;
-  if(trigger&&document.contains(trigger)){trigger.focus();return trigger.textContent.trim()||trigger.id;}
+  if(trigger&&document.contains(trigger)&&!trigger.closest("[inert]")&&!trigger.disabled){trigger.focus();if(document.activeElement===trigger)return trigger.textContent.trim()||trigger.id;}
+  const top=focusStack.at(-1);if(top){const target=initialTarget(top.id);if(target){target.focus();return target.textContent.trim()||target.id;}}
   const fallback=document.getElementById("fallbackTrigger");
   if(fallback){fallback.focus();return "备用入口（触发元素已移除）";}
   return "无可用落点";
@@ -273,6 +288,7 @@ function closeTopDialog(reason){
   const entry=focusStack.pop();
   if(!entry)return null;
   document.getElementById("backdrop-"+entry.id).classList.remove("is-open");
+  syncLayers();
   if(entry.id==="confirmDialog"&&document.getElementById("removeTriggerOnClose").checked){
     if(entry.trigger&&entry.trigger.dataset&&entry.trigger.dataset.vanish)entry.trigger.remove();
     document.getElementById("removeTriggerOnClose").checked=false;
@@ -285,7 +301,7 @@ function closeTopDialog(reason){
   }else{
     // 嵌套逐层返回：焦点回到下一层里打开本层的按钮，背景继续隔离。
     const t=entry.trigger;
-    if(t&&document.contains(t)){t.focus();returnLabel=t.textContent.trim()||t.id;}
+    if(t&&document.contains(t)&&!t.closest("[inert]")&&!t.disabled){t.focus();returnLabel=t.textContent.trim()||t.id;}
     else returnLabel=returnFocus(entry);
   }
   updateReadout(returnLabel);
@@ -301,7 +317,7 @@ function trapTabKey(event){
   const first=items[0],last=items[items.length-1];
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();wrapCount++;updateReadout();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();wrapCount++;updateReadout();}
-  else if(!items.includes(document.activeElement)){event.preventDefault();first.focus();}
+  else if(!items.includes(document.activeElement)){event.preventDefault();(event.shiftKey?last:first).focus();}
 }
 document.addEventListener("keydown",event=>{
   if(focusStack.length===0)return;
@@ -315,8 +331,11 @@ document.querySelectorAll("[data-close]").forEach(btn=>{
   btn.addEventListener("click",()=>closeTopDialog("按钮关闭"));
 });
 document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
-  backdrop.addEventListener("pointerdown",event=>{
-    if(event.target!==backdrop)return;
+  let beganOutside=false;
+  backdrop.addEventListener("pointerdown",event=>{beganOutside=event.target===backdrop;});
+  backdrop.addEventListener("click",event=>{
+    if(!beganOutside||event.target!==backdrop)return;
+    beganOutside=false;
     const top=focusStack[focusStack.length-1];
     if(top&&top.id===backdrop.dataset.backdropFor&&PARAMS.backdropClose)closeTopDialog("遮罩点击");
   });
@@ -343,12 +362,13 @@ document.getElementById("initialFocus").addEventListener("change",e=>{PARAMS.ini
 document.getElementById("backdropClose").addEventListener("change",e=>{PARAMS.backdropClose=e.target.checked;});
 document.getElementById("trapStrict").addEventListener("change",e=>{
   PARAMS.trapStrict=e.target.checked;
-  statusLine.textContent=PARAMS.trapStrict?"已开启严格陷阱：Tab 只在模态内循环。":"已关闭严格陷阱（对照模式）：Tab 可逃逸到背景，这正是模态要避免的。";
+  statusLine.textContent=PARAMS.trapStrict?"已开启严格陷阱：Tab 只在模态内循环。":"已关闭严格陷阱（对照模式）：不强制回绕，但 inert 仍隔离背景。";
 });
 document.getElementById("scrollLock").addEventListener("change",e=>{PARAMS.scrollLock=e.target.checked;});
 document.getElementById("bgButton").addEventListener("click",()=>{
   statusLine.textContent="背景按钮被点击了——若模态打开时还能点中，说明隔离失效。";
 });
+syncLayers();
 updateReadout();
 </script>
 </body>

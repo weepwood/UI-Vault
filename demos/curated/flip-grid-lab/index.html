@@ -184,6 +184,7 @@ let order = ITEMS.map((item) => item.id);   // 当前数据顺序
 let filter = "全部";
 let lastOp = "初始顺序";
 let lastMoved = 0;
+let generation=0;
 const cards = new Map();
 
 for (const item of ITEMS) {
@@ -244,6 +245,8 @@ function reducedMotion() {
 
 /* FLIP 核心：First 量旧位 → 改 DOM → Last 量新位 → Invert 拉回 → Play 播放。 */
 function flipRearrange(nextOrder, label) {
+  const run=++generation;
+  const focused=grid.contains(document.activeElement)?document.activeElement.dataset.id:null;
   order = nextOrder.slice();
   lastOp = label;
   const nextVisible = visibleIds();
@@ -251,14 +254,18 @@ function flipRearrange(nextOrder, label) {
   const gridRect = grid.getBoundingClientRect();
 
   // First：记录当前可见卡片的视觉矩形（包含进行中的 transform），再取消旧动画。
-  const firstRects = new Map();
+  const firstRects = new Map(),firstOpacity=new Map();
   for (const [id, card] of cards) {
-    if (card.style.display !== "none" && !card.classList.contains("is-leaving")) {
+    if (card.style.display !== "none") {
       firstRects.set(id, card.getBoundingClientRect());
+      firstOpacity.set(id,Number(getComputedStyle(card).opacity));
     }
+  }
+  for (const [id,card] of cards) {
     for (const animation of card.getAnimations()) animation.cancel();
     card.classList.remove("is-leaving");
     card.style.cssText = "";
+    card.inert=!nextSet.has(id);
   }
 
   const leaving = [...firstRects.keys()].filter((id) => !nextSet.has(id));
@@ -272,6 +279,7 @@ function flipRearrange(nextOrder, label) {
       card.style.display = nextSet.has(id) ? "" : "none";
       grid.append(card);
     }
+    restoreGridFocus(focused,nextSet);
     finish(label, nextVisible.length);
     return;
   }
@@ -286,14 +294,15 @@ function flipRearrange(nextOrder, label) {
     card.style.width = rect.width + "px";
     card.style.height = rect.height + "px";
     const fade = card.animate(
-      [{ opacity: 1, transform: "scale(1)" },
+      [{ opacity: firstOpacity.get(id), transform: "scale(1)" },
        { opacity: 0, transform: "scale(" + PARAMS.exitScale + ")" }],
       { duration: Math.min(PARAMS.duration, 320), easing: "ease-out", fill: "forwards" }
     );
     fade.onfinish = () => {
+      if(run!==generation)return;
       card.classList.remove("is-leaving");
       card.style.cssText = "display:none";
-      grid.append(card);
+      fade.cancel();grid.append(card);
     };
   }
 
@@ -325,15 +334,22 @@ function flipRearrange(nextOrder, label) {
     const last = card.getBoundingClientRect();
     const dx = first.left - last.left;
     const dy = first.top - last.top;
-    if (dx === 0 && dy === 0) return;
+    const sx=first.width/last.width,sy=first.height/last.height,opacity=firstOpacity.get(id);
+    if (Math.abs(dx)<.1&&Math.abs(dy)<.1&&Math.abs(sx-1)<.001&&Math.abs(sy-1)<.001&&opacity===1)return;
     card.animate(
-      [{ transform: "translate(" + dx + "px," + dy + "px)" },
-       { transform: "translate(0,0)" }],
+      [{ transformOrigin:"top left",opacity,transform: "translate(" + dx + "px," + dy + "px) scale("+sx+","+sy+")" },
+       { transformOrigin:"top left",opacity:1,transform: "translate(0,0) scale(1)" }],
       { duration: PARAMS.duration, delay, easing: PARAMS.easing, fill: "backwards" }
     );
   });
 
+  restoreGridFocus(focused,nextSet);
   finish(label, nextVisible.length);
+}
+function restoreGridFocus(id,nextSet){
+  if(!id)return;
+  const target=nextSet.has(id)?cards.get(id):cards.get(visibleIds()[0])||filterButtons.get(filter);
+  target?.focus({preventScroll:true});
 }
 
 function finish(label, count) {
@@ -410,6 +426,7 @@ document.getElementById("reduce").addEventListener("change", () => {
   flipRearrange(order, reducedMotion() ? "开启减少动效" : "关闭减少动效");
 });
 
+systemReduce.addEventListener("change",()=>flipRearrange(order,"系统动效偏好改变"));
 finish(lastOp, ITEMS.length);
 </script>
 </body>

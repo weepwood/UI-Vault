@@ -16,9 +16,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .fill{position:absolute;left:0;top:0;height:100%;border-radius:99px;background:var(--accent);width:40%}
 .thumb{position:absolute;top:50%;left:40%;width:27px;height:27px;border-radius:50%;background:var(--surface);border:2.5px solid var(--accent);transform:translate(-50%,-50%);cursor:grab;z-index:2}
 .thumb:active{cursor:grabbing}
-.thumb.snapping{transition:left .18s cubic-bezier(.3,1.6,.4,1)}
-.thumb.releasing{transition:transform .34s cubic-bezier(.34,1.6,.4,1)}
-.fill.snapping{transition:width .18s cubic-bezier(.3,1.6,.4,1)}
 .bubble{position:absolute;bottom:calc(100% + 14px);left:40%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;border-radius:9px;padding:4px 10px;white-space:nowrap;pointer-events:none}
 .bubble::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
 .ticks{position:relative;height:22px;margin:2px 10px 0}
@@ -30,7 +27,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>弹性范围滑杆</h1><p class="muted">拖得越快，拇指拉得越长；数值气泡慢半拍追上来，松手时就近吸附到刻度</p></header>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>弹性范围滑杆</h1><p class="muted">拖得越快，拇指拉得越长；数值气泡慢半拍追上来，松手时在容差范围内吸附到刻度</p></header>
 <section class="panel">
   <div class="stage">
     <div class="hit" id="hit">
@@ -41,76 +38,102 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
     <div class="ticks" id="ticks" aria-hidden="true"></div>
   </div>
   <p class="readout" role="status" id="readout">当前值 <b>40</b></p>
-  <p class="kbd">拖拽拇指或轨道 · 方向键 ±1 · PgUp / PgDn ±10 · Home / End 到两端</p>
+  <p class="kbd">拖拽拇指或轨道 · 方向键 ±1 · PgUp / PgDn ±10 · Home / End 到两端 · Esc 取消拖拽</p>
 </section>
 </main>
 <script>
 const hit=document.getElementById('hit'),thumb=document.getElementById('thumb'),
 fill=document.getElementById('fill'),bubble=document.getElementById('bubble'),
 readout=document.getElementById('readout'),ticksEl=document.getElementById('ticks');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 for(let v=0;v<=100;v+=10){
   const t=document.createElement('i');t.style.left=v+'%';ticksEl.appendChild(t);
   if(v%50===0){const s=document.createElement('span');s.style.left=v+'%';s.textContent=v;ticksEl.appendChild(s);}
 }
-let value=40,dragging=false,lastX=0,lastT=0,stretch=1,bubbleX=null,rafId=null;
+let value=40,drag=null,stretch=1,bubbleX=null,rafId=null,bubbleTime=0;
+let releaseAnimations=[];
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function pct(){return value;}
 function paint(){
-  thumb.style.left=pct()+'%';fill.style.width=pct()+'%';
-  bubble.textContent=Math.round(value);
-  thumb.setAttribute('aria-valuenow',Math.round(value));
-  thumb.setAttribute('aria-valuetext',String(Math.round(value)));
+ thumb.style.left=pct()+'%';fill.style.width=pct()+'%';
+ bubble.textContent=Math.round(value);
+ thumb.setAttribute('aria-valuenow',Math.round(value));
+ thumb.setAttribute('aria-valuetext',String(Math.round(value)));
 }
 function bubbleTarget(){return hit.clientWidth*pct()/100;}
-function bubbleLoop(){
-  if(bubbleX===null)bubbleX=bubbleTarget();
-  bubbleX+=(bubbleTarget()-bubbleX)*(reduced?1:0.16);
-  if(Math.abs(bubbleTarget()-bubbleX)<0.4)bubbleX=bubbleTarget();
-  bubble.style.left=bubbleX+'px';
-  if(dragging||Math.abs(bubbleTarget()-bubbleX)>=0.4)rafId=requestAnimationFrame(bubbleLoop);
-  else rafId=null;
+function bubbleLoop(now){
+ const dt=bubbleTime?Math.min(100,now-bubbleTime):16.7;bubbleTime=now;
+ if(bubbleX===null)bubbleX=bubbleTarget();
+ bubbleX+=(bubbleTarget()-bubbleX)*(reduced.matches?1:1-Math.exp(-dt/95));
+ if(Math.abs(bubbleTarget()-bubbleX)<0.4)bubbleX=bubbleTarget();
+ bubble.style.left=bubbleX+'px';
+ if(Math.abs(bubbleTarget()-bubbleX)>=0.4)rafId=requestAnimationFrame(bubbleLoop);
+ else{rafId=null;bubbleTime=0;}
 }
 function kickBubble(){if(rafId===null)rafId=requestAnimationFrame(bubbleLoop);}
 function readoutUpdate(snapped){
-  readout.innerHTML='当前值 <b>'+Math.round(value)+'</b>'+(snapped?' · 已吸附到刻度 '+Math.round(value):'');
+ readout.innerHTML='当前值 <b>'+Math.round(value)+'</b>'+(snapped?' · 已吸附到刻度 '+Math.round(value):'');
 }
 function setStretch(s){
-  stretch=s;
-  thumb.style.transform='translate(-50%,-50%) scale('+s.toFixed(3)+','+(1/Math.sqrt(s)).toFixed(3)+')';
+ stretch=s;
+ thumb.style.transform='translate(-50%,-50%) scale('+s.toFixed(3)+','+(1/Math.sqrt(s)).toFixed(3)+')';
 }
-function valueFromEvent(e){
-  const r=hit.getBoundingClientRect();
-  return Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
+function stopRelease(){
+ for(const a of releaseAnimations)a.cancel();releaseAnimations=[];
+}
+function animateRelease(from,to,visualStretch){
+ stopRelease();value=to;paint();setStretch(1);
+ if(!reduced.matches){
+  const easing='cubic-bezier(.2,.75,.25,1)';
+  if(Math.abs(from-to)>.001){
+   releaseAnimations.push(thumb.animate([{left:from+'%'},{left:to+'%'}],{duration:180,easing}));
+   releaseAnimations.push(fill.animate([{width:from+'%'},{width:to+'%'}],{duration:180,easing}));
+  }
+  if(Math.abs(visualStretch-1)>.001)releaseAnimations.push(thumb.animate([{transform:'translate(-50%,-50%) scale('+visualStretch+','+(1/Math.sqrt(visualStretch))+')'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:300,easing:'cubic-bezier(.22,1.2,.36,1)'}));
+ }
+ kickBubble();readoutUpdate(from!==to);
+}
+function pointerValue(x,offset=0){
+ const r=hit.getBoundingClientRect();return r.width?clamp((x-r.left-offset)/r.width*100,0,100):value;
 }
 hit.addEventListener('pointerdown',e=>{
-  dragging=true;thumb.classList.remove('releasing');hit.setPointerCapture(e.pointerId);
-  lastX=e.clientX;lastT=performance.now();
-  value=valueFromEvent(e);paint();kickBubble();readoutUpdate(false);
-  thumb.focus();
+ if(drag||!e.isPrimary||e.button!==0)return;
+ const onThumb=e.target===thumb;
+ const r=hit.getBoundingClientRect(),tr=thumb.getBoundingClientRect();
+ const visual=r.width?clamp((tr.left+tr.width/2-r.left)/r.width*100,0,100):value;
+ const old=value;
+ const matrix=new DOMMatrixReadOnly(getComputedStyle(thumb).transform);const visualStretch=Math.hypot(matrix.a,matrix.b);
+ stopRelease();setStretch(onThumb?visualStretch:1);
+ drag={id:e.pointerId,initial:old,offset:onThumb?e.clientX-(tr.left+tr.width/2):0,lastX:e.clientX,lastT:e.timeStamp};
+ try{hit.setPointerCapture(e.pointerId);}catch(_){drag=null;paint();return;}
+ value=onThumb?visual:pointerValue(e.clientX);paint();kickBubble();readoutUpdate(false);
+ e.preventDefault();thumb.focus({preventScroll:true});
 });
-hit.addEventListener('pointermove',e=>{
-  if(!dragging)return;
-  const now=performance.now(),dt=Math.max(1,now-lastT);
-  const vel=Math.abs(e.clientX-lastX)/dt; // px per ms
-  value=valueFromEvent(e);
-  if(!reduced)setStretch(1+Math.min(0.55,vel*0.55));
-  lastX=e.clientX;lastT=now;paint();kickBubble();
-});
-function endDrag(){
-  if(!dragging)return;dragging=false;
-  thumb.classList.add('releasing');
-  setStretch(1);
-  setTimeout(()=>thumb.classList.remove('releasing'),380);
-  const near=Math.round(value/10)*10;
-  if(Math.abs(near-value)<=4&&near!==value){
-    thumb.classList.add('snapping');fill.classList.add('snapping');
-    value=near;paint();kickBubble();readoutUpdate(true);
-    setTimeout(()=>{thumb.classList.remove('snapping');fill.classList.remove('snapping');},220);
-  }else readoutUpdate(false);
+function move(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ const dt=Math.max(1,e.timeStamp-drag.lastT),vel=Math.abs(e.clientX-drag.lastX)/dt;
+ value=pointerValue(e.clientX,drag.offset);
+ if(!reduced.matches)setStretch(1+Math.min(.55,vel*.55));
+ drag.lastX=e.clientX;drag.lastT=Math.max(drag.lastT,e.timeStamp);paint();kickBubble();
 }
-hit.addEventListener('pointerup',endDrag);
-hit.addEventListener('pointercancel',endDrag);
+hit.addEventListener('pointermove',move);
+function endDrag(commit,e){
+ if(!drag||(e&&e.pointerId!==drag.id))return;
+ if(commit&&e&&e.clientX!==drag.lastX)move(e);
+ const d=drag;drag=null;
+ if(hit.hasPointerCapture(d.id))hit.releasePointerCapture(d.id);
+ const before=value,near=Math.round(value/10)*10;
+ const target=commit?(Math.abs(near-value)<=4?near:value):d.initial;
+ animateRelease(before,target,stretch);
+ if(!commit)readoutUpdate(false);
+}
+hit.addEventListener('pointerup',e=>endDrag(true,e));
+hit.addEventListener('pointercancel',e=>endDrag(false,e));
+hit.addEventListener('lostpointercapture',e=>endDrag(false,e));
+window.addEventListener('blur',()=>endDrag(false));
 thumb.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'&&drag){e.preventDefault();endDrag(false);return;}
   let n=null;
   if(e.key==='ArrowRight'||e.key==='ArrowUp')n=value+1;
   else if(e.key==='ArrowLeft'||e.key==='ArrowDown')n=value-1;
@@ -120,9 +143,11 @@ thumb.addEventListener('keydown',e=>{
   else if(e.key==='End')n=100;
   else return;
   e.preventDefault();
+  if(drag)endDrag(false);stopRelease();setStretch(1);
   value=Math.min(100,Math.max(0,n));paint();kickBubble();readoutUpdate(false);
 });
-window.addEventListener('resize',()=>{bubbleX=null;kickBubble();});
+window.addEventListener('resize',()=>{if(drag)endDrag(false);stopRelease();bubbleX=null;kickBubble();});
+reduced.addEventListener('change',()=>{if(reduced.matches){stopRelease();setStretch(1);bubbleX=null;kickBubble();}});
 paint();kickBubble();readoutUpdate(false);
 </script>
 </body></html>

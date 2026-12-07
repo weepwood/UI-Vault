@@ -13,13 +13,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:6px 12px;width:100%}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .stage{display:grid;place-items:start center;min-height:290px;padding-top:8px}
-.morph{width:168px;height:52px;border-radius:999px;background:var(--accent);color:var(--on);overflow:hidden;transition:width .48s cubic-bezier(.32,.9,.3,1),height .48s cubic-bezier(.32,.9,.3,1),border-radius .48s,background .3s,color .3s;box-shadow:0 14px 30px rgb(0 0 0/.16)}
-.morph.open{width:min(400px,92vw);height:252px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid var(--rule)}
-.trigger{width:168px;height:52px;border:0;background:transparent;color:inherit;font-weight:650;font-size:15px}
-.morph.open .trigger{display:none}
-.form{display:none;padding:20px}
-.morph.open .form{display:block;animation:fade .3s .18s both}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+ .morph{--open-width:min(400px,calc(100vw - 100px));position:relative;width:168px;height:52px;border:1px solid transparent;border-radius:999px;background:var(--accent);color:var(--on);overflow:hidden;transition:width .42s cubic-bezier(.32,.9,.3,1),height .42s cubic-bezier(.32,.9,.3,1),border-radius .42s,background .25s,color .25s,border-color .25s;box-shadow:0 14px 30px rgb(0 0 0/.16)}
+.morph.open{width:var(--open-width);height:var(--open-height,252px);border-radius:16px;background:var(--surface);color:var(--ink);border-color:var(--rule)}
+.trigger{position:absolute;top:0;left:0;width:166px;height:50px;border:0;background:transparent;color:inherit;font-weight:650;font-size:15px;opacity:1;visibility:visible;transition:opacity 120ms ease}
+.morph.open .trigger{opacity:0;visibility:hidden;pointer-events:none}
+.form{position:absolute;top:0;left:0;width:calc(var(--open-width) - 2px);padding:20px;margin:0;opacity:0;visibility:hidden;transform:translateY(6px);pointer-events:none;transition:opacity 150ms ease,transform 180ms ease,visibility 0s linear 180ms}
+.morph.open .form{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity 180ms ease 80ms,transform 180ms ease 80ms,visibility 0s}
 .form h2{margin:0 0 4px;font-size:18px}
 .form label{display:grid;gap:5px;font-size:13px;font-weight:650;margin-top:12px}
 .actions{display:flex;gap:8px;margin-top:18px}
@@ -33,8 +32,8 @@ input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(
 <section class="panel">
   <div class="stage">
     <div class="morph" id="morph">
-      <button type="button" class="trigger" id="trigger" aria-haspopup="dialog" aria-expanded="false">＋ 新建项目</button>
-      <form class="form" id="form" role="dialog" aria-modal="false" aria-labelledby="form-title" hidden>
+      <button type="button" class="trigger" id="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="form">＋ 新建项目</button>
+      <form class="form" id="form" role="dialog" aria-modal="false" aria-labelledby="form-title" inert aria-hidden="true">
         <h2 id="form-title">新建项目</h2>
         <p class="muted">弹窗由按钮本身展开，关闭后焦点回到按钮。</p>
         <label>项目名称<input id="name" type="text" placeholder="例如：组件库第二批" autocomplete="off"></label>
@@ -52,12 +51,21 @@ input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(
 const morph=document.getElementById('morph'),trigger=document.getElementById('trigger'),form=document.getElementById('form'),
 nameInput=document.getElementById('name'),status=document.getElementById('status');
 let openState=false;
+function measure(){morph.style.setProperty('--open-height',(form.scrollHeight+2)+'px');}
+new ResizeObserver(measure).observe(form);
+measure();
 function setOpen(next){
+  if(next===openState)return;
   openState=next;
   morph.classList.toggle('open',next);
   trigger.setAttribute('aria-expanded',String(next));
-  if(next){form.hidden=false;setTimeout(()=>nameInput.focus(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:260);}
-  else{form.hidden=true;trigger.focus();}
+  if(next){
+    trigger.inert=true;form.inert=false;form.removeAttribute('aria-hidden');
+    measure();nameInput.focus({preventScroll:true});
+  }else{
+    form.inert=true;form.setAttribute('aria-hidden','true');trigger.inert=false;
+    trigger.focus({preventScroll:true});
+  }
 }
 trigger.addEventListener('click',()=>setOpen(true));
 document.getElementById('cancel').addEventListener('click',()=>{setOpen(false);status.textContent='已取消，弹窗收回为按钮。';});
@@ -66,5 +74,5 @@ form.addEventListener('submit',e=>{
   const name=nameInput.value.trim()||'未命名项目';
   setOpen(false);status.textContent=`项目「${name}」已创建（演示）。`;
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openState){setOpen(false);status.textContent='已用 Esc 关闭弹窗。';}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openState&&!e.isComposing&&form.contains(document.activeElement)){e.preventDefault();setOpen(false);status.textContent='已用 Esc 关闭弹窗。';}});
 </script></body></html>

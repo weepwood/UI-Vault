@@ -13,25 +13,26 @@
    控制栏只改运行时副本；逐步校验集中在 validateStep，跳步复检在 jumpToStep，
    草稿读写集中在 saveDraft / restoreDraft / discardDraft（localStorage 全程 try/catch）。 */
 :root{
-  color-scheme:light;
+  color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
   --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
   --step-ms:260ms;
 }
+@media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27}.btn.primary,li.is-current .step-dot{color:#19212b}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+.wrap{max-width:800px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}
 .sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
 .source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
 .source a{color:var(--accent)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2{font-size:13px;margin:0 0 4px}
 .stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
@@ -71,10 +72,10 @@ fieldset.field{border:0;margin-left:0;margin-right:0;padding:0}
 .field input[type=text],.field input[type=email],.field input[type=tel],.field select,.field textarea{
   width:100%;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:9px 11px}
 .field textarea{min-height:72px;resize:vertical}
-.field [aria-invalid=true]{border-color:var(--danger);background:#fffafa}
+.field [aria-invalid=true]{border-color:var(--danger);background:var(--danger-soft)}
 .help{color:var(--muted);font-size:12px;line-height:1.6;margin:5px 0 0}
-.error{display:none;color:var(--danger);font-size:12px;line-height:1.6;margin:5px 0 0}
-.error.is-show{display:block}
+.error{min-height:1.6em;visibility:hidden;color:var(--danger);font-size:12px;line-height:1.6;margin:5px 0 0}
+.error.is-show{visibility:visible}
 .choices{display:flex;flex-wrap:wrap;gap:8px}
 .choice{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;background:var(--panel)}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
@@ -129,7 +130,7 @@ footer a{color:var(--accent)}
 <header>
   <div>
     <h1>分步表单 · 逐步校验、回退保留与草稿恢复</h1>
-    <p class="sub">三步填完一份虚构的订阅资料：每步前进先校验本步、出错聚焦首错；已完成步可跳回修改、未达步禁用；填写中自动存草稿，刷新或重开可恢复。数据为虚构演示，不真提交。</p>
+    <p class="sub">请勿填写真实个人信息；草稿保存在当前浏览器中。三步填完一份虚构的订阅资料：每步前进先校验本步、出错聚焦首错；已完成步可跳回修改、未达步禁用；填写中自动存草稿，刷新或重开可恢复。数据为虚构演示，不真提交。</p>
   </div>
   <span class="source">手工精选 · draft</span>
 </header>
@@ -239,8 +240,8 @@ footer a{color:var(--accent)}
   <p class="sr-only" aria-live="polite" id="live"></p>
 </section>
 
-<aside class="controls" aria-label="调参">
-  <h2>调参</h2>
+<details class="controls" aria-label="调参">
+  <summary>实验参数与状态读数</summary>
   <div class="ctl">
     <label for="ctlStrict">校验严格度</label>
     <select id="ctlStrict">
@@ -261,7 +262,7 @@ footer a{color:var(--accent)}
     </select>
   </div>
   <div class="readout" id="readout"></div>
-</aside>
+</details>
 </div>
 <footer>
   设计参考：<a href="https://v10.carbondesignsystem.com/components/progress-indicator/usage/">Carbon Design System · Progress indicator</a>
@@ -294,6 +295,8 @@ let invalidSteps = new Set();
 let pendingDraft = null;
 let saveTimer = null;
 let submitting = false;
+let completed = false;
+let submitTimer = null;
 
 function announce(msg) { live.textContent = ""; requestAnimationFrame(() => { live.textContent = msg; }); }
 function field(name) { return form.elements[name]; }
@@ -324,6 +327,7 @@ function setError(key, msg) {
   if (err) { err.textContent = msg || ""; err.classList.toggle("is-show", !!msg); }
   const input = document.getElementById("f-" + key);
   if (input) input.setAttribute("aria-invalid", msg ? "true" : "false");
+  else form.querySelectorAll('input[name="' + key + '"]').forEach(el=>{el.setAttribute("aria-invalid",String(!!msg));el.setAttribute("aria-describedby","e-"+key);});
 }
 function validateField(key, v) {
   const strict = PARAMS.strictness === "strict";
@@ -377,7 +381,7 @@ function renderProgress() {
     btn.type = "button";
     btn.className = "step-btn";
     const reachable = i <= maxReached;
-    btn.disabled = !reachable || i === currentStep || submitting;
+    btn.disabled = !reachable || i === currentStep || submitting || completed || !!pendingDraft;
     if (i === currentStep) btn.setAttribute("aria-current", "step");
     btn.setAttribute("aria-label", "第 " + (i + 1) + " 步：" + label +
       (i === currentStep ? "（当前步）" : reachable ? "（可跳回）" : "（未到达，不可跳）"));
@@ -392,9 +396,10 @@ function renderProgress() {
     li.appendChild(btn);
     progressEl.appendChild(li);
   });
-  prevBtn.disabled = currentStep === 0 || submitting;
+  prevBtn.disabled = currentStep === 0 || submitting || completed;
   nextBtn.textContent = submitting ? "提交中…" : (currentStep === STEPS.length - 1 ? "模拟提交" : "下一步");
-  nextBtn.disabled = submitting;
+  nextBtn.disabled = submitting || completed;
+  document.getElementById("clearBtn").disabled = submitting;
   document.getElementById("readout").innerHTML =
     "当前步 <strong>" + (currentStep + 1) + " / " + STEPS.length + " · " + STEPS[currentStep] + "</strong><br>" +
     "已到达最远 <strong>第 " + (maxReached + 1) + " 步</strong><br>" +
@@ -445,7 +450,7 @@ function goToStep(step) {
   scheduleSaveDraft();
 }
 function jumpToStep(target) {
-  if (target === currentStep || target > maxReached || submitting) return;
+  if (target === currentStep || target > maxReached || submitting || completed || pendingDraft) return;
   if (target < currentStep) { goToStep(target); return; }
   /* 向前跳：逐歩复检中间步，任一步失败就停在那一步并聚焦首错 */
   for (let s = currentStep; s < target; s++) {
@@ -459,13 +464,17 @@ function jumpToStep(target) {
   goToStep(target);
 }
 function nextStep() {
+  if(submitting||completed||pendingDraft)return;
   if (!validateStep(currentStep, true)) return;
   if (currentStep < STEPS.length - 1) goToStep(currentStep + 1);
   else submitForm();
 }
 function prevStep() { if (currentStep > 0) goToStep(currentStep - 1); }
 
+function cancelSave(){clearTimeout(saveTimer);saveTimer=null;}
 function saveDraft() {
+  cancelSave();
+  if(pendingDraft||submitting||completed)return;
   const payload = { step: currentStep, maxReached, values: collectValues(), savedAt: Date.now() };
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
@@ -475,35 +484,48 @@ function saveDraft() {
   }
 }
 function scheduleSaveDraft() {
-  clearTimeout(saveTimer);
+  cancelSave();
+  if(pendingDraft||submitting||completed)return;
   saveTimer = setTimeout(saveDraft, PARAMS.saveDelayMs);
 }
 function readDraft() {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if(!raw)return null;
+    const d=JSON.parse(raw),v=d?.values;
+    if(!v||typeof v!=="object"||Array.isArray(v)||!Number.isInteger(d.step)||d.step<0||d.step>=STEPS.length||!Number.isInteger(d.maxReached)||d.maxReached<d.step||d.maxReached>=STEPS.length)return null;
+    const safe={};
+    for(const k of ["name","email","phone","notes","plan","frequency"])safe[k]=typeof v[k]==="string"?v[k]:"";
+    safe.interests=Array.isArray(v.interests)?v.interests.filter(x=>typeof x==="string"):[];
+    safe.agree=v.agree===true;
+    return {...d,values:safe};
   } catch (e) { return null; }
 }
 function restoreDraft() {
   if (!pendingDraft) return;
-  applyValues(pendingDraft.values || {});
-  maxReached = Math.min(Math.max(pendingDraft.maxReached || 0, 0), STEPS.length - 1);
+  cancelSave();
+  const draft=pendingDraft;pendingDraft=null;form.inert=false;
+  applyValues(draft.values);
+  maxReached = Math.min(Math.max(draft.maxReached || 0, 0), STEPS.length - 1);
   invalidSteps.clear();
   STEP_FIELDS.flat().forEach((k) => setError(k, ""));
   draftBanner.classList.remove("is-show");
-  showStep(Math.min(pendingDraft.step || 0, STEPS.length - 1), true);
+  showStep(draft.step, true);
+  for(let i=0;i<maxReached;i++)validateStep(i,false);
   pendingDraft = null;
   draftStatus.textContent = "草稿：已恢复，继续填写会自动更新保存。";
   announce("草稿已恢复");
 }
 function discardDraft() {
-  pendingDraft = null;
+  cancelSave();
+  pendingDraft = null;form.inert=false;renderProgress();
   try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 存储不可用时忽略 */ }
   draftBanner.classList.remove("is-show");
   draftStatus.textContent = "草稿：已丢弃。填写后会重新自动保存。";
   announce("草稿已丢弃");
 }
 function submitForm() {
+  if(submitting||completed||pendingDraft)return;
   /* 提交前全步复检：任一步失败跳回该步 */
   for (let s = 0; s < STEPS.length; s++) {
     if (!validateStep(s, false)) {
@@ -513,11 +535,13 @@ function submitForm() {
       return;
     }
   }
+  cancelSave();
   submitting = true;
+  document.querySelectorAll(".panel").forEach(p=>p.inert=true);
   renderProgress();
   announce("正在模拟提交");
-  setTimeout(() => {
-    submitting = false;
+  submitTimer=setTimeout(() => {
+    submitTimer=null;submitting = false;completed=true;
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 忽略 */ }
     document.querySelectorAll(".panel").forEach((p) => p.classList.remove("is-active"));
     navBar.style.display = "none";
@@ -529,6 +553,8 @@ function submitForm() {
   }, reduceMotion.matches ? 150 : 700);
 }
 function resetForm() {
+  cancelSave();clearTimeout(submitTimer);submitTimer=null;submitting=false;completed=false;
+  document.querySelectorAll(".panel").forEach(p=>p.inert=false);
   form.reset();
   field("frequency").value = "每周";
   invalidSteps.clear();
@@ -575,12 +601,13 @@ if (pendingDraft && pendingDraft.values && Object.values(pendingDraft.values).so
   const when = pendingDraft.savedAt ? new Date(pendingDraft.savedAt).toLocaleString("zh-CN") : "此前";
   document.getElementById("draftBannerText").textContent =
     "发现 " + when + " 保存的未完成草稿（停在第 " + ((pendingDraft.step || 0) + 1) + " 步）。恢复后继续填写，或丢弃重填。";
-  draftBanner.classList.add("is-show");
+  draftBanner.classList.add("is-show");form.inert=true;
   draftStatus.textContent = "草稿：检测到已保存草稿，等待你选择恢复或丢弃。";
 } else {
   pendingDraft = null;
 }
 showStep(0, false);
+window.addEventListener("pagehide",()=>{if(saveTimer!==null)saveDraft();});
 </script>
 </body>
 </html>
