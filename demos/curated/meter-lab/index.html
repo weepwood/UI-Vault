@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线计量表 · 区间分段、阈值着色与数值派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 最优（绿）、--mid 可接受（琥珀）、--warn 警戒（红）、--line 分隔线、--hl 高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；计量条高 18px，段背景按 (low-min)/(high-low)/(max-high) 占全程比例派生宽度，填充宽度与段界/最优值标记位置一律由 percentOf 按 (值-min)/(max-min) 派生百分比定位，不靠实测回填。
+   状态口径：每个计量表只存当前值（state.values[id]）与分段配置（min/max/low/high/optimum，储水量另有两套口径预设）；一切读数只经单入口 applyReading 汇入——步进按钮、模拟读数全部走同一条校验与钳制路径；bad-id / bad-value / bad-config 三类拦截分别计数，超界钳制计 clamps 并在反馈中注明。
+   分段口径：zoneOf 纯函数派生——值按 low/high 落入低/中/高段，优劣等级由 optimum 所在段决定（同段为最优；optimum 在中段时两外段均为可接受；optimum 在外段时相邻中段可接受、最远外段警戒），与 HTML meter 元素的三段着色语义一致。同一数值在不同分段配置下结论可相反：储水量 78% 在丰水口径（optimum 85、高段）为最优，切到节水口径（optimum 15、低段）即为警戒。
+   播报口径：role=meter 落 aria-valuemin/max/now，aria-valuetext 呈现「数值 + 所在段 + 等级结论」的可读文本（APG：仅报百分比对使用者不友好时应给 valuetext）；aria-live 只在区间跨越（段或等级变化）时播报一次，同段内变化不播报；口径切换导致结论变化时同样播报。
+   键盘口径：APG Meter 的键盘交互为「不适用」——计量表是只读呈现、本身不聚焦；本实验的键盘路径是各表的步进/模拟/口径按钮（原生 button，Tab 可达），全部汇入同一入口。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关填充条的宽度过渡，状态机不变。
+   与 progress-bar-lab 的区别：对方是任务进度随时间推进（进度未知用 progressbar 的不确定式），APG 明确 meter 不得用于表示进度；本实验是静态资源量的区间语义。与 activity-rings-lab 的区别：对方是目标完成比例环，本实验是 low/high/optimum 三分段的优劣判定。与 slider-lab 的区别：对方是可拖动输入的连续量（role=slider），本实验是只读呈现（role=meter），值只能经按钮汇入。
+   数据边界：计量场景与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--mid:#b54708;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.ok{background:#e6f4ea;color:var(--ok)}
+.tag.mid{background:#fef0c7;color:var(--mid)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.meter-block{padding:14px 4px 10px;border-bottom:1px dashed var(--line)}
+.meter-block:last-child{border-bottom:none}
+.m-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.m-label{font-size:15px;font-weight:600}
+.m-value{font-size:18px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+.meter{position:relative;height:18px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.meter .seg{position:absolute;top:0;bottom:0}
+.meter .seg.low{background:#f3d9d7}
+.meter .seg.mid{background:#f7e8c3}
+.meter .seg.high{background:#d3e8d2}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;transition:width .25s ease}
+.meter .fill.ok{background:var(--ok)}
+.meter .fill.mid{background:#e8a33d}
+.meter .fill.warn{background:var(--warn)}
+.m-scale{position:relative;height:20px;margin-top:2px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.m-scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.m-scale span.edge-l{transform:none}
+.m-scale span.edge-r{transform:translateX(-100%)}
+.m-scale .opt{color:var(--ok);font-weight:600}
+.m-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center}
+.m-btns .sep{flex:0 0 100%;height:0}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线计量表 · 区间分段、阈值着色与数值派生</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的四个资源计量表（储水量、电池电量、机柜温度、舱内气压）。每个表只存当前值，所在区间与优劣等级由 low / high / optimum 三个分段点纯函数派生——判定方向由 optimum 所在段决定，所以同一数值换一套分段口径，结论可以反过来。试着把储水量从「丰水口径」切到「节水口径」：数值没动，结论从最优变成警戒。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>全局</h2>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐表读数"></table>
+<div class="feedback" id="feedback">正在初始化计量表…</div>
+</section>
+<section class="card" aria-label="计量表舞台">
+<h2>舞台 · 云岭观测站资源计量</h2>
+<div id="stage"></div>
+<p class="muted">试法：用每块表下方的步进按钮或「模拟读数」改变读数，观察填充颜色与读数表中的段/等级如何随分段点派生；同段内变化不会触发播报，只有跨段或等级变化时才播报一次。储水量的两套口径 low / high 相同、只有 optimum 不同，正好对照「判定方向由 optimum 所在段决定」。</p>
+</section>
+</div>
+<footer>无障碍口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/meter/">W3C APG · Meter Pattern</a>（计量表是在确定范围内变化的数值的图形呈现，如电池电量、油量；不得用来表示任务进度，进度应用 progressbar；键盘交互不适用；呈现元素 role=meter，带 aria-valuenow（介于 aria-valuemin 与 aria-valuemax 之间的小数）、aria-valuemin、aria-valuemax；辅助技术常把 valuenow 呈现为百分比，若仅报百分比对使用者不友好，应以 aria-valuetext 给出可理解的文本，如电池示例「50% (6 hours) remaining」；有可见标签时以 aria-labelledby 引用），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。low / high / optimum 三分段与按 optimum 所在段定优劣的着色语义对照 HTML meter 元素（MDN 文档，CC-BY-SA 2.5）。自觉差异如实标注：读数单入口与三类拦截计数、储水量双口径预设、模拟读数的确定性漂移序列、区间跨越单次播报均为 APG 未规定的自定口径。独立重实现，未复制 APG 示例源码，未引入依赖。数值均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const METERS=[
+{id:'water',label:'储水量',unit:'%',min:0,max:100,step:5,initial:78,drift:[-6,4,-15,8,-25,12],
+configs:{storage:{label:'丰水口径',low:30,high:70,optimum:85},conserve:{label:'节水口径',low:30,high:70,optimum:15}},config:'storage'},
+{id:'battery',label:'电池电量',unit:'%',min:0,max:100,step:5,initial:45,drift:[-10,-5,20,-15,30,-8],low:20,high:60,optimum:95},
+{id:'cabinet',label:'机柜温度',unit:'°C',min:0,max:60,step:1,initial:22,drift:[6,9,-4,14,-10,3],low:15,high:35,optimum:8},
+{id:'pressure',label:'舱内气压',unit:'kPa',min:70,max:110,step:1,initial:99,drift:[-3,-8,2,-12,5,9],low:95,high:105,optimum:101}];
+const SEG_LABEL={low:'低段',mid:'中段',high:'高段'};
+const GRADE_LABEL={optimal:'最优',acceptable:'可接受',warning:'警戒'};
+const hooks={render:function(){},announce:function(){}};
+function meterById(id){for(let i=0;i<METERS.length;i+=1){if(METERS[i].id===id)return METERS[i];}return null;}
+const state={values:{},configs:{},driftIndex:{},changes:0,clamps:0,crossings:0,configSwitches:0,
+rejects:{badId:0,badValue:0,badConfig:0},feedback:'',feedbackKind:''};
+METERS.forEach(function(m){state.values[m.id]=m.initial;state.driftIndex[m.id]=0;if(m.configs)state.configs[m.id]=m.config;});
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function configOf(m){if(m.configs)return m.configs[state.configs[m.id]];return{low:m.low,high:m.high,optimum:m.optimum};}
+function segmentOf(cfg,v){if(v<cfg.low)return'low';if(v>cfg.high)return'high';return'mid';}
+function zoneOf(m,v){const cfg=configOf(m);const seg=segmentOf(cfg,v);const optSeg=segmentOf(cfg,cfg.optimum);
+let grade;if(seg===optSeg)grade='optimal';else if(optSeg==='mid')grade='acceptable';
+else if(seg==='mid')grade='acceptable';else grade='warning';
+return{segment:seg,optSegment:optSeg,grade:grade,segmentLabel:SEG_LABEL[seg],gradeLabel:GRADE_LABEL[grade]};}
+function clampValue(m,v){if(v<m.min)return m.min;if(v>m.max)return m.max;return v;}
+function percentOf(m,v){return Math.round(((v-m.min)/(m.max-m.min))*1000)/10;}
+function distToBoundary(m,v){const cfg=configOf(m);const seg=segmentOf(cfg,v);
+if(seg==='low')return cfg.low-v;if(seg==='high')return v-cfg.high;return Math.min(v-cfg.low,cfg.high-v);}
+function trimNum(v){return String(Math.round(v*100)/100);}
+function formatValue(m,v){if(m.unit==='%')return trimNum(v)+'%';if(m.unit==='°C')return trimNum(v)+'°C';return trimNum(v)+' '+m.unit;}
+function valueTextOf(m,v){const z=zoneOf(m,v);let base;
+if(m.unit==='%')base='百分之 '+trimNum(v);else if(m.unit==='°C')base=trimNum(v)+' 摄氏度';else base=trimNum(v)+' 千帕';
+return base+'，处于'+z.segmentLabel+'，'+z.gradeLabel+'区间';}
+function applyReading(id,raw){const m=meterById(id);
+if(!m){state.rejects.badId+=1;setFeedback('读数被拦截：未知计量表（bad-id）。','warn',true);hooks.render();return false;}
+if(typeof raw!=='number'||!isFinite(raw)){state.rejects.badValue+=1;setFeedback('读数被拦截：'+m.label+' 的读数不是有效数字（bad-value）。','warn',true);hooks.render();return false;}
+const current=state.values[id];const before=zoneOf(m,current);
+const target=clampValue(m,raw);const clamped=target!==raw;if(clamped)state.clamps+=1;
+if(target===current){setFeedback(m.label+' 读数未变化，仍为 '+formatValue(m,current)+'（'+valueTextOf(m,current)+'）'+(clamped?'；原始读数超出范围、已钳制到边界':'')+'。',clamped?'warn':'',false);hooks.render();return true;}
+state.values[id]=target;state.changes+=1;const after=zoneOf(m,target);
+const crossed=before.segment!==after.segment||before.grade!==after.grade;if(crossed)state.crossings+=1;
+setFeedback(m.label+' 读数已更新为 '+formatValue(m,target)+'（'+valueTextOf(m,target)+'）'+(clamped?'，原始读数超出范围、已钳制到边界':'')+(crossed?'；区间结论由「'+before.segmentLabel+'·'+before.gradeLabel+'」变为「'+after.segmentLabel+'·'+after.gradeLabel+'」':'')+'。',crossed?'ok':'',crossed);
+hooks.render();return true;}
+function stepReading(id,dir){const m=meterById(id);if(!m)return applyReading(id,NaN);
+return applyReading(id,state.values[id]+dir*m.step);}
+function simulateReading(id){const m=meterById(id);if(!m)return applyReading(id,NaN);
+const delta=m.drift[state.driftIndex[id]%m.drift.length];state.driftIndex[id]+=1;
+return applyReading(id,state.values[id]+delta);}
+function setConfig(id,mode){const m=meterById(id);
+if(!m){state.rejects.badId+=1;setFeedback('口径切换被拦截：未知计量表（bad-id）。','warn',true);hooks.render();return false;}
+if(!m.configs||!m.configs[mode]){state.rejects.badConfig+=1;setFeedback('口径切换被拦截：'+m.label+' 没有该分段口径（bad-config）。','warn',true);hooks.render();return false;}
+if(state.configs[id]===mode){setFeedback(m.label+' 已是「'+m.configs[mode].label+'」，未变更。','',false);hooks.render();return true;}
+const before=zoneOf(m,state.values[id]);state.configs[id]=mode;state.configSwitches+=1;
+const after=zoneOf(m,state.values[id]);const changed=before.grade!==after.grade||before.segment!==after.segment;
+setFeedback(m.label+' 分段口径已切换为「'+m.configs[mode].label+'」（optimum '+trimNum(m.configs[mode].optimum)+'，'+SEG_LABEL[after.optSegment]+'）：当前值 '+formatValue(m,state.values[id])+' 未变，结论由「'+before.gradeLabel+'」变为「'+after.gradeLabel+'」'+(changed?'——同一数值、口径不同、结论相反。':'。'),'ok',changed);
+hooks.render();return true;}
+function meterReadout(id){const m=meterById(id);if(!m)return null;const v=state.values[id];const z=zoneOf(m,v);
+return{id:id,value:v,formatted:formatValue(m,v),valueText:valueTextOf(m,v),segment:z.segment,grade:z.grade,
+segmentLabel:z.segmentLabel,gradeLabel:z.gradeLabel,percent:percentOf(m,v),distBoundary:distToBoundary(m,v)};}
+function summary(){const r=state.rejects;
+return{changes:state.changes,clamps:state.clamps,crossings:state.crossings,configSwitches:state.configSwitches,
+rejects:r.badId+r.badValue+r.badConfig,badId:r.badId,badValue:r.badValue,badConfig:r.badConfig};}
+function resetAll(){METERS.forEach(function(m){state.values[m.id]=m.initial;state.driftIndex[m.id]=0;if(m.configs)state.configs[m.id]=m.config;});
+state.changes=0;state.clamps=0;state.crossings=0;state.configSwitches=0;state.rejects={badId:0,badValue:0,badConfig:0};
+setFeedback('已全部复位：四个计量表回到初始值，储水量回到丰水口径，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const stage=document.getElementById('stage');
+const els={};
+METERS.forEach(function(m){
+const block=document.createElement('div');block.className='meter-block';
+let btns='<button class="act" type="button" data-step="'+m.id+'" data-dir="-1" aria-label="'+escapeHtml(m.label)+'减小一步">−'+trimNum(m.step)+'</button>'
++'<button class="act" type="button" data-step="'+m.id+'" data-dir="1" aria-label="'+escapeHtml(m.label)+'增大一步">+'+trimNum(m.step)+'</button>'
++'<button class="act" type="button" data-sim="'+m.id+'">模拟读数</button>';
+if(m.configs){btns+='<span class="sep"></span>'+Object.keys(m.configs).map(function(k){
+return '<button class="act" type="button" data-config="'+m.id+'" data-mode="'+k+'" aria-pressed="false">'+escapeHtml(m.configs[k].label)+'</button>';}).join('');}
+block.innerHTML='<div class="m-head"><span class="m-label" id="label-'+m.id+'">'+escapeHtml(m.label)+'</span><span class="m-value" id="value-'+m.id+'"></span></div>'
++'<div class="meter" id="meter-'+m.id+'" role="meter" aria-labelledby="label-'+m.id+'" aria-valuemin="'+m.min+'" aria-valuemax="'+m.max+'" aria-valuenow="'+m.initial+'">'
++'<span class="seg low"></span><span class="seg mid"></span><span class="seg high"></span><div class="fill" id="fill-'+m.id+'"></div></div>'
++'<div class="m-scale" id="scale-'+m.id+'"></div>'
++'<div class="m-btns">'+btns+'</div>';
+stage.appendChild(block);
+els[m.id]={meter:block.querySelector('#meter-'+m.id),fill:block.querySelector('#fill-'+m.id),value:block.querySelector('#value-'+m.id),scale:block.querySelector('#scale-'+m.id),segs:block.querySelectorAll('.seg')};});
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const sm=summary();
+METERS.forEach(function(m){const r=meterReadout(m.id);const e=els[m.id];const cfg=configOf(m);
+e.meter.setAttribute('aria-valuenow',String(r.value));e.meter.setAttribute('aria-valuetext',r.valueText);
+e.fill.style.width=r.percent+'%';e.fill.className='fill '+(r.grade==='optimal'?'ok':(r.grade==='acceptable'?'mid':'warn'));
+e.value.textContent=r.formatted+' · '+r.segmentLabel+'·'+r.gradeLabel;
+const wLow=percentOf(m,cfg.low),wHigh=percentOf(m,cfg.high);
+e.segs[0].style.left='0%';e.segs[0].style.width=wLow+'%';
+e.segs[1].style.left=wLow+'%';e.segs[1].style.width=(wHigh-wLow)+'%';
+e.segs[2].style.left=wHigh+'%';e.segs[2].style.width=(100-wHigh)+'%';
+e.scale.innerHTML='<span class="edge-l" style="left:0">'+trimNum(m.min)+'</span>'
++'<span style="left:'+wLow+'%">low '+trimNum(cfg.low)+'</span>'
++'<span style="left:'+wHigh+'%">high '+trimNum(cfg.high)+'</span>'
++'<span class="opt" style="left:'+percentOf(m,cfg.optimum)+'%">optimum '+trimNum(cfg.optimum)+'</span>'
++'<span class="edge-r" style="left:100%">'+trimNum(m.max)+'</span>';});
+document.querySelectorAll('[data-config]').forEach(function(b){b.setAttribute('aria-pressed',state.configs[b.getAttribute('data-config')]===b.getAttribute('data-mode')?'true':'false');});
+document.getElementById('stats').innerHTML='<div><b>'+sm.changes+' 次</b><span>有效读数（钳制 '+sm.clamps+' 次）</span></div><div><b>'+sm.crossings+' 次</b><span>区间跨越播报</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏值 '+sm.badValue+' · 坏口径 '+sm.badConfig+'）</span></div><div><b>'+sm.configSwitches+' 次</b><span>分段口径切换</span></div>';
+let rows='<tr><th>计量表</th><th style="text-align:right">当前值</th><th>区间</th><th>等级</th><th style="text-align:right">距段界</th></tr>';
+METERS.forEach(function(m){const r=meterReadout(m.id);
+rows+='<tr><td>'+escapeHtml(m.label)+'</td><td style="text-align:right">'+escapeHtml(r.formatted)+'</td><td>'+r.segmentLabel+'</td><td><span class="tag '+(r.grade==='optimal'?'ok':(r.grade==='acceptable'?'mid':'warn'))+'">'+r.gradeLabel+'</span></td><td style="text-align:right">'+trimNum(r.distBoundary)+'</td></tr>';});
+rows+='<tr><td colspan="5" class="muted">等级由 optimum 所在段派生：同段最优；optimum 在中段时两外段均可接受；optimum 在外段时中段可接受、最远外段警戒。</td></tr>';
+document.getElementById('item-table').innerHTML=rows;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.querySelectorAll('[data-step]').forEach(function(b){b.addEventListener('click',function(){stepReading(b.getAttribute('data-step'),parseInt(b.getAttribute('data-dir'),10));});});
+document.querySelectorAll('[data-sim]').forEach(function(b){b.addEventListener('click',function(){simulateReading(b.getAttribute('data-sim'));});});
+document.querySelectorAll('[data-config]').forEach(function(b){b.addEventListener('click',function(){setConfig(b.getAttribute('data-config'),b.getAttribute('data-mode'));});});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('计量表就绪：储水量 78% 在丰水口径下为高段·最优；切到节水口径可看到同一数值变为警戒。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

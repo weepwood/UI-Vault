@@ -1414,6 +1414,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Data table 的排序与三态口径及 APG/MDN 的 aria-sort 条目，**没有复制 Carbon 组件源码或 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账均为自写虚构。
 - 链式内嵌第 151 轮（2026-12-07，主题：排序表头实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 157. [在线计量表 · 区间分段、阈值着色与数值派生](../demos/curated/meter-lab/index.html)
+
+- 来源：[W3C APG · Meter Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/meter/)（meter 是在确定范围内变化的数值的图形呈现，如电池百分比、油量；没有有意义上限的量不应用 meter；不得表示任务进度、进度用 progressbar；键盘交互不适用；role=meter 带 aria-valuenow（介于 min 与 max 之间）、aria-valuemin、aria-valuemax；辅助技术常把 valuenow 呈现为百分比、仅报百分比不友好时应以 aria-valuetext 给出可理解文本，如「50% (6 hours) remaining」；有可见标签时以 aria-labelledby 引用）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。low / high / optimum 三分段与按 optimum 所在段定优劣的着色语义对照 HTML meter 元素（MDN 文档，CC-BY-SA 2.5）。自觉差异如实标注：读数单入口与三类拦截计数、储水量双口径预设、模拟读数的确定性漂移序列、区间跨越单次播报均为自定口径。
+- 文件：`demos/curated/meter-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与数值均为本地虚构占位（云岭观测站资源计量四表：储水量 0–100%、电池电量 0–100%、机柜温度 0–60°C、舱内气压 70–110 kPa），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：每个计量表只存当前值与分段配置，所在段与优劣等级由 `zoneOf` 按 low / high / optimum 纯函数派生——值与 optimum 各自落段，同段为最优，optimum 在中段时两外段均为可接受，optimum 在外段时中段可接受、最远外段警戒，判定方向由 optimum 所在段决定；储水量备两套口径预设（丰水 optimum 85 / 节水 optimum 15，low / high 相同），初始 78% 在丰水口径下为高段·最优、经 `setConfig` 切到节水口径后值不变而结论变为警戒，同一数值结论相反可现场对照；一切读数只经单入口 `applyReading`（步进按钮经 `stepReading`、模拟读数经 `simulateReading` 按确定性漂移序列汇入，bad-id / bad-value 分别拦截，超界钳制计 clamps 并注明，同值不计 changes），口径切换只经 `setConfig`（无预设或未知口径记 bad-config）；role=meter 落 aria-valuemin / max / now 与 aria-valuetext（数值 + 所在段 + 等级结论），逐表读数（值/段/等级/距段界）同源派生，aria-live 只在区间跨越（段或等级变化）时播报一次、同段内变化不播报。与 progress-bar-lab 的区别是静态资源量区间语义对时间推进的任务进度（APG 明确 meter 不得表示进度），与 activity-rings-lab 的区别是三分段优劣判定对目标完成比例，与 slider-lab 的区别是只读呈现对可拖动输入（键盘口径亦不同）。
+- 优先精调：zoneOf 的方向判定、setConfig 的同值反结论对照、applyReading 的钳制与拦截顺序、valueTextOf 的带单位结论文本、区间跨越单次播报口径。
+- 授权边界：仅参考 APG Meter 模式的 aria 条目与 MDN 的 HTML meter 三分段语义，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。数值均为自写虚构。
+- 链式内嵌第 152 轮（2026-12-07，主题：计量表实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
