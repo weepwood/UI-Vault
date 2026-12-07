@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线弹性回弹 · 过冲衰减、静止判定与参数对照</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 目标强调（蓝）、--ok 静止落位（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台标尺为 0–100 刻度的逻辑量程，指示标以 left 百分比定位（x / 100），轨迹画布按采样序号横轴、量程纵轴绘制。
+   状态口径：唯一运动状态是位置 x、速度 v 与目标 target，一切拨动只经单入口 setTarget（点刻度、刻度按钮、步进与键盘汇入，bad-value 拦截、超界钳制计 clamps）；相位 phase 两态（flight / rest）分开存储，积分与静止结算只在 stepFrame 内发生。
+   积分口径：stepFrame 逻辑时钟单步 dt 钳制 DT_CLAMP=100ms，并按 SUBSTEP_MS=10ms 分片为固定小步做半隐式欧拉积分——每小步先由 a=(target−x)×stiffness − v×damping 更新速度、再由新速度更新位置（质量取 1 并入刚度/阻尼口径）。刚度 stiffness 20–300、阻尼 damping 1–40 可调，三档预设（欠阻尼 90/7、临界 100/20、过阻尼 60/26）经 setPreset 汇入；改参数只影响后续积分，不追溯当前 x / v。
+   过冲口径：scanCrossings 在每个积分小步比较 x−target 的符号，符号翻转计一次过冲越界 crossings；峰值过冲 peakBeyond 取本程 x 越过 target 的最大距离（按拨动方向 legDir 派生）。每次 setTarget 开启新的一程，crossings / peakBeyond / flightMs 一并清零。
+   静止口径：checkRest 取双阈值同时满足——|x−target| ≤ REST_DELTA=0.05 且 |v| ≤ REST_SPEED=2 刻度/s（对照 Motion 的 restDelta / restSpeed，本实验量程为 0–100 刻度，阈值按刻度自定）——满足即钳制 x=target、v=0 落位，rests 计数并经 aria-live 只播报一次；本程用时 flightMs 与上次静止耗时 lastSettleMs 同源派生。
+   播报口径：只有静止落位与拦截经 aria-live 播报，飞行途中不播报；逐帧读数（位置/速度/ζ/过冲/峰值/用时）由 markerReadout 与 summary 同源派生，轨迹 history 每帧采样一帧、封顶 300 帧。
+   减少动效口径：prefers-reduced-motion 时无积分——setTarget 直接落位、stepFrame 不推进位移，参数与读数口径完整保留。
+   与 spring-cursor-lab 的区别：对方是 useSpring 指针跟随平滑，目标随指针持续移动、没有静止结算；本实验目标固定后积分到静止，过冲与静止判定是被断言的结算口径。与 count-up-lab 的区别：对方是 tween 缓动曲线插值、单调无过冲；本实验是二阶弹簧积分、欠阻尼下必然过冲振荡。与 press-charge-lab 的区别：对方是按压时长驱动的充能阈值，本实验是释放后自由振荡的衰减。与 inertia-throw-lab 的区别：对方是拖掷动量加边界弹性反弹，本实验无拖掷、无边界反弹，运动由弹簧回复力与阻尼决定。
+   数据边界：场景与刻度均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.ruler:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:76px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:22px 18px;background:#fff}
+.ruler{position:relative;height:104px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#fbfbf9,#f1f1ee);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.tick{position:absolute;bottom:0;width:1px;height:10px;background:var(--line)}
+.tick.major{height:18px;background:#9aa0a6}
+.tick-lab{position:absolute;bottom:20px;transform:translateX(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.target-flag{position:absolute;top:6px;transform:translateX(-50%);color:var(--accent);font-size:12px;font-weight:700;white-space:nowrap}
+.target-line{position:absolute;top:26px;bottom:0;width:2px;background:var(--accent);opacity:.45;transform:translateX(-50%)}
+.marker{position:absolute;top:44px;width:22px;height:22px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translateX(-50%)}
+.marker-lab{position:absolute;top:70px;transform:translateX(-50%);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+canvas.trace{width:100%;height:150px;display:block;margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.stage-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线弹性回弹 · 过冲衰减、静止判定与参数对照</h1>
+<p class="sub">虚构演示（动效实验）：标尺上的指示标被拨向目标刻度后，由刚度与阻尼决定的弹簧积分接管——欠阻尼会越过目标来回振荡、过冲逐次衰减，临界与过阻尼则单调靠拢；位移与速度双阈值同时满足才钳制落位、只播报一次。减少动效偏好下步进直接落位。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>参数预设</h2>
+<div class="row" role="group" aria-label="弹簧参数预设">
+<button class="act" type="button" id="preset-under" aria-pressed="true">欠阻尼 90 / 7</button>
+<button class="act" type="button" id="preset-critical" aria-pressed="false">临界 100 / 20</button>
+<button class="act" type="button" id="preset-over" aria-pressed="false">过阻尼 60 / 26</button>
+</div>
+<div class="row">
+<label for="stiffness-slider" style="min-width:86px">刚度 stiffness</label>
+<input type="range" id="stiffness-slider" min="20" max="300" step="5" value="90" aria-label="弹簧刚度 stiffness（20–300）">
+<span class="rval" id="stiffness-val">90</span>
+</div>
+<div class="row">
+<label for="damping-slider" style="min-width:86px">阻尼 damping</label>
+<input type="range" id="damping-slider" min="1" max="40" step="1" value="7" aria-label="弹簧阻尼 damping（1–40）">
+<span class="rval" id="damping-val">7</span>
+</div>
+<p class="muted">阻尼比 ζ = damping / (2√stiffness)（质量取 1）：ζ &lt; 1 欠阻尼过冲振荡、ζ ≈ 1 临界、ζ &gt; 1 过阻尼。改参数只影响后续积分，飞行途中改参数不重置位置与速度。</p>
+<h2 style="margin-top:18px">拨动目标</h2>
+<div class="row" role="group" aria-label="目标刻度快捷按钮">
+<button class="act" type="button" data-target="0">0</button>
+<button class="act" type="button" data-target="25">25</button>
+<button class="act" type="button" data-target="50">50</button>
+<button class="act" type="button" data-target="75">75</button>
+<button class="act" type="button" data-target="100">100</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="step-back">目标 −10</button>
+<button class="act" type="button" id="step-fwd">目标 +10</button>
+<button class="act" type="button" id="advance-time">推进 250ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">也可以直接点标尺任意位置拨动目标；标尺聚焦后 ← / → 以 5 刻度步进、Home / End 到两端。静止时点「推进 250ms」可逐段核对积分、过冲与静止判定。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="readout-table" aria-label="弹簧状态逐项读数"></table>
+<div class="feedback" id="feedback">正在初始化标尺…</div>
+</section>
+<section class="card" aria-label="弹性回弹舞台">
+<h2>舞台 · 云岭观测站指示标标尺</h2>
+<div class="stagebox">
+<div class="ruler" id="ruler" tabindex="0" role="region" aria-label="指示标标尺舞台：点击拨动目标，左右方向键以 5 刻度调整目标">
+<div id="ticks"></div>
+<div class="target-line" id="target-line"></div>
+<div class="target-flag" id="target-flag">目标 15</div>
+<div class="marker" id="marker"></div>
+<div class="marker-lab" id="marker-lab">15.0</div>
+</div>
+<canvas class="trace" id="trace" width="720" height="300" aria-hidden="true"></canvas>
+<div class="stage-meta">
+<span class="tag armed" id="phase-tag">静止</span>
+<span class="muted" id="stage-readout"></span>
+</div>
+</div>
+<p class="muted">试法：保持欠阻尼预设，点刻度 85，看指示标越过目标、过冲次数与峰值过冲如何逐程衰减，轨迹图同步画出振荡收敛；切到临界与过阻尼再拨同一次，对比过冲归零与静止耗时；飞行途中拖动阻尼滑杆，看当前一程的衰减立刻变样但位置不跳变。</p>
+</section>
+</div>
+<footer>弹簧参数口径参考 <a href="https://motion.dev/docs/spring">Motion · spring()</a>（spring 以 stiffness（刚度）、damping（阻尼）、mass（质量）等物理参数配置，静止判定取 restSpeed 与 restDelta 双阈值：速度低于 restSpeed 且与目标的距离小于 restDelta 时结束并落位），上游 Motion（motiondivision/motion）为 MIT 许可，复用已注册参考项目 Motion。本实验以手写半隐式欧拉积分（固定 10ms 小步）替代 Motion 运行时弹簧求解，积分方法、分片口径、预设数值与双阈值取值（按 0–100 刻度量程自定）均为自定口径。独立重实现，未复制 Motion 源码，未引入依赖。场景与刻度均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const SCALE_MIN=0,SCALE_MAX=100,DT_CLAMP=100,STEP_MS=250,SUBSTEP_MS=10;
+const REST_DELTA=0.05,REST_SPEED=2,HISTORY_MAX=300;
+const STIFFNESS_RANGE=[20,300],DAMPING_RANGE=[1,40];
+const TICKS=[0,10,20,30,40,50,60,70,80,90,100];
+const PRESETS=[
+{id:'under',name:'欠阻尼',stiffness:90,damping:7},
+{id:'critical',name:'临界阻尼',stiffness:100,damping:20},
+{id:'over',name:'过阻尼',stiffness:60,damping:26}];
+const PHASE_LABELS={flight:'回弹飞行',rest:'静止落位'};
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function presetById(id){for(let i=0;i<PRESETS.length;i+=1){if(PRESETS[i].id===id)return PRESETS[i];}return null;}
+function zetaOf(stiffness,damping){return damping/(2*Math.sqrt(stiffness));}
+function regimeOf(zeta){if(zeta<0.99)return '欠阻尼';if(zeta>1.01)return '过阻尼';return '临界阻尼';}
+const state={x:15,v:0,target:15,phase:'rest',stiffness:90,damping:7,presetId:'under',
+crossings:0,peakBeyond:0,legDir:0,flightMs:0,lastSettleMs:null,history:[15],
+counts:{sets:0,clamps:0,rests:0},
+rejects:{badValue:0,badPreset:0},
+reduced:false,feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function landNow(countRest){state.x=state.target;state.v=0;state.phase='rest';state.lastSettleMs=state.flightMs;
+if(countRest){state.counts.rests+=1;
+setFeedback('已静止落位目标 '+state.target+' 刻度：位移与速度双阈值同时满足后钳制落位，本程用时 '+state.lastSettleMs+'ms、过冲 '+state.crossings+' 次、峰值过冲 '+state.peakBeyond.toFixed(1)+' 刻度。','ok',true);}}
+function setTarget(value){const raw=Number(value);
+if(!isFinite(raw)){state.rejects.badValue+=1;
+setFeedback('拨动被拦截：目标不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+const cv=clamp(raw,SCALE_MIN,SCALE_MAX);
+if(cv!==raw)state.counts.clamps+=1;
+state.counts.sets+=1;state.target=cv;
+state.crossings=0;state.peakBeyond=0;state.flightMs=0;state.legDir=Math.sign(cv-state.x);
+if(state.reduced){state.history.push(cv);if(state.history.length>HISTORY_MAX)state.history.shift();
+landNow(true);hooks.render();return true;}
+if(state.legDir===0&&state.v===0){state.phase='rest';
+setFeedback('目标已是当前刻度 '+cv+'，指示标本就静止，不开启新的一程。','',false);hooks.render();return true;}
+state.phase='flight';
+setFeedback('拨动目标到 '+cv+' 刻度：以刚度 '+state.stiffness+'、阻尼 '+state.damping+'（ζ '+zetaOf(state.stiffness,state.damping).toFixed(2)+'，'+regimeOf(zetaOf(state.stiffness,state.damping))+'）积分回弹，静止判定取位移 ≤ '+REST_DELTA+' 且速度 ≤ '+REST_SPEED+' 双阈值。','',false);
+hooks.render();return true;}
+function stepTarget(dir){const d=dir<0?-1:1;return setTarget(state.target+d*10);}
+function setPreset(id){const p=presetById(id);
+if(!p){state.rejects.badPreset+=1;
+setFeedback('预设被拦截：只接受 under / critical / over（bad-preset）。','warn',true);hooks.render();return false;}
+state.presetId=p.id;state.stiffness=p.stiffness;state.damping=p.damping;
+setFeedback('参数预设切换为'+p.name+'：刚度 '+p.stiffness+'、阻尼 '+p.damping+'（ζ '+zetaOf(p.stiffness,p.damping).toFixed(2)+'）；只影响后续积分，当前一程的位置与速度不重置。','ok',false);hooks.render();return true;}
+function setStiffness(value){const raw=Number(value);
+if(!isFinite(raw)){state.rejects.badValue+=1;
+setFeedback('刚度被拦截：不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+state.stiffness=Math.round(clamp(raw,STIFFNESS_RANGE[0],STIFFNESS_RANGE[1]));state.presetId='custom';
+setFeedback('刚度设为 '+state.stiffness+'（ζ '+zetaOf(state.stiffness,state.damping).toFixed(2)+'，'+regimeOf(zetaOf(state.stiffness,state.damping))+'）：只影响后续积分。','',false);hooks.render();return true;}
+function setDamping(value){const raw=Number(value);
+if(!isFinite(raw)){state.rejects.badValue+=1;
+setFeedback('阻尼被拦截：不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+state.damping=Math.round(clamp(raw,DAMPING_RANGE[0],DAMPING_RANGE[1]));state.presetId='custom';
+setFeedback('阻尼设为 '+state.damping+'（ζ '+zetaOf(state.stiffness,state.damping).toFixed(2)+'，'+regimeOf(zetaOf(state.stiffness,state.damping))+'）：只影响后续积分。','',false);hooks.render();return true;}
+function scanCrossings(prevX,newX){const prevD=prevX-state.target;const newD=newX-state.target;
+if(prevD!==0&&newD!==0&&Math.sign(prevD)!==Math.sign(newD))state.crossings+=1;
+const over=(newX-state.target)*state.legDir;
+if(over>state.peakBeyond)state.peakBeyond=over;}
+function integrate(hSec){const a=(state.target-state.x)*state.stiffness-state.v*state.damping;
+state.v+=a*hSec;const prevX=state.x;state.x+=state.v*hSec;scanCrossings(prevX,state.x);}
+function checkRest(){if(Math.abs(state.x-state.target)<=REST_DELTA&&Math.abs(state.v)<=REST_SPEED){landNow(true);return true;}return false;}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);
+if(state.reduced||state.phase!=='flight'||dt<=0){hooks.render();return false;}
+state.flightMs+=dt;
+const n=Math.max(1,Math.round(dt/SUBSTEP_MS));const hSec=dt/n/1000;
+for(let i=0;i<n;i+=1){integrate(hSec);if(checkRest())break;}
+state.history.push(state.x);if(state.history.length>HISTORY_MAX)state.history.shift();
+hooks.render();return true;}
+function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));let moved=false;
+while(left>0){const d=Math.min(DT_CLAMP,left);if(stepFrame(d))moved=true;left-=d;}return moved;}
+function setReduced(on){state.reduced=!!on;
+if(state.reduced&&state.phase==='flight')landNow(false);
+hooks.render();return true;}
+function markerReadout(){const zeta=zetaOf(state.stiffness,state.damping);
+return{x:Math.round(state.x*10)/10,v:Math.round(state.v*10)/10,target:state.target,phase:state.phase,
+stiffness:state.stiffness,damping:state.damping,presetId:state.presetId,
+zeta:Math.round(zeta*1000)/1000,regime:regimeOf(zeta),
+crossings:state.crossings,peakBeyond:Math.round(state.peakBeyond*10)/10,
+flightMs:state.flightMs,lastSettleMs:state.lastSettleMs};}
+function summary(){const r=markerReadout();const j=state.rejects;
+return Object.assign({},r,{sets:state.counts.sets,clamps:state.counts.clamps,rests:state.counts.rests,
+rejects:j.badValue+j.badPreset,badValue:j.badValue,badPreset:j.badPreset,
+historyLen:state.history.length,reduced:state.reduced});}
+function resetAll(){state.x=15;state.v=0;state.target=15;state.phase='rest';
+state.stiffness=90;state.damping=7;state.presetId='under';
+state.crossings=0;state.peakBeyond=0;state.legDir=0;state.flightMs=0;state.lastSettleMs=null;state.history=[15];
+state.counts={sets:0,clamps:0,rests:0};state.rejects={badValue:0,badPreset:0};
+setFeedback('已全部复位：指示标回到 15 刻度、欠阻尼预设（刚度 90、阻尼 7），轨迹与统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rulerEl=document.getElementById('ruler');
+document.getElementById('ticks').innerHTML=TICKS.map(function(t){
+return '<span class="tick'+(t%50===0?' major':'')+'" style="left:'+t+'%"></span><span class="tick-lab" style="left:'+t+'%">'+t+'</span>';}).join('');
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
+function kick(){if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function drawTrace(){const cv=document.getElementById('trace');const ctx=cv.getContext('2d');if(!ctx)return;
+const W=cv.width,H=cv.height,pad=10;ctx.clearRect(0,0,W,H);
+const yOf=function(val){return H-pad-(val-SCALE_MIN)/(SCALE_MAX-SCALE_MIN)*(H-2*pad);};
+ctx.strokeStyle='#0f62fe';ctx.setLineDash([6,5]);ctx.beginPath();
+ctx.moveTo(pad,yOf(state.target));ctx.lineTo(W-pad,yOf(state.target));ctx.stroke();ctx.setLineDash([]);
+const h=state.history;if(h.length<2)return;
+ctx.strokeStyle='#1c1e21';ctx.lineWidth=2;ctx.beginPath();
+for(let i=0;i<h.length;i+=1){const px=pad+(W-2*pad)*i/(HISTORY_MAX-1);const py=yOf(clamp(h[i],SCALE_MIN-6,SCALE_MAX+6));
+if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+ctx.stroke();ctx.lineWidth=1;}
+function renderAll(){const s=summary();
+document.getElementById('marker').style.left=s.x+'%';
+document.getElementById('marker-lab').style.left=s.x+'%';
+document.getElementById('marker-lab').textContent=s.x.toFixed(1);
+document.getElementById('target-line').style.left=s.target+'%';
+const flag=document.getElementById('target-flag');flag.style.left=s.target+'%';flag.textContent='目标 '+s.target;
+const tag=document.getElementById('phase-tag');
+tag.textContent=state.reduced?'静态口径（减少动效）':PHASE_LABELS[s.phase];
+tag.className='tag '+(s.phase==='flight'?'live':'armed');
+document.getElementById('stage-readout').textContent='位置 '+s.x.toFixed(1)+' 刻度 · 速度 '+s.v.toFixed(1)+' 刻度/s · 目标 '+s.target+' · ζ '+s.zeta.toFixed(2)+'（'+s.regime+'）· 本程过冲 '+s.crossings+' 次、峰值过冲 '+s.peakBeyond.toFixed(1)+' 刻度';
+document.getElementById('preset-under').setAttribute('aria-pressed',String(s.presetId==='under'));
+document.getElementById('preset-critical').setAttribute('aria-pressed',String(s.presetId==='critical'));
+document.getElementById('preset-over').setAttribute('aria-pressed',String(s.presetId==='over'));
+document.getElementById('stiffness-slider').value=String(s.stiffness);
+document.getElementById('stiffness-val').textContent=String(s.stiffness);
+document.getElementById('damping-slider').value=String(s.damping);
+document.getElementById('damping-val').textContent=String(s.damping);
+document.getElementById('stats').innerHTML='<div><b>'+s.x.toFixed(1)+'</b><span>当前位置（刻度）</span></div><div><b>'+s.crossings+' 次</b><span>本程过冲越界</span></div><div><b>'+s.peakBeyond.toFixed(1)+'</b><span>峰值过冲（刻度）</span></div><div><b>'+(s.lastSettleMs===null?'—':s.lastSettleMs+'ms')+'</b><span>上次静止耗时</span></div>';
+document.getElementById('readout-table').innerHTML='<tr><th>量</th><th style="text-align:right">读数</th></tr>'
++'<tr><td>速度 v</td><td class="num">'+s.v.toFixed(1)+' 刻度/s</td></tr>'
++'<tr><td>相位</td><td class="num">'+(state.reduced?'静态':PHASE_LABELS[s.phase])+(s.phase==='flight'?'（本程已用 '+s.flightMs+'ms）':'')+'</td></tr>'
++'<tr><td>刚度 / 阻尼</td><td class="num">'+s.stiffness+' / '+s.damping+'</td></tr>'
++'<tr><td>阻尼比 ζ 与区间</td><td class="num">'+s.zeta.toFixed(3)+' · '+s.regime+'</td></tr>'
++'<tr><td>拨动 / 钳制 / 落位</td><td class="num">'+s.sets+' / '+s.clamps+' / '+s.rests+' 次</td></tr>'
++'<tr><td>拦截（坏值/坏预设）</td><td class="num">'+s.badValue+' / '+s.badPreset+' 次</td></tr>';
+drawTrace();
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.getElementById('preset-under').addEventListener('click',function(){setPreset('under');kick();});
+document.getElementById('preset-critical').addEventListener('click',function(){setPreset('critical');kick();});
+document.getElementById('preset-over').addEventListener('click',function(){setPreset('over');kick();});
+document.getElementById('stiffness-slider').addEventListener('input',function(ev){setStiffness(Number(ev.target.value));kick();});
+document.getElementById('damping-slider').addEventListener('input',function(ev){setDamping(Number(ev.target.value));kick();});
+Array.prototype.forEach.call(document.querySelectorAll('[data-target]'),function(btn){
+btn.addEventListener('click',function(){setTarget(Number(btn.getAttribute('data-target')));kick();});});
+document.getElementById('step-back').addEventListener('click',function(){stepTarget(-1);kick();});
+document.getElementById('step-fwd').addEventListener('click',function(){stepTarget(1);kick();});
+document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;const moved=advanceTime(STEP_MS);
+if(state.feedback===before)setFeedback(moved?('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 分片积分（单步钳制 '+DT_CLAMP+'ms、小步 '+SUBSTEP_MS+'ms），位置 '+state.x.toFixed(1)+'、速度 '+state.v.toFixed(1)+'。'):('已尝试推进 '+STEP_MS+'ms：当前'+(state.reduced?'为减少动效静态口径':'处于静止')+'，位置不变。'),'',false);renderAll();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+rulerEl.addEventListener('pointerdown',function(ev){const rect=rulerEl.getBoundingClientRect();
+if(rect.width<=0)return;const pct=(ev.clientX-rect.left)/rect.width*100;setTarget(Math.round(pct));kick();});
+rulerEl.addEventListener('keydown',function(ev){
+if(ev.key==='ArrowRight'){ev.preventDefault();setTarget(state.target+5);kick();}
+else if(ev.key==='ArrowLeft'){ev.preventDefault();setTarget(state.target-5);kick();}
+else if(ev.key==='Home'){ev.preventDefault();setTarget(SCALE_MIN);kick();}
+else if(ev.key==='End'){ev.preventDefault();setTarget(SCALE_MAX);kick();}});
+if(reducedMotion){setReduced(true);
+setFeedback('检测到减少动效偏好：已切换为静态口径——拨动直接落位、不做积分回弹，参数与读数口径完整保留。','',false);}
+else{kick();
+setFeedback('标尺就绪：点刻度 85 或舞台任意位置拨动目标，看欠阻尼下过冲如何逐程衰减并静止落位。','',false);}
+renderAll();
+</script>
+</main>
+</body>
+</html>

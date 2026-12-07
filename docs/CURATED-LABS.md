@@ -1441,6 +1441,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Notification 的类型、消退与键盘口径，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。事件文案均为自写虚构。
 - 链式内嵌第 155 轮（2026-12-07，主题：吐司通知实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 160. [在线弹性回弹 · 过冲衰减、静止判定与参数对照](../demos/curated/spring-bounce-lab/index.html)
+
+- 来源：[Motion · spring()](https://motion.dev/docs/spring)（spring 以 stiffness（刚度）、damping（阻尼）、mass（质量）、velocity（初速度）等物理参数配置，刚度越大运动越骤然、阻尼为 0 时无限振荡；静止判定取 restSpeed 与 restDelta 双阈值——绝对速度低于 restSpeed 且与目标距离小于 restDelta 时结束落位；另有 duration / bounce 时间口径，与物理参数互斥）；实施前实际打开官方文档页核实，上游 Motion（motiondivision/motion）为 MIT 许可，复用已注册参考项目 `ref-motiondivision-motion`。自觉差异如实标注：以手写半隐式欧拉积分（固定 10ms 小步）替代 Motion 运行时弹簧求解，双阈值取值按 0–100 刻度量程自定（不等同 Motion 默认数值），预设数值、过冲计数与拦截计数均为自定口径，未采用 duration / bounce 时间口径。
+- 文件：`demos/curated/spring-bounce-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与刻度均为本地虚构占位（云岭观测站指示标标尺 0–100 刻度），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：唯一运动状态是位置 x、速度 v 与目标 target，一切拨动只经单入口 `setTarget`（点标尺、刻度按钮、步进与键盘汇入，非有限值记 bad-value、超界钳制计 clamps，每次拨动开启新的一程并清零过冲统计）；`stepFrame` 逻辑时钟单步钳制 100ms、按 10ms 固定小步分片做半隐式欧拉积分（先由 a=(target−x)×stiffness − v×damping 更新速度、再更新位置，质量取 1 并入参数口径）；刚度 20–300、阻尼 1–40 可调，三档预设经 `setPreset` 汇入（欠阻尼 90/7、临界 100/20、过阻尼 60/26），阻尼比 ζ 与区间由 `zetaOf` / `regimeOf` 纯函数派生，改参数只影响后续积分、不重置当前一程的位置与速度；`scanCrossings` 逐小步比较 x−target 符号计过冲越界、峰值过冲按拨动方向派生；`checkRest` 取双阈值（位移 ≤ 0.05 且速度 ≤ 2 刻度/s）同时满足才钳制落位、计 rests 并只播报一次；轨迹每帧采样封顶 300 帧只驱动绘制。与 spring-cursor-lab 的区别是目标固定后的积分结算对指针持续跟随，与 count-up-lab 的区别是二阶弹簧过冲对 tween 单调插值，与 press-charge-lab 的区别是释放后自由振荡对按压充能阈值，与 inertia-throw-lab 的区别是弹簧回复力决定运动对拖掷动量与边界反弹。
+- 优先精调：setTarget 的开程口径、integrate 的小步分片与加速度派生、scanCrossings 的过冲计数、checkRest 的双阈值取值、setPreset 与微调的参数对照。
+- 授权边界：仅参考 Motion spring() 的物理参数与静止判定口径，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。场景均为自写虚构。
+- 链式内嵌第 156 轮（2026-12-07，主题：弹性回弹实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
