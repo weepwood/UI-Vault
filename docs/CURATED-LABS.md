@@ -1324,6 +1324,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG Listbox 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。名单均为自写虚构。
 - 链式内嵌第 140 轮（2026-12-07，主题：列表框实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 147. [在线时间输入 · 文本解析、校验分级与分钟派生](../demos/curated/time-input-lab/index.html)
+
+- 来源：[Carbon Design System · Date picker 用法](https://carbondesignsystem.com/components/date-picker/usage/) 中的 Time picker 部分（时间选择器由文本字段输入小时与分钟，可另配 AM/PM 与时区选择；时间字段格式应包含小时与分钟、如 11:30，可按地区本地化；12 小时制与 24 小时制均可、12 小时制必须配 AM/PM、缩写大写且不加句点；具体时刻应注明时区；格式说明应作为 helper text 常驻、不能只放在 placeholder 里；无效字段应被清晰标记、且只标记真正触发错误的那个因素）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。日内分钟换算（12 AM = 0、12 PM = 12）与时段划分为公有领域常识口径。自觉差异如实标注：AM/PM 取文本后缀而非 Carbon 的独立 select（为摊开文本解析状态机）、本演示不涉及时区、多格式族与四类拦截、紧凑格式、跨午夜窗与基准时刻均为自定口径。
+- 文件：`demos/curated/time-input-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与时间均为本地虚构占位（云岭观测站班次交接时间录入），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切录入只经单入口 `commitTime`——先 `normalizeText` 全角归一，再由 `parseTimeText` 剥离子午后缀（AM/PM 或上午/下午）后按冒号/紧凑格式族拆分，按格式→小时→分钟→范围顺序逐项校验，bad-format / bad-hour / bad-minute / out-of-range 四类拦截分别计数、同一错误单一归因（`25:75` 只记 bad-hour，`13:00 PM` 按 12 制上限判 bad-hour）；合法时间归一 HH:MM 并经 `entryReadout` 派生日内分钟数、时段、距整点与距基准时刻 08:00 差值，舞台日内时间轴由分钟数派生（只呈现不点选）；范围三档 `setRangeMode`（不限 / 班次窗 06:00–18:00 / 自定义起止），边界只经 `setRangeBound`（解析失败记 bad-bound、原边界不变，设边界自动切 custom），自定义窗经 `inWindow` 判定、起始晚于结束按跨午夜窗处理（与 date-input-lab 的倒置拦截刻意不同）；改口径只重新判定、不改已录入值；aria-live 只播报结论。与 date-input-lab 的区别是时间文本而非日期文本（12 小时制换算与跨午夜窗是日期没有的语义），与 stepper-lab 的区别是解析文本且越界只拦截不钳制，与 week-schedule-lab 的区别是文本录入而非周视图点选。
+- 优先精调：commitTime 的单入口与校验顺序、parseTimeText 的格式族与子午换算、inWindow 的跨午夜判定、setRangeBound 不做倒置拦截的取舍、entryReadout 的分钟派生。
+- 授权边界：仅参考 Carbon 时间选择器的行为口径，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。班次与时间均为自写虚构。
+- 链式内嵌第 141 轮（2026-12-07，主题：时间输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

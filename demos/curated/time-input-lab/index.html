@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线时间输入 · 文本解析、校验分级与分钟派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台上方为当前时间大字卡与日内时间轴，下方为录入历史。
+   基准口径：基准时刻 BASE_MINUTES 固定为 08:00（480 分钟，班次交接点），「距基准差值」以它派生；班次窗固定 06:00–18:00（360–1080 分钟）。
+   解析口径：一切录入只经单入口 commitTime(text)——先 normalizeText（全角数字与全角冒号归一、trim），再由 parseTimeText 按格式族拆分：24 小时冒号族 H:MM / HH:MM、12 小时族（冒号或紧凑 + AM/PM 或上午/下午后缀）、紧凑族 HMM / HHMM（3–4 位）。拆分成功后逐项校验，四类拦截分别计数：格式不符 bad-format、小时越界 bad-hour（24 制 >23、12 制不在 1–12）、分钟越界 bad-minute（>59）、超出范围口径 out-of-range。12 小时制换算：12 AM = 0 时、12 PM = 12 时。合法时间归一为 HH:MM 并派生日内分钟数，非法原文保留在输入框供修改。
+   范围口径：三档 rangeMode——any 不限、shift-window 班次窗 06:00–18:00、custom 自定义起止；自定义窗用 inWindow 判定，起始晚于结束表示跨午夜窗（如 22:00–06:00），不算倒置错误；边界只经 setRangeBound 设置（解析失败记 bad-bound、原边界不变），设边界会自动切到 custom；改口径只重新判定当前时间与历史的 inRange，不改任何已录入值。
+   派生口径：当前时间的时段（凌晨/上午/中午/下午/晚上）、距整点分钟、距基准时刻差值全部由 entryReadout 按日内分钟数纯函数派生；舞台日内时间轴由分钟数派生位置（只呈现、不点选）。
+   播报口径：aria-live 只播报录入成功、拦截原因与口径变更结论，不逐字播报。
+   可调交互：录入输入框与按钮、示例原文按钮组、范围口径单选、自定义起止两边界的设置/清空、全部复位。
+   减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，解析与派生口径完全不变。
+   与 date-input-lab 的区别：对方解析年月日文本（闰年/每月天数校验、ISO 归一），本实验解析日内时间文本（12/24 小时制换算、分钟派生、跨午夜窗），校验维度与派生对象完全不同。与 stepper-lab 的区别：对方解析数值并钳制，本实验解析时间文本且越界只拦截不钳制。与 week-schedule-lab 的区别：对方在周视图里点选排程，本实验只处理文本录入与判定。
+   数据边界：班次与时间均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:hover{background:var(--hl)}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.act.primary:hover{background:#0b4ecf}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text]{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;font-variant-numeric:tabular-nums}
+input[type=text].wide{width:100%}
+input[type=text].bound{width:170px}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+legend{font-size:13px;color:var(--muted);padding:0 4px}
+label.radio{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer;font-size:14px}
+.helper{font-size:13px;color:var(--muted);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:3px 10px;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chips button:hover{background:var(--hl)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.bad{background:#fce8e6;color:#a50e0e}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.bigtime{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fff;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
+.bigtime .hhmm{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.bigtime .period{font-size:19px;color:var(--accent);font-weight:600}
+.bigtime .note{color:var(--muted);font-size:13px}
+.axis{border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px 16px 8px}
+.axis .track{position:relative;height:26px;border-radius:8px;background:var(--soft);overflow:hidden}
+.axis .win{position:absolute;top:0;bottom:0;background:#cfe0fd}
+.axis .win.cross{border-radius:0}
+.axis .mark{position:absolute;top:0;bottom:0;width:3px;background:var(--accent);transform:translateX(-1px)}
+.axis .base{position:absolute;top:0;bottom:0;width:2px;background:var(--warn);opacity:.65}
+.axis .ticks{position:relative;height:20px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis .ticks span{position:absolute;transform:translateX(-50%)}
+.hist{list-style:none;margin:8px 0 0;padding:0}
+.hist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;margin-bottom:8px;font-size:14px}
+.hist .hhm{font-weight:700;font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线时间输入 · 文本解析、校验分级与分钟派生</h1>
+<p class="sub">虚构演示（组件实验）：左侧把一段文本录入为「班次交接时间」——解析只经单入口，先按 24 小时冒号 / 12 小时制 / 紧凑三种格式族拆分，再逐项校验小时与分钟，格式不符、小时越界、分钟越界、超出范围口径四类拦截分别计数；合法时间归一为 HH:MM 并派生日内分钟数、时段与距基准时刻（交接点 08:00）的差值。范围口径可调（不限 / 班次窗 06:00–18:00 / 自定义起止，自定义支持跨午夜窗），改口径只重新判定、不改已录入值。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>录入时间</h2>
+<label for="time-input" style="font-size:14px;font-weight:600">班次交接时间</label>
+<div class="row">
+<input type="text" id="time-input" class="wide" style="flex:1;min-width:180px" value="07:30" aria-describedby="fmt-help" autocomplete="off" spellcheck="false">
+<button class="act primary" type="button" id="commit-btn">录入</button>
+</div>
+<p class="helper" id="fmt-help">格式（helper text 常驻，不只放在 placeholder 里）：24 小时制 H:MM（如 8:05、18:30）、12 小时制 H:MM AM/PM（如 8:05 PM、12:00 AM，AM/PM 大写无句点，也可写上午/下午）、紧凑 HMM/HHMM（如 805、1830）；全角数字与全角冒号会自动归一。回车也可录入。</p>
+<p class="muted" style="margin:10px 0 2px">示例原文（点一下即录入，看四类拦截如何分开计数）：</p>
+<div class="chips" id="chips"></div>
+<h2 style="margin-top:16px">范围口径</h2>
+<fieldset>
+<legend>录入时间必须落在</legend>
+<label class="radio"><input type="radio" name="range-mode" value="any"> 不限范围</label>
+<label class="radio"><input type="radio" name="range-mode" value="shift-window" checked> 班次窗内（06:00–18:00）</label>
+<label class="radio"><input type="radio" name="range-mode" value="custom"> 自定义起止（用下方边界，可跨午夜）</label>
+</fieldset>
+<div class="row">
+<input type="text" id="range-start" class="bound" placeholder="起始，如 22:00" aria-label="自定义窗口起始时间" autocomplete="off" spellcheck="false">
+<button class="act" type="button" id="set-start">设为起始</button>
+<button class="act" type="button" id="clear-start">清空</button>
+</div>
+<div class="row">
+<input type="text" id="range-end" class="bound" placeholder="结束，如 06:00" aria-label="自定义窗口结束时间" autocomplete="off" spellcheck="false">
+<button class="act" type="button" id="set-end">设为结束</button>
+<button class="act" type="button" id="clear-end">清空</button>
+</div>
+<p class="helper">边界留空表示该侧不限；设置任一边界会自动切到「自定义起止」。起始晚于结束表示跨午夜窗（如 22:00–06:00），不是错误、不会被拦截。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">录入读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="当前时间派生读数"></table>
+<p class="muted" id="reject-line"></p>
+<div class="feedback" id="feedback">正在初始化时间录入…</div>
+</section>
+<section aria-label="时间舞台">
+<div class="bigtime">
+<span class="hhmm" id="big-hhmm">07:30</span>
+<span class="period" id="big-period">上午</span>
+<span class="note" id="big-note"></span>
+</div>
+<div class="axis" id="axis" aria-hidden="true"></div>
+<p class="muted" id="axis-note"></p>
+<h2 style="margin-top:18px">录入历史（最近在前，只存归一结果）</h2>
+<ul class="hist" id="history"></ul>
+</section>
+</div>
+<footer>时间输入口径参考 <a href="https://carbondesignsystem.com/components/date-picker/usage/">Carbon Design System · Date picker 用法</a>中的 Time picker 部分（时间选择器由文本字段输入小时与分钟、可配 AM/PM 与时区选择；12 小时制与 24 小时制均可，12 小时制必须配 AM/PM、缩写大写且不加句点；时间格式说明应作为 helper text 常驻、不能只放在 placeholder 里；无效字段应被清晰标记、且只标记真正触发错误的那个因素；具体时刻应注明时区），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；日内分钟换算（12 AM = 0、12 PM = 12）与时段划分为公有领域常识口径独立实现。三种格式族、四类拦截分类、范围三档、跨午夜窗与基准时刻 08:00 为本实验自定口径；本演示不涉及时区换算。班次与时间均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const BASE_MINUTES=480;
+const SHIFT_START=360;
+const SHIFT_END=1080;
+const RANGE_MODES=['any','shift-window','custom'];
+const HISTORY_MAX=8;
+const REASON_LABELS={'bad-format':'格式不符 bad-format','bad-hour':'小时越界 bad-hour','bad-minute':'分钟越界 bad-minute','out-of-range':'超出范围口径 out-of-range'};
+const hooks={render:function(){},announce:function(){}};
+function pad2(n){return String(n).padStart(2,'0');}
+function hhmmOf(min){return pad2(Math.floor(min/60))+':'+pad2(min%60);}
+function normalizeText(text){if(typeof text!=='string')return null;
+return text.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/：/g,':').replace(/　/g,' ').trim();}
+function parseTimeText(text){const t=normalizeText(text);
+if(t==null||t==='')return{ok:false,reason:'bad-format'};
+let mch=null,meridiem=null;
+let body=t;
+if((mch=/\s*(am|pm)$/i.exec(t))){meridiem=mch[1].toLowerCase();body=t.slice(0,mch.index).trim();}
+else if((mch=/(上午|下午)$/.exec(t))){meridiem=mch[1]==='上午'?'am':'pm';body=t.slice(0,mch.index).trim();}
+else if(/(上午|下午)/.test(t)||/[ap]m/i.test(t))return{ok:false,reason:'bad-format'};
+let h=0,mi=0,format=null;
+if((mch=/^(\d{1,2}):(\d{2})$/.exec(body))){h=+mch[1];mi=+mch[2];format=meridiem?'12 小时制':'24 小时制';}
+else if((mch=/^(\d{3,4})$/.exec(body))){const s=mch[1];h=+s.slice(0,s.length-2);mi=+s.slice(s.length-2);format=meridiem?'12 小时制':'紧凑';}
+else return{ok:false,reason:'bad-format'};
+if(meridiem){if(h<1||h>12)return{ok:false,reason:'bad-hour',limit:'12 小时制小时须在 1–12'};}
+else if(h<0||h>23)return{ok:false,reason:'bad-hour',limit:'24 小时制小时须在 0–23'};
+if(mi<0||mi>59)return{ok:false,reason:'bad-minute'};
+let h24=h;
+if(meridiem)h24=(h%12)+(meridiem==='pm'?12:0);
+const minutes=h24*60+mi;
+return{ok:true,hour24:h24,minute:mi,minutes:minutes,hhmm:hhmmOf(minutes),format:format};}
+function periodLabel(min){if(min<300)return '凌晨';if(min<720)return '上午';if(min<780)return '中午';if(min<1080)return '下午';return '晚上';}
+function inWindow(min,start,end){if(start==null&&end==null)return true;
+if(start!=null&&end==null)return min>=start;
+if(start==null&&end!=null)return min<=end;
+if(start<=end)return min>=start&&min<=end;
+return min>=start||min<=end;}
+const state={current:450,currentFormat:'预置',
+history:[{minutes:450,format:'预置'}],
+rangeMode:'shift-window',rangeStart:null,rangeEnd:null,commits:0,
+rejects:{badFormat:0,badHour:0,badMinute:0,outOfRange:0,badMode:0,badBound:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function rangeLabel(){if(state.rangeMode==='any')return '不限范围';
+if(state.rangeMode==='shift-window')return '班次窗 '+hhmmOf(SHIFT_START)+'–'+hhmmOf(SHIFT_END);
+const s=state.rangeStart==null?'不限':hhmmOf(state.rangeStart);
+const e=state.rangeEnd==null?'不限':hhmmOf(state.rangeEnd);
+const cross=state.rangeStart!=null&&state.rangeEnd!=null&&state.rangeStart>state.rangeEnd?'（跨午夜）':'';
+return '自定义窗口 '+s+' ～ '+e+cross;}
+function inRange(min){if(state.rangeMode==='any')return true;
+if(state.rangeMode==='shift-window')return inWindow(min,SHIFT_START,SHIFT_END);
+return inWindow(min,state.rangeStart,state.rangeEnd);}
+function entryReadout(min){const past=min%60;const diff=min-BASE_MINUTES;
+const abs=Math.abs(diff);const dh=Math.floor(abs/60),dm=abs%60;
+const diffText=diff===0?'正好是基准时刻':((diff<0?'早 ':'晚 ')+(dh>0?dh+' 小时 ':'')+(dm>0?dm+' 分钟':(dh>0?'整':''))).trim();
+return{minutes:min,hhmm:hhmmOf(min),period:periodLabel(min),pastHour:past,
+toNextHour:(60-past)%60,diffFromBase:diff,diffText:diffText,inRange:inRange(min)};}
+function commitTime(text){const r=parseTimeText(text);
+if(!r.ok){if(r.reason==='bad-format')state.rejects.badFormat+=1;
+else if(r.reason==='bad-hour')state.rejects.badHour+=1;
+else state.rejects.badMinute+=1;
+const hint=r.reason==='bad-hour'&&r.limit?'（'+r.limit+'）':'';
+setFeedback('录入被拦截：'+REASON_LABELS[r.reason]+hint+'。原文已保留在输入框，可修改后重试。','warn',true);hooks.render();return false;}
+if(!inRange(r.minutes)){state.rejects.outOfRange+=1;
+setFeedback('录入被拦截：'+r.hhmm+' 不在当前范围口径内（'+rangeLabel()+'），记 out-of-range。原文已保留在输入框。','warn',true);hooks.render();return false;}
+state.current=r.minutes;state.currentFormat=r.format;
+state.history.unshift({minutes:r.minutes,format:r.format});
+if(state.history.length>HISTORY_MAX)state.history.length=HISTORY_MAX;
+state.commits+=1;const ro=entryReadout(r.minutes);
+setFeedback('已录入 '+r.hhmm+'（'+r.format+'格式）：'+ro.period+'，日内第 '+r.minutes+' 分钟，距基准时刻 08:00 '+ro.diffText+'。','ok',true);hooks.render();return true;}
+function setRangeMode(mode){if(RANGE_MODES.indexOf(mode)<0){state.rejects.badMode+=1;
+setFeedback('范围口径被拦截：只接受 any / shift-window / custom（bad-mode）。','warn',true);hooks.render();return false;}
+state.rangeMode=mode;const cur=state.current!=null?entryReadout(state.current):null;
+setFeedback('范围口径改为「'+rangeLabel()+'」：只重新判定、不改已录入值。'+(cur?('当前时间 '+cur.hhmm+(cur.inRange?' 在新口径内。':' 在新口径之外（原值保留，读数已标出）。')):''),'',true);hooks.render();return true;}
+function setRangeBound(which,text){if(which!=='start'&&which!=='end'){state.rejects.badBound+=1;
+setFeedback('窗口边界被拦截：位置只接受 start 或 end（bad-bound）。','warn',true);hooks.render();return false;}
+const label=which==='start'?'起始':'结束';const t=normalizeText(text);
+if(t==null){state.rejects.badBound+=1;
+setFeedback('窗口边界被拦截：'+label+'边界不是文本（bad-bound）。','warn',true);hooks.render();return false;}
+if(t===''){if(which==='start')state.rangeStart=null;else state.rangeEnd=null;
+setFeedback('已清空自定义窗口的'+label+'边界（该侧不限）。当前口径：'+rangeLabel()+'。','',false);hooks.render();return true;}
+const r=parseTimeText(t);
+if(!r.ok){state.rejects.badBound+=1;
+setFeedback('窗口边界被拦截：'+label+'时间无法解析（'+r.reason+'），原边界不变（bad-bound）。','warn',true);hooks.render();return false;}
+if(which==='start')state.rangeStart=r.minutes;else state.rangeEnd=r.minutes;
+state.rangeMode='custom';
+setFeedback('自定义窗口已更新：'+rangeLabel()+'（设置边界已自动切到自定义口径；起始晚于结束按跨午夜窗处理）。当前时间与历史只重新判定、不改值。','ok',true);hooks.render();return true;}
+function summary(){const j=state.rejects;const cur=state.current!=null?entryReadout(state.current):null;
+return{current:state.current,currentHhmm:state.current!=null?hhmmOf(state.current):null,currentFormat:state.currentFormat,currentReadout:cur,
+history:state.history.map(function(h){const ro=entryReadout(h.minutes);return{minutes:h.minutes,hhmm:ro.hhmm,period:ro.period,format:h.format,inRange:ro.inRange};}),
+historyCount:state.history.length,commits:state.commits,
+rangeMode:state.rangeMode,rangeLabel:rangeLabel(),
+rangeStart:state.rangeStart,rangeEnd:state.rangeEnd,base:BASE_MINUTES,baseHhmm:hhmmOf(BASE_MINUTES),
+rejects:j.badFormat+j.badHour+j.badMinute+j.outOfRange+j.badMode+j.badBound,
+badFormat:j.badFormat,badHour:j.badHour,badMinute:j.badMinute,outOfRange:j.outOfRange,badMode:j.badMode,badBound:j.badBound};}
+function resetAll(){state.current=450;state.currentFormat='预置';
+state.history=[{minutes:450,format:'预置'}];
+state.rangeMode='shift-window';state.rangeStart=null;state.rangeEnd=null;state.commits=0;
+state.rejects={badFormat:0,badHour:0,badMinute:0,outOfRange:0,badMode:0,badBound:0};
+setFeedback('已全部复位：当前时间回到预置 07:30，范围口径回到「班次窗 06:00–18:00」，自定义边界清空，计数清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const EXAMPLES=['8:05','805','12:00 AM','12:30 PM','8:05 PM','18:00','23:59','25:10','9:75','13:00 PM','8:5','０８：３０'];
+const chipsEl=document.getElementById('chips');
+EXAMPLES.forEach(function(t){const b=document.createElement('button');b.type='button';b.textContent=t;
+b.addEventListener('click',function(){const inp=document.getElementById('time-input');inp.value=t;doCommit();});chipsEl.appendChild(b);});
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function pct(min){return (min/1440*100).toFixed(2)+'%';}
+function renderAxis(s){const ro=s.currentReadout;
+let winHtml='';
+if(s.rangeMode==='shift-window'){winHtml='<div class="win" style="left:'+pct(SHIFT_START)+';width:'+((SHIFT_END-SHIFT_START)/1440*100).toFixed(2)+'%"></div>';}
+else if(s.rangeMode==='custom'&&(s.rangeStart!=null||s.rangeEnd!=null)){
+const st=s.rangeStart==null?0:s.rangeStart;const en=s.rangeEnd==null?1440:s.rangeEnd;
+if(s.rangeStart!=null&&s.rangeEnd!=null&&s.rangeStart>s.rangeEnd){
+winHtml='<div class="win cross" style="left:0;width:'+pct(s.rangeEnd)+'"></div><div class="win cross" style="left:'+pct(s.rangeStart)+';right:0"></div>';}
+else{winHtml='<div class="win" style="left:'+pct(st)+';width:'+((en-st)/1440*100).toFixed(2)+'%"></div>';}}
+const markHtml=ro?'<div class="mark" style="left:'+pct(ro.minutes)+'" title="当前时间"></div>':'';
+const ticks=[0,360,720,1080,1440].map(function(m){return '<span style="left:'+pct(m)+'">'+(m===1440?'24:00':hhmmOf(m))+'</span>';}).join('');
+document.getElementById('axis').innerHTML='<div class="track">'+winHtml+'<div class="base" style="left:'+pct(BASE_MINUTES)+'"></div>'+markHtml+'</div><div class="ticks">'+ticks+'</div>';
+document.getElementById('axis-note').textContent='日内时间轴（由分钟数派生，只呈现不点选）：浅蓝为当前范围口径窗口，红线为基准时刻 08:00，蓝线为当前时间。';}
+function renderAll(){const s=summary();const ro=s.currentReadout;
+document.getElementById('big-hhmm').textContent=s.currentHhmm||'—';
+document.getElementById('big-period').textContent=ro?ro.period:'';
+document.getElementById('big-note').textContent=ro?('录入格式：'+s.currentFormat+' · 日内第 '+ro.minutes+' 分钟 · '+(ro.inRange?'在当前口径内':'在当前口径之外')):'';
+renderAxis(s);
+document.getElementById('stats').innerHTML='<div><b>'+(s.currentHhmm||'—')+'</b><span>当前时间（归一 HH:MM）</span></div><div><b>'+(ro?ro.diffText:'—')+'</b><span>距基准时刻 '+s.baseHhmm+'</span></div><div><b>'+s.commits+' 次</b><span>成功录入</span></div><div><b>'+s.rejects+' 次</b><span>拦截总数</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>派生项</th><th style="text-align:right">读数</th></tr>'+(ro?[
+['日内分钟数','第 '+ro.minutes+' 分钟'],['时段',ro.period],['距整点','已过整点 '+ro.pastHour+' 分钟 · 距下个整点 '+ro.toNextHour+' 分钟'],['距基准时刻 08:00',ro.diffText],['当前范围口径',s.rangeLabel],['是否在口径内',ro.inRange?'是':'否（原值保留）']
+].map(function(r){return '<tr><td>'+r[0]+'</td><td class="num">'+escapeHtml(r[1])+'</td></tr>';}).join(''):'<tr><td>尚无时间</td><td class="num">—</td></tr>');
+document.getElementById('reject-line').textContent='拦截明细：bad-format '+s.badFormat+' · bad-hour '+s.badHour+' · bad-minute '+s.badMinute+' · out-of-range '+s.outOfRange+' · bad-mode '+s.badMode+' · bad-bound '+s.badBound+'（改口径只重判不改值；当前口径：'+s.rangeLabel+'）';
+document.getElementById('history').innerHTML=s.history.map(function(h){
+return '<li><span class="hhm">'+h.hhmm+'</span><span>'+h.period+'</span><span class="tag live">'+escapeHtml(h.format)+'格式</span><span class="tag '+(h.inRange?'armed':'bad')+'">'+(h.inRange?'在口径内':'在口径外')+'</span></li>';}).join('');
+document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.checked=el.value===state.rangeMode;});
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+function doCommit(){const inp=document.getElementById('time-input');const ok=commitTime(inp.value);if(ok)inp.value=hhmmOf(state.current);}
+document.getElementById('commit-btn').addEventListener('click',doCommit);
+document.getElementById('time-input').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doCommit();}});
+document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.addEventListener('change',function(){setRangeMode(el.value);});});
+document.getElementById('set-start').addEventListener('click',function(){setRangeBound('start',document.getElementById('range-start').value);});
+document.getElementById('set-end').addEventListener('click',function(){setRangeBound('end',document.getElementById('range-end').value);});
+document.getElementById('clear-start').addEventListener('click',function(){document.getElementById('range-start').value='';setRangeBound('start','');});
+document.getElementById('clear-end').addEventListener('click',function(){document.getElementById('range-end').value='';setRangeBound('end','');});
+document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('time-input').value='07:30';resetAll();});
+setFeedback('时间录入就绪：当前时间 07:30（预置，上午），范围口径为「班次窗 06:00–18:00」。试着录入 12:00 AM（换算为 00:00，班次窗外会被 out-of-range 拦截）与 12:30 PM（换算为 12:30），或把窗口设成 22:00–06:00 的跨午夜窗后重判同一时间。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>
