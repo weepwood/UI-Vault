@@ -1306,6 +1306,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Motion typewriter() 公开文档的行为口径，**没有复制 Motion 或 Motion+ 的源码**，未引入其依赖；状态机代码为独立实现。标语均为自写虚构。
 - 链式内嵌第 138 轮（2026-12-07，主题：打字机实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 145. [在线菜单按钮 · 展开收起、键盘导航与首字母定位](../demos/curated/menu-button-lab/index.html)
+
+- 来源：[W3C APG · Menu Button Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) 与 [Menu and Menubar Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/)（按钮 Enter/Space 打开落第一项、↓ 打开落首项、↑ 打开落末项，按钮 aria-haspopup/aria-expanded/aria-controls；菜单 role=menu、打开时焦点落第一项，菜单内 Enter 激活并关闭、↑/↓ 可首尾环绕、Home/End 到首尾、可打印字符移到以该字符开头的下一项、Esc 关闭并归还焦点、Tab 移出并关闭，禁用项 aria-disabled、分隔 role=separator、菜单 aria-labelledby 指向按钮，焦点管理可用每项 tabindex=-1 的脚本移焦路线）；实施前实际打开两个官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：禁用项取「导航跳过、点选拦截」口径（模式页注记为可聚焦不可激活）、多字前缀缓冲与超时为示例实现的通行扩展。
+- 文件：`demos/curated/menu-button-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与菜单项均为本地虚构占位（云岭观测站观测记录操作菜单 8 项、两组、1 项禁用），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切开合只经单入口 `setOpen`（布尔校验、同态拦截、开/关分别计数），打开按方向落首项或末项可用项，收起分开记录五种关闭原因且焦点口径随原因分开（Esc 与激活归还按钮、Tab 与点外不抢焦点）；激活只经 `activateItem` 记意图（序号/标签、保留最近 6 条）不真执行，禁用项点选拦截计数且菜单保持打开；↑/↓ 经 `nextEnabledId` 首尾循环跳过禁用项，Home/End 到首尾可用项；首字母定位 `typeahead` 带缓冲超时（默认 1000ms、500/1000/2000 三档经 `setTypeaheadMs` 校验钳制），同字母连按从当前焦点之后循环同首项、多字按整段前缀从当前焦点起环绕查找，未命中计数并保留缓冲，经过时间由 DOM 层实测传入、逻辑层不读时钟；菜单项只构建一次原位更新，避免重建打断 Tab 收起的自然焦点流；aria-live 只播报开合、激活意图与拦截。与 rich-text-toolbar-lab 的区别是弹出瞬时菜单而非工具栏内漫游，与 breadcrumb-lab 省略菜单的区别是命令激活记意图后收起而非路径点选，与 mention-completion-lab 的区别是不写回任何输入。
+- 优先精调：setOpen 的开合与关闭原因口径、activateItem 的意图记录与禁用拦截、nextEnabledId 的循环跳过、typeahead 的缓冲超时与两条查找路径、菜单项原位更新的焦点保持。
+- 授权边界：仅参考 APG 菜单按钮与菜单模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。菜单项与记录均为自写虚构。
+- 链式内嵌第 139 轮（2026-12-07，主题：菜单按钮实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
