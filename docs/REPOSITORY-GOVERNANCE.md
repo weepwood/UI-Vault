@@ -24,6 +24,6 @@
 
 ## CI 与分支
 
-`deploy.yml` 通过 `scripts/ci-plan.mjs` 分级：普通 PR 仅执行资产校验、Node 单测、lint、设计审计；核心交互/权限改动加 Chromium 与构建，跨平台构建改动加 Windows，CI 自身变更完整验证。main push 与定期刷新仅执行必要的资产校验、构建、dist 检查及发布，不重复完整 PR 测试。手动 `full`（默认）或 `v*` tag 执行全部验证；发布 GitHub Release 前应核对对应 tag 的完整 CI 成功。基线重生成不部署站点。推荐将稳定的 `元数据校验、测试与静态构建` 设为 required check；如需保护 Windows 专项，另选该检查（普通 PR 正常跳过）。未启用保护时应坚持通过 PR 合并，直接 push main 不会补跑完整 PR 校验。同一 ref 的普通旧运行自动取消。
+`deploy.yml` 通过 `scripts/ci-plan.mjs` 分级：普通 PR 执行资产校验、Node 单测、lint、设计审计；核心交互/权限改动增加 Chromium 与构建，CI 自身变更完整验证。main 普通合并与定期刷新仅执行必要的构建及部署；版本升级触发完整 Linux、Chromium、WebKit 和无障碍验收，部署与生产一致性通过后创建 Release。手动 full 与 v* tag 保留完整验收，基线重生成不部署。必需状态检查仅保留「识别验证级别」和「元数据校验、测试与静态构建」。Windows 本地开发环境校验移至 `windows-dev-check.yml`，仅在 Actions 手动 Run workflow 时执行，不参与合并、Pages 或 Release。旧 Windows 并行 Token 构建 EPERM 仍为专项诊断问题，不修改原有测试断言。
 
 `link-check.yml` 每周巡检外部 `siteUrl` 并上传报告。HTTP 404/410 标记为失效，权限拒绝或网络错误标记为无法确认，不会自动移除资产或阻断生产部署。

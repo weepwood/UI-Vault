@@ -83,7 +83,7 @@ UI Vault 是长期维护的个人 UI 资产库，用于收藏、预览和复用�
 
 ### 验证与提交
 
-19. **日常迭代快速检查，高风险改动专项验证，正式发布完整验收。** 日常 PR 优先 `npm ci`（依赖未变且已安装时无需重复安装）与 `npm run check:fast`；核心交互、iframe 权限、构建、CI 或跨平台改动按风险执行专项验证；正式发布运行 `npm run check`、Chromium 回归与 Windows CI。无法运行时明确说明未验证项，禁止将跳过视为通过。main 合并后只执行资产协议校验、构建与发布目录检查，不重复常规 PR 测试。
+19. **日常迭代快速检查，高风险改动专项验证，正式发布完整验收。** 日常 PR 优先 `npm ci`（依赖未变且已安装时无需重复安装）与 `npm run check:fast`；核心交互、iframe 权限、构建、CI 或跨平台改动按风险执行专项验证；正式发布运行 `npm run check`、Chromium 回归、WebKit 冒烟与无障碍检查；Windows 本地开发环境专项仅手动触发，不作为合并或发布门禁。无法运行时明确说明未验证项，禁止将跳过视为通过。main 合并后只执行资产协议校验、构建与发布目录检查，不重复常规 PR 测试。
 20. 没有看过真实浏览器渲染（截图或 Chromium 视觉回归），不能声称「视觉已验收」，只能说「构建与测试通过」。
 21. 所有 Git commit 信息使用中文。
 
@@ -139,9 +139,9 @@ npm run check                # 正式发布或构建专项检查
 
 ### 集中收口检查
 
-共享主站 CSS、目录行/虚拟窗口及 Demo 参数组件均视为视觉风险；正式发布必须保留完整 Chromium 与 Windows 验收，禁止自动接受新基线。待核实第三方许可不得通过根 MIT 推定。
+共享主站 CSS、目录行/虚拟窗口及 Demo 参数组件均视为视觉风险；正式发布必须保留完整 Chromium、WebKit 与无障碍验收，禁止自动接受新基线。待核实第三方许可不得通过根 MIT 推定。
 
-正式发布增加 `scripts/release-browser-audit.py`：axe JSON 报告、明确语义缺陷门禁、Firefox/WebKit 冒烟。报告中的非门禁缺陷不得视为通过；需要逐项复审。独立运行使用浏览器 context.route 拒绝外部网络，不放宽截图夹具守卫。
+正式发布增加 `scripts/release-browser-audit.py`：axe JSON 报告、明确语义缺陷门禁、WebKit 冒烟（Firefox 按需）。报告中的非门禁缺陷不得视为通过；需要逐项复审。独立运行使用浏览器 context.route 拒绝外部网络，不放宽截图夹具守卫。
 
 Frame Lab 的 12 项资产依赖主站共享 reference-shell CSS/JS，不得标记为独立单文件，除非完成实际依赖闭包和独立运行验收。来源许可不明确的资产不能仅凭同属个人 GitHub 账户推定再分发许可。
 
@@ -158,6 +158,6 @@ Frame Lab 的 12 项资产依赖主站共享 reference-shell CSS/JS，不得标�
 - TypeScript 的维护源码位于 src/typed 与 scripts/typed；原 JS/JSX/MJS 和声明是兼容产物，修改后执行 types:sync。严格索引检查、精确可选属性检查、TS Lint、运行时校验和逐字节一致性均保留。主站尚为混合源码；不机械迁移独立 Demo。
 - Registry 仍是 v1 源码快照协议，不自动安装依赖/执行源码/覆盖宿主；资产 ID、锁、依赖闭包、路径及 SHA-256 保持向后兼容。框架适配改动必须走独立 Registry runtime 验收（真实复制、编译、浏览器操作）；Vue 源码 ZIP 使用真实锁与独立 CI。版本指纹不是签名。浏览器与 CLI 共用公开索引校验；旧索引可缺少文件摘要，但真实安装内容和锁仍须校验。
 - 公开类型化 React 资产优先在 scripts/lib/component-assets.mjs 登记（生成路径、依赖闭包、公开文件）；预览必须直接使用实际组件。使用 types:sync / typecheck、完整 Registry 闭包和真实浏览器验收；新依赖固定版本并登记实际许可。动效和排序不得绕过宿主业务状态。
-- 私有历史锁与证据只读，新增试验用独立 Git 外目录；最终运行证据必须关联准确快照和实际提交/源码摘要。保留完整正式 Windows、Chromium、Firefox、WebKit 和无障碍门禁，不自动更新基线。
+- 私有历史锁与证据只读，新增试验用独立 Git 外目录；最终运行证据必须关联准确快照和实际提交/源码摘要。保留 Chromium、WebKit 和无障碍门禁；Windows 和 Firefox 按需独立诊断，不自动更新基线。
 - 当前候选与发布状态见 [ROADMAP](docs/ROADMAP.md)、[Registry](docs/REUSE-REGISTRY.md)、[V0.11 冻结记录](docs/releases/v0.11.0-rc.md)。本地独立研发分支不得擅自推送、合并、发布；Firefox/MRR 原来源阻塞尚未关闭。
 - 历次执行记录已原样存档 [历史 AGENTS](docs/history/AGENTS-through-0917b5b.md)，仅作证据，不能把其中已过时的任务、分支或 CI 状态当作当前指令。

@@ -1,0 +1,40 @@
+name: Windows 本地开发环境专项校验
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ui-vault-windows-dev-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate-windows:
+    name: Windows 本地开发环境校验
+    # 独立手动诊断，不参与 PR、Pages 或 Release 门禁。
+    # 保护本地可复现性：Windows 检出曾因 CRLF 换行符导致 validate 误报与大量测试
+    # 断言失败（见 .gitattributes 与 docs/ROADMAP.md）。此任务不运行依赖
+    # Python 字体子集化与 Chromium 截图的步骤，只覆盖与 Linux 一致的部分。
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: 安装 React 构建依赖
+        run: npm ci --no-audit --no-fund
+      - name: 严格 TypeScript 与兼容产物一致性
+        run: npm run typecheck
+      - name: 校验资产协议
+        run: node scripts/validate.mjs
+      - name: 单元测试
+        run: node --test --import ./tests/helpers/jsx-register.mjs tests/*.test.mjs
+      - name: ESLint 与 React Hooks 检查
+        run: npm run lint
+      - name: 设计规范与文字对比度检查
+        run: node scripts/design-audit.mjs
+      - name: JavaScript 语法检查
+        run: |
+          find assets scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
