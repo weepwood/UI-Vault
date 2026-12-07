@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线标签输入 · 录入解析、去重校验与上限拦截</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；标签字段为可换行的横向流式盒，输入框 flex 占余宽、最小 140px；删除按钮触达区不小于 24px 见方、标签行最小高度 32px。
+来源口径：Carbon Design System 的 Tag 用法（四种变体中 dismissible 用于用户生成内容、带关闭图标；关闭图标经 Tab 获得焦点、Enter/Space 删除；标签标题应简短、尽量 20 字符内）与 Text input 用法（自由文本录入、helper text 说明格式、无效内容进入 error 态并给出错误信息、实时校验保持数据干净、计数器到上限后阻止继续录入并给出提示）。本实验的成签与校验口径按这两页落实；分隔符成签、粘贴拆分、四类拦截与上限可调是 Carbon 未规定的本实验自定口径，逐项写在 DESIGN。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与漫游只按通用条目落实，不冒充规范原文。
+核心口径一（成签单入口）：一切成签只经 addTag(raw, source)——先 normalizeTag 规范化（trim、内部连续空白折叠为单个空格），再依次校验 empty（空）/ too-long（超单签长度）/ duplicate（重复，按 keyFor 小写口径判定、不区分大小写）/ full（超总数上限），四类拦截分别计数并播报原因；成功才清空输入框，失败保留原文供修改。回车、逗号、添加按钮、粘贴逐段都走这一条路径，没有第二条成签通道。
+核心口径二（粘贴解析）：parsePaste 按中英文逗号、顿号、分号与换行拆分，逐段 trim 后丢弃空段（分隔符残段不计空拦截），commitPaste 逐段走 addTag 并汇总「成功 X、重复 Y、超长 Z、超上限 W」；粘贴文本不含任何分隔符时不拦截粘贴事件，文本照常进入输入框走普通录入。
+核心口径三（上限可调与既有保留）：单签长度上限 4–24（默认 12，呼应 Carbon「标题尽量简短」但放宽为可调实验变量）、总数上限 4–20（默认 10），都经 clampInt 整数校验与钳制。调低上限不追溯删除既有标签：超长既有签以虚线描边标出并保留、只拦截新录入；总数已满（或调低上限后已超）时输入框与添加按钮禁用并给出提示，删除到上限以下自动恢复。
+核心口径四（删除与漫游）：删除只经 removeTag(index)——点 ×、退格删末签（backspaceOnEmpty 包装末位）、Delete 删聚焦签（deleteFocused）都走它并计数；焦点位置 focusIndex 是逻辑状态（-1 为输入框、0..n-1 为第 n 个标签的删除按钮），←/→ 经 moveFocus 在输入框与标签间首尾相接移焦（输入框左移至末签、末签右移回输入框），渲染重建后焦点按口径恢复到继任标签或输入框。
+可调交互：单签长度上限滑杆（4–24)、总数上限滑杆（4–20)、添加按钮、恢复默认。
+减少动效：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，成签、拦截与删除口径不变。中文输入法组合态（isComposing）期间 Enter 与逗号不触发成签，避免误吞候选确认。
+与近邻区别：普通资产 multi-select-tags 是从既有候选集中过滤点选成签的成品组件（非 curated、无自由录入解析与分级拦截）；mention-completion-lab 是输入中补全提及「选谁」，本实验是自由文本「成什么签」；faceted-filter-lab 的 chips 是筛选条件状态而非录入结果。
+数据边界：预置与录入的标签文案均为本地虚构占位（云岭观测站观测记录关键词），状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px}
+.range-val{font-variant-numeric:tabular-nums;min-width:76px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;cursor:text}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.field.full{border-color:var(--warn)}
+.chip{display:inline-flex;align-items:center;gap:2px;background:#e8f0fe;border:1px solid #b9d0fb;color:var(--ink);border-radius:999px;padding:2px 4px 2px 12px;font-size:14px;min-height:32px}
+.chip.over{border-style:dashed;border-color:var(--warn);background:#fdf0e0}
+.chip .rm{flex:none;width:24px;height:24px;border:none;border-radius:50%;background:transparent;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;padding:0}
+.chip .rm:hover{background:#d3e0fd;color:var(--ink)}
+.chip.over .rm:hover{background:#f5ddba}
+.chip .overmark{color:var(--warn);font-weight:700;font-size:12px}
+#tag-input{flex:1;min-width:140px;border:none;font-size:15px;padding:6px 4px;background:transparent;color:var(--ink)}
+#tag-input:focus-visible{outline:none}
+#tag-input:disabled{color:var(--muted)}
+.full-note{color:var(--warn);font-size:13px;margin:8px 0 0}
+.full-note[hidden]{display:none}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线标签输入 · 录入解析、去重校验与上限拦截</h1>
+<p class="sub">虚构演示（组件实验）：给云岭观测站的观测记录录入关键词标签。标签输入的关键不在 chips 样式，而在<strong>录入解析与校验状态机</strong>——分隔符如何成签、粘贴多段如何拆分、空/重复/超长/超上限如何分级拦截、退格与漫游如何删签。本实验把一切成签收进单入口 <code>addTag</code>：规范化后依次校验四类拦截、分别计数播报。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>标签输入参数</h2>
+<div class="row">
+<label class="muted" for="maxlen-range">单签长度上限</label>
+<input type="range" id="maxlen-range" min="4" max="24" step="1" value="12">
+<span class="range-val" id="maxlen-range-val">12 字符</span>
+</div>
+<div class="row">
+<label class="muted" for="maxcount-range">标签总数上限</label>
+<input type="range" id="maxcount-range" min="4" max="20" step="1" value="10">
+<span class="range-val" id="maxcount-range-val">10 个</span>
+</div>
+<div class="row">
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">标签输入读数</h2>
+<div class="stats">
+<div><b id="stat-count">—</b><span>标签总数</span></div>
+<div><b id="stat-remaining">—</b><span>剩余名额</span></div>
+<div><b id="stat-adds">—</b><span>累计添加</span></div>
+<div><b id="stat-removes">—</b><span>累计删除</span></div>
+<div><b id="stat-empty">—</b><span>拦截 · 空</span></div>
+<div><b id="stat-duplicate">—</b><span>拦截 · 重复</span></div>
+<div><b id="stat-toolong">—</b><span>拦截 · 超长</span></div>
+<div><b id="stat-full">—</b><span>拦截 · 超上限</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">成签：输入后按 Enter 或中英文逗号成签，点「添加」亦可；成签前先规范化（去首尾空白、内部连续空白折叠），再依次校验空 → 超长 → 重复（不区分大小写）→ 超总数上限，四类拦截分别计数，失败时输入框保留原文供修改。粘贴：文本含逗号、顿号、分号或换行时按分隔符拆成多段逐段成签并汇总结果；不含分隔符的粘贴照常进入输入框。删除：点标签上的 ×、输入为空时退格删末签、焦点在标签上时 Delete 删聚焦签。调低上限不追溯删既有标签：超长既有签以虚线橙边标出保留，只拦截新录入；总数已满时输入框禁用，删到上限以下恢复。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测记录关键词</h2>
+<div class="field" id="field" role="group" aria-label="标签输入字段">
+<span id="chips"></span>
+<input id="tag-input" type="text" placeholder="输入关键词后回车成签" aria-label="新标签输入框" aria-describedby="tag-help" autocomplete="off">
+<button class="act" type="button" id="add-button">添加</button>
+</div>
+<p class="full-note" id="full-note" hidden>已达标签总数上限，输入已暂停；删除一个标签或调大总数上限后可继续添加。</p>
+<p class="muted" id="tag-help">键盘：Enter 或逗号成签 · 输入为空时 Backspace 删最后一个标签 · ←/→ 在输入框与标签之间移焦 · Delete 删除聚焦的标签 · 每个标签的 × 按钮可 Tab 到达后 Enter/Space 删除。</p>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/tag/usage/">Tag</a> 用法（Carbon Design System，Apache-2.0：dismissible 变体用于用户生成内容并带关闭图标、关闭图标经 Tab 获得焦点且 Enter/Space 删除、标签标题应简短并尽量在 20 字符内）与 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（自由文本录入、helper text 说明格式、无效内容给出错误信息、实时校验、计数到上限后阻止继续录入并提示）。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与键盘漫游按通用条目落实；分隔符成签、粘贴拆分、四类拦截与上限可调为本实验自定口径。本页为独立重实现，未复制 Carbon 组件源码。标签文案均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const LEN_MIN=4,LEN_MAX=24,DEFAULT_MAX_LEN=12;
+const COUNT_MIN=4,COUNT_MAX=20,DEFAULT_MAX_COUNT=10;
+const DEFAULT_TAGS=['晨雾','霜冻','山风'];
+const state={tags:DEFAULT_TAGS.slice(),maxLen:DEFAULT_MAX_LEN,maxCount:DEFAULT_MAX_COUNT,focusIndex:-1,
+counts:{adds:0,removes:0,blocked:0,empty:0,duplicate:0,tooLong:0,full:0,other:0},lastNote:''};
+function sourceLabel(source){
+return{enter:'回车',comma:'逗号',paste:'粘贴',button:'添加按钮',keyboard:'键盘'}[source]||'录入';
+}
+function normalizeTag(text){
+if(typeof text!=='string')return null;
+return text.trim().replace(/\s+/g,' ');
+}
+function keyFor(text){
+return text.toLowerCase();
+}
+function blocked(reason,note){
+state.counts.blocked++;
+if(reason==='empty')state.counts.empty++;
+else if(reason==='duplicate')state.counts.duplicate++;
+else if(reason==='too-long')state.counts.tooLong++;
+else if(reason==='full')state.counts.full++;
+else state.counts.other++;
+state.lastNote=note;
+return{ok:false,reason};
+}
+function addTag(raw,source){
+if(typeof raw!=='string')return blocked('bad-type','标签内容不是文本，已忽略本次成签');
+const text=normalizeTag(raw);
+if(text==='')return blocked('empty','内容为空（或只有空白），不能成签');
+if(text.length>state.maxLen)return blocked('too-long','「'+text+'」共 '+text.length+' 个字符，超过单签长度上限 '+state.maxLen+'，未添加');
+const key=keyFor(text);
+if(state.tags.some(t=>keyFor(t)===key))return blocked('duplicate','「'+text+'」已在标签中（重复判定不区分大小写），未重复添加');
+if(state.tags.length>=state.maxCount)return blocked('full','标签已达总数上限 '+state.maxCount+' 个，「'+text+'」未添加；删除一个标签或调大上限后再试');
+state.tags.push(text);
+state.counts.adds++;
+state.lastNote='已添加标签「'+text+'」（'+sourceLabel(source)+'），现共 '+state.tags.length+' 个、剩余名额 '+(state.maxCount-state.tags.length)+' 个';
+return{ok:true,changed:true,tag:text};
+}
+function removeTag(index,source){
+if(typeof index!=='number'||!Number.isInteger(index)||index<0||index>=state.tags.length)return blocked('bad-index','要删除的标签位置无效，已忽略本次删除');
+const removed=state.tags.splice(index,1)[0];
+state.counts.removes++;
+if(state.focusIndex>=state.tags.length)state.focusIndex=state.tags.length-1;
+state.lastNote='已删除标签「'+removed+'」，现共 '+state.tags.length+' 个、剩余名额 '+(state.maxCount-state.tags.length)+' 个';
+return{ok:true,changed:true,tag:removed,index};
+}
+function backspaceOnEmpty(source){
+if(!state.tags.length)return blocked('empty-list','当前没有标签，退格无可删除');
+const r=removeTag(state.tags.length-1,source);
+if(r.ok)state.lastNote='退格删除了最后一个标签「'+r.tag+'」，现共 '+state.tags.length+' 个';
+return r;
+}
+function parsePaste(text){
+if(typeof text!=='string')return null;
+return text.split(/[,，、;；\n\r]+/).map(seg=>seg.trim()).filter(seg=>seg!=='');
+}
+function commitPaste(text,source){
+const segments=parsePaste(text);
+if(segments===null)return blocked('bad-type','粘贴内容不是文本，已忽略');
+if(!segments.length)return blocked('empty','粘贴内容里没有可成签的文本（只有分隔符或空白）');
+let added=0;const fails={duplicate:0,tooLong:0,full:0,empty:0,other:0};
+for(const seg of segments){
+const r=addTag(seg,'paste');
+if(r.ok)added++;
+else if(r.reason==='duplicate')fails.duplicate++;
+else if(r.reason==='too-long')fails.tooLong++;
+else if(r.reason==='full')fails.full++;
+else if(r.reason==='empty')fails.empty++;
+else fails.other++;
+}
+const parts=[];
+if(fails.duplicate)parts.push('重复 '+fails.duplicate+' 段');
+if(fails.tooLong)parts.push('超长 '+fails.tooLong+' 段');
+if(fails.full)parts.push('超上限 '+fails.full+' 段');
+if(fails.empty)parts.push('空 '+fails.empty+' 段');
+if(fails.other)parts.push('其他 '+fails.other+' 段');
+state.lastNote='粘贴处理 '+segments.length+' 段：成功 '+added+' 个'+(parts.length?'，未添加 '+parts.join('、'):'')+'；现共 '+state.tags.length+' 个';
+return{ok:added>0,added,total:segments.length,fails};
+}
+function clampInt(value,min,max){
+if(typeof value!=='number'||!Number.isFinite(value)||!Number.isInteger(value))return null;
+return Math.min(max,Math.max(min,value));
+}
+function setMaxLen(value,source){
+const v=clampInt(value,LEN_MIN,LEN_MAX);
+if(v===null)return blocked('bad-value','单签长度上限只接受 '+LEN_MIN+'–'+LEN_MAX+' 的整数，已忽略本次调整');
+if(v===state.maxLen){state.lastNote='单签长度上限已是 '+v+' 个字符，未变化';return{ok:true,changed:false,value:v};}
+state.maxLen=v;
+const over=state.tags.filter(t=>t.length>v);
+state.lastNote='单签长度上限已设为 '+v+' 个字符'+(over.length?'；已有 '+over.length+' 个标签超过新上限（「'+over.join('」「')+'」），按既有口径保留、不追溯删除，只拦截新录入':'');
+return{ok:true,changed:true,value:v};
+}
+function setMaxCount(value,source){
+const v=clampInt(value,COUNT_MIN,COUNT_MAX);
+if(v===null)return blocked('bad-value','标签总数上限只接受 '+COUNT_MIN+'–'+COUNT_MAX+' 的整数，已忽略本次调整');
+if(v===state.maxCount){state.lastNote='标签总数上限已是 '+v+' 个，未变化';return{ok:true,changed:false,value:v};}
+state.maxCount=v;
+const extra=state.tags.length>v?'；当前已有 '+state.tags.length+' 个标签超过新上限，既有标签保留，删到上限以下前输入保持禁用':'';
+state.lastNote='标签总数上限已设为 '+v+' 个，剩余名额 '+Math.max(0,v-state.tags.length)+' 个'+extra;
+return{ok:true,changed:true,value:v};
+}
+function moveFocus(delta){
+if(delta!==1&&delta!==-1)return blocked('bad-dir','移焦方向只接受 ±1，已忽略');
+const n=state.tags.length;
+if(!n){state.focusIndex=-1;state.lastNote='当前没有标签，焦点留在输入框';return{ok:true,changed:false,focusIndex:-1};}
+const next=delta===1?(state.focusIndex>=n-1?-1:state.focusIndex+1):(state.focusIndex<=-1?n-1:state.focusIndex-1);
+const changed=next!==state.focusIndex;
+state.focusIndex=next;
+return{ok:true,changed,focusIndex:next};
+}
+function deleteFocused(source){
+if(state.focusIndex<0||state.focusIndex>=state.tags.length)return blocked('no-focus','焦点在输入框，没有聚焦中的标签可删除（先用 ← 移到标签上）');
+const idx=state.focusIndex;
+const r=removeTag(idx,source);
+if(r.ok){
+state.focusIndex=state.tags.length?Math.min(idx,state.tags.length-1):-1;
+state.lastNote='已删除聚焦的标签「'+r.tag+'」'+(state.focusIndex>=0?'，焦点移到「'+state.tags[state.focusIndex]+'」':'，焦点回到输入框');
+}
+return r;
+}
+function resetAll(){
+state.tags=DEFAULT_TAGS.slice();state.maxLen=DEFAULT_MAX_LEN;state.maxCount=DEFAULT_MAX_COUNT;state.focusIndex=-1;
+state.counts={adds:0,removes:0,blocked:0,empty:0,duplicate:0,tooLong:0,full:0,other:0};
+state.lastNote='已恢复默认：预置 '+DEFAULT_TAGS.length+' 个标签、单签上限 '+DEFAULT_MAX_LEN+' 字符、总数上限 '+DEFAULT_MAX_COUNT+' 个';
+return{ok:true};
+}
+function summary(s){
+return{tags:s.tags.slice(),count:s.tags.length,maxLen:s.maxLen,maxCount:s.maxCount,
+remaining:Math.max(0,s.maxCount-s.tags.length),full:s.tags.length>=s.maxCount,focusIndex:s.focusIndex,
+per:s.tags.map((t,i)=>({index:i,text:t,length:t.length,overLen:t.length>s.maxLen})),
+counts:{adds:s.counts.adds,removes:s.counts.removes,blocked:s.counts.blocked,empty:s.counts.empty,duplicate:s.counts.duplicate,tooLong:s.counts.tooLong,full:s.counts.full,other:s.counts.other}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const chipsEl=$('chips'),inputEl=$('tag-input'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function renderChips(s){
+chipsEl.innerHTML=s.per.map(p=>'<span class="chip'+(p.overLen?' over':'')+'">'+escapeHtml(p.text)+(p.overLen?'<span class="overmark" aria-hidden="true" title="超过当前单签上限，按既有口径保留">!</span>':'')+'<button type="button" class="rm" data-fkey="rm-'+p.index+'" data-remove="'+p.index+'" aria-label="删除标签 '+escapeHtml(p.text)+(p.overLen?'（超过当前单签上限，按既有口径保留）':'')+'">×</button></span>').join('');
+}
+function renderAll(){
+const s=summary(state);
+renderChips(s);
+inputEl.disabled=s.full;
+$('add-button').disabled=s.full;
+$('full-note').hidden=!s.full;
+$('field').classList.toggle('full',s.full);
+$('stat-count').textContent=String(s.count);
+$('stat-remaining').textContent=String(s.remaining);
+$('stat-adds').textContent=String(s.counts.adds);
+$('stat-removes').textContent=String(s.counts.removes);
+$('stat-empty').textContent=String(s.counts.empty);
+$('stat-duplicate').textContent=String(s.counts.duplicate);
+$('stat-toolong').textContent=String(s.counts.tooLong);
+$('stat-full').textContent=String(s.counts.full);
+$('maxlen-range').value=String(s.maxLen);
+$('maxlen-range-val').textContent=s.maxLen+' 字符';
+$('maxcount-range').value=String(s.maxCount);
+$('maxcount-range-val').textContent=s.maxCount+' 个';
+}
+function focusByIndex(){
+if(state.focusIndex<0){inputEl.focus();return;}
+const el=chipsEl.querySelector('[data-fkey="rm-'+state.focusIndex+'"]');
+if(el)el.focus();else inputEl.focus();
+}
+function afterChange(preferIndex){
+renderAll();
+if(typeof preferIndex==='number'){
+if(state.tags.length){
+const el=chipsEl.querySelector('[data-fkey="rm-'+Math.min(preferIndex,state.tags.length-1)+'"]');
+if(el){el.focus();return;}
+}
+inputEl.focus();
+}
+if(state.lastNote)setFeedback(state.lastNote);
+}
+function commitInput(source){
+const r=addTag(inputEl.value,source);
+if(r.ok)inputEl.value='';
+afterChange();
+}
+inputEl.addEventListener('keydown',e=>{
+if(e.isComposing||e.keyCode===229)return;
+if(e.key==='Enter'){e.preventDefault();commitInput('enter');}
+else if(e.key===','||e.key==='，'){e.preventDefault();commitInput('comma');}
+else if(e.key==='Backspace'&&inputEl.value===''){e.preventDefault();backspaceOnEmpty('keyboard');afterChange(state.tags.length-1);}
+else if(e.key==='ArrowLeft'&&inputEl.selectionStart===0&&inputEl.selectionEnd===0){e.preventDefault();moveFocus(-1);focusByIndex();}
+});
+inputEl.addEventListener('paste',e=>{
+const text=(e.clipboardData||window.clipboardData).getData('text');
+if(!/[,，、;；\n\r]/.test(text))return;
+e.preventDefault();
+commitPaste(text,'paste');
+afterChange();
+});
+inputEl.addEventListener('focus',()=>{state.focusIndex=-1;});
+$('add-button').addEventListener('click',()=>{commitInput('button');inputEl.focus();});
+$('field').addEventListener('click',e=>{
+if(e.target.closest('button'))return;
+if(!inputEl.disabled)inputEl.focus();
+});
+chipsEl.addEventListener('focusin',e=>{
+const btn=e.target.closest('[data-remove]');
+if(btn)state.focusIndex=Number(btn.getAttribute('data-remove'));
+});
+chipsEl.addEventListener('click',e=>{
+const btn=e.target.closest('[data-remove]');
+if(!btn)return;
+const idx=Number(btn.getAttribute('data-remove'));
+removeTag(idx,'pointer');
+afterChange(idx);
+});
+function onChipKeydown(e){
+const btn=e.target.closest('[data-remove]');
+if(!btn)return;
+if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+e.preventDefault();
+moveFocus(e.key==='ArrowRight'?1:-1);
+focusByIndex();
+}else if(e.key==='Delete'||e.key==='Backspace'){
+e.preventDefault();
+const idx=state.focusIndex;
+deleteFocused('keyboard');
+afterChange(idx);
+}
+}
+chipsEl.addEventListener('keydown',onChipKeydown);
+$('maxlen-range').addEventListener('input',e=>{setMaxLen(Number(e.target.value),'slider');renderAll();});
+$('maxlen-range').addEventListener('change',()=>{if(state.lastNote)setFeedback(state.lastNote);});
+$('maxcount-range').addEventListener('input',e=>{setMaxCount(Number(e.target.value),'slider');renderAll();});
+$('maxcount-range').addEventListener('change',()=>{if(state.lastNote)setFeedback(state.lastNote);});
+$('reset-button').addEventListener('click',()=>{resetAll();afterChange();inputEl.focus();});
+renderAll();
+setFeedback('已就绪：预置 3 个标签（晨雾 / 霜冻 / 山风），单签上限 12 字符、总数上限 10 个。试着粘贴「星空，溪流、鸟鸣」一次成多签，或重复输入「晨雾」看重复拦截。');
+</script>
+</body>
+</html>

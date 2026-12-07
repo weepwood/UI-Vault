@@ -1243,6 +1243,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon 官方 Svelte 组件库的溢出口径方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。成员文案均为自写虚构。
 - 链式内嵌第 131 轮（2026-12-07，主题：头像组实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 138. [在线标签输入 · 录入解析、去重校验与上限拦截](../demos/curated/tag-input-lab/index.html)
+
+- 来源：[Carbon Design System · Tag](https://carbondesignsystem.com/components/tag/usage/) 用法（四种变体中 dismissible 用于过滤与创建用户生成内容、带关闭图标；标题应简短、尽量在 20 字符内；关闭图标经 Tab 获得焦点、Enter/Space 删除）与 [Text input](https://carbondesignsystem.com/components/text-input/usage/) 用法（自由文本录入、helper text 说明格式并常驻、无效内容进入 error 态并给出错误信息、实时校验保持数据干净、计数到上限后阻止继续录入并提示）；实施前实际打开两个官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与键盘漫游按 APG 通用条目落实，不冒充规范原文；分隔符成签、粘贴拆分、四类拦截与上限可调为本实验自定口径。
+- 文件：`demos/curated/tag-input-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与标签文案均为本地虚构占位（云岭观测站观测记录关键词），状态只在页面内存，不联网、不保存。录入解析与校验状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测记录关键词标签（预置 3 个）——一切成签只经单入口 `addTag`：先 `normalizeTag` 规范化（trim、内部连续空白折叠为单个空格），再依次校验 empty（空）/ too-long（超单签长度）/ duplicate（`keyFor` 小写口径、不区分大小写）/ full（超总数上限），四类拦截分别计数并逐条播报原因，duplicate 排在 full 之前，成签成功才清空输入框、失败保留原文供修改；Enter 与中英文逗号成签（中文输入法组合态期间不触发），粘贴经 `parsePaste` 按中英文逗号、顿号、分号与换行拆分逐段走同一入口、`commitPaste` 汇总成败段数，不含分隔符的粘贴不接管、照常进入输入框；单签长度上限 4–24（默认 12）与总数上限 4–20（默认 10）可调且不追溯存量——调低后超长既有签标出保留、只拦截新录入，总数已满由 `summary` 的 full 派生禁用输入框与添加按钮并给出提示、删到上限以下恢复；删除只经 `removeTag`（点 ×、输入为空时退格经 `backspaceOnEmpty` 删末签、Delete 经 `deleteFocused` 删聚焦签），焦点位置 `focusIndex` 为逻辑状态，←/→ 经 `moveFocus` 在输入框与标签间首尾相接漫游、删除后焦点落到继任标签；标签总数、剩余名额与八项计数经 `summary` 同源派生；本页无逻辑时钟，`prefers-reduced-motion` 只关停过渡。与普通资产 multi-select-tags 的区别是自由录入解析与分级拦截（对方为从既有候选过滤点选成签的成品组件、无自由录入），与 mention-completion-lab 的区别是成签对象为用户原文文本（对方为补全选择既有对象），与 faceted-filter-lab 的区别是标签即录入数据本身（对方 chips 为筛选条件状态）。
+- 优先精调：addTag 的四类拦截顺序与计数口径、parsePaste 的分隔符集合与粘贴接管阈值、上限可调的不追溯口径与已满禁用、焦点状态机的首尾相接漫游与删除后继任、输入法组合态不触发成签。
+- 授权边界：仅参考 Carbon Tag 与 Text input 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。标签文案均为自写虚构。
+- 链式内嵌第 132 轮（2026-12-07，主题：标签输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
