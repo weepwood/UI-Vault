@@ -1378,6 +1378,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 MDN Intersection Observer 文档的判定语义，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。简报均为自写虚构。
 - 链式内嵌第 146 轮（2026-12-07，主题：滚动显现实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 153. [在线滑杆 · 单值调节、刻度吸附与数值播报](../demos/curated/slider-lab/index.html)
+
+- 来源：[W3C APG · Slider Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)（滑杆是在给定范围内选择一个值的输入、通常有可沿轨道移动的拇指；焦点落在拇指本身；→/↑ 加一步、←/↓ 减一步、Home 到第一个允许值、End 到最后一个允许值、PageUp/PageDown 为可选的更大幅度增减；拇指 role=slider 并带 aria-valuenow / aria-valuemin / aria-valuemax，数值不够友好时以 aria-valuetext 给出可读文本、温度示例以之传达单位，有可见标签时 aria-labelledby 引用，竖直滑杆另有 aria-orientation）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：吸附两档口径、四类拦截计数与切回吸附时全体重新对齐为自定口径，PageUp/PageDown 大步取 10 步（APG 未给数值），只做水平滑杆未做竖直变体。
+- 文件：`demos/curated/slider-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与参数均为本地虚构占位（云岭观测站环境参数三条滑杆：目标温度 −10–40°C 步长 0.5、相对湿度 0–100% 步长 1、曝光补偿 −3–+3 EV 步长 0.5），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：每条滑杆只存一个数值，一切改值只经单入口 `setValue`（指针拖动经轨道实测宽度换算 ratio、方向键与 PageUp/PageDown 经 `stepValue`、Home/End 经 `goBoundary`、点刻度标签直达，统一按查 id → 查数值 → 吸附 → 钳制 → 比较的顺序处理，bad-id / bad-value / at-min / at-max 分别拦截计数，钳制落位计 clamps 并注明）；snap 口径下目标值先经 `snapValue` 以 round 派生到最近刻度，free 口径下只钳制、拖动可停任意位置且方向键保留偏移，`onGrid` 派生是否在刻度上并在读数中标出；切回 snap 经 `setSnapMode` 让全体当前值重新对齐、移动条数计 aligns；刻度表 `ticksFor` 与位置 `percentOf` 同源派生，拇指 aria-valuenow / aria-valuetext（带单位可读文本）原位更新，aria-live 只播报落位结论、拖动松手才播报最终值。与 price-range-lab 的区别是单值对双拇指区间，与 stepper-lab 的区别是 slider 连续轨道对 spinbutton 离散解析，与 rating-lab 的区别是连续量调节对 radiogroup 离散评分，与普通资产 elastic-range-slider 等的区别是把多路径改值的收敛与吸附口径摊开为实验台（对方为写死参数的成品动效组件）。
+- 优先精调：setValue 的处理顺序与四类拦截、snapValue 的 round 派生、setSnapMode 的全体重新对齐、valueTextOf 的带单位文本、指针拖动的 quiet 与松手播报口径。
+- 授权边界：仅参考 APG Slider 模式的键盘与 aria 口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。参数均为自写虚构。
+- 链式内嵌第 147 轮（2026-12-07，主题：单滑杆实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
