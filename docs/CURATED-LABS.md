@@ -1045,6 +1045,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；即时判定与结算状态机代码为独立实现。数独为经典逻辑谜题玩法机制，题面与文案均为自写虚构。
 - 链式内嵌第 109 轮（2026-12-07，主题：数独竞速变体实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 116. [在线锚点导航 · 粘性定位、滚动监听与阅读进度](../demos/curated/anchor-nav-lab/index.html)
+
+- 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 中 [Global header](https://www.carbondesignsystem.com/building-blocks/core/patterns/global-header) 导航模式的左侧面板持久导航与位置感方向（UI Shell 左侧面板承载产品内导航且持久在场、导航给用户位置感帮助定向、视觉顺序与 DOM 顺序一致、地标区域分组）与状态反馈方向；实施前实际打开官方模式总览页与 Global header 模式页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
+- 文件：`demos/curated/anchor-nav-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；手册章节与正文为本地虚构占位，状态只在页面内存，不联网、不保存数据。scrollspy 当前章节判定与锚点跳转状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第二篇 layout 类 curated 实验。
+- 当前能力：虚构《云岭观测站访客手册》六章，章节高度由 `SECTIONS` 数据固定（430/560/390/620/470/530，总高 3000px）且渲染按同一数据定高，阅读区可视高 360px、最大滚动 2640px；左侧导航 `position:sticky` 粘性停靠、进度头在阅读区内 sticky；当前章节单入口 `setScrollTop` 同源派生——判定线 = 滚动位置 + 视口高 × 判定比例（默认 25%，滑杆 0–50% 可调），取判定线越过的最后一个章节顶部，滚到最大滚动强制最后一章（底部规则）；阅读进度 `progressAt` 同步进度条（role=progressbar）、百分比与当前章节标签，里程碑 25/50/75/100% 与章节进入经 aria-live 节流播报；已读口径为「曾成为当前章节」（跳转跳过的中间章节不算），`visitedSummary` 统计已读数与完成率；点锚点 `goToSection` 定位到章节顶部（钳制到最大滚动），滚动驱动与手动步进（位置滑杆、`stepSection` 上一章/下一章、Home/End）共用同一状态机，模式差异只在跳转呈现（平滑滚动 vs 直接跳转），减少动效时默认手动步进；导航列表仅在当前章节/已读签名变化时重建以免滚动高频重建打断焦点，导航项原生按钮全键盘可达、当前项 `aria-current`。与 sticky-scrollytelling-lab 的区别是连续滚动派生当前章节的 scrollspy（对方是粘性舞台离散步进叙事、无锚点与当前项高亮），与 parallax-lab 的区别是滚动位置只派生导航语义（对方驱动图层位移），与 command-palette 的区别是长文档中定位自己而非搜索命令。
+- 优先精调：判定线比例与底部规则口径、锚点跳转的平滑滚动与已读污染策略、章节高度与阅读区可视高、已读判定与完成率口径。
+- 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；scrollspy 与锚点跳转状态机代码为独立实现。手册章节与正文均为自写虚构。
+- 链式内嵌第 110 轮（2026-12-07，主题：锚点导航布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
