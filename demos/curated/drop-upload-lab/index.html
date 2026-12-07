@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>拖放上传实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，拖入高亮与状态色由此派生。
+   布局阈值：900px 以下控制栏移到队列下方；队列行在 560px 以下改为名称上、操作下的两行。
+   交互参数：JS 顶部 PARAMS（单文件上限 maxSizeMb、并发 concurrency、模拟速度 speedMbps、
+   允许扩展名 allowedExts），控制栏只改运行时副本；校验在 enqueueFiles 一次完成，
+   进度推进集中在 pumpQueue / tickQueue，暂停/取消/重试只改单项状态。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
+  --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
+  --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2{font-size:13px;margin:0 0 4px}
+.stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.dropzone{border:2px dashed #b6c4cf;border-radius:16px;background:var(--panel);padding:30px 18px;text-align:center;transition:border-color .15s ease,background .15s ease}
+.dropzone:hover{border-color:var(--accent)}
+.dropzone.is-dragging{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
+.dropzone svg{width:34px;height:34px;color:var(--accent)}
+.dropzone .dz-title{font-weight:650;margin:8px 0 4px}
+.dropzone .dz-hint{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
+.dropzone .dz-count{display:none;margin-top:10px;font-size:12px;font-weight:650;color:var(--accent)}
+.dropzone.is-dragging .dz-count{display:block}
+.dz-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 16px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.small{padding:5px 11px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.sim-note{margin:12px 2px 0;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.7}
+.total{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.total-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
+.total-head strong{font-size:13px}
+.total-head span{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.track{height:8px;border-radius:999px;background:#e2e9ee;overflow:hidden;margin-top:8px}
+.track i{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .18s ease}
+.track.is-done i{background:var(--ok)}
+.queue{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.queue:empty{display:none}
+.item{border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.item.is-rejected,.item.is-error{border-color:#efc4c0;background:var(--danger-soft)}
+.item.is-done{border-color:#b9d8c2;background:var(--ok-soft)}
+.item .name{font-weight:600;overflow-wrap:anywhere}
+.item .meta{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.item .status{font-size:12px;font-weight:650}
+.item .status.s-uploading{color:var(--accent)}
+.item .status.s-done{color:var(--ok)}
+.item .status.s-error,.item .status.s-rejected{color:var(--danger)}
+.item .status.s-paused,.item .status.s-queued,.item .status.s-cancelled{color:var(--muted)}
+.item .reason{grid-column:1/-1;color:var(--danger);font-size:12px;line-height:1.6}
+.item .bar{grid-column:1/-1;height:5px;border-radius:999px;background:#e2e9ee;overflow:hidden}
+.item .bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .18s ease}
+.item.is-done .bar i{background:var(--ok)}
+.item.is-error .bar i{background:var(--danger)}
+.item .ops{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.empty{color:var(--muted);font-size:12px;line-height:1.7;margin:14px 2px 0}
+.keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%}
+.panel .hint{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
+.readout{display:grid;gap:5px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink);font-weight:600}
+footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.item{grid-template-columns:minmax(0,1fr)}.item .ops{justify-content:flex-start}}
+@media (prefers-reduced-motion: reduce){
+  .dropzone,.track i,.item .bar i{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>拖放上传 · 拖入高亮、类型校验与队列进度</h1>
+      <p class="sub">把文件拖进虚线框，或点击选择、粘贴文件：先按类型与大小校验，通过的进入队列模拟上传，可暂停、取消、重试，总进度实时汇总。</p>
+    </div>
+    <span class="source">参考 <a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">Carbon File uploader</a> · Apache-2.0</span>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-labelledby="stage-title">
+      <h2 id="stage-title">上传区</h2>
+      <p class="note">支持图片、PDF、文本、CSV、JSON、ZIP、MP4/MOV；单文件上限与并发数在右侧可调。重复文件（同名同大小）会被拒绝并说明原因。</p>
+
+      <div class="dropzone" id="dropzone" role="button" tabindex="0"
+           aria-label="拖放区：把文件拖到这里，或按回车选择文件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <p class="dz-title">把文件拖到这里，或点击选择</p>
+        <p class="dz-hint">也可以复制文件后在本页粘贴。键盘聚焦本区域后按 <kbd>Enter</kbd> / <kbd>空格</kbd> 打开选择框。</p>
+        <p class="dz-count" id="drag-count">松手即可加入队列</p>
+        <div class="dz-actions">
+          <button type="button" class="btn primary" id="pick-btn">选择文件</button>
+          <button type="button" class="btn" id="demo-btn">加入演示文件</button>
+        </div>
+      </div>
+      <input class="sr-only" type="file" id="file-input" multiple
+             accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.txt,.md,.csv,.json,.zip,.mp4,.mov"
+             aria-label="选择要加入队列的文件">
+      <p class="sim-note">本地模拟：只读取文件名、大小与类型做校验，不读取内容、不真正上传。演示文件为虚构条目，其中一个会模拟失败一次，点「重试」可继续。</p>
+
+      <div class="total">
+        <div class="total-head">
+          <strong>总进度</strong>
+          <span id="total-text">队列为空</span>
+        </div>
+        <div class="track" id="total-track" role="progressbar" aria-label="上传总进度"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="total-bar"></i></div>
+        <div class="dz-actions" style="justify-content:flex-start">
+          <button type="button" class="btn small" id="pause-all">全部暂停</button>
+          <button type="button" class="btn small" id="resume-all">全部继续</button>
+          <button type="button" class="btn small" id="clear-done">清除已完成</button>
+        </div>
+      </div>
+
+      <ul class="queue" id="queue" aria-label="上传队列"></ul>
+      <p class="empty" id="queue-empty">队列还是空的。拖入文件，或点「加入演示文件」立刻看到校验、进度、暂停与重试的完整状态。</p>
+      <p class="keys">键盘：<kbd>Tab</kbd> 到拖放区后 <kbd>Enter</kbd> 选择文件；队列中每项的暂停 / 继续 / 取消 / 重试 / 移除都是普通按钮，可逐个聚焦操作。</p>
+      <p class="sr-only" role="status" aria-live="polite" id="live"></p>
+    </section>
+
+    <aside class="panel" aria-labelledby="panel-title">
+      <h2 id="panel-title">调参</h2>
+      <div class="group">
+        <label for="max-size">单文件上限 <output id="max-size-out">10 MB</output></label>
+        <input type="range" id="max-size" min="1" max="50" step="1" value="10">
+      </div>
+      <div class="group">
+        <label for="concurrency">并发数 <output id="concurrency-out">2</output></label>
+        <input type="range" id="concurrency" min="1" max="4" step="1" value="2">
+      </div>
+      <div class="group">
+        <label for="speed">模拟速度 <output id="speed-out">2.5 MB/s</output></label>
+        <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2.5">
+      </div>
+      <p class="hint">上限只影响之后加入的文件，已在队列中的不回溯拒绝；并发与速度立即作用于正在模拟的队列。</p>
+      <div class="readout" id="readout" aria-label="队列读数"></div>
+    </aside>
+  </div>
+
+  <footer>
+    设计参考：<a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">Carbon Design System · File uploader</a>
+    的拖放变体交互方向（拖入时边框变色变粗、点击或键盘激活、逐项状态与移除）；上游
+    <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。
+    本页为独立重实现，未复制或移植 Carbon 源码，未引入其依赖。与已有「文件选择与校验队列」的区别：那是点击选择后的预检反馈，本实验聚焦拖入高亮、粘贴加入与带暂停/取消/重试的队列进度状态机。
+  </footer>
+</div>
+
+<script>
+'use strict';
+/* 参数：校验与模拟节奏的默认值，控制栏改的是运行时副本。 */
+const PARAMS = {
+  maxSizeMb: 10,
+  concurrency: 2,
+  speedMbps: 2.5,
+  tickMs: 120,
+  allowedExts: ['png','jpg','jpeg','gif','webp','svg','pdf','txt','md','csv','json','zip','mp4','mov']
+};
+const STATUS_TEXT = {
+  queued: '排队中', uploading: '上传中', paused: '已暂停',
+  error: '上传失败', done: '已完成', rejected: '已拒绝', cancelled: '已取消'
+};
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const queueEl = document.getElementById('queue');
+const liveEl = document.getElementById('live');
+let items = [];
+let nextId = 1;
+let dragDepth = 0;
+let demoBatch = 0;
+
+function announce(message) { liveEl.textContent = message; }
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function extOf(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+/* 校验：类型、大小、重复三关，任一不过就以 rejected 入队并写清原因，不影响其他文件。 */
+function validateFile(file) {
+  const ext = extOf(file.name);
+  if (!PARAMS.allowedExts.includes(ext)) {
+    return '类型 .' + (ext || '未知') + ' 不在允许列表（图片 / PDF / 文本 / CSV / JSON / ZIP / MP4 / MOV）';
+  }
+  if (file.size > PARAMS.maxSizeMb * 1024 * 1024) {
+    return '大小 ' + formatSize(file.size) + ' 超过单文件上限 ' + PARAMS.maxSizeMb + ' MB';
+  }
+  if (items.some((it) => it.status !== 'rejected' && it.status !== 'cancelled' &&
+      it.name === file.name && it.size === file.size)) {
+    return '与队列中已有文件同名同大小，视为重复';
+  }
+  return '';
+}
+
+function enqueueFiles(files, sourceLabel) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let accepted = 0;
+  for (const file of list) {
+    const reason = validateFile(file);
+    items.push({
+      id: nextId++,
+      name: file.name,
+      size: Math.max(1, file.size || 1),
+      uploaded: 0,
+      status: reason ? 'rejected' : 'queued',
+      reason,
+      willFail: Boolean(file.willFail),
+      attempts: 0
+    });
+    if (!reason) accepted += 1;
+  }
+  announce(sourceLabel + '加入 ' + list.length + ' 个文件，其中 ' + accepted +
+    ' 个通过校验进入队列' + (list.length - accepted ? '，' + (list.length - accepted) + ' 个被拒绝，原因见队列。' : '。'));
+  pumpQueue();
+  renderQueue();
+}
+
+/* 并发泵：空位有多少就启动多少个排队项，暂停/完成/失败后重新泵一次。 */
+function pumpQueue() {
+  let running = items.filter((it) => it.status === 'uploading').length;
+  for (const item of items) {
+    if (running >= PARAMS.concurrency) break;
+    if (item.status === 'queued') {
+      item.status = 'uploading';
+      item.attempts += 1;
+      running += 1;
+    }
+  }
+}
+
+function tickQueue() {
+  let changed = false;
+  for (const item of items) {
+    if (item.status !== 'uploading') continue;
+    changed = true;
+    const jitter = 0.75 + ((item.id * 37) % 50) / 100;
+    item.uploaded += PARAMS.speedMbps * 1024 * 1024 * (PARAMS.tickMs / 1000) * jitter;
+    if (item.willFail && item.attempts === 1 && item.uploaded >= item.size * 0.62) {
+      item.uploaded = item.size * 0.62;
+      item.status = 'error';
+      item.reason = '模拟网络中断（演示失败一次），点重试从断点继续。';
+      announce(item.name + ' 上传失败，可重试。');
+      continue;
+    }
+    if (item.uploaded >= item.size) {
+      item.uploaded = item.size;
+      item.status = 'done';
+      item.reason = '';
+      announce(item.name + ' 已完成。');
+    }
+  }
+  if (changed) { pumpQueue(); renderQueue(); }
+}
+setInterval(tickQueue, PARAMS.tickMs);
+
+function pauseItem(id) {
+  const item = items.find((it) => it.id === id);
+  if (item && item.status === 'uploading') { item.status = 'paused'; pumpQueue(); renderQueue(); }
+}
+function resumeItem(id) {
+  const item = items.find((it) => it.id === id);
+  if (item && item.status === 'paused') { item.status = 'queued'; pumpQueue(); renderQueue(); }
+}
+function cancelItem(id) {
+  const item = items.find((it) => it.id === id);
+  if (item && ['queued', 'uploading', 'paused'].includes(item.status)) {
+    item.status = 'cancelled';
+    announce(item.name + ' 已取消。');
+    pumpQueue(); renderQueue();
+  }
+}
+function retryItem(id) {
+  const item = items.find((it) => it.id === id);
+  if (item && item.status === 'error') {
+    item.willFail = false;
+    item.reason = '';
+    item.status = 'queued';
+    announce(item.name + ' 重新排队。');
+    pumpQueue(); renderQueue();
+  }
+}
+function removeItem(id) {
+  const item = items.find((it) => it.id === id);
+  items = items.filter((it) => it.id !== id);
+  if (item) announce(item.name + ' 已从队列移除。');
+  pumpQueue(); renderQueue();
+}
+
+/* 总进度只统计通过校验的文件，被拒绝与已取消的不进分母，文案里写清口径。 */
+function totalProgress() {
+  const valid = items.filter((it) => it.status !== 'rejected' && it.status !== 'cancelled');
+  const totalBytes = valid.reduce((sum, it) => sum + it.size, 0);
+  const doneBytes = valid.reduce((sum, it) => sum + Math.min(it.uploaded, it.size), 0);
+  return { valid, totalBytes, doneBytes, ratio: totalBytes ? doneBytes / totalBytes : 0 };
+}
+
+function renderQueue() {
+  const focusKey = document.activeElement && document.activeElement.dataset
+    ? document.activeElement.dataset.focusKey : '';
+  queueEl.textContent = '';
+  document.getElementById('queue-empty').style.display = items.length ? 'none' : '';
+
+  for (const item of items) {
+    const li = document.createElement('li');
+    li.className = 'item is-' + item.status;
+
+    const main = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = item.name;
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const pct = Math.round((item.uploaded / item.size) * 100);
+    meta.textContent = formatSize(item.size) +
+      (item.status === 'rejected' ? '' : ' · 已传 ' + formatSize(Math.min(item.uploaded, item.size)) + '（' + pct + '%）');
+    main.append(name, meta);
+
+    const ops = document.createElement('div');
+    ops.className = 'ops';
+    const status = document.createElement('span');
+    status.className = 'status s-' + item.status;
+    status.textContent = STATUS_TEXT[item.status];
+    ops.append(status);
+    const addOp = (label, action, fn) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small';
+      btn.textContent = label;
+      btn.setAttribute('aria-label', label + ' ' + item.name);
+      btn.dataset.focusKey = action + '-' + item.id;
+      btn.addEventListener('click', () => fn(item.id));
+      ops.append(btn);
+    };
+    if (item.status === 'uploading') addOp('暂停', 'pause', pauseItem);
+    if (item.status === 'paused') addOp('继续', 'resume', resumeItem);
+    if (['queued', 'uploading', 'paused'].includes(item.status)) addOp('取消', 'cancel', cancelItem);
+    if (item.status === 'error') addOp('重试', 'retry', retryItem);
+    addOp('移除', 'remove', removeItem);
+
+    li.append(main, ops);
+    if (item.reason) {
+      const reason = document.createElement('p');
+      reason.className = 'reason';
+      reason.textContent = item.reason;
+      li.append(reason);
+    }
+    if (item.status !== 'rejected') {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', item.name + ' 上传进度');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-valuenow', String(pct));
+      const fill = document.createElement('i');
+      fill.style.width = pct + '%';
+      bar.append(fill);
+      li.append(bar);
+    }
+    queueEl.append(li);
+  }
+
+  const total = totalProgress();
+  const totalPct = Math.round(total.ratio * 100);
+  const track = document.getElementById('total-track');
+  track.setAttribute('aria-valuenow', String(totalPct));
+  track.classList.toggle('is-done', total.valid.length > 0 && total.ratio >= 1);
+  document.getElementById('total-bar').style.width = totalPct + '%';
+  const counts = {};
+  for (const item of items) counts[item.status] = (counts[item.status] || 0) + 1;
+  document.getElementById('total-text').textContent = items.length
+    ? '通过校验 ' + total.valid.length + ' 个 · ' + formatSize(total.doneBytes) + ' / ' +
+      formatSize(total.totalBytes) + '（' + totalPct + '%）'
+    : '队列为空';
+  document.getElementById('readout').innerHTML =
+    '<span>队列总数 <b>' + items.length + '</b></span>' +
+    '<span>上传中 <b>' + (counts.uploading || 0) + '</b> · 排队 <b>' + (counts.queued || 0) +
+    '</b> · 暂停 <b>' + (counts.paused || 0) + '</b></span>' +
+    '<span>完成 <b>' + (counts.done || 0) + '</b> · 失败 <b>' + (counts.error || 0) +
+    '</b> · 拒绝 <b>' + (counts.rejected || 0) + '</b> · 取消 <b>' + (counts.cancelled || 0) + '</b></span>';
+
+  if (focusKey) {
+    const next = queueEl.querySelector('[data-focus-key="' + focusKey + '"]');
+    if (next) next.focus();
+  }
+}
+
+/* 拖放：dragDepth 计数避免子元素进出导致高亮闪烁；窗口级 dragover/drop 兜底防浏览器打开文件。 */
+function setDragging(on, count) {
+  dropzone.classList.toggle('is-dragging', on);
+  document.getElementById('drag-count').textContent = on
+    ? '松手加入队列' + (count ? '（约 ' + count + ' 个文件）' : '') : '松手即可加入队列';
+}
+dropzone.addEventListener('dragenter', (event) => {
+  event.preventDefault();
+  dragDepth += 1;
+  setDragging(true, event.dataTransfer ? event.dataTransfer.items.length : 0);
+});
+dropzone.addEventListener('dragover', (event) => { event.preventDefault(); });
+dropzone.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) setDragging(false, 0);
+});
+function handleDrop(event) {
+  event.preventDefault();
+  dragDepth = 0;
+  setDragging(false, 0);
+  enqueueFiles(event.dataTransfer ? event.dataTransfer.files : [], '拖放');
+}
+dropzone.addEventListener('drop', handleDrop);
+window.addEventListener('dragover', (event) => event.preventDefault());
+window.addEventListener('drop', (event) => event.preventDefault());
+document.addEventListener('paste', (event) => {
+  const files = event.clipboardData ? event.clipboardData.files : null;
+  if (files && files.length) { event.preventDefault(); enqueueFiles(files, '粘贴'); }
+});
+
+dropzone.addEventListener('click', (event) => {
+  if (event.target.closest('button')) return;
+  fileInput.click();
+});
+dropzone.addEventListener('keydown', (event) => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target === dropzone) {
+    event.preventDefault();
+    fileInput.click();
+  }
+});
+document.getElementById('pick-btn').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  enqueueFiles(fileInput.files, '选择');
+  fileInput.value = '';
+});
+document.getElementById('demo-btn').addEventListener('click', () => {
+  demoBatch += 1;
+  const suffix = demoBatch > 1 ? '-' + demoBatch : '';
+  enqueueFiles([
+    { name: '季度报告' + suffix + '.pdf', size: 2.4 * 1024 * 1024 },
+    { name: '产品截图' + suffix + '.png', size: 860 * 1024 },
+    { name: '网络波动-重试示例' + suffix + '.zip', size: 4.2 * 1024 * 1024, willFail: true },
+    { name: '演示视频' + suffix + '.mp4', size: 18 * 1024 * 1024 },
+    { name: '安装包' + suffix + '.exe', size: 3 * 1024 * 1024 }
+  ], '演示文件');
+});
+document.getElementById('pause-all').addEventListener('click', () => {
+  for (const item of items) if (item.status === 'uploading') item.status = 'paused';
+  renderQueue();
+});
+document.getElementById('resume-all').addEventListener('click', () => {
+  for (const item of items) if (item.status === 'paused') item.status = 'queued';
+  pumpQueue(); renderQueue();
+});
+document.getElementById('clear-done').addEventListener('click', () => {
+  const before = items.length;
+  items = items.filter((it) => it.status !== 'done');
+  announce('已清除 ' + (before - items.length) + ' 个已完成文件。');
+  renderQueue();
+});
+
+function bindRange(id, outId, apply, format) {
+  const input = document.getElementById(id);
+  const out = document.getElementById(outId);
+  input.addEventListener('input', () => {
+    apply(Number(input.value));
+    out.textContent = format(Number(input.value));
+    pumpQueue(); renderQueue();
+  });
+}
+bindRange('max-size', 'max-size-out', (v) => { PARAMS.maxSizeMb = v; }, (v) => v + ' MB');
+bindRange('concurrency', 'concurrency-out', (v) => { PARAMS.concurrency = v; }, (v) => String(v));
+bindRange('speed', 'speed-out', (v) => { PARAMS.speedMbps = v; }, (v) => v.toFixed(1) + ' MB/s');
+
+renderQueue();
+</script>
+</body>
+</html>

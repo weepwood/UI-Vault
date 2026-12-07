@@ -3,11 +3,12 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {PROJECT_ROOT} from './lib/projects.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {collectPreviewHealth} from './lib/preview-health.mjs';
 const mode=process.argv[2];
 if(process.argv.length!==3||!['--live','--offline'].includes(mode))
  throw Error('用法：node scripts/preview-health.mjs --live|--offline');
-const assets=JSON.parse(await readFile(join(PROJECT_ROOT,'content/assets.json'),'utf8'));
+const assets=decodeAssetManifest(JSON.parse(await readFile(join(PROJECT_ROOT,'content/assets.json'),'utf8')));
 if(!Array.isArray(assets)||assets.some(a=>!a.id||!a.source))throw Error('Asset 清单格式不正确');
 const snapshot=mode==='--live'?await collectPreviewHealth(assets):createOfflinePreviewSnapshot(assets);
 const path=join(PROJECT_ROOT,'dist/content/preview-health.json');

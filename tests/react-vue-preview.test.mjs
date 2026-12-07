@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT, inspectCatalog} from '../scripts/lib/catalog.mjs';
 import {projectPreviewMarkup,projectRowSubtitle} from '../assets/core/workbench.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const candidates=[
   {id:'motion-lab',framework:'Vue',site:'https://weepwood.github.io/Motion-Lab/'},
@@ -29,7 +30,7 @@ test('React/Vue 在线预览地址来自单项资源注册表且已同步公开�
   }
 });
 test('三个框架项目右侧真实 iframe 预览并保持安全沙箱与原站入口',async()=>{
-  const assets=JSON.parse(await read('content/assets.json'));
+  const assets=decodeAssetManifest(JSON.parse(await read('content/assets.json')));
   for(const {id,site} of candidates){
     const asset=assets.find(x=>x.id===id);
     assert.ok(asset);
@@ -76,7 +77,7 @@ test('暖色扁平组件体系内嵌 Gr8r Studio 展示站并保留源仓链接'
   assert.doesNotMatch(markup,/allow-downloads|allow-same-origin/);
 });
 test('旧的 React/Vue 预览入口保持不变，未上线项目不伪造演示链接',async()=>{
-  const assets=JSON.parse(await read('content/assets.json'));
+  const assets=decodeAssetManifest(JSON.parse(await read('content/assets.json')));
   for(const id of ['fluxnav-start-page','kumo-edge-console','style-atlas','fontfolio','s2u-link-workbench'])
     assert.ok(assets.find(x=>x.id===id)?.siteUrl,'此前已存在的在线资源缺失：'+id);
   for(const id of ['mrr-admin','graphboard-workspace'])

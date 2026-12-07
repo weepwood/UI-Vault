@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线昼夜交替 · 时刻映射、关键帧插值与色温派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 结论（绿）、--warn 拦截（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台天空面板高约 320px，太阳/月亮为绝对定位圆盘，位置由高度角与弧段进度派生，地平线剪影压在底部。
+   数据口径：时刻只存一份分钟数（浮点，0 ≤ minutes < 1440），天空色、日月高度角、色温、时段与下一关键帧距离全部由纯函数派生，不另存第二份状态。
+   关键帧口径：KEYFRAMES 六帧（夜半 0:00 / 拂晓 5:30 / 黎明 7:30 / 正午 12:00 / 黄昏 18:30 / 入夜 21:30，各带天空 HSL）；skyColorOf 在相邻帧间插值——色相按 CSS Color 的 shorter hue 口径取最短路径（hueDelta 归一到 (−180, 180]），饱和度与明度线性 lerp；末帧到首帧跨午夜回绕（span 取到 1440）。
+   高度角口径：arcAltitude 以正弦日弧派生——太阳 6:00 升、18:00 落、峰值 62°、夜段最深 −26°；月亮 19:00 升、次日 7:00 落、峰值 48°、昼段最深 −18°（自定口径，非天文实测）。色温 temperatureOf 由太阳高度角线性映射到 1800–6600K 并钳制，只是等效示意。
+   改时刻口径：一切改时刻只经单入口 setTimeOfDay（时刻滑杆、步进 stepTime、时段预设 applyFrame、播放推进全部汇入）；非有限值记 bad-value 拦截、不改时刻；越界经 wrapMinutes 回绕 [0, 1440)，不钳制不报错。
+   播放口径：stepFrame 逻辑时钟推进，单步钳制 DT_CLAMP=100ms；速度四档 SPEEDS（慢速 5 / 常速 20 / 快速 60 / 飞逝 180 游戏分钟每现实秒）经 setSpeed 切换，未知档记 bad-speed 拦截；跨日累计 days；时段名变化时计 periodChanges 且只播报一次，同一时段内不重复播报。
+   播报口径：改时刻结论、拦截与时段切换经 aria-live 播报（announce 内置节流）；逐项读数由 timeReadout 与 summary 同源派生。
+   减少动效口径：prefers-reduced-motion 时自动时钟停转（stepFrame 不推进），改用「推进 10 秒」经 advanceTime 按当前速度分片走同一推进路径；天空色与全部派生口径完整保留。
+   与 count-up-lab 的区别：对方是单个数值按缓动曲线 tween 到目标；本实验是时刻驱动的关键帧插值，色相走最短路径、还带跨午夜回绕与日月弧线派生。与 parallax-lab 的区别：对方由滚动驱动图层位移，本实验由时刻（滑杆/播放）驱动。与 word-reveal-lab 的区别：对方把滚动进度映射到逐词显现度，本实验把时刻映射到连续天空色。与 spring-bounce-lab 的区别：对方是弹簧积分结算，本实验无速度状态、位置由时刻纯函数决定。
+   数据边界：场景、关键帧与速度档均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.act:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.step{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums}
+button.step:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.frames{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.frame{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff;text-align:left}
+.frame:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.frame .chip{display:block;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}
+.frame .nm{display:block;font-size:12px;margin-top:4px}
+.frame .tm{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type="range"]{flex:1;min-width:140px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.sky{position:relative;height:320px;overflow:hidden}
+.sun,.moon{position:absolute;width:44px;height:44px;border-radius:50%;transform:translate(-50%,50%)}
+.sun{background:radial-gradient(circle at 38% 38%,#fff7d6,#ffd94d 62%,#ffb52e);box-shadow:0 0 32px 8px rgba(255,205,64,.55)}
+.moon{background:radial-gradient(circle at 62% 38%,#fdfdf8,#d9dce6 65%,#b9bfce);box-shadow:0 0 22px 5px rgba(210,218,240,.4)}
+.stars{position:absolute;inset:0;pointer-events:none}
+.stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff}
+.ground{position:absolute;left:0;right:0;bottom:0;height:44px;background:#20242c;border-radius:46% 54% 0 0/100% 100% 0 0}
+.skyclock{position:absolute;top:12px;left:14px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+.skyperiod{position:absolute;top:56px;left:14px;font-size:14px;text-shadow:0 1px 6px rgba(0,0,0,.25)}
+.skybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);background:#fff}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线昼夜交替 · 时刻映射、关键帧插值与色温派生</h1>
+<p class="sub">虚构演示（动效实验）：云岭观测站天空面板。一天只存一份分钟数，天空色由六个关键帧在 HSL 空间按色相最短路径插值派生，太阳与月亮的高度角、色温与时段结论全部同源派生；拖动时刻、点时段预设或开播放，天空就跟着走。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>时段预设（关键帧）</h2>
+<div class="frames" id="frames"></div>
+<h2 style="margin-top:18px">时刻</h2>
+<div class="row">
+<label class="sr" for="time-slider">一天内的时刻（分钟）</label>
+<input type="range" id="time-slider" min="0" max="1439" step="1" value="450">
+<span class="rval" id="time-val"></span>
+</div>
+<div class="row">
+<button class="step" type="button" data-step-min="-60">−60 分</button>
+<button class="step" type="button" data-step-min="-10">−10 分</button>
+<button class="step" type="button" data-step-min="10">+10 分</button>
+<button class="step" type="button" data-step-min="60">+60 分</button>
+</div>
+<p class="muted">滑杆与步进都汇入同一入口：时刻越过 24:00 或 0:00 直接回绕，不钳制。滑杆可用方向键微调、PageUp / PageDown 跳 30 分、Home / End 到两端。</p>
+<h2 style="margin-top:18px">播放</h2>
+<div class="row">
+<button class="act" type="button" id="play-toggle" aria-pressed="false">播放</button>
+<button class="act" type="button" id="advance-time">推进 10 秒</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<div class="row" id="speeds" role="group" aria-label="播放速度"></div>
+<p class="muted">速度以「游戏分钟 / 现实秒」计。减少动效时自动播放停转，用「推进 10 秒」按当前速度分片推进同一状态机。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="readout-table" aria-label="昼夜状态逐项读数"></table>
+<div class="feedback" id="feedback">正在初始化天空面板…</div>
+</section>
+<section class="card" aria-label="昼夜交替舞台">
+<h2>舞台 · 云岭观测站天空面板</h2>
+<div class="stagebox">
+<div class="sky" id="sky">
+<div class="stars" id="stars"></div>
+<div class="sun" id="sun"></div>
+<div class="moon" id="moon"></div>
+<div class="ground"></div>
+<div class="skyclock" id="sky-clock">07:30</div>
+<div class="skyperiod" id="sky-period">黎明</div>
+</div>
+<div class="skybar" id="sky-bar"></div>
+</div>
+<h2 style="margin-top:18px">关键帧与当前插值段</h2>
+<table class="items" id="frames-table" aria-label="六个关键帧与当前所在插值段"></table>
+<p class="muted">色相插值按 CSS Color 的 shorter hue 口径：两帧色相差先归一到 (−180°, 180°] 再走最短弧，例如拂晓 265° 到黎明 28° 走 +123°（经品红、红到橙），而不是 −237° 的长路。跨午夜段（入夜 21:30 → 夜半 0:00）同样回绕。</p>
+</section>
+</div>
+<footer>色相插值口径依据 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method">MDN · &lt;color-interpolation-method&gt; CSS 类型</a>（极坐标色空间可指定色相插值方法 shorter / longer / increasing / decreasing hue，缺省为 shorter hue，规范为 CSS Color Module Level 5）；上游 MDN Web Docs（mdn/content）为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。本实验以手写纯函数在 HSL 空间复现 shorter hue 插值，关键帧时刻与色值、日弧公式、色温映射与播放速度均为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。场景与关键帧均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const MINUTES_PER_DAY=1440;
+const DT_CLAMP=100;
+const INITIAL_MINUTES=450;
+const KEYFRAMES=[
+{at:0,name:'夜半',h:238,s:58,l:9},
+{at:330,name:'拂晓',h:265,s:42,l:24},
+{at:450,name:'黎明',h:28,s:80,l:57},
+{at:720,name:'正午',h:205,s:76,l:63},
+{at:1110,name:'黄昏',h:18,s:84,l:52},
+{at:1290,name:'入夜',h:252,s:50,l:16}];
+const SPEEDS=[
+{id:'slow',name:'慢速',perSec:5},
+{id:'normal',name:'常速',perSec:20},
+{id:'fast',name:'快速',perSec:60},
+{id:'rush',name:'飞逝',perSec:180}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function wrapHue(h){return ((h%360)+360)%360;}
+function wrapMinutes(v){return ((v%MINUTES_PER_DAY)+MINUTES_PER_DAY)%MINUTES_PER_DAY;}
+function hueDelta(from,to){return ((to-from+540)%360)-180;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function segmentOf(minutes){const m=wrapMinutes(minutes);
+for(let i=0;i<KEYFRAMES.length;i+=1){const from=KEYFRAMES[i];
+const next=KEYFRAMES[(i+1)%KEYFRAMES.length];
+const span=(i===KEYFRAMES.length-1)?(MINUTES_PER_DAY-from.at):(next.at-from.at);
+const elapsed=(i===KEYFRAMES.length-1)?(m-from.at):(m-from.at);
+if(m>=from.at&&(i===KEYFRAMES.length-1||m<next.at)){
+return{index:i,from:from,to:next,span:span,progress:span>0?elapsed/span:0};}
+if(i===KEYFRAMES.length-1)return{index:i,from:from,to:next,span:span,progress:span>0?(m+MINUTES_PER_DAY-from.at)/span:0};}
+return{index:0,from:KEYFRAMES[0],to:KEYFRAMES[1],span:KEYFRAMES[1].at,progress:m/KEYFRAMES[1].at};}
+function skyColorOf(minutes){const seg=segmentOf(minutes);const t=seg.progress;
+return{h:wrapHue(seg.from.h+hueDelta(seg.from.h,seg.to.h)*t),
+s:lerp(seg.from.s,seg.to.s,t),l:lerp(seg.from.l,seg.to.l,t)};}
+function rgbOf(hsl){const h=wrapHue(hsl.h)/360,s=clamp(hsl.s,0,100)/100,l=clamp(hsl.l,0,100)/100;
+const c=(1-Math.abs(2*l-1))*s;const x=c*(1-Math.abs((h*6)%2-1));const m=l-c/2;
+let r=0,g=0,b=0;const seg=Math.floor(h*6)%6;
+if(seg===0){r=c;g=x;}else if(seg===1){r=x;g=c;}else if(seg===2){g=c;b=x;}
+else if(seg===3){g=x;b=c;}else if(seg===4){r=x;b=c;}else{r=c;b=x;}
+return{r:Math.round((r+m)*255),g:Math.round((g+m)*255),b:Math.round((b+m)*255)};}
+function hexOf(hsl){const rgb=rgbOf(hsl);
+function p2(v){const t=v.toString(16).toUpperCase();return t.length<2?'0'+t:t;}
+return '#'+p2(rgb.r)+p2(rgb.g)+p2(rgb.b);}
+function arcAltitude(m,rise,set,peak,depth){const span=(set-rise+MINUTES_PER_DAY)%MINUTES_PER_DAY;
+const t=(m-rise+MINUTES_PER_DAY)%MINUTES_PER_DAY;
+if(t<=span)return Math.sin(Math.PI*t/span)*peak;
+const nt=t-span;const nspan=MINUTES_PER_DAY-span;
+return -Math.sin(Math.PI*nt/nspan)*depth;}
+function sunAltitudeOf(minutes){return Math.round(arcAltitude(wrapMinutes(minutes),360,1080,62,26)*10)/10;}
+function moonAltitudeOf(minutes){return Math.round(arcAltitude(wrapMinutes(minutes),1140,420,48,18)*10)/10;}
+function temperatureOf(minutes){const alt=sunAltitudeOf(minutes);
+return Math.round(clamp(1900+(alt+10)*64,1800,6600)/10)*10;}
+function periodOf(minutes){const seg=segmentOf(minutes);
+return{index:seg.index,name:seg.from.name};}
+function nextFrameOf(minutes){const seg=segmentOf(minutes);
+return{name:seg.to.name,at:seg.to.at,inMinutes:Math.round(seg.span*(1-seg.progress))};}
+function formatClock(minutes){const m=Math.floor(wrapMinutes(minutes));
+const hh=Math.floor(m/60),mm=m%60;
+return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;}
+function speedById(id){for(let i=0;i<SPEEDS.length;i+=1){if(SPEEDS[i].id===id)return SPEEDS[i];}return null;}
+const state={minutes:INITIAL_MINUTES,playing:false,speedId:'normal',days:0,reduced:false,
+lastPeriod:periodOf(INITIAL_MINUTES).name,
+counts:{sets:0,periodChanges:0},rejects:{badValue:0,badSpeed:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function scanPeriod(announceChange){const p=periodOf(state.minutes);
+if(p.name===state.lastPeriod)return false;
+state.lastPeriod=p.name;state.counts.periodChanges+=1;
+if(announceChange)setFeedback('时段进入'+p.name+'：'+formatClock(state.minutes)+'，天空 '+hexOf(skyColorOf(state.minutes))+'，下一关键帧'+nextFrameOf(state.minutes).name+'还有 '+nextFrameOf(state.minutes).inMinutes+' 分钟。','ok',true);
+return true;}
+function setTimeOfDay(value){if(!isFinite(Number(value))){
+state.rejects.badValue+=1;
+setFeedback('改时刻被拦截：时刻必须是有限数值（bad-value），当前时刻不变。','warn',true);hooks.render();return false;}
+const wrapped=wrapMinutes(Number(value));
+if(Math.abs(wrapped-state.minutes)<0.0001){
+setFeedback('已是当前时刻 '+formatClock(state.minutes)+'，不重复记数。','',false);hooks.render();return true;}
+state.minutes=wrapped;state.counts.sets+=1;state.lastPeriod=periodOf(wrapped).name;
+const r=timeReadout();
+setFeedback('时刻已设为 '+r.clock+'（'+r.period+'）：天空 '+r.hex+'，太阳高度角 '+r.sunAlt+'°，色温约 '+r.kelvin+'K。','ok',true);
+hooks.render();return true;}
+function stepTime(delta){if(!isFinite(Number(delta))){
+state.rejects.badValue+=1;
+setFeedback('步进被拦截：步长必须是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+return setTimeOfDay(state.minutes+Number(delta));}
+function applyFrame(index){const f=KEYFRAMES[index];
+if(!f){state.rejects.badValue+=1;
+setFeedback('预设被拦截：关键帧下标越界（bad-value）。','warn',true);hooks.render();return false;}
+return setTimeOfDay(f.at);}
+function setSpeed(id){const sp=speedById(id);
+if(!sp){state.rejects.badSpeed+=1;
+setFeedback('速度被拦截：未知速度档（bad-speed），当前速度不变。','warn',true);hooks.render();return false;}
+if(sp.id===state.speedId){setFeedback('已是'+sp.name+'（'+sp.perSec+' 游戏分钟/秒）。','',false);hooks.render();return true;}
+state.speedId=sp.id;
+setFeedback('播放速度改为'+sp.name+'：每现实秒推进 '+sp.perSec+' 游戏分钟。','ok',true);hooks.render();return true;}
+function togglePlay(force){const next=(typeof force==='boolean')?force:!state.playing;
+if(next===state.playing){hooks.render();return state.playing;}
+state.playing=next;
+if(next&&state.reduced)setFeedback('已开启播放，但减少动效已开启：自动时钟停转，请用「推进 10 秒」分片推进。','',true);
+else setFeedback(next?('开始播放：以'+speedById(state.speedId).name+'推进时刻，时段切换会播报一次。'):('已暂停在 '+formatClock(state.minutes)+'（'+periodOf(state.minutes).name+'）。'),next?'ok':'',true);
+hooks.render();return state.playing;}
+function applyAdvance(gameMinutes){const total=state.minutes+gameMinutes;
+state.days+=Math.floor(total/MINUTES_PER_DAY);
+state.minutes=wrapMinutes(total);
+scanPeriod(true);}
+function stepFrame(dtMs){if(!state.playing||state.reduced)return false;
+if(!isFinite(Number(dtMs))||Number(dtMs)<=0)return false;
+const dt=Math.min(Number(dtMs),DT_CLAMP);
+applyAdvance(speedById(state.speedId).perSec*dt/1000);
+hooks.render();return true;}
+function advanceTime(ms){if(!isFinite(Number(ms))||Number(ms)<=0)return false;
+let remaining=Number(ms);
+while(remaining>0){const step=Math.min(DT_CLAMP,remaining);
+applyAdvance(speedById(state.speedId).perSec*step/1000);remaining-=step;}
+hooks.render();return true;}
+function setReduced(flag){state.reduced=!!flag;hooks.render();return state.reduced;}
+function timeReadout(){const m=state.minutes;const sky=skyColorOf(m);const seg=segmentOf(m);
+const next=nextFrameOf(m);
+return{clock:formatClock(m),minutes:Math.round(m*10)/10,
+h:Math.round(sky.h*10)/10,s:Math.round(sky.s*10)/10,l:Math.round(sky.l*10)/10,
+hex:hexOf(sky),sunAlt:sunAltitudeOf(m),moonAlt:moonAltitudeOf(m),kelvin:temperatureOf(m),
+period:periodOf(m).name,segmentFrom:seg.from.name,segmentTo:seg.to.name,
+segmentProgress:Math.round(seg.progress*1000)/10,
+nextName:next.name,nextIn:next.inMinutes,days:state.days,
+playing:state.playing,speedId:state.speedId,speedName:speedById(state.speedId).name};}
+function summary(){const r=timeReadout();
+return Object.assign({},r,{sets:state.counts.sets,periodChanges:state.counts.periodChanges,
+badValue:state.rejects.badValue,badSpeed:state.rejects.badSpeed});}
+function resetAll(){state.minutes=INITIAL_MINUTES;state.playing=false;state.speedId='normal';state.days=0;
+state.lastPeriod=periodOf(INITIAL_MINUTES).name;
+state.counts={sets:0,periodChanges:0};state.rejects={badValue:0,badSpeed:0};
+setFeedback('已全部复位：回到黎明 07:30，播放停止、速度常速，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+const STARS=[[6,14],[14,30],[23,9],[31,22],[40,12],[48,28],[57,8],[64,20],[71,32],[79,11],[86,24],[93,16],[11,44],[52,40],[68,46],[90,42],[36,38],[20,52],[76,54],[58,58]];
+document.getElementById('stars').innerHTML=STARS.map(function(p){
+return '<i style="left:'+p[0]+'%;top:'+p[1]+'%"></i>';}).join('');
+document.getElementById('frames').innerHTML=KEYFRAMES.map(function(f,i){
+return '<button class="frame" type="button" data-frame="'+i+'" aria-label="跳到关键帧 '+escapeHtml(f.name)+' '+formatClock(f.at)+'">'
++'<span class="chip" style="background:'+hexOf(f)+'"></span>'
++'<span class="nm">'+escapeHtml(f.name)+'</span><span class="tm">'+formatClock(f.at)+' · '+hexOf(f)+'</span></button>';}).join('');
+document.getElementById('speeds').innerHTML=SPEEDS.map(function(sp){
+return '<button class="act" type="button" data-speed="'+sp.id+'" aria-pressed="false">'+sp.name+' · '+sp.perSec+'/s</button>';}).join('');
+function horizonHex(sky){return hexOf({h:sky.h,s:Math.max(0,sky.s-8),l:Math.min(92,sky.l+20)});}
+function renderAll(){const s=summary();const sky=skyColorOf(state.minutes);
+const skyEl=document.getElementById('sky');
+skyEl.style.background='linear-gradient(180deg,'+s.hex+' 0%,'+horizonHex(sky)+' 78%,'+horizonHex(sky)+' 100%)';
+const textDark=s.l>52;
+skyEl.style.color=textDark?'#1c1e21':'#f5f6fa';
+document.getElementById('sky-clock').textContent=s.clock;
+document.getElementById('sky-period').textContent=s.period+' · '+s.hex+' · 约 '+s.kelvin+'K';
+const sun=document.getElementById('sun');
+const sunT=(state.minutes-360+MINUTES_PER_DAY)%MINUTES_PER_DAY;
+const sunDay=sunT<=720;
+sun.style.display=sunDay?'block':'none';
+if(sunDay){sun.style.left=(4+92*(sunT/720))+'%';sun.style.bottom=(6+Math.max(0,s.sunAlt)/62*66)+'%';}
+const moon=document.getElementById('moon');
+const moonT=(state.minutes-1140+MINUTES_PER_DAY)%MINUTES_PER_DAY;
+const moonUp=moonT<=720;
+moon.style.display=moonUp?'block':'none';
+if(moonUp){moon.style.left=(4+92*(moonT/720))+'%';moon.style.bottom=(6+Math.max(0,s.moonAlt)/48*60)+'%';}
+document.getElementById('stars').style.opacity=String(clamp(-s.sunAlt/26,0,1)*0.95);
+document.getElementById('sky-bar').innerHTML='<span class="tag">时段 '+escapeHtml(s.period)+'</span>'
++'<span class="tag">插值段 '+escapeHtml(s.segmentFrom)+' → '+escapeHtml(s.segmentTo)+' · '+s.segmentProgress+'%</span>'
++'<span class="tag">太阳 '+s.sunAlt+'°</span><span class="tag">月亮 '+s.moonAlt+'°</span>'
++'<span class="tag">下一关键帧 '+escapeHtml(s.nextName)+' · '+s.nextIn+' 分钟后</span>'
++'<span class="tag">已跨 '+s.days+' 天</span>';
+document.getElementById('time-slider').value=String(Math.floor(state.minutes));
+document.getElementById('time-val').textContent=s.clock;
+document.getElementById('play-toggle').setAttribute('aria-pressed',String(s.playing));
+document.getElementById('play-toggle').textContent=s.playing?'暂停':'播放';
+Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'),function(btn){
+btn.setAttribute('aria-pressed',String(btn.getAttribute('data-speed')===s.speedId));});
+document.getElementById('stats').innerHTML='<div><b>'+s.clock+'</b><span>当前时刻（唯一存储）</span></div><div><b>'+s.hex+'</b><span>天空色 HEX（派生）</span></div><div><b>'+s.kelvin+'K</b><span>等效色温（派生）</span></div><div><b>'+s.periodChanges+' 次</b><span>播放中时段切换</span></div>';
+document.getElementById('readout-table').innerHTML='<tr><th>量</th><th style="text-align:right">读数</th></tr>'
++'<tr><td>天空 HSL（插值派生）</td><td class="num">'+s.h+'° / '+s.s+'% / '+s.l+'%</td></tr>'
++'<tr><td>太阳高度角（正弦日弧）</td><td class="num">'+s.sunAlt+'°</td></tr>'
++'<tr><td>月亮高度角（正弦夜弧）</td><td class="num">'+s.moonAlt+'°</td></tr>'
++'<tr><td>时段（当前关键帧段）</td><td class="num">'+escapeHtml(s.period)+'</td></tr>'
++'<tr><td>距下一关键帧</td><td class="num">'+escapeHtml(s.nextName)+' · '+s.nextIn+' 分钟</td></tr>'
++'<tr><td>改时刻 / 拦截（坏值 / 坏速度档）</td><td class="num">'+s.sets+' / '+s.badValue+' / '+s.badSpeed+' 次</td></tr>';
+document.getElementById('frames-table').innerHTML='<tr><th>关键帧</th><th>时刻</th><th>天空色</th><th style="text-align:right">HSL</th></tr>'
++KEYFRAMES.map(function(f){const cur=periodOf(state.minutes).name===f.name;
+return '<tr><td>'+escapeHtml(f.name)+(cur?'（当前段）':'')+'</td><td>'+formatClock(f.at)+'</td><td>'+hexOf(f)+'</td><td class="num">'+f.h+'° / '+f.s+'% / '+f.l+'%</td></tr>';}).join('');
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+Array.prototype.forEach.call(document.querySelectorAll('[data-frame]'),function(btn){
+btn.addEventListener('click',function(){applyFrame(Number(btn.getAttribute('data-frame')));});});
+Array.prototype.forEach.call(document.querySelectorAll('[data-step-min]'),function(btn){
+btn.addEventListener('click',function(){stepTime(Number(btn.getAttribute('data-step-min')));});});
+Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'),function(btn){
+btn.addEventListener('click',function(){setSpeed(btn.getAttribute('data-speed'));});});
+const slider=document.getElementById('time-slider');
+slider.addEventListener('input',function(ev){setTimeOfDay(Number(ev.target.value));});
+slider.addEventListener('keydown',function(ev){
+if(ev.key==='PageUp'){ev.preventDefault();stepTime(30);}
+else if(ev.key==='PageDown'){ev.preventDefault();stepTime(-30);}});
+document.getElementById('play-toggle').addEventListener('click',function(){togglePlay();});
+document.getElementById('advance-time').addEventListener('click',function(){advanceTime(10000);});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+const mq=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+function syncReduced(){setReduced(!!(mq&&mq.matches));}
+if(mq&&mq.addEventListener)mq.addEventListener('change',syncReduced);
+syncReduced();
+setFeedback('天空面板就绪：初始时刻 07:30（黎明关键帧），天空 '+hexOf(skyColorOf(state.minutes))+'。拖动时刻滑杆、点时段预设，或开播放看六个关键帧如何插值衔接。','',false);
+renderAll();
+window.setInterval(function(){stepFrame(100);},100);
+</script>
+</main>
+</body>
+</html>

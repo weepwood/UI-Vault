@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT,checkEntry,checkCategories,inspectCatalog,formatManifest,safeRelativePath,normalizeEol} from '../scripts/lib/catalog.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const cats=[{id:'component',label:'组件',symbol:'◩'},{id:'reference',label:'参考',symbol:'⌘'}];
 const base={id:'sample-button',title:'示例按钮',description:'按钮示例',type:'component',source:'local',tags:['组件'],technologies:['HTML'],license:'原创示例',preview:'demos/components/sample-button/index.html',code:'demos/components/sample-button/index.html',created:'2026-11-21',featured:false,copyable:true,cover:'warm'};
 test('分类可扩展但不可重复或使用保留 ID',()=>{
@@ -52,7 +53,7 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
   const result=await inspectCatalog();
   assert.deepEqual(result.errors,[]);
   const curated=result.items.filter(x=>x.curated);
-  const ids=['command-palette','desktop-shell-lab','studio-project-workbench','gr8r-task-workbench','message-motion-lab','rare-interactions'];
+  const ids=['command-palette','desktop-shell-lab','studio-project-workbench','gr8r-task-workbench','message-motion-lab','rare-interactions','inertia-throw-lab','spring-cursor-lab','sticky-scrollytelling-lab','flip-grid-lab','chart-brush-lab','inline-edit-lab','drop-upload-lab','multi-step-form-lab','virtual-scroll-lab','modal-dialog-lab','cascade-tree-lab','kanban-drag-lab','rich-text-toolbar-lab','mention-completion-lab','diff-viewer-lab','week-schedule-lab','merge-conflict-lab','permission-matrix-lab','faceted-filter-lab','notification-center-lab','image-crop-lab','import-mapping-lab','gantt-lab','pivot-table-lab','flow-graph-lab','map-cluster-lab','audio-waveform-lab','undo-history-lab','multi-cursor-lab','video-timeline-lab','spreadsheet-formula-lab','whiteboard-freehand-lab','collab-cursor-lab','email-thread-lab','search-suggest-lab','month-calendar-lab','order-timeline-lab','price-range-lab','seat-map-lab','coupon-promo-lab','activity-rings-lab','podcast-queue-lab','smart-home-lab','prize-wheel-lab','flight-checkin-lab','pet-adoption-lab','telehealth-lab','secondhand-inspection-lab','online-course-lab','rental-viewing-lab','personal-training-lab','online-meeting-lab','housekeeping-lab','car-maintenance-lab','prescription-refill-lab','pet-boarding-lab','fitness-live-lab','moving-service-lab','legal-consult-lab','wedding-planning-lab','counseling-lab','renovation-lab','translation-lab','appliance-repair-lab','florist-lab','pet-medical-lab','eyewear-lab','photography-lab','music-practice-lab','tutoring-lab','pet-grooming-lab','dance-course-lab','calligraphy-lab','yoga-course-lab','go-game-lab','painting-lab','xiangqi-lab','piano-practice-lab','coding-lab','chess-lab','guitar-practice-lab','mental-math-lab','gomoku-lab','vocabulary-lab','sudoku-lab','minesweeper-lab','typing-lab','falling-blocks-lab','memory-match-lab','snake-lab','sliding-puzzle-lab','breakout-lab','one-stroke-lab','sokoban-lab','whack-mole-lab','rhythm-tap-lab','connect-four-lab','paddle-ball-lab','nonogram-lab','hex-minesweeper-lab','number-merge-lab','link-match-lab','two-way-stroke-lab','nonogram-race-lab','masonry-lab','parallax-lab','magnetic-hover-lab','spotlight-lab','sudoku-race-lab','anchor-nav-lab','tilt-lab','frozen-panes-lab','ripple-lab','split-pane-lab','particle-burst-lab','sticky-footer-lab','press-charge-lab','equal-height-lab','sticky-sidebar-lab','carousel-lab','rating-lab','stepper-lab','segmented-control-lab','checkbox-group-lab','switch-group-lab','tabs-lab','accordion-lab','breadcrumb-lab','pagination-lab','tooltip-lab','avatar-group-lab','tag-input-lab','count-up-lab','password-input-lab','skeleton-load-lab','count-badge-lab','date-input-lab','typewriter-lab','menu-button-lab','listbox-lab','time-input-lab','marquee-lab','feed-lab','treegrid-lab','alert-dialog-lab','scroll-reveal-lab','slider-lab','progress-bar-lab','word-reveal-lab','sortable-table-lab','meter-lab','scroll-snap-lab','toast-lab','spring-bounce-lab','color-picker-lab','day-night-lab'];
   assert.deepEqual(curated.map(x=>x.id).sort(),ids.sort());
   for(const a of curated){
     assert.equal(a.source,'local');assert.equal(a.copyable,true);
@@ -65,7 +66,7 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
 
  test('运行时拒绝空记录、重复 ID 和错误字段类型，完整目录保持兼容',async()=>{
  const {validateRuntimeCatalog}=await import('../assets/core/catalog.js');
- const assets=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+ const assets=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
  const categories=JSON.parse(await readFile(join(ROOT,'content/categories.json'),'utf8'));
  const projects=JSON.parse(await readFile(join(ROOT,'content/projects.json'),'utf8'));
  assert.doesNotThrow(()=>validateRuntimeCatalog(assets,categories,projects));

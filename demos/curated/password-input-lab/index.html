@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线密码输入 · 规则校验、强度派生与可见性切换</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 警示（橙）、--bad 未通过（红）、--good 通过/强（绿）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；密码字段为输入框 + 右侧可见性切换按钮的横向组合，按钮触达区不小于 40px 见方；强度条为 4 段等宽横条，段高 8px。
+来源口径：Carbon Design System 的 Text input 用法中 Password input 小节（密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求）与同页的实时校验口径（实时校验保持数据干净、无效内容进入 error 态并给出错误信息）。可见性切换与 helper text 按这两处落实。强度口径另参考 NIST SP 800-63B 的长度优先思想（美国政府出版物、公有领域）：长度是首要杠杆、组合（字符类）规则不被推荐、应允许粘贴与密码管理器、建议提供显示密码选项；本实验的简化偏离见下与 DESIGN——本实验仍保留字符类要求开关作为可调实验变量，正是为了让「规则通过 ≠ 强度高」的对照可现场演示，强度公式是自定简化（NIST 不提供强度评分公式），不冒充规范原文。
+核心口径一（输入单入口）：一切密码值变更只经 setPassword(value, source)——键入与粘贴都由 input 事件汇入这一条路径（粘贴不拦截、整段走同一入口，对应 NIST 允许粘贴的口径）；非文本以 bad-type 拦截，同值不重复计 edits。密码值只存页面内存 state，summary 只派生长度、字符类构成、逐条规则结果与强度，绝不把明文放进读数、播报或日志。
+核心口径二（规则由配置派生）：规则集不是写死的清单，而是 checkRules(pw, config) 按当前配置现算——长度下限三档（8/12/16) + 四个字符类要求开关（大写/小写/数字/符号）逐条给出 required 与 pass；改配置只改规则、不改密码本身，同一密码在不同配置下通过与否当场翻转。全部 required 规则通过才允许「确认设置」，确认只计次、不保存不发送，页内写明演示口径。
+核心口径三（强度独立派生）：strengthOf 纯函数派生 0–4 分——长度分（≥8 得 1、≥12 得 2、≥20 得 3，长度优先）+ 字符类多样性分（3 类得 1、4 类得 2）− 惩罚（3 个以上相同字符连续重复扣 1、4 个以上字符的升/降序序列扣 1)，钳制到 0–4。强度与规则相互独立：预置对照示例「Password1234」满足默认规则但强度只有 2（中等，含 1234 序列惩罚），「yunling station morning fog」长口令强度 3（较强）却因缺大写与数字不满足默认规则。强度呈现为分段条 + 文字等级同源呈现，不只靠颜色传达。
+核心口径四（可见性切换）：toggleVisibility 只翻 visible 标记并计数，输入框节点只构建一次、切换时仅改 type 属性（password/text)，不重建节点、不改值、不动规则与强度读数，焦点与光标位置保持；按钮以 aria-pressed 呈现状态、文字在「显示/隐藏」间切换。
+可调交互：长度下限分段按钮（8/12/16)、字符类要求开关组（4 个 checkbox)、可见性切换、两个对照示例填入、清空、确认设置、恢复默认。
+减少动效：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，校验、强度与切换口径不变。
+与近邻区别：tag-input-lab 是多值录入的解析与分级拦截（成签集合），本实验是单值秘密的规则与强度派生；inline-edit-lab 是行内编辑的保存/取消校验，本实验无编辑态切换、校验随输入实时派生；stepper-lab 是数值输入的解析与钳制，对象与口径都不同。
+数据边界：场景（云岭观测站账号注册）与示例密码均为本地虚构占位，状态只在页面内存，不联网、不保存；页内显著提示勿输入真实密码。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--bad:#b3261e;--good:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button.act[aria-pressed="true"]{background:#e8f0fe;border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.warnbox{border:1px solid var(--warn);background:#fdf0e0;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 14px}
+.pwfield{display:flex;gap:8px;align-items:stretch}
+#pw-input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;font-size:16px;padding:10px 12px;background:#fff;color:var(--ink)}
+#pw-input:focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);outline:none}
+#visibility-toggle{flex:none;min-width:64px}
+.rules{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.rules li{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.rules .mark{flex:none;width:20px;text-align:center;font-weight:700}
+.rules li.pass .mark{color:var(--good)}
+.rules li.fail .mark{color:var(--bad)}
+.rules li.off{color:var(--muted)}
+.rules .detail{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.segs{display:flex;gap:6px;margin:10px 0 6px}
+.segs i{flex:1;height:8px;border-radius:4px;background:#e0e0dc}
+.segs i.on-weak{background:#d93025}
+.segs i.on-mid{background:#e37400}
+.segs i.on-strong{background:#137333}
+.segctl{display:flex;gap:6px;flex-wrap:wrap}
+.checks{display:grid;gap:6px}
+.checks label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线密码输入 · 规则校验、强度派生与可见性切换</h1>
+<p class="sub">虚构演示（组件实验）：为云岭观测站账号注册设置密码。密码输入的关键不在输入框样式，而在<strong>规则与强度两套口径如何各自派生</strong>——规则集由配置（长度下限、字符类要求）现算逐条校验，强度分由长度、字符类多样性与重复/序列惩罚纯函数派生，两者相互独立：满足规则不等于强，强也不等于满足规则。本实验把一切输入收进单入口 <code>setPassword</code>，密码只存页面内存、读数只呈现长度与构成、绝不回显明文。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>规则配置</h2>
+<div class="row" role="group" aria-label="长度下限">
+<span class="muted">长度下限</span>
+<span class="segctl" id="minlen-group">
+<button class="act" type="button" data-minlen="8" aria-pressed="false">8</button>
+<button class="act" type="button" data-minlen="12" aria-pressed="true">12</button>
+<button class="act" type="button" data-minlen="16" aria-pressed="false">16</button>
+</span>
+</div>
+<div class="checks" id="require-group" role="group" aria-label="字符类要求">
+<label><input type="checkbox" data-require="upper" checked> 必须包含大写字母</label>
+<label><input type="checkbox" data-require="lower" checked> 必须包含小写字母</label>
+<label><input type="checkbox" data-require="digit" checked> 必须包含数字</label>
+<label><input type="checkbox" data-require="symbol"> 必须包含符号</label>
+</div>
+<div class="row">
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">密码读数（不含明文）</h2>
+<div class="stats">
+<div><b id="stat-length">—</b><span>密码长度</span></div>
+<div><b id="stat-distinct">—</b><span>字符类种数</span></div>
+<div><b id="stat-rules">—</b><span>规则通过</span></div>
+<div><b id="stat-strength">—</b><span>强度分（0–4）</span></div>
+<div><b id="stat-edits">—</b><span>累计输入变更</span></div>
+<div><b id="stat-toggles">—</b><span>可见性切换</span></div>
+<div><b id="stat-confirms">—</b><span>确认设置</span></div>
+<div><b id="stat-unmet">—</b><span>拦截 · 规则未过确认</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">规则：长度下限三档可调、四个字符类要求可开关，规则集按当前配置由 checkRules 现算；改配置只改规则不改密码。强度：strengthOf 独立派生——长度分（≥8/≥12/≥20 得 1/2/3）+ 多样性分（3 类 1 分、4 类 2 分）− 惩罚（相同字符连续重复 ≥3 扣 1、升/降序序列 ≥4 扣 1)，钳制 0–4。两个预置示例是对照组：「Password1234」满足默认规则、强度 2（中等）；长口令「yunling station morning fog」强度 3（较强）却不满足默认规则（缺大写与数字）——这正是 NIST SP 800-63B 长度优先、组合规则不被推荐的直观演示。可见性切换只改呈现：不改值、不重建输入框、焦点与光标保持。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>设置观测站账号密码</h2>
+<p class="warnbox"><strong>演示页，请勿输入真实密码。</strong>本页为虚构实验：密码只存在页面内存中，读数与播报只呈现长度、字符类构成、规则结果与强度分，绝不回显、不记录明文；不联网、不保存、不发送。</p>
+<label for="pw-input">新密码</label>
+<div class="pwfield">
+<input id="pw-input" type="password" placeholder="输入一段虚构密码试试" aria-describedby="pw-help" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+<button class="act" type="button" id="visibility-toggle" aria-pressed="false" aria-controls="pw-input">显示</button>
+</div>
+<p class="muted" id="pw-help">键盘：直接键入或粘贴（粘贴不拦截、整段走同一校验入口）；可见性按钮可 Tab 到达、Enter/Space 切换显示与隐藏，切换不改变密码值。规则与强度随输入实时派生，下方逐条呈现。</p>
+<ul class="rules" id="rules-list" aria-label="规则校验结果"></ul>
+<h2 style="margin-top:18px">强度（与规则独立）</h2>
+<div class="segs" id="strength-segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<p style="margin:4px 0"><strong id="strength-label">未输入</strong> <span class="muted" id="strength-detail"></span></p>
+<div class="row">
+<button class="act" type="button" id="example-compliant">填入示例 · 合规但强度一般</button>
+<button class="act" type="button" id="example-passphrase">填入示例 · 长口令更强但不合规</button>
+<button class="act" type="button" id="clear-button">清空</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="confirm-button" disabled>确认设置（演示：只计数，不保存）</button>
+</div>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（IBM Carbon Design System，Apache-2.0）中的 Password input 小节：密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求；同页实时校验口径（实时校验保持数据干净、无效内容给出错误信息）。强度口径参考 <a href="https://pages.nist.gov/800-63-3/sp800-63b.html">NIST SP 800-63B</a>（美国政府出版物，公有领域）的长度优先思想：长度是首要杠杆、字符组合规则不被推荐、应允许粘贴与密码管理器、建议提供显示密码选项。本实验的简化偏离：字符类要求开关是作为实验变量保留的对照组（NIST 口径下应可全部关闭），强度公式为自定简化、NIST 不提供强度评分公式，长度下限三档（8/12/16）是实验变量而非 NIST 数值（第 4 版单因素最低已提至 15)。本页为独立重实现，未复制 Carbon 组件源码。场景与示例密码均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const MIN_LEN_OPTIONS=[8,12,16];
+const DEFAULT_MIN_LEN=12;
+const CLASS_KEYS=['upper','lower','digit','symbol'];
+const CLASS_LABELS={upper:'大写字母',lower:'小写字母',digit:'数字',symbol:'符号（含空格与标点）'};
+const STRENGTH_LABELS=['很弱','较弱','中等','较强','很强'];
+const EXAMPLE_COMPLIANT='Password1234';
+const EXAMPLE_PASSPHRASE='yunling station morning fog';
+const DEFAULT_REQUIRE={upper:true,lower:true,digit:true,symbol:false};
+const state={password:'',minLen:DEFAULT_MIN_LEN,require:{...DEFAULT_REQUIRE},visible:false,
+counts:{edits:0,toggles:0,confirms:0,blocked:0,badType:0,badValue:0,rulesUnmet:0},lastNote:''};
+function blocked(reason,note){
+state.counts.blocked++;
+if(reason==='bad-type')state.counts.badType++;
+else if(reason==='bad-value')state.counts.badValue++;
+else if(reason==='rules-unmet')state.counts.rulesUnmet++;
+state.lastNote=note;
+return{ok:false,reason};
+}
+function classCounts(pw){
+const c={upper:0,lower:0,digit:0,symbol:0};
+if(typeof pw!=='string')return c;
+for(const ch of pw){
+if(ch>='A'&&ch<='Z')c.upper++;
+else if(ch>='a'&&ch<='z')c.lower++;
+else if(ch>='0'&&ch<='9')c.digit++;
+else c.symbol++;
+}
+return c;
+}
+function distinctClasses(c){return CLASS_KEYS.filter(k=>c[k]>0).length;}
+function checkRules(pw,cfg){
+const c=classCounts(pw);
+const len=typeof pw==='string'?pw.length:0;
+const rules=[{key:'length',label:'长度至少 '+cfg.minLen+' 个字符',required:true,pass:len>=cfg.minLen,detail:'当前 '+len+' 个'}];
+for(const k of CLASS_KEYS){
+rules.push({key:'class-'+k,label:'包含'+CLASS_LABELS[k],required:!!cfg.require[k],pass:c[k]>0,detail:'当前 '+c[k]+' 个'});
+}
+return rules;
+}
+function rulesAllPass(rules){return rules.every(r=>!r.required||r.pass);}
+function repeatRun(pw){
+let best=0,run=0,prev=null;
+for(const ch of pw){run=(ch===prev)?run+1:1;prev=ch;if(run>best)best=run;}
+return best;
+}
+function sequenceRun(pw){
+if(!pw.length)return 0;
+let best=1,run=1,dir=0;
+for(let i=1;i<pw.length;i++){
+const d=pw.charCodeAt(i)-pw.charCodeAt(i-1);
+if((d===1||d===-1)&&d===dir)run++;
+else if(d===1||d===-1){dir=d;run=2;}
+else{dir=0;run=1;}
+if(run>best)best=run;
+}
+return best;
+}
+function strengthOf(pw){
+if(typeof pw!=='string')return null;
+const c=classCounts(pw);
+const distinct=distinctClasses(c);
+const lengthPoints=pw.length>=20?3:pw.length>=12?2:pw.length>=8?1:0;
+const classPoints=distinct>=4?2:distinct===3?1:0;
+let penalty=0;const penaltyNotes=[];
+if(repeatRun(pw)>=3){penalty+=1;penaltyNotes.push('相同字符连续重复 ≥3，扣 1 分');}
+if(sequenceRun(pw)>=4){penalty+=1;penaltyNotes.push('存在 ≥4 字符的升序或降序序列，扣 1 分');}
+const raw=lengthPoints+classPoints-penalty;
+const score=pw.length===0?0:Math.max(0,Math.min(4,raw));
+return{score,label:pw.length===0?'未输入':STRENGTH_LABELS[score],empty:pw.length===0,length:pw.length,classes:c,distinct,lengthPoints,classPoints,penalty,penaltyNotes,raw};
+}
+function setPassword(value,source){
+if(typeof value!=='string')return blocked('bad-type','密码内容不是文本，已忽略本次输入');
+if(value===state.password){state.lastNote='密码未变化（当前 '+value.length+' 个字符）';return{ok:true,changed:false};}
+state.password=value;
+state.counts.edits++;
+const s=summary(state);
+state.lastNote='已输入 '+s.length+' 个字符：规则通过 '+s.passedCount+'/'+s.requiredCount+' 条，强度「'+s.strength.label+'」（'+s.strength.score+'/4）——读数不回显明文';
+return{ok:true,changed:true};
+}
+function setMinLen(value,source){
+if(typeof value!=='number'||!MIN_LEN_OPTIONS.includes(value))return blocked('bad-value','长度下限只接受 8 / 12 / 16，已忽略本次调整');
+if(value===state.minLen){state.lastNote='长度下限已是 '+value+' 个字符，未变化';return{ok:true,changed:false,value};}
+state.minLen=value;
+const s=summary(state);
+state.lastNote='长度下限已设为 '+value+' 个字符；当前密码 '+s.length+' 个字符，规则通过 '+s.passedCount+'/'+s.requiredCount+' 条（改配置只改规则、不改密码本身）';
+return{ok:true,changed:true,value};
+}
+function setRequire(key,on,source){
+if(!CLASS_KEYS.includes(key)||typeof on!=='boolean')return blocked('bad-value','字符类要求只接受 upper/lower/digit/symbol 与布尔开关，已忽略本次调整');
+if(state.require[key]===on){state.lastNote='「包含'+CLASS_LABELS[key]+'」要求已是'+(on?'开启':'关闭')+'，未变化';return{ok:true,changed:false,key};}
+state.require[key]=on;
+const s=summary(state);
+state.lastNote='已'+(on?'开启':'关闭')+'「包含'+CLASS_LABELS[key]+'」要求；当前规则通过 '+s.passedCount+'/'+s.requiredCount+' 条';
+return{ok:true,changed:true,key};
+}
+function toggleVisibility(source){
+state.visible=!state.visible;
+state.counts.toggles++;
+state.lastNote=state.visible?'已切换为明文显示：只改呈现方式，密码值、规则与强度读数都不变':'已切回隐藏显示：密码值保持不变，焦点与光标位置保持';
+return{ok:true,visible:state.visible};
+}
+function confirmPassword(source){
+const s=summary(state);
+if(s.length===0)return blocked('rules-unmet','密码为空，不能确认设置；先输入一段虚构密码');
+if(!s.allPass)return blocked('rules-unmet','规则尚未全部通过（'+s.passedCount+'/'+s.requiredCount+'），不能确认设置；未通过：'+s.rules.filter(r=>r.required&&!r.pass).map(r=>r.label).join('、'));
+state.counts.confirms++;
+state.lastNote='已确认设置（演示口径：第 '+state.counts.confirms+' 次确认，只计数、不保存、不发送，密码仍只在页面内存）';
+return{ok:true,confirms:state.counts.confirms};
+}
+function resetAll(){
+state.password='';state.minLen=DEFAULT_MIN_LEN;state.require={...DEFAULT_REQUIRE};state.visible=false;
+state.counts={edits:0,toggles:0,confirms:0,blocked:0,badType:0,badValue:0,rulesUnmet:0};
+state.lastNote='已恢复默认：长度下限 '+DEFAULT_MIN_LEN+'、要求大写/小写/数字、密码已清空';
+return{ok:true};
+}
+function summary(s){
+const rules=checkRules(s.password,{minLen:s.minLen,require:s.require});
+const strength=strengthOf(s.password);
+const required=rules.filter(r=>r.required);
+return{length:s.password.length,classes:strength.classes,distinct:strength.distinct,rules,
+requiredCount:required.length,passedCount:required.filter(r=>r.pass).length,allPass:rulesAllPass(rules),
+strength,visible:s.visible,minLen:s.minLen,require:{...s.require},
+counts:{edits:s.counts.edits,toggles:s.counts.toggles,confirms:s.counts.confirms,blocked:s.counts.blocked,badType:s.counts.badType,badValue:s.counts.badValue,rulesUnmet:s.counts.rulesUnmet}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const inputEl=$('pw-input'),toggleEl=$('visibility-toggle'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<900)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function renderRules(s){
+$('rules-list').innerHTML=s.rules.map(r=>{
+if(!r.required)return '<li class="off"><span class="mark" aria-hidden="true">–</span><span>'+escapeHtml(r.label)+'（未启用）</span><span class="detail">'+escapeHtml(r.detail)+'</span></li>';
+return '<li class="'+(r.pass?'pass':'fail')+'"><span class="mark" aria-hidden="true">'+(r.pass?'✓':'✗')+'</span><span>'+escapeHtml(r.label)+'</span><span class="detail">'+escapeHtml(r.detail)+'</span></li>';
+}).join('');
+}
+function renderAll(){
+const s=summary(state);
+const wantType=s.visible?'text':'password';
+if(inputEl.type!==wantType)inputEl.type=wantType;
+toggleEl.setAttribute('aria-pressed',String(s.visible));
+toggleEl.textContent=s.visible?'隐藏':'显示';
+renderRules(s);
+const segs=$('strength-segs').children;
+const segClass=s.strength.score>=3?'on-strong':s.strength.score===2?'on-mid':'on-weak';
+for(let i=0;i<segs.length;i++)segs[i].className=i<s.strength.score?segClass:'';
+$('strength-label').textContent='强度：'+s.strength.label+(s.strength.empty?'':'（'+s.strength.score+'/4）');
+$('strength-detail').textContent=s.strength.empty?'输入后由长度、多样性与惩罚同源派生':'长度分 '+s.strength.lengthPoints+' + 多样性分 '+s.strength.classPoints+(s.strength.penalty?' − 惩罚 '+s.strength.penalty+'（'+s.strength.penaltyNotes.join('；')+'）':'')+'；构成 大写 '+s.classes.upper+' · 小写 '+s.classes.lower+' · 数字 '+s.classes.digit+' · 符号 '+s.classes.symbol;
+document.querySelectorAll('#minlen-group [data-minlen]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.getAttribute('data-minlen'))===s.minLen)));
+document.querySelectorAll('#require-group [data-require]').forEach(cb=>{cb.checked=!!s.require[cb.getAttribute('data-require')];});
+$('confirm-button').disabled=!s.allPass;
+$('stat-length').textContent=String(s.length);
+$('stat-distinct').textContent=String(s.distinct)+' 类';
+$('stat-rules').textContent=s.passedCount+'/'+s.requiredCount;
+$('stat-strength').textContent=s.strength.empty?'—':String(s.strength.score);
+$('stat-edits').textContent=String(s.counts.edits);
+$('stat-toggles').textContent=String(s.counts.toggles);
+$('stat-confirms').textContent=String(s.counts.confirms);
+$('stat-unmet').textContent=String(s.counts.rulesUnmet);
+}
+function afterChange(){
+renderAll();
+if(state.lastNote)setFeedback(state.lastNote);
+}
+inputEl.addEventListener('input',()=>{setPassword(inputEl.value,'input');afterChange();});
+toggleEl.addEventListener('click',()=>{toggleVisibility('button');afterChange();});
+document.querySelectorAll('#minlen-group [data-minlen]').forEach(b=>b.addEventListener('click',()=>{setMinLen(Number(b.getAttribute('data-minlen')),'button');afterChange();}));
+document.querySelectorAll('#require-group [data-require]').forEach(cb=>cb.addEventListener('change',()=>{setRequire(cb.getAttribute('data-require'),cb.checked,'checkbox');afterChange();}));
+$('example-compliant').addEventListener('click',()=>{setPassword(EXAMPLE_COMPLIANT,'example');inputEl.value=EXAMPLE_COMPLIANT;afterChange();inputEl.focus();});
+$('example-passphrase').addEventListener('click',()=>{setPassword(EXAMPLE_PASSPHRASE,'example');inputEl.value=EXAMPLE_PASSPHRASE;afterChange();inputEl.focus();});
+$('clear-button').addEventListener('click',()=>{setPassword('','button');inputEl.value='';afterChange();inputEl.focus();});
+$('confirm-button').addEventListener('click',()=>{confirmPassword('button');afterChange();});
+$('reset-button').addEventListener('click',()=>{resetAll();inputEl.value='';afterChange();inputEl.focus();});
+renderAll();
+setFeedback('已就绪：默认规则为长度 ≥12 且包含大写、小写与数字。试着填入两个对照示例，看「合规但强度一般」与「更强但不合规」的对照，或关闭全部字符类要求、只留长度——那是 NIST 长度优先的口径。切记勿输入真实密码。');
+</script>
+</body>
+</html>

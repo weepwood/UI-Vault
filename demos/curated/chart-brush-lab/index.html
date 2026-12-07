@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>图表框选刷选实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --brush，选区色相由控制栏改写。
+   布局阈值：920px 以下统计与明细移到图表下方；SVG 用 viewBox 自适应，坐标换算不依赖像素宽。
+   交互参数：JS 顶部 PARAMS（吸附 snapHours、手柄 handleWidth、选区透明度 brushOpacity、
+   最小跨度 minSpanHours），控制栏只改运行时副本。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
+  --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8; --brush:#1f6fb2;
+  --brush-opacity:.18; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.act{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 14px;font-size:13px;transition:background .18s ease,border-color .18s ease}
+.act:hover{background:var(--accent-soft);border-color:var(--accent)}
+.range-readout{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.range-readout strong{color:var(--ink)}
+.chart-shell{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(180deg,#fbfcfd,#f4f8fa);overflow:hidden}
+svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+svg:focus-visible{outline-offset:-2px}
+.grid-line{stroke:#dce5eb;stroke-width:1}
+.axis-label{fill:#617783;font-size:12px}
+.area{fill:rgba(31,111,178,.13)}
+.line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.point{fill:#fff;stroke:var(--accent);stroke-width:2;transition:opacity .16s ease,r .16s ease}
+.point.is-dim{opacity:.22}
+.point.is-selected{fill:var(--accent)}
+.brush-selection{fill:var(--brush);fill-opacity:var(--brush-opacity);stroke:var(--brush);stroke-width:1.5;cursor:move}
+.brush-handle{fill:var(--brush);stroke:#fff;stroke-width:1.5;cursor:ew-resize}
+.brush-grip{stroke:#fff;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.brush-overlay{fill:transparent;cursor:crosshair}
+.selection-label{fill:var(--ink);font-size:12px;font-weight:650;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:12px 2px 0}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px}
+.stat span{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
+.stat strong{font-size:19px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-weight:500}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%;accent-color:var(--accent)}
+.group select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 8px}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+.detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.detail h3{font-size:13px;margin:0}
+.detail-list{max-height:238px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px}
+.detail-row{display:grid;grid-template-columns:76px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.detail-row.is-selected{background:var(--accent-soft);color:var(--ink);font-weight:650}
+.detail-bar{height:7px;border-radius:999px;background:#dbe7ef;overflow:hidden}
+.detail-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.empty{color:var(--muted);line-height:1.7;padding:8px}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:920px){
+  .layout{grid-template-columns:1fr}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .panel h2,.stats,.detail{grid-column:1/-1}
+}
+@media (max-width:520px){
+  .stage{padding:12px}
+  .range-readout{margin-left:0;width:100%}
+  .detail-row{grid-template-columns:66px 1fr auto}
+}
+@media (prefers-reduced-motion: reduce){
+  .act,.point{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>图表框选刷选 · 拖选区间与联动统计</h1>
+      <p class="sub">在 72 小时虚构请求量曲线上拖出选区，选区可以整体移动、拖左右手柄缩放、双击清除；均值、峰值、样本数和明细高亮实时联动。</p>
+    </div>
+    <p class="source">参考 <a href="https://d3js.org/d3-brush">D3 brush</a> · 独立重实现</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-label="时间序列框选演示">
+      <div class="toolbar" role="group" aria-label="选区操作">
+        <button class="act" id="preset-day" type="button">选中间一天</button>
+        <button class="act" id="preset-peak" type="button">选峰值附近</button>
+        <button class="act" id="clear" type="button">清除选区</button>
+        <button class="act" id="reset" type="button">恢复初始</button>
+        <span class="range-readout" id="range-readout"></span>
+      </div>
+      <div class="chart-shell">
+        <svg id="chart" viewBox="0 0 960 420" role="application" tabindex="0"
+          aria-label="72 小时虚构请求量折线图。用方向键移动选区，Shift 加方向键调整右端，Alt 加方向键调整左端，Delete 清除选区。"></svg>
+      </div>
+      <p class="hint">指针：在空白处拖拽新建选区，拖选区内部移动，拖左右手柄缩放，双击清除。键盘：聚焦图表后
+        <kbd>←</kbd><kbd>→</kbd> 移动，<kbd>Shift</kbd>+方向键调右端，<kbd>Alt</kbd>+方向键调左端，
+        <kbd>Home</kbd>/<kbd>End</kbd> 跳到两端，<kbd>Delete</kbd> 清除。右侧滑杆是非拖拽替代。</p>
+    </section>
+
+    <aside class="panel" aria-label="联动统计与精调参数">
+      <h2>联动统计</h2>
+      <div class="stats" aria-label="选区统计">
+        <div class="stat"><span>样本数</span><strong id="stat-count">–</strong> <small>个</small></div>
+        <div class="stat"><span>均值</span><strong id="stat-mean">–</strong> <small>次/时</small></div>
+        <div class="stat"><span>峰值</span><strong id="stat-peak">–</strong> <small id="stat-peak-time"></small></div>
+        <div class="stat"><span>总量</span><strong id="stat-total">–</strong> <small>次</small></div>
+      </div>
+
+      <div class="group">
+        <label for="start-range">选区起点 <output id="start-out"></output></label>
+        <input id="start-range" type="range" min="0" max="71" step="1">
+      </div>
+      <div class="group">
+        <label for="end-range">选区终点 <output id="end-out"></output></label>
+        <input id="end-range" type="range" min="0" max="71" step="1">
+      </div>
+      <div class="group">
+        <label for="snap">吸附粒度</label>
+        <select id="snap">
+          <option value="1">1 小时（逐样本）</option>
+          <option value="3">3 小时</option>
+          <option value="6">6 小时</option>
+          <option value="12">12 小时</option>
+        </select>
+      </div>
+      <div class="group">
+        <label for="handle-width">手柄宽度 <output id="handle-out"></output></label>
+        <input id="handle-width" type="range" min="8" max="24" step="1">
+      </div>
+      <div class="group">
+        <label for="brush-opacity">选区透明度 <output id="opacity-out"></output></label>
+        <input id="brush-opacity" type="range" min="6" max="38" step="1">
+      </div>
+      <label class="check"><input id="reduce" type="checkbox"> 减少动效（无过渡）</label>
+
+      <section class="detail" aria-label="样本明细">
+        <h3>样本明细（虚构数据）</h3>
+        <div class="detail-list" id="detail-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    来源与署名：本实验参考 <a href="https://d3js.org/d3-brush">D3 brush 官方文档</a>
+    （上游 <a href="https://github.com/d3/d3-brush">d3/d3-brush</a>，Mike Bostock / D3，
+    ISC 许可证）的刷选交互方向：拖拽定义选区、拖选区平移、拖手柄改边缘、吸附到语义边界。
+    本页为独立重实现，未复制或移植 D3 源码，未引入依赖；曲线与明细均为虚构演示数据。
+    与活动时间轴的区别是连续样本上的可移动/可缩放选区与实时统计；与双端时间裁剪的区别是直接在图上框选而非滑杆选范围。
+  </footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+
+<script>
+"use strict";
+/* PARAMS：精调入口。控制栏只改运行时副本，不改这里的默认值。 */
+const PARAMS = {
+  snapHours: 1,          // 选区端点吸附粒度（小时）
+  handleWidth: 14,       // 左右手柄宽度 px（SVG 坐标）
+  brushOpacity: 0.18,    // 选区填充透明度
+  minSpanHours: 2        // 选区最小跨度（小时，含端点样本）
+};
+const HOURS = 72;
+const PLOT = { left: 58, right: 932, top: 34, bottom: 366 };
+const INITIAL = [18, 42];
+const DATA = Array.from({ length: HOURS }, (_, hour) => {
+  const dayWave = Math.sin((hour % 24) / 24 * Math.PI * 2 - 1.15) * 34;
+  const trend = hour * 0.55;
+  const burst = hour >= 38 && hour <= 45 ? 46 - Math.abs(hour - 41.5) * 7 : 0;
+  const ripple = Math.sin(hour * 1.73) * 7 + Math.cos(hour * 0.61) * 5;
+  return { hour, value: Math.round(92 + dayWave + trend + burst + ripple) };
+});
+const MAX_VALUE = Math.ceil(Math.max(...DATA.map((d) => d.value)) / 20) * 20;
+
+const chart = document.getElementById("chart");
+const live = document.getElementById("live");
+const rangeReadout = document.getElementById("range-readout");
+const detailList = document.getElementById("detail-list");
+const systemReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+let brushSelection = INITIAL.slice(); // [startHour, endHour] 含端点，或 null
+let dragState = null;
+let announceTimer = 0;
+
+function svgEl(name, attrs) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs || {})) el.setAttribute(key, value);
+  return el;
+}
+function xFor(hour) {
+  return PLOT.left + hour / (HOURS - 1) * (PLOT.right - PLOT.left);
+}
+function yFor(value) {
+  return PLOT.bottom - value / MAX_VALUE * (PLOT.bottom - PLOT.top);
+}
+function hourLabel(hour) {
+  return "第" + (Math.floor(hour / 24) + 1) + "天 " + String(hour % 24).padStart(2, "0") + ":00";
+}
+function clampHour(hour) {
+  return Math.min(HOURS - 1, Math.max(0, hour));
+}
+function snapHour(hour) {
+  const snapped = Math.round(hour / PARAMS.snapHours) * PARAMS.snapHours;
+  return clampHour(snapped);
+}
+function normalizeSelection(start, end) {
+  let lo = snapHour(Math.min(start, end));
+  let hi = snapHour(Math.max(start, end));
+  if (hi - lo + 1 < PARAMS.minSpanHours) {
+    hi = clampHour(lo + PARAMS.minSpanHours - 1);
+    if (hi - lo + 1 < PARAMS.minSpanHours) lo = clampHour(hi - PARAMS.minSpanHours + 1);
+  }
+  return [lo, hi];
+}
+function selectedData() {
+  if (!brushSelection) return DATA;
+  return DATA.filter((d) => d.hour >= brushSelection[0] && d.hour <= brushSelection[1]);
+}
+function statsFor(rows) {
+  const total = rows.reduce((sum, d) => sum + d.value, 0);
+  const peak = rows.reduce((best, d) => d.value > best.value ? d : best, rows[0]);
+  return { count: rows.length, total, mean: total / rows.length, peak };
+}
+
+/* 静态图层：网格、面积、折线、样本点。选区层单独重绘，避免拖拽时重建整图。 */
+const points = [];
+(function buildChart() {
+  for (let value = 0; value <= MAX_VALUE; value += 40) {
+    chart.append(svgEl("line", { class: "grid-line", x1: PLOT.left, x2: PLOT.right, y1: yFor(value), y2: yFor(value) }));
+    const label = svgEl("text", { class: "axis-label", x: PLOT.left - 10, y: yFor(value) + 4, "text-anchor": "end" });
+    label.textContent = value;
+    chart.append(label);
+  }
+  for (let hour = 0; hour < HOURS; hour += 12) {
+    const label = svgEl("text", { class: "axis-label", x: xFor(hour), y: PLOT.bottom + 28, "text-anchor": "middle" });
+    label.textContent = "D" + (Math.floor(hour / 24) + 1) + " " + String(hour % 24).padStart(2, "0") + "时";
+    chart.append(label);
+  }
+  const linePath = DATA.map((d, i) => (i ? "L" : "M") + xFor(d.hour).toFixed(1) + " " + yFor(d.value).toFixed(1)).join(" ");
+  chart.append(svgEl("path", { class: "area", d: linePath + " L" + PLOT.right + " " + PLOT.bottom + " L" + PLOT.left + " " + PLOT.bottom + " Z" }));
+  chart.append(svgEl("path", { class: "line", d: linePath }));
+  for (const d of DATA) {
+    const point = svgEl("circle", { class: "point", cx: xFor(d.hour), cy: yFor(d.value), r: 3.4 });
+    const title = svgEl("title");
+    title.textContent = hourLabel(d.hour) + "：" + d.value + " 次/时（虚构）";
+    point.append(title);
+    points.push(point);
+    chart.append(point);
+  }
+})();
+const brushLayer = svgEl("g", { class: "brush-layer" });
+chart.append(brushLayer);
+
+const detailRows = DATA.map((d) => {
+  const row = document.createElement("div");
+  row.className = "detail-row";
+  const time = document.createElement("span");
+  time.textContent = hourLabel(d.hour);
+  const bar = document.createElement("span");
+  bar.className = "detail-bar";
+  const fill = document.createElement("i");
+  fill.style.width = Math.round(d.value / MAX_VALUE * 100) + "%";
+  bar.append(fill);
+  const value = document.createElement("span");
+  value.textContent = d.value + " 次";
+  row.append(time, bar, value);
+  detailList.append(row);
+  return row;
+});
+
+function drawBrush() {
+  brushLayer.replaceChildren();
+  const overlay = svgEl("rect", {
+    class: "brush-overlay", "data-brush-part": "overlay",
+    x: PLOT.left, y: PLOT.top, width: PLOT.right - PLOT.left, height: PLOT.bottom - PLOT.top
+  });
+  brushLayer.append(overlay);
+  if (!brushSelection) return;
+  const [start, end] = brushSelection;
+  const x0 = xFor(start), x1 = xFor(end);
+  const selection = svgEl("rect", {
+    class: "brush-selection", "data-brush-part": "selection",
+    x: x0, y: PLOT.top, width: Math.max(2, x1 - x0), height: PLOT.bottom - PLOT.top, rx: 6
+  });
+  brushLayer.append(selection);
+  for (const [part, x] of [["start", x0], ["end", x1]]) {
+    const handle = svgEl("rect", {
+      class: "brush-handle", "data-brush-part": part,
+      x: x - PARAMS.handleWidth / 2, y: PLOT.top + 10,
+      width: PARAMS.handleWidth, height: PLOT.bottom - PLOT.top - 20, rx: 7
+    });
+    brushLayer.append(handle);
+    for (const offset of [-3, 3]) {
+      brushLayer.append(svgEl("line", {
+        class: "brush-grip", x1: x + offset, x2: x + offset,
+        y1: (PLOT.top + PLOT.bottom) / 2 - 18, y2: (PLOT.top + PLOT.bottom) / 2 + 18
+      }));
+    }
+  }
+  const label = svgEl("text", {
+    class: "selection-label", x: (x0 + x1) / 2, y: PLOT.top + 22, "text-anchor": "middle"
+  });
+  label.textContent = hourLabel(start) + " – " + hourLabel(end);
+  brushLayer.append(label);
+}
+
+function announce(message) {
+  window.clearTimeout(announceTimer);
+  announceTimer = window.setTimeout(() => { live.textContent = message; }, 120);
+}
+function render(announceStats) {
+  drawBrush();
+  const rows = selectedData();
+  const stats = statsFor(rows);
+  const inSelection = (hour) => !brushSelection || (hour >= brushSelection[0] && hour <= brushSelection[1]);
+  points.forEach((point, i) => {
+    point.classList.toggle("is-selected", Boolean(brushSelection) && inSelection(DATA[i].hour));
+    point.classList.toggle("is-dim", Boolean(brushSelection) && !inSelection(DATA[i].hour));
+    point.setAttribute("r", brushSelection && inSelection(DATA[i].hour) ? 4.4 : 3.4);
+  });
+  detailRows.forEach((row, i) => row.classList.toggle("is-selected", Boolean(brushSelection) && inSelection(DATA[i].hour)));
+  document.getElementById("stat-count").textContent = stats.count;
+  document.getElementById("stat-mean").textContent = stats.mean.toFixed(1);
+  document.getElementById("stat-peak").textContent = stats.peak.value;
+  document.getElementById("stat-peak-time").textContent = hourLabel(stats.peak.hour);
+  document.getElementById("stat-total").textContent = stats.total.toLocaleString("zh-CN");
+  rangeReadout.innerHTML = brushSelection
+    ? "选区 <strong>" + hourLabel(brushSelection[0]) + " – " + hourLabel(brushSelection[1]) + "</strong>"
+    : "未选区，统计为<strong>全部 72 小时</strong>";
+  const startRange = document.getElementById("start-range");
+  const endRange = document.getElementById("end-range");
+  if (brushSelection) {
+    startRange.value = brushSelection[0];
+    endRange.value = brushSelection[1];
+  }
+  document.getElementById("start-out").textContent = brushSelection ? hourLabel(brushSelection[0]) : "—";
+  document.getElementById("end-out").textContent = brushSelection ? hourLabel(brushSelection[1]) : "—";
+  if (announceStats) {
+    announce(brushSelection
+      ? "选区 " + hourLabel(brushSelection[0]) + " 到 " + hourLabel(brushSelection[1]) +
+        "，共 " + stats.count + " 个样本，均值 " + stats.mean.toFixed(1) +
+        "，峰值 " + stats.peak.value + "，出现在 " + hourLabel(stats.peak.hour) + "。"
+      : "选区已清除，统计全部 72 小时，均值 " + stats.mean.toFixed(1) + "，峰值 " + stats.peak.value + "。");
+  }
+}
+function setSelection(start, end, announceStats) {
+  brushSelection = normalizeSelection(start, end);
+  render(announceStats);
+}
+function clearSelection() {
+  brushSelection = null;
+  render(true);
+}
+function pointerHour(event) {
+  const rect = chart.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width * 960;
+  return clampHour((x - PLOT.left) / (PLOT.right - PLOT.left) * (HOURS - 1));
+}
+
+chart.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 && event.pointerType === "mouse") return;
+  const part = event.target.dataset ? event.target.dataset.brushPart : null;
+  const hour = pointerHour(event);
+  chart.setPointerCapture(event.pointerId);
+  if (part === "selection" && brushSelection) {
+    dragState = { mode: "move", grabOffset: hour - brushSelection[0], span: brushSelection[1] - brushSelection[0] };
+  } else if ((part === "start" || part === "end") && brushSelection) {
+    dragState = { mode: part, anchor: part === "start" ? brushSelection[1] : brushSelection[0] };
+  } else {
+    dragState = { mode: "new", anchor: snapHour(hour) };
+    setSelection(dragState.anchor, dragState.anchor, false);
+  }
+  event.preventDefault();
+});
+chart.addEventListener("pointermove", (event) => {
+  if (!dragState) return;
+  const hour = pointerHour(event);
+  if (dragState.mode === "move") {
+    const start = snapHour(hour - dragState.grabOffset);
+    const clampedStart = Math.min(HOURS - 1 - dragState.span, Math.max(0, start));
+    brushSelection = [clampedStart, clampedStart + dragState.span];
+    render(false);
+  } else if (dragState.mode === "new") {
+    setSelection(dragState.anchor, hour, false);
+  } else {
+    setSelection(dragState.anchor, hour, false);
+  }
+});
+function endDrag(event) {
+  if (!dragState) return;
+  dragState = null;
+  if (chart.hasPointerCapture && chart.hasPointerCapture(event.pointerId)) {
+    chart.releasePointerCapture(event.pointerId);
+  }
+  render(true);
+}
+chart.addEventListener("pointerup", endDrag);
+chart.addEventListener("pointercancel", endDrag);
+chart.addEventListener("dblclick", (event) => {
+  event.preventDefault();
+  clearSelection();
+});
+chart.addEventListener("keydown", (event) => {
+  const step = PARAMS.snapHours;
+  let handled = true;
+  if (!brushSelection && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    brushSelection = INITIAL.slice();
+  }
+  if (!brushSelection) return;
+  const [start, end] = brushSelection;
+  const span = end - start;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const delta = event.key === "ArrowLeft" ? -step : step;
+    if (event.shiftKey) setSelection(start, end + delta, true);
+    else if (event.altKey) setSelection(start + delta, end, true);
+    else {
+      const nextStart = Math.min(HOURS - 1 - span, Math.max(0, snapHour(start + delta)));
+      brushSelection = [nextStart, nextStart + span];
+      render(true);
+    }
+  } else if (event.key === "Home") {
+    brushSelection = [0, span];
+    render(true);
+  } else if (event.key === "End") {
+    brushSelection = [HOURS - 1 - span, HOURS - 1];
+    render(true);
+  } else if (event.key === "Delete" || event.key === "Backspace") {
+    clearSelection();
+  } else if (event.key === "Enter") {
+    setSelection(INITIAL[0], INITIAL[1], true);
+  } else {
+    handled = false;
+  }
+  if (handled) event.preventDefault();
+});
+
+document.getElementById("preset-day").addEventListener("click", () => setSelection(24, 47, true));
+document.getElementById("preset-peak").addEventListener("click", () => setSelection(36, 47, true));
+document.getElementById("clear").addEventListener("click", clearSelection);
+document.getElementById("reset").addEventListener("click", () => setSelection(INITIAL[0], INITIAL[1], true));
+document.getElementById("start-range").addEventListener("input", (event) => {
+  const end = brushSelection ? brushSelection[1] : INITIAL[1];
+  setSelection(Number(event.target.value), end, false);
+});
+document.getElementById("start-range").addEventListener("change", () => render(true));
+document.getElementById("end-range").addEventListener("input", (event) => {
+  const start = brushSelection ? brushSelection[0] : INITIAL[0];
+  setSelection(start, Number(event.target.value), false);
+});
+document.getElementById("end-range").addEventListener("change", () => render(true));
+
+const snapSelect = document.getElementById("snap");
+snapSelect.value = String(PARAMS.snapHours);
+snapSelect.addEventListener("change", () => {
+  PARAMS.snapHours = Number(snapSelect.value);
+  if (brushSelection) setSelection(brushSelection[0], brushSelection[1], true);
+  else announce("吸附粒度改为 " + PARAMS.snapHours + " 小时。");
+});
+const handleRange = document.getElementById("handle-width");
+handleRange.value = PARAMS.handleWidth;
+document.getElementById("handle-out").textContent = PARAMS.handleWidth + "px";
+handleRange.addEventListener("input", () => {
+  PARAMS.handleWidth = Number(handleRange.value);
+  document.getElementById("handle-out").textContent = PARAMS.handleWidth + "px";
+  drawBrush();
+});
+const opacityRange = document.getElementById("brush-opacity");
+opacityRange.value = Math.round(PARAMS.brushOpacity * 100);
+document.getElementById("opacity-out").textContent = Math.round(PARAMS.brushOpacity * 100) + "%";
+opacityRange.addEventListener("input", () => {
+  PARAMS.brushOpacity = Number(opacityRange.value) / 100;
+  document.documentElement.style.setProperty("--brush-opacity", PARAMS.brushOpacity);
+  document.getElementById("opacity-out").textContent = opacityRange.value + "%";
+});
+const reduceToggle = document.getElementById("reduce");
+reduceToggle.checked = systemReduce.matches;
+function applyReduce() {
+  document.documentElement.style.setProperty("--brush-opacity", PARAMS.brushOpacity);
+  chart.style.setProperty("transition", reduceToggle.checked ? "none" : "");
+}
+reduceToggle.addEventListener("change", applyReduce);
+applyReduce();
+render(false);
+</script>
+</body>
+</html>

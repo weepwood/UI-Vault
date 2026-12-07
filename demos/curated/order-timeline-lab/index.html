@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单状态时间线 · 物流节点、异常标记与预计到达</title>
+<style>
+/* TUNING
+   主题：纸面订单卡 + 墨绿完成态；状态不只靠颜色——形状（✓/●/!/○）、文字标签、颜色三者齐备，
+   对应 Carbon 状态指示器「符号+形状+颜色+文字至少三要素」的方向。
+   布局：桌面左时间线右控制栏，860px 以下单列；节点间距与详情展开高度派生，不写死总高。
+   交互：异常延误时长 2–48 小时滑杆、自动推进间隔可调、详情默认展开当前节点；
+   键盘上下移动节点、Enter 展开、Home/End 跳首尾。 */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#68736c;--line:#ddd5c6;--accent:#17604a;--accent-soft:#dcebe2;--warn:#b3402e;--warn-soft:#f9e3dd;--amber:#8a5a00;--amber-soft:#f7ead0;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:26px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.order-head{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:6px}
+.order-head h2{font-size:19px;margin:0}
+.order-head .meta{color:var(--muted);font-size:13.5px}
+.eta{margin-left:auto;text-align:right}
+.eta .big{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.eta .sub{color:var(--muted);font-size:13px}
+.eta .delayed{color:var(--warn);font-weight:600}
+.progress-track{height:8px;border-radius:99px;background:#e9e2d2;margin:14px 0 6px;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .45s ease}
+.progress-fill.has-exception{background:repeating-linear-gradient(45deg,var(--warn) 0 10px,#c95a45 10px 20px)}
+.progress-row{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+ol.timeline{list-style:none;margin:10px 0 0;padding:0}
+.node{position:relative;padding:0 0 4px 44px}
+.node::before{content:"";position:absolute;left:15px;top:34px;bottom:-2px;width:2px;background:var(--line)}
+.node:last-child::before{display:none}
+.node.done::before{background:var(--accent)}
+.node.exception::before{background:var(--warn)}
+.dot{position:absolute;left:4px;top:8px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#fff;border:2px solid var(--line);color:var(--muted);z-index:1}
+.node.done .dot{background:var(--accent);border-color:var(--accent);color:#fff}
+.node.current .dot{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.node.exception .dot{background:var(--warn);border-color:var(--warn);color:#fff;box-shadow:0 0 0 4px var(--warn-soft)}
+.node-btn{display:flex;width:100%;align-items:baseline;gap:10px;text-align:left;background:none;border:0;border-radius:10px;padding:8px 10px;font:inherit;color:inherit;cursor:pointer}
+.node-btn:hover{background:#f7f3ea}
+.node-btn:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.node-btn .name{font-weight:600}
+.node.upcoming .name{color:var(--muted);font-weight:500}
+.node-btn .when{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{font-size:12px;border-radius:99px;padding:1px 9px;white-space:nowrap}
+.chip.done{background:var(--accent-soft);color:var(--accent)}
+.chip.current{background:var(--accent);color:#fff}
+.chip.upcoming{background:#efe9da;color:var(--muted)}
+.chip.exception{background:var(--warn);color:#fff}
+.detail{margin:2px 10px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px}
+.detail p{margin:0 0 4px}
+.detail .muted{color:var(--muted)}
+.detail .alert{color:var(--warn);font-weight:600}
+.controls h2{font-size:16px;margin:0 0 10px}
+.controls .group{border-top:1px solid var(--line);padding:12px 0}
+.controls .group:first-of-type{border-top:0;padding-top:0}
+.controls label{display:block;font-size:13.5px;color:var(--muted);margin:0 0 6px}
+.controls input[type=range]{width:100%}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 13px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{border-color:var(--warn);color:var(--warn)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.readout{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink)}
+.switch{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+footer{margin-top:22px;color:var(--muted);font-size:13.5px}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.eta{margin-left:0;text-align:left}}
+@media (prefers-reduced-motion: reduce){
+  .progress-fill{transition:none}
+  *{scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>订单状态时间线 · 物流节点、异常标记与预计到达</h1>
+  <p>虚构订单的纵向物流时间线：节点状态全部由当前进度与异常标记派生（已完成 / 当前 / 待发生 / 异常），异常会顺延预计到达。点节点展开详情；右侧可模拟推进、注入延误或退回、恢复正常。订单与时刻均为虚构演示数据，不联网、不保存。</p>
+</header>
+<div class="layout">
+  <section class="card" aria-label="订单物流时间线">
+    <div class="order-head">
+      <h2>订单 #DEMO-1207</h2>
+      <span class="meta">虚构商品「帆布托特包 ×1」· 杭州仓 → 上海</span>
+      <div class="eta">
+        <div class="big" id="eta-big">—</div>
+        <div class="sub" id="eta-sub">预计到达</div>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill" role="progressbar" aria-label="配送进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+    <div class="progress-row"><span id="progress-label">—</span><span id="remaining-label">—</span></div>
+    <ol class="timeline" id="timeline"></ol>
+  </section>
+  <aside class="card controls" aria-label="模拟控制">
+    <h2>模拟控制</h2>
+    <div class="group">
+      <div class="btn-row">
+        <button class="primary" id="advance-btn" type="button">推进一站</button>
+        <button id="reset-btn" type="button">重置订单</button>
+      </div>
+      <p class="readout" id="state-readout"></p>
+      <label class="switch"><input type="checkbox" id="auto-toggle"> 自动推进（每 <span id="auto-sec-label">2.5</span> 秒一站）</label>
+    </div>
+    <div class="group">
+      <label for="delay-range">异常延误时长：<b id="delay-label">12 小时</b></label>
+      <input type="range" id="delay-range" min="2" max="48" step="2" value="12">
+      <div class="btn-row">
+        <button class="danger" id="inject-delay-btn" type="button">注入延误</button>
+        <button class="danger" id="inject-return-btn" type="button">注入退回</button>
+        <button id="resolve-btn" type="button">恢复正常</button>
+      </div>
+      <p class="readout">异常只注入当前节点；延误与退回都会顺延预计到达，退回额外增加一站回程时长。</p>
+    </div>
+    <div class="group">
+      <div class="btn-row">
+        <button id="expand-all-btn" type="button">展开全部详情</button>
+        <button id="collapse-all-btn" type="button">收起全部</button>
+      </div>
+      <p class="readout">键盘：聚焦节点后 ↑↓ 移动、Enter 展开/收起、Home/End 跳首尾。</p>
+    </div>
+  </aside>
+</div>
+<footer>
+  设计参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators">Carbon Design System · Status indicators</a> 的状态指示方向（符号、形状、颜色、文字至少三要素齐备，异常取最高关注色），上游 carbon-design-system/carbon（IBM）为 Apache-2.0；本页为独立重实现，未复制源码、未引入依赖。
+</footer>
+<p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state（当前节点下标、异常、展开集合、焦点下标、参数）。
+   节点状态、预计到达、剩余时长、进度全部派生，不另存副本，避免计数漂移。 */
+const PARAMS={autoIntervalMs:2500,returnExtraHours:18};
+const BASE_TIME=Date.UTC(2026,11,7,2,0,0); /* 虚构下单时刻 2026-12-07 10:00（UTC+8 显示） */
+const NODES=[
+  {id:'confirmed',name:'订单确认',place:'线上商城',hours:1,detail:'支付成功，订单已确认，等待仓库拣货。'},
+  {id:'picking',name:'仓库拣货',place:'杭州仓 A 区',hours:3,detail:'拣货员已领取任务，正在按波次拣选商品。'},
+  {id:'packed',name:'打包出库',place:'杭州仓出库口',hours:2,detail:'称重、贴单完成，包裹已交接承运商。'},
+  {id:'linehaul',name:'干线运输',place:'杭州 → 上海',hours:10,detail:'班车在途，预计夜间到达上海分拨中心。'},
+  {id:'sorting',name:'到达分拨中心',place:'上海青浦分拨中心',hours:6,detail:'分拣入港，按配送网点分流。'},
+  {id:'out-for-delivery',name:'派送中',place:'上海徐汇网点',hours:5,detail:'快递员已揽件出站，正在按路线派送。'},
+  {id:'delivered',name:'已签收',place:'收货地址',hours:0,detail:'包裹已签收，订单完成。'}
+];
+const EXCEPTION_TEXT={
+  delay:{label:'延误',note:'受天气/班次影响滞留，预计到达顺延。'},
+  return:{label:'退回中',note:'地址异常，包裹退回上一分拨点核对后重新派送，预计到达顺延。'}
+};
+const state={
+  currentIndex:3,                 /* 当前进行中的节点下标；等于 NODES.length 表示全部完成 */
+  exception:null,                 /* {nodeIndex,type,delayHours} 或 null */
+  delayHours:12,
+  expanded:new Set(['linehaul']),
+  focusIndex:3,
+  auto:false,
+  autoTimer:null
+};
+const $=id=>document.getElementById(id);
+const timelineEl=$('timeline'),liveEl=$('live');
+function announce(msg){liveEl.textContent='';requestAnimationFrame(()=>{liveEl.textContent=msg;});}
+function isDelivered(){return state.currentIndex>=NODES.length;}
+function nodeState(index){
+  if(state.exception&&state.exception.nodeIndex===index)return 'exception';
+  if(isDelivered()||index<state.currentIndex)return 'done';
+  if(index===state.currentIndex)return 'current';
+  return 'upcoming';
+}
+function plannedOffsetHours(index){ /* 节点计划完成时刻相对下单的累计小时 */
+  let sum=0;for(let i=0;i<=index;i++)sum+=NODES[i].hours;return sum;
+}
+function totalPlannedHours(){return plannedOffsetHours(NODES.length-1);}
+function exceptionDelayHours(){
+  if(!state.exception)return 0;
+  return state.exception.delayHours+(state.exception.type==='return'?PARAMS.returnExtraHours:0);
+}
+function etaTime(){ /* 预计到达 = 下单 + 全程计划时长 + 异常顺延 */
+  return BASE_TIME+(totalPlannedHours()+exceptionDelayHours())*3600*1000;
+}
+function remainingHours(){
+  if(isDelivered())return 0;
+  let sum=exceptionDelayHours();
+  for(let i=state.currentIndex;i<NODES.length;i++)sum+=NODES[i].hours;
+  return sum;
+}
+function progressPercent(){
+  if(isDelivered())return 100;
+  const doneHours=plannedOffsetHours(state.currentIndex-1<0?0:state.currentIndex-1)*(state.currentIndex>0?1:0);
+  const total=totalPlannedHours()+exceptionDelayHours();
+  return Math.round(doneHours/total*100);
+}
+function formatTime(ms){
+  const d=new Date(ms+8*3600*1000); /* 固定 UTC+8 显示，避免查看者时区漂移 */
+  const pad=n=>String(n).padStart(2,'0');
+  return (d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes());
+}
+function nodeTimeLabel(index){
+  const st=nodeState(index);
+  const planned=BASE_TIME+plannedOffsetHours(index)*3600*1000;
+  if(st==='done')return formatTime(planned);
+  if(st==='exception')return '原计划 '+formatTime(planned);
+  if(index===NODES.length-1)return '预计 '+formatTime(etaTime());
+  return '预计 '+formatTime(planned+exceptionDelayHours()*3600*1000);
+}
+const STATE_META={
+  done:{icon:'✓',chip:'已完成'},
+  current:{icon:'●',chip:'进行中'},
+  upcoming:{icon:'○',chip:'待发生'},
+  exception:{icon:'!',chip:'异常'}
+};
+function renderTimeline(){
+  timelineEl.textContent='';
+  NODES.forEach((node,index)=>{
+    const st=nodeState(index);
+    const li=document.createElement('li');
+    li.className='node '+st;
+    const dot=document.createElement('span');
+    dot.className='dot';dot.setAttribute('aria-hidden','true');
+    dot.textContent=STATE_META[st].icon;
+    li.appendChild(dot);
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='node-btn';btn.dataset.index=String(index);
+    btn.tabIndex=index===state.focusIndex?0:-1;
+    btn.setAttribute('aria-expanded',String(state.expanded.has(node.id)));
+    btn.setAttribute('aria-controls','detail-'+node.id);
+    if(st==='current'||st==='exception')btn.setAttribute('aria-current','step');
+    const name=document.createElement('span');name.className='name';name.textContent=node.name;
+    const chip=document.createElement('span');chip.className='chip '+st;
+    chip.textContent=st==='exception'?EXCEPTION_TEXT[state.exception.type].label:STATE_META[st].chip;
+    const when=document.createElement('span');when.className='when';when.textContent=nodeTimeLabel(index);
+    btn.append(name,chip,when);
+    btn.addEventListener('click',()=>{state.focusIndex=index;toggleNode(node.id);});
+    btn.addEventListener('keydown',onNodeKeydown);
+    btn.addEventListener('focus',()=>{state.focusIndex=index;syncTabIndex();});
+    li.appendChild(btn);
+    if(state.expanded.has(node.id)){
+      const detail=document.createElement('div');
+      detail.className='detail';detail.id='detail-'+node.id;
+      const p1=document.createElement('p');p1.textContent=node.detail;
+      const p2=document.createElement('p');p2.className='muted';
+      p2.textContent='地点：'+node.place+' · 本站计划时长 '+node.hours+' 小时';
+      detail.append(p1,p2);
+      if(st==='exception'){
+        const alert=document.createElement('p');alert.className='alert';
+        alert.textContent=EXCEPTION_TEXT[state.exception.type].note+'顺延 '+exceptionDelayHours()+' 小时，预计到达改为 '+formatTime(etaTime())+'。';
+        detail.appendChild(alert);
+      }
+      li.appendChild(detail);
+    }
+    timelineEl.appendChild(li);
+  });
+  renderSummary();
+}
+function renderSummary(){
+  const pct=progressPercent();
+  const fill=$('progress-fill');
+  fill.style.width=pct+'%';
+  fill.classList.toggle('has-exception',!!state.exception);
+  fill.setAttribute('aria-valuenow',String(pct));
+  $('progress-label').textContent='进度 '+pct+'%';
+  $('remaining-label').textContent=isDelivered()?'已签收':('剩余约 '+remainingHours()+' 小时');
+  $('eta-big').textContent=isDelivered()?'已签收':formatTime(etaTime());
+  const sub=$('eta-sub');
+  if(state.exception){
+    sub.innerHTML='';
+    const s=document.createElement('span');s.className='delayed';
+    s.textContent='因'+EXCEPTION_TEXT[state.exception.type].label+'顺延 '+exceptionDelayHours()+' 小时';
+    sub.append('预计到达 · ',s);
+  }else{
+    sub.textContent=isDelivered()?'签收完成':'预计到达 · 按计划推进';
+  }
+  $('state-readout').innerHTML='';
+  const b=document.createElement('b');
+  b.textContent=isDelivered()?'全部节点完成':'当前：'+NODES[state.currentIndex].name;
+  $('state-readout').append(b,state.exception?'（异常：'+EXCEPTION_TEXT[state.exception.type].label+'）':'');
+  $('advance-btn').disabled=isDelivered();
+  $('inject-delay-btn').disabled=isDelivered()||!!state.exception;
+  $('inject-return-btn').disabled=isDelivered()||!!state.exception;
+  $('resolve-btn').disabled=!state.exception;
+}
+function syncTabIndex(){
+  timelineEl.querySelectorAll('.node-btn').forEach(btn=>{
+    btn.tabIndex=Number(btn.dataset.index)===state.focusIndex?0:-1;
+  });
+}
+function focusNode(index){
+  state.focusIndex=Math.max(0,Math.min(NODES.length-1,index));
+  syncTabIndex();
+  const btn=timelineEl.querySelector('.node-btn[data-index="'+state.focusIndex+'"]');
+  if(btn)btn.focus();
+}
+function toggleNode(id){
+  if(state.expanded.has(id))state.expanded.delete(id);else state.expanded.add(id);
+  renderTimeline();
+  focusNode(state.focusIndex);
+}
+function onNodeKeydown(event){
+  const index=Number(event.currentTarget.dataset.index);
+  if(event.key==='ArrowDown'){event.preventDefault();focusNode(index+1);}
+  else if(event.key==='ArrowUp'){event.preventDefault();focusNode(index-1);}
+  else if(event.key==='Home'){event.preventDefault();focusNode(0);}
+  else if(event.key==='End'){event.preventDefault();focusNode(NODES.length-1);}
+  else if(event.key==='Enter'||event.key===' '){event.preventDefault();state.focusIndex=index;toggleNode(NODES[index].id);}
+}
+function advanceNode(){
+  if(isDelivered())return;
+  if(state.exception){announce('当前节点异常中，先恢复正常再推进。');return;}
+  const finished=NODES[state.currentIndex];
+  state.currentIndex+=1;
+  if(!isDelivered()){
+    state.expanded=new Set([NODES[state.currentIndex].id]);
+    state.focusIndex=state.currentIndex;
+    announce(finished.name+'完成，进入'+NODES[state.currentIndex].name+'，预计到达 '+formatTime(etaTime())+'。');
+  }else{
+    state.expanded=new Set(['delivered']);
+    state.focusIndex=NODES.length-1;
+    announce('包裹已签收，订单完成。');
+    setAuto(false);
+  }
+  renderTimeline();
+}
+function injectException(type){
+  if(isDelivered()||state.exception)return;
+  state.exception={nodeIndex:state.currentIndex,type:type,delayHours:state.delayHours};
+  state.expanded.add(NODES[state.currentIndex].id);
+  renderTimeline();
+  announce(NODES[state.currentIndex].name+'发生'+EXCEPTION_TEXT[type].label+'，预计到达顺延 '+exceptionDelayHours()+' 小时，改为 '+formatTime(etaTime())+'。');
+}
+function resolveException(){
+  if(!state.exception)return;
+  const node=NODES[state.exception.nodeIndex];
+  state.exception=null;
+  renderTimeline();
+  announce(node.name+'已恢复正常，预计到达回到 '+formatTime(etaTime())+'。');
+}
+function resetOrder(){
+  setAuto(false);
+  state.currentIndex=3;state.exception=null;state.focusIndex=3;
+  state.expanded=new Set(['linehaul']);
+  renderTimeline();
+  announce('订单已重置到干线运输。');
+}
+function setAuto(on){
+  state.auto=on;
+  $('auto-toggle').checked=on;
+  if(state.autoTimer){clearInterval(state.autoTimer);state.autoTimer=null;}
+  if(on){
+    state.autoTimer=setInterval(()=>{
+      if(state.exception||isDelivered()){setAuto(false);return;}
+      advanceNode();
+    },PARAMS.autoIntervalMs);
+  }
+}
+$('advance-btn').addEventListener('click',advanceNode);
+$('reset-btn').addEventListener('click',resetOrder);
+$('inject-delay-btn').addEventListener('click',()=>injectException('delay'));
+$('inject-return-btn').addEventListener('click',()=>injectException('return'));
+$('resolve-btn').addEventListener('click',resolveException);
+$('expand-all-btn').addEventListener('click',()=>{state.expanded=new Set(NODES.map(n=>n.id));renderTimeline();announce('已展开全部节点详情。');});
+$('collapse-all-btn').addEventListener('click',()=>{state.expanded.clear();renderTimeline();announce('已收起全部节点详情。');});
+$('delay-range').addEventListener('input',event=>{
+  state.delayHours=Number(event.target.value);
+  $('delay-label').textContent=state.delayHours+' 小时';
+  if(state.exception){state.exception.delayHours=state.delayHours;renderTimeline();}
+});
+$('auto-toggle').addEventListener('change',event=>setAuto(event.target.checked));
+$('auto-sec-label').textContent=String(PARAMS.autoIntervalMs/1000);
+renderTimeline();
+</script>
+</body>
+</html>

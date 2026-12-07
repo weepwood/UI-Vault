@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线冻结窗格 · 粘性表头、冻结列与滚动阴影</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 主操作与冻结边界（蓝）、--line 分隔线、--hl 冻结区底色、--soft 斑马纹与弱底。
+   布局阈值：>=900px 双栏（左控制/读数，右表格舞台），<900px 单栏；表格逻辑几何固定：可视区 VIEW_W=560 × VIEW_H=352、表头高 HEADER_H=40、行高 ROW_H=32、10 列总宽 1100、24 行总高 808，最大滚动 (540, 456)；渲染按同一几何定尺寸，逻辑读数与实际滚动一致。
+   可调交互：冻结列数 0/1/2 切换对照（冻结宽 0/150/260px）；四向阴影由滚动位置同源派生（表头阴影 top>0、冻结列阴影需 frozen>0 且 left>0、右/下阴影在未滚到底时出现）；滚动驱动/手动步进双模式共用同一 setScroll 状态机，手动步进 STEP_X=120 / STEP_Y=96，减少动效时默认手动步进。
+   与 spreadsheet-formula-lab 的区别：对方是单元格公式计算，本实验不算值、只研究宽表双向滚动时的粘性冻结与阴影派生；与 pivot-table-lab 的区别：对方是字段拖拽透视聚合；与 permission-matrix-lab 的区别：对方是权限网格编辑，均不覆盖冻结窗格布局状态机。
+   数据边界：表格数据为本地虚构气象观测占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,.viewport:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;width:562px;max-width:100%}
+.viewport{width:560px;max-width:100%;height:352px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.viewport.manual{overflow:hidden}
+table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:1100px}
+thead th{position:sticky;top:0;z-index:3;background:#eef1f4;font-size:13px;text-align:left;padding:0 10px;height:40px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;overflow:hidden}
+tbody td{font-size:13px;padding:0 10px;height:32px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;background:#fff}
+tbody tr:nth-child(even) td{background:var(--soft)}
+td.fz,th.fz{background:var(--hl)!important}
+.shadow{position:absolute;pointer-events:none;opacity:0;transition:opacity .15s;z-index:6}
+.shadow.on{opacity:1}
+.shadow-top{left:0;right:0;height:10px;background:linear-gradient(to bottom,rgba(20,24,40,.28),transparent)}
+.shadow-bottom{left:0;right:0;bottom:0;height:10px;background:linear-gradient(to top,rgba(20,24,40,.28),transparent)}
+.shadow-left{top:0;bottom:0;width:10px;background:linear-gradient(to right,rgba(20,24,40,.30),transparent)}
+.shadow-right{top:0;bottom:0;right:0;width:10px;background:linear-gradient(to left,rgba(20,24,40,.28),transparent)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线冻结窗格 · 粘性表头、冻结列与滚动阴影</h1>
+<p class="sub">虚构演示（布局实验）：一张虚构的《云岭气象观测日报》宽表（10 列 × 24 行），在滚动容器内冻结表头行与前 0/1/2 列。滚动位置同源派生四向阴影与可见行列范围读数，冻结列数可切换对照；滚动驱动与手动步进（方向按钮/滑杆/键盘）共用同一状态机，减少动效时默认手动步进。数据与状态均为虚构占位，只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card side">
+<h2>冻结与驱动</h2>
+<div class="row" role="group" aria-label="冻结列数">
+<button class="act" type="button" id="fz-0" aria-pressed="false">冻结 0 列</button>
+<button class="act" type="button" id="fz-1" aria-pressed="true">冻结 1 列</button>
+<button class="act" type="button" id="fz-2" aria-pressed="false">冻结 2 列</button>
+</div>
+<div class="row" role="group" aria-label="驱动模式">
+<button class="act" type="button" id="mode-scroll" aria-pressed="true">滚动驱动</button>
+<button class="act" type="button" id="mode-manual" aria-pressed="false">手动步进</button>
+</div>
+<h2 style="margin-top:18px">步进滚动</h2>
+<div class="row">
+<button class="act" type="button" id="step-left">← 左移</button>
+<button class="act" type="button" id="step-right">右移 →</button>
+<button class="act" type="button" id="step-up">↑ 上移</button>
+<button class="act" type="button" id="step-down">下移 ↓</button>
+<button class="act" type="button" id="reset-scroll">回到左上</button>
+</div>
+<div class="row">
+<label for="pos-x">横向位置</label>
+<input type="range" id="pos-x" min="0" max="540" step="20" value="0">
+</div>
+<div class="row">
+<label for="pos-y">纵向位置</label>
+<input type="range" id="pos-y" min="0" max="456" step="16" value="0">
+</div>
+<h2 style="margin-top:18px">滚动读数</h2>
+<div class="stats" id="stats"></div>
+<p class="muted" id="layout-info"></p>
+<p class="muted">键盘：表格区可聚焦，方向键按步长滚动（Shift 为整页步进），Home 回左上、End 到右下。阴影口径：表头阴影在纵向滚过 0 后出现；冻结列阴影需要有冻结列且横向滚过 0；右/下阴影在对应方向未滚到底时出现，提示还有内容。冻结列用 position:sticky 钉在左侧，角部表头同时钉顶与左、层级最高。可见列范围指冻结区右侧实际露出的滚动列。</p>
+</div>
+<section class="card" aria-label="表格舞台">
+<h2 id="table-title">云岭气象观测日报（虚构）</h2>
+<div class="stage">
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="气象观测宽表滚动区">
+<table id="grid-table" aria-labelledby="table-title"></table>
+</div>
+<div class="shadow shadow-top" id="shadow-top"></div>
+<div class="shadow shadow-left" id="shadow-left"></div>
+<div class="shadow shadow-right" id="shadow-right"></div>
+<div class="shadow shadow-bottom" id="shadow-bottom"></div>
+</div>
+<div class="feedback" id="feedback">正在载入观测表…</div>
+</section>
+</div>
+<footer>数据表方向参考 <a href="https://carbondesignsystem.com/components/data-table/usage/">Carbon Design System · Data table</a>（密集数据展示、列标题与行高密度口径，Apache-2.0），冻结窗格以 CSS position:sticky 独立实现，未复制其源码或图标。表格数据均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLUMNS=[
+{id:'station',title:'站点',width:150},
+{id:'date',title:'日期',width:110},
+{id:'temp',title:'气温 ℃',width:90},
+{id:'humidity',title:'湿度 %',width:90},
+{id:'wind',title:'风速 m/s',width:100},
+{id:'pressure',title:'气压 hPa',width:110},
+{id:'visibility',title:'能见度 km',width:100},
+{id:'rain',title:'降水 mm',width:90},
+{id:'cloud',title:'云量 成',width:90},
+{id:'note',title:'备注',width:170}
+];
+const STATIONS=['云岭主站','北坡哨点','谷地测站','湖畔测站','东脊测站','南麓测站'];
+const NOTES=['晴间多云','晨雾未散','阵风偏强','能见度佳','短时阵雨','夜间降温','云层增厚','空气干燥'];
+const VIEW_W=560,VIEW_H=352,HEADER_H=40,ROW_H=32,ROW_COUNT=24,STEP_X=120,STEP_Y=96;
+function buildRows(){
+  const rows=[];
+  for(let i=0;i<ROW_COUNT;i++){
+    rows.push([
+      STATIONS[i%STATIONS.length],
+      '12-'+String(i+1).padStart(2,'0'),
+      String(((i*7)%19)-5),
+      String(38+((i*11)%45)),
+      String(2+((i*5)%14)),
+      String(1002+((i*13)%24)),
+      String(4+((i*3)%20)),
+      (i%6===3)?'2.4':'0.0',
+      String(1+((i*4)%9)),
+      NOTES[i%NOTES.length]
+    ]);
+  }
+  return rows;
+}
+const ROWS=buildRows();
+function colOffsets(){
+  const out=[];let x=0;
+  for(const c of COLUMNS){out.push(x);x+=c.width;}
+  return out;
+}
+function totalWidth(){return COLUMNS.reduce((s,c)=>s+c.width,0);}
+function totalHeight(){return HEADER_H+ROW_COUNT*ROW_H;}
+function maxScrollLeft(){return Math.max(0,totalWidth()-VIEW_W);}
+function maxScrollTop(){return Math.max(0,totalHeight()-VIEW_H);}
+function frozenWidth(frozen){let w=0;for(let j=0;j<frozen&&j<COLUMNS.length;j++)w+=COLUMNS[j].width;return w;}
+function clampAxis(value,max){
+  if(typeof value!=='number'||!Number.isFinite(value))return null;
+  return Math.min(Math.max(0,value),max);
+}
+const state={left:0,top:0,frozen:1,mode:'scroll',lastMilestone:0};
+function setScroll(left,top){
+  const l=clampAxis(left,maxScrollLeft()),t=clampAxis(top,maxScrollTop());
+  if(l===null||t===null)return false;
+  if(l===state.left&&t===state.top)return false;
+  state.left=l;state.top=t;return true;
+}
+function stepScroll(dx,dy){return setScroll(state.left+dx,state.top+dy);}
+function setFrozen(n){
+  if(n!==0&&n!==1&&n!==2)return false;
+  if(n===state.frozen)return false;
+  state.frozen=n;return true;
+}
+function setMode(m){
+  if(m!=='scroll'&&m!=='manual')return false;
+  if(m===state.mode)return false;
+  state.mode=m;return true;
+}
+function shadowsAt(left,top,frozen){
+  return {
+    header: top>0,
+    frozenEdge: frozen>0&&left>0,
+    right: left<maxScrollLeft(),
+    bottom: top<maxScrollTop()
+  };
+}
+function visibleRange(left,top,frozen){
+  const offs=colOffsets(),fw=frozenWidth(frozen);
+  const winL=left+fw,winR=left+VIEW_W,winT=top+HEADER_H,winB=top+VIEW_H;
+  let firstCol=-1,lastCol=-1;
+  for(let j=frozen;j<COLUMNS.length;j++){
+    if(offs[j]+COLUMNS[j].width>winL&&offs[j]<winR){if(firstCol<0)firstCol=j;lastCol=j;}
+  }
+  let firstRow=-1,lastRow=-1;
+  for(let i=0;i<ROW_COUNT;i++){
+    const rt=HEADER_H+i*ROW_H;
+    if(rt+ROW_H>winT&&rt<winB){if(firstRow<0)firstRow=i;lastRow=i;}
+  }
+  return {firstCol,lastCol,firstRow,lastRow};
+}
+function percentAt(left,top){
+  const ml=maxScrollLeft(),mt=maxScrollTop();
+  return {
+    x: ml>0?Math.round(left/ml*100):100,
+    y: mt>0?Math.round(top/mt*100):100
+  };
+}
+function milestoneFor(p){
+  if(p>=100)return 100;if(p>=75)return 75;if(p>=50)return 50;if(p>=25)return 25;return 0;
+}
+function overallPercent(left,top){
+  const total=maxScrollLeft()+maxScrollTop();
+  return total>0?Math.floor((left+top)/total*100):100;
+}
+function summary(){
+  const sh=shadowsAt(state.left,state.top,state.frozen);
+  const vr=visibleRange(state.left,state.top,state.frozen);
+  const pc=percentAt(state.left,state.top);
+  return {frozen:state.frozen,frozenWidth:frozenWidth(state.frozen),shadows:sh,visible:vr,percentX:pc.x,percentY:pc.y,left:state.left,top:state.top};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const viewport=$('viewport'),table=$('grid-table'),feedback=$('feedback'),live=$('live'),stats=$('stats'),layoutInfo=$('layout-info');
+const posX=$('pos-x'),posY=$('pos-y');
+let syncing=false,lastLive='';
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setFeedback(msg){feedback.textContent=msg;}
+function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
+function renderTable(){
+  const offs=colOffsets();
+  let html='<colgroup>'+COLUMNS.map(c=>'<col style="width:'+c.width+'px">').join('')+'</colgroup>';
+  html+='<thead><tr>'+COLUMNS.map((c,j)=>'<th scope="col" data-col="'+j+'">'+escapeHtml(c.title)+'</th>').join('')+'</tr></thead><tbody>';
+  ROWS.forEach((row,i)=>{
+    html+='<tr>'+row.map((cell,j)=>'<td data-col="'+j+'">'+escapeHtml(cell)+'</td>').join('')+'</tr>';
+  });
+  html+='</tbody>';
+  table.innerHTML=html;
+}
+function applyFrozen(){
+  const offs=colOffsets();
+  table.querySelectorAll('th,td').forEach(cell=>{
+    const j=Number(cell.getAttribute('data-col'));
+    const isHead=cell.tagName==='TH';
+    if(j<state.frozen){
+      cell.style.position='sticky';
+      cell.style.left=offs[j]+'px';
+      cell.style.zIndex=isHead?5:2;
+      cell.classList.add('fz');
+    }else{
+      cell.style.position=isHead?'sticky':'';
+      cell.style.left='';
+      cell.style.zIndex=isHead?3:'';
+      cell.classList.remove('fz');
+    }
+  });
+  $('shadow-left').style.left=frozenWidth(state.frozen)+'px';
+  $('shadow-top').style.top=HEADER_H+'px';
+}
+function renderChrome(){
+  const s=summary();
+  $('shadow-top').classList.toggle('on',s.shadows.header);
+  $('shadow-left').classList.toggle('on',s.shadows.frozenEdge);
+  $('shadow-right').classList.toggle('on',s.shadows.right);
+  $('shadow-bottom').classList.toggle('on',s.shadows.bottom);
+  stats.innerHTML=
+    '<div><b>'+s.frozen+' 列 / '+s.frozenWidth+'px</b><span>冻结列数 / 冻结宽</span></div>'+
+    '<div><b>行 '+(s.visible.firstRow+1)+'–'+(s.visible.lastRow+1)+'</b><span>可见行范围（共 '+ROW_COUNT+' 行）</span></div>'+
+    '<div><b>列 '+(s.visible.firstCol+1)+'–'+(s.visible.lastCol+1)+'</b><span>可见滚动列（共 '+COLUMNS.length+' 列）</span></div>'+
+    '<div><b>'+s.percentX+'%</b><span>横向滚动</span></div>'+
+    '<div><b>'+s.percentY+'%</b><span>纵向滚动</span></div>'+
+    '<div><b>'+(s.shadows.frozenEdge?'有':'无')+'</b><span>冻结列阴影</span></div>';
+  layoutInfo.textContent='表格总宽 '+totalWidth()+'px、总高 '+totalHeight()+'px，可视区 '+VIEW_W+'×'+VIEW_H+'px，最大滚动横 '+maxScrollLeft()+'px / 纵 '+maxScrollTop()+'px。当前模式：'+(state.mode==='scroll'?'滚动驱动':'手动步进')+'。';
+  for(let n=0;n<=2;n++)$('fz-'+n).setAttribute('aria-pressed',String(state.frozen===n));
+  $('mode-scroll').setAttribute('aria-pressed',String(state.mode==='scroll'));
+  $('mode-manual').setAttribute('aria-pressed',String(state.mode==='manual'));
+  if(document.activeElement!==posX)posX.value=String(state.left);
+  if(document.activeElement!==posY)posY.value=String(state.top);
+  const ms=milestoneFor(overallPercent(state.left,state.top));
+  if(ms>state.lastMilestone){state.lastMilestone=ms;announce('已滚动全程约 '+ms+'%');}
+  if(ms===0)state.lastMilestone=0;
+}
+function renderAll(){
+  syncing=true;
+  viewport.scrollLeft=state.left;
+  viewport.scrollTop=state.top;
+  syncing=false;
+  renderChrome();
+}
+function onViewportScroll(){
+  if(syncing)return;
+  if(state.mode!=='scroll')return;
+  if(setScroll(viewport.scrollLeft,viewport.scrollTop))renderChrome();
+  else{viewport.scrollLeft=state.left;viewport.scrollTop=state.top;}
+}
+function onSliderInput(){
+  if(setScroll(Number(posX.value),Number(posY.value))){renderAll();setFeedback('已步进到横向 '+state.left+'px、纵向 '+state.top+'px。');}
+}
+function doStep(dx,dy,label){
+  if(stepScroll(dx,dy)){renderAll();setFeedback(label+'：横向 '+state.left+'px、纵向 '+state.top+'px。');}
+  else setFeedback('已到'+label+'方向的边界，位置不变。');
+}
+function doSetFrozen(n){
+  if(setFrozen(n)){applyFrozen();renderChrome();setFeedback('冻结列数改为 '+n+' 列（冻结宽 '+frozenWidth(n)+'px），滚动位置不变，可对照阴影与可见列范围。');announce('冻结列数 '+n+' 列');}
+  else setFeedback('冻结列数已经是 '+n+' 列。');
+}
+function doSetMode(m){
+  if(setMode(m)){
+    viewport.classList.toggle('manual',m==='manual');
+    renderChrome();
+    setFeedback(m==='manual'?'已切换为手动步进：原生滚动停用，用方向按钮、滑杆或键盘驱动同一状态机。':'已切换为滚动驱动：可直接滚动表格区，读数同源派生。');
+  }
+}
+viewport.addEventListener('scroll',onViewportScroll);
+posX.addEventListener('input',onSliderInput);
+posY.addEventListener('input',onSliderInput);
+$('step-left').addEventListener('click',()=>doStep(-STEP_X,0,'左移'));
+$('step-right').addEventListener('click',()=>doStep(STEP_X,0,'右移'));
+$('step-up').addEventListener('click',()=>doStep(0,-STEP_Y,'上移'));
+$('step-down').addEventListener('click',()=>doStep(0,STEP_Y,'下移'));
+$('reset-scroll').addEventListener('click',()=>{if(setScroll(0,0)){renderAll();setFeedback('已回到左上角。');}else setFeedback('已经在左上角。');});
+for(let n=0;n<=2;n++)$('fz-'+n).addEventListener('click',()=>doSetFrozen(n));
+$('mode-scroll').addEventListener('click',()=>doSetMode('scroll'));
+$('mode-manual').addEventListener('click',()=>doSetMode('manual'));
+viewport.addEventListener('keydown',e=>{
+  const page=e.shiftKey;
+  let handled=true;
+  if(e.key==='ArrowLeft')doStep(page?-VIEW_W:-STEP_X,0,'左移');
+  else if(e.key==='ArrowRight')doStep(page?VIEW_W:STEP_X,0,'右移');
+  else if(e.key==='ArrowUp')doStep(0,page?-VIEW_H:-STEP_Y,'上移');
+  else if(e.key==='ArrowDown')doStep(0,page?VIEW_H:STEP_Y,'下移');
+  else if(e.key==='Home'){if(setScroll(0,0)){renderAll();setFeedback('已回到左上角。');}}
+  else if(e.key==='End'){if(setScroll(maxScrollLeft(),maxScrollTop())){renderAll();setFeedback('已到右下角。');}}
+  else handled=false;
+  if(handled)e.preventDefault();
+});
+renderTable();
+applyFrozen();
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  state.mode='manual';
+  viewport.classList.add('manual');
+}
+renderAll();
+setFeedback('观测表已载入：冻结 '+state.frozen+' 列，先横向滚动看看冻结列阴影与可见列范围怎么变。');
+</script>
+</body>
+</html>

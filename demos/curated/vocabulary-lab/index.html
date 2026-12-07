@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线单词 · 词表筛选、闪卡复习与艾宾浩斯排期</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作（朱红）、--ok 认识绿、--warn 模糊黄、--line 分隔线、--card 卡片底。
+   布局阈值：>=900px 双栏（左筛选/排期/进度，右闪卡区），<900px 单栏堆叠；闪卡最小高度 240px。
+   可调交互：主题/难度筛选、排序、闪卡翻面、三档标记、模拟天数推进、拼写提示档位、打卡分钟档位。
+   数据边界：词表为虚构演示选词，进度只在页面内存，不联网、不保存学习记录。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--line:#d8dade;--card:#fff;--bg:#f4f4f2;--soft:#ececea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{font-size:14px;color:var(--muted)}
+select,input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.flash{min-height:240px;border:1px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;transition:background .3s}
+.flash.flipped{background:#fbf7ee;border-style:solid}
+.word{font-size:44px;font-weight:650;letter-spacing:.5px}
+.phonetic{color:var(--muted);font-size:16px;margin-top:2px}
+.meaning{font-size:20px;margin-top:14px}
+.example{color:var(--muted);font-size:14px;margin-top:6px;max-width:520px}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.grade button{flex:1;padding:12px 0;font-size:15px}
+.grade .g-unknown{border-color:var(--accent);color:var(--accent)}
+.grade .g-fuzzy{border-color:var(--warn);color:var(--warn)}
+.grade .g-know{border-color:var(--ok);color:var(--ok)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.word-item{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:14px}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.bar>i,.flash{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线单词 · 词表筛选、闪卡复习与艾宾浩斯排期</h1>
+<p class="sub">虚构演示词表：闪卡翻面后按认识程度标记，间隔重复排期在页面内模拟推进；进度只留在页面内存，不联网、不保存学习记录。</p>
+<div class="grid">
+<section class="card" aria-label="词表筛选与排期">
+<h2>主题与难度</h2>
+<div class="row" id="topics" role="group" aria-label="主题筛选"></div>
+<div class="row" id="levels" role="group" aria-label="难度筛选"></div>
+<div class="row">
+<label>排序 <select id="sort">
+<option value="due">到期优先</option>
+<option value="alpha">字母顺序</option>
+<option value="mastery">掌握度低优先</option>
+</select></label>
+<button class="act primary" type="button" id="start">开始复习</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+<p class="muted" id="pool-info"></p>
+<h2 style="margin-top:18px">模拟排期</h2>
+<p class="muted" id="day-info"></p>
+<div class="row">
+<button class="act" type="button" id="advance-1">推进 1 天</button>
+<button class="act" type="button" id="advance-7">推进 7 天</button>
+</div>
+<p class="muted">间隔档位：1 / 2 / 4 / 7 / 15 / 30 天。认识升一档，模糊明天再见，不认识回到首档并在今天重排。</p>
+<h2 style="margin-top:18px">掌握进度</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar" style="width:0%"></i></div>
+<p class="muted" id="progress-text"></p>
+<h2 style="margin-top:18px">练习打卡</h2>
+<div class="row" id="checkin-row"></div>
+<p class="muted" id="checkin-info">完成 5 次标记后可打卡，累计只记在页面内存。</p>
+</section>
+<section>
+<div class="card" aria-label="闪卡复习区">
+<h2>闪卡复习 <span class="muted" id="queue-info"></span></h2>
+<div class="row">
+<button class="act" type="button" id="mode-flash" aria-pressed="true">闪卡模式</button>
+<button class="act" type="button" id="mode-spell" aria-pressed="false">拼写模式</button>
+</div>
+<div class="flash" id="flash"></div>
+<div class="row" style="justify-content:center">
+<button class="act primary" type="button" id="flip">翻面看释义（空格）</button>
+</div>
+<div class="row grade" role="group" aria-label="认识程度标记">
+<button class="act g-unknown" type="button" id="grade-unknown" disabled>不认识（1）</button>
+<button class="act g-fuzzy" type="button" id="grade-fuzzy" disabled>模糊（2）</button>
+<button class="act g-know" type="button" id="grade-know" disabled>认识（3）</button>
+</div>
+<div id="spell-area" hidden>
+<div class="row">
+<label>拼写 <input type="text" id="spell-input" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入英文单词"></label>
+<button class="act" type="button" id="spell-check">校验拼写</button>
+<button class="act" type="button" id="spell-hint">提示一字母</button>
+</div>
+<p class="muted" id="spell-hint-text"></p>
+</div>
+<div id="feedback"></div>
+</div>
+<div class="card" style="margin-top:16px" aria-label="到期队列">
+<h2>到期与新词队列 <span class="muted" id="due-count"></span></h2>
+<div id="due-list"></div>
+</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（上游 carbon-design-system/carbon，Apache-2.0）；本页为独立重实现，未复制其源码或图标。词表与排期均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const TOPICS=[{id:"all",name:"全部主题"},{id:"daily",name:"日常"},{id:"travel",name:"旅行"},{id:"work",name:"职场"},{id:"nature",name:"自然"}];
+const LEVELS=[{id:0,name:"全部难度"},{id:1,name:"入门"},{id:2,name:"进阶"},{id:3,name:"挑战"}];
+const INTERVALS=[1,2,4,7,15,30];
+const WORDS=[
+ {id:"w01",word:"morning",phonetic:"/ˈmɔːnɪŋ/",meaning:"n. 早晨；上午",example:"We take a walk every morning.",topic:"daily",level:1},
+ {id:"w02",word:"kitchen",phonetic:"/ˈkɪtʃɪn/",meaning:"n. 厨房",example:"The kitchen faces the garden.",topic:"daily",level:1},
+ {id:"w03",word:"routine",phonetic:"/ruːˈtiːn/",meaning:"n. 日常安排；惯例",example:"Exercise is part of her routine.",topic:"daily",level:2},
+ {id:"w04",word:"errand",phonetic:"/ˈerənd/",meaning:"n. 差事；跑腿的事",example:"He ran an errand after lunch.",topic:"daily",level:2},
+ {id:"w05",word:"clutter",phonetic:"/ˈklʌtə/",meaning:"n. 杂乱的东西",example:"Clear the clutter from the desk.",topic:"daily",level:3},
+ {id:"w06",word:"leisurely",phonetic:"/ˈleʒəli/",meaning:"adj. 悠闲的；从容的",example:"They had a leisurely breakfast.",topic:"daily",level:3},
+ {id:"w07",word:"ticket",phonetic:"/ˈtɪkɪt/",meaning:"n. 票；券",example:"Keep your ticket until you arrive.",topic:"travel",level:1},
+ {id:"w08",word:"journey",phonetic:"/ˈdʒɜːni/",meaning:"n. 旅程；行程",example:"The journey takes three hours.",topic:"travel",level:1},
+ {id:"w09",word:"luggage",phonetic:"/ˈlʌɡɪdʒ/",meaning:"n. 行李",example:"Her luggage is still at the hotel.",topic:"travel",level:2},
+ {id:"w10",word:"itinerary",phonetic:"/aɪˈtɪnərəri/",meaning:"n. 行程表；路线",example:"The itinerary includes two museums.",topic:"travel",level:2},
+ {id:"w11",word:"detour",phonetic:"/ˈdiːtʊə/",meaning:"n. 绕行；迂回的路",example:"Roadworks forced a long detour.",topic:"travel",level:3},
+ {id:"w12",word:"souvenir",phonetic:"/ˌsuːvəˈnɪə/",meaning:"n. 纪念品",example:"She bought a souvenir for her sister.",topic:"travel",level:3},
+ {id:"w13",word:"meeting",phonetic:"/ˈmiːtɪŋ/",meaning:"n. 会议；会面",example:"The meeting starts at ten.",topic:"work",level:1},
+ {id:"w14",word:"report",phonetic:"/rɪˈpɔːt/",meaning:"n. 报告；v. 汇报",example:"Please send the report today.",topic:"work",level:1},
+ {id:"w15",word:"deadline",phonetic:"/ˈdedlaɪn/",meaning:"n. 截止期限",example:"The deadline is Friday noon.",topic:"work",level:2},
+ {id:"w16",word:"colleague",phonetic:"/ˈkɒliːɡ/",meaning:"n. 同事",example:"A colleague helped me debug it.",topic:"work",level:2},
+ {id:"w17",word:"negotiate",phonetic:"/nɪˈɡəʊʃieɪt/",meaning:"v. 谈判；协商",example:"They negotiate the price every year.",topic:"work",level:3},
+ {id:"w18",word:"delegation",phonetic:"/ˌdelɪˈɡeɪʃn/",meaning:"n. 授权；代表团",example:"Delegation frees the manager's time.",topic:"work",level:3},
+ {id:"w19",word:"river",phonetic:"/ˈrɪvə/",meaning:"n. 河流",example:"The river bends near the village.",topic:"nature",level:1},
+ {id:"w20",word:"forest",phonetic:"/ˈfɒrɪst/",meaning:"n. 森林",example:"Pine trees cover the forest.",topic:"nature",level:1},
+ {id:"w21",word:"breeze",phonetic:"/briːz/",meaning:"n. 微风",example:"A breeze moved the curtains.",topic:"nature",level:2},
+ {id:"w22",word:"valley",phonetic:"/ˈvæli/",meaning:"n. 山谷；流域",example:"Fog filled the valley at dawn.",topic:"nature",level:2},
+ {id:"w23",word:"erosion",phonetic:"/ɪˈrəʊʒn/",meaning:"n. 侵蚀；腐蚀",example:"Erosion reshaped the coastline.",topic:"nature",level:3},
+ {id:"w24",word:"habitat",phonetic:"/ˈhæbɪtæt/",meaning:"n. 栖息地",example:"Wetlands are a habitat for cranes.",topic:"nature",level:3}];
+let state;
+function freshState(){const progress={};WORDS.forEach(w=>{progress[w.id]={stage:-1,due:0,reviews:0,spelled:0};});return{topic:"all",level:0,sort:"due",day:1,mode:"flash",queue:[],currentId:null,flipped:false,hints:0,graded:0,checkinMinutes:0,progress};}
+state=freshState();
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function announce(msg){$("live").textContent=msg;}
+function wordById(id){return WORDS.find(w=>w.id===id);}
+function filterWords(){return WORDS.filter(w=>(state.topic==="all"||w.topic===state.topic)&&(state.level===0||w.level===state.level));}
+function isDue(w){const p=state.progress[w.id];return p.stage<0||p.due<=state.day;}
+function sortWords(list){const arr=list.slice();if(state.sort==="alpha")arr.sort((a,b)=>a.word.localeCompare(b.word));else if(state.sort==="mastery")arr.sort((a,b)=>state.progress[a.id].stage-state.progress[b.id].stage||a.word.localeCompare(b.word));else arr.sort((a,b)=>(state.progress[a.id].due-state.progress[b.id].due)||state.progress[a.id].stage-state.progress[b.id].stage||a.word.localeCompare(b.word));return arr;}
+function dueWords(){return sortWords(filterWords().filter(isDue));}
+function masteryProgress(){const pool=filterWords();const mastered=pool.filter(w=>state.progress[w.id].stage>=4).length;const learning=pool.filter(w=>state.progress[w.id].stage>=0&&state.progress[w.id].stage<4).length;const fresh=pool.filter(w=>state.progress[w.id].stage<0).length;return{total:pool.length,mastered,learning,fresh,due:dueWords().length,pct:pool.length?Math.round(mastered/pool.length*100):0};}
+function currentWord(){return state.currentId?wordById(state.currentId):null;}
+function setTopic(id){state.topic=id;renderAll();}
+function setLevel(id){state.level=id;renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function setMode(mode){state.mode=mode;state.hints=0;renderAll();announce(mode==="spell"?"已切换到拼写模式，看释义拼单词。":"已切换到闪卡模式。");}
+function startReview(){state.queue=dueWords().map(w=>w.id);state.flipped=false;state.hints=0;nextCard();announce(state.currentId?("开始复习，本轮 "+state.queue.length+" 张到期或新词。"):"当前筛选下没有到期或新词，可推进模拟天数。");}
+function nextCard(){state.currentId=state.queue.length?state.queue[0]:null;state.flipped=false;state.hints=0;const inp=$("spell-input");if(inp)inp.value="";renderAll();}
+function flipCard(){if(!currentWord())return;state.flipped=!state.flipped;renderAll();}
+function gradeWord(grade){const w=currentWord();if(!w)return;if(state.mode==="flash"&&!state.flipped){announce("先翻面看释义，再标记认识程度。");return;}
+ const p=state.progress[w.id];p.reviews++;state.graded++;state.queue.shift();let msg="";
+ if(grade==="know"){p.stage=Math.min(INTERVALS.length-1,p.stage+1);p.due=state.day+INTERVALS[p.stage];msg=w.word+" 标记认识，间隔升至 "+INTERVALS[p.stage]+" 天，第 "+p.due+" 天到期。";}
+ else if(grade==="fuzzy"){p.stage=Math.max(0,p.stage);p.due=state.day+1;msg=w.word+" 标记模糊，明天（第 "+p.due+" 天）再复习。";}
+ else{p.stage=0;p.due=state.day;state.queue.push(w.id);msg=w.word+" 标记不认识，回到首档，今天稍后再出现一次。";}
+ announce(msg);nextCard();}
+function advanceDay(days){state.day+=days;const due=dueWords().length;announce("模拟推进到第 "+state.day+" 天，当前筛选下到期或新词 "+due+" 个。");renderAll();}
+function spellHint(){const w=currentWord();if(!w)return "";state.hints=Math.min(w.word.length,state.hints+1);renderSpell();return w.word.slice(0,state.hints);}
+function checkSpelling(){const w=currentWord();if(!w)return false;const value=$("spell-input").value.trim().toLowerCase();const ok=value===w.word.toLowerCase();const p=state.progress[w.id];
+ if(ok){p.spelled++;showFeedback(true,"拼写正确："+w.word+"。可以按认识程度标记排期。");announce("拼写正确。");}
+ else{showFeedback(false,"拼写不对，正确拼写是 "+w.word+"。先看提示再试一次。");announce("拼写不对。");}
+ return ok;}
+function practiceCheckin(minutes){if(state.graded<5){announce("完成 5 次标记后才能打卡，当前 "+state.graded+" 次。");return false;}state.checkinMinutes+=minutes;announce("已打卡 "+minutes+" 分钟，累计 "+state.checkinMinutes+" 分钟。");renderAll();return true;}
+function resetDemo(){state=freshState();$("sort").value="due";renderAll();announce("演示已重置。");}
+function showFeedback(ok,text){$("feedback").innerHTML='<div class="feedback '+(ok?"ok":"bad")+'">'+escapeHtml(text)+"</div>";}
+function renderChips(el,items,current,fn){el.innerHTML="";items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=it.name;b.setAttribute("aria-pressed",String(it.id===current));b.addEventListener("click",()=>fn(it.id));el.appendChild(b);});}
+function renderSetup(){renderChips($("topics"),TOPICS,state.topic,setTopic);renderChips($("levels"),LEVELS,state.level,setLevel);
+ const m=masteryProgress();$("pool-info").textContent="当前筛选 "+m.total+" 词，其中到期或新词 "+m.due+" 个。";
+ $("day-info").textContent="模拟第 "+state.day+" 天。到期队列随天数推进更新。";}
+function renderStats(){const m=masteryProgress();$("stats").innerHTML="<div><b>"+m.due+"</b><span>待复习</span></div><div><b>"+m.learning+"</b><span>学习中</span></div><div><b>"+m.mastered+"</b><span>已掌握</span></div><div><b>"+state.graded+"</b><span>已标记</span></div>";
+ $("progress-bar").style.width=m.pct+"%";$("progress-text").textContent="已掌握（间隔档位 ≥ 15 天）"+m.mastered+" / "+m.total+"，掌握率 "+m.pct+"%。";}
+function renderCheckin(){const row=$("checkin-row");row.innerHTML="";[15,30,45].forEach(min=>{const b=document.createElement("button");b.type="button";b.className="act";b.textContent="打卡 "+min+" 分钟";b.disabled=state.graded<5;b.addEventListener("click",()=>practiceCheckin(min));row.appendChild(b);});
+ $("checkin-info").textContent=state.graded<5?("完成 5 次标记后可打卡，当前 "+state.graded+" 次。"):("已累计打卡 "+state.checkinMinutes+" 分钟（页面内存）。");}
+function stageLabel(p){return p.stage<0?"新词":("第 "+(p.stage+1)+" 档 · "+INTERVALS[p.stage]+" 天间隔");}
+function renderCard(){const w=currentWord();const flash=$("flash");flash.classList.toggle("flipped",state.flipped);
+ $("queue-info").textContent=state.queue.length?("本轮剩余 "+state.queue.length+" 张"):"";
+ $("mode-flash").setAttribute("aria-pressed",String(state.mode==="flash"));
+ $("mode-spell").setAttribute("aria-pressed",String(state.mode==="spell"));
+ $("spell-area").hidden=state.mode!=="spell";
+ const canGrade=!!w&&(state.mode==="spell"||state.flipped);
+ ["grade-unknown","grade-fuzzy","grade-know"].forEach(id=>{$(id).disabled=!canGrade;});
+ $("flip").disabled=!w||state.mode!=="flash";
+ if(!w){flash.innerHTML='<p class="muted">点「开始复习」抽取到期或新词；没有到期词时可推进模拟天数。</p>';return;}
+ const p=state.progress[w.id];
+ if(state.mode==="spell"){flash.innerHTML='<div class="meaning">'+escapeHtml(w.meaning)+'</div><p class="example">'+escapeHtml(w.example.replace(new RegExp(w.word,"ig"),"____"))+'</p><p class="muted">'+escapeHtml(stageLabel(p))+' · 拼对次数 '+p.spelled+'</p>';}
+ else if(state.flipped){flash.innerHTML='<div class="word">'+escapeHtml(w.word)+'</div><div class="phonetic">'+escapeHtml(w.phonetic)+'</div><div class="meaning">'+escapeHtml(w.meaning)+'</div><p class="example">'+escapeHtml(w.example)+'</p><p class="muted">'+escapeHtml(stageLabel(p))+'</p>';}
+ else{flash.innerHTML='<div class="word">'+escapeHtml(w.word)+'</div><div class="phonetic">'+escapeHtml(w.phonetic)+'</div><p class="muted">'+escapeHtml(stageLabel(p))+' · 先回想释义，再翻面</p>';}
+ renderSpell();}
+function renderSpell(){const w=currentWord();const el=$("spell-hint-text");if(!el)return;
+ if(state.mode!=="spell"||!w){el.textContent="";return;}
+ el.textContent=state.hints?("提示："+w.word.slice(0,state.hints)+"…（共 "+w.word.length+" 个字母）"):("共 "+w.word.length+" 个字母，可点提示逐个揭示。");}
+function renderDue(){const list=dueWords();$("due-count").textContent="共 "+list.length+" 个";
+ $("due-list").innerHTML=list.length?list.slice(0,12).map(w=>{const p=state.progress[w.id];return '<div class="word-item"><span>'+escapeHtml(w.word)+' <span class="muted">'+escapeHtml(w.meaning)+'</span></span><span class="muted">'+escapeHtml(stageLabel(p))+(p.stage<0?"":" · 第 "+p.due+" 天到期")+"</span></div>";}).join("")+(list.length>12?'<p class="muted">仅显示前 12 个。</p>':""):'<p class="muted">当前筛选下没有到期或新词，推进模拟天数后会出现。</p>';}
+function renderAll(){renderSetup();renderStats();renderCheckin();renderCard();renderDue();}
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("start").addEventListener("click",startReview);
+$("reset").addEventListener("click",resetDemo);
+$("advance-1").addEventListener("click",()=>advanceDay(1));
+$("advance-7").addEventListener("click",()=>advanceDay(7));
+$("flip").addEventListener("click",flipCard);
+$("grade-unknown").addEventListener("click",()=>gradeWord("unknown"));
+$("grade-fuzzy").addEventListener("click",()=>gradeWord("fuzzy"));
+$("grade-know").addEventListener("click",()=>gradeWord("know"));
+$("mode-flash").addEventListener("click",()=>setMode("flash"));
+$("mode-spell").addEventListener("click",()=>setMode("spell"));
+$("spell-check").addEventListener("click",checkSpelling);
+$("spell-hint").addEventListener("click",spellHint);
+$("spell-input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();checkSpelling();}});
+document.addEventListener("keydown",e=>{const tag=(e.target&&e.target.tagName)||"";if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA")return;
+ if(e.key===" "){e.preventDefault();flipCard();}
+ else if(e.key==="1")gradeWord("unknown");
+ else if(e.key==="2")gradeWord("fuzzy");
+ else if(e.key==="3")gradeWord("know");});
+renderAll();
+</script>
+</body>
+</html>

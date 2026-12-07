@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线指针涟漪 · 点按扩散、半径衰减与并发上限</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 涟漪与主操作（蓝）、--warn 超限回收提示（橙）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为流式排布区（flex wrap、间隙 26px、内边距 32px），六个虚构元素尺寸各异（168×52 主按钮 / 148×44 次按钮 / 240×140 服务卡 / 320×64 列表项 / 160×160 方形卡 / 300×96 横幅）。
+   几何口径：涟漪圆心 = 点按点在元素内的局部坐标（localPoint，以元素自身宽高钳制在元素内）；目标半径 targetRadius = 圆心到元素四个角距离的最大值——保证扩散圆恰好覆盖整个元素，点在中心时半径最小（半对角线）、点在角上时半径最大（整对角线），半径因此是元素几何的函数、不是写死值。
+   时序口径：涟漪分两段——扩散段 expandMs（默认 600ms，滑杆 200–1200）内半径按曲线 easeValue 从 0 长到目标半径、不透明度保持峰值 PEAK_ALPHA=0.35；淡出段 fadeMs（默认 800ms，滑杆 200–1500）内半径停在目标值、不透明度线性衰减到 0；总寿命 = expandMs + fadeMs，到期自然消散并计数。曲线三档：out 立方外缓动（快起慢收，默认）/ linear 线性 / inout 立方进出。
+   并发口径：每个元素同时活跃的涟漪上限 maxConcurrent（滑杆 1–6，默认 3），超限时回收该元素最旧的一条（recycled 计数），新涟漪照常生成——回收是「丢最旧」而不是「拒最新」，点按反馈永不丢失。
+   键盘等价口径：元素为原生按钮，回车/空格触发的 click 没有指针坐标（event.detail === 0），此时以元素中心为圆心生成涟漪（半径 = 半对角线，全场最小）并在反馈中注明；指针点按在 pointerdown 即生成（与 Motion tap 的 onTapStart/whileTap「按下即响应」口径一致），随后真实 click 不再重复生成。
+   可调交互：扩散时长/淡出时长/并发上限滑杆、曲线三档切换、全部复位（清涟漪与统计、保留参数）；逐元素读数（累计生成、当前活跃、最近目标半径与圆心）；aria-live 节流播报生成与回收。
+   减少动效口径：prefers-reduced-motion 时不做扩散动画，点按只在点按点处定格一圈静态圆环（半径直接取目标半径、描边呈现、STATIC_ALPHA），每个元素只保留一圈、再次点按替换位置，不计消散/回收。
+   与 spotlight-lab 的区别：对方是悬停期间持续存在的高光（跟随指针、离开熄灭）；本实验是点按触发的一次性扩散（生成后与指针脱钩、按时序自生自灭）。与 magnetic-hover-lab 的区别：对方元素本体被指针吸附位移；本实验元素不动、只在表面生成扩散圆。与 spring-cursor-lab 的区别：对方是独立跟随体追赶指针；本实验没有跟随体。
+   数据边界：元素文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.warn{background:#fef3e2;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fef3e2;color:#7a4a00}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;display:flex;flex-wrap:wrap;gap:26px;align-items:center;align-content:flex-start;padding:32px;border:1px dashed var(--line);border-radius:12px;background:repeating-linear-gradient(#fff 0 35px,#fafafa 35px 36px);min-height:340px}
+.rip{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:12px;cursor:pointer;font-size:14px;color:var(--ink);padding:10px 14px;text-align:left;flex:none;font-family:inherit}
+.rip .lbl{position:relative;z-index:2;display:block;pointer-events:none}
+.rip .lbl b{display:block;font-size:15px}
+.rip .lbl span{color:var(--muted);font-size:12px}
+.rip.primary{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}
+.rip.primary .lbl span{color:#dbe7ff}
+.rip.ghost{background:#fff;color:var(--accent);border-color:var(--accent);text-align:center}
+.rip.banner{background:linear-gradient(90deg,#e8f0fe,#fff)}
+.rip.tile{background:#f0f7ee}
+.rip:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.rip .wave{position:absolute;border-radius:50%;pointer-events:none;z-index:1}
+.rip .wave.static{border:2px solid var(--accent);background:transparent}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线指针涟漪 · 点按扩散、半径衰减与并发上限</h1>
+<p class="sub">虚构演示（动效实验）：点按右侧舞台的六个虚构元素——每次点按都在点按点处生成一圈涟漪，涟漪的目标半径不是写死的值，而是圆心到元素最远角的距离（点在中心半径最小、点在角上半径最大），保证扩散圆恰好覆盖整个元素。涟漪先扩散、再淡出，按寿命自生自灭；连点超过并发上限时回收最旧的一圈。扩散/淡出时长、衰减曲线与并发上限可调；键盘回车/空格触发时以元素中心为圆心等价生成。减少动效偏好下只定格一圈静态圆环。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>扩散时长</h2>
+<div class="row">
+<input type="range" id="expand-slider" min="200" max="1200" step="50" value="600" aria-label="扩散时长（毫秒）">
+<span class="rval" id="expand-val">600ms</span>
+</div>
+<h2 style="margin-top:14px">淡出时长</h2>
+<div class="row">
+<input type="range" id="fade-slider" min="200" max="1500" step="50" value="800" aria-label="淡出时长（毫秒）">
+<span class="rval" id="fade-val">800ms</span>
+</div>
+<p class="muted">涟漪总寿命 = 扩散 + 淡出：扩散段半径从 0 长到目标半径、不透明度保持峰值；淡出段半径停住、不透明度衰减到 0 后消散。</p>
+<h2 style="margin-top:14px">扩散曲线</h2>
+<div class="row" role="group" aria-label="扩散曲线">
+<button class="act" type="button" id="curve-out" aria-pressed="true">外缓动 out</button>
+<button class="act" type="button" id="curve-linear" aria-pressed="false">线性</button>
+<button class="act" type="button" id="curve-inout" aria-pressed="false">进出 inout</button>
+</div>
+<h2 style="margin-top:14px">并发上限（每元素）</h2>
+<div class="row">
+<input type="range" id="max-slider" min="1" max="6" step="1" value="3" aria-label="每元素并发涟漪上限">
+<span class="rval" id="max-val">3 圈</span>
+</div>
+<p class="muted">同一元素连点超过上限时，回收最旧的一圈（不是拒绝新点按），左侧统计会记回收数。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各元素涟漪读数"></table>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+</section>
+<section class="card" aria-label="涟漪舞台">
+<h2 id="stage-title">舞台 · 六个虚构元素</h2>
+<div class="stage" id="stage" aria-label="涟漪舞台：在元素上点按，点按点处生成扩散涟漪"></div>
+<p class="muted">指针：在元素任意位置点按，涟漪圆心就是点按点，试试点中心与点角落对比目标半径读数；快速连点同一元素可触发超限回收。键盘：Tab 聚焦元素后回车/空格，以元素中心为圆心生成（半径为半对角线）。触屏点按同指针。全部数值读数在左侧表格中。</p>
+</section>
+</div>
+<footer>点按手势方向参考 <a href="https://motion.dev/docs/react-gestures">Motion · Gestures</a> 的 tap 手势方向（按下即由 onTapStart / whileTap 给出即时反馈、回车键同样可触发 tap），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖；涟漪的几何半径、双段时序与并发回收口径为本实验自定。元素文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const PEAK_ALPHA=0.35,STATIC_ALPHA=0.55;
+const CURVES=['out','linear','inout'];
+const ELEMENTS=[
+{id:'cta',name:'主按钮 · 立即体验',w:168,h:52,kind:'primary'},
+{id:'ghost',name:'次按钮 · 查看详情',w:148,h:44,kind:'ghost'},
+{id:'card',name:'服务卡 · 云存储',w:240,h:140,kind:'card'},
+{id:'row',name:'列表项 · 通知设置',w:320,h:64,kind:'row'},
+{id:'tile',name:'方形卡 · 相册',w:160,h:160,kind:'tile'},
+{id:'banner',name:'横幅 · 限时活动',w:300,h:96,kind:'banner'}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function localPoint(lx,ly,w,h){if(!(w>0)||!(h>0))return{x:0,y:0};return{x:Math.round(clamp(Number(lx)||0,0,w)),y:Math.round(clamp(Number(ly)||0,0,h))};}
+function targetRadius(x,y,w,h){if(!(w>0)||!(h>0))return 0;return Math.round(Math.max(Math.hypot(x,y),Math.hypot(w-x,y),Math.hypot(x,h-y),Math.hypot(w-x,h-y)));}
+function easeValue(p,curve){p=clamp(Number(p)||0,0,1);if(curve==='linear')return p;if(curve==='inout')return p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;return 1-Math.pow(1-p,3);}
+function radiusAt(rp,now){if(rp.isStatic)return rp.target;const age=now-rp.born;if(age<=0)return 0;return Math.round(rp.target*easeValue(age/state.expandMs,state.curve));}
+function alphaAt(rp,now){if(rp.isStatic)return STATIC_ALPHA;const age=now-rp.born;if(age<state.expandMs)return PEAK_ALPHA;const fp=clamp((age-state.expandMs)/state.fadeMs,0,1);return Math.round(PEAK_ALPHA*(1-fp)*100)/100;}
+const state={expandMs:600,fadeMs:800,curve:'out',maxConcurrent:3,reduced:false,timeMs:0,seq:0,totalSpawned:0,totalFinished:0,totalRecycled:0,feedback:'',feedbackKind:'',
+items:ELEMENTS.map(function(e){return{id:e.id,ripples:[],spawned:0,lastRadius:null,lastX:null,lastY:null,lastKind:''};})};
+function itemOf(id){return state.items.find(function(it){return it.id===id;});}
+function elOf(id){return ELEMENTS.find(function(e){return e.id===id;});}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function spawnRipple(id,lx,ly,via){const it=itemOf(id);if(!it)return false;const el=elOf(id);const p=localPoint(lx,ly,el.w,el.h);
+const target=targetRadius(p.x,p.y,el.w,el.h);state.seq+=1;
+if(state.reduced){it.ripples=[{seq:state.seq,x:p.x,y:p.y,target:target,born:state.timeMs,isStatic:true}];}
+else{while(it.ripples.length>=state.maxConcurrent){it.ripples.shift();state.totalRecycled+=1;}
+it.ripples.push({seq:state.seq,x:p.x,y:p.y,target:target,born:state.timeMs,isStatic:false});}
+it.spawned+=1;state.totalSpawned+=1;it.lastRadius=target;it.lastX=p.x;it.lastY=p.y;it.lastKind=via||'pointer';
+if(state.reduced){setFeedback('「'+el.name+'」已定格静态圆环（减少动效口径）：圆心 ('+p.x+', '+p.y+')、半径 '+target+'px，不做扩散动画，再次点按替换位置。','',true);}
+else if(via==='keyboard'){setFeedback('「'+el.name+'」键盘触发生成涟漪：无指针坐标，以元素中心 ('+p.x+', '+p.y+') 为圆心，目标半径 '+target+'px（半对角线，全场最小）。','ok',true);}
+else{setFeedback('「'+el.name+'」生成涟漪：圆心 ('+p.x+', '+p.y+')、目标半径 '+target+'px（到最远角距离），扩散 '+state.expandMs+'ms 后淡出 '+state.fadeMs+'ms。','',false);}
+hooks.render();return true;}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,50);state.timeMs+=dt;let active=false;
+state.items.forEach(function(it){const before=it.ripples.length;
+it.ripples=it.ripples.filter(function(rp){return rp.isStatic||(state.timeMs-rp.born)<state.expandMs+state.fadeMs;});
+const done=before-it.ripples.length;if(done>0)state.totalFinished+=done;
+if(it.ripples.some(function(rp){return !rp.isStatic;}))active=true;});
+hooks.render();return active;}
+function snapRipples(){hooks.render();}
+function setExpandMs(v){v=Number(v);if(!isFinite(v))return false;state.expandMs=Math.round(clamp(v,200,1200)/50)*50;
+setFeedback('扩散时长设为 '+state.expandMs+'ms：新涟漪按此扩散，已生成涟漪的寿命按当前参数统一结算。','',true);hooks.render();return true;}
+function setFadeMs(v){v=Number(v);if(!isFinite(v))return false;state.fadeMs=Math.round(clamp(v,200,1500)/50)*50;
+setFeedback('淡出时长设为 '+state.fadeMs+'ms：涟漪总寿命 = 扩散 '+state.expandMs+'ms + 淡出 '+state.fadeMs+'ms。','',true);hooks.render();return true;}
+function setCurve(c){if(CURVES.indexOf(c)<0)return false;state.curve=c;
+setFeedback('扩散曲线设为 '+c+'：'+(c==='out'?'立方外缓动，快起慢收。':c==='linear'?'线性匀速扩散。':'立方进出，慢起慢收。'),'',true);hooks.render();return true;}
+function setMaxConcurrent(v){v=Number(v);if(!isFinite(v))return false;state.maxConcurrent=Math.round(clamp(v,1,6));
+state.items.forEach(function(it){while(it.ripples.filter(function(rp){return !rp.isStatic;}).length>state.maxConcurrent){const i=it.ripples.findIndex(function(rp){return !rp.isStatic;});it.ripples.splice(i,1);state.totalRecycled+=1;}});
+setFeedback('并发上限设为每元素 '+state.maxConcurrent+' 圈：超限回收最旧，超出部分已立即回收。','',true);hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;if(state.reduced){state.items.forEach(function(it){it.ripples=it.ripples.slice(-1).map(function(rp){return{seq:rp.seq,x:rp.x,y:rp.y,target:rp.target,born:rp.born,isStatic:true};});});}
+hooks.render();return true;}
+function resetAll(){state.items.forEach(function(it){it.ripples=[];it.spawned=0;it.lastRadius=null;it.lastX=null;it.lastY=null;it.lastKind='';});
+state.totalSpawned=0;state.totalFinished=0;state.totalRecycled=0;
+setFeedback('已全部复位：涟漪清空、生成/消散/回收统计清零；时长、曲线与并发上限参数保持不变。','ok',true);hooks.render();}
+function itemReadout(){return state.items.map(function(it){return{id:it.id,spawned:it.spawned,active:it.ripples.length,lastRadius:it.lastRadius,lastX:it.lastX,lastY:it.lastY,lastKind:it.lastKind};});}
+function summary(){const r=itemReadout();return{spawned:state.totalSpawned,finished:state.totalFinished,recycled:state.totalRecycled,
+active:r.reduce(function(n,o){return n+o.active;},0),
+maxRadius:r.reduce(function(m,o){return Math.max(m,o.lastRadius||0);},0)};}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const itemEls={};
+ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='rip '+e.kind;b.id='rip-'+e.id;
+b.style.width=e.w+'px';b.style.height=e.h+'px';b.setAttribute('aria-label',e.name+'（虚构元素，点按生成涟漪）');
+const lbl=document.createElement('span');lbl.className='lbl';const bold=document.createElement('b');bold.textContent=e.name.split(' · ')[1]||e.name;
+const sub=document.createElement('span');sub.textContent=e.name.split(' · ')[0]+' · 点按任意位置';lbl.appendChild(bold);lbl.appendChild(sub);b.appendChild(lbl);
+stageEl.appendChild(b);itemEls[e.id]=b;});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(reducedMotion){snapRipples();return;}if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();const r=itemReadout();
+ELEMENTS.forEach(function(e){const b=itemEls[e.id];const it=itemOf(e.id);
+b.querySelectorAll('.wave').forEach(function(n){n.remove();});
+it.ripples.forEach(function(rp){const d=document.createElement('span');const rad=radiusAt(rp,state.timeMs);const al=alphaAt(rp,state.timeMs);
+if(rp.isStatic){d.className='wave static';d.style.width=(rad*2)+'px';d.style.height=(rad*2)+'px';d.style.left=(rp.x-rad)+'px';d.style.top=(rp.y-rad)+'px';d.style.opacity=String(al);}
+else{d.className='wave';d.style.width=(rad*2)+'px';d.style.height=(rad*2)+'px';d.style.left=(rp.x-rad)+'px';d.style.top=(rp.y-rad)+'px';d.style.background='rgba(15,98,254,'+al+')';}
+b.appendChild(d);});});
+document.getElementById('stats').innerHTML='<div><b>'+s.spawned+' 圈</b><span>累计生成</span></div><div><b>'+s.active+' 圈</b><span>当前活跃</span></div><div><b>'+s.finished+' 圈</b><span>自然消散</span></div><div><b>'+s.recycled+' 圈</b><span>超限回收</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>元素</th><th style="text-align:right">累计</th><th style="text-align:right">活跃</th><th>最近涟漪</th></tr>'+ELEMENTS.map(function(e){const o=r.find(function(x){return x.id===e.id;});
+const last=o.lastRadius===null?'—':'半径 '+o.lastRadius+'px · 圆心 ('+o.lastX+', '+o.lastY+')'+(o.lastKind==='keyboard'?' · 键盘中心':'');
+return '<tr><td>'+e.name+'</td><td class="num">'+o.spawned+'</td><td class="num">'+o.active+'</td><td>'+(o.active>0?'<span class="tag live">'+last+'</span>':'<span class="tag">'+last+'</span>')+'</td></tr>';}).join('');
+document.getElementById('expand-slider').value=String(state.expandMs);
+document.getElementById('expand-val').textContent=state.expandMs+'ms';
+document.getElementById('fade-slider').value=String(state.fadeMs);
+document.getElementById('fade-val').textContent=state.fadeMs+'ms';
+document.getElementById('max-slider').value=String(state.maxConcurrent);
+document.getElementById('max-val').textContent=state.maxConcurrent+' 圈';
+CURVES.forEach(function(c){document.getElementById('curve-'+c).setAttribute('aria-pressed',state.curve===c?'true':'false');});
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':state.feedbackKind==='warn'?' warn':'');}
+hooks.render=renderAll;
+ELEMENTS.forEach(function(e){const b=itemEls[e.id];
+b.addEventListener('pointerdown',function(ev){const rect=b.getBoundingClientRect();spawnRipple(e.id,ev.clientX-rect.left,ev.clientY-rect.top,'pointer');kick();});
+b.addEventListener('click',function(ev){if(ev.detail===0){const it=itemOf(e.id);spawnRipple(e.id,e.w/2,e.h/2,'keyboard');kick();}});});
+document.getElementById('expand-slider').addEventListener('input',function(){setExpandMs(Number(this.value));});
+document.getElementById('fade-slider').addEventListener('input',function(){setFadeMs(Number(this.value));});
+document.getElementById('max-slider').addEventListener('input',function(){setMaxConcurrent(Number(this.value));});
+CURVES.forEach(function(c){document.getElementById('curve-'+c).addEventListener('click',function(){setCurve(c);});});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setReduced(reducedMotion);
+if(reducedMotion){setFeedback('检测到减少动效偏好：点按只在点按点处定格一圈静态圆环（半径直接取目标半径），每元素只保留一圈、再次点按替换位置；在任意元素上点按试试。','',false);}
+else{setFeedback('在任意元素上点按试试：点中心与点角落的最近半径读数不同（中心最小、角落最大）；快速连点同一元素超过并发上限会回收最旧一圈。','',false);}
+renderAll();
+</script>
+</body>
+</html>

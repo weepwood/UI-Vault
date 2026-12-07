@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {searchCommandAssets,readCommandRecent,addCommandRecent,COMMAND_RECENT_KEY} from '../assets/core/global-search.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('全局搜索使用独立参数，包含跨分类项目而不修改原有目录',()=>{
- const assets=JSON.parse(read('content/assets.json'));
+ const assets=decodeAssetManifest(JSON.parse(read('content/assets.json')));
  const source=assets.map(item=>item.id);
  const result=searchCommandAssets(assets,'atlas-academia');
  assert.ok(result.some(item=>item.id==='atlas-academia'));

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线开关组 · 即时生效、从属联动与状态播报</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 待生效/拦截提示（橙）、--line 分隔线、--soft 弱底、--track-off 关闭轨道。
+布局阈值：>=900px 双栏（左控制/读数，右开关舞台），<900px 单栏；开关行缩进 0，轨道 46×26、滑块 20px。
+语义选型：按 W3C APG Switch Pattern 实现——每个开关 role="switch" + aria-checked="true"/"false"（只认已生效值）；开关的可访问名由 aria-labelledby 指向固定标签文本，APG 明确要求「开关的标签不得随状态变化而改变」，故开/关状态另置状态文本呈现、不并入名称；逻辑分组用 role="group" + aria-labelledby 指向组标题。键盘按 APG 原文：聚焦时 Space 改变状态；Enter 在 APG 中为可选，本页有意不绑定（避免与页面内按钮的 Enter 激活语义混淆，理由写在 DESIGN）。
+核心口径一（即时生效）：开关与复选框的根本语义差异是生效时机——复选随表单提交才生效，开关拨动即改变所控状态。本页把这一口径显式建模：一切拨动汇入单入口 setSwitch(id, on, source) 统一校验与计数（未知 id、非法值、停用拦截、同值拦截），普通开关改值成功即追加一条带序号的生效记录（state.log），读数区与日志同源呈现「第 n 条 · 某开关 关→开 · 即时生效」。
+核心口径二（从属联动）：从属开关以 dependsOn 指向主开关（总电源）；主开关关闭时从属开关停用——aria-disabled、tabindex=-1、点击被拦截并播报原因，但其值保留在 state.values 里不被改写，主开关重开后从属开关按原值恢复可用。停用是「不可调」而非「被关掉」，两者在读数上分开呈现（已开启数只数已生效的开，停用项单独标注保留值）。
+核心口径三（延迟生效反例）：「自动生成日报」是延迟开关——拨动不直接改值，而是经 setSwitch 进入待生效（state.pending 记录目标值与剩余毫秒），由逻辑时钟 stepFrame 推进、倒计时归零才经 applyPending 真正改值并以 kind="delayed" 记入生效日志；待生效期间再次拨动同一开关即取消待生效（counts.cancels），aria-checked 在生效前始终呈现旧值——即时与延迟两种口径在同一页面对照。延迟时长可调（1–10 秒、500ms 取整），改时长不影响已在途的待生效（其剩余时间按创建时口径走完，理由写在 DESIGN）。
+可调交互：延迟时长（2/3/5 秒快捷档）、推进 500ms（减少动效时手动驱动逻辑时钟）、恢复默认、减少动效开关（与系统偏好叠加）。
+减少动效：prefers-reduced-motion 或页内开关开启时，轨道/滑块过渡关停、rAF 时钟停转，待生效倒计时改由「推进 500ms」按钮经 advanceTime 手动步进同一 stepFrame；状态机口径完全一致。
+与近邻区别：checkbox-group-lab 是复选的父子派生与提交语义（父级 mixed 只派生不存储、勾选随「提交」想象生效），本实验是开关的即时生效日志与从属联动，两者正成对照；smart-home-lab 是智能家居场景模拟（设备开关群服务于场景编排），本实验只研究开关本身的语义状态机；segmented-control-lab 是单选分段（组内恒一选），本实验各开关独立二值。
+数据边界：设备与提醒设置均为本地虚构占位，状态只在页面内存，不联网、不保存、不控制任何真实设备。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--track-off:#8d9096}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.warn{color:var(--warn)}
+.sw{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:8px;cursor:pointer;user-select:none}
+.sw:hover{background:var(--soft)}
+.sw:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sw .track{flex:none;width:46px;height:26px;border-radius:13px;background:var(--track-off);position:relative;transition:background.15s ease}
+.sw .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left.15s ease}
+.sw[aria-checked="true"] .track{background:var(--accent)}
+.sw[aria-checked="true"] .knob{left:23px}
+.sw .meta{display:flex;flex-direction:column;min-width:0}
+.sw .lab{font-weight:600}
+.sw .desc{font-size:12px;color:var(--muted)}
+.sw .st{margin-left:auto;flex:none;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sw[aria-checked="true"] .st{color:var(--accent)}
+.sw[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
+.sw[aria-disabled="true"] .track{background:#d4d6da}
+.sw[aria-disabled="true"] .st{color:#a8abb0}
+.sw.pending .track{background:var(--warn)}
+.sw.pending .st{color:var(--warn);font-weight:600}
+.group{border-top:1px solid var(--line);padding:10px 0 4px;margin-top:10px}
+.group:first-of-type{border-top:0;margin-top:4px}
+.group h3{font-size:14px;margin:2px 0 6px;color:var(--muted)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.log li{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff}
+.log .seq{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .kind{float:right;font-size:12px;color:var(--muted)}
+.log .kind.delayed{color:var(--warn)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.reduced .sw .track,body.reduced .sw .knob{transition:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线开关组 · 即时生效、从属联动与状态播报</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站的设备与提醒设置。开关与复选框的根本差异是<strong>生效时机</strong>——拨动即生效，本页把每次生效写成带序号的记录；总电源关闭时从属开关<strong>停用但保留原值</strong>；「自动生成日报」是<strong>延迟生效</strong>反例，拨动后倒计时结束才真正生效。一切拨动汇入单入口 <code>setSwitch</code> 统一校验与计数。状态只在页面内存，不联网、不保存、不控制真实设备。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>开关参数</h2>
+<div class="row">
+<span class="muted">延迟时长：</span>
+<button class="act" type="button" id="delay-2000" aria-pressed="false">2 秒</button>
+<button class="act" type="button" id="delay-3000" aria-pressed="true">3 秒</button>
+<button class="act" type="button" id="delay-5000" aria-pressed="false">5 秒</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
+<button class="act" type="button" id="advance-button">推进 500ms（待生效倒计时）</button>
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">开关读数</h2>
+<div class="stats">
+<div><b id="stat-on">—</b><span>已开启 / 全部</span></div>
+<div><b id="stat-pending">—</b><span>待生效</span></div>
+<div><b id="stat-counts">—</b><span>即时 / 延迟 / 取消 / 拦截</span></div>
+<div><b id="stat-log">—</b><span>生效记录条数</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">即时生效：普通开关拨动成功的那一刻状态已经改变，生效日志随即追加一条记录——这与第 124 轮复选组的「勾选只是待提交的选择」正相反。从属联动：取暖器、除湿机、夜灯从属总电源，总电源关闭时它们停用（不可调、点击说明原因），但各自的开/关值原样保留，重开总电源即按原值恢复。延迟生效：「自动生成日报」拨动后先进入待生效，倒计时（默认 3 秒）走完才真正改值并记入日志；待生效期间再拨动它即取消，aria-checked 在生效前始终是旧值。键盘：Tab 逐个移动，Space 切换聚焦的开关（APG 开关口径，Enter 不触发）。</p>
+</div>
+<div class="card">
+<h2>生效日志</h2>
+<ul class="log" id="log"></ul>
+<p class="muted" id="log-empty">尚无生效记录：拨动任意开关后，这里会按序号追加记录。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测站设置</h2>
+<div id="stage"></div>
+<p class="muted">键盘：Tab 逐个 · Space 切换 · 停用中的从属开关不可聚焦、点击只说明原因。</p>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">W3C APG · Switch Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的开关规范（role=switch 与 aria-checked 表示开/关二值状态、标签不得随状态变化而改变、逻辑分组用 group + 可见标签、聚焦时 Space 改变状态）；本页为独立重实现，未复制或移植 APG 示例源码。设备与提醒设置均为虚构占位，不控制任何真实设备。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const GROUPS=[
+{id:'device',label:'设备控制',items:[
+{id:'mainPower',label:'总电源',on:true,desc:'全站供电总开关；关闭后从属设备停用，但保留各自的开/关值'},
+{id:'heater',label:'取暖器',on:true,dependsOn:'mainPower',desc:'从属总电源'},
+{id:'dehumidifier',label:'除湿机',on:false,dependsOn:'mainPower',desc:'从属总电源'},
+{id:'nightLight',label:'夜灯',on:true,dependsOn:'mainPower',desc:'从属总电源'}
+]},
+{id:'automation',label:'提醒与自动化',items:[
+{id:'rainAlert',label:'降雨提醒',on:true,desc:'降水开始前推送提醒'},
+{id:'astroAlert',label:'天文事件提醒',on:false,desc:'日出、月相与流星雨提醒'},
+{id:'quietHours',label:'夜间免打扰',on:false,desc:'22:00–06:00 静默非紧急提醒'},
+{id:'autoReport',label:'自动生成日报',on:false,delayed:true,desc:'延迟生效演示：拨动后倒计时结束才真正生效'}
+]}
+];
+const DELAY_DEFAULT=3000,DELAY_MIN=1000,DELAY_MAX=10000,MAX_DT=100;
+function defaultValues(){
+const map={};
+for(const g of GROUPS)for(const it of g.items)map[it.id]=!!it.on;
+return map;
+}
+const state={values:defaultValues(),pending:null,delayMs:DELAY_DEFAULT,reduced:false,seq:0,log:[],
+counts:{changes:0,blocked:0,delayedApplied:0,cancels:0,toggles:0},lastNote:''};
+function groupById(id){for(const g of GROUPS)if(g.id===id)return g;return null}
+function itemById(id){
+for(const g of GROUPS)for(const it of g.items)if(it.id===id)return{group:g,item:it};
+return null;
+}
+function isDelayed(it){return!!(it&&it.delayed)}
+function isDisabled(it){
+return!!(it&&it.dependsOn&&!state.values[it.dependsOn]);
+}
+function masterLabel(it){
+const found=it&&it.dependsOn?itemById(it.dependsOn):null;
+return found?found.item.label:'';
+}
+function setSwitch(id,on,source){
+if(typeof on!=='boolean')return{ok:false,reason:'bad-value'};
+const found=itemById(id);
+if(!found)return{ok:false,reason:'unknown-id'};
+const it=found.item;
+if(isDisabled(it)){
+state.counts.blocked++;
+state.lastNote='「'+it.label+'」已停用：'+masterLabel(it)+'关闭时从属开关不可调（当前值保留为'+(state.values[id]?'开':'关')+'）';
+return{ok:false,reason:'disabled'};
+}
+if(isDelayed(it)){
+if(state.pending&&state.pending.id===id){
+if(state.pending.target===on)return{ok:true,changed:false,pending:true};
+state.pending=null;state.counts.cancels++;
+state.lastNote='已取消「'+it.label+'」的待生效变更，仍保持'+(state.values[id]?'开启':'关闭');
+return{ok:true,changed:false,cancelled:true};
+}
+if(state.values[id]===on)return{ok:true,changed:false};
+state.pending={id,target:on,remainingMs:state.delayMs};
+state.lastNote='「'+it.label+'」将在 '+Math.round(state.delayMs/100)/10+' 秒后'+(on?'开启':'关闭')+'（延迟生效，期间再拨动可取消）';
+return{ok:true,changed:false,pending:true};
+}
+if(state.values[id]===on)return{ok:true,changed:false};
+const from=state.values[id];
+state.values[id]=on;
+state.counts.changes++;
+state.seq++;
+state.log.push({seq:state.seq,id,label:it.label,from,to:on,kind:'immediate'});
+state.lastNote='「'+it.label+'」已'+(on?'开启':'关闭')+' · 即时生效（第 '+state.seq+' 条记录）'+(id==='mainPower'?(on?'；从属开关恢复可用':'；从属开关停用但保留原值'):'');
+return{ok:true,changed:true,value:on};
+}
+function toggleSwitch(id,source){
+const found=itemById(id);
+if(!found)return{ok:false,reason:'unknown-id'};
+if(state.pending&&state.pending.id===id)return setSwitch(id,state.values[id],source||'toggle');
+return setSwitch(id,!state.values[id],source||'toggle');
+}
+function applyPending(){
+const p=state.pending;
+if(!p)return{ok:false,reason:'no-pending'};
+const found=itemById(p.id);
+const from=state.values[p.id];
+state.values[p.id]=p.target;
+state.pending=null;
+state.counts.delayedApplied++;
+state.seq++;
+state.log.push({seq:state.seq,id:p.id,label:found.item.label,from,to:p.target,kind:'delayed'});
+state.lastNote='「'+found.item.label+'」已'+(p.target?'开启':'关闭')+' · 延迟生效完成（第 '+state.seq+' 条记录）';
+return{ok:true,applied:true,id:p.id};
+}
+function stepFrame(dtMs){
+if(typeof dtMs!=='number'||!isFinite(dtMs)||dtMs<=0)return{ok:false,reason:'bad-dt'};
+const dt=Math.min(dtMs,MAX_DT);
+if(!state.pending)return{ok:true,applied:false};
+state.pending.remainingMs-=dt;
+if(state.pending.remainingMs>0)return{ok:true,applied:false,remainingMs:state.pending.remainingMs};
+return applyPending();
+}
+function advanceTime(ms){
+if(typeof ms!=='number'||!isFinite(ms)||ms<=0)return{ok:false,reason:'bad-ms'};
+let rest=ms,applied=false;
+while(rest>0){
+const r=stepFrame(Math.min(rest,MAX_DT));
+if(!r.ok)return r;
+if(r.applied)applied=true;
+rest-=MAX_DT;
+}
+return{ok:true,applied};
+}
+function setDelayMs(ms){
+if(typeof ms!=='number'||!isFinite(ms))return{ok:false,reason:'bad-value'};
+const v=Math.min(DELAY_MAX,Math.max(DELAY_MIN,Math.round(ms/500)*500));
+if(v===state.delayMs)return{ok:true,changed:false,delayMs:v};
+state.delayMs=v;state.counts.toggles++;
+state.lastNote='延迟时长已设为 '+Math.round(v/100)/10+' 秒（已在途的待生效按原时长走完）';
+return{ok:true,changed:true,delayMs:v};
+}
+function setReduced(flag){
+if(typeof flag!=='boolean')return{ok:false,reason:'not-boolean'};
+state.reduced=flag;return{ok:true,reduced:flag};
+}
+function resetAll(){
+state.values=defaultValues();
+state.pending=null;state.seq=0;state.log=[];
+state.counts={changes:0,blocked:0,delayedApplied:0,cancels:0,toggles:state.counts.toggles};
+state.lastNote='已恢复默认开关状态，生效日志已清空';
+return{ok:true};
+}
+function onCount(){
+let n=0;
+for(const g of GROUPS)for(const it of g.items)if(state.values[it.id])n++;
+return n;
+}
+function totalCount(){
+let n=0;
+for(const g of GROUPS)n+=g.items.length;
+return n;
+}
+function summary(s){
+return{groups:GROUPS.map(g=>({id:g.id,label:g.label,items:g.items.map(it=>({id:it.id,label:it.label,on:s.values[it.id],disabled:isDisabled(it),delayed:isDelayed(it),pending:!!(s.pending&&s.pending.id===it.id)}))})),
+onCount:onCount(),total:totalCount(),
+pending:s.pending?{id:s.pending.id,target:s.pending.target,remainingMs:s.pending.remainingMs}:null,
+delayMs:s.delayMs,reduced:s.reduced,
+counts:{changes:s.counts.changes,blocked:s.counts.blocked,delayedApplied:s.counts.delayedApplied,cancels:s.counts.cancels,toggles:s.counts.toggles},
+log:s.log.slice()};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback'),logEl=$('log');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function statusText(entry){
+if(entry.pending)return'待生效 · 还剩 '+Math.ceil(state.pending.remainingMs/1000)+' 秒';
+if(entry.disabled)return'已停用（保留：'+(entry.on?'开':'关')+'）';
+return entry.on?'已开启':'已关闭';
+}
+function renderAll(){
+const s=summary(state);
+let html='';
+for(const g of s.groups){
+html+='<div class="group" role="group" aria-labelledby="glabel-'+g.id+'"><h3 id="glabel-'+g.id+'">'+escapeHtml(g.label)+'</h3>';
+for(const entry of g.items){
+const src=GROUPS.find(x=>x.id===g.id).items.find(x=>x.id===entry.id);
+html+='<div class="sw'+(entry.pending?' pending':'')+'" role="switch" tabindex="'+(entry.disabled?-1:0)+'" data-kind="switch" data-id="'+escapeHtml(entry.id)+'" aria-checked="'+String(entry.on)+'" aria-labelledby="swlabel-'+entry.id+'"'+(entry.disabled?' aria-disabled="true"':'')+'><span class="track"><span class="knob"></span></span><span class="meta"><span class="lab" id="swlabel-'+entry.id+'">'+escapeHtml(entry.label)+'</span><span class="desc">'+escapeHtml(src.desc)+'</span></span><span class="st"'+(entry.pending?' id="pend-status"':'')+'>'+escapeHtml(statusText(entry))+'</span></div>';
+}
+html+='</div>';
+}
+stageEl.innerHTML=html;
+$('stat-on').textContent=s.onCount+' / '+s.total;
+$('stat-pending').textContent=s.pending?('「'+itemById(s.pending.id).item.label+'」还剩 '+Math.ceil(s.pending.remainingMs/1000)+' 秒'):'无';
+$('stat-counts').textContent=s.counts.changes+' / '+s.counts.delayedApplied+' / '+s.counts.cancels+' / '+s.counts.blocked;
+$('stat-log').textContent=String(s.log.length);
+for(const ms of[2000,3000,5000]){
+const btn=$('delay-'+ms);
+btn.setAttribute('aria-pressed',String(state.delayMs===ms));
+}
+$('reduced-toggle').textContent='减少动效：'+(state.reduced?'开':'关');
+$('reduced-toggle').setAttribute('aria-pressed',String(state.reduced));
+document.body.classList.toggle('reduced',state.reduced);
+const tail=s.log.slice(-8).reverse();
+logEl.innerHTML=tail.map(e=>'<li><span class="seq">#'+e.seq+'</span> 「'+escapeHtml(e.label)+'」'+(e.from?'开':'关')+' → '+(e.to?'开':'关')+'<span class="kind'+(e.kind==='delayed'?' delayed':'')+'">'+(e.kind==='delayed'?'延迟生效':'即时生效')+'</span></li>').join('');
+$('log-empty').style.display=s.log.length?'none':'';
+}
+function updateCountdown(){
+const el=$('pend-status');
+if(el&&state.pending)el.textContent='待生效 · 还剩 '+Math.ceil(state.pending.remainingMs/1000)+' 秒';
+const statEl=$('stat-pending');
+if(statEl&&state.pending)statEl.textContent='「'+itemById(state.pending.id).item.label+'」还剩 '+Math.ceil(state.pending.remainingMs/1000)+' 秒';
+}
+function focusedKey(){
+const el=document.activeElement;
+if(el&&el.dataset&&el.dataset.kind)return el.dataset.kind+':'+el.dataset.id;
+return null;
+}
+function restoreFocus(key){
+if(!key)return;
+const parts=key.split(':');
+const el=stageEl.querySelector('[data-kind="'+parts[0]+'"][data-id="'+parts[1]+'"]');
+if(el)el.focus();
+}
+function afterChange(msg){
+const key=focusedKey();
+renderAll();
+restoreFocus(key);
+if(msg)setFeedback(msg);
+}
+function dispatchToggle(el){
+const r=toggleSwitch(el.getAttribute('data-id'),'pointer');
+afterChange(state.lastNote);
+return r;
+}
+stageEl.addEventListener('click',e=>{
+const el=e.target.closest('[role="switch"]');
+if(!el)return;
+dispatchToggle(el);
+});
+stageEl.addEventListener('keydown',e=>{
+const el=e.target.closest('[role="switch"]');
+if(!el)return;
+if(e.key===' '){e.preventDefault();dispatchToggle(el);}
+});
+for(const ms of[2000,3000,5000]){
+$('delay-'+ms).addEventListener('click',()=>{
+const r=setDelayMs(ms);
+afterChange(r.ok?state.lastNote:'');
+});
+}
+$('advance-button').addEventListener('click',()=>{
+const r=advanceTime(500);
+afterChange(r.ok?(state.pending?state.lastNote:'当前无待生效项，推进 500ms 无变化'):'');
+if(r.ok&&!state.pending&&!r.applied)setFeedback('当前无待生效项，推进 500ms 无变化');
+});
+$('reduced-toggle').addEventListener('click',()=>{
+setReduced(!state.reduced);
+afterChange(state.reduced?'减少动效已开启：倒计时改用「推进 500ms」手动步进':'减少动效已关闭');
+if(!state.reduced)startClock();
+});
+$('reset-button').addEventListener('click',()=>{
+resetAll();
+afterChange(state.lastNote);
+});
+let lastTs=0;
+function startClock(){
+lastTs=0;
+requestAnimationFrame(loop);
+}
+function loop(ts){
+if(state.reduced)return;
+const dt=lastTs?ts-lastTs:0;
+lastTs=ts;
+if(dt>0&&state.pending){
+const r=stepFrame(dt);
+if(r.ok&&r.applied)afterChange(state.lastNote);
+else updateCountdown();
+}
+requestAnimationFrame(loop);
+}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)setReduced(true);
+renderAll();
+setFeedback('已就绪：拨动普通开关立即生效并记入日志；「自动生成日报」延迟生效。');
+if(!state.reduced)startClock();
+</script>
+</body>
+</html>

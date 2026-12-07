@@ -7,6 +7,7 @@ import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
 import {bundleCssImports,minifyCss} from './lib/css-revision.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const {errors,items,manifest}=await inspectCatalog();
 if(errors.length){console.error(errors.join('\n'));process.exit(1);}
@@ -141,7 +142,7 @@ async function buildStaticSite(out){
   runPythonOrThrow(['scripts/build-bundles.py','--build'],pythonOptions);
   // Retain only the offline preview evidence consumed by PreviewFrame.
   for(const [name,snapshot] of [
-    ['preview-health',createOfflinePreviewSnapshot(JSON.parse(manifest))]
+    ['preview-health',createOfflinePreviewSnapshot(decodeAssetManifest(JSON.parse(manifest)))]
   ]){
     await writeFile(resolve(out,'content',name+'.json'),JSON.stringify(snapshot),'utf8');
   }

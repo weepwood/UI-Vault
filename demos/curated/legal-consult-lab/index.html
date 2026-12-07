@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线法律咨询 · 律师筛选、咨询时段与文书进度</title>
+<style>
+/* TUNING
+   主题：暖纸底 + 藏青主色 + 金色点缀；时段状态用文字 + 纹理双表达（已约斜纹、我的预约实心勾、已过灰显），
+   文书阶段用圆点 + 文字双表达，不只靠颜色。
+   布局阈值：>1020px 律师/预约区 + 右侧试算/订单栏；<1020 单列堆叠，时段表横向滚动。
+   可调交互：律师名录与费率在脚本顶部 LAWYERS，咨询方式系数在 MODES，时长档位折扣在 DURATIONS，
+   文书类型与材料清单在 DOC_TYPES，取消阶梯在 PARAMS。
+*/
+:root{--bg:#f2f0ea;--panel:#fffdf8;--ink:#22262e;--muted:#6b7280;--line:#ddd8cc;--accent:#2b3a55;--accent-soft:#e6eaf1;--gold:#b08a3c;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:82ch}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips .cap{font-size:13px;color:var(--muted);margin-right:2px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.lawyers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px}
+.lawyer{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.lawyer[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
+.lawyer b{display:block;font-size:15px}
+.lawyer span{color:var(--muted);font-size:12px;display:block}
+.lawyer .price{color:var(--gold);font-weight:700;font-size:13px;margin-top:3px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--gold);color:#fff;margin-left:6px;vertical-align:2px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);margin-top:12px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.scroll{overflow-x:auto}
+table.slots{border-collapse:separate;border-spacing:6px;min-width:720px;width:100%}
+table.slots th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
+table.slots th.today{color:var(--accent)}
+table.slots td{padding:0}
+.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.35}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot.free:hover{border-color:var(--accent);color:var(--accent)}
+.slot.taken{background:repeating-linear-gradient(45deg,#f0ece2 0 6px,#e4ddcd 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot.mine small{color:#c3cede}
+.slot.picked{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.slot.past{background:#f5f2ea;color:#a89f8d;cursor:not-allowed}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.steps{display:flex;gap:0;margin:12px 0;list-style:none;padding:0}
+.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#d5cdbb}
+.steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#d5cdbb}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ok);font-weight:600}
+.steps li.done::before{background:var(--ok)}
+.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--accent);font-weight:700}
+.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.materials{list-style:none;margin:0;padding:0}
+.materials li{padding:5px 0;border-bottom:1px dashed var(--line)}
+.materials label{display:flex;gap:9px;align-items:center;cursor:pointer;font-size:14px}
+.materials input{width:17px;height:17px;accent-color:var(--accent)}
+.materials .done{color:var(--muted);text-decoration:line-through}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>在线法律咨询 · 律师筛选、咨询时段与文书进度</h1>
+  <p class="lede">虚构法律服务演示：按领域、执业年限与评分筛选律师，咨询方式与时长档位实时试算（整数分），选日期时段预约后模拟咨询与文书起草进度（材料清单勾选、初稿/修订/定稿），改期取消按距开始时长判定。时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；律师与费用均为虚构，<b>不构成法律意见</b>，不真咨询、不联网、不保存。</p>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="lawyer-h">
+        <h2 id="lawyer-h">1 · 选择律师</h2>
+        <div class="chips" id="fieldChips" role="group" aria-label="执业领域"></div>
+        <div class="chips" style="margin-top:10px">
+          <span class="cap">执业年限</span>
+          <span id="yearsChips" role="group" aria-label="执业年限下限"></span>
+          <label class="cap" for="sortSelect">排序</label>
+          <select id="sortSelect">
+            <option value="score">综合推荐</option>
+            <option value="rating">评分最高</option>
+            <option value="years">年限最长</option>
+            <option value="price">价格最低</option>
+          </select>
+        </div>
+        <div class="lawyers" id="lawyerGrid"></div>
+        <p class="hint" id="lawyerHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="mode-h">
+        <h2 id="mode-h">2 · 咨询方式与时长</h2>
+        <div class="options" id="modeGrid" role="group" aria-label="咨询方式"></div>
+        <h3>时长档位</h3>
+        <div class="options" id="durationGrid" role="group" aria-label="咨询时长"></div>
+        <h3>附加文书服务（可选）</h3>
+        <div class="options" id="docGrid" role="group" aria-label="文书服务"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="slot-h">
+        <h2 id="slot-h">3 · 预约日期与时段</h2>
+        <p class="hint" id="slotHint"></p>
+        <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约时段"></table></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="act" id="simulateBtn">模拟他人预约（脚本）</button>
+          <span class="hint">斜纹为该律师该时段已被约；切换律师后时段表随之变化。</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="quote-h">
+        <h2 id="quote-h">试算明细</h2>
+        <ul class="quote" id="quoteList"></ul>
+        <p class="hint" id="quoteNote"></p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="bookBtn">确认预约（模拟）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
+        <h2 id="order-h">我的咨询</h2>
+        <div id="orderBody"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="clock-h">
+        <h2 id="clock-h">模拟时钟与规则</h2>
+        <p class="hint" id="clockOut"></p>
+        <div class="row">
+          <button type="button" class="act" id="clock6">推进 6 小时</button>
+          <button type="button" class="act" id="clock24">推进 1 天</button>
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+        <p class="hint">改期/取消规则：距开始超过 12 小时免费；12 小时内收咨询费 20%（文书费全额退）；咨询开始后不可取消或改期。</p>
+        <h3>动态</h3>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。律师、费用与预约均为虚构演示数据，不构成法律意见。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；筛选排序 filterLawyers/sortLawyers、试算 computeQuote、
+   时段占用 slotState、咨询推进 advanceConsult、文书推进 advanceDoc、取消费 cancelFeeCents
+   均为单入口派生，金额全程整数分。模拟时钟 nowHours 以演示起点（今天 8:00）为 0。 */
+const PARAMS={freeChangeHours:12,feeRatio:0.2};
+const FIELDS=['全部','婚姻家事','劳动争议','合同纠纷','房产纠纷','知识产权','刑事辩护'];
+const LAWYERS=[
+  {id:'l1',name:'沈亦舟',field:'婚姻家事',years:12,rating:4.9,cases:486,rateCents:30000,firm:'衡平律师事务所（虚构）'},
+  {id:'l2',name:'顾清晏',field:'婚姻家事',years:6,rating:4.8,cases:213,rateCents:20000,firm:'衡平律师事务所（虚构）'},
+  {id:'l3',name:'陆则明',field:'劳动争议',years:15,rating:4.9,cases:720,rateCents:35000,firm:'正和律师事务所（虚构）'},
+  {id:'l4',name:'苏蔓青',field:'劳动争议',years:4,rating:4.7,cases:128,rateCents:15000,firm:'正和律师事务所（虚构）'},
+  {id:'l5',name:'程望舒',field:'合同纠纷',years:18,rating:5.0,cases:910,rateCents:50000,firm:'鼎信律师事务所（虚构）'},
+  {id:'l6',name:'何嘉树',field:'房产纠纷',years:9,rating:4.8,cases:340,rateCents:28000,firm:'鼎信律师事务所（虚构）'},
+  {id:'l7',name:'唐既白',field:'知识产权',years:11,rating:4.9,cases:402,rateCents:40000,firm:'知衡律师事务所（虚构）'},
+  {id:'l8',name:'江临川',field:'刑事辩护',years:20,rating:4.9,cases:655,rateCents:60000,firm:'知衡律师事务所（虚构）'}
+];
+const MODES=[
+  {id:'text',name:'图文咨询',factor:1,desc:'文字与图片往来，24 小时内回复（演示）'},
+  {id:'phone',name:'电话咨询',factor:1.2,desc:'预约时段内电话沟通'},
+  {id:'video',name:'视频咨询',factor:1.5,desc:'预约时段内视频沟通，可共享材料'}
+];
+const DURATIONS=[
+  {minutes:30,factor:1,label:'30 分钟'},
+  {minutes:60,factor:0.95,label:'60 分钟 · 95 折'},
+  {minutes:90,factor:0.9,label:'90 分钟 · 9 折'}
+];
+const DOC_TYPES=[
+  {id:'none',name:'不附加文书',priceCents:0,desc:'仅咨询，不起草文书',materials:[]},
+  {id:'review',name:'合同审查',priceCents:49900,desc:'逐条批注与风险提示（演示）',
+    materials:['待审查合同全文','合同签署背景说明','对方主体信息','期望修改要点']},
+  {id:'letter',name:'律师函',priceCents:79900,desc:'催告/声明类函件起草（演示）',
+    materials:['事件经过说明','相关凭证复印件','对方联系方式']},
+  {id:'complaint',name:'起诉状',priceCents:129900,desc:'民事起诉状起草（演示）',
+    materials:['双方身份信息','证据清单与复印件','诉讼请求说明','管辖法院信息']}
+];
+const SLOT_HOURS=[9,10,14,15,16];
+const DAY_LABELS=['今天','明天','后天'];
+const CONSULT_STAGES=['待咨询','咨询中','咨询结束'];
+const DOC_STAGES=['材料收集中','初稿','修订','定稿'];
+let state;
+function freshState(){
+  return {field:'全部',minYears:0,sort:'score',lawyerId:'l1',modeId:'text',minutes:30,docId:'none',
+    picked:null,othersTaken:{},nowHours:0,order:null,log:[]};
+}
+state=freshState();
+const $=id=>document.getElementById(id);
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function lawyerOf(id){return LAWYERS.find(l=>l.id===(id||state.lawyerId));}
+function modeOf(){return MODES.find(m=>m.id===state.modeId);}
+function durationOf(){return DURATIONS.find(d=>d.minutes===state.minutes);}
+function docOf(id){return DOC_TYPES.find(d=>d.id===(id||state.docId));}
+function filterLawyers(){
+  return LAWYERS.filter(l=>(state.field==='全部'||l.field===state.field)&&l.years>=state.minYears);
+}
+function sortLawyers(list){
+  const arr=list.slice();
+  if(state.sort==='rating')arr.sort((a,b)=>b.rating-a.rating||b.cases-a.cases);
+  else if(state.sort==='years')arr.sort((a,b)=>b.years-a.years||b.rating-a.rating);
+  else if(state.sort==='price')arr.sort((a,b)=>a.rateCents-b.rateCents||b.rating-a.rating);
+  else arr.sort((a,b)=>(b.rating*2+Math.min(b.years,20)*0.1)-(a.rating*2+Math.min(a.years,20)*0.1));
+  return arr;
+}
+function computeQuote(){
+  const lawyer=lawyerOf(),mode=modeOf(),dur=durationOf(),doc=docOf();
+  const consultCents=Math.round(lawyer.rateCents*(dur.minutes/30)*mode.factor*dur.factor);
+  const lines=[{label:lawyer.name+' · '+mode.name+' '+dur.minutes+' 分钟',
+    sub:'基准 '+formatMoney(lawyer.rateCents)+'/30 分钟'+(mode.factor!==1?' × 方式系数 '+mode.factor:'')+
+      (dur.factor!==1?' × 时长折扣 '+dur.factor:''),cents:consultCents}];
+  if(doc.priceCents>0)lines.push({label:doc.name,sub:doc.desc,cents:doc.priceCents});
+  return {lines,consultCents,docCents:doc.priceCents,totalCents:consultCents+doc.priceCents};
+}
+/* 时段：day 0..4，hour 为开始小时；占用三源合并（种子预置/模拟他人/我的预约），按律师分别判定。 */
+function seedTaken(lawyerId,day,hour){
+  const idx=LAWYERS.findIndex(l=>l.id===lawyerId);
+  return ((idx+1)*13+day*7+hour*3)%5<2;
+}
+function slotKey(lawyerId,day,hour){return lawyerId+'-'+day+'-'+hour;}
+function slotStartHours(day,hour){return day*24+(hour-8);} /* 以今天 8:00 为 0 点 */
+function slotState(day,hour){
+  if(state.order&&state.order.status!=='cancelled'&&state.order.lawyerId===state.lawyerId&&
+     state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(slotStartHours(day,hour)<state.nowHours)return 'past';
+  if(seedTaken(state.lawyerId,day,hour)||state.othersTaken[slotKey(state.lawyerId,day,hour)])return 'taken';
+  return 'free';
+}
+function dateLabel(day){
+  if(day<DAY_LABELS.length)return DAY_LABELS[day];
+  const d=new Date();d.setDate(d.getDate()+day);
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function clockLabel(){
+  const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
+  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+}
+function setField(field){
+  state.field=field;renderLawyers();
+  const list=filterLawyers();
+  announce('领域筛选：'+field+'，共 '+list.length+' 位律师'+(list.some(l=>l.id===state.lawyerId)?'':'；当前所选律师不在结果中，预约仍按其试算，可改选'));
+}
+function setYears(years){
+  state.minYears=years;renderLawyers();
+  announce('执业年限下限 '+(years?years+' 年':'不限')+'，共 '+filterLawyers().length+' 位律师');
+}
+function setSort(sort){
+  state.sort=sort;renderLawyers();
+  const first=sortLawyers(filterLawyers())[0];
+  announce('已按'+$('sortSelect').selectedOptions[0].textContent+'排序'+(first?'，首位 '+first.name:''));
+}
+function selectLawyer(id){
+  state.lawyerId=id;state.picked=null;renderAll();
+  const l=lawyerOf();
+  announce('已选'+l.name+'（'+l.field+'，执业 '+l.years+' 年，评分 '+l.rating+'），应付 '+formatMoney(computeQuote().totalCents)+'，请重新选择时段');
+}
+function selectMode(id){
+  state.modeId=id;renderAll();
+  announce('咨询方式：'+modeOf().name+'，应付 '+formatMoney(computeQuote().totalCents));
+}
+function selectDuration(minutes){
+  state.minutes=minutes;renderAll();
+  announce('咨询时长 '+minutes+' 分钟，应付 '+formatMoney(computeQuote().totalCents));
+}
+function selectDoc(id){
+  state.docId=id;renderAll();
+  const doc=docOf();
+  announce(doc.id==='none'?'不附加文书服务':'附加文书：'+doc.name+'，需准备 '+doc.materials.length+' 项材料，应付 '+formatMoney(computeQuote().totalCents));
+}
+function selectSlot(day,hour){
+  const st=slotState(day,hour);
+  if(st!=='free'){announce(st==='taken'?'该律师该时段已被约':'该时段已过');return;}
+  state.picked={day,hour};renderSlots();renderQuote();
+  announce('已选 '+dateLabel(day)+' '+hour+':00，'+lawyerOf().name+' '+modeOf().name+' '+state.minutes+' 分钟');
+}
+function simulateOthers(){
+  const free=[];
+  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  if(!free.length){announce(lawyerOf().name+'未来五天已无空余时段可模拟');return;}
+  const pick=free[Math.floor(Math.random()*free.length)];
+  state.othersTaken[slotKey(state.lawyerId,pick[0],pick[1])]=true;
+  const msg='模拟他人预约了'+lawyerOf().name+' '+dateLabel(pick[0])+' '+pick[1]+':00（脚本模拟）';
+  if(state.picked&&state.picked.day===pick[0]&&state.picked.hour===pick[1]){
+    state.picked=null;log(msg+'，你选的时段已被约，请重选');announce(msg+'，你选的时段已被约，请重新选择');
+  }else{log(msg);announce(msg);}
+  renderSlots();renderQuote();
+}
+function placeBooking(){
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'){announce('已有进行中咨询，先取消或完成后再预约');return;}
+  if(!state.picked){announce('请先选择预约时段');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){
+    announce('所选时段刚被约走，请重新选择');state.picked=null;renderSlots();renderQuote();return;
+  }
+  const quote=computeQuote(),lawyer=lawyerOf(),doc=docOf();
+  state.order={lawyerId:lawyer.id,lawyerName:lawyer.name,field:lawyer.field,modeId:state.modeId,
+    modeName:modeOf().name,minutes:state.minutes,docId:doc.id,docName:doc.name,
+    consultCents:quote.consultCents,docCents:quote.docCents,totalCents:quote.totalCents,
+    day:state.picked.day,hour:state.picked.hour,status:'booked',consultStage:0,docStage:-1,
+    materials:{},rescheduled:false};
+  state.picked=null;
+  log('预约成功（模拟），'+lawyer.name+' · '+dateLabel(state.order.day)+' '+state.order.hour+':00 '+modeOf().name+' '+state.minutes+' 分钟，应付 '+formatMoney(quote.totalCents)+(doc.id!=='none'?'，含文书服务「'+doc.name+'」':''));
+  announce('预约成功，'+lawyer.name+' '+dateLabel(state.order.day)+' '+state.order.hour+'点');
+  renderAll();
+}
+function advanceConsult(){
+  const order=state.order;
+  if(!order||order.status!=='booked')return;
+  order.consultStage+=1;
+  if(order.consultStage>=CONSULT_STAGES.length-1){
+    order.consultStage=CONSULT_STAGES.length-1;
+    if(order.docId!=='none'){
+      order.status='drafting';order.docStage=0;
+      log('咨询结束（模拟），文书服务「'+order.docName+'」开始：请勾选已提交的材料');
+      announce('咨询结束，文书起草开始，请先提交材料清单');
+    }else{
+      order.status='done';
+      log('咨询结束（模拟），本次咨询完成');
+      announce('咨询结束，本次咨询完成');
+    }
+  }else{
+    log('咨询开始（模拟），'+order.lawyerName+' 正在沟通中');
+    announce('咨询开始');
+  }
+  renderAll();
+}
+function toggleMaterial(index){
+  const order=state.order;
+  if(!order||order.status!=='drafting'||order.docStage!==0)return;
+  order.materials[index]=!order.materials[index];
+  const doc=docOf(order.docId);
+  const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
+  announce('材料已提交 '+doneCount+' / '+doc.materials.length+(doneCount===doc.materials.length?'，材料齐备，可推进到初稿':''));
+  renderOrder();
+}
+function materialsReady(){
+  const order=state.order,doc=docOf(order.docId);
+  return doc.materials.every((_,i)=>order.materials[i]);
+}
+function advanceDoc(){
+  const order=state.order;
+  if(!order||order.status!=='drafting')return;
+  if(order.docStage===0&&!materialsReady()){
+    announce('材料尚未齐备，先勾选全部 '+docOf(order.docId).materials.length+' 项材料');return;
+  }
+  order.docStage+=1;
+  if(order.docStage>=DOC_STAGES.length-1){
+    order.docStage=DOC_STAGES.length-1;order.status='done';
+    log('文书「'+order.docName+'」已定稿（模拟），本次服务完成');
+    announce('文书已定稿，本次服务完成');
+  }else{
+    log('文书进度：'+DOC_STAGES[order.docStage]+'（模拟）');
+    announce('文书进度更新：'+DOC_STAGES[order.docStage]);
+  }
+  renderAll();
+}
+function hoursUntilStart(){return slotStartHours(state.order.day,state.order.hour)-state.nowHours;}
+function cancelFeeCents(order,hoursLeft){
+  if(hoursLeft>PARAMS.freeChangeHours)return 0;
+  return Math.round(order.consultCents*PARAMS.feeRatio);
+}
+function changeBlocker(){
+  if(!state.order||state.order.status==='cancelled'||state.order.status==='done')return '没有可变更的咨询';
+  if(state.order.consultStage>0||state.order.status==='drafting')return '咨询已开始，不可取消或改期';
+  return null;
+}
+function cancelBooking(){
+  const blocker=changeBlocker();
+  if(blocker){announce(blocker);return;}
+  const fee=cancelFeeCents(state.order,hoursUntilStart());
+  const refund=state.order.totalCents-fee;
+  state.order.status='cancelled';
+  log('咨询已取消（模拟），'+(fee?'收取咨询费 20% 即 '+formatMoney(fee)+'，':'免费取消，')+'退还 '+formatMoney(refund)+'，时段已释放');
+  announce('咨询已取消，退还 '+formatMoney(refund));
+  renderAll();
+}
+function rescheduleBooking(){
+  const blocker=changeBlocker();
+  if(blocker){announce(blocker);return;}
+  if(!state.picked){announce('先在时段表中选一个新的时段，再点改期');return;}
+  if(state.lawyerId!==state.order.lawyerId){announce('改期须保持同一位律师，先切回'+state.order.lawyerName);return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
+  const fee=cancelFeeCents(state.order,hoursUntilStart());
+  const from=dateLabel(state.order.day)+' '+state.order.hour+':00';
+  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;
+  state.picked=null;
+  log('已改期：'+from+' → '+dateLabel(state.order.day)+' '+state.order.hour+':00'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  announce('改期成功'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  renderAll();
+}
+function advanceClock(hours){
+  state.nowHours+=hours;
+  log('模拟时钟推进到 '+clockLabel());
+  renderAll();
+}
+/* 渲染 */
+function renderLawyers(){
+  $('fieldChips').innerHTML=FIELDS.map(f=>'<button type="button" class="chip" data-field="'+f+'" aria-pressed="'+(state.field===f)+'">'+f+'</button>').join('');
+  $('yearsChips').innerHTML=[0,5,10,15].map(y=>'<button type="button" class="chip" data-years="'+y+'" aria-pressed="'+(state.minYears===y)+'">'+(y?y+' 年以上':'不限')+'</button>').join(' ');
+  const list=sortLawyers(filterLawyers());
+  $('lawyerGrid').innerHTML=list.length?list.map(l=>{
+    const top=l.rating>=4.9&&l.years>=10;
+    return '<button type="button" class="lawyer" data-lawyer="'+l.id+'" aria-pressed="'+(state.lawyerId===l.id)+'">'+
+      '<span class="avatar" aria-hidden="true">'+l.name[0]+'</span><span><b>'+l.name+(top?'<span class="tag">资深</span>':'')+'</b>'+
+      '<span>'+l.field+' · 执业 '+l.years+' 年 · 评分 '+l.rating+' · 已咨询 '+l.cases+' 次</span>'+
+      '<span>'+l.firm+'</span><span class="price">'+formatMoney(l.rateCents)+' / 30 分钟起</span></span></button>';
+  }).join(''):'<div class="empty">该筛选下暂无律师，试着放宽领域或年限。</div>';
+  const selected=lawyerOf();
+  $('lawyerHint').textContent='共 '+list.length+' 位律师；当前所选 '+selected.name+'（'+selected.field+'）'+
+    (list.some(l=>l.id===selected.id)?'。':'不在当前筛选结果中，试算仍按其费率，可改选结果中的律师。');
+}
+function renderOptions(){
+  $('modeGrid').innerHTML=MODES.map(m=>'<button type="button" class="option" data-mode="'+m.id+'" aria-pressed="'+(state.modeId===m.id)+'"><b>'+m.name+
+    (m.factor!==1?' · 系数 '+m.factor:'')+'</b><span>'+m.desc+'</span></button>').join('');
+  $('durationGrid').innerHTML=DURATIONS.map(d=>'<button type="button" class="option" data-minutes="'+d.minutes+'" aria-pressed="'+(state.minutes===d.minutes)+'"><b>'+d.label+'</b><span>咨询费 '+formatMoney(Math.round(lawyerOf().rateCents*(d.minutes/30)*modeOf().factor*d.factor))+'</span></button>').join('');
+  $('docGrid').innerHTML=DOC_TYPES.map(d=>'<button type="button" class="option" data-doc="'+d.id+'" aria-pressed="'+(state.docId===d.id)+'"><b>'+d.name+
+    (d.priceCents?' · '+formatMoney(d.priceCents):'')+'</b><span>'+d.desc+(d.materials.length?' · 需 '+d.materials.length+' 项材料':'')+'</span></button>').join('');
+}
+function renderSlots(){
+  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+    const st=slotState(day,hour);
+    const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
+    const label=st==='mine'?'✓ 我的预约':st==='taken'?'已被约':st==='past'?'已过':picked?'已选':'可约';
+    const cls=picked?'picked':st;
+    const disabled=st!=='free'?'disabled':'';
+    return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
+      ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
+  }).join('')+'</tr>').join('');
+  $('slotTable').innerHTML=head+rows;
+  $('slotHint').textContent=lawyerOf().name+'未来五天时段（每时段一位咨询人）；方向键在时段间漫游，Enter 选定。';
+}
+function renderQuote(){
+  const quote=computeQuote();
+  $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
+    '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
+  const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';
+  $('quoteNote').textContent=hasOrder?'已有进行中咨询；改期时先切回同一位律师选新时段，再到订单卡点改期。':
+    state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，'+lawyerOf().name+' '+modeOf().name+' '+state.minutes+' 分钟。':'尚未选择时段，选定后可预约。';
+  $('bookBtn').disabled=hasOrder||!state.picked;
+}
+function stepsHtml(stages,idx){
+  return '<ol class="steps">'+stages.map((s,i)=>'<li class="'+(i<idx?'done':i===idx?'now':'')+'"'+(i===idx?' aria-current="step"':'')+'>'+s+'</li>').join('')+'</ol>';
+}
+function renderOrder(){
+  const panel=$('orderPanel'),order=state.order;
+  if(!order){panel.hidden=true;return;}
+  panel.hidden=false;
+  let html='';
+  if(order.status==='cancelled'){
+    html='<div class="banner err">咨询已取消，时段已释放。可以重新选时段预约。</div>';
+  }else if(order.status==='done'){
+    html='<div class="banner ok">本次服务已完成（模拟）：'+order.lawyerName+' '+order.modeName+' '+order.minutes+' 分钟'+
+      (order.docId!=='none'?'，文书「'+order.docName+'」已定稿':'')+'。应付 '+formatMoney(order.totalCents)+'。</div>'+
+      stepsHtml(CONSULT_STAGES,CONSULT_STAGES.length-1)+
+      (order.docId!=='none'?stepsHtml(DOC_STAGES,DOC_STAGES.length-1):'');
+  }else{
+    const left=hoursUntilStart(),fee=cancelFeeCents(order,left),started=order.consultStage>0||order.status==='drafting';
+    html='<p style="margin:0 0 4px"><b>'+order.lawyerName+'</b> · '+order.field+' · '+order.modeName+' '+order.minutes+' 分钟'+
+      (order.docId!=='none'?' · 文书「'+order.docName+'」':'')+'</p>'+
+      '<p class="hint" style="margin:0">时间：'+dateLabel(order.day)+' '+order.hour+':00（距开始 '+left.toFixed(1)+' 小时）· 应付 '+formatMoney(order.totalCents)+(order.rescheduled?' · 已改期':'')+'</p>'+
+      stepsHtml(CONSULT_STAGES,order.consultStage);
+    if(order.status==='booked'){
+      html+='<button type="button" class="act primary" id="consultBtn">'+(order.consultStage===0?'开始咨询（模拟）':'结束咨询（模拟）')+'</button> ';
+    }
+    if(order.status==='drafting'){
+      const doc=docOf(order.docId);
+      html+='<h3>文书进度 · '+order.docName+'</h3>'+stepsHtml(DOC_STAGES,order.docStage);
+      if(order.docStage===0){
+        const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
+        html+='<p class="hint">材料清单（已提交 '+doneCount+' / '+doc.materials.length+'，全部勾选后可推进到初稿）：</p>'+
+          '<ul class="materials">'+doc.materials.map((m,i)=>'<li><label><input type="checkbox" data-material="'+i+'" '+(order.materials[i]?'checked':'')+'><span class="'+(order.materials[i]?'done':'')+'">'+m+'</span></label></li>').join('')+'</ul>';
+      }
+      html+='<div class="row" style="margin-top:10px"><button type="button" class="act primary" id="docBtn" '+(order.docStage===0&&!materialsReady()?'disabled':'')+'>'+
+        (order.docStage>=DOC_STAGES.length-2?'定稿交付（模拟）':'推进到'+DOC_STAGES[order.docStage+1]+'（模拟）')+'</button></div>';
+    }
+    html+='<p class="hint">现在取消/改期：'+(started?'咨询已开始，不可取消或改期':fee?'收咨询费 20% 即 '+formatMoney(fee)+'，文书费全额退':'免费')+'。</p>'+
+      '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(started?'disabled':'')+'>改期到已选时段</button>'+
+      '<button type="button" class="act" id="cancelBtn" '+(started?'disabled':'')+'>取消咨询</button></div>';
+  }
+  $('orderBody').innerHTML=html;
+  const cb=$('consultBtn');if(cb)cb.addEventListener('click',advanceConsult);
+  const db=$('docBtn');if(db)db.addEventListener('click',advanceDoc);
+  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleBooking);
+  const c=$('cancelBtn');if(c)c.addEventListener('click',cancelBooking);
+  panel.querySelectorAll('[data-material]').forEach(box=>{
+    box.addEventListener('change',()=>toggleMaterial(Number(box.dataset.material)));
+  });
+}
+function renderLog(){
+  $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+}
+function renderAll(){renderLawyers();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();}
+/* 事件 */
+$('fieldChips').addEventListener('click',e=>{
+  const b=e.target.closest('[data-field]');if(b)setField(b.dataset.field);
+});
+$('yearsChips').addEventListener('click',e=>{
+  const b=e.target.closest('[data-years]');if(b)setYears(Number(b.dataset.years));
+});
+$('sortSelect').addEventListener('change',e=>setSort(e.target.value));
+$('lawyerGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-lawyer]');if(b)selectLawyer(b.dataset.lawyer);
+});
+$('modeGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-mode]');if(b)selectMode(b.dataset.mode);
+});
+$('durationGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-minutes]');if(b)selectDuration(Number(b.dataset.minutes));
+});
+$('docGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-doc]');if(b)selectDoc(b.dataset.doc);
+});
+$('slotTable').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
+});
+function onSlotKeydown(e){
+  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
+  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
+  const hi=SLOT_HOURS.indexOf(hour);
+  let nd=day,nh=hi;
+  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
+  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
+  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
+  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
+  else return;
+  e.preventDefault();
+  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
+  if(target)target.focus();
+}
+$('slotTable').addEventListener('keydown',onSlotKeydown);
+$('simulateBtn').addEventListener('click',simulateOthers);
+$('bookBtn').addEventListener('click',placeBooking);
+$('clock6').addEventListener('click',()=>advanceClock(6));
+$('clock24').addEventListener('click',()=>advanceClock(24));
+function resetDemo(){state=freshState();log('演示已重置');renderAll();announce('演示已重置');}
+$('resetBtn').addEventListener('click',resetDemo);
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线扫雷 · 棋盘揭开、标记旗帜与计时</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与选中（朱红）、--ok 胜利绿、--bad 踩雷红、--hidden 未揭开底色、--open 已揭开底色、--line 分隔线；数字 1–8 各有线索色。
+   布局阈值：>=900px 双栏（左难度/统计，右棋盘），<900px 单栏；棋盘按列数等分，专家盘横向滚动，格子最小约 22px。
+   可调交互：难度尺寸与雷数、种子布雷与首击安全区、插旗/问号循环标记、双击展开（chord）、计时推进方式。
+   数据边界：棋盘本地种子生成、状态只在页面内存，不联网、不保存成绩。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--bad:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hidden:#d8d5cc;--hidden-hover:#c9c4b4;--open:#f7f5ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.seed{font-size:14px;color:var(--muted)}
+input.seed{width:96px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.board-wrap{overflow-x:auto;padding-bottom:4px}
+.board{display:grid;gap:2px;margin:0 auto;width:max-content;max-width:100%}
+.cell{width:var(--cell,34px);height:var(--cell,34px);border:1px solid var(--line);border-radius:5px;background:var(--hidden);cursor:pointer;font-size:calc(var(--cell,34px)*.52);font-weight:700;font-variant-numeric:tabular-nums;padding:0;display:flex;align-items:center;justify-content:center;line-height:1;color:var(--ink)}
+.cell:hover:not(.open){background:var(--hidden-hover)}
+.cell.open{background:var(--open);cursor:default;font-weight:700}
+.cell.selected{box-shadow:inset 0 0 0 3px var(--accent);z-index:1}
+.cell.boom{background:var(--bad);color:#fff}
+.cell.wrong-flag{background:#fce8e6;color:var(--bad)}
+.cell .flag{color:var(--accent);font-size:calc(var(--cell,34px)*.55)}
+.cell .q{color:var(--muted)}
+.n1{color:#2456a6}.n2{color:#137333}.n3{color:#b3261e}.n4{color:#4b2e83}.n5{color:#8a4b00}.n6{color:#00707a}.n7{color:#1c1e21}.n8{color:#5b6068}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--bad)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线扫雷 · 棋盘揭开、标记旗帜与计时</h1>
+<p class="sub">虚构演示棋盘：确定性种子布雷、首击安全区，左键揭开、右键插旗（再点变问号）；空白区自动洪泛展开，数字是周围雷数。棋盘本地生成，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="难度与统计">
+<h2>难度</h2>
+<div class="row" id="levels" role="group" aria-label="难度选择"></div>
+<div class="row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子重开</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="progress-info"></p>
+<div class="row">
+<button class="act" type="button" id="toggle-timer">开始计时</button>
+<button class="act" type="button" id="advance-timer">推进 10 秒</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+<p class="muted">键盘：方向键在棋盘漫游，回车/空格揭开（已揭开数字格为双击展开），F 循环插旗/问号。减少动效偏好下计时改为静态计数、手动推进。</p>
+</section>
+<section class="card" aria-label="扫雷棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board-wrap"><div class="board" id="board" role="grid" aria-label="扫雷棋盘"></div></div>
+<div class="tools">
+<button class="act" type="button" id="flag-mode" aria-pressed="false">插旗模式：关</button>
+<button class="act" type="button" id="chord">双击展开选中格</button>
+<button class="act primary" type="button" id="restart">重开本局</button>
+</div>
+<div class="feedback" id="feedback">点任意格开始：首击安全，雷会避开首击格及其周围。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘为本地种子生成的虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const LEVELS={easy:{label:'入门',rows:9,cols:9,mines:10},medium:{label:'进阶',rows:16,cols:16,mines:40},hard:{label:'专家',rows:16,cols:30,mines:99}};
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state={level:'easy',seed:20261207,rows:9,cols:9,mineCount:10,mines:null,revealed:new Set(),marks:new Map(),selected:0,flagMode:false,started:false,finished:false,won:false,exploded:-1,seconds:0,timerOn:false,timerId:null,feedback:'点任意格开始：首击安全，雷会避开首击格及其周围。',feedbackKind:''};
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function rowOf(i){return Math.floor(i/state.cols);}
+function colOf(i){return i%state.cols;}
+function neighborsOf(i){const r=rowOf(i),c=colOf(i),out=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const nr=r+dr,nc=c+dc;if(nr>=0&&nr<state.rows&&nc>=0&&nc<state.cols)out.push(nr*state.cols+nc);}return out;}
+function plantMines(firstClick){const safe=new Set([firstClick,...neighborsOf(firstClick)]);const candidates=[];for(let i=0;i<state.rows*state.cols;i++)if(!safe.has(i))candidates.push(i);const rand=mulberry32(state.seed);for(let i=candidates.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}return new Set(candidates.slice(0,state.mineCount));}
+function adjacentCount(i,mines){return neighborsOf(i).filter(n=>mines.has(n)).length;}
+function floodReveal(start,mines,revealed,marks){const stack=[start];let opened=0;while(stack.length){const i=stack.pop();if(revealed.has(i)||marks.get(i)==='flag')continue;revealed.add(i);opened++;if(adjacentCount(i,mines)===0)for(const n of neighborsOf(i))if(!revealed.has(n))stack.push(n);}return opened;}
+function flagCount(){let n=0;for(const v of state.marks.values())if(v==='flag')n++;return n;}
+function remainingMines(){return state.mineCount-flagCount();}
+function revealedCount(){return state.revealed.size;}
+function safeTotal(){return state.rows*state.cols-state.mineCount;}
+function isWin(){return state.mines!==null&&state.revealed.size>=safeTotal();}
+function formatTime(seconds){const m=Math.floor(seconds/60),s=seconds%60;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function cellLabel(i){return '第 '+(rowOf(i)+1)+' 行第 '+(colOf(i)+1)+' 列';}
+function announce(msg){document.getElementById('live').textContent=msg;}
+function setFeedback(msg,kind){state.feedback=msg;state.feedbackKind=kind||'';announce(msg);}
+function newGame(){const cfg=LEVELS[state.level];state.rows=cfg.rows;state.cols=cfg.cols;state.mineCount=cfg.mines;state.mines=null;state.revealed=new Set();state.marks=new Map();state.selected=Math.floor(state.rows/2)*state.cols+Math.floor(state.cols/2);state.started=false;state.finished=false;state.won=false;state.exploded=-1;state.seconds=0;stopTimer();setFeedback('「'+cfg.label+'」'+cfg.rows+'×'+cfg.cols+'、'+cfg.mines+' 雷，种子 '+state.seed+'。点任意格开始，首击安全。','');renderAll();}
+function setLevel(level){if(!LEVELS[level])return;state.level=level;newGame();}
+function applySeed(){const v=parseInt(document.getElementById('seed-input').value,10);state.seed=Number.isFinite(v)&&v>0?v:1;document.getElementById('seed-input').value=state.seed;newGame();}
+function nextSeed(){state.seed=state.seed%999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
+function restartGame(){newGame();}
+function finishGame(won,exploded){state.finished=true;state.won=won;state.exploded=exploded;stopTimer();if(won){for(const m of state.mines)state.marks.set(m,'flag');setFeedback('排雷成功！用时 '+formatTime(state.seconds)+'，'+state.mineCount+' 颗雷已全部标出。','ok');}else setFeedback('踩到雷了，'+cellLabel(exploded)+'爆炸。用时 '+formatTime(state.seconds)+'，已揭开 '+state.revealed.size+' / '+safeTotal()+' 个安全格。重开或换个种子再来。','bad');}
+function afterReveal(opened){if(isWin())finishGame(true,-1);else setFeedback('揭开 '+opened+' 格，还剩 '+(safeTotal()-state.revealed.size)+' 个安全格、剩余雷数 '+remainingMines()+'。','');renderAll();}
+function revealCell(i){state.selected=i;if(state.finished){setFeedback('本局已结束，重开或换个种子继续。','');renderAll();return;}
+ if(state.marks.get(i)==='flag'){setFeedback(cellLabel(i)+'已插旗，先取消旗帜再揭开。','bad');renderAll();return;}
+ if(state.revealed.has(i)){chordReveal(i);return;}
+ if(!state.started){state.mines=plantMines(i);state.started=true;startTimer();}
+ state.marks.delete(i);
+ if(state.mines.has(i)){finishGame(false,i);renderAll();return;}
+ const opened=floodReveal(i,state.mines,state.revealed,state.marks);
+ afterReveal(opened);}
+function chordReveal(i){if(state.finished||!state.started||!state.revealed.has(i))return;const clue=adjacentCount(i,state.mines);if(!clue)return;const around=neighborsOf(i);const flags=around.filter(n=>state.marks.get(n)==='flag').length;if(flags!==clue){setFeedback(cellLabel(i)+'周围有 '+flags+' 面旗、数字是 '+clue+'，旗数对齐后才能双击展开。','bad');renderAll();return;}let opened=0;for(const n of around){if(state.revealed.has(n)||state.marks.get(n)==='flag')continue;if(state.mines.has(n)){finishGame(false,n);renderAll();return;}state.marks.delete(n);opened+=floodReveal(n,state.mines,state.revealed,state.marks);}afterReveal(opened);}
+function cycleFlag(i){state.selected=i;if(state.finished){setFeedback('本局已结束，重开或换个种子继续。','');renderAll();return;}
+ if(state.revealed.has(i)){setFeedback(cellLabel(i)+'已揭开，不能插旗。','bad');renderAll();return;}
+ const cur=state.marks.get(i);const next=cur===undefined?'flag':cur==='flag'?'question':undefined;
+ if(next)state.marks.set(i,next);else state.marks.delete(i);
+ setFeedback(cellLabel(i)+(next==='flag'?'已插旗，剩余雷数 '+remainingMines()+'。':next==='question'?'已标问号。':'标记已清除，剩余雷数 '+remainingMines()+'。'),'');
+ renderAll();}
+function toggleFlagMode(){state.flagMode=!state.flagMode;setFeedback('插旗模式已'+(state.flagMode?'开启：点格子循环插旗/问号/清除。':'关闭：点格子揭开。'),'');renderAll();}
+function selectCell(i){state.selected=i;renderBoard();}
+function tickTimer(){if(!state.timerOn||state.finished)return;state.seconds++;renderStats();}
+function advanceTimer(seconds){state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
+function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true;if(!reducedMotion)state.timerId=setInterval(tickTimer,1000);}
+function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
+function toggleTimer(){if(state.timerOn){stopTimer();setFeedback('计时已暂停在 '+formatTime(state.seconds)+'。','');}else{startTimer();setFeedback(reducedMotion?'计时已开启（静态计数，用「推进 10 秒」手动推进）。':'计时已开始。','');}renderAll();}
+function resetDemo(){state.level='easy';state.seed=20261207;state.flagMode=false;document.getElementById('seed-input').value=state.seed;newGame();}
+function onBoardKeydown(event){const i=state.selected;let next=null;if(event.key==='ArrowLeft')next=colOf(i)>0?i-1:i;else if(event.key==='ArrowRight')next=colOf(i)<state.cols-1?i+1:i;else if(event.key==='ArrowUp')next=rowOf(i)>0?i-state.cols:i;else if(event.key==='ArrowDown')next=rowOf(i)<state.rows-1?i+state.cols:i;else if(event.key==='Enter'||event.key===' '){event.preventDefault();if(state.flagMode)cycleFlag(i);else revealCell(i);return;}else if(event.key==='f'||event.key==='F'){event.preventDefault();cycleFlag(i);return;}else return;event.preventDefault();state.selected=next;renderBoard();const el=document.querySelector('[data-cell="'+next+'"]');if(el)el.focus();}
+function renderLevels(){document.getElementById('levels').innerHTML=Object.entries(LEVELS).map(([v,cfg])=>'<button type="button" class="chip" data-level="'+v+'" aria-pressed="'+(state.level===v)+'">'+cfg.label+' '+cfg.rows+'×'+cfg.cols+' · '+cfg.mines+' 雷</button>').join('');document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>setLevel(b.dataset.level)));}
+function renderStats(){const total=safeTotal();document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.seconds)+'</b><span>用时</span></div><div><b>'+remainingMines()+'</b><span>剩余雷数</span></div><div><b>'+flagCount()+'</b><span>旗帜</span></div><div><b>'+state.revealed.size+'</b><span>已揭开</span></div>';document.getElementById('progress-bar').style.width=Math.round(state.revealed.size/total*100)+'%';document.getElementById('progress-info').textContent=state.finished?(state.won?'本局胜利。':'本局失败。'):'安全格已揭开 '+state.revealed.size+' / '+total+'（'+Math.round(state.revealed.size/total*100)+'%）'+(state.started?'。':'，尚未开始，首击安全。');document.getElementById('toggle-timer').textContent=state.timerOn?'暂停计时':'开始计时';}
+function renderBoard(){const cfg=LEVELS[state.level];document.getElementById('board-title').textContent='棋盘 · '+cfg.label+' '+cfg.rows+'×'+cfg.cols+' · '+cfg.mines+' 雷 · 种子 '+state.seed;const board=document.getElementById('board');board.style.gridTemplateColumns='repeat('+state.cols+',var(--cell))';board.style.setProperty('--cell',state.cols<=9?'38px':state.cols<=16?'30px':'24px');let html='';for(let i=0;i<state.rows*state.cols;i++){const open=state.revealed.has(i);const mark=state.marks.get(i);const isMine=state.mines!==null&&state.mines.has(i);const showMine=state.finished&&isMine&&!open;const wrongFlag=state.finished&&!state.won&&mark==='flag'&&!isMine;const cls=['cell'];if(open)cls.push('open');if(i===state.selected)cls.push('selected');if(i===state.exploded)cls.push('boom');if(wrongFlag)cls.push('wrong-flag');let inner='',desc='未揭开';if(open){const clue=adjacentCount(i,state.mines);inner=clue?'<span class="n'+clue+'">'+clue+'</span>':'';desc=clue?'已揭开，周围 '+clue+' 雷':'已揭开，空白';}
+ else if(showMine&&mark!=='flag'){inner='✹';desc='雷';}
+ else if(mark==='flag'){inner='<span class="flag">⚑</span>';desc=wrongFlag?'旗帜标错，这里没有雷':'已插旗';}
+ else if(mark==='question'){inner='<span class="q">?</span>';desc='问号标记';}
+ html+='<button type="button" role="gridcell" class="'+cls.join(' ')+'" data-cell="'+i+'" tabindex="'+(i===state.selected?'0':'-1')+'" aria-label="'+escapeHtml(cellLabel(i)+'，'+desc)+'" aria-selected="'+(i===state.selected)+'">'+inner+'</button>';}
+ board.innerHTML=html;board.querySelectorAll('[data-cell]').forEach(el=>{const i=Number(el.dataset.cell);el.addEventListener('click',()=>{if(state.flagMode)cycleFlag(i);else revealCell(i);});el.addEventListener('contextmenu',event=>{event.preventDefault();cycleFlag(i);});el.addEventListener('keydown',onBoardKeydown);});
+ const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+function renderControls(){const btn=document.getElementById('flag-mode');btn.textContent='插旗模式：'+(state.flagMode?'开':'关');btn.setAttribute('aria-pressed',String(state.flagMode));}
+function renderAll(){renderLevels();renderStats();renderBoard();renderControls();}
+document.getElementById('flag-mode').addEventListener('click',toggleFlagMode);
+document.getElementById('chord').addEventListener('click',()=>chordReveal(state.selected));
+document.getElementById('restart').addEventListener('click',restartGame);
+document.getElementById('apply-seed').addEventListener('click',applySeed);
+document.getElementById('next-seed').addEventListener('click',nextSeed);
+document.getElementById('toggle-timer').addEventListener('click',toggleTimer);
+document.getElementById('advance-timer').addEventListener('click',()=>advanceTimer(10));
+document.getElementById('reset').addEventListener('click',resetDemo);
+newGame();
+</script>
+</body>
+</html>

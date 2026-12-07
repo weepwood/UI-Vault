@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>周视图日程实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent、分类色 --cat-*、冲突色 --danger、
+   当前时刻线 --now 与午休底色 --lunch 可调；事件圆角 --event-radius、小时高度 --hour-h
+   由控制栏同步写入日历容器。
+   布局阈值：980px 以下控制栏移到舞台下方；周历保持最小宽度并横向滚动，避免七列被压到
+   无法辨认。事件按 layoutDayEvents 的重叠簇分栏，left/width 用百分比计算，列宽变化时
+   不需要重算时间模型。
+   交互参数：JS 顶部 PARAMS（snapMinutes 吸附粒度、workStart/workEnd 显示时段、
+   showWeekend 是否显示周末、rejectConflicts 冲突时是否拒绝落点、hourHeight 小时高度）。
+   状态模型：事件只存 day/start/end（分钟数）；findConflicts 只把同一负责人同日重叠判为
+   冲突，不同负责人重叠只分栏不报警。指针拖拽先生成 draft 与 ghost 预览，松手才由
+   commitEventChange 提交；键盘方向键改期、Shift+↑/↓ 改时长，走同一提交函数。
+   键盘：聚焦事件后 ↑↓ 移动、←→ 跨天、Shift+↑↓ 改时长、PgUp/PgDn 移动一小时。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--line-soft:#e7edf1;--accent:#0f62fe;--accent-soft:#e3eff8;--danger:#b42318;--danger-bg:#fff1f0;
+--now:#d92d20;--lunch:#f4f7f9;--radius:16px;--event-radius:9px;--hour-h:54px;
+--cat-product-bg:#e8f0fe;--cat-product-line:#0f62fe;--cat-product-ink:#174ea6;
+--cat-design-bg:#f3e8fd;--cat-design-line:#8e4ec6;--cat-design-ink:#5b2a86;
+--cat-engineering-bg:#e6f4ea;--cat-engineering-line:#188038;--cat-engineering-ink:#0d652d;
+--cat-personal-bg:#fef7e0;--cat-personal-line:#b06000;--cat-personal-ink:#7a3e00}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1260px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+.week-label{font-weight:700}.toolbar .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn:hover{border-color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
+border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted)}
+.pill strong{color:var(--ink)}.pill.danger{border-color:#f3b8b2;background:var(--danger-bg);color:var(--danger)}
+.pill.danger strong{color:var(--danger)}
+.calendar-scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);max-height:680px}
+.calendar{min-width:820px;--day-count:7}
+.calendar.no-weekend{min-width:680px}
+.cal-head,.cal-body{display:grid;grid-template-columns:58px repeat(var(--day-count),minmax(104px,1fr))}
+.cal-head{position:sticky;top:0;z-index:8;background:var(--panel);border-bottom:1px solid var(--line)}
+.corner{border-right:1px solid var(--line);padding:10px 8px;color:var(--muted);font-size:11px;text-align:right}
+.day-head{padding:8px 10px;border-left:1px solid var(--line-soft);min-width:0}
+.day-head:first-of-type{border-left:0}
+.day-head .dow{display:block;font-size:12px;color:var(--muted)}
+.day-head .date{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;line-height:1.35}
+.today-badge{font-size:11px;font-weight:700;color:#fff;background:var(--now);border-radius:999px;padding:1px 7px}
+.day-head.weekend{background:#fbfcfd}
+.time-gutter{position:relative;border-right:1px solid var(--line);background:var(--panel)}
+.time-label{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--muted);
+font-variant-numeric:tabular-nums;white-space:nowrap}
+.day-column{position:relative;border-left:1px solid var(--line-soft);min-width:0;
+background-image:linear-gradient(to bottom,transparent calc(var(--hour-h) - 1px),var(--line) calc(var(--hour-h) - 1px)),
+linear-gradient(to bottom,transparent calc(var(--hour-h) / 2 - 1px),var(--line-soft) calc(var(--hour-h) / 2 - 1px),transparent calc(var(--hour-h) / 2));
+background-size:100% var(--hour-h),100% var(--hour-h)}
+.day-column:first-of-type{border-left:0}
+.day-column.weekend{background-color:#fbfcfd}
+.lunch-band{position:absolute;left:0;right:0;background:var(--lunch);opacity:.72;pointer-events:none}
+.lunch-band span{position:absolute;right:6px;top:4px;font-size:10px;color:var(--muted)}
+.now-line{position:absolute;left:0;right:0;z-index:6;border-top:2px solid var(--now);pointer-events:none}
+.now-line::before{content:"";position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--now)}
+.now-label{position:absolute;right:5px;top:-19px;background:var(--now);color:#fff;border-radius:999px;
+padding:1px 7px;font-size:10px;font-weight:700;line-height:1.5}
+.event{position:absolute;z-index:3;display:block;overflow:hidden;text-align:left;border:1px solid;
+border-left-width:4px;border-radius:var(--event-radius);padding:6px 8px 12px;touch-action:none;
+transition:top .16s ease,left .16s ease,width .16s ease,height .16s ease,box-shadow .16s ease}
+.event:hover{z-index:5;box-shadow:0 5px 16px rgb(30 43 52 / .14)}
+.event.selected{z-index:6;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.event.dragging{opacity:.32}
+.event.conflict{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+.event.conflict.selected{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--danger)}
+.event[data-owner="产品"]{background:var(--cat-product-bg);border-color:var(--cat-product-line);color:var(--cat-product-ink)}
+.event[data-owner="设计"]{background:var(--cat-design-bg);border-color:var(--cat-design-line);color:var(--cat-design-ink)}
+.event[data-owner="工程"]{background:var(--cat-engineering-bg);border-color:var(--cat-engineering-line);color:var(--cat-engineering-ink)}
+.event[data-owner="个人"]{background:var(--cat-personal-bg);border-color:var(--cat-personal-line);color:var(--cat-personal-ink)}
+.event-title{display:block;font-size:12px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-meta{display:block;font-size:11px;line-height:1.45;opacity:.86;font-variant-numeric:tabular-nums;
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conflict-badge{display:inline-block;margin-top:2px;border-radius:999px;background:var(--danger);color:#fff;
+font-size:10px;font-weight:700;line-height:1.5;padding:0 6px}
+.resize-handle{position:absolute;left:0;right:0;bottom:0;height:11px;cursor:ns-resize;touch-action:none}
+.resize-handle::after{content:"";position:absolute;left:50%;bottom:3px;width:24px;height:3px;
+transform:translateX(-50%);border-radius:999px;background:currentColor;opacity:.42}
+.drag-ghost{position:absolute;z-index:7;overflow:hidden;border:2px dashed var(--accent);border-radius:var(--event-radius);
+background:rgb(227 239 248 / .9);color:var(--cat-product-ink);padding:6px 8px;pointer-events:none;
+box-shadow:0 10px 24px rgb(15 98 254 / .18)}
+.drag-ghost.invalid{border-color:var(--danger);background:rgb(255 241 240 / .94);color:var(--danger)}
+.drag-ghost .event-title{white-space:normal}
+.readout{color:var(--muted);font-size:12px;line-height:1.8;margin:10px 0 0}
+.selected-card{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px}
+.selected-card strong{display:block;font-size:13px;margin-bottom:2px}
+.selected-card span{color:var(--muted);font-size:12px;line-height:1.7}
+.ctrl{display:grid;gap:13px}
+.ctrl label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.ctrl select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:7px 9px}
+.ctrl input[type="range"]{width:100%}
+.ctrl .check{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:13px;line-height:1.5}
+.ctrl .check input{margin-top:2px}
+.val{color:var(--ink);font-weight:600}
+.legend{display:grid;gap:6px;margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.swatch{width:12px;height:12px;border-radius:3px;border:1px solid}
+.swatch.product{background:var(--cat-product-bg);border-color:var(--cat-product-line)}
+.swatch.design{background:var(--cat-design-bg);border-color:var(--cat-design-line)}
+.swatch.engineering{background:var(--cat-engineering-bg);border-color:var(--cat-engineering-line)}
+.swatch.personal{background:var(--cat-personal-bg);border-color:var(--cat-personal-line)}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.calendar-scroll{max-height:560px}}
+@media (max-width:560px){.stage,.controls{padding:12px}.calendar{min-width:760px}.calendar.no-weekend{min-width:620px}
+.event{padding-left:6px;padding-right:6px}.event-meta{font-size:10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>周视图日程 · 事件块拖拽改期与重叠排布</h1>
+<p class="sub">虚构一周日程按起止时间落进时间网格：重叠事件自动分栏，拖动事件跨天改期，拖底边改时长；同一负责人重叠会标红。</p>
+</div>
+<span class="source">参考 FullCalendar 拖拽方向 · 独立重实现</span>
+</header>
+<div class="layout">
+<section class="stage" aria-labelledby="stage-title">
+<h2 id="stage-title">2026 年 12 月 7 日所在周（虚构）</h2>
+<p class="note">拖动事件块移动，拖底部横线改时长；也可以聚焦事件后用方向键改期、Shift+↑/↓ 改时长。红色描边表示同一负责人时间冲突。</p>
+<div class="toolbar">
+<span class="week-label">12 月 7 日 – 12 月 13 日</span>
+<span class="pill" id="eventCount"></span>
+<span class="pill" id="conflictCount"></span>
+<span class="spacer"></span>
+<button class="btn" id="resetBtn" type="button">恢复初始日程</button>
+</div>
+<div class="calendar-scroll" id="calendarScroll">
+<div class="calendar" id="calendar" aria-label="一周日程网格"></div>
+</div>
+<div class="selected-card" id="selectedCard" aria-label="当前选中事件"></div>
+<p class="readout" id="readout"></p>
+</section>
+<aside class="controls" aria-labelledby="ctrl-title">
+<h2 id="ctrl-title">精调参数</h2>
+<p class="note">参数立即生效。吸附粒度同时决定指针拖拽与键盘移动的最小步长。</p>
+<div class="ctrl">
+<label>吸附粒度
+<select id="snapSelect">
+<option value="15" selected>15 分钟</option>
+<option value="30">30 分钟</option>
+<option value="60">60 分钟</option>
+</select></label>
+<label>显示时段
+<select id="rangeSelect">
+<option value="420-1260" selected>07:00 – 21:00</option>
+<option value="480-1140">08:00 – 19:00</option>
+<option value="360-1320">06:00 – 22:00</option>
+</select></label>
+<label>小时高度 <span class="val" id="hourHeightVal"></span>
+<input type="range" id="hourHeightRange" min="44" max="68" step="2" value="54"></label>
+<label class="check"><input type="checkbox" id="weekendCheck" checked> 显示周六与周日</label>
+<label class="check"><input type="checkbox" id="rejectCheck"> 冲突时拒绝落点（默认允许并标红）</label>
+</div>
+<div class="legend" aria-label="负责人颜色图例">
+<div><span class="swatch product"></span>产品</div>
+<div><span class="swatch design"></span>设计</div>
+<div><span class="swatch engineering"></span>工程</div>
+<div><span class="swatch personal"></span>个人</div>
+</div>
+</aside>
+</div>
+<footer>
+交互方向参考 <a href="https://fullcalendar.io/docs/event-dragging-resizing">FullCalendar 官方 Event Dragging &amp; Resizing 文档</a> 的 editable、snapDuration 与 eventOverlap 方向；上游 <a href="https://github.com/fullcalendar/fullcalendar">fullcalendar/fullcalendar</a> 为 MIT 许可证。本页时间换算、重叠分栏、拖拽预览与键盘改期均为独立重实现，未复制源码、未引入依赖，日程为虚构演示数据，不会真正保存。
+</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+const PARAMS={snapMinutes:15,workStart:420,workEnd:1260,showWeekend:true,rejectConflicts:false,hourHeight:54};
+const NOW={day:0,minutes:642,label:'演示当前时刻 10:42'};
+const DAYS=[
+  {name:'周一',date:'12月7日',short:'7'},
+  {name:'周二',date:'12月8日',short:'8'},
+  {name:'周三',date:'12月9日',short:'9'},
+  {name:'周四',date:'12月10日',short:'10'},
+  {name:'周五',date:'12月11日',short:'11'},
+  {name:'周六',date:'12月12日',short:'12'},
+  {name:'周日',date:'12月13日',short:'13'}
+];
+const INITIAL_EVENTS=[
+  {id:'mon-product',title:'产品周会',day:0,start:540,end:600,owner:'产品',place:'会议室 A'},
+  {id:'mon-design',title:'设计走查',day:0,start:630,end:720,owner:'设计',place:'评审区'},
+  {id:'mon-focus',title:'专注开发',day:0,start:810,end:900,owner:'工程',place:'工位'},
+  {id:'mon-clarify',title:'需求澄清',day:0,start:930,end:990,owner:'产品',place:'线上'},
+  {id:'tue-visual',title:'视觉评审',day:1,start:540,end:630,owner:'设计',place:'评审区'},
+  {id:'tue-prototype',title:'原型联调',day:1,start:570,end:660,owner:'工程',place:'实验室'},
+  {id:'tue-interview',title:'用户访谈',day:1,start:600,end:690,owner:'产品',place:'访谈间'},
+  {id:'tue-plan',title:'排期会',day:1,start:840,end:930,owner:'产品',place:'会议室 B'},
+  {id:'tue-code',title:'代码评审',day:1,start:960,end:1020,owner:'工程',place:'线上'},
+  {id:'wed-standup',title:'工程站会',day:2,start:510,end:570,owner:'工程',place:'站立区'},
+  {id:'wed-solution',title:'方案讨论',day:2,start:600,end:690,owner:'产品',place:'会议室 A'},
+  {id:'wed-system',title:'设计系统梳理',day:2,start:780,end:870,owner:'设计',place:'评审区'},
+  {id:'wed-review',title:'访谈复盘',day:2,start:900,end:960,owner:'产品',place:'线上'},
+  {id:'wed-gym',title:'健身',day:2,start:1020,end:1080,owner:'个人',place:'健身房'},
+  {id:'thu-arch',title:'架构评审',day:3,start:540,end:630,owner:'工程',place:'会议室 C'},
+  {id:'thu-copy',title:'文案确认',day:3,start:660,end:720,owner:'设计',place:'线上'},
+  {id:'thu-demo',title:'客户演示',day:3,start:810,end:900,owner:'产品',place:'演示厅'},
+  {id:'thu-fix',title:'修复窗口',day:3,start:930,end:1020,owner:'工程',place:'工位'},
+  {id:'fri-accept',title:'版本验收',day:4,start:570,end:660,owner:'产品',place:'会议室 A'},
+  {id:'fri-share',title:'午餐分享',day:4,start:690,end:750,owner:'个人',place:'餐厅'},
+  {id:'fri-retro',title:'迭代复盘',day:4,start:840,end:930,owner:'产品',place:'会议室 B'},
+  {id:'fri-portfolio',title:'作品集整理',day:4,start:960,end:1050,owner:'设计',place:'工位'},
+  {id:'sat-market',title:'市集采购',day:5,start:600,end:690,owner:'个人',place:'市集'},
+  {id:'sat-read',title:'阅读',day:5,start:900,end:990,owner:'个人',place:'家中'},
+  {id:'sun-lunch',title:'家庭午餐',day:6,start:630,end:720,owner:'个人',place:'家中'},
+  {id:'sun-plan',title:'下周计划',day:6,start:960,end:1020,owner:'产品',place:'书桌'}
+];
+const $=id=>document.getElementById(id);
+const calendarEl=$('calendar'),liveEl=$('live');
+let events=cloneEvents(INITIAL_EVENTS);
+let selectedId='mon-design';
+let dragState=null;
+let announceTimer=0;
+function cloneEvents(list){return JSON.parse(JSON.stringify(list));}
+function announce(message){
+  clearTimeout(announceTimer);
+  announceTimer=setTimeout(()=>{liveEl.textContent=message;},50);
+}
+function clamp(value,min,max){return Math.min(max,Math.max(min,value));}
+function formatMinutes(minutes){
+  const h=Math.floor(minutes/60),m=minutes%60;
+  return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+}
+function visibleDays(){
+  return DAYS.map((day,index)=>index).filter(index=>PARAMS.showWeekend||index<5);
+}
+function snapMinutes(value){
+  return Math.round(value/PARAMS.snapMinutes)*PARAMS.snapMinutes;
+}
+function overlaps(a,b){return a.day===b.day&&a.start<b.end&&b.start<a.end;}
+function findConflicts(list=events){
+  const pairs=[];
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    if(list[i].owner===list[j].owner&&overlaps(list[i],list[j]))pairs.push([list[i],list[j]]);
+  }
+  return pairs;
+}
+function conflictIds(list=events){
+  const ids=new Set();
+  for(const [a,b] of findConflicts(list)){ids.add(a.id);ids.add(b.id);}
+  return ids;
+}
+function candidateConflicts(candidate,list=events){
+  return list.filter(item=>item.id!==candidate.id&&item.owner===candidate.owner&&overlaps(item,candidate));
+}
+/* 重叠分栏：先按时间连通性切簇，再在簇内贪心分配列。
+   簇外事件不共享列数，避免上午三方重叠把下午事件也压窄。 */
+function layoutDayEvents(dayEvents){
+  const sorted=[...dayEvents].sort((a,b)=>a.start-b.start||b.end-a.end||a.id.localeCompare(b.id));
+  const clusters=[];let cluster=[],clusterEnd=-1;
+  for(const event of sorted){
+    if(cluster.length&&event.start>=clusterEnd){clusters.push(cluster);cluster=[];clusterEnd=-1;}
+    cluster.push(event);clusterEnd=Math.max(clusterEnd,event.end);
+  }
+  if(cluster.length)clusters.push(cluster);
+  const result=new Map();
+  for(const group of clusters){
+    const columnEnds=[],assignments=[];
+    for(const event of group){
+      let column=columnEnds.findIndex(end=>end<=event.start);
+      if(column===-1){column=columnEnds.length;columnEnds.push(event.end);}
+      else columnEnds[column]=event.end;
+      assignments.push({event,column});
+    }
+    for(const {event,column} of assignments){
+      result.set(event.id,{column,columns:columnEnds.length,clusterSize:group.length});
+    }
+  }
+  return result;
+}
+function layoutsByDay(list=events){
+  const map=new Map();
+  for(const day of visibleDays()){
+    map.set(day,layoutDayEvents(list.filter(event=>event.day===day)));
+  }
+  return map;
+}
+function eventTimeText(event){
+  return DAYS[event.day].name+' '+formatMinutes(event.start)+'–'+formatMinutes(event.end);
+}
+function eventAriaLabel(event,isConflict){
+  return event.title+'，'+eventTimeText(event)+'，负责人 '+event.owner+'，'+event.place+
+    (isConflict?'，与同负责人日程冲突':'')+'。方向键改期，Shift 加上下键改时长。';
+}
+function positionStyle(event,layout){
+  const top=(event.start-PARAMS.workStart)/60*PARAMS.hourHeight;
+  const height=Math.max(28,(event.end-event.start)/60*PARAMS.hourHeight-3);
+  const width=100/layout.columns;
+  return {top:top+'px',height:height+'px',left:'calc('+(layout.column*width)+'% + 3px)',
+    width:'calc('+width+'% - 6px)'};
+}
+function applyPosition(element,event,layout){
+  const style=positionStyle(event,layout);
+  element.style.top=style.top;element.style.height=style.height;
+  element.style.left=style.left;element.style.width=style.width;
+}
+function makeText(tag,className,text){
+  const el=document.createElement(tag);el.className=className;el.textContent=text;return el;
+}
+function renderNowLine(column){
+  if(NOW.minutes<PARAMS.workStart||NOW.minutes>PARAMS.workEnd)return;
+  const line=document.createElement('div');line.className='now-line';
+  line.style.top=((NOW.minutes-PARAMS.workStart)/60*PARAMS.hourHeight)+'px';
+  line.setAttribute('aria-hidden','true');
+  line.appendChild(makeText('span','now-label',NOW.label));
+  column.appendChild(line);
+}
+function renderCalendar(options={}){
+  const days=visibleDays(),conflicts=conflictIds(),layouts=layoutsByDay();
+  const gridHeight=(PARAMS.workEnd-PARAMS.workStart)/60*PARAMS.hourHeight;
+  calendarEl.className='calendar'+(PARAMS.showWeekend?'':' no-weekend');
+  calendarEl.style.setProperty('--day-count',days.length);
+  calendarEl.style.setProperty('--hour-h',PARAMS.hourHeight+'px');
+  calendarEl.textContent='';
+
+  const head=document.createElement('div');head.className='cal-head';
+  head.appendChild(makeText('div','corner','时间'));
+  for(const dayIndex of days){
+    const day=DAYS[dayIndex],cell=document.createElement('div');
+    cell.className='day-head'+(dayIndex>=5?' weekend':'');
+    cell.appendChild(makeText('span','dow',day.name));
+    const date=document.createElement('span');date.className='date';
+    date.appendChild(document.createTextNode(day.date));
+    if(dayIndex===NOW.day)date.appendChild(makeText('span','today-badge','今天'));
+    cell.appendChild(date);head.appendChild(cell);
+  }
+  calendarEl.appendChild(head);
+
+  const body=document.createElement('div');body.className='cal-body';
+  const gutter=document.createElement('div');gutter.className='time-gutter';
+  gutter.style.height=gridHeight+'px';gutter.setAttribute('aria-hidden','true');
+  for(let minute=PARAMS.workStart;minute<=PARAMS.workEnd;minute+=60){
+    const label=makeText('span','time-label',formatMinutes(minute));
+    label.style.top=((minute-PARAMS.workStart)/60*PARAMS.hourHeight)+'px';
+    gutter.appendChild(label);
+  }
+  body.appendChild(gutter);
+
+  for(const dayIndex of days){
+    const column=document.createElement('div');
+    column.className='day-column'+(dayIndex>=5?' weekend':'');
+    column.dataset.day=String(dayIndex);
+    column.style.height=gridHeight+'px';
+    column.setAttribute('role','group');
+    column.setAttribute('aria-label',DAYS[dayIndex].name+' '+DAYS[dayIndex].date+'日程');
+    if(PARAMS.workStart<780&&PARAMS.workEnd>720){
+      const lunch=document.createElement('div');lunch.className='lunch-band';
+      lunch.style.top=((720-PARAMS.workStart)/60*PARAMS.hourHeight)+'px';
+      lunch.style.height=PARAMS.hourHeight+'px';
+      lunch.appendChild(makeText('span','','午休'));
+      column.appendChild(lunch);
+    }
+    if(dayIndex===NOW.day)renderNowLine(column);
+    const layout=layouts.get(dayIndex);
+    for(const event of events.filter(item=>item.day===dayIndex)){
+      const isConflict=conflicts.has(event.id);
+      const button=document.createElement('button');
+      button.type='button';button.className='event'+(event.id===selectedId?' selected':'')+(isConflict?' conflict':'');
+      button.dataset.id=event.id;button.dataset.owner=event.owner;
+      button.setAttribute('aria-label',eventAriaLabel(event,isConflict));
+      button.setAttribute('aria-pressed',event.id===selectedId?'true':'false');
+      applyPosition(button,event,layout.get(event.id));
+      button.appendChild(makeText('span','event-title',event.title));
+      button.appendChild(makeText('span','event-meta',formatMinutes(event.start)+'–'+formatMinutes(event.end)+' · '+event.owner));
+      if((event.end-event.start)>=60)button.appendChild(makeText('span','event-meta',event.place));
+      if(isConflict)button.appendChild(makeText('span','conflict-badge','冲突'));
+      const handle=document.createElement('span');
+      handle.className='resize-handle';handle.setAttribute('aria-hidden','true');
+      button.appendChild(handle);
+      button.addEventListener('focus',()=>selectEvent(event.id,false));
+      button.addEventListener('click',()=>selectEvent(event.id,false));
+      button.addEventListener('keydown',onEventKeydown);
+      button.addEventListener('pointerdown',pointerEvent=>startPointerDrag(pointerEvent,event));
+      column.appendChild(button);
+    }
+    body.appendChild(column);
+  }
+  calendarEl.appendChild(body);
+  updateReadout();
+  if(options.focusId){
+    const target=calendarEl.querySelector('[data-id="'+options.focusId+'"]');
+    if(target)target.focus({preventScroll:true});
+  }
+}
+function selectedEvent(){return events.find(event=>event.id===selectedId)||events[0];}
+function selectEvent(id,shouldAnnounce=true){
+  selectedId=id;
+  for(const el of calendarEl.querySelectorAll('.event')){
+    const active=el.dataset.id===id;
+    el.classList.toggle('selected',active);
+    el.setAttribute('aria-pressed',active?'true':'false');
+  }
+  updateReadout();
+  if(shouldAnnounce){
+    const event=selectedEvent();
+    announce('已选中'+event.title+'，'+eventTimeText(event));
+  }
+}
+function updateReadout(){
+  const days=visibleDays(),visibleCount=events.filter(event=>days.includes(event.day)).length;
+  const hiddenCount=events.length-visibleCount,pairs=findConflicts();
+  $('eventCount').innerHTML='显示 <strong>'+visibleCount+'</strong> 个事件'+(hiddenCount?' · 隐藏 '+hiddenCount+' 个':'');
+  const conflictEl=$('conflictCount');
+  conflictEl.className='pill'+(pairs.length?' danger':'');
+  conflictEl.innerHTML=pairs.length?'同负责人冲突 <strong>'+pairs.length+'</strong> 组':'无同负责人冲突';
+  const event=selectedEvent(),conflicts=candidateConflicts(event);
+  const card=$('selectedCard');card.textContent='';
+  card.appendChild(makeText('strong','',event.title+' · '+eventTimeText(event)));
+  card.appendChild(makeText('span','',
+    '负责人 '+event.owner+' · '+event.place+' · 时长 '+(event.end-event.start)+' 分钟'+
+    (conflicts.length?' · 与「'+conflicts.map(item=>item.title).join('、')+'」冲突':' · 无冲突')+
+    '。拖动改期，拖底边改时长；键盘 ←→ 跨天，↑↓ 移动，Shift+↑↓ 改时长。'));
+  $('readout').textContent='重叠排布按同日时间连通簇计算：周二 09:00–11:30 三个不同负责人事件自动分三栏。'+
+    '当前吸附 '+PARAMS.snapMinutes+' 分钟，显示 '+formatMinutes(PARAMS.workStart)+'–'+formatMinutes(PARAMS.workEnd)+'。';
+  $('hourHeightVal').textContent=PARAMS.hourHeight+'px';
+}
+function validateCandidate(candidate){
+  if(candidate.day<0||candidate.day>6)return '日期超出本周';
+  if(candidate.start<PARAMS.workStart||candidate.end>PARAMS.workEnd)return '超出当前显示时段';
+  if(candidate.end-candidate.start<PARAMS.snapMinutes)return '时长不能小于吸附粒度';
+  const conflicts=candidateConflicts(candidate);
+  if(PARAMS.rejectConflicts&&conflicts.length)return '与「'+conflicts[0].title+'」冲突，已拒绝落点';
+  return '';
+}
+function commitEventChange(id,next,source='键盘'){
+  const index=events.findIndex(event=>event.id===id);
+  if(index===-1)return false;
+  const error=validateCandidate(next);
+  selectedId=id;
+  if(error){renderCalendar({focusId:id});announce(error);return false;}
+  events[index]={...events[index],day:next.day,start:next.start,end:next.end};
+  const event=events[index],conflicts=candidateConflicts(event);
+  renderCalendar({focusId:id});
+  announce(source+'已将'+event.title+'调整到'+eventTimeText(event)+'，时长 '+(event.end-event.start)+' 分钟'+
+    (conflicts.length?'；注意与「'+conflicts.map(item=>item.title).join('、')+'」冲突':'；无冲突'));
+  return true;
+}
+function resizeEvent(event,deltaEnd){
+  return {...event,end:clamp(snapMinutes(event.end+deltaEnd),event.start+PARAMS.snapMinutes,PARAMS.workEnd)};
+}
+function onEventKeydown(keyEvent){
+  const event=events.find(item=>item.id===keyEvent.currentTarget.dataset.id);
+  if(!event)return;
+  const days=visibleDays(),visibleIndex=days.indexOf(event.day);
+  let next=null;
+  if(keyEvent.key==='ArrowUp'||keyEvent.key==='ArrowDown'){
+    const delta=(keyEvent.key==='ArrowUp'?-1:1)*PARAMS.snapMinutes;
+    next=keyEvent.shiftKey?resizeEvent(event,delta):{...event,start:event.start+delta,end:event.end+delta};
+  }else if(keyEvent.key==='ArrowLeft'||keyEvent.key==='ArrowRight'){
+    const targetIndex=clamp(visibleIndex+(keyEvent.key==='ArrowLeft'?-1:1),0,days.length-1);
+    next={...event,day:days[targetIndex]};
+  }else if(keyEvent.key==='PageUp'||keyEvent.key==='PageDown'){
+    const delta=keyEvent.key==='PageUp'?-60:60;
+    next={...event,start:event.start+delta,end:event.end+delta};
+  }
+  if(!next)return;
+  keyEvent.preventDefault();
+  if(next.day===event.day&&next.start===event.start&&next.end===event.end){
+    announce(event.title+'已在边界，无法继续移动');return;
+  }
+  commitEventChange(event.id,next,'键盘');
+}
+function startPointerDrag(pointerEvent,event){
+  if(pointerEvent.button!==undefined&&pointerEvent.button!==0)return;
+  pointerEvent.preventDefault();
+  selectEvent(event.id,false);
+  const mode=pointerEvent.target.closest('.resize-handle')?'resize':'move';
+  const column=pointerEvent.currentTarget.closest('.day-column');
+  const ghost=document.createElement('div');ghost.className='drag-ghost';
+  ghost.appendChild(makeText('span','event-title',event.title));
+  ghost.appendChild(makeText('span','event-meta',eventTimeText(event)));
+  column.appendChild(ghost);
+  dragState={id:event.id,mode,original:{...event},draft:{...event},startX:pointerEvent.clientX,
+    startY:pointerEvent.clientY,columnWidth:column.getBoundingClientRect().width,
+    visibleIndex:visibleDays().indexOf(event.day),ghost,sourceElement:pointerEvent.currentTarget,moved:false};
+  pointerEvent.currentTarget.classList.add('dragging');
+  if(pointerEvent.currentTarget.setPointerCapture){
+    try{pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId);}catch(error){/* 捕获失败仍可用 window 监听 */}
+  }
+  updateDragPreview(pointerEvent);
+}
+function updateDragPreview(pointerEvent){
+  if(!dragState)return;
+  const dx=pointerEvent.clientX-dragState.startX,dy=pointerEvent.clientY-dragState.startY;
+  const original=dragState.original,duration=original.end-original.start;
+  let draft;
+  if(dragState.mode==='resize'){
+    draft=resizeEvent(original,dy/PARAMS.hourHeight*60);
+  }else{
+    const days=visibleDays();
+    const targetIndex=clamp(dragState.visibleIndex+Math.round(dx/dragState.columnWidth),0,days.length-1);
+    const start=clamp(snapMinutes(original.start+dy/PARAMS.hourHeight*60),
+      PARAMS.workStart,PARAMS.workEnd-duration);
+    draft={...original,day:days[targetIndex],start,end:start+duration};
+  }
+  dragState.draft=draft;
+  dragState.moved=draft.day!==original.day||draft.start!==original.start||draft.end!==original.end;
+  const draftList=events.map(event=>event.id===draft.id?draft:event);
+  const layouts=layoutsByDay(draftList);
+  for(const el of calendarEl.querySelectorAll('.event')){
+    if(el.dataset.id===draft.id)continue;
+    const item=draftList.find(event=>event.id===el.dataset.id);
+    const layout=layouts.get(item.day)?.get(item.id);
+    if(item&&layout)applyPosition(el,item,layout);
+  }
+  const targetColumn=calendarEl.querySelector('.day-column[data-day="'+draft.day+'"]');
+  if(targetColumn&&dragState.ghost.parentElement!==targetColumn)targetColumn.appendChild(dragState.ghost);
+  const ghostLayout=layouts.get(draft.day).get(draft.id);
+  applyPosition(dragState.ghost,draft,ghostLayout);
+  const error=validateCandidate(draft),conflicts=candidateConflicts(draft);
+  dragState.ghost.classList.toggle('invalid',Boolean(error||conflicts.length));
+  dragState.ghost.children[1].textContent=eventTimeText(draft)+
+    (conflicts.length?' · 与'+conflicts[0].title+'冲突':'');
+}
+function finishPointerDrag(cancel=false){
+  if(!dragState)return;
+  const {id,draft,original,moved,ghost}=dragState;
+  ghost.remove();dragState=null;
+  if(cancel||!moved){
+    renderCalendar({focusId:id});
+    announce(cancel?'已取消拖拽，'+original.title+'保持原时间':original.title+'未移动');
+    return;
+  }
+  commitEventChange(id,draft,'拖拽');
+}
+window.addEventListener('pointermove',updateDragPreview);
+window.addEventListener('pointerup',()=>finishPointerDrag(false));
+window.addEventListener('pointercancel',()=>finishPointerDrag(true));
+window.addEventListener('keydown',keyEvent=>{
+  if(keyEvent.key==='Escape'&&dragState)finishPointerDrag(true);
+});
+$('snapSelect').addEventListener('change',event=>{
+  PARAMS.snapMinutes=Number(event.target.value);updateReadout();
+  announce('吸附粒度已改为 '+PARAMS.snapMinutes+' 分钟');
+});
+$('rangeSelect').addEventListener('change',event=>{
+  const [start,end]=event.target.value.split('-').map(Number);
+  PARAMS.workStart=start;PARAMS.workEnd=end;renderCalendar();
+  announce('显示时段已改为 '+formatMinutes(start)+' 到 '+formatMinutes(end));
+});
+$('hourHeightRange').addEventListener('input',event=>{
+  PARAMS.hourHeight=Number(event.target.value);renderCalendar();
+});
+$('weekendCheck').addEventListener('change',event=>{
+  PARAMS.showWeekend=event.target.checked;
+  if(!visibleDays().includes(selectedEvent().day)){
+    selectedId=events.find(item=>visibleDays().includes(item.day)).id;
+  }
+  renderCalendar();
+  announce(PARAMS.showWeekend?'已显示周末':'已隐藏周末，周末事件仍保留在数据中');
+});
+$('rejectCheck').addEventListener('change',event=>{
+  PARAMS.rejectConflicts=event.target.checked;
+  announce(PARAMS.rejectConflicts?'已开启冲突拒绝落点':'已关闭冲突拒绝，冲突将允许落点并标红');
+});
+$('resetBtn').addEventListener('click',()=>{
+  events=cloneEvents(INITIAL_EVENTS);selectedId='mon-design';renderCalendar({focusId:selectedId});
+  announce('已恢复初始虚构日程');
+});
+renderCalendar();
+</script>
+</body>
+</html>

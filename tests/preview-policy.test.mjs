@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {getPreviewPolicy,PREVIEW_CAPABILITIES} from '../assets/core/preview-policy.js';
 import {checkEntry,inspectCatalog} from '../scripts/lib/catalog.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url),'utf8'));
-const byId=new Map(read('content/assets.json').map(item=>[item.id,item]));
+const byId=new Map(decodeAssetManifest(read('content/assets.json')).map(item=>[item.id,item]));
 const schema=read('catalog/asset.schema.json');
 const categories=read('content/categories.json');
 

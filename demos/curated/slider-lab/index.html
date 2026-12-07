@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线滑杆 · 单值调节、刻度吸附与数值播报</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；轨道高 28px、拇指 22px 圆，刻度层在轨道下方，位置一律由 percentOf 按 (值-min)/(max-min) 派生百分比定位，不靠实测回填。
+   状态口径：值只存一个数（state.values[id]），一切改值只经单入口 setValue——拖动指针、方向键、PageUp/PageDown、Home/End、点刻度标签全部汇入；bad-id / bad-value / at-min / at-max 四类拦截分别计数，越界钳制落位计 clamps 并在反馈中注明。
+   吸附口径：snap（按步长吸附，目标值先经 snapValue 以 round 派生到最近刻度再钳制）与 free（连续值，拖动可停任意位置、方向键仍按步长增减、结果可不落在刻度上，读数以 onGrid 标出）两档对照；切回 snap 时全体当前值经同一 snapValue 重新对齐、移动条数计 aligns。
+   键盘口径（APG Slider）：→/↑ +1 步、←/↓ −1 步、PageUp/PageDown ±10 步（APG 标可选的大步）、Home/End 到最小/最大值；焦点落在拇指本身（role=slider）。
+   播报口径：aria-valuemin/max/now 随值原位更新，aria-valuetext 呈现带单位的可读文本（如「零下 2.5 摄氏度」）；aria-live 只播报落位结论，拖动过程中不播报、松手时播报最终值，不逐格刷屏。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关拇指与填充的过渡，状态机不变。
+   与 price-range-lab 的区别：对方是双拇指区间（两值 + 最小间隔 + 直方图），本实验是单值（一个数 + 刻度吸附口径）。与 stepper-lab 的区别：对方是 spinbutton（按钮步进 + 文本解析 + 长按连发），本实验是 slider（连续轨道 + 指针拖动 + 刻度）。与 rating-lab 的区别：对方是 radiogroup 离散评分，本实验是连续量调节。普通资产 elastic-range-slider / range-slider-wave / spring-detent-slider / visual-comparison-slider 是写死参数的成品动效组件（非 curated、无单入口状态机与拦截计数）。
+   数据边界：环境参数均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:#e6f4ea;color:var(--ok)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.slider-block{padding:14px 4px 6px;border-bottom:1px dashed var(--line)}
+.slider-block:last-child{border-bottom:none}
+.s-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.s-label{font-size:15px;font-weight:600}
+.s-value{font-size:18px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+.s-value .off{font-size:12px;color:var(--warn);font-weight:400}
+.track-wrap{position:relative;height:34px;touch-action:none;cursor:pointer}
+.track-rail{position:absolute;left:0;right:0;top:13px;height:6px;border-radius:99px;background:var(--soft)}
+.track-fill{position:absolute;left:0;top:13px;height:6px;border-radius:99px;background:var(--accent)}
+.tick{position:absolute;top:10px;width:2px;height:12px;background:var(--line);transform:translateX(-50%)}
+.thumb{position:absolute;top:16px;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--accent);transform:translate(-50%,-50%);cursor:grab;transition:left .12s ease}
+.thumb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.s-ticks{position:relative;height:22px;margin:0 0 2px}
+.tick-label{position:absolute;transform:translateX(-50%);border:none;background:none;font-size:11px;color:var(--muted);cursor:pointer;padding:2px 1px;font-variant-numeric:tabular-nums}
+.tick-label:hover{color:var(--accent);text-decoration:underline}
+.tick-label:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线滑杆 · 单值调节、刻度吸附与数值播报</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的三条环境参数单滑杆（目标温度、相对湿度、曝光补偿）。一切改值只经单入口汇入——拖动、方向键、点刻度都走同一条校验与钳制路径；吸附口径可在「按步长吸附」与「连续值」之间切换对照，连续值下读数会标出哪些值没有落在刻度上。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>吸附口径</h2>
+<div class="row" role="group" aria-label="吸附口径"><span class="lbl">吸附</span>
+<button class="act" type="button" data-snap="snap" aria-pressed="true">按步长吸附</button>
+<button class="act" type="button" data-snap="free" aria-pressed="false">连续值</button></div>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐条滑杆读数"></table>
+<div class="feedback" id="feedback">正在初始化滑杆…</div>
+</section>
+<section class="card" aria-label="滑杆舞台">
+<h2>舞台 · 云岭观测站环境参数</h2>
+<div id="stage"></div>
+<p class="muted">试法：聚焦任意拇指，用 →/↑ 加一步、←/↓ 减一步、PageUp/PageDown 大步、Home/End 到两端，在端点继续按键会触发 at-min / at-max 拦截；点下方刻度数字可直接跳到该刻度；切到「连续值」后拖动可停在任意位置（读数标「未落刻度」），再切回「按步长吸附」，全体当前值会被重新对齐到刻度。</p>
+</section>
+</div>
+<footer>键盘与无障碍口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider/">W3C APG · Slider Pattern</a>（滑杆是在给定范围内选一个值的输入；焦点落在拇指上；→/↑ 加一步、←/↓ 减一步、Home 到最小值、End 到最大值、PageUp/PageDown 为可选的更大幅度增减；拇指元素 role=slider 并带 aria-valuemin / aria-valuemax / aria-valuenow，数值本身不够友好时以 aria-valuetext 给出可读文本、如温度示例的单位口径，竖直滑杆另有 aria-orientation），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。自觉差异如实标注：吸附两档口径、四类拦截计数与切回吸附时全体重新对齐为 APG 未规定的自定口径；本实验只做水平滑杆，未做 aria-orientation 竖直变体。独立重实现，未复制 APG 示例源码，未引入依赖。参数均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const SLIDERS=[
+{id:'temp',label:'目标温度',min:-10,max:40,step:0.5,initial:18,tickStep:5,unit:'°C'},
+{id:'humidity',label:'相对湿度',min:0,max:100,step:1,initial:55,tickStep:10,unit:'%'},
+{id:'exposure',label:'曝光补偿',min:-3,max:3,step:0.5,initial:0,tickStep:1,unit:'EV'}];
+const LARGE_STEPS=10;
+const hooks={render:function(){},announce:function(){}};
+function sliderById(id){for(let i=0;i<SLIDERS.length;i+=1){if(SLIDERS[i].id===id)return SLIDERS[i];}return null;}
+const state={values:{},snapMode:'snap',changes:0,clamps:0,aligns:0,
+rejects:{badId:0,badValue:0,atMin:0,atMax:0},feedback:'',feedbackKind:''};
+SLIDERS.forEach(function(s){state.values[s.id]=s.initial;});
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function trimNum(v){return String(Math.round(v*100)/100);}
+function snapValue(s,v){const k=Math.round((v-s.min)/s.step);return Math.round((s.min+k*s.step)*1000)/1000;}
+function clampValue(s,v){if(v<s.min)return s.min;if(v>s.max)return s.max;return v;}
+function onGrid(s,v){const k=(v-s.min)/s.step;return Math.abs(k-Math.round(k))<1e-9;}
+function percentOf(s,v){return Math.round(((v-s.min)/(s.max-s.min))*1000)/10;}
+function ticksFor(s){const out=[];for(let v=s.min;v<=s.max+1e-9;v=Math.round((v+s.tickStep)*1000)/1000)out.push(v);return out;}
+function formatValue(s,v){if(s.id==='exposure')return (v>0?'+':'')+trimNum(v)+' EV';return trimNum(v)+s.unit;}
+function valueTextOf(s,v){if(s.id==='temp')return (v<0?'零下 '+trimNum(-v):trimNum(v))+' 摄氏度';
+if(s.id==='humidity')return '百分之 '+trimNum(v);
+if(v>0)return '正 '+trimNum(v)+' EV';if(v<0)return '负 '+trimNum(-v)+' EV';return '0 EV';}
+function setValue(id,raw,opts){opts=opts||{};const source=opts.source||'key';
+const s=sliderById(id);
+if(!s){state.rejects.badId+=1;setFeedback('改值被拦截：未知滑杆（bad-id）。','warn',true);hooks.render();return false;}
+if(typeof raw!=='number'||!isFinite(raw)){state.rejects.badValue+=1;setFeedback('改值被拦截：'+s.label+' 的目标值不是有效数字（bad-value）。','warn',true);hooks.render();return false;}
+let target=state.snapMode==='snap'?snapValue(s,raw):Math.round(raw*1000)/1000;
+const clamped=target<s.min||target>s.max;
+target=clampValue(s,target);
+const current=state.values[id];
+if(target===current){
+if(source!=='pointer'){
+if(raw<=s.min&&target===s.min){state.rejects.atMin+=1;setFeedback(s.label+' 已在最小值 '+formatValue(s,s.min)+'，不能再减小（at-min）。','warn',true);hooks.render();return false;}
+if(raw>=s.max&&target===s.max){state.rejects.atMax+=1;setFeedback(s.label+' 已在最大值 '+formatValue(s,s.max)+'，不能再增大（at-max）。','warn',true);hooks.render();return false;}}
+hooks.render();return true;}
+state.values[id]=target;state.changes+=1;if(clamped)state.clamps+=1;
+setFeedback(s.label+' 已设为 '+formatValue(s,target)+'（'+valueTextOf(s,target)+'）'+(clamped?'，目标超出范围、已钳制到边界':'')+'。','ok',!opts.quiet);
+hooks.render();return true;}
+function stepValue(id,steps){const s=sliderById(id);if(!s)return setValue(id,0,{});
+return setValue(id,state.values[id]+steps*s.step,{source:'key'});}
+function goBoundary(id,which){const s=sliderById(id);if(!s)return setValue(id,0,{});
+return setValue(id,which==='min'?s.min:s.max,{source:'key'});}
+function setSnapMode(mode){if(mode!=='snap'&&mode!=='free'){state.rejects.badValue+=1;setFeedback('吸附口径切换被拦截：未知口径（bad-value）。','warn',true);hooks.render();return false;}
+if(mode===state.snapMode){setFeedback('吸附口径已是「'+(mode==='snap'?'按步长吸附':'连续值')+'」，未变更。','',false);hooks.render();return true;}
+state.snapMode=mode;
+if(mode==='snap'){let moved=0;
+SLIDERS.forEach(function(s){const t=clampValue(s,snapValue(s,state.values[s.id]));if(t!==state.values[s.id]){state.values[s.id]=t;moved+=1;}});
+state.aligns+=moved;
+setFeedback('吸附口径已切换为按步长吸附：'+(moved?moved+' 条滑杆的当前值已按 round 重新对齐到刻度。':'全部滑杆当前值本就落在刻度上，无需对齐。'),'ok',true);}
+else setFeedback('吸附口径已切换为连续值：拖动可停在任意位置，方向键仍按步长增减，读数会标出未落在刻度上的值。','ok',true);
+hooks.render();return true;}
+function sliderReadout(id){const s=sliderById(id);if(!s)return null;const v=state.values[id];
+return{id:id,value:v,formatted:formatValue(s,v),valueText:valueTextOf(s,v),onGrid:onGrid(s,v),percent:percentOf(s,v)};}
+function summary(){const r=state.rejects;
+return{snapMode:state.snapMode,changes:state.changes,clamps:state.clamps,aligns:state.aligns,
+rejects:r.badId+r.badValue+r.atMin+r.atMax,badId:r.badId,badValue:r.badValue,atMin:r.atMin,atMax:r.atMax};}
+function resetAll(){SLIDERS.forEach(function(s){state.values[s.id]=s.initial;});
+state.snapMode='snap';state.changes=0;state.clamps=0;state.aligns=0;state.rejects={badId:0,badValue:0,atMin:0,atMax:0};
+setFeedback('已全部复位：三条滑杆回到初始值，吸附口径回到按步长吸附，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const stage=document.getElementById('stage');
+const els={};
+SLIDERS.forEach(function(s){
+const block=document.createElement('div');block.className='slider-block';
+let ticks='';ticksFor(s).forEach(function(tv){ticks+='<span class="tick" style="left:'+percentOf(s,tv)+'%"></span>';});
+let labels='';ticksFor(s).forEach(function(tv){labels+='<button type="button" class="tick-label" data-tick="'+s.id+'" data-value="'+tv+'" style="left:'+percentOf(s,tv)+'%" aria-label="将'+escapeHtml(s.label)+'设为 '+escapeHtml(formatValue(s,tv))+'">'+escapeHtml(trimNum(tv))+'</button>';});
+block.innerHTML='<div class="s-head"><span class="s-label" id="label-'+s.id+'">'+escapeHtml(s.label)+'</span><span class="s-value" id="value-'+s.id+'"></span></div>'
++'<div class="track-wrap" id="track-'+s.id+'"><div class="track-rail"></div><div class="track-fill" id="fill-'+s.id+'"></div>'+ticks
++'<div class="thumb" id="thumb-'+s.id+'" role="slider" tabindex="0" aria-labelledby="label-'+s.id+'" aria-valuemin="'+s.min+'" aria-valuemax="'+s.max+'" aria-valuenow="'+s.initial+'" aria-valuetext="'+escapeHtml(valueTextOf(s,s.initial))+'"></div></div>'
++'<div class="s-ticks">'+labels+'</div>';
+stage.appendChild(block);
+els[s.id]={thumb:block.querySelector('#thumb-'+s.id),fill:block.querySelector('#fill-'+s.id),value:block.querySelector('#value-'+s.id),track:block.querySelector('#track-'+s.id)};});
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const sm=summary();
+document.querySelectorAll('[data-snap]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-snap')===sm.snapMode?'true':'false');});
+SLIDERS.forEach(function(s){const r=sliderReadout(s.id);const e=els[s.id];
+e.thumb.style.left=r.percent+'%';e.fill.style.width=r.percent+'%';
+e.thumb.setAttribute('aria-valuenow',String(r.value));e.thumb.setAttribute('aria-valuetext',r.valueText);
+e.value.innerHTML=escapeHtml(r.formatted)+(r.onGrid?'':' <span class="off">未落刻度</span>');});
+document.getElementById('stats').innerHTML='<div><b>'+sm.changes+' 次</b><span>有效改值（钳制 '+sm.clamps+' 次）</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏值 '+sm.badValue+' · 到界 '+sm.atMin+'/'+sm.atMax+'）</span></div><div><b>'+(sm.snapMode==='snap'?'吸附':'连续')+'</b><span>当前吸附口径（重新对齐 '+sm.aligns+' 次）</span></div><div><b>'+SLIDERS.length+' 条</b><span>滑杆（温度 / 湿度 / 曝光）</span></div>';
+let rows='<tr><th>滑杆</th><th style="text-align:right">当前值</th><th>刻度</th><th style="text-align:right">位置</th></tr>';
+SLIDERS.forEach(function(s){const r=sliderReadout(s.id);
+rows+='<tr><td>'+escapeHtml(s.label)+'</td><td style="text-align:right">'+escapeHtml(r.formatted)+'</td><td>'+(r.onGrid?'<span class="tag live">在刻度上</span>':'<span class="tag warn">未落刻度</span>')+'</td><td style="text-align:right">'+r.percent+'%</td></tr>';});
+rows+='<tr><td colspan="4" class="muted">步长：温度 0.5°C · 湿度 1% · 曝光 0.5 EV；大步为 10 步。吸附口径下目标值先 round 到最近刻度再钳制；连续口径下只钳制不吸附。</td></tr>';
+document.getElementById('item-table').innerHTML=rows;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+function rawFromPointer(s,wrap,clientX){const rect=wrap.getBoundingClientRect();if(rect.width<=0)return state.values[s.id];
+let ratio=(clientX-rect.left)/rect.width;if(ratio<0)ratio=0;if(ratio>1)ratio=1;return s.min+ratio*(s.max-s.min);}
+SLIDERS.forEach(function(s){const wrap=els[s.id].track;let dragging=false;
+wrap.addEventListener('pointerdown',function(ev){dragging=true;try{wrap.setPointerCapture(ev.pointerId);}catch(err){}
+setValue(s.id,rawFromPointer(s,wrap,ev.clientX),{source:'pointer',quiet:true});ev.preventDefault();els[s.id].thumb.focus();});
+wrap.addEventListener('pointermove',function(ev){if(!dragging)return;setValue(s.id,rawFromPointer(s,wrap,ev.clientX),{source:'pointer',quiet:true});});
+function endDrag(){if(!dragging)return;dragging=false;const r=sliderReadout(s.id);announce(s.label+' 已设为 '+r.formatted+'（'+r.valueText+'）。');}
+wrap.addEventListener('pointerup',endDrag);wrap.addEventListener('pointercancel',endDrag);
+els[s.id].thumb.addEventListener('keydown',function(ev){
+if(ev.key==='ArrowRight'||ev.key==='ArrowUp'){ev.preventDefault();stepValue(s.id,1);}
+else if(ev.key==='ArrowLeft'||ev.key==='ArrowDown'){ev.preventDefault();stepValue(s.id,-1);}
+else if(ev.key==='PageUp'){ev.preventDefault();stepValue(s.id,LARGE_STEPS);}
+else if(ev.key==='PageDown'){ev.preventDefault();stepValue(s.id,-LARGE_STEPS);}
+else if(ev.key==='Home'){ev.preventDefault();goBoundary(s.id,'min');}
+else if(ev.key==='End'){ev.preventDefault();goBoundary(s.id,'max');}});});
+document.querySelectorAll('[data-tick]').forEach(function(b){b.addEventListener('click',function(){
+setValue(b.getAttribute('data-tick'),parseFloat(b.getAttribute('data-value')),{source:'tick'});});});
+document.querySelectorAll('[data-snap]').forEach(function(b){b.addEventListener('click',function(){setSnapMode(b.getAttribute('data-snap'));});});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('滑杆就绪：三条滑杆处于初始值（温度 18°C、湿度 55%、曝光 0 EV），吸附口径为按步长吸附。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

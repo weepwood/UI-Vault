@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>租房看房 · 房源筛选对比与预约时段</title>
+<style>
+/* TUNING
+   主题：雾蓝纸底 + 深青主色；户型占位色相由数据 hue 驱动，已约时段用斜纹 + 文字双表达。
+   布局阈值：>1080px 筛选栏左置 + 房源三列；720–1080 两列；<720 单列。
+   可调交互：收藏上限 PARAMS.favoriteMax、对比上限 PARAMS.compareMax、预约天数 PARAMS.bookingDays、每日时段 PARAMS.slots。
+*/
+:root{--bg:#eef3f4;--panel:#fbfdfd;--ink:#1d2b2e;--muted:#5d7278;--line:#d3e0e2;--accent:#0f6f6a;--accent-soft:#dceeea;--ok:#2e7d4f;--warn:#a86a12;--bad:#b3261e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:74ch}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel h2{font-size:16px;margin:0 0 12px}
+fieldset{border:0;margin:0 0 14px;padding:0}
+legend{font-weight:600;font-size:13px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.toolbar .count{color:var(--muted);font-size:13px}
+.toolbar select{width:auto;margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px}
+.card.compare-on{outline:2px solid var(--accent);outline-offset:-2px}
+.plan{border-radius:12px;display:block;width:100%;height:auto}
+.card h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-weight:600}
+.meta{color:var(--muted);font-size:13px;margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:12px;background:#e3edee;border-radius:6px;padding:1px 7px}
+.card .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rent{font-weight:700;color:var(--accent);font-size:17px}
+.rent small{font-weight:400;color:var(--muted);font-size:12px}
+.unit{color:var(--muted);font-size:12px;margin-left:auto}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.empty{border:1px dashed var(--line);border-radius:var(--radius);padding:36px;text-align:center;color:var(--muted)}
+section.block{margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th[scope="row"]{color:var(--muted);font-weight:600;width:110px}
+td.diff{background:#eef6f3;font-weight:600}
+.bookhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.bookhead select{width:auto;min-width:220px}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 6px;cursor:pointer;font:inherit;font-size:14px;text-align:center}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot[aria-pressed="true"] small{color:#cfe6e2}
+.slot.taken{background:repeating-linear-gradient(45deg,#eef2f2 0 6px,#e2eaea 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{border-color:var(--ok);color:var(--ok);font-weight:600;cursor:default;background:#eaf4ec}
+.legend{color:var(--muted);font-size:13px;margin:0 0 12px}
+.bookings{display:grid;gap:10px;margin-top:14px}
+.booking{border:1px solid var(--ok);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f4faf5}
+.booking .code{font-weight:700;letter-spacing:.04em}
+.booking .meta{flex:1;min-width:220px}
+.error{color:var(--bad);font-size:13px;min-height:1.2em;margin:6px 0}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1080px){.grid{grid-template-columns:repeat(2,1fr)}.slots{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.toolbar select{margin-left:0}.slots{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>租房看房 · 房源筛选对比与预约时段</h1>
+<p class="lede">虚构房源名录 12 套：按区域、户型、租金区间、朝向筛选排序，收藏短名单，勾选两套并排对比，再选日期时段预约看房。已约时段占用禁用，他人预约由本地脚本模拟并明确标注；户型图为内嵌 SVG 占位，不引外部图片；不真预约、不联网、不保存。</p>
+<div class="layout">
+<aside class="panel" aria-label="筛选条件">
+<h2>筛选</h2>
+<fieldset><legend>区域</legend><div class="chips" id="districtChips"></div></fieldset>
+<fieldset><legend>户型</legend><div class="chips" id="layoutChips"></div></fieldset>
+<fieldset><legend>朝向</legend><div class="chips" id="orientationChips"></div></fieldset>
+<fieldset><legend>租金区间（元/月）</legend><div class="chips" id="rentChips"></div></fieldset>
+<label class="check"><input type="checkbox" id="onlyFav"> 只看收藏</label>
+<label class="check"><input type="checkbox" id="onlyElevator"> 只看有电梯</label>
+<button class="act" id="clearFilters" type="button">清除全部筛选</button>
+<p class="meta" id="favSummary" style="margin-top:14px"></p>
+</aside>
+<div>
+<div class="toolbar">
+<span class="count" id="resultCount" role="status"></span>
+<label class="sr" for="sortSelect">排序</label>
+<select id="sortSelect">
+<option value="rentAsc">租金从低到高</option>
+<option value="rentDesc">租金从高到低</option>
+<option value="unitAsc">单价从低到高</option>
+<option value="areaDesc">面积从大到小</option>
+<option value="metroAsc">离地铁最近</option>
+</select>
+</div>
+<div class="grid" id="listingGrid"></div>
+<div class="empty" id="emptyState" hidden>没有符合条件的房源。试试放宽筛选，或清除全部筛选。</div>
+</div>
+</div>
+
+<section class="block panel" aria-labelledby="compareTitle">
+<h2 id="compareTitle">并排对比（勾选两套）</h2>
+<div id="compareBody"><p class="meta">在卡片上点「加入对比」，选满两套后这里并排列出差异项（高亮行），含单价与首期付款。</p></div>
+</section>
+
+<section class="block panel" aria-labelledby="bookTitle">
+<h2 id="bookTitle">预约看房</h2>
+<div class="bookhead">
+<label for="bookListing">房源</label>
+<select id="bookListing"></select>
+<button class="act" id="simulateOthers" type="button">模拟他人预约一个时段</button>
+<span class="meta" id="bookHint"></span>
+</div>
+<div class="days" id="dayChips" role="group" aria-label="看房日期"></div>
+<p class="legend">时段状态：可选 / 已被他人预约（斜纹禁用，含脚本模拟）/ 我的预约（绿框）。方向键在时段间移动，Enter 选中。</p>
+<div class="slots" id="slotGrid" role="group" aria-label="看房时段"></div>
+<p class="error" id="bookError" role="alert"></p>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="act primary" id="confirmBooking" type="button">确认预约</button>
+</div>
+<div class="bookings" id="bookingList"></div>
+</section>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<footer>
+<p>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选与表单状态反馈方向（IBM，Apache-2.0），独立重实现，未复制其源码或图标。房源、租金、经纪人与预约均为虚构演示数据，他人预约由本地脚本模拟，不真预约。</p>
+</footer>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；筛选/排序/对比/时段占用全部由纯函数派生。
+   金额全程整数分（rentCents），展示时 formatMoney 格式化，避免浮点误差。
+   时段占用三源合并：seedOccupied（固定种子预置）+ othersTaken（脚本模拟他人）+ bookings（我的预约）。 */
+const PARAMS={favoriteMax:6,compareMax:2,bookingDays:5,slots:['09:00','10:30','13:30','15:00','16:30','19:00']};
+const LISTINGS=[
+{id:'l01',name:'梧桐里·听澜苑',district:'城东',layout:'两居',rooms:'2室1厅1卫',area:68,rentCents:380000,orientation:'南',floor:12,totalFloors:18,elevator:true,metroMin:6,depositMonths:1,hue:150,agent:'经纪人小林',tags:['近地铁','拎包入住'],desc:'南北通透的边套，客厅带整面落地窗，家具家电齐全。'},
+{id:'l02',name:'滨江壹号·江枫苑',district:'滨江',layout:'三居',rooms:'3室2厅2卫',area:96,rentCents:650000,orientation:'南北',floor:21,totalFloors:32,elevator:true,metroMin:4,depositMonths:2,hue:205,agent:'经纪人阿May',tags:['近地铁','江景'],desc:'高层江景三居，主卧带独立卫浴，楼下即滨江步道。'},
+{id:'l03',name:'青石巷老院',district:'城西',layout:'一居',rooms:'1室1厅1卫',area:42,rentCents:210000,orientation:'东',floor:3,totalFloors:6,elevator:false,metroMin:12,depositMonths:1,hue:35,agent:'经纪人老周',tags:['民水民电','可养宠'],desc:'老城小院一居，带独立小院子，适合一人一猫。'},
+{id:'l04',name:'云栖台·望舒阁',district:'城南',layout:'两居',rooms:'2室2厅1卫',area:74,rentCents:420000,orientation:'南',floor:8,totalFloors:11,elevator:true,metroMin:9,depositMonths:1,hue:265,agent:'经纪人小林',tags:['拎包入住'],desc:'次新小区两居，开放式厨房，阳台可改书房。'},
+{id:'l05',name:'北辰新村',district:'城北',layout:'三居',rooms:'3室1厅1卫',area:88,rentCents:360000,orientation:'南北',floor:5,totalFloors:7,elevator:false,metroMin:15,depositMonths:1,hue:95,agent:'经纪人阿May',tags:['可养宠','民水民电'],desc:'板楼三居采光好，楼下菜市场与社区食堂。'},
+{id:'l06',name:'星河湾·澜庭',district:'滨江',layout:'四居',rooms:'4室2厅3卫',area:132,rentCents:980000,orientation:'南',floor:26,totalFloors:30,elevator:true,metroMin:5,depositMonths:2,hue:220,agent:'经纪人老周',tags:['江景','近地铁'],desc:'大平层四居，双阳台看江，适合合租或家庭。'},
+{id:'l07',name:'桂花弄·小院',district:'城西',layout:'两居',rooms:'2室1厅1卫',area:61,rentCents:290000,orientation:'西',floor:2,totalFloors:5,elevator:false,metroMin:18,depositMonths:1,hue:45,agent:'经纪人小林',tags:['可养宠'],desc:'低楼层两居带露台，傍晚西晒需拉帘，胜在安静。'},
+{id:'l08',name:'望江府·听涛居',district:'滨江',layout:'两居',rooms:'2室2厅1卫',area:79,rentCents:560000,orientation:'南',floor:17,totalFloors:24,elevator:true,metroMin:7,depositMonths:1,hue:190,agent:'经纪人阿May',tags:['江景','拎包入住'],desc:'江景两居，智能门锁与中央空调，拎包即可入住。'},
+{id:'l09',name:'安仁里',district:'城东',layout:'一居',rooms:'1室1厅1卫',area:38,rentCents:240000,orientation:'北',floor:4,totalFloors:6,elevator:false,metroMin:10,depositMonths:1,hue:15,agent:'经纪人老周',tags:['民水民电'],desc:'市中心一居，通勤方便，北向采光偏弱但价格实在。'},
+{id:'l10',name:'松涛苑',district:'城南',layout:'三居',rooms:'3室2厅2卫',area:102,rentCents:520000,orientation:'南北',floor:10,totalFloors:16,elevator:true,metroMin:11,depositMonths:2,hue:130,agent:'经纪人小林',tags:['近地铁'],desc:'花园洋房三居，楼间距大，儿童活动区在楼下。'},
+{id:'l11',name:'临溪小筑',district:'城北',layout:'两居',rooms:'2室1厅1卫',area:66,rentCents:310000,orientation:'东',floor:6,totalFloors:9,elevator:true,metroMin:14,depositMonths:1,hue:170,agent:'经纪人阿May',tags:['可养宠','拎包入住'],desc:'临溪两居晨光好，阳台正对绿道，适合晨跑人群。'},
+{id:'l12',name:'锦官城·芙蓉里',district:'城东',layout:'四居',rooms:'4室2厅2卫',area:118,rentCents:760000,orientation:'南',floor:15,totalFloors:20,elevator:true,metroMin:8,depositMonths:2,hue:320,agent:'经纪人老周',tags:['近地铁','拎包入住'],desc:'改善四居双卫，书房可改儿童房，小区自带泳池。'}
+];
+const RENT_RANGES=[
+{id:'any',label:'不限',min:0,max:Infinity},
+{id:'r1',label:'≤2500',min:0,max:250000},
+{id:'r2',label:'2500–4000',min:250001,max:400000},
+{id:'r3',label:'4000–6000',min:400001,max:600000},
+{id:'r4',label:'>6000',min:600001,max:Infinity}
+];
+const state={
+filters:{district:new Set(),layout:new Set(),orientation:new Set(),rent:'any',onlyFav:false,onlyElevator:false},
+sort:'rentAsc',
+favorites:new Set(),compare:[],
+bookListingId:'l01',bookDay:1,bookSlot:null,
+othersTaken:new Set(),bookings:[],bookingSeq:0
+};
+const $=id=>document.getElementById(id);
+const listingById=id=>LISTINGS.find(l=>l.id===id);
+function announce(msg){$('live').textContent=msg;}
+function formatMoney(cents){return '¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2});}
+function unitPriceCents(l){return Math.round(l.rentCents/l.area);}
+function firstPaymentCents(l){return l.rentCents*(1+l.depositMonths);}
+function matchesFilters(l){
+const f=state.filters;
+if(f.district.size&&!f.district.has(l.district))return false;
+if(f.layout.size&&!f.layout.has(l.layout))return false;
+if(f.orientation.size&&!f.orientation.has(l.orientation))return false;
+const r=RENT_RANGES.find(x=>x.id===f.rent);
+if(l.rentCents<r.min||l.rentCents>r.max)return false;
+if(f.onlyFav&&!state.favorites.has(l.id))return false;
+if(f.onlyElevator&&!l.elevator)return false;
+return true;
+}
+function filterListings(){return LISTINGS.filter(matchesFilters);}
+function sortListings(list){
+const by={
+rentAsc:(a,b)=>a.rentCents-b.rentCents,
+rentDesc:(a,b)=>b.rentCents-a.rentCents,
+unitAsc:(a,b)=>unitPriceCents(a)-unitPriceCents(b),
+areaDesc:(a,b)=>b.area-a.area,
+metroAsc:(a,b)=>a.metroMin-b.metroMin
+};
+return [...list].sort(by[state.sort]||by.rentAsc);
+}
+function floorplanSvg(l){
+const rooms={'一居':2,'两居':3,'三居':4,'四居':5}[l.layout]||3;
+const w=320,h=150,pad=14,iw=w-pad*2,ih=h-pad*2;
+let cells='';
+const cols=rooms, cw=iw/cols;
+for(let i=0;i<cols;i++){
+cells+='<rect x="'+(pad+i*cw+2)+'" y="'+(pad+2)+'" width="'+(cw-4)+'" height="'+(ih-34)+'" rx="4" fill="hsl('+l.hue+',45%,'+(82-i*4)+'%)"/>';
+}
+cells+='<rect x="'+(pad+2)+'" y="'+(h-pad-26)+'" width="'+(iw-4)+'" height="22" rx="4" fill="hsl('+l.hue+',40%,68%)"/>';
+const winY=l.orientation.includes('南')?h-pad-4:pad-6;
+cells+='<rect x="'+(w/2-26)+'" y="'+winY+'" width="52" height="5" rx="2" fill="hsl('+l.hue+',70%,45%)"/>';
+return '<svg class="plan" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+l.name+' 户型占位图，'+l.rooms+'，朝'+l.orientation+'"><rect width="'+w+'" height="'+h+'" fill="hsl('+l.hue+',35%,93%)"/>'+cells+'<text x="'+pad+'" y="'+(h-6)+'" font-size="11" fill="#5d7278">'+l.rooms+' · '+l.area+'㎡ · 朝'+l.orientation+'</text></svg>';
+}
+function toggleFavorite(id){
+if(state.favorites.has(id)){state.favorites.delete(id);announce('已取消收藏 '+listingById(id).name);}
+else{
+if(state.favorites.size>=PARAMS.favoriteMax){announce('收藏短名单已满（最多 '+PARAMS.favoriteMax+' 套），先取消一套再收藏。');return false;}
+state.favorites.add(id);announce('已收藏 '+listingById(id).name+'，短名单 '+state.favorites.size+' 套。');
+}
+renderListings();return true;
+}
+function toggleCompare(id){
+const i=state.compare.indexOf(id);
+if(i>=0){state.compare.splice(i,1);announce('已移出对比：'+listingById(id).name);}
+else{
+if(state.compare.length>=PARAMS.compareMax){announce('对比最多 '+PARAMS.compareMax+' 套，先移出一套再加入。');return false;}
+state.compare.push(id);announce('已加入对比：'+listingById(id).name+'（'+state.compare.length+'/'+PARAMS.compareMax+'）');
+}
+renderListings();renderCompare();return true;
+}
+function compareRows(a,b){
+const rows=[
+['区域',a.district,b.district],['户型',a.rooms,b.rooms],['面积',a.area+'㎡',b.area+'㎡'],
+['月租',formatMoney(a.rentCents),formatMoney(b.rentCents)],
+['单价',formatMoney(unitPriceCents(a))+'/㎡',formatMoney(unitPriceCents(b))+'/㎡'],
+['朝向','朝'+a.orientation,'朝'+b.orientation],
+['楼层',a.floor+'/'+a.totalFloors+' 层'+(a.elevator?' · 电梯':' · 无电梯'),b.floor+'/'+b.totalFloors+' 层'+(b.elevator?' · 电梯':' · 无电梯')],
+['地铁步行',a.metroMin+' 分钟',b.metroMin+' 分钟'],
+['押金','押'+a.depositMonths+'付一','押'+b.depositMonths+'付一'],
+['首期付款',formatMoney(firstPaymentCents(a)),formatMoney(firstPaymentCents(b))],
+['标签',a.tags.join('、'),b.tags.join('、')]
+];
+return rows.map(([k,va,vb])=>({k,va,vb,diff:va!==vb}));
+}
+/* 时段占用：seedOccupied 固定种子预置 + othersTaken 模拟他人 + bookings 我的预约，三源合并判定。 */
+function slotKey(listingId,day,slot){return listingId+'|'+day+'|'+slot;}
+function seedOccupied(listingId,day,slot){
+let h=0;const s=slotKey(listingId,day,slot);
+for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+return h%5===0;
+}
+function slotState(listingId,day,slot){
+if(state.bookings.some(b=>b.listingId===listingId&&b.day===day&&b.slot===slot))return 'mine';
+if(state.othersTaken.has(slotKey(listingId,day,slot)))return 'others';
+if(seedOccupied(listingId,day,slot))return 'others';
+return 'free';
+}
+function occupiedSlots(listingId,day){return PARAMS.slots.filter(s=>slotState(listingId,day,s)!=='free');}
+function dateLabel(dayOffset){
+const d=new Date();d.setDate(d.getDate()+dayOffset);
+const wk=['日','一','二','三','四','五','六'][d.getDay()];
+const rel=dayOffset===0?'今天':dayOffset===1?'明天':dayOffset===2?'后天':'';
+return (rel?rel+' ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+wk;
+}
+function selectSlot(slot){
+if(slotState(state.bookListingId,state.bookDay,slot)!=='free')return false;
+state.bookSlot=state.bookSlot===slot?null:slot;
+$('bookError').textContent='';
+renderSlots();
+if(state.bookSlot)announce('已选 '+dateLabel(state.bookDay)+' '+slot+'，点确认预约完成。');
+return true;
+}
+function confirmBooking(){
+const l=listingById(state.bookListingId);
+if(!state.bookSlot){$('bookError').textContent='请先选择一个可选时段。';announce('请先选择一个可选时段。');return null;}
+if(slotState(state.bookListingId,state.bookDay,state.bookSlot)!=='free'){
+$('bookError').textContent='该时段刚被占用，请换一个时段。';state.bookSlot=null;renderSlots();return null;
+}
+state.bookingSeq+=1;
+const booking={id:'b'+state.bookingSeq,listingId:l.id,day:state.bookDay,slot:state.bookSlot,code:'VF-'+String(1000+state.bookingSeq*37).slice(-4)};
+state.bookings.push(booking);state.bookSlot=null;
+announce('预约成功：'+l.name+'，'+dateLabel(booking.day)+' '+booking.slot+'，预约码 '+booking.code+'。');
+renderSlots();renderBookings();return booking;
+}
+function cancelBooking(id){
+const i=state.bookings.findIndex(b=>b.id===id);
+if(i<0)return false;
+const [b]=state.bookings.splice(i,1);
+announce('已取消预约：'+listingById(b.listingId).name+' '+dateLabel(b.day)+' '+b.slot+'，时段已释放。');
+renderSlots();renderBookings();return true;
+}
+function simulateOthers(){
+const free=PARAMS.slots.filter(s=>slotState(state.bookListingId,state.bookDay,s)==='free');
+if(!free.length){announce('模拟：该日时段已全部被占用。');return null;}
+const slot=free[Math.floor(Math.random()*free.length)];
+state.othersTaken.add(slotKey(state.bookListingId,state.bookDay,slot));
+if(state.bookSlot===slot){state.bookSlot=null;$('bookError').textContent='你刚选的 '+slot+' 被他人预约了（模拟），请换一个时段。';}
+announce('模拟他人预约：'+listingById(state.bookListingId).name+' '+dateLabel(state.bookDay)+' '+slot+' 已被占用。');
+renderSlots();return slot;
+}
+function renderChips(el,values,set){
+el.innerHTML='';
+values.forEach(v=>{
+const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=v;
+b.setAttribute('aria-pressed',String(set.has(v)));
+b.addEventListener('click',()=>{set.has(v)?set.delete(v):set.add(v);renderAll();});
+el.appendChild(b);
+});
+}
+function renderRentChips(){
+const el=$('rentChips');el.innerHTML='';
+RENT_RANGES.forEach(r=>{
+const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=r.label;
+b.setAttribute('aria-pressed',String(state.filters.rent===r.id));
+b.addEventListener('click',()=>{state.filters.rent=r.id;renderAll();});
+el.appendChild(b);
+});
+}
+function renderListings(){
+const list=sortListings(filterListings());
+$('resultCount').textContent='共 '+list.length+' 套（名录 '+LISTINGS.length+' 套）';
+$('emptyState').hidden=list.length>0;
+$('favSummary').textContent='收藏短名单 '+state.favorites.size+'/'+PARAMS.favoriteMax+' 套 · 对比 '+state.compare.length+'/'+PARAMS.compareMax+' 套';
+const grid=$('listingGrid');grid.innerHTML='';
+list.forEach(l=>{
+const card=document.createElement('article');card.className='card'+(state.compare.includes(l.id)?' compare-on':'');
+card.innerHTML=floorplanSvg(l)
++'<h3>'+l.name+'<span class="badge">'+l.district+'</span></h3>'
++'<p class="meta">'+l.rooms+' · '+l.area+'㎡ · 朝'+l.orientation+' · '+l.floor+'/'+l.totalFloors+' 层'+(l.elevator?' · 电梯':' · 无电梯')+' · 地铁步行 '+l.metroMin+' 分钟</p>'
++'<div class="tags">'+l.tags.map(t=>'<span class="tag">'+t+'</span>').join('')+'</div>'
++'<p class="meta" style="flex:1">'+l.desc+'</p>'
++'<div class="row"><span class="rent">'+formatMoney(l.rentCents)+'<small>/月 · 押'+l.depositMonths+'付一</small></span><span class="unit">'+formatMoney(unitPriceCents(l))+'/㎡</span></div>';
+const row=document.createElement('div');row.className='row';
+const fav=document.createElement('button');fav.type='button';fav.className='act';fav.textContent=state.favorites.has(l.id)?'★ 已收藏':'☆ 收藏';
+fav.setAttribute('aria-pressed',String(state.favorites.has(l.id)));
+fav.addEventListener('click',()=>toggleFavorite(l.id));
+const cmp=document.createElement('button');cmp.type='button';cmp.className='act';cmp.textContent=state.compare.includes(l.id)?'移出对比':'加入对比';
+cmp.setAttribute('aria-pressed',String(state.compare.includes(l.id)));
+cmp.addEventListener('click',()=>toggleCompare(l.id));
+const book=document.createElement('button');book.type='button';book.className='act primary';book.textContent='预约看房';
+book.addEventListener('click',()=>{state.bookListingId=l.id;state.bookSlot=null;$('bookListing').value=l.id;renderSlots();$('bookTitle').scrollIntoView({behavior:'smooth',block:'start'});announce('已切换到 '+l.name+'，请选择日期与时段。');});
+row.append(fav,cmp,book);card.appendChild(row);grid.appendChild(card);
+});
+}
+function renderCompare(){
+const body=$('compareBody');
+if(state.compare.length<2){body.innerHTML='<p class="meta">在卡片上点「加入对比」，选满两套后这里并排列出差异项（高亮行），含单价与首期付款。当前已选 '+state.compare.length+' 套。</p>';return;}
+const [a,b]=state.compare.map(listingById);
+let html='<table><thead><tr><th scope="col">项目</th><th scope="col">'+a.name+'</th><th scope="col">'+b.name+'</th></tr></thead><tbody>';
+compareRows(a,b).forEach(r=>{
+html+='<tr><th scope="row">'+r.k+'</th><td'+(r.diff?' class="diff"':'')+'>'+r.va+'</td><td'+(r.diff?' class="diff"':'')+'>'+r.vb+'</td></tr>';
+});
+body.innerHTML=html+'</tbody></table>';
+}
+function renderDays(){
+const el=$('dayChips');el.innerHTML='';
+for(let d=0;d<PARAMS.bookingDays;d++){
+const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=dateLabel(d);
+b.setAttribute('aria-pressed',String(state.bookDay===d));
+b.addEventListener('click',()=>{state.bookDay=d;state.bookSlot=null;renderDays();renderSlots();});
+el.appendChild(b);
+}
+}
+function renderSlots(){
+const l=listingById(state.bookListingId);
+$('bookHint').textContent=l.name+' · '+l.agent+' 带看 · '+dateLabel(state.bookDay)+' 可约 '+(PARAMS.slots.length-occupiedSlots(l.id,state.bookDay).length)+' 个时段';
+const grid=$('slotGrid');grid.innerHTML='';
+PARAMS.slots.forEach(slot=>{
+const st=slotState(l.id,state.bookDay,slot);
+const b=document.createElement('button');b.type='button';b.className='slot'+(st==='others'?' taken':st==='mine'?' mine':'');
+b.dataset.slot=slot;
+b.innerHTML=slot+'<small>'+(st==='free'?'可选':st==='mine'?'我的预约':'已被预约')+'</small>';
+b.setAttribute('aria-pressed',String(state.bookSlot===slot));
+b.setAttribute('aria-label',dateLabel(state.bookDay)+' '+slot+' '+(st==='free'?'可选':st==='mine'?'我的预约':'已被他人预约'));
+if(st!=='free')b.disabled=true;
+b.addEventListener('click',()=>selectSlot(slot));
+b.addEventListener('keydown',onSlotKeydown);
+grid.appendChild(b);
+});
+}
+function onSlotKeydown(e){
+const cols=window.innerWidth<=720?2:window.innerWidth<=1080?3:6;
+const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key];
+if(delta===undefined)return;
+e.preventDefault();
+const btns=[...$('slotGrid').querySelectorAll('.slot:not(:disabled)')];
+const i=btns.indexOf(e.currentTarget);
+const next=btns[Math.min(btns.length-1,Math.max(0,i+delta))];
+if(next)next.focus();
+}
+function renderBookings(){
+const el=$('bookingList');el.innerHTML='';
+if(!state.bookings.length){el.innerHTML='<p class="meta">暂无预约。选好房源、日期与时段后点「确认预约」。</p>';return;}
+state.bookings.forEach(bk=>{
+const l=listingById(bk.listingId);
+const div=document.createElement('div');div.className='booking';
+div.innerHTML='<span class="code">预约码 '+bk.code+'</span><span class="meta">'+l.name+'（'+l.district+' · '+l.rooms+'）· '+dateLabel(bk.day)+' '+bk.slot+' · '+l.agent+' 带看 · 月租 '+formatMoney(l.rentCents)+'，首期 '+formatMoney(firstPaymentCents(l))+'</span>';
+const cancel=document.createElement('button');cancel.type='button';cancel.className='act';cancel.textContent='取消预约';
+cancel.addEventListener('click',()=>cancelBooking(bk.id));
+div.appendChild(cancel);el.appendChild(div);
+});
+}
+function renderAll(){
+renderChips($('districtChips'),['城东','城西','城南','城北','滨江'],state.filters.district);
+renderChips($('layoutChips'),['一居','两居','三居','四居'],state.filters.layout);
+renderChips($('orientationChips'),['南','南北','东','西','北'],state.filters.orientation);
+renderRentChips();renderListings();renderCompare();
+}
+function init(){
+const sel=$('bookListing');
+LISTINGS.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.name+'（'+l.district+' · '+formatMoney(l.rentCents)+'/月）';sel.appendChild(o);});
+sel.value=state.bookListingId;
+sel.addEventListener('change',()=>{state.bookListingId=sel.value;state.bookSlot=null;$('bookError').textContent='';renderSlots();});
+$('sortSelect').addEventListener('change',e=>{state.sort=e.target.value;renderListings();});
+$('onlyFav').addEventListener('change',e=>{state.filters.onlyFav=e.target.checked;renderListings();});
+$('onlyElevator').addEventListener('change',e=>{state.filters.onlyElevator=e.target.checked;renderListings();});
+$('clearFilters').addEventListener('click',()=>{
+state.filters={district:new Set(),layout:new Set(),orientation:new Set(),rent:'any',onlyFav:false,onlyElevator:false};
+$('onlyFav').checked=false;$('onlyElevator').checked=false;renderAll();announce('已清除全部筛选。');
+});
+$('confirmBooking').addEventListener('click',confirmBooking);
+$('simulateOthers').addEventListener('click',simulateOthers);
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&state.compare.length){state.compare=[];renderListings();renderCompare();announce('已清空对比。');}
+});
+renderAll();renderDays();renderSlots();renderBookings();
+}
+init();
+</script>
+</body>
+</html>

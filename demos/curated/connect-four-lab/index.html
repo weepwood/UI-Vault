@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线四子棋 · 落子重力、连四判定与棋谱复盘</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 当前列与焦点强调（朱红）、--red 玩家红子、--blue 对手蓝子、--line 分隔线、--win 获胜连线高亮。
+   布局阈值：>=900px 双栏（左控制/统计/棋谱，右棋盘），<900px 单栏；棋盘 7 列 × 6 行等比网格，格子保持正方形。
+   可调交互：对手难度分档（是否取胜着/堵着、启发式权重与种子抖动）、落子后对手延迟、连四判定方向集、悔棋整步口径、复盘步进口径。
+   数据边界：对局虚构，对手为本地启发式脚本（非真实 AI），状态只在页面内存，不联网对弈、不保存成绩；标题用通用称呼「四子棋」，不使用 Connect Four 商标与商业素材。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--red:#c0271b;--blue:#1a56c4;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--win:#f2b705;--board:#24425e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.cell:focus-visible,.dropbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:110px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.droprow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+.dropbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 0;cursor:pointer;font-size:15px}
+.dropbtn:hover:not(:disabled){background:var(--soft)}
+.dropbtn:disabled{opacity:.35;cursor:not-allowed}
+.board{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;background:var(--board);border-radius:12px;padding:10px}
+.cell{position:relative;border:0;border-radius:50%;background:#f7f7f4;aspect-ratio:1;cursor:pointer;padding:0}
+.cell .disc{position:absolute;inset:12%;border-radius:50%;background:transparent}
+.cell.p1 .disc{background:var(--red)}
+.cell.p2 .disc{background:var(--blue)}
+.cell.win{box-shadow:0 0 0 3px var(--win) inset,0 0 0 2px var(--win)}
+.cell.last::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#fff;opacity:.85}
+.cell:disabled{cursor:default}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.moves{max-height:180px;overflow:auto;margin:8px 0 0;padding-left:22px;font-size:13px;font-variant-numeric:tabular-nums}
+.moves li{margin:2px 0}
+.muted{color:var(--muted);font-size:13px}
+.turndot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.turndot.red{background:var(--red)}.turndot.blue{background:var(--blue)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线四子棋 · 落子重力、连四判定与棋谱复盘</h1>
+<p class="sub">虚构演示：在 7 列 × 6 行棋盘上轮流从列顶落子，棋子受重力落到该列最低空格；横、竖、斜任意方向先连成四子者胜，棋盘填满无连四为平局。你执红子先行，对手是本地启发式脚本（不是真实 AI），难度决定它是否会取胜着与堵着。状态只在页面内存，不联网对弈、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>对手难度</h2>
+<div class="row" role="group" aria-label="难度选择" id="difficulty-row"></div>
+<p class="muted" id="difficulty-note"></p>
+<div class="row">
+<label for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" value="20261207" min="1" max="999999999">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开一局</button>
+<button class="act" type="button" id="undo">悔棋</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="replay-toggle" aria-pressed="false">进入复盘</button>
+<button class="act" type="button" id="replay-prev">上一步</button>
+<button class="act" type="button" id="replay-next">下一步</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="round-info"></p>
+<h2 style="margin-top:18px">棋谱</h2>
+<ol class="moves" id="moves"></ol>
+<p class="muted">键盘：方向键在棋盘内移动焦点，回车或空格把子落入焦点所在列；也可以点按棋盘上方对应列的落子按钮。U 悔棋，P 暂停。计时在落第一子后推进，暂停时冻结；减少动效时对手立即落子、无下落动画。</p>
+</section>
+<section class="card" aria-label="四子棋棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="droprow" id="droprow" aria-label="按列落子"></div>
+<div class="board" id="board" role="grid" aria-label="7 列 6 行四子棋棋盘"></div>
+<div class="feedback" id="feedback">选择难度后，在任意列落下第一子。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。对手为本地启发式脚本模拟，非真实 AI；玩法为经典重力落子机制，标题用通用称呼「四子棋」，不使用 Connect Four 商标与商业游戏素材，对局只在页面内存。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLS=7,ROWS=6,CELLS=COLS*ROWS,PLAYER=1,OPPONENT=2;
+const DIRECTIONS=[[0,1],[1,0],[1,1],[1,-1]];
+const DIFFICULTIES=[
+{id:'easy',name:'入门',note:'对手按种子随机选列，不看胜着，也不堵你的连四。'},
+{id:'normal',name:'进阶',note:'对手会取自己的胜着，但不堵你的连四，其余按中心优先加种子抖动选列。'},
+{id:'hard',name:'挑战',note:'对手胜着优先、堵着其次，再按连子潜力与中心位置的启发式评分选列。'}
+];
+const hooks={render:function(){},announce:function(){}};
+const state={difficulty:'normal',seed:20261207,status:'playing',paused:false,elapsedMs:0,board:[],moves:[],turn:PLAYER,winner:0,winLine:[],viewStep:-1,feedback:'选择难度后，在任意列落下第一子。',feedbackKind:''};
+let rng=mulberry32(state.seed);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function difficultyData(){return DIFFICULTIES.find(function(d){return d.id===state.difficulty;})||DIFFICULTIES[0];}
+function emptyBoard(){const b=[];for(let i=0;i<CELLS;i++)b.push(0);return b;}
+function landingRow(board,col){for(let r=ROWS-1;r>=0;r--){if(board[r*COLS+col]===0)return r;}return -1;}
+function legalColumns(board){const out=[];for(let c=0;c<COLS;c++){if(landingRow(board,c)>=0)out.push(c);}return out;}
+function columnHeight(board,col){let n=0;for(let r=0;r<ROWS;r++){if(board[r*COLS+col]!==0)n++;}return n;}
+function findWinLine(board,player){for(let r=0;r<ROWS;r++){for(let c=0;c<COLS;c++){if(board[r*COLS+c]!==player)continue;
+for(const d of DIRECTIONS){const line=[r*COLS+c];let ok=true;for(let k=1;k<4;k++){const rr=r+d[0]*k,cc=c+d[1]*k;if(rr<0||rr>=ROWS||cc<0||cc>=COLS||board[rr*COLS+cc]!==player){ok=false;break;}line.push(rr*COLS+cc);}
+if(ok)return line;}}}
+return null;}
+function wouldWin(board,col,player){const row=landingRow(board,col);if(row<0)return false;const copy=board.slice();copy[row*COLS+col]=player;return !!findWinLine(copy,player);}
+function linePotential(board,row,col,player){let total=0;
+for(const d of DIRECTIONS){let count=1;
+for(const s of [1,-1]){let r=row+d[0]*s,c=col+d[1]*s;while(r>=0&&r<ROWS&&c>=0&&c<COLS&&board[r*COLS+c]===player){count++;r+=d[0]*s;c+=d[1]*s;}}
+total+=(count)*(count);}
+return total;}
+function chooseOpponentColumn(board,diffId,rngFn){const legal=legalColumns(board);if(!legal.length)return -1;const diff=diffId||state.difficulty;const rand=rngFn||rng;
+if(diff!=='easy'){for(const c of legal){if(wouldWin(board,c,OPPONENT))return c;}}
+if(diff==='hard'){for(const c of legal){if(wouldWin(board,c,PLAYER))return c;}
+let best=legal[0],bestScore=-Infinity;
+for(const c of legal){const r=landingRow(board,c);const s=linePotential(board,r,c,OPPONENT)*2+linePotential(board,r,c,PLAYER)+(3-Math.abs(c-3))*0.5+rand()*0.4;if(s>bestScore){bestScore=s;best=c;}}
+return best;}
+if(diff==='normal'){let best=legal[0],bestScore=-Infinity;
+for(const c of legal){const s=(3-Math.abs(c-3))+rand()*1.5;if(s>bestScore){bestScore=s;best=c;}}
+return best;}
+return legal[Math.floor(rand()*legal.length)];}
+function moveCount(){return state.moves.length;}
+function progressRate(){return Math.round(state.moves.length/CELLS*100);}
+function formatTime(ms){const sec=Math.floor(Math.max(0,ms)/1000);const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function playTurn(col){const player=state.turn;const row=landingRow(state.board,col);if(row<0)return false;
+state.board[row*COLS+col]=player;state.moves.push({col:col,row:row,player:player});
+const line=findWinLine(state.board,player);
+if(line){state.status='won';state.winner=player;state.winLine=line;
+setFeedback((player===PLAYER?'你':'对手')+'在第 '+(col+1)+' 列落子，连成四子获胜！共 '+state.moves.length+' 手。','ok',true);}
+else if(state.moves.length>=CELLS){state.status='draw';state.winner=0;state.winLine=[];
+setFeedback('棋盘已满，没有连四，本局平局。共 '+state.moves.length+' 手。','ok',true);}
+else{state.turn=player===PLAYER?OPPONENT:PLAYER;
+setFeedback((player===PLAYER?'你':'对手')+'落子于第 '+(col+1)+' 列第 '+(ROWS-row)+' 行，轮到'+(state.turn===PLAYER?'你':'对手')+'。','',false);}
+hooks.render();return true;}
+const REASONS={'game-over':'本局已结束，点「重开一局」再来。','paused':'已暂停，先恢复再落子。','replaying':'正在复盘，退出复盘后才能落子。','not-your-turn':'还没轮到你，对手正在落子。','bad-column':'列编号无效。','full-column':'这一列已经满了，换一列落子。'};
+function dropColumn(col){if(state.status!=='playing'){setFeedback(REASONS['game-over'],'bad',true);hooks.render();return false;}
+if(state.paused){setFeedback(REASONS.paused,'bad',true);hooks.render();return false;}
+if(state.viewStep>=0){setFeedback(REASONS.replaying,'bad',true);hooks.render();return false;}
+if(state.turn!==PLAYER){setFeedback(REASONS['not-your-turn'],'bad',true);hooks.render();return false;}
+if(!(col>=0&&col<COLS)){setFeedback(REASONS['bad-column'],'bad',true);hooks.render();return false;}
+if(landingRow(state.board,col)<0){setFeedback(REASONS['full-column'],'bad',true);hooks.render();return false;}
+return playTurn(col);}
+function opponentMove(){if(state.status!=='playing'||state.turn!==OPPONENT||state.viewStep>=0)return false;
+const col=chooseOpponentColumn(state.board,state.difficulty,rng);if(col<0)return false;return playTurn(col);}
+function undoMove(){if(!state.moves.length){setFeedback('还没有落子，无棋可悔。','bad',true);hooks.render();return false;}
+state.viewStep=-1;let popped=null;
+do{const m=state.moves.pop();state.board[m.row*COLS+m.col]=0;popped=m;state.turn=m.player;}while(popped.player!==PLAYER&&state.moves.length>=0&&state.turn!==PLAYER);
+state.status='playing';state.winner=0;state.winLine=[];state.turn=PLAYER;
+setFeedback('已悔棋，回到你落子之前，共 '+state.moves.length+' 手。','',true);hooks.render();return true;}
+function replayBoard(upto){const b=emptyBoard();const n=Math.max(0,Math.min(upto,state.moves.length));
+for(let i=0;i<n;i++){const m=state.moves[i];b[m.row*COLS+m.col]=m.player;}return b;}
+function displayBoard(){return state.viewStep>=0?replayBoard(state.viewStep):state.board;}
+function startReplay(){if(!state.moves.length){setFeedback('还没有棋谱，先落几子再复盘。','bad',true);hooks.render();return false;}
+state.viewStep=state.moves.length;setFeedback('已进入复盘：共 '+state.moves.length+' 手，用「上一步 / 下一步」逐步回看。','',true);hooks.render();return true;}
+function stepReplay(delta){if(state.viewStep<0)return false;const next=Math.max(0,Math.min(state.moves.length,state.viewStep+delta));state.viewStep=next;
+setFeedback('复盘到第 '+next+' / '+state.moves.length+' 手。','',false);hooks.render();return true;}
+function exitReplay(){if(state.viewStep<0)return false;state.viewStep=-1;setFeedback('已退出复盘，回到当前对局。','',true);hooks.render();return true;}
+function tickTimer(dtMs){if(state.status!=='playing'||state.paused||!state.moves.length)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;hooks.render();return state.elapsedMs;}
+function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('本局已结束，计时不再推进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
+function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续对局。','',true);hooks.render();return state.paused;}
+function resetRound(){state.board=emptyBoard();state.moves=[];state.turn=PLAYER;state.status='playing';state.winner=0;state.winLine=[];state.viewStep=-1;state.elapsedMs=0;state.paused=false;rng=mulberry32(state.seed);}
+function restartGame(){resetRound();setFeedback('新对局开始：你执红子先行，在任意列落子。','',true);hooks.render();return true;}
+function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+' 并重开一局，种子只影响对手的随机选列。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed+1);}
+function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度并重开一局。','',true);hooks.render();return true;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// === LOGIC END ===
+const boardEl=document.getElementById('board'),dropRow=document.getElementById('droprow'),statsEl=document.getElementById('stats'),feedbackEl=document.getElementById('feedback'),liveEl=document.getElementById('live'),roundInfo=document.getElementById('round-info'),barEl=document.getElementById('progress-bar'),diffRow=document.getElementById('difficulty-row'),diffNote=document.getElementById('difficulty-note'),movesEl=document.getElementById('moves'),pauseBtn=document.getElementById('pause-toggle'),replayBtn=document.getElementById('replay-toggle'),seedInput=document.getElementById('seed-input'),boardTitle=document.getElementById('board-title');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastAnnounce=0,focusIdx=38,opponentTimer=null;
+hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
+hooks.render=renderAll;
+function cellLabel(board,idx){const r=Math.floor(idx/COLS),c=idx%COLS;const v=board[idx];const who=v===PLAYER?'红子（你）':v===OPPONENT?'蓝子（对手）':'空';return '第 '+(c+1)+' 列第 '+(ROWS-r)+' 行，'+who;}
+function renderBoard(){const board=displayBoard();const active=document.activeElement;const activeIdx=active&&active.classList&&active.classList.contains('cell')?Number(active.dataset.idx):-1;const last=state.viewStep>=0?(state.viewStep>0?state.moves[state.viewStep-1]:null):(state.moves.length?state.moves[state.moves.length-1]:null);
+let html='';
+for(let idx=0;idx<CELLS;idx++){const v=board[idx];const isWin=state.viewStep<0&&state.winLine.indexOf(idx)>=0;const isLast=last&&last.row*COLS+last.col===idx;
+html+='<button type="button" class="cell'+(v?' p'+v:'')+(isWin?' win':'')+(isLast?' last':'')+'" role="gridcell" data-idx="'+idx+'" tabindex="'+(idx===focusIdx?'0':'-1')+'" aria-label="'+cellLabel(board,idx)+(isWin?'，获胜连线':'')+'"'+(state.viewStep>=0?' disabled':'')+'><span class="disc"></span></button>';}
+boardEl.innerHTML=html;
+if(activeIdx>=0){const el=boardEl.querySelector('[data-idx="'+activeIdx+'"]');if(el)el.focus();}
+boardTitle.textContent=state.viewStep>=0?('棋盘 · 复盘第 '+state.viewStep+' / '+state.moves.length+' 手'):('棋盘 · '+(state.status==='won'?(state.winner===PLAYER?'你获胜':'对手获胜'):state.status==='draw'?'平局':(state.turn===PLAYER?'轮到你落子':'对手落子中')));
+let drops='';
+for(let c=0;c<COLS;c++){const full=landingRow(state.board,c)<0;drops+='<button type="button" class="dropbtn" data-col="'+c+'" aria-label="在第 '+(c+1)+' 列落子"'+((full||state.status!=='playing'||state.viewStep>=0||state.turn!==PLAYER)?' disabled':'')+'>↓</button>';}
+dropRow.innerHTML=drops;}
+function renderStats(){const statusText=state.status==='won'?(state.winner===PLAYER?'你获胜':'对手获胜'):state.status==='draw'?'平局':state.paused?'已暂停':state.turn===PLAYER?'轮到你':'对手思考';
+statsEl.innerHTML='<div><b>'+state.moves.length+'</b><span>已落子</span></div><div><b>'+statusText+'</b><span>状态</span></div><div><b>'+formatTime(state.elapsedMs)+'</b><span>用时</span></div><div><b>'+progressRate()+'%</b><span>棋盘填充</span></div>';
+barEl.style.width=progressRate()+'%';
+roundInfo.innerHTML='难度「'+escapeHtml(difficultyData().name)+'」：你执<span class="turndot red"></span>红子，对手执<span class="turndot blue"></span>蓝子（本地脚本）。种子 '+state.seed+'。';
+diffNote.textContent=difficultyData().note;
+let list='';for(let i=0;i<state.moves.length;i+=2){const a=state.moves[i],b=state.moves[i+1];list+='<li>红 第 '+(a.col+1)+' 列'+(b?'；蓝 第 '+(b.col+1)+' 列':'')+'</li>';}
+movesEl.innerHTML=list||'<li>暂无落子</li>';}
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';replayBtn.setAttribute('aria-pressed',state.viewStep>=0?'true':'false');replayBtn.textContent=state.viewStep>=0?'退出复盘':'进入复盘';seedInput.value=state.seed;
+Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});
+scheduleOpponent();}
+function scheduleOpponent(){if(opponentTimer){clearTimeout(opponentTimer);opponentTimer=null;}
+if(state.status==='playing'&&state.turn===OPPONENT&&state.viewStep<0&&!state.paused){opponentTimer=setTimeout(function(){opponentTimer=null;opponentMove();},reduced?60:450);}}
+DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
+dropRow.addEventListener('click',function(ev){const btn=ev.target.closest('.dropbtn');if(!btn||btn.disabled)return;dropColumn(Number(btn.dataset.col));});
+boardEl.addEventListener('click',function(ev){const cell=ev.target.closest('.cell');if(!cell)return;focusIdx=Number(cell.dataset.idx);dropColumn(focusIdx%COLS);});
+function onBoardKeydown(ev){const cell=ev.target.closest?ev.target.closest('.cell'):null;
+if(cell){const idx=Number(cell.dataset.idx);const r=Math.floor(idx/COLS),c=idx%COLS;let next=-1;
+if(ev.key==='ArrowLeft')next=r*COLS+Math.max(0,c-1);else if(ev.key==='ArrowRight')next=r*COLS+Math.min(COLS-1,c+1);
+else if(ev.key==='ArrowUp')next=Math.max(0,r-1)*COLS+c;else if(ev.key==='ArrowDown')next=Math.min(ROWS-1,r+1)*COLS+c;
+else if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();focusIdx=idx;dropColumn(c);return;}
+else return;
+ev.preventDefault();focusIdx=next;renderBoard();const el=boardEl.querySelector('[data-idx="'+next+'"]');if(el)el.focus();return;}
+const tag=(ev.target&&ev.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ev.isComposing)return;
+const key=String(ev.key||'').toUpperCase();
+if(key==='U'){ev.preventDefault();undoMove();}
+else if(key==='P'){ev.preventDefault();togglePause();}}
+document.addEventListener('keydown',onBoardKeydown);
+document.getElementById('restart').addEventListener('click',restartGame);
+document.getElementById('undo').addEventListener('click',undoMove);
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
+document.getElementById('next-seed').addEventListener('click',nextSeed);
+pauseBtn.addEventListener('click',function(){togglePause();});
+replayBtn.addEventListener('click',function(){if(state.viewStep>=0)exitReplay();else startReplay();});
+document.getElementById('replay-prev').addEventListener('click',function(){stepReplay(-1);});
+document.getElementById('replay-next').addEventListener('click',function(){stepReplay(1);});
+resetRound();
+setInterval(function(){if(state.status==='playing'&&!state.paused)tickTimer(500);},500);
+renderAll();
+</script>
+</main>
+</body>
+</html>

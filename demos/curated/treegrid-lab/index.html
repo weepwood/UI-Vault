@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线树形网格 · 行列导航、展开折叠与单元格焦点</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 焦点强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 焦点行高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为 div 构成的 treegrid，列模板 名称 minmax(200px,2fr) / 状态 104px / 负责人 104px / 更新时间 128px，层级缩进每级 22px。
+   结构口径：行只存 id / 父 id / 四列文本；可见行由 visibleRows 按展开集合深度优先纯函数派生（父行未展开则整棵子树不出现）；每行的 level / posinset / setsize 由父子关系现算，不存下标。
+   焦点口径：焦点只存单元格（行 id + 列下标），一切焦点移动只经单入口 moveFocus（键盘描述与点选描述汇入），单元格 roving tabindex——同一时刻只有一个单元格 tabindex=0；焦点行被祖先折叠隐藏时落到最近可见祖先行（计 fallbacks）。
+   展开口径：展开/折叠只经 setExpanded，bad-id / not-expandable / same-state 三类拦截分别计数；叶子行不带 aria-expanded（APG：带了会被误读为父行）。
+   键盘口径（按 APG Treegrid）：↑/↓ 在可见行间同列移动、到界不环绕；→ 在首列且行折叠时先展开、已展开时进第一子行、其余情况右移一列；← 非首列先左移一列、首列且行展开时先收起、首列且有父行时回父行；Home/End 到本行首/末列，Ctrl+Home/End 到首/末可见行同列；PageUp/PageDown 跨 PAGE_ROWS 行；Enter/Space 在首列可展开行上切换展开（APG 的 Enter 口径，Space 为通行补充）。
+   无障碍口径：容器 role=treegrid + aria-labelledby；行 role=row 带 aria-level / aria-setsize / aria-posinset，可展开行另带 aria-expanded；首列单元格 role=rowheader、其余 role=gridcell，表头 role=columnheader（无排序功能，按 APG 例外不可聚焦）；aria-live 只播报展开折叠、落点回退与拦截，不逐次播报普通移动。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关行高亮过渡；键盘全流程、拦截计数与读数完整保留。
+   与 permission-matrix-lab 的区别：对方是平面 grid（无层级、单元格编辑权限），本实验行有父子层级、可见行随展开集合派生。与 cascade-tree-lab 的区别：对方是纯树（只有一列层级 + 勾选派生），本实验每行还有状态/负责人/更新时间三列、焦点是二维单元格。与 frozen-panes-lab 的区别：对方是平面表格的粘性冻结，本实验处理的是层级展开与行列复合导航。
+   数据边界：台账均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;overflow-x:auto}
+.tgrid{min-width:620px;font-size:14px}
+.trow{display:grid;grid-template-columns:minmax(200px,2fr) 104px 104px 128px;border-bottom:1px solid var(--line)}
+.trow.head{border-bottom:2px solid var(--line);color:var(--muted);font-size:13px}
+.trow.focusrow{background:var(--hl)}
+.tcell{padding:7px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcell[role="rowheader"]{font-weight:600}
+.tcell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tcell.focused{background:#d3e3fd}
+.chev{display:inline-block;width:18px;text-align:center;color:var(--muted);cursor:pointer;font-weight:400}
+.dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px;background:#9aa0a6}
+.dot.ok{background:#34a853}.dot.warn{background:#f9ab00}.dot.bad{background:#d93025}.dot.info{background:#4285f4}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.trow{transition:background .15s ease}
+</style>
+</head>
+<body>
+<main>
+<h1>在线树形网格 · 行列导航、展开折叠与单元格焦点</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的设备台账树形网格（站点 → 设备组 → 设备三级、四列），按 APG Treegrid 呈现——可见行由展开集合派生，焦点是「行 id + 列下标」的单元格，方向键先处理展开折叠再处理列移动；折叠祖先把焦点行藏起来时，焦点落到最近可见祖先行，落点由读数呈现。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>展开与焦点</h2>
+<div class="row" role="group" aria-label="展开操作">
+<button class="act" type="button" id="toggle-focus">展开/折叠焦点行</button>
+<button class="act" type="button" id="expand-all">全部展开</button>
+<button class="act" type="button" id="collapse-all">全部折叠</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">先点网格里任意单元格取得焦点，再用方向键：→ 在首列折叠行上先展开、已展开行上进第一子行；← 在首列展开行上先收起、有父行时回父行；Home/End 到本行首/末列，Ctrl+Home/End 到首/末可见行。Enter 或 Space 在首列可展开行上切换展开。把焦点放到某个设备行后点「全部折叠」，看焦点回退到它的站点行。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各可见行读数"></table>
+<div class="feedback" id="feedback">正在初始化树形网格…</div>
+</section>
+<section class="card" aria-label="树形网格舞台">
+<h2 id="grid-title">舞台 · 云岭观测站设备台账</h2>
+<div class="stagebox">
+<div class="tgrid" id="tgrid" role="treegrid" aria-labelledby="grid-title"></div>
+</div>
+<p class="muted">试法：在「北岭主站」首列按 → 展开供电组、再按 → 进它的第一子行；把焦点停在某个设备行上，用左侧「全部折叠」把祖先收起，看焦点落点与回退计数；对叶子行（设备）调用折叠会被 not-expandable 拦截，对已展开行重复展开会被 same-state 拦截。</p>
+</section>
+</div>
+<footer>行列导航与层级口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/">W3C APG · Treegrid Pattern</a>（容器 role=treegrid 并以 aria-labelledby 命名；行 role=row、首列 role=rowheader、其余 role=gridcell、表头 role=columnheader；父行带 aria-expanded、叶子行不带；行带 aria-level / aria-setsize / aria-posinset；→ 在折叠行上展开、已展开行上进首子行，← 在展开行上收起，Home/End 与 Ctrl+Home/End 的行列口径按模式页落实），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。台账均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLS=[{key:'name',label:'名称'},{key:'status',label:'状态'},{key:'owner',label:'负责人'},{key:'updated',label:'更新时间'}];
+const PAGE_ROWS=5;
+const ROWS=[
+{id:'site-north',parent:null,name:'北岭主站',status:'正常',owner:'林岚',updated:'12-07 07:40'},
+{id:'north-optics',parent:'site-north',name:'光学组',status:'正常',owner:'顾遥',updated:'12-07 07:12'},
+{id:'dev-n-scope1',parent:'north-optics',name:'一号望远镜',status:'正常',owner:'顾遥',updated:'12-07 06:58'},
+{id:'dev-n-scope2',parent:'north-optics',name:'二号望远镜',status:'待维护',owner:'沈砚',updated:'12-06 22:14'},
+{id:'dev-n-camera',parent:'north-optics',name:'导星相机',status:'正常',owner:'沈砚',updated:'12-07 05:41'},
+{id:'north-power',parent:'site-north',name:'供电组',status:'正常',owner:'周聿',updated:'12-07 07:05'},
+{id:'dev-n-ups',parent:'north-power',name:'主 UPS',status:'正常',owner:'周聿',updated:'12-07 06:30'},
+{id:'dev-n-gen',parent:'north-power',name:'柴油发电机',status:'巡检中',owner:'周聿',updated:'12-06 19:47'},
+{id:'site-lake',parent:null,name:'湖畔分站',status:'正常',owner:'白澍',updated:'12-07 07:22'},
+{id:'lake-optics',parent:'site-lake',name:'光学组',status:'正常',owner:'唐霁',updated:'12-07 06:49'},
+{id:'dev-l-scope',parent:'lake-optics',name:'湖畔望远镜',status:'正常',owner:'唐霁',updated:'12-07 06:20'},
+{id:'dev-l-dome',parent:'lake-optics',name:'圆顶驱动',status:'待维护',owner:'唐霁',updated:'12-05 23:08'},
+{id:'lake-env',parent:'site-lake',name:'环境组',status:'正常',owner:'白澍',updated:'12-07 07:01'},
+{id:'dev-l-wx',parent:'lake-env',name:'自动气象站',status:'正常',owner:'白澍',updated:'12-07 06:57'},
+{id:'dev-l-rain',parent:'lake-env',name:'雨量计',status:'正常',owner:'白澍',updated:'12-07 06:57'},
+{id:'dev-l-wind',parent:'lake-env',name:'风速仪',status:'离线',owner:'白澍',updated:'12-06 23:59'},
+{id:'site-south',parent:null,name:'南坡分站',status:'待维护',owner:'陆衡',updated:'12-07 04:16'},
+{id:'south-power',parent:'site-south',name:'供电组',status:'正常',owner:'陆衡',updated:'12-07 03:52'},
+{id:'dev-s-solar',parent:'south-power',name:'光伏阵列',status:'正常',owner:'陆衡',updated:'12-07 03:30'},
+{id:'dev-s-batt',parent:'south-power',name:'蓄电池组',status:'待维护',owner:'陆衡',updated:'12-06 21:19'},
+{id:'south-net',parent:'site-south',name:'网络组',status:'正常',owner:'程默',updated:'12-07 04:02'},
+{id:'dev-s-link',parent:'south-net',name:'微波链路',status:'正常',owner:'程默',updated:'12-07 03:47'},
+{id:'dev-s-router',parent:'south-net',name:'核心路由器',status:'正常',owner:'程默',updated:'12-07 03:47'}];
+const INITIAL_EXPANDED=['site-north','north-optics','site-lake'];
+const hooks={render:function(){},announce:function(){}};
+function rowById(id){for(let i=0;i<ROWS.length;i+=1){if(ROWS[i].id===id)return ROWS[i];}return null;}
+function childrenOf(id){return ROWS.filter(function(r){return r.parent===id;});}
+function isExpandable(id){return childrenOf(id).length>0;}
+function levelOf(id){let lv=0;let cur=rowById(id);while(cur){lv+=1;cur=cur.parent?rowById(cur.parent):null;}return lv;}
+function siblingsOf(id){const row=rowById(id);if(!row)return[];return ROWS.filter(function(r){return r.parent===row.parent;});}
+const state={expanded:{},focusRow:'site-north',focusCol:0,moves:0,expands:0,collapses:0,fallbacks:0,
+rejects:{badId:0,notExpandable:0,sameState:0,atTop:0,atBottom:0,atLeft:0,atRight:0,hiddenRow:0,badCol:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function visibleRows(){const out=[];(function walk(parentId){ROWS.forEach(function(r){if(r.parent!==parentId)return;out.push(r.id);if(state.expanded[r.id])walk(r.id);});})(null);return out;}
+function isVisible(id){return visibleRows().indexOf(id)>=0;}
+function nearestVisibleAncestor(id){let cur=rowById(id);const vis=visibleRows();while(cur&&vis.indexOf(cur.id)<0){cur=cur.parent?rowById(cur.parent):null;}return cur?cur.id:null;}
+function fixFocusVisibility(){if(isVisible(state.focusRow))return false;const fb=nearestVisibleAncestor(state.focusRow);if(!fb)return false;state.focusRow=fb;state.fallbacks+=1;return true;}
+function setExpanded(id,want,silent){const row=rowById(id);
+if(!row){state.rejects.badId+=1;if(!silent){setFeedback('展开操作被拦截：行不存在（bad-id）。','warn',true);hooks.render();}return false;}
+if(!isExpandable(id)){state.rejects.notExpandable+=1;if(!silent){setFeedback('展开操作被拦截：「'+row.name+'」没有子行（not-expandable）。','warn',true);hooks.render();}return false;}
+const cur=!!state.expanded[id];
+if(cur===!!want){state.rejects.sameState+=1;if(!silent){setFeedback('展开操作被拦截：「'+row.name+'」已是'+(want?'展开':'折叠')+'状态（same-state）。','warn',true);hooks.render();}return false;}
+state.expanded[id]=!!want;
+if(want)state.expands+=1;else state.collapses+=1;
+if(!silent){const fell=fixFocusVisibility();
+setFeedback((want?'已展开':'已折叠')+'「'+row.name+'」：可见行 '+visibleRows().length+' / '+ROWS.length+' 行。'+(fell?'焦点行被折叠隐藏，已落到最近可见祖先行「'+rowById(state.focusRow).name+'」。':''),'ok',true);
+hooks.render();}
+return true;}
+function toggleExpanded(id){const row=rowById(id);if(!row||!isExpandable(id))return setExpanded(id,true);return setExpanded(id,!state.expanded[id]);}
+function expandAll(){let changed=0;ROWS.forEach(function(r){if(isExpandable(r.id)&&!state.expanded[r.id]){if(setExpanded(r.id,true,true))changed+=1;}});
+setFeedback('已全部展开（本次新展开 '+changed+' 行）：可见行 '+visibleRows().length+' / '+ROWS.length+' 行。','ok',true);hooks.render();return changed>0;}
+function collapseAll(){let changed=0;ROWS.forEach(function(r){if(isExpandable(r.id)&&state.expanded[r.id]){if(setExpanded(r.id,false,true))changed+=1;}});
+const fell=fixFocusVisibility();
+setFeedback('已全部折叠（本次新折叠 '+changed+' 行）：只剩 '+visibleRows().length+' 个站点行。'+(fell?'焦点行被折叠隐藏，已落到最近可见祖先行「'+rowById(state.focusRow).name+'」。':''),'ok',true);hooks.render();return changed>0;}
+function rejectMove(kind,msg){state.rejects[kind]+=1;setFeedback(msg,'warn',true);hooks.render();return false;}
+function landOn(rowId,col,countMove){state.focusRow=rowId;state.focusCol=col;if(countMove)state.moves+=1;hooks.render();return true;}
+function moveFocus(desc){if(!desc||typeof desc!=='object')return false;
+if(desc.kind==='cell'){const row=rowById(desc.id);
+if(!row){state.rejects.badId+=1;setFeedback('焦点移动被拦截：行不存在（bad-id）。','warn',true);hooks.render();return false;}
+const col=Math.round(Number(desc.col));
+if(!(col>=0&&col<COLS.length)){state.rejects.badCol+=1;setFeedback('焦点移动被拦截：列下标超出范围（bad-col）。','warn',true);hooks.render();return false;}
+if(!isVisible(desc.id)){state.rejects.hiddenRow+=1;setFeedback('焦点移动被拦截：「'+row.name+'」被祖先折叠隐藏（hidden-row）。','warn',true);hooks.render();return false;}
+const changed=desc.id!==state.focusRow||col!==state.focusCol;
+return landOn(desc.id,col,changed);}
+if(desc.kind!=='key')return false;
+const vis=visibleRows();const idx=vis.indexOf(state.focusRow);const row=rowById(state.focusRow);const col=state.focusCol;
+switch(desc.key){
+case 'ArrowDown':if(idx>=vis.length-1)return rejectMove('atBottom','焦点移动被拦截：已在最后一个可见行（at-bottom）。');return landOn(vis[idx+1],col,true);
+case 'ArrowUp':if(idx<=0)return rejectMove('atTop','焦点移动被拦截：已在第一个可见行（at-top）。');return landOn(vis[idx-1],col,true);
+case 'PageDown':{const t=Math.min(idx+PAGE_ROWS,vis.length-1);if(t===idx)return rejectMove('atBottom','焦点移动被拦截：已在最后一个可见行（at-bottom）。');return landOn(vis[t],col,true);}
+case 'PageUp':{const t=Math.max(idx-PAGE_ROWS,0);if(t===idx)return rejectMove('atTop','焦点移动被拦截：已在第一个可见行（at-top）。');return landOn(vis[t],col,true);}
+case 'ArrowRight':
+if(col===0&&isExpandable(state.focusRow)&&!state.expanded[state.focusRow])return setExpanded(state.focusRow,true);
+if(col===0&&isExpandable(state.focusRow)&&state.expanded[state.focusRow]){const kids=childrenOf(state.focusRow);return landOn(kids[0].id,0,true);}
+if(col<COLS.length-1)return landOn(state.focusRow,col+1,true);
+return rejectMove('atRight','焦点移动被拦截：已在本行最后一列（at-right）。');
+case 'ArrowLeft':
+if(col>0)return landOn(state.focusRow,col-1,true);
+if(isExpandable(state.focusRow)&&state.expanded[state.focusRow])return setExpanded(state.focusRow,false);
+if(row&&row.parent)return landOn(row.parent,0,true);
+return rejectMove('atLeft','焦点移动被拦截：已在本行首列且无可回退的父行（at-left）。');
+case 'Home':if(desc.ctrl){if(idx<=0)return rejectMove('atTop','焦点移动被拦截：已在第一个可见行（at-top）。');return landOn(vis[0],col,true);}
+if(col===0)return rejectMove('atLeft','焦点移动被拦截：已在本行首列（at-left）。');return landOn(state.focusRow,0,true);
+case 'End':if(desc.ctrl){if(idx>=vis.length-1)return rejectMove('atBottom','焦点移动被拦截：已在最后一个可见行（at-bottom）。');return landOn(vis[vis.length-1],col,true);}
+if(col===COLS.length-1)return rejectMove('atRight','焦点移动被拦截：已在本行最后一列（at-right）。');return landOn(state.focusRow,COLS.length-1,true);
+default:return false;}}
+function rowReadout(id){const row=rowById(id);if(!row)return null;const sibs=siblingsOf(id);const vis=visibleRows();
+return{id:id,name:row.name,level:levelOf(id),posinset:sibs.indexOf(row)+1,setsize:sibs.length,
+expandable:isExpandable(id),expanded:isExpandable(id)?!!state.expanded[id]:null,
+visibleIndex:vis.indexOf(id)+1,isFocus:id===state.focusRow};}
+function summary(){const r=state.rejects;let expandedCount=0;ROWS.forEach(function(row){if(state.expanded[row.id])expandedCount+=1;});
+return{total:ROWS.length,visibleCount:visibleRows().length,expandedCount:expandedCount,
+focusRow:state.focusRow,focusCol:state.focusCol,focusName:rowById(state.focusRow)?rowById(state.focusRow).name:'',
+focusColLabel:COLS[state.focusCol].label,moves:state.moves,expands:state.expands,collapses:state.collapses,fallbacks:state.fallbacks,
+rejects:r.badId+r.notExpandable+r.sameState+r.atTop+r.atBottom+r.atLeft+r.atRight+r.hiddenRow+r.badCol,
+badId:r.badId,notExpandable:r.notExpandable,sameState:r.sameState,atTop:r.atTop,atBottom:r.atBottom,atLeft:r.atLeft,atRight:r.atRight,hiddenRow:r.hiddenRow,badCol:r.badCol};}
+function resetAll(){state.expanded={};INITIAL_EXPANDED.forEach(function(id){state.expanded[id]=true;});
+state.focusRow='site-north';state.focusCol=0;state.moves=0;state.expands=0;state.collapses=0;state.fallbacks=0;
+state.rejects={badId:0,notExpandable:0,sameState:0,atTop:0,atBottom:0,atLeft:0,atRight:0,hiddenRow:0,badCol:0};
+setFeedback('已全部复位：恢复初始展开集合（北岭主站、北岭光学组、湖畔分站），焦点回到首行首列，统计清零。','ok',true);hooks.render();}
+INITIAL_EXPANDED.forEach(function(id){state.expanded[id]=true;});
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const gridEl=document.getElementById('tgrid');
+const cellEls={};
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+const STATUS_DOT={'正常':'ok','待维护':'warn','离线':'bad','巡检中':'info'};
+function focusDomCell(){const el=cellEls[state.focusRow+':'+state.focusCol];if(el)el.focus();}
+function buildGrid(){gridEl.innerHTML='';Object.keys(cellEls).forEach(function(k){delete cellEls[k];});
+const headTpl=document.createElement('template');
+headTpl.innerHTML='<div class="trow head" role="row">'+COLS.map(function(c){return '<span class="tcell" role="columnheader">'+escapeHtml(c.label)+'</span>';}).join('')+'</div>';
+gridEl.appendChild(headTpl.content.firstElementChild);
+visibleRows().forEach(function(id){const row=rowById(id);const rd=rowReadout(id);
+const rowTpl=document.createElement('template');
+rowTpl.innerHTML='<div class="trow" role="row"></div>';
+const tr=rowTpl.content.firstElementChild;
+if(id===state.focusRow)tr.classList.add('focusrow');
+tr.setAttribute('aria-level',String(rd.level));tr.setAttribute('aria-setsize',String(rd.setsize));tr.setAttribute('aria-posinset',String(rd.posinset));
+if(rd.expandable)tr.setAttribute('aria-expanded',rd.expanded?'true':'false');
+COLS.forEach(function(c,ci){const cellTpl=document.createElement('template');
+cellTpl.innerHTML=ci===0?'<div class="tcell" role="rowheader"></div>':'<div class="tcell" role="gridcell"></div>';
+const cell=cellTpl.content.firstElementChild;
+cell.tabIndex=(id===state.focusRow&&ci===state.focusCol)?0:-1;
+cell.dataset.row=id;cell.dataset.col=String(ci);
+if(ci===0){cell.style.paddingLeft=(8+(rd.level-1)*22)+'px';
+const chev=rd.expandable?(rd.expanded?'▾':'▸'):'·';
+cell.innerHTML='<span class="chev" data-toggle="'+id+'" aria-hidden="true">'+chev+'</span>'+escapeHtml(row.name);}
+else if(c.key==='status'){cell.innerHTML='<span class="dot '+(STATUS_DOT[row.status]||'')+'" aria-hidden="true"></span>'+escapeHtml(row.status);}
+else{cell.textContent=row[c.key];}
+if(id===state.focusRow&&ci===state.focusCol)cell.classList.add('focused');
+cell.addEventListener('click',function(ev){
+if(ev.target&&ev.target.dataset&&ev.target.dataset.toggle){toggleExpanded(id);focusDomCell();return;}
+if(moveFocus({kind:'cell',id:id,col:ci}))focusDomCell();});
+tr.appendChild(cell);cellEls[id+':'+ci]=cell;});
+gridEl.appendChild(tr);});}
+let builtSig='';
+function renderAll(){const s=summary();
+const sig=visibleRows().join(',')+'|'+Object.keys(state.expanded).filter(function(k){return state.expanded[k];}).sort().join(',');
+if(sig!==builtSig){builtSig=sig;buildGrid();}
+visibleRows().forEach(function(id){for(let ci=0;ci<COLS.length;ci+=1){const el=cellEls[id+':'+ci];if(!el)continue;
+el.tabIndex=(id===state.focusRow&&ci===state.focusCol)?0:-1;
+el.classList.toggle('focused',id===state.focusRow&&ci===state.focusCol);
+el.parentElement.classList.toggle('focusrow',id===state.focusRow);}});
+document.getElementById('stats').innerHTML='<div><b>'+s.visibleCount+' / '+s.total+' 行</b><span>可见行（展开 '+s.expandedCount+' 行）</span></div><div><b>'+escapeHtml(s.focusName)+'</b><span>焦点行 · '+escapeHtml(s.focusColLabel)+'列（第 '+(rowReadout(s.focusRow).visibleIndex)+' 个可见行）</span></div><div><b>'+s.moves+' 次</b><span>焦点移动（展开 '+s.expands+' · 折叠 '+s.collapses+' · 回退 '+s.fallbacks+'）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（未知/叶子/同态/上下左右界/隐藏/坏列）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>可见序</th><th>行</th><th>层级 / 同级位</th><th style="text-align:right">展开</th></tr>'+visibleRows().map(function(id){const r=rowReadout(id);
+return '<tr><td>'+r.visibleIndex+'</td><td>'+escapeHtml(r.name)+(r.isFocus?' <span class="tag live">焦点行</span>':'')+'</td><td>L'+r.level+' · 第 '+r.posinset+' / '+r.setsize+' 个同级</td><td class="num">'+(r.expandable?(r.expanded?'已展开':'已折叠'):'叶子行')+'</td></tr>';}).join('')
++'<tr><td colspan="4" class="muted">拦截明细：bad-id '+s.badId+' · not-expandable '+s.notExpandable+' · same-state '+s.sameState+' · at-top '+s.atTop+' · at-bottom '+s.atBottom+' · at-left '+s.atLeft+' · at-right '+s.atRight+' · hidden-row '+s.hiddenRow+' · bad-col '+s.badCol+'。</td></tr>';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+gridEl.addEventListener('keydown',function(ev){
+const cell=ev.target&&ev.target.dataset&&ev.target.dataset.row?ev.target:null;if(!cell)return;
+const key=ev.key;
+if(key==='Enter'||key===' '){const id=cell.dataset.row;const ci=Number(cell.dataset.col);
+if(ci===0&&isExpandable(id)){ev.preventDefault();toggleExpanded(id);focusDomCell();}return;}
+if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End','PageDown','PageUp'].indexOf(key)>=0){
+ev.preventDefault();if(moveFocus({kind:'key',key:key,ctrl:!!ev.ctrlKey}))focusDomCell();}});
+document.getElementById('toggle-focus').addEventListener('click',function(){toggleExpanded(state.focusRow);focusDomCell();});
+document.getElementById('expand-all').addEventListener('click',function(){expandAll();focusDomCell();});
+document.getElementById('collapse-all').addEventListener('click',function(){collapseAll();focusDomCell();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('树形网格就绪：共 '+ROWS.length+' 行、初始可见 '+visibleRows().length+' 行，焦点在「北岭主站」首列。点任意单元格后用方向键导航。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线配镜 · 验光预约、镜框试戴与度数试算</title>
+<style>
+/* TUNING
+主题：雾蓝灰底 + 深靛蓝点缀；镜框适配、度数校验、时段占用与加工阶段均用文字
+加边框/纹理双表达，不只靠颜色区分。
+布局阈值：>1040px 左侧镜框/度数/镜片/验光时段 + 右侧试算/订单栏；<1040px 单列。
+可调交互：镜框在 FRAMES，度数范围在 PARAMS.rxRanges，镜片档位在 LENSES，
+附加膜层在 COATINGS，门店在 STORES，时段与取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#eef1f6;--panel:#fbfcff;--ink:#232a3d;--muted:#667085;--line:#d8deea;--accent:#4056a8;--accent-dark:#30437f;--accent-soft:#e4e9f8;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.tryon{display:grid;grid-template-columns:minmax(260px,1fr) 230px;gap:16px;align-items:center;margin-top:14px}
+.stage{border:1px solid var(--line);border-radius:14px;background:#fff;padding:8px}
+.stage svg{display:block;width:100%;height:auto}
+.fit{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;font-size:13px}
+.fit b{display:block;font-size:15px;margin-bottom:4px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+label.field{display:block;font-size:13px;color:var(--muted)}
+input[type="range"]{width:100%}
+.rx-grid{display:grid;grid-template-columns:86px repeat(3,1fr);gap:10px;align-items:end}
+.rx-head{font-size:12px;color:var(--muted);font-weight:700}
+.eye-label{font-weight:700;padding-bottom:9px}
+.stepper{display:grid;grid-template-columns:34px 1fr 34px;gap:5px}
+.stepper button,.stepper input{height:38px;border:1px solid var(--line);background:#fff;border-radius:9px;font:inherit}
+.stepper button{cursor:pointer;font-size:17px}
+.stepper input{min-width:0;text-align:center;padding:0 4px}
+.stepper input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
+.pd-row{display:grid;grid-template-columns:86px minmax(180px,300px) 1fr;gap:10px;align-items:end;margin-top:12px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#eef1f6 0 6px,#dde3ef 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--amber-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--ok-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.card{border:2px dashed var(--accent);border-radius:14px;padding:14px;background:var(--accent-soft);font-size:13px;margin-top:12px;white-space:pre-wrap;word-break:break-word}
+.card b{display:block;font-size:15px;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}.tryon{grid-template-columns:1fr}}
+@media (max-width:640px){.rx-grid{grid-template-columns:58px repeat(3,minmax(74px,1fr));gap:6px}.pd-row{grid-template-columns:58px 1fr}.pd-row .hint{grid-column:2}.stepper{grid-template-columns:28px 1fr 28px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线配镜 · 验光预约、镜框试戴与度数试算</h1>
+<p class="lede">虚构演示：按框型、材质与价格筛选镜框，在抽象轮廓上预览试戴与宽度适配，录入左右眼球镜、柱镜、轴位与瞳距并校验范围，按镜片折射率粗估厚度并试算费用，预约验光时段后模拟镜片加工、装配、质检与交付。镜框、门店、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；本页不替代专业验光，不采集面部数据，不真下单、不联网、不保存。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-frame">
+<h2 id="h-frame">1 · 镜框筛选与试戴预览</h2>
+<h3>框型</h3>
+<div class="chips" id="shapeChips" role="group" aria-label="框型筛选"></div>
+<h3>材质</h3>
+<div class="chips" id="materialChips" role="group" aria-label="材质筛选"></div>
+<h3>价格上限</h3>
+<div class="chips" id="priceChips" role="group" aria-label="价格上限"></div>
+<h3>排序</h3>
+<div class="chips" id="sortChips" role="group" aria-label="排序方式"></div>
+<div class="options" id="frameOptions" style="margin-top:12px"></div>
+<p class="hint" id="frameHint"></p>
+<div class="tryon">
+<div class="stage" id="tryOnStage" role="img" aria-label="所选镜框在抽象面部轮廓上的试戴预览"></div>
+<div class="fit">
+<b id="fitTitle"></b>
+<span id="fitText"></span>
+<div class="meter" role="progressbar" aria-label="镜框总宽与演示脸宽比例" aria-valuemin="0" aria-valuemax="120" id="fitMeter"><i id="fitFill"></i></div>
+<label class="field" for="faceWidth">演示脸宽 <span id="faceWidthValue"></span> mm
+<input id="faceWidth" type="range" min="128" max="154" step="1" value="140">
+</label>
+<h3>镜框颜色</h3>
+<div class="chips" id="colorChips" role="group" aria-label="镜框颜色"></div>
+<p class="hint">仅为几何轮廓预览，不使用摄像头，也不采集面部数据；实际贴合度以线下试戴为准。</p>
+</div>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-rx">
+<h2 id="h-rx">2 · 度数录入与校验</h2>
+<div class="rx-grid" aria-label="左右眼度数">
+<span></span><span class="rx-head">球镜 SPH（D）</span><span class="rx-head">柱镜 CYL（D）</span><span class="rx-head">轴位 AXIS（°）</span>
+<span class="eye-label">右眼 OD</span>
+<span class="stepper"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="-0.25" aria-label="右眼球镜减少 0.25">−</button><input id="rx-right-sphere" inputmode="decimal" aria-label="右眼球镜"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="0.25" aria-label="右眼球镜增加 0.25">+</button></span>
+<span class="stepper"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="-0.25" aria-label="右眼柱镜减少 0.25">−</button><input id="rx-right-cyl" inputmode="decimal" aria-label="右眼柱镜"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="0.25" aria-label="右眼柱镜增加 0.25">+</button></span>
+<span class="stepper"><button type="button" data-step-eye="right" data-step-field="axis" data-step="-5" aria-label="右眼轴位减少 5 度">−</button><input id="rx-right-axis" inputmode="numeric" aria-label="右眼轴位"><button type="button" data-step-eye="right" data-step-field="axis" data-step="5" aria-label="右眼轴位增加 5 度">+</button></span>
+<span class="eye-label">左眼 OS</span>
+<span class="stepper"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="-0.25" aria-label="左眼球镜减少 0.25">−</button><input id="rx-left-sphere" inputmode="decimal" aria-label="左眼球镜"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="0.25" aria-label="左眼球镜增加 0.25">+</button></span>
+<span class="stepper"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="-0.25" aria-label="左眼柱镜减少 0.25">−</button><input id="rx-left-cyl" inputmode="decimal" aria-label="左眼柱镜"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="0.25" aria-label="左眼柱镜增加 0.25">+</button></span>
+<span class="stepper"><button type="button" data-step-eye="left" data-step-field="axis" data-step="-5" aria-label="左眼轴位减少 5 度">−</button><input id="rx-left-axis" inputmode="numeric" aria-label="左眼轴位"><button type="button" data-step-eye="left" data-step-field="axis" data-step="5" aria-label="左眼轴位增加 5 度">+</button></span>
+</div>
+<div class="pd-row">
+<span class="eye-label">瞳距 PD</span>
+<span class="stepper"><button type="button" data-step-pd="-0.5" aria-label="瞳距减少 0.5 毫米">−</button><input id="rx-pd" inputmode="decimal" aria-label="瞳距，毫米"><button type="button" data-step-pd="0.5" aria-label="瞳距增加 0.5 毫米">+</button></span>
+<span class="hint">单位 mm；球镜 −12.00～+6.00、柱镜 −4.00～0.00，均按 0.25D 步进；轴位 0～180°。</span>
+</div>
+<div id="rxBanner" style="margin-top:12px"></div>
+<p class="hint" id="rxSummary"></p>
+</section>
+<section class="panel" aria-labelledby="h-lens">
+<h2 id="h-lens">3 · 镜片折射率与膜层</h2>
+<div class="options" id="lensOptions"></div>
+<h3>附加膜层（可选）</h3>
+<div class="chips" id="coatingChips" role="group" aria-label="附加膜层"></div>
+<p class="hint" id="lensHint"></p>
+</section>
+<section class="panel" aria-labelledby="h-slots">
+<h2 id="h-slots">4 · 验光门店与时段</h2>
+<div class="options" id="storeOptions"></div>
+<h3>日期</h3>
+<div class="chips" id="dateChips" role="group" aria-label="验光日期"></div>
+<div class="slots" id="slotGrid" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
+<button class="act" id="clock6Btn" type="button">模拟时钟 +6 小时</button>
+<button class="act" id="clockDayBtn" type="button">模拟时钟 +1 天</button>
+<span class="hint" id="clockHint"></span>
+</div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">试算</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="bookBtn" type="button">确认配镜并预约验光（演示）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">订单与加工进度</h2>
+<div id="orderBox"></div>
+</section>
+<section class="panel" aria-labelledby="h-log">
+<h2 id="h-log">动态</h2>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈方向（Apache-2.0，IBM）。本页为独立重实现，未复制 Carbon 源码或图标；镜框、门店与费用均为虚构演示数据，厚度仅为粗估，不替代专业验光与加工参数。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const PARAMS={days:5,slotHours:[10,11,14,15,16],cancelFreeHours:12,cancelRate:0.1,processingCancelRate:0.5,
+ rxRanges:{sphere:{min:-12,max:6,step:0.25,label:'球镜'},cyl:{min:-4,max:0,step:0.25,label:'柱镜'},axis:{min:0,max:180,step:1,label:'轴位'},pd:{min:54,max:74,step:0.5,label:'瞳距'}}};
+const SHAPES=[{id:'all',label:'全部框型'},{id:'round',label:'圆框'},{id:'square',label:'方框'},{id:'browline',label:'眉线框'},{id:'rimless',label:'无框'}];
+const MATERIALS=['全部材质','钛','板材','合金','TR90'];
+const PRICE_CAPS=[{id:0,label:'不限价格'},{id:50000,label:'¥500 内'},{id:70000,label:'¥700 内'},{id:90000,label:'¥900 内'}];
+const SORTS=[{id:'rating',label:'评分优先'},{id:'price',label:'价格优先'},{id:'weight',label:'轻量优先'}];
+const FRAMES=[
+ {id:'f1',name:'云杉圆框',shape:'round',material:'钛',priceCents:69900,lensWidth:49,bridge:21,temple:145,weightG:16,rating:4.8},
+ {id:'f2',name:'雾蓝方框',shape:'square',material:'板材',priceCents:49900,lensWidth:52,bridge:18,temple:145,weightG:24,rating:4.7},
+ {id:'f3',name:'轻羽眉线',shape:'browline',material:'合金',priceCents:59900,lensWidth:51,bridge:19,temple:142,weightG:19,rating:4.8},
+ {id:'f4',name:'极简无框',shape:'rimless',material:'钛',priceCents:89900,lensWidth:53,bridge:17,temple:140,weightG:13,rating:4.9},
+ {id:'f5',name:'琥珀圆框',shape:'round',material:'板材',priceCents:54900,lensWidth:50,bridge:20,temple:145,weightG:25,rating:4.6},
+ {id:'f6',name:'星野方框',shape:'square',material:'TR90',priceCents:39900,lensWidth:54,bridge:17,temple:148,weightG:18,rating:4.5},
+ {id:'f7',name:'远山眉线',shape:'browline',material:'钛',priceCents:79900,lensWidth:52,bridge:18,temple:145,weightG:17,rating:4.9},
+ {id:'f8',name:'晴空无框',shape:'rimless',material:'合金',priceCents:64900,lensWidth:52,bridge:18,temple:142,weightG:15,rating:4.7},
+ {id:'f9',name:'墨竹方框',shape:'square',material:'钛',priceCents:74900,lensWidth:50,bridge:19,temple:143,weightG:16,rating:4.8},
+ {id:'f10',name:'奶油圆框',shape:'round',material:'TR90',priceCents:45900,lensWidth:48,bridge:21,temple:140,weightG:17,rating:4.6}
+];
+const COLORS=[{id:'ink',label:'墨黑',hex:'#2b3245'},{id:'tortoise',label:'玳瑁',hex:'#8a5426'},{id:'silver',label:'银灰',hex:'#8b95a7'},{id:'navy',label:'深蓝',hex:'#304a7a'}];
+const LENSES=[
+ {id:'n156',label:'1.56 基础',index:1.56,priceCents:29900,desc:'低度数日常选择（演示）'},
+ {id:'n160',label:'1.60 轻薄',index:1.60,priceCents:39900,desc:'中低度数更轻薄（演示）'},
+ {id:'n167',label:'1.67 超薄',index:1.67,priceCents:59900,desc:'中高度数边缘更薄（演示）'},
+ {id:'n174',label:'1.74 极薄',index:1.74,priceCents:89900,desc:'高度数优先考虑（演示）'}
+];
+const COATINGS=[
+ {id:'blue',name:'防蓝光膜',cents:9900},
+ {id:'photo',name:'变色膜',cents:19900},
+ {id:'scratch',name:'加硬耐磨',cents:5900}
+];
+const STORES=[
+ {id:'s1',name:'中央门店（虚构）',distanceKm:1.4,rating:4.9},
+ {id:'s2',name:'湖畔门店（虚构）',distanceKm:2.8,rating:4.8},
+ {id:'s3',name:'城西门店（虚构）',distanceKm:5.2,rating:4.7}
+];
+const STAGES=[
+ {id:'exam',name:'验光确认',desc:'到店复核度数与瞳距（演示）'},
+ {id:'grinding',name:'镜片加工',desc:'按确认参数加工镜片（演示）'},
+ {id:'assembly',name:'装配',desc:'镜片装入镜框并初调（演示）'},
+ {id:'quality',name:'质检',desc:'核对度数、轴位与外观（演示）'},
+ {id:'done',name:'已交付',desc:'可到店取镜并调整（演示）'}
+];
+let state;
+function freshState(){
+ return {shape:'all',material:'全部材质',priceCap:0,sort:'rating',frameId:'f1',colorId:'ink',faceWidth:140,
+  rx:{right:{sphere:-3.5,cyl:-0.75,axis:180},left:{sphere:-3.25,cyl:-0.5,axis:175},pd:64},
+  lensId:'n160',coatings:{},storeId:'s1',day:1,slotHour:14,othersTaken:{},clockHours:0,order:null,
+  log:['演示开始：镜框、门店与预约均为虚构，他人预约由本地脚本模拟。']};
+}
+state=freshState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function frameOf(id){return FRAMES.find(f=>f.id===(id||state.frameId));}
+function lensOf(id){return LENSES.find(l=>l.id===(id||state.lensId));}
+function storeOf(id){return STORES.find(s=>s.id===(id||state.storeId));}
+function shapeLabel(id){return SHAPES.find(s=>s.id===id).label;}
+function filterFrames(){
+ return FRAMES.filter(f=>(state.shape==='all'||f.shape===state.shape)
+  &&(state.material==='全部材质'||f.material===state.material)
+  &&(!state.priceCap||f.priceCents<=state.priceCap));
+}
+function sortFrames(list){
+ const arr=list.slice();
+ if(state.sort==='price')arr.sort((a,b)=>a.priceCents-b.priceCents||b.rating-a.rating);
+ else if(state.sort==='weight')arr.sort((a,b)=>a.weightG-b.weightG||b.rating-a.rating);
+ else arr.sort((a,b)=>b.rating-a.rating||a.priceCents-b.priceCents);
+ return arr;
+}
+function frameTotalWidth(frame){return frame.lensWidth*2+frame.bridge+12;}
+function fitAssessment(frame,faceWidth){
+ const total=frameTotalWidth(frame||frameOf());
+ const ratio=total/(faceWidth||state.faceWidth);
+ const code=ratio<0.92?'narrow':ratio>1.02?'wide':'fit';
+ const label=code==='narrow'?'偏窄':code==='wide'?'偏宽':'宽度适配';
+ return {total,ratio,code,label};
+}
+function equivalentPower(eye){return eye.sphere+eye.cyl/2;}
+function maxAbsEquivalent(rx){
+ const value=rx||state.rx;
+ return Math.max(Math.abs(equivalentPower(value.right)),Math.abs(equivalentPower(value.left)));
+}
+function isStepValue(value,step){return Math.abs(value/step-Math.round(value/step))<1e-8;}
+function validatePrescription(rx){
+ const value=rx||state.rx;const errors=[];const warnings=[];
+ for(const side of ['right','left']){
+  const eye=value[side];const sideLabel=side==='right'?'右眼':'左眼';
+  for(const field of ['sphere','cyl']){
+   const range=PARAMS.rxRanges[field];const v=eye[field];
+   if(!Number.isFinite(v))errors.push(sideLabel+range.label+'不是有效数字');
+   else if(v<range.min||v>range.max)errors.push(sideLabel+range.label+'须在 '+range.min.toFixed(2)+'～'+range.max.toFixed(2)+'D 之间');
+   else if(!isStepValue(v,range.step))errors.push(sideLabel+range.label+'须按 0.25D 步进');
+  }
+  if(Number.isFinite(eye.cyl)&&eye.cyl!==0){
+   const range=PARAMS.rxRanges.axis;const v=eye.axis;
+   if(!Number.isFinite(v)||!Number.isInteger(v)||v<range.min||v>range.max)errors.push(sideLabel+'轴位须为 0～180 的整数');
+  }
+ }
+ const pdRange=PARAMS.rxRanges.pd;
+ if(!Number.isFinite(value.pd))errors.push('瞳距不是有效数字');
+ else if(value.pd<pdRange.min||value.pd>pdRange.max)errors.push('瞳距须在 54～74mm 之间');
+ else if(!isStepValue(value.pd,pdRange.step))errors.push('瞳距须按 0.5mm 步进');
+ if(!errors.length){
+  if(maxAbsEquivalent(value)>=6)warnings.push('等效度数较高，建议线下复核并优先比较高折射率镜片（演示提示）');
+  if(Math.abs(value.right.sphere-value.left.sphere)>=2)warnings.push('双眼球镜差达到 2.00D，建议线下评估适应情况（演示提示）');
+  if(frameOf().shape==='rimless'&&maxAbsEquivalent(value)>=5)warnings.push('无框镜框搭配较高度数时边缘更显眼，建议线下确认加工可行性（演示提示）');
+ }
+ return {errors,warnings,valid:errors.length===0};
+}
+function recommendedLens(rx){
+ const power=maxAbsEquivalent(rx);
+ if(power<=3)return LENSES[0];
+ if(power<=5)return LENSES[1];
+ if(power<=7)return LENSES[2];
+ return LENSES[3];
+}
+function edgeThicknessMm(eye,lens,frame){
+ const power=Math.abs(equivalentPower(eye));
+ const radius=(frame||frameOf()).lensWidth/2;
+ const sag=(radius*radius*power)/(2000*((lens||lensOf()).index-1));
+ return Math.round((1.2+sag)*100)/100;
+}
+function thicknessSummary(lens,frame){
+ const right=edgeThicknessMm(state.rx.right,lens,frame);
+ const left=edgeThicknessMm(state.rx.left,lens,frame);
+ return {right,left,max:Math.max(right,left)};
+}
+function powerSurchargeCents(rx){
+ const power=maxAbsEquivalent(rx);
+ if(power>8)return 20000;
+ if(power>6)return 12000;
+ if(power>4)return 6000;
+ return 0;
+}
+function astigmatismSurchargeCents(rx){
+ const value=rx||state.rx;
+ const strongest=Math.min(value.right.cyl,value.left.cyl);
+ if(strongest<=-3)return 15000;
+ if(strongest<=-2)return 8000;
+ return 0;
+}
+function computeQuote(){
+ const frame=frameOf();const lens=lensOf();
+ const lines=[
+  {label:'镜框 · '+frame.name,sub:shapeLabel(frame.shape)+' / '+frame.material,cents:frame.priceCents},
+  {label:'镜片 · '+lens.label+'（一副）',sub:'含基础减反射膜（演示）',cents:lens.priceCents}
+ ];
+ const powerFee=powerSurchargeCents();
+ if(powerFee)lines.push({label:'高度数加工费',sub:'按较高眼等效度数分档',cents:powerFee});
+ const astigFee=astigmatismSurchargeCents();
+ if(astigFee)lines.push({label:'散光加工费',sub:'按较强柱镜分档',cents:astigFee});
+ let coatingsCents=0;
+ for(const c of COATINGS)if(state.coatings[c.id]){lines.push({label:'附加膜层 · '+c.name,cents:c.cents});coatingsCents+=c.cents;}
+ const fittingCents=3000;
+ lines.push({label:'验光与装配服务',cents:fittingCents});
+ const subtotal=frame.priceCents+lens.priceCents+powerFee+astigFee+coatingsCents+fittingCents;
+ const deliveryCents=subtotal>=80000?0:1200;
+ lines.push({label:'配送费',sub:deliveryCents?'满 ¥800 免配送':'已免配送（演示）',cents:deliveryCents});
+ return {lines,frameCents:frame.priceCents,lensCents:lens.priceCents,powerFee,astigFee,coatingsCents,fittingCents,deliveryCents,totalCents:subtotal+deliveryCents};
+}
+function slotKey(storeId,day,hour){return storeId+'|'+day+'|'+hour;}
+function seedTaken(storeId,day,hour){
+ const idx=STORES.findIndex(s=>s.id===storeId);
+ return ((idx*11+day*7+hour*3)%9)<3;
+}
+function slotStartHours(day,hour){return day*24+(hour-8);}
+function slotState(storeId,day,hour){
+ if(slotStartHours(day,hour)<=state.clockHours)return 'past';
+ const key=slotKey(storeId,day,hour);
+ if(state.order&&state.order.stage<4&&slotKey(state.order.storeId,state.order.day,state.order.hour)===key)return 'mine';
+ if(seedTaken(storeId,day,hour)||state.othersTaken[key])return 'taken';
+ return 'free';
+}
+function dateLabel(day){
+ const names=['今天','明天','后天'];
+ const d=new Date();d.setDate(d.getDate()+day);
+ const base=(d.getMonth()+1)+'月'+d.getDate()+'日';
+ return (names[day]?names[day]+' · ':'')+base;
+}
+function announce(msg){if(typeof document!=='undefined')$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);announce(msg);}
+function setShape(shape){state.shape=shape;renderAll();}
+function setMaterial(material){state.material=material;renderAll();}
+function setPriceCap(cap){state.priceCap=cap;renderAll();}
+function setSort(sort){state.sort=sort;renderAll();}
+function selectFrame(id){state.frameId=id;log('已选择镜框：'+frameOf().name+'（'+shapeLabel(frameOf().shape)+' / '+frameOf().material+'）。');renderAll();}
+function selectColor(id){state.colorId=id;renderAll();}
+function setFaceWidth(value){state.faceWidth=Number(value);renderTryOn();}
+function setPrescription(side,field,value){
+ state.rx[side][field]=value===''||value===null?NaN:Number(value);
+ renderRxState();renderLens();renderQuote();
+}
+function stepPrescription(side,field,delta){
+ const range=PARAMS.rxRanges[field];
+ const current=Number.isFinite(state.rx[side][field])?state.rx[side][field]:0;
+ const next=Math.min(range.max,Math.max(range.min,Math.round((current+delta)/range.step)*range.step));
+ state.rx[side][field]=field==='axis'?Math.round(next):Math.round(next*100)/100;
+ syncRxInputs();renderRxState();renderLens();renderQuote();
+}
+function setPd(value){state.rx.pd=value===''||value===null?NaN:Number(value);renderRxState();renderQuote();}
+function stepPd(delta){
+ const range=PARAMS.rxRanges.pd;
+ const current=Number.isFinite(state.rx.pd)?state.rx.pd:64;
+ state.rx.pd=Math.min(range.max,Math.max(range.min,Math.round((current+delta)/range.step)*range.step));
+ syncRxInputs();renderRxState();renderQuote();
+}
+function selectLens(id){state.lensId=id;log('已选择镜片：'+lensOf().label+'。');renderAll();}
+function toggleCoating(id){state.coatings[id]=!state.coatings[id];renderAll();}
+function selectStore(id){state.storeId=id;log('已选择验光门店：'+storeOf().name+'。');renderAll();}
+function selectDate(day){state.day=day;renderAll();}
+function selectSlot(hour){
+ if(slotState(state.storeId,state.day,hour)!=='free'){announce('该验光时段不可约，请换一个时段。');return;}
+ state.slotHour=hour;renderAll();
+}
+function simulateOthers(){
+ let n=0;
+ for(const store of STORES)for(let day=0;day<PARAMS.days;day++)for(const hour of PARAMS.slotHours){
+  const key=slotKey(store.id,day,hour);
+  if(slotState(store.id,day,hour)==='free'&&((day*5+hour+store.id.charCodeAt(1))%11===0)){state.othersTaken[key]=true;n++;}
+ }
+ log('脚本模拟他人预约占用了 '+n+' 个验光时段（演示标注）。');
+ renderAll();
+}
+function orderBlocker(){
+ if(state.order&&state.order.stage<4)return '已有进行中的配镜订单，请先完成或取消后再下单。';
+ if(!filterFrames().some(f=>f.id===state.frameId))return '所选镜框不在当前筛选结果中，请调整筛选或重新选择镜框。';
+ const validation=validatePrescription();
+ if(!validation.valid)return '度数校验未通过：'+validation.errors.join('；')+'。';
+ const s=slotState(state.storeId,state.day,state.slotHour);
+ if(s==='past')return '所选验光时段已过，请换一个时段。';
+ if(s!=='free')return '所选验光时段已被预约，请换一个时段。';
+ return '';
+}
+function placeOrder(){
+ const blocker=orderBlocker();
+ if(blocker){log('下单拦截：'+blocker);renderAll();return false;}
+ const q=computeQuote();const thickness=thicknessSummary();
+ state.order={frameId:state.frameId,colorId:state.colorId,lensId:state.lensId,storeId:state.storeId,day:state.day,hour:state.slotHour,
+  rx:JSON.parse(JSON.stringify(state.rx)),coatings:Object.keys(state.coatings).filter(k=>state.coatings[k]),
+  thicknessMax:thickness.max,totalCents:q.totalCents,stage:0};
+ log('配镜订单已确认（演示）：'+frameOf().name+' + '+lensOf().label+'，'+dateLabel(state.day)+' '+state.slotHour+':00 到'+storeOf().name+'验光，合计 '+formatMoney(q.totalCents)+'。');
+ renderAll();return true;
+}
+function advanceOrder(){
+ const order=state.order;if(!order||order.stage>=4)return;
+ order.stage++;
+ log(order.stage===4?'配镜已交付（演示）：请到店试戴并按实际贴合情况调整。':'加工进度：'+STAGES[order.stage].name+'（演示推进）。');
+ renderAll();
+}
+function cancelFeeCents(){
+ const order=state.order;if(!order||order.stage>=4)return null;
+ if(order.stage===0){
+  const hoursUntil=slotStartHours(order.day,order.hour)-state.clockHours;
+  return hoursUntil>PARAMS.cancelFreeHours?0:Math.round(order.totalCents*PARAMS.cancelRate);
+ }
+ if(order.stage===1)return Math.round(order.totalCents*PARAMS.processingCancelRate);
+ return null;
+}
+function cancelOrder(){
+ const order=state.order;if(!order)return;
+ const fee=cancelFeeCents();
+ if(fee===null){log('取消拦截：镜片已进入装配或交付阶段，定制订单不可取消（演示规则）。');renderAll();return;}
+ log('配镜订单已取消（演示），取消费 '+formatMoney(fee)+'，验光时段已释放。');
+ state.order=null;renderAll();
+}
+function rescheduleOrder(){
+ const order=state.order;
+ if(!order||order.stage!==0){log('改期拦截：仅验光确认前可改期。');renderAll();return;}
+ if(order.storeId===state.storeId&&order.day===state.day&&order.hour===state.slotHour){log('改期提示：请先在上方选择一个新的门店或日期时段。');renderAll();return;}
+ const s=slotState(state.storeId,state.day,state.slotHour);
+ if(s!=='free'){log('改期拦截：新验光时段不可约，请换一个时段。');renderAll();return;}
+ order.storeId=state.storeId;order.day=state.day;order.hour=state.slotHour;
+ log('改期成功（演示）：'+storeOf(order.storeId).name+'，'+dateLabel(order.day)+' '+order.hour+':00。');
+ renderAll();
+}
+function advanceClock(hours){
+ state.clockHours+=hours;
+ log('模拟时钟推进 '+hours+' 小时，当前为第 '+(Math.floor(state.clockHours/24)+1)+' 天；已过验光时段自动禁用。');
+ renderAll();
+}
+function resetDemo(){state=freshState();syncRxInputs();log('演示已重置。');renderAll();}
+function onSlotKeydown(event){
+ const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'];
+ if(!keys.includes(event.key))return;
+ event.preventDefault();
+ const btns=[...document.querySelectorAll('#slotGrid .slot:not(:disabled)')];
+ const i=btns.indexOf(document.activeElement);if(i<0)return;
+ const step=(event.key==='ArrowRight'||event.key==='ArrowDown')?1:-1;
+ const next=btns[(i+step+btns.length)%btns.length];if(next)next.focus();
+}
+function frameSvg(frame,colorHex){
+ const lensW=frame.lensWidth*1.55;const lensH=frame.shape==='round'?72:frame.shape==='square'?62:66;
+ const gap=frame.bridge*0.9;const leftX=180-gap/2-lensW;const rightX=180+gap/2;const y=86;
+ const stroke=colorHex;const width=frame.shape==='rimless'?2.5:frame.shape==='browline'?4:5;
+ let left='';let right='';
+ if(frame.shape==='round'){
+  left='<ellipse cx="'+(leftX+lensW/2)+'" cy="'+(y+lensH/2)+'" rx="'+(lensW/2)+'" ry="'+(lensH/2)+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+  right='<ellipse cx="'+(rightX+lensW/2)+'" cy="'+(y+lensH/2)+'" rx="'+(lensW/2)+'" ry="'+(lensH/2)+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ }else{
+  const rx=frame.shape==='square'?12:18;
+  left='<rect x="'+leftX+'" y="'+y+'" width="'+lensW+'" height="'+lensH+'" rx="'+rx+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+  right='<rect x="'+rightX+'" y="'+y+'" width="'+lensW+'" height="'+lensH+'" rx="'+rx+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ }
+ const brow=frame.shape==='browline'?'<path d="M'+leftX+' '+y+' H'+(leftX+lensW)+' M'+rightX+' '+y+' H'+(rightX+lensW)+'" stroke="'+stroke+'" stroke-width="9" stroke-linecap="round"/>':'';
+ return '<svg viewBox="0 0 360 220" aria-hidden="true"><ellipse cx="180" cy="112" rx="'+(state.faceWidth*0.62)+'" ry="96" fill="#f3e7dc" stroke="#d8c3ae" stroke-width="2"/>'
+  +'<circle cx="145" cy="116" r="4" fill="#4b4238"/><circle cx="215" cy="116" r="4" fill="#4b4238"/>'
+  +'<path d="M180 122 L172 146 Q180 151 188 146" fill="none" stroke="#b99b7d" stroke-width="3" stroke-linecap="round"/>'
+  +'<path d="M155 174 Q180 186 205 174" fill="none" stroke="#a97c68" stroke-width="3" stroke-linecap="round"/>'
+  +left+right+brow
+  +'<path d="M'+(leftX+lensW)+' '+(y+16)+' Q180 '+(y+4)+' '+rightX+' '+(y+16)+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round"/>'
+  +'<path d="M'+leftX+' '+(y+18)+' L'+(leftX-34)+' '+(y+8)+' M'+(rightX+lensW)+' '+(y+18)+' L'+(rightX+lensW+34)+' '+(y+8)+'" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round"/></svg>';
+}
+function renderFrames(){
+ $('shapeChips').innerHTML=SHAPES.map(s=>'<button type="button" class="chip" aria-pressed="'+(s.id===state.shape)+'" data-shape="'+s.id+'">'+s.label+'</button>').join('');
+ document.querySelectorAll('[data-shape]').forEach(el=>el.addEventListener('click',()=>setShape(el.dataset.shape)));
+ $('materialChips').innerHTML=MATERIALS.map(m=>'<button type="button" class="chip" aria-pressed="'+(m===state.material)+'" data-material="'+m+'">'+m+'</button>').join('');
+ document.querySelectorAll('[data-material]').forEach(el=>el.addEventListener('click',()=>setMaterial(el.dataset.material)));
+ $('priceChips').innerHTML=PRICE_CAPS.map(p=>'<button type="button" class="chip" aria-pressed="'+(p.id===state.priceCap)+'" data-price="'+p.id+'">'+p.label+'</button>').join('');
+ document.querySelectorAll('[data-price]').forEach(el=>el.addEventListener('click',()=>setPriceCap(Number(el.dataset.price))));
+ $('sortChips').innerHTML=SORTS.map(s=>'<button type="button" class="chip" aria-pressed="'+(s.id===state.sort)+'" data-sort="'+s.id+'">'+s.label+'</button>').join('');
+ document.querySelectorAll('[data-sort]').forEach(el=>el.addEventListener('click',()=>setSort(el.dataset.sort)));
+ const list=sortFrames(filterFrames());
+ $('frameOptions').innerHTML=list.length?list.map(f=>
+  '<button type="button" class="option" aria-pressed="'+(f.id===state.frameId)+'" data-frame="'+f.id+'"><b>'+escapeHtml(f.name)+' · '+formatMoney(f.priceCents)+'</b><span>'+shapeLabel(f.shape)+' / '+f.material+' · 评分 '+f.rating+'</span><span>镜片宽 '+f.lensWidth+' · 鼻梁 '+f.bridge+' · 镜腿 '+f.temple+' mm · '+f.weightG+' g</span></button>'
+ ).join(''):'<p class="hint">当前筛选下没有镜框，请放宽框型、材质或价格。</p>';
+ document.querySelectorAll('[data-frame]').forEach(el=>el.addEventListener('click',()=>selectFrame(el.dataset.frame)));
+ $('frameHint').textContent=list.some(f=>f.id===state.frameId)?'共 '+list.length+' 款镜框可选（虚构名录）。':'所选镜框不在当前筛选结果中，试戴与试算仍按所选镜框计算，下单会被拦截。';
+ renderTryOn();
+}
+function renderTryOn(){
+ const frame=frameOf();const color=COLORS.find(c=>c.id===state.colorId);const fit=fitAssessment(frame);
+ $('tryOnStage').innerHTML=frameSvg(frame,color.hex);
+ $('tryOnStage').setAttribute('aria-label',frame.name+'，'+color.label+'，在抽象面部轮廓上的试戴预览；'+fit.label);
+ $('fitTitle').textContent=frame.name+' · '+fit.label;
+ $('fitText').textContent='镜框总宽约 '+fit.total+' mm，演示脸宽 '+state.faceWidth+' mm，比例 '+Math.round(fit.ratio*100)+'%；镜片宽 '+frame.lensWidth+' mm、鼻梁 '+frame.bridge+' mm、镜腿 '+frame.temple+' mm。';
+ $('fitMeter').setAttribute('aria-valuenow',String(Math.round(fit.ratio*100)));
+ $('fitFill').style.width=Math.min(100,fit.ratio/1.2*100)+'%';
+ $('faceWidth').value=state.faceWidth;
+ $('faceWidthValue').textContent=state.faceWidth;
+ $('colorChips').innerHTML=COLORS.map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===state.colorId)+'" data-color="'+c.id+'">'+c.label+'</button>').join('');
+ document.querySelectorAll('[data-color]').forEach(el=>el.addEventListener('click',()=>selectColor(el.dataset.color)));
+}
+function syncRxInputs(){
+ for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
+  const input=$('rx-'+side+'-'+field);const value=state.rx[side][field];
+  input.value=Number.isFinite(value)?(field==='axis'?String(Math.round(value)):value.toFixed(2)):'';
+ }
+ $('rx-pd').value=Number.isFinite(state.rx.pd)?state.rx.pd.toFixed(1):'';
+}
+function renderRxState(){
+ const validation=validatePrescription();
+ for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
+  const input=$('rx-'+side+'-'+field);
+  const sideLabel=side==='right'?'右眼':'左眼';
+  const fieldLabel=field==='sphere'?'球镜':field==='cyl'?'柱镜':'轴位';
+  input.setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes(sideLabel+fieldLabel)||e.includes(sideLabel+'轴位'))));
+  if(field==='axis')input.disabled=state.rx[side].cyl===0;
+ }
+ document.querySelectorAll('[data-step-field="axis"]').forEach(btn=>{btn.disabled=state.rx[btn.dataset.stepEye].cyl===0;});
+ $('rx-pd').setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes('瞳距'))));
+ if(validation.errors.length){
+  $('rxBanner').innerHTML='<div class="banner err">度数校验未通过：'+escapeHtml(validation.errors.join('；'))+'。</div>';
+ }else if(validation.warnings.length){
+  $('rxBanner').innerHTML='<div class="banner">'+escapeHtml(validation.warnings.join('；'))+'。</div>';
+ }else{
+  $('rxBanner').innerHTML='<div class="banner ok">度数范围与步进校验通过；下单前仍须到店复核（演示）。</div>';
+ }
+ if(validation.valid){
+  $('rxSummary').textContent='等效球镜：右眼 '+equivalentPower(state.rx.right).toFixed(2)+'D，左眼 '+equivalentPower(state.rx.left).toFixed(2)+'D；瞳距 '+state.rx.pd.toFixed(1)+'mm。柱镜为 0 时轴位不参与加工。';
+ }else{
+  $('rxSummary').textContent='修正标红字段后，系统会重新计算等效度数、镜片推荐与试算。';
+ }
+}
+function renderLens(){
+ const recommended=recommendedLens();const thickness=thicknessSummary();
+ $('lensOptions').innerHTML=LENSES.map(l=>{
+  const t=thicknessSummary(l);
+  return '<button type="button" class="option" aria-pressed="'+(l.id===state.lensId)+'" data-lens="'+l.id+'"><b>'+l.label+' · '+formatMoney(l.priceCents)+(l.id===recommended.id?' · 演示推荐':'')+'</b><span>'+l.desc+'</span><span>最大厚度粗估 '+t.max.toFixed(2)+' mm</span></button>';
+ }).join('');
+ document.querySelectorAll('[data-lens]').forEach(el=>el.addEventListener('click',()=>selectLens(el.dataset.lens)));
+ $('coatingChips').innerHTML=COATINGS.map(c=>'<button type="button" class="chip" aria-pressed="'+Boolean(state.coatings[c.id])+'" data-coating="'+c.id+'">'+c.name+' +'+formatMoney(c.cents)+'</button>').join('');
+ document.querySelectorAll('[data-coating]').forEach(el=>el.addEventListener('click',()=>toggleCoating(el.dataset.coating)));
+ const below=lensOf().index<recommended.index;
+ $('lensHint').textContent='当前 '+lensOf().label+'：右眼厚度粗估 '+thickness.right.toFixed(2)+' mm，左眼 '+thickness.left.toFixed(2)+' mm。'
+  +(below?'所选折射率低于演示推荐的 '+recommended.label+'，边缘会更厚。':'所选折射率不低于演示推荐档位。')
+  +'厚度按等效度数与镜片宽粗估，不代表实际加工结果。';
+}
+function renderSlots(){
+ $('storeOptions').innerHTML=STORES.map(s=>'<button type="button" class="option" aria-pressed="'+(s.id===state.storeId)+'" data-store="'+s.id+'"><b>'+escapeHtml(s.name)+'</b><span>评分 '+s.rating+' · '+s.distanceKm+' 公里</span></button>').join('');
+ document.querySelectorAll('[data-store]').forEach(el=>el.addEventListener('click',()=>selectStore(el.dataset.store)));
+ $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,day)=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
+ document.querySelectorAll('[data-day]').forEach(el=>el.addEventListener('click',()=>selectDate(Number(el.dataset.day))));
+ const labels={free:'可约',taken:'已约',mine:'我的预约',past:'已过'};
+ $('slotGrid').innerHTML=PARAMS.slotHours.map(hour=>{
+  const s=slotState(state.storeId,state.day,hour);
+  return '<button type="button" class="slot'+(s!=='free'?' full':'')+'" aria-pressed="'+(hour===state.slotHour&&s==='free')+'" data-hour="'+hour+'" '+(s!=='free'?'disabled':'')+'><b>'+hour+':00</b><span>'+labels[s]+' · '+escapeHtml(storeOf().name)+'</span></button>';
+ }).join('');
+ document.querySelectorAll('#slotGrid .slot').forEach(el=>{
+  el.addEventListener('click',()=>selectSlot(Number(el.dataset.hour)));
+  el.addEventListener('keydown',onSlotKeydown);
+ });
+ $('clockHint').textContent='模拟时钟：第 '+(Math.floor(state.clockHours/24)+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
+}
+function renderQuote(){
+ const q=computeQuote();const blocker=orderBlocker();const thickness=thicknessSummary();
+ $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>'
+  :'<div class="banner ok">可下单：'+escapeHtml(frameOf().name)+' + '+lensOf().label+'，最大厚度粗估 '+thickness.max.toFixed(2)+' mm；'+dateLabel(state.day)+' '+state.slotHour+':00 到'+escapeHtml(storeOf().name)+'验光。</div>';
+ $('quoteList').innerHTML=q.lines.map(l=>'<li><span>'+escapeHtml(l.label)+(l.sub?'<span class="sub"> '+escapeHtml(l.sub)+'</span>':'')+'</span><span>'+formatMoney(l.cents)+'</span></li>').join('')
+  +'<li class="total"><span>合计（整数分试算）</span><span>'+formatMoney(q.totalCents)+'</span></li>';
+ $('bookBtn').disabled=Boolean(blocker);
+}
+function rxText(rx){
+ const eye=e=>e.sphere.toFixed(2)+' / '+e.cyl.toFixed(2)+(e.cyl?' × '+Math.round(e.axis)+'°':'');
+ return 'OD '+eye(rx.right)+'；OS '+eye(rx.left)+'；PD '+rx.pd.toFixed(1)+'mm';
+}
+function renderOrder(){
+ const order=state.order;
+ if(!order){$('orderBox').innerHTML='<p class="hint">暂无订单。选好镜框、度数、镜片与验光时段后确认；取消规则：验光前 '+PARAMS.cancelFreeHours+' 小时外免费，'+PARAMS.cancelFreeHours+' 小时内收合计 10%，镜片加工中收 50%，装配后不可取消（演示规则）。</p>';return;}
+ const fee=cancelFeeCents();const frame=frameOf(order.frameId);const lens=lensOf(order.lensId);const store=storeOf(order.storeId);
+ const stages=STAGES.map((s,i)=>'<li class="'+(i<order.stage||order.stage===4?'done':i===order.stage?'now':'')+'"><span class="dot">'+(i<order.stage||order.stage===4?'✓':i+1)+'</span><div><b>'+s.name+'</b><span>'+s.desc+'</span></div></li>').join('');
+ let card='';
+ if(order.stage===4)card='<div class="card"><b>交付单（虚构演示）</b>'+escapeHtml(frame.name)+' + '+lens.label+'\n'+escapeHtml(rxText(order.rx))+'\n最大厚度粗估 '+order.thicknessMax.toFixed(2)+' mm · 合计 '+formatMoney(order.totalCents)+'。请到店试戴调整；本单不替代专业验光记录。</div>';
+ $('orderBox').innerHTML='<p><b>'+escapeHtml(frame.name)+' + '+lens.label+'</b><br><span class="hint">'+escapeHtml(store.name)+' · '+dateLabel(order.day)+' '+order.hour+':00 验光<br>'+escapeHtml(rxText(order.rx))+'<br>合计 '+formatMoney(order.totalCents)+(order.stage<4?' · 当前取消费 '+(fee===null?'不可取消':formatMoney(fee)):'')+'</span></p>'
+  +'<ol class="stages">'+stages+'</ol>'+card
+  +'<div class="row">'
+  +(order.stage<4?'<button class="act primary" id="advanceBtn" type="button">推进加工（演示）</button>':'')
+  +(order.stage===0?'<button class="act" id="rescheduleBtn" type="button">改期到所选门店时段</button>':'')
+  +(fee!==null?'<button class="act" id="cancelBtn" type="button">取消订单</button>':'')
+  +'</div>';
+ const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceOrder);
+ const res=$('rescheduleBtn');if(res)res.addEventListener('click',rescheduleOrder);
+ const can=$('cancelBtn');if(can)can.addEventListener('click',cancelOrder);
+}
+function renderLog(){$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');}
+function renderAll(){renderFrames();renderRxState();renderLens();renderSlots();renderQuote();renderOrder();renderLog();}
+function initDemo(){
+ syncRxInputs();
+ $('faceWidth').addEventListener('input',event=>setFaceWidth(event.target.value));
+ document.querySelectorAll('[data-step-eye]').forEach(btn=>btn.addEventListener('click',()=>stepPrescription(btn.dataset.stepEye,btn.dataset.stepField,Number(btn.dataset.step))));
+ document.querySelectorAll('[data-step-pd]').forEach(btn=>btn.addEventListener('click',()=>stepPd(Number(btn.dataset.stepPd))));
+ for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
+  $('rx-'+side+'-'+field).addEventListener('input',event=>setPrescription(side,field,event.target.value));
+  $('rx-'+side+'-'+field).addEventListener('change',syncRxInputs);
+ }
+ $('rx-pd').addEventListener('input',event=>setPd(event.target.value));
+ $('rx-pd').addEventListener('change',syncRxInputs);
+ $('othersBtn').addEventListener('click',simulateOthers);
+ $('clock6Btn').addEventListener('click',()=>advanceClock(6));
+ $('clockDayBtn').addEventListener('click',()=>advanceClock(24));
+ $('bookBtn').addEventListener('click',placeOrder);
+ $('resetBtn').addEventListener('click',resetDemo);
+ renderAll();
+}
+if(typeof document!=='undefined')initDemo();
+</script>
+</body>
+</html>

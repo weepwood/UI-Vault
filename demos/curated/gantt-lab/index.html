@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>甘特图实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent、负责人分类色 --cat-*、冲突色
+   --danger、关键路径色 --critical、周末底色 --weekend 与今天线 --now 可调；
+   任务条圆角 --bar-radius、行高 --row-h 与日宽（JS PARAMS.dayWidth 同步写入）可调。
+   布局阈值：980px 以下控制栏移到舞台下方；甘特图保持最小宽度横向滚动，左侧任务
+   列粘性固定，避免日期列被压到无法辨认。
+   交互参数：JS 顶部 PARAMS（dayWidth 日宽、autoShift 自动顺延后置任务、
+   showCritical 关键路径高亮、showProgress 进度填充）。
+   状态模型：任务只存 start/duration（天，end=start+duration 为不含端点）与 deps
+   前置 id；依赖冲突 = 后置 start < 前置 end，由 findConflicts 派生；关键路径由
+   criticalPath 按工期与依赖做 CPM 前后向计算（总时差为 0），与排期位置无关，
+   改工期才会变。拖拽先快照再按天吸附预览，Esc 恢复快照；自动顺延开启时
+   cascadeShift 按拓扑序把冲突的后置任务推到前置结束日（只推后、不拉前）。
+   键盘：聚焦任务条后 ←→ 移动一天、Shift+←→ 改工期、Alt+←→ 移开始边、
+   ↑↓ 在任务间移动焦点。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--line-soft:#e7edf1;--accent:#0f62fe;--accent-soft:#e3eff8;--danger:#b42318;--danger-bg:#fff1f0;
+--critical:#d97706;--now:#d92d20;--weekend:#f2f5f7;--radius:16px;--bar-radius:8px;--row-h:46px;
+--cat-product-bg:#e8f0fe;--cat-product-line:#0f62fe;--cat-product-ink:#174ea6;
+--cat-design-bg:#f3e8fd;--cat-design-line:#8e4ec6;--cat-design-ink:#5b2a86;
+--cat-engineering-bg:#e6f4ea;--cat-engineering-line:#188038;--cat-engineering-ink:#0d652d;
+--cat-ops-bg:#fef7e0;--cat-ops-line:#b06000;--cat-ops-ink:#7a3e00}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1260px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
+border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted)}
+.pill strong{color:var(--ink)}.pill.danger{border-color:#f3b8b2;background:var(--danger-bg);color:var(--danger)}
+.pill.danger strong{color:var(--danger)}
+.gantt-scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.gantt{position:relative}
+.gantt-head{display:flex;position:sticky;top:0;z-index:9;background:var(--panel);border-bottom:1px solid var(--line)}
+.head-label{position:sticky;left:0;z-index:10;flex:none;background:var(--panel);border-right:1px solid var(--line);
+padding:8px 10px;color:var(--muted);font-size:11px;display:flex;align-items:center}
+.day-head{flex:none;border-left:1px solid var(--line-soft);padding:5px 0 6px;text-align:center;min-width:0}
+.day-head:first-of-type{border-left:0}
+.day-head .dow{display:block;font-size:10px;color:var(--muted)}
+.day-head .date{display:block;font-size:13px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}
+.day-head.weekend{background:var(--weekend)}
+.day-head.today .date{color:var(--now)}
+.gantt-body{position:relative}
+.weekend-band{position:absolute;top:0;bottom:0;background:var(--weekend);z-index:0;pointer-events:none}
+.today-line{position:absolute;top:0;bottom:0;z-index:2;border-left:2px solid var(--now);pointer-events:none}
+.today-line span{position:absolute;top:2px;left:3px;background:var(--now);color:#fff;border-radius:999px;
+padding:0 6px;font-size:10px;font-weight:700;line-height:1.6;white-space:nowrap}
+.row{display:grid;position:relative;z-index:1;border-bottom:1px solid var(--line-soft)}
+.row:last-child{border-bottom:0}
+.row-label{position:sticky;left:0;z-index:7;background:var(--surface);border-right:1px solid var(--line);
+padding:5px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.row-label strong{font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-label span{font-size:11px;color:var(--muted);line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.critical .row-label strong::after{content:"关键";margin-left:6px;background:var(--critical);color:#fff;
+border-radius:999px;padding:0 6px;font-size:10px;font-weight:700;line-height:1.6;vertical-align:1px}
+.track{position:relative;min-width:0;
+background-image:linear-gradient(to right,transparent calc(var(--day-w) - 1px),var(--line-soft) calc(var(--day-w) - 1px));
+background-size:var(--day-w) 100%}
+.bar{position:absolute;top:8px;height:30px;z-index:3;display:flex;align-items:center;overflow:hidden;
+border:1px solid;border-radius:var(--bar-radius);padding:0 14px;cursor:grab;touch-action:none;user-select:none;
+transition:left .16s ease,width .16s ease,box-shadow .16s ease}
+.bar:hover{box-shadow:0 4px 14px rgb(30 43 52 / .16)}
+.bar.selected{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.bar.dragging{cursor:grabbing;transition:none;box-shadow:0 8px 22px rgb(15 98 254 / .25)}
+.bar.critical{border-width:2px;border-color:var(--critical)}
+.bar.conflict{box-shadow:inset 0 0 0 2px var(--danger)}
+.bar.conflict.selected{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--danger)}
+.bar[data-owner="产品"]{background:var(--cat-product-bg);border-color:var(--cat-product-line);color:var(--cat-product-ink)}
+.bar[data-owner="设计"]{background:var(--cat-design-bg);border-color:var(--cat-design-line);color:var(--cat-design-ink)}
+.bar[data-owner="工程"]{background:var(--cat-engineering-bg);border-color:var(--cat-engineering-line);color:var(--cat-engineering-ink)}
+.bar[data-owner="运营"]{background:var(--cat-ops-bg);border-color:var(--cat-ops-line);color:var(--cat-ops-ink)}
+.bar.critical{border-color:var(--critical)}
+.bar-progress{position:absolute;left:0;top:0;bottom:0;background:currentColor;opacity:.22;pointer-events:none}
+.bar-title{position:relative;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.bar-handle{position:absolute;top:0;bottom:0;width:12px;cursor:ew-resize;z-index:2}
+.bar-handle.left{left:0}.bar-handle.right{right:0}
+.bar-handle::after{content:"";position:absolute;top:50%;width:3px;height:14px;border-radius:999px;
+background:currentColor;opacity:.45;transform:translateY(-50%)}
+.bar-handle.left::after{left:3px}.bar-handle.right::after{right:3px}
+svg.deps{position:absolute;top:0;z-index:6;pointer-events:none;overflow:visible}
+svg.deps path{fill:none;stroke:#8aa0ad;stroke-width:1.6}
+svg.deps path.critical{stroke:var(--critical);stroke-width:2.4}
+svg.deps path.conflict{stroke:var(--danger);stroke-width:2.4;stroke-dasharray:5 3}
+.readout{color:var(--muted);font-size:12px;line-height:1.8;margin:10px 0 0}
+.selected-card{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px}
+.selected-card strong{display:block;font-size:13px;margin-bottom:2px}
+.selected-card span{color:var(--muted);font-size:12px;line-height:1.7}
+.ctrl{display:grid;gap:13px}
+.ctrl label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.ctrl input[type="range"]{width:100%}
+.ctrl .check{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:13px;line-height:1.5}
+.ctrl .check input{margin-top:2px}
+.val{color:var(--ink);font-weight:600}
+.legend{display:grid;gap:6px;margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.swatch{width:12px;height:12px;border-radius:3px;border:1px solid}
+.swatch.product{background:var(--cat-product-bg);border-color:var(--cat-product-line)}
+.swatch.design{background:var(--cat-design-bg);border-color:var(--cat-design-line)}
+.swatch.engineering{background:var(--cat-engineering-bg);border-color:var(--cat-engineering-line)}
+.swatch.ops{background:var(--cat-ops-bg);border-color:var(--cat-ops-line)}
+.swatch.critical{background:#fff;border:2px solid var(--critical)}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.bar{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>甘特图 · 任务条拖拽、依赖连线与关键路径</h1>
+<p class="sub">虚构两周排期：拖任务条改期、拖两端改工期，依赖连线随动；关掉「自动顺延」再拖前置任务，后置任务会冲突标红，可一键顺延修复。橙色描边是关键路径，改工期才会变。</p>
+</div>
+<span class="source">手工精选实验 · draft</span>
+</header>
+<div class="layout">
+<section class="stage" aria-labelledby="stageTitle">
+<h2 id="stageTitle">两周排期（虚构演示数据）</h2>
+<p class="note">依赖为「完成—开始」：后置任务不能早于前置任务结束日开始。自动顺延开启时拖动会把冲突的后置任务逐级推后（只推后、不拉前）；把后置任务自己拖进前置区间仍会冲突标红。</p>
+<div class="toolbar">
+<span class="pill" id="spanPill"></span>
+<span class="pill" id="conflictPill"></span>
+<span class="pill" id="criticalPill"></span>
+<span class="spacer"></span>
+<button class="btn" id="fixBtn" type="button">顺延修复冲突</button>
+<button class="btn" id="resetBtn" type="button">重置排期</button>
+</div>
+<div class="gantt-scroll" id="ganttScroll">
+<div class="gantt" id="gantt"></div>
+</div>
+<p class="readout" id="readout"></p>
+<div class="selected-card" id="selectedCard"></div>
+</section>
+<aside class="controls" aria-labelledby="ctrlTitle">
+<h2 id="ctrlTitle">调节</h2>
+<p class="note">参数与脚本顶部 PARAMS 对应，改动即时生效。</p>
+<div class="ctrl">
+<label>日宽 <span class="val" id="dayWidthVal"></span>
+<input type="range" id="dayWidth" min="44" max="84" step="2" value="58">
+</label>
+<label class="check"><input type="checkbox" id="autoShift" checked>
+<span>自动顺延后置任务（关闭后拖拽可产生冲突）</span></label>
+<label class="check"><input type="checkbox" id="showCritical" checked>
+<span>高亮关键路径</span></label>
+<label class="check"><input type="checkbox" id="showProgress" checked>
+<span>显示进度填充</span></label>
+</div>
+<div class="legend" aria-label="图例">
+<div><span class="swatch product"></span>产品</div>
+<div><span class="swatch design"></span>设计</div>
+<div><span class="swatch engineering"></span>工程</div>
+<div><span class="swatch ops"></span>运营</div>
+<div><span class="swatch critical"></span>关键路径（总时差为 0）</div>
+</div>
+<p class="note" style="margin-top:14px">键盘：聚焦任务条后 ←→ 移动一天，Shift+←→ 改工期，Alt+←→ 移开始边，↑↓ 在任务间移动焦点。拖拽中按 Esc 取消。</p>
+</aside>
+</div>
+<footer>
+<p>交互方向参考 <a href="https://github.com/frappe/gantt" target="_blank" rel="noreferrer">Frappe Gantt</a>（Frappe，MIT 许可证）的任务条拖拽、依赖箭头与 <code>move_dependencies</code> 自动顺延方向；本页为独立重实现，未复制或移植其源码、未引入依赖，任务与日期均为虚构演示数据，不会真正保存。</p>
+</footer>
+<p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+<script>
+const PARAMS={dayWidth:58,autoShift:true,showCritical:true,showProgress:true};
+const DAYS=14,TODAY=3,LABEL_W=168,ROW_H=46;
+const BASE=new Date(2026,11,7);
+const INITIAL=[
+  {id:'t1',name:'需求梳理',owner:'产品',start:0,duration:2,progress:100,deps:[]},
+  {id:'t2',name:'视觉设计',owner:'设计',start:2,duration:3,progress:70,deps:['t1']},
+  {id:'t3',name:'接口设计',owner:'工程',start:2,duration:2,progress:100,deps:['t1']},
+  {id:'t4',name:'前端开发',owner:'工程',start:5,duration:4,progress:35,deps:['t2','t3']},
+  {id:'t5',name:'后端开发',owner:'工程',start:4,duration:4,progress:50,deps:['t3']},
+  {id:'t6',name:'联调测试',owner:'工程',start:9,duration:3,progress:0,deps:['t4','t5']},
+  {id:'t7',name:'文档与培训',owner:'运营',start:9,duration:2,progress:10,deps:['t4']},
+  {id:'t8',name:'上线准备',owner:'运营',start:12,duration:1,progress:0,deps:['t6']},
+  {id:'t9',name:'正式发布',owner:'产品',start:13,duration:1,progress:0,deps:['t8']}
+];
+let tasks=clone(INITIAL),selectedId='t4',drag=null;
+const $=id=>document.getElementById(id);
+const ganttEl=$('gantt'),liveEl=$('live');
+function clone(value){return JSON.parse(JSON.stringify(value));}
+function taskById(id){return tasks.find(task=>task.id===id);}
+function endOf(task){return task.start+task.duration;}
+function dateOf(day){const d=new Date(BASE);d.setDate(d.getDate()+day);return d;}
+function fmtDate(day){const d=dateOf(day);return (d.getMonth()+1)+'月'+d.getDate()+'日';}
+function fmtRange(task){return fmtDate(task.start)+' – '+fmtDate(endOf(task)-1);}
+function isWeekend(day){const w=dateOf(day).getDay();return w===0||w===6;}
+function announce(message){liveEl.textContent='';requestAnimationFrame(()=>{liveEl.textContent=message;});}
+function topoOrder(){
+  const order=[],seen=new Set();
+  const visit=task=>{if(seen.has(task.id))return;seen.add(task.id);
+    for(const dep of task.deps)visit(taskById(dep));order.push(task);};
+  for(const task of tasks)visit(task);
+  return order;
+}
+function findConflicts(){
+  const conflicts=[];
+  for(const task of tasks)for(const dep of task.deps){
+    const pred=taskById(dep);
+    if(task.start<endOf(pred))conflicts.push({pred:pred.id,succ:task.id,overlap:endOf(pred)-task.start});
+  }
+  return conflicts;
+}
+function criticalPath(){
+  const order=topoOrder(),es={},ef={};
+  for(const task of order){
+    es[task.id]=task.deps.length?Math.max(...task.deps.map(dep=>ef[dep])):0;
+    ef[task.id]=es[task.id]+task.duration;
+  }
+  const projectDays=Math.max(...order.map(task=>ef[task.id]));
+  const successors={};for(const task of tasks)successors[task.id]=[];
+  for(const task of tasks)for(const dep of task.deps)successors[dep].push(task.id);
+  const ls={},lf={};
+  for(const task of [...order].reverse()){
+    lf[task.id]=successors[task.id].length?Math.min(...successors[task.id].map(id=>ls[id])):projectDays;
+    ls[task.id]=lf[task.id]-task.duration;
+  }
+  const critical=new Set(order.filter(task=>ls[task.id]===es[task.id]).map(task=>task.id));
+  const chain=order.filter(task=>critical.has(task.id)).sort((a,b)=>es[a.id]-es[b.id]).map(task=>task.name);
+  return {critical,projectDays,chain};
+}
+function cascadeShift(){
+  let moved=0;
+  for(let pass=0;pass<tasks.length;pass++){
+    let changed=false;
+    for(const task of topoOrder())for(const dep of task.deps){
+      const pred=taskById(dep);
+      if(task.start<endOf(pred)){
+        const next=Math.min(endOf(pred),DAYS-task.duration);
+        if(next>task.start){task.start=next;changed=true;moved++;}
+      }
+    }
+    if(!changed)break;
+  }
+  return moved;
+}
+function clampTask(task){
+  task.duration=Math.max(1,Math.min(task.duration,DAYS));
+  task.start=Math.max(0,Math.min(task.start,DAYS-task.duration));
+}
+function applyChange(id,start,duration){
+  const task=taskById(id);
+  task.start=start;task.duration=duration;clampTask(task);
+  if(PARAMS.autoShift)cascadeShift();
+}
+function describeTask(task){
+  const deps=task.deps.length?'前置：'+task.deps.map(dep=>taskById(dep).name).join('、'):'无前置';
+  return task.name+'，'+fmtRange(task)+'，共 '+task.duration+' 天，进度 '+task.progress+'%，'+deps+'。';
+}
+function renderDependencies(critical,conflictKeys){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','deps');
+  svg.setAttribute('width',DAYS*PARAMS.dayWidth);
+  svg.setAttribute('height',tasks.length*ROW_H);
+  svg.style.left=LABEL_W+'px';
+  svg.setAttribute('aria-hidden','true');
+  const rowIndex={};tasks.forEach((task,index)=>{rowIndex[task.id]=index;});
+  const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML='<marker id="depArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#8aa0ad" stroke="none"></path></marker>'
+    +'<marker id="depArrowCritical" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#d97706" stroke="none"></path></marker>'
+    +'<marker id="depArrowConflict" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#b42318" stroke="none"></path></marker>';
+  svg.appendChild(defs);
+  for(const task of tasks)for(const dep of task.deps){
+    const pred=taskById(dep);
+    const x1=endOf(pred)*PARAMS.dayWidth-2,y1=rowIndex[pred.id]*ROW_H+ROW_H/2;
+    const x2=task.start*PARAMS.dayWidth+2,y2=rowIndex[task.id]*ROW_H+ROW_H/2;
+    const midX=Math.max(x1+12,x2-12);
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d','M'+x1+' '+y1+' H'+midX+' V'+y2+' H'+(x2-4));
+    path.setAttribute('marker-end','url(#depArrow)');
+    const key=dep+'>'+task.id;
+    if(conflictKeys.has(key)){path.setAttribute('class','conflict');path.setAttribute('marker-end','url(#depArrowConflict)');}
+    else if(PARAMS.showCritical&&critical.has(dep)&&critical.has(task.id)){
+      path.setAttribute('class','critical');path.setAttribute('marker-end','url(#depArrowCritical)');
+    }
+    svg.appendChild(path);
+  }
+  return svg;
+}
+function renderGantt(preserveFocus){
+  const focusedId=preserveFocus&&document.activeElement&&document.activeElement.dataset
+    ?document.activeElement.dataset.taskId:null;
+  const {critical,projectDays,chain}=criticalPath();
+  const conflicts=findConflicts();
+  const conflictKeys=new Set(conflicts.map(c=>c.pred+'>'+c.succ));
+  const conflictTasks=new Set(conflicts.flatMap(c=>[c.pred,c.succ]));
+  const totalW=LABEL_W+DAYS*PARAMS.dayWidth;
+  ganttEl.style.width=totalW+'px';
+  ganttEl.style.setProperty('--day-w',PARAMS.dayWidth+'px');
+  ganttEl.innerHTML='';
+  const head=document.createElement('div');head.className='gantt-head';
+  const headLabel=document.createElement('div');headLabel.className='head-label';
+  headLabel.style.width=LABEL_W+'px';headLabel.textContent='任务 / 负责人';
+  head.appendChild(headLabel);
+  const dowNames=['日','一','二','三','四','五','六'];
+  for(let day=0;day<DAYS;day++){
+    const cell=document.createElement('div');
+    cell.className='day-head'+(isWeekend(day)?' weekend':'')+(day===TODAY?' today':'');
+    cell.style.width=PARAMS.dayWidth+'px';
+    const dow=document.createElement('span');dow.className='dow';
+    dow.textContent='周'+dowNames[dateOf(day).getDay()];
+    const date=document.createElement('span');date.className='date';
+    date.textContent=(dateOf(day).getMonth()+1)+'/'+dateOf(day).getDate();
+    cell.append(dow,date);head.appendChild(cell);
+  }
+  ganttEl.appendChild(head);
+  const body=document.createElement('div');body.className='gantt-body';
+  for(let day=0;day<DAYS;day++)if(isWeekend(day)){
+    const band=document.createElement('div');band.className='weekend-band';
+    band.style.left=(LABEL_W+day*PARAMS.dayWidth)+'px';band.style.width=PARAMS.dayWidth+'px';
+    body.appendChild(band);
+  }
+  const todayLine=document.createElement('div');todayLine.className='today-line';
+  todayLine.style.left=(LABEL_W+TODAY*PARAMS.dayWidth)+'px';
+  const todayTag=document.createElement('span');todayTag.textContent='今天';
+  todayLine.appendChild(todayTag);body.appendChild(todayLine);
+  for(const task of tasks){
+    const isCritical=PARAMS.showCritical&&critical.has(task.id);
+    const row=document.createElement('div');
+    row.className='row'+(isCritical?' critical':'');
+    row.style.gridTemplateColumns=LABEL_W+'px '+(DAYS*PARAMS.dayWidth)+'px';
+    row.style.height=ROW_H+'px';
+    const label=document.createElement('div');label.className='row-label';
+    const name=document.createElement('strong');name.textContent=task.name;
+    const meta=document.createElement('span');
+    meta.textContent=task.owner+' · '+fmtRange(task);
+    label.append(name,meta);
+    const track=document.createElement('div');track.className='track';
+    const bar=document.createElement('div');
+    bar.className='bar'+(task.id===selectedId?' selected':'')+(isCritical?' critical':'')
+      +(conflictTasks.has(task.id)?' conflict':'')+(drag&&drag.id===task.id?' dragging':'');
+    bar.dataset.taskId=task.id;bar.dataset.owner=task.owner;
+    bar.tabIndex=0;bar.setAttribute('role','button');
+    bar.setAttribute('aria-label',describeTask(task)+'方向键移动，Shift 加方向键改工期。');
+    bar.style.left=(task.start*PARAMS.dayWidth+2)+'px';
+    bar.style.width=(task.duration*PARAMS.dayWidth-4)+'px';
+    if(PARAMS.showProgress&&task.progress>0){
+      const fill=document.createElement('span');fill.className='bar-progress';
+      fill.style.width=task.progress+'%';bar.appendChild(fill);
+    }
+    const title=document.createElement('span');title.className='bar-title';
+    title.textContent=task.name+(task.duration>=2?' · '+task.duration+'天':'');
+    const leftHandle=document.createElement('span');
+    leftHandle.className='bar-handle left';leftHandle.dataset.handle='left';
+    const rightHandle=document.createElement('span');
+    rightHandle.className='bar-handle right';rightHandle.dataset.handle='right';
+    bar.append(title,leftHandle,rightHandle);
+    bar.addEventListener('pointerdown',event=>startTaskDrag(event,task.id));
+    bar.addEventListener('keydown',event=>onBarKeydown(event,task.id));
+    bar.addEventListener('focus',()=>{if(selectedId!==task.id){selectedId=task.id;renderGantt(true);}});
+    track.appendChild(bar);
+    row.append(label,track);
+    body.appendChild(row);
+  }
+  body.appendChild(renderDependencies(critical,conflictKeys));
+  ganttEl.appendChild(body);
+  const spanEnd=Math.max(...tasks.map(endOf));
+  $('spanPill').innerHTML='排期跨度 <strong>'+spanEnd+' 天</strong>';
+  const conflictPill=$('conflictPill');
+  conflictPill.className='pill'+(conflicts.length?' danger':'');
+  conflictPill.innerHTML=conflicts.length
+    ?'依赖冲突 <strong>'+conflicts.length+' 处</strong>':'依赖冲突 <strong>无</strong>';
+  $('criticalPill').innerHTML='关键路径 <strong>'+critical.size+' 个任务 · '+projectDays+' 天</strong>';
+  $('fixBtn').disabled=!conflicts.length;
+  $('readout').textContent='关键路径：'+chain.join(' → ')+'（按工期与依赖计算，总时差为 0，拖动位置不改变、改工期才会变）。'
+    +(conflicts.length?'当前冲突：'+conflicts.map(c=>taskById(c.succ).name+' 早于 '+taskById(c.pred).name+' 结束 '+c.overlap+' 天').join('；')+'。'
+      :'当前无依赖冲突。')
+    +(PARAMS.autoShift?'自动顺延已开启。':'自动顺延已关闭，拖动前置任务会留下冲突，可点「顺延修复冲突」。');
+  const selected=taskById(selectedId);
+  const card=$('selectedCard');card.innerHTML='';
+  const cardTitle=document.createElement('strong');
+  cardTitle.textContent=selected.name+'（'+selected.owner+'）'+(critical.has(selected.id)?' · 关键路径':'');
+  const cardBody=document.createElement('span');cardBody.textContent=describeTask(selected);
+  card.append(cardTitle,cardBody);
+  $('dayWidthVal').textContent=PARAMS.dayWidth+'px';
+  if(focusedId){
+    const bar=ganttEl.querySelector('[data-task-id="'+focusedId+'"]');
+    if(bar&&document.activeElement!==bar)bar.focus({preventScroll:true});
+  }
+}
+function startTaskDrag(event,id){
+  if(event.button!==undefined&&event.button!==0)return;
+  selectedId=id;
+  const task=taskById(id);
+  const handle=event.target.dataset?event.target.dataset.handle:null;
+  drag={id,mode:handle==='left'?'resize-left':handle==='right'?'resize-right':'move',
+    startX:event.clientX,origStart:task.start,origDuration:task.duration,snapshot:clone(tasks),moved:false};
+  event.preventDefault();
+  renderGantt(false);
+}
+function moveTaskDrag(event){
+  if(!drag)return;
+  const deltaDays=Math.round((event.clientX-drag.startX)/PARAMS.dayWidth);
+  tasks=clone(drag.snapshot);
+  const origEnd=drag.origStart+drag.origDuration;
+  if(drag.mode==='move')applyChange(drag.id,drag.origStart+deltaDays,drag.origDuration);
+  else if(drag.mode==='resize-right')applyChange(drag.id,drag.origStart,drag.origDuration+deltaDays);
+  else{
+    const start=Math.max(0,Math.min(drag.origStart+deltaDays,origEnd-1));
+    applyChange(drag.id,start,origEnd-start);
+  }
+  drag.moved=deltaDays!==0;
+  renderGantt(false);
+}
+function endTaskDrag(cancelled){
+  if(!drag)return;
+  const task=taskById(drag.id),moved=drag.moved;
+  if(cancelled)tasks=clone(drag.snapshot);
+  drag=null;
+  renderGantt(false);
+  if(cancelled)announce('已取消拖拽，排期恢复。');
+  else if(moved){
+    const conflicts=findConflicts();
+    announce(describeTask(task)+(conflicts.length?'当前有 '+conflicts.length+' 处依赖冲突。':'无依赖冲突。'));
+  }
+}
+function onBarKeydown(event,id){
+  const index=tasks.findIndex(task=>task.id===id);
+  if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+    event.preventDefault();
+    const next=tasks[index+(event.key==='ArrowDown'?1:-1)];
+    if(next){selectedId=next.id;renderGantt(false);
+      const bar=ganttEl.querySelector('[data-task-id="'+next.id+'"]');
+      if(bar)bar.focus();}
+    return;
+  }
+  if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+  event.preventDefault();
+  const step=event.key==='ArrowRight'?1:-1;
+  const task=taskById(id),origEnd=endOf(task);
+  if(event.shiftKey)applyChange(id,task.start,task.duration+step);
+  else if(event.altKey){
+    const start=Math.max(0,Math.min(task.start+step,origEnd-1));
+    applyChange(id,start,origEnd-start);
+  }else applyChange(id,task.start+step,task.duration);
+  selectedId=id;
+  renderGantt(true);
+  const conflicts=findConflicts();
+  announce(describeTask(taskById(id))+(conflicts.length?'当前有 '+conflicts.length+' 处依赖冲突。':'无依赖冲突。'));
+}
+function fixConflicts(){
+  const moved=cascadeShift();
+  renderGantt(false);
+  const conflicts=findConflicts();
+  announce(moved?'已顺延 '+moved+' 个任务，'+(conflicts.length?'仍有 '+conflicts.length+' 处冲突（已顶到排期末尾）。':'冲突已全部修复。')
+    :'没有可顺延修复的冲突。');
+}
+window.addEventListener('pointermove',moveTaskDrag);
+window.addEventListener('pointerup',()=>endTaskDrag(false));
+window.addEventListener('pointercancel',()=>endTaskDrag(true));
+window.addEventListener('keydown',event=>{
+  if(drag&&event.key==='Escape')endTaskDrag(true);
+});
+$('fixBtn').addEventListener('click',fixConflicts);
+$('resetBtn').addEventListener('click',()=>{
+  tasks=clone(INITIAL);renderGantt(false);announce('排期已重置为初始两周计划。');
+});
+$('dayWidth').addEventListener('input',event=>{
+  PARAMS.dayWidth=Number(event.target.value);renderGantt(false);
+});
+$('autoShift').addEventListener('change',event=>{
+  PARAMS.autoShift=event.target.checked;renderGantt(false);
+  announce(PARAMS.autoShift?'自动顺延已开启。':'自动顺延已关闭，拖动前置任务会留下依赖冲突。');
+});
+$('showCritical').addEventListener('change',event=>{
+  PARAMS.showCritical=event.target.checked;renderGantt(false);
+});
+$('showProgress').addEventListener('change',event=>{
+  PARAMS.showProgress=event.target.checked;renderGantt(false);
+});
+renderGantt(false);
+</script>
+</body>
+</html>

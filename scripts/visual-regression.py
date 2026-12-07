@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import threading
 import shutil
+from manifest_decode import decode_asset_manifest
 import tempfile
 import zipfile
 import time
@@ -141,11 +142,10 @@ def capture(page, mode, theme):
         assert target.get_attribute("hidden") is None, "设置视图未显示"
         return target.screenshot(animations="disabled")
     if mode in ("dialog", "mobile-dialog"):
-        if mode == "mobile-dialog":
-            # This baseline was recorded against aurora-field. New featured
-            # assets may reorder the list; compare the same dialog specimen.
-            page.locator('.project-item[data-id="aurora-field"] .project-row').click()
-            expect(page.locator(".topbar #preview-title")).to_have_text("背景效果实验室")
+        # This baseline was recorded against aurora-field. New featured
+        # assets may reorder the list; compare the same dialog specimen.
+        page.locator('.project-item[data-id="aurora-field"] .project-row').click()
+        expect(page.locator(".topbar #preview-title")).to_have_text("背景效果实验室")
         page.locator("#preview-info").click()
         dialog = page.locator("#project-dialog")
         dialog.wait_for(state="visible")
@@ -1406,7 +1406,7 @@ def verify_synthetic_grouped_directory(browser, origin):
     """5000 个合成目录条目只用于测试，不写入真实资产或发布内容。"""
     context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN")
     try:
-        source=json.loads((ROOT/"content/assets.json").read_text(encoding="utf-8"))
+        source=decode_asset_manifest(json.loads((ROOT/"content/assets.json").read_text(encoding="utf-8")))
         sample=next(item for item in source if item["id"]=="ui-foundation-kit")
         assets=[dict(sample,id=f"stress-{i}",title=f"Stress {i:04d}",technologies=[f"Tech {i//50:03d}"]) for i in range(5000)]
         page=context.new_page()
@@ -3175,7 +3175,7 @@ def verify_interaction_examples(browser, origin):
 
 def verify_standalone_delivery(browser):
     """在不含主站文件的临时 HTTP 根目录运行真实发布文件与 ZIP。"""
-    assets=json.loads((DIST/"content/assets.json").read_text(encoding="utf-8"))
+    assets=decode_asset_manifest(json.loads((DIST/"content/assets.json").read_text(encoding="utf-8")))
     by_id={item["id"]:item for item in assets}
     with tempfile.TemporaryDirectory(prefix="ui-vault-delivery-") as temp:
         root=Path(temp)

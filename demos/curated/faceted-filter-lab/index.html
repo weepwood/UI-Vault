@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>组合筛选实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --chip（条件芯片色）/ --zero（零结果提示色）
+   与圆角 --radius 可调。
+   布局阈值：920px 以下筛选栏移到结果上方并横向排布；芯片行保留最小高度，条件清空时结果不跳位。
+   交互参数：JS 顶部 PARAMS（showFacetCounts 分面计数开关、tagMode 标签组合 any/all、
+   keywordDebounceMs 关键词防抖、historyLimit 撤销栈上限）。
+   组合语义：同维度多选为「或」，跨维度为「与」（标签维度可切「且」）；分面计数按
+   「其他维度约束下该值单独命中数」计算，见 facetCount。条件变更统一走 commitFilters，
+   负责入撤销栈、写 URL hash 与播报；零结果放宽建议在 relaxSuggestions 逐条件试算。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--chip:#0f62fe;--chip-soft:#e3eff8;
+--zero:#b26a00;--zero-soft:#fdf0dc;--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:74ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);gap:14px;align-items:start}
+.rail,.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.rail h2,.stage h2{font-size:13px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.facet{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 4px}
+.facet legend{font-size:13px;font-weight:650;padding:0;float:left;width:100%;margin-bottom:8px}
+.facet .clear-one{float:right;border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.facet .clear-one:disabled{color:var(--muted);cursor:not-allowed}
+.checkrow{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px}
+.checkrow input{width:16px;height:16px;accent-color:var(--accent);flex:none}
+.checkrow .cnt{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.checkrow.is-zero{color:var(--muted)}
+.tagcloud{display:flex;flex-wrap:wrap;gap:6px;clear:both;padding-bottom:8px}
+.tagbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12px}
+.tagbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.tagbtn .cnt{opacity:.75;font-variant-numeric:tabular-nums;margin-left:4px}
+.kw{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel);color:var(--ink)}
+.heatrow{display:flex;align-items:center;gap:10px;clear:both;padding-bottom:8px}
+.heatrow input[type="range"]{flex:1}
+.heatval{font-variant-numeric:tabular-nums;font-size:13px;min-width:64px;text-align:right}
+.tuning{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.tuning h3{font-size:13px;margin:0 0 8px}
+.tuning .field{margin-bottom:12px}
+.tuning label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
+.tuning .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:4px 0 0}
+.tuning input[type="range"]{width:100%}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--surface);color:var(--muted);padding:7px 0;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:650}
+.readout{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}
+.readout div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
+.readout b{display:block;font-size:16px}.readout span{font-size:11px;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn:hover{border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.count{font-size:13px;color:var(--muted)}.count b{color:var(--ink);font-size:15px}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;padding:6px 8px;border:1px dashed var(--line);border-radius:12px;background:var(--panel);margin-bottom:12px}
+.chiprow .none{color:var(--muted);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip-soft);color:var(--chip);border:1px solid var(--chip);border-radius:999px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600}
+.chip button{border:0;background:var(--chip);color:#fff;width:18px;height:18px;border-radius:50%;line-height:1;font-size:12px;padding:0;display:grid;place-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(208px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);animation:rise .22s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card h3{font-size:14px;margin:0 0 6px;line-height:1.45}
+.card .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:9px}
+.badge{font-size:11px;font-weight:650;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent)}
+.badge.cur{background:var(--zero-soft);color:var(--zero)}
+.minichip{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+.heatbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.heatbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.card .foot{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:6px;font-variant-numeric:tabular-nums}
+.empty{border:1px solid var(--zero);background:var(--zero-soft);border-radius:14px;padding:16px}
+.empty h3{margin:0 0 6px;font-size:15px}
+.empty p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.7}
+.empty ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}
+.empty li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.7}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:920px){.layout{grid-template-columns:1fr}.rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 18px}.rail h2,.rail .note{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>组合筛选 · 条件芯片、结果计数与撤销恢复</h1>
+      <p class="sub">虚构的 60 条资产列表，四个维度即时组合：分类与标签同维度多选为「或」、跨维度为「与」（标签可切「且」）。已选条件以芯片呈现可逐个移除，每次变更都可撤销/重做，零结果时逐条试算「移除哪个条件能恢复多少条」，筛选状态同步进 URL hash，复制链接打开即可恢复。</p>
+    </div>
+    <span class="source">手工精选 · draft</span>
+  </header>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-title">
+      <h2 id="rail-title">筛选条件</h2>
+      <p class="note">键盘：Tab 依次经过各控件，空格勾选；按 <kbd>/</kbd> 跳到关键词框，Esc 清空关键词；Ctrl/⌘+Z 撤销上一步筛选，Ctrl/⌘+Shift+Z 重做。每个维度右上角可单独清除本维度。</p>
+
+      <fieldset class="facet" id="facet-cats">
+        <legend>分类 <button class="clear-one" type="button" data-clear="cats" disabled>清除</button></legend>
+        <div id="cat-list"></div>
+      </fieldset>
+
+      <fieldset class="facet" id="facet-tags">
+        <legend>标签 <button class="clear-one" type="button" data-clear="tags" disabled>清除</button></legend>
+        <div class="tagcloud" id="tag-list"></div>
+      </fieldset>
+
+      <fieldset class="facet" id="facet-heat">
+        <legend>热度下限 <button class="clear-one" type="button" data-clear="heat" disabled>清除</button></legend>
+        <div class="heatrow">
+          <input type="range" id="heat-range" min="0" max="100" step="10" value="0" aria-label="热度下限">
+          <span class="heatval" id="heat-val">不限</span>
+        </div>
+      </fieldset>
+
+      <fieldset class="facet" id="facet-more">
+        <legend>更多 <button class="clear-one" type="button" data-clear="more" disabled>清除</button></legend>
+        <label class="checkrow"><input type="checkbox" id="curated-only"> 仅手工精选 <span class="cnt" id="curated-cnt"></span></label>
+        <input class="kw" id="keyword" type="search" placeholder="关键词，如：拖拽 / 表单" aria-label="关键词" autocomplete="off">
+      </fieldset>
+
+      <div class="tuning">
+        <h3>实验参数</h3>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="opt-counts" checked> 显示分面计数</label>
+          <p class="hint">计数口径：其他维度约束下，该值单独能命中的条数；关掉可对照「选了才知道剩多少」的盲选感。</p>
+        </div>
+        <div class="field">
+          <label>标签组合方式</label>
+          <div class="seg" role="group" aria-label="标签组合方式">
+            <button type="button" id="tagmode-any" aria-pressed="true">任一（或）</button>
+            <button type="button" id="tagmode-all" aria-pressed="false">全部（且）</button>
+          </div>
+          <p class="hint">切到「且」后必须同时带全部已选标签，结果收窄更快，也更容易零结果。</p>
+        </div>
+        <div class="field">
+          <label for="opt-debounce">关键词防抖 <span id="debounce-val">250ms</span></label>
+          <input type="range" id="opt-debounce" min="0" max="600" step="50" value="250">
+          <p class="hint">防抖期间不入撤销栈；停顿后整词作为一步入栈。</p>
+        </div>
+        <div class="readout" aria-label="状态读数">
+          <div><b id="ro-conds">0</b><span>已选条件</span></div>
+          <div><b id="ro-history">0</b><span>可撤销步数</span></div>
+          <div><b id="ro-hash">0</b><span>hash 字符</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage" aria-labelledby="stage-title">
+      <h2 id="stage-title">资产结果</h2>
+      <p class="note">数据为虚构演示数据，不会真正请求或保存。条件芯片按维度固定顺序排列，移除邻居时其余芯片不换位；芯片行保留最小高度，清空条件时结果区不跳位。</p>
+      <div class="toolbar">
+        <span class="count" id="result-count">显示 <b>60</b> / 60 条</span>
+        <button class="btn" id="undo-btn" type="button" disabled>撤销上一步</button>
+        <button class="btn" id="redo-btn" type="button" disabled>重做</button>
+        <button class="btn" id="clear-all-btn" type="button" disabled>清除全部条件</button>
+        <button class="btn primary" id="copy-link-btn" type="button">复制筛选链接</button>
+      </div>
+      <div class="chiprow" id="chip-row" aria-label="已选筛选条件"></div>
+      <div class="grid" id="result-grid"></div>
+      <div class="empty" id="empty-box" hidden></div>
+    </section>
+  </div>
+
+  <p class="sr-only" id="live" aria-live="polite"></p>
+
+  <footer>
+    来源：交互方向参考 <a href="https://carbondesignsystem.com/patterns/filtering/">Carbon Design System · Filtering 模式</a>（多类别筛选、即时更新、已应用筛选指示与计数、逐类清除与全部清除）；上游 <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。本实验为独立重实现，未复制或移植 Carbon 源码，未引入依赖；资产为虚构演示数据，hash 只写当前页面地址，不发送到任何服务器。
+  </footer>
+</div>
+<script>
+'use strict';
+/* 组合筛选实验：多维度条件状态机。
+   状态只有一份 state；所有变更经 commitFilters 入撤销栈、写 hash、重渲染并播报。
+   匹配语义：同维度多选「或」、跨维度「与」，标签维度可切「且」（tagMode）。 */
+const PARAMS={showFacetCounts:true,tagMode:'any',keywordDebounceMs:250,historyLimit:30};
+
+const CATS=['动效','布局','组件','风格','数据'];
+const TAGS=['键盘','拖拽','表单','图表','导航','编辑','无障碍','性能'];
+const NAME_PARTS={
+  '动效':['惯性抛掷','弹簧跟随','网格重排','共享元素','滚动显现','磁吸吸附','弹性边界','逐字入场','视差分层','形变展开','涟漪反馈','拖尾残影'],
+  '布局':['粘性叙事','三栏工作台','瀑布流','编辑器外壳','周视图网格','分屏对比','卡片墙','侧栏折叠','全屏预览','响应式栅格','抽屉分层','画布平移'],
+  '组件':['内联编辑','提及补全','权限矩阵','级联多选','模态对话框','分步表单','拖放上传','富文本工具','命令面板','看板拖拽','虚拟列表','组合筛选'],
+  '风格':['暖色工作台','玻璃拟态','新拟态','极简线框','深色霓虹','纸感排版','像素复古','柔和渐变','高对比','圆角粘土','金属拉丝','水墨留白'],
+  '数据':['图表刷选','差异对比','合并冲突','热力日历','区间选择','排序表格','批量选择','时间线','指标卡片','漏斗分析','散点探索','日志流']
+};
+/* 确定性伪随机：同一份虚构数据每次打开一致，分面计数可复核 */
+function seededRandom(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+const ITEMS=(()=>{
+  const rnd=seededRandom(20261207);const items=[];let n=0;
+  for(const cat of CATS)for(const name of NAME_PARTS[cat]){
+    const tagCount=2+Math.floor(rnd()*2);const tags=new Set();
+    while(tags.size<tagCount)tags.add(TAGS[Math.floor(rnd()*TAGS.length)]);
+    items.push({id:'asset-'+(++n),name,cat,tags:[...tags],
+      heat:Math.round(15+rnd()*85),curated:rnd()<0.28,
+      updated:'2026-'+String(1+Math.floor(rnd()*12)).padStart(2,'0')});
+  }
+  return items;
+})();
+
+function emptyState(){return{cats:new Set(),tags:new Set(),heatMin:0,curatedOnly:false,keyword:'',tagMode:PARAMS.tagMode};}
+let state=emptyState();
+let undoStack=[];let redoStack=[];
+
+function cloneState(s){return{cats:new Set(s.cats),tags:new Set(s.tags),heatMin:s.heatMin,curatedOnly:s.curatedOnly,keyword:s.keyword,tagMode:s.tagMode};}
+function sameState(a,b){
+  return a.heatMin===b.heatMin&&a.curatedOnly===b.curatedOnly&&a.keyword===b.keyword&&a.tagMode===b.tagMode
+    &&a.cats.size===b.cats.size&&a.tags.size===b.tags.size
+    &&[...a.cats].every(v=>b.cats.has(v))&&[...a.tags].every(v=>b.tags.has(v));
+}
+
+/* 单条匹配；skipDim 用于分面计数与放宽试算时忽略某个维度 */
+function matchesState(item,s,skipDim){
+  if(skipDim!=='cats'&&s.cats.size&&!s.cats.has(item.cat))return false;
+  if(skipDim!=='tags'&&s.tags.size){
+    if(s.tagMode==='all'){for(const t of s.tags)if(!item.tags.includes(t))return false;}
+    else if(![...s.tags].some(t=>item.tags.includes(t)))return false;
+  }
+  if(skipDim!=='heat'&&item.heat<s.heatMin)return false;
+  if(skipDim!=='curated'&&s.curatedOnly&&!item.curated)return false;
+  if(skipDim!=='keyword'&&s.keyword){
+    const hay=(item.name+' '+item.cat+' '+item.tags.join(' ')).toLowerCase();
+    if(!hay.includes(s.keyword.toLowerCase()))return false;
+  }
+  return true;
+}
+function applyFilters(s){return ITEMS.filter(item=>matchesState(item,s));}
+
+/* 分面计数：其他维度约束下，该值单独命中的条数（不含本维度已选的并集） */
+function facetCount(dim,value){
+  return ITEMS.filter(item=>{
+    if(!matchesState(item,state,dim))return false;
+    if(dim==='cats')return item.cat===value;
+    if(dim==='tags')return item.tags.includes(value);
+    if(dim==='curated')return item.curated;
+    return true;
+  }).length;
+}
+
+/* 已选条件清单：固定维度顺序，芯片与放宽试算共用同一份描述 */
+function activeConditions(s){
+  const list=[];
+  for(const c of CATS)if(s.cats.has(c))list.push({dim:'cats',value:c,label:'分类：'+c});
+  for(const t of TAGS)if(s.tags.has(t))list.push({dim:'tags',value:t,label:'标签：'+t+(s.tagMode==='all'?'（且）':'')});
+  if(s.heatMin>0)list.push({dim:'heat',value:s.heatMin,label:'热度 ≥ '+s.heatMin});
+  if(s.curatedOnly)list.push({dim:'curated',value:true,label:'仅手工精选'});
+  if(s.keyword)list.push({dim:'keyword',value:s.keyword,label:'关键词：“'+s.keyword+'”'});
+  return list;
+}
+function withoutCondition(s,cond){
+  const next=cloneState(s);
+  if(cond.dim==='cats')next.cats.delete(cond.value);
+  else if(cond.dim==='tags')next.tags.delete(cond.value);
+  else if(cond.dim==='heat')next.heatMin=0;
+  else if(cond.dim==='curated')next.curatedOnly=false;
+  else if(cond.dim==='keyword')next.keyword='';
+  return next;
+}
+/* 零结果放宽建议：逐个条件试算单独移除后能恢复多少条，按恢复数降序 */
+function relaxSuggestions(){
+  return activeConditions(state)
+    .map(cond=>({cond,recovered:applyFilters(withoutCondition(state,cond)).length}))
+    .sort((a,b)=>b.recovered-a.recovered);
+}
+
+/* ---- URL hash 序列化：只写 hash，不动路径，兼容 /UI-Vault/ 子路径与 file:// ---- */
+function serializeHash(s){
+  const payload={};
+  if(s.cats.size)payload.c=[...s.cats];
+  if(s.tags.size)payload.t=[...s.tags];
+  if(s.heatMin>0)payload.h=s.heatMin;
+  if(s.curatedOnly)payload.u=1;
+  if(s.keyword)payload.k=s.keyword;
+  if(s.tagMode==='all')payload.m='all';
+  if(!Object.keys(payload).length)return'';
+  return'#f='+encodeURIComponent(JSON.stringify(payload));
+}
+function restoreFromHash(){
+  const match=location.hash.match(/#f=([^&]+)/);
+  if(!match)return null;
+  let payload;
+  try{payload=JSON.parse(decodeURIComponent(match[1]));}catch(e){return null;}
+  if(!payload||typeof payload!=='object')return null;
+  const s=emptyState();
+  if(Array.isArray(payload.c))for(const v of payload.c)if(CATS.includes(v))s.cats.add(v);
+  if(Array.isArray(payload.t))for(const v of payload.t)if(TAGS.includes(v))s.tags.add(v);
+  if(typeof payload.h==='number')s.heatMin=Math.min(100,Math.max(0,Math.round(payload.h/10)*10));
+  if(payload.u)s.curatedOnly=true;
+  if(typeof payload.k==='string')s.keyword=payload.k.slice(0,40);
+  if(payload.m==='all')s.tagMode='all';
+  return activeConditions(s).length||s.tagMode==='all'?s:null;
+}
+function writeHash(){
+  const hash=serializeHash(state);
+  try{history.replaceState(null,'',hash||location.pathname+location.search);}
+  catch(e){try{location.hash=hash;}catch(_){/* 沙盒 iframe 可能禁止改地址，筛选本身不受影响 */}}
+  document.getElementById('ro-hash').textContent=String(hash.length);
+}
+
+/* ---- 变更入口：入栈、清重做、写 hash、渲染、播报 ---- */
+const live=document.getElementById('live');
+function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function commitFilters(next,what){
+  if(sameState(state,next))return;
+  undoStack.push(cloneState(state));
+  if(undoStack.length>PARAMS.historyLimit)undoStack.shift();
+  redoStack=[];
+  state=next;
+  syncControls();renderAll();writeHash();
+  const n=applyFilters(state).length;
+  announce(what+'，显示 '+n+' / '+ITEMS.length+' 条'+(n===0?'。没有结果，可按放宽建议移除条件，或撤销上一步。':''));
+}
+function undoFilters(){
+  if(!undoStack.length)return;
+  redoStack.push(cloneState(state));
+  state=undoStack.pop();
+  syncControls();renderAll();writeHash();
+  announce('已撤销上一步筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
+}
+function redoFilters(){
+  if(!redoStack.length)return;
+  undoStack.push(cloneState(state));
+  state=redoStack.pop();
+  syncControls();renderAll();writeHash();
+  announce('已重做筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
+}
+function removeCondition(cond){
+  commitFilters(withoutCondition(state,cond),'已移除条件「'+cond.label+'」');
+}
+function clearAllFilters(){
+  const next=emptyState();next.tagMode=state.tagMode;
+  commitFilters(next,'已清除全部筛选条件');
+}
+function clearDimension(dim){
+  const next=cloneState(state);
+  if(dim==='cats')next.cats.clear();
+  else if(dim==='tags')next.tags.clear();
+  else if(dim==='heat')next.heatMin=0;
+  else if(dim==='more'){next.curatedOnly=false;next.keyword='';}
+  commitFilters(next,'已清除本维度条件');
+}
+
+/* ---- 渲染 ---- */
+function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!=null)node.textContent=text;return node;}
+
+function renderFacets(){
+  const catList=document.getElementById('cat-list');catList.textContent='';
+  for(const cat of CATS){
+    const label=el('label','checkrow');
+    const box=document.createElement('input');box.type='checkbox';box.checked=state.cats.has(cat);
+    box.dataset.cat=cat;box.setAttribute('aria-label','分类 '+cat);
+    label.append(box,document.createTextNode(cat));
+    if(PARAMS.showFacetCounts){
+      const cnt=facetCount('cats',cat);
+      if(cnt===0&&!state.cats.has(cat))label.classList.add('is-zero');
+      label.append(el('span','cnt',String(cnt)));
+    }
+    catList.append(label);
+  }
+  const tagList=document.getElementById('tag-list');tagList.textContent='';
+  for(const tag of TAGS){
+    const btn=el('button','tagbtn',tag);btn.type='button';btn.dataset.tag=tag;
+    btn.setAttribute('aria-pressed',String(state.tags.has(tag)));
+    btn.setAttribute('aria-label','标签 '+tag);
+    if(PARAMS.showFacetCounts)btn.append(el('span','cnt',String(facetCount('tags',tag))));
+    tagList.append(btn);
+  }
+  document.getElementById('curated-cnt').textContent=PARAMS.showFacetCounts?String(facetCount('curated',true)):'';
+  document.querySelector('[data-clear="cats"]').disabled=!state.cats.size;
+  document.querySelector('[data-clear="tags"]').disabled=!state.tags.size;
+  document.querySelector('[data-clear="heat"]').disabled=state.heatMin===0;
+  document.querySelector('[data-clear="more"]').disabled=!state.curatedOnly&&!state.keyword;
+}
+
+function renderChips(){
+  const row=document.getElementById('chip-row');row.textContent='';
+  const conds=activeConditions(state);
+  if(!conds.length){row.append(el('span','none','未选条件，显示全部资产'));return;}
+  for(const cond of conds){
+    const chip=el('span','chip',cond.label);
+    const btn=el('button',null,'×');btn.type='button';
+    btn.setAttribute('aria-label','移除筛选：'+cond.label);
+    btn.addEventListener('click',()=>removeCondition(cond));
+    chip.append(btn);row.append(chip);
+  }
+}
+
+function renderResults(results){
+  const grid=document.getElementById('result-grid');grid.textContent='';
+  for(const item of results){
+    const card=el('article','card');
+    card.append(el('h3',null,item.name));
+    const meta=el('div','meta');
+    meta.append(el('span','badge',item.cat));
+    if(item.curated)meta.append(el('span','badge cur','手工精选'));
+    for(const t of item.tags)meta.append(el('span','minichip',t));
+    card.append(meta);
+    const bar=el('div','heatbar');const fill=document.createElement('i');fill.style.width=item.heat+'%';
+    bar.append(fill);bar.setAttribute('role','img');bar.setAttribute('aria-label','热度 '+item.heat);
+    card.append(bar);
+    const foot=el('div','foot');
+    foot.append(el('span',null,'热度 '+item.heat),el('span',null,'更新 '+item.updated));
+    card.append(foot);
+    grid.append(card);
+  }
+}
+
+function renderEmpty(){
+  const box=document.getElementById('empty-box');box.textContent='';
+  box.append(el('h3',null,'没有符合全部条件的结果'));
+  const suggestions=relaxSuggestions();
+  const helpful=suggestions.filter(s=>s.recovered>0);
+  if(helpful.length){
+    box.append(el('p',null,'逐条试算过：单独移除下面某个条件就能恢复结果，恢复条数已标出。也可以撤销上一步，回到刚才还有结果的状态。'));
+    const list=el('ul');
+    for(const {cond,recovered} of helpful){
+      const li=el('li');
+      const btn=el('button','btn','移除「'+cond.label+'」');btn.type='button';
+      btn.addEventListener('click',()=>removeCondition(cond));
+      li.append(btn,el('span',null,'可恢复 '+recovered+' 条'));
+      list.append(li);
+    }
+    box.append(list);
+  }else{
+    box.append(el('p',null,'单独移除任何一个条件都恢复不了结果，说明至少两个条件互相冲突。建议撤销上一步，或清除全部条件重新组合。'));
+  }
+  const actions=el('div','toolbar');
+  const undoBtn=el('button','btn primary','撤销上一步筛选');undoBtn.type='button';
+  undoBtn.disabled=!undoStack.length;
+  undoBtn.addEventListener('click',undoFilters);
+  const clearBtn=el('button','btn','清除全部条件');clearBtn.type='button';
+  clearBtn.addEventListener('click',clearAllFilters);
+  actions.append(undoBtn,clearBtn);
+  box.append(actions);
+}
+
+function renderAll(){
+  const results=applyFilters(state);
+  renderFacets();renderChips();
+  document.getElementById('result-count').innerHTML='显示 <b>'+results.length+'</b> / '+ITEMS.length+' 条';
+  document.getElementById('result-grid').hidden=results.length===0;
+  document.getElementById('empty-box').hidden=results.length!==0;
+  if(results.length)renderResults(results);else renderEmpty();
+  document.getElementById('undo-btn').disabled=!undoStack.length;
+  document.getElementById('redo-btn').disabled=!redoStack.length;
+  document.getElementById('clear-all-btn').disabled=!activeConditions(state).length;
+  document.getElementById('ro-conds').textContent=String(activeConditions(state).length);
+  document.getElementById('ro-history').textContent=String(undoStack.length);
+}
+
+/* 控件与 state 对齐（撤销/恢复/芯片移除后回写勾选状态） */
+function syncControls(){
+  document.getElementById('heat-range').value=String(state.heatMin);
+  document.getElementById('heat-val').textContent=state.heatMin>0?'≥ '+state.heatMin:'不限';
+  document.getElementById('curated-only').checked=state.curatedOnly;
+  const kw=document.getElementById('keyword');
+  if(kw.value!==state.keyword)kw.value=state.keyword;
+  document.getElementById('tagmode-any').setAttribute('aria-pressed',String(state.tagMode==='any'));
+  document.getElementById('tagmode-all').setAttribute('aria-pressed',String(state.tagMode==='all'));
+}
+
+/* ---- 事件 ---- */
+document.getElementById('cat-list').addEventListener('change',e=>{
+  const cat=e.target.dataset&&e.target.dataset.cat;if(!cat)return;
+  const next=cloneState(state);
+  if(e.target.checked)next.cats.add(cat);else next.cats.delete(cat);
+  commitFilters(next,(e.target.checked?'已选分类「':'已取消分类「')+cat+'」');
+});
+document.getElementById('tag-list').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-tag]');if(!btn)return;
+  const tag=btn.dataset.tag;const next=cloneState(state);
+  if(next.tags.has(tag))next.tags.delete(tag);else next.tags.add(tag);
+  commitFilters(next,(next.tags.has(tag)?'已选标签「':'已取消标签「')+tag+'」');
+});
+const heatRange=document.getElementById('heat-range');
+heatRange.addEventListener('input',()=>{
+  document.getElementById('heat-val').textContent=+heatRange.value>0?'≥ '+heatRange.value:'不限';
+});
+heatRange.addEventListener('change',()=>{
+  const next=cloneState(state);next.heatMin=+heatRange.value;
+  commitFilters(next,next.heatMin>0?'热度下限设为 '+next.heatMin:'已取消热度下限');
+});
+document.getElementById('curated-only').addEventListener('change',e=>{
+  const next=cloneState(state);next.curatedOnly=e.target.checked;
+  commitFilters(next,e.target.checked?'只看手工精选':'已取消仅手工精选');
+});
+let keywordTimer=null;
+const keywordInput=document.getElementById('keyword');
+keywordInput.addEventListener('input',()=>{
+  clearTimeout(keywordTimer);
+  keywordTimer=setTimeout(()=>{
+    const next=cloneState(state);next.keyword=keywordInput.value.trim();
+    commitFilters(next,next.keyword?'关键词「'+next.keyword+'」':'已清除关键词');
+  },PARAMS.keywordDebounceMs);
+});
+keywordInput.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&keywordInput.value){
+    e.preventDefault();clearTimeout(keywordTimer);keywordInput.value='';
+    const next=cloneState(state);next.keyword='';
+    commitFilters(next,'已清除关键词');
+  }
+});
+document.querySelectorAll('[data-clear]').forEach(btn=>{
+  btn.addEventListener('click',()=>clearDimension(btn.dataset.clear));
+});
+document.getElementById('undo-btn').addEventListener('click',undoFilters);
+document.getElementById('redo-btn').addEventListener('click',redoFilters);
+document.getElementById('clear-all-btn').addEventListener('click',clearAllFilters);
+
+async function copyShareLink(){
+  writeHash();
+  const url=location.href;
+  try{
+    await navigator.clipboard.writeText(url);
+    announce('筛选链接已复制，打开后会恢复当前 '+activeConditions(state).length+' 个条件');
+  }catch(e){
+    announce('自动复制失败，地址栏 hash 已更新为当前筛选，可手动复制整条地址分享');
+  }
+}
+document.getElementById('copy-link-btn').addEventListener('click',copyShareLink);
+
+/* 实验参数：计数开关与防抖不入撤销栈；标签组合方式是筛选语义，入栈 */
+document.getElementById('opt-counts').addEventListener('change',e=>{
+  PARAMS.showFacetCounts=e.target.checked;renderFacets();
+  announce(e.target.checked?'已显示分面计数':'已隐藏分面计数');
+});
+document.getElementById('opt-debounce').addEventListener('input',e=>{
+  PARAMS.keywordDebounceMs=+e.target.value;
+  document.getElementById('debounce-val').textContent=PARAMS.keywordDebounceMs+'ms';
+});
+for(const mode of ['any','all']){
+  document.getElementById('tagmode-'+mode).addEventListener('click',()=>{
+    if(state.tagMode===mode)return;
+    const next=cloneState(state);next.tagMode=mode;
+    commitFilters(next,mode==='all'?'标签组合改为全部命中（且）':'标签组合改为任一命中（或）');
+  });
+}
+
+document.addEventListener('keydown',e=>{
+  const tag=(e.target&&e.target.tagName)||'';
+  const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+  if(e.key==='/'&&!typing){e.preventDefault();keywordInput.focus();keywordInput.select();return;}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+    e.preventDefault();
+    if(e.shiftKey)redoFilters();else undoFilters();
+  }
+});
+
+/* ---- 初始化：优先从 hash 恢复（分享链接），恢复本身不入撤销栈 ---- */
+(function init(){
+  const restored=restoreFromHash();
+  if(restored){
+    state=restored;
+    syncControls();renderAll();writeHash();
+    announce('已从链接恢复筛选条件，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
+  }else{
+    syncControls();renderAll();writeHash();
+  }
+})();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT,inspectCatalog} from '../scripts/lib/catalog.mjs';
 import {projectPreviewMarkup} from '../assets/core/workbench.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 test('VS Code 2026 条目使用新仓库及独立的 Pages 在线预览',async()=>{
   const {errors,items}=await inspectCatalog();
@@ -17,7 +18,7 @@ test('VS Code 2026 条目使用新仓库及独立的 Pages 在线预览',async()
   assert.equal(item.source,'external');
   assert.equal(item.preview,undefined);
   assert.notEqual(item.copyable,true);
-  const manifest=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+  const manifest=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
   assert.deepEqual(manifest.find(asset=>asset.id===item.id),item);
   const markup=projectPreviewMarkup(item);
   assert.ok(markup.includes('src="'+item.siteUrl+'"'));

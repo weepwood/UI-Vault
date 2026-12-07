@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>粘性视觉 · 滚动叙事布局实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --warm，场景色在 .scene[data-scene] 中逐个覆盖。
+   布局阈值：860px 以下改为顶部粘性视觉 + 下方步骤；桌面为左视觉 / 右步骤双栏。
+   交互参数：JS 顶部 PARAMS（stickyTop 粘性偏移、stepHeight 步高 vh、triggerTop/triggerBottom
+   判定带 rootMargin）。控制栏滑杆只改运行时副本与 CSS 变量，不改默认值。
+   判定带越窄，步骤切换越集中在视口中部；步高越大，阅读节奏越慢、粘性停留越久。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#5d6f7a;
+  --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8; --warm:#c2543a;
+  --sticky-top:24px; --step-height:82vh; --radius:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html.reduce-motion{scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 30px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.65;max-width:64ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.story{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(290px,.95fr);gap:18px;align-items:start}
+.story:focus-visible{outline-offset:6px;border-radius:var(--radius)}
+.visual{position:sticky;top:var(--sticky-top);height:calc(100vh - var(--sticky-top) - 24px);min-height:560px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+  display:grid;grid-template-rows:minmax(0,1fr) auto}
+.stage{position:relative;overflow:hidden;background:
+  radial-gradient(circle,#d3dde4 1.2px,transparent 1.3px) 0 0/26px 26px,var(--panel)}
+.stage-head{position:absolute;left:18px;right:18px;top:16px;z-index:3;display:flex;justify-content:space-between;
+  gap:12px;align-items:baseline;color:var(--muted);font-size:12px}
+.stage-head strong{color:var(--ink);font-size:13px}
+.scene{position:absolute;inset:58px 22px 24px;opacity:0;transform:translateY(14px) scale(.985);
+  transition:opacity .45s ease,transform .45s ease;pointer-events:none;display:grid;align-content:center}
+.scene.is-active{opacity:1;transform:none;pointer-events:auto}
+.scene-card{background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);
+  border-radius:16px;padding:clamp(18px,3vw,30px);box-shadow:0 18px 44px rgb(30 43 52/.08)}
+.scene .kicker{margin:0 0 8px;color:var(--scene-accent,var(--accent));font-size:12px;font-weight:700;letter-spacing:.12em}
+.scene h2{margin:0;font-size:clamp(26px,4vw,42px);line-height:1.12;letter-spacing:-.02em}
+.scene .metric{margin:14px 0 4px;font-size:clamp(38px,6vw,64px);line-height:1;font-weight:750;
+  color:var(--scene-accent,var(--accent));font-variant-numeric:tabular-nums}
+.scene .metric small{font-size:.34em;color:var(--muted);font-weight:600;margin-left:6px}
+.scene .note{margin:8px 0 0;color:var(--muted);line-height:1.65}
+.bars{display:flex;align-items:end;gap:8px;height:132px;margin-top:22px;border-bottom:1px solid var(--line);padding:0 4px}
+.bars i{flex:1;border-radius:7px 7px 0 0;background:color-mix(in srgb,var(--scene-accent,var(--accent)) 28%,white);
+  height:var(--h);min-height:12px}
+.bars i.hot{background:var(--scene-accent,var(--accent))}
+.rings{position:relative;height:190px;margin-top:18px}
+.rings i{position:absolute;left:50%;top:50%;border:1px solid color-mix(in srgb,var(--scene-accent,var(--accent)) 45%,white);
+  border-radius:50%;transform:translate(-50%,-50%)}
+.rings i:nth-child(1){width:72px;height:72px;background:var(--scene-accent,var(--accent));border:0}
+.rings i:nth-child(2){width:132px;height:132px}
+.rings i:nth-child(3){width:192px;height:192px}
+.rings b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-size:22px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.compare div{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
+.compare span{display:block;color:var(--muted);font-size:12px}
+.compare strong{display:block;margin-top:6px;font-size:30px;color:var(--scene-accent,var(--accent))}
+.trend{width:100%;height:150px;margin-top:18px}
+.trend polyline{fill:none;stroke:var(--scene-accent,var(--accent));stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.trend circle{fill:var(--surface);stroke:var(--scene-accent,var(--accent));stroke-width:4}
+.actions-list{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.actions-list li{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:11px;
+  padding:11px 13px;background:var(--panel)}
+.actions-list b{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;
+  background:var(--scene-accent,var(--accent));color:#fff;font-size:12px}
+.visual-foot{border-top:1px solid var(--line);padding:13px 16px 15px;display:grid;gap:11px;background:var(--surface)}
+.progress-row{display:flex;align-items:center;gap:12px}
+.progress-track{flex:1;height:6px;border-radius:999px;background:var(--accent-soft);overflow:hidden}
+.progress-fill{height:100%;width:20%;border-radius:inherit;background:var(--accent);transition:width .35s ease}
+.progress-text{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.progress-text strong{color:var(--ink)}
+.controls{display:grid;grid-template-columns:1fr 1fr auto;gap:10px 16px;align-items:end}
+.control{display:grid;gap:5px}
+.control label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.control output{color:var(--ink);font-variant-numeric:tabular-nums}
+.control input[type="range"]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:7px;align-items:center;font-size:13px;padding-bottom:3px;white-space:nowrap}
+.check input{accent-color:var(--accent)}
+.nav-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nav-buttons{display:flex;gap:8px}
+.nav-buttons button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:10px;padding:8px 14px;font-size:13px}
+.nav-buttons button:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent)}
+.nav-buttons button:disabled{opacity:.42;cursor:not-allowed}
+.dots{display:flex;gap:7px}
+.dots button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
+  color:var(--muted);font-size:12px;padding:0}
+.dots button[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.steps{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.step{min-height:var(--step-height);display:grid;align-items:center;padding:28px 0}
+.step-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:clamp(20px,3vw,32px);opacity:.48;transform:translateY(10px);
+  transition:opacity .35s ease,transform .35s ease,border-color .35s ease}
+.step.is-active .step-card{opacity:1;transform:none;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
+  box-shadow:0 16px 40px rgb(30 43 52/.08)}
+.step .num{margin:0 0 10px;color:var(--accent);font-size:12px;font-weight:750;letter-spacing:.14em}
+.step h2{margin:0;font-size:clamp(24px,3.4vw,36px);line-height:1.18;letter-spacing:-.015em}
+.step p{margin:14px 0 0;color:var(--muted);line-height:1.8;font-size:15px}
+.step .takeaway{margin-top:18px;border-left:3px solid var(--warm);padding:2px 0 2px 12px;color:var(--ink);font-weight:600}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:4px 2px 0}
+footer{margin-top:22px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;
+  color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){
+  .story{grid-template-columns:1fr;gap:0}
+  .visual{top:var(--sticky-top);height:auto;min-height:0;max-height:calc(100vh - var(--sticky-top) - 12px);
+    z-index:5;box-shadow:0 14px 34px rgb(30 43 52/.12)}
+  .stage{min-height:300px}
+  .scene{inset:50px 14px 16px}
+  .scene-card{padding:18px}
+  .bars{height:86px}
+  .rings{height:128px}
+  .rings i:nth-child(3){width:128px;height:128px}
+  .rings i:nth-child(2){width:92px;height:92px}
+  .trend{height:96px}
+  .controls{grid-template-columns:1fr 1fr}
+  .check{grid-column:1/-1}
+  .step{min-height:calc(var(--step-height) * .82);padding:22px 0}
+}
+@media (max-width:480px){
+  h1{font-size:18px}
+  .stage{min-height:272px}
+  .scene .metric{font-size:40px}
+  .compare strong{font-size:24px}
+  .nav-row{align-items:flex-start;flex-direction:column}
+  .dots button{width:26px;height:26px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:0ms!important;animation-duration:0ms!important}
+  .scene,.step-card{transform:none}
+}
+html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{
+  transition-duration:0ms!important;animation-duration:0ms!important}
+html.reduce-motion .scene,html.reduce-motion .step-card{transform:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>粘性视觉 · 滚动叙事布局</h1>
+      <p class="sub">左侧视觉面板粘在视口里，右侧步骤逐段滚过；当前步进入判定带时，视觉、进度与高亮一起切换。适合数据故事、产品说明与长篇案例。</p>
+    </div>
+    <p class="source">参考 <a href="https://github.com/russellsamora/scrollama">Scrollama</a> · MIT</p>
+  </header>
+
+  <main class="story" id="story" tabindex="0"
+    aria-label="滚动叙事演示区。向下滚动查看步骤；聚焦本区域后可用方向键或 PageUp、PageDown 切换上一步和下一步。">
+    <section class="visual" aria-label="粘性视觉面板">
+      <div class="stage">
+        <div class="stage-head"><strong id="stage-title">城市脉搏 · 演示数据</strong><span id="stage-step">第 1 / 5 步</span></div>
+
+        <article class="scene is-active" data-scene="0" style="--scene-accent:#1f6fb2">
+          <div class="scene-card">
+            <p class="kicker">01 · 全景</p>
+            <h2>先把整座城市放进一帧</h2>
+            <p class="metric">12<small>个片区</small></p>
+            <div class="bars" aria-hidden="true">
+              <i style="--h:34%"></i><i style="--h:48%"></i><i style="--h:42%"></i><i style="--h:63%"></i>
+              <i style="--h:57%"></i><i class="hot" style="--h:88%"></i><i style="--h:70%"></i><i style="--h:52%"></i>
+              <i style="--h:66%"></i><i style="--h:45%"></i><i style="--h:58%"></i><i style="--h:39%"></i>
+            </div>
+            <p class="note">先给读者坐标系，再进入细节；粘性面板负责保持上下文不丢失。</p>
+          </div>
+        </article>
+
+        <article class="scene" data-scene="1" style="--scene-accent:#c2543a" aria-hidden="true">
+          <div class="scene-card">
+            <p class="kicker">02 · 峰值</p>
+            <h2>压力集中在早高峰</h2>
+            <p class="metric">08:20<small>峰值时刻</small></p>
+            <div class="rings" aria-hidden="true"><i></i><i></i><i></i><b>峰</b></div>
+            <p class="note">同心圆把注意力收束到一个点，文字只解释为什么这里值得看。</p>
+          </div>
+        </article>
+
+        <article class="scene" data-scene="2" style="--scene-accent:#2e7d6b" aria-hidden="true">
+          <div class="scene-card">
+            <p class="kicker">03 · 对比</p>
+            <h2>中心与外围并不相同</h2>
+            <div class="compare">
+              <div><span>中心片区</span><strong>86%</strong><span>步行可达</span></div>
+              <div><span>外围片区</span><strong>41%</strong><span>步行可达</span></div>
+            </div>
+            <p class="note">对比步骤只保留两个数，避免读者在滚动中重新寻找图例。</p>
+          </div>
+        </article>
+
+        <article class="scene" data-scene="3" style="--scene-accent:#7a5aa6" aria-hidden="true">
+          <div class="scene-card">
+            <p class="kicker">04 · 趋势</p>
+            <h2>一周里，周四最拥挤</h2>
+            <svg class="trend" viewBox="0 0 520 150" role="img" aria-label="一周拥挤度折线，周四达到最高点">
+              <polyline points="20,112 95,92 170,98 245,58 320,34 395,66 470,82"></polyline>
+              <circle cx="20" cy="112" r="7"></circle><circle cx="170" cy="98" r="7"></circle>
+              <circle cx="320" cy="34" r="9"></circle><circle cx="470" cy="82" r="7"></circle>
+            </svg>
+            <p class="note">趋势图不重绘整页，只换视觉层；叙事顺序由右侧步骤控制。</p>
+          </div>
+        </article>
+
+        <article class="scene" data-scene="4" style="--scene-accent:#b7791f" aria-hidden="true">
+          <div class="scene-card">
+            <p class="kicker">05 · 行动</p>
+            <h2>最后落到三件小事</h2>
+            <ul class="actions-list">
+              <li><b>1</b><span>错峰提示提前到出发前一晚</span></li>
+              <li><b>2</b><span>外围片区补齐步行接驳信息</span></li>
+              <li><b>3</b><span>周四增加临时班次与站内引导</span></li>
+            </ul>
+            <p class="note">结论步把前面的观察收束成可执行清单，方便截图与复述。</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="visual-foot">
+        <div class="progress-row">
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+          <p class="progress-text"><strong id="progress-label">步骤 1 / 5</strong> · <span id="progress-percent">20%</span></p>
+        </div>
+        <div class="controls">
+          <div class="control">
+            <label for="sticky-offset">粘性偏移 <output id="sticky-offset-out" for="sticky-offset">24px</output></label>
+            <input id="sticky-offset" type="range" min="8" max="160" step="4" value="24">
+          </div>
+          <div class="control">
+            <label for="step-height">步高 <output id="step-height-out" for="step-height">82vh</output></label>
+            <input id="step-height" type="range" min="62" max="112" step="2" value="82">
+          </div>
+          <label class="check"><input id="reduce-motion" type="checkbox"> 减少动效</label>
+        </div>
+        <div class="nav-row">
+          <div class="nav-buttons">
+            <button type="button" id="prev-step">上一步</button>
+            <button type="button" id="next-step">下一步</button>
+          </div>
+          <div class="dots" id="step-dots" aria-label="步骤导航"></div>
+        </div>
+      </div>
+    </section>
+
+    <ol class="steps" id="steps">
+      <li class="step is-active" data-step="0" aria-current="step">
+        <article class="step-card">
+          <p class="num">STEP 01</p>
+          <h2>先看全景，再谈问题</h2>
+          <p>滚动叙事的第一步不是抛出结论，而是给读者一张稳定的地图。左侧面板粘住不动，右侧文字负责把视线带到下一个问题，读者始终知道自己身在故事的哪一段。</p>
+          <p class="takeaway">粘性视觉的价值，是让上下文在滚动中不消失。</p>
+        </article>
+      </li>
+      <li class="step" data-step="1">
+        <article class="step-card">
+          <p class="num">STEP 02</p>
+          <h2>把峰值单独拎出来</h2>
+          <p>当步骤卡进入视口中部的判定带，IntersectionObserver 触发切换：视觉从全景柱状图收束为峰值同心圆。判定带用 rootMargin 收窄，避免相邻两步同时抢占当前状态。</p>
+          <p class="takeaway">一步只讲一个观察，切换点要可预测。</p>
+        </article>
+      </li>
+      <li class="step" data-step="2">
+        <article class="step-card">
+          <p class="num">STEP 03</p>
+          <h2>对比要足够克制</h2>
+          <p>中心与外围只放两个百分比。滚动时读者没有耐心重读图例，所以对比步把标签、数值和口径放在同一张卡里，文字则补上差异背后的原因。</p>
+          <p class="takeaway">数字越少，滚动中的记忆负担越低。</p>
+        </article>
+      </li>
+      <li class="step" data-step="3">
+        <article class="step-card">
+          <p class="num">STEP 04</p>
+          <h2>趋势负责连接时间</h2>
+          <p>前几步是空间分布，这一步换成一周趋势。视觉面板不离开原位，只更换图层；读者感受到的是同一块画布被逐步标注，而不是跳到一张新页面。</p>
+          <p class="takeaway">同一画布连续标注，比翻页更像讲解。</p>
+        </article>
+      </li>
+      <li class="step" data-step="4">
+        <article class="step-card">
+          <p class="num">STEP 05</p>
+          <h2>结尾回到行动</h2>
+          <p>最后一步把观察翻译成清单。进度条走满、圆点导航停在第五步，读者可以点上一步回看，也可以用键盘在步骤之间移动；减少动效时所有切换直接完成。</p>
+          <p class="takeaway">好的滚动叙事，结尾应该能被一句话复述。</p>
+        </article>
+      </li>
+    </ol>
+  </main>
+
+  <p class="hint">操作：向下滚动推进步骤；点圆点或上一步 / 下一步跳转；聚焦演示区后可用 ↑ ↓ 或 PageUp / PageDown 切换，Home / End 到首尾。粘性偏移与步高滑杆实时生效，移动端视觉面板改为顶部粘性。</p>
+  <p class="sr-only" id="live-region" aria-live="polite"></p>
+
+  <footer>
+    独立重实现：参考 <a href="https://github.com/russellsamora/scrollama">Scrollama</a>
+    （Russell Samora，MIT 许可证）以 IntersectionObserver 判定步骤、CSS position: sticky
+    固定图形的 scrollytelling 交互方向；未复制或移植其源码，未引入依赖，判定与渲染代码为本页原创。
+    页面数据为虚构演示数据。复制本文件时请保留本署名。
+  </footer>
+</div>
+
+<script>
+'use strict';
+/* 参数集中于此：滑杆只改运行时副本与 CSS 变量。 */
+const PARAMS = {
+  stickyTop: 24,        // 粘性面板距视口顶部的偏移（px）
+  stepHeight: 82,       // 每步最小高度（vh），越大节奏越慢
+  triggerTop: '-42%',   // IntersectionObserver 判定带上界（rootMargin）
+  triggerBottom: '-52%' // IntersectionObserver 判定带下界（rootMargin）
+};
+const story = document.getElementById('story');
+const steps = [...document.querySelectorAll('.step')];
+const scenes = [...document.querySelectorAll('.scene')];
+const dotsWrap = document.getElementById('step-dots');
+const progressFill = document.getElementById('progress-fill');
+const progressLabel = document.getElementById('progress-label');
+const progressPercent = document.getElementById('progress-percent');
+const stageStep = document.getElementById('stage-step');
+const prevButton = document.getElementById('prev-step');
+const nextButton = document.getElementById('next-step');
+const liveRegion = document.getElementById('live-region');
+const reduceToggle = document.getElementById('reduce-motion');
+const systemReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+let activeIndex = 0;
+let reduceMotion = systemReduce.matches;
+
+const dots = steps.map((step, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = String(index + 1);
+  button.setAttribute('aria-label', '跳到第 ' + (index + 1) + ' 步');
+  button.addEventListener('click', () => goToStep(index));
+  dotsWrap.appendChild(button);
+  return button;
+});
+
+function setActive(index, announce) {
+  const next = Math.max(0, Math.min(steps.length - 1, index));
+  const changed = next !== activeIndex;
+  activeIndex = next;
+  steps.forEach((step, i) => {
+    step.classList.toggle('is-active', i === next);
+    if (i === next) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+  });
+  scenes.forEach((scene, i) => {
+    scene.classList.toggle('is-active', i === next);
+    if (i === next) scene.removeAttribute('aria-hidden');
+    else scene.setAttribute('aria-hidden', 'true');
+  });
+  dots.forEach((dot, i) => {
+    if (i === next) dot.setAttribute('aria-current', 'step');
+    else dot.removeAttribute('aria-current');
+  });
+  const percent = Math.round(((next + 1) / steps.length) * 100);
+  progressFill.style.width = percent + '%';
+  progressLabel.textContent = '步骤 ' + (next + 1) + ' / ' + steps.length;
+  progressPercent.textContent = percent + '%';
+  stageStep.textContent = '第 ' + (next + 1) + ' / ' + steps.length + ' 步';
+  prevButton.disabled = next === 0;
+  nextButton.disabled = next === steps.length - 1;
+  if (changed && announce) {
+    const title = steps[next].querySelector('h2').textContent;
+    liveRegion.textContent = '第 ' + (next + 1) + ' 步：' + title;
+  }
+}
+
+function goToStep(index) {
+  const next = Math.max(0, Math.min(steps.length - 1, index));
+  setActive(next, true);
+  steps[next].scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
+prevButton.addEventListener('click', () => goToStep(activeIndex - 1));
+nextButton.addEventListener('click', () => goToStep(activeIndex + 1));
+
+story.addEventListener('keydown', (event) => {
+  const target = event.target;
+  if (target.closest('input, button, select, textarea, a')) return;
+  const actions = {
+    ArrowDown: activeIndex + 1,
+    ArrowRight: activeIndex + 1,
+    PageDown: activeIndex + 1,
+    ArrowUp: activeIndex - 1,
+    ArrowLeft: activeIndex - 1,
+    PageUp: activeIndex - 1,
+    Home: 0,
+    End: steps.length - 1
+  };
+  if (!(event.key in actions)) return;
+  event.preventDefault();
+  goToStep(actions[event.key]);
+});
+
+const observer = new IntersectionObserver((entries) => {
+  const visible = entries.filter((entry) => entry.isIntersecting);
+  if (!visible.length) return;
+  const center = window.innerHeight / 2;
+  visible.sort((a, b) => {
+    const aMid = a.boundingClientRect.top + a.boundingClientRect.height / 2;
+    const bMid = b.boundingClientRect.top + b.boundingClientRect.height / 2;
+    return Math.abs(aMid - center) - Math.abs(bMid - center);
+  });
+  setActive(Number(visible[0].target.dataset.step), true);
+}, { root: null, rootMargin: PARAMS.triggerTop + ' 0px ' + PARAMS.triggerBottom + ' 0px', threshold: 0 });
+steps.forEach((step) => observer.observe(step));
+
+const stickyInput = document.getElementById('sticky-offset');
+const stickyOutput = document.getElementById('sticky-offset-out');
+stickyInput.addEventListener('input', () => {
+  PARAMS.stickyTop = Number(stickyInput.value);
+  document.documentElement.style.setProperty('--sticky-top', PARAMS.stickyTop + 'px');
+  stickyOutput.textContent = PARAMS.stickyTop + 'px';
+});
+
+const stepHeightInput = document.getElementById('step-height');
+const stepHeightOutput = document.getElementById('step-height-out');
+stepHeightInput.addEventListener('input', () => {
+  PARAMS.stepHeight = Number(stepHeightInput.value);
+  document.documentElement.style.setProperty('--step-height', PARAMS.stepHeight + 'vh');
+  stepHeightOutput.textContent = PARAMS.stepHeight + 'vh';
+});
+
+function applyReduceMotion() {
+  document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+  reduceToggle.checked = reduceMotion;
+}
+reduceToggle.addEventListener('change', () => {
+  reduceMotion = reduceToggle.checked;
+  applyReduceMotion();
+});
+systemReduce.addEventListener('change', (event) => {
+  reduceMotion = event.matches;
+  applyReduceMotion();
+});
+
+applyReduceMotion();
+setActive(0, false);
+</script>
+</body>
+</html>

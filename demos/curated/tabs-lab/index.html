@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线标签页 · 面板切换、激活口径与键盘导航</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 激活强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右标签页舞台），<900px 单栏；标签条横向排列、可横向滚动，标签按钮最小宽 96px。
+语义选型：按 W3C APG Tabs Pattern 实现——容器 role="tablist"（带 aria-label），每个标签 role="tab" + aria-selected，每个面板 role="tabpanel"；tab 以 aria-controls 指向其 tabpanel、tabpanel 以 aria-labelledby 反指其 tab，成对关联；隐藏面板用 hidden 属性；面板内无可聚焦元素时面板本身 tabindex="0" 进入 Tab 顺序（APG 注记）。roving tabindex 的锚点取激活标签（APG：Tab 移入标签列表时焦点落在激活标签上），方向键导航用程序化聚焦，因此手动口径下「已聚焦未激活」的标签 tabindex 仍为 -1、靠 .focus() 到达，口径写在 DESIGN。
+核心口径一（单入口）：唯一激活标签只经 setActive(id, source) 改变——点选、自动口径的移焦同步、手动口径的 Space/Enter 激活、口径切换时的同步都只调它，统一做 id 校验、禁用拦截（计数并播报原因）与同值拦截；不存在第二条改激活值的路径。
+核心口径二（激活口径双值分离）：焦点值 focusId 与激活值 activeId 是两个独立状态。自动口径（APG 推荐、面板预加载无延迟时）：方向键移焦即经 moveFocus 同步激活；手动口径：方向键只移焦（焦点标签以虚线框呈现、面板不切换），Space/Enter 经 activateFocused 才激活。口径可切换对照——切回自动时立即以焦点标签同步激活，切到手动时激活值保持不变。两种口径下点选恒激活（指针没有「只看不激活」的中间态）。
+核心口径三（键盘循环与禁用跳过）：按 APG 原文，←/→ 在首尾循环（第一项的左键到最后一项）；Home/End（APG 可选）到第一个/最后一个可用标签。禁用标签（aria-disabled）被方向键经 nextEnabledId 跳过、点选被 setActive 拦截并说明原因——禁用是「暂时不可用」而非「不存在」，故保留在列表中呈现。
+可调交互：激活口径（自动/手动）切换、恢复默认。
+减少动效：本页无逻辑时钟，面板切换为直接显隐；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
+与近邻区别：segmented-control-lab 切换的是同一份数据的呈现粒度值（单一读数区、无面板、radiogroup 语义），本实验每个标签带各自独立的 tabpanel（tablist 语义）；carousel-lab 是轮播索引与自动推进计时，本实验无自动推进、只由用户激活；anchor-nav-lab 是长文档锚点 scrollspy（滚动派生当前章节），本实验是离散面板切换。
+数据边界：面板读数均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.tablist{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--line);padding:0 2px}
+button.tab{flex:none;min-width:96px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--soft);padding:10px 14px;font-size:14px;cursor:pointer;color:var(--muted)}
+button.tab[aria-selected="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:inset 0 3px 0 var(--accent)}
+button.tab.focused{outline:2px dashed var(--warn);outline-offset:-4px}
+button.tab[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed;background:#ececea}
+button.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.panel{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:16px;background:#fff}
+.panel h3{margin:0 0 8px;font-size:15px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.kv div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+.kv b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.kv span{font-size:12px;color:var(--muted)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线标签页 · 面板切换、激活口径与键盘导航</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站数据面板的五个标签页。标签页的关键不在排布，而在<strong>激活口径</strong>——自动口径下方向键移焦即激活，手动口径下方向键只移焦、空格或回车才激活，焦点值与激活值双值分离；一切激活汇入单入口 <code>setActive</code> 统一校验与计数；禁用标签被方向键跳过、点选拦截。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>标签页参数</h2>
+<div class="row">
+<span class="muted">激活口径：</span>
+<button class="act" type="button" id="mode-auto" aria-pressed="true">自动（移焦即激活）</button>
+<button class="act" type="button" id="mode-manual" aria-pressed="false">手动（空格/回车激活）</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">标签页读数</h2>
+<div class="stats">
+<div><b id="stat-active">—</b><span>当前激活标签</span></div>
+<div><b id="stat-focus">—</b><span>当前焦点标签</span></div>
+<div><b id="stat-mode">—</b><span>激活口径</span></div>
+<div><b id="stat-counts">—</b><span>激活 / 移焦 / 拦截 / 口径切换</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">自动激活（APG 推荐口径，前提是面板内容预加载、切换无明显延迟）：方向键把焦点移到哪个标签，哪个标签立即激活、面板随即切换。手动激活：方向键只移动焦点（虚线框标出焦点所在），面板保持不变，按空格或回车才激活焦点标签——适合面板加载较重、频繁路过不想触发切换的场景。两种口径下点选都直接激活。键盘：Tab 进入标签列表时落在激活标签上；←/→ 移动焦点（首尾循环、跳过禁用标签）；Home/End 到第一个/最后一个可用标签。roving tabindex 的锚点是激活标签：手动口径下焦点可以停在未激活标签上，但从页面其他位置 Tab 回来时仍落在激活标签上。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测站数据面板</h2>
+<div id="stage"></div>
+<p class="muted">键盘：Tab 进入/离开标签列表 · ←/→ 移焦（循环、跳过禁用）· Home/End 到首尾 · 空格/回车在手动口径下激活焦点标签。</p>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">W3C APG · Tabs Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的标签页规范（tablist/tab/tabpanel 角色、aria-controls 与 aria-labelledby 成对关联、aria-selected 标记激活、Tab 移入时焦点落在激活标签、方向键首尾循环、自动激活与手动激活两种口径）；本页为独立重实现，未复制或移植 APG 示例源码。面板读数均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const TABS=[
+{id:'overview',label:'总览',title:'今日总览',note:'全站关键读数一览，数据为本地虚构占位。',rows:[['当前气温','18.2 °C'],['相对湿度','57 %'],['风速','3.4 m/s'],['今日降水','2.1 mm']]},
+{id:'weather',label:'气象',title:'气象观测',note:'气象站逐时观测汇总，数据为本地虚构占位。',rows:[['气压','862.4 hPa'],['能见度','24 km'],['露点','9.6 °C'],['紫外线指数','4（中等）']]},
+{id:'astro',label:'天文',title:'天文观测',note:'今夜观测条件评估，数据为本地虚构占位。',rows:[['日落','18:47'],['天文暮光终','20:12'],['月相','盈凸月 78%'],['流星雨','无']]},
+{id:'maintenance',label:'设备维护',title:'设备维护',disabled:true,note:'该面板的数据源尚未接入，标签暂时禁用。',rows:[['待检设备','—'],['上次巡检','—']]},
+{id:'archive',label:'历史档案',title:'历史档案',note:'历年同日读数摘录，数据为本地虚构占位。',rows:[['去年今日气温','16.8 °C'],['历史最高','29.3 °C'],['历史最低','-11.5 °C'],['档案条数','3,652']]}
+];
+const state={activeId:'overview',focusId:'overview',mode:'auto',
+counts:{activations:0,focusMoves:0,blocked:0,modeSwitches:0},lastNote:''};
+function tabById(id){
+for(const t of TABS)if(t.id===id)return t;
+return null;
+}
+function enabledTabs(){return TABS.filter(t=>!t.disabled)}
+function firstEnabledId(){const list=enabledTabs();return list.length?list[0].id:null}
+function lastEnabledId(){const list=enabledTabs();return list.length?list[list.length-1].id:null}
+function nextEnabledId(fromId,dir){
+const idx=TABS.findIndex(t=>t.id===fromId);
+if(idx<0)return null;
+const n=TABS.length;
+for(let step=1;step<=n;step++){
+const cand=TABS[(((idx+dir*step)%n)+n)%n];
+if(!cand.disabled)return cand.id;
+}
+return null;
+}
+function applyActive(id){
+const t=tabById(id);
+state.activeId=id;
+state.focusId=id;
+state.counts.activations++;
+state.lastNote='已激活「'+t.label+'」标签页';
+return{ok:true,changed:true,id};
+}
+function setActive(id,source){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const t=tabById(id);
+if(!t)return{ok:false,reason:'unknown-id'};
+if(t.disabled){
+state.counts.blocked++;
+state.lastNote='「'+t.label+'」标签已禁用：'+(t.note||'暂时不可用');
+return{ok:false,reason:'disabled'};
+}
+if(id===state.activeId){state.focusId=id;return{ok:true,changed:false,id};}
+return applyActive(id);
+}
+function moveFocus(id,source){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const t=tabById(id);
+if(!t)return{ok:false,reason:'unknown-id'};
+if(t.disabled){
+state.counts.blocked++;
+state.lastNote='「'+t.label+'」标签已禁用，方向键会跳过它';
+return{ok:false,reason:'disabled'};
+}
+if(id===state.focusId&&id===state.activeId)return{ok:true,changed:false,id};
+state.focusId=id;
+state.counts.focusMoves++;
+if(state.mode==='auto'&&id!==state.activeId)return applyActive(id);
+state.lastNote='焦点已移到「'+t.label+'」标签（手动口径：按空格或回车激活）';
+return{ok:true,changed:true,id,activated:false};
+}
+function stepFocus(dir){
+if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
+const target=nextEnabledId(state.focusId,dir);
+if(!target)return{ok:false,reason:'no-enabled'};
+return moveFocus(target,'keyboard');
+}
+function goBoundary(which){
+if(which!=='first'&&which!=='last')return{ok:false,reason:'bad-boundary'};
+const target=which==='first'?firstEnabledId():lastEnabledId();
+if(!target)return{ok:false,reason:'no-enabled'};
+return moveFocus(target,'keyboard');
+}
+function activateFocused(source){
+if(state.focusId===state.activeId)return{ok:true,changed:false,id:state.focusId};
+return setActive(state.focusId,source||'keyboard');
+}
+function setMode(mode){
+if(mode!=='auto'&&mode!=='manual')return{ok:false,reason:'bad-mode'};
+if(mode===state.mode)return{ok:true,changed:false,mode};
+state.mode=mode;
+state.counts.modeSwitches++;
+if(mode==='auto'){
+if(state.focusId!==state.activeId){
+const r=applyActive(state.focusId);
+state.lastNote='已切换为自动激活口径：焦点所在的「'+tabById(state.focusId).label+'」随即激活，之后移焦即激活';
+return{ok:true,changed:true,mode,synced:true};
+}
+state.lastNote='已切换为自动激活口径：移焦即激活';
+return{ok:true,changed:true,mode,synced:false};
+}
+state.lastNote='已切换为手动激活口径：方向键只移动焦点，空格或回车才激活';
+return{ok:true,changed:true,mode};
+}
+function tabIndexFor(s,id){return id===s.activeId?0:-1}
+function resetAll(){
+state.activeId='overview';state.focusId='overview';state.mode='auto';
+state.counts={activations:0,focusMoves:0,blocked:0,modeSwitches:0};
+state.lastNote='已恢复默认：激活「总览」、自动激活口径';
+return{ok:true};
+}
+function summary(s){
+const active=tabById(s.activeId);
+return{tabs:TABS.map(t=>({id:t.id,label:t.label,disabled:!!t.disabled,selected:t.id===s.activeId,focused:t.id===s.focusId,tabIndex:tabIndexFor(s,t.id)})),
+activeId:s.activeId,focusId:s.focusId,mode:s.mode,
+counts:{activations:s.counts.activations,focusMoves:s.counts.focusMoves,blocked:s.counts.blocked,modeSwitches:s.counts.modeSwitches},
+panel:active?{id:active.id,title:active.title,note:active.note,rows:active.rows.map(r=>r.slice())}:null};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function renderAll(){
+const s=summary(state);
+let html='<div class="tablist" role="tablist" aria-label="观测站数据面板">';
+for(const t of s.tabs){
+html+='<button type="button" class="tab'+(t.focused&&t.id!==s.activeId?' focused':'')+'" role="tab" id="tab-'+t.id+'" data-kind="tab" data-id="'+t.id+'" aria-selected="'+String(t.selected)+'" aria-controls="panel-'+t.id+'" tabindex="'+t.tabIndex+'"'+(t.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(t.label)+'</button>';
+}
+html+='</div>';
+for(const t of TABS){
+const isActive=t.id===s.activeId;
+html+='<section class="panel" role="tabpanel" id="panel-'+t.id+'" aria-labelledby="tab-'+t.id+'" tabindex="0"'+(isActive?'':' hidden')+'><h3>'+escapeHtml(t.title)+'</h3><p class="muted">'+escapeHtml(t.note)+'</p><div class="kv">'+t.rows.map(r=>'<div><b>'+escapeHtml(r[1])+'</b><span>'+escapeHtml(r[0])+'</span></div>').join('')+'</div></section>';
+}
+stageEl.innerHTML=html;
+$('stat-active').textContent=tabById(s.activeId).label;
+$('stat-focus').textContent=tabById(s.focusId).label;
+$('stat-mode').textContent=s.mode==='auto'?'自动':'手动';
+$('stat-counts').textContent=s.counts.activations+' / '+s.counts.focusMoves+' / '+s.counts.blocked+' / '+s.counts.modeSwitches;
+$('mode-auto').setAttribute('aria-pressed',String(s.mode==='auto'));
+$('mode-manual').setAttribute('aria-pressed',String(s.mode==='manual'));
+}
+function focusedKey(){
+const el=document.activeElement;
+if(el&&el.dataset&&el.dataset.kind)return el.dataset.kind+':'+el.dataset.id;
+return null;
+}
+function restoreFocus(key){
+if(!key)return;
+const parts=key.split(':');
+const el=stageEl.querySelector('[data-kind="'+parts[0]+'"][data-id="'+parts[1]+'"]');
+if(el)el.focus();
+}
+function afterChange(msg){
+const key=focusedKey();
+renderAll();
+restoreFocus(key);
+if(msg)setFeedback(msg);
+}
+function focusTab(id){
+const el=stageEl.querySelector('[data-kind="tab"][data-id="'+id+'"]');
+if(el)el.focus();
+}
+stageEl.addEventListener('click',e=>{
+const el=e.target.closest('[data-kind="tab"]');
+if(!el)return;
+const id=el.getAttribute('data-id');
+const r=setActive(id,'pointer');
+if(r.ok)focusTab(id);
+afterChange(state.lastNote);
+});
+stageEl.addEventListener('keydown',e=>{
+const el=e.target.closest('[data-kind="tab"]');
+if(!el)return;
+let r=null;
+if(e.key==='ArrowRight'){e.preventDefault();r=stepFocus(1);}
+else if(e.key==='ArrowLeft'){e.preventDefault();r=stepFocus(-1);}
+else if(e.key==='Home'){e.preventDefault();r=goBoundary('first');}
+else if(e.key==='End'){e.preventDefault();r=goBoundary('last');}
+else if(e.key===' '||e.key==='Enter'){
+e.preventDefault();
+r=state.mode==='manual'?activateFocused('keyboard'):setActive(state.focusId,'keyboard');
+}
+if(r){
+afterChange(state.lastNote);
+focusTab(state.focusId);
+}
+});
+$('mode-auto').addEventListener('click',()=>{
+setMode('auto');
+afterChange(state.lastNote);
+});
+$('mode-manual').addEventListener('click',()=>{
+setMode('manual');
+afterChange(state.lastNote);
+});
+$('reset-button').addEventListener('click',()=>{
+resetAll();
+afterChange(state.lastNote);
+});
+renderAll();
+setFeedback('已就绪：默认自动激活口径，方向键移焦即切换面板；「设备维护」标签已禁用。');
+</script>
+</body>
+</html>

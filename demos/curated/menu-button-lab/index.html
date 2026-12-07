@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线菜单按钮 · 展开收起、键盘导航与首字母定位</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 焦点与强调（蓝）、--warn 拦截提示（橙）、--danger 危险项（红）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右菜单舞台），<900px 单栏；菜单宽 264px、锚定按钮左下方弹出，窄屏不超出视口（max-width: calc(100vw - 32px)）。
+语义选型：按 W3C APG Menu Button Pattern + Menu Pattern 实现——按钮原生 <button> 带 aria-haspopup="menu"、aria-expanded 随开合、aria-controls 指向菜单；菜单 role="menu" 以 aria-labelledby 反指按钮；菜单项 role="menuitem"，分组用 role="group"（aria-label）加 role="separator" 分隔；禁用项以 aria-disabled="true" 呈现并保留在菜单中。焦点管理取 APG 的 element.focus() 示例路线：菜单项 tabindex 恒为 -1、真实焦点由程序移动，不用 aria-activedescendant。
+核心口径一（开合单入口）：一切开合只经 setOpen(open, opts)——按钮点击切换、Enter/Space/↓/↑ 打开、Esc/Tab/点外/激活后的收起都只调它，统一做布尔校验、同态拦截与开/关计数；打开时按 opts.focus 落首项（first）或末项（last），收起时记录关闭原因（lastCloseReason：toggle/escape/tab/outside/activate），Esc 与激活收起归还焦点、Tab 与点外收起不抢焦点，口径分开呈现。
+核心口径二（激活只记意图）：菜单项激活只经 activateItem(id)——校验开合状态、id 与禁用（禁用拦截计数、菜单保持打开），成功只把意图（序号/项/标签）记入 intents 并经 setOpen 收起，不真执行任何命令；舞台下方的意图记录就是全部「执行结果」。
+核心口径三（导航跳过禁用）：↑/↓ 经 nextEnabledId 在完整项环上步进、首尾循环并跳过禁用项，Home/End 到首/尾可用项。自觉差异：APG Menu 注记 1 说禁用项可聚焦但不可激活，本实验取「导航跳过、点选拦截」的产品通行口径（禁用项 tabindex=-1 且被方向键与 typeahead 跳过，点选经 activateItem 拦截并说明原因），差异与理由写在 DESIGN。
+核心口径四（首字母定位）：typeahead(ch, elapsedMs)——距上次输入超过超时（默认 1000ms、500/1000/2000 三档可调）先清空缓冲；缓冲为同一字符重复时按单字从当前焦点之后循环找下一同首项（同字母循环），否则按整段缓冲作前缀从当前焦点（含）起环绕查找；命中经 moveFocus 落焦并计数，未命中计数并保留焦点与缓冲供继续输入。
+可调交互：typeahead 超时三档切换、恢复默认。
+减少动效：本页无逻辑时钟，菜单开合为直接显隐；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
+与近邻区别：rich-text-toolbar-lab 是工具栏内的按钮组（无弹出菜单、焦点在工具栏内漫游），本实验是按钮弹出的瞬时菜单（打开即移焦入菜单、关闭即退出）；breadcrumb-lab 的省略菜单是路径层级点选（选中即记导航意图并改路径呈现），本实验是命令菜单（激活记意图后收起、按钮标签不变）；mention-completion-lab 是输入补全的 listbox（选中把文本写回输入框），本实验不写回任何输入。
+数据边界：菜单项与意图记录均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--danger:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.record-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.record-head b{font-size:15px}
+.menu-wrap{position:relative;display:inline-block}
+button.menu-button{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px}
+button.menu-button .caret{font-size:11px;margin-left:6px}
+.menu{position:absolute;left:0;top:calc(100% + 6px);z-index:20;width:264px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,22,26,.18);padding:6px}
+.menu[hidden]{display:none}
+.menu .group-label{font-size:12px;color:var(--muted);padding:6px 10px 2px}
+button.mi{display:flex;width:100%;gap:8px;align-items:baseline;border:0;background:transparent;border-radius:8px;padding:8px 10px;font-size:14px;cursor:pointer;text-align:left;color:var(--ink)}
+button.mi .hint{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
+button.mi:hover{background:var(--soft)}
+button.mi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;background:var(--soft)}
+button.mi.danger{color:var(--danger)}
+button.mi[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
+button.mi[aria-disabled="true"] .hint{color:#c3c6ca}
+.menu hr.sep{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.intents{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.intents li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:#fff}
+.intents li b{font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线菜单按钮 · 展开收起、键盘导航与首字母定位</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站一条观测记录的「记录操作」菜单。菜单按钮的关键不在下拉样式，而在<strong>弹出菜单状态机</strong>——开合只经单入口 <code>setOpen</code>（打开落首项或末项、关闭原因分开记录），激活只经 <code>activateItem</code> 记意图不真执行，方向键跳过禁用项循环，首字母定位带缓冲超时与同字母循环。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>菜单参数</h2>
+<div class="row">
+<span class="muted">首字母定位超时：</span>
+<button class="act" type="button" data-kind="timeout" data-ms="500" aria-pressed="false">500ms</button>
+<button class="act" type="button" data-kind="timeout" data-ms="1000" aria-pressed="true">1000ms</button>
+<button class="act" type="button" data-kind="timeout" data-ms="2000" aria-pressed="false">2000ms</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">菜单读数</h2>
+<div class="stats">
+<div><b id="stat-open">—</b><span>菜单状态</span></div>
+<div><b id="stat-focus">—</b><span>当前焦点项</span></div>
+<div><b id="stat-close">—</b><span>最近关闭原因</span></div>
+<div><b id="stat-buffer">—</b><span>定位缓冲</span></div>
+<div><b id="stat-counts">—</b><span>打开 / 关闭 / 激活 / 移焦</span></div>
+<div><b id="stat-ta">—</b><span>定位命中 / 未命中 / 拦截</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">按 APG：按钮上 Enter、空格或点击打开菜单并把焦点放到第一项，↓ 打开落首项、↑ 打开落末项（均为模式页条目，后两条标注为可选）；菜单内 ↑/↓ 在可用项间首尾循环，Home/End 到首尾可用项，Enter/空格激活并收起，Esc 收起并把焦点归还按钮，Tab 收起且焦点自然离开（不归还）。可打印字符走首字母定位：连续输入构成缓冲前缀，超时清空；同一字符连按则在同首项间循环。本实验与 APG 的一处自觉差异：模式页注记说禁用项「可聚焦但不可激活」，本实验取产品通行口径——方向键与定位跳过禁用项、点选禁用项被拦截并说明原因（同步服务尚未接入），菜单保持打开。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测记录</h2>
+<div class="record-head">
+<div><b>观测记录 #2026-1207</b><div class="muted">云岭站 · 晨间巡检 · 气温 18.2 °C / 湿度 57%（虚构占位）</div></div>
+<div class="menu-wrap" id="menu-wrap">
+<button type="button" class="menu-button" id="menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-list">记录操作<span class="caret" aria-hidden="true">▾</span></button>
+<div class="menu" id="menu-list" role="menu" aria-labelledby="menu-button" hidden></div>
+</div>
+</div>
+<p class="muted">键盘：按钮上 Enter/空格/点击打开（落首项）· ↓ 打开落首项 · ↑ 打开落末项；菜单内 ↑/↓ 循环（跳过禁用）· Home/End 到首尾 · 输入首字定位 · Enter/空格激活 · Esc 收起归还焦点 · Tab 收起离开；点菜单外区域收起。</p>
+<h2 style="margin-top:18px">操作意图记录（不真执行）</h2>
+<ul class="intents" id="intents"></ul>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">W3C APG · Menu Button Pattern</a> 与 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menubar/">Menu and Menubar Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的菜单规范（按钮 aria-haspopup/aria-expanded/aria-controls、菜单 role="menu" 与菜单项 role="menuitem"、打开落首项/末项、方向键循环、Home/End、Esc 归还焦点、Tab 收起离开、可打印字符首字母定位、分隔符 role="separator"）；本页为独立重实现，未复制或移植 APG 示例源码。菜单项与记录均为虚构占位，激活只记意图、不执行任何命令。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const MENU_ITEMS=[
+{id:'view',label:'查看记录',group:'browse',hint:'只读打开'},
+{id:'trend',label:'查看趋势',group:'browse',hint:'近 30 天曲线'},
+{id:'export-data',label:'导出数据',group:'browse',hint:'CSV 原始读数'},
+{id:'export-report',label:'导出报告',group:'browse',hint:'PDF 简报'},
+{id:'archive',label:'归档记录',group:'manage',hint:'移入历史库'},
+{id:'sync',label:'同步云端',group:'manage',disabled:true,hint:'同步服务尚未接入'},
+{id:'print',label:'打印标签',group:'manage',hint:'贴纸 40×30'},
+{id:'delete',label:'删除记录',group:'manage',danger:true,hint:'不可恢复'}
+];
+const GROUPS=[{id:'browse',label:'查看与导出'},{id:'manage',label:'管理'}];
+const CLOSE_LABELS={toggle:'按钮切换',escape:'Esc 归还焦点',tab:'Tab 离开',outside:'点外收起',activate:'激活后收起',none:'—'};
+const state={open:false,focusId:null,buffer:'',typeaheadMs:1000,lastCloseReason:'none',intentSeq:0,intents:[],
+counts:{opens:0,closes:0,activations:0,focusMoves:0,typeaheadHits:0,typeaheadMisses:0,blocked:0},lastNote:''};
+function itemById(id){
+for(const it of MENU_ITEMS)if(it.id===id)return it;
+return null;
+}
+function enabledItems(){return MENU_ITEMS.filter(it=>!it.disabled)}
+function firstEnabledId(){const list=enabledItems();return list.length?list[0].id:null}
+function lastEnabledId(){const list=enabledItems();return list.length?list[list.length-1].id:null}
+function nextEnabledId(fromId,dir){
+const idx=MENU_ITEMS.findIndex(it=>it.id===fromId);
+if(idx<0)return null;
+const n=MENU_ITEMS.length;
+for(let step=1;step<=n;step++){
+const cand=MENU_ITEMS[(((idx+dir*step)%n)+n)%n];
+if(!cand.disabled)return cand.id;
+}
+return null;
+}
+function applyFocus(id){
+const it=itemById(id);
+if(id!==state.focusId)state.counts.focusMoves++;
+state.focusId=id;
+state.lastNote='焦点在「'+it.label+'」';
+return{ok:true,changed:true,id};
+}
+function moveFocus(id){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const it=itemById(id);
+if(!it)return{ok:false,reason:'unknown-id'};
+if(!state.open)return{ok:false,reason:'closed'};
+if(it.disabled){
+state.counts.blocked++;
+state.lastNote='「'+it.label+'」已禁用：'+(it.hint||'暂时不可用')+'，导航会跳过它';
+return{ok:false,reason:'disabled'};
+}
+if(id===state.focusId)return{ok:true,changed:false,id};
+return applyFocus(id);
+}
+function stepFocus(dir){
+if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
+if(!state.open)return{ok:false,reason:'closed'};
+const target=nextEnabledId(state.focusId,dir);
+if(!target)return{ok:false,reason:'no-enabled'};
+return moveFocus(target);
+}
+function goBoundary(which){
+if(which!=='first'&&which!=='last')return{ok:false,reason:'bad-boundary'};
+if(!state.open)return{ok:false,reason:'closed'};
+const target=which==='first'?firstEnabledId():lastEnabledId();
+if(!target)return{ok:false,reason:'no-enabled'};
+return moveFocus(target);
+}
+function setOpen(open,opts){
+if(typeof open!=='boolean')return{ok:false,reason:'bad-value'};
+const o=opts||{};
+if(open===state.open)return{ok:true,changed:false,open};
+if(open){
+const focus=o.focus==='last'?'last':'first';
+const target=focus==='last'?lastEnabledId():firstEnabledId();
+if(!target)return{ok:false,reason:'no-enabled'};
+state.open=true;
+state.buffer='';
+state.focusId=target;
+state.counts.opens++;
+state.lastNote='菜单已打开，焦点落在「'+itemById(target).label+'」';
+return{ok:true,changed:true,open:true,focusId:target};
+}
+state.open=false;
+state.focusId=null;
+state.buffer='';
+state.counts.closes++;
+state.lastCloseReason=(typeof o.reason==='string'&&CLOSE_LABELS[o.reason])?o.reason:'toggle';
+state.lastNote='菜单已收起（'+CLOSE_LABELS[state.lastCloseReason]+'）';
+return{ok:true,changed:true,open:false};
+}
+function toggleOpen(){
+if(state.open)return setOpen(false,{reason:'toggle'});
+return setOpen(true,{focus:'first'});
+}
+function findTypeahead(query,fromId,strictAfter){
+const list=enabledItems();
+if(!list.length||!query)return null;
+const startIdx=list.findIndex(it=>it.id===fromId);
+const base=startIdx<0?0:startIdx;
+const n=list.length;
+for(let step=0;step<n;step++){
+const idx=strictAfter?(base+step+1)%n:(base+step)%n;
+if(list[idx].label.toLowerCase().startsWith(query))return list[idx].id;
+}
+return null;
+}
+function typeahead(ch,elapsedMs){
+if(!state.open)return{ok:false,reason:'closed'};
+if(typeof ch!=='string'||[...ch].length!==1)return{ok:false,reason:'bad-char'};
+const c=ch.toLowerCase();
+if(typeof elapsedMs!=='number'||!(elapsedMs>=0)||elapsedMs>state.typeaheadMs)state.buffer='';
+const repeated=state.buffer.length>0&&[...state.buffer].every(x=>x===c);
+const query=repeated?c:state.buffer+c;
+state.buffer=repeated?state.buffer+c:query;
+const match=findTypeahead(query,state.focusId,repeated);
+if(match){
+state.counts.typeaheadHits++;
+if(match!==state.focusId)applyFocus(match);
+state.lastNote='首字母定位「'+query+'」命中「'+itemById(match).label+'」';
+return{ok:true,id:match,query};
+}
+state.counts.typeaheadMisses++;
+state.lastNote='没有以「'+query+'」开头的可用菜单项';
+return{ok:false,reason:'no-match',query};
+}
+function activateItem(id){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const it=itemById(id);
+if(!it)return{ok:false,reason:'unknown-id'};
+if(!state.open)return{ok:false,reason:'closed'};
+if(it.disabled){
+state.counts.blocked++;
+state.lastNote='「'+it.label+'」已禁用：'+(it.hint||'暂时不可用')+'，菜单保持打开';
+return{ok:false,reason:'disabled'};
+}
+state.counts.activations++;
+state.intentSeq++;
+const intent={seq:state.intentSeq,id:it.id,label:it.label};
+state.intents=[intent].concat(state.intents).slice(0,6);
+state.lastNote='已记录操作意图 #'+intent.seq+'：「'+it.label+'」（仅记录，不真执行）';
+setOpen(false,{reason:'activate'});
+state.lastNote='已记录操作意图 #'+intent.seq+'：「'+it.label+'」（仅记录，不真执行），菜单已收起';
+return{ok:true,changed:true,intent};
+}
+function setTypeaheadMs(ms){
+if(typeof ms!=='number'||!Number.isFinite(ms))return{ok:false,reason:'bad-value'};
+const v=Math.min(2000,Math.max(300,Math.round(ms/100)*100));
+if(v===state.typeaheadMs)return{ok:true,changed:false,typeaheadMs:v};
+state.typeaheadMs=v;
+state.buffer='';
+state.lastNote='首字母定位超时已设为 '+v+'ms（缓冲已清空）';
+return{ok:true,changed:true,typeaheadMs:v};
+}
+function resetAll(){
+state.open=false;state.focusId=null;state.buffer='';state.typeaheadMs=1000;
+state.lastCloseReason='none';state.intentSeq=0;state.intents=[];
+state.counts={opens:0,closes:0,activations:0,focusMoves:0,typeaheadHits:0,typeaheadMisses:0,blocked:0};
+state.lastNote='已恢复默认：菜单收起、定位超时 1000ms、意图记录清空';
+return{ok:true};
+}
+function summary(s){
+return{open:s.open,focusId:s.focusId,buffer:s.buffer,typeaheadMs:s.typeaheadMs,lastCloseReason:s.lastCloseReason,
+items:MENU_ITEMS.map(it=>({id:it.id,label:it.label,group:it.group,disabled:!!it.disabled,danger:!!it.danger,focused:s.open&&it.id===s.focusId})),
+counts:{opens:s.counts.opens,closes:s.counts.closes,activations:s.counts.activations,focusMoves:s.counts.focusMoves,typeaheadHits:s.counts.typeaheadHits,typeaheadMisses:s.counts.typeaheadMisses,blocked:s.counts.blocked},
+intents:s.intents.map(x=>({seq:x.seq,id:x.id,label:x.label}))};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const wrapEl=$('menu-wrap'),buttonEl=$('menu-button'),menuEl=$('menu-list'),liveEl=$('live'),feedbackEl=$('feedback'),intentsEl=$('intents');
+let lastAnnounce=0,lastTypeAt=null,built=false;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function buildMenu(){
+let html='';
+GROUPS.forEach((g,gi)=>{
+if(gi>0)html+='<hr class="sep" role="separator">';
+html+='<div role="group" aria-label="'+escapeHtml(g.label)+'"><div class="group-label" aria-hidden="true">'+escapeHtml(g.label)+'</div>';
+for(const it of MENU_ITEMS.filter(x=>x.group===g.id)){
+html+='<button type="button" class="mi'+(it.danger?' danger':'')+'" role="menuitem" data-kind="item" data-id="'+it.id+'" tabindex="-1"'+(it.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(it.label)+'<span class="hint">'+escapeHtml(it.hint)+'</span></button>';
+}
+html+='</div>';
+});
+menuEl.innerHTML=html;
+built=true;
+}
+function renderAll(){
+const s=summary(state);
+buttonEl.setAttribute('aria-expanded',String(s.open));
+menuEl.hidden=!s.open;
+document.querySelectorAll('[data-kind="timeout"]').forEach(b=>{
+b.setAttribute('aria-pressed',String(Number(b.getAttribute('data-ms'))===s.typeaheadMs));
+});
+const focusItem=s.focusId?itemById(s.focusId):null;
+$('stat-open').textContent=s.open?'打开':'收起';
+$('stat-focus').textContent=s.open&&focusItem?focusItem.label:'—';
+$('stat-close').textContent=CLOSE_LABELS[s.lastCloseReason];
+$('stat-buffer').textContent=s.buffer?s.buffer:'（空）';
+$('stat-counts').textContent=s.counts.opens+' / '+s.counts.closes+' / '+s.counts.activations+' / '+s.counts.focusMoves;
+$('stat-ta').textContent=s.counts.typeaheadHits+' / '+s.counts.typeaheadMisses+' / '+s.counts.blocked;
+intentsEl.innerHTML=s.intents.length?s.intents.map(x=>'<li><b>#'+x.seq+'</b> '+escapeHtml(x.label)+' <span class="muted">（意图，未执行）</span></li>').join(''):'<li class="muted">暂无记录：在菜单里激活任意可用项，这里只记意图、不真执行。</li>';
+}
+function focusItemEl(id){
+const el=menuEl.querySelector('[data-kind="item"][data-id="'+id+'"]');
+if(el)el.focus();
+}
+function afterChange(msg,focusTarget){
+renderAll();
+if(focusTarget==='button')buttonEl.focus();
+else if(focusTarget==='item'&&state.open&&state.focusId)focusItemEl(state.focusId);
+if(msg)setFeedback(msg);
+}
+buttonEl.addEventListener('click',()=>{
+const wasOpen=state.open;
+const r=toggleOpen();
+afterChange(state.lastNote,(!wasOpen&&r.ok)?'item':null);
+});
+buttonEl.addEventListener('keydown',e=>{
+if(e.key==='ArrowDown'){e.preventDefault();setOpen(true,{focus:'first'});afterChange(state.lastNote,'item');}
+else if(e.key==='ArrowUp'){e.preventDefault();setOpen(true,{focus:'last'});afterChange(state.lastNote,'item');}
+});
+menuEl.addEventListener('click',e=>{
+const el=e.target.closest('[data-kind="item"]');
+if(!el)return;
+const r=activateItem(el.getAttribute('data-id'));
+afterChange(state.lastNote,r.ok?'button':'item');
+});
+menuEl.addEventListener('keydown',e=>{
+let handled=true;
+if(e.key==='ArrowDown')stepFocus(1);
+else if(e.key==='ArrowUp')stepFocus(-1);
+else if(e.key==='Home')goBoundary('first');
+else if(e.key==='End')goBoundary('last');
+else if(e.key==='Escape'){setOpen(false,{reason:'escape'});afterChange(state.lastNote,'button');}
+else if(e.key==='Tab'){setOpen(false,{reason:'tab'});renderAll();setFeedback(state.lastNote);return;}
+else if(e.key==='Enter'||e.key===' '){const r=activateItem(state.focusId);afterChange(state.lastNote,r.ok?'button':'item');}
+else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+const now=performance.now();
+const elapsed=lastTypeAt===null?Infinity:now-lastTypeAt;
+lastTypeAt=now;
+typeahead(e.key,elapsed);
+afterChange(state.lastNote,'item');
+}
+else handled=false;
+if(handled){e.preventDefault();if(e.key.startsWith('Arrow')||e.key==='Home'||e.key==='End')afterChange(state.lastNote,'item');}
+});
+document.addEventListener('pointerdown',e=>{
+if(state.open&&!wrapEl.contains(e.target)){
+setOpen(false,{reason:'outside'});
+afterChange(state.lastNote,null);
+}
+});
+document.querySelectorAll('[data-kind="timeout"]').forEach(b=>{
+b.addEventListener('click',()=>{
+setTypeaheadMs(Number(b.getAttribute('data-ms')));
+afterChange(state.lastNote,state.open?'item':null);
+});
+});
+$('reset-button').addEventListener('click',()=>{
+resetAll();
+afterChange(state.lastNote,null);
+});
+buildMenu();
+renderAll();
+setFeedback('已就绪：点「记录操作」或在按钮上按 ↓ 打开菜单（焦点落首项），↑ 打开落末项；「同步云端」已禁用。');
+</script>
+</body>
+</html>

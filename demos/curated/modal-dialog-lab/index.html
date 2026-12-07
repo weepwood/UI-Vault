@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>模态对话框实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，遮罩 --backdrop 与圆角 --radius 可调。
+   布局阈值：900px 以下控制栏移到舞台下方；560px 以下对话框贴近全屏、按钮纵向堆叠。
+   交互参数：JS 顶部 PARAMS（initialFocus 初始焦点策略、backdropClose 遮罩点击关闭、trapStrict 严格陷阱、
+   scrollLock 滚动锁定）；焦点栈在 focusStack，陷阱在 trapTabKey，背景隔离在 setBackgroundInert，
+   返回焦点在 returnFocus。本实验自写焦点管理以便看清机制；生产环境优先原生 <dialog> + showModal()。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
+--danger:#b3261e;--danger-soft:#fdecea;--radius:16px;--backdrop:rgba(18,28,36,.52)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+body.scroll-locked{overflow:hidden}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.card h3{font-size:14px;margin:0 0 6px}.card p{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:650}
+.btn:hover{border-color:var(--accent)}
+.filler{margin-top:14px;border:1px dashed var(--line);border-radius:14px;padding:14px;color:var(--muted);font-size:12px;line-height:1.9}
+.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0;font-variant-numeric:tabular-nums}
+.status strong{color:var(--ink)}
+.ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px}.switch input{accent-color:var(--accent);width:16px;height:16px}
+.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.backdrop{position:fixed;inset:0;background:var(--backdrop);display:none;align-items:center;justify-content:center;padding:18px;z-index:40}
+.backdrop.is-open{display:flex}
+.backdrop.is-nested{z-index:50;background:rgba(18,28,36,.38)}
+.dialog{background:var(--surface);color:var(--ink);border-radius:var(--radius);box-shadow:0 24px 64px rgba(10,20,30,.32);
+width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:22px;animation:pop .18s ease-out}
+.dialog h2{font-size:17px;margin:0 28px 8px 0}.dialog h2:focus{outline:2px solid var(--accent);outline-offset:3px}
+.dialog .desc{color:var(--muted);line-height:1.7;margin:0 0 14px}
+.dialog .x{float:right;border:0;background:transparent;font-size:18px;line-height:1;padding:6px 8px;border-radius:8px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+.field{margin-bottom:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input,.field select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--ink);background:var(--surface)}
+.field .err{display:none;color:var(--danger);font-size:12px;margin-top:6px}
+.field.has-error input{border-color:var(--danger)}.field.has-error .err{display:block}
+.long p{color:var(--muted);line-height:1.8;margin:0 0 10px}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){.dialog{padding:18px}.actions{flex-direction:column-reverse}.actions .btn{width:100%}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="pageWrap">
+<header>
+  <div>
+    <h1>模态对话框 · 焦点陷阱、背景隔离与返回焦点</h1>
+    <p class="sub">从不同入口打开确认型、表单型与长说明模态：焦点移入后 Tab 只在框内循环，背景被 inert 隔离并锁定滚动，Esc 或遮罩关闭后焦点回到原触发按钮。表单里还能再开一层嵌套确认，看焦点栈逐层返回。数据全部虚构，不真提交。</p>
+  </div>
+  <span class="source">手工精选 · draft</span>
+</header>
+<div class="layout">
+<section class="stage" aria-label="模态对话框实验舞台">
+  <h2>触发入口（多入口同一套焦点生命周期）</h2>
+  <p class="note">用键盘 Tab 走到任意按钮按回车打开；打开后反复按 Tab / Shift+Tab 验证循环，Esc 关闭并观察焦点落点。</p>
+  <div class="cards">
+    <div class="card">
+      <h3>删除虚构项目</h3>
+      <p>确认型（破坏性）：按 APG 建议初始焦点落在破坏性最小的「取消」上，而不是「确认删除」。</p>
+      <button type="button" class="btn danger" id="triggerDelete" data-open="confirmDialog">删除项目…</button>
+    </div>
+    <div class="card">
+      <h3>编辑虚构资料</h3>
+      <p>表单型：初始焦点进第一个输入框；保存前可从框内再打开嵌套确认，逐层返回。</p>
+      <button type="button" class="btn primary" id="triggerEdit" data-open="formDialog">编辑资料…</button>
+    </div>
+    <div class="card">
+      <h3>阅读长说明</h3>
+      <p>长内容型：初始焦点落在标题，避免首个按钮把开头内容滚出视野；描述用 aria-describedby 关联。</p>
+      <button type="button" class="btn" id="triggerLong" data-open="longDialog">阅读说明…</button>
+    </div>
+    <div class="card">
+      <h3>触发元素消失时</h3>
+      <p>打开确认框后勾选「关闭时移除触发按钮」，关闭后焦点应回退到本卡片的备用入口，而不是丢到页首。</p>
+      <button type="button" class="btn" id="triggerVanish" data-open="confirmDialog" data-vanish="1">打开后移除我…</button>
+      <button type="button" class="btn" id="fallbackTrigger" data-open="confirmDialog" style="margin-top:8px">备用入口</button>
+    </div>
+  </div>
+  <div class="filler" aria-label="背景滚动填充区">
+    背景填充区（用来验证滚动锁定）：模态打开时整页背景 inert，鼠标点不中、键盘 Tab 不到、页面也滚不动；关闭后全部恢复。
+    <br>· 背景链接示例：<a href="#pageWrap">回到顶部</a>（模态打开时应不可达）
+    <br>· 背景按钮示例：<button type="button" class="btn" id="bgButton">背景按钮</button>
+  </div>
+  <p class="status" id="statusLine">尚未打开过模态。</p>
+</section>
+<aside class="controls" aria-label="实验参数">
+  <h2>参数（模态打开时背景隔离，需关闭后调整）</h2>
+  <p class="note">初始焦点策略只影响表单型与长说明；破坏性确认始终先聚焦「取消」。</p>
+  <div class="ctl">
+    <label for="initialFocus">初始焦点策略</label>
+    <select id="initialFocus">
+      <option value="auto" selected>按类型自动（APG 建议）</option>
+      <option value="first">第一个可聚焦元素</option>
+      <option value="title">对话框标题</option>
+      <option value="primary">主操作按钮</option>
+    </select>
+  </div>
+  <label class="switch"><input type="checkbox" id="backdropClose" checked> 点击遮罩关闭</label>
+  <label class="switch"><input type="checkbox" id="trapStrict" checked> 严格焦点陷阱（关掉可对照逃逸）</label>
+  <label class="switch"><input type="checkbox" id="scrollLock" checked> 背景滚动锁定</label>
+  <div class="readout" id="readout">
+    焦点栈深度 <strong id="roDepth">0</strong><br>
+    当前模态 <strong id="roCurrent">无</strong><br>
+    Tab 循环回绕 <strong id="roWraps">0</strong> 次<br>
+    上次返回焦点 <strong id="roReturn">—</strong>
+  </div>
+</aside>
+</div>
+<footer>
+  交互方向参考 W3C WAI-ARIA Authoring Practices Guide 的
+  <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">Dialog (Modal) Pattern</a>
+  （W3C Software and Document License，署名复用）；焦点陷阱、背景隔离与焦点栈代码为独立实现，未复制 APG 示例源码、未引入依赖。
+  本页是独立 Demo 实验；UI Vault 主站的弹窗范围约束针对主站界面，不限制本实验研究模态本身。
+</footer>
+</div>
+
+<div class="backdrop" id="backdrop-confirmDialog" data-backdrop-for="confirmDialog">
+  <div class="dialog" id="confirmDialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <button type="button" class="x" data-close aria-label="关闭确认对话框">×</button>
+    <h2 id="confirmTitle" tabindex="-1">删除虚构项目？</h2>
+    <p class="desc" id="confirmDesc">这只是演示，不会删除任何真实数据。注意打开时焦点先落在「取消」上，避免回车误触破坏性操作。</p>
+    <label class="switch"><input type="checkbox" id="removeTriggerOnClose"> 关闭时移除触发按钮（验证焦点回退）</label>
+    <div class="actions">
+      <button type="button" class="btn" data-close id="confirmCancel">取消</button>
+      <button type="button" class="btn danger" id="confirmOk">确认删除（演示）</button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop-formDialog" data-backdrop-for="formDialog">
+  <div class="dialog" id="formDialog" role="dialog" aria-modal="true" aria-labelledby="formTitle" aria-describedby="formDesc">
+    <button type="button" class="x" data-close aria-label="关闭编辑对话框">×</button>
+    <h2 id="formTitle" tabindex="-1">编辑虚构资料</h2>
+    <p class="desc" id="formDesc">保存只更新本页状态。点「放弃修改…」会在本框之上再开一层嵌套确认，Esc 只关最上层。</p>
+    <form id="editForm" novalidate>
+      <div class="field" id="nameField">
+        <label for="nameInput">显示名称（必填）</label>
+        <input id="nameInput" name="name" value="虚构用户" autocomplete="off">
+        <p class="err" id="nameError" role="alert">名称不能为空。</p>
+      </div>
+      <div class="field">
+        <label for="roleSelect">角色</label>
+        <select id="roleSelect" name="role">
+          <option>设计</option><option>工程</option><option>产品</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="openNested">放弃修改…</button>
+        <button type="button" class="btn" data-close>取消</button>
+        <button type="submit" class="btn primary" id="formSave">保存（演示）</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="backdrop is-nested" id="backdrop-nestedDialog" data-backdrop-for="nestedDialog">
+  <div class="dialog" id="nestedDialog" role="alertdialog" aria-modal="true" aria-labelledby="nestedTitle" aria-describedby="nestedDesc">
+    <button type="button" class="x" data-close aria-label="关闭嵌套确认">×</button>
+    <h2 id="nestedTitle" tabindex="-1">放弃未保存修改？</h2>
+    <p class="desc" id="nestedDesc">这是第二层模态。关闭它只回到下面的编辑框，焦点回到「放弃修改…」按钮；再关编辑框才回到页面入口。</p>
+    <div class="actions">
+      <button type="button" class="btn" data-close id="nestedKeep">继续编辑</button>
+      <button type="button" class="btn danger" id="nestedDiscard">放弃并关闭全部</button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop-longDialog" data-backdrop-for="longDialog">
+  <div class="dialog long" id="longDialog" role="dialog" aria-modal="true" aria-labelledby="longTitle" aria-describedby="longDesc">
+    <button type="button" class="x" data-close aria-label="关闭长说明对话框">×</button>
+    <h2 id="longTitle" tabindex="-1">长说明：为什么初始焦点先落在标题</h2>
+    <p class="desc" id="longDesc">内容较长时，若直接聚焦底部按钮，开头文字会被滚出视野，辅助技术用户也会错过上下文。</p>
+    <p>APG 的建议是：内容包含需要按顺序感知的语义结构、或长到首个交互元素会把开头滚走时，把初始焦点放在标题或首段（tabindex="-1"），让用户从头读起，再用 Tab 进入操作区。</p>
+    <p>反过来，短确认框应直接聚焦最常用或破坏性最小的按钮；表单型则聚焦第一个输入框。初始焦点不是固定答案，而是按内容性质选择。</p>
+    <p>无论哪种，关闭后焦点都应回到触发元素；触发元素已不存在时，回到逻辑上相邻的入口。本实验右侧读数区会记录每次返回落点，方便对照精调。</p>
+    <div class="actions">
+      <button type="button" class="btn" data-close>稍后再看</button>
+      <button type="button" class="btn primary" data-close id="longOk">知道了</button>
+    </div>
+  </div>
+</div>
+
+<p class="sr-only" aria-live="polite" id="announcer"></p>
+
+<script>
+"use strict";
+const PARAMS={initialFocus:"auto",backdropClose:true,trapStrict:true,scrollLock:true};
+const pageWrap=document.getElementById("pageWrap");
+const announcer=document.getElementById("announcer");
+const statusLine=document.getElementById("statusLine");
+const focusStack=[]; // {id, trigger, label}
+let wrapCount=0;
+const LABELS={confirmDialog:"删除确认",formDialog:"编辑资料",nestedDialog:"嵌套确认",longDialog:"长说明"};
+function announce(msg){announcer.textContent="";requestAnimationFrame(()=>{announcer.textContent=msg;});}
+function focusableIn(root){
+  return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+    .filter(el=>el.offsetParent!==null||el===document.activeElement);
+}
+function setBackgroundInert(on){
+  // 背景隔离：inert 同时挡指针、键盘与辅助技术；不用 aria-hidden 以免焦点落在隐藏子树。
+  if(on){pageWrap.setAttribute("inert","");}else{pageWrap.removeAttribute("inert");}
+}
+function lockScroll(on){
+  document.body.classList.toggle("scroll-locked",!!on&&PARAMS.scrollLock);
+}
+function updateReadout(returnLabel){
+  document.getElementById("roDepth").textContent=String(focusStack.length);
+  const top=focusStack[focusStack.length-1];
+  document.getElementById("roCurrent").textContent=top?LABELS[top.id]:"无";
+  document.getElementById("roWraps").textContent=String(wrapCount);
+  if(returnLabel)document.getElementById("roReturn").textContent=returnLabel;
+}
+function initialTarget(id){
+  const dialog=document.getElementById(id);
+  const strategy=PARAMS.initialFocus;
+  if(id==="confirmDialog"||id==="nestedDialog"){
+    // 破坏性确认：始终先聚焦破坏性最小的动作（APG），不受策略切换影响。
+    return dialog.querySelector(id==="confirmDialog"?"#confirmCancel":"#nestedKeep");
+  }
+  if(strategy==="title")return dialog.querySelector("h2");
+  if(strategy==="primary")return dialog.querySelector(".btn.primary")||focusableIn(dialog)[0];
+  if(strategy==="first")return focusableIn(dialog)[0];
+  // auto：表单进首个输入框，长说明落标题。
+  if(id==="formDialog")return document.getElementById("nameInput");
+  if(id==="longDialog")return document.getElementById("longTitle");
+  return focusableIn(dialog)[0];
+}
+function openDialog(id,trigger){
+  const backdrop=document.getElementById("backdrop-"+id);
+  if(!backdrop||focusStack.some(f=>f.id===id))return;
+  focusStack.push({id,trigger:trigger||document.activeElement});
+  backdrop.classList.add("is-open");
+  setBackgroundInert(true);
+  lockScroll(true);
+  const target=initialTarget(id);
+  if(target)target.focus();
+  updateReadout();
+  statusLine.innerHTML="已打开<strong>"+LABELS[id]+"</strong>，焦点栈深度 "+focusStack.length+"；背景已 inert 隔离"+(PARAMS.scrollLock?"并锁定滚动":"")+"。";
+  announce("已打开"+LABELS[id]+"对话框");
+}
+function returnFocus(entry){
+  const trigger=entry&&entry.trigger;
+  if(trigger&&document.contains(trigger)){trigger.focus();return trigger.textContent.trim()||trigger.id;}
+  const fallback=document.getElementById("fallbackTrigger");
+  if(fallback){fallback.focus();return "备用入口（触发元素已移除）";}
+  return "无可用落点";
+}
+function closeTopDialog(reason){
+  const entry=focusStack.pop();
+  if(!entry)return null;
+  document.getElementById("backdrop-"+entry.id).classList.remove("is-open");
+  if(entry.id==="confirmDialog"&&document.getElementById("removeTriggerOnClose").checked){
+    if(entry.trigger&&entry.trigger.dataset&&entry.trigger.dataset.vanish)entry.trigger.remove();
+    document.getElementById("removeTriggerOnClose").checked=false;
+  }
+  let returnLabel;
+  if(focusStack.length===0){
+    setBackgroundInert(false);
+    lockScroll(false);
+    returnLabel=returnFocus(entry);
+  }else{
+    // 嵌套逐层返回：焦点回到下一层里打开本层的按钮，背景继续隔离。
+    const t=entry.trigger;
+    if(t&&document.contains(t)){t.focus();returnLabel=t.textContent.trim()||t.id;}
+    else returnLabel=returnFocus(entry);
+  }
+  updateReadout(returnLabel);
+  statusLine.innerHTML="已关闭<strong>"+LABELS[entry.id]+"</strong>（"+reason+"），焦点返回「"+returnLabel+"」，栈深度 "+focusStack.length+"。";
+  announce("已关闭"+LABELS[entry.id]+"，焦点返回"+returnLabel);
+  return entry;
+}
+function trapTabKey(event){
+  const top=focusStack[focusStack.length-1];
+  if(!top||!PARAMS.trapStrict)return;
+  const items=focusableIn(document.getElementById(top.id));
+  if(items.length===0){event.preventDefault();return;}
+  const first=items[0],last=items[items.length-1];
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();wrapCount++;updateReadout();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();wrapCount++;updateReadout();}
+  else if(!items.includes(document.activeElement)){event.preventDefault();first.focus();}
+}
+document.addEventListener("keydown",event=>{
+  if(focusStack.length===0)return;
+  if(event.key==="Escape"){event.preventDefault();closeTopDialog("Esc");}
+  else if(event.key==="Tab")trapTabKey(event);
+});
+document.querySelectorAll("[data-open]").forEach(btn=>{
+  btn.addEventListener("click",()=>openDialog(btn.dataset.open,btn));
+});
+document.querySelectorAll("[data-close]").forEach(btn=>{
+  btn.addEventListener("click",()=>closeTopDialog("按钮关闭"));
+});
+document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
+  backdrop.addEventListener("pointerdown",event=>{
+    if(event.target!==backdrop)return;
+    const top=focusStack[focusStack.length-1];
+    if(top&&top.id===backdrop.dataset.backdropFor&&PARAMS.backdropClose)closeTopDialog("遮罩点击");
+  });
+});
+document.getElementById("openNested").addEventListener("click",event=>openDialog("nestedDialog",event.currentTarget));
+document.getElementById("nestedDiscard").addEventListener("click",()=>{
+  closeTopDialog("放弃修改");
+  if(focusStack.length)closeTopDialog("放弃修改连带关闭");
+});
+document.getElementById("confirmOk").addEventListener("click",()=>closeTopDialog("确认删除（演示）"));
+document.getElementById("editForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  const input=document.getElementById("nameInput");
+  const field=document.getElementById("nameField");
+  if(!input.value.trim()){
+    field.classList.add("has-error");input.setAttribute("aria-invalid","true");input.focus();
+    announce("保存失败：名称不能为空");
+    return;
+  }
+  field.classList.remove("has-error");input.removeAttribute("aria-invalid");
+  closeTopDialog("保存成功（演示）");
+});
+document.getElementById("initialFocus").addEventListener("change",e=>{PARAMS.initialFocus=e.target.value;});
+document.getElementById("backdropClose").addEventListener("change",e=>{PARAMS.backdropClose=e.target.checked;});
+document.getElementById("trapStrict").addEventListener("change",e=>{
+  PARAMS.trapStrict=e.target.checked;
+  statusLine.textContent=PARAMS.trapStrict?"已开启严格陷阱：Tab 只在模态内循环。":"已关闭严格陷阱（对照模式）：Tab 可逃逸到背景，这正是模态要避免的。";
+});
+document.getElementById("scrollLock").addEventListener("change",e=>{PARAMS.scrollLock=e.target.checked;});
+document.getElementById("bgButton").addEventListener("click",()=>{
+  statusLine.textContent="背景按钮被点击了——若模态打开时还能点中，说明隔离失效。";
+});
+updateReadout();
+</script>
+</body>
+</html>

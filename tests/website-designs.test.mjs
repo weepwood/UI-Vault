@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join,dirname} from 'node:path';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const file=path=>readFileSync(join(root,path),'utf8');
@@ -11,7 +12,7 @@ const match=oldIndex.match(/<script id="design-data" type="application\/json">([
 const styles=match?JSON.parse(match[1]):[];
 const metaNames=readdirSync(join(root,'catalog/assets')).filter(name=>/^website-style-[a-z0-9-]+\.json$/.test(name));
 const assets=metaNames.map(name=>JSON.parse(file('catalog/assets/'+name)));
-const manifest=JSON.parse(file('content/assets.json'));
+const manifest=decodeAssetManifest(JSON.parse(file('content/assets.json')));
 const categories=JSON.parse(file('content/categories.json'));
 
 test('314 种设计风格直接列在主项目目录，废弃二级图鉴入口',()=>{

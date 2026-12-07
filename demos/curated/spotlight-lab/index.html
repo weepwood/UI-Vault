@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线指针光斑 · 光斑跟随、衰减半径与表面高光</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 主操作与点亮中（蓝）、--warn 熄灭中提示（橙）、--line 分隔线、--hl 聚焦描边、--glow 光斑颜色（96,165,250 蓝色高光，写在脚本 gradientStops 渲染处）。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为相对定位的流式排布区（flex wrap、间隙 24px、内边距 32px），六张尺寸各异的虚构卡片（288×150 特性卡 / 220×150 数据卡 / 260×120 协作卡 / 180×120 安全卡 / 150×150 方卡 / 320×110 横幅卡），元素本身不位移、只有表面光斑层变化。
+   光斑参数：半径 RADIUS（滑杆 80–320px，默认 180，全卡共用一个舞台级半径）；峰值强度 STRENGTH（滑杆 0–1，默认 0.8，光斑中心的不透明度上限）；衰减曲线 CURVES 三档——linear 指数 1 / smooth 指数 2（默认）/ steep 指数 3，alpha = 峰值 × (1 − 距离/半径)^指数，gradientStops 按 0/25/50/75/100% 五个采样点生成径向渐变停靠点。
+   跟随与熄灭参数：光斑中心与亮度都按指数趋近推进（stepFrame，POS_TAU=55ms 位置、LEVEL_TAU=90ms 亮度，单步 dt 钳制 50ms，逻辑时钟累计）；指针离开后目标亮度归零，亮度跌破 FADE_EPS=0.02 判定熄灭完成并结算熄灭时长（从离开时刻到熄灭时刻）；聚焦等价口径：键盘聚焦没有指针位置，光斑定位到卡片中心、亮度目标 FOCUS_LEVEL=0.85 并加描边，读数标「聚焦」。
+   可调交互：半径与强度滑杆、衰减曲线三档切换、全部复位；逐卡片光斑读数（中心位置百分比、峰值不透明度百分比、四态）；aria-live 节流播报点亮张数变化与熄灭完成；prefers-reduced-motion 时不做平滑跟随、光斑直接定位（snapToTargets），熄灭时长记 0 并注明口径。
+   与普通资产 spotlight-card 的区别：对方是固定口径的成品组件（一组特性卡共享指针追踪写 CSS 变量、半径靠经验取值、聚焦回中心，无参数实验与读数）；本实验是多卡片对照实验台——逐卡独立的局部坐标光斑状态机、半径/强度/衰减曲线可调、熄灭时长统计、逐卡读数摊开对照。与 magnetic-hover-lab 的区别：对方移动元素本身（吸附位移 + 弹簧回弹），本实验元素不动、只变表面高光层；与 spring-cursor-lab 的区别：对方是独立于内容的跟随体圆环，本实验的光斑长在每张卡片自己的表面坐标系里。
+   数据边界：卡片文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:52px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.pos{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.lit{background:var(--hl);color:var(--accent)}
+.tag.fading{background:#fef3e2;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;align-content:flex-start;padding:32px;border:1px dashed var(--line);border-radius:12px;background:#eceff3;min-height:340px}
+.spot{position:relative;flex:none;border:1px solid var(--line);background:#fdfdfe;border-radius:14px;overflow:hidden;cursor:pointer;padding:14px}
+.spot:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.spot.is-focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--hl)}
+.spot .glow{position:absolute;inset:0;pointer-events:none}
+.spot .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:rgba(15,98,254,.55);pointer-events:none;transform:translate(-50%,-50%)}
+.spot .body{position:relative;pointer-events:none}
+.spot .body b{display:block;font-size:15px;margin-bottom:6px}
+.spot .body i{display:block;height:7px;border-radius:4px;background:#dde3ea;margin:5px 0}
+.spot .body i.w60{width:60%}.spot .body i.w80{width:80%}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线指针光斑 · 光斑跟随、衰减半径与表面高光</h1>
+<p class="sub">虚构演示（动效实验）：把指针移到右侧舞台的任意卡片上——光斑以卡片自己的局部坐标跟随指针，在卡面形成一团按衰减曲线收尾的径向高光；指针离开后光斑平滑熄灭，并统计这次熄灭花了多久。半径、峰值强度与衰减曲线（线性 / 平滑 / 陡峭）可调；键盘 Tab 聚焦卡片时光斑定位到卡片中心等价呈现。减少动效偏好下光斑直接定位、不做平滑跟随。卡片本身不位移，状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>光斑半径</h2>
+<div class="row">
+<input type="range" id="radius-slider" min="80" max="320" step="10" value="180" aria-label="光斑半径（像素）">
+<span class="rval" id="radius-val">180px</span>
+</div>
+<p class="muted">径向渐变的半径（六张卡共用）：半径内 alpha 按衰减曲线从峰值收到 0，半径外无高光。</p>
+<h2 style="margin-top:18px">峰值强度</h2>
+<div class="row">
+<input type="range" id="strength-slider" min="0" max="1" step="0.05" value="0.8" aria-label="峰值强度">
+<span class="rval" id="strength-val">0.80</span>
+</div>
+<p class="muted">光斑中心的不透明度上限；实际峰值 = 强度 × 当前亮度（跟随趋近中会低于上限）。</p>
+<h2 style="margin-top:18px">衰减曲线</h2>
+<div class="row" role="group" aria-label="衰减曲线">
+<button class="act" type="button" id="curve-linear" aria-pressed="false">线性 · 指数 1</button>
+<button class="act" type="button" id="curve-smooth" aria-pressed="true">平滑 · 指数 2</button>
+<button class="act" type="button" id="curve-steep" aria-pressed="false">陡峭 · 指数 3</button>
+</div>
+<p class="muted">alpha = 峰值 × (1 − 距离/半径)<sup>指数</sup>：指数越大光斑越聚拢、边缘收得越快。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各卡片光斑读数"></table>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+</section>
+<section class="card" aria-label="光斑舞台">
+<h2 id="stage-title">舞台 · 六张虚构卡片</h2>
+<div class="stage" id="stage" aria-label="光斑舞台：在卡片上移动指针，卡面会出现跟随指针的高光光斑"></div>
+<p class="muted">键盘：Tab 依次聚焦各卡片（光斑定位到卡片中心并描边，等价呈现），Enter/空格点按（虚构卡片，无实际动作，只记一条反馈）；触屏没有 hover，光斑缺席时卡片信息必须完整——本页文案与骨架行不依赖光斑阅读。舞台为虚构演示，全部数值读数在左侧表格中。</p>
+</section>
+</div>
+<footer>手势方向参考 <a href="https://motion.dev/docs/react-gestures">Motion · Gestures</a> 的悬停与聚焦手势方向（hover 手势以 onHoverStart/onHoverEnd 标记进入与离开、whileHover 给出悬停期间的动画目标，focus 手势按 :focus-visible 同口径判定键盘聚焦并以 whileFocus 给出聚焦目标），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖。卡片文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const RADIUS_MIN=80,RADIUS_MAX=320,FADE_EPS=0.02,POS_TAU=55,LEVEL_TAU=90,FOCUS_LEVEL=0.85;
+const CURVES={linear:{label:'线性',exp:1},smooth:{label:'平滑',exp:2},steep:{label:'陡峭',exp:3}};
+const CARDS=[
+{id:'search',name:'特性卡 · 极速检索',w:288,h:150},
+{id:'chart',name:'数据卡 · 实时概览',w:220,h:150},
+{id:'team',name:'协作卡 · 评论接力',w:260,h:120},
+{id:'shield',name:'安全卡 · 权限审计',w:180,h:120},
+{id:'tile',name:'方卡 · 快捷入口',w:150,h:150},
+{id:'banner',name:'横幅卡 · 发布预告',w:320,h:110}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function cardOf(id){return CARDS.find(function(c){return c.id===id;});}
+function localPoint(rect,clientX,clientY){return{x:Math.round(clamp(clientX-rect.left,0,rect.width)*10)/10,y:Math.round(clamp(clientY-rect.top,0,rect.height)*10)/10};}
+function falloffAt(dist,radius,curveKey){const curve=CURVES[curveKey];if(!curve||!(radius>0))return 0;
+const t=clamp(1-dist/radius,0,1);return Math.pow(t,curve.exp);}
+function gradientStops(strength,level,curveKey){const curve=CURVES[curveKey]||CURVES.smooth;
+return [0,0.25,0.5,0.75,1].map(function(f){return{f:f,a:Math.round(strength*level*Math.pow(1-f,curve.exp)*1000)/1000};});}
+const state={radius:180,strength:0.8,curve:'smooth',timeMs:0,lastFadeMs:null,totalFades:0,feedback:'',feedbackKind:'',
+items:CARDS.map(function(c){return{id:c.id,tx:c.w/2,ty:c.h/2,cx:c.w/2,cy:c.h/2,px:c.w/2,py:c.h/2,targetLevel:0,level:0,hover:false,focused:false,fading:false,fadeStart:0};})};
+function itemOf(id){return state.items.find(function(it){return it.id===id;});}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function beginFade(it){if(it.level>FADE_EPS&&!it.fading){it.fading=true;it.fadeStart=state.timeMs;}}
+function pointerEnter(id,x,y){const it=itemOf(id);if(!it)return false;it.hover=true;it.px=x;it.py=y;
+if(!it.focused){it.tx=x;it.ty=y;}it.targetLevel=it.focused?FOCUS_LEVEL:1;it.fading=false;
+setFeedback('指针进入「'+cardOf(id).name+'」：光斑中心跟随指针（卡片局部坐标 '+Math.round(x)+' / '+Math.round(y)+'），亮度向峰值趋近。','',false);hooks.render();return true;}
+function pointerMoveOn(id,x,y){const it=itemOf(id);if(!it)return false;if(!it.hover)return pointerEnter(id,x,y);
+it.px=x;it.py=y;if(!it.focused){it.tx=x;it.ty=y;}hooks.render();return true;}
+function pointerLeaveCard(id){const it=itemOf(id);if(!it)return false;it.hover=false;
+if(it.focused){it.targetLevel=FOCUS_LEVEL;}
+else{it.targetLevel=0;beginFade(it);
+setFeedback('指针离开「'+cardOf(id).name+'」：光斑开始平滑熄灭，熄灭时长将在亮度跌破阈值时结算。','',false);}
+hooks.render();return true;}
+function setFocus(id,on){const it=itemOf(id);if(!it)return false;const card=cardOf(id);it.focused=!!on;
+if(on){it.tx=card.w/2;it.ty=card.h/2;it.targetLevel=FOCUS_LEVEL;it.fading=false;
+setFeedback('「'+card.name+'」获得键盘聚焦：光斑按聚焦等价口径定位到卡片中心（'+Math.round(card.w/2)+' / '+Math.round(card.h/2)+'）、亮度目标 '+Math.round(FOCUS_LEVEL*100)+'% 并描边（不模拟指针位置）。','',true);}
+else if(it.hover){it.tx=it.px;it.ty=it.py;it.targetLevel=1;}
+else{it.targetLevel=0;beginFade(it);}
+hooks.render();return true;}
+function stepFrame(dtMs){const dt=clamp(dtMs,0,50)/1000;state.timeMs+=dt*1000;
+const kp=1-Math.exp(-dt*1000/POS_TAU),kl=1-Math.exp(-dt*1000/LEVEL_TAU);let anyActive=false;
+state.items.forEach(function(it){
+it.cx+=(it.tx-it.cx)*kp;it.cy+=(it.ty-it.cy)*kp;it.level+=(it.targetLevel-it.level)*kl;
+if(it.fading&&it.level<FADE_EPS){it.level=0;it.fading=false;state.lastFadeMs=Math.round(state.timeMs-it.fadeStart);state.totalFades+=1;
+setFeedback('「'+cardOf(it.id).name+'」光斑熄灭完成，用时 '+state.lastFadeMs+'ms（亮度指数衰减口径，LEVEL_TAU='+LEVEL_TAU+'ms）。','ok',true);}
+if(it.targetLevel===0&&it.level<FADE_EPS&&!it.fading)it.level=0;
+if(Math.abs(it.level-it.targetLevel)>=FADE_EPS||Math.abs(it.tx-it.cx)>0.5||Math.abs(it.ty-it.cy)>0.5||it.fading)anyActive=true;});
+hooks.render();return anyActive;}
+function snapToTargets(){state.items.forEach(function(it){it.cx=it.tx;it.cy=it.ty;
+if(it.targetLevel===0&&it.level>FADE_EPS){it.level=0;it.fading=false;state.lastFadeMs=0;state.totalFades+=1;
+setFeedback('「'+cardOf(it.id).name+'」光斑已直接熄灭（减少动效口径：不做平滑衰减，熄灭时长记 0ms）。','ok',true);}
+else{it.level=it.targetLevel;it.fading=false;}});
+hooks.render();}
+function setRadius(v){v=Number(v);if(!isFinite(v))return false;state.radius=Math.round(clamp(v,RADIUS_MIN,RADIUS_MAX)/10)*10;
+setFeedback('光斑半径设为 '+state.radius+'px：六张卡共用，半径外无高光；半径越大同一指针位置的衰减越缓。','',true);hooks.render();return true;}
+function setStrength(v){v=Number(v);if(!isFinite(v))return false;state.strength=Math.round(clamp(v,0,1)*100)/100;
+setFeedback('峰值强度设为 '+state.strength.toFixed(2)+'：光斑中心不透明度上限，实际峰值还要乘当前亮度。','',true);hooks.render();return true;}
+function setCurve(key){if(!CURVES[key])return false;state.curve=key;
+setFeedback('衰减曲线设为「'+CURVES[key].label+'」（指数 '+CURVES[key].exp+'）：指数越大光斑越聚拢、边缘收得越快。','',true);hooks.render();return true;}
+function resetAll(){state.items.forEach(function(it){const c=cardOf(it.id);it.tx=c.w/2;it.ty=c.h/2;it.cx=c.w/2;it.cy=c.h/2;it.px=c.w/2;it.py=c.h/2;it.targetLevel=0;it.level=0;it.hover=false;it.focused=false;it.fading=false;});
+state.lastFadeMs=null;state.totalFades=0;
+setFeedback('已全部复位：六张卡光斑熄灭并回到各自中心，熄灭统计清零；半径、强度与衰减曲线参数保持不变。','ok',true);hooks.render();}
+function modeOf(it){if(it.focused)return'focus';if(it.targetLevel>0)return'lit';if(it.fading||it.level>=FADE_EPS)return'fading';return'dark';}
+function cardReadout(){return state.items.map(function(it){const c=cardOf(it.id);return{id:it.id,
+xPct:Math.round(it.cx/c.w*100),yPct:Math.round(it.cy/c.h*100),
+peak:Math.round(state.strength*it.level*100),mode:modeOf(it)};});}
+function summary(){const r=cardReadout();return{lit:r.filter(function(o){return o.mode==='lit'||o.mode==='focus';}).length,
+fading:r.filter(function(o){return o.mode==='fading';}).length,
+maxPeak:r.reduce(function(m,o){return Math.max(m,o.peak);},0),
+lastFadeMs:state.lastFadeMs,totalFades:state.totalFades};}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const cardEls={};
+CARDS.forEach(function(c){const el=document.createElement('article');el.className='spot';el.id='spot-'+c.id;el.tabIndex=0;
+el.style.width=c.w+'px';el.style.height=c.h+'px';el.setAttribute('aria-label',c.name+'（虚构卡片，可聚焦）');
+el.innerHTML='<div class="glow"></div><div class="dot"></div><div class="body"><b></b><i class="w80"></i><i></i><i class="w60"></i></div>';
+el.querySelector('.body b').textContent=c.name;stageEl.appendChild(el);cardEls[c.id]=el;});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(reducedMotion){snapToTargets();return;}if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0,lastLit=-1;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+const MODE_LABEL={lit:'点亮中',focus:'聚焦',fading:'熄灭中',dark:'未点亮'};
+function gradientCss(it){const stops=gradientStops(state.strength,it.level,state.curve);
+return 'radial-gradient(circle '+state.radius+'px at '+it.cx.toFixed(1)+'px '+it.cy.toFixed(1)+'px, '+stops.map(function(s){return 'rgba(96,165,250,'+s.a+') '+Math.round(s.f*100)+'%';}).join(', ')+')';}
+function renderAll(){const s=summary();const r=cardReadout();
+CARDS.forEach(function(c){const el=cardEls[c.id];const it=itemOf(c.id);const o=r.find(function(x){return x.id===c.id;});
+el.querySelector('.glow').style.background=gradientCss(it);
+const dot=el.querySelector('.dot');dot.style.left=it.cx+'px';dot.style.top=it.cy+'px';dot.style.opacity=String(Math.round(it.level*100)/100);
+el.classList.toggle('is-focus',o.mode==='focus');});
+document.getElementById('stats').innerHTML='<div><b>'+s.lit+' 张</b><span>点亮中（含聚焦）</span></div><div><b>'+s.maxPeak+'%</b><span>当前最高峰值</span></div><div><b>'+(s.lastFadeMs===null?'—':s.lastFadeMs+'ms')+'</b><span>最近熄灭时长</span></div><div><b>'+s.totalFades+' 次</b><span>累计熄灭完成</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>卡片</th><th style="text-align:right">光斑中心 x% / y%</th><th>峰值</th><th>状态</th></tr>'+CARDS.map(function(c){const o=r.find(function(x){return x.id===c.id;});
+return '<tr><td>'+c.name+'</td><td class="pos">'+o.xPct+'% / '+o.yPct+'%</td><td>'+o.peak+'%</td><td><span class="tag'+(o.mode==='lit'||o.mode==='focus'?' lit':o.mode==='fading'?' fading':'')+'">'+MODE_LABEL[o.mode]+'</span></td></tr>';}).join('');
+document.getElementById('radius-slider').value=String(state.radius);
+document.getElementById('radius-val').textContent=state.radius+'px';
+document.getElementById('strength-slider').value=String(state.strength);
+document.getElementById('strength-val').textContent=state.strength.toFixed(2);
+Object.keys(CURVES).forEach(function(k){document.getElementById('curve-'+k).setAttribute('aria-pressed',String(state.curve===k));});
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
+if(s.lit!==lastLit){lastLit=s.lit;if(s.lit>0)announce('当前 '+s.lit+' 张卡片被光斑点亮，最高峰值 '+s.maxPeak+'%。');}}
+hooks.render=renderAll;
+CARDS.forEach(function(c){const el=cardEls[c.id];
+el.addEventListener('pointermove',function(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return;
+const p=localPoint(el.getBoundingClientRect(),e.clientX,e.clientY);
+if(itemOf(c.id).hover)pointerMoveOn(c.id,p.x,p.y);else pointerEnter(c.id,p.x,p.y);kick();});
+el.addEventListener('pointerleave',function(){pointerLeaveCard(c.id);kick();});
+el.addEventListener('focus',function(){setFocus(c.id,true);kick();});
+el.addEventListener('blur',function(){setFocus(c.id,false);kick();});
+el.addEventListener('click',function(){setFeedback('已点按「'+c.name+'」：虚构卡片，无实际动作；点按语义与光斑跟随互不影响。','ok',true);renderAll();});
+el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}});});
+document.getElementById('radius-slider').addEventListener('input',function(){setRadius(Number(this.value));});
+document.getElementById('strength-slider').addEventListener('input',function(){setStrength(Number(this.value));});
+Object.keys(CURVES).forEach(function(k){document.getElementById('curve-'+k).addEventListener('click',function(){setCurve(k);});});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+if(reducedMotion){setFeedback('检测到减少动效偏好：光斑不做平滑跟随，指针或聚焦改变目标时直接定位（熄灭时长记 0ms 并注明口径）；把指针移到任意卡片上试试，或用 Tab 聚焦。','',false);}
+else{setFeedback('把指针移到任意卡片上试试：光斑以卡片局部坐标跟随指针、按衰减曲线收尾，离开后平滑熄灭并在读数区结算熄灭时长；Tab 聚焦时光斑定位到卡片中心。','',false);}
+renderAll();
+</script>
+</body>
+</html>

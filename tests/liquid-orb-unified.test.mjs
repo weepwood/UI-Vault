@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { ROOT } from '../scripts/lib/catalog.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const source = await readFile(join(ROOT,'demos/components/liquid-orb/index.html'),'utf8');
 const script = source.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
-const assets = JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+const assets = decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
 
 test('玻璃球和思考对话框合并为一个可运行页面', () => {
   assert.match(source,/id="tab-orb"/);

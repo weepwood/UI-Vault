@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宠物领养 · 条件筛选、收藏对比与申请进度</title>
+<style>
+/* TUNING
+   主题：暖纸底色 + 陶土橙主色；卡片圆角 --radius、头像色相由数据 hue 驱动。
+   布局阈值：>1080px 筛选栏左置 + 卡片三列；720–1080 两列；<720 单列、筛选折叠为横向滚动行。
+   可调交互：对比上限 PARAMS.compareMax、收藏上限 PARAMS.favoriteMax、审核自动推进间隔 PARAMS.reviewTickMs。
+*/
+:root{--bg:#faf6ef;--panel:#fffdf8;--ink:#2e2620;--muted:#7a6a5c;--line:#e7dccb;--accent:#c75b39;--accent-soft:#f6e3d8;--ok:#3f7d4e;--warn:#b07d2b;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:72ch}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel h2{font-size:16px;margin:0 0 12px}
+fieldset{border:0;margin:0 0 14px;padding:0}
+legend{font-weight:600;font-size:13px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type="text"],input[type="tel"],input[type="number"]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+label.field{display:block;margin-bottom:12px;font-size:13px;color:var(--muted)}
+label.field input,label.field select{margin-top:4px;color:var(--ink)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.toolbar .count{color:var(--muted);font-size:13px}
+.toolbar select{width:auto;margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px}
+.card.compare-on{outline:2px solid var(--accent);outline-offset:-2px}
+.avatar{border-radius:12px;display:block;width:100%;height:auto}
+.card h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-weight:600}
+.meta{color:var(--muted);font-size:13px;margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:12px;background:#f1e9da;border-radius:6px;padding:1px 7px}
+.desc{font-size:13px;margin:0;flex:1}
+.card .row{display:flex;gap:8px;align-items:center}
+.fee{font-weight:700;color:var(--accent)}
+.wait{color:var(--muted);font-size:12px;margin-left:auto}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.empty{border:1px dashed var(--line);border-radius:var(--radius);padding:36px;text-align:center;color:var(--muted)}
+section.block{margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th[scope="row"]{color:var(--muted);font-weight:600;width:110px}
+td.diff{background:#fdf3e7;font-weight:600}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:0;list-style:none}
+.steps li{border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);background:#fff}
+.steps li[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.steps li.done{color:var(--ok);border-color:var(--ok)}
+.error{color:#b3261e;font-size:13px;min-height:1.2em;margin:6px 0}
+.navrow{display:flex;gap:10px;margin-top:14px}
+.progress{height:10px;background:#efe6d6;border-radius:999px;overflow:hidden}
+.progress>i{display:block;height:100%;background:var(--ok);transition:width .4s ease}
+.review{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.review li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.review li .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;background:#fff;flex:none}
+.review li.done{color:var(--ink)}
+.review li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.review li.current{color:var(--ink);font-weight:600}
+.review li.current .dot{border-color:var(--accent);color:var(--accent)}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1080px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:720px){.layout{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.toolbar select{margin-left:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>宠物领养 · 条件筛选、收藏对比与申请进度</h1>
+<p class="lede">虚构待领养名录 12 只：按物种、年龄、体型、性格筛选排序，收藏短名单，勾选两只并排对比，再走完领养申请与审核进度模拟。头像为内嵌 SVG 占位，不引外部图片；不真申请、不联网、不保存。</p>
+<div class="layout">
+<aside class="panel" aria-label="筛选条件">
+<h2>筛选</h2>
+<fieldset><legend>物种</legend><div class="chips" id="speciesChips"></div></fieldset>
+<fieldset><legend>年龄</legend><div class="chips" id="ageChips"></div></fieldset>
+<fieldset><legend>体型</legend><div class="chips" id="sizeChips"></div></fieldset>
+<label class="field">性格
+<select id="traitSelect"><option value="">不限性格</option></select></label>
+<label class="check"><input type="checkbox" id="onlyFav"> 只看收藏</label>
+<label class="check"><input type="checkbox" id="onlyApartment"> 适合公寓</label>
+<button class="act" id="clearFilters" type="button">清除全部筛选</button>
+<p class="meta" id="favSummary" style="margin-top:14px"></p>
+</aside>
+<div>
+<div class="toolbar">
+<span class="count" id="resultCount" role="status"></span>
+<label class="sr" for="sortSelect">排序</label>
+<select id="sortSelect">
+<option value="waiting">等待最久优先</option>
+<option value="ageAsc">年龄从小到大</option>
+<option value="ageDesc">年龄从大到小</option>
+<option value="feeAsc">领养费从低到高</option>
+<option value="energyAsc">精力从低到高</option>
+</select>
+</div>
+<div class="grid" id="petGrid"></div>
+<div class="empty" id="emptyState" hidden>没有符合条件的宠物。试试放宽筛选，或清除全部筛选。</div>
+</div>
+</div>
+
+<section class="block panel" aria-labelledby="compareTitle">
+<h2 id="compareTitle">并排对比（勾选两只）</h2>
+<div id="compareBody"><p class="meta">在卡片上点「加入对比」，选满两只后这里并排列出差异项（高亮行）。</p></div>
+</section>
+
+<section class="block panel" aria-labelledby="applyTitle">
+<h2 id="applyTitle">领养申请</h2>
+<ol class="steps" id="stepBar"></ol>
+<div id="applyBody"></div>
+<p class="error" id="applyError" role="alert"></p>
+<div class="navrow" id="applyNav"></div>
+<div id="reviewBody" hidden>
+<h3 style="margin:18px 0 8px">审核进度（模拟）</h3>
+<div class="progress" role="progressbar" id="reviewBar" aria-label="审核进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="reviewFill" style="width:0%"></i></div>
+<ol class="review" id="reviewList"></ol>
+<div class="navrow">
+<button class="act primary" id="advanceReview" type="button">模拟推进一站</button>
+<button class="act" id="autoReview" type="button" aria-pressed="false">自动推进</button>
+<button class="act" id="withdraw" type="button">撤回申请</button>
+</div>
+</div>
+</section>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选与表单状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈）；上游 carbon-design-system/carbon（IBM）为 Apache-2.0。独立重实现，未复制 Carbon 源码或图标；宠物、费用与审核均为虚构演示数据。</footer>
+<script>
+"use strict";
+const PARAMS={compareMax:2,favoriteMax:6,reviewTickMs:1600};
+const PETS=[
+{id:"p01",name:"团团",species:"cat",gender:"母",ageMonths:8,size:"small",traits:["亲人","安静"],energy:2,fee:300,waiting:96,hue:28,vaccinated:true,neutered:false,apartment:true,kids:true,desc:"橘白小猫，喜欢趴在窗边晒太阳，叫声很轻。"},
+{id:"p02",name:"阿黄",species:"dog",gender:"公",ageMonths:26,size:"medium",traits:["亲人","活泼"],energy:4,fee:500,waiting:210,hue:42,vaccinated:true,neutered:true,apartment:false,kids:true,desc:"中华田园犬，听懂坐下和握手，散步不爆冲。"},
+{id:"p03",name:"雪球",species:"rabbit",gender:"母",ageMonths:14,size:"small",traits:["安静","胆小"],energy:1,fee:200,waiting:64,hue:210,vaccinated:true,neutered:false,apartment:true,kids:false,desc:"垂耳兔，需要安静环境，喜欢啃提摩西草。"},
+{id:"p04",name:"黑豆",species:"cat",gender:"公",ageMonths:40,size:"medium",traits:["独立","聪明"],energy:3,fee:350,waiting:180,hue:260,vaccinated:true,neutered:true,apartment:true,kids:false,desc:"黑猫，会自己开柜门找玩具，不黏人但认主。"},
+{id:"p05",name:"可乐",species:"dog",gender:"母",ageMonths:7,size:"small",traits:["活泼","亲人"],energy:5,fee:600,waiting:30,hue:8,vaccinated:false,neutered:false,apartment:true,kids:true,desc:"泰迪幼犬，疫苗进行中，需要耐心教定点。"},
+{id:"p06",name:"老白",species:"dog",gender:"公",ageMonths:108,size:"medium",traits:["安静","亲人"],energy:1,fee:100,waiting:420,hue:190,vaccinated:true,neutered:true,apartment:true,kids:true,desc:"老年拉布拉多，步伐慢，最爱靠着人打盹。"},
+{id:"p07",name:"芝麻",species:"cat",gender:"母",ageMonths:5,size:"small",traits:["活泼","胆小"],energy:4,fee:300,waiting:18,hue:330,vaccinated:false,neutered:false,apartment:true,kids:false,desc:"奶牛猫幼崽，刚学会用猫砂，夜里跑酷。"},
+{id:"p08",name:"大壮",species:"dog",gender:"公",ageMonths:32,size:"large",traits:["活泼","聪明"],energy:5,fee:700,waiting:150,hue:120,vaccinated:true,neutered:true,apartment:false,kids:true,desc:"边牧，精力旺盛，需要每天长距离运动与训练。"},
+{id:"p09",name:"糯米",species:"rabbit",gender:"公",ageMonths:30,size:"small",traits:["亲人","安静"],energy:2,fee:200,waiting:88,hue:160,vaccinated:true,neutered:true,apartment:true,kids:true,desc:"侏儒兔，已绝育，习惯抱抱和梳毛。"},
+{id:"p10",name:"花花",species:"cat",gender:"母",ageMonths:72,size:"medium",traits:["独立","安静"],energy:2,fee:250,waiting:260,hue:300,vaccinated:true,neutered:true,apartment:true,kids:true,desc:"三花成猫，作息规律，适合上班族陪伴。"},
+{id:"p11",name:"闪电",species:"dog",gender:"母",ageMonths:18,size:"large",traits:["活泼","独立"],energy:5,fee:650,waiting:45,hue:55,vaccinated:true,neutered:false,apartment:false,kids:false,desc:"哈士奇，拆家预警，需要有经验的主人。"},
+{id:"p12",name:"小满",species:"cat",gender:"公",ageMonths:96,size:"medium",traits:["亲人","安静"],energy:1,fee:150,waiting:380,hue:95,vaccinated:true,neutered:true,apartment:true,kids:true,desc:"老年狸花，牙口一般，性格温顺黏人。"}
+];
+const SPECIES={cat:"猫",dog:"狗",rabbit:"兔"};
+const SIZES={small:"小型",medium:"中型",large:"大型"};
+const AGE_GROUPS=[{id:"young",label:"幼年（<1岁）",test:m=>m<12},{id:"adult",label:"成年（1–7岁）",test:m=>m>=12&&m<=84},{id:"senior",label:"老年（>7岁）",test:m=>m>84}];
+const REVIEW_STAGES=["已提交","资料审核","电话访谈","家访预约","审核通过"];
+const state={
+filters:{species:new Set(),ages:new Set(),sizes:new Set(),trait:"",onlyFav:false,onlyApartment:false},
+sort:"waiting",favorites:new Set(["p02"]),compare:[],
+apply:{petId:"",step:0,name:"",phone:"",city:"",housing:"apartment",hasPet:"no",hours:4,promise:false},
+review:{stage:-1,auto:false,timer:null}
+};
+const $=id=>document.getElementById(id);
+function announce(msg){$("live").textContent=msg;}
+function ageLabel(m){return m<12?m+" 个月":(Math.floor(m/12)+" 岁"+(m%12?" "+(m%12)+" 个月":""));}
+function petById(id){return PETS.find(p=>p.id===id);}
+function avatarSvg(p){
+const c="hsl("+p.hue+" 55% 72%)",d="hsl("+p.hue+" 45% 45%)";
+let ears="";
+if(p.species==="cat")ears='<path d="M70 62 L82 30 L104 52 Z" fill="'+d+'"/><path d="M130 62 L118 30 L96 52 Z" fill="'+d+'"/>';
+else if(p.species==="dog")ears='<ellipse cx="58" cy="84" rx="16" ry="34" fill="'+d+'"/><ellipse cx="142" cy="84" rx="16" ry="34" fill="'+d+'"/>';
+else ears='<ellipse cx="82" cy="34" rx="12" ry="30" fill="'+d+'"/><ellipse cx="118" cy="34" rx="12" ry="30" fill="'+d+'"/>';
+return '<svg class="avatar" viewBox="0 0 200 150" role="img" aria-label="'+p.name+'的头像占位"><rect width="200" height="150" fill="hsl('+p.hue+' 60% 90%)"/>'+ears+'<circle cx="100" cy="88" r="44" fill="'+c+'"/><circle cx="84" cy="82" r="5" fill="#2e2620"/><circle cx="116" cy="82" r="5" fill="#2e2620"/><ellipse cx="100" cy="98" rx="7" ry="5" fill="'+d+'"/><path d="M88 112 Q100 120 112 112" stroke="#2e2620" fill="none" stroke-width="3" stroke-linecap="round"/></svg>';
+}
+function matchesFilters(p){
+const f=state.filters;
+if(f.species.size&&!f.species.has(p.species))return false;
+if(f.ages.size&&![...f.ages].some(id=>AGE_GROUPS.find(g=>g.id===id).test(p.ageMonths)))return false;
+if(f.sizes.size&&!f.sizes.has(p.size))return false;
+if(f.trait&&!p.traits.includes(f.trait))return false;
+if(f.onlyFav&&!state.favorites.has(p.id))return false;
+if(f.onlyApartment&&!p.apartment)return false;
+return true;
+}
+function filterPets(){return PETS.filter(matchesFilters);}
+function sortPets(list){
+const by={waiting:(a,b)=>b.waiting-a.waiting,ageAsc:(a,b)=>a.ageMonths-b.ageMonths,ageDesc:(a,b)=>b.ageMonths-a.ageMonths,feeAsc:(a,b)=>a.fee-b.fee,energyAsc:(a,b)=>a.energy-b.energy};
+return [...list].sort(by[state.sort]||by.waiting);
+}
+function toggleFavorite(id){
+if(state.favorites.has(id)){state.favorites.delete(id);announce("已取消收藏"+petById(id).name);}
+else{
+if(state.favorites.size>=PARAMS.favoriteMax){announce("收藏短名单已满（最多 "+PARAMS.favoriteMax+" 只），先取消一只再添加。");return;}
+state.favorites.add(id);announce("已收藏"+petById(id).name+"，短名单共 "+state.favorites.size+" 只。");
+}
+renderAll();
+}
+function toggleCompare(id){
+const i=state.compare.indexOf(id);
+if(i>=0){state.compare.splice(i,1);announce("已移出对比："+petById(id).name);}
+else{
+if(state.compare.length>=PARAMS.compareMax){announce("对比最多 "+PARAMS.compareMax+" 只，先移出一只再添加。");return;}
+state.compare.push(id);announce("已加入对比："+petById(id).name+"（"+state.compare.length+"/"+PARAMS.compareMax+"）");
+}
+renderAll();
+}
+function renderChips(el,items,set){
+el.textContent="";
+for(const [value,label] of items){
+const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=label;
+b.setAttribute("aria-pressed",String(set.has(value)));
+b.addEventListener("click",()=>{set.has(value)?set.delete(value):set.add(value);renderAll();});
+el.append(b);
+}
+}
+function renderPets(){
+const list=sortPets(filterPets());
+$("resultCount").textContent="共 "+list.length+" 只符合条件（名录 "+PETS.length+" 只）";
+$("favSummary").textContent="收藏短名单 "+state.favorites.size+"/"+PARAMS.favoriteMax+" 只"+(state.favorites.size?"："+[...state.favorites].map(id=>petById(id).name).join("、"):"");
+const grid=$("petGrid");grid.textContent="";
+$("emptyState").hidden=list.length>0;
+for(const p of list){
+const card=document.createElement("article");card.className="card"+(state.compare.includes(p.id)?" compare-on":"");
+card.innerHTML=avatarSvg(p);
+const h=document.createElement("h3");h.textContent=p.name;
+const badge=document.createElement("span");badge.className="badge";badge.textContent=SPECIES[p.species]+" · "+p.gender;h.append(badge);card.append(h);
+const meta=document.createElement("p");meta.className="meta";
+meta.textContent=ageLabel(p.ageMonths)+" · "+SIZES[p.size]+" · 精力 "+"●".repeat(p.energy)+"○".repeat(5-p.energy);card.append(meta);
+const tags=document.createElement("div");tags.className="tags";
+for(const t of [...p.traits,p.vaccinated?"已免疫":"免疫进行中",p.neutered?"已绝育":"未绝育",p.apartment?"适合公寓":"需大空间",p.kids?"亲儿童":"不建议幼儿家庭"]){
+const s=document.createElement("span");s.className="tag";s.textContent=t;tags.append(s);
+}
+card.append(tags);
+const desc=document.createElement("p");desc.className="desc";desc.textContent=p.desc;card.append(desc);
+const row=document.createElement("div");row.className="row";
+const fee=document.createElement("span");fee.className="fee";fee.textContent="¥"+p.fee;row.append(fee);
+const wait=document.createElement("span");wait.className="wait";wait.textContent="已等待 "+p.waiting+" 天";row.append(wait);card.append(row);
+const acts=document.createElement("div");acts.className="row";
+const fav=document.createElement("button");fav.type="button";fav.className="act";
+fav.textContent=state.favorites.has(p.id)?"♥ 已收藏":"♡ 收藏";
+fav.setAttribute("aria-pressed",String(state.favorites.has(p.id)));
+fav.setAttribute("aria-label",(state.favorites.has(p.id)?"取消收藏":"收藏")+p.name);
+fav.addEventListener("click",()=>toggleFavorite(p.id));acts.append(fav);
+const cmp=document.createElement("button");cmp.type="button";cmp.className="act";
+cmp.textContent=state.compare.includes(p.id)?"移出对比":"加入对比";
+cmp.setAttribute("aria-pressed",String(state.compare.includes(p.id)));
+cmp.addEventListener("click",()=>toggleCompare(p.id));acts.append(cmp);
+const apply=document.createElement("button");apply.type="button";apply.className="act primary";apply.textContent="申请领养";
+apply.addEventListener("click",()=>startApply(p.id));acts.append(apply);
+card.append(acts);
+grid.append(card);
+}
+}
+function compareRows(a,b){
+return [
+["物种",SPECIES[a.species],SPECIES[b.species]],
+["年龄",ageLabel(a.ageMonths),ageLabel(b.ageMonths)],
+["体型",SIZES[a.size],SIZES[b.size]],
+["性格",a.traits.join("、"),b.traits.join("、")],
+["精力（1–5）",String(a.energy),String(b.energy)],
+["免疫 / 绝育",(a.vaccinated?"已免疫":"进行中")+" / "+(a.neutered?"已绝育":"未绝育"),(b.vaccinated?"已免疫":"进行中")+" / "+(b.neutered?"已绝育":"未绝育")],
+["适合公寓",a.apartment?"是":"否",b.apartment?"是":"否"],
+["亲儿童",a.kids?"是":"否",b.kids?"是":"否"],
+["领养费","¥"+a.fee,"¥"+b.fee],
+["已等待",a.waiting+" 天",b.waiting+" 天"]
+];
+}
+function renderCompare(){
+const body=$("compareBody");body.textContent="";
+if(state.compare.length<2){
+const p=document.createElement("p");p.className="meta";
+p.textContent=state.compare.length===1?"已选 "+petById(state.compare[0]).name+"，再选一只即可并排对比。":"在卡片上点「加入对比」，选满两只后这里并排列出差异项（高亮行）。";
+body.append(p);return;
+}
+const [a,b]=state.compare.map(petById);
+const table=document.createElement("table");
+const thead=document.createElement("thead");const hr=document.createElement("tr");
+for(const t of ["",a.name,b.name]){const th=document.createElement("th");th.scope="col";th.textContent=t;hr.append(th);}
+thead.append(hr);table.append(thead);
+const tbody=document.createElement("tbody");
+for(const [label,va,vb] of compareRows(a,b)){
+const tr=document.createElement("tr");
+const th=document.createElement("th");th.scope="row";th.textContent=label;tr.append(th);
+for(const v of [va,vb]){const td=document.createElement("td");td.textContent=v;if(va!==vb)td.className="diff";tr.append(td);}
+tbody.append(tr);
+}
+table.append(tbody);body.append(table);
+const row=document.createElement("div");row.className="navrow";
+for(const p of [a,b]){
+const btn=document.createElement("button");btn.type="button";btn.className="act primary";btn.textContent="申请领养"+p.name;
+btn.addEventListener("click",()=>startApply(p.id));row.append(btn);
+}
+const clear=document.createElement("button");clear.type="button";clear.className="act";clear.textContent="清空对比";
+clear.addEventListener("click",()=>{state.compare=[];announce("已清空对比。");renderAll();});row.append(clear);
+body.append(row);
+}
+const APPLY_STEPS=["选择宠物","基本信息","居住条件","确认承诺"];
+function startApply(petId){
+state.apply.petId=petId;state.apply.step=1;
+if(state.review.stage>=0)withdrawApplication(true);
+announce("开始为"+petById(petId).name+"填写领养申请。");
+renderApply();
+$("applyTitle").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function validateStep(step){
+const a=state.apply;
+if(step===0)return a.petId?"":"请先选择一只宠物。";
+if(step===1){
+if(!a.name.trim())return "请填写姓名。";
+if(!/^1[3-9]\d{9}$/.test(a.phone.trim()))return "手机号需为 11 位大陆手机号。";
+if(!a.city.trim())return "请填写所在城市。";
+return "";
+}
+if(step===2){
+if(!(a.hours>=1&&a.hours<=24))return "每日陪伴时长需在 1–24 小时之间。";
+const pet=petById(a.petId);
+if(pet&&!pet.apartment&&a.housing==="apartment")return pet.name+" 需要较大活动空间，公寓条件不匹配，请调整居住类型或换一只。";
+return "";
+}
+if(step===3)return a.promise?"":"请勾选领养承诺。";
+return "";
+}
+function goStep(next){
+const a=state.apply;
+if(next>a.step){
+for(let s=a.step;s<next;s++){const err=validateStep(s);if(err){$("applyError").textContent=err;announce(err);a.step=s;renderApply();return;}}
+}
+$("applyError").textContent="";a.step=Math.max(0,Math.min(3,next));renderApply();
+}
+function field(label,input){
+const l=document.createElement("label");l.className="field";l.textContent=label;l.append(input);return l;
+}
+function textInput(value,onInput,type){
+const i=document.createElement("input");i.type=type||"text";i.value=value;
+i.addEventListener("input",()=>onInput(i.value));return i;
+}
+function renderApply(){
+const a=state.apply;
+const bar=$("stepBar");bar.textContent="";
+APPLY_STEPS.forEach((label,i)=>{
+const li=document.createElement("li");li.textContent=(i+1)+". "+label;
+if(i===a.step)li.setAttribute("aria-current","step");
+else if(i<a.step)li.className="done";
+bar.append(li);
+});
+const body=$("applyBody");body.textContent="";
+const pet=a.petId?petById(a.petId):null;
+if(a.step===0){
+const p=document.createElement("p");p.className="meta";p.textContent="在上方卡片点「申请领养」，或在这里直接选择：";body.append(p);
+const sel=document.createElement("select");sel.setAttribute("aria-label","选择宠物");
+sel.innerHTML='<option value="">请选择</option>'+PETS.map(x=>'<option value="'+x.id+'">'+x.name+"（"+SPECIES[x.species]+" · "+ageLabel(x.ageMonths)+"）</option>").join("");
+sel.value=a.petId;sel.addEventListener("change",()=>{a.petId=sel.value;renderApply();});
+body.append(field("目标宠物",sel));
+}else if(a.step===1){
+const p=document.createElement("p");p.className="meta";p.textContent="申请领养："+pet.name+"（"+SPECIES[pet.species]+" · "+ageLabel(pet.ageMonths)+" · 领养费 ¥"+pet.fee+"）";body.append(p);
+body.append(field("姓名",textInput(a.name,v=>a.name=v)));
+body.append(field("手机号",textInput(a.phone,v=>a.phone=v,"tel")));
+body.append(field("所在城市",textInput(a.city,v=>a.city=v)));
+}else if(a.step===2){
+const sel=document.createElement("select");
+sel.innerHTML='<option value="apartment">公寓</option><option value="house">独栋/院子</option><option value="shared">合租</option>';
+sel.value=a.housing;sel.addEventListener("change",()=>a.housing=sel.value);
+body.append(field("住房类型",sel));
+const sel2=document.createElement("select");
+sel2.innerHTML='<option value="no">没有</option><option value="yes">已有宠物</option>';
+sel2.value=a.hasPet;sel2.addEventListener("change",()=>a.hasPet=sel2.value);
+body.append(field("家中是否已有宠物",sel2));
+const hours=textInput(String(a.hours),v=>a.hours=Number(v),"number");hours.min="1";hours.max="24";
+body.append(field("每日可陪伴时长（小时）",hours));
+if(pet&&!pet.apartment){const p=document.createElement("p");p.className="meta";p.textContent="提示："+pet.name+" 需要较大活动空间，公寓将被校验拦截。";body.append(p);}
+}else{
+const p=document.createElement("p");
+p.textContent="确认申请领养 "+pet.name+"："+a.name+" · "+a.city+" · "+({apartment:"公寓",house:"独栋/院子",shared:"合租"})[a.housing]+" · 每日陪伴 "+a.hours+" 小时 · 领养费 ¥"+pet.fee+"。";
+body.append(p);
+const label=document.createElement("label");label.className="check";
+const box=document.createElement("input");box.type="checkbox";box.checked=a.promise;
+box.addEventListener("change",()=>a.promise=box.checked);
+label.append(box,document.createTextNode("我承诺科学喂养、定期免疫，不弃养、不转售，接受回访。"));
+body.append(label);
+}
+const nav=$("applyNav");nav.textContent="";
+if(a.step>0){
+const back=document.createElement("button");back.type="button";back.className="act";back.textContent="上一步";
+back.addEventListener("click",()=>goStep(a.step-1));nav.append(back);
+}
+if(a.step<3){
+const next=document.createElement("button");next.type="button";next.className="act primary";next.textContent="下一步";
+next.addEventListener("click",()=>goStep(a.step+1));nav.append(next);
+}else{
+const submit=document.createElement("button");submit.type="button";submit.className="act primary";submit.textContent="提交申请（模拟）";
+submit.disabled=state.review.stage>=0;
+submit.addEventListener("click",submitApplication);nav.append(submit);
+}
+renderReview();
+}
+function submitApplication(){
+for(let s=0;s<=3;s++){const err=validateStep(s);if(err){state.apply.step=s;$("applyError").textContent=err;announce(err);renderApply();return;}}
+state.review.stage=0;
+announce("申请已提交，进入资料审核（模拟）。");
+renderApply();
+}
+function advanceReview(){
+const r=state.review;
+if(r.stage<0||r.stage>=REVIEW_STAGES.length-1)return;
+r.stage++;
+announce("审核进度："+REVIEW_STAGES[r.stage]+(r.stage===REVIEW_STAGES.length-1?"，可以预约接宠了（模拟）。":""));
+if(r.stage>=REVIEW_STAGES.length-1)setAutoReview(false);
+renderReview();
+}
+function setAutoReview(on){
+const r=state.review;r.auto=on;
+if(r.timer){clearInterval(r.timer);r.timer=null;}
+if(on)r.timer=setInterval(advanceReview,PARAMS.reviewTickMs);
+const btn=$("autoReview");btn.setAttribute("aria-pressed",String(on));btn.textContent=on?"停止自动推进":"自动推进";
+}
+function withdrawApplication(silent){
+setAutoReview(false);state.review.stage=-1;
+if(!silent){announce("已撤回申请，可修改后重新提交。");renderApply();}
+}
+function renderReview(){
+const r=state.review;
+$("reviewBody").hidden=r.stage<0;
+if(r.stage<0)return;
+const pct=Math.round(r.stage/(REVIEW_STAGES.length-1)*100);
+$("reviewBar").setAttribute("aria-valuenow",String(pct));
+$("reviewFill").style.width=pct+"%";
+const list=$("reviewList");list.textContent="";
+REVIEW_STAGES.forEach((label,i)=>{
+const li=document.createElement("li");
+li.className=i<r.stage?"done":i===r.stage?"current":"";
+if(i===r.stage)li.setAttribute("aria-current","step");
+const dot=document.createElement("span");dot.className="dot";dot.textContent=i<r.stage?"✓":String(i+1);
+li.append(dot,document.createTextNode(label));list.append(li);
+});
+$("advanceReview").disabled=r.stage>=REVIEW_STAGES.length-1;
+}
+function renderAll(){
+renderChips($("speciesChips"),Object.entries(SPECIES),state.filters.species);
+renderChips($("ageChips"),AGE_GROUPS.map(g=>[g.id,g.label]),state.filters.ages);
+renderChips($("sizeChips"),Object.entries(SIZES),state.filters.sizes);
+renderPets();renderCompare();
+}
+(function init(){
+const traits=[...new Set(PETS.flatMap(p=>p.traits))];
+for(const t of traits){const o=document.createElement("option");o.value=t;o.textContent=t;$("traitSelect").append(o);}
+$("traitSelect").addEventListener("change",e=>{state.filters.trait=e.target.value;renderAll();});
+$("onlyFav").addEventListener("change",e=>{state.filters.onlyFav=e.target.checked;renderAll();});
+$("onlyApartment").addEventListener("change",e=>{state.filters.onlyApartment=e.target.checked;renderAll();});
+$("sortSelect").addEventListener("change",e=>{state.sort=e.target.value;renderAll();announce("已按「"+e.target.selectedOptions[0].textContent+"」排序。");});
+$("clearFilters").addEventListener("click",()=>{
+state.filters={species:new Set(),ages:new Set(),sizes:new Set(),trait:"",onlyFav:false,onlyApartment:false};
+$("traitSelect").value="";$("onlyFav").checked=false;$("onlyApartment").checked=false;
+announce("已清除全部筛选。");renderAll();
+});
+$("advanceReview").addEventListener("click",advanceReview);
+$("autoReview").addEventListener("click",()=>setAutoReview(!state.review.auto));
+$("withdraw").addEventListener("click",()=>withdrawApplication(false));
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape"&&state.compare.length){state.compare=[];announce("已清空对比。");renderAll();}
+});
+renderAll();renderApply();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线警告对话框 · 破坏性确认、焦点落点与撤销口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 焦点强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--danger 破坏性动作（红）、--line 分隔线、--hl 落点高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；对话框居中、最大宽 480px，遮罩覆盖全屏并使背景不可交互（aria-modal 的行为前提：代码阻止背景交互 + 视觉遮暗，两者同时成立才标 modal）。
+   结构口径：三个破坏性动作只存 id / 文案 / 后果 / once 与 removesTrigger 标记；对话框只存 openAction（哪个动作打开了它），开合只经单入口 setDialog，确认只经 confirmAction 记后果、取消只经 cancelDialog，Esc 与点遮罩只经 attemptDismiss 按当前口径放行或拦截。
+   焦点口径（按 APG Alert Dialog 与 Dialog 模式注记）：打开焦点落「取消」——删除这类不可逆流程的最后一步应把焦点放在最不具破坏性的动作上；Tab 在对话框内两个按钮间成环；关闭后焦点回收——取消/按口径关闭回触发按钮，确认且触发按钮已随目标删除时（removesTrigger）触发元素已不存在，落到后果记录区标题（APG：触发元素消失时落到提供逻辑流向的元素）。
+   Esc 口径：两档对照——cancel（Esc / 点遮罩等同取消）与 block（拦截 dismiss-blocked、必须显式点按钮），切换只经 setEscMode。
+   播报口径：aria-live 只播报打开结论、确认/取消结果与拦截，不播报 Tab 移动。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关遮罩与对话框的淡入过渡；键盘全流程、拦截计数与读数完整保留。
+   与 modal-dialog-lab 的区别：对方是中性内容的通用模态（焦点陷阱、背景隔离、焦点栈），本实验是 role=alertdialog 的破坏性确认——后果不对称、焦点落最不破坏性动作、Esc 可否绕过确认、确认后触发按钮消失时的落点。与 feed-lab 的区别：对方是信息流条目删除的落点，本实验删除发生在对话框确认之后、落点由确认/取消分开派生。与 switch-group-lab 的区别：对方是延迟生效开关，本实验没有待生效状态，确认即记后果。
+   数据边界：台账与日志均为本地虚构占位，确认只把后果记入页面内的记录区，不动舞台外数据，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--danger:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button.danger{border-color:var(--danger);color:var(--danger);font-weight:600}
+button.danger.solid{background:var(--danger);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.action-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:#fff}
+.action-row .meta{flex:1 1 260px}
+.action-row .meta b{display:block;font-size:15px}
+.action-row .meta span{color:var(--muted);font-size:13px}
+.action-row.done{opacity:.65}
+.logbox{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;background:#fff}
+.logbox h2{margin-bottom:6px}
+.logbox h2:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.logbox ol{margin:6px 0;padding-left:22px}
+.logbox li{margin:4px 0}
+.overlay{position:fixed;inset:0;background:rgba(20,20,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.overlay[hidden]{display:none}
+.dialog{background:#fff;border-radius:14px;max-width:480px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.dialog h2{font-size:19px;margin:0 0 8px;color:var(--danger)}
+.dialog p{margin:6px 0}
+.dialog .target{font-weight:600}
+.dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.overlay{transition:opacity .15s ease}
+.dialog{transition:transform .15s ease}
+</style>
+</head>
+<body>
+<main>
+<h1>在线警告对话框 · 破坏性确认、焦点落点与撤销口径</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的台账维护区，三个动作都是破坏性的（删记录、清日志、重置终端）。点任意一个都会先打开 role=alertdialog 的警告对话框：焦点先落在「取消」，确认与取消的焦点回收落点不同，Esc 能否绕过确认由左侧口径开关决定。确认只把后果记入下方记录区，不动真实数据；状态只在页面内存，不联网。</p>
+<div class="grid" id="app-grid">
+<section class="card" aria-label="控制与读数">
+<h2>Esc 口径</h2>
+<div class="row" role="group" aria-label="Esc 口径切换">
+<button class="act" type="button" id="esc-cancel" aria-pressed="true">Esc / 点遮罩 = 取消</button>
+<button class="act" type="button" id="esc-block" aria-pressed="false">Esc / 点遮罩被拦截</button>
+</div>
+<p class="muted">「被拦截」档下，对话框打开时按 Esc 或点遮罩只会计一次 dismiss-blocked、对话框保持打开，必须显式点「取消」或确认按钮——摊开的是「绕过确认」的产品口径，不是动画差异。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="拦截明细"></table>
+<div class="feedback" id="feedback">正在初始化警告对话框…</div>
+</section>
+<section class="card" aria-label="台账维护舞台">
+<h2>舞台 · 云岭观测站台账维护</h2>
+<div id="action-list"></div>
+<div class="logbox">
+<h2 id="result-title" tabindex="-1">后果记录区</h2>
+<p class="muted" id="log-empty">尚无已确认的破坏性动作。在对话框里点确认后，后果会按顺序记到这里（演示口径：只登记后果，不删除舞台外数据）。</p>
+<ol id="log-list"></ol>
+</div>
+<p class="muted">试法：先确认「删除观测记录」——触发按钮会随记录一起消失，关闭后焦点落到后果记录区标题；再打开「清空运行日志」后按 Esc（默认口径下等同取消、焦点回触发按钮）；切到「被拦截」档再按 Esc，看拦截计数与对话框保持打开。</p>
+</section>
+</div>
+<div class="overlay" id="overlay" hidden>
+<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="ad-title" aria-describedby="ad-desc" id="alert-dialog">
+<h2 id="ad-title"></h2>
+<p class="target" id="ad-target"></p>
+<p id="ad-desc"></p>
+<div class="dialog-actions">
+<button class="act" type="button" id="ad-cancel">取消</button>
+<button class="act danger solid" type="button" id="ad-confirm"></button>
+</div>
+</div>
+</div>
+<footer>破坏性确认口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/">W3C APG · Alert Dialog Pattern</a>（容器 role=alertdialog、aria-modal="true"、aria-labelledby 指向标题、aria-describedby 指向警告文案；键盘交互引用 Dialog 模式：Tab 在对话框内成环、Escape 关闭、含不可逆步骤时焦点宜落在最不具破坏性的动作上、关闭后焦点回触发元素、触发元素已不存在时落到提供逻辑流向的元素），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。台账与日志均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const ACTIONS=[
+{id:'delete-record',verb:'删除',label:'删除观测记录',target:'夜班观测记录 R-1042',once:true,removesTrigger:true,
+warn:'将永久删除「夜班观测记录 R-1042」（12-06 23:10–23:40 的云量与能见度观测）。删除后无法恢复，本月统计会出现一个缺口时段。',
+consequence:'「夜班观测记录 R-1042」已删除：台账少了一条记录，本月统计多出一个缺口时段，无法恢复。'},
+{id:'clear-log',verb:'清空',label:'清空运行日志',target:'全部运行日志（37 条）',once:false,removesTrigger:false,
+warn:'将清空全部 37 条运行日志，包括本月的故障与巡检记录。清空后无法恢复，故障追溯只能改走纸质值班簿。',
+consequence:'运行日志已清空（37 条）：日志区回到空态，故障追溯改走纸质值班簿。'},
+{id:'reset-device',verb:'重置',label:'重置控制终端',target:'二号望远镜控制终端',once:false,removesTrigger:false,
+warn:'将把「二号望远镜控制终端」恢复出厂设置，当前指向模型与导星参数会被一并抹除。重置后须重新校准才能恢复观测。',
+consequence:'「二号望远镜控制终端」已恢复出厂设置：指向模型与导星参数已抹除，待重新校准。'}];
+const ESC_MODES=[{id:'cancel',label:'Esc / 点遮罩等同取消'},{id:'block',label:'Esc / 点遮罩被拦截，须显式选择'}];
+const hooks={render:function(){},announce:function(){}};
+function actionById(id){for(let i=0;i<ACTIONS.length;i+=1){if(ACTIONS[i].id===id)return ACTIONS[i];}return null;}
+function escModeById(id){for(let i=0;i<ESC_MODES.length;i+=1){if(ESC_MODES[i].id===id)return ESC_MODES[i];}return null;}
+const state={openAction:null,escMode:'cancel',lastTrigger:null,lastClose:null,done:{},log:[],
+opens:0,confirms:0,cancels:0,dismissCancels:0,
+rejects:{badAction:0,atOpen:0,notOpen:0,badMode:0,dismissBlocked:0,doneAction:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function focusLandingFor(reason,action){if(reason==='confirm'&&action&&action.removesTrigger)return 'fallback';return 'trigger';}
+function closeWith(reason){const action=actionById(state.openAction);const landing=focusLandingFor(reason,action);
+state.lastClose={actionId:action.id,reason:reason,landing:landing,triggerId:state.lastTrigger};
+state.openAction=null;
+if(reason==='confirm')state.confirms+=1;else if(reason==='cancel')state.cancels+=1;else if(reason==='dismiss')state.dismissCancels+=1;
+return action;}
+function setDialog(desc){if(!desc||typeof desc!=='object')return false;
+if(desc.type==='open'){const action=actionById(desc.actionId);
+if(!action){state.rejects.badAction+=1;setFeedback('打开被拦截：动作不存在（bad-action）。','warn',true);hooks.render();return false;}
+if(state.openAction){state.rejects.atOpen+=1;setFeedback('打开被拦截：警告对话框已经打开（at-open）。','warn',true);hooks.render();return false;}
+if(action.once&&state.done[action.id]){state.rejects.doneAction+=1;setFeedback('打开被拦截：「'+action.label+'」已经执行过（done-action）。','warn',true);hooks.render();return false;}
+state.openAction=action.id;state.lastTrigger=desc.triggerId||('btn-'+action.id);state.opens+=1;
+setFeedback('已打开警告对话框：「'+action.label+'」——'+action.target+'。焦点落在「取消」（最不具破坏性的动作），Tab 只在对话框内两个按钮间移动。','ok',true);hooks.render();return true;}
+if(desc.type==='close'){if(!state.openAction){state.rejects.notOpen+=1;setFeedback('关闭被拦截：对话框未打开（not-open）。','warn',true);hooks.render();return false;}
+const action=closeWith(desc.reason);const landing=state.lastClose.landing;
+if(desc.reason==='confirm')setFeedback('已确认「'+action.label+'」，后果已记入后果记录区。焦点落点：'+(landing==='fallback'?'触发按钮已随记录一并删除，落到后果记录区标题':'回到触发按钮')+'。','ok',true);
+else if(desc.reason==='cancel')setFeedback('已取消「'+action.label+'」，没有产生任何后果。焦点回到触发按钮。','ok',true);
+else setFeedback('已按当前口径以「取消」关闭「'+action.label+'」（Esc / 点遮罩），没有产生任何后果。焦点回到触发按钮。','ok',true);
+hooks.render();return true;}
+return false;}
+function confirmAction(){if(!state.openAction){state.rejects.notOpen+=1;setFeedback('确认被拦截：对话框未打开（not-open）。','warn',true);hooks.render();return false;}
+const action=actionById(state.openAction);
+state.log.push({seq:state.log.length+1,actionId:action.id,label:action.label,text:action.consequence});
+if(action.once)state.done[action.id]=true;
+return setDialog({type:'close',reason:'confirm'});}
+function cancelDialog(){return setDialog({type:'close',reason:'cancel'});}
+function attemptDismiss(source){if(!state.openAction){state.rejects.notOpen+=1;setFeedback('关闭尝试被拦截：对话框未打开（not-open）。','warn',true);hooks.render();return false;}
+if(state.escMode==='block'){state.rejects.dismissBlocked+=1;setFeedback('关闭尝试被拦截：当前口径下 '+(source==='backdrop'?'点遮罩':'Esc')+' 不能绕过确认，必须显式点「取消」或确认按钮（dismiss-blocked），对话框保持打开。','warn',true);hooks.render();return false;}
+return setDialog({type:'close',reason:'dismiss'});}
+function setEscMode(mode){if(!escModeById(mode)){state.rejects.badMode+=1;setFeedback('口径切换被拦截：未知口径（bad-mode）。','warn',true);hooks.render();return false;}
+if(mode===state.escMode){setFeedback('Esc 口径已是「'+escModeById(mode).label+'」，未变更。','',false);hooks.render();return true;}
+state.escMode=mode;setFeedback('Esc 口径已切换为「'+escModeById(mode).label+'」。','ok',true);hooks.render();return true;}
+function summary(){const r=state.rejects;const open=state.openAction?actionById(state.openAction):null;
+return{isOpen:!!open,openAction:state.openAction,openLabel:open?open.label:'',escMode:state.escMode,
+escModeLabel:escModeById(state.escMode).label,opens:state.opens,confirms:state.confirms,cancels:state.cancels,
+dismissCancels:state.dismissCancels,logCount:state.log.length,
+lastCloseReason:state.lastClose?state.lastClose.reason:'',lastLanding:state.lastClose?state.lastClose.landing:'',
+rejects:r.badAction+r.atOpen+r.notOpen+r.badMode+r.dismissBlocked+r.doneAction,
+badAction:r.badAction,atOpen:r.atOpen,notOpen:r.notOpen,badMode:r.badMode,dismissBlocked:r.dismissBlocked,doneAction:r.doneAction};}
+function resetAll(){state.openAction=null;state.escMode='cancel';state.lastTrigger=null;state.lastClose=null;state.done={};state.log=[];
+state.opens=0;state.confirms=0;state.cancels=0;state.dismissCancels=0;
+state.rejects={badAction:0,atOpen:0,notOpen:0,badMode:0,dismissBlocked:0,doneAction:0};
+setFeedback('已全部复位：后果记录清空、已执行标记清除、Esc 口径回到「等同取消」，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const overlay=document.getElementById('overlay');
+const gridWrap=document.getElementById('app-grid');
+const cancelBtn=document.getElementById('ad-cancel');
+const confirmBtn=document.getElementById('ad-confirm');
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+let wasOpen=false;
+function buildActions(){const list=document.getElementById('action-list');list.innerHTML='';
+ACTIONS.forEach(function(a){const row=document.createElement('div');row.className='action-row'+(state.done[a.id]?' done':'');
+const meta=document.createElement('div');meta.className='meta';
+meta.innerHTML='<b>'+escapeHtml(a.label)+(state.done[a.id]?' <span class="tag warn">已执行</span>':'')+'</b><span>目标：'+escapeHtml(a.target)+'。点按钮会先打开警告对话框确认，不会直接执行。</span>';
+const btn=document.createElement('button');btn.className='act danger';btn.type='button';btn.id='btn-'+a.id;
+btn.textContent=a.verb+'…';btn.disabled=!!state.done[a.id];
+btn.addEventListener('click',function(){setDialog({type:'open',actionId:a.id,triggerId:btn.id});});
+row.appendChild(meta);row.appendChild(btn);list.appendChild(row);});}
+function applyFocusAfterRender(isOpenNow){if(isOpenNow&&!wasOpen){cancelBtn.focus();}
+if(!isOpenNow&&wasOpen&&state.lastClose){if(state.lastClose.landing==='fallback'){document.getElementById('result-title').focus();}
+else{const t=document.getElementById(state.lastClose.triggerId);if(t&&!t.disabled)t.focus();}}
+wasOpen=isOpenNow;}
+function renderAll(){const s=summary();
+document.getElementById('esc-cancel').setAttribute('aria-pressed',s.escMode==='cancel'?'true':'false');
+document.getElementById('esc-block').setAttribute('aria-pressed',s.escMode==='block'?'true':'false');
+buildActions();
+const logList=document.getElementById('log-list');logList.innerHTML='';
+state.log.forEach(function(e){const li=document.createElement('li');li.textContent='第 '+e.seq+' 次确认 · '+e.label+'：'+e.text;logList.appendChild(li);});
+document.getElementById('log-empty').style.display=state.log.length?'none':'';
+document.getElementById('stats').innerHTML='<div><b>'+(s.isOpen?'打开中':'关闭')+'</b><span>对话框状态'+(s.isOpen?'（'+escapeHtml(s.openLabel)+'）':'')+'</span></div><div><b>'+s.opens+' 次</b><span>打开（确认 '+s.confirms+' · 取消 '+s.cancels+' · Esc/遮罩取消 '+s.dismissCancels+'）</span></div><div><b>'+s.logCount+' 条</b><span>已确认后果（最近落点：'+(s.lastLanding==='fallback'?'记录区标题':(s.lastLanding?'触发按钮':'—'))+'）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（未知动作/已打开/未打开/坏口径/绕过被拦/已执行）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>拦截类型</th><th style="text-align:right">次数</th></tr>'
++'<tr><td>bad-action 未知动作</td><td class="num" style="text-align:right">'+s.badAction+'</td></tr>'
++'<tr><td>at-open 已打开时再打开</td><td class="num" style="text-align:right">'+s.atOpen+'</td></tr>'
++'<tr><td>not-open 未打开时关闭/确认</td><td class="num" style="text-align:right">'+s.notOpen+'</td></tr>'
++'<tr><td>bad-mode 未知 Esc 口径</td><td class="num" style="text-align:right">'+s.badMode+'</td></tr>'
++'<tr><td>dismiss-blocked 绕过确认被拦</td><td class="num" style="text-align:right">'+s.dismissBlocked+'</td></tr>'
++'<tr><td>done-action 已执行动作再打开</td><td class="num" style="text-align:right">'+s.doneAction+'</td></tr>'
++'<tr><td colspan="2" class="muted">当前 Esc 口径：'+escapeHtml(s.escModeLabel)+'。</td></tr>';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));
+if(s.isOpen){const a=actionById(s.openAction);
+document.getElementById('ad-title').textContent='确认'+a.label+'？';
+document.getElementById('ad-target').textContent='目标：'+a.target;
+document.getElementById('ad-desc').textContent=a.warn;
+confirmBtn.textContent=a.verb+'（不可撤销）';
+overlay.hidden=false;gridWrap.inert=true;document.body.style.overflow='hidden';}
+else{overlay.hidden=true;gridWrap.inert=false;document.body.style.overflow='';}
+applyFocusAfterRender(s.isOpen);}
+hooks.render=renderAll;
+cancelBtn.addEventListener('click',function(){cancelDialog();});
+confirmBtn.addEventListener('click',function(){confirmAction();});
+overlay.addEventListener('click',function(ev){if(ev.target===overlay)attemptDismiss('backdrop');});
+overlay.addEventListener('keydown',function(ev){
+if(ev.key==='Tab'){const order=[cancelBtn,confirmBtn];const idx=order.indexOf(document.activeElement);
+if(idx<0){ev.preventDefault();cancelBtn.focus();return;}
+if(ev.shiftKey&&idx===0){ev.preventDefault();order[order.length-1].focus();}
+else if(!ev.shiftKey&&idx===order.length-1){ev.preventDefault();order[0].focus();}}});
+document.addEventListener('keydown',function(ev){
+if(ev.key==='Escape'&&state.openAction){ev.preventDefault();attemptDismiss('escape');}});
+document.getElementById('esc-cancel').addEventListener('click',function(){setEscMode('cancel');});
+document.getElementById('esc-block').addEventListener('click',function(){setEscMode('block');});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('警告对话框就绪：三个破坏性动作都须经确认，打开时焦点落在「取消」。先试确认删除记录，看关闭后的焦点落点。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

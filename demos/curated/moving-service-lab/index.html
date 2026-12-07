@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搬家服务 · 物品估价、车辆调度与搬运进度</title>
+<style>
+/* TUNING
+   主题：暖纸底 + 深蓝主色 + 橙色警示；时段状态用文字 + 纹理双表达（约满斜纹、我的订单实心勾、太晚灰显），
+   装载率进度条超载变红并配文字说明，不只靠颜色。
+   布局阈值：>1020px 估价区 + 右侧试算/订单栏；<1020 单列堆叠，时段表横向滚动。
+   可调交互：物品体积重量在脚本顶部 ITEMS，车型容量与起步价在 VEHICLES，楼层/里程费率与取消阶梯在 PARAMS。
+*/
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#232a33;--muted:#6b7280;--line:#e0dacf;--accent:#1d4e89;--accent-soft:#e3edf7;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:80ch}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item.on{border-color:var(--accent);background:var(--accent-soft)}
+.item b{font-size:14px;display:block}
+.item span{color:var(--muted);font-size:12px}
+.stepper{display:inline-flex;align-items:center;gap:7px;flex:none}
+.stepper button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit}
+.stepper button:disabled{opacity:.4;cursor:not-allowed}
+.stepper b{min-width:20px;text-align:center}
+.loadbar{height:12px;border-radius:999px;background:#ece5d8;overflow:hidden;margin:8px 0 4px}
+.loadbar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .25s}
+.loadbar.over i{background:var(--bad)}
+.vehicles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.vehicle{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.vehicle[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.vehicle b{display:block;font-size:15px}
+.vehicle span{color:var(--muted);font-size:12px;display:block}
+.vehicle .price{color:var(--accent);font-weight:700;font-size:14px;margin-top:4px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--accent);color:#fff;margin-left:6px;vertical-align:2px}
+.tag.over{background:var(--bad)}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row label{font-size:13px;color:var(--muted)}
+input[type=range]{flex:1;min-width:150px;accent-color:var(--accent)}
+.readout{font-weight:700;min-width:64px}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.addons{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.addon{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.addon.on{border-color:var(--accent);background:var(--accent-soft)}
+.addon b{font-size:14px;display:block}
+.addon span{color:var(--muted);font-size:12px}
+.scroll{overflow-x:auto}
+table.slots{border-collapse:separate;border-spacing:6px;min-width:720px;width:100%}
+table.slots th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
+table.slots th.today{color:var(--accent)}
+table.slots td{padding:0}
+.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.35}
+.slot small{display:block;font-size:11px;color:var(--muted)}
+.slot.free:hover{border-color:var(--accent);color:var(--accent)}
+.slot.taken{background:repeating-linear-gradient(45deg,#f0ece2 0 6px,#e4ddcd 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.slot.mine small{color:#c9dcef}
+.slot.picked{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.slot.past,.slot.toolate{background:#f5f2ea;color:#a89f8d;cursor:not-allowed}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.crew{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-weight:800;color:var(--accent);font-size:18px;flex:none}
+.crew b{display:block}
+.crew span{color:var(--muted);font-size:12px;display:block}
+.steps{display:flex;gap:0;margin:12px 0;list-style:none;padding:0}
+.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#d5cdbb}
+.steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#d5cdbb}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ok);font-weight:600}
+.steps li.done::before{background:var(--ok)}
+.steps li.done::after{background:var(--ok)}
+.steps li.now{color:var(--accent);font-weight:700}
+.steps li.now::before{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>搬家服务 · 物品估价、车辆调度与搬运进度</h1>
+  <p class="lede">虚构搬家服务演示：增减物品数量推导总体积与总重量、推荐车型（选小了超载拦截）；起终点楼层、电梯与距离附加费实时试算（整数分）；选日期时段下单后模拟派单师傅与搬运进度，改期取消按距开始时长判定。时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="items-h">
+        <h2 id="items-h">1 · 物品清单</h2>
+        <div class="items" id="itemGrid"></div>
+        <h3>装载估算</h3>
+        <div class="loadbar" id="loadBar" role="progressbar" aria-label="所选车型装载率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill" style="width:0%"></i></div>
+        <p class="hint" id="loadHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="vehicle-h">
+        <h2 id="vehicle-h">2 · 车型与附加服务</h2>
+        <div class="vehicles" id="vehicleGrid" role="group" aria-label="车型"></div>
+        <h3>附加服务</h3>
+        <div class="addons" id="addonGrid"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="addr-h">
+        <h2 id="addr-h">3 · 起终点与距离</h2>
+        <div class="row">
+          <label>出发地楼层</label>
+          <span class="stepper">
+            <button type="button" id="fromMinus" aria-label="出发地楼层减一">−</button>
+            <b id="fromOut">5 楼</b>
+            <button type="button" id="fromPlus" aria-label="出发地楼层加一">＋</button>
+          </span>
+          <button type="button" class="chip" id="fromLift" aria-pressed="false">有电梯</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label>目的地楼层</label>
+          <span class="stepper">
+            <button type="button" id="toMinus" aria-label="目的地楼层减一">−</button>
+            <b id="toOut">3 楼</b>
+            <button type="button" id="toPlus" aria-label="目的地楼层加一">＋</button>
+          </span>
+          <button type="button" class="chip" id="toLift" aria-pressed="true">有电梯</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label for="distRange">搬运距离</label>
+          <input type="range" id="distRange" min="1" max="50" step="1" value="8">
+          <span class="readout" id="distOut">8 公里</span>
+        </div>
+        <p class="hint" id="addrHint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="slot-h">
+        <h2 id="slot-h">4 · 预约日期与时段</h2>
+        <p class="hint" id="slotHint"></p>
+        <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约时段"></table></div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="act" id="simulateBtn">模拟他人预约（脚本）</button>
+          <span class="hint">每时段 2 支车队，斜纹为约满；选定时段后在右侧确认下单。</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel" aria-labelledby="quote-h">
+        <h2 id="quote-h">试算明细</h2>
+        <div id="quoteBanner"></div>
+        <ul class="quote" id="quoteList"></ul>
+        <p class="hint" id="quoteNote"></p>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="act primary" id="orderBtn">确认下单（模拟）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
+        <h2 id="order-h">我的订单</h2>
+        <div id="orderBody"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="clock-h">
+        <h2 id="clock-h">模拟时钟与规则</h2>
+        <p class="hint" id="clockOut"></p>
+        <div class="row">
+          <button type="button" class="act" id="clock6">推进 6 小时</button>
+          <button type="button" class="act" id="clock24">推进 1 天</button>
+          <button type="button" class="act" id="resetBtn">重置演示</button>
+        </div>
+        <p class="hint">改期/取消规则：距开始超过 24 小时免费；24 小时内收订单金额 20%；开始打包后不可取消或改期。</p>
+        <h3>动态</h3>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </div>
+  <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的表单与状态反馈方向，独立重实现，未复制其源码或图标。物品、车型、师傅与预约均为虚构演示数据。</footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+/* 状态模型：唯一状态 state；体积重量 totalVolume/totalWeight、推荐车型 recommendedVehicle、
+   试算 computeQuote、时段占用 slotState、派单 advanceDispatch、搬运 advanceMove、取消费
+   cancelFeeCents 均为单入口派生，金额全程整数分。模拟时钟 nowHours 以演示起点为 0。 */
+const PARAMS={freeChangeHours:24,feeRatio:0.2,depositRatio:0.2,includedKm:10,extraKmCents:500,
+  floorCents:2000,slotCapacity:2,dayEndHour:20,pianoCents:30000};
+const ITEMS=[
+  {id:'sofa',name:'三人沙发',volume:2.2,weight:65,max:4},
+  {id:'bed',name:'双人床+床垫',volume:1.8,weight:70,max:4},
+  {id:'wardrobe',name:'衣柜',volume:1.6,weight:80,max:4},
+  {id:'fridge',name:'双开门冰箱',volume:0.9,weight:65,max:2},
+  {id:'washer',name:'洗衣机',volume:0.5,weight:60,max:2},
+  {id:'dining',name:'餐桌椅套装',volume:0.8,weight:35,max:2},
+  {id:'desk',name:'书桌',volume:0.6,weight:30,max:4},
+  {id:'tv',name:'电视（65 寸）',volume:0.3,weight:15,max:3},
+  {id:'piano',name:'立式钢琴',volume:1.4,weight:240,max:1},
+  {id:'box',name:'大纸箱',volume:0.12,weight:12,max:60}
+];
+const VEHICLES=[
+  {id:'van-s',name:'小面',capacityM3:4,capacityKg:500,baseCents:19800,crew:2,desc:'单间/少量物品'},
+  {id:'van-m',name:'金杯',capacityM3:7,capacityKg:1000,baseCents:32800,crew:2,desc:'一居室整搬'},
+  {id:'truck-m',name:'厢式货车',capacityM3:12,capacityKg:1800,baseCents:52800,crew:3,desc:'两居室整搬'},
+  {id:'truck-l',name:'大货车',capacityM3:20,capacityKg:3000,baseCents:78800,crew:4,desc:'三居及以上/大件多'}
+];
+const ADDONS=[
+  {id:'packing',name:'全屋打包',priceCents:38000,desc:'纸箱、气泡膜与封箱'},
+  {id:'disassembly',name:'家具拆装',priceCents:15000,desc:'床、衣柜拆卸与复原'},
+  {id:'insurance',name:'贵重物品保险',priceCents:9900,desc:'单件最高赔付 5000 元（演示）'}
+];
+const CREWS=[
+  {id:'t1',name:'赵师傅车队',rating:4.9,distanceKm:2.1,jobs:1240,tags:'大件家具经验丰富'},
+  {id:'t2',name:'钱师傅车队',rating:4.8,distanceKm:3.8,jobs:860,tags:'钢琴搬运专长'},
+  {id:'t3',name:'孙师傅车队',rating:4.7,distanceKm:5.2,jobs:640,tags:'打包细致好评多'}
+];
+const SLOT_HOURS=[7,9,13,15];
+const DAY_LABELS=['今天','明天','后天'];
+const MOVE_STAGES=['打包','装车','运输','卸货','验收'];
+let state;
+function freshState(){
+  return {qty:{sofa:1,bed:1,wardrobe:1,fridge:1,washer:1,box:10},
+    vehicleId:null,addons:{},fromFloor:5,fromLift:false,toFloor:3,toLift:true,distanceKm:8,
+    picked:null,othersTaken:{},nowHours:0,order:null,log:[]};
+}
+state=freshState();
+const $=id=>document.getElementById(id);
+function announce(msg){$('live').textContent=msg;}
+function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
+function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
+function itemOf(id){return ITEMS.find(i=>i.id===id);}
+function totalVolume(){return ITEMS.reduce((s,i)=>s+i.volume*(state.qty[i.id]||0),0);}
+function totalWeight(){return ITEMS.reduce((s,i)=>s+i.weight*(state.qty[i.id]||0),0);}
+function itemCount(){return ITEMS.reduce((s,i)=>s+(state.qty[i.id]||0),0);}
+function recommendedVehicle(volume,weight){
+  return VEHICLES.find(v=>volume<=v.capacityM3&&weight<=v.capacityKg)||null;
+}
+function vehicleOf(){
+  if(state.vehicleId)return VEHICLES.find(v=>v.id===state.vehicleId);
+  return recommendedVehicle(totalVolume(),totalWeight())||VEHICLES[VEHICLES.length-1];
+}
+function overloadInfo(){
+  const v=vehicleOf(),volume=totalVolume(),weight=totalWeight();
+  return {vehicle:v,volume,weight,overVolume:volume>v.capacityM3,overWeight:weight>v.capacityKg,
+    loadRatio:Math.max(volume/v.capacityM3,weight/v.capacityKg)};
+}
+function estimatedHours(){
+  /* 搬运时长估算：基础 2 小时 + 每立方米 0.35 小时，向上取整到 0.5。 */
+  return Math.ceil((2+totalVolume()*0.35)*2)/2;
+}
+function floorFeeCents(floor,hasLift){return hasLift?0:Math.max(0,floor-1)*PARAMS.floorCents;}
+function computeQuote(){
+  const v=vehicleOf(),lines=[{label:v.name+'起步价',sub:'含 '+v.crew+' 名师傅 · 含 '+PARAMS.includedKm+' 公里',cents:v.baseCents}];
+  const extraKm=Math.max(0,state.distanceKm-PARAMS.includedKm);
+  if(extraKm>0)lines.push({label:'超里程费',sub:extraKm+' 公里 × '+formatMoney(PARAMS.extraKmCents),cents:extraKm*PARAMS.extraKmCents});
+  const fromFee=floorFeeCents(state.fromFloor,state.fromLift);
+  if(fromFee>0)lines.push({label:'出发地楼层费',sub:state.fromFloor+' 楼无电梯 · 每层 '+formatMoney(PARAMS.floorCents),cents:fromFee});
+  const toFee=floorFeeCents(state.toFloor,state.toLift);
+  if(toFee>0)lines.push({label:'目的地楼层费',sub:state.toFloor+' 楼无电梯 · 每层 '+formatMoney(PARAMS.floorCents),cents:toFee});
+  if((state.qty.piano||0)>0)lines.push({label:'钢琴专项搬运',sub:'专用护具与加固',cents:PARAMS.pianoCents});
+  for(const addon of ADDONS){
+    if(state.addons[addon.id])lines.push({label:addon.name,sub:addon.desc,cents:addon.priceCents});
+  }
+  const totalCents=lines.reduce((s,l)=>s+l.cents,0);
+  return {lines,totalCents,depositCents:Math.round(totalCents*PARAMS.depositRatio)};
+}
+function orderBlocker(){
+  if(itemCount()===0)return '物品清单为空，先添加要搬的物品';
+  const info=overloadInfo();
+  if(info.overVolume||info.overWeight){
+    const rec=recommendedVehicle(info.volume,info.weight);
+    return rec?('所选'+info.vehicle.name+'装不下（'+info.volume.toFixed(1)+'m³ / '+info.weight+'kg），建议改选'+rec.name)
+      :'物品超过最大车型容量（'+info.volume.toFixed(1)+'m³ / '+info.weight+'kg），请拆分两车或减少物品';
+  }
+  return null;
+}
+/* 时段：day 0..4，hour 为开始小时；占用三源合并（种子预置/模拟他人/我的订单），达车队容量才约满。 */
+function seedTakenCount(day,hour){
+  const h=(day*31+hour*17+11)%7;
+  return h<2?2:h<4?1:0;
+}
+function slotKey(day,hour){return day+'-'+hour;}
+function slotStartHours(day,hour){return day*24+(hour-7);} /* 以今天 7:00 为 0 点 */
+function takenCount(day,hour){
+  let n=seedTakenCount(day,hour)+(state.othersTaken[slotKey(day,hour)]||0);
+  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)n+=1;
+  return n;
+}
+function slotState(day,hour){
+  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(slotStartHours(day,hour)<state.nowHours)return 'past';
+  if(hour+estimatedHours()>PARAMS.dayEndHour)return 'toolate';
+  if(takenCount(day,hour)>=PARAMS.slotCapacity)return 'taken';
+  return 'free';
+}
+function dateLabel(day){
+  if(day<DAY_LABELS.length)return DAY_LABELS[day];
+  const d=new Date();d.setDate(d.getDate()+day);
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function clockLabel(){
+  const total=7+state.nowHours,day=Math.floor(total/24),hour=total%24;
+  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+}
+function changeQty(id,delta){
+  const item=itemOf(id),next=Math.min(item.max,Math.max(0,(state.qty[id]||0)+delta));
+  if(next===(state.qty[id]||0))return;
+  state.qty[id]=next;state.picked=null;
+  renderAll();
+  const info=overloadInfo();
+  announce(item.name+' × '+next+'，总体积 '+info.volume.toFixed(1)+' 立方米，总重量 '+info.weight+' 公斤'+
+    (orderBlocker()?'。'+orderBlocker():'，'+info.vehicle.name+'装载率 '+Math.round(info.loadRatio*100)+'%'));
+}
+function selectVehicle(id){
+  state.vehicleId=id;renderAll();
+  const info=overloadInfo();
+  announce('已选'+info.vehicle.name+(orderBlocker()?'。'+orderBlocker():'，装载率 '+Math.round(info.loadRatio*100)+'%，应付 '+formatMoney(computeQuote().totalCents)));
+}
+function toggleAddon(id){
+  state.addons[id]=!state.addons[id];renderAll();
+  announce(ADDONS.find(a=>a.id===id).name+(state.addons[id]?'已加入':'已移除')+'，应付 '+formatMoney(computeQuote().totalCents));
+}
+function selectSlot(day,hour){
+  const st=slotState(day,hour);
+  if(st!=='free'){announce(st==='taken'?'该时段车队已约满':st==='past'?'该时段已过':'该时段开始后预计超过 20:00 完工，请选更早时段');return;}
+  state.picked={day,hour};renderSlots();renderQuote();
+  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计搬运 '+estimatedHours()+' 小时');
+}
+function simulateOthers(){
+  const free=[];
+  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  if(!free.length){announce('未来五天已无空余时段可模拟');return;}
+  const pick=free[Math.floor(Math.random()*free.length)];
+  const key=slotKey(pick[0],pick[1]);
+  state.othersTaken[key]=(state.othersTaken[key]||0)+1;
+  const msg='模拟他人预约了 '+dateLabel(pick[0])+' '+pick[1]+':00 的一支车队（脚本模拟）';
+  if(state.picked&&state.picked.day===pick[0]&&state.picked.hour===pick[1]&&slotState(pick[0],pick[1])!=='free'){
+    state.picked=null;log(msg+'，你选的时段已约满，请重选');announce(msg+'，你选的时段已约满，请重新选择');
+  }else{log(msg);announce(msg);}
+  renderSlots();renderQuote();
+}
+function placeOrder(){
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'){announce('已有进行中订单，先取消或完成后再下单');return;}
+  const blocker=orderBlocker();
+  if(blocker){announce(blocker);return;}
+  if(!state.picked){announce('请先选择预约时段');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){
+    announce('所选时段刚被约满，请重新选择');state.picked=null;renderSlots();renderQuote();return;
+  }
+  const quote=computeQuote(),v=vehicleOf();
+  state.order={vehicleId:v.id,vehicleName:v.name,volume:totalVolume(),weight:totalWeight(),
+    items:itemCount(),totalCents:quote.totalCents,depositCents:quote.depositCents,
+    day:state.picked.day,hour:state.picked.hour,status:'dispatching',crew:null,stage:-1,rescheduled:false};
+  state.picked=null;
+  log('下单成功（模拟），'+v.name+' · '+dateLabel(state.order.day)+' '+state.order.hour+':00，应付 '+formatMoney(quote.totalCents)+'，定金 '+formatMoney(quote.depositCents)+'，正在派单');
+  announce('下单成功，正在为您派单');
+  renderAll();
+}
+function assignCrew(){
+  /* 派单匹配：含钢琴优先钢琴专长，含全屋打包优先打包好评，其余按评分与距离综合。 */
+  const want=(state.qty.piano||0)>0?'钢琴':state.addons.packing?'打包':null;
+  const scored=CREWS.map(c=>({c,score:c.rating*2-c.distanceKm*0.2+(want&&c.tags.includes(want)?1:0)}));
+  scored.sort((a,b)=>b.score-a.score);
+  return scored[0].c;
+}
+function advanceDispatch(){
+  if(!state.order||state.order.status!=='dispatching')return;
+  state.order.crew=assignCrew();
+  state.order.status='assigned';
+  log('已派单：'+state.order.crew.name+'（评分 '+state.order.crew.rating+'，距出发地 '+state.order.crew.distanceKm+'km）');
+  announce('已派单，'+state.order.crew.name+' 将在 '+dateLabel(state.order.day)+' '+state.order.hour+':00 到达');
+  renderAll();
+}
+function advanceMove(){
+  const order=state.order;
+  if(!order||(order.status!=='assigned'&&order.status!=='moving'))return;
+  order.stage+=1;
+  if(order.stage>=MOVE_STAGES.length){
+    order.status='done';
+    log('搬运完成并验收（模拟），尾款 '+formatMoney(order.totalCents-order.depositCents)+' 待付');
+    announce('搬运完成，请验收，尾款 '+formatMoney(order.totalCents-order.depositCents));
+  }else{
+    order.status='moving';
+    log('搬运进度：'+MOVE_STAGES[order.stage]+'（模拟）');
+    announce('搬运进度更新：'+MOVE_STAGES[order.stage]);
+  }
+  renderAll();
+}
+function hoursUntilStart(){return slotStartHours(state.order.day,state.order.hour)-state.nowHours;}
+function cancelFeeCents(order,hoursLeft){
+  if(hoursLeft>PARAMS.freeChangeHours)return 0;
+  return Math.round(order.totalCents*PARAMS.feeRatio);
+}
+function changeBlocker(){
+  if(!state.order||state.order.status==='cancelled'||state.order.status==='done')return '没有可变更的订单';
+  if(state.order.stage>=0)return '已开始打包，不可取消或改期';
+  return null;
+}
+function cancelOrder(){
+  const blocker=changeBlocker();
+  if(blocker){announce(blocker);return;}
+  const left=hoursUntilStart(),fee=cancelFeeCents(state.order,left);
+  state.order.status='cancelled';
+  log('订单已取消（模拟），'+(fee?'收取取消费 '+formatMoney(fee):'免费取消')+'，时段已释放');
+  announce('订单已取消，'+(fee?'取消费 '+formatMoney(fee):'免费取消'));
+  renderAll();
+}
+function rescheduleOrder(){
+  const blocker=changeBlocker();
+  if(blocker){announce(blocker);return;}
+  if(!state.picked){announce('先在时段表中选一个新的时段，再点改期');return;}
+  if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
+  const fee=cancelFeeCents(state.order,hoursUntilStart());
+  const from=dateLabel(state.order.day)+' '+state.order.hour+':00';
+  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;
+  state.picked=null;
+  log('已改期：'+from+' → '+dateLabel(state.order.day)+' '+state.order.hour+':00'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  announce('改期成功'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
+  renderAll();
+}
+function advanceClock(hours){
+  state.nowHours+=hours;
+  log('模拟时钟推进到 '+clockLabel());
+  renderAll();
+}
+/* 渲染 */
+function renderItems(){
+  $('itemGrid').innerHTML=ITEMS.map(item=>{
+    const qty=state.qty[item.id]||0;
+    return '<div class="item'+(qty?' on':'')+'"><div><b>'+item.name+'</b><span>'+item.volume+'m³ · '+item.weight+'kg/件</span></div>'+
+      '<span class="stepper"><button type="button" data-item="'+item.id+'" data-delta="-1" aria-label="减少'+item.name+'" '+(qty<=0?'disabled':'')+'>−</button>'+
+      '<b aria-label="'+item.name+'数量">'+qty+'</b>'+
+      '<button type="button" data-item="'+item.id+'" data-delta="1" aria-label="增加'+item.name+'" '+(qty>=item.max?'disabled':'')+'>＋</button></span></div>';
+  }).join('');
+  const info=overloadInfo(),pct=Math.min(100,Math.round(info.loadRatio*100));
+  $('loadBar').className='loadbar'+((info.overVolume||info.overWeight)?' over':'');
+  $('loadBar').setAttribute('aria-valuenow',pct);
+  $('loadFill').style.width=pct+'%';
+  $('loadHint').textContent='共 '+itemCount()+' 件 · 总体积 '+info.volume.toFixed(1)+'m³ · 总重量 '+info.weight+'kg；'+
+    info.vehicle.name+'容量 '+info.vehicle.capacityM3+'m³ / '+info.vehicle.capacityKg+'kg，装载率 '+Math.round(info.loadRatio*100)+'%'+
+    ((info.overVolume||info.overWeight)?'，已超载':'')+'；预计搬运 '+estimatedHours()+' 小时。';
+}
+function renderVehicles(){
+  const rec=recommendedVehicle(totalVolume(),totalWeight());
+  const selected=vehicleOf();
+  $('vehicleGrid').innerHTML=VEHICLES.map(v=>{
+    const over=totalVolume()>v.capacityM3||totalWeight()>v.capacityKg;
+    return '<button type="button" class="vehicle" data-vehicle="'+v.id+'" aria-pressed="'+(selected.id===v.id)+'"><b>'+v.name+
+      (rec&&rec.id===v.id?'<span class="tag">推荐</span>':'')+(over?'<span class="tag over">装不下</span>':'')+'</b>'+
+      '<span>'+v.desc+' · 容积 '+v.capacityM3+'m³ · 载重 '+v.capacityKg+'kg · '+v.crew+' 名师傅</span>'+
+      '<span class="price">'+formatMoney(v.baseCents)+' 起</span></button>';
+  }).join('');
+  $('addonGrid').innerHTML=ADDONS.map(a=>{
+    const on=!!state.addons[a.id];
+    return '<div class="addon'+(on?' on':'')+'"><div><b>'+a.name+'</b><span>'+a.desc+' · '+formatMoney(a.priceCents)+'</span></div>'+
+      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'">'+(on?'移除':'加入')+'</button></div>';
+  }).join('');
+}
+function renderAddress(){
+  $('fromOut').textContent=state.fromFloor+' 楼';
+  $('toOut').textContent=state.toFloor+' 楼';
+  $('fromLift').setAttribute('aria-pressed',state.fromLift);
+  $('toLift').setAttribute('aria-pressed',state.toLift);
+  $('distOut').textContent=state.distanceKm+' 公里';
+  $('distRange').value=state.distanceKm;
+  const fromFee=floorFeeCents(state.fromFloor,state.fromLift),toFee=floorFeeCents(state.toFloor,state.toLift);
+  const extraKm=Math.max(0,state.distanceKm-PARAMS.includedKm);
+  $('addrHint').textContent='楼层费：无电梯每层 '+formatMoney(PARAMS.floorCents)+'（1 楼免费），出发地 '+formatMoney(fromFee)+'、目的地 '+formatMoney(toFee)+
+    '；里程含 '+PARAMS.includedKm+' 公里，超出 '+extraKm+' 公里按 '+formatMoney(PARAMS.extraKmCents)+'/公里。';
+}
+function renderSlots(){
+  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+    const st=slotState(day,hour);
+    const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
+    const left=PARAMS.slotCapacity-takenCount(day,hour);
+    const label=st==='mine'?'✓ 我的订单':st==='taken'?'已约满':st==='past'?'已过':st==='toolate'?'太晚':picked?'已选':'可约 · 剩 '+left+' 队';
+    const cls=picked?'picked':st;
+    const disabled=st!=='free'?'disabled':'';
+    return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
+      ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
+  }).join('')+'</tr>').join('');
+  $('slotTable').innerHTML=head+rows;
+  $('slotHint').textContent='预计搬运 '+estimatedHours()+' 小时，开始时段须保证 20:00 前完工；方向键在时段间漫游，Enter 选定。';
+}
+function renderQuote(){
+  const quote=computeQuote(),blocker=orderBlocker();
+  $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+blocker+'</div>':'';
+  $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
+    '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>'+
+    '<li><span>定金（20%）<br><span class="sub">验收后付尾款 '+formatMoney(quote.totalCents-quote.depositCents)+'</span></span><span>'+formatMoney(quote.depositCents)+'</span></li>';
+  const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';
+  $('quoteNote').textContent=hasOrder?'已有进行中订单；改期时先在上方选新时段，再到订单卡点改期。':
+    state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计 '+estimatedHours()+' 小时。':'尚未选择时段，选定后可下单。';
+  $('orderBtn').disabled=hasOrder||!!blocker||!state.picked;
+}
+function renderOrder(){
+  const panel=$('orderPanel'),order=state.order;
+  if(!order){panel.hidden=true;return;}
+  panel.hidden=false;
+  let html='';
+  if(order.status==='cancelled'){
+    html='<div class="banner err">订单已取消，时段已释放。可以重新选时段下单。</div>';
+  }else if(order.status==='done'){
+    html='<div class="banner ok">搬运完成并已验收（模拟）。应付 '+formatMoney(order.totalCents)+'，定金已付 '+formatMoney(order.depositCents)+'，尾款 '+formatMoney(order.totalCents-order.depositCents)+'。</div>'+
+      '<ol class="steps">'+MOVE_STAGES.map(s=>'<li class="done">'+s+'</li>').join('')+'</ol>';
+  }else{
+    const left=hoursUntilStart(),fee=cancelFeeCents(order,left),started=order.stage>=0;
+    const stageIdx=order.stage;
+    html='<p style="margin:0 0 4px"><b>'+order.vehicleName+'</b> · '+order.items+' 件 · '+order.volume.toFixed(1)+'m³ / '+order.weight+'kg</p>'+
+      '<p class="hint" style="margin:0">上门：'+dateLabel(order.day)+' '+order.hour+':00（距开始 '+left.toFixed(1)+' 小时）· 应付 '+formatMoney(order.totalCents)+' · 定金 '+formatMoney(order.depositCents)+(order.rescheduled?' · 已改期':'')+'</p>';
+    if(order.status==='dispatching'){
+      html+='<div class="banner" style="margin-top:12px">正在为您调度车辆与师傅（模拟派单）…</div>'+
+        '<button type="button" class="act primary" id="dispatchBtn">推进派单（模拟）</button> ';
+    }else if(order.crew){
+      const c=order.crew;
+      html+='<div class="crew" style="margin-top:12px"><div class="avatar" aria-hidden="true">'+c.name[0]+'</div><div><b>'+c.name+'</b><span>评分 '+c.rating+' · 已接 '+c.jobs+' 单 · 距出发地 '+c.distanceKm+'km</span><span>'+c.tags+'</span></div></div>'+
+        '<ol class="steps">'+MOVE_STAGES.map((s,i)=>'<li class="'+(i<stageIdx?'done':i===stageIdx?'now':'')+'"'+(i===stageIdx?' aria-current="step"':'')+'>'+s+'</li>').join('')+'</ol>'+
+        '<button type="button" class="act primary" id="moveBtn">'+(stageIdx>=MOVE_STAGES.length-1?'完成验收（模拟）':started?'推进到下一步（模拟）':'开始搬运（模拟）')+'</button> ';
+    }
+    html+='<p class="hint">现在取消/改期：'+(started?'已开始打包，不可取消或改期':fee?'收 '+formatMoney(fee)+'（20%）':'免费')+'。</p>'+
+      '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(started?'disabled':'')+'>改期到已选时段</button>'+
+      '<button type="button" class="act" id="cancelBtn" '+(started?'disabled':'')+'>取消订单</button></div>';
+  }
+  $('orderBody').innerHTML=html;
+  const d=$('dispatchBtn');if(d)d.addEventListener('click',advanceDispatch);
+  const m=$('moveBtn');if(m)m.addEventListener('click',advanceMove);
+  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleOrder);
+  const c=$('cancelBtn');if(c)c.addEventListener('click',cancelOrder);
+}
+function renderLog(){
+  $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 7:00）';
+}
+function renderAll(){renderItems();renderVehicles();renderAddress();renderSlots();renderQuote();renderOrder();renderLog();}
+/* 事件 */
+$('itemGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-item]');if(b&&!b.disabled)changeQty(b.dataset.item,Number(b.dataset.delta));
+});
+$('vehicleGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-vehicle]');if(b)selectVehicle(b.dataset.vehicle);
+});
+$('addonGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-addon]');if(b)toggleAddon(b.dataset.addon);
+});
+$('fromMinus').addEventListener('click',()=>{state.fromFloor=Math.max(1,state.fromFloor-1);renderAll();});
+$('fromPlus').addEventListener('click',()=>{state.fromFloor=Math.min(30,state.fromFloor+1);renderAll();});
+$('toMinus').addEventListener('click',()=>{state.toFloor=Math.max(1,state.toFloor-1);renderAll();});
+$('toPlus').addEventListener('click',()=>{state.toFloor=Math.min(30,state.toFloor+1);renderAll();});
+$('fromLift').addEventListener('click',()=>{state.fromLift=!state.fromLift;renderAll();announce('出发地'+(state.fromLift?'有电梯，免楼层费':'无电梯，楼层费 '+formatMoney(floorFeeCents(state.fromFloor,false))));});
+$('toLift').addEventListener('click',()=>{state.toLift=!state.toLift;renderAll();announce('目的地'+(state.toLift?'有电梯，免楼层费':'无电梯，楼层费 '+formatMoney(floorFeeCents(state.toFloor,false))));});
+$('distRange').addEventListener('input',e=>{state.distanceKm=Number(e.target.value);renderAddress();renderQuote();});
+$('slotTable').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
+});
+function onSlotKeydown(e){
+  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
+  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
+  const hi=SLOT_HOURS.indexOf(hour);
+  let nd=day,nh=hi;
+  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
+  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
+  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
+  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
+  else return;
+  e.preventDefault();
+  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
+  if(target)target.focus();
+}
+$('slotTable').addEventListener('keydown',onSlotKeydown);
+$('simulateBtn').addEventListener('click',simulateOthers);
+$('orderBtn').addEventListener('click',placeOrder);
+$('clock6').addEventListener('click',()=>advanceClock(6));
+$('clock24').addEventListener('click',()=>advanceClock(24));
+$('resetBtn').addEventListener('click',()=>{state=freshState();log('演示已重置');renderAll();announce('演示已重置');});
+renderAll();
+</script>
+</body>
+</html>

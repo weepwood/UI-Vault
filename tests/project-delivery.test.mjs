@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {checkEntry,inspectCatalog} from '../scripts/lib/catalog.mjs';
 import {getAssetDeliveryLabel,getStandaloneBundlePath,getRepositoryArchiveUrl,getFoundationProjectPath} from '../assets/core/project-delivery.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const data=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url),'utf8'));
-const assets=data('content/assets.json');
+const assets=decodeAssetManifest(data('content/assets.json'));
 const notion=assets.find(item=>item.id==='notion-design-demo');
 const categories=data('content/categories.json');
 

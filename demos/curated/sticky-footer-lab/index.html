@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线粘性页脚 · 短内容贴底、长内容推离与临界高度派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 模式与临界标记（蓝）、--warn 推离模式提示（橙）、--line 分隔线、--soft 弱底、--foot 页脚底。
+   布局阈值：>=900px 双栏（左控制/读数，右页面骨架舞台），<900px 单栏；视口容器高 VIEWPORT_H=420、页眉 HEADER_H=56、页脚 FOOTER_H=48，临界内容高度 = 420−56−48 = 316px，由三者同源派生（criticalHeight），不单独写死第二份数字。
+   骨架实现：按 MDN Sticky footers 食谱的 grid 口径——外层 wrapper min-height:100%、grid-template-rows 为 页眉 auto / 正文 1fr / 页脚 auto，正文不足时 1fr 行撑开把页脚推到视口底（贴底 stuck），正文超出时 wrapper 被内容撑高、容器滚动（推离 pushed）。段落高度由 PARA_HEIGHTS 数据固定（渲染按同一数据定高），逻辑与渲染共用同一几何。
+   可调交互：正文段落数 0–10（增删单入口 setCount），档位预设 空/短/临界/长/满（临界档 5 段恰为 316px，与临界高度相等仍算贴底）；滚动单入口 setScrollTop（原生滚动、滑杆、步进按钮、键盘共用），推离时才有滚动范围；模式切换点以虚线临界线标记在文档 372px 处（页眉 56 + 临界 316）。
+   与 anchor-nav-lab 的区别：对方是长文档章节 scrollspy（当前章节判定），本实验是整页骨架的页脚定位模式派生，无章节语义；与 frozen-panes-lab 的区别：对方是容器内表格粘性冻结，本实验冻结的是文档流中的页脚位置模式，不是滚动中的钉住元素。
+   数据边界：页面文案为本地虚构访客须知占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--foot:#eceef1}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.gauge{height:14px;border:1px solid var(--line);border-radius:7px;position:relative;background:#fff;margin:10px 0 4px;overflow:visible}
+.gauge-fill{height:100%;border-radius:7px;background:var(--accent);width:0}
+.gauge.over .gauge-fill{background:var(--warn)}
+.gauge-mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.gauge-mark span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+input[type="range"]{width:100%}
+.viewport{height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}
+.doc{display:grid;grid-template-rows:56px 1fr 48px;min-height:100%;position:relative}
+.doc-head{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfbf9;font-weight:600}
+.doc-head .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);font-weight:400}
+.doc-main{padding:10px 16px}
+.para{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:0 0 8px;overflow:hidden;background:#fff}
+.para h4{margin:0 0 2px;font-size:13.5px}
+.para p{margin:0;font-size:12.5px;color:var(--muted)}
+.empty-note{color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:6px;padding:10px}
+.doc-foot{height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:var(--foot);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.doc-foot .mode{font-weight:600;color:var(--accent)}
+.doc-foot .mode.pushed{color:var(--warn)}
+.crit-line{position:absolute;left:0;right:0;top:372px;border-top:2px dashed var(--warn);pointer-events:none}
+.crit-line span{position:absolute;right:8px;top:-19px;font-size:11px;color:var(--warn);background:#fff;padding:0 4px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线粘性页脚 · 短内容贴底、长内容推离与临界高度派生</h1>
+<p class="sub">虚构演示（布局实验）：右侧是一个固定视口（420px）里的页面骨架——页眉 56px、正文、页脚 48px。正文段落可增删：正文高度不超过临界高度 316px（420−56−48）时，页脚被 1fr 行撑到视口底部（贴底）；超过临界后骨架被内容撑高、出现滚动，页脚被推到文档末尾（推离）。模式、空隙、最大滚动与页脚位置全部由同一组几何同源派生。状态只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card side">
+<h2>正文内容控制</h2>
+<div class="row" role="group" aria-label="内容档位" id="presets"></div>
+<div class="row">
+<button class="act" type="button" id="para-dec">− 减一段</button>
+<button class="act primary" type="button" id="para-inc">+ 加一段</button>
+</div>
+<h2 style="margin-top:18px">滚动控制（推离后可用）</h2>
+<div class="row">
+<button class="act" type="button" id="scroll-up">↑ 滚 60</button>
+<button class="act" type="button" id="scroll-down">↓ 滚 60</button>
+<button class="act" type="button" id="scroll-end">滚到底</button>
+</div>
+<label class="muted" for="scroll-slider">滚动位置</label>
+<input type="range" id="scroll-slider" min="0" max="0" step="1" value="0">
+<h2 style="margin-top:18px">高度读数</h2>
+<div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-mark" id="gauge-mark"><span>临界 316</span></div></div>
+<div class="stats" id="stats"></div>
+<p class="muted">键盘（聚焦右侧视口）：↑/↓ 滚动 40px，PageUp/PageDown 滚动 200px，Home/End 到顶/底，+/− 增删一段。临界档（5 段）正文恰为 316px、与临界高度相等，仍是贴底、空隙为 0；再加一段（400px）立即转为推离并出现 84px 滚动范围。</p>
+</div>
+<section class="card" aria-label="页面骨架舞台">
+<h2>云岭观测站 · 访客须知（虚构页面骨架）</h2>
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="页面骨架视口，可滚动">
+<div class="doc" id="doc">
+<header class="doc-head">云岭观测站<span class="badge">页眉 · 56px</span></header>
+<div class="doc-main" id="doc-main"></div>
+<div class="crit-line" aria-hidden="true"><span>临界线 · 正文 316px 终点（文档 372px）</span></div>
+<footer class="doc-foot"><span>© 云岭观测站 · 访客须知（虚构）</span><span class="mode" id="foot-mode">页脚 · 贴底</span></footer>
+</div>
+</div>
+<div class="feedback" id="feedback">正在载入页面骨架…</div>
+</section>
+</div>
+<footer>粘性页脚布局方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Sticky_footers">MDN Web Docs · CSS Layout Cookbook — Sticky footers</a>（内容短时页脚贴视口底、内容超长时页脚被推到内容之后；grid wrapper min-height 与 auto/1fr/auto 行口径，MDN contributors，CC-BY-SA 2.5），未复制 MDN 示例代码。页面文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const VIEWPORT_H=420;
+const HEADER_H=56;
+const FOOTER_H=48;
+const PARA_HEIGHTS=[64,72,56,68,56,84,60,76,64,88];
+const PRESETS=[
+  {id:'empty',label:'空',count:0},
+  {id:'short',label:'短',count:2},
+  {id:'critical',label:'临界',count:5},
+  {id:'long',label:'长',count:8},
+  {id:'full',label:'满',count:10}
+];
+const SCROLL_STEP=60;
+const state={count:2,scrollTop:0,modeChanges:0,adjustments:0};
+function criticalHeight(){return VIEWPORT_H-HEADER_H-FOOTER_H;}
+function contentHeight(count){
+  if(typeof count!=='number'||!Number.isFinite(count))return 0;
+  const n=Math.max(0,Math.min(PARA_HEIGHTS.length,Math.round(count)));
+  let sum=0;
+  for(let i=0;i<n;i++)sum+=PARA_HEIGHTS[i];
+  return sum;
+}
+function modeFor(h){return h<=criticalHeight()?'stuck':'pushed';}
+function gapFor(h){return Math.max(0,criticalHeight()-h);}
+function maxScrollFor(h){return Math.max(0,h-criticalHeight());}
+function footerTopFor(h,scroll){
+  if(modeFor(h)==='stuck')return VIEWPORT_H-FOOTER_H;
+  const s=(typeof scroll==='number'&&Number.isFinite(scroll))?scroll:0;
+  return HEADER_H+h-s;
+}
+function clampCount(n){
+  if(typeof n!=='number'||!Number.isFinite(n))return null;
+  return Math.max(0,Math.min(PARA_HEIGHTS.length,Math.round(n)));
+}
+function presetCount(id){
+  for(const p of PRESETS)if(p.id===id)return p.count;
+  return null;
+}
+function clampScroll(v,h){
+  if(typeof v!=='number'||!Number.isFinite(v))return null;
+  return Math.max(0,Math.min(maxScrollFor(h),Math.round(v)));
+}
+function setCount(n){
+  const v=clampCount(n);
+  if(v===null||v===state.count)return false;
+  const before=modeFor(contentHeight(state.count));
+  state.count=v;
+  const after=modeFor(contentHeight(state.count));
+  if(after!==before)state.modeChanges+=1;
+  const cs=clampScroll(state.scrollTop,contentHeight(state.count));
+  if(cs!==null)state.scrollTop=cs;
+  state.adjustments+=1;
+  return true;
+}
+function stepContent(delta){
+  if(typeof delta!=='number'||!Number.isFinite(delta))return false;
+  return setCount(state.count+Math.round(delta));
+}
+function setPreset(id){
+  const c=presetCount(id);
+  if(c===null)return false;
+  return setCount(c);
+}
+function setScrollTop(v){
+  const cs=clampScroll(v,contentHeight(state.count));
+  if(cs===null||cs===state.scrollTop)return false;
+  state.scrollTop=cs;
+  return true;
+}
+function stepScroll(delta){
+  if(typeof delta!=='number'||!Number.isFinite(delta))return false;
+  return setScrollTop(state.scrollTop+delta);
+}
+function progressPercent(){
+  const ms=maxScrollFor(contentHeight(state.count));
+  if(ms<=0)return 0;
+  return Math.round(state.scrollTop/ms*100);
+}
+function summary(){
+  const h=contentHeight(state.count);
+  return {
+    count:state.count,contentH:h,critical:criticalHeight(),
+    mode:modeFor(h),gap:gapFor(h),maxScroll:maxScrollFor(h),
+    scrollTop:state.scrollTop,footerTop:footerTopFor(h,state.scrollTop),
+    progress:progressPercent(),modeChanges:state.modeChanges,adjustments:state.adjustments
+  };
+}
+// === LOGIC END ===
+const PARA_TITLES=['入场时间','观星守则','设备借用','天气变更','夜行安全','摄影区','餐饮安排','住宿登记','离场清点','紧急联络'];
+const PARA_TEXTS=[
+  '开放时间为每日 18:00 至次日 02:00，节假日以公告为准。',
+  '观测区内请关闭白光手电，可使用红光模式，勿直射他人眼睛。',
+  '望远镜按预约时段借用，归还时请与值班员共同清点配件。',
+  '遇云层覆盖超过七成时，当晚场次可顺延或全额改签。',
+  '夜间山路无照明，请结伴而行并沿黄色标线返回营地。',
+  '三脚架请固定在划线区内，勿占用通道与消防出口。',
+  '餐厅供应至 23:00，自带食品请带离包装垃圾。',
+  '入住木屋请在 20:00 前完成登记，贵重物品自行保管。',
+  '离场前请确认个人物品，遗失物在服务台保留七天。',
+  '紧急情况拨打服务台短号 801，或前往值班室求助。'
+];
+const $=id=>document.getElementById(id);
+const viewport=$('viewport'),docMain=$('doc-main'),feedback=$('feedback'),live=$('live'),stats=$('stats'),footMode=$('foot-mode'),slider=$('scroll-slider'),gauge=$('gauge'),gaugeFill=$('gauge-fill'),gaugeMark=$('gauge-mark');
+let lastLive='',lastMode=summary().mode,syncing=false;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setFeedback(msg){feedback.textContent=msg;}
+function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
+function modeLabel(m){return m==='stuck'?'贴底 stuck':'推离 pushed';}
+function renderDoc(){
+  if(state.count===0){
+    docMain.innerHTML='<div class="empty-note">正文为空（0 段）：骨架只剩页眉与页脚，页脚仍贴在视口底部。</div>';
+  }else{
+    let html='';
+    for(let i=0;i<state.count;i++){
+      html+='<div class="para" style="height:'+PARA_HEIGHTS[i]+'px"><h4>'+(i+1)+'. '+escapeHtml(PARA_TITLES[i])+'<span style="color:var(--muted);font-weight:400"> · '+PARA_HEIGHTS[i]+'px</span></h4><p>'+escapeHtml(PARA_TEXTS[i])+'</p></div>';
+    }
+    docMain.innerHTML=html;
+  }
+  const s=summary();
+  footMode.textContent='页脚 · '+(s.mode==='stuck'?'贴底':'推离');
+  footMode.classList.toggle('pushed',s.mode==='pushed');
+}
+function renderChrome(){
+  const s=summary();
+  gaugeFill.style.width=Math.min(100,s.contentH/ (criticalHeight()*2) *100)+'%';
+  gaugeMark.style.left=(criticalHeight()/(criticalHeight()*2)*100)+'%';
+  gauge.classList.toggle('over',s.mode==='pushed');
+  stats.innerHTML=
+    '<div><b>'+s.contentH+'px</b><span>正文高度</span></div>'+
+    '<div><b>'+s.critical+'px</b><span>临界高度</span></div>'+
+    '<div><b>'+modeLabel(s.mode)+'</b><span>页脚模式</span></div>'+
+    '<div><b>'+(s.mode==='stuck'?s.gap+'px':s.maxScroll+'px')+'</b><span>'+(s.mode==='stuck'?'贴底空隙':'最大滚动')+'</span></div>'+
+    '<div><b>'+s.footerTop+'px</b><span>页脚距视口顶</span></div>'+
+    '<div><b>'+s.modeChanges+'</b><span>模式切换次数</span></div>';
+  slider.max=String(s.maxScroll);
+  slider.value=String(s.scrollTop);
+  slider.disabled=s.maxScroll<=0;
+  $('scroll-up').disabled=s.scrollTop<=0;
+  $('scroll-down').disabled=s.scrollTop>=s.maxScroll;
+  $('scroll-end').disabled=s.scrollTop>=s.maxScroll;
+  $('para-dec').disabled=s.count<=0;
+  $('para-inc').disabled=s.count>=PARA_HEIGHTS.length;
+  document.querySelectorAll('#presets button').forEach(b=>{
+    b.setAttribute('aria-pressed',String(presetCount(b.dataset.preset)===s.count));
+  });
+}
+function renderAll(){renderDoc();renderChrome();}
+function syncScrollFromState(){
+  syncing=true;
+  viewport.scrollTop=state.scrollTop;
+  syncing=false;
+}
+function describeMode(s){
+  return s.mode==='stuck'
+    ? '正文 '+s.contentH+'px 未超过临界 '+s.critical+'px：页脚贴底，正文与页脚之间留有 '+s.gap+'px 空隙，视口不可滚动。'
+    : '正文 '+s.contentH+'px 超过临界 '+s.critical+'px：页脚被推到文档末尾，最大滚动 '+s.maxScroll+'px，滚到底时页脚距视口顶 '+s.footerTop+'px。';
+}
+function afterContentChange(action){
+  renderAll();syncScrollFromState();
+  const s=summary();
+  setFeedback(action+'：现在 '+s.count+' 段。'+describeMode(s));
+  if(s.mode!==lastMode){announce('页脚模式已切换为'+modeLabel(s.mode));lastMode=s.mode;}
+}
+function doSetCount(n,action){
+  if(setCount(n))afterContentChange(action);
+  else setFeedback('段落数不变：'+action+'未生效（已在边界或取值无效）。');
+}
+function doStepScroll(delta){
+  if(stepScroll(delta)){renderChrome();syncScrollFromState();setFeedback('已滚动到 '+state.scrollTop+'px / 最大 '+summary().maxScroll+'px，页脚距视口顶 '+summary().footerTop+'px。');}
+  else setFeedback(summary().maxScroll<=0?'当前为贴底模式，没有可滚动范围。':'已到滚动边界，位置不变。');
+}
+function onViewportScroll(){
+  if(syncing)return;
+  if(setScrollTop(viewport.scrollTop))renderChrome();
+}
+function onSliderInput(){
+  if(setScrollTop(Number(slider.value))){renderChrome();syncScrollFromState();}
+}
+function onViewportKeydown(e){
+  let handled=true;
+  if(e.key==='ArrowDown')doStepScroll(40);
+  else if(e.key==='ArrowUp')doStepScroll(-40);
+  else if(e.key==='PageDown')doStepScroll(200);
+  else if(e.key==='PageUp')doStepScroll(-200);
+  else if(e.key==='Home'){if(setScrollTop(0)){renderChrome();syncScrollFromState();setFeedback('已回到顶部。');}else setFeedback('已在顶部。');}
+  else if(e.key==='End'){if(setScrollTop(summary().maxScroll)){renderChrome();syncScrollFromState();setFeedback('已滚到底部，页脚完整可见。');}else setFeedback('已在底部或无可滚动范围。');}
+  else if(e.key==='+'||e.key==='=')doSetCount(state.count+1,'加一段');
+  else if(e.key==='-'||e.key==='_')doSetCount(state.count-1,'减一段');
+  else handled=false;
+  if(handled)e.preventDefault();
+}
+const presetsBox=$('presets');
+for(const p of PRESETS){
+  const b=document.createElement('button');
+  b.className='act';b.type='button';b.dataset.preset=p.id;
+  b.textContent=p.label+' · '+p.count+' 段';
+  b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',()=>doSetCount(p.count,'切换到「'+p.label+'」档'));
+  presetsBox.appendChild(b);
+}
+$('para-inc').addEventListener('click',()=>doSetCount(state.count+1,'加一段'));
+$('para-dec').addEventListener('click',()=>doSetCount(state.count-1,'减一段'));
+$('scroll-up').addEventListener('click',()=>doStepScroll(-SCROLL_STEP));
+$('scroll-down').addEventListener('click',()=>doStepScroll(SCROLL_STEP));
+$('scroll-end').addEventListener('click',()=>{if(setScrollTop(summary().maxScroll)){renderChrome();syncScrollFromState();setFeedback('已滚到底部，页脚完整可见。');}else setFeedback('已在底部或无可滚动范围。');});
+slider.addEventListener('input',onSliderInput);
+viewport.addEventListener('scroll',onViewportScroll);
+viewport.addEventListener('keydown',onViewportKeydown);
+renderAll();
+setFeedback('骨架已载入：「短」档 2 段，正文 136px。'+describeMode(summary()));
+</script>
+</body>
+</html>

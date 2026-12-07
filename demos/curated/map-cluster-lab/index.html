@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地图标记聚类 · 缩放分级、聚类展开与列表联动</title>
+<style>
+/* TUNING
+   主题：--bg/--panel/--ink/--muted/--line/--accent 与五类门店色；底图为内嵌 SVG 虚构街区。
+   布局：桌面地图 + 340px 侧栏，920px 以下堆叠；世界坐标固定 1200×800。
+   交互：脚本顶部 PARAMS 控制聚类半径、缩放范围、停用聚类层级、蜘蛛展开距离与动画时长。
+   动效：视口缩放/平移补间与标记阴影短过渡；prefers-reduced-motion 下直接落位。 */
+:root{--bg:#eef1f4;--panel:#fff;--ink:#17202b;--muted:#647184;--line:#d5dce5;--accent:#176b5b;--accent-soft:#e2f2ee;--danger:#c92a2a;--radius:14px;--shadow:0 10px 28px rgba(23,32,43,.12);--inv:1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:3px solid rgba(23,107,91,.45);outline-offset:2px}
+.wrap{max-width:1340px;margin:0 auto;padding:24px 20px 18px}
+header{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;margin-bottom:16px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--muted);max-width:820px}
+.badge{flex:none;background:var(--accent-soft);color:var(--accent);border:1px solid #a9d5ca;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:650}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:12px}
+.toolbar .group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-right:10px;border-right:1px solid var(--line)}
+.toolbar .group:last-child{border-right:0;padding-right:0}
+.btn,.tool-select,.tool-input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:7px 11px;min-height:38px}
+.btn:hover:not(:disabled),.tool-select:hover{border-color:#9fb0c3;background:#f7f9fc}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tool-input{width:170px}.check{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:14px}
+.range{display:inline-flex;gap:7px;align-items:center;color:var(--muted);font-size:14px}.range input{width:104px;accent-color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+.map-shell{position:relative;height:680px;background:#e8eee9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.map{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+.map.panning{cursor:grabbing}
+.world{position:absolute;left:0;top:0;width:1200px;height:800px;transform-origin:0 0}
+.base-map,.overlay{position:absolute;inset:0;width:1200px;height:800px}
+.overlay{pointer-events:none;overflow:visible}
+.coverage{fill:rgba(23,107,91,.13);stroke:rgba(23,107,91,.75);stroke-width:2;stroke-dasharray:7 6}
+.spider-leg{stroke:#526174;stroke-width:2;stroke-dasharray:5 5}
+.marker-layer{position:absolute;inset:0}
+.marker,.cluster{position:absolute;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;color:#fff;font-weight:750;box-shadow:0 3px 10px rgba(23,32,43,.32);transform:translate(-50%,-50%) scale(var(--inv));transform-origin:center;transition:box-shadow .15s ease,filter .15s ease;padding:0;z-index:3}
+.marker{width:30px;height:30px;font-size:13px}
+.marker::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:inherit;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg);z-index:-1}
+.cluster{background:rgba(23,107,91,.92);font-size:15px;z-index:4}
+.cluster.large{background:rgba(183,121,31,.94)}.cluster.huge{background:rgba(201,42,42,.92)}
+.marker:hover,.cluster:hover,.marker.highlight,.cluster.highlight{filter:brightness(1.1);box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
+.marker.selected,.cluster.selected{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--accent),0 6px 16px rgba(23,32,43,.38);z-index:9}
+.map-hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:11px;padding:6px;z-index:10}
+.map-hud .btn{min-height:34px;padding:5px 10px}.zoom-read{min-width:58px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.map-tip{position:absolute;right:12px;top:12px;max-width:350px;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:11px;padding:8px 11px;color:var(--muted);font-size:13px;z-index:10}
+.scale-note{position:absolute;right:12px;bottom:12px;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:9px;padding:5px 9px;color:var(--muted);font-size:12px;z-index:10}
+aside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px}
+.card h2{font-size:16px;margin:0 0 9px}.card p{margin:0;color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.stat{background:#f4f7fa;border-radius:10px;padding:8px}.stat b{display:block;font-size:19px;line-height:1.15}.stat span{color:var(--muted);font-size:12px}
+.status{min-height:48px;border-left:4px solid var(--accent);background:#eef7f4;border-radius:8px;padding:9px 11px;margin-top:11px}
+.detail-name{font-size:19px;font-weight:760;line-height:1.3}.detail-meta{color:var(--muted);font-size:14px;margin-top:3px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}.detail-grid div{background:#f4f7fa;border-radius:9px;padding:8px}.detail-grid b{display:block}.detail-grid span{color:var(--muted);font-size:12px}
+.list-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.list-count{color:var(--muted);font-size:13px}
+.store-list{display:flex;flex-direction:column;gap:6px;max-height:430px;overflow:auto;padding-right:2px}
+.store-item{display:grid;grid-template-columns:12px 1fr auto;gap:9px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;color:var(--ink)}
+.store-item:hover,.store-item.highlight{border-color:#8db8ad;background:#f2f8f6}.store-item.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(23,107,91,.18)}
+.store-dot{width:11px;height:11px;border-radius:50%}.store-name{font-weight:680;line-height:1.3}.store-meta{color:var(--muted);font-size:12px;line-height:1.35}.store-rating{color:#9a6700;font-weight:700;font-size:13px}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px;color:var(--muted)}
+kbd{background:#eef2f7;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink);font-family:inherit;white-space:nowrap}
+footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:920px){.layout{grid-template-columns:1fr}.map-shell{height:580px}header{align-items:flex-start;flex-direction:column}.map-tip{display:none}.store-list{max-height:360px}}
+@media (max-width:560px){.wrap{padding:16px 12px}.map-shell{height:510px}h1{font-size:23px}.toolbar .group{border-right:0;padding-right:0}.tool-input{width:150px}.stats{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>地图标记聚类</h1>
+      <p class="lede">内嵌 SVG 虚构街区与 120 家虚构门店。缩放时邻近标记按屏幕距离聚合成计数徽标，点击聚类放大展开；地图标记与侧栏列表双向高亮。</p>
+    </div>
+    <span class="badge">手工精选 · draft</span>
+  </header>
+
+  <div class="toolbar" aria-label="地图聚类工具栏">
+    <div class="group">
+      <select class="tool-select" id="categoryFilter" aria-label="门店类别筛选">
+        <option value="all">全部类别</option>
+      </select>
+      <input class="tool-input" id="searchInput" type="search" placeholder="搜索门店或街区" aria-label="搜索门店或街区">
+    </div>
+    <div class="group">
+      <label class="range">聚类半径 <input type="range" id="clusterRadius" min="24" max="104" step="4" value="56"> <span id="clusterRadiusText">56px</span></label>
+      <label class="check"><input type="checkbox" id="clusteringEnabled" checked> 启用聚类</label>
+      <label class="check"><input type="checkbox" id="coverageEnabled" checked> 悬停显示覆盖范围</label>
+    </div>
+    <div class="group">
+      <button class="btn" id="fitMap" type="button">适配全图</button>
+      <button class="btn" id="resetMap" type="button">重置演示</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="map-shell" aria-label="虚构街区地图">
+      <div class="map" id="map" tabindex="0" role="application" aria-label="虚构街区地图。拖动平移，滚轮或双指缩放；方向键平移，加减号缩放，0 适配全图。">
+        <div class="world" id="world">
+          <svg class="base-map" id="baseMap" viewBox="0 0 1200 800" aria-hidden="true"></svg>
+          <svg class="overlay" id="overlay" viewBox="0 0 1200 800" aria-hidden="true"></svg>
+          <div class="marker-layer" id="markerLayer"></div>
+        </div>
+      </div>
+      <div class="map-tip">点击数字徽标放大到成员范围；极近标记会蜘蛛展开。悬停或聚焦聚类可看覆盖范围。</div>
+      <div class="map-hud" aria-label="地图缩放">
+        <button class="btn" id="zoomOut" type="button" aria-label="缩小地图">−</button>
+        <span class="zoom-read" id="zoomRead">100%</span>
+        <button class="btn" id="zoomIn" type="button" aria-label="放大地图">+</button>
+        <button class="btn" id="fitMapHud" type="button">适配</button>
+      </div>
+      <div class="scale-note" id="scaleNote">虚构街区 · 非真实地理数据</div>
+    </section>
+
+    <aside>
+      <section class="card" aria-label="当前地图状态">
+        <h2>当前视口</h2>
+        <div class="stats">
+          <div class="stat"><b id="visibleCount">0</b><span>可见门店</span></div>
+          <div class="stat"><b id="clusterCount">0</b><span>聚类徽标</span></div>
+          <div class="stat"><b id="singleCount">0</b><span>单个标记</span></div>
+          <div class="stat"><b id="zoomStat">1.0×</b><span>缩放</span></div>
+        </div>
+        <p class="status" id="status">地图已载入。放大可逐步拆开聚类。</p>
+      </section>
+
+      <section class="card" aria-label="选中门店详情">
+        <h2>选中门店</h2>
+        <div id="detail"><p>尚未选中。点击地图标记，或从下方列表选择一家门店。</p></div>
+      </section>
+
+      <section class="card" aria-label="门店列表">
+        <div class="list-head"><h2>门店列表</h2><span class="list-count" id="listCount"></span></div>
+        <div class="store-list" id="storeList" role="listbox" aria-label="虚构门店列表"></div>
+      </section>
+
+      <section class="card" aria-label="键盘操作">
+        <h2>键盘</h2>
+        <div class="keys">
+          <span><kbd>方向键</kbd></span><span>地图聚焦时平移；列表中上下换门店</span>
+          <span><kbd>+</kbd> / <kbd>-</kbd></span><span>以地图中心缩放</span>
+          <span><kbd>0</kbd></span><span>适配全图</span>
+          <span><kbd>Enter</kbd></span><span>激活标记、聚类或列表项</span>
+          <span><kbd>Esc</kbd></span><span>收起蜘蛛展开并取消高亮</span>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>交互方向参考 <a href="https://github.com/Leaflet/Leaflet.markercluster" target="_blank" rel="noreferrer">Leaflet.markercluster</a>（MIT）的标记聚类、聚类半径、点击缩放与蜘蛛展开；本页为独立重实现，未复制源码、未引入 Leaflet 或外部瓦片，街区与门店均为虚构演示数据。</footer>
+  <div class="sr-only" id="live" aria-live="polite"></div>
+</div>
+
+<script>
+'use strict';
+const PARAMS={worldWidth:1200,worldHeight:800,storeCount:120,defaultRadius:56,minZoom:.42,maxZoom:3.2,disableClusteringAtZoom:3,spiderfyDistance:58,animationMs:420,panStep:76};
+const CATEGORIES=[
+  {id:'food',label:'餐饮',icon:'食',color:'#d9480f'},
+  {id:'retail',label:'零售',icon:'店',color:'#2457d6'},
+  {id:'service',label:'服务',icon:'服',color:'#7048b6'},
+  {id:'culture',label:'文化',icon:'文',color:'#087f5b'},
+  {id:'health',label:'健康',icon:'健',color:'#c2255c'}
+];
+const DISTRICTS=[
+  {name:'河湾',x:210,y:190},{name:'老城',x:390,y:300},{name:'学院',x:610,y:180},{name:'港湾',x:920,y:230},
+  {name:'花园',x:250,y:540},{name:'中央',x:560,y:430},{name:'工坊',x:820,y:500},{name:'湖畔',x:1010,y:620},
+  {name:'北岭',x:760,y:105},{name:'南桥',x:430,y:660},{name:'西市',x:120,y:390},{name:'东站',x:1040,y:390}
+];
+const NAME_A=['青禾','拾光','南巷','白塔','云栖','松间','河畔','星野','木棉','听雨','临风','半亩','归朴','小满','栖迟','望舒','清晏','有邻','慢岛','初晴'];
+const NAME_B={food:['面馆','食堂','烘焙坊','茶馆','小馆'],retail:['杂货铺','书店','花坊','市集','文具店'],service:['修理铺','理发室','照相馆','洗衣房','工作室'],culture:['画廊','剧场','展厅','琴房','图书馆'],health:['诊所','药房','康复中心','瑜伽馆','眼镜店']};
+const $=id=>document.getElementById(id);
+const mapEl=$('map'),worldEl=$('world'),markerLayer=$('markerLayer'),overlayEl=$('overlay'),listEl=$('storeList');
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let viewport={x:0,y:0,k:1};
+let stores=generateStores();
+let selectedId=null,highlightId=null,spiderfiedKey=null,currentGroups=[];
+let animationToken=0,announceTimer=0;
+const pointers=new Map();
+let panState=null,pinchState=null;
+
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
+function categoryOf(store){return CATEGORIES.find(c=>c.id===store.category)}
+function generateStores(){
+  const random=mulberry32(20261207),used=new Set(),result=[];
+  for(let i=0;i<PARAMS.storeCount;i++){
+    const district=DISTRICTS[Math.floor(random()*DISTRICTS.length)];
+    const category=CATEGORIES[Math.floor(random()*CATEGORIES.length)];
+    const angle=random()*Math.PI*2,spread=Math.pow(random(),.62)*118;
+    const x=clamp(district.x+Math.cos(angle)*spread*1.25+(random()-.5)*34,42,PARAMS.worldWidth-42);
+    const y=clamp(district.y+Math.sin(angle)*spread*.78+(random()-.5)*28,42,PARAMS.worldHeight-42);
+    let name=NAME_A[Math.floor(random()*NAME_A.length)]+NAME_B[category.id][Math.floor(random()*NAME_B[category.id].length)];
+    if(used.has(name))name+=String(i+1);
+    used.add(name);
+    result.push({id:'store-'+String(i+1).padStart(3,'0'),name,category:category.id,district:district.name,x:Math.round(x),y:Math.round(y),rating:(3.8+random()*1.2).toFixed(1),reviews:Math.round(36+random()*860),hours:random()>.22?'09:00–21:00':'10:00–22:30',address:district.name+'街区 '+(3+Math.floor(random()*88))+' 号'});
+  }
+  return result;
+}
+function renderBaseMap(){
+  const random=mulberry32(731),parts=[];
+  parts.push('<rect width="1200" height="800" fill="#e9efe7"/>');
+  for(let y=28;y<800;y+=92)for(let x=24;x<1200;x+=118){
+    const w=82+random()*24,h=58+random()*22,tone=['#f4f0e4','#eef2e8','#f1ece2','#e7efe9'][Math.floor(random()*4)];
+    parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill="'+tone+'" stroke="#d8ddd2"/>');
+  }
+  parts.push('<path d="M-40 610 C180 520 250 690 470 590 S820 430 1240 540 L1240 840 L-40 840 Z" fill="#b9d9e8" opacity=".82"/>');
+  parts.push('<path d="M-40 610 C180 520 250 690 470 590 S820 430 1240 540" fill="none" stroke="#7fb3cc" stroke-width="5"/>');
+  parts.push('<ellipse cx="980" cy="128" rx="150" ry="72" fill="#cfe4c5"/><ellipse cx="150" cy="690" rx="128" ry="62" fill="#cfe4c5"/><ellipse cx="650" cy="690" rx="118" ry="54" fill="#d8e8cd"/>');
+  for(let x=70;x<1200;x+=118)parts.push('<path d="M'+x+' 0 V800" stroke="#fff" stroke-width="17"/><path d="M'+x+' 0 V800" stroke="#d3d9d2" stroke-width="1.5" stroke-dasharray="12 10"/>');
+  for(let y=62;y<800;y+=92)parts.push('<path d="M0 '+y+' H1200" stroke="#fff" stroke-width="15"/><path d="M0 '+y+' H1200" stroke="#d3d9d2" stroke-width="1.5" stroke-dasharray="12 10"/>');
+  parts.push('<path d="M0 430 C260 390 430 470 650 420 S1010 330 1200 390" fill="none" stroke="#f5c86e" stroke-width="20" opacity=".88"/><path d="M0 430 C260 390 430 470 650 420 S1010 330 1200 390" fill="none" stroke="#c9973f" stroke-width="2" stroke-dasharray="16 12"/>');
+  DISTRICTS.forEach(d=>parts.push('<text x="'+d.x+'" y="'+(d.y-54)+'" text-anchor="middle" font-size="19" font-weight="700" fill="#6b7a72" opacity=".72">'+d.name+'</text>'));
+  parts.push('<text x="1040" y="735" font-size="18" fill="#4d7d99">虚构河湾</text><text x="920" y="132" font-size="16" fill="#5d7d5a">北岭公园</text>');
+  $('baseMap').innerHTML=parts.join('');
+}
+function filteredStores(){
+  const category=$('categoryFilter').value,query=$('searchInput').value.trim().toLowerCase();
+  return stores.filter(store=>(category==='all'||store.category===category)&&(!query||store.name.toLowerCase().includes(query)||store.district.includes(query)||categoryOf(store).label.includes(query)));
+}
+function visibleBounds(margin=0){
+  const rect=mapEl.getBoundingClientRect();
+  return {left:(-viewport.x-margin)/viewport.k,top:(-viewport.y-margin)/viewport.k,right:(rect.width-viewport.x+margin)/viewport.k,bottom:(rect.height-viewport.y+margin)/viewport.k,width:rect.width,height:rect.height};
+}
+function clusterMarkers(items){
+  if(!$('clusteringEnabled').checked||viewport.k>=PARAMS.disableClusteringAtZoom)return items.map(store=>({key:store.id,stores:[store],x:store.x,y:store.y,cluster:false}));
+  const threshold=Number($('clusterRadius').value)/viewport.k,remaining=new Set(items),groups=[];
+  for(const seed of items){
+    if(!remaining.has(seed))continue;
+    const group=[seed];remaining.delete(seed);let cx=seed.x,cy=seed.y,changed=true;
+    while(changed){
+      changed=false;
+      for(const store of [...remaining]){
+        if(Math.hypot(store.x-cx,store.y-cy)<=threshold){group.push(store);remaining.delete(store);cx=group.reduce((sum,s)=>sum+s.x,0)/group.length;cy=group.reduce((sum,s)=>sum+s.y,0)/group.length;changed=true;}
+      }
+    }
+    groups.push({key:group.map(s=>s.id).sort().join('|'),stores:group,x:cx,y:cy,cluster:group.length>1});
+  }
+  return groups;
+}
+function groupBounds(group){
+  const xs=group.stores.map(s=>s.x),ys=group.stores.map(s=>s.y);
+  return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+}
+function renderOverlay(hoverGroup=null){
+  const parts=[];
+  if(hoverGroup&&hoverGroup.cluster&&$('coverageEnabled').checked){
+    const b=groupBounds(hoverGroup),pad=24/viewport.k;
+    parts.push('<rect class="coverage" x="'+(b.left-pad)+'" y="'+(b.top-pad)+'" width="'+(b.right-b.left+pad*2)+'" height="'+(b.bottom-b.top+pad*2)+'" rx="'+(18/viewport.k)+'"/>');
+  }
+  const spider=currentGroups.find(g=>g.key===spiderfiedKey);
+  if(spider)spider.stores.forEach((store,index)=>{
+    const pos=spiderPosition(spider,index);
+    parts.push('<line class="spider-leg" x1="'+spider.x+'" y1="'+spider.y+'" x2="'+pos.x+'" y2="'+pos.y+'"/>');
+  });
+  overlayEl.innerHTML=parts.join('');
+}
+function spiderPosition(group,index){
+  const angle=-Math.PI/2+index/group.stores.length*Math.PI*2,radius=PARAMS.spiderfyDistance/viewport.k;
+  return {x:group.x+Math.cos(angle)*radius,y:group.y+Math.sin(angle)*radius};
+}
+function renderMap(announce=false){
+  const active=document.activeElement;
+  const focusKey=active&&markerLayer.contains(active)?active.dataset.focusKey:null;
+  worldEl.style.transform='translate('+viewport.x+'px,'+viewport.y+'px) scale('+viewport.k+')';
+  worldEl.style.setProperty('--inv',String(1/viewport.k));
+  const items=filteredStores(),bounds=visibleBounds(90);
+  currentGroups=clusterMarkers(items).filter(group=>group.x>=bounds.left&&group.x<=bounds.right&&group.y>=bounds.top&&group.y<=bounds.bottom);
+  if(spiderfiedKey&&!currentGroups.some(g=>g.key===spiderfiedKey&&g.cluster))spiderfiedKey=null;
+  markerLayer.textContent='';
+  currentGroups.forEach(group=>{
+    if(group.cluster&&group.key===spiderfiedKey){
+      group.stores.forEach((store,index)=>markerLayer.appendChild(markerButton(store,spiderPosition(group,index))));
+      return;
+    }
+    markerLayer.appendChild(group.cluster?clusterButton(group):markerButton(group.stores[0],group));
+  });
+  const visible=items.filter(s=>s.x>=bounds.left&&s.x<=bounds.right&&s.y>=bounds.top&&s.y<=bounds.bottom);
+  $('visibleCount').textContent=visible.length;
+  $('clusterCount').textContent=currentGroups.filter(g=>g.cluster).length;
+  $('singleCount').textContent=currentGroups.filter(g=>!g.cluster).length;
+  $('zoomStat').textContent=viewport.k.toFixed(1)+'×';
+  $('zoomRead').textContent=Math.round(viewport.k*100)+'%';
+  renderOverlay();
+  if(focusKey){
+    const next=markerLayer.querySelector('[data-focus-key="'+CSS.escape(focusKey)+'"]')||markerLayer.querySelector('.marker.selected,.cluster.selected');
+    if(next)next.focus({preventScroll:true});
+  }
+  if(announce)scheduleAnnounce('当前视口可见 '+visible.length+' 家门店，'+currentGroups.filter(g=>g.cluster).length+' 个聚类，'+currentGroups.filter(g=>!g.cluster).length+' 个单个标记，缩放 '+viewport.k.toFixed(1)+' 倍。');
+}
+function markerButton(store,pos){
+  const category=categoryOf(store),button=document.createElement('button');
+  button.type='button';button.className='marker'+(store.id===selectedId?' selected':'')+(store.id===highlightId?' highlight':'');
+  button.style.left=pos.x+'px';button.style.top=pos.y+'px';button.style.background=category.color;button.textContent=category.icon;
+  button.dataset.focusKey='marker:'+store.id;button.dataset.storeId=store.id;
+  button.setAttribute('aria-label',store.name+'，'+category.label+'，'+store.district+'街区，评分 '+store.rating);
+  button.title=store.name+' · '+store.district;
+  button.addEventListener('click',()=>selectStore(store.id,{fromMap:true}));
+  button.addEventListener('mouseenter',()=>highlightStore(store.id,false));
+  button.addEventListener('mouseleave',()=>highlightStore(null,false));
+  button.addEventListener('focus',()=>highlightStore(store.id,false));
+  button.addEventListener('blur',()=>highlightStore(null,false));
+  return button;
+}
+function clusterButton(group){
+  const button=document.createElement('button'),count=group.stores.length,size=count>=20?56:count>=10?48:40;
+  button.type='button';button.className='cluster'+(count>=20?' huge':count>=10?' large':'')+(group.stores.some(s=>s.id===selectedId)?' selected':'')+(group.stores.some(s=>s.id===highlightId)?' highlight':'');
+  button.style.left=group.x+'px';button.style.top=group.y+'px';button.style.width=size+'px';button.style.height=size+'px';button.textContent=count;
+  button.dataset.focusKey='cluster:'+group.key;
+  button.setAttribute('aria-label',count+' 家门店聚类，点击放大展开');
+  button.title=count+' 家门店，点击放大';
+  button.addEventListener('click',()=>activateCluster(group));
+  button.addEventListener('mouseenter',()=>renderOverlay(group));
+  button.addEventListener('mouseleave',()=>renderOverlay());
+  button.addEventListener('focus',()=>renderOverlay(group));
+  button.addEventListener('blur',()=>renderOverlay());
+  return button;
+}
+function activateCluster(group){
+  const bounds=groupBounds(group);
+  if(bounds.right-bounds.left<20&&bounds.bottom-bounds.top<20){spiderfyCluster(group);return;}
+  zoomToBounds(group);
+}
+function spiderfyCluster(group){
+  spiderfiedKey=spiderfiedKey===group.key?null:group.key;
+  renderMap();
+  setStatus(spiderfiedKey?'已蜘蛛展开 '+group.stores.length+' 家极近门店，点击任意标记查看详情，Esc 收起。':'已收起蜘蛛展开。');
+}
+function zoomToBounds(group){
+  const rect=mapEl.getBoundingClientRect(),bounds=groupBounds(group),pad=70;
+  const width=Math.max(60,bounds.right-bounds.left),height=Math.max(60,bounds.bottom-bounds.top);
+  const fitK=Math.min((rect.width-pad*2)/width,(rect.height-pad*2)/height);
+  const targetK=clamp(Math.max(viewport.k*1.45,fitK),PARAMS.minZoom,PARAMS.maxZoom);
+  const cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2;
+  animateViewport({k:targetK,x:rect.width/2-cx*targetK,y:rect.height/2-cy*targetK},()=>{
+    setStatus('已放大到 '+group.stores.length+' 家门店范围，聚类已重新计算。');
+    renderMap(true);
+  });
+}
+function selectStore(id,options={}){
+  selectedId=id;highlightId=id;
+  const store=stores.find(s=>s.id===id),category=categoryOf(store);
+  $('detail').innerHTML='<div class="detail-name"></div><div class="detail-meta"></div><div class="detail-grid"><div><b></b><span>评分 / 评论</span></div><div><b></b><span>营业时间</span></div><div><b></b><span>类别</span></div><div><b></b><span>街区坐标</span></div></div>';
+  const detail=$('detail');
+  detail.querySelector('.detail-name').textContent=store.name;
+  detail.querySelector('.detail-meta').textContent=store.address+' · 虚构演示门店';
+  const values=detail.querySelectorAll('.detail-grid b');
+  values[0].textContent=store.rating+' / '+store.reviews;values[1].textContent=store.hours;values[2].textContent=category.label;values[3].textContent=Math.round(store.x)+', '+Math.round(store.y);
+  syncListSelection(options.fromMap);
+  renderMap();
+  setStatus('已选中 '+store.name+'（'+store.district+' · '+category.label+'）。');
+  if(options.zoom)zoomToShowLayer(store);
+}
+function zoomToShowLayer(store){
+  const rect=mapEl.getBoundingClientRect(),targetK=clamp(Math.max(viewport.k,2.55),PARAMS.minZoom,PARAMS.maxZoom);
+  animateViewport({k:targetK,x:rect.width/2-store.x*targetK,y:rect.height/2-store.y*targetK},()=>renderMap(true));
+}
+function highlightStore(id,rerender=true){
+  if(highlightId===id)return;
+  highlightId=id;
+  listEl.querySelectorAll('.store-item').forEach(item=>item.classList.toggle('highlight',item.dataset.storeId===id));
+  if(rerender)renderMap();
+  else markerLayer.querySelectorAll('.marker,.cluster').forEach(el=>{
+    const group=currentGroups.find(g=>'cluster:'+g.key===el.dataset.focusKey);
+    el.classList.toggle('highlight',el.dataset.storeId===id||Boolean(group&&group.stores.some(s=>s.id===id)));
+  });
+}
+function renderList(){
+  const items=filteredStores().slice().sort((a,b)=>a.district.localeCompare(b.district,'zh-CN')||a.name.localeCompare(b.name,'zh-CN'));
+  $('listCount').textContent=items.length+' 家';
+  listEl.textContent='';
+  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='没有符合条件的虚构门店。';listEl.appendChild(empty);return;}
+  items.forEach(store=>{
+    const category=categoryOf(store),button=document.createElement('button');
+    button.type='button';button.className='store-item'+(store.id===selectedId?' selected':'')+(store.id===highlightId?' highlight':'');
+    button.dataset.storeId=store.id;button.setAttribute('role','option');button.setAttribute('aria-selected',String(store.id===selectedId));
+    button.innerHTML='<span class="store-dot"></span><span><span class="store-name"></span><br><span class="store-meta"></span></span><span class="store-rating"></span>';
+    button.querySelector('.store-dot').style.background=category.color;
+    button.querySelector('.store-name').textContent=store.name;
+    button.querySelector('.store-meta').textContent=store.district+' · '+category.label+' · '+store.hours;
+    button.querySelector('.store-rating').textContent='★ '+store.rating;
+    button.addEventListener('click',()=>selectStore(store.id,{zoom:true}));
+    button.addEventListener('mouseenter',()=>highlightStore(store.id));
+    button.addEventListener('mouseleave',()=>highlightStore(null));
+    button.addEventListener('focus',()=>highlightStore(store.id));
+    button.addEventListener('blur',()=>highlightStore(null));
+    button.addEventListener('keydown',event=>{
+      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
+      event.preventDefault();
+      const buttons=[...listEl.querySelectorAll('.store-item')],index=buttons.indexOf(button);
+      const next=buttons[clamp(index+(event.key==='ArrowDown'?1:-1),0,buttons.length-1)];
+      if(next){next.focus();next.scrollIntoView({block:'nearest'});}
+    });
+    listEl.appendChild(button);
+  });
+}
+function syncListSelection(scroll=false){
+  listEl.querySelectorAll('.store-item').forEach(item=>{
+    const active=item.dataset.storeId===selectedId;
+    item.classList.toggle('selected',active);item.setAttribute('aria-selected',String(active));
+    if(active&&scroll)item.scrollIntoView({block:'nearest',behavior:reducedMotion.matches?'auto':'smooth'});
+  });
+}
+function setStatus(text){$('status').textContent=text;scheduleAnnounce(text)}
+function scheduleAnnounce(text){
+  clearTimeout(announceTimer);
+  announceTimer=setTimeout(()=>{$('live').textContent='';requestAnimationFrame(()=>$('live').textContent=text)},90);
+}
+function animateViewport(target,done){
+  const token=++animationToken,start={...viewport},started=performance.now();
+  if(reducedMotion.matches){viewport={...target};renderMap();if(done)done();return;}
+  function frame(now){
+    if(token!==animationToken)return;
+    const t=clamp((now-started)/PARAMS.animationMs,0,1),e=1-Math.pow(1-t,3);
+    viewport={x:start.x+(target.x-start.x)*e,y:start.y+(target.y-start.y)*e,k:start.k+(target.k-start.k)*e};
+    renderMap();
+    if(t<1)requestAnimationFrame(frame);else if(done)done();
+  }
+  requestAnimationFrame(frame);
+}
+function fitMap(announce=true){
+  const rect=mapEl.getBoundingClientRect(),k=Math.min(rect.width/PARAMS.worldWidth,rect.height/PARAMS.worldHeight)*.97;
+  animateViewport({k,x:(rect.width-PARAMS.worldWidth*k)/2,y:(rect.height-PARAMS.worldHeight*k)/2},()=>{if(announce){setStatus('已适配全图，低缩放下邻近门店合并为聚类。');renderMap(true);}});
+}
+function zoomAt(screenX,screenY,factor,announce=false){
+  animationToken++;
+  const worldX=(screenX-viewport.x)/viewport.k,worldY=(screenY-viewport.y)/viewport.k;
+  const k=clamp(viewport.k*factor,PARAMS.minZoom,PARAMS.maxZoom);
+  viewport={k,x:screenX-worldX*k,y:screenY-worldY*k};
+  renderMap(announce);
+}
+function panBy(dx,dy,announce=false){animationToken++;viewport.x+=dx;viewport.y+=dy;renderMap(announce)}
+
+mapEl.addEventListener('pointerdown',event=>{
+  if(event.target.closest('button'))return;
+  mapEl.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(pointers.size===1)panState={x:event.clientX,y:event.clientY,vx:viewport.x,vy:viewport.y};
+  if(pointers.size===2){
+    const pts=[...pointers.values()];
+    pinchState={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),center:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},viewport:{...viewport}};
+    panState=null;
+  }
+  mapEl.classList.add('panning');
+});
+mapEl.addEventListener('pointermove',event=>{
+  if(!pointers.has(event.pointerId))return;
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  animationToken++;
+  if(pointers.size===2&&pinchState){
+    const pts=[...pointers.values()],rect=mapEl.getBoundingClientRect();
+    const center={x:(pts[0].x+pts[1].x)/2-rect.left,y:(pts[0].y+pts[1].y)/2-rect.top};
+    const startCenter={x:pinchState.center.x-rect.left,y:pinchState.center.y-rect.top};
+    const distance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    const k=clamp(pinchState.viewport.k*distance/Math.max(1,pinchState.distance),PARAMS.minZoom,PARAMS.maxZoom);
+    const worldX=(startCenter.x-pinchState.viewport.x)/pinchState.viewport.k,worldY=(startCenter.y-pinchState.viewport.y)/pinchState.viewport.k;
+    viewport={k,x:center.x-worldX*k,y:center.y-worldY*k};renderMap();return;
+  }
+  if(panState){viewport.x=panState.vx+event.clientX-panState.x;viewport.y=panState.vy+event.clientY-panState.y;renderMap();}
+});
+function endPointer(event){
+  const wasActive=pointers.has(event.pointerId);
+  pointers.delete(event.pointerId);
+  if(pointers.size<2)pinchState=null;
+  if(pointers.size===1){const pt=[...pointers.values()][0];panState={x:pt.x,y:pt.y,vx:viewport.x,vy:viewport.y};}
+  if(!pointers.size){panState=null;mapEl.classList.remove('panning');if(wasActive)renderMap(true);}
+}
+mapEl.addEventListener('pointerup',endPointer);
+mapEl.addEventListener('pointercancel',endPointer);
+mapEl.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const rect=mapEl.getBoundingClientRect();
+  zoomAt(event.clientX-rect.left,event.clientY-rect.top,event.deltaY<0?1.16:1/1.16);
+  clearTimeout(mapEl._wheelTimer);mapEl._wheelTimer=setTimeout(()=>renderMap(true),180);
+},{passive:false});
+mapEl.addEventListener('keydown',event=>{
+  const rect=mapEl.getBoundingClientRect();
+  if(event.key.startsWith('Arrow')){event.preventDefault();const step=event.shiftKey?PARAMS.panStep*2:PARAMS.panStep;panBy(event.key==='ArrowLeft'?step:event.key==='ArrowRight'?-step:0,event.key==='ArrowUp'?step:event.key==='ArrowDown'?-step:0,true);}
+  else if(event.key==='+'||event.key==='='){event.preventDefault();zoomAt(rect.width/2,rect.height/2,1.3,true);}
+  else if(event.key==='-'||event.key==='_'){event.preventDefault();zoomAt(rect.width/2,rect.height/2,1/1.3,true);}
+  else if(event.key==='0'){event.preventDefault();fitMap();}
+  else if(event.key==='Escape'){spiderfiedKey=null;highlightStore(null);renderMap();setStatus('已收起蜘蛛展开并取消高亮。');}
+});
+$('zoomIn').addEventListener('click',()=>{const r=mapEl.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.35,true)});
+$('zoomOut').addEventListener('click',()=>{const r=mapEl.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.35,true)});
+$('fitMap').addEventListener('click',()=>fitMap());
+$('fitMapHud').addEventListener('click',()=>fitMap());
+$('clusterRadius').addEventListener('input',event=>{$('clusterRadiusText').textContent=event.target.value+'px';spiderfiedKey=null;renderMap(true);});
+$('clusteringEnabled').addEventListener('change',event=>{spiderfiedKey=null;renderMap(true);setStatus(event.target.checked?'聚类已启用，邻近标记按屏幕距离合并。':'聚类已关闭，全部单个标记直接显示。');});
+$('coverageEnabled').addEventListener('change',()=>renderOverlay());
+$('categoryFilter').addEventListener('change',()=>{spiderfiedKey=null;renderList();renderMap(true);});
+$('searchInput').addEventListener('input',()=>{spiderfiedKey=null;renderList();renderMap(true);});
+$('resetMap').addEventListener('click',()=>{
+  $('categoryFilter').value='all';$('searchInput').value='';$('clusterRadius').value=PARAMS.defaultRadius;$('clusterRadiusText').textContent=PARAMS.defaultRadius+'px';
+  $('clusteringEnabled').checked=true;$('coverageEnabled').checked=true;selectedId=null;highlightId=null;spiderfiedKey=null;
+  $('detail').innerHTML='<p>尚未选中。点击地图标记，或从下方列表选择一家门店。</p>';
+  renderList();fitMap(false);setStatus('演示已重置为全部类别与默认聚类半径。');
+});
+window.addEventListener('resize',()=>renderMap());
+
+CATEGORIES.forEach(category=>{
+  const option=document.createElement('option');option.value=category.id;option.textContent=category.label;$('categoryFilter').appendChild(option);
+});
+renderBaseMap();
+renderList();
+requestAnimationFrame(()=>fitMap(false));
+</script>
+</body>
+</html>

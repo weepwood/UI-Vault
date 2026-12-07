@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>提及补全实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --chip-bg（提及芯片）/ --mark（命中高亮）
+   与圆角 --radius 可调。
+   布局阈值：900px 以下控制栏移到舞台下方；候选浮层宽度 min(300px, 86vw)，定位在光标附近并夹取不出界。
+   交互参数：JS 顶部 PARAMS（triggerChar 触发字符、maxCandidates 候选上限、allowRepeat 是否允许
+   重复提及、announceDelayMs 播报合并延迟）；触发检测在 detectTrigger（光标前文本正则，触发符前
+   必须是行首/空白/标点），过滤排序在 filterMembers（名称命中优先于拼音首字母），插入芯片在
+   insertMention（contenteditable=false 不可拆分），整删在 onEditorKeydown 的退格/删除拦截，
+   汇总去重在 refreshSummary。键盘与 aria 方向参考 APG Combobox Pattern：焦点始终留在编辑区，
+   用 aria-activedescendant 指向当前候选，Esc 关闭保留已输入文本，Enter/Tab 接受建议。
+   中文输入法组合期间（compositionstart/end）不触发补全，避免拼音上屏被误判。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--chip-bg:#e3eff8;--chip-ink:#0b4bc4;--mark:#fff0b3;
+--ok:#137333;--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.thread{display:grid;gap:10px;margin-bottom:14px}
+.msg{display:flex;gap:10px;align-items:flex-start}
+.avatar{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600}
+.msg .body{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;line-height:1.6}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:2px}
+.composer{position:relative}
+.editor{min-height:96px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:1.9;background:var(--surface);white-space:pre-wrap;word-break:break-word}
+.editor:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.editor:empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--chip-bg);color:var(--chip-ink);
+border-radius:999px;padding:0 8px;margin:0 1px;font-weight:600;line-height:1.7;user-select:none;white-space:nowrap}
+.popup{position:absolute;z-index:20;width:min(300px,86vw);background:var(--surface);border:1px solid var(--line);
+border-radius:12px;box-shadow:0 12px 32px rgba(20,40,60,.18);padding:6px;display:none}
+.popup.open{display:block;animation:pop .12s ease}
+@keyframes pop{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.popup .hint{font-size:11px;color:var(--muted);padding:4px 8px 6px}
+.opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:transparent;
+border-radius:8px;padding:7px 8px;color:var(--ink)}
+.opt .avatar{width:28px;height:28px;font-size:12px}
+.opt .name{font-weight:600}.opt .role{color:var(--muted);font-size:12px}
+.opt .ini{margin-left:auto;color:var(--muted);font-size:11px;letter-spacing:.04em}
+.opt mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
+.opt[aria-selected="true"]{background:var(--accent-soft)}
+.opt .dup{margin-left:auto;font-size:11px;color:var(--muted)}
+.empty{padding:10px 8px;color:var(--muted);font-size:12px;line-height:1.6}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.readout{color:var(--muted);font-size:12px;line-height:1.8}
+.summary{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.summary .tag{background:var(--chip-bg);color:var(--chip-ink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.summary .none{color:var(--muted);font-size:12px}
+.sent{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);
+font-size:12px;line-height:1.8;color:var(--muted);display:none;white-space:pre-wrap;word-break:break-word}
+.sent.show{display:block}
+.ctrl{display:grid;gap:12px}
+.ctrl label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.ctrl select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--surface);color:var(--ink)}
+.ctrl input[type="range"]{width:100%}
+.ctrl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13px}
+.val{color:var(--ink);font-weight:600}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.popup.open{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>提及补全 · @触发、候选导航与标签芯片</h1>
+<p class="sub">在评论框里输入 <b>@</b>，按姓名或拼音首字母过滤虚构成员，↑↓ 导航、Enter/Tab 确认、Esc 关闭保留文本；确认后插入不可拆分的提及芯片，退格整删，已提及自动汇总去重。</p>
+</div>
+<span class="source">参考 W3C APG Combobox Pattern · 独立重实现</span>
+</header>
+<div class="layout">
+<section class="stage" aria-labelledby="stage-title">
+<h2 id="stage-title">评论串（虚构）</h2>
+<p class="note">试试输入「@林」「@lxm」「@c」或只输入 @ 看全部候选；也可以点「插入示例」一键放一段带触发词的草稿。</p>
+<div class="thread" id="thread"></div>
+<div class="composer" id="composer">
+<div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true"
+aria-label="评论输入框，输入触发字符提及成员" aria-expanded="false" aria-controls="popup"
+aria-autocomplete="list" data-placeholder="写下你的回复，输入 @ 提及成员…"></div>
+<div class="popup" id="popup" role="listbox" aria-label="提及候选成员"></div>
+</div>
+<div class="bar">
+<button class="btn primary" id="sendBtn" type="button">发送（模拟）</button>
+<button class="btn" id="sampleBtn" type="button">插入示例草稿</button>
+<button class="btn" id="clearBtn" type="button">清空</button>
+<span class="readout" id="readout"></span>
+</div>
+<div class="summary" id="summary" aria-label="已提及成员汇总"></div>
+<div class="sent" id="sent"></div>
+</section>
+<aside class="controls" aria-labelledby="ctrl-title">
+<h2 id="ctrl-title">精调参数</h2>
+<p class="note">改参数后立刻生效；触发字符切换后，已插入芯片的显示前缀随之更新。</p>
+<div class="ctrl">
+<label>触发字符
+<select id="triggerSel">
+<option value="@" selected>@（提及）</option>
+<option value="#">#（话题式）</option>
+</select></label>
+<label>候选上限 <span class="val" id="maxVal">6</span>
+<input type="range" id="maxRange" min="3" max="10" step="1" value="6"></label>
+<label class="check"><input type="checkbox" id="repeatChk"> 允许重复提及同一人</label>
+<label class="check"><input type="checkbox" id="initialsChk" checked> 拼音首字母匹配</label>
+</div>
+<p class="note" style="margin-top:14px">键盘：↑↓ 在候选间移动（循环），Enter / Tab 确认，Esc 关闭且保留已输入文本；焦点始终留在编辑区，候选通过 aria-activedescendant 播报。芯片前后退格/删除整删。</p>
+</aside>
+</div>
+<footer>
+交互与无障碍方向参考 W3C WAI-ARIA Authoring Practices Guide 的
+<a href="https://www.w3.org/WAI/ARIA/apg/patterns/combobox/" target="_blank" rel="noreferrer">Combobox Pattern</a>
+（W3C Software and Document License，署名复用）。本实验为独立重实现，未复制 APG 示例源码、未引入依赖；成员与评论均为虚构演示数据，不会真正发送。
+</footer>
+</div>
+<p class="sr-only" aria-live="polite" id="live"></p>
+<script>
+'use strict';
+/* 参数入口：触发字符 / 候选上限 / 重复提及 / 首字母匹配 / 播报合并延迟。 */
+const PARAMS={triggerChar:'@',maxCandidates:6,allowRepeat:false,matchInitials:true,announceDelayMs:120};
+const MEMBERS=[
+{id:'lin-xiaoman',name:'林小满',initials:'lxm',role:'产品设计',color:'#0f62fe'},
+{id:'chen-yizhou',name:'陈一舟',initials:'cyz',role:'前端工程',color:'#8a3ffc'},
+{id:'su-qing',name:'苏晴',initials:'sq',role:'运营',color:'#007d79'},
+{id:'wang-zihan',name:'王梓涵',initials:'wzh',role:'数据分析',color:'#b28600'},
+{id:'li-mubai',name:'李慕白',initials:'lmb',role:'后端工程',color:'#525252'},
+{id:'zhao-yining',name:'赵一宁',initials:'zyn',role:'视觉设计',color:'#d02670'},
+{id:'zhou-zimo',name:'周子墨',initials:'zzm',role:'测试',color:'#198038'},
+{id:'wu-tong',name:'吴桐',initials:'wt',role:'项目管理',color:'#a56eff'},
+{id:'zheng-hao',name:'郑好',initials:'zh',role:'内容运营',color:'#ee538b'},
+{id:'sun-yueran',name:'孙悦然',initials:'syr',role:'增长',color:'#009d9a'},
+{id:'he-jiashu',name:'何嘉树',initials:'hjs',role:'算法',color:'#6929c4'},
+{id:'luo-qinghe',name:'罗青禾',initials:'lqh',role:'客服成功',color:'#9f1853'}
+];
+const THREAD=[
+{who:'苏晴 · 运营',color:'#007d79',text:'新版空状态文案我改了一版，麻烦设计和前端各看一眼，重点是首次进入的引导顺序。'},
+{who:'陈一舟 · 前端工程',color:'#8a3ffc',text:'收到。我先对着走查清单过一遍，提及相关的人一起确认。'}
+];
+const editor=document.getElementById('editor');
+const popup=document.getElementById('popup');
+const composer=document.getElementById('composer');
+const live=document.getElementById('live');
+const readout=document.getElementById('readout');
+const summary=document.getElementById('summary');
+const sent=document.getElementById('sent');
+let triggerCtx=null;      /* {node,start,end,query} 当前触发词位置 */
+let candidates=[];        /* 当前候选成员 */
+let activeIndex=0;
+let composing=false;
+let suppressedKey=null;   /* Esc 关闭后同一触发词不再自动重开 */
+let announceTimer=null;
+
+function announce(msg){
+  clearTimeout(announceTimer);
+  announceTimer=setTimeout(()=>{live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});},PARAMS.announceDelayMs);
+}
+function mentionedIds(){
+  return [...editor.querySelectorAll('.chip')].map(c=>c.dataset.mentionId);
+}
+function memberById(id){return MEMBERS.find(m=>m.id===id);}
+
+/* ---------- 触发检测：光标前文本里找「触发符 + 查询词」 ---------- */
+function caretTextBefore(){
+  const sel=window.getSelection();
+  if(!sel.rangeCount||!sel.isCollapsed)return null;
+  const range=sel.getRangeAt(0);
+  if(!editor.contains(range.startContainer))return null;
+  let node=range.startContainer,offset=range.startOffset;
+  if(node.nodeType!==Node.TEXT_NODE){
+    const before=node.childNodes[offset-1];
+    if(!before||before.nodeType!==Node.TEXT_NODE)return null;
+    node=before;offset=node.textContent.length;
+  }
+  if(node.parentElement&&node.parentElement.closest('.chip'))return null;
+  return {node,text:node.textContent.slice(0,offset),offset};
+}
+function detectTrigger(){
+  if(composing)return null;
+  const ctx=caretTextBefore();
+  if(!ctx)return null;
+  const esc=PARAMS.triggerChar.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp('(^|[\\s，。！？、；：,.!?;:(\\[（【])'+esc+'([\\p{L}\\p{N}_-]{0,24})$','u');
+  const m=ctx.text.match(re);
+  if(!m)return null;
+  const query=m[2];
+  const start=ctx.offset-query.length-1;
+  return {node:ctx.node,start,end:ctx.offset,query};
+}
+function triggerKey(ctx){return ctx?ctx.start+':'+ctx.query:'';}
+
+/* ---------- 过滤与排序：名称命中优先，其次拼音首字母 ---------- */
+function filterMembers(query){
+  const q=query.toLowerCase();
+  const already=new Set(mentionedIds());
+  const scored=[];
+  for(const m of MEMBERS){
+    if(!PARAMS.allowRepeat&&already.has(m.id))continue;
+    let score=-1;
+    if(!q)score=3;
+    else if(m.name.startsWith(query))score=0;
+    else if(m.name.includes(query))score=1;
+    else if(PARAMS.matchInitials&&m.initials.startsWith(q))score=2;
+    else if(PARAMS.matchInitials&&m.initials.includes(q))score=3;
+    if(score>=0)scored.push({m,score});
+  }
+  scored.sort((a,b)=>a.score-b.score||a.m.name.localeCompare(b.m.name,'zh'));
+  return scored.slice(0,PARAMS.maxCandidates).map(s=>s.m);
+}
+function highlightInto(el,text,query){
+  const i=query?text.toLowerCase().indexOf(query.toLowerCase()):-1;
+  if(i<0){el.textContent=text;return;}
+  el.append(document.createTextNode(text.slice(0,i)));
+  const mark=document.createElement('mark');mark.textContent=text.slice(i,i+query.length);
+  el.append(mark,document.createTextNode(text.slice(i+query.length)));
+}
+
+/* ---------- 候选浮层：定位光标附近，焦点不离开编辑区 ---------- */
+function positionPopup(){
+  if(!triggerCtx)return;
+  const range=document.createRange();
+  range.setStart(triggerCtx.node,triggerCtx.start);
+  range.setEnd(triggerCtx.node,triggerCtx.end);
+  const rect=range.getBoundingClientRect();
+  const host=composer.getBoundingClientRect();
+  const width=Math.min(300,composer.clientWidth);
+  let left=rect.left-host.left;
+  left=Math.max(0,Math.min(left,composer.clientWidth-width));
+  popup.style.left=left+'px';
+  popup.style.top=(rect.bottom-host.top+6)+'px';
+}
+function renderPopup(){
+  popup.textContent='';
+  const hint=document.createElement('div');hint.className='hint';
+  hint.textContent=candidates.length
+    ?'↑↓ 选择 · Enter/Tab 确认 · Esc 关闭（保留文本）'
+    :'没有匹配的成员，继续输入或按 Esc 关闭';
+  popup.append(hint);
+  if(!candidates.length){
+    const empty=document.createElement('div');empty.className='empty';
+    empty.textContent=PARAMS.allowRepeat?'换个姓名或拼音首字母试试。':'已提及的成员不会重复出现，可在右侧打开「允许重复提及」。';
+    popup.append(empty);
+  }
+  candidates.forEach((m,i)=>{
+    const opt=document.createElement('button');
+    opt.type='button';opt.className='opt';opt.id='mention-opt-'+m.id;
+    opt.setAttribute('role','option');
+    opt.setAttribute('aria-selected',String(i===activeIndex));
+    opt.tabIndex=-1;
+    const av=document.createElement('span');av.className='avatar';
+    av.style.background=m.color;av.textContent=m.name[0];av.setAttribute('aria-hidden','true');
+    const main=document.createElement('span');
+    const name=document.createElement('span');name.className='name';
+    highlightInto(name,m.name,triggerCtx?triggerCtx.query:'');
+    const role=document.createElement('span');role.className='role';role.textContent=' · '+m.role;
+    main.append(name,role);
+    const ini=document.createElement('span');ini.className='ini';
+    highlightInto(ini,m.initials,triggerCtx?triggerCtx.query:'');
+    opt.append(av,main,ini);
+    opt.addEventListener('mousedown',e=>{e.preventDefault();insertMention(m);});
+    opt.addEventListener('mousemove',()=>{if(activeIndex!==i){activeIndex=i;syncActive();}});
+    popup.append(opt);
+  });
+  syncActive();
+}
+function syncActive(){
+  [...popup.querySelectorAll('.opt')].forEach((el,i)=>{
+    el.setAttribute('aria-selected',String(i===activeIndex));
+  });
+  const cur=candidates[activeIndex];
+  if(cur)editor.setAttribute('aria-activedescendant','mention-opt-'+cur.id);
+  else editor.removeAttribute('aria-activedescendant');
+}
+function openPopup(){
+  popup.classList.add('open');
+  editor.setAttribute('aria-expanded','true');
+  positionPopup();
+}
+function closePopup(reason){
+  if(reason==='escape'&&triggerCtx)suppressedKey=triggerKey(triggerCtx);
+  triggerCtx=null;candidates=[];activeIndex=0;
+  popup.classList.remove('open');popup.textContent='';
+  editor.setAttribute('aria-expanded','false');
+  editor.removeAttribute('aria-activedescendant');
+  updateReadout();
+}
+function refreshPopup(){
+  const ctx=detectTrigger();
+  if(!ctx){if(triggerCtx)closePopup();updateReadout();return;}
+  if(suppressedKey===triggerKey(ctx)){updateReadout();return;}
+  suppressedKey=null;
+  triggerCtx=ctx;
+  candidates=filterMembers(ctx.query);
+  activeIndex=0;
+  renderPopup();
+  openPopup();
+  updateReadout();
+  announce(candidates.length?candidates.length+' 位候选成员，当前 '+candidates[0].name:'没有匹配的成员');
+}
+function moveActive(delta){
+  if(!candidates.length)return;
+  activeIndex=(activeIndex+delta+candidates.length)%candidates.length;
+  syncActive();
+  announce(candidates[activeIndex].name+'，'+candidates[activeIndex].role);
+}
+
+/* ---------- 插入芯片：不可拆分，退格整删 ---------- */
+function insertMention(member){
+  if(!triggerCtx)return;
+  const range=document.createRange();
+  range.setStart(triggerCtx.node,triggerCtx.start);
+  range.setEnd(triggerCtx.node,triggerCtx.end);
+  range.deleteContents();
+  const chip=document.createElement('span');
+  chip.className='chip';chip.contentEditable='false';
+  chip.dataset.mentionId=member.id;
+  chip.setAttribute('aria-label','提及 '+member.name);
+  chip.textContent=PARAMS.triggerChar+member.name;
+  const space=document.createTextNode(' ');
+  range.insertNode(space);
+  range.insertNode(chip);
+  const sel=window.getSelection();
+  const after=document.createRange();
+  after.setStartAfter(space);after.collapse(true);
+  sel.removeAllRanges();sel.addRange(after);
+  editor.focus();
+  closePopup();
+  refreshSummary();
+  announce('已提及 '+member.name);
+}
+function adjacentChip(direction){
+  const sel=window.getSelection();
+  if(!sel.rangeCount||!sel.isCollapsed)return null;
+  const range=sel.getRangeAt(0);
+  let node=range.startContainer,offset=range.startOffset;
+  if(node.nodeType===Node.TEXT_NODE){
+    if(direction<0&&offset===0){
+      const prev=node.previousSibling;
+      if(prev&&prev.classList&&prev.classList.contains('chip'))return {chip:prev,space:node};
+    }
+    if(direction>0&&offset===node.textContent.length){
+      const next=node.nextSibling;
+      if(next&&next.classList&&next.classList.contains('chip'))return {chip:next,space:null};
+    }
+    return null;
+  }
+  const target=node.childNodes[direction<0?offset-1:offset];
+  if(target&&target.classList&&target.classList.contains('chip')){
+    const after=target.nextSibling;
+    return {chip:target,space:after&&after.nodeType===Node.TEXT_NODE&&after.textContent.startsWith(' ')?after:null};
+  }
+  return null;
+}
+function deleteChip(found){
+  const member=memberById(found.chip.dataset.mentionId);
+  if(found.space){
+    if(found.space.textContent.length<=1)found.space.remove();
+    else found.space.textContent=found.space.textContent.slice(1);
+  }
+  found.chip.remove();
+  refreshSummary();
+  announce('已移除对 '+(member?member.name:'成员')+' 的提及');
+}
+
+/* ---------- 汇总与序列化 ---------- */
+function refreshSummary(){
+  const ids=mentionedIds();
+  const unique=[...new Set(ids)];
+  summary.textContent='';
+  const label=document.createElement('span');label.className='none';
+  label.textContent='已提及（去重 '+unique.length+' 人'+(ids.length>unique.length?'，共 '+ids.length+' 处':'')+'）：';
+  summary.append(label);
+  if(!unique.length){
+    const none=document.createElement('span');none.className='none';none.textContent='暂无';
+    summary.append(none);
+  }
+  for(const id of unique){
+    const m=memberById(id);if(!m)continue;
+    const tag=document.createElement('span');tag.className='tag';
+    tag.textContent=PARAMS.triggerChar+m.name;
+    summary.append(tag);
+  }
+  updateReadout();
+}
+function serializeEditor(){
+  let text='';const ids=[];
+  const walk=node=>{
+    for(const child of node.childNodes){
+      if(child.nodeType===Node.TEXT_NODE)text+=child.textContent;
+      else if(child.classList&&child.classList.contains('chip')){
+        text+=child.textContent;ids.push(child.dataset.mentionId);
+      }else if(child.tagName==='BR')text+='\n';
+      else walk(child);
+    }
+  };
+  walk(editor);
+  return {text:text.replace(/ /g,' ').trim(),ids:[...new Set(ids)]};
+}
+function updateReadout(){
+  const ids=mentionedIds();
+  readout.textContent=triggerCtx
+    ?'触发词「'+PARAMS.triggerChar+triggerCtx.query+'」· 候选 '+candidates.length+' 位'
+    :'已提及 '+new Set(ids).size+' 人 · 输入 '+PARAMS.triggerChar+' 开始补全';
+}
+
+/* ---------- 事件 ---------- */
+function onEditorKeydown(e){
+  if(composing)return;
+  const open=popup.classList.contains('open');
+  if(open){
+    if(e.key==='ArrowDown'){e.preventDefault();moveActive(1);return;}
+    if(e.key==='ArrowUp'){e.preventDefault();moveActive(-1);return;}
+    if((e.key==='Enter'||e.key==='Tab')&&candidates[activeIndex]){
+      e.preventDefault();insertMention(candidates[activeIndex]);return;
+    }
+    if(e.key==='Escape'){e.preventDefault();closePopup('escape');announce('已关闭候选，输入内容保留');return;}
+  }
+  if(e.key==='Backspace'){
+    const found=adjacentChip(-1);
+    if(found){e.preventDefault();deleteChip(found);}
+  }else if(e.key==='Delete'){
+    const found=adjacentChip(1);
+    if(found){e.preventDefault();deleteChip(found);}
+  }
+}
+editor.addEventListener('keydown',onEditorKeydown);
+editor.addEventListener('input',refreshPopup);
+editor.addEventListener('click',refreshPopup);
+editor.addEventListener('compositionstart',()=>{composing=true;});
+editor.addEventListener('compositionend',()=>{composing=false;refreshPopup();});
+editor.addEventListener('blur',()=>setTimeout(()=>{if(!popup.contains(document.activeElement))closePopup();},120));
+document.addEventListener('selectionchange',()=>{
+  if(document.activeElement!==editor)return;
+  if(popup.classList.contains('open')&&!detectTrigger())closePopup();
+});
+window.addEventListener('resize',()=>{if(popup.classList.contains('open'))positionPopup();});
+
+document.getElementById('sendBtn').addEventListener('click',()=>{
+  const {text,ids}=serializeEditor();
+  if(!text){announce('评论是空的，先写点内容');editor.focus();return;}
+  sent.classList.add('show');
+  sent.textContent='模拟发送成功（未真正发出）\n正文：'+text+
+    '\n提及成员 ID：'+(ids.length?ids.join('、'):'无');
+  announce('已模拟发送，提及 '+ids.length+' 人');
+});
+document.getElementById('sampleBtn').addEventListener('click',()=>{
+  editor.focus();
+  const sel=window.getSelection();
+  const range=document.createRange();
+  range.selectNodeContents(editor);range.collapse(false);
+  sel.removeAllRanges();sel.addRange(range);
+  const node=document.createTextNode('这个顺序我确认一下，'+PARAMS.triggerChar+'lx');
+  range.insertNode(node);
+  const after=document.createRange();
+  after.setStartAfter(node);after.collapse(true);
+  sel.removeAllRanges();sel.addRange(after);
+  refreshPopup();
+});
+document.getElementById('clearBtn').addEventListener('click',()=>{
+  editor.textContent='';closePopup();refreshSummary();
+  sent.classList.remove('show');sent.textContent='';
+  editor.focus();announce('已清空评论');
+});
+
+/* ---------- 控制栏 ---------- */
+document.getElementById('triggerSel').addEventListener('change',e=>{
+  PARAMS.triggerChar=e.target.value;
+  editor.querySelectorAll('.chip').forEach(chip=>{
+    const m=memberById(chip.dataset.mentionId);
+    if(m)chip.textContent=PARAMS.triggerChar+m.name;
+  });
+  editor.dataset.placeholder='写下你的回复，输入 '+PARAMS.triggerChar+' 提及成员…';
+  closePopup();refreshSummary();
+  announce('触发字符已切换为 '+PARAMS.triggerChar);
+});
+document.getElementById('maxRange').addEventListener('input',e=>{
+  PARAMS.maxCandidates=Number(e.target.value);
+  document.getElementById('maxVal').textContent=e.target.value;
+  if(triggerCtx)refreshPopup();
+});
+document.getElementById('repeatChk').addEventListener('change',e=>{
+  PARAMS.allowRepeat=e.target.checked;
+  if(triggerCtx)refreshPopup();
+  announce(e.target.checked?'已允许重复提及':'已提及成员将不再出现在候选中');
+});
+document.getElementById('initialsChk').addEventListener('change',e=>{
+  PARAMS.matchInitials=e.target.checked;
+  if(triggerCtx)refreshPopup();
+});
+
+/* ---------- 初始化评论串 ---------- */
+const thread=document.getElementById('thread');
+for(const msg of THREAD){
+  const row=document.createElement('div');row.className='msg';
+  const av=document.createElement('span');av.className='avatar';
+  av.style.background=msg.color;av.textContent=msg.who[0];av.setAttribute('aria-hidden','true');
+  const body=document.createElement('div');body.className='body';
+  const who=document.createElement('div');who.className='who';who.textContent=msg.who;
+  const text=document.createElement('div');text.textContent=msg.text;
+  body.append(who,text);row.append(av,body);thread.append(row);
+}
+refreshSummary();
+</script>
+</body>
+</html>

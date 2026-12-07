@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线信息流 · 条目导航、加载追加与阅读位置</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 阅读强调（蓝）、--ok 落位/成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 正在读高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台信息流纵向排列，条目整块可聚焦（tabindex=-1，焦点由页面按 APG 契约移动）。
+   阅读口径：唯一阅读状态 state（order 已加载条目序 / pool 未加载池序 / readingId 正在读条目 id / readIds 已读集合）。阅读位置只存 id 不存下标——追加与删除只改 order，readingId 不动，条目的 posinset 由 indexOf 现算，同一条目在增删前后的下标漂移由读数直接呈现。
+   导航口径：一切阅读位置移动只经单入口 setReading（点选、PageDown/PageUp 经 stepReading、首/末按钮经 goBoundary 全部汇入），bad-id / at-first / at-last / same-item 分别拦截计数；Ctrl+End / Ctrl+Home 不是 feed 内导航，而是按 APG 把焦点移出 feed（落到 feed 之后/之前的第一个可聚焦元素），落点由 jumpOut 记录并以读数呈现，readingId 不变。
+   追加口径：追加只经 appendItems 从池首按序补入 APPEND_BATCH 条（池中不足则补入余数），池空以 pool-empty 拦截；追加不改 readingId 与已读集合，只改 setsize（本实验取 APG 允许的「已加载总数」口径），追加结论经 aria-live 播报。
+   删除口径：删除只经 removeItem；删正在读条目时阅读位置落到下一条、无下一条落上一条、删空进空态（readingId=null）；删阅读条目之前的条目时 readingId 不变、posinset 自动前移——下标漂移正是 id 锚定的证据；删除结论经 aria-live 播报。
+   无障碍口径：容器 role=feed + aria-labelledby 指向流标题，更新瞬间 aria-busy=true；条目 role=article + aria-labelledby 指标题、aria-describedby 指正文（APG 强烈建议），aria-posinset / aria-setsize 每次渲染按当前 order 重新派生；aria-live 只播报追加、删除与跳出落点，不逐条播报导航。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关条目过渡；键盘全流程、拦截计数与读数完整保留。
+   与 virtual-scroll-lab 的区别：对方是窗口化渲染（只渲染可视行、按下标定位、滚动驱动），本实验全量渲染已加载条目、按 id 锚定阅读位置，处理的是 feed 结构契约而非渲染窗口。与 email-thread-lab 的区别：对方是披露展开的邮件线程（展开/收起状态机），本实验条目无展开态、只有阅读位置与增删。与 notification-center-lab 的区别：对方是通知列表的未读管理与批量操作，本实验不做已读管理、已读只是「曾成为阅读条目」的派生记录。与普通资产 animated-list-feed 的区别：对方是新项从顶部滑入的入场动效成品（最多 6 条、旧项移出），本实验把 feed/article 语义、条目导航键与增删锚定摊开为可调可读数的实验台。
+   数据边界：动态均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,.art:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff}
+.anchor-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.feed{display:flex;flex-direction:column;gap:10px}
+.art{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;cursor:pointer}
+.art.reading{border-color:var(--accent);background:var(--hl)}
+.art h3{font-size:15px;margin:0 0 2px}
+.art .meta{font-size:12px;color:var(--muted);margin:0 0 4px}
+.art .body{font-size:14px;margin:0}
+.art .ops{margin-top:8px}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.art{transition:border-color .15s ease,background .15s ease}
+</style>
+</head>
+<body>
+<main>
+<h1>在线信息流 · 条目导航、加载追加与阅读位置</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的动态流，条目按 APG Feed 结构呈现（feed / article 与 posinset / setsize）——阅读位置只存条目 id，PageDown / PageUp 在条目间移动，Ctrl+End / Ctrl+Home 把焦点移出信息流；追加从虚构池补入、删除正在读条目有明确落点口径，增删都不打乱正在读的条目身份，下标漂移由读数呈现。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>阅读与加载</h2>
+<div class="row" role="group" aria-label="条目导航">
+<button class="act" type="button" id="nav-prev">上一条（PageUp）</button>
+<button class="act" type="button" id="nav-next">下一条（PageDown）</button>
+<button class="act" type="button" id="nav-first">首条</button>
+<button class="act" type="button" id="nav-last">末条</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="append-btn">加载更多（+3）</button>
+<button class="act" type="button" id="remove-btn">删除正在读条目</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">导航键要在焦点位于信息流内时才生效（先点任意条目）。追加只从池首按序补入，池空会被拦截；删掉正在读条目之前的条目，正在读条目的序号会自动前移，但读的还是同一条——这就是按 id 锚定的效果。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各条目位置读数"></table>
+<div class="feedback" id="feedback">正在初始化信息流…</div>
+</section>
+<section class="card" aria-label="信息流舞台">
+<h2 id="feed-title">舞台 · 云岭观测站动态流</h2>
+<div class="stagebox">
+<div class="anchor-row">
+<button class="act" type="button" id="before-feed">流外锚点（前）：Ctrl+Home 落点</button>
+<span class="muted">Ctrl+Home 把焦点移到信息流之前的第一个可聚焦元素，就是这个按钮。</span>
+</div>
+<div class="feed" id="feed" role="feed" aria-labelledby="feed-title" aria-busy="false"></div>
+<div class="anchor-row">
+<button class="act" type="button" id="after-feed">流外锚点（后）：Ctrl+End 落点</button>
+<span class="muted">Ctrl+End 把焦点移到信息流之后的第一个可聚焦元素，就是这个按钮。</span>
+</div>
+</div>
+<p class="muted">试法：读到中间某条后点「加载更多」，看它的序号不变、setsize 变大；再删掉它前面的任意一条，看序号前移而高亮仍是同一条；删掉正在读的条目，看阅读位置落到下一条；在首条按 PageUp、末条按 PageDown 会被分别拦截计数。</p>
+</section>
+</div>
+<footer>条目流结构与键盘口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/feed/">W3C APG · Feed Pattern</a>（容器 role=feed 并以 aria-labelledby 命名；条目 role=article，各带 aria-labelledby / aria-describedby 与 aria-posinset / aria-setsize；更新期间容器 aria-busy；焦点在流内时 PageDown / PageUp 移到下一 / 上一条，Ctrl+End 移到流之后第一个可聚焦元素、Ctrl+Home 移到流之前第一个可聚焦元素），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。动态均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const INITIAL_COUNT=12,APPEND_BATCH=3;
+const ITEMS=[
+{id:'pinned-note',title:'置顶 · 观测季开启',body:'本观测季自 12 月 7 日起开启，动态流记录每夜观测、设备与天气要点，置顶条目长期保留在流首。',time:'12 月 7 日 08:00',pinned:true},
+{id:'aurora',title:'极光指数回升',body:'昨夜极光指数升至 5 级，北向窗口 22:40 出现短暂弧光，已归档三帧长曝光原片。',time:'12 月 7 日 07:12'},
+{id:'meteor',title:'双子座流星雨预报',body:'极大期预计在 14 日凌晨，预报每小时天顶流量约 110，观测组已排三组轮值。',time:'12 月 6 日 23:48'},
+{id:'temp-drop',title:'夜间降温提醒',body:'今夜山顶气温将降至零下 9 度，露天值守请按冬季装备清单着装，热水房全夜开放。',time:'12 月 6 日 21:05'},
+{id:'equip-check',title:'二号望远镜例行校准',body:'二号望远镜完成极轴校准，跟踪误差回到 2 角秒以内，今晚恢复排班使用。',time:'12 月 6 日 18:30'},
+{id:'star-party',title:'周六星空讲解报名',body:'本周六公众开放日讲解场次为 10:00 与 14:00 两场，讲解员由观测组轮值担任。',time:'12 月 6 日 15:16'},
+{id:'log-archive',title:'十一月观测日志已归档',body:'十一月共 26 个观测夜、412 条记录已完成归档，纸质日志存资料室二层柜。',time:'12 月 6 日 11:02'},
+{id:'wind-alert',title:'山口阵风预警',body:'明晨山口阵风可达 6 级，露天设备请提前加固，圆顶缝口检查列入晨检。',time:'12 月 6 日 08:44'},
+{id:'new-member',title:'新值班员报到',body:'两名新值班员今日报到，本周跟班熟悉流程，下周二参加安全与设备培训。',time:'12 月 5 日 20:37'},
+{id:'data-sync',title:'数据同步延迟说明',body:'昨夜入库同步延迟约 2 小时，系例行维护窗口所致，数据完整无丢失。',time:'12 月 5 日 16:20'},
+{id:'night-tour',title:'夜间参观动线调整',body:'夜间参观动线改为单向环线，集合点移至展厅门口，指示牌已更换。',time:'12 月 5 日 13:09'},
+{id:'snow-road',title:'山路结冰提示',body:'下山路段背阴处有薄冰，车辆请低速并备防滑链，班车发车时间不变。',time:'12 月 5 日 09:51'},
+{id:'backup-done',title:'备份策略更新完成',body:'影像与日志备份改为每日增量、每周全量，异地副本校验已通过。',time:'12 月 4 日 22:14'},
+{id:'comet',title:'彗星观测窗口',body:'目标彗星本周进入最佳观测窗口，亮度约 7 等，建议使用双筒先行搜寻。',time:'12 月 4 日 19:40'},
+{id:'rain-gauge',title:'雨量计更换',body:'院内雨量计完成更换，新设备自今日起并行记录一周后切换为主数据源。',time:'12 月 4 日 14:26'},
+{id:'solar-note',title:'太阳活动周报',body:'本周太阳黑子数处于低位，日间观测以氢阿尔法波段的宁静区巡视为宜。',time:'12 月 4 日 10:03'},
+{id:'training',title:'培训名单公布',body:'下周二培训名单已公布，共 9 人，请提前在公告栏确认并领取材料。',time:'12 月 3 日 17:35'},
+{id:'yearbook',title:'年度观测年鉴征稿',body:'年度年鉴开始征稿，每人限投两篇观测札记，截稿为本月 25 日。',time:'12 月 3 日 09:18'}];
+const EXIT_LABELS={before:'信息流之前（流外锚点·前）',after:'信息流之后（流外锚点·后）'};
+const hooks={render:function(){},announce:function(){}};
+function itemById(id){for(let i=0;i<ITEMS.length;i+=1){if(ITEMS[i].id===id)return ITEMS[i];}return null;}
+const state={order:[],pool:[],readingId:null,readIds:{},focusExit:'',
+navNext:0,navPrev:0,appends:0,appendedTotal:0,removes:0,exits:0,
+rejects:{badId:0,atFirst:0,atLast:0,poolEmpty:0,sameItem:0,badTarget:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function indexOfId(id){return state.order.indexOf(id);}
+function readingIndex(){return state.readingId?indexOfId(state.readingId):-1;}
+function setReading(id){const it=itemById(id);const idx=indexOfId(id);
+if(!it||idx<0){state.rejects.badId+=1;
+setFeedback('导航被拦截：条目不存在或尚未加载（bad-id）。','warn',true);hooks.render();return false;}
+if(id===state.readingId){state.rejects.sameItem+=1;
+setFeedback('已在读「'+it.title+'」，位置不变（same-item）。','',false);hooks.render();return true;}
+state.readingId=id;state.readIds[id]=true;
+setFeedback('正在读第 '+(idx+1)+' / '+state.order.length+' 条「'+it.title+'」。','',false);
+hooks.render();return true;}
+function stepReading(delta){const idx=readingIndex();
+if(idx<0){state.rejects.badId+=1;
+setFeedback('导航被拦截：当前没有正在读的条目（bad-id）。','warn',true);hooks.render();return false;}
+const target=idx+(delta<0?-1:1);
+if(target<0){state.rejects.atFirst+=1;
+setFeedback('导航被拦截：已在首条，PageUp 无上一条（at-first）。','warn',true);hooks.render();return false;}
+if(target>=state.order.length){state.rejects.atLast+=1;
+setFeedback('导航被拦截：已在末条，PageDown 无下一条（at-last）；可先加载更多。','warn',true);hooks.render();return false;}
+if(delta<0)state.navPrev+=1;else state.navNext+=1;
+return setReading(state.order[target]);}
+function goBoundary(which){if(state.order.length===0){state.rejects.badId+=1;
+setFeedback('导航被拦截：流内暂无条目（bad-id）。','warn',true);hooks.render();return false;}
+return setReading(which==='first'?state.order[0]:state.order[state.order.length-1]);}
+function jumpOut(where){if(where!=='before'&&where!=='after'){state.rejects.badTarget+=1;
+setFeedback('跳出被拦截：落点只接受 before / after（bad-target）。','warn',true);hooks.render();return false;}
+state.focusExit=where;state.exits+=1;
+setFeedback('焦点已移出信息流，落到'+EXIT_LABELS[where]+'（Ctrl+'+(where==='after'?'End':'Home')+'）；正在读的条目不变，回到流内点选条目即可继续。','ok',true);
+hooks.render();return true;}
+function appendItems(n){if(state.pool.length===0){state.rejects.poolEmpty+=1;
+setFeedback('追加被拦截：虚构池已空，没有更多条目可加载（pool-empty）。','warn',true);hooks.render();return false;}
+const want=Math.max(1,Math.round(Number(n)||APPEND_BATCH));
+const take=state.pool.splice(0,Math.min(want,state.pool.length));
+for(let i=0;i<take.length;i+=1)state.order.push(take[i]);
+state.appends+=1;state.appendedTotal+=take.length;
+const ri=readingIndex();
+setFeedback('已追加 '+take.length+' 条：已加载 '+state.order.length+' 条、池中剩余 '+state.pool.length+' 条；正在读的条目仍是第 '+(ri+1)+' 条，身份未变（aria-setsize 已更新为 '+state.order.length+'）。','ok',true);
+hooks.render();return true;}
+function removeItem(id){const idx=indexOfId(id);const it=itemById(id);
+if(!it||idx<0){state.rejects.badId+=1;
+setFeedback('删除被拦截：条目不存在或尚未加载（bad-id）。','warn',true);hooks.render();return false;}
+const wasReading=id===state.readingId;
+const readingBefore=readingIndex();
+state.order.splice(idx,1);state.removes+=1;
+let note;
+if(state.order.length===0){state.readingId=null;note='流内已无条目，进入空态。';}
+else if(wasReading){const nextId=state.order[Math.min(idx,state.order.length-1)];
+state.readingId=nextId;state.readIds[nextId]=true;
+note='删的是正在读条目，阅读位置落到'+(idx<state.order.length?'下一条':'上一条')+'「'+itemById(nextId).title+'」。';}
+else if(idx<readingBefore){note='删的是正在读条目之前的条目：正在读的仍是同一条，序号由第 '+(readingBefore+1)+' 条前移到第 '+(readingIndex()+1)+' 条（id 锚定，下标漂移）。';}
+else{note='正在读的条目序号不变。';}
+setFeedback('已删除「'+it.title+'」：已加载 '+state.order.length+' 条。'+note,'ok',true);
+hooks.render();return true;}
+function itemReadout(id){const idx=indexOfId(id);
+if(idx<0||!itemById(id))return null;
+const it=itemById(id);
+return{id:id,title:it.title,posinset:idx+1,setsize:state.order.length,
+isReading:id===state.readingId,isRead:!!state.readIds[id],pinned:!!it.pinned};}
+function summary(){const r=state.rejects;let readCount=0;
+state.order.forEach(function(id){if(state.readIds[id])readCount+=1;});
+return{total:state.order.length,poolLeft:state.pool.length,totalKnown:state.order.length+state.pool.length,
+readingId:state.readingId,readingIndex:readingIndex()+1,readCount:readCount,
+navNext:state.navNext,navPrev:state.navPrev,appends:state.appends,appendedTotal:state.appendedTotal,
+removes:state.removes,exits:state.exits,focusExit:state.focusExit,
+rejects:r.badId+r.atFirst+r.atLast+r.poolEmpty+r.sameItem+r.badTarget,
+badId:r.badId,atFirst:r.atFirst,atLast:r.atLast,poolEmpty:r.poolEmpty,sameItem:r.sameItem,badTarget:r.badTarget};}
+function resetAll(){state.order=ITEMS.slice(0,INITIAL_COUNT).map(function(it){return it.id;});
+state.pool=ITEMS.slice(INITIAL_COUNT).map(function(it){return it.id;});
+state.readingId=state.order[0];state.readIds={};state.readIds[state.order[0]]=true;
+state.focusExit='';state.navNext=0;state.navPrev=0;state.appends=0;state.appendedTotal=0;state.removes=0;state.exits=0;
+state.rejects={badId:0,atFirst:0,atLast:0,poolEmpty:0,sameItem:0,badTarget:0};
+setFeedback('已全部复位：恢复初始 '+INITIAL_COUNT+' 条、池中 '+state.pool.length+' 条，阅读位置回到首条，统计清零。','ok',true);hooks.render();}
+state.order=ITEMS.slice(0,INITIAL_COUNT).map(function(it){return it.id;});
+state.pool=ITEMS.slice(INITIAL_COUNT).map(function(it){return it.id;});
+state.readingId=state.order[0];state.readIds={};state.readIds[state.order[0]]=true;
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const feedEl=document.getElementById('feed');
+const articleEls={};
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function focusReading(){const el=state.readingId?articleEls[state.readingId]:null;if(el)el.focus();}
+function buildArticles(){feedEl.setAttribute('aria-busy','true');
+feedEl.innerHTML='';Object.keys(articleEls).forEach(function(k){delete articleEls[k];});
+if(state.order.length===0){const d=document.createElement('div');d.className='empty';d.textContent='信息流已空：条目被全部删除，可点「全部复位」恢复。';feedEl.appendChild(d);}
+state.order.forEach(function(id,idx){const it=itemById(id);
+const tpl=document.createElement('template');
+tpl.innerHTML='<article class="art" role="article" tabindex="-1"></article>';
+const art=tpl.content.firstElementChild;
+art.dataset.id=id;
+art.setAttribute('aria-posinset',String(idx+1));
+art.setAttribute('aria-setsize',String(state.order.length));
+art.setAttribute('aria-labelledby','t-'+id);
+art.setAttribute('aria-describedby','b-'+id);
+art.innerHTML='<h3 id="t-'+id+'">'+escapeHtml(it.title)+'</h3><p class="meta">'+escapeHtml(it.time)+(it.pinned?' · 置顶':'')+' · 第 '+(idx+1)+' / '+state.order.length+' 条</p><p class="body" id="b-'+id+'">'+escapeHtml(it.body)+'</p><div class="ops"><button class="act" type="button" data-remove="'+id+'">删除此条</button></div>';
+art.addEventListener('click',function(ev){if(ev.target&&ev.target.dataset&&ev.target.dataset.remove)return;
+if(setReading(id))focusReading();});
+art.querySelector('[data-remove]').addEventListener('click',function(){const wasFocus=feedEl.contains(document.activeElement);removeItem(id);if(wasFocus)focusReading();});
+feedEl.appendChild(art);articleEls[id]=art;});
+feedEl.setAttribute('aria-busy','false');}
+let builtSig='';
+function renderAll(){const s=summary();
+const sig=state.order.join(',');
+if(sig!==builtSig){builtSig=sig;buildArticles();}
+state.order.forEach(function(id,idx){const el=articleEls[id];if(!el)return;
+el.classList.toggle('reading',id===state.readingId);
+el.setAttribute('aria-posinset',String(idx+1));
+el.setAttribute('aria-setsize',String(state.order.length));});
+const readingTitle=state.readingId?itemById(state.readingId).title:'（无）';
+document.getElementById('stats').innerHTML='<div><b>'+s.total+' 条</b><span>已加载（池中 '+s.poolLeft+' / 已知共 '+s.totalKnown+'）</span></div><div><b>'+(s.readingIndex>0?('第 '+s.readingIndex+' 条'):'空态')+'</b><span>阅读位置（'+escapeHtml(readingTitle)+'）</span></div><div><b>'+s.readCount+' 条</b><span>曾读过（派生）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（未知/首/末/池空/同条/坏落点）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>序号</th><th>条目</th><th>状态</th><th style="text-align:right">posinset / setsize</th></tr>'+state.order.map(function(id){const r=itemReadout(id);
+return '<tr><td>'+r.posinset+'</td><td>'+escapeHtml(r.title)+(r.pinned?'（置顶）':'')+'</td><td>'+(r.isReading?'<span class="tag live">正在读</span>':(r.isRead?'<span class="tag armed">已读</span>':'<span class="tag">未读</span>'))+'</td><td class="num">'+r.posinset+' / '+r.setsize+'</td></tr>';}).join('')
++'<tr><td colspan="4" class="muted">导航：下一条 '+s.navNext+' · 上一条 '+s.navPrev+'；追加 '+s.appends+' 批共 '+s.appendedTotal+' 条；删除 '+s.removes+' 条；跳出 feed '+s.exits+' 次'+(s.focusExit?('，最近落点：'+(s.focusExit==='after'?'流之后':'流之前')):'')+'。</td></tr>';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.getElementById('nav-next').addEventListener('click',function(){if(stepReading(1))focusReading();});
+document.getElementById('nav-prev').addEventListener('click',function(){if(stepReading(-1))focusReading();});
+document.getElementById('nav-first').addEventListener('click',function(){if(goBoundary('first'))focusReading();});
+document.getElementById('nav-last').addEventListener('click',function(){if(goBoundary('last'))focusReading();});
+document.getElementById('append-btn').addEventListener('click',function(){appendItems(APPEND_BATCH);});
+document.getElementById('remove-btn').addEventListener('click',function(){if(state.readingId)removeItem(state.readingId);focusReading();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+feedEl.addEventListener('keydown',function(ev){
+if(ev.key==='PageDown'){ev.preventDefault();if(stepReading(1))focusReading();}
+else if(ev.key==='PageUp'){ev.preventDefault();if(stepReading(-1))focusReading();}
+else if(ev.key==='End'&&ev.ctrlKey){ev.preventDefault();if(jumpOut('after'))document.getElementById('after-feed').focus();}
+else if(ev.key==='Home'&&ev.ctrlKey){ev.preventDefault();if(jumpOut('before'))document.getElementById('before-feed').focus();}});
+setFeedback('信息流就绪：已加载 '+state.order.length+' 条、池中 '+state.pool.length+' 条，正在读首条。点任意条目后用 PageDown / PageUp 逐条移动，Ctrl+End / Ctrl+Home 跳出信息流。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

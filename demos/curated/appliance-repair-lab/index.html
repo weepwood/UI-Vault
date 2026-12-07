@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家电维修 · 故障自检、师傅派单与维修进度</title>
+<style>
+/* TUNING
+主题：暖灰 + 橙色点缀；自检推导、时段占用与维修阶段用文字与纹理双表达，
+不只靠颜色区分可约/已约/已过与待确认/维修中/已验收。
+布局阈值：>1040px 左侧品类/故障/自检/时段 + 右侧预估/订单栏；<1040px 单列堆叠。
+可调交互：品类与故障在 APPLIANCES，师傅在 TECHNICIANS，检测费/保修天数/
+取消费在 PARAMS，阶段在 STAGES，时段在 SLOT_TIMES。
+*/
+:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#2b2620;--muted:#756a5c;--line:#e3d9cb;--accent:#b4551d;--accent-dark:#8c3f12;--accent-soft:#fbeadd;--teal:#177e70;--teal-soft:#e0f2ee;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:92ch}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.question{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;margin-bottom:10px}
+.question b{display:block;font-size:14px;margin-bottom:8px}
+.cause{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;margin-bottom:8px;font-size:13px}
+.cause.top{border-color:var(--accent);background:var(--accent-soft)}
+.cause b{display:block;font-size:14px}
+.cause span{color:var(--muted)}
+.progress{height:10px;background:#eadfcf;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width.25s ease}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.taken{background:repeating-linear-gradient(45deg,#f2ede4 0 6px,#e6dccb 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.quote{list-style:none;margin:0;padding:0;font-size:14px}
+.quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}
+.quote .sub{color:var(--muted);font-size:12px}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-soft);border:1px solid #ecd9ae;color:#6b4a0d}
+.banner.err{background:var(--bad-soft);border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f3ec;border-color:#bcdccf;color:#1d5233}
+.stages{list-style:none;margin:12px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
+.stages li.done{background:var(--teal-soft);border-color:#bfd9d4}
+.stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages li.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
+.stages b{display:block;font-size:14px}
+.stages span{color:var(--muted);font-size:12px}
+.warranty{border:2px dashed var(--teal);border-radius:14px;padding:14px;background:var(--teal-soft);font-size:13px;margin-top:12px}
+.warranty b{display:block;font-size:15px;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+footer a{color:var(--accent-dark)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>家电维修 · 故障自检、师傅派单与维修进度</h1>
+<p class="lede">虚构演示：选家电品类与故障现象，逐题自检推导可能原因与预估维修区间，选上门时段下单后模拟师傅派单、上门检测、配件报价确认与验收，完成后生成保修卡。家电、师傅、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+<div class="banner" role="note">安全提示：本页自检仅为交互演示，不能替代专业检测。涉及拆机、电路、燃气与高空作业请勿自行操作，应联系正规维修服务；出现焦糊味、漏电、漏气时先断电/关阀并远离。</div>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-appliance">
+<h2 id="h-appliance">1 · 家电品类与故障现象</h2>
+<div class="chips" id="applianceChips" role="group" aria-label="家电品类"></div>
+<h3>故障现象</h3>
+<div class="options" id="faultOptions"></div>
+<div class="row">
+<button class="act" id="warrantyBtn" type="button" aria-pressed="false">整机仍在保修期内</button>
+<span class="hint">保修期内演示口径：检测、配件与人工均免费。</span>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-check">
+<h2 id="h-check">2 · 故障自检（逐题作答）</h2>
+<p class="hint">答案只用于本页推导可能原因，不上传、不保存；改答案会实时更新预估。</p>
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="自检进度" id="checkProgress"><i style="width:0%"></i></div>
+<div id="questionBox"></div>
+<h3>可能原因推导</h3>
+<div id="causeBox"></div>
+</section>
+<section class="panel" aria-labelledby="h-slots">
+<h2 id="h-slots">3 · 上门时段</h2>
+<p class="hint">未来五天每日五个时段；斜纹为已约（种子预置或脚本模拟他人预约），方向键可在时段间漫游。</p>
+<div class="slots" id="slotGrid"></div>
+<div class="row">
+<button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
+<button class="act" id="clockBtn" type="button">模拟时钟 +12 小时</button>
+<span class="hint" id="clockHint"></span>
+</div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">预估与费用</h2>
+<div id="quoteBanner"></div>
+<ul class="quote" id="quoteList"></ul>
+<div class="row">
+<button class="act primary" id="orderBtn" type="button">确认预约（模拟）</button>
+<button class="act" id="resetBtn" type="button">重置演示</button>
+</div>
+<p class="hint">上门检测费 ¥80.00，确认维修后全额抵扣；最终价格以师傅检测后的配件报价确认为准（模拟）。</p>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">维修订单进度</h2>
+<div id="orderBox"><p class="hint">尚未预约。完成自检并选时段后点「确认预约」。</p></div>
+</section>
+<section class="panel" aria-labelledby="h-log">
+<h2 id="h-log">动态</h2>
+<ul class="log" id="logList"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（上游 carbon-design-system/carbon，Apache-2.0）；本页为独立重实现，未复制 Carbon 源码或图标。家电、师傅与价格均为虚构演示数据。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+const APPLIANCES=[
+{id:'ac',name:'空调',faults:[
+{id:'ac-nocool',name:'不制冷/制冷差',desc:'出风不凉或效果明显变差',causes:[
+{id:'filter',name:'滤网积尘堵塞',part:'清洗保养（无配件）',partCents:0,laborCents:12000,low:8000,high:15000},
+{id:'refrigerant',name:'制冷剂不足/泄漏',part:'制冷剂补充与检漏',partCents:18000,laborCents:15000,low:26000,high:42000},
+{id:'compressor',name:'压缩机故障',part:'压缩机（虚构型号）',partCents:68000,laborCents:30000,low:85000,high:115000}],
+questions:[
+{q:'出风量是否明显变小？',options:[{label:'风量很小',cause:'filter',points:3},{label:'风量正常但不凉',cause:'refrigerant',points:2},{label:'几乎不出风',cause:'compressor',points:1}]},
+{q:'外机运转情况如何？',options:[{label:'外机不启动',cause:'compressor',points:3},{label:'外机转但管路不凉',cause:'refrigerant',points:3},{label:'没留意',cause:'filter',points:1}]},
+{q:'上次清洗滤网是什么时候？',options:[{label:'一年以上没洗',cause:'filter',points:3},{label:'半年内洗过',cause:'refrigerant',points:1},{label:'刚洗过仍不凉',cause:'compressor',points:1}]}]},
+{id:'ac-leak',name:'室内机漏水',desc:'出风口或机身滴水',causes:[
+{id:'drain',name:'排水管堵塞',part:'疏通排水管',partCents:3000,laborCents:12000,low:12000,high:20000},
+{id:'install',name:'安装倾斜/排水坡度不足',part:'调整挂机水平',partCents:5000,laborCents:18000,low:20000,high:32000},
+{id:'coil',name:'蒸发器结霜化水',part:'传感器更换',partCents:12000,laborCents:15000,low:22000,high:38000}],
+questions:[
+{q:'漏水出现在什么位置？',options:[{label:'出风口滴水',cause:'coil',points:2},{label:'机身侧面流水',cause:'drain',points:3},{label:'整面墙潮湿',cause:'install',points:2}]},
+{q:'制冷时是否有结霜？',options:[{label:'有明显结霜',cause:'coil',points:3},{label:'没有结霜',cause:'drain',points:1},{label:'没打开看过',cause:'install',points:1}]},
+{q:'是否刚安装或移机不久？',options:[{label:'是，近期装的',cause:'install',points:3},{label:'用了好几年',cause:'drain',points:2},{label:'不确定',cause:'coil',points:1}]}]},
+{id:'ac-noise',name:'异响/震动大',desc:'运行时嗡嗡响或抖动',causes:[
+{id:'fan',name:'风扇叶片积尘失衡',part:'清洗与动平衡',partCents:2000,laborCents:12000,low:10000,high:18000},
+{id:'bearing',name:'电机轴承磨损',part:'风扇电机',partCents:22000,laborCents:18000,low:35000,high:52000},
+{id:'mount',name:'外机支架松动',part:'支架加固件',partCents:6000,laborCents:20000,low:22000,high:36000}],
+questions:[
+{q:'异响来自室内还是室外？',options:[{label:'室内机',cause:'fan',points:2},{label:'室外机',cause:'mount',points:3},{label:'都有',cause:'bearing',points:1}]},
+{q:'声音随风速变化吗？',options:[{label:'风速越大越响',cause:'bearing',points:3},{label:'与风速无关',cause:'mount',points:2},{label:'忽大忽小',cause:'fan',points:2}]},
+{q:'机身是否明显抖动？',options:[{label:'抖动明显',cause:'mount',points:2},{label:'轻微抖动',cause:'fan',points:2},{label:'不抖只是响',cause:'bearing',points:2}]}]}]},
+{id:'fridge',name:'冰箱',faults:[
+{id:'fridge-nocool',name:'不制冷/温度高',desc:'冷藏室不凉、食物易坏',causes:[
+{id:'seal',name:'门封条老化漏冷',part:'门封条',partCents:9000,laborCents:10000,low:16000,high:26000},
+{id:'fan',name:'冷冻风扇故障',part:'冷冻风扇电机',partCents:16000,laborCents:15000,low:26000,high:40000},
+{id:'compressor',name:'压缩机/制冷系统故障',part:'压缩机（虚构型号）',partCents:72000,laborCents:32000,low:90000,high:125000}],
+questions:[
+{q:'冷冻室还冻得住吗？',options:[{label:'冷冻正常、冷藏不凉',cause:'fan',points:3},{label:'冷冻也不行',cause:'compressor',points:3},{label:'都只是稍差',cause:'seal',points:2}]},
+{q:'门边是否有凝露或缝隙？',options:[{label:'门封明显松垮',cause:'seal',points:3},{label:'门封正常',cause:'fan',points:1},{label:'没检查过',cause:'compressor',points:1}]},
+{q:'压缩机运转声音如何？',options:[{label:'长时间不停机',cause:'seal',points:2},{label:'频繁启停',cause:'compressor',points:2},{label:'听不到运转声',cause:'compressor',points:3}]}]},
+{id:'fridge-noise',name:'噪音大',desc:'嗡嗡声或敲击声明显',causes:[
+{id:'level',name:'摆放不平共振',part:'调平脚垫',partCents:2000,laborCents:8000,low:8000,high:14000},
+{id:'fan',name:'风扇叶片碰冰',part:'化霜组件',partCents:11000,laborCents:14000,low:20000,high:33000},
+{id:'compressor',name:'压缩机老化',part:'压缩机（虚构型号）',partCents:72000,laborCents:32000,low:90000,high:125000}],
+questions:[
+{q:'按住箱体声音会变小吗？',options:[{label:'会，明显变小',cause:'level',points:3},{label:'不会',cause:'compressor',points:2},{label:'没试过',cause:'fan',points:1}]},
+{q:'声音是什么类型？',options:[{label:'哒哒敲击声',cause:'fan',points:3},{label:'低沉嗡嗡声',cause:'compressor',points:2},{label:'嗡嗡带震动',cause:'level',points:2}]},
+{q:'冰箱用了多少年？',options:[{label:'8 年以上',cause:'compressor',points:2},{label:'3–8 年',cause:'fan',points:1},{label:'3 年以内',cause:'level',points:2}]}]},
+{id:'fridge-frost',name:'结霜严重',desc:'冷冻室大面积结冰',causes:[
+{id:'defrost',name:'化霜加热管故障',part:'化霜加热管',partCents:13000,laborCents:15000,low:24000,high:38000},
+{id:'seal',name:'门封漏气进潮气',part:'门封条',partCents:9000,laborCents:10000,low:16000,high:26000},
+{id:'sensor',name:'化霜传感器失灵',part:'化霜传感器',partCents:8000,laborCents:13000,low:18000,high:30000}],
+questions:[
+{q:'霜主要结在哪里？',options:[{label:'后壁整片结冰',cause:'defrost',points:3},{label:'门边一圈霜',cause:'seal',points:3},{label:'风口附近',cause:'sensor',points:2}]},
+{q:'手动化霜后多久复发？',options:[{label:'一两周就复发',cause:'defrost',points:2},{label:'一两个月',cause:'sensor',points:2},{label:'很久才结一点',cause:'seal',points:1}]},
+{q:'冷藏温度是否也受影响？',options:[{label:'冷藏也不凉了',cause:'defrost',points:2},{label:'冷藏基本正常',cause:'seal',points:2},{label:'时好时坏',cause:'sensor',points:2}]}]}]},
+{id:'washer',name:'洗衣机',faults:[
+{id:'washer-nodrain',name:'不排水/排水慢',desc:'洗完桶里留水',causes:[
+{id:'filter',name:'排水过滤器堵塞',part:'清理过滤器',partCents:0,laborCents:10000,low:8000,high:15000},
+{id:'pump',name:'排水泵故障',part:'排水泵',partCents:18000,laborCents:16000,low:30000,high:46000},
+{id:'hose',name:'排水管弯折/堵塞',part:'排水管',partCents:6000,laborCents:12000,low:15000,high:24000}],
+questions:[
+{q:'排水时有泵运转声吗？',options:[{label:'完全没声音',cause:'pump',points:3},{label:'有声音但水下不去',cause:'filter',points:2},{label:'声音断断续续',cause:'hose',points:1}]},
+{q:'过滤器多久没清理？',options:[{label:'从没清理过',cause:'filter',points:3},{label:'最近清理过',cause:'pump',points:1},{label:'不知道在哪',cause:'hose',points:1}]},
+{q:'排水管走向如何？',options:[{label:'明显弯折压扁',cause:'hose',points:3},{label:'走向正常',cause:'filter',points:1},{label:'没看过',cause:'pump',points:1}]}]},
+{id:'washer-shake',name:'脱水震动大',desc:'脱水时整机跳动',causes:[
+{id:'level',name:'摆放不平/运输螺栓未拆',part:'调平与拆除运输螺栓',partCents:0,laborCents:10000,low:8000,high:16000},
+{id:'damper',name:'减震器老化',part:'减震器（套）',partCents:20000,laborCents:20000,low:34000,high:52000},
+{id:'bearing',name:'内桶轴承磨损',part:'轴承总成',partCents:38000,laborCents:30000,low:58000,high:85000}],
+questions:[
+{q:'是否刚安装不久？',options:[{label:'是，新装的',cause:'level',points:3},{label:'用了几年',cause:'damper',points:2},{label:'用了很多年',cause:'bearing',points:2}]},
+{q:'空桶转动有摩擦声吗？',options:[{label:'有沙沙摩擦声',cause:'bearing',points:3},{label:'转动顺畅',cause:'level',points:1},{label:'没试过',cause:'damper',points:1}]},
+{q:'震动在什么阶段最明显？',options:[{label:'高速脱水时',cause:'damper',points:2},{label:'一启动就抖',cause:'level',points:2},{label:'全程都抖',cause:'bearing',points:2}]}]},
+{id:'washer-nopower',name:'不通电/不启动',desc:'按键无反应',causes:[
+{id:'lock',name:'门锁开关故障',part:'门锁组件',partCents:12000,laborCents:14000,low:22000,high:35000},
+{id:'board',name:'主控板故障',part:'主控板',partCents:42000,laborCents:20000,low:55000,high:80000},
+{id:'power',name:'电源线/插座问题',part:'电源线',partCents:5000,laborCents:10000,low:12000,high:20000}],
+questions:[
+{q:'显示屏亮吗？',options:[{label:'完全不亮',cause:'power',points:2},{label:'亮但按启动没反应',cause:'lock',points:3},{label:'亮且有报错代码',cause:'board',points:3}]},
+{q:'关门时有咔哒锁定声吗？',options:[{label:'没有锁定声',cause:'lock',points:3},{label:'有锁定声',cause:'board',points:1},{label:'没留意',cause:'power',points:1}]},
+{q:'换个插座试过吗？',options:[{label:'换了还是不行',cause:'board',points:2},{label:'没换过',cause:'power',points:2},{label:'插座本身没电',cause:'power',points:3}]}]}]},
+{id:'heater',name:'热水器',faults:[
+{id:'heater-noheat',name:'不加热/水不热',desc:'出水温度明显不足',causes:[
+{id:'element',name:'加热管损坏',part:'加热管',partCents:20000,laborCents:18000,low:34000,high:50000},
+{id:'thermostat',name:'温控器失灵',part:'温控器',partCents:9000,laborCents:14000,low:20000,high:32000},
+{id:'scale',name:'内胆水垢严重',part:'除垢清洗',partCents:3000,laborCents:16000,low:16000,high:26000}],
+questions:[
+{q:'加热指示灯亮吗？',options:[{label:'亮但水不热',cause:'element',points:3},{label:'不亮',cause:'thermostat',points:3},{label:'亮一会儿就灭',cause:'thermostat',points:2}]},
+{q:'水温是完全凉还是不够热？',options:[{label:'完全凉水',cause:'element',points:2},{label:'温温的',cause:'scale',points:3},{label:'忽冷忽热',cause:'thermostat',points:2}]},
+{q:'用了多少年没清洗？',options:[{label:'5 年以上',cause:'scale',points:3},{label:'2–5 年',cause:'element',points:1},{label:'2 年以内',cause:'thermostat',points:1}]}]},
+{id:'heater-leak',name:'漏水',desc:'机身或接口滴水',causes:[
+{id:'valve',name:'安全阀老化',part:'安全阀',partCents:7000,laborCents:12000,low:16000,high:26000},
+{id:'seal',name:'法兰密封圈老化',part:'密封圈',partCents:4000,laborCents:16000,low:18000,high:30000},
+{id:'tank',name:'内胆腐蚀穿孔',part:'建议整机更换评估',partCents:90000,laborCents:25000,low:100000,high:150000}],
+questions:[
+{q:'水从哪里漏？',options:[{label:'安全阀小孔',cause:'valve',points:3},{label:'底部法兰盘',cause:'seal',points:3},{label:'机身中部渗水',cause:'tank',points:3}]},
+{q:'漏水量大吗？',options:[{label:'加热时滴几滴',cause:'valve',points:2},{label:'持续滴水',cause:'seal',points:2},{label:'成股流',cause:'tank',points:2}]},
+{q:'机龄多少年？',options:[{label:'8 年以上',cause:'tank',points:2},{label:'4–8 年',cause:'seal',points:1},{label:'4 年以内',cause:'valve',points:1}]}]},
+{id:'heater-trip',name:'加热时跳闸',desc:'一加热就断电',causes:[
+{id:'element',name:'加热管漏电',part:'加热管',partCents:20000,laborCents:18000,low:34000,high:50000},
+{id:'wiring',name:'内部线路老化',part:'内部线束',partCents:8000,laborCents:16000,low:22000,high:36000},
+{id:'breaker',name:'空开容量不足',part:'空开更换评估',partCents:6000,laborCents:12000,low:15000,high:26000}],
+questions:[
+{q:'跳闸时机如何？',options:[{label:'一加热就跳',cause:'element',points:3},{label:'加热一阵才跳',cause:'breaker',points:2},{label:'随机跳',cause:'wiring',points:2}]},
+{q:'其他大功率电器同时开吗？',options:[{label:'同时开空调等',cause:'breaker',points:3},{label:'只开热水器也跳',cause:'element',points:2},{label:'没留意',cause:'wiring',points:1}]},
+{q:'机身有焦糊味吗？',options:[{label:'有焦糊味',cause:'wiring',points:3},{label:'没有',cause:'element',points:1},{label:'不确定',cause:'breaker',points:1}]}]}]},
+{id:'hood',name:'油烟机',faults:[
+{id:'hood-weak',name:'吸力弱',desc:'油烟吸不干净',causes:[
+{id:'grease',name:'油网油垢堵塞',part:'深度清洗',partCents:2000,laborCents:15000,low:15000,high:24000},
+{id:'motor',name:'电机老化转速低',part:'电机',partCents:28000,laborCents:20000,low:42000,high:62000},
+{id:'duct',name:'排烟管/止回阀堵塞',part:'止回阀',partCents:6000,laborCents:16000,low:20000,high:33000}],
+questions:[
+{q:'多久没清洗油网？',options:[{label:'一年以上',cause:'grease',points:3},{label:'半年内洗过',cause:'motor',points:1},{label:'刚洗过仍弱',cause:'duct',points:2}]},
+{q:'风机声音如何？',options:[{label:'声音大风力小',cause:'duct',points:2},{label:'声音也变小了',cause:'motor',points:3},{label:'声音正常',cause:'grease',points:1}]},
+{q:'公共烟道倒灌吗？',options:[{label:'邻居做饭有味',cause:'duct',points:3},{label:'没有倒灌',cause:'grease',points:1},{label:'没留意',cause:'motor',points:1}]}]},
+{id:'hood-noise',name:'噪音大',desc:'运行时轰轰响',causes:[
+{id:'grease',name:'风轮油垢失衡',part:'风轮清洗',partCents:2000,laborCents:15000,low:15000,high:24000},
+{id:'bearing',name:'电机轴承磨损',part:'电机',partCents:28000,laborCents:20000,low:42000,high:62000},
+{id:'install',name:'安装松动共振',part:'加固安装',partCents:3000,laborCents:14000,low:14000,high:23000}],
+questions:[
+{q:'按住机身声音变小吗？',options:[{label:'明显变小',cause:'install',points:3},{label:'不变',cause:'bearing',points:2},{label:'没试过',cause:'grease',points:1}]},
+{q:'噪音随档位变化吗？',options:[{label:'高档尖啸',cause:'bearing',points:3},{label:'各档都轰轰响',cause:'grease',points:2},{label:'低档也抖',cause:'install',points:2}]},
+{q:'用了多少年？',options:[{label:'6 年以上',cause:'bearing',points:2},{label:'3–6 年',cause:'grease',points:1},{label:'3 年以内',cause:'install',points:1}]}]},
+{id:'hood-light',name:'照明/按键失灵',desc:'灯不亮或按键无反应',causes:[
+{id:'lamp',name:'照明灯损坏',part:'LED 灯组',partCents:6000,laborCents:10000,low:14000,high:22000},
+{id:'panel',name:'控制面板故障',part:'控制面板',partCents:18000,laborCents:14000,low:28000,high:42000},
+{id:'board',name:'主控板故障',part:'主控板',partCents:30000,laborCents:18000,low:42000,high:62000}],
+questions:[
+{q:'风机还能转吗？',options:[{label:'风机正常只是灯不亮',cause:'lamp',points:3},{label:'按键全没反应',cause:'panel',points:2},{label:'整机没电',cause:'board',points:3}]},
+{q:'按键有提示音吗？',options:[{label:'有声但不执行',cause:'board',points:2},{label:'完全没声',cause:'panel',points:3},{label:'部分按键有声',cause:'panel',points:2}]},
+{q:'灯是渐暗还是突然灭？',options:[{label:'突然灭',cause:'lamp',points:2},{label:'渐渐变暗',cause:'lamp',points:2},{label:'灯一直正常',cause:'board',points:1}]}]}]}
+];
+const TECHNICIANS=[
+{id:'t1',name:'王师傅（虚构）',specialties:['ac','hood'],rating:4.9,distanceKm:2.1},
+{id:'t2',name:'李师傅（虚构）',specialties:['fridge','washer'],rating:4.8,distanceKm:3.4},
+{id:'t3',name:'张师傅（虚构）',specialties:['heater','washer'],rating:4.9,distanceKm:1.6},
+{id:'t4',name:'刘师傅（虚构）',specialties:['ac','fridge','heater'],rating:4.7,distanceKm:4.2},
+{id:'t5',name:'陈师傅（虚构）',specialties:['hood','washer','fridge'],rating:4.8,distanceKm:2.8}
+];
+const STAGES=[
+{id:'placed',name:'待派单',desc:'按品类专长、评分与距离匹配师傅（模拟）'},
+{id:'assigned',name:'已接单',desc:'师傅已接单，等待上门'},
+{id:'onsite',name:'师傅上门',desc:'师傅到达并核对故障现象'},
+{id:'diagnosing',name:'检测确认',desc:'检测后给出配件报价，确认后才维修'},
+{id:'repairing',name:'维修中',desc:'更换配件并通电测试'},
+{id:'done',name:'验收完成',desc:'验收通过，生成保修卡'}
+];
+const SLOT_TIMES=[9,11,14,16,19];
+const PARAMS={inspectionFeeCents:8000,lateCancelFeeCents:5000,freeCancelHours:12,warrantyDays:180,days:5};
+const state={applianceId:'ac',faultId:'ac-nocool',answers:{},inWarranty:false,slot:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};
+const $=id=>document.getElementById(id);
+function appliance(){return APPLIANCES.find(a=>a.id===state.applianceId)}
+function fault(){return appliance().faults.find(f=>f.id===state.faultId)||appliance().faults[0]}
+function formatMoney(cents){return '¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){if(typeof document!=='undefined')$('live').textContent=msg}
+function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);renderLog();announce(msg)}
+function renderLog(){if(typeof document==='undefined')return;$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')||'<li>暂无动态</li>'}
+function dateLabel(dayOffset){
+const d=new Date();d.setDate(d.getDate()+dayOffset);
+return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function answeredCount(){return fault().questions.filter((q,i)=>state.answers[i]!=null).length}
+function diagnose(){
+const f=fault();const scores={};
+f.causes.forEach(c=>scores[c.id]=0);
+f.questions.forEach((q,i)=>{
+const a=state.answers[i];
+if(a!=null&&q.options[a])scores[q.options[a].cause]+=q.options[a].points;
+});
+const ranked=f.causes.map(c=>({...c,score:scores[c.id]})).sort((a,b)=>b.score-a.score);
+const answered=answeredCount();const total=f.questions.length;
+const complete=answered===total;
+const top=ranked[0];
+const low=complete?top.low:Math.min(...f.causes.map(c=>c.low));
+const high=complete?top.high:Math.max(...f.causes.map(c=>c.high));
+const confidence=!answered?'未自检':complete?(top.score>ranked[1].score?'较高':'中等'):'初步';
+return {ranked,top,answered,total,complete,low,high,confidence};
+}
+function estimateRange(){
+const d=diagnose();
+if(state.inWarranty)return {low:0,high:0,diagnosis:d};
+return {low:d.low,high:d.high,diagnosis:d};
+}
+function seedTaken(day,time){
+return ((day*7+time*3+state.applianceId.length)%5)===0;
+}
+function slotKey(day,time){return day+'-'+time}
+function slotState(day,time){
+const hours=day*24+time-state.clockOffsetHours;
+if(hours<=0)return 'past';
+if(state.order&&state.order.slot&&state.order.slot.day===day&&state.order.slot.time===time&&state.order.stage!=='cancelled')return 'mine';
+if(seedTaken(day,time)||state.othersTaken.has(slotKey(day,time)))return 'taken';
+return 'free';
+}
+function hoursUntil(slot){return slot.day*24+slot.time-state.clockOffsetHours}
+function selectAppliance(id){
+state.applianceId=id;state.faultId=appliance().faults[0].id;state.answers={};
+renderAll();log('品类改为'+appliance().name+'，故障默认「'+fault().name+'」，自检已重置。');
+}
+function selectFault(id){
+state.faultId=id;state.answers={};
+renderAll();log('故障现象改为「'+fault().name+'」，请逐题自检。');
+}
+function answerQuestion(qIndex,optIndex){
+state.answers[qIndex]=optIndex;
+const d=diagnose();
+renderQuestions();renderEstimate();
+log('自检进度 '+d.answered+' / '+d.total+(d.complete?'，最可能原因：'+d.top.name+'，预估 '+formatMoney(estimateRange().low)+' – '+formatMoney(estimateRange().high)+'。':'。'));
+}
+function toggleWarranty(){
+state.inWarranty=!state.inWarranty;renderAll();
+log(state.inWarranty?'已标记整机保修期内：演示口径检测、配件与人工免费。':'已取消保修期标记，按付费维修预估。');
+}
+function selectSlot(day,time){
+if(slotState(day,time)!=='free'){log(dateLabel(day)+' '+time+':00 已约或已过，无法选择。');return false}
+state.slot={day,time};renderSlots();renderEstimate();
+log('已选上门时段：'+dateLabel(day)+' '+time+':00。');
+return true;
+}
+function simulateOthers(){
+for(let day=0;day<PARAMS.days;day++)for(const time of SLOT_TIMES){
+if(slotState(day,time)==='free'&&!(state.slot&&state.slot.day===day&&state.slot.time===time)){
+state.othersTaken.add(slotKey(day,time));
+log('模拟：他人预约了 '+dateLabel(day)+' '+time+':00，该时段已占用。');
+renderSlots();return true;
+}}
+log('模拟：未来五天已无空闲时段可被他人预约。');return false;
+}
+function advanceClock(hours){
+state.clockOffsetHours+=hours;
+if(state.slot&&slotState(state.slot.day,state.slot.time)==='past')state.slot=null;
+renderAll();
+log('模拟时钟推进 '+hours+' 小时（累计 +'+state.clockOffsetHours+' 小时），已过时段自动禁用。');
+}
+function assignTechnician(applianceId){
+const candidates=TECHNICIANS.filter(t=>t.specialties.includes(applianceId));
+const pool=candidates.length?candidates:TECHNICIANS;
+return pool.map(t=>({t,score:t.rating*10-t.distanceKm})).sort((a,b)=>b.score-a.score)[0].t;
+}
+function orderBlocker(){
+if(state.order&&state.order.stage!=='cancelled'&&state.order.stage!=='done')return '已有进行中的模拟订单，请先完成或取消。';
+if(!state.slot)return '请先选择上门时段。';
+if(slotState(state.slot.day,state.slot.time)!=='free')return '所选时段已被占用或已过，请重选。';
+return '';
+}
+function placeOrder(){
+const blocker=orderBlocker();
+if(blocker){log('预约被拦截：'+blocker);renderEstimate();return false}
+const d=diagnose();const est=estimateRange();
+state.order={stage:'placed',applianceId:state.applianceId,faultId:state.faultId,slot:{...state.slot},inWarranty:state.inWarranty,topCauseId:d.top.id,estimateLow:est.low,estimateHigh:est.high,technicianId:null,technicianName:null,partDecision:null,partQuoteCents:null,totalCents:null,cancelFeeCents:0,warrantyUntil:null};
+log('模拟预约已创建：'+appliance().name+' · '+fault().name+'，'+dateLabel(state.slot.day)+' '+state.slot.time+':00 上门，预估 '+formatMoney(est.low)+' – '+formatMoney(est.high)+'（自检置信度'+d.confidence+'）。');
+renderAll();return true;
+}
+function partQuoteFor(order){
+const f=APPLIANCES.find(a=>a.id===order.applianceId).faults.find(x=>x.id===order.faultId);
+const cause=f.causes.find(c=>c.id===order.topCauseId)||f.causes[0];
+const gross=cause.partCents+cause.laborCents;
+const total=order.inWarranty?0:Math.max(0,gross-PARAMS.inspectionFeeCents)+PARAMS.inspectionFeeCents;
+return {cause,partCents:cause.partCents,laborCents:cause.laborCents,gross,totalCents:order.inWarranty?0:gross};
+}
+function advanceRepair(){
+const o=state.order;if(!o)return false;
+const flow=STAGES.map(s=>s.id);
+const i=flow.indexOf(o.stage);
+if(i<0||i===flow.length-1){log('订单已验收完成，可查看保修卡或重置演示。');return false}
+if(o.stage==='diagnosing'&&!o.partDecision){log('检测报价待确认：请先确认或拒绝配件更换报价。');renderOrder();return false}
+o.stage=flow[i+1];
+if(o.stage==='assigned'){
+const t=assignTechnician(o.applianceId);
+o.technicianId=t.id;o.technicianName=t.name;
+log('已派单：'+t.name+'接单（评分 '+t.rating.toFixed(1)+'，距离约 '+t.distanceKm+' km，模拟）。');
+}else if(o.stage==='diagnosing'){
+const q=partQuoteFor(o);o.partQuoteCents=q.totalCents;
+log('检测完成（模拟）：确认原因为「'+q.cause.name+'」，配件「'+q.cause.part+'」报价合计 '+formatMoney(q.totalCents)+'，请确认或拒绝。');
+}else if(o.stage==='done'){
+o.totalCents=o.partDecision==='confirmed'?o.partQuoteCents:(o.inWarranty?0:PARAMS.inspectionFeeCents);
+if(o.partDecision==='confirmed'){
+const d=new Date();d.setDate(d.getDate()+o.slot.day+PARAMS.warrantyDays);
+o.warrantyUntil=(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+log('验收完成：实付 '+formatMoney(o.totalCents)+'，保修卡已生成，保修至 '+o.warrantyUntil+'（模拟）。');
+}else{
+log('验收完成：未维修，仅收检测费 '+formatMoney(o.totalCents)+'，无保修卡（模拟）。');
+}
+}else{
+log('维修进度推进到「'+STAGES.find(s=>s.id===o.stage).name+'」。');
+}
+renderAll();return true;
+}
+function confirmPart(){
+const o=state.order;
+if(!o||o.stage!=='diagnosing'||o.partDecision){log('当前没有待确认的配件报价。');return false}
+o.partDecision='confirmed';
+log('已确认配件更换报价 '+formatMoney(o.partQuoteCents)+'（含检测费抵扣口径，模拟），可推进维修。');
+renderAll();return true;
+}
+function rejectPart(){
+const o=state.order;
+if(!o||o.stage!=='diagnosing'||o.partDecision){log('当前没有待确认的配件报价。');return false}
+o.partDecision='rejected';
+log('已拒绝配件更换：推进后仅收检测费 '+formatMoney(o.inWarranty?0:PARAMS.inspectionFeeCents)+'，不生成保修卡。');
+renderAll();return true;
+}
+function cancelFeeCents(order){
+if(!order)return 0;
+if(['diagnosing','repairing','done'].includes(order.stage))return null;
+if(order.stage==='placed')return 0;
+return hoursUntil(order.slot)>PARAMS.freeCancelHours?0:PARAMS.lateCancelFeeCents;
+}
+function cancelOrder(){
+const o=state.order;if(!o)return false;
+const fee=cancelFeeCents(o);
+if(fee===null){log('师傅已开始检测，订单不可取消（模拟规则）。');renderOrder();return false}
+o.cancelFeeCents=fee;o.stage='cancelled';
+log('模拟订单已取消，取消费用 '+formatMoney(fee)+'。');
+renderAll();return true;
+}
+function rescheduleOrder(){
+const o=state.order;
+if(!o||!['placed','assigned'].includes(o.stage)){log('只有待派单/已接单订单可改期。');return false}
+if(!state.slot||slotState(state.slot.day,state.slot.time)!=='free'){log('请先在时段区选择一个新的空闲时段再改期。');return false}
+o.slot={...state.slot};
+log('订单已改期到 '+dateLabel(o.slot.day)+' '+o.slot.time+':00（模拟）。');
+renderAll();return true;
+}
+function resetDemo(){
+state.applianceId='ac';state.faultId='ac-nocool';state.answers={};state.inWarranty=false;state.slot=null;state.othersTaken=new Set();state.clockOffsetHours=0;state.order=null;state.log=[];
+renderAll();log('演示已重置。');
+}
+function onSlotKeydown(event){
+const keys=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'];
+if(!keys.includes(event.key))return;
+const buttons=[...document.querySelectorAll('#slotGrid .slot:not(:disabled)')];
+const idx=buttons.indexOf(document.activeElement);
+if(idx<0)return;
+event.preventDefault();
+const cols=5;
+const delta=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:event.key==='ArrowDown'?cols:-cols;
+const next=buttons[Math.min(buttons.length-1,Math.max(0,idx+delta))];
+if(next)next.focus();
+}
+function renderAppliances(){
+if(typeof document==='undefined')return;
+$('applianceChips').innerHTML=APPLIANCES.map(a=>'<button type="button" class="chip" data-appliance="'+a.id+'" aria-pressed="'+(a.id===state.applianceId)+'">'+a.name+'</button>').join('');
+$('faultOptions').innerHTML=appliance().faults.map(f=>'<button type="button" class="option" data-fault="'+f.id+'" aria-pressed="'+(f.id===state.faultId)+'"><b>'+f.name+'</b><span>'+f.desc+'</span></button>').join('');
+document.querySelectorAll('[data-appliance]').forEach(b=>b.addEventListener('click',()=>selectAppliance(b.dataset.appliance)));
+document.querySelectorAll('[data-fault]').forEach(b=>b.addEventListener('click',()=>selectFault(b.dataset.fault)));
+$('warrantyBtn').setAttribute('aria-pressed',String(state.inWarranty));
+$('warrantyBtn').textContent=state.inWarranty?'整机保修期内（已标记）':'整机仍在保修期内';
+}
+function renderQuestions(){
+if(typeof document==='undefined')return;
+const f=fault();const d=diagnose();
+const pct=Math.round(d.answered/d.total*100);
+const bar=$('checkProgress');bar.setAttribute('aria-valuenow',String(pct));bar.firstElementChild.style.width=pct+'%';
+$('questionBox').innerHTML=f.questions.map((q,i)=>
+'<div class="question"><b>'+(i+1)+'. '+escapeHtml(q.q)+'</b><div class="chips" role="group" aria-label="第 '+(i+1)+' 题选项">'+
+q.options.map((o,j)=>'<button type="button" class="chip" data-q="'+i+'" data-opt="'+j+'" aria-pressed="'+(state.answers[i]===j)+'">'+escapeHtml(o.label)+'</button>').join('')+
+'</div></div>').join('');
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>answerQuestion(Number(b.dataset.q),Number(b.dataset.opt))));
+$('causeBox').innerHTML=d.ranked.map((c,i)=>
+'<div class="cause'+(i===0&&d.answered?' top':'')+'"><b>'+(i===0&&d.answered?'最可能：':'可能：')+escapeHtml(c.name)+'</b><span>自检得分 '+c.score+' · 参考区间 '+formatMoney(c.low)+' – '+formatMoney(c.high)+' · 配件「'+escapeHtml(c.part)+'」</span></div>').join('')+
+'<p class="hint">推导置信度：'+d.confidence+'（已答 '+d.answered+' / '+d.total+' 题）。区间为虚构演示口径，实际以检测为准。</p>';
+}
+function renderSlots(){
+if(typeof document==='undefined')return;
+let html='';
+for(let day=0;day<PARAMS.days;day++)for(const time of SLOT_TIMES){
+const st=slotState(day,time);
+const selected=state.slot&&state.slot.day===day&&state.slot.time===time;
+const label=st==='free'?(selected?'已选':'可约'):st==='mine'?'我的订单':st==='past'?'已过':'已约';
+html+='<button type="button" class="slot'+(st==='taken'||st==='past'?' taken':'')+'" data-day="'+day+'" data-time="'+time+'" aria-pressed="'+Boolean(selected)+'" '+(st!=='free'?'disabled':'')+'><b>'+dateLabel(day)+' '+time+':00</b><span>'+label+'</span></button>';
+}
+$('slotGrid').innerHTML=html;
+document.querySelectorAll('#slotGrid .slot:not(:disabled)').forEach(b=>b.addEventListener('click',()=>selectSlot(Number(b.dataset.day),Number(b.dataset.time))));
+$('clockHint').textContent='模拟时钟已推进 +'+state.clockOffsetHours+' 小时';
+}
+function renderEstimate(){
+if(typeof document==='undefined')return;
+const est=estimateRange();const d=est.diagnosis;const blocker=orderBlocker();
+$('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约（模拟）：'+dateLabel(state.slot.day)+' '+state.slot.time+':00 上门，自检置信度'+d.confidence+'。</div>';
+$('quoteList').innerHTML=
+'<li><span>品类 / 故障</span><b>'+appliance().name+' · '+fault().name+'</b></li>'+
+'<li><span>最可能原因 <span class="sub">自检 '+d.answered+'/'+d.total+' 题</span></span><b>'+(d.answered?escapeHtml(d.top.name):'待自检')+'</b></li>'+
+'<li><span>上门检测费 <span class="sub">确认维修后抵扣</span></span><b>'+formatMoney(state.inWarranty?0:PARAMS.inspectionFeeCents)+'</b></li>'+
+'<li><span>保修状态</span><b>'+(state.inWarranty?'保修期内（免费）':'保修期外')+'</b></li>'+
+'<li class="total"><span>预估维修区间</span><b>'+formatMoney(est.low)+' – '+formatMoney(est.high)+'</b></li>';
+$('orderBtn').disabled=Boolean(blocker);
+}
+function renderOrder(){
+if(typeof document==='undefined')return;
+const o=state.order;
+if(!o){$('orderBox').innerHTML='<p class="hint">尚未预约。完成自检并选时段后点「确认预约」。</p>';return}
+const app=APPLIANCES.find(a=>a.id===o.applianceId);
+const f=app.faults.find(x=>x.id===o.faultId);
+let html='<p class="hint">'+app.name+' · '+f.name+' · '+dateLabel(o.slot.day)+' '+o.slot.time+':00 上门'+(o.technicianName?' · '+escapeHtml(o.technicianName):'')+(o.inWarranty?' · 保修期内':'')+'</p>';
+html+='<p class="hint">预约预估 '+formatMoney(o.estimateLow)+' – '+formatMoney(o.estimateHigh)+'</p>';
+if(o.stage==='cancelled'){
+html+='<div class="banner err">订单已取消：取消费用 '+formatMoney(o.cancelFeeCents)+'（模拟）。</div>';
+}else{
+const flow=STAGES.map(s=>s.id);const idx=flow.indexOf(o.stage);
+const pct=Math.round((idx+1)/flow.length*100);
+html+='<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'" aria-label="维修进度"><i style="width:'+pct+'%"></i></div>';
+html+='<ol class="stages">'+STAGES.map((s,i)=>'<li class="'+(i<idx||o.stage==='done'?'done':i===idx?'now':'')+'"><span class="dot">'+(i<idx||o.stage==='done'?'✓':i+1)+'</span><span><b>'+s.name+'</b><span>'+s.desc+'</span></span></li>').join('')+'</ol>';
+if(o.stage==='diagnosing'&&!o.partDecision){
+const q=partQuoteFor(o);
+html+='<div class="banner">检测报价（模拟）：'+escapeHtml(q.cause.name)+'，配件「'+escapeHtml(q.cause.part)+'」'+formatMoney(q.partCents)+' + 人工 '+formatMoney(q.laborCents)+(o.inWarranty?'，保修期内免费':'，检测费已抵扣口径')+'，合计 <b>'+formatMoney(q.totalCents)+'</b>。</div>';
+html+='<div class="row"><button type="button" class="act primary" id="confirmPartBtn">确认更换</button><button type="button" class="act" id="rejectPartBtn">拒绝更换</button></div>';
+}
+if(o.partDecision)html+='<p class="hint">配件报价决定：'+(o.partDecision==='confirmed'?'已确认更换，报价 '+formatMoney(o.partQuoteCents):'已拒绝更换，仅收检测费')+'。</p>';
+const fee=cancelFeeCents(o);
+if(o.stage!=='done')html+='<p class="hint">'+(fee===null?'检测开始后不可取消。':'当前取消费用 '+formatMoney(fee)+'（待派单免费；已接单距上门 '+PARAMS.freeCancelHours+' 小时内收 '+formatMoney(PARAMS.lateCancelFeeCents)+'）。')+'</p>';
+if(o.stage==='done'){
+html+='<p class="hint">实付合计 <b>'+formatMoney(o.totalCents)+'</b>（模拟）。</p>';
+if(o.warrantyUntil)html+='<div class="warranty"><b>电子保修卡（虚构演示）</b>品类：'+app.name+' · 故障：'+f.name+'<br>维修师傅：'+escapeHtml(o.technicianName||'')+'<br>保修范围：本次更换配件与人工 · 保修至 '+o.warrantyUntil+'（'+PARAMS.warrantyDays+' 天）</div>';
+}
+html+='<div class="row">';
+if(o.stage!=='done')html+='<button type="button" class="act primary" id="advanceBtn">推进进度（模拟）</button>';
+if(['placed','assigned'].includes(o.stage))html+='<button type="button" class="act" id="rescheduleBtn">按所选时段改期</button>';
+if(fee!==null&&o.stage!=='done')html+='<button type="button" class="act" id="cancelBtn">取消订单</button>';
+html+='</div>';
+}
+$('orderBox').innerHTML=html;
+const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceRepair);
+const cp=$('confirmPartBtn');if(cp)cp.addEventListener('click',confirmPart);
+const rp=$('rejectPartBtn');if(rp)rp.addEventListener('click',rejectPart);
+const rs=$('rescheduleBtn');if(rs)rs.addEventListener('click',rescheduleOrder);
+const can=$('cancelBtn');if(can)can.addEventListener('click',cancelOrder);
+}
+function renderAll(){renderAppliances();renderQuestions();renderSlots();renderEstimate();renderOrder();renderLog()}
+function init(){
+$('warrantyBtn').addEventListener('click',toggleWarranty);
+$('othersBtn').addEventListener('click',simulateOthers);
+$('clockBtn').addEventListener('click',()=>advanceClock(12));
+$('orderBtn').addEventListener('click',placeOrder);
+$('resetBtn').addEventListener('click',resetDemo);
+$('slotGrid').addEventListener('keydown',onSlotKeydown);
+renderAll();
+log('演示就绪：先选品类故障并逐题自检，再选上门时段。涉及拆机用电请勿自行操作。');
+}
+if(typeof document!=='undefined')init();
+</script>
+</body>
+</html>

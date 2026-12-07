@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线瀑布流 · 列高均衡、增量追加与断点重排</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与卡片标题、--muted 次级文字、--accent 主操作（蓝）、--ok 均衡绿、--warn 失衡橙、--line 分隔线、--hl 焦点卡高亮底。
+   布局阈值：>=900px 双栏（左控制/统计，右瀑布流画布），<900px 单栏；画布列数断点 <560px 1 列、<860px 2 列、<1180px 3 列、否则 4 列（自动模式，可手动覆盖）；卡片高度 = 高度单位 ×24px（3–8 单位），列内与列间间距 GAP_PX=12。
+   可调交互：种子与批大小（每批 6 张）、初始卡片数（12 张）、最矮列优先贪心（同高取最左列）、增量追加只放新卡片、重置重排全量重新分配并统计换列数、删除卡片只留空缺不回填、焦点顺序视觉/阅读双模式与方向键步进口径。
+   与 flip-grid-lab 的区别：对方是 FLIP 动画重排（关注位移动画），本实验关注不等高卡片的列高分配状态机；与 virtual-scroll-lab 的区别：对方是等高行虚拟窗口，本实验是全量渲染的不等高多列分配。
+   数据边界：卡片主题与文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bar:#8a8f98}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.mcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:130px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.colbars{margin:10px 0}
+.colbar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px;color:var(--muted)}
+.colbar .track{flex:1;height:10px;background:var(--soft);border-radius:99px;overflow:hidden}
+.colbar .fill{display:block;height:100%;background:var(--bar)}
+.colbar b{color:var(--ink);font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:#b3261e}
+.muted{color:var(--muted);font-size:13px}
+.board{display:flex;gap:12px;align-items:flex-start}
+.col{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
+.mcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;overflow:hidden;transition:background .15s ease}
+.mcard.focused{background:var(--hl);border-color:var(--accent)}
+.mcard .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mcard .badge{font-size:11px;background:var(--soft);border-radius:99px;padding:1px 8px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mcard .topic{font-weight:600;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .del{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;border-radius:6px}
+.mcard .del:hover{color:#b3261e;background:#fce8e6}
+.mcard .skl{height:8px;border-radius:99px;background:var(--soft);margin:5px 0}
+.mcard .meta{font-size:11px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线瀑布流 · 列高均衡、增量追加与断点重排</h1>
+<p class="sub">虚构演示（布局实验）：不等高卡片由确定性种子生成，按「最矮列优先」贪心分配到多列。增量追加只把新卡片放到当前最矮列、已有卡片一张不动；删除卡片只留空缺、列高逐渐失衡；重置重排则全量重新分配并统计有多少张卡片换了列。列数可手动切换，也可自动跟随画布宽度断点。卡片内容为虚构占位，状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>生成与分配</h2>
+<div class="row">
+<label for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="0" max="999999999" step="1">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="add-batch">增量追加一批</button>
+<button class="act" type="button" id="rebalance">重置重排</button>
+<button class="act" type="button" id="restart">同种子重生成</button>
+</div>
+<h2 style="margin-top:18px">列数（断点）</h2>
+<div class="row" id="col-switch" role="group" aria-label="列数切换"></div>
+<div class="row">
+<button class="act" type="button" id="auto-toggle" aria-pressed="true">自动跟随容器宽度</button>
+</div>
+<h2 style="margin-top:18px">焦点顺序</h2>
+<div class="row">
+<button class="act" type="button" id="focus-visual" aria-pressed="true">视觉顺序（按列）</button>
+<button class="act" type="button" id="focus-reading" aria-pressed="false">阅读顺序（按生成）</button>
+</div>
+<h2 style="margin-top:18px">布局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="colbars" id="colbars" aria-hidden="true"></div>
+<p class="muted" id="layout-info"></p>
+<p class="muted">键盘：Tab 依次聚焦卡片（顺序即 DOM 的按列顺序）；卡片聚焦后方向键步进——视觉模式在本列内上下、左右跨列，阅读模式沿生成序号前进/后退；Delete 删除聚焦卡片（只留空缺，不自动回填）。「Tab 错位」统计有多少张卡片的 Tab 顺序位置与阅读（生成）顺序不一致，这是列式瀑布流已知的无障碍代价，本实验用阅读模式方向键弥补，但不改变 Tab 的 DOM 顺序。减少动效偏好下无任何位移动画，布局静态呈现。</p>
+</section>
+<section class="card" aria-label="瀑布流画布">
+<h2 id="board-title">画布</h2>
+<div class="board" id="board" aria-label="瀑布流卡片画布"></div>
+<div class="feedback" id="feedback">正在生成卡片…</div>
+</section>
+</div>
+<footer>布局方向参考 <a href="https://carbondesignsystem.com/guidelines/2x-grid/overview/">Carbon Design System · 2x Grid</a> 的断点与列结构指南（断点内列数固定、流式网格按列分配）与 <a href="https://carbondesignsystem.com/patterns/overview/">Patterns</a> 的状态反馈方向（Apache-2.0），独立重实现，未复制其源码或图标。卡片主题与文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const TOPICS=['山间晨雾','城市夜行','海边灯塔','旧书店一角','雨后巷口','高原星空','河畔集市','冬日温室','沙漠驿站','林间小径','港口清晨','云上梯田','老街茶馆','雪原小屋','湖畔栈道','山谷回声'];
+const INITIAL_COUNT=12,BATCH_SIZE=6,GAP_PX=12,HEIGHT_STEP=24,DEFAULT_SEED=20261207;
+const hooks={render:function(){},announce:function(){}};
+function mulberry32(seed){let a=seed>>>0;return{next:function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;},snapshot:function(){return a;},restore:function(s){a=s>>>0;}};}
+function makeCard(rng,index){const topic=TOPICS[Math.floor(rng.next()*TOPICS.length)];const units=3+Math.floor(rng.next()*6);const lines=2+Math.floor(rng.next()*4);return{id:'card-'+index,index:index,topic:topic,lines:lines,height:units*HEIGHT_STEP};}
+function generateCards(seed,count){const rng=mulberry32(seed);const out=[];for(let i=0;i<count;i++)out.push(makeCard(rng,i));return out;}
+function columnsForWidth(w){if(w<560)return 1;if(w<860)return 2;if(w<1180)return 3;return 4;}
+function emptyColumns(n){const out=[];for(let i=0;i<n;i++)out.push([]);return out;}
+function shortestColumn(heights){let best=0;for(let i=1;i<heights.length;i++)if(heights[i]<heights[best])best=i;return best;}
+function columnHeights(columns,byId){return columns.map(function(col){let h=0;col.forEach(function(id,i){h+=byId[id].height+(i>0?GAP_PX:0);});return h;});}
+function assignColumns(cards,columnCount){const columns=emptyColumns(columnCount);const heights=new Array(columnCount).fill(0);
+for(const card of cards){const t=shortestColumn(heights);if(columns[t].length)heights[t]+=GAP_PX;columns[t].push(card.id);heights[t]+=card.height;}
+return{columns:columns,heights:heights};}
+function placeAppend(columns,fresh,byId){const cols=columns.map(function(c){return c.slice();});const heights=columnHeights(cols,byId);
+for(const card of fresh){const t=shortestColumn(heights);if(cols[t].length)heights[t]+=GAP_PX;cols[t].push(card.id);heights[t]+=card.height;}
+return{columns:cols,heights:heights};}
+function heightSpread(heights){if(!heights.length)return 0;return Math.max.apply(null,heights)-Math.min.apply(null,heights);}
+function balanceRate(heights){if(!heights.length)return 100;const max=Math.max.apply(null,heights);if(!max)return 100;return Math.round((1-heightSpread(heights)/max)*100);}
+function assignmentOf(columns){const map={};columns.forEach(function(col,ci){col.forEach(function(id){map[id]=ci;});});return map;}
+function countMoved(before,after){const a=assignmentOf(before),b=assignmentOf(after);let n=0;for(const id in b){if(Object.prototype.hasOwnProperty.call(a,id)&&a[id]!==b[id])n++;}return n;}
+function domOrder(columns){const out=[];columns.forEach(function(col){col.forEach(function(id){out.push(id);});});return out;}
+function readingOrder(cards){return cards.slice().sort(function(x,y){return x.index-y.index;}).map(function(c){return c.id;});}
+function orderMismatch(columns,cards){const dom=domOrder(columns),read=readingOrder(cards),pos={};dom.forEach(function(id,i){pos[id]=i;});let n=0;read.forEach(function(id,i){if(pos[id]!==i)n++;});return n;}
+const state={seed:DEFAULT_SEED,rng:null,cards:[],byId:{},columns:[],columnCount:3,autoColumns:true,focusMode:'visual',focusId:'',lastMoved:0,batches:0,removed:0,feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function currentHeights(){return columnHeights(state.columns,state.byId);}
+function statsSummary(){const heights=currentHeights();return{count:state.cards.length,columns:state.columnCount,heights:heights,spread:heightSpread(heights),balance:balanceRate(heights),mismatch:orderMismatch(state.columns,state.cards),moved:state.lastMoved};}
+function registerCards(list){for(const c of list){state.cards.push(c);state.byId[c.id]=c;}}
+function newLayout(seed){state.seed=seed;state.rng=mulberry32(seed);state.cards=[];state.byId={};const first=[];for(let i=0;i<INITIAL_COUNT;i++)first.push(makeCard(state.rng,i));registerCards(first);const res=assignColumns(state.cards,state.columnCount);state.columns=res.columns;state.lastMoved=0;state.batches=1;state.removed=0;state.focusId=state.cards.length?state.cards[0].id:'';setFeedback('已按种子 '+seed+' 生成 '+INITIAL_COUNT+' 张虚构卡片，以最矮列优先分配到 '+state.columnCount+' 列：列高 '+res.heights.join(' / ')+'px，列高差 '+heightSpread(res.heights)+'px。','');hooks.render();}
+function applySeed(seed){seed=Math.floor(Number(seed));if(!isFinite(seed)||seed<0||seed>999999999){setFeedback('种子需为 0 到 999999999 的整数。','bad',true);hooks.render();return false;}newLayout(seed);return true;}
+function nextSeed(){return applySeed(state.seed+1);}
+function restartLayout(){newLayout(state.seed);}
+function nextIndex(){let m=-1;for(const c of state.cards)if(c.index>m)m=c.index;return m+1;}
+function addBatch(){const start=nextIndex();const fresh=[];for(let i=0;i<BATCH_SIZE;i++)fresh.push(makeCard(state.rng,start+i));registerCards(fresh);const res=placeAppend(state.columns,fresh,state.byId);state.columns=res.columns;state.batches++;setFeedback('增量追加 '+BATCH_SIZE+' 张（第 '+state.batches+' 批）：已有卡片一张未动，新卡片按当前列高放入最矮列；列高 '+res.heights.join(' / ')+'px，列高差 '+heightSpread(res.heights)+'px。','ok',true);hooks.render();return fresh.length;}
+function rebalance(){const before=state.columns;const res=assignColumns(state.cards,state.columnCount);const moved=countMoved(before,res.columns);state.columns=res.columns;state.lastMoved=moved;setFeedback('重置重排完成：全部 '+state.cards.length+' 张卡片按生成顺序重新贪心分配，'+moved+' 张换了列；列高差 '+heightSpread(res.heights)+'px，均衡率 '+balanceRate(res.heights)+'% 。','ok',true);hooks.render();return moved;}
+function setColumns(n,fromAuto){n=Math.max(1,Math.min(4,Math.floor(Number(n)||0)));if(!n||(n===state.columnCount&&state.columns.length===n))return false;const before=state.columns;state.columnCount=n;const res=assignColumns(state.cards,n);state.columns=res.columns;state.lastMoved=countMoved(before,res.columns);setFeedback((fromAuto?'画布宽度进入新断点，自动切换为 ':'已切换为 ')+n+' 列：全量重排，'+state.lastMoved+' 张卡片换列，列高差 '+heightSpread(res.heights)+'px。',fromAuto?'':'ok',!fromAuto);hooks.render();return true;}
+function removeCard(id){const card=state.byId[id];if(!card){setFeedback('卡片不存在。','bad',true);hooks.render();return false;}
+state.cards=state.cards.filter(function(c){return c.id!==id;});delete state.byId[id];
+for(const col of state.columns){const k=col.indexOf(id);if(k>=0)col.splice(k,1);}
+state.removed++;
+if(state.focusId===id){const rest=domOrder(state.columns);state.focusId=rest.length?rest[0]:'';}
+const heights=currentHeights();setFeedback('已删除卡片 #'+(card.index+1)+'「'+card.topic+'」：其余卡片位置不变（删除只留空缺），当前列高差 '+heightSpread(heights)+'px；点「重置重排」可恢复均衡。','ok',true);hooks.render();return true;}
+function setFocusMode(mode){if(mode!=='visual'&&mode!=='reading')return false;state.focusMode=mode;setFeedback(mode==='visual'?'焦点步进=视觉顺序：方向键在本列内上下移动、左右跨到相邻列相近位置。':'焦点步进=阅读顺序：方向键沿卡片生成序号前进/后退，与视觉位置可能不一致；Tab 顺序仍是 DOM 的按列顺序。','',true);hooks.render();return true;}
+function setAutoColumns(on){state.autoColumns=!!on;setFeedback(on?'列数改为自动：跟随画布容器宽度断点（<560px 1 列、<860px 2 列、<1180px 3 列、否则 4 列）。':'列数改为手动：容器宽度变化不再重排，用列数按钮切换。','',false);hooks.render();return state.autoColumns;}
+function focusNeighbor(id,dir){const dom=domOrder(state.columns);if(!dom.length)return '';
+if(state.focusMode==='reading'){const read=readingOrder(state.cards);const i=read.indexOf(id);if(i<0)return read[0]||'';const step=(dir==='prev'||dir==='up'||dir==='left')?-1:1;return read[Math.max(0,Math.min(read.length-1,i+step))];}
+let col=-1,row=-1;state.columns.forEach(function(c,ci){const ri=c.indexOf(id);if(ri>=0){col=ci;row=ri;}});
+if(col<0)return dom[0];
+if(dir==='up')return state.columns[col][Math.max(0,row-1)];
+if(dir==='down')return state.columns[col][Math.min(state.columns[col].length-1,row+1)];
+if(dir==='left'||dir==='right'){const t=dir==='left'?col-1:col+1;if(t<0||t>=state.columns.length)return id;const target=state.columns[t];if(!target.length)return id;return target[Math.min(row,target.length-1)];}
+const i=dom.indexOf(id);if(dir==='prev')return dom[Math.max(0,i-1)];return dom[Math.min(dom.length-1,i+1)];}
+function cardLabel(id){const card=state.byId[id];if(!card)return '';const a=assignmentOf(state.columns);const col=a[id];const row=state.columns[col].indexOf(id);return '卡片 #'+(card.index+1)+'「'+card.topic+'」，第 '+(col+1)+' 列第 '+(row+1)+' 张，高 '+card.height+' 像素';}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const boardEl=document.getElementById('board');
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderStats(){const s=statsSummary();const maxH=Math.max.apply(null,s.heights.concat([1]));
+document.getElementById('stats').innerHTML='<div><b>'+s.count+'</b><span>卡片数</span></div><div><b>'+s.columns+'</b><span>当前列数</span></div><div><b>'+s.spread+'px</b><span>列高差</span></div><div><b>'+s.balance+'%</b><span>均衡率</span></div><div><b>'+s.moved+'</b><span>上次重排换列</span></div><div><b>'+s.mismatch+'</b><span>Tab 错位</span></div>';
+document.getElementById('colbars').innerHTML=s.heights.map(function(h,i){return '<div class="colbar"><span>第 '+(i+1)+' 列</span><span class="track"><span class="fill" style="width:'+Math.round(h/maxH*100)+'%"></span></span><b>'+h+'px</b></div>';}).join('');
+document.getElementById('layout-info').textContent='种子 '+state.seed+'；已追加 '+state.batches+' 批、已删除 '+state.removed+' 张；列数模式：'+(state.autoColumns?'自动（跟随容器宽度）':'手动')+'；焦点步进：'+(state.focusMode==='visual'?'视觉顺序':'阅读顺序')+'；分配规则：最矮列优先（同高取最左列），增量追加不移动已有卡片，断点 <560/860/1180px 对应 1/2/3/4 列'+(reducedMotion?'；减少动效：静态呈现。':'。');
+document.getElementById('board-title').textContent='画布 · '+s.columns+' 列 / '+s.count+' 张卡片';
+document.getElementById('seed-input').value=state.seed;
+const sw=document.getElementById('col-switch');sw.innerHTML=[1,2,3,4].map(function(n){return '<button class="act" type="button" data-cols="'+n+'" aria-pressed="'+(n===state.columnCount?'true':'false')+'">'+n+' 列</button>';}).join('');
+sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){setAutoColumns(false);document.getElementById('auto-toggle').setAttribute('aria-pressed','false');setColumns(Number(b.getAttribute('data-cols')),false);});});
+document.getElementById('auto-toggle').setAttribute('aria-pressed',state.autoColumns?'true':'false');
+document.getElementById('focus-visual').setAttribute('aria-pressed',state.focusMode==='visual'?'true':'false');
+document.getElementById('focus-reading').setAttribute('aria-pressed',state.focusMode==='reading'?'true':'false');}
+function renderBoard(){boardEl.innerHTML=state.columns.map(function(col,ci){return '<div class="col" data-col="'+ci+'">'+col.map(function(id){const card=state.byId[id];let lines='';for(let k=0;k<card.lines;k++){lines+='<div class="skl" style="width:'+(88-k*13)+'%"></div>';}return '<article class="mcard'+(id===state.focusId?' focused':'')+'" tabindex="0" data-id="'+id+'" aria-label="'+escapeHtml(cardLabel(id))+'" style="height:'+card.height+'px"><div class="head"><span class="badge">#'+(card.index+1)+'</span><span class="topic">'+escapeHtml(card.topic)+'</span><button class="del" type="button" data-del="'+id+'" aria-label="删除卡片 #'+(card.index+1)+'「'+escapeHtml(card.topic)+'」" tabindex="-1">×</button></div>'+lines+'<div class="meta">第 '+(ci+1)+' 列 · 高 '+card.height+'px · 虚构占位</div></article>';}).join('')+'</div>';}).join('');
+boardEl.querySelectorAll('.mcard').forEach(function(el){const id=el.getAttribute('data-id');
+el.addEventListener('click',function(e){if(e.target.closest('[data-del]'))return;state.focusId=id;renderBoardOnly();el.focus();});
+el.addEventListener('focus',function(){if(state.focusId!==id){state.focusId=id;renderBoardOnly();}});});
+boardEl.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();removeCard(b.getAttribute('data-del'));});});}
+function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus&&state.focusId){const el=boardEl.querySelector('.mcard[data-id="'+state.focusId+'"]');if(el)el.focus();}}
+function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+hooks.render=renderAll;
+function focusCard(id){if(!id||!state.byId[id])return;state.focusId=id;renderBoardOnly();const el=boardEl.querySelector('.mcard[data-id="'+id+'"]');if(el)el.focus();}
+function onBoardKeydown(e){const el=e.target.closest?e.target.closest('.mcard'):null;if(!el)return;const id=el.getAttribute('data-id');const k=e.key;
+if(k==='ArrowLeft'){e.preventDefault();focusCard(focusNeighbor(id,'left'));}
+else if(k==='ArrowRight'){e.preventDefault();focusCard(focusNeighbor(id,'right'));}
+else if(k==='ArrowUp'){e.preventDefault();focusCard(focusNeighbor(id,'up'));}
+else if(k==='ArrowDown'){e.preventDefault();focusCard(focusNeighbor(id,'down'));}
+else if(k==='Delete'||k==='Backspace'){e.preventDefault();removeCard(id);if(state.focusId)focusCard(state.focusId);}}
+boardEl.addEventListener('keydown',onBoardKeydown);
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();});
+document.getElementById('add-batch').addEventListener('click',function(){addBatch();});
+document.getElementById('rebalance').addEventListener('click',function(){rebalance();});
+document.getElementById('restart').addEventListener('click',function(){restartLayout();});
+document.getElementById('auto-toggle').addEventListener('click',function(){const on=setAutoColumns(!state.autoColumns);this.setAttribute('aria-pressed',on?'true':'false');if(on)scheduleAutoColumns();});
+document.getElementById('focus-visual').addEventListener('click',function(){setFocusMode('visual');});
+document.getElementById('focus-reading').addEventListener('click',function(){setFocusMode('reading');});
+let autoTimer=0;
+function scheduleAutoColumns(){if(!state.autoColumns)return;window.clearTimeout(autoTimer);autoTimer=window.setTimeout(function(){setColumns(columnsForWidth(boardEl.clientWidth),true);},150);}
+if(window.ResizeObserver){const ro=new ResizeObserver(function(){scheduleAutoColumns();});ro.observe(boardEl);}
+newLayout(DEFAULT_SEED);
+</script>
+</body>
+</html>

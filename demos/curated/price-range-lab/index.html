@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>价格区间双滑杆 · 直方图联动与输入同步</title>
+<style>
+/* TUNING
+   主题：商城筛选纸面 + 深青区间强调；直方图区间内实色、区间外淡化，
+   跨界柱按重叠比例渐变，不只靠颜色——命中计数与样本清单同步给出数字。
+   布局：桌面左筛选卡右控制栏，860px 以下单列；直方图与滑杆同宽对齐同一价格轴。
+   交互：吸附步长 10/25/50、最小间隔 0–200、预设区间；双手柄不可交叉，
+   aria-valuemin/max 随对方手柄更新（APG Multi-Thumb 方向）。 */
+:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#1e2422;--muted:#6a736d;--line:#ddd6c8;--accent:#0f6a5c;--accent-soft:#d8ebe4;--bar:#c9d8d2;--warn:#b3402e;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:26px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.readout{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.readout .big{font-size:21px;font-weight:700}
+.readout .muted{color:var(--muted);font-size:13.5px}
+.hist{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:2px solid var(--line);padding:0 14px}
+.hist .col{flex:1;min-width:0;border-radius:3px 3px 0 0;background:var(--bar);position:relative}
+.hist .col .fill{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0;background:var(--accent)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;padding:4px 14px 0;font-variant-numeric:tabular-nums}
+.slider-zone{position:relative;height:56px;margin:2px 14px 0;touch-action:none}
+.rail{position:absolute;left:0;right:0;top:26px;height:6px;border-radius:99px;background:#e4ddcd}
+.band{position:absolute;top:26px;height:6px;border-radius:99px;background:var(--accent);cursor:grab}
+.band:active{cursor:grabbing}
+.thumb{position:absolute;top:29px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--accent);transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
+.thumb:hover{box-shadow:0 0 0 5px var(--accent-soft)}
+.thumb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.thumb .tag{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.inputs{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.inputs label{font-size:13.5px;color:var(--muted)}
+.inputs input{width:110px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-variant-numeric:tabular-nums}
+.inputs input[aria-invalid="true"]{border-color:var(--warn);outline:2px solid #f3d3cc}
+.inputs .err{color:var(--warn);font-size:13px;min-height:1.2em}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 14px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.samples{margin:16px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.samples li{display:flex;justify-content:space-between;gap:14px;padding:8px 2px;border-bottom:1px solid #eee7d8;font-variant-numeric:tabular-nums}
+.samples .empty{color:var(--muted)}
+.controls h2{font-size:16px;margin:0 0 10px}
+.controls .group{border-top:1px solid var(--line);padding:12px 0}
+.controls .group:first-of-type{border-top:0;padding-top:0}
+.controls label{display:block;font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.controls select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.controls input[type="range"]{width:100%}
+.controls .val{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.controls p{color:var(--muted);font-size:13px;margin:6px 0 0}
+footer{color:var(--muted);font-size:13px;margin-top:22px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.hist{height:110px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>价格区间双滑杆</h1>
+<p>虚构商城 240 件商品的价格分布。拖动双手柄或中间区间带选价，直方图按重叠比例高亮，命中计数与样本同步；最低/最高价输入框与滑杆双向同步。手柄不可交叉，最小间隔与吸附步长可在右侧调整。商品与价格均为虚构演示数据。</p>
+</header>
+<div class="layout">
+<section class="card" aria-labelledby="filterTitle">
+<h2 id="filterTitle">价格筛选</h2>
+<p class="sub">键盘：聚焦手柄后 ←/→ 步进、Shift+←/→ 大步、PageUp/PageDown ±100、Home/End 到允许边界。</p>
+<div class="readout">
+<span class="big" id="rangeText">¥0 – ¥1000</span>
+<span id="hitText">命中 240 / 240 件（100%）</span>
+<span class="muted" id="medianText"></span>
+</div>
+<div class="hist" id="hist" aria-hidden="true"></div>
+<div class="axis" aria-hidden="true"><span>¥0</span><span>¥250</span><span>¥500</span><span>¥750</span><span>¥1000+</span></div>
+<div class="slider-zone" id="zone">
+<div class="rail"></div>
+<div class="band" id="band" title="拖动整体移动区间"></div>
+<button type="button" class="thumb" id="thumbLow" role="slider" aria-label="最低价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0"><span class="tag" id="tagLow">¥0</span></button>
+<button type="button" class="thumb" id="thumbHigh" role="slider" aria-label="最高价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000"><span class="tag" id="tagHigh">¥1000</span></button>
+</div>
+<div class="inputs">
+<label for="inputLow">最低价 ¥</label><input id="inputLow" inputmode="numeric" value="0">
+<span aria-hidden="true">–</span>
+<label for="inputHigh">最高价 ¥</label><input id="inputHigh" inputmode="numeric" value="1000">
+<button type="button" id="clearBtn">清除区间</button>
+<span class="err" id="inputErr" role="alert"></span>
+</div>
+<div class="presets" id="presets" role="group" aria-label="预设区间"></div>
+<ul class="samples" id="samples" aria-label="命中商品样本"></ul>
+</section>
+<aside class="card controls" aria-labelledby="ctlTitle">
+<h2 id="ctlTitle">调节</h2>
+<div class="group">
+<label for="snapSel">吸附步长</label>
+<select id="snapSel"><option value="1">不吸附（¥1）</option><option value="10" selected>¥10</option><option value="25">¥25</option><option value="50">¥50</option></select>
+<p>拖拽与键盘步进都按步长取整；输入框填写的值同样吸附并在失焦时回写。</p>
+</div>
+<div class="group">
+<label for="gapRange">最小间隔 <span class="val" id="gapVal">¥50</span></label>
+<input type="range" id="gapRange" min="0" max="200" step="10" value="50">
+<p>两手柄至少相距此值；调大时若当前区间太窄，自动向两侧撑开。</p>
+</div>
+<div class="group">
+<label for="binsSel">直方图分箱</label>
+<select id="binsSel"><option value="20">20 箱（每箱 ¥50）</option><option value="40" selected>40 箱（每箱 ¥25）</option><option value="50">50 箱（每箱 ¥20）</option></select>
+<p>跨界箱按与区间的重叠比例填充，不整箱翻转。</p>
+</div>
+<div class="group">
+<p>无障碍：每个手柄是独立 slider 且都在 Tab 序列中；最低价手柄的 aria-valuemax 随最高价更新、反之亦然，避免读屏报出不可达的值。</p>
+</div>
+</aside>
+</div>
+<footer>交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/">W3C APG Slider (Multi-Thumb) Pattern</a>（双手柄价格区间、手柄不可交叉、依赖的 aria-valuemin/max 随对方更新）；独立重实现，未复制 APG 示例源码。APG 以 W3C Software and Document License 发布。</footer>
+<p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+<script>
+"use strict";
+/* PARAMS：价格域、分布种子与默认约束，精调时先改这里。 */
+const PARAMS={min:0,max:1000,count:240,seed:20261207,snap:10,minGap:50,bins:40};
+const PRESETS=[["全部",0,1000],["¥200 以内",0,200],["¥200–500",200,500],["¥500–800",500,800],["¥800 以上",800,1000]];
+const NAMES=["帆布托特包","陶瓷马克杯","无线耳机","机械键盘","台灯","保温杯","瑜伽垫","蓝牙音箱","双肩包","香薰蜡烛","电热水壶","折叠椅","护眼台灯","运动水壶","桌面收纳盒","羊毛围巾","电动牙刷","空气炸锅","绿植盆栽","笔记本套装"];
+/* 固定种子生成价格：对数正态偏向低价，长尾到 1000。 */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function generateProducts(){
+  const rnd=mulberry32(PARAMS.seed),items=[];
+  for(let i=0;i<PARAMS.count;i++){
+    const u=Math.max(rnd(),1e-6),v=rnd();
+    const gauss=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+    const price=Math.round(Math.min(PARAMS.max,Math.max(5,Math.exp(5.55+0.72*gauss))));
+    items.push({name:NAMES[i%NAMES.length]+" "+(Math.floor(i/NAMES.length)+1)+" 号",price});
+  }
+  return items.sort((a,b)=>a.price-b.price);
+}
+const PRODUCTS=generateProducts();
+const state={low:PARAMS.min,high:PARAMS.max,snap:PARAMS.snap,minGap:PARAMS.minGap,bins:PARAMS.bins};
+const $=id=>document.getElementById(id);
+const els={hist:$("hist"),zone:$("zone"),band:$("band"),low:$("thumbLow"),high:$("thumbHigh"),tagLow:$("tagLow"),tagHigh:$("tagHigh"),inLow:$("inputLow"),inHigh:$("inputHigh"),err:$("inputErr"),range:$("rangeText"),hit:$("hitText"),median:$("medianText"),samples:$("samples"),live:$("live"),presets:$("presets")};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const snapValue=v=>Math.round(v/state.snap)*state.snap;
+const pct=v=>(v-PARAMS.min)/(PARAMS.max-PARAMS.min)*100;
+/* 区间唯一入口：吸附、钳制、最小间隔都在这里收口。
+   anchor 指定被操作的一端，另一端不动；撑不开时锚端退让。 */
+function setRange(low,high,anchor,announce){
+  low=snapValue(clamp(low,PARAMS.min,PARAMS.max));
+  high=snapValue(clamp(high,PARAMS.min,PARAMS.max));
+  if(high-low<state.minGap){
+    if(anchor==="low")low=high-state.minGap;
+    else if(anchor==="high")high=low+state.minGap;
+    else{const mid=(low+high)/2;low=mid-state.minGap/2;high=mid+state.minGap/2;}
+    if(low<PARAMS.min){high+=PARAMS.min-low;low=PARAMS.min;}
+    if(high>PARAMS.max){low-=high-PARAMS.max;high=PARAMS.max;}
+    low=clamp(snapValue(low),PARAMS.min,PARAMS.max-state.minGap);
+    high=clamp(snapValue(high),low+state.minGap,PARAMS.max);
+  }
+  state.low=low;state.high=high;
+  render();
+  if(announce)announceRange();
+}
+function hits(){return PRODUCTS.filter(p=>p.price>=state.low&&p.price<=state.high);}
+function medianOf(list){if(!list.length)return null;const m=list.length>>1;return list.length%2?list[m].price:Math.round((list[m-1].price+list[m].price)/2);}
+function announceRange(){
+  const n=hits().length;
+  els.live.textContent="价格区间 ¥"+state.low+" 到 ¥"+state.high+"，命中 "+n+" 件商品。";
+}
+function renderHistogram(){
+  const width=(PARAMS.max-PARAMS.min)/state.bins,counts=new Array(state.bins).fill(0);
+  for(const p of PRODUCTS)counts[clamp(Math.floor((p.price-PARAMS.min)/width),0,state.bins-1)]++;
+  const peak=Math.max(...counts,1);
+  els.hist.textContent="";
+  counts.forEach((c,i)=>{
+    const binLow=PARAMS.min+i*width,binHigh=binLow+width;
+    const overlap=clamp((Math.min(binHigh,state.high)-Math.max(binLow,state.low))/width,0,1);
+    const col=document.createElement("div");col.className="col";
+    col.style.height=Math.max(3,c/peak*100)+"%";
+    const fill=document.createElement("div");fill.className="fill";
+    fill.style.height=(overlap*100)+"%";
+    col.appendChild(fill);els.hist.appendChild(col);
+  });
+}
+function render(){
+  const list=hits();
+  els.range.textContent="¥"+state.low+" – ¥"+state.high;
+  els.hit.textContent="命中 "+list.length+" / "+PRODUCTS.length+" 件（"+Math.round(list.length/PRODUCTS.length*100)+"%）";
+  const med=medianOf(list);
+  els.median.textContent=med==null?"区间内无商品":"命中中位价 ¥"+med;
+  els.band.style.left=pct(state.low)+"%";
+  els.band.style.width=(pct(state.high)-pct(state.low))+"%";
+  els.low.style.left=pct(state.low)+"%";
+  els.high.style.left=pct(state.high)+"%";
+  els.tagLow.textContent="¥"+state.low;
+  els.tagHigh.textContent="¥"+state.high;
+  /* APG：依赖边界随对方手柄更新。 */
+  els.low.setAttribute("aria-valuenow",state.low);
+  els.low.setAttribute("aria-valuemax",state.high-state.minGap);
+  els.low.setAttribute("aria-valuetext","最低价 ¥"+state.low);
+  els.high.setAttribute("aria-valuenow",state.high);
+  els.high.setAttribute("aria-valuemin",state.low+state.minGap);
+  els.high.setAttribute("aria-valuetext","最高价 ¥"+state.high);
+  if(document.activeElement!==els.inLow)els.inLow.value=state.low;
+  if(document.activeElement!==els.inHigh)els.inHigh.value=state.high;
+  [...els.presets.children].forEach(btn=>{
+    btn.setAttribute("aria-pressed",String(+btn.dataset.low===state.low&&+btn.dataset.high===state.high));
+  });
+  renderHistogram();
+  els.samples.textContent="";
+  if(!list.length){
+    const li=document.createElement("li");li.className="empty";
+    li.textContent="该区间没有商品，试试放宽区间或点「清除区间」。";
+    els.samples.appendChild(li);
+  }else{
+    const step=Math.max(1,Math.floor(list.length/6));
+    for(let i=0;i<list.length&&els.samples.children.length<6;i+=step){
+      const li=document.createElement("li");
+      const a=document.createElement("span");a.textContent=list[i].name;
+      const b=document.createElement("span");b.textContent="¥"+list[i].price;
+      li.append(a,b);els.samples.appendChild(li);
+    }
+  }
+}
+/* 指针：手柄拖拽、区间带整体移动、点轨道跳到最近手柄。 */
+function priceFromPointer(e){
+  const r=els.zone.getBoundingClientRect();
+  return PARAMS.min+clamp((e.clientX-r.left)/r.width,0,1)*(PARAMS.max-PARAMS.min);
+}
+let drag=null;
+function startDrag(mode,e){
+  drag={mode,startPrice:priceFromPointer(e),startLow:state.low,startHigh:state.high};
+  e.currentTarget.setPointerCapture(e.pointerId);
+  e.preventDefault();
+}
+function moveDrag(e){
+  if(!drag)return;
+  const p=priceFromPointer(e);
+  if(drag.mode==="low")setRange(p,state.high,"low");
+  else if(drag.mode==="high")setRange(state.low,p,"high");
+  else{
+    const span=drag.startHigh-drag.startLow;
+    let low=snapValue(drag.startLow+(p-drag.startPrice));
+    low=clamp(low,PARAMS.min,PARAMS.max-span);
+    state.low=low;state.high=low+span;render();
+  }
+}
+function endDrag(){if(drag){drag=null;announceRange();}}
+els.low.addEventListener("pointerdown",e=>startDrag("low",e));
+els.high.addEventListener("pointerdown",e=>startDrag("high",e));
+els.band.addEventListener("pointerdown",e=>startDrag("band",e));
+for(const el of [els.low,els.high,els.band]){
+  el.addEventListener("pointermove",moveDrag);
+  el.addEventListener("pointerup",endDrag);
+  el.addEventListener("pointercancel",endDrag);
+}
+els.zone.addEventListener("pointerdown",e=>{
+  if(e.target!==els.zone&&!e.target.classList.contains("rail"))return;
+  const p=priceFromPointer(e);
+  if(Math.abs(p-state.low)<=Math.abs(p-state.high)){setRange(p,state.high,"low",true);els.low.focus();}
+  else{setRange(state.low,p,"high",true);els.high.focus();}
+});
+/* 键盘：方向键步进、Shift 大步、PageUp/Down ±100、Home/End 到允许边界。 */
+function onThumbKeydown(which,e){
+  const cur=which==="low"?state.low:state.high;
+  const lo=which==="low"?PARAMS.min:state.low+state.minGap;
+  const hi=which==="low"?state.high-state.minGap:PARAMS.max;
+  const step=state.snap*(e.shiftKey?10:1);
+  let next=null;
+  if(e.key==="ArrowLeft"||e.key==="ArrowDown")next=cur-step;
+  else if(e.key==="ArrowRight"||e.key==="ArrowUp")next=cur+step;
+  else if(e.key==="PageDown")next=cur-100;
+  else if(e.key==="PageUp")next=cur+100;
+  else if(e.key==="Home")next=lo;
+  else if(e.key==="End")next=hi;
+  if(next==null)return;
+  e.preventDefault();
+  next=clamp(next,lo,hi);
+  if(which==="low")setRange(next,state.high,"low",true);
+  else setRange(state.low,next,"high",true);
+}
+els.low.addEventListener("keydown",e=>onThumbKeydown("low",e));
+els.high.addEventListener("keydown",e=>onThumbKeydown("high",e));
+/* 输入框双向同步：解析、校验、钳制，错误就地提示且不改区间。 */
+function parsePriceInput(input){
+  const raw=input.value.trim().replace(/[¥,，\s]/g,"");
+  if(!/^\d+$/.test(raw))return null;
+  return clamp(+raw,PARAMS.min,PARAMS.max);
+}
+function commitInput(which){
+  const input=which==="low"?els.inLow:els.inHigh;
+  const v=parsePriceInput(input);
+  if(v==null){
+    input.setAttribute("aria-invalid","true");
+    els.err.textContent="请输入 0–1000 的整数价格。";
+    input.value=which==="low"?state.low:state.high;
+    return;
+  }
+  input.removeAttribute("aria-invalid");els.err.textContent="";
+  if(which==="low")setRange(v,state.high,"low",true);
+  else setRange(state.low,v,"high",true);
+  input.value=which==="low"?state.low:state.high;
+}
+for(const [which,input] of [["low",els.inLow],["high",els.inHigh]]){
+  input.addEventListener("change",()=>commitInput(which));
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"){commitInput(which);input.blur();}});
+}
+/* 预设与清除。 */
+for(const [label,low,high] of PRESETS){
+  const btn=document.createElement("button");
+  btn.type="button";btn.textContent=label;btn.dataset.low=low;btn.dataset.high=high;
+  btn.setAttribute("aria-pressed","false");
+  btn.addEventListener("click",()=>setRange(low,high,null,true));
+  els.presets.appendChild(btn);
+}
+$("clearBtn").addEventListener("click",()=>setRange(PARAMS.min,PARAMS.max,null,true));
+/* 控制栏。 */
+$("snapSel").addEventListener("change",e=>{state.snap=+e.target.value;setRange(state.low,state.high,null,true);});
+$("gapRange").addEventListener("input",e=>{
+  state.minGap=+e.target.value;
+  $("gapVal").textContent="¥"+state.minGap;
+  setRange(state.low,state.high,null);
+});
+$("gapRange").addEventListener("change",announceRange);
+$("binsSel").addEventListener("change",e=>{state.bins=+e.target.value;render();});
+setRange(100,600,null);
+</script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线钢琴 · 指法练习、节拍器与曲目进度</title>
+<style>
+/* TUNING
+主题：琴房暖白底 + 墨黑琴键 + 朱红点缀；时段占用、陪练阶段、目标琴键与节拍重音
+均用文字加边框/标记双表达，不只靠颜色区分。曲目与价格虚构，琴键为内嵌示意。
+布局阈值：>1040px 左侧曲目/键盘/节拍器/课时包/时段 + 右侧试算/陪练栏；<1040px 单列。
+可调交互：曲目在 PIECES，指法序列在 SEQUENCE_POOL，小节池在 SECTION_POOL，
+课时包在 PACKAGES，附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
+*/
+:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#7a7264;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#f2efe9 0 6px,#ddd4c4 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,.key:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.task b{display:block;font-size:15px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.task.now{border-style:dashed}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+.keyboard{position:relative;display:flex;border:1px solid var(--ink);border-radius:0 0 12px 12px;overflow:hidden;background:#fff}
+.key{position:relative;flex:1;height:170px;border:none;border-right:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;padding-bottom:8px}
+.key:last-child{border-right:none}
+.key .note{font-size:11px;color:var(--muted)}
+.key .finger{display:none;min-width:20px;height:20px;line-height:20px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;text-align:center}
+.key.target{background:var(--accent-soft);box-shadow:inset 0 -6px 0 var(--accent)}
+.key.target .finger{display:block}
+.key.hit{background:var(--ok-soft)}
+.key.black{position:absolute;top:0;width:4.2%;height:104px;background:#26221d;color:#fff;z-index:2;border-radius:0 0 6px 6px;transform:translateX(-50%);justify-content:flex-end;padding-bottom:6px}
+.key.black .note{color:#cfc8ba}
+.key.black.target{background:#5a231c;box-shadow:inset 0 -6px 0 var(--accent)}
+.beats{display:flex;gap:10px;align-items:center;margin:10px 0}
+.beat{width:26px;height:26px;border-radius:999px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.beat.on{border-color:var(--accent);background:var(--accent);color:#fff;font-weight:700}
+.beat.accent{border-width:3px}
+.bpm{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}.key{height:132px}.key.black{height:82px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线钢琴 · 指法练习、节拍器与曲目进度</h1>
+<p class="lede">虚构演示：曲目、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音频，琴键为内嵌示意，声音默认关闭、开启后仅由你的点击触发且可随时静音，不真上课、不联网、不保存。先筛选练习曲目，再按朱红目标键与指法编号弹奏序列，用节拍器稳住速度，勾选音阶小节推进进度。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-book">
+<h2 id="h-book">1 · 选练习曲目</h2>
+<div class="chips" id="key-chips" role="group" aria-label="按调号筛选"></div>
+<div class="row">
+<label>难度 <select id="level" aria-label="难度">
+<option value="全部">全部</option><option value="入门">入门</option><option value="进阶">进阶</option><option value="高阶">高阶</option>
+</select></label>
+<label>小节上限 <select id="section-cap" aria-label="小节上限">
+<option value="0">不限</option><option value="8">8 节内</option><option value="10">10 节内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="priceAsc">单节价低到高</option><option value="sections">小节少到多</option><option value="learners">学员数</option>
+</select></label>
+</div>
+<div class="options" id="books" style="margin-top:12px"></div>
+<p class="hint" id="book-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-keys">
+<h2 id="h-keys">2 · 虚拟键盘指法练习</h2>
+<div class="keyboard" id="keyboard" role="group" aria-label="虚拟钢琴键盘示意，两组八度"></div>
+<p class="hint" id="seq-hint"></p>
+<div class="row">
+<button class="act" type="button" id="seq-reset">重练本条序列</button>
+<button class="act" type="button" id="sound" aria-pressed="false">声音：关</button>
+<span class="hint">也可使用电脑键盘 A W S E D F T G Y H U J K O L P 映射弹奏（示意）。</span>
+</div>
+<h3>节拍器（视觉拍点）</h3>
+<div class="row">
+<button class="act" type="button" id="bpm-down" aria-label="速度减慢 4 BPM">−4</button>
+<span class="bpm" id="bpm-label">72 BPM</span>
+<button class="act" type="button" id="bpm-up" aria-label="速度加快 4 BPM">+4</button>
+<label>拍号 <select id="time-sig" aria-label="拍号">
+<option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option>
+</select></label>
+<button class="act primary" type="button" id="metro" aria-pressed="false">启动节拍器</button>
+<button class="act" type="button" id="beat-next">手动下一拍</button>
+</div>
+<div class="beats" id="beats" aria-hidden="true"></div>
+<p class="hint" id="beat-hint"></p>
+<div id="sections-area" style="margin-top:12px"></div>
+<h3>练习打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 陪练课时包与附加项</h2>
+<div class="options" id="packages"></div>
+<h3>附加项</h3>
+<div class="chips" id="addons" role="group" aria-label="附加项"></div>
+<p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。单节价为一次陪练点评的价格。</p>
+</section>
+<section class="panel" aria-labelledby="h-slot">
+<h2 id="h-slot">4 · 预约陪练时段</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">时段按曲目独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book">预约陪练（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">陪练进度</h2>
+<div id="order"><p class="hint">尚未预约陪练。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。曲目与价格均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["09:00","11:00","14:00","16:00","19:00"],cancelFreeHours:12,cancelRate:0.2,bpmMin:40,bpmMax:208};
+const KEY_SIGS=["全部","C大调","G大调","F大调","D大调"];
+const SECTION_POOL=["音阶上行","音阶下行","琶音分解","和弦转位","左手伴奏","右手旋律","双手对位","节奏型练习","弱起小节","装饰音","踏板配合","全曲连贯"];
+const PIECES=[
+{id:"k1",name:"清晨音阶",keySig:"C大调",level:"入门",sectionCount:8,rating:4.8,learners:4200,priceCents:9000,offset:0,bpm:72,note:"五指位置与穿指"},
+{id:"k2",name:"河畔小步",keySig:"G大调",level:"入门",sectionCount:8,rating:4.7,learners:3600,priceCents:9500,offset:1,bpm:80,note:"升 F 与跳音"},
+{id:"k3",name:"田园回旋",keySig:"F大调",level:"进阶",sectionCount:10,rating:4.9,learners:2200,priceCents:12000,offset:2,bpm:92,note:"降 B 与左手阿尔贝蒂"},
+{id:"k4",name:"星夜练习曲",keySig:"C大调",level:"进阶",sectionCount:10,rating:4.8,learners:1900,priceCents:13000,offset:0,bpm:100,note:"跨指与连奏"},
+{id:"k5",name:"春风快板",keySig:"D大调",level:"进阶",sectionCount:12,rating:4.9,learners:1500,priceCents:14000,offset:1,bpm:112,note:"双升号与八度"},
+{id:"k6",name:"雨后圆舞",keySig:"G大调",level:"高阶",sectionCount:12,rating:4.9,learners:880,priceCents:18000,offset:0,bpm:120,note:"三拍子踏板"},
+{id:"k7",name:"山外山",keySig:"F大调",level:"高阶",sectionCount:12,rating:4.8,learners:760,priceCents:19000,offset:3,bpm:66,note:"和弦歌唱性"},
+{id:"k8",name:"晨光奏鸣",keySig:"D大调",level:"高阶",sectionCount:12,rating:4.9,learners:690,priceCents:20000,offset:0,bpm:126,note:"快速音阶跑动"}];
+const WHITE_NOTES=["C4","D4","E4","F4","G4","A4","B4","C5","D5","E5","F5","G5","A5","B5"];
+const BLACK_NOTES=[{note:"C#4",after:0},{note:"D#4",after:1},{note:"F#4",after:3},{note:"G#4",after:4},{note:"A#4",after:5},{note:"C#5",after:7},{note:"D#5",after:8},{note:"F#5",after:10},{note:"G#5",after:11},{note:"A#5",after:12}];
+const NOTE_FREQ={C4:261.63,"C#4":277.18,D4:293.66,"D#4":311.13,E4:329.63,F4:349.23,"F#4":369.99,G4:392,"G#4":415.3,A4:440,"A#4":466.16,B4:493.88,C5:523.25,"C#5":554.37,D5:587.33,"D#5":622.25,E5:659.25,F5:698.46,"F#5":739.99,G5:783.99,"G#5":830.61,A5:880,"A#5":932.33,B5:987.77};
+const SEQUENCE_POOL=[
+[{note:"C4",finger:1},{note:"D4",finger:2},{note:"E4",finger:3},{note:"F4",finger:1},{note:"G4",finger:2},{note:"A4",finger:3},{note:"B4",finger:4},{note:"C5",finger:5}],
+[{note:"G4",finger:1},{note:"A4",finger:2},{note:"B4",finger:3},{note:"C5",finger:1},{note:"D5",finger:2},{note:"E5",finger:3},{note:"F#5",finger:4},{note:"G5",finger:5}],
+[{note:"F4",finger:1},{note:"G4",finger:2},{note:"A4",finger:3},{note:"A#4",finger:4},{note:"C5",finger:1},{note:"D5",finger:2},{note:"E5",finger:3},{note:"F5",finger:4}],
+[{note:"D4",finger:1},{note:"E4",finger:2},{note:"F#4",finger:3},{note:"G4",finger:1},{note:"A4",finger:2},{note:"B4",finger:3},{note:"C#5",finger:4},{note:"D5",finger:5}]];
+const KEY_MAP={a:"C4",w:"C#4",s:"D4",e:"D#4",d:"E4",f:"F4",t:"F#4",g:"G4",y:"G#4",h:"A4",u:"A#4",j:"B4",k:"C5",o:"C#5",l:"D5",p:"D#5",";":"E5"};
+const PACKAGES=[
+{id:"p1",name:"单次陪练",count:1,discount:1,note:"先陪一次"},
+{id:"p10",name:"10 节课时包",count:10,discount:0.95,note:"95 折"},
+{id:"p20",name:"20 节课时包",count:20,discount:0.88,note:"88 折"}];
+const ADDONS=[
+{id:"fingering",name:"指法精讲包",cents:11900},
+{id:"oneonone",name:"1 对 1 纠错",cents:18900},
+{id:"recital",name:"汇报演出名额",cents:14900}];
+const CHECKIN_MINUTES=[15,30,45];
+const STAGES=["待上课","陪练中","反馈中","已完成"];
+const REDUCED=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+let state;let metroTimer=null;let audioCtx=null;
+function initialState(){return{keySig:"全部",level:"全部",sectionCap:0,sort:"rating",pieceId:"k1",seqIndex:0,seqCorrect:0,seqWrong:0,lastHit:null,sound:false,bpm:72,beatsPerBar:4,beat:0,beatTotal:0,metroOn:false,doneSections:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function pieceById(id){return PIECES.find(b=>b.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function filterPieces(){return PIECES.filter(b=>(state.keySig==="全部"||b.keySig===state.keySig)&&(state.level==="全部"||b.level===state.level)&&(state.sectionCap===0||b.sectionCount<=state.sectionCap));}
+function sortPieces(list){const arr=list.slice();if(state.sort==="priceAsc")arr.sort((a,b)=>a.priceCents-b.priceCents||b.rating-a.rating);else if(state.sort==="sections")arr.sort((a,b)=>a.sectionCount-b.sectionCount||b.rating-a.rating);else if(state.sort==="learners")arr.sort((a,b)=>b.learners-a.learners);else arr.sort((a,b)=>b.rating-a.rating||b.learners-a.learners);return arr;}
+function setKeySig(v){state.keySig=v;renderAll();}
+function setLevel(v){state.level=v;renderAll();}
+function setSectionCap(v){state.sectionCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function sequenceOf(piece){return SEQUENCE_POOL[piece.offset%SEQUENCE_POOL.length];}
+function targetNote(){const seq=sequenceOf(pieceById(state.pieceId));return state.seqIndex<seq.length?seq[state.seqIndex]:null;}
+function selectPiece(id){state.pieceId=id;state.slotKey=null;state.seqIndex=0;state.seqCorrect=0;state.seqWrong=0;state.lastHit=null;const b=pieceById(id);state.bpm=b.bpm;announce("已选择曲目 "+b.name+"（"+b.keySig+" · "+b.level+"），建议速度 "+b.bpm+" BPM");renderAll();}
+function playTone(note){if(!state.sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.frequency.value=NOTE_FREQ[note]||440;gain.gain.setValueAtTime(0.12,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.6);osc.connect(gain).connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+0.65);}catch(e){}}
+function toggleSound(){state.sound=!state.sound;announce("声音已"+(state.sound?"开启（仅由你的弹奏触发）":"关闭"));renderAll();}
+function pressKey(note){playTone(note);const target=targetNote();state.lastHit=note;if(!target){announce("本条指法序列已完成，可重练或自由弹奏 "+note);renderAll();return;}if(note===target.note){state.seqCorrect++;state.seqIndex++;const next=targetNote();announce(next?"正确："+note+"（"+target.finger+" 指），下一个 "+next.note+"（"+next.finger+" 指）":"序列完成：共 "+state.seqCorrect+" 个正确、"+state.seqWrong+" 次错音");if(!next)log(pieceById(state.pieceId).name+" 指法序列完成，错音 "+state.seqWrong+" 次。");}else{state.seqWrong++;announce("错音：按了 "+note+"，目标是 "+target.note+"（"+target.finger+" 指）");}renderAll();}
+function resetSequence(){state.seqIndex=0;state.seqCorrect=0;state.seqWrong=0;state.lastHit=null;announce("指法序列已重练。");renderAll();}
+function onPianoKeydown(ev){if(ev.metaKey||ev.ctrlKey||ev.altKey)return;const tag=(ev.target&&ev.target.tagName)||"";if(tag==="SELECT"||tag==="INPUT"||tag==="TEXTAREA")return;const note=KEY_MAP[ev.key.toLowerCase()];if(note){ev.preventDefault();pressKey(note);}}
+function stepBpm(delta){state.bpm=Math.min(PARAMS.bpmMax,Math.max(PARAMS.bpmMin,state.bpm+delta));announce("节拍器速度 "+state.bpm+" BPM");if(state.metroOn&&!REDUCED)startMetroTimer();renderAll();}
+function setTimeSig(v){state.beatsPerBar=Number(v);state.beat=0;announce("拍号已切换为 "+v+(v==="6"?"/8":"/4"));renderAll();}
+function nextBeat(){state.beat=state.beat%state.beatsPerBar+1;state.beatTotal++;if(state.beat===1)announce("节拍器：第 1 拍（重音），累计 "+state.beatTotal+" 拍");renderBeats();}
+function startMetroTimer(){stopMetroTimer();metroTimer=setInterval(nextBeat,Math.round(60000/state.bpm));}
+function stopMetroTimer(){if(metroTimer){clearInterval(metroTimer);metroTimer=null;}}
+function toggleMetronome(){state.metroOn=!state.metroOn;if(state.metroOn){if(REDUCED){announce("已开启节拍计数（减少动效：静态计数，请用手动下一拍推进）");}else{startMetroTimer();announce("节拍器已启动："+state.bpm+" BPM");}}else{stopMetroTimer();announce("节拍器已停止，累计 "+state.beatTotal+" 拍");}renderAll();}
+function sectionsOf(piece){const out=[];for(let i=0;i<piece.sectionCount;i++)out.push(SECTION_POOL[(piece.offset+i)%SECTION_POOL.length]);return out;}
+function doneSet(pieceId){if(!state.doneSections[pieceId])state.doneSections[pieceId]=new Set();return state.doneSections[pieceId];}
+function sectionProgress(pieceId){const piece=pieceById(pieceId||state.pieceId);const done=doneSet(piece.id).size;const total=piece.sectionCount;return{done,total,pct:Math.round(done/total*100)};}
+function currentSection(pieceId){const piece=pieceById(pieceId||state.pieceId);const done=doneSet(piece.id);const secs=sectionsOf(piece);for(let i=0;i<secs.length;i++)if(!done.has(i))return{index:i,name:secs[i]};return null;}
+function toggleSection(i){const done=doneSet(state.pieceId);done.has(i)?done.delete(i):done.add(i);const p=sectionProgress();announce("音阶小节已完成 "+p.done+"/"+p.total+"，进度 "+p.pct+"%");renderAll();}
+function checkinOf(pieceId){if(!state.checkins[pieceId])state.checkins[pieceId]={count:0,minutes:0};return state.checkins[pieceId];}
+function practiceCheckin(minutes){if(sectionProgress().done===0){announce("请先勾选至少一个音阶小节，再练习打卡。");return;}const rec=checkinOf(state.pieceId);rec.count++;rec.minutes+=minutes;announce("练习打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(pieceById(state.pieceId).name+" 练习打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(pieceId,dayOffset,time){let h=0;const s=pieceId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(pieceId,dayOffset,time){return pieceId+"|"+dayOffset+"|"+time;}
+function slotState(dayOffset,time){const key=slotKeyOf(state.pieceId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.pieceId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
+function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.pieceId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const piece=pieceById(state.pieceId);const pkg=packageById(state.packageId);const packCents=Math.round(piece.priceCents*pkg.count*pkg.discount);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents:piece.priceCents,count:pkg.count,discount:pkg.discount,packCents,perLessonCents:Math.round(packCents/pkg.count),addonRows,addonsCents,totalCents:packCents+addonsCents};}
+function bookingBlocker(){if(state.order&&state.order.stage<3)return"已有进行中的陪练，完成或取消后再预约。";const piece=pieceById(state.pieceId);if(!filterPieces().some(b=>b.id===piece.id))return"所选曲目不在当前筛选结果中，请调整筛选或重新选择。";if(sectionProgress().done===0)return"请先勾选至少一个已完成音阶小节，再预约陪练。";if(!state.slotKey)return"请先选择陪练时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
+function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();const p=sectionProgress();state.order={pieceId:state.pieceId,packageId:state.packageId,slotKey:slotKeyOf(state.pieceId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,perLessonCents:q.perLessonCents,remaining:q.count,submittedDone:p.done,submittedTotal:p.total,bpm:state.bpm};announce("陪练预约成功（模拟），小节已完成 "+p.done+"/"+p.total+"，课时包共 "+q.count+" 节");log("已预约 "+pieceById(state.pieceId).name+" 陪练 · "+dateLabel(Number(day),time)+"，课时包 "+q.count+" 节。");renderAll();}
+function advanceOrder(){const o=state.order;if(!o||o.stage>=3)return;o.stage++;if(o.stage===3){o.remaining=Math.max(0,o.remaining-1);log("陪练反馈已生成（模拟），扣减 1 节，课时包剩余 "+o.remaining+" 节。");}announce("陪练进度："+STAGES[o.stage]);log("陪练推进到「"+STAGES[o.stage]+"」。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.perLessonCents*PARAMS.cancelRate);}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("陪练已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消陪练。":"已取消陪练，收取消费 "+formatMoney(fee)+"（演示）。");log("取消陪练，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待上课订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.pieceId,o.day,time);announce("陪练已改期到 "+dateLabel(o.day,time));log("陪练改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){stopMetroTimer();state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function renderPieces(){$("key-chips").innerHTML=KEY_SIGS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.keySig===s)+'" data-keysig="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-keysig]").forEach(b=>b.addEventListener("click",()=>setKeySig(b.dataset.keysig)));const list=sortPieces(filterPieces());$("books").innerHTML=list.length?list.map(b=>'<button type="button" class="option" aria-pressed="'+(state.pieceId===b.id)+'" data-piece="'+b.id+'"><b>'+escapeHtml(b.name)+"</b><span>"+b.keySig+" · "+b.level+" · 共 "+b.sectionCount+" 节 · 建议 "+b.bpm+" BPM</span><span>评分 "+b.rating.toFixed(1)+" · 学员 "+b.learners+" · 单节陪练 "+formatMoney(b.priceCents)+" · "+escapeHtml(b.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的曲目，请放宽条件。</p>';document.querySelectorAll("[data-piece]").forEach(b=>b.addEventListener("click",()=>selectPiece(b.dataset.piece)));const cur=pieceById(state.pieceId);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.keySig+" · "+cur.level+"）"+(list.some(b=>b.id===cur.id)?"":"；不在当前筛选结果中，预约陪练将被拦截。");}
+function renderKeyboard(){const target=targetNote();const whiteW=100/WHITE_NOTES.length;let html=WHITE_NOTES.map(note=>'<button type="button" class="key'+(target&&target.note===note?" target":"")+(state.lastHit===note?" hit":"")+'" data-note="'+note+'" aria-label="琴键 '+note+(target&&target.note===note?"，目标键，"+target.finger+" 指":"")+'"><span class="finger">'+(target&&target.note===note?target.finger:"")+'</span><span class="note">'+note+"</span></button>").join("");html+=BLACK_NOTES.map(b=>'<button type="button" class="key black'+(target&&target.note===b.note?" target":"")+(state.lastHit===b.note?" hit":"")+'" style="left:'+((b.after+1)*whiteW)+'%" data-note="'+b.note+'" aria-label="琴键 '+b.note+(target&&target.note===b.note?"，目标键，"+target.finger+" 指":"")+'"><span class="finger">'+(target&&target.note===b.note?target.finger:"")+'</span><span class="note">'+b.note+"</span></button>").join("");$("keyboard").innerHTML=html;$("keyboard").querySelectorAll("[data-note]").forEach(b=>b.addEventListener("click",()=>pressKey(b.dataset.note)));const seq=sequenceOf(pieceById(state.pieceId));$("seq-hint").textContent=target?"指法序列第 "+(state.seqIndex+1)+"/"+seq.length+" 个：目标 "+target.note+"（"+target.finger+" 指，朱红标记）；已对 "+state.seqCorrect+" 个，错音 "+state.seqWrong+" 次。":"指法序列已完成：共 "+state.seqCorrect+" 个正确、"+state.seqWrong+" 次错音，可重练或自由弹奏。";$("sound").textContent="声音："+(state.sound?"开":"关");$("sound").setAttribute("aria-pressed",state.sound);}
+function renderBeats(){$("bpm-label").textContent=state.bpm+" BPM";let html="";for(let i=1;i<=state.beatsPerBar;i++)html+='<span class="beat'+(i===1?" accent":"")+(state.beat===i?" on":"")+'">'+i+"</span>";$("beats").innerHTML=html;$("beat-hint").textContent="拍号 "+state.beatsPerBar+(state.beatsPerBar===6?"/8":"/4")+"，当前第 "+(state.beat||"—")+" 拍，累计 "+state.beatTotal+" 拍"+(REDUCED?"（减少动效：静态计数，手动下一拍推进）":"")+"；粗边为重音拍。";$("metro").textContent=state.metroOn?"停止节拍器":"启动节拍器";$("metro").setAttribute("aria-pressed",state.metroOn);}
+function renderSections(){const piece=pieceById(state.pieceId);const p=sectionProgress();const cur=currentSection();const done=doneSet(piece.id);let html='<h3>音阶小节进度</h3><p class="hint">'+escapeHtml(piece.name)+' 小节：已完成 '+p.done+"/"+p.total+' 节，进度 '+p.pct+'%。虚线框为当前小节。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="曲目小节进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';sectionsOf(piece).forEach((ch,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-section="'+i+'" aria-label="音阶小节 '+escapeHtml(ch)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+'"><b>'+escapeHtml(ch)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+"</span></button>";});html+="</div>";$("sections-area").innerHTML=html;document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click",()=>toggleSection(Number(b.dataset.section))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(piece.id);$("checkin-hint").textContent="须先勾选至少一个音阶小节才能打卡；本曲目已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
+function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+pieceById(state.pieceId).name+"未来 "+PARAMS.days+" 天。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderQuote(){const q=computeQuote();const piece=pieceById(state.pieceId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(piece.name)+" 单节陪练价</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+q.count+" 节 × "+Math.round(q.discount*100)+"%）</td><td>"+formatMoney(q.packCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"（一次性）</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（折合每节 '+formatMoney(q.perLessonCents)+'）</td><td>'+formatMoney(q.totalCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
+function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const piece=pieceById(o.pieceId);const fee=cancelFeeCents();html+="<p><b>"+escapeHtml(piece.name)+" · "+packageById(o.packageId).name+"</b><br>"+dateLabel(o.day,o.time)+" · 预约时小节已完成 "+o.submittedDone+"/"+o.submittedTotal+" · 练习速度 "+o.bpm+" BPM · 合计 "+formatMoney(o.totalCents)+"<br>课时包剩余 "+o.remaining+" 节</p>"+stageHtml(o.stage);if(o.stage===3)html+='<div class="card">陪练反馈（脚本模拟）：指法序列已稳，建议下一轮把节拍器提速 4 BPM，先保证错音不增加再追求连贯。已扣减 1 节，课时包剩余 '+o.remaining+" 节。</div>";html+='<div class="row">';if(o.stage<3)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<3)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消陪练"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未预约陪练。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderPieces();renderKeyboard();renderBeats();renderSections();renderOptions();renderSlots();renderQuote();renderOrder();}
+$("level").addEventListener("change",e=>setLevel(e.target.value));
+$("section-cap").addEventListener("change",e=>setSectionCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("seq-reset").addEventListener("click",resetSequence);
+$("sound").addEventListener("click",toggleSound);
+$("bpm-down").addEventListener("click",()=>stepBpm(-4));
+$("bpm-up").addEventListener("click",()=>stepBpm(4));
+$("time-sig").addEventListener("change",e=>setTimeSig(e.target.value));
+$("metro").addEventListener("click",toggleMetronome);
+$("beat-next").addEventListener("click",nextBeat);
+document.addEventListener("keydown",onPianoKeydown);
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book").addEventListener("click",placeOrder);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>

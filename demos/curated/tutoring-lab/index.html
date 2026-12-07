@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线家教 · 老师筛选、试听预约与课时包</title>
+<style>
+/* TUNING
+主题：暖纸底 + 靛蓝点缀；试听/正式课时段占用、课时包解锁与作业进度均用
+文字加边框/纹理双表达，不只靠颜色区分。不采集真实学生信息。
+布局阈值：>1040px 左侧老师/时段/课时包/作业 + 右侧试算/进度栏；<1040px 单列。
+可调交互：老师在 TEACHERS，时长/课时包在 DURATIONS/PACKAGES，附加服务在
+ADDONS，作业在 HOMEWORK，取消规则在 PARAMS，阶段在 TRIAL_STAGES/LESSON_STAGES。
+*/
+:root{--bg:#f3f1ea;--panel:#fffefa;--ink:#2a2c3a;--muted:#6e7186;--line:#dcd9cd;--accent:#3b4a9e;--accent-dark:#2c3878;--accent-soft:#e3e6f7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.option b{display:block;font-size:14px}
+.option span{color:var(--muted);font-size:12px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.slot.full{background:repeating-linear-gradient(45deg,#f3f1ea 0 6px,#ddd9cc 6px 12px);color:var(--muted);cursor:not-allowed}
+.slot b{display:block}
+.slot span{color:var(--muted);font-size:12px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{border-bottom:none;font-weight:700;font-size:15px}
+.meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:left}
+.task b{display:block;font-size:13px}
+.task span{color:var(--muted)}
+.task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.task[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
+.stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.lock{border:1px dashed var(--amber);background:var(--amber-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
+.log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线家教 · 老师筛选、试听预约与课时包</h1>
+<p class="lede">虚构演示：家教老师、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实学生信息，试听反馈为脚本模拟，不真上课、不联网、不保存。先预约免费试听，试听完成生成反馈后解锁课时包购买，再预约正式课并勾选作业进度。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-teachers">
+<h2 id="h-teachers">1 · 选家教老师</h2>
+<div class="chips" id="subject-chips" role="group" aria-label="按学科筛选"></div>
+<div class="row">
+<label>年级段 <select id="grade" aria-label="年级段">
+<option value="全部">全部年级</option><option value="小学">小学</option><option value="初中">初中</option><option value="高中">高中</option>
+</select></label>
+<label>单节上限 <select id="price-cap" aria-label="单节价格上限">
+<option value="0">不限</option><option value="18000">¥180/节内</option><option value="24000">¥240/节内</option><option value="30000">¥300/节内</option>
+</select></label>
+<label>排序 <select id="sort" aria-label="排序方式">
+<option value="rating">评分优先</option><option value="priceAsc">价格低到高</option><option value="priceDesc">价格高到低</option><option value="lessons">授课节数</option>
+</select></label>
+</div>
+<div class="options" id="teachers" style="margin-top:12px"></div>
+<p class="hint" id="teacher-hint"></p>
+</section>
+<section class="panel" aria-labelledby="h-trial">
+<h2 id="h-trial">2 · 预约免费试听（30 分钟）</h2>
+<p class="hint" id="clock-hint"></p>
+<div class="slots" id="trial-slots" style="margin-top:10px"></div>
+<div class="row">
+<button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
+<button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
+<button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
+</div>
+<p class="hint">试听时段按老师独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+</section>
+<section class="panel" aria-labelledby="h-package">
+<h2 id="h-package">3 · 课时包（试听完成后解锁）</h2>
+<div id="package-lock"></div>
+<h3>单节时长</h3>
+<div class="chips" id="durations" role="group" aria-label="单节时长"></div>
+<h3>课时包</h3>
+<div class="options" id="packages"></div>
+<h3>附加服务</h3>
+<div class="chips" id="addons" role="group" aria-label="附加服务"></div>
+<p class="hint">单节价以 60 分钟为基准；课时包节数越多折扣越大。未完成试听时只能试算，不能购买。</p>
+</section>
+<section class="panel" aria-labelledby="h-lesson">
+<h2 id="h-lesson">4 · 正式课时段与作业</h2>
+<div class="slots" id="lesson-slots"></div>
+<p class="hint">正式课时段与试听时段分开占用；购买课时包后可预约，预约占用 1 节，完成正式课后扣减。</p>
+<h3>本周作业清单</h3>
+<div id="homework-area"></div>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-quote">
+<h2 id="h-quote">费用试算</h2>
+<div id="quote"></div>
+<div id="blocker"></div>
+<div class="row">
+<button class="act primary" type="button" id="book-trial">预约试听（模拟）</button>
+<button class="act primary" type="button" id="buy-package">购买课时包（模拟）</button>
+<button class="act primary" type="button" id="book-lesson">预约正式课（模拟）</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order">试听与上课进度</h2>
+<div id="order"><p class="hint">尚未预约试听。</p></div>
+<ul class="log" id="log"></ul>
+</section>
+</div>
+</div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。老师与作业均为虚构演示。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+"use strict";
+const PARAMS={days:5,slotTimes:["09:00","10:30","14:00","16:00","19:30"],cancelFreeHours:12,cancelRate:0.2};
+const SUBJECTS=["全部","数学","英语","语文","物理"];
+const TEACHERS=[
+{id:"t1",name:"周以宁",subject:"数学",grades:["初中","高中"],priceCents:26000,rating:4.9,lessons:1860,note:"函数与几何专题"},
+{id:"t2",name:"吴桐",subject:"数学",grades:["小学","初中"],priceCents:18000,rating:4.8,lessons:1240,note:"计算习惯养成"},
+{id:"t3",name:"何嘉言",subject:"英语",grades:["小学","初中"],priceCents:20000,rating:4.9,lessons:1520,note:"阅读与口语陪练"},
+{id:"t4",name:"罗清晏",subject:"英语",grades:["高中"],priceCents:28000,rating:5.0,lessons:2100,note:"高考阅读写作"},
+{id:"t5",name:"沈知遥",subject:"语文",grades:["小学","初中"],priceCents:17000,rating:4.8,lessons:980,note:"阅读理解与作文"},
+{id:"t6",name:"顾明澈",subject:"语文",grades:["初中","高中"],priceCents:23000,rating:4.9,lessons:1670,note:"古诗文与议论文"},
+{id:"t7",name:"陆则明",subject:"物理",grades:["初中","高中"],priceCents:25000,rating:4.9,lessons:1730,note:"力学与电学建模"},
+{id:"t8",name:"唐小满",subject:"物理",grades:["初中"],priceCents:19000,rating:4.7,lessons:860,note:"实验题入门"}];
+const DURATIONS=[
+{id:"d60",name:"60 分钟",factor:1},
+{id:"d90",name:"90 分钟",factor:1.45}];
+const PACKAGES=[
+{id:"pack10",name:"10 节课时包",lessons:10,rate:0.95,note:"10 节 · 95 折"},
+{id:"pack20",name:"20 节课时包",lessons:20,rate:0.9,note:"20 节 · 90 折"},
+{id:"pack40",name:"40 节课时包",lessons:40,rate:0.85,note:"40 节 · 85 折"}];
+const ADDONS=[
+{id:"grading",name:"作业批改包",cents:12000},
+{id:"exam",name:"月度测评报告",cents:8000},
+{id:"mistakes",name:"错题本整理",cents:6000}];
+const HOMEWORK=["基础练习 20 题","错题订正与复述","限时小测一份","知识点思维导图","阅读材料精读一篇","本周错题回顾"];
+const TRIAL_STAGES=["待试听","试听中","反馈中","试听完成"];
+const LESSON_STAGES=["待上课","上课中","已完成"];
+let state;
+function initialState(){return{subject:"全部",grade:"全部",priceCap:0,sort:"rating",teacherId:"t1",durationId:"d60",packageId:"pack20",addons:new Set(),trialSlotKey:null,lessonSlotKey:null,othersTaken:new Set(),clockOffsetHours:0,trial:null,pack:null,lesson:null,homework:new Set(),log:[]};}
+state=initialState();
+const $=id=>document.getElementById(id);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
+function teacherById(id){return TEACHERS.find(t=>t.id===id);}
+function durationById(id){return DURATIONS.find(d=>d.id===id);}
+function packageById(id){return PACKAGES.find(p=>p.id===id);}
+function filterTeachers(){return TEACHERS.filter(t=>(state.subject==="全部"||t.subject===state.subject)&&(state.grade==="全部"||t.grades.includes(state.grade))&&(state.priceCap===0||t.priceCents<=state.priceCap));}
+function sortTeachers(list){const arr=list.slice();if(state.sort==="priceAsc")arr.sort((a,b)=>a.priceCents-b.priceCents);else if(state.sort==="priceDesc")arr.sort((a,b)=>b.priceCents-a.priceCents);else if(state.sort==="lessons")arr.sort((a,b)=>b.lessons-a.lessons);else arr.sort((a,b)=>b.rating-a.rating||b.lessons-a.lessons);return arr;}
+function setSubject(v){state.subject=v;renderAll();}
+function setGrade(v){state.grade=v;renderAll();}
+function setPriceCap(v){state.priceCap=Number(v);renderAll();}
+function setSort(v){state.sort=v;renderAll();}
+function selectTeacher(id){state.teacherId=id;state.trialSlotKey=null;state.lessonSlotKey=null;const t=teacherById(id);announce("已选择老师 "+t.name+"（"+t.subject+"）");renderAll();}
+function selectDuration(id){state.durationId=id;renderAll();}
+function selectPackage(id){state.packageId=id;renderAll();}
+function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
+function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
+function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
+function seedTaken(kind,teacherId,dayOffset,time){let h=0;const s=kind+"|"+teacherId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
+function slotKeyOf(kind,teacherId,dayOffset,time){return kind+"|"+teacherId+"|"+dayOffset+"|"+time;}
+function slotState(kind,dayOffset,time){const key=slotKeyOf(kind,state.teacherId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(kind,state.teacherId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";const mine=kind==="trial"?state.trial:state.lesson;if(mine&&mine.stage===0&&mine.slotKey===key)return"mine";return"free";}
+function selectSlot(kind,dayOffset,time){if(slotState(kind,dayOffset,time)!=="free")return;if(kind==="trial")state.trialSlotKey=dayOffset+"|"+time;else state.lessonSlotKey=dayOffset+"|"+time;announce("已选择"+(kind==="trial"?"试听":"正式课")+"时段 "+dateLabel(dayOffset,time));renderAll();}
+function simulateOthers(){let added=0;for(const kind of["trial","lesson"])for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;const chosen=kind==="trial"?state.trialSlotKey:state.lessonSlotKey;if(slotState(kind,d,t)==="free"&&chosen!==d+"|"+t){state.othersTaken.add(slotKeyOf(kind,state.teacherId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function computeQuote(){const t=teacherById(state.teacherId);const dur=durationById(state.durationId);const pkg=packageById(state.packageId);const singleCents=Math.round(t.priceCents*dur.factor);const listCents=singleCents*pkg.lessons;const lessonsCents=Math.round(listCents*pkg.rate);const discountCents=listCents-lessonsCents;const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents,listCents,lessonsCents,discountCents,addonRows,addonsCents,totalCents:lessonsCents+addonsCents,perLessonCents:Math.round(lessonsCents/pkg.lessons)};}
+function trialDone(){return !!(state.trial&&state.trial.stage===3&&state.trial.teacherId===state.teacherId);}
+function packageUnlocked(){return trialDone();}
+function homeworkProgress(){const done=state.homework.size;return{done,total:HOMEWORK.length,pct:Math.round(done/HOMEWORK.length*100)};}
+function toggleHomework(i){state.homework.has(i)?state.homework.delete(i):state.homework.add(i);const p=homeworkProgress();announce("作业进度 "+p.done+"/"+p.total+" 项，"+p.pct+"%");renderAll();}
+function teacherBlocker(){return filterTeachers().some(t=>t.id===state.teacherId)?"":"所选老师不在当前筛选结果中，请调整筛选或重新选择。";}
+function trialBlocker(){if(state.trial&&state.trial.stage<3)return"已有进行中的试听，完成或取消后再预约。";const tb=teacherBlocker();if(tb)return tb;if(!state.trialSlotKey)return"请先选择试听时段。";const[day,time]=state.trialSlotKey.split("|");if(slotState("trial",Number(day),time)!=="free")return"所选试听时段已被占用，请重新选择。";return"";}
+function packageBlocker(){if(state.pack)return"已购买课时包（剩余 "+state.pack.remaining+" 节），演示中不可重复购买。";if(!packageUnlocked())return"课时包尚未解锁：先完成所选老师的试听并查看反馈。";return teacherBlocker();}
+function lessonBlocker(){if(!state.pack)return"尚未购买课时包，购买后可预约正式课。";if(state.pack.teacherId!==state.teacherId)return"课时包属于"+teacherById(state.pack.teacherId).name+"，请切回该老师预约正式课。";if(state.pack.remaining<=0)return"课时包已用完。";if(state.lesson&&state.lesson.stage<2)return"已有进行中的正式课，完成或取消后再预约。";if(!state.lessonSlotKey)return"请先选择正式课时段。";const[day,time]=state.lessonSlotKey.split("|");if(slotState("lesson",Number(day),time)!=="free")return"所选正式课时段已被占用，请重新选择。";return"";}
+function bookTrial(){const blocker=trialBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.trialSlotKey.split("|");state.trial={teacherId:state.teacherId,slotKey:slotKeyOf("trial",state.teacherId,Number(day),time),day:Number(day),time,stage:0};announce("试听预约成功（模拟，免费）");log("已预约 "+teacherById(state.teacherId).name+" 试听 · "+dateLabel(Number(day),time)+"。");renderAll();}
+function advanceTrial(){const o=state.trial;if(!o||o.stage>=3)return;o.stage++;announce("试听进度："+TRIAL_STAGES[o.stage]);log("试听推进到「"+TRIAL_STAGES[o.stage]+"」。");if(o.stage===3)log("试听反馈已生成（脚本模拟），课时包购买已解锁。");renderAll();}
+function buyPackage(){const blocker=packageBlocker();if(blocker){announce(blocker);renderAll();return;}const q=computeQuote();const pkg=packageById(state.packageId);state.pack={teacherId:state.teacherId,durationId:state.durationId,packageId:state.packageId,lessons:pkg.lessons,remaining:pkg.lessons,singleCents:q.singleCents,totalCents:q.totalCents};announce("课时包购买成功（模拟），"+pkg.name+"共 "+formatMoney(q.totalCents));log("已购买 "+teacherById(state.teacherId).name+" "+pkg.name+"，共 "+formatMoney(q.totalCents)+"。");renderAll();}
+function bookLesson(){const blocker=lessonBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.lessonSlotKey.split("|");state.lesson={teacherId:state.teacherId,slotKey:slotKeyOf("lesson",state.teacherId,Number(day),time),day:Number(day),time,stage:0};announce("正式课预约成功（模拟），占用 1 节");log("已预约正式课 · "+dateLabel(Number(day),time)+"，占用 1 节。");renderAll();}
+function advanceLesson(){const o=state.lesson;if(!o||o.stage>=2)return;o.stage++;if(o.stage===2){state.pack.remaining=Math.max(0,state.pack.remaining-1);log("正式课完成，扣减 1 节，课时包剩余 "+state.pack.remaining+" 节。");}announce("正式课进度："+LESSON_STAGES[o.stage]);log("正式课推进到「"+LESSON_STAGES[o.stage]+"」。");renderAll();}
+function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
+function cancelFeeCents(kind){const o=kind==="trial"?state.trial:state.lesson;if(!o)return 0;if(o.stage>=1)return -1;if(kind==="trial")return 0;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(state.pack.singleCents*PARAMS.cancelRate);}
+function cancelTrial(){const o=state.trial;if(!o)return;if(cancelFeeCents("trial")<0){announce("试听已开始，不可取消。");return;}state.trial=null;announce("已免费取消试听预约。");log("取消试听预约（免费）。");renderAll();}
+function cancelLesson(){const o=state.lesson;if(!o)return;const fee=cancelFeeCents("lesson");if(fee<0){announce("正式课已开始，不可取消。");return;}state.lesson=null;announce(fee===0?"已免费取消正式课，课时包未扣节。":"已取消正式课，收取消费 "+formatMoney(fee)+"（演示），课时包未扣节。");log("取消正式课，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleTrial(){const o=state.trial;if(!o||o.stage!==0){announce("仅待试听预约可改期。");return;}if(!state.trialSlotKey){announce("请先在试听时段区选择新时段，再点改期。");return;}const[day,time]=state.trialSlotKey.split("|");if(slotState("trial",Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf("trial",o.teacherId,o.day,time);announce("试听已改期到 "+dateLabel(o.day,time));log("试听改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function rescheduleLesson(){const o=state.lesson;if(!o||o.stage!==0){announce("仅待上课正式课可改期。");return;}if(!state.lessonSlotKey){announce("请先在正式课时段区选择新时段，再点改期。");return;}const[day,time]=state.lessonSlotKey.split("|");if(slotState("lesson",Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf("lesson",o.teacherId,o.day,time);announce("正式课已改期到 "+dateLabel(o.day,time));log("正式课改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
+function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function announce(msg){$("live").textContent=msg;}
+function log(msg){state.log.push(msg);}
+function renderTeachers(){$("subject-chips").innerHTML=SUBJECTS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.subject===s)+'" data-subject="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-subject]").forEach(b=>b.addEventListener("click",()=>setSubject(b.dataset.subject)));const list=sortTeachers(filterTeachers());$("teachers").innerHTML=list.length?list.map(t=>'<button type="button" class="option" aria-pressed="'+(state.teacherId===t.id)+'" data-teacher="'+t.id+'"><b>'+escapeHtml(t.name)+" · "+t.subject+"</b><span>"+t.grades.join("/")+" · 评分 "+t.rating.toFixed(1)+" · 已授课 "+t.lessons+" 节</span><span>"+escapeHtml(t.note)+" · "+formatMoney(t.priceCents)+"/60分钟</span></button>").join(""):'<p class="hint">没有符合筛选的老师，请放宽条件。</p>';document.querySelectorAll("[data-teacher]").forEach(b=>b.addEventListener("click",()=>selectTeacher(b.dataset.teacher)));const cur=teacherById(state.teacherId);$("teacher-hint").textContent="当前选择："+cur.name+"（"+cur.subject+"，"+formatMoney(cur.priceCents)+"/60分钟）"+(list.some(t=>t.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
+function renderOptions(){$("package-lock").innerHTML=packageUnlocked()?'<div class="card">试听已完成，课时包购买已解锁（脚本模拟反馈）。</div>':'<div class="lock">课时包未解锁：完成所选老师的试听并查看反馈后才能购买；下方可先试算。</div>';$("durations").innerHTML=DURATIONS.map(d=>'<button type="button" class="chip" aria-pressed="'+(state.durationId===d.id)+'" data-duration="'+d.id+'">'+d.name+"</button>").join("");document.querySelectorAll("[data-duration]").forEach(b=>b.addEventListener("click",()=>selectDuration(b.dataset.duration)));$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+"</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
+function renderSlotGrid(elId,kind,chosenKey){let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(kind,d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(chosenKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot-kind="'+kind+'" data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$(elId).innerHTML=html;$(elId).querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(b.dataset.slotKind,Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+teacherById(state.teacherId).name+"未来 "+PARAMS.days+" 天。";renderSlotGrid("trial-slots","trial",state.trialSlotKey);renderSlotGrid("lesson-slots","lesson",state.lessonSlotKey);}
+function renderQuote(){const q=computeQuote();const t=teacherById(state.teacherId);const dur=durationById(state.durationId);const pkg=packageById(state.packageId);let rows="<tr><td>免费试听（30 分钟）</td><td>"+formatMoney(0)+"</td></tr><tr><td>单节价（"+escapeHtml(t.name)+" "+dur.name+"）</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+pkg.lessons+" 节）</td><td>"+formatMoney(q.listCents)+"</td></tr>";if(q.discountCents)rows+="<tr><td>课时包折扣</td><td>-"+formatMoney(q.discountCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>课时包合计</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>折合每节</td><td>"+formatMoney(q.perLessonCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const notes=[trialBlocker(),packageBlocker(),lessonBlocker()].filter(Boolean);$("blocker").innerHTML=notes.map(n=>'<p class="warn">'+escapeHtml(n)+"</p>").join("");$("book-trial").disabled=!!trialBlocker();$("buy-package").disabled=!!packageBlocker();$("book-lesson").disabled=!!lessonBlocker();}
+function renderHomework(){const p=homeworkProgress();const t=teacherById(state.teacherId);let html='<p class="hint">'+escapeHtml(t.subject)+"作业已完成 "+p.done+"/"+p.total+" 项（"+p.pct+'%），勾选为演示记录，不采集真实学生信息。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="作业完成进度"><i style="width:'+p.pct+'%"></i></div>';html+='<div class="tasks">';HOMEWORK.forEach((name,i)=>{const done=state.homework.has(i);html+='<button type="button" class="task" aria-pressed="'+done+'" data-homework="'+i+'"><b>'+escapeHtml(name)+"</b><span>"+(done?"已完成":"待完成")+"</span></button>";});html+="</div>";$("homework-area").innerHTML=html;document.querySelectorAll("[data-homework]").forEach(b=>b.addEventListener("click",()=>toggleHomework(Number(b.dataset.homework))));}
+function stageHtml(stages,stage){return '<div class="stages">'+stages.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
+function renderOrder(){const el=$("order");let html="";const tr=state.trial;if(tr){const t=teacherById(tr.teacherId);html+="<p><b>试听 · "+escapeHtml(t.name)+" · "+t.subject+"</b><br>"+dateLabel(tr.day,tr.time)+" · 30 分钟 · 免费</p>"+stageHtml(TRIAL_STAGES,tr.stage);if(tr.stage===2)html+='<div class="card">试听反馈（脚本模拟）：基础概念掌握较稳，薄弱点在限时题的步骤完整性；建议先用 20 节课时包按周推进，并配合错题订正。</div>';if(tr.stage===3)html+='<div class="card">试听已完成（模拟）：反馈已生成，'+escapeHtml(t.name)+' 的课时包购买已解锁。</div>';html+='<div class="row">';if(tr.stage<3)html+='<button class="act primary" type="button" id="advance-trial">模拟推进：'+TRIAL_STAGES[tr.stage+1]+"</button>";if(tr.stage===0)html+='<button class="act" type="button" id="reschedule-trial">改期到所选试听时段</button>';if(tr.stage<3)html+='<button class="act" type="button" id="cancel-trial" '+(cancelFeeCents("trial")<0?"disabled":"")+">取消试听"+(cancelFeeCents("trial")<0?"（已开始不可取消）":"（免费）")+"</button>";html+="</div>";}
+if(state.pack){const t=teacherById(state.pack.teacherId);html+='<div class="card">课时包（模拟）：'+escapeHtml(t.name)+" · "+packageById(state.pack.packageId).name+" · "+durationById(state.pack.durationId).name+"，已付 "+formatMoney(state.pack.totalCents)+"，剩余 "+state.pack.remaining+"/"+state.pack.lessons+" 节。</div>";}
+const ls=state.lesson;if(ls){const t=teacherById(ls.teacherId);const fee=cancelFeeCents("lesson");const p=homeworkProgress();html+="<p><b>正式课 · "+escapeHtml(t.name)+" · "+t.subject+"</b><br>"+dateLabel(ls.day,ls.time)+" · 占用 1 节 · 作业进度 "+p.done+"/"+p.total+"</p>"+stageHtml(LESSON_STAGES,ls.stage);if(ls.stage===2)html+='<div class="card">正式课已完成（模拟）：扣减 1 节，课时包剩余 '+state.pack.remaining+" 节；作业完成 "+p.done+"/"+p.total+" 项。</div>";html+='<div class="row">';if(ls.stage<2)html+='<button class="act primary" type="button" id="advance-lesson">模拟推进：'+LESSON_STAGES[ls.stage+1]+"</button>";if(ls.stage===0)html+='<button class="act" type="button" id="reschedule-lesson">改期到所选正式课时段</button>';if(ls.stage<2)html+='<button class="act" type="button" id="cancel-lesson" '+(fee<0?"disabled":"")+">取消正式课"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
+el.innerHTML=html||'<p class="hint">尚未预约试听。</p>';const at=$("advance-trial");if(at)at.addEventListener("click",advanceTrial);const rt=$("reschedule-trial");if(rt)rt.addEventListener("click",rescheduleTrial);const ct=$("cancel-trial");if(ct)ct.addEventListener("click",cancelTrial);const al=$("advance-lesson");if(al)al.addEventListener("click",advanceLesson);const rl=$("reschedule-lesson");if(rl)rl.addEventListener("click",rescheduleLesson);const cl=$("cancel-lesson");if(cl)cl.addEventListener("click",cancelLesson);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){renderTeachers();renderOptions();renderSlots();renderQuote();renderHomework();renderOrder();}
+$("grade").addEventListener("change",e=>setGrade(e.target.value));
+$("price-cap").addEventListener("change",e=>setPriceCap(e.target.value));
+$("sort").addEventListener("change",e=>setSort(e.target.value));
+$("simulate").addEventListener("click",simulateOthers);
+$("clock-6h").addEventListener("click",()=>advanceClock(6));
+$("clock-1d").addEventListener("click",()=>advanceClock(24));
+$("book-trial").addEventListener("click",bookTrial);
+$("buy-package").addEventListener("click",buyPackage);
+$("book-lesson").addEventListener("click",bookLesson);
+$("reset").addEventListener("click",resetDemo);
+renderAll();
+</script>
+</body>
+</html>

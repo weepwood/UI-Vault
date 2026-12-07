@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线走马灯 · 无缝循环、位移派生与暂停口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 滚动强调（蓝）、--ok 恢复/落位（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台公告条单行不换行、overflow hidden，条目宽度由 DOM 实测回填逻辑层，版式不随位移变化。
+   位移口径：唯一状态 state（activeIds 显示中的公告序 / widths 各条占用宽（含间隔）/ distance 已行距离 + 速度/方向 + 三路暂停）。单份总宽 totalWidth 由显示中各条 spanOf 求和派生；位移 offsetAt = distance 对 totalWidth 取模（负值回绕），两份相同内容并排、轨道 translateX(-offset)，offset 跨过单份宽度即无缝接回，第二份 aria-hidden。
+   推进口径：一切推进只经逻辑时钟 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；每步 distance += 方向符号 × 速度 × dt/1000，圈数由 floor(distance / totalWidth) 的变化量累计（loops）。
+   暂停口径：悬停/聚焦/手动三路分开存储与计数（setPause），任一生效即停、全部解除才恢复并计 resumes；按 WCAG 2.2.2「暂停后从原位恢复」口径，暂停只冻结 distance，恢复不跳位。手动暂停对应其「须提供暂停机制」要求（自动开始、持续超过 5 秒且与其它内容并置的滚动信息）。
+   参数口径：速度 20–240px/s（步进 10）与方向只改后续推进——distance 不动，改速/改向当场不跳变；内容增删（setItemActive）与实测宽度回填（setItemWidths）使 totalWidth 变化时经 reanchor 把 distance 按新旧总宽等比缩放，相位比例不变、位移不跳位；至少保留一条公告（last-item 拦截）。
+   无障碍口径：滚动轨道 aria-hidden，另置 sr-only 静态全文（全部显示中公告）供读屏；aria-live 只播报手动暂停/恢复与内容增删，不逐帧播报位移；舞台区可聚焦，聚焦本身即一路暂停，空格/回车在舞台区切换手动暂停。
+   减少动效口径：prefers-reduced-motion 时停滚动——轨道静态换行呈现全部公告（只呈现第一份）、时钟不推进 distance，速度/方向/增删口径与读数完整保留。
+   与 carousel-lab 的区别：对方是索引式幻灯切换（离散下标 + 自动播放暂停口径），本实验是连续位移取模的无缝平移，没有「当前第几张」。与 typewriter-lab 的区别：对方是单行文本四阶段逐字状态机，本实验是多条目整轨平移。与普通资产 marquee-loop 的区别：对方是 CSS 动画写死时长的成品组件（translateX -50%、悬停暂停），本实验把位移派生、改速锚定、三路暂停与增删衔接摊开为可调可读数的实验台；与 scroll-velocity-marquee 的区别：对方由页面滚动速度驱动，本实验由逻辑时钟驱动、与页面滚动无关。
+   数据边界：公告均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.viewport:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:76px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:22px 18px;background:#fff}
+.viewport{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--soft);white-space:nowrap}
+.track{display:flex;flex-wrap:nowrap;width:max-content;will-change:transform}
+.copy{display:flex;flex-wrap:nowrap;align-items:center}
+.mq-item{display:inline-flex;align-items:center;padding:10px 0;font-size:16px;font-weight:600}
+.mq-sep{margin:0 24px;color:var(--accent);font-size:12px}
+.viewport.static{white-space:normal}
+.viewport.static .track{flex-wrap:wrap;width:auto;transform:none!important}
+.viewport.static .copy{flex-wrap:wrap}
+.viewport.static .copy-b{display:none}
+.viewport.static .mq-item{padding:6px 0}
+.stage-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.bar{height:8px;border-radius:99px;background:var(--soft);margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线走马灯 · 无缝循环、位移派生与暂停口径</h1>
+<p class="sub">虚构演示（动效实验）：右侧公告条把六条虚构公告首尾相接、复制一份实现无缝循环——位移由逻辑时钟按已行距离对单份总宽取模纯函数派生；速度与方向可调且改动不跳位；悬停、聚焦、手动三路暂停分开计数，全部解除才恢复；公告可增删，总宽变化时位移按相位比例衔接。减少动效偏好下静态换行呈现全部公告。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>滚动参数</h2>
+<div class="row">
+<label for="speed-slider" style="min-width:86px">滚动速度</label>
+<input type="range" id="speed-slider" min="20" max="240" step="10" value="90" aria-label="滚动速度（像素每秒）">
+<span class="rval" id="speed-val">90px/s</span>
+</div>
+<div class="row" role="group" aria-label="滚动方向">
+<button class="act" type="button" id="dir-left" aria-pressed="true">向左滚动</button>
+<button class="act" type="button" id="dir-right" aria-pressed="false">向右滚动</button>
+<button class="act" type="button" id="manual-pause" aria-pressed="false">手动暂停</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="advance-time">推进 500ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">改速度或方向只改后续推进，已行距离不动、当场不跳变；暂停时「推进 500ms」也不移动，可逐段核对位移派生（位移 = 已行距离 mod 单份总宽）。把鼠标悬停到公告条上、或把焦点移进舞台区，都会各算一路暂停。</p>
+<h2 style="margin-top:18px">公告内容（点选增删）</h2>
+<div class="row" role="group" aria-label="公告增删" id="item-btns"></div>
+<p class="muted">增删后单份总宽重新派生，位移按相位比例衔接；删到只剩一条时再删会被拦截。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各公告区段读数"></table>
+<div class="feedback" id="feedback">正在初始化公告条…</div>
+</section>
+<section class="card" aria-label="走马灯舞台" id="stage-card">
+<h2 id="stage-title">舞台 · 云岭观测站公告条</h2>
+<div class="stagebox">
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="公告走马灯舞台：聚焦到此处会暂停滚动，空格切换手动暂停">
+<div class="track" id="track" aria-hidden="true">
+<div class="copy" id="copy-a"></div>
+<div class="copy copy-b" id="copy-b" aria-hidden="true"></div>
+</div>
+</div>
+<p class="sr" id="sr-text"></p>
+<div class="bar"><i id="cycle-fill" role="progressbar" aria-label="当前圈位移进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+<div class="stage-meta">
+<span class="tag live" id="run-tag">滚动中</span>
+<span class="tag" id="pause-tags"></span>
+<span class="muted" id="stage-readout"></span>
+</div>
+</div>
+<p class="muted">试法：滚动中途改速度或反转方向，看位移读数不跳；悬停公告条暂停、移开后若手动暂停仍在则不恢复（三路全解除才恢复）；删掉一条长公告，看总宽与位移如何按相位比例衔接；逐段点「推进 500ms」核对位移 = 速度 × 时间对总宽取模。</p>
+</section>
+</div>
+<footer>无缝循环与动画暂停方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations">MDN Web Docs · Using CSS animations</a>（animation 子属性配置时序、@keyframes 以百分比定义过程、animation-play-state 暂停/播放、animation-iteration-count: infinite 无限重复），MDN 内容为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs；自动滚动内容的暂停机制按 <a href="https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html">WCAG 2.2.2 Pause, Stop, Hide</a>（W3C）落实——自动开始、持续超过 5 秒且与其它内容并置的滚动信息须提供暂停/停止/隐藏机制，暂停后从原位恢复。MDN 没有走马灯专页，位移取模派生、三路暂停、改速锚定与增删相位衔接均为本实验自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。公告均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DT_CLAMP=100,STEP_MS=500,GAP_PX=48;
+const SPEED_RANGE=[20,240],SPEED_STEP=10;
+const ITEMS=[
+{id:'maint',text:'12 月 9 日凌晨 02:00–04:00 例行维护，入库延迟约 2 小时'},
+{id:'clear',text:'今夜晴空，星空观测窗口 21:00 起开放'},
+{id:'wind',text:'山口阵风 6 级，露天设备请提前加固'},
+{id:'visit',text:'本周六公众开放日，讲解场次 10:00 与 14:00'},
+{id:'log',text:'十一月观测日志已归档，可在资料室查阅'},
+{id:'train',text:'新值班员培训定于下周二，名单见公告栏'},
+{id:'snow',text:'下周降温伴降雪，山路留意结冰'},
+{id:'backup',text:'备份策略已更新：每日增量、每周全量'}];
+const INITIAL_ACTIVE=['maint','clear','wind','visit','log','train'];
+const PAUSE_KINDS=['hover','focus','manual'];
+const PAUSE_LABELS={hover:'悬停',focus:'聚焦',manual:'手动'};
+const DIR_LABELS={left:'向左',right:'向右'};
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function itemById(id){for(let i=0;i<ITEMS.length;i+=1){if(ITEMS[i].id===id)return ITEMS[i];}return null;}
+function estimateWidth(text){return Array.from(String(text)).length*15+GAP_PX+28;}
+const state={activeIds:INITIAL_ACTIVE.slice(),widths:{},distance:0,timeMs:0,cycleIndex:0,loops:0,
+speed:90,direction:'left',pauses:{hover:false,focus:false,manual:false},
+pauseCounts:{hover:0,focus:0,manual:0},resumes:0,adds:0,removes:0,
+rejects:{unknownId:0,alreadyActive:0,notActive:0,lastItem:0,badValue:0,badKind:0},
+reduced:false,feedback:'',feedbackKind:''};
+ITEMS.forEach(function(it){state.widths[it.id]=estimateWidth(it.text);});
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function spanOf(id){return state.widths[id]||0;}
+function totalWidth(){return state.activeIds.reduce(function(sum,id){return sum+spanOf(id);},0);}
+function offsetAt(){const W=totalWidth();if(W<=0)return 0;const m=state.distance%W;return m<0?m+W:m;}
+function isPaused(){return state.pauses.hover||state.pauses.focus||state.pauses.manual;}
+function isRunning(){return !isPaused()&&!state.reduced&&totalWidth()>0;}
+function reanchor(oldW){const newW=totalWidth();
+if(oldW>0&&newW>0&&newW!==oldW){state.distance=state.distance*(newW/oldW);}
+if(newW>0){state.cycleIndex=Math.floor(state.distance/newW);}}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;let moved=false;
+if(isRunning()&&dt>0){const W=totalWidth();const dir=state.direction==='left'?1:-1;
+state.distance+=dir*state.speed*dt/1000;moved=true;
+const idx=Math.floor(state.distance/W);
+if(idx!==state.cycleIndex){state.loops+=Math.abs(idx-state.cycleIndex);state.cycleIndex=idx;}}
+hooks.render();return moved;}
+function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));let moved=false;
+while(left>0){const d=Math.min(DT_CLAMP,left);if(stepFrame(d))moved=true;left-=d;}return moved;}
+function setSpeed(value){const v=Number(value);
+if(!isFinite(v)){state.rejects.badValue+=1;
+setFeedback('速度被拦截：不是有限数值（bad-value）。','warn',true);hooks.render();return false;}
+state.speed=Math.round(clamp(v,SPEED_RANGE[0],SPEED_RANGE[1])/SPEED_STEP)*SPEED_STEP;
+setFeedback('速度设为 '+state.speed+'px/s：已行距离不变，当前位移 '+Math.round(offsetAt())+'px 不跳变，只改后续推进。','',false);hooks.render();return true;}
+function setDirection(dir){if(dir!=='left'&&dir!=='right'){state.rejects.badValue+=1;
+setFeedback('方向被拦截：只接受 left / right（bad-value）。','warn',true);hooks.render();return false;}
+if(dir===state.direction){setFeedback('方向已是'+DIR_LABELS[dir]+'，不重复切换。','',false);hooks.render();return true;}
+state.direction=dir;
+setFeedback('方向切换为'+DIR_LABELS[dir]+'：已行距离与位移不变，推进方向反转，从当前位置反向行进。','ok',false);hooks.render();return true;}
+function setPause(kind,on){if(PAUSE_KINDS.indexOf(kind)<0){state.rejects.badKind+=1;
+setFeedback('暂停被拦截：未知暂停来源（bad-kind）。','warn',true);hooks.render();return false;}
+const next=!!on;const wasPaused=isPaused();
+if(state.pauses[kind]===next){hooks.render();return true;}
+state.pauses[kind]=next;
+if(next){state.pauseCounts[kind]+=1;
+if(kind==='manual')setFeedback('已手动暂停：位移停在 '+Math.round(offsetAt())+'px，恢复时从此处继续（暂停后原位恢复）。','ok',true);
+else setFeedback(PAUSE_LABELS[kind]+'暂停生效：位移停在 '+Math.round(offsetAt())+'px；悬停/聚焦/手动三路任一生效即停。','',false);}
+else if(!isPaused()&&wasPaused){state.resumes+=1;
+if(kind==='manual')setFeedback('已恢复滚动：三路暂停全部解除，从 '+Math.round(offsetAt())+'px 继续。','ok',true);
+else setFeedback(PAUSE_LABELS[kind]+'暂停解除，三路已全部解除，恢复滚动。','',false);}
+else setFeedback(PAUSE_LABELS[kind]+'暂停解除，但仍有其他暂停生效，继续停住。','',false);
+hooks.render();return true;}
+function toggleManualPause(){return setPause('manual',!state.pauses.manual);}
+function setItemActive(id,active){const it=itemById(id);
+if(!it){state.rejects.unknownId+=1;
+setFeedback('内容变更被拦截：未知公告（unknown-id）。','warn',true);hooks.render();return false;}
+const idx=state.activeIds.indexOf(id);
+if(active&&idx>=0){state.rejects.alreadyActive+=1;
+setFeedback('内容变更被拦截：这条公告已在公告条中（already-active）。','warn',true);hooks.render();return false;}
+if(!active&&idx<0){state.rejects.notActive+=1;
+setFeedback('内容变更被拦截：这条公告不在公告条中（not-active）。','warn',true);hooks.render();return false;}
+if(!active&&state.activeIds.length<=1){state.rejects.lastItem+=1;
+setFeedback('内容变更被拦截：至少保留一条公告（last-item），公告条不能变空。','warn',true);hooks.render();return false;}
+const oldW=totalWidth();
+if(active){state.activeIds.push(id);state.adds+=1;}
+else{state.activeIds.splice(idx,1);state.removes+=1;}
+reanchor(oldW);
+setFeedback((active?'已加入':'已移除')+'公告「'+it.text+'」：单份总宽由 '+Math.round(oldW)+'px 变为 '+Math.round(totalWidth())+'px，已行距离按新旧总宽等比缩放、相位比例不变，位移不跳位。','ok',true);
+hooks.render();return true;}
+function setItemWidths(map){if(!map||typeof map!=='object')return 0;
+const oldW=totalWidth();let updated=0;
+Object.keys(map).forEach(function(id){if(!itemById(id))return;const v=Number(map[id]);
+if(!isFinite(v)||v<=0){state.rejects.badValue+=1;return;}
+const w=Math.round(v);if(w!==state.widths[id]){state.widths[id]=w;updated+=1;}});
+if(updated>0)reanchor(oldW);
+hooks.render();return updated;}
+function itemSpans(){let start=0;
+return state.activeIds.map(function(id){const w=spanOf(id);
+const o={id:id,text:itemById(id).text,start:Math.round(start),end:Math.round(start+w),width:Math.round(w)};start+=w;return o;});}
+function setReduced(on){state.reduced=!!on;hooks.render();return true;}
+function resetAll(){state.activeIds=INITIAL_ACTIVE.slice();
+state.distance=0;state.timeMs=0;state.cycleIndex=0;state.loops=0;state.speed=90;state.direction='left';
+state.pauses={hover:false,focus:false,manual:false};state.pauseCounts={hover:0,focus:0,manual:0};
+state.resumes=0;state.adds=0;state.removes=0;
+state.rejects={unknownId:0,alreadyActive:0,notActive:0,lastItem:0,badValue:0,badKind:0};
+setFeedback('已全部复位：恢复初始六条公告、速度 90px/s、向左滚动，位移与统计清零（实测宽度保留）。','ok',true);hooks.render();}
+function summary(){const r=state.rejects;
+return{offset:Math.round(offsetAt()*10)/10,totalWidth:Math.round(totalWidth()),speed:state.speed,direction:state.direction,
+running:isRunning(),paused:isPaused(),
+pauses:{hover:state.pauses.hover,focus:state.pauses.focus,manual:state.pauses.manual},
+pauseHover:state.pauseCounts.hover,pauseFocus:state.pauseCounts.focus,pauseManual:state.pauseCounts.manual,
+resumes:state.resumes,loops:state.loops,activeCount:state.activeIds.length,adds:state.adds,removes:state.removes,
+rejects:r.unknownId+r.alreadyActive+r.notActive+r.lastItem+r.badValue+r.badKind,
+unknownId:r.unknownId,alreadyActive:r.alreadyActive,notActive:r.notActive,lastItem:r.lastItem,badValue:r.badValue,badKind:r.badKind,
+reduced:state.reduced};}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const viewportEl=document.getElementById('viewport');
+const trackEl=document.getElementById('track');
+const copyA=document.getElementById('copy-a');
+const copyB=document.getElementById('copy-b');
+const srEl=document.getElementById('sr-text');
+const itemBtnsEl=document.getElementById('item-btns');
+const itemBtns={};
+ITEMS.forEach(function(it){const b=document.createElement('button');b.type='button';b.className='act';
+b.textContent=it.text;b.setAttribute('aria-pressed','false');
+b.setAttribute('aria-label','切换公告是否显示：'+it.text);
+b.addEventListener('click',function(){setItemActive(it.id,state.activeIds.indexOf(it.id)<0);kick();});
+itemBtnsEl.appendChild(b);itemBtns[it.id]=b;});
+let renderedSig='',inSync=false;
+function buildCopy(el){el.innerHTML=state.activeIds.map(function(id){const it=itemById(id);
+return '<span class="mq-item" data-id="'+it.id+'">'+escapeHtml(it.text)+'<span class="mq-sep" aria-hidden="true">◆</span></span>';}).join('');}
+function syncCopies(){const sig=state.activeIds.join(',');
+if(sig===renderedSig)return;renderedSig=sig;
+buildCopy(copyA);buildCopy(copyB);
+const map={};copyA.querySelectorAll('.mq-item').forEach(function(el){map[el.getAttribute('data-id')]=el.offsetWidth;});
+if(!inSync){inSync=true;setItemWidths(map);inSync=false;}}
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
+function kick(){if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();
+syncCopies();
+viewportEl.classList.toggle('static',state.reduced);
+trackEl.style.transform=state.reduced?'none':'translateX('+(-offsetAt())+'px)';
+const fullText=state.activeIds.map(function(id){return itemById(id).text;}).join('；');
+if(srEl.textContent!==fullText)srEl.textContent='公告全文（静态呈现）：'+fullText;
+const W=totalWidth();const pct=W>0?Math.round(offsetAt()/W*100):0;
+const fill=document.getElementById('cycle-fill');
+fill.style.width=pct+'%';fill.setAttribute('aria-valuenow',String(pct));
+const tag=document.getElementById('run-tag');
+if(state.reduced){tag.textContent='静态呈现（减少动效）';tag.className='tag armed';}
+else if(s.running){tag.textContent='滚动中 · '+DIR_LABELS[s.direction];tag.className='tag live';}
+else{tag.textContent='已暂停';tag.className='tag warn';}
+const active=[];PAUSE_KINDS.forEach(function(k){if(s.pauses[k])active.push(PAUSE_LABELS[k]);});
+document.getElementById('pause-tags').textContent=active.length?('暂停来源：'+active.join(' + ')):'无暂停来源';
+document.getElementById('stage-readout').textContent='位移 '+s.offset+'px / 单份总宽 '+s.totalWidth+'px · 已行 '+Math.round(state.distance)+'px · 速度 '+s.speed+'px/s';
+document.getElementById('speed-slider').value=String(s.speed);
+document.getElementById('speed-val').textContent=s.speed+'px/s';
+document.getElementById('dir-left').setAttribute('aria-pressed',String(s.direction==='left'));
+document.getElementById('dir-right').setAttribute('aria-pressed',String(s.direction==='right'));
+document.getElementById('manual-pause').setAttribute('aria-pressed',String(s.pauses.manual));
+document.getElementById('manual-pause').textContent=s.pauses.manual?'手动暂停中（点击恢复）':'手动暂停';
+ITEMS.forEach(function(it){itemBtns[it.id].setAttribute('aria-pressed',String(state.activeIds.indexOf(it.id)>=0));});
+document.getElementById('stats').innerHTML='<div><b>'+s.offset+'px</b><span>当前位移（对总宽取模）</span></div><div><b>'+s.totalWidth+'px</b><span>单份总宽（派生）</span></div><div><b>'+s.loops+' 圈</b><span>已完成循环</span></div><div><b>'+s.rejects+' 次</b><span>拦截（未知/重复/缺席/末条/坏值/坏来源）</span></div>';
+const spans=itemSpans();const spanById={};spans.forEach(function(o){spanById[o.id]=o;});
+document.getElementById('item-table').innerHTML='<tr><th>公告</th><th>状态</th><th style="text-align:right">区段（单份内）</th><th style="text-align:right">占用宽</th></tr>'+ITEMS.map(function(it){
+const o=spanById[it.id];
+if(o)return '<tr><td>'+escapeHtml(it.text)+'</td><td><span class="tag live">滚动中</span></td><td class="num">'+o.start+'–'+o.end+'px</td><td class="num">'+o.width+'px</td></tr>';
+return '<tr><td>'+escapeHtml(it.text)+'</td><td><span class="tag">未启用</span></td><td class="num">—</td><td class="num">—</td></tr>';}).join('')
++'<tr><td colspan="4" class="muted">暂停计数：悬停 '+s.pauseHover+' · 聚焦 '+s.pauseFocus+' · 手动 '+s.pauseManual+'；全部解除恢复 '+s.resumes+' 次；增 '+s.adds+' / 删 '+s.removes+'。</td></tr>';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.getElementById('speed-slider').addEventListener('input',function(ev){setSpeed(Number(ev.target.value));});
+document.getElementById('dir-left').addEventListener('click',function(){setDirection('left');kick();});
+document.getElementById('dir-right').addEventListener('click',function(){setDirection('right');kick();});
+document.getElementById('manual-pause').addEventListener('click',function(){toggleManualPause();kick();});
+document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;const moved=advanceTime(STEP_MS);
+if(state.feedback===before)setFeedback(moved?('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 推进（单步钳制 '+DT_CLAMP+'ms），位移 '+Math.round(offsetAt())+'px。'):('已尝试推进 '+STEP_MS+'ms：当前'+(state.reduced?'为减少动效静态口径':'处于暂停')+'，位移不变。'),'',false);renderAll();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+viewportEl.addEventListener('mouseenter',function(){setPause('hover',true);});
+viewportEl.addEventListener('mouseleave',function(){setPause('hover',false);kick();});
+const stageCard=document.getElementById('stage-card');
+stageCard.addEventListener('focusin',function(){setPause('focus',true);});
+stageCard.addEventListener('focusout',function(ev){if(!stageCard.contains(ev.relatedTarget)){setPause('focus',false);kick();}});
+viewportEl.addEventListener('keydown',function(ev){if(ev.key===' '||ev.key==='Enter'){ev.preventDefault();toggleManualPause();kick();}});
+if(reducedMotion){setReduced(true);
+setFeedback('检测到减少动效偏好：已切换为静态口径——公告条不滚动，全部公告换行静态呈现，读数与增删/暂停口径完整保留。','',false);}
+else{kick();
+setFeedback('公告条就绪：向左滚动中，悬停或聚焦舞台会暂停，手动暂停按钮可随时停住（自动滚动内容须提供暂停机制）。','',false);}
+renderAll();
+</script>
+</main>
+</body>
+</html>

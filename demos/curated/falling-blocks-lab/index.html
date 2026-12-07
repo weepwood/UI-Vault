@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线落块 · 方块下落、消行计分与等级加速</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与选中（朱红）、--ok 完成绿、--line 分隔线；七种方块各有专属色（--c-i/o/t/s/z/j/l）。
+   布局阈值：>=900px 双栏（左控制/统计，右棋盘与预览），<900px 单栏；棋盘 10 列等分，格子随容器宽缩放。
+   可调交互：种子与 7-bag 序列、消行计分与连消奖励、等级加速曲线、旋转踢墙偏移、软降/硬降得分、暂存交换规则。
+   数据边界：棋盘本地种子生成、状态只在页面内存，不联网、不保存成绩；文案用通用称呼「落块」，不使用 Tetris 商标素材。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--c-i:#00707a;--c-o:#b8860b;--c-t:#6b3fa0;--c-s:#137333;--c-z:#b3261e;--c-j:#2456a6;--c-l:#c2571a}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.seed{font-size:14px;color:var(--muted)}
+input.seed{width:96px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.play{display:flex;gap:16px;flex-wrap:wrap}
+.board-wrap{display:flex;flex-direction:column;gap:10px}
+.board{display:grid;grid-template-columns:repeat(10,1fr);gap:1px;background:var(--line);border:2px solid var(--ink);border-radius:6px;padding:1px;width:min(300px,78vw)}
+.board .cell{aspect-ratio:1;background:var(--cell-bg);border-radius:2px}
+.board .cell.filled{box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
+.board .cell.ghost{background:transparent;box-shadow:inset 0 0 0 2px currentColor;opacity:.45}
+.side{display:flex;flex-direction:column;gap:14px}
+.mini{display:grid;grid-template-columns:repeat(4,22px);gap:1px;background:var(--line);padding:1px;border:1px solid var(--line);border-radius:6px;width:max-content}
+.mini .cell{width:22px;height:22px;background:var(--cell-bg);border-radius:2px}
+.mini .cell.filled{box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
+.mini.off{opacity:.45}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线落块 · 方块下落、消行计分与等级加速</h1>
+<p class="sub">虚构演示：10×20 棋盘，确定性种子生成七种方块序列；方向键移动旋转、空格硬降、C 暂存。消行得分、连消奖励，等级越高下落越快。棋盘本地生成，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>对局</h2>
+<div class="row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子开始</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="start">开始</button>
+<button class="act" type="button" id="pause" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="step">手动下落一步</button>
+<button class="act" type="button" id="restart">重开本局</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：← → 移动，↑ 旋转，↓ 软降（每格 +1 分），空格硬降（每格 +2 分），C 暂存交换（每块限一次）。减少动效偏好下不自动下落，用「手动下落一步」或 ↓ 推进。</p>
+</section>
+<section class="card" aria-label="落块棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="play">
+<div class="board-wrap">
+<div class="board" id="board" role="grid" aria-label="落块棋盘，10 列 20 行" tabindex="0"></div>
+<div class="tools">
+<button class="act" type="button" id="btn-left">← 左移</button>
+<button class="act" type="button" id="btn-rotate">↑ 旋转</button>
+<button class="act" type="button" id="btn-right">→ 右移</button>
+<button class="act" type="button" id="btn-down">↓ 软降</button>
+<button class="act" type="button" id="btn-drop">空格 硬降</button>
+<button class="act" type="button" id="btn-hold">C 暂存</button>
+</div>
+</div>
+<div class="side">
+<div><h2>下一块</h2><div class="mini" id="next-box" aria-label="下一块预览"></div></div>
+<div><h2>暂存</h2><div class="mini" id="hold-box" aria-label="暂存方块"></div><p class="muted" id="hold-info"></p></div>
+</div>
+</div>
+<div class="feedback" id="feedback">点「开始」生成第一块；同一种子方块序列可复现。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘为本地种子生成的虚构演示；「落块」为通用称呼，不使用 Tetris 商标与官方素材。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLS=10,ROWS=20;
+const SHAPES={
+I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+O:[[1,1],[1,1]],
+T:[[0,1,0],[1,1,1],[0,0,0]],
+S:[[0,1,1],[1,1,0],[0,0,0]],
+Z:[[1,1,0],[0,1,1],[0,0,0]],
+J:[[1,0,0],[1,1,1],[0,0,0]],
+L:[[0,0,1],[1,1,1],[0,0,0]]};
+const PIECE_TYPES=['I','O','T','S','Z','J','L'];
+const LINE_SCORES=[0,100,300,500,800];
+const hooks={render:function(){},announce:function(){}};
+const state={seed:20261207,status:'ready',board:[],queue:[],rand:null,current:null,hold:null,holdUsed:false,score:0,lines:0,level:1,combo:-1,pieces:0,feedback:'点「开始」生成第一块；同一种子方块序列可复现。',feedbackKind:''};
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function emptyBoard(){return new Array(COLS*ROWS).fill('');}
+function createBag(rand){const bag=PIECE_TYPES.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}return bag;}
+function rotateMatrix(m){const n=m.length;const out=[];for(let x=0;x<n;x++){out.push([]);for(let y=n-1;y>=0;y--)out[x].push(m[y][x]);}return out;}
+function shapeCells(type,rot){let m=SHAPES[type];const r=((rot%4)+4)%4;for(let i=0;i<r;i++)m=rotateMatrix(m);const cells=[];for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++)if(m[y][x])cells.push({x:x,y:y});return cells;}
+function collides(board,piece,dx,dy,rot){const cells=shapeCells(piece.type,rot===undefined?piece.rot:rot);for(const c of cells){const nx=piece.x+c.x+(dx||0),ny=piece.y+c.y+(dy||0);if(nx<0||nx>=COLS||ny>=ROWS)return true;if(ny>=0&&board[ny*COLS+nx])return true;}return false;}
+function ghostY(){if(!state.current)return 0;let y=state.current.y;while(!collides(state.board,state.current,0,y-state.current.y+1))y++;return y;}
+function scoreForLines(n,level,combo){if(n<=0)return 0;return LINE_SCORES[n]*level+(combo>0?50*combo*level:0);}
+function levelForLines(lines){return Math.floor(lines/10)+1;}
+function dropInterval(level){return Math.max(80,800-(level-1)*70);}
+function clearLines(board){const kept=[];let cleared=0;for(let y=0;y<ROWS;y++){const row=board.slice(y*COLS,y*COLS+COLS);if(row.every(v=>v)){cleared++;}else kept.push(row);}while(kept.length<ROWS)kept.unshift(new Array(COLS).fill(''));return{board:kept.flat(),cleared:cleared};}
+function setFeedback(msg,kind){state.feedback=msg;state.feedbackKind=kind||'';hooks.announce(msg);}
+function drawNext(){if(state.queue.length<7)state.queue.push.apply(state.queue,createBag(state.rand));return state.queue.shift();}
+function spawnPiece(type){const t=type||drawNext();const size=SHAPES[t].length;const piece={type:t,rot:0,x:Math.floor((COLS-size)/2),y:0};const cells=shapeCells(t,0);let minY=99;for(const c of cells)minY=Math.min(minY,c.y);piece.y=-minY;state.current=piece;state.holdUsed=false;if(collides(state.board,piece,0,0)){state.status='over';setFeedback('方块堆到顶了，本局结束。得分 '+state.score+'，共消 '+state.lines+' 行。','bad');return false;}return true;}
+function lockPiece(){const p=state.current;const cells=shapeCells(p.type,p.rot);for(const c of cells){const y=p.y+c.y,x=p.x+c.x;if(y<0){state.status='over';setFeedback('方块堆到顶了，本局结束。得分 '+state.score+'，共消 '+state.lines+' 行。','bad');state.current=null;return;}state.board[y*COLS+x]=p.type;}state.pieces++;const res=clearLines(state.board);state.board=res.board;if(res.cleared>0){state.combo++;const gained=scoreForLines(res.cleared,state.level,state.combo);state.score+=gained;state.lines+=res.cleared;const newLevel=levelForLines(state.lines);const up=newLevel>state.level;state.level=newLevel;setFeedback('消 '+res.cleared+' 行 +'+gained+' 分'+(state.combo>0?'，连消 ×'+(state.combo+1):'')+(up?'，升到 '+newLevel+' 级，下落加速。':'。'),'ok');}else{state.combo=-1;}state.current=null;if(state.status!=='over')spawnPiece();}
+function movePiece(dx){if(state.status!=='playing'||!state.current)return false;if(collides(state.board,state.current,dx,0))return false;state.current.x+=dx;hooks.render();return true;}
+function rotatePiece(dir){if(state.status!=='playing'||!state.current)return false;const p=state.current;const next=((p.rot+(dir||1))%4+4)%4;const kicks=[0,-1,1,-2,2];for(const k of kicks){if(!collides(state.board,p,k,0,next)){p.x+=k;p.rot=next;hooks.render();return true;}}return false;}
+function softDrop(){if(state.status!=='playing'||!state.current)return false;if(!collides(state.board,state.current,0,1)){state.current.y++;state.score+=1;hooks.render();return true;}lockPiece();hooks.render();return false;}
+function hardDrop(){if(state.status!=='playing'||!state.current)return 0;const gy=ghostY();const dist=gy-state.current.y;state.current.y=gy;state.score+=dist*2;lockPiece();hooks.render();return dist;}
+function stepDown(){if(state.status!=='playing'||!state.current)return false;if(!collides(state.board,state.current,0,1)){state.current.y++;hooks.render();return true;}lockPiece();hooks.render();return false;}
+function holdPiece(){if(state.status!=='playing'||!state.current||state.holdUsed)return false;const cur=state.current.type;if(state.hold){const held=state.hold;state.hold=cur;spawnPiece(held);state.holdUsed=true;}else{state.hold=cur;spawnPiece();state.holdUsed=true;}hooks.render();return true;}
+function newGame(seed){state.seed=seed;state.board=emptyBoard();state.queue=[];state.rand=mulberry32(seed);state.current=null;state.hold=null;state.holdUsed=false;state.score=0;state.lines=0;state.level=1;state.combo=-1;state.pieces=0;state.status='playing';spawnPiece();setFeedback('新对局开始，种子 '+seed+'。第一块是 '+state.current.type+'。','');hooks.render();}
+function startGame(){if(state.status==='ready'||state.status==='over'){newGame(state.seed);return;}if(state.status==='paused')togglePause();}
+function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停。','');}else if(state.status==='paused'){state.status='playing';setFeedback('继续。','');}hooks.render();return state.status;}
+function restartGame(){newGame(state.seed);}
+function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad');hooks.render();return false;}newGame(n);return true;}
+function nextSeed(){newGame(state.seed>=999999?1:state.seed+1);}
+function nextType(){if(state.queue.length<1)return state.queue[0]||'';return state.queue[0];}
+function levelProgress(){return (state.lines%10)/10;}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const PIECE_COLORS={I:'var(--c-i)',O:'var(--c-o)',T:'var(--c-t)',S:'var(--c-s)',Z:'var(--c-z)',J:'var(--c-j)',L:'var(--c-l)'};
+const boardEl=document.getElementById('board');
+const cellEls=[];
+for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}
+let gravityId=null,lastLevel=1;
+function stopGravity(){if(gravityId!==null){clearInterval(gravityId);gravityId=null;}}
+function startGravity(){stopGravity();if(reducedMotion)return;gravityId=setInterval(function(){if(state.status==='playing'){stepDown();if(state.level!==lastLevel){lastLevel=state.level;startGravity();}}},dropInterval(state.level));}
+function announce(msg){document.getElementById('live').textContent=msg;}
+hooks.announce=announce;
+function renderMini(el,type,off){el.className='mini'+(off?' off':'');el.innerHTML='';const grid=[];for(let i=0;i<12;i++)grid.push('');if(type){const cells=shapeCells(type,0);let minX=99,minY=99;for(const c of cells){minX=Math.min(minX,c.x);minY=Math.min(minY,c.y);}for(const c of cells){const idx=(c.y-minY)*4+(c.x-minX);if(idx<12)grid[idx]=type;}}for(let i=0;i<12;i++){const d=document.createElement('div');d.className='cell'+(grid[i]?' filled':'');if(grid[i])d.style.background=PIECE_COLORS[grid[i]];el.appendChild(d);}}
+function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.lines+'</b><span>消行</span></div><div><b>'+state.level+'</b><span>等级</span></div><div><b>'+state.pieces+'</b><span>落块数</span></div><div><b>'+(state.combo>0?(state.combo+1):0)+'</b><span>连消</span></div><div><b>'+state.seed+'</b><span>种子</span></div>';document.getElementById('level-bar').style.width=Math.round(levelProgress()*100)+'%';document.getElementById('level-info').textContent='距下一级还差 '+(10-state.lines%10)+' 行；当前下落间隔 '+dropInterval(state.level)+' 毫秒'+(reducedMotion?'（减少动效：手动步进）':'')+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:'已结束'})[state.status]+'。';}
+function renderBoard(){const ghost=state.current?ghostY():-1;const ghostSet=new Set();const curSet=new Map();if(state.current){for(const c of shapeCells(state.current.type,state.current.rot)){curSet.set((state.current.y+c.y)*COLS+(state.current.x+c.x),state.current.type);}if(ghost!==state.current.y)for(const c of shapeCells(state.current.type,state.current.rot)){const gy=ghost+c.y;if(gy>=0)ghostSet.add(gy*COLS+(state.current.x+c.x));}}for(let i=0;i<COLS*ROWS;i++){const el=cellEls[i];const v=state.board[i];el.className='cell';el.style.background='';el.style.color='';if(v){el.className='cell filled';el.style.background=PIECE_COLORS[v];}else if(curSet.has(i)){el.className='cell filled';el.style.background=PIECE_COLORS[curSet.get(i)];}else if(ghostSet.has(i)){el.className='cell ghost';el.style.color=PIECE_COLORS[state.current.type];}}}
+function renderAll(){renderBoard();renderStats();renderMini(document.getElementById('next-box'),nextType(),false);renderMini(document.getElementById('hold-box'),state.hold||'',state.holdUsed);document.getElementById('hold-info').textContent=state.hold?(state.holdUsed?'本块已用过暂存，落定后可再换。':'按 C 或点暂存可交换。'):'暂存为空，按 C 存入当前块。';const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');const pauseBtn=document.getElementById('pause');pauseBtn.setAttribute('aria-pressed',state.status==='paused'?'true':'false');pauseBtn.textContent=state.status==='paused'?'继续':'暂停';if(state.status==='playing')startGravity();else stopGravity();}
+hooks.render=renderAll;
+document.getElementById('start').addEventListener('click',function(){startGame();boardEl.focus();});
+document.getElementById('pause').addEventListener('click',function(){togglePause();});
+document.getElementById('step').addEventListener('click',function(){if(state.status==='ready')startGame();else stepDown();});
+document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);boardEl.focus();});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;boardEl.focus();});
+document.getElementById('btn-left').addEventListener('click',function(){movePiece(-1);});
+document.getElementById('btn-right').addEventListener('click',function(){movePiece(1);});
+document.getElementById('btn-rotate').addEventListener('click',function(){rotatePiece(1);});
+document.getElementById('btn-down').addEventListener('click',function(){softDrop();});
+document.getElementById('btn-drop').addEventListener('click',function(){hardDrop();});
+document.getElementById('btn-hold').addEventListener('click',function(){holdPiece();});
+document.addEventListener('keydown',function(e){const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA')return;if(tag==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(state.status==='ready'&&(e.key===' '||e.key==='Enter')){startGame();return;}if(state.status!=='playing'&&state.status!=='paused')return;let used=true;switch(e.key){case 'ArrowLeft':movePiece(-1);break;case 'ArrowRight':movePiece(1);break;case 'ArrowUp':rotatePiece(1);break;case 'ArrowDown':softDrop();break;case ' ':hardDrop();break;case 'c':case 'C':holdPiece();break;case 'p':case 'P':togglePause();break;default:used=false;}if(used)e.preventDefault();});
+renderAll();
+</script>
+</body>
+</html>

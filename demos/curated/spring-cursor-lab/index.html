@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>弹簧光标跟随实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent 与圆环的 --ring。
+   布局阈值：900px 以下控制栏移到舞台下方；舞台高度用 clamp 随视口收缩。
+   交互参数：JS 顶部 PARAMS（弹簧刚度 stiffness、阻尼 damping、质量 mass、
+   悬停放大 hoverScale、吸附强度 snapPull、按压收缩 pressScale），
+   控制栏滑杆只改运行时副本，不改默认值。圆环直径由 --ring-d 决定，
+   改尺寸后放大倍数仍按 hoverScale 计算。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#5d6f7a;
+  --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8; --ring:#c2543a;
+  --ring-d:36px; --radius:14px;
+  --stage-h:clamp(340px,58vh,520px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:62ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:start}
+.stage{position:relative;height:var(--stage-h);background:var(--surface);border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;
+  background-image:radial-gradient(circle,#d3dde4 1.2px,transparent 1.3px);background-size:26px 26px}
+.stage.hide-native,.stage.hide-native *{cursor:none}
+.stage .bounds-note{position:absolute;left:12px;top:10px;font-size:11px;color:var(--muted);
+  background:color-mix(in srgb,var(--surface) 82%,transparent);padding:2px 8px;border-radius:999px;pointer-events:none;z-index:3}
+.stage-inner{position:absolute;inset:0;padding:52px clamp(18px,5vw,56px) 28px;display:grid;
+  grid-template-rows:auto 1fr auto;gap:18px}
+.stage-inner h2{margin:0;font-size:clamp(24px,4.4vw,40px);line-height:1.15;letter-spacing:-.01em;max-width:14em}
+.stage-inner h2 em{font-style:normal;color:var(--ring)}
+.targets{display:flex;flex-wrap:wrap;gap:12px;align-content:center}
+.target{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+  padding:12px 20px;font-size:14px;transition:background .18s ease,border-color .18s ease}
+.target:hover,.target:focus-visible{background:var(--accent-soft);border-color:var(--accent)}
+.target.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.target.primary:hover,.target.primary:focus-visible{background:var(--accent);border-color:var(--accent)}
+.stage-foot{display:flex;flex-wrap:wrap;gap:10px 22px;color:var(--muted);font-size:12px}
+.stage-foot a{color:var(--accent)}
+.cursor-ring{position:absolute;left:0;top:0;width:var(--ring-d);height:var(--ring-d);border-radius:50%;
+  border:2px solid var(--ring);pointer-events:none;z-index:4;opacity:0;will-change:transform;
+  display:grid;place-items:center}
+.cursor-ring .cursor-label{font-size:9px;font-weight:600;letter-spacing:.08em;color:var(--ring);
+  opacity:0;transition:opacity .15s ease;white-space:nowrap}
+.cursor-ring.is-hover{background:color-mix(in srgb,var(--ring) 12%,transparent)}
+.cursor-ring.is-hover .cursor-label{opacity:1}
+.cursor-dot{position:absolute;left:0;top:0;width:6px;height:6px;border-radius:50%;background:var(--ring);
+  pointer-events:none;z-index:5;opacity:0;will-change:transform}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:10px;padding:9px 6px;font-size:13px}
+.actions button:hover{background:var(--accent-soft)}
+.actions button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.readout{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);
+  line-height:1.75;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:12px 2px 0}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;
+  color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:start}
+  .panel h2{grid-column:1/-1}
+}
+@media (max-width:480px){
+  :root{--stage-h:clamp(320px,54vh,440px)}
+  h1{font-size:18px}
+  .target{padding:10px 16px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:0ms!important;animation-duration:0ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>弹簧光标跟随 · 滞后圆环与悬停吸附</h1>
+      <p class="sub">圆环不直接贴住指针，而是被弹簧拖着追赶：移动越快滞后越大，停下后轻轻过冲回稳。悬停目标时放大并被吸附过去，按压时收缩。</p>
+    </div>
+    <p class="source">参考 <a href="https://motion.dev/docs/react-use-spring">Motion useSpring 指南</a> · MIT</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" id="stage" tabindex="0" aria-label="光标跟随演示区。移动指针查看圆环滞后；聚焦后可用方向键移动虚拟指针，回车模拟按压。">
+      <span class="bounds-note" id="stage-note">在舞台内移动指针</span>
+      <div class="stage-inner">
+        <h2>让光标<em>慢半拍</em>，页面就有了重量。</h2>
+        <div class="targets">
+          <button type="button" class="target primary" data-cursor-label="打开">查看作品</button>
+          <button type="button" class="target" data-cursor-label="播放">播放演示</button>
+          <button type="button" class="target" data-cursor-label="拖动">拖动画布</button>
+          <button type="button" class="target" data-cursor-label="更多">更多实验</button>
+        </div>
+        <div class="stage-foot">
+          <span>悬停按钮看圆环放大吸附</span>
+          <span>按住鼠标看收缩</span>
+          <a href="https://motion.dev/docs/react-use-spring" data-cursor-label="来源">来源文档</a>
+        </div>
+      </div>
+      <div class="cursor-ring" id="cursor-ring" aria-hidden="true"><span class="cursor-label" id="cursor-label"></span></div>
+      <div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
+    </section>
+
+    <aside class="panel" aria-label="调参面板">
+      <h2>调参</h2>
+      <div class="group">
+        <label for="stiffness">弹簧刚度 <output id="stiffness-out">170</output></label>
+        <input id="stiffness" type="range" min="40" max="420" step="5" value="170">
+      </div>
+      <div class="group">
+        <label for="damping">阻尼 <output id="damping-out">22</output></label>
+        <input id="damping" type="range" min="4" max="60" step="1" value="22">
+      </div>
+      <div class="group">
+        <label for="ring-size">圆环直径 <output id="ring-size-out">36px</output></label>
+        <input id="ring-size" type="range" min="24" max="64" step="2" value="36">
+      </div>
+      <label class="check"><input id="snap" type="checkbox" checked> 悬停吸附到目标</label>
+      <label class="check"><input id="hide-native" type="checkbox"> 隐藏系统光标（仅舞台内）</label>
+      <label class="check"><input id="reduce" type="checkbox"> 减少动效（圆环直接定位）</label>
+      <div class="actions">
+        <button type="button" id="tour" aria-pressed="false">自动巡游</button>
+        <button type="button" id="reset">重置参数</button>
+      </div>
+      <div class="readout" aria-hidden="true">
+        状态 <strong id="state-out">等待指针</strong><br>
+        滞后距离 <strong id="lag-out">0 px</strong><br>
+        圆环速度 <strong id="speed-out">0 px/s</strong>
+      </div>
+    </aside>
+  </div>
+
+  <p class="hint">无指针时：点一下舞台或用 Tab 聚焦它，方向键移动虚拟指针（Shift 更快），回车模拟按压；Tab 到按钮上圆环也会吸附过去。触摸设备没有悬停指针，圆环只在手指按住舞台时出现，按钮照常点按；也可以开「自动巡游」看效果。</p>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+
+  <footer>
+    来源与署名：本实验参考 <a href="https://motion.dev/docs/react-use-spring">Motion 官方 useSpring 指南</a>（含 “Follow pointer with spring” 示例）的交互方向；
+    上游项目 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（Matt Perry / Motion Division）为 MIT 许可证。
+    本页弹簧积分与渲染代码为独立重实现，未复制或移植 Motion 源码，未引入其依赖。复制本文件时请保留此署名。
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* 参数集中在这里；控制栏滑杆只改运行时副本 params，不改默认值。 */
+const PARAMS = {
+  stiffness: 170,      /* 弹簧刚度 k：越大追得越紧、滞后越小 */
+  damping: 22,         /* 阻尼 c：越小过冲摆动越明显 */
+  mass: 1,             /* 质量 m */
+  hoverScale: 2.1,     /* 悬停目标时圆环放大倍数 */
+  snapPull: 0.35,      /* 吸附强度：目标点向目标中心靠拢的比例 */
+  pressScale: 0.72,    /* 按压时相对当前倍数的收缩比例 */
+  scaleStiffness: 320, /* 放大/收缩自身的弹簧刚度 */
+  scaleDamping: 26
+};
+const params = { ...PARAMS };
+
+const stage = document.getElementById("stage");
+const ring = document.getElementById("cursor-ring");
+const dot = document.getElementById("cursor-dot");
+const label = document.getElementById("cursor-label");
+const live = document.getElementById("live");
+const stateOut = document.getElementById("state-out");
+const lagOut = document.getElementById("lag-out");
+const speedOut = document.getElementById("speed-out");
+const coarse = window.matchMedia("(pointer: coarse)").matches;
+const systemReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const pointer = { x: 0, y: 0, inside: false, down: false, seen: false };
+const pos = { x: 0, y: 0, vx: 0, vy: 0 };        /* 圆环位置与速度（弹簧状态） */
+let scale = 1, scaleV = 0;                        /* 圆环倍数弹簧状态 */
+let hoverEl = null;                               /* 当前悬停/聚焦的目标元素 */
+let touring = false, tourStart = 0;
+let reduceMotion = systemReduce.matches;
+
+const reduceBox = document.getElementById("reduce");
+reduceBox.checked = reduceMotion;
+if (coarse) document.getElementById("stage-note").textContent = "触摸设备：按住舞台移动，或开自动巡游";
+
+function stagePoint(event) {
+  const r = stage.getBoundingClientRect();
+  return { x: event.clientX - r.left, y: event.clientY - r.top };
+}
+function announce(text) { live.textContent = text; }
+
+/* 目标点：悬停且开启吸附时，向目标中心靠拢 snapPull 比例 */
+function targetPoint() {
+  if (hoverEl && document.getElementById("snap").checked) {
+    const sr = stage.getBoundingClientRect();
+    const tr = hoverEl.getBoundingClientRect();
+    const cx = tr.left - sr.left + tr.width / 2;
+    const cy = tr.top - sr.top + tr.height / 2;
+    return {
+      x: pointer.x + (cx - pointer.x) * params.snapPull,
+      y: pointer.y + (cy - pointer.y) * params.snapPull
+    };
+  }
+  return { x: pointer.x, y: pointer.y };
+}
+
+function springStep(state, target, dt, stiffness, damping, mass) {
+  const ax = (-stiffness * (state.x - target.x) - damping * state.vx) / mass;
+  const ay = (-stiffness * (state.y - target.y) - damping * state.vy) / mass;
+  state.vx += ax * dt;
+  state.vy += ay * dt;
+  state.x += state.vx * dt;
+  state.y += state.vy * dt;
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.032);
+  last = now;
+
+  if (touring) {
+    const t = (now - tourStart) / 1000;
+    const r = stage.getBoundingClientRect();
+    pointer.x = r.width * (0.5 + 0.36 * Math.sin(t * 0.9));
+    pointer.y = r.height * (0.52 + 0.3 * Math.sin(t * 1.7 + 1.2));
+    pointer.inside = true;
+    pointer.seen = true;
+  }
+
+  const target = targetPoint();
+  if (reduceMotion) {
+    pos.x = target.x; pos.y = target.y; pos.vx = 0; pos.vy = 0;
+  } else if (dt > 0) {
+    springStep(pos, target, dt, params.stiffness, params.damping, params.mass);
+  }
+
+  let scaleTarget = hoverEl ? params.hoverScale : 1;
+  if (pointer.down) scaleTarget *= params.pressScale;
+  if (reduceMotion) {
+    scale = scaleTarget; scaleV = 0;
+  } else if (dt > 0) {
+    const a = -params.scaleStiffness * (scale - scaleTarget) - params.scaleDamping * scaleV;
+    scaleV += a * dt;
+    scale += scaleV * dt;
+  }
+
+  const visible = pointer.inside && pointer.seen;
+  const d = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ring-d")) || 36;
+  ring.style.opacity = visible ? "1" : "0";
+  dot.style.opacity = visible ? "1" : "0";
+  ring.style.transform = "translate(" + (pos.x - d / 2) + "px," + (pos.y - d / 2) + "px) scale(" + scale.toFixed(3) + ")";
+  dot.style.transform = "translate(" + (pointer.x - 3) + "px," + (pointer.y - 3) + "px)";
+
+  const lag = Math.hypot(target.x - pos.x, target.y - pos.y);
+  const speed = Math.hypot(pos.vx, pos.vy);
+  lagOut.textContent = Math.round(lag) + " px";
+  speedOut.textContent = Math.round(speed) + " px/s";
+  stateOut.textContent = !pointer.seen ? "等待指针"
+    : pointer.down ? "按压收缩"
+    : hoverEl ? "悬停吸附 · " + (hoverEl.dataset.cursorLabel || "")
+    : touring ? "自动巡游"
+    : pointer.inside ? "跟随中" : "已离开舞台";
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function setHover(el) {
+  hoverEl = el;
+  ring.classList.toggle("is-hover", Boolean(el));
+  label.textContent = el ? (el.dataset.cursorLabel || "") : "";
+}
+
+stage.addEventListener("pointermove", (event) => {
+  const p = stagePoint(event);
+  pointer.x = p.x; pointer.y = p.y;
+  pointer.inside = true;
+  if (!pointer.seen) { pointer.seen = true; pos.x = p.x; pos.y = p.y; }
+  if (touring) setTour(false);
+});
+stage.addEventListener("pointerenter", (event) => {
+  const p = stagePoint(event);
+  pointer.x = p.x; pointer.y = p.y; pointer.inside = true;
+  if (!pointer.seen) { pointer.seen = true; pos.x = p.x; pos.y = p.y; }
+});
+stage.addEventListener("pointerleave", () => {
+  pointer.inside = false;
+  pointer.down = false;
+  setHover(null);
+});
+stage.addEventListener("pointerdown", (event) => {
+  const p = stagePoint(event);
+  pointer.x = p.x; pointer.y = p.y;
+  pointer.inside = true; pointer.seen = true; pointer.down = true;
+});
+window.addEventListener("pointerup", () => { pointer.down = false; });
+
+stage.querySelectorAll("[data-cursor-label]").forEach((el) => {
+  el.addEventListener("pointerenter", () => setHover(el));
+  el.addEventListener("pointerleave", () => { if (hoverEl === el) setHover(null); });
+  el.addEventListener("focus", () => {
+    const sr = stage.getBoundingClientRect();
+    const tr = el.getBoundingClientRect();
+    pointer.x = tr.left - sr.left + tr.width / 2;
+    pointer.y = tr.top - sr.top + tr.height / 2;
+    pointer.inside = true; pointer.seen = true;
+    setHover(el);
+  });
+  el.addEventListener("blur", () => { if (hoverEl === el) setHover(null); });
+  el.addEventListener("click", () => announce("已触发「" + (el.dataset.cursorLabel || el.textContent.trim()) + "」（演示按钮，无实际跳转）"));
+});
+
+/* 键盘虚拟指针：舞台聚焦后方向键移动，回车模拟按压 */
+stage.addEventListener("keydown", (event) => {
+  const step = event.shiftKey ? 56 : 24;
+  const r = stage.getBoundingClientRect();
+  if (!pointer.seen) { pointer.x = r.width / 2; pointer.y = r.height / 2; pos.x = pointer.x; pos.y = pointer.y; }
+  let handled = true;
+  if (event.key === "ArrowLeft") pointer.x -= step;
+  else if (event.key === "ArrowRight") pointer.x += step;
+  else if (event.key === "ArrowUp") pointer.y -= step;
+  else if (event.key === "ArrowDown") pointer.y += step;
+  else if (event.key === "Enter" || event.key === " ") {
+    pointer.down = true;
+    announce("模拟按压，圆环收缩");
+    setTimeout(() => { pointer.down = false; }, 220);
+  } else handled = false;
+  if (!handled) return;
+  event.preventDefault();
+  pointer.x = Math.max(0, Math.min(r.width, pointer.x));
+  pointer.y = Math.max(0, Math.min(r.height, pointer.y));
+  pointer.inside = true; pointer.seen = true;
+  if (touring) setTour(false);
+});
+
+function bindRange(id, outId, apply, format) {
+  const input = document.getElementById(id);
+  const out = document.getElementById(outId);
+  input.addEventListener("input", () => {
+    apply(parseFloat(input.value));
+    out.textContent = format(parseFloat(input.value));
+  });
+  return input;
+}
+const stiffnessInput = bindRange("stiffness", "stiffness-out", (v) => { params.stiffness = v; }, (v) => String(v));
+const dampingInput = bindRange("damping", "damping-out", (v) => { params.damping = v; }, (v) => String(v));
+const ringInput = bindRange("ring-size", "ring-size-out",
+  (v) => document.documentElement.style.setProperty("--ring-d", v + "px"),
+  (v) => v + "px");
+
+document.getElementById("hide-native").addEventListener("change", (event) => {
+  stage.classList.toggle("hide-native", event.target.checked);
+});
+reduceBox.addEventListener("change", (event) => {
+  reduceMotion = event.target.checked;
+  if (reduceMotion && touring) setTour(false);
+  announce(reduceMotion ? "已开启减少动效，圆环直接定位" : "已关闭减少动效，恢复弹簧跟随");
+});
+systemReduce.addEventListener("change", (event) => {
+  reduceMotion = event.target.checked;
+  reduceBox.checked = reduceMotion;
+});
+
+const tourBtn = document.getElementById("tour");
+function setTour(on) {
+  touring = on && !reduceMotion;
+  tourBtn.setAttribute("aria-pressed", String(touring));
+  tourBtn.textContent = touring ? "停止巡游" : "自动巡游";
+  if (touring) {
+    tourStart = performance.now();
+    announce("自动巡游开始，圆环跟随虚拟指针");
+  }
+}
+tourBtn.addEventListener("click", () => {
+  if (reduceMotion) { announce("减少动效开启时不巡游"); return; }
+  setTour(!touring);
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  Object.assign(params, PARAMS);
+  stiffnessInput.value = PARAMS.stiffness;
+  dampingInput.value = PARAMS.damping;
+  ringInput.value = 36;
+  document.getElementById("stiffness-out").textContent = String(PARAMS.stiffness);
+  document.getElementById("damping-out").textContent = String(PARAMS.damping);
+  document.getElementById("ring-size-out").textContent = "36px";
+  document.documentElement.style.setProperty("--ring-d", "36px");
+  document.getElementById("snap").checked = true;
+  announce("参数已重置");
+});
+</script>
+</body>
+</html>

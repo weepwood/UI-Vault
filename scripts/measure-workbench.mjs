@@ -7,11 +7,12 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {filterAssets,catalogFacetOptions} from '../assets/core/catalog.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const root=await realpath('.'),dist=await realpath('dist'),data=await realpath(process.env.UI_VAULT_DATA);
 const name=process.env.UI_VAULT_PERF_NAME;
 if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(name||'')||root===data||data.startsWith(root+sep)||root.startsWith(data+sep))throw Error('独立证据路径必填');
 try{execFileSync('git',['-C',data,'rev-parse','--is-inside-work-tree'],{stdio:'ignore'});throw Error('私有目录位于 Git 中');}catch(e){if(e.status!==128)throw e;}
-const assets=JSON.parse(await readFile(join(dist,'content/assets.json'),'utf8'));
+const assets=decodeAssetManifest(JSON.parse(await readFile(join(dist,'content/assets.json'),'utf8')));
 const categories=JSON.parse(await readFile(join(dist,'content/categories.json'),'utf8'));
 const labels=Object.fromEntries(categories.map(c=>[c.id,c.label]));
 const queries=['glass','button','渐变','react dialog','workspace','unknown-zz'];

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线打地鼠 · 地洞冒头、反应计时与连击计分</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 命中强调（朱红）、--ok 命中绿、--gold 金色目标、--line 分隔线、--hole 地洞土色。
+   布局阈值：>=900px 双栏（左控制/统计，右地洞网格），<900px 单栏；地洞网格按难度列数用 CSS grid 呈现。
+   可调交互：难度网格与冒头/停留基准、难度阶段递进曲线、金色目标概率、连击奖励口径、单局时长、反应计时口径（游戏时钟）。
+   数据边界：冒头序列由本地种子生成，状态只在页面内存，不联网、不保存成绩；目标图案与文案均为自写虚构。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--gold:#b8860b;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hole:#6d4c2f}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.hole:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:110px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.board{display:grid;gap:10px;max-width:520px;margin:0 auto}
+.hole{aspect-ratio:1.25;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 0 10px;font-size:14px;color:var(--muted)}
+.hole::after{content:"";position:absolute;left:18%;right:18%;bottom:12px;height:16px;border-radius:50%;background:var(--hole);opacity:.55}
+.hole .mole{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:#8a5a33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-bottom:14px;box-shadow:inset 0 0 0 3px #6d4c2f}
+.hole .mole.gold{background:var(--gold);box-shadow:inset 0 0 0 3px #8a6508}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线打地鼠 · 地洞冒头、反应计时与连击计分</h1>
+<p class="sub">虚构演示：目标从地洞里限时冒头，点按地洞或用键盘敲击命中得分；金色目标分值更高，连击每满 5 次有额外奖励，敲空或让目标缩回都会断连击。一局 60 秒，越往后冒头越快、停留越短。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>难度</h2>
+<div class="row" role="group" aria-label="难度选择" id="difficulty-row"></div>
+<div class="row">
+<label for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" value="20261207" min="1" max="999999999">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="start">开始 / 重开</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="advance">步进 0.5 秒</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="round-info"></p>
+<p class="muted">键盘：地洞是原生按钮，Tab 或方向键移动焦点，回车/空格敲击；P 暂停。反应时间按游戏时钟计算（目标冒头到被敲中的游戏毫秒数）；减少动效时不自动推进时钟，改用「步进 0.5 秒」手动推进，冒头静态呈现，反应口径不变。</p>
+</section>
+<section class="card" aria-label="打地鼠地洞">
+<h2 id="board-title">地洞</h2>
+<div class="board" id="board" role="grid" aria-label="打地鼠地洞网格"></div>
+<div class="feedback" id="feedback">选择难度后点「开始 / 重开」。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。打地鼠为经典街机玩法机制，目标图案与文案均为自写虚构，成绩只在页面内存。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DIFFICULTIES=[
+{id:'easy',name:'入门',cols:3,rows:3,spawnMs:950,stayMs:1300,concurrent:1},
+{id:'normal',name:'进阶',cols:4,rows:3,spawnMs:800,stayMs:1050,concurrent:1},
+{id:'hard',name:'挑战',cols:4,rows:3,spawnMs:650,stayMs:850,concurrent:2}
+];
+const DURATION_MS=60000,PHASE_MS=15000,GOLD_CHANCE=0.15;
+const hooks={render:function(){},announce:function(){}};
+const state={difficulty:'easy',seed:20261207,status:'ready',paused:false,elapsedMs:0,sinceSpawnMs:0,targets:[],lastHole:-1,score:0,hits:0,misses:0,expired:0,spawned:0,combo:0,bestCombo:0,reactionTotalMs:0,reactionCount:0,bestScore:0,feedback:'选择难度后点「开始 / 重开」。',feedbackKind:''};
+let rng=null;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function difficultyData(){return DIFFICULTIES.find(function(d){return d.id===state.difficulty;})||DIFFICULTIES[0];}
+function holeCount(){const d=difficultyData();return d.cols*d.rows;}
+function phaseForElapsed(){return Math.min(3,Math.floor(state.elapsedMs/PHASE_MS));}
+function spawnInterval(){const d=difficultyData();return Math.round(d.spawnMs*(1-0.08*phaseForElapsed()));}
+function stayDuration(){const d=difficultyData();return Math.round(d.stayMs*(1-0.08*phaseForElapsed()));}
+function maxConcurrent(){const d=difficultyData();return d.concurrent+(phaseForElapsed()>=2?1:0);}
+function scoreForHit(type,combo){const base=type==='gold'?30:10;const bonus=(combo>0&&combo%5===0)?20:0;return base+bonus;}
+function hitRate(){return state.spawned?Math.round(state.hits/state.spawned*100):0;}
+function avgReaction(){return state.reactionCount?Math.round(state.reactionTotalMs/state.reactionCount):0;}
+function progressRate(){return Math.min(100,Math.round(state.elapsedMs/DURATION_MS*100));}
+function isFinished(){return state.status==='ended';}
+function formatTime(ms){const sec=Math.ceil(Math.max(0,ms)/1000);const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function formatMs(ms){return Math.round(ms)+' 毫秒';}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function spawnTarget(){if(!rng)rng=mulberry32(state.seed);const total=holeCount();const busy=new Set(state.targets.map(function(t){return t.hole;}));let hole=Math.floor(rng()*total);let guard=0;while((busy.has(hole)||hole===state.lastHole)&&guard<20){hole=Math.floor(rng()*total);guard++;}
+if(busy.has(hole))return null;const type=rng()<GOLD_CHANCE?'gold':'normal';const target={hole:hole,type:type,bornMs:state.elapsedMs,stayMs:stayDuration()};state.targets.push(target);state.lastHole=hole;state.spawned++;return target;}
+function expireTargets(){const before=state.targets.length;state.targets=state.targets.filter(function(t){return state.elapsedMs-t.bornMs<t.stayMs;});const gone=before-state.targets.length;if(gone>0){state.expired+=gone;if(state.combo>0){state.combo=0;}setFeedback('有 '+gone+' 个目标缩回洞里，连击清零。','bad',false);}return gone;}
+function finishGame(){state.status='ended';state.targets=[];if(state.score>state.bestScore)state.bestScore=state.score;setFeedback('本局结束：得分 '+state.score+'，命中 '+state.hits+' 个，命中率 '+hitRate()+'%，最高连击 '+state.bestCombo+'，平均反应 '+(state.reactionCount?formatMs(avgReaction()):'—')+'。','ok',true);}
+function tickTimer(dtMs){if(state.status!=='playing'||state.paused)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;state.sinceSpawnMs+=step;expireTargets();
+while(state.sinceSpawnMs>=spawnInterval()&&state.targets.length<maxConcurrent()){state.sinceSpawnMs-=spawnInterval();if(!spawnTarget())break;}
+if(state.elapsedMs>=DURATION_MS){state.elapsedMs=DURATION_MS;finishGame();}
+hooks.render();return state.elapsedMs;}
+function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
+const REASONS={'not-started':'还没开始，先点「开始 / 重开」。','paused':'已暂停，先恢复再继续。','ended':'本局已结束，可重开一局。'};
+function whackHole(index){if(state.status!=='playing'){setFeedback(REASONS[state.status==='ended'?'ended':'not-started'],'bad',true);hooks.render();return false;}
+if(state.paused){setFeedback(REASONS.paused,'bad',true);hooks.render();return false;}
+const ti=state.targets.findIndex(function(t){return t.hole===index;});
+if(ti<0){state.misses++;state.combo=0;setFeedback('敲空了，第 '+(index+1)+' 号洞没有目标，连击清零。','bad',true);hooks.render();return false;}
+const target=state.targets[ti];state.targets.splice(ti,1);const reaction=state.elapsedMs-target.bornMs;state.hits++;state.combo++;if(state.combo>state.bestCombo)state.bestCombo=state.combo;const points=scoreForHit(target.type,state.combo);state.score+=points;state.reactionTotalMs+=reaction;state.reactionCount++;
+setFeedback((target.type==='gold'?'金色目标':'命中')+' +'+points+' 分，反应 '+formatMs(reaction)+'，连击 '+state.combo+'。','ok',state.combo%5===0||target.type==='gold');hooks.render();return true;}
+function resetRound(){rng=mulberry32(state.seed);state.status='ready';state.paused=false;state.elapsedMs=0;state.sinceSpawnMs=spawnInterval();state.targets=[];state.lastHole=-1;state.score=0;state.hits=0;state.misses=0;state.expired=0;state.spawned=0;state.combo=0;state.bestCombo=0;state.reactionTotalMs=0;state.reactionCount=0;}
+function startGame(){resetRound();state.status='playing';setFeedback('开始！目标冒头后尽快敲击，一局 '+formatTime(DURATION_MS)+'。','',true);hooks.render();return true;}
+function restartGame(){return startGame();}
+function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成冒头序列。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed+1);}
+function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度，点「开始 / 重开」。','',true);hooks.render();return true;}
+function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续敲击。','',true);hooks.render();return state.paused;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// === LOGIC END ===
+const board=document.getElementById('board'),statsEl=document.getElementById('stats'),feedbackEl=document.getElementById('feedback'),liveEl=document.getElementById('live'),roundInfo=document.getElementById('round-info'),barEl=document.getElementById('progress-bar'),diffRow=document.getElementById('difficulty-row'),pauseBtn=document.getElementById('pause-toggle'),seedInput=document.getElementById('seed-input');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastAnnounce=0,focusHole=0;
+hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
+hooks.render=renderAll;
+function targetAt(i){return state.targets.find(function(t){return t.hole===i;})||null;}
+function renderBoard(){const d=difficultyData();board.style.gridTemplateColumns='repeat('+d.cols+',1fr)';let html='';
+for(let i=0;i<holeCount();i++){const t=targetAt(i);const label=t?(t.type==='gold'?'金色目标':'普通目标')+'，在第 '+(i+1)+' 号洞':'第 '+(i+1)+' 号洞，空';
+html+='<button type="button" class="hole" role="gridcell" data-hole="'+i+'" tabindex="'+(i===focusHole?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'+(t?'<span class="mole'+(t.type==='gold'?' gold':'')+'" aria-hidden="true">'+(t.type==='gold'?'金':'鼠')+'</span>':'')+'</button>';}
+board.innerHTML=html;
+board.setAttribute('aria-label','打地鼠地洞网格 '+d.cols+'×'+d.rows+'，当前冒头 '+state.targets.length+' 个目标');}
+function renderStats(){statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.hits+'/'+state.spawned+'</b><span>命中/冒头</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(DURATION_MS-state.elapsedMs)+'</b><span>剩余</span></div>';
+barEl.style.width=progressRate()+'%';const d=difficultyData();
+roundInfo.textContent='难度「'+d.name+'」（'+d.cols+'×'+d.rows+'）：命中率 '+hitRate()+'%，敲空 '+state.misses+' 次，过期 '+state.expired+' 个，最高连击 '+state.bestCombo+'，平均反应 '+(state.reactionCount?formatMs(avgReaction()):'—')+'，本页最高分 '+state.bestScore+'。';}
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';seedInput.value=state.seed;
+Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});
+const active=document.activeElement;if(active&&active.classList&&active.classList.contains('hole')){const nb=board.querySelector('[data-hole="'+active.dataset.hole+'"]');if(nb&&nb!==active)nb.focus();}}
+DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
+board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-hole]');if(!btn)return;focusHole=Number(btn.dataset.hole);whackHole(focusHole);});
+board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
+function onBoardKeydown(ev){const d=difficultyData();const btn=ev.target.closest('[data-hole]');let idx=btn?Number(btn.dataset.hole):focusHole;
+if(ev.key==='p'||ev.key==='P'){ev.preventDefault();togglePause();return;}
+let next=null;
+if(ev.key==='ArrowRight')next=idx%d.cols===d.cols-1?idx:idx+1;
+else if(ev.key==='ArrowLeft')next=idx%d.cols===0?idx:idx-1;
+else if(ev.key==='ArrowDown')next=Math.min(holeCount()-1,idx+d.cols);
+else if(ev.key==='ArrowUp')next=Math.max(0,idx-d.cols);
+if(next!==null){ev.preventDefault();focusHole=next;renderBoard();const el=board.querySelector('[data-hole="'+next+'"]');if(el)el.focus();}}
+document.getElementById('start').addEventListener('click',startGame);
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
+document.getElementById('next-seed').addEventListener('click',nextSeed);
+document.getElementById('advance').addEventListener('click',function(){advanceTimer(500);});
+pauseBtn.addEventListener('click',togglePause);
+resetRound();
+if(!reduced){setInterval(function(){if(state.status==='playing'&&!state.paused)tickTimer(100);},100);}
+renderAll();
+</script>
+</main>
+</body>
+</html>

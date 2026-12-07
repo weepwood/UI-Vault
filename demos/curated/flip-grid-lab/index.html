@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>FLIP 网格重排实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent，卡片色相由数据 hue 决定。
+   布局阈值：900px 以下控制栏移到网格下方；网格列数用 auto-fill 自适应，
+   卡片最小宽 --card-min，改列数不需要改 JS（FLIP 只量矩形差）。
+   交互参数：JS 顶部 PARAMS（时长 duration、交错 stagger、缓动 easing、
+   离场缩放 exitScale、入场位移 enterShift），控制栏只改运行时副本。 */
+:root{
+  color-scheme:light;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#5d6f7a;
+  --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8; --radius:14px;
+  --card-min:148px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:64ch}
+.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:6px 12px}
+.source a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:start}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+  padding:7px 14px;font-size:13px;transition:background .18s ease,border-color .18s ease}
+.chip:hover{background:var(--accent-soft)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.act{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;
+  padding:7px 14px;font-size:13px}
+.act:hover{background:var(--accent-soft);border-color:var(--accent)}
+.grid{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);
+  padding:12px;display:grid;gap:8px;align-content:start;will-change:transform}
+.card .swatch{height:56px;border-radius:9px}
+.card h3{margin:0;font-size:14px;line-height:1.35}
+.card .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.card .cat{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 8px}
+.card .heat{font-variant-numeric:tabular-nums}
+.card.is-leaving{position:absolute;margin:0;pointer-events:none;z-index:2}
+.empty{border:1px dashed var(--line);border-radius:var(--radius);padding:28px 16px;text-align:center;
+  color:var(--muted);line-height:1.7}
+.empty[hidden]{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:13px;margin:0}
+.group{display:grid;gap:6px}
+.group label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.group output{color:var(--ink);font-variant-numeric:tabular-nums}
+.group input[type="range"]{width:100%;accent-color:var(--accent)}
+.group select{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:8px;padding:6px 8px}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+.readout{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);
+  line-height:1.75;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);line-height:1.7;margin:12px 2px 0}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;
+  color:var(--muted);line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:start}
+  .panel h2{grid-column:1/-1}
+}
+@media (max-width:480px){
+  :root{--card-min:128px}
+  .card .swatch{height:44px}
+}
+@media (prefers-reduced-motion: reduce){
+  .chip{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>FLIP 网格重排 · 筛选与打乱时平滑换位</h1>
+      <p class="sub">筛选、打乱或排序时，先量下每张卡的旧位置（First），改完顺序再量新位置（Last），
+      用 transform 把卡片「拉回」旧位（Invert），然后播放到新位（Play）。元素身份不变，只变布局。</p>
+    </div>
+    <p class="source">参考 <a href="https://motion.dev/docs/react-layout-animations">Motion 布局动画指南</a> · 独立重实现</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-label="卡片网格演示">
+      <div class="toolbar" role="group" aria-label="筛选与排序">
+        <span id="filters"></span>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="act" id="shuffle" type="button">打乱顺序</button>
+        <button class="act" id="sort-name" type="button">按名称排序</button>
+        <button class="act" id="sort-heat" type="button">按热度排序</button>
+        <button class="act" id="reset" type="button">恢复初始</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>这个分类下暂时没有卡片。<br>换个分类，或恢复初始顺序看看。</div>
+      <p class="hint">键盘：Tab 到筛选按钮回车切换；聚焦任意卡片后用方向键在卡片间移动。
+      筛选时离场卡片淡出、入场卡片淡入，留下来的卡片滑到新位置。</p>
+    </section>
+
+    <aside class="panel" aria-label="动效参数">
+      <h2>精调参数</h2>
+      <div class="group">
+        <label for="duration">重排时长 <output id="duration-out"></output></label>
+        <input id="duration" type="range" min="150" max="900" step="10">
+      </div>
+      <div class="group">
+        <label for="stagger">交错延迟 <output id="stagger-out"></output></label>
+        <input id="stagger" type="range" min="0" max="70" step="2">
+      </div>
+      <div class="group">
+        <label for="easing">缓动曲线</label>
+        <select id="easing">
+          <option value="cubic-bezier(.22,1,.36,1)">easeOutQuint（默认）</option>
+          <option value="cubic-bezier(.34,1.3,.64,1)">轻微过冲</option>
+          <option value="cubic-bezier(.65,0,.35,1)">easeInOutCubic</option>
+          <option value="linear">linear</option>
+        </select>
+      </div>
+      <label class="check"><input id="reduce" type="checkbox"> 减少动效（直接落位）</label>
+      <div class="readout" id="readout"></div>
+    </aside>
+  </div>
+
+  <footer>
+    来源与署名：本实验参考
+    <a href="https://motion.dev/docs/react-layout-animations">Motion 官方布局动画指南</a>
+    （上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>，
+    Matt Perry / Motion Division，MIT 许可证）的布局动画交互方向，独立重实现，
+    未复制或移植其源码，未引入依赖。卡片数据为虚构演示数据。
+    与共享元素展开（单元素变形）、共享背景滑块、手动拖拽排序的区别：本实验是数据顺序变化时整组卡片的位置连续性。
+  </footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</div>
+
+<script>
+"use strict";
+/* PARAMS：精调入口。控制栏滑杆只改运行时副本，不改这里的默认值。 */
+const PARAMS = {
+  duration: 520,        // FLIP 位移时长 ms
+  stagger: 24,          // 每张卡的交错延迟 ms（按新顺序）
+  easing: "cubic-bezier(.22,1,.36,1)",
+  exitScale: 0.92,      // 离场缩放
+  enterShift: 14        // 入场上浮距离 px
+};
+const CATEGORIES = ["全部", "动效", "布局", "组件", "风格"];
+const ITEMS = [
+  { id: "aurora",   name: "极光背景",     cat: "动效", heat: 92, hue: 168 },
+  { id: "magnetic", name: "磁吸按钮",     cat: "组件", heat: 88, hue: 212 },
+  { id: "bento",    name: "便当盒网格",   cat: "布局", heat: 85, hue: 36 },
+  { id: "glass",    name: "玻璃拟态",     cat: "风格", heat: 81, hue: 196 },
+  { id: "marquee",  name: "跑马灯带",     cat: "动效", heat: 74, hue: 340 },
+  { id: "dock",     name: "放大停靠栏",   cat: "组件", heat: 90, hue: 258 },
+  { id: "sidebar",  name: "可调侧栏",     cat: "布局", heat: 67, hue: 152 },
+  { id: "brutal",   name: "新粗野主义",   cat: "风格", heat: 63, hue: 12 },
+  { id: "counter",  name: "数字滚动",     cat: "动效", heat: 71, hue: 96 },
+  { id: "palette",  name: "命令面板",     cat: "组件", heat: 95, hue: 224 },
+  { id: "sticky",   name: "粘性叙事",     cat: "布局", heat: 78, hue: 44 },
+  { id: "clay",     name: "黏土拟态",     cat: "风格", heat: 58, hue: 282 }
+];
+
+const grid = document.getElementById("grid");
+const emptyBox = document.getElementById("empty");
+const live = document.getElementById("live");
+const readout = document.getElementById("readout");
+const systemReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let order = ITEMS.map((item) => item.id);   // 当前数据顺序
+let filter = "全部";
+let lastOp = "初始顺序";
+let lastMoved = 0;
+const cards = new Map();
+
+for (const item of ITEMS) {
+  const card = document.createElement("article");
+  card.className = "card";
+  card.tabIndex = 0;
+  card.dataset.id = item.id;
+  card.setAttribute("aria-label", item.name + "，" + item.cat + "，热度 " + item.heat);
+  const swatch = document.createElement("div");
+  swatch.className = "swatch";
+  swatch.style.background =
+    "linear-gradient(135deg,hsl(" + item.hue + " 62% 72%),hsl(" + ((item.hue + 48) % 360) + " 58% 52%))";
+  const title = document.createElement("h3");
+  title.textContent = item.name;
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const cat = document.createElement("span");
+  cat.className = "cat";
+  cat.textContent = item.cat;
+  const heat = document.createElement("span");
+  heat.className = "heat";
+  heat.textContent = "热度 " + item.heat;
+  meta.append(cat, heat);
+  card.append(swatch, title, meta);
+  cards.set(item.id, card);
+  grid.append(card);
+}
+
+const filtersBox = document.getElementById("filters");
+const filterButtons = new Map();
+for (const cat of CATEGORIES) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chip";
+  button.textContent = cat;
+  button.setAttribute("aria-pressed", String(cat === filter));
+  button.addEventListener("click", () => {
+    if (filter === cat) return;
+    filter = cat;
+    for (const [name, btn] of filterButtons) {
+      btn.setAttribute("aria-pressed", String(name === filter));
+    }
+    flipRearrange(order, "筛选为「" + cat + "」");
+  });
+  filterButtons.set(cat, button);
+  filtersBox.append(button, document.createTextNode(" "));
+}
+
+function visibleIds() {
+  return order.filter((id) => {
+    const item = ITEMS.find((entry) => entry.id === id);
+    return filter === "全部" || item.cat === filter;
+  });
+}
+function reducedMotion() {
+  return systemReduce.matches || document.getElementById("reduce").checked;
+}
+
+/* FLIP 核心：First 量旧位 → 改 DOM → Last 量新位 → Invert 拉回 → Play 播放。 */
+function flipRearrange(nextOrder, label) {
+  order = nextOrder.slice();
+  lastOp = label;
+  const nextVisible = visibleIds();
+  const nextSet = new Set(nextVisible);
+  const gridRect = grid.getBoundingClientRect();
+
+  // First：记录当前可见卡片的视觉矩形（包含进行中的 transform），再取消旧动画。
+  const firstRects = new Map();
+  for (const [id, card] of cards) {
+    if (card.style.display !== "none" && !card.classList.contains("is-leaving")) {
+      firstRects.set(id, card.getBoundingClientRect());
+    }
+    for (const animation of card.getAnimations()) animation.cancel();
+    card.classList.remove("is-leaving");
+    card.style.cssText = "";
+  }
+
+  const leaving = [...firstRects.keys()].filter((id) => !nextSet.has(id));
+  const entering = nextVisible.filter((id) => !firstRects.has(id));
+  const staying = nextVisible.filter((id) => firstRects.has(id));
+  lastMoved = staying.length;
+
+  if (reducedMotion()) {
+    for (const id of order) {
+      const card = cards.get(id);
+      card.style.display = nextSet.has(id) ? "" : "none";
+      grid.append(card);
+    }
+    finish(label, nextVisible.length);
+    return;
+  }
+
+  // 离场：固定在旧位淡出，不占网格流；结束后隐藏并归位到 DOM 顺序尾部。
+  for (const id of leaving) {
+    const card = cards.get(id);
+    const rect = firstRects.get(id);
+    card.classList.add("is-leaving");
+    card.style.left = (rect.left - gridRect.left) + "px";
+    card.style.top = (rect.top - gridRect.top) + "px";
+    card.style.width = rect.width + "px";
+    card.style.height = rect.height + "px";
+    const fade = card.animate(
+      [{ opacity: 1, transform: "scale(1)" },
+       { opacity: 0, transform: "scale(" + PARAMS.exitScale + ")" }],
+      { duration: Math.min(PARAMS.duration, 320), easing: "ease-out", fill: "forwards" }
+    );
+    fade.onfinish = () => {
+      card.classList.remove("is-leaving");
+      card.style.cssText = "display:none";
+      grid.append(card);
+    };
+  }
+
+  // 改 DOM 顺序：可见卡片按新顺序入流，隐藏卡片移出显示。
+  for (const id of nextVisible) {
+    const card = cards.get(id);
+    card.style.display = "";
+    grid.append(card);
+  }
+  for (const id of order) {
+    if (!nextSet.has(id) && !leaving.includes(id)) {
+      cards.get(id).style.display = "none";
+    }
+  }
+
+  // Last + Invert + Play：量新位，算位移差，从旧位滑到新位。
+  nextVisible.forEach((id, index) => {
+    const card = cards.get(id);
+    const delay = index * PARAMS.stagger;
+    if (entering.includes(id)) {
+      card.animate(
+        [{ opacity: 0, transform: "translateY(" + PARAMS.enterShift + "px) scale(.96)" },
+         { opacity: 1, transform: "translateY(0) scale(1)" }],
+        { duration: PARAMS.duration, delay, easing: PARAMS.easing, fill: "backwards" }
+      );
+      return;
+    }
+    const first = firstRects.get(id);
+    const last = card.getBoundingClientRect();
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    if (dx === 0 && dy === 0) return;
+    card.animate(
+      [{ transform: "translate(" + dx + "px," + dy + "px)" },
+       { transform: "translate(0,0)" }],
+      { duration: PARAMS.duration, delay, easing: PARAMS.easing, fill: "backwards" }
+    );
+  });
+
+  finish(label, nextVisible.length);
+}
+
+function finish(label, count) {
+  emptyBox.hidden = count !== 0;
+  readout.innerHTML = "";
+  const lines = [
+    ["当前筛选", filter],
+    ["可见卡片", count + " / " + ITEMS.length],
+    ["上次操作", label],
+    ["参与换位", lastMoved + " 张"]
+  ];
+  for (const [key, value] of lines) {
+    const row = document.createElement("div");
+    row.textContent = key + "：";
+    const strong = document.createElement("strong");
+    strong.textContent = value;
+    row.append(strong);
+    readout.append(row);
+  }
+  live.textContent = label + "，当前显示 " + count + " 张卡片。";
+}
+
+document.getElementById("shuffle").addEventListener("click", () => {
+  const next = order.slice();
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  flipRearrange(next, "打乱顺序");
+});
+document.getElementById("sort-name").addEventListener("click", () => {
+  const byName = new Map(ITEMS.map((item) => [item.id, item.name]));
+  flipRearrange(order.slice().sort((a, b) => byName.get(a).localeCompare(byName.get(b), "zh")), "按名称排序");
+});
+document.getElementById("sort-heat").addEventListener("click", () => {
+  const byHeat = new Map(ITEMS.map((item) => [item.id, item.heat]));
+  flipRearrange(order.slice().sort((a, b) => byHeat.get(b) - byHeat.get(a)), "按热度排序");
+});
+document.getElementById("reset").addEventListener("click", () => {
+  flipRearrange(ITEMS.map((item) => item.id), "恢复初始顺序");
+});
+
+/* 卡片间方向键移动焦点（按可见顺序）。 */
+grid.addEventListener("keydown", (event) => {
+  const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"];
+  if (!keys.includes(event.key)) return;
+  const current = document.activeElement;
+  if (!current.classList || !current.classList.contains("card")) return;
+  const visible = visibleIds().map((id) => cards.get(id));
+  const index = visible.indexOf(current);
+  if (index < 0) return;
+  const step = (event.key === "ArrowRight" || event.key === "ArrowDown") ? 1 : -1;
+  const next = visible[(index + step + visible.length) % visible.length];
+  event.preventDefault();
+  next.focus();
+});
+
+function bindRange(id, key, format) {
+  const input = document.getElementById(id);
+  const output = document.getElementById(id + "-out");
+  input.value = PARAMS[key];
+  output.textContent = format(PARAMS[key]);
+  input.addEventListener("input", () => {
+    PARAMS[key] = Number(input.value);
+    output.textContent = format(PARAMS[key]);
+  });
+}
+bindRange("duration", "duration", (value) => value + "ms");
+bindRange("stagger", "stagger", (value) => value + "ms");
+const easingSelect = document.getElementById("easing");
+easingSelect.value = PARAMS.easing;
+easingSelect.addEventListener("change", () => { PARAMS.easing = easingSelect.value; });
+document.getElementById("reduce").addEventListener("change", () => {
+  flipRearrange(order, reducedMotion() ? "开启减少动效" : "关闭减少动效");
+});
+
+finish(lastOp, ITEMS.length);
+</script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线复选组 · 全选半选、分组联动与批量状态</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--box 勾选框边框。
+布局阈值：>=900px 双栏（左控制/读数，右复选舞台），<900px 单栏；子项相对组父级缩进 28px，勾选框 20px。
+语义选型：按 W3C APG Checkbox Pattern 实现——双态子项用 role="checkbox" + aria-checked="true"/"false"；组父级与总父级是三态复选框，aria-checked 派生为 "true"/"false"/"mixed"（半选）；每组用 role="group" + aria-labelledby 指向组标题，符合 APG「逻辑分组带可见标签」的条目。键盘按 APG 原文：聚焦时 Space 切换状态（Enter 不触发，本页有意不给 Enter 绑定动作）。
+核心口径（本实验的主题）：父级状态——state 里只保存子项的勾选布尔值，组父级与总父级状态每次由 groupState / overallState 从子项集合现算，杜绝「父级存一份、子项改了父级忘了同步」的双写不一致。一切改子项勾选都汇入单入口 setChecked(id, value, source) 统一校验与计数（未知 id、非子项 id、非法值、禁用拦截、同值拦截）；点组父级走 toggleGroup（非全选→把本组可用子项全设为选中、全选→全清），点总父级走 toggleAll，批量内部仍逐项经 setChecked，不开后门。
+禁用子项口径：禁用子项（aria-disabled、不可聚焦、点击被拦截并播报原因）默认——groupState 的 total 只数可用子项，禁用项恒未选且锁定，不会让父级永远到不了「全选」。页内提供口径对照开关 countDisabled：打开后禁用项计入分母（其勾选值仍锁定为未选），父级立刻从全选掉回半选——这个对照就是为了让「分母口径」这一隐形决定变得可见可验，生产口径取舍写在 DESIGN。
+可调交互：禁用项计入分母口径开关、恢复默认、减少动效开关（与系统偏好叠加）。
+减少动效：prefers-reduced-motion 或页内开关开启时，勾选标记的过渡关停、直接落位；状态机口径完全一致。
+与近邻区别：permission-matrix-lab 是网格内的权限批量编辑（行列头联动 + 依赖闭包），faceted-filter-lab 是筛选条件复选（条件组合与结果计数），cascade-tree-lab 是树形级联多选（祖先/后代级联与半选在树上传播）；本实验是两级分组的父子派生与 mixed 呈现口径，无树、无筛选、无网格。普通资产里的复选行（如菜单内的复选行）是成品组件局部用法，非 curated。
+数据边界：订阅分组与选项均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--box:#8d9096}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.warn{color:var(--warn)}
+.chk{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;user-select:none}
+.chk:hover{background:var(--soft)}
+.chk:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chk.box{flex:none;width:20px;height:20px;border:1.5px solid var(--box);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;color:#fff;background:#fff;transition:background.15s ease,border-color.15s ease}
+.chk[aria-checked="true"].box,.chk[aria-checked="mixed"].box{background:var(--accent);border-color:var(--accent)}
+.chk[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
+.chk[aria-disabled="true"].box{border-color:#d4d6da;background:#f4f4f2}
+.chk.cnt{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chk.parent{font-weight:600}
+.leaf{margin-left:28px}
+.group{border-top:1px solid var(--line);padding:10px 0 4px;margin-top:10px}
+.group:first-of-type{border-top:0;margin-top:4px}
+.overall{border:1px solid var(--line);border-radius:10px;padding:6px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.reduced.chk.box{transition:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线复选组 · 全选半选、分组联动与批量状态</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站的订阅偏好勾选。父级（每组与总父级）的全选 / 半选 / 未选状态<strong>只由子项派生、从不单独存储</strong>；一切勾选改动汇入单入口 <code>setChecked</code> 统一校验与计数；点父级按「非全选 → 全选、全选 → 全清」批量设置本组可用子项，禁用子项默认不计入分母（口径可切换对照）。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>复选参数</h2>
+<div class="row">
+<button class="act" type="button" id="denominator-toggle" aria-pressed="false">禁用项：不计入分母</button>
+<button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
+<button class="act" type="button" id="reset-button">恢复默认勾选</button>
+</div>
+<h2 style="margin-top:18px">勾选读数</h2>
+<div class="stats">
+<div><b id="stat-overall">—</b><span>总父级状态</span></div>
+<div><b id="stat-total">—</b><span>已选 / 计入分母总数</span></div>
+<div><b id="stat-counts">—</b><span>改动 / 批量 / 拦截</span></div>
+<div><b id="stat-mode">—</b><span>分母口径</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">组父级与总父级是三态复选框：子项全选时为「全选」，全未选时为「未选」，其余为「半选」（aria-checked="mixed"）。父级状态每次渲染都从子项现算，页面里不存在第二份父级状态。禁用子项（土壤湿度、卫星过境）不可勾选、点击会说明原因；默认不计入分母——否则父级永远到不了全选。打开「计入分母」对照后，同一盘面下父级会从全选掉回半选，分母口径的影响一目了然。键盘：Tab 逐项移动，Space 切换聚焦项（APG 复选框口径，Enter 不触发）。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>订阅分组</h2>
+<div id="stage"></div>
+<p class="muted">键盘：Tab 逐项 · Space 切换子项或批量切换父级 · 禁用项不可聚焦、点击只说明原因。</p>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/">W3C APG · Checkbox Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的三态复选规范（三态框代表一组子项：全选为 checked、部分为 partially checked / aria-checked="mixed"、全无为未选；激活三态框可一次改全组；逻辑分组用 group + 可见标签；Space 切换）；本页为独立重实现，未复制或移植 APG 示例源码。订阅分组与选项均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const GROUPS=[
+{id:'weather',label:'天气观测订阅',items:[
+{id:'temp',label:'逐时温度',checked:true},
+{id:'wind',label:'逐时风速',checked:true},
+{id:'rain',label:'降水量',checked:false},
+{id:'pressure',label:'气压趋势',checked:false},
+{id:'soil',label:'土壤湿度',checked:false,disabled:true,disabledReason:'传感器维护中，暂不可订阅'}
+]},
+{id:'astro',label:'天文观测订阅',items:[
+{id:'sunrise',label:'日出日落',checked:true},
+{id:'moon',label:'月相变化',checked:false},
+{id:'meteor',label:'流星雨预报',checked:false},
+{id:'satellite',label:'卫星过境',checked:false,disabled:true,disabledReason:'数据源尚未接入，暂不可订阅'}
+]},
+{id:'station',label:'站务通知',items:[
+{id:'maint',label:'设备维护提醒',checked:true},
+{id:'shift',label:'值班排班',checked:false},
+{id:'visitor',label:'访客预约',checked:false},
+{id:'notice',label:'站内公告',checked:true}
+]}
+];
+function defaultChecked(){
+const map={};
+for(const g of GROUPS)for(const it of g.items)map[it.id]=!!it.checked;
+return map;
+}
+const state={checked:defaultChecked(),countDisabled:false,reduced:false,
+counts:{changes:0,blocked:0,batchOps:0,toggles:0},lastNote:''};
+function groupById(id){for(const g of GROUPS)if(g.id===id)return g;return null}
+function itemById(id){
+for(const g of GROUPS)for(const it of g.items)if(it.id===id)return{group:g,item:it};
+return null;
+}
+function isLeaf(id){return!!itemById(id)}
+function setChecked(id,value,source){
+if(typeof value!=='boolean')return{ok:false,reason:'bad-value'};
+const found=itemById(id);
+if(!found)return{ok:false,reason:groupById(id)||id==='all'?'not-leaf':'unknown-id'};
+const it=found.item;
+if(it.disabled){state.counts.blocked++;state.lastNote='「'+it.label+'」不可勾选：'+it.disabledReason;return{ok:false,reason:'disabled'};}
+if(state.checked[id]===value)return{ok:true,changed:false,value};
+state.checked[id]=value;
+if(source!=='init')state.counts.changes++;
+state.lastNote='已'+(value?'订阅':'取消订阅')+'「'+it.label+'」';
+return{ok:true,changed:true,value};
+}
+function toggleItem(id,source){
+if(!isLeaf(id))return{ok:false,reason:'unknown-id'};
+return setChecked(id,!state.checked[id],source||'toggle');
+}
+function leafStats(items){
+let total=0,checkedCount=0;
+for(const it of items){
+if(it.disabled&&!state.countDisabled)continue;
+total++;
+if(state.checked[it.id])checkedCount++;
+}
+return{total,checkedCount};
+}
+function stateFromStats(st){
+if(st.total===0||st.checkedCount===0)return'unchecked';
+if(st.checkedCount===st.total)return'checked';
+return'mixed';
+}
+function groupState(groupId){
+const g=groupById(groupId);
+if(!g)return null;
+return stateFromStats(leafStats(g.items));
+}
+function groupStats(groupId){
+const g=groupById(groupId);
+if(!g)return null;
+const st=leafStats(g.items);
+return{total:st.total,checkedCount:st.checkedCount,state:stateFromStats(st)};
+}
+function allItems(){const out=[];for(const g of GROUPS)for(const it of g.items)out.push(it);return out}
+function overallStats(){const st=leafStats(allItems());return{total:st.total,checkedCount:st.checkedCount,state:stateFromStats(st)}}
+function overallState(){return overallStats().state}
+function toggleGroup(groupId,source){
+const g=groupById(groupId);
+if(!g)return{ok:false,reason:'unknown-group'};
+const target=groupState(groupId)!=='checked';
+let changed=0;
+for(const it of g.items){
+if(it.disabled)continue;
+const r=setChecked(it.id,target,'group');
+if(r.ok&&r.changed)changed++;
+}
+state.counts.batchOps++;
+state.lastNote='「'+g.label+'」已'+(target?'全选':'全清')+'（本组可用子项 '+changed+' 项变更）';
+return{ok:true,target,changed};
+}
+function toggleAll(source){
+const target=overallState()!=='checked';
+let changed=0;
+for(const g of GROUPS)for(const it of g.items){
+if(it.disabled)continue;
+const r=setChecked(it.id,target,'all');
+if(r.ok&&r.changed)changed++;
+}
+state.counts.batchOps++;
+state.lastNote='全部订阅已'+(target?'全选':'全清')+'（'+changed+' 项变更）';
+return{ok:true,target,changed};
+}
+function setCountDisabled(flag){
+if(typeof flag!=='boolean')return{ok:false,reason:'not-boolean'};
+if(flag===state.countDisabled)return{ok:true,changed:false};
+state.countDisabled=flag;state.counts.toggles++;
+state.lastNote=flag?'口径：禁用项计入分母（禁用项锁定未选，父级可能到不了全选）':'口径：禁用项不计入分母';
+return{ok:true,changed:true};
+}
+function setReduced(flag){
+if(typeof flag!=='boolean')return{ok:false,reason:'not-boolean'};
+state.reduced=flag;return{ok:true,reduced:flag};
+}
+function resetAll(){
+state.checked=defaultChecked();
+state.counts={changes:0,blocked:0,batchOps:0,toggles:state.counts.toggles};
+state.lastNote='已恢复默认勾选';
+return{ok:true};
+}
+function ariaCheckedFor(st){return st==='checked'?'true':st==='mixed'?'mixed':'false'}
+function stateLabel(st){return st==='checked'?'全选':st==='mixed'?'半选':'未选'}
+function summary(s){
+return{groups:GROUPS.map(g=>{const st=groupStats(g.id);return{id:g.id,label:g.label,state:st.state,checkedCount:st.checkedCount,total:st.total};}),
+overall:overallStats(),countDisabled:s.countDisabled,
+counts:{changes:s.counts.changes,blocked:s.counts.blocked,batchOps:s.counts.batchOps,toggles:s.counts.toggles}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function boxMark(st){return st==='checked'?'✓':st==='mixed'?'–':''}
+function chkHtml(kind,id,st,label,extra){
+const labelSpan=extra&&extra.labelId?'<span id="'+extra.labelId+'">'+escapeHtml(label)+'</span>':'<span>'+escapeHtml(label)+'</span>';
+return '<div class="chk'+(kind==='leaf'?' leaf':' parent')+'" role="checkbox" tabindex="'+(extra&&extra.disabled?-1:0)+'" data-kind="'+kind+'" data-id="'+escapeHtml(id)+'" aria-checked="'+ariaCheckedFor(st)+'"'+(extra&&extra.disabled?' aria-disabled="true"':'')+(extra&&extra.labelledby?' aria-labelledby="'+extra.labelledby+'"':'')+'><span class="box">'+boxMark(st)+'</span>'+labelSpan+(extra&&extra.count?'<span class="cnt">'+escapeHtml(extra.count)+'</span>':'')+'</div>';
+}
+function renderAll(){
+const s=summary(state);
+let html='<div class="overall">'+chkHtml('all','all',s.overall.state,'全部订阅（总父级）',{count:'已选 '+s.overall.checkedCount+' / '+s.overall.total+' · '+stateLabel(s.overall.state)})+'</div>';
+for(const g of GROUPS){
+const gs=s.groups.find(x=>x.id===g.id);
+html+='<div class="group" role="group" aria-labelledby="glabel-'+g.id+'">';
+html+=chkHtml('group',g.id,gs.state,g.label,{count:'已选 '+gs.checkedCount+' / '+gs.total+' · '+stateLabel(gs.state),labelledby:'glabel-'+g.id,labelId:'glabel-'+g.id});
+for(const it of g.items){
+html+=chkHtml('leaf',it.id,state.checked[it.id]?'checked':'unchecked',it.label,{disabled:!!it.disabled});
+}
+html+='</div>';
+}
+stageEl.innerHTML=html;
+$('stat-overall').textContent=stateLabel(s.overall.state);
+$('stat-total').textContent=s.overall.checkedCount+' / '+s.overall.total;
+$('stat-counts').textContent=s.counts.changes+' / '+s.counts.batchOps+' / '+s.counts.blocked;
+$('stat-mode').textContent=s.countDisabled?'计入分母':'不计入分母';
+$('denominator-toggle').textContent='禁用项：'+(state.countDisabled?'计入分母':'不计入分母');
+$('denominator-toggle').setAttribute('aria-pressed',String(state.countDisabled));
+$('reduced-toggle').textContent='减少动效：'+(state.reduced?'开':'关');
+$('reduced-toggle').setAttribute('aria-pressed',String(state.reduced));
+document.body.classList.toggle('reduced',state.reduced);
+}
+function focusedKey(){
+const el=document.activeElement;
+if(el&&el.dataset&&el.dataset.kind)return el.dataset.kind+':'+el.dataset.id;
+return null;
+}
+function restoreFocus(key){
+if(!key)return;
+const parts=key.split(':');
+const el=stageEl.querySelector('[data-kind="'+parts[0]+'"][data-id="'+parts[1]+'"]');
+if(el)el.focus();
+}
+function afterChange(msg){
+const key=focusedKey();
+renderAll();
+restoreFocus(key);
+if(msg)setFeedback(msg);
+}
+function dispatchToggle(el){
+const kind=el.getAttribute('data-kind'),id=el.getAttribute('data-id');
+let r;
+if(kind==='leaf')r=toggleItem(id,'pointer');
+else if(kind==='group')r=toggleGroup(id,'pointer');
+else r=toggleAll('pointer');
+afterChange(state.lastNote);
+return r;
+}
+stageEl.addEventListener('click',e=>{
+const el=e.target.closest('[role="checkbox"]');
+if(!el)return;
+dispatchToggle(el);
+});
+stageEl.addEventListener('keydown',e=>{
+const el=e.target.closest('[role="checkbox"]');
+if(!el)return;
+if(e.key===' '){e.preventDefault();dispatchToggle(el);}
+});
+$('denominator-toggle').addEventListener('click',()=>{
+const r=setCountDisabled(!state.countDisabled);
+afterChange(r.ok?state.lastNote:'');
+});
+$('reduced-toggle').addEventListener('click',()=>{
+setReduced(!state.reduced);
+afterChange(state.reduced?'减少动效已开启：勾选标记直接落位':'减少动效已关闭');
+});
+$('reset-button').addEventListener('click',()=>{
+resetAll();
+afterChange(state.lastNote);
+});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)setReduced(true);
+renderAll();
+setFeedback('已就绪：父级状态全部由子项派生，点任意父级可整组切换。');
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线指针倾斜 · 透视旋转、角度钳制与分层深度</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 主操作与倾斜中（蓝）、--warn 回正中提示（橙）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为流式排布区（flex wrap、间隙 30px、内边距 36px），六张虚构卡片尺寸各异（300×180 会员卡 / 240×160 产品卡 / 200×200 照片卡 / 280×120 票券卡 / 150×150 徽章卡 / 320×110 横幅卡）。
+   倾斜参数：指针在卡面内的位置换算为归一化坐标 nx/ny ∈ [−1, 1]（normalizePoint，卡面外钳制），目标角度 targetAngles：rotateY = nx × 最大角、rotateX = −ny × 最大角（指针在上方时卡片向后仰），最大角由滑杆调（0–20°，默认 12°），归一化坐标天然把角度钳制在 ±最大角内；透视距离 PERSPECTIVE=900px 写进每张卡的 transform。
+   回正参数：双轴各自弹簧积分 STIFFNESS=170、DAMPING=16（轻欠阻尼，离开后小幅过冲再衰减）；SETTLE_ANG=0.05°、SETTLE_VEL=1.5°/s 双阈值判定静止并结算回正时长；分层深度：卡内图层按各自 z 比例（0–1）× 深度滑杆（0–60px，默认 30px）做 translateZ，卡片本体需 transform-style:preserve-3d。
+   聚焦等价口径：键盘聚焦没有指针位置，目标角度固定为 focusAngles = (−min(3°, 最大角), +min(3°, 最大角)) 的轻微定格倾斜并加描边，读数标「聚焦」，注明不模拟指针位置。
+   可调交互：最大倾角与分层深度滑杆、全部复位；逐卡角度读数（rotateX/rotateY、倾斜幅值、状态）；aria-live 节流播报倾斜开始与回正完成；prefers-reduced-motion 时不跑弹簧、目标角度直接定位（snapToTargets），回正时长记 0 并注明口径。
+   与 magnetic-hover-lab 的区别：对方是元素整体平移（translate 吸附偏移），本实验是元素姿态的透视旋转（rotateX/rotateY），元素中心不动；与 spotlight-lab 的区别：对方只改变卡面高光层、元素姿态不变；与普通资产 tilt-card 的区别：对方是单张产品卡的固定口径成品组件，本实验把多卡各自的角度派生、钳制与回正时长摊开成可调读数。
+   数据边界：卡片文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:52px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.ang{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.tilt{background:var(--hl);color:var(--accent)}
+.tag.back{background:#fef3e2;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;display:flex;flex-wrap:wrap;gap:30px;align-items:center;align-content:flex-start;padding:36px;border:1px dashed var(--line);border-radius:12px;background:repeating-linear-gradient(#fff 0 35px,#fafafa 35px 36px);min-height:340px}
+.tilt{position:relative;border:1px solid var(--line);background:#fff;border-radius:14px;cursor:pointer;font-size:14px;color:var(--ink);padding:14px;text-align:left;flex:none;transform-style:preserve-3d;will-change:transform}
+.tilt .lz{display:block;pointer-events:none;border-radius:8px;padding:3px 8px;margin:4px 0;background:rgba(15,98,254,.06)}
+.tilt .lz.head{font-weight:700;font-size:15px;background:rgba(15,98,254,.12)}
+.tilt.member{background:linear-gradient(135deg,#fdf6e0,#fff)}
+.tilt.photo{background:#eef4fb}
+.tilt.ticket{background:#f0f7ee}
+.tilt.badge{background:#fef3e2}
+.tilt.banner{background:linear-gradient(90deg,#e8f0fe,#fff)}
+.tilt.is-focus{outline:2px solid var(--accent);outline-offset:3px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线指针倾斜 · 透视旋转、角度钳制与分层深度</h1>
+<p class="sub">虚构演示（动效实验）：把指针移到右侧舞台的六张虚构卡片上游走——指针在卡面内的位置被换算成归一化坐标，派生 rotateX / rotateY 目标角度（指针靠哪边，卡片就朝哪边倾），角度被最大倾角钳制；卡内徽章、标题、说明按不同 translateZ 深度浮起，形成分层视差。指针离开后卡片用轻欠阻尼弹簧回正，并统计这次回正花了多久。最大倾角与分层深度可调；键盘 Tab 聚焦卡片时以固定小角度定格等价呈现。减少动效偏好下不跑弹簧、直接定位。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>最大倾角</h2>
+<div class="row">
+<input type="range" id="angle-slider" min="0" max="20" step="1" value="12" aria-label="最大倾角（度）">
+<span class="rval" id="angle-val">12°</span>
+</div>
+<p class="muted">目标角度 = 归一化坐标 × 最大角：rotateY = nx × 最大角、rotateX = −ny × 最大角，指针在卡面四角时达到 ±最大角。</p>
+<h2 style="margin-top:18px">分层深度</h2>
+<div class="row">
+<input type="range" id="depth-slider" min="0" max="60" step="5" value="30" aria-label="分层深度（像素）">
+<span class="rval" id="depth-val">30px</span>
+</div>
+<p class="muted">卡内每个图层按自己的深度比例（徽章最靠前、说明最后）× 本滑杆值做 translateZ 浮起；深度为 0 时各层贴平、倾斜仍在。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各卡片倾斜读数"></table>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+</section>
+<section class="card" aria-label="倾斜舞台">
+<h2 id="stage-title">舞台 · 六张虚构卡片</h2>
+<div class="stage" id="stage" aria-label="倾斜舞台：在卡片上移动指针，卡片随指针位置透视倾斜"></div>
+<p class="muted">键盘：Tab 依次聚焦各卡片（聚焦即以固定小角度定格倾斜并描边，等价呈现倾斜态），Enter/空格点按（虚构卡片，无实际动作，只记一条反馈）；触屏无悬停，点按只触发点按反馈、不倾斜。舞台为虚构演示，全部数值读数在左侧表格中。</p>
+</section>
+</div>
+<footer>变换映射方向参考 <a href="https://motion.dev/docs/react-use-transform">Motion · useTransform</a> 的值映射方向（把一个运动值按输入区间映射到输出区间、默认把输出钳制在区间内 clamp），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖。卡片文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const STIFFNESS=170,DAMPING=16,SETTLE_ANG=0.05,SETTLE_VEL=1.5,PERSPECTIVE=900,FOCUS_DEG=3;
+const CARDS=[
+{id:'member',name:'会员卡 · 云岭金卡',w:300,h:180,kind:'member',layers:[{label:'会员徽章',z:0.9,head:true},{label:'卡名 · 云岭金卡',z:0.55},{label:'权益说明占位',z:0.2}]},
+{id:'product',name:'产品卡 · 便携音箱',w:240,h:160,kind:'product',layers:[{label:'产品图占位',z:0.8,head:true},{label:'产品名 · 山雀音箱',z:0.45},{label:'价格行占位',z:0.15}]},
+{id:'photo',name:'照片卡 · 湖畔',w:200,h:200,kind:'photo',layers:[{label:'照片占位 · 湖畔',z:0.7,head:true},{label:'图注 · 清晨的湖面',z:0.3}]},
+{id:'ticket',name:'票券卡 · 展览票',w:280,h:120,kind:'ticket',layers:[{label:'票面徽章',z:0.85,head:true},{label:'展览名 · 纸上山河',z:0.5},{label:'场次行占位',z:0.2}]},
+{id:'badge',name:'徽章卡 · 成就',w:150,h:150,kind:'badge',layers:[{label:'成就徽章',z:0.95,head:true},{label:'成就名 · 百日打卡',z:0.4}]},
+{id:'banner',name:'横幅卡 · 新品发布',w:320,h:110,kind:'banner',layers:[{label:'发布徽章',z:0.8,head:true},{label:'横幅标题 · 春日上新',z:0.5},{label:'副标题占位',z:0.2}]}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function normalizePoint(lx,ly,w,h){if(!(w>0)||!(h>0))return{nx:0,ny:0};return{nx:clamp(2*lx/w-1,-1,1),ny:clamp(2*ly/h-1,-1,1)};}
+function targetAngles(nx,ny,maxAngle){return{rx:clamp(-ny*maxAngle,-maxAngle,maxAngle),ry:clamp(nx*maxAngle,-maxAngle,maxAngle)};}
+function focusAngles(maxAngle){const d=Math.min(FOCUS_DEG,maxAngle);return{rx:-d,ry:d};}
+function depthFor(layer,depthScale){return Math.round(layer.z*depthScale);}
+const state={maxAngle:12,depth:30,timeMs:0,lastReturnMs:null,totalReturns:0,feedback:'',feedbackKind:'',
+items:CARDS.map(function(c){return{id:c.id,rx:0,ry:0,vrx:0,vry:0,tx:0,ty:0,hover:false,nx:0,ny:0,focused:false,returning:false,returnStart:0};})};
+function itemOf(id){return state.items.find(function(it){return it.id===id;});}
+function cardOf(id){return CARDS.find(function(c){return c.id===id;});}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function computeTargets(){state.items.forEach(function(it){
+if(it.focused){const t=focusAngles(state.maxAngle);it.tx=t.rx;it.ty=t.ry;return;}
+if(it.hover){const t=targetAngles(it.nx,it.ny,state.maxAngle);it.tx=t.rx;it.ty=t.ry;return;}
+it.tx=0;it.ty=0;});}
+function pointerMoveOn(id,nx,ny){const it=itemOf(id);if(!it)return false;it.hover=true;it.nx=clamp(Number(nx)||0,-1,1);it.ny=clamp(Number(ny)||0,-1,1);computeTargets();hooks.render();return true;}
+function pointerLeaveCard(id){const it=itemOf(id);if(!it)return false;it.hover=false;computeTargets();hooks.render();return true;}
+function setFocus(id,on){const it=itemOf(id);if(!it)return false;const was=it.focused;it.focused=!!on;computeTargets();
+if(on&&!was)setFeedback('「'+cardOf(id).name+'」获得键盘聚焦：按聚焦等价口径定格在 rotateX '+focusAngles(state.maxAngle).rx+'° / rotateY +'+focusAngles(state.maxAngle).ry+'° 并描边（不模拟指针位置）。','',true);
+hooks.render();return true;}
+function springStep(it,dt){const ax=(it.tx-it.rx)*STIFFNESS-it.vrx*DAMPING;const ay=(it.ty-it.ry)*STIFFNESS-it.vry*DAMPING;
+it.vrx+=ax*dt;it.vry+=ay*dt;it.rx+=it.vrx*dt;it.ry+=it.vry*dt;}
+function isSettled(it){return Math.abs(it.rx-it.tx)<SETTLE_ANG&&Math.abs(it.ry-it.ty)<SETTLE_ANG&&Math.abs(it.vrx)<SETTLE_VEL&&Math.abs(it.vry)<SETTLE_VEL;}
+function stepFrame(dtMs){const dt=clamp(dtMs,0,50)/1000;state.timeMs+=dt*1000;let anyActive=false;
+state.items.forEach(function(it){
+const hadTilt=Math.hypot(it.rx,it.ry)>0.2;
+if(it.tx!==0||it.ty!==0){it.returning=false;}
+else if(hadTilt&&!it.returning){it.returning=true;it.returnStart=state.timeMs;}
+springStep(it,dt);
+if(isSettled(it)){it.rx=it.tx;it.ry=it.ty;it.vrx=0;it.vry=0;
+if(it.returning){it.returning=false;state.lastReturnMs=Math.round(state.timeMs-it.returnStart);state.totalReturns+=1;
+setFeedback('「'+cardOf(it.id).name+'」回正完成，弹簧衰减用时 '+state.lastReturnMs+'ms（轻欠阻尼口径，含小幅过冲收敛）。','ok',true);}}
+else{anyActive=true;}});
+hooks.render();return anyActive;}
+function snapToTargets(){state.items.forEach(function(it){
+const hadTilt=Math.hypot(it.rx,it.ry)>0.2;const toZero=it.tx===0&&it.ty===0;
+it.rx=it.tx;it.ry=it.ty;it.vrx=0;it.vry=0;
+if(toZero&&hadTilt){state.lastReturnMs=0;state.totalReturns+=1;it.returning=false;
+setFeedback('「'+cardOf(it.id).name+'」已直接定位回正（减少动效口径：不跑弹簧，回正时长记 0ms）。','ok',true);}
+else{it.returning=false;}});
+hooks.render();}
+function setMaxAngle(v){v=Number(v);if(!isFinite(v))return false;state.maxAngle=Math.round(clamp(v,0,20));computeTargets();
+setFeedback('最大倾角设为 '+state.maxAngle+'°：目标角度 = 归一化坐标 × 最大角，指针在卡面四角时达到上限。','',true);hooks.render();return true;}
+function setDepth(v){v=Number(v);if(!isFinite(v))return false;state.depth=Math.round(clamp(v,0,60)/5)*5;
+setFeedback('分层深度设为 '+state.depth+'px：卡内图层按各自深度比例 × '+state.depth+'px 做 translateZ 浮起。','',true);hooks.render();return true;}
+function resetAll(){state.items.forEach(function(it){it.rx=0;it.ry=0;it.vrx=0;it.vry=0;it.tx=0;it.ty=0;it.hover=false;it.returning=false;});
+state.lastReturnMs=null;state.totalReturns=0;computeTargets();
+setFeedback('已全部复位：六张卡片回到平正，回正统计清零；最大倾角与分层深度参数保持不变。','ok',true);hooks.render();}
+function modeOf(it){if(it.focused)return'focus';if(it.tx!==0||it.ty!==0)return'tilt';if(it.returning)return'back';
+return(Math.abs(it.rx)>0.05||Math.abs(it.ry)>0.05)?'back':'idle';}
+function cardReadout(){return state.items.map(function(it){return{id:it.id,rx:Math.round(it.rx*10)/10,ry:Math.round(it.ry*10)/10,mag:Math.round(Math.hypot(it.rx,it.ry)*10)/10,mode:modeOf(it)};});}
+function summary(){const r=cardReadout();return{tilted:r.filter(function(o){return o.mode==='tilt';}).length,
+focused:r.filter(function(o){return o.mode==='focus';}).length,
+returning:r.filter(function(o){return o.mode==='back';}).length,
+maxMag:r.reduce(function(m,o){return Math.max(m,o.mag);},0),
+lastReturnMs:state.lastReturnMs,totalReturns:state.totalReturns};}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const itemEls={};
+CARDS.forEach(function(c){const b=document.createElement('button');b.type='button';b.className='tilt '+c.kind;b.id='tilt-'+c.id;
+b.style.width=c.w+'px';b.style.height=c.h+'px';b.setAttribute('aria-label',c.name+'（虚构卡片）');
+c.layers.forEach(function(l){const s=document.createElement('span');s.className='lz'+(l.head?' head':'');s.textContent=l.label;b.appendChild(s);});
+stageEl.appendChild(b);itemEls[c.id]=b;});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(reducedMotion){snapToTargets();return;}if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0,lastTilted=-1;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+const MODE_LABEL={tilt:'倾斜中',back:'回正中',focus:'聚焦',idle:'平正'};
+function renderAll(){const s=summary();const r=cardReadout();
+CARDS.forEach(function(c){const b=itemEls[c.id];const o=r.find(function(x){return x.id===c.id;});
+b.style.transform='perspective('+PERSPECTIVE+'px) rotateX('+o.rx+'deg) rotateY('+o.ry+'deg)';
+const layers=b.querySelectorAll('.lz');c.layers.forEach(function(l,i){layers[i].style.transform='translateZ('+depthFor(l,state.depth)+'px)';});
+b.classList.toggle('is-focus',o.mode==='focus');});
+document.getElementById('stats').innerHTML='<div><b>'+s.tilted+' 张</b><span>倾斜中</span></div><div><b>'+s.maxMag+'°</b><span>当前最大倾斜幅值</span></div><div><b>'+(s.lastReturnMs===null?'—':s.lastReturnMs+'ms')+'</b><span>最近回正时长</span></div><div><b>'+s.totalReturns+' 次</b><span>累计回正完成</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>卡片</th><th style="text-align:right">rotateX / rotateY</th><th>状态</th></tr>'+CARDS.map(function(c){const o=r.find(function(x){return x.id===c.id;});const front=depthFor(c.layers[0],state.depth);
+return '<tr><td>'+c.name+'</td><td class="ang">'+o.rx+'° / '+o.ry+'°</td><td><span class="tag'+(o.mode==='tilt'?' tilt':o.mode==='back'?' back':'')+'">'+MODE_LABEL[o.mode]+' · 前层浮起 '+front+'px</span></td></tr>';}).join('');
+document.getElementById('angle-slider').value=String(state.maxAngle);
+document.getElementById('angle-val').textContent=state.maxAngle+'°';
+document.getElementById('depth-slider').value=String(state.depth);
+document.getElementById('depth-val').textContent=state.depth+'px';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
+const att=s.tilted+s.focused;
+if(att!==lastTilted){lastTilted=att;if(att>0)announce('当前 '+att+' 张卡片处于倾斜态，最大倾斜幅值 '+s.maxMag+'°。');}}
+hooks.render=renderAll;
+CARDS.forEach(function(c){const b=itemEls[c.id];
+b.addEventListener('pointermove',function(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return;
+const rect=b.getBoundingClientRect();const p=normalizePoint(e.clientX-rect.left,e.clientY-rect.top,c.w,c.h);pointerMoveOn(c.id,p.nx,p.ny);kick();});
+b.addEventListener('pointerleave',function(){pointerLeaveCard(c.id);kick();});
+b.addEventListener('focus',function(){setFocus(c.id,true);kick();});
+b.addEventListener('blur',function(){setFocus(c.id,false);kick();});
+b.addEventListener('click',function(){setFeedback('已点按「'+c.name+'」：虚构卡片，无实际动作；点按语义与倾斜姿态互不影响。','ok',true);renderAll();});});
+document.getElementById('angle-slider').addEventListener('input',function(){setMaxAngle(Number(this.value));kick();});
+document.getElementById('depth-slider').addEventListener('input',function(){setDepth(Number(this.value));});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+if(reducedMotion){setFeedback('检测到减少动效偏好：不跑弹簧积分，指针或聚焦改变目标角度时直接定位（回正时长记 0ms 并注明口径）；把指针移到任意卡片上试试，或用 Tab 聚焦。','',false);}
+else{setFeedback('把指针移到任意卡片上试试：指针靠哪边卡片就朝哪边倾（角度被最大倾角钳制），卡内图层按深度浮起；离开后轻欠阻尼回正并在读数区结算回正时长；Tab 聚焦可等价呈现倾斜态。','',false);}
+renderAll();
+</script>
+</body>
+</html>

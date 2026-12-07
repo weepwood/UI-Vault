@@ -2,8 +2,9 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT} from './lib/catalog.mjs';
 import {collectSiteUrls,collectProjectUrls,classifyHttpStatus,isPublicHttpsUrl} from './lib/link-health.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
-const assets=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+const assets=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
 const projects=JSON.parse(await readFile(join(ROOT,'content/projects.json'),'utf8'));
 const assetUrls=collectSiteUrls(assets).map(item=>({...item,scope:'asset-site'}));
 const projectUrls=collectProjectUrls(projects).map(item=>({...item,scope:'project-repo'}));

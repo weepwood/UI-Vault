@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线逐词渐显 · 滚动进度映射、分词边界与显现口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 已完整（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台滚动区定高 280px（与逻辑层 VIEW_H 同源），可滚动距离由 DOM 实测（scrollHeight − clientHeight）经 setMaxScroll 回填逻辑层（同 marquee-lab 的实测回填口径），逻辑层默认 900 仅供无 DOM 时派生。
+   进度口径：阅读进度 progressOf = scrollTop / maxScroll 钳制 [0,1]，对应 Motion useScroll 的 scrollYProgress（0→1）；每词显现度由 wordOpacity 按词下标占比与进度的映射派生——对应 useTransform 把进度映射到 opacity 区间的做法，本实验以纯函数派生替代 Motion 的运行时 MotionValue 绑定（为可断言）。
+   映射口径：word（逐词线性：fade = p×N − i，第 i 词在进度越过其占比后用 1 个词的进度跨度走完淡入）与 sentence（逐句分段：同一句内所有词共享 fade = (p×N − 句首下标) / 句长，整句在其进度分段内均匀变亮）两档对照；未达词底显现度 DIM=0.18，实际 opacity = DIM + (1−DIM)×fade。
+   分词口径：简报文案在数据源里预先按词组切分（SENTENCES 逐句存词组数组），分词边界即数据边界、不做运行时分词；标点附在每句末词上，不单独计数。全文 168 词、8 句。
+   滚动口径：滚动位置只经单入口 setScroll（原生滚动事件、按钮步进、键盘方向/Page/Home/End 汇入），越界钳制并分别计 at-top / at-bottom，非数字计 bad-value，同值不重复计次。
+   播报口径：aria-live 只在整句首次完整显现时播报（scanSentences 结算，一次滚动使多句完整只播报一次并计数），不逐词、不逐帧刷屏；切口径时已完整句只静默标记、不补播报。舞台逐词文本 aria-hidden，另置 sr-only 全文供读屏按原文顺序读取。
+   减少动效口径：prefers-reduced-motion 时全文直接全显（wordOpacity 恒为 1），进度、当前词与逐句读数仍随滚动对照派生；CSS 只关词的 opacity 过渡。
+   与 scroll-reveal-lab 的区别：对方是条目可见比例的阈值触发（达标/未达标离散判定 × once/toggle × 错峰落位），本实验是连续映射——每词显现度是进度的连续函数、没有阈值与落位批次。与 parallax-lab 的区别：对方滚动驱动多层位移，本实验滚动驱动文本显现度。与 sticky-scrollytelling-lab 的区别：对方粘性舞台按进度分步切换叙事内容，本实验同一文本原地渐显、不切换内容。与 typewriter-lab 的区别：对方时间驱动逐字阶段（打字/停留/删除），本实验滚动驱动、无时间阶段。
+   数据边界：简报文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:#e6f4ea;color:var(--ok)}
+.tag.pend{background:var(--hl);color:var(--accent)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.pbar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden;margin:10px 0 2px}
+.pbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.scroller{height:280px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:#fff;padding:18px 22px;scrollbar-gutter:stable}
+.scroller:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.article{max-width:640px;margin:0 auto;font-size:18px;line-height:2.1}
+.article p{margin:0 0 18px}
+.article p.cur{background:linear-gradient(transparent 92%,var(--hl) 92%)}
+.w{transition:opacity .3s linear}
+.w.cur{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.endmark{color:var(--muted);font-size:13px;text-align:center;margin-top:4px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线逐词渐显 · 滚动进度映射、分词边界与显现口径</h1>
+<p class="sub">虚构演示（动效实验）：右侧是云岭观测站的一篇长篇简报（8 句、168 词），在定高滚动区里向下滚动，文字随阅读进度逐词由淡到显。阅读进度由滚动位置现算，每词的显现度由它在全文中的下标占比与进度的映射派生；映射口径可在逐词线性（每词依次变亮）与逐句分段（整句在其分段内均匀变亮）之间切换对照。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>映射口径</h2>
+<div class="row" role="group" aria-label="映射口径"><span class="lbl">口径</span>
+<button class="act" type="button" data-mode="word" aria-pressed="true">逐词线性</button>
+<button class="act" type="button" data-mode="sentence" aria-pressed="false">逐句分段</button></div>
+<h2 style="margin-top:18px">滚动</h2>
+<div class="row">
+<button class="act" type="button" id="scroll-up">上滑一步</button>
+<button class="act" type="button" id="scroll-down">下滑一步</button>
+<button class="act" type="button" id="scroll-top">回到顶部</button>
+<button class="act" type="button" id="scroll-end">滚到末尾</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<div class="pbar" aria-hidden="true"><i id="pbar-fill" style="width:0%"></i></div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="sentence-table" aria-label="逐句显现读数"></table>
+<div class="feedback" id="feedback">正在初始化逐词渐显…</div>
+</section>
+<section class="card" aria-label="简报滚动舞台">
+<h2>舞台 · 云岭观测站十一月夜间观测简报</h2>
+<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="简报滚动区，可聚焦后用方向键、PageUp、PageDown、Home、End 滚动">
+<div class="article" id="article" aria-hidden="true"></div>
+<p class="endmark">—— 简报完 ——</p>
+</div>
+<p class="sr" id="sr-text"></p>
+<p class="muted">试法：慢慢下滑，看文字随进度逐词变亮、当前词带下划线高亮；滚回顶部显现度随之回退（连续映射、无锁定）；切到逐句分段，同一句内的词会一起均匀变亮；整句全部变亮时左下角会播报一次。滚动区可聚焦，支持 ↑/↓、PageUp/PageDown、Home/End。</p>
+</section>
+</div>
+<footer>滚动映射口径参考 <a href="https://motion.dev/docs/react-scroll-animations">Motion · React scroll animation</a>（scroll-linked 动画把数值直接绑定到滚动位置；useScroll 返回像素位置与 0→1 的 scrollYProgress 进度；useTransform 把进度按输入/输出区间映射为颜色、位置或任意 CSS 值、默认钳制；以 target 与 offset 指定进度起止），上游 Motion（motiondivision/motion）为 MIT 许可证，复用已注册参考项目 Motion。自觉差异：本实验以滚动位置纯函数派生替代 Motion 的运行时 MotionValue 绑定（为可断言），映射口径两档、分词边界与整句播报为自定口径。独立重实现，未复制 Motion 源码，未引入依赖。简报文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const VIEW_H=280;
+const DIM=0.18;
+const SENTENCES=[
+{id:'sent-1',words:['云岭观测站','十一月','夜间观测','简报','于','今日','清晨','汇总','完成','本期','记录','覆盖','连续','十四个','晴夜','与','两个','阴夜。']},
+{id:'sent-2',words:['全月','平均','云量','为','五点八成','较','上月','偏多','零点六成','下旬','连续','四晚','云量','超过','八成','夜班','多次','改走','存档','比对。']},
+{id:'sent-3',words:['能见度','方面','本月','低于','五公里','的','时段','共计','十一段','最长','一段','持续','三小时','二十分','均','与','近地面','雾','有关','已','逐段','登记。']},
+{id:'sent-4',words:['二号','望远镜','控制','终端','完成','指向','模型','重建','导星','参数','恢复','至','演练','前','水平','圆顶','驱动','与','除湿','设备','巡检','全部','通过。']},
+{id:'sent-5',words:['高空','风速','月度','均值','为','每秒','三十一米','最大值','出现在','十九日','夜间','超过','每秒','四十米','的','时段','共','六段','均已','同步','设备组','做','防风','检查。']},
+{id:'sent-6',words:['降水','方面','本月','微量','事件','九次','其中','三次','未达','仪器','登记','下限','由','人工','观测','补记','并','标注','来源。']},
+{id:'sent-7',words:['值班','交接','事项','共','二十三条','已','闭环','二十一条','剩余','两条','为','备件','到货','跟进','与','屋顶','防水','复查','预计','下周','完成。']},
+{id:'sent-8',words:['历史','星图','扫描','归档','完成','百分之','七十八','本月','新增','四百一十二张','剩余','部分','为','大幅面','图纸','待','专用','扫描架','到位','后','继续。']}];
+const WORDS=[];
+SENTENCES.forEach(function(s,si){s.words.forEach(function(w){WORDS.push({text:w,sentence:si});});});
+const TOTAL=WORDS.length;
+const hooks={render:function(){},announce:function(){}};
+function clamp01(v){if(v<0)return 0;if(v>1)return 1;return v;}
+function sentenceRange(si){let start=0;for(let k=0;k<si;k+=1)start+=SENTENCES[k].words.length;return{start:start,end:start+SENTENCES[si].words.length};}
+const state={scrollTop:0,maxScroll:900,mode:'word',reduced:false,announced:{},
+scrolls:0,announcements:0,rejects:{badValue:0,atTop:0,atBottom:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function progressOf(){if(state.maxScroll<=0)return 0;return clamp01(state.scrollTop/state.maxScroll);}
+function fadeOf(i){const p=progressOf();
+if(state.mode==='sentence'){const r=sentenceRange(WORDS[i].sentence);return clamp01((p*TOTAL-r.start)/(r.end-r.start));}
+return clamp01(p*TOTAL-i);}
+function wordOpacity(i){if(state.reduced)return 1;return DIM+(1-DIM)*fadeOf(i);}
+function currentWordIndex(){for(let i=0;i<TOTAL;i+=1){if(fadeOf(i)<1)return i;}return -1;}
+function sentenceComplete(si){const r=sentenceRange(si);for(let i=r.start;i<r.end;i+=1){if(fadeOf(i)<1)return false;}return true;}
+function completedCount(){let c=0;for(let si=0;si<SENTENCES.length;si+=1){if(sentenceComplete(si))c+=1;}return c;}
+function scanSentences(announceIt){const fresh=[];
+for(let si=0;si<SENTENCES.length;si+=1){if(sentenceComplete(si)&&!state.announced[si]){state.announced[si]=true;fresh.push(si);}}
+if(fresh.length&&announceIt&&!state.reduced){state.announcements+=1;
+const names=fresh.map(function(si){return '第 '+(si+1)+' 句';}).join('、');
+setFeedback(names+'已完整显现（累计完成 '+completedCount()+' / '+SENTENCES.length+' 句）。','ok',true);}
+return fresh.length;}
+function setScroll(value){if(typeof value!=='number'||!isFinite(value)){state.rejects.badValue+=1;setFeedback('滚动被拦截：位置不是有效数字（bad-value）。','warn',true);hooks.render();return false;}
+let v=value;
+if(v<0){state.rejects.atTop+=1;v=0;}
+if(v>state.maxScroll){state.rejects.atBottom+=1;v=state.maxScroll;}
+if(v===state.scrollTop){hooks.render();return true;}
+state.scrollTop=v;state.scrolls+=1;scanSentences(true);hooks.render();return true;}
+function stepScroll(delta){return setScroll(state.scrollTop+delta);}
+function badParam(name){state.rejects.badValue+=1;setFeedback('参数切换被拦截：'+name+' 不是允许值（bad-value）。','warn',true);hooks.render();return false;}
+function setMode(m){if(m!=='word'&&m!=='sentence')return badParam('映射口径');
+if(m===state.mode){setFeedback('映射口径已是 '+(m==='word'?'逐词线性':'逐句分段')+'，未变更。','',false);hooks.render();return true;}
+state.mode=m;scanSentences(false);
+setFeedback(m==='word'?'映射口径已切换为逐词线性：每词在进度越过其下标占比后依次走完淡入。':'映射口径已切换为逐句分段：同一句内所有词共享显现度，整句在其进度分段内均匀变亮；已完整句已静默标记、不补播报。','ok',true);hooks.render();return true;}
+function setMaxScroll(px){if(typeof px!=='number'||!isFinite(px)||px<=0)return badParam('可滚动距离');
+state.maxScroll=Math.round(px);
+if(state.scrollTop>state.maxScroll)state.scrollTop=state.maxScroll;
+scanSentences(false);hooks.render();return true;}
+function setReduced(flag){state.reduced=!!flag;hooks.render();}
+function sentenceReadout(si){const r=sentenceRange(si);let full=0,sum=0;
+for(let i=r.start;i<r.end;i+=1){const f=fadeOf(i);sum+=f;if(f>=1)full+=1;}
+const cw=currentWordIndex();
+return{index:si,words:r.end-r.start,fullWords:full,avgFade:Math.round((sum/(r.end-r.start))*100)/100,
+complete:sentenceComplete(si),current:cw>=r.start&&cw<r.end};}
+function summary(){const r=state.rejects;const cw=currentWordIndex();const p=progressOf();
+return{scrollTop:state.scrollTop,maxScroll:state.maxScroll,progress:Math.round(p*10000)/10000,
+percent:Math.round(p*100),mode:state.mode,reduced:state.reduced,totalWords:TOTAL,sentences:SENTENCES.length,
+currentWord:cw,currentWordText:cw>=0?WORDS[cw].text:'',currentSentence:cw>=0?WORDS[cw].sentence:-1,
+completedSentences:completedCount(),announcements:state.announcements,scrolls:state.scrolls,
+rejects:r.badValue+r.atTop+r.atBottom,badValue:r.badValue,atTop:r.atTop,atBottom:r.atBottom};}
+function resetAll(){state.scrollTop=0;state.mode='word';state.announced={};
+state.scrolls=0;state.announcements=0;state.rejects={badValue:0,atTop:0,atBottom:0};
+scanSentences(false);
+setFeedback('已全部复位：回到顶部、逐词线性口径，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const scroller=document.getElementById('scroller');
+const article=document.getElementById('article');
+const wordEls=[];
+SENTENCES.forEach(function(s,si){const p=document.createElement('p');p.id='para-'+s.id;
+s.words.forEach(function(w){const span=document.createElement('span');span.className='w';span.textContent=w;span.style.opacity=DIM;p.appendChild(span);wordEls.push(span);});
+article.appendChild(p);});
+document.getElementById('sr-text').textContent=SENTENCES.map(function(s){return s.words.join('');}).join('');
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+let syncing=false;
+function renderAll(){const s=summary();
+document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===s.mode?'true':'false');});
+for(let i=0;i<TOTAL;i+=1){const el=wordEls[i];el.style.opacity=wordOpacity(i).toFixed(3);el.classList.toggle('cur',i===s.currentWord);}
+SENTENCES.forEach(function(sent,si){document.getElementById('para-'+sent.id).classList.toggle('cur',si===s.currentSentence);});
+if(Math.abs(scroller.scrollTop-s.scrollTop)>0.5){syncing=true;scroller.scrollTop=s.scrollTop;syncing=false;}
+document.getElementById('pbar-fill').style.width=s.percent+'%';
+document.getElementById('stats').innerHTML='<div><b>'+s.percent+'%</b><span>阅读进度（'+s.scrollTop+' / '+s.maxScroll+'px · 滚动 '+s.scrolls+' 次）</span></div><div><b>'+(s.currentWord>=0?('第 '+(s.currentWord+1)+' 词'):'已读完')+'</b><span>当前词'+(s.currentWord>=0?('「'+escapeHtml(s.currentWordText)+'」 · 第 '+(s.currentSentence+1)+' 句'):'（全文已完整显现）')+'</span></div><div><b>'+s.completedSentences+' / '+s.sentences+' 句</b><span>已完整显现（整句播报 '+s.announcements+' 次）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏值/到顶/到底）</span></div>';
+let rows='<tr><th>句</th><th style="text-align:right">词数</th><th style="text-align:right">全显词</th><th style="text-align:right">平均显现</th><th>状态</th></tr>';
+SENTENCES.forEach(function(sent,si){const r=sentenceReadout(si);
+rows+='<tr><td>第 '+(si+1)+' 句</td><td style="text-align:right">'+r.words+'</td><td style="text-align:right">'+r.fullWords+'</td><td style="text-align:right">'+r.avgFade.toFixed(2)+'</td><td>'+(r.complete?'<span class="tag live">已完整</span>':(r.current?'<span class="tag pend">显现中</span>':'<span class="tag">未开始</span>'))+'</td></tr>';});
+rows+='<tr><td colspan="5" class="muted">当前口径：'+(s.mode==='word'?'逐词线性':'逐句分段')+'；全文 '+s.totalWords+' 词，未达词底显现度 0.18'+(s.reduced?'；减少动效已开启，全文直接全显、读数仍按进度派生':'')+'。</td></tr>';
+document.getElementById('sentence-table').innerHTML=rows;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+scroller.addEventListener('scroll',function(){if(syncing)return;setScroll(scroller.scrollTop);});
+scroller.addEventListener('keydown',function(ev){
+if(ev.key==='ArrowDown'){ev.preventDefault();stepScroll(40);}
+else if(ev.key==='ArrowUp'){ev.preventDefault();stepScroll(-40);}
+else if(ev.key==='PageDown'){ev.preventDefault();stepScroll(240);}
+else if(ev.key==='PageUp'){ev.preventDefault();stepScroll(-240);}
+else if(ev.key==='Home'){ev.preventDefault();setScroll(0);}
+else if(ev.key==='End'){ev.preventDefault();setScroll(state.maxScroll);}});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click',function(){setMode(b.getAttribute('data-mode'));});});
+document.getElementById('scroll-up').addEventListener('click',function(){stepScroll(-120);});
+document.getElementById('scroll-down').addEventListener('click',function(){stepScroll(120);});
+document.getElementById('scroll-top').addEventListener('click',function(){setScroll(0);});
+document.getElementById('scroll-end').addEventListener('click',function(){setScroll(state.maxScroll);});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+function measure(){const m=scroller.scrollHeight-scroller.clientHeight;if(m>0)setMaxScroll(m);}
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+function applyMq(){setReduced(mq.matches);}
+if(mq.addEventListener)mq.addEventListener('change',applyMq);
+if(window.addEventListener)window.addEventListener('resize',measure);
+measure();
+applyMq();
+setFeedback('逐词渐显就绪：向下滚动，简报随阅读进度逐词由淡到显；整句完整显现时播报一次。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

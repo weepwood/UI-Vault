@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef1f4">
+<title>音频波形选区实验 · 手工精调 · UI Vault</title>
+<style>
+/* TUNING
+   主题 Token：--bg / --surface / --ink / --accent / --wave / --wave-played /
+   --selection 与圆角 --radius 可调；波形是固定种子生成的虚构峰值数据，
+   不加载任何音频文件，播放时用 WebAudio 合成提示音并明确标注。
+   布局阈值：920px 以下控制栏移到波形下方；波形区高度固定 220px，
+   时间轴用「秒」作唯一坐标，像素位置全部由 pxPerSec 与 viewStart 派生。
+   交互参数：JS 顶部 PARAMS（duration 总时长、peaksPerSecond 峰值密度、
+   minSelection 最小选区、snapStep 吸附步长、keyStep 键盘步长、
+   edgeZone 边缘拖拽热区像素、maxZoom 最大缩放）。
+   约束只有一个入口 clampSelection()：选区不越界、最小长度、起止顺序
+   都在这里收口，指针拖选、边缘微调、键盘扩缩与章节选择共用；
+   播放推进只有一个入口 advancePlayhead()，循环回跳与到尾停止都在
+   这里判定，避免 rAF 回调与按钮各写一份。 */
+:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#0f62fe;--accent-soft:#e3eff8;--wave:#9db8c8;--wave-played:#0f62fe;
+--selection:rgba(15,98,254,.16);--selection-line:#0f62fe;--playhead:#d92d20;--radius:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{margin-bottom:14px}h1{font-size:20px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
+.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.wave-wrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+overflow:hidden}
+.wave-wrap canvas{display:block;width:100%;height:220px;touch-action:none;cursor:crosshair}
+.wave-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ruler{position:relative;height:22px;border-top:1px solid var(--line);color:var(--muted);
+font-size:11px;font-variant-numeric:tabular-nums;overflow:hidden;background:var(--surface)}
+.ruler span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650;min-width:96px}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:650}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.readout{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;color:var(--muted);font-size:12px;
+font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink);font-size:13px}
+.scroll-row{display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--muted);font-size:12px}
+.scroll-row input{flex:1}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chapter{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;
+color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
+.chapter[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.field{margin:12px 0}.field label{display:flex;justify-content:space-between;font-size:12px;
+color:var(--muted);margin-bottom:5px}.field input[type="range"],.field select{width:100%}
+.check{display:flex;gap:8px;align-items:center;margin:10px 0;cursor:pointer}
+.keys{color:var(--muted);font-size:12px;line-height:1.9;margin:8px 0 0;padding-left:16px}
+.keys kbd{background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+padding:0 5px;font-family:inherit;font-size:11px}
+.export-box{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+padding:10px 12px;font-size:12px;line-height:1.7;color:var(--muted);font-variant-numeric:tabular-nums;
+white-space:pre-wrap;word-break:break-all}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:920px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>音频波形选区 · 拖选片段、播放头与循环试听</h1>
+<p class="sub">虚构的 48 秒录音波形（固定种子合成峰值，不加载音频文件）。在波形上拖拽选片段，拖选区边缘微调、拖选区内部整体移动；播放为模拟推进，可开启 WebAudio 合成提示音。参考 wavesurfer.js 的波形与 regions 交互方向独立实现。</p>
+</header>
+<div class="layout">
+<section class="stage-card" aria-labelledby="stage-title">
+<h2 id="stage-title">波形与选区</h2>
+<p class="note">拖拽新建选区，单击定位播放头，双击全选，Esc 清除选区。Ctrl/⌘+滚轮以指针为中心缩放，Shift+滚轮横向平移。</p>
+<div class="wave-wrap" id="waveWrap" tabindex="0" role="slider" aria-label="波形时间轴，左右方向键移动播放头，Shift 加左右扩缩选区，空格播放或暂停"
+aria-valuemin="0" aria-valuemax="48" aria-valuenow="0" aria-valuetext="播放头 0:00.0，未选片段">
+<canvas id="waveCanvas" aria-hidden="true"></canvas>
+<div class="ruler" id="ruler" aria-hidden="true"></div>
+</div>
+<div class="scroll-row"><label for="viewScroll">视图位置</label>
+<input id="viewScroll" type="range" min="0" max="0" step="0.1" value="0" aria-label="波形视图横向位置">
+<span id="viewLabel">全长可见</span></div>
+<div class="transport">
+<button class="btn primary" id="playBtn" type="button">▶ 播放</button>
+<button class="btn" id="playSelectionBtn" type="button">播放选区</button>
+<button class="btn" id="stopBtn" type="button">停止</button>
+<button class="btn" id="loopBtn" type="button" aria-pressed="false">循环</button>
+<button class="btn" id="clearBtn" type="button">清除选区</button>
+<button class="btn" id="zoomOutBtn" type="button" aria-label="缩小波形">−</button>
+<button class="btn" id="zoomFitBtn" type="button">适配全长</button>
+<button class="btn" id="zoomInBtn" type="button" aria-label="放大波形">＋</button>
+</div>
+<div class="readout" aria-hidden="true">
+<span>播放头 <strong id="roPlayhead">0:00.0</strong></span>
+<span>选区 <strong id="roSelection">未选</strong></span>
+<span>选区时长 <strong id="roDuration">—</strong></span>
+<span>缩放 <strong id="roZoom">1.0×</strong></span>
+<span>已循环 <strong id="roLoops">0 次</strong></span>
+</div>
+<div class="chapters" id="chapters" role="group" aria-label="虚构段落，点击选中该段"></div>
+</section>
+<aside class="rail" aria-labelledby="rail-title">
+<h2 id="rail-title">播放与选区设置</h2>
+<p class="note">合成提示音只是按峰值调制的正弦音，帮助感知播放头位置，不是真实录音内容。</p>
+<label class="check"><input type="checkbox" id="synthToggle" checked> WebAudio 合成提示音</label>
+<label class="check"><input type="checkbox" id="snapToggle" checked> 选区吸附到 0.5 秒网格</label>
+<label class="check"><input type="checkbox" id="followToggle" checked> 播放时视图跟随播放头</label>
+<div class="field"><label for="speedSelect"><span>播放速度</span></label>
+<select id="speedSelect">
+<option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+<option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+</select></div>
+<div class="field"><label for="zoomRange"><span>波形缩放</span><span id="zoomValue">1.0×</span></label>
+<input id="zoomRange" type="range" min="1" max="12" step="0.1" value="1"></div>
+<h2 style="margin-top:16px">键盘</h2>
+<ul class="keys">
+<li><kbd>←</kbd><kbd>→</kbd> 移动播放头（<kbd>Alt</kbd> 精细）</li>
+<li><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 扩缩选区右端</li>
+<li><kbd>[</kbd> / <kbd>]</kbd> 以播放头设选区起 / 止</li>
+<li><kbd>空格</kbd> 播放暂停，<kbd>L</kbd> 循环，<kbd>Esc</kbd> 清除选区</li>
+<li><kbd>Home</kbd>/<kbd>End</kbd> 跳到开头 / 结尾</li>
+</ul>
+<div class="export-box" id="exportBox">模拟导出：未选片段时导出全长 0:00.0–0:48.0。</div>
+</aside>
+</div>
+<footer>设计参考 <a href="https://github.com/katspaugh/wavesurfer.js">wavesurfer.js</a>（katspaugh 与贡献者，BSD-3-Clause）的波形渲染与 regions 选区方向；本页为独立重实现，未复制源码、未引入依赖，波形与段落均为虚构演示数据，不保存、不外发。</footer>
+</div>
+<p class="sr-only" id="live" aria-live="polite"></p>
+<script>
+'use strict';
+const PARAMS={duration:48,peaksPerSecond:20,minSelection:0.2,snapStep:0.5,
+keyStep:0.5,keyStepFine:0.05,edgeZone:10,maxZoom:12,seed:20261207};
+const CHAPTERS=[
+ {name:'前奏',start:0,end:6,level:.32},{name:'主歌',start:6,end:18,level:.58},
+ {name:'副歌',start:18,end:30,level:.92},{name:'桥段',start:30,end:38,level:.45},
+ {name:'尾奏',start:38,end:48,level:.38}];
+const state={selection:{start:18,end:30},playhead:18,playing:false,loop:true,
+ speed:1,synth:true,snap:true,follow:true,zoom:1,viewStart:0,loops:0,chapter:'副歌'};
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const $=id=>document.getElementById(id);
+const wrap=$('waveWrap'),canvas=$('waveCanvas'),ctx=canvas.getContext('2d');
+
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;
+ let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;
+ return((t^t>>>14)>>>0)/4294967296;}}
+function generatePeaks(){
+ const rand=mulberry32(PARAMS.seed),peaks=[];
+ const total=Math.round(PARAMS.duration*PARAMS.peaksPerSecond);
+ for(let i=0;i<total;i++){
+  const t=i/PARAMS.peaksPerSecond;
+  const chapter=CHAPTERS.find(c=>t>=c.start&&t<c.end)||CHAPTERS[CHAPTERS.length-1];
+  const beat=.72+.28*Math.sin(t*Math.PI*2*2);          /* 2Hz 节拍包络 */
+  const phrase=.8+.2*Math.sin(t*Math.PI/4);            /* 乐句起伏 */
+  const noise=.55+.45*rand();
+  let v=chapter.level*beat*phrase*noise;
+  if(t<.4||t>PARAMS.duration-.6)v*=Math.min(1,Math.min(t,PARAMS.duration-t)/.6+.08);
+  peaks.push(Math.max(.03,Math.min(1,v)));
+ }
+ return peaks;
+}
+const peaks=generatePeaks();
+function peakAt(time){
+ const i=Math.max(0,Math.min(peaks.length-1,Math.floor(time*PARAMS.peaksPerSecond)));
+ return peaks[i];
+}
+function formatTime(sec){
+ sec=Math.max(0,sec);const m=Math.floor(sec/60),s=sec-m*60;
+ return m+':'+(s<10?'0':'')+s.toFixed(1);
+}
+function clampSelection(sel){
+ if(!sel)return null;
+ let start=Math.max(0,Math.min(PARAMS.duration,sel.start));
+ let end=Math.max(0,Math.min(PARAMS.duration,sel.end));
+ if(end<start)[start,end]=[end,start];
+ if(end-start<PARAMS.minSelection){
+  end=Math.min(PARAMS.duration,start+PARAMS.minSelection);
+  start=Math.max(0,end-PARAMS.minSelection);
+ }
+ return{start,end};
+}
+function snapTime(t){return state.snap?Math.round(t/PARAMS.snapStep)*PARAMS.snapStep:t;}
+function viewDuration(){return PARAMS.duration/state.zoom;}
+function clampView(){
+ state.viewStart=Math.max(0,Math.min(PARAMS.duration-viewDuration(),state.viewStart));
+}
+function timeToX(t,width){return(t-state.viewStart)/viewDuration()*width;}
+function xToTime(x,width){return state.viewStart+x/width*viewDuration();}
+function announce(msg){$('live').textContent=msg;}
+
+function renderWaveform(){
+ const rect=canvas.getBoundingClientRect();
+ const dpr=window.devicePixelRatio||1;
+ const width=Math.max(50,rect.width),height=220;
+ if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+ }
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,width,height);
+ const mid=height/2,sel=state.selection;
+ if(sel){
+  const x1=timeToX(sel.start,width),x2=timeToX(sel.end,width);
+  ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--selection');
+  ctx.fillRect(x1,0,x2-x1,height);
+ }
+ const barGap=1,barWidth=Math.max(1,Math.min(4,width/ (viewDuration()*PARAMS.peaksPerSecond) -barGap));
+ const step=barWidth+barGap;
+ const startIdx=Math.max(0,Math.floor(state.viewStart*PARAMS.peaksPerSecond));
+ const endIdx=Math.min(peaks.length,Math.ceil((state.viewStart+viewDuration())*PARAMS.peaksPerSecond));
+ const styles=getComputedStyle(document.documentElement);
+ const waveColor=styles.getPropertyValue('--wave').trim();
+ const playedColor=styles.getPropertyValue('--wave-played').trim();
+ for(let i=startIdx;i<endIdx;i++){
+  const t=i/PARAMS.peaksPerSecond,x=timeToX(t,width);
+  if(x<-step||x>width+step)continue;
+  const h=Math.max(2,peaks[i]*(height-36));
+  const inSel=sel&&t>=sel.start&&t<sel.end;
+  ctx.fillStyle=t<=state.playhead?playedColor:(inSel?'#5b8def':waveColor);
+  ctx.globalAlpha=inSel||t<=state.playhead?1:.75;
+  ctx.fillRect(x,mid-h/2,barWidth,h);
+ }
+ ctx.globalAlpha=1;
+ if(sel){
+  ctx.fillStyle=styles.getPropertyValue('--selection-line').trim();
+  for(const edge of[sel.start,sel.end]){
+   const x=timeToX(edge,width);
+   ctx.fillRect(x-1,0,2,height);
+   ctx.fillRect(x-4,mid-16,8,32);
+  }
+ }
+ const px=timeToX(state.playhead,width);
+ ctx.fillStyle=styles.getPropertyValue('--playhead').trim();
+ ctx.fillRect(px-1,0,2,height);
+ ctx.beginPath();ctx.moveTo(px-6,0);ctx.lineTo(px+6,0);ctx.lineTo(px,9);ctx.closePath();ctx.fill();
+ renderRuler(width);syncReadout();
+}
+function renderRuler(width){
+ const ruler=$('ruler');ruler.textContent='';
+ const span=viewDuration();
+ const step=span>36?6:span>18?3:span>9?2:span>4.5?1:.5;
+ const first=Math.ceil(state.viewStart/step)*step;
+ for(let t=first;t<=state.viewStart+span+.001;t+=step){
+  const el=document.createElement('span');
+  el.style.left=timeToX(t,width)+'px';el.textContent=formatTime(t);
+  ruler.appendChild(el);
+ }
+}
+function syncReadout(){
+ const sel=state.selection;
+ $('roPlayhead').textContent=formatTime(state.playhead);
+ $('roSelection').textContent=sel?formatTime(sel.start)+'–'+formatTime(sel.end):'未选';
+ $('roDuration').textContent=sel?(sel.end-sel.start).toFixed(1)+' 秒':'—';
+ $('roZoom').textContent=state.zoom.toFixed(1)+'×';
+ $('roLoops').textContent=state.loops+' 次';
+ $('zoomValue').textContent=state.zoom.toFixed(1)+'×';
+ if(document.activeElement!==$('zoomRange'))$('zoomRange').value=state.zoom;
+ const scroll=$('viewScroll'),maxScroll=Math.max(0,PARAMS.duration-viewDuration());
+ scroll.max=maxScroll;scroll.disabled=maxScroll<=0;
+ if(document.activeElement!==scroll)scroll.value=state.viewStart;
+ $('viewLabel').textContent=maxScroll<=0?'全长可见':
+  formatTime(state.viewStart)+'–'+formatTime(state.viewStart+viewDuration());
+ wrap.setAttribute('aria-valuenow',state.playhead.toFixed(1));
+ wrap.setAttribute('aria-valuetext','播放头 '+formatTime(state.playhead)+
+  (sel?'，选区 '+formatTime(sel.start)+' 到 '+formatTime(sel.end):'，未选片段'));
+ $('playBtn').textContent=state.playing?'⏸ 暂停':'▶ 播放';
+ $('loopBtn').setAttribute('aria-pressed',String(state.loop));
+ $('exportBox').textContent=sel?
+  '模拟导出片段：'+formatTime(sel.start)+'–'+formatTime(sel.end)+
+  '（'+(sel.end-sel.start).toFixed(1)+' 秒）'+(state.chapter?'，段落「'+state.chapter+'」':'')+
+  '。真实产品在此按采样点裁切并编码，本页不生成文件。':
+  '模拟导出：未选片段时导出全长 0:00.0–'+formatTime(PARAMS.duration)+'。';
+ document.querySelectorAll('.chapter').forEach(btn=>{
+  btn.setAttribute('aria-pressed',String(btn.dataset.name===state.chapter));
+ });
+}
+function setSelection(sel,announceIt){
+ state.selection=clampSelection(sel);
+ if(state.selection){
+  const match=CHAPTERS.find(c=>Math.abs(c.start-state.selection.start)<.01&&
+   Math.abs(c.end-state.selection.end)<.01);
+  state.chapter=match?match.name:null;
+ }else state.chapter=null;
+ renderWaveform();
+ if(announceIt){
+  announce(state.selection?
+   '选区 '+formatTime(state.selection.start)+' 到 '+formatTime(state.selection.end)+
+   '，共 '+(state.selection.end-state.selection.start).toFixed(1)+' 秒':'选区已清除');
+ }
+}
+function clearSelection(){setSelection(null,true);}
+function selectChapter(chapter){
+ setSelection({start:chapter.start,end:chapter.end},false);
+ state.playhead=chapter.start;ensureVisible(state.playhead);renderWaveform();
+ announce('已选中段落「'+chapter.name+'」'+formatTime(chapter.start)+' 到 '+formatTime(chapter.end));
+}
+function ensureVisible(t){
+ const span=viewDuration();
+ if(t<state.viewStart||t>state.viewStart+span){
+  state.viewStart=t-span*.15;clampView();
+ }
+}
+function zoomAt(anchorTime,factor){
+ const oldSpan=viewDuration();
+ state.zoom=Math.max(1,Math.min(PARAMS.maxZoom,state.zoom*factor));
+ const ratio=oldSpan? (anchorTime-state.viewStart)/oldSpan : .5;
+ state.viewStart=anchorTime-ratio*viewDuration();clampView();renderWaveform();
+}
+
+/* ---- 模拟播放 + WebAudio 合成提示音 ---- */
+let audioCtx=null,oscillator=null,gainNode=null,rafId=null,lastStamp=null;
+function startSynth(){
+ if(!state.synth)return;
+ try{
+  if(!audioCtx){
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return;
+   audioCtx=new AC();oscillator=audioCtx.createOscillator();gainNode=audioCtx.createGain();
+   oscillator.type='sine';gainNode.gain.value=0;
+   oscillator.connect(gainNode);gainNode.connect(audioCtx.destination);oscillator.start();
+  }
+  if(audioCtx.state==='suspended')audioCtx.resume();
+ }catch(e){/* 合成失败不阻断模拟播放 */}
+}
+function updateSynth(){
+ if(!audioCtx||!oscillator)return;
+ const t=audioCtx.currentTime,amp=peakAt(state.playhead);
+ oscillator.frequency.setTargetAtTime(180+amp*520,t,.03);
+ gainNode.gain.setTargetAtTime(state.playing&&state.synth?amp*.06:0,t,.03);
+}
+function advancePlayhead(dt){
+ const sel=state.selection;
+ state.playhead+=dt*state.speed;
+ const limit=sel?sel.end:PARAMS.duration;
+ if(state.playhead>=limit){
+  if(state.loop){
+   state.playhead=sel?sel.start:0;state.loops++;
+   if(state.loops%4===0)announce('选区已循环 '+state.loops+' 次');
+  }else{
+   state.playhead=limit;pausePlayback();
+   announce(sel?'选区播放结束':'播放结束');
+   return;
+  }
+ }
+ if(state.follow)ensureVisible(state.playhead);
+ updateSynth();renderWaveform();
+}
+function playbackFrame(stamp){
+ if(!state.playing)return;
+ if(lastStamp==null)lastStamp=stamp;
+ let dt=(stamp-lastStamp)/1000;lastStamp=stamp;
+ if(reducedMotion.matches)dt=Math.round(dt*4)/4; /* 减少动效：播放头按 0.25 秒跳步 */
+ if(dt>0)advancePlayhead(dt);
+ if(state.playing)rafId=requestAnimationFrame(playbackFrame);
+}
+function startPlayback(fromSelection){
+ const sel=state.selection;
+ if(fromSelection&&sel)state.playhead=sel.start;
+ else if(sel&&(state.playhead<sel.start||state.playhead>=sel.end))state.playhead=sel.start;
+ else if(state.playhead>=PARAMS.duration)state.playhead=0;
+ state.playing=true;lastStamp=null;startSynth();updateSynth();
+ cancelAnimationFrame(rafId);rafId=requestAnimationFrame(playbackFrame);
+ renderWaveform();
+ announce('开始播放，播放头 '+formatTime(state.playhead)+(state.loop?'，循环开启':''));
+}
+function pausePlayback(){
+ state.playing=false;cancelAnimationFrame(rafId);updateSynth();renderWaveform();
+}
+function togglePlay(){
+ if(state.playing){pausePlayback();announce('已暂停在 '+formatTime(state.playhead));}
+ else startPlayback(false);
+}
+
+/* ---- 指针拖选 / 边缘微调 / 选区移动 ---- */
+let drag=null;
+function pointerTime(event){
+ const rect=canvas.getBoundingClientRect();
+ return{x:event.clientX-rect.left,width:rect.width,
+  time:Math.max(0,Math.min(PARAMS.duration,xToTime(event.clientX-rect.left,rect.width)))};
+}
+function dragModeAt(x,width){
+ const sel=state.selection;if(!sel)return'new';
+ const x1=timeToX(sel.start,width),x2=timeToX(sel.end,width);
+ if(Math.abs(x-x1)<=PARAMS.edgeZone)return'start';
+ if(Math.abs(x-x2)<=PARAMS.edgeZone)return'end';
+ if(x>x1&&x<x2)return'move';
+ return'new';
+}
+function startDrag(event){
+ if(event.button!==undefined&&event.button!==0)return;
+ wrap.focus();
+ const p=pointerTime(event),mode=dragModeAt(p.x,p.width);
+ drag={mode,anchor:snapTime(p.time),moved:false,
+  original:state.selection?{...state.selection}:null,pointerId:event.pointerId};
+ canvas.setPointerCapture(event.pointerId);
+ event.preventDefault();
+}
+function moveDrag(event){
+ if(!drag||event.pointerId!==drag.pointerId)return;
+ const p=pointerTime(event),t=snapTime(p.time);
+ if(Math.abs(t-drag.anchor)>.01)drag.moved=true;
+ if(drag.mode==='new')setSelection({start:drag.anchor,end:t},false);
+ else if(drag.mode==='start')setSelection({start:t,end:drag.original.end},false);
+ else if(drag.mode==='end')setSelection({start:drag.original.start,end:t},false);
+ else if(drag.mode==='move'){
+  const len=drag.original.end-drag.original.start;
+  let start=drag.original.start+(t-drag.anchor);
+  start=Math.max(0,Math.min(PARAMS.duration-len,start));
+  setSelection({start,end:start+len},false);
+ }
+}
+function endDrag(event){
+ if(!drag||event.pointerId!==drag.pointerId)return;
+ const wasClick=!drag.moved&&drag.mode==='new';
+ const p=pointerTime(event);
+ drag=null;
+ if(wasClick){ /* 单击只定位播放头，恢复原选区 */
+  state.playhead=p.time;renderWaveform();
+  announce('播放头移到 '+formatTime(state.playhead));
+ }else if(state.selection){
+  announce('选区 '+formatTime(state.selection.start)+' 到 '+
+   formatTime(state.selection.end)+'，共 '+
+   (state.selection.end-state.selection.start).toFixed(1)+' 秒');
+ }
+}
+canvas.addEventListener('pointerdown',startDrag);
+canvas.addEventListener('pointermove',moveDrag);
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',endDrag);
+canvas.addEventListener('dblclick',event=>{
+ event.preventDefault();setSelection({start:0,end:PARAMS.duration},true);
+});
+wrap.addEventListener('wheel',event=>{
+ event.preventDefault();
+ const p=pointerTime(event);
+ if(event.ctrlKey||event.metaKey)zoomAt(p.time,event.deltaY<0?1.25:.8);
+ else{state.viewStart+=Math.sign(event.deltaY)*viewDuration()*.12;clampView();renderWaveform();}
+},{passive:false});
+
+/* ---- 键盘 ---- */
+function onWaveKeydown(event){
+ const step=event.altKey?PARAMS.keyStepFine:PARAMS.keyStep;
+ const sel=state.selection;
+ if(event.key===' '){event.preventDefault();togglePlay();}
+ else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+  event.preventDefault();
+  const dir=event.key==='ArrowLeft'?-1:1;
+  if(event.shiftKey){
+   const base=sel||{start:state.playhead,end:state.playhead};
+   setSelection({start:base.start,end:base.end+dir*step},true);
+  }else{
+   state.playhead=Math.max(0,Math.min(PARAMS.duration,state.playhead+dir*step));
+   ensureVisible(state.playhead);renderWaveform();
+   announce('播放头 '+formatTime(state.playhead));
+  }
+ }
+ else if(event.key==='['){
+  setSelection({start:state.playhead,end:sel?sel.end:state.playhead+1},true);
+ }
+ else if(event.key===']'){
+  setSelection({start:sel?sel.start:Math.max(0,state.playhead-1),end:state.playhead},true);
+ }
+ else if(event.key==='l'||event.key==='L'){toggleLoop();}
+ else if(event.key==='Escape'){clearSelection();}
+ else if(event.key==='Home'){state.playhead=0;ensureVisible(0);renderWaveform();announce('播放头回到开头');}
+ else if(event.key==='End'){state.playhead=PARAMS.duration;ensureVisible(PARAMS.duration);renderWaveform();announce('播放头移到结尾');}
+}
+wrap.addEventListener('keydown',onWaveKeydown);
+function toggleLoop(){
+ state.loop=!state.loop;renderWaveform();
+ announce(state.loop?'循环试听已开启':'循环试听已关闭');
+}
+
+/* ---- 控件 ---- */
+$('playBtn').addEventListener('click',togglePlay);
+$('playSelectionBtn').addEventListener('click',()=>startPlayback(true));
+$('stopBtn').addEventListener('click',()=>{
+ pausePlayback();state.playhead=state.selection?state.selection.start:0;state.loops=0;
+ renderWaveform();announce('已停止，播放头回到 '+formatTime(state.playhead));
+});
+$('loopBtn').addEventListener('click',toggleLoop);
+$('clearBtn').addEventListener('click',clearSelection);
+$('zoomInBtn').addEventListener('click',()=>zoomAt(state.playhead,1.5));
+$('zoomOutBtn').addEventListener('click',()=>zoomAt(state.playhead,1/1.5));
+$('zoomFitBtn').addEventListener('click',()=>{
+ state.zoom=1;state.viewStart=0;renderWaveform();announce('波形已适配全长');
+});
+$('zoomRange').addEventListener('input',event=>{
+ const target=Number(event.target.value);
+ zoomAt(state.playhead,target/state.zoom);
+});
+$('viewScroll').addEventListener('input',event=>{
+ state.viewStart=Number(event.target.value);clampView();renderWaveform();
+});
+$('speedSelect').addEventListener('change',event=>{
+ state.speed=Number(event.target.value);announce('播放速度 '+state.speed+' 倍');
+});
+$('synthToggle').addEventListener('change',event=>{
+ state.synth=event.target.checked;if(state.synth&&state.playing)startSynth();updateSynth();
+ announce(state.synth?'合成提示音已开启':'合成提示音已关闭');
+});
+$('snapToggle').addEventListener('change',event=>{
+ state.snap=event.target.checked;
+ announce(state.snap?'选区吸附到 0.5 秒网格':'选区自由定位');
+});
+$('followToggle').addEventListener('change',event=>{state.follow=event.target.checked;});
+const chaptersEl=$('chapters');
+for(const chapter of CHAPTERS){
+ const btn=document.createElement('button');
+ btn.type='button';btn.className='chapter';btn.dataset.name=chapter.name;
+ btn.textContent=chapter.name+' '+formatTime(chapter.start)+'–'+formatTime(chapter.end);
+ btn.setAttribute('aria-pressed',String(chapter.name===state.chapter));
+ btn.addEventListener('click',()=>selectChapter(chapter));
+ chaptersEl.appendChild(btn);
+}
+window.addEventListener('resize',renderWaveform);
+renderWaveform();
+</script>
+</body>
+</html>

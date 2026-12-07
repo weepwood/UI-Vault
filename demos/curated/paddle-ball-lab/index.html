@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线弹球接球 · 轨迹预测、接球角度与耐久计分</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与小球（朱红）、--ok 接球绿、--warn 预测落点橙、--line 分隔线；预测轨迹用浅蓝点、落点用橙环表达。
+   布局阈值：>=900px 双栏（左控制/统计，右场地），<900px 单栏；场地 20×24 等分网格，格子随容器宽缩放。
+   可调交互：轨迹预测步数上限与落点口径、挡板宽度与接球分区角度、接球计分与连击里程碑、速度等级曲线、减少动效时手动步进。
+   数据边界：发球方向由本地种子决定、状态只在页面内存，不联网、不保存成绩；本页最高分仅为会话内统计。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--path:#bcd6f5;--paddle:#1c1e21}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.board:focus-visible,input.seed:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:110px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:480px;touch-action:none}
+.cell{aspect-ratio:1;background:var(--cell-bg)}
+.cell.path{background:var(--path)}
+.cell.land{background:var(--cell-bg);box-shadow:inset 0 0 0 2px var(--warn)}
+.cell.paddle{background:var(--paddle)}
+.cell.ball{background:var(--cell-bg);position:relative}
+.cell.ball::after{content:"";position:absolute;inset:12%;border-radius:50%;background:var(--accent)}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:12px}
+.pad button{height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px;cursor:pointer}
+.pad button:active{background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线弹球接球 · 轨迹预测、接球角度与耐久计分</h1>
+<p class="sub">虚构演示：20×24 网格场地，没有砖块，只有接球。发球前显示轨迹预测线与落点，方向键或指针移动挡板；接球落点分区决定反弹横向速度，连续接球计分并加速，漏接扣耐久（3 点耗尽结束）。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>对局</h2>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本局</button>
+<button class="act" type="button" id="launch">发球</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="step-once">步进一步</button>
+</div>
+<div class="row">
+<label for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="text" inputmode="numeric" value="20261207">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="catch-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：点场地获得焦点后，← → 移动挡板，空格发球或暂停，P 暂停。指针在场地上移动也可控制挡板。发球前蓝点为按当前速度方向模拟出的轨迹，橙环为预测落点列；接球点分区决定反弹方向：左段向左、右段向右、中段保持横向方向。每接 5 球升一级加速；连击每满 5 次额外 +20 分。减少动效偏好下小球不自动推进，用「步进一步」逐格推进。</p>
+</section>
+<section class="card" aria-label="弹球接球场地">
+<h2 id="board-title">场地</h2>
+<div class="board" id="board" role="grid" aria-label="弹球接球场地，20 列 24 行" tabindex="0"></div>
+<div class="pad" aria-label="挡板按钮">
+<button type="button" id="pad-left" aria-label="挡板左移">← 左移</button>
+<button type="button" id="pad-launch">发球</button>
+<button type="button" id="pad-right" aria-label="挡板右移">右移 →</button>
+</div>
+<div class="feedback" id="feedback">按空格或点「发球」开始；先看预测落点把挡板移过去。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。场地与分数为本地虚构演示，发球方向由种子决定，本页最高分仅为当前页面会话内统计。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLS=20,ROWS=24,PADDLE_W=5,PADDLE_Y=ROWS-1,START_DURABILITY=3,MAX_SPEED_LEVEL=8,PATH_LIMIT=300;
+const hooks={render:function(){},announce:function(){}};
+const state={seed:20261207,status:'playing',launched:false,serves:0,durability:START_DURABILITY,score:0,best:0,combo:0,bestCombo:0,catches:0,misses:0,steps:0,elapsed:0,paddleX:7,ball:{x:9,y:PADDLE_Y-1,vx:1,vy:-1},feedback:'按空格或点「发球」开始；先看预测落点把挡板移过去。',feedbackKind:''};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function speedLevel(catches){return Math.min(MAX_SPEED_LEVEL,Math.floor(catches/5));}
+function stepInterval(catches){return Math.max(70,160-speedLevel(catches)*12);}
+function scoreForCatch(combo){return 10+(combo%5===0?20:0);}
+function catchRate(){const total=state.catches+state.misses;return total?Math.round(state.catches/total*100):100;}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function predictPath(){let x=state.ball.x,y=state.ball.y,vx=state.ball.vx,vy=state.ball.vy;const path=[];for(let i=0;i<PATH_LIMIT;i++){let nx=x+vx,ny=y+vy;if(nx<0||nx>=COLS){vx=-vx;nx=x+vx;}if(ny<0){vy=-vy;ny=y+vy;}x=nx;y=ny;path.push({x:x,y:y});if(vy>0&&y>=PADDLE_Y-1)break;}return path;}
+function landingX(){const p=predictPath();return p.length?p[p.length-1].x:state.ball.x;}
+function resetBall(){const rng=mulberry32(state.seed+state.serves*7919);state.serves++;state.ball={x:state.paddleX+Math.floor(PADDLE_W/2),y:PADDLE_Y-1,vx:rng()<0.5?-1:1,vy:-1};state.launched=false;}
+function movePaddle(dir){if(state.status!=='playing')return false;const nx=Math.max(0,Math.min(COLS-PADDLE_W,state.paddleX+dir));if(nx===state.paddleX)return false;state.paddleX=nx;if(!state.launched)resetBallSoft();hooks.render();return true;}
+function setPaddleCenter(col){if(state.status!=='playing')return false;const nx=Math.max(0,Math.min(COLS-PADDLE_W,col-Math.floor(PADDLE_W/2)));if(nx===state.paddleX)return false;state.paddleX=nx;if(!state.launched)resetBallSoft();hooks.render();return true;}
+function resetBallSoft(){state.ball.x=state.paddleX+Math.floor(PADDLE_W/2);state.ball.y=PADDLE_Y-1;}
+function launchBall(){if(state.status!=='playing'||state.launched)return false;state.launched=true;setFeedback('小球已发球，预测落点在第 '+(landingX()+1)+' 列附近，移动挡板接球。','',true);hooks.render();return true;}
+function catchBall(nx){state.combo++;if(state.combo>state.bestCombo)state.bestCombo=state.combo;state.catches++;const pts=scoreForCatch(state.combo);state.score+=pts;if(state.score>state.best)state.best=state.score;state.ball.vy=-1;const rel=nx-state.paddleX;if(rel<=1)state.ball.vx=-1;else if(rel>=PADDLE_W-2)state.ball.vx=1;else if(state.ball.vx===0)state.ball.vx=1;state.ball.x=nx;state.ball.y=PADDLE_Y-1;
+if(state.combo%5===0)setFeedback('接球 +'+pts+' 分，连击 '+state.combo+' 次，速度升至 '+speedLevel(state.catches)+' 级。','ok',true);else setFeedback('接球 +'+pts+' 分，连击 '+state.combo+' 次。','ok',false);
+return 'paddle';}
+function missLife(){state.misses++;state.combo=0;state.durability--;
+if(state.durability<=0){state.status='over';state.launched=false;if(state.score>state.best)state.best=state.score;setFeedback('耐久耗尽，本局结束。总分 '+state.score+'，接球 '+state.catches+' 次，本页最高 '+state.best+'。','bad',true);hooks.render();return 'over';}
+resetBall();setFeedback('漏接！剩余耐久 '+state.durability+' 点。看预测落点后按空格发球。','bad',true);hooks.render();return 'lost';}
+function stepBall(){if(state.status!=='playing')return 'ignored';if(!state.launched)return 'idle';state.steps++;
+let vx=state.ball.vx,vy=state.ball.vy;let nx=state.ball.x+vx,ny=state.ball.y+vy;
+if(nx<0||nx>=COLS){vx=-vx;nx=state.ball.x+vx;state.ball.vx=vx;}
+if(ny<0){vy=-vy;ny=state.ball.y+vy;state.ball.vy=vy;}
+if(ny>=ROWS)return missLife();
+if(vy>0&&ny===PADDLE_Y&&nx>=state.paddleX&&nx<state.paddleX+PADDLE_W){const res=catchBall(nx);hooks.render();return res;}
+state.ball.x=nx;state.ball.y=ny;hooks.render();return 'move';}
+function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，按空格或点「继续」恢复。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续对局。','',true);hooks.render();return false;}return state.status==='paused';}
+function tickTimer(){if(state.status==='playing'&&state.launched)state.elapsed++;return state.elapsed;}
+function advanceTimer(){if(state.status==='playing')state.elapsed++;return state.elapsed;}
+function newGame(seed){state.seed=seed;state.score=0;state.durability=START_DURABILITY;state.combo=0;state.bestCombo=0;state.catches=0;state.misses=0;state.steps=0;state.elapsed=0;state.serves=0;state.status='playing';state.paddleX=Math.floor((COLS-PADDLE_W)/2);resetBall();setFeedback('新对局：耐久 '+state.durability+' 点，预测落点在第 '+(landingX()+1)+' 列。按空格发球。','');hooks.render();}
+function restartGame(){newGame(state.seed);}
+function applySeed(text){const v=Math.floor(Number(text));if(!Number.isFinite(v)||v<0||String(text).trim()===''){setFeedback('种子需为非负整数。','bad',true);hooks.render();return false;}newGame(v);return true;}
+function nextSeed(){newGame(state.seed+1);return state.seed;}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const boardEl=document.getElementById('board');
+let cellEls=[],loopTimer=null,lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.durability+'</b><span>耐久</span></div><div><b>'+state.catches+'</b><span>接球</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('catch-bar').style.width=catchRate()+'%';document.getElementById('level-info').textContent='种子 '+state.seed+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束'})[state.status]+'；速度 '+speedLevel(state.catches)+' 级（'+stepInterval(state.catches)+' 毫秒/步）；接球率 '+catchRate()+'%；最高连击 '+state.bestCombo+(state.launched?'':'；预测落点第 '+(landingX()+1)+' 列')+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);}
+function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}}
+const pathSet=new Set();let landIdx=-1;if(!state.launched&&state.status==='playing'){const p=predictPath();p.forEach(function(pt){pathSet.add(pt.y*COLS+pt.x);});if(p.length)landIdx=p[p.length-1].y*COLS+p[p.length-1].x;}
+for(let i=0;i<COLS*ROWS;i++){const x=i%COLS,y=Math.floor(i/COLS);let cls='cell';if(y===PADDLE_Y&&x>=state.paddleX&&x<state.paddleX+PADDLE_W)cls+=' paddle';else if(state.ball.x===x&&state.ball.y===y)cls+=' ball';else if(i===landIdx)cls+=' land';else if(pathSet.has(i))cls+=' path';cellEls[i].className=cls;}
+boardEl.setAttribute('aria-label','弹球接球场地，挡板位于第 '+(state.paddleX+1)+' 至 '+(state.paddleX+PADDLE_W)+' 列，小球位于第 '+(state.ball.x+1)+' 列第 '+(state.ball.y+1)+' 行，耐久 '+state.durability+' 点，得分 '+state.score+(state.launched?'':'，预测落点第 '+(landingX()+1)+' 列'));}
+function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'&&state.launched){loopTimer=setTimeout(function(){stepBall();},stepInterval(state.catches));}}
+function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}
+hooks.render=renderAll;
+function onBoardKeydown(e){const k=e.key;if(k==='ArrowLeft'){e.preventDefault();movePaddle(-1);}else if(k==='ArrowRight'){e.preventDefault();movePaddle(1);}else if(k===' '){e.preventDefault();if(!state.launched)launchBall();else togglePause();}else if(k==='p'||k==='P'){e.preventDefault();togglePause();}}
+boardEl.addEventListener('keydown',onBoardKeydown);
+function onBoardPointer(e){const rect=boardEl.getBoundingClientRect();if(!rect.width)return;const col=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-rect.left)/rect.width*COLS)));setPaddleCenter(col);}
+boardEl.addEventListener('pointermove',onBoardPointer);
+boardEl.addEventListener('pointerdown',function(e){onBoardPointer(e);boardEl.focus();if(!state.launched)launchBall();});
+document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
+document.getElementById('launch').addEventListener('click',function(){launchBall();boardEl.focus();});
+document.getElementById('pad-launch').addEventListener('click',function(){launchBall();boardEl.focus();});
+document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('step-once').addEventListener('click',function(){stepBall();});
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);boardEl.focus();});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=String(state.seed);boardEl.focus();});
+document.getElementById('pad-left').addEventListener('click',function(){movePaddle(-1);boardEl.focus();});
+document.getElementById('pad-right').addEventListener('click',function(){movePaddle(1);boardEl.focus();});
+window.setInterval(function(){tickTimer();if(state.status==='playing'&&state.launched)renderStats();},1000);
+newGame(20261207);
+</script>
+</body>
+</html>

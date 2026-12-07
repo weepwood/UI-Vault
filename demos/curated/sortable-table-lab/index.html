@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线排序表头 · 排序方向、稳定排序与多列口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台表格可横向滚动，行序一律由 sortedRows 按键序列逐级比较派生，渲染层不保存顺序。
+   状态口径：排序状态只存键序列 state.sortKeys（[{key, dir}]，dir 为 asc / desc），行数据 ROWS 永不改写、永不原地排序；一切排序只经单入口 setSort（点表头按钮汇入），bad-column / bad-mode 两类拦截分别计数。
+   切换口径：single（单列三态循环：点未排列→升序成为唯一键，点已升序→降序，点已降序→移除排序回到原序）与 multi（多列追加：点未排列→以升序追加为末键，点已排列→原地翻方向，点已降序→从序列移除、其余键次序不变）两档对照；切回 single 时只保留主键、被舍弃的次键数计 truncations。
+   稳定口径：sortedRows 逐键比较、同值落下一键，全部键同值时以原始下标（数据在 ROWS 中的位置）作最终裁决，稳定性不依赖引擎 sort 的实现稳定性；每行呈现原始下标徽标，同值行的相对次序可直接对照。
+   aria 口径：aria-sort 只落在当前主键列的 th 上（ascending / descending），次键列不带 aria-sort、只以按钮文案与键位徽标呈现（ARIA 规定同一时刻只有一列可声明 aria-sort）；未排序列的箭头只在悬停/聚焦时淡显（Carbon 口径），已排序列常显。
+   播报口径：aria-live 只播报排序结论（键序列与方向、同值组数），不逐行播报行序。
+   减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关行背景过渡，状态机不变。
+   与 frozen-panes-lab 的区别：对方是粘性表头与冻结列的滚动几何，本实验是排序键序列与行序派生。与 treegrid-lab 的区别：对方是一维层级展开 × 二维单元格焦点，本实验是平面行的多键排序。与 pivot-table-lab 的区别：对方是字段拖放后的聚合重组，本实验不聚合、只重排。与普通资产 data-table-sortable 的区别：对方是带搜索过滤与分页的成品表格组件（非 curated），本实验把三态循环、多键次序与稳定性摊开为可断言的实验台。
+   数据边界：设备台账均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:#e6f4ea;color:var(--ok)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.table-scroll{overflow-x:auto}
+table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.data tbody tr{transition:background .12s ease}
+table.data tbody tr:hover{background:var(--hl)}
+table.data th[aria-sort]{background:var(--hl)}
+button.sort-btn{display:inline-flex;align-items:center;gap:6px;border:none;background:none;font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;border-radius:6px;color:var(--ink)}
+button.sort-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ind{font-size:12px;color:var(--accent);opacity:0;min-width:14px;text-align:center}
+th:hover .ind,button.sort-btn:focus-visible .ind{opacity:.55}
+.ind.on{opacity:1}
+.rank{display:inline-block;font-size:10px;line-height:1;border:1px solid var(--accent);color:var(--accent);border-radius:99px;padding:1px 5px;margin-left:2px}
+.orig{font-size:11px;color:var(--muted);margin-left:6px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线排序表头 · 排序方向、稳定排序与多列口径</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的设备台账（14 台设备 × 5 列）。点表头按钮排序，一切排序只经单入口汇入；排序状态只存键序列、行序每次现算，同值行以原始下标保稳定（每行标了原序号可对照）。切换口径可在「单列三态」与「多列追加」之间对照，aria-sort 只落在主键列上。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>切换口径</h2>
+<div class="row" role="group" aria-label="排序切换口径"><span class="lbl">口径</span>
+<button class="act" type="button" data-mode="single" aria-pressed="true">单列三态</button>
+<button class="act" type="button" data-mode="multi" aria-pressed="false">多列追加</button></div>
+<div class="row">
+<button class="act" type="button" id="clear-sort">清除排序</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐列排序读数"></table>
+<div class="feedback" id="feedback">正在初始化台账…</div>
+</section>
+<section class="card" aria-label="台账舞台">
+<h2>舞台 · 云岭观测站设备台账</h2>
+<div class="table-scroll">
+<table class="data" id="data-table" aria-label="设备台账，可按列排序">
+<caption class="sr">设备台账。带按钮的列标题可以排序；同一时刻只有主键列声明 aria-sort。</caption>
+<thead id="thead"></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+<p class="muted">试法：单列三态下反复点同一列（升序 → 降序 → 回到原序）；切到多列追加后先点「所属站点」再点「温度读数」，站点相同的行会按温度排，表头徽标标出键位；对温度排序后看原序号——温度同为 9.5 的两行（原 #5、#7）相对次序不变，这就是稳定排序。</p>
+</section>
+</div>
+<footer>排序口径参考 <a href="https://carbondesignsystem.com/components/data-table/usage/">Carbon Design System · Data table 用法</a>（列可按升序或降序排序，排序控件位于列头、以箭头图标指示；表格有未排序、升序、降序三态，图标只在排序激活时显示、只有被排序的列显示图标、未排序图标只在悬停时可见），上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 Carbon Design System；aria-sort 落实参考 W3C APG 可排序表格示例与 MDN 的 <a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-sort">aria-sort 条目</a>（aria-sort 只设置在当前被排序列的表头单元格上、取 ascending / descending，切换排序列时该属性随之移动）。自觉差异如实标注：单列三态的第三击「移除排序」、多列追加的键序列与切回单列时舍弃次键、文本按码点比较（不用 localeCompare 以保派生可复现）、拦截计数均为来源未规定的自定口径。独立重实现，未复制 Carbon 组件源码，未引入依赖。台账均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLUMNS=[
+{key:'name',label:'设备名称',type:'text'},
+{key:'site',label:'所属站点',type:'text'},
+{key:'temp',label:'温度读数',type:'number',unit:'°C'},
+{key:'humidity',label:'湿度读数',type:'number',unit:'%'},
+{key:'updated',label:'最近校准',type:'date'}];
+const ROWS=[
+{id:'dev-01',name:'巡天相机 A',site:'主站',temp:18.5,humidity:42,updated:'2026-11-28'},
+{id:'dev-02',name:'光谱仪 B',site:'主站',temp:18.5,humidity:47,updated:'2026-11-30'},
+{id:'dev-03',name:'云量计 C',site:'东哨',temp:12.0,humidity:63,updated:'2026-11-25'},
+{id:'dev-04',name:'风速仪 D',site:'东哨',temp:12.0,humidity:58,updated:'2026-12-01'},
+{id:'dev-05',name:'雨量筒 E',site:'西岭',temp:9.5,humidity:71,updated:'2026-11-20'},
+{id:'dev-06',name:'气压计 F',site:'主站',temp:19.0,humidity:40,updated:'2026-12-03'},
+{id:'dev-07',name:'能见度仪 G',site:'西岭',temp:9.5,humidity:66,updated:'2026-11-27'},
+{id:'dev-08',name:'辐射表 H',site:'东哨',temp:13.5,humidity:55,updated:'2026-12-02'},
+{id:'dev-09',name:'土壤探头 I',site:'南坡',temp:15.0,humidity:49,updated:'2026-11-22'},
+{id:'dev-10',name:'叶面湿润计 J',site:'南坡',temp:15.0,humidity:52,updated:'2026-12-04'},
+{id:'dev-11',name:'紫外计 K',site:'主站',temp:18.5,humidity:44,updated:'2026-11-29'},
+{id:'dev-12',name:'闪电计数器 L',site:'西岭',temp:10.5,humidity:60,updated:'2026-11-26'},
+{id:'dev-13',name:'日照计 M',site:'南坡',temp:16.5,humidity:45,updated:'2026-12-05'},
+{id:'dev-14',name:'冻土探针 N',site:'东哨',temp:11.0,humidity:57,updated:'2026-11-24'}];
+const hooks={render:function(){},announce:function(){}};
+function columnByKey(key){for(let i=0;i<COLUMNS.length;i+=1){if(COLUMNS[i].key===key)return COLUMNS[i];}return null;}
+const state={mode:'single',sortKeys:[],sorts:0,clears:0,truncations:0,
+rejects:{badColumn:0,badMode:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function compareValues(col,a,b){if(col.type==='number')return a-b;
+const sa=String(a),sb=String(b);if(sa<sb)return -1;if(sa>sb)return 1;return 0;}
+function compareDecorated(a,b){for(let i=0;i<state.sortKeys.length;i+=1){const k=state.sortKeys[i];const col=columnByKey(k.key);
+const c=compareValues(col,a.row[k.key],b.row[k.key]);if(c!==0)return k.dir==='asc'?c:-c;}
+return a.index-b.index;}
+function sortedRows(){return ROWS.map(function(row,index){return{row:row,index:index};}).sort(compareDecorated);}
+function primaryKey(){return state.sortKeys.length?state.sortKeys[0]:null;}
+function dirLabel(dir){return dir==='asc'?'升序':'降序';}
+function describeSort(){if(!state.sortKeys.length)return '未排序（原始顺序）';
+return state.sortKeys.map(function(k,i){const col=columnByKey(k.key);
+return col.label+' '+dirLabel(k.dir)+(i===0?'（主键）':'（第 '+(i+1)+' 键）');}).join('、');}
+function setSort(key){const col=columnByKey(key);
+if(!col){state.rejects.badColumn+=1;setFeedback('排序被拦截：未知列（bad-column）。','warn',true);hooks.render();return false;}
+if(state.mode==='single'){const cur=state.sortKeys;
+if(cur.length===1&&cur[0].key===key&&cur[0].dir==='asc')state.sortKeys=[{key:key,dir:'desc'}];
+else if(cur.length===1&&cur[0].key===key&&cur[0].dir==='desc')state.sortKeys=[];
+else state.sortKeys=[{key:key,dir:'asc'}];}
+else{let at=-1;for(let i=0;i<state.sortKeys.length;i+=1){if(state.sortKeys[i].key===key)at=i;}
+if(at===-1)state.sortKeys=state.sortKeys.concat([{key:key,dir:'asc'}]);
+else if(state.sortKeys[at].dir==='asc'){const next=state.sortKeys.slice();next[at]={key:key,dir:'desc'};state.sortKeys=next;}
+else state.sortKeys=state.sortKeys.filter(function(_,j){return j!==at;});}
+state.sorts+=1;
+const tie=tieStatsFor(key);
+setFeedback('已排序：'+describeSort()+'。'+(state.sortKeys.length&&tie.groups?'「'+col.label+'」有 '+tie.groups+' 组同值，同值行保持原始相对次序。':''),'ok',true);
+hooks.render();return true;}
+function setMode(mode){if(mode!=='single'&&mode!=='multi'){state.rejects.badMode+=1;setFeedback('口径切换被拦截：未知口径（bad-mode）。','warn',true);hooks.render();return false;}
+if(mode===state.mode){setFeedback('切换口径已是「'+(mode==='single'?'单列三态':'多列追加')+'」，未变更。','',false);hooks.render();return true;}
+state.mode=mode;
+if(mode==='single'&&state.sortKeys.length>1){const dropped=state.sortKeys.length-1;state.truncations+=dropped;
+state.sortKeys=state.sortKeys.slice(0,1);
+setFeedback('已切换为单列三态：只保留主键「'+columnByKey(state.sortKeys[0].key).label+'」，舍弃 '+dropped+' 个次键。当前：'+describeSort()+'。','ok',true);}
+else setFeedback('已切换为'+(mode==='multi'?'多列追加：点新列以升序追加为末键，点已排列原地翻方向，降序再点则移除该键。':'单列三态：点同一列按升序、降序、移除排序循环。')+'当前：'+describeSort()+'。','ok',true);
+hooks.render();return true;}
+function clearSort(){if(!state.sortKeys.length){setFeedback('当前未排序，无需清除。','',false);hooks.render();return true;}
+state.sortKeys=[];state.clears+=1;setFeedback('已清除排序，行序回到原始顺序。','ok',true);hooks.render();return true;}
+function tieStatsFor(key){const col=columnByKey(key);if(!col)return{groups:0,rows:0};
+const counts={};ROWS.forEach(function(r){const v=String(r[key]);counts[v]=(counts[v]||0)+1;});
+let groups=0,rows=0;Object.keys(counts).forEach(function(v){if(counts[v]>1){groups+=1;rows+=counts[v];}});
+return{groups:groups,rows:rows};}
+function columnReadout(key){const col=columnByKey(key);if(!col)return null;
+let rank=0,dir=null;for(let i=0;i<state.sortKeys.length;i+=1){if(state.sortKeys[i].key===key){rank=i+1;dir=state.sortKeys[i].dir;}}
+const tie=tieStatsFor(key);
+return{key:key,label:col.label,rank:rank,dir:dir,isPrimary:rank===1,tieGroups:tie.groups,tieRows:tie.rows};}
+function summary(){const p=primaryKey();const r=state.rejects;
+return{mode:state.mode,sorts:state.sorts,clears:state.clears,truncations:state.truncations,keyCount:state.sortKeys.length,
+primary:p?columnByKey(p.key).label+' '+dirLabel(p.dir):'无',rejects:r.badColumn+r.badMode,badColumn:r.badColumn,badMode:r.badMode};}
+function resetAll(){state.mode='single';state.sortKeys=[];state.sorts=0;state.clears=0;state.truncations=0;
+state.rejects={badColumn:0,badMode:0};
+setFeedback('已全部复位：清除排序，口径回到单列三态，统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const headCells={};
+(function buildHead(){const tr=document.createElement('tr');
+COLUMNS.forEach(function(col){const th=document.createElement('th');th.setAttribute('scope','col');
+const btn=document.createElement('button');btn.type='button';btn.className='sort-btn';btn.setAttribute('data-sort',col.key);
+btn.innerHTML='<span>'+escapeHtml(col.label)+'</span><span class="ind" aria-hidden="true">↕</span>';
+th.appendChild(btn);tr.appendChild(th);headCells[col.key]={th:th,btn:btn,ind:btn.querySelector('.ind')};});
+document.getElementById('thead').appendChild(tr);})();
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function formatCell(col,row){const v=row[col.key];
+if(col.type==='number')return String(v)+(col.unit||'');return String(v);}
+function renderAll(){const sm=summary();
+document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===sm.mode?'true':'false');});
+COLUMNS.forEach(function(col){const cell=headCells[col.key];const r=columnReadout(col.key);
+if(r.isPrimary)cell.th.setAttribute('aria-sort',r.dir==='asc'?'ascending':'descending');
+else cell.th.removeAttribute('aria-sort');
+let ind='↕',cls='ind';
+if(r.rank>0){ind=r.dir==='asc'?'↑':'↓';cls='ind on';}
+let rankHtml='';
+if(sm.mode==='multi'&&r.rank>0)rankHtml='<span class="rank" aria-hidden="true">'+r.rank+'</span>';
+const stateText=r.rank===0?'未排序':(r.isPrimary?'主键，':'第 '+r.rank+' 键，')+dirLabel(r.dir);
+cell.btn.innerHTML='<span>'+escapeHtml(col.label)+'</span><span class="'+cls+'" aria-hidden="true">'+ind+'</span>'+rankHtml;
+cell.ind=cell.btn.querySelector('.ind');
+cell.btn.setAttribute('aria-label','按'+col.label+'排序（当前'+stateText+'）');});
+const rows=sortedRows();
+document.getElementById('tbody').innerHTML=rows.map(function(d){
+return '<tr>'+COLUMNS.map(function(col,i){const v=escapeHtml(formatCell(col,d.row));
+return i===0?'<td>'+v+'<span class="orig">原 #'+(d.index+1)+'</span></td>':'<td>'+v+'</td>';}).join('')+'</tr>';}).join('');
+document.getElementById('stats').innerHTML='<div><b>'+sm.sorts+' 次</b><span>有效排序（清除 '+sm.clears+' 次）</span></div><div><b>'+sm.keyCount+' 个</b><span>当前排序键（主键：'+escapeHtml(sm.primary)+'）</span></div><div><b>'+(sm.mode==='single'?'单列三态':'多列追加')+'</b><span>切换口径（舍弃次键 '+sm.truncations+' 个）</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏列 '+sm.badColumn+' · 坏口径 '+sm.badMode+'）</span></div>';
+let trs='<tr><th>列</th><th>键位</th><th>方向</th><th style="text-align:right">同值组</th></tr>';
+COLUMNS.forEach(function(col){const r=columnReadout(col.key);
+trs+='<tr><td>'+escapeHtml(r.label)+'</td><td>'+(r.rank===0?'<span class="tag">未排</span>':(r.isPrimary?'<span class="tag live">主键 · aria-sort</span>':'<span class="tag">第 '+r.rank+' 键</span>'))+'</td><td>'+(r.dir?dirLabel(r.dir):'—')+'</td><td style="text-align:right">'+(r.tieGroups?r.tieGroups+' 组 / '+r.tieRows+' 行':'无同值')+'</td></tr>';});
+trs+='<tr><td colspan="4" class="muted">同值组来自该列在全部 14 行中的重复取值；排序时同值先落下一键、全键同值以原始下标裁决。aria-sort 只落在主键列，次键只以按钮文案与键位徽标呈现。</td></tr>';
+document.getElementById('item-table').innerHTML=trs;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.querySelectorAll('[data-sort]').forEach(function(b){b.addEventListener('click',function(){setSort(b.getAttribute('data-sort'));});});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click',function(){setMode(b.getAttribute('data-mode'));});});
+document.getElementById('clear-sort').addEventListener('click',function(){clearSort();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('台账就绪：未排序，行序为原始顺序，口径为单列三态。点任意表头按钮开始排序。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

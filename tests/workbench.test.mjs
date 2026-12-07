@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/lib/catalog.mjs';
 import { projectRowSubtitle, projectInfoMarkup, projectPreviewMarkup } from '../assets/core/workbench.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const read=path=>readFile(join(ROOT,path),'utf8');
 const base={
@@ -115,7 +116,7 @@ test('设备模式、历史路由与收藏在 React Hook 中同步，iframe 不�
 test('已部署的 NOEMA 通过受限 iframe 预览，仍保留仓库和独立原站 URL',async()=>{
   const [source,index]=await Promise.all([read('catalog/assets/noema.json'),read('content/assets.json')]);
   const asset=JSON.parse(source);
-  const generated=JSON.parse(index).find(x=>x.id==='noema');
+  const generated=decodeAssetManifest(JSON.parse(index)).find(x=>x.id==='noema');
   assert.ok(generated,'生成索引必须包含 NOEMA');
   assert.equal(asset.siteUrl,'https://weepwood.github.io/NOEMA/');
   assert.equal(generated.siteUrl,asset.siteUrl);

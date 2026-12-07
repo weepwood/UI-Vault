@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线贪吃蛇 · 方向控制、食物计分与速度等级</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与食物（朱红）、--ok 蛇身绿、--line 分隔线；棋盘用 --soft 底色与格线。
+   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘 20×20 等分，格子随容器宽缩放。
+   可调交互：种子食物序列、转向队列与防掉头、连吃窗口与奖励、等级阈值与步进间隔、减少动效时手动步进。
+   数据边界：食物位置本地种子生成、状态只在页面内存，不联网、不保存成绩；本局最高分仅为会话内统计。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--head:#0d5c28}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.seed{font-size:14px;color:var(--muted)}
+input.seed{width:96px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:560px}
+.cell{aspect-ratio:1;background:var(--cell-bg)}
+.cell.body{background:var(--ok)}
+.cell.head{background:var(--head)}
+.cell.food{background:var(--cell-bg);position:relative}
+.cell.food::after{content:"";position:absolute;inset:18%;border-radius:50%;background:var(--accent)}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin-top:12px}
+.pad button{height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:17px;cursor:pointer}
+.pad button:active{background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:var(--ok)}
+.feedback.bad{background:#fce8e6;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线贪吃蛇 · 方向控制、食物计分与速度等级</h1>
+<p class="sub">虚构演示：20×20 网格，确定性种子生成食物位置，方向键或 WASD 转向（拦截 180 度掉头），吃食长身计分、连吃有奖励，等级随进食加速。状态只在页面内存，不联网、不保存成绩。</p>
+<div class="grid">
+<section class="card" aria-label="控制与统计">
+<h2>对局</h2>
+<div class="row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子开始</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="restart">重开本局</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="step-once">步进一步</button>
+</div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">键盘：点棋盘获得焦点后，方向键或 WASD 转向，空格或 P 暂停。蛇不能 180 度掉头，转向指令会排队在本步生效。连吃窗口内（15 步）连续吃食有连吃奖励，每级 +5 分；每吃 5 个食物升 1 级、步进变快。减少动效偏好下蛇不自动移动，用「步进一步」或方向键逐格推进。</p>
+</section>
+<section class="card" aria-label="贪吃蛇棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board" id="board" role="grid" aria-label="贪吃蛇棋盘，20 列 20 行" tabindex="0"></div>
+<div class="pad" aria-label="方向按钮">
+<span></span><button type="button" data-dir="up" aria-label="向上">↑</button><span></span>
+<button type="button" data-dir="left" aria-label="向左">←</button><button type="button" data-dir="down" aria-label="向下">↓</button><button type="button" data-dir="right" aria-label="向右">→</button>
+</div>
+<div class="feedback" id="feedback">点棋盘或按方向键开始；同一种子食物序列可复现。</div>
+</section>
+</div>
+<footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘与食物为本地种子生成的虚构演示，本局最高分仅为当前页面会话内统计。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const COLS=20,ROWS=20,COMBO_WINDOW=15,MAX_LEVEL=10;
+const hooks={render:function(){},announce:function(){}};
+const state={seed:20261207,status:'ready',snake:[],dir:{x:1,y:0},dirQueue:[],food:null,score:0,best:0,eaten:0,combo:0,stepsSinceEat:0,steps:0,elapsed:0,overReason:'',feedback:'点棋盘或按方向键开始；同一种子食物序列可复现。',feedbackKind:''};
+let rng=null;
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function levelForScore(eaten){return Math.min(MAX_LEVEL,1+Math.floor(eaten/5));}
+function stepInterval(level){return Math.max(70,220-(level-1)*18);}
+function scoreForFood(combo){return 10+combo*5;}
+function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function spawnFood(){const taken=new Set(state.snake.map(function(c){return c.y*COLS+c.x;}));const free=[];for(let i=0;i<COLS*ROWS;i++)if(!taken.has(i))free.push(i);if(!free.length){state.food=null;return false;}const pick=free[Math.floor(rng()*free.length)];state.food={x:pick%COLS,y:Math.floor(pick/COLS)};return true;}
+function setDirection(x,y){if(state.status!=='playing')return false;const ref=state.dirQueue.length?state.dirQueue[state.dirQueue.length-1]:state.dir;if(x===-ref.x&&y===-ref.y)return false;if(x===ref.x&&y===ref.y)return false;if(state.dirQueue.length>=2)return false;state.dirQueue.push({x:x,y:y});return true;}
+function gameOver(reason){state.status='over';state.overReason=reason;if(state.score>state.best)state.best=state.score;setFeedback(reason==='wall'?'撞墙了，本局结束。得分 '+state.score+'，长度 '+state.snake.length+'，本局最高 '+state.best+'。':'咬到自己了，本局结束。得分 '+state.score+'，长度 '+state.snake.length+'，本局最高 '+state.best+'。','bad',true);hooks.render();}
+function stepGame(){if(state.status!=='playing')return 'ignored';if(state.dirQueue.length)state.dir=state.dirQueue.shift();const head=state.snake[0];const nh={x:head.x+state.dir.x,y:head.y+state.dir.y};state.steps++;
+if(nh.x<0||nh.x>=COLS||nh.y<0||nh.y>=ROWS){gameOver('wall');return 'wall';}
+const eating=state.food&&nh.x===state.food.x&&nh.y===state.food.y;const body=eating?state.snake:state.snake.slice(0,-1);
+if(body.some(function(c){return c.x===nh.x&&c.y===nh.y;})){gameOver('self');return 'self';}
+state.snake.unshift(nh);
+if(eating){if(state.eaten>0&&state.stepsSinceEat<=COMBO_WINDOW)state.combo++;else state.combo=0;const pts=scoreForFood(state.combo);state.score+=pts;state.eaten++;state.stepsSinceEat=0;const before=levelForScore(state.eaten-1),after=levelForScore(state.eaten);
+if(!spawnFood()){state.status='won';if(state.score>state.best)state.best=state.score;setFeedback('棋盘填满，通关！得分 '+state.score+'。','ok',true);hooks.render();return 'won';}
+if(after>before)setFeedback('吃到食物 +'+pts+' 分，升到 '+after+' 级，步进 '+stepInterval(after)+' 毫秒。','ok',true);
+else setFeedback('吃到食物 +'+pts+' 分'+(state.combo>0?'（连吃 ×'+(state.combo+1)+'）':'')+'，得分 '+state.score+'。','ok',state.combo>0||state.eaten%5===0);
+if(state.score>state.best)state.best=state.score;hooks.render();return 'eat';}
+state.snake.pop();state.stepsSinceEat++;hooks.render();return 'move';}
+function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，按空格或点「继续」恢复。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续移动。','',true);hooks.render();return false;}return state.status==='paused';}
+function tickTimer(){if(state.status==='playing'){state.elapsed++;hooks.render();}return state.elapsed;}
+function newGame(seed){state.seed=seed;rng=mulberry32(seed);state.snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];state.dir={x:1,y:0};state.dirQueue=[];state.score=0;state.eaten=0;state.combo=0;state.stepsSinceEat=0;state.steps=0;state.elapsed=0;state.overReason='';state.status='playing';spawnFood();setFeedback('新对局开始：种子 '+seed+'，蛇长 3，向右移动。吃到食物 +10 分，连吃有奖励。','');hooks.render();}
+function restartGame(){newGame(state.seed);}
+function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad',true);hooks.render();return false;}newGame(n);return true;}
+function nextSeed(){newGame(state.seed>=999999?1:state.seed+1);}
+// === LOGIC END ===
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const boardEl=document.getElementById('board');
+let cellEls=[],loopTimer=null;
+function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderStats(){const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);}
+function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}}
+const bodySet=new Set(state.snake.slice(1).map(function(c){return c.y*COLS+c.x;}));const head=state.snake[0];const headIdx=head?head.y*COLS+head.x:-1;const foodIdx=state.food?state.food.y*COLS+state.food.x:-1;
+for(let i=0;i<COLS*ROWS;i++){cellEls[i].className='cell'+(i===headIdx?' head':bodySet.has(i)?' body':i===foodIdx?' food':'');}
+boardEl.setAttribute('aria-label','贪吃蛇棋盘，蛇头位于第 '+(head?head.x+1:0)+' 列第 '+(head?head.y+1:0)+' 行，长度 '+state.snake.length+'，得分 '+state.score);}
+function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'){loopTimer=setTimeout(function(){stepGame();},stepInterval(levelForScore(state.eaten)));}}
+function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}
+hooks.render=renderAll;
+const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+function onBoardKeydown(e){const k=e.key;let d=null;if(k==='ArrowUp'||k==='w'||k==='W')d=DIRS.up;else if(k==='ArrowDown'||k==='s'||k==='S')d=DIRS.down;else if(k==='ArrowLeft'||k==='a'||k==='A')d=DIRS.left;else if(k==='ArrowRight'||k==='d'||k==='D')d=DIRS.right;else if(k===' '||k==='p'||k==='P'){e.preventDefault();togglePause();return;}else return;e.preventDefault();const accepted=setDirection(d.x,d.y);if(reducedMotion&&(accepted||state.status==='playing'))stepGame();}
+boardEl.addEventListener('keydown',onBoardKeydown);
+boardEl.addEventListener('click',function(){boardEl.focus();});
+document.querySelectorAll('[data-dir]').forEach(function(b){b.addEventListener('click',function(){const d=DIRS[b.getAttribute('data-dir')];const accepted=setDirection(d.x,d.y);if(reducedMotion&&(accepted||state.status==='playing'))stepGame();boardEl.focus();});});
+document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
+document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;});
+document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('step-once').addEventListener('click',function(){stepGame();});
+window.setInterval(function(){if(!reducedMotion)tickTimer();},1000);
+newGame(state.seed);
+</script>
+</body>
+</html>

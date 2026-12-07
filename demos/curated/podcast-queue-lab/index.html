@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>播客播放队列 · 拖拽排序、倍速与睡眠定时</title>
+<style>
+/* TUNING
+   主题：深色音频应用 + 紫罗兰强调；状态不只靠颜色，每集同时给符号与文字芯片
+   （● 正在播放 / ✓ 已播 / ⬇ 已下载 / ◔ 下载中 / ○ 未下载），参考 Carbon 状态指示
+   「符号+形状+颜色+文字至少三要素」的方向。
+   布局：桌面左播放器（当前集、进度、章节、倍速、睡眠定时）、右播放队列；
+   920px 以下单列，队列行操作按钮换行不溢出。
+   交互：拖拽把手或 Alt+方向键排序，置顶=移到当前集之后，稍后播=移到队尾；
+   播放为模拟推进（不加载音频），模拟速度可调，播完自动下一集；
+   睡眠定时按模拟聆听秒数倒计时，到时暂停，「本集结束」则播完不自动下一集。
+   键盘：空格播放/暂停，[ ] 快退/快进 30 秒，Alt+↑/↓ 移动聚焦行，Delete 移除。 */
+:root{--bg:#12101a;--panel:#1c1930;--panel2:#252140;--ink:#f3f1fb;--muted:#aaa4c7;--line:#37315a;--accent:#a78bfa;--accent2:#f472b6;--good:#4ade80;--warn:#fbbf24;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 15% -10%,#33275e 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
+header h1{font-size:27px;margin:0 0 6px}
+header p{color:var(--muted);margin:0 0 20px;max-width:84ch}
+.layout{display:grid;grid-template-columns:400px minmax(0,1fr);gap:18px;align-items:start}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.cover{height:150px;border-radius:12px;background:linear-gradient(135deg,#4c1d95,#be185d 70%);display:flex;align-items:flex-end;padding:14px;margin-bottom:14px}
+.cover b{font-size:19px;line-height:1.35;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.nowshow{color:var(--muted);font-size:13.5px;margin:0}
+.nowtitle{font-size:19px;font-weight:800;margin:2px 0 10px;line-height:1.4}
+.seekrow{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+.seekrow input{flex:1;accent-color:var(--accent);height:28px}
+.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#17142a;color:var(--ink);border-radius:99px;padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+button.primary{background:var(--accent);color:#1b1035;border-color:var(--accent);font-weight:800;padding:8px 22px}
+button[aria-pressed="true"]{background:#fff;color:#17142a;border-color:#fff;font-weight:700}
+select{font:inherit;background:#17142a;color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:6px 10px}
+.field{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:11px 0;color:var(--muted);font-size:14px}
+.field output{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range].param{width:150px;accent-color:var(--accent)}
+.chapters{list-style:none;margin:8px 0 0;padding:0}
+.chapters li{margin:0}
+.chapters button{width:100%;text-align:left;border:0;border-top:1px dashed var(--line);border-radius:0;background:none;padding:8px 4px;display:flex;gap:10px;color:var(--muted)}
+.chapters button[aria-current="true"]{color:#fff;font-weight:700}
+.chapters .at{font-variant-numeric:tabular-nums;color:var(--accent);min-width:52px}
+.queue{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);background:#17142a;border-radius:12px;padding:10px 12px;margin-bottom:9px;position:relative}
+.row.current{border-color:var(--accent);background:#241d47}
+.row.played{opacity:.62}
+.row.dragging{opacity:.55;border-style:dashed}
+.row.dropbefore::before,.row.dropafter::after{content:"";position:absolute;left:8px;right:8px;height:3px;border-radius:2px;background:var(--warn)}
+.row.dropbefore::before{top:-7px}.row.dropafter::after{bottom:-7px}
+.handle{cursor:grab;color:var(--muted);text-align:center;font-size:17px;touch-action:none;user-select:none;padding:8px 0}
+.handle:active{cursor:grabbing}
+.row .show{color:var(--muted);font-size:12.5px}
+.row .title{font-weight:700;line-height:1.4}
+.row .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;margin-right:6px;color:var(--muted);white-space:nowrap}
+.chip.playing{color:#1b1035;background:var(--accent);border-color:var(--accent);font-weight:700}
+.chip.done{color:var(--good);border-color:var(--good)}
+.chip.dl{color:var(--warn);border-color:var(--warn)}
+.row .ops{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.row .ops button{padding:3px 10px;font-size:13px}
+.minibar{height:5px;background:#0d0b1a;border-radius:99px;overflow:hidden;margin-top:7px}
+.minibar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.stat{background:#17142a;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:12.5px}
+footer{color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:920px){.layout{grid-template-columns:1fr}}
+@media(max-width:560px){.row{grid-template-columns:22px minmax(0,1fr)}.row .ops{grid-column:2;justify-content:flex-start}.stats{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.minibar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>播客播放队列 · 拖拽排序、倍速与睡眠定时</h1>
+<p>虚构播客单集队列：拖拽把手或 Alt+方向键排序，置顶移到当前集之后、稍后播移到队尾；当前集模拟播放推进（不加载音频，模拟速度可调），章节可跳转，倍速与睡眠定时联动，播完自动下一集。下载与已播状态用符号加文字芯片表达，不只靠颜色。</p>
+</header>
+<div class="layout">
+<section class="card" aria-labelledby="player-h">
+<h2 id="player-h">正在播放（模拟）</h2>
+<p class="sub">播放为本地模拟推进，不加载真实音频。</p>
+<div class="cover"><b id="cover-title">—</b></div>
+<p class="nowshow" id="now-show">—</p>
+<p class="nowtitle" id="now-title">—</p>
+<div class="seekrow">
+<span id="time-cur">0:00</span>
+<input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="播放进度（秒）">
+<span id="time-dur">0:00</span>
+</div>
+<div class="controls">
+<button id="play-btn" class="primary" aria-pressed="false">▶ 播放</button>
+<button id="back-btn">⏪ 30 秒</button>
+<button id="fwd-btn">30 秒 ⏩</button>
+<button id="next-btn">下一集 ⏭</button>
+</div>
+<div class="field"><label for="rate">倍速</label>
+<span><button class="rate-btn" data-rate="0.75">0.75×</button> <button class="rate-btn" data-rate="1">1×</button> <button class="rate-btn" data-rate="1.5">1.5×</button> <button class="rate-btn" data-rate="2">2×</button></span></div>
+<div class="field"><label for="sleep">睡眠定时</label>
+<span><select id="sleep">
+<option value="off">关闭</option><option value="5">5 分钟后</option><option value="10">10 分钟后</option>
+<option value="15">15 分钟后</option><option value="30">30 分钟后</option><option value="episode">本集结束</option>
+</select> <output id="sleep-out">未开启</output></span></div>
+<div class="field"><label for="simspeed">模拟速度（演示）</label>
+<span><input class="param" id="simspeed" type="range" min="1" max="60" step="1" value="20"> <output id="simspeed-out">20×</output></span></div>
+<h2 style="margin-top:18px">本集章节</h2>
+<ul class="chapters" id="chapters"></ul>
+</section>
+<section class="card" aria-labelledby="queue-h">
+<h2 id="queue-h">播放队列</h2>
+<p class="sub">拖拽左侧把手排序；聚焦一行后 Alt+↑/↓ 移动、Delete 移除。置顶移到当前集之后，稍后播移到队尾。</p>
+<ol class="queue" id="queue"></ol>
+<div class="controls">
+<button id="undo-btn" disabled>撤销移除</button>
+<button id="reset-btn">重置演示数据</button>
+</div>
+<div class="stats">
+<div class="stat"><b id="stat-count">0</b><span>队列单集（未播）</span></div>
+<div class="stat"><b id="stat-remain">0:00</b><span>按当前倍速还需聆听</span></div>
+<div class="stat"><b id="stat-played">0</b><span>已播完</span></div>
+</div>
+</section>
+</div>
+<footer>
+<p>来源与署名：状态芯片与列表状态反馈方向参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators">Carbon Design System · Status indicators</a>（状态须由符号、形状、颜色、文字中至少三要素共同表达）；上游 carbon-design-system/carbon（IBM）为 Apache-2.0。独立重实现，未复制 Carbon 源码或图标，未引入依赖；单集、节目与播放进度均为虚构演示数据，不加载音频、不联网、不保存。</p>
+</footer>
+<p class="sr" id="live" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+/* 参数：模拟推进节奏、睡眠定时档位、倍速档位，见 CSS 顶部 TUNING。 */
+const PARAMS={tickMs:250,defaultSimSpeed:20,seekStepSec:30,downloadRate:0.14};
+/* === 纯逻辑开始（可抽取单测） === */
+const EPISODES=[
+ {id:'ep1',show:'深夜电台',title:'城市夜跑者的补给站',dur:1860,progress:612,download:'done',played:false,later:false,chapters:[{at:0,label:'开场：夜跑路线'},{at:420,label:'补给怎么带'},{at:1080,label:'听众来信'},{at:1620,label:'下期预告'}]},
+ {id:'ep2',show:'产品茶话会',title:'把设置页做少一点',dur:2340,progress:0,download:'done',played:false,later:false,chapters:[{at:0,label:'开场'},{at:600,label:'默认值的代价'},{at:1500,label:'案例复盘'}]},
+ {id:'ep3',show:'历史边角料',title:'一封没有寄出的信',dur:1500,progress:0,download:'none',played:false,later:false,chapters:[{at:0,label:'信的来历'},{at:540,label:'邮局档案'},{at:1140,label:'结尾'}]},
+ {id:'ep4',show:'深夜电台',title:'雨天便利店观察',dur:1320,progress:1320,download:'done',played:true,later:false,chapters:[{at:0,label:'开场'},{at:480,label:'关东煮经济学'}]},
+ {id:'ep5',show:'代码之外',title:'给旧项目写遗嘱',dur:2700,progress:0,download:'downloading',dl:0.42,played:false,later:false,chapters:[{at:0,label:'开场'},{at:720,label:'冻结依赖'},{at:1800,label:'交接清单'}]},
+ {id:'ep6',show:'产品茶话会',title:'通知为什么越关越多',dur:1980,progress:0,download:'none',played:false,later:true,chapters:[{at:0,label:'开场'},{at:660,label:'红点焦虑'}]},
+ {id:'ep7',show:'历史边角料',title:'老车站的时刻表',dur:1680,progress:0,download:'done',played:false,later:false,chapters:[{at:0,label:'开场'},{at:600,label:'末班车'}]}
+];
+function cloneEpisodes(){return EPISODES.map(ep=>({...ep,chapters:ep.chapters.map(c=>({...c}))}))}
+function formatClock(sec){
+  sec=Math.max(0,Math.round(sec));
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  const mm=h?String(m).padStart(2,'0'):String(m),ss=String(s).padStart(2,'0');
+  return h?`${h}:${mm}:${ss}`:`${mm}:${ss}`;
+}
+function currentEpisode(state){return state.episodes.find(ep=>ep.id===state.currentId)||null}
+function chapterAt(ep,sec){
+  let cur=ep.chapters[0]||null;
+  for(const c of ep.chapters){if(sec>=c.at)cur=c}
+  return cur;
+}
+function remainingSeconds(state){
+  const idx=state.episodes.findIndex(ep=>ep.id===state.currentId);
+  let total=0;
+  state.episodes.forEach((ep,i)=>{
+    if(ep.played)return;
+    if(i<idx)return;
+    total+=Math.max(0,ep.dur-ep.progress);
+  });
+  return total/state.rate;
+}
+function moveInQueue(list,from,to){
+  const next=list.slice();
+  const item=next.splice(from,1)[0];
+  next.splice(Math.max(0,Math.min(next.length,to)),0,item);
+  return next;
+}
+/* 推进模拟播放 deltaSec 秒（已含倍速与模拟速度的聆听秒数）。
+   返回事件：{ended:[id],advancedTo:id|null,sleepExpired:bool,stopped:bool} */
+function advancePlayback(state,deltaSec){
+  const events={ended:[],advancedTo:null,sleepExpired:false,stopped:false};
+  if(!state.playing||deltaSec<=0)return events;
+  let delta=deltaSec;
+  while(delta>0){
+    const ep=currentEpisode(state);
+    if(!ep){state.playing=false;events.stopped=true;break}
+    let step=Math.min(delta,ep.dur-ep.progress);
+    if(state.sleepMode==='minutes'&&state.sleepRemain!=null){
+      step=Math.min(step,state.sleepRemain);
+    }
+    ep.progress+=step;delta-=step;
+    if(state.sleepMode==='minutes'&&state.sleepRemain!=null){
+      state.sleepRemain-=step;
+      if(state.sleepRemain<=0&&ep.progress<ep.dur){
+        state.sleepRemain=0;state.playing=false;events.sleepExpired=true;events.stopped=true;
+        return events;
+      }
+    }
+    if(ep.progress>=ep.dur){
+      ep.progress=ep.dur;ep.played=true;ep.later=false;events.ended.push(ep.id);
+      if(state.sleepMode==='episode'){
+        state.playing=false;events.sleepExpired=true;events.stopped=true;
+        return events;
+      }
+      const idx=state.episodes.findIndex(e=>e.id===ep.id);
+      const next=state.episodes.slice(idx+1).find(e=>!e.played);
+      if(!next){state.playing=false;events.stopped=true;break}
+      state.currentId=next.id;next.later=false;events.advancedTo=next.id;
+      if(delta<=0)break;
+    }else break;
+  }
+  return events;
+}
+function tickDownloads(episodes,deltaSec){
+  const done=[];
+  for(const ep of episodes){
+    if(ep.download!=='downloading')continue;
+    ep.dl=Math.min(1,(ep.dl||0)+PARAMS.downloadRate*deltaSec);
+    if(ep.dl>=1){ep.download='done';delete ep.dl;done.push(ep.id)}
+  }
+  return done;
+}
+/* === 纯逻辑结束 === */
+const $=id=>document.getElementById(id);
+const state={episodes:cloneEpisodes(),currentId:'ep1',playing:false,rate:1,
+  sleepMode:'off',sleepRemain:null,simSpeed:PARAMS.defaultSimSpeed,removed:null};
+function announce(msg){$('live').textContent=msg}
+function statusChip(ep){
+  if(ep.id===state.currentId)return `<span class="chip playing">● ${state.playing?'正在播放':'当前集（已暂停）'}</span>`;
+  if(ep.played)return '<span class="chip done">✓ 已播</span>';
+  if(ep.later)return '<span class="chip">◷ 稍后播</span>';
+  return '<span class="chip">○ 待播</span>';
+}
+function downloadChip(ep){
+  if(ep.download==='done')return '<span class="chip done">⬇ 已下载</span>';
+  if(ep.download==='downloading')return `<span class="chip dl">◔ 下载中 ${Math.round((ep.dl||0)*100)}%</span>`;
+  return '<span class="chip">○ 未下载</span>';
+}
+function renderPlayer(){
+  const ep=currentEpisode(state);
+  $('cover-title').textContent=ep?ep.show:'队列已播完';
+  $('now-show').textContent=ep?ep.show:'—';
+  $('now-title').textContent=ep?ep.title:'没有可播放的单集';
+  const seek=$('seek');
+  seek.max=ep?ep.dur:100;seek.value=ep?Math.floor(ep.progress):0;seek.disabled=!ep;
+  $('time-cur').textContent=formatClock(ep?ep.progress:0);
+  $('time-dur').textContent=formatClock(ep?ep.dur:0);
+  const btn=$('play-btn');
+  btn.textContent=state.playing?'⏸ 暂停':'▶ 播放';
+  btn.setAttribute('aria-pressed',String(state.playing));
+  btn.disabled=!ep;
+  document.querySelectorAll('.rate-btn').forEach(b=>{
+    b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===state.rate));
+  });
+  $('sleep-out').textContent=
+    state.sleepMode==='off'?'未开启':
+    state.sleepMode==='episode'?'本集结束时暂停':
+    `还剩 ${formatClock(state.sleepRemain||0)}`;
+  const cur=ep?chapterAt(ep,ep.progress):null;
+  $('chapters').innerHTML=ep?ep.chapters.map(c=>
+    `<li><button data-at="${c.at}" aria-current="${cur&&c.at===cur.at}"><span class="at">${formatClock(c.at)}</span><span>${c.label}</span></button></li>`
+  ).join(''):'';
+  $('chapters').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    seekTo(Number(b.dataset.at));
+  }));
+}
+function renderQueue(focusId){
+  const list=$('queue');
+  list.innerHTML=state.episodes.map((ep,i)=>{
+    const pct=ep.dur?Math.round(ep.progress/ep.dur*100):0;
+    return `<li class="row${ep.id===state.currentId?' current':''}${ep.played?' played':''}" data-id="${ep.id}" tabindex="0"
+      aria-label="第 ${i+1} 集：${ep.show}《${ep.title}》，${ep.played?'已播':ep.id===state.currentId?'当前集':'待播'}">
+      <span class="handle" data-handle="${ep.id}" title="拖拽排序" aria-hidden="true">⠿</span>
+      <span><span class="show">${ep.show}</span><br><span class="title">${ep.title}</span><br>
+      ${statusChip(ep)}${downloadChip(ep)}<span class="meta">${formatClock(ep.progress)} / ${formatClock(ep.dur)}${pct&&!ep.played?` · 已听 ${pct}%`:''}</span>
+      ${pct&&!ep.played?`<span class="minibar"><i style="width:${pct}%"></i></span>`:''}</span>
+      <span class="ops">
+        <button data-op="play" data-id="${ep.id}">播放</button>
+        <button data-op="pin" data-id="${ep.id}">置顶</button>
+        <button data-op="later" data-id="${ep.id}">稍后播</button>
+        ${ep.download==='none'?`<button data-op="download" data-id="${ep.id}">下载</button>`:''}
+        <button data-op="remove" data-id="${ep.id}">移除</button>
+      </span></li>`;
+  }).join('');
+  list.querySelectorAll('button[data-op]').forEach(b=>b.addEventListener('click',()=>rowOp(b.dataset.op,b.dataset.id)));
+  list.querySelectorAll('.row').forEach(row=>{
+    row.addEventListener('keydown',onRowKeydown);
+    const handle=row.querySelector('[data-handle]');
+    handle.addEventListener('pointerdown',e=>startDrag(e,row));
+  });
+  $('stat-count').textContent=state.episodes.filter(ep=>!ep.played).length;
+  $('stat-remain').textContent=formatClock(remainingSeconds(state));
+  $('stat-played').textContent=state.episodes.filter(ep=>ep.played).length;
+  $('undo-btn').disabled=!state.removed;
+  if(focusId){
+    const row=list.querySelector(`.row[data-id="${focusId}"]`);
+    if(row)row.focus();
+  }
+}
+function renderAll(focusId){renderPlayer();renderQueue(focusId)}
+function episodeById(id){return state.episodes.find(ep=>ep.id===id)}
+function moveEpisode(id,toIndex){
+  const from=state.episodes.findIndex(ep=>ep.id===id);
+  if(from<0)return;
+  state.episodes=moveInQueue(state.episodes,from,toIndex);
+  renderAll(id);
+  announce(`《${episodeById(id).title}》已移到第 ${state.episodes.findIndex(ep=>ep.id===id)+1} 位。`);
+}
+function pinEpisode(id){
+  const ep=episodeById(id);if(!ep)return;
+  ep.later=false;
+  const curIdx=state.episodes.findIndex(e=>e.id===state.currentId);
+  const from=state.episodes.findIndex(e=>e.id===id);
+  const to=from<curIdx?curIdx:curIdx+1;
+  state.episodes=moveInQueue(state.episodes,from,to);
+  renderAll(id);
+  announce(`《${ep.title}》已置顶为下一集。`);
+}
+function moveToLater(id){
+  const ep=episodeById(id);if(!ep)return;
+  if(id===state.currentId){announce('当前集不能移到稍后播，先切到下一集。');return}
+  ep.later=true;
+  moveEpisode(id,state.episodes.length-1);
+  announce(`《${ep.title}》已移到队尾稍后播。`);
+}
+function removeEpisode(id){
+  const idx=state.episodes.findIndex(ep=>ep.id===id);
+  if(idx<0)return;
+  const [ep]=state.episodes.splice(idx,1);
+  state.removed={ep,index:idx,wasCurrent:id===state.currentId};
+  if(state.removed.wasCurrent){
+    const next=state.episodes.slice(idx).find(e=>!e.played)||state.episodes.find(e=>!e.played);
+    state.currentId=next?next.id:null;
+    if(!next)state.playing=false;
+  }
+  renderAll();
+  announce(`已移除《${ep.title}》，可撤销。`);
+}
+function undoRemove(){
+  if(!state.removed)return;
+  const {ep,index,wasCurrent}=state.removed;
+  state.episodes.splice(Math.min(index,state.episodes.length),0,ep);
+  if(wasCurrent)state.currentId=ep.id;
+  state.removed=null;
+  renderAll(ep.id);
+  announce(`已恢复《${ep.title}》。`);
+}
+function playEpisode(id){
+  const ep=episodeById(id);if(!ep)return;
+  if(ep.played){ep.played=false;ep.progress=0}
+  state.currentId=id;ep.later=false;state.playing=true;
+  renderAll();
+  announce(`开始播放《${ep.title}》。`);
+}
+function startDownload(id){
+  const ep=episodeById(id);if(!ep||ep.download!=='none')return;
+  ep.download='downloading';ep.dl=0;
+  renderAll();
+  announce(`开始模拟下载《${ep.title}》。`);
+}
+function rowOp(op,id){
+  if(op==='play')playEpisode(id);
+  else if(op==='pin')pinEpisode(id);
+  else if(op==='later')moveToLater(id);
+  else if(op==='remove')removeEpisode(id);
+  else if(op==='download')startDownload(id);
+}
+function togglePlay(){
+  const ep=currentEpisode(state);
+  if(!ep){announce('队列里没有可播放的单集。');return}
+  state.playing=!state.playing;
+  renderAll();
+  announce(state.playing?`继续播放《${ep.title}》。`:'已暂停。');
+}
+function seekTo(sec){
+  const ep=currentEpisode(state);if(!ep)return;
+  ep.progress=Math.max(0,Math.min(ep.dur-1,sec));
+  if(ep.played&&ep.progress<ep.dur)ep.played=false;
+  renderAll();
+  announce(`已定位到 ${formatClock(ep.progress)}。`);
+}
+function nextEpisode(){
+  const idx=state.episodes.findIndex(ep=>ep.id===state.currentId);
+  const next=state.episodes.slice(idx+1).find(ep=>!ep.played);
+  if(!next){announce('后面没有未播的单集了。');return}
+  playEpisode(next.id);
+}
+function setRate(rate){
+  state.rate=rate;renderAll();
+  announce(`倍速 ${rate}×，剩余聆听约 ${formatClock(remainingSeconds(state))}。`);
+}
+function setSleep(value){
+  if(value==='off'){state.sleepMode='off';state.sleepRemain=null;announce('睡眠定时已关闭。')}
+  else if(value==='episode'){state.sleepMode='episode';state.sleepRemain=null;announce('睡眠定时：本集结束时暂停，不自动下一集。')}
+  else{state.sleepMode='minutes';state.sleepRemain=Number(value)*60;announce(`睡眠定时：${value} 分钟后暂停。`)}
+  renderPlayer();
+}
+/* 拖拽排序：指针在把手上启动，按行中点判定插入位置，松手提交。 */
+let drag=null;
+function startDrag(event,row){
+  event.preventDefault();
+  const id=row.dataset.id;
+  drag={id,from:state.episodes.findIndex(ep=>ep.id===id),to:null};
+  row.classList.add('dragging');
+  const move=e=>{
+    const rows=[...document.querySelectorAll('#queue .row')];
+    rows.forEach(r=>r.classList.remove('dropbefore','dropafter'));
+    let target=rows.length-1,after=true;
+    for(let i=0;i<rows.length;i++){
+      const rect=rows[i].getBoundingClientRect();
+      if(e.clientY<rect.top+rect.height/2){target=i;after=false;break}
+    }
+    drag.to=target;
+    rows[target].classList.add(after?'dropafter':'dropbefore');
+  };
+  const up=()=>{
+    document.removeEventListener('pointermove',move);
+    document.removeEventListener('pointerup',up);
+    const {id:dragId,from,to}=drag;drag=null;
+    if(to==null||to===from){renderAll(dragId);return}
+    moveEpisode(dragId,to);
+  };
+  document.addEventListener('pointermove',move);
+  document.addEventListener('pointerup',up);
+}
+function onRowKeydown(event){
+  const row=event.currentTarget,id=row.dataset.id;
+  const idx=state.episodes.findIndex(ep=>ep.id===id);
+  if(event.altKey&&event.key==='ArrowUp'){event.preventDefault();if(idx>0)moveEpisode(id,idx-1)}
+  else if(event.altKey&&event.key==='ArrowDown'){event.preventDefault();if(idx<state.episodes.length-1)moveEpisode(id,idx+1)}
+  else if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();removeEpisode(id)}
+  else if(event.key==='Enter'){event.preventDefault();playEpisode(id)}
+}
+$('play-btn').addEventListener('click',togglePlay);
+$('back-btn').addEventListener('click',()=>{const ep=currentEpisode(state);if(ep)seekTo(ep.progress-PARAMS.seekStepSec)});
+$('fwd-btn').addEventListener('click',()=>{const ep=currentEpisode(state);if(ep)seekTo(ep.progress+PARAMS.seekStepSec)});
+$('next-btn').addEventListener('click',nextEpisode);
+$('seek').addEventListener('input',e=>seekTo(Number(e.target.value)));
+document.querySelectorAll('.rate-btn').forEach(b=>b.addEventListener('click',()=>setRate(Number(b.dataset.rate))));
+$('sleep').addEventListener('change',e=>setSleep(e.target.value));
+$('simspeed').addEventListener('input',e=>{
+  state.simSpeed=Number(e.target.value);
+  $('simspeed-out').textContent=state.simSpeed+'×';
+});
+$('undo-btn').addEventListener('click',undoRemove);
+$('reset-btn').addEventListener('click',()=>{
+  state.episodes=cloneEpisodes();state.currentId='ep1';state.playing=false;
+  state.sleepMode='off';state.sleepRemain=null;state.removed=null;$('sleep').value='off';
+  renderAll();announce('演示数据已重置。');
+});
+document.addEventListener('keydown',event=>{
+  if(event.target.matches('input,select,textarea'))return;
+  if(event.key===' '&&!event.target.closest('button')){event.preventDefault();togglePlay()}
+  else if(event.key==='['){const ep=currentEpisode(state);if(ep)seekTo(ep.progress-PARAMS.seekStepSec)}
+  else if(event.key===']'){const ep=currentEpisode(state);if(ep)seekTo(ep.progress+PARAMS.seekStepSec)}
+});
+setInterval(()=>{
+  const delta=(PARAMS.tickMs/1000)*state.simSpeed;
+  const done=tickDownloads(state.episodes,delta);
+  done.forEach(id=>announce(`《${episodeById(id).title}》模拟下载完成。`));
+  if(state.playing){
+    const events=advancePlayback(state,delta*state.rate);
+    events.ended.forEach(id=>announce(`《${episodeById(id).title}》播完。`));
+    if(events.advancedTo)announce(`自动下一集：《${episodeById(events.advancedTo).title}》。`);
+    if(events.sleepExpired)announce('睡眠定时到时，已暂停。');
+    if(events.stopped&&!events.sleepExpired&&events.ended.length)announce('队列已播完。');
+  }
+  if(state.playing||done.length||state.episodes.some(ep=>ep.download==='downloading'))renderAll();
+},PARAMS.tickMs);
+renderAll();
+</script>
+</body>
+</html>

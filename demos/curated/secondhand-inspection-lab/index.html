@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二手验机 · 验机报告、成色分级与议价出价</title>
+<style>
+/* TUNING
+   主题：暖灰底色 + 靛蓝主色，状态色仅用于通过/瑕疵/异常三态与议价结果。
+   布局阈值：>1020px 验机报告左置 + 议价区右置；<=1020px 单列堆叠，机身示意横向居中。
+   可调交互：卖家让步幅度 PARAMS.concessionRate、最多还价轮次 PARAMS.maxRounds、
+   底价与标价 PARAMS.floorCents/listCents、成色扣分权重 ITEMS[].deduction。
+*/
+:root{--bg:#f2f0ea;--panel:#fdfcf9;--ink:#26241f;--muted:#6f6a5e;--line:#ddd6c8;--accent:#3b4a8f;--accent-soft:#e2e5f4;--warn:#b45309;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#2f7d4f;--ok-soft:#e0efe4;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 14px;max-width:78ch}
+.notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
+.layout{display:grid;grid-template-columns:1fr 400px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.product{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.phone{flex:0 0 auto}
+.phone figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;max-width:180px}
+.marker{cursor:pointer}
+.marker circle{stroke:#fff;stroke-width:2}
+.marker text{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none}
+.marker:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.summary{flex:1 1 260px;min-width:240px}
+.grade-big{font-size:34px;font-weight:800;color:var(--accent);line-height:1.1}
+.meta{color:var(--muted);font-size:13px;margin-top:4px}
+.price-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
+.price-box{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+.price-box .k{font-size:12px;color:var(--muted)}
+.price-box .v{font-size:20px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+tr[data-item]{cursor:pointer}
+tr.hl td{background:var(--accent-soft)}
+.badge{display:inline-block;font-size:11px;border-radius:999px;padding:1px 9px;font-weight:700;white-space:nowrap}
+.badge.pass{background:var(--ok-soft);color:var(--ok)}
+.badge.flaw{background:var(--warn-soft);color:var(--warn)}
+.badge.fail{background:var(--bad-soft);color:var(--bad)}
+.note{color:var(--muted);font-size:13px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.offer-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.offer-row input{width:150px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}
+.offer-row input[aria-invalid="true"]{border-color:var(--bad);outline:2px solid var(--bad-soft)}
+.hint{font-size:13px;margin-top:8px;min-height:20px}
+.hint.err{color:var(--bad)}
+.hint.warn{color:var(--warn)}
+.hint.ok{color:var(--ok)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.log{display:grid;gap:8px;margin-top:14px}
+.bubble{border-radius:12px;padding:9px 13px;font-size:14px;max-width:92%}
+.bubble .who{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.bubble.me{background:var(--accent);color:#fff;justify-self:end}
+.bubble.me .who{color:#c9cfec}
+.bubble.seller{background:#fff;border:1px solid var(--line);justify-self:start}
+.bubble.system{background:var(--warn-soft);justify-self:center;text-align:center;font-size:13px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.steps li{display:flex;gap:10px;align-items:flex-start}
+.steps .dot{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff;color:var(--muted)}
+.steps li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.current .dot{border-color:var(--accent);color:var(--accent)}
+.steps .t{font-weight:600}
+.steps .d{color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>二手验机 · 验机报告、成色分级与议价出价</h1>
+<p class="lede">虚构二手手机的验机报告逐项列出通过、瑕疵与异常，成色分级和参考价区间由扣分派生；出价后由脚本模拟卖家还价轮次，成交后走担保交易步骤。金额全程以整数分计算。</p>
+<p class="notice">演示说明：商品、验机结果与卖家回应均为虚构数据，卖家还价由本地脚本模拟，不真交易、不联网、不保存。</p>
+<div class="layout">
+<div>
+<section class="panel" aria-labelledby="h-product">
+<h2 id="h-product">商品与成色</h2>
+<div class="product">
+<figure class="phone" style="margin:0">
+<svg id="phoneSvg" width="170" height="340" viewBox="0 0 170 340" role="group" aria-label="机身瑕疵点位示意"></svg>
+<figcaption>瑕疵点位示意：编号与报告行对应，点击或回车定位。</figcaption>
+</figure>
+<div class="summary">
+<div class="grade-big" id="gradeText">—</div>
+<div class="meta" id="gradeMeta"></div>
+<div class="price-row">
+<div class="price-box"><div class="k">卖家标价</div><div class="v" id="listPrice"></div></div>
+<div class="price-box"><div class="k">参考价区间</div><div class="v" id="refRange" style="font-size:16px;padding-top:4px"></div></div>
+<div class="price-box"><div class="k">验机得分</div><div class="v" id="scoreText"></div></div>
+</div>
+<p class="meta" id="productMeta"></p>
+</div>
+</div>
+</section>
+<section class="panel" aria-labelledby="h-report">
+<h2 id="h-report">验机报告</h2>
+<table>
+<thead><tr><th scope="col">检测项</th><th scope="col">结果</th><th scope="col">说明</th><th scope="col">扣分</th></tr></thead>
+<tbody id="reportBody"></tbody>
+</table>
+<p class="meta" id="reportMeta"></p>
+</section>
+</div>
+<div>
+<section class="panel" aria-labelledby="h-offer">
+<h2 id="h-offer">议价出价</h2>
+<div class="offer-row">
+<label for="offerInput">出价（元）</label>
+<input id="offerInput" type="text" inputmode="decimal" autocomplete="off" aria-describedby="offerHint" placeholder="如 2600">
+<button class="act primary" id="offerBtn" type="button">出价</button>
+<button class="act" id="acceptBtn" type="button" disabled>接受卖家还价</button>
+<button class="act" id="resetBtn" type="button">重新议价</button>
+</div>
+<p class="hint" id="offerHint"></p>
+<div class="controls">
+<label>卖家让步幅度 <input id="concessionRange" type="range" min="10" max="80" step="5" value="45"> <output id="concessionOut">45%</output></label>
+<label>最多还价轮次
+<select id="roundsSelect"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+</label>
+</div>
+<div class="log" id="negLog" aria-label="议价记录"></div>
+</section>
+<section class="panel" aria-labelledby="h-escrow" id="escrowPanel" hidden>
+<h2 id="h-escrow">担保交易</h2>
+<ol class="steps" id="escrowSteps"></ol>
+<div class="controls">
+<button class="act primary" id="escrowBtn" type="button">推进下一步</button>
+<span class="meta" id="escrowMeta"></span>
+</div>
+</section>
+</div>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<footer>
+<p>来源参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈）。独立重实现，未复制 Carbon 源码或图标；商品、验机结果与卖家回应均为虚构演示数据。</p>
+</footer>
+<script>
+"use strict";
+const PARAMS={listCents:289900,floorCents:235000,concessionRate:0.45,maxRounds:4,acceptGapCents:3000};
+const ITEMS=[
+{id:"screen",name:"屏幕显示",status:"pass",note:"无坏点、无烧屏，亮度均匀",deduction:0},
+{id:"touch",name:"触控采样",status:"pass",note:"全屏触控灵敏，边缘无断触",deduction:0},
+{id:"frame",name:"边框磕碰",status:"flaw",note:"左下角一处小磕碰，漆面轻微脱落",deduction:4,mark:{x:14,y:318}},
+{id:"back",name:"后盖划痕",status:"flaw",note:"后盖两道浅划痕，贴膜可遮盖",deduction:3,mark:{x:118,y:210}},
+{id:"camera",name:"摄像头",status:"pass",note:"前后摄对焦正常，无灰无霉",deduction:0},
+{id:"speaker",name:"扬声器",status:"pass",note:"双扬声器无破音",deduction:0},
+{id:"mic",name:"麦克风",status:"pass",note:"录音清晰，降噪正常",deduction:0},
+{id:"bio",name:"面容识别",status:"pass",note:"录入与解锁均正常",deduction:0},
+{id:"battery",name:"电池健康",status:"flaw",note:"健康度 86%，循环 612 次",deduction:6,mark:{x:85,y:150}},
+{id:"port",name:"充电口",status:"pass",note:"插拔紧实，快充握手正常",deduction:0},
+{id:"board",name:"主板维修史",status:"pass",note:"无拆修痕迹，螺丝封贴完整",deduction:0},
+{id:"lock",name:"账号锁",status:"pass",note:"已退出账号，无激活锁",deduction:0},
+{id:"water",name:"进水标",status:"fail",note:"卡槽内进水标变红，疑似受潮",deduction:9,mark:{x:150,y:64}}
+];
+const ESCROW=[
+{title:"买家付款托管",desc:"款项进入平台担保账户，卖家未收到款"},
+{title:"卖家发货",desc:"卖家寄出并上传运单号"},
+{title:"买家验货确认",desc:"对照验机报告复检，确认无误后放款"},
+{title:"平台放款",desc:"款项打入卖家账户，交易完成"}
+];
+const state={phase:"negotiating",round:0,sellerAskCents:PARAMS.listCents,dealCents:null,escrowStep:-1,log:[]};
+const $=id=>document.getElementById(id);
+const fmt=cents=>"¥"+(cents/100).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function inspectionScore(){return Math.max(0,100-ITEMS.reduce((s,i)=>s+i.deduction,0));}
+function gradeFor(score){if(score>=97)return"99 新";if(score>=90)return"95 新";if(score>=80)return"9 成新";if(score>=65)return"8 成新";return"7 成新及以下";}
+function referenceRangeCents(){
+  const score=inspectionScore();
+  const mid=Math.round(PARAMS.listCents*(0.66+score/100*0.30)/100)*100;
+  return{low:Math.round(mid*0.94/100)*100,high:Math.round(mid*1.05/100)*100};
+}
+function parseOfferCents(text){
+  const t=String(text).trim().replace(/[¥,，\s]/g,"");
+  if(!/^\d+(\.\d{1,2})?$/.test(t))return null;
+  const cents=Math.round(parseFloat(t)*100);
+  return cents>0?cents:null;
+}
+function validateOffer(cents){
+  if(cents===null)return{ok:false,level:"err",msg:"请输入有效金额，如 2600 或 2600.50。"};
+  if(cents>=PARAMS.listCents)return{ok:true,level:"warn",msg:"出价不低于标价 "+fmt(PARAMS.listCents)+"，将按标价直接成交。"};
+  if(cents<PARAMS.floorCents)return{ok:true,level:"warn",msg:"出价低于卖家底价区间，卖家大概率拒绝或还价。"};
+  return{ok:true,level:"ok",msg:"出价在参考价区间附近，可发送。"};
+}
+function sellerRespond(offerCents,askCents,round){
+  if(offerCents>=askCents)return{action:"accept",priceCents:askCents};
+  if(offerCents<PARAMS.floorCents){
+    if(round>=PARAMS.maxRounds)return{action:"reject",priceCents:null};
+    const counter=Math.max(PARAMS.floorCents,Math.round((askCents-(askCents-PARAMS.floorCents)*PARAMS.concessionRate)/100)*100);
+    return{action:"counter",priceCents:counter};
+  }
+  if(askCents-offerCents<=PARAMS.acceptGapCents)return{action:"accept",priceCents:offerCents};
+  if(round>=PARAMS.maxRounds)return{action:"accept",priceCents:offerCents};
+  const counter=Math.max(offerCents+100,Math.round((askCents-(askCents-offerCents)*PARAMS.concessionRate)/100)*100);
+  return{action:"counter",priceCents:counter};
+}
+function announce(msg){$("live").textContent=msg;}
+function pushLog(who,text,cls){state.log.push({who,text,cls});renderLog();}
+function renderLog(){
+  const box=$("negLog");box.textContent="";
+  for(const entry of state.log){
+    const div=document.createElement("div");div.className="bubble "+entry.cls;
+    const who=document.createElement("span");who.className="who";who.textContent=entry.who;
+    div.append(who,document.createTextNode(entry.text));box.append(div);
+  }
+}
+function setHint(text,level){const h=$("offerHint");h.textContent=text;h.className="hint "+(level||"");}
+function highlightItem(id){
+  document.querySelectorAll("tr[data-item]").forEach(tr=>tr.classList.toggle("hl",tr.dataset.item===id));
+  const tr=document.querySelector('tr[data-item="'+id+'"]');
+  if(tr)tr.scrollIntoView({block:"nearest"});
+}
+function renderReport(){
+  const body=$("reportBody");body.textContent="";
+  const label={pass:"✓ 通过",flaw:"! 瑕疵",fail:"✕ 异常"};
+  ITEMS.forEach((item,idx)=>{
+    const tr=document.createElement("tr");tr.dataset.item=item.id;tr.tabIndex=0;
+    tr.setAttribute("aria-label",item.name+" "+label[item.status]);
+    const tdName=document.createElement("td");tdName.textContent=(item.mark?"● ":"")+item.name;
+    const tdStatus=document.createElement("td");
+    const badge=document.createElement("span");badge.className="badge "+item.status;badge.textContent=label[item.status];
+    tdStatus.append(badge);
+    const tdNote=document.createElement("td");tdNote.className="note";tdNote.textContent=item.note;
+    const tdDed=document.createElement("td");tdDed.textContent=item.deduction?"-"+item.deduction:"0";
+    tr.append(tdName,tdStatus,tdNote,tdDed);
+    tr.addEventListener("click",()=>highlightItem(item.id));
+    tr.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();highlightItem(item.id);}});
+    body.append(tr);
+  });
+  const counts={pass:0,flaw:0,fail:0};ITEMS.forEach(i=>counts[i.status]++);
+  $("reportMeta").textContent="共 "+ITEMS.length+" 项：通过 "+counts.pass+"、瑕疵 "+counts.flaw+"、异常 "+counts.fail+"。带 ● 的项目在机身示意上有瑕疵点位。";
+  const score=inspectionScore(),range=referenceRangeCents();
+  $("gradeText").textContent=gradeFor(score);
+  $("gradeMeta").textContent="星野 X2 Pro · 256GB · 曜石黑 · 购入 14 个月 · 配件：原装充电器、手机壳";
+  $("listPrice").textContent=fmt(PARAMS.listCents);
+  $("refRange").textContent=fmt(range.low)+" – "+fmt(range.high);
+  $("scoreText").textContent=score+" 分";
+  $("productMeta").textContent="成色由验机扣分派生：100 分起扣，异常项扣分最重。参考价区间按得分折算，仅供议价参考。";
+}
+function renderPhone(){
+  const svg=$("phoneSvg");svg.textContent="";
+  const NS="http://www.w3.org/2000/svg";
+  const rect=document.createElementNS(NS,"rect");
+  rect.setAttribute("x",10);rect.setAttribute("y",6);rect.setAttribute("width",150);rect.setAttribute("height",328);
+  rect.setAttribute("rx",22);rect.setAttribute("fill","#2b2f3a");rect.setAttribute("stroke","#171a22");rect.setAttribute("stroke-width","3");
+  svg.append(rect);
+  const screen=document.createElementNS(NS,"rect");
+  screen.setAttribute("x",20);screen.setAttribute("y",18);screen.setAttribute("width",130);screen.setAttribute("height",304);
+  screen.setAttribute("rx",14);screen.setAttribute("fill","#454e66");
+  svg.append(screen);
+  const cam=document.createElementNS(NS,"circle");
+  cam.setAttribute("cx",42);cam.setAttribute("cy",42);cam.setAttribute("r",13);cam.setAttribute("fill","#171a22");
+  svg.append(cam);
+  let n=0;
+  ITEMS.filter(i=>i.mark).forEach(item=>{
+    n++;
+    const g=document.createElementNS(NS,"g");
+    g.setAttribute("class","marker");g.setAttribute("tabindex","0");g.setAttribute("role","button");
+    g.setAttribute("aria-label","瑕疵点位 "+n+"："+item.name+"，"+item.note);
+    const c=document.createElementNS(NS,"circle");
+    c.setAttribute("cx",item.mark.x);c.setAttribute("cy",item.mark.y);c.setAttribute("r",11);
+    c.setAttribute("fill",item.status==="fail"?"#b3261e":"#b45309");
+    const t=document.createElementNS(NS,"text");
+    t.setAttribute("x",item.mark.x);t.setAttribute("y",item.mark.y+4);t.textContent=n;
+    g.append(c,t);
+    const go=()=>{highlightItem(item.id);announce(item.name+"："+item.note);};
+    g.addEventListener("click",go);
+    g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+    svg.append(g);
+  });
+}
+function renderEscrow(){
+  const panel=$("escrowPanel");
+  panel.hidden=state.phase!=="deal";
+  if(panel.hidden)return;
+  const ol=$("escrowSteps");ol.textContent="";
+  ESCROW.forEach((step,idx)=>{
+    const li=document.createElement("li");
+    li.className=idx<state.escrowStep?"done":idx===state.escrowStep?"current":"";
+    if(idx===state.escrowStep)li.setAttribute("aria-current","step");
+    const dot=document.createElement("span");dot.className="dot";dot.textContent=idx<state.escrowStep?"✓":String(idx+1);
+    const wrap=document.createElement("div");
+    const t=document.createElement("div");t.className="t";t.textContent=step.title;
+    const d=document.createElement("div");d.className="d";d.textContent=step.desc;
+    wrap.append(t,d);li.append(dot,wrap);ol.append(li);
+  });
+  $("escrowMeta").textContent="成交价 "+fmt(state.dealCents)+"（担保托管模拟）";
+  $("escrowBtn").disabled=state.escrowStep>=ESCROW.length;
+  $("escrowBtn").textContent=state.escrowStep>=ESCROW.length?"交易已完成":"推进下一步";
+}
+function closeDeal(priceCents,via){
+  state.phase="deal";state.dealCents=priceCents;state.escrowStep=0;
+  pushLog("系统","成交："+fmt(priceCents)+"（"+via+"）。进入担保交易，请按步骤推进。","system");
+  setHint("已成交 "+fmt(priceCents)+"，担保交易步骤在下方。","ok");
+  $("offerBtn").disabled=true;$("acceptBtn").disabled=true;$("offerInput").disabled=true;
+  renderEscrow();announce("成交价 "+fmt(priceCents)+"，进入担保交易。");
+}
+function submitOffer(){
+  if(state.phase!=="negotiating")return;
+  const cents=parseOfferCents($("offerInput").value);
+  const v=validateOffer(cents);
+  $("offerInput").setAttribute("aria-invalid",v.ok?"false":"true");
+  if(!v.ok){setHint(v.msg,"err");announce(v.msg);return;}
+  state.round++;
+  pushLog("我（第 "+state.round+" 轮）","出价 "+fmt(cents),"me");
+  const res=sellerRespond(cents,state.sellerAskCents,state.round);
+  if(res.action==="accept"){closeDeal(res.priceCents,"卖家接受出价");return;}
+  if(res.action==="reject"){
+    state.phase="rejected";
+    pushLog("卖家","这个价格实在出不了，交易关闭。可以重新议价再试。","seller");
+    setHint("卖家拒绝并关闭交易，可点「重新议价」。","err");
+    $("offerBtn").disabled=true;$("acceptBtn").disabled=true;
+    announce("卖家拒绝，交易关闭。");return;
+  }
+  state.sellerAskCents=res.priceCents;
+  pushLog("卖家（模拟）","还价 "+fmt(res.priceCents)+"，还剩 "+(PARAMS.maxRounds-state.round)+" 轮。可以接受，或继续出价。","seller");
+  setHint(v.msg+" 卖家还价 "+fmt(res.priceCents)+"。",v.level);
+  $("acceptBtn").disabled=false;
+  announce("卖家还价 "+fmt(res.priceCents)+"。");
+}
+function acceptCounter(){
+  if(state.phase!=="negotiating"||state.round===0)return;
+  pushLog("我","接受卖家还价 "+fmt(state.sellerAskCents),"me");
+  closeDeal(state.sellerAskCents,"接受卖家还价");
+}
+function resetNegotiation(){
+  state.phase="negotiating";state.round=0;state.sellerAskCents=PARAMS.listCents;
+  state.dealCents=null;state.escrowStep=-1;state.log=[];
+  $("offerBtn").disabled=false;$("acceptBtn").disabled=true;$("offerInput").disabled=false;
+  $("offerInput").value="";setHint("","");renderLog();renderEscrow();
+  announce("已重新开始议价。");
+}
+function advanceEscrow(){
+  if(state.phase!=="deal"||state.escrowStep>=ESCROW.length)return;
+  const step=ESCROW[state.escrowStep];
+  state.escrowStep++;
+  renderEscrow();
+  announce("担保交易："+step.title+"已完成"+(state.escrowStep>=ESCROW.length?"，交易完成。":"。"));
+}
+$("offerBtn").addEventListener("click",submitOffer);
+$("acceptBtn").addEventListener("click",acceptCounter);
+$("resetBtn").addEventListener("click",resetNegotiation);
+$("escrowBtn").addEventListener("click",advanceEscrow);
+$("offerInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submitOffer();}});
+$("offerInput").addEventListener("input",()=>{
+  const cents=parseOfferCents($("offerInput").value);
+  if($("offerInput").value.trim()===""){setHint("","");return;}
+  const v=validateOffer(cents);setHint(v.msg,v.level);
+});
+$("concessionRange").addEventListener("input",e=>{
+  PARAMS.concessionRate=Number(e.target.value)/100;
+  $("concessionOut").textContent=e.target.value+"%";
+});
+$("roundsSelect").addEventListener("change",e=>{PARAMS.maxRounds=Number(e.target.value);});
+renderReport();renderPhone();renderLog();renderEscrow();
+</script>
+</body>
+</html>

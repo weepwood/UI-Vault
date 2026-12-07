@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线日期输入 · 文本解析、格式校验与日历派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台上方为当前日期大字卡与派生月历，下方为录入历史。
+   基准口径：演示基准日 TODAY_ISO 固定为 2026-12-07（星期一），「距今天数」与「不晚于今天」口径都以它派生，保证读数可复现；真实产品应改用系统日期，取舍写在 DESIGN。
+   解析口径：一切录入只经单入口 commitDate(text)——先 normalizeText（全角数字与全角分隔符归一、trim），再由 parseDateText 按格式族拆分：分隔符族 YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD（同一分隔符、月日可一位）、中文族 YYYY年M月D日、紧凑族 YYYYMMDD（恰 8 位）；拆分成功后用 daysInMonth（含闰年规则）逐项校验，四类拦截分别计数：格式不符 bad-format、月份越界 bad-month、日期越界 bad-day（2 月 30 日、平年 2 月 29 日）、超出范围口径 out-of-range。合法日期归一为 ISO 后才成为当前值，非法原文保留在输入框供修改。
+   范围口径：三档 rangeMode——any 不限、not-future 不晚于基准日、custom 自定义区间（起始/结束任一可空表示该侧不限）；边界只经 setRangeBound 设置（解析失败或起始晚于结束记 bad-bound、原边界不变），设边界会自动切到 custom；改口径只重新判定当前日期与历史的 inRange，不改任何已录入值。
+   派生口径：当前日期的星期、本月天数、是否闰年、本月第几周、距基准日天数全部由 entryReadout 按 ISO 纯函数派生；舞台月历由 monthGrid 按当月天数与 1 号星期派生（只呈现、不点选，与 month-calendar-lab 的点选月视图区分）。
+   播报口径：aria-live 只播报录入成功、拦截原因与口径变更结论，不逐字播报。
+   可调交互：录入输入框与按钮、示例原文按钮组、范围口径单选、自定义区间两边界的设置/清空、全部复位。
+   减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，解析与派生口径完全不变。
+   与 month-calendar-lab 的区别：对方在月视图里点选日期；本实验只处理「把键入文本解析成日期并逐项校验」，月历只是派生呈现、不可点选。与 stepper-lab 的区别：对方解析数值并钳制，本实验解析日期文本且越界只拦截不钳制。与 tag-input-lab 的区别：对方是多值成签集合，本实验是单值日期的归一与判定。
+   数据边界：观测日志与日期均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:hover{background:var(--hl)}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.act.primary:hover{background:#0b4ecf}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text]{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;font-variant-numeric:tabular-nums}
+input[type=text].wide{width:100%}
+input[type=text].bound{width:170px}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+legend{font-size:13px;color:var(--muted);padding:0 4px}
+label.radio{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer;font-size:14px}
+.helper{font-size:13px;color:var(--muted);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:3px 10px;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chips button:hover{background:var(--hl)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.bad{background:#fce8e6;color:#a50e0e}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.bigdate{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fff;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
+.bigdate .iso{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.bigdate .wd{font-size:19px;color:var(--accent);font-weight:600}
+.bigdate .note{color:var(--muted);font-size:13px}
+table.cal{border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table.cal caption{text-align:left;font-size:14px;font-weight:600;padding:10px 12px 4px}
+table.cal th,table.cal td{width:44px;height:38px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums;border-top:1px solid var(--soft)}
+table.cal th{color:var(--muted);font-size:12px;height:28px}
+table.cal td.sel{background:var(--accent);color:#fff;font-weight:700;border-radius:0}
+table.cal td.today{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}
+table.cal td.dim{color:#b9bdc4}
+.hist{list-style:none;margin:8px 0 0;padding:0}
+.hist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;margin-bottom:8px;font-size:14px}
+.hist .hiso{font-weight:700;font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线日期输入 · 文本解析、格式校验与日历派生</h1>
+<p class="sub">虚构演示（组件实验）：左侧把一段文本录入为「观测日志日期」——解析只经单入口，分隔符 / 中文 / 紧凑 8 位三种格式族先拆分，再按闰年与每月天数逐项校验，格式不符、月份越界、日期越界、超出范围口径四类拦截分别计数；合法日期归一为 ISO 并派生星期、距基准日天数、本月第几周。范围口径可调（不限 / 不晚于基准日 / 自定义区间），改口径只重新判定、不改已录入值。演示基准日固定为 2026-12-07（星期一）。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>录入日期</h2>
+<label for="date-input" style="font-size:14px;font-weight:600">观测日志日期</label>
+<div class="row">
+<input type="text" id="date-input" class="wide" style="flex:1;min-width:180px" value="2026-12-01" aria-describedby="fmt-help" autocomplete="off" spellcheck="false">
+<button class="act primary" type="button" id="commit-btn">录入</button>
+</div>
+<p class="helper" id="fmt-help">格式（helper text 常驻，不只放在 placeholder 里）：YYYY-MM-DD、YYYY/MM/DD、YYYY.MM.DD、YYYY年M月D日 或紧凑 8 位 YYYYMMDD；全角数字会自动归一。回车也可录入。</p>
+<p class="muted" style="margin:10px 0 2px">示例原文（点一下即录入，看四类拦截如何分开计数）：</p>
+<div class="chips" id="chips"></div>
+<h2 style="margin-top:16px">范围口径</h2>
+<fieldset>
+<legend>录入日期必须落在</legend>
+<label class="radio"><input type="radio" name="range-mode" value="any"> 不限范围</label>
+<label class="radio"><input type="radio" name="range-mode" value="not-future" checked> 不晚于基准日（2026-12-07）</label>
+<label class="radio"><input type="radio" name="range-mode" value="custom"> 自定义区间（用下方边界）</label>
+</fieldset>
+<div class="row">
+<input type="text" id="range-start" class="bound" placeholder="起始，如 2026-11-01" aria-label="自定义区间起始日期" autocomplete="off" spellcheck="false">
+<button class="act" type="button" id="set-start">设为起始</button>
+<button class="act" type="button" id="clear-start">清空</button>
+</div>
+<div class="row">
+<input type="text" id="range-end" class="bound" placeholder="结束，如 2026-11-30" aria-label="自定义区间结束日期" autocomplete="off" spellcheck="false">
+<button class="act" type="button" id="set-end">设为结束</button>
+<button class="act" type="button" id="clear-end">清空</button>
+</div>
+<p class="helper">边界留空表示该侧不限；设置任一边界会自动切到「自定义区间」。起始晚于结束会被拦截、原边界不变。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">录入读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="当前日期派生读数"></table>
+<p class="muted" id="reject-line"></p>
+<div class="feedback" id="feedback">正在初始化日期录入…</div>
+</section>
+<section aria-label="日期舞台">
+<div class="bigdate">
+<span class="iso" id="big-iso">2026-12-01</span>
+<span class="wd" id="big-weekday">星期二</span>
+<span class="note" id="big-note"></span>
+</div>
+<div id="cal-wrap"></div>
+<h2 style="margin-top:18px">录入历史（最近在前，只存归一结果）</h2>
+<ul class="hist" id="history"></ul>
+</section>
+</div>
+<footer>日期输入口径参考 <a href="https://carbondesignsystem.com/components/date-picker/usage/">Carbon Design System · Date picker 用法</a>（简单日期输入适合用户记得住的日期、只用文本字段；日期格式说明应作为 helper text 出现在字段下方或与标签同行、不能只放在 placeholder 里否则输入后消失；日期格式随地区不同——有的用月/日/年、有的用年-月-日，分隔符有横线也有斜线；无效字段应被清晰标记、且只标记真正触发错误的那个字段；用 min/max 日期约束可选范围以防用户出错；即使配日历也要保留文本录入的简单方式），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；历法规则（闰年、每月天数）与星期派生为公历常识口径、按公历算法独立实现。三种格式族、四类拦截分类、范围三档与固定演示基准日为本实验自定口径。观测日志与日期均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const TODAY_ISO='2026-12-07';
+const WEEKDAY_LABELS=['日','一','二','三','四','五','六'];
+const RANGE_MODES=['any','not-future','custom'];
+const HISTORY_MAX=8;
+const MONTH_DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const REASON_LABELS={'bad-format':'格式不符 bad-format','bad-month':'月份越界 bad-month','bad-day':'日期越界 bad-day','out-of-range':'超出范围口径 out-of-range'};
+const hooks={render:function(){},announce:function(){}};
+function isLeapYear(y){return (y%4===0&&y%100!==0)||y%400===0;}
+function daysInMonth(y,m){if(m<1||m>12)return 0;if(m===2)return isLeapYear(y)?29:28;return MONTH_DAYS[m-1];}
+function pad2(n){return String(n).padStart(2,'0');}
+function isoOf(y,m,d){return String(y).padStart(4,'0')+'-'+pad2(m)+'-'+pad2(d);}
+function normalizeText(text){if(typeof text!=='string')return null;
+return text.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/／/g,'/').replace(/－/g,'-').replace(/．/g,'.').trim();}
+function parseDateText(text){const t=normalizeText(text);
+if(t==null||t==='')return{ok:false,reason:'bad-format'};
+let mch=null,format=null,y=0,mo=0,d=0;
+if((mch=/^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(t))){format='分隔符';y=+mch[1];mo=+mch[3];d=+mch[4];}
+else if((mch=/^(\d{4})年(\d{1,2})月(\d{1,2})日$/.exec(t))){format='中文';y=+mch[1];mo=+mch[2];d=+mch[3];}
+else if((mch=/^(\d{4})(\d{2})(\d{2})$/.exec(t))){format='紧凑 8 位';y=+mch[1];mo=+mch[2];d=+mch[3];}
+else return{ok:false,reason:'bad-format'};
+if(y<1)return{ok:false,reason:'bad-format'};
+if(mo<1||mo>12)return{ok:false,reason:'bad-month'};
+const dim=daysInMonth(y,mo);
+if(d<1||d>dim)return{ok:false,reason:'bad-day',daysInMonth:dim};
+return{ok:true,year:y,month:mo,day:d,iso:isoOf(y,mo,d),format:format};}
+function dayNumberOf(iso){const p=iso.split('-');return Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/86400000);}
+function weekdayOf(iso){const p=iso.split('-');return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay();}
+function weekdayLabel(iso){return '星期'+WEEKDAY_LABELS[weekdayOf(iso)];}
+function daysFromToday(iso){return dayNumberOf(iso)-dayNumberOf(TODAY_ISO);}
+function weekOfMonth(iso){const p=iso.split('-');const first=weekdayOf(isoOf(+p[0],+p[1],1));return Math.ceil((+p[2]+first)/7);}
+function monthGrid(y,m){const dim=daysInMonth(y,m);if(dim===0)return[];const first=weekdayOf(isoOf(y,m,1));const cells=[];
+for(let i=0;i<first;i++)cells.push(null);
+for(let d=1;d<=dim;d++)cells.push(d);
+while(cells.length%7!==0)cells.push(null);
+const weeks=[];for(let i=0;i<cells.length;i+=7)weeks.push(cells.slice(i,i+7));return weeks;}
+const state={current:'2026-12-01',currentFormat:'预置',
+history:[{iso:'2026-12-01',format:'预置'}],
+rangeMode:'not-future',rangeStart:'',rangeEnd:'',commits:0,
+rejects:{badFormat:0,badMonth:0,badDay:0,outOfRange:0,badMode:0,badBound:0},
+feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function rangeLabel(){if(state.rangeMode==='any')return '不限范围';
+if(state.rangeMode==='not-future')return '不晚于基准日 '+TODAY_ISO;
+return '自定义区间 '+(state.rangeStart||'不限')+' ～ '+(state.rangeEnd||'不限');}
+function inRange(iso){if(state.rangeMode==='any')return true;
+if(state.rangeMode==='not-future')return iso<=TODAY_ISO;
+if(state.rangeStart&&iso<state.rangeStart)return false;
+if(state.rangeEnd&&iso>state.rangeEnd)return false;return true;}
+function entryReadout(iso){const p=iso.split('-');const y=+p[0],mo=+p[1];const diff=daysFromToday(iso);
+return{iso:iso,weekdayLabel:weekdayLabel(iso),daysInMonth:daysInMonth(y,mo),leapYear:isLeapYear(y),
+weekOfMonth:weekOfMonth(iso),daysFromToday:diff,
+daysText:diff===0?'就是基准日':(diff<0?'早 '+(-diff)+' 天':'晚 '+diff+' 天'),inRange:inRange(iso)};}
+function commitDate(text){const r=parseDateText(text);
+if(!r.ok){if(r.reason==='bad-format')state.rejects.badFormat+=1;
+else if(r.reason==='bad-month')state.rejects.badMonth+=1;
+else state.rejects.badDay+=1;
+const hint=r.reason==='bad-day'&&r.daysInMonth?'该月只有 '+r.daysInMonth+' 天。':'';
+setFeedback('录入被拦截：'+REASON_LABELS[r.reason]+'。'+hint+'原文已保留在输入框，可修改后重试。','warn',true);hooks.render();return false;}
+if(!inRange(r.iso)){state.rejects.outOfRange+=1;
+setFeedback('录入被拦截：'+r.iso+' 不在当前范围口径内（'+rangeLabel()+'），记 out-of-range。原文已保留在输入框。','warn',true);hooks.render();return false;}
+state.current=r.iso;state.currentFormat=r.format;
+state.history.unshift({iso:r.iso,format:r.format});
+if(state.history.length>HISTORY_MAX)state.history.length=HISTORY_MAX;
+state.commits+=1;const ro=entryReadout(r.iso);
+setFeedback('已录入 '+r.iso+'（'+r.format+'格式）：'+ro.weekdayLabel+'，距基准日'+ro.daysText+'，本月第 '+ro.weekOfMonth+' 周。','ok',true);hooks.render();return true;}
+function setRangeMode(mode){if(RANGE_MODES.indexOf(mode)<0){state.rejects.badMode+=1;
+setFeedback('范围口径被拦截：只接受 any / not-future / custom（bad-mode）。','warn',true);hooks.render();return false;}
+state.rangeMode=mode;const cur=state.current?entryReadout(state.current):null;
+setFeedback('范围口径改为「'+rangeLabel()+'」：只重新判定、不改已录入值。'+(cur?('当前日期 '+cur.iso+(cur.inRange?' 在新口径内。':' 在新口径之外（原值保留，读数已标出）。')):''),'',true);hooks.render();return true;}
+function setRangeBound(which,text){if(which!=='start'&&which!=='end'){state.rejects.badBound+=1;
+setFeedback('区间边界被拦截：位置只接受 start 或 end（bad-bound）。','warn',true);hooks.render();return false;}
+const label=which==='start'?'起始':'结束';const t=normalizeText(text);
+if(t==null){state.rejects.badBound+=1;
+setFeedback('区间边界被拦截：'+label+'边界不是文本（bad-bound）。','warn',true);hooks.render();return false;}
+if(t===''){if(which==='start')state.rangeStart='';else state.rangeEnd='';
+setFeedback('已清空自定义区间的'+label+'边界（该侧不限）。当前口径：'+rangeLabel()+'。','',false);hooks.render();return true;}
+const r=parseDateText(t);
+if(!r.ok){state.rejects.badBound+=1;
+setFeedback('区间边界被拦截：'+label+'日期无法解析（'+r.reason+'），原边界不变（bad-bound）。','warn',true);hooks.render();return false;}
+const nextStart=which==='start'?r.iso:state.rangeStart;
+const nextEnd=which==='end'?r.iso:state.rangeEnd;
+if(nextStart&&nextEnd&&nextStart>nextEnd){state.rejects.badBound+=1;
+setFeedback('区间边界被拦截：起始 '+nextStart+' 晚于结束 '+nextEnd+'，原边界不变（bad-bound）。','warn',true);hooks.render();return false;}
+if(which==='start')state.rangeStart=r.iso;else state.rangeEnd=r.iso;
+state.rangeMode='custom';
+setFeedback('自定义区间已更新：'+rangeLabel()+'（设置边界已自动切到自定义口径）。当前日期与历史只重新判定、不改值。','ok',true);hooks.render();return true;}
+function summary(){const j=state.rejects;const cur=state.current?entryReadout(state.current):null;
+return{current:state.current,currentFormat:state.currentFormat,currentReadout:cur,
+history:state.history.map(function(h){const ro=entryReadout(h.iso);return{iso:h.iso,format:h.format,weekdayLabel:ro.weekdayLabel,inRange:ro.inRange};}),
+historyCount:state.history.length,commits:state.commits,
+rangeMode:state.rangeMode,rangeLabel:rangeLabel(),rangeStart:state.rangeStart,rangeEnd:state.rangeEnd,
+today:TODAY_ISO,todayLabel:weekdayLabel(TODAY_ISO),
+rejects:j.badFormat+j.badMonth+j.badDay+j.outOfRange+j.badMode+j.badBound,
+badFormat:j.badFormat,badMonth:j.badMonth,badDay:j.badDay,outOfRange:j.outOfRange,badMode:j.badMode,badBound:j.badBound};}
+function resetAll(){state.current='2026-12-01';state.currentFormat='预置';
+state.history=[{iso:'2026-12-01',format:'预置'}];
+state.rangeMode='not-future';state.rangeStart='';state.rangeEnd='';state.commits=0;
+state.rejects={badFormat:0,badMonth:0,badDay:0,outOfRange:0,badMode:0,badBound:0};
+setFeedback('已全部复位：当前日期回到预置 2026-12-01，范围口径回到「不晚于基准日」，区间清空，计数清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const EXAMPLES=['2024-02-29','2026-02-29','2026/13/01','20261207','2026年12月7日','2027-01-05','2026-11-31','2026.2.5','12/07/2026'];
+const chipsEl=document.getElementById('chips');
+EXAMPLES.forEach(function(t){const b=document.createElement('button');b.type='button';b.textContent=t;
+b.addEventListener('click',function(){const inp=document.getElementById('date-input');inp.value=t;doCommit();});chipsEl.appendChild(b);});
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();const ro=s.currentReadout;
+document.getElementById('big-iso').textContent=s.current||'—';
+document.getElementById('big-weekday').textContent=ro?ro.weekdayLabel:'';
+document.getElementById('big-note').textContent=ro?('录入格式：'+s.currentFormat+' · 距基准日'+ro.daysText+' · '+(ro.inRange?'在当前口径内':'在当前口径之外')):'';
+const p=s.current?s.current.split('-'):null;
+if(p){const y=+p[0],mo=+p[1];const grid=monthGrid(y,mo);const todayP=TODAY_ISO.split('-');
+const sameMonth=(+todayP[0]===y&&+todayP[1]===mo);const todayD=+todayP[2];const curD=+p[2];
+let html='<table class="cal" aria-label="当前日期所在月的派生月历"><caption>'+y+' 年 '+mo+' 月（由当月天数与 1 号星期派生，只呈现不点选）</caption><tr>'+WEEKDAY_LABELS.map(function(w){return '<th>周'+w+'</th>';}).join('')+'</tr>';
+grid.forEach(function(week){html+='<tr>'+week.map(function(d){if(d==null)return '<td class="dim"></td>';
+const cls=(d===curD?'sel':'')+((sameMonth&&d===todayD)?' today':'');
+return '<td'+(cls?' class="'+cls.trim()+'"':'')+'>'+d+'</td>';}).join('')+'</tr>';});
+html+='</table><p class="muted">蓝格为当前日期'+(sameMonth?'，蓝框为基准日（今天）':'')+'；月历由 monthGrid 纯函数派生，不做点选录入。</p>';
+document.getElementById('cal-wrap').innerHTML=html;}
+document.getElementById('stats').innerHTML='<div><b>'+(s.current||'—')+'</b><span>当前日期（归一 ISO）</span></div><div><b>'+(ro?ro.daysText:'—')+'</b><span>距基准日 '+s.today+'（'+s.todayLabel+'）</span></div><div><b>'+s.commits+' 次</b><span>成功录入</span></div><div><b>'+s.rejects+' 次</b><span>拦截总数</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>派生项</th><th style="text-align:right">读数</th></tr>'+(ro?[
+['星期',ro.weekdayLabel],['所在月天数',ro.daysInMonth+' 天'],['是否闰年',ro.leapYear?'闰年（2 月 29 天）':'平年（2 月 28 天）'],['本月第几周','第 '+ro.weekOfMonth+' 周'],['距基准日',ro.daysText],['当前范围口径',s.rangeLabel],['是否在口径内',ro.inRange?'是':'否（原值保留）']
+].map(function(r){return '<tr><td>'+r[0]+'</td><td class="num">'+escapeHtml(r[1])+'</td></tr>';}).join(''):'<tr><td>尚无日期</td><td class="num">—</td></tr>');
+document.getElementById('reject-line').textContent='拦截明细：bad-format '+s.badFormat+' · bad-month '+s.badMonth+' · bad-day '+s.badDay+' · out-of-range '+s.outOfRange+' · bad-mode '+s.badMode+' · bad-bound '+s.badBound+'（改口径只重判不改值；当前口径：'+s.rangeLabel+'）';
+document.getElementById('history').innerHTML=s.history.map(function(h){
+return '<li><span class="hiso">'+h.iso+'</span><span>'+h.weekdayLabel+'</span><span class="tag live">'+escapeHtml(h.format)+'格式</span><span class="tag '+(h.inRange?'armed':'bad')+'">'+(h.inRange?'在口径内':'在口径外')+'</span></li>';}).join('');
+document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.checked=el.value===state.rangeMode;});
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+function doCommit(){const inp=document.getElementById('date-input');const ok=commitDate(inp.value);if(ok)inp.value=state.current;}
+document.getElementById('commit-btn').addEventListener('click',doCommit);
+document.getElementById('date-input').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doCommit();}});
+document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.addEventListener('change',function(){setRangeMode(el.value);});});
+document.getElementById('set-start').addEventListener('click',function(){setRangeBound('start',document.getElementById('range-start').value);});
+document.getElementById('set-end').addEventListener('click',function(){setRangeBound('end',document.getElementById('range-end').value);});
+document.getElementById('clear-start').addEventListener('click',function(){document.getElementById('range-start').value='';setRangeBound('start','');});
+document.getElementById('clear-end').addEventListener('click',function(){document.getElementById('range-end').value='';setRangeBound('end','');});
+document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('date-input').value='2026-12-01';resetAll();});
+setFeedback('日期录入就绪：当前日期 2026-12-01（预置，星期二），范围口径为「不晚于基准日 2026-12-07」。试着录入 2024-02-29（闰年合法）与 2026-02-29（平年 bad-day），或把口径切到自定义区间后重判同一日期。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

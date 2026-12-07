@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健身直播课 · 课表预约、弹幕互动与跟练进度</title>
+<style>
+/* TUNING
+   主题：深墨绿直播间 + 荧光柠檬主色；未开播/直播中/回放三态用文字标签与符号双表达，不只靠颜色。
+   布局阈值：>1020px 左侧课表、右侧直播间与跟练；<1020px 单列堆叠，弹幕舞台保持 16:9。
+   可调交互：虚构课程在 CLASSES，弹幕模拟池在 DANMAKU_POOL，屏蔽词在 BLOCKED_WORDS，
+   密度档位在 DENSITY（每轮条数/轨道数），跟练动作在每节课 moves；模拟时钟以分钟推进。
+   prefers-reduced-motion 时弹幕不滚动，改为静止列表呈现，自动模拟默认关闭。
+*/
+:root{--bg:#eef2ec;--panel:#fbfdf9;--ink:#1d2a20;--muted:#5f7163;--line:#d5dfd2;--accent:#3f7d1e;--accent-soft:#e7f3dc;--live:#c62f1d;--warn:#93630b;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:26px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 14px;max-width:82ch}
+.notice{border:1px solid #d9e4b8;background:#f4f9e6;color:#4c5c1d;border-radius:12px;padding:10px 12px;margin-bottom:20px;font-size:13px}
+.layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:14px;margin:16px 0 8px}
+.cls{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
+.cls.entered{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cls b{font-size:15px}
+.cls .meta{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
+.tag.live{background:#fdecea;color:var(--live)}
+.tag.upcoming{background:#fdf6e3;color:var(--warn)}
+.tag.replay{background:var(--accent-soft);color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{position:relative;background:#14231a;color:#eef6e9;border-radius:14px;aspect-ratio:16/9;overflow:hidden}
+.stage .coach{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
+.stage .coach .avatar{width:92px;height:92px;border-radius:50%;background:#274434;display:grid;place-items:center;font-size:34px;font-weight:800;color:#cdeeb0;margin:0 auto 10px}
+.stage .coach b{font-size:18px;display:block}
+.stage .coach span{color:#a9c4ae;font-size:13px}
+.stage .badge{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.45);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+.stage .viewers{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.45);border-radius:999px;padding:3px 11px;font-size:12px}
+.danmaku-layer{position:absolute;inset:44px 0 12px;pointer-events:none;overflow:hidden}
+.danmaku{position:absolute;right:0;white-space:nowrap;background:rgba(0,0,0,.42);border-radius:999px;padding:2px 11px;font-size:13px;animation:fly linear forwards}
+.danmaku.mine{background:var(--accent);font-weight:700}
+@keyframes fly{from{transform:translateX(105%)}to{transform:translateX(calc(-100vw))}}
+.danmaku-static{position:absolute;left:12px;bottom:12px;max-width:72%;background:rgba(0,0,0,.5);border-radius:12px;padding:8px 12px;font-size:13px}
+.danmaku-static ul{list-style:none;margin:0;padding:0}
+.danmaku-static li{padding:2px 0}
+.sendbar{display:flex;gap:8px;margin-top:12px}
+.sendbar input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 12px;font:inherit;color:inherit}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-top:12px;background:#fdf6e3;border:1px solid #ead9a8;color:#6b520d}
+.banner.err{background:#fdecea;border-color:#f2c1bc;color:#7a1d16}
+.banner.ok{background:#e6f4ec;border-color:#bfe3cc;color:#1d5c38}
+.progress{height:10px;background:#e2ebdd;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.moves{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.moves li{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.moves li.now{border-color:var(--accent);background:var(--accent-soft)}
+.moves li.done{color:var(--muted)}
+.moves .grow{flex:1;min-width:0}
+.moves b{font-size:14px}
+.moves span{color:var(--muted);font-size:12px;display:block}
+.checkin{border:1px solid #bfe3cc;background:#eef8f1;border-radius:14px;padding:14px;margin-top:14px}
+.checkin b{font-size:16px}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:170px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+footer{color:var(--muted);font-size:13px;margin-top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.danmaku{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>健身直播课 · 课表预约、弹幕互动与跟练进度</h1>
+  <p class="lede">虚构健身直播演示：课表含未开播、直播中与回放三态，未开播可预约提醒，模拟时钟推进到开播后进入直播间；弹幕由本地脚本模拟滚动，可发送自己的弹幕（屏蔽词拦截）、调节密度或关闭；跟练动作逐个推进完成，全部完成生成打卡卡片。</p>
+  <div class="notice">演示说明：教练、课程、弹幕与观看人数均为虚构数据，他人弹幕由本地脚本模拟并明确标注；不真直播、不采集音视频、不联网、不保存。跟练强度与热量为演示估算，不构成健身或医疗建议。</div>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="schedule-h">
+        <h2 id="schedule-h">1 · 今日课表（模拟时钟）</h2>
+        <div id="schedule"></div>
+        <div class="row">
+          <button class="act" type="button" id="clock-10">模拟时钟 +10 分钟</button>
+          <button class="act" type="button" id="clock-30">+30 分钟</button>
+          <button class="act" type="button" id="reset">重置演示</button>
+        </div>
+        <p class="hint" id="clock-hint"></p>
+      </section>
+      <section class="panel" aria-labelledby="log-h">
+        <h2 id="log-h">互动记录</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </div>
+    <div>
+      <section class="panel" aria-labelledby="stage-h">
+        <h2 id="stage-h">2 · 直播间</h2>
+        <div id="stage"></div>
+        <div class="row" role="group" aria-label="弹幕设置">
+          <button class="chip" type="button" id="danmaku-toggle" aria-pressed="true">弹幕开</button>
+          <span class="hint" style="margin:0">密度</span>
+          <button class="chip" type="button" data-density="low" aria-pressed="false">稀疏</button>
+          <button class="chip" type="button" data-density="med" aria-pressed="true">适中</button>
+          <button class="chip" type="button" data-density="high" aria-pressed="false">密集</button>
+          <button class="act" type="button" id="tick">模拟一轮弹幕</button>
+          <button class="chip" type="button" id="auto-toggle" aria-pressed="false">自动模拟关</button>
+        </div>
+        <form class="sendbar" id="send-form">
+          <label class="sr-only" for="danmaku-input">发送弹幕</label>
+          <input id="danmaku-input" maxlength="40" placeholder="发一条弹幕（回车发送，最多 40 字）" autocomplete="off">
+          <button class="primary act" type="submit" id="send-btn">发送</button>
+        </form>
+        <div id="send-feedback"></div>
+      </section>
+      <section class="panel" aria-labelledby="follow-h">
+        <h2 id="follow-h">3 · 跟练进度</h2>
+        <div id="follow"></div>
+      </section>
+    </div>
+  </div>
+  <p class="sr-only" role="status" aria-live="polite" id="live"></p>
+  <footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的状态反馈方向，独立重实现，未复制其源码或图标；教练、课程与弹幕均为虚构演示数据。</footer>
+</main>
+<script>
+"use strict";
+const BLOCKED_WORDS=["减肥药","私聊加微信","刷单","赌博","代练上分"];
+const DENSITY={low:{perTick:1,lanes:3,label:"稀疏"},med:{perTick:3,lanes:5,label:"适中"},high:{perTick:6,lanes:8,label:"密集"}};
+const DANMAKU_POOL=[
+ ["晨练小分队","跟上了跟上了"],["阿哲","这个动作大腿在燃烧"],["团子妈","教练数拍子好稳"],["夜跑者K","刚进来，热身结束了吗"],
+ ["小满","呼吸节奏记住了"],["Leo","核心收紧，腰不酸了"],["青柠","第 3 组了加油"],["大熊","弹幕护体，坚持住"],
+ ["Momo","动作讲解很清楚"],["阿May","水杯已备好"],["石头","膝盖方向注意到了"],["晴天","跟练打卡第 12 天"]];
+const CLASSES=[
+ {id:"yoga",title:"晨间瑜伽唤醒",coach:"林小满",level:"入门",durationMin:40,startOffsetMin:-95,viewers:1280,kcal:120,
+  moves:[["颈肩放松",5],["猫牛式流动",8],["下犬式停留",8],["站立前屈",9],["冥想收尾",10]]},
+ {id:"hiit",title:"燃脂 HIIT 间歇",coach:"陈燃",level:"进阶",durationMin:45,startOffsetMin:-18,viewers:8620,kcal:380,
+  moves:[["动态热身",5],["开合跳间歇",10],["深蹲跳",10],["登山跑",10],["拉伸放松",10]]},
+ {id:"core",title:"核心力量塑形",coach:"苏青柠",level:"中级",durationMin:50,startOffsetMin:25,viewers:0,kcal:260,
+  moves:[["死虫式激活",8],["平板支撑组",12],["俄罗斯转体",10],["臀桥进阶",10],["呼吸收尾",10]]},
+ {id:"dance",title:"有氧舞蹈派对",coach:"阿May",level:"入门",durationMin:60,startOffsetMin:90,viewers:0,kcal:340,
+  moves:[["律动热身",8],["基础步伐",14],["组合一",14],["组合二",14],["冷却拉伸",10]]},
+ {id:"stretch",title:"睡前拉伸舒缓",coach:"林小满",level:"入门",durationMin:30,startOffsetMin:180,viewers:0,kcal:80,
+  moves:[["肩颈拉伸",6],["髋部打开",8],["脊柱扭转",8],["放松呼吸",8]]}
+];
+const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const state={clockMin:0,reserved:new Set(),enteredId:"hiit",danmakuOn:true,density:"med",
+ danmaku:[],seq:0,blockedCount:0,auto:false,timer:null,
+ follow:{},checkedIn:new Set(),log:[]};
+function followOf(id){if(!state.follow[id])state.follow[id]={done:new Set(),current:0};return state.follow[id];}
+function classStatus(cls){const start=cls.startOffsetMin-state.clockMin;
+ if(start>0)return"upcoming";if(state.clockMin<cls.startOffsetMin+cls.durationMin)return"live";return"replay";}
+function statusLabel(s){return s==="live"?"● 直播中":s==="upcoming"?"未开播":"回放";}
+function countdownLabel(cls){const s=classStatus(cls);
+ if(s==="upcoming"){const m=cls.startOffsetMin-state.clockMin;return m>=60?Math.floor(m/60)+" 小时 "+(m%60)+" 分钟后开播":m+" 分钟后开播";}
+ if(s==="live")return"已开播 "+(state.clockMin-cls.startOffsetMin)+" 分钟 · 共 "+cls.durationMin+" 分钟";
+ return"已结束 · 回放 "+cls.durationMin+" 分钟";}
+function viewersOf(cls){const s=classStatus(cls);if(s==="upcoming")return 0;
+ const drift=((state.seq*37)%180)-60;return Math.max(0,cls.viewers+(s==="live"?drift:0));}
+function containsBlocked(text){return BLOCKED_WORDS.find(w=>text.includes(w))||null;}
+let lastAnnounce=0;
+function announceThrottled(msg,force){const now=Date.now();
+ if(!force&&now-lastAnnounce<1500)return;lastAnnounce=now;
+ document.getElementById("live").textContent=msg;}
+function pushLog(msg){state.log.unshift(msg);state.log=state.log.slice(0,30);renderLog();}
+function toggleReserve(id){const cls=CLASSES.find(c=>c.id===id);
+ if(classStatus(cls)!=="upcoming")return;
+ if(state.reserved.has(id)){state.reserved.delete(id);pushLog("已取消预约《"+cls.title+"》");announceThrottled("已取消预约",true);}
+ else{state.reserved.add(id);pushLog("已预约《"+cls.title+"》，开播前提醒（模拟）");announceThrottled("已预约，开播时将提醒",true);}
+ renderSchedule();}
+function enterClass(id){const cls=CLASSES.find(c=>c.id===id);const s=classStatus(cls);
+ if(s==="upcoming"){announceThrottled("尚未开播，可先预约提醒",true);return;}
+ state.enteredId=id;state.danmaku=[];
+ pushLog("进入"+(s==="live"?"直播间":"回放")+"《"+cls.title+"》");
+ announceThrottled("已进入《"+cls.title+"》",true);
+ if(s==="live")tickDanmaku();
+ renderAll();}
+function pushDanmaku(name,text,mine){state.seq++;
+ const lanes=DENSITY[state.density].lanes;
+ state.danmaku.push({id:state.seq,name,text,mine:!!mine,lane:state.seq%lanes,speed:9+(state.seq%4)});
+ state.danmaku=state.danmaku.slice(-40);}
+function tickDanmaku(){const cls=CLASSES.find(c=>c.id===state.enteredId);
+ if(!cls||classStatus(cls)!=="live"||!state.danmakuOn)return 0;
+ const n=DENSITY[state.density].perTick;
+ for(let i=0;i<n;i++){const p=DANMAKU_POOL[(state.seq+i)%DANMAKU_POOL.length];pushDanmaku(p[0],p[1],false);}
+ renderStage();return n;}
+function sendDanmaku(raw){const text=(raw||"").trim();
+ const cls=CLASSES.find(c=>c.id===state.enteredId);
+ const fb=document.getElementById("send-feedback");
+ function fail(msg){fb.innerHTML='<div class="banner err" role="alert">'+msg+"</div>";announceThrottled(msg,true);return false;}
+ if(!cls)return fail("请先进入一节直播或回放课程。");
+ if(classStatus(cls)==="replay")return fail("回放弹幕为历史模拟记录，不可发送新弹幕。");
+ if(classStatus(cls)!=="live")return fail("课程尚未开播，开播后才能发送弹幕。");
+ if(!text)return fail("弹幕不能为空。");
+ const hit=containsBlocked(text);
+ if(hit){state.blockedCount++;pushLog("弹幕被屏蔽词拦截（第 "+state.blockedCount+" 次）");
+  return fail("弹幕包含屏蔽词，已拦截未发送。请修改后重试。");}
+ fb.innerHTML="";pushDanmaku("我",text,true);pushLog("我发送了弹幕："+text);
+ announceThrottled("弹幕已发送",true);renderStage();return true;}
+function setDensity(d){if(!DENSITY[d])return;state.density=d;
+ document.querySelectorAll("[data-density]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.density===d)));
+ announceThrottled("弹幕密度："+DENSITY[d].label,true);renderStage();}
+function toggleDanmaku(){state.danmakuOn=!state.danmakuOn;
+ const b=document.getElementById("danmaku-toggle");
+ b.setAttribute("aria-pressed",String(state.danmakuOn));b.textContent=state.danmakuOn?"弹幕开":"弹幕关";
+ announceThrottled(state.danmakuOn?"弹幕已开启":"弹幕已关闭",true);renderStage();}
+function setAuto(on){state.auto=on;const b=document.getElementById("auto-toggle");
+ b.setAttribute("aria-pressed",String(on));b.textContent=on?"自动模拟开":"自动模拟关";
+ if(state.timer){clearInterval(state.timer);state.timer=null;}
+ if(on)state.timer=setInterval(()=>{tickDanmaku();},2600);}
+function followProgress(cls){const f=followOf(cls.id);
+ return{done:f.done.size,total:cls.moves.length,percent:Math.round(f.done.size/cls.moves.length*100)};}
+function completeMove(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cls)return;
+ const f=followOf(cls.id);
+ if(f.current>=cls.moves.length){announceThrottled("全部动作已完成，可打卡",true);return;}
+ f.done.add(f.current);pushLog("完成动作「"+cls.moves[f.current][0]+"」");
+ f.current++;announceThrottled("动作完成，跟练进度 "+followProgress(cls).percent+"%",true);
+ renderFollow();}
+function checkIn(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cls)return false;
+ const p=followProgress(cls);
+ if(p.done<p.total){announceThrottled("还有动作未完成，完成全部动作后可打卡",true);return false;}
+ state.checkedIn.add(cls.id);pushLog("《"+cls.title+"》跟练打卡成功");
+ announceThrottled("打卡成功",true);renderFollow();return true;}
+function advanceClock(min){const before=CLASSES.map(c=>classStatus(c));
+ state.clockMin+=min;
+ CLASSES.forEach((cls,i)=>{const now=classStatus(cls);
+  if(before[i]==="upcoming"&&now==="live"){
+   pushLog("《"+cls.title+"》已开播"+(state.reserved.has(cls.id)?"（你预约的课程）":""));
+   announceThrottled("《"+cls.title+"》已开播",true);}
+  if(before[i]==="live"&&now==="replay"){pushLog("《"+cls.title+"》已结束，转为回放");
+   if(state.enteredId===cls.id)setAuto(false);}});
+ renderAll();}
+function resetDemo(){setAuto(false);state.clockMin=0;state.reserved.clear();
+ state.enteredId="hiit";state.danmaku=[];state.seq=0;state.blockedCount=0;
+ state.follow={};state.checkedIn.clear();state.log=[];
+ pushLog("演示已重置");tickDanmaku();renderAll();}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderSchedule(){const el=document.getElementById("schedule");
+ el.innerHTML=CLASSES.map(cls=>{const s=classStatus(cls);const reserved=state.reserved.has(cls.id);
+  const entered=state.enteredId===cls.id;
+  let action="";
+  if(s==="upcoming")action='<button class="act'+(reserved?"":" primary")+'" type="button" data-reserve="'+cls.id+'" aria-pressed="'+reserved+'">'+(reserved?"已预约 · 取消提醒":"预约提醒")+"</button>";
+  else action='<button class="act primary" type="button" data-enter="'+cls.id+'" '+(entered?"disabled":"")+">"+(entered?"正在观看":s==="live"?"进入直播间":"看回放")+"</button>";
+  return '<article class="cls'+(entered?" entered":"")+'"><b>'+esc(cls.title)+'</b><span class="tag '+s+'">'+statusLabel(s)+"</span>"
+   +'<span class="meta">教练 '+esc(cls.coach)+" · "+esc(cls.level)+" · "+cls.durationMin+" 分钟 · 约 "+cls.kcal+" 千卡（演示估算）</span>"
+   +'<span class="meta">'+countdownLabel(cls)+(s!=="upcoming"?" · "+viewersOf(cls).toLocaleString()+" 人"+(s==="live"?"在看":"看过"):"")+"</span>"
+   +'<div class="row">'+action+"</div></article>";}).join("");
+ el.querySelectorAll("[data-reserve]").forEach(b=>b.addEventListener("click",()=>toggleReserve(b.dataset.reserve)));
+ el.querySelectorAll("[data-enter]").forEach(b=>b.addEventListener("click",()=>enterClass(b.dataset.enter)));
+ document.getElementById("clock-hint").textContent="模拟时钟已推进 "+state.clockMin+" 分钟；推进时钟可让未开播课程开播、直播课程转回放。";}
+function renderStage(){const el=document.getElementById("stage");
+ const cls=CLASSES.find(c=>c.id===state.enteredId);
+ if(!cls){el.innerHTML='<p class="hint">从课表进入一节直播或回放课程。</p>';return;}
+ const s=classStatus(cls);
+ let layer="";
+ if(state.danmakuOn&&state.danmaku.length){
+  if(reduced){const last=state.danmaku.slice(-6);
+   layer='<div class="danmaku-static" aria-label="弹幕列表（减少动效静止呈现）"><ul>'
+    +last.map(d=>"<li>"+esc(d.name)+"："+esc(d.text)+"</li>").join("")+"</ul></div>";}
+  else layer='<div class="danmaku-layer" aria-hidden="true">'
+   +state.danmaku.slice(-24).map(d=>'<span class="danmaku'+(d.mine?" mine":"")+'" style="top:'
+     +(d.lane*30)+'px;animation-duration:'+d.speed+'s">'+esc(d.name)+"："+esc(d.text)+"</span>").join("")+"</div>";}
+ el.innerHTML='<div class="stage"><span class="badge">'+statusLabel(s)+" · "+esc(cls.title)+"</span>"
+  +'<span class="viewers">'+viewersOf(cls).toLocaleString()+" 人"+(s==="live"?"在看":"看过")+"</span>"
+  +'<div class="coach"><div><div class="avatar" aria-hidden="true">'+esc(cls.coach.slice(0,1))+"</div><b>"
+  +esc(cls.coach)+"</b><span>"+(s==="live"?"直播画面为占位示意，不采集音视频":s==="replay"?"回放画面为占位示意":"尚未开播")+"</span></div></div>"
+  +layer+"</div>"
+  +'<p class="hint">弹幕为本地脚本模拟'+(s==="replay"?"的历史记录":"")+"；当前密度 "+DENSITY[state.density].label
+  +"，已模拟 "+state.seq+" 条，屏蔽拦截 "+state.blockedCount+" 次。"
+  +(reduced?"已检测到减少动效偏好，弹幕以静止列表呈现。":"")+"</p>";
+ const sendBtn=document.getElementById("send-btn");
+ sendBtn.disabled=s!=="live";
+ document.getElementById("danmaku-input").placeholder=s==="replay"?"回放不可发送弹幕":"发一条弹幕（回车发送，最多 40 字）";}
+function renderFollow(){const el=document.getElementById("follow");
+ const cls=CLASSES.find(c=>c.id===state.enteredId);
+ if(!cls){el.innerHTML='<p class="hint">进入课程后显示跟练动作。</p>';return;}
+ const f=followOf(cls.id);const p=followProgress(cls);
+ const items=cls.moves.map((m,i)=>{const done=f.done.has(i);const now=i===f.current&&!done;
+  return '<li class="'+(done?"done":now?"now":"")+'"><span aria-hidden="true">'+(done?"✓":now?"▶":"○")+"</span>"
+   +'<span class="grow"><b>'+esc(m[0])+"</b><span>"+m[1]+" 分钟"+(done?" · 已完成":now?" · 进行中":" · 待完成")+"</span></span></li>";}).join("");
+ let tail="";
+ if(state.checkedIn.has(cls.id))
+  tail='<div class="checkin"><b>打卡成功</b><p class="hint">《'+esc(cls.title)+"》"+cls.durationMin+" 分钟 · "
+   +p.total+" 个动作全部完成 · 约 "+cls.kcal+" 千卡（演示估算）。</p></div>";
+ else if(p.done>=p.total)
+  tail='<div class="row"><button class="primary act" type="button" id="checkin-btn">完成打卡</button></div>';
+ else
+  tail='<div class="row"><button class="primary act" type="button" id="complete-btn">完成当前动作，进入下一个</button></div>';
+ el.innerHTML='<p class="hint" style="margin-top:0">《'+esc(cls.title)+"》跟练进度 "+p.done+"/"+p.total+" · "+p.percent+"%</p>"
+  +'<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.percent
+  +'" aria-label="跟练进度"><i style="width:'+p.percent+'%"></i></div>'
+  +'<ol class="moves">'+items+"</ol>"+tail;
+ const cb=document.getElementById("complete-btn");if(cb)cb.addEventListener("click",completeMove);
+ const kb=document.getElementById("checkin-btn");if(kb)kb.addEventListener("click",checkIn);}
+function renderLog(){document.getElementById("log").innerHTML=
+ state.log.length?state.log.map(m=>"<li>"+esc(m)+"</li>").join(""):'<li>暂无记录</li>';}
+function renderAll(){renderSchedule();renderStage();renderFollow();renderLog();}
+document.getElementById("clock-10").addEventListener("click",()=>advanceClock(10));
+document.getElementById("clock-30").addEventListener("click",()=>advanceClock(30));
+document.getElementById("reset").addEventListener("click",resetDemo);
+document.getElementById("danmaku-toggle").addEventListener("click",toggleDanmaku);
+document.querySelectorAll("[data-density]").forEach(b=>b.addEventListener("click",()=>setDensity(b.dataset.density)));
+document.getElementById("tick").addEventListener("click",()=>{const n=tickDanmaku();
+ if(!n)announceThrottled("当前不在直播中或弹幕已关闭，未模拟新弹幕",true);});
+document.getElementById("auto-toggle").addEventListener("click",()=>setAuto(!state.auto));
+document.getElementById("send-form").addEventListener("submit",e=>{e.preventDefault();
+ const input=document.getElementById("danmaku-input");
+ if(sendDanmaku(input.value))input.value="";});
+pushLog("已进入直播间《燃脂 HIIT 间歇》（弹幕脚本模拟）");
+tickDanmaku();renderAll();
+</script>
+</body>
+</html>
