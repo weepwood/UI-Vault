@@ -1459,6 +1459,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 WCAG 的对比度公式与阈值、MDN 的颜色表达形式，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。场景与色值均为自写虚构。
 - 链式内嵌第 157 轮（2026-12-07，主题：颜色选择实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 162. [在线昼夜交替 · 时刻映射、关键帧插值与色温派生](../demos/curated/day-night-lab/index.html)
+
+- 来源：[MDN · \<color-interpolation-method\> CSS 类型](https://developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method)（渐变、color-mix 等以该类型指定插值色空间；极坐标色空间可附色相插值方法 shorter / longer / increasing / decreasing hue，缺省为 shorter hue，规范为 CSS Color Module Level 5）；实施前实际打开官方文档页核实，上游 MDN Web Docs 为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`。自觉差异如实标注：以手写纯函数在 HSL 空间复现 shorter hue 插值（为可断言），关键帧时刻与色值、日弧公式、色温映射与播放速度均为自定口径，未实现其余三种色相方法。
+- 文件：`demos/curated/day-night-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与关键帧均为本地虚构占位（云岭观测站天空面板），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：时刻只存一份分钟数（浮点，[0, 1440)），六个关键帧（夜半 0:00 / 拂晓 5:30 / 黎明 7:30 / 正午 12:00 / 黄昏 18:30 / 入夜 21:30，各带天空 HSL）由 `segmentOf` 定位当前段，`skyColorOf` 在相邻帧间插值——色相经 `hueDelta` 归一到 (−180, 180°] 走最短弧（如拂晓 265° → 黎明 28° 走 +123°），饱和度与明度线性 lerp，末段跨午夜回绕；太阳与月亮高度角由 `arcAltitude` 正弦日弧派生（太阳 6:00 升、18:00 落、峰值 62°；月亮 19:00 升、次日 7:00 落、峰值 48°），等效色温 `temperatureOf` 由太阳高度角线性映射 1800–6600K，时段名与距下一关键帧分钟数同源派生；一切改时刻只经单入口 `setTimeOfDay`（滑杆、步进、预设、播放汇入，非有限值记 bad-value 拦截，越界回绕不钳制，同值短路），播放经 `stepFrame` 逻辑时钟推进（单步钳制 100ms）、速度四档经 `setSpeed` 切换（未知档记 bad-speed），跨日累计 days，`scanPeriod` 只在时段名变化时计数并播报一次；减少动效时自动时钟停转、改「推进 10 秒」经 `advanceTime` 分片走同一推进路径。与 count-up-lab 的区别是时刻驱动的关键帧插值对单值 tween 到目标，与 parallax-lab 的区别是时刻驱动对滚动驱动位移，与 word-reveal-lab 的区别是带回绕与双向跳变的时刻映射对单调阅读进度，与 spring-bounce-lab 的区别是无速度状态的纯函数决定对弹簧积分结算，与 color-picker-lab 的区别是颜色作派生呈现对颜色作编辑校验对象。
+- 优先精调：setTimeOfDay 的回绕与短路口径、KEYFRAMES 的帧位与色值挑选、hueDelta 的最短路径归一、arcAltitude 的升落与峰值常数、播放速度四档与时段单次播报。
+- 授权边界：仅参考 MDN 的色相插值方法口径，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。场景与关键帧均为自写虚构。
+- 链式内嵌第 158 轮（2026-12-07，主题：昼夜交替实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
