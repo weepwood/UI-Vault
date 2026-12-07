@@ -1423,6 +1423,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG Meter 模式的 aria 条目与 MDN 的 HTML meter 三分段语义，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。数值均为自写虚构。
 - 链式内嵌第 152 轮（2026-12-07，主题：计量表实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 158. [在线滚动吸附 · 惯性滑行、吸附落点与静止判定](../demos/curated/scroll-snap-lab/index.html)
+
+- 来源：[MDN Web Docs · Basic concepts of scroll snap](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap/Basic_concepts)（`scroll-snap-type` 在滚动容器上声明吸附轴向与严格程度：mandatory 要求滚动结束时必须吸附到某个吸附点，proximity 只在接近吸附点时才吸附、确切距离由浏览器决定；`scroll-snap-align` 在子元素上声明对齐点，另有 scroll-snap-stop、scroll-margin 与 scroll-padding）；实施前实际打开官方文档页核实，上游 MDN Web Docs 为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`。自觉差异如实标注：以逻辑时钟 + 纯函数派生替代浏览器原生吸附行为（为可断言），proximity 距离改为可调数值阈值，惯性衰减、静止判定与落点播报均为自定口径。
+- 文件：`demos/curated/scroll-snap-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与图版均为本地虚构占位（云岭观测站图版横滚带 7 张定宽图版，CSS 渐变示意、无真实照片），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：几何全部派生——图版定宽 304px、步距 320px、视口逻辑宽 624px、最大行程 1600px，吸附点由各图版起点钳制到最大行程后去重得到 6 个落点（第 7 张起点被钳到 1600、与第 6 张共用末点），页号由吸附点下标派生；滚动只经单入口 `setScroll`（拖动汇入、bad-value 拦截、定位即取消进行中的滑行/补间），甩动经 `fling` / `releaseScroll` 出手，惯性滑行由逻辑时钟 `stepFrame` 推进、速度按每秒保留率指数衰减，撞界或速度低于静止阈值即进入结算；落点经 `snapTargetFor` 按两档口径裁决（mandatory 必落最近吸附点 / proximity 距最近点超过阈值就地停住计 stays），吸附补间 260ms 落位，`finishSettle` 只在页号变化时播报一次；改口径、衰减与阈值只影响下一次结算。与 marquee-lab 的区别是有限行程加落点裁决对整轨取模循环，与 scroll-reveal-lab 的区别是滚动位置本身是被裁决对象，与 word-reveal-lab 的区别是停下之后还有惯性与吸附两段状态机，与 carousel-lab 的区别是页号只是派生读数、proximity 下可停在非吸附像素。
+- 优先精调：snapTargetFor 的两档裁决、stepFrame 的静止判定与相位接力、SNAP_POINTS 的钳制去重派生、setScroll 的定位取消口径、finishSettle 的页号变化单次播报。
+- 授权边界：仅参考 MDN Scroll Snap 的两档严格程度与吸附点概念，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。图版均为自写虚构。
+- 链式内嵌第 153 轮（2026-12-07，主题：滚动吸附实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
