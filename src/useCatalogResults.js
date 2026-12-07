@@ -16,7 +16,7 @@ export function useCatalogResults(state){
   const compact=!query?.trim()&&!favoritesOnly&&!importedOnly&&!curatedOnly&&!reuse&&
     (category==='all'||category==='style')&&(!state.groupBy||state.groupBy==='none')&&sort!=='project'&&!Object.values(selectedFacets).some(value=>facetSelection(value).length);
   const theme=consolidatedThemeOf(state.active);
-  const activeId=theme&&theme.alternate===state.active?.id?state.active.id:null;
+  const activeId=theme&&theme.alternates.includes(state.active?.id)?state.active.id:null;
   const filtered=useMemo(()=>compact?compactThemeBrowse(matches,{activeId,favorites}):matches,[matches,compact,activeId,favorites]);
   const facets=useMemo(()=>catalogFacetOptions(tagAssets,selectedFacets),[tagAssets,selectedFacets]);
   const tags=useMemo(()=>facets.tag.map(item=>item.value),[facets.tag]);
