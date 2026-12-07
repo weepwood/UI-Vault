@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线颜色选择 · 色值派生、对比度校验与色板口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 通过（绿）、--warn 未达/拦截（橙红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台三条背景样例条整宽排列，样例条内含大文本与正文两档字号，对比结论以文字标签呈现、不只靠颜色区分。
+   数据口径：当前色只存一份 HSL（{h, s, l}，整数通道），RGB / HEX / 相对亮度 / 对比度 / 配色建议全部由纯函数派生，不另存第二份色值；色相 wrapHue 回绕到 [0, 360)，饱和度与明度钳制到 [0, 100] 并计 clamps。
+   改色口径：一切改色只经单入口 setColor（色板预设 applyPreset、HSL 步进 stepChannel / 滑杆 setChannel、HEX 解析 applyHex、最近使用 applyHistory 全部汇入）；通道缺失或非有限值记 bad-channel 拦截，HEX 文本不合格式族（只收可选 # 加 3 或 6 位十六进制）记 bad-hex 拦截，拦截不改当前色。
+   对比度口径：contrastOf 按 WCAG 2.x 定义——通道先按 0.04045 阈值线性化，相对亮度 L = 0.2126R + 0.7152G + 0.0722B，对比度 = (L1 + 0.05) / (L2 + 0.05)（L1 为较亮者）；verdictOf 以未四舍五入的比值判定：正文 AA ≥ 4.5、大文本 AA ≥ 3、正文 AAA ≥ 7、大文本 AAA ≥ 4.5（WCAG 注明阈值比较不取整，4.499 不算通过 4.5）。三个候选背景（纸面白 / 墨色 / 品牌蓝）各存一份 HSL，结论逐背景派生，同一前景换背景可翻转。
+   历史口径：最近使用由 setColor 成功改色时维护——按 h/s/l 精确去重、最新在前、封顶 HISTORY_MAX=8；滑杆拖动中（input 事件）只改色不记历史，松手（change 事件）经 commitHistory 记一次，避免拖动中间值灌满历史。
+   建议口径：配色建议由 suggestionsOf 按色相旋转派生（互补 +180°、相邻 ±30°、三角色 +120° / +240°，饱和度与明度沿用当前色），只呈现色块与 HEX，不接 setColor、不自动采用。
+   播报口径：改色结论与拦截经 aria-live 播报（announce 内置节流）；逐项读数由 colorReadout 与 summary 同源派生。
+   减少动效口径：prefers-reduced-motion 时只关过渡，派生与校验口径完整保留（本实验无时钟动画）。
+   与 slider-lab 的区别：对方是通用单值滑杆的多路径改值收敛，值本身没有派生语义；本实验三条 HSL 滑杆只是入口之一，核心是单数据源派生（RGB/HEX/亮度）与 WCAG 对比度校验。与 meter-lab 的区别：对方是只读计量按 low/high/optimum 分段定等级，本实验的颜色是可编辑的、结论是对候选背景的对比度判定。与 eyewear-lab 的区别：对方配色只是配镜场景的附带呈现，没有色值派生与对比度状态机。
+   数据边界：场景、预设与背景均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.step{border:1px solid var(--line);background:#fff;border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:16px;line-height:1}
+button.step:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:110px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:120px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.chlab{min-width:74px;font-size:14px}
+.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.swatch{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff;text-align:left}
+.swatch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.swatch .chip{display:block;height:30px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}
+.swatch .nm{display:block;font-size:12px;margin-top:4px}
+.swatch .hx{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hist{display:flex;flex-wrap:wrap;gap:6px}
+.hist button{width:34px;height:34px;border-radius:8px;border:1px solid rgba(0,0,0,.2);cursor:pointer;padding:0}
+.hist button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.pass{background:#e6f4ea;color:var(--ok)}
+.tag.fail{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stagebox{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff}
+.bigswatch{border-radius:10px;border:1px solid rgba(0,0,0,.15);padding:16px;color:#fff;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+.bigswatch .hx{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.bigswatch .fm{font-size:13px;font-variant-numeric:tabular-nums;opacity:.92}
+.banner{border-radius:10px;border:1px solid rgba(0,0,0,.15);padding:12px 14px;margin-top:12px}
+.banner .big{font-size:20px;font-weight:700}
+.banner .small{font-size:13px}
+.banner .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.suggest{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(max-width:560px){.suggest{grid-template-columns:repeat(3,1fr)}}
+.suggest .cell{border:1px solid var(--line);border-radius:10px;padding:6px}
+.suggest .chip{display:block;height:30px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}
+.suggest .nm{display:block;font-size:12px;margin-top:4px}
+.suggest .hx{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线颜色选择 · 色值派生、对比度校验与色板口径</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站告警配色台。当前色只存一份 HSL，RGB、HEX 与相对亮度全部派生；对比度按 WCAG 公式对纸面白、墨色、品牌蓝三个候选背景逐一判定 AA / AAA——同一前景换个背景，结论就会翻转。配色建议只呈现不采用。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>色板预设</h2>
+<div class="swatches" id="presets"></div>
+<h2 style="margin-top:18px">HSL 通道</h2>
+<div id="channels"></div>
+<p class="muted">滑杆与步进都汇入同一入口：色相回绕（360° 即 0°），饱和度与明度钳制在 0–100。滑杆拖动中不记历史，松手记一次。</p>
+<h2 style="margin-top:18px">HEX 输入</h2>
+<div class="row">
+<label class="sr" for="hex-input">十六进制色值，如 #0F62FE 或 F09</label>
+<input type="text" id="hex-input" placeholder="#0F62FE" autocomplete="off" spellcheck="false">
+<button class="act" type="button" id="hex-apply">应用</button>
+</div>
+<p class="muted">接受可选的 # 加 3 位或 6 位十六进制（不分大小写），其余写法记 bad-hex 拦截、不改当前色。</p>
+<h2 style="margin-top:18px">最近使用</h2>
+<div class="hist" id="history"></div>
+<p class="muted" id="history-note">尚无历史：成功改色后按最新在前记录，精确去重、封顶 8 条。</p>
+<div class="row">
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="readout-table" aria-label="颜色状态逐项读数"></table>
+<div class="feedback" id="feedback">正在初始化配色台…</div>
+</section>
+<section class="card" aria-label="颜色选择舞台">
+<h2>舞台 · 云岭观测站告警配色台</h2>
+<div class="stagebox">
+<div class="bigswatch" id="bigswatch">
+<span class="hx" id="big-hex">#1059C6</span>
+<span class="fm" id="big-fmt">hsl(216, 85%, 42%) · rgb(16, 89, 198)</span>
+</div>
+<div id="banners"></div>
+</div>
+<h2 style="margin-top:18px">对比度校验（当前色作前景）</h2>
+<table class="items" id="contrast-table" aria-label="当前色对三个候选背景的对比度结论"></table>
+<p class="muted">判定用未四舍五入的比值：正文 AA ≥ 4.5、大文本 AA ≥ 3、正文 AAA ≥ 7、大文本 AAA ≥ 4.5。比值显示为两位小数仅供阅读。</p>
+<h2 style="margin-top:18px">配色建议（只呈现，不采用）</h2>
+<div class="suggest" id="suggestions"></div>
+<p class="muted">建议色由当前色相旋转派生、饱和度与明度不变；点它们不会改色——要采用请把 HEX 抄进上方输入框，仍走同一校验入口。</p>
+</section>
+</div>
+<footer>对比度口径依据 <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">WCAG 2.x · Contrast (Minimum) 理解文档</a>（对比度 = (L1 + 0.05) / (L2 + 0.05)，相对亮度按 sRGB 线性化后以 0.2126 / 0.7152 / 0.0722 加权；AA 正文 4.5:1、大文本 3:1，AAA 正文 7:1、大文本 4.5:1，阈值比较不取整），WCAG 为 W3C 标准；颜色格式（十六进制、rgb()、hsl()）对照 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value">MDN · &lt;color&gt; CSS 类型</a>，上游 MDN Web Docs（mdn/content）为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。本实验以手写纯函数派生替代浏览器与工具的内置换算，单入口、拦截计数、历史封顶与建议不采用均为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。场景、预设与背景均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const HISTORY_MAX=8;
+const AA_NORMAL=4.5,AA_LARGE=3,AAA_NORMAL=7,AAA_LARGE=4.5;
+const INITIAL={h:216,s:85,l:42};
+const PRESETS=[
+{name:'告警红',h:4,s:78,l:46},
+{name:'琥珀警示',h:36,s:95,l:45},
+{name:'正常绿',h:145,s:63,l:32},
+{name:'信息蓝',h:216,s:90,l:50},
+{name:'雾紫',h:262,s:45,l:55},
+{name:'深空灰',h:220,s:12,l:28}];
+const BACKGROUNDS=[
+{id:'paper',name:'纸面白',hsl:{h:0,s:0,l:100}},
+{id:'ink',name:'墨色',hsl:{h:222,s:24,l:11}},
+{id:'brand',name:'品牌蓝',hsl:{h:219,s:99,l:53}}];
+const CHANNELS=[
+{key:'h',name:'色相 H',min:0,max:360,step:5,unit:'°'},
+{key:'s',name:'饱和度 S',min:0,max:100,step:2,unit:'%'},
+{key:'l',name:'明度 L',min:0,max:100,step:2,unit:'%'}];
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function wrapHue(h){return ((h%360)+360)%360;}
+function channelByKey(key){for(let i=0;i<CHANNELS.length;i+=1){if(CHANNELS[i].key===key)return CHANNELS[i];}return null;}
+function rgbOf(hsl){const h=wrapHue(hsl.h)/360,s=clamp(hsl.s,0,100)/100,l=clamp(hsl.l,0,100)/100;
+const c=(1-Math.abs(2*l-1))*s;const x=c*(1-Math.abs((h*6)%2-1));const m=l-c/2;
+let r=0,g=0,b=0;const seg=Math.floor(h*6)%6;
+if(seg===0){r=c;g=x;}else if(seg===1){r=x;g=c;}else if(seg===2){g=c;b=x;}
+else if(seg===3){g=x;b=c;}else if(seg===4){r=x;b=c;}else{r=c;b=x;}
+return{r:Math.round((r+m)*255),g:Math.round((g+m)*255),b:Math.round((b+m)*255)};}
+function hexOf(hsl){const rgb=rgbOf(hsl);
+function p2(v){const t=v.toString(16).toUpperCase();return t.length<2?'0'+t:t;}
+return '#'+p2(rgb.r)+p2(rgb.g)+p2(rgb.b);}
+function hslOfRgb(r,g,b){const rn=r/255,gn=g/255,bn=b/255;
+const max=Math.max(rn,gn,bn),min=Math.min(rn,gn,bn);const l=(max+min)/2;
+if(max===min)return{h:0,s:0,l:Math.round(l*100)};
+const d=max-min;const s=l>0.5?d/(2-max-min):d/(max+min);
+let h=0;
+if(max===rn)h=((gn-bn)/d+(gn<bn?6:0));
+else if(max===gn)h=(bn-rn)/d+2;
+else h=(rn-gn)/d+4;
+return{h:Math.round(h*60),s:Math.round(s*100),l:Math.round(l*100)};}
+function parseHex(text){if(typeof text!=='string')return null;
+let t=text.trim();if(t.charAt(0)==='#')t=t.slice(1);
+if(/^[0-9a-fA-F]{3}$/.test(t))t=t.charAt(0)+t.charAt(0)+t.charAt(1)+t.charAt(1)+t.charAt(2)+t.charAt(2);
+if(!/^[0-9a-fA-F]{6}$/.test(t))return null;
+return hslOfRgb(parseInt(t.slice(0,2),16),parseInt(t.slice(2,4),16),parseInt(t.slice(4,6),16));}
+function linearChannel(c8){const v=c8/255;
+return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+function luminanceOf(hsl){const rgb=rgbOf(hsl);
+return 0.2126*linearChannel(rgb.r)+0.7152*linearChannel(rgb.g)+0.0722*linearChannel(rgb.b);}
+function contrastOf(fgHsl,bgHsl){const a=luminanceOf(fgHsl),b=luminanceOf(bgHsl);
+const hi=Math.max(a,b),lo=Math.min(a,b);return (hi+0.05)/(lo+0.05);}
+function verdictOf(ratio){return{aa:ratio>=AA_NORMAL,aaa:ratio>=AAA_NORMAL,
+aaLarge:ratio>=AA_LARGE,aaaLarge:ratio>=AAA_LARGE,
+level:ratio>=AAA_NORMAL?'AAA':(ratio>=AA_NORMAL?'AA':(ratio>=AA_LARGE?'仅大文本 AA':'未达 AA'))};}
+function suggestionsOf(hsl){function rot(name,deg){return{name:name,hsl:{h:wrapHue(hsl.h+deg),s:hsl.s,l:hsl.l}};}
+return[rot('互补 +180°',180),rot('相邻 −30°',-30),rot('相邻 +30°',30),rot('三角色 +120°',120),rot('三角色 +240°',240)];}
+const state={color:{h:INITIAL.h,s:INITIAL.s,l:INITIAL.l},history:[],
+counts:{sets:0,clamps:0},rejects:{badHex:0,badChannel:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function sameColor(a,b){return a.h===b.h&&a.s===b.s&&a.l===b.l;}
+function pushHistory(color){const key=color.h+'/'+color.s+'/'+color.l;
+state.history=state.history.filter(function(c){return (c.h+'/'+c.s+'/'+c.l)!==key;});
+state.history.unshift({h:color.h,s:color.s,l:color.l});
+if(state.history.length>HISTORY_MAX)state.history.length=HISTORY_MAX;}
+function commitHistory(){pushHistory(state.color);hooks.render();return true;}
+function setColor(next,record){const rec=record!==false;
+if(!next||!isFinite(Number(next.h))||!isFinite(Number(next.s))||!isFinite(Number(next.l))){
+state.rejects.badChannel+=1;
+setFeedback('改色被拦截：HSL 三通道必须都是有限数值（bad-channel）。','warn',true);hooks.render();return false;}
+const rawS=Number(next.s),rawL=Number(next.l);
+const normalized={h:Math.round(wrapHue(Number(next.h))),s:Math.round(clamp(rawS,0,100)),l:Math.round(clamp(rawL,0,100))};
+if(rawS<0||rawS>100||rawL<0||rawL>100)state.counts.clamps+=1;
+if(sameColor(normalized,state.color)){
+setFeedback('已是当前色 '+hexOf(normalized)+'，不重复记数。','',false);hooks.render();return true;}
+state.color=normalized;state.counts.sets+=1;
+if(rec)pushHistory(normalized);
+const r=colorReadout();const best=r.backgrounds.reduce(function(a,b){return b.ratio>a.ratio?b:a;},r.backgrounds[0]);
+setFeedback('已改色为 '+r.hex+'（hsl('+r.h+', '+r.s+'%, '+r.l+'%)）：最佳背景是'+best.name+'，对比度 '+best.ratio.toFixed(2)+':1（'+best.level+'）。','ok',true);
+hooks.render();return true;}
+function setChannel(key,value){const ch=channelByKey(key);
+if(!ch){state.rejects.badChannel+=1;
+setFeedback('改色被拦截：未知通道（bad-channel）。','warn',true);hooks.render();return false;}
+const next={h:state.color.h,s:state.color.s,l:state.color.l};next[key]=value;
+return setColor(next,true);}
+function stepChannel(key,dir){const ch=channelByKey(key);
+if(!ch){state.rejects.badChannel+=1;
+setFeedback('改色被拦截：未知通道（bad-channel）。','warn',true);hooks.render();return false;}
+const next={h:state.color.h,s:state.color.s,l:state.color.l};
+next[key]=state.color[key]+(dir<0?-ch.step:ch.step);
+return setColor(next,true);}
+function applyHex(text){const parsed=parseHex(text);
+if(!parsed){state.rejects.badHex+=1;
+setFeedback('HEX 被拦截：只接受可选 # 加 3 或 6 位十六进制（bad-hex），当前色不变。','warn',true);hooks.render();return false;}
+return setColor(parsed,true);}
+function applyPreset(index){const p=PRESETS[index];
+if(!p){state.rejects.badChannel+=1;
+setFeedback('预设被拦截：下标越界（bad-channel）。','warn',true);hooks.render();return false;}
+return setColor({h:p.h,s:p.s,l:p.l},true);}
+function applyHistory(index){const c=state.history[index];
+if(!c){state.rejects.badChannel+=1;
+setFeedback('历史被拦截：下标越界（bad-channel）。','warn',true);hooks.render();return false;}
+return setColor({h:c.h,s:c.s,l:c.l},true);}
+function colorReadout(){const c=state.color;const rgb=rgbOf(c);
+const bgs=BACKGROUNDS.map(function(bg){const ratio=contrastOf(c,bg.hsl);const v=verdictOf(ratio);
+return{id:bg.id,name:bg.name,bgHex:hexOf(bg.hsl),ratio:Math.round(ratio*100)/100,
+aa:v.aa,aaa:v.aaa,aaLarge:v.aaLarge,aaaLarge:v.aaaLarge,level:v.level};});
+return{h:c.h,s:c.s,l:c.l,rgb:rgb,hex:hexOf(c),
+luminance:Math.round(luminanceOf(c)*10000)/10000,backgrounds:bgs};}
+function summary(){const r=colorReadout();
+return Object.assign({},r,{sets:state.counts.sets,clamps:state.counts.clamps,
+badHex:state.rejects.badHex,badChannel:state.rejects.badChannel,
+history:state.history.map(function(c){return hexOf(c);}),historyLen:state.history.length});}
+function resetAll(){state.color={h:INITIAL.h,s:INITIAL.s,l:INITIAL.l};state.history=[];
+state.counts={sets:0,clamps:0};state.rejects={badHex:0,badChannel:0};
+setFeedback('已全部复位：回到初始信息蓝 '+hexOf(INITIAL)+'，历史与统计清零。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+document.getElementById('presets').innerHTML=PRESETS.map(function(p,i){
+return '<button class="swatch" type="button" data-preset="'+i+'" aria-label="应用预设 '+escapeHtml(p.name)+' '+hexOf(p)+'">'
++'<span class="chip" style="background:'+hexOf(p)+'"></span>'
++'<span class="nm">'+escapeHtml(p.name)+'</span><span class="hx">'+hexOf(p)+'</span></button>';}).join('');
+document.getElementById('channels').innerHTML=CHANNELS.map(function(ch){
+return '<div class="row"><span class="chlab" id="lab-'+ch.key+'">'+ch.name+'</span>'
++'<button class="step" type="button" data-step="-1" data-ch="'+ch.key+'" aria-label="'+ch.name+' 减小 '+ch.step+ch.unit+'">−</button>'
++'<input type="range" id="slider-'+ch.key+'" min="'+ch.min+'" max="'+ch.max+'" step="1" value="0" aria-labelledby="lab-'+ch.key+'">'
++'<button class="step" type="button" data-step="1" data-ch="'+ch.key+'" aria-label="'+ch.name+' 增大 '+ch.step+ch.unit+'">+</button>'
++'<span class="rval" id="val-'+ch.key+'"></span></div>';}).join('');
+function renderAll(){const s=summary();
+document.getElementById('bigswatch').style.background=s.hex;
+document.getElementById('big-hex').textContent=s.hex;
+document.getElementById('big-fmt').textContent='hsl('+s.h+', '+s.s+'%, '+s.l+'%) · rgb('+s.rgb.r+', '+s.rgb.g+', '+s.rgb.b+') · 相对亮度 '+s.luminance.toFixed(4);
+document.getElementById('banners').innerHTML=s.backgrounds.map(function(b){
+return '<div class="banner" style="background:'+b.bgHex+'">'
++'<div class="big" style="color:'+s.hex+'">告警：三号机柜温度越限</div>'
++'<div class="small" style="color:'+s.hex+'">正文样例：当前色作为文字色，落在'+escapeHtml(b.name)+'（'+b.bgHex+'）背景上。</div>'
++'<div class="meta"><span class="tag '+(b.aa?'pass':'fail')+'">'+escapeHtml(b.name)+' · '+b.ratio.toFixed(2)+':1 · '+escapeHtml(b.level)+'</span></div></div>';}).join('');
+document.getElementById('contrast-table').innerHTML='<tr><th>背景</th><th>对比度</th><th>AA 正文</th><th>AA 大文本</th><th>AAA 正文</th><th>AAA 大文本</th></tr>'
++s.backgrounds.map(function(b){function cell(ok){return '<td><span class="tag '+(ok?'pass':'fail')+'">'+(ok?'通过':'未达')+'</span></td>';}
+return '<tr><td>'+escapeHtml(b.name)+' '+b.bgHex+'</td><td class="num">'+b.ratio.toFixed(2)+':1</td>'+cell(b.aa)+cell(b.aaLarge)+cell(b.aaa)+cell(b.aaaLarge)+'</tr>';}).join('');
+document.getElementById('suggestions').innerHTML=suggestionsOf(state.color).map(function(sg){
+return '<div class="cell"><span class="chip" style="background:'+hexOf(sg.hsl)+'"></span>'
++'<span class="nm">'+escapeHtml(sg.name)+'</span><span class="hx">'+hexOf(sg.hsl)+'</span></div>';}).join('');
+CHANNELS.forEach(function(ch){const slider=document.getElementById('slider-'+ch.key);
+slider.value=String(state.color[ch.key]);
+document.getElementById('val-'+ch.key).textContent=state.color[ch.key]+ch.unit;});
+document.getElementById('history').innerHTML=state.history.map(function(c,i){
+return '<button type="button" data-history="'+i+'" style="background:'+hexOf(c)+'" aria-label="应用最近使用色 '+hexOf(c)+'" title="'+hexOf(c)+'"></button>';}).join('');
+document.getElementById('history-note').textContent=state.history.length?('最近使用 '+state.history.length+' 条（封顶 '+HISTORY_MAX+'）：点色块经同一入口改色。'):'尚无历史：成功改色后按最新在前记录，精确去重、封顶 8 条。';
+document.getElementById('stats').innerHTML='<div><b>'+s.hex+'</b><span>当前色 HEX（派生）</span></div><div><b>'+s.luminance.toFixed(4)+'</b><span>相对亮度（派生）</span></div><div><b>'+s.sets+' 次</b><span>成功改色</span></div><div><b>'+s.historyLen+' 条</b><span>最近使用历史</span></div>';
+document.getElementById('readout-table').innerHTML='<tr><th>量</th><th style="text-align:right">读数</th></tr>'
++'<tr><td>HSL（唯一存储）</td><td class="num">'+s.h+'° / '+s.s+'% / '+s.l+'%</td></tr>'
++'<tr><td>RGB（派生）</td><td class="num">'+s.rgb.r+' / '+s.rgb.g+' / '+s.rgb.b+'</td></tr>'
++s.backgrounds.map(function(b){return '<tr><td>对'+escapeHtml(b.name)+'结论</td><td class="num">'+b.ratio.toFixed(2)+':1 · '+escapeHtml(b.level)+'</td></tr>';}).join('')
++'<tr><td>钳制 / 拦截（坏 HEX / 坏通道）</td><td class="num">'+s.clamps+' / '+s.badHex+' / '+s.badChannel+' 次</td></tr>';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'),function(btn){
+btn.addEventListener('click',function(){applyPreset(Number(btn.getAttribute('data-preset')));});});
+CHANNELS.forEach(function(ch){
+const slider=document.getElementById('slider-'+ch.key);
+slider.addEventListener('input',function(ev){const next={h:state.color.h,s:state.color.s,l:state.color.l};next[ch.key]=Number(ev.target.value);setColor(next,false);});
+slider.addEventListener('change',function(){commitHistory();});});
+Array.prototype.forEach.call(document.querySelectorAll('[data-step]'),function(btn){
+btn.addEventListener('click',function(){stepChannel(btn.getAttribute('data-ch'),Number(btn.getAttribute('data-step')));});});
+document.getElementById('history').addEventListener('click',function(ev){
+const btn=ev.target.closest?ev.target.closest('[data-history]'):null;
+if(btn)applyHistory(Number(btn.getAttribute('data-history')));});
+function submitHex(){applyHex(document.getElementById('hex-input').value);}
+document.getElementById('hex-apply').addEventListener('click',submitHex);
+document.getElementById('hex-input').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();submitHex();}});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+setFeedback('配色台就绪：初始色 '+hexOf(INITIAL)+' 在纸面白上达 AA、在墨色与品牌蓝上未达——同一前景换背景结论翻转，拖动明度滑杆看三条结论如何一起变。','',false);
+renderAll();
+</script>
+</main>
+</body>
+</html>

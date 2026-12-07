@@ -1450,6 +1450,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Motion spring() 的物理参数与静止判定口径，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。场景均为自写虚构。
 - 链式内嵌第 156 轮（2026-12-07，主题：弹性回弹实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 161. [在线颜色选择 · 色值派生、对比度校验与色板口径](../demos/curated/color-picker-lab/index.html)
+
+- 来源：[WCAG 2.x · Contrast (Minimum) 理解文档](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)（对比度 = (L1 + 0.05) / (L2 + 0.05)，相对亮度按 sRGB 线性化——通道 ≤ 0.04045 除以 12.92、否则 ((c + 0.055) / 1.055) ^ 2.4——再以 0.2126 / 0.7152 / 0.0722 加权；AA 正文 4.5:1、大文本 3:1，AAA 正文 7:1、大文本 4.5:1，阈值比较不取整）与 [MDN · \<color\> CSS 类型](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value)（十六进制、rgb()、hsl() 等颜色表达形式）；实施前实际打开两页核实，WCAG 为 W3C 标准，MDN Web Docs 为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`。自觉差异如实标注：HSL 单一数据源、三个候选背景、单入口与拦截计数、历史封顶、建议不采用均为自定口径，HEX 只收 3 / 6 位不收带 alpha 写法。
+- 文件：`demos/curated/color-picker-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与数值均为本地虚构占位（云岭观测站告警配色台），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：当前色只存 {h, s, l} 一份，RGB / HEX / 相对亮度由 `rgbOf` / `hexOf` / `luminanceOf` 纯函数派生；一切改色只经单入口 `setColor`（色板预设、HSL 步进 / 滑杆、HEX 解析、最近使用全部汇入），校验顺序为通道有限性（bad-channel 拦截）→ 色相回绕 → 饱和度 / 明度钳制计 clamps → 同值短路；HEX 经 `parseHex` 只接受可选 # 加 3 或 6 位十六进制、3 位逐位加倍，其余记 bad-hex 拦截不改色；`contrastOf` 对纸面白 / 墨色 / 品牌蓝三个候选背景逐一派生比值、`verdictOf` 以未取整比值判定 AA / AAA 四格——初始色 #1059C6 在纸面白上 6.43 达 AA、在墨色 2.73 与品牌蓝 1.31 未达，同前景换背景结论翻转；配色建议由 `suggestionsOf` 按色相旋转派生（互补 / 相邻 / 三角色）只呈现不采用；最近使用历史精确去重、最新在前、封顶 8，滑杆拖动中不记、松手经 `commitHistory` 记一次。与 slider-lab 的区别是色值派生与对比度校验对通用滑杆改值收敛，与 meter-lab 的区别是可编辑颜色的 WCAG 判定对只读分段等级，与 eyewear-lab 的区别是完整的颜色状态机对场景附带配色。
+- 优先精调：setColor 的校验顺序、luminanceOf 的线性化阈值、verdictOf 的不取整判定、suggestionsOf 的旋转派生、历史去重与滑杆记历史口径。
+- 授权边界：仅参考 WCAG 的对比度公式与阈值、MDN 的颜色表达形式，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。场景与色值均为自写虚构。
+- 链式内嵌第 157 轮（2026-12-07，主题：颜色选择实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
