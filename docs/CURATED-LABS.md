@@ -1099,6 +1099,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考点按手势方向，**没有复制 Motion 源码或图标**，未引入其依赖；种子派生、物理步进与并发回收状态机代码为独立实现。元素文案均为自写虚构。
 - 链式内嵌第 115 轮（2026-12-07，主题：点按粒子迸溅实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 122. [在线粘性页脚 · 短内容贴底、长内容推离与临界高度派生](../demos/curated/sticky-footer-lab/index.html)
+
+- 来源：[MDN Web Docs · CSS Layout Cookbook — Sticky footers](https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Sticky_footers) 的粘性页脚模式（要求：内容短时页脚贴在视口底部、内容超过视口底部时页脚被推下去始终位于内容之后；grid 做法为 wrapper min-height:100% + 单列三行 auto/1fr/auto、1fr 行吸收剩余空间，flex 做法为纵向 flex + 正文 flex-grow:1）；实施前实际打开官方页面核实，上游 MDN Web Docs（MDN contributors）文档许可为 CC-BY-SA 2.5，本轮新建已注册参考项目 `ref-mdn-web-docs`（源码仓 mdn/content）。本实验采用 grid 口径，flex 口径只对照提及未实现第二套。
+- 文件：`demos/curated/sticky-footer-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；页面文案为本地虚构访客须知占位，状态只在页面内存，不联网、不保存数据。临界派生与模式切换状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第五篇 layout 类 curated 实验。
+- 当前能力：固定视口 420px 内虚构页面骨架（页眉 56px / 正文 / 页脚 48px），段落高度由 `PARA_HEIGHTS` 数据固定（10 段，渲染按同一数据定高）；临界内容高度 `criticalHeight` = 420−56−48 = 316px 由三者同源派生不写死；正文段落增删单入口 `setCount`（钳制 0–10、非法值拦截），五档预设空/短/临界/长/满（正文 0/136/316/536/688px），其中临界档恰好等于临界高度、仍算贴底且空隙为 0，再加一段立即转推离；模式 `modeFor`、空隙 `gapFor`、最大滚动 `maxScrollFor`、页脚位置 `footerTopFor` 全部同源派生——贴底时页脚恒在距视口顶 372px，推离滚到底时收敛到同一 372px，差别只在到达路径；临界线虚线标记在文档坐标 372px（正文临界终点）随文档滚动；滚动单入口 `setScrollTop` 汇入原生滚动、滑杆、步进按钮与键盘（↑/↓、PageUp/PageDown、Home/End、+/− 增删段），模式真正变化时才经 aria-live 播报；`prefers-reduced-motion` 时直接落位。与 anchor-nav-lab 的区别是无章节语义、研究页脚定位模式（对方为章节 scrollspy），与 frozen-panes-lab 的区别是页脚非 sticky 钉住元素、而是被 1fr 行撑开或被内容推离（对方为表格粘性冻结），与 split-pane-lab 的区别是纵向骨架高度分配而非双栏比例。
+- 优先精调：临界派生口径与恰等于临界的边界取舍、grid 与 flex 实现选型、档位划分与临界档演示设计、临界线标记位置口径、模式切换播报时机。
+- 授权边界：仅参考粘性页脚布局方向，**没有复制 MDN 示例代码**，未引入其依赖；临界派生与模式状态机代码为独立实现。页面文案均为自写虚构。
+- 链式内嵌第 116 轮（2026-12-07，主题：粘性页脚布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
