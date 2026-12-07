@@ -1180,6 +1180,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考三态复选规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。订阅文案与选项均为自写虚构。
 - 链式内嵌第 124 轮（2026-12-07，主题：复选混合态实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 131. [在线开关组 · 即时生效、从属联动与状态播报](../demos/curated/switch-group-lab/index.html)
+
+- 来源：[W3C APG · Switch Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/switch/) 的开关规范（switch 只能取开/关二值、不支持第三种中间态；role=switch，开时 aria-checked="true"、关时为 "false"；开关的标签不得随状态变化而改变；逻辑分组用 role=group + aria-labelledby 指向可见标签；聚焦时 Space 改变状态、Enter 为可选）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。「即时生效」不是 APG 原文条目，而是 switch 区别于 checkbox 的通行产品语义（APG 示例本身即通知偏好与灯光开关），本实验将其显式建模并在 DESIGN 中如实标注来源。
+- 文件：`demos/curated/switch-group-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；设备与提醒设置均为本地虚构占位，状态只在页面内存，不联网、不保存、不控制真实设备。单入口、生效日志、从属停用与待生效状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测站 8 个开关分两组（设备控制/提醒与自动化）——一切拨动汇入单入口 `setSwitch` 统一做布尔校验、id 校验、停用拦截（计数并播报原因）与同值拦截，普通开关改值成功即同步追加带序号的生效记录（`state.log` 只记真正发生的生效，被拦截、同值与待生效意图不入日志，分别走 blocked/cancels 计数）；从属联动——取暖器/除湿机/夜灯以 `dependsOn` 指向总电源，`isDisabled` 现算停用，停用时 aria-disabled、tabindex=-1、点击拦截说明原因，但值保留不被改写，`onCount` 仍按保留值计数、状态文本作「已停用（保留：开）」与「已关闭」分开呈现，总电源重开后从属开关按原值恢复；延迟生效反例——「自动生成日报」拨动先经 `setSwitch` 创建 `pending`（快照创建时的延迟时长），逻辑时钟 `stepFrame`（单步 dt 钳制 100ms）推进倒计时、归零经 `applyPending` 落值并以 kind="delayed" 记入日志，待生效期间 aria-checked 始终呈现已生效旧值、再拨动按目标区分无动作或取消（计 cancels）；延迟时长经 `setDelayMs` 钳制 1–10 秒并按 500ms 取整，改时长不影响已在途的待生效；role=switch + aria-checked 只认已生效值，可访问名由 aria-labelledby 指向固定标签（符合 APG 标签不随状态变化条目），每组 role=group + aria-labelledby；键盘 Tab 逐个、Space 切换（Enter 按 APG 可选条目有意不绑定，理由写在 DESIGN），渲染重建后恢复焦点；倒计时逐秒变化不进 aria-live、只在生效/拦截/取消时节流播报；`prefers-reduced-motion` 时 rAF 停转，改由「推进 500ms」经 `advanceTime` 手动步进同一 stepFrame。与 checkbox-group-lab 的区别是生效语义正相反（对方勾选是待提交的选择且核心在父子派生，本实验拨动即生效并留痕、无父子派生），与 smart-home-lab 的区别是只研究开关控件语义（对方为家居场景模拟），与 segmented-control-lab 的区别是各开关独立二值（对方组内恒一选）。
+- 优先精调：单入口校验与计数口径、生效日志只记真实生效的边界、从属停用保留原值的联动口径、待生效快照时长与取消口径、标签固定与 Enter 不绑定的键盘口径。
+- 授权边界：仅参考开关规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。设备与提醒设置均为自写虚构。
+- 链式内嵌第 125 轮（2026-12-07，主题：开关组实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
