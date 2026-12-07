@@ -1342,6 +1342,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 MDN CSS 动画文档与 WCAG 2.2.2 的行为口径，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。公告均为自写虚构。
 - 链式内嵌第 142 轮（2026-12-07，主题：走马灯实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 149. [在线信息流 · 条目导航、加载追加与阅读位置](../demos/curated/feed-lab/index.html)
+
+- 来源：[W3C APG · Feed Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/feed/)（feed 是随滚动加载新内容的区段、本质是结构而非 widget，读屏在其内用阅读模式；页面负责按含焦点的条目滚动与加载/移除，读屏负责以阅读键移动 DOM 焦点；焦点在流内时 PageDown 下一条、PageUp 上一条、Ctrl+End 到流之后第一个可聚焦元素、Ctrl+Home 到流之前第一个可聚焦元素，该组键无既成惯例、页面应提供易发现的按键说明；容器 role=feed 以 aria-labelledby 命名，条目 role=article 带 aria-labelledby 与强烈建议的 aria-describedby、aria-posinset 与 aria-setsize（已加载总数或总数、未知可为 -1），增删期间容器 aria-busy=true 且完成后必须回 false）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：追加取显式按钮手动触发而非滚动/焦点触发（为把追加时机做成可断言的单入口）、aria-setsize 取已加载总数口径、首/末按钮为键表之外的补充入口。
+- 文件：`demos/curated/feed-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与动态均为本地虚构占位（云岭观测站动态流 18 条、初始加载 12 条、池中 6 条），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：阅读位置只存条目 id、posinset 与阅读下标由 `indexOfId` 对当前条目序现算；一切移动只经单入口 `setReading`（点选、PageDown/PageUp 经 `stepReading`、首/末经 `goBoundary` 汇入），bad-id / at-first / at-last / same-item / pool-empty / bad-target 六类拦截分别计数，落位即记入已读集合、已读数同源派生；追加只经 `appendItems` 从池首按序补入（池空拦截），不改正在读条目身份、只改 setsize；删除只经 `removeItem`——删正在读条目落到下一条、无下一条落上一条、删空进空态，删其之前条目时序号前移而身份不变，下标漂移由逐条读数直接呈现；Ctrl+End / Ctrl+Home 经 `jumpOut` 移出 feed、落点以读数呈现且阅读位置不变；条目集合变化才重建节点（期间 aria-busy），位置变化只原位更新属性；aria-live 只播报追加、删除与跳出结论。与 virtual-scroll-lab 的区别是全量渲染与 id 锚定而非窗口渲染与下标定位，与 email-thread-lab 的区别是无展开态、只有阅读位置与增删，与 notification-center-lab 的区别是不做通知管理、已读只是曾读过的派生记录，与 listbox-lab 的区别是结构而非 widget、没有选中概念，与普通资产 animated-list-feed 的区别是把 feed 语义与增删锚定摊开为实验台（对方为顶部滑入的入场动效成品）。
+- 优先精调：setReading 的单入口与拦截顺序、appendItems 的池序补入、removeItem 的删除落点口径、jumpOut 的流外落点、itemReadout 的 posinset/setsize 派生。
+- 授权边界：仅参考 APG Feed 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。动态均为自写虚构。
+- 链式内嵌第 143 轮（2026-12-07，主题：信息流实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
