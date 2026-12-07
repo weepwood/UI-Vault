@@ -1288,6 +1288,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Status indicators 模式与 Svelte BadgeIndicator 文档的徽章口径方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。消息中心与计数均为自写虚构。
 - 链式内嵌第 136 轮（2026-12-07，主题：计数徽章实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 143. [在线日期输入 · 文本解析、格式校验与日历派生](../demos/curated/date-input-lab/index.html)
+
+- 来源：[Carbon Design System · Date picker 用法](https://carbondesignsystem.com/components/date-picker/usage/)（简单日期输入适合用户记得住的日期、只用文本字段不必打开日历；日期格式说明应作为 helper text 出现在字段下方或与标签同行、不能只放在 placeholder 里否则输入后消失；日期格式随地区不同——有的用月/日/年、有的用年-月-日，分隔符有横线也有斜线；无效字段应被清晰标记、且只标记真正触发错误的那个字段；用 min/max 日期约束可选范围以防用户出错；即使配日历也要保留文本录入的简单方式）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。历法规则（闰年、每月天数）与星期派生为公历常识口径、按公历算法独立实现。三种格式族、四类拦截分类、范围三档与固定演示基准日为本实验自定口径，不冒充原文。
+- 文件：`demos/curated/date-input-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与日期均为本地虚构占位（云岭观测站观测日志日期录入），状态只在页面内存，不联网、不保存。文本解析与日历派生为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切录入只经单入口 `commitDate`——先 `normalizeText`（全角数字与全角分隔符归一、trim），再由 `parseDateText` 按格式族拆分（分隔符族 YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD 同一分隔符、中文族 YYYY年M月D日、紧凑族 YYYYMMDD），拆分后用 `daysInMonth`（含闰年规则）逐项校验，bad-format / bad-month / bad-day / out-of-range 四类拦截按格式→月→日→范围顺序分别计数、同一错误只有一个归因，bad-day 附该月天数，失败保留原文不改当前值；合法日期归一 ISO 并经 `entryReadout` 派生星期、本月天数、闰年、本月第几周与距基准日天数，历史只存归一结果（上限 8 条）；演示基准日固定 2026-12-07（星期一）使读数可复现；范围口径三档（不限 / 不晚于基准日 / 自定义区间，边界任一可空、只经 `setRangeBound` 设置，解析失败或起始晚于结束记 bad-bound 原边界不变，设边界自动切 custom），改口径只重新判定当前日期与历史的 inRange、不改任何已录入值；舞台月历由 `monthGrid` 派生只呈现不点选；aria-live 只播报成功、拦截与口径变更；本页无逻辑时钟，`prefers-reduced-motion` 只关过渡。与 month-calendar-lab 的区别是文本解析而非点选（对方在月视图里选日期、本实验月历不可点选），与 stepper-lab 的区别是日期越界只拦截不钳制（对方数值越界钳制），与 tag-input-lab 的区别是单值日期归一（对方为多值成签集合）。
+- 优先精调：parseDateText 的格式族与校验顺序、daysInMonth 的闰年校验与 bad-day 附天数、entryReadout 的日历派生、范围三档改口径只重判不改值、固定基准日的可复现口径。
+- 授权边界：仅参考 Carbon Date picker 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖（未用 flatpickr）；解析与派生函数为独立实现。场景与日期均为自写虚构。
+- 链式内嵌第 137 轮（2026-12-07，主题：日期输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
