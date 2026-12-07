@@ -1171,6 +1171,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Content Switcher 用法与单选组规范方向，**没有复制 Carbon 组件或 APG 示例源码**，未引入其依赖；状态机代码为独立实现。观测文案与读数均为自写虚构。
 - 链式内嵌第 123 轮（2026-12-07，主题：分段选择器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 130. [在线复选组 · 全选半选、分组联动与批量状态](../demos/curated/checkbox-group-lab/index.html)
+
+- 来源：[W3C APG · Checkbox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/) 的三态复选规范（双态与三态两种复选框；三态框代表并控制一整组选项——全选为 checked、部分为 partially checked、全无为未选，激活三态框可一次改全组；role=checkbox 与 aria-checked 的 true/false/mixed；逻辑分组用 role=group + aria-labelledby 指向可见标签；聚焦时 Space 切换）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/checkbox-group-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；订阅分组与选项为本地虚构占位，状态只在页面内存，不联网、不保存。父子派生与分母口径状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构订阅偏好三组（天气/天文/站务，共 13 个子项，其中 2 个禁用）加总父级——`state` 只保存子项勾选表，组父级与总父级状态由 `groupState`/`overallState` 经 `leafStats` 每次现算（全选/半选/未选），`setChecked` 对父级 id 直接以 not-leaf 拦截，父级在数据层不可写；一切勾选汇入单入口 `setChecked` 统一做布尔校验、id 校验、禁用拦截（计数并播报原因）与同值拦截，子项切换走 `toggleItem`，点组父级走 `toggleGroup`、点总父级走 `toggleAll`，均按「非全选→全选、全选→全清」批量设置可用子项且逐项经单入口、禁用逐项跳过，批量计 batchOps 一次；禁用子项默认不计入分母，口径开关 `setCountDisabled` 可切换为计入分母（禁用项锁定未选），同一盘面下父级随即从全选掉回半选，分母口径的影响以已选/分母读数实时呈现；父级 aria-checked 经 `ariaCheckedFor` 映射、半选为 "mixed"，每组 role=group + aria-labelledby；键盘 Tab 逐项、Space 切换（Enter 不触发），渲染重建后按 kind/id 恢复焦点；APG 提到的「第三击恢复上次半选构成」可选特性未采用（与父级零存储主题冲突），理由写在 DESIGN。与 permission-matrix-lab 的区别是纵向两级分组的父子派生（对方为网格权限编辑与依赖闭包），与 faceted-filter-lab 的区别是勾选本身即被管理状态（对方为筛选条件与结果集），与 cascade-tree-lab 的区别是派生深度固定一层且核心对照在分母口径（对方为任意深度树级联）。
+- 优先精调：父级只派生不存储的口径、禁用项分母口径对照、父级批量口径与第三击恢复特性的取舍、单入口校验计数、mixed 呈现与分组语义。
+- 授权边界：仅参考三态复选规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。订阅文案与选项均为自写虚构。
+- 链式内嵌第 124 轮（2026-12-07，主题：复选混合态实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
