@@ -1153,6 +1153,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考单选组规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；双值与聚合状态机代码为独立实现。课程文案与评价计数均为自写虚构。
 - 链式内嵌第 121 轮（2026-12-07，主题：评分实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 128. [在线步进器 · 数值步进、边界钳制与长按连发](../demos/curated/stepper-lab/index.html)
+
+- 来源：[W3C APG · Spinbutton Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/) 的步进器规范（spinbutton 把值限制在离散集合/区间内，通常由可直接编辑的文本框与加/减按钮组成，文本框通常是唯一可聚焦部件；↑/↓ 小步、PageUp/PageDown 大步（可选）、Home/End 到最小/最大；role=spinbutton 与 aria-valuemin/max/now/valuetext/aria-invalid 条目）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/stepper-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；商品、单价与库存为本地虚构占位，状态只在页面内存，不联网、不保存、不下单。单入口钳制、输入解析与连发加速状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构商品（云岭观测站星空露营双人套票，单价 26800 分）数量步进——按钮步进、键盘（↑/↓ 小步、PageUp/PageDown 大步、Home/End）、直接输入提交与长按连发全部汇入单入口 `setValue`，统一做整数校验、`[1, 有效上限]` 钳制、钳制计数与来源计数；有效上限 `maxFor = min(硬上限 20, 库存)` 与虚构库存联动，库存调低到现值以下时现值立即收紧并呈现原因，上限来源（库存/硬上限）与 aria-valuemax 同源更新；直接输入经 `parseInput`/`commitInput`——只接受整数（全角数字归一化），解析失败（空/小数/混入字符）回退到原值、置 aria-invalid 并播报原因，超界才钳制落位并注明；长按连发由逻辑时钟 `stepFrame` 推进，起步延迟 400ms 后按 `HOLD_STAGES` 三段加速（160→90→45ms），到界空转不计数，松开即停；总价以整数分 `totalCents` 同源派生、`aria-valuetext` 写「N 张，合计 ¥X」完整可读形式；`prefers-reduced-motion` 时长按连发禁用、改点按步进同一状态机。与 rating-lab 的区别是任意整数值输入与解析校验（对方为离散档位单选），与 price-range-lab 的区别是单值数量语义与文本输入通道（对方为双拇指滑杆区间），与普通资产 adaptive-stepper 的区别是数量步进而非步骤向导。
+- 优先精调：解析失败回退与超界钳制的分开口径、库存联动收紧与上限来源呈现、连发延迟与三段加速间隔、库存为 0 的生产口径、valuetext 呈现形式。
+- 授权边界：仅参考步进器规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。商品文案与库存均为自写虚构。
+- 链式内嵌第 122 轮（2026-12-07，主题：数量步进器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
