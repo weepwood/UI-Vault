@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线进度条 · 任务推进、确定性口径与播报节流</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 进行中（蓝）、--ok 成功（绿）、--warn 失败/拦截提示（红）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为任务卡纵列，进度条轨道高 8px（Carbon 大尺寸口径），标签在条上方、辅助文本在条下方，不把文字塞进条内。
+   状态口径：唯一状态 state（timeMs 逻辑时钟 / started / paused / finished / mode 呈现口径 / throttleMs 播报节流间隔 / reduced + 每条任务 startedAt、settledElapsed、settledStage、announced）。任务顺序执行：同一时刻至多一条进行中，后一条在前一条结算时启动。阶段不单独存，由 stageOf 派生：未启动为 queued 排队中、已启动未结算为 running 进行中、结算后按结果为 done 已完成 / failed 已失败。进度由 percentOf 按已用时与总时长纯函数派生（floor 取整、钳制 0–100），失败任务在 failAt 比例处结算为失败、已用时冻结在该点。
+   口径对照：呈现口径 mode 两档——determinate 确定性（填充宽度随进度、role=progressbar 带 aria-valuenow、辅助文本给出百分比且随进度递增）与 indeterminate 不确定性（条段以恒定速度自左向右循环、不带 aria-valuenow、辅助文本只给一般性说明）；另有任务级约束：totalKnown=false 的任务（总量未知）即使在确定性口径下也只能以不确定性呈现，effectiveMode 统一派生有效口径。Carbon 口径：成功为全宽绿条加完成标记，失败为全宽红条保留可见并在辅助文本写明问题——两种状态在两档口径下同口径落实。
+   时钟口径：一切推进只经 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；暂停时自动时钟停转，「推进 250ms」以 force 手动单步同一状态机；阶段迁移集中在 scanTransitions 结算（完成/失败/启动下一条/队列结束）。
+   播报口径：aria-live 只播报四类事件——任务完成（每条只报一次）、任务失败（只报一次）、队列全部结束（只报一次）、拦截原因；进行中播报经节流：仅确定性有效口径的任务、整数百分比变化且距上次播报达到 throttleMs（2000–10000ms 可调）才播报，不逐帧刷屏。
+   可调交互：开始处理、暂停/继续、推进 250ms、全部复位、呈现口径两档按钮（aria-pressed）、播报节流滑杆。
+   减少动效口径：prefers-reduced-motion 时不确定性条段静止居中、自动时钟不自启，改用「推进 250ms」手动步进同一状态机；派生、结算与播报口径完全不变。
+   与 skeleton-load-lab 的区别：对方是内容落位前的占位状态派生（等待/闪烁/落位/超时），进度不可量化；本实验是任务本身的量化进度与两种呈现口径对照。与 count-up-lab 的区别：对方是单个数值的补间呈现（显示值连续变化、无阶段与队列）；本实验是多任务顺序队列的阶段派生与播报节流，数字只作进度的派生读数。与 order-timeline-lab 的区别：对方是离散节点的状态时间线（节点推进与异常注入）；本实验是连续比例进度与确定性/不确定性口径。
+   数据边界：任务与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--track:#e3e3de}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:hover{background:var(--hl)}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.act:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:76px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.bad{background:#fce8e6;color:#a50e0e}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stage{display:flex;flex-direction:column;gap:14px}
+.task{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+.task .thead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.task .tname{font-size:15px;font-weight:600}
+.track{position:relative;height:8px;background:var(--track);border-radius:99px;overflow:hidden}
+.fill{position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-radius:99px}
+.fill.ok{background:var(--ok)}
+.fill.bad{background:var(--warn)}
+.seg{position:absolute;top:0;bottom:0;width:32%;background:var(--accent);border-radius:99px}
+.helper{font-size:13px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.helper.bad{color:#a50e0e}
+.helper.ok{color:var(--ok)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线进度条 · 任务推进、确定性口径与播报节流</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的四条虚构处理任务，顺序执行、由同一逻辑时钟推进，进度由已用时与总时长纯函数派生。呈现口径可切换对照：确定性口径给出百分比与 aria-valuenow，不确定性口径只呈现自左向右循环的条段、不带 valuenow；「历史数据归档」总量未知，在两种口径下都只能不确定性呈现。「光谱定标处理」会在 65% 处失败，进度条按错误状态全宽标红并保留。进行中播报经节流，完成与失败只播报一次。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>呈现口径</h2>
+<div class="row">
+<button class="act" type="button" id="mode-determinate" aria-pressed="true">确定性</button>
+<button class="act" type="button" id="mode-indeterminate" aria-pressed="false">不确定性</button>
+</div>
+<p class="muted">同一批任务、同一状态机，只切换呈现：确定性给出确切百分比，不确定性只表明正在处理、不给时长信息。总量未知的任务在两档下都是不确定性。</p>
+<h2 style="margin-top:14px">播报节流</h2>
+<div class="row">
+<input type="range" id="throttle-slider" min="2000" max="10000" step="1000" value="4000" aria-label="进行中播报节流间隔（毫秒）">
+<span class="rval" id="throttle-val">4000ms</span>
+</div>
+<p class="muted">进行中进度播报的最小间隔。完成、失败与队列结束不受节流、立即播报且只报一次。</p>
+<div class="row">
+<button class="act" type="button" id="start-queue">开始处理</button>
+<button class="act" type="button" id="toggle-pause">暂停</button>
+<button class="act" type="button" id="advance-time">推进 250ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">任务顺序执行，前一条结算后下一条自动启动；「推进 250ms」在暂停或减少动效时手动单步同一状态机；「全部复位」时钟归零、任务回到排队，口径与节流参数保留。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各任务进度读数"></table>
+<div class="feedback" id="feedback">正在初始化任务队列…</div>
+</section>
+<section class="card" aria-label="进度条任务队列">
+<h2 id="stage-title">任务队列 · 云岭观测站数据处理（进度条实验台）</h2>
+<div class="stage" id="stage" aria-label="四条任务的进度条"></div>
+<p class="muted">试法：启动后观察第一条的百分比递增与播报节流（读数里的播报次数增长慢于百分比变化）；切到不确定性口径，同一进度只剩循环条段、读数中 valuenow 变为「无」；第二条会在 65% 失败并全宽标红；第三条总量未知，两种口径下都不给百分比。</p>
+</section>
+</div>
+<footer>确定性/不确定性与状态口径参考 <a href="https://carbondesignsystem.com/components/progress-bar/usage/">Carbon Design System · Progress bar</a>（进度条分确定性与不确定性两式：确定性给出确切量化进度、百分比随进度递增；不确定性在进度未知时使用、条段以恒定速度自左向右重复移动且不给百分比，信息足够时可转确定性；标签在加载中不变、辅助文本在确定性时给百分比或分数、失败时必须写明问题；状态分进行中/成功/失败，成功为全宽绿条加完成标记，失败条全宽标红并保留可见），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；任务时序、顺序队列、失败点、节流间隔与阶段派生口径为本实验自定。任务与数值均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DT_CLAMP=100,STEP_MS=250,INDET_MS=1600;
+const THROTTLE_MIN=2000,THROTTLE_MAX=10000,THROTTLE_STEP=1000;
+const TASKS=[
+{id:'mosaic',name:'巡天影像拼接',duration:6000,outcome:'success',failAt:0,totalKnown:true,unit:'张影像'},
+{id:'spectrum',name:'光谱定标处理',duration:9000,outcome:'fail',failAt:0.65,totalKnown:true,unit:'条光谱'},
+{id:'archive',name:'历史数据归档',duration:12000,outcome:'success',failAt:0,totalKnown:false,unit:'个文件'},
+{id:'report',name:'观测简报生成',duration:4000,outcome:'success',failAt:0,totalKnown:true,unit:'页简报'}];
+const STAGE_LABELS={queued:'排队中',running:'进行中',done:'已完成',failed:'已失败'};
+const MODE_LABELS={determinate:'确定性',indeterminate:'不确定性'};
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function defOf(id){return TASKS.find(function(d){return d.id===id;})||null;}
+function taskById(id){return state.tasks.find(function(t){return t.id===id;})||null;}
+function elapsedOf(t){const def=defOf(t.id);if(t.settledElapsed!=null)return t.settledElapsed;
+if(t.startedAt==null)return 0;return clamp(state.timeMs-t.startedAt,0,def.duration);}
+function stageOf(t){if(t.settledStage)return t.settledStage;return t.startedAt==null?'queued':'running';}
+function percentOf(t){const def=defOf(t.id);return clamp(Math.floor(elapsedOf(t)/def.duration*100),0,100);}
+function remainingOf(t){return Math.max(0,defOf(t.id).duration-elapsedOf(t));}
+function effectiveMode(t){return (state.mode==='indeterminate'||!defOf(t.id).totalKnown)?'indeterminate':'determinate';}
+function currentTask(){return state.tasks.find(function(t){return t.startedAt!=null&&!t.settledStage;})||null;}
+const state={timeMs:0,started:false,paused:false,finished:false,mode:'determinate',throttleMs:4000,reduced:false,
+announces:0,progressAnnounces:0,completions:0,failures:0,allDoneAnnounced:false,
+lastAnnounceAt:-1000000000,lastAnnouncedPct:-1,
+rejects:{badValue:0,badMode:0,badState:0},
+feedback:'',feedbackKind:'',
+tasks:TASKS.map(function(d){return{id:d.id,startedAt:null,settledElapsed:null,settledStage:null,announced:false};})};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function settleTask(t,stage,elapsed){t.settledElapsed=elapsed;t.settledStage=stage;
+const def=defOf(t.id);
+if(!t.announced){t.announced=true;state.announces+=1;
+if(stage==='done'){state.completions+=1;hooks.announce('「'+def.name+'」已完成（用时 '+(elapsed/1000).toFixed(1)+' 秒）。');}
+else{state.failures+=1;hooks.announce('「'+def.name+'」处理失败：在 '+percentOf(t)+'% 处中断，模拟校验未通过。');}}
+const next=state.tasks.find(function(x){return x.startedAt==null&&!x.settledStage;});
+if(next){next.startedAt=state.timeMs;state.lastAnnouncedPct=-1;}
+else if(!state.allDoneAnnounced){state.allDoneAnnounced=true;state.finished=true;state.announces+=1;
+hooks.announce('队列全部结束：'+state.completions+' 条完成、'+state.failures+' 条失败。');}}
+function scanTransitions(){state.tasks.forEach(function(t){if(t.settledStage||t.startedAt==null)return;
+const def=defOf(t.id);const e=state.timeMs-t.startedAt;
+if(def.outcome==='fail'&&e>=def.duration*def.failAt){settleTask(t,'failed',Math.round(def.duration*def.failAt));return;}
+if(e>=def.duration){settleTask(t,'done',def.duration);return;}
+if(effectiveMode(t)==='determinate'){const pct=percentOf(t);
+if(pct!==state.lastAnnouncedPct&&state.timeMs-state.lastAnnounceAt>=state.throttleMs){
+state.lastAnnouncedPct=pct;state.lastAnnounceAt=state.timeMs;state.announces+=1;state.progressAnnounces+=1;
+hooks.announce('「'+def.name+'」进度 '+pct+'%。');}}});}
+function stepFrame(dtMs,force){if(!state.started||state.finished||(state.paused&&!force)){hooks.render();return false;}
+const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();hooks.render();
+return state.started&&!state.finished;}
+function advanceTime(ms){if(!state.started||state.finished)return false;
+let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d,true);left-=d;}return true;}
+function startQueue(){if(state.started){state.rejects.badState+=1;
+setFeedback('开始被拦截：队列已经启动（bad-state）。','warn',true);hooks.render();return false;}
+state.started=true;const first=state.tasks[0];if(first&&first.startedAt==null)first.startedAt=state.timeMs;
+setFeedback('队列已启动：四条任务顺序执行，「'+defOf(state.tasks[0].id).name+'」进行中。','',true);hooks.render();return true;}
+function togglePause(){if(!state.started||state.finished){state.rejects.badState+=1;
+setFeedback('暂停/继续被拦截：队列未在运行（bad-state）。','warn',true);hooks.render();return false;}
+state.paused=!state.paused;
+setFeedback(state.paused?'已暂停：逻辑时钟停转，可用「推进 250ms」手动单步。':'已继续：逻辑时钟恢复推进。','',true);hooks.render();return true;}
+function setMode(m){if(m!=='determinate'&&m!=='indeterminate'){state.rejects.badMode+=1;
+setFeedback('切换口径被拦截：口径只能是 determinate 或 indeterminate（bad-mode）。','warn',true);hooks.render();return false;}
+if(m===state.mode){setFeedback('呈现口径已是「'+MODE_LABELS[m]+'」，未变更。','',false);hooks.render();return true;}
+state.mode=m;state.lastAnnouncedPct=-1;
+setFeedback('呈现口径切为「'+MODE_LABELS[m]+'」：底层进度与阶段不变，只切换呈现——'+(m==='determinate'?'给出百分比与 aria-valuenow（总量未知的任务除外）':'条段循环呈现、不带 valuenow，进行中播报随之停止')+'。','',true);hooks.render();return true;}
+function setThrottleMs(v){v=Number(v);if(!isFinite(v)){state.rejects.badValue+=1;
+setFeedback('设置节流被拦截：数值不是有限数字（bad-value）。','warn',true);hooks.render();return false;}
+state.throttleMs=Math.round(clamp(v,THROTTLE_MIN,THROTTLE_MAX)/THROTTLE_STEP)*THROTTLE_STEP;
+setFeedback('进行中播报节流间隔设为 '+state.throttleMs+'ms：百分比变化也要距上次播报达到该间隔才播报。','',false);hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;hooks.render();return true;}
+function resetAll(){state.timeMs=0;state.started=false;state.paused=false;state.finished=false;
+state.announces=0;state.progressAnnounces=0;state.completions=0;state.failures=0;state.allDoneAnnounced=false;
+state.lastAnnounceAt=-1000000000;state.lastAnnouncedPct=-1;
+state.rejects={badValue:0,badMode:0,badState:0};
+state.tasks.forEach(function(t){t.startedAt=null;t.settledElapsed=null;t.settledStage=null;t.announced=false;});
+setFeedback('已全部复位：逻辑时钟归零、四条任务回到排队，完成/失败/播报与拦截统计清零；呈现口径与节流参数保持不变。','ok',true);hooks.render();}
+function taskReadout(){return state.tasks.map(function(t){const def=defOf(t.id);const st=stageOf(t);const mode=effectiveMode(t);
+return{id:t.id,name:def.name,stage:st,label:STAGE_LABELS[st],mode:mode,
+percent:mode==='determinate'?percentOf(t):null,valuenow:mode==='determinate'?percentOf(t):null,
+elapsed:elapsedOf(t),remaining:remainingOf(t),duration:def.duration,totalKnown:def.totalKnown};});}
+function summary(){const r=taskReadout();const counts={queued:0,running:0,done:0,failed:0};
+r.forEach(function(o){counts[o.stage]+=1;});const j=state.rejects;const cur=currentTask();
+return{queued:counts.queued,running:counts.running,done:counts.done,failed:counts.failed,
+currentId:cur?cur.id:null,timeMs:state.timeMs,mode:state.mode,throttleMs:state.throttleMs,
+started:state.started,paused:state.paused,finished:state.finished,
+announces:state.announces,progressAnnounces:state.progressAnnounces,
+rejects:j.badValue+j.badMode+j.badState,badValue:j.badValue,badMode:j.badMode,badState:j.badState};}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const taskEls={};
+TASKS.forEach(function(d){const wrap=document.createElement('div');wrap.className='task';
+const head=document.createElement('div');head.className='thead';
+const nm=document.createElement('span');nm.className='tname';nm.textContent=d.name;
+const tag=document.createElement('span');tag.className='tag';tag.textContent='排队中';
+head.appendChild(nm);head.appendChild(tag);
+const track=document.createElement('div');track.className='track';
+track.innerHTML='<div class="fill" style="width:0%"></div><div class="seg" style="left:34%" hidden></div><div role="progressbar" style="position:absolute;inset:0"></div>';
+const fill=track.children[0];const seg=track.children[1];const bar=track.children[2];
+bar.setAttribute('aria-label',d.name);
+const helper=document.createElement('div');helper.className='helper';helper.textContent='排队中，等待前一条任务结算。';
+wrap.appendChild(head);wrap.appendChild(track);wrap.appendChild(helper);
+stageEl.appendChild(wrap);taskEls[d.id]={tag:tag,bar:bar,fill:fill,seg:seg,helper:helper};});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function fmtSec(ms){return (ms/1000).toFixed(1)+'s';}
+function renderAll(){const s=summary();const r=taskReadout();
+r.forEach(function(o){const els=taskEls[o.id];
+els.tag.textContent=o.label+(o.stage==='running'?' · '+MODE_LABELS[o.mode]:'');
+els.tag.className='tag'+(o.stage==='running'?' live':(o.stage==='done'?' armed':(o.stage==='failed'?' bad':'')));
+const settled=o.stage==='done'||o.stage==='failed';
+if(o.stage==='queued'){els.fill.hidden=false;els.seg.hidden=true;els.fill.className='fill';els.fill.style.width='0%';}
+else if(settled){els.fill.hidden=false;els.seg.hidden=true;els.fill.style.width='100%';
+els.fill.className='fill '+(o.stage==='done'?'ok':'bad');}
+else if(o.mode==='determinate'){els.fill.hidden=false;els.seg.hidden=true;els.fill.className='fill';
+els.fill.style.width=(o.percent||0)+'%';}
+else{els.fill.hidden=true;els.seg.hidden=false;
+const phase=state.reduced?0.5:(state.timeMs%INDET_MS)/INDET_MS;
+els.seg.style.left=(-32+phase*132)+'%';}
+els.bar.setAttribute('aria-valuemin','0');els.bar.setAttribute('aria-valuemax','100');
+if(o.valuenow==null)els.bar.removeAttribute('aria-valuenow');else els.bar.setAttribute('aria-valuenow',String(o.valuenow));
+if(o.stage==='queued')els.helper.textContent='排队中，等待前一条任务结算。';
+else if(o.stage==='done'){els.helper.textContent='✓ 已完成 · 用时 '+fmtSec(o.elapsed)+'（成功状态：全宽绿条保留作确认）';els.helper.className='helper ok';}
+else if(o.stage==='failed'){els.helper.textContent='✕ 处理失败：模拟校验未通过（失败信息按口径写在辅助文本，进度条全宽标红并保留可见）';els.helper.className='helper bad';}
+else if(o.mode==='determinate'){els.helper.textContent=o.percent+'% · 已用 '+fmtSec(o.elapsed)+' · 剩余约 '+fmtSec(o.remaining);els.helper.className='helper';}
+else{els.helper.textContent='处理中…（'+(o.totalKnown?'当前口径为不确定性':'总量未知')+'，不提供百分比与预计时长）';els.helper.className='helper';}});
+document.getElementById('stats').innerHTML='<div><b>'+s.done+' / 4 条</b><span>已完成</span></div><div><b>'+s.failed+' 条</b><span>已失败</span></div><div><b>'+s.announces+' 次</b><span>播报（含节流进度 '+s.progressAnnounces+'）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏值/坏口径/坏状态）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>任务</th><th>阶段</th><th>有效口径</th><th style="text-align:right">百分比</th><th style="text-align:right">valuenow</th><th style="text-align:right">已用时</th><th style="text-align:right">剩余</th></tr>'+r.map(function(o){
+const cls=o.stage==='done'?'tag armed':(o.stage==='running'?'tag live':(o.stage==='failed'?'tag bad':'tag'));
+return '<tr><td>'+escapeHtml(o.name)+'</td><td><span class="'+cls+'">'+o.label+'</span></td><td>'+MODE_LABELS[o.mode]+(o.totalKnown?'':'（总量未知）')+'</td><td class="num">'+(o.percent==null?'—':o.percent+'%')+'</td><td class="num">'+(o.valuenow==null?'无':o.valuenow)+'</td><td class="num">'+fmtSec(o.elapsed)+'</td><td class="num">'+fmtSec(o.remaining)+'</td></tr>';}).join('');
+document.getElementById('mode-determinate').setAttribute('aria-pressed',String(state.mode==='determinate'));
+document.getElementById('mode-indeterminate').setAttribute('aria-pressed',String(state.mode==='indeterminate'));
+document.getElementById('throttle-slider').value=String(state.throttleMs);
+document.getElementById('throttle-val').textContent=state.throttleMs+'ms';
+document.getElementById('start-queue').disabled=state.started;
+document.getElementById('toggle-pause').textContent=state.paused?'继续':'暂停';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+document.getElementById('mode-determinate').addEventListener('click',function(){setMode('determinate');});
+document.getElementById('mode-indeterminate').addEventListener('click',function(){setMode('indeterminate');});
+document.getElementById('throttle-slider').addEventListener('input',function(ev){setThrottleMs(Number(ev.target.value));});
+document.getElementById('start-queue').addEventListener('click',function(){if(startQueue())kick();});
+document.getElementById('toggle-pause').addEventListener('click',function(){if(togglePause())kick();});
+document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;
+if(advanceTime(STEP_MS)){if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：任务按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();}
+else setFeedback('推进被拦截：队列尚未开始或已全部结束，请先点「开始处理」。','warn',true);});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+if(reducedMotion){setReduced(true);
+setFeedback('检测到减少动效偏好：不确定性条段静止呈现且不自动启动，请点「开始处理」后用「推进 250ms」手动步进同一状态机。','',false);}
+else{startQueue();kick();
+setFeedback('队列已自动启动：「巡天影像拼接」进行中，百分比递增、播报经 '+state.throttleMs+'ms 节流；第二条将在 65% 处失败，第三条总量未知。','',false);}
+renderAll();
+</script>
+</main>
+</body>
+</html>
