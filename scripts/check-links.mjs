@@ -1,9 +1,12 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {ROOT} from './lib/catalog.mjs';
+import {fileURLToPath} from 'node:url';
 import {collectSiteUrls,collectProjectUrls,classifyHttpStatus,isPublicHttpsUrl} from './lib/link-health.mjs';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
+// The standalone link checker reads published manifests, not catalog schemas.
+// Keep this entry point free of third-party dependencies for clean CI runners.
+const ROOT=fileURLToPath(new URL('../',import.meta.url));
 const assets=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
 const projects=JSON.parse(await readFile(join(ROOT,'content/projects.json'),'utf8'));
 const assetUrls=collectSiteUrls(assets).map(item=>({...item,scope:'asset-site'}));

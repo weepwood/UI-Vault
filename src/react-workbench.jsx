@@ -14,6 +14,7 @@ import {createPortal} from 'react-dom';
 import {useWorkbench} from './useWorkbench.js';
 import {REUSE_LEVELS,facetSelection,normalizeFacetSelection} from '../assets/core/catalog.js';
 import {componentFamilyOf,relatedComponentAssets} from '../assets/core/component-families.js';
+import {consolidatedThemeOf,relatedThemeAssets} from '../assets/core/catalog-consolidation.js';
 import {groupStyleOptions} from '../assets/core/style-taxonomy.js';
 import {readFilterPresets,putFilterPreset,writeFilterPresets,exportFilterPresets,importFilterPresets} from '../assets/core/filter-presets.js';
 import {selectAssetVersion} from '../assets/core/asset-versions.js';
@@ -675,6 +676,7 @@ function WorkbenchPortals({nodes}){
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
       componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[]}
+      consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={dialogOpen?relatedThemeAssets(effectiveAsset,state.assets):[]}
       open={dialogOpen} onOpenChange={onDialogChange} onCopySource={copySource}
       onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/>
   </>;

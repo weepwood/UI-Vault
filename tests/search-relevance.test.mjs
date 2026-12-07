@@ -137,3 +137,11 @@ test('三词以上的登记别名优先完整短语并支持双语组合搜索',
   assert.deepEqual(filterAssets([a,b,c],{query:'arts and crafts react'}),[b]);
   assert.deepEqual(filterAssets([a,b,c],{query:'gen z maximalism'}),[c]);
 });
+
+test('Tab 不匹配 table 或 stable，Tabs 仍可检索 Tab 控件',()=>{
+  const tab=make('nav-tabs','Tabs');
+  const table=make('data-table','Stable Table');
+  assert.deepEqual(filterAssets([table,tab],{query:'tab'}),[tab]);
+  assert.deepEqual(filterAssets([table,tab],{query:'tabs'}),[tab]);
+  assert.deepEqual(tokenizeSearch('slider velocity continuity'),['slider','velocity continuity']);
+});
