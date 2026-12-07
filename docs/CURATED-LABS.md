@@ -1369,6 +1369,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG Alert Dialog 与 Dialog 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。台账与日志均为自写虚构。
 - 链式内嵌第 145 轮（2026-12-07，主题：警告对话框实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 152. [在线滚动显现 · 可见比例阈值、触发口径与错峰延迟](../demos/curated/scroll-reveal-lab/index.html)
+
+- 来源：[MDN Web Docs · Intersection Observer API](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API)（intersectionRatio 为目标元素可见百分比 0.0–1.0；threshold 指定回调触发的可见比例、单值或数组、默认 0、1.0 表示全部像素可见才算通过；root 为滚动祖先；rootMargin 在计算交叠前扩张或收缩 root 边界以提前触发、只接受 px 或 %）；实施前实际打开官方文档页核实，上游 MDN Web Docs 内容为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`。自觉差异如实标注：本实验以滚动位置纯函数派生替代 IO 的异步回调（为可断言），threshold 只取单值，margin 只做纵向对称扩张，once/toggle 与错峰落位为自定口径；曾考虑 Motion whileInView 方向，最终取 MDN IO 因其阈值与边距表述更完整。
+- 文件：`demos/curated/scroll-reveal-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与简报均为本地虚构占位（云岭观测站月度简报 12 条、定高条目、360px 定高滚动区），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：条目上边缘由高度与间隔累加派生，`visibleRatio` 按条目区间与有效视口区间（scrollTop ± margin）交叠纯函数现算，达标为 ratio ≥ threshold（0.25/0.5/0.75/1.0）；滚动只经单入口 `setScroll`（原生滚动、按钮、键盘汇入，bad-value/at-top/at-bottom 分别拦截计数）；`evaluateTriggers` 统一判定——新达标按文档序组批、批内下标派生 dueAt = 时刻 + 下标 × staggerMs，pending 与 revealed 分开存储，逻辑时钟 `stepFrame`（单步钳制 100ms）推进后 `settlePending` 按时刻序落位、每批只播报一次；once 口径达标锁定（待落位不取消、已落位不收起），toggle 口径随进出增删（取消计 cancels、收起计 unreveals）；改 stagger 只影响后续批次；减少动效时全部条目直接呈现、读数仍随滚动对照。与 sticky-scrollytelling-lab 的区别是无叙事步、逐条独立判定，与 parallax-lab 的区别是显现为离散三态而非连续位移，与 anchor-nav-lab 的区别是区间交叠多值而非判定线单值，与 skeleton-load-lab 的区别是落位由滚动达标与批次延迟共同决定。
+- 优先精调：visibleRatio 的交叠派生、evaluateTriggers 的组批与减法口径、settlePending 的落位结算、setScroll 的钳制计数、itemReadout 的逐条读数派生。
+- 授权边界：仅参考 MDN Intersection Observer 文档的判定语义，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。简报均为自写虚构。
+- 链式内嵌第 146 轮（2026-12-07，主题：滚动显现实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

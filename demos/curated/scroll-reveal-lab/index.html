@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线滚动显现 · 可见比例阈值、触发口径与错峰延迟</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 已落位（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台滚动区定高 360px（与逻辑层 VIEW_H 同源），条目高度与 16px 间隔由逻辑层 ITEMS/GAP 派生、DOM 按同一数值构建，偏移不靠实测。
+   判定口径：每条可见比例 visibleRatio 由条目区间与视口区间（含 margin 上下扩张）的交叠纯函数派生，ratio = 交叠高 / 条目高，钳制 [0,1]；达标判定 ratio >= threshold（0.25 / 0.5 / 0.75 / 1.0 四档），对应 MDN IntersectionObserver 的 intersectionRatio 与 threshold——本实验以滚动位置纯函数替代 IO 的异步回调（为可断言），threshold 取单值而非数组，margin 对应 rootMargin 的纵向简化（上下对称扩张视口、不改分母）。
+   触发口径：once（达标即锁定触发，落位后不随滚动收起；待落位期间比例跌落也不取消）与 toggle（比例随进出实时增删：待落位取消计 cancels、已落位收起计 unreveals）两档对照。
+   错峰口径：同一次判定中新达标的条目按文档序组批，批内下标 i 的落位时刻 = 当前逻辑时刻 + i × staggerMs（0 / 60 / 120 / 240 四档）；pending（待落位）与 revealed（已落位）分开存储，改 stagger 只影响后续批次、在途 pending 的 dueAt 不变；落位只经 stepFrame 推进逻辑时钟后由 settlePending 结算，单步 dt 钳制 100ms。
+   滚动口径：滚动位置只经单入口 setScroll（原生滚动事件、按钮步进、键盘方向/Page/Home/End 汇入），越界钳制并分别计 at-top / at-bottom，非数字计 bad-value；参数切换（阈值/口径/边距）统一经 evaluateTriggers 重新判定。
+   播报口径：aria-live 只播报每批落位结论与拦截，不逐条、不逐帧刷屏。
+   减少动效口径：prefers-reduced-motion 时全部条目直接呈现（setReduced 后 itemState 恒为 shown、落位不再等待），比例与状态读数仍可随滚动对照；CSS 只关过渡，可用「推进 240ms」按钮手动步进同一状态机核对错峰。
+   与 sticky-scrollytelling-lab 的区别：对方是粘性舞台上的滚动叙事分步切换（当前步由滚动进度决定），本实验是列表条目的显现判定（比例阈值 × 触发口径 × 错峰落位）。与 parallax-lab 的区别：对方滚动驱动连续位移，本实验滚动只改变判定输入、显现是离散状态。与 anchor-nav-lab 的区别：对方以判定线派生当前章节（scrollspy），本实验以区间交叠派生每条比例。与 skeleton-load-lab 的区别：对方是时间驱动的加载占位状态，本实验落位由滚动位置与达标批次共同决定。普通资产 blur-fade-reveal / scroll-text-reveal 是写死时序的入场动效成品（非 curated、无阈值与口径状态机）。
+   数据边界：简报条目均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:#e6f4ea;color:var(--ok)}
+.tag.pend{background:var(--hl);color:var(--accent)}
+.tag.warn{background:#fce8e6;color:var(--warn)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.scroller{height:360px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:#fbfbfa;padding:0 12px;scrollbar-gutter:stable}
+.scroller:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.track{display:flex;flex-direction:column;gap:16px;padding:12px 0}
+.brief{flex:none;border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px 14px;overflow:hidden;transition:opacity .45s ease,transform .45s ease}
+.brief h3{margin:0 0 4px;font-size:15px}
+.brief p{margin:2px 0;font-size:13px;color:var(--muted)}
+.brief .bmeta{font-size:12px}
+.brief.st-hidden{opacity:.14;transform:translateY(16px)}
+.brief.st-pending{opacity:.5;transform:translateY(8px);border-style:dashed;border-color:var(--accent)}
+.brief.st-shown{opacity:1;transform:none}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线滚动显现 · 可见比例阈值、触发口径与错峰延迟</h1>
+<p class="sub">虚构演示（动效实验）：右侧是云岭观测站的月度简报长列表（12 条），在定高滚动区里滚动。每条的可见比例由条目区间与视口区间的交叠现算，达到左侧阈值才算达标；达标条目按批次错峰落位（先待落位、延迟走完才显现）。触发口径可在 once（达标锁定、落位后不收起）与 toggle（随进出增删）之间切换对照。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>判定参数</h2>
+<div class="row" role="group" aria-label="可见比例阈值"><span class="lbl">阈值</span>
+<button class="act" type="button" data-thr="0.25" aria-pressed="false">0.25</button>
+<button class="act" type="button" data-thr="0.5" aria-pressed="true">0.5</button>
+<button class="act" type="button" data-thr="0.75" aria-pressed="false">0.75</button>
+<button class="act" type="button" data-thr="1" aria-pressed="false">1.0 全见</button></div>
+<div class="row" role="group" aria-label="触发口径"><span class="lbl">触发口径</span>
+<button class="act" type="button" data-mode="once" aria-pressed="true">once 保持</button>
+<button class="act" type="button" data-mode="toggle" aria-pressed="false">toggle 进出</button></div>
+<div class="row" role="group" aria-label="预加载边距"><span class="lbl">边距</span>
+<button class="act" type="button" data-margin="0" aria-pressed="true">0px</button>
+<button class="act" type="button" data-margin="60" aria-pressed="false">60px</button>
+<button class="act" type="button" data-margin="120" aria-pressed="false">120px</button></div>
+<div class="row" role="group" aria-label="错峰延迟"><span class="lbl">错峰</span>
+<button class="act" type="button" data-stagger="0" aria-pressed="false">0ms</button>
+<button class="act" type="button" data-stagger="60" aria-pressed="false">60ms</button>
+<button class="act" type="button" data-stagger="120" aria-pressed="true">120ms</button>
+<button class="act" type="button" data-stagger="240" aria-pressed="false">240ms</button></div>
+<h2 style="margin-top:18px">滚动与时钟</h2>
+<div class="row">
+<button class="act" type="button" id="scroll-up">上滑一步</button>
+<button class="act" type="button" id="scroll-down">下滑一步</button>
+<button class="act" type="button" id="scroll-top">回到顶部</button>
+<button class="act" type="button" id="scroll-end">滚到末尾</button>
+<button class="act" type="button" id="advance">推进 240ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐条显现读数"></table>
+<div class="feedback" id="feedback">正在初始化滚动显现…</div>
+</section>
+<section class="card" aria-label="简报滚动舞台">
+<h2>舞台 · 云岭观测站月度简报</h2>
+<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="简报滚动区，可聚焦后用方向键、PageUp、PageDown、Home、End 滚动">
+<div class="track" id="track"></div>
+</div>
+<p class="muted">试法：慢慢下滑，看条目先变虚线框（待落位）再落位；切到 toggle 后滑回顶部，已落位条目会随离开视口收起；把阈值调到 1.0，只有整条全见才达标；边距 120px 时条目还没进视口就提前达标（预加载口径）。滚动区可聚焦，支持 ↑/↓、PageUp/PageDown、Home/End。</p>
+</section>
+</div>
+<footer>可见判定口径参考 <a href="https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API">MDN Web Docs · Intersection Observer API</a>（intersectionRatio 为目标元素可见百分比 0.0–1.0；threshold 指定回调触发的可见比例、单值或数组、默认 0、1.0 表示全部像素可见才算通过；root 为滚动祖先、rootMargin 在计算交叠前扩张或收缩 root 边界以提前触发），上游 MDN Web Docs 内容为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。自觉差异：本实验以滚动位置纯函数派生替代 IO 的异步回调（为可断言），threshold 取单值、margin 只做纵向对称扩张，once/toggle 与错峰落位为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。简报均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const VIEW_H=360;
+const GAP=16;
+const ITEMS=[
+{id:'brief-01',title:'十一月云量月报',h:148,body:'全月平均云量 5.8 成，较十月偏多 0.6 成；下旬连续四晚云量超过 8 成，夜班观测多次改走存档比对。'},
+{id:'brief-02',title:'能见度异常时段汇总',h:118,body:'本月能见度低于 5km 的时段共 11 段，最长一段持续 3 小时 20 分，均与近地面雾有关。'},
+{id:'brief-03',title:'夜班观测缺口说明',h:176,body:'12-06 夜间因记录删除（见台账维护记录）出现一个缺口时段，本月统计已按缺口口径标注；缺口两侧数据连续性经复核无误，缺口时段不做插值、不计入月均值分母，相关图表以斜线纹理标示。值班组已约定：今后删除类动作一律先导出留档再确认。'},
+{id:'brief-04',title:'二号终端校准记录',h:108,body:'重置后的二号望远镜控制终端已完成指向模型重建，导星参数恢复至演练前水平。'},
+{id:'brief-05',title:'高空风速月度统计',h:158,body:'200hPa 平均风速 31m/s，月内最大值出现在 11-19 夜间；风速超过 40m/s 的时段共 6 段，均已同步给设备组做防风检查。'},
+{id:'brief-06',title:'降水微量事件登记',h:138,body:'本月微量降水事件 9 次，其中 3 次未达仪器登记下限，由人工观测补记并标注来源。'},
+{id:'brief-07',title:'值班交接事项汇总',h:128,body:'交接事项共 23 条，已闭环 21 条；剩余 2 条为终端备件到货跟进与屋顶防水复查。'},
+{id:'brief-08',title:'设备巡检完成情况',h:168,body:'月度巡检 14 项全部完成：圆顶驱动、除湿、备用电源三项重点复查通过；一号除湿机滤网列入下月更换计划。巡检中发现的线缆老化点已拍照登记，位置与处理时限见台账附件（演示口径：附件不随本页提供）。'},
+{id:'brief-09',title:'星图归档进度通报',h:118,body:'历史星图扫描归档完成 78%，本月新增 412 张；剩余部分为大幅面图纸，待专用扫描架到位。'},
+{id:'brief-10',title:'访客参观安排预告',h:148,body:'下月开放日拟安排两场参观，每场限 20 人；夜间场次需提前一周确认天气窗口，讲解词由值班组轮值准备。'},
+{id:'brief-11',title:'备用电源演练结果',h:138,body:'季度切换演练用时 42 秒，低于 60 秒目标；演练中发现的告警延迟已定位为日志队列积压，单独跟进。'},
+{id:'brief-12',title:'十二月观测计划草案',h:158,body:'草案共 18 个观测夜，重点覆盖双子座流星雨极大期与两次行星合月；计划待设备组确认除湿机更换窗口后定稿。'}];
+const THRESHOLDS=[0.25,0.5,0.75,1];
+const MARGINS=[0,60,120];
+const STAGGERS=[0,60,120,240];
+const hooks={render:function(){},announce:function(){}};
+function itemById(id){for(let i=0;i<ITEMS.length;i+=1){if(ITEMS[i].id===id)return ITEMS[i];}return null;}
+function topOf(item){let t=0;for(let i=0;i<ITEMS.length;i+=1){if(ITEMS[i]===item)return t;t+=ITEMS[i].h+GAP;}return t;}
+function totalHeight(){let t=0;for(let i=0;i<ITEMS.length;i+=1)t+=ITEMS[i].h;return t+GAP*(ITEMS.length-1);}
+function maxScroll(){return Math.max(0,totalHeight()-VIEW_H);}
+const state={scrollTop:0,threshold:0.5,mode:'once',margin:0,staggerMs:120,timeMs:0,reduced:false,
+revealed:{},pending:{},scrolls:0,landings:0,batches:0,cancels:0,unreveals:0,
+rejects:{badValue:0,atTop:0,atBottom:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function visibleRatio(item){const top=topOf(item);const vTop=state.scrollTop-state.margin;const vBot=state.scrollTop+VIEW_H+state.margin;
+const overlap=Math.min(top+item.h,vBot)-Math.max(top,vTop);if(overlap<=0)return 0;const r=overlap/item.h;return r>1?1:r;}
+function meets(item){return visibleRatio(item)>=state.threshold;}
+function shownCount(){if(state.reduced)return ITEMS.length;return Object.keys(state.revealed).length;}
+function itemState(item){if(state.reduced)return 'shown';if(state.revealed[item.id])return 'shown';if(state.pending[item.id])return 'pending';return 'hidden';}
+function settlePending(){const due=Object.keys(state.pending).filter(function(id){return state.reduced||state.pending[id].dueAt<=state.timeMs;});
+if(!due.length)return 0;
+due.sort(function(a,b){return state.pending[a].dueAt-state.pending[b].dueAt;});
+due.forEach(function(id){delete state.pending[id];state.revealed[id]=true;state.landings+=1;});
+state.batches+=1;
+setFeedback('本批 '+due.length+' 条简报已显现（累计已显现 '+shownCount()+' / '+ITEMS.length+'）。','ok',true);
+hooks.render();return due.length;}
+function evaluateTriggers(){const fresh=[];
+for(let i=0;i<ITEMS.length;i+=1){const it=ITEMS[i];const m=meets(it);
+if(state.mode==='toggle'&&!m){if(state.pending[it.id]){delete state.pending[it.id];state.cancels+=1;}
+else if(state.revealed[it.id]){delete state.revealed[it.id];state.unreveals+=1;}}
+if(m&&!state.revealed[it.id]&&!state.pending[it.id])fresh.push(it);}
+fresh.forEach(function(it,idx){state.pending[it.id]={dueAt:state.timeMs+idx*state.staggerMs,batchIndex:idx};});
+settlePending();}
+function setScroll(value){if(typeof value!=='number'||!isFinite(value)){state.rejects.badValue+=1;setFeedback('滚动被拦截：位置不是有效数字（bad-value）。','warn',true);hooks.render();return false;}
+const max=maxScroll();let v=value;
+if(v<0){state.rejects.atTop+=1;v=0;}
+if(v>max){state.rejects.atBottom+=1;v=max;}
+if(v===state.scrollTop){hooks.render();return true;}
+state.scrollTop=v;state.scrolls+=1;evaluateTriggers();hooks.render();return true;}
+function stepScroll(delta){return setScroll(state.scrollTop+delta);}
+function stepFrame(dt){let d=(typeof dt==='number'&&isFinite(dt))?dt:0;if(d<0)d=0;if(d>100)d=100;state.timeMs+=d;settlePending();}
+function advanceTime(ms){let rest=(typeof ms==='number'&&isFinite(ms))?Math.max(0,Math.round(ms)):0;while(rest>0){const d=Math.min(100,rest);stepFrame(d);rest-=d;}}
+function badParam(name){state.rejects.badValue+=1;setFeedback('参数切换被拦截：'+name+' 不是允许值（bad-value）。','warn',true);hooks.render();return false;}
+function setThreshold(v){if(THRESHOLDS.indexOf(v)<0)return badParam('阈值');
+if(v===state.threshold){setFeedback('阈值已是 '+v+'，未变更。','',false);hooks.render();return true;}
+state.threshold=v;evaluateTriggers();setFeedback('阈值已切换为 '+v+'：按新阈值重新判定，达标口径以可见比例 ≥ 阈值为准。','ok',true);hooks.render();return true;}
+function setMode(m){if(m!=='once'&&m!=='toggle')return badParam('触发口径');
+if(m===state.mode){setFeedback('触发口径已是 '+m+'，未变更。','',false);hooks.render();return true;}
+state.mode=m;evaluateTriggers();
+setFeedback(m==='toggle'?'触发口径已切换为 toggle：条目随进出增删，离开达标区间的待落位取消、已落位收起。':'触发口径已切换为 once：达标即锁定触发，落位后不随滚动收起。','ok',true);hooks.render();return true;}
+function setMargin(v){if(MARGINS.indexOf(v)<0)return badParam('预加载边距');
+if(v===state.margin){setFeedback('预加载边距已是 '+v+'px，未变更。','',false);hooks.render();return true;}
+state.margin=v;evaluateTriggers();setFeedback('预加载边距已切换为 '+v+'px：视口上下各扩张 '+v+'px 后再算交叠（rootMargin 的纵向简化）。','ok',true);hooks.render();return true;}
+function setStagger(v){if(STAGGERS.indexOf(v)<0)return badParam('错峰延迟');
+if(v===state.staggerMs){setFeedback('错峰延迟已是 '+v+'ms，未变更。','',false);hooks.render();return true;}
+state.staggerMs=v;setFeedback('错峰延迟已切换为 '+v+'ms：只影响后续新达标的批次，在途待落位的落位时刻不变。','ok',true);hooks.render();return true;}
+function setReduced(flag){state.reduced=!!flag;if(state.reduced)settlePending();hooks.render();}
+function itemReadout(item){const p=state.pending[item.id];
+return{id:item.id,ratio:Math.round(visibleRatio(item)*100)/100,meets:meets(item),state:itemState(item),
+remainMs:p?Math.max(0,p.dueAt-state.timeMs):0,batchIndex:p?p.batchIndex:-1};}
+function summary(){const r=state.rejects;let pendingCount=0,hiddenCount=0;
+ITEMS.forEach(function(it){const s=itemState(it);if(s==='pending')pendingCount+=1;else if(s==='hidden')hiddenCount+=1;});
+return{scrollTop:state.scrollTop,maxScroll:maxScroll(),threshold:state.threshold,mode:state.mode,margin:state.margin,
+staggerMs:state.staggerMs,timeMs:state.timeMs,reduced:state.reduced,shown:shownCount(),pending:pendingCount,hidden:hiddenCount,
+scrolls:state.scrolls,landings:state.landings,batches:state.batches,cancels:state.cancels,unreveals:state.unreveals,
+rejects:r.badValue+r.atTop+r.atBottom,badValue:r.badValue,atTop:r.atTop,atBottom:r.atBottom};}
+function resetAll(){const reduced=state.reduced;
+state.scrollTop=0;state.threshold=0.5;state.mode='once';state.margin=0;state.staggerMs=120;state.timeMs=0;
+state.revealed={};state.pending={};state.scrolls=0;state.landings=0;state.batches=0;state.cancels=0;state.unreveals=0;
+state.rejects={badValue:0,atTop:0,atBottom:0};
+evaluateTriggers();
+setFeedback('已全部复位：回到顶部、阈值 0.5、once 口径、边距 0、错峰 120ms，统计清零后按初始盘面重新判定。','ok',true);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const scroller=document.getElementById('scroller');
+const track=document.getElementById('track');
+const cardEls={};
+ITEMS.forEach(function(it){const el=document.createElement('article');el.className='brief st-hidden';el.id='card-'+it.id;
+el.style.height=it.h+'px';
+el.innerHTML='<h3>'+escapeHtml(it.title)+'</h3><p>'+escapeHtml(it.body)+'</p><p class="bmeta" id="meta-'+it.id+'"></p>';
+track.appendChild(el);cardEls[it.id]=el;});
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+let syncing=false;
+function renderAll(){const s=summary();
+document.querySelectorAll('[data-thr]').forEach(function(b){b.setAttribute('aria-pressed',parseFloat(b.getAttribute('data-thr'))===s.threshold?'true':'false');});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===s.mode?'true':'false');});
+document.querySelectorAll('[data-margin]').forEach(function(b){b.setAttribute('aria-pressed',parseInt(b.getAttribute('data-margin'),10)===s.margin?'true':'false');});
+document.querySelectorAll('[data-stagger]').forEach(function(b){b.setAttribute('aria-pressed',parseInt(b.getAttribute('data-stagger'),10)===s.staggerMs?'true':'false');});
+ITEMS.forEach(function(it){const r=itemReadout(it);const el=cardEls[it.id];
+el.className='brief st-'+r.state;
+document.getElementById('meta-'+it.id).textContent='可见比例 '+r.ratio.toFixed(2)+' · '+(r.state==='shown'?'已显现':(r.state==='pending'?'待落位（批内第 '+(r.batchIndex+1)+' 位，余 '+r.remainMs+'ms）':'未显现'));});
+if(Math.abs(scroller.scrollTop-s.scrollTop)>0.5){syncing=true;scroller.scrollTop=s.scrollTop;syncing=false;}
+document.getElementById('stats').innerHTML='<div><b>'+s.shown+' / '+ITEMS.length+'</b><span>已显现（待落位 '+s.pending+' · 未显现 '+s.hidden+'）</span></div><div><b>'+s.scrollTop+'px</b><span>滚动位置（最大 '+s.maxScroll+'px · 滚动 '+s.scrolls+' 次）</span></div><div><b>'+s.batches+' 批</b><span>落位批次（累计落位 '+s.landings+' 次）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏值/到顶/到底）</span></div>';
+let rows='<tr><th>条目</th><th style="text-align:right">比例</th><th>状态</th><th style="text-align:right">延迟余量</th></tr>';
+ITEMS.forEach(function(it){const r=itemReadout(it);
+rows+='<tr><td>'+escapeHtml(it.title)+'</td><td style="text-align:right">'+r.ratio.toFixed(2)+'</td><td>'+(r.state==='shown'?'<span class="tag live">已显现</span>':(r.state==='pending'?'<span class="tag pend">待落位</span>':'<span class="tag">未显现</span>'))+'</td><td style="text-align:right">'+(r.state==='pending'?r.remainMs+'ms':'—')+'</td></tr>';});
+rows+='<tr><td colspan="4" class="muted">toggle 口径累计：待落位取消 '+s.cancels+' 次 · 已落位收起 '+s.unreveals+' 次；当前阈值 '+s.threshold+'、边距 '+s.margin+'px、错峰 '+s.staggerMs+'ms、逻辑时刻 '+s.timeMs+'ms'+(s.reduced?'；减少动效已开启，全部条目直接呈现':'')+'。</td></tr>';
+document.getElementById('item-table').innerHTML=rows;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+scroller.addEventListener('scroll',function(){if(syncing)return;setScroll(scroller.scrollTop);});
+scroller.addEventListener('keydown',function(ev){
+if(ev.key==='ArrowDown'){ev.preventDefault();stepScroll(60);}
+else if(ev.key==='ArrowUp'){ev.preventDefault();stepScroll(-60);}
+else if(ev.key==='PageDown'){ev.preventDefault();stepScroll(300);}
+else if(ev.key==='PageUp'){ev.preventDefault();stepScroll(-300);}
+else if(ev.key==='Home'){ev.preventDefault();setScroll(0);}
+else if(ev.key==='End'){ev.preventDefault();setScroll(maxScroll());}});
+document.querySelectorAll('[data-thr]').forEach(function(b){b.addEventListener('click',function(){setThreshold(parseFloat(b.getAttribute('data-thr')));});});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click',function(){setMode(b.getAttribute('data-mode'));});});
+document.querySelectorAll('[data-margin]').forEach(function(b){b.addEventListener('click',function(){setMargin(parseInt(b.getAttribute('data-margin'),10));});});
+document.querySelectorAll('[data-stagger]').forEach(function(b){b.addEventListener('click',function(){setStagger(parseInt(b.getAttribute('data-stagger'),10));});});
+document.getElementById('scroll-up').addEventListener('click',function(){stepScroll(-180);});
+document.getElementById('scroll-down').addEventListener('click',function(){stepScroll(180);});
+document.getElementById('scroll-top').addEventListener('click',function(){setScroll(0);});
+document.getElementById('scroll-end').addEventListener('click',function(){setScroll(maxScroll());});
+document.getElementById('advance').addEventListener('click',function(){advanceTime(240);});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+function applyMq(){setReduced(mq.matches);}
+if(mq.addEventListener)mq.addEventListener('change',applyMq);
+evaluateTriggers();
+applyMq();
+setFeedback('滚动显现就绪：首屏两条已达标，第一条已落位、第二条错峰待落位（推进时钟或继续滚动可看它落位）。','',false);
+renderAll();
+let lastTs=0;
+function frame(ts){if(!lastTs)lastTs=ts;const dt=ts-lastTs;lastTs=ts;
+if(!state.reduced){stepFrame(dt);renderAll();}
+window.requestAnimationFrame(frame);}
+window.requestAnimationFrame(frame);
+</script>
+</main>
+</body>
+</html>
