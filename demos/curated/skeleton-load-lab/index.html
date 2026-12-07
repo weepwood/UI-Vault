@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线骨架屏 · 加载时序、闪烁节奏与内容落位</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 加载强调（蓝）、--ok 已落位（绿）、--warn 超时/拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底、--skel 骨架底色。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为内容块网格（>=560px 两列，指标卡组横跨两列），骨架条与真实内容同高同构，落位时不产生布局跳动。
+   状态口径：唯一状态 state（timeMs 全局逻辑时钟 / timeoutMs 总时限 / staggerMs 错峰偏移 / reduced 减少动效 + 每块 origin 起始时刻、skipDelay、timeoutAnnounced、retries）。每块状态不单独存，由 blockStateAt 按已用时纯函数派生：未到延迟为 waiting 等待中、延迟后未就绪未超时为 loading 骨架闪烁、就绪时刻先到为 ready 已落位、总时限先到为 timeout 已超时。就绪与超时的先后由 readyAt 与 timeoutMs 的大小决定——readyAt 大于总时限的块在本轮内不可能落位，只会超时。
+   时钟口径：一切推进只经 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；超时块单独重试 retryBlock 只重置该块的 origin 并跳过等待延迟（skipDelay），其余块的时钟不动；restartLoad 统一重置全部块的 origin；参数（总时限/错峰）在 stepFrame 之外修改时经 scanTransitions 立即按新口径重新派生与结算。
+   闪烁口径：闪烁相位 phaseOf 由全局时钟与块下标同源派生——相位 =（timeMs + 下标 × staggerMs）对 SHIMMER_MS=1200 取模归一，staggerMs=0 时全块同相位、调大则逐块错峰；相位只驱动骨架高光位置，不影响状态派生。
+   播报口径：aria-live 只播报三类事件——某块首次进入超时（timeoutAnnounced 每轮只报一次）、全部落位（allDoneAnnounced 每轮只报一次）、拦截原因；逐帧相位与逐块落位不进 live 区。骨架容器 aria-hidden、块容器以 aria-busy 呈现忙碌，真实内容落位前不进 DOM 无障碍呈现（hidden）。
+   可调交互：总时限滑杆（1500–4000ms，步进 250）、错峰滑杆（0–400ms，步进 50）、重新加载、推进 250ms（手动驱动同一 stepFrame）、全部复位、超时块各自的重试按钮。
+   减少动效口径：prefers-reduced-motion 时停闪（phaseOf 恒为 0、骨架静态呈现）且自动时钟停转，改用「推进 250ms」手动步进同一状态机；状态派生、超时与重试口径完全不变。
+   与 count-up-lab 的区别：对方是目标数值驱动的多计数器补间（显示值随进度连续变化）；本实验是离散的加载状态派生（等待/闪烁/落位/超时），数字只出现在读数里。与 press-charge-lab 的区别：对方是按压时长驱动的单值充能—阈值状态机；本实验是多块并行、各自就绪时刻与统一总时限的对照。与普通资产 skeleton-shimmer 的区别：对方是微光扫过 + 内容淡入的成品动效组件（固定时序、无读数）；本实验把就绪时刻、总时限、错峰与重试口径摊开成可调实验台。
+   数据边界：看板与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--skel:#e3e3de}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:hover{background:var(--hl)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+table.items td.num{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.live{background:var(--hl);color:var(--accent)}
+.tag.armed{background:#e6f4ea;color:var(--ok)}
+.tag.bad{background:#fce8e6;color:#a50e0e}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stage{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:560px){.stage{grid-template-columns:1fr 1fr}.block.wide{grid-column:1/-1}}
+.block{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;min-height:150px;display:flex;flex-direction:column}
+.block .bname{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.skelwrap{display:flex;flex-direction:column;gap:8px}
+.skel{position:relative;overflow:hidden;background:var(--skel);border-radius:6px;height:14px}
+.skel.tall{height:64px}
+.skel.short{width:55%}
+.skel.mid{width:78%}
+.skel .shine{position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-100%)}
+.skelwrap.waiting .skel{opacity:.55}
+.real{font-size:14px}
+.real .minis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.real .minis b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.real .minis span{font-size:12px;color:var(--muted)}
+.real ul{margin:0;padding-left:18px}
+.real p{margin:0}
+.tout{font-size:14px;color:#a50e0e}
+.tout button{margin-top:8px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线骨架屏 · 加载时序、闪烁节奏与内容落位</h1>
+<p class="sub">虚构演示（动效实验）：右侧看板有五个虚构内容块，各块有各自的等待延迟与就绪时刻，由同一逻辑时钟推进——状态（等待/闪烁/已落位/超时）全部由已用时纯函数派生。总时限可调：把总时限调到小于某块的就绪时刻，它就会超时，超时块可单独重试（只重置它自己的起始时刻）；提高总时限后，已超时的块会按新时限立即重新派生、回到加载并自行落位。闪烁相位同源派生、错峰可调。减少动效偏好下停闪并改手动步进。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>总时限</h2>
+<div class="row">
+<input type="range" id="timeout-slider" min="1500" max="4000" step="250" value="2500" aria-label="总时限（毫秒）">
+<span class="rval" id="timeout-val">2500ms</span>
+</div>
+<p class="muted">一块从开始加载起，超过总时限仍未就绪即判超时。默认 2500ms 下「值班公告」（就绪 2700ms）会超时；把总时限调到 2750ms 以上，该块会按新时限立即回到加载并自行落位。</p>
+<h2 style="margin-top:14px">闪烁错峰</h2>
+<div class="row">
+<input type="range" id="stagger-slider" min="0" max="400" step="50" value="150" aria-label="闪烁错峰（毫秒）">
+<span class="rval" id="stagger-val">150ms</span>
+</div>
+<p class="muted">相邻块的闪烁相位差。0 为全块同相位；调大后高光逐块错开。相位只影响呈现，不影响状态。</p>
+<div class="row">
+<button class="act" type="button" id="restart-load">重新加载</button>
+<button class="act" type="button" id="advance-time">推进 250ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<p class="muted">「重新加载」让五块从当前时刻一起重走时序；「推进 250ms」手动驱动同一逻辑时钟；「全部复位」时钟归零并清统计，总时限与错峰参数保留。</p>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各内容块加载读数"></table>
+<div class="feedback" id="feedback">正在初始化看板…</div>
+</section>
+<section class="card" aria-label="骨架屏看板">
+<h2 id="stage-title">看板 · 云岭观测站（加载时序实验台）</h2>
+<div class="stage" id="stage" aria-label="骨架屏看板：五个内容块按各自时序落位"></div>
+<p class="muted">试法：先观察默认时序——五块错峰进入闪烁、先后落位，「值班公告」在总时限处超时；点它的「重试此块」，它会再次超时（就绪 2700ms 仍大于总时限 2500ms）；把总时限调到 3000ms，它按新口径回到加载、自行落位，全部完成只播报一次。再把错峰拉到 0 与 400 对比高光节奏。</p>
+</section>
+</div>
+<footer>骨架态口径参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/loading">Carbon Design System · Loading 模式</a>（骨架态是组件的简化版本、只在初始加载出现数秒、内容落位即消失；用动效表明页面没有卡死、数据仍在拉取；只用于容器类与数据类组件，通知、菜单、弹窗等不做骨架态；内容按渐进加载分批落位），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；就绪时刻、总时限、错峰、超时重试与状态派生口径为本实验自定。看板与数值均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const DT_CLAMP=100,STEP_MS=250,SHIMMER_MS=1200;
+const TIMEOUT_MIN=1500,TIMEOUT_MAX=4000,TIMEOUT_STEP=250,STAGGER_MAX=400,STAGGER_STEP=50;
+const BLOCKS=[
+{id:'metrics',name:'指标卡组',delay:0,readyAt:900,kind:'cards',wide:true},
+{id:'chart',name:'气温趋势图',delay:200,readyAt:2100,kind:'chart',wide:false},
+{id:'list',name:'设备状态列表',delay:400,readyAt:1400,kind:'list',wide:false},
+{id:'brief',name:'观测简报',delay:600,readyAt:1900,kind:'text',wide:false},
+{id:'notice',name:'值班公告',delay:800,readyAt:2700,kind:'notice',wide:false}];
+const STATE_LABELS={waiting:'等待中',loading:'骨架闪烁',ready:'已落位',timeout:'已超时'};
+const hooks={render:function(){},announce:function(){}};
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function blockById(id){return state.blocks.find(function(b){return b.id===id;})||null;}
+function defOf(id){return BLOCKS.find(function(d){return d.id===id;})||null;}
+function delayOf(b){return b.skipDelay?0:defOf(b.id).delay;}
+function elapsedOf(b,now){return Math.max(0,(now==null?state.timeMs:now)-b.origin);}
+function loadElapsedOf(b,now){return Math.max(0,elapsedOf(b,now)-delayOf(b));}
+function blockStateAt(b,now){const e=elapsedOf(b,now);if(e<delayOf(b))return 'waiting';
+const le=e-delayOf(b);const def=defOf(b.id);
+if(le>=def.readyAt&&def.readyAt<=state.timeoutMs)return 'ready';
+if(le>=state.timeoutMs)return 'timeout';
+return 'loading';}
+function phaseOf(b,now){if(state.reduced)return 0;const idx=BLOCKS.findIndex(function(d){return d.id===b.id;});
+const t=(now==null?state.timeMs:now)+idx*state.staggerMs;return (t%SHIMMER_MS)/SHIMMER_MS;}
+const state={timeMs:0,timeoutMs:2500,staggerMs:150,reduced:false,
+retries:0,timeouts:0,restarts:0,completions:0,allDoneAnnounced:false,
+rejects:{badId:0,unknownId:0,notTimeout:0,badValue:0},
+feedback:'',feedbackKind:'',
+blocks:BLOCKS.map(function(d){return{id:d.id,origin:0,skipDelay:false,timeoutAnnounced:false,retries:0};})};
+function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function scanTransitions(){let changed=false;
+state.blocks.forEach(function(b){const st=blockStateAt(b);
+if(st==='timeout'&&!b.timeoutAnnounced){b.timeoutAnnounced=true;state.timeouts+=1;changed=true;
+const def=defOf(b.id);
+setFeedback('「'+def.name+'」加载超时：已用 '+loadElapsedOf(b)+'ms 仍未就绪（就绪时刻 '+def.readyAt+'ms，总时限 '+state.timeoutMs+'ms'+(def.readyAt>state.timeoutMs?'；就绪时刻大于总时限，提高总时限后重试才能落位':'')+'）。可单独重试此块。','warn',true);}
+if(st!=='timeout'&&b.timeoutAnnounced)b.timeoutAnnounced=false;});
+const allReady=state.blocks.every(function(b){return blockStateAt(b)==='ready';});
+if(allReady&&!state.allDoneAnnounced){state.allDoneAnnounced=true;state.completions+=1;changed=true;
+setFeedback('全部五个内容块已落位（第 '+state.completions+' 次全部完成）。','ok',true);}
+return changed;}
+function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();hooks.render();
+return state.blocks.some(function(b){const s=blockStateAt(b);return s==='waiting'||s==='loading';});}
+function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d);left-=d;}return true;}
+function retryBlock(id){if(typeof id!=='string'||!id){state.rejects.badId+=1;
+setFeedback('重试被拦截：内容块 id 不是有效字符串（bad-id）。','warn',true);hooks.render();return false;}
+const b=blockById(id);if(!b){state.rejects.unknownId+=1;
+setFeedback('重试被拦截：没有 id 为「'+id+'」的内容块（unknown-id）。','warn',true);hooks.render();return false;}
+if(blockStateAt(b)!=='timeout'){state.rejects.notTimeout+=1;
+setFeedback('重试「'+defOf(id).name+'」被拦截：该块当前为「'+STATE_LABELS[blockStateAt(b)]+'」，只有已超时的块可单独重试（not-timeout）。','warn',true);hooks.render();return false;}
+b.origin=state.timeMs;b.skipDelay=true;b.timeoutAnnounced=false;b.retries+=1;state.retries+=1;
+setFeedback('已重试「'+defOf(id).name+'」：只重置该块的起始时刻并跳过等待延迟，其余块时钟不动（第 '+b.retries+' 次重试此块）。','',true);hooks.render();return true;}
+function restartLoad(){state.blocks.forEach(function(b){b.origin=state.timeMs;b.skipDelay=false;b.timeoutAnnounced=false;});
+state.allDoneAnnounced=false;state.restarts+=1;
+setFeedback('已重新加载：五个内容块从当前时刻一起重走等待、闪烁与落位时序。','',true);hooks.render();return true;}
+function setTimeoutMs(v){v=Number(v);if(!isFinite(v)){state.rejects.badValue+=1;
+setFeedback('设置总时限被拦截：数值不是有限数字（bad-value）。','warn',true);hooks.render();return false;}
+state.timeoutMs=Math.round(clamp(v,TIMEOUT_MIN,TIMEOUT_MAX)/TIMEOUT_STEP)*TIMEOUT_STEP;scanTransitions();
+setFeedback('总时限设为 '+state.timeoutMs+'ms：各块状态按新时限立即重新派生（就绪时刻 ≤ 总时限的块才可能落位）。','',false);hooks.render();return true;}
+function setStagger(v){v=Number(v);if(!isFinite(v)){state.rejects.badValue+=1;
+setFeedback('设置错峰被拦截：数值不是有限数字（bad-value）。','warn',true);hooks.render();return false;}
+state.staggerMs=Math.round(clamp(v,0,STAGGER_MAX)/STAGGER_STEP)*STAGGER_STEP;
+setFeedback('闪烁错峰设为 '+state.staggerMs+'ms：相邻块相位差随之改变，状态派生不受影响。','',false);hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;hooks.render();return true;}
+function resetAll(){state.timeMs=0;state.blocks.forEach(function(b){b.origin=0;b.skipDelay=false;b.timeoutAnnounced=false;b.retries=0;});
+state.retries=0;state.timeouts=0;state.restarts=0;state.completions=0;state.allDoneAnnounced=false;
+state.rejects={badId:0,unknownId:0,notTimeout:0,badValue:0};
+setFeedback('已全部复位：逻辑时钟归零、五块回到等待态，重试/超时/重载/完成与拦截统计清零；总时限与错峰参数保持不变。','ok',true);hooks.render();}
+function blockReadout(){return state.blocks.map(function(b){const def=defOf(b.id);const st=blockStateAt(b);
+return{id:b.id,name:def.name,state:st,label:STATE_LABELS[st],elapsed:loadElapsedOf(b),readyAt:def.readyAt,
+delay:delayOf(b),retries:b.retries,phase:Math.round(phaseOf(b)*100)};});}
+function summary(){const r=blockReadout();const counts={waiting:0,loading:0,ready:0,timeout:0};
+r.forEach(function(o){counts[o.state]+=1;});const j=state.rejects;
+return{waiting:counts.waiting,loading:counts.loading,ready:counts.ready,timeout:counts.timeout,
+retries:state.retries,timeouts:state.timeouts,restarts:state.restarts,completions:state.completions,
+timeMs:state.timeMs,timeoutMs:state.timeoutMs,staggerMs:state.staggerMs,
+rejects:j.badId+j.unknownId+j.notTimeout+j.badValue,badId:j.badId,unknownId:j.unknownId,notTimeout:j.notTimeout,badValue:j.badValue};}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stageEl=document.getElementById('stage');
+const blockEls={};
+const CONTENT={
+metrics:'<div class="minis"><div><b>−2.4℃</b><span>当前气温</span></div><div><b>6.1 m/s</b><span>风速</span></div><div><b>68%</b><span>相对湿度</span></div></div>',
+chart:'<svg viewBox="0 0 260 64" width="100%" height="64" role="img" aria-label="气温趋势示意线"><polyline points="0,48 36,42 72,45 108,30 144,26 180,32 216,18 252,12" fill="none" stroke="#0f62fe" stroke-width="2"/></svg>',
+list:'<ul><li>望远镜阵列 · 正常</li><li>气象站 · 正常</li><li>数据链路 · 正常</li><li>备用电源 · 待机</li></ul>',
+brief:'<p>昨夜晴空， seeing 约 1.2 角秒；凌晨完成 14 组巡天观测，数据完整率 100%。今晨有薄雾，预计 09:00 前消散。</p>',
+notice:'<p>值班公告：今晚 22:00 进行例行镜面清洁，观测暂停约 40 分钟，请提前保存当晚排程。</p>'};
+BLOCKS.forEach(function(d){const wrap=document.createElement('div');wrap.className='block'+(d.wide?' wide':'');
+const head=document.createElement('div');head.className='bname';
+const nm=document.createElement('span');nm.textContent=d.name;
+const tag=document.createElement('span');tag.className='tag';tag.textContent='等待中';
+head.appendChild(nm);head.appendChild(tag);
+const skel=document.createElement('div');skel.className='skelwrap';skel.setAttribute('aria-hidden','true');
+const barShapes=d.kind==='cards'?['tall']:['mid','short','mid'];
+barShapes.forEach(function(shape){const bar=document.createElement('div');bar.className='skel '+shape;
+const shine=document.createElement('span');shine.className='shine';bar.appendChild(shine);skel.appendChild(bar);});
+const real=document.createElement('div');real.className='real';real.hidden=true;real.innerHTML=CONTENT[d.id]||'';
+const tout=document.createElement('div');tout.className='tout';tout.hidden=true;
+const toutMsg=document.createElement('span');toutMsg.textContent='加载超时：内容未在总时限内就绪。';
+const retry=document.createElement('button');retry.type='button';retry.className='act';retry.textContent='重试此块';
+tout.appendChild(toutMsg);tout.appendChild(document.createElement('br'));tout.appendChild(retry);
+wrap.appendChild(head);wrap.appendChild(skel);wrap.appendChild(real);wrap.appendChild(tout);
+stageEl.appendChild(wrap);blockEls[d.id]={wrap:wrap,tag:tag,skel:skel,real:real,tout:tout,retry:retry,shines:skel.querySelectorAll('.shine')};});
+let rafId=0,lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
+function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+let lastAnnounce=0;
+function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+hooks.announce=announce;
+function renderAll(){const s=summary();const r=blockReadout();
+BLOCKS.forEach(function(d){const o=r.find(function(x){return x.id===d.id;});const els=blockEls[d.id];
+els.wrap.setAttribute('aria-busy',String(o.state!=='ready'));
+els.tag.textContent=o.label;
+els.tag.className='tag'+(o.state==='loading'?' live':(o.state==='ready'?' armed':(o.state==='timeout'?' bad':'')));
+const showSkel=o.state==='waiting'||o.state==='loading';
+els.skel.style.display=showSkel?'flex':'none';
+els.skel.classList.toggle('waiting',o.state==='waiting');
+els.real.hidden=o.state!=='ready';
+els.tout.hidden=o.state!=='timeout';
+if(showSkel){const shift=-100+phaseOf(blockById(d.id))*200;
+els.shines.forEach(function(sh){sh.style.transform='translateX('+shift+'%)';});}});
+document.getElementById('stats').innerHTML='<div><b>'+s.ready+' / 5 块</b><span>已落位</span></div><div><b>'+s.timeouts+' 次</b><span>超时事件</span></div><div><b>'+s.retries+' 次</b><span>单独重试</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏 id/未知/非超时/坏值）</span></div>';
+document.getElementById('item-table').innerHTML='<tr><th>内容块</th><th>状态</th><th style="text-align:right">已用时</th><th style="text-align:right">就绪时刻</th><th style="text-align:right">重试</th></tr>'+r.map(function(o){
+const cls=o.state==='ready'?'tag armed':(o.state==='loading'?'tag live':(o.state==='timeout'?'tag bad':'tag'));
+return '<tr><td>'+escapeHtml(o.name)+'</td><td><span class="'+cls+'">'+o.label+'</span></td><td class="num">'+o.elapsed+'ms</td><td class="num">'+o.readyAt+'ms</td><td class="num">'+o.retries+'</td></tr>';}).join('');
+document.getElementById('timeout-slider').value=String(state.timeoutMs);
+document.getElementById('timeout-val').textContent=state.timeoutMs+'ms';
+document.getElementById('stagger-slider').value=String(state.staggerMs);
+document.getElementById('stagger-val').textContent=state.staggerMs+'ms';
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+hooks.render=renderAll;
+BLOCKS.forEach(function(d){blockEls[d.id].retry.addEventListener('click',function(){retryBlock(d.id);kick();});});
+document.getElementById('timeout-slider').addEventListener('input',function(ev){setTimeoutMs(Number(ev.target.value));kick();});
+document.getElementById('stagger-slider').addEventListener('input',function(ev){setStagger(Number(ev.target.value));});
+document.getElementById('restart-load').addEventListener('click',function(){restartLoad();kick();});
+document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
+if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：五块按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+if(reducedMotion){setReduced(true);
+setFeedback('检测到减少动效偏好：已停闪（骨架静态呈现）且自动时钟停转，请用「推进 250ms」手动步进同一状态机观察等待、闪烁、落位与超时。','',false);}
+else{kick();
+setFeedback('看板就绪：五块正按各自时序加载，「值班公告」将在总时限 2500ms 处超时（就绪 2700ms）；其余四块先后落位。','',false);}
+renderAll();
+</script>
+</main>
+</body>
+</html>
