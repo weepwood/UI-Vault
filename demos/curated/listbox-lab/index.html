@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线列表框 · 选项导航、多选口径与滚动跟随</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 焦点与选中（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右列表舞台），<900px 单栏；列表框定高 252px（项高 36px × 7 项可见），内部滚动，其余选项靠滚动跟随呈现。
+语义选型：按 W3C APG Listbox Pattern 实现——容器 role="listbox" 带 aria-labelledby，多选时 aria-multiselectable="true"；选项 role="option" 以 aria-selected 呈现选中（不用 aria-checked，全列表统一一种状态属性）；禁用项 aria-disabled="true" 并保留在列表中。焦点管理两条路线都实现并可切换对照：roving tabindex（焦点项 tabindex=0、其余 -1，真实焦点在选项上）与 aria-activedescendant（焦点留在容器、容器 tabindex=0 并以 aria-activedescendant 指向焦点项 id）。
+核心口径一（焦点与选中分离）：焦点值 focusId 与选中集 selected 分开存储——↑/↓/Home/End 与首字母定位只经 moveFocus/stepFocus/goBoundary/typeahead 移焦、不改选中；选中只经 toggleSelect/selectFocused/rangeToFocus/shiftStep/selectAllToggle/clearSelection 改变。单选口径下选中互斥（选中新项自动取消旧项），且不采用 APG 可选的「selection follows focus」（选中不跟随焦点，理由写在 DESIGN）。
+核心口径二（多选锚点范围）：多选口径按 APG 推荐模型（无需按住修饰键浏览）——Space 切换焦点项并把锚点 anchorId 设为该项；Shift+↑/↓ 移焦一步并把锚点到新焦点之间的可用项整段置为选中；Shift+Space 把锚点到焦点项的连续段置为选中；Ctrl+A 全选可用项、已全选时全清。锚点即「最近一次被选中项」。
+核心口径三（模式切换收敛）：setMode 切到单选时若多项已选，只保留名单顺序最靠前的一项、其余取消并在读数中注明收敛数量；切到多选不改变选中集。setRoute 只改焦点呈现路线，焦点值与选中集都不变。
+核心口径四（滚动纯函数派生）：列表定高，焦点项的 scrollTop 由 scrollForFocus(焦点下标 × 项高, 当前 scrollTop) 纯函数派生——焦点项在可视区内不动、超出上沿对齐顶部、超出下沿对齐底部，并钳制在 [0, 总高 − 可视高]；可见范围由 scrollTop 反派生，读数同源。
+核心口径五（导航跳过禁用）：↑/↓ 与首字母定位跳过禁用项，Home/End 到首/尾可用项，↑/↓ 到边界不环绕（与菜单的环绕口径不同，列表框按 APG 只写移到上/下一项、本实验取钳制并计 boundary）；点选或移焦到禁用项经拦截计数并说明原因。自觉差异写在 DESIGN。
+可调交互：选择模式（单选/多选）切换、焦点路线（roving/activedescendant）切换、全选/清空、恢复默认。
+减少动效：本页无逻辑时钟，滚动为直接定位；prefers-reduced-motion 时关停全部过渡（含 scroll-behavior），状态机口径与动效无关。
+与近邻区别：mention-completion-lab / search-suggest-lab 的 listbox 是 combobox 的弹出层（依附输入框、选中即写回并关闭），本实验是常驻列表框本体，摊开它自己的选择状态机；cascade-tree-lab 是树形层级勾选（父子派生），本实验是扁平名单、无层级；checkbox-group-lab 是复选框组（每项独立 checkbox 语义、父级半选派生），本实验是 listbox/option 语义、选中集与焦点分离。
+数据边界：值班人员名单为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--sel:#e3ecfd}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row .lbl{font-size:13px;color:var(--muted);width:100%}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums;word-break:break-all}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.listbox{height:252px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px;scroll-behavior:smooth}
+.listbox:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.opt{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:7px;font-size:14px;cursor:pointer;user-select:none}
+.opt .check{width:16px;flex:none;text-align:center;color:var(--accent);font-weight:700;visibility:hidden}
+.opt[aria-selected="true"]{background:var(--sel)}
+.opt[aria-selected="true"] .check{visibility:visible}
+.opt .shift{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
+.opt.focused{outline:2px solid var(--accent);outline-offset:-2px}
+.opt[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
+.opt[aria-disabled="true"] .shift{color:#c3c6ca}
+.picked{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.picked li{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:#fff}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线列表框 · 选项导航、多选口径与滚动跟随</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站值班人员名单（15 人、2 人不可选），为值班表挑人。列表框的关键不在列表样式，而在<strong>选择状态机</strong>——焦点值与选中集分开存储、移焦只经 <code>moveFocus</code>、选中只经选择入口；单选互斥与多选锚点范围两种口径可切换对照，焦点路线（roving tabindex / aria-activedescendant）也可切换，滚动位置由焦点下标纯函数派生。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>列表框参数</h2>
+<div class="row">
+<span class="lbl">选择模式：</span>
+<button class="act" type="button" data-kind="mode" data-mode="single" aria-pressed="false">单选</button>
+<button class="act" type="button" data-kind="mode" data-mode="multi" aria-pressed="true">多选</button>
+</div>
+<div class="row">
+<span class="lbl">焦点路线：</span>
+<button class="act" type="button" data-kind="route" data-route="roving" aria-pressed="true">roving tabindex</button>
+<button class="act" type="button" data-kind="route" data-route="descendant" aria-pressed="false">aria-activedescendant</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="all-button">全选可用项</button>
+<button class="act" type="button" id="clear-button">清空选择</button>
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">列表框读数</h2>
+<div class="stats">
+<div><b id="stat-mode">—</b><span>选择模式</span></div>
+<div><b id="stat-route">—</b><span>焦点路线</span></div>
+<div><b id="stat-focus">—</b><span>当前焦点项</span></div>
+<div><b id="stat-anchor">—</b><span>范围锚点</span></div>
+<div><b id="stat-selected">—</b><span>已选人数</span></div>
+<div><b id="stat-scroll">—</b><span>scrollTop / 可见范围</span></div>
+<div><b id="stat-counts">—</b><span>移焦 / 选中 / 取消 / 范围</span></div>
+<div><b id="stat-blocked">—</b><span>拦截 / 边界 / 定位命中 / 未命中</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">按 APG Listbox：↑/↓ 只移焦（单选时选中可跟随焦点是可选项，本实验不采用——焦点与选中分离正是实验点），Home/End 到首尾（长列表强烈建议），首字母定位推荐实现；多选推荐模型无需按住修饰键浏览：Space 切换焦点项，Shift+↑/↓ 移焦并切换新焦点项的选中，Shift+Space 选锚点到焦点项的连续段，Ctrl+A 全选。本实验对 Shift+↑/↓ 取锚点整段置选口径（非逐项切换），与模式页原文的差别写在 DESIGN。本实验与 APG 的另一处自觉差异：禁用项不进焦点序（方向键与定位跳过、点选拦截），模式页未给 listbox 禁用项条目，此为产品通行口径。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>值班人员名单</h2>
+<div class="listbox" id="listbox" role="listbox" aria-labelledby="listbox-label" aria-multiselectable="true"></div>
+<span class="sr" id="listbox-label">值班人员名单</span>
+<p class="muted">键盘：↑/↓ 移焦（跳过不可选）· Home/End 到首尾 · 输入首字定位 · 单选时 Space/Enter 选中焦点项 · 多选时 Space 切换、Shift+↑/↓ 锚点整段置选、Shift+Space 选锚点到焦点段、Ctrl+A 全选/全清 · 点选同键盘口径。列表定高滚动，焦点项始终保持可见（滚动由 <code>scrollForFocus</code> 派生）。</p>
+<h2 style="margin-top:18px">已选名单（同源派生）</h2>
+<ul class="picked" id="picked"></ul>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/listbox/">W3C APG · Listbox Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的列表框规范（容器 role="listbox"、选项 role="option" 与 aria-selected、aria-multiselectable、焦点与选中分离、Home/End、首字母定位、多选推荐模型的 Space 切换与 Shift 选区、aria-activedescendant 焦点路线）；本页为独立重实现，未复制或移植 APG 示例源码。人员名单均为虚构占位，选择只记在页面状态里、不真正排班。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const OPTIONS=[
+{id:'lin-yuan',label:'林远',shift:'白班'},
+{id:'lin-lan',label:'林岚',shift:'白班'},
+{id:'chen-xiao',label:'陈晓',shift:'白班'},
+{id:'zhou-ning',label:'周宁',shift:'夜班'},
+{id:'wu-tong',label:'吴桐',shift:'夜班'},
+{id:'zheng-kai',label:'郑凯',shift:'夜班'},
+{id:'wang-shu',label:'王姝',shift:'机动'},
+{id:'liu-yang',label:'刘洋',shift:'机动'},
+{id:'zhao-lei',label:'赵磊',shift:'白班'},
+{id:'sun-qian',label:'孙倩',shift:'白班'},
+{id:'hu-jun',label:'胡军',shift:'夜班'},
+{id:'zhu-lin',label:'朱琳',shift:'机动'},
+{id:'he-ping',label:'何平',shift:'机动'},
+{id:'xu-jing',label:'徐静',shift:'白班',disabled:true,reason:'外出培训'},
+{id:'gao-xiang',label:'高翔',shift:'夜班',disabled:true,reason:'休假中'}
+];
+const ITEM_H=36,VIEW_H=252,TYPEAHEAD_MS=1000;
+const state={mode:'multi',route:'roving',focusId:'lin-yuan',selected:['lin-yuan','zhou-ning'],anchorId:'zhou-ning',buffer:'',scrollTop:0,
+counts:{focusMoves:0,selects:0,deselects:0,rangeOps:0,blocked:0,boundary:0,typeaheadHits:0,typeaheadMisses:0,modeChanges:0,routeChanges:0},lastNote:''};
+function optionById(id){
+for(const o of OPTIONS)if(o.id===id)return o;
+return null;
+}
+function enabledOptions(){return OPTIONS.filter(o=>!o.disabled)}
+function firstEnabledId(){const l=enabledOptions();return l.length?l[0].id:null}
+function lastEnabledId(){const l=enabledOptions();return l.length?l[l.length-1].id:null}
+function isSelected(id){return state.selected.indexOf(id)>=0}
+function maxScroll(){return Math.max(0,OPTIONS.length*ITEM_H-VIEW_H)}
+function scrollForFocus(id,scrollTop){
+const idx=OPTIONS.findIndex(o=>o.id===id);
+if(idx<0)return scrollTop;
+const top=idx*ITEM_H,bottom=top+ITEM_H;
+let v=scrollTop;
+if(top<v)v=top;
+else if(bottom>v+VIEW_H)v=bottom-VIEW_H;
+return Math.min(maxScroll(),Math.max(0,v));
+}
+function visibleRangeFor(scrollTop){
+const first=Math.floor(scrollTop/ITEM_H);
+const last=Math.min(OPTIONS.length-1,Math.floor((scrollTop+VIEW_H-1)/ITEM_H));
+return[first,last];
+}
+function applyFocus(id){
+if(id!==state.focusId)state.counts.focusMoves++;
+state.focusId=id;
+state.scrollTop=scrollForFocus(id,state.scrollTop);
+const o=optionById(id);
+state.lastNote='焦点在「'+o.label+'」（'+o.shift+'）';
+return{ok:true,changed:true,id};
+}
+function moveFocus(id){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const o=optionById(id);
+if(!o)return{ok:false,reason:'unknown-id'};
+if(o.disabled){
+state.counts.blocked++;
+state.lastNote='「'+o.label+'」不可选：'+(o.reason||'暂时不可用')+'，导航会跳过';
+return{ok:false,reason:'disabled'};
+}
+if(id===state.focusId)return{ok:true,changed:false,id};
+return applyFocus(id);
+}
+function stepFocus(dir){
+if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
+const idx=OPTIONS.findIndex(o=>o.id===state.focusId);
+for(let i=idx+dir;i>=0&&i<OPTIONS.length;i+=dir){
+if(!OPTIONS[i].disabled)return moveFocus(OPTIONS[i].id);
+}
+state.counts.boundary++;
+state.lastNote=dir===1?'已在最后一个可用项':'已在第一个可用项';
+return{ok:false,reason:dir===1?'at-last':'at-first'};
+}
+function goBoundary(which){
+if(which!=='first'&&which!=='last')return{ok:false,reason:'bad-boundary'};
+const target=which==='first'?firstEnabledId():lastEnabledId();
+if(!target)return{ok:false,reason:'no-enabled'};
+return moveFocus(target);
+}
+function applySelection(id,on){
+const has=isSelected(id);
+if(on===has)return false;
+if(on){
+if(state.mode==='single'){
+for(const prev of state.selected)state.counts.deselects++;
+state.selected=[id];
+}else{
+state.selected=state.selected.concat([id]);
+}
+state.counts.selects++;
+}else{
+state.selected=state.selected.filter(x=>x!==id);
+state.counts.deselects++;
+}
+return true;
+}
+function toggleSelect(id){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+const o=optionById(id);
+if(!o)return{ok:false,reason:'unknown-id'};
+if(o.disabled){
+state.counts.blocked++;
+state.lastNote='「'+o.label+'」不可选：'+(o.reason||'暂时不可用');
+return{ok:false,reason:'disabled'};
+}
+if(state.mode==='single'){
+if(isSelected(id)){state.lastNote='单选口径：「'+o.label+'」已是选中项';return{ok:true,changed:false,id};}
+applySelection(id,true);
+state.anchorId=id;
+state.lastNote='已选中「'+o.label+'」（单选互斥，其余自动取消）';
+return{ok:true,changed:true,id};
+}
+const on=!isSelected(id);
+applySelection(id,on);
+if(on)state.anchorId=id;
+state.lastNote=on?'已选中「'+o.label+'」':'已取消「'+o.label+'」';
+return{ok:true,changed:true,id};
+}
+function selectFocused(){
+if(!state.focusId)return{ok:false,reason:'no-focus'};
+if(state.mode==='single'){
+const o=optionById(state.focusId);
+if(isSelected(state.focusId)){state.lastNote='「'+o.label+'」已是选中项';return{ok:true,changed:false,id:state.focusId};}
+return toggleSelect(state.focusId);
+}
+return toggleSelect(state.focusId);
+}
+function rangeIds(aId,bId){
+const a=OPTIONS.findIndex(o=>o.id===aId),b=OPTIONS.findIndex(o=>o.id===bId);
+if(a<0||b<0)return[];
+const lo=Math.min(a,b),hi=Math.max(a,b),out=[];
+for(let i=lo;i<=hi;i++)if(!OPTIONS[i].disabled)out.push(OPTIONS[i].id);
+return out;
+}
+function rangeToFocus(){
+if(state.mode!=='multi')return{ok:false,reason:'single-mode'};
+const anchor=state.anchorId&&optionById(state.anchorId)&&!optionById(state.anchorId).disabled?state.anchorId:state.focusId;
+if(!anchor||!state.focusId)return{ok:false,reason:'no-anchor'};
+const ids=rangeIds(anchor,state.focusId);
+let added=0;
+for(const id of ids)if(applySelection(id,true))added++;
+state.counts.rangeOps++;
+state.lastNote='范围选择：锚点「'+optionById(anchor).label+'」到焦点「'+optionById(state.focusId).label+'」，共 '+ids.length+' 项'+(added?'，新增 '+added+' 项':'，无新增');
+return{ok:true,changed:added>0,added};
+}
+function shiftStep(dir){
+if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
+if(state.mode!=='multi')return stepFocus(dir);
+if(!state.anchorId||!optionById(state.anchorId)||optionById(state.anchorId).disabled)state.anchorId=state.focusId;
+const r=stepFocus(dir);
+if(!r.ok)return r;
+const ids=rangeIds(state.anchorId,state.focusId);
+let added=0;
+for(const id of ids)if(applySelection(id,true))added++;
+state.counts.rangeOps++;
+state.lastNote='Shift+方向：焦点移到「'+optionById(state.focusId).label+'」，锚点「'+optionById(state.anchorId).label+'」起整段 '+ids.length+' 项已置为选中'+(added?'（新增 '+added+'）':'');
+return{ok:true,changed:true,id:state.focusId};
+}
+function selectAllToggle(){
+if(state.mode!=='multi')return{ok:false,reason:'single-mode'};
+const en=enabledOptions();
+const all=en.every(o=>isSelected(o.id));
+let n=0;
+if(all){for(const o of en)if(applySelection(o.id,false))n++;state.lastNote='Ctrl+A：已取消全部 '+n+' 项';}
+else{for(const o of en)if(applySelection(o.id,true))n++;state.lastNote='Ctrl+A：已全选可用项（新增 '+n+' 项，禁用项不计）';}
+return{ok:true,changed:n>0,count:n};
+}
+function clearSelection(){
+if(!state.selected.length){state.lastNote='当前没有选中项';return{ok:true,changed:false};}
+const n=state.selected.length;
+for(const id of state.selected.slice())applySelection(id,false);
+state.lastNote='已清空选择（取消 '+n+' 项），焦点不变';
+return{ok:true,changed:true,count:n};
+}
+function setMode(mode){
+if(mode!=='single'&&mode!=='multi')return{ok:false,reason:'bad-value'};
+if(mode===state.mode)return{ok:true,changed:false,mode};
+state.mode=mode;
+state.counts.modeChanges++;
+if(mode==='single'&&state.selected.length>1){
+const keep=OPTIONS.find(o=>isSelected(o.id));
+const dropped=state.selected.length-1;
+state.selected=[keep.id];
+state.counts.deselects+=dropped;
+if(state.anchorId&&state.anchorId!==keep.id)state.anchorId=keep.id;
+state.lastNote='已切到单选：只保留最靠前的「'+keep.label+'」，其余 '+dropped+' 项收敛取消';
+}else{
+state.lastNote=mode==='single'?'已切到单选口径（选中互斥，移焦不改选中）':'已切到多选口径（Space 切换、Shift 锚点范围）';
+}
+return{ok:true,changed:true,mode};
+}
+function setRoute(route){
+if(route!=='roving'&&route!=='descendant')return{ok:false,reason:'bad-value'};
+if(route===state.route)return{ok:true,changed:false,route};
+state.route=route;
+state.counts.routeChanges++;
+state.lastNote=route==='roving'?'焦点路线：roving tabindex（真实焦点落在选项上）':'焦点路线：aria-activedescendant（焦点留在容器，靠 aria-activedescendant 指向焦点项）';
+return{ok:true,changed:true,route};
+}
+function findTypeahead(query,fromId,strictAfter){
+const list=enabledOptions();
+if(!list.length||!query)return null;
+const startIdx=list.findIndex(o=>o.id===fromId);
+const base=startIdx<0?0:startIdx,n=list.length;
+for(let step=0;step<n;step++){
+const idx=strictAfter?(base+step+1)%n:(base+step)%n;
+if(list[idx].label.toLowerCase().startsWith(query))return list[idx].id;
+}
+return null;
+}
+function typeahead(ch,elapsedMs){
+if(typeof ch!=='string'||[...ch].length!==1)return{ok:false,reason:'bad-char'};
+const c=ch.toLowerCase();
+if(typeof elapsedMs!=='number'||!(elapsedMs>=0)||elapsedMs>TYPEAHEAD_MS)state.buffer='';
+const repeated=state.buffer.length>0&&[...state.buffer].every(x=>x===c);
+const query=repeated?c:state.buffer+c;
+state.buffer=repeated?state.buffer+c:query;
+const match=findTypeahead(query,state.focusId,repeated);
+if(match){
+state.counts.typeaheadHits++;
+if(match!==state.focusId)applyFocus(match);
+state.lastNote='首字母定位「'+query+'」命中「'+optionById(match).label+'」';
+return{ok:true,id:match,query};
+}
+state.counts.typeaheadMisses++;
+state.lastNote='没有以「'+query+'」开头的可用项';
+return{ok:false,reason:'no-match',query};
+}
+function resetAll(){
+state.mode='multi';state.route='roving';state.focusId='lin-yuan';
+state.selected=['lin-yuan','zhou-ning'];state.anchorId='zhou-ning';state.buffer='';state.scrollTop=0;
+state.counts={focusMoves:0,selects:0,deselects:0,rangeOps:0,blocked:0,boundary:0,typeaheadHits:0,typeaheadMisses:0,modeChanges:0,routeChanges:0};
+state.lastNote='已恢复默认：多选口径、roving 路线，预选林远与周宁，焦点在林远';
+return{ok:true};
+}
+function summary(s){
+const range=visibleRangeFor(s.scrollTop);
+return{mode:s.mode,route:s.route,focusId:s.focusId,anchorId:s.anchorId,buffer:s.buffer,scrollTop:s.scrollTop,visibleRange:range,
+selectedIds:OPTIONS.filter(o=>s.selected.indexOf(o.id)>=0).map(o=>o.id),
+options:OPTIONS.map(o=>({id:o.id,label:o.label,shift:o.shift,disabled:!!o.disabled,focused:o.id===s.focusId,selected:s.selected.indexOf(o.id)>=0})),
+counts:{focusMoves:s.counts.focusMoves,selects:s.counts.selects,deselects:s.counts.deselects,rangeOps:s.counts.rangeOps,blocked:s.counts.blocked,boundary:s.counts.boundary,typeaheadHits:s.counts.typeaheadHits,typeaheadMisses:s.counts.typeaheadMisses,modeChanges:s.counts.modeChanges,routeChanges:s.counts.routeChanges}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const listEl=$('listbox'),liveEl=$('live'),feedbackEl=$('feedback'),pickedEl=$('picked');
+let lastAnnounce=0,lastTypeAt=null;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function buildOptions(){
+listEl.innerHTML=OPTIONS.map(o=>'<div class="opt" role="option" id="opt-'+o.id+'" data-kind="opt" data-id="'+o.id+'" aria-selected="false" tabindex="-1"'+(o.disabled?' aria-disabled="true"':'')+'><span class="check" aria-hidden="true">✓</span><span>'+escapeHtml(o.label)+'</span><span class="shift">'+escapeHtml(o.shift)+(o.disabled?' · '+escapeHtml(o.reason):'')+'</span></div>').join('');
+}
+function renderAll(){
+const s=summary(state);
+listEl.setAttribute('aria-multiselectable',String(s.mode==='multi'));
+if(s.route==='descendant'){
+listEl.setAttribute('tabindex','0');
+listEl.setAttribute('aria-activedescendant','opt-'+s.focusId);
+}else{
+listEl.setAttribute('tabindex','-1');
+listEl.removeAttribute('aria-activedescendant');
+}
+for(const o of s.options){
+const el=listEl.querySelector('[data-kind="opt"][data-id="'+o.id+'"]');
+if(!el)continue;
+el.setAttribute('aria-selected',String(o.selected));
+el.classList.toggle('focused',o.focused);
+el.setAttribute('tabindex',s.route==='roving'&&o.focused?'0':'-1');
+}
+listEl.scrollTop=s.scrollTop;
+document.querySelectorAll('[data-kind="mode"]').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-mode')===s.mode)));
+document.querySelectorAll('[data-kind="route"]').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-route')===s.route)));
+const focusOpt=s.focusId?optionById(s.focusId):null;
+const anchorOpt=s.anchorId?optionById(s.anchorId):null;
+$('stat-mode').textContent=s.mode==='multi'?'多选':'单选';
+$('stat-route').textContent=s.route==='roving'?'roving':'activedescendant';
+$('stat-focus').textContent=focusOpt?focusOpt.label:'—';
+$('stat-anchor').textContent=anchorOpt?anchorOpt.label:'—';
+$('stat-selected').textContent=s.selectedIds.length+' 人';
+$('stat-scroll').textContent=s.scrollTop+'px / 第 '+(s.visibleRange[0]+1)+'–'+(s.visibleRange[1]+1)+' 项';
+$('stat-counts').textContent=s.counts.focusMoves+' / '+s.counts.selects+' / '+s.counts.deselects+' / '+s.counts.rangeOps;
+$('stat-blocked').textContent=s.counts.blocked+' / '+s.counts.boundary+' / '+s.counts.typeaheadHits+' / '+s.counts.typeaheadMisses;
+pickedEl.innerHTML=s.selectedIds.length?s.selectedIds.map(id=>{const o=optionById(id);return '<li>'+escapeHtml(o.label)+' · '+escapeHtml(o.shift)+'</li>'}).join(''):'<li class="muted">暂无选中：在列表里用 Space 或点选挑人。</li>';
+}
+function afterChange(msg,focusDom){
+renderAll();
+if(focusDom==='option'&&state.route==='roving'&&state.focusId){
+const el=listEl.querySelector('[data-kind="opt"][data-id="'+state.focusId+'"]');
+if(el)el.focus();
+}else if(focusDom==='option'&&state.route==='descendant'){
+listEl.focus();
+}
+if(msg)setFeedback(msg);
+}
+listEl.addEventListener('keydown',e=>{
+let handled=true,domFocus=false;
+if(e.key==='ArrowDown'){if(e.shiftKey)shiftStep(1);else stepFocus(1);domFocus=true;}
+else if(e.key==='ArrowUp'){if(e.shiftKey)shiftStep(-1);else stepFocus(-1);domFocus=true;}
+else if(e.key==='Home'){goBoundary('first');domFocus=true;}
+else if(e.key==='End'){goBoundary('last');domFocus=true;}
+else if(e.key===' '){if(e.shiftKey&&state.mode==='multi')rangeToFocus();else selectFocused();}
+else if(e.key==='Enter'){selectFocused();}
+else if((e.key==='a'||e.key==='A')&&e.ctrlKey){selectAllToggle();}
+else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+const now=performance.now();
+const elapsed=lastTypeAt===null?Infinity:now-lastTypeAt;
+lastTypeAt=now;
+typeahead(e.key,elapsed);
+domFocus=true;
+}
+else handled=false;
+if(handled){e.preventDefault();afterChange(state.lastNote,domFocus?'option':null);}
+});
+listEl.addEventListener('click',e=>{
+const el=e.target.closest('[data-kind="opt"]');
+if(!el)return;
+const id=el.getAttribute('data-id');
+const o=optionById(id);
+if(o&&o.disabled){toggleSelect(id);afterChange(state.lastNote,null);return;}
+moveFocus(id);
+toggleSelect(id);
+afterChange(state.lastNote,'option');
+});
+document.querySelectorAll('[data-kind="mode"]').forEach(b=>{
+b.addEventListener('click',()=>{setMode(b.getAttribute('data-mode'));afterChange(state.lastNote,null);});
+});
+document.querySelectorAll('[data-kind="route"]').forEach(b=>{
+b.addEventListener('click',()=>{setRoute(b.getAttribute('data-route'));afterChange(state.lastNote,null);});
+});
+$('all-button').addEventListener('click',()=>{
+const r=selectAllToggle();
+if(!r.ok&&r.reason==='single-mode')setFeedback('单选口径下没有全选：一次只能选一人，先切到多选。');
+else afterChange(state.lastNote,null);
+if(r.ok)afterChange(state.lastNote,null);
+});
+$('clear-button').addEventListener('click',()=>{clearSelection();afterChange(state.lastNote,null);});
+$('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote,null);});
+buildOptions();
+renderAll();
+setFeedback('已就绪：多选口径，预选林远与周宁、焦点在林远；徐静（外出培训）与高翔（休假中）不可选。');
+</script>
+</body>
+</html>

@@ -1315,6 +1315,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 APG 菜单按钮与菜单模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。菜单项与记录均为自写虚构。
 - 链式内嵌第 139 轮（2026-12-07，主题：菜单按钮实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 146. [在线列表框 · 选项导航、多选口径与滚动跟随](../demos/curated/listbox-lab/index.html)
+
+- 来源：[W3C APG · Listbox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/)（容器 role=listbox、选项 role=option、独立列表框以 aria-labelledby 命名、多选 aria-multiselectable="true"、选中状态 aria-selected 与 aria-checked 二选一统一、焦点与选中是不同状态；单选获焦落已选项、多选落第一个已选项；↓/↑ 移焦且单选时选中可跟随焦点属可选，Home/End 长列表强烈建议，首字母定位推荐；多选推荐模型无需修饰键浏览——Space 切换焦点项、Shift+↓/↑ 移焦并切换新焦点项、Shift+Space 选最近选中项到焦点项的连续段、Ctrl+A 全选；aria-activedescendant 为并行焦点路线）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。自觉差异如实标注：Shift+方向取锚点整段置选（原文为逐项切换）、单选不采用选中跟随焦点、禁用项不进焦点序（模式页无 listbox 禁用项条目）、方向键不环绕、Enter 与 Space 同路、Ctrl+Shift+Home/End 未做。
+- 文件：`demos/curated/listbox-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与名单均为本地虚构占位（云岭观测站值班人员 15 人、2 人不可选并注明原因），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：焦点值与选中集分开存储——移焦只经 `moveFocus`（`stepFocus`/`goBoundary`/`typeahead` 汇入，跳过禁用、到界不环绕计 boundary），选中只经选择入口（底层 `applySelection` 收口单选互斥）；单选口径选中互斥、切入时选区收敛为名单顺序最靠前一项并修正锚点；多选口径 Space 切换并设锚点、Shift+↑/↓ 锚点整段置选、Shift+Space 选锚点到焦点段、Ctrl+A 全选/全清（只计可用项）；焦点路线 `setRoute` 在 roving tabindex 与 aria-activedescendant 间切换，只改呈现、不改焦点值与选中集；列表定高（项高 36px × 7），`scrollForFocus` 按焦点下标纯函数派生 scrollTop（区内不动、上超对齐顶、下超对齐底、钳制总高），`visibleRangeFor` 反派生可见范围；选项只构建一次原位更新；首字母定位与菜单按钮轮同一缓冲口径（1000ms 超时、同字循环、多字前缀）；aria-live 节流播报。与 mention-completion-lab / search-suggest-lab 的区别是常驻列表框本体而非 combobox 弹出层（对方选中写回输入），与 cascade-tree-lab 的区别是扁平名单无层级派生，与 checkbox-group-lab 的区别是 listbox/option 语义且焦点与选中分离（对方为 checkbox 语义与父级半选派生）。
+- 优先精调：moveFocus 与选择入口的分离口径、单选收敛与锚点修正、Shift 范围两条路径的整段置选、setRoute 双路线切换、scrollForFocus 的滚动派生。
+- 授权边界：仅参考 APG Listbox 模式的行为口径，**没有复制 APG 示例源码**，未引入其依赖；状态机代码为独立实现。名单均为自写虚构。
+- 链式内嵌第 140 轮（2026-12-07，主题：列表框实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
