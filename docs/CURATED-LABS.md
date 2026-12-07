@@ -1432,6 +1432,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 MDN Scroll Snap 的两档严格程度与吸附点概念，**没有复制 MDN 示例代码**，未引入其依赖；状态机代码为独立实现。图版均为自写虚构。
 - 链式内嵌第 153 轮（2026-12-07，主题：滚动吸附实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 159. [在线吐司通知 · 队列调度、自动消退与悬停暂停](../demos/curated/toast-lab/index.html)
+
+- 来源：[Carbon Design System · Notification 用法](https://carbondesignsystem.com/components/notification/usage/)（吐司是非模态、基于时间的窗口元素，用于显示短消息，通常出现在屏幕顶部、数秒后消失；四种状态为信息、成功、警告、错误，各有固定颜色与图标；正文应简短，错误消息必须给出使用者可执行的处理动作；吐司固定宽度、纵向堆叠且新条目在顶部把旧条目下推；默认常驻，但可编码为停留五秒后自动消退，也可带关闭按钮提前关闭，消退后应能在通知中心找回；键盘为关闭 x 获焦时 Enter / Space 关闭、Esc 亦可关闭）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。WAI-ARIA APG 无吐司独立模式页，aria-live 按 kind 分流按通用条目落实。自觉差异如实标注：可见上限与等待队列、等待不计时、悬停暂停两档、错误类默认不消退、各 kind 时长常量、补位计数与 FIFO 呈现顺序均为自定口径。
+- 文件：`demos/curated/toast-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与文案均为本地虚构占位（云岭观测站事件吐司：巡天计划、校准完成、湿度警告、链路错误等），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：一切入队只经单入口 `pushToast`（未知类型记 bad-kind，文案按 kind 确定性轮转）；可见集与等待队列由到达顺序与可见上限（2–4 可调、默认 3）切片派生，消退计时只从可见开始走、等待条目保持满额，槽位释放后 `settleVisibility` 按序补位并计 promotions，上限调小溢出退回等待且剩余保留；每条剩余时长独立存、由逻辑时钟 `stepFrame` 统一推进（单步钳制 100ms），各 kind 时长常量不同（信息 5000 / 成功 4000 / 警告 8000），错误类默认 remaining 为 null 不自动消退、经 `setErrorAuto` 打开后按 10000 计时；悬停/聚焦经 `setHover` 指向，暂停口径两档对照（single 只冻结被指向条目 / all 冻结全部可见条目），`isPaused` 纯函数派生；关闭只经 `dismissToast`（手动与超时分别计数、未知 id 记 bad-id），关闭后焦点落回舞台标题；aria-live 按 kind 分流（信息/成功/警告走 status、错误走 alert）且只播报入队与关闭结论；减少动效时自动时钟停转、改「推进 1 秒」经 `advanceTime` 走同一状态机。与 notification-center-lab 的区别是短暂队列对常驻列表管理，与 count-badge-lab 的区别是条目生命周期对计数聚合，与 tooltip-lab 的区别是事件驱动可关闭对悬停瞬时说明，与普通资产 toast-stack 的区别是可调口径的状态机对写死时序的堆叠动效成品。
+- 优先精调：pushToast 的落点派生、settleVisibility 的补位计数、stepFrame 的可见才计时口径、setHover 与暂停两档的分野、setErrorAuto 的错误口径切换。
+- 授权边界：仅参考 Carbon Notification 的类型、消退与键盘口径，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。事件文案均为自写虚构。
+- 链式内嵌第 155 轮（2026-12-07，主题：吐司通知实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

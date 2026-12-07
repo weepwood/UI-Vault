@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线吐司通知 · 队列调度、自动消退与悬停暂停</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 警告（琥珀）、--err 错误（红）、--line 分隔线、--hl 高亮底；四类吐司的左侧色条与图标字形由 kind 派生（info 蓝 i / success 绿 ✓ / warning 琥珀 ! / error 红 ×）。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；吐司栈固定宽 360px（窄屏 100%），纵向堆叠、间距 8px（对照 Carbon 的 $spacing-03 堆叠口径）；剩余时长细条高 4px，宽度由 remaining/duration 派生百分比，不靠实测回填。
+   队列口径：一切入队只经单入口 pushToast（bad-kind 拦截计数）；可见集与等待队列不单独存，由到达顺序与可见上限（2–4 可调，默认 3）派生——前 maxVisible 条可见、其余等待；消退计时只从可见开始走，等待条目的剩余时长保持满额；槽位释放（手动关闭/超时消退/上限调大）后等待条目按序补位、计 promotions。
+   计时口径：每条吐司的剩余时长独立存（state.toasts[].remaining，null 表示不自动消退），由逻辑时钟 stepFrame 统一推进（单步钳制 DT_CLAMP 100ms）；各 kind 的自动消退时长为常量（信息 5000 / 成功 4000 / 警告 8000），错误类默认 null 不自动消退、须手动关闭，经 setErrorAuto 打开后按 10000 计时（口径可调）；等待中的条目不计时。
+   暂停口径：悬停或聚焦（关闭按钮获焦）经 setHover 指向某条可见吐司；暂停口径两档对照——single 只冻结被指向条目、all 冻结全部可见条目；等待条目本就不计时、不受暂停影响；暂停开始计 pauses，播报只记入队与关闭结论、不逐条播报暂停。
+   关闭口径：关闭只经 dismissToast，手动（关闭按钮 / Esc）与超时两路分别计数（manualClosed / timeoutClosed），未知 id 记 bad-id；关闭后焦点若在被移除节点内，落到吐司区标题（tabindex=-1）。
+   播报口径：aria-live 按 kind 分流——信息/成功/警告走 role=status 的 polite 区，错误走 role=alert 的 assertive 区；只播报入队与关闭结论，补位、暂停、剩余变化不播报。
+   键盘口径：关闭按钮为原生 button（Tab 可达），Enter / Space 原生触发关闭，Esc 在吐司内关闭该条（对照 Carbon 通知的键盘口径：关闭 x 获焦时 Enter/Space 关闭、Esc 亦可关闭）；控制按钮全部原生 button。
+   减少动效口径：prefers-reduced-motion 时自动时钟不推进（stepFrame 无 force 不计时），改用「推进 1 秒」经 advanceTime 分片走同一状态机，手动关闭照常；CSS 只关进出过渡。
+   与 notification-center-lab 的区别：对方是常驻通知列表（未读管理、分组、撤销），条目不自动消退；本实验是短暂弹出、带独立消退计时的队列。与 count-badge-lab 的区别：对方是多来源计数聚合徽章，本实验是条目本身的生命周期。与 tooltip-lab 的区别：对方是悬停/聚焦触发的瞬时说明（不可交互、无队列），本实验是事件驱动、可关闭、有队列调度的通知。与普通资产 toast-stack 的区别：对方是写死时序的堆叠动效成品组件，本实验把上限、计时、暂停口径摊开为可调可断言的状态机。
+   数据边界：事件文案与场景均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#b54708;--err:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag.info{background:var(--hl);color:var(--accent)}
+.tag.success{background:#e6f4ea;color:var(--ok)}
+.tag.warning{background:#fef0c7;color:var(--warn)}
+.tag.error{background:#fce8e6;color:var(--err)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback.ok{background:#e6f4ea;color:#137333}
+.feedback.warn{background:#fce8e6;color:#a50e0e}
+.muted{color:var(--muted);font-size:13px}
+.stage-head{display:flex;justify-content:space-between;align-items:baseline}
+.toast-stack{display:flex;flex-direction:column;gap:8px;max-width:360px}
+.toast{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;background:#fff;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.08);transition:opacity .2s ease}
+.toast.success{border-left-color:var(--ok)}
+.toast.warning{border-left-color:#e8a33d}
+.toast.error{border-left-color:var(--err)}
+.toast.paused{opacity:.75}
+.t-head{display:flex;gap:8px;align-items:baseline}
+.t-kind{font-weight:700;font-size:13px}
+.toast.info .t-kind{color:var(--accent)}.toast.success .t-kind{color:var(--ok)}
+.toast.warning .t-kind{color:var(--warn)}.toast.error .t-kind{color:var(--err)}
+.t-title{font-weight:600;font-size:14px;flex:1}
+.t-close{border:none;background:transparent;font-size:16px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;color:var(--muted)}
+.t-close:hover{color:var(--ink);background:var(--soft)}
+.t-body{font-size:13px;color:var(--muted);margin:2px 0 0}
+.t-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.t-bar{height:4px;border-radius:99px;background:var(--soft);margin-top:4px;overflow:hidden}
+.t-bar i{display:block;height:100%;background:var(--accent)}
+.toast.success .t-bar i{background:var(--ok)}.toast.warning .t-bar i{background:#e8a33d}.toast.error .t-bar i{background:var(--err)}
+.queue{margin-top:16px;border-top:1px dashed var(--line);padding-top:10px}
+.queue li{font-size:13px;margin:3px 0}
+.empty{color:var(--muted);font-size:14px;border:1px dashed var(--line);border-radius:8px;padding:14px;max-width:360px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线吐司通知 · 队列调度、自动消退与悬停暂停</h1>
+<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的事件吐司栈。点左侧按钮弹出四类事件吐司，同时可见最多 3 条（可调 2–4），多出来的在等待队列里排队，槽位一空就按序补位；每条可见吐司有自己独立的消退计时，等待时不计时。把指针悬停或把焦点放进某条吐司，它的计时会暂停（暂停范围可在「单条 / 全队列」两档间对照）；错误类默认不自动消退，必须手动关。状态只在页面内存，不联网。</p>
+<div class="grid">
+<section class="card" aria-label="控制与读数">
+<h2>弹出事件</h2>
+<div class="row">
+<button class="act" type="button" data-push="info">信息</button>
+<button class="act" type="button" data-push="success">成功</button>
+<button class="act" type="button" data-push="warning">警告</button>
+<button class="act" type="button" data-push="error">错误</button>
+</div>
+<h2 style="margin-top:18px">队列口径</h2>
+<div class="row" role="group" aria-label="可见上限">
+<span class="muted">可见上限</span>
+<button class="act" type="button" data-max="2" aria-pressed="false">2 条</button>
+<button class="act" type="button" data-max="3" aria-pressed="true">3 条</button>
+<button class="act" type="button" data-max="4" aria-pressed="false">4 条</button>
+</div>
+<div class="row" role="group" aria-label="暂停口径">
+<span class="muted">暂停口径</span>
+<button class="act" type="button" data-pausemode="single" aria-pressed="true">单条暂停</button>
+<button class="act" type="button" data-pausemode="all" aria-pressed="false">全队列暂停</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="error-auto" aria-pressed="false">错误类自动消退：关</button>
+<button class="act" type="button" id="clock-toggle" aria-pressed="true">时钟：运行</button>
+<button class="act" type="button" id="advance">推进 1 秒</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+<h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="逐条读数"></table>
+<div class="feedback" id="feedback">正在初始化吐司队列…</div>
+</section>
+<section class="card" aria-label="吐司舞台">
+<div class="stage-head"><h2 id="stage-title" tabindex="-1">舞台 · 云岭观测站事件吐司</h2><span class="muted" id="stage-note"></span></div>
+<div class="toast-stack" id="stack"></div>
+<div class="queue" id="queue"></div>
+<p class="muted">试法：连点几次「信息」把队列填满，看等待队列与补位；悬停在一条正在倒计时的吐司上，读数表里它的剩余秒数会冻结——切到「全队列暂停」再悬停，全部可见条目一起冻结。错误吐司没有倒计时细条，只能点 × 或按 Esc 关掉；打开「错误类自动消退」后它也会获得 10 秒计时。减少动效时自动时钟停转，用「推进 1 秒」手动走同一套状态机。</p>
+</section>
+</div>
+<footer>类型与消退口径参考 <a href="https://carbondesignsystem.com/components/notification/usage/">Carbon Design System · Notification 用法</a>（吐司是非模态、基于时间的窗口元素，用于显示短消息，通常出现在屏幕顶部、数秒后消失；四种状态为信息、成功、警告、错误，各有固定颜色与图标；吐司以固定宽度呈现、自右上滑入滑出、纵向堆叠且新条目出现在顶部把旧条目下推；吐司默认常驻，但可以编码为在屏幕上停留五秒后自动消退，也可带关闭按钮让使用者提前关闭；错误消息的正文必须给出使用者可执行的处理动作；键盘口径为关闭 x 获焦时 Enter / Space 关闭、Esc 亦可关闭），上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 Carbon Design System。WAI-ARIA APG 无吐司独立模式页，aria-live 按 kind 分流（信息/成功/警告走 status、错误走 alert）为按通用条目落实。自觉差异如实标注：可见上限与等待队列、等待不计时、悬停暂停两档口径、错误类默认不消退、各 kind 时长常量与补位计数均为 Carbon 未规定的自定口径。独立重实现，未复制 Carbon 组件源码，未引入依赖。事件文案均为自写虚构。</footer>
+<p class="sr" role="status" aria-live="polite" id="live-status"></p>
+<p class="sr" role="alert" aria-live="assertive" id="live-alert"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const KIND_ORDER=['info','success','warning','error'];
+const KINDS={
+info:{label:'信息',duration:5000},
+success:{label:'成功',duration:4000},
+warning:{label:'警告',duration:8000},
+error:{label:'错误',duration:10000}};
+const TEMPLATES={
+info:[['巡天计划已更新','今晚 21:00 起增加一段木星掩星观测，排班表已同步。'],['归档进度提醒','昨日原始数据已归档过半，剩余部分将在凌晨继续。'],['访客参观预约','明日 10:00 有一组研学访客到站，展厅通道请保持畅通。']],
+success:[['校准完成','主镜指向校准已完成，误差回到允许范围内。'],['备份成功','本周观测数据已备份到站内存储，校验一致。'],['工单已关闭','展厅照明维修工单已确认完成并关闭。']],
+warning:[['湿度偏高','镜筒仓湿度升至 78%，接近除湿阈值，请留意。'],['风速增大','山顶风速升至 9 米每秒，圆顶开启前请再次确认。'],['电量偏低','备用电池电量低于 30%，建议切换市电巡检。']],
+error:[['数据链路中断','2 号传感器数据链路中断，请检查中继盒电源后重试。'],['圆顶驱动故障','圆顶旋转驱动无响应，请按手册停机排查，勿强行转动。'],['存储空间不足','归档盘剩余不足 2%，请先清理过期缓存再继续记录。']]};
+const DT_CLAMP=100;
+const hooks={render:function(){},announce:function(){}};
+const state={toasts:[],seq:0,templateIndex:{info:0,success:0,warning:0,error:0},
+maxVisible:3,pauseMode:'single',errorAuto:false,hoverId:null,playing:true,reduced:false,
+pushed:0,manualClosed:0,timeoutClosed:0,promotions:0,pauses:0,
+rejects:{badKind:0,badId:0,badValue:0},feedback:'',feedbackKind:''};
+function setFeedback(msg,kind,announceIt,assertive){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg,!!assertive);}
+function isKind(kind){return Object.prototype.hasOwnProperty.call(KINDS,kind);}
+function durationFor(kind){if(kind==='error'&&!state.errorAuto)return null;return KINDS[kind].duration;}
+function toastById(id){for(let i=0;i<state.toasts.length;i+=1){if(state.toasts[i].id===id)return state.toasts[i];}return null;}
+function visibleToasts(){return state.toasts.slice(0,state.maxVisible);}
+function waitingToasts(){return state.toasts.slice(state.maxVisible);}
+function isVisible(t){return visibleToasts().indexOf(t)!==-1;}
+function isPaused(t){if(!isVisible(t))return false;if(state.hoverId===null)return false;
+if(state.pauseMode==='all')return true;return t.id===state.hoverId;}
+function settleVisibility(beforeIds){let n=0;visibleToasts().forEach(function(t){
+if(t.wasWaiting&&beforeIds.indexOf(t.id)===-1){n+=1;t.wasWaiting=false;}});
+state.promotions+=n;return n;}
+function pushToast(kind){
+if(!isKind(kind)){state.rejects.badKind+=1;setFeedback('入队被拦截：未知吐司类型（bad-kind）。','warn',true,false);hooks.render();return null;}
+const visibleBefore=visibleToasts().map(function(t){return t.id;});
+state.seq+=1;const tpl=TEMPLATES[kind][state.templateIndex[kind]%TEMPLATES[kind].length];state.templateIndex[kind]+=1;
+const t={id:'t'+state.seq,kind:kind,title:tpl[0],body:tpl[1],remaining:durationFor(kind),wasWaiting:false};
+state.toasts.push(t);state.pushed+=1;
+if(!isVisible(t))t.wasWaiting=true;
+const where=isVisible(t)?'已直接可见':'已进入等待队列第 '+(waitingToasts().indexOf(t)+1)+' 位';
+setFeedback('已弹出'+KINDS[kind].label+'吐司「'+t.title+'」，'+where+'。',kind==='error'?'warn':'ok',true,kind==='error');
+hooks.render();return t;}
+function dismissToast(id,cause){
+const t=toastById(id);
+if(!t){state.rejects.badId+=1;setFeedback('关闭被拦截：未知吐司（bad-id）。','warn',true,false);hooks.render();return false;}
+const visibleBefore=visibleToasts().map(function(x){return x.id;});
+state.toasts.splice(state.toasts.indexOf(t),1);
+if(state.hoverId===id)state.hoverId=null;
+const manual=cause!=='timeout';
+if(manual)state.manualClosed+=1;else state.timeoutClosed+=1;
+const promoted=settleVisibility(visibleBefore);
+setFeedback((manual?'已手动关闭':'已自动消退')+KINDS[t.kind].label+'吐司「'+t.title+'」'+(promoted>0?'，等待队列补位 '+promoted+' 条':'')+'。','',true,t.kind==='error');
+hooks.render();return true;}
+function setHover(id){
+if(id!==null&&!toastById(id)){state.rejects.badId+=1;setFeedback('暂停指向被拦截：未知吐司（bad-id）。','warn',true,false);hooks.render();return false;}
+const wasPaused=state.toasts.some(function(t){return isPaused(t);});
+state.hoverId=id;
+const nowPaused=state.toasts.some(function(t){return isPaused(t);});
+if(id!==null&&nowPaused&&!wasPaused)state.pauses+=1;
+hooks.render();return true;}
+function setPauseMode(mode){
+if(mode!=='single'&&mode!=='all'){state.rejects.badValue+=1;setFeedback('暂停口径被拦截：未知口径（bad-value）。','warn',true,false);hooks.render();return false;}
+if(state.pauseMode===mode){hooks.render();return true;}
+state.pauseMode=mode;
+setFeedback('暂停口径已切换为「'+(mode==='single'?'单条暂停':'全队列暂停')+'」：'+(mode==='single'?'只冻结被悬停/聚焦指向的那一条':'悬停/聚焦任意一条即冻结全部可见条目')+'。','',false);hooks.render();return true;}
+function setMaxVisible(n){
+if(typeof n!=='number'||!isFinite(n)||Math.floor(n)!==n||n<2||n>4){state.rejects.badValue+=1;setFeedback('可见上限被拦截：只接受 2–4 的整数（bad-value）。','warn',true,false);hooks.render();return false;}
+if(n===state.maxVisible){hooks.render();return true;}
+const visibleBefore=visibleToasts().map(function(t){return t.id;});
+state.maxVisible=n;
+const promoted=settleVisibility(visibleBefore);
+if(n<visibleBefore.length){state.toasts.forEach(function(t,i){if(i>=n)t.wasWaiting=true;});}
+setFeedback('可见上限已改为 '+n+' 条：当前可见 '+visibleToasts().length+' 条、等待 '+waitingToasts().length+' 条'+(promoted>0?'，补位 '+promoted+' 条':'')+'。','',false);hooks.render();return true;}
+function setErrorAuto(on){
+const next=!!on;if(state.errorAuto===next){hooks.render();return true;}
+state.errorAuto=next;let touched=0;
+state.toasts.forEach(function(t){if(t.kind==='error'){t.remaining=next?KINDS.error.duration:null;touched+=1;}});
+setFeedback('错误类自动消退已'+(next?'打开：现存 '+touched+' 条错误吐司获得 10 秒计时，到时自动消退':'关闭：现存 '+touched+' 条错误吐司取消计时，须手动关闭')+'。','',false);hooks.render();return true;}
+function setPlaying(on){state.playing=!!on;hooks.render();return true;}
+function setReduced(on){state.reduced=!!on;hooks.render();return true;}
+function stepFrame(dtMs,force){
+if(typeof dtMs!=='number'||!isFinite(dtMs)||dtMs<0){state.rejects.badValue+=1;hooks.render();return false;}
+if(state.reduced&&!force)return true;
+if(!state.playing&&!force)return true;
+const dt=Math.min(dtMs,DT_CLAMP);
+const expired=[];
+visibleToasts().forEach(function(t){
+if(t.remaining===null||isPaused(t))return;
+t.remaining-=dt;if(t.remaining<=0)expired.push(t.id);});
+if(expired.length===0){hooks.render();return true;}
+expired.forEach(function(id){if(toastById(id))dismissToast(id,'timeout');});
+return true;}
+function advanceTime(ms){
+if(typeof ms!=='number'||!isFinite(ms)||ms<=0){state.rejects.badValue+=1;hooks.render();return false;}
+let left=ms;while(left>0){const step=Math.min(left,DT_CLAMP);stepFrame(step,true);left-=step;}
+return true;}
+function toastReadout(id){const t=toastById(id);if(!t)return null;const vis=isVisible(t);
+return{id:t.id,kind:t.kind,kindLabel:KINDS[t.kind].label,title:t.title,
+state:vis?'visible':'waiting',queuePos:vis?0:(waitingToasts().indexOf(t)+1),
+remaining:t.remaining,paused:isPaused(t),duration:durationFor(t.kind)};}
+function summary(){const r=state.rejects;
+return{alive:state.toasts.length,visible:visibleToasts().length,waiting:waitingToasts().length,
+pushed:state.pushed,manualClosed:state.manualClosed,timeoutClosed:state.timeoutClosed,
+promotions:state.promotions,pauses:state.pauses,
+rejects:r.badKind+r.badId+r.badValue,badKind:r.badKind,badId:r.badId,badValue:r.badValue};}
+function resetAll(){state.toasts=[];state.seq=0;state.templateIndex={info:0,success:0,warning:0,error:0};
+state.hoverId=null;state.pushed=0;state.manualClosed=0;state.timeoutClosed=0;state.promotions=0;state.pauses=0;
+state.rejects={badKind:0,badId:0,badValue:0};
+setFeedback('已全部复位：吐司队列清空，统计清零（可见上限、暂停口径与错误口径保留）。','ok',true,false);hooks.render();}
+// === LOGIC END ===
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+const stackEl=document.getElementById('stack');
+const queueEl=document.getElementById('queue');
+const toastEls={};
+let stackSig='';
+function announceRouting(msg,assertive){
+const el=document.getElementById(assertive?'live-alert':'live-status');
+el.textContent='';window.setTimeout(function(){el.textContent=msg;},30);}
+let lastAnnounce={status:0,alert:0};
+hooks.announce=function(msg,assertive){
+const key=assertive?'alert':'status';const now=Date.now();
+if(now-lastAnnounce[key]<400)return;lastAnnounce[key]=now;announceRouting(msg,assertive);};
+function buildStack(){
+stackEl.innerHTML='';Object.keys(toastEls).forEach(function(k){delete toastEls[k];});
+const vis=visibleToasts();
+if(vis.length===0){stackEl.innerHTML='<div class="empty">当前没有可见吐司。点左侧按钮弹出一条事件吐司。</div>';}
+vis.forEach(function(t){
+const d=document.createElement('div');d.className='toast '+t.kind;d.dataset.id=t.id;
+d.innerHTML='<div class="t-head"><span class="t-kind">'+escapeHtml(KINDS[t.kind].label)+'</span><span class="t-title">'+escapeHtml(t.title)+'</span>'
++'<button class="t-close" type="button" data-close="'+t.id+'" aria-label="关闭吐司：'+escapeHtml(t.title)+'">×</button></div>'
++'<p class="t-body">'+escapeHtml(t.body)+'</p>'
++'<div class="t-meta"><span data-remain></span><span data-state></span></div>'
++'<div class="t-bar"><i data-bar></i></div>';
+stackEl.appendChild(d);
+toastEls[t.id]={root:d,remain:d.querySelector('[data-remain]'),stateTag:d.querySelector('[data-state]'),bar:d.querySelector('[data-bar]')};
+d.addEventListener('mouseenter',function(){setHover(t.id);});
+d.addEventListener('mouseleave',function(){if(state.hoverId===t.id)setHover(null);});
+d.addEventListener('focusin',function(){setHover(t.id);});
+d.addEventListener('focusout',function(){if(state.hoverId===t.id)setHover(null);});
+});
+stackEl.querySelectorAll('[data-close]').forEach(function(b){
+b.addEventListener('click',function(){
+const id=b.getAttribute('data-close');const hadFocus=document.activeElement===b;
+dismissToast(id,'manual');
+if(hadFocus){const nt=document.getElementById('stage-title');if(nt)nt.focus();}});
+});
+const wait=waitingToasts();
+if(wait.length===0){queueEl.innerHTML='<h2>等待队列</h2><p class="muted">暂无等待条目。</p>';}
+else{queueEl.innerHTML='<h2>等待队列（'+wait.length+' 条，不计时）</h2><ol style="margin:4px 0;padding-left:20px">'
++wait.map(function(t){return '<li><span class="tag '+t.kind+'">'+KINDS[t.kind].label+'</span> '+escapeHtml(t.title)+'</li>';}).join('')+'</ol>';}
+stackSig=state.toasts.map(function(t){return t.id;}).join(',')+'|'+state.maxVisible;}
+function renderAll(){
+const sig=state.toasts.map(function(t){return t.id;}).join(',')+'|'+state.maxVisible;
+if(sig!==stackSig)buildStack();
+visibleToasts().forEach(function(t){const e=toastEls[t.id];if(!e)return;const r=toastReadout(t.id);
+e.root.classList.toggle('paused',r.paused);
+if(t.remaining===null){e.remain.textContent='不自动消退';e.bar.style.width='100%';}
+else{e.remain.textContent='剩余 '+(Math.max(0,t.remaining)/1000).toFixed(1)+' 秒';const dur=durationFor(t.kind);e.bar.style.width=(dur?Math.max(0,Math.min(100,(t.remaining/dur)*100)):100)+'%';}
+e.stateTag.textContent=r.paused?'已暂停（'+(state.pauseMode==='all'?'全队列口径':'悬停/聚焦中')+'）':(t.remaining===null?'等待手动关闭':'消退计时中');});
+document.getElementById('stage-note').textContent='可见 '+visibleToasts().length+' / 上限 '+state.maxVisible+' · 等待 '+waitingToasts().length;
+const sm=summary();
+document.getElementById('stats').innerHTML='<div><b>'+sm.pushed+' 条</b><span>累计弹出（关闭 '+sm.manualClosed+' 手动 · '+sm.timeoutClosed+' 超时）</span></div><div><b>'+sm.visible+' / '+sm.waiting+'</b><span>可见 / 等待</span></div><div><b>'+sm.promotions+' 次</b><span>队列补位（暂停 '+sm.pauses+' 次）</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏类型 '+sm.badKind+' · 坏 id '+sm.badId+' · 坏值 '+sm.badValue+'）</span></div>';
+let rows='<tr><th>吐司</th><th>类型</th><th>位置</th><th style="text-align:right">剩余</th><th>计时状态</th></tr>';
+if(state.toasts.length===0)rows+='<tr><td colspan="5" class="muted">队列为空。</td></tr>';
+state.toasts.forEach(function(t){const r=toastReadout(t.id);
+rows+='<tr><td>'+escapeHtml(t.title)+'</td><td><span class="tag '+t.kind+'">'+r.kindLabel+'</span></td><td>'+(r.state==='visible'?'可见':'等待第 '+r.queuePos+' 位')+'</td><td style="text-align:right">'+(t.remaining===null?'—':(Math.max(0,t.remaining)/1000).toFixed(1)+' 秒')+'</td><td>'+(r.state==='waiting'?'未开始':(r.paused?'已暂停':(t.remaining===null?'不自动消退':'进行中')))+'</td></tr>';});
+document.getElementById('item-table').innerHTML=rows;
+const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));
+document.querySelectorAll('[data-max]').forEach(function(b){b.setAttribute('aria-pressed',String(parseInt(b.getAttribute('data-max'),10)===state.maxVisible));});
+document.querySelectorAll('[data-pausemode]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-pausemode')===state.pauseMode));});
+const ea=document.getElementById('error-auto');ea.setAttribute('aria-pressed',String(state.errorAuto));ea.textContent='错误类自动消退：'+(state.errorAuto?'开':'关');
+const ct=document.getElementById('clock-toggle');ct.setAttribute('aria-pressed',String(state.playing));ct.textContent='时钟：'+(state.playing?'运行':'暂停');}
+hooks.render=renderAll;
+document.querySelectorAll('[data-push]').forEach(function(b){b.addEventListener('click',function(){pushToast(b.getAttribute('data-push'));});});
+document.querySelectorAll('[data-max]').forEach(function(b){b.addEventListener('click',function(){setMaxVisible(parseInt(b.getAttribute('data-max'),10));});});
+document.querySelectorAll('[data-pausemode]').forEach(function(b){b.addEventListener('click',function(){setPauseMode(b.getAttribute('data-pausemode'));});});
+document.getElementById('error-auto').addEventListener('click',function(){setErrorAuto(!state.errorAuto);});
+document.getElementById('clock-toggle').addEventListener('click',function(){setPlaying(!state.playing);});
+document.getElementById('advance').addEventListener('click',function(){advanceTime(1000);});
+document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+stackEl.addEventListener('keydown',function(ev){
+if(ev.key!=='Escape')return;const card=ev.target.closest?ev.target.closest('.toast'):null;
+if(card)dismissToast(card.dataset.id,'manual');});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)setReduced(true);
+let lastTs=0;
+function loop(ts){if(!lastTs)lastTs=ts;const dt=ts-lastTs;lastTs=ts;stepFrame(dt,false);window.requestAnimationFrame(loop);}
+setFeedback('吐司队列就绪：点左侧按钮弹出事件吐司，观察队列补位与消退计时。','',false);
+renderAll();
+window.requestAnimationFrame(loop);
+</script>
+</main>
+</body>
+</html>
