@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线粘性侧栏 · 停靠三阶段、偏移钳制与到底收尾</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 停靠阶段与标记（蓝）、--warn 收尾阶段提示（橙）、--line 分隔线、--soft 弱底、--side 侧栏底。
+   布局阈值：>=900px 双栏（左控制/读数，右布局舞台），<900px 单栏；舞台视口高 VIEWPORT_H=480，文档由页首 INTRO_H=100、双列行（主列 MAIN_SECTIONS 六段合计 900、侧栏轨道同高）、行后页脚 FOOT_H=260 组成，总高 1260、最大滚动 780，全部几何由数据同源派生。
+   停靠口径（按 MDN position 参考的 sticky 语义复刻为逻辑状态机）：侧栏先按正常流位置（文档 140px，轨道内留 TRACK_LEAD=40）随文档滚动（flowing）；其包含块越过由 top 偏移给定的阈值后粘住（stuck）；继续滚动到包含块（轨道）底边时被推走收尾（bottomed，侧栏底边与轨道底边对齐）。docTopFor 用一条钳制公式同时给出三阶段：docTop = clamp(desired, 自然顶, 轨道底 − 侧栏高)。
+   变体：短侧栏 SIDE_H=260 顶对齐（desired = 滚动 + 偏移）；高侧栏 SIDE_TALL_H=640 高于视口，改走底对齐（desired = 滚动 + 视口高 − 偏移 − 侧栏高，粘住时底边距视口底恒为偏移量、顶边溢出视口），偏移滑杆在两变体下分别表示 top / bottom 偏移。
+   可调交互：停靠偏移 0–120px（setOffset 钳制），滚动单入口 setScrollTop（原生滚动、滑杆、步进按钮、键盘、跳到临界点共用）；两个临界滚动值 stickAtFor / bottomAtFor 由几何派生并在文档内以虚线标记、在量规上以刻度呈现；阶段真正变化时才 aria-live 播报并计入 phaseChanges。
+   与 anchor-nav-lab 的区别：对方是滚动派生「当前章节」并高亮（scrollspy），本实验派生的是侧栏自身的停靠阶段与位置；与 frozen-panes-lab 的区别：对方冻结的是表格内的表头/列（局部滚动容器、二维），本实验是整页双列行内的侧栏一维停靠与到底收尾；与 sticky-footer-lab 的区别：对方页脚不是 sticky 元素、研究的是骨架高度分配，本实验研究 sticky 元素的三阶段位置状态机。
+   数据边界：页面文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--side:#e8f0fe;--track:#fafaf7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.gauge{height:14px;border:1px solid var(--line);border-radius:7px;position:relative;background:#fff;margin:22px 0 4px;overflow:visible}
+.gauge-fill{height:100%;border-radius:7px;background:var(--accent);width:0}
+.gauge-mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.gauge-mark span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.gauge-mark.end{background:var(--warn)}
+input[type="range"]{width:100%}
+.viewport{height:480px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}
+.doc{position:relative;height:1260px}
+.doc-intro{position:absolute;left:0;right:0;top:0;height:100px;padding:14px 16px;border-bottom:1px solid var(--line);background:#fbfbf9}
+.doc-intro h3{margin:0 0 2px;font-size:16px}
+.doc-intro p{margin:0;font-size:12.5px;color:var(--muted)}
+.track-bg{position:absolute;top:100px;height:900px;right:0;width:34%;background:var(--track);border-left:1px dashed var(--line)}
+.main-col{position:absolute;left:0;top:100px;width:63%;padding:10px 8px 10px 16px}
+.sec{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:0 0 8px;overflow:hidden;background:#fff}
+.sec h4{margin:0 0 2px;font-size:13.5px}
+.sec p{margin:0;font-size:12.5px;color:var(--muted)}
+.sidebar-box{position:absolute;right:12px;width:calc(34% - 24px);border:1.5px solid var(--accent);border-radius:10px;background:var(--side);padding:10px 12px;overflow:hidden;z-index:2}
+.sidebar-box h4{margin:0 0 6px;font-size:14px}
+.sidebar-box ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+.sidebar-box .phase-badge{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#fff;background:var(--accent);border-radius:999px;padding:1px 10px}
+.sidebar-box .phase-badge.bottomed{background:var(--warn)}
+.sidebar-box .phase-badge.flowing{background:#6f6f6f}
+.mark-line{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:1}
+.mark-line span{position:absolute;left:8px;top:-19px;font-size:11px;color:var(--accent);background:#fff;padding:0 4px}
+.mark-line.end{border-top-color:var(--warn)}
+.mark-line.end span{color:var(--warn)}
+.doc-foot{position:absolute;left:0;right:0;top:1000px;height:260px;padding:14px 16px;border-top:1px solid var(--line);background:#eceef1;color:var(--muted);font-size:12.5px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线粘性侧栏 · 停靠三阶段、偏移钳制与到底收尾</h1>
+<p class="sub">虚构演示（布局实验）：右侧舞台是一个 480px 高的视口，里面是一篇长文档——页首 100px、双列行 900px（左侧主列六段、右侧轨道里放侧栏）、行后页脚 260px。侧栏先随文档滚动（flowing），到达停靠偏移后粘住（stuck），主列到底后被包含块底边推走收尾（bottomed）。阶段、侧栏位置与两个临界滚动值全部由同一组几何同源派生。状态只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card side">
+<h2>滚动控制</h2>
+<div class="row">
+<button class="act" type="button" id="scroll-up">↑ 滚 60</button>
+<button class="act primary" type="button" id="scroll-down">↓ 滚 60</button>
+<button class="act" type="button" id="scroll-end">滚到底</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="goto-stick">跳到停靠点</button>
+<button class="act" type="button" id="goto-bottom">跳到收尾点</button>
+</div>
+<label class="muted" for="scroll-slider">滚动位置</label>
+<input type="range" id="scroll-slider" min="0" max="780" step="1" value="0">
+<h2 style="margin-top:18px">停靠参数</h2>
+<label class="muted" for="offset-slider">停靠偏移 <span id="offset-readout">24px</span>（顶对齐时为 top 偏移，底对齐时为 bottom 偏移）</label>
+<input type="range" id="offset-slider" min="0" max="120" step="1" value="24">
+<div class="row">
+<button class="act" type="button" id="variant-toggle" aria-pressed="false">高侧栏 · 底对齐变体</button>
+</div>
+<h2 style="margin-top:18px">滚动量规与读数</h2>
+<div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-mark" id="mark-stick"><span>停靠</span></div><div class="gauge-mark end" id="mark-bottom"><span>收尾</span></div></div>
+<div class="stats" id="stats"></div>
+<p class="muted">键盘（聚焦右侧视口）：↑/↓ 滚动 40px，PageUp/PageDown 滚动 200px，Home/End 到顶/底。短侧栏（260px）用 top 偏移粘住顶部；高侧栏（640px）高于视口，顶对齐会让下半截永远看不见，因此变体改走底对齐：先随流滚动到自己的底边贴住视口底，再粘住、最后同样被轨道底边推走收尾。</p>
+</div>
+<section class="card" aria-label="粘性侧栏舞台">
+<h2>云岭观测站 · 服务长页（虚构文档）</h2>
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="长文档视口，可滚动">
+<div class="doc" id="doc">
+<div class="doc-intro"><h3>云岭观测站线上服务页</h3><p>页首区 · 100px（虚构）——双列行从文档 100px 处开始。</p></div>
+<div class="track-bg" aria-hidden="true"></div>
+<div class="main-col" id="main-col"></div>
+<div class="mark-line" id="mark-natural" aria-hidden="true"><span>侧栏自然位置 · 文档 140px</span></div>
+<div class="mark-line end" id="mark-track" aria-hidden="true"><span>主列（轨道）底边 · 文档 1000px</span></div>
+<aside class="sidebar-box" id="sidebar-box" aria-label="站点信息侧栏（虚构）"></aside>
+<div class="doc-foot">行后页脚区 · 260px（虚构）：正是因为双列行之后还有内容，页面可以继续向下滚动，侧栏才会在轨道底边处被推走——没有这段页脚时，短侧栏会一直粘到页面末尾、收尾阶段不会出现。</div>
+</div>
+</div>
+<div class="feedback" id="feedback">正在载入长文档…</div>
+</section>
+</div>
+<footer>粘性定位方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/position">MDN Web Docs · CSS position</a> 的 sticky 语义（元素先按正常流定位，越过由 inset 给定的阈值后「粘住」，直到碰到其包含块的对边为止；至少一个 inset 需为非 auto 值，MDN contributors，CC-BY-SA 2.5），本页以逻辑状态机独立复刻该三阶段行为，未复制 MDN 示例代码。页面文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const VIEWPORT_H=480;
+const INTRO_H=100;
+const TRACK_LEAD=40;
+const MAIN_SECTIONS=[150,170,140,180,160,100];
+const FOOT_H=260;
+const SIDE_H=260;
+const SIDE_TALL_H=640;
+const OFFSET_MIN=0;
+const OFFSET_MAX=120;
+const SCROLL_STEP=60;
+const state={scrollTop:0,offset:24,tall:false,phaseChanges:0,adjustments:0};
+function mainHeight(){let sum=0;for(const h of MAIN_SECTIONS)sum+=h;return sum;}
+function trackTop(){return INTRO_H;}
+function trackBottom(){return INTRO_H+mainHeight();}
+function naturalTop(){return trackTop()+TRACK_LEAD;}
+function docHeight(){return trackBottom()+FOOT_H;}
+function maxScroll(){return docHeight()-VIEWPORT_H;}
+function sideHeight(){return state.tall?SIDE_TALL_H:SIDE_H;}
+function maxDocTop(){return trackBottom()-sideHeight();}
+function desiredTopFor(s){
+  if(state.tall)return s+VIEWPORT_H-state.offset-sideHeight();
+  return s+state.offset;
+}
+function docTopFor(s){
+  const d=desiredTopFor(s);
+  return Math.max(naturalTop(),Math.min(maxDocTop(),d));
+}
+function viewportTopFor(s){return docTopFor(s)-s;}
+function phaseFor(s){
+  const d=desiredTopFor(s);
+  if(d<=naturalTop())return 'flowing';
+  if(d>=maxDocTop())return 'bottomed';
+  return 'stuck';
+}
+function phaseIndex(p){return p==='flowing'?0:p==='stuck'?1:2;}
+function stickAtFor(){
+  if(state.tall)return naturalTop()-VIEWPORT_H+state.offset+sideHeight();
+  return naturalTop()-state.offset;
+}
+function bottomAtFor(){
+  if(state.tall)return maxDocTop()-VIEWPORT_H+state.offset+sideHeight();
+  return maxDocTop()-state.offset;
+}
+function clampOffset(v){
+  if(typeof v!=='number'||!Number.isFinite(v))return null;
+  return Math.max(OFFSET_MIN,Math.min(OFFSET_MAX,Math.round(v)));
+}
+function clampScroll(v){
+  if(typeof v!=='number'||!Number.isFinite(v))return null;
+  return Math.max(0,Math.min(maxScroll(),Math.round(v)));
+}
+function countPhaseChange(before,after){
+  state.phaseChanges+=Math.abs(phaseIndex(after)-phaseIndex(before));
+}
+function setScrollTop(v){
+  const cs=clampScroll(v);
+  if(cs===null||cs===state.scrollTop)return false;
+  const before=phaseFor(state.scrollTop);
+  state.scrollTop=cs;
+  countPhaseChange(before,phaseFor(state.scrollTop));
+  return true;
+}
+function stepScroll(delta){
+  if(typeof delta!=='number'||!Number.isFinite(delta))return false;
+  return setScrollTop(state.scrollTop+delta);
+}
+function setOffset(v){
+  const co=clampOffset(v);
+  if(co===null||co===state.offset)return false;
+  const before=phaseFor(state.scrollTop);
+  state.offset=co;
+  countPhaseChange(before,phaseFor(state.scrollTop));
+  state.adjustments+=1;
+  return true;
+}
+function setTall(flag){
+  if(typeof flag!=='boolean'||flag===state.tall)return false;
+  const before=phaseFor(state.scrollTop);
+  state.tall=flag;
+  countPhaseChange(before,phaseFor(state.scrollTop));
+  state.adjustments+=1;
+  return true;
+}
+function goToCritical(which){
+  if(which==='stick')return setScrollTop(stickAtFor());
+  if(which==='bottom')return setScrollTop(bottomAtFor());
+  return false;
+}
+function progressPercent(){
+  const ms=maxScroll();
+  if(ms<=0)return 0;
+  return Math.round(state.scrollTop/ms*100);
+}
+function summary(){
+  const s=state.scrollTop;
+  return {
+    scrollTop:s,maxScroll:maxScroll(),offset:state.offset,tall:state.tall,
+    sideH:sideHeight(),phase:phaseFor(s),docTop:docTopFor(s),viewportTop:viewportTopFor(s),
+    stickAt:stickAtFor(),bottomAt:bottomAtFor(),naturalTop:naturalTop(),trackBottom:trackBottom(),
+    progress:progressPercent(),phaseChanges:state.phaseChanges,adjustments:state.adjustments
+  };
+}
+// === LOGIC END ===
+const SECTION_TITLES=['观测须知','设备清单','场次安排','天气说明','安全守则','交通指引'];
+const SECTION_TEXTS=[
+  '开放时间为每日 18:00 至次日 02:00，入场请出示预约码，迟到超过 30 分钟场次自动顺延。',
+  '望远镜与赤道仪按预约时段借用，归还时请与值班员共同清点配件与镜片状态。',
+  '每晚三场观测，每场 40 分钟；云量超过七成时当晚场次可顺延或改签。',
+  '山顶夜间气温常低于谷底 8–10℃，请自备保暖衣物，观测区提供热水。',
+  '夜间山路无照明，请结伴而行并沿黄色标线返回营地，勿直射白光手电。',
+  '自驾请停放于山门外停车场，摆渡车每 20 分钟一班，末班 01:40。'
+];
+const SIDE_ITEMS=['开放时间 18:00–02:00','票价 全票 60 元','预约 提前 1 天','服务台短号 801','海拔 2140 米'];
+const $=id=>document.getElementById(id);
+const viewport=$('viewport'),mainCol=$('main-col'),sidebarBox=$('sidebar-box'),feedback=$('feedback'),live=$('live'),stats=$('stats'),slider=$('scroll-slider'),offsetSlider=$('offset-slider'),offsetReadout=$('offset-readout'),gaugeFill=$('gauge-fill'),markStick=$('mark-stick'),markBottom=$('mark-bottom'),markNatural=$('mark-natural'),markTrack=$('mark-track'),variantToggle=$('variant-toggle');
+let lastLive='',lastPhase=summary().phase,syncing=false;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setFeedback(msg){feedback.textContent=msg;}
+function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
+function phaseLabel(p){return p==='flowing'?'随流 flowing':p==='stuck'?'粘住 stuck':'收尾 bottomed';}
+function renderDoc(){
+  let html='';
+  for(let i=0;i<MAIN_SECTIONS.length;i++){
+    html+='<div class="sec" style="height:'+MAIN_SECTIONS[i]+'px"><h4>'+(i+1)+'. '+escapeHtml(SECTION_TITLES[i])+'<span style="color:var(--muted);font-weight:400"> · '+MAIN_SECTIONS[i]+'px</span></h4><p>'+escapeHtml(SECTION_TEXTS[i])+'</p></div>';
+  }
+  mainCol.innerHTML=html;
+  const s=summary();
+  let items='';
+  for(const t of SIDE_ITEMS)items+='<li>'+escapeHtml(t)+'</li>';
+  sidebarBox.innerHTML='<h4>站点信息（虚构）</h4><ul>'+items+'</ul><span class="phase-badge '+s.phase+'">'+phaseLabel(s.phase)+'</span>';
+  sidebarBox.style.top=s.docTop+'px';
+  sidebarBox.style.height=s.sideH+'px';
+  markNatural.style.top=s.naturalTop+'px';
+  markTrack.style.top=s.trackBottom+'px';
+}
+function renderChrome(){
+  const s=summary();
+  gaugeFill.style.width=s.progress+'%';
+  markStick.style.left=(s.stickAt/s.maxScroll*100)+'%';
+  markBottom.style.left=(s.bottomAt/s.maxScroll*100)+'%';
+  markStick.querySelector('span').textContent='停靠 '+s.stickAt;
+  markBottom.querySelector('span').textContent='收尾 '+s.bottomAt;
+  stats.innerHTML=
+    '<div><b>'+phaseLabel(s.phase)+'</b><span>侧栏阶段</span></div>'+
+    '<div><b>'+s.scrollTop+'px</b><span>滚动位置 / '+s.maxScroll+'</span></div>'+
+    '<div><b>'+s.viewportTop+'px</b><span>侧栏距视口顶</span></div>'+
+    '<div><b>'+s.stickAt+'px</b><span>停靠临界滚动</span></div>'+
+    '<div><b>'+s.bottomAt+'px</b><span>收尾临界滚动</span></div>'+
+    '<div><b>'+s.phaseChanges+'</b><span>阶段切换次数</span></div>';
+  slider.max=String(s.maxScroll);
+  slider.value=String(s.scrollTop);
+  offsetSlider.value=String(s.offset);
+  offsetReadout.textContent=s.offset+'px';
+  variantToggle.setAttribute('aria-pressed',String(s.tall));
+  $('scroll-up').disabled=s.scrollTop<=0;
+  $('scroll-down').disabled=s.scrollTop>=s.maxScroll;
+  $('scroll-end').disabled=s.scrollTop>=s.maxScroll;
+  $('goto-stick').disabled=s.scrollTop===s.stickAt;
+  $('goto-bottom').disabled=s.scrollTop===s.bottomAt;
+}
+function renderAll(){renderDoc();renderChrome();}
+function syncScrollFromState(){
+  syncing=true;
+  viewport.scrollTop=state.scrollTop;
+  syncing=false;
+}
+function describePhase(s){
+  if(s.phase==='flowing')return '侧栏还在自然位置（文档 '+s.docTop+'px）随文档一起滚动，距视口顶 '+s.viewportTop+'px；滚动到 '+s.stickAt+'px 时开始粘住。';
+  if(s.phase==='stuck')return s.tall
+    ? '侧栏已粘住：底边距视口底恒为偏移 '+s.offset+'px（距视口顶 '+s.viewportTop+'px，顶边溢出视口属底对齐的预期呈现）；滚动到 '+s.bottomAt+'px 时进入收尾。'
+    : '侧栏已粘住：距视口顶恒为偏移 '+s.offset+'px；滚动到 '+s.bottomAt+'px 时进入收尾。';
+  return '侧栏已被轨道底边推走收尾：底边与主列底边（文档 '+s.trackBottom+'px）对齐，距视口顶 '+s.viewportTop+'px 并随滚动继续减小。';
+}
+function afterChange(action){
+  renderAll();syncScrollFromState();
+  const s=summary();
+  setFeedback(action+'：滚动 '+s.scrollTop+'px，'+describePhase(s));
+  if(s.phase!==lastPhase){announce('侧栏阶段已切换为'+phaseLabel(s.phase));lastPhase=s.phase;}
+}
+function doStepScroll(delta){
+  if(stepScroll(delta))afterChange(delta>0?'向下滚动':'向上滚动');
+  else setFeedback('已到滚动边界，位置不变。'+describePhase(summary()));
+}
+function onViewportScroll(){
+  if(syncing)return;
+  if(setScrollTop(viewport.scrollTop)){
+    renderAll();
+    const s=summary();
+    if(s.phase!==lastPhase){announce('侧栏阶段已切换为'+phaseLabel(s.phase));lastPhase=s.phase;setFeedback('滚动 '+s.scrollTop+'px：'+describePhase(s));}
+  }
+}
+function onSliderInput(){
+  if(setScrollTop(Number(slider.value)))afterChange('滑杆滚动');
+}
+function onOffsetInput(){
+  if(setOffset(Number(offsetSlider.value))){
+    renderAll();
+    const s=summary();
+    setFeedback('停靠偏移已设为 '+s.offset+'px：停靠临界 '+s.stickAt+'px、收尾临界 '+s.bottomAt+'px。'+describePhase(s));
+    if(s.phase!==lastPhase){announce('侧栏阶段已切换为'+phaseLabel(s.phase));lastPhase=s.phase;}
+  }
+}
+function onViewportKeydown(e){
+  let handled=true;
+  if(e.key==='ArrowDown')doStepScroll(40);
+  else if(e.key==='ArrowUp')doStepScroll(-40);
+  else if(e.key==='PageDown')doStepScroll(200);
+  else if(e.key==='PageUp')doStepScroll(-200);
+  else if(e.key==='Home'){if(setScrollTop(0))afterChange('回到顶部');else setFeedback('已在顶部。');}
+  else if(e.key==='End'){if(setScrollTop(summary().maxScroll))afterChange('滚到底部');else setFeedback('已在底部。');}
+  else handled=false;
+  if(handled)e.preventDefault();
+}
+$('scroll-up').addEventListener('click',()=>doStepScroll(-SCROLL_STEP));
+$('scroll-down').addEventListener('click',()=>doStepScroll(SCROLL_STEP));
+$('scroll-end').addEventListener('click',()=>{if(setScrollTop(summary().maxScroll))afterChange('滚到底部');else setFeedback('已在底部。');});
+$('goto-stick').addEventListener('click',()=>{if(goToCritical('stick'))afterChange('跳到停靠点');else setFeedback('已在停靠临界滚动值 '+summary().stickAt+'px。');});
+$('goto-bottom').addEventListener('click',()=>{if(goToCritical('bottom'))afterChange('跳到收尾点');else setFeedback('已在收尾临界滚动值 '+summary().bottomAt+'px。');});
+variantToggle.addEventListener('click',()=>{
+  if(setTall(!state.tall)){
+    renderAll();
+    const s=summary();
+    setFeedback((s.tall?'已切换为高侧栏（640px）底对齐变体':'已切换回短侧栏（260px）顶对齐变体')+'：停靠临界 '+s.stickAt+'px、收尾临界 '+s.bottomAt+'px。'+describePhase(s));
+    if(s.phase!==lastPhase){announce('侧栏阶段已切换为'+phaseLabel(s.phase));lastPhase=s.phase;}
+  }
+});
+slider.addEventListener('input',onSliderInput);
+offsetSlider.addEventListener('input',onOffsetInput);
+viewport.addEventListener('scroll',onViewportScroll);
+viewport.addEventListener('keydown',onViewportKeydown);
+renderAll();
+setFeedback('长文档已载入：短侧栏顶对齐、偏移 24px。'+describePhase(summary()));
+</script>
+</body>
+</html>
