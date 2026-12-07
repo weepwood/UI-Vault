@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线分段选择 · 单选分段、指示器几何与激活口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--track 分段轨道底。
+   布局阈值：>=900px 双栏（左控制/读数，右分段舞台），<900px 单栏；分段轨道内边距 PAD=4、段间距 GAP=4，段高 40px，段宽由 SEGMENTS 数据固定（渲染与几何派生共用同一数据）。
+   语义选型（本实验的核心取舍）：aria 采用 APG Radio Group 口径——容器 role="radiogroup"、每段 role="radio" + aria-checked、roving tabindex（Tab 只进出组一次，tabindex=0 落在聚焦段）。不采用 tablist 口径的理由：本控件切换的是同一份观测数据的呈现粒度（一个「值」），内容区是单一读数区而非各自独立的 tabpanel；Carbon Content Switcher 用法页也明确区分——切换不同内容区（子页面）应用 tabs，分段切换用于同一内容的不同视图。Carbon React 版 ContentSwitcher 实际用 tablist/tab 实现，本实验不跟随其 aria、改用 radiogroup 并在 DESIGN 写明分歧与理由。禁用段用 aria-disabled 而非 disabled 属性，以便点选时能拦截并播报原因。
+   单入口口径：一切改「已提交值」都汇入 setSelected(index, source)——点选、自动口径下焦点移动、手动口径下 Space/Enter 激活、段数增减后的回退都只调它；setSelected 统一做下标校验、在场校验、禁用拦截（计 blocked 并给原因）与同值拦截。焦点移动只走 moveFocus/stepFocus/goBoundary，与已提交值严格分离：手动口径下方向键只移焦点（focusIndex 变、selectedIndex 不变，内容区不切换），Space/Enter 经 activateFocused 才提交。
+   激活口径对照：activation='auto'（选中跟随焦点，APG 单选组默认口径，也是 Carbon 用法页所述「焦点即选中」）与 'manual'（手动激活，Carbon 用法页所述另一种选择）可切换对照；由 manual 切回 auto 时立即以当前聚焦段同步提交（setActivation 内处理），避免双值长期不一致。
+   指示器几何：段宽固定写在 SEGMENTS 数据里，geometryFor 按在场顺序累加 left = PAD + Σ(前段宽 + GAP)；指示器（选中段下方的滑动块）left/width 完全由 indicatorFor 从选中段几何派生，渲染层不得另算；手动口径下另有焦点轮廓（虚线框）由 focusGeometry 同源派生，双值在视觉上同时可读。几何用数据定宽而非实测 offsetWidth，是为了让逻辑可脱离 DOM 断言——生产迁移口径（实测回填）写在 DESIGN。
+   键盘口径：←/→/↑/↓ 移动焦点（跳过禁用段、首尾钳制不循环——APG 单选组原文为循环，本实验偏离并在 DESIGN 写明理由：分段两端是明确的粒度端点，循环会把「想到年视图」误绕回日视图）；Home/End 到首/尾个可用段；Space/Enter 激活聚焦段（自动口径下已然选中、无动作）。点选永远直接提交（两种口径一致，指针没有「只看不选」的中间态），点选禁用段被拦截并播报原因。
+   段数增减：可选段「自定义」经 toggleSegment 加入/移除，移除的若是当前选中段或聚焦段，回退到第一个可用段（经 setSelected 提交、焦点随之），并播报；段集合变化后几何整体重派生，指示器随之重定位。
+   可调交互：激活口径（自动/手动）、可选段增减、减少动效开关（与系统偏好叠加）。
+   减少动效：prefers-reduced-motion 或页内开关开启时，指示器滑动过渡关停、直接落位；状态机口径完全一致。
+   与近邻区别：rating-lab 是评分档位单选（同为 radiogroup，但值是评分、无指示器几何与激活口径对照），carousel-lab 的指示器是轮播页码（非值选择、无 roving 单选组语义），split-pane-lab 是 separator 的比例 valuenow；普通资产 magnetic-view-switcher 是磁吸装饰层的视图切换成品组件（非 curated、无语义/激活口径对照）。
+   数据边界：观测读数与段文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--track:#e8e8e6}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.warn{color:var(--warn)}
+.seg-wrap{overflow-x:auto;padding:4px 0 8px}
+.seg-track{position:relative;display:inline-flex;gap:4px;background:var(--track);border-radius:10px;padding:4px}
+.seg{position:relative;z-index:1;height:40px;border:0;background:transparent;border-radius:7px;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap;padding:0 6px}
+.seg[aria-checked="true"]{color:var(--ink);font-weight:600}
+.seg[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
+.seg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.seg-indicator{position:absolute;top:4px;height:40px;background:#fff;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:left .22s ease,width .22s ease;z-index:0}
+.seg-focusring{position:absolute;top:4px;height:40px;border:1.5px dashed var(--accent);border-radius:7px;transition:left .22s ease,width .22s ease;z-index:0;pointer-events:none}
+.content-view{border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px;background:#fff}
+.content-view h3{margin:0 0 4px;font-size:17px}
+.metric{font-size:15px;color:var(--muted)}
+.metric b{color:var(--ink);font-size:26px;font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线分段选择 · 单选分段、指示器几何与激活口径</h1>
+<p class="sub">虚构演示（组件实验）：为虚构观测数据切换呈现粒度。点选与键盘全部汇入单入口 <code>setSelected</code>；激活口径可在「选中跟随焦点」与「手动激活」之间对照，焦点值与已提交值双值分离呈现；选中指示器的位置与宽度由选中段几何同源派生。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>分段参数</h2>
+<div class="row">
+<button class="act" type="button" id="activation-toggle" aria-pressed="false">激活口径：跟随焦点</button>
+<button class="act" type="button" id="custom-toggle" aria-pressed="false">「自定义」段：隐藏</button>
+<button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
+</div>
+<h2 style="margin-top:18px">选择读数</h2>
+<div class="stats">
+<div><b id="stat-selected">—</b><span>已提交（选中段）</span></div>
+<div><b id="stat-focused">—</b><span>焦点段</span></div>
+<div><b id="stat-geo">—</b><span>指示器 left / width（px）</span></div>
+<div><b id="stat-counts">—</b><span>提交 / 焦点移动 / 拦截</span></div>
+</div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">语义采用单选组（radiogroup / radio）而非标签页（tablist）：切换的是同一份数据的呈现粒度，内容区是单一读数区。跟随焦点口径下方向键移动即提交；手动激活口径下方向键只移焦点（虚线框），需按 Space 或 Enter 才提交，内容区随已提交值切换。「季度」段为禁用段：方向键自动跳过，点选会被拦截并说明原因。段宽写在数据里，指示器几何由选中段位置同源派生。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>观测粒度</h2>
+<div class="seg-wrap">
+<div class="seg-track" role="radiogroup" aria-label="观测数据呈现粒度" id="seg-track"></div>
+</div>
+<p class="muted">键盘：← → ↑ ↓ 移动焦点（跳过禁用段）· Home / End 到首尾可用段 · Space / Enter 激活聚焦段（手动口径）· Tab 只进出本组一次。</p>
+<div class="content-view" id="content-view"></div>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://carbondesignsystem.com/components/content-switcher/usage/">Carbon Design System · Content Switcher</a>（IBM Carbon Design System，Apache-2.0）的单选切换用法（同一内容的不同视图、恒有一项选中、两种激活口径），键盘与单选组语义按 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">W3C APG · Radio Group Pattern</a>（W3C Software and Document License）实现；本页为独立重实现，未复制 Carbon 组件或 APG 示例源码。观测读数与段文案均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const PAD=4;
+const GAP=4;
+const SEGMENTS=[
+  {id:'day',label:'日视图',width:88,disabled:false,metricLabel:'平均风速',metricValue:'3.4 米/秒',note:'逐时记录 24 条，最近更新于 08:00。'},
+  {id:'week',label:'周视图',width:96,disabled:false,metricLabel:'平均风速',metricValue:'4.1 米/秒',note:'逐日记录 7 条，周三夜间阵风最大。'},
+  {id:'month',label:'月视图',width:88,disabled:false,metricLabel:'平均风速',metricValue:'3.8 米/秒',note:'逐日记录 30 条，月中有一段静稳期。'},
+  {id:'quarter',label:'季度',width:80,disabled:true,metricLabel:'平均风速',metricValue:'—',note:'季度数据源维护中，暂不可选。'},
+  {id:'year',label:'年视图',width:88,disabled:false,metricLabel:'平均风速',metricValue:'3.6 米/秒',note:'逐月记录 12 条，冬季均值最高。'},
+  {id:'custom',label:'自定义',width:96,disabled:false,metricLabel:'平均风速',metricValue:'—',note:'自选起止日期后生成，本演示不取数。'}
+];
+const OPTIONAL_INDEX=5;
+const state={segments:[0,1,2,3,4],selected:0,focused:0,activation:'auto',reduced:false,
+  counts:{selects:0,focusMoves:0,blocked:0,toggles:0},lastNote:''};
+function segmentAt(i){return Number.isInteger(i)&&i>=0&&i<SEGMENTS.length?SEGMENTS[i]:null}
+function presentSegments(s){return s.segments.slice()}
+function isEnabled(s,i){const seg=segmentAt(i);return !!seg&&s.segments.includes(i)&&!seg.disabled}
+function firstEnabled(s){for(const i of s.segments)if(isEnabled(s,i))return i;return -1}
+function lastEnabled(s){for(let k=s.segments.length-1;k>=0;k--)if(isEnabled(s,s.segments[k]))return s.segments[k];return -1}
+function nextEnabled(s,from,dir){
+  if(dir!==1&&dir!==-1)return -1;
+  const pos=s.segments.indexOf(from);
+  if(pos<0)return -1;
+  for(let p=pos+dir;p>=0&&p<s.segments.length;p+=dir)if(isEnabled(s,s.segments[p]))return s.segments[p];
+  return -1;
+}
+function geometryFor(s){
+  let left=PAD;const items=[];
+  for(const i of s.segments){const seg=SEGMENTS[i];items.push({index:i,left,width:seg.width});left+=seg.width+GAP;}
+  return{items,totalWidth:s.segments.length?left-GAP+PAD:PAD*2};
+}
+function geoOf(s,i){const g=geometryFor(s);for(const it of g.items)if(it.index===i)return{left:it.left,width:it.width};return null}
+function indicatorFor(s){return geoOf(s,s.selected)}
+function focusGeometry(s){return geoOf(s,s.focused)}
+function setSelected(next,source){
+  if(!Number.isInteger(next)||!segmentAt(next))return{ok:false,reason:'bad-index'};
+  if(!state.segments.includes(next))return{ok:false,reason:'absent'};
+  if(SEGMENTS[next].disabled){state.counts.blocked++;state.lastNote='「'+SEGMENTS[next].label+'」暂不可选：'+SEGMENTS[next].note;return{ok:false,reason:'disabled'};}
+  if(next===state.selected){state.focused=next;return{ok:true,changed:false,value:next};}
+  const before=state.selected;
+  state.selected=next;state.focused=next;
+  if(source!=='init')state.counts.selects++;
+  state.lastNote='已切换到「'+SEGMENTS[next].label+'」';
+  return{ok:true,changed:true,value:next,before};
+}
+function moveFocus(next,source){
+  if(!Number.isInteger(next)||!isEnabled(state,next))return{ok:false,reason:'not-focusable'};
+  if(next===state.focused){
+    if(state.activation==='auto'&&state.selected!==next){const r=setSelected(next,'focus');return{ok:true,changed:true,focused:next,selected:r};}
+    return{ok:true,changed:false,focused:next};
+  }
+  state.focused=next;state.counts.focusMoves++;
+  if(state.activation==='auto'){const r=setSelected(next,'focus');return{ok:true,changed:true,focused:next,selected:r};}
+  state.lastNote='焦点移到「'+SEGMENTS[next].label+'」（手动口径，尚未提交）';
+  return{ok:true,changed:true,focused:next};
+}
+function stepFocus(dir){
+  const target=nextEnabled(state,state.focused,dir);
+  if(target<0){state.lastNote=dir>0?'已是最后一个可用段':'已是第一个可用段';return{ok:false,reason:'boundary'};}
+  return moveFocus(target,'key');
+}
+function goBoundary(which){
+  const target=which==='first'?firstEnabled(state):which==='last'?lastEnabled(state):-1;
+  if(target<0)return{ok:false,reason:'bad-boundary'};
+  if(target===state.focused)return{ok:true,changed:false,focused:target};
+  return moveFocus(target,'key');
+}
+function activateFocused(){
+  if(state.activation==='auto')return{ok:true,changed:false,reason:'auto-follows-focus'};
+  return setSelected(state.focused,'key');
+}
+function clickSegment(i){
+  if(Number.isInteger(i)&&segmentAt(i)&&state.segments.includes(i)&&SEGMENTS[i].disabled){
+    return setSelected(i,'pointer');
+  }
+  if(!isEnabled(state,i))return{ok:false,reason:'not-clickable'};
+  state.focused=i;
+  return setSelected(i,'pointer');
+}
+function setActivation(mode){
+  if(mode!=='auto'&&mode!=='manual')return{ok:false,reason:'bad-mode'};
+  if(mode===state.activation)return{ok:true,changed:false,mode};
+  state.activation=mode;state.counts.toggles++;
+  if(mode==='auto'&&state.focused!==state.selected)setSelected(state.focused,'mode-sync');
+  state.lastNote=mode==='auto'?'激活口径：选中跟随焦点':'激活口径：手动激活（方向键只移焦点，Space / Enter 提交）';
+  return{ok:true,changed:true,mode};
+}
+function toggleSegment(i){
+  if(i!==OPTIONAL_INDEX)return{ok:false,reason:'not-optional'};
+  state.counts.toggles++;
+  if(state.segments.includes(i)){
+    state.segments=state.segments.filter(x=>x!==i);
+    if(state.selected===i||state.focused===i){
+      const fallback=firstEnabled(state);
+      state.focused=fallback;
+      if(state.selected===i)setSelected(fallback,'fallback');
+    }
+    state.lastNote='已移除「'+SEGMENTS[i].label+'」段';
+    return{ok:true,present:false};
+  }
+  state.segments=state.segments.concat(i).sort((a,b)=>a-b);
+  state.lastNote='已加入「'+SEGMENTS[i].label+'」段';
+  return{ok:true,present:true};
+}
+function setReduced(flag){
+  if(typeof flag!=='boolean')return{ok:false,reason:'not-boolean'};
+  state.reduced=flag;return{ok:true,reduced:flag};
+}
+function contentFor(s){const seg=SEGMENTS[s.selected];return{label:seg.label,metricLabel:seg.metricLabel,metricValue:seg.metricValue,note:seg.note}}
+function summary(s){
+  const ind=indicatorFor(s);const foc=focusGeometry(s);const c=contentFor(s);
+  return{selected:s.selected,selectedLabel:SEGMENTS[s.selected].label,
+    focused:s.focused,focusedLabel:SEGMENTS[s.focused].label,
+    activation:s.activation,diverged:s.focused!==s.selected,
+    indicator:ind,focusGeo:foc,totalWidth:geometryFor(s).totalWidth,
+    segmentCount:s.segments.length,content:c,
+    counts:{selects:s.counts.selects,focusMoves:s.counts.focusMoves,blocked:s.counts.blocked,toggles:s.counts.toggles}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const trackEl=$('seg-track'),liveEl=$('live'),feedbackEl=$('feedback'),contentEl=$('content-view');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+  const now=Date.now();
+  if(now-lastAnnounce<600)return;
+  lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function renderAll(){
+  const s=summary(state);
+  const ind=s.indicator;
+  let html='<div class="seg-indicator" style="left:'+ind.left+'px;width:'+ind.width+'px"></div>';
+  if(state.activation==='manual'&&s.diverged&&s.focusGeo)html+='<div class="seg-focusring" style="left:'+s.focusGeo.left+'px;width:'+s.focusGeo.width+'px"></div>';
+  for(const i of state.segments){
+    const seg=SEGMENTS[i];
+    html+='<button type="button" class="seg" role="radio" data-index="'+i+'" style="width:'+seg.width+'px" aria-checked="'+(i===state.selected)+'" tabindex="'+(i===state.focused?0:-1)+'"'+(seg.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(seg.label)+'</button>';
+  }
+  trackEl.innerHTML=html;
+  trackEl.style.minWidth=s.totalWidth+'px';
+  contentEl.innerHTML='<h3>'+escapeHtml(s.content.label)+'</h3><p class="metric">'+escapeHtml(s.content.metricLabel)+' <b>'+escapeHtml(s.content.metricValue)+'</b></p><p class="muted">'+escapeHtml(s.content.note)+'</p>';
+  $('stat-selected').textContent=s.selectedLabel;
+  $('stat-focused').textContent=s.focusedLabel+(s.diverged?'（未提交）':'');
+  $('stat-geo').textContent=ind.left+' / '+ind.width;
+  $('stat-counts').textContent=s.counts.selects+' / '+s.counts.focusMoves+' / '+s.counts.blocked;
+  $('activation-toggle').textContent='激活口径：'+(state.activation==='auto'?'跟随焦点':'手动激活');
+  $('activation-toggle').setAttribute('aria-pressed',String(state.activation==='manual'));
+  $('custom-toggle').textContent='「自定义」段：'+(state.segments.includes(OPTIONAL_INDEX)?'显示':'隐藏');
+  $('custom-toggle').setAttribute('aria-pressed',String(state.segments.includes(OPTIONAL_INDEX)));
+  $('reduced-toggle').textContent='减少动效：'+(state.reduced?'开':'关');
+  $('reduced-toggle').setAttribute('aria-pressed',String(state.reduced));
+  document.body.classList.toggle('reduced',state.reduced);
+}
+function afterChange(msg){renderAll();if(msg)setFeedback(msg);}
+function focusSegment(i){
+  const btn=trackEl.querySelector('[data-index="'+i+'"]');
+  if(btn)btn.focus();
+}
+trackEl.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-index]');
+  if(!btn)return;
+  const i=Number(btn.getAttribute('data-index'));
+  const r=clickSegment(i);
+  renderAll();
+  if(!r.ok&&r.reason==='disabled')setFeedback(state.lastNote);
+  else if(r.changed)setFeedback(state.lastNote);
+  focusSegment(state.focused);
+});
+trackEl.addEventListener('keydown',e=>{
+  const btn=e.target.closest('[data-index]');
+  if(!btn)return;
+  let r=null;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown'){r=stepFocus(1);e.preventDefault();}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowUp'){r=stepFocus(-1);e.preventDefault();}
+  else if(e.key==='Home'){r=goBoundary('first');e.preventDefault();}
+  else if(e.key==='End'){r=goBoundary('last');e.preventDefault();}
+  else if(e.key===' '||e.key==='Enter'){
+    r=activateFocused();e.preventDefault();
+    renderAll();
+    if(r&&r.changed)setFeedback(state.lastNote);
+    focusSegment(state.focused);
+    return;
+  }else return;
+  renderAll();
+  if(r&&r.ok&&r.changed)focusSegment(state.focused);
+  if(r&&!r.ok&&r.reason==='boundary')setFeedback(state.lastNote);
+  else if(r&&r.ok&&state.activation==='auto'&&r.selected&&r.selected.changed)setFeedback(state.lastNote);
+  else if(r&&r.ok&&state.activation==='manual')setFeedback(state.lastNote);
+});
+$('activation-toggle').addEventListener('click',()=>{
+  const r=setActivation(state.activation==='auto'?'manual':'auto');
+  afterChange(r.ok?state.lastNote:'');
+});
+$('custom-toggle').addEventListener('click',()=>{
+  const r=toggleSegment(OPTIONAL_INDEX);
+  afterChange(r.ok?state.lastNote:'');
+});
+$('reduced-toggle').addEventListener('click',()=>{
+  setReduced(!state.reduced);
+  afterChange(state.reduced?'减少动效已开启：指示器直接落位':'减少动效已关闭：指示器滑动落位');
+});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)setReduced(true);
+const styleEl=document.createElement('style');
+styleEl.textContent='body.reduced .seg-indicator,body.reduced .seg-focusring{transition:none!important}';
+document.head.appendChild(styleEl);
+renderAll();
+setFeedback('已就绪：当前为「日视图」，激活口径为选中跟随焦点。');
+</script>
+</body>
+</html>

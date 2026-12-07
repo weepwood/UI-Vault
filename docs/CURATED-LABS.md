@@ -1162,6 +1162,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考步进器规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。商品文案与库存均为自写虚构。
 - 链式内嵌第 122 轮（2026-12-07，主题：数量步进器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 129. [在线分段选择 · 单选分段、指示器几何与激活口径](../demos/curated/segmented-control-lab/index.html)
+
+- 来源：[Carbon Design System · Content Switcher](https://carbondesignsystem.com/components/content-switcher/usage/) 的用法口径（在相似内容的不同视图间切换、同一时刻只能选中一项且恒有一项被选中、各段等宽、二元动作改用 toggle、不同内容区改用 tabs；键盘 Tab 进入后 ←/→ 导航，并明确给出「焦点即自动改变选中」与「手动改变焦点」两种选择），键盘与单选组语义按 [W3C APG · Radio Group Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/) 实现；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`（APG 为 W3C Software and Document License，仅作键盘口径参照）。
+- 文件：`demos/curated/segmented-control-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；观测读数与段文案为本地虚构占位，状态只在页面内存，不联网、不保存。单入口、双值与几何派生状态机为自写，语义选型与偏离口径写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测粒度分段（日/周/月/季度/年 + 可选「自定义」段）——唯一选中索引单入口 `setSelected` 汇入点选、自动口径的焦点同步、手动口径的 Space/Enter 激活、口径切换同步与移除选中段回退，统一做下标/在场校验、禁用拦截（计数并播报原因）与同值拦截；激活口径可切换对照：auto（选中跟随焦点）下方向键移动即提交，manual 下方向键只移焦点（虚线框呈现）、已提交值不变、Space/Enter 才提交，焦点值与已提交值在读数区双值分离呈现；选中指示器（实心滑块）的 left/width 由 `indicatorFor` 从选中段几何同源派生——段宽写在 `SEGMENTS` 数据里、`geometryFor` 按在场顺序累加偏移，渲染按同一数据定宽，焦点框几何由 `focusGeometry` 同源派生；「季度」为禁用段（aria-disabled），方向键经 `nextEnabled` 跳过、点选被拦截并说明原因；可选段经 `toggleSegment` 增减，移除选中/聚焦段自动回退到第一个可用段；aria 采用 radiogroup/radio + roving tabindex 而非 tablist，选型理由（同一数据的粒度值、单一读数区）与 Carbon React 版用 tablist 的分歧写在 DESIGN；方向键首尾钳制不循环（对 APG 循环原文的偏离，理由同 rating-lab）；`prefers-reduced-motion` 时指示器直接落位。与普通资产 magnetic-view-switcher 的区别是分段选择状态机实验台（对方为磁吸装饰层成品组件、无语义/激活口径对照），与 rating-lab 的区别是双值来自动作口径分离而非悬停预览、且有指示器几何派生，与 carousel-lab 指示器的区别是段本身即为可提交的值而非页码。
+- 优先精调：单入口校验与拦截口径、激活口径对照与双值同步时机、指示器几何的数据定宽派生（与生产实测回填的差异）、禁用段 aria-disabled 与键盘跳过的成对口径、radiogroup 与 tablist 的语义选型。
+- 授权边界：仅参考 Content Switcher 用法与单选组规范方向，**没有复制 Carbon 组件或 APG 示例源码**，未引入其依赖；状态机代码为独立实现。观测文案与读数均为自写虚构。
+- 链式内嵌第 123 轮（2026-12-07，主题：分段选择器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
