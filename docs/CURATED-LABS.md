@@ -1063,6 +1063,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Motion 源码或图标**，未引入其依赖；归一化映射与回正状态机代码为独立实现。卡片文案均为自写虚构。
 - 链式内嵌第 111 轮（2026-12-07，主题：指针倾斜透视实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 118. [在线冻结窗格 · 粘性表头、冻结列与滚动阴影](../demos/curated/frozen-panes-lab/index.html)
+
+- 来源：[Carbon Design System · Data table](https://carbondesignsystem.com/components/data-table/usage/) 用法文档的密集数据展示方向（数据表用于组织与展示大量结构化数据、列标题应简短、行高五档密度中高密度布局优先小行高、斑马纹帮助横向扫读）；实施前实际打开官方 Data table 用法页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。冻结窗格以 CSS `position: sticky` 独立实现。
+- 文件：`demos/curated/frozen-panes-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；表格数据为本地虚构气象观测占位，状态只在页面内存，不联网、不保存数据。粘性冻结与阴影派生状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第三篇 layout 类 curated 实验。
+- 当前能力：虚构《云岭气象观测日报》宽表（10 列、列宽由 `COLUMNS` 固定、总宽 1100px；24 行、行高 32px、表头高 40px、总高 808px），可视区 560×352、最大滚动 (540, 456)，渲染按同一几何定尺寸；表头行 `position:sticky` 钉顶，前 0/1/2 列可切换冻结（`applyFrozen` 按列偏移逐格设 `left` 与层级，角部表头双向 sticky 层级最高，冻结宽 0/150/260px）；滚动位置单入口 `setScroll` 同源派生四向阴影 `shadowsAt`（表头阴影 top>0、冻结列阴影需 frozen>0 且 left>0、右/下阴影在未滚到底时出现）、可见行列范围 `visibleRange`（列窗口扣除冻结宽、行窗口扣除表头高，被遮住的不算可见）与双轴百分比 `percentAt`，综合进度跨里程碑经 aria-live 节流播报；冻结切换不改滚动位置以便同位置对照三档；滚动驱动与手动步进（方向按钮、位置滑杆、键盘方向键/Shift 整页/Home/End）共用同一状态机，`prefers-reduced-motion` 时默认手动步进。与 spreadsheet-formula-lab 的区别是只读宽表的冻结布局（对方为公式计算），与 pivot-table-lab 的区别是列结构固定（对方为字段拖拽透视聚合），与 permission-matrix-lab 的区别是无单元格编辑（对方为权限网格编辑），与 anchor-nav-lab 的区别是滚动派生可见行列与阴影而非章节语义。
+- 优先精调：冻结列数与冻结宽代价、四向阴影出现条件与浓度、行高密度与可视行数、步进长度、可见范围扣除遮挡口径。
+- 授权边界：仅参考数据表展示方向，**没有复制 Carbon 源码或图标**，未引入其依赖；冻结与阴影状态机代码为独立实现。表格数据均为自写虚构。
+- 链式内嵌第 112 轮（2026-12-07，主题：粘性表格冻结窗格布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
