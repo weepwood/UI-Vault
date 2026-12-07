@@ -1189,6 +1189,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考开关规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。设备与提醒设置均为自写虚构。
 - 链式内嵌第 125 轮（2026-12-07，主题：开关组实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 132. [在线标签页 · 面板切换、激活口径与键盘导航](../demos/curated/tabs-lab/index.html)
+
+- 来源：[W3C APG · Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) 的标签页规范（标签页是分层内容区、同一时刻只显示一个面板；容器 role=tablist，标签 role=tab、面板 role=tabpanel；tab 以 aria-controls 指向其 tabpanel、激活标签 aria-selected="true"、tabpanel 以 aria-labelledby 反指其 tab；Tab 移入标签列表时焦点落在激活标签上，面板无可聚焦元素时面板本身 tabindex="0"；水平列表 ←/→ 移焦且首尾循环、移焦可同时激活，Space/Enter 激活未被自动激活的标签，Home/End 为可选；模式页同时给出自动激活与手动激活两个示例，并注记面板预加载无延迟时推荐自动激活）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/tabs-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；面板读数均为本地虚构占位，状态只在页面内存，不联网、不保存。单入口、双值分离与口径切换状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测站数据面板 5 个标签（总览/气象/天文/设备维护·禁用/历史档案）各带独立面板——唯一激活标签只经单入口 `setActive` 改变（id 校验、禁用拦截计数、同值拦截，内部 `applyActive` 为唯一落值路径），点选、手动口径的 `activateFocused`、口径切回自动时的同步都只调它；焦点值与激活值双值分离：自动口径下 `moveFocus` 移焦即激活，手动口径下只移焦（焦点标签虚线框呈现、面板不切换）、Space/Enter 才激活，读数区把激活标签与焦点标签分开呈现；`setMode` 切换口径并计数，切回自动时立即以焦点标签同步激活、切到手动时激活值保持；roving tabindex 锚点取激活标签（`tabIndexFor` 只给激活标签 0），手动口径下焦点标签靠程序化聚焦到达、Tab 离开再回来仍落在激活标签（APG 口径的直接结果，页内写明）；方向键按 APG 原文首尾循环、经 `nextEnabledId` 跳过禁用标签，Home/End 到首尾可用标签；禁用标签以 aria-disabled 呈现、点选被拦截并说明原因；tab/tabpanel 经 aria-controls 与 aria-labelledby 成对关联，非激活面板 hidden、面板 tabindex="0"；本页无逻辑时钟，`prefers-reduced-motion` 只关停过渡。与 segmented-control-lab 的区别是每个标签带独立 tabpanel、语义为 tablist（对方切换同一数据的粒度值、单一读数区、radiogroup），与 carousel-lab 的区别是无自动推进（对方为轮播计时/暂停状态机），与 anchor-nav-lab 的区别是非激活面板 hidden 的离散切换（对方为滚动派生的长文档 scrollspy）。
+- 优先精调：单入口校验与计数口径、激活口径对照与切回自动的同步时机、roving tabindex 锚点取激活标签的口径、方向键循环与禁用跳过的成对口径、aria 成对关联与面板 tabindex 呈现。
+- 授权边界：仅参考标签页规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。面板文案与读数均为自写虚构。
+- 链式内嵌第 126 轮（2026-12-07，主题：标签页实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
