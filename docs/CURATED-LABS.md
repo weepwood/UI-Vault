@@ -1216,6 +1216,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考面包屑规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。路径文案均为自写虚构。
 - 链式内嵌第 128 轮（2026-12-07，主题：面包屑实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 135. [在线分页 · 页码窗口、省略折叠与每页条数](../demos/curated/pagination-lab/index.html)
+
+- 来源：[Carbon Design System · Pagination](https://carbondesignsystem.com/components/pagination/usage/) 用法（分页把大量内容分到多页并让用户控制每页看多少；组成部分为每页条数、当前显示范围、当前页与总页数、上一页/下一页按钮；分页导航变体的省略号溢出按钮表示被折叠页码且不应出现在页码序列首尾；到首尾页时 prev/next 的产品口径是禁用或开启循环）；实施前实际打开官方用法页核实，上游 IBM Carbon Design System 为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。WAI-ARIA APG 没有分页器专门模式页，当前页的 aria-current="page" 与 nav 地标命名按 APG 通用条目落实，不冒充规范原文。
+- 文件：`demos/curated/pagination-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；记录文案均为本地虚构占位（种子确定性生成），状态只在页面内存，不联网、不保存。窗口派生、重锚与跳转解析状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构观测记录 237 条（`mulberry32` 种子整批生成、同种子可复现、换种子整批更换），只渲染当前页切片，总页数由总数与每页条数同源派生——页码窗口由纯函数 `pageWindow` 派生（总页数 ≤ 7 全显；超过时保留首页、末页与当前页 ±1，排序后在不相邻处插入省略段，窗口至多 7 项、随当前页在首/中/尾滑动、省略段永不出现在首尾且以 span + aria-hidden 纯呈现不可点）；一切翻页只经单入口 `setPage`（上一页/下一页经 `stepPage`、页码点选、跳转输入经 `commitJump` 解析后共用一条落值路径，整数校验、超界钳制并计 clamped 且播报文案注明、同值不重复翻页），首尾页时 prev/next 以 at-first/at-last 在逻辑层拦截计数（与 Carbon 到头禁用或循环的产品口径差异写在 DESIGN）；每页条数 10/20/50 切换经 `setPageSize` 按原当前页首条记录的全局下标重锚新页码（floor(firstIndex / 新条数) + 1），保证首条记录仍在本页；跳转输入 `parseJump` 只接受整数（全角数字归一化），解析失败经 `commitJump` 计 jumpErrors、输入框回填当前页并播报回退；当前页按钮以 aria-current="page" 标记、整条分页放在 aria-label 命名的 nav 地标内；焦点在分页按钮上时 ←/→ 逐页翻页，渲染重建后恢复焦点；总数、总页数、当前页、本页范围、窗口构成与六项计数经 `summary` 同源派生；本页无逻辑时钟，`prefers-reduced-motion` 只关停过渡。与 breadcrumb-lab 的区别是同层页码序列的窗口省略（对方是层级路径折叠、当前页不可点、点级只记意图），与 anchor-nav-lab 的区别是当前页为离散状态而非滚动派生，与 virtual-scroll-lab 的区别是按页离散切分而非单页虚拟滚动，与普通资产 animated-pagination 的区别是窗口派生与重锚口径的语义实验台（对方为 8 页胶囊滑动动效成品组件、自述页数超过 10 不适用）。
+- 优先精调：pageWindow 的保留集合与全显临界、setPage 的钳制与计数口径、首尾边界拦截与 Carbon 产品口径的差异、每页条数重锚的首条不丢失口径、跳转输入的解析回退。
+- 授权边界：仅参考 Carbon Pagination 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。记录文案均为自写虚构（种子生成）。
+- 链式内嵌第 129 轮（2026-12-07，主题：分页器实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
