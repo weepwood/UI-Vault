@@ -1396,6 +1396,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Progress bar 的两式与状态口径，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。任务与数值均为自写虚构。
 - 链式内嵌第 149 轮（2026-12-07，主题：进度条实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 155. [在线逐词渐显 · 滚动进度映射、分词边界与显现口径](../demos/curated/word-reveal-lab/index.html)
+
+- 来源：[Motion · React scroll animation](https://motion.dev/docs/react-scroll-animations)（滚动动画分 scroll-triggered 与 scroll-linked 两类；useScroll 返回像素位置与 0→1 的 scrollYProgress 进度，默认取整体或元素滚动、以 target 与 offset 指定进度起止；useTransform 把进度按输入/输出区间映射为颜色、位置或任意 CSS 值、默认钳制；阅读进度指示正是把 scrollYProgress 链到 scaleX 的用法）；实施前实际打开官方文档页核实，上游 Motion（motiondivision/motion）为 MIT 许可证，复用已注册参考项目 `ref-motiondivision-motion`。自觉差异如实标注：本实验以滚动位置纯函数派生替代 Motion 的运行时 MotionValue 绑定与 ScrollTimeline，进度分母取定高滚动区的可滚动距离（DOM 实测回填），映射口径两档、分词边界、底显现度与整句播报均为自定口径。
+- 文件：`demos/curated/word-reveal-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与文案均为本地虚构占位（云岭观测站十一月夜间观测简报，8 句、168 词，在定高滚动区内随阅读进度逐词由淡到显），状态只在页面内存，不联网、不保存。状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：阅读进度由 `progressOf` 按 scrollTop 与实测回填的 maxScroll 纯函数派生并钳制 [0,1]；每词显现度由 `fadeOf`/`wordOpacity` 按词下标占比映射派生，未达词保留 0.18 底显现度；映射口径两档对照（逐词线性：每词在进度越过其占比后依次走完淡入；逐句分段：同句所有词共享 fade、整句在其进度分段内均匀变亮）；当前词与当前句由同一 fade 派生（第一个未全显词及其所属句），逐句读数派生全显词数与平均显现度；显现是进度的连续函数、滑回随之回退无锁定；aria-live 只在整句首次完整显现时播报一次（`scanSentences` 结算、一次滚动多句完整只报一次），切口径时已完整句只静默标记，舞台逐词文本 aria-hidden 并另置 sr-only 全文；滚动只经单入口 `setScroll`（bad-value/at-top/at-bottom 分别计数）；减少动效时全文直接全显、读数仍按进度派生。与 scroll-reveal-lab 的区别是连续映射对阈值触发，与 parallax-lab 的区别是显现度对层位移，与 sticky-scrollytelling-lab 的区别是原地渐显对分步切换内容，与 typewriter-lab 的区别是滚动驱动对时间逐字阶段。
+- 优先精调：progressOf 的进度派生与 maxScroll 实测回填、fadeOf 两档映射的分野、DIM 底显现度口径、scanSentences 的整句单次播报、setScroll 的钳制与拦截分开计数。
+- 授权边界：仅参考 Motion 的 useScroll/useTransform 进度与映射口径，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。简报文案均为自写虚构。
+- 链式内嵌第 150 轮（2026-12-07，主题：逐词渐显实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
