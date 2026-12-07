@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线评分 · 星级步进、悬停预览与分布统计</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--gold 星形填充（金）、--line 分隔线、--soft 弱底。
+   布局阈值：>=900px 双栏（左控制/读数，右评分舞台与聚合），<900px 单栏；评分星 44px，半星命中区各 22px，聚合分布条按百分比宽度渲染。
+   评分语义（按 W3C APG Radio Group Pattern 复刻为逻辑状态机，APG 本身就给出 Rating Radio Group 示例）：可评区为一个 radiogroup，内含 10 个 role=radio 的半星段（0.5–5.0，步进 0.5），roving tabindex——已提交值对应的 radio 为 tabindex=0、未评分时焦点锚点对应的 radio 为 0，其余 -1；Tab 只进出组一次。方向键按 APG 口径移动焦点并同时选中新聚焦项（选中跟随焦点）；Space 选中聚焦项（已选中则无动作）；Home/End 为本实验扩展（APG 单选组未定义）跳到最小/最大；Delete 清零（评分特有，APG 单选组本身无清零）。键盘步长 keyStep 可在 0.5 / 1 两档切换，步长 1 时方向键跳过一个 radio——这是对 APG「方向键移到相邻 radio」的有意偏离，理由与取舍写在 DESIGN。
+   双值口径：已提交值 value 与悬停预览值 hover 严格分离——指针在星上移动只改 hover（按命中段左右半区派生半星），移出恢复显示已提交值，hover 绝不写 aria-checked、也不计提交数；点击才提交。再次点击与已提交相同的值：clearOnRepeat 开（默认）时清零并计 clears，关时无动作（保持原值）。
+   聚合口径：只读区评价聚合由原始计数 BASE_COUNTS（虚构 1–5 星整数档计数）同源派生平均分与五档分布，绝不写死平均数；includeMine 开（默认）时我的评分计入聚合，半星按 bucketFor 向上归档（0.5→1 档、3.5→4 档、5→5 档），聚合平均分因此按整数档计算，与我的精确半星值不同，口径写在页内与 DESIGN。
+   可调交互：键盘步长（0.5 / 1）、同值清零开关、计入聚合开关；提交/清零计数同源派生读数。
+   减少动效：prefers-reduced-motion 时星形填充与分布条过渡关停，评分直接落位；本实验无自动推进时钟，口径仅涉及过渡。
+   与普通资产 rating-stars-motion 的区别：对方是 role=slider 的星形动效成品组件（逐星弹性点亮、无参数对照与聚合读数、非 curated），本实验是 radiogroup 口径的评分状态机实验台（双值分离、清零/步长口径可调、聚合由原始计数派生）；与 activity-rings-lab 的区别：对方是进度环只读展示，本实验核心在可评输入的双值与键盘口径。
+   数据边界：评价计数与文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--gold:#e8a33d;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.course{display:flex;gap:14px;align-items:flex-start}
+.course-badge{flex:none;width:64px;height:64px;border-radius:12px;background:hsl(222,45%,30%);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
+.course h3{margin:0 0 2px;font-size:18px}
+.stars{display:inline-flex;gap:4px;margin:10px 0 2px}
+.star{position:relative;width:44px;height:44px;font-size:40px;line-height:44px;text-align:center}
+.star .base{color:#d9d9d6}
+.star .fillwrap{position:absolute;left:0;top:0;height:100%;overflow:hidden;color:var(--gold);transition:width .12s ease}
+.star .fillwrap .fill{display:block;width:44px;text-align:center}
+.half{position:absolute;top:0;width:22px;height:44px;cursor:pointer;border-radius:6px}
+.half.left{left:0}.half.right{right:0}
+.half:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.stars.readonly .star{width:30px;height:30px;font-size:27px;line-height:30px}
+.stars.readonly .fillwrap .fill{width:30px}
+.big-score{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.dist{display:grid;gap:6px;margin-top:10px}
+.dist-row{display:grid;grid-template-columns:44px 1fr 108px;gap:10px;align-items:center;font-size:13px}
+.dist-track{height:10px;border:1px solid var(--line);border-radius:5px;background:#fff;overflow:hidden}
+.dist-fill{height:100%;background:var(--gold);transition:width .2s ease}
+.dist-num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线评分 · 星级步进、悬停预览与分布统计</h1>
+<p class="sub">虚构演示（组件实验）：为虚构课程「云岭夜空摄影入门」打分。已提交值与悬停预览值严格分离——指针划过只预览、点击才提交；再次点击同值可清零（开关可调）；键盘按 APG 单选组口径方向键步进（步长 0.5 / 1 可调）；右侧只读聚合的平均分与五档分布全部由原始评价计数同源派生。状态只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card side">
+<h2>评分参数</h2>
+<div class="row">
+<button class="act" type="button" id="step-toggle" aria-pressed="false">键盘步长：0.5 星</button>
+<button class="act" type="button" id="clear-toggle" aria-pressed="true">再点同值清零：开</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="mine-toggle" aria-pressed="true">我的评分计入聚合：开</button>
+<button class="act" type="button" id="clear-btn">清零我的评分</button>
+</div>
+<h2 style="margin-top:18px">我的评分读数</h2>
+<div class="stats" id="stats"></div>
+<div class="feedback" id="feedback">正在载入评分…</div>
+<p class="muted">键盘（Tab 进入星组后）：←/→/↑/↓ 按步长移动并选中，Space 选中聚焦项，Home/End 跳到 0.5 / 5 星，Delete 清零。Tab 进入时焦点落在已提交值上，未评分时落在当前焦点锚点。指针悬停只改预览，不写已提交值。</p>
+</div>
+<div class="stack">
+<section class="card" aria-label="评分舞台">
+<div class="course">
+<div class="course-badge" aria-hidden="true">✦</div>
+<div>
+<h3>云岭夜空摄影入门（虚构课程）</h3>
+<p class="muted" style="margin:0">云岭观测站出品 · 12 课时 · 含银河季实拍练习</p>
+</div>
+</div>
+<h2 style="margin-top:14px" id="rate-label">给这门课打分</h2>
+<div class="stars" id="stars" role="radiogroup" aria-labelledby="rate-label"></div>
+<p class="muted" id="preview-line" style="margin:2px 0 0">尚未评分。</p>
+</section>
+<section class="card" aria-label="评价聚合">
+<h2>学员评价聚合（只读，虚构数据）</h2>
+<div class="row" style="align-items:flex-end;gap:16px">
+<span class="big-score" id="avg-score">–</span>
+<span class="stars readonly" id="avg-stars" aria-hidden="true"></span>
+<span class="muted" id="avg-note"></span>
+</div>
+<div class="dist" id="dist"></div>
+<p class="muted">聚合口径：平均分与分布由五档原始计数同源派生（不写死）；「我的评分计入聚合」开启且已评分时，我的半星按向上归档计入（3.5 星计入 4 星档），聚合平均分按整数档计算，与精确半星值不同。</p>
+</section>
+</div>
+</div>
+<footer>评分语义参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">W3C APG · Radio Group Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C，W3C Software and Document License；该模式页本身就给出 Rating Radio Group 示例）：评分实现为 radiogroup + radio，roving tabindex 使 Tab 只进出组一次，方向键移动焦点并同时选中新聚焦项，Space 选中聚焦项。本页按模式页的规范条目独立重实现，未复制或移植 APG 示例源码。课程文案与评价计数均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const MAX_VALUE=5;
+const HALF_STEP=0.5;
+const VALUES=[0.5,1,1.5,2,2.5,3,3.5,4,4.5,5];
+const BASE_COUNTS={1:18,2:26,3:74,4:168,5:214};
+const state={value:0,hover:null,focusValue:0.5,clearOnRepeat:true,keyStep:0.5,includeMine:true,submissions:0,clears:0};
+function clampRating(value){
+  if(typeof value!=='number'||!Number.isFinite(value)) return -1;
+  const snapped=Math.round(value/HALF_STEP)*HALF_STEP;
+  return Math.min(MAX_VALUE,Math.max(0,snapped));
+}
+function isSettable(value){
+  return typeof value==='number'&&Number.isFinite(value)&&value>=HALF_STEP&&value<=MAX_VALUE&&Math.abs(value/HALF_STEP-Math.round(value/HALF_STEP))<1e-9;
+}
+function previewValue(s){
+  return s.hover!==null?s.hover:s.value;
+}
+function valueFromSegment(starIndex,fraction){
+  if(!Number.isInteger(starIndex)||starIndex<0||starIndex>4) return -1;
+  if(typeof fraction!=='number'||!Number.isFinite(fraction)||fraction<0||fraction>1) return -1;
+  return starIndex+(fraction<=0.5?HALF_STEP:1);
+}
+function setHover(value){
+  if(value===null){ state.hover=null; return true; }
+  if(!isSettable(value)) return false;
+  state.hover=value;
+  return true;
+}
+function commitValue(value){
+  if(!isSettable(value)) return false;
+  state.focusValue=value;
+  if(value===state.value){
+    if(!state.clearOnRepeat) return false;
+    state.value=0;
+    state.clears+=1;
+    return true;
+  }
+  state.value=value;
+  state.submissions+=1;
+  return true;
+}
+function clearRating(){
+  if(state.value===0) return false;
+  state.value=0;
+  state.clears+=1;
+  return true;
+}
+function stepFocus(dir){
+  if(dir!==1&&dir!==-1) return false;
+  const target=clampRating(state.focusValue+dir*state.keyStep);
+  if(target<HALF_STEP||target===state.focusValue) return false;
+  state.focusValue=target;
+  if(state.value!==target){
+    state.value=target;
+    state.submissions+=1;
+  }
+  return true;
+}
+function checkFocused(){
+  if(!isSettable(state.focusValue)||state.value===state.focusValue) return false;
+  state.value=state.focusValue;
+  state.submissions+=1;
+  return true;
+}
+function goBoundary(which){
+  if(which!=='min'&&which!=='max') return false;
+  const target=which==='min'?HALF_STEP:MAX_VALUE;
+  if(state.focusValue===target&&state.value===target) return false;
+  state.focusValue=target;
+  if(state.value!==target){
+    state.value=target;
+    state.submissions+=1;
+  }
+  return true;
+}
+function setKeyStep(value){
+  if(value!==0.5&&value!==1) return false;
+  state.keyStep=value;
+  return true;
+}
+function setClearOnRepeat(value){
+  if(typeof value!=='boolean') return false;
+  state.clearOnRepeat=value;
+  return true;
+}
+function setIncludeMine(value){
+  if(typeof value!=='boolean') return false;
+  state.includeMine=value;
+  return true;
+}
+function bucketFor(value){
+  if(typeof value!=='number'||!Number.isFinite(value)||value<=0) return 0;
+  return Math.min(MAX_VALUE,Math.ceil(value));
+}
+function aggregate(s){
+  const counts={1:BASE_COUNTS[1],2:BASE_COUNTS[2],3:BASE_COUNTS[3],4:BASE_COUNTS[4],5:BASE_COUNTS[5]};
+  if(s.includeMine&&s.value>0) counts[bucketFor(s.value)]+=1;
+  let total=0;
+  let weighted=0;
+  for(let star=1;star<=5;star+=1){ total+=counts[star]; weighted+=star*counts[star]; }
+  const average=total>0?weighted/total:0;
+  const distribution=[5,4,3,2,1].map(function(star){
+    return {stars:star,count:counts[star],pct:total>0?counts[star]/total*100:0};
+  });
+  return {counts:counts,total:total,average:average,distribution:distribution,mineCounted:s.includeMine&&s.value>0};
+}
+function starFill(display,starIndex){
+  if(typeof display!=='number'||!Number.isFinite(display)) return 0;
+  return Math.min(1,Math.max(0,display-starIndex));
+}
+function anchorValue(s){
+  return s.value>0?s.value:s.focusValue;
+}
+function formatValue(value){
+  if(value===0) return '未评分';
+  return (Number.isInteger(value)?value.toFixed(1):String(value))+' 星';
+}
+function summary(s){
+  return {value:s.value,preview:previewValue(s),focusValue:s.focusValue,keyStep:s.keyStep,clearOnRepeat:s.clearOnRepeat,submissions:s.submissions,clears:s.clears,aggregate:aggregate(s)};
+}
+// === LOGIC END ===
+const starsBox=document.getElementById('stars');
+const previewLine=document.getElementById('preview-line');
+const statsBox=document.getElementById('stats');
+const feedback=document.getElementById('feedback');
+const live=document.getElementById('live');
+const stepToggle=document.getElementById('step-toggle');
+const clearToggle=document.getElementById('clear-toggle');
+const mineToggle=document.getElementById('mine-toggle');
+const clearBtn=document.getElementById('clear-btn');
+const avgScore=document.getElementById('avg-score');
+const avgStars=document.getElementById('avg-stars');
+const avgNote=document.getElementById('avg-note');
+const distBox=document.getElementById('dist');
+function escapeHtml(text){
+  return String(text).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});
+}
+function starUnit(index,fill){
+  return '<span class="base">★</span><span class="fillwrap" style="width:'+(fill*100)+'%">'
+    +'<span class="fill">★</span></span>';
+}
+function renderStars(){
+  starsBox.innerHTML=[0,1,2,3,4].map(function(i){
+    const left=VALUES[i*2];
+    const right=VALUES[i*2+1];
+    return '<span class="star" data-star="'+i+'">'+starUnit(i,0)
+      +'<span class="half left" role="radio" data-value="'+left+'" aria-label="'+left+' 星"></span>'
+      +'<span class="half right" role="radio" data-value="'+right+'" aria-label="'+right+' 星"></span>'
+      +'</span>';
+  }).join('');
+  avgStars.innerHTML=[0,1,2,3,4].map(function(i){
+    return '<span class="star" data-avg-star="'+i+'">'+starUnit(i,0)+'</span>';
+  }).join('');
+}
+function segmentOf(el){
+  return el&&el.closest?el.closest('[data-value]'):null;
+}
+function focusSegment(value){
+  const seg=starsBox.querySelector('[data-value="'+value+'"]');
+  if(seg) seg.focus();
+}
+function setFeedback(text){ feedback.textContent=text; }
+function announce(text){ live.textContent=''; requestAnimationFrame(function(){ live.textContent=text; }); }
+function renderAll(){
+  const s=summary(state);
+  const display=s.preview;
+  starsBox.querySelectorAll('.star').forEach(function(starEl){
+    const i=Number(starEl.dataset.star);
+    starEl.querySelector('.fillwrap').style.width=(starFill(display,i)*100)+'%';
+  });
+  const anchor=anchorValue(state);
+  starsBox.querySelectorAll('[data-value]').forEach(function(seg){
+    const v=Number(seg.dataset.value);
+    seg.setAttribute('aria-checked',String(state.value===v));
+    seg.setAttribute('tabindex',v===anchor?'0':'-1');
+  });
+  previewLine.textContent=state.hover!==null
+    ? '预览：'+formatValue(state.hover)+'（尚未提交）'
+    :(state.value>0?'我的评分：'+formatValue(state.value):'尚未评分。');
+  statsBox.innerHTML='<div><b>'+formatValue(s.value)+'</b><span>已提交评分</span></div>'
+    +'<div><b>'+s.submissions+'</b><span>提交次数</span></div>'
+    +'<div><b>'+s.clears+'</b><span>清零次数</span></div>';
+  stepToggle.setAttribute('aria-pressed',String(state.keyStep===1));
+  stepToggle.textContent='键盘步长：'+state.keyStep+' 星';
+  clearToggle.setAttribute('aria-pressed',String(state.clearOnRepeat));
+  clearToggle.textContent='再点同值清零：'+(state.clearOnRepeat?'开':'关');
+  mineToggle.setAttribute('aria-pressed',String(state.includeMine));
+  mineToggle.textContent='我的评分计入聚合：'+(state.includeMine?'开':'关');
+  const agg=s.aggregate;
+  avgScore.textContent=agg.average.toFixed(2);
+  avgStars.querySelectorAll('.star').forEach(function(starEl){
+    const i=Number(starEl.dataset.avgStar);
+    starEl.querySelector('.fillwrap').style.width=(starFill(agg.average,i)*100)+'%';
+  });
+  avgNote.textContent='共 '+agg.total+' 条评价'+(agg.mineCounted?'（含我的 1 条，按 '+bucketFor(state.value)+' 星档计入）':'（未计入我的评分）');
+  distBox.innerHTML=agg.distribution.map(function(row){
+    return '<div class="dist-row"><span>'+row.stars+' 星</span>'
+      +'<span class="dist-track"><span class="dist-fill" style="width:'+row.pct.toFixed(1)+'%"></span></span>'
+      +'<span class="dist-num">'+row.count+' 条 · '+row.pct.toFixed(1)+'%</span></div>';
+  }).join('');
+}
+function afterCommit(changed,cleared){
+  renderAll();
+  if(!changed) return;
+  const text=cleared?'评分已清零。':'已提交评分：'+formatValue(state.value)+'。';
+  setFeedback(text);
+  announce(text);
+}
+starsBox.addEventListener('pointermove',function(event){
+  const seg=segmentOf(event.target);
+  if(!seg) return;
+  if(setHover(Number(seg.dataset.value))) renderAll();
+});
+starsBox.addEventListener('pointerleave',function(){
+  if(setHover(null)) renderAll();
+});
+starsBox.addEventListener('click',function(event){
+  const seg=segmentOf(event.target);
+  if(!seg) return;
+  seg.focus();
+  const before=state.value;
+  const changed=commitValue(Number(seg.dataset.value));
+  afterCommit(changed,changed&&state.value===0&&before!==0);
+});
+starsBox.addEventListener('focusin',function(event){
+  const seg=segmentOf(event.target);
+  if(!seg) return;
+  const v=Number(seg.dataset.value);
+  if(isSettable(v)) state.focusValue=v;
+});
+starsBox.addEventListener('keydown',function(event){
+  const seg=segmentOf(event.target);
+  if(!seg) return;
+  if(event.key==='ArrowRight'||event.key==='ArrowDown'){
+    event.preventDefault();
+    if(stepFocus(1)){ renderAll(); focusSegment(state.focusValue); announce('已选 '+formatValue(state.value)+'。'); }
+  }else if(event.key==='ArrowLeft'||event.key==='ArrowUp'){
+    event.preventDefault();
+    if(stepFocus(-1)){ renderAll(); focusSegment(state.focusValue); announce('已选 '+formatValue(state.value)+'。'); }
+  }else if(event.key==='Home'){
+    event.preventDefault();
+    if(goBoundary('min')){ renderAll(); focusSegment(state.focusValue); announce('已选 '+formatValue(state.value)+'。'); }
+  }else if(event.key==='End'){
+    event.preventDefault();
+    if(goBoundary('max')){ renderAll(); focusSegment(state.focusValue); announce('已选 '+formatValue(state.value)+'。'); }
+  }else if(event.key===' '){
+    event.preventDefault();
+    if(checkFocused()){ renderAll(); announce('已选 '+formatValue(state.value)+'。'); }
+  }else if(event.key==='Delete'||event.key==='Backspace'){
+    event.preventDefault();
+    afterCommit(clearRating(),true);
+  }
+});
+stepToggle.addEventListener('click',function(){
+  if(setKeyStep(state.keyStep===0.5?1:0.5)){ renderAll(); setFeedback('键盘步长已设为 '+state.keyStep+' 星：方向键一次移动 '+state.keyStep+' 星。'); }
+});
+clearToggle.addEventListener('click',function(){
+  if(setClearOnRepeat(!state.clearOnRepeat)){ renderAll(); setFeedback(state.clearOnRepeat?'再点同值清零已开启：再次点击当前评分将清零。':'再点同值清零已关闭：再次点击当前评分无动作。'); }
+});
+mineToggle.addEventListener('click',function(){
+  if(setIncludeMine(!state.includeMine)){ renderAll(); setFeedback(state.includeMine?'我的评分将计入聚合（半星向上归档）。':'我的评分不计入聚合，聚合恢复为虚构原始计数。'); }
+});
+clearBtn.addEventListener('click',function(){ afterCommit(clearRating(),true); });
+renderStars();
+renderAll();
+setFeedback('尚未评分：指针划过星形只预览，点击提交；键盘 Tab 进入星组后用方向键步进。');
+</script>
+</main>
+</body>
+</html>

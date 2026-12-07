@@ -1144,6 +1144,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考轮播规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；计时与暂停状态机代码为独立实现。幻灯片文案均为自写虚构。
 - 链式内嵌第 120 轮（2026-12-07，主题：轮播图实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 127. [在线评分 · 星级步进、悬停预览与分布统计](../demos/curated/rating-lab/index.html)
+
+- 来源：[W3C APG · Radio Group Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/) 的单选组规范（radiogroup/radio、aria-checked、roving tabindex 使 Tab 只进出组一次、有选中项时焦点落选中项、方向键移动焦点并同时选中新聚焦项、Space 选中聚焦项；该模式页本身给出 Rating Radio Group 五星评分示例）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/rating-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程文案与评价计数为本地虚构占位，状态只在页面内存，不联网、不保存数据。双值与聚合派生状态机为自写，语义选型与偏离口径写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：可评区为 radiogroup 内 10 个半星段 radio（0.5–5.0），已提交值与悬停预览值严格分离——指针按命中段派生预览值（`valueFromSegment` 左半区半星/右半区整星）、移出恢复，预览不写 aria-checked、不计提交，点击经 `commitValue` 单入口提交；再次点击同值按清零开关口径处理（开则清零计 clears、关则无动作），清零按钮与 Delete 键走 `clearRating`；键盘 roving tabindex 锚点由 `anchorValue` 派生，方向键经 `stepFocus` 移动并选中（步长 0.5/1 可调、首尾钳制不循环）、Space 经 `checkFocused` 选中聚焦项、Home/End 到边界；只读聚合区平均分与五档分布由 `aggregate` 从原始计数（虚构 500 条）同源派生不写死，「计入聚合」开启时我的半星按 `bucketFor` 向上归档计入并在读数注明档位，聚合平均按整数档计算的口径写在页内。与普通资产 rating-stars-motion 的区别是 radiogroup 口径的评分状态机实验台（对方为 role=slider 的星形动效成品组件、无参数对照与聚合派生），与 activity-rings-lab 的区别是核心在可评输入的双值与键盘口径（对方为只读进度展示）。
+- 优先精调：双值分离口径、同值清零开关与锚点保留、键盘步长与方向键不循环的两处 APG 偏离、半星向上归档的聚合口径、radiogroup 与 slider 的语义选型。
+- 授权边界：仅参考单选组规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；双值与聚合状态机代码为独立实现。课程文案与评价计数均为自写虚构。
+- 链式内嵌第 121 轮（2026-12-07，主题：评分实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
