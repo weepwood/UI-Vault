@@ -13,28 +13,29 @@
    允许扩展名 allowedExts），控制栏只改运行时副本；校验在 enqueueFiles 一次完成，
    进度推进集中在 pumpQueue / tickQueue，暂停/取消/重试只改单项状态。 */
 :root{
-  color-scheme:light;
+  color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
   --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
 }
+@media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27}.btn.primary{color:#19212b}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+.wrap{max-width:920px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}
 .sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
 .source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
 .source a{color:var(--accent)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2{font-size:13px;margin:0 0 4px}
 .stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.dropzone{border:2px dashed #b6c4cf;border-radius:16px;background:var(--panel);padding:30px 18px;text-align:center;transition:border-color .15s ease,background .15s ease}
+.dropzone{border:1px dashed var(--muted);border-radius:16px;background:var(--panel);padding:30px 18px;text-align:center;transition:border-color .15s ease,background .15s ease}
 .dropzone:hover{border-color:var(--accent)}
 .dropzone.is-dragging{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
 .dropzone svg{width:34px;height:34px;color:var(--accent)}
@@ -52,12 +53,12 @@ h1{font-size:20px;margin:0}
 .total-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
 .total-head strong{font-size:13px}
 .total-head span{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.track{height:8px;border-radius:999px;background:#e2e9ee;overflow:hidden;margin-top:8px}
+.track{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:8px}
 .track i{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .18s ease}
 .track.is-done i{background:var(--ok)}
 .queue{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .queue:empty{display:none}
-.item{border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.item{border:0;border-bottom:1px solid var(--line);padding:12px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
 .item.is-rejected,.item.is-error{border-color:#efc4c0;background:var(--danger-soft)}
 .item.is-done{border-color:#b9d8c2;background:var(--ok-soft)}
 .item .name{font-weight:600;overflow-wrap:anywhere}
@@ -68,7 +69,7 @@ h1{font-size:20px;margin:0}
 .item .status.s-error,.item .status.s-rejected{color:var(--danger)}
 .item .status.s-paused,.item .status.s-queued,.item .status.s-cancelled{color:var(--muted)}
 .item .reason{grid-column:1/-1;color:var(--danger);font-size:12px;line-height:1.6}
-.item .bar{grid-column:1/-1;height:5px;border-radius:999px;background:#e2e9ee;overflow:hidden}
+.item .bar{grid-column:1/-1;height:5px;border-radius:999px;background:var(--line);overflow:hidden}
 .item .bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .18s ease}
 .item.is-done .bar i{background:var(--ok)}
 .item.is-error .bar i{background:var(--danger)}
@@ -77,7 +78,7 @@ h1{font-size:20px;margin:0}
 .keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
-.panel h2{font-size:13px;margin:0}
+.panel h2{font-size:13px;margin:0}.panel:not([open]){display:block}.panel summary{cursor:pointer;font-weight:600}.panel[open] summary{margin-bottom:12px}
 .group{display:grid;gap:6px}
 .group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
 .group output{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -93,6 +94,7 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .dropzone,.track i,.item .bar i{transition:none}
 }
+@media(prefers-color-scheme:dark){.btn.primary{color:#19212b}}
 </style>
 </head>
 <body>
@@ -146,8 +148,8 @@ footer a{color:var(--accent)}
       <p class="sr-only" role="status" aria-live="polite" id="live"></p>
     </section>
 
-    <aside class="panel" aria-labelledby="panel-title">
-      <h2 id="panel-title">调参</h2>
+    <details class="panel" aria-labelledby="panel-title">
+      <summary id="panel-title">调参</summary>
       <div class="group">
         <label for="max-size">单文件上限 <output id="max-size-out">10 MB</output></label>
         <input type="range" id="max-size" min="1" max="50" step="1" value="10">
@@ -162,7 +164,7 @@ footer a{color:var(--accent)}
       </div>
       <p class="hint">上限只影响之后加入的文件，已在队列中的不回溯拒绝；并发与速度立即作用于正在模拟的队列。</p>
       <div class="readout" id="readout" aria-label="队列读数"></div>
-    </aside>
+    </details>
   </div>
 
   <footer>
@@ -195,6 +197,8 @@ let items = [];
 let nextId = 1;
 let dragDepth = 0;
 let demoBatch = 0;
+let queuePaused=false;
+const rowNodes=new Map();
 
 function announce(message) { liveEl.textContent = message; }
 function formatSize(bytes) {
@@ -232,7 +236,7 @@ function enqueueFiles(files, sourceLabel) {
     items.push({
       id: nextId++,
       name: file.name,
-      size: Math.max(1, file.size || 1),
+      size: file.size,
       uploaded: 0,
       status: reason ? 'rejected' : 'queued',
       reason,
@@ -249,12 +253,13 @@ function enqueueFiles(files, sourceLabel) {
 
 /* 并发泵：空位有多少就启动多少个排队项，暂停/完成/失败后重新泵一次。 */
 function pumpQueue() {
+  if(queuePaused)return;
   let running = items.filter((it) => it.status === 'uploading').length;
   for (const item of items) {
     if (running >= PARAMS.concurrency) break;
     if (item.status === 'queued') {
       item.status = 'uploading';
-      item.attempts += 1;
+      if(item.attempts===0||item.retryPending){item.attempts += 1;item.retryPending=false;}
       running += 1;
     }
   }
@@ -304,7 +309,7 @@ function cancelItem(id) {
 function retryItem(id) {
   const item = items.find((it) => it.id === id);
   if (item && item.status === 'error') {
-    item.willFail = false;
+    item.willFail = false;item.retryPending=true;
     item.reason = '';
     item.status = 'queued';
     announce(item.name + ' 重新排队。');
@@ -323,17 +328,25 @@ function totalProgress() {
   const valid = items.filter((it) => it.status !== 'rejected' && it.status !== 'cancelled');
   const totalBytes = valid.reduce((sum, it) => sum + it.size, 0);
   const doneBytes = valid.reduce((sum, it) => sum + Math.min(it.uploaded, it.size), 0);
-  return { valid, totalBytes, doneBytes, ratio: totalBytes ? doneBytes / totalBytes : 0 };
+  return { valid, totalBytes, doneBytes, ratio: totalBytes ? doneBytes / totalBytes : (valid.length&&valid.every(it=>it.status==="done")?1:0) };
 }
 
 function renderQueue() {
   const focusKey = document.activeElement && document.activeElement.dataset
     ? document.activeElement.dataset.focusKey : '';
-  queueEl.textContent = '';
+  for(const [id,node] of rowNodes)if(!items.some(it=>it.id===id)){node.remove();rowNodes.delete(id);}
+  document.getElementById('pause-all').disabled=queuePaused;document.getElementById('resume-all').disabled=!queuePaused&&!items.some(it=>it.status==='paused');
   document.getElementById('queue-empty').style.display = items.length ? 'none' : '';
 
   for (const item of items) {
-    const li = document.createElement('li');
+    const pct = item.size?Math.round((item.uploaded / item.size) * 100):(item.status==='done'?100:0);
+    const old=rowNodes.get(item.id);
+    if(old&&old.dataset.status===item.status&&old.dataset.reason===item.reason){
+      old.querySelector('.meta').textContent=formatSize(item.size)+(item.status==='rejected'?'':' · 已传 '+formatSize(Math.min(item.uploaded,item.size))+'（'+pct+'%）');
+      const bar=old.querySelector('.bar');if(bar){bar.setAttribute('aria-valuenow',String(pct));bar.firstElementChild.style.width=pct+'%';}
+      continue;
+    }
+    const li = document.createElement('li');li.dataset.status=item.status;li.dataset.reason=item.reason;li.dataset.id=String(item.id);
     li.className = 'item is-' + item.status;
 
     const main = document.createElement('div');
@@ -342,7 +355,6 @@ function renderQueue() {
     name.textContent = item.name;
     const meta = document.createElement('div');
     meta.className = 'meta';
-    const pct = Math.round((item.uploaded / item.size) * 100);
     meta.textContent = formatSize(item.size) +
       (item.status === 'rejected' ? '' : ' · 已传 ' + formatSize(Math.min(item.uploaded, item.size)) + '（' + pct + '%）');
     main.append(name, meta);
@@ -389,7 +401,7 @@ function renderQueue() {
       bar.append(fill);
       li.append(bar);
     }
-    queueEl.append(li);
+    if(old)old.replaceWith(li);else queueEl.append(li);rowNodes.set(item.id,li);
   }
 
   const total = totalProgress();
@@ -413,7 +425,8 @@ function renderQueue() {
 
   if (focusKey) {
     const next = queueEl.querySelector('[data-focus-key="' + focusKey + '"]');
-    if (next) next.focus();
+    if(next&&document.activeElement!==next)next.focus({preventScroll:true});
+    else if(!next){const id=Number(focusKey.split('-').at(-1));const row=rowNodes.get(id);(row?.querySelector('button')||document.getElementById('demo-btn')).focus({preventScroll:true});}
   }
 }
 
@@ -424,6 +437,7 @@ function setDragging(on, count) {
     ? '松手加入队列' + (count ? '（约 ' + count + ' 个文件）' : '') : '松手即可加入队列';
 }
 dropzone.addEventListener('dragenter', (event) => {
+  if(!Array.from(event.dataTransfer?.types||[]).includes('Files'))return;
   event.preventDefault();
   dragDepth += 1;
   setDragging(true, event.dataTransfer ? event.dataTransfer.items.length : 0);
@@ -441,7 +455,7 @@ function handleDrop(event) {
 }
 dropzone.addEventListener('drop', handleDrop);
 window.addEventListener('dragover', (event) => event.preventDefault());
-window.addEventListener('drop', (event) => event.preventDefault());
+window.addEventListener('drop', (event) => {event.preventDefault();dragDepth=0;setDragging(false,0);});
 document.addEventListener('paste', (event) => {
   const files = event.clipboardData ? event.clipboardData.files : null;
   if (files && files.length) { event.preventDefault(); enqueueFiles(files, '粘贴'); }
@@ -474,10 +488,12 @@ document.getElementById('demo-btn').addEventListener('click', () => {
   ], '演示文件');
 });
 document.getElementById('pause-all').addEventListener('click', () => {
+  queuePaused=true;
   for (const item of items) if (item.status === 'uploading') item.status = 'paused';
   renderQueue();
 });
 document.getElementById('resume-all').addEventListener('click', () => {
+  queuePaused=false;
   for (const item of items) if (item.status === 'paused') item.status = 'queued';
   pumpQueue(); renderQueue();
 });
@@ -498,7 +514,7 @@ function bindRange(id, outId, apply, format) {
   });
 }
 bindRange('max-size', 'max-size-out', (v) => { PARAMS.maxSizeMb = v; }, (v) => v + ' MB');
-bindRange('concurrency', 'concurrency-out', (v) => { PARAMS.concurrency = v; }, (v) => String(v));
+bindRange('concurrency', 'concurrency-out', (v) => { PARAMS.concurrency = v;const running=items.filter(it=>it.status==='uploading');running.slice(v).forEach(it=>it.status='queued'); }, (v) => String(v));
 bindRange('speed', 'speed-out', (v) => { PARAMS.speedMbps = v; }, (v) => v.toFixed(1) + ' MB/s');
 
 renderQueue();

@@ -14,11 +14,11 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
-.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.sort-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:14px;transition:transform .18s ease,box-shadow .18s}
+.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sort-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid transparent;border-bottom-color:var(--rule);border-radius:7px;padding:10px 12px;font-size:14px;transition:transform 180ms cubic-bezier(.2,.75,.25,1),box-shadow .18s}
 .sort-item.dragging{transition:none;box-shadow:0 14px 28px rgb(0 0 0/.2);border-color:var(--accent);position:relative;z-index:5}
 .grip{cursor:grab;touch-action:none;background:none;border:0;min-height:36px;width:32px;padding:0;color:var(--muted);font-size:16px;letter-spacing:2px}
-.grip:active{cursor:grabbing}
+.grip:active{cursor:grabbing}.sort-item:hover{background:var(--soft)}.mv button:disabled{opacity:.35;cursor:not-allowed}
 .sort-item .mv{margin-left:auto;display:flex;gap:4px}
 .sort-item .mv button{min-height:32px;width:32px;padding:0;border-radius:6px}
 .rank{font:700 12px ui-monospace,monospace;color:var(--accent);width:18px;text-align:center}
@@ -27,7 +27,7 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>拖拽排序列表</h1><p class="muted">指针拖拽让位，键盘可排序</p></header>
 <section class="panel">
-  <p class="muted" style="margin-top:0">拖动每行左侧的把手排序：被拖行跟随指针，其余行平滑让位；也可以用每行右侧的 ↑ ↓ 按钮（键盘）逐位移动。当前顺序：<b id="orderText"></b></p>
+  <p class="muted" style="margin-top:0">拖动每行左侧的把手排序：被拖行跟随指针，其余行平滑让位；也可以用 ↑ ↓ 按钮或聚焦把手后按方向键逐位移动，拖拽时 Esc 取消。当前顺序：<b id="orderText"></b></p>
   <ul class="sort-list" id="sortList"></ul>
   <p class="sr-only" id="live" role="status"></p>
 </section>
@@ -36,10 +36,11 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 <script>
 const list=document.getElementById('sortList'),live=document.getElementById('live'),orderText=document.getElementById('orderText');
 const NAMES=['封面图','标题文案','价格模块','用户评价','购买按钮'];
+let drag=null;
 function announce(){
   const names=[...list.children].map(li=>li.dataset.name);
   orderText.textContent=names.join(' → ');
-  [...list.children].forEach((li,i)=>li.querySelector('.rank').textContent=String(i+1));
+  [...list.children].forEach((li,i)=>{li.querySelector('.rank').textContent=String(i+1);const [up,down]=li.querySelectorAll('.mv button');up.disabled=i===0;down.disabled=i===list.children.length-1;});
 }
 function makeItem(name){
   const li=document.createElement('li');li.className='sort-item';li.dataset.name=name;
@@ -49,49 +50,69 @@ function makeItem(name){
   const mv=document.createElement('span');mv.className='mv';
   const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label',`上移${name}`);
   const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label',`下移${name}`);
-  up.addEventListener('click',()=>{const prev=li.previousElementSibling;if(prev){list.insertBefore(li,prev);announce();live.textContent=`${name} 已上移到第 ${[...list.children].indexOf(li)+1} 位`;up.focus();}});
-  down.addEventListener('click',()=>{const next=li.nextElementSibling;if(next){list.insertBefore(next,li);announce();live.textContent=`${name} 已下移到第 ${[...list.children].indexOf(li)+1} 位`;down.focus();}});
+  up.addEventListener('click',()=>moveItem(li,-1,up));
+  down.addEventListener('click',()=>moveItem(li,1,down));
+  grip.addEventListener('keydown',e=>{
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();moveItem(li,e.key==='ArrowUp'?-1:1,grip);}
+  });
   mv.append(up,down);li.append(grip,rank,label,mv);
   grip.addEventListener('pointerdown',e=>startDrag(e,li,grip));
   return li;
 }
+function moveItem(li,delta,control){
+  if(drag)return;
+  const items=[...list.children],i=items.indexOf(li),target=i+delta;
+  if(target<0||target>=items.length)return;
+  list.insertBefore(li,delta<0?items[target]:items[target].nextElementSibling);
+  announce();
+  (control.disabled?li.querySelector('.grip'):control).focus();
+  live.textContent=li.dataset.name+' 已移到第 '+(target+1)+' 位';
+}
 function startDrag(e,li,grip){
-  if(e.button!==undefined&&e.button!==0)return;
-  e.preventDefault();
-  const items=[...list.children];const startIndex=items.indexOf(li);
-  const H=li.offsetHeight+8;let target=startIndex;
-  li.classList.add('dragging');grip.setPointerCapture(e.pointerId);
-  const startY=e.clientY;
-  function shiftSiblings(){
-    [...list.children].forEach((it,i)=>{
-      if(it===li)return;
-      let dy=0;
-      if(startIndex<target&&i>startIndex&&i<=target)dy=-H;
-      if(startIndex>target&&i<startIndex&&i>=target)dy=H;
-      it.style.transform=dy?`translateY(${dy}px)`:'';
-    });
-    li.style.transform=`translateY(${(target-startIndex)*H}px)`;
-  }
+  if(drag||!e.isPrimary||e.button!==0)return;
+  e.preventDefault();grip.focus({preventScroll:true});
+  const items=[...list.children],startIndex=items.indexOf(li);
+  const rects=items.map(item=>item.getBoundingClientRect());
+  const startY=e.clientY,startScroll=window.scrollY,base=rects[startIndex];
+  const pointer=e.pointerId;let target=startIndex;
+  drag={pointer};
+  li.classList.add('dragging');
+  try{grip.setPointerCapture(pointer);}catch(_){finish(false);return;}
   function move(ev){
-    const dy=ev.clientY-startY;
-    target=Math.max(0,Math.min(items.length-1,startIndex+Math.round(dy/H)));
-    li.style.transform=`translateY(${dy}px)`;
-    shiftSiblings();
-    li.style.transform=`translateY(${dy}px)`;
+    if(ev.pointerId!==pointer)return;
+    const dy=ev.clientY-startY+window.scrollY-startScroll;
+    const mid=base.top+base.height/2+dy;
+    target=startIndex;
+    for(let i=startIndex+1;i<items.length;i++){if(mid>rects[i].top+rects[i].height/2)target=i;}
+    for(let i=startIndex-1;i>=0;i--){if(mid<rects[i].top+rects[i].height/2)target=i;}
+    const gap=parseFloat(getComputedStyle(list).rowGap)||0;
+    items.forEach((item,i)=>{
+      const shift=startIndex<target&&i>startIndex&&i<=target?-(base.height+gap):startIndex>target&&i<startIndex&&i>=target?base.height+gap:0;
+      item.style.transform=item===li?'translateY('+dy+'px)':shift?'translateY('+shift+'px)':'';
+    });
   }
-  function up(ev){
-    grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);
-    const ordered=[...list.children];
-    ordered.splice(startIndex,1);ordered.splice(target,0,li);
-    [...list.children].forEach(it=>{it.style.transition='none';it.style.transform='';});
-    ordered.forEach(it=>list.appendChild(it));
-    requestAnimationFrame(()=>{[...list.children].forEach(it=>it.style.transition='');li.classList.remove('dragging');});
-    announce();
-    live.textContent=`${li.dataset.name} 已移到第 ${target+1} 位`;
+  function finish(commit){
+    if(!drag)return;
+    drag=null;
+    grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',up);
+    grip.removeEventListener('pointercancel',cancel);grip.removeEventListener('lostpointercapture',cancel);
+    document.removeEventListener('keydown',escape,true);window.removeEventListener('blur',blur);
+    if(grip.hasPointerCapture(pointer))grip.releasePointerCapture(pointer);
+    items.forEach(item=>{item.style.transition='none';item.style.transform='';});
+    li.classList.remove('dragging');
+    if(commit&&target!==startIndex)list.insertBefore(li,target<startIndex?items[target]:items[target].nextElementSibling);
+    void list.offsetHeight;
+    items.forEach(item=>{item.style.transition='';});
+    announce();grip.focus({preventScroll:true});
+    live.textContent=commit?li.dataset.name+' 已移到第 '+(target+1)+' 位':'已取消排序，顺序未改变';
   }
-  grip.addEventListener('pointermove',move);
-  grip.addEventListener('pointerup',up);
-  grip.addEventListener('pointercancel',up);
+  function up(ev){if(ev.pointerId===pointer){move(ev);finish(true);}}
+  function cancel(ev){if(ev.pointerId===pointer)finish(false);}
+  function escape(ev){if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(false);}}
+  function blur(){finish(false);}
+  grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',up);
+  grip.addEventListener('pointercancel',cancel);grip.addEventListener('lostpointercapture',cancel);
+  document.addEventListener('keydown',escape,true);window.addEventListener('blur',blur);
 }
 NAMES.forEach(n=>list.appendChild(makeItem(n)));
 announce();

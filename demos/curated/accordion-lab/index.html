@@ -7,96 +7,87 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 展开强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右手风琴舞台），<900px 单栏；手风琴标题按钮整行可点、最小高度 48px，面板正文最大行宽不限。
+布局：单一 FAQ 表面，标题整行可点、最小高度 56px；实验读数折叠；系统浅深色。
 语义选型：按 W3C APG Accordion Pattern 实现——每节标题是原生 <button> 包在 <h3> 标题元素内（button 是标题内唯一元素），button 以 aria-expanded 标记展开态、aria-controls 指向其面板；面板 role="region" 并以 aria-labelledby 反指标题 button，成对关联。本实验共 6 节、其中 1 节禁用，同时可展开的面板至多 5 个，未超过 APG「同时可展开面板超过约 6 个时避免 region 泛滥」的注记范围，故保留 region 口径。禁用标题与「不可收起」的展开标题都用 aria-disabled 呈现（两种来源在读数与播报中分开说明），不用原生 disabled，以便点选仍能被拦截并说明原因。
 核心口径一（单入口）：一切展开/收起只经 setExpanded(id, open, source) 改变——点选、键盘 Enter/Space（原生 button 的 click）、口径切换时的收敛都只调它，统一做 id 校验、禁用拦截（计数并播报原因）、同值拦截与「收起最后一节」拦截；toggleSection 只是它的取反包装，不存在第二条改展开集合的路径。
 核心口径二（展开口径对照）：展开模式 mode 两档——single 单开互斥（展开一节自动收起其余，自动收起不单独计数、写进同一条播报）与 multi 允许多开（各节独立）。allowAllClosed 只约束 single 模式：不允许全部收起时，唯一展开的那节被 isCollapseLocked 锁定——其标题按 APG 条目置 aria-disabled="true"，收起它被 setExpanded 拦截并播报；multi 模式下该口径不生效（各节可自由收起至全关）。切到 single 且当前展开超过一节时，保留文档顺序最靠前的一节、收起其余；把 allowAllClosed 关掉且当前零展开时，自动展开第一节可用节以满足「至少一节展开」的不变量。
 核心口径三（键盘导航）：Enter/Space 切换聚焦标题由原生 button 的 click 承担（不在 keydown 里重复处理，避免双重切换）；↑/↓（APG 示例可选条目）在标题间移焦、首尾循环并经 nextEnabledId 跳过禁用标题，Home/End（可选条目）到第一个/最后一个可用标题。禁用标题仍在 Tab 顺序中（APG：手风琴内所有可聚焦元素都进页面 Tab 顺序），点选或回车都会被拦截并说明原因，只是方向键不落在它上面——「进不去但要让用户知道为什么」。
 可调交互：展开模式（单开/多开）切换、全部收起口径（允许/至少保留一节）切换、恢复默认。
-减少动效：本页无逻辑时钟，面板切换为直接显隐；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
+减少动效：面板以稳定 DOM 与可中断 CSS 网格过渡呈现，状态即时生效；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
 与近邻区别：email-thread-lab 是披露模式展开邮件线程（对象是邮件内容、展开服务于阅读线程），本实验是通用手风琴控件的展开集合状态机；tabs-lab 是单值选中语义（恒一激活、面板互斥呈现），本实验单开互斥是展开集合口径而非选中值、多开时可多节并存；普通资产 bouncy-accordion 是弹性展开动画的成品组件（非 curated、无口径对照与状态机读数）。
 数据边界：问答均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+/* Independent, product-facing FAQ surface. */
+:root{color-scheme:light dark;--ink:#242a2d;--muted:#626d70;--accent:#286b60;--warn:#92510b;--line:#dce4e1;--card:#fff;--bg:#f5f7f6;--soft:#eef4f1}
+@media(prefers-color-scheme:dark){:root{--ink:#e1e9e6;--muted:#aabbb5;--accent:#a2dcc9;--warn:#ffc68b;--line:#35443f;--card:#202b28;--bg:#18221f;--soft:#2b3b35}}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.acc{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:950px;margin:auto;padding:40px clamp(16px,5vw,48px)}
+h1{font-size:28px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
+.eyebrow{font-size:11px;letter-spacing:.1em;color:var(--muted);margin:0 0 5px}
+.sub{color:var(--muted);margin:5px 0 24px}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.stage-heading{padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.segmented{display:inline-flex;gap:2px;padding:3px;background:var(--soft);border-radius:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button.act{border:1px solid transparent;border-radius:6px;background:transparent;padding:5px 12px;min-height:30px}
+button.act[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--accent);font-weight:600}
+button.act:hover{color:var(--accent)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted);font-size:12px}
 .acc-item+.acc-item{border-top:1px solid var(--line)}
 .acc-head{margin:0}
-button.acc-btn{display:flex;width:100%;align-items:center;gap:10px;min-height:48px;border:0;background:#fff;padding:12px 16px;font-size:15px;cursor:pointer;color:var(--ink);text-align:left}
+button.acc-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;border:0;background:transparent;padding:15px 22px;text-align:left;font-size:15px;font-weight:500}
 button.acc-btn:hover{background:var(--soft)}
-button.acc-btn .chev{margin-left:auto;color:var(--muted);font-size:13px;flex:none}
-button.acc-btn[aria-expanded="true"]{font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
-button.acc-btn[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed;background:#ececea}
-button.acc-btn.locked{color:var(--ink);cursor:not-allowed;background:#fff}
-button.acc-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.acc-tag{font-size:11px;border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--warn);flex:none}
-.acc-panel{padding:4px 16px 16px;border-top:1px dashed var(--line)}
-.acc-panel p{margin:8px 0}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+button.acc-btn[aria-expanded=true]{color:var(--accent);font-weight:650}
+button.acc-btn[aria-disabled=true]:not(.locked){color:var(--muted);cursor:not-allowed}
+button.acc-btn.locked{cursor:default}
+button.acc-btn:focus-visible{outline-offset:-3px}
+.chev{margin-left:auto;flex:none;width:18px;height:18px;transition:transform 200ms cubic-bezier(.2,.7,.2,1)}
+button.acc-btn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.acc-tag{font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap}
+.acc-panel{display:grid;grid-template-rows:1fr;transition:grid-template-rows 220ms cubic-bezier(.2,.7,.2,1),display 220ms allow-discrete}
+.acc-panel[hidden]{display:none;grid-template-rows:0fr}
+@starting-style{.acc-panel:not([hidden]){grid-template-rows:0fr}}
+.acc-panel>div{overflow:hidden;min-height:0}
+.acc-panel p{max-width:70ch;margin:0;padding:0 22px 19px;color:var(--muted);line-height:1.8}
+.feedback{min-height:22px;margin:10px 2px 0;font-size:12px;color:var(--muted)}
+.diagnostics{margin-top:22px;border-top:1px solid var(--line)}
+.diagnostics summary{cursor:pointer;padding:12px 0;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:16px 0}
+.stats b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;color:var(--muted)}
+footer{margin-top:24px;color:var(--muted);font-size:12px}a{color:var(--accent)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线手风琴 · 展开折叠、单开互斥与键盘导航</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站访客常见问题的六节手风琴。手风琴的关键不在展开动画，而在<strong>展开集合的口径</strong>——单开互斥还是允许多开、单开时是否允许全部收起；一切展开/收起汇入单入口 <code>setExpanded</code> 统一校验与计数；标题按钮与面板 region 成对关联；被锁定的展开节按 APG 条目以 aria-disabled 呈现。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>手风琴参数</h2>
-<div class="row">
-<span class="muted">展开模式：</span>
+<p class="eyebrow">ACCORDION / 组件实验</p>
+<h1>访客常见问题</h1>
+<p class="sub">云岭观测站 · 开放时间、预约与参观须知</p>
+<section class="card" aria-label="访客常见问题">
+<div class="stage-heading"><h2>参观指南</h2><div class="row"><span class="muted" id="mode-label">展开方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
 <button class="act" type="button" id="mode-single" aria-pressed="true">单开互斥</button>
 <button class="act" type="button" id="mode-multi" aria-pressed="false">允许多开</button>
-</div>
-<div class="row">
-<span class="muted">全部收起（仅单开）：</span>
+</div></div></div>
+<div id="stage"></div>
+</section>
+<div class="feedback" id="feedback">正在初始化…</div>
+<details class="diagnostics"><summary>实验参数与实现说明</summary>
+<div class="row"><span class="muted" id="close-label">全部收起（仅单开）</span><div class="segmented" role="group" aria-labelledby="close-label">
 <button class="act" type="button" id="close-allow" aria-pressed="false">允许</button>
 <button class="act" type="button" id="close-keep" aria-pressed="true">至少保留一节</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="reset-button">恢复默认</button>
-</div>
-<h2 style="margin-top:18px">手风琴读数</h2>
+</div><button class="act" type="button" id="reset-button">恢复默认</button></div>
 <div class="stats">
 <div><b id="stat-open">—</b><span>当前展开</span></div>
 <div><b id="stat-mode">—</b><span>展开模式</span></div>
 <div><b id="stat-close">—</b><span>全部收起口径</span></div>
 <div><b id="stat-counts">—</b><span>展开 / 收起 / 拦截 / 口径切换</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">单开互斥：展开一节时其余各节自动收起，同一时刻至多一节展开。多开：各节独立，可同时展开多节。「至少保留一节」只约束单开模式：唯一展开的那节标题会被锁定（aria-disabled），点它收起会被拦截——这是 APG 对「面板不可收起」情形的原文口径；切到多开后该口径即不生效，可收起至全关。切回单开且当前展开多节时，保留最靠前的一节。键盘：回车/空格切换聚焦的标题；↑/↓ 在标题间移焦（首尾循环、跳过禁用的「团体接待」）；Home/End 到首尾可用标题。禁用的标题仍可用 Tab 到达，点选会被拦截并说明原因。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>访客常见问题</h2>
-<div id="stage"></div>
-<p class="muted">键盘：Tab 逐个到达标题 · 回车/空格切换展开 · ↑/↓ 在标题间移焦（循环、跳过禁用）· Home/End 到首尾可用标题。</p>
-</div>
-</div>
-</div>
+<p class="muted">单开互斥下至多展开一节，多开下各节独立。至少保留一节仅约束单开模式。Tab 逐个到达标题，Enter / Space 切换展开，↑ / ↓ 循环移焦并跳过禁用项，Home / End 到首尾可用标题。数据为本地虚构问答。</p>
+</details>
 <div class="sr" aria-live="polite" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/accordion/">W3C APG · Accordion Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的手风琴规范（标题 button 包在标题元素内、aria-expanded 标记展开态、aria-controls 指向面板、面板 role="region" 以 aria-labelledby 反指标题、面板不可收起时标题 aria-disabled、Enter/Space 切换、↑/↓/Home/End 为示例可选移焦条目）；本页为独立重实现，未复制或移植 APG 示例源码。问答文案均为虚构占位。</footer>
 </main>
@@ -187,6 +178,10 @@ state.mode=mode;
 state.counts.modeSwitches++;
 if(mode==='single'){
 const open=expandedIds();
+if(open.length===0&&!state.allowAllClosed){
+const first=firstEnabledId();
+return setExpanded(first,true,'mode');
+}
 if(open.length>1){
 const keep=open[0];
 const kept={};kept[keep]=true;state.expanded=kept;
@@ -265,17 +260,24 @@ lastAnnounce=now;liveEl.textContent=msg;
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function renderAll(){
 const s=summary(state);
+if(!stageEl.firstElementChild){
 let html='<div class="acc">';
 for(const sec of s.sections){
 const data=sectionById(sec.id);
-const disAttr=sec.disabled||sec.locked?' aria-disabled="true"':'';
-const cls='acc-btn'+(sec.locked?' locked':'');
-const tag=sec.disabled?'<span class="acc-tag">暂不可用</span>':(sec.locked?'<span class="acc-tag">不可收起</span>':'');
-html+='<div class="acc-item"><h3 class="acc-head"><button type="button" class="'+cls+'" id="header-'+sec.id+'" data-kind="header" data-id="'+sec.id+'" aria-expanded="'+String(sec.expanded)+'" aria-controls="panel-'+sec.id+'"'+disAttr+'>'+escapeHtml(sec.q)+tag+'<span class="chev" aria-hidden="true">'+(sec.expanded?'▾':'▸')+'</span></button></h3>'
-+'<section class="acc-panel" role="region" id="panel-'+sec.id+'" aria-labelledby="header-'+sec.id+'"'+(sec.expanded?'':' hidden')+'><p>'+escapeHtml(data.a)+'</p></section></div>';
+html+='<div class="acc-item"><h3 class="acc-head"><button type="button" class="acc-btn" id="header-'+sec.id+'" data-kind="header" data-id="'+sec.id+'" aria-expanded="false" aria-controls="panel-'+sec.id+'">'+escapeHtml(sec.q)+'<span class="acc-tag"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>'
++'<section class="acc-panel" role="region" id="panel-'+sec.id+'" aria-labelledby="header-'+sec.id+'" hidden><div><p>'+escapeHtml(data.a)+'</p></div></section></div>';
 }
-html+='</div>';
-stageEl.innerHTML=html;
+stageEl.innerHTML=html+'</div>';
+}
+for(const sec of s.sections){
+const button=$('header-'+sec.id),panel=$('panel-'+sec.id);
+button.setAttribute('aria-expanded',String(sec.expanded));
+if(sec.disabled||sec.locked)button.setAttribute('aria-disabled','true');else button.removeAttribute('aria-disabled');
+button.classList.toggle('locked',sec.locked);
+button.querySelector('.acc-tag').textContent=sec.disabled?'暂不可用':sec.locked?'不可收起':'';
+panel.inert=!sec.expanded;
+panel.hidden=!sec.expanded;
+}
 $('stat-open').textContent=s.expandedIds.length?s.expandedIds.map(id=>sectionById(id).q.replace(/？$/,'')).join('、'):'（无）';
 $('stat-mode').textContent=s.mode==='single'?'单开互斥':'允许多开';
 $('stat-close').textContent=s.mode!=='single'?'多开不约束':(s.allowAllClosed?'允许全部收起':'至少保留一节');
@@ -294,7 +296,7 @@ function restoreFocus(key){
 if(!key)return;
 const parts=key.split(':');
 const el=stageEl.querySelector('[data-kind="'+parts[0]+'"][data-id="'+parts[1]+'"]');
-if(el)el.focus();
+if(el&&document.activeElement!==el)el.focus();
 }
 function afterChange(msg){
 const key=focusedKey();
@@ -306,6 +308,10 @@ function focusHeader(id){
 const el=stageEl.querySelector('[data-kind="header"][data-id="'+id+'"]');
 if(el)el.focus();
 }
+stageEl.addEventListener('focusin',e=>{
+const el=e.target.closest('[data-kind="header"]');
+if(el)state.focusId=el.dataset.id;
+});
 stageEl.addEventListener('click',e=>{
 const el=e.target.closest('[data-kind="header"]');
 if(!el)return;
@@ -316,6 +322,7 @@ afterChange(state.lastNote);
 stageEl.addEventListener('keydown',e=>{
 const el=e.target.closest('[data-kind="header"]');
 if(!el)return;
+state.focusId=el.dataset.id;
 let r=null;
 if(e.key==='ArrowDown'){e.preventDefault();r=stepFocus(1);}
 else if(e.key==='ArrowUp'){e.preventDefault();r=stepFocus(-1);}
@@ -332,7 +339,7 @@ $('close-allow').addEventListener('click',()=>{setAllowAllClosed(true);afterChan
 $('close-keep').addEventListener('click',()=>{setAllowAllClosed(false);afterChange(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-setFeedback('已就绪：默认单开互斥且至少保留一节，展开「参观需要提前预约吗？」；唯一展开的节不可收起，「团体接待」已禁用。');
+setFeedback('点击问题标题展开内容。');
 </script>
 </body>
 </html>

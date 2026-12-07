@@ -11,14 +11,15 @@
 main{max-width:620px;margin:auto}h1{font-size:22px;letter-spacing:-.025em;margin:0 0 5px}p{margin:0;color:var(--muted);font-size:13px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}
 button,select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px}button{cursor:pointer}button:hover{background:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0}
+.stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;align-content:start;min-width:0}
 .stage[data-active]:not([data-active=""]){grid-template-columns:minmax(0,1fr)}
 .card{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden;transform-origin:top left}
 .card[data-active=true]{grid-column:1/-1;z-index:1;border-color:var(--accent)}
 .card-toggle:focus-visible{outline-offset:-3px;outline-width:2px;border-radius:10px}.card-toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:76px;border:0;border-radius:0;background:transparent}
 .mark{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:17px;font-weight:650}
 .card-title{flex:1;min-width:0}.card-title strong{display:block;font-size:15px;letter-spacing:-.015em}.card-title small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.arrow{display:grid;place-items:center;width:20px;height:20px;color:var(--muted);flex:none}.arrow svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.card[data-active=true] .arrow{transform:rotate(90deg)}
+.arrow{transition:transform 180ms ease}.card[data-active=true] .arrow{transform:rotate(90deg)}
+@media(prefers-reduced-motion:reduce){.arrow{transition:none}}
 .detail{border-top:1px solid var(--line);padding:14px 16px 18px}
 .detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
 .detail dt{font-size:11px;color:var(--muted)}.detail dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
@@ -41,22 +42,38 @@ button,select{font:inherit;min-height:44px;border:1px solid var(--line);border-r
 const stage=document.querySelector('#stage'),cards=[...stage.querySelectorAll('.card')],duration=document.querySelector('#duration');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map();
 let active='';
-function cancel(){for(const animation of running.values())animation.cancel();running.clear();}
+let stageAnimation=null;const detailAnimations=new Map();
+function cancel(){
+ for(const animation of running.values())animation.cancel();running.clear();
+ for(const animation of detailAnimations.values())animation.cancel();detailAnimations.clear();
+ stageAnimation?.cancel();stageAnimation=null;
+}
 function change(next){
  if(next===active)return;
  // Read the currently painted geometry before cancelling any animation.
  const first=new Map(cards.map(card=>[card,card.getBoundingClientRect()]));
+ const firstHeight=stage.getBoundingClientRect().height;
+ const opacity=new Map(cards.map(card=>{const detail=card.querySelector(".detail");return [card,detail.hidden?0:Number(getComputedStyle(detail).opacity)];}));
+ const focus=document.activeElement;
  cancel();active=next;stage.dataset.active=active;
  for(const card of cards){
   const open=card.dataset.id===active;
   card.dataset.active=String(open);
   card.querySelector('.card-toggle').setAttribute('aria-expanded',String(open));
-  card.querySelector('.detail').hidden=!open;
+  const detail=card.querySelector('.detail');
+  if(!open&&detail.contains(focus))card.querySelector('.card-toggle').focus({preventScroll:true});
+  detail.hidden=!open;detail.inert=!open;
  }
  document.querySelector('#status').textContent='当前：'+(active?cards.find(card=>card.dataset.id===active).querySelector('strong').textContent:'列表');
  const ms=Number(duration.value);
  if(reduced.matches||!ms||typeof stage.animate!=='function')return;
  const last=new Map(cards.map(card=>[card,card.getBoundingClientRect()]));
+ const lastHeight=stage.getBoundingClientRect().height;
+ if(Math.abs(firstHeight-lastHeight)>.25){
+  const animation=stage.animate([{height:firstHeight+'px'},{height:lastHeight+'px'}],{duration:ms,easing:'cubic-bezier(.2,.75,.25,1)',fill:'both'});
+  stageAnimation=animation;animation.onfinish=()=>{if(stageAnimation===animation){stageAnimation=null;animation.cancel();}};
+ }
+ for(const card of cards){if(card.dataset.id!==active)continue;const detail=card.querySelector('.detail');const animation=detail.animate([{opacity:opacity.get(card)},{opacity:1}],{duration:Math.min(ms,220),easing:'ease-out'});detailAnimations.set(card,animation);animation.onfinish=()=>{if(detailAnimations.get(card)===animation){detailAnimations.delete(card);animation.cancel();}};}
  for(const card of cards){
   const a=first.get(card),b=last.get(card);
   if(!a.width||!a.height||!b.width||!b.height)continue;
@@ -72,7 +89,7 @@ duration.addEventListener('change',()=>{if(Number(duration.value)===0)cancel();}
 reduced.addEventListener('change',()=>{if(reduced.matches)cancel();});
 // Viewport changes settle to the new layout instead of animating stale coordinates.
 window.addEventListener('resize',cancel);
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&event.keyCode!==229&&active)change('');});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&event.keyCode!==229&&active&&stage.contains(document.activeElement)){event.preventDefault();change('');}});
 </script>
 </body>
 </html>

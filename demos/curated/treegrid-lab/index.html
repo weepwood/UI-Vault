@@ -16,17 +16,18 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关行高亮过渡；键盘全流程、拦截计数与读数完整保留。
    与 permission-matrix-lab 的区别：对方是平面 grid（无层级、单元格编辑权限），本实验行有父子层级、可见行随展开集合派生。与 cascade-tree-lab 的区别：对方是纯树（只有一列层级 + 勾选派生），本实验每行还有状态/负责人/更新时间三列、焦点是二维单元格。与 frozen-panes-lab 的区别：对方是平面表格的粘性冻结，本实验处理的是层级展开与行列复合导航。
    数据边界：台账均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+@media(prefers-color-scheme:dark){:root{--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#9bdbb3;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#303b49;--hl:#314566}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1040px;margin:0 auto;padding:32px 24px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
 .stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
@@ -41,7 +42,7 @@ table.items td.num{text-align:right;font-weight:600}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stagebox{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;overflow-x:auto}
+.stagebox{border:0;border-block:1px solid var(--line);padding:0;background:var(--card);overflow-x:auto}
 .tgrid{min-width:620px;font-size:14px}
 .trow{display:grid;grid-template-columns:minmax(200px,2fr) 104px 104px 128px;border-bottom:1px solid var(--line)}
 .trow.head{border-bottom:2px solid var(--line);color:var(--muted);font-size:13px}
@@ -49,7 +50,7 @@ table.items td.num{text-align:right;font-weight:600}
 .tcell{padding:7px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tcell[role="rowheader"]{font-weight:600}
 .tcell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.tcell.focused{background:#d3e3fd}
+.tcell.focused{background:var(--hl);box-shadow:inset 0 0 0 1px var(--accent)}
 .chev{display:inline-block;width:18px;text-align:center;color:var(--muted);cursor:pointer;font-weight:400}
 .dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px;background:#9aa0a6}
 .dot.ok{background:#34a853}.dot.warn{background:#f9ab00}.dot.bad{background:#d93025}.dot.info{background:#4285f4}
@@ -61,10 +62,11 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 </head>
 <body>
 <main>
-<h1>在线树形网格 · 行列导航、展开折叠与单元格焦点</h1>
-<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的设备台账树形网格（站点 → 设备组 → 设备三级、四列），按 APG Treegrid 呈现——可见行由展开集合派生，焦点是「行 id + 列下标」的单元格，方向键先处理展开折叠再处理列移动；折叠祖先把焦点行藏起来时，焦点落到最近可见祖先行，落点由读数呈现。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
+<h1>站点设备层级</h1>
+<p class="sub">观测站 · 站点、设备组与设备，支持二维键盘导航。</p>
+<section class="card" aria-label="树形网格舞台">
+<h2 id="grid-title">舞台 · 云岭观测站设备台账</h2>
+
 <h2>展开与焦点</h2>
 <div class="row" role="group" aria-label="展开操作">
 <button class="act" type="button" id="toggle-focus">展开/折叠焦点行</button>
@@ -72,20 +74,17 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <button class="act" type="button" id="collapse-all">全部折叠</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<p class="muted">先点网格里任意单元格取得焦点，再用方向键：→ 在首列折叠行上先展开、已展开行上进第一子行；← 在首列展开行上先收起、有父行时回父行；Home/End 到本行首/末列，Ctrl+Home/End 到首/末可见行。Enter 或 Space 在首列可展开行上切换展开。把焦点放到某个设备行后点「全部折叠」，看焦点回退到它的站点行。</p>
-<h2 style="margin-top:18px">状态读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各可见行读数"></table>
-<div class="feedback" id="feedback">正在初始化树形网格…</div>
-</section>
-<section class="card" aria-label="树形网格舞台">
-<h2 id="grid-title">舞台 · 云岭观测站设备台账</h2>
 <div class="stagebox">
 <div class="tgrid" id="tgrid" role="treegrid" aria-labelledby="grid-title"></div>
 </div>
-<p class="muted">试法：在「北岭主站」首列按 → 展开供电组、再按 → 进它的第一子行；把焦点停在某个设备行上，用左侧「全部折叠」把祖先收起，看焦点落点与回退计数；对叶子行（设备）调用折叠会被 not-expandable 拦截，对已展开行重复展开会被 same-state 拦截。</p>
+
 </section>
-</div>
+<details style="margin-top:20px"><summary>实验参数与状态读数</summary><h2 style="margin-top:18px">状态读数</h2>
+<div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="各可见行读数"></table>
+<div class="feedback" id="feedback">正在初始化树形网格…</div>
+</details>
+
 <footer>行列导航与层级口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/">W3C APG · Treegrid Pattern</a>（容器 role=treegrid 并以 aria-labelledby 命名；行 role=row、首列 role=rowheader、其余 role=gridcell、表头 role=columnheader；父行带 aria-expanded、叶子行不带；行带 aria-level / aria-setsize / aria-posinset；→ 在折叠行上展开、已展开行上进首子行，← 在展开行上收起，Home/End 与 Ctrl+Home/End 的行列口径按模式页落实），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。台账均为自写虚构。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -229,14 +228,14 @@ else if(c.key==='status'){cell.innerHTML='<span class="dot '+(STATUS_DOT[row.sta
 else{cell.textContent=row[c.key];}
 if(id===state.focusRow&&ci===state.focusCol)cell.classList.add('focused');
 cell.addEventListener('click',function(ev){
-if(ev.target&&ev.target.dataset&&ev.target.dataset.toggle){toggleExpanded(id);focusDomCell();return;}
+if(ev.target&&ev.target.dataset&&ev.target.dataset.toggle&&isExpandable(id)){moveFocus({kind:'cell',id:id,col:0});toggleExpanded(id);focusDomCell();return;}
 if(moveFocus({kind:'cell',id:id,col:ci}))focusDomCell();});
 tr.appendChild(cell);cellEls[id+':'+ci]=cell;});
 gridEl.appendChild(tr);});}
 let builtSig='';
 function renderAll(){const s=summary();
 const sig=visibleRows().join(',')+'|'+Object.keys(state.expanded).filter(function(k){return state.expanded[k];}).sort().join(',');
-if(sig!==builtSig){builtSig=sig;buildGrid();}
+if(sig!==builtSig){const inside=gridEl.contains(document.activeElement);builtSig=sig;buildGrid();if(inside)focusDomCell();}
 visibleRows().forEach(function(id){for(let ci=0;ci<COLS.length;ci+=1){const el=cellEls[id+':'+ci];if(!el)continue;
 el.tabIndex=(id===state.focusRow&&ci===state.focusCol)?0:-1;
 el.classList.toggle('focused',id===state.focusRow&&ci===state.focusCol);
@@ -247,6 +246,7 @@ return '<tr><td>'+r.visibleIndex+'</td><td>'+escapeHtml(r.name)+(r.isFocus?' <sp
 +'<tr><td colspan="4" class="muted">拦截明细：bad-id '+s.badId+' · not-expandable '+s.notExpandable+' · same-state '+s.sameState+' · at-top '+s.atTop+' · at-bottom '+s.atBottom+' · at-left '+s.atLeft+' · at-right '+s.atRight+' · hidden-row '+s.hiddenRow+' · bad-col '+s.badCol+'。</td></tr>';
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;
+gridEl.addEventListener('focusin',function(ev){const cell=ev.target;if(cell.dataset.row&&(cell.dataset.row!==state.focusRow||Number(cell.dataset.col)!==state.focusCol))moveFocus({kind:'cell',id:cell.dataset.row,col:Number(cell.dataset.col)});});
 gridEl.addEventListener('keydown',function(ev){
 const cell=ev.target&&ev.target.dataset&&ev.target.dataset.row?ev.target:null;if(!cell)return;
 const key=ev.key;

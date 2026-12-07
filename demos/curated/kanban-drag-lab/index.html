@@ -14,7 +14,7 @@
    指针拖拽在 startPointerDrag / computeDropTarget / autoScrollStep，键盘搬运在 pickUpCard /
    moveCarryTarget / dropCarriedCard，落位提交统一走 moveCard，WIP 校验在 isColumnFull。
    键盘是拖拽的等价替代：空格拿起、方向键选落点、回车放下、Esc 取消，每步 aria-live 播报。 */
-:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
 --accent:#0f62fe;--accent-soft:#e3eff8;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
 --radius:16px;--col-w:252px}
@@ -25,7 +25,7 @@ button,input,select{font:inherit}button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
 .source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .board{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-gutter:stable}
@@ -66,6 +66,9 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.card.is-carried,.ghost{transform:none}}
+details.controls summary{cursor:pointer;font-weight:600}details.controls[open] summary{margin-bottom:14px}
+.empty[hidden]{display:none}
+@media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3}.tag.warn{background:#493b27;color:#ffd092}.tag.done{background:#263d31;color:var(--ok)}}
 </style>
 </head>
 <body>
@@ -84,8 +87,8 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
   <div class="board" id="board" aria-label="虚构任务看板"></div>
   <p class="status" id="statusLine">尚未移动卡片。</p>
 </section>
-<aside class="controls" aria-label="实验参数">
-  <h2>可调参数</h2>
+<details class="controls" aria-label="实验参数">
+  <summary>实验参数与状态读数</summary>
   <p class="note">改参数立即生效；WIP 上限只作用于「进行中」列，已在列内的卡片列内重排不受限。</p>
   <div class="ctl"><label for="wipRange">进行中 WIP 上限 <span id="wipVal"></span></label>
     <input id="wipRange" type="range" min="2" max="6" step="1"></div>
@@ -97,7 +100,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
     <input id="scrollRange" type="range" min="2" max="20" step="1"></div>
   <div class="ctl"><button type="button" class="btn" id="resetBtn">重置看板</button></div>
   <div class="readout" id="readout"></div>
-</aside>
+</details>
 </div>
 <footer>
   交互方向参考 Atlassian 的 <a href="https://atlassian.design/components/pragmatic-drag-and-drop">Pragmatic drag and drop 官方文档</a>（落点指示、自动滚动、为辅助技术提供等价操作）；上游 <a href="https://github.com/atlassian/pragmatic-drag-and-drop">atlassian/pragmatic-drag-and-drop</a> 为 Apache-2.0 许可证。本实验为独立重实现，未复制或移植其源码、未引入依赖，指针拖拽与键盘搬运代码均为原创；卡片数据为虚构演示数据。
@@ -144,7 +147,8 @@ function isColumnFull(col,cardId){
 function moveCard(cardId,toColId,toIndex){
   const from=findCard(cardId);if(!from)return false;
   const to=columns.find(c=>c.id===toColId);
-  if(isColumnFull(to,cardId))return false;
+  if(!to||!Number.isInteger(toIndex)||isColumnFull(to,cardId))return false;
+  if(from.col===to&&from.index===toIndex)return true;
   from.col.cards.splice(from.index,1);
   let index=Math.max(0,Math.min(toIndex,to.cards.length));
   to.cards.splice(index,0,from.card);
@@ -165,6 +169,8 @@ function cardEl(card,col){
   return el;
 }
 function render(focusCardId){
+  const scroll=board.scrollLeft;
+  const listScroll=new Map([...board.querySelectorAll(".card-list")].map(el=>[el.dataset.colId,el.scrollTop]));
   board.innerHTML='';
   for(const col of columns){
     const section=document.createElement('section');
@@ -188,6 +194,7 @@ function render(focusCardId){
   const lines=columns.map(c=>c.title+' <strong>'+c.cards.length+'</strong> 张').join(' · ');
   const p=document.createElement('div');p.innerHTML=lines;readout.append(p);
   const p2=document.createElement('div');p2.textContent='最近移动：'+lastMove;readout.append(p2);
+  board.scrollLeft=scroll;board.querySelectorAll(".card-list").forEach(el=>el.scrollTop=listScroll.get(el.dataset.colId)||0);
   if(focusCardId){
     const el=board.querySelector('[data-card-id="'+focusCardId+'"]');
     if(el)el.focus();
@@ -200,7 +207,7 @@ function showIndicator(colId,index,valid){
   hideIndicator();
   const list=board.querySelector('.card-list[data-col-id="'+colId+'"]');
   if(!list)return;
-  const empty=list.querySelector('.empty');if(empty)empty.remove();
+  const empty=list.querySelector('.empty');if(empty)empty.hidden=true;
   indicator=document.createElement('div');
   indicator.className='indicator'+(PARAMS.indicatorStyle==='line'?' line':'')+(valid?'':' is-invalid');
   indicator.setAttribute('aria-hidden','true');
@@ -213,18 +220,22 @@ function showIndicator(colId,index,valid){
 }
 function hideIndicator(){
   if(indicator){indicator.remove();indicator=null;}
+  board.querySelectorAll('.empty').forEach(el=>el.hidden=false);
   for(const s of board.querySelectorAll('.column'))s.classList.remove('is-target','is-full-target');
 }
 
 /* ---------- 指针拖拽 ---------- */
 let drag=null;
 function computeDropTarget(x,y,cardId){
+  const br=board.getBoundingClientRect();
+  if(x<br.left||x>br.right||y<br.top||y>br.bottom)return null;
   let targetCol=null;
   for(const section of board.querySelectorAll('.column')){
     const r=section.getBoundingClientRect();
-    if(x>=r.left&&x<=r.right){targetCol=section.dataset.colId;break;}
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){targetCol=section.dataset.colId;break;}
   }
   if(!targetCol)return null;
+  if(indicator&&drag?.target?.colId===targetCol){const r=indicator.getBoundingClientRect();if(y>=r.top&&y<=r.bottom)return drag.target;}
   const list=board.querySelector('.card-list[data-col-id="'+targetCol+'"]');
   const cards=[...list.querySelectorAll('.card:not(.is-source)')];
   let index=cards.length;
@@ -247,12 +258,13 @@ function autoScrollStep(){
     if(drag.y<lr.top+edge)list.scrollTop-=speed;
     else if(drag.y>lr.bottom-edge)list.scrollTop+=speed;
   }
+  updateTarget(drag.x,drag.y);
   drag.raf=requestAnimationFrame(autoScrollStep);
 }
 function startPointerDrag(e,cardId,sourceEl){
   const rect=sourceEl.getBoundingClientRect();
   const ghost=sourceEl.cloneNode(true);
-  ghost.classList.add('ghost');ghost.classList.remove('is-source');
+  ghost.classList.add('ghost');ghost.classList.remove('is-source');ghost.removeAttribute('data-card-id');ghost.removeAttribute('tabindex');ghost.inert=true;ghost.setAttribute('aria-hidden','true');
   ghost.style.width=rect.width+'px';
   ghost.style.left=rect.left+'px';ghost.style.top=rect.top+'px';
   ghost.style.opacity=String(PARAMS.ghostOpacity);
@@ -270,9 +282,10 @@ function startPointerDrag(e,cardId,sourceEl){
 function endPointerDrag(commit){
   if(!drag)return;
   cancelAnimationFrame(drag.raf);
-  const{cardId,target,sourceEl,ghost}=drag;
+  const{cardId,target,sourceEl,ghost,pointerId}=drag;
   ghost.remove();hideIndicator();drag=null;
-  if(commit&&target&&target.valid){
+  if(sourceEl.hasPointerCapture(pointerId))sourceEl.releasePointerCapture(pointerId);
+  if(commit&&target&&target.valid&&!isColumnFull(columns.find(c=>c.id===target.colId),cardId)){
     moveCard(cardId,target.colId,target.index);
     render(cardId);
   }else{
@@ -289,11 +302,14 @@ function endPointerDrag(commit){
 }
 let pending=null;
 board.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.card');if(!el||carry)return;
+  const el=e.target.closest('.card');if(!el||carry||drag||pending||!e.isPrimary||e.button!==0)return;
+  el.focus({preventScroll:true});
+  try{el.setPointerCapture(e.pointerId);}catch(_){}
   pending={cardId:el.dataset.cardId,el,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
 });
 window.addEventListener('pointermove',e=>{
   if(pending&&!drag){
+    if(e.pointerId!==pending.pointerId)return;
     if(Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>=PARAMS.dragThreshold){
       startPointerDrag(e,pending.cardId,pending.el);pending=null;
     }
@@ -303,16 +319,27 @@ window.addEventListener('pointermove',e=>{
   drag.x=e.clientX;drag.y=e.clientY;
   drag.ghost.style.left=(e.clientX-drag.offsetX)+'px';
   drag.ghost.style.top=(e.clientY-drag.offsetY)+'px';
-  const target=computeDropTarget(e.clientX,e.clientY,drag.cardId);
-  if(target&&(!drag.target||target.colId!==drag.target.colId||target.index!==drag.target.index||target.valid!==drag.target.valid)){
+  updateTarget(e.clientX,e.clientY);
+});
+function updateTarget(x,y){
+  if(!drag)return;
+  const target=computeDropTarget(x,y,drag.cardId);
+  if(!target){drag.target=null;hideIndicator();return;}
+  if(!drag.target||target.colId!==drag.target.colId||target.index!==drag.target.index||target.valid!==drag.target.valid){
     drag.target=target;showIndicator(target.colId,target.index,target.valid);
   }
-});
+}
 window.addEventListener('pointerup',e=>{
-  pending=null;
-  if(drag&&e.pointerId===drag.pointerId)endPointerDrag(true);
+  if(pending?.pointerId===e.pointerId)pending=null;
+  if(drag&&e.pointerId===drag.pointerId){updateTarget(e.clientX,e.clientY);endPointerDrag(true);}
 });
-window.addEventListener('pointercancel',()=>{pending=null;if(drag)endPointerDrag(false);});
+function cancelPointer(e){
+  if(pending?.pointerId===e.pointerId)pending=null;
+  if(drag&&e.pointerId===drag.pointerId)endPointerDrag(false);
+}
+window.addEventListener('pointercancel',cancelPointer);
+board.addEventListener('lostpointercapture',cancelPointer);
+window.addEventListener('blur',()=>{pending=null;if(drag)endPointerDrag(false);if(carry)cancelCarry();});
 
 /* ---------- 键盘搬运 ---------- */
 let carry=null;
@@ -361,6 +388,7 @@ board.addEventListener('keydown',e=>{
   const el=e.target.closest('.card');if(!el)return;
   const cardId=el.dataset.cardId;
   if(!carry){
+    if(e.repeat)return;
     if(e.key===' '||e.key==='Enter'){e.preventDefault();pickUpCard(cardId);}
     return;
   }
@@ -369,11 +397,11 @@ board.addEventListener('keydown',e=>{
   else if(e.key==='ArrowRight'){e.preventDefault();moveCarryTarget(1,0);}
   else if(e.key==='ArrowUp'){e.preventDefault();moveCarryTarget(0,-1);}
   else if(e.key==='ArrowDown'){e.preventDefault();moveCarryTarget(0,1);}
-  else if(e.key==='Enter'||e.key===' '){e.preventDefault();dropCarriedCard();}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)dropCarriedCard();}
   else if(e.key==='Escape'){e.preventDefault();cancelCarry();}
 });
 window.addEventListener('keydown',e=>{
-  if(drag&&e.key==='Escape'){e.preventDefault();endPointerDrag(false);}
+  if(e.key==='Escape'){pending=null;if(drag){e.preventDefault();endPointerDrag(false);}else if(carry){e.preventDefault();cancelCarry();}}
 });
 
 /* ---------- 参数与重置 ---------- */
@@ -387,7 +415,7 @@ function syncControls(){
   indicatorSelect.value=PARAMS.indicatorStyle;
   scrollRange.value=PARAMS.autoScrollSpeed;scrollVal.textContent=PARAMS.autoScrollSpeed+' px/帧';
 }
-wipRange.addEventListener('input',()=>{PARAMS.wipLimit=Number(wipRange.value);syncControls();render();});
+wipRange.addEventListener('input',()=>{pending=null;if(drag)endPointerDrag(false);if(carry)cancelCarry();PARAMS.wipLimit=Number(wipRange.value);syncControls();render();wipRange.focus();});
 ghostRange.addEventListener('input',()=>{PARAMS.ghostOpacity=Number(ghostRange.value)/100;syncControls();});
 indicatorSelect.addEventListener('change',()=>{
   PARAMS.indicatorStyle=indicatorSelect.value;
@@ -396,7 +424,7 @@ indicatorSelect.addEventListener('change',()=>{
 });
 scrollRange.addEventListener('input',()=>{PARAMS.autoScrollSpeed=Number(scrollRange.value);syncControls();});
 document.getElementById('resetBtn').addEventListener('click',()=>{
-  if(drag)endPointerDrag(false);
+  pending=null;if(drag)endPointerDrag(false);
   carry=null;hideIndicator();
   columns=structuredClone(INITIAL);
   lastMove='看板已重置。';statusLine.textContent=lastMove;

@@ -136,7 +136,7 @@ function PageInfoPanel({info,asset}){
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
+export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,relatedComponents=[],open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
   const [tab,setTab]=useState('overview');
   const [filePath,setFilePath]=useState('');
   const [sourceRetry,setSourceRetry]=useState(0);
@@ -334,6 +334,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       {['ui-foundation-kit','workbench-components'].includes(asset?.id)&&<button type="button" className="parameter-dock-launch" onClick={()=>onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
       <div id="project-info" className="project-info" onClick={infoClick}
         dangerouslySetInnerHTML={{__html:asset?projectInfoMarkup(asset,labels):''}}/>
+      {relatedComponents.length>0&&<section className="project-info"><h3>相关实现 · {componentFamily.name}</h3><p>同类组件的不同实现，具体行为与复用条件以各自说明为准。</p><div className="project-links">{relatedComponents.map(item=><button key={item.id} type="button" onClick={()=>onRelatedAsset?.(item.id)}>{item.title}</button>)}</div></section>}
       {asset?.relatedAssets?.length>0&&<section className="project-info"><h3>同类设计研究</h3><p>参考候选，不表示实现等价或已通过复用验证。</p><div className="project-links">{asset.relatedAssets.map(r=><button key={r.id} type="button" onClick={()=>onRelatedAsset?.(r.id)}>{r.title} · {r.relationship}</button>)}</div></section>}
     </section>
     <section id="dialog-source" className="dialog-pane dialog-source-pane" role="tabpanel"

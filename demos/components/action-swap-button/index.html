@@ -14,23 +14,28 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
-.swap-btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:6px 18px;border-radius:99px;background:var(--accent);color:var(--on);border:1px solid transparent;font-weight:700;transition:background .3s,color .3s,border-color .3s}
+.swap-btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:6px 18px;border-radius:99px;background:var(--accent);color:var(--on);border:1px solid transparent;font-weight:700;transition:background .2s,color .2s,border-color .2s,transform 140ms cubic-bezier(.2,.75,.25,1)}
+.swap-btn:active{transform:scale(.96)}
 .swap-btn[aria-pressed="true"]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
 .swap-window{display:inline-block;height:20px;overflow:hidden;vertical-align:bottom}
 .swap-inner{display:flex;flex-direction:column;transition:transform .34s cubic-bezier(.3,1.35,.4,1)}
 .swap-btn[aria-pressed="true"] .swap-inner{transform:translateY(-20px)}
 .swap-face{height:20px;line-height:20px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.swap-ico{display:inline-block;transition:transform .34s cubic-bezier(.3,1.35,.4,1)}
-.swap-btn[aria-pressed="true"] .swap-ico{transform:rotate(360deg)}
+.swap-ico{display:grid;place-items:center;width:18px;height:20px;flex:none;position:relative}
+.swap-ico span{grid-area:1/1;transition:opacity 160ms,transform 220ms cubic-bezier(.2,.75,.25,1)}
+.swap-ico .check{opacity:0;transform:rotate(-35deg) scale(.65)}
+.swap-btn[aria-pressed=true] .swap-ico .plus{opacity:0;transform:rotate(35deg) scale(.65)}
+.swap-btn[aria-pressed=true] .swap-ico .check{opacity:1;transform:none}
+
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>状态切换按钮</h1><p class="muted">图标文字形变互换，一键两态</p></header>
 <section class="panel">
-  <p class="muted" style="margin-top:0">演示清单目前有 <b id="listCount">3</b> 篇文章。点下方按钮在「添加 / 已添加」之间切换，图标旋转、文字纵向滚动互换，按钮配色同步过渡。</p>
-  <button type="button" class="swap-btn" id="swapBtn" aria-pressed="false">
-    <span class="swap-ico" id="swapIco" aria-hidden="true">＋</span>
-    <span class="swap-window"><span class="swap-inner">
+  <p class="muted" style="margin-top:0">演示清单目前有 <b id="listCount">3</b> 篇文章。点下方按钮在「添加 / 已添加」之间切换，图标交叉淡入与旋转、文字纵向滚动互换，按钮配色同步过渡。</p>
+  <button type="button" class="swap-btn" id="swapBtn" aria-label="添加到清单" aria-pressed="false">
+    <span class="swap-ico" aria-hidden="true"><span class="plus">＋</span><span class="check">✓</span></span>
+    <span class="swap-window" aria-hidden="true"><span class="swap-inner">
       <span class="swap-face">添加到清单</span>
       <span class="swap-face">已添加</span>
     </span></span>
@@ -40,12 +45,11 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 
 </main>
 <script>
-const btn=document.getElementById('swapBtn'),ico=document.getElementById('swapIco'),count=document.getElementById('listCount'),live=document.getElementById('live');
+const btn=document.getElementById('swapBtn'),count=document.getElementById('listCount'),live=document.getElementById('live');
 let added=false,n=3;
 btn.addEventListener('click',()=>{
   added=!added;n+=added?1:-1;
   btn.setAttribute('aria-pressed',String(added));
-  ico.textContent=added?'✓':'＋';
   count.textContent=String(n);
   live.textContent=added?`已添加到清单，清单现有 ${n} 篇`:`已从清单移除，清单现有 ${n} 篇`;
 });

@@ -96,7 +96,7 @@ node scripts/check-dist.mjs
 
 新增 Demo、登记参考与清单同步共用写入锁。遇到已有文件不会覆盖；新增失败只清理本次创建的文件。若命令被强制结束而留下 `.catalog-write-lock/`，先确认没有写入命令在运行，并核对现有登记及清单备份，再清理锁并运行校验。
 
-`npm run check` 会运行以上全部步骤。日常 PR 执行快速检查，高风险变更按路径升级至专项构建、Chromium 或 Windows；手动 full 和 v* tag 完整验收。main 仅校验资产协议、构建与检查发布目录后自动部署 GitHub Pages。详见 [仓库治理](docs/REPOSITORY-GOVERNANCE.md)。
+`npm run check` 会运行以上全部步骤。日常 PR 执行快速检查，高风险变更按路径升级至专项构建和 Chromium；手动 full、v* tag 及 main 版本升级触发完整 Linux 与浏览器验收。普通 main 合并执行构建与部署。Windows 本地开发环境检查独立为手动 Actions 工作流，不参与日常 CI 或发布门禁。详见 [仓库治理](docs/REPOSITORY-GOVERNANCE.md)。
 
 构建产物为 `dist/`，使用发布白名单，避免公开 `catalog/`、`scripts/`、`tests/` 等内部目录。保持资产 ID、原有 `demos/.../index.html` 路径和浏览器收藏兼容。
 

@@ -19,7 +19,14 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .railwrap{display:flex;align-items:stretch;gap:8px;margin-top:14px}
 .nav{flex:0 0 auto;width:38px;border:1px solid var(--rule);border-radius:10px;background:transparent;color:var(--ink);font-size:17px;cursor:pointer}
 .nav:hover{border-color:var(--accent);color:var(--accent)}
-.rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scroll-behavior:smooth;flex:1}
+.rail-window{position:relative;flex:1;min-width:0;--fade-start:0px;--fade-end:0px}
+.rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scroll-behavior:auto;position:relative;scrollbar-width:thin;overflow-anchor:none}
+.rail-window::before,.rail-window::after{content:"";position:absolute;top:0;bottom:12px;z-index:2;pointer-events:none}
+.rail-window::before{left:0;width:var(--fade-start);background:linear-gradient(to right,var(--surface),transparent)}
+.rail-window::after{right:0;width:var(--fade-end);background:linear-gradient(to left,var(--surface),transparent)}
+.rail-window:focus-within::before,.rail-window:focus-within::after{opacity:.55}
+.thumb:focus-visible{outline-offset:-4px;outline-color:#fff}
+
 .thumb{flex:0 0 86px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;cursor:pointer;position:relative;transition:flex-basis .35s ease,border-color .2s ease;overflow:hidden}
 .thumb span{position:absolute;left:6px;bottom:4px;font-size:11px;color:#fff;text-shadow:0 1px 5px rgb(0 0 0/.5)}
 .thumb[aria-pressed="true"]{flex-basis:128px;border-color:var(--accent)}
@@ -33,7 +40,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
   <div class="stage" id="stage"></div>
   <div class="railwrap">
     <button type="button" class="nav" id="prevBtn" aria-label="上一个">‹</button>
-    <div class="rail" id="rail" role="group" aria-label="作品缩略图轨道"></div>
+    <div class="rail-window" id="rail-window"><div class="rail" id="rail" role="group" aria-label="作品缩略图轨道"></div></div>
     <button type="button" class="nav" id="nextBtn" aria-label="下一个">›</button>
   </div>
   <p class="readout" role="status" id="readout"></p>
@@ -50,7 +57,8 @@ const works=[
 ];
 const stage=document.getElementById('stage'),rail=document.getElementById('rail'),
       readout=document.getElementById('readout');
-let cur=0;
+let cur=0,followSelection=false,settleFrame=0;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)"),windowEl=document.getElementById("rail-window");
 works.forEach((w,i)=>{
   const art=document.createElement('div');
   art.className='art';art.style.background=w.art;art.setAttribute('aria-hidden','true');
@@ -66,17 +74,39 @@ works.forEach((w,i)=>{
   rail.appendChild(b);
 });
 const arts=[...stage.children],thumbs=[...rail.children];
+function syncEdges(){
+ const max=Math.max(0,rail.scrollWidth-rail.clientWidth),left=Math.max(0,Math.min(max,rail.scrollLeft));
+ windowEl.style.setProperty('--fade-start',Math.min(24,left)+'px');
+ windowEl.style.setProperty('--fade-end',Math.min(24,max-left)+'px');
+}
+function centerSelected(){
+ if(!followSelection)return;
+ const t=thumbs[cur],r=rail.getBoundingClientRect(),b=t.getBoundingClientRect();
+ rail.scrollLeft+=b.left+b.width/2-r.left-rail.clientWidth/2;
+ syncEdges();
+}
+function stopFollowing(){followSelection=false;if(settleFrame)cancelAnimationFrame(settleFrame);settleFrame=0;}
 function select(i,focusThumb){
   cur=(i+works.length)%works.length;
   arts.forEach((a,k)=>{a.classList.toggle('on',k===cur);a.setAttribute('aria-hidden',k===cur?'false':'true');});
-  thumbs.forEach((t,k)=>t.setAttribute('aria-pressed',k===cur?'true':'false'));
-  if(focusThumb)thumbs[cur].focus(); // 必须先聚焦：focus() 会取消尚未开始的平滑滚动，曾导致键盘 End/方向键选末项时轨道不滚入
-  thumbs[cur].scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  thumbs.forEach((t,k)=>{t.setAttribute('aria-pressed',k===cur?'true':'false');t.tabIndex=k===cur?0:-1;});
+  if(focusThumb)thumbs[cur].focus({preventScroll:true});
+  followSelection=true;centerSelected();
   readout.innerHTML=`当前：<b>${works[cur].name}</b>（${cur+1} / ${works.length}）—— ${works[cur].desc}`;
 }
 document.getElementById('prevBtn').addEventListener('click',()=>select(cur-1,false));
 document.getElementById('nextBtn').addEventListener('click',()=>select(cur+1,false));
-rail.addEventListener('keydown',e=>{
+rail.addEventListener('scroll',syncEdges,{passive:true});
+rail.addEventListener('pointerdown',stopFollowing);
+rail.addEventListener('wheel',stopFollowing,{passive:true});
+rail.addEventListener('touchstart',stopFollowing,{passive:true});
+const observer=new ResizeObserver(()=>{
+ syncEdges();
+ if(followSelection&&!settleFrame)settleFrame=requestAnimationFrame(()=>{settleFrame=0;centerSelected();});
+});
+observer.observe(rail);thumbs.forEach(t=>observer.observe(t));
+reduced.addEventListener('change',()=>{if(followSelection)centerSelected();syncEdges();});
+rail.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
   if(e.key==='ArrowRight'){e.preventDefault();select(cur+1,true);}
   if(e.key==='ArrowLeft'){e.preventDefault();select(cur-1,true);}
   if(e.key==='Home'){e.preventDefault();select(0,true);}

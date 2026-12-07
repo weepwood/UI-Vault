@@ -19,9 +19,9 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .mhead h2{font-size:17px;margin:0;font-variant-numeric:tabular-nums}
 .navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;width:34px;height:34px;cursor:pointer;flex:none}
-.navbtn:hover{background:light-dark(#eef2e8,#313b34)}
+.navbtn:disabled{opacity:.4;cursor:not-allowed}.navbtn:hover:not(:disabled){background:light-dark(#eef2e8,#313b34)}
 .navbtn.ghost{visibility:hidden}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .wday{text-align:center;font-size:12px;color:var(--muted);padding:5px 0}
 .day{aspect-ratio:1;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums;padding:0;position:relative}
 .day:hover{background:light-dark(#eef2e8,#313b34)}
@@ -57,6 +57,7 @@ const monthsEl=document.getElementById('months'),readout=document.getElementById
 const WD=['日','一','二','三','四','五','六'];
 const today=new Date();today.setHours(0,0,0,0);
 const DAY=86400000;
+const ordinal=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY;
 let viewY=today.getFullYear(),viewM=today.getMonth();
 let start=null,end=null,hover=null,focusDate=new Date(today);
 function key(d){return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();}
@@ -72,6 +73,10 @@ function pick(d){
   hover=null;render();
 }
 function render(){
+  const focused=document.activeElement;
+  const focusNav=monthsEl.contains(focused)&&focused.classList.contains('navbtn')?focused.getAttribute('aria-label'):null;
+  const firstVisible=new Date(viewY,viewM,1),lastVisible=new Date(viewY,viewM+2,0);
+  if(focusDate<firstVisible||focusDate>lastVisible)focusDate=new Date(Math.max(today.getTime(),firstVisible.getTime()));
   monthsEl.innerHTML='';
   const effEnd=effectiveEnd();
   for(let k=0;k<2;k++){
@@ -81,6 +86,7 @@ function render(){
     const head=document.createElement('div');head.className='mhead';
     const prev=document.createElement('button');prev.type='button';prev.className='navbtn'+(k===0?'':' ghost');
     prev.textContent='‹';prev.setAttribute('aria-label','上个月');prev.tabIndex=k===0?0:-1;
+    prev.disabled=k===0&&firstVisible<=new Date(today.getFullYear(),today.getMonth(),1);
     prev.addEventListener('click',()=>{viewM--;render();});
     const next=document.createElement('button');next.type='button';next.className='navbtn'+(k===1?'':' ghost');
     next.textContent='›';next.setAttribute('aria-label','下个月');next.tabIndex=k===1?0:-1;
@@ -89,10 +95,13 @@ function render(){
     head.append(prev,h,next);wrap.appendChild(head);
     const grid=document.createElement('div');grid.className='grid';
     grid.setAttribute('role','grid');grid.setAttribute('aria-label',y+' 年 '+(m+1)+' 月日历');
-    ['一','二','三','四','五','六','日'].forEach(w=>{const s=document.createElement('span');s.className='wday';s.textContent=w;grid.appendChild(s);});
+    const header=document.createElement('div');header.className='calendar-row';header.setAttribute('role','row');
+    ['一','二','三','四','五','六','日'].forEach(w=>{const s=document.createElement('span');s.className='wday';s.textContent=w;s.setAttribute('role','columnheader');header.appendChild(s);});grid.appendChild(header);
     const lead=(first.getDay()+6)%7;
     const cellStart=addDays(first,-lead);
+    let row;
     for(let i=0;i<42;i++){
+      if(i%7===0){row=document.createElement("div");row.className="calendar-row";row.setAttribute("role","row");grid.appendChild(row);}
       const d=addDays(cellStart,i);
       const b=document.createElement('button');b.type='button';b.className='day';
       b.textContent=d.getDate();
@@ -100,10 +109,13 @@ function render(){
       if(!inMonth)b.classList.add('other');
       if(past)b.classList.add('past');
       if(sameDay(d,today))b.classList.add('today');
-      if(start&&effEnd&&d>start&&d<effEnd)b.classList.add('inrange');
-      if(sameDay(d,start)||sameDay(d,effEnd))b.classList.add('endpoint');
-      b.tabIndex=sameDay(d,focusDate)?0:-1;
-      b.disabled=past;
+      if(inMonth&&start&&effEnd&&d>start&&d<effEnd)b.classList.add('inrange');
+      if(inMonth&&(sameDay(d,start)||sameDay(d,effEnd)))b.classList.add('endpoint');
+      b.tabIndex=inMonth&&!past&&sameDay(d,focusDate)?0:-1;
+      b.disabled=past||!inMonth;
+      b.setAttribute('role','gridcell');
+      b.setAttribute('aria-selected',String(inMonth&&!!(start&&(sameDay(d,start)||(end&&d>=start&&d<=end)))));
+      if(inMonth&&sameDay(d,today))b.setAttribute('aria-current','date');
       let label=fmt(d)+' 星期'+WD[d.getDay()];
       if(sameDay(d,today))label+='，今天';
       if(past)label+='，已过去';
@@ -112,27 +124,36 @@ function render(){
       b.setAttribute('aria-label',label);
       b.dataset.key=key(d);
       b.addEventListener('click',()=>{focusDate=d;pick(d);refocus();});
-      b.addEventListener('pointerenter',()=>{if(start&&!end&&!past&&(!hover||key(hover)!==key(d))){hover=d;render();}});
+      b.addEventListener('pointerenter',()=>{if(start&&!end&&!b.disabled&&(!hover||key(hover)!==key(d))){hover=d;paintRange();}});
       b.addEventListener('focus',()=>{if(!sameDay(focusDate,d)){focusDate=d;syncTab();}});
-      grid.appendChild(b);
+      row.appendChild(b);
     }
     wrap.appendChild(grid);monthsEl.appendChild(wrap);
   }
   readoutUpdate();
+  if(focusNav){const btn=[...monthsEl.querySelectorAll('.navbtn:not(.ghost):not(:disabled)')].find(b=>b.getAttribute('aria-label')===focusNav);(btn||monthsEl.querySelector('.day[tabindex="0"]'))?.focus();}
+}
+function paintRange(){
+ const effEnd=effectiveEnd();
+ monthsEl.querySelectorAll('.day').forEach(b=>{
+  const [y,m,d]=b.dataset.key.split('-').map(Number),date=new Date(y,m,d);
+  b.classList.toggle('inrange',!b.classList.contains('other')&&!!(start&&effEnd&&date>start&&date<effEnd));
+  b.classList.toggle('endpoint',!b.classList.contains('other')&&!!(sameDay(date,start)||sameDay(date,effEnd)));
+ });
 }
 function syncTab(){
-  monthsEl.querySelectorAll('.day').forEach(b=>{b.tabIndex=b.dataset.key===key(focusDate)?0:-1;});
+  monthsEl.querySelectorAll('.day').forEach(b=>{b.tabIndex=!b.disabled&&b.dataset.key===key(focusDate)?0:-1;});
 }
 let dayFocus=false;
 document.addEventListener('focusin',e=>{dayFocus=e.target.classList&&e.target.classList.contains('day');});
 function refocus(){
-  const el=monthsEl.querySelector('.day[data-key="'+key(focusDate)+'"]');
+  const el=monthsEl.querySelector('.day:not(:disabled)[data-key="'+key(focusDate)+'"]');
   if(el&&dayFocus)el.focus();
 }
 function readoutUpdate(){
-  document.querySelectorAll('.preset').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.preset').forEach(p=>{p.classList.remove('on');p.setAttribute('aria-pressed','false');});
   if(start&&end){
-    const days=Math.round((end-start)/DAY)+1;
+    const days=ordinal(end)-ordinal(start)+1;
     readout.innerHTML='已选 <b>'+fmt(start)+'</b> — <b>'+fmt(end)+'</b> · 共 <b>'+days+' 天</b>（含起止日）';
   }else if(start){
     readout.innerHTML='开始：<b>'+fmt(start)+'</b>，再点一个日期作为结束（点更早的日期会改起点）。';
@@ -154,7 +175,7 @@ monthsEl.addEventListener('keydown',e=>{
     const cand=new Date(focusDate.getFullYear(),focusDate.getMonth()+dir,focusDate.getDate());
     const clamped=cand.getDate()===focusDate.getDate()?cand:new Date(focusDate.getFullYear(),focusDate.getMonth()+dir+1,0);
     if(clamped<today){focusDate=new Date(today);viewY=today.getFullYear();viewM=today.getMonth();}
-    else{viewM+=dir;focusDate=clamped;}
+    else{focusDate=clamped;const first=new Date(viewY,viewM,1),last=new Date(viewY,viewM+2,0);if(clamped<first||clamped>last){viewY=clamped.getFullYear();viewM=clamped.getMonth();}}
     render();refocus();return;
   }else return;
   e.preventDefault();
@@ -165,7 +186,7 @@ monthsEl.addEventListener('keydown',e=>{
   else if(focusDate>rightLast){viewY=focusDate.getFullYear();viewM=focusDate.getMonth()-1;}
   render();refocus();
 });
-monthsEl.addEventListener('pointerleave',()=>{if(start&&!end&&hover){hover=null;render();}});
+monthsEl.addEventListener('pointerleave',()=>{if(start&&!end&&hover){hover=null;paintRange();}});
 document.querySelectorAll('.preset').forEach(p=>{
   p.addEventListener('click',()=>{
     const t=new Date(today);
@@ -179,7 +200,7 @@ document.querySelectorAll('.preset').forEach(p=>{
     else if(p.dataset.preset==='month'){start=t;end=new Date(t.getFullYear(),t.getMonth()+1,0);}
     if(start){viewY=start.getFullYear();viewM=start.getMonth();focusDate=start;}
     hover=null;render();
-    p.classList.toggle('on',p.dataset.preset!=='clear');
+    p.classList.toggle('on',p.dataset.preset!=='clear');p.setAttribute('aria-pressed',String(p.dataset.preset!=='clear'));
   });
 });
 render();

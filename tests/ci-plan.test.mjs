@@ -1,9 +1,10 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planCI} from '../scripts/ci-plan.mjs';
 const pr=paths=>planCI({event:'pull_request',paths});
-const fast={fast:true,build:false,visual:false,windows:false,full:false};
-const full={fast:true,build:true,visual:true,windows:true,full:true};
+const fast={fast:true,build:false,visual:false,full:false};
+const full={fast:true,build:true,visual:true,full:true};
 test('普通资产、独立 Demo 与文档 PR 不启动重型检查',()=>{
   assert.deepEqual(pr(['catalog/assets/demo.json','content/assets.json','demos/components/demo/index.html','README.md']),fast);
 });
@@ -11,8 +12,8 @@ test('核心预览与权限改动仅升级 Linux 构建和浏览器验证',()=>{
   assert.deepEqual(pr(['src/components/PreviewFrame.jsx']),{...fast,build:true,visual:true});
   assert.deepEqual(pr(['assets/core/preview-policy.js']),{...fast,build:true,visual:true});
 });
-test('跨平台构建改动仅升级构建和 Windows 验证',()=>{
-  assert.deepEqual(pr(['scripts/run-python.mjs']),{...fast,build:true,windows:true});
+test('跨平台构建改动仅升级构建，Windows 独立手动运行',()=>{
+  assert.deepEqual(pr(['scripts/run-python.mjs']),{...fast,build:true});
 });
 test('工作流自身变更、版本 tag、手动 full 与基线重生成完整验收',()=>{
   assert.deepEqual(pr(['.github/workflows/deploy.yml']),full);
@@ -32,7 +33,7 @@ test('主站共享 CSS、目录和参数控件变更触发 Chromium 验收',()=>
 });
 
 test('发布浏览器审计代码变更触发完整验收',()=>{
- assert.deepEqual(pr(['scripts/release-browser-audit.py']),{fast:true,build:true,visual:true,windows:true,full:true});
+ assert.deepEqual(pr(['scripts/release-browser-audit.py']),{fast:true,build:true,visual:true,full:true});
 });
 
 test('明确版本升级的 main push 触发完整验收，普通 main push 保持快速部署',()=>{
@@ -63,4 +64,14 @@ test('新增核心源码或未知根路径不静默降级，独立演示保留�
  for(const path of ['src/components/NewAsset.jsx','assets/core/new-protocol.js','src/typed/future.ts'])assert.deepEqual(pr([path]),{...fast,build:true,visual:true});
  assert.deepEqual(pr(['new-build-config.json']),{...fast,build:true});
  assert.deepEqual(pr(['demos/independent/new/index.html']),fast);
+});
+
+test('Windows 专项仅手动触发，主发布不依赖 Windows',()=>{
+  const main=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');
+  const windows=readFileSync(new URL('../.github/workflows/windows-dev-check.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(main,/validate-windows|windows-latest|outputs\.windows/);
+  assert.match(windows,/^on:\n {2}workflow_dispatch:\npermissions:/m);
+  assert.match(windows,/runs-on: windows-latest/);
+  assert.doesNotMatch(windows,/^ {2}(push|pull_request|schedule):/m);
+  assert.doesNotMatch(windows,/deploy-pages|gh release create/);
 });

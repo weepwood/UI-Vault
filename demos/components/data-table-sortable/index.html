@@ -5,7 +5,7 @@
 --hover:light-dark(#eef2e8,#313b34);--sel:light-dark(#dcebd9,#2e4636)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+main{width:min(960px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
@@ -14,9 +14,10 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .search{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:9px;padding:7px 10px;background:var(--bg)}
 .search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;outline:none}
+.search:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .search input::placeholder{color:var(--muted)}
 .count{font-size:13px;color:var(--muted);white-space:nowrap}
-.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:10px}
+.scroll{overflow-x:auto;border-block:1px solid var(--rule)}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
 caption{text-align:left;padding:0}
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
@@ -26,7 +27,7 @@ tbody tr{cursor:pointer;transition:background .15s ease,opacity .18s ease}
 tbody tr:hover{background:var(--hover)}
 tbody tr.selected{background:var(--sel)}
 tbody tr:last-child td{border-bottom:0}
-tbody.fading tr{opacity:0}
+.row-pick{font:inherit;color:inherit;border:0;background:none;padding:4px 0;text-align:left;cursor:pointer}.row-pick[aria-pressed=true]{color:var(--accent);font-weight:650}
 .sortbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;margin:-2px -4px;border-radius:6px}
 .sortbtn .arr{font-size:10px;width:12px;color:var(--muted)}
 .sortbtn[aria-sort-active="true"] .arr{color:var(--accent)}
@@ -44,7 +45,7 @@ tbody.fading tr{opacity:0}
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>可排序数据表格</h1><p class="muted">点列头就排序，搜产品名就过滤，翻页只看五条</p></header>
 <section class="panel">
   <div class="toolbar">
-    <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="按产品名搜索…" aria-label="按产品名搜索"></label>
+    <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="搜索产品或分类…" aria-label="搜索产品或分类"></label>
     <span class="count" id="count" role="status"></span>
   </div>
   <div class="scroll">
@@ -87,10 +88,11 @@ qEl=document.getElementById('q'),countEl=document.getElementById('count'),
 pagesEl=document.getElementById('pages'),prevEl=document.getElementById('prev'),
 nextEl=document.getElementById('next'),readout=document.getElementById('readout');
 let sortKey='name',sortDir=1,page=1,query='',selectedName=null;
+let rowAnimation=null;
 
 COLS.forEach(c=>{
   const th=document.createElement('th');
-  th.scope='col';th.setAttribute('aria-sort','none');
+  th.scope='col';
   if(c.num)th.className='num';
   const b=document.createElement('button');b.type='button';b.className='sortbtn';
   b.setAttribute('aria-label',`按${c.label}排序`);
@@ -105,7 +107,7 @@ COLS.forEach(c=>{
 });
 
 function filtered(){
-  const list=DATA.filter(d=>d.name.includes(query));
+  const list=DATA.filter(d=>d.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())||d.cat.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const sorted=[...list].sort((a,b)=>{
     const x=a[sortKey],y=b[sortKey];
     const cmp=typeof x==='number'?x-y:String(x).localeCompare(String(y),'zh');
@@ -128,21 +130,22 @@ function render(animate){
   prevEl.disabled=page<=1;nextEl.disabled=page>=pages;
   headEl.querySelectorAll('th').forEach((th,i)=>{
     const c=COLS[i],active=c.key===sortKey;
-    th.setAttribute('aria-sort',active?(sortDir===1?'ascending':'descending'):'none');
+    if(active)th.setAttribute('aria-sort',sortDir===1?'ascending':'descending');else th.removeAttribute('aria-sort');
     th.querySelector('.arr').textContent=active?(sortDir===1?'▲':'▼'):'↕';
     th.querySelector('.sortbtn').setAttribute('aria-sort-active',String(active));
   });
   const draw=()=>{
+    const focused=document.activeElement?.dataset?.product;
     bodyEl.innerHTML='';
     if(!slice.length){
       const tr=document.createElement('tr');
       const td=document.createElement('td');td.colSpan=COLS.length;td.className='empty';
       td.textContent='没有匹配的产品，换个关键词试试。';
-      tr.append(td);bodyEl.append(tr);return;
+      tr.append(td);bodyEl.append(tr);if(focused)qEl.focus();return;
     }
     slice.forEach(d=>{
       const tr=document.createElement('tr');
-      tr.tabIndex=0;
+
       if(d.name===selectedName)tr.classList.add('selected');
       tr.setAttribute('aria-label',`${d.name}，${d.cat}，${d.price} 元，库存 ${d.stock} 件，评分 ${d.rating}`);
       const cells=[
@@ -154,23 +157,26 @@ function render(animate){
       cells.forEach((v,i)=>{
         const td=document.createElement('td');
         if(COLS[i].num)td.className='num';
-        td.textContent=v;tr.append(td);
+        if(i===0){const b=document.createElement('button');b.type='button';b.className='row-pick';b.dataset.product=d.name;b.textContent=v;b.setAttribute('aria-pressed',String(d.name===selectedName));td.append(b);}else td.textContent=v;tr.append(td);
       });
       const pick=()=>{
         selectedName=d.name;
         bodyEl.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
         tr.classList.add('selected');
+        bodyEl.querySelectorAll('.row-pick').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.product===selectedName)));
         readout.innerHTML=`已选 <b>${d.name}</b>（${d.cat}）：¥ ${d.price.toLocaleString('zh-CN')} · 库存 <b>${d.stock}</b> 件 · 评分 <b>${d.rating.toFixed(1)}</b>。`;
       };
       tr.addEventListener('click',pick);
-      tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});
+
       bodyEl.append(tr);
     });
+    if(focused){const target=[...bodyEl.querySelectorAll('.row-pick')].find(b=>b.dataset.product===focused);(target||qEl).focus();}
   };
-  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    bodyEl.classList.add('fading');
-    setTimeout(()=>{draw();bodyEl.classList.remove('fading');},180);
-  }else draw();
+  rowAnimation?.cancel();
+  draw();
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    rowAnimation=bodyEl.animate([{opacity:.65},{opacity:1}],{duration:140,easing:'ease-out'});
+
 }
 qEl.addEventListener('input',()=>{query=qEl.value.trim();page=1;render(false);});
 prevEl.addEventListener('click',()=>{page--;render(true);});

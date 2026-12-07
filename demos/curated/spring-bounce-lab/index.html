@@ -107,7 +107,7 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <section class="card" aria-label="弹性回弹舞台">
 <h2>舞台 · 云岭观测站指示标标尺</h2>
 <div class="stagebox">
-<div class="ruler" id="ruler" tabindex="0" role="region" aria-label="指示标标尺舞台：点击拨动目标，左右方向键以 5 刻度调整目标">
+<div class="ruler" id="ruler" tabindex="0" role="slider" aria-label="目标刻度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15">
 <div id="ticks"></div>
 <div class="target-line" id="target-line"></div>
 <div class="target-flag" id="target-flag">目标 15</div>
@@ -123,7 +123,7 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <p class="muted">试法：保持欠阻尼预设，点刻度 85，看指示标越过目标、过冲次数与峰值过冲如何逐程衰减，轨迹图同步画出振荡收敛；切到临界与过阻尼再拨同一次，对比过冲归零与静止耗时；飞行途中拖动阻尼滑杆，看当前一程的衰减立刻变样但位置不跳变。</p>
 </section>
 </div>
-<footer>弹簧参数口径参考 <a href="https://motion.dev/docs/spring">Motion · spring()</a>（spring 以 stiffness（刚度）、damping（阻尼）、mass（质量）等物理参数配置，静止判定取 restSpeed 与 restDelta 双阈值：速度低于 restSpeed 且与目标的距离小于 restDelta 时结束并落位），上游 Motion（motiondivision/motion）为 MIT 许可，复用已注册参考项目 Motion。本实验以手写半隐式欧拉积分（固定 10ms 小步）替代 Motion 运行时弹簧求解，积分方法、分片口径、预设数值与双阈值取值（按 0–100 刻度量程自定）均为自定口径。独立重实现，未复制 Motion 源码，未引入依赖。场景与刻度均为自写虚构。</footer>
+<footer>弹簧参数口径参考 <a href="https://motion.dev/docs/spring">Motion · spring()</a>（spring 以 stiffness（刚度）、damping（阻尼）、mass（质量）等物理参数配置，静止判定取 restSpeed 与 restDelta 双阈值：速度低于 restSpeed 且与目标的距离小于 restDelta 时结束并落位），上游 Motion（motiondivision/motion）为 MIT 许可，复用已注册参考项目 Motion。本实验以手写半隐式欧拉积分（最大 10ms 小步）替代 Motion 运行时弹簧求解，积分方法、分片口径、预设数值与双阈值取值（按 0–100 刻度量程自定）均为自定口径。独立重实现，未复制 Motion 源码，未引入依赖。场景与刻度均为自写虚构。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -149,7 +149,7 @@ counts:{sets:0,clamps:0,rests:0},
 rejects:{badValue:0,badPreset:0},
 reduced:false,feedback:'',feedbackKind:''};
 function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
-function landNow(countRest){state.x=state.target;state.v=0;state.phase='rest';state.lastSettleMs=state.flightMs;
+function landNow(countRest){state.x=state.target;state.v=0;state.phase='rest';state.lastSettleMs=Math.round(state.flightMs);
 if(countRest){state.counts.rests+=1;
 setFeedback('已静止落位目标 '+state.target+' 刻度：位移与速度双阈值同时满足后钳制落位，本程用时 '+state.lastSettleMs+'ms、过冲 '+state.crossings+' 次、峰值过冲 '+state.peakBeyond.toFixed(1)+' 刻度。','ok',true);}}
 function setTarget(value){const raw=Number(value);
@@ -190,13 +190,12 @@ function integrate(hSec){const a=(state.target-state.x)*state.stiffness-state.v*
 state.v+=a*hSec;const prevX=state.x;state.x+=state.v*hSec;scanCrossings(prevX,state.x);}
 function checkRest(){if(Math.abs(state.x-state.target)<=REST_DELTA&&Math.abs(state.v)<=REST_SPEED){landNow(true);return true;}return false;}
 function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);
-if(state.reduced||state.phase!=='flight'||dt<=0){hooks.render();return false;}
-state.flightMs+=dt;
-const n=Math.max(1,Math.round(dt/SUBSTEP_MS));const hSec=dt/n/1000;
-for(let i=0;i<n;i+=1){integrate(hSec);if(checkRest())break;}
+if(state.reduced||state.phase!=='flight'||dt<=0)return false;
+const n=Math.max(1,Math.ceil(dt/SUBSTEP_MS));const hSec=dt/n/1000;
+for(let i=0;i<n;i+=1){state.flightMs+=dt/n;integrate(hSec);if(checkRest())break;}
 state.history.push(state.x);if(state.history.length>HISTORY_MAX)state.history.shift();
 hooks.render();return true;}
-function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));let moved=false;
+function advanceTime(ms){let left=Number(ms);if(!Number.isFinite(left)||left<=0)return false;left=Math.min(60000,Math.round(left));let moved=false;
 while(left>0){const d=Math.min(DT_CLAMP,left);if(stepFrame(d))moved=true;left-=d;}return moved;}
 function setReduced(on){state.reduced=!!on;
 if(state.reduced&&state.phase==='flight')landNow(false);
@@ -218,13 +217,15 @@ state.counts={sets:0,clamps:0,rests:0};state.rejects={badValue:0,badPreset:0};
 setFeedback('已全部复位：指示标回到 15 刻度、欠阻尼预设（刚度 90、阻尼 7），轨迹与统计清零。','ok',true);hooks.render();}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion=motionPreference.matches;
 const rulerEl=document.getElementById('ruler');
+motionPreference.addEventListener('change',e=>{setReduced(e.matches);if(e.matches&&rafId){cancelAnimationFrame(rafId);rafId=0;lastTs=0;}else kick();});
 document.getElementById('ticks').innerHTML=TICKS.map(function(t){
 return '<span class="tick'+(t%50===0?' major':'')+'" style="left:'+t+'%"></span><span class="tick-lab" style="left:'+t+'%">'+t+'</span>';}).join('');
 let rafId=0,lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
-function kick(){if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+function loop(ts){rafId=0;const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);if(state.phase==='flight'&&!state.reduced)rafId=requestAnimationFrame(loop);else lastTs=0;}
+function kick(){if(!rafId&&state.phase==='flight'&&!state.reduced){lastTs=0;rafId=requestAnimationFrame(loop);}}
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
@@ -239,8 +240,9 @@ for(let i=0;i<h.length;i+=1){const px=pad+(W-2*pad)*i/(HISTORY_MAX-1);const py=y
 if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
 ctx.stroke();ctx.lineWidth=1;}
 function renderAll(){const s=summary();
-document.getElementById('marker').style.left=s.x+'%';
-document.getElementById('marker-lab').style.left=s.x+'%';
+rulerEl.setAttribute('aria-valuenow',String(s.target));
+document.getElementById('marker').style.left=state.x+'%';
+document.getElementById('marker-lab').style.left=state.x+'%';
 document.getElementById('marker-lab').textContent=s.x.toFixed(1);
 document.getElementById('target-line').style.left=s.target+'%';
 const flag=document.getElementById('target-flag');flag.style.left=s.target+'%';flag.textContent='目标 '+s.target;
@@ -258,7 +260,7 @@ document.getElementById('damping-val').textContent=String(s.damping);
 document.getElementById('stats').innerHTML='<div><b>'+s.x.toFixed(1)+'</b><span>当前位置（刻度）</span></div><div><b>'+s.crossings+' 次</b><span>本程过冲越界</span></div><div><b>'+s.peakBeyond.toFixed(1)+'</b><span>峰值过冲（刻度）</span></div><div><b>'+(s.lastSettleMs===null?'—':s.lastSettleMs+'ms')+'</b><span>上次静止耗时</span></div>';
 document.getElementById('readout-table').innerHTML='<tr><th>量</th><th style="text-align:right">读数</th></tr>'
 +'<tr><td>速度 v</td><td class="num">'+s.v.toFixed(1)+' 刻度/s</td></tr>'
-+'<tr><td>相位</td><td class="num">'+(state.reduced?'静态':PHASE_LABELS[s.phase])+(s.phase==='flight'?'（本程已用 '+s.flightMs+'ms）':'')+'</td></tr>'
++'<tr><td>相位</td><td class="num">'+(state.reduced?'静态':PHASE_LABELS[s.phase])+(s.phase==='flight'?'（本程已用 '+Math.round(s.flightMs)+'ms）':'')+'</td></tr>'
 +'<tr><td>刚度 / 阻尼</td><td class="num">'+s.stiffness+' / '+s.damping+'</td></tr>'
 +'<tr><td>阻尼比 ζ 与区间</td><td class="num">'+s.zeta.toFixed(3)+' · '+s.regime+'</td></tr>'
 +'<tr><td>拨动 / 钳制 / 落位</td><td class="num">'+s.sets+' / '+s.clamps+' / '+s.rests+' 次</td></tr>'
@@ -278,7 +280,7 @@ document.getElementById('step-fwd').addEventListener('click',function(){stepTarg
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;const moved=advanceTime(STEP_MS);
 if(state.feedback===before)setFeedback(moved?('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 分片积分（单步钳制 '+DT_CLAMP+'ms、小步 '+SUBSTEP_MS+'ms），位置 '+state.x.toFixed(1)+'、速度 '+state.v.toFixed(1)+'。'):('已尝试推进 '+STEP_MS+'ms：当前'+(state.reduced?'为减少动效静态口径':'处于静止')+'，位置不变。'),'',false);renderAll();});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
-rulerEl.addEventListener('pointerdown',function(ev){const rect=rulerEl.getBoundingClientRect();
+rulerEl.addEventListener('pointerdown',function(ev){if(!ev.isPrimary||ev.button!==0)return;rulerEl.focus({preventScroll:true});const rect=rulerEl.getBoundingClientRect();
 if(rect.width<=0)return;const pct=(ev.clientX-rect.left)/rect.width*100;setTarget(Math.round(pct));kick();});
 rulerEl.addEventListener('keydown',function(ev){
 if(ev.key==='ArrowRight'){ev.preventDefault();setTarget(state.target+5);kick();}

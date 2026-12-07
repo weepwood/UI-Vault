@@ -181,9 +181,7 @@ let selected = pucks[0];
 let rafId = 0, lastT = 0;
 
 function bounds() {
-  const a = arena.getBoundingClientRect();
-  const p = pucks[0].el.getBoundingClientRect();
-  return { maxX: Math.max(0, a.width - p.width), maxY: Math.max(0, a.height - p.height) };
+  return { maxX: Math.max(0, arena.clientWidth - pucks[0].el.offsetWidth), maxY: Math.max(0, arena.clientHeight - pucks[0].el.offsetHeight) };
 }
 function layoutHomes(keepPositions) {
   const { maxX, maxY } = bounds();
@@ -212,49 +210,55 @@ function elasticClamp(value, max) {
   return value;
 }
 
-function step(now) {
-  rafId = 0;
-  const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000 || 0.016));
-  lastT = now;
-  const { maxX, maxY } = bounds();
-  let anyMoving = false;
-
-  for (const p of pucks) {
-    if (p.dragging) { anyMoving = true; continue; }
-    const speed = Math.hypot(p.vx, p.vy);
-    const outside = p.x < 0 || p.x > maxX || p.y < 0 || p.y > maxY;
-    if (speed < PARAMS.restSpeed && !outside) {
-      if (p.wasMoving) { p.wasMoving = false; p.vx = 0; p.vy = 0; if (p === selected) announce(p.name + "已停下"); }
-      continue;
-    }
-    anyMoving = true; p.wasMoving = true;
-
-    if (outside) {
-      /* 弹簧回位：把越界的卡片拉回最近的边界内侧 */
-      const tx = Math.min(Math.max(p.x, 0), maxX);
-      const ty = Math.min(Math.max(p.y, 0), maxY);
-      p.vx += (-PARAMS.springK * (p.x - tx) - PARAMS.springC * p.vx) * dt;
-      p.vy += (-PARAMS.springK * (p.y - ty) - PARAMS.springC * p.vy) * dt;
-    } else {
-      const decay = Math.exp(-PARAMS.friction * dt);
-      p.vx *= decay; p.vy *= decay;
-    }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-
-    /* 撞墙反弹：仅在由内向外穿越边界时反转对应速度分量 */
-    if (p.x < 0 && p.vx < 0 && !outside) { p.x = 0; p.vx = -p.vx * PARAMS.bounce; }
-    if (p.x > maxX && p.vx > 0 && !outside) { p.x = maxX; p.vx = -p.vx * PARAMS.bounce; }
-    if (p.y < 0 && p.vy < 0 && !outside) { p.y = 0; p.vy = -p.vy * PARAMS.bounce; }
-    if (p.y > maxY && p.vy > 0 && !outside) { p.y = maxY; p.vy = -p.vy * PARAMS.bounce; }
-    render(p);
+// Integrate free motion exactly between collisions; split at wall impact.
+function advanceAxis(x,v,dt,max){
+ if(max<=0)return [0,0];
+ if(x<0||x>max){
+  const target=Math.min(max,Math.max(0,x));
+  // Small bounded steps for the elastic return.
+  const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;
+  for(let i=0;i<n;i++){
+   v+=(-PARAMS.springK*(x-target)-PARAMS.springC*v)*h;x+=v*h;
+   if((target===0&&x>=0)||(target===max&&x<=max)){x=target;v=0;break;}
   }
-
-  const s = selected;
-  ui.state.textContent = s.dragging ? "拖拽中"
-    : Math.hypot(s.vx, s.vy) >= PARAMS.restSpeed ? "惯性滑行" : "静止";
-  ui.vel.textContent = Math.round(Math.hypot(s.vx, s.vy)) + " px/s";
-  if (anyMoving) rafId = requestAnimationFrame(step);
+  if(Math.abs(x-target)<.25&&Math.abs(v)<PARAMS.restSpeed)return [target,0];
+  return [x,v];
+ }
+ const f=PARAMS.friction;
+ for(let i=0;i<16&&dt>1e-8;i++){
+  const travel=f>0?v*(-Math.expm1(-f*dt))/f:v*dt;
+  const next=x+travel;
+  if(next>=0&&next<=max)return [next,v*Math.exp(-f*dt)];
+  const wall=v<0?0:max,dist=wall-x;
+  const hit=f>0?-Math.log1p(-f*dist/v)/f:dist/v;
+  if(!Number.isFinite(hit)||hit<0||hit>dt)return [Math.min(max,Math.max(0,next)),0];
+  x=wall;v=-v*Math.exp(-f*hit)*PARAMS.bounce;dt-=hit;
+  if(Math.abs(v)<1e-8)return [x,0];
+ }
+ return [x,v];
+}
+function updateReadout(){
+ const p=selected,{maxX,maxY}=bounds();
+ ui.state.textContent=p.dragging?"拖拽中":p.x<0||p.x>maxX||p.y<0||p.y>maxY?"弹性回位":Math.hypot(p.vx,p.vy)>=PARAMS.restSpeed?"惯性滑行":"静止";
+ ui.vel.textContent=Math.round(Math.hypot(p.vx,p.vy))+" px/s";
+}
+function step(now){
+ rafId=0;
+ const dt=Math.min(.1,Math.max(0,(now-lastT)/1000));lastT=now;
+ const {maxX,maxY}=bounds();let anyMoving=false;
+ for(const p of pucks){
+  if(p.dragging)continue;
+  if(reduced()){p.x=Math.max(0,Math.min(maxX,p.x));p.y=Math.max(0,Math.min(maxY,p.y));p.vx=p.vy=0;}
+  else{
+   [p.x,p.vx]=advanceAxis(p.x,p.vx,dt,maxX);
+   [p.y,p.vy]=advanceAxis(p.y,p.vy,dt,maxY);
+  }
+  const active=Math.hypot(p.vx,p.vy)>=PARAMS.restSpeed||p.x<0||p.x>maxX||p.y<0||p.y>maxY;
+  if(!active){p.vx=p.vy=0;if(p.wasMoving&&p===selected)announce(p.name+"已停下");}
+  p.wasMoving=active;anyMoving||=active;render(p);
+ }
+ updateReadout();
+ if(anyMoving)rafId=requestAnimationFrame(step);
 }
 function wake() {
   if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(step); }
@@ -262,33 +266,38 @@ function wake() {
 
 for (const p of pucks) {
   p.el.addEventListener("pointerdown", e => {
-    select(p);
-    p.dragging = true; p.pointerId = e.pointerId;
-    p.el.setPointerCapture(e.pointerId);
+    if(!e.isPrimary||e.button!==0||pucks.some(q=>q.dragging))return;
+    select(p);p.el.focus({preventScroll:true});
+    p.dragging = true; p.pointerId = e.pointerId;p.start={x:p.x,y:p.y};
+    try{p.el.setPointerCapture(e.pointerId);}catch(_){p.dragging=false;p.pointerId=null;return;}
     p.el.classList.add("is-dragging");
     const rect = arena.getBoundingClientRect();
     p.grabDX = e.clientX - rect.left - p.x;
     p.grabDY = e.clientY - rect.top - p.y;
     p.vx = 0; p.vy = 0; p.wasMoving = false;
-    p.samples = [{ t: performance.now(), x: p.x, y: p.y }];
+    p.samples = [{ t: e.timeStamp, x: p.x, y: p.y }];
     wake();
   });
-  p.el.addEventListener("pointermove", e => {
+  const move = e => {
     if (!p.dragging || e.pointerId !== p.pointerId) return;
     const rect = arena.getBoundingClientRect();
     const { maxX, maxY } = bounds();
     p.x = elasticClamp(e.clientX - rect.left - p.grabDX, maxX);
     p.y = elasticClamp(e.clientY - rect.top - p.grabDY, maxY);
-    const now = performance.now();
+    const now = e.timeStamp;
     p.samples.push({ t: now, x: p.x, y: p.y });
     p.samples = p.samples.filter(s => now - s.t <= 120);
-    render(p);
-  });
-  const release = e => {
+    render(p);updateReadout();
+  };
+  p.el.addEventListener("pointermove",move);
+  const release = (e,commit=true) => {
     if (!p.dragging || e.pointerId !== p.pointerId) return;
+    if(commit&&e.type==="pointerup"&&p.samples.at(-1)?.t!==e.timeStamp){const r=arena.getBoundingClientRect();const x=elasticClamp(e.clientX-r.left-p.grabDX,bounds().maxX),y=elasticClamp(e.clientY-r.top-p.grabDY,bounds().maxY);if(x!==p.x||y!==p.y)move(e);}
     p.dragging = false; p.pointerId = null;
+    if(p.el.hasPointerCapture(e.pointerId))p.el.releasePointerCapture(e.pointerId);
     p.el.classList.remove("is-dragging");
-    if (ui.momentum.checked && !reduced() && p.samples.length > 1) {
+    if(!commit){p.x=p.start.x;p.y=p.start.y;p.vx=p.vy=0;render(p);}
+    else if (ui.momentum.checked && !reduced() && p.samples.length > 1 && e.timeStamp-p.samples.at(-1).t<=100) {
       const first = p.samples[0], last = p.samples[p.samples.length - 1];
       const span = Math.max(16, last.t - first.t) / 1000;
       p.vx = (last.x - first.x) / span;
@@ -304,9 +313,13 @@ for (const p of pucks) {
     wake();
   };
   p.el.addEventListener("pointerup", release);
-  p.el.addEventListener("pointercancel", release);
+  for(const type of ["pointercancel","lostpointercapture"])p.el.addEventListener(type,e=>release(e,false));
+  p.cancelDrag=()=>{if(p.dragging)release({pointerId:p.pointerId},false);};
   p.el.addEventListener("focus", () => select(p));
   p.el.addEventListener("keydown", e => {
+    if(e.isComposing||e.keyCode===229)return;
+    if(e.key==="Escape"&&p.dragging){e.preventDefault();p.cancelDrag();return;}
+    if(p.dragging)return;
     const stepV = e.shiftKey ? 900 : 420;
     const dirs = { ArrowLeft: [-stepV, 0], ArrowRight: [stepV, 0], ArrowUp: [0, -stepV], ArrowDown: [0, stepV] };
     if (dirs[e.key]) {
@@ -322,7 +335,7 @@ for (const p of pucks) {
     } else if (e.key === "Home") {
       e.preventDefault();
       p.x = p.home.x; p.y = p.home.y; p.vx = 0; p.vy = 0; render(p);
-      announce(p.name + "已回位");
+      updateReadout();announce(p.name + "已回位");
     }
   });
 }
@@ -340,6 +353,7 @@ bindSlider(ui.elastic, "elastic-out", "elastic");
 document.getElementById("throw-all").addEventListener("click", () => {
   if (reduced()) { announce("减少动效已开启，不抛掷"); return; }
   for (const p of pucks) {
+    if(p.dragging)continue;
     const angle = Math.random() * Math.PI * 2;
     const speed = 700 + Math.random() * 800;
     p.vx = Math.cos(angle) * speed;
@@ -349,7 +363,7 @@ document.getElementById("throw-all").addEventListener("click", () => {
   wake();
 });
 document.getElementById("reset").addEventListener("click", () => {
-  layoutHomes(false);
+  pucks.forEach(p=>p.cancelDrag());layoutHomes(false);
   announce("全部卡片已回位");
   wake();
 });
@@ -358,7 +372,8 @@ ui.reduce.addEventListener("change", () => {
   wake();
 });
 media.addEventListener("change", wake);
-new ResizeObserver(() => layoutHomes(true)).observe(arena);
+window.addEventListener("blur",()=>pucks.forEach(p=>p.cancelDrag()));
+new ResizeObserver(()=>{pucks.forEach(p=>p.cancelDrag());layoutHomes(true);wake();}).observe(arena);
 
 layoutHomes(false);
 select(pucks[0]);

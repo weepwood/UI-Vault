@@ -1,8 +1,9 @@
+import {componentFamilyOf} from './component-families.js';
 import {isStyleTag,styleTagsOf} from './style-taxonomy.js';
 // 搜索只使用资产目录中可核实的元数据，不从 iframe 或第三方页面读取内容。
 const FIELD_WEIGHTS=Object.freeze({
   title:120,id:100,project:65,tags:82,technologies:72,subtitle:43,
-  category:30,description:20,notes:13,source:7
+  family:75,category:30,description:20,notes:13,source:7
 });
 const TERM_ALIASES=Object.freeze({
   '玻璃':['glass'],'glass':['玻璃'],
@@ -299,11 +300,13 @@ export function tokenizeSearch(query){
   return [...new Set(terms)].slice(0,8);
 }
 function searchFields(asset,labels={}){
+  const family=componentFamilyOf(asset);
   return [
     {key:'title',values:[asset.title]},
     {key:'id',values:[asset.id]},
     {key:'project',values:[asset.projectId]},
     {key:'tags',values:asset.tags||[]},
+    {key:'family',values:family?[family.name,...family.keywords]:[]},
     {key:'technologies',values:asset.technologies||[]},
     {key:'subtitle',values:[asset.subtitle]},
     {key:'category',values:[labels[asset.type],asset.type]},
@@ -477,9 +480,9 @@ export function searchMatchDetail(asset,query,labels={}){
   const terms=tokenizeSearch(query);
   if(!terms.length)return null;
   const fields=searchFields(asset,labels);
-  const descriptions={tags:'标签',technologies:'技术',subtitle:'概述',
+  const descriptions={tags:'标签',family:'组件家族',technologies:'技术',subtitle:'概述',
     description:'简介',notes:'复用说明',category:'分类',source:'来源',id:'资产 ID',project:'所属项目'};
-  for(const key of ['tags','technologies','subtitle','description','notes','category','source','project','id']){
+  for(const key of ['tags','family','technologies','subtitle','description','notes','category','source','project','id']){
     const field=fields.find(item=>item.key===key);
     const values=field.values.filter(Boolean).filter(value=>terms.some(term=>matchQuality(value,term)>0));
     if(!values.length)continue;

@@ -342,7 +342,7 @@ const hl = document.createElement('div'); hl.className = 'hl';
 let rows = [];         // [{cmd, hits, viaAlias}]
 let active = 0;
 let mode = 'key';      // 'key' | 'pointer'：键盘移动时屏蔽滚动导致的误悬停
-const store = { get(){ try { return JSON.parse(sessionStorage.getItem('pal:recent') || '[]'); } catch { return []; } },
+const store = { get(){ try { const v=JSON.parse(sessionStorage.getItem('pal:recent') || '[]');return Array.isArray(v)?[...new Set(v.filter(id=>COMMANDS.some(cmd=>cmd.id===id)))].slice(0,5):[]; } catch { return []; } },
                 set(v){ try { sessionStorage.setItem('pal:recent', JSON.stringify(v)); } catch {} } };
 let recent = store.get();
 
@@ -394,7 +394,7 @@ function render(query) {
     empty.innerHTML = '<div>No results for <b></b></div><span>Try another keyword, or press esc to clear</span>';
     empty.querySelector('b').textContent = '“' + q + '”';
     listEl.appendChild(empty);
-    input.setAttribute('aria-activedescendant', '');
+    input.removeAttribute('aria-activedescendant');
     hl.classList.remove('show');
     live.textContent = 'No commands found';
     return;
@@ -402,8 +402,9 @@ function render(query) {
 
   const groups = new Map();
   rows.forEach((r, i) => {
-    if (!groups.has(r.cmd.group)) groups.set(r.cmd.group, []);
-    groups.get(r.cmd.group).push({ ...r, i });
+    const group=q?'Results':r.cmd.group;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push({ ...r, i });
   });
   // 有查询时组顺序跟随最高分；无查询时用固定顺序
   // 下标需要按视觉顺序重排，保证 ↑↓ 与所见一致
@@ -463,7 +464,7 @@ function move(step, clamp) {
   paint(true);
 }
 
-let toastTimer;
+let toastTimer,flashTimer,pressTimer,pressedEl;
 function select(i) {
   const r = rows[i]; if (!r) return;
   const cmd = r.cmd;
@@ -471,8 +472,9 @@ function select(i) {
   store.set(recent);
 
   const el = listEl.querySelector(`[data-i="${i}"]`);
-  el?.classList.add('press'); setTimeout(() => el?.classList.remove('press'), 120);
-  panel.classList.add('flash'); setTimeout(() => panel.classList.remove('flash'), 260);
+  clearTimeout(pressTimer);pressedEl?.classList.remove('press');pressedEl=el;
+  el?.classList.add('press'); pressTimer=setTimeout(() => el?.classList.remove('press'), 120);
+  clearTimeout(flashTimer);panel.classList.add('flash'); flashTimer=setTimeout(() => panel.classList.remove('flash'), 260);
   toast.innerHTML = '<i></i>Ran <b></b>';
   toast.querySelector('b').textContent = cmd.label;
   toast.classList.add('show'); clearTimeout(toastTimer);
@@ -486,8 +488,8 @@ function select(i) {
 
 /* 输入（输入法组词期间不刷新，结束后统一刷新） */
 input.addEventListener('input', e => { if (!e.isComposing) render(input.value); });
-input.addEventListener('compositionend', () => render(input.value));
-const syncEsc = () => $('escLabel').textContent = input.value ? 'Clear' : 'Close';
+input.addEventListener('compositionend', () => {render(input.value);syncEsc();});
+const syncEsc = () => $('escLabel').textContent = input.value ? 'Clear' : 'Unfocus';
 input.addEventListener('input', syncEsc);
 
 $('clear').addEventListener('click', () => { input.value = ''; render(''); syncEsc(); input.focus(); });
@@ -502,7 +504,7 @@ input.addEventListener('keydown', e => {
     case 'PageUp':    e.preventDefault(); move(-4, true); break;
     case 'Home': if (ctrl) { e.preventDefault(); move(-rows.length, true); } break;
     case 'End':  if (ctrl) { e.preventDefault(); move(rows.length, true); } break;
-    case 'Enter': e.preventDefault(); select(active); break;
+    case 'Enter': e.preventDefault(); if(!e.repeat)select(active); break;
     case 'Escape':
       e.preventDefault();
       if (input.value) { input.value = ''; render(''); syncEsc(); } else input.blur();
@@ -525,11 +527,12 @@ listEl.addEventListener('pointermove', e => {
 listEl.addEventListener('pointerdown', e => { if (e.target.closest('.item')) e.preventDefault(); }); // 保持输入框焦点
 listEl.addEventListener('click', e => {
   const row = e.target.closest('.item');
-  if (row) select(Number(row.dataset.i));
+  if (row){active=Number(row.dataset.i);paint(false);select(active);}
 });
 
 /* 全局快捷键：⌘/Ctrl+K 聚焦，⌘/Ctrl+⇧+字母 直接执行 */
 document.addEventListener('keydown', e => {
+  if(e.isComposing||e.keyCode===229||e.repeat||e.altKey)return;
   const mod = IS_MAC ? e.metaKey : e.ctrlKey;
   if (!mod) return;
   const k = e.key.toLowerCase();
@@ -548,7 +551,7 @@ document.addEventListener('keydown', e => {
 
 addEventListener('resize', () => paint(false, true));
 
-render('');
+render('');syncEsc();
 // 仅在顶层打开或已有用户交互时自动聚焦：嵌入预览 iframe 且无用户激活时调用 focus()
 // 会被浏览器权限策略拦截并在控制台报 focus-without-user-activation 违规。
 if (window === window.top || (navigator.userActivation && navigator.userActivation.hasBeenActive)) {

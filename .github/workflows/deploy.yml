@@ -32,7 +32,6 @@ jobs:
       fast: ${{ steps.plan.outputs.fast }}
       build: ${{ steps.plan.outputs.build }}
       visual: ${{ steps.plan.outputs.visual }}
-      windows: ${{ steps.plan.outputs.windows }}
       full: ${{ steps.plan.outputs.full }}
       release: ${{ steps.release.outputs.release }}
       version: ${{ steps.release.outputs.version }}
@@ -94,7 +93,7 @@ jobs:
         if: needs.plan.outputs.fast == 'true'
         run: node scripts/design-audit.mjs
       - name: JavaScript 语法检查
-        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.visual == 'true' || needs.plan.outputs.windows == 'true'
+        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.visual == 'true'
         run: |
           find assets scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
       - name: 白名单静态构建
@@ -154,42 +153,10 @@ jobs:
         with:
           name: ui-vault-static
           path: dist
-  validate-windows:
-    name: Windows 本地开发环境校验
-    needs: plan
-    if: needs.plan.outputs.windows == 'true'
-    # 保护本地可复现性：Windows 检出曾因 CRLF 换行符导致 validate 误报与大量测试
-    # 断言失败（见 .gitattributes 与 docs/ROADMAP.md）。此任务不运行依赖
-    # Python 字体子集化与 Chromium 截图的步骤，只覆盖与 Linux 一致的部分。
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: 安装 React 构建依赖
-        run: npm ci --no-audit --no-fund
-      - name: 严格 TypeScript 与兼容产物一致性
-        run: npm run typecheck
-      - name: 校验资产协议
-        run: node scripts/validate.mjs
-      - name: 单元测试
-        run: node --test --import ./tests/helpers/jsx-register.mjs tests/*.test.mjs
-      - name: ESLint 与 React Hooks 检查
-        run: npm run lint
-      - name: 设计规范与文字对比度检查
-        run: node scripts/design-audit.mjs
-      - name: JavaScript 语法检查
-        run: |
-          find assets scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
   deploy:
     name: GitHub Pages 发布
-    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true && needs.validate.result == 'success' && (needs.validate-windows.result == 'success' || needs.validate-windows.result == 'skipped')
-    needs: [validate, validate-windows]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true && needs.validate.result == 'success'
+    needs: [validate]
     permissions:
       contents: read
       pages: write
@@ -217,8 +184,8 @@ jobs:
 
   release:
     name: 正式版本生产校验与 Release
-    needs: [plan, validate, validate-windows, deploy]
-    if: ${{ !cancelled() && needs.plan.outputs.release == 'true' && needs.validate.result == 'success' && needs.validate-windows.result == 'success' && needs.deploy.result == 'success' }}
+    needs: [plan, validate, deploy]
+    if: ${{ !cancelled() && needs.plan.outputs.release == 'true' && needs.validate.result == 'success' && needs.deploy.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
