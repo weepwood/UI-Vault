@@ -1252,6 +1252,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考 Carbon Tag 与 Text input 用法方向，**没有复制 Carbon 组件源码**，未引入其依赖；状态机代码为独立实现。标签文案均为自写虚构。
 - 链式内嵌第 132 轮（2026-12-07，主题：标签输入实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 139. [在线数字滚动 · 目标计数、缓动曲线与到达口径](../demos/curated/count-up-lab/index.html)
+
+- 来源：[Motion · animate()](https://motion.dev/docs/animate) 文档（`animate` 可直接对数字补间、`onUpdate` 每帧给出最新值、补间到 motion value 自动写入最新值；tween 类型由 duration 与 ease 决定，ease 命名含 linear / easeOut / easeInOut；动画完成以 Promise 兑现、新动画打断旧动画为常规用法）；实施前实际打开官方文档页核实，上游 motiondivision/motion 为 MIT 许可证，复用已注册参考项目 `ref-motiondivision-motion`。缓动在本实验以三次多项式近似实现（不逐点等同 Motion 的 cubic-bezier），retarget、到达与拦截口径为本实验自定，不冒充文档原文。
+- 文件：`demos/curated/count-up-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；场景与数值均为本地虚构占位（云岭观测站数据看板），状态只在页面内存，不联网、不保存。滚动状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `effect` 类。
+- 当前能力：虚构观测站看板四个指标计数器（观测记录/在线设备/今日访客/数据总量，量级与格式各异）——一切滚动只经单入口 `setTarget` 登记目标：bad-id / unknown-id / bad-value 三类拦截分别计数并播报、有限但超界的值钳制到指标上限并注明，通过校验才计设定次数；`stepFrame` 以逻辑时钟统一推进全部进行中计数器（单步 dt 钳制 100ms），显示值由 `progressOf` 与 `easeValue` 纯函数派生、不单独存当前值，缓动三档（linear / easeOut / easeInOut）可切、时长 600–3000ms 可调，改参数按统一结算对进行中的计数器重新派生；滚动中改目标以当前显示值为新起点 retarget（计数、显示不跳变），目标减小同理向下滚，目标等于当前显示值且未在滚动时不起滚；到达时钳制落位、arrivals 只计一次、aria-live 只播报到达与拦截原因、逐帧数字不进 live 区；格式化由 `formatValue` 按指标定义派生（千分位、小数位、前后缀），滚动帧、读数表与到达播报同源；`prefers-reduced-motion` 时设定目标经同一到达路径直接落位。与 press-charge-lab 的区别是输入为目标数值而非按压时长（对方有阈值与过充、本实验无），与 activity-rings-lab 的区别是呈现数值本身的补间而非环形比例，与 avatar-group-lab 的区别是数字有时间维度（对方徽章数为静态派生）。
+- 优先精调：setTarget 的三类拦截与钳制口径、retarget 以当前显示值再出发的时长重算、统一结算改参数的跳变取舍、到达单次播报、缓动多项式近似与 bezier 的差异。
+- 授权边界：仅参考 Motion animate() 的数值补间方向，**没有复制 Motion 源码**，未引入其依赖；状态机代码为独立实现。指标与数值均为自写虚构。
+- 链式内嵌第 133 轮（2026-12-07，主题：数字滚动实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
