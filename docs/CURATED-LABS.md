@@ -1207,6 +1207,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考手风琴规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。问答文案均为自写虚构。
 - 链式内嵌第 127 轮（2026-12-07，主题：手风琴实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 134. [在线面包屑 · 路径折叠、中间省略与当前页标记](../demos/curated/breadcrumb-lab/index.html)
+
+- 来源：[W3C APG · Breadcrumb Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/) 的面包屑规范（面包屑是按层级顺序指向当前页各级父页的链接列表、整体放在 navigation 地标内并以 aria-label 或 aria-labelledby 命名、当前页链接以 aria-current="page" 标记、当前页元素不是链接时 aria-current 可选、键盘交互不适用）；实施前实际打开官方模式页核实，上游 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices）为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。
+- 文件：`demos/curated/breadcrumb-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；路径文案均为本地虚构占位，状态只在页面内存，不联网、不保存。折叠派生、导航意图与省略菜单状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `component` 类。
+- 当前能力：虚构资料库深层分类路径三档预设（浅 4 级 / 标准 6 级 / 深 8 级）——折叠判定只由层级数与口径参数同源派生：保留首部 1 级 + 尾部 N 级（N 可调 1–4），被省略级数 = 总级数 − 1 − N，仅当被省略达到 2 级才折叠（只省略 1 级全显），`foldFor` 一次派生各级角色（link / hidden / current），不依赖实测宽度，浅路径 + 尾部 1 恰好越过折叠临界可现场对照；被省略层级收进「…」省略段（button + aria-expanded/aria-controls），开合只经 `setMenu`/`toggleMenu`（无被省略层级时 no-hidden 拦截），Esc 关闭并归还焦点、点外关闭、菜单内 ↑/↓/Home/End 移焦，选中一级经单入口 `navigateTo` 记意图并关闭菜单；点任何一级只记录一条「导航意图」读数并播报，不真的跳转、不截断也不改写路径，当前页（末级）以 current-page 在逻辑层拦截计数；当前页以 aria-current="page" 标记并做成非链接呈现，nav 以 aria-label="面包屑" 命名、ol 承载层级顺序、分隔符以 aria-hidden 的 span 呈现；切换预设清空意图、预设与尾部调整都关闭菜单，尾部调整不清意图；总级数、可见级数（含省略段）、被省略级数、当前页与五项计数经 `summary` 同源派生；本页无逻辑时钟，`prefers-reduced-motion` 只关停过渡。与 anchor-nav-lab 的区别是当前页由路径末级派生而非滚动 scrollspy，与 tabs-lab 的区别是层级包含关系而非面板切换，与普通资产 animated-breadcrumb 的区别是参数驱动折叠 + 只记意图（对方为宽度驱动折叠 + 点级截断路径的动效成品组件）。
+- 优先精调：折叠临界与 foldFor 派生口径、navigateTo 意图口径与当前页拦截、省略菜单的开合与焦点归还、APG 呈现规范（地标/ol/aria-current/分隔符 aria-hidden）、预设与尾部切换的连带处理。
+- 授权边界：仅参考面包屑规范方向，**没有复制或移植 APG 示例源码**，未引入其依赖；状态机代码为独立实现。路径文案均为自写虚构。
+- 链式内嵌第 128 轮（2026-12-07，主题：面包屑实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

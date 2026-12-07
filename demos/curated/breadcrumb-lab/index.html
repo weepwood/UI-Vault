@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线面包屑 · 路径折叠、中间省略与当前页标记</title>
+<style>
+/* TUNING
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前页与链接强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局阈值：>=900px 双栏（左控制/读数，右面包屑舞台），<900px 单栏；面包屑条目最小高度 36px，省略菜单绝对定位于省略按钮下方、最小宽度 220px。
+语义选型：按 W3C APG Breadcrumb Pattern 实现——面包屑是按层级顺序列出当前页各级父页的链接列表，整体放在 nav 导航地标内并以 aria-label="面包屑" 命名；用 <ol> 有序列表承载层级顺序；当前页（末级）以 aria-current="page" 标记。APG 原文说当前页若不是链接、aria-current 可选，本实验按规划口径把当前页做成非链接呈现（不可点、点选在逻辑层拦截）并保留 aria-current="page"，让「当前页不可点」成为可断言的口径。分隔符是纯装饰，以 aria-hidden="true" 的 <span> 呈现，不进无障碍树。APG 对面包屑的键盘交互条目是「不适用」——链接与按钮用原生 Tab/Enter 即可，本实验不给面包屑本身加方向键漫游（省略菜单内的 ↑/↓ 移焦是菜单自身的增强，见下）。
+核心口径一（折叠由参数派生，不测宽度）：折叠判定只由层级总数与口径参数同源派生——保留首部 HEAD_COUNT=1 级 + 尾部 tail 级（tail 可调 1–4），被省略级数 hiddenCount = 总级数 − 1 − tail；仅当 hiddenCount >= MIN_HIDDEN（2）时才折叠：只省略 1 级时省略号比直接显示那一级更占位、还多一次展开操作，所以不折叠、全显。折叠与否、各级是链接/被省略/当前页，全部由 foldFor 从同一份路径数据派生，渲染层不另算。宽度驱动折叠（按容器实测宽度逐项累减）是另一套口径，普通资产 animated-breadcrumb 用的正是它，差异与取舍写在 DESIGN。
+核心口径二（导航只记意图）：点任何一级（含省略菜单里选一级）只经单入口 navigateTo(index, source) 记录一条「导航意图」读数并播报，不真的跳转、不截断也不改写当前路径——路径代表「你现在在哪」，意图代表「你想去哪」，两者分开呈现正是本实验要对照的口径（animated-breadcrumb 点一级即截断路径回该层，是即时导航口径）。当前页那一级不可点：navigateTo 以 current-page 拦截并计数、说明原因。
+核心口径三（省略菜单）：被省略层级收进「…」省略段——button 以 aria-expanded 标记开合、aria-controls 指向菜单容器；菜单打开计数、Esc 关闭并把焦点归还省略按钮、点菜单外关闭、选中一级即经 navigateTo 记意图并关闭菜单；菜单内 ↑/↓ 在菜单项间移焦、Home/End 到首尾项（菜单自身的键盘增强，APG 面包屑条目本身无键盘要求）。菜单开合只经 setMenu/toggleMenu 改变，预设或尾部级数变化时菜单自动关闭、意图在换预设时清空（意图属于原路径，换路径后不保留）。
+可调交互：路径预设三档（浅 4 级 / 标准 6 级 / 深 8 级）、尾部保留级数（1–4)、恢复默认。
+减少动效：本页无逻辑时钟，菜单显隐为直接切换；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
+与近邻区别：anchor-nav-lab 是长文档 scrollspy（当前章节由滚动位置派生），本实验当前页由路径末级派生、与滚动无关；tabs-lab 是面板切换（单值激活语义），本实验不切换任何面板；普通资产 animated-breadcrumb 是宽度驱动折叠 + 点级截断的动效成品组件（非 curated），本实验是参数驱动折叠 + 意图口径的语义实验台。
+数据边界：路径与文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.stack{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.crumb-bar{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 14px}
+ol.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;list-style:none;margin:0;padding:0}
+li.crumb{display:flex;align-items:center;gap:2px;min-height:36px}
+.sep{color:var(--muted);padding:0 4px;user-select:none}
+a.crumb-link{color:var(--accent);text-decoration:none;border-radius:6px;padding:6px 8px;font-size:15px}
+a.crumb-link:hover{text-decoration:underline;background:var(--soft)}
+span.current{font-weight:600;padding:6px 8px;font-size:15px;box-shadow:inset 0 -2px 0 var(--accent)}
+.ellipsis-wrap{position:relative;display:inline-flex}
+button.ellipsis-btn{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:40px;min-height:32px;padding:4px 10px;cursor:pointer;font-size:15px;color:var(--ink);letter-spacing:2px}
+button.ellipsis-btn:hover{background:var(--soft)}
+button.ellipsis-btn[aria-expanded="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.crumb-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:5;min-width:230px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:grid;gap:2px}
+.crumb-menu[hidden]{display:none}
+button.menu-item{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;background:#fff;border-radius:6px;padding:8px 10px;font-size:14px;cursor:pointer;color:var(--ink);text-align:left}
+button.menu-item:hover,button.menu-item:focus-visible{background:var(--soft)}
+button.menu-item .lv{color:var(--muted);font-size:12px;flex:none}
+.page-mock{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:16px;background:var(--soft)}
+.page-mock h3{margin:0 0 6px;font-size:17px}
+.intent-line{margin-top:10px;font-size:14px}
+.intent-line b{color:var(--accent)}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线面包屑 · 路径折叠、中间省略与当前页标记</h1>
+<p class="sub">虚构演示（组件实验）：云岭观测站资料库的深层分类路径。面包屑的关键不在分隔符样式，而在<strong>路径过长时中间层级的折叠口径</strong>——本实验的折叠只由层级数与口径参数同源派生（保留首部 1 级 + 尾部 N 级，省略不足 2 级不折叠），不测容器宽度；被省略层级收进「…」省略菜单；当前页以 <code>aria-current="page"</code> 标记且不可点；点任何一级只记录一条「导航意图」，不真的跳转。状态只在页面内存，不联网、不保存。</p>
+<div class="grid">
+<div class="stack">
+<div class="card side">
+<h2>面包屑参数</h2>
+<div class="row">
+<span class="muted">路径预设：</span>
+<button class="act" type="button" id="preset-shallow" aria-pressed="false">浅 · 4 级</button>
+<button class="act" type="button" id="preset-standard" aria-pressed="true">标准 · 6 级</button>
+<button class="act" type="button" id="preset-deep" aria-pressed="false">深 · 8 级</button>
+</div>
+<div class="row">
+<span class="muted">尾部保留级数：</span>
+<button class="act" type="button" id="tail-1" aria-pressed="false">1</button>
+<button class="act" type="button" id="tail-2" aria-pressed="true">2</button>
+<button class="act" type="button" id="tail-3" aria-pressed="false">3</button>
+<button class="act" type="button" id="tail-4" aria-pressed="false">4</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="reset-button">恢复默认</button>
+</div>
+<h2 style="margin-top:18px">面包屑读数</h2>
+<div class="stats">
+<div><b id="stat-total">—</b><span>总级数</span></div>
+<div><b id="stat-visible">—</b><span>可见级数（含省略段）</span></div>
+<div><b id="stat-hidden">—</b><span>被省略级数</span></div>
+<div><b id="stat-current">—</b><span>当前页</span></div>
+<div><b id="stat-counts">—</b><span>导航意图 / 菜单展开 / 拦截</span></div>
+<div><b id="stat-switch">—</b><span>预设切换 / 尾部调整</span></div>
+</div>
+<p class="intent-line" id="intent-line">最近导航意图：（无）</p>
+<div class="feedback" id="feedback">正在初始化…</div>
+</div>
+<div class="card">
+<h2>口径说明</h2>
+<p class="muted">折叠判定：被省略级数 = 总级数 − 首部 1 级 − 尾部保留级数；达到 2 级才折叠，只差 1 级时直接全显（省略号不比一级链接更省地方）。试着切到「浅 · 4 级」再把尾部调到 1：被省略恰好 2 级，刚好越过折叠临界；尾部调回 2 则被省略只剩 1 级、恢复全显。省略菜单：点「…」展开被省略的中间层级，Esc 或点菜单外关闭，选中一级记录导航意图并关闭。当前页（末级）不可点——点它会在逻辑层被拦截并说明原因。点其余层级只更新左侧「最近导航意图」读数，路径本身不变：这是演示口径，生产中链接应真的跳转。</p>
+</div>
+</div>
+<div class="stack">
+<div class="card">
+<h2>资料库路径</h2>
+<div id="stage"></div>
+<div class="page-mock">
+<h3 id="page-title">当前页</h3>
+<p class="muted" id="page-note">这里是当前页的占位正文。面包屑只负责呈现「你在哪」；点上方任意一级只会记录导航意图，不会真的离开本页。</p>
+</div>
+<p class="muted">键盘：Tab 到达各级链接与省略按钮 · 回车激活 · 省略菜单打开后 ↑/↓ 在菜单项间移焦、Home/End 到首尾项、Esc 关闭并归还焦点。</p>
+</div>
+</div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/">W3C APG · Breadcrumb Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的面包屑规范（面包屑放在 nav 导航地标内并以 aria-label 或 aria-labelledby 命名、当前页链接以 aria-current="page" 标记、当前页元素不是链接时 aria-current 可选、键盘交互不适用）；本页为独立重实现，未复制或移植 APG 示例源码。路径文案均为虚构占位。</footer>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const HEAD_COUNT=1;
+const MIN_HIDDEN=2;
+const TAIL_MIN=1;
+const TAIL_MAX=4;
+const PATHS={
+shallow:{name:'浅路径',levels:[
+{id:'root',label:'资料库首页'},
+{id:'records',label:'观测记录'},
+{id:'meteo',label:'气象观测'},
+{id:'daily2026',label:'2026 年逐日记录'}]},
+standard:{name:'标准路径',levels:[
+{id:'root',label:'资料库首页'},
+{id:'records',label:'观测记录'},
+{id:'meteo',label:'气象观测'},
+{id:'surface',label:'地面气象'},
+{id:'auto',label:'自动站数据'},
+{id:'daily2026',label:'2026 年逐日记录'}]},
+deep:{name:'深路径',levels:[
+{id:'root',label:'资料库首页'},
+{id:'records',label:'观测记录'},
+{id:'meteo',label:'气象观测'},
+{id:'surface',label:'地面气象'},
+{id:'auto',label:'自动站数据'},
+{id:'main',label:'云岭主站'},
+{id:'daily',label:'逐日数据'},
+{id:'nov2026',label:'2026 年 11 月记录'}]}
+};
+const state={preset:'standard',tail:2,menuOpen:false,intent:null,
+counts:{navigations:0,menuOpens:0,blocked:0,presetSwitches:0,tailChanges:0},lastNote:''};
+function pathFor(preset){
+return Object.prototype.hasOwnProperty.call(PATHS,preset)?PATHS[preset]:null;
+}
+function levelsFor(s){
+const p=pathFor(s.preset);
+return p?p.levels:[];
+}
+function foldFor(levels,tail){
+const total=levels.length;
+const hiddenCount=total-HEAD_COUNT-tail;
+const folded=hiddenCount>=MIN_HIDDEN;
+const visible=[],hidden=[];
+for(let i=0;i<total;i++){
+if(!folded||i<HEAD_COUNT||i>=total-tail)visible.push(i);
+else hidden.push(i);
+}
+return{total,folded,visible,hidden,hiddenCount:folded?hidden.length:0};
+}
+function setPreset(id,source){
+if(typeof id!=='string')return{ok:false,reason:'bad-id'};
+if(!pathFor(id))return{ok:false,reason:'unknown-preset'};
+if(id===state.preset)return{ok:true,changed:false,preset:id};
+state.preset=id;
+state.menuOpen=false;
+state.intent=null;
+state.counts.presetSwitches++;
+const levels=levelsFor(state);
+const f=foldFor(levels,state.tail);
+state.lastNote='已切换为'+pathFor(id).name+'（共 '+f.total+' 级）：'+(f.folded?'中间 '+f.hiddenCount+' 级被省略进「…」菜单':'未达折叠临界，全部层级直接显示');
+return{ok:true,changed:true,preset:id};
+}
+function setTail(n,source){
+if(typeof n!=='number'||!Number.isInteger(n))return{ok:false,reason:'bad-tail'};
+if(n<TAIL_MIN||n>TAIL_MAX)return{ok:false,reason:'bad-tail'};
+if(n===state.tail)return{ok:true,changed:false,tail:n};
+state.tail=n;
+state.menuOpen=false;
+state.counts.tailChanges++;
+const f=foldFor(levelsFor(state),state.tail);
+state.lastNote='尾部保留级数已改为 '+n+'：'+(f.folded?'中间 '+f.hiddenCount+' 级被省略进「…」菜单':'被省略不足 '+MIN_HIDDEN+' 级，不折叠，全部层级直接显示');
+return{ok:true,changed:true,tail:n};
+}
+function setMenu(open,source){
+if(typeof open!=='boolean')return{ok:false,reason:'bad-value'};
+if(open===state.menuOpen)return{ok:true,changed:false,open};
+if(open){
+const f=foldFor(levelsFor(state),state.tail);
+if(!f.folded||f.hidden.length===0){
+state.counts.blocked++;
+state.lastNote='当前没有被省略的层级，省略菜单无内容可展开';
+return{ok:false,reason:'no-hidden'};
+}
+state.menuOpen=true;
+state.counts.menuOpens++;
+state.lastNote='已展开省略菜单：中间 '+f.hidden.length+' 级可选，Esc 关闭';
+return{ok:true,changed:true,open:true};
+}
+state.menuOpen=false;
+state.lastNote=source==='escape'?'省略菜单已关闭（Esc），焦点已归还省略按钮':'省略菜单已关闭';
+return{ok:true,changed:true,open:false};
+}
+function toggleMenu(source){
+return setMenu(!state.menuOpen,source||'toggle');
+}
+function navigateTo(index,source){
+if(typeof index!=='number'||!Number.isInteger(index))return{ok:false,reason:'bad-index'};
+const levels=levelsFor(state);
+if(index<0||index>=levels.length)return{ok:false,reason:'out-of-range'};
+const lv=levels[index];
+if(index===levels.length-1){
+state.counts.blocked++;
+state.lastNote='「'+lv.label+'」是当前页（aria-current="page"），不可点：它就是你所在的位置';
+return{ok:false,reason:'current-page'};
+}
+state.intent={preset:state.preset,index,label:lv.label};
+state.counts.navigations++;
+if(state.menuOpen)state.menuOpen=false;
+state.lastNote='导航意图：回到第 '+(index+1)+' 级「'+lv.label+'」（演示口径：只记录意图，不真的跳转，路径不变）';
+return{ok:true,changed:true,index};
+}
+function resetAll(){
+state.preset='standard';state.tail=2;state.menuOpen=false;state.intent=null;
+state.counts={navigations:0,menuOpens:0,blocked:0,presetSwitches:0,tailChanges:0};
+state.lastNote='已恢复默认：标准路径（6 级）、尾部保留 2 级';
+return{ok:true};
+}
+function summary(s){
+const levels=levelsFor(s);
+const f=foldFor(levels,s.tail);
+const hiddenSet=new Set(f.hidden);
+return{preset:s.preset,presetName:pathFor(s.preset)?pathFor(s.preset).name:'',
+tail:s.tail,total:f.total,folded:f.folded,
+visibleCount:f.visible.length+(f.folded?1:0),hiddenCount:f.hiddenCount,
+currentLabel:levels.length?levels[levels.length-1].label:'',
+levels:levels.map((lv,i)=>({index:i,id:lv.id,label:lv.label,
+role:i===levels.length-1?'current':(hiddenSet.has(i)?'hidden':'link')})),
+hiddenLabels:f.hidden.map(i=>levels[i].label),
+menuOpen:s.menuOpen,intent:s.intent,
+counts:{navigations:s.counts.navigations,menuOpens:s.counts.menuOpens,blocked:s.counts.blocked,presetSwitches:s.counts.presetSwitches,tailChanges:s.counts.tailChanges}};
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback');
+let lastAnnounce=0;
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function announce(msg){
+const now=Date.now();
+if(now-lastAnnounce<600)return;
+lastAnnounce=now;liveEl.textContent=msg;
+}
+function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function sepHtml(){return '<span class="sep" aria-hidden="true">›</span>'}
+function renderAll(){
+const s=summary(state);
+const levels=levelsFor(state);
+let html='<nav class="crumb-bar" aria-label="面包屑"><ol class="crumbs">';
+let ellipsisDone=false;
+for(const item of s.levels){
+if(item.role==='hidden'){
+if(!ellipsisDone){
+ellipsisDone=true;
+html+='<li class="crumb">'+sepHtml()+'<span class="ellipsis-wrap"><button type="button" class="ellipsis-btn" data-kind="ellipsis" aria-expanded="'+String(s.menuOpen)+'" aria-controls="crumb-menu" aria-haspopup="true" aria-label="展开被省略的 '+s.hiddenCount+' 级">…</button>'
++'<span class="crumb-menu" id="crumb-menu" role="menu" aria-label="被省略的层级"'+(s.menuOpen?'':' hidden')+'>';
+for(const h of s.levels){
+if(h.role!=='hidden')continue;
+html+='<button type="button" class="menu-item" role="menuitem" data-kind="menu-item" data-index="'+h.index+'"><span>'+escapeHtml(h.label)+'</span><span class="lv">第 '+(h.index+1)+' 级</span></button>';
+}
+html+='</span></span></li>';
+}
+continue;
+}
+const sep=item.index===0?'':sepHtml();
+if(item.role==='current'){
+html+='<li class="crumb">'+sep+'<span class="current" data-kind="current" data-index="'+item.index+'" aria-current="page">'+escapeHtml(item.label)+'</span></li>';
+}else{
+html+='<li class="crumb">'+sep+'<a class="crumb-link" href="#crumb-'+item.id+'" data-kind="crumb" data-index="'+item.index+'">'+escapeHtml(item.label)+'</a></li>';
+}
+}
+html+='</ol></nav>';
+stageEl.innerHTML=html;
+$('stat-total').textContent=String(s.total);
+$('stat-visible').textContent=String(s.visibleCount);
+$('stat-hidden').textContent=String(s.hiddenCount);
+$('stat-current').textContent=s.currentLabel;
+$('stat-counts').textContent=s.counts.navigations+' / '+s.counts.menuOpens+' / '+s.counts.blocked;
+$('stat-switch').textContent=s.counts.presetSwitches+' / '+s.counts.tailChanges;
+$('intent-line').innerHTML=s.intent
+?'最近导航意图：<b>第 '+(s.intent.index+1)+' 级「'+escapeHtml(s.intent.label)+'」</b>（演示：未真的跳转）'
+:'最近导航意图：（无）';
+$('page-title').textContent='当前页 · '+s.currentLabel;
+for(const id of ['shallow','standard','deep']) $('preset-'+id).setAttribute('aria-pressed',String(s.preset===id));
+for(let n=TAIL_MIN;n<=TAIL_MAX;n++) $('tail-'+n).setAttribute('aria-pressed',String(s.tail===n));
+}
+function focusedKey(){
+const el=document.activeElement;
+if(el&&el.dataset&&el.dataset.kind)return el.dataset.kind+':'+(el.dataset.index||'');
+return null;
+}
+function restoreFocus(key){
+if(!key)return;
+const parts=key.split(':');
+const sel=parts[1]===''?('[data-kind="'+parts[0]+'"]'):('[data-kind="'+parts[0]+'"][data-index="'+parts[1]+'"]');
+const el=stageEl.querySelector(sel);
+if(el)el.focus();
+}
+function afterChange(msg){
+const key=focusedKey();
+renderAll();
+restoreFocus(key);
+if(msg)setFeedback(msg);
+}
+function focusEllipsis(){
+const el=stageEl.querySelector('[data-kind="ellipsis"]');
+if(el)el.focus();
+}
+function focusMenuItem(pos){
+const items=[...stageEl.querySelectorAll('[data-kind="menu-item"]')];
+if(!items.length)return;
+const idx=pos==='last'?items.length-1:Math.max(0,Math.min(items.length-1,pos));
+items[idx].focus();
+}
+stageEl.addEventListener('click',e=>{
+const link=e.target.closest('[data-kind="crumb"]');
+if(link){
+e.preventDefault();
+navigateTo(Number(link.getAttribute('data-index')),'pointer');
+afterChange(state.lastNote);
+return;
+}
+const ell=e.target.closest('[data-kind="ellipsis"]');
+if(ell){
+toggleMenu('pointer');
+afterChange(state.lastNote);
+if(state.menuOpen)focusMenuItem(0);
+return;
+}
+const item=e.target.closest('[data-kind="menu-item"]');
+if(item){
+navigateTo(Number(item.getAttribute('data-index')),'menu');
+afterChange(state.lastNote);
+focusEllipsis();
+return;
+}
+const cur=e.target.closest('[data-kind="current"]');
+if(cur){
+navigateTo(Number(cur.getAttribute('data-index')),'pointer');
+afterChange(state.lastNote);
+}
+});
+stageEl.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&state.menuOpen){
+e.preventDefault();
+setMenu(false,'escape');
+afterChange(state.lastNote);
+focusEllipsis();
+return;
+}
+const item=e.target.closest('[data-kind="menu-item"]');
+if(item&&state.menuOpen){
+const items=[...stageEl.querySelectorAll('[data-kind="menu-item"]')];
+const idx=items.indexOf(item);
+if(e.key==='ArrowDown'){e.preventDefault();focusMenuItem((idx+1)%items.length);}
+else if(e.key==='ArrowUp'){e.preventDefault();focusMenuItem((idx-1+items.length)%items.length);}
+else if(e.key==='Home'){e.preventDefault();focusMenuItem(0);}
+else if(e.key==='End'){e.preventDefault();focusMenuItem('last');}
+}
+});
+document.addEventListener('click',e=>{
+if(!state.menuOpen)return;
+if(stageEl.contains(e.target))return;
+setMenu(false,'outside');
+afterChange('');
+});
+for(const id of ['shallow','standard','deep']){
+$('preset-'+id).addEventListener('click',()=>{setPreset(id,'pointer');afterChange(state.lastNote);});
+}
+for(let n=TAIL_MIN;n<=TAIL_MAX;n++){
+$('tail-'+n).addEventListener('click',()=>{setTail(n,'pointer');afterChange(state.lastNote);});
+}
+$('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
+renderAll();
+setFeedback('已就绪：标准路径共 6 级、尾部保留 2 级，中间 3 级被省略进「…」菜单；当前页为末级「2026 年逐日记录」，不可点。');
+</script>
+</body>
+</html>
