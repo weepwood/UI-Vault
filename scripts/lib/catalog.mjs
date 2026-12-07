@@ -22,7 +22,17 @@ const isStrings = value => Array.isArray(value) && value.length > 0 && value.eve
 export {normalizeEol};
 // 生成清单为紧凑 JSON：权威元数据在 catalog/assets/<id>.json 逐条维护，
 // content/assets.json 只供主站首屏加载，不手改；紧凑格式控制清单体积预算。
-export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')))+'\n';
+// 体积结构处理（第 148 轮）：生成时省略可由消费端口径无损还原的默认字段——
+// tuningGuide 为统一指南 docs/CURATED-LABS.md 时省略（主站不消费该字段，
+// 权威值保留在 catalog 源文件与 Schema 校验中）；curationStage 为初始阶段
+// draft 时省略（主站各消费点均以 draft 文案为缺省回退）。其余字段逐字段保留，
+// 不改资产 ID、路径与源数据语义。
+const MANIFEST_OMIT_DEFAULTS = [['tuningGuide','docs/CURATED-LABS.md'],['curationStage','draft']];
+export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')).map(item=>{
+  const copy={...item};
+  for(const [key,standard] of MANIFEST_OMIT_DEFAULTS) if(copy[key]===standard) delete copy[key];
+  return copy;
+}))+'\n';
 
 export function checkCategories(categories) {
   const errors=[];
