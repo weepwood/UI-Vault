@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线等高行 · 行高取齐、底部对齐与断点重组</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 等高开启与对齐标记（蓝）、--warn 页脚未对齐提示（橙）、--line 分隔线、--soft 弱底。
+   布局阈值：>=900px 双栏（左控制/读数，右卡片舞台），<900px 单栏；舞台列数随容器宽断点 1/2/3/4（<520 / <820 / <1120 / 否则，columnsForWidth），也可手动锁定 1–4 列。
+   几何模型：卡片高度由数据同源派生——纵向内边距 24 + 标题 28 + 两段间隔 16 + 页脚 30 + 正文行数 ×20（naturalHeight = 98 + 行数×20，行数 1–6 → 118–218px），渲染按同一数据定高，逻辑与渲染共用同一几何；行高 = 行内自然高最大值（rowHeightOf），行间/列间间隙 16px。
+   等高口径：按 MDN《CSS Layout Cookbook · Card》的要求口径——同组卡片等高、页脚贴卡片底部。开启时卡片被拉到行高、内部纵向 flex + 页脚 margin-top:auto 钉底，页脚偏差恒为 0，代价是拉伸空白 wastedSpace；关闭时卡片保持自然高，页脚偏差 = 行高 − 自然高，逐卡量化（footerDeviation）。卡片内部实现用 flex 纵向 + margin-top:auto（MDN 食谱正文用 grid 三行 max-content/定高/1fr 实现同一要求，本页取 flex 口径，差异见 DESIGN.md）。
+   可调交互：列数手动/自动切换（setColumns，切换时统计行高变化 changedRows 与总高差 heightDelta）、等高开关（setEqual）、种子（applySeed/nextSeed，同种子同数量卡片完全复现）、追加批次（addBatch，每批 3 张、上限 24）。
+   焦点顺序：DOM 顺序 = 行优先视觉顺序（先左到右、再下一行），orderMismatch 恒为 0——与 masonry-lab 的列容器形成对照：等高行不需要方向键双模式弥补，方向键步进 focusNeighbor 与 Tab 同序。
+   数据边界：卡片为本地种子生成的虚构商品占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card-panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="number"]{width:110px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.rows-list{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.rows-list li{border-top:1px dashed var(--line);padding:6px 0;font-variant-numeric:tabular-nums}
+.rows-list li:first-child{border-top:none}
+.board{display:grid;gap:16px;align-items:start}
+.card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px;display:flex;flex-direction:column;overflow:hidden;transition:height .18s ease}
+.card h3{margin:0;font-size:15px;height:28px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .specs{margin-top:8px}
+.card .spec{height:20px;line-height:20px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px dashed var(--soft)}
+.card .foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;height:38px}
+.card .price{font-weight:700;font-variant-numeric:tabular-nums}
+.card .meta{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.off .foot{border-top:2px dashed var(--warn)}
+.card .dev{font-size:11.5px;color:var(--warn);font-weight:600}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线等高行 · 行高取齐、底部对齐与断点重组</h1>
+<p class="sub">虚构演示（布局实验）：种子生成内容行数不等的商品卡片（自然高 118–218px）。按行分组后行高取行内最大值：等高开启时卡片被拉到行高、页脚钉底对齐（偏差 0，代价是拉伸空白）；关闭时卡片保持自然高，页脚偏差逐卡量化。列数随容器断点 1/2/3/4 或手动切换，切换时统计行高变化。与 masonry-lab 的列高贪心（故意不齐）正好相反。状态只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card-panel side">
+<h2>列数</h2>
+<div class="row" role="group" aria-label="列数" id="col-btns"></div>
+<h2 style="margin-top:18px">等高与页脚对齐</h2>
+<div class="row">
+<button class="act" type="button" id="equal-toggle" aria-pressed="true">等高：开</button>
+</div>
+<p class="muted">开启：卡片拉到行高，页脚 <code>margin-top:auto</code> 钉底；关闭：自然高度参差，页脚顶边以橙色虚线标出未对齐，偏差读数见统计。</p>
+<h2 style="margin-top:18px">卡片与种子</h2>
+<div class="row">
+<label class="muted" for="seed-input">种子</label>
+<input type="number" id="seed-input" value="42" step="1">
+<button class="act" type="button" id="seed-apply">应用</button>
+<button class="act" type="button" id="seed-next">换种子</button>
+</div>
+<div class="row">
+<button class="act primary" type="button" id="add-batch">追加 3 张</button>
+<button class="act" type="button" id="reset">重置</button>
+</div>
+<h2 style="margin-top:18px">布局读数</h2>
+<div class="stats" id="stats"></div>
+<h2 style="margin-top:18px">逐行行高</h2>
+<ul class="rows-list" id="rows-list"></ul>
+<p class="muted">键盘：Tab 顺序与视觉顺序一致（行优先，错位恒为 0）；聚焦卡片后方向键同序步进，Home/End 到首/尾卡。这与瀑布流列容器的 Tab 错位形成对照——等高行不需要额外的焦点弥补模式。</p>
+</div>
+<section class="card-panel" aria-label="卡片舞台">
+<h2>云岭户外补给站 · 本周上架（虚构商品卡片）</h2>
+<div class="board" id="board"></div>
+<div class="feedback" id="feedback">正在生成卡片…</div>
+</section>
+</div>
+<footer>等高卡片布局方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Card">MDN Web Docs · CSS Layout Cookbook — Card</a>（要求：同组卡片等高、可选页脚贴卡片底部、卡片在两个维度上对齐；外层网格使同行卡片等高，卡内以轨道/弹性分配让页脚贴底，MDN contributors，CC-BY-SA 2.5），未复制 MDN 示例代码。卡片文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const PAD_V=24;
+const TITLE_H=28;
+const SECTION_GAPS=16;
+const FOOTER_H=30;
+const LINE_H=20;
+const ROW_GAP=16;
+const INITIAL_COUNT=9;
+const BATCH_SIZE=3;
+const MAX_CARDS=24;
+const DEFAULT_SEED=42;
+const THEMES=['云岭三季帐篷','雾岛钛杯 450','松风登山杖','岩羊睡袋 −5℃','星野头灯','溪谷折叠椅','岚山雨衣','砾石水壶 1L','苔原地垫','风吟炉头','雪线冰爪','林间吊床'];
+const state={seed:DEFAULT_SEED,count:INITIAL_COUNT,columns:3,auto:true,equal:true,regroups:0,toggles:0,batches:0,lastRegroup:null};
+function mulberry32(seed){
+  let a=seed>>>0;
+  return function(){
+    a=(a+0x6D2B79F5)>>>0;
+    let t=a;
+    t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function makeCard(rng,index){
+  const theme=THEMES[Math.floor(rng()*THEMES.length)];
+  const lines=1+Math.floor(rng()*6);
+  const price=39+Math.floor(rng()*60)*10;
+  return {index:index,title:theme,lines:lines,price:price};
+}
+function generateCards(seed,count){
+  const rng=mulberry32(seed);
+  const cards=[];
+  const n=Math.max(0,Math.min(MAX_CARDS,Math.round(count)));
+  for(let i=0;i<n;i++)cards.push(makeCard(rng,i));
+  return cards;
+}
+function currentCards(){return generateCards(state.seed,state.count);}
+function naturalHeight(card){return PAD_V+TITLE_H+SECTION_GAPS+FOOTER_H+card.lines*LINE_H;}
+function groupRows(cards,cols){
+  const rows=[];
+  for(let i=0;i<cards.length;i+=cols)rows.push(cards.slice(i,i+cols));
+  return rows;
+}
+function rowHeightOf(rowCards){
+  let m=0;
+  for(const c of rowCards)m=Math.max(m,naturalHeight(c));
+  return m;
+}
+function layoutFor(cards,cols,equal){
+  const groups=groupRows(cards,cols);
+  const rows=groups.map(g=>({cards:g,height:rowHeightOf(g)}));
+  let total=0;
+  for(const r of rows)total+=r.height;
+  if(rows.length>1)total+=ROW_GAP*(rows.length-1);
+  return {rows:rows,totalHeight:total};
+}
+function cardHeightFor(card,row,equal){return equal?row.height:naturalHeight(card);}
+function footerDeviation(cards,cols,equal){
+  const layout=layoutFor(cards,cols,equal);
+  const devs=[];
+  for(const row of layout.rows){
+    for(const card of row.cards)devs.push(row.height-cardHeightFor(card,row,equal));
+  }
+  return devs;
+}
+function alignmentStats(cards,cols,equal){
+  const layout=layoutFor(cards,cols,equal);
+  const devs=footerDeviation(cards,cols,equal);
+  let maxDev=0,sumDev=0,misaligned=0,wasted=0;
+  for(const d of devs){maxDev=Math.max(maxDev,d);sumDev+=d;if(d>0)misaligned+=1;}
+  if(equal){
+    for(const row of layout.rows)for(const card of row.cards)wasted+=row.height-naturalHeight(card);
+  }
+  return {
+    rows:layout.rows.length,rowHeights:layout.rows.map(r=>r.height),totalHeight:layout.totalHeight,
+    maxDeviation:maxDev,meanDeviation:devs.length?Math.round(sumDev/devs.length*10)/10:0,
+    misaligned:misaligned,wastedSpace:wasted
+  };
+}
+function columnsForWidth(w){
+  if(typeof w!=='number'||!Number.isFinite(w))return null;
+  if(w<520)return 1;
+  if(w<820)return 2;
+  if(w<1120)return 3;
+  return 4;
+}
+function clampColumns(n){
+  if(typeof n!=='number'||!Number.isFinite(n))return null;
+  return Math.max(1,Math.min(4,Math.round(n)));
+}
+function setColumns(n,fromAuto){
+  const v=clampColumns(n);
+  if(v===null||v===state.columns)return false;
+  const cards=currentCards();
+  const before=layoutFor(cards,state.columns,state.equal);
+  const after=layoutFor(cards,v,state.equal);
+  let changed=0;
+  const span=Math.max(before.rows.length,after.rows.length);
+  for(let i=0;i<span;i++){
+    const b=before.rows[i],a=after.rows[i];
+    if(!b||!a||b.height!==a.height)changed+=1;
+  }
+  state.columns=v;
+  state.auto=!!fromAuto;
+  state.regroups+=1;
+  state.lastRegroup={from:before.rows.length,to:after.rows.length,changedRows:changed,heightDelta:after.totalHeight-before.totalHeight};
+  return true;
+}
+function setEqual(v){
+  if(typeof v!=='boolean'||v===state.equal)return false;
+  state.equal=v;
+  state.toggles+=1;
+  return true;
+}
+function applySeed(v){
+  if(typeof v!=='number'||!Number.isFinite(v))return false;
+  const s=Math.round(v)>>>0;
+  if(s===state.seed)return false;
+  state.seed=s;
+  return true;
+}
+function nextSeed(){state.seed=(state.seed+1)>>>0;return true;}
+function addBatch(){
+  if(state.count>=MAX_CARDS)return false;
+  state.count=Math.min(MAX_CARDS,state.count+BATCH_SIZE);
+  state.batches+=1;
+  return true;
+}
+function focusNeighbor(index,dir,cols,count){
+  if(typeof index!=='number'||!Number.isFinite(index))return 0;
+  const i=Math.max(0,Math.min(count-1,Math.round(index)));
+  const rowStart=Math.floor(i/cols)*cols;
+  const rowEnd=Math.min(count-1,rowStart+cols-1);
+  if(dir==='left')return Math.max(rowStart,i-1);
+  if(dir==='right')return Math.min(rowEnd,i+1);
+  if(dir==='up')return i-cols>=0?i-cols:i;
+  if(dir==='down')return i+cols<count?i+cols:i;
+  if(dir==='home')return 0;
+  if(dir==='end')return count-1;
+  return i;
+}
+function orderMismatch(cards,cols){
+  const groups=groupRows(cards,cols);
+  const visual=[];
+  for(const g of groups)for(const c of g)visual.push(c.index);
+  let mismatch=0;
+  for(let pos=0;pos<cards.length;pos++)if(visual[pos]!==cards[pos].index)mismatch+=1;
+  return mismatch;
+}
+function resetLayout(){
+  state.seed=DEFAULT_SEED;state.count=INITIAL_COUNT;state.columns=3;state.auto=true;
+  state.equal=true;state.regroups=0;state.toggles=0;state.batches=0;state.lastRegroup=null;
+  return true;
+}
+function summary(){
+  const cards=currentCards();
+  const st=alignmentStats(cards,state.columns,state.equal);
+  return {
+    seed:state.seed,count:state.count,columns:state.columns,auto:state.auto,equal:state.equal,
+    rows:st.rows,rowHeights:st.rowHeights,totalHeight:st.totalHeight,
+    maxDeviation:st.maxDeviation,meanDeviation:st.meanDeviation,misaligned:st.misaligned,
+    wastedSpace:st.wastedSpace,mismatch:orderMismatch(cards,state.columns),
+    regroups:state.regroups,toggles:state.toggles,batches:state.batches,lastRegroup:state.lastRegroup
+  };
+}
+// === LOGIC END ===
+const SPECS=['重量与体积见规格表','防水指数 3000mm','展开尺寸 210×130cm','收纳体积 42×14cm','适用季节：三季','质保两年，终身维修'];
+const $=id=>document.getElementById(id);
+const board=$('board'),feedback=$('feedback'),live=$('live'),stats=$('stats'),rowsList=$('rows-list'),seedInput=$('seed-input'),equalToggle=$('equal-toggle');
+let lastLive='',focusedIndex=0,syncingWidth=false;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setFeedback(msg){feedback.textContent=msg;}
+function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
+function specLines(card){
+  let html='';
+  for(let k=0;k<card.lines;k++)html+='<div class="spec">'+escapeHtml(SPECS[(card.index*2+k)%SPECS.length])+'</div>';
+  return html;
+}
+function renderBoard(){
+  const cards=currentCards();
+  const layout=layoutFor(cards,state.columns,state.equal);
+  board.style.gridTemplateColumns='repeat('+state.columns+',1fr)';
+  let html='';
+  for(const row of layout.rows){
+    for(const card of row.cards){
+      const h=cardHeightFor(card,row,state.equal);
+      const dev=row.height-h;
+      html+='<article class="card'+(state.equal?'':' off')+'" tabindex="0" data-index="'+card.index+'" style="height:'+h+'px" aria-label="卡片 '+(card.index+1)+'：'+escapeHtml(card.title)+'，自然高 '+naturalHeight(card)+'px'+(state.equal?'，已拉齐到行高 '+row.height+'px':'，页脚偏差 '+dev+'px')+'">'
+        +'<h3>'+escapeHtml(card.title)+'</h3>'
+        +'<div class="specs">'+specLines(card)+'</div>'
+        +'<div class="foot"><span class="price">¥'+card.price+'</span>'
+        +(state.equal?'<span class="meta">自然 '+naturalHeight(card)+' · 行高 '+row.height+'</span>':'<span class="dev">偏差 '+dev+'px</span>')
+        +'</div></article>';
+    }
+  }
+  board.innerHTML=html;
+}
+function renderStats(){
+  const s=summary();
+  stats.innerHTML=
+    '<div><b>'+s.count+'</b><span>卡片数</span></div>'+
+    '<div><b>'+s.columns+' 列</b><span>'+(s.auto?'自动断点':'手动锁定')+'</span></div>'+
+    '<div><b>'+s.rows+'</b><span>行数</span></div>'+
+    '<div><b>'+s.totalHeight+'px</b><span>总高度</span></div>'+
+    '<div><b>'+s.maxDeviation+'px</b><span>最大页脚偏差</span></div>'+
+    '<div><b>'+s.misaligned+'</b><span>未对齐卡片</span></div>'+
+    '<div><b>'+s.wastedSpace+'px</b><span>等高拉伸空白</span></div>'+
+    '<div><b>'+s.mismatch+'</b><span>Tab 顺序错位</span></div>'+
+    '<div><b>'+s.regroups+'</b><span>列数重组次数</span></div>';
+  const cards=currentCards();
+  const groups=groupRows(cards,state.columns);
+  let html='';
+  groups.forEach((g,i)=>{
+    html+='<li>第 '+(i+1)+' 行 · 行高 '+rowHeightOf(g)+'px · 自然高 '+g.map(c=>naturalHeight(c)).join(' / ')+'px</li>';
+  });
+  rowsList.innerHTML=html;
+  equalToggle.setAttribute('aria-pressed',String(s.equal));
+  equalToggle.textContent='等高：'+(s.equal?'开':'关');
+  document.querySelectorAll('#col-btns button').forEach(b=>{
+    const isAuto=b.dataset.cols==='auto';
+    b.setAttribute('aria-pressed',String(isAuto?s.auto:(!s.auto&&Number(b.dataset.cols)===s.columns)));
+  });
+}
+function renderAll(){
+  const hadFocus=document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('card');
+  renderBoard();renderStats();
+  if(hadFocus){const el=board.querySelector('[data-index="'+focusedIndex+'"]');if(el)el.focus();}
+}
+function describeState(){
+  const s=summary();
+  return s.columns+' 列 '+s.rows+' 行、总高 '+s.totalHeight+'px；'
+    +(s.equal?'等高开启，页脚偏差 0，拉伸空白 '+s.wastedSpace+'px。':'等高关闭，最大页脚偏差 '+s.maxDeviation+'px、'+s.misaligned+' 张未对齐。');
+}
+function afterChange(action){
+  renderAll();
+  const msg=action+'：'+describeState();
+  setFeedback(msg);
+  announce(msg);
+}
+function doSetColumns(n,fromAuto,label){
+  if(setColumns(n,fromAuto)){
+    const r=summary().lastRegroup;
+    afterChange(label+'（行数 '+r.from+'→'+r.to+'，'+r.changedRows+' 行行高变化，总高差 '+(r.heightDelta>=0?'+':'')+r.heightDelta+'px）');
+  }else setFeedback('列数不变：'+label+'未生效（已是当前列数或取值无效）。');
+}
+function doToggleEqual(){
+  if(setEqual(!state.equal))afterChange(state.equal?'已开启等高':'已关闭等高');
+}
+function doApplySeed(){
+  const v=Number(seedInput.value);
+  if(applySeed(v))afterChange('已应用种子 '+summary().seed);
+  else setFeedback('种子不变：请输入有效数字（与当前种子不同）。');
+}
+function doNextSeed(){
+  nextSeed();
+  seedInput.value=String(state.seed);
+  afterChange('已换种子 '+state.seed);
+}
+function doAddBatch(){
+  if(addBatch())afterChange('已追加 '+BATCH_SIZE+' 张');
+  else setFeedback('已达卡片上限 '+MAX_CARDS+' 张，不能再追加。');
+}
+function onBoardKeydown(e){
+  const el=document.activeElement;
+  if(!el||!el.classList||!el.classList.contains('card'))return;
+  const idx=Number(el.dataset.index);
+  let dir=null;
+  if(e.key==='ArrowLeft')dir='left';
+  else if(e.key==='ArrowRight')dir='right';
+  else if(e.key==='ArrowUp')dir='up';
+  else if(e.key==='ArrowDown')dir='down';
+  else if(e.key==='Home')dir='home';
+  else if(e.key==='End')dir='end';
+  if(!dir)return;
+  e.preventDefault();
+  focusedIndex=focusNeighbor(idx,dir,state.columns,state.count);
+  const target=board.querySelector('[data-index="'+focusedIndex+'"]');
+  if(target)target.focus();
+}
+const colBtns=$('col-btns');
+[1,2,3,4].forEach(n=>{
+  const b=document.createElement('button');
+  b.className='act';b.type='button';b.dataset.cols=String(n);b.textContent=n+' 列';
+  b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',()=>doSetColumns(n,false,'已手动锁定 '+n+' 列'));
+  colBtns.appendChild(b);
+});
+const autoBtn=document.createElement('button');
+autoBtn.className='act';autoBtn.type='button';autoBtn.dataset.cols='auto';autoBtn.textContent='自动断点';
+autoBtn.setAttribute('aria-pressed','true');
+autoBtn.addEventListener('click',()=>{
+  state.auto=true;
+  const n=columnsForWidth(board.clientWidth);
+  if(n!==null&&n!==state.columns)doSetColumns(n,true,'已切回自动断点');
+  else{renderStats();setFeedback('已切回自动断点：当前容器宽对应 '+state.columns+' 列。');}
+});
+colBtns.appendChild(autoBtn);
+equalToggle.addEventListener('click',doToggleEqual);
+$('seed-apply').addEventListener('click',doApplySeed);
+$('seed-next').addEventListener('click',doNextSeed);
+$('add-batch').addEventListener('click',doAddBatch);
+$('reset').addEventListener('click',()=>{resetLayout();seedInput.value=String(state.seed);afterChange('已重置');});
+board.addEventListener('keydown',onBoardKeydown);
+board.addEventListener('focusin',e=>{
+  if(e.target&&e.target.classList&&e.target.classList.contains('card'))focusedIndex=Number(e.target.dataset.index);
+});
+if(typeof ResizeObserver!=='undefined'){
+  let timer=null;
+  const ro=new ResizeObserver(()=>{
+    if(!state.auto||syncingWidth)return;
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(()=>{
+      const n=columnsForWidth(board.clientWidth);
+      if(n!==null&&n!==state.columns)doSetColumns(n,true,'容器断点变化');
+    },150);
+  });
+  ro.observe(board);
+}
+renderAll();
+setFeedback('已载入：种子 '+state.seed+' 生成 '+state.count+' 张卡片。'+describeState());
+</script>
+</body>
+</html>

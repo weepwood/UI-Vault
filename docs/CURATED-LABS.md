@@ -1117,6 +1117,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考长按手势方向，**没有复制 Motion 源码或图标**，未引入其依赖；充能状态机代码为独立实现。按钮文案均为自写虚构。
 - 链式内嵌第 117 轮（2026-12-07，主题：长按蓄力实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 124. [在线等高行 · 行高取齐、底部对齐与断点重组](../demos/curated/equal-height-lab/index.html)
+
+- 来源：[MDN Web Docs · CSS Layout Cookbook — Card](https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Card) 的等高卡片食谱（要求：同组卡片应当等高、可选页脚应贴在卡片底部、卡片组在横竖两个维度上对齐；外层 grid 使同行卡片同高，卡内以 grid 轨道 max-content/定高/1fr 吸收多余空间让页脚贴底，并注明 flexbox 也可实现卡内分配、跨卡对齐内部组件需 subgrid）；实施前实际打开官方页面核实，上游 MDN Web Docs（MDN contributors）文档许可为 CC-BY-SA 2.5，复用已注册参考项目 `ref-mdn-web-docs`（源码仓 mdn/content）。
+- 文件：`demos/curated/equal-height-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；卡片文案为本地虚构商品占位，状态只在页面内存，不联网、不保存数据。行高派生、偏差量化与重组统计状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第六篇 layout 类 curated 实验，与 masonry-lab 构成相反策略对照。
+- 当前能力：确定性种子（`mulberry32`）整批重演生成内容行数不等的虚构卡片（正文 1–6 行、自然高 = 98 + 行数×20 = 118–218px，几何由数据同源派生、渲染按同一数据定高）；`groupRows` 按行优先分组、`rowHeightOf` 取行内最大值、`layoutFor` 派生逐行行高与总高；等高开启时卡片拉到行高、内部纵向 flex + 页脚 `margin-top:auto` 钉底，`footerDeviation` 恒为 0，代价是 `wastedSpace` 拉伸空白（默认盘面 260px）；关闭时卡片保持自然高，偏差 = 行高 − 自然高逐卡量化（默认盘面最大 60px、6 张未对齐），未对齐卡片页脚以橙色虚线标出；列数随舞台容器断点 1/2/3/4（`columnsForWidth`，ResizeObserver 防抖跟随）或手动锁定，改列数单入口 `setColumns` 切换时统计行数变化、行高变化行数 `changedRows` 与总高差 `heightDelta` 并播报；种子应用/换种子、追加批次（每批 3 张、上限 24）与重置共用同一状态机；DOM 行优先顺序与视觉顺序一致、`orderMismatch` 真实计算恒为 0，方向键步进 `focusNeighbor` 与 Tab 同序（与瀑布流列容器的 Tab 错位形成对照）；aria-live 节流播报、`prefers-reduced-motion` 时关停高度过渡。与 masonry-lab 的区别是按行取齐而非按列贪心塞入（对方故意不齐、无行概念、追加不移动旧卡），与 sticky-footer-lab 的区别是卡片组内页脚对齐而非整页骨架页脚定位模式，与 virtual-scroll-lab 的区别是自然高不等、核心在取齐与偏差量化（对方行高外部给定一致、核心在窗口渲染）。
+- 优先精调：行高取最大值的口径与尾行处理、等高开关的偏差/空白量化口径、卡内 flex 与 grid 轨道实现选型、断点阈值与重组统计口径、正文行数分布。
+- 授权边界：仅参考等高卡片布局方向，**没有复制 MDN 示例代码**，未引入其依赖；行高派生与重组统计代码为独立实现。卡片文案均为自写虚构。
+- 链式内嵌第 118 轮（2026-12-07，主题：等高卡片行布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
