@@ -14,7 +14,7 @@ export function useCatalogResults(state){
     ?tagAssets.filter(createCatalogFacetMatcher(selectedFacets)):tagAssets,[tagAssets,selectedFacets]);
   // Only compact an unqualified browse, never search, favorites or explicit facets.
   const compact=!query?.trim()&&!favoritesOnly&&!importedOnly&&!curatedOnly&&!reuse&&
-    (category==='all'||category==='style')&&!Object.values(selectedFacets).some(value=>facetSelection(value).length);
+    (category==='all'||category==='style')&&(!state.groupBy||state.groupBy==='none')&&sort!=='project'&&!Object.values(selectedFacets).some(value=>facetSelection(value).length);
   const theme=consolidatedThemeOf(state.active);
   const activeId=theme&&theme.alternate===state.active?.id?state.active.id:null;
   const filtered=useMemo(()=>compact?compactThemeBrowse(matches,{activeId,favorites}):matches,[matches,compact,activeId,favorites]);

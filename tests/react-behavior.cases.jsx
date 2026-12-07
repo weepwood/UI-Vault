@@ -348,6 +348,10 @@ test('同主题目录默认精简，搜索、筛选、收藏及当前预览仍�
   const {rerender,unmount}=render(<Probe value={state}/>);
   try{
     assert.deepEqual(observed.filtered.map(a=>a.id),[primary.id]);
+    rerender(<Probe value={{...state,groupBy:'project'}}/>);
+    assert.equal(observed.filtered.length,2);
+    rerender(<Probe value={{...state,sort:'project'}}/>);
+    assert.equal(observed.filtered.length,2);
     rerender(<Probe value={{...state,active:alternate}}/>);
     assert.equal(observed.filtered.length,2);
     rerender(<Probe value={{...state,query:'Glassmorphism'}}/>);
