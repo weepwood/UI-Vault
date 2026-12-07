@@ -1081,6 +1081,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考点按手势方向，**没有复制 Motion 源码或图标**，未引入其依赖；几何半径、双段时序与并发回收状态机代码为独立实现。元素文案均为自写虚构。
 - 链式内嵌第 113 轮（2026-12-07，主题：指针涟漪实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
+## 120. [在线对比分隔 · 双栏拖拽、比例钳制与键盘步进](../demos/curated/split-pane-lab/index.html)
+
+- 来源：[W3C APG · Window Splitter Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/) 的可变分隔条方向（分隔条值表示主栏大小、可在允许范围内任意定位、可访问名与主栏名一致；键盘 ←/→ 移动、Enter 折叠/恢复主栏、Home/End 到最小/最大；role=separator + aria-valuenow/min/max + aria-controls 指向主栏）；实施前实际打开官方模式页核实，上游 W3C / w3c/aria-practices 为 W3C Software and Document License，复用已注册参考项目 `ref-w3c-apg`。模式页注明其功能示例仍在开发中，本实验按模式页的键盘与 ARIA 规范条目实现，无官方示例可移植。
+- 文件：`demos/curated/split-pane-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；双栏文案为本地虚构占位，状态只在页面内存，不联网、不保存数据。比例钳制、吸附与折叠恢复状态机为自写，取舍写在同目录 `DESIGN.md`。本资产登记为 `layout` 类，是链式内嵌第四篇 layout 类 curated 实验。
+- 当前能力：虚构「雾岛台灯」修订前 / 修订后说明双栏，中隔一条可聚焦分隔条（role=separator、aria-orientation=vertical、aria-controls 指向主栏）；改比例单入口 `setPct`——指针拖拽（setPointerCapture、按舞台 rect 换算占比）、键盘步进、按钮、Home/End、双击复位、Enter 折叠共用同一状态机；`clampPct` 双重钳制：名义比例 15%–85% 与双侧最小像素宽（左 180px / 右 240px）联动，标称宽 960px 时有效范围收窄为 18.9%–74.7%，分隔条 aria-valuemin/max 写当前有效范围而非名义 0/100；吸附刻度 25/50/75%（容差 ±1.5%）**只作用于指针拖拽**，键盘步进不吸附以免在刻度附近被吸回卡死；`toggleCollapse` 按 APG Enter 口径折叠到有效最小值并保存上一比例、再按恢复（本页折叠保留最小可读宽而非完全隐藏，差异与理由写在 DESIGN）；舞台实测宽经 `setWidth` 回填、变窄时立即重钳制，占比与双侧像素读数由 `paneWidths`/`valueText`/`summary` 同源派生，aria-live 只在离散操作时播报、拖拽中只更新 aria-valuetext；`prefers-reduced-motion` 时关停过渡直接落位。与 kanban-drag-lab 的区别是被拖的是分隔条本身而非内容卡片，与 desktop-shell 附带分栏的区别是分栏状态机独立成实验（对方为工作台内部功能），与 diff-viewer-lab 的区别是研究栏宽比例而非行级差异。
+- 优先精调：比例与像素双重钳制的接管点、吸附刻度与容差及只拖拽吸附的取舍、键盘步长与边界手感、Enter 折叠保留最小宽的口径、分隔条热区与播报频率。
+- 授权边界：仅参考交互方向，**没有复制或移植 W3C APG 示例源码**，未引入其依赖；钳制、吸附与折叠状态机代码为独立实现。双栏文案均为自写虚构。
+- 链式内嵌第 114 轮（2026-12-07，主题：双栏对比拖拽分隔布局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

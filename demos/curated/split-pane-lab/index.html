@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线对比分隔 · 双栏拖拽、比例钳制与键盘步进</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 主操作与分隔条（蓝）、--line 分隔线、--hl 修订后新增行底色、--del 修订前删除行底色、--soft 弱底。
+   布局阈值：>=900px 双栏（左控制/读数，右对比舞台），<900px 单栏；舞台标称宽 CONTAINER_W=960、分隔条 SPLITTER_W=10，实际宽度以舞台实测为准（setWidth 回填），逻辑读数与渲染共用同一 state.pct。
+   可调交互：左栏占比 MIN_PCT=15% / MAX_PCT=85% 比例钳制，与双侧最小像素宽 MIN_LEFT_PX=180 / MIN_RIGHT_PX=240 联动钳制（标称宽下有效范围约 18.9%–74.7%，像素下限优先）；吸附刻度 SNAP_POINTS=25/50/75%、容差 SNAP_TOLERANCE=1.5%，且吸附只作用于指针拖拽，键盘步进不吸附以免在刻度附近卡住；键盘步长 STEP_SMALL=1% / STEP_LARGE=5%（Shift），Home/End 到有效边界，Enter 折叠到最小/恢复上一比例（APG 口径），双击复位 50%。
+   分隔条 role=separator + aria-valuenow/valuetext/min/max（APG Window Splitter），aria-controls 指向主栏（左栏）；拖拽与键盘共用 setPct 单入口，读数（占比/双侧像素/有效范围）同源派生。
+   与 kanban-drag-lab 的区别：对方是卡片跨列拖拽排序，本实验是分隔条改双栏比例；与 desktop-shell 附带分栏的区别：对方分栏是工作台内部功能、未独立成实验，本实验把比例状态机单独摊开可精调。
+   数据边界：双栏文案为本地虚构产品说明占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--hl:#e6f4ea;--del:#fdecea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{position:sticky;top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.splitter:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{display:grid;grid-template-columns:1fr 10px 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;min-height:320px}
+@media(prefers-reduced-motion:no-preference){.stage{transition:grid-template-columns .18s ease}.stage.dragging{transition:none}}
+.pane{padding:14px 16px;overflow:hidden;min-width:0}
+.pane h3{margin:0 0 8px;font-size:15px}
+.pane p{margin:0 0 8px;font-size:13.5px}
+.pane ul{margin:0;padding-left:18px;font-size:13.5px}
+.pane .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);margin-bottom:8px}
+.pane-after{background:#fbfcfb}
+.chg{background:var(--hl);border-radius:4px;padding:0 2px}
+.old{background:var(--del);border-radius:4px;padding:0 2px}
+.splitter{background:linear-gradient(to right,transparent 3px,var(--line) 3px,var(--line) 7px,transparent 7px);cursor:col-resize;touch-action:none;position:relative}
+.splitter::after{content:"";position:absolute;top:50%;left:50%;width:4px;height:44px;transform:translate(-50%,-50%);border-radius:2px;background:var(--accent);opacity:.55}
+.splitter:hover::after,.splitter:focus-visible::after{opacity:1}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>在线对比分隔 · 双栏拖拽、比例钳制与键盘步进</h1>
+<p class="sub">虚构演示（布局实验）：左右两栏是同一款虚构产品「雾岛台灯」的修订前 / 修订后说明文案，中间分隔条可指针拖拽改比例。比例受 15%–85% 与双侧最小像素宽双重钳制，拖拽时可吸附 25/50/75% 刻度；分隔条是可聚焦的 separator 控件，方向键步进、Home/End 到边界、Enter 折叠/恢复、双击复位。状态只在页面内存，不联网。</p>
+<div class="grid">
+<div class="card side">
+<h2>分隔控制</h2>
+<div class="row">
+<button class="act" type="button" id="snap-toggle" aria-pressed="true">吸附刻度：开</button>
+<button class="act" type="button" id="reset-pct">复位 50%</button>
+<button class="act" type="button" id="collapse-toggle">折叠左栏</button>
+</div>
+<div class="row" role="group" aria-label="键盘等价步进">
+<button class="act" type="button" id="step-dec-lg">−5%</button>
+<button class="act" type="button" id="step-dec">−1%</button>
+<button class="act" type="button" id="step-inc">+1%</button>
+<button class="act" type="button" id="step-inc-lg">+5%</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="go-min">Home · 到最小</button>
+<button class="act" type="button" id="go-max">End · 到最大</button>
+</div>
+<h2 style="margin-top:18px">比例读数</h2>
+<div class="stats" id="stats"></div>
+<p class="muted" id="range-info"></p>
+<p class="muted">键盘（聚焦分隔条）：←/→ 步进 1%，Shift+←/→ 步进 5%，Home/End 到有效边界，Enter 折叠左栏到最小宽度、再按恢复到折叠前比例。吸附只作用于指针拖拽：键盘步进不吸附，否则在刻度附近会被吸回原地。有效范围由容器实际宽度联动：容器越窄，双侧最小像素宽（左 180px / 右 240px）越早接管比例上下限。</p>
+</div>
+<section class="card" aria-label="双栏对比舞台">
+<h2>雾岛台灯说明文案 · 修订对比（虚构）</h2>
+<div class="stage" id="stage">
+<article class="pane pane-before" id="pane-left" aria-labelledby="pane-left-title">
+<span class="tag">主栏 · primary pane</span>
+<h3 id="pane-left-title">修订前 · 产品说明</h3>
+<p>雾岛台灯采用三档亮度调节，<span class="old">通过机身旋钮切换</span>，适合书桌与床头使用。</p>
+<p>灯体为铝合金材质，底座配重保证倾斜 15° 内不倾倒。<span class="old">保修期为一年。</span></p>
+<ul>
+<li>色温 4000K 单档</li>
+<li>线长 1.2 米</li>
+<li><span class="old">不支持定时关闭</span></li>
+</ul>
+</article>
+<div class="splitter" id="splitter" role="separator" tabindex="0" aria-orientation="vertical" aria-label="修订前文案栏" aria-controls="pane-left" aria-valuemin="19" aria-valuemax="75" aria-valuenow="50" aria-valuetext="左栏占 50%，约 475 像素；右栏约 475 像素"></div>
+<article class="pane pane-after" id="pane-right" aria-labelledby="pane-right-title">
+<span class="tag">次栏 · secondary pane</span>
+<h3 id="pane-right-title">修订后 · 产品说明</h3>
+<p>雾岛台灯采用无级亮度调节，<span class="chg">通过触控滑带与 App 双路切换</span>，适合书桌与床头使用。</p>
+<p>灯体为铝合金材质，底座配重保证倾斜 15° 内不倾倒。<span class="chg">保修期延长为三年。</span></p>
+<ul>
+<li>色温 2700K–5000K 可调</li>
+<li>线长 1.8 米</li>
+<li><span class="chg">支持 30 分钟定时关闭</span></li>
+</ul>
+</article>
+</div>
+<div class="feedback" id="feedback">正在载入对比舞台…</div>
+</section>
+</div>
+<footer>分隔条交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/">W3C APG · Window Splitter Pattern</a>（可变分隔条、separator 的 aria-valuenow/min/max 与 aria-controls、方向键/Home/End/Enter 折叠口径，W3C Software and Document License），未复制或移植 APG 示例源码。双栏文案均为自写虚构。</footer>
+<p class="sr" aria-live="polite" id="live"></p>
+</main>
+<script>
+'use strict';
+// === LOGIC START ===
+const CONTAINER_W=960;
+const SPLITTER_W=10;
+const MIN_PCT=15,MAX_PCT=85;
+const MIN_LEFT_PX=180,MIN_RIGHT_PX=240;
+const STEP_SMALL=1,STEP_LARGE=5;
+const SNAP_POINTS=[25,50,75],SNAP_TOLERANCE=1.5;
+const DEFAULT_PCT=50,MIN_WIDTH=440;
+const state={pct:DEFAULT_PCT,snap:true,width:CONTAINER_W,prevPct:null,adjustments:0};
+function usableWidth(w){return Math.max(0,w-SPLITTER_W);}
+function minPctFor(w){
+  const u=usableWidth(w);
+  if(u<=0)return MIN_PCT;
+  return Math.max(MIN_PCT,MIN_LEFT_PX/u*100);
+}
+function maxPctFor(w){
+  const u=usableWidth(w);
+  if(u<=0)return MAX_PCT;
+  return Math.min(MAX_PCT,100-MIN_RIGHT_PX/u*100);
+}
+function round1(v){return Math.round(v*10)/10;}
+function clampPct(pct,w){
+  if(typeof pct!=='number'||!Number.isFinite(pct))return null;
+  const lo=minPctFor(w),hi=maxPctFor(w);
+  if(hi<lo)return round1(lo);
+  return round1(Math.min(Math.max(pct,lo),hi));
+}
+function snapPct(pct){
+  if(typeof pct!=='number'||!Number.isFinite(pct))return pct;
+  let best=null,bestDist=Infinity;
+  for(const p of SNAP_POINTS){const d=Math.abs(pct-p);if(d<bestDist){bestDist=d;best=p;}}
+  return bestDist<=SNAP_TOLERANCE?best:pct;
+}
+function setPct(pct,opts){
+  let v=pct;
+  if(state.snap&&opts&&opts.snap===true)v=snapPct(v);
+  v=clampPct(v,state.width);
+  if(v===null)return false;
+  if(v===state.pct)return false;
+  state.pct=v;state.adjustments+=1;return true;
+}
+function stepPct(delta){
+  if(typeof delta!=='number'||!Number.isFinite(delta))return false;
+  return setPct(state.pct+delta,{snap:false});
+}
+function resetPct(){return setPct(DEFAULT_PCT,{snap:false});}
+function goBoundary(which){
+  if(which==='min')return setPct(minPctFor(state.width),{snap:false});
+  if(which==='max')return setPct(maxPctFor(state.width),{snap:false});
+  return false;
+}
+function toggleCollapse(){
+  const min=minPctFor(state.width);
+  if(state.pct>min+0.05){
+    const prev=state.pct;
+    if(setPct(min,{snap:false})){state.prevPct=prev;return true;}
+    return false;
+  }
+  const target=state.prevPct!==null?state.prevPct:DEFAULT_PCT;
+  return setPct(target,{snap:false});
+}
+function setSnap(on){
+  if(typeof on!=='boolean')return false;
+  if(on===state.snap)return false;
+  state.snap=on;return true;
+}
+function setWidth(w){
+  if(typeof w!=='number'||!Number.isFinite(w))return false;
+  const nw=Math.round(w);
+  if(nw<MIN_WIDTH||nw===state.width)return false;
+  state.width=nw;
+  const v=clampPct(state.pct,state.width);
+  if(v!==null&&v!==state.pct)state.pct=v;
+  return true;
+}
+function paneWidths(pct,w){
+  const u=usableWidth(w);
+  const left=Math.round(u*pct/100);
+  return {left:left,right:u-left,usable:u};
+}
+function valueText(pct,w){
+  const pw=paneWidths(pct,w);
+  return '左栏占 '+pct+'%，约 '+pw.left+' 像素；右栏约 '+pw.right+' 像素';
+}
+function summary(){
+  const pw=paneWidths(state.pct,state.width);
+  return {
+    pct:state.pct,leftPx:pw.left,rightPx:pw.right,width:state.width,
+    minPct:round1(minPctFor(state.width)),maxPct:round1(maxPctFor(state.width)),
+    snap:state.snap,adjustments:state.adjustments,
+    collapsed:state.pct<=minPctFor(state.width)+0.05
+  };
+}
+// === LOGIC END ===
+const $=id=>document.getElementById(id);
+const stage=$('stage'),splitter=$('splitter'),feedback=$('feedback'),live=$('live'),stats=$('stats'),rangeInfo=$('range-info');
+let lastLive='',dragId=null;
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setFeedback(msg){feedback.textContent=msg;}
+function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
+function renderStage(){
+  stage.style.gridTemplateColumns=state.pct+'fr '+SPLITTER_W+'px '+(100-state.pct)+'fr';
+}
+function renderChrome(){
+  const s=summary();
+  splitter.setAttribute('aria-valuenow',String(Math.round(s.pct)));
+  splitter.setAttribute('aria-valuemin',String(Math.ceil(s.minPct)));
+  splitter.setAttribute('aria-valuemax',String(Math.floor(s.maxPct)));
+  splitter.setAttribute('aria-valuetext',valueText(s.pct,s.width));
+  stats.innerHTML=
+    '<div><b>'+s.pct+'%</b><span>左栏占比</span></div>'+
+    '<div><b>'+s.leftPx+'px</b><span>左栏像素宽</span></div>'+
+    '<div><b>'+s.rightPx+'px</b><span>右栏像素宽</span></div>'+
+    '<div><b>'+s.minPct+'%–'+s.maxPct+'%</b><span>当前有效范围</span></div>'+
+    '<div><b>'+(s.snap?'开':'关')+'</b><span>吸附刻度（拖拽）</span></div>'+
+    '<div><b>'+s.adjustments+'</b><span>比例变更次数</span></div>';
+  rangeInfo.textContent='舞台实测宽 '+s.width+'px（扣除分隔条 '+SPLITTER_W+'px 后可用 '+paneWidths(s.pct,s.width).usable+'px）。比例名义范围 '+MIN_PCT+'%–'+MAX_PCT+'%，双侧最小像素宽左 '+MIN_LEFT_PX+'px / 右 '+MIN_RIGHT_PX+'px，当前由像素下限接管后的有效范围为 '+s.minPct+'%–'+s.maxPct+'%。';
+  $('snap-toggle').setAttribute('aria-pressed',String(s.snap));
+  $('snap-toggle').textContent='吸附刻度：'+(s.snap?'开':'关');
+  $('collapse-toggle').textContent=s.collapsed?'恢复左栏':'折叠左栏';
+}
+function renderAll(){renderStage();renderChrome();}
+function syncWidth(){
+  const w=stage.clientWidth;
+  if(w&&setWidth(w))renderAll();
+}
+function doStep(delta){
+  if(stepPct(delta)){renderAll();setFeedback('已步进到 '+valueText(state.pct,state.width)+'。');announce(valueText(state.pct,state.width));}
+  else setFeedback('已到该方向的有效边界（'+summary().minPct+'%–'+summary().maxPct+'%），比例不变。');
+}
+function doBoundary(which){
+  if(goBoundary(which)){renderAll();setFeedback((which==='min'?'已到最小：':'已到最大：')+valueText(state.pct,state.width)+'。');announce(valueText(state.pct,state.width));}
+  else setFeedback('已经在'+(which==='min'?'最小':'最大')+'边界，比例不变。');
+}
+function doReset(){
+  if(resetPct()){renderAll();setFeedback('已复位到 50%：'+valueText(state.pct,state.width)+'。');announce('已复位到 50%');}
+  else setFeedback('已经是 50%，比例不变。');
+}
+function doToggleCollapse(){
+  const wasCollapsed=summary().collapsed;
+  if(toggleCollapse()){
+    renderAll();
+    setFeedback(wasCollapsed?'已恢复左栏到折叠前比例：'+valueText(state.pct,state.width)+'。':'已折叠左栏到最小宽度：'+valueText(state.pct,state.width)+'。');
+    announce(wasCollapsed?'左栏已恢复':'左栏已折叠');
+  }else setFeedback('折叠状态未变化。');
+}
+function doSetSnap(){
+  if(setSnap(!state.snap)){renderChrome();setFeedback(state.snap?'吸附刻度已开：指针拖拽经过 25/50/75% 附近（±'+SNAP_TOLERANCE+'%）时吸附。':'吸附刻度已关：指针拖拽按原始位置落位。');}
+}
+function onSplitterPointerDown(e){
+  if(dragId!==null)return;
+  dragId=e.pointerId;
+  try{splitter.setPointerCapture(e.pointerId);}catch(err){/* 捕获失败时仍按移动事件跟随 */}
+  stage.classList.add('dragging');
+  onSplitterPointerMove(e);
+}
+function onSplitterPointerMove(e){
+  if(dragId===null||e.pointerId!==dragId)return;
+  const rect=stage.getBoundingClientRect();
+  if(rect.width<=0)return;
+  const pct=(e.clientX-rect.left)/rect.width*100;
+  const before=state.pct;
+  if(setPct(pct,{snap:true})){
+    renderAll();
+    if(state.snap&&SNAP_POINTS.indexOf(state.pct)>=0&&before!==state.pct)setFeedback('已吸附到刻度 '+state.pct+'%。');
+  }
+}
+function onSplitterPointerUp(e){
+  if(e.pointerId!==dragId)return;
+  dragId=null;
+  stage.classList.remove('dragging');
+  setFeedback('拖拽结束：'+valueText(state.pct,state.width)+'。');
+  announce(valueText(state.pct,state.width));
+}
+function onSplitterKeydown(e){
+  const step=e.shiftKey?STEP_LARGE:STEP_SMALL;
+  let handled=true;
+  if(e.key==='ArrowLeft')doStep(-step);
+  else if(e.key==='ArrowRight')doStep(step);
+  else if(e.key==='Home')doBoundary('min');
+  else if(e.key==='End')doBoundary('max');
+  else if(e.key==='Enter')doToggleCollapse();
+  else handled=false;
+  if(handled)e.preventDefault();
+}
+splitter.addEventListener('pointerdown',onSplitterPointerDown);
+splitter.addEventListener('pointermove',onSplitterPointerMove);
+splitter.addEventListener('pointerup',onSplitterPointerUp);
+splitter.addEventListener('pointercancel',onSplitterPointerUp);
+splitter.addEventListener('keydown',onSplitterKeydown);
+splitter.addEventListener('dblclick',doReset);
+$('snap-toggle').addEventListener('click',doSetSnap);
+$('reset-pct').addEventListener('click',doReset);
+$('collapse-toggle').addEventListener('click',doToggleCollapse);
+$('step-dec-lg').addEventListener('click',()=>doStep(-STEP_LARGE));
+$('step-dec').addEventListener('click',()=>doStep(-STEP_SMALL));
+$('step-inc').addEventListener('click',()=>doStep(STEP_SMALL));
+$('step-inc-lg').addEventListener('click',()=>doStep(STEP_LARGE));
+$('go-min').addEventListener('click',()=>doBoundary('min'));
+$('go-max').addEventListener('click',()=>doBoundary('max'));
+let resizeTimer=null;
+window.addEventListener('resize',()=>{if(resizeTimer)clearTimeout(resizeTimer);resizeTimer=setTimeout(syncWidth,120);});
+renderAll();
+syncWidth();
+setFeedback('对比舞台已载入：左栏 50%。拖动中间分隔条，或聚焦分隔条后用方向键步进。');
+</script>
+</body>
+</html>
