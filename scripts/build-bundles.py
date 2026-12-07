@@ -11,6 +11,7 @@ import posixpath
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
 from pathlib import Path, PurePosixPath
+from manifest_decode import decode_asset_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 # The top-level build may supply an isolated path; normal verification reads dist.
@@ -22,7 +23,7 @@ MAX_TOTAL_SIZE = 30 * 1024 * 1024
 
 
 def plans():
-    items = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    items = decode_asset_manifest(json.loads(MANIFEST.read_text(encoding="utf-8")))
     for asset in items:
         if "bundleFiles" not in asset:
             continue
@@ -143,7 +144,7 @@ def contents(asset, entries):
 
 def verify_parameter_demo_sources():
     """覆盖所有声明可复制的单文件；静态引用校验不能替代浏览器运行验收。"""
-    assets = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assets = decode_asset_manifest(json.loads(MANIFEST.read_text(encoding="utf-8")))
     for asset in assets:
         if asset.get("copyable") is not True:
             continue

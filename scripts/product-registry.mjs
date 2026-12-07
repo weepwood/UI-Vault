@@ -9,6 +9,7 @@ import {searchPrivate,findUses,designProfiles,reuseTrialSummary,relatedAssets,re
 import {verifiedLivePreviews} from './lib/product-registry/live-preview.mjs';
 import {createDelivery,installDelivery,preflightDelivery,prepareMigration} from './lib/product-registry/delivery.mjs';
 import {blobText} from './lib/product-registry/core.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 export function privateDataRoot(path=process.env.UI_VAULT_DATA){
  if(!path)throw Error('请通过 UI_VAULT_DATA 指定独立私有数据目录');
  const root=realpathSync(path), repo=realpathSync(ROOT);
@@ -35,7 +36,7 @@ function main(){
   const path=join(store,'pilot-index.json'),tmp=path+'.tmp-'+process.pid;
   writeFileSync(tmp,JSON.stringify(index,null,2)+'\n',{flag:'wx',mode:0o600});renameSync(tmp,path);
  }else if(!['verify','search','inspect','source','profiles','compare','lock','deliver','preflight','prepare'].includes(cmd))throw Error('用法：product-registry.mjs verify | capture | search <query> | inspect <id> | source <id> <snapshot> <file> | profiles | compare <id> | lock <id> <snapshot> | deliver <id> <snapshot> <new-name> | preflight <id> <snapshot> <name> | prepare <id> <snapshot> <source-name> <new-name>');
- const data=readPrivateCatalog(root,JSON.parse(readFileSync(join(ROOT,'content/assets.json'),'utf8')),JSON.parse(readFileSync(join(ROOT,'content/projects.json'),'utf8')));
+ const data=readPrivateCatalog(root,decodeAssetManifest(JSON.parse(readFileSync(join(ROOT,'content/assets.json'),'utf8'))),JSON.parse(readFileSync(join(ROOT,'content/projects.json'),'utf8')));
  const live=verifiedLivePreviews(root,data.records);
  const output=value=>console.log(JSON.stringify(value,null,2));
  if(cmd==='search'){output(searchPrivate(data,process.argv.slice(3).join(' ')).map(r=>({...r,liveVersions:[...live.values()].filter(e=>'private-'+e.row.project+'-'+e.row.asset===r.id).map(e=>({snapshot:e.row.snapshot,validation:e.row.validation}))})));return;}

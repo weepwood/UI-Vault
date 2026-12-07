@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {filterAssets,catalogFacetOptions} from '../assets/core/catalog.js';
 import {styleTagsOf} from '../assets/core/style-taxonomy.js';
 import {virtualScrollAnchor,restoreVirtualScroll} from '../assets/core/virtual-window.js';
-const assets=JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8'));
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
+const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
 test('真实风格目录按双语关键词与实际标签命中',()=>{
  for(const [query,id,style] of [['玻璃拟态','website-style-glassmorphism','玻璃材质'],['极简','website-style-minimalism','极简'],['粗野主义','website-style-brutalist-web-design','粗野'],['dark mode','website-style-dark-mode-neon','暗色'],['cyberpunk','website-style-cyberpunk','赛博朋克']]){
    const result=filterAssets(assets,{query,style});assert.ok(result.some(x=>x.id===id),query);

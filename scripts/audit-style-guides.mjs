@@ -3,9 +3,10 @@ import {resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {STYLE_TAGS} from '../assets/core/style-taxonomy.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 export async function auditStyleGuides(root=process.cwd()){
  const base=await realpath(root),read=async p=>JSON.parse(await readFile(resolve(base,p),'utf8'));
- const assets=await read('content/assets.json'),ledger=await read('catalog/style-guide-reviews.json');
+ const assets=decodeAssetManifest(await read('content/assets.json')),ledger=await read('catalog/style-guide-reviews.json');
  if(ledger.version!==1||!Array.isArray(ledger.reviews))throw Error('分类审计协议错误');
  const byId=new Map(assets.map(a=>[a.id,a])),seen=new Set(),reviewed=[];
  for(const row of ledger.reviews){

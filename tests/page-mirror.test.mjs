@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT,inspectCatalog} from '../scripts/lib/catalog.mjs';
 import {projectPreviewMarkup,projectRowSubtitle} from '../assets/core/workbench.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const slugs=["arc-crm","artcraft-apps","bencho","ccunpacked","chaz-5310","feralui","firewood","google-homepage","holo","icon-museum","inftab","inftab-app","makemepulse-2019","mimo-rl","opencode-data","outlier-portfolio","planes-react","pnpm-io","railcode","shaders","weread","zcode-website","zhheo-blog"];
 const base='https://weepwood.github.io/page-mirror/';
 const read=path=>readFile(join(ROOT,path),'utf8');
@@ -23,7 +24,7 @@ test('23 个页面镜像及总览已独立登记，并与公开索引同步',asy
  }
 });
 test('镜像子路径、隔离 iframe 与项目列表展示一致',async()=>{
- const assets=JSON.parse(await read('content/assets.json'));
+ const assets=decodeAssetManifest(JSON.parse(await read('content/assets.json')));
  for(const slug of slugs){
   const a=assets.find(x=>x.id==='mirror-'+slug);
   assert.equal(a.siteUrl,base+'sites/'+slug+'/');

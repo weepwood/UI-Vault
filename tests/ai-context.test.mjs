@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {aiContextPlan,loadAIContext,AI_CONTEXT_MAX_BYTES} from '../assets/core/ai-context.js';
 import {selectAssetVersion} from '../assets/core/asset-versions.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
-const assets=JSON.parse(await readFile(new URL('../content/assets.json',import.meta.url),'utf8'));
+const assets=decodeAssetManifest(JSON.parse(await readFile(new URL('../content/assets.json',import.meta.url),'utf8')));
 const base='https://example.test/UI-Vault/';
 const asset={id:'sample',title:'示例',source:'local',copyable:true,code:'demos/example/index.html',preview:'demos/example/index.html',designGuidePath:'demos/example/Design.md',technologies:['HTML'],description:'视觉参考',license:'MIT'};
 test('全部公共资产与各版本生成独立 AI 提示词',()=>{

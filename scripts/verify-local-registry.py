@@ -9,6 +9,7 @@ import time
 import urllib.request
 from urllib.error import HTTPError
 from playwright.sync_api import sync_playwright, expect
+from manifest_decode import decode_asset_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ["UI_VAULT_DATA"]).resolve()
@@ -30,7 +31,7 @@ def rejected(path, headers=None, expected=403):
         assert exc.code == expected, (path, exc.code)
     else:
         raise AssertionError("private route not rejected")
-public = json.loads((DIST / "content/assets.json").read_text())
+public = decode_asset_manifest(json.loads((DIST / "content/assets.json").read_text()))
 hashes = {p.name for p in (DATA / "workspace/blobs").iterdir() if p.is_file()}
 evidence = DATA / "evidence"
 if evidence.exists():

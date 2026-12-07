@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Script} from 'node:vm';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const ROOT=new URL('../',import.meta.url);
 const read=path=>readFile(new URL(path,ROOT),'utf8');
@@ -55,7 +56,7 @@ test('动效渲染尊重减少动画、页面可见性并延迟绘制缩略图',
 
 test('保留背景实验室原资源 ID、预览路径与单文件复制状态',async()=>{
   const asset=JSON.parse(await read('catalog/assets/aurora-field.json'));
-  const manifest=JSON.parse(await read('content/assets.json'));
+  const manifest=decodeAssetManifest(JSON.parse(await read('content/assets.json')));
   assert.equal(asset.id,'aurora-field');
   assert.equal(asset.preview,'demos/effects/aurora-field/index.html');
   assert.equal(asset.code,asset.preview);

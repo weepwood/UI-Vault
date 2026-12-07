@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {ROOT,checkEntry,checkCategories} from '../scripts/lib/catalog.mjs';
 import {checkProject} from '../scripts/lib/projects.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {withNewCatalogFiles,replaceCatalogManifests} from '../scripts/lib/catalog-write.mjs';
 
 const categories=[{id:'reference',label:'参考',symbol:'◇'}];
@@ -142,7 +143,7 @@ test('三个 CLI 共用写入锁，释放后可新增 Demo 和独立来源项目
     assert.equal(success.status,0,success.stderr);
   }
   assert.match(await read('demos/components/demo-entry/index.html'),/作品 &lt;稿&gt;/);
-  const stored=JSON.parse(await read('content/assets.json'));
+  const stored=decodeAssetManifest(JSON.parse(await read('content/assets.json')));
   assert.equal(stored.find(entry=>entry.id==='new-reference').projectId,'ref-another-hello');
   assert.ok(JSON.parse(await read('content/projects.json')).some(entry=>entry.id==='ref-another-hello'));
   assert.equal(run('scripts/validate.mjs').status,0);

@@ -3,6 +3,7 @@ import {assetSchema,checkMetadataShape} from './metadata-schema.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import {SOURCE_EXTENSIONS,safeSourcePath} from '../../assets/core/source-files.js';
+import {encodeAssetManifest} from '../../assets/core/catalog-manifest.js';
 import {PREVIEW_CAPABILITIES} from '../../assets/core/preview-policy.js';
 import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
@@ -27,12 +28,16 @@ export {normalizeEol};
 // 权威值保留在 catalog 源文件与 Schema 校验中）；curationStage 为初始阶段
 // draft 时省略（主站各消费点均以 draft 文案为缺省回退）。其余字段逐字段保留，
 // 不改资产 ID、路径与源数据语义。
+// 体积结构处理（第 154 轮，fa 定夺的字符串去重）：清单改为 v2 信封格式，
+// license 等高重复长字符串在生成时驻留为共享字典下标，源数据不去重；
+// 编码/解码与字段清单见 assets/core/catalog-manifest.js，全部消费端在
+// 解析后先经 decodeAssetManifest 还原（解码器同时接受 v1 裸数组）。
 const MANIFEST_OMIT_DEFAULTS = [['tuningGuide','docs/CURATED-LABS.md'],['curationStage','draft']];
-export const formatManifest = items => JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')).map(item=>{
+export const formatManifest = items => JSON.stringify(encodeAssetManifest([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')).map(item=>{
   const copy={...item};
   for(const [key,standard] of MANIFEST_OMIT_DEFAULTS) if(copy[key]===standard) delete copy[key];
   return copy;
-}))+'\n';
+})))+'\n';
 
 export function checkCategories(categories) {
   const errors=[];

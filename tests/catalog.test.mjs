@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT,checkEntry,checkCategories,inspectCatalog,formatManifest,safeRelativePath,normalizeEol} from '../scripts/lib/catalog.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const cats=[{id:'component',label:'组件',symbol:'◩'},{id:'reference',label:'参考',symbol:'⌘'}];
 const base={id:'sample-button',title:'示例按钮',description:'按钮示例',type:'component',source:'local',tags:['组件'],technologies:['HTML'],license:'原创示例',preview:'demos/components/sample-button/index.html',code:'demos/components/sample-button/index.html',created:'2026-11-21',featured:false,copyable:true,cover:'warm'};
 test('分类可扩展但不可重复或使用保留 ID',()=>{
@@ -65,7 +66,7 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
 
  test('运行时拒绝空记录、重复 ID 和错误字段类型，完整目录保持兼容',async()=>{
  const {validateRuntimeCatalog}=await import('../assets/core/catalog.js');
- const assets=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+ const assets=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
  const categories=JSON.parse(await readFile(join(ROOT,'content/categories.json'),'utf8'));
  const projects=JSON.parse(await readFile(join(ROOT,'content/projects.json'),'utf8'));
  assert.doesNotThrow(()=>validateRuntimeCatalog(assets,categories,projects));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {filterAssets,reuseLevelOf,REUSE_LEVELS} from '../assets/core/catalog.js';
 import {createWorkbenchState,DEFAULT_FILTERS,setCatalogReuse,resetCatalogFilters,hasActiveCatalogFilters} from '../assets/core/workbench-state.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const sample=(extra={})=>{
   const base={
@@ -67,7 +68,7 @@ test('目录控件渲染复用程度筛选，级别标签与核心枚举一致',
 });
 
 test('全部 528 条资产都能映射到恰好一个复用程度',async()=>{
-  const assets=JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8'));
+  const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
   const valid=new Set(REUSE_LEVELS.map(l=>l.id));
   const counts={};
   for(const asset of assets){

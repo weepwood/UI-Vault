@@ -4,6 +4,7 @@ import {readFile,stat} from 'node:fs/promises';
 import vm from 'node:vm';
 import {join} from 'node:path';
 import {ROOT,inspectCatalog} from '../scripts/lib/catalog.mjs';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 test('设计资源栏目完整登记且资源原站为安全 HTTPS',async()=>{
   const catalog=await inspectCatalog();
@@ -84,7 +85,7 @@ test('技能手册仅展示指令而不主动执行第三方脚本',async()=>{
 
 test('本地设计资源通过清单获得受控的新标签页权限',async()=>{
   const {getPreviewPolicy}=await import('../assets/core/preview-policy.js');
-  const items=JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8'));
+  const items=decodeAssetManifest(JSON.parse(await readFile(join(ROOT,'content/assets.json'),'utf8')));
   for(const id of ['design-resource-library','design-skill-handbook','browser-flags-guide']){
     const item=items.find(x=>x.id===id);
     assert.ok(item);

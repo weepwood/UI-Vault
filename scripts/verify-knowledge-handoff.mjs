@@ -14,6 +14,7 @@ import {selectKnowledgeRecord,knowledgeDelivery} from '../assets/core/knowledge-
 import {validateDesignPlan} from '../assets/core/design-plan.js';
 import {composeKnowledge} from '../assets/core/knowledge-composition.js';
 import {getSourceFiles,safeSourcePath} from '../assets/core/source-files.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function registeredFile(root,path,max=16*1024*1024){
  if(typeof path!=='string'||!path.split('/').every(part=>part&&!part.startsWith('.')&&/^[a-zA-Z0-9_.-]+$/.test(part)))throw Error('文件路径无效');
@@ -33,7 +34,7 @@ async function registeredFile(root,path,max=16*1024*1024){
 export async function verifyHandoff(handoff,root){
  const base=await realpath(root);
  if(handoff?.format!=='ui-vault-ai-handoff'||handoff.version!==1)throw Error('接入清单协议无效');
- const assets=JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024));
+ const assets=decodeAssetManifest(JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024)));
  const index=JSON.parse(await registeredFile(base,'content/knowledge-index.json',8*1024*1024));
  const asset=assets.find(a=>a.id===handoff.assetId);
  if(!asset||resolveVersionId(asset,handoff.assetVersion)!==handoff.assetVersion)throw Error('未登记资产或版本');
@@ -60,7 +61,7 @@ export async function verifyHandoff(handoff,root){
 export async function verifyComposition(bundle,root){
  const base=await realpath(root);
  if(bundle?.format!=='ui-vault-ai-composition'||bundle.version!==1||!Array.isArray(bundle.entries))throw Error('组合协议无效');
- const assets=JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024));
+ const assets=decodeAssetManifest(JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024)));
  const index=JSON.parse(await registeredFile(base,'content/knowledge-index.json',8*1024*1024));
  const expected=composeKnowledge(index,assets,bundle.entries.map(e=>e.handoff.assetId+'/'+e.handoff.assetVersion),bundle.context);
  if(!isDeepStrictEqual(bundle,expected))throw Error('组合与本地登记知识索引不一致');
@@ -70,7 +71,7 @@ export async function verifyComposition(bundle,root){
 }
 export async function verifyDesignPlan(doc,root){
  const base=await realpath(root);
- const assets=JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024));
+ const assets=decodeAssetManifest(JSON.parse(await registeredFile(base,'content/assets.json',8*1024*1024)));
  const index=JSON.parse(await registeredFile(base,'content/knowledge-index.json',8*1024*1024));
  const item=JSON.parse(await registeredFile(base,'registry/items/foundation-tokens.json',1024*1024));
  const {document}=validateDesignPlan(doc,index,assets,item);

@@ -3,6 +3,7 @@ import {workbenchReducer} from './workbench-reducer.js';
 export {workbenchReducer};
 import {useCallback,useEffect,useLayoutEffect,useReducer,useRef,useState} from 'react';
 import {validateRuntimeCatalog} from '../assets/core/catalog.js';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {useCatalogResults} from './useCatalogResults.js';
 import {loadFavorites,saveFavorites} from '../assets/core/favorites.js';
 import {safeSourcePath,readSourceText,writePreparedClipboard} from '../assets/core/source-files.js';
@@ -52,8 +53,9 @@ export function useWorkbench(){
       fetchJSON('content/assets.json',controller.signal),
       fetchJSON('content/categories.json',controller.signal),
       fetchJSON('content/projects.json',controller.signal)
-    ]).then(([assets,categories,projects])=>{
+    ]).then(([manifest,categories,projects])=>{
       if(disposed||controller.signal.aborted)return;
+      const assets=decodeAssetManifest(manifest);
       validateRuntimeCatalog(assets,categories,projects);
       dispatch({type:'catalog',assets,categories,projects,routeAsset:router.read().asset,routeVariant:router.read().variant});
     }).catch(error=>{

@@ -6,6 +6,7 @@ import {composeKnowledge,compositionMarkdown} from '../../assets/core/knowledge-
 import {designHandoffMarkdown} from '../../assets/core/knowledge-template.js';
 import {searchKnowledge} from '../../assets/core/knowledge-search.js';
 import {selectKnowledgeRecord,knowledgeDelivery} from '../../assets/core/knowledge-record.js';
+import {decodeAssetManifest} from '../../assets/core/catalog-manifest.js';
 
 const provenanceLabels={'upstream-reference':'上游来源登记','external-reference':'外部项目','registered-source':'登记源码','local-repository':'本地仓库'};
 const deliveryLabels={'standalone-zip':'独立 ZIP','single-html':'单文件 HTML','source-reference':'源码参考','external-reference':'外部项目参考'};
@@ -23,7 +24,7 @@ export function KnowledgeRecord({asset,version,notify,onCopyText,onOpenSource,on
    return JSON.parse(body);
   }
   Promise.all([read('content/knowledge-index.json'),read('content/assets.json')])
-   .then(([index,assets])=>{if(!Array.isArray(assets))throw Error('资产目录无效');return {value:selectKnowledgeRecord(index,asset,version),index,assets};})
+   .then(([index,manifest])=>{const assets=decodeAssetManifest(manifest);if(!Array.isArray(assets))throw Error('资产目录无效');return {value:selectKnowledgeRecord(index,asset,version),index,assets};})
    .then(data=>{if(!controller.signal.aborted)setResult(data);})
    .catch(()=>{if(!controller.signal.aborted)setResult({error:true});});
   return ()=>controller.abort();
