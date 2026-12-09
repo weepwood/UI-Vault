@@ -230,6 +230,12 @@ const curated=[
   {id:'wobble-card-lab',events:['wobbleCard','substep','zeta','kickBtn','aria-live','prefers-reduced-motion','ui.aceternity.com']},
 
   {id:'noise-overlay-lab',events:['noiseCanvas','genField','mulberry32','reseedBtn','aria-live','prefers-reduced-motion']},
+
+  {id:'text-pressure-lab',events:['pressureLine','buildLine','targetFor','fontVariationSettings','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'spring-drawer-lab',events:['sheetEl','decideSnap','goTo','sheetHandle','aria-live','prefers-reduced-motion']},
+
+  {id:'pulse-rings-lab',events:['pulseCanvas','emit','beaconBtn','tick','aria-live','prefers-reduced-motion']},
 ];
 
 for(const item of curated){
