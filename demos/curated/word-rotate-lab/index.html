@@ -51,7 +51,7 @@ textarea{width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--line
 .word-slot{position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;color:var(--accent);height:1.35em;transition:width 200ms ease}
 .word-item{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform,opacity}
 .word-item.current{position:relative}
-.measure{position:absolute;visibility:hidden;white-space:nowrap;font:inherit}
+.measure{position:absolute;visibility:hidden;white-space:nowrap;font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -211,6 +211,9 @@ setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';
 render();
+/* 字体晚加载会让量测偏小：字体就绪后按标题字体重量测一次词槽（量测 span 必须与标题同字号同字重，
+   这是首轮打磨截图发现的真实缺陷——量测曾用正文字体，词槽过窄把当前词截断） */
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';render();});
 requestAnimationFrame(loop);
 </script>
 </body>
