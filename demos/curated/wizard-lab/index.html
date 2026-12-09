@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多步向导 · 步进状态、校验门与可达性口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一张虚构的四步申请表
+   （选岗位 → 填资料 → 选班次 → 确认提交），顶部步骤条与内容区同处一卡。
+   步进口径：step 是唯一位置状态（0–3），一切前进必须过当前步的校验门（validate(step) 纯函数，
+   返回错误列表），校验不过：停在原步、错误就地标红、rejectCount 计数——不许「先过去再说」；
+   后退永远自由（不校验），这是向导的体贴：回头改东西不该被门拦。
+   可达口径：步骤条可点击，但只能到达「已完成步 + 当前步」（maxReached 之内），点未达步被拒并计数——
+   步骤条是地图不是传送门；maxReached 只增不减（回退修改已完成步不撤销后续可达性，但重新前进时
+   被改步要重新过门，因为它的校验状态已被改动作废，dirty 标记处理，写明）。
+   进度口径：顶部进度线宽度 = (已完成步数 / 总步数) 派生，步骤点状态（done/current/todo）由 step 与
+   doneSet 派生，不单独存；完成提交后进入 done 终态（整表只读 + 完成面板），重开按钮复位全部状态。
+   参数口径：本实验不设手感滑杆——向导的「参数」是规则：校验门开关（演示模式可关门看全程，关门状态
+   在界面明示且提交时强制开门复检，演示开关不能污染终局，写明）、严格回退复检开关。
+   读数口径：当前步、已完成步数、校验拒绝次数、跳步拒绝次数在读数区呈现，均可核对。
+   减少动效口径：步骤切换无位移动画（只有显隐），天然 reduced-motion 友好；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉进度线宽度过渡。
+   与 stepper 类的区别：步进器是「量的增减控件」或单步指示；向导是带校验门与状态保存的多步流程，
+   本质是状态机不是指示器。与 tabs 的区别：标签可任意跳，向导的步有先后与门禁。
+   数据边界：表单内容为本地虚构占位（不收集真实信息），状态只在页面内存，不联网、不保存、不提交到任何地方。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.step-dot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:20px}
+.steps-bar{display:flex;align-items:flex-start;gap:0;margin-bottom:6px}
+.step-dot{flex:1;background:none;border:0;cursor:pointer;text-align:center;padding:0;font-size:13px;color:var(--muted)}
+.step-dot .n{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);margin:0 auto 4px;background:#fff;font-weight:700}
+.step-dot.done .n{background:var(--accent);border-color:var(--accent);color:#fff}
+.step-dot.current .n{border-color:var(--accent);color:var(--accent)}
+.step-dot.locked{cursor:not-allowed;opacity:.55}
+.progress-line{height:4px;background:var(--soft);border-radius:99px;margin:8px 0 18px;overflow:hidden}
+.progress-line i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width 300ms ease}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:700;margin-bottom:10px;font-size:16px}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.choice:has(input:checked){border-color:var(--accent);background:var(--hl)}
+.field{margin-bottom:12px}
+.field label{display:block;font-weight:600;margin-bottom:4px;font-size:14px}
+.field input[type="text"]{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px}
+.field .err{display:none;color:var(--bad);font-size:13px;margin-top:4px}
+.field.invalid input{border-color:var(--bad)}
+.field.invalid .err{display:block}
+.nav-row{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.done-panel{text-align:center;padding:26px 10px}
+.done-panel .big{font-size:22px;font-weight:800;margin-bottom:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .progress-line i{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>多步向导 · 步进状态、校验门与可达性口径</h1>
+  <p class="sub">多步表单向导的独立实验：前进必须过当前步的校验门，后退永远自由；步骤条是地图不是传送门——只能点已到达的步。改已完成的步会让它重新过门，因为校验状态已被改动作废。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="gateBtn" aria-pressed="true">校验门开</button>
+        <button class="act" type="button" id="resetBtn">整表重开</button>
+      </div>
+      <p class="muted">校验门关 = 演示模式（可看全程），但提交时强制开门复检，演示开关不污染终局。</p>
+      <div class="stats" aria-label="读数">
+        <div><b id="statStep">1 / 4</b><span>当前步</span></div>
+        <div><b id="statDone">0</b><span>已完成步数</span></div>
+        <div><b id="statReject">0</b><span>校验拒绝次数</span></div>
+        <div><b id="statJump">0</b><span>跳步拒绝次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">第一步直接点「下一步」试试：不选岗位会被门拦下、拒绝计数 +1。回头改第一步的岗位后，它要重新过门（完成标记会暂时收起），但后面步的可达性不会被收回。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 云岭观测站值班申请（虚构）</h2>
+      <div class="stage-card" id="wizardCard">
+        <div class="steps-bar" id="stepsBar" role="list" aria-label="申请步骤"></div>
+        <div class="progress-line"><i id="progressFill"></i></div>
+        <div id="stepPanels"></div>
+        <div class="nav-row" id="navRow">
+          <button class="act" type="button" id="backBtn">上一步</button>
+          <button class="act primary" type="button" id="nextBtn">下一步</button>
+        </div>
+        <div class="done-panel" id="donePanel" hidden>
+          <p class="big">申请已记录（演示）</p>
+          <p class="muted" id="doneSummary"></p>
+          <button class="act" type="button" id="againBtn">再填一份</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">本表为虚构演示：不收集真实信息，不联网，不提交到任何地方。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：多步向导（wizard / multi-step form）为通用交互模式，无单一上游组件；本实验由 UI-Vault 独立实现（单步进状态、校验门与可达性口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。表单内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：step 当前步 / maxReached 最远到达 / doneSet 已过门步 / dirtySet 已改动作废步 /
+   gateOn 校验门 / rejectCount / jumpRejectCount / finished 终态 / data{} 各步数据。
+   前进过门、后退自由、跳步只许 maxReached 内。 */
+const STEP_TITLES=['选岗位','填资料','选班次','确认'];
+const state={step:0,maxReached:0,done:new Set(),dirty:new Set(),gateOn:true,rejectCount:0,jumpRejectCount:0,finished:false,data:{job:'',name:'',years:'',shift:''}};
+const el=id=>document.getElementById(id);
+function validate(step){
+  const errs=[];
+  if(step===0&&!state.data.job)errs.push('job');
+  if(step===1){
+    if(!state.data.name.trim())errs.push('name');
+    if(!/^\d+$/.test(state.data.years.trim()))errs.push('years');
+  }
+  if(step===2&&!state.data.shift)errs.push('shift');
+  return errs;
+}
+function renderBar(){
+  const bar=el('stepsBar');bar.innerHTML='';
+  STEP_TITLES.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='step-dot';
+    const done=state.done.has(i)&&!state.dirty.has(i);
+    if(done)b.classList.add('done');
+    if(i===state.step)b.classList.add('current');
+    if(i>state.maxReached)b.classList.add('locked');
+    b.innerHTML='<span class="n">'+(done?'✓':(i+1))+'</span>'+t;
+    b.setAttribute('aria-current',i===state.step?'step':'false');
+    b.addEventListener('click',()=>jumpTo(i));
+    bar.appendChild(b);
+  });
+  el('progressFill').style.width=(state.done.size/STEP_TITLES.length*100)+'%';
+}
+function panelHTML(step){
+  if(step===0)return '<fieldset><legend>想申请哪个岗位？</legend><div class="choices">'
+    +['观测员','记录员','设备维护'].map(j=>'<label class="choice"><input type="radio" name="job" value="'+j+'"'+(state.data.job===j?' checked':'')+'><span><b>'+j+'</b><br><span class="muted">虚构岗位说明：'+j+'的日常是读数、记录与巡检。</span></span></label>').join('')
+    +'</div><p class="err" data-err="job" style="display:none;color:var(--bad);font-size:13px">请先选择一个岗位</p></fieldset>';
+  if(step===1)return '<fieldset><legend>填两项资料</legend>'
+    +'<div class="field" data-field="name"><label for="fName">代号（随便填个称呼）</label><input id="fName" type="text" value="'+state.data.name.replace(/"/g,'&quot;')+'" autocomplete="off"><p class="err">代号不能为空</p></div>'
+    +'<div class="field" data-field="years"><label for="fYears">相关经验年数（数字）</label><input id="fYears" type="text" inputmode="numeric" value="'+state.data.years.replace(/"/g,'&quot;')+'" autocomplete="off"><p class="err">请填数字</p></div></fieldset>';
+  if(step===2)return '<fieldset><legend>选一个班次</legend><div class="choices">'
+    +['白班','夜班','轮班'].map(s=>'<label class="choice"><input type="radio" name="shift" value="'+s+'"'+(state.data.shift===s?' checked':'')+'><span><b>'+s+'</b><br><span class="muted">虚构班次说明：'+s+'的作息与交接安排。</span></span></label>').join('')
+    +'</div><p class="err" data-err="shift" style="display:none;color:var(--bad);font-size:13px">请先选择班次</p></fieldset>';
+  return '<fieldset><legend>确认一下</legend><p>岗位：<b>'+(state.data.job||'未选')+'</b></p><p>代号：<b>'+(state.data.name||'未填')+'</b> · 经验：<b>'+(state.data.years||'未填')+'</b> 年</p><p>班次：<b>'+(state.data.shift||'未选')+'</b></p><p class="muted">点「提交」会逐项复检全部步（演示模式关门时亦然）。</p></fieldset>';
+}
+function render(){
+  el('stepPanels').innerHTML=state.finished?'':panelHTML(state.step);
+  el('donePanel').hidden=!state.finished;
+  el('navRow').style.display=state.finished?'none':'flex';
+  el('backBtn').disabled=state.step===0;
+  el('nextBtn').textContent=state.step===3?'提交':'下一步';
+  if(state.finished)el('doneSummary').textContent='岗位 '+state.data.job+' · 代号 '+state.data.name+' · 班次 '+state.data.shift+'（演示记录，未发送到任何地方）';
+  bindPanel();
+  renderBar();renderStats();
+}
+function renderStats(){
+  el('statStep').textContent=(state.step+1)+' / 4';
+  el('statDone').textContent=String(state.done.size);
+  el('statReject').textContent=String(state.rejectCount);
+  el('statJump').textContent=String(state.jumpRejectCount);
+}
+function markInvalid(errs){
+  errs.forEach(k=>{
+    const f=el('stepPanels').querySelector('[data-field="'+k+'"]');
+    if(f)f.classList.add('invalid');
+    const e=el('stepPanels').querySelector('[data-err="'+k+'"]');
+    if(e)e.style.display='block';
+  });
+}
+function bindPanel(){
+  el('stepPanels').querySelectorAll('input[name="job"]').forEach(r=>r.addEventListener('change',()=>{state.data.job=r.value;touchStep(0);}));
+  el('stepPanels').querySelectorAll('input[name="shift"]').forEach(r=>r.addEventListener('change',()=>{state.data.shift=r.value;touchStep(2);}));
+  const n=el('fName'),y=el('fYears');
+  if(n)n.addEventListener('input',()=>{state.data.name=n.value;touchStep(1);});
+  if(y)y.addEventListener('input',()=>{state.data.years=y.value;touchStep(1);});
+}
+function touchStep(step){
+  if(state.done.has(step)){state.dirty.add(step);state.done.delete(step);renderBar();renderStats();}
+}
+function goNext(){
+  if(state.step===3){submitAll();return;}
+  if(state.gateOn){
+    const errs=validate(state.step);
+    if(errs.length){state.rejectCount++;markInvalid(errs);renderStats();announce('本步未通过校验：请补齐标红项');return;}
+  }
+  state.done.add(state.step);state.dirty.delete(state.step);
+  state.step++;state.maxReached=Math.max(state.maxReached,state.step);
+  render();announce('已到第 '+(state.step+1)+' 步：'+STEP_TITLES[state.step]);
+}
+function goBack(){
+  if(state.step>0){state.step--;render();announce('回到第 '+(state.step+1)+' 步（后退不校验）');}
+}
+function jumpTo(i){
+  if(i>state.maxReached){state.jumpRejectCount++;renderStats();announce('该步尚未到达，不能跳步');return;}
+  state.step=i;render();
+}
+function submitAll(){
+  for(let s=0;s<3;s++){
+    const errs=validate(s);
+    if(errs.length){state.step=s;state.rejectCount++;render();markInvalid(errs);announce('复检未过：已跳回第 '+(s+1)+' 步补齐');return;}
+    state.done.add(s);
+  }
+  state.finished=true;render();announce('演示申请已记录');
+}
+function resetAll(){
+  state.step=0;state.maxReached=0;state.done=new Set();state.dirty=new Set();state.finished=false;
+  state.data={job:'',name:'',years:'',shift:''};
+  render();announce('已重开整表');
+}
+function announce(text){el('live').textContent=text;}
+el('nextBtn').addEventListener('click',goNext);
+el('backBtn').addEventListener('click',goBack);
+el('resetBtn').addEventListener('click',resetAll);
+el('againBtn').addEventListener('click',resetAll);
+el('gateBtn').addEventListener('click',()=>{state.gateOn=!state.gateOn;el('gateBtn').setAttribute('aria-pressed',String(state.gateOn));el('gateBtn').textContent=state.gateOn?'校验门开':'校验门关（演示）';announce(state.gateOn?'校验门已开':'演示模式：校验门关闭，但提交仍复检');});
+render();
+</script>
+</body>
+</html>

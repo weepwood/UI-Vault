@@ -242,6 +242,9 @@ const curated=[
   {id:'flip-counter-lab',events:['flipRow','buildCells','flipCell','setValue','aria-live','prefers-reduced-motion']},
 
   {id:'parallax-gallery-lab',events:['panoStage','layoutLayers','layerSvg','panTarget','aria-live','prefers-reduced-motion']},
+  {id:'wizard-lab',events:['maxReached','validate','jumpRejectCount','校验门','aria-live','prefers-reduced-motion']},
+  {id:'compare-slider-lab',events:['dispPos','clipPath','compareHandle','aria-live','prefers-reduced-motion']},
+  {id:'guided-tour-lab',events:['tourStep','measureHole','tourHole','escCount','aria-live','prefers-reduced-motion']},
 ];
 
 for(const item of curated){

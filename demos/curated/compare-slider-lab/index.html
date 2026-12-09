@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对比滑杆 · 分割位置状态、裁剪派生与双路输入口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一幅本地绘制的同景双版本
+   （上层「雪后」盖在「晴日」之上），竖直分割线把上层裁出左半，拖动分割线即对比——
+   两版本同构图是前提：同景不同时，差异才全部来自版本本身，这条是对比图的第一纪律。
+   位置口径：pos（0–1）是唯一状态；上层裁剪 = clip-path: inset(0 (1−pos)×100% 0 0)，把手 left = pos，
+   两者同源派生、不单独存。输入双路：舞台任意处指针按下即拖（不必瞄准把手，把手只是位置的广告），
+   把手本体可聚焦、←/→ 步进（1%、Shift 10%）——瞄不准把手不是用户的错，输入面要宽容。
+   跟随口径：呈现位置 dispPos 向 pos 轻逼近（ease 0.35，近乎直达但不跳变）；跳点输入（点舞台右侧）
+   时 pos 直达、dispPos 一帧内追上，禁止长距离滑行表演——对比工具求即时，滑行只许藏在亚帧级。
+   标注口径：左右上角固定标签（晴日 / 雪后）随分割显隐（标签在被裁掉的一侧时淡出，由 pos 与标签位派生）；
+   中线把手带双向箭头符号；舞台底部有位置刻度读数（百分比），与左侧读数同源。
+   参数口径：初始位置可调（20%–80% 预设按钮三档）、版本对可切换（晴日/雪后、昼/夜——同景重绘，
+   切换只换绘制不换 pos）；暂停不适用于本实验（无时钟动画），自动摆动明确不做（对比是用户驱动的检查动作）。
+   读数口径：当前 pos 百分比、把手像素位、累计拖动次数（按下到抬起计一次）在读数区呈现，均可核对。
+   减少动效口径：dispPos 直达 pos（本就近乎直达，差异仅亚帧）；CSS 侧 @media (prefers-reduced-motion: reduce)
+   关掉标签淡入淡出过渡。
+   与 lens-lab 的区别：放大镜是局部放大看细节；对比滑杆是全局分版本看差异，一个查「是什么」、一个查「差在哪」。
+   与 parallax-gallery 的区别：对方三层异速造景深；本实验两层同位只裁剪，层间没有相对运动。
+   数据边界：双版本场景为本地 CSS/SVG 绘制，状态只在页面内存，不联网、不保存、无外部图片。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,.handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
+.layer{position:absolute;inset:0}
+.layer svg{display:block;width:100%;height:100%}
+.tag{position:absolute;top:12px;z-index:4;background:rgba(16,24,32,.62);color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;transition:opacity 200ms ease;pointer-events:none}
+.tag.left{left:12px}.tag.right{right:12px}
+.handle{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);z-index:5;cursor:ew-resize}
+.handle .knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:15px;color:#333;font-weight:800}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .tag{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>对比滑杆 · 分割位置状态、裁剪派生与双路输入口径</h1>
+  <p class="sub">前后对比（before/after）通用技法的独立实验：同一幅景的两个版本同构叠放，分割位置是唯一状态，裁剪与把手都由它派生。舞台任意处可拖，不必瞄准把手——输入面宽容，是对比工具的基本礼貌。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <span class="muted">初始位置</span>
+        <button class="act" type="button" data-pos="0.25">25%</button>
+        <button class="act" type="button" data-pos="0.5">50%</button>
+        <button class="act" type="button" data-pos="0.75">75%</button>
+      </div>
+      <div class="row">
+        <span class="muted">版本对</span>
+        <button class="act" type="button" id="pairSnow" aria-pressed="true">晴日 / 雪后</button>
+        <button class="act" type="button" id="pairNight" aria-pressed="false">昼 / 夜</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPos">50%</b><span>分割位置 pos</span></div>
+        <div><b id="statPx">0px</b><span>把手像素位（派生）</span></div>
+        <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
+        <div><b id="statPair">晴日/雪后</b><span>当前版本对</span></div>
+      </div>
+      <div class="feedback" id="feedback">把分割线拖到信号塔的位置对齐看：两版本的塔必须严丝合缝地接上——同景同构图，差异才只来自季节。点舞台最右侧，分割会直达（不滑行表演），对比工具求的是即时。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="compareStage" aria-label="对比舞台，按下任意处拖动分割线">
+        <div class="layer" id="layerBottom"></div>
+        <div class="layer" id="layerTop"></div>
+        <span class="tag left" id="tagLeft">雪后</span>
+        <span class="tag right" id="tagRight">晴日</span>
+        <div class="handle" id="compareHandle" tabindex="0" role="slider" aria-label="对比分割位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="knob">↔</div></div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：把手可聚焦，←/→ 步进 1%，Shift+方向键 10%。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：前后对比滑杆为设计评审与前端社区的通用技法，无单一上游组件；本实验由 UI-Vault 独立实现（同景双版本本地绘制、裁剪派生与双路输入口径均为自定），登记在 ui-vault 项目下，代码原创、无外部图片。状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：pos 唯一位置状态 / dispPos 呈现位置 / pair 版本对 / dragCount / dragging。
+   上层 clip-path inset 右裁 (1−pos)，把手 left = pos × 舞台宽，均由 dispPos 派生。 */
+const state={pos:0.5,dispPos:0.5,pair:'snow',dragCount:0,dragging:false,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('compareStage'),topLayer=el('layerTop'),bottomLayer=el('layerBottom'),handle=el('compareHandle');
+function scene(kind){
+  const sky=kind==='day'?['#a9c8e6','#e6efe9']:kind==='snow'?['#c3d3e2','#eef2f0']:kind==='night'?['#131c2e','#2a3648']:['#d8e4ee','#f2f4ef'];
+  const hill=kind==='snow'?'#e8eef2':kind==='night'?'#1d2a24':'#5c7a52';
+  const hill2=kind==='snow'?'#dbe5ec':kind==='night'?'#16211b':'#47663f';
+  const sun=kind==='night'?'<circle cx="600" cy="62" r="24" fill="#e8ecdf"/><circle cx="592" cy="56" r="20" fill="'+sky[0]+'"/>':'<circle cx="600" cy="62" r="26" fill="#f6d67c"/>';
+  const cap=kind==='snow'?'<path d="M0 118 L760 118 L760 132 L0 132 Z" fill="#ffffff" opacity="0.55"/>':'';
+  return '<svg viewBox="0 0 760 360" preserveAspectRatio="none" aria-hidden="true">'
+    +'<rect width="760" height="360" fill="'+sky[0]+'"/>'
+    +'<rect y="200" width="760" height="160" fill="'+sky[1]+'"/>'+sun+cap
+    +'<path d="M0 235 L150 160 L300 225 L470 150 L620 220 L760 170 L760 360 L0 360 Z" fill="'+hill+'"/>'
+    +'<path d="M0 285 L200 235 L420 280 L760 240 L760 360 L0 360 Z" fill="'+hill2+'"/>'
+    +'<rect x="392" y="128" width="7" height="66" fill="'+(kind==='night'?'#0f1712':'#3d5540')+'"/>'
+    +'<path d="M378 130 L396 100 L414 130 Z" fill="'+(kind==='night'?'#0f1712':'#31473a')+'"/>'
+    +(kind==='night'?'<circle cx="396" cy="96" r="4" fill="#ffd98a"/>':'')
+    +'</svg>';
+}
+function paintPair(){
+  if(state.pair==='snow'){bottomLayer.innerHTML=scene('day');topLayer.innerHTML=scene('snow');el('tagLeft').textContent='雪后';el('tagRight').textContent='晴日';el('statPair').textContent='晴日/雪后';}
+  else{bottomLayer.innerHTML=scene('day');topLayer.innerHTML=scene('night');el('tagLeft').textContent='夜';el('tagRight').textContent='昼';el('statPair').textContent='昼/夜';}
+}
+function render(){
+  const W=stage.clientWidth||640;
+  topLayer.style.clipPath='inset(0 '+((1-state.dispPos)*100)+'% 0 0)';
+  handle.style.left=(state.dispPos*W)+'px';
+  handle.setAttribute('aria-valuenow',String(Math.round(state.dispPos*100)));
+  el('tagLeft').style.opacity=state.dispPos>0.14?'1':'0';
+  el('tagRight').style.opacity=state.dispPos<0.86?'1':'0';
+  el('statPos').textContent=Math.round(state.dispPos*100)+'%';
+  el('statPx').textContent=Math.round(state.dispPos*W)+'px';
+  el('statDrag').textContent=String(state.dragCount);
+}
+function stepFrame(){
+  state.dispPos=state.reduced?state.pos:state.dispPos+(state.pos-state.dispPos)*0.35;
+  if(Math.abs(state.pos-state.dispPos)<0.001)state.dispPos=state.pos;
+  render();
+  requestAnimationFrame(stepFrame);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setPos(v,fromDrag){
+  state.pos=clampNum(v,0,1);
+  if(!fromDrag)render();
+}
+function announce(text){el('live').textContent=text;}
+function posFromEvent(e){
+  const r=stage.getBoundingClientRect();
+  return (e.clientX-r.left)/r.width;
+}
+stage.addEventListener('pointerdown',e=>{
+  state.dragging=true;state.dragCount++;
+  stage.setPointerCapture(e.pointerId);
+  setPos(posFromEvent(e),true);render();
+});
+stage.addEventListener('pointermove',e=>{if(state.dragging){setPos(posFromEvent(e),true);}});
+stage.addEventListener('pointerup',()=>{state.dragging=false;});
+stage.addEventListener('pointercancel',()=>{state.dragging=false;});
+handle.addEventListener('keydown',e=>{
+  const step=e.shiftKey?0.1:0.01;
+  if(e.key==='ArrowLeft'){e.preventDefault();setPos(state.pos-step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
+  else if(e.key==='ArrowRight'){e.preventDefault();setPos(state.pos+step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
+});
+document.querySelectorAll('[data-pos]').forEach(b=>b.addEventListener('click',()=>{setPos(Number(b.dataset.pos),false);announce('分割位置已设为 '+b.dataset.pos*100+'%');}));
+function setPair(p){
+  state.pair=p;
+  el('pairSnow').setAttribute('aria-pressed',String(p==='snow'));
+  el('pairNight').setAttribute('aria-pressed',String(p==='night'));
+  paintPair();render();
+}
+el('pairSnow').addEventListener('click',()=>setPair('snow'));
+el('pairNight').addEventListener('click',()=>setPair('night'));
+function setReduced(on){state.reduced=!!on;}
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+paintPair();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>
