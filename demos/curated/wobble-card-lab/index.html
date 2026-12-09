@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波动卡 · 欠阻尼弹簧、过冲回摆与倾斜分工</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央一张波动卡（最大宽 460px），
+   指针在卡上移动时卡身跟随倾斜并带弹性过冲，指针离开后摇摆着回正——「摇摆」是这个组件的签名，不是瑕疵。
+   弹簧口径：卡的姿态 {rx, ry} 由二阶弹簧积分驱动：加速度 = (target − pos) × stiffness − vel × damping，
+   damping 取欠阻尼区（阻尼比 <1）必然过冲回摆；stiffness 40–140、damping 4–16 可调，
+   阻尼比由两参数派生并显示在读数区（ζ = damping / (2×√stiffness)），让「摇多久」成为可算的量。
+   目标口径：target 由指针在卡内的相对位置派生（rx = −ny × maxTilt、ry = nx × maxTilt，maxTilt 4–14°），
+   指针离开 target 归零、弹簧摇摆回正；积分步长固定 1/120 子步进（大帧拆小步），防止低帧率下弹簧发散——
+   数值稳定是弹簧组件的隐藏红线，写明。
+   位移口径：卡身另带小幅平移跟随（translate = 指针相对向量 × 0.04，钳制 ±10px）与内层内容反向视差
+   （内容层 translate = −指针向量 × depth，depth 0–18px），倾斜、平移、视差三层各有系数、互不冒充。
+   参数口径：stiffness、damping、maxTilt、depth 全部经 setter 钳制；
+   暂停分手动与聚焦舞台两路，任一生效冻结积分（姿态停在当前角度，连摇摆一起冻——冻住看过冲正是用途）。
+   读数口径：当前 rx/ry、角速度模长、阻尼比 ζ、过冲次数（姿态符号穿越目标次数的累计近似）在读数区呈现。
+   减少动效口径：prefers-reduced-motion 时弹簧停用，姿态直达 target 的 40%（保留一点朝向信息但不摇摆），
+   离开即回正；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉卡片阴影过渡。
+   与 tilt-card 类的区别：直接映射倾斜（无弹簧）是「跟手」，欠阻尼弹簧是「有脾气」——指针走了卡还在摇，
+   两者手感哲学相反；生产里金融、政务等严肃场景禁用摇摆（写进 DESIGN 复用边界）。
+   数据边界：卡面文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:radial-gradient(circle at 50% 38%,#fdfdf8,#eceade);border:1px solid var(--line);border-radius:12px;min-height:340px;display:flex;align-items:center;justify-content:center;padding:36px 20px;perspective:900px}
+.wobble-card{width:min(460px,100%);border-radius:18px;background:linear-gradient(150deg,#26313d,#12181f);color:#eef3f8;padding:28px 26px;box-shadow:0 24px 48px rgba(18,24,31,.30);will-change:transform;transition:box-shadow 200ms ease}
+.wobble-card .inner{will-change:transform}
+.wobble-card h3{margin:0 0 8px;font-size:21px}
+.wobble-card p{margin:0;color:#a9bccd}
+.wobble-card .tag{display:inline-block;margin-top:16px;border:1px solid #3a4a5c;border-radius:999px;padding:3px 10px;font-size:12px;color:#ffd98a}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .wobble-card{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>波动卡 · 欠阻尼弹簧、过冲回摆与倾斜分工</h1>
+  <p class="sub">参考 Aceternity UI 的 Wobble Card 视觉方向独立重实现：卡的姿态由二阶弹簧积分驱动，阻尼取在欠阻尼区——指针离开后卡会过冲、回摆、再慢慢停。阻尼比 ζ 是读数不是玄学：它决定这张卡要摇几下。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="stiff">刚度 stiffness</label>
+        <input id="stiff" type="range" min="40" max="140" step="5" value="85">
+        <span class="rval" id="stiffVal">85</span>
+      </div>
+      <div class="row">
+        <label for="damp">阻尼 damping</label>
+        <input id="damp" type="range" min="4" max="16" step="0.5" value="8">
+        <span class="rval" id="dampVal">8.0</span>
+      </div>
+      <div class="row">
+        <label for="tilt">最大倾角</label>
+        <input id="tilt" type="range" min="4" max="14" step="1" value="9">
+        <span class="rval" id="tiltVal">9°</span>
+      </div>
+      <div class="row">
+        <label for="depth">内容视差</label>
+        <input id="depth" type="range" min="0" max="18" step="1" value="10">
+        <span class="rval" id="depthVal">10px</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="kickBtn">拨一下（无指针体验）</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结姿态</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPose">0.0°, 0.0°</b><span>当前姿态 (rx, ry)</span></div>
+        <div><b id="statZeta">0.00</b><span>阻尼比 ζ（派生）</span></div>
+        <div><b id="statVel">0.0</b><span>角速度模长</span></div>
+        <div><b id="statOver">0</b><span>过冲次数（近似）</span></div>
+      </div>
+      <div class="feedback" id="feedback">把阻尼降到 4、刚度拉到 140，再点「拨一下」：卡会摇很多下才停（ζ≈0.17）；把阻尼升到 16，它几乎不过冲（ζ≈0.68 以上接近临界）。ζ 小于 1 才会摇——这是公式，不是手感玄学。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="wobbleStage" tabindex="0" aria-label="波动卡舞台，聚焦时冻结姿态">
+        <div class="wobble-card" id="wobbleCard">
+          <div class="inner" id="wobbleInner">
+            <h3>摇摆观察卡（虚构）</h3>
+            <p>指针在卡上划动再快速离开，看它过冲几次才停。倾斜是目标、弹簧是性格：目标决定它去哪，弹簧决定它怎么去、以及 overshoot 多少。</p>
+            <span class="tag">欠阻尼 · ζ &lt; 1 才摇</span>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦冻结积分；「拨一下」按钮给无指针设备一次完整的摇摆体验。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://ui.aceternity.com" target="_blank" rel="noreferrer">Aceternity UI</a> 的 Wobble Card 组件（站内自定义条款：免费层可用于个人/商用项目、禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产并注明该边界）；本页只借鉴视觉形态、独立重实现，未复制其代码、未引入依赖（原组件以弹簧动画库驱动，本实验手写二阶弹簧积分），弹簧积分、阻尼比读数与子步进口径为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：pos {rx,ry} 姿态 / vel {x,y} 角速度 / target {rx,ry}（指针相对位置派生）/
+   stiffness / damping / maxTilt / depth / overshoot 过冲计数 / paused 两路。
+   弹簧：acc = (target − pos) × stiffness − vel × damping；固定 1/120 子步进积分。 */
+const SUB=1/120;
+const state={pos:{rx:0,ry:0},vel:{x:0,y:0},target:{rx:0,ry:0},pointer:{nx:0,ny:0,in:false},stiffness:85,damping:8,maxTilt:9,depth:10,overshoot:0,pauseManual:false,focusHold:false,reduced:false,lastSign:{x:0,y:0}};
+const el=id=>document.getElementById(id);
+const stage=el('wobbleStage'),card=el('wobbleCard'),inner=el('wobbleInner');
+function zeta(){return state.damping/(2*Math.sqrt(state.stiffness));}
+function substep(h){
+  const ax=(state.target.rx-state.pos.rx)*state.stiffness-state.vel.x*state.damping;
+  const ay=(state.target.ry-state.pos.ry)*state.stiffness-state.vel.y*state.damping;
+  state.vel.x+=ax*h;state.vel.y+=ay*h;
+  const px=state.pos.rx,py=state.pos.ry;
+  state.pos.rx+=state.vel.x*h;state.pos.ry+=state.vel.y*h;
+  /* 过冲近似：姿态相对目标的符号翻转计一次 */
+  const sx=Math.sign(state.pos.rx-state.target.rx),sy=Math.sign(state.pos.ry-state.target.ry);
+  if(state.lastSign.x!==0&&sx!==0&&sx!==state.lastSign.x)state.overshoot++;
+  if(state.lastSign.y!==0&&sy!==0&&sy!==state.lastSign.y)state.overshoot++;
+  if(sx!==0)state.lastSign.x=sx;
+  if(sy!==0)state.lastSign.y=sy;
+}
+function render(){
+  const tx=state.pointer.in?state.pointer.nx*10:0,ty=state.pointer.in?state.pointer.ny*6:0;
+  card.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotateX('+state.pos.rx.toFixed(2)+'deg) rotateY('+state.pos.ry.toFixed(2)+'deg)';
+  inner.style.transform='translate('+(-state.pointer.nx*state.depth).toFixed(1)+'px,'+(-state.pointer.ny*state.depth).toFixed(1)+'px)';
+  el('statPose').textContent=state.pos.rx.toFixed(1)+'°, '+state.pos.ry.toFixed(1)+'°';
+  el('statZeta').textContent=zeta().toFixed(2);
+  el('statVel').textContent=Math.hypot(state.vel.x,state.vel.y).toFixed(1);
+  el('statOver').textContent=String(state.overshoot);
+}
+let lastTs=0,acc=0;
+function loop(ts){
+  const dt=lastTs?ts-lastTs:16;lastTs=ts;
+  if(!state.pauseManual&&!state.focusHold){
+    if(state.reduced){
+      state.pos.rx=state.target.rx*0.4;state.pos.ry=state.target.ry*0.4;state.vel.x=0;state.vel.y=0;
+    }else{
+      acc+=Math.min(dt,100)/1000;
+      while(acc>=SUB){acc-=SUB;substep(SUB);}
+    }
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setStiff(v){state.stiffness=clampNum(Math.round(v),40,140);el('stiffVal').textContent=String(state.stiffness);render();}
+function setDamp(v){state.damping=clampNum(v,4,16);el('dampVal').textContent=state.damping.toFixed(1);render();}
+function setTilt(v){state.maxTilt=clampNum(Math.round(v),4,14);el('tiltVal').textContent=state.maxTilt+'°';}
+function setDepth(v){state.depth=clampNum(Math.round(v),0,18);el('depthVal').textContent=state.depth+'px';render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+card.addEventListener('pointermove',e=>{
+  const r=card.getBoundingClientRect();
+  const nx=(e.clientX-r.left)/r.width*2-1,ny=(e.clientY-r.top)/r.height*2-1;
+  state.pointer={nx,ny,in:true};
+  state.target={rx:-ny*state.maxTilt,ry:nx*state.maxTilt};
+});
+card.addEventListener('pointerleave',()=>{state.pointer.in=false;state.target={rx:0,ry:0};});
+el('stiff').addEventListener('input',e=>setStiff(e.target.value));
+el('damp').addEventListener('input',e=>setDamp(e.target.value));
+el('tilt').addEventListener('input',e=>setTilt(e.target.value));
+el('depth').addEventListener('input',e=>setDepth(e.target.value));
+el('kickBtn').addEventListener('click',()=>{state.vel.x+=160;state.vel.y-=120;announce('已拨动卡片，观察过冲次数');});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻姿态':'冻结姿态';announce(state.pauseManual?'姿态已冻结':'姿态继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

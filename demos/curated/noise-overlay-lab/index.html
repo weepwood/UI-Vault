@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>噪点覆层 · 噪声场生成、颗粒尺度与合成口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一张虚构的 CSS 风景画
+   （渐变天空、太阳、山形，全部本地绘制、无图片），噪点覆层盖在整幅画上，另设「对照区」——
+   舞台下半幅同内容无噪点，上下对比是本实验的教学核心：噪点是质感不是装饰，看不见对比就调不准。
+   生成口径：噪声场在离屏 canvas 按 grainPx（1–4px）格生成随机灰度，放大铺满舞台（image-rendering
+   pixelated 保颗粒感）；场是状态的一部分——种子 seed 决定整场，「换一张」只递增种子重生成，
+   同一种子必得同一张场（伪随机 mulberry32），可复现是工程资产与随手噪点的分界。
+   合成口径：覆层用 CSS mix-blend-mode 合成（overlay / soft-light / multiply / normal 四档）加 opacity
+   （0–0.6）控制强度；噪点只许改变质感、不许改变语义——覆层 pointer-events:none、内容可读性
+   在 overlay+0.25 默认档下逐项核对过（标题对比不依赖覆层，覆层关掉内容完全一致）。
+   动态口径：动效档「胶片」以 8fps 逐帧换场（每帧种子+1，steps 感而非平滑滚动），「静止」档固定一场；
+   动态噪点是公认的注意力消耗品，默认静止，动效要用户亲手开——默认值即立场，写明。
+   参数口径：grainPx、opacity、彩噪开关（灰度/彩色）、blend 模式全部经 setter 钳制；
+   暂停分手动与聚焦舞台两路（只对胶片档有意义，冻结当前场）。
+   读数口径：当前种子、场尺寸、噪点均值灰度（生成时统计，可核对随机是否均匀）、换场次数在读数区呈现。
+   减少动效口径：prefers-reduced-motion 时胶片档强制静止（动态噪点对前庭敏感人群不友好，这条是硬口径）；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台过渡（本页舞台无过渡，该块作结构兜底）。
+   与电光边框的区别：对方用 SVG feTurbulence 做边框位移；本实验是整场随机灰度覆层，噪声是面不是线，生成走 canvas 种子场。
+   与涡流背景的区别：对方噪点是运动粒子；本实验的场静止（或跳帧），是覆在内容之上的质感层，层级关系相反。
+   数据边界：风景为本地 CSS/canvas 绘制，状态只在页面内存，不联网、不保存、无外部图片。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;background:#fff}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scene{position:relative;height:190px;background:linear-gradient(180deg,#a8c6e0 0%,#dfe9ef 55%,#7d9b76 55.2%,#5c7a52 100%)}
+.scene .sun{position:absolute;width:56px;height:56px;border-radius:50%;background:#f6d67c;right:16%;top:26px;box-shadow:0 0 34px 8px rgba(246,214,124,.55)}
+.scene .ridge{position:absolute;left:0;right:0;bottom:44%;height:52px;background:linear-gradient(160deg,transparent 49%,#4c6747 50%);opacity:.85}
+.scene h3{position:absolute;left:22px;top:18px;margin:0;color:#20303e;font-size:21px}
+.scene p{position:absolute;left:22px;top:52px;margin:0;color:#3c556b;font-size:14px;max-width:340px}
+.scene .cap{position:absolute;left:22px;bottom:12px;font-size:12px;color:#eef4ea;background:rgba(30,45,32,.45);border-radius:99px;padding:2px 10px}
+.scene.clean .cap{background:rgba(30,45,32,.45)}
+.noise-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .scene{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>噪点覆层 · 噪声场生成、颗粒尺度与合成口径</h1>
+  <p class="sub">通用技法的独立实验（无单一上游组件）：噪声场由种子伪随机生成——同一种子必得同一张场，可复现是它作为工程资产的资格；覆层只改质感不改语义，舞台上下两幅同内容（上覆噪点、下对照）把强度调节变成看得见的对比。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="grain">颗粒尺度</label>
+        <input id="grain" type="range" min="1" max="4" step="1" value="2">
+        <span class="rval" id="grainVal">2px</span>
+      </div>
+      <div class="row">
+        <label for="opacity">覆层强度</label>
+        <input id="opacity" type="range" min="0" max="0.6" step="0.05" value="0.25">
+        <span class="rval" id="opacityVal">0.25</span>
+      </div>
+      <div class="row">
+        <label for="blend">合成模式</label>
+        <select id="blend">
+          <option value="overlay" selected>overlay</option>
+          <option value="soft-light">soft-light</option>
+          <option value="multiply">multiply</option>
+          <option value="normal">normal</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="colorBtn" aria-pressed="false">彩噪关</button>
+        <button class="act" type="button" id="filmBtn" aria-pressed="false">胶片动效关</button>
+        <button class="act" type="button" id="reseedBtn">换一张（种子+1）</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statSeed">7</b><span>当前种子 seed</span></div>
+        <div><b id="statSize">0</b><span>场格子数</span></div>
+        <div><b id="statMean">0</b><span>均值灰度（应≈128）</span></div>
+        <div><b id="statGen">0</b><span>累计生成次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">先看对照区（下半幅），再看覆层区：强度 0.25 的 overlay 应该只是让天空和山体「粗糙了一点」。把强度拉到 0.6，文字开始吃力——那条线就是噪点从质感到干扰的边界，生产取值不要越过它。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 上覆噪点 / 下对照</h2>
+      <div class="stage" id="noiseStage" tabindex="0" aria-label="噪点覆层舞台，聚焦时冻结胶片动效">
+        <div class="scene" aria-hidden="true">
+          <div class="sun"></div><div class="ridge"></div>
+          <h3>北坡的晴天（虚构风景）</h3>
+          <p>覆层区：这段文字和下面的对照区内容完全一致，差别只有噪点。</p>
+          <span class="cap">覆层区</span>
+          <canvas class="noise-layer" id="noiseCanvas"></canvas>
+        </div>
+        <div class="scene clean" aria-hidden="true">
+          <div class="sun"></div><div class="ridge"></div>
+          <h3>北坡的晴天（虚构风景）</h3>
+          <p>对照区：同一幅画、同一段文字，没有噪点——调强度时拿它当标尺。</p>
+          <span class="cap">对照区 · 无噪点</span>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">舞台两幅画为呈现层（aria-hidden），信息在左侧控制与读数区完整提供。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：噪点/胶片颗粒覆层是跨设计工具与前端社区的通用技法（SVG feTurbulence、canvas 随机场、图片纹理均为常见实现路径），无单一上游组件可署名；本实验由 UI-Vault 独立实现（种子伪随机场 mulberry32 + canvas 生成 + CSS 合成），登记在 ui-vault 项目下，代码原创、无第三方素材、无外部图片。风景为本地 CSS 绘制，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：seed / grainPx / opacity / blend / colorNoise / film（胶片动效）/ genCount / 场均值。
+   场生成：mulberry32(seed) 逐格取灰度（彩噪时三通道独立），同 seed 必得同场。 */
+const state={seed:7,grainPx:2,opacity:0.25,blend:'overlay',colorNoise:false,film:false,genCount:0,mean:0,cells:0,pauseManual:false,focusHold:false,reduced:false,filmAcc:0};
+const el=id=>document.getElementById(id);
+const stage=el('noiseStage'),noise=el('noiseCanvas'),nctx=noise.getContext('2d');
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function genField(){
+  const w=stage.clientWidth||640,h=190;
+  const gw=Math.max(8,Math.round(w/state.grainPx)),gh=Math.max(8,Math.round(h/state.grainPx));
+  noise.width=gw;noise.height=gh;
+  const img=nctx.createImageData(gw,gh);
+  const rnd=mulberry32(state.seed);
+  let sum=0;
+  for(let i=0;i<gw*gh;i++){
+    const o=i*4;
+    if(state.colorNoise){
+      img.data[o]=Math.floor(rnd()*256);img.data[o+1]=Math.floor(rnd()*256);img.data[o+2]=Math.floor(rnd()*256);
+      sum+=(img.data[o]+img.data[o+1]+img.data[o+2])/3;
+    }else{
+      const v=Math.floor(rnd()*256);
+      img.data[o]=v;img.data[o+1]=v;img.data[o+2]=v;sum+=v;
+    }
+    img.data[o+3]=255;
+  }
+  nctx.putImageData(img,0,0);
+  state.cells=gw*gh;state.mean=sum/state.cells;state.genCount++;
+  noise.style.opacity=String(state.opacity);
+  noise.style.mixBlendMode=state.blend;
+  render();
+}
+function render(){
+  el('statSeed').textContent=String(state.seed);
+  el('statSize').textContent=String(state.cells);
+  el('statMean').textContent=state.mean.toFixed(0);
+  el('statGen').textContent=String(state.genCount);
+}
+function stepFrame(dt){
+  if(state.film&&!state.reduced&&!state.pauseManual&&!state.focusHold){
+    state.filmAcc+=Math.min(dt,100);
+    while(state.filmAcc>=125){state.filmAcc-=125;state.seed++;genField();}
+  }
+  requestAnimationFrame(stepFrameTs);
+}
+let lastTs=0;
+function stepFrameTs(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setGrain(v){state.grainPx=clampNum(Math.round(v),1,4);el('grainVal').textContent=state.grainPx+'px';genField();}
+function setOpacity(v){state.opacity=clampNum(v,0,0.6);el('opacityVal').textContent=state.opacity.toFixed(2);noise.style.opacity=String(state.opacity);}
+function setBlend(v){state.blend=v;noise.style.mixBlendMode=v;}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+el('grain').addEventListener('input',e=>setGrain(e.target.value));
+el('opacity').addEventListener('input',e=>setOpacity(e.target.value));
+el('blend').addEventListener('change',e=>setBlend(e.target.value));
+el('colorBtn').addEventListener('click',()=>{state.colorNoise=!state.colorNoise;el('colorBtn').setAttribute('aria-pressed',String(state.colorNoise));el('colorBtn').textContent=state.colorNoise?'彩噪开':'彩噪关';genField();});
+el('filmBtn').addEventListener('click',()=>{state.film=!state.film;el('filmBtn').setAttribute('aria-pressed',String(state.film));el('filmBtn').textContent=state.film?'胶片动效开':'胶片动效关';announce(state.film?'胶片动效已开（减少动效偏好下强制静止）':'胶片动效已关');});
+el('reseedBtn').addEventListener('click',()=>{state.seed++;genField();announce('已换场，种子 '+state.seed);});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',genField);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+genField();
+requestAnimationFrame(stepFrameTs);
+</script>
+</body>
+</html>

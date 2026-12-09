@@ -224,6 +224,12 @@ const curated=[
   {id:'curved-loop-lab',events:['curveStage','buildSamples','pointAt','layoutText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
 
   {id:'tracing-beam-lab',events:['beamStage','computeProgress','judgeLit','beamEl','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'magnet-button-lab',events:['magnetBtn','updateTarget','maxPull','magnetInner','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'wobble-card-lab',events:['wobbleCard','substep','zeta','kickBtn','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'noise-overlay-lab',events:['noiseCanvas','genField','mulberry32','reseedBtn','aria-live','prefers-reduced-motion']},
 ];
 
 for(const item of curated){
