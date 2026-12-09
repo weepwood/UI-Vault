@@ -27,9 +27,9 @@ test('Project 清单完整、唯一，且与每条 Asset 一一关联',async()=>
   const c=await inspectCatalog();
   assert.deepEqual(c.errors,[]);
   const ids=new Set(result.projects.map(x=>x.id));
-  assert.ok(c.items.length>=526,'资产数不应低于历史清单基线');
-  assert.equal(c.items.filter(x=>x.projectId==='ref-chrislemke-website-designs').length,314);
-  assert.equal(c.items.filter(x=>x.projectId==='ref-ctlsim-landfolio').length,86);
+  assert.ok(c.items.length>=496,'资产数不应低于历史清单基线');
+  assert.equal(c.items.filter(x=>x.projectId==='ref-chrislemke-website-designs').length,24);
+  assert.equal(c.items.filter(x=>x.projectId==='ref-ctlsim-landfolio').length,12);
   assert.ok(c.items.every(x=>ids.has(x.projectId)));
   assert.equal(c.items.filter(x=>x.projectId==='style-atlas').length,57);
   assert.equal(c.items.filter(x=>x.projectId==='page-mirror').length,24);

@@ -67,7 +67,7 @@ test('目录控件渲染复用程度筛选，级别标签与核心枚举一致',
   }
 });
 
-test('全部 528 条资产都能映射到恰好一个复用程度',async()=>{
+test('全部 496 条资产都能映射到恰好一个复用程度',async()=>{
   const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
   const valid=new Set(REUSE_LEVELS.map(l=>l.id));
   const counts={};
@@ -76,9 +76,10 @@ test('全部 528 条资产都能映射到恰好一个复用程度',async()=>{
     assert.ok(valid.has(level),asset.id+' 派生出未知复用程度');
     counts[level]=(counts[level]||0)+1;
   }
-  // 当前的现实分布：本地实现占大头（多数资产是本仓托管的镜像与 Demo），可复制次之，可安装极少。
+  // 当前的现实分布：可复制占大头，本地实现次之，可安装极少。
+  // 2026-12-09 精选收拢删除 364 条 design-style 资产（全部属 sample 级），sample 由 464 降至 100。
   // 该分布一旦骤变需人工确认是否是元数据回归。
-  assert.ok(counts.sample>300&&counts.sample<520,'本地实现条数异常：'+JSON.stringify(counts));
+  assert.ok(counts.sample>50&&counts.sample<200,'本地实现条数异常：'+JSON.stringify(counts));
   assert.ok(counts.reference>20&&counts.reference<120,'外部项目条数异常：'+JSON.stringify(counts));
   assert.ok((counts.copyable||0)>0,'可复制条数异常');
 });
