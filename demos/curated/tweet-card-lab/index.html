@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推文卡 · 数值格式化、主题口径与骨架态</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央是一张社交帖子卡（最大宽 520px），
+   头像为本地字母圆片、正文为虚构占位，无图片、无网络、不请求任何平台数据。
+   数值口径（本实验的核心）：卡上三个互动数（回复/转发/喜欢）不直接显示原始数，只显示 formatCount 的派生结果：
+   n < 1000 原样；1000 ≤ n < 10000 显示 x.xk（一位小数、去尾零）；n ≥ 10000 显示 x.x万（同规则）。
+   formatCount 是纯函数，左栏可输入原始数实时看派生结果——格式化规则是可核对的口径，不是随手 toFixed。
+   内容口径：作者名、句柄、正文、时间是可编辑字段（setField 单入口写入并钳制长度：名 ≤ 24、句柄 ≤ 16、
+   正文 ≤ 180、时间自由文本 ≤ 12），超长截断并计 trimCount；卡面呈现只读 state，不读输入框。
+   主题口径：卡片主题 light/dark 只经 setTheme 切换（改卡根元素的 data-theme，卡内配色走卡自己的
+   CSS 变量，不跟随页面主题）——演示「组件自带主题」与「跟随系统」的区别时以本卡为前者样本。
+   徽章与操作行口径：认证徽章 verified、底部操作行 showActions 是两个独立开关；关操作行时三个数值
+   一并隐藏（数值挂在操作行里，不单独留一行）——这条从属关系写明在此。
+   骨架口径：loading 开时卡面切换为骨架（头像圆、正文三行灰条、操作行四点），骨架是纯呈现替换、
+   数据状态不动，关掉即恢复原卡；骨架条用静态灰（减少动效口径下也不闪烁，默认即无闪烁动画）。
+   点赞口径：卡上喜欢按钮可点，liked 状态位翻转、喜欢数 ±1 后重新经 formatCount 呈现——
+   证明「原始数 → 格式化」管线在交互后仍成立；点赞只改本地状态，不发任何请求。
+   减少动效口径：本卡基本静态；prefers-reduced-motion 时关掉喜欢按钮的心跳过渡与骨架的任何过渡，
+   CSS 侧 @media (prefers-reduced-motion: reduce) 同步处理。
+   与普通社交卡资产的区别：普通卡是成品展示；本实验把格式化口径、字段钳制与骨架从属关系摊开为实验台。
+   数据边界：作者、正文与数值均为本地虚构占位，不指向真实账号，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="text"],input[type="number"]{flex:1;min-width:120px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:74px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:30px 18px;display:flex;justify-content:center}
+.tweet{--t-bg:#fff;--t-ink:#0f1419;--t-muted:#536471;--t-line:#eff3f4;width:min(520px,100%);background:var(--t-bg);color:var(--t-ink);border:1px solid var(--t-line);border-radius:16px;padding:16px 18px}
+.tweet[data-theme="dark"]{--t-bg:#15202b;--t-ink:#f7f9fa;--t-muted:#8899a6;--t-line:#253341}
+.t-head{display:flex;gap:12px;align-items:flex-start}
+.avatar{width:46px;height:46px;border-radius:50%;background:#0ea5e9;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;flex:none}
+.t-name{font-weight:700;display:flex;align-items:center;gap:5px}
+.badge{color:#1d9bf0;font-size:15px}
+.t-handle{color:var(--t-muted);font-size:14px}
+.t-body{margin:8px 0 4px;font-size:16px;white-space:pre-wrap;word-break:break-word}
+.t-actions{display:flex;justify-content:space-between;max-width:420px;margin-top:12px;color:var(--t-muted);font-size:13.5px}
+.t-actions button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:8px}
+.t-actions button.liked{color:#f91880}
+.heart{display:inline-block;transition:transform 160ms ease}
+button.liked .heart{transform:scale(1.25)}
+.sk{border-radius:8px;background:var(--t-line)}
+.sk-line{height:13px;margin:9px 0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .heart{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>推文卡 · 数值格式化、主题口径与骨架态</h1>
+  <p class="sub">参考 Magic UI 的 Tweet Card 呈现方向独立重实现：卡上互动数不直接显示原始数，统一经 formatCount 纯函数派生（千以下原样、千级 x.xk、万级 x.x万）；作者字段可编辑且有长度钳制；卡片自带明暗主题、骨架态与点赞 ±1 都走同一条格式化管线。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="fName">作者名</label>
+        <input id="fName" type="text" value="云岭观测站">
+      </div>
+      <div class="row">
+        <label for="fHandle">句柄</label>
+        <input id="fHandle" type="text" value="yunling_obs">
+      </div>
+      <div class="row">
+        <label for="fLikes">喜欢原始数</label>
+        <input id="fLikes" type="number" value="12800" min="0" max="99999999">
+        <span class="rval" id="likesDerived">1.3万</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="themeBtn" aria-pressed="false">卡片主题：浅色</button>
+        <button class="act" type="button" id="badgeBtn" aria-pressed="true">认证徽章开</button>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="actionsBtn" aria-pressed="true">操作行开</button>
+        <button class="act" type="button" id="loadingBtn" aria-pressed="false">骨架态</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statLikes">12800 → 1.3万</b><span>喜欢数 原始 → 派生</span></div>
+        <div><b id="statTrim">0</b><span>字段截断 trimCount</span></div>
+        <div><b id="statLiked">未赞</b><span>点赞状态 liked</span></div>
+        <div><b id="statTheme">浅色</b><span>卡片主题 theme</span></div>
+      </div>
+      <div class="feedback" id="feedback">试着把喜欢原始数改成 999、1000、10500、999950，看派生结果怎么变——这就是 formatCount 的全部分界。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage">
+        <article class="tweet" id="tweetCard" data-theme="light" aria-label="推文卡演示">
+          <div id="tweetReal">
+            <div class="t-head">
+              <div class="avatar" id="twAvatar">云</div>
+              <div>
+                <div class="t-name"><span id="twName">云岭观测站</span><span class="badge" id="twBadge" aria-label="认证账号">✔</span></div>
+                <div class="t-handle">@<span id="twHandle">yunling_obs</span> · <span id="twTime">3 小时</span></div>
+              </div>
+            </div>
+            <p class="t-body" id="twBody">今晨的云海比预报早到了四十分钟。山顶风速 6 级，能见度却意外地好——有些日子就是这样，不按剧本走，但走得更好。</p>
+            <div class="t-actions" id="twActions">
+              <button type="button" aria-label="回复">💬 <span id="mReplies">128</span></button>
+              <button type="button" aria-label="转发">🔁 <span id="mReposts">860</span></button>
+              <button type="button" id="likeBtn" aria-label="喜欢" aria-pressed="false"><span class="heart">♡</span> <span id="mLikes">1.3万</span></button>
+              <button type="button" aria-label="分享">↗ 分享</button>
+            </div>
+          </div>
+          <div id="tweetSkeleton" hidden aria-hidden="true">
+            <div class="t-head">
+              <div class="sk" style="width:46px;height:46px;border-radius:50%"></div>
+              <div style="flex:1"><div class="sk sk-line" style="width:42%"></div><div class="sk sk-line" style="width:30%"></div></div>
+            </div>
+            <div class="sk sk-line" style="width:96%"></div>
+            <div class="sk sk-line" style="width:88%"></div>
+            <div class="sk sk-line" style="width:55%"></div>
+          </div>
+        </article>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：卡上喜欢按钮可聚焦、回车点赞；骨架态是纯呈现替换，数据状态不动。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：呈现方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Tweet Card（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/tweet-card）；原组件渲染真实推文数据，本页为独立重实现，未复制其源码、未引入依赖、不请求任何平台数据，作者与正文均为本地虚构占位，数值格式化与字段钳制口径为本实验自定。状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：name / handle / body / timeLabel 内容字段 / likesRaw 喜欢原始数 / repliesRaw / repostsRaw /
+   liked 点赞状态 / theme 卡片主题(light|dark) / verified 徽章 / showActions 操作行 / loading 骨架 / trimCount。
+   卡面数值只呈现 formatCount(原始数) 的派生结果；字段只经 setField 写入并钳制。 */
+const state={name:'云岭观测站',handle:'yunling_obs',body:'今晨的云海比预报早到了四十分钟。山顶风速 6 级，能见度却意外地好——有些日子就是这样，不按剧本走，但走得更好。',timeLabel:'3 小时',likesRaw:12800,repliesRaw:128,repostsRaw:860,liked:false,theme:'light',verified:true,showActions:true,loading:false,trimCount:0,reduced:false};
+const el=id=>document.getElementById(id);
+const card=el('tweetCard');
+function trimZero(s){return s.endsWith('.0')?s.slice(0,-2):s;}
+function formatCount(n){
+  const v=Math.max(0,Math.floor(Number(n)||0));
+  if(v<1000)return String(v);
+  if(v<10000)return trimZero((v/1000).toFixed(1))+'k';
+  return trimZero((v/10000).toFixed(1))+'万';
+}
+function render(){
+  el('twName').textContent=state.name;
+  el('twHandle').textContent=state.handle;
+  el('twBody').textContent=state.body;
+  el('twTime').textContent=state.timeLabel;
+  el('twAvatar').textContent=state.name.slice(0,1)||'？';
+  el('twBadge').style.display=state.verified?'':'none';
+  el('twActions').style.display=state.showActions?'':'none';
+  el('mReplies').textContent=formatCount(state.repliesRaw);
+  el('mReposts').textContent=formatCount(state.repostsRaw);
+  el('mLikes').textContent=formatCount(state.likesRaw);
+  const likeBtn=el('likeBtn');
+  likeBtn.classList.toggle('liked',state.liked);
+  likeBtn.setAttribute('aria-pressed',String(state.liked));
+  likeBtn.querySelector('.heart').textContent=state.liked?'♥':'♡';
+  card.dataset.theme=state.theme;
+  el('tweetReal').hidden=state.loading;
+  el('tweetSkeleton').hidden=!state.loading;
+  el('likesDerived').textContent=formatCount(state.likesRaw);
+  el('statLikes').textContent=state.likesRaw+' → '+formatCount(state.likesRaw);
+  el('statTrim').textContent=String(state.trimCount);
+  el('statLiked').textContent=state.liked?'已赞':'未赞';
+  el('statTheme').textContent=state.theme==='light'?'浅色':'深色';
+}
+const FIELD_LIMITS={name:24,handle:16,body:180,timeLabel:12};
+function setField(field,value){
+  if(!(field in FIELD_LIMITS))return;
+  let v=String(value);
+  if(v.length>FIELD_LIMITS[field]){v=v.slice(0,FIELD_LIMITS[field]);state.trimCount+=1;}
+  state[field]=v;
+  render();
+}
+function setLikesRaw(v){
+  const n=Math.floor(Number(v));
+  if(!Number.isFinite(n))return;
+  state.likesRaw=Math.min(99999999,Math.max(0,n));
+  if(state.liked&&state.likesRaw===0)state.liked=false;
+  render();
+}
+function setTheme(theme){if(!['light','dark'].includes(theme))return;state.theme=theme;el('themeBtn').setAttribute('aria-pressed',String(theme==='dark'));el('themeBtn').textContent='卡片主题：'+(theme==='dark'?'深色':'浅色');render();}
+function toggleLike(){
+  state.liked=!state.liked;
+  state.likesRaw=Math.max(0,state.likesRaw+(state.liked?1:-1));
+  el('fLikes').value=String(state.likesRaw);
+  announce(state.liked?'已点赞':'已取消点赞');
+  render();
+}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+el('fName').addEventListener('input',e=>setField('name',e.target.value));
+el('fHandle').addEventListener('input',e=>setField('handle',e.target.value.replace(/^@+/,'')));
+el('fLikes').addEventListener('input',e=>setLikesRaw(e.target.value));
+el('themeBtn').addEventListener('click',()=>setTheme(state.theme==='light'?'dark':'light'));
+el('badgeBtn').addEventListener('click',()=>{state.verified=!state.verified;el('badgeBtn').setAttribute('aria-pressed',String(state.verified));el('badgeBtn').textContent=state.verified?'认证徽章开':'认证徽章关';render();});
+el('actionsBtn').addEventListener('click',()=>{state.showActions=!state.showActions;el('actionsBtn').setAttribute('aria-pressed',String(state.showActions));el('actionsBtn').textContent=state.showActions?'操作行开':'操作行关';render();});
+el('loadingBtn').addEventListener('click',()=>{state.loading=!state.loading;el('loadingBtn').setAttribute('aria-pressed',String(state.loading));render();});
+el('likeBtn').addEventListener('click',toggleLike);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星光边框 · 双边星点、相位派生与行程口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是深色底，中央一张被星光边框
+   包围的卡片（内容为虚构占位），边框由上、下两条「星轨」与一圈细底边组成，左右不设星轨（源组件口径）。
+   相位口径：starPhase（0–1）是唯一动画状态，由 stepFrame 逻辑时钟按 speed 推进（单步 dt 钳制 100ms，
+   一圈 = travelMs 由速度滑杆 2400–12000ms 反向映射：值越大越慢）；上轨星点位置 = phase ×（轨宽 + 星长）− 星长，
+   下轨反向（1 − phase），两条星点永远对穿——这是源组件的标志性关系，本实验保留并摊开为读数。
+   星点口径：每条星轨是一个 overflow hidden 的细条，内含一个径向渐变光点（宽 = starLength），
+   位置由 render() 按相位写 left；光点颜色由 hue 派生（hsl），尾迹长度即渐变本身，不另做拖尾元素。
+   底边口径：卡片另有一圈 1px 静态细边（--line 的深色版），星点是「跑在边上的光」而不是边本身——
+   关掉动画（暂停/减少动效）时边框仍完整，这条分工保证内容不靠动效撑场面。
+   参数口径：speed（行程时长）、starLength 60–260px、hue 0–360、轨高 thickness 2–8px 只经 setter 钳制；
+   悬停卡片暂停推进（hoverHold），手动暂停是另一路，两路分开（同本库其他实验的暂停分账口径）。
+   读数口径：上轨星点 left、下轨星点 left、相位百分比、圈数在读数区呈现，两轨位置可由相位公式互推核对。
+   减少动效口径：prefers-reduced-motion 时相位冻结在 0.25（星点停在四分之一处可见），边框完整呈现；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉卡片悬停过渡。
+   与 border-beam-lab 的区别：对方是单束光沿整圈边框行走（四边闭环）；本实验是上下双轨星点对穿、无左右轨，
+   且星点是宽渐变光斑不是细光束。与 electric-border-lab 的区别：对方是滤镜扭曲边框形状（静态强度量），
+   本实验边框形状不动、动的是边上星点的位置（时间量）。
+   数据边界：卡片文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:#0b0f16;border:1px solid var(--line);border-radius:12px;padding:44px 28px;display:flex;align-items:center;justify-content:center}
+.star-frame{position:relative;width:min(480px,100%);border-radius:16px;transition:transform 160ms ease}
+.star-frame:hover{transform:translateY(-2px)}
+.frame-inner{background:#131a26;border:1px solid #2b3a52;border-radius:16px;padding:26px 24px;color:#e6edf7}
+.frame-inner h3{margin:0 0 6px;font-size:20px}
+.frame-inner p{margin:0;color:#9db1c9}
+.rail{position:absolute;left:10px;right:10px;overflow:hidden;pointer-events:none}
+.rail.top{top:-1px}
+.rail.bottom{bottom:-1px}
+.star-dot{position:absolute;top:0;height:100%;border-radius:99px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .star-frame{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>星光边框 · 双边星点、相位派生与行程口径</h1>
+  <p class="sub">参考 React Bits 的 StarBorder 视觉方向独立重实现：卡片上下两条边各有一颗宽渐变星点，相位是唯一动画状态，两颗星点永远对穿（下轨 = 1 − 上轨相位）。暂停或减少动效时星点停住，静态细边仍保证边框完整。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="travel">一圈时长</label>
+        <input id="travel" type="range" min="2400" max="12000" step="200" value="6000">
+        <span class="rval" id="travelVal">6.0s</span>
+      </div>
+      <div class="row">
+        <label for="starLen">星点长度</label>
+        <input id="starLen" type="range" min="60" max="260" step="10" value="150">
+        <span class="rval" id="starLenVal">150px</span>
+      </div>
+      <div class="row">
+        <label for="thick">星轨粗细</label>
+        <input id="thick" type="range" min="2" max="8" step="1" value="4">
+        <span class="rval" id="thickVal">4px</span>
+      </div>
+      <div class="row">
+        <label for="hue">星光色相</label>
+        <input id="hue" type="range" min="0" max="360" step="5" value="265">
+        <span class="rval" id="hueVal">265</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">手动暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPhase">0%</b><span>相位 starPhase</span></div>
+        <div><b id="statTop">—</b><span>上轨星点 left</span></div>
+        <div><b id="statBottom">—</b><span>下轨星点 left</span></div>
+        <div><b id="statCycles">0</b><span>累计圈数</span></div>
+      </div>
+      <div class="feedback" id="feedback">上下两颗星点位置相加（相对轨宽）应恒等于轨宽减星长——读数里可以核对这条对穿关系。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="starStage" tabindex="0" aria-label="星光边框舞台，聚焦时暂停">
+        <div class="star-frame" id="starBorder">
+          <div class="rail top" id="railTop"><div class="star-dot" id="dotTop"></div></div>
+          <div class="frame-inner">
+            <h3>星轨会员卡（虚构）</h3>
+            <p>边框上的星光只是装饰层：关掉它，卡片靠静态细边依然完整——这正是本实验要验证的分工。</p>
+          </div>
+          <div class="rail bottom" id="railBottom"><div class="star-dot" id="dotBottom"></div></div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦即暂停相位推进；悬停卡片同样暂停（两路分开，任一生效即停）。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 StarBorder 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/components/star-border）；本页为独立重实现，未复制其源码、未引入依赖，相位派生与双轨对穿口径为本实验自定。卡片文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：starPhase 相位(0–1) / cycles 圈数 / travelMs 一圈时长 / starLength 星点长度 /
+   thickness 轨高 / hue 色相 / paused 手动暂停 / hoverHold 悬停或聚焦暂停 / timeMs 逻辑时钟。
+   两轨位置由 render() 按相位派生：left = phase ×（轨宽 + 星长）− 星长，下轨取 (1 − phase)。 */
+const DT_CLAMP=100;
+const state={starPhase:0,cycles:0,travelMs:6000,starLength:150,thickness:4,hue:265,paused:false,hoverHold:false,timeMs:0,reduced:false};
+const el=id=>document.getElementById(id);
+const frame=el('starBorder'),railTop=el('railTop'),railBottom=el('railBottom'),dotTop=el('dotTop'),dotBottom=el('dotBottom');
+function starGradient(){
+  const c='hsl('+state.hue+' 95% 72%)';
+  return 'radial-gradient(closest-side,'+c+',transparent)';
+}
+function placeDots(){
+  const w=railTop.clientWidth;
+  const travel=w+state.starLength;
+  const topLeft=state.starPhase*travel-state.starLength;
+  const bottomLeft=(1-state.starPhase)*travel-state.starLength;
+  [dotTop,dotBottom].forEach(d=>{
+    d.style.width=state.starLength+'px';
+    d.style.background=starGradient();
+  });
+  [railTop,railBottom].forEach(r=>{r.style.height=state.thickness+'px';});
+  dotTop.style.left=topLeft+'px';
+  dotBottom.style.left=bottomLeft+'px';
+  el('statPhase').textContent=Math.round(state.starPhase*100)+'%';
+  el('statTop').textContent=Math.round(topLeft)+'px';
+  el('statBottom').textContent=Math.round(bottomLeft)+'px';
+  el('statCycles').textContent=String(state.cycles);
+}
+function render(){placeDots();}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(!state.paused&&!state.hoverHold&&!state.reduced){
+    state.starPhase+=step/state.travelMs;
+    if(state.starPhase>=1){state.starPhase-=1;state.cycles+=1;}
+  }
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setSpeed(ms){state.travelMs=clampNum(Math.round(ms),2400,12000);el('travelVal').textContent=(state.travelMs/1000).toFixed(1)+'s';}
+function setStarLength(v){state.starLength=clampNum(Math.round(v),60,260);el('starLenVal').textContent=state.starLength+'px';render();}
+function setThickness(v){state.thickness=clampNum(Math.round(v),2,8);el('thickVal').textContent=state.thickness+'px';render();}
+function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)state.starPhase=0.25;render();}
+el('travel').addEventListener('input',e=>setSpeed(e.target.value));
+el('starLen').addEventListener('input',e=>setStarLength(e.target.value));
+el('thick').addEventListener('input',e=>setThickness(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续推进':'手动暂停';announce(state.paused?'星光已暂停':'星光继续推进');});
+const stage=el('starStage');
+frame.addEventListener('pointerenter',()=>{state.hoverHold=true;});
+frame.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+stage.addEventListener('focus',()=>{state.hoverHold=true;});
+stage.addEventListener('blur',()=>{state.hoverHold=false;});
+window.addEventListener('resize',render);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

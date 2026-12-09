@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>彩虹按钮 · 角度派生、双层流光与状态口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央排两个演示按钮：
+   主按钮（彩虹边框流光）、禁用态按钮（同结构、流光冻结且降饱和）；主按钮点按计数，证明按钮本体可用。
+   角度口径：angleDeg（0–360）是唯一动画状态，由 stepFrame 逻辑时钟按 rotateMs 一圈推进（单步钳制 100ms）；
+   主按钮的边框是 conic-gradient(from angleDeg) 的彩虹环，用 mask 挖空中心只留边框宽 borderPx；
+   角度只经 render() 写进 CSS 变量 --angle（经 @property 注册为 <angle> 才可被 conic 直接引用，
+   未注册的浏览器退化为整圈静态彩虹——渐进增强口径写明在此，功能不受影响）。
+   双层口径：glowOn 时主按钮另有一层同角度的模糊副本（filter: blur(14px)、opacity .55）在按钮下方
+   作光晕，光晕与边框共用同一 --angle，不各转各的；关掉光晕只剩 crisp 边框。
+   参数口径：rotateMs 1200–9000（一圈时长）、borderPx 2–6、glowOn、流速方向（顺/逆时针，dirSign ±1）
+   只经 setter 写入；悬停主按钮时角度推进加速 1.6 倍（hoverBoost 状态位，读数呈现当前有效速度）。
+   禁用口径：禁用按钮不是把主按钮 disable 了事，而是同结构独立呈现：角度冻结在 40°、饱和度 35%、
+   光晕关闭、不可聚焦不可点——演示「禁用态长什么样」而不是真禁用主按钮（主按钮要留着调参对照）。
+   点击口径：主按钮点按计入 clickCount，并另触发一次角度快进 30°，
+   让「点」这个动作在动效上有回响）；禁用按钮点按被拦截并计数 blockedCount（靠 pointer-events 与
+   aria-disabled 双保险，拦截计数用于证明它真的点不动）。
+   减少动效口径：prefers-reduced-motion 时角度冻结在 120°（彩虹分布好看的一帧），光晕保留静态版；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉按钮悬停缩放过渡。
+   与 gradient-border-lab（如有同类普通资产）的区别：普通资产多为线性渐变平移；本实验是 conic 角度环 +
+   @property 渐进增强 + 禁用态对照，角度状态与读数全部摊开。与 neon-card 方向的区别在对象：这是按钮不是卡片。
+   数据边界：按钮文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+@property --angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border:1px solid var(--line);border-radius:12px;background:#101319;padding:48px 20px;display:flex;flex-direction:column;align-items:center;gap:34px}
+.rb-wrap{position:relative;display:inline-block}
+.rb-glow{position:absolute;inset:-2px;border-radius:99px;background:conic-gradient(from var(--angle,0deg),#ff0080,#ff8a00,#ffee00,#00c853,#00b0ff,#7c4dff,#ff0080);filter:blur(14px);opacity:0;pointer-events:none}
+.rb-glow.on{opacity:.55}
+button.rainbow{position:relative;border:0;border-radius:99px;padding:15px 36px;font-size:17px;font-weight:700;color:#fff;background:#15181f;cursor:pointer;transition:transform 140ms ease}
+button.rainbow::before{content:"";position:absolute;inset:0;border-radius:99px;padding:var(--bw,3px);
+  background:conic-gradient(from var(--angle,0deg),#ff0080,#ff8a00,#ffee00,#00c853,#00b0ff,#7c4dff,#ff0080);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+button.rainbow:hover{transform:scale(1.04)}
+button.rainbow:active{transform:scale(.98)}
+button.rainbow.disabled-look{background:#1d2129;color:#8a8f98;cursor:not-allowed;filter:saturate(.35)}
+button.rainbow.disabled-look:hover{transform:none}
+.stage-label{color:#9aa3af;font-size:13px;margin-top:-22px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  button.rainbow{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>彩虹按钮 · 角度派生、双层流光与状态口径</h1>
+  <p class="sub">参考 Magic UI 的 Rainbow Button 视觉方向独立重实现：边框是一圈随角度旋转的 conic 彩虹环，光晕层与边框共用同一角度不各转各的；另设一个同结构的禁用态按钮做对照（冻结、降饱和、点不动且拦截计数）。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="rotate">一圈时长</label>
+        <input id="rotate" type="range" min="1200" max="9000" step="100" value="3600">
+        <span class="rval" id="rotateVal">3.6s</span>
+      </div>
+      <div class="row">
+        <label for="bw">边框宽度</label>
+        <input id="bw" type="range" min="2" max="6" step="1" value="3">
+        <span class="rval" id="bwVal">3px</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="glowBtn" aria-pressed="true">光晕开</button>
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">逆时针</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statAngle">0°</b><span>当前角度 angleDeg</span></div>
+        <div><b id="statSpeed">1.0×</b><span>有效速度（含悬停加速）</span></div>
+        <div><b id="statClick">0</b><span>有效点按 clickCount</span></div>
+        <div><b id="statBlocked">0</b><span>禁用拦截 blockedCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针停在主按钮上：流光会加速到 1.6 倍；点一下主按钮，角度会快进 30° 作为回响。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage">
+        <div>
+          <div class="rb-wrap">
+            <div class="rb-glow on" id="glowLayer"></div>
+            <button class="rainbow" type="button" id="rainbowBtn">开始创作</button>
+          </div>
+          <div class="stage-label">主按钮 · 流光 + 光晕</div>
+        </div>
+        <div>
+          <button class="rainbow disabled-look" type="button" id="disabledBtn" aria-disabled="true" tabindex="-1" style="--angle:40deg">开始创作</button>
+          <div class="stage-label">禁用态对照 · 冻结 40°、降饱和、点不动</div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：主按钮可聚焦（回车/空格点按）；禁用态按钮不进 Tab 顺序。@property 未注册的浏览器里彩虹环退化为静态整圈，功能不受影响。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Rainbow Button 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/rainbow-button）；本页为独立重实现，未复制其源码、未引入依赖，角度状态、双层共用角度与禁用态对照口径为本实验自定。按钮文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：angleDeg 角度(0–360) / rotateMs 一圈时长 / borderPx 边框宽 / glowOn 光晕 /
+   dirSign 方向(±1) / hoverBoost 悬停加速中 / clickCount 有效点按 / blockedCount 禁用拦截 /
+   timeMs 逻辑时钟。角度是唯一动画状态，render() 把它写进主按钮与光晕共用的 --angle。 */
+const DT_CLAMP=100;
+const state={angleDeg:0,rotateMs:3600,borderPx:3,glowOn:true,dirSign:1,hoverBoost:false,clickCount:0,blockedCount:0,timeMs:0,reduced:false};
+const el=id=>document.getElementById(id);
+const btn=el('rainbowBtn'),glow=el('glowLayer');
+function effectiveSpeed(){return (state.hoverBoost?1.6:1)*(state.reduced?0:1);}
+function render(){
+  const a=state.angleDeg.toFixed(1)+'deg';
+  btn.style.setProperty('--angle',a);
+  glow.style.setProperty('--angle',a);
+  btn.style.setProperty('--bw',state.borderPx+'px');
+  glow.classList.toggle('on',state.glowOn);
+  el('statAngle').textContent=Math.round(state.angleDeg)+'°';
+  el('statSpeed').textContent=effectiveSpeed().toFixed(1)+'×';
+  el('statClick').textContent=String(state.clickCount);
+  el('statBlocked').textContent=String(state.blockedCount);
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(!state.reduced){
+    state.angleDeg=(state.angleDeg+state.dirSign*effectiveSpeed()*360*step/state.rotateMs)%360;
+    if(state.angleDeg<0)state.angleDeg+=360;
+  }
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setRotateMs(v){state.rotateMs=clampNum(Math.round(v),1200,9000);el('rotateVal').textContent=(state.rotateMs/1000).toFixed(1)+'s';}
+function setBorderPx(v){state.borderPx=clampNum(Math.round(v),2,6);el('bwVal').textContent=state.borderPx+'px';render();}
+function toggleGlow(){state.glowOn=!state.glowOn;el('glowBtn').setAttribute('aria-pressed',String(state.glowOn));el('glowBtn').textContent=state.glowOn?'光晕开':'光晕关';render();}
+function toggleDir(){state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'顺时针':'逆时针';}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)state.angleDeg=120;render();}
+el('rotate').addEventListener('input',e=>setRotateMs(e.target.value));
+el('bw').addEventListener('input',e=>setBorderPx(e.target.value));
+el('glowBtn').addEventListener('click',toggleGlow);
+el('dirBtn').addEventListener('click',toggleDir);
+btn.addEventListener('pointerenter',()=>{state.hoverBoost=true;});
+btn.addEventListener('pointerleave',()=>{state.hoverBoost=false;});
+btn.addEventListener('click',()=>{state.clickCount+=1;state.angleDeg=(state.angleDeg+30)%360;announce('主按钮已点按，角度快进 30°');render();});
+el('disabledBtn').addEventListener('click',e=>{e.preventDefault();state.blockedCount+=1;announce('禁用态按钮点按被拦截');render();});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
