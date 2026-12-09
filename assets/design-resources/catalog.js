@@ -2,6 +2,30 @@
 // kind: skill | doc | site | tool | book
 window.UI_VAULT_DESIGN_RESOURCES = [
   {
+    "id": "website-designs-lemke",
+    "title": "website_designs · Chris Lemke",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "Chris Lemke",
+    "url": "https://chrislemke.github.io/website_designs/",
+    "summary": "300 余种网页设计风格的完整画廊（MIT）：从包豪斯、拟物到 Y2K、合成波，每种风格一个可运行整页示例，源码在 GitHub 仓库 chrislemke/website_designs。",
+    "usage": "UI-Vault 只精选收录其中 24 个代表风格为本地资产；找其余风格时直接来原站浏览，需要源码去仓库取。",
+    "tags": ["画廊", "风格", "整页示例"],
+    "badge": "画廊"
+  },
+  {
+    "id": "landfolio",
+    "title": "Landfolio · ctlsim",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "ctlsim",
+    "url": "https://ctlsim.github.io/landfolio/",
+    "summary": "80 余种落地页视觉主题画廊（MIT）：按场景与材质组织（学术、极地、烘焙、电路板、水彩等），每种主题一个完整落地页，源码在 GitHub 仓库 ctlsim/landfolio。",
+    "usage": "UI-Vault 只精选收录其中 12 个代表主题为本地资产；找其余主题时直接来原站浏览，需要源码去仓库取。",
+    "tags": ["画廊", "落地页", "主题"],
+    "badge": "画廊"
+  },
+  {
     "id": "aiforui-skills",
     "title": "AI for UI · Skills",
     "kind": "skill",

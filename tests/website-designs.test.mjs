@@ -15,15 +15,15 @@ const assets=metaNames.map(name=>JSON.parse(file('catalog/assets/'+name)));
 const manifest=decodeAssetManifest(JSON.parse(file('content/assets.json')));
 const categories=JSON.parse(file('content/categories.json'));
 
-test('314 种设计风格直接列在主项目目录，废弃二级图鉴入口',()=>{
+test('24 种设计风格直接列在主项目目录，废弃二级图鉴入口',()=>{
   assert.equal(styles.length,314);
   assert.equal(new Set(styles).size,314);
-  assert.equal(assets.length,314);
-  assert.equal(new Set(assets.map(a=>a.id)).size,314);
+  assert.equal(assets.length,24);
+  assert.equal(new Set(assets.map(a=>a.id)).size,24);
   assert.ok(categories.some(c=>c.id==='design-style'&&c.label==='设计风格'));
   assert.ok(!manifest.some(a=>a.id==='website-designs-gallery'));
-  assert.equal(manifest.filter(a=>a.type==='design-style').length,401);
-  assert.equal(manifest.filter(a=>a.id.startsWith('landfolio-style-')).length,86);
+  assert.equal(manifest.filter(a=>a.type==='design-style').length,37);
+  assert.equal(manifest.filter(a=>a.id.startsWith('landfolio-style-')).length,12);
   assert.deepEqual(new Set(assets.map(a=>a.id)),new Set(manifest.filter(a=>a.id.startsWith('website-style-')).map(a=>a.id)));
 });
 
@@ -50,8 +50,8 @@ test('每个风格都有独立 HTML 源码与对应 Markdown 指南',()=>{
     assert.ok(a.license.startsWith('MIT'));
     previews.add(a.preview);
   }
-  assert.equal(previews.size,314);
-  assert.equal(guides.size,314);
+  assert.equal(previews.size,24);
+  assert.equal(guides.size,24);
   assert.ok(manifest.filter(x=>x.type==='design-style').every(x=>x.designGuidePath && !x.designGuideUrl));
   assert.ok(assets.some(asset=>asset.publish?.includes('demos/experiments/website-designs/LICENSE.txt')),'发布白名单必须包含 MIT 许可证');
   assert.ok(file('demos/experiments/website-designs/LICENSE.txt').includes('Copyright (c) 2026 Chris Lemke'));

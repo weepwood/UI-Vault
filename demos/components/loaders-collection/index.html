@@ -14,7 +14,8 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
 .status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:10px 0 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:8px}
-.card{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card .idx{font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.1em;color:var(--muted)}
 .stage{height:74px;display:flex;align-items:center;justify-content:center}
 .card h2{font-size:15px;margin:0}
 .card p{margin:0;font-size:12.5px;color:var(--muted);flex:1}
@@ -91,8 +92,9 @@ const LOADERS=[
 {id:'orbit',name:'轨道圆点',scene:'科技感场景：数据同步、节点连接等待，三点渐隐带出旋转方向。',html:'<span class="ld-orbit" role="status" aria-label="加载中"><i></i><i></i><i></i></span>',css:'.ld-orbit{position:relative;display:inline-block;width:44px;height:44px;animation:ldspin 1.6s linear infinite}\n.ld-orbit i{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#245944}\n.ld-orbit i:nth-child(1){transform:rotate(0deg) translateY(-19px)}\n.ld-orbit i:nth-child(2){transform:rotate(120deg) translateY(-19px);opacity:.6}\n.ld-orbit i:nth-child(3){transform:rotate(240deg) translateY(-19px);opacity:.3}\n@keyframes ldspin{to{transform:rotate(360deg)}}\n@media (prefers-reduced-motion: reduce){.ld-orbit{animation-duration:4s}}',demo:'<span class="ld-orbit" role="status" aria-label="加载中"><i></i><i></i><i></i></span>'}
 ];
 const grid=document.getElementById('grid'),status=document.getElementById('status');
-LOADERS.forEach(L=>{
+LOADERS.forEach((L,i)=>{
   const card=document.createElement('article');card.className='card';card.dataset.loader=L.id;
+  const idx=document.createElement('span');idx.className='idx';idx.textContent=String(i+1).padStart(2,'0')+' / 09';
   const stage=document.createElement('div');stage.className='stage';stage.innerHTML=L.demo;
   const h=document.createElement('h2');h.textContent=L.name;
   const p=document.createElement('p');p.textContent=L.scene;
@@ -110,7 +112,7 @@ LOADERS.forEach(L=>{
     }
     status.textContent=ok?('已复制「'+L.name+'」片段，粘贴到页面即可用'):('复制失败，请打开 DESIGN.md 手动取「'+L.name+'」片段');
   });
-  card.append(stage,h,p,btn);grid.appendChild(card);
+  card.append(idx,stage,h,p,btn);grid.appendChild(card);
 });
 const pauseBtn=document.getElementById('pauseBtn');
 pauseBtn.addEventListener('click',()=>{

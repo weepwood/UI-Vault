@@ -18,7 +18,7 @@ test('知识索引包含登记资产、所有版本与来源证据，不混淆�
  const index=await buildKnowledgeIndex(ROOT,items);
  assert.equal(index.summary.assets,items.length);
  assert.equal(index.summary.records,items.length+items.reduce((n,x)=>n+(x.versions?.length||0),0));
- assert.ok(index.summary.reviewedGuides>=314);
+ assert.ok(index.summary.reviewedGuides>=24);
  assert.equal(index.summary.guideRecords,items.filter(x=>x.designGuidePath).length+items.reduce((n,x)=>n+(x.versions||[]).filter(v=>v.designGuidePath).length,0));
  assert.equal(new Set(index.records.map(x=>x.key)).size,index.records.length);
  const byKey=new Map(index.records.map(x=>[x.key,x]));
@@ -38,7 +38,7 @@ test('知识索引包含登记资产、所有版本与来源证据，不混淆�
  assert.equal(byKey.get('landfolio-style-academic/original').guide.kind,'archive-summary');
  assert.ok(index.records.every(row=>row.provenance.licenseStatus==='declared-not-legal-audit'));
  assert.ok(index.duplicateCandidates.sharedExternalPreview.some(row=>row.keys.includes('atlas-academia/original')));
- assert.ok(index.summary.archiveReviews>=30);
+ assert.ok(index.summary.archiveReviews>=7);
  assert.equal(byKey.get('landfolio-style-academic/original').archiveReview.status,'summary-and-source-excerpt-reviewed');
  const original=items.find(x=>x.versions?.length);
  const variant=selectAssetVersion(original,original.versions[0].id);

@@ -13,11 +13,13 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 /* 牌堆：卡片绝对定位叠放，只有顶卡可拖；底层卡按深度缩放下移 */
 .deck{position:relative;height:330px;max-width:400px;margin:6px auto 0;outline-offset:6px}
 .scard{position:absolute;inset:0;background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
-  box-shadow:0 16px 30px -18px rgb(30 40 35/.35);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s;will-change:transform}
+  box-shadow:0 6px 16px -10px rgb(30 40 35/.28);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s;will-change:transform}
 .scard .art{height:150px;flex:0 0 auto}
 .scard .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
 .scard h2{font-size:19px;margin:0;letter-spacing:-.01em}
 .scard p{margin:0;font-size:13.5px;color:var(--muted)}
+.scard .meta{font-size:13px;font-weight:650}
+.scard .meta b{color:var(--accent);font-weight:700}
 .scard .kind{margin-top:auto;font:600 11.5px/1.5 ui-monospace,monospace;letter-spacing:.05em;color:var(--accent)}
 .scard.top{cursor:grab;touch-action:none}
 .scard.top:active{cursor:grabbing}
@@ -43,18 +45,18 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>卡片滑动牌堆</h1><p class="muted">一叠灵感卡片：顶卡可以拖着甩出去，右甩收藏、左甩跳过，底层卡会跟着放大顶上来；不想拖时用下方按钮或方向键也一样</p></header>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>卡片滑动牌堆</h1><p class="muted">一叠待挑选的民宿房源：顶卡可以拖着甩出去，右甩收藏、左甩跳过，底层卡会跟着放大顶上来；不想拖时用下方按钮或方向键也一样</p></header>
 <section class="panel">
   <div class="deck" id="deck" tabindex="0" role="group" aria-label="卡片牌堆：左右方向键收藏或跳过顶卡，也可以拖拽顶卡">
     <div class="deck-empty" id="empty">
-      <div><h2>这叠卡片翻完了</h2><p id="emptyText">收藏 0 张 · 跳过 0 张</p>
+      <div><h2>这叠房源翻完了</h2><p id="emptyText">收藏 0 间 · 跳过 0 间</p>
       <p style="margin-top:14px"><button type="button" class="cbtn undo" id="restart" style="display:inline-grid;width:auto;height:auto;padding:9px 18px;border-radius:999px;font-size:14px">↺ 重新开始</button></p></div>
     </div>
   </div>
   <div class="controls">
-    <button type="button" class="cbtn skip" id="btnSkip" aria-label="跳过顶卡">✕</button>
+    <button type="button" class="cbtn skip" id="btnSkip" aria-label="跳过顶卡"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     <button type="button" class="cbtn undo" id="btnUndo" aria-label="撤销上一张">↩</button>
-    <button type="button" class="cbtn keep" id="btnKeep" aria-label="收藏顶卡">♥</button>
+    <button type="button" class="cbtn keep" id="btnKeep" aria-label="收藏顶卡"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5.1 5 7.8 5c1.7 0 3.3.9 4.2 2.3C12.9 5.9 14.5 5 16.2 5 18.9 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg></button>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <p class="kbd">拖拽顶卡左右甩出 · ← 跳过 / → 收藏 · 按钮同样可用</p>
@@ -62,11 +64,11 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 <script>
 "use strict";
 const CARDS=[
- {title:"苔原绿玻璃",kind:"材质灵感",desc:"半透明的苔藓绿玻璃，边缘带一点粗粝的磨砂感，适合用在自然系产品的卡片底衬与弹窗毛玻璃层。",art:"linear-gradient(135deg,#7fae7a,#3d6b4f 55%,#274435)"},
- {title:"深夜电台界面",kind:"布局灵感",desc:"深色底上只有一条发光的频率刻度，播放键悬在正中；其余信息全部退到第二层，安静得像凌晨一点的播音室。",art:"linear-gradient(160deg,#1d2438,#0f1420 60%,#05070c)"},
- {title:"纸片阴影层级",kind:"阴影灵感",desc:"不用模糊大阴影，改用三层错开的硬边投影模拟纸片叠放：每层偏移 2px，层级关系一眼可辨，印刷感很强。",art:"linear-gradient(135deg,#f3e9d2,#e3d3ac 60%,#cbb37e)"},
- {title:"手写批注排版",kind:"字体灵感",desc:"正文保持规整的无衬线体，批注用手写风字体斜挂在段落右侧并带一条细引线，像编辑在稿纸上留的铅笔字。",art:"linear-gradient(150deg,#eef0f4,#d8dee9 55%,#b9c4d8)"},
- {title:"黄昏渐变网格",kind:"配色灵感",desc:"把日落拆成 5×5 的色格：从左上蜜桃橙一路沉到右下深靛蓝，任何一格单独拿出来都能当一组完整的界面配色。",art:"linear-gradient(135deg,#ffb36b,#e56b6f 45%,#5b4a8a 80%,#2c2a55)"}
+ {title:"松间民宿 · 半山湖景房",kind:"云南大理 · 双廊镇",price:"¥386",meta:" / 晚 · 评分 4.92（213 条）",desc:"推开门就是洱海，步行 300 米到码头。大床 1.8 米，含双早；缺点是上山最后一段路没有路灯，房东会到路口接。",art:"radial-gradient(circle at 78% 26%,#f2d492 0 9%,transparent 10%),linear-gradient(180deg,#aecadb 0 46%,#7d9b8a 46% 64%,#4c6b5d 64% 100%)"},
+ {title:"白鹭巷口老宅院",kind:"福建厦门 · 鼓浪屿",price:"¥520",meta:" / 晚 · 评分 4.78（96 条）",desc:"1920 年的南洋老宅改的，一楼天井能喝茶。隔音一般，楼下钢琴博物馆 9 点开门，睡懒觉的人慎选靠街那间。",art:"linear-gradient(180deg,#e8c39a 0 52%,#b0714f 52% 76%,#7d4c33 76% 100%)"},
+ {title:"鹿原青年旅舍 · 六人间床位",kind:"四川成都 · 玉林路",price:"¥79",meta:" / 床 · 评分 4.65（1,204 条）",desc:"床位带帘子和阅读灯，公共区有台磨豆机随便用。晚上 11 点后安静，行李寄存免费，适合一个人穷游中转两晚。",art:"linear-gradient(180deg,#2e3a4a 0 58%,#46586e 58% 74%,#1d2634 74% 100%)"},
+ {title:"枫桥江景公寓 27 层",kind:"江苏苏州 · 金鸡湖东",price:"¥458",meta:" / 晚 · 评分 4.88（57 条）",desc:"落地窗正对摩天轮，夜景是真的好。自助入住、密码锁，楼下就是商场；厨房只有电磁炉，做不了重油烟的菜。",art:"linear-gradient(180deg,#d9a05b 0 38%,#8a5a44 38% 64%,#3c3a4a 64% 100%)"},
+ {title:"星野山顶帐篷营地",kind:"浙江湖州 · 莫干山",price:"¥899",meta:" / 晚 · 评分 4.95（38 条）",desc:"帐篷里有独立卫浴和电热毯，含早餐和一次篝火烤棉花糖。下雨天山路难开，营地提供接驳车，需提前一天约。",art:"radial-gradient(circle at 20% 22%,#e8e6da 0 4%,transparent 5%),linear-gradient(180deg,#20312b 0 56%,#38503f 56% 72%,#101b16 72% 100%)"}
 ];
 const deck=document.getElementById("deck"),empty=document.getElementById("empty"),emptyText=document.getElementById("emptyText"),
  status=document.getElementById("status"),btnSkip=document.getElementById("btnSkip"),btnKeep=document.getElementById("btnKeep"),
@@ -81,9 +83,11 @@ function build(){
     const art=document.createElement("div");art.className="art";art.style.background=c.art;art.setAttribute("aria-hidden","true");
     const body=document.createElement("div");body.className="body";
     const h=document.createElement("h2");h.textContent=c.title;
+    const m=document.createElement("span");m.className="meta";
+    const b=document.createElement("b");b.textContent=c.price;m.append(b,document.createTextNode(c.meta));
     const p=document.createElement("p");p.textContent=c.desc;
     const k=document.createElement("span");k.className="kind";k.textContent=c.kind;
-    body.append(h,p,k);
+    body.append(h,m,p,k);
     const keep=document.createElement("span");keep.className="stamp keep";keep.textContent="收藏";
     const skip=document.createElement("span");skip.className="stamp skip";skip.textContent="跳过";
     el.append(art,body,keep,skip);deck.insertBefore(el,empty);els.set(i,el);
@@ -103,9 +107,9 @@ function layout(){
   const done=order.length===0;
   empty.classList.toggle("show",done);
   const keeps=history.filter(h=>h.verdict==="keep").length,skips=history.length-keeps;
-  emptyText.textContent=`收藏 ${keeps} 张 · 跳过 ${skips} 张`;
+  emptyText.textContent=`收藏 ${keeps} 间 · 跳过 ${skips} 间`;
   btnSkip.disabled=btnKeep.disabled=done;btnUndo.disabled=history.length===0;
-  status.textContent=done?"全部翻完，可以撤销最后一张或重新开始":`第 ${history.length+1} 张 / 共 ${CARDS.length} 张：${CARDS[order[0]].title}`;
+  status.textContent=done?"全部翻完，可以撤销最后一间或重新开始":`第 ${history.length+1} 间 / 共 ${CARDS.length} 间：${CARDS[order[0]].title}`;
 }
 function decide(verdict){
   if(!order.length)return;

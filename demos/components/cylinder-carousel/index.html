@@ -8,16 +8,16 @@ main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .scene{position:relative;height:280px;overflow:hidden;perspective:900px;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:10px}
 .scene.dragging{cursor:grabbing}
 .cyl{position:absolute;left:50%;top:50%;width:200px;height:236px;margin:-118px 0 0 -100px;transform-style:preserve-3d}
 .scene.anim .cyl{transition:transform .55s cubic-bezier(.34,1.25,.5,1)}
 .scene.anim .card{transition:transform .55s cubic-bezier(.34,1.25,.5,1),opacity .55s,filter .55s}
-.card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:18px;border-radius:16px;backface-visibility:hidden;box-shadow:0 14px 30px rgb(0 0 0/.25)}
+.card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:18px;border-radius:10px;backface-visibility:hidden;box-shadow:0 4px 14px rgb(0 0 0/.18)}
 .card b{font-size:20px;line-height:1.25}
-.card span{font-size:13px;opacity:.88}
+.card span{font-size:13px;opacity:.88;font-variant-numeric:tabular-nums}
 .card.dark{color:#f8fafc}
 .card.light{color:#1e293b}
 .dots{display:flex;justify-content:center;gap:8px;margin-top:16px}
@@ -28,24 +28,24 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>圆柱轮播</h1><p class="muted">六张时光卡片贴在圆柱内壁，转一圈就是一天</p></header>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>圆柱轮播</h1><p class="muted">六张唱片封面贴在圆柱内壁，拖一圈换一张</p></header>
 <section class="panel">
-  <div class="scene" id="scene" tabindex="0" role="region" aria-roledescription="轮播" aria-label="一天六个时段的圆柱轮播，左右方向键旋转，圆点可直接跳转">
+  <div class="scene" id="scene" tabindex="0" role="region" aria-roledescription="轮播" aria-label="六张唱片封面的圆柱轮播，左右方向键旋转，圆点可直接跳转">
     <div class="cyl" id="cyl"></div>
   </div>
-  <div class="dots" id="dots" role="tablist" aria-label="选择时段"></div>
+  <div class="dots" id="dots" role="tablist" aria-label="选择唱片"></div>
   <p class="readout" role="status" id="readout"></p>
   <p class="muted hint">拖拽 / 滚轮 / 方向键旋转 · 点圆点直接跳转</p>
 </section>
 </main>
 <script>
 const data=[
- {name:'晨光',tone:'light',bg:'linear-gradient(135deg,#fef3c7,#f59e0b)',desc:'阳光洒进窗台，适合一份早餐与计划。'},
- {name:'午后',tone:'light',bg:'linear-gradient(135deg,#bae6fd,#0ea5e9)',desc:'天色正蓝，适合专注工作与一杯冰饮。'},
- {name:'黄昏',tone:'light',bg:'linear-gradient(135deg,#fbcfe8,#f97316)',desc:'霞光铺满街道，适合散步与晚饭。'},
- {name:'星夜',tone:'dark',bg:'linear-gradient(135deg,#312e81,#6366f1)',desc:'星星爬上屋顶，适合读书与放空。'},
- {name:'雨后',tone:'light',bg:'linear-gradient(135deg,#a7f3d0,#059669)',desc:'空气带着青草味，适合深呼吸与慢跑。'},
- {name:'初雪',tone:'dark',bg:'linear-gradient(135deg,#64748b,#e0e7ff)',desc:'世界安静下来，适合热茶与一本旧书。'}
+ {name:'Kind of Blue',tone:'dark',bg:'#33506e',desc:'Miles Davis · 1959 年 · 5 首 · 45 分 28 秒'},
+ {name:'Abbey Road',tone:'dark',bg:'#a85b3c',desc:'The Beatles · 1969 年 · 17 首 · 47 分 23 秒'},
+ {name:'范特西',tone:'light',bg:'#d9c9a3',desc:'周杰伦 · 2001 年 · 10 首 · 39 分 52 秒'},
+ {name:'浮躁',tone:'light',bg:'#c3cbb2',desc:'王菲 · 1996 年 · 10 首 · 42 分 07 秒'},
+ {name:'The Dark Side of the Moon',tone:'dark',bg:'#26282e',desc:'Pink Floyd · 1973 年 · 9 首 · 42 分 50 秒'},
+ {name:'Random Access Memories',tone:'dark',bg:'#4a4238',desc:'Daft Punk · 2013 年 · 13 首 · 74 分 04 秒'}
 ];
 const N=data.length,STEP=360/N,R=180;
 const scene=document.getElementById('scene'),cyl=document.getElementById('cyl'),

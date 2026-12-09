@@ -10,7 +10,7 @@
    布局：桌面主区（舞台/网格）+ 可收起聊天侧栏；≤860px 侧栏下移、网格两列。
    交互：每页参会者 4/6/9 可调（--page-size 仅作记录，实际由 JS state.pageSize 驱动）；
    模拟推进节奏 state.autoMs；aria-live 节流间隔 ANNOUNCE_MIN_MS。
-   头像为内嵌 SVG 占位，不访问真实摄像头/麦克风；他人行为由本地脚本模拟。 */
+   头像与设备/状态图标均为内嵌 SVG（不用 emoji），不访问真实摄像头/麦克风；他人行为由本地脚本模拟。 */
 :root{--bg:#101318;--panel:#1a1f28;--panel2:#222936;--line:#333d4f;--text:#eef2f8;--muted:#9aa7ba;--accent:#4f8cff;--ok:#37c978;--warn:#f5b544;--danger:#f0564f;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -25,7 +25,7 @@ h1{font-size:22px;margin:0}
 .hidden{display:none!important}
 /* 入会预览 */
 .preview{display:grid;grid-template-columns:minmax(260px,1.2fr) 1fr;gap:20px;align-items:start}
-.selfview{aspect-ratio:16/9;background:linear-gradient(145deg,#26324a,#171d29);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden}
+.selfview{aspect-ratio:16/9;background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden}
 .selfview .camoff{color:var(--muted);font-size:13px}
 .selfview .nametag{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;font-size:12px}
 .field{margin-bottom:14px}
@@ -48,10 +48,9 @@ progress{width:min(420px,90%);height:8px}
 .meeting{display:grid;grid-template-columns:1fr 300px;gap:14px;margin-top:16px;align-items:start}
 .meeting.nochat{grid-template-columns:1fr}
 .stage{background:#0b0e13;border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-height:340px}
-.shareview{aspect-ratio:16/8;background:linear-gradient(150deg,#f4f6fb,#dfe7f5);color:#1c2739;border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.shareview{aspect-ratio:16/8;background:#f2f5fa;color:#1c2739;border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:8px}
 .shareview h2{margin:0;font-size:20px}
-.shareview .bar{height:10px;border-radius:5px;background:#b9c8e4}
-.shareview .bar.short{width:55%}
+.shareview .sline{font-size:14px;line-height:1.5;border-left:3px solid var(--accent);padding-left:10px;margin:2px 0}
 .sharewho{font-size:12px;color:var(--muted);margin-top:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .grid.strip{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:12px}
@@ -59,11 +58,15 @@ progress{width:min(420px,90%);height:8px}
 .tile.speaking{border-color:var(--ok)}
 .tile .nm{font-size:13px;font-weight:600}
 .tile .meta{font-size:11px;color:var(--muted)}
-.tile .flags{position:absolute;top:8px;right:8px;display:flex;gap:4px;font-size:12px}
+.tile .flags{position:absolute;top:8px;right:8px;display:flex;gap:5px;align-items:center;color:var(--muted)}
+.tile .flags svg{display:block}
+.tile .flags .share{color:var(--accent)}
+.tile .flagtxt{font-size:10.5px;line-height:1;color:#14100a;background:var(--warn);border-radius:99px;padding:2.5px 7px;font-weight:600}
 .tile .role{position:absolute;top:8px;left:8px;font-size:11px;color:var(--warn)}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:13px;color:var(--muted)}
 .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
 .ctl{min-width:92px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:13px}
+.ctl svg{display:block;margin:0 auto 3px}
 .ctl .st{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .ctl[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .ctl.off{color:#ffb3ae;border-color:#6b3532}
@@ -110,10 +113,10 @@ footer a{color:var(--accent)}
       <p class="note">预览为 SVG 头像占位。关闭摄像头后他人只看到你的头像与姓名；关闭麦克风入会后默认静音。</p>
     </div>
     <div>
-      <h2 id="previewTitle" style="margin-top:0;font-size:17px">加入「产品周会（虚构）」</h2>
+      <h2 id="previewTitle" style="margin-top:0;font-size:17px">加入「支付链路改版评审会」</h2>
       <div class="field">
         <label for="nameInput">显示名称</label>
-        <input type="text" id="nameInput" value="我（演示）" maxlength="16" autocomplete="off">
+        <input type="text" id="nameInput" value="沈嘉树" maxlength="16" autocomplete="off">
       </div>
       <div class="field switchrow">
         <button type="button" class="tgl" id="preMic" aria-pressed="true">麦克风<span class="st" id="preMicSt">已开启</span></button>
@@ -196,13 +199,13 @@ footer a{color:var(--accent)}
 const ANNOUNCE_MIN_MS=1200;
 const COLORS=['#4f8cff','#37c978','#f5b544','#e06bb0','#8b7cf0','#3fb6c9','#f07f4f','#7ac74f','#c95f5f','#5f8fc9','#b08a3e','#6bb08a'];
 const OTHERS=[
-  ['林主持','主持人'],['陈产品','产品'],['王设计','设计'],['赵前端','前端'],['刘后端','后端'],
-  ['周测试','测试'],['吴运营','运营'],['郑数据','数据'],['孙算法','算法'],['钱市场','市场'],['冯支持','支持']
+  ['林晓彤','主持人'],['陈默','产品'],['王一帆','设计'],['赵思远','前端'],['刘峻岭','后端'],
+  ['周小满','测试'],['吴桐','运营'],['郑开元','数据'],['孙亦舟','算法'],['钱嘉禾','市场'],['冯知遥','支持']
 ];
-const CHAT_SCRIPT=['议程第二项的排期我更新在文档里了。','这个数据口径和上周一致吗？','我这边可以先出一个初版方案。','同意，先按这个节奏推进。','稍后我把链接发到群里。','这一页的结论需要再确认一次。'];
+const CHAT_SCRIPT=['支付回调的超时阈值现在是 3 秒，压测里出现过两次抖动。','灰度名单我更新到文档第三节了，先放 5% 流量。','重试按三次指数退避，我这边没问题。','对账差异昨天还有 17 笔，多数是回调延迟造成的。','稍后我把压测报告链接发到群里。','这一页的结论需要财务再确认一次。'];
 const state={
   phase:'preview', // preview | waiting | meeting | left
-  myName:'我（演示）',micOn:true,camOn:true,handRaised:false,
+  myName:'沈嘉树',micOn:true,camOn:true,handRaised:false,
   waitingStep:0,waitingNeed:3,
   participants:[], // {id,name,role,color,micOn,camOn,hand,speaking,present,isMe}
   sharingId:null, // 正在共享屏幕的参会者 id
@@ -219,6 +222,19 @@ function announceThrottled(msg){
   if(now-lastAnnounceAt>=ANNOUNCE_MIN_MS){speak(msg);return}
   pendingAnnounce=msg;
   if(!announceTimer)announceTimer=setTimeout(()=>{announceTimer=null;if(pendingAnnounce){speak(pendingAnnounce);pendingAnnounce=null}},ANNOUNCE_MIN_MS-(now-lastAnnounceAt));
+}
+const ICON_PATHS={
+  mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+  micOff:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 5.9.8"/><path d="M15 9.3V5a3 3 0 0 0-5.7-1.3"/><path d="M19 10v2a7 7 0 0 1-11.5 6.7"/><path d="M5 10v2a7 7 0 0 0 2 4.9"/><path d="M12 19v3"/><path d="m3 3 18 18"/>',
+  video:'<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  videoOff:'<path d="M10.7 5h3.3a2 2 0 0 1 2 2v3.3l1 1L22 8v8"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><path d="m2 2 20 20"/>',
+  share:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 7v6"/><path d="m9.5 10.5 2.5-2.5 2.5 2.5"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+  hand:'<path d="M18 11.5V7a1.5 1.5 0 0 0-3 0v4"/><path d="M15 10.5V5a1.5 1.5 0 0 0-3 0v5.5"/><path d="M12 11V3.5a1.5 1.5 0 0 0-3 0V11"/><path d="M9 11.5V7a1.5 1.5 0 0 0-3 0v6.5c0 4.1 2.7 7.5 6.7 7.5 3.9 0 5.8-2.4 5.8-6v-3.5"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>',
+  monitor:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>'
+};
+function ico(name,size){
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON_PATHS[name]+'</svg>';
 }
 function avatarSvg(p,size){
   const initial=esc(p.name.replace(/（.*?）/g,'').slice(0,1)||'?');
@@ -407,9 +423,9 @@ function renderWaiting(){
   $('waitingText').textContent='主持人很快会让你加入…（模拟放行进度 '+state.waitingStep+'/'+state.waitingNeed+'）';
 }
 function tileHtml(p){
-  const flags=(p.hand?'<span title="举手">✋</span>':'')
-    +(p.micOn?'':'<span title="已静音">🔇</span>')
-    +(state.sharingId===p.id?'<span title="正在共享">🖥</span>':'');
+  const flags=(p.hand?'<span class="flagtxt">举手</span>':'')
+    +(p.micOn?'':'<span title="已静音">'+ico('micOff',13)+'</span>')
+    +(state.sharingId===p.id?'<span class="share" title="正在共享">'+ico('monitor',13)+'</span>':'');
   const body=p.camOn?avatarSvg(p,58):avatarSvg(p,58);
   return '<div class="tile'+(p.speaking?' speaking':'')+'" aria-label="'+esc(p.name)+(p.speaking?'，正在发言':'')+(p.micOn?'':'，已静音')+(p.hand?'，已举手':'')+'">'
     +'<span class="role">'+esc(p.role)+'</span><span class="flags">'+flags+'</span>'
@@ -420,8 +436,10 @@ function renderStage(){
   const sharing=state.sharingId?state.participants.find(p=>p.id===state.sharingId):null;
   const tiles=visibleParticipants().map(tileHtml).join('');
   if(sharing){
-    $('stageMain').innerHTML='<div class="shareview" aria-label="共享画面占位"><h2>季度复盘 · 要点（虚构幻灯片）</h2>'
-      +'<div class="bar"></div><div class="bar short"></div><div class="bar"></div>'
+    $('stageMain').innerHTML='<div class="shareview" aria-label="共享画面占位"><h2>支付链路改版 · 评审要点</h2>'
+      +'<p class="sline">回调超时阈值 3s → 5s，失败自动重试 3 次（指数退避）</p>'
+      +'<p class="sline">灰度发布：先放 5% 流量，观察对账差异 24 小时</p>'
+      +'<p class="sline">回滚开关保留至全量上线后一周</p>'
       +'<p style="margin:6px 0 0;font-size:13px">共享内容为占位示意，不采集真实屏幕。</p></div>'
       +'<p class="sharewho">'+esc(sharing.name)+' 正在共享屏幕</p>'
       +'<div class="grid strip">'+tiles+'</div>';
@@ -444,11 +462,11 @@ function pageParticipants(delta){
 function renderControls(){
   const sharingOther=state.sharingId&&state.sharingId!=='me';
   $('controls').innerHTML=
-    '<button type="button" class="ctl'+(state.micOn?'':' off')+'" id="ctlMic" aria-pressed="'+state.micOn+'">'+(state.micOn?'🎙 麦克风':'🔇 已静音')+'<span class="st">M</span></button>'
-    +'<button type="button" class="ctl'+(state.camOn?'':' off')+'" id="ctlCam" aria-pressed="'+state.camOn+'">'+(state.camOn?'📷 视频':'🚫 视频关')+'<span class="st">V</span></button>'
-    +'<button type="button" class="ctl" id="ctlShare" aria-pressed="'+(state.sharingId==='me')+'" '+(sharingOther?'disabled title="他人正在共享"':'')+'>🖥 共享<span class="st">'+(state.sharingId==='me'?'共享中 · S':sharingOther?'他人共享中':'S')+'</span></button>'
-    +'<button type="button" class="ctl" id="ctlHand" aria-pressed="'+state.handRaised+'">✋ 举手<span class="st">'+(state.handRaised?'已举手 · H':'H')+'</span></button>'
-    +'<button type="button" class="ctl" id="ctlChat" aria-pressed="'+state.chatOpen+'">💬 聊天'+(state.unread&&!state.chatOpen?'<span class="unread">'+state.unread+'</span>':'')+'<span class="st">C</span></button>'
+    '<button type="button" class="ctl'+(state.micOn?'':' off')+'" id="ctlMic" aria-pressed="'+state.micOn+'">'+ico(state.micOn?'mic':'micOff',19)+(state.micOn?'麦克风':'已静音')+'<span class="st">M</span></button>'
+    +'<button type="button" class="ctl'+(state.camOn?'':' off')+'" id="ctlCam" aria-pressed="'+state.camOn+'">'+ico(state.camOn?'video':'videoOff',19)+(state.camOn?'视频':'视频关')+'<span class="st">V</span></button>'
+    +'<button type="button" class="ctl" id="ctlShare" aria-pressed="'+(state.sharingId==='me')+'" '+(sharingOther?'disabled title="他人正在共享"':'')+'>'+ico('share',19)+'共享<span class="st">'+(state.sharingId==='me'?'共享中 · S':sharingOther?'他人共享中':'S')+'</span></button>'
+    +'<button type="button" class="ctl" id="ctlHand" aria-pressed="'+state.handRaised+'">'+ico('hand',19)+'举手<span class="st">'+(state.handRaised?'已举手 · H':'H')+'</span></button>'
+    +'<button type="button" class="ctl" id="ctlChat" aria-pressed="'+state.chatOpen+'">'+ico('chat',19)+'聊天'+(state.unread&&!state.chatOpen?'<span class="unread">'+state.unread+'</span>':'')+'<span class="st">C</span></button>'
     +'<button type="button" class="ctl leave" id="ctlLeave">离开<span class="st">结束参会</span></button>';
   $('ctlMic').addEventListener('click',toggleMic);
   $('ctlCam').addEventListener('click',toggleCam);
@@ -483,7 +501,7 @@ function renderAll(){
 /* 事件绑定 */
 $('preMic').addEventListener('click',()=>{state.micOn=!state.micOn;renderPreview()});
 $('preCam').addEventListener('click',()=>{state.camOn=!state.camOn;renderPreview()});
-$('nameInput').addEventListener('input',e=>{state.myName=e.target.value.trim()||'我（演示）';renderPreview()});
+$('nameInput').addEventListener('input',e=>{state.myName=e.target.value.trim()||'沈嘉树';renderPreview()});
 $('joinBtn').addEventListener('click',joinMeeting);
 $('waitTickBtn').addEventListener('click',requestAdmission);
 $('cancelWaitBtn').addEventListener('click',cancelWaiting);
