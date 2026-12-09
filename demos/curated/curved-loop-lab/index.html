@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>曲线字带 · 贝塞尔贴字、弧长参数与弯曲口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台浅色，字带沿一条横贯舞台的
+   二次贝塞尔曲线流动（控制点决定弯曲），字逐个贴在曲线上、字身朝向取所在点的切线角。
+   曲线口径：曲线是状态的一部分——控制点纵向位置 bendY（舞台高的 5%–95%）可调，两端锚点固定在
+   舞台左右缘中线；曲线形状变了，采样表（见下）整体重算，字带不重建（字还是那些字，只是路变了）。
+   采样口径：曲线按 240 段离散采样并累计弧长成表，贴字时按目标弧长二分查表取点与切线——
+   字距按弧长等分（不是按参数 t 等分），所以弯曲处字距不挤、平直处不疏；这条是曲线贴字与圆环贴字的
+   共同难点，圆环靠等角天然等弧长，开曲线必须查表，本实验把表做出来就是口径本身。
+   位移口径：loopOffset 是唯一动画状态（弧长单位 px），由 stepFrame 逻辑时钟按 speedPx 推进、对曲线总长取模；
+   第 i 字弧长位置 = (i × 字距 + loopOffset) mod 总长，字距由「文案重复份数 × 单份字数」均分总长的整数化口径派生——
+   文案沿曲线首尾相接地重复铺满，取模即无缝，不需要两份 DOM 复制（与平直字带的分工差异写明）。
+   参数口径：bendY、speedPx 20–200、fontPx 16–34、dirSign ±1 全部经 setter 钳制；
+   文案可编辑（至少 4 字，拒绝并计数，口径同圆环文字）；暂停分手动与聚焦/悬停舞台两路。
+   读数口径：曲线总长（采样表累计值）、单字字距、loopOffset、首字切线角在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时 offset 固定在 0 静态贴字，曲线与文案完整呈现；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（本页过渡仅在按钮，该块作结构兜底）。
+   与 circular-text-lab 的区别：对方是闭合圆环、等角即等弧长；本实验是开放曲线、靠采样表换弧长，路可弯可直。
+   与 logo-loop-lab 的区别：对方是平直平移；本实验的路本身是弯的，字的朝向随路转。
+   数据边界：带上文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:linear-gradient(170deg,#fdfdfb,#edf0e9);border:1px solid var(--line);border-radius:12px;height:320px;overflow:hidden}
+.stage svg.guide{position:absolute;inset:0;width:100%;height:100%}
+.curve-char{position:absolute;left:0;top:0;font-weight:800;color:#23262b;will-change:transform}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .curve-char{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>曲线字带 · 贝塞尔贴字、弧长参数与弯曲口径</h1>
+  <p class="sub">参考 React Bits 的 Curved Loop 交互方向独立重实现：文字沿一条可弯的贝塞尔曲线流动，曲线先被采样成弧长表、字按弧长等距贴上——弯曲处不挤、平直处不疏；位移对曲线总长取模，文案首尾相接、无缝循环，不靠 DOM 复制。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="bandText">带上文案</label>
+        <input id="bandText" type="text" value="沿着弯路走的字 · " maxlength="40">
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="applyTextBtn">应用文案</button>
+        <span class="muted">至少 4 个字</span>
+      </div>
+      <div class="row">
+        <label for="bend">弯曲程度</label>
+        <input id="bend" type="range" min="5" max="95" step="1" value="22">
+        <span class="rval" id="bendVal">22%</span>
+      </div>
+      <div class="row">
+        <label for="speed">流速</label>
+        <input id="speed" type="range" min="20" max="200" step="5" value="70">
+        <span class="rval" id="speedVal">70px/s</span>
+      </div>
+      <div class="row">
+        <label for="fontSize">字号</label>
+        <input id="fontSize" type="range" min="16" max="34" step="1" value="24">
+        <span class="rval" id="fontVal">24px</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="guideBtn" aria-pressed="true">曲线参考线开</button>
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">反向</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statLen">0px</b><span>曲线总长（采样表）</span></div>
+        <div><b id="statGap">0px</b><span>单字字距（派生）</span></div>
+        <div><b id="statOffset">0px</b><span>位移 loopOffset</span></div>
+        <div><b id="statAngle">0°</b><span>首字切线角</span></div>
+      </div>
+      <div class="feedback" id="feedback">把弯曲从 22% 拉到 90%：曲线总长读数会变大，字距按新总长重新均分——注意弯顶处的字距和两边一样均匀，这就是弧长表在干活。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="curveStage" tabindex="0" aria-label="曲线字带舞台，聚焦或悬停时暂停">
+        <svg class="guide" id="guideSvg" aria-hidden="true"><path id="guidePath" fill="none" stroke="#b9c4b2" stroke-width="1.5" stroke-dasharray="5 5"/></svg>
+        <div id="charLayer"></div>
+      </div>
+      <p class="sr-only" id="bandTextSr"></p>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦（或指针悬停）即暂停；带上文案全文另置隐藏段落供读屏。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Curved Loop 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/text-animations/curved-loop）；本页为独立重实现，未复制其源码、未引入依赖（原组件以 SVG textPath 实现，本实验以逐字定位加弧长采样表实现，口径差异写明），采样查表、取模循环与弯曲派生为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：text 文案 / bendPct 控制点纵位 / speedPx / fontPx / dirSign / loopOffset 唯一位移状态 /
+   samples[] 弧长采样表 {x,y,cum,ang} / totalLen / paused 两路 / rejectCount。
+   第 i 字弧长 s=(i×gap + loopOffset) mod totalLen，gap = totalLen / 铺满总字数（整数份重复）。 */
+const SEG=240,DT_CLAMP=100;
+const state={text:'沿着弯路走的字 · ',bendPct:22,speedPx:70,fontPx:24,dirSign:1,loopOffset:0,samples:[],totalLen:0,pauseManual:false,focusHold:false,hoverHold:false,rejectCount:0,reduced:false,showGuide:true};
+const el=id=>document.getElementById(id);
+const stage=el('curveStage'),layer=el('charLayer');
+let charEls=[],unitCount=0,gapPx=0;
+function curvePoint(t,W,H){
+  const p0={x:-30,y:H*0.5},p1={x:W*0.5,y:H*(state.bendPct/100)},p2={x:W+30,y:H*0.5};
+  const u=1-t;
+  return {x:u*u*p0.x+2*u*t*p1.x+t*t*p2.x,y:u*u*p0.y+2*u*t*p1.y+t*t*p2.y};
+}
+function buildSamples(){
+  const rect=stage.getBoundingClientRect();
+  const W=Math.max(300,Math.round(rect.width)),H=320;
+  state.samples=[];let prev=curvePoint(0,W,H),cum=0;
+  state.samples.push({x:prev.x,y:prev.y,cum:0,ang:0});
+  for(let i=1;i<=SEG;i++){
+    const p=curvePoint(i/SEG,W,H);
+    cum+=Math.hypot(p.x-prev.x,p.y-prev.y);
+    const ang=Math.atan2(p.y-prev.y,p.x-prev.x)*180/Math.PI;
+    state.samples.push({x:p.x,y:p.y,cum,ang});
+    prev=p;
+  }
+  state.totalLen=cum;
+  el('guidePath').setAttribute('d','M '+state.samples.filter((_,i)=>i%8===0).map(s=>s.x.toFixed(1)+' '+s.y.toFixed(1)).join(' L '));
+  el('guideSvg').style.display=state.showGuide?'block':'none';
+  layoutText();
+}
+function pointAt(s){
+  const L=state.totalLen;
+  s=((s%L)+L)%L;
+  let lo=0,hi=state.samples.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(state.samples[mid].cum<s)lo=mid+1;else hi=mid;}
+  const b=state.samples[Math.max(1,lo)],a=state.samples[Math.max(1,lo)-1];
+  const span=(b.cum-a.cum)||1,frac=(s-a.cum)/span;
+  return {x:a.x+(b.x-a.x)*frac,y:a.y+(b.y-a.y)*frac,ang:b.ang};
+}
+function layoutText(){
+  const unit=Array.from(state.text);
+  if(unit.length<2||state.totalLen<=0)return;
+  /* 整数份重复铺满：份数取能覆盖总长的最小整数，字距按总字数均分总长 */
+  const approxChars=Math.max(unit.length,Math.round(state.totalLen/(state.fontPx*1.05)));
+  const reps=Math.max(1,Math.round(approxChars/unit.length));
+  const totalChars=reps*unit.length;
+  gapPx=state.totalLen/totalChars;
+  layer.innerHTML='';charEls=[];
+  for(let r=0;r<reps;r++){
+    unit.forEach(ch=>{
+      const s=document.createElement('span');
+      s.className='curve-char';s.textContent=ch;s.setAttribute('aria-hidden','true');
+      s.style.fontSize=state.fontPx+'px';
+      layer.appendChild(s);charEls.push(s);
+    });
+  }
+  unitCount=totalChars;
+  el('bandTextSr').textContent='曲线字带文案：'+state.text;
+  render();
+}
+function render(){
+  if(!charEls.length||state.totalLen<=0)return;
+  charEls.forEach((s,i)=>{
+    const p=pointAt(i*gapPx+state.loopOffset);
+    s.style.transform='translate('+(p.x-state.fontPx/2)+'px,'+(p.y-state.fontPx/2)+'px) rotate('+p.ang.toFixed(1)+'deg)';
+  });
+  const first=pointAt(state.loopOffset);
+  el('statLen').textContent=Math.round(state.totalLen)+'px';
+  el('statGap').textContent=gapPx.toFixed(1)+'px';
+  el('statOffset').textContent=Math.round(state.loopOffset)+'px';
+  el('statAngle').textContent=first.ang.toFixed(0)+'°';
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!state.hoverHold&&state.totalLen>0){
+    state.loopOffset+=state.dirSign*state.speedPx*step/1000;
+    state.loopOffset=((state.loopOffset%state.totalLen)+state.totalLen)%state.totalLen;
+  }
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setBend(v){state.bendPct=clampNum(Math.round(v),5,95);el('bendVal').textContent=state.bendPct+'%';buildSamples();}
+function setSpeed(v){state.speedPx=clampNum(Math.round(v),20,200);el('speedVal').textContent=state.speedPx+'px/s';}
+function setFontPx(v){state.fontPx=clampNum(Math.round(v),16,34);el('fontVal').textContent=state.fontPx+'px';layoutText();}
+function announce(text){el('live').textContent=text;}
+function applyText(){
+  const raw=el('bandText').value;
+  if(Array.from(raw).length<4){state.rejectCount++;announce('文案至少需要 4 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
+  state.text=raw;layoutText();
+  announce('文案已应用');
+}
+function setReduced(on){state.reduced=!!on;if(on){state.loopOffset=0;}render();}
+el('bend').addEventListener('input',e=>setBend(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('fontSize').addEventListener('input',e=>setFontPx(e.target.value));
+el('applyTextBtn').addEventListener('click',applyText);
+el('guideBtn').addEventListener('click',()=>{state.showGuide=!state.showGuide;el('guideBtn').setAttribute('aria-pressed',String(state.showGuide));el('guideBtn').textContent=state.showGuide?'曲线参考线开':'曲线参考线关';el('guideSvg').style.display=state.showGuide?'block':'none';});
+el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'正向':'反向';});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'字带已暂停':'字带继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
+stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+window.addEventListener('resize',buildSamples);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+buildSamples();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

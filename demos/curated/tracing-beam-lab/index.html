@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>追踪光束 · 滚动进度派生、光束行程与点亮口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏。舞台是框内可滚动的长文区（高 400px），
+   左侧一条竖轨，轨上有一段追踪光束；滚动只发生在舞台框内、不劫持整页（与速度感应字带同一分工）。
+   进度口径：progress 是核心派生量 = 滚动位移 / 可滚总长（0–1），由 scroll 事件与 resize 重算，不单独存第二份；
+   光束长度 = progress × 轨长，光束是一个「已走过的行程」而不是跟随点——轨的底色是未达段、光束是已达段，
+   头部带一个发光圆点标当前位。这个「长度即进度」的表达与进度条同源，但它长在内容旁边、与段落对位。
+   点亮口径：每段内容有一个触发线（段顶越过舞台视口 55% 高度线即点亮），点亮是单向状态（亮了不灭），
+   litCount 计数；点亮判定在 progress 重算时顺带做，不另设观察器——判定式简单到可按段落位置手算核对。
+   光束口径：光束渐变色带 hue 可调，宽度 2–5px 可调；平滑口径——progress 显示值 dispProgress 向目标值
+   以 0.12/帧逼近（滚动停下后光束滑行落位而不是硬停），逼近只作用于呈现，点亮判定用真实 progress 不用显示值，
+   这条分工写明：呈现可以滑，判定不能滑。
+   参数口径：轨宽、色相、触发线位置（45%–65%）全部经 setter 钳制；「回到顶部」按钮把滚动与点亮一并复位
+   （这是全场唯一允许点亮回退的操作，因为它把滚动也复位了，单向性不破）。
+   读数口径：progress 百分比、光束长度 px、已点亮段数、当前段序号在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时 dispProgress 不再逼近、直接等于 progress（光束硬跟滚动，无滑行），
+   点亮保留（那是信息状态不是动效）；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉段落点亮的过渡。
+   与 scroll-progress-indicator 的区别：对方是页面顶部的细进度条（全局进度、无内容对位）；本实验的光束长在
+   内容旁、逐段对位、带点亮状态，进度是给内容当刻度用的。与速度感应字带的区别：对方的输入是滚动速度，
+   本实验的输入是滚动位置（进度），同框不同量，正好成对。
+   数据边界：舞台长文为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.scroller:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.scroller{position:relative;height:400px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:#0d1015}
+.rail-zone{position:relative;padding:28px 30px 28px 54px}
+.rail{position:absolute;left:26px;top:28px;bottom:28px;border-radius:99px;background:#232a35}
+.beam{position:absolute;left:0;top:0;width:100%;border-radius:99px}
+.beam-dot{position:absolute;left:50%;transform:translate(-50%,-50%);border-radius:50%}
+.seg{opacity:.38;transition:opacity 300ms ease;margin-bottom:26px}
+.seg.lit{opacity:1}
+.seg h4{margin:0 0 6px;color:#eef3fa;font-size:17px}
+.seg p{margin:0;color:#a7b4c6}
+.seg .k{display:inline-block;margin-bottom:6px;font-size:12px;color:#8fd0ff;letter-spacing:.14em}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .seg{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>追踪光束 · 滚动进度派生、光束行程与点亮口径</h1>
+  <p class="sub">参考 Aceternity UI 的 Tracing Beam 视觉方向独立重实现：长文左侧一条竖轨，光束长度就是滚动进度本身——滚过多少、亮多长；段落越过触发线逐段点亮（单向、亮了不灭）。呈现可以滑行逼近，点亮判定只用真实进度，这条分工是本实验的骨。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="beamW">光束宽度</label>
+        <input id="beamW" type="range" min="2" max="5" step="1" value="3">
+        <span class="rval" id="beamWVal">3px</span>
+      </div>
+      <div class="row">
+        <label for="hue">光束色相</label>
+        <input id="hue" type="range" min="160" max="330" step="5" value="200">
+        <span class="rval" id="hueVal">200</span>
+      </div>
+      <div class="row">
+        <label for="trigger">触发线位置</label>
+        <input id="trigger" type="range" min="45" max="65" step="1" value="55">
+        <span class="rval" id="triggerVal">55%</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="topBtn">回到顶部（复位点亮）</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statProg">0%</b><span>滚动进度 progress</span></div>
+        <div><b id="statBeam">0px</b><span>光束长度（派生）</span></div>
+        <div><b id="statLit">0 / 6</b><span>已点亮段数</span></div>
+        <div><b id="statSeg">—</b><span>当前段序号</span></div>
+      </div>
+      <div class="feedback" id="feedback">慢慢往下滚：光束会比滚动慢半拍滑行落位（那是显示逼近），但段落点亮的时机只认真实进度。滚到底再点「回到顶部」，点亮会随滚动一并复位——这是唯一允许回退的操作。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 在框内滚动</h2>
+      <div class="scroller" id="beamStage" tabindex="0" aria-label="可滚动长文舞台，左侧光束追踪阅读进度">
+        <div class="rail-zone" id="railZone">
+          <div class="rail" id="railEl">
+            <div class="beam" id="beamEl"><div class="beam-dot" id="beamDot"></div></div>
+          </div>
+          <article class="seg" data-seg><span class="k">其一 · 出发</span><h4>雾还没散就上路</h4><p>观测站的规矩：换班的人要在雾散之前走到山脊的信号塔。路不远，四十分钟，难的是雾——能见度不足十米时，脚下的碎石路和旁边的陡坡只有一个脚掌的差别。走这段路靠的不是眼睛，是脚底记住的每一块石头。</p></article>
+          <article class="seg" data-seg><span class="k">其二 · 信号塔</span><h4>塔顶的风没有遮挡</h4><p>信号塔比观测站高九十米，风在这里不拐弯。值班员要在塔顶读三组数：风速、风向、云量。读数的间隙里，整座山都在脚下，云从谷底升起来，先漫过膝盖，再漫过塔基，人像站在海面上。</p></article>
+          <article class="seg" data-seg><span class="k">其三 · 记录</span><h4>数字要落在纸上</h4><p>塔上没有电，记录靠铅笔和纸。铅笔是特意选的——圆珠笔在零下会断墨，铅笔不会。写错了不许涂黑，只能划一道线，让后来的人看见改过什么、为什么改。这条规矩比任何仪器都老。</p></article>
+          <article class="seg" data-seg><span class="k">其四 · 归途</span><h4>下山比上山难</h4><p>雾通常在上午十点散，归途能看清来路。值班员说，下山难不在陡，在于膝盖——四十分钟的下坡，膝盖要替全身刹车。走到半路有个老松树，树皮上钉着铁皮箭头，是第一任站长钉的，箭头指着站房的方向。</p></article>
+          <article class="seg" data-seg><span class="k">其五 · 交班</span><h4>把数字交到下一个人手里</h4><p>回到站房，第一件事是把记录抄进总日志，抄的时候口头复述一遍，接班的人听着核对。数字过了三道手：塔上写、路上记、桌上抄。老站长说，经手的人越多，数字越不容易错——错的人情味比错的数字更难查。</p></article>
+          <article class="seg" data-seg><span class="k">其六 · 夜里</span><h4>光束之外是星星</h4><p>夜里没有任务时，值班员会关掉站房的灯，看一会儿星星再去睡。他说白天追着光走（指信号塔的反光镜），夜里让光追着自己走。这句话写在日志的扉页上，没有署名，所有人都认得那笔迹。（演示长文完）</p></article>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，方向键/空格滚动同样驱动光束与点亮。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://ui.aceternity.com" target="_blank" rel="noreferrer">Aceternity UI</a> 的 Tracing Beam 组件（站内自定义条款：免费层可用于个人/商用项目、禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产并注明该边界）；本页只借鉴视觉形态、独立重实现，未复制其代码、未引入依赖（原组件整页滚动驱动，本实验滚动限定在舞台框内），进度派生、显示逼近与点亮判定分工为本实验自定口径。长文为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：progress 真实进度（派生自滚动）/ dispProgress 显示进度（向 progress 逼近）/
+   beamW / hue / triggerPct / lit[] 段落点亮（单向）。点亮判定只用 progress。 */
+const state={progress:0,dispProgress:0,beamW:3,hue:200,triggerPct:55,reduced:false};
+const el=id=>document.getElementById(id);
+const scroller=el('beamStage'),rail=el('railEl'),beam=el('beamEl'),dot=el('beamDot'),zone=el('railZone');
+const segs=Array.from(document.querySelectorAll('[data-seg]'));
+const lit=segs.map(()=>false);
+function computeProgress(){
+  const max=scroller.scrollHeight-scroller.clientHeight;
+  state.progress=max>0?scroller.scrollTop/max:0;
+  judgeLit();
+}
+function judgeLit(){
+  const viewTop=scroller.scrollTop,triggerLine=viewTop+scroller.clientHeight*(state.triggerPct/100);
+  segs.forEach((seg,i)=>{
+    if(lit[i])return;
+    const top=seg.offsetTop+zone.offsetTop-28; /* 段顶在滚动内容坐标（rail-zone padding 修正） */
+    if(top<=triggerLine){lit[i]=true;seg.classList.add('lit');}
+  });
+  renderStats();
+}
+function railLen(){return rail.clientHeight;}
+function render(){
+  const len=state.dispProgress*railLen();
+  beam.style.height=len+'px';
+  beam.style.width=state.beamW+'px';
+  beam.style.left=((rail.clientWidth-state.beamW)/2)+'px';
+  beam.style.background='linear-gradient(180deg, hsla('+state.hue+',95%,72%,0.25), hsla('+state.hue+',95%,62%,0.95))';
+  dot.style.top=len+'px';
+  dot.style.width=(state.beamW*3.4)+'px';dot.style.height=(state.beamW*3.4)+'px';
+  dot.style.background='hsl('+state.hue+',95%,70%)';
+  dot.style.boxShadow='0 0 14px 3px hsla('+state.hue+',95%,65%,0.55)';
+}
+function renderStats(){
+  el('statProg').textContent=Math.round(state.progress*100)+'%';
+  el('statBeam').textContent=Math.round(state.dispProgress*railLen())+'px';
+  const litCount=lit.filter(Boolean).length;
+  el('statLit').textContent=litCount+' / '+segs.length;
+  el('statSeg').textContent=litCount?('第 '+litCount+' 段'):'—';
+}
+function stepFrame(){
+  if(state.reduced){state.dispProgress=state.progress;}
+  else{state.dispProgress+=(state.progress-state.dispProgress)*0.12;}
+  render();renderStats();
+  requestAnimationFrame(stepFrame);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setBeamW(v){state.beamW=clampNum(Math.round(v),2,5);el('beamWVal').textContent=state.beamW+'px';render();}
+function setHue(v){state.hue=clampNum(Math.round(v),160,330);el('hueVal').textContent=String(state.hue);render();}
+function setTrigger(v){state.triggerPct=clampNum(Math.round(v),45,65);el('triggerVal').textContent=state.triggerPct+'%';/* 触发线变化不回滚已点亮（单向口径），只影响未亮段 */judgeLit();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+scroller.addEventListener('scroll',computeProgress,{passive:true});
+window.addEventListener('resize',computeProgress);
+el('beamW').addEventListener('input',e=>setBeamW(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('trigger').addEventListener('input',e=>setTrigger(e.target.value));
+el('topBtn').addEventListener('click',()=>{
+  scroller.scrollTo({top:0,behavior:state.reduced?'auto':'smooth'});
+  lit.fill(false);segs.forEach(s=>s.classList.remove('lit'));
+  computeProgress();announce('已回到顶部，点亮复位');
+});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+computeProgress();
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>

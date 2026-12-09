@@ -218,6 +218,12 @@ const curated=[
   {id:'evervault-card-lab',events:['vaultCanvas','buildField','cellCenter','setGlowR','aria-live','prefers-reduced-motion','ui.aceternity.com']},
 
   {id:'interactive-grid-lab',events:['gridCanvas','buildGrid','inject','pulseCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'vortex-lab',events:['vortexCanvas','spawn','tick','drawStatic','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'curved-loop-lab',events:['curveStage','buildSamples','pointAt','layoutText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'tracing-beam-lab',events:['beamStage','computeProgress','judgeLit','beamEl','aria-live','prefers-reduced-motion','ui.aceternity.com']},
 ];
 
 for(const item of curated){
