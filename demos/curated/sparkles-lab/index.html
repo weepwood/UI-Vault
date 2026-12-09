@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星光粒子 · 生命周期、闪烁相位与密度口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台深色，canvas 铺满，
+   标题文字在粒子层之上（z-index 分层：画布 0、渐变罩 1、标题 2），粒子永远不挡读字。
+   粒子口径：每颗粒子是一个状态对象 {x,y,r,phase,life,speed}——不是画完即弃的随机点。
+   生命周期分三段：升起（life 0→0.2 透明度爬升）、闪烁（正弦相位调制亮度）、消亡（life 0.8→1 淡出后回收重生）。
+   亮度是派生量：alpha = 包络(life) × (0.55 + 0.45×sin(phase))，读数可对公式核对；phase 由 speed 推进，
+   speed 是「闪烁速度」状态（0.2–3 倍），与生命周期推进共用同一逻辑时钟（tickMs 累计，单步钳制 100ms）。
+   密度口径：density 是目标粒子数（20–220），增减时只在数组尾部增删、不重建全场——
+   改密度画面不闪断；粒子总数另有硬顶 260（与 density 上限分开，防止极端参数拖垮帧率）。
+   位置口径：粒子位置在出生时随机定死、之后只有极缓漂移（每 tick 向出生点回摆的微位移），
+   星光的身份是「原地闪烁」，不是流星——漂移速度写死小量、不做成参数，避免与流星类组件混淆。
+   参数口径：density、speed（闪烁速度）、sizePx（最大半径 0.6–2.6）、hue（190–330）全部经 setter 钳制；
+   暂停分手动与聚焦/悬停舞台两路（任一生效冻结时钟，粒子停在当前相位与包络位置，不消失）。
+   读数口径：当前粒子数、平均亮度（绘制时采样统计）、已回收重生次数、累计 tick 数在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时不跑生命周期，改为按同一分布函数生成一帧静态星点（亮度取包络中值），
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台标题的过渡。
+   与 flickering-grid-lab 的区别：对方是规则网格上的格子亮度状态（位置锁死在格点）；本实验是自由分布的
+   粒子对象，有完整的出生—闪烁—消亡—重生生命周期，位置随机、大小不一。与 meteors 类的区别：星光原地闪烁不坠落。
+   数据边界：标题为本地虚构文案，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:#05070d;border:1px solid var(--line);border-radius:12px;min-height:340px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.stage .veil{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 70% 55% at 50% 45%,transparent 40%,rgba(5,7,13,.55) 100%);pointer-events:none}
+.stage .hero-text{position:relative;z-index:2;text-align:center;padding:110px 20px 90px;pointer-events:none}
+.stage .hero-text h3{margin:0 0 8px;font-size:clamp(28px,4.5vw,44px);color:#f2f6ff;letter-spacing:.04em;transition:opacity 200ms ease}
+.stage .hero-text p{margin:0;color:#8fa3c0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .stage .hero-text h3{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>星光粒子 · 生命周期、闪烁相位与密度口径</h1>
+  <p class="sub">参考 Aceternity UI 的 Sparkles 视觉方向独立重实现：每颗星光是一个有出生、闪烁、消亡、重生完整生命周期的状态对象，亮度由生命周期包络乘闪烁相位派生；密度增减只动数组尾部、画面不闪断；星光原地闪烁不坠落——那是它和流星的分工。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="density">粒子密度</label>
+        <input id="density" type="range" min="20" max="220" step="10" value="110">
+        <span class="rval" id="densityVal">110</span>
+      </div>
+      <div class="row">
+        <label for="speed">闪烁速度</label>
+        <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
+        <span class="rval" id="speedVal">1.0×</span>
+      </div>
+      <div class="row">
+        <label for="size">粒子大小</label>
+        <input id="size" type="range" min="0.6" max="2.6" step="0.2" value="1.6">
+        <span class="rval" id="sizeVal">1.6px</span>
+      </div>
+      <div class="row">
+        <label for="hue">星光色相</label>
+        <input id="hue" type="range" min="190" max="330" step="5" value="215">
+        <span class="rval" id="hueVal">215</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+        <button class="act" type="button" id="reseedBtn">重新布星</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCount">0</b><span>当前粒子数</span></div>
+        <div><b id="statAvg">0.00</b><span>平均亮度（采样）</span></div>
+        <div><b id="statReborn">0</b><span>回收重生次数</span></div>
+        <div><b id="statTick">0</b><span>累计 tick</span></div>
+      </div>
+      <div class="feedback" id="feedback">把密度从 110 拉到 220 再拉回 40：粒子是尾部增删的，画面不会整场闪断重来。把速度拉到 0.2，闪烁会慢到能看清单颗的明暗呼吸。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="sparkleStage" tabindex="0" aria-label="星光粒子舞台，聚焦或悬停时暂停">
+        <canvas id="sparkleCanvas" aria-hidden="true"></canvas>
+        <div class="veil"></div>
+        <div class="hero-text">
+          <h3>星尘不落，只是闪烁</h3>
+          <p>每颗光都有自己的寿命与呼吸，标题永远在粒子之上。</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦（或指针悬停）即暂停时钟；全部控件为原生元素。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://ui.aceternity.com" target="_blank" rel="noreferrer">Aceternity UI</a> 的 Sparkles 组件（站内自定义条款：免费层可用于个人/商用项目、禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产并注明该边界）；本页只借鉴视觉形态、独立重实现，未复制其代码、未引入依赖，粒子生命周期、包络相位与密度增删口径为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：particles[] 粒子对象 {x,y,r,phase,life,lifeSpan,speedJitter,driftPhase} / density 目标数 /
+   speed 闪烁速度 / sizePx / hue / paused（手动+聚焦悬停两路）/ tickCount / rebornCount / tickMs。
+   亮度 alpha = 包络(life) × (0.55 + 0.45 sin(phase))，绘制时顺带采样平均亮度。 */
+const HARD_CAP=260,TICK_MS=50,DT_CLAMP=100;
+const state={particles:[],density:110,speed:1,sizePx:1.6,hue:215,pauseManual:false,focusHold:false,hoverHold:false,tickCount:0,rebornCount:0,tickMs:0,reduced:false,avgAlpha:0};
+const el=id=>document.getElementById(id);
+const stage=el('sparkleStage'),canvas=el('sparkleCanvas'),ctx=canvas.getContext('2d');
+let W=0,H=0;
+function spawnParticle(anywhere){
+  return {x:Math.random(),y:Math.random(),r:0.35+Math.random()*0.65,
+    phase:Math.random()*Math.PI*2,life:anywhere?Math.random():0,
+    lifeSpan:6000+Math.random()*9000,speedJitter:0.6+Math.random()*0.8,driftPhase:Math.random()*Math.PI*2};
+}
+function envelope(life){
+  if(life<0.2)return life/0.2;
+  if(life>0.8)return (1-life)/0.2;
+  return 1;
+}
+function alphaOf(p){return envelope(p.life)*(0.55+0.45*Math.sin(p.phase));}
+function syncDensity(){
+  const target=Math.min(state.density,HARD_CAP);
+  while(state.particles.length<target)state.particles.push(spawnParticle(true));
+  if(state.particles.length>target)state.particles.length=target;
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  let sum=0;
+  for(const p of state.particles){
+    const a=Math.max(0,alphaOf(p));
+    sum+=a;
+    const dx=Math.sin(p.driftPhase)*0.004,dy=Math.cos(p.driftPhase*0.8)*0.003;
+    const x=(p.x+dx)*W,y=(p.y+dy)*H,r=p.r*state.sizePx*(0.7+0.5*a);
+    ctx.beginPath();
+    ctx.fillStyle='hsla('+state.hue+',90%,'+(72+18*a)+'%,'+(a*0.95).toFixed(3)+')';
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+    if(a>0.55){ /* 亮星带十字微光 */
+      ctx.strokeStyle='hsla('+state.hue+',90%,85%,'+((a-0.55)*0.8).toFixed(3)+')';
+      ctx.lineWidth=1;
+      const s=r*3.2;
+      ctx.beginPath();ctx.moveTo(x-s,y);ctx.lineTo(x+s,y);ctx.moveTo(x,y-s);ctx.lineTo(x,y+s);ctx.stroke();
+    }
+  }
+  state.avgAlpha=state.particles.length?sum/state.particles.length:0;
+}
+function render(){
+  el('statCount').textContent=String(state.particles.length);
+  el('statAvg').textContent=state.avgAlpha.toFixed(2);
+  el('statReborn').textContent=String(state.rebornCount);
+  el('statTick').textContent=String(state.tickCount);
+}
+function tick(){
+  state.tickCount++;
+  for(const p of state.particles){
+    p.life+=TICK_MS/p.lifeSpan;
+    p.phase+=0.09*state.speed*p.speedJitter;
+    p.driftPhase+=0.004;
+    if(p.life>=1){Object.assign(p,spawnParticle(false));state.rebornCount++;}
+  }
+  draw();render();
+}
+function drawStatic(){
+  /* 减少动效：同一分布生成一帧静态星点，亮度取包络中值口径（life 固定 0.5） */
+  ctx.clearRect(0,0,W,H);
+  for(const p of state.particles){
+    const a=0.55+0.45*Math.sin(p.phase);
+    ctx.beginPath();
+    ctx.fillStyle='hsla('+state.hue+',90%,78%,'+(a*0.8).toFixed(3)+')';
+    ctx.arc(p.x*W,p.y*H,p.r*state.sizePx,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+function stepFrame(dt){
+  if(state.reduced)return;
+  if(state.pauseManual||state.focusHold||state.hoverHold)return;
+  state.tickMs+=Math.min(dt,DT_CLAMP);
+  while(state.tickMs>=TICK_MS){state.tickMs-=TICK_MS;tick();}
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function resize(){
+  const rect=stage.getBoundingClientRect();
+  W=Math.max(280,Math.round(rect.width));H=Math.max(300,Math.round(rect.height));
+  canvas.width=W;canvas.height=H;
+  if(state.reduced)drawStatic();else draw();
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setDensity(v){state.density=clampNum(Math.round(v),20,220);el('densityVal').textContent=String(state.density);syncDensity();if(state.reduced)drawStatic();else draw();render();}
+function setSpeed(v){state.speed=clampNum(v,0.2,3);el('speedVal').textContent=state.speed.toFixed(1)+'×';}
+function setSize(v){state.sizePx=clampNum(v,0.6,2.6);el('sizeVal').textContent=state.sizePx.toFixed(1)+'px';if(state.reduced)drawStatic();else draw();}
+function setHue(v){state.hue=clampNum(Math.round(v),190,330);el('hueVal').textContent=String(state.hue);if(state.reduced)drawStatic();else draw();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on)drawStatic();else draw();
+}
+el('density').addEventListener('input',e=>setDensity(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('size').addEventListener('input',e=>setSize(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'星光已暂停':'星光继续闪烁');});
+el('reseedBtn').addEventListener('click',()=>{state.particles=state.particles.map(()=>spawnParticle(true));if(state.reduced)drawStatic();else draw();announce('已重新布星');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
+stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+window.addEventListener('resize',resize);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+syncDensity();
+resize();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圆环文字 · 逐字角度派生、字距适配与旋转口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台浅色，中央一个圆环文字组件
+   （直径由 radius 派生），环心放一个静态徽标字，环转字不转心。
+   角度口径：rotationDeg 是唯一动画状态，由 stepFrame 逻辑时钟按 rotateMs 一圈推进（单步 dt 钳制 100ms）；
+   第 i 个字的角度 = rotationDeg + i × (360 / 字数)，位置由角度与半径纯函数派生（cos/sin），
+   每个字自身再旋转 angle+90° 切线朝向——字的位置与朝向都从同一角度派生，不各存一份。
+   文案口径：环文案可编辑（输入框），字数变化时步进角 360/字数自动重派生，环不重建、旋转不跳位
+   （rotationDeg 不清零）；文案为空或只有 1 字时拒绝应用并计 rejectCount，环上至少保留 2 字才成环。
+   字距口径：letterGap 是追加在等分步进之外的视觉补偿（-6–14px 以弧长近似的角度增量 = gap/半径×180/π），
+   只改派生时的有效步进，不改文案——字多环挤时先减字号或加半径，字距是最后一档微调，这条写明防止误用。
+   参数口径：rotateMs 3000–20000、radiusPx 70–150、fontPx 14–30、dirSign ±1 全部经 setter 钳制；
+   暂停分手动与聚焦/悬停舞台两路（任一生效冻结 rotationDeg）。
+   读数口径：rotationDeg、字数、步进角、首字坐标（可按公式手算核对）在读数区呈现。
+   减少动效口径：prefers-reduced-motion 时旋转冻结在 -90° 起始位（首字在环顶，阅读起点自然），环完整静态呈现；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（本页过渡仅在按钮上，该块作结构兜底）。
+   与 word-rotate-lab 的区别：对方是横排句子里换一个词；本实验是整圈文字作为图形元素旋转，字既是内容也是刻度。
+   与 logo-loop-lab 的区别：对方是品牌序列平移循环；本实验是单串文字绕圆心转动，没有首尾衔接问题（角度取模即闭环）。
+   数据边界：环文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:linear-gradient(160deg,#fdfdfb,#eef0ea);border:1px solid var(--line);border-radius:12px;padding:44px 20px;display:flex;align-items:center;justify-content:center}
+.ring-wrap{position:relative}
+.ring-char{position:absolute;left:0;top:0;font-weight:700;color:#23262b;will-change:transform}
+.ring-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.ring-core b{display:block;font-size:30px;color:var(--accent)}
+.ring-core span{font-size:12px;color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .ring-char{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>圆环文字 · 逐字角度派生、字距适配与旋转口径</h1>
+  <p class="sub">参考 React Bits 的 Circular Text 交互方向独立重实现：一串文字逐字排上圆环，rotationDeg 是唯一动画状态，每个字的位置与切线朝向都由「旋转角 + 序号 × 步进角」同一公式派生；改文案只重派生步进、旋转不跳位。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="ringText">环文案</label>
+        <input id="ringText" type="text" value="把文字排成一个圆 · CIRCULAR TEXT · " maxlength="60">
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="applyTextBtn">应用文案</button>
+        <span class="muted">至少 2 个字才成环</span>
+      </div>
+      <div class="row">
+        <label for="rotate">一圈时长</label>
+        <input id="rotate" type="range" min="3000" max="20000" step="500" value="12000">
+        <span class="rval" id="rotateVal">12.0s</span>
+      </div>
+      <div class="row">
+        <label for="radius">环半径</label>
+        <input id="radius" type="range" min="70" max="150" step="2" value="105">
+        <span class="rval" id="radiusVal">105px</span>
+      </div>
+      <div class="row">
+        <label for="fontSize">字号</label>
+        <input id="fontSize" type="range" min="14" max="30" step="1" value="19">
+        <span class="rval" id="fontVal">19px</span>
+      </div>
+      <div class="row">
+        <label for="gap">字距补偿</label>
+        <input id="gap" type="range" min="-6" max="14" step="1" value="0">
+        <span class="rval" id="gapVal">0px</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">逆时针</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statRot">0°</b><span>旋转角 rotationDeg</span></div>
+        <div><b id="statStep">—</b><span>步进角（360 / 字数）</span></div>
+        <div><b id="statFirst">—</b><span>首字坐标（派生）</span></div>
+        <div><b id="statReject">0</b><span>文案拒绝次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">把文案改短（比如只留 8 个字）：步进角会从读数里变大，环自动疏开，旋转角不归零、不跳位。再改到只剩 1 个字试试——会被拒绝并计数。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="ringStage" tabindex="0" aria-label="圆环文字舞台，聚焦或悬停时暂停">
+        <div class="ring-wrap" id="ringWrap">
+          <div class="ring-core" aria-hidden="true"><b>环</b><span>字不转心</span></div>
+        </div>
+      </div>
+      <p class="sr-only" id="ringTextSr"></p>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦（或指针悬停）即暂停旋转；环文案全文另置于上方隐藏段落供读屏。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Circular Text 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/text-animations/circular-text）；本页为独立重实现，未复制其源码、未引入依赖，逐字角度派生、字距补偿与文案校验口径为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：text 环文案 / rotationDeg 唯一动画状态 / rotateMs / radiusPx / fontPx / gapPx /
+   dirSign / paused（手动+聚焦悬停两路）/ rejectCount。
+   第 i 字角度 = rotationDeg + i × 有效步进；有效步进 = 360/字数 + 字距弧长角。位置与朝向同源派生。 */
+const DT_CLAMP=100;
+const state={text:'把文字排成一个圆 · CIRCULAR TEXT · ',rotationDeg:0,rotateMs:12000,radiusPx:105,fontPx:19,gapPx:0,dirSign:1,pauseManual:false,focusHold:false,hoverHold:false,rejectCount:0,reduced:false};
+const el=id=>document.getElementById(id);
+const wrap=el('ringWrap');
+let charEls=[];
+function chars(){return Array.from(state.text);}
+function stepDeg(){
+  const n=chars().length;
+  if(n<2)return 0;
+  const gapDeg=state.gapPx/state.radiusPx*180/Math.PI;
+  return 360/n+gapDeg;
+}
+function buildChars(){
+  wrap.querySelectorAll('.ring-char').forEach(n=>n.remove());
+  charEls=chars().map(ch=>{
+    const s=document.createElement('span');
+    s.className='ring-char';s.textContent=ch;s.setAttribute('aria-hidden','true');
+    s.style.fontSize=state.fontPx+'px';
+    wrap.appendChild(s);return s;
+  });
+  const d=(state.radiusPx+state.fontPx)*2+8;
+  wrap.style.width=d+'px';wrap.style.height=d+'px';
+  el('ringTextSr').textContent='圆环文字全文：'+state.text;
+}
+function charPos(i){
+  const n=chars().length;
+  const ang=(state.rotationDeg+i*stepDeg()-90)*Math.PI/180;
+  const cx=wrap.clientWidth/2,cy=wrap.clientHeight/2;
+  return {x:cx+Math.cos(ang)*state.radiusPx,y:cy+Math.sin(ang)*state.radiusPx,deg:state.rotationDeg+i*stepDeg()};
+}
+function render(){
+  charEls.forEach((s,i)=>{
+    const p=charPos(i);
+    s.style.transform='translate('+(p.x-state.fontPx/2)+'px,'+(p.y-state.fontPx/2)+'px) rotate('+(p.deg+90)+'deg)';
+  });
+  const n=chars().length;
+  el('statRot').textContent=Math.round(((state.rotationDeg%360)+360)%360)+'°';
+  el('statStep').textContent=n>=2?stepDeg().toFixed(1)+'°':'—';
+  if(n>=1&&wrap.clientWidth){const p0=charPos(0);el('statFirst').textContent=Math.round(p0.x)+', '+Math.round(p0.y);}
+  el('statReject').textContent=String(state.rejectCount);
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!state.hoverHold){
+    state.rotationDeg=(state.rotationDeg+state.dirSign*360*step/state.rotateMs)%360;
+  }
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setRotateMs(v){state.rotateMs=clampNum(Math.round(v),3000,20000);el('rotateVal').textContent=(state.rotateMs/1000).toFixed(1)+'s';}
+function setRadius(v){state.radiusPx=clampNum(Math.round(v),70,150);el('radiusVal').textContent=state.radiusPx+'px';buildChars();render();}
+function setFontPx(v){state.fontPx=clampNum(Math.round(v),14,30);el('fontVal').textContent=state.fontPx+'px';buildChars();render();}
+function setGap(v){state.gapPx=clampNum(Math.round(v),-6,14);el('gapVal').textContent=state.gapPx+'px';render();}
+function announce(text){el('live').textContent=text;}
+function applyText(){
+  const raw=el('ringText').value;
+  const list=Array.from(raw);
+  if(list.length<2){state.rejectCount++;render();announce('文案至少需要 2 个字，已拒绝');return;}
+  state.text=raw;buildChars();render();
+  announce('文案已应用，共 '+list.length+' 个字，步进角 '+stepDeg().toFixed(1)+' 度');
+}
+function setReduced(on){state.reduced=!!on;if(on){state.rotationDeg=0;}render();}
+el('rotate').addEventListener('input',e=>setRotateMs(e.target.value));
+el('radius').addEventListener('input',e=>setRadius(e.target.value));
+el('fontSize').addEventListener('input',e=>setFontPx(e.target.value));
+el('gap').addEventListener('input',e=>setGap(e.target.value));
+el('applyTextBtn').addEventListener('click',applyText);
+el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'顺时针':'逆时针';});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'旋转已暂停':'旋转继续');});
+const stage=el('ringStage');
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
+stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+buildChars();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
