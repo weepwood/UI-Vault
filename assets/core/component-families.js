@@ -23,6 +23,10 @@ export const COMPONENT_FAMILIES=Object.freeze([
   {name:'分步流程 · Stepper',keywords:['多步骤表单','步骤指示','wizard'],ids:['multi-step-form-lab','adaptive-stepper','wizard-lab']},
   {name:'命令面板 · Command Palette',keywords:['快捷启动器','动作搜索','command launcher'],ids:['command-palette','nexadesk-command-ui']}
   ,{name:'跑马灯 · Marquee',keywords:['无缝滚动','循环横滚','marquee'],ids:['marquee-lab','marquee-loop','logo-loop-lab']}
+  ,{name:'计数 · Counter',keywords:['数字滚动','计数动画','count up'],ids:['animated-counter','count-up-lab','flip-counter-lab']}
+  ,{name:'卡片效果 · Card Effects',keywords:['卡面效果','卡片悬停','card effect'],ids:['border-beam-card','spotlight-card','tilt-card','evervault-card-lab','neon-gradient-card-lab','tweet-card-lab','wobble-card-lab']}
+  ,{name:'拖拽 · Drag and Drop',keywords:['拖拽排序','拖放','drag and drop'],ids:['kanban-drag-lab','sortable-drag-list','draggable-event-timeline']}
+  ,{name:'头像组 · Avatar Group',keywords:['头像组','头像堆叠','avatar group'],ids:['avatar-group-lab','avatar-group-motion']}
 ].map(f=>Object.freeze({...f,keywords:Object.freeze(f.keywords),ids:Object.freeze(f.ids)})));
 const byId=new Map(COMPONENT_FAMILIES.flatMap(family=>family.ids.map(id=>[id,family])));
 export function componentFamilyOf(asset){
