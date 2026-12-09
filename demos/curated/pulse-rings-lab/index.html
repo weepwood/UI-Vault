@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>脉冲光环 · 环龄派生、发射节奏与同心扩散口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台深色，中央一个信标按钮，
+   光环从信标中心同心扩散（canvas 绘制），环的半径与透明度都由环龄派生，不单独存。
+   环口径：每环只存 birthTick（出生时刻）；半径 = (age × speed) mod maxR 的连续增长（不是取模——
+   环到 maxR 即消亡并计数），透明度 = (1 − r/maxR) × baseAlpha——半径与透明度是同一条年龄函数的
+   两个投影，环越老越大越淡，这是声呐/信标的物理直觉，公式写明可核对。
+   发射口径：发射器按 intervalTicks（10–90 tick）周期生环，环数硬顶 26（达到上限时跳过本次发射并计数
+   skipped，宁可漏发不可堆积——堆积的光环会把信标淹没且帧率塌方，硬顶口径与粒子封顶同源）；
+   点信标按钮手动爆环 burst（一次 3 环、错开出生时刻），burstCount 计数。
+   参数口径：发射间隔、扩散速度 speed（0.6–2.4 px/tick）、环线宽、色相 160–320 全部经 setter 钳制；
+   暂停分手动与聚焦舞台两路（冻结时钟，环停在当前半径——冻住量环径正是用途）。
+   读数口径：当前环数、最老环半径、累计消亡数、跳过发射数在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时只保留一圈静态环（半径固定 maxR 的 55%、低透明度）加信标本体，
+   不发射、不扩散；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉信标按钮过渡。
+   与 ripple-lab 的区别：涟漪是点击点单发、位置随点击；脉冲光环是固定中心周期连发、环成队列，
+   一个是石子入水、一个是声呐扫描。与 border-beam 的区别：对方光沿边框走，本实验环向全平面扩散。
+   数据边界：舞台文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:#070a10;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.beacon{position:relative;z-index:2;width:64px;height:64px;border-radius:50%;border:2px solid hsla(200,90%,75%,.9);background:radial-gradient(circle at 38% 34%,#274b66,#0d1c2a);color:#cfe8ff;font-size:13px;font-weight:700;cursor:pointer;transition:transform 150ms ease}
+.beacon:hover{transform:scale(1.06)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .beacon{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>脉冲光环 · 环龄派生、发射节奏与同心扩散口径</h1>
+  <p class="sub">通用信标/声呐视觉的独立实验：每环只存出生时刻，半径与透明度都是环龄的函数——越老越大、越大越淡。发射有硬顶，宁可漏发计数、不可堆积淹没信标；点信标可手动爆环。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="interval">发射间隔</label>
+        <input id="interval" type="range" min="10" max="90" step="5" value="42">
+        <span class="rval" id="intervalVal">42t</span>
+      </div>
+      <div class="row">
+        <label for="speed">扩散速度</label>
+        <input id="speed" type="range" min="0.6" max="2.4" step="0.2" value="1.2">
+        <span class="rval" id="speedVal">1.2</span>
+      </div>
+      <div class="row">
+        <label for="width">环线宽</label>
+        <input id="width" type="range" min="1" max="5" step="1" value="2">
+        <span class="rval" id="widthVal">2px</span>
+      </div>
+      <div class="row">
+        <label for="hue">光环色相</label>
+        <input id="hue" type="range" min="160" max="320" step="5" value="200">
+        <span class="rval" id="hueVal">200</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结光环</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statRings">0</b><span>当前环数（硬顶 26）</span></div>
+        <div><b id="statOldest">0px</b><span>最老环半径</span></div>
+        <div><b id="statDied">0</b><span>累计消亡环数</span></div>
+        <div><b id="statSkip">0</b><span>跳过发射 / 爆环次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">把发射间隔压到 10、速度拉满：环数会顶到 26 上限，跳过计数开始涨——发射器在保护画面。点中央信标是手动爆环，一次三环，爆环次数也记在右下读数里。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="pulseStage" tabindex="0" aria-label="脉冲光环舞台，聚焦时冻结">
+        <canvas id="pulseCanvas" aria-hidden="true"></canvas>
+        <button class="beacon" type="button" id="beaconBtn" aria-label="信标，点按爆环">信标</button>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：信标可聚焦回车爆环；舞台聚焦冻结光环。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：同心脉冲光环为信标、声呐与雷达界面的通用视觉语言，无单一上游组件；本实验由 UI-Vault 独立实现（环龄派生、发射硬顶与爆环口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：rings[] {birth} / tickCount / intervalTicks / speed / lineWidth / hue /
+   diedCount / skippedCount / burstCount / paused 两路。半径 = age × speed，透明度 = (1 − r/maxR) × 0.55。 */
+const MAX_RINGS=26;
+const state={rings:[],tickCount:0,intervalTicks:42,speed:1.2,lineWidth:2,hue:200,diedCount:0,skippedCount:0,burstCount:0,pauseManual:false,focusHold:false,reduced:false,tickAcc:0,sinceEmit:0};
+const el=id=>document.getElementById(id);
+const stage=el('pulseStage'),canvas=el('pulseCanvas'),ctx=canvas.getContext('2d');
+let W=0,H=0,CX=0,CY=0,MAXR=0;
+function resize(){
+  const rect=stage.getBoundingClientRect();
+  W=Math.max(280,Math.round(rect.width));H=360;
+  canvas.width=W;canvas.height=H;CX=W/2;CY=H/2;MAXR=Math.hypot(W,H)/2;
+  draw();
+}
+function emit(birthOffset){
+  if(state.rings.length>=MAX_RINGS){state.skippedCount++;return;}
+  state.rings.push({birth:state.tickCount-(birthOffset||0)});
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  if(state.reduced){
+    ctx.beginPath();
+    ctx.strokeStyle='hsla('+state.hue+',90%,70%,0.35)';
+    ctx.lineWidth=state.lineWidth;
+    ctx.arc(CX,CY,MAXR*0.55,0,Math.PI*2);ctx.stroke();
+    render(0);
+    return;
+  }
+  let oldest=0;
+  state.rings.forEach(ring=>{
+    const age=state.tickCount-ring.birth;
+    const r=age*state.speed;
+    if(r>oldest)oldest=r;
+    const a=Math.max(0,(1-r/MAXR))*0.55;
+    ctx.beginPath();
+    ctx.strokeStyle='hsla('+state.hue+',90%,72%,'+a.toFixed(3)+')';
+    ctx.lineWidth=state.lineWidth;
+    ctx.arc(CX,CY,r,0,Math.PI*2);ctx.stroke();
+  });
+  render(oldest);
+}
+function render(oldest){
+  el('statRings').textContent=String(state.rings.length);
+  el('statOldest').textContent=Math.round(oldest)+'px';
+  el('statDied').textContent=String(state.diedCount);
+  el('statSkip').textContent=state.skippedCount+' / '+state.burstCount;
+}
+function tick(){
+  state.tickCount++;
+  state.sinceEmit++;
+  if(state.sinceEmit>=state.intervalTicks){state.sinceEmit=0;emit(0);}
+  const before=state.rings.length;
+  state.rings=state.rings.filter(ring=>(state.tickCount-ring.birth)*state.speed<MAXR);
+  state.diedCount+=before-state.rings.length;
+  draw();
+}
+const DT_CLAMP=100,TICK_MS=33;
+function stepFrame(dt){
+  if(state.reduced||state.pauseManual||state.focusHold){draw();return;}
+  state.tickAcc+=Math.min(dt,DT_CLAMP);
+  while(state.tickAcc>=TICK_MS){state.tickAcc-=TICK_MS;tick();}
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setInterval(v){state.intervalTicks=clampNum(Math.round(v),10,90);el('intervalVal').textContent=state.intervalTicks+'t';}
+function setSpeed(v){state.speed=clampNum(v,0.6,2.4);el('speedVal').textContent=state.speed.toFixed(1);draw();}
+function setWidth(v){state.lineWidth=clampNum(Math.round(v),1,5);el('widthVal').textContent=state.lineWidth+'px';draw();}
+function setHue(v){state.hue=clampNum(Math.round(v),160,320);el('hueVal').textContent=String(state.hue);draw();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;draw();}
+el('interval').addEventListener('input',e=>setInterval(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('width').addEventListener('input',e=>setWidth(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('beaconBtn').addEventListener('click',()=>{
+  state.burstCount++;
+  emit(0);emit(7);emit(14);
+  draw();
+  announce('已爆环，累计 '+state.burstCount+' 次');
+});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光环':'冻结光环';announce(state.pauseManual?'光环已冻结':'光环继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',resize);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+resize();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+draw();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

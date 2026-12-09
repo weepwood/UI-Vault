@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪烁网格 · 概率点亮、格子状态与采样读数</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台高 360px，canvas 铺满，
+   上面叠一句标题（pointer-events:none，网格是背景不是内容）——本实验研究的是背景层口径。
+   格子口径：网格按 cellSize + gap 由画布尺寸派生行列数（rebuildGrid），每格是一个状态格
+   {level: 0–1 当前亮度}；cells 数组是唯一动态集合，格数随画布与参数变化，不写死。
+   闪烁口径：tickCells 按 tickMs 节奏推进（逻辑时钟累计，单步 dt 钳制 100ms）：每格以 flickerChance
+   概率被「点亮」到随机目标亮度，其余格子每 tick 向 0 衰减 decay——所以画面是「随机点亮 + 自然熄灭」，
+   不是每格独立随机闪烁（后者会满屏噪点）。亮度即 fillStyle 的 alpha × maxOpacity，绘制只读 level。
+   采样口径：litCount（level > 0.35 的格数）与平均亮度在绘制时顺带统计，读数是采样值不是另算的账；
+   理论稳态亮格占比 ≈ chance/(chance+decay) 一类关系只作量级对照，随机过程不承诺精确命中（DESIGN 写明）。
+   参数口径：cellSize 6–28px、gap 2–10px、flickerChance 0.01–0.3、maxOpacity 0.2–1、色相 0–360
+   只经 setter 写入；改 cellSize/gap 重建格子（旧亮度按比例不迁移——重建即新网格，这条取舍写明）。
+   悬停口径：指针在舞台上移动时，指针附近半径内格子被强制点亮（pokeCells），形成「指到哪亮到哪」的
+   互动层，与概率闪烁叠加（取 max 不叠加 alpha，避免过曝）。
+   减少动效口径：prefers-reduced-motion 时 tick 停止，格子按当前参数静态点亮一帧种子图案（对角波纹，
+   由格坐标纯函数派生），仍是完整背景而不是空白；CSS 侧无额外动画。
+   与 retro-grid-lab 的区别：对方是透视几何背景、位移驱动；本实验是平面概率背景、状态驱动，
+   一个靠「动」，一个靠「闪」。与 particle 类的区别：格子钉在网格上不移动，动的是亮度不是位置。
+   数据边界：标题为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;background:#0a0f16;height:360px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#eef4fb;text-align:center;padding:0 16px}
+.stage-title b{font-size:clamp(22px,3.6vw,32px)}
+.stage-title span{color:#9db1c9;font-size:14px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>闪烁网格 · 概率点亮、格子状态与采样读数</h1>
+  <p class="sub">参考 Magic UI 的 Flickering Grid 视觉方向独立重实现：每格有独立亮度状态，按概率被点亮、其余自然衰减熄灭——不是满屏随机噪点。指针划过会点亮附近格子，亮格数与平均亮度是绘制时顺带统计的采样读数。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="cell">格子大小</label>
+        <input id="cell" type="range" min="6" max="28" step="1" value="12">
+        <span class="rval" id="cellVal">12px</span>
+      </div>
+      <div class="row">
+        <label for="gap">格间距</label>
+        <input id="gap" type="range" min="2" max="10" step="1" value="4">
+        <span class="rval" id="gapVal">4px</span>
+      </div>
+      <div class="row">
+        <label for="chance">点亮概率</label>
+        <input id="chance" type="range" min="0.01" max="0.3" step="0.01" value="0.08">
+        <span class="rval" id="chanceVal">0.08</span>
+      </div>
+      <div class="row">
+        <label for="opacity">最高不透明度</label>
+        <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.75">
+        <span class="rval" id="opacityVal">0.75</span>
+      </div>
+      <div class="row">
+        <label for="hue">色相</label>
+        <input id="hue" type="range" min="0" max="360" step="5" value="205">
+        <span class="rval" id="hueVal">205</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">手动暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCells">0</b><span>格子总数 cellCount</span></div>
+        <div><b id="statLit">0</b><span>亮格数 litCount（采样）</span></div>
+        <div><b id="statAvg">0.00</b><span>平均亮度 avgLevel</span></div>
+        <div><b id="statTicks">0</b><span>推进次数 tickCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">把点亮概率拉到 0.3、衰减不变，画面会明显变「稠」；把指针放上舞台划一划，附近格子会被直接点亮。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="flickerStage">
+        <canvas id="flickerCanvas" aria-hidden="true"></canvas>
+        <div class="stage-title"><b>信号之间</b><span>背景在闪烁，标题不动——背景层的本分</span></div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：全部控件为原生元素。减少动效时网格停为一张静态种子图案（对角波纹），背景不缺席。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Flickering Grid 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/flickering-grid）；本页为独立重实现，未复制其源码、未引入依赖，概率点亮加衰减熄灭的状态口径与采样读数为本实验自定。标题为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：cells 格子数组（{level}）/ cols,rows 由画布与参数派生 / cellSize / gap /
+   flickerChance 点亮概率 / maxOpacity / hue / decay 衰减(固定 0.12) / tickCount /
+   paused / pointer 指针格坐标 / timeMs 与 tickAcc 逻辑时钟。闪烁只经 tickCells 推进，
+   绘制顺带采样 litCount 与 avgLevel。 */
+const DT_CLAMP=100;
+const TICK_MS=90;
+const DECAY=0.12;
+const state={cells:[],cols:0,rows:0,cellSize:12,gap:4,flickerChance:0.08,maxOpacity:0.75,hue:205,tickCount:0,paused:false,pointer:null,timeMs:0,tickAcc:0,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('flickerStage'),canvas=el('flickerCanvas'),ctx=canvas.getContext('2d');
+function rebuildGrid(){
+  const r=stage.getBoundingClientRect();
+  canvas.width=Math.max(1,Math.round(r.width));
+  canvas.height=Math.max(1,Math.round(r.height));
+  const pitch=state.cellSize+state.gap;
+  state.cols=Math.max(1,Math.floor(canvas.width/pitch));
+  state.rows=Math.max(1,Math.floor(canvas.height/pitch));
+  state.cells=new Array(state.cols*state.rows);
+  for(let i=0;i<state.cells.length;i++)state.cells[i]={level:0};
+  if(state.reduced)seedPattern();
+}
+function seedPattern(){
+  for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
+    state.cells[y*state.cols+x].level=Math.max(0,Math.sin((x+y)/3.2))*0.85;
+  }
+}
+function tickCells(){
+  state.tickCount+=1;
+  for(const c of state.cells){
+    if(Math.random()<state.flickerChance)c.level=0.35+Math.random()*0.65;
+    else c.level=Math.max(0,c.level-DECAY);
+  }
+  if(state.pointer)pokeCells(state.pointer.x,state.pointer.y);
+}
+function pokeCells(gx,gy){
+  const R=3;
+  for(let y=Math.max(0,gy-R);y<=Math.min(state.rows-1,gy+R);y++){
+    for(let x=Math.max(0,gx-R);x<=Math.min(state.cols-1,gx+R);x++){
+      const d=Math.hypot(x-gx,y-gy);
+      if(d<=R)state.cells[y*state.cols+x].level=Math.max(state.cells[y*state.cols+x].level,1-d/(R+0.5));
+    }
+  }
+}
+function drawCells(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const pitch=state.cellSize+state.gap;
+  let lit=0,sum=0;
+  for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
+    const c=state.cells[y*state.cols+x];
+    sum+=c.level;
+    if(c.level>0.35)lit+=1;
+    if(c.level<=0.01)continue;
+    ctx.fillStyle='hsl('+state.hue+' 90% 62% / '+(c.level*state.maxOpacity).toFixed(3)+')';
+    ctx.fillRect(x*pitch,y*pitch,state.cellSize,state.cellSize);
+  }
+  el('statCells').textContent=String(state.cells.length);
+  el('statLit').textContent=String(lit);
+  el('statAvg').textContent=state.cells.length?(sum/state.cells.length).toFixed(2):'0.00';
+  el('statTicks').textContent=String(state.tickCount);
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(!state.paused&&!state.reduced){
+    state.tickAcc+=step;
+    while(state.tickAcc>=TICK_MS){state.tickAcc-=TICK_MS;tickCells();}
+  }
+  drawCells();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setCellSize(v){state.cellSize=clampNum(Math.round(v),6,28);el('cellVal').textContent=state.cellSize+'px';rebuildGrid();}
+function setGap(v){state.gap=clampNum(Math.round(v),2,10);el('gapVal').textContent=state.gap+'px';rebuildGrid();}
+function setChance(v){state.flickerChance=clampNum(v,0.01,0.3);el('chanceVal').textContent=state.flickerChance.toFixed(2);}
+function setOpacity(v){state.maxOpacity=clampNum(v,0.2,1);el('opacityVal').textContent=state.maxOpacity.toFixed(2);}
+function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)seedPattern();else rebuildGrid();}
+el('cell').addEventListener('input',e=>setCellSize(e.target.value));
+el('gap').addEventListener('input',e=>setGap(e.target.value));
+el('chance').addEventListener('input',e=>setChance(e.target.value));
+el('opacity').addEventListener('input',e=>setOpacity(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续闪烁':'手动暂停';announce(state.paused?'闪烁已暂停':'闪烁继续');});
+stage.addEventListener('pointermove',e=>{
+  const r=stage.getBoundingClientRect();
+  const pitch=state.cellSize+state.gap;
+  state.pointer={x:Math.floor((e.clientX-r.left)/pitch),y:Math.floor((e.clientY-r.top)/pitch)};
+});
+stage.addEventListener('pointerleave',()=>{state.pointer=null;});
+window.addEventListener('resize',rebuildGrid);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+rebuildGrid();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

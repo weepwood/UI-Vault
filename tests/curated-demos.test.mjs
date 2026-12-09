@@ -168,6 +168,83 @@ const curated=[
   {id:'color-picker-lab',events:['PRESETS','BACKGROUNDS','CHANNELS','HISTORY_MAX','AA_NORMAL','AA_LARGE','AAA_NORMAL','AAA_LARGE','clamp','wrapHue','rgbOf','hexOf','hslOfRgb','parseHex','linearChannel','luminanceOf','contrastOf','verdictOf','suggestionsOf','pushHistory','commitHistory','setColor','setChannel','stepChannel','applyHex','applyPreset','applyHistory','colorReadout','summary','resetAll','setFeedback','renderAll','announce','escapeHtml','aria-live','prefers-reduced-motion','w3.org/WAI/WCAG22/Understanding/contrast-minimum','developer.mozilla.org/en-US/docs/Web/CSS/color_value']},
 
   {id:'day-night-lab',events:['KEYFRAMES','SPEEDS','DT_CLAMP','wrapMinutes','wrapHue','hueDelta','segmentOf','skyColorOf','sunAltitudeOf','moonAltitudeOf','temperatureOf','periodOf','nextFrameOf','formatClock','rgbOf','hexOf','setTimeOfDay','stepTime','applyFrame','setSpeed','togglePlay','stepFrame','advanceTime','setReduced','timeReadout','summary','resetAll','setFeedback','renderAll','announce','escapeHtml','aria-live','aria-pressed','prefers-reduced-motion','developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method']},
+
+  {id:'glitch-text-lab',events:['glitchText','setIntensity','triggerGlitch','sliceCount','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'lamp-glow-lab',events:['lampStage','setHue','replayIntro','beamAngle','aria-live','prefers-reduced-motion','ui.aceternity.com/components/lamp-effect']},
+
+  {id:'link-preview-lab',events:['showPreview','hidePreview','placeCard','openDelay','closeDelay','aria-live','prefers-reduced-motion','ui.aceternity.com/components/link-preview']},
+
+  {id:'animated-beam-lab',events:['beamStage','buildPath','linePhase','setCurvature','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'electric-border-lab',events:['voltStage','setChaos','tick','glowOpacity','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'icon-cloud-lab',events:['cloudStage','spherePoint','rotatePoint','buildPoints','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'retro-grid-lab',events:['retroStage','scrollOffset','setTilt','setSpeed','reanchor','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'word-rotate-lab',events:['wordRotate','nextWord','setMode','switchCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'lens-lab',events:['lensStage','lensZoom','placeLens','setZoom','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'video-dialog-lab',events:['videoStage','openDialog','closeDialog','togglePlay','seekTo','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'logo-loop-lab',events:['logoLoop','loopOffset','setDirection','speedFactor','measureSet','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'confetti-lab',events:['confettiStage','fireConfetti','spawnParticles','activeCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'star-border-lab',events:['starBorder','starPhase','placeDots','setSpeed','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'rainbow-button-lab',events:['rainbowBtn','angleDeg','setRotateMs','toggleGlow','clickCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'tweet-card-lab',events:['tweetCard','formatCount','setTheme','setField','toggleLike','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'flickering-grid-lab',events:['flickerCanvas','tickCells','pokeCells','setChance','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'true-focus-lab',events:['focusSentence','focusIndex','moveFocus','measureFrame','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'fuzzy-text-lab',events:['fuzzyCanvas','drawFuzzy','fuzzIntensity','sliceText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'neon-gradient-card-lab',events:['neonCard','angleDeg','targetGlow','setRadius','setBorderPx','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'sparkles-lab',events:['sparkleCanvas','spawnParticle','alphaOf','setDensity','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'circular-text-lab',events:['ringWrap','rotationDeg','stepDeg','applyText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'scroll-velocity-lab',events:['bandTrack','velocity','bandOffset','effectiveSpeed','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'shimmer-button-lab',events:['mainBtn','sweepPhase','sheenCss','setMode','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'evervault-card-lab',events:['vaultCanvas','buildField','cellCenter','setGlowR','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'interactive-grid-lab',events:['gridCanvas','buildGrid','inject','pulseCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'vortex-lab',events:['vortexCanvas','spawn','tick','drawStatic','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'curved-loop-lab',events:['curveStage','buildSamples','pointAt','layoutText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'tracing-beam-lab',events:['beamStage','computeProgress','judgeLit','beamEl','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'magnet-button-lab',events:['magnetBtn','updateTarget','maxPull','magnetInner','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'wobble-card-lab',events:['wobbleCard','substep','zeta','kickBtn','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'noise-overlay-lab',events:['noiseCanvas','genField','mulberry32','reseedBtn','aria-live','prefers-reduced-motion']},
+
+  {id:'text-pressure-lab',events:['pressureLine','buildLine','targetFor','fontVariationSettings','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'spring-drawer-lab',events:['sheetEl','decideSnap','goTo','sheetHandle','aria-live','prefers-reduced-motion']},
+
+  {id:'pulse-rings-lab',events:['pulseCanvas','emit','beaconBtn','tick','aria-live','prefers-reduced-motion']},
+
+  {id:'cursor-glow-lab',events:['glowStage','glowHalo','glowCore','statLag','aria-live','prefers-reduced-motion']},
+
+  {id:'flip-counter-lab',events:['flipRow','buildCells','flipCell','setValue','aria-live','prefers-reduced-motion']},
+
+  {id:'parallax-gallery-lab',events:['panoStage','layoutLayers','layerSvg','panTarget','aria-live','prefers-reduced-motion']},
+  {id:'wizard-lab',events:['maxReached','validate','jumpRejectCount','校验门','aria-live','prefers-reduced-motion']},
+  {id:'compare-slider-lab',events:['dispPos','clipPath','compareHandle','aria-live','prefers-reduced-motion']},
+  {id:'guided-tour-lab',events:['tourStep','measureHole','tourHole','escCount','aria-live','prefers-reduced-motion']},
 ];
 
 for(const item of curated){

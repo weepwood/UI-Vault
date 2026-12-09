@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>磁吸按钮 · 吸附位移、弹簧回位与触发区口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央一个磁吸按钮，外圈虚线标出
+   磁吸触发区（可视化开关）——触发区是这个组件的隐形参数，把它画出来是本实验的第一口径。
+   位移口径：按钮位移 offset 是呈现状态，由弹簧向 target 逼近：target = 指针相对按钮中心的向量 × 吸附强度
+   strength（0.2–0.6），且 target 模长钳制在 maxPull（触发区半径的 45%）以内——按钮被「拉向」指针但不许
+   追上指针，追上了就不是磁吸是跟随。指针在触发区外时 target 归零、弹簧把按钮送回原位。
+   弹簧口径：位移用一阶逼近（offset += (target − offset) × ease，ease 0.08–0.3 可调）实现平滑吸附与回位，
+   不用 CSS transition——transition 的时长与弹簧的手感不可同日而语且中途改 target 会跳；逼近系数就是手感本身。
+   内文口径：按钮内文字层可反向微移（parallax 0–0.5 倍反向），让按钮有「被拉伸」的错觉——位移是整体的、
+   内文反移是质感，两者分开调，内文反移过头会晕，钳制写明。
+   参数口径：strength、ease、触发区半径 zoneR（90–220px）全部经 setter 钳制；
+   点击计数 clickCount 与普通按钮一致（磁吸不改变按钮语义，点击照常触发，这是红线：位移中的按钮
+   命中区随按钮走、用按钮本体的事件，不另设代理命中区）。
+   暂停口径：暂停分手动与聚焦舞台两路，任一生效冻结弹簧（按钮停在当前位移，不回弹——冻住看位移量正是用途）；
+   键盘聚焦按钮时 target 取「轻微前迎」（向中心前方 4px 的固定小位移示意可交互），不依赖指针。
+   读数口径：当前位移 (x, y)、target (x, y)、位移模长、点击次数在读数区呈现，均可核对（模长应 ≤ maxPull）。
+   减少动效口径：prefers-reduced-motion 时磁吸停用（offset 恒 0，按钮就是普通按钮），语义与点击不受影响；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡。
+   与 dock-magnifier 的区别：对方是一排图标按距离缩放（多元素、缩放）；本实验是单按钮整体平移（单元素、位移）。
+   与 tilt 类的区别：倾斜是朝向变化，磁吸是位置变化；两者可叠加但不是一回事，本实验只做位置。
+   数据边界：舞台文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:radial-gradient(circle at 50% 42%,#fdfdfa,#eceee8);border:1px solid var(--line);border-radius:12px;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:34px 18px;overflow:hidden}
+.zone-ring{position:absolute;border:1.5px dashed #b6c2ae;border-radius:50%;left:50%;top:44%;transform:translate(-50%,-50%);pointer-events:none}
+.magnet-wrap{position:relative;z-index:2}
+.magnet-btn{border:0;border-radius:999px;background:#171a1f;color:#fff;font-size:17px;font-weight:700;padding:16px 34px;cursor:pointer;box-shadow:0 10px 26px rgba(20,24,30,.28)}
+.magnet-btn .inner{display:inline-block}
+.stage .cap{color:var(--muted);font-size:13px;z-index:2}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .magnet-btn{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>磁吸按钮 · 吸附位移、弹簧回位与触发区口径</h1>
+  <p class="sub">参考 React Bits 的 Magnet 交互方向独立重实现：指针进入触发区，按钮被拉向指针——但位移钳制在追不上指针的距离，松开后弹簧送它回家。触发区这个隐形参数被画成虚线圈，是这个组件最该被看见的部分。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="strength">吸附强度</label>
+        <input id="strength" type="range" min="0.2" max="0.6" step="0.05" value="0.35">
+        <span class="rval" id="strengthVal">0.35</span>
+      </div>
+      <div class="row">
+        <label for="ease">弹簧系数</label>
+        <input id="ease" type="range" min="0.08" max="0.3" step="0.02" value="0.16">
+        <span class="rval" id="easeVal">0.16</span>
+      </div>
+      <div class="row">
+        <label for="zoneR">触发区半径</label>
+        <input id="zoneR" type="range" min="90" max="220" step="10" value="150">
+        <span class="rval" id="zoneRVal">150px</span>
+      </div>
+      <div class="row">
+        <label for="parallax">内文反移</label>
+        <input id="parallax" type="range" min="0" max="0.5" step="0.05" value="0.25">
+        <span class="rval" id="parallaxVal">0.25</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="ringBtn" aria-pressed="true">触发区虚线开</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结位移</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statOff">0, 0</b><span>当前位移 (x, y)</span></div>
+        <div><b id="statTarget">0, 0</b><span>目标位移 target</span></div>
+        <div><b id="statMag">0px</b><span>位移模长（≤ maxPull）</span></div>
+        <div><b id="statClick">0</b><span>点击次数 clickCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针停在虚线圈边缘：按钮会被拉过去但追不上你的指针（模长读数封顶在 maxPull）。把弹簧系数拉到 0.08 再快速移出触发区，按钮是「漂」回家的；拉到 0.3，它是「弹」回家的。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="magnetStage" tabindex="0" aria-label="磁吸按钮舞台，聚焦时冻结位移">
+        <div class="zone-ring" id="zoneRing"></div>
+        <div class="magnet-wrap" id="magnetWrap">
+          <button class="magnet-btn" type="button" id="magnetBtn"><span class="inner" id="magnetInner">被吸过来（虚构按钮）</span></button>
+        </div>
+        <p class="cap">指针在虚线圈内时按钮被吸附；圈外自动回位</p>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：按钮原生可聚焦可回车点击，磁吸不改变按钮语义；聚焦时按钮有固定小位移示意可交互。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Magnet 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/animations/magnet）；本页为独立重实现，未复制其源码、未引入依赖，位移钳制、弹簧逼近与触发区可视化为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：offset {x,y} 呈现位移 / target {x,y} 目标位移（指针向量 × strength 后按 maxPull 钳制模长）/
+   strength / ease / zoneR / parallax / clickCount / paused 两路。
+   每帧 offset += (target − offset) × ease；指针离开触发区 target 归零。 */
+const state={offset:{x:0,y:0},target:{x:0,y:0},strength:0.35,ease:0.16,zoneR:150,parallax:0.25,clickCount:0,pauseManual:false,focusHold:false,reduced:false,showRing:true,btnFocus:false};
+const el=id=>document.getElementById(id);
+const stage=el('magnetStage'),wrap=el('magnetWrap'),btn=el('magnetBtn'),inner=el('magnetInner'),ring=el('zoneRing');
+function maxPull(){return state.zoneR*0.45;}
+function updateTarget(px,py){
+  const r=btn.getBoundingClientRect();
+  const cx=r.left+r.width/2-state.offset.x,cy=r.top+r.height/2-state.offset.y; /* 中心按未位移位置算，避免自激 */
+  const dx=px-cx,dy=py-cy;
+  const dist=Math.hypot(dx,dy);
+  const sr=stage.getBoundingClientRect();
+  const inStage=px>=sr.left&&px<=sr.right&&py>=sr.top&&py<=sr.bottom;
+  if(!inStage||dist>state.zoneR+ r.width/2){state.target={x:0,y:0};return;}
+  let tx=dx*state.strength,ty=dy*state.strength;
+  const m=Math.hypot(tx,ty),cap=maxPull();
+  if(m>cap){tx=tx/m*cap;ty=ty/m*cap;}
+  state.target={tx:tx,ty:ty};
+}
+function render(){
+  wrap.style.transform='translate('+state.offset.x.toFixed(1)+'px,'+state.offset.y.toFixed(1)+'px)';
+  inner.style.transform='translate('+(-state.offset.x*state.parallax).toFixed(1)+'px,'+(-state.offset.y*state.parallax).toFixed(1)+'px)';
+  ring.style.width=(state.zoneR*2)+'px';ring.style.height=(state.zoneR*2)+'px';
+  ring.style.display=state.showRing?'block':'none';
+  el('statOff').textContent=Math.round(state.offset.x)+', '+Math.round(state.offset.y);
+  el('statTarget').textContent=Math.round(state.target.x)+', '+Math.round(state.target.y);
+  el('statMag').textContent=Math.round(Math.hypot(state.offset.x,state.offset.y))+'px';
+  el('statClick').textContent=String(state.clickCount);
+}
+function stepFrame(){
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold){
+    if(state.btnFocus&&state.target.x===0&&state.target.y===0){state.target={x:0,y:-4};}
+    state.offset.x+=(state.target.x-state.offset.x)*state.ease;
+    state.offset.y+=(state.target.y-state.offset.y)*state.ease;
+    if(Math.abs(state.offset.x)<0.05&&state.target.x===0)state.offset.x=0;
+    if(Math.abs(state.offset.y)<0.05&&state.target.y===0)state.offset.y=0;
+  }
+  render();
+  requestAnimationFrame(stepFrame);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setStrength(v){state.strength=clampNum(v,0.2,0.6);el('strengthVal').textContent=state.strength.toFixed(2);}
+function setEase(v){state.ease=clampNum(v,0.08,0.3);el('easeVal').textContent=state.ease.toFixed(2);}
+function setZoneR(v){state.zoneR=clampNum(Math.round(v),90,220);el('zoneRVal').textContent=state.zoneR+'px';render();}
+function setParallax(v){state.parallax=clampNum(v,0,0.5);el('parallaxVal').textContent=state.parallax.toFixed(2);render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on){state.offset={x:0,y:0};state.target={x:0,y:0};}render();}
+stage.addEventListener('pointermove',e=>updateTarget(e.clientX,e.clientY));
+stage.addEventListener('pointerleave',()=>{state.target={x:0,y:0};});
+btn.addEventListener('click',()=>{state.clickCount++;render();announce('按钮已点击，累计 '+state.clickCount+' 次（磁吸不改变按钮语义）');});
+btn.addEventListener('focus',()=>{state.btnFocus=true;});
+btn.addEventListener('blur',()=>{state.btnFocus=false;});
+el('strength').addEventListener('input',e=>setStrength(e.target.value));
+el('ease').addEventListener('input',e=>setEase(e.target.value));
+el('zoneR').addEventListener('input',e=>setZoneR(e.target.value));
+el('parallax').addEventListener('input',e=>setParallax(e.target.value));
+el('ringBtn').addEventListener('click',()=>{state.showRing=!state.showRing;el('ringBtn').setAttribute('aria-pressed',String(state.showRing));el('ringBtn').textContent=state.showRing?'触发区虚线开':'触发区虚线关';render();});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻位移':'冻结位移';announce(state.pauseManual?'位移已冻结':'位移继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>

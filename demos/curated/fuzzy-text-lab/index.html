@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>毛边文字 · 切片错位、强度派生与指针响应</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是深色底，中央一行 canvas 大字，
+   canvas 下另置 sr-only 的原文（画布文字对读屏不可见，原文才是内容——这条无障碍分工是本实验的红线）。
+   切片口径：原文先画到离屏 canvas（源图），可见 canvas 每帧把源图按 sliceHeight（3px）切成横条，
+   每条以当前强度派生的随机偏移 drawImage 贴回——sliceText 是唯一的绘制路径，偏移 = (随机 − 0.5) × 2 × 当前强度 × 行权重，
+   行权重按「离文字垂直中心越远权重略大」给毛边外扩感（权重 0.6–1.4 线性分布）。
+   强度口径：fuzzIntensity 是唯一动态强度状态，目标值由两部分组成：baseIntensity（静息毛边）+
+   指针响应——指针在舞台内时，按指针与文字中心的距离派生 hoverBoost（近则强、上限 hoverMax），
+   当前强度每帧向目标以 0.12 比例逼近（缓入缓出，不是开关）；指针离开后回到静息。
+   随机口径：每帧每条重新随机偏移（drawFuzzy 内），所以毛边是「抖动」的；帧率由 updateMs 节流
+   （逻辑时钟累计，40–200ms 一帧，单步 dt 钳制 100ms）——节流越慢抖动越像逐帧噪点，越快越像电流声。
+   参数口径：baseIntensity 0–14px、hoverMax 6–40px、updateMs 40–200、字号 44–96 只经 setter 写入；
+   改字号或文字要重绘源图（renderSource），改强度不重绘——源图与呈现是两层，分工写明。
+   可编辑口径：文字可改（≤ 10 字，setText 钳制并计数 trimCount），源图按新文字重新量测居中。
+   读数口径：当前强度（逼近中的实时值）、目标强度、切片条数、更新帧数在读数区呈现，
+   条数 = 源图高 / sliceHeight，可与字号对照核对。
+   减少动效口径：prefers-reduced-motion 时强度固定为 1px 的静态一帧（只绘制一次，不再逐帧重随机）——
+   毛边保留为「质感」但不抖动；CSS 侧无额外动画，本实验动效全在 canvas 内，由 JS 口径负责。
+   与 glitch-text-lab 的区别：对方是 DOM 三副本 RGB 分离 + 切片错位（clip-path），原文在 DOM 里可达；
+   本实验是 canvas 切片，原文不在画布语义里，必须靠 sr-only 兜底——技术路线与无障碍口径都不同。
+   与 decrypted-text-lab 的区别：对方是字符乱码收敛（内容层）；本实验字符不变形、只有行级位移（渲染层）。
+   数据边界：文字为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:120px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border:1px solid var(--line);border-radius:12px;background:#0c0f14;height:280px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage canvas{max-width:100%}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>毛边文字 · 切片错位、强度派生与指针响应</h1>
+  <p class="sub">参考 React Bits 的 Fuzzy Text 渲染方向独立重实现：文字先画成源图，再按 3px 横条切片、每条随机横移贴回，形成抖动的毛边。强度是唯一动态状态，静息有基础毛边，指针靠近时按距离增强、缓入缓出。原文另置 sr-only，画布只是渲染层。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="text">文字</label>
+        <input id="text" type="text" value="毛边信号" maxlength="14">
+        <button class="act" type="button" id="applyText">应用</button>
+      </div>
+      <div class="row">
+        <label for="base">静息强度</label>
+        <input id="base" type="range" min="0" max="14" step="0.5" value="3">
+        <span class="rval" id="baseVal">3px</span>
+      </div>
+      <div class="row">
+        <label for="hoverMax">指针最强</label>
+        <input id="hoverMax" type="range" min="6" max="40" step="1" value="22">
+        <span class="rval" id="hoverMaxVal">22px</span>
+      </div>
+      <div class="row">
+        <label for="update">抖动帧隔</label>
+        <input id="update" type="range" min="40" max="200" step="10" value="80">
+        <span class="rval" id="updateVal">80ms</span>
+      </div>
+      <div class="row">
+        <label for="fontSize">字号</label>
+        <input id="fontSize" type="range" min="44" max="96" step="2" value="72">
+        <span class="rval" id="fontSizeVal">72px</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statNow">3.0px</b><span>当前强度 fuzzIntensity</span></div>
+        <div><b id="statTarget">3.0px</b><span>目标强度 targetIntensity</span></div>
+        <div><b id="statSlices">0</b><span>切片条数</span></div>
+        <div><b id="statFrames">0</b><span>已绘帧数</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针慢慢靠近舞台中央的文字：当前强度会从静息值平滑爬向目标值；移开后同样平滑落回。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="fuzzyStage">
+        <canvas id="fuzzyCanvas" aria-hidden="true"></canvas>
+        <span class="sr-only" id="srText">毛边信号</span>
+      </div>
+      <p class="muted" style="margin-top:10px">无障碍红线：画布文字不可读，原文以 sr-only 形式独立存在（上方不可见文本），改文字时两处同步更新。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：渲染方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Fuzzy Text 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/components/fuzzy-text）；本页为独立重实现，未复制其源码、未引入依赖，切片错位、强度逼近与指针距离派生为本实验自定口径。文字为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：text 文字 / fontSize 字号 / baseIntensity 静息强度 / hoverMax 指针最强 /
+   updateMs 抖动帧隔 / fuzzIntensity 当前强度（向 targetIntensity 逼近）/ pointerDist 指针距文字中心(px，null 为不在场）/
+   frames 已绘帧数 / trimCount / timeMs 与 drawAcc 逻辑时钟。源图（离屏 canvas）只在文字或字号变化时重绘，
+   sliceText 每帧切片贴回是唯一呈现路径。 */
+const DT_CLAMP=100;
+const SLICE_H=3;
+const state={text:'毛边信号',fontSize:72,baseIntensity:3,hoverMax:22,updateMs:80,fuzzIntensity:3,pointerDist:null,frames:0,trimCount:0,timeMs:0,drawAcc:0,reduced:false,staticDrawn:false};
+const el=id=>document.getElementById(id);
+const stage=el('fuzzyStage'),canvas=el('fuzzyCanvas'),ctx=canvas.getContext('2d');
+const source=document.createElement('canvas'),sctx=source.getContext('2d');
+function renderSource(){
+  const pad=48;
+  sctx.font='800 '+state.fontSize+'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  const w=Math.ceil(sctx.measureText(state.text).width)+pad*2;
+  source.width=w;source.height=state.fontSize+pad*2;
+  sctx.font='800 '+state.fontSize+'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  sctx.fillStyle='#f2f5f9';
+  sctx.textBaseline='middle';
+  sctx.fillText(state.text,pad,source.height/2);
+  canvas.width=source.width;canvas.height=source.height;
+  el('statSlices').textContent=String(Math.ceil(source.height/SLICE_H));
+  state.staticDrawn=false;
+}
+function targetIntensity(){
+  if(state.pointerDist===null)return state.baseIntensity;
+  const reach=260;
+  const t=Math.max(0,1-state.pointerDist/reach);
+  return state.baseIntensity+(state.hoverMax-state.baseIntensity)*t;
+}
+function sliceText(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const mid=source.height/2;
+  for(let y=0;y<source.height;y+=SLICE_H){
+    const weight=0.6+0.8*Math.abs(y-mid)/mid;
+    const off=(Math.random()-0.5)*2*state.fuzzIntensity*weight;
+    ctx.drawImage(source,0,y,source.width,SLICE_H,off,y,source.width,SLICE_H);
+  }
+  state.frames+=1;
+  el('statFrames').textContent=String(state.frames);
+}
+function drawFuzzy(){
+  el('statNow').textContent=state.fuzzIntensity.toFixed(1)+'px';
+  el('statTarget').textContent=targetIntensity().toFixed(1)+'px';
+  sliceText();
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  state.fuzzIntensity+=(targetIntensity()-state.fuzzIntensity)*0.12;
+  if(state.reduced){
+    if(!state.staticDrawn){state.fuzzIntensity=1;drawFuzzy();state.staticDrawn=true;}
+    return;
+  }
+  state.drawAcc+=step;
+  if(state.drawAcc>=state.updateMs){state.drawAcc=0;drawFuzzy();}
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setText(v){
+  let t=String(v).trim();
+  if(!t)return false;
+  if(t.length>10){t=t.slice(0,10);state.trimCount+=1;}
+  state.text=t;el('srText').textContent=t;
+  renderSource();state.staticDrawn=false;
+  return true;
+}
+function setBaseIntensity(v){state.baseIntensity=clampNum(v,0,14);el('baseVal').textContent=state.baseIntensity.toFixed(1)+'px';}
+function setHoverMax(v){state.hoverMax=clampNum(Math.round(v),6,40);el('hoverMaxVal').textContent=state.hoverMax+'px';}
+function setUpdateMs(v){state.updateMs=clampNum(Math.round(v),40,200);el('updateVal').textContent=state.updateMs+'ms';}
+function setFontSize(v){state.fontSize=clampNum(Math.round(v),44,96);el('fontSizeVal').textContent=state.fontSize+'px';renderSource();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;state.staticDrawn=false;}
+el('applyText').addEventListener('click',()=>{if(setText(el('text').value))announce('文字已更新为：'+state.text);});
+el('base').addEventListener('input',e=>setBaseIntensity(e.target.value));
+el('hoverMax').addEventListener('input',e=>setHoverMax(e.target.value));
+el('update').addEventListener('input',e=>setUpdateMs(e.target.value));
+el('fontSize').addEventListener('input',e=>setFontSize(e.target.value));
+stage.addEventListener('pointermove',e=>{
+  const r=stage.getBoundingClientRect();
+  state.pointerDist=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
+});
+stage.addEventListener('pointerleave',()=>{state.pointerDist=null;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+renderSource();
+drawFuzzy();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

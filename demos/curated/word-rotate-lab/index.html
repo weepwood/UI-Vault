@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词语轮换 · 定时换词、动画模式与索引口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一句大标题（clamp(26px,4.6vw,44px)），
+   轮换词内嵌在句子中段，词槽是 inline-block、overflow hidden 的窗口，宽度按当前词实测（见宽度口径）。
+   索引口径：currentIndex 是唯一位置状态，词表 words 是数据；换词只经 nextWord(step) 单入口推进
+   （step 可正可负、取模回绕），switchCount 累计换词次数；自动轮换与手动上/下一词走同一入口，读数不会两套账。
+   动画口径：三种模式共用同一套进出时序（animMs 260ms）——slide 旧词上移出、新词自下入；
+   flip 绕 X 轴翻转 90° 中点换词；fade 只改透明度与 4px 位移。动画中间态由 stepFrame 的逻辑时钟
+   按 animStart 推进（单步 dt 钳制 DT_CLAMP=100ms），progress 与方向决定两词的 transform，呈现由 render() 派生。
+   时序口径：自动轮换间隔 rotateInterval（1200–5000ms）由逻辑时钟累计，动画进行中不触发下一次
+   （间隔从动画结束重新计），悬停舞台或聚焦时暂停累计（hoverHold），手动换词后间隔重置。
+   宽度口径：词槽宽度按「当前词与下一词中较宽者」实测（隐藏量测 span），动画中途不缩窄，避免句子左右抖动；
+   动画结束后回到当前词宽度。词表可编辑（增删词走 setWordList 校验：去空、去重、至少 2 个词，拦截分别计数）。
+   读屏口径：舞台标题对读屏呈现为静态整句（sr-only 全文，取当前词），动画层 aria-hidden；
+   换词经 aria-live 播报新词，不播报动画过程。
+   减少动效口径：prefers-reduced-motion 时动画时长视为 0（直接换词落位），自动轮换保留但间隔下限抬到 3000ms；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉词槽过渡。
+   与 typewriter-lab 的区别：对方逐字打/删同一个词；本实验整词切换、词表轮换，研究的是索引与进出时序。
+   与 word-reveal-lab 的区别：对方由滚动进度驱动逐词显现；本实验由时间驱动，与滚动无关。
+   数据边界：词表与句子为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+textarea{width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border:1px solid var(--line);border-radius:12px;background:#fff;padding:44px 28px;min-height:220px;display:flex;align-items:center}
+.headline{font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35;margin:0}
+.word-slot{position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;color:var(--accent);height:1.35em;transition:width 200ms ease}
+.word-item{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform,opacity}
+.word-item.current{position:relative}
+.measure{position:absolute;visibility:hidden;white-space:nowrap;font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .word-slot{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>词语轮换 · 定时换词、动画模式与索引口径</h1>
+  <p class="sub">参考 Magic UI 的 Word Rotate 交互方向独立重实现：标题里的一个词按间隔整词轮换，三种进出动画（上滑/翻转/淡入）共用同一套时序。索引是唯一位置状态，自动与手动换词走同一入口，词槽宽度按较宽词实测、句子不抖。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row" role="group" aria-label="动画模式">
+        <button class="act" type="button" data-wmode="slide" aria-pressed="true">上滑</button>
+        <button class="act" type="button" data-wmode="flip" aria-pressed="false">翻转</button>
+        <button class="act" type="button" data-wmode="fade" aria-pressed="false">淡入</button>
+      </div>
+      <div class="row">
+        <label for="interval">轮换间隔</label>
+        <input id="interval" type="range" min="1200" max="5000" step="100" value="2400">
+        <span class="rval" id="intervalVal">2400ms</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="prevBtn">上一个词</button>
+        <button class="act" type="button" id="nextBtn">下一个词</button>
+        <button class="act" type="button" id="autoBtn" aria-pressed="true">自动轮换开</button>
+      </div>
+      <div class="row">
+        <label for="wordList" style="width:100%">词表（每行一个，至少 2 个）</label>
+        <textarea id="wordList">设计师
+工程师
+产品经理
+插画师
+独立开发者</textarea>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="applyWords">应用词表</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statWord">设计师</b><span>当前词 currentWord</span></div>
+        <div><b id="statIndex">1 / 5</b><span>索引 currentIndex</span></div>
+        <div><b id="statSwitch">0</b><span>换词次数 switchCount</span></div>
+        <div><b id="statReject">0</b><span>词表拦截 rejectCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">自动轮换每 2400ms 换一个词；把指针停在舞台上或聚焦舞台会暂停计时，手动换词后间隔重新计。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="rotateStage" tabindex="0" aria-label="词语轮换舞台，聚焦时暂停轮换">
+        <p class="headline">我是一名 <span class="word-slot" id="wordRotate" aria-hidden="true"><span class="word-item current" id="wordNow">设计师</span><span class="word-item" id="wordNext"></span></span><span class="sr-only" id="srSentence">我是一名 设计师，我把想法做成能用的产品。</span>，我把想法做成能用的产品。</p>
+      </div>
+      <p class="muted" style="margin-top:10px">读屏口径：动画层对辅助技术隐藏，另置静态整句（随当前词更新）；换词经 aria-live 播报新词。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Word Rotate 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/word-rotate）；本页为独立重实现，未复制其源码、未引入依赖，索引推进、进出时序与宽度实测口径均为本实验自定。词表与句子为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：words 词表 / currentIndex 唯一位置状态 / switchCount 换词次数 / rejectCount 词表拦截次数 /
+   mode 动画模式(slide|flip|fade) / rotateInterval 间隔 / autoOn 自动开关 / animating 动画中 /
+   animFrom / animTo 动画起止索引 / animStart 动画起始时刻 / sinceLast 距上次换词累计(ms)。
+   换词只经 nextWord(step) 单入口：自动、手动、键盘都走它；呈现由 render() 按动画进度派生。 */
+const DT_CLAMP=100;
+const ANIM_MS=260;
+const state={words:['设计师','工程师','产品经理','插画师','独立开发者'],currentIndex:0,switchCount:0,rejectCount:0,mode:'slide',rotateInterval:2400,autoOn:true,animating:false,animFrom:0,animTo:0,animStart:0,sinceLast:0,timeMs:0,reduced:false,hoverHold:false};
+const el=id=>document.getElementById(id);
+const slot=el('wordRotate'),nowEl=el('wordNow'),nextEl=el('wordNext');
+const measure=document.createElement('span');measure.className='measure';document.body.appendChild(measure);
+function currentWord(){return state.words[state.currentIndex];}
+function wordWidth(text){measure.textContent=text;return measure.getBoundingClientRect().width;}
+function slotWidthFor(a,b){return Math.ceil(Math.max(wordWidth(a),wordWidth(b)))+2;}
+function transformsFor(progress){
+  const p=Math.min(1,Math.max(0,progress));
+  if(state.mode==='flip'){
+    return {out:'rotateX('+(p*90)+'deg)',into:'rotateX('+((1-p)*-90)+'deg)',outOp:String(1-p),inOp:String(p)};
+  }
+  if(state.mode==='fade'){
+    return {out:'translateY('+(p*-4)+'px)',into:'translateY('+((1-p)*4)+'px)',outOp:String(1-p),inOp:String(p)};
+  }
+  return {out:'translateY('+(p*-100)+'%)',into:'translateY('+((1-p)*100)+'%)',outOp:'1',inOp:'1'};
+}
+function render(){
+  const from=state.words[state.animFrom],to=state.words[state.animTo];
+  if(state.animating){
+    const progress=state.reduced?1:(state.timeMs-state.animStart)/ANIM_MS;
+    const t=transformsFor(progress);
+    nowEl.textContent=from;nextEl.textContent=to;
+    nowEl.style.transform=t.out;nowEl.style.opacity=t.outOp;
+    nextEl.style.transform=t.into;nextEl.style.opacity=t.inOp;
+    slot.style.width=slotWidthFor(from,to)+'px';
+    if(progress>=1){state.animating=false;state.currentIndex=state.animTo;nowEl.textContent=currentWord();nextEl.textContent='';nowEl.style.transform='';nowEl.style.opacity='';slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';}
+  }
+  el('statWord').textContent=currentWord();
+  el('statIndex').textContent=(state.currentIndex+1)+' / '+state.words.length;
+  el('statSwitch').textContent=String(state.switchCount);
+  el('statReject').textContent=String(state.rejectCount);
+  el('srSentence').textContent='我是一名 '+currentWord()+'，我把想法做成能用的产品。';
+}
+function nextWord(step){
+  if(state.animating)return;
+  const n=state.words.length;
+  state.animFrom=state.currentIndex;
+  state.animTo=((state.currentIndex+step)%n+n)%n;
+  state.animating=true;
+  state.animStart=state.timeMs;
+  state.switchCount+=1;
+  state.sinceLast=0;
+  announce('换词：'+state.words[state.animTo]);
+  render();
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(state.animating){render();return;}
+  if(state.autoOn&&!state.hoverHold){
+    state.sinceLast+=step;
+    const floor=state.reduced?Math.max(state.rotateInterval,3000):state.rotateInterval;
+    if(state.sinceLast>=floor)nextWord(1);
+  }
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setMode(mode){if(!['slide','flip','fade'].includes(mode))return;state.mode=mode;document.querySelectorAll('[data-wmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wmode===mode)));}
+function setRotateInterval(v){state.rotateInterval=clampNum(Math.round(v),1200,5000);el('intervalVal').textContent=state.rotateInterval+'ms';}
+function setWordList(text){
+  const list=text.split('\n').map(s=>s.trim()).filter(Boolean);
+  const unique=[...new Set(list)];
+  if(unique.length<2){state.rejectCount+=1;setFeedback('词表被拦截：去空去重后不足 2 个词，原词表保留。');render();return false;}
+  state.words=unique;state.currentIndex=0;state.animating=false;state.sinceLast=0;
+  nowEl.textContent=currentWord();
+  setFeedback('词表已应用，共 '+unique.length+' 个词，索引回到第一个。');
+  render();return true;
+}
+function setFeedback(text){el('feedback').textContent=text;}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;render();}
+document.querySelectorAll('[data-wmode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.wmode)));
+el('interval').addEventListener('input',e=>setRotateInterval(e.target.value));
+el('prevBtn').addEventListener('click',()=>nextWord(-1));
+el('nextBtn').addEventListener('click',()=>nextWord(1));
+el('autoBtn').addEventListener('click',()=>{state.autoOn=!state.autoOn;el('autoBtn').setAttribute('aria-pressed',String(state.autoOn));el('autoBtn').textContent=state.autoOn?'自动轮换开':'自动轮换关';state.sinceLast=0;});
+el('applyWords').addEventListener('click',()=>setWordList(el('wordList').value));
+const stage=el('rotateStage');
+stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
+stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+stage.addEventListener('focus',()=>{state.hoverHold=true;});
+stage.addEventListener('blur',()=>{state.hoverHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';
+render();
+/* 字体晚加载会让量测偏小：字体就绪后按标题字体重量测一次词槽（量测 span 必须与标题同字号同字重，
+   这是首轮打磨截图发现的真实缺陷——量测曾用正文字体，词槽过窄把当前词截断） */
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';render();});
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

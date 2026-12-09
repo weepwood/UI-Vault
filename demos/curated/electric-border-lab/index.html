@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电光边框 · 湍流位移、电弧抖动与强度口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底；
+   舞台 Token：--volt 边框电光色（默认 #7df9ff 电青），卡面与舞台底在 .stage 内定义。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台最小高 380px，电光卡居中、
+   宽 min(420px, 86%)，卡内为虚构的产品小卡（标题、两行说明、一个按钮，按钮可点但只更新读数）。
+   位移口径：卡的边框由一层 SVG rect 承担（.volt-rect），rect 挂 filter: url(#voltFilter)；
+   filter 内 feTurbulence 产生噪声、feDisplacementMap 按 chaos（位移 scale）把描边扭出电弧感。
+   chaos 是唯一强度状态：位移 scale 与第二层辉光 rect 的模糊量都由它派生，不另存呈现状态。
+   抖动口径：逻辑时钟 stepFrame 推进（单步 dt 钳制 DT_CLAMP=100ms）；每过 jitterMs（由 speed 派生）
+   换一次 turbulence 的 seed 并微调 baseFrequency（±8%），电弧因此跳动而不是平滑流动；
+   seed 与频率都由 tick() 单入口写入，读数 seedNow / tickCount 可核对换籽次数。
+   参数口径：chaos 0–60、speed 0.2–3、线宽 1–4、圆角 4–28、色相 160–320，全部只经 setter 写入并钳制；
+   改圆角同时改卡面与 rect 的 rx；改色相只改 --volt。chaos=0 时位移关闭、边框退化为普通圆角描边（可作对照）。
+   辉光口径：第二层 rect（.volt-glow）同路径、更粗描边加 blur，opacity 由 chaos 派生（chaos/60 × 0.55），
+   chaos 为 0 时辉光消失——强度、扭曲、辉光三者同源，避免「没电弧却发光」的假象。
+   减少动效口径：prefers-reduced-motion 时 tick 不再换籽（静态电弧定格在一帧），chaos 与其余口径保留；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉卡内按钮过渡。
+   与 border-beam-card（普通资产）的区别：对方是渐变光点沿边框周长行进的流光；本实验是整条描边被噪声位移
+   扭出电弧，推进的是换籽节奏而非周长位置。与 neon 类发光边框的区别：辉光在这里是 chaos 的派生量，不是独立装饰。
+   数据边界：卡内文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--volt:#7df9ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border-radius:12px;background:#07090c;min-height:380px;display:flex;align-items:center;justify-content:center;padding:28px 16px}
+.volt-wrap{position:relative;width:min(420px,86%)}
+.volt-card{position:relative;background:#10141a;border-radius:16px;padding:22px;color:#e8edf3;z-index:1}
+.volt-card h3{margin:0 0 6px;font-size:19px}
+.volt-card p{margin:0 0 8px;color:#9aa6b2;font-size:14px}
+.volt-card button{margin-top:8px;background:var(--volt);color:#06222a;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+.volt-svg{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);z-index:2;pointer-events:none;overflow:visible}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .volt-card button{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>电光边框 · 湍流位移、电弧抖动与强度口径</h1>
+  <p class="sub">参考 React Bits 的 Electric Border 交互方向独立重实现：卡片描边被 SVG 湍流噪声位移扭成电弧，定时换籽产生跳动感。强度、速度、线宽、圆角与色相可调，位移、辉光与抖动都由同一组状态派生。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="chaos">电弧强度</label>
+        <input id="chaos" type="range" min="0" max="60" step="1" value="26">
+        <span class="rval" id="chaosVal">26</span>
+      </div>
+      <div class="row">
+        <label for="speed">抖动速度</label>
+        <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
+        <span class="rval" id="speedVal">1.0×</span>
+      </div>
+      <div class="row">
+        <label for="strokeW">线宽</label>
+        <input id="strokeW" type="range" min="1" max="4" step="0.5" value="2">
+        <span class="rval" id="strokeWVal">2</span>
+      </div>
+      <div class="row">
+        <label for="radius">圆角</label>
+        <input id="radius" type="range" min="4" max="28" step="1" value="16">
+        <span class="rval" id="radiusVal">16px</span>
+      </div>
+      <div class="row">
+        <label for="hue">电光色相</label>
+        <input id="hue" type="range" min="160" max="320" step="2" value="187">
+        <span class="rval" id="hueVal">187</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statScale">26</b><span>位移量 scaleNow</span></div>
+        <div><b id="statSeed">1</b><span>当前种子 seedNow</span></div>
+        <div><b id="statTicks">0</b><span>换籽次数 tickCount</span></div>
+        <div><b id="statGlow">0.24</b><span>辉光不透明度 glowOpacity</span></div>
+      </div>
+      <div class="feedback" id="feedback">把强度拉到 0 可以对照：位移关闭后边框就是普通圆角描边，辉光也随之消失。</div>
+      <p class="muted">同源口径：位移 scale、辉光不透明度都由 chaos 一处派生；换籽间隔由 speed 派生（基准 120ms ÷ speed）。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage">
+        <div class="volt-wrap" id="voltStage">
+          <div class="volt-card" id="voltCard">
+            <h3>高压注意 · 边框带电</h3>
+            <p>这张卡的边框不是画上去的直线的——它被噪声实时扭着，所以每一帧的电弧都不一样。</p>
+            <p>强度决定扭多狠，速度决定跳多快。</p>
+            <button type="button" id="zapBtn">点我计数</button>
+          </div>
+          <svg class="volt-svg" id="voltSvg" aria-hidden="true">
+            <defs>
+              <filter id="voltFilter" x="-20%" y="-20%" width="140%" height="140%">
+                <feTurbulence id="voltTurb" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="noise"/>
+                <feDisplacementMap id="voltDisp" in="SourceGraphic" in2="noise" scale="26"/>
+              </filter>
+            </defs>
+            <rect id="voltGlow" fill="none" stroke="var(--volt)" stroke-width="5" opacity="0.24" style="filter:blur(6px)"/>
+            <rect id="voltRect" fill="none" stroke="var(--volt)" stroke-width="2" filter="url(#voltFilter)"/>
+          </svg>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">卡内按钮只更新点击计数（演示用）：<b id="zapCount">0</b> 次。键盘：全部控件为原生元素。减少动效时电弧定格在一帧，不再换籽。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Electric Border 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/backgrounds/electric-border）；本页为独立重实现，未复制其源码、未引入依赖，湍流位移、换籽节奏与辉光派生均为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：chaos 电弧强度(0–60) / speed 抖动速度 / strokeW 线宽 / radius 圆角 / hue 色相 /
+   seedNow 当前 turbulence 种子 / tickCount 换籽次数 / sinceTick 距上次换籽(ms) / zaps 按钮计数。
+   位移 scale 与辉光 opacity 都由 chaos 派生（glowOpacity = chaos/60 × 0.55），render() 单向写入 SVG 属性；
+   换籽只经 tick()：seed 递增、baseFrequency 在基准 ±8% 内随机，间隔 jitterMs = 120 / speed。 */
+const DT_CLAMP=100;
+const BASE_FREQ=0.035;
+const state={chaos:26,speed:1,strokeW:2,radius:16,hue:187,seedNow:1,tickCount:0,sinceTick:0,zaps:0,reduced:false};
+const el=id=>document.getElementById(id);
+const wrap=el('voltStage'),cardEl=el('voltCard'),svg=el('voltSvg'),rect=el('voltRect'),glow=el('voltGlow'),turb=el('voltTurb'),disp=el('voltDisp');
+function layoutRects(){
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  svg.setAttribute('viewBox','0 0 '+(w+6)+' '+(h+6));
+  [rect,glow].forEach(r=>{r.setAttribute('x','3');r.setAttribute('y','3');r.setAttribute('width',String(w));r.setAttribute('height',String(h));r.setAttribute('rx',String(state.radius));});
+}
+function glowOpacity(){return state.chaos/60*0.55;}
+function render(){
+  disp.setAttribute('scale',String(state.chaos));
+  glow.setAttribute('opacity',glowOpacity().toFixed(2));
+  rect.setAttribute('stroke-width',String(state.strokeW));
+  glow.setAttribute('stroke-width',String(state.strokeW+3));
+  cardEl.style.borderRadius=state.radius+'px';
+  document.documentElement.style.setProperty('--volt','hsl('+state.hue+' 100% 72%)');
+  el('statScale').textContent=String(state.chaos);
+  el('statSeed').textContent=String(state.seedNow);
+  el('statTicks').textContent=String(state.tickCount);
+  el('statGlow').textContent=glowOpacity().toFixed(2);
+  layoutRects();
+}
+function tick(){
+  state.seedNow+=1;state.tickCount+=1;
+  const f=BASE_FREQ*(0.92+Math.random()*0.16);
+  turb.setAttribute('seed',String(state.seedNow));
+  turb.setAttribute('baseFrequency',f.toFixed(4));
+  render();
+}
+function jitterMs(){return 120/state.speed;}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  if(state.reduced)return;
+  state.sinceTick+=step;
+  if(state.sinceTick>=jitterMs()){state.sinceTick=0;tick();}
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setChaos(v){state.chaos=clampNum(Math.round(v),0,60);el('chaosVal').textContent=String(state.chaos);render();}
+function setSpeed(v){state.speed=clampNum(v,0.2,3);el('speedVal').textContent=state.speed.toFixed(1)+'×';}
+function setStrokeW(v){state.strokeW=clampNum(v,1,4);el('strokeWVal').textContent=String(state.strokeW);render();}
+function setRadius(v){state.radius=clampNum(Math.round(v),4,28);el('radiusVal').textContent=state.radius+'px';render();}
+function setHue(v){state.hue=clampNum(Math.round(v),160,320);el('hueVal').textContent=String(state.hue);render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+el('chaos').addEventListener('input',e=>setChaos(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('strokeW').addEventListener('input',e=>setStrokeW(e.target.value));
+el('radius').addEventListener('input',e=>setRadius(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('zapBtn').addEventListener('click',()=>{state.zaps+=1;el('zapCount').textContent=String(state.zaps);announce('按钮已点击 '+state.zaps+' 次');});
+window.addEventListener('resize',layoutRects);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

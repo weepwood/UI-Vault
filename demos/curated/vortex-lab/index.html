@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>涡流背景 · 极坐标粒子、角速度派生与拖尾口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台深色，canvas 铺满（高 360px），
+   标题在粒子层之上（canvas z 0、标题 z 2），涡流是背景不是内容，标题永远可读、指针事件归舞台。
+   粒子口径：粒子状态用极坐标 {r 半径比例, theta 角, speedJitter, size, hueJitter}——涡流的身份是绕心运动，
+   极坐标下角速度公式干净：dθ = baseSpeed × (0.35 + 0.65 × (1 − r)) × jitter，即越靠近涡心转得越快
+   （真实涡旋的角速度分布近似），直角坐标只是绘制时由极坐标派生，不单独存。
+   半径口径：粒子带极缓的向心漂移（每 tick r −= drift），r 小于 0.04 时在外缘（r 0.75–1.05）重生，
+   respawnCount 计数；漂移速度 drift 可调（0 为纯旋转、只有角运动），这条让「旋涡吸入感」成为可控量而不是错觉。
+   拖尾口径：不清空画布、每帧覆一层带透明度的底色矩形产生拖尾，拖尾长度由 fadeAlpha（0.08–0.4）决定——
+   它是呈现参数不是状态，代价写明：覆层会让底色轻微漂移（多次叠加趋向覆层色），本实验覆层色与舞台底色同值以抵消。
+   参数口径：粒子数 60–420（尾部增删不重建，与星光粒子同口径）、角速度 0.2–2.5、漂移 0–0.0016/帧、色相 190–320
+   全部经 setter 钳制；暂停分手动与聚焦舞台两路（任一生效冻结时钟，拖尾覆层同步停——停一帧覆一帧会把画面盖死，这条写明）。
+   读数口径：粒子数、重生次数、内圈（r<0.3）粒子占比、累计 tick 在读数区呈现，均可核对（内圈占比能验证角速度分布）。
+   减少动效口径：prefers-reduced-motion 时不跑运动，按极坐标分布绘制一帧静态涡形（粒子按当前 theta 定格、全清重绘不用拖尾覆层）；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台标题过渡。
+   与 sparkles-lab 的区别：对方粒子原地闪烁（位置近静止）；本实验粒子持续绕心公转（位置是主运动），一个是闪、一个是旋。
+   与 flickering-grid / interactive-grid 的区别：那两家是格阵亮度场；本实验是自由极坐标粒子场，无格点。
+   数据边界：标题为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:#05070d;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.stage .hero-text{position:relative;z-index:2;text-align:center;padding:128px 20px 0;pointer-events:none}
+.stage .hero-text h3{margin:0 0 8px;font-size:clamp(26px,4vw,38px);color:#f2f6ff;transition:opacity 200ms ease}
+.stage .hero-text p{margin:0;color:#8fa3c0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .stage .hero-text h3{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>涡流背景 · 极坐标粒子、角速度派生与拖尾口径</h1>
+  <p class="sub">参考 Aceternity UI 的 Vortex 视觉方向独立重实现：粒子状态只存极坐标，角速度按半径派生（越近涡心转得越快），半径带向心漂移、吸入后在外缘重生；拖尾靠覆层不清屏实现，暂停时覆层同步停——停一帧盖一层会把画面盖死，这条是踩出来的口径。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="count">粒子数</label>
+        <input id="count" type="range" min="60" max="420" step="20" value="240">
+        <span class="rval" id="countVal">240</span>
+      </div>
+      <div class="row">
+        <label for="speed">角速度</label>
+        <input id="speed" type="range" min="0.2" max="2.5" step="0.1" value="1">
+        <span class="rval" id="speedVal">1.0×</span>
+      </div>
+      <div class="row">
+        <label for="drift">向心漂移</label>
+        <input id="drift" type="range" min="0" max="0.0016" step="0.0002" value="0.0006">
+        <span class="rval" id="driftVal">0.0006</span>
+      </div>
+      <div class="row">
+        <label for="fade">拖尾长度</label>
+        <input id="fade" type="range" min="0.08" max="0.4" step="0.02" value="0.18">
+        <span class="rval" id="fadeVal">0.18</span>
+      </div>
+      <div class="row">
+        <label for="hue">粒子色相</label>
+        <input id="hue" type="range" min="190" max="320" step="5" value="225">
+        <span class="rval" id="hueVal">225</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">逆时针</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCount">0</b><span>当前粒子数</span></div>
+        <div><b id="statRespawn">0</b><span>吸入重生次数</span></div>
+        <div><b id="statInner">0%</b><span>内圈粒子占比（r&lt;0.3）</span></div>
+        <div><b id="statTick">0</b><span>累计 tick</span></div>
+      </div>
+      <div class="feedback" id="feedback">把向心漂移拉到最大：粒子会明显被吸向涡心、内圈占比读数上升，重生次数涨得飞快；把漂移归零，涡流只旋不吸，占比会稳定在分布值附近。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="vortexStage" tabindex="0" aria-label="涡流背景舞台，聚焦时暂停">
+        <canvas id="vortexCanvas" aria-hidden="true"></canvas>
+        <div class="hero-text">
+          <h3>万物绕心而转</h3>
+          <p>越靠近中心，转得越快——这是涡旋的物理，也是这面背景的公式。</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦即暂停；全部控件为原生元素。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://ui.aceternity.com" target="_blank" rel="noreferrer">Aceternity UI</a> 的 Vortex 组件（站内自定义条款：免费层可用于个人/商用项目、禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产并注明该边界）；本页只借鉴视觉形态、独立重实现，未复制其代码、未引入依赖（原组件使用噪声场驱动，本实验以极坐标角速度分布近似涡旋形态），极坐标状态、角速度分布与拖尾覆层口径为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：particles[] {r,theta,jitter,size,hueJ} / count 目标数 / baseSpeed / drift / fadeAlpha / hue /
+   dirSign / paused（手动+聚焦两路）/ respawnCount / tickCount。
+   dθ = baseSpeed × (0.35 + 0.65×(1−r)) × jitter（每 tick 基准 0.016 rad）；绘制坐标由极坐标派生。 */
+const TICK_RAD=0.016;
+const state={particles:[],count:240,baseSpeed:1,drift:0.0006,fadeAlpha:0.18,hue:225,dirSign:1,pauseManual:false,focusHold:false,respawnCount:0,tickCount:0,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('vortexStage'),canvas=el('vortexCanvas'),ctx=canvas.getContext('2d');
+let W=0,H=0,CX=0,CY=0,RMAX=0;
+function spawn(edge){
+  return {r:edge?0.75+Math.random()*0.3:Math.pow(Math.random(),0.7)*1.05,theta:Math.random()*Math.PI*2,jitter:0.7+Math.random()*0.6,size:0.8+Math.random()*1.6,hueJ:(Math.random()*36-18)};
+}
+function syncCount(){
+  while(state.particles.length<state.count)state.particles.push(spawn(false));
+  if(state.particles.length>state.count)state.particles.length=state.count;
+}
+function resize(){
+  const rect=stage.getBoundingClientRect();
+  W=Math.max(280,Math.round(rect.width));H=360;
+  canvas.width=W;canvas.height=H;CX=W/2;CY=H/2;RMAX=Math.hypot(W,H)/2;
+  ctx.fillStyle='#05070d';ctx.fillRect(0,0,W,H);
+  if(state.reduced)drawStatic();
+}
+function drawParticles(){
+  for(const p of state.particles){
+    const x=CX+Math.cos(p.theta)*p.r*RMAX,y=CY+Math.sin(p.theta)*p.r*RMAX*0.92;
+    ctx.beginPath();
+    ctx.fillStyle='hsla('+(state.hue+p.hueJ)+',90%,'+(62+20*(1-p.r))+'%,0.85)';
+    ctx.arc(x,y,p.size,0,Math.PI*2);ctx.fill();
+  }
+}
+function tick(){
+  state.tickCount++;
+  /* 拖尾：覆一层同底色半透明矩形而不是清屏 */
+  ctx.fillStyle='rgba(5,7,13,'+state.fadeAlpha+')';
+  ctx.fillRect(0,0,W,H);
+  for(const p of state.particles){
+    p.theta+=state.dirSign*TICK_RAD*state.baseSpeed*(0.35+0.65*(1-Math.min(1,p.r)))*p.jitter;
+    p.r-=state.drift;
+    if(p.r<0.04){Object.assign(p,spawn(true));state.respawnCount++;}
+  }
+  drawParticles();
+}
+function drawStatic(){
+  ctx.fillStyle='#05070d';ctx.fillRect(0,0,W,H);
+  drawParticles();
+}
+function render(){
+  const inner=state.particles.filter(p=>p.r<0.3).length;
+  el('statCount').textContent=String(state.particles.length);
+  el('statRespawn').textContent=String(state.respawnCount);
+  el('statInner').textContent=state.particles.length?Math.round(inner/state.particles.length*100)+'%':'0%';
+  el('statTick').textContent=String(state.tickCount);
+}
+let raf=0,lastTs=0,acc=0;
+function loop(ts){
+  const dt=lastTs?ts-lastTs:16;lastTs=ts;
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold){
+    acc+=Math.min(dt,100);
+    while(acc>=33){acc-=33;tick();}
+    render();
+  }
+  raf=requestAnimationFrame(loop);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setCount(v){state.count=clampNum(Math.round(v),60,420);el('countVal').textContent=String(state.count);syncCount();if(state.reduced)drawStatic();render();}
+function setSpeed(v){state.baseSpeed=clampNum(v,0.2,2.5);el('speedVal').textContent=state.baseSpeed.toFixed(1)+'×';}
+function setDrift(v){state.drift=clampNum(v,0,0.0016);el('driftVal').textContent=state.drift.toFixed(4);}
+function setFade(v){state.fadeAlpha=clampNum(v,0.08,0.4);el('fadeVal').textContent=state.fadeAlpha.toFixed(2);}
+function setHue(v){state.hue=clampNum(Math.round(v),190,320);el('hueVal').textContent=String(state.hue);if(state.reduced)drawStatic();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)drawStatic();}
+el('count').addEventListener('input',e=>setCount(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('drift').addEventListener('input',e=>setDrift(e.target.value));
+el('fade').addEventListener('input',e=>setFade(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'顺时针':'逆时针';});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'涡流已暂停':'涡流继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',resize);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+syncCount();
+resize();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

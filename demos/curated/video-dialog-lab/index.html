@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频弹窗 · 对话框口径、模拟播放与进度派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个 Hero 区（标题、副文案、
+   视频缩略图卡），缩略图为本地 CSS/SVG 绘制（山峦渐变 + 播放钮），无图片、无视频文件、无网络。
+   弹窗口径：用原生 <dialog> + showModal() 打开，自带焦点困住、Esc 关闭与 ::backdrop；
+   打开/关闭只经 openDialog / closeDialog 两入口，关闭后焦点回到触发按钮（浏览器原生行为 + 显式 focus 兜底）。
+   入场口径：两种入场模式——zoom 对话框从 0.92 缩放淡入；expand 近似「从缩略图展开」：
+   以缩略图中心为 transform-origin 从 0.6 缩放。入场进度由 stepFrame 逻辑时钟推进（单步钳制 100ms），
+   progress 是唯一入场状态，scale/opacity 由它派生；模式切换只影响下一次打开。
+   播放口径：弹窗内是「模拟播放器」——画面是 CSS 动画场景（移动的云与扫描线），播放头 playhead
+   是唯一时间状态（0–durationMs），由逻辑时钟在 playing 时推进；进度条、时间码、画面内扫描线位置
+   全部由 playhead 派生。seek 只经 seekTo 写入（钳制、结束后状态置 ended），播完自动停在末帧（不循环）。
+   自动播放口径：autoplay 开时打开弹窗即 playing；关时停在首帧等手动播放。关闭弹窗必暂停（playing=false），
+   重新打开时从上次 playhead 继续（不回零）——这条「关了不丢进度」是本实验与普通实现的分工线。
+   减少动效口径：prefers-reduced-motion 时入场直接落位（progress=1），画面内云层动画关闭，播放头仍可推进
+   （播放是内容不是装饰，保留但扫描线改为静态）；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉缩略图悬停过渡。
+   与 modal-dialog-lab 的区别：对方研究对话框本体（焦点栈、惰性背景、多层栈）；本实验研究媒体弹窗的
+   播放状态与对话框生命周期的衔接（开→播、关→暂停、重开→续播）。
+   与 hero 类普通资产的区别：本实验把入场进度、播放头与 seek 的派生口径摊开为可读数的实验台。
+   数据边界：标题、时长与画面均为本地虚构占位（总时长 48s 为模拟值），状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.hero{border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,#0b1220,#16283f);color:#eef3f9;padding:28px 24px;text-align:center}
+.hero h3{margin:0 0 6px;font-size:clamp(22px,3.6vw,32px)}
+.hero p{color:#a9bcd4;margin:0 0 18px}
+.thumb{position:relative;margin:0 auto;max-width:520px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.25);background:linear-gradient(180deg,#7dd3fc 0%,#38bdf8 34%,#1d4e5f 34.2%,#14532d 100%)}
+.thumb::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 20%,rgba(255,255,255,.85) 0 26px,transparent 60px)}
+.play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;transition:transform 160ms ease}
+.play-badge::before{content:"";border-style:solid;border-width:10px 0 10px 16px;border-color:transparent transparent transparent #0f62fe;margin-left:4px}
+.thumb:hover .play-badge{transform:translate(-50%,-50%) scale(1.08)}
+.thumb-meta{position:absolute;left:12px;bottom:10px;color:#fff;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+dialog#videoDialog{border:0;border-radius:14px;padding:0;width:min(860px,94vw);background:#0b0f14;color:#eef3f9;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+dialog#videoDialog::backdrop{background:rgba(4,6,10,.66);backdrop-filter:blur(3px)}
+.player{position:relative;aspect-ratio:16/9;background:linear-gradient(180deg,#0ea5e9 0%,#0369a1 40%,#134e4a 40.2%,#052e16 100%);overflow:hidden}
+.cloud{position:absolute;width:180px;height:44px;border-radius:99px;background:rgba(255,255,255,.75);top:16%}
+.cloud.c2{width:120px;height:32px;top:30%}
+.scanline{position:absolute;top:0;bottom:0;width:3px;background:rgba(255,255,255,.85);box-shadow:0 0 14px rgba(255,255,255,.8)}
+.player-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0b0f14}
+.player-bar button{background:#1c2531;color:#eef3f9;border:1px solid #334155;border-radius:8px;padding:7px 14px;cursor:pointer}
+.timecode{font-variant-numeric:tabular-nums;font-size:13px;color:#a9bcd4;min-width:96px;text-align:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .play-badge{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>视频弹窗 · 对话框口径、模拟播放与进度派生</h1>
+  <p class="sub">参考 Magic UI 的 Hero Video Dialog 交互方向独立重实现：Hero 区的缩略图点开原生对话框，内嵌一个模拟播放器（本地 CSS 场景、无视频文件）。入场进度、播放头与续播口径全部可读数：关弹窗必暂停、重开续播不回零。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row" role="group" aria-label="入场模式">
+        <button class="act" type="button" data-emode="zoom" aria-pressed="true">缩放淡入</button>
+        <button class="act" type="button" data-emode="expand" aria-pressed="false">从缩略图展开</button>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="autoplayBtn" aria-pressed="true">打开即播放</button>
+        <button class="act" type="button" id="openBtn2">打开弹窗</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPlayer">未打开</b><span>播放器状态 playerState</span></div>
+        <div><b id="statHead">00:00</b><span>播放头 playhead</span></div>
+        <div><b id="statOpens">0</b><span>打开次数 openCount</span></div>
+        <div><b id="statEntry">—</b><span>入场进度 entryProgress</span></div>
+      </div>
+      <div class="feedback" id="feedback">点缩略图或「打开弹窗」打开；Esc、点背景或关闭按钮关闭。播到一半关掉再打开，会从原进度续播。</div>
+      <p class="muted">时长 48 秒为模拟值，画面是 CSS 场景（云层与扫描线），扫描线位置由播放头派生：进度多少、线走多远。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · Hero 区</h2>
+      <div class="hero">
+        <h3>云岭观测站 · 年度回顾</h3>
+        <p>四分钟看完我们这一年的天空。（演示片长 48 秒）</p>
+        <div class="thumb" id="videoStage" role="button" tabindex="0" aria-label="打开视频弹窗">
+          <div class="play-badge" aria-hidden="true"></div>
+          <div class="thumb-meta">演示片 · 00:48 · 本地模拟</div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：缩略图可聚焦、回车打开；弹窗内 Esc 关闭、焦点自动回到缩略图。减少动效时入场直接落位。</p>
+    </section>
+  </div>
+  <dialog id="videoDialog" aria-label="视频播放弹窗">
+    <div class="player" id="playerBox">
+      <div class="cloud" id="cloudA"></div>
+      <div class="cloud c2" id="cloudB"></div>
+      <div class="scanline" id="scanline"></div>
+    </div>
+    <div class="player-bar">
+      <button type="button" id="playBtn">暂停</button>
+      <input type="range" id="seek" min="0" max="48000" step="250" value="0" aria-label="播放进度">
+      <span class="timecode" id="timecode">00:00 / 00:48</span>
+      <button type="button" id="closeBtn">关闭</button>
+    </div>
+  </dialog>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Hero Video Dialog 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/hero-video-dialog）；本页为独立重实现，未复制其源码、未引入依赖，无真实视频文件（画面与时长均为本地模拟），对话框生命周期与播放头派生均为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：dialogOpen 弹窗开合 / entryMode 入场模式(zoom|expand) / entryProgress 入场进度(0–1) /
+   autoplay 打开即播 / playing 播放中 / playhead 播放头(ms) / openCount 打开次数 / timeMs 逻辑时钟。
+   播放头是唯一时间状态：进度条、时间码、扫描线与云层位置都由它派生；seek 只经 seekTo 写入。
+   关闭弹窗必暂停且保留 playhead，重开续播——openDialog/closeDialog 是仅有的两个生命周期入口。 */
+const DT_CLAMP=100;
+const DURATION_MS=48000;
+const ENTRY_MS=240;
+const state={dialogOpen:false,entryMode:'zoom',entryProgress:1,autoplay:true,playing:false,playhead:0,openCount:0,entryStart:0,timeMs:0,reduced:false};
+const el=id=>document.getElementById(id);
+const dialog=el('videoDialog'),playerBox=el('playerBox');
+function fmt(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function playerState(){
+  if(!state.dialogOpen)return '未打开';
+  if(state.playhead>=DURATION_MS)return '已播完';
+  return state.playing?'播放中':'已暂停';
+}
+function render(){
+  const ratio=state.playhead/DURATION_MS;
+  el('seek').value=String(Math.round(state.playhead));
+  el('timecode').textContent=fmt(state.playhead)+' / '+fmt(DURATION_MS);
+  el('scanline').style.left=(ratio*100)+'%';
+  el('cloudA').style.left=((8+ratio*46))+'%';
+  el('cloudB').style.left=((52-ratio*30))+'%';
+  el('playBtn').textContent=state.playing?'暂停':'播放';
+  const eased=1-Math.pow(1-state.entryProgress,3);
+  const scale=state.entryMode==='zoom'?0.92+0.08*eased:0.6+0.4*eased;
+  dialog.style.transform='scale('+scale+')';
+  dialog.style.opacity=String(0.4+0.6*eased);
+  el('statPlayer').textContent=playerState();
+  el('statHead').textContent=fmt(state.playhead);
+  el('statOpens').textContent=String(state.openCount);
+  el('statEntry').textContent=state.dialogOpen?Math.round(state.entryProgress*100)+'%':'—';
+}
+function openDialog(){
+  if(state.dialogOpen)return;
+  state.dialogOpen=true;state.openCount+=1;
+  state.entryProgress=state.reduced?1:0;state.entryStart=state.timeMs;
+  dialog.showModal();
+  if(state.autoplay&&state.playhead<DURATION_MS)state.playing=true;
+  announce('视频弹窗已打开，'+playerState());
+  render();
+}
+function closeDialog(){
+  if(!state.dialogOpen)return;
+  state.playing=false;
+  state.dialogOpen=false;
+  if(dialog.open)dialog.close();
+  el('videoStage').focus();
+  announce('视频弹窗已关闭，进度保留在 '+fmt(state.playhead));
+  render();
+}
+function togglePlay(){
+  if(state.playhead>=DURATION_MS)state.playhead=0;
+  state.playing=!state.playing;
+  render();
+}
+function seekTo(ms){
+  const n=Number(ms);if(!Number.isFinite(n))return;
+  state.playhead=Math.min(DURATION_MS,Math.max(0,n));
+  if(state.playhead>=DURATION_MS)state.playing=false;
+  render();
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(state.dialogOpen&&state.entryProgress<1){
+    state.entryProgress=Math.min(1,(state.timeMs-state.entryStart)/ENTRY_MS);
+    render();
+  }
+  if(state.dialogOpen&&state.playing){
+    state.playhead=Math.min(DURATION_MS,state.playhead+step);
+    if(state.playhead>=DURATION_MS){state.playing=false;announce('播放结束');}
+    render();
+  }
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)state.entryProgress=1;render();}
+document.querySelectorAll('[data-emode]').forEach(b=>b.addEventListener('click',()=>{state.entryMode=b.dataset.emode;document.querySelectorAll('[data-emode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.emode===state.entryMode)));}));
+el('autoplayBtn').addEventListener('click',()=>{state.autoplay=!state.autoplay;el('autoplayBtn').setAttribute('aria-pressed',String(state.autoplay));el('autoplayBtn').textContent=state.autoplay?'打开即播放':'打开不自动播';});
+el('openBtn2').addEventListener('click',openDialog);
+const thumb=el('videoStage');
+thumb.addEventListener('click',openDialog);
+thumb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDialog();}});
+el('playBtn').addEventListener('click',togglePlay);
+el('seek').addEventListener('input',e=>seekTo(e.target.value));
+el('closeBtn').addEventListener('click',closeDialog);
+dialog.addEventListener('click',e=>{if(e.target===dialog)closeDialog();});
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

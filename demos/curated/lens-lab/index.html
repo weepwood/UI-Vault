@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>放大镜 · 镜面跟随、倍率派生与取景口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台内是一幅本地 SVG「标本图」
+   （山峦、河流、文字标注与刻度网格，矢量绘制、无图片、无网络），宽 100%、高 380px。
+   取景口径：被放大的是同一份 SVG 的第二实例（.lens-view），整体按 zoom 倍缩放后放进镜面层，
+   镜面层用 clip-path 圈出镜面形状（circle 或 inset 方形），位置与内容偏移由 placeLens() 纯函数派生：
+   给定取景点（图内坐标 fx, fy）与镜面半径 r，镜面中心 = 取景点，内容偏移 = 中心 − 取景点 × zoom。
+   两份 SVG 用同一个 viewBox 与 preserveAspectRatio="none" 铺满容器，保证坐标系严格一致——
+   这是偏移公式成立的前提，改图时两份必须同步改，DESIGN 里写明。
+   跟随口径：指针在图上移动时取景点跟随指针（pointermove 直接写 fx/fy 并 placeLens）；
+   键盘聚焦舞台后方向键以 8px 步长移动取景点（Shift 加速到 24px），Home 回到中心；
+   触摸拖动同样跟随。指针离开或失焦时镜面淡出（visible 状态位），取景点保留、回来不跳。
+   参数口径：zoom 1.5–4、镜面直径 120–320px、形状（圆/方）只经 setter 写入并钳制；
+   改 zoom 或直径当场按当前取景点重派生偏移，不移动取景点本身。
+   读数口径：fx/fy（图内百分比）、zoom、镜面内的内容偏移量（px）在读数区呈现，可按公式手算核对：
+   offsetX = 镜面中心x − fx × 图宽 × zoom，以此类推。
+   静态口径：prefers-reduced-motion 时镜面无过渡、直接跟随（跟随本身不是动画，是指针映射）；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉镜面淡入淡出过渡。
+   与 image-crop-lab 的区别：对方是裁剪选框的编辑操作（改数据）；本实验只观察不改图，研究的是取景映射。
+   与 icon-cloud-lab 的区别：对方是三维投影的深度派生；本实验是二维等比缩放的坐标派生。
+   数据边界：标本图与标注为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0e1420;height:380px;touch-action:none;cursor:crosshair}
+.specimen{position:absolute;inset:0;width:100%;height:100%}
+.lens-view{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity 140ms ease}
+.lens-view.on{opacity:1}
+.lens-view svg{position:absolute;left:0;top:0}
+.lens-ring{position:absolute;border:2px solid rgba(255,255,255,.9);box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity 140ms ease}
+.lens-ring.on{opacity:1}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .lens-view,.lens-ring{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>放大镜 · 镜面跟随、倍率派生与取景口径</h1>
+  <p class="sub">参考 Magic UI 的 Lens 交互方向独立重实现：一幅本地 SVG 标本图上，镜面跟随指针（或方向键）移动，镜内是同一份图按倍率缩放的第二实例，内容偏移由取景点纯函数派生，读数可按公式手算核对。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="zoom">放大倍率</label>
+        <input id="zoom" type="range" min="1.5" max="4" step="0.1" value="2.2">
+        <span class="rval" id="zoomVal">2.2×</span>
+      </div>
+      <div class="row">
+        <label for="size">镜面直径</label>
+        <input id="size" type="range" min="120" max="320" step="4" value="200">
+        <span class="rval" id="sizeVal">200px</span>
+      </div>
+      <div class="row" role="group" aria-label="镜面形状">
+        <button class="act" type="button" data-shape="circle" aria-pressed="true">圆形</button>
+        <button class="act" type="button" data-shape="square" aria-pressed="false">方形</button>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="centerBtn">取景点回中心</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPos">50%, 50%</b><span>取景点 fx / fy</span></div>
+        <div><b id="statZoom">2.2×</b><span>倍率 lensZoom</span></div>
+        <div><b id="statOff">—</b><span>内容偏移 offset</span></div>
+        <div><b id="statVis">隐藏</b><span>镜面状态</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针移到图上，镜面会跟过来；试着对准图上的小字标注，看镜内偏移读数与公式是否对得上。</div>
+      <p class="muted">公式：镜内内容偏移 = 镜面中心 − 取景点 × 倍率（x、y 各自独立），取景点与镜面中心在本实验中重合，所以偏移 = 取景点 ×（1 − 倍率）。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 标本图（本地 SVG）</h2>
+      <div class="stage" id="lensStage" tabindex="0" aria-label="放大镜舞台，方向键移动取景点，Home 回中心">
+        <svg class="specimen" viewBox="0 0 800 380" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="800" height="380" fill="#12233a"/>
+          <g stroke="#274b73" stroke-width="1"><path d="M0 76H800M0 152H800M0 228H800M0 304H800M80 0V380M160 0V380M240 0V380M320 0V380M400 0V380M480 0V380M560 0V380M640 0V380M720 0V380"/></g>
+          <path d="M0 300 L140 190 L260 250 L400 130 L540 210 L660 120 L800 200 L800 380 L0 380 Z" fill="#1d4e5f"/>
+          <path d="M0 300 L140 190 L260 250 L400 130 L540 210 L660 120 L800 200" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
+          <path d="M60 340 C 240 300, 420 360, 760 320" fill="none" stroke="#38bdf8" stroke-width="5" opacity=".65"/>
+          <circle cx="400" cy="130" r="7" fill="#fbbf24"/>
+          <text x="416" y="126" fill="#fde68a" font-size="15">主峰 · 海拔 4,280（虚构）</text>
+          <text x="70" y="330" fill="#bae6fd" font-size="13">云岭河 · 谷底采样点 B-7</text>
+          <text x="600" y="90" fill="#e2e8f0" font-size="12">等高线间隔 40 · 网格 80</text>
+          <text x="24" y="34" fill="#e2e8f0" font-size="16" font-weight="700">标本图 · 云岭地形（虚构）</text>
+          <text x="640" y="352" fill="#94a3b8" font-size="11">比例 1:50,000 · 仅供演示</text>
+        </svg>
+        <div class="lens-view" id="lensView" aria-hidden="true">
+          <svg id="lensSvg" viewBox="0 0 800 380" preserveAspectRatio="none">
+            <rect width="800" height="380" fill="#12233a"/>
+            <g stroke="#274b73" stroke-width="1"><path d="M0 76H800M0 152H800M0 228H800M0 304H800M80 0V380M160 0V380M240 0V380M320 0V380M400 0V380M480 0V380M560 0V380M640 0V380M720 0V380"/></g>
+            <path d="M0 300 L140 190 L260 250 L400 130 L540 210 L660 120 L800 200 L800 380 L0 380 Z" fill="#1d4e5f"/>
+            <path d="M0 300 L140 190 L260 250 L400 130 L540 210 L660 120 L800 200" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
+            <path d="M60 340 C 240 300, 420 360, 760 320" fill="none" stroke="#38bdf8" stroke-width="5" opacity=".65"/>
+            <circle cx="400" cy="130" r="7" fill="#fbbf24"/>
+            <text x="416" y="126" fill="#fde68a" font-size="15">主峰 · 海拔 4,280（虚构）</text>
+            <text x="70" y="330" fill="#bae6fd" font-size="13">云岭河 · 谷底采样点 B-7</text>
+            <text x="600" y="90" fill="#e2e8f0" font-size="12">等高线间隔 40 · 网格 80</text>
+            <text x="24" y="34" fill="#e2e8f0" font-size="16" font-weight="700">标本图 · 云岭地形（虚构）</text>
+            <text x="640" y="352" fill="#94a3b8" font-size="11">比例 1:50,000 · 仅供演示</text>
+          </svg>
+        </div>
+        <div class="lens-ring" id="lensRing" aria-hidden="true"></div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台聚焦后方向键移动取景点（Shift 加速），Home 回中心。指针离开时镜面淡出、取景点保留。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Lens 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/lens）；本页为独立重实现，未复制其源码、未引入依赖，被放大图为本地 SVG 绘制、无图片与网络请求，取景映射与偏移派生均为本实验自定口径。图面内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：fx / fy 取景点（图内 0–1 比例）/ lensZoom 倍率 / lensSize 镜面直径(px) /
+   shape 形状(circle|square) / visible 镜面可见。呈现由 placeLens() 纯函数派生：
+   以舞台实测宽高 W×H 计，取景点像素 = (fx×W, fy×H)；镜面中心与取景点重合；
+   镜内 SVG 尺寸 = (W×zoom, H×zoom)，其 left = 取景点x − fx×W×zoom，top 同理（y）。 */
+const state={fx:0.5,fy:0.5,lensZoom:2.2,lensSize:200,shape:'circle',visible:false,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('lensStage'),lensView=el('lensView'),lensSvg=el('lensSvg'),ring=el('lensRing');
+function placeLens(){
+  const rect=stage.getBoundingClientRect();
+  const W=rect.width,H=rect.height;
+  const px=state.fx*W, py=state.fy*H;
+  const z=state.lensZoom, r=state.lensSize/2;
+  lensSvg.setAttribute('width',String(W*z));
+  lensSvg.setAttribute('height',String(H*z));
+  lensSvg.style.left=(px-state.fx*W*z)+'px';
+  lensSvg.style.top=(py-state.fy*H*z)+'px';
+  const clip=state.shape==='circle'
+    ? 'circle('+r+'px at '+px+'px '+py+'px)'
+    : 'inset('+(py-r)+'px '+(W-px-r)+'px '+(H-py-r)+'px '+(px-r)+'px round 14px)';
+  lensView.style.clipPath=clip;
+  ring.style.width=state.lensSize+'px';
+  ring.style.height=state.lensSize+'px';
+  ring.style.left=(px-r)+'px';
+  ring.style.top=(py-r)+'px';
+  ring.style.borderRadius=state.shape==='circle'?'50%':'14px';
+  lensView.classList.toggle('on',state.visible);
+  ring.classList.toggle('on',state.visible);
+  el('statPos').textContent=Math.round(state.fx*100)+'%, '+Math.round(state.fy*100)+'%';
+  el('statZoom').textContent=z.toFixed(1)+'×';
+  el('statOff').textContent=Math.round(px-state.fx*W*z)+'px, '+Math.round(py-state.fy*H*z)+'px';
+  el('statVis').textContent=state.visible?'显示':'隐藏';
+}
+function setZoom(v){const n=Number(v);if(!Number.isFinite(n))return;state.lensZoom=Math.min(4,Math.max(1.5,n));el('zoomVal').textContent=state.lensZoom.toFixed(1)+'×';placeLens();}
+function setSize(v){const n=Number(v);if(!Number.isFinite(n))return;state.lensSize=Math.min(320,Math.max(120,Math.round(n)));el('sizeVal').textContent=state.lensSize+'px';placeLens();}
+function setShape(shape){if(!['circle','square'].includes(shape))return;state.shape=shape;document.querySelectorAll('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shape===shape)));placeLens();}
+function setPoint(fx,fy){state.fx=Math.min(1,Math.max(0,fx));state.fy=Math.min(1,Math.max(0,fy));placeLens();}
+function centerPoint(){setPoint(0.5,0.5);announce('取景点已回到中心');}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+function pointFromEvent(e){const rect=stage.getBoundingClientRect();setPoint((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);}
+stage.addEventListener('pointerenter',e=>{state.visible=true;pointFromEvent(e);});
+stage.addEventListener('pointermove',e=>{state.visible=true;pointFromEvent(e);});
+stage.addEventListener('pointerleave',()=>{state.visible=false;placeLens();});
+stage.addEventListener('focus',()=>{state.visible=true;placeLens();});
+stage.addEventListener('blur',()=>{state.visible=false;placeLens();});
+stage.addEventListener('keydown',e=>{
+  const step=e.shiftKey?0.06:0.02;
+  if(e.key==='ArrowLeft'){setPoint(state.fx-step,state.fy);}
+  else if(e.key==='ArrowRight'){setPoint(state.fx+step,state.fy);}
+  else if(e.key==='ArrowUp'){setPoint(state.fx,state.fy-step);}
+  else if(e.key==='ArrowDown'){setPoint(state.fx,state.fy+step);}
+  else if(e.key==='Home'){centerPoint();}
+  else return;
+  state.visible=true;placeLens();e.preventDefault();
+});
+el('zoom').addEventListener('input',e=>setZoom(e.target.value));
+el('size').addEventListener('input',e=>setSize(e.target.value));
+document.querySelectorAll('[data-shape]').forEach(b=>b.addEventListener('click',()=>setShape(b.dataset.shape)));
+el('centerBtn').addEventListener('click',centerPoint);
+window.addEventListener('resize',placeLens);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+placeLens();
+</script>
+</body>
+</html>

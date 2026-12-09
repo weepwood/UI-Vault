@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图标云 · 三维球面投影、惯性旋转与深度派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为正方形区域（最小高 380px），
+   云球居中，球半径由 radius 参数（110–190px）决定，舞台尺寸变化不改球的逻辑半径。
+   分布口径：图标点位由斐波那契球面分布纯函数 spherePoint(i, n) 派生（黄金角递增），点集只随 count 变化重建，
+   不随旋转变化——旋转只改投影，不改分布，这是本实验与「随机撒点」的根本区别。
+   投影口径：每帧先绕 Y 轴 rotY、再绕 X 轴 rotX 旋转点位（rotatePoint 纯函数），再做透视投影：
+   scale = fov / (fov + z)，屏幕坐标 = 中心 + (x, y) × scale × radius；
+   图标的尺寸与不透明度由 scale 与 z 共同派生（近大远小、近亮远暗），z 序由 z 值排序后写 z-index。
+   旋转口径：rotY 是主推进状态，由 stepFrame 逻辑时钟推进（单步 dt 钳制 DT_CLAMP=100ms），
+   角速度 = baseSpeed × speed 倍率 + 拖拽注入的 velocity；velocity 每帧按 inertiaDecay 衰减（0.95，可关惯性则直接清零）。
+   拖拽口径：指针在舞台按下拖动时，水平位移直接改 rotY、竖直位移改 rotX（钳制 ±0.9 rad），
+   松手时把最近的位移速率注入 velocity；拖拽期间自动旋转暂停。键盘左右方向键改 rotY、上下改 rotX。
+   参数口径：count 8–40（重建点集）、radius 110–190、speed 0–2.5、图标大小 24–52，全部只经 setter 写入并钳制；
+   改 count/radius 只重建点集或改投影尺度，不清零 rotY。
+   呈现口径：图标是带两位字母标的圆片（本地文字，无图片、无网络），正对读者的图标（z 最小者）在读数区点名（frontLabel）。
+   减少动效口径：prefers-reduced-motion 时自动旋转停转（rotY 不推进），拖拽与键盘仍可改角度；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉圆片过渡。
+   与 orbiting-circles（普通资产）的区别：对方是平面同心圆轨道公转；本实验是三维球面点集的透视投影，有深度缩放与遮挡序。
+   与 masonry / 图库类资产的区别：本实验研究的是分布与投影的数学口径，图标内容只是载体。
+   数据边界：图标字母标为本地虚构占位（取自常见技术词缩写），状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border-radius:12px;background:radial-gradient(circle at 50% 42%,#151a24,#07090d 75%);min-height:400px;overflow:hidden;touch-action:none;cursor:grab}
+.stage:active{cursor:grabbing}
+.chip{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:linear-gradient(145deg,#2a3242,#171c26);border:1px solid #3a4356;color:#dbe4f0;font-weight:700;
+  transform:translate(-50%,-50%);pointer-events:none;user-select:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .chip{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>图标云 · 三维球面投影、惯性旋转与深度派生</h1>
+  <p class="sub">参考 Magic UI 的 Icon Cloud 交互方向独立重实现：图标按斐波那契球面均匀分布，绕轴旋转后做透视投影，近大远小、近亮远暗。可拖拽甩动（带惯性），图标数、半径、速度与大小可调，分布与投影的数学口径全部摊开。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="spinBtn" aria-pressed="true">自动旋转开</button>
+        <button class="act" type="button" id="inertiaBtn" aria-pressed="true">惯性开</button>
+      </div>
+      <div class="row">
+        <label for="count">图标数量</label>
+        <input id="count" type="range" min="8" max="40" step="1" value="24">
+        <span class="rval" id="countVal">24</span>
+      </div>
+      <div class="row">
+        <label for="radius">球半径</label>
+        <input id="radius" type="range" min="110" max="190" step="2" value="150">
+        <span class="rval" id="radiusVal">150px</span>
+      </div>
+      <div class="row">
+        <label for="speed">旋转速度</label>
+        <input id="speed" type="range" min="0" max="2.5" step="0.1" value="1">
+        <span class="rval" id="speedVal">1.0×</span>
+      </div>
+      <div class="row">
+        <label for="chipSize">图标大小</label>
+        <input id="chipSize" type="range" min="24" max="52" step="2" value="38">
+        <span class="rval" id="chipSizeVal">38px</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statRot">0°</b><span>旋转角 rotY</span></div>
+        <div><b id="statVel">0.00</b><span>角速度 velocity</span></div>
+        <div><b id="statFront">—</b><span>最前方图标 frontLabel</span></div>
+        <div><b id="statPts">24</b><span>球面点数</span></div>
+      </div>
+      <div class="feedback" id="feedback">在舞台上拖动可以甩动云球，松手后按惯性继续转；方向键也可以拨动。</div>
+      <p class="muted">分布口径：点位由斐波那契球面分布派生（黄金角 ≈ 137.5°），数量变了点集才重建，旋转只改投影、不改分布。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="cloudStage" tabindex="0" aria-label="图标云舞台，可拖拽旋转，方向键拨动"></div>
+      <p class="muted" style="margin-top:10px">键盘：舞台聚焦后左右方向键拨动 rotY、上下拨动 rotX。减少动效时自动旋转停转，拖拽与键盘仍可用。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Icon Cloud 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/icon-cloud）；本页为独立重实现，未复制其源码、未引入依赖，球面分布、透视投影与惯性口径均为本实验自定。图标字母标为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：points 球面点集（仅随 count 重建）/ rotY 主旋转角 / rotX 俯仰角（钳制 ±0.9）/
+   velocity 拖拽注入的角速度 / autoSpin 自动旋转开关 / inertia 惯性开关 /
+   radius 球半径 / speed 速度倍率 / chipSize 图标基准大小 / dragging 拖拽中。
+   每帧呈现由 project() 纯函数派生：旋转点位 → 透视 scale → 屏幕坐标/尺寸/透明度/z 序，DOM 只写样式。 */
+const DT_CLAMP=100;
+const FOV=320;
+const GOLDEN=Math.PI*(3-Math.sqrt(5));
+const LABELS=['JS','TS','Go','Py','Rs','UI','UX','AI','DB','API','CSS','SVG','CLI','Git','Web','App','云','数','设','码','测','运','安','网','端','链','图','表','单','流','缓存','队列','搜索','部署'];
+const state={points:[],rotY:0,rotX:0.35,velocity:0,autoSpin:true,inertia:true,radius:150,speed:1,chipSize:38,count:24,dragging:false,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('cloudStage');
+let chips=[];
+function spherePoint(i,n){
+  const y=1-(i/(n-1))*2;
+  const r=Math.sqrt(Math.max(0,1-y*y));
+  const theta=GOLDEN*i;
+  return {x:Math.cos(theta)*r,y:y,z:Math.sin(theta)*r};
+}
+function buildPoints(){
+  state.points=[];
+  for(let i=0;i<state.count;i++)state.points.push(spherePoint(i,state.count));
+  stage.querySelectorAll('.chip').forEach(c=>c.remove());
+  chips=state.points.map((p,i)=>{
+    const d=document.createElement('div');
+    d.className='chip';d.textContent=LABELS[i%LABELS.length];
+    stage.appendChild(d);return d;
+  });
+  el('statPts').textContent=String(state.count);
+}
+function rotatePoint(p){
+  const cy=Math.cos(state.rotY),sy=Math.sin(state.rotY);
+  const x1=p.x*cy-p.z*sy, z1=p.x*sy+p.z*cy;
+  const cx=Math.cos(state.rotX),sx=Math.sin(state.rotX);
+  const y2=p.y*cx-z1*sx, z2=p.y*sx+z1*cx;
+  return {x:x1,y:y2,z:z2};
+}
+function project(){
+  const rect=stage.getBoundingClientRect();
+  const cx0=rect.width/2, cy0=rect.height/2;
+  let front=null,frontZ=Infinity;
+  const order=state.points.map((p,i)=>{
+    const r=rotatePoint(p);
+    const scale=FOV/(FOV+r.z*state.radius*0.9);
+    return {i,r,scale};
+  });
+  order.sort((a,b)=>b.r.z-a.r.z);
+  order.forEach((o,rank)=>{
+    const c=chips[o.i];
+    const x=cx0+o.r.x*state.radius*o.scale;
+    const y=cy0+o.r.y*state.radius*o.scale;
+    const size=state.chipSize*o.scale;
+    c.style.left=x+'px';c.style.top=y+'px';
+    c.style.width=size+'px';c.style.height=size+'px';
+    c.style.fontSize=Math.max(9,size*0.34)+'px';
+    c.style.opacity=String(0.25+0.75*o.scale);
+    c.style.zIndex=String(rank+1);
+    if(o.r.z<frontZ){frontZ=o.r.z;front=LABELS[o.i%LABELS.length];}
+  });
+  el('statRot').textContent=Math.round(((state.rotY*180/Math.PI)%360+360)%360)+'°';
+  el('statVel').textContent=state.velocity.toFixed(2);
+  el('statFront').textContent=front||'—';
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  if(!state.dragging&&!state.reduced){
+    if(state.autoSpin)state.rotY+=step*0.00025*state.speed*60/60*16.7;
+    state.rotY+=state.velocity*step/16.7;
+    state.velocity*=state.inertia?0.95:0;
+    if(Math.abs(state.velocity)<0.0001)state.velocity=0;
+  }
+  project();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setCount(v){state.count=clampNum(Math.round(v),8,40);el('countVal').textContent=String(state.count);buildPoints();project();}
+function setRadius(v){state.radius=clampNum(Math.round(v),110,190);el('radiusVal').textContent=state.radius+'px';}
+function setSpeed(v){state.speed=clampNum(v,0,2.5);el('speedVal').textContent=state.speed.toFixed(1)+'×';}
+function setChipSize(v){state.chipSize=clampNum(Math.round(v),24,52);el('chipSizeVal').textContent=state.chipSize+'px';}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+let dragLast=null,dragVel=0,lastMoveT=0;
+stage.addEventListener('pointerdown',e=>{state.dragging=true;dragLast={x:e.clientX,y:e.clientY};dragVel=0;lastMoveT=performance.now();stage.setPointerCapture(e.pointerId);});
+stage.addEventListener('pointermove',e=>{
+  if(!state.dragging||!dragLast)return;
+  const dx=e.clientX-dragLast.x, dy=e.clientY-dragLast.y;
+  state.rotY+=dx*0.008;
+  state.rotX=clampNum(state.rotX+dy*0.005,-0.9,0.9);
+  const now=performance.now();
+  const dtm=Math.max(1,now-lastMoveT);
+  dragVel=dx*0.008/(dtm/16.7);
+  lastMoveT=now;dragLast={x:e.clientX,y:e.clientY};
+  project();
+});
+function endDrag(){if(!state.dragging)return;state.dragging=false;state.velocity=state.inertia?dragVel:0;announce('已松手，角速度 '+state.velocity.toFixed(2));}
+stage.addEventListener('pointerup',endDrag);
+stage.addEventListener('pointercancel',endDrag);
+stage.addEventListener('keydown',e=>{
+  const stepA=0.18;
+  if(e.key==='ArrowLeft'){state.rotY-=stepA;project();}
+  else if(e.key==='ArrowRight'){state.rotY+=stepA;project();}
+  else if(e.key==='ArrowUp'){state.rotX=clampNum(state.rotX-stepA*0.5,-0.9,0.9);project();}
+  else if(e.key==='ArrowDown'){state.rotX=clampNum(state.rotX+stepA*0.5,-0.9,0.9);project();}
+  else return;
+  e.preventDefault();
+});
+el('spinBtn').addEventListener('click',()=>{state.autoSpin=!state.autoSpin;el('spinBtn').setAttribute('aria-pressed',String(state.autoSpin));el('spinBtn').textContent=state.autoSpin?'自动旋转开':'自动旋转关';});
+el('inertiaBtn').addEventListener('click',()=>{state.inertia=!state.inertia;el('inertiaBtn').setAttribute('aria-pressed',String(state.inertia));el('inertiaBtn').textContent=state.inertia?'惯性开':'惯性关';if(!state.inertia)state.velocity=0;});
+el('count').addEventListener('input',e=>setCount(e.target.value));
+el('radius').addEventListener('input',e=>setRadius(e.target.value));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('chipSize').addEventListener('input',e=>setChipSize(e.target.value));
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+buildPoints();
+project();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

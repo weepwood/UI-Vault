@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>故障文字 · RGB 分离、切片错位与触发口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--stage-bg 舞台底（近黑）、
+   --ch-a / --ch-b 两个分离通道色（默认红 #ff2a3c / 青 #22d3ee），通道色只作用于舞台内的故障副本层，不污染正文。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台标题字号 clamp(44px, 9vw, 96px)，舞台最小高度 300px。
+   故障口径：真实文本只有一份（.glitch-base，读屏与复制都读它）；两个副本层（.glitch-copy.a/.b）以 data-text 呈现、
+   aria-hidden、pointer-events:none，分别按 --shift-a / --shift-b 水平偏移并着通道色，mix-blend-mode:screen 在深底上叠加。
+   切片口径：副本层用 clip-path: inset(top% 0 bottom% 0) 只露出一条横带，横带位置由 JS 在每次 tick 时从
+   sliceCount 等分中随机取一条；切片只改副本层，不动基础层，所以文字始终可读。
+   时序口径：逻辑时钟 stepFrame 推进（单步 dt 钳制 DT_CLAMP=100ms）；mode=burst 时以 intervalMs 为周期触发一轮
+   burst（burstMs 内每帧重随机切片与偏移），burst 外副本层隐藏（静止）；mode=hover 时指针悬停/键盘聚焦舞台才进入 burst；
+   mode=manual 时只有按钮或空格键触发。偏移量由 setIntensity 写入（1–12px），副本偏移 = ±intensity × 随机因子(0.4–1)。
+   随机口径：切片与偏移的随机只来自 tick 内的 rand()，每次 burst 至少重随机 3 次；读数里的 tickCount / burstCount
+   分别统计重随机次数与触发轮数，便于核对“触发一次 = 一轮 burst”。
+   减少动效口径：prefers-reduced-motion 时不自动 burst，副本层默认隐藏；手动触发只显示一帧静态双色偏移（不抖动、
+   不切片），读数与触发计数保留。CSS 侧 @media (prefers-reduced-motion: reduce) 同时关掉舞台的过渡。
+   与 decrypted-text（普通资产）的区别：对方是字符逐个由乱码收敛为原文的解码揭示，推进的是字符确定度；
+   本实验是整词的通道分离 + 横向切片错位，推进的是切片位置与偏移，原文从不改变。与 shine-text 的区别：
+   对方是渐变扫光的色彩流动，没有错位与切片。
+   数据边界：标题文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--stage-bg:#0b0d10;--ch-a:#ff2a3c;--ch-b:#22d3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{border-radius:12px;background:var(--stage-bg);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 16px;overflow:hidden}
+.glitch{position:relative;display:inline-block;font-weight:800;letter-spacing:.02em;line-height:1.1;color:#f5f7fa;font-size:clamp(44px,9vw,96px);text-align:center}
+.glitch-base{position:relative;z-index:1}
+.glitch-copy{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;white-space:nowrap}
+.glitch-copy.a{color:var(--ch-a)}
+.glitch-copy.b{color:var(--ch-b)}
+.glitch.on .glitch-copy{opacity:.85}
+.stage-note{color:#9aa3ad;font-size:13px;text-align:center;max-width:520px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .glitch-copy{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>故障文字 · RGB 分离、切片错位与触发口径</h1>
+  <p class="sub">参考 React Bits 的 GlitchText 交互方向独立重实现：真实文本保持不动，两个着色副本层做通道分离与横向切片错位；触发模式、偏移强度、切片数与周期都可调，读数可核对每一轮 burst 的重随机次数。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row" role="group" aria-label="触发模式">
+        <button class="act" type="button" data-mode="burst" aria-pressed="true">周期触发</button>
+        <button class="act" type="button" data-mode="hover" aria-pressed="false">悬停触发</button>
+        <button class="act" type="button" data-mode="manual" aria-pressed="false">手动触发</button>
+      </div>
+      <div class="row">
+        <label for="intensity">偏移强度</label>
+        <input id="intensity" type="range" min="1" max="12" step="1" value="6">
+        <span class="rval" id="intensityVal">6px</span>
+      </div>
+      <div class="row">
+        <label for="slices">切片数</label>
+        <input id="slices" type="range" min="2" max="12" step="1" value="6">
+        <span class="rval" id="slicesVal">6</span>
+      </div>
+      <div class="row">
+        <label for="interval">周期(ms)</label>
+        <input id="interval" type="range" min="1200" max="6000" step="200" value="2600">
+        <span class="rval" id="intervalVal">2600</span>
+      </div>
+      <div class="row">
+        <label for="headline">标题文案</label>
+        <input id="headline" type="text" value="信号故障" maxlength="12">
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="triggerBtn">立即触发一轮</button>
+        <button class="act" type="button" id="resetBtn">复位读数</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statBursts">0</b><span>触发轮数 burstCount</span></div>
+        <div><b id="statTicks">0</b><span>重随机次数 tickCount</span></div>
+        <div><b id="statShift">0px</b><span>当前偏移 shiftNow</span></div>
+        <div><b id="statSlice">—</b><span>当前切片 sliceNow</span></div>
+      </div>
+      <div class="feedback" id="feedback">周期模式下每 2600ms 自动触发一轮；悬停模式把指针移到舞台上触发；手动模式只认按钮或舞台区空格键。</div>
+      <p class="muted">读屏口径：舞台标题的真实文本只有一份，两个故障副本层 aria-hidden，读屏读到的是静止原文，不会读出抖动中的副本。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="stage" tabindex="0" aria-label="故障文字舞台，可聚焦，空格键触发一轮故障">
+        <div class="glitch" id="glitchText">
+          <span class="glitch-base" id="glitchBase">信号故障</span>
+          <span class="glitch-copy a" id="copyA" aria-hidden="true">信号故障</span>
+          <span class="glitch-copy b" id="copyB" aria-hidden="true">信号故障</span>
+        </div>
+        <p class="stage-note">故障只发生在副本层：通道分离给出红/青错位，切片让副本的某一条横带单独露出并横移，基础层始终稳定可读。</p>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台区聚焦后按空格触发一轮；全部控件为原生元素，Tab 顺序即视觉顺序。减少动效时不自动触发，手动触发只显示一帧静态双色偏移。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 GlitchText 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits）；本页为独立重实现，未复制其源码、未引入依赖，通道分离、切片派生与触发状态机均为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：mode 触发模式 / intensity 偏移上限(px) / sliceCount 切片数 / intervalMs 周期 /
+   bursting 当前是否在一轮 burst 内 / burstEnd 本轮结束时刻 / nextAt 下一轮计划时刻 /
+   tickCount 重随机次数 / burstCount 触发轮数 / shiftNow 当前偏移 / sliceNow 当前切片序号。
+   副本层的一切呈现（偏移、切片 clip-path、显隐）都由 render() 从状态单向派生，不另存 DOM 状态。 */
+const DT_CLAMP=100;
+const state={mode:'burst',intensity:6,sliceCount:6,intervalMs:2600,bursting:false,burstEnd:0,nextAt:0,tickCount:0,burstCount:0,shiftNow:0,sliceNow:-1,timeMs:0,reduced:false};
+const BURST_MS=420;
+const el=id=>document.getElementById(id);
+const glitchEl=el('glitchText'),copyA=el('copyA'),copyB=el('copyB'),baseEl=el('glitchBase');
+function rand(){return Math.random();}
+function setIntensity(v){const n=Number(v);if(!Number.isFinite(n))return;state.intensity=Math.min(12,Math.max(1,Math.round(n)));el('intensityVal').textContent=state.intensity+'px';}
+function setSliceCount(v){const n=Number(v);if(!Number.isFinite(n))return;state.sliceCount=Math.min(12,Math.max(2,Math.round(n)));el('slicesVal').textContent=String(state.sliceCount);}
+function setIntervalMs(v){const n=Number(v);if(!Number.isFinite(n))return;state.intervalMs=Math.min(6000,Math.max(1200,Math.round(n)));el('intervalVal').textContent=String(state.intervalMs);if(state.mode==='burst')state.nextAt=state.timeMs+state.intervalMs;}
+function setMode(mode){if(!['burst','hover','manual'].includes(mode))return;state.mode=mode;state.bursting=false;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));state.nextAt=state.timeMs+state.intervalMs;render();setFeedback(mode==='burst'?'周期模式：每 '+state.intervalMs+'ms 自动触发一轮。':mode==='hover'?'悬停模式：指针悬停或聚焦舞台时持续故障，离开即停。':'手动模式：只认「立即触发」按钮或舞台区空格键。');}
+function triggerGlitch(){state.burstCount+=1;state.bursting=true;state.burstEnd=state.timeMs+(state.reduced?0:BURST_MS);randomizeCopies();if(state.reduced){state.bursting=false;}announce('已触发第 '+state.burstCount+' 轮故障');render();}
+function randomizeCopies(){state.tickCount+=1;const i=state.intensity;state.shiftNow=Math.round(i*(0.4+rand()*0.6));state.sliceNow=Math.floor(rand()*state.sliceCount);}
+function clipFor(idx){const n=state.sliceCount;const top=Math.round(idx*100/n);const bottom=Math.round(100-(idx+1)*100/n);return 'inset('+top+'% 0 '+bottom+'% 0)';}
+function render(){
+  const on=state.bursting||state.mode==='hover'&&state.hovering;
+  glitchEl.classList.toggle('on',!!on);
+  if(on){
+    copyA.style.transform='translate('+(-state.shiftNow)+'px,0)';
+    copyB.style.transform='translate('+state.shiftNow+'px,0)';
+    copyA.style.clipPath=clipFor(state.sliceNow);
+    copyB.style.clipPath=clipFor((state.sliceNow+1)%state.sliceCount);
+  }else{
+    copyA.style.transform='';copyB.style.transform='';copyA.style.clipPath='';copyB.style.clipPath='';
+  }
+  el('statBursts').textContent=String(state.burstCount);
+  el('statTicks').textContent=String(state.tickCount);
+  el('statShift').textContent=(on?state.shiftNow:0)+'px';
+  el('statSlice').textContent=on?String(state.sliceNow+1)+' / '+state.sliceCount:'—';
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(state.reduced){render();return;}
+  if(state.mode==='burst'&&state.timeMs>=state.nextAt){triggerGlitch();state.nextAt=state.timeMs+state.intervalMs;}
+  if(state.bursting){
+    if(state.timeMs>=state.burstEnd){state.bursting=false;}
+    else if(state.tickCount===0||state.timeMs%90<dt){randomizeCopies();}
+  }
+  if(state.mode==='hover'&&state.hovering&&state.timeMs%110<dt)randomizeCopies();
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function setFeedback(text){el('feedback').textContent=text;}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on){state.bursting=false;}render();}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+el('intensity').addEventListener('input',e=>setIntensity(e.target.value));
+el('slices').addEventListener('input',e=>setSliceCount(e.target.value));
+el('interval').addEventListener('input',e=>setIntervalMs(e.target.value));
+el('headline').addEventListener('input',e=>{const t=e.target.value.slice(0,12)||'信号故障';baseEl.textContent=t;copyA.textContent=t;copyB.textContent=t;});
+el('triggerBtn').addEventListener('click',triggerGlitch);
+el('resetBtn').addEventListener('click',()=>{state.tickCount=0;state.burstCount=0;state.bursting=false;setFeedback('读数已复位。');render();});
+const stage=el('stage');
+stage.addEventListener('pointerenter',()=>{state.hovering=true;});
+stage.addEventListener('pointerleave',()=>{state.hovering=false;});
+stage.addEventListener('focus',()=>{state.hovering=true;});
+stage.addEventListener('blur',()=>{state.hovering=false;});
+stage.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();triggerGlitch();}});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+state.nextAt=state.timeMs+state.intervalMs;
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

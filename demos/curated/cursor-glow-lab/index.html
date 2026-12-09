@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光标光晕 · 双层跟随、迟滞差与键盘退场口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台深色，内有几张虚构卡片与按钮，
+   光晕在舞台内跟随指针——本实验的光晕是「舞台级」的，不替换系统光标（系统光标照常可见），
+   它是氛围层不是指针替代品，这条定位写明（替换光标的无障碍代价太大，不在本实验范围）。
+   双层口径：光晕两层——核心点（小、实、跟随快，ease 0.35）与外晕（大、虚、跟随慢，ease 0.08–0.2 可调），
+   两层目标同为指针位置、逼近系数不同，快速移动时两层拉开距离形成迟滞差，迟滞距离是读数；
+   单层跟随只是贴纸，双层迟滞才是「光」的质感来源，这条是本实验的骨。
+   尺寸口径：外晕半径 glowR（90–260px）可调，核心点半径固定 5px；外晕用径向渐变（中心 alpha 0.35 → 边缘 0），
+   混合模式 screen 让它只提亮不压暗；悬停在可点元素上时外晕收缩 15% 并提亮（hover 反馈由舞台内
+   pointerover 判定目标元素类型派生，不逐元素绑事件）。
+   退场口径：指针离开舞台，光晕淡出（opacity 向 0 逼近）而非瞬间消失；键盘操作（Tab 进入舞台）时
+   光晕保持隐藏、焦点环照常——光晕是给指针的，键盘用户不该被一团光干扰，这条退场规则写明。
+   参数口径：ease 快慢差、glowR、色相 180–320 全部经 setter 钳制；暂停分手动与聚焦舞台两路
+   （任一生效冻结双层逼近，光晕停在原地——冻住量迟滞正是用途）。
+   读数口径：核心点坐标、外晕坐标、迟滞距离（两层间距）、当前透明度在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时双层直达指针位置（无迟滞）、离开即隐藏；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内卡片过渡。
+   与 spotlight 卡的区别：对方光晕锁在单卡内、以卡为界；本实验光晕是舞台全局层、跨元素流动。
+   与磁吸按钮的区别：对方被吸引的是元素本体；本实验被驱动的是光，元素纹丝不动，动静对象相反。
+   数据边界：舞台内容为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:#0a0d13;border:1px solid var(--line);border-radius:12px;min-height:360px;overflow:hidden;padding:26px}
+.glow-halo{position:absolute;border-radius:50%;pointer-events:none;mix-blend-mode:screen;z-index:1}
+.glow-core{position:absolute;width:10px;height:10px;border-radius:50%;pointer-events:none;z-index:3;background:#eaf6ff;box-shadow:0 0 12px 3px hsla(205,95%,75%,.8)}
+.stage .tiles{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stage .tile{border:1px solid #26303f;border-radius:12px;background:rgba(16,22,31,.85);color:#dbe6f2;padding:14px;transition:border-color 160ms ease}
+.stage .tile:hover{border-color:#3f5878}
+.stage .tile h4{margin:0 0 6px;font-size:15px}
+.stage .tile p{margin:0;color:#8fa3ba;font-size:13px}
+.stage .tile button{margin-top:10px;border:1px solid #33507a;background:#12283f;color:#bcdcff;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .stage .tile{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>光标光晕 · 双层跟随、迟滞差与键盘退场口径</h1>
+  <p class="sub">通用光标氛围技法的独立实验：光晕分两层——核心点跟得快、外晕跟得慢，快速移动时两层拉开的距离就是迟滞，是读数不是错觉。它不替换系统光标、不干扰键盘焦点，只给指针伴一团光。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="haloEase">外晕跟随</label>
+        <input id="haloEase" type="range" min="0.08" max="0.2" step="0.02" value="0.12">
+        <span class="rval" id="haloEaseVal">0.12</span>
+      </div>
+      <div class="row">
+        <label for="glowR">外晕半径</label>
+        <input id="glowR" type="range" min="90" max="260" step="10" value="170">
+        <span class="rval" id="glowRVal">170px</span>
+      </div>
+      <div class="row">
+        <label for="hue">光晕色相</label>
+        <input id="hue" type="range" min="180" max="320" step="5" value="210">
+        <span class="rval" id="hueVal">210</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结光晕</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCore">—, —</b><span>核心点坐标</span></div>
+        <div><b id="statHalo">—, —</b><span>外晕坐标</span></div>
+        <div><b id="statLag">0px</b><span>迟滞距离（两层间距）</span></div>
+        <div><b id="statAlpha">0.00</b><span>当前透明度</span></div>
+      </div>
+      <div class="feedback" id="feedback">在舞台里快速划一个大圈：迟滞距离读数会冲到几十像素，外晕被核心点远远甩在后面；慢慢移动时两层几乎重合。把外晕跟随压到 0.08，迟滞更夸张——光开始有「重量」。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="glowStage" tabindex="0" aria-label="光标光晕舞台，键盘进入时光晕隐藏">
+        <div class="glow-halo" id="glowHalo"></div>
+        <div class="glow-core" id="glowCore" style="opacity:0"></div>
+        <div class="tiles">
+          <div class="tile"><h4>观测手记（虚构）</h4><p>把指针在卡片之间穿行，看光晕如何跨过卡片边界——它属于舞台，不属于任何一张卡。</p><button type="button">打开手记</button></div>
+          <div class="tile"><h4>设备清单（虚构）</h4><p>悬停到按钮上时外晕会收缩提亮：它在提示「这里可点」，但不改变任何元素的行为。</p><button type="button">查看清单</button></div>
+          <div class="tile"><h4>夜班排班（虚构）</h4><p>用 Tab 键走进舞台，光晕会退场，焦点环接班——两种输入各用各的语言。</p><button type="button">查看排班</button></div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">舞台内按钮为虚构占位，点击无动作；光晕为呈现层，不拦截指针。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：光标跟随光晕为前端社区通用氛围技法，无单一上游组件；本实验由 UI-Vault 独立实现（双层逼近、迟滞读数与键盘退场口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。舞台内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：core {x,y} 快层 / halo {x,y} 慢层 / pointer 目标 / alpha 当前透明度 /
+   haloEase / glowR / hue / hoverHot（悬停可点元素）/ paused 两路 / kbMode（键盘进入时隐藏）。 */
+const CORE_EASE=0.35;
+const state={core:{x:-100,y:-100},halo:{x:-100,y:-100},pointer:{x:0,y:0,in:false},alpha:0,haloEase:0.12,glowR:170,hue:210,hoverHot:false,pauseManual:false,focusHold:false,reduced:false,kbMode:false};
+const el=id=>document.getElementById(id);
+const stage=el('glowStage'),haloEl=el('glowHalo'),coreEl=el('glowCore');
+function render(){
+  const shrink=state.hoverHot?0.85:1;
+  const R=state.glowR*shrink;
+  haloEl.style.width=(R*2)+'px';haloEl.style.height=(R*2)+'px';
+  haloEl.style.left=(state.halo.x-R)+'px';haloEl.style.top=(state.halo.y-R)+'px';
+  haloEl.style.background='radial-gradient(circle, hsla('+state.hue+',95%,68%,'+(0.34*state.alpha*(state.hoverHot?1.25:1)).toFixed(3)+') 0%, hsla('+state.hue+',95%,60%,'+(0.12*state.alpha).toFixed(3)+') 45%, transparent 70%)';
+  haloEl.style.opacity=String(state.alpha);
+  coreEl.style.left=(state.core.x-5)+'px';coreEl.style.top=(state.core.y-5)+'px';
+  coreEl.style.opacity=String(state.alpha);
+  el('statCore').textContent=state.pointer.in?Math.round(state.core.x)+', '+Math.round(state.core.y):'—, —';
+  el('statHalo').textContent=state.pointer.in?Math.round(state.halo.x)+', '+Math.round(state.halo.y):'—, —';
+  el('statLag').textContent=Math.round(Math.hypot(state.core.x-state.halo.x,state.core.y-state.halo.y))+'px';
+  el('statAlpha').textContent=state.alpha.toFixed(2);
+}
+function stepFrame(){
+  if(!state.pauseManual&&!state.focusHold){
+    const targetAlpha=(state.pointer.in&&!state.kbMode)?1:0;
+    if(state.reduced){
+      state.core={x:state.pointer.x,y:state.pointer.y};
+      state.halo={x:state.pointer.x,y:state.pointer.y};
+      state.alpha=targetAlpha;
+    }else{
+      state.core.x+=(state.pointer.x-state.core.x)*CORE_EASE;
+      state.core.y+=(state.pointer.y-state.core.y)*CORE_EASE;
+      state.halo.x+=(state.pointer.x-state.halo.x)*state.haloEase;
+      state.halo.y+=(state.pointer.y-state.halo.y)*state.haloEase;
+      state.alpha+=(targetAlpha-state.alpha)*0.12;
+    }
+  }
+  render();
+  requestAnimationFrame(stepFrame);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setHaloEase(v){state.haloEase=clampNum(v,0.08,0.2);el('haloEaseVal').textContent=state.haloEase.toFixed(2);}
+function setGlowR(v){state.glowR=clampNum(Math.round(v),90,260);el('glowRVal').textContent=state.glowR+'px';}
+function setHue(v){state.hue=clampNum(Math.round(v),180,320);el('hueVal').textContent=String(state.hue);}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+stage.addEventListener('pointermove',e=>{
+  const r=stage.getBoundingClientRect();
+  state.pointer={x:e.clientX-r.left,y:e.clientY-r.top,in:true};
+  state.kbMode=false;
+});
+stage.addEventListener('pointerleave',()=>{state.pointer.in=false;});
+stage.addEventListener('pointerover',e=>{
+  state.hoverHot=!!(e.target.closest&&e.target.closest('button'));
+});
+stage.addEventListener('keydown',()=>{state.kbMode=true;});
+el('haloEase').addEventListener('input',e=>setHaloEase(e.target.value));
+el('glowR').addEventListener('input',e=>setGlowR(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光晕':'冻结光晕';announce(state.pauseManual?'光晕已冻结':'光晕继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>

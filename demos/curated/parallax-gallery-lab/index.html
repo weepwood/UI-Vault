@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视差画廊 · 指针平移全景、三层景深与防露白口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一幅可平移的全景长卷（三层本地绘制的
+   SVG 山水：远山、中景林、近景草甸），指针横向位置决定镜头平移，三层以不同速率反向移动——
+   近层走得多、远层走得少，景深由此而来。
+   输入口径：输入是「指针位置」不是滚动——panTarget = 指针在舞台内的归一化横坐标（−1..1），
+   每层位移 = pan × depthFactor × maxShift（depthFactor 远 0.25 / 中 0.55 / 近 1），
+   呈现位移 panCur 向 panTarget 逼近（ease 0.06，慢而稳是全景的性格，与光标光晕的快跟随分工不同）。
+   这与库内 parallax-lab 分工写明：对方是纵向滚动进度驱动的分层位移（页面滚动语境）；
+   本实验是横向指针驱动的全景平移（展陈/画廊语境），输入、方向、语境三者皆不同。
+   防露白口径：每层画布比舞台宽出 overscan（近层 26%、中层 16%、远层 8%，与各自 maxShift 匹配），
+   位移钳制在 overscan 内——平移再大也永不露舞台底色；overscan 与 maxShift 的配比是读数可核对的
+   （maxShift 滑杆上限即由最小 overscan 层决定，改任何一层须重算，写明）。
+   层间口径：近层带轻微模糊？不——模糊伤近层细节；景深靠速率差与明暗差（远层淡、中层中、近层浓）
+   表达，不用模糊造假景深，这条取舍写明。层内元素（树、塔、云）全部本地 SVG 绘制，无图片。
+   参数口径：maxShift 20–90px、ease 固定 0.06（口径常量）、自动巡游开关（无指针时 panTarget 按
+   正弦缓慢摆动，巡游是演示态、用户指针一进入即接管）；暂停分手动与聚焦舞台两路。
+   读数口径：panTarget、panCur、三层当前位移在读数区呈现，均可按公式核对。
+   键盘口径：舞台可聚焦，←/→ 键步进 panTarget（每次 0.2），键盘用户有完整平移路径；
+   减少动效口径：prefers-reduced-motion 时逼近停用（位移直达）、自动巡游禁用；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（层位移无 CSS 过渡，该块作结构兜底）。
+   数据边界：全景为本地 SVG 绘制，状态只在页面内存，不联网、不保存、无外部图片。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;background:linear-gradient(180deg,#b9d2e8,#e8efe9)}
+.pano-layer{position:absolute;top:0;bottom:0;will-change:transform}
+.pano-layer svg{display:block;height:100%}
+.stage .caption{position:absolute;left:14px;bottom:12px;z-index:5;background:rgba(20,32,24,.55);color:#eef4ea;border-radius:99px;padding:3px 12px;font-size:12px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .pano-layer{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>视差画廊 · 指针平移全景、三层景深与防露白口径</h1>
+  <p class="sub">指针驱动的横向全景长卷实验：镜头平移由指针横坐标决定，远山、林带、草甸三层以 0.25 / 0.55 / 1 的速率差反向移动；每层画布都比舞台宽出一截，平移再大也不露白——overscan 与最大位移的配比是读数，能算。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="shift">最大平移</label>
+        <input id="shift" type="range" min="20" max="90" step="5" value="60">
+        <span class="rval" id="shiftVal">60px</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="tourBtn" aria-pressed="true">自动巡游开</button>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结平移</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statTarget">0.00</b><span>目标平移 panTarget</span></div>
+        <div><b id="statCur">0.00</b><span>当前平移 panCur</span></div>
+        <div><b id="statNear">0px</b><span>近层位移（×1）</span></div>
+        <div><b id="statFar">0px</b><span>远层位移（×0.25）</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针停在舞台最右端别动：近层位移会爬到 −60px、远层只有 −15px，差值就是景深。再开自动巡游把手拿开，长卷会自己缓慢摆动——指针一进入，巡游立即让位。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="panoStage" tabindex="0" aria-label="视差全景舞台，左右方向键平移，聚焦时冻结">
+        <div class="pano-layer" id="layerFar" aria-hidden="true"></div>
+        <div class="pano-layer" id="layerMid" aria-hidden="true"></div>
+        <div class="pano-layer" id="layerNear" aria-hidden="true"></div>
+        <span class="caption">云岭长卷（虚构） · 指针横移或 ←/→ 键平移</span>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台聚焦后 ←/→ 步进平移；三层均为本地 SVG 绘制。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：指针视差全景为展陈与前端社区通用技法，无单一上游组件；本实验由 UI-Vault 独立实现（速率差分层、overscan 防露白与巡游接管口径均为自定），登记在 ui-vault 项目下，代码原创、场景为本地 SVG 绘制、无外部图片。与库内既有 parallax-lab（纵向滚动进度驱动）输入、方向、语境三者皆不同，分工写明。状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：panTarget / panCur（逼近）/ maxShift / tour 自动巡游 / tourT / paused 两路。
+   层位移 = −panCur × depthFactor × maxShift（远 .25 / 中 .55 / 近 1）；overscan 远 8% / 中 16% / 近 26%。 */
+const EASE=0.06,FACTORS={far:0.25,mid:0.55,near:1},OVERSCAN={far:0.08,mid:0.16,near:0.26};
+const state={panTarget:0,panCur:0,maxShift:60,tour:true,tourT:0,pauseManual:false,focusHold:false,reduced:false,pointerIn:false};
+const el=id=>document.getElementById(id);
+const stage=el('panoStage');
+const layers={far:el('layerFar'),mid:el('layerMid'),near:el('layerNear')};
+function layerSvg(kind,w){
+  const h=360;
+  if(kind==='far')return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250 L120 150 L260 225 L400 130 L560 220 L720 145 L900 235 L1080 160 L1240 240 L1240 360 L0 360 Z" fill="#9db8cc" opacity="0.75"/><circle cx="'+(w*0.72)+'" cy="70" r="30" fill="#f4d67c" opacity="0.9"/></svg>';
+  if(kind==='mid')return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><path d="M0 300 L160 215 L330 285 L520 205 L700 290 L880 220 L1060 295 L1240 230 L1240 360 L0 360 Z" fill="#5f7f5e" opacity="0.9"/><rect x="'+(w*0.46)+'" y="150" width="10" height="70" fill="#47634a"/><path d="M'+(w*0.46-16)+' 152 L'+(w*0.46+5)+' 118 L'+(w*0.46+26)+' 152 Z" fill="#38503c"/></svg>';
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><path d="M0 330 Q 300 300 620 325 T 1240 320 L1240 360 L0 360 Z" fill="#33502f"/><g fill="#243d22"><path d="M90 332 l10 -34 l10 34 Z"/><path d="M640 330 l12 -40 l12 40 Z"/><path d="M1050 328 l10 -32 l10 32 Z"/></g></svg>';
+}
+function layoutLayers(){
+  const W=stage.clientWidth||640;
+  Object.keys(layers).forEach(k=>{
+    const extra=Math.round(W*OVERSCAN[k]);
+    const w=W+extra*2;
+    layers[k].style.left=(-extra)+'px';
+    layers[k].style.width=w+'px';
+    layers[k].innerHTML=layerSvg(k,w);
+  });
+  render();
+}
+function render(){
+  Object.keys(layers).forEach(k=>{
+    const dx=-state.panCur*FACTORS[k]*state.maxShift;
+    layers[k].style.transform='translateX('+dx.toFixed(1)+'px)';
+  });
+  el('statTarget').textContent=state.panTarget.toFixed(2);
+  el('statCur').textContent=state.panCur.toFixed(2);
+  el('statNear').textContent=Math.round(-state.panCur*FACTORS.near*state.maxShift)+'px';
+  el('statFar').textContent=Math.round(-state.panCur*FACTORS.far*state.maxShift)+'px';
+}
+function stepFrame(dt){
+  if(!state.pauseManual&&!state.focusHold){
+    if(state.tour&&!state.pointerIn&&!state.reduced){
+      state.tourT+=Math.min(dt,100)/1000;
+      state.panTarget=Math.sin(state.tourT*0.35)*0.8;
+    }
+    state.panCur=state.reduced?state.panTarget:state.panCur+(state.panTarget-state.panCur)*EASE;
+  }
+  render();
+  requestAnimationFrame(stepFrameTs);
+}
+let lastTs=0;
+function stepFrameTs(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setShift(v){state.maxShift=clampNum(Math.round(v),20,90);el('shiftVal').textContent=state.maxShift+'px';}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)state.tour=false;}
+stage.addEventListener('pointermove',e=>{
+  const r=stage.getBoundingClientRect();
+  state.pointerIn=true;
+  state.panTarget=clampNum(((e.clientX-r.left)/r.width)*2-1,-1,1);
+});
+stage.addEventListener('pointerleave',()=>{state.pointerIn=false;});
+stage.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){e.preventDefault();state.panTarget=clampNum(state.panTarget-0.2,-1,1);}
+  else if(e.key==='ArrowRight'){e.preventDefault();state.panTarget=clampNum(state.panTarget+0.2,-1,1);}
+});
+el('shift').addEventListener('input',e=>setShift(e.target.value));
+el('tourBtn').addEventListener('click',()=>{state.tour=!state.tour;el('tourBtn').setAttribute('aria-pressed',String(state.tour));el('tourBtn').textContent=state.tour?'自动巡游开':'自动巡游关';});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻平移':'冻结平移';announce(state.pauseManual?'平移已冻结':'平移继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',layoutLayers);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+layoutLayers();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrameTs);
+</script>
+</body>
+</html>

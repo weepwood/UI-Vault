@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弹性抽屉 · 拖拽位移、速度吸附与弹簧落位口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个手机框（宽 300px、高 460px），
+   底部抽屉从框底升起，拖把手（或抽屉头部）上下拖动，松手后弹簧吸附到最近档位。
+   位移口径：抽屉位置 openPx（0=全关、maxOpen=全开）是唯一位置状态；三档吸附点 snap = [0, 45%, 100%]×maxOpen。
+   拖拽时位置直接跟随指针（1:1，带橡皮筋：超出 [−24, maxOpen+24] 的部分按 0.35 压缩），松手时按
+   「松手速度 + 当前位置」决定目标档：速度向下快甩（vy < −0.5px/ms）直接关、向上快甩直接全开，
+   慢松手就近吸附——速度参与决策是抽屉与普通滑块的分界，慢拖和快甩去同一个位置结果不同，这是有意的。
+   弹簧口径：松手后位置由一阶逼近（ease 0.2）加过冲？不——抽屉用临界阻尼式逼近不做过冲（过冲会撞框沿），
+   但保留速度的「惯性续行」：松手瞬间先按 vy 续滑 90ms 再吸附，甩感来自惯性不来自过冲，与波动卡的过冲分工写明。
+   遮罩口径：框内内容区遮罩透明度 = openPx / maxOpen × 0.45 派生，点遮罩关抽屉（吸附到 0）；
+   抽屉开度超 60% 时 Esc 可关；把手有 aria-expanded 与当前档位读数，键盘上下键切档——拖拽不是唯一路径。
+   参数口径：maxOpen 固定为框高 62%；ease、惯性时长固定为口径常量（写在 TUNING 而非滑杆，抽屉手感参数
+   收敛为档位与速度阈值两项可调：快甩阈值 0.3–0.8px/ms）；暂停不适用于抽屉（无时钟动画），
+   减少动效口径：prefers-reduced-motion 时松手直达目标档（无逼近、无惯性续行），拖拽跟随保留（那是直接操作）。
+   与 video-dialog-lab 的区别：对方是原生 dialog 模态（开关二值、无中间态）；本实验是可停任意位置、
+   按速度吸附的连续面板，移动端 bottom sheet 的本体。与 spring 抽屉同类实现差异在速度决策，本实验把公式写明。
+   数据边界：抽屉内容为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:radial-gradient(circle at 50% 30%,#fdfdfa,#e9ebe4);border:1px solid var(--line);border-radius:12px;min-height:520px;display:flex;align-items:center;justify-content:center;padding:26px 16px}
+.phone{position:relative;width:300px;height:460px;border:2px solid #2a2e35;border-radius:26px;background:#f2f4ef;overflow:hidden;box-shadow:0 18px 40px rgba(20,26,20,.18)}
+.phone .feed{padding:16px}
+.phone .feed h4{margin:2px 0 8px;font-size:16px;color:#26302a}
+.phone .feed p{margin:0 0 8px;color:#5c6a60;font-size:13px}
+.phone .scrim{position:absolute;inset:0;background:#10150f;opacity:0;pointer-events:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:330px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(15,20,15,.20);will-change:transform}
+.handle{padding:10px 0 6px;cursor:grab;touch-action:none;text-align:center}
+.handle:active{cursor:grabbing}
+.handle .bar{width:44px;height:5px;border-radius:99px;background:#c6ccc2;margin:0 auto}
+.sheet .sheet-body{padding:4px 18px 20px}
+.sheet .sheet-body h5{margin:4px 0 6px;font-size:15px}
+.sheet .sheet-body p{margin:0 0 6px;color:#5c6a60;font-size:13px}
+.sheet .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sheet .chips span{border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;color:#43503f}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .sheet{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>弹性抽屉 · 拖拽位移、速度吸附与弹簧落位口径</h1>
+  <p class="sub">UI-Vault 独立实现的底部抽屉（bottom sheet）技法实验：拖拽 1:1 跟随带橡皮筋，松手决策同时看位置和速度——慢拖就近吸附、快甩直达极端档；同一个松手位置，慢与快结果不同，这正是抽屉区别于滑块的地方。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="fling">快甩阈值</label>
+        <input id="fling" type="range" min="0.3" max="0.8" step="0.05" value="0.5">
+        <span class="rval" id="flingVal">0.50</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="snap0">关</button>
+        <button class="act" type="button" id="snap1">半开</button>
+        <button class="act" type="button" id="snap2">全开</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statOpen">0px</b><span>当前开度 openPx</span></div>
+        <div><b id="statSnap">关闭</b><span>当前档位</span></div>
+        <div><b id="statVy">0.00</b><span>最近松手速度 (px/ms)</span></div>
+        <div><b id="statMoves">0</b><span>吸附次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">做两个实验：把抽屉慢慢拖到四分之一高松手——它吸附回半开以下（就近）；再从同位置快速向上甩——它直接全开。位置相同、速度不同、结果不同，松手速度读数会告诉你刚才甩了多快。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage">
+        <div class="phone" id="phoneFrame">
+          <div class="feed">
+            <h4>山间气象站 · 今日简报（虚构）</h4>
+            <p>上午雾散时间 09:40，能见度转好；午后风速 6 级，信号塔值班正常。</p>
+            <p>点底部抽屉把手或拖动它，查看三档明细；点遮罩可关。</p>
+          </div>
+          <div class="scrim" id="sheetScrim"></div>
+          <div class="sheet" id="sheetEl">
+            <div class="handle" id="sheetHandle" tabindex="0" role="button" aria-expanded="false" aria-label="抽屉把手，上下拖动或用方向键切换档位">
+              <div class="bar"></div>
+            </div>
+            <div class="sheet-body">
+              <h5>简报明细（虚构）</h5>
+              <p>半开档看摘要，全开档看全部分项。抽屉停在哪一档，取决于你松手的位置和速度。</p>
+              <div class="chips"><span>风速 6 级</span><span>能见度 8km</span><span>云量 3/8</span><span>气压 1016</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：把手可聚焦，↑/↓ 切档、Esc 关闭；遮罩点击关闭。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：底部抽屉（bottom sheet）为移动端通用交互模式（Material Design 等设计系统均有规范），无单一上游组件；本实验由 UI-Vault 独立实现（拖拽跟随、橡皮筋、速度吸附与惯性续行均为自定口径），登记在 ui-vault 项目下，代码原创、无第三方素材。内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：openPx 唯一位置状态 / targetPx 吸附目标（null 表示无动画）/ flingV 快甩阈值 /
+   drag {on, startY, startOpen, lastY, lastT, vy} / snapCount / reduced。
+   松手决策：vy > flingV → 全开；vy < −flingV → 关；否则就近档。惯性：先按 vy 续行再逼近目标。 */
+const PHONE_H=460,MAX_OPEN=Math.round(PHONE_H*0.62),SNAPS=[0,Math.round(MAX_OPEN*0.45),MAX_OPEN],SNAP_NAMES=['关闭','半开','全开'],EASE=0.2,INERTIA_MS=90;
+const state={openPx:0,targetPx:null,flingV:0.5,drag:{on:false,startY:0,startOpen:0,lastY:0,lastT:0,vy:0},lastVy:0,snapCount:0,reduced:false,inertiaUntil:0};
+const el=id=>document.getElementById(id);
+const sheet=el('sheetEl'),handle=el('sheetHandle'),scrim=el('sheetScrim');
+function clampOpen(v){ /* 橡皮筋：界外按 0.35 压缩 */
+  if(v<0)return v*0.35;
+  if(v>MAX_OPEN)return MAX_OPEN+(v-MAX_OPEN)*0.35;
+  return v;
+}
+function render(){
+  const shown=clampOpen(state.openPx);
+  sheet.style.transform='translateY('+(MAX_OPEN-shown)+'px)';
+  const ratio=Math.max(0,Math.min(1,state.openPx/MAX_OPEN));
+  scrim.style.opacity=String(ratio*0.45);
+  scrim.style.pointerEvents=ratio>0.05?'auto':'none';
+  el('statOpen').textContent=Math.round(state.openPx)+'px';
+  let nearest=0,best=Infinity;
+  SNAPS.forEach((s,i)=>{const d=Math.abs(state.openPx-s);if(d<best){best=d;nearest=i;}});
+  el('statSnap').textContent=SNAP_NAMES[nearest];
+  el('statVy').textContent=state.lastVy.toFixed(2);
+  el('statMoves').textContent=String(state.snapCount);
+  handle.setAttribute('aria-expanded',String(state.openPx>SNAPS[0]+8));
+}
+function goTo(idx,announceIt){
+  state.targetPx=SNAPS[idx];
+  state.snapCount++;
+  if(state.reduced){state.openPx=state.targetPx;state.targetPx=null;}
+  if(announceIt)announce('抽屉吸附到'+SNAP_NAMES[idx]+'档');
+  render();
+}
+function decideSnap(){
+  const vy=state.drag.vy;
+  state.lastVy=vy;
+  if(vy>state.flingV){goTo(2,true);return;}
+  if(vy<-state.flingV){goTo(0,true);return;}
+  let nearest=0,best=Infinity;
+  SNAPS.forEach((s,i)=>{const d=Math.abs(state.openPx-s);if(d<best){best=d;nearest=i;}});
+  goTo(nearest,true);
+}
+function stepFrame(now){
+  if(!state.drag.on&&state.targetPx!==null){
+    if(!state.reduced&&now<state.inertiaUntil){
+      state.openPx+=state.lastVy*16; /* 惯性续行 */
+    }else{
+      state.openPx+=(state.targetPx-state.openPx)*EASE;
+    }
+    if(Math.abs(state.targetPx-state.openPx)<0.6){state.openPx=state.targetPx;state.targetPx=null;}
+    render();
+  }
+  requestAnimationFrame(stepFrame);
+}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+handle.addEventListener('pointerdown',e=>{
+  state.drag={on:true,startY:e.clientY,startOpen:state.openPx,lastY:e.clientY,lastT:performance.now(),vy:0};
+  state.targetPx=null;
+  handle.setPointerCapture(e.pointerId);
+});
+handle.addEventListener('pointermove',e=>{
+  if(!state.drag.on)return;
+  const now=performance.now();
+  const dt=Math.max(1,now-state.drag.lastT);
+  state.drag.vy=(state.drag.lastY-e.clientY)/dt; /* 上拖为正 */
+  state.drag.lastY=e.clientY;state.drag.lastT=now;
+  state.openPx=state.drag.startOpen+(state.drag.startY-e.clientY);
+  render();
+});
+function endDrag(){
+  if(!state.drag.on)return;
+  state.drag.on=false;
+  state.inertiaUntil=performance.now()+INERTIA_MS;
+  decideSnap();
+}
+handle.addEventListener('pointerup',endDrag);
+handle.addEventListener('pointercancel',endDrag);
+handle.addEventListener('keydown',e=>{
+  let idx=SNAPS.findIndex(s=>Math.abs(state.openPx-s)<4);
+  if(idx<0)idx=0;
+  if(e.key==='ArrowUp'){e.preventDefault();goTo(Math.min(2,idx+1),true);}
+  else if(e.key==='ArrowDown'){e.preventDefault();goTo(Math.max(0,idx-1),true);}
+  else if(e.key==='Escape'){goTo(0,true);}
+});
+scrim.addEventListener('click',()=>goTo(0,true));
+el('fling').addEventListener('input',e=>{state.flingV=Number(e.target.value);el('flingVal').textContent=state.flingV.toFixed(2);});
+el('snap0').addEventListener('click',()=>goTo(0,true));
+el('snap1').addEventListener('click',()=>goTo(1,true));
+el('snap2').addEventListener('click',()=>goTo(2,true));
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>

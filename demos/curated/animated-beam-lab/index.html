@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连线光束 · 节点间光脉冲、曲线派生与相位口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底；
+   舞台 Token：--beam-a 光束渐变起色（蓝）、--beam-b 光束渐变止色（紫），节点底色与舞台底在 .stage 内定义。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台 16:10、最小高 340px，
+   左侧 1 个源节点、右侧 3 个目标节点，节点为绝对定位的圆角方块，位置百分比写在 HTML 数据里、改版式只动百分比。
+   路径口径：每条连线是一条三次贝塞尔路径，起点/终点取节点边缘中心，控制点横向偏移由 curvature 派生
+   （cx = 起终点中点横坐标 ± curvature），路径字符串由 buildPath() 纯函数生成，DOM 只负责呈现。
+   光脉冲口径：光不是整条线发光，而是 pathLength 归一化后的一段亮段（dash 长度 = pulseLen）沿路径行进；
+   相位 phase 是唯一推进状态（0–1 循环），每条线的相位 = (phase + 该线 index × phaseGap) mod 1，
+   dashoffset 由相位纯函数派生——改速度只改 phase 推进速率，不跳位。
+   时序口径：stepFrame 逻辑时钟推进（单步 dt 钳制 DT_CLAMP=100ms），phase += dt × speed / cycleMs；
+   暂停（手动/悬停舞台）只冻结 phase。读数 phaseNow / pulseCount（phase 跨过 1 的累计圈数）可核对。
+   参数口径：speed 0.2–3（倍率）、curvature 0–160、pulseLen 4–30（pathLength 单位）、线宽 1–5，
+   全部只经 setter 写入并钳制；改曲率当场重派生路径，改脉冲长度当场重派生 dash，两者都不动 phase。
+   减少动效口径：prefers-reduced-motion 时 phase 不推进，亮段停在每条线相位 0.15 处呈静态分布；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉节点过渡。
+   与 background-beams（普通资产）的区别：对方是静态装饰光束背景、无节点概念；
+   本实验的光沿「节点到节点」的路径行进，路径与相位都是可调可读数的状态。
+   与 flow-graph-lab 的区别：对方是可编辑的流程图画布（拖拽/连线编辑），本实验只研究光脉冲在既定连线上的行进口径，不做编辑。
+   数据边界：节点文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--beam-a:#38bdf8;--beam-b:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border-radius:12px;background:#0b0d12;aspect-ratio:16/10;min-height:340px;overflow:hidden}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);background:#171b23;border:1px solid #2c3342;color:#e6ebf2;
+  border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;text-align:center;min-width:92px;z-index:2}
+.node small{display:block;font-weight:400;color:#8b94a3;font-size:12px;margin-top:2px}
+.node.src{border-color:#38bdf8}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .node{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>连线光束 · 节点间光脉冲、曲线派生与相位口径</h1>
+  <p class="sub">参考 Magic UI 的 Animated Beam 交互方向独立重实现：一个源节点向三个目标节点发出连线，一段亮光沿贝塞尔路径循环行进。曲率、脉冲长度、速度与线宽可调，相位是唯一推进状态，读数可核对圈数。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+        <button class="act" type="button" id="reverseBtn" aria-pressed="false">反向行进</button>
+      </div>
+      <div class="row">
+        <label for="speed">速度倍率</label>
+        <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
+        <span class="rval" id="speedVal">1.0×</span>
+      </div>
+      <div class="row">
+        <label for="curvature">曲线弯度</label>
+        <input id="curvature" type="range" min="0" max="160" step="4" value="72">
+        <span class="rval" id="curvatureVal">72</span>
+      </div>
+      <div class="row">
+        <label for="pulse">脉冲长度</label>
+        <input id="pulse" type="range" min="4" max="30" step="1" value="14">
+        <span class="rval" id="pulseVal">14</span>
+      </div>
+      <div class="row">
+        <label for="strokeW">线宽</label>
+        <input id="strokeW" type="range" min="1" max="5" step="0.5" value="2">
+        <span class="rval" id="strokeWVal">2</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPhase">0.00</b><span>当前相位 phase</span></div>
+        <div><b id="statLoops">0</b><span>累计圈数 pulseCount</span></div>
+        <div><b id="statDir">正向</b><span>行进方向</span></div>
+        <div><b id="statRun">运行中</b><span>推进状态</span></div>
+      </div>
+      <div class="feedback" id="feedback">三条线的亮段错开 1/3 相位依次行进；改弯度或脉冲长度只重派生呈现，相位不跳。</div>
+      <p class="muted">相位口径：每条线的相位 =（全局相位 + 序号 × 1/3）取模 1，亮段位置由相位对 pathLength 的偏移纯函数派生，改速度只改相位推进速率。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="beamStage" tabindex="0" aria-label="连线光束舞台，聚焦时暂停行进">
+        <svg id="beamSvg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="beamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="var(--beam-a)"/>
+              <stop offset="100%" stop-color="var(--beam-b)"/>
+            </linearGradient>
+          </defs>
+          <g id="beamGroup"></g>
+        </svg>
+        <div class="node src" style="left:16%;top:50%">数据源<small>source</small></div>
+        <div class="node" style="left:84%;top:18%">仪表盘<small>dashboard</small></div>
+        <div class="node" style="left:84%;top:50%">周报<small>report</small></div>
+        <div class="node" style="left:84%;top:82%">告警<small>alerts</small></div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台区聚焦即暂停行进方便观察；全部控件为原生元素。减少动效时亮段静态停在相位 0.15 处。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Animated Beam 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui）；本页为独立重实现，未复制其源码、未引入依赖，路径派生、相位推进与错峰口径均为本实验自定。节点文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：phase 全局相位(0–1) / pulseCount 累计圈数 / direction 方向(1|-1) / paused 手动暂停 /
+   speed 速度倍率 / curvature 弯度 / pulseLen 脉冲长度 / strokeW 线宽 / timeMs 逻辑时钟。
+   路径由 buildPath() 从节点锚点与 curvature 纯函数派生；亮段位置由 linePhase(i) 与 dashoffset 派生，
+   DOM 只呈现，不另存位置状态。锚点坐标与 viewBox 同为 800×500 坐标系，节点百分比位置与锚点一一对应。 */
+const DT_CLAMP=100;
+const CYCLE_MS=3600;
+const ANCHORS={src:{x:128,y:250},targets:[{x:672,y:90},{x:672,y:250},{x:672,y:410}]};
+const state={phase:0,pulseCount:0,direction:1,paused:false,speed:1,curvature:72,pulseLen:14,strokeW:2,timeMs:0,reduced:false,focusHold:false};
+const el=id=>document.getElementById(id);
+const group=el('beamGroup');
+const NS='http://www.w3.org/2000/svg';
+const lines=ANCHORS.targets.map((t,i)=>{
+  const base=document.createElementNS(NS,'path');
+  base.setAttribute('fill','none');base.setAttribute('stroke','#2c3342');base.setAttribute('stroke-width','1.5');
+  const pulse=document.createElementNS(NS,'path');
+  pulse.setAttribute('fill','none');pulse.setAttribute('stroke','url(#beamGrad)');pulse.setAttribute('stroke-linecap','round');
+  pulse.setAttribute('pathLength','100');
+  group.appendChild(base);group.appendChild(pulse);
+  return {base,pulse};
+});
+function buildPath(from,to,curvature){
+  const midX=(from.x+to.x)/2;
+  return 'M '+from.x+' '+from.y+' C '+(midX+curvature)+' '+from.y+', '+(midX-curvature)+' '+to.y+', '+to.x+' '+to.y;
+}
+function linePhase(i){const p=(state.phase+i/3)%1;return p<0?p+1:p;}
+function render(){
+  lines.forEach((ln,i)=>{
+    const d=buildPath(ANCHORS.src,ANCHORS.targets[i],state.curvature);
+    ln.base.setAttribute('d',d);
+    ln.pulse.setAttribute('d',d);
+    ln.pulse.setAttribute('stroke-width',String(state.strokeW));
+    const ph=state.reduced?0.15:linePhase(i);
+    ln.pulse.setAttribute('stroke-dasharray',state.pulseLen+' '+(100-state.pulseLen));
+    ln.pulse.setAttribute('stroke-dashoffset',String(-ph*100));
+  });
+  el('statPhase').textContent=state.phase.toFixed(2);
+  el('statLoops').textContent=String(state.pulseCount);
+  el('statDir').textContent=state.direction===1?'正向':'反向';
+  el('statRun').textContent=(state.paused||state.focusHold||state.reduced)?'已暂停':'运行中';
+}
+function isRunning(){return !state.paused&&!state.focusHold&&!state.reduced;}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(isRunning()){
+    const before=state.phase;
+    state.phase+=state.direction*step*state.speed/CYCLE_MS;
+    if(state.direction===1&&state.phase>=1){state.phase-=1;state.pulseCount+=1;}
+    if(state.direction===-1&&state.phase<0){state.phase+=1;state.pulseCount+=1;}
+    if(before!==state.phase)render();
+  }
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setSpeed(v){state.speed=clampNum(v,0.2,3);el('speedVal').textContent=state.speed.toFixed(1)+'×';}
+function setCurvature(v){state.curvature=clampNum(v,0,160);el('curvatureVal').textContent=String(Math.round(state.curvature));render();}
+function setPulseLen(v){state.pulseLen=clampNum(v,4,30);el('pulseVal').textContent=String(Math.round(state.pulseLen));render();}
+function setStrokeW(v){state.strokeW=clampNum(v,1,5);el('strokeWVal').textContent=String(state.strokeW);render();}
+function setPaused(on){state.paused=!!on;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续':'暂停';render();}
+function setDirection(d){state.direction=d===1?1:-1;el('reverseBtn').setAttribute('aria-pressed',String(state.direction===-1));render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;render();}
+el('pauseBtn').addEventListener('click',()=>{setPaused(!state.paused);announce(state.paused?'已暂停行进':'已继续行进');});
+el('reverseBtn').addEventListener('click',()=>setDirection(state.direction===1?-1:1));
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('curvature').addEventListener('input',e=>setCurvature(e.target.value));
+el('pulse').addEventListener('input',e=>setPulseLen(e.target.value));
+el('strokeW').addEventListener('input',e=>setStrokeW(e.target.value));
+const stage=el('beamStage');
+stage.addEventListener('focus',()=>{state.focusHold=true;render();});
+stage.addEventListener('blur',()=>{state.focusHold=false;render();});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

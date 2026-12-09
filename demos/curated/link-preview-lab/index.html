@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>链接预览 · 悬停浮层卡、延时口径与跟随定位</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底；
+   预览卡内部 Token 在 .preview-card 内定义（--pv-bg 卡面、--pv-ink 卡内正文），不外溢到正文。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一篇带内联链接的短文（最大宽 640px 居中），
+   预览卡宽由 cardWidth 派生（220–360px），卡与链接的间距 GAP=10px，卡默认出现在链接上方、空间不足时翻到下方。
+   定位口径：卡片 position:fixed，left/top 由 placeCard() 纯函数派生——输入链接的视口矩形与卡尺寸，
+   left 先取「跟随指针 x（follow 开）或链接中心」再钳制到 [8, 视口宽-卡宽-8]；上方放不下（top < 8）则翻下方。
+   卡片量测用 visibility:hidden 的预渲染帧完成，不用 display:none 反复量测，避免闪烁。
+   延时口径：打开与关闭各一个延时（openDelay / closeDelay，经 setter 钳制 0–800ms）；进入链接先取消待关闭、
+   再排定待打开，离开链接先取消待打开、再排定待关闭——快速划过多个链接时只有最后一个真正打开，
+   在卡与链接之间移动指针时卡不关闭（卡本身 pointerenter 取消待关闭）。
+   触发口径：指针悬停、键盘聚焦（focusin）都可打开；Esc 立即关闭并把焦点留在链接上；触摸点按切换（第一次点按只打开预览、不跳转）。
+   链接均为本地虚构锚点（href 指向 # 段落 id），点击不离开页面；预览卡里的“页面截图”是本地 CSS 绘制的迷你页面示意，无图片、无网络。
+   呈现口径：卡的显隐由 .open 类控制（opacity/transform 过渡 140ms）；减少动效时过渡关闭、延时仍保留
+   （延时是防误触口径，不是动效）。@media (prefers-reduced-motion: reduce) 同步关掉卡内骨架条动画。
+   与 tooltip-lab 的区别：对方是短文本提示、跟随控件即时出现；本实验是富内容卡（标题/摘要/迷你页面），
+   有打开/关闭双延时与防抖口径。与 hover 类普通资产的区别：本实验把延时状态机、跟随定位与翻转规则摊开为可调可读数的实验台。
+   数据边界：文章与链接目标均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,a.pv-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.article{max-width:640px;margin:0 auto;font-size:16px;line-height:1.9}
+.article p{margin:0 0 14px}
+a.pv-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.preview-card{--pv-bg:#fff;--pv-ink:#1c1e21;position:fixed;z-index:50;width:280px;background:var(--pv-bg);color:var(--pv-ink);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(10,12,16,.22);padding:12px;
+  opacity:0;transform:translateY(4px) scale(.98);pointer-events:none;transition:opacity 140ms ease,transform 140ms ease;visibility:hidden}
+.preview-card.open{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+.preview-card.measure{visibility:hidden;opacity:0;pointer-events:none}
+.pv-shot{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fafafa;margin-bottom:10px}
+.pv-bar{height:8px;border-radius:99px;background:#d7dbe0;margin-bottom:6px}
+.pv-bar.w40{width:40%}.pv-bar.w70{width:70%}.pv-bar.w55{width:55%}
+.pv-hero{height:44px;border-radius:6px;margin:6px 0;background:linear-gradient(120deg,#c7d7f8,#e8f0fe)}
+.preview-card h4{margin:0 0 4px;font-size:15px}
+.preview-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.pv-url{margin-top:8px;font-size:12px;color:var(--accent);word-break:break-all}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .preview-card{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>链接预览 · 悬停浮层卡、延时口径与跟随定位</h1>
+  <p class="sub">参考 Aceternity UI 的 Link Preview 形态与 Radix Hover Card 的延时模式独立重实现：悬停或聚焦正文链接时，浮层卡先量测再定位，可跟随指针、上方放不下自动翻下方；打开/关闭双延时可调，快速划过不误开。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="openDelay">打开延时</label>
+        <input id="openDelay" type="range" min="0" max="800" step="50" value="250">
+        <span class="rval" id="openDelayVal">250ms</span>
+      </div>
+      <div class="row">
+        <label for="closeDelay">关闭延时</label>
+        <input id="closeDelay" type="range" min="0" max="800" step="50" value="300">
+        <span class="rval" id="closeDelayVal">300ms</span>
+      </div>
+      <div class="row">
+        <label for="cardWidth">卡片宽度</label>
+        <input id="cardWidth" type="range" min="220" max="360" step="10" value="280">
+        <span class="rval" id="cardWidthVal">280px</span>
+      </div>
+      <div class="row" role="group" aria-label="跟随与翻转">
+        <button class="act" type="button" id="followBtn" aria-pressed="true">跟随指针</button>
+        <button class="act" type="button" id="flipBtn" aria-pressed="true">允许翻下方</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statTarget">—</b><span>当前目标 currentTarget</span></div>
+        <div><b id="statState">关闭</b><span>卡片状态</span></div>
+        <div><b id="statOpens">0</b><span>打开次数 openCount</span></div>
+        <div><b id="statSide">—</b><span>出现方位 side</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针移到正文里的蓝色链接上，或用 Tab 聚焦链接，稍等打开延时后浮层卡出现；移开后按关闭延时收起。</div>
+      <p class="muted">防抖口径：在打开延时内划走，待打开会被取消，不闪卡；在关闭延时内移回链接或移到卡上，待关闭会被取消。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 一篇带链接的短文</h2>
+      <div class="article" id="article">
+        <p>做文档站时，正文里的外链最怕读者点开就回不来。一种折中是先给预览：比如引用 <a class="pv-link" href="#article" data-preview="motion" >动效编排指南</a> 时，先让读者瞥一眼目标页的大意，再决定要不要跳过去。</p>
+        <p>同样的手法也适合产品内链。提到 <a class="pv-link" href="#article" data-preview="tokens" >设计 Token 规范</a> 或 <a class="pv-link" href="#article" data-preview="a11y" >无障碍检查清单</a> 时，预览卡承担的是“确认这就是我要找的那一页”的工作，而不是把正文挤开。</p>
+        <p>边界也要说清：预览卡只适合目标稳定的引用页；像 <a class="pv-link" href="#article" data-preview="changelog" >每周变更日志</a> 这种内容天天变的页面，预览很容易过期，反而误导读者。</p>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：Tab 聚焦链接即打开预览，Esc 关闭。触摸：第一次点按只打开预览，再点一次才跟随链接（本页链接均为本地锚点，不离开页面）。</p>
+    </section>
+  </div>
+  <div class="preview-card" id="previewCard" role="status" aria-hidden="true">
+    <div class="pv-shot" aria-hidden="true">
+      <div class="pv-bar w40"></div><div class="pv-hero"></div><div class="pv-bar w70"></div><div class="pv-bar w55"></div>
+    </div>
+    <h4 id="pvTitle">标题</h4>
+    <p id="pvDesc">摘要</p>
+    <div class="pv-url" id="pvUrl">example</div>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：形态方向参考 <a href="https://ui.aceternity.com/components/link-preview" target="_blank" rel="noreferrer">Aceternity UI · Link Preview</a>（站内自定义条款，禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产），延时与触发模式参考 Radix Hover Card 的通行口径；本页为独立重实现，未复制任一来源的源码、未引入依赖，预览“截图”为本地 CSS 绘制的示意，无图片与网络请求。文章与链接目标均为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：openDelay / closeDelay 双延时(ms) / cardWidth 卡宽(px) / follow 是否跟随指针 / allowFlip 是否允许翻下方 /
+   currentTarget 当前链接 key（null 为无）/ open 当前是否打开 / openCount 打开次数 / side 出现方位（top|bottom）/
+   pendingOpen / pendingClose 两个计时器句柄（任一时刻至多一个待打开、一个待关闭，且互斥推进）。
+   卡的呈现（位置、内容、显隐）由 showPreview / hidePreview / placeCard 单向写入，读数从状态派生。 */
+const GAP=10;
+const PREVIEWS={
+  motion:{title:'动效编排指南',desc:'把时长、缓动与编排顺序写成可复用的动效决策表，附常见反模式。',url:'docs.example/motion-guide'},
+  tokens:{title:'设计 Token 规范',desc:'颜色、间距、圆角与字阶的命名与分层约定，含从设计稿到代码的映射。',url:'docs.example/design-tokens'},
+  a11y:{title:'无障碍检查清单',desc:'焦点、对比度、键盘路径与读屏播报的逐项检查表，按组件分组。',url:'docs.example/a11y-checklist'},
+  changelog:{title:'每周变更日志',desc:'内容更新频繁的页面，预览摘要容易过期——本卡就是用来演示这个边界的。',url:'docs.example/changelog'}
+};
+const state={openDelay:250,closeDelay:300,cardWidth:280,follow:true,allowFlip:true,currentTarget:null,open:false,openCount:0,side:'top',pendingOpen:null,pendingClose:null,lastX:0,reduced:false};
+const el=id=>document.getElementById(id);
+const card=el('previewCard');
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setOpenDelay(v){state.openDelay=clampNum(v,0,800);el('openDelayVal').textContent=state.openDelay+'ms';}
+function setCloseDelay(v){state.closeDelay=clampNum(v,0,800);el('closeDelayVal').textContent=state.closeDelay+'ms';}
+function setCardWidth(v){state.cardWidth=clampNum(v,220,360);el('cardWidthVal').textContent=state.cardWidth+'px';card.style.width=state.cardWidth+'px';if(state.open&&state.anchorEl)placeCard(state.anchorEl);}
+function clearPending(){if(state.pendingOpen){clearTimeout(state.pendingOpen);state.pendingOpen=null;}if(state.pendingClose){clearTimeout(state.pendingClose);state.pendingClose=null;}}
+function placeCard(anchor){
+  const r=anchor.getBoundingClientRect();
+  card.classList.add('measure');
+  const cw=card.offsetWidth,ch=card.offsetHeight;
+  card.classList.remove('measure');
+  let left=state.follow?state.lastX-cw/2:r.left+r.width/2-cw/2;
+  left=Math.min(Math.max(8,left),window.innerWidth-cw-8);
+  let side='top';
+  let top=r.top-GAP-ch;
+  if(top<8&&state.allowFlip){side='bottom';top=r.bottom+GAP;}
+  if(top<8){top=8;}
+  state.side=side;
+  card.style.left=left+'px';
+  card.style.top=top+'px';
+}
+function showPreview(anchor,key){
+  const data=PREVIEWS[key];if(!data)return;
+  state.currentTarget=key;state.anchorEl=anchor;
+  el('pvTitle').textContent=data.title;
+  el('pvDesc').textContent=data.desc;
+  el('pvUrl').textContent=data.url;
+  placeCard(anchor);
+  if(!state.open){state.open=true;state.openCount+=1;}
+  card.classList.add('open');
+  card.setAttribute('aria-hidden','false');
+  renderStats();
+  announce('已打开预览：'+data.title);
+}
+function hidePreview(){
+  state.open=false;state.currentTarget=null;state.anchorEl=null;
+  card.classList.remove('open');
+  card.setAttribute('aria-hidden','true');
+  renderStats();
+}
+function scheduleOpen(anchor,key){
+  if(state.pendingClose){clearTimeout(state.pendingClose);state.pendingClose=null;}
+  if(state.open&&state.currentTarget===key)return;
+  if(state.pendingOpen)clearTimeout(state.pendingOpen);
+  state.pendingOpen=setTimeout(()=>{state.pendingOpen=null;showPreview(anchor,key);},state.reduced?0:state.openDelay);
+}
+function scheduleClose(){
+  if(state.pendingOpen){clearTimeout(state.pendingOpen);state.pendingOpen=null;}
+  if(!state.open)return;
+  if(state.pendingClose)clearTimeout(state.pendingClose);
+  state.pendingClose=setTimeout(()=>{state.pendingClose=null;hidePreview();},state.reduced?0:state.closeDelay);
+}
+function renderStats(){
+  el('statTarget').textContent=state.currentTarget?PREVIEWS[state.currentTarget].title:'—';
+  el('statState').textContent=state.open?'打开':(state.pendingOpen?'待打开':(state.pendingClose?'待关闭':'关闭'));
+  el('statOpens').textContent=String(state.openCount);
+  el('statSide').textContent=state.open?(state.side==='top'?'上方':'下方'):'—';
+}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+document.querySelectorAll('.pv-link').forEach(a=>{
+  const key=a.dataset.preview;
+  a.addEventListener('pointerenter',e=>{state.lastX=e.clientX;scheduleOpen(a,key);renderStats();});
+  a.addEventListener('pointermove',e=>{state.lastX=e.clientX;if(state.open&&state.currentTarget===key)placeCard(a);});
+  a.addEventListener('pointerleave',()=>{scheduleClose();renderStats();});
+  a.addEventListener('focus',()=>{const r=a.getBoundingClientRect();state.lastX=r.left+r.width/2;scheduleOpen(a,key);renderStats();});
+  a.addEventListener('blur',()=>{scheduleClose();renderStats();});
+  a.addEventListener('click',e=>{
+    if(e.detail===0)return;
+    if(!state.open||state.currentTarget!==key){e.preventDefault();clearPending();showPreview(a,key);}
+  });
+});
+card.addEventListener('pointerenter',()=>{if(state.pendingClose){clearTimeout(state.pendingClose);state.pendingClose=null;renderStats();}});
+card.addEventListener('pointerleave',()=>{scheduleClose();renderStats();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.open){clearPending();hidePreview();announce('预览已关闭');}});
+window.addEventListener('scroll',()=>{if(state.open&&state.anchorEl)placeCard(state.anchorEl);},{passive:true});
+el('openDelay').addEventListener('input',e=>setOpenDelay(e.target.value));
+el('closeDelay').addEventListener('input',e=>setCloseDelay(e.target.value));
+el('cardWidth').addEventListener('input',e=>setCardWidth(e.target.value));
+el('followBtn').addEventListener('click',()=>{state.follow=!state.follow;el('followBtn').setAttribute('aria-pressed',String(state.follow));if(state.open&&state.anchorEl)placeCard(state.anchorEl);});
+el('flipBtn').addEventListener('click',()=>{state.allowFlip=!state.allowFlip;el('flipBtn').setAttribute('aria-pressed',String(state.allowFlip));if(state.open&&state.anchorEl)placeCard(state.anchorEl);});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+card.style.width=state.cardWidth+'px';
+renderStats();
+</script>
+</body>
+</html>

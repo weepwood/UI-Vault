@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字压力 · 距离映射字重、逐字状态与字体边界</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央一行大字（可编辑），
+   指针靠近哪个字、哪个字就变粗变宽——「压力」是距离的函数，不是悬停的开关。
+   映射口径：每字一个状态 weightCur（当前字重），目标字重 weightTarget 由该字中心距指针的距离派生：
+   target = minW + (maxW − minW) × max(0, 1 − d / radius)（线性衰减，radius 60–260px 可调）；
+   当前值每帧向目标逼近（ease 0.18），指针离开后全体回落到 minW——逐字状态 + 距离映射 + 逼近回落，
+   三件缺一不可：没有逐字状态就没有「波浪感」，没有逼近就是生硬跳变。
+   字体口径（本实验的诚实边界）：字重经 font-variation-settings 'wght' 输出，效果依赖系统可变字体；
+   无可变字体时浏览器按 font-weight 台阶近似，仍有粗细变化但不连续。本实验另叠一层与字重同源派生的
+   scaleX（1 + (w−minW)/(maxW−minW) × widthGain），让「变宽」在任何字体下都成立——原组件纯靠可变字体的
+   wdth 轴，本实验以 transform 补足并把这条差异写明，不假装字体轴存在。
+   参数口径：radius、minW 300–500、maxW 700–900、widthGain 0–0.35 全部经 setter 钳制（minW<maxW 由钳制保证，
+   滑杆交叉时自动推挤）；文案可编辑（2–16 字，拒绝并计数）；暂停分手动与聚焦舞台两路。
+   读数口径：最粗字的字重、平均字重、当前「受压」字数（weightCur 高于 minW+40 的字数）在读数区呈现，均可核对。
+   键盘口径：舞台可聚焦，聚焦时压力中心取文本中心（整行均匀中压示意），不依赖指针；
+   逐字 span 全部 aria-hidden，原文另置隐藏段落供读屏——逐字拆分对读屏是灾难，这条处理写明。
+   减少动效口径：prefers-reduced-motion 时逼近停用，字重直达目标（仍响应指针位置，但无过渡波浪），
+   聚焦不施压；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（逐字无 CSS 过渡，该块作结构兜底）。
+   与 true-focus-lab 的区别：对方是离散焦点框（二值：聚焦/模糊）；本实验是连续压力场（每字一个连续字重），
+   一个是聚光灯、一个是手的按压。与 fuzzy-text-lab 的区别：对方是画布切片错位，本实验是字形本身变形。
+   数据边界：舞台文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+input[type="text"]{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:linear-gradient(170deg,#fdfdfa,#eef0e9);border:1px solid var(--line);border-radius:12px;min-height:300px;display:flex;align-items:center;justify-content:center;padding:30px 18px;overflow:hidden}
+.pressure-line{font-size:clamp(38px,6.2vw,64px);line-height:1.25;text-align:center;color:#20242a;white-space:nowrap}
+.pressure-char{display:inline-block;will-change:transform}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .pressure-char{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>文字压力 · 距离映射字重、逐字状态与字体边界</h1>
+  <p class="sub">参考 React Bits 的 Text Pressure 交互方向独立重实现：每个字有自己的当前字重，目标字重由它距指针的距离线性派生，当前值逐帧逼近——指针划过，字像被手指按过一样起伏。本页对字体边界如实交代：字重连续性依赖可变字体，宽度变化由 transform 补足。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="lineText">大字文案</label>
+        <input id="lineText" type="text" value="字有千斤重" maxlength="16">
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="applyTextBtn">应用文案</button>
+        <span class="muted">2–16 个字</span>
+      </div>
+      <div class="row">
+        <label for="radius">压力半径</label>
+        <input id="radius" type="range" min="60" max="260" step="10" value="150">
+        <span class="rval" id="radiusVal">150px</span>
+      </div>
+      <div class="row">
+        <label for="maxW">最粗字重</label>
+        <input id="maxW" type="range" min="700" max="900" step="25" value="850">
+        <span class="rval" id="maxWVal">850</span>
+      </div>
+      <div class="row">
+        <label for="gain">变宽增益</label>
+        <input id="gain" type="range" min="0" max="0.35" step="0.05" value="0.2">
+        <span class="rval" id="gainVal">0.20</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结字重</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPeak">400</b><span>最粗字重（当前）</span></div>
+        <div><b id="statAvg">400</b><span>平均字重</span></div>
+        <div><b id="statPressed">0</b><span>受压字数</span></div>
+        <div><b id="statReject">0</b><span>文案拒绝次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">把指针贴着某个字慢慢横移：最粗字重读数应始终出现在指针正下方那个字上，邻字依次递减。把压力半径拉到 260，整行会一起隆起；压到 60，只有指尖下的一两个字有反应。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="pressureStage" tabindex="0" aria-label="文字压力舞台，聚焦时整行均匀中压">
+        <div class="pressure-line" id="pressureLine"></div>
+      </div>
+      <p class="sr-only" id="lineTextSr"></p>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦时压力中心取文本中心；逐字元素对读屏隐藏，原文另置隐藏段落。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 Text Pressure 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/text-animations/text-pressure）；本页为独立重实现，未复制其源码、未引入依赖（原组件纯靠可变字体 wght/wdth 双轴，本实验字重走 wght、宽度以 transform scaleX 同源派生补足，差异写明），距离映射与逐字逼近为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：chars[] {el, cur 当前字重} / pointer {x,y,in} / radius / minW 固定 400 / maxW / widthGain /
+   paused 两路 / rejectCount。每字 target = minW + (maxW−minW) × max(0, 1 − d/radius)，cur 向 target 逼近。 */
+const MIN_W=400,EASE=0.18;
+const state={text:'字有千斤重',chars:[],pointer:{x:0,y:0,in:false},radius:150,maxW:850,widthGain:0.2,pauseManual:false,focusHold:false,rejectCount:0,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('pressureStage'),line=el('pressureLine');
+function buildLine(){
+  line.innerHTML='';state.chars=[];
+  Array.from(state.text).forEach(ch=>{
+    const s=document.createElement('span');
+    s.className='pressure-char';s.textContent=ch;s.setAttribute('aria-hidden','true');
+    line.appendChild(s);
+    state.chars.push({el:s,cur:MIN_W});
+  });
+  el('lineTextSr').textContent='大字文案：'+state.text;
+  render();
+}
+function targetFor(cx){
+  if(state.focusHold&&!state.pointer.in){
+    const r=line.getBoundingClientRect();
+    const d=Math.abs(cx-(r.left+r.width/2));
+    return MIN_W+(state.maxW-MIN_W)*Math.max(0,1-d/state.radius);
+  }
+  if(!state.pointer.in)return MIN_W;
+  const d=Math.abs(cx-state.pointer.x);
+  return MIN_W+(state.maxW-MIN_W)*Math.max(0,1-d/state.radius);
+}
+function render(){
+  let peak=0,sum=0,pressed=0;
+  state.chars.forEach(c=>{
+    peak=Math.max(peak,c.cur);sum+=c.cur;
+    if(c.cur>MIN_W+40)pressed++;
+    const t=(c.cur-MIN_W)/Math.max(1,(state.maxW-MIN_W));
+    c.el.style.fontVariationSettings="'wght' "+Math.round(c.cur);
+    c.el.style.fontWeight=String(Math.round(c.cur/25)*25);
+    c.el.style.transform='scaleX('+(1+t*state.widthGain).toFixed(3)+')';
+  });
+  el('statPeak').textContent=String(Math.round(peak));
+  el('statAvg').textContent=state.chars.length?String(Math.round(sum/state.chars.length)):'0';
+  el('statPressed').textContent=String(pressed);
+  el('statReject').textContent=String(state.rejectCount);
+}
+function stepFrame(){
+  if(!state.pauseManual){
+    state.chars.forEach(c=>{
+      const r=c.el.getBoundingClientRect();
+      const target=targetFor(r.left+r.width/2);
+      c.cur=state.reduced?target:c.cur+(target-c.cur)*EASE;
+    });
+  }
+  render();
+  requestAnimationFrame(stepFrame);
+}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setRadius(v){state.radius=clampNum(Math.round(v),60,260);el('radiusVal').textContent=state.radius+'px';}
+function setMaxW(v){state.maxW=clampNum(Math.round(v),700,900);el('maxWVal').textContent=String(state.maxW);}
+function setGain(v){state.widthGain=clampNum(v,0,0.35);el('gainVal').textContent=state.widthGain.toFixed(2);}
+function announce(text){el('live').textContent=text;}
+function applyText(){
+  const raw=el('lineText').value;
+  const n=Array.from(raw).length;
+  if(n<2||n>16){state.rejectCount++;render();announce('文案需 2–16 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
+  state.text=raw;buildLine();announce('文案已应用');
+}
+function setReduced(on){state.reduced=!!on;}
+stage.addEventListener('pointermove',e=>{state.pointer={x:e.clientX,y:e.clientY,in:true};});
+stage.addEventListener('pointerleave',()=>{state.pointer.in=false;});
+el('radius').addEventListener('input',e=>setRadius(e.target.value));
+el('maxW').addEventListener('input',e=>setMaxW(e.target.value));
+el('gain').addEventListener('input',e=>setGain(e.target.value));
+el('applyTextBtn').addEventListener('click',applyText);
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻字重':'冻结字重';announce(state.pauseManual?'字重已冻结':'字重继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+buildLine();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(stepFrame);
+</script>
+</body>
+</html>

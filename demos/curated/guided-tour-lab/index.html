@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>引导巡演 · 目标高亮、步骤状态与跳过口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个虚构的小型工作台界面
+   （顶栏、侧栏、主区、操作按钮），巡演时整台罩上暗幕、当前目标被「挖洞」高亮，讲解卡贴着目标出现。
+   高亮口径：洞由目标元素的实测矩形派生（getBoundingClientRect 相对舞台换算 + 6px 外扩），
+   实现为一个定位 div 以巨型 box-shadow 充当暗幕（洞内透明、洞外半透明黑）——矩形只在步进与
+   resize 时重测，不逐帧量（量测即状态更新点，写明）；目标本体不被克隆、不被提层，洞只是光。
+   步进口径：tourStep 是唯一状态（−1 未开始 / 0..n−1 进行中 / n 已结束）；每步 {target 选择器， title， body}；
+   前进、后退、跳过（直达结束）、Esc 退出（与跳过分开计数：跳过是主动放弃、Esc 是中断，产品分析里是两种信号）；
+   结束后有完成态面板（走了几步、是否跳过），重演复位。
+   讲解卡口径：卡位由洞矩形派生——优先放目标下方，下方空间不足（洞底距舞台底 < 卡高估算 150px）翻到上方，
+   水平与洞左对齐并钳制在舞台内；卡内含步数指示（第 x / n 步）、上一步/下一步/跳过按钮，焦点在步进后
+   移到讲解卡（键盘用户不丢焦点），这是巡演无障碍的硬口径。
+   参数口径：本实验参数是规则不是手感——巡演步数固定 4 步（演示体量）；「允许点透」开关：
+   开时洞内目标可点击（巡演不阻塞操作），关时暗幕拦截全部指针（默认关，教学场景先看后做）；
+   暂停不适用于巡演（无时钟动画）。
+   读数口径：当前步、已完成步数（到达过最远步）、跳过次数、Esc 中断次数在读数区呈现，均可核对。
+   减少动效口径：洞与卡无位移动画（只有显隐），天然友好；CSS 侧 @media (prefers-reduced-motion: reduce)
+   关掉暗幕透明度过渡。
+   与 tooltip 的区别：提示是单点、无状态、随悬停；巡演是有序列、有状态机、有跳过语义的教学流程。
+   与 spotlight 的区别：聚光是呈现效果；巡演的洞只是手段，主体是步骤状态与讲解内容。
+   数据边界：舞台界面与讲解文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,.tour-card button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;background:#eef0ea;min-height:380px;overflow:hidden;padding:0}
+.mock-app{display:grid;grid-template-rows:46px 1fr;grid-template-columns:120px 1fr;height:380px}
+.mock-top{grid-column:1/-1;background:#26302a;color:#e8f0e6;display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:700}
+.mock-top .dot{width:9px;height:9px;border-radius:50%;background:#8fd18b}
+.mock-side{background:#dde3d8;padding:12px;font-size:13px;color:#43503f}
+.mock-side div{padding:6px 8px;border-radius:7px;margin-bottom:4px}
+.mock-side .on{background:#fff;font-weight:700}
+.mock-main{padding:16px}
+.mock-main h4{margin:0 0 8px}
+.mock-main p{margin:0 0 10px;color:#5c6a60;font-size:13px}
+.mock-main .mk-btn{border:1px solid #9db29a;background:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:13px;margin-right:8px}
+.tour-hole{position:absolute;border-radius:10px;box-shadow:0 0 0 9999px rgba(10,14,10,.62);z-index:6;pointer-events:none;transition:box-shadow 200ms ease}
+.tour-card{position:absolute;z-index:7;width:276px;background:#fff;border-radius:12px;box-shadow:0 14px 34px rgba(10,16,10,.35);padding:14px}
+.tour-card h5{margin:0 0 5px;font-size:15px}
+.tour-card p{margin:0 0 10px;font-size:13px;color:#43503f}
+.tour-card .trow{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tour-card .trow .grp{display:flex;gap:6px}
+.tour-card button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:13px}
+.tour-card button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.tour-card .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .tour-hole{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>引导巡演 · 目标高亮、步骤状态与跳过口径</h1>
+  <p class="sub">新手引导（coach marks）的独立实验：暗幕上为当前目标挖洞，洞的矩形由目标实测派生、只在步进时重测；讲解卡按空间自动翻位。跳过与 Esc 分开计数——在产品分析里，主动放弃和被打断是两种信号。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act primary" type="button" id="startBtn">开始巡演（4 步）</button>
+        <button class="act" type="button" id="passthroughBtn" aria-pressed="false">允许点透关</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statStep">未开始</b><span>当前步</span></div>
+        <div><b id="statFurthest">0</b><span>到达过最远步</span></div>
+        <div><b id="statSkip">0</b><span>跳过次数</span></div>
+        <div><b id="statEsc">0</b><span>Esc 中断次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">走到第 3 步时注意讲解卡的位置：目标在舞台下半部，卡会翻到目标上方——空间不够就翻面，这是卡位派生的规矩，不是写死的。开「允许点透」后，洞里的按钮能点了。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 虚构工作台</h2>
+      <div class="stage" id="tourStage">
+        <div class="mock-app">
+          <div class="mock-top"><span class="dot"></span>云岭工作台（虚构）<span style="margin-left:auto;font-weight:400;font-size:13px" id="mockBell">提醒 · 3</span></div>
+          <div class="mock-side" id="mockNav"><div class="on">今日简报</div><div>观测记录</div><div>设备状态</div><div>排班表</div></div>
+          <div class="mock-main">
+            <h4>今日简报</h4>
+            <p>上午雾散 09:40，午后风速 6 级。以下按钮均为虚构占位，巡演会依次讲到它们。</p>
+            <button class="mk-btn" type="button" id="mockPublish">发布简报</button>
+            <button class="mk-btn" type="button" id="mockExport">导出记录</button>
+          </div>
+        </div>
+        <div class="tour-hole" id="tourHole" hidden></div>
+        <div class="tour-card" id="tourCard" hidden tabindex="-1">
+          <h5 id="tourTitle"></h5>
+          <p id="tourBody"></p>
+          <div class="trow">
+            <span class="cnt" id="tourCount"></span>
+            <span class="grp">
+              <button type="button" id="tourSkip">跳过</button>
+              <button type="button" id="tourPrev">上一步</button>
+              <button type="button" id="tourNext" class="primary">下一步</button>
+            </span>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：巡演中 Esc 中断；步进后焦点自动移到讲解卡。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：新手引导巡演（guided tour / coach marks）为通用交互模式，无单一上游组件；本实验由 UI-Vault 独立实现（实测挖洞、卡位派生与跳过/Esc 分开计数口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。舞台界面与讲解为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：tourStep（−1 未开始 / 0..3 / 4 结束）/ furthest / skipCount / escCount / passthrough / holeRect。
+   洞矩形在步进与 resize 时由目标实测派生；讲解卡位由洞矩形派生（下空不足翻上）。 */
+const STEPS=[
+  {sel:'#mockBell',title:'先看提醒',body:'顶栏右侧是提醒入口，数字是未读数。巡演第一站先讲全局信息，再讲局部操作。'},
+  {sel:'#mockNav',title:'左侧导航',body:'四个分区在这里切换。当前项有白底标记，巡演的洞正框着整个导航区。'},
+  {sel:'#mockPublish',title:'发布简报',body:'主操作按钮在这。默认巡演中暗幕会拦住点击——先看后做；开「允许点透」后洞内可点。'},
+  {sel:'#mockExport',title:'导出记录',body:'次要操作在旁边。最后一步了，点「完成」结束巡演，或随时 Esc 中断（两者分开计数）。'}
+];
+const state={tourStep:-1,furthest:0,skipCount:0,escCount:0,passthrough:false};
+const el=id=>document.getElementById(id);
+const stage=el('tourStage'),hole=el('tourHole'),card=el('tourCard');
+function measureHole(){
+  const step=STEPS[state.tourStep];
+  if(!step)return;
+  const target=stage.querySelector(step.sel);
+  const sr=stage.getBoundingClientRect(),tr=target.getBoundingClientRect();
+  const pad=6;
+  const rect={x:tr.left-sr.left-pad,y:tr.top-sr.top-pad,w:tr.width+pad*2,h:tr.height+pad*2};
+  hole.style.left=rect.x+'px';hole.style.top=rect.y+'px';
+  hole.style.width=rect.w+'px';hole.style.height=rect.h+'px';
+  hole.style.pointerEvents=state.passthrough?'none':'auto';
+  /* 卡位：下方空间 < 170 则翻上方；水平对齐洞左、钳制舞台内 */
+  const stageH=stage.clientHeight,stageW=stage.clientWidth;
+  const below=stageH-(rect.y+rect.h);
+  const cardY=below<170?rect.y-160:rect.y+rect.h+10;
+  const cardX=Math.max(8,Math.min(rect.x,stageW-292));
+  card.style.left=cardX+'px';card.style.top=Math.max(8,cardY)+'px';
+}
+function render(){
+  const active=state.tourStep>=0&&state.tourStep<STEPS.length;
+  hole.hidden=!active;card.hidden=!active;
+  if(active){
+    const step=STEPS[state.tourStep];
+    el('tourTitle').textContent=step.title;
+    el('tourBody').textContent=step.body;
+    el('tourCount').textContent='第 '+(state.tourStep+1)+' / '+STEPS.length+' 步';
+    el('tourPrev').disabled=state.tourStep===0;
+    el('tourNext').textContent=state.tourStep===STEPS.length-1?'完成':'下一步';
+    measureHole();
+  }
+  el('statStep').textContent=state.tourStep===-1?'未开始':state.tourStep>=STEPS.length?'已结束':'第 '+(state.tourStep+1)+' 步';
+  el('statFurthest').textContent=String(state.furthest);
+  el('statSkip').textContent=String(state.skipCount);
+  el('statEsc').textContent=String(state.escCount);
+}
+function goTo(step,focusCard){
+  state.tourStep=step;
+  if(step>=0&&step<STEPS.length)state.furthest=Math.max(state.furthest,step+1);
+  render();
+  if(focusCard&&step>=0&&step<STEPS.length)card.focus();
+  if(step>=STEPS.length)announce('巡演完成，共走 '+state.furthest+' 步');
+  else if(step>=0)announce('巡演第 '+(step+1)+' 步：'+STEPS[step].title);
+}
+function announce(text){el('live').textContent=text;}
+el('startBtn').addEventListener('click',()=>{state.furthest=0;goTo(0,true);});
+el('tourNext').addEventListener('click',()=>goTo(state.tourStep+1,true));
+el('tourPrev').addEventListener('click',()=>goTo(state.tourStep-1,true));
+el('tourSkip').addEventListener('click',()=>{state.skipCount++;state.tourStep=STEPS.length;render();announce('已跳过巡演');});
+el('passthroughBtn').addEventListener('click',()=>{state.passthrough=!state.passthrough;el('passthroughBtn').setAttribute('aria-pressed',String(state.passthrough));el('passthroughBtn').textContent=state.passthrough?'允许点透开':'允许点透关';if(state.tourStep>=0&&state.tourStep<STEPS.length)measureHole();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&state.tourStep>=0&&state.tourStep<STEPS.length){
+    state.escCount++;state.tourStep=STEPS.length;render();announce('巡演被 Esc 中断');
+  }
+});
+window.addEventListener('resize',()=>{if(state.tourStep>=0&&state.tourStep<STEPS.length)measureHole();});
+render();
+</script>
+</body>
+</html>
