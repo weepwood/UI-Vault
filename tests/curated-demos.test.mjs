@@ -204,6 +204,8 @@ const curated=[
   {id:'true-focus-lab',events:['focusSentence','focusIndex','moveFocus','measureFrame','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
 
   {id:'fuzzy-text-lab',events:['fuzzyCanvas','drawFuzzy','fuzzIntensity','sliceText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'neon-gradient-card-lab',events:['neonCard','angleDeg','targetGlow','setRadius','setBorderPx','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 ];
 
 for(const item of curated){
