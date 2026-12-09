@@ -1003,5 +1003,221 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "浏览器"
     ],
     "badge": "官方文章"
+  },
+  {
+    "id": "magic-ui",
+    "title": "Magic UI",
+    "kind": "site",
+    "topic": "组件",
+    "source": "Magic UI",
+    "url": "https://magicui.design",
+    "summary": "基于 React、Tailwind 与 Motion 的动效组件库：跑马灯、Bento 网格、文字特效、发光按钮等，源码可直接复制进项目。",
+    "usage": "给落地页和产品页找现成动效组件时先来这里，复制源码后按自己 Token 调整。",
+    "tags": [
+      "React",
+      "Tailwind",
+      "动效",
+      "落地页"
+    ],
+    "badge": "源码"
+  },
+  {
+    "id": "aceternity-ui",
+    "title": "Aceternity UI",
+    "kind": "site",
+    "topic": "组件",
+    "source": "Aceternity",
+    "url": "https://ui.aceternity.com",
+    "summary": "视觉冲击力强的 React 组件库：聚光灯、动态背景、3D 卡片、Hero 大区块，shadcn 风格的复制粘贴模式。",
+    "usage": "需要吸睛的首屏和背景效果时来挑，挑完注意控制动效强度，别盖过内容。",
+    "tags": [
+      "React",
+      "Tailwind",
+      "Hero",
+      "背景"
+    ],
+    "badge": "源码"
+  },
+  {
+    "id": "react-bits",
+    "title": "React Bits",
+    "kind": "site",
+    "topic": "组件",
+    "source": "React Bits",
+    "url": "https://reactbits.dev",
+    "summary": "创意动效组件集合：动画背景、文字动画和交互小组件，提供 CSS 与 Tailwind 两种版本。",
+    "usage": "想给页面加一点不落俗套的动效点缀时来翻，单个组件粒度小、好摘取。",
+    "tags": [
+      "React",
+      "动效",
+      "背景",
+      "文字动画"
+    ],
+    "badge": "源码"
+  },
+  {
+    "id": "21st-dev",
+    "title": "21st.dev",
+    "kind": "site",
+    "topic": "组件",
+    "source": "21st.dev",
+    "url": "https://21st.dev",
+    "summary": "社区驱动的 React 组件集市，按组件类型浏览真实作者发布的组件，可预览效果并复制代码。",
+    "usage": "官方组件库里没有的长尾组件（特殊卡片、定价表、时间线）来这里淘。",
+    "tags": [
+      "React",
+      "社区",
+      "组件市场"
+    ],
+    "badge": "社区"
+  },
+  {
+    "id": "hyperui",
+    "title": "HyperUI",
+    "kind": "site",
+    "topic": "组件",
+    "source": "HyperUI",
+    "url": "https://www.hyperui.dev",
+    "summary": "免费的 Tailwind 区块库，纯 HTML 即可用：营销区块、表单、导航、弹窗等，无需 React。",
+    "usage": "做静态页或非 React 项目时，直接复制 HTML 区块改文案即可。",
+    "tags": [
+      "Tailwind",
+      "HTML",
+      "区块",
+      "免费"
+    ],
+    "badge": "源码"
+  },
+  {
+    "id": "origin-ui",
+    "title": "Origin UI",
+    "kind": "site",
+    "topic": "组件",
+    "source": "Origin UI",
+    "url": "https://originui.com",
+    "summary": "打磨精细的 React 表单与输入类组件：各类输入框、选择器、开关和通知，基于 Radix 与 Tailwind。",
+    "usage": "表单密集的产品页来这里找输入控件的完成度参考和源码。",
+    "tags": [
+      "React",
+      "表单",
+      "输入",
+      "Radix"
+    ],
+    "badge": "源码"
+  },
+  {
+    "id": "uiverse",
+    "title": "Uiverse",
+    "kind": "site",
+    "topic": "组件",
+    "source": "Uiverse 社区",
+    "url": "https://uiverse.io",
+    "summary": "社区共创的小组件库：按钮、加载动画、开关、卡片等，纯 CSS / Tailwind 代码可直接取用。",
+    "usage": "找单个小控件的灵感和现成代码时来逛，按热度排序挑完成度高的。",
+    "tags": [
+      "CSS",
+      "社区",
+      "小组件",
+      "按钮"
+    ],
+    "badge": "社区"
+  },
+  {
+    "id": "awwwards",
+    "title": "Awwwards",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "Awwwards",
+    "url": "https://www.awwwards.com",
+    "summary": "全球最知名的网页设计奖项画廊，评审按设计、可用性、创意和内容打分，可按类型、技术和颜色筛选。",
+    "usage": "找前沿视觉方向和交互野心时看获奖站；注意其作品偏视觉表现，产品 UX 模式别直接照搬。",
+    "tags": [
+      "画廊",
+      "获奖站",
+      "视觉",
+      "趋势"
+    ],
+    "badge": "画廊"
+  },
+  {
+    "id": "collect-ui",
+    "title": "Collect UI",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "Collect UI",
+    "url": "https://collectui.com",
+    "summary": "按单个组件类型收集的设计画廊：注册表单、定价表、404 页、导航等，每日更新。",
+    "usage": "只差某一个组件的设计参考时，按类型直达，不用翻整站案例。",
+    "tags": [
+      "画廊",
+      "组件",
+      "灵感"
+    ],
+    "badge": "画廊"
+  },
+  {
+    "id": "component-gallery",
+    "title": "The Component Gallery",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "The Component Gallery",
+    "url": "https://component.gallery",
+    "summary": "把各大真实设计系统里的同类组件并排汇总，适合看同一组件在不同系统中的命名与形态。",
+    "usage": "定组件清单和命名规范时来对照主流设计系统的做法。",
+    "tags": [
+      "画廊",
+      "设计系统",
+      "组件对照"
+    ],
+    "badge": "画廊"
+  },
+  {
+    "id": "lapa-ninja",
+    "title": "Lapa Ninja",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "Lapa Ninja",
+    "url": "https://www.lapa.ninja",
+    "summary": "七千多个落地页的全页截图画廊，可按类别、颜色和风格筛选。",
+    "usage": "做落地页前先看同品类的结构与排版套路，再定自己的版式。",
+    "tags": [
+      "画廊",
+      "落地页",
+      "全页截图"
+    ],
+    "badge": "画廊"
+  },
+  {
+    "id": "page-flows",
+    "title": "Page Flows",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "Page Flows",
+    "url": "https://pageflows.com",
+    "summary": "真实产品的用户流程录屏库：注册、结账、引导等完整流程带注释，可对照各家做法。",
+    "usage": "设计多步流程时看真实产品怎么串页面，比静态截图更接近实际体验。",
+    "tags": [
+      "画廊",
+      "用户流程",
+      "录屏",
+      "真实产品"
+    ],
+    "badge": "画廊"
+  },
+  {
+    "id": "css-design-awards",
+    "title": "CSS Design Awards",
+    "kind": "site",
+    "topic": "网页设计",
+    "source": "CSSDA",
+    "url": "https://www.cssdesignawards.com",
+    "summary": "侧重 CSS 与前端实现质量的网页设计奖项画廊，按 UI、UX 与创新打分。",
+    "usage": "想看视觉与前端完成度兼备的站点时来这里，和 Awwwards 互为补充。",
+    "tags": [
+      "画廊",
+      "获奖站",
+      "CSS"
+    ],
+    "badge": "画廊"
   }
 ];
