@@ -168,6 +168,12 @@ const curated=[
   {id:'color-picker-lab',events:['PRESETS','BACKGROUNDS','CHANNELS','HISTORY_MAX','AA_NORMAL','AA_LARGE','AAA_NORMAL','AAA_LARGE','clamp','wrapHue','rgbOf','hexOf','hslOfRgb','parseHex','linearChannel','luminanceOf','contrastOf','verdictOf','suggestionsOf','pushHistory','commitHistory','setColor','setChannel','stepChannel','applyHex','applyPreset','applyHistory','colorReadout','summary','resetAll','setFeedback','renderAll','announce','escapeHtml','aria-live','prefers-reduced-motion','w3.org/WAI/WCAG22/Understanding/contrast-minimum','developer.mozilla.org/en-US/docs/Web/CSS/color_value']},
 
   {id:'day-night-lab',events:['KEYFRAMES','SPEEDS','DT_CLAMP','wrapMinutes','wrapHue','hueDelta','segmentOf','skyColorOf','sunAltitudeOf','moonAltitudeOf','temperatureOf','periodOf','nextFrameOf','formatClock','rgbOf','hexOf','setTimeOfDay','stepTime','applyFrame','setSpeed','togglePlay','stepFrame','advanceTime','setReduced','timeReadout','summary','resetAll','setFeedback','renderAll','announce','escapeHtml','aria-live','aria-pressed','prefers-reduced-motion','developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method']},
+
+  {id:'glitch-text-lab',events:['glitchText','setIntensity','triggerGlitch','sliceCount','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'lamp-glow-lab',events:['lampStage','setHue','replayIntro','beamAngle','aria-live','prefers-reduced-motion','ui.aceternity.com/components/lamp-effect']},
+
+  {id:'link-preview-lab',events:['showPreview','hidePreview','placeCard','openDelay','closeDelay','aria-live','prefers-reduced-motion','ui.aceternity.com/components/link-preview']},
 ];
 
 for(const item of curated){

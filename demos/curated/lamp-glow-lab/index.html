@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灯光晕 · 锥形光束、辉光与升起入场口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线；舞台内部独立 Token：
+   --lamp-hue 灯光色相（190–360，默认 265 紫蓝）、--lamp-core 灯芯亮色、--beam-a / --beam-b 两束锥形光的渐变。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台最小高度 460px，灯体横置于舞台顶部中央、
+   宽 38%，标题位于光束落点（舞台高度 58% 处），字号 clamp(30px, 5.4vw, 54px)。
+   光束口径：两束光是两个 .beam 元素，各用 conic-gradient(from 180deg at 50% 0, transparent, 灯色 12%, transparent 24%)
+   画出扇形，再以 clip-path polygon 收成梯形光柱；左束 rotate(-tilt)、右束 rotate(+tilt)，tilt 由 beamAngle 派生
+   （半角 = beamAngle/2）。光束整体 opacity 与 blur 由 glow 派生，落点辉光 .halo 是径向渐变椭圆，宽随 beamWidth 派生。
+   灯芯口径：.lamp-bar 是灯体横杆（线性渐变 + 两侧暗角），下方 .lamp-line 是 2px 高亮线，宽度与光束顶宽一致；
+   灯的开关只改舞台的 .off 类（光束/辉光淡出、标题降亮），不销毁结构，便于读数对照。
+   入场口径：replayIntro() 重播入场——标题先 translateY(risePx) 且 opacity 0、光束 opacity 0，在 introMs 内
+   按 easeOutCubic 推进到落位；进度只经 stepFrame 的逻辑时钟推进（单步 dt 钳制 DT_CLAMP=100ms），
+   progress 是唯一入场状态，标题与光束的呈现由 progress 纯函数派生，任意时刻读数可核对。
+   参数口径：beamAngle 20–70°、beamWidth 30–90%、glow 0–100、hue 190–360、risePx 12–64、introMs 400–2400，
+   全部只经各自 setter 写入并钳制；改角度/宽度/色温当场重派生呈现、不重播入场（progress 不动）。
+   减少动效口径：prefers-reduced-motion 时入场直接落位（progress=1），replayIntro 只切到终态并给出说明；
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡。
+   与 aurora-field（背景效果实验室）的区别：对方是整页氛围背景的集合与调参台，光是环境；
+   本实验的光是有明确光源（灯体）、方向（双束夹角）和落点（标题）的舞台灯，参数围绕光束几何。
+   与 spotlight-lab（聚光灯卡片）的区别：对方的光跟随指针在卡片内移动；本实验的光源固定在顶部，
+   变化的是光束几何与入场进度，不跟随指针。
+   数据边界：标题与副文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border-radius:12px;background:#05060a;min-height:460px;overflow:hidden}
+.lamp-wrap{position:absolute;top:0;left:50%;transform:translateX(-50%);width:38%;display:flex;flex-direction:column;align-items:center;z-index:3}
+.lamp-bar{width:100%;height:14px;border-radius:0 0 10px 10px;background:linear-gradient(180deg,#3a3f4a,#14161c)}
+.lamp-line{height:2px;width:100%;background:hsl(var(--lamp-hue,265) 95% 78%);box-shadow:0 0 18px 2px hsl(var(--lamp-hue,265) 95% 65% / .8)}
+.beam{position:absolute;top:14px;left:50%;width:120%;height:78%;transform-origin:50% 0;pointer-events:none;z-index:1;
+  background:conic-gradient(from 180deg at 50% 0,transparent 0deg,hsl(var(--lamp-hue,265) 95% 70% / .20) 10deg,hsl(var(--lamp-hue,265) 95% 70% / .05) 20deg,transparent 30deg);
+  clip-path:polygon(44% 0,56% 0,88% 100%,12% 100%)}
+.beam.left{transform:translateX(-50%) rotate(-9deg)}
+.beam.right{transform:translateX(-50%) rotate(9deg)}
+.halo{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:70%;height:180px;border-radius:50%;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at center,hsl(var(--lamp-hue,265) 95% 68% / .35),transparent 65%);filter:blur(6px)}
+.stage-copy{position:absolute;left:0;right:0;top:56%;transform:translateY(-50%);text-align:center;z-index:2;padding:0 20px}
+.stage-copy h3{margin:0;color:#f5f7fa;font-size:clamp(30px,5.4vw,54px);font-weight:800;letter-spacing:.01em}
+.stage-copy p{color:#aab3bf;margin:10px 0 0;font-size:15px}
+.stage.off .beam,.stage.off .halo{opacity:0!important}
+.stage.off .lamp-line{background:#2a2e36;box-shadow:none}
+.stage.off .stage-copy h3{color:#6b7280}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .beam,.halo,.lamp-line{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>台灯光晕 · 锥形光束、辉光与升起入场口径</h1>
+  <p class="sub">参考 Aceternity UI 的 Lamp Effect 视觉方向独立重实现：固定灯体发出两束锥形光，标题在光里升起落位。光束夹角、落点宽度、辉光强度、色温与入场进度全部可调，呈现由状态纯函数派生。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="powerBtn" aria-pressed="true">关灯</button>
+        <button class="act" type="button" id="replayBtn">重播入场</button>
+      </div>
+      <div class="row">
+        <label for="angle">光束夹角</label>
+        <input id="angle" type="range" min="20" max="70" step="1" value="36">
+        <span class="rval" id="angleVal">36°</span>
+      </div>
+      <div class="row">
+        <label for="width">落点宽度</label>
+        <input id="width" type="range" min="30" max="90" step="2" value="62">
+        <span class="rval" id="widthVal">62%</span>
+      </div>
+      <div class="row">
+        <label for="glow">辉光强度</label>
+        <input id="glow" type="range" min="0" max="100" step="2" value="70">
+        <span class="rval" id="glowVal">70</span>
+      </div>
+      <div class="row">
+        <label for="hue">色温色相</label>
+        <input id="hue" type="range" min="190" max="360" step="2" value="265">
+        <span class="rval" id="hueVal">265</span>
+      </div>
+      <div class="row">
+        <label for="rise">升起距离</label>
+        <input id="rise" type="range" min="12" max="64" step="2" value="36">
+        <span class="rval" id="riseVal">36px</span>
+      </div>
+      <div class="row">
+        <label for="intro">入场时长</label>
+        <input id="intro" type="range" min="400" max="2400" step="100" value="1100">
+        <span class="rval" id="introVal">1100ms</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statProgress">100%</b><span>入场进度 progress</span></div>
+        <div><b id="statTilt">18°</b><span>单束倾角 tilt</span></div>
+        <div><b id="statGlow">0.70</b><span>光束不透明度 beamOpacity</span></div>
+        <div><b id="statPower">开</b><span>灯光状态</span></div>
+      </div>
+      <div class="feedback" id="feedback">改夹角、宽度与色温只重派生呈现，不重播入场；点「重播入场」可从升起距离处重新落位。</div>
+      <p class="muted">几何口径：单束倾角 = 夹角的一半；落点宽度同时决定辉光椭圆与光柱下摆的宽度，灯芯高亮线宽度恒等于灯体。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="lampStage">
+        <div class="beam left" id="beamLeft"></div>
+        <div class="beam right" id="beamRight"></div>
+        <div class="halo" id="halo"></div>
+        <div class="lamp-wrap"><div class="lamp-bar"></div><div class="lamp-line"></div></div>
+        <div class="stage-copy" id="stageCopy">
+          <h3 id="lampTitle">光落之处，字自升起</h3>
+          <p>一束有方向的光，比满屏发光更能把视线钉在标题上。</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：全部控件为原生元素。减少动效时入场直接落位到终态，不做升起位移。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://ui.aceternity.com/components/lamp-effect" target="_blank" rel="noreferrer">Aceternity UI · Lamp Effect</a>（站内自定义条款：免费层可用于个人/商用项目、禁止转售或再分发组件本身；本仓已登记 aceternity-ui 参考资产并注明该边界）；本页只借鉴视觉形态、独立重实现，未复制其代码、未引入依赖，锥形光束、辉光与入场进度派生均为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：power 灯开关 / beamAngle 光束夹角(°) / beamWidth 落点宽度(%) / glow 辉光(0–100) /
+   hue 色相 / risePx 升起距离 / introMs 入场时长 / progress 入场进度(0–1) / introStart 入场起始时刻。
+   呈现（两束倾角、辉光宽与不透明度、标题位移与透明度）全部由 render() 从状态纯函数派生：
+   tilt = beamAngle/2；beamOpacity = glow/100 × progress 的缓动值；标题位移 = risePx × (1 - easeOutCubic(progress))。 */
+const DT_CLAMP=100;
+const state={power:true,beamAngle:36,beamWidth:62,glow:70,hue:265,risePx:36,introMs:1100,progress:1,introStart:0,timeMs:0,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('lampStage'),beamLeft=el('beamLeft'),beamRight=el('beamRight'),halo=el('halo'),copy=el('stageCopy');
+function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
+function easeOutCubic(t){return 1-Math.pow(1-t,3);}
+function setHue(v){const n=Number(v);if(!Number.isFinite(n))return;state.hue=clamp(Math.round(n),190,360);el('hueVal').textContent=String(state.hue);render();}
+function setAngle(v){const n=Number(v);if(!Number.isFinite(n))return;state.beamAngle=clamp(Math.round(n),20,70);el('angleVal').textContent=state.beamAngle+'°';render();}
+function setWidth(v){const n=Number(v);if(!Number.isFinite(n))return;state.beamWidth=clamp(Math.round(n),30,90);el('widthVal').textContent=state.beamWidth+'%';render();}
+function setGlow(v){const n=Number(v);if(!Number.isFinite(n))return;state.glow=clamp(Math.round(n),0,100);el('glowVal').textContent=String(state.glow);render();}
+function setRise(v){const n=Number(v);if(!Number.isFinite(n))return;state.risePx=clamp(Math.round(n),12,64);el('riseVal').textContent=state.risePx+'px';render();}
+function setIntroMs(v){const n=Number(v);if(!Number.isFinite(n))return;state.introMs=clamp(Math.round(n),400,2400);el('introVal').textContent=state.introMs+'ms';}
+function setPower(on){state.power=!!on;el('powerBtn').setAttribute('aria-pressed',String(state.power));el('powerBtn').textContent=state.power?'关灯':'开灯';render();}
+function replayIntro(){
+  if(state.reduced){state.progress=1;setFeedback('减少动效已开启：入场直接落位到终态，不做升起位移。');render();return;}
+  state.progress=0;state.introStart=state.timeMs;
+  announce('入场重播开始');render();
+}
+function render(){
+  const tilt=state.beamAngle/2;
+  const eased=easeOutCubic(state.progress);
+  const beamOpacity=(state.glow/100)*eased;
+  stage.classList.toggle('off',!state.power);
+  stage.style.setProperty('--lamp-hue',String(state.hue));
+  beamLeft.style.transform='translateX(-50%) rotate('+(-tilt)+'deg)';
+  beamRight.style.transform='translateX(-50%) rotate('+tilt+'deg)';
+  beamLeft.style.opacity=String(beamOpacity);
+  beamRight.style.opacity=String(beamOpacity);
+  beamLeft.style.width=state.beamWidth*1.9+'%';
+  beamRight.style.width=state.beamWidth*1.9+'%';
+  halo.style.width=state.beamWidth*1.15+'%';
+  halo.style.opacity=String(beamOpacity*0.9);
+  const dy=state.risePx*(1-eased);
+  copy.style.transform='translateY(calc(-50% + '+dy+'px))';
+  copy.style.opacity=String(0.25+0.75*eased);
+  el('statProgress').textContent=Math.round(state.progress*100)+'%';
+  el('statTilt').textContent=tilt+'°';
+  el('statGlow').textContent=beamOpacity.toFixed(2);
+  el('statPower').textContent=state.power?'开':'关';
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(state.progress<1){
+    state.progress=clamp((state.timeMs-state.introStart)/state.introMs,0,1);
+    render();
+  }
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function setFeedback(text){el('feedback').textContent=text;}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;if(on)state.progress=1;render();}
+el('powerBtn').addEventListener('click',()=>setPower(!state.power));
+el('replayBtn').addEventListener('click',replayIntro);
+el('angle').addEventListener('input',e=>setAngle(e.target.value));
+el('width').addEventListener('input',e=>setWidth(e.target.value));
+el('glow').addEventListener('input',e=>setGlow(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('rise').addEventListener('input',e=>setRise(e.target.value));
+el('intro').addEventListener('input',e=>setIntroMs(e.target.value));
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+replayIntro();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
