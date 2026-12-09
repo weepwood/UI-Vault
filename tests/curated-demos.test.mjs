@@ -198,6 +198,12 @@ const curated=[
   {id:'rainbow-button-lab',events:['rainbowBtn','angleDeg','setRotateMs','toggleGlow','clickCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 
   {id:'tweet-card-lab',events:['tweetCard','formatCount','setTheme','setField','toggleLike','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'flickering-grid-lab',events:['flickerCanvas','tickCells','pokeCells','setChance','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'true-focus-lab',events:['focusSentence','focusIndex','moveFocus','measureFrame','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'fuzzy-text-lab',events:['fuzzyCanvas','drawFuzzy','fuzzIntensity','sliceText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
 ];
 
 for(const item of curated){
