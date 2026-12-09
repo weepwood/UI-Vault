@@ -236,6 +236,12 @@ const curated=[
   {id:'spring-drawer-lab',events:['sheetEl','decideSnap','goTo','sheetHandle','aria-live','prefers-reduced-motion']},
 
   {id:'pulse-rings-lab',events:['pulseCanvas','emit','beaconBtn','tick','aria-live','prefers-reduced-motion']},
+
+  {id:'cursor-glow-lab',events:['glowStage','glowHalo','glowCore','statLag','aria-live','prefers-reduced-motion']},
+
+  {id:'flip-counter-lab',events:['flipRow','buildCells','flipCell','setValue','aria-live','prefers-reduced-motion']},
+
+  {id:'parallax-gallery-lab',events:['panoStage','layoutLayers','layerSvg','panTarget','aria-live','prefers-reduced-motion']},
 ];
 
 for(const item of curated){
