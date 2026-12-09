@@ -196,10 +196,10 @@ function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAn
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setDirection(dir){
   if(!['left','right','up','down'].includes(dir))return;
-  const wasVertical=isVertical();state.direction=dir;
+  state.direction=dir;
   document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dir===dir)));
-  if(wasVertical!==isVertical())buildSets();
-  else{buildSets();}
+  /* 方向切换统一重建序列（纵向改列排布与外边距方向），loopOffset 不清零、由 reanchor 保相位 */
+  buildSets();
   render();
 }
 function setSpeed(v){state.speed=clampNum(v,20,200);el('speedVal').textContent=Math.round(state.speed)+'px/s';}
