@@ -6,7 +6,7 @@ export const COMPONENT_FAMILIES=Object.freeze([
   {name:'通知 · Toast',keywords:['消息提示','吐司通知'],ids:['toast-lab','toast-stack']},
   {name:'取色器 · Color Picker',keywords:['颜色选择','调色器'],ids:['color-picker-lab','color-picker-pro','animated-color-selector']},
   {name:'工具提示 · Tooltip',keywords:['悬停提示'],ids:['tooltip-lab','animated-tooltip-people']},
-  {name:'滑杆 · Slider',keywords:['滑块','数值滑杆'],ids:['slider-lab','elastic-range-slider','range-slider-wave','spring-detent-slider','visual-comparison-slider']},
+  {name:'滑杆 · Slider',keywords:['滑块','数值滑杆'],ids:['slider-lab','elastic-range-slider','range-slider-wave','spring-detent-slider','visual-comparison-slider','compare-slider-lab']},
   {name:'对话框 · Dialog',keywords:['弹窗','模态框','modal'],ids:['modal-dialog-lab','alert-dialog-lab','morphing-modal','liquid-orb-thinking-dialog']},
   {name:'菜单 · Menu',keywords:['下拉菜单','弹出菜单'],ids:['menu-button-lab','dropdown-menu','context-menu','floating-action-menu']},
   {name:'日期选择 · Date Picker',keywords:['日期选择器','日期输入'],ids:['date-input-lab','calendar-picker','date-range-picker']},
@@ -18,10 +18,11 @@ export const COMPONENT_FAMILIES=Object.freeze([
   {name:'骨架屏 · Skeleton',keywords:['加载占位','skeleton loading'],ids:['skeleton-load-lab','skeleton-shimmer']},
   {name:'计数徽章 · Badge',keywords:['未读徽章','计数角标','notification badge'],ids:['count-badge-lab','notification-badge-pop']},
   {name:'进度反馈 · Progress',keywords:['进度指示','progress indicator'],ids:['progress-bar-lab','continuous-progress-panel','scroll-progress-indicator']},
-  {name:'磁吸反馈 · Magnetic Hover',keywords:['磁吸交互','指针吸附','magnetic interaction'],ids:['magnetic-button','magnetic-hover-lab','magnetic-view-switcher']},
+  {name:'磁吸反馈 · Magnetic Hover',keywords:['磁吸交互','指针吸附','magnetic interaction'],ids:['magnetic-button','magnetic-hover-lab','magnetic-view-switcher','magnet-button-lab']},
   {name:'轮播浏览 · Carousel',keywords:['图版浏览','缩略图导航','image carousel'],ids:['carousel-lab','cylinder-carousel','preview-rail']},
-  {name:'分步流程 · Stepper',keywords:['多步骤表单','步骤指示','wizard'],ids:['multi-step-form-lab','adaptive-stepper']},
+  {name:'分步流程 · Stepper',keywords:['多步骤表单','步骤指示','wizard'],ids:['multi-step-form-lab','adaptive-stepper','wizard-lab']},
   {name:'命令面板 · Command Palette',keywords:['快捷启动器','动作搜索','command launcher'],ids:['command-palette','nexadesk-command-ui']}
+  ,{name:'跑马灯 · Marquee',keywords:['无缝滚动','循环横滚','marquee'],ids:['marquee-lab','marquee-loop','logo-loop-lab']}
 ].map(f=>Object.freeze({...f,keywords:Object.freeze(f.keywords),ids:Object.freeze(f.ids)})));
 const byId=new Map(COMPONENT_FAMILIES.flatMap(family=>family.ids.map(id=>[id,family])));
 export function componentFamilyOf(asset){

@@ -15,6 +15,7 @@ export const THEME_GROUPS=Object.freeze([
   {name:'蒸汽波 · Vaporwave',primary:'atlas-vaporwave',alternates:['website-style-vaporwave'],difference:'Atlas 聚焦复古数字界面；website_designs 提供粉青渐变、网络怀旧的网页案例与原始指南。'},
   {name:'日式侘寂 · Wabi-Sabi',primary:'atlas-zen',alternates:['website-style-wabi-sabi'],difference:'Atlas 提供克制的界面样板；website_designs 提供不完美、自然纹理的网页案例与原始指南。'},
   {name:'瑞士国际主义 · Swiss Style',primary:'atlas-swiss',alternates:['atlas-frame-swiss'],difference:'Atlas 聚焦网格与无衬线版式；Frame Lab 展示红色强调、排版驱动的后台。'}
+  ,{name:'柔和渐变 · Soft Gradient',primary:'atlas-soft-gradient',alternates:['website-style-soft-gradient'],difference:'Atlas 提供柔和渐变的界面样板；website_designs 提供同主题的网页案例与原始指南。'}
 ].map(group=>Object.freeze({...group,alternates:Object.freeze(group.alternates)})));
 const byId=new Map(THEME_GROUPS.flatMap(group=>[group.primary,...group.alternates].map(id=>[id,group])));
 export function consolidatedThemeOf(asset){
