@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复古网格 · 透视地平线、无限滚动与偏移派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底；
+   舞台 Token：--grid-hue 网格色相（默认 315 品红）、--sky-a / --sky-b 天空渐变两端，在 .stage 内定义。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台最小高 400px，上 55% 是天空
+   （渐变 + 一轮低悬的太阳圆盘），下 45% 是网格地面， 地平线位置由 horizon 参数微调（38–58%）。
+   透视口径：地面是一个绝对定位的平面层（.plane），以 transform: rotateX(tilt) 绕底边倾倒，
+   transform-origin 在底部；tilt（52–74°）越大地面越平、纵深越强。透视距离 perspective 写在舞台上（900px）。
+   网格口径：平面背景由两组 repeating-linear-gradient 画出（横线组与竖线组），格距 cellSize 一处定义；
+   滚动不是移动平面，而是改横线组的 background-position-y——offset 是唯一推进状态，
+   背景偏移 = offset 对 cellSize 取模，一格一循环，数学上无缝。
+   时序口径：stepFrame 逻辑时钟推进（单步 dt 钳制 DT_CLAMP=100ms），offset += 速度(px/s) × dt；
+   cycles 由 floor(offset / cellSize) 的变化累计；方向可切换（向地平线流入 / 向观众涌出），
+   切换只翻符号、offset 不动不跳。暂停分两路：手动按钮与舞台聚焦，任一生效即冻结 offset。
+   太阳口径：太阳圆盘是本地 CSS 圆形（渐变 + 横条遮罩的复古条纹），位置随 horizon 同步（底边贴地平线），
+   不随 offset 动——它是远景，不是地面的一部分，这条分工写明在此。
+   参数口径：speed 0–240px/s、tilt 52–74°、cellSize 24–72px、horizon 38–58%、hue 260–340，
+   全部只经 setter 写入并钳制；改 cellSize 时经 reanchor 把 offset 按新旧格距等比缩放，相位比例不变。
+   减少动效口径：prefers-reduced-motion 时 offset 不推进，网格静态呈现；参数与读数保留。
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉太阳的过渡。
+   与 aurora-field（背景效果实验室）的区别：对方是氛围光影背景集合；本实验是带透视几何的网格地面，
+   推进的是格距取模的偏移。与 lamp-glow-lab 的区别：对方是固定光源的舞台灯；本实验是整幅远景的纵深滚动。
+   数据边界：标题文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;border-radius:12px;overflow:hidden;min-height:400px;background:linear-gradient(180deg,#0d0221 0%,#2b0a4a 55%,#0d0221 100%);perspective:900px}
+.sun{position:absolute;left:50%;transform:translateX(-50%);width:190px;height:190px;border-radius:50%;
+  background:linear-gradient(180deg,#ffd319 0%,#ff2975 70%);z-index:1;
+  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent 63%,#000 68%,transparent 69%,#000 76%,transparent 77%,#000 86%,transparent 87%,#000 100%);
+  mask-image:linear-gradient(180deg,#000 62%,transparent 63%,#000 68%,transparent 69%,#000 76%,transparent 77%,#000 86%,transparent 87%,#000 100%)}
+.plane{position:absolute;left:-25%;right:-25%;bottom:-6%;height:75%;transform-origin:50% 100%;z-index:2;
+  background-image:
+    repeating-linear-gradient(0deg,hsl(var(--grid-hue,315) 95% 62% / .85) 0 2px,transparent 2px var(--cell,44px)),
+    repeating-linear-gradient(90deg,hsl(var(--grid-hue,315) 95% 62% / .55) 0 2px,transparent 2px var(--cell,44px));
+  background-color:rgba(10,2,24,.25)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:50%;z-index:3;pointer-events:none;
+  background:linear-gradient(180deg,rgba(13,2,33,.55),transparent 30%)}
+.stage-copy{position:absolute;left:0;right:0;top:12%;text-align:center;z-index:4;padding:0 16px}
+.stage-copy h3{margin:0;color:#fff;font-size:clamp(24px,4.4vw,40px);font-weight:800;letter-spacing:.06em;text-shadow:0 0 24px hsl(var(--grid-hue,315) 95% 65% / .8)}
+.stage-copy p{color:#d9c8f5;margin:6px 0 0;font-size:14px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .sun{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>复古网格 · 透视地平线、无限滚动与偏移派生</h1>
+  <p class="sub">参考 Magic UI 的 Retro Grid 视觉方向独立重实现：透视倾倒的网格地面向地平线无限滚动，偏移按格距取模实现无缝。速度、倾角、格距、地平线与色相可调，改格距时相位等比衔接不跳位。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">反向涌出</button>
+      </div>
+      <div class="row">
+        <label for="speed">滚动速度</label>
+        <input id="speed" type="range" min="0" max="240" step="5" value="90">
+        <span class="rval" id="speedVal">90px/s</span>
+      </div>
+      <div class="row">
+        <label for="tilt">透视倾角</label>
+        <input id="tilt" type="range" min="52" max="74" step="1" value="63">
+        <span class="rval" id="tiltVal">63°</span>
+      </div>
+      <div class="row">
+        <label for="cell">格距</label>
+        <input id="cell" type="range" min="24" max="72" step="2" value="44">
+        <span class="rval" id="cellVal">44px</span>
+      </div>
+      <div class="row">
+        <label for="horizon">地平线</label>
+        <input id="horizon" type="range" min="38" max="58" step="1" value="48">
+        <span class="rval" id="horizonVal">48%</span>
+      </div>
+      <div class="row">
+        <label for="hue">网格色相</label>
+        <input id="hue" type="range" min="260" max="340" step="2" value="315">
+        <span class="rval" id="hueVal">315</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statOffset">0px</b><span>背景偏移 scrollOffset</span></div>
+        <div><b id="statCycles">0</b><span>累计格数 cycles</span></div>
+        <div><b id="statPhase">0%</b><span>格内相位</span></div>
+        <div><b id="statRun">运行中</b><span>推进状态</span></div>
+      </div>
+      <div class="feedback" id="feedback">偏移每满一格就取模回绕，所以滚动永远无缝；把格距从 44 改到 72，偏移会按比例衔接、画面不跳。</div>
+      <p class="muted">太阳是远景、不随偏移动；只有地面横线组吃偏移，竖线组静止——这是透视滚动里唯一正确的分工。</p>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="retroStage" tabindex="0" aria-label="复古网格舞台，聚焦时暂停滚动">
+        <div class="sun" id="sunEl"></div>
+        <div class="plane" id="planeEl"></div>
+        <div class="fade"></div>
+        <div class="stage-copy">
+          <h3>NEON HORIZON</h3>
+          <p>向地平线开过去，别回头。</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台聚焦即暂停；全部控件为原生元素。减少动效时网格静态呈现。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Retro Grid 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/retro-grid）；本页为独立重实现，未复制其源码、未引入依赖，透视几何、偏移取模与相位衔接口径均为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：scrollOffset 已滚距离(px，带符号) / cycles 累计格数 / speed 速度 / tilt 倾角 /
+   cellSize 格距 / horizon 地平线(%) / hue 色相 / direction 方向(1 流入|-1 涌出) / paused / focusHold。
+   呈现由 render() 派生：横线组 background-position-y = scrollOffset 对 cellSize 取模；
+   平面 transform = rotateX(tilt)；太阳底边贴 horizon。改格距经 reanchor 等比缩放 scrollOffset，相位比例不变。 */
+const DT_CLAMP=100;
+const state={scrollOffset:0,cycles:0,speed:90,tilt:63,cellSize:44,horizon:48,hue:315,direction:1,paused:false,focusHold:false,timeMs:0,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('retroStage'),plane=el('planeEl'),sun=el('sunEl');
+function mod(n,m){return ((n%m)+m)%m;}
+function render(){
+  const off=mod(state.scrollOffset,state.cellSize);
+  plane.style.setProperty('--cell',state.cellSize+'px');
+  plane.style.backgroundPosition='0 '+off+'px, 0 0';
+  plane.style.transform='rotateX('+state.tilt+'deg)';
+  stage.style.setProperty('--grid-hue',String(state.hue));
+  const sunBottom=(100-state.horizon);
+  sun.style.bottom='calc('+sunBottom+'% - 96px)';
+  plane.style.height=(state.horizon+27)+'%';
+  el('statOffset').textContent=Math.round(off)+'px';
+  el('statCycles').textContent=String(state.cycles);
+  el('statPhase').textContent=Math.round(off/state.cellSize*100)+'%';
+  el('statRun').textContent=isRunning()?'运行中':'已暂停';
+}
+function isRunning(){return !state.paused&&!state.focusHold&&!state.reduced&&state.speed>0;}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  state.timeMs+=step;
+  if(isRunning()){
+    const before=Math.floor(state.scrollOffset/state.cellSize);
+    state.scrollOffset+=state.direction*state.speed*step/1000;
+    const after=Math.floor(state.scrollOffset/state.cellSize);
+    if(after!==before)state.cycles+=Math.abs(after-before);
+    render();
+  }
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function reanchor(oldCell,newCell){state.scrollOffset=state.scrollOffset*newCell/oldCell;}
+function setSpeed(v){state.speed=clampNum(v,0,240);el('speedVal').textContent=Math.round(state.speed)+'px/s';render();}
+function setTilt(v){state.tilt=clampNum(v,52,74);el('tiltVal').textContent=Math.round(state.tilt)+'°';render();}
+function setCellSize(v){const next=clampNum(Math.round(v),24,72);if(next!==state.cellSize){reanchor(state.cellSize,next);state.cellSize=next;}el('cellVal').textContent=state.cellSize+'px';render();}
+function setHorizon(v){state.horizon=clampNum(v,38,58);el('horizonVal').textContent=Math.round(state.horizon)+'%';render();}
+function setHue(v){state.hue=clampNum(Math.round(v),260,340);el('hueVal').textContent=String(state.hue);render();}
+function setPaused(on){state.paused=!!on;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续':'暂停';render();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;render();}
+el('pauseBtn').addEventListener('click',()=>{setPaused(!state.paused);announce(state.paused?'已暂停滚动':'已继续滚动');});
+el('dirBtn').addEventListener('click',()=>{state.direction=state.direction===1?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.direction===-1));el('dirBtn').textContent=state.direction===1?'反向涌出':'正向流入';render();});
+el('speed').addEventListener('input',e=>setSpeed(e.target.value));
+el('tilt').addEventListener('input',e=>setTilt(e.target.value));
+el('cell').addEventListener('input',e=>setCellSize(e.target.value));
+el('horizon').addEventListener('input',e=>setHorizon(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+stage.addEventListener('focus',()=>{state.focusHold=true;render();});
+stage.addEventListener('blur',()=>{state.focusHold=false;render();});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

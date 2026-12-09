@@ -180,6 +180,12 @@ const curated=[
   {id:'electric-border-lab',events:['voltStage','setChaos','tick','glowOpacity','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
 
   {id:'icon-cloud-lab',events:['cloudStage','spherePoint','rotatePoint','buildPoints','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'retro-grid-lab',events:['retroStage','scrollOffset','setTilt','setSpeed','reanchor','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'word-rotate-lab',events:['wordRotate','nextWord','setMode','switchCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'lens-lab',events:['lensStage','lensZoom','placeLens','setZoom','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 ];
 
 for(const item of curated){
