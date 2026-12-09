@@ -212,6 +212,12 @@ const curated=[
   {id:'circular-text-lab',events:['ringWrap','rotationDeg','stepDeg','applyText','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
 
   {id:'scroll-velocity-lab',events:['bandTrack','velocity','bandOffset','effectiveSpeed','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'shimmer-button-lab',events:['mainBtn','sweepPhase','sheenCss','setMode','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'evervault-card-lab',events:['vaultCanvas','buildField','cellCenter','setGlowR','aria-live','prefers-reduced-motion','ui.aceternity.com']},
+
+  {id:'interactive-grid-lab',events:['gridCanvas','buildGrid','inject','pulseCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 ];
 
 for(const item of curated){

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流光按钮 · 扫光相位、带宽派生与触发口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台深色，中央一个流光主按钮，
+   下方一个同结构静止对照按钮（相位冻结、流光关），两者的差异只许来自相位与开关，不许来自结构。
+   相位口径：sweepPhase（0–1）是唯一动画状态，由 stepFrame 逻辑时钟按 sweepMs 一圈推进（单步 dt 钳制 100ms）；
+   流光带中心位置 = -带宽 + phase × (100% + 2×带宽)，由 linear-gradient 的色标位置在 render() 里按公式重写，
+   不用 CSS 关键帧——相位可读、可核对、可被悬停/点击干预，这是它和纯 CSS 流光的分工。
+   带宽口径：bandPct（8–40%）是流光带占按钮宽的比例，渐变三段色标（起 = 中心−带宽/2、止 = 中心+带宽/2）
+   全部由中心与带宽派生；流光色相 hue 可调，底色固定深色——流光是「一道光扫过」，不是整钮变色。
+   触发口径：三种推进模式——常扫（相位匀速循环）、悬停扫（静止时相位停在圈外，悬停/聚焦才推进）、
+   点击扫（每次点击从圈外重扫一遍，扫完停住）。模式是状态机不是三套代码：推进条件不同、相位公式同一条。
+   计数口径：sweepCount 在相位跨过 1（完整扫过一遍）时 +1，点击与计数都经 announce 播报。
+   参数口径：sweepMs 600–4000、bandPct 8–40、hue 0–360 全部经 setter 钳制；
+   暂停分手动与聚焦对照区两路（任一生效冻结主按钮相位，对照按钮本来就不动）。
+   读数口径：sweepPhase 百分比、带中心位置（百分比，可按公式手算）、sweepCount、clickCount 在读数区呈现。
+   减少动效口径：prefers-reduced-motion 时流光静态化——相位固定在 0.5（光带停在按钮中央可见）、
+   点击扫模式下点击只计数不播相位；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉按钮过渡。
+   与 rainbow-button-lab 的区别：对方是 conic 彩环绕边框旋转；本实验是一道线性光带横扫按钮表面，环与扫是两种光。
+   与 shine-text 的区别：对方光扫的是文字本身；本实验光扫的是按钮表面，文字在光带之下保持可读（光带透明度受控）。
+   数据边界：按钮文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:#0b0e13;border:1px solid var(--line);border-radius:12px;padding:52px 20px;display:flex;flex-direction:column;align-items:center;gap:30px}
+.shimmer-btn{position:relative;overflow:hidden;border:1px solid #2c3442;border-radius:999px;background:#161c26;color:#eef3fa;font-size:17px;font-weight:600;padding:15px 40px;cursor:pointer;transition:transform 120ms ease}
+.shimmer-btn:hover{transform:translateY(-1px)}
+.shimmer-btn .sheen{position:absolute;inset:0;pointer-events:none}
+.shimmer-btn .label{position:relative;z-index:1}
+.stage-label{color:#9aa3af;font-size:13px;margin-top:-18px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .shimmer-btn{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>流光按钮 · 扫光相位、带宽派生与触发口径</h1>
+  <p class="sub">参考 Magic UI 的 Shimmer Button 视觉方向独立重实现：一道光带横扫按钮表面，相位是唯一动画状态、由逻辑时钟推进（不是 CSS 关键帧），带中心与色标全部按公式派生；常扫、悬停扫、点击扫三种触发共用同一条相位公式，只是推进条件不同。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row" role="group" aria-label="触发模式">
+        <button class="act" type="button" data-mode="always" aria-pressed="true">常扫</button>
+        <button class="act" type="button" data-mode="hover" aria-pressed="false">悬停扫</button>
+        <button class="act" type="button" data-mode="click" aria-pressed="false">点击扫</button>
+      </div>
+      <div class="row">
+        <label for="sweep">一遍时长</label>
+        <input id="sweep" type="range" min="600" max="4000" step="100" value="1800">
+        <span class="rval" id="sweepVal">1.8s</span>
+      </div>
+      <div class="row">
+        <label for="band">光带宽度</label>
+        <input id="band" type="range" min="8" max="40" step="2" value="22">
+        <span class="rval" id="bandVal">22%</span>
+      </div>
+      <div class="row">
+        <label for="hue">流光色相</label>
+        <input id="hue" type="range" min="0" max="360" step="5" value="205">
+        <span class="rval" id="hueVal">205</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPhase">0%</b><span>扫光相位 sweepPhase</span></div>
+        <div><b id="statCenter">—</b><span>光带中心（派生）</span></div>
+        <div><b id="statSweeps">0</b><span>完整扫过 sweepCount</span></div>
+        <div><b id="statClicks">0</b><span>点击次数 clickCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">切到「点击扫」：光带会停在圈外，每点一次完整重扫一遍。再切「悬停扫」把指针放上按钮——推进条件变了，相位公式没变。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="shimmerStage">
+        <button class="shimmer-btn" type="button" id="mainBtn">
+          <span class="sheen" id="sheenMain"></span>
+          <span class="label">开始使用（虚构）</span>
+        </button>
+        <div class="stage-label">主按钮 · 相位驱动</div>
+        <button class="shimmer-btn" type="button" id="stillBtn" tabindex="-1" aria-hidden="true">
+          <span class="sheen" id="sheenStill"></span>
+          <span class="label">开始使用（虚构）</span>
+        </button>
+        <div class="stage-label">静止对照 · 相位冻结在圈外（不进 Tab 顺序）</div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：主按钮可聚焦（回车/空格点击）；悬停扫模式下聚焦同样触发推进。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Shimmer Button 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/shimmer-button）；本页为独立重实现，未复制其源码、未引入依赖，相位推进、带宽派生与三模式状态机为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：sweepPhase 唯一动画状态 / mode（always|hover|click）/ sweepMs / bandPct / hue /
+   hovering / sweeping（click 模式的一遍进行中）/ sweepCount / clickCount / paused 两路。
+   带中心 = -band + phase × (100 + 2×band)，渐变三段色标由中心与带宽在 render() 派生重写。 */
+const DT_CLAMP=100;
+const state={sweepPhase:0,mode:'always',sweepMs:1800,bandPct:22,hue:205,hovering:false,focusHold:false,sweeping:false,sweepCount:0,clickCount:0,pauseManual:false,reduced:false};
+const el=id=>document.getElementById(id);
+const mainBtn=el('mainBtn');
+function centerPct(){return -state.bandPct+state.sweepPhase*(100+2*state.bandPct);}
+function sheenCss(hue){
+  const c=centerPct(),half=state.bandPct/2;
+  const col=a=>'hsla('+hue+',95%,72%,'+a+')';
+  return 'linear-gradient(105deg, transparent '+(c-half)+'%, '+col(0.55)+' '+c+'%, transparent '+(c+half)+'%)';
+}
+function render(){
+  el('sheenMain').style.background=sheenCss(state.hue);
+  el('sheenStill').style.background=sheenCss(state.hue);
+  /* 对照按钮的相位冻结在圈外：用 phase=0 的中心（-band）绘制，即中心在按钮外、不可见 */
+  const c0=-state.bandPct,half=state.bandPct/2;
+  const col=a=>'hsla('+state.hue+',95%,72%,'+a+')';
+  el('sheenStill').style.background='linear-gradient(105deg, transparent '+(c0-half)+'%, '+col(0.55)+' '+c0+'%, transparent '+(c0+half)+'%)';
+  el('statPhase').textContent=Math.round(state.sweepPhase*100)+'%';
+  el('statCenter').textContent=centerPct().toFixed(0)+'%';
+  el('statSweeps').textContent=String(state.sweepCount);
+  el('statClicks').textContent=String(state.clickCount);
+}
+function advancing(){
+  if(state.reduced||state.pauseManual)return false;
+  if(state.mode==='always')return true;
+  if(state.mode==='hover')return state.hovering||state.focusHold;
+  return state.sweeping; /* click */
+}
+function stepFrame(dt){
+  const step=Math.min(dt,DT_CLAMP);
+  if(advancing()){
+    state.sweepPhase+=step/state.sweepMs;
+    if(state.sweepPhase>=1){
+      state.sweepPhase=state.mode==='click'?1:state.sweepPhase-1;
+      state.sweepCount++;
+      if(state.mode==='click'){state.sweeping=false;state.sweepPhase=0;}
+    }
+  }
+  render();
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setSweepMs(v){state.sweepMs=clampNum(Math.round(v),600,4000);el('sweepVal').textContent=(state.sweepMs/1000).toFixed(1)+'s';}
+function setBand(v){state.bandPct=clampNum(Math.round(v),8,40);el('bandVal').textContent=state.bandPct+'%';render();}
+function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);render();}
+function announce(text){el('live').textContent=text;}
+function setMode(mode){
+  if(!['always','hover','click'].includes(mode))return;
+  state.mode=mode;state.sweeping=false;
+  if(mode!=='always')state.sweepPhase=0;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  render();
+}
+function setReduced(on){state.reduced=!!on;if(on){state.sweepPhase=0.5;}render();}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+el('sweep').addEventListener('input',e=>setSweepMs(e.target.value));
+el('band').addEventListener('input',e=>setBand(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'流光已暂停':'流光继续');});
+mainBtn.addEventListener('pointerenter',()=>{state.hovering=true;});
+mainBtn.addEventListener('pointerleave',()=>{state.hovering=false;});
+mainBtn.addEventListener('focus',()=>{state.focusHold=true;});
+mainBtn.addEventListener('blur',()=>{state.focusHold=false;});
+mainBtn.addEventListener('click',()=>{
+  state.clickCount++;
+  if(state.mode==='click'&&!state.reduced){state.sweepPhase=0;state.sweeping=true;}
+  announce('按钮已点击，第 '+state.clickCount+' 次');
+  render();
+});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

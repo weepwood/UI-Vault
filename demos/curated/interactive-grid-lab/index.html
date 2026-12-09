@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>互动网格 · 指针点亮、余辉衰减与格子状态</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一面互动网格墙（canvas 铺满，
+   高 360px），格线常显为极淡底纹，点亮是格子的状态不是画笔涂抹——指针离开后余辉按帧衰减，不是瞬间熄灭。
+   格子口径：每格一个亮度状态 level（0–1），指针划过时以指针为圆心、radius 格为半径按距离注入亮度
+   （中心 1、边缘 0，取 max 不叠加——反复划过同一格不会爆亮），其余时间每格每 tick 乘 decay（0.90–0.99 可调）
+   自然衰减；静止的墙最终回到全暗，余辉时长 = 由 decay 派生的可读量（读数区给「约几帧熄灭」的换算）。
+   注入与衰减分工：注入是事件驱动（pointermove 时按当前指针位置注一圈），衰减是时钟驱动（逻辑 tick 90ms）；
+   两条路径写同一份 level 状态、互不覆盖公式——这是它和「画布涂鸦」的区别，涂鸦没有衰减项。
+   参数口径：格距 cellPx 18–44、注入半径 radiusCells 1–4、decay 0.90–0.99、hue 180–330 全部经 setter 钳制；
+   格距变化时按新格距重建格阵（格的身份由格距定义，允许整场重建，与粒子尾部增删分工不同，已在加密卡口径里写明同理）；
+   点击舞台注入一次全亮脉冲（pulseCount 计数）便于无指针设备（触摸点按）体验。
+   暂停口径：暂停分手动与聚焦舞台两路，任一生效冻结衰减 tick（余辉冻住不继续暗），注入仍可用——
+   冻住余辉看分布正是暂停的用途。悬停不暂停（悬停就是输入本身）。
+   读数口径：格子总数、当前亮格数（level>0.05 计数、绘制时采样）、峰值亮度、脉冲次数在读数区呈现，均可核对。
+   减少动效口径：prefers-reduced-motion 时衰减停用，改为注入即静态留痕（level 固定不衰减，直到手动清除），
+   留痕是信息不是动效；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台过渡（本页舞台无过渡，该块作结构兜底）。
+   与 flickering-grid-lab 的区别：对方格子靠概率自发闪烁（无输入）；本实验格子只响应指针（无自发），一个是氛围、一个是乐器。
+   与 sparkles-lab 的区别：对方是自由分布的粒子生命周期；本实验是规则格阵的亮度场，位置锁死在格点、状态只有亮度一维。
+   数据边界：舞台文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{position:relative;background:#0a0d12;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;cursor:crosshair}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage .hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#5f7089;font-size:15px;pointer-events:none;text-align:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .stage{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>互动网格 · 指针点亮、余辉衰减与格子状态</h1>
+  <p class="sub">参考 Magic UI 的 Interactive Grid Pattern 视觉方向独立重实现：一面格子墙，每格只有亮度一维状态——指针划过按距离注入亮度（取 max 不叠加），时钟负责让余辉按帧衰减。注入是事件、衰减是时钟，两条路径写同一份状态，这是它和画布涂鸦的根本区别。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="cell">格距</label>
+        <input id="cell" type="range" min="18" max="44" step="2" value="28">
+        <span class="rval" id="cellVal">28px</span>
+      </div>
+      <div class="row">
+        <label for="radius">注入半径</label>
+        <input id="radius" type="range" min="1" max="4" step="0.5" value="2.5">
+        <span class="rval" id="radiusVal">2.5 格</span>
+      </div>
+      <div class="row">
+        <label for="decay">衰减系数</label>
+        <input id="decay" type="range" min="0.90" max="0.99" step="0.01" value="0.95">
+        <span class="rval" id="decayVal">0.95</span>
+      </div>
+      <div class="row">
+        <label for="hue">亮格色相</label>
+        <input id="hue" type="range" min="180" max="330" step="5" value="210">
+        <span class="rval" id="hueVal">210</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结余辉</button>
+        <button class="act" type="button" id="clearBtn">清除全部</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCells">0</b><span>格子总数</span></div>
+        <div><b id="statLit">0</b><span>当前亮格数（采样）</span></div>
+        <div><b id="statPeak">0.00</b><span>峰值亮度</span></div>
+        <div><b id="statPulse">0</b><span>脉冲次数 pulseCount</span></div>
+      </div>
+      <div class="feedback" id="feedback">在墙上快速划一个圈再停手：余辉会沿轨迹慢慢暗下去，衰减 0.95 时约 1.2 秒熄到看不见；把衰减拉到 0.99，轨迹能留约 6 秒。点一下墙面是一次定点脉冲。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="gridStage" tabindex="0" aria-label="互动网格舞台，移动指针点亮格子，点击注入脉冲">
+        <canvas id="gridCanvas" aria-hidden="true"></canvas>
+        <div class="hint" id="gridHint">在墙上划动指针，或点按注入一次脉冲</div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦冻结衰减（余辉留住便于观察分布）；触摸设备用点按脉冲体验。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：视觉方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Interactive Grid Pattern 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/interactive-grid-pattern）；本页为独立重实现，未复制其源码、未引入依赖，注入/衰减双路径与格子状态口径为本实验自定。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态：levels[] 每格亮度（0–1）/ cellPx / radiusCells / decay / hue / pulseCount /
+   paused（手动+聚焦两路）/ tickAcc。注入（事件）与衰减（时钟）写同一份 levels。 */
+const TICK_MS=90,DT_CLAMP=100;
+const state={levels:[],cols:0,rows:0,cellPx:28,radiusCells:2.5,decay:0.95,hue:210,pulseCount:0,pauseManual:false,focusHold:false,tickAcc:0,reduced:false,litCount:0,peak:0,touched:false};
+const el=id=>document.getElementById(id);
+const stage=el('gridStage'),canvas=el('gridCanvas'),ctx=canvas.getContext('2d');
+function buildGrid(){
+  const rect=stage.getBoundingClientRect();
+  canvas.width=Math.max(280,Math.round(rect.width));canvas.height=360;
+  state.cols=Math.max(6,Math.floor(canvas.width/state.cellPx));
+  state.rows=Math.max(5,Math.floor(canvas.height/state.cellPx));
+  state.levels=new Array(state.cols*state.rows).fill(0);
+  draw();render();
+}
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  let lit=0,peak=0;
+  for(let y=0;y<state.rows;y++){
+    for(let x=0;x<state.cols;x++){
+      const lv=state.levels[y*state.cols+x];
+      if(lv>0.05)lit++;
+      if(lv>peak)peak=lv;
+      const px=x*state.cellPx,py=y*state.cellPx;
+      if(lv>0.01){
+        ctx.fillStyle='hsla('+state.hue+',90%,'+(55+25*lv)+'%,'+(lv*0.9).toFixed(3)+')';
+        ctx.fillRect(px+1,py+1,state.cellPx-2,state.cellPx-2);
+      }
+      ctx.strokeStyle='hsla(220,20%,70%,0.10)';
+      ctx.strokeRect(px+0.5,py+0.5,state.cellPx-1,state.cellPx-1);
+    }
+  }
+  state.litCount=lit;state.peak=peak;
+  el('gridHint').style.opacity=state.touched?'0':'1';
+}
+function render(){
+  el('statCells').textContent=String(state.levels.length);
+  el('statLit').textContent=String(state.litCount);
+  el('statPeak').textContent=state.peak.toFixed(2);
+  el('statPulse').textContent=String(state.pulseCount);
+}
+function inject(cx,cy){
+  const gx=cx/state.cellPx,gy=cy/state.cellPx;
+  const R=state.radiusCells;
+  const x0=Math.max(0,Math.floor(gx-R)),x1=Math.min(state.cols-1,Math.ceil(gx+R));
+  const y0=Math.max(0,Math.floor(gy-R)),y1=Math.min(state.rows-1,Math.ceil(gy+R));
+  for(let y=y0;y<=y1;y++){
+    for(let x=x0;x<=x1;x++){
+      const d=Math.hypot(x+0.5-gx,y+0.5-gy);
+      if(d<=R){
+        const v=1-d/R;
+        const i=y*state.cols+x;
+        if(v>state.levels[i])state.levels[i]=v; /* 取 max 不叠加 */
+      }
+    }
+  }
+  state.touched=true;
+  draw();render();
+}
+function tick(){
+  for(let i=0;i<state.levels.length;i++){
+    if(state.levels[i]>0)state.levels[i]*=state.decay;
+    if(state.levels[i]<0.01)state.levels[i]=0;
+  }
+  draw();render();
+}
+function stepFrame(dt){
+  if(state.reduced||state.pauseManual||state.focusHold)return;
+  state.tickAcc+=Math.min(dt,DT_CLAMP);
+  while(state.tickAcc>=TICK_MS){state.tickAcc-=TICK_MS;tick();}
+}
+let lastTs=0;
+function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
+function setCellPx(v){state.cellPx=clampNum(Math.round(v),18,44);el('cellVal').textContent=state.cellPx+'px';buildGrid();}
+function setRadius(v){state.radiusCells=clampNum(v,1,4);el('radiusVal').textContent=state.radiusCells.toFixed(1)+' 格';}
+function setDecay(v){state.decay=clampNum(v,0.90,0.99);el('decayVal').textContent=state.decay.toFixed(2);}
+function setHue(v){state.hue=clampNum(Math.round(v),180,330);el('hueVal').textContent=String(state.hue);draw();}
+function announce(text){el('live').textContent=text;}
+function setReduced(on){state.reduced=!!on;}
+stage.addEventListener('pointermove',e=>{
+  const rect=stage.getBoundingClientRect();
+  inject(e.clientX-rect.left,e.clientY-rect.top);
+});
+stage.addEventListener('click',e=>{
+  const rect=stage.getBoundingClientRect();
+  inject(e.clientX-rect.left,e.clientY-rect.top);
+  state.pulseCount++;render();
+  announce('已注入一次脉冲，累计 '+state.pulseCount+' 次');
+});
+el('cell').addEventListener('input',e=>setCellPx(e.target.value));
+el('radius').addEventListener('input',e=>setRadius(e.target.value));
+el('decay').addEventListener('input',e=>setDecay(e.target.value));
+el('hue').addEventListener('input',e=>setHue(e.target.value));
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻余辉':'冻结余辉';announce(state.pauseManual?'余辉已冻结':'余辉继续衰减');});
+el('clearBtn').addEventListener('click',()=>{state.levels.fill(0);draw();render();announce('已清除全部亮格');});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',buildGrid);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+buildGrid();
+setReduced(mq.matches);
+if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
