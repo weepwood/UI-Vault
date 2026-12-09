@@ -6,27 +6,29 @@
 <title>智能家居场景 · 设备联动、场景触发与能耗汇总</title>
 <style>
 /* TUNING
-   主题：暖灰家居面板 + 琥珀强调；设备状态用开关位置、符号芯片与文字共同表达，
+   主题：暖灰家居面板 + 琥珀强调，页面底色为安静的深暖灰，不做光晕与渐变装饰；
+   设备图标为内联 SVG 线条图（灯泡/雪花/窗/插头），不用 emoji；
+   设备状态用开关位置、符号芯片与文字共同表达，
    离线设备置灰并明确标注「离线」，不只靠颜色区分。
    布局：顶部能耗读数，场景卡片一行，房间三列设备卡，底部自动化规则与事件日志；
    980px 以下房间两列，640px 以下单列。
    交互：场景一键应用逐台写入并在日志逐台列示，离线设备跳过并说明；
    自动化规则可启停，传感器事件为本地模拟触发；能耗按额定功率与当前状态实时汇总，
    今日用电按模拟时钟累计。键盘：全部原生开关/滑杆/按钮，数字键 1–4 应用场景。 */
-:root{--bg:#171512;--panel:#221f1a;--panel2:#2b2721;--ink:#f5efe4;--muted:#b8ab94;--line:#3d372d;--accent:#f5b544;--accent2:#7dd3a8;--bad:#f87171;--radius:16px}
+:root{--bg:#171512;--panel:#221f1a;--panel2:#2b2721;--ink:#f5efe4;--muted:#b8ab94;--line:#3d372d;--accent:#f5b544;--accent2:#7dd3a8;--bad:#f87171;--radius:12px}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#4a3517 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
 header h1{font-size:27px;margin:0 0 6px}
 header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
-.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
 .card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .stat span{color:var(--muted);font-size:12.5px}
 .scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.scene{text-align:left;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:14px;padding:14px;cursor:pointer;font:inherit}
+.scene{text-align:left;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:12px;padding:14px;cursor:pointer;font:inherit}
 .scene:hover{border-color:var(--accent)}
 .scene[aria-pressed="true"]{border-color:var(--accent);background:#3a2c14;box-shadow:inset 0 0 0 1px var(--accent)}
 .scene b{display:block;font-size:16px;margin-bottom:4px}
@@ -38,7 +40,8 @@ header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
 .device{border:1px solid var(--line);background:#1b1813;border-radius:12px;padding:12px;margin-bottom:10px}
 .device.offline{opacity:.55;border-style:dashed}
 .device .top{display:flex;align-items:center;gap:10px}
-.device .icon{font-size:20px;width:28px;text-align:center}
+.device .icon{width:28px;display:flex;justify-content:center;color:var(--muted);flex:none}
+.device .icon svg{width:21px;height:21px}
 .device .name{font-weight:700;flex:1;min-width:0}
 .device .kind{color:var(--muted);font-size:12.5px}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;color:var(--muted);white-space:nowrap}
@@ -109,11 +112,11 @@ footer{color:var(--muted);font-size:13px}
 <div id="rules"></div>
 <h2 style="margin-top:18px">模拟传感器事件</h2>
 <div class="sensors">
-<button data-sensor="sunset">🌇 模拟日落</button>
-<button data-sensor="away">🚪 模拟无人 30 分钟</button>
-<button data-sensor="dry">💧 模拟湿度降至 35%</button>
-<button data-sensor="hot">🌡 模拟室温升至 29°C</button>
-<button data-sensor="home">🏠 模拟有人回家</button>
+<button data-sensor="sunset">模拟日落</button>
+<button data-sensor="away">模拟无人 30 分钟</button>
+<button data-sensor="dry">模拟湿度降至 35%</button>
+<button data-sensor="hot">模拟室温升至 29°C</button>
+<button data-sensor="home">模拟有人回家</button>
 </div>
 <div class="field"><label for="simspeed">模拟时钟速度</label>
 <span><input class="param" id="simspeed" type="range" min="0" max="120" step="10" value="30"> <output id="simspeed-out">30 分钟/秒</output></span></div>
@@ -139,21 +142,21 @@ footer{color:var(--muted);font-size:13px}
 /* 参数：模拟时钟、电价与能耗口径集中在此，见 CSS 顶部 TUNING。 */
 const PARAMS={simMinutesPerSecond:30,tariffYuanPerKwh:0.6,logLimit:40};
 const ROOMS=['客厅','卧室','书房'];
-const KIND_META={light:{icon:'💡',label:'灯光'},climate:{icon:'❄️',label:'空调'},cover:{icon:'🪟',label:'窗帘'},switch:{icon:'🔌',label:'智能插座'}};
+const KIND_META={light:{icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1.1 2.1h4.8c.1-.9.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z"/></svg>',label:'灯光'},climate:{icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="m5 5 14 14"/><path d="m19 5-14 14"/><path d="m12 2-2 3m2-3 2 3"/><path d="m12 22-2-3m2 3 2-3"/></svg>',label:'空调'},cover:{icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9.5 3v18"/><path d="M14.5 3v18"/><path d="M4 7.5h16"/></svg>',label:'窗帘'},switch:{icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3"/><path d="M15 7V3"/><path d="M7 7h10v4a5 5 0 0 1-10 0V7Z"/><path d="M12 16v5"/></svg>',label:'智能插座'}};
 function freshDevices(){return[
  {id:'living-main',room:'客厅',name:'客厅主灯',kind:'light',on:true,brightness:80,tempK:4000,ratedW:36,online:true},
- {id:'living-floor',room:'客厅',name:'落地灯',kind:'light',on:false,brightness:60,tempK:3000,ratedW:12,online:true},
+ {id:'living-floor',room:'客厅',name:'沙发落地灯',kind:'light',on:false,brightness:55,tempK:3000,ratedW:12,online:true},
  {id:'living-ac',room:'客厅',name:'客厅空调',kind:'climate',on:true,temp:25,ratedW:1100,online:true},
  {id:'living-curtain',room:'客厅',name:'客厅窗帘',kind:'cover',on:true,open:70,ratedW:8,online:true},
- {id:'living-tv',room:'客厅',name:'电视插座',kind:'switch',on:true,ratedW:95,online:true},
+ {id:'living-tv',room:'客厅',name:'电视柜插座',kind:'switch',on:true,ratedW:95,online:true},
  {id:'bed-lamp',room:'卧室',name:'床头灯',kind:'light',on:false,brightness:40,tempK:2700,ratedW:9,online:true},
  {id:'bed-ac',room:'卧室',name:'卧室空调',kind:'climate',on:false,temp:26,ratedW:900,online:true},
  {id:'bed-curtain',room:'卧室',name:'卧室窗帘',kind:'cover',on:false,open:0,ratedW:8,online:false},
  {id:'bed-humidifier',room:'卧室',name:'加湿器插座',kind:'switch',on:false,ratedW:30,online:true},
  {id:'study-desk',room:'书房',name:'书房台灯',kind:'light',on:true,brightness:90,tempK:4500,ratedW:11,online:true},
- {id:'study-strip',room:'书房',name:'氛围灯带',kind:'light',on:false,brightness:50,tempK:3200,ratedW:18,online:false},
+ {id:'study-strip',room:'书房',name:'书架灯带',kind:'light',on:false,brightness:50,tempK:3200,ratedW:18,online:false},
  {id:'study-curtain',room:'书房',name:'书房窗帘',kind:'cover',on:true,open:45,ratedW:8,online:true},
- {id:'study-pc',room:'书房',name:'电脑插座',kind:'switch',on:true,ratedW:180,online:true}
+ {id:'study-pc',room:'书房',name:'台式机插座',kind:'switch',on:true,ratedW:180,online:true}
 ];}
 const SCENES=[
  {id:'home',name:'回家模式',desc:'客厅主灯与落地灯亮起，窗帘打开，空调 25°C',targets:{'living-main':{on:true,brightness:85,tempK:4000},'living-floor':{on:true,brightness:60},'living-curtain':{on:true,open:80},'living-ac':{on:true,temp:25},'living-tv':{on:true}}},
@@ -203,7 +206,7 @@ function applyScene(s,sceneId){
  const applied=[],skipped=[];
  for(const[id,target]of Object.entries(scene.targets)){
   const d=deviceById(s,id);if(!d)continue;
-  if(!d.online){skipped.push(d.name);pushLog(s,'⚠ '+scene.name+'：'+d.name+' 离线，已跳过',true);continue;}
+  if(!d.online){skipped.push(d.name);pushLog(s,scene.name+'：'+d.name+' 离线，已跳过',true);continue;}
   Object.assign(d,target);applied.push(d.name);
   pushLog(s,scene.name+' → '+d.name+'：'+describeDevice(d));
  }
@@ -236,7 +239,7 @@ function applyAutomation(s,rule){
  const applied=[],skipped=[];
  const set=(id,target)=>{
   const d=deviceById(s,id);if(!d)return;
-  if(!d.online){skipped.push(d.name);pushLog(s,'⚠ 自动化「'+rule.name+'」：'+d.name+' 离线，已跳过',true);return;}
+  if(!d.online){skipped.push(d.name);pushLog(s,'自动化「'+rule.name+'」：'+d.name+' 离线，已跳过',true);return;}
   Object.assign(d,target);applied.push(d.name);
   pushLog(s,'自动化「'+rule.name+'」→ '+d.name+'：'+describeDevice(d));
  };
@@ -318,7 +321,7 @@ function syncDeviceCard(d){
  const card=document.querySelector('[data-device="'+d.id+'"]');if(!card)return;
  card.querySelector('.switch').setAttribute('aria-checked',String(d.on));
  const chip=card.querySelector('.chip');
- chip.textContent=!d.online?'⚠ 离线':d.on?'● 开启':'○ 关闭';
+ chip.textContent=!d.online?'离线':d.on?'● 开启':'○ 关闭';
  chip.className='chip'+(!d.online?' offline':d.on?' on':'');
  card.querySelector('.watt').textContent=describeDevice(d)+' · 当前 '+formatPower(devicePower(d))+'（额定 '+d.ratedW+' W）';
  const roomEl=card.closest('.room').querySelector('.roompower');
@@ -338,7 +341,7 @@ function renderRooms(){
    card.dataset.device=d.id;
    const top=document.createElement('div');top.className='top';
    top.innerHTML='<span class="icon" aria-hidden="true"></span><span class="name"></span><span class="chip"></span>';
-   top.querySelector('.icon').textContent=KIND_META[d.kind].icon;
+   top.querySelector('.icon').innerHTML=KIND_META[d.kind].icon;
    const nameEl=top.querySelector('.name');nameEl.textContent=d.name;
    const kind=document.createElement('span');kind.className='kind';kind.textContent=' '+KIND_META[d.kind].label;
    nameEl.append(kind);
@@ -411,7 +414,7 @@ document.addEventListener('keydown',e=>{
  const idx=['1','2','3','4'].indexOf(e.key);
  if(idx>=0){doScene(SCENES[idx].id);}
 });
-pushLog(state,'演示开始：客厅主灯、空调与书房台灯开启，卧室窗帘与氛围灯带离线');
+pushLog(state,'演示开始：客厅主灯、空调与书房台灯开启，卧室窗帘与书架灯带离线');
 renderAll();
 setInterval(()=>{
  if(PARAMS.simMinutesPerSecond>0){tickEnergy(state,PARAMS.simMinutesPerSecond);renderStats();renderRules();}

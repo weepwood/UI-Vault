@@ -38,7 +38,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .seat.sold{background:repeating-linear-gradient(45deg,#2b2836 0 5px,#353145 5px 10px);color:#6f6884;border-color:#3a3549;cursor:not-allowed}
 .seat.held{background:#4d3a3a;border-color:#8a5a52;color:#d8a79c;cursor:not-allowed}
 .seat.locked{background:var(--good);border-color:var(--good);color:#0d2417;font-weight:700;cursor:default}
-.seat.locked::after{content:"🔒";position:absolute;top:-9px;right:-7px;font-size:10px}
+.seat.locked::after{content:"";position:absolute;top:-8px;right:-6px;width:12px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d2417' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2'/%3E%3Cpath d='M8 10.5V7a4 4 0 0 1 8 0v3.5'/%3E%3C/svg%3E") center/contain no-repeat}
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;color:var(--muted);font-size:13px}
 .legend .sw{display:inline-block;width:16px;height:14px;border-radius:4px 4px 2px 2px;vertical-align:-2px;margin-right:6px;border:1.5px solid #6b6484;background:var(--seat)}
 .legend .sw.front{background:#3d4a63}.legend .sw.center{background:#5a4a72}.legend .sw.back{background:#44503f}
@@ -46,7 +46,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .legend .sw.rec{box-shadow:0 0 0 2px var(--good);border-color:var(--good)}
 .legend .sw.sold{background:repeating-linear-gradient(45deg,#2b2836 0 4px,#353145 4px 8px)}
 .legend .sw.held{background:#4d3a3a;border-color:#8a5a52}
-.legend .sw.lock{background:var(--good);border-color:var(--good)}
+.legend .sw.lock{background:var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d2417' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2'/%3E%3Cpath d='M8 10.5V7a4 4 0 0 1 8 0v3.5'/%3E%3C/svg%3E") center/10px no-repeat;border-color:var(--good)}
 .controls h2{font-size:16px;margin:0 0 10px}
 .controls .group{border-top:1px solid var(--line);padding:12px 0}
 .controls .group:first-of-type{border-top:0;padding-top:0}
@@ -87,7 +87,7 @@ footer a{color:var(--accent)}
 </header>
 <div class="layout">
 <section class="card" aria-labelledby="mapTitle">
-<h2 id="mapTitle">《星尘放映室》· 今天 19:30 · 3 号厅</h2>
+<h2 id="mapTitle">《星尘放映室》· 今天 19:30 · 3 号厅（激光厅）</h2>
 <p class="sub">键盘：方向键在座位间移动、Home/End 跳到本排首尾、Enter 或空格选座/取消。已售与他人锁定座位不可选。</p>
 <div class="screen" aria-hidden="true">银 幕</div>
 <div class="map-scroll">
@@ -118,7 +118,7 @@ footer a{color:var(--accent)}
 </select>
 <p id="recommendText"></p>
 <div class="btnrow" style="margin-top:8px">
-<button type="button" id="applyRecommend">一键选推荐连座</button>
+<button type="button" id="applyRecommend">选这组连座</button>
 <button type="button" id="clearSelection">清空已选</button>
 </div>
 </div>
@@ -385,7 +385,7 @@ function renderSummary(){
   });
   $("summaryText").textContent=ids.length
     ?"已选 "+ids.length+" 个座位（上限 "+state.maxSelect+" 个）："
-    :"尚未选座。点座位或一键选推荐连座。";
+    :"尚未选座。点座位选座，或用上方按钮选推荐连座。";
   const chips=$("chips");chips.textContent="";
   ids.forEach(id=>{
     const s=seatById(id),chip=document.createElement("span");chip.className="chip";

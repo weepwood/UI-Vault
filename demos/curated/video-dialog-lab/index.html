@@ -7,8 +7,9 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个 Hero 区（标题、副文案、
-   视频缩略图卡），缩略图为本地 CSS/SVG 绘制（山峦渐变 + 播放钮），无图片、无视频文件、无网络。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是安静的浅色信息区
+   （标题、片长说明、左对齐的视频缩略图），缩略图为本地 SVG 绘制（山峦剪影 + 时长角标 +
+   深色播放钮），不用深色渐变横幅；无图片、无视频文件、无网络。
    弹窗口径：用原生 <dialog> + showModal() 打开，自带焦点困住、Esc 关闭与 ::backdrop；
    打开/关闭只经 openDialog / closeDialog 两入口，关闭后焦点回到触发按钮（浏览器原生行为 + 显式 focus 兜底）。
    入场口径：两种入场模式——zoom 对话框从 0.92 缩放淡入；expand 近似「从缩略图展开」：
@@ -24,7 +25,7 @@
    与 modal-dialog-lab 的区别：对方研究对话框本体（焦点栈、惰性背景、多层栈）；本实验研究媒体弹窗的
    播放状态与对话框生命周期的衔接（开→播、关→暂停、重开→续播）。
    与 hero 类普通资产的区别：本实验把入场进度、播放头与 seek 的派生口径摊开为可读数的实验台。
-   数据边界：标题、时长与画面均为本地虚构占位（总时长 48s 为模拟值），状态只在页面内存，不联网、不保存。 */
+   数据边界：片名、正片时长与画面均为本地虚构（弹窗内节选 48s 为模拟值），状态只在页面内存，不联网、不保存。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -45,22 +46,22 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.hero{border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,#0b1220,#16283f);color:#eef3f9;padding:28px 24px;text-align:center}
-.hero h3{margin:0 0 6px;font-size:clamp(22px,3.6vw,32px)}
-.hero p{color:#a9bcd4;margin:0 0 18px}
-.thumb{position:relative;margin:0 auto;max-width:520px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.25);background:linear-gradient(180deg,#7dd3fc 0%,#38bdf8 34%,#1d4e5f 34.2%,#14532d 100%)}
-.thumb::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 20%,rgba(255,255,255,.85) 0 26px,transparent 60px)}
-.play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;transition:transform 160ms ease}
-.play-badge::before{content:"";border-style:solid;border-width:10px 0 10px 16px;border-color:transparent transparent transparent #0f62fe;margin-left:4px}
-.thumb:hover .play-badge{transform:translate(-50%,-50%) scale(1.08)}
-.thumb-meta{position:absolute;left:12px;bottom:10px;color:#fff;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.5)}
-dialog#videoDialog{border:0;border-radius:14px;padding:0;width:min(860px,94vw);background:#0b0f14;color:#eef3f9;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-dialog#videoDialog::backdrop{background:rgba(4,6,10,.66);backdrop-filter:blur(3px)}
-.player{position:relative;aspect-ratio:16/9;background:linear-gradient(180deg,#0ea5e9 0%,#0369a1 40%,#134e4a 40.2%,#052e16 100%);overflow:hidden}
-.cloud{position:absolute;width:180px;height:44px;border-radius:99px;background:rgba(255,255,255,.75);top:16%}
-.cloud.c2{width:120px;height:32px;top:30%}
-.scanline{position:absolute;top:0;bottom:0;width:3px;background:rgba(255,255,255,.85);box-shadow:0 0 14px rgba(255,255,255,.8)}
-.player-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0b0f14}
+.hero{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:22px}
+.hero h3{margin:0 0 6px;font-size:21px;line-height:1.35}
+.hero p{color:var(--muted);margin:0 0 16px;font-size:14px;max-width:62ch}
+.thumb{position:relative;max-width:520px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;cursor:pointer;border:1px solid var(--line);background:#b9cfdf}
+.thumb-art{position:absolute;inset:0;width:100%;height:100%}
+.play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:rgba(17,20,24,.85);display:flex;align-items:center;justify-content:center;transition:transform 160ms ease}
+.play-badge::before{content:"";border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent #fff;margin-left:4px}
+.thumb:hover .play-badge{transform:translate(-50%,-50%) scale(1.06)}
+.thumb-meta{position:absolute;right:10px;bottom:10px;color:#fff;background:rgba(17,20,24,.82);border-radius:5px;padding:1px 7px;font-size:12.5px;font-variant-numeric:tabular-nums}
+dialog#videoDialog{border:0;border-radius:10px;padding:0;width:min(860px,94vw);background:#14181d;color:#eef3f9;box-shadow:0 18px 48px rgba(0,0,0,.45)}
+dialog#videoDialog::backdrop{background:rgba(4,6,10,.62)}
+.player{position:relative;aspect-ratio:16/9;background:linear-gradient(180deg,#8fb4d4 0%,#c2d7e6 42%,#5d7d64 42.2%,#314f3a 100%);overflow:hidden}
+.cloud{position:absolute;width:180px;height:30px;border-radius:99px;background:rgba(255,255,255,.5);filter:blur(7px);top:16%}
+.cloud.c2{width:120px;height:22px;top:30%}
+.scanline{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.7)}
+.player-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#14181d}
 .player-bar button{background:#1c2531;color:#eef3f9;border:1px solid #334155;border-radius:8px;padding:7px 14px;cursor:pointer}
 .timecode{font-variant-numeric:tabular-nums;font-size:13px;color:#a9bcd4;min-width:96px;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -93,16 +94,17 @@ footer a{color:var(--accent)}
         <div><b id="statEntry">—</b><span>入场进度 entryProgress</span></div>
       </div>
       <div class="feedback" id="feedback">点缩略图或「打开弹窗」打开；Esc、点背景或关闭按钮关闭。播到一半关掉再打开，会从原进度续播。</div>
-      <p class="muted">时长 48 秒为模拟值，画面是 CSS 场景（云层与扫描线），扫描线位置由播放头派生：进度多少、线走多远。</p>
+      <p class="muted">节选时长 48 秒为模拟值，画面是 CSS 场景（云层与扫描线），扫描线位置由播放头派生：进度多少、线走多远。</p>
     </section>
     <section class="card" aria-label="舞台">
       <h2>舞台 · Hero 区</h2>
       <div class="hero">
-        <h3>云岭观测站 · 年度回顾</h3>
-        <p>四分钟看完我们这一年的天空。（演示片长 48 秒）</p>
+        <h3>云岭观测站 · 2025 延时摄影合集</h3>
+        <p>海拔 2,164 米站点的雾海日出与三次寒潮过境记录，正片 4 分 12 秒；本页用其中 48 秒节选演示弹窗的打开、暂停与续播。</p>
         <div class="thumb" id="videoStage" role="button" tabindex="0" aria-label="打开视频弹窗">
+          <svg class="thumb-art" viewBox="0 0 520 292" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6de"/><stop offset=".62" stop-color="#dfe9ec"/><stop offset="1" stop-color="#eef0e9"/></linearGradient></defs><rect width="520" height="292" fill="url(#skyG)"/><circle cx="408" cy="58" r="21" fill="#f4ecd8"/><path d="M0 196 96 128l58 34 74-58 66 44 58-30 84 52 84-38v160H0Z" fill="#7e97a8"/><path d="M0 236 84 176l64 30 88-52 70 36 62-24 78 40 74-26v112H0Z" fill="#47655a"/><path d="M0 292v-34l120-26 96 18 118-22 96 14 90-16v66Z" fill="#2e4638"/></svg>
           <div class="play-badge" aria-hidden="true"></div>
-          <div class="thumb-meta">演示片 · 00:48 · 本地模拟</div>
+          <div class="thumb-meta">节选 00:48</div>
         </div>
       </div>
       <p class="muted" style="margin-top:10px">键盘：缩略图可聚焦、回车打开；弹窗内 Esc 关闭、焦点自动回到缩略图。减少动效时入场直接落位。</p>
@@ -123,7 +125,7 @@ footer a{color:var(--accent)}
   </dialog>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
-    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Hero Video Dialog 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/hero-video-dialog）；本页为独立重实现，未复制其源码、未引入依赖，无真实视频文件（画面与时长均为本地模拟），对话框生命周期与播放头派生均为本实验自定口径。文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Hero Video Dialog 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/hero-video-dialog）；本页为独立重实现，未复制其源码、未引入依赖，无真实视频文件（画面与时长均为本地模拟），对话框生命周期与播放头派生均为本实验自定口径。片名与说明为本地虚构内容，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
   </footer>
 </main>
 <script>
