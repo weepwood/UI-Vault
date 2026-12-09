@@ -186,6 +186,12 @@ const curated=[
   {id:'word-rotate-lab',events:['wordRotate','nextWord','setMode','switchCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 
   {id:'lens-lab',events:['lensStage','lensZoom','placeLens','setZoom','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'video-dialog-lab',events:['videoStage','openDialog','closeDialog','togglePlay','seekTo','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'logo-loop-lab',events:['logoLoop','loopOffset','setDirection','speedFactor','measureSet','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'confetti-lab',events:['confettiStage','fireConfetti','spawnParticles','activeCount','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 ];
 
 for(const item of curated){
