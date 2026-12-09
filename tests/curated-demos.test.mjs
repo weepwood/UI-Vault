@@ -174,6 +174,12 @@ const curated=[
   {id:'lamp-glow-lab',events:['lampStage','setHue','replayIntro','beamAngle','aria-live','prefers-reduced-motion','ui.aceternity.com/components/lamp-effect']},
 
   {id:'link-preview-lab',events:['showPreview','hidePreview','placeCard','openDelay','closeDelay','aria-live','prefers-reduced-motion','ui.aceternity.com/components/link-preview']},
+
+  {id:'animated-beam-lab',events:['beamStage','buildPath','linePhase','setCurvature','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
+
+  {id:'electric-border-lab',events:['voltStage','setChaos','tick','glowOpacity','aria-live','prefers-reduced-motion','github.com/DavidHDev/react-bits']},
+
+  {id:'icon-cloud-lab',events:['cloudStage','spherePoint','rotatePoint','buildPoints','aria-live','prefers-reduced-motion','github.com/magicuidesign/magicui']},
 ];
 
 for(const item of curated){
