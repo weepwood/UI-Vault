@@ -1219,5 +1219,22 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "CSS"
     ],
     "badge": "画廊"
+  },
+  {
+    "id": "designs-here",
+    "title": "designs.here",
+    "kind": "site",
+    "topic": "组件",
+    "source": "designs.here",
+    "url": "https://designs.here/",
+    "summary": "理念与 UI Vault 高度一致的设计库：统一视觉风格的组件、整页区块与动态背景逐个展示，每件都提供可复制的代码（React + HTML）、Figma 与一句给 AI 的提示词；另有面向编码 Agent 的 MCP 与设计 Skill，Agent 可按名取用设计。免费层免账号，Pro 为一次性付费。",
+    "usage": "想看「展示 + 可复制代码 + AI 提示词」三件套怎么组织时先看它；按场景打包（如 Build a dashboard 一句提示词配 12 件设计）的做法也值得借鉴。",
+    "tags": [
+      "组件库",
+      "区块",
+      "AI",
+      "可复制"
+    ],
+    "badge": "源码"
   }
 ];
