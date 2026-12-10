@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线姿势参考 · 速写计时练习</title>
+<style>
+/* TUNING
+   主题：暖纸画室 + 陶土色强调；--accent 控制主操作与选中态，类别色由
+   POSES 的 category 派生（站姿陶土 / 坐姿苔绿 / 动态湖蓝 / 伸展紫灰）。
+   人偶：姿势只存关节角度（hip 位置、torso 倾角、四肢两段角），jointPoints
+   用正向运动学算出全部关节点，poseSvg 只负责把点连成胶囊肢体与躯干；
+   改姿势只改角度表，不改渲染。肢体长度 SEG 是全库共享常量。
+   会话：session 是唯一状态源（queue / index / phase / deadline /
+   remainingMs），当前姿势、倒计时、进度环与按钮可用性全部由
+   deriveSessionState 派生，不单独存储。secondsPerPose 只改每张时长。
+   布局阈值：<=860px 舞台与卡片库上下堆叠；减少动效时取消自动轮换，
+   会话改为手动下一张，进度环只表示完成比例。
+*/
+:root{
+  --bg:#f4efe7; --paper:#fffdf8; --paper-2:#f8f2e7; --ink:#2b2620; --muted:#7a6f61;
+  --line:#e2d8c8; --accent:#c25e3a; --accent-ink:#fff7ef; --focus:#3e6b8f;
+  --figure:#3a332b; --figure-far:#a08f7a; --prop:#d9cdb6;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,select,input{font:inherit}
+.page{width:min(1120px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px);line-height:1.05;font-weight:650}
+.intro{max-width:820px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.control{display:grid;gap:7px;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:13.5px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
+.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.check{display:flex;gap:8px;align-items:center;padding-bottom:8px;color:var(--ink);font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.start-btn{margin-left:auto;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);padding:11px 24px;font-weight:750;cursor:pointer}
+.start-btn:hover:not(:disabled){filter:brightness(1.07)}
+.start-btn:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.layout{display:grid;grid-template-columns:5fr 7fr;gap:16px;margin-top:16px;align-items:start}
+.stage-panel{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:18px;position:sticky;top:16px}
+.stage-head{display:flex;align-items:flex-start;gap:14px}
+.stage-kicker{margin:0 0 4px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.12em}
+.stage-title{margin:0;font-family:Georgia,"Songti SC",serif;font-size:28px;font-weight:650;line-height:1.2}
+.stage-meta{margin:6px 0 0;color:var(--muted);font-size:13.5px;line-height:1.6}
+.ring-wrap{margin-left:auto;position:relative;width:76px;height:76px;flex:none}
+.ring-wrap svg{display:block;transform:rotate(-90deg)}
+.ring-track{fill:none;stroke:var(--line);stroke-width:7}
+.ring-value{fill:none;stroke:var(--accent);stroke-width:7;stroke-linecap:round}
+.ring-text{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
+.ring-text small{display:block;text-align:center;font-size:10.5px;font-weight:600;color:var(--muted)}
+.stage-art{margin-top:12px;background:var(--paper-2);border:1px solid var(--line);border-radius:16px}
+.stage-art svg{display:block;width:100%;height:auto}
+.session-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.session-btn{border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-weight:650}
+.session-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.session-btn:disabled{opacity:.35;cursor:default}
+.session-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.session-btn.primary:hover:not(:disabled){color:var(--accent-ink);filter:brightness(1.07)}
+.session-status{color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.library-head{display:flex;align-items:baseline;gap:10px;margin:2px 2px 12px}
+.library-head h2{margin:0;font-size:16px}
+.library-head span{color:var(--muted);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:10px;cursor:pointer;text-align:left;color:var(--ink)}
+.card:hover{border-color:var(--accent)}
+.card[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.card svg{display:block;width:100%;height:auto;background:var(--paper-2);border-radius:10px}
+.card-name{display:block;margin-top:9px;font-weight:700;font-size:14.5px}
+.card-meta{display:block;margin-top:2px;color:var(--muted);font-size:12.5px}
+.empty{border:1px dashed var(--line);border-radius:16px;padding:26px;color:var(--muted);text-align:center;line-height:1.7}
+.note{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.75}
+footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .stage-panel{position:static}
+  .start-btn{margin-left:0}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Pose Reference Lab</p>
+  <h1>姿势参考 · 速写计时练习</h1>
+  <p class="intro">十二个原创参数化人偶姿势，按类别与难度筛选，点开看大图参考；也可以开一轮速写会话：设定每张秒数，姿势自动轮换，暂停、跳过、上一张都行。姿势全部由关节角度现场生成，不用任何外部图片。</p>
+
+  <section class="controls" aria-label="筛选与会话设置">
+    <div class="control"><span id="cat-label">类别</span>
+      <div class="chips" role="group" aria-labelledby="cat-label" id="category-chips"></div>
+    </div>
+    <div class="control"><span id="diff-label">难度</span>
+      <div class="chips" role="group" aria-labelledby="diff-label" id="difficulty-chips"></div>
+    </div>
+    <label class="control">每张秒数
+      <select id="seconds-select">
+        <option value="15">15 秒</option>
+        <option value="30" selected>30 秒</option>
+        <option value="60">60 秒</option>
+        <option value="120">120 秒</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="shuffle-check">随机顺序</label>
+    <label class="check"><input type="checkbox" id="reduce-check">减少动效（手动换张）</label>
+    <button class="start-btn" id="start-btn" type="button">开始速写会话</button>
+  </section>
+
+  <div class="layout">
+    <section class="stage-panel" id="poseReferenceStage" tabindex="0" aria-label="姿势大图舞台，可用左右方向键切换姿势">
+      <div class="stage-head">
+        <div>
+          <p class="stage-kicker" id="stage-kicker">参考姿势</p>
+          <h2 class="stage-title" id="stage-title"></h2>
+          <p class="stage-meta" id="stage-meta"></p>
+        </div>
+        <div class="ring-wrap" id="ring-wrap" role="progressbar" aria-label="本张剩余时间" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <circle class="ring-track" cx="38" cy="38" r="32"></circle>
+            <circle class="ring-value" id="ring-value" cx="38" cy="38" r="32"></circle>
+          </svg>
+          <div class="ring-text" aria-hidden="true"><span><span id="ring-seconds">–</span><small id="ring-unit">秒</small></span></div>
+        </div>
+      </div>
+      <div class="stage-art" id="stage-art"></div>
+      <div class="session-row">
+        <button class="session-btn" id="prev-btn" type="button">上一张</button>
+        <button class="session-btn primary" id="pause-btn" type="button" disabled>暂停</button>
+        <button class="session-btn" id="next-btn" type="button">下一张</button>
+        <button class="session-btn" id="end-btn" type="button" disabled>结束会话</button>
+        <span class="session-status" id="session-status">未开始会话，点卡片看大图</span>
+      </div>
+      <p class="note" id="stage-tip"></p>
+    </section>
+
+    <section aria-label="姿势卡片库">
+      <div class="library-head"><h2>姿势库</h2><span id="library-count"></span></div>
+      <div class="cards" id="cards"></div>
+      <div class="empty" id="empty" hidden>这个筛选组合下没有姿势，换个类别或难度试试。</div>
+    </section>
+  </div>
+
+  <footer>
+    灵感来自 fa 收藏的 PoseWear 姿势库（<a href="https://posewear.pages.dev/#pose" target="_blank" rel="noopener">posewear.pages.dev</a>）一类姿势参考模式；对方许可未核实/未声明。本实验为独立重实现：未使用对方的图片、素材、文案与具体实现，十二个姿势全部由原创关节角度参数现场生成，文案原创。状态只在页面内存，不联网、不保存。
+  </footer>
+  <p class="sr-only" aria-live="polite" id="live"></p>
+</main>
+
+<script>
+'use strict';
+/* 姿势数据：角度单位为度。肢体角 θ 以正下方为 0、向右为正；
+   torso 角 φ 以正上方为 0、向右倾为正；第二段角为相对第一段的弯曲量。
+   prop 为原创几何道具（chair / cube），只作构图参照。 */
+const SEG={torso:54,neck:15,headR:12.5,shoulderHalf:13,hipHalf:8,upperArm:33,forearm:29,thigh:45,shin:43};
+const GROUND_Y=218;
+const CATEGORY_COLORS={'站姿':'#c25e3a','坐姿':'#7a8450','动态':'#3e6b8f','伸展':'#8f5e8a'};
+const POSES=[
+  {id:'stand-natural',name:'自然站立',category:'站姿',difficulty:'入门',hip:[100,130],torso:0,head:0,armL:[-8,-6],armR:[8,6],legL:[-5,2],legR:[5,-2],tip:'先抓重心垂线：头、髋、脚踝大致同线，手臂自然下垂带一点外张。'},
+  {id:'stand-hands-hips',name:'叉腰站立',category:'站姿',difficulty:'入门',hip:[100,130],torso:2,head:-2,armL:[-38,95],armR:[38,-95],legL:[-9,3],legR:[9,-3],tip:'手肘外张形成两个三角负形，是练习负形观察的好样本。'},
+  {id:'stand-contrapposto',name:'单腿重心',category:'站姿',difficulty:'进阶',hip:[96,128],torso:6,head:-4,armL:[-24,-18],armR:[30,40],legL:[-3,1],legR:[26,-38],tip:'承重腿直、放松腿屈，骨盆与肩线反向倾斜，动态线呈 S 形。'},
+  {id:'sit-chair',name:'端坐椅面',category:'坐姿',difficulty:'入门',hip:[92,160],torso:0,head:0,armL:[-8,88],armR:[6,74],legL:[78,-76],legR:[86,-84],prop:'chair',tip:'大腿近水平、小腿近垂直，前臂搭在大腿上，先画椅面再放人。'},
+  {id:'sit-cross-legged',name:'盘腿而坐',category:'坐姿',difficulty:'进阶',hip:[100,188],torso:0,head:0,armL:[-34,52],armR:[34,-52],legL:[64,-140],legR:[-64,140],tip:'双膝外张、脚踝交叉，整体轮廓接近一个稳定的三角形。'},
+  {id:'sit-side-lean',name:'侧坐倚靠',category:'坐姿',difficulty:'挑战',hip:[96,190],torso:-16,head:10,armL:[-18,-8],armR:[36,-70],legL:[62,-148],legR:[52,-138],prop:'cube',tip:'一侧手臂撑住身体重量，躯干斜线与折叠的双腿形成对角呼应。'},
+  {id:'move-stride',name:'迈步前行',category:'动态',difficulty:'进阶',hip:[98,131],torso:8,head:-6,armL:[34,26],armR:[-30,-34],legL:[30,-14],legR:[-28,20],tip:'对侧手脚同向摆动；前腿将落地、后腿蹬离，躯干略前倾。'},
+  {id:'move-jump',name:'起跳腾空',category:'动态',difficulty:'挑战',hip:[100,118],torso:-6,head:-8,armL:[-128,-24],armR:[118,-30],legL:[18,-64],legR:[-34,52],tip:'双臂上扬带起身体，一腿收膝一腿后拖，离地感靠影子位置交代。'},
+  {id:'move-throw',name:'投掷瞬间',category:'动态',difficulty:'挑战',hip:[96,128],torso:14,head:-10,armL:[52,-20],armR:[-142,-38],legL:[24,-10],legR:[-20,26],tip:'投掷臂后引蓄力、引导臂指向目标，腰胯扭转是发力感来源。'},
+  {id:'stretch-reach-up',name:'双臂上举',category:'伸展',difficulty:'入门',hip:[100,132],torso:0,head:-4,armL:[-168,-6],armR:[168,6],legL:[-6,2],legR:[6,-2],tip:'全身纵向拉长，手指到脚跟一条线，适合练比例拉伸。'},
+  {id:'stretch-side-bend',name:'侧弯伸展',category:'伸展',difficulty:'进阶',hip:[100,130],torso:26,head:-10,armL:[-150,-14],armR:[16,4],legL:[-10,3],legR:[10,-3],tip:'一侧拉长一侧压缩，手臂顺着躯干弧线走，注意骨盆保持水平。'},
+  {id:'stretch-lunge',name:'弓步压腿',category:'伸展',difficulty:'进阶',hip:[96,142],torso:10,head:-6,armL:[-20,-30],armR:[24,30],legL:[48,-52],legR:[-42,34],tip:'前腿屈膝小腿垂直、后腿蹬直，髋部下沉是压腿感的关键。'}
+];
+const CATEGORIES=['全部','站姿','坐姿','动态','伸展'];
+const DIFFICULTIES=['全部','入门','进阶','挑战'];
+
+const state={
+  category:'全部',
+  difficulty:'全部',
+  selectedId:POSES[0].id,
+  secondsPerPose:30,
+  shuffle:false,
+  manualReduced:false,
+  session:null
+};
+const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=()=>state.manualReduced||systemReduced.matches;
+
+const $=id=>document.getElementById(id);
+const live=$('live');
+const rad=deg=>deg*Math.PI/180;
+const dirDown=deg=>[Math.sin(rad(deg)),Math.cos(rad(deg))];
+const dirUp=deg=>[Math.sin(rad(deg)),-Math.cos(rad(deg))];
+const add=(p,v,s)=>[p[0]+v[0]*s,p[1]+v[1]*s];
+const pt=p=>p[0].toFixed(1)+','+p[1].toFixed(1);
+
+/* 正向运动学：由关节角度算出全部关节点，渲染与校验共用这一份几何。 */
+function jointPoints(pose){
+  const hip=pose.hip;
+  const torsoDir=dirUp(pose.torso);
+  const neck=add(hip,torsoDir,SEG.torso);
+  const perp=[Math.cos(rad(pose.torso)),Math.sin(rad(pose.torso))];
+  const headCenter=add(neck,dirUp(pose.torso+pose.head),SEG.neck);
+  const shoulderL=add(neck,perp,-SEG.shoulderHalf);
+  const shoulderR=add(neck,perp,SEG.shoulderHalf);
+  const hipL=add(hip,perp,-SEG.hipHalf);
+  const hipR=add(hip,perp,SEG.hipHalf);
+  const limb=(origin,angles,len1,len2)=>{
+    const joint=add(origin,dirDown(angles[0]),len1);
+    const end=add(joint,dirDown(angles[0]+angles[1]),len2);
+    return {origin,joint,end};
+  };
+  return {
+    hip,neck,headCenter,shoulderL,shoulderR,hipL,hipR,
+    armL:limb(shoulderL,pose.armL,SEG.upperArm,SEG.forearm),
+    armR:limb(shoulderR,pose.armR,SEG.upperArm,SEG.forearm),
+    legL:limb(hipL,pose.legL,SEG.thigh,SEG.shin),
+    legR:limb(hipR,pose.legR,SEG.thigh,SEG.shin)
+  };
+}
+
+function limbPath(limb,width,color){
+  return '<path d="M'+pt(limb.origin)+' L'+pt(limb.joint)+' L'+pt(limb.end)+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+function propSvg(pose){
+  if(pose.prop==='chair'){
+    return '<g fill="var(--prop)"><rect x="52" y="94" width="9" height="82" rx="4"/><rect x="52" y="168" width="72" height="9" rx="4"/><rect x="58" y="177" width="8" height="41" rx="3"/><rect x="110" y="177" width="8" height="41" rx="3"/></g>';
+  }
+  if(pose.prop==='cube'){
+    return '<rect x="28" y="198" width="40" height="20" rx="4" fill="var(--prop)"/>';
+  }
+  return '';
+}
+/* 参数化人偶：远侧肢体先画且颜色更浅，躯干为肩宽收至髋宽的填充形。 */
+function poseSvg(pose,label){
+  const j=jointPoints(pose);
+  const accent=CATEGORY_COLORS[pose.category];
+  const waistL=add(j.hip,[-Math.cos(rad(pose.torso)),-Math.sin(rad(pose.torso))],11);
+  const waistR=add(j.hip,[Math.cos(rad(pose.torso)),Math.sin(rad(pose.torso))],11);
+  const torsoPath='M'+pt(j.shoulderL)+' L'+pt(j.shoulderR)+' L'+pt(waistR)+' L'+pt(waistL)+' Z';
+  const shadowCx=pose.hip[0];
+  return '<svg viewBox="0 0 200 240" role="img" aria-label="'+label+'">'
+    +'<circle cx="100" cy="112" r="88" fill="'+accent+'" opacity="0.10"/>'
+    +'<ellipse cx="'+shadowCx+'" cy="'+(GROUND_Y+4)+'" rx="42" ry="6" fill="#2b2620" opacity="0.14"/>'
+    +'<line x1="18" y1="'+GROUND_Y+'" x2="182" y2="'+GROUND_Y+'" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>'
+    +propSvg(pose)
+    +limbPath(j.legL,12,'var(--figure-far)')
+    +limbPath(j.armL,9.5,'var(--figure-far)')
+    +'<path d="'+torsoPath+'" fill="var(--figure)"/>'
+    +'<line x1="'+pt(j.neck)+'" x2="'+pt(j.headCenter)+'" stroke="var(--figure)" stroke-width="10" stroke-linecap="round"/>'
+    +'<circle cx="'+j.headCenter[0].toFixed(1)+'" cy="'+j.headCenter[1].toFixed(1)+'" r="'+SEG.headR+'" fill="var(--figure)"/>'
+    +limbPath(j.legR,12,'var(--figure)')
+    +limbPath(j.armR,9.5,'var(--figure)')
+    +'<circle cx="'+j.shoulderR[0].toFixed(1)+'" cy="'+j.shoulderR[1].toFixed(1)+'" r="6" fill="'+accent+'"/>'
+    +'</svg>';
+}
+
+function filteredPoses(){
+  return POSES.filter(p=>
+    (state.category==='全部'||p.category===state.category)&&
+    (state.difficulty==='全部'||p.difficulty===state.difficulty));
+}
+function poseById(id){return POSES.find(p=>p.id===id);}
+
+/* 会话状态单源：queue/index/phase/deadline/remainingMs 在 state.session，
+   当前姿势、剩余秒数、进度环比例与按钮状态全部在这里派生。 */
+function deriveSessionState(now){
+  const s=state.session;
+  if(!s){
+    return {active:false,pose:poseById(state.selectedId),phase:'idle',
+      index:-1,total:0,remainingMs:0,fraction:1,canPrev:false,canNext:false};
+  }
+  const remainingMs=s.phase==='running'?Math.max(0,s.deadline-now):s.remainingMs;
+  const fraction=s.phase==='manual'
+    ?(s.index+1)/s.queue.length
+    :remainingMs/(s.secondsPerPose*1000);
+  return {active:true,pose:poseById(s.queue[s.index]),phase:s.phase,
+    index:s.index,total:s.queue.length,remainingMs,fraction,
+    canPrev:s.index>0,canNext:s.index<s.queue.length-1};
+}
+
+let rafId=null;
+function stopTimer(){if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;}}
+function tick(){
+  const s=state.session;
+  if(!s||s.phase!=='running'){stopTimer();return;}
+  if(performance.now()>=s.deadline){advancePose(1,true);return;}
+  renderStage();
+  rafId=requestAnimationFrame(tick);
+}
+function startTimer(){stopTimer();rafId=requestAnimationFrame(tick);}
+
+function announce(text){live.textContent=text;}
+
+function startSession(){
+  const list=filteredPoses();
+  if(!list.length)return;
+  const queue=list.map(p=>p.id);
+  if(state.shuffle){
+    for(let i=queue.length-1;i>0;i--){
+      const k=Math.floor(Math.random()*(i+1));
+      [queue[i],queue[k]]=[queue[k],queue[i]];
+    }
+  }
+  const manual=reduced();
+  state.session={
+    queue,index:0,secondsPerPose:state.secondsPerPose,
+    phase:manual?'manual':'running',
+    deadline:performance.now()+state.secondsPerPose*1000,
+    remainingMs:state.secondsPerPose*1000
+  };
+  state.selectedId=queue[0];
+  if(!manual)startTimer();
+  announce('速写会话开始，共 '+queue.length+' 张，每张 '+state.secondsPerPose+' 秒'+(manual?'，手动换张':'')+'。第一张：'+poseById(queue[0]).name);
+  render();
+}
+function endSession(message){
+  const s=state.session;
+  if(s)state.selectedId=s.queue[Math.min(s.index,s.queue.length-1)];
+  state.session=null;
+  stopTimer();
+  if(message)announce(message);
+  render();
+}
+function advancePose(step,auto){
+  const s=state.session;
+  if(!s)return;
+  const next=s.index+step;
+  if(next>=s.queue.length){
+    endSession('速写会话完成，共练习 '+s.queue.length+' 张姿势。');
+    return;
+  }
+  s.index=Math.max(0,next);
+  s.remainingMs=s.secondsPerPose*1000;
+  if(s.phase==='running')s.deadline=performance.now()+s.remainingMs;
+  state.selectedId=s.queue[s.index];
+  announce('第 '+(s.index+1)+' / '+s.queue.length+' 张：'+poseById(s.queue[s.index]).name+(auto?'（自动轮换）':''));
+  render();
+  if(s.phase==='running')startTimer();
+}
+function togglePause(){
+  const s=state.session;
+  if(!s)return;
+  if(s.phase==='running'){
+    s.remainingMs=Math.max(0,s.deadline-performance.now());
+    s.phase='paused';
+    stopTimer();
+    announce('会话已暂停，剩余 '+Math.ceil(s.remainingMs/1000)+' 秒。');
+  }else if(s.phase==='paused'){
+    if(reduced()){s.phase='manual';announce('已切换为手动换张。');}
+    else{
+      s.phase='running';
+      s.deadline=performance.now()+s.remainingMs;
+      startTimer();
+      announce('会话继续。');
+    }
+  }
+  render();
+}
+
+function renderChips(containerId,values,current,onPick){
+  const box=$(containerId);
+  box.innerHTML='';
+  for(const value of values){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='chip';
+    btn.textContent=value;
+    btn.setAttribute('aria-pressed',String(value===current));
+    btn.addEventListener('click',()=>onPick(value));
+    box.appendChild(btn);
+  }
+}
+
+const RING_C=2*Math.PI*32;
+function renderStage(){
+  const view=deriveSessionState(performance.now());
+  const pose=view.pose;
+  $('stage-kicker').textContent=view.active?'速写会话 · 第 '+(view.index+1)+' / '+view.total+' 张':'参考姿势';
+  $('stage-title').textContent=pose.name;
+  $('stage-meta').textContent=pose.category+' · '+pose.difficulty+' · 原创参数人偶';
+  $('stage-tip').textContent='观察提示：'+pose.tip;
+  const art=$('stage-art');
+  const artKey=pose.id;
+  if(art.dataset.poseId!==artKey){
+    art.dataset.poseId=artKey;
+    art.innerHTML=poseSvg(pose,pose.name+'姿势参考图');
+  }
+  const ring=$('ring-value');
+  ring.style.strokeDasharray=RING_C.toFixed(1);
+  ring.style.strokeDashoffset=(RING_C*(1-Math.max(0,Math.min(1,view.fraction)))).toFixed(1);
+  const seconds=Math.ceil(view.remainingMs/1000);
+  $('ring-seconds').textContent=view.active?(view.phase==='manual'?(view.index+1)+'/'+view.total:String(seconds)):'–';
+  $('ring-unit').textContent=view.phase==='manual'?'进度':'秒';
+  const wrap=$('ring-wrap');
+  wrap.setAttribute('aria-valuenow',String(Math.round(view.fraction*100)));
+  wrap.setAttribute('aria-label',view.active
+    ?(view.phase==='manual'?'会话进度第 '+(view.index+1)+' 张，共 '+view.total+' 张':'本张剩余 '+seconds+' 秒')
+    :'未开始会话');
+  $('prev-btn').disabled=view.active?!view.canPrev:false;
+  $('next-btn').disabled=view.active?!view.canNext&&view.phase!=='manual':false;
+  $('pause-btn').disabled=!view.active||view.phase==='manual';
+  $('pause-btn').textContent=view.phase==='paused'?'继续':'暂停';
+  $('end-btn').disabled=!view.active;
+  $('session-status').textContent=!view.active
+    ?'未开始会话，点卡片看大图'
+    :view.phase==='running'?'自动轮换中 · 每张 '+state.session.secondsPerPose+' 秒'
+    :view.phase==='paused'?'已暂停'
+    :'手动换张（减少动效）';
+}
+
+function renderCards(){
+  const list=filteredPoses();
+  $('library-count').textContent='当前筛选 '+list.length+' / '+POSES.length+' 个';
+  $('empty').hidden=list.length>0;
+  $('start-btn').disabled=list.length===0||Boolean(state.session);
+  const box=$('cards');
+  box.innerHTML='';
+  for(const pose of list){
+    const card=document.createElement('button');
+    card.type='button';
+    card.className='card';
+    card.setAttribute('aria-current',String(pose.id===state.selectedId));
+    card.innerHTML=poseSvg(pose,pose.name)
+      +'<span class="card-name">'+pose.name+'</span>'
+      +'<span class="card-meta">'+pose.category+' · '+pose.difficulty+'</span>';
+    card.addEventListener('click',()=>{
+      if(state.session)endSession('已结束会话，查看参考姿势：'+pose.name);
+      state.selectedId=pose.id;
+      announce('参考姿势：'+pose.name+'（'+pose.category+' · '+pose.difficulty+'）');
+      render();
+    });
+    box.appendChild(card);
+  }
+}
+
+function render(){
+  renderChips('category-chips',CATEGORIES,state.category,value=>{
+    state.category=value;render();
+  });
+  renderChips('difficulty-chips',DIFFICULTIES,state.difficulty,value=>{
+    state.difficulty=value;render();
+  });
+  renderStage();
+  renderCards();
+}
+
+$('seconds-select').addEventListener('change',event=>{
+  state.secondsPerPose=Number(event.target.value);
+});
+$('shuffle-check').addEventListener('change',event=>{
+  state.shuffle=event.target.checked;
+});
+function applyReduced(){
+  const s=state.session;
+  if(s&&reduced()&&s.phase!=='manual'){
+    s.remainingMs=Math.max(0,s.deadline-performance.now());
+    s.phase='manual';
+    stopTimer();
+    announce('减少动效已开启，会话改为手动换张。');
+  }
+  render();
+}
+$('reduce-check').addEventListener('change',event=>{
+  state.manualReduced=event.target.checked;
+  applyReduced();
+});
+systemReduced.addEventListener?.('change',applyReduced);
+$('start-btn').addEventListener('click',startSession);
+$('pause-btn').addEventListener('click',togglePause);
+$('end-btn').addEventListener('click',()=>endSession('速写会话已结束。'));
+$('next-btn').addEventListener('click',()=>{
+  if(state.session)advancePose(1,false);
+  else stepSelection(1);
+});
+$('prev-btn').addEventListener('click',()=>{
+  if(state.session)advancePose(-1,false);
+  else stepSelection(-1);
+});
+function stepSelection(step){
+  const list=filteredPoses();
+  if(!list.length)return;
+  const at=list.findIndex(p=>p.id===state.selectedId);
+  const next=list[Math.max(0,Math.min(list.length-1,(at<0?0:at)+step))];
+  state.selectedId=next.id;
+  announce('参考姿势：'+next.name);
+  render();
+}
+$('poseReferenceStage').addEventListener('keydown',event=>{
+  if(event.key==='ArrowRight'){event.preventDefault();$('next-btn').click();}
+  if(event.key==='ArrowLeft'){event.preventDefault();$('prev-btn').click();}
+  if(event.key===' '&&state.session&&state.session.phase!=='manual'){
+    event.preventDefault();togglePause();
+  }
+});
+
+if(systemReduced.matches)$('reduce-check').checked=true;
+render();
+</script>
+</body>
+</html>
