@@ -250,6 +250,7 @@ const curated=[
   {id:'palette-context-lab',events:['paletteIndex','setPalette','contrastRatio','luminance','copyHex','aria-live','prefers-reduced-motion','happyhues.co']},
   {id:'split-text-lab',events:['splitTextStage','segmentText','playReveal','rankFor','staggerMs','blurPx','risePx','orderMode','generation','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'sticky-card-stack-lab',events:['stickyCardStage','coverRatioFor','deriveCardState','setScrollProgress','stepToCard','scaleAmount','dimAmount','liftPx','aria-live','prefers-reduced-motion','snapblocks.site']},
+  {id:'hover-preview-list-lab',events:['hoverPreviewStage','activeIndex','pointerY','panelY','displayedIndex','scheduleScene','damping','aria-expanded','aria-live','prefers-reduced-motion','originkit.dev']},
 ];
 
 for(const item of curated){
