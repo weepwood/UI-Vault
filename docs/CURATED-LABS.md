@@ -1954,6 +1954,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 11 轮新增（Ark UI NumberInput 模式）；curationStage 为 draft，待人工评审。
 
+### 217. 在线签名板（signature-pad-lab）
+
+- 来源与授权：灵感来自 Ark UI 的 SignaturePad 组件（[ark-ui.com](https://ark-ui.com/docs/components/signature-pad)，chakra-ui/ark，MIT 许可证），登记在已有参考项目 `ref-chakra-ui-ark` 下。只根据「笔画采样 + 空/已签状态 + 撤销/清空」的效果概念独立重实现，未复制其源码；笔画模型、处置口径与文案均为本实验原创。
+- 文件：`demos/curated/signature-pad-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：`state.strokes` 笔画列表唯一事实源（归一化采样点串含逐点笔宽），`deriveSignatureState` 派生空/已签、笔画数、轨迹长度、撤销/重做/提交可用性与导出预览重绘；pointer events 统一采样，真实压感逐点变宽、压感缺失恒定笔宽降级并明示口径；空签提交拒绝计数，清空两段确认，提交后改动自动撤销提交态，键盘 Ctrl+Z / Ctrl+Shift+Z 撤销重做；减少动效关拒绝抖动。签名为本地虚构演示，不上传、不保存并明示。
+- 精调优先点：压感系数与笔宽档位手感未做真机验证；笔画平滑是否引入中点贝塞尔；清空武装是否加超时解除；窄屏比例未做视觉验收。
+- 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
+- 日期与批次：2026-12-11 链式收录第 12 轮新增（Ark UI SignaturePad 模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
