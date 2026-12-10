@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人物拼搭 · 部件混搭、肤色与姿势派生</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏。
+   拼搭口径：人物由五个正交部件槽派生——发型 hair / 上衣 top / 下装 bottom / 肤色 skin / 姿势 pose，
+   每槽只有一个当前值，SVG 每次由 selection 全量重绘（部件不各存状态）；组合总数 = 各槽选项数连乘，
+   读数区实时呈现并可手算核对。随机拼搭对每槽独立均匀抽样，不做「好看」权重——混搭库的价值在
+   组合空间，审美过滤是使用方的事，这条写明防止把随机做成推荐。
+   姿势口径：姿势只改手臂转角与腿部形态两个派生参数（站立/挥手/坐姿），部件槽的其余选择不受影响；
+   换姿势不重置服装——正交性是混搭成立的前提。
+   导出语径：复制按钮导出当前 SVG 标记文本（自包含、含 viewBox），粘贴到任何页面即可用；
+   剪贴板不可用时降级为选中文本框手动复制，并如实提示，不假装已复制。
+   授权口径：Humaaans 原库为 CC0，本实验部件为原创 SVG 绘制、未使用原库素材文件；
+   学的是「部件正交混搭」的组织方式，页脚保留署名与原链接。
+   减少动效口径：部件切换的淡入过渡在 prefers-reduced-motion 时关闭，拼搭结果即时呈现。
+   与 avatar-group / 捏脸类区别：对方是头像集合或面部参数；本实验是全身人物部件的组合空间与导出。
+   数据边界：人物为原创虚构绘制，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:380px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.slot-label{width:44px;font-weight:600;font-size:14px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--hl)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:linear-gradient(160deg,#fdf6ec,#f3ead9);border:1px solid var(--line);border-radius:12px;padding:24px 20px;display:flex;align-items:center;justify-content:center;min-height:340px}
+.stage svg{max-height:380px;width:auto;transition:opacity .18s ease}
+textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .stage svg{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>人物拼搭 · 部件混搭、肤色与姿势派生</h1>
+  <p class="sub">参考 Humaaans 的 mix-and-match 组织方式独立重实现：发型、上衣、下装、肤色、姿势五个正交部件槽，SVG 每次由当前选择全量派生；部件为原创绘制，未使用原库素材。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>部件槽</h2>
+      <div class="row" id="slotHair"><span class="slot-label">发型</span></div>
+      <div class="row" id="slotTop"><span class="slot-label">上衣</span></div>
+      <div class="row" id="slotBottom"><span class="slot-label">下装</span></div>
+      <div class="row" id="slotSkin"><span class="slot-label">肤色</span></div>
+      <div class="row" id="slotPose"><span class="slot-label">姿势</span></div>
+      <div class="row">
+        <button class="act" type="button" id="randomBtn">随机拼搭</button>
+        <button class="act" type="button" id="copyBtn">复制 SVG 标记</button>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statCombos">—</b><span>组合总数（各槽连乘）</span></div>
+        <div><b id="statRandom">0</b><span>随机拼搭次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">换姿势时服装和发型都不动——五个槽互不干扰，组合空间才是混搭库的价值。点「随机拼搭」几次，再看组合总数：它只由每槽选项数决定，和抽到什么无关。</div>
+      <p class="muted" style="margin:12px 0 6px">导出的 SVG 标记（复制失败时可在此手动全选复制）：</p>
+      <textarea id="svgOut" readonly aria-label="当前人物 SVG 标记"></textarea>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="stage" role="img" aria-label="拼搭人物预览"></div>
+      <p class="muted" style="margin-top:10px">键盘：每个部件选项都是原生按钮，Tab 逐个可达，空格/回车切换；当前选中项以 aria-pressed 标记。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：组织方式参考 <a href="https://www.humaaans.com/" target="_blank" rel="noreferrer">Humaaans</a>（Pablo Stanley，原库为 CC0 公共领域，商用与再分发均可且无需署名）；本页部件为原创 SVG 绘制，未使用原库素材文件，未复制其站点代码，组合计数与导出降级口径为本实验自定。状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* selection 是唯一状态：hair/top/bottom/skin/pose 五槽各一值；SVG 由 selection 全量派生重绘。 */
+const SLOTS={
+  hair:[{id:'short',label:'短发'},{id:'bun',label:'丸子头'},{id:'long',label:'长发'},{id:'cap',label:'棒球帽'}],
+  top:[{id:'tee',label:'T 恤',color:'#3e7cb1'},{id:'sweater',label:'毛衣',color:'#c1666b'},{id:'shirt',label:'衬衫',color:'#5a9367'}],
+  bottom:[{id:'pants',label:'长裤',color:'#3b3f4a'},{id:'skirt',label:'裙子',color:'#7d5ba6'},{id:'shorts',label:'短裤',color:'#d9a441'}],
+  skin:[{id:'s1',label:'肤色一',color:'#f2c9a4'},{id:'s2',label:'肤色二',color:'#e0a878'},{id:'s3',label:'肤色三',color:'#b97a4e'},{id:'s4',label:'肤色四',color:'#7c4a2d'}],
+  pose:[{id:'stand',label:'站立'},{id:'wave',label:'挥手'},{id:'sit',label:'坐姿'}]
+};
+const state={selection:{hair:'short',top:'tee',bottom:'pants',skin:'s2',pose:'stand'},randomCount:0,reduced:false};
+const el=id=>document.getElementById(id);
+function announce(text){el('live').textContent=text;}
+function slotOption(slot){return SLOTS[slot].find(o=>o.id===state.selection[slot]);}
+function comboTotal(){
+  return Object.keys(SLOTS).reduce((acc,slot)=>acc*SLOTS[slot].length,1);
+}
+function hairSvg(skin){
+  const hair='#33302e';
+  switch(state.selection.hair){
+    case 'bun':return '<circle cx="100" cy="26" r="12" fill="'+hair+'"/><path d="M72 58 a28 28 0 0 1 56 0 l0 -6 a28 22 0 0 0 -56 0 z" fill="'+hair+'"/>';
+    case 'long':return '<path d="M68 52 a32 32 0 0 1 64 0 l4 62 l-16 0 l-2 -44 a20 20 0 0 0 -36 0 l-2 44 l-16 0 z" fill="'+hair+'"/>';
+    case 'cap':return '<path d="M70 52 a30 24 0 0 1 60 0 z" fill="#c1666b"/><rect x="118" y="48" width="30" height="8" rx="4" fill="#a34f55"/>';
+    default:return '<path d="M71 56 a29 27 0 0 1 58 0 l0 -8 a29 21 0 0 0 -58 0 z" fill="'+hair+'"/>';
+  }
+}
+function bottomSvg(skin,sitting){
+  const c=slotOption('bottom').color;
+  if(sitting){
+    return '<path d="M74 196 h52 l26 10 -4 14 -40 -8 h-16 l-40 8 -4 -14 z" fill="'+c+'"/>'
+      +'<rect x="58" y="216" width="14" height="34" rx="7" fill="'+skin+'"/><rect x="128" y="216" width="14" height="34" rx="7" fill="'+skin+'"/>'
+      +'<ellipse cx="62" cy="254" rx="13" ry="6" fill="#2b2b2b"/><ellipse cx="138" cy="254" rx="13" ry="6" fill="#2b2b2b"/>';
+  }
+  if(state.selection.bottom==='skirt'){
+    return '<path d="M76 168 h48 l14 52 h-76 z" fill="'+c+'"/>'
+      +'<rect x="82" y="218" width="14" height="36" rx="7" fill="'+skin+'"/><rect x="104" y="218" width="14" height="36" rx="7" fill="'+skin+'"/>'
+      +'<ellipse cx="86" cy="258" rx="13" ry="6" fill="#2b2b2b"/><ellipse cx="114" cy="258" rx="13" ry="6" fill="#2b2b2b"/>';
+  }
+  const legH=state.selection.bottom==='shorts'?30:78;
+  const skinY=168+legH;
+  return '<path d="M76 168 h48 v'+legH+' h-19 v-'+(legH-14)+' h-10 v'+(legH-14)+' h-19 z" fill="'+c+'"/>'
+    +(state.selection.bottom==='shorts'
+      ?'<rect x="79" y="'+skinY+'" width="14" height="52" rx="7" fill="'+skin+'"/><rect x="107" y="'+skinY+'" width="14" height="52" rx="7" fill="'+skin+'"/>'
+      :'')
+    +'<ellipse cx="86" cy="258" rx="13" ry="6" fill="#2b2b2b"/><ellipse cx="114" cy="258" rx="13" ry="6" fill="#2b2b2b"/>';
+}
+function characterSvg(){
+  const skin=slotOption('skin').color;
+  const top=slotOption('top').color;
+  const pose=state.selection.pose;
+  const sitting=pose==='sit';
+  const torsoY=sitting?108:104;
+  const armR=pose==='wave'
+    ?'<g transform="rotate(-128 126 '+(torsoY+14)+')"><rect x="120" y="'+(torsoY+10)+'" width="15" height="58" rx="7.5" fill="'+top+'"/><circle cx="127" cy="'+(torsoY+72)+'" r="8" fill="'+skin+'"/></g>'
+    :'<rect x="120" y="'+(torsoY+10)+'" width="15" height="58" rx="7.5" fill="'+top+'" transform="rotate(10 127 '+(torsoY+14)+')"/><circle cx="137" cy="'+(torsoY+70)+'" r="8" fill="'+skin+'"/>';
+  const armL='<rect x="65" y="'+(torsoY+10)+'" width="15" height="58" rx="7.5" fill="'+top+'" transform="rotate(-10 72 '+(torsoY+14)+')"/><circle cx="63" cy="'+(torsoY+70)+'" r="8" fill="'+skin+'"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 270" width="240" role="img" aria-label="拼搭人物">'
+    +'<ellipse cx="100" cy="262" rx="56" ry="7" fill="rgba(60,45,20,.14)"/>'
+    +bottomSvg(skin,sitting)
+    +armL+armR
+    +'<path d="M74 '+(torsoY+64)+' v-46 a26 18 0 0 1 52 0 v46 z" fill="'+top+'"/>'
+    +'<rect x="92" y="82" width="16" height="20" rx="6" fill="'+skin+'"/>'
+    +'<circle cx="100" cy="58" r="29" fill="'+skin+'"/>'
+    +hairSvg(skin)
+    +'<circle cx="90" cy="60" r="2.6" fill="#2b2b2b"/><circle cx="110" cy="60" r="2.6" fill="#2b2b2b"/>'
+    +'<path d="M92 72 q8 6 16 0" stroke="#2b2b2b" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+    +'</svg>';
+}
+function render(){
+  el('stage').innerHTML=characterSvg();
+  el('svgOut').value=characterSvg();
+  el('statCombos').textContent=String(comboTotal());
+  el('statRandom').textContent=String(state.randomCount);
+  for(const slot of Object.keys(SLOTS)){
+    const row=el('slot'+slot[0].toUpperCase()+slot.slice(1));
+    row.querySelectorAll('button').forEach(btn=>{
+      btn.setAttribute('aria-pressed',String(btn.dataset.value===state.selection[slot]));
+    });
+  }
+}
+function setPart(slot,value){
+  if(!SLOTS[slot].some(o=>o.id===value))return;
+  state.selection[slot]=value;
+  render();
+  announce('已切换'+slot+'为'+slotOption(slot).label);
+}
+function randomMix(){
+  for(const slot of Object.keys(SLOTS)){
+    const options=SLOTS[slot];
+    state.selection[slot]=options[Math.floor(Math.random()*options.length)].id;
+  }
+  state.randomCount++;
+  render();
+  announce('随机拼搭完成，这是第 '+state.randomCount+' 次');
+}
+function buildControls(){
+  for(const slot of Object.keys(SLOTS)){
+    const row=el('slot'+slot[0].toUpperCase()+slot.slice(1));
+    for(const option of SLOTS[slot]){
+      const btn=document.createElement('button');
+      btn.type='button';btn.dataset.value=option.id;
+      if(slot==='skin'){
+        btn.className='swatch';btn.style.background=option.color;
+        btn.setAttribute('aria-label',option.label);
+      }else{
+        btn.className='act';btn.textContent=option.label;
+      }
+      btn.setAttribute('aria-pressed','false');
+      btn.addEventListener('click',()=>setPart(slot,option.id));
+      row.appendChild(btn);
+    }
+  }
+}
+async function copySvg(){
+  const text=el('svgOut').value;
+  try{
+    await navigator.clipboard.writeText(text);
+    announce('SVG 标记已复制到剪贴板');
+    el('feedback').textContent='已复制当前人物的 SVG 标记，粘贴到任何 HTML 页面即可用；部件是原创绘制，可自由商用与再分发。';
+  }catch(err){
+    el('svgOut').focus();el('svgOut').select();
+    announce('剪贴板不可用，已选中文本框内容，请手动复制');
+    el('feedback').textContent='剪贴板不可用（权限或环境限制），已为你选中下方文本框的 SVG 标记，按 Ctrl/⌘+C 手动复制。';
+  }
+}
+el('randomBtn').addEventListener('click',randomMix);
+el('copyBtn').addEventListener('click',copySvg);
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+state.reduced=mq.matches;
+if(mq.addEventListener)mq.addEventListener('change',e=>{state.reduced=e.matches;});
+buildControls();
+render();
+</script>
+</body>
+</html>
