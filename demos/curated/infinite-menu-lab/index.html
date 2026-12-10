@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线无限菜单 · 拖拽惯性与环绕偏移派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深海青舞台，与 splash-cursor-lab / hyperspeed-lab 同族；
+   场景为虚构「雾港图块墙」，--focus 是键盘焦点环。
+   状态事实：全局偏移 offset 与速度 velocity 是唯一事实源；
+   图块只存基准格坐标与文案，屏幕位置由
+   wrapCoord(格坐标×格距 + 偏移 + 格距, 周期) - 格距 派生，
+   中心图块、速度读数与阶段全部由 deriveInfiniteState 同源派生。
+   取模口径：wrapCoord 对负数取正余数，结果恒在 [0, 周期)，
+   反向拖拽与正向同口径，舞台边缘永不露空。
+   拖拽：指针事件带模拟时间戳入队、固定步长处理，拖拽中偏移
+   跟随指针增量，拖拽速度经指数平滑（tau 可调）估计；
+   松手速度超过阈值进入惯性滑行，摩擦指数衰减，
+   速度低于静止阈值判定静止并计数。
+   减少动效：无惯性，松手速度清零并计数抑制，键盘步进直达落定；
+   拖拽本身是用户驱动，照常跟随。
+   布局阈值：<=860px 双栏堆叠；<=560px 读数与计数收紧。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --ink:#26241d; --muted:#5f5a4c;
+  --line:#d8d2c2; --accent:#0f766e; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#menuStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#07151d;padding:14px;overflow:hidden}
+#menuStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#menuCanvas{display:block;width:100%;aspect-ratio:720/432;border-radius:10px;background:#041018;touch-action:none;cursor:grab}
+#menuCanvas:active{cursor:grabbing}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 16px;font-size:14px;color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){.counters{grid-template-columns:1fr}.card,.side{padding:16px}}
+@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Infinite Menu</p>
+  <h1>在线无限菜单 · 拖拽惯性与环绕偏移派生</h1>
+  <p class="intro">一面图块网格可任意拖拽平移，松手后带惯性滑行并摩擦衰减，图块在舞台边缘环绕出现、永不露空。全局偏移与速度是唯一事实源，每块图块的屏幕位置由基准格坐标加偏移取模派生，最靠近舞台中心的图块高亮同样派生。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="无限菜单舞台">
+      <h2 class="card-title">虚构雾港图块墙</h2>
+      <p class="card-sub">在舞台内按住拖拽平移图块墙，松手带惯性滑行；也可以聚焦舞台，用方向键给偏移施加冲量同样滑行，空格暂停或继续。</p>
+      <div id="menuStage" tabindex="0" role="application"
+           aria-label="无限菜单：拖拽平移图块网格，松手惯性滑行，图块边缘环绕；键盘方向键施加冲量，空格暂停或继续">
+        <p class="stage-scene" id="sceneLabel">图块墙 · 静止</p>
+        <canvas id="menuCanvas" width="720" height="432" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">拖拽与滑行不逐帧播报；键盘冲量、暂停、单步、模拟甩动、参数切换与重置经 aria-live 播报。环绕次数、滑行距离与静止判定常驻计数。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>中心图块</dt><dd id="readCenter">—</dd>
+        <dt>偏移（取模）</dt><dd id="readOffset">—</dd>
+        <dt>当前速度</dt><dd id="readSpeed">—</dd>
+        <dt>滑行距离</dt><dd id="readGlide">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="frictionLabel">摩擦衰减率（每秒）</span>
+        <div class="segmented" role="group" aria-labelledby="frictionLabel" id="frictionGroup">
+          <button type="button" data-friction="0.8" aria-pressed="false">0.8 滑</button>
+          <button type="button" data-friction="1.5" aria-pressed="true">1.5 中</button>
+          <button type="button" data-friction="2.6" aria-pressed="false">2.6 涩</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="impulseLabel">键盘冲量（px/s）</span>
+        <div class="segmented" role="group" aria-labelledby="impulseLabel" id="impulseGroup">
+          <button type="button" data-impulse="360" aria-pressed="false">360</button>
+          <button type="button" data-impulse="560" aria-pressed="true">560</button>
+          <button type="button" data-impulse="840" aria-pressed="false">840</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="tauLabel">拖拽速度平滑 tau</span>
+        <div class="segmented" role="group" aria-labelledby="tauLabel" id="tauGroup">
+          <button type="button" data-tau="0.04" aria-pressed="false">0.04s 灵敏</button>
+          <button type="button" data-tau="0.09" aria-pressed="true">0.09s 中</button>
+          <button type="button" data-tau="0.16" aria-pressed="false">0.16s 平滑</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="flingBtn">模拟甩动</button>
+        <button type="button" class="btn" id="pauseBtn">暂停</button>
+        <button type="button" class="btn" id="stepBtn">单步推进</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>拖拽次数</span><strong id="countDrag">0</strong></div>
+        <div><span>滑行次数</span><strong id="countGlide">0</strong></div>
+        <div><span>静止判定</span><strong id="countRest">0</strong></div>
+        <div><span>横向环绕</span><strong id="countWrapX">0</strong></div>
+        <div><span>纵向环绕</span><strong id="countWrapY">0</strong></div>
+        <div><span>键盘冲量</span><strong id="countKeys">0</strong></div>
+        <div><span>惯性抑制</span><strong id="countSuppressed">0</strong></div>
+        <div><span>丢弃步数</span><strong id="countDropped">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：偏移本身无界累计，呈现只认偏移对周期的正余数；环绕计数按偏移跨过周期整数倍的次数累计，正反方向同口径。滑行距离按指数摩擦解析口径约等于初速除以摩擦率，静止阈值截断尾巴。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 InfiniteMenu 一类无限拖拽菜单效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「拖拽惯性滑行、图块边缘环绕」的概念，取模环绕、速度平滑与摩擦衰减派生口径、图块文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_WIDTH = 720;
+const STAGE_HEIGHT = 432;
+const PITCH_X = 168;
+const PITCH_Y = 128;
+const TILE_W = 152;
+const TILE_H = 112;
+const GRID_COLS = 6;
+const GRID_ROWS = 5;
+const PERIOD_X = GRID_COLS * PITCH_X;   // 1008 > 舞台宽 + 一格，环绕不露空
+const PERIOD_Y = GRID_ROWS * PITCH_Y;   // 640 > 舞台高 + 一格
+const STEP_SECONDS = 1 / 120;
+const MAX_STEPS_PER_FRAME = 24;
+const GLIDE_MIN_SPEED = 40;     // px/s，松手速度超过此才进入惯性滑行
+const REST_SPEED = 10;          // px/s，滑行速度低于此判定静止
+const MAX_SPEED = 2400;         // px/s，速度钳制上限
+const KEY_STEP = 84;            // 减少动效时键盘步进 px
+
+const TILE_NAMES = [
+  '雾港渡口', '夜航灯塔', '潮汐观测', '盐田驿站', '雾桥市集', '沉船博物馆',
+  '渔火码头', '云杉林场', '石滩浴场', '老城钟楼', '雾港电台', '贝壳工坊',
+  '望海茶馆', '礁石营地', '雾港书局', '帆布作坊', '潮间带公园', '雾港剧场',
+  '海雾咖啡', '灯塔邮局', '雾港市集', '锚地酒馆', '雾港花房', '礁湖码头',
+  '雾港画廊', '潮汐电站', '雾港旅舍', '渔网工坊', '雾港天文台', '归港广场'
+];
+const TILE_SUBS = ['虚构站点', '雾港辖区', '原创图块', '演示条目', '虚构去处'];
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// 正余数取模：结果恒在 [0, period)，负偏移与正偏移同口径。
+function wrapCoord(value, period) {
+  return ((value % period) + period) % period;
+}
+
+function buildTiles() {
+  const tiles = [];
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const index = row * GRID_COLS + col;
+      tiles.push({
+        index,
+        col,
+        row,
+        title: TILE_NAMES[index],
+        sub: TILE_SUBS[index % TILE_SUBS.length],
+        hue: (index * 47 + 168) % 360
+      });
+    }
+  }
+  return tiles;
+}
+
+function createState(options) {
+  const o = options || {};
+  return {
+    tiles: buildTiles(),
+    offset: { x: 0, y: 0 },
+    velocity: { x: 0, y: 0 },
+    velocityEstimate: { x: 0, y: 0 },
+    mode: 'idle',               // idle | dragging | gliding
+    dragLast: null,             // {x, y, t}
+    eventQueue: [],
+    friction: o.friction == null ? 1.5 : o.friction,
+    impulse: o.impulse == null ? 560 : o.impulse,
+    smoothTau: o.smoothTau == null ? .09 : o.smoothTau,
+    simTime: 0,
+    stepTotal: 0,
+    frameTimeTotal: 0,
+    stepsDone: 0,
+    paused: false,
+    reducedMotion: !!o.reducedMotion,
+    currentGlideDistance: 0,
+    lastGlideDistance: 0,
+    glideDistanceTotal: 0,
+    dragTotal: 0,
+    glideTotal: 0,
+    restTotal: 0,
+    wrapXTotal: 0,
+    wrapYTotal: 0,
+    keyImpulseTotal: 0,
+    suppressedTotal: 0,
+    droppedStepTotal: 0
+  };
+}
+
+function queuePointerEvent(state, type, x, y, t) {
+  state.eventQueue.push({ type, x, y, t });
+  state.eventQueue.sort((a, b) => a.t - b.t);
+}
+
+function clampSpeed(v) {
+  const speed = Math.hypot(v.x, v.y);
+  if (speed > MAX_SPEED) {
+    v.x *= MAX_SPEED / speed;
+    v.y *= MAX_SPEED / speed;
+  }
+  return v;
+}
+
+// 偏移变化后结算环绕计数：跨过周期整数倍的次数，正反方向同口径。
+function settleWrap(state, beforeX, beforeY) {
+  state.wrapXTotal += Math.abs(Math.floor(state.offset.x / PERIOD_X) - Math.floor(beforeX / PERIOD_X));
+  state.wrapYTotal += Math.abs(Math.floor(state.offset.y / PERIOD_Y) - Math.floor(beforeY / PERIOD_Y));
+}
+
+function applyPointerEvent(state, event) {
+  if (event.type === 'down') {
+    // 抓取即停：滑行中按下直接接管，速度与估计清零不跳变。
+    state.mode = 'dragging';
+    state.velocity.x = 0;
+    state.velocity.y = 0;
+    state.velocityEstimate.x = 0;
+    state.velocityEstimate.y = 0;
+    state.dragLast = { x: event.x, y: event.y, t: event.t };
+    state.dragTotal++;
+  } else if (event.type === 'move') {
+    if (state.mode !== 'dragging' || !state.dragLast) return;
+    const beforeX = state.offset.x, beforeY = state.offset.y;
+    const dx = event.x - state.dragLast.x;
+    const dy = event.y - state.dragLast.y;
+    state.offset.x += dx;
+    state.offset.y += dy;
+    settleWrap(state, beforeX, beforeY);
+    const dtSample = Math.max(event.t - state.dragLast.t, 1 / 240);
+    const alpha = 1 - Math.exp(-dtSample / state.smoothTau);
+    state.velocityEstimate.x += (dx / dtSample - state.velocityEstimate.x) * alpha;
+    state.velocityEstimate.y += (dy / dtSample - state.velocityEstimate.y) * alpha;
+    state.dragLast = { x: event.x, y: event.y, t: event.t };
+  } else if (event.type === 'up') {
+    if (state.mode !== 'dragging') return;
+    state.mode = 'idle';
+    state.dragLast = null;
+    const speed = Math.hypot(state.velocityEstimate.x, state.velocityEstimate.y);
+    if (speed > GLIDE_MIN_SPEED) {
+      if (state.reducedMotion) {
+        // 减少动效无惯性：松手速度清零，抑制单独计数。
+        state.suppressedTotal++;
+      } else {
+        state.velocity.x = state.velocityEstimate.x;
+        state.velocity.y = state.velocityEstimate.y;
+        clampSpeed(state.velocity);
+        state.mode = 'gliding';
+        state.currentGlideDistance = 0;
+        state.glideTotal++;
+      }
+    }
+    state.velocityEstimate.x = 0;
+    state.velocityEstimate.y = 0;
+  }
+}
+
+function processEvents(state, upToTime) {
+  while (state.eventQueue.length && state.eventQueue[0].t <= upToTime) {
+    applyPointerEvent(state, state.eventQueue.shift());
+  }
+}
+
+function applyImpulse(state, dirX, dirY, scale) {
+  const s = scale || 1;
+  state.keyImpulseTotal++;
+  if (state.reducedMotion) {
+    // 减少动效键盘步进直达落定，不产生惯性。
+    const beforeX = state.offset.x, beforeY = state.offset.y;
+    state.offset.x += dirX * KEY_STEP * s;
+    state.offset.y += dirY * KEY_STEP * s;
+    settleWrap(state, beforeX, beforeY);
+    return 'step';
+  }
+  if (state.mode === 'dragging') return 'ignored';
+  const wasIdle = state.mode === 'idle';
+  state.velocity.x += dirX * state.impulse * s;
+  state.velocity.y += dirY * state.impulse * s;
+  clampSpeed(state.velocity);
+  state.mode = 'gliding';
+  if (wasIdle) {
+    state.currentGlideDistance = 0;
+    state.glideTotal++;
+  }
+  return 'impulse';
+}
+
+function setReducedMotion(state, reduced) {
+  state.reducedMotion = !!reduced;
+  if (state.reducedMotion && state.mode === 'gliding') {
+    state.velocity.x = 0;
+    state.velocity.y = 0;
+    state.mode = 'idle';
+    state.suppressedTotal++;
+  }
+}
+
+function stepOnce(state, force) {
+  processEvents(state, state.simTime + STEP_SECONDS);
+  if (state.mode === 'gliding') {
+    const beforeX = state.offset.x, beforeY = state.offset.y;
+    const speed = Math.hypot(state.velocity.x, state.velocity.y);
+    const dist = speed * STEP_SECONDS;
+    state.offset.x += state.velocity.x * STEP_SECONDS;
+    state.offset.y += state.velocity.y * STEP_SECONDS;
+    settleWrap(state, beforeX, beforeY);
+    state.currentGlideDistance += dist;
+    state.glideDistanceTotal += dist;
+    const decay = Math.exp(-state.friction * STEP_SECONDS);
+    state.velocity.x *= decay;
+    state.velocity.y *= decay;
+    if (Math.hypot(state.velocity.x, state.velocity.y) < REST_SPEED) {
+      state.velocity.x = 0;
+      state.velocity.y = 0;
+      state.mode = 'idle';
+      state.lastGlideDistance = state.currentGlideDistance;
+      state.restTotal++;
+    }
+  }
+  state.simTime += STEP_SECONDS;
+  state.stepTotal++;
+}
+
+function advance(state, frameSeconds, force) {
+  if (state.paused && !force) return 0;
+  state.frameTimeTotal += frameSeconds;
+  const targetSteps = Math.floor(state.frameTimeTotal / STEP_SECONDS + 1e-6);
+  let steps = targetSteps - state.stepsDone;
+  if (steps <= 0) return 0;
+  state.stepsDone = targetSteps;
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedStepTotal += steps - MAX_STEPS_PER_FRAME;
+    steps = MAX_STEPS_PER_FRAME;
+  }
+  for (let i = 0; i < steps; i++) stepOnce(state, force);
+  return steps;
+}
+
+function manualStep(state, steps) {
+  const n = steps || 12;
+  for (let i = 0; i < n; i++) stepOnce(state, true);
+  state.frameTimeTotal = Math.max(state.frameTimeTotal, state.simTime);
+  state.stepsDone = Math.max(state.stepsDone, Math.floor(state.frameTimeTotal / STEP_SECONDS + 1e-6));
+  return n;
+}
+
+function simulateFling(state) {
+  // 标准甩动：从右下拖向左上再松手，速度估计形成惯性滑行。
+  const start = state.simTime + .05;
+  const points = 20;
+  const x0 = 540, y0 = 320, x1 = 180, y1 = 130;
+  queuePointerEvent(state, 'down', x0, y0, start);
+  for (let i = 1; i <= points; i++) {
+    const f = i / points;
+    const eased = f * f * (3 - 2 * f);
+    queuePointerEvent(state, 'move', x0 + (x1 - x0) * eased, y0 + (y1 - y0) * eased, start + f * .32);
+  }
+  queuePointerEvent(state, 'up', x1, y1, start + .32);
+  return points + 2;
+}
+
+function deriveInfiniteState(state) {
+  const centerX = STAGE_WIDTH / 2;
+  const centerY = STAGE_HEIGHT / 2;
+  let centerTile = null;
+  let centerDist = Infinity;
+  const tiles = state.tiles.map((tile) => {
+    const sx = wrapCoord(tile.col * PITCH_X + state.offset.x + PITCH_X, PERIOD_X) - PITCH_X;
+    const sy = wrapCoord(tile.row * PITCH_Y + state.offset.y + PITCH_Y, PERIOD_Y) - PITCH_Y;
+    const dist = Math.hypot(sx + TILE_W / 2 - centerX, sy + TILE_H / 2 - centerY);
+    const derived = { tile, sx, sy, centerDist: dist, isCenter: false };
+    if (dist < centerDist) {
+      centerDist = dist;
+      centerTile = derived;
+    }
+    return derived;
+  });
+  if (centerTile) centerTile.isCenter = true;
+  const speed = state.mode === 'dragging'
+    ? Math.hypot(state.velocityEstimate.x, state.velocityEstimate.y)
+    : Math.hypot(state.velocity.x, state.velocity.y);
+  const phase = state.reducedMotion ? '减少动效 · 直达'
+    : state.paused ? '已暂停'
+    : state.mode === 'dragging' ? '拖拽中'
+    : state.mode === 'gliding' ? '惯性滑行' : '静止';
+  return {
+    tiles,
+    centerTile,
+    centerDist,
+    speed,
+    phase,
+    wrappedOffset: {
+      x: wrapCoord(state.offset.x, PERIOD_X),
+      y: wrapCoord(state.offset.y, PERIOD_Y)
+    }
+  };
+}
+
+/* ===== DOM 层 ===== */
+const stage = document.getElementById('menuStage');
+const canvas = document.getElementById('menuCanvas');
+const ctx = canvas.getContext('2d');
+const liveRegion = document.getElementById('liveRegion');
+const sceneLabel = document.getElementById('sceneLabel');
+const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let state = createState({ reducedMotion: reducedQuery.matches });
+let lastQueuedT = -Infinity;
+let flingTotal = 0;
+let paramTotal = 0;
+
+function announce(text) { liveRegion.textContent = text; }
+
+function nextEventTime(spacing) {
+  const t = Math.max(state.simTime, lastQueuedT + (spacing || 1 / 240));
+  lastQueuedT = t;
+  return t;
+}
+
+function stagePoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: clamp((event.clientX - rect.left) / rect.width * STAGE_WIDTH, 0, STAGE_WIDTH),
+    y: clamp((event.clientY - rect.top) / rect.height * STAGE_HEIGHT, 0, STAGE_HEIGHT)
+  };
+}
+
+let activePointerId = null;
+canvas.addEventListener('pointerdown', (event) => {
+  if (activePointerId !== null) return;
+  activePointerId = event.pointerId;
+  canvas.setPointerCapture(event.pointerId);
+  const p = stagePoint(event);
+  queuePointerEvent(state, 'down', p.x, p.y, nextEventTime());
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== activePointerId) return;
+  const p = stagePoint(event);
+  queuePointerEvent(state, 'move', p.x, p.y, nextEventTime());
+});
+function endPointer(event) {
+  if (event.pointerId !== activePointerId) return;
+  activePointerId = null;
+  const p = stagePoint(event);
+  queuePointerEvent(state, 'up', p.x, p.y, nextEventTime());
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+stage.addEventListener('keydown', (event) => {
+  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (dirs[event.key]) {
+    event.preventDefault();
+    const result = applyImpulse(state, dirs[event.key][0], dirs[event.key][1], event.shiftKey ? 1.6 : 1);
+    announce(result === 'step' ? '键盘步进直达落定'
+      : result === 'ignored' ? '拖拽中忽略键盘冲量' : '键盘冲量已施加，图块墙滑行');
+  } else if (event.key === ' ') {
+    event.preventDefault();
+    togglePause();
+  }
+});
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function render() {
+  const derived = deriveInfiniteState(state);
+  ctx.fillStyle = '#041018';
+  ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+  for (const item of derived.tiles) {
+    const { tile, sx, sy } = item;
+    if (sx + TILE_W < 0 || sx > STAGE_WIDTH || sy + TILE_H < 0 || sy > STAGE_HEIGHT) continue;
+    const grad = ctx.createLinearGradient(sx, sy, sx + TILE_W, sy + TILE_H);
+    grad.addColorStop(0, 'hsl(' + tile.hue + ' 45% ' + (item.isCenter ? 38 : 27) + '%)');
+    grad.addColorStop(1, 'hsl(' + ((tile.hue + 40) % 360) + ' 50% ' + (item.isCenter ? 30 : 20) + '%)');
+    roundRectPath(sx, sy, TILE_W, TILE_H, 14);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = item.isCenter ? 3 : 1;
+    ctx.strokeStyle = item.isCenter ? '#fbbf24' : 'rgba(94,234,212,.28)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.font = '700 17px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(tile.title, sx + 14, sy + 34);
+    ctx.fillStyle = 'rgba(255,255,255,.62)';
+    ctx.font = '12px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(tile.sub + ' · #' + (tile.index + 1), sx + 14, sy + 56);
+    ctx.beginPath();
+    ctx.arc(sx + TILE_W - 24, sy + TILE_H - 24, 11, 0, Math.PI * 2);
+    ctx.fillStyle = 'hsla(' + tile.hue + ' 80% 72% / .85)';
+    ctx.fill();
+    if (item.isCenter) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 11px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('中心图块', sx + 14, sy + TILE_H - 16);
+    }
+  }
+  // 舞台中心标示：中心图块按与此点的距离派生。
+  ctx.strokeStyle = 'rgba(251,191,36,.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(STAGE_WIDTH / 2 - 9, STAGE_HEIGHT / 2);
+  ctx.lineTo(STAGE_WIDTH / 2 + 9, STAGE_HEIGHT / 2);
+  ctx.moveTo(STAGE_WIDTH / 2, STAGE_HEIGHT / 2 - 9);
+  ctx.lineTo(STAGE_WIDTH / 2, STAGE_HEIGHT / 2 + 9);
+  ctx.stroke();
+
+  sceneLabel.textContent = '图块墙 · ' + derived.phase;
+  document.getElementById('readPhase').textContent = derived.phase;
+  document.getElementById('readCenter').textContent = derived.centerTile
+    ? derived.centerTile.tile.title + '（距中心 ' + Math.round(derived.centerDist) + 'px）' : '—';
+  document.getElementById('readOffset').textContent =
+    Math.round(derived.wrappedOffset.x) + '，' + Math.round(derived.wrappedOffset.y) +
+    '（周期 ' + PERIOD_X + '×' + PERIOD_Y + '）';
+  document.getElementById('readSpeed').textContent = Math.round(derived.speed) + ' px/s';
+  document.getElementById('readGlide').textContent =
+    '本程 ' + Math.round(state.currentGlideDistance) + 'px · 上程 ' +
+    Math.round(state.lastGlideDistance) + 'px · 累计 ' + Math.round(state.glideDistanceTotal) + 'px';
+  document.getElementById('readParams').textContent =
+    '摩擦 ' + state.friction + '/秒 · 冲量 ' + state.impulse + 'px/s · tau ' + state.smoothTau + 's';
+  document.getElementById('countDrag').textContent = state.dragTotal;
+  document.getElementById('countGlide').textContent = state.glideTotal;
+  document.getElementById('countRest').textContent = state.restTotal;
+  document.getElementById('countWrapX').textContent = state.wrapXTotal;
+  document.getElementById('countWrapY').textContent = state.wrapYTotal;
+  document.getElementById('countKeys').textContent = state.keyImpulseTotal;
+  document.getElementById('countSuppressed').textContent = state.suppressedTotal;
+  document.getElementById('countDropped').textContent = state.droppedStepTotal;
+}
+
+function togglePause() {
+  state.paused = !state.paused;
+  document.getElementById('pauseBtn').textContent = state.paused ? '继续' : '暂停';
+  announce(state.paused ? '已暂停滑行推进' : '继续滑行推进');
+}
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('stepBtn').addEventListener('click', () => {
+  manualStep(state, 12);
+  announce('手动单步推进 0.1 秒');
+  render();
+});
+document.getElementById('flingBtn').addEventListener('click', () => {
+  simulateFling(state);
+  flingTotal++;
+  announce(state.reducedMotion ? '减少动效下模拟甩动无惯性' : '模拟甩动已排队');
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  const keep = {
+    friction: state.friction,
+    impulse: state.impulse,
+    smoothTau: state.smoothTau,
+    reducedMotion: state.reducedMotion
+  };
+  state = createState(keep);
+  lastQueuedT = -Infinity;
+  activePointerId = null;
+  document.getElementById('pauseBtn').textContent = '暂停';
+  announce('图块墙已重置');
+  render();
+});
+
+function bindSegmented(groupId, attr, apply, label) {
+  const group = document.getElementById(groupId);
+  group.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-pressed', 'true');
+    apply(parseFloat(btn.dataset[attr]));
+    paramTotal++;
+    announce(label + '已切换为 ' + btn.textContent.trim());
+    render();
+  });
+}
+bindSegmented('frictionGroup', 'friction', (v) => { state.friction = v; }, '摩擦衰减率');
+bindSegmented('impulseGroup', 'impulse', (v) => { state.impulse = v; }, '键盘冲量');
+bindSegmented('tauGroup', 'tau', (v) => { state.smoothTau = v; }, '速度平滑 tau');
+
+reducedQuery.addEventListener('change', (event) => {
+  setReducedMotion(state, event.matches);
+  announce(event.matches ? '减少动效：无惯性，键盘步进直达' : '恢复惯性滑行');
+});
+
+let lastFrame = performance.now();
+function frame(now) {
+  const elapsed = Math.min(.25, (now - lastFrame) / 1000);
+  lastFrame = now;
+  advance(state, elapsed);
+  render();
+  requestAnimationFrame(frame);
+}
+render();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

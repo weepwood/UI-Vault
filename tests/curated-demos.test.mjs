@@ -288,6 +288,7 @@ const curated=[
   {id:'flowing-menu-lab',events:['flowingMenuStage','deriveFlowingState','enterRow','leaveRow','pointerTo','reversalTotal','passThroughTotal','simulateSweep','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'hyperspeed-lab',events:['hyperspeedStage','deriveHyperspeedState','depthAt','wrapCountAt','projectPoint','centerAtDepth','simulateSweep','droppedStepTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'splash-cursor-lab',events:['splashStage','deriveSplashState','injectSegment','advectField','projectVelocity','simulateSweep','suppressedTotal','droppedStepTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'infinite-menu-lab',events:['menuStage','deriveInfiniteState','queuePointerEvent','simulateFling','wrapCoord','suppressedTotal','droppedStepTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){
