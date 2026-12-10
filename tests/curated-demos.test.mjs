@@ -280,6 +280,7 @@ const curated=[
   {id:'decay-card-lab',events:['decayStage','deriveDecayState','queueSample','targetForSpeed','stepDecay','queueSwipe','swipeTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'image-trail-lab',events:['trailStage','deriveTrailState','queueSample','processSample','breakStroke','spawnCard','evictedTotal','expiredTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'ribbons-lab',events:['ribbonStage','deriveRibbonState','queueSample','processSample','breakStroke','insertPoint','buildOutline','speedFactor','mergedTotal','recycledTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'threads-lab',events:['threadsStage','deriveThreadsState','samplePoint','falloffAt','stepOnce','resetClock','moveVirtual','maxInfluence','maxOffset','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){

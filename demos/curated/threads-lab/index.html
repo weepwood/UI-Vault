@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线线浪场 · 正弦线族与指针调制派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 ribbons-lab / magnet-lines-lab 同族；
+   场景为虚构「雾港潮汐图」线浪，--focus 是键盘虚拟指针与焦点环。
+   状态事实：模拟时钟步数 stepCount、运行标记、真实/键盘指针位置与
+   参数（线数、波长、基础振幅、调制半径、调制口径）。每条线不存
+   采样点：行号派生基准纵坐标与基准相位（行号 × 0.42rad），任意
+   采样点纵坐标全部由 deriveThreadsState 同源派生。
+   基准波形：phase = 2πx/波长 - 1.6×时间 + 基准相位；
+   y0 = 基准纵坐标 + 基础振幅 × sin(phase)。时间只来自模拟时钟：
+   固定步长 dt=1/120s，rAF 帧间隔只喂累加器决定补步数，同一总
+   时长 30/60/120fps 切分步数与终态一致；单帧最多补 24 步，
+   超出丢弃计数。暂停不推进；单步固定推进 4 步（33.3ms）并暂停；
+   重置只归零时钟，不动指针与参数。
+   指针调制：距离按采样点基准位置 (x, 基准纵坐标) 到指针计算，
+   不按调制后纵坐标，避免呈现反过来改变影响范围形成反馈环。
+   影响权重为余弦衰减 w=0.5×(1+cos(πd/半径))，半径处归零、
+   两端导数为 0；半径外严格为 0。调制口径三档可切换对照：
+   - 振幅+相位：局部振幅 = 基础振幅×(1+1.8w)，相位再加 1.35w；
+   - 只振幅：局部振幅同上，相位不偏移；
+   - 只相位：振幅保持基础值，相位加 1.35w。
+   y = 基准纵坐标 + 局部振幅 × sin(phase + 相位偏移)；最大偏移是
+   |y-y0| 在全部采样点上的最大值，影响强度是最大 w，受影响采样
+   是 w>0.01 的点数，均派生不回存。改参数只改派生口径，时钟与
+   指针不动，下一帧即按新口径呈现。
+   指针优先级：真实指针 > 键盘虚拟指针 > 无；聚焦舞台在中心激活
+   虚拟指针，方向键移动 24px（Shift 72px）并钳制在舞台内，失焦
+   撤销不留幽灵调制。舞台逻辑坐标固定 720x432，采样步距 6px。
+   减少动效：自动相位冻结（不跑 rAF 推进），线族呈静态相位；
+   指针调制与手动单步仍可对照——单步是用户显式操作，不自动播放。
+   布局阈值：<=860px 双栏堆叠。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#threadsStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden;touch-action:none;cursor:crosshair}
+#threadsStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.stage-area{position:relative;height:360px;overflow:hidden;border-radius:10px}
+.stage-grid{position:absolute;inset:0;background:
+  repeating-linear-gradient(to right,rgba(94,234,212,.05) 0 1px,transparent 1px 36px),
+  repeating-linear-gradient(to bottom,rgba(94,234,212,.05) 0 1px,transparent 1px 36px)}
+#threadsCanvas{position:absolute;inset:0;width:100%;height:100%}
+.virtual-pointer{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2.4px solid #f59e0b;border-radius:50%;pointer-events:none;display:none;z-index:999}
+.virtual-pointer::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f59e0b}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.influence-bar{height:10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden;margin:0 0 16px}
+.influence-bar i{display:block;height:100%;width:0;background:linear-gradient(to right,#14b8a6,#b45309)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 18px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .stage-area{height:300px}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Threads</p>
+  <h1>在线线浪场 · 正弦线族与指针调制派生</h1>
+  <p class="intro">一族水平正弦线铺满舞台随模拟时钟起伏，指针靠近时局部振幅放大、相位偏移。每条线只由行号派生基准位置与基准相位，任意采样点的纵坐标由「基准正弦 + 指针距离衰减调制」派生；调制口径可切换「振幅+相位 / 只振幅 / 只相位」对照。暂停与单步可逐帧核对相位。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="线浪场舞台">
+      <h2 class="card-title">虚构雾港潮汐图 · 线浪</h2>
+      <p class="card-sub">把指针移到舞台里：靠近指针的线段会被放大并错相，半径外严格不受影响。也可以聚焦舞台用方向键移动虚拟指针，或暂停后单步推进，对照读数里的最大偏移如何变化。</p>
+
+      <div id="threadsStage" tabindex="0" role="application"
+           aria-label="线浪场舞台。一族正弦线随模拟时钟起伏，指针靠近时按余弦距离衰减放大局部振幅并偏移相位。聚焦后方向键移动虚拟指针，Shift 加方向键移动更快，同样调制线浪。">
+        <p class="stage-scene" id="sceneLabel">运行中 · 影响强度 0%</p>
+        <div class="stage-area" id="stageArea">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <canvas id="threadsCanvas" width="1440" height="864" aria-hidden="true"></canvas>
+          <div class="virtual-pointer" id="virtualPointer" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：聚焦舞台在中心激活虚拟指针，方向键移动 24px、Shift+方向键 72px，失焦撤销。真实指针优先于虚拟指针。暂停、单步、重置与参数变更经 aria-live 播报，指针移动不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>模拟时钟</dt><dd id="readClock">—</dd>
+        <dt>指针影响强度</dt><dd id="readInfluence">—</dd>
+        <dt>最大偏移</dt><dd id="readMaxOffset">—</dd>
+        <dt>受影响采样</dt><dd id="readAffected">—</dd>
+        <dt>调制口径</dt><dd id="readMode">—</dd>
+        <dt>输入来源</dt><dd id="readSource">—</dd>
+      </dl>
+      <div class="influence-bar" aria-hidden="true"><i id="influenceBarFill"></i></div>
+
+      <div class="control-group">
+        <span class="control-label" id="modeLabel">调制口径（指针改什么）</span>
+        <div class="segmented" role="group" aria-labelledby="modeLabel" id="modeGroup">
+          <button type="button" data-mode="both" aria-pressed="true">振幅+相位</button>
+          <button type="button" data-mode="amplitude" aria-pressed="false">只振幅</button>
+          <button type="button" data-mode="phase" aria-pressed="false">只相位</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="linesLabel">线数</span>
+        <div class="segmented" role="group" aria-labelledby="linesLabel" id="linesGroup">
+          <button type="button" data-lines="12" aria-pressed="false">12 条</button>
+          <button type="button" data-lines="18" aria-pressed="true">18 条</button>
+          <button type="button" data-lines="24" aria-pressed="false">24 条</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="waveLabel">波长</span>
+        <div class="segmented" role="group" aria-labelledby="waveLabel" id="waveGroup">
+          <button type="button" data-wavelength="180" aria-pressed="false">180px 短</button>
+          <button type="button" data-wavelength="260" aria-pressed="true">260px 中</button>
+          <button type="button" data-wavelength="360" aria-pressed="false">360px 长</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="ampLabel">基础振幅</span>
+        <div class="segmented" role="group" aria-labelledby="ampLabel" id="ampGroup">
+          <button type="button" data-amplitude="4" aria-pressed="false">4px 平</button>
+          <button type="button" data-amplitude="8" aria-pressed="true">8px 中</button>
+          <button type="button" data-amplitude="14" aria-pressed="false">14px 涌</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="radiusLabel">调制半径（半径外严格为零）</span>
+        <div class="segmented" role="group" aria-labelledby="radiusLabel" id="radiusGroup">
+          <button type="button" data-radius="90" aria-pressed="false">90px 窄</button>
+          <button type="button" data-radius="150" aria-pressed="true">150px 中</button>
+          <button type="button" data-radius="220" aria-pressed="false">220px 宽</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="pauseBtn">暂停</button>
+        <button type="button" class="btn" id="stepBtn">单步 +33ms</button>
+        <button type="button" class="btn" id="resetBtn">重置时钟</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>指针进入 / 离开</span><strong id="countPointer">0 / 0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>暂停 / 继续</span><strong id="countPause">0 / 0</strong></div>
+        <div><span>单步推进</span><strong id="countSteps">0</strong></div>
+        <div><span>重置时钟</span><strong id="countResets">0</strong></div>
+        <div><span>参数变更</span><strong id="countParams">0</strong></div>
+        <div><span>丢弃时间</span><strong id="countDropped">0 ms</strong></div>
+        <div><span>模拟步数</span><strong id="countSimSteps">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：距离按采样点基准位置计算，不按调制后位置，避免反馈环；影响权重为余弦衰减，半径处归零、半径外严格为零。时钟是唯一时间源，暂停不推进、单步固定推进 4 步。减少动效时自动相位冻结，只呈现静态相位，指针调制与手动单步仍可对照。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 Threads 一类线浪背景效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「正弦线族随时间起伏、指针靠近时局部调制」的概念，正弦线族与指针调制派生口径、场景与文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_W = 720, STAGE_H = 432;
+const DT = 1 / 120;                   /* 固定步长 s */
+const MAX_STEPS_PER_FRAME = 24;       /* 单帧最多补步，超出丢弃计数 */
+const STEP_ONCE_STEPS = 4;            /* 单步推进的固定步数（33.3ms） */
+const SAMPLE_STEP = 6;                /* 横向采样步距 px */
+const LINE_MARGIN_Y = 36;             /* 首末线基准纵坐标边距 */
+const ROW_PHASE_STEP = 0.42;          /* 相邻行基准相位差 rad */
+const TIME_RATE = 1.6;                /* 相位随时间推进速率 rad/s */
+const AMP_GAIN = 1.8;                 /* 满影响时振幅额外倍率 */
+const PHASE_GAIN = 1.35;              /* 满影响时相位偏移 rad */
+const AFFECTED_EPSILON = 0.01;        /* 受影响采样的影响阈值 */
+
+function createState(options) {
+  const o = options || {};
+  return {
+    lineCount: o.lineCount == null ? 18 : o.lineCount,
+    wavelength: o.wavelength == null ? 260 : o.wavelength,
+    baseAmplitude: o.baseAmplitude == null ? 8 : o.baseAmplitude,
+    radius: o.radius == null ? 150 : o.radius,
+    mode: o.mode || 'both',           /* both | amplitude | phase */
+    reducedMotion: !!o.reducedMotion,
+    running: true,
+    stepCount: 0,                     /* 模拟时钟唯一事实源：步数 */
+    accumulator: 0,                   /* 帧间隔余数（步单位） */
+    pointer: null,                    /* 真实指针 {x,y} 或 null */
+    virtual: null,                    /* 键盘虚拟指针 {x,y} 或 null */
+    enterTotal: 0,
+    leaveTotal: 0,
+    keyTotal: 0,
+    pauseTotal: 0,
+    resumeTotal: 0,
+    stepOnceTotal: 0,
+    resetTotal: 0,
+    paramTotal: 0,
+    droppedMs: 0
+  };
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function timeOf(state) { return state.stepCount * DT; }
+
+/* 影响权重：余弦衰减，中心为 1、半径处归零、半径外严格为 0。 */
+function falloffAt(distance, radius) {
+  if (radius <= 0 || distance >= radius) return 0;
+  if (distance <= 0) return 1;
+  return 0.5 * (1 + Math.cos(Math.PI * distance / radius));
+}
+
+/* 行派生：基准纵坐标在边距内均分，基准相位随行号递增。 */
+function lineBase(state, row) {
+  const span = STAGE_H - LINE_MARGIN_Y * 2;
+  const baseY = state.lineCount <= 1 ? STAGE_H / 2 :
+    LINE_MARGIN_Y + span * row / (state.lineCount - 1);
+  return { row, baseY, basePhase: row * ROW_PHASE_STEP };
+}
+
+/* 活跃指针：真实指针优先于键盘虚拟指针。 */
+function activePointer(state) {
+  if (state.pointer) return { x: state.pointer.x, y: state.pointer.y, source: 'pointer' };
+  if (state.virtual) return { x: state.virtual.x, y: state.virtual.y, source: 'keyboard' };
+  return null;
+}
+
+/* 单个采样点派生：基准正弦 + 距离衰减调制。
+   距离按基准位置 (x, baseY) 计算，不按调制后 y，避免反馈环。 */
+function samplePoint(state, line, x, pointer) {
+  const phase = 2 * Math.PI * x / state.wavelength -
+    TIME_RATE * timeOf(state) + line.basePhase;
+  const baseYAt = line.baseY + state.baseAmplitude * Math.sin(phase);
+  let influence = 0;
+  if (pointer) {
+    const d = Math.hypot(x - pointer.x, line.baseY - pointer.y);
+    influence = falloffAt(d, state.radius);
+  }
+  const localAmplitude = state.mode === 'phase' ? state.baseAmplitude :
+    state.baseAmplitude * (1 + AMP_GAIN * influence);
+  const phaseShift = state.mode === 'amplitude' ? 0 : PHASE_GAIN * influence;
+  const y = line.baseY + localAmplitude * Math.sin(phase + phaseShift);
+  return {
+    x, y, baseYAt, phase, influence, localAmplitude, phaseShift,
+    offset: y - baseYAt
+  };
+}
+
+/* 派生读数：全部线采样、影响强度、最大偏移与阶段，同源派生。 */
+function deriveThreadsState(state) {
+  const pointer = activePointer(state);
+  const lines = [];
+  let maxInfluence = 0, maxOffset = 0, affectedSamples = 0, affectedLines = 0;
+  let sampleCount = 0;
+  for (let row = 0; row < state.lineCount; row++) {
+    const base = lineBase(state, row);
+    const points = [];
+    let lineMaxInfluence = 0;
+    for (let x = 0; x <= STAGE_W; x += SAMPLE_STEP) {
+      const p = samplePoint(state, base, x, pointer);
+      points.push(p);
+      sampleCount++;
+      if (p.influence > maxInfluence) maxInfluence = p.influence;
+      if (p.influence > lineMaxInfluence) lineMaxInfluence = p.influence;
+      if (Math.abs(p.offset) > maxOffset) maxOffset = Math.abs(p.offset);
+      if (p.influence > AFFECTED_EPSILON) affectedSamples++;
+    }
+    if (lineMaxInfluence > AFFECTED_EPSILON) affectedLines++;
+    lines.push({ row, baseY: base.baseY, basePhase: base.basePhase, points, maxInfluence: lineMaxInfluence });
+  }
+  let phase;
+  if (state.reducedMotion) phase = '静态相位（减少动效）';
+  else if (!state.running) phase = '已暂停';
+  else if (pointer) phase = '运行中 · 指针调制';
+  else phase = '运行中';
+  return {
+    lines, pointer, sampleCount, maxInfluence, maxOffset,
+    affectedSamples, affectedLines, time: timeOf(state), phase
+  };
+}
+
+/* 累加器推进：帧间隔只决定补步数；暂停或减少动效不推进自动相位。
+   返回实际步数；超限丢弃并计数，防后台回来螺旋追赶。 */
+function advance(state, frameMs) {
+  if (!state.running || state.reducedMotion) return 0;
+  state.accumulator += frameMs / 1000 / DT;
+  let steps = Math.floor(state.accumulator + 1e-9);
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedMs += (steps - MAX_STEPS_PER_FRAME) * DT * 1000;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  } else {
+    state.accumulator -= steps;
+  }
+  state.stepCount += steps;
+  return steps;
+}
+
+/* 单步：暂停自动推进，固定前进 STEP_ONCE_STEPS 步供逐帧对照。 */
+function stepOnce(state) {
+  state.running = false;
+  state.accumulator = 0;
+  state.stepCount += STEP_ONCE_STEPS;
+  state.stepOnceTotal++;
+  return STEP_ONCE_STEPS;
+}
+
+function resetClock(state) {
+  state.stepCount = 0;
+  state.accumulator = 0;
+  state.resetTotal++;
+}
+
+function setPointer(state, x, y) {
+  if (!state.pointer) state.enterTotal++;
+  state.pointer = { x: clamp(x, 0, STAGE_W), y: clamp(y, 0, STAGE_H) };
+}
+function clearPointer(state) {
+  if (state.pointer) { state.pointer = null; state.leaveTotal++; }
+}
+function activateVirtual(state) {
+  if (!state.virtual) state.virtual = { x: STAGE_W / 2, y: STAGE_H / 2 };
+  return state.virtual;
+}
+function moveVirtual(state, dx, dy) {
+  const v = activateVirtual(state);
+  v.x = clamp(v.x + dx, 0, STAGE_W);
+  v.y = clamp(v.y + dy, 0, STAGE_H);
+  state.keyTotal++;
+  return v;
+}
+function clearVirtual(state) { state.virtual = null; }
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createState, falloffAt, lineBase, activePointer, samplePoint, deriveThreadsState, advance, stepOnce, resetClock, setPointer, clearPointer, activateVirtual, moveVirtual, clearVirtual, timeOf, DT, SAMPLE_STEP, AMP_GAIN, PHASE_GAIN };
+}
+
+/* ===== 页面层 ===== */
+if (typeof document !== 'undefined') {
+  const stage = document.getElementById('threadsStage');
+  const stageArea = document.getElementById('stageArea');
+  const sceneLabel = document.getElementById('sceneLabel');
+  const liveRegion = document.getElementById('liveRegion');
+  const virtualPointer = document.getElementById('virtualPointer');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const canvas = document.getElementById('threadsCanvas');
+  const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const state = createState({ reducedMotion: reduceMotion.matches });
+  let rafId = null, lastFrameT = null;
+
+  function announce(msg) { liveRegion.textContent = msg; }
+
+  function drawThreads(d) {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+    for (const line of d.lines) {
+      const glow = line.maxInfluence;
+      ctx.beginPath();
+      line.points.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      const hueMix = line.row / Math.max(state.lineCount - 1, 1);
+      const r = Math.round(45 + hueMix * 200);
+      const g = Math.round(212 - hueMix * 54);
+      const b = Math.round(191 - hueMix * 180);
+      ctx.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (0.34 + glow * 0.62).toFixed(3) + ')';
+      ctx.lineWidth = 1.1 + glow * 1.7;
+      ctx.stroke();
+    }
+    if (d.pointer) {
+      ctx.beginPath();
+      ctx.arc(d.pointer.x, d.pointer.y, state.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(245,158,11,.28)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(d.pointer.x, d.pointer.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(245,158,11,.95)';
+      ctx.fill();
+    }
+  }
+
+  function render() {
+    const d = deriveThreadsState(state);
+    drawThreads(d);
+    sceneLabel.textContent = d.phase + ' · 影响强度 ' +
+      Math.round(d.maxInfluence * 100) + '% · 最大偏移 ' + d.maxOffset.toFixed(1) + ' px';
+    document.getElementById('readPhase').textContent = d.phase;
+    document.getElementById('readClock').textContent =
+      d.time.toFixed(2) + 's（' + state.stepCount + ' 步 × 1/120s）';
+    document.getElementById('readInfluence').textContent =
+      Math.round(d.maxInfluence * 100) + '%（最大权重）';
+    document.getElementById('readMaxOffset').textContent = d.maxOffset.toFixed(1) + ' px';
+    document.getElementById('readAffected').textContent =
+      d.affectedSamples + ' / ' + d.sampleCount + ' 点 · ' + d.affectedLines + ' 条线';
+    document.getElementById('readMode').textContent =
+      (state.mode === 'both' ? '振幅+相位' : state.mode === 'amplitude' ? '只振幅' : '只相位') +
+      ' · ' + state.lineCount + ' 线 · 波长 ' + state.wavelength +
+      'px · 振幅 ' + state.baseAmplitude + 'px · 半径 ' + state.radius + 'px';
+    document.getElementById('readSource').textContent =
+      !d.pointer ? '无' : d.pointer.source === 'pointer' ? '真实指针' : '键盘虚拟指针';
+    document.getElementById('influenceBarFill').style.width =
+      (d.maxInfluence * 100).toFixed(1) + '%';
+    document.getElementById('countPointer').textContent = state.enterTotal + ' / ' + state.leaveTotal;
+    document.getElementById('countKeys').textContent = state.keyTotal;
+    document.getElementById('countPause').textContent = state.pauseTotal + ' / ' + state.resumeTotal;
+    document.getElementById('countSteps').textContent = state.stepOnceTotal;
+    document.getElementById('countResets').textContent = state.resetTotal;
+    document.getElementById('countParams').textContent = state.paramTotal;
+    document.getElementById('countDropped').textContent = Math.round(state.droppedMs) + ' ms';
+    document.getElementById('countSimSteps').textContent = state.stepCount;
+    pauseBtn.textContent = state.running ? '暂停' : '继续';
+  }
+
+  function frame(t) {
+    rafId = null;
+    if (lastFrameT != null) advance(state, Math.min(t - lastFrameT, 250));
+    lastFrameT = t;
+    render();
+    if (state.running && !state.reducedMotion) rafId = requestAnimationFrame(frame);
+    else lastFrameT = null;
+  }
+  function ensureLoop() {
+    if (rafId == null && state.running && !state.reducedMotion) {
+      lastFrameT = null;
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function stagePos(ev) {
+    const rect = stageArea.getBoundingClientRect();
+    return {
+      x: clamp((ev.clientX - rect.left) / rect.width * STAGE_W, 0, STAGE_W),
+      y: clamp((ev.clientY - rect.top) / rect.height * STAGE_H, 0, STAGE_H)
+    };
+  }
+  stage.addEventListener('pointermove', (ev) => {
+    const p = stagePos(ev);
+    setPointer(state, p.x, p.y);
+    render();
+    ensureLoop();
+  });
+  stage.addEventListener('pointerleave', () => { clearPointer(state); render(); });
+
+  function showVirtual() {
+    if (!state.virtual) { virtualPointer.style.display = 'none'; return; }
+    virtualPointer.style.display = 'block';
+    virtualPointer.style.left = (state.virtual.x / STAGE_W * 100) + '%';
+    virtualPointer.style.top = (state.virtual.y / STAGE_H * 100) + '%';
+  }
+  stage.addEventListener('focus', () => {
+    activateVirtual(state);
+    showVirtual();
+    render();
+    announce('虚拟指针已激活，方向键移动调制线浪。');
+  });
+  stage.addEventListener('blur', () => {
+    clearVirtual(state);
+    showVirtual();
+    render();
+  });
+  stage.addEventListener('keydown', (ev) => {
+    const step = ev.shiftKey ? 72 : 24;
+    const dirs = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const d = dirs[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    moveVirtual(state, d[0], d[1]);
+    showVirtual();
+    render();
+    ensureLoop();
+  });
+
+  function bindSegmented(id, attr, apply) {
+    const group = document.getElementById(id);
+    group.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-pressed', 'true');
+      state.paramTotal++;
+      apply(btn.dataset[attr]);
+      render();
+      ensureLoop();
+    });
+  }
+  bindSegmented('modeGroup', 'mode', (v) => {
+    state.mode = v;
+    announce('调制口径改为' + (v === 'both' ? '振幅加相位。' : v === 'amplitude' ? '只放大振幅、不偏移相位。' : '只偏移相位、不放大振幅。'));
+  });
+  bindSegmented('linesGroup', 'lines', (v) => {
+    state.lineCount = Number(v);
+    announce('线数改为 ' + v + ' 条，基准相位按行号重派生。');
+  });
+  bindSegmented('waveGroup', 'wavelength', (v) => {
+    state.wavelength = Number(v);
+    announce('波长改为 ' + v + 'px。');
+  });
+  bindSegmented('ampGroup', 'amplitude', (v) => {
+    state.baseAmplitude = Number(v);
+    announce('基础振幅改为 ' + v + 'px。');
+  });
+  bindSegmented('radiusGroup', 'radius', (v) => {
+    state.radius = Number(v);
+    announce('调制半径改为 ' + v + 'px，半径外严格不受影响。');
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    state.running = !state.running;
+    state.accumulator = 0;
+    if (state.running) state.resumeTotal++; else state.pauseTotal++;
+    announce(state.running ?
+      (state.reducedMotion ? '已继续，但减少动效下自动相位仍冻结，可用单步对照。' : '线浪已继续推进。') :
+      '线浪已暂停，相位冻结，可单步推进对照。');
+    render();
+    ensureLoop();
+  });
+  document.getElementById('stepBtn').addEventListener('click', () => {
+    stepOnce(state);
+    announce('已单步推进 33 毫秒，当前模拟时钟 ' + timeOf(state).toFixed(2) + ' 秒。');
+    render();
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    resetClock(state);
+    announce('模拟时钟已重置到 0 秒，指针与参数不变。');
+    render();
+    ensureLoop();
+  });
+  reduceMotion.addEventListener('change', () => {
+    state.reducedMotion = reduceMotion.matches;
+    announce(state.reducedMotion ? '减少动效：自动相位冻结，只呈现静态相位，指针调制与手动单步仍可对照。' : '已恢复线浪自动推进。');
+    render();
+    ensureLoop();
+  });
+
+  render();
+  ensureLoop();
+}
+</script>
+</body>
+</html>
