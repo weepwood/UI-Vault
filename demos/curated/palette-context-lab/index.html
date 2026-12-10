@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配色语境 · 角色化色板与整页换肤</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底
+   为实验外壳配色；舞台内的 --p-* 是当前色板的角色色，与外壳互不干扰。
+   布局阈值：>=900px 双栏（左色板/角色清单，右舞台整页样机），<900px 单栏。
+   角色口径：每套色板固定八个角色——背景/标题/正文/按钮/按钮文字/卡片/插画主色/插画辅色；
+   换色板只换角色到色值的映射，样机结构与文案不变——在语境里看配色，前提是语境恒定，
+   否则分不清是配色变了还是版式变了。
+   对比口径：标题/背景、正文/背景、按钮文字/按钮三组对比度按 WCAG 相对亮度公式现算，
+   AA 门槛正文 4.5、标题（大字）3.0 分开判定并如实标红绿；好看但不过 AA 的组合不藏着，
+   读数区直接呈现——灵感站只给色值，能不能用要自己验，这条是本实验补的功课。
+   复制口径：点角色行复制该角色 hex；剪贴板失败降级为选中只读文本框手动复制并如实提示。
+   色板口径：八套色板为本实验原创拟定，未抄录 Happy Hues 站内色板数据；学的是
+   「角色标注 + 整页语境 + 点按复制」的呈现方式，页脚保留署名与原链接。
+   减少动效口径：换肤过渡在 prefers-reduced-motion 时关闭，颜色即时切换。
+   与 color-picker 类区别：对方是取色工具；本实验是成套色板在固定语境中的角色分配与可用性核对。
+   数据边界：样机文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.role-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.role-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;cursor:pointer;text-align:left;font-size:14px;width:100%}
+.role-row:hover{border-color:var(--accent)}
+.chip{width:26px;height:26px;border-radius:7px;border:1px solid rgba(0,0,0,.18);flex:none}
+.role-name{flex:1}
+.role-hex{font-family:ui-monospace,Menlo,monospace;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:10px}
+.stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.pass{color:#137333}.fail{color:#b3261e}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.mock{border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:background .25s ease}
+.mock-inner{padding:30px 28px 34px;transition:background .25s ease}
+.mock .kicker{font-size:12px;letter-spacing:.14em;font-weight:700;margin:0 0 8px}
+.mock h3{font-size:30px;line-height:1.25;margin:0 0 10px;transition:color .25s ease}
+.mock p{margin:0 0 18px;font-size:15px;max-width:46ch;transition:color .25s ease}
+.mock .cta{border:none;border-radius:10px;padding:11px 22px;font-size:15px;font-weight:600;cursor:pointer;transition:background .25s ease,color .25s ease}
+.mock-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.mock-card{border-radius:12px;padding:16px;transition:background .25s ease}
+.mock-card b{display:block;margin-bottom:5px;font-size:14px}
+.mock-card span{font-size:13px;opacity:.82}
+.mock-art{margin-top:24px;border-radius:12px;padding:18px;display:flex;gap:14px;align-items:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .mock,.mock-inner,.mock h3,.mock p,.mock .cta,.mock-card{transition:none}
+}
+@media(max-width:560px){.mock-cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>配色语境 · 角色化色板与整页换肤</h1>
+  <p class="sub">参考 Happy Hues「在真实语境里看配色」的呈现方式独立重实现：八套原创色板、固定八个颜色角色，右侧整页样机结构恒定只换角色映射；另补上灵感站不给的功课——三组关键对比度按 WCAG 公式现算判定。</p>
+  <div class="grid">
+    <section class="card" aria-label="色板与角色清单">
+      <h2>色板</h2>
+      <div class="row" id="paletteRow"></div>
+      <h2 style="margin-top:16px">本节色值（点按复制 hex）</h2>
+      <div class="role-list" id="roleList"></div>
+      <div class="stats" aria-label="对比度读数">
+        <div><b id="statHead">—</b><span>标题/背景（AA 大字 ≥3）</span></div>
+        <div><b id="statBody">—</b><span>正文/背景（AA ≥4.5）</span></div>
+        <div><b id="statBtn">—</b><span>按钮文字/按钮（AA ≥4.5）</span></div>
+      </div>
+      <div class="feedback" id="feedback">逐套切换色板看右侧样机：结构一动不动，变的只有八个角色的颜色。再看对比度读数——有几套「好看」的组合其实过不了 AA，灵感站不会告诉你这个。</div>
+      <p class="muted" style="margin:12px 0 6px">复制降级文本框（剪贴板不可用时在此手动复制）：</p>
+      <input id="copyFallback" type="text" readonly value="" aria-label="待复制的色值" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font-family:ui-monospace,Menlo,monospace">
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台 · 整页样机</h2>
+      <div class="mock" id="mock">
+        <div class="mock-inner" id="mockInner">
+          <p class="kicker" id="mockKicker">虚构产品 · 示例页面</p>
+          <h3 id="mockTitle">把想法做成看得见的东西</h3>
+          <p id="mockBody">这是一段虚构的正文占位，用来在真实语境里判断正文色与背景色的关系。配色不是色块排队，而是每个颜色在页面里担任的角色。</p>
+          <button class="cta" id="mockCta" type="button">开始使用</button>
+          <div class="mock-cards">
+            <div class="mock-card" data-card><b>卡片一</b><span>卡片底色与标题、正文的层级关系。</span></div>
+            <div class="mock-card" data-card><b>卡片二</b><span>同一角色色在三张卡上重复出现。</span></div>
+            <div class="mock-card" data-card><b>卡片三</b><span>换色板时只有颜色变，结构不变。</span></div>
+          </div>
+          <div class="mock-art" id="mockArt">
+            <svg width="86" height="64" viewBox="0 0 86 64" aria-hidden="true">
+              <circle id="artMain" cx="26" cy="32" r="20"/>
+              <rect id="artSub" x="48" y="14" width="30" height="36" rx="8"/>
+            </svg>
+            <span id="mockArtText" style="font-size:13px">插画主色与辅色：图形元素用的就是这两个角色。</span>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：色板切换与角色复制都是原生按钮，Tab 可达；样机内按钮为演示占位。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：呈现方式参考 <a href="https://www.happyhues.co/" target="_blank" rel="noreferrer">Happy Hues</a>（Mackenzie Child，站内色板免费复制使用、无正式许可文本）；本页八套色板为原创拟定，未抄录站内色板数据，未复制其站点代码与文案，对比度判定口径为本实验自定。样机文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* paletteIndex 是唯一状态；八个角色的色值由当前色板派生，样机结构恒定。
+   对比度按 WCAG 相对亮度公式现算，AA 门槛正文 4.5 / 大字标题 3.0 分开判定。 */
+const ROLES=[
+  {id:'bg',label:'背景'},{id:'headline',label:'标题'},{id:'body',label:'正文'},
+  {id:'button',label:'按钮'},{id:'buttonText',label:'按钮文字'},{id:'card',label:'卡片'},
+  {id:'artMain',label:'插画主色'},{id:'artSub',label:'插画辅色'}
+];
+const PALETTES=[
+  {name:'晨雾蓝',colors:{bg:'#eef3f8',headline:'#16324f',body:'#3d5a73',button:'#1f6feb',buttonText:'#ffffff',card:'#ffffff',artMain:'#7fb2e5',artSub:'#16324f'}},
+  {name:'陶土暖阳',colors:{bg:'#faf1e6',headline:'#5b2c14',body:'#7a4a2b',button:'#c25e2e',buttonText:'#fff7ec',card:'#fffaf2',artMain:'#e0a458',artSub:'#8a4b2a'}},
+  {name:'深林夜话',colors:{bg:'#12211a',headline:'#e8f3ec',body:'#b7cec0',button:'#2f9e6e',buttonText:'#0c1a13',card:'#1b2f24',artMain:'#57c48d',artSub:'#d9e8dd'}},
+  {name:'莓果汽水',colors:{bg:'#fdf0f4',headline:'#5c1031',body:'#8a3a5c',button:'#d6336c',buttonText:'#ffffff',card:'#ffffff',artMain:'#f28bb4',artSub:'#5c1031'}},
+  {name:'柠檬薄荷',colors:{bg:'#f7fbe9',headline:'#33420f',body:'#5c6b35',button:'#a3b81c',buttonText:'#ffffff',card:'#ffffff',artMain:'#d7e35c',artSub:'#4c7a57'}},
+  {name:'石墨极简',colors:{bg:'#f4f4f2',headline:'#1c1e21',body:'#555a61',button:'#1c1e21',buttonText:'#f4f4f2',card:'#ffffff',artMain:'#9aa1a9',artSub:'#1c1e21'}},
+  {name:'葡萄夜幕',colors:{bg:'#1d1830',headline:'#efeaff',body:'#c3b8e8',button:'#7c5cd6',buttonText:'#ffffff',card:'#2a2344',artMain:'#a58ae0',artSub:'#efeaff'}},
+  {name:'海盐焦糖',colors:{bg:'#f3efe9',headline:'#274156',body:'#5d7183',button:'#d08c3a',buttonText:'#ffffff',card:'#fdfbf7',artMain:'#7fa6b8',artSub:'#b96f2e'}}
+];
+const state={paletteIndex:0,reduced:false};
+const el=id=>document.getElementById(id);
+function announce(text){el('live').textContent=text;}
+function currentPalette(){return PALETTES[state.paletteIndex];}
+function luminance(hex){
+  const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4));
+  return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+}
+function contrastRatio(a,b){
+  const la=luminance(a),lb=luminance(b);
+  const hi=Math.max(la,lb),lo=Math.min(la,lb);
+  return (hi+0.05)/(lo+0.05);
+}
+function renderContrast(id,fg,bg,threshold){
+  const ratio=contrastRatio(fg,bg);
+  const node=el(id);
+  node.textContent=ratio.toFixed(2)+(ratio>=threshold?' ✓':' ✗');
+  node.className=ratio>=threshold?'pass':'fail';
+  return ratio;
+}
+function render(){
+  const p=currentPalette(),c=p.colors;
+  el('mockInner').style.background=c.bg;
+  el('mockKicker').style.color=c.button;
+  el('mockTitle').style.color=c.headline;
+  el('mockBody').style.color=c.body;
+  const cta=el('mockCta');
+  cta.style.background=c.button;cta.style.color=c.buttonText;
+  document.querySelectorAll('[data-card]').forEach(card=>{
+    card.style.background=c.card;card.style.color=c.headline;
+  });
+  el('mockArt').style.background=c.card;
+  el('mockArtText').style.color=c.body;
+  el('artMain').setAttribute('fill',c.artMain);
+  el('artSub').setAttribute('fill',c.artSub);
+  const list=el('roleList');
+  list.innerHTML='';
+  for(const role of ROLES){
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='role-row';
+    btn.innerHTML='<span class="chip" style="background:'+c[role.id]+'"></span>'
+      +'<span class="role-name">'+role.label+'</span>'
+      +'<span class="role-hex">'+c[role.id]+'</span>';
+    btn.setAttribute('aria-label','复制'+role.label+'色值 '+c[role.id]);
+    btn.addEventListener('click',()=>copyHex(role,c[role.id]));
+    list.appendChild(btn);
+  }
+  renderContrast('statHead',c.headline,c.bg,3);
+  renderContrast('statBody',c.body,c.bg,4.5);
+  renderContrast('statBtn',c.buttonText,c.button,4.5);
+  el('paletteRow').querySelectorAll('button').forEach((btn,i)=>{
+    btn.setAttribute('aria-pressed',String(i===state.paletteIndex));
+  });
+}
+function setPalette(index){
+  if(index<0||index>=PALETTES.length)return;
+  state.paletteIndex=index;
+  render();
+  announce('已切换到色板「'+currentPalette().name+'」');
+}
+async function copyHex(role,hex){
+  el('copyFallback').value=hex;
+  try{
+    await navigator.clipboard.writeText(hex);
+    announce(role.label+'色值 '+hex+' 已复制');
+    el('feedback').textContent='已复制'+role.label+'色值 '+hex+'。';
+  }catch(err){
+    el('copyFallback').focus();el('copyFallback').select();
+    announce('剪贴板不可用，已选中色值 '+hex+'，请手动复制');
+    el('feedback').textContent='剪贴板不可用，已在下方文本框选中 '+hex+'，按 Ctrl/⌘+C 手动复制。';
+  }
+}
+function buildPaletteRow(){
+  const row=el('paletteRow');
+  PALETTES.forEach((p,i)=>{
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='act';btn.textContent=p.name;
+    btn.setAttribute('aria-pressed','false');
+    btn.addEventListener('click',()=>setPalette(i));
+    row.appendChild(btn);
+  });
+}
+el('mockCta').addEventListener('click',()=>announce('样机按钮为演示占位，无实际跳转'));
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+state.reduced=mq.matches;
+if(mq.addEventListener)mq.addEventListener('change',e=>{state.reduced=e.matches;});
+buildPaletteRow();
+render();
+</script>
+</body>
+</html>

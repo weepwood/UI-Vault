@@ -247,6 +247,7 @@ const curated=[
   {id:'guided-tour-lab',events:['tourStep','measureHole','tourHole','escCount','aria-live','prefers-reduced-motion']},
   {id:'presence-lab',events:['setPresent','lazyMount','unmountOnExit','skipAnimationOnMount','interruptCount','enterComplete','exitComplete','data-state','aria-live','prefers-reduced-motion','ark-ui.com/docs/utilities/presence']},
   {id:'character-mix-lab',events:['selection','setPart','randomMix','comboTotal','characterSvg','copySvg','aria-pressed','aria-live','prefers-reduced-motion','humaaans.com']},
+  {id:'palette-context-lab',events:['paletteIndex','setPalette','contrastRatio','luminance','copyHex','aria-live','prefers-reduced-motion','happyhues.co']},
 ];
 
 for(const item of curated){
