@@ -265,6 +265,7 @@ const curated=[
   {id:'clipboard-lab',events:['clipboardStage','deriveClipboardState','commitCopy','scheduleReset','copiedValue','resetAt','fallbackTotal','navigator.clipboard.writeText','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/clipboard']},
   {id:'hover-card-lab',events:['hoverCardStage','deriveHoverCardState','pendingOpen','closeDeadline','pointInTriangle','openValue','flyByTotal','corridorSaveTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/hover-card']},
   {id:'scroll-area-lab',events:['scrollAreaStage','deriveScrollAreaState','hideDeadline','minThumbHeight','rawThumbHeight','thumbTravel','trackPageTotal','autoHideTotal','postponeTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/scroll-area']},
+  {id:'popover-lab',events:['popoverStage','derivePopoverState','preferredSide','shiftAmount','arrowMiss','outsideCloseTotal','escCloseTotal','toggleCloseTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/popover']},
 ];
 
 for(const item of curated){
