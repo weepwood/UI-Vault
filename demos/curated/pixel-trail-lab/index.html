@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线像素拖尾 · 单元格寿命与衰减派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青强调，与 dock-magnify-lab / scramble-text-lab 同族；
+   --accent 是拖尾亮色端，--trail-dim 是衰减末端色，--focus 是键盘焦点环。
+   状态：每格只存一个事实——点亮时刻 litAt（Map，键 "列,行"）。
+   当前亮度、颜色、存活格数、最旧年龄全部由
+   deriveTrailState(state, now) 按年龄与寿命曲线派生，不回存呈现；
+   过期格在派生时亮度为 0，随后从 Map 清理并计数。
+   衰减口径：t=年龄/寿命。线性 1-t；指数
+   (exp(-3t)-exp(-3))/(1-exp(-3))，归一化使 t=1 时恰好为 0
+   （不留尾巴截断）；阶梯 t<0.34→1、<0.67→0.55、否则 0.28。
+   补格口径：指针跳格时用 Bresenham 整数线段补齐沿途格，
+   中间补齐的格单独计数；同格内移动不刷新点亮时刻，
+   静止悬停的格照常衰减熄灭，离开再进入才重新点亮。
+   画布内部坐标固定 720×432，格子 18/24/36px 均整除；
+   改格子尺寸即换坐标系，清空拖尾并计数。
+   键盘：舞台可聚焦，方向键移动虚拟指针逐格点亮，
+   Shift+方向键一次跳 4 格（同样走补格插值）。
+   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）
+   不留拖尾——只有当前指针格亮，其余派生亮度恒为 0。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  --trail-hi:#14b8a6; --trail-dim:#134e4a;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#pixelTrailStage{border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px}
+#pixelTrailStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#trailCanvas{display:block;width:100%;height:auto;border-radius:8px;touch-action:none;cursor:crosshair}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 20px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:focus-visible,.segmented button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Pixel Trail</p>
+  <h1>在线像素拖尾 · 单元格寿命与衰减派生</h1>
+  <p class="intro">指针划过网格点亮沿途单元格，随后逐格熄灭。每格只存点亮时刻，亮度与颜色由年龄和寿命曲线派生；快速划动用线段插值补齐跳格，静止悬停不刷新、照常熄灭。场景为虚构，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="像素拖尾舞台">
+      <h2 class="card-title">虚构信号塔试灯墙</h2>
+      <p class="card-sub">在灯墙上快速划动看补格是否断线，停住不动看当前格是否照常衰减；也可以聚焦灯墙用方向键移动虚拟指针。</p>
+
+      <div id="pixelTrailStage" tabindex="0" role="application"
+           aria-label="像素拖尾灯墙。方向键移动虚拟指针逐格点亮，Shift 加方向键一次跳四格。">
+        <p class="stage-scene" id="sceneLabel">指针未进入 · 灯墙全暗</p>
+        <canvas id="trailCanvas" width="720" height="432" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">键盘：方向键逐格移动虚拟指针并点亮，Shift+方向键跳 4 格（中间格走补格插值）；存活格数与最旧年龄经右侧读数常驻可读，清空与模式切换经 aria-live 播报，逐格点亮不播报。</p>
+      <div class="controls">
+        <button class="btn" id="clearBtn" type="button">清空拖尾</button>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>网格</dt><dd id="readGrid">—</dd>
+        <dt>存活格数</dt><dd id="readAlive">—</dd>
+        <dt>最大亮度</dt><dd id="readMaxBright">—</dd>
+        <dt>最旧存活格年龄</dt><dd id="readOldest">—</dd>
+        <dt>当前格</dt><dd id="readCurrent">—</dd>
+        <dt>衰减口径</dt><dd id="readCurve">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="labelCell">格子尺寸</span>
+        <div class="segmented" role="group" aria-labelledby="labelCell" id="cellGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelLife">寿命</span>
+        <div class="segmented" role="group" aria-labelledby="labelLife" id="lifeGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelCurve">衰减曲线</span>
+        <div class="segmented" role="group" aria-labelledby="labelCurve" id="curveGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelReduce">减少动效（手动）</span>
+        <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 PixelTrail 一类像素拖尾效果（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，寿命与补格口径、状态模型与文案均为原创，场景为虚构。状态只在页面内存，不联网、不保存。</p>
+</div>
+<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+<script>
+'use strict';
+const STAGE_W=720,STAGE_H=432;
+const CURVES={
+  linear:{label:'线性'},
+  exponential:{label:'指数'},
+  step:{label:'阶梯'},
+};
+
+const state={
+  litAt:new Map(),   /* 唯一事实源：键 "列,行" -> 点亮时刻 ms */
+  cellSize:24,       /* 18 | 24 | 36，均整除 720×432 */
+  lifespan:1200,     /* ms */
+  curve:'linear',    /* linear | exponential | step */
+  currentCell:null,  /* 指针或虚拟指针当前格 {col,row}，离开为 null */
+  reduceMotion:false,
+};
+const counters={
+  directLitTotal:0,      /* 指针/虚拟指针直接进入点亮 */
+  interpolatedTotal:0,   /* 线段插值补齐的中间格 */
+  sameCellIgnoredTotal:0,/* 同格内移动未刷新点亮时刻 */
+  relitTotal:0,          /* 进入尚存活的格重新点亮 */
+  expiredTotal:0,        /* 自然衰减熄灭并清理 */
+  keyboardMoveTotal:0,   /* 方向键移动虚拟指针 */
+  clearedTotal:0,        /* 手动清空或改格子尺寸清空 */
+};
+
+/* PURE-BEGIN */
+/* 亮度 0..1：t=年龄/寿命；t>=1 恒为 0。指数归一化使 t=1 恰好归零 */
+function brightnessAt(curve,age,lifespan){
+  if(age<0||age>=lifespan)return 0;
+  const t=age/lifespan;
+  if(curve==='exponential'){
+    const tail=Math.exp(-3);
+    return (Math.exp(-3*t)-tail)/(1-tail);
+  }
+  if(curve==='step')return t<0.34?1:t<0.67?0.55:0.28;
+  return 1-t;
+}
+
+/* Bresenham 整数线段：含两端点，沿途每格恰出现一次 */
+function lineCells(x0,y0,x1,y1){
+  const cells=[];
+  const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0);
+  const sx=x0<x1?1:-1,sy=y0<y1?1:-1;
+  let err=dx+dy,x=x0,y=y0;
+  for(;;){
+    cells.push({col:x,row:y});
+    if(x===x1&&y===y1)break;
+    const e2=2*err;
+    if(e2>=dy){err+=dy;x+=sx;}
+    if(e2<=dx){err+=dx;y+=sy;}
+  }
+  return cells;
+}
+
+function gridDims(cellSize){
+  return {cols:STAGE_W/cellSize,rows:STAGE_H/cellSize};
+}
+
+function deriveTrailState(s,now){
+  const {cols,rows}=gridDims(s.cellSize);
+  const cells=[];
+  let aliveCount=0,maxBrightness=0,oldestAge=0;
+  for(const [key,litAt] of s.litAt){
+    const sep=key.indexOf(',');
+    const col=Number(key.slice(0,sep)),row=Number(key.slice(sep+1));
+    const age=now-litAt;
+    /* 减少动效不留拖尾：只有当前格亮，其余派生亮度恒为 0 */
+    const isCurrent=s.currentCell!==null&&s.currentCell.col===col&&s.currentCell.row===row;
+    const brightness=s.reduceMotion?(isCurrent?1:0):brightnessAt(s.curve,age,s.lifespan);
+    if(brightness>0){
+      aliveCount++;
+      if(brightness>maxBrightness)maxBrightness=brightness;
+      if(age>oldestAge)oldestAge=age;
+    }
+    cells.push({col,row,age,brightness,expired:brightness<=0});
+  }
+  return {cols,rows,cells,aliveCount,maxBrightness,oldestAge};
+}
+/* PURE-END */
+
+/* DOM */
+const stage=document.getElementById('pixelTrailStage');
+const canvas=document.getElementById('trailCanvas');
+const ctx=canvas.getContext('2d');
+const sceneLabel=document.getElementById('sceneLabel');
+const liveRegion=document.getElementById('liveRegion');
+const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+let lastCell=null;      /* 上一指针格，补格线段的起点；离开舞台清空 */
+let virtualCell=null;   /* 键盘虚拟指针格 */
+let rafId=null;
+
+function effectiveReduce(){return state.reduceMotion||systemReduce.matches;}
+
+function cellKey(col,row){return col+','+row;}
+
+/* 点亮一格：尚存活则计重新点亮；时刻只在这里写入 */
+function lightCell(col,row,now,kind){
+  const key=cellKey(col,row);
+  const prev=state.litAt.get(key);
+  if(prev!==undefined&&brightnessAt(state.curve,now-prev,state.lifespan)>0)
+    counters.relitTotal++;
+  state.litAt.set(key,now);
+  if(kind==='direct')counters.directLitTotal++;
+  else counters.interpolatedTotal++;
+}
+
+/* 移动到新格：同格不刷新；跳格用线段补齐中间格 */
+function moveToCell(col,row,now){
+  if(lastCell!==null&&lastCell.col===col&&lastCell.row===row){
+    counters.sameCellIgnoredTotal++;
+    return;
+  }
+  if(lastCell===null){
+    lightCell(col,row,now,'direct');
+  }else{
+    const path=lineCells(lastCell.col,lastCell.row,col,row);
+    /* path[0] 是上一格（已点亮，不刷新）；末格直接点亮，中间格为补格 */
+    for(let i=1;i<path.length-1;i++)lightCell(path[i].col,path[i].row,now,'interp');
+    lightCell(col,row,now,'direct');
+  }
+  lastCell={col,row};
+  state.currentCell={col,row};
+}
+
+function pointerCell(event){
+  const rect=canvas.getBoundingClientRect();
+  const x=(event.clientX-rect.left)*STAGE_W/rect.width;
+  const y=(event.clientY-rect.top)*STAGE_H/rect.height;
+  const {cols,rows}=gridDims(state.cellSize);
+  const col=Math.floor(x/state.cellSize),row=Math.floor(y/state.cellSize);
+  if(col<0||row<0||col>=cols||row>=rows)return null;
+  return {col,row};
+}
+
+function render(now){
+  const view=deriveTrailState({...state,reduceMotion:effectiveReduce()},now);
+  /* 清理过期格：派生亮度已为 0，删除只回收内存并计数 */
+  for(const cell of view.cells){
+    if(cell.expired&&state.litAt.delete(cellKey(cell.col,cell.row)))
+      counters.expiredTotal++;
+  }
+  const cs=state.cellSize;
+  ctx.fillStyle='#10201d';
+  ctx.fillRect(0,0,STAGE_W,STAGE_H);
+  ctx.strokeStyle='rgba(94,234,212,.09)';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let c=1;c<view.cols;c++){ctx.moveTo(c*cs+.5,0);ctx.lineTo(c*cs+.5,STAGE_H);}
+  for(let r=1;r<view.rows;r++){ctx.moveTo(0,r*cs+.5);ctx.lineTo(STAGE_W,r*cs+.5);}
+  ctx.stroke();
+  for(const cell of view.cells){
+    if(cell.brightness<=0)continue;
+    const b=cell.brightness;
+    /* 颜色由亮度派生：暗端深青 -> 亮端亮青，透明度随亮度 */
+    const r=Math.round(19+(20-19)*b),g=Math.round(78+(184-78)*b),bl=Math.round(74+(166-74)*b);
+    ctx.fillStyle='rgba('+r+','+g+','+bl+','+(0.25+0.75*b).toFixed(3)+')';
+    ctx.fillRect(cell.col*cs+1,cell.row*cs+1,cs-2,cs-2);
+  }
+  if(virtualCell!==null&&document.activeElement===stage){
+    ctx.strokeStyle='#fbbf24';
+    ctx.lineWidth=2;
+    ctx.strokeRect(virtualCell.col*cs+1,virtualCell.row*cs+1,cs-2,cs-2);
+  }
+  sceneLabel.textContent=
+    effectiveReduce()?'减少动效 · 不留拖尾，只亮当前格':
+    view.aliveCount>0?'拖尾存活 '+view.aliveCount+' 格 · 逐格衰减中':
+    '指针未进入 · 灯墙全暗';
+  document.getElementById('readGrid').textContent=
+    view.cols+' × '+view.rows+'（格 '+cs+' px）';
+  document.getElementById('readAlive').textContent=view.aliveCount+' 格';
+  document.getElementById('readMaxBright').textContent=view.maxBrightness.toFixed(2);
+  document.getElementById('readOldest').textContent=
+    view.aliveCount>0?Math.round(view.oldestAge)+' ms':'—';
+  document.getElementById('readCurrent').textContent=
+    state.currentCell===null?'—':'列 '+state.currentCell.col+' · 行 '+state.currentCell.row;
+  document.getElementById('readCurve').textContent=CURVES[state.curve].label+
+    ' · 寿命 '+(state.lifespan/1000).toFixed(1)+' s';
+  renderCounters();
+  return view;
+}
+
+/* 只在有存活格时跑 rAF；全灭即停，不空转 */
+function scheduleRender(){
+  if(rafId!==null)return;
+  const tick=now=>{
+    rafId=null;
+    const view=render(now);
+    if(view.aliveCount>0&&!effectiveReduce())scheduleRender();
+  };
+  rafId=requestAnimationFrame(tick);
+}
+
+function renderCounters(){
+  const labels={
+    directLitTotal:'直接点亮',interpolatedTotal:'补格插值',
+    sameCellIgnoredTotal:'同格未刷新',relitTotal:'重新点亮',
+    expiredTotal:'自然熄灭',keyboardMoveTotal:'键盘移动',
+    clearedTotal:'清空拖尾',
+  };
+  const box=document.getElementById('counters');
+  box.textContent='';
+  for(const key of Object.keys(labels)){
+    const row=document.createElement('div');
+    const name=document.createElement('span');name.textContent=labels[key];
+    const value=document.createElement('strong');value.textContent=counters[key];
+    row.append(name,value);box.appendChild(row);
+  }
+}
+
+canvas.addEventListener('pointerenter',event=>{
+  const cell=pointerCell(event);
+  if(cell===null)return;
+  lastCell=null; /* 入口不与离开前的位置连线 */
+  moveToCell(cell.col,cell.row,performance.now());
+  scheduleRender();
+});
+canvas.addEventListener('pointermove',event=>{
+  const cell=pointerCell(event);
+  if(cell===null)return;
+  moveToCell(cell.col,cell.row,performance.now());
+  scheduleRender();
+});
+canvas.addEventListener('pointerleave',()=>{
+  lastCell=null;
+  state.currentCell=virtualCell;
+  scheduleRender();
+});
+
+stage.addEventListener('keydown',event=>{
+  const step=event.shiftKey?4:1;
+  const {cols,rows}=gridDims(state.cellSize);
+  if(virtualCell===null)
+    virtualCell={col:Math.floor(cols/2),row:Math.floor(rows/2)};
+  let {col,row}=virtualCell;
+  if(event.key==='ArrowLeft')col=Math.max(0,col-step);
+  else if(event.key==='ArrowRight')col=Math.min(cols-1,col+step);
+  else if(event.key==='ArrowUp')row=Math.max(0,row-step);
+  else if(event.key==='ArrowDown')row=Math.min(rows-1,row+step);
+  else return;
+  event.preventDefault();
+  counters.keyboardMoveTotal++;
+  /* 虚拟指针与指针共用补格路径：lastCell 同步到虚拟指针上一格 */
+  lastCell=virtualCell;
+  virtualCell={col,row};
+  moveToCell(col,row,performance.now());
+  scheduleRender();
+});
+stage.addEventListener('focus',()=>{
+  if(virtualCell===null){
+    const {cols,rows}=gridDims(state.cellSize);
+    virtualCell={col:Math.floor(cols/2),row:Math.floor(rows/2)};
+  }
+  scheduleRender();
+});
+stage.addEventListener('blur',()=>scheduleRender());
+
+function clearTrail(announce){
+  if(state.litAt.size>0)counters.clearedTotal++;
+  state.litAt.clear();
+  lastCell=null;
+  if(announce)liveRegion.textContent='拖尾已清空';
+  scheduleRender();
+}
+document.getElementById('clearBtn').addEventListener('click',()=>clearTrail(true));
+document.getElementById('resetCountersBtn').addEventListener('click',()=>{
+  for(const key of Object.keys(counters))counters[key]=0;
+  renderCounters();
+});
+
+function buildSegmented(id,options,getValue,onPick){
+  const group=document.getElementById(id);
+  for(const option of options){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent=option.label;
+    btn.dataset.value=String(option.value);
+    btn.setAttribute('aria-pressed',String(getValue()===option.value));
+    btn.addEventListener('click',()=>{
+      onPick(option.value);
+      for(const b of group.children)
+        b.setAttribute('aria-pressed',String(b.dataset.value===String(getValue())));
+    });
+    group.appendChild(btn);
+  }
+}
+buildSegmented('cellGroup',
+  [{value:18,label:'细 18 px'},{value:24,label:'中 24 px'},{value:36,label:'粗 36 px'}],
+  ()=>state.cellSize,value=>{
+    if(value===state.cellSize)return;
+    state.cellSize=value;
+    virtualCell=null;
+    clearTrail(false); /* 换坐标系，旧格坐标无意义 */
+    liveRegion.textContent='格子尺寸已切换，拖尾已清空';
+  });
+buildSegmented('lifeGroup',
+  [{value:600,label:'0.6 s'},{value:1200,label:'1.2 s'},{value:2400,label:'2.4 s'}],
+  ()=>state.lifespan,value=>{state.lifespan=value;scheduleRender();});
+buildSegmented('curveGroup',
+  Object.entries(CURVES).map(([value,c])=>({value,label:c.label})),
+  ()=>state.curve,value=>{state.curve=value;scheduleRender();});
+buildSegmented('reduceGroup',
+  [{value:false,label:'跟随系统'},{value:true,label:'手动减少'}],
+  ()=>state.reduceMotion,value=>{state.reduceMotion=value;scheduleRender();});
+
+render(performance.now());
+</script>
+</body>
+</html>
