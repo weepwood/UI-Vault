@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线超光速光轨 · 深度投影与隧道弯曲派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深空青舞台，与 flowing-menu-lab / card-swap-lab 同族；
+   场景为虚构「雾港跃迁航道」，--focus 是键盘焦点环。
+   状态事实：每段光轨只存车道角、深度种子与深度长度；全局只存
+   累计航程 traveled、当前弯曲 bend、指针/虚拟弯曲目标与参数。
+   派生口径：当前深度 = 近平面 + mod(深度种子-近平面-航程, 深度程)，
+   屏幕点 = 弯曲中心(z) + 车道方向 × 隧道半径 × 焦距/z；线宽、
+   透明度、屏幕长度、可见数与回卷总数全部由 deriveHyperspeedState
+   同源派生。深度越过近平面不删除对象，而是按种子回卷到远端；
+   远端点超过远平面时钳制在远平面，近/远两端都淡入淡出防跳变。
+   弯曲口径：指针横坐标只给目标，当前 bend 以固定步长指数靠拢；
+   中心偏移随深度权重 ((z-近平面)/深度程)^1.35 增长，远端消失点
+   移动最多、近端最少。真实指针 > 键盘虚拟指针 > 回正。
+   减少动效：航程冻结、只呈现静态光轨；指针/键盘仍可直接设定
+   弯曲位置对照投影，手动单步仍可推进一小段航程。
+   布局阈值：<=860px 双栏堆叠；<=560px 读数与计数收紧。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --ink:#26241d; --muted:#5f5a4c;
+  --line:#d8d2c2; --accent:#0f766e; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#hyperspeedStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#07151d;padding:14px;overflow:hidden}
+#hyperspeedStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#tunnelCanvas{display:block;width:100%;aspect-ratio:720/440;border-radius:10px;background:#041018;touch-action:pan-y}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 16px;font-size:14px;color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){.counters{grid-template-columns:1fr}.card,.side{padding:16px}}
+@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Hyperspeed</p>
+  <h1>在线超光速光轨 · 深度投影与隧道弯曲派生</h1>
+  <p class="intro">一组光轨沿透视隧道向观察者飞来。每段只存车道角、深度种子与长度，当前深度由累计航程回卷派生，屏幕位置、线宽与透明度全部来自透视投影 <code>f/z</code>；左右移动指针会让远端消失点偏移，整条隧道随之弯曲。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="超光速光轨舞台">
+      <h2 class="card-title">虚构雾港跃迁航道</h2>
+      <p class="card-sub">在舞台内左右移动指针改变隧道弯曲；也可以聚焦舞台，用左右方向键移动虚拟中心，Home 回正，空格暂停或继续。</p>
+      <div id="hyperspeedStage" tabindex="0" role="application"
+           aria-label="超光速光轨：指针左右移动使隧道弯曲；键盘左右方向键移动隧道中心，Home 回正，空格暂停或继续">
+        <p class="stage-scene" id="sceneLabel">航道巡航 · 中心回正</p>
+        <canvas id="tunnelCanvas" width="720" height="440" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">指针移动不播报；键盘弯曲、暂停、单步、参数切换与重置经 aria-live 播报。光轨越过近平面后按种子回卷到远端，不新建对象。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>累计航程</dt><dd id="readTraveled">—</dd>
+        <dt>中心偏移</dt><dd id="readBend">—</dd>
+        <dt>弯曲目标</dt><dd id="readBendTarget">—</dd>
+        <dt>最近 / 最远深度</dt><dd id="readDepth">—</dd>
+        <dt>可见光轨</dt><dd id="readVisible">—</dd>
+        <dt>最大线宽</dt><dd id="readWidth">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="speedLabel">航行速度（深度单位/秒）</span>
+        <div class="segmented" role="group" aria-labelledby="speedLabel" id="speedGroup">
+          <button type="button" data-speed="55" aria-pressed="false">55 缓行</button>
+          <button type="button" data-speed="95" aria-pressed="true">95 巡航</button>
+          <button type="button" data-speed="150" aria-pressed="false">150 跃迁</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="gainLabel">弯曲增益（远端最大偏移）</span>
+        <div class="segmented" role="group" aria-labelledby="gainLabel" id="gainGroup">
+          <button type="button" data-gain="70" aria-pressed="false">70px</button>
+          <button type="button" data-gain="120" aria-pressed="true">120px</button>
+          <button type="button" data-gain="170" aria-pressed="false">170px</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="pauseBtn">暂停</button>
+        <button type="button" class="btn" id="stepBtn">单步推进</button>
+        <button type="button" class="btn" id="sweepBtn">模拟左右弯曲</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>近平面回卷</span><strong id="countWrap">0</strong></div>
+        <div><span>指针进入</span><strong id="countPointer">0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>手动单步</span><strong id="countManual">0</strong></div>
+        <div><span>暂停切换</span><strong id="countPause">0</strong></div>
+        <div><span>参数切换</span><strong id="countParams">0</strong></div>
+        <div><span>模拟弯曲</span><strong id="countSweep">0</strong></div>
+        <div><span>丢弃步数</span><strong id="countDropped">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：深度只由种子与累计航程派生；回卷总数也由航程解析计算，不靠逐帧事件累加。远端点超过远平面时钳制，近端淡出后回卷到远端淡入。减少动效冻结航程，只呈现静态光轨。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 Hyperspeed 一类超光速隧道效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「光轨沿透视隧道飞来」的概念，深度回卷、透视投影与隧道弯曲派生口径、场景文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_WIDTH = 720;
+const STAGE_HEIGHT = 440;
+const CENTER_X = STAGE_WIDTH / 2;
+const CENTER_Y = STAGE_HEIGHT / 2;
+const NEAR_PLANE = 28;
+const FAR_PLANE = 360;
+const DEPTH_RANGE = FAR_PLANE - NEAR_PLANE;
+const FOCAL = 300;
+const TUNNEL_RADIUS = 34;
+const ELLIPSE_Y = .72;
+const SEGMENT_COUNT = 84;
+const STEP_SECONDS = 1 / 120;
+const MAX_STEPS_PER_FRAME = 24;
+const BEND_TAU = .18;
+const PALETTE = ['#5eead4', '#7dd3fc', '#f0abfc', '#fde68a'];
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function positiveMod(v, m) { return ((v % m) + m) % m; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function hash01(seed, channel) {
+  let h = (seed * 374761393 + channel * 668265263) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function createSegments() {
+  const segments = [];
+  for (let i = 0; i < SEGMENT_COUNT; i++) {
+    const jitter = (hash01(i + 1, 1) - .5) * (Math.PI * 2 / SEGMENT_COUNT) * .72;
+    segments.push({
+      laneAngle: i / SEGMENT_COUNT * Math.PI * 2 + jitter,
+      depthSeed: NEAR_PLANE + 4 + hash01(i + 1, 2) * (DEPTH_RANGE - 8),
+      length: 16 + hash01(i + 1, 3) * 30,
+      color: PALETTE[Math.floor(hash01(i + 1, 4) * PALETTE.length) % PALETTE.length]
+    });
+  }
+  return segments;
+}
+function createState(options) {
+  const o = options || {};
+  return {
+    segments: createSegments(),
+    traveled: 0,
+    speed: o.speed == null ? 95 : o.speed,
+    bendGain: o.bendGain == null ? 120 : o.bendGain,
+    bend: 0,
+    pointerBend: null,
+    virtualBend: null,
+    paused: false,
+    reducedMotion: !!o.reducedMotion,
+    stepTotal: 0,
+    simQueue: [],
+    accumulator: 0,
+    droppedStepTotal: 0,
+    pointerEnterTotal: 0,
+    keyboardTotal: 0,
+    manualStepTotal: 0,
+    pauseToggleTotal: 0,
+    paramChangeTotal: 0,
+    sweepTotal: 0
+  };
+}
+function bendTargetOf(state) {
+  if (state.pointerBend != null) return state.pointerBend;
+  if (state.virtualBend != null) return state.virtualBend;
+  return 0;
+}
+function bendSourceOf(state) {
+  if (state.pointerBend != null) return '真实指针';
+  if (state.virtualBend != null) return '键盘虚拟中心';
+  return '回正';
+}
+function depthAt(segment, traveled) {
+  return NEAR_PLANE + positiveMod(segment.depthSeed - NEAR_PLANE - traveled, DEPTH_RANGE);
+}
+function wrapCountAt(segment, traveled) {
+  const first = segment.depthSeed - NEAR_PLANE;
+  if (traveled < first) return 0;
+  return Math.floor((traveled - first) / DEPTH_RANGE) + 1;
+}
+function centerAtDepth(state, depth) {
+  const weight = Math.pow(clamp((depth - NEAR_PLANE) / DEPTH_RANGE, 0, 1), 1.35);
+  return {
+    x: CENTER_X + state.bend * state.bendGain * weight,
+    y: CENTER_Y,
+    weight: weight
+  };
+}
+function projectPoint(state, laneAngle, depth) {
+  const center = centerAtDepth(state, depth);
+  const scale = FOCAL / depth;
+  return {
+    x: center.x + Math.cos(laneAngle) * TUNNEL_RADIUS * scale,
+    y: center.y + Math.sin(laneAngle) * TUNNEL_RADIUS * ELLIPSE_Y * scale,
+    scale: scale,
+    centerX: center.x,
+    bendWeight: center.weight
+  };
+}
+function alphaAtDepth(depth) {
+  const nearFade = smoothstep((depth - NEAR_PLANE) / 34);
+  const farFade = smoothstep((FAR_PLANE - depth) / 70);
+  return .12 + .88 * Math.min(nearFade, farFade);
+}
+function deriveHyperspeedState(state) {
+  const target = bendTargetOf(state);
+  let wrapTotal = 0;
+  let visibleCount = 0;
+  let nearestDepth = Infinity;
+  let farthestDepth = -Infinity;
+  let maxWidth = 0;
+  let clippedFarTotal = 0;
+  const projected = state.segments.map(function (segment, index) {
+    const depthNear = depthAt(segment, state.traveled);
+    const depthFarRaw = depthNear + segment.length;
+    const depthFar = Math.min(FAR_PLANE, depthFarRaw);
+    const nearPoint = projectPoint(state, segment.laneAngle, depthNear);
+    const farPoint = projectPoint(state, segment.laneAngle, depthFar);
+    const alpha = alphaAtDepth(depthNear);
+    const width = clamp(.45 * nearPoint.scale, .6, 4.8);
+    const screenLength = Math.hypot(nearPoint.x - farPoint.x, nearPoint.y - farPoint.y);
+    const visible = alpha > .02 && screenLength > .5;
+    wrapTotal += wrapCountAt(segment, state.traveled);
+    if (depthFarRaw > FAR_PLANE) clippedFarTotal++;
+    if (visible) visibleCount++;
+    nearestDepth = Math.min(nearestDepth, depthNear);
+    farthestDepth = Math.max(farthestDepth, depthNear);
+    maxWidth = Math.max(maxWidth, width);
+    return {
+      index: index,
+      laneAngle: segment.laneAngle,
+      depthSeed: segment.depthSeed,
+      length: segment.length,
+      depthNear: depthNear,
+      depthFar: depthFar,
+      depthFarRaw: depthFarRaw,
+      clippedFar: depthFarRaw > FAR_PLANE,
+      nearPoint: nearPoint,
+      farPoint: farPoint,
+      alpha: alpha,
+      width: width,
+      screenLength: screenLength,
+      visible: visible,
+      color: segment.color
+    };
+  }).sort(function (a, b) { return b.depthNear - a.depthNear; });
+  const farCenter = centerAtDepth(state, FAR_PLANE);
+  const nearCenter = centerAtDepth(state, NEAR_PLANE);
+  let phase = '巡航';
+  if (state.reducedMotion) phase = '减少动效 · 静态光轨';
+  else if (state.paused) phase = '已暂停';
+  else if (Math.abs(target - state.bend) > .01) phase = '隧道弯曲中';
+  return {
+    projected: projected,
+    phase: phase,
+    bend: state.bend,
+    bendTarget: target,
+    bendSource: bendSourceOf(state),
+    centerOffset: farCenter.x - CENTER_X,
+    nearCenterOffset: nearCenter.x - CENTER_X,
+    targetOffset: target * state.bendGain,
+    wrapTotal: wrapTotal,
+    visibleCount: visibleCount,
+    nearestDepth: nearestDepth,
+    farthestDepth: farthestDepth,
+    maxWidth: maxWidth,
+    clippedFarTotal: clippedFarTotal
+  };
+}
+function setPointerBend(state, value) {
+  const next = clamp(value, -1, 1);
+  if (state.pointerBend == null) state.pointerEnterTotal++;
+  state.pointerBend = next;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+  return next;
+}
+function clearPointerBend(state) {
+  state.pointerBend = null;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+}
+function moveVirtualBend(state, delta) {
+  const current = state.virtualBend == null ? state.bend : state.virtualBend;
+  state.virtualBend = clamp(current + delta, -1, 1);
+  state.keyboardTotal++;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+  return state.virtualBend;
+}
+function centerVirtualBend(state) {
+  state.virtualBend = 0;
+  state.keyboardTotal++;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+  return state.virtualBend;
+}
+function clearVirtualBend(state) {
+  state.virtualBend = null;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+}
+function setSpeed(state, speed) {
+  state.speed = clamp(speed, 1, 300);
+  state.paramChangeTotal++;
+  return state.speed;
+}
+function setBendGain(state, gain) {
+  state.bendGain = clamp(gain, 0, 240);
+  state.paramChangeTotal++;
+  return state.bendGain;
+}
+function togglePause(state) {
+  state.paused = !state.paused;
+  state.pauseToggleTotal++;
+  return state.paused;
+}
+function simulateSweep(state) {
+  state.paused = false;
+  state.simQueue = [
+    { atStep: state.stepTotal + 1, bend: -.85 },
+    { atStep: state.stepTotal + 90, bend: .85 },
+    { atStep: state.stepTotal + 180, bend: 0 },
+    { atStep: state.stepTotal + 270, bend: null }
+  ];
+  state.sweepTotal++;
+}
+function stepOnce(state, forceTravel) {
+  state.stepTotal++;
+  for (let i = state.simQueue.length - 1; i >= 0; i--) {
+    if (state.simQueue[i].atStep <= state.stepTotal) {
+      state.virtualBend = state.simQueue[i].bend;
+      state.simQueue.splice(i, 1);
+    }
+  }
+  if (forceTravel || (!state.paused && !state.reducedMotion)) {
+    state.traveled += state.speed * STEP_SECONDS;
+  }
+  const target = bendTargetOf(state);
+  if (state.reducedMotion) state.bend = target;
+  else state.bend += (target - state.bend) * (1 - Math.exp(-STEP_SECONDS / BEND_TAU));
+}
+function manualStep(state) {
+  for (let i = 0; i < 12; i++) stepOnce(state, true);
+  state.manualStepTotal++;
+}
+function advance(state, frameSeconds) {
+  if (!(frameSeconds > 0)) return 0;
+  state.accumulator += frameSeconds;
+  let steps = Math.floor(state.accumulator / STEP_SECONDS + 1e-9);
+  state.accumulator -= steps * STEP_SECONDS;
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedStepTotal += steps - MAX_STEPS_PER_FRAME;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  }
+  for (let i = 0; i < steps; i++) stepOnce(state, false);
+  return steps;
+}
+function setReducedMotion(state, reduced) {
+  state.reducedMotion = !!reduced;
+  if (state.reducedMotion) state.bend = bendTargetOf(state);
+}
+function resetState(state) {
+  const reduced = state.reducedMotion;
+  const speed = state.speed;
+  const gain = state.bendGain;
+  const fresh = createState({ reducedMotion: reduced, speed: speed, bendGain: gain });
+  Object.keys(fresh).forEach(function (key) { state[key] = fresh[key]; });
+}
+/* ===== DOM 层 ===== */
+const stage = document.getElementById('hyperspeedStage');
+const canvas = document.getElementById('tunnelCanvas');
+const ctx = canvas.getContext('2d');
+const sceneLabel = document.getElementById('sceneLabel');
+const liveRegion = document.getElementById('liveRegion');
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const state = createState({ reducedMotion: motionQuery.matches });
+let lastTimestamp = null;
+
+function announce(message) { liveRegion.textContent = message; }
+function fmt(v, digits) { return v.toFixed(digits == null ? 1 : digits); }
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.width * STAGE_HEIGHT / STAGE_WIDTH * dpr));
+}
+function draw(derived) {
+  const sx = canvas.width / STAGE_WIDTH;
+  const sy = canvas.height / STAGE_HEIGHT;
+  ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  const bg = ctx.createRadialGradient(CENTER_X + derived.centerOffset, CENTER_Y, 10, CENTER_X, CENTER_Y, 430);
+  bg.addColorStop(0, '#12333d');
+  bg.addColorStop(.48, '#071923');
+  bg.addColorStop(1, '#030b12');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+
+  [64, 112, 184, 292].forEach(function (depth) {
+    const center = centerAtDepth(state, depth);
+    const scale = FOCAL / depth;
+    ctx.beginPath();
+    ctx.ellipse(center.x, center.y, TUNNEL_RADIUS * scale, TUNNEL_RADIUS * ELLIPSE_Y * scale, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(94,234,212,.10)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  ctx.lineCap = 'round';
+  derived.projected.forEach(function (segment) {
+    if (!segment.visible) return;
+    ctx.beginPath();
+    ctx.moveTo(segment.farPoint.x, segment.farPoint.y);
+    ctx.lineTo(segment.nearPoint.x, segment.nearPoint.y);
+    ctx.strokeStyle = segment.color;
+    ctx.globalAlpha = segment.alpha;
+    ctx.lineWidth = segment.width;
+    ctx.shadowColor = segment.color;
+    ctx.shadowBlur = 7;
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+
+  const farCenter = centerAtDepth(state, FAR_PLANE);
+  ctx.beginPath();
+  ctx.arc(farCenter.x, farCenter.y, 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ecfeff';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(farCenter.x, farCenter.y, 10, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(236,254,255,.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+function render() {
+  const d = deriveHyperspeedState(state);
+  draw(d);
+  sceneLabel.textContent = d.phase + ' · ' + d.bendSource +
+    (Math.abs(d.centerOffset) < 1 ? ' · 中心回正' : ' · 远端中心偏移 ' + fmt(d.centerOffset, 0) + 'px');
+  document.getElementById('readPhase').textContent = d.phase;
+  document.getElementById('readTraveled').textContent = fmt(state.traveled, 1) + ' 深度单位';
+  document.getElementById('readBend').textContent = fmt(d.centerOffset, 1) + 'px（近端 ' + fmt(d.nearCenterOffset, 1) + 'px）';
+  document.getElementById('readBendTarget').textContent = fmt(d.targetOffset, 1) + 'px · ' + d.bendSource;
+  document.getElementById('readDepth').textContent = fmt(d.nearestDepth, 1) + ' / ' + fmt(d.farthestDepth, 1);
+  document.getElementById('readVisible').textContent = d.visibleCount + ' / ' + SEGMENT_COUNT + ' 段';
+  document.getElementById('readWidth').textContent = fmt(d.maxWidth, 2) + 'px';
+  document.getElementById('readParams').textContent = '速度 ' + state.speed + ' · 增益 ' + state.bendGain + 'px · 焦距 ' + FOCAL;
+  document.getElementById('countWrap').textContent = d.wrapTotal;
+  document.getElementById('countPointer').textContent = state.pointerEnterTotal;
+  document.getElementById('countKeys').textContent = state.keyboardTotal;
+  document.getElementById('countManual').textContent = state.manualStepTotal;
+  document.getElementById('countPause').textContent = state.pauseToggleTotal;
+  document.getElementById('countParams').textContent = state.paramChangeTotal;
+  document.getElementById('countSweep').textContent = state.sweepTotal;
+  document.getElementById('countDropped').textContent = state.droppedStepTotal;
+  document.getElementById('pauseBtn').textContent = state.paused ? '继续' : '暂停';
+}
+function frame(timestamp) {
+  if (lastTimestamp == null) lastTimestamp = timestamp;
+  const elapsed = Math.min((timestamp - lastTimestamp) / 1000, .25);
+  lastTimestamp = timestamp;
+  advance(state, elapsed);
+  render();
+  window.requestAnimationFrame(frame);
+}
+function syncPressed(groupId, attr, value) {
+  document.querySelectorAll('#' + groupId + ' button').forEach(function (button) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset[attr]) === value));
+  });
+}
+stage.addEventListener('pointermove', function (event) {
+  const rect = stage.getBoundingClientRect();
+  const normalized = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  setPointerBend(state, normalized);
+  render();
+});
+stage.addEventListener('pointerleave', function () { clearPointerBend(state); render(); });
+stage.addEventListener('keydown', function (event) {
+  const step = event.shiftKey ? .32 : .16;
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault(); moveVirtualBend(state, -step);
+    announce('隧道中心向左弯曲，目标偏移 ' + Math.round(bendTargetOf(state) * state.bendGain) + 'px');
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault(); moveVirtualBend(state, step);
+    announce('隧道中心向右弯曲，目标偏移 ' + Math.round(bendTargetOf(state) * state.bendGain) + 'px');
+  } else if (event.key === 'Home') {
+    event.preventDefault(); centerVirtualBend(state); announce('隧道中心回正');
+  } else if (event.key === ' ') {
+    event.preventDefault(); togglePause(state);
+    announce(state.paused ? '光轨已暂停' : '光轨继续航行');
+  } else return;
+  render();
+});
+stage.addEventListener('blur', function () { clearVirtualBend(state); render(); });
+document.getElementById('speedGroup').addEventListener('click', function (event) {
+  const button = event.target.closest('button[data-speed]');
+  if (!button) return;
+  setSpeed(state, Number(button.dataset.speed));
+  syncPressed('speedGroup', 'speed', state.speed);
+  announce('航行速度改为 ' + state.speed + ' 深度单位每秒');
+  render();
+});
+document.getElementById('gainGroup').addEventListener('click', function (event) {
+  const button = event.target.closest('button[data-gain]');
+  if (!button) return;
+  setBendGain(state, Number(button.dataset.gain));
+  syncPressed('gainGroup', 'gain', state.bendGain);
+  announce('弯曲增益改为 ' + state.bendGain + 'px');
+  render();
+});
+document.getElementById('pauseBtn').addEventListener('click', function () {
+  togglePause(state);
+  announce(state.paused ? '光轨已暂停' : '光轨继续航行');
+  render();
+});
+document.getElementById('stepBtn').addEventListener('click', function () {
+  manualStep(state);
+  announce('已单步推进航程，累计 ' + Math.round(state.traveled) + ' 深度单位');
+  render();
+});
+document.getElementById('sweepBtn').addEventListener('click', function () {
+  simulateSweep(state);
+  announce('开始模拟左右弯曲');
+  render();
+});
+document.getElementById('resetBtn').addEventListener('click', function () {
+  resetState(state);
+  syncPressed('speedGroup', 'speed', state.speed);
+  syncPressed('gainGroup', 'gain', state.bendGain);
+  announce('超光速光轨已重置');
+  render();
+});
+motionQuery.addEventListener('change', function (event) {
+  setReducedMotion(state, event.matches);
+  announce(event.matches ? '减少动效：航程冻结，呈现静态光轨' : '恢复光轨航行');
+  render();
+});
+window.addEventListener('resize', function () { resizeCanvas(); render(); });
+resizeCanvas();
+render();
+window.requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -286,6 +286,7 @@ const curated=[
   {id:'magic-bento-lab',events:['magicBentoStage','deriveBentoState','rectDistance','falloffAt','angleAt','closestPoint','extinguishTotal','affectedCount','strongestCard','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'card-swap-lab',events:['cardSwapStage','deriveCardSwapState','triggerSwap','targetIndexFor','layerFlipped','queuedTotal','rejectedTotal','pauseTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'flowing-menu-lab',events:['flowingMenuStage','deriveFlowingState','enterRow','leaveRow','pointerTo','reversalTotal','passThroughTotal','simulateSweep','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'hyperspeed-lab',events:['hyperspeedStage','deriveHyperspeedState','depthAt','wrapCountAt','projectPoint','centerAtDepth','simulateSweep','droppedStepTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){
