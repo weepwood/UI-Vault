@@ -1828,6 +1828,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：舞台界面与讲解为本地虚构占位，不联网、不保存。
 - 日期与批次：2026-12-09 第十四批新增（替换原重复选题）；curationStage 为 draft，待人工评审；已做无头渲染核查（零控制台错误）。
 
+### 203. 在线进退场状态机（presence-lab）
+
+- 来源与授权：参考 [Ark UI · Presence](https://ark-ui.com/docs/utilities/presence) 的 present / lazyMount / unmountOnExit / skipAnimationOnMount / onEnterComplete / onExitComplete 交互方向；上游 [chakra-ui/ark](https://github.com/chakra-ui/ark)（Chakra Systems Inc.）为 MIT 许可证，登记参考项目 `ref-chakra-ui-ark`。独立重实现，未复制源码、未引入依赖，phase 状态机与打断/完成判定口径为本实验自定。
+- 文件：`demos/curated/presence-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：present 唯一输入，phase 五态（unmounted/entering/present/exiting/hidden）派生；lazyMount 与 unmountOnExit 正交开关；animationend 与兜底定时器双路完成判定、generation 代次防旧回调；动画中途反转记 interruptCount 并直接转向、节点不重建；快速连点压力测试；减少动效瞬时结算但回调照常。
+- 精调优先点：两开关正交别混用；打断不重建；data-state 只写 open/closed 与动画样式分层。
+- 授权边界：面板文案为本地虚构占位，状态只在页面内存，不联网、不保存。
+- 日期与批次：2026-12-10 设计灵感收藏学习批新增（Ark UI）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
