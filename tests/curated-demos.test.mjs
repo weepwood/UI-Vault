@@ -271,6 +271,7 @@ const curated=[
   {id:'field-lab',events:['fieldStage','deriveFieldState','submitAttempted','describedBy','errorVisible','announceTotal','externalError','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/field']},
   {id:'navigation-menu-lab',events:['navigationMenuStage','deriveNavMenuState','openValue','pendingOpen','closeDeadline','entryDirection','flyByTotal','switchTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/navigation-menu']},
   {id:'timer-lab',events:['timerStage','deriveTimerState','deadlineAt','startedAt','frozenMs','naiveMs','finishAnnounced','foregroundSyncTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/timer']},
+  {id:'floating-panel-lab',events:['panelStage','deriveFloatingPanelState','clampRect','resizeRect','snapRect','raisePanel','clampTotal','minimized','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/floating-panel']},
 ];
 
 for(const item of curated){
