@@ -1882,6 +1882,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：项目与场景为本地虚构原创，状态只在页面内存，不联网、不保存。
 - 日期与批次：2026-12-11 链式收录第 3 轮新增（Originkit agency 列表模式）；curationStage 为 draft，待人工评审。
 
+### 209. 在线钉住横滚（pinned-horizontal-scroll-lab）
+
+- 来源与授权：灵感来自 [GSAP ScrollTrigger](https://gsap.com/scrolltrigger/) 一类钉住滚动模式（pin + scrub）；GSAP 本体为 Webflow 自定义免费许可、非 OSI 开源，原站无可登记的 GitHub 仓库，登记在 `ui-vault` 项目下。只根据效果概念独立重实现，未打开或参考 GSAP Showcase 的具体作品，未使用 GSAP 代码，未复制其素材、截图与文案；展品、场景、布局与状态模型均为本实验原创。
+- 文件：`demos/curated/pinned-horizontal-scroll-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：纵向 runway 把舞台钉在视口内，`scrollProgress` 是唯一状态源，横向位移、进度条、当前展品、序号与前后按钮状态全部派生；`scrollFactor` 只改变 scrub 速度，步进与停后吸附只移动滚动位置；键盘逐项步进，触摸保留自然纵向滚动；减少动效取消钉住，改为原生横向滚动列表。
+- 精调优先点：钉住区间几何与行程倍率的克制；不等宽展品时当前项反查口径；吸附触发阈值与用户滚动的对抗；真实图片预加载对 maxShift 的影响。
+- 授权边界：展品与场景为本地虚构原创，状态只在页面内存，不联网、不保存。
+- 日期与批次：2026-12-11 链式收录第 4 轮新增（GSAP ScrollTrigger 钉住滚动模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

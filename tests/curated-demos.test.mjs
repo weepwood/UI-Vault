@@ -251,6 +251,7 @@ const curated=[
   {id:'split-text-lab',events:['splitTextStage','segmentText','playReveal','rankFor','staggerMs','blurPx','risePx','orderMode','generation','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'sticky-card-stack-lab',events:['stickyCardStage','coverRatioFor','deriveCardState','setScrollProgress','stepToCard','scaleAmount','dimAmount','liftPx','aria-live','prefers-reduced-motion','snapblocks.site']},
   {id:'hover-preview-list-lab',events:['hoverPreviewStage','activeIndex','pointerY','panelY','displayedIndex','scheduleScene','damping','aria-expanded','aria-live','prefers-reduced-motion','originkit.dev']},
+  {id:'pinned-horizontal-scroll-lab',events:['pinnedScrollStage','scrollProgress','maxShift','deriveGalleryState','stepToExhibit','scrollFactor','snapToExhibit','aria-live','prefers-reduced-motion','gsap.com']},
 ];
 
 for(const item of curated){
