@@ -1981,6 +1981,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 14 轮新增（Ark UI RadioGroup 模式）；curationStage 为 draft，待人工评审。
 
+### 220. 在线剪贴板（clipboard-lab）
+
+- 来源与授权：灵感来自 Ark UI 的 Clipboard 组件（[ark-ui.com](https://ark-ui.com/docs/components/clipboard)，chakra-ui/ark，MIT 许可证），登记在已有参考项目 `ref-chakra-ui-ark` 下。只根据「复制触发器 + 已复制反馈 + 超时复位」的效果概念独立重实现，未复制其源码；状态模型、回退口径与文案均为本实验原创。
+- 文件：`demos/curated/clipboard-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：`state.copiedValue` 与 `state.resetAt` 为唯一反馈事实源，`deriveClipboardState` 派生按钮文案与图标、行状态、剩余时间、进度与读数；真实调用 `navigator.clipboard.writeText`，重复复制成功后重置完整计时，复制不同值时旧反馈立即让位，异步旧结果以 `requestToken` 作废并计数；权限拒绝、非安全上下文或 API 不可用时进入手动复制回退，选中文本并明示未自动复制、页面不保存；反馈时长 1.2/2/3.5 秒可切换，减少动效关过渡。邀请码、链接、色值与命令为本地虚构演示，不联网、不保存复制历史并明示。
+- 精调优先点：成功反馈停留时间与倒计时呈现；失败回退自动聚焦是否打断键盘流；是否扩展富文本/图片复制；真实权限与 iframe 环境需专项验证。
+- 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
+- 日期与批次：2026-12-11 链式收录第 15 轮新增（Ark UI Clipboard 模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

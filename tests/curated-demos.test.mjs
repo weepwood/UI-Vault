@@ -262,6 +262,7 @@ const curated=[
   {id:'signature-pad-lab',events:['signaturePadStage','deriveSignatureState','commitStrokes','undoStroke','redoStroke','clearArmed','emptySubmitRejected','pressureSeen','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/signature-pad']},
   {id:'angle-slider-lab',events:['angleSliderStage','deriveAngleState','commitAngle','angleFromPointer','wrapClockwiseTotal','wrapCounterTotal','centerIgnoredTotal','snapStep','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/angle-slider']},
   {id:'radio-group-lab',events:['radioGroupStage','deriveRadioState','commitSelection','moveFocus','selectionMode','disabledRejectedTotal','wrapTotal','skippedTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/radio-group']},
+  {id:'clipboard-lab',events:['clipboardStage','deriveClipboardState','commitCopy','scheduleReset','copiedValue','resetAt','fallbackTotal','navigator.clipboard.writeText','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/clipboard']},
 ];
 
 for(const item of curated){
