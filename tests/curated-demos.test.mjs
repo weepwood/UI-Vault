@@ -257,6 +257,7 @@ const curated=[
   {id:'screenshot-beautify-lab',events:['screenshotBeautifyStage','deriveBeautifyState','activePresetId','isModified','rejectCount','savePreset','exportSize','aria-live','prefers-reduced-motion','snowshot.top']},
   {id:'isometric-icon-lab',events:['isometricIconStage','deriveIconState','selectedId','copyMarkup','aria-live','prefers-reduced-motion','overflow.design']},
   {id:'logo-wall-lab',events:['logoWallStage','deriveWallState','markSvg','selectedId','setCategory','aria-live','prefers-reduced-motion','logoinspo.com']},
+  {id:'otp-input-lab',events:['otpInputStage','deriveOtpState','setValue','onComplete','distribute','filteredTotal','overflowTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/pin-input']},
 ];
 
 for(const item of curated){
