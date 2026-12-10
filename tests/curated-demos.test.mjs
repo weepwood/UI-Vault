@@ -278,6 +278,7 @@ const curated=[
   {id:'ballpit-lab',events:['ballpitStage','deriveBallpitState','stepPhysics','advance','collisionTotal','sleepTotal','wakeTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'lanyard-lab',events:['lanyardStage','deriveLanyardState','stepRope','projectConstraints','advance','grabAt','releaseGrab','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'decay-card-lab',events:['decayStage','deriveDecayState','queueSample','targetForSpeed','stepDecay','queueSwipe','swipeTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'image-trail-lab',events:['trailStage','deriveTrailState','queueSample','processSample','breakStroke','spawnCard','evictedTotal','expiredTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){
