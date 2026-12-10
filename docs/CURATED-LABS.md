@@ -2072,6 +2072,16 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 24 轮新增（Ark UI FloatingPanel 模式）；curationStage 为 draft，待人工评审。
 
+
+### 230. 在线乱码解码文字（scramble-text-lab）
+
+- 来源与授权：灵感来自 React Bits 的 ScrambledText 一类文字效果（[reactbits.dev](https://reactbits.dev/)，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身），登记在已有参考项目 `ref-davidhdev-react-bits` 下。只根据「乱码逐字落定为目标文案」的概念独立重实现，未复制其源码、提示词或素材；种子派生、落定顺序口径、字符集与文案均为本实验原创。
+- 文件：`demos/curated/scramble-text-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：`state` 只存目标文案下标、随机种子 `seed`、帧号、落定顺序、字符集与总帧数，每字落定与否、当前乱码字符、已落定计数与阶段由 `deriveScrambleState` 同源派生。未落定字符 = `charset[hashSeed(seed, frame, index) mod 长度]`，确定性哈希使同一颗种子重播轨迹逐帧一致、可复现可断言；换种子只做 `seed + 1`。落定阈值 = `0.12 + 0.83 * rank/(可落定字数-1)`，空格不参与乱码不占 rank；顺序三档（左到右 / 种子洗牌随机序 / 中心扩散）只改 rank 派生，字符集三档（字母数字 / 符号 / 片假名风）只换乱码字池。悬停重播、点击换文案，开始/完整跑完/悬停重播/换文案/换种子/运行中打断分别计数；逐帧乱码 `aria-hidden`、完成经 aria-live 播报一次。文案与机构为虚构演示，不联网、不保存并明示；减少动效直接显示目标文案。
+- 精调优先点：阈值头尾留白（0.12/0.95）按文案长度标定；乱码字与目标字宽不一致时的版式抖动；逐字落定音效/触觉的权限口径；长句分行落定未覆盖。
+- 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
+- 日期与批次：2026-12-11 链式收录第 25 轮新增（React Bits ScrambledText 模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

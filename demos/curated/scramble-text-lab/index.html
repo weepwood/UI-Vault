@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线乱码解码文字 · 逐字落定与种子派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青强调，与 timer-lab / split-text-lab 同族；
+   --accent 标记已落定字符与运行态，--warn 标记未落定的乱码字，
+   --focus 是键盘焦点环。
+   状态：state 只存事实输入——目标文案下标、随机种子 seed、
+   当前帧 frame、落定顺序 order、字符集 charset、总帧数
+   totalFrames。每字是否已落定、当前显示字符、已落定计数、
+   阶段（running / done）全部由 deriveScrambleState(state)
+   同源派生，不回存第二份呈现。
+   确定性：未落定字符 = charset[hashSeed(seed, frame, index)
+   mod 字符集长度]，是纯函数——同一 (seed, frame, index)
+   永远得到同一字符，整段动画可复现、可断言，不依赖
+   Math.random 的调用次序。换种子即换一整套乱码轨迹。
+   落定口径：每字有一个 settleRank（0 起），落定阈值
+   = 0.12 + 0.83 * rank/(可落定字数-1)；frame/totalFrames
+   达到阈值即落定为目标字符。空格不参与乱码、始终原样
+   显示且不占 rank。顺序三档只改 rank 的派生方式：
+   左到右 rank=序位，中心扩散 rank=到中心距离的序位，
+   随机序 rank=种子洗牌的序位（同种子同顺序）。
+   布局阈值：<=860px 双栏堆叠、舞台字号缩小；减少动效
+   （系统或手动）直接显示目标文案、不跑帧，计数口径保留。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --warn-soft:#fdf0dc;
+  --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#scrambleStage{border:1.5px solid var(--line);border-radius:16px;background:#fff;padding:26px 22px 20px;cursor:pointer}
+#scrambleStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+.scramble-text{
+  margin:0;min-height:1.35em;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace;
+  font-size:clamp(26px,4.6vw,42px);line-height:1.35;font-weight:700;
+  letter-spacing:.04em;word-break:break-all;
+}
+.scramble-text .ch-settled{color:var(--ink)}
+.scramble-text .ch-scrambling{color:var(--warn);opacity:.75}
+#scrambleStage[data-phase="done"] .scramble-text .ch-settled{color:var(--accent)}
+.progress-track{height:10px;border-radius:999px;background:var(--panel-2);overflow:hidden;margin:18px 0 8px}
+.progress-fill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .08s linear}
+.progress-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 20px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.primary:hover{color:#fff;filter:brightness(1.08)}
+.btn:focus-visible,.segmented button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .progress-fill{transition:none}
+}
+.reduce-motion .progress-fill{transition:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Scramble Text</p>
+  <h1>在线乱码解码文字 · 逐字落定与种子派生</h1>
+  <p class="intro">文字先以乱码呈现，再逐字「解码」落定为目标文案。每个未落定字符都由种子、帧号与字下标的确定性哈希派生——同一颗种子重播，乱码轨迹逐帧完全一致，可复现、可断言。文案为虚构演示，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="乱码解码舞台">
+      <h2 class="card-title">虚构招牌解码</h2>
+      <p class="card-sub">悬停舞台重播当前文案，点击舞台换下一条；也可以用下方按钮。乱码字为琥珀色，落定后转深色，全部落定转青色。</p>
+
+      <div id="scrambleStage" data-phase="running" tabindex="0" role="button"
+           aria-label="乱码解码舞台：悬停重播，点击换文案">
+        <p class="stage-scene" id="sceneLabel">信号解码中</p>
+        <p class="scramble-text" id="scrambleText" aria-hidden="true"></p>
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-meta"><span id="progressText">0%</span><span id="frameText">帧 0</span></div>
+      </div>
+      <div class="controls">
+        <button class="btn primary" id="replayBtn" type="button">重播</button>
+        <button class="btn" id="nextBtn" type="button">换文案</button>
+        <button class="btn" id="seedBtn" type="button">换种子</button>
+      </div>
+      <p class="stage-hint">键盘：Tab 到舞台后 Enter/空格换文案，R 重播；解码完成经 aria-live 播报一次，逐帧乱码不播报，目标文案始终可由读数区读到。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>目标文案</dt><dd id="readTarget">—</dd>
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>种子</dt><dd id="readSeed">—</dd>
+        <dt>帧</dt><dd id="readFrame">—</dd>
+        <dt>已落定</dt><dd id="readSettled">—</dd>
+        <dt>落定顺序</dt><dd id="readOrder">—</dd>
+        <dt>字符集</dt><dd id="readCharset">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="labelOrder">落定顺序</span>
+        <div class="segmented" role="group" aria-labelledby="labelOrder" id="orderGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelCharset">字符集</span>
+        <div class="segmented" role="group" aria-labelledby="labelCharset" id="charsetGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelSpeed">总帧数（50ms/帧）</span>
+        <div class="segmented" role="group" aria-labelledby="labelSpeed" id="speedGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelReduce">减少动效（手动）</span>
+        <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 ScrambledText 一类文字效果（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，种子派生、落定顺序口径与文案均为原创，招牌与机构均为虚构。状态只在页面内存，不联网、不保存。</p>
+</div>
+<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+<script>
+'use strict';
+/* 虚构文案：中英混排招牌，空格不参与乱码 */
+const TEXTS=[
+  '雾港灯塔信号塔',
+  'LANTERN ARCHIVE 07',
+  '纸飞机气象局',
+  'ORBITAL POST OFFICE',
+  '深夜面包研究所',
+];
+const CHARSETS={
+  alnum:{label:'字母数字',chars:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'},
+  symbols:{label:'符号',chars:'#$%&*+/<=>?@\\^_~|'},
+  katakana:{label:'片假名风',chars:'アイウエオカキクケコサシスセソタチツテトナニヌネノ'},
+};
+const ORDERS={
+  ltr:{label:'左到右'},
+  random:{label:'随机序'},
+  center:{label:'中心扩散'},
+};
+const FRAME_MS=50;
+
+const state={
+  textIndex:0,
+  seed:20261211,
+  frame:0,
+  order:'ltr',        /* ltr | random | center */
+  charset:'alnum',    /* alnum | symbols | katakana */
+  totalFrames:36,
+  reduceMotion:false,
+};
+const counters={
+  runTotal:0,        /* 开始一轮解码（首播/重播/换文案/换设置） */
+  completeTotal:0,   /* 完整跑完一轮 */
+  hoverReplayTotal:0,
+  textSwitchTotal:0,
+  seedSwitchTotal:0,
+  interruptedTotal:0,/* 运行中被新一轮打断 */
+};
+
+/* 确定性哈希：同一 (seed, frame, index) 永远同一结果 */
+function hashSeed(seed,frame,index){
+  let h=(seed>>>0)^Math.imul(frame+1,2654435761)^Math.imul(index+1,40503);
+  h=Math.imul(h^(h>>>13),1274126177);
+  h^=h>>>16;
+  return h>>>0;
+}
+
+/* 可落定字（非空格）的序位 → settleRank，顺序只改 rank 派生 */
+function settleRanks(text,order,seed){
+  const positions=[];
+  [...text].forEach((ch,i)=>{if(ch!==' ')positions.push(i);});
+  const rankByIndex=new Map();
+  if(order==='center'){
+    const center=(positions.length-1)/2;
+    [...positions.keys()]
+      .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center)||a-b)
+      .forEach((pos,rank)=>rankByIndex.set(positions[pos],rank));
+  }else if(order==='random'){
+    /* 种子洗牌：以 hashSeed(seed, 0, pos) 为键排序，同种子同顺序 */
+    [...positions.keys()]
+      .sort((a,b)=>hashSeed(seed,0,a)-hashSeed(seed,0,b)||a-b)
+      .forEach((pos,rank)=>rankByIndex.set(positions[pos],rank));
+  }else{
+    positions.forEach((index,rank)=>rankByIndex.set(index,rank));
+  }
+  return {rankByIndex,settleable:positions.length};
+}
+
+function deriveScrambleState(s){
+  const text=TEXTS[s.textIndex];
+  const chars=[...text];
+  const charset=CHARSETS[s.charset].chars;
+  const {rankByIndex,settleable}=settleRanks(text,s.order,s.seed);
+  const progress=s.totalFrames>0?Math.min(1,s.frame/s.totalFrames):1;
+  let settledCount=0;
+  const cells=chars.map((ch,index)=>{
+    if(ch===' ')return {char:' ',settled:true,space:true};
+    const rank=rankByIndex.get(index);
+    const threshold=settleable<=1?0:0.12+0.83*(rank/(settleable-1));
+    const settled=s.reduceMotion||progress>=threshold;
+    if(settled){settledCount++;return {char:ch,settled:true,space:false};}
+    const pick=hashSeed(s.seed,s.frame,index)%charset.length;
+    return {char:charset[pick],settled:false,space:false};
+  });
+  const done=s.reduceMotion||progress>=1;
+  return {
+    text,cells,settleable,settledCount,progress,
+    phase:done?'done':'running',
+    display:cells.map(c=>c.char).join(''),
+  };
+}
+
+/* DOM */
+const stage=document.getElementById('scrambleStage');
+const textEl=document.getElementById('scrambleText');
+const sceneLabel=document.getElementById('sceneLabel');
+const progressFill=document.getElementById('progressFill');
+const progressText=document.getElementById('progressText');
+const frameText=document.getElementById('frameText');
+const liveRegion=document.getElementById('liveRegion');
+const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+let timerId=null;
+let announcedForRun=false;
+
+function effectiveReduce(){return state.reduceMotion||systemReduce.matches;}
+
+function render(){
+  const view=deriveScrambleState({...state,reduceMotion:effectiveReduce()});
+  stage.dataset.phase=view.phase;
+  textEl.textContent='';
+  for(const cell of view.cells){
+    const span=document.createElement('span');
+    span.className=cell.settled?'ch-settled':'ch-scrambling';
+    span.textContent=cell.char;
+    textEl.appendChild(span);
+  }
+  sceneLabel.textContent=view.phase==='done'?'解码完成':'信号解码中';
+  progressFill.style.width=Math.round(view.progress*100)+'%';
+  progressText.textContent=Math.round(view.progress*100)+'%';
+  frameText.textContent='帧 '+state.frame+' / '+state.totalFrames;
+  document.getElementById('readTarget').textContent=view.text;
+  document.getElementById('readPhase').textContent=
+    effectiveReduce()?'done（减少动效直达）':view.phase;
+  document.getElementById('readSeed').textContent=String(state.seed);
+  document.getElementById('readFrame').textContent=state.frame+' / '+state.totalFrames;
+  document.getElementById('readSettled').textContent=view.settledCount+' / '+view.settleable;
+  document.getElementById('readOrder').textContent=ORDERS[state.order].label;
+  document.getElementById('readCharset').textContent=CHARSETS[state.charset].label;
+  renderCounters();
+  return view;
+}
+
+function renderCounters(){
+  const labels={
+    runTotal:'开始解码',completeTotal:'完整跑完',
+    hoverReplayTotal:'悬停重播',textSwitchTotal:'换文案',
+    seedSwitchTotal:'换种子',interruptedTotal:'运行中打断',
+  };
+  const box=document.getElementById('counters');
+  box.textContent='';
+  for(const key of Object.keys(labels)){
+    const row=document.createElement('div');
+    const name=document.createElement('span');name.textContent=labels[key];
+    const value=document.createElement('strong');value.textContent=counters[key];
+    row.append(name,value);box.appendChild(row);
+  }
+}
+
+function stopTimer(){
+  if(timerId!==null){clearInterval(timerId);timerId=null;}
+}
+
+function startRun(){
+  if(timerId!==null)counters.interruptedTotal++;
+  stopTimer();
+  state.frame=0;
+  announcedForRun=false;
+  counters.runTotal++;
+  const view=render();
+  if(effectiveReduce()){
+    counters.completeTotal++;
+    announceDone(view.text);
+    render();
+    return;
+  }
+  timerId=setInterval(()=>{
+    state.frame++;
+    const v=render();
+    if(v.phase==='done'){
+      stopTimer();
+      counters.completeTotal++;
+      announceDone(v.text);
+      render();
+    }
+  },FRAME_MS);
+}
+
+function announceDone(text){
+  if(announcedForRun)return;
+  announcedForRun=true;
+  liveRegion.textContent='解码完成：'+text;
+}
+
+function replay(fromHover){
+  if(fromHover)counters.hoverReplayTotal++;
+  startRun();
+}
+function nextText(){
+  state.textIndex=(state.textIndex+1)%TEXTS.length;
+  counters.textSwitchTotal++;
+  startRun();
+}
+function nextSeed(){
+  /* 种子只增不随机：轨迹可复现，换种子即换一整套乱码 */
+  state.seed=(state.seed+1)>>>0;
+  counters.seedSwitchTotal++;
+  startRun();
+}
+
+stage.addEventListener('mouseenter',()=>replay(true));
+stage.addEventListener('click',nextText);
+stage.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();nextText();}
+  else if(event.key==='r'||event.key==='R'){replay(false);}
+});
+document.getElementById('replayBtn').addEventListener('click',()=>replay(false));
+document.getElementById('nextBtn').addEventListener('click',nextText);
+document.getElementById('seedBtn').addEventListener('click',nextSeed);
+document.getElementById('resetCountersBtn').addEventListener('click',()=>{
+  for(const key of Object.keys(counters))counters[key]=0;
+  renderCounters();
+});
+
+function buildSegmented(id,options,getValue,onPick){
+  const group=document.getElementById(id);
+  for(const option of options){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent=option.label;
+    btn.dataset.value=String(option.value);
+    btn.setAttribute('aria-pressed',String(getValue()===option.value));
+    btn.addEventListener('click',()=>{
+      onPick(option.value);
+      for(const b of group.children)
+        b.setAttribute('aria-pressed',String(b.dataset.value===String(getValue())));
+    });
+    group.appendChild(btn);
+  }
+}
+buildSegmented('orderGroup',
+  Object.entries(ORDERS).map(([value,o])=>({value,label:o.label})),
+  ()=>state.order,value=>{state.order=value;startRun();});
+buildSegmented('charsetGroup',
+  Object.entries(CHARSETS).map(([value,c])=>({value,label:c.label})),
+  ()=>state.charset,value=>{state.charset=value;startRun();});
+buildSegmented('speedGroup',
+  [{value:18,label:'18 帧'},{value:36,label:'36 帧'},{value:60,label:'60 帧'}],
+  ()=>state.totalFrames,value=>{state.totalFrames=value;startRun();});
+buildSegmented('reduceGroup',
+  [{value:false,label:'跟随系统'},{value:true,label:'手动减少'}],
+  ()=>state.reduceMotion,value=>{
+    state.reduceMotion=value;
+    document.body.classList.toggle('reduce-motion',value);
+    startRun();
+  });
+if(systemReduce.addEventListener)
+  systemReduce.addEventListener('change',()=>startRun());
+
+startRun();
+</script>
+</body>
+</html>
