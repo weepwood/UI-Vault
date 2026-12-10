@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线表单字段 · 描述关联与错误显现口径</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青强调，与 select-lab 同族但更「表单化」；
+   --accent 标记焦点环与主按钮，--error 只标记已显现的错误，
+   --warn 标记潜伏错误等拒绝/未显现读数，--focus 是键盘焦点环。
+   状态：state 只存事实输入——每字段的 value / touched（失焦过）/
+   dirty（改过）/ externalError（模拟服务端错误），全局的
+   submitAttempted、校验时机模式与各开关。label/helper/error 的
+   id、aria-describedby 组合、aria-invalid、aria-required、错误
+   是否显现全部由 deriveFieldState 同源派生，不回存第二份呈现。
+   id 派生规则：字段 id 为 field-<key>，label/helper/error 分别为
+   field-<key>-label / -helper / -error；describedby 按「helper 在
+   前、error 在后」的阅读顺序组合，只引用当前真正显示的文本——
+   错误未显现时 error id 不进 describedby，隐藏的帮助文本同理。
+   错误显现时机（本地校验）：未触碰不报；默认「失焦后报」——
+   touched 后显现；「输入即时」dirty 后显现；「仅提交时」只在
+   submitAttempted 后显现。任何模式下提交尝试后全部显现，且显现
+   后随输入实时重算（改对即消失）。aria-invalid 只跟随「已显现」
+   的错误，潜伏错误不标 invalid。服务端错误不受触碰门控、立即
+   显现，编辑该字段即清除。禁用字段跳过校验、抑制错误显现。
+   播报口径：错误显现/清除的跳变经 aria-live 播报并计数，逐字
+   输入不播报；提交被拒只播报汇总并聚焦首个错误字段（字段错误
+   靠 describedby 在聚焦时读出），不逐字段刷屏。
+   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时取消
+   错误文本与边框的过渡，显现与播报口径不变。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --error:#b42318; --error-soft:#fdecea;
+  --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#fieldStage{max-width:520px}
+.field{margin:0 0 18px}
+.field-label{display:block;margin:0 0 7px;font-size:14px;font-weight:700}
+.field-label .required-mark{color:var(--error);margin-left:3px}
+.field-label .optional-mark{color:var(--muted);font-weight:400;font-size:12.5px;margin-left:6px}
+.field.is-disabled .field-label{color:var(--muted)}
+.field-input{
+  width:100%;border:1.5px solid var(--line);border-radius:12px;background:#fff;
+  padding:11px 13px;font-size:15px;color:var(--ink);
+  transition:border-color .14s ease,box-shadow .14s ease;
+}
+.field-input:hover:not(:disabled){border-color:var(--accent)}
+.field-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.field-input[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 3px var(--error-soft)}
+.field-input:disabled{background:var(--panel-2);color:var(--muted);cursor:not-allowed}
+.field-helper{margin:7px 2px 0;color:var(--muted);font-size:13px;line-height:1.6}
+.field-error{
+  margin:7px 2px 0;color:var(--error);font-size:13.5px;font-weight:600;line-height:1.6;
+  transition:opacity .14s ease;
+}
+.field-error .error-mark{margin-right:5px}
+.field-helper[hidden],.field-error[hidden]{display:none}
+.form-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:10px 18px;font-size:14.5px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn-primary:hover{color:#fff;filter:brightness(1.08)}
+.submit-banner{
+  margin:16px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.7;
+  background:var(--accent-soft);color:var(--ink);
+}
+.submit-banner[hidden]{display:none}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.control-group{margin:0 0 16px}
+.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.switch-row{display:flex;flex-wrap:wrap;gap:14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.readouts{margin:0 0 18px;padding:0;list-style:none;border-top:1px solid var(--line)}
+.readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.readouts li span{color:var(--muted)}
+.readouts li b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
+.readouts li b.warn{color:var(--warn)}
+.readouts li b.error{color:var(--error)}
+.field-readout{margin:0 0 14px;padding:12px 14px;background:var(--panel-2);border-radius:12px}
+.field-readout h3{margin:0 0 8px;font-size:13.5px}
+.field-readout dl{margin:0}
+.field-readout .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:12.5px}
+.field-readout dt{color:var(--muted);flex:none}
+.field-readout dd{margin:0;text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
+.field-readout dd.warn{color:var(--warn);font-weight:700}
+.field-readout dd.error{color:var(--error);font-weight:700}
+.degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
+.degrade-note b{color:var(--ink)}
+footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.field-input,.field-error{transition:none}}
+body.reduce-motion .field-input,body.reduce-motion .field-error{transition:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Field</p>
+  <h1>在线表单字段 · 描述关联与错误显现口径</h1>
+  <p class="intro">表单字段的难处不在校验规则本身，而在关联与时机：label、帮助文本、错误文本三段 id 如何组合进 <code>aria-describedby</code>，错误在未触碰、失焦后、提交尝试后分别该不该显现，<code>aria-invalid</code> 跟随潜伏错误还是已显现错误，播报又在何时发生才不刷屏。这里用一份虚构活动报名表做舞台：直接点「提交」看全部错误一起显现并聚焦首个错误字段，或先只填一个字再失焦，看单字段的显现跳变；右侧读数实时显示每个字段派生出的 describedby 组合。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="stageTitle">
+      <h2 class="card-title" id="stageTitle">舞台 · 虚构活动报名</h2>
+      <p class="card-sub">三个字段共用同一套 Field 包装口径。默认「失焦后报」：没碰过的字段不报错，失焦后才显现，显现后随输入实时重算；提交尝试后全部显现。邀请码可注入模拟服务端错误，它不受触碰门控、立即显现，编辑即清除。</p>
+      <form id="fieldStage" novalidate>
+        <div id="fieldList"></div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="submitButton">提交报名</button>
+          <button class="btn" type="button" id="externalErrorButton">模拟服务端错误</button>
+          <button class="btn" type="button" id="resetButton">重置</button>
+        </div>
+        <p class="submit-banner" id="submitBanner" hidden></p>
+      </form>
+      <p class="stage-hint">试法：昵称只填一个字后点别处（失焦显现），再补一个字（实时清除并播报）；把校验时机切到「仅提交时」后重复，失焦不再显现，直到提交才全报；关掉「错误时保留帮助文本」，看 describedby 如何从两段缩成一段。</p>
+    </section>
+
+    <aside class="side" aria-labelledby="controlTitle">
+      <h2 id="controlTitle">显现口径开关</h2>
+
+      <div class="control-group">
+        <span class="control-label" id="timingLabel">本地校验显现时机</span>
+        <div class="switch-row" role="radiogroup" aria-labelledby="timingLabel">
+          <label><input type="radio" name="timing" value="blur" checked>失焦后报</label>
+          <label><input type="radio" name="timing" value="live">输入即时</label>
+          <label><input type="radio" name="timing" value="submit">仅提交时</label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">字段状态</span>
+        <div class="switch-row">
+          <label><input type="checkbox" id="requiredToggle" checked>昵称必填</label>
+          <label><input type="checkbox" id="disabledToggle">邀请码禁用</label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">描述文本</span>
+        <div class="switch-row">
+          <label><input type="checkbox" id="helperToggle" checked>显示帮助文本</label>
+          <label><input type="checkbox" id="keepHelperToggle" checked>错误时保留帮助</label>
+          <label><input type="checkbox" id="motionToggle">减少动效</label>
+        </div>
+      </div>
+
+      <h2>全局计数</h2>
+      <ul class="readouts">
+        <li><span>提交尝试 / 成功 / 被拒</span><b id="roSubmits">0 / 0 / 0</b></li>
+        <li><span>错误显现 / 清除跳变</span><b id="roTransitions">0 / 0</b></li>
+        <li><span>aria-live 播报总次数</span><b id="roAnnounces">0</b></li>
+        <li><span>服务端错误注入 / 编辑清除</span><b id="roExternal">0 / 0</b></li>
+      </ul>
+
+      <h2>逐字段派生</h2>
+      <div id="fieldReadouts"></div>
+
+      <p class="degrade-note"><b>播报口径：</b>错误显现与清除的跳变才播报，逐字输入不播报；提交被拒只播报「有 N 个字段需要修正」汇总并聚焦首个错误字段，字段错误靠 describedby 在聚焦时读出，不逐字段刷屏。潜伏错误（规则已不通过但时机未到）只在右侧读数里可见，页面上不标 aria-invalid。</p>
+    </aside>
+  </div>
+
+  <p class="sr-only" aria-live="polite" id="liveRegion"></p>
+
+  <footer>
+    灵感来自 Ark UI 的 Field 组件（<a href="https://ark-ui.com/docs/components/field" target="_blank" rel="noreferrer">ark-ui.com/docs/components/field</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，id 派生、describedby 组合、错误显现时机与播报口径、状态模型与文案均为原创；报名数据为虚构演示，不联网、不保存。单文件可整份复制，复制时保留本署名。
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+// 虚构字段配置：校验规则与文案均为原创演示
+const FIELD_DEFS = [
+  {
+    key: "nickname", label: "昵称", placeholder: "例如：雾港旅人",
+    helper: () => "2–12 个字，会显示在活动名牌上。",
+    validate(value, s) {
+      const text = value.trim();
+      if (!text) return s.nicknameRequired ? "昵称不能为空" : null;
+      const len = [...text].length;
+      if (len < 2 || len > 12) return "昵称需为 2–12 个字（当前 " + len + " 个）";
+      return null;
+    },
+  },
+  {
+    key: "invite", label: "邀请码", placeholder: "例如：MIST-2049",
+    helper: () => "选填；格式为 4 个字母、连字符、4 位数字。",
+    validate(value) {
+      const text = value.trim();
+      if (!text) return null;
+      if (!/^[A-Za-z]{4}-\d{4}$/.test(text)) return "邀请码格式应为 ABCD-1234";
+      return null;
+    },
+  },
+  {
+    key: "note", label: "备注", placeholder: "例如：需要靠窗座位",
+    helper: (value) => "选填，最多 20 个字（已输入 " + [...value].length + " / 20）。",
+    validate(value) {
+      const len = [...value].length;
+      if (len > 20) return "备注最多 20 个字（当前 " + len + " 个）";
+      return null;
+    },
+  },
+];
+
+// 唯一事实输入；呈现全部由 deriveFieldState 派生
+const state = {
+  timingMode: "blur",          // blur=失焦后报 / live=输入即时 / submit=仅提交时
+  submitAttempted: false,      // 提交尝试过之后，本地错误全部显现
+  nicknameRequired: true,
+  inviteDisabled: false,
+  showHelper: true,
+  keepHelperOnError: true,
+  submittedOk: false,
+  fields: Object.fromEntries(FIELD_DEFS.map(def => [def.key, {
+    value: "",
+    touched: false,            // 失焦过
+    dirty: false,              // 改过
+    externalError: null,       // 模拟服务端错误，不受触碰门控
+    announcedError: null,      // 已播报的显现错误，用于跳变检测
+  }])),
+  submitTotal: 0,
+  submitSuccessTotal: 0,
+  submitRejectedTotal: 0,
+  errorShownTotal: 0,
+  errorClearedTotal: 0,
+  announceTotal: 0,
+  externalInjectedTotal: 0,
+  externalClearedTotal: 0,
+};
+
+const form = document.getElementById("fieldStage");
+const fieldList = document.getElementById("fieldList");
+const liveRegion = document.getElementById("liveRegion");
+const submitBanner = document.getElementById("submitBanner");
+
+// 按 id 派生规则建 DOM 一次，之后只更新属性与文本，保住焦点
+const fieldEls = {};
+for (const def of FIELD_DEFS) {
+  const baseId = "field-" + def.key;
+  const wrap = document.createElement("div");
+  wrap.className = "field";
+  wrap.innerHTML =
+    '<label class="field-label" id="' + baseId + '-label" for="' + baseId + '"></label>' +
+    '<input class="field-input" id="' + baseId + '" type="text" autocomplete="off" ' +
+      'placeholder="' + def.placeholder + '">' +
+    '<p class="field-helper" id="' + baseId + '-helper"></p>' +
+    '<p class="field-error" id="' + baseId + '-error" hidden></p>';
+  fieldList.appendChild(wrap);
+  fieldEls[def.key] = {
+    wrap,
+    label: wrap.querySelector(".field-label"),
+    input: wrap.querySelector(".field-input"),
+    helper: wrap.querySelector(".field-helper"),
+    error: wrap.querySelector(".field-error"),
+  };
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function announce(text) {
+  liveRegion.textContent = text;
+  state.announceTotal++;
+}
+
+// 派生：id 组合、错误显现、aria 状态全部同源计算，不回存
+function deriveFieldState(def, s) {
+  const field = s.fields[def.key];
+  const baseId = "field-" + def.key;
+  const required = def.key === "nickname" && s.nicknameRequired;
+  const disabled = def.key === "invite" && s.inviteDisabled;
+
+  // 潜伏错误：规则当前不通过的原因（服务端优先于本地）；禁用跳过校验
+  const localError = disabled ? null : def.validate(field.value, s);
+  const latentError = disabled ? null : (field.externalError || localError);
+  const errorSource = !latentError ? null : (field.externalError ? "服务端" : "本地");
+
+  // 显现门控：服务端错误立即显现；本地错误按时机模式与触碰/提交状态
+  let errorVisible = false;
+  if (latentError) {
+    if (field.externalError) errorVisible = true;
+    else if (s.submitAttempted) errorVisible = true;
+    else if (s.timingMode === "live" && field.dirty) errorVisible = true;
+    else if (s.timingMode === "blur" && field.touched) errorVisible = true;
+  }
+
+  const helperShown = s.showHelper && !(errorVisible && !s.keepHelperOnError);
+  // describedby 只引用当前真正显示的文本，helper 在前、error 在后
+  const describedByParts = [];
+  if (helperShown) describedByParts.push(baseId + "-helper");
+  if (errorVisible) describedByParts.push(baseId + "-error");
+
+  const phase = disabled ? "已禁用"
+    : s.submitAttempted ? "提交尝试后"
+    : field.touched ? "已失焦"
+    : field.dirty ? "输入中未失焦"
+    : "未触碰";
+
+  return {
+    baseId,
+    required,
+    disabled,
+    latentError,
+    errorSource,
+    errorVisible,
+    visibleError: errorVisible ? latentError : null,
+    helperShown,
+    helperText: def.helper(field.value),
+    describedBy: describedByParts.join(" "),
+    ariaInvalid: errorVisible,   // 只跟随已显现错误，潜伏错误不标 invalid
+    phase,
+  };
+}
+
+let suppressFieldAnnounce = false; // 提交/重置时逐字段静默，只播报汇总
+
+function render() {
+  const derived = FIELD_DEFS.map(def => deriveFieldState(def, state));
+
+  FIELD_DEFS.forEach((def, i) => {
+    const d = derived[i];
+    const els = fieldEls[def.key];
+    const field = state.fields[def.key];
+
+    els.wrap.classList.toggle("is-disabled", d.disabled);
+    els.label.innerHTML = escapeHtml(def.label) +
+      (d.required
+        ? '<span class="required-mark" aria-hidden="true">*</span>'
+        : '<span class="optional-mark">选填</span>');
+    els.input.disabled = d.disabled;
+    if (d.required) els.input.setAttribute("aria-required", "true");
+    else els.input.removeAttribute("aria-required");
+    if (d.ariaInvalid) els.input.setAttribute("aria-invalid", "true");
+    else els.input.removeAttribute("aria-invalid");
+    if (d.describedBy) els.input.setAttribute("aria-describedby", d.describedBy);
+    else els.input.removeAttribute("aria-describedby");
+
+    els.helper.textContent = d.helperText;
+    els.helper.hidden = !d.helperShown;
+    els.error.innerHTML = d.errorVisible
+      ? '<span class="error-mark" aria-hidden="true">✕</span>' + escapeHtml(d.visibleError)
+      : "";
+    els.error.hidden = !d.errorVisible;
+
+    // 显现/清除跳变播报：逐字输入不播报，只报状态跳变
+    if (d.visibleError !== field.announcedError) {
+      if (!suppressFieldAnnounce) {
+        if (d.visibleError) {
+          state.errorShownTotal++;
+          announce(def.label + "：" + d.visibleError);
+        } else {
+          state.errorClearedTotal++;
+          announce(def.label + " 的错误已清除");
+        }
+      }
+      field.announcedError = d.visibleError;
+    }
+  });
+
+  submitBanner.hidden = !state.submittedOk;
+  if (state.submittedOk) {
+    submitBanner.textContent = "报名已提交（虚构演示，不联网、不保存）。再编辑任意字段，此提示会消失。";
+  }
+
+  document.getElementById("roSubmits").textContent =
+    state.submitTotal + " / " + state.submitSuccessTotal + " / " + state.submitRejectedTotal;
+  document.getElementById("roTransitions").textContent =
+    state.errorShownTotal + " / " + state.errorClearedTotal;
+  document.getElementById("roAnnounces").textContent = String(state.announceTotal);
+  document.getElementById("roExternal").textContent =
+    state.externalInjectedTotal + " / " + state.externalClearedTotal;
+
+  document.getElementById("fieldReadouts").innerHTML = FIELD_DEFS.map((def, i) => {
+    const d = derived[i];
+    const errorCell = !d.latentError
+      ? "无"
+      : d.errorVisible
+        ? '<span class="error">已显现（' + d.errorSource + "）</span>"
+        : '<span class="warn">潜伏未显现（' + d.errorSource + "）</span>";
+    return '<div class="field-readout"><h3>' + escapeHtml(def.label) +
+      '（' + d.baseId + '）</h3><dl>' +
+      '<div class="row"><dt>阶段</dt><dd>' + d.phase + "</dd></div>" +
+      '<div class="row"><dt>错误</dt><dd>' + errorCell + "</dd></div>" +
+      '<div class="row"><dt>describedby</dt><dd>' +
+        (d.describedBy ? escapeHtml(d.describedBy) : "（无）") + "</dd></div>" +
+      '<div class="row"><dt>aria-invalid / required</dt><dd>' +
+        (d.ariaInvalid ? "true" : "—") + " / " + (d.required ? "true" : "—") +
+        "</dd></div></dl></div>";
+  }).join("");
+}
+
+// 字段事件：输入改事实，失焦置 touched；编辑清除服务端错误
+for (const def of FIELD_DEFS) {
+  const els = fieldEls[def.key];
+  const field = state.fields[def.key];
+  els.input.addEventListener("input", () => {
+    field.value = els.input.value;
+    field.dirty = true;
+    state.submittedOk = false;
+    if (field.externalError) {
+      field.externalError = null;
+      state.externalClearedTotal++;
+    }
+    render();
+  });
+  els.input.addEventListener("blur", () => {
+    if (!field.touched) {
+      field.touched = true;
+      render();
+    }
+  });
+}
+
+// 提交：尝试后全部显现；被拒只播报汇总并聚焦首个错误字段
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  state.submitTotal++;
+  state.submitAttempted = true;
+  suppressFieldAnnounce = true;
+  render();
+  suppressFieldAnnounce = false;
+
+  const invalid = FIELD_DEFS
+    .map(def => ({ def, d: deriveFieldState(def, state) }))
+    .filter(({ d }) => d.errorVisible);
+  if (invalid.length > 0) {
+    state.submitRejectedTotal++;
+    state.submittedOk = false;
+    announce("提交未完成，有 " + invalid.length + " 个字段需要修正");
+    fieldEls[invalid[0].def.key].input.focus();
+  } else {
+    state.submitSuccessTotal++;
+    state.submittedOk = true;
+    announce("报名已提交（虚构演示）");
+  }
+  render();
+});
+
+document.getElementById("externalErrorButton").addEventListener("click", () => {
+  const invite = state.fields.invite;
+  invite.externalError = "邀请码已被使用（模拟服务端返回）";
+  state.externalInjectedTotal++;
+  render();
+});
+
+document.getElementById("resetButton").addEventListener("click", () => {
+  for (const def of FIELD_DEFS) {
+    const field = state.fields[def.key];
+    field.value = "";
+    field.touched = false;
+    field.dirty = false;
+    field.externalError = null;
+    fieldEls[def.key].input.value = "";
+  }
+  state.submitAttempted = false;
+  state.submittedOk = false;
+  suppressFieldAnnounce = true;
+  render();
+  suppressFieldAnnounce = false;
+  announce("表单已重置");
+  render();
+});
+
+// 右侧开关
+document.querySelectorAll('input[name="timing"]').forEach(radio => {
+  radio.addEventListener("change", () => {
+    state.timingMode = radio.value;
+    render();
+  });
+});
+document.getElementById("requiredToggle").addEventListener("change", (e) => {
+  state.nicknameRequired = e.target.checked;
+  render();
+});
+document.getElementById("disabledToggle").addEventListener("change", (e) => {
+  state.inviteDisabled = e.target.checked;
+  render();
+});
+document.getElementById("helperToggle").addEventListener("change", (e) => {
+  state.showHelper = e.target.checked;
+  render();
+});
+document.getElementById("keepHelperToggle").addEventListener("change", (e) => {
+  state.keepHelperOnError = e.target.checked;
+  render();
+});
+document.getElementById("motionToggle").addEventListener("change", (e) => {
+  document.body.classList.toggle("reduce-motion", e.target.checked);
+});
+
+render();
+</script>
+</body>
+</html>

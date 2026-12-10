@@ -2035,6 +2035,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 20 轮新增（Ark UI Select 模式）；curationStage 为 draft，待人工评审。
 
+### 226. 在线表单字段（field-lab）
+
+- 来源与授权：灵感来自 Ark UI 的 Field 组件（[ark-ui.com](https://ark-ui.com/docs/components/field)，chakra-ui/ark，MIT 许可证），登记在已有参考项目 `ref-chakra-ui-ark` 下。只根据「单字段包装器：label / helper / error 三段文本与状态派生」的概念独立重实现，未复制其源码；id 派生、describedby 组合、错误显现时机与播报口径、状态模型与文案均为本实验原创。
+- 文件：`demos/curated/field-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：`state` 只存每字段的 `value`/`touched`/`dirty`/模拟服务端错误与全局 `submitAttempted`、时机模式和开关，`deriveFieldState` 同源派生 id 组合（`field-<key>` 及 `-label`/`-helper`/`-error`）、aria-describedby（helper 在前、error 在后，只引用当前真正显示的文本）、aria-invalid、aria-required 与字段阶段。本地错误先算潜伏再由时机门控显现：未触碰不报，失焦后报/输入即时/仅提交时三模式可切换，提交尝试后全部显现且显现后随输入实时重算，aria-invalid 只跟随已显现错误；服务端错误不受触碰门控、立即显现且优先本地，编辑即清除；禁用跳过校验并抑制显现，必填星号与空值校验同源。错误显现/清除跳变经 aria-live 播报并计数，提交被拒逐字段静默、只播报汇总并聚焦首个错误字段；备注 helper 字数由值派生。报名数据为虚构演示，不联网、不保存并明示。
+- 精调优先点：默认显现时机按表单长度标定；错误时保留帮助是否逐字段配置；服务端错误编辑即清除还是复检后清除；字段组与异步校验未覆盖。
+- 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
+- 日期与批次：2026-12-11 链式收录第 21 轮新增（Ark UI Field 模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
