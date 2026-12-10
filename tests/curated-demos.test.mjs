@@ -263,6 +263,7 @@ const curated=[
   {id:'angle-slider-lab',events:['angleSliderStage','deriveAngleState','commitAngle','angleFromPointer','wrapClockwiseTotal','wrapCounterTotal','centerIgnoredTotal','snapStep','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/angle-slider']},
   {id:'radio-group-lab',events:['radioGroupStage','deriveRadioState','commitSelection','moveFocus','selectionMode','disabledRejectedTotal','wrapTotal','skippedTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/radio-group']},
   {id:'clipboard-lab',events:['clipboardStage','deriveClipboardState','commitCopy','scheduleReset','copiedValue','resetAt','fallbackTotal','navigator.clipboard.writeText','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/clipboard']},
+  {id:'hover-card-lab',events:['hoverCardStage','deriveHoverCardState','pendingOpen','closeDeadline','pointInTriangle','openValue','flyByTotal','corridorSaveTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/hover-card']},
 ];
 
 for(const item of curated){

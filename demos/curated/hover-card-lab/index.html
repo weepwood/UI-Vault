@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线悬停卡片 · 意图延迟与安全三角</title>
+<style>
+/* TUNING
+   主题：纸面米白 + 深青强调；--accent 控制触发器与卡片标题，
+   --corridor 只用于安全三角可视化，不参与真实判定颜色语义。
+   状态：state.openValue 是唯一“哪张卡打开”事实，pendingOpen 与
+   closeDeadline 是唯二期限，state.pointer 是最后指针位置与区域；
+   卡片可见性、箭头方向、剩余延迟与读数全部由
+   deriveHoverCardState 派生，不回存第二份呈现状态。
+   输入：指针进入触发器先 pendingOpen，意图延迟后才打开，划过
+   取消并计数；离开触发器/卡片时以安全三角判断是否仍在前往
+   对方的路径上，离开走廊才 pendingClose。键盘聚焦直接打开，
+   Esc 关闭并恢复焦点；触摸点击切换。
+   布局阈值：<=860px 双栏堆叠；减少动效时关闭卡片淡入位移，
+   意图/关闭延迟是功能口径，保留不变。
+*/
+:root{
+  --bg:#eef2ee; --panel:#fffdf8; --panel-2:#edf3f0; --ink:#1c2b2a;
+  --muted:#5f716e; --line:#d3ded9; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --corridor:rgba(15,118,110,.16); --corridor-line:#0f766e;
+  --warn:#9a5b13; --focus:#7c3aed; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:860px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#hoverCardStage{position:relative;min-height:470px;border:1.5px dashed var(--line);border-radius:16px;background:#fff;padding:22px;overflow:hidden}
+.article{max-width:520px;line-height:1.95;font-size:15.5px}
+.article p{margin:0 0 14px}
+.mention{border:0;background:transparent;color:var(--accent);font-weight:750;padding:1px 3px;border-radius:6px;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.mention:hover{background:var(--accent-soft)}
+.mention:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.mention[aria-expanded="true"]{background:var(--accent);color:#fff;text-decoration:none}
+.stage-foot{position:absolute;left:22px;right:22px;bottom:20px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;color:var(--muted);font-size:13px;line-height:1.7}
+#triangleLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#triangleLayer polygon{fill:var(--corridor);stroke:var(--corridor-line);stroke-width:1;stroke-dasharray:4 3}
+.hover-card{position:absolute;width:min(300px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 18px 40px rgba(28,43,42,.18);opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:3}
+.hover-card[data-visible="true"]{opacity:1;transform:none;pointer-events:auto}
+.hover-card .arrow{position:absolute;width:12px;height:12px;background:var(--panel);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.hover-card[data-placement="below"] .arrow{top:-7px}
+.hover-card[data-placement="above"] .arrow{bottom:-7px;transform:translateX(-50%) rotate(225deg)}
+.hc-head{display:flex;gap:11px;align-items:center;margin-bottom:9px}
+.hc-avatar{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}
+.hc-name{font-weight:800;font-size:16px;line-height:1.3}
+.hc-role{color:var(--muted);font-size:12.5px;line-height:1.5}
+.hc-bio{margin:0 0 11px;font-size:13.5px;line-height:1.75}
+.hc-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-bottom:12px}
+.hc-meta strong{color:var(--ink)}
+.hc-link{color:var(--accent);font-weight:700;font-size:13.5px}
+.hc-link:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:19px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip,.toggle{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip[aria-pressed="true"],.toggle[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;overflow-wrap:anywhere}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+@media (max-width:860px){.layout{grid-template-columns:1fr}#hoverCardStage{min-height:520px}}
+@media (prefers-reduced-motion:reduce){.hover-card{transition:none;transform:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Hover Card</p>
+  <h1>在线悬停卡片 · 意图延迟与安全三角</h1>
+  <p class="intro">学 Ark UI 一类 HoverCard 的意图状态机：<strong>指针划过不误触，斜着移向卡片不掉卡</strong>。进入触发器先等意图延迟才打开；离开触发器后，安全三角判断你是否还在前往卡片的路上，离开走廊才开始关闭倒计时。可以打开右侧的三角可视化，亲眼看走廊怎么判定。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="hoverCardTitle">
+      <h2 class="card-title" id="hoverCardTitle">虚构专栏页</h2>
+      <p class="card-sub">以下作者、项目与数字均为本地虚构占位。把指针停在带虚线下划线的名字上，或用 Tab 聚焦它们；快速划过不会打开。</p>
+      <div id="hoverCardStage">
+        <svg id="triangleLayer" aria-hidden="true"><polygon id="triangleShape" points="" hidden></polygon></svg>
+        <div class="article">
+          <p>本周的界面走查由 <button type="button" class="mention" data-trigger="lin" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">@林小满</button> 主持，她把三处容易误触的悬停入口改成了意图延迟，并记录了划过误触率的变化。</p>
+          <p>与此同时，<button type="button" class="mention" data-trigger="vault" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">纸面工坊</button> 发布了新的组件走查清单，重点检查斜向移动时卡片是否会提前消失。</p>
+          <p>评审结论写在周报末尾，负责整理的是 <button type="button" class="mention" data-trigger="zhou" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">@周既白</button>，他建议把关闭宽限和安全走廊分开调参，不要混成一个延迟。</p>
+        </div>
+        <div class="stage-foot">
+          <span>底部提及：<button type="button" class="mention" data-trigger="atlas" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">潮汐图鉴</button> 的卡片会向上打开，箭头方向随位置派生。</span>
+        </div>
+        <div class="hover-card" id="hoverCard" role="group" aria-label="悬停卡片" data-visible="false" data-placement="below" hidden>
+          <span class="arrow" id="cardArrow" aria-hidden="true"></span>
+          <div class="hc-head">
+            <span class="hc-avatar" id="cardAvatar" aria-hidden="true">林</span>
+            <span>
+              <span class="hc-name" id="cardName"></span><br>
+              <span class="hc-role" id="cardRole"></span>
+            </span>
+          </div>
+          <p class="hc-bio" id="cardBio"></p>
+          <div class="hc-meta" id="cardMeta"></div>
+          <a class="hc-link" href="#hoverCardStage" id="cardLink">查看虚构主页</a>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="controls">
+        <div>
+          <p class="group-label">意图延迟（打开）</p>
+          <div class="chips" id="openDelayChips" role="group" aria-label="意图延迟"></div>
+        </div>
+        <div>
+          <p class="group-label">关闭宽限</p>
+          <div class="chips" id="closeDelayChips" role="group" aria-label="关闭宽限"></div>
+        </div>
+        <div>
+          <p class="group-label">安全走廊</p>
+          <div class="chips">
+            <button class="toggle" type="button" id="corridorToggle" aria-pressed="true">启用安全三角</button>
+            <button class="toggle" type="button" id="triangleToggle" aria-pressed="false">显示安全三角</button>
+          </div>
+        </div>
+        <dl class="readout" id="readout"></dl>
+      </div>
+      <p class="log" id="log" aria-live="polite"></p>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 Ark UI 的 HoverCard 组件方向（<a href="https://ark-ui.com/docs/components/hover-card" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；意图延迟、安全三角判定、状态模型与虚构文本均为原创。页面不联网、不保存，计数只在当前页面内存中。
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* 状态单源：openValue 是唯一已打开事实，pendingOpen / closeDeadline
+   是唯二期限，pointer 是最后指针位置与区域。阶段、剩余延迟、箭头
+   方向与读数全部由 deriveHoverCardState 派生；counters 只做审计。 */
+const CARDS = {
+  lin: { name: '林小满', role: '界面走查主持 · 虚构作者', avatar: '林',
+    bio: '专注悬停入口与误触治理，习惯把打开延迟和关闭宽限分开记录，再用划过样本验证。',
+    meta: [['走查', '128 次'], ['误触率', '−42%'], ['关注者', '3,204']] },
+  vault: { name: '纸面工坊', role: '组件走查清单 · 虚构项目', avatar: '纸',
+    bio: '维护一份面向评审的组件清单，逐项检查斜向移动、键盘等价路径与触摸切换。',
+    meta: [['条目', '86 项'], ['版本', 'v0.9'], ['收藏', '1,517']] },
+  zhou: { name: '周既白', role: '周报整理 · 虚构作者', avatar: '周',
+    bio: '负责把评审结论整理成可复查的口径表，主张每个延迟参数都能单独解释和回滚。',
+    meta: [['周报', '64 期'], ['口径表', '19 张'], ['关注者', '986']] },
+  atlas: { name: '潮汐图鉴', role: '数据叙事实验 · 虚构项目', avatar: '潮',
+    bio: '把潮汐表做成可悬停探索的图鉴，卡片在页面底部向上打开，避免遮挡正文。',
+    meta: [['图版', '42 幅'], ['站点', '17 处'], ['收藏', '642']] }
+};
+const DELAYS = [0, 150, 300, 600];
+const state = {
+  openValue: null,
+  pendingOpen: null,       // { id, deadline }
+  closeDeadline: null,
+  pointer: { x: 0, y: 0, zone: 'outside' },
+  corridor: null,          // { apex:{x,y}, baseA:{x,y}, baseB:{x,y}, target:'card'|'trigger' }
+  enteredCorridor: false,
+  openDelayMs: 300,
+  closeDelayMs: 300,
+  corridorEnabled: true,
+  showTriangle: false,
+  inputMode: 'pointer',
+  counters: {
+    openTotal: 0, flyByTotal: 0, corridorSaveTotal: 0, corridorMissTotal: 0,
+    switchTotal: 0, closeTotal: 0, escCloseTotal: 0, touchToggleTotal: 0
+  }
+};
+
+const stage = document.getElementById('hoverCardStage');
+const card = document.getElementById('hoverCard');
+const arrow = document.getElementById('cardArrow');
+const triangleShape = document.getElementById('triangleShape');
+const readout = document.getElementById('readout');
+const logEl = document.getElementById('log');
+const triggers = [...stage.querySelectorAll('[data-trigger]')];
+let deadlineTimer = null;
+let tickTimer = null;
+let focusFromPointer = false;
+let geometry = null; // 打开时测量的 { placement, left, top, arrowLeft }
+
+function triggerEl(id) { return triggers.find(el => el.dataset.trigger === id) || null; }
+
+function deriveHoverCardState(now = Date.now()) {
+  const phase = state.pendingOpen && !state.openValue ? 'pendingOpen'
+    : state.openValue && state.closeDeadline !== null ? 'pendingClose'
+    : state.openValue && state.pendingOpen ? 'switching'
+    : state.openValue ? 'open' : 'closed';
+  const remainingMs = phase === 'pendingOpen' || phase === 'switching'
+    ? Math.max(0, state.pendingOpen.deadline - now)
+    : phase === 'pendingClose' ? Math.max(0, state.closeDeadline - now) : 0;
+  return {
+    phase,
+    remainingMs,
+    visible: state.openValue !== null,
+    placement: geometry ? geometry.placement : 'below',
+    cardData: state.openValue ? CARDS[state.openValue] : null
+  };
+}
+
+function stagePoint(event) {
+  const rect = stage.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+function pointInTriangle(p, a, b, c) {
+  const sign = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  const d1 = sign(p, a, b), d2 = sign(p, b, c), d3 = sign(p, c, a);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+function elementRect(el) {
+  const stageRect = stage.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  return {
+    left: rect.left - stageRect.left, top: rect.top - stageRect.top,
+    right: rect.right - stageRect.left, bottom: rect.bottom - stageRect.top,
+    width: rect.width, height: rect.height
+  };
+}
+
+function measureGeometry(id) {
+  const trigger = triggerEl(id);
+  const t = elementRect(trigger);
+  const stageWidth = stage.clientWidth;
+  const cardWidth = Math.min(300, stageWidth - 16);
+  const center = t.left + t.width / 2;
+  const left = Math.max(8, Math.min(center - cardWidth / 2, stageWidth - cardWidth - 8));
+  const placement = t.top > stage.clientHeight * 0.55 ? 'above' : 'below';
+  card.style.width = cardWidth + 'px';
+  card.hidden = false;
+  card.style.visibility = 'hidden';
+  const cardHeight = card.offsetHeight;
+  card.style.visibility = '';
+  const top = placement === 'below' ? t.bottom + 10 : t.top - 10 - cardHeight;
+  const arrowLeft = Math.max(18, Math.min(center - left, cardWidth - 18));
+  return { placement, left, top, arrowLeft, cardWidth, cardHeight };
+}
+
+function buildCorridor(exitPoint, target) {
+  // 安全三角：顶点为离开点，底边为目标元素朝向出发侧的那条边。
+  const targetEl = target === 'card' ? card : triggerEl(state.openValue);
+  if (!targetEl) return null;
+  const r = elementRect(targetEl);
+  const below = geometry && geometry.placement === 'below';
+  let baseA, baseB;
+  if (target === 'card') {
+    const y = below ? r.top : r.bottom;
+    baseA = { x: r.left - 4, y }; baseB = { x: r.right + 4, y };
+  } else {
+    const y = below ? r.bottom : r.top;
+    baseA = { x: r.left - 4, y }; baseB = { x: r.right + 4, y };
+  }
+  return { apex: exitPoint, baseA, baseB, target };
+}
+
+function clearTimers() {
+  if (deadlineTimer !== null) window.clearTimeout(deadlineTimer);
+  if (tickTimer !== null) window.clearInterval(tickTimer);
+  deadlineTimer = null; tickTimer = null;
+}
+
+function scheduleDeadlines() {
+  clearTimers();
+  const now = Date.now();
+  const dues = [];
+  if (state.pendingOpen) dues.push(state.pendingOpen.deadline);
+  if (state.closeDeadline !== null) dues.push(state.closeDeadline);
+  if (!dues.length) return;
+  deadlineTimer = window.setTimeout(onDeadline, Math.max(0, Math.min(...dues) - now));
+  tickTimer = window.setInterval(render, 50);
+}
+
+function onDeadline() {
+  const now = Date.now();
+  if (state.pendingOpen && now >= state.pendingOpen.deadline) {
+    openCard(state.pendingOpen.id, 'intent');
+    return;
+  }
+  if (state.closeDeadline !== null && now >= state.closeDeadline) {
+    closeCard('grace-expired');
+    return;
+  }
+  scheduleDeadlines();
+  render();
+}
+
+function fillCard(id) {
+  const data = CARDS[id];
+  document.getElementById('cardAvatar').textContent = data.avatar;
+  document.getElementById('cardName').textContent = data.name;
+  document.getElementById('cardRole').textContent = data.role;
+  document.getElementById('cardBio').textContent = data.bio;
+  document.getElementById('cardMeta').replaceChildren(...data.meta.map(([label, value]) => {
+    const span = document.createElement('span');
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    span.append(strong, document.createTextNode(' ' + label));
+    return span;
+  }));
+}
+
+function openCard(id, via) {
+  const wasSwitch = state.openValue !== null && state.openValue !== id;
+  state.openValue = id;
+  state.pendingOpen = null;
+  state.closeDeadline = null;
+  state.corridor = null;
+  state.enteredCorridor = false;
+  fillCard(id);
+  geometry = measureGeometry(id);
+  state.counters.openTotal += 1;
+  if (wasSwitch) state.counters.switchTotal += 1;
+  logEl.textContent = via === 'keyboard' ? `键盘聚焦直接打开「${CARDS[id].name}」卡片。`
+    : via === 'touch' ? `触摸点击打开「${CARDS[id].name}」卡片。`
+    : wasSwitch ? `已切换到「${CARDS[id].name}」卡片。`
+    : `意图延迟到期，打开「${CARDS[id].name}」卡片。`;
+  scheduleDeadlines();
+  render();
+}
+
+function closeCard(reason) {
+  if (!state.openValue && !state.pendingOpen) return;
+  const name = state.openValue ? CARDS[state.openValue].name : null;
+  state.openValue = null;
+  state.pendingOpen = null;
+  state.closeDeadline = null;
+  state.corridor = null;
+  state.enteredCorridor = false;
+  geometry = null;
+  state.counters.closeTotal += 1;
+  if (reason === 'esc') state.counters.escCloseTotal += 1;
+  logEl.textContent = reason === 'esc' ? `Esc 关闭「${name}」卡片，焦点已回到触发器。`
+    : reason === 'touch' ? `触摸再次点击，关闭「${name}」卡片。`
+    : `关闭宽限到期，关闭「${name}」卡片。`;
+  scheduleDeadlines();
+  render();
+}
+
+function requestOpen(id) {
+  if (state.openValue === id) { state.closeDeadline = null; scheduleDeadlines(); render(); return; }
+  state.pendingOpen = { id, deadline: Date.now() + state.openDelayMs };
+  if (state.openDelayMs === 0) { openCard(id, 'intent'); return; }
+  scheduleDeadlines();
+  render();
+}
+
+function cancelPendingOpen(id) {
+  if (state.pendingOpen && state.pendingOpen.id === id) {
+    state.pendingOpen = null;
+    state.counters.flyByTotal += 1;
+    logEl.textContent = `指针划过「${CARDS[id].name}」未停留，意图延迟取消，不打开。`;
+    scheduleDeadlines();
+    render();
+  }
+}
+
+function beginPendingClose() {
+  if (!state.openValue || state.closeDeadline !== null) return;
+  state.closeDeadline = Date.now() + state.closeDelayMs;
+  if (state.closeDelayMs === 0) { closeCard('grace-expired'); return; }
+  scheduleDeadlines();
+  render();
+}
+
+function onLeaveElement(event, from) {
+  const point = stagePoint(event);
+  state.pointer = { ...point, zone: 'outside' };
+  if (!state.openValue) { render(); return; }
+  if (state.corridorEnabled) {
+    state.corridor = buildCorridor(point, from === 'trigger' ? 'card' : 'trigger');
+    state.enteredCorridor = false;
+  } else {
+    beginPendingClose();
+  }
+  render();
+}
+
+function onStagePointerMove(event) {
+  const point = stagePoint(event);
+  const zone = state.pointer.zone;
+  state.pointer = { ...point, zone };
+  if (!state.openValue || zone === 'trigger' || zone === 'card') { render(); return; }
+  if (state.corridor) {
+    const inside = pointInTriangle(point, state.corridor.apex, state.corridor.baseA, state.corridor.baseB);
+    if (inside) {
+      if (!state.enteredCorridor) state.enteredCorridor = true;
+      if (state.closeDeadline !== null) { state.closeDeadline = null; scheduleDeadlines(); }
+      state.pointer.zone = 'corridor';
+    } else {
+      state.pointer.zone = 'outside';
+      if (state.enteredCorridor) {
+        state.counters.corridorMissTotal += 1;
+        state.enteredCorridor = false;
+        state.corridor = null;
+        logEl.textContent = '指针离开安全三角且不在卡片内，开始关闭宽限。';
+      }
+      beginPendingClose();
+    }
+  }
+  render();
+}
+
+function onEnterZone(zone, id) {
+  state.pointer.zone = zone;
+  if (zone === 'card' || (zone === 'trigger' && id === state.openValue)) {
+    if (state.enteredCorridor) {
+      state.counters.corridorSaveTotal += 1;
+      logEl.textContent = zone === 'card' ? '经安全三角到达卡片，卡片保持打开。' : '经安全三角回到触发器，卡片保持打开。';
+    }
+    state.corridor = null;
+    state.enteredCorridor = false;
+    if (state.closeDeadline !== null) { state.closeDeadline = null; scheduleDeadlines(); }
+  }
+  render();
+}
+
+function buildControls() {
+  const makeChips = (containerId, key) => {
+    const box = document.getElementById(containerId);
+    DELAYS.forEach(ms => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.dataset.ms = String(ms);
+      chip.textContent = ms === 0 ? '0 ms' : `${ms} ms`;
+      chip.setAttribute('aria-pressed', String(ms === state[key]));
+      chip.addEventListener('click', () => {
+        state[key] = ms;
+        box.querySelectorAll('.chip').forEach(c =>
+          c.setAttribute('aria-pressed', String(Number(c.dataset.ms) === ms)));
+        render();
+      });
+      box.appendChild(chip);
+    });
+  };
+  makeChips('openDelayChips', 'openDelayMs');
+  makeChips('closeDelayChips', 'closeDelayMs');
+  const corridorToggle = document.getElementById('corridorToggle');
+  corridorToggle.addEventListener('click', () => {
+    state.corridorEnabled = !state.corridorEnabled;
+    corridorToggle.setAttribute('aria-pressed', String(state.corridorEnabled));
+    if (!state.corridorEnabled) { state.corridor = null; state.enteredCorridor = false; }
+    logEl.textContent = state.corridorEnabled
+      ? '已启用安全三角：斜向移向卡片时不掉卡。'
+      : '已关闭安全三角：离开触发器立即开始关闭宽限，可对比斜移手感。';
+    render();
+  });
+  const triangleToggle = document.getElementById('triangleToggle');
+  triangleToggle.addEventListener('click', () => {
+    state.showTriangle = !state.showTriangle;
+    triangleToggle.setAttribute('aria-pressed', String(state.showTriangle));
+    render();
+  });
+}
+
+function bindStage() {
+  triggers.forEach(trigger => {
+    const id = trigger.dataset.trigger;
+    trigger.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'touch') return;
+      state.inputMode = 'pointer';
+      onEnterZone('trigger', id);
+      if (state.openValue !== id) requestOpen(id);
+    });
+    trigger.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'touch') return;
+      if (state.pendingOpen && state.pendingOpen.id === id && state.openValue !== id) {
+        cancelPendingOpen(id);
+        state.pointer.zone = 'outside';
+        render();
+        return;
+      }
+      if (state.openValue === id) onLeaveElement(event, 'trigger');
+    });
+    trigger.addEventListener('focus', () => {
+      if (focusFromPointer) return;
+      state.inputMode = 'keyboard';
+      state.pointer.zone = 'trigger';
+      if (state.openValue !== id) openCard(id, 'keyboard');
+      else { state.closeDeadline = null; scheduleDeadlines(); render(); }
+    });
+    trigger.addEventListener('click', event => {
+      if (state.inputMode === 'touch') {
+        state.counters.touchToggleTotal += 1;
+        if (state.openValue === id) closeCard('touch');
+        else openCard(id, 'touch');
+      } else if (event.detail > 0 && state.openValue !== id) {
+        openCard(id, 'intent');
+      }
+    });
+  });
+
+  card.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
+    onEnterZone('card', null);
+  });
+  card.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'touch') return;
+    if (state.openValue) onLeaveElement(event, 'card');
+  });
+
+  stage.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return;
+    onStagePointerMove(event);
+  });
+  stage.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'touch') return;
+    state.pointer = { ...stagePoint(event), zone: 'outside' };
+    if (state.pendingOpen && !state.openValue) cancelPendingOpen(state.pendingOpen.id);
+    state.corridor = null;
+    state.enteredCorridor = false;
+    beginPendingClose();
+    render();
+  });
+  stage.addEventListener('pointerdown', event => {
+    focusFromPointer = true;
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') state.inputMode = 'touch';
+    else state.inputMode = 'pointer';
+    window.setTimeout(() => { focusFromPointer = false; }, 0);
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && state.openValue) {
+      const trigger = triggerEl(state.openValue);
+      closeCard('esc');
+      if (trigger) trigger.focus();
+    }
+  });
+  document.addEventListener('focusin', event => {
+    if (!state.openValue) return;
+    const inside = card.contains(event.target) ||
+      (event.target.dataset && event.target.dataset.trigger === state.openValue);
+    if (!inside && state.inputMode === 'keyboard') closeCard('focus-left');
+  });
+  window.addEventListener('resize', () => {
+    if (state.openValue) { geometry = measureGeometry(state.openValue); render(); }
+  });
+}
+
+function render() {
+  const derived = deriveHoverCardState();
+  triggers.forEach(trigger => {
+    trigger.setAttribute('aria-expanded', String(trigger.dataset.trigger === state.openValue));
+  });
+  if (derived.visible && geometry) {
+    card.hidden = false;
+    card.dataset.visible = 'true';
+    card.dataset.placement = geometry.placement;
+    card.style.left = geometry.left + 'px';
+    card.style.top = geometry.top + 'px';
+    arrow.style.left = geometry.arrowLeft + 'px';
+  } else {
+    card.dataset.visible = 'false';
+    card.hidden = true;
+  }
+
+  if (state.showTriangle && state.corridor) {
+    const { apex, baseA, baseB } = state.corridor;
+    triangleShape.setAttribute('points',
+      `${apex.x},${apex.y} ${baseA.x},${baseA.y} ${baseB.x},${baseB.y}`);
+    triangleShape.hidden = false;
+  } else {
+    triangleShape.hidden = true;
+  }
+
+  const phaseLabel = {
+    closed: 'closed（未打开）', pendingOpen: 'pendingOpen（意图等待）',
+    open: 'open（已打开）', pendingClose: 'pendingClose（关闭宽限）',
+    switching: 'switching（等待切换）'
+  }[derived.phase];
+  const rows = [
+    ['当前阶段', phaseLabel],
+    ['openValue', state.openValue ? CARDS[state.openValue].name : '（无）'],
+    ['剩余延迟', derived.remainingMs ? `${derived.remainingMs} ms` : '—'],
+    ['指针区域', state.pointer.zone],
+    ['打开方向 / 箭头', derived.visible ? (derived.placement === 'below' ? '向下打开 · 箭头朝上' : '向上打开 · 箭头朝下') : '—'],
+    ['安全走廊', state.corridorEnabled ? (state.corridor ? `判定中 → ${state.corridor.target}` : '已启用') : '已关闭'],
+    ['输入方式', state.inputMode],
+    ['打开 / 切换', `${state.counters.openTotal} / ${state.counters.switchTotal}`],
+    ['划过未打开', `${state.counters.flyByTotal} 次`],
+    ['走廊救回 / 走廊落空', `${state.counters.corridorSaveTotal} / ${state.counters.corridorMissTotal}`],
+    ['关闭（Esc）', `${state.counters.closeTotal}（${state.counters.escCloseTotal}）`],
+    ['触摸切换', `${state.counters.touchToggleTotal} 次`]
+  ];
+  readout.replaceChildren(...rows.map(([label, value]) => {
+    const wrap = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = value;
+    wrap.append(dt, dd);
+    return wrap;
+  }));
+}
+
+buildControls();
+bindStage();
+render();
+</script>
+</body>
+</html>
