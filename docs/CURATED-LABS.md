@@ -1855,6 +1855,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：样机文案为本地虚构占位，状态只在页面内存，不联网、不保存。
 - 日期与批次：2026-12-10 设计灵感收藏学习批新增（Happy Hues）；curationStage 为 draft，待人工评审。
 
+### 206. 在线拆字入场（split-text-lab）
+
+- 来源与授权：灵感来自 [React Bits](https://reactbits.dev/) 的文字动画类组件所代表的 split text reveal 效果方向；上游 [DavidHDev/react-bits](https://github.com/DavidHDev/react-bits) 为 MIT + Commons Clause（禁止再分发组件本身），登记复用已有参考项目 `ref-davidhdev-react-bits`。只根据效果概念独立重实现，未打开或复制上游源码，未复制其专有提示词、设计素材、截图与文案；拆分、交错顺序、完成判定与无障碍口径均为本实验自定。
+- 文件：`demos/curated/split-text-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：逐字按字素簇、逐词按词粒度拆分（标点并入前词、空格不占序号）；正序、逆序、中心向外三种 rank 顺序；交错延迟、单元时长、起始模糊与位移可调，总时长按公式派生；自定义文案校验与拒绝计数；快速重播以 generation 代次防止旧轮次误报完成；舞台碎片 aria-hidden、原文完整副本供读屏；减少动效直接完整呈现。
+- 精调优先点：拆分粒度与标题长度的匹配；交错总时长不要拖住信息读取；模糊成本与字号、单元数的关系；中文分词跨浏览器差异。
+- 授权边界：标题文案为本地虚构占位，状态只在页面内存，不联网、不保存。
+- 日期与批次：2026-12-10 链式收录新一轮第 1 轮新增（React Bits 文字动画模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。
