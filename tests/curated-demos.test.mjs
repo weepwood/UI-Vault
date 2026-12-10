@@ -276,6 +276,7 @@ const curated=[
   {id:'dock-magnify-lab',events:['dockStage','deriveDockState','falloffAt','pointerX','focusIndex','enterTotal','activateTotal','aria-live','prefers-reduced-motion','reactbits.dev']},  {id:'pixel-trail-lab',events:['pixelTrailStage','deriveTrailState','brightnessAt','lineCells','litAt','interpolatedTotal','sameCellIgnoredTotal','expiredTotal','aria-live','prefers-reduced-motion','reactbits.dev']}, {id:'magnet-lines-lab',events:['magnetLinesStage','deriveMagnetState','falloffAt','targetAngleAt','shortestArc','virtual','modeSwitchTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'meta-balls-lab',events:['metaBallsStage','deriveMetaState','fieldAt','marchingCell','countComponents','mergeTotal','splitTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
   {id:'ballpit-lab',events:['ballpitStage','deriveBallpitState','stepPhysics','advance','collisionTotal','sleepTotal','wakeTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'lanyard-lab',events:['lanyardStage','deriveLanyardState','stepRope','projectConstraints','advance','grabAt','releaseGrab','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){
