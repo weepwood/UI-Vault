@@ -270,6 +270,7 @@ const curated=[
   {id:'select-lab',events:['selectStage','deriveSelectState','selectedId','highlightIntent','typeBuffer','typeaheadHitTotal','directTypeaheadTotal','escCloseTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/select']},
   {id:'field-lab',events:['fieldStage','deriveFieldState','submitAttempted','describedBy','errorVisible','announceTotal','externalError','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/field']},
   {id:'navigation-menu-lab',events:['navigationMenuStage','deriveNavMenuState','openValue','pendingOpen','closeDeadline','entryDirection','flyByTotal','switchTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/navigation-menu']},
+  {id:'timer-lab',events:['timerStage','deriveTimerState','deadlineAt','startedAt','frozenMs','naiveMs','finishAnnounced','foregroundSyncTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/timer']},
 ];
 
 for(const item of curated){
