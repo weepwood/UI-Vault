@@ -249,6 +249,7 @@ const curated=[
   {id:'character-mix-lab',events:['selection','setPart','randomMix','comboTotal','characterSvg','copySvg','aria-pressed','aria-live','prefers-reduced-motion','humaaans.com']},
   {id:'palette-context-lab',events:['paletteIndex','setPalette','contrastRatio','luminance','copyHex','aria-live','prefers-reduced-motion','happyhues.co']},
   {id:'split-text-lab',events:['splitTextStage','segmentText','playReveal','rankFor','staggerMs','blurPx','risePx','orderMode','generation','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'sticky-card-stack-lab',events:['stickyCardStage','coverRatioFor','deriveCardState','setScrollProgress','stepToCard','scaleAmount','dimAmount','liftPx','aria-live','prefers-reduced-motion','snapblocks.site']},
 ];
 
 for(const item of curated){
