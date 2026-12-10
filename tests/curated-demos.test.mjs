@@ -252,6 +252,7 @@ const curated=[
   {id:'sticky-card-stack-lab',events:['stickyCardStage','coverRatioFor','deriveCardState','setScrollProgress','stepToCard','scaleAmount','dimAmount','liftPx','aria-live','prefers-reduced-motion','snapblocks.site']},
   {id:'hover-preview-list-lab',events:['hoverPreviewStage','activeIndex','pointerY','panelY','displayedIndex','scheduleScene','damping','aria-expanded','aria-live','prefers-reduced-motion','originkit.dev']},
   {id:'pinned-horizontal-scroll-lab',events:['pinnedScrollStage','scrollProgress','maxShift','deriveGalleryState','stepToExhibit','scrollFactor','snapToExhibit','aria-live','prefers-reduced-motion','gsap.com']},
+  {id:'packet-journey-lab',events:['packetJourneyStage','journeyProgress','deriveJourneyState','getPointAtLength','stepToStation','cumulativeLatency','aria-live','prefers-reduced-motion','designed-to-scale.vercel.app']},
 ];
 
 for(const item of curated){
