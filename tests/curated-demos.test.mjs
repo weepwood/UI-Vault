@@ -255,6 +255,7 @@ const curated=[
   {id:'packet-journey-lab',events:['packetJourneyStage','journeyProgress','deriveJourneyState','getPointAtLength','stepToStation','cumulativeLatency','aria-live','prefers-reduced-motion','designed-to-scale.vercel.app']},
   {id:'pose-reference-lab',events:['poseReferenceStage','jointPoints','poseSvg','deriveSessionState','startSession','advancePose','remainingMs','aria-live','prefers-reduced-motion','posewear.pages.dev']},
   {id:'screenshot-beautify-lab',events:['screenshotBeautifyStage','deriveBeautifyState','activePresetId','isModified','rejectCount','savePreset','exportSize','aria-live','prefers-reduced-motion','snowshot.top']},
+  {id:'isometric-icon-lab',events:['isometricIconStage','deriveIconState','selectedId','copyMarkup','aria-live','prefers-reduced-motion','overflow.design']},
 ];
 
 for(const item of curated){
