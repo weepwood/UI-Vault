@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线截图美化 · 内边距、圆角与渐变背景预设</title>
+<style>
+/* TUNING
+   主题：深色工作台 + 纸面控制区；--accent 控制主操作与选中态。
+   状态：state.params（padding / radius / shadow / gradientId / ratioId）
+   是唯一参数源；成图预览、预设「已修改」标记、导出尺寸读数全部由
+   deriveBeautifyState 派生，不单独存储。预设只是参数快照，点选即
+   整组写入 params；滑杆微调后与快照逐字段比对得出 isModified。
+   几何：虚构截图逻辑尺寸 1280×800，内边距为导出像素；预览按
+   padding / 14.4 换算为百分比内边距等比缩放。比例画布把
+   「截图 + 内边距」扩到目标宽高比，多出的方向居中留白。
+   布局阈值：<=900px 预览与控制区上下堆叠；减少动效时关过渡。
+*/
+:root{
+  --bg:#191b20; --panel:#22252c; --panel-2:#2a2e37; --ink:#ece9e2;
+  --muted:#a7a29a; --line:#383d47; --accent:#e8a04c; --accent-ink:#2a1c08;
+  --focus:#7db8e8; --bad:#e87d6a; --good:#8fc98a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1160px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:840px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.stage-panel,.control-panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.stage-panel{position:sticky;top:16px}
+.stage-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stage-title{margin:0;font-size:19px;font-weight:700}
+.modified-tag{border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.export-readout{margin-left:auto;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.export-readout strong{color:var(--ink)}
+.canvas-wrap{margin-top:14px;display:grid;place-items:center;background:repeating-conic-gradient(#20232a 0% 25%,#1c1f25 0% 50%) 0 0/22px 22px;border:1px solid var(--line);border-radius:16px;padding:18px;min-height:340px}
+.canvas{width:100%;display:grid;place-items:center;transition:padding .25s ease,background .25s ease}
+.shot{width:100%;background:#f7f5f0;color:#2b2b30;overflow:hidden;transition:border-radius .25s ease,box-shadow .25s ease}
+.shot-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#ece9e1;border-bottom:1px solid #ddd8cc}
+.dot{width:11px;height:11px;border-radius:50%}
+.shot-url{margin-left:10px;flex:1;background:#fff;border:1px solid #ddd8cc;border-radius:7px;padding:3px 10px;font-size:12px;color:#8a8578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot-body{display:grid;grid-template-columns:118px 1fr;min-height:300px}
+.shot-side{padding:16px 14px;border-right:1px solid #e4e0d4;display:grid;align-content:start;gap:11px}
+.side-item{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#6d675c}
+.side-item.on{color:#2b2b30;font-weight:700}
+.side-ic{width:15px;height:15px;border-radius:5px;background:#d8d2c2;flex:none}
+.side-item.on .side-ic{background:var(--accent)}
+.shot-main{padding:18px 20px}
+.shot-h{font-size:19px;font-weight:750;margin:0 0 4px}
+.shot-sub{font-size:12.5px;color:#8a8578;margin:0 0 16px}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid #e4e0d4;border-radius:12px;padding:11px 13px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:#8a8578}
+.chart{display:flex;align-items:flex-end;gap:9px;height:104px;background:#fff;border:1px solid #e4e0d4;border-radius:12px;padding:14px}
+.bar{flex:1;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#e8a04c,#d97f36)}
+.bar.alt{background:linear-gradient(180deg,#7db8e8,#4f8fc4)}
+.stage-note{margin:12px 2px 0;color:var(--muted);font-size:13px;line-height:1.65}
+.control-panel{display:grid;gap:20px}
+.group-label{margin:0 0 9px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:7px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#1d1f24;border-color:var(--ink);font-weight:700}
+.chip-wrap{display:inline-flex;align-items:center;gap:2px}
+.chip-wrap .del{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;border-radius:999px;width:26px;height:26px;font-size:14px;line-height:1}
+.chip-wrap .del:hover{color:var(--bad);border-color:var(--bad)}
+.swatches{display:flex;flex-wrap:wrap;gap:9px}
+.swatch{width:46px;height:34px;border-radius:10px;border:2px solid transparent;cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{border-color:var(--ink);outline:2px solid var(--accent);outline-offset:2px}
+.slider-row{display:grid;grid-template-columns:86px 1fr 64px;align-items:center;gap:12px;margin-top:11px}
+.slider-row label{font-size:14px}
+.slider-row output{text-align:right;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%;accent-color:var(--accent);height:28px}
+.save-row{display:flex;gap:9px}
+.save-row input{flex:1;min-width:0;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:10px 13px}
+.btn{border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);padding:10px 20px;font-weight:750;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);font-weight:650}
+.btn.ghost:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.35;cursor:default;filter:none}
+.feedback{min-height:22px;margin:9px 0 0;font-size:13.5px;color:var(--muted)}
+.feedback.bad{color:var(--bad)}
+.feedback.good{color:var(--good)}
+.foot{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.7}
+.foot a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .stage-panel{position:static}
+  .shot-body{grid-template-columns:92px 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .canvas,.shot{transition:none}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Screenshot Beautify</p>
+  <h1>在线截图美化</h1>
+  <p class="intro">给截图套上内边距、圆角、阴影与渐变背景，一键成图——这是截图美化工具的通用模式。先选一组预设，再用滑杆微调；微调后预设会被标记为「已修改」，也可以把当前参数命名保存为自己的预设。舞台里的界面是原创虚构线框，不是真实截图；本实验只演示参数与预览的派生关系，不做真实图片导出。</p>
+
+  <div class="layout">
+    <section class="stage-panel" id="screenshotBeautifyStage" aria-label="成图预览">
+      <div class="stage-head">
+        <h2 class="stage-title" id="stageTitle">预设</h2>
+        <span class="modified-tag" id="modifiedTag" hidden>已修改</span>
+        <p class="export-readout" id="exportReadout"></p>
+      </div>
+      <div class="canvas-wrap">
+        <div class="canvas" id="canvas">
+          <div class="shot" id="shot" role="img" aria-label="虚构应用界面线框示意">
+            <div class="shot-bar">
+              <span class="dot" style="background:#e87d6a"></span>
+              <span class="dot" style="background:#e8c04c"></span>
+              <span class="dot" style="background:#8fc98a"></span>
+              <span class="shot-url">app.example.invalid/dashboard</span>
+            </div>
+            <div class="shot-body">
+              <div class="shot-side" aria-hidden="true">
+                <div class="side-item on"><span class="side-ic"></span>总览</div>
+                <div class="side-item"><span class="side-ic"></span>项目</div>
+                <div class="side-item"><span class="side-ic"></span>日历</div>
+                <div class="side-item"><span class="side-ic"></span>文件</div>
+                <div class="side-item"><span class="side-ic"></span>设置</div>
+              </div>
+              <div class="shot-main" aria-hidden="true">
+                <p class="shot-h">本周概览</p>
+                <p class="shot-sub">虚构数据 · 仅作界面示意</p>
+                <div class="stat-row">
+                  <div class="stat"><b>128</b><span>已完成任务</span></div>
+                  <div class="stat"><b>86%</b><span>目标进度</span></div>
+                  <div class="stat"><b>24</b><span>活跃成员</span></div>
+                </div>
+                <div class="chart">
+                  <div class="bar" style="height:42%"></div>
+                  <div class="bar alt" style="height:63%"></div>
+                  <div class="bar" style="height:51%"></div>
+                  <div class="bar alt" style="height:78%"></div>
+                  <div class="bar" style="height:66%"></div>
+                  <div class="bar alt" style="height:92%"></div>
+                  <div class="bar" style="height:74%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="stage-note" id="stageNote"></p>
+    </section>
+
+    <section class="control-panel" aria-label="美化参数">
+      <div>
+        <p class="group-label">预设</p>
+        <div class="chips" id="presetChips" role="group" aria-label="内置与已保存预设"></div>
+      </div>
+      <div>
+        <p class="group-label">背景渐变</p>
+        <div class="swatches" id="gradientSwatches" role="group" aria-label="渐变背景"></div>
+      </div>
+      <div>
+        <p class="group-label">画布比例</p>
+        <div class="chips" id="ratioChips" role="group" aria-label="画布比例"></div>
+      </div>
+      <div>
+        <p class="group-label">微调</p>
+        <div class="slider-row">
+          <label for="paddingRange">内边距</label>
+          <input type="range" id="paddingRange" min="0" max="240" step="4">
+          <output id="paddingOut" for="paddingRange"></output>
+        </div>
+        <div class="slider-row">
+          <label for="radiusRange">圆角</label>
+          <input type="range" id="radiusRange" min="0" max="48" step="2">
+          <output id="radiusOut" for="radiusRange"></output>
+        </div>
+        <div class="slider-row">
+          <label for="shadowRange">阴影</label>
+          <input type="range" id="shadowRange" min="0" max="100" step="5">
+          <output id="shadowOut" for="shadowRange"></output>
+        </div>
+      </div>
+      <div>
+        <p class="group-label">保存为我的预设</p>
+        <div class="save-row">
+          <input type="text" id="presetName" maxlength="16" placeholder="给这组参数起个名字" aria-label="新预设名称">
+          <button class="btn" id="saveBtn" type="button">保存预设</button>
+        </div>
+        <p class="feedback" id="feedback" aria-live="polite"></p>
+        <div class="save-row" style="margin-top:4px">
+          <button class="btn ghost" id="resetBtn" type="button">还原当前预设</button>
+          <button class="btn ghost" id="copyBtn" type="button">复制参数 JSON</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">灵感来自 fa 收藏的 Snow Shot 一类截图美化工具（<a href="https://snowshot.top" rel="noreferrer">snowshot.top</a>）所代表的「预设 + 微调」模式；对方许可未核实/未声明。本实验为独立重实现，未使用其代码、素材、截图与文案；舞台界面、预设与渐变均为原创虚构，状态只在页面内存，不联网、不保存、不导出真实图片。</p>
+</main>
+
+<script>
+"use strict";
+/* 参数模型：params 是唯一参数源；预设是参数快照。
+   isModified、导出尺寸、预览样式全部由 deriveBeautifyState 派生。 */
+const SHOT_W = 1280, SHOT_H = 800;
+const GRADIENTS = [
+  { id:"dusk",   name:"暮橙", css:"linear-gradient(135deg,#f6c177,#e87d6a 55%,#b5658f)" },
+  { id:"lagoon", name:"潟湖", css:"linear-gradient(135deg,#8fd8d2,#4f9fc4 55%,#3e6b9e)" },
+  { id:"moss",   name:"苔原", css:"linear-gradient(135deg,#cfe3a8,#7fae6d 55%,#3f6b52)" },
+  { id:"grape",  name:"葡萄", css:"linear-gradient(135deg,#c9a8e8,#7d6bc4 55%,#463a7d)" },
+  { id:"ink",    name:"墨夜", css:"linear-gradient(135deg,#4a4f5e,#262a33 60%,#14161b)" },
+  { id:"paper",  name:"纸白", css:"linear-gradient(135deg,#fdfbf6,#eee7d8 60%,#ddd2ba)" },
+];
+const RATIOS = [
+  { id:"auto", name:"自适应", value:null },
+  { id:"16x9", name:"16 : 9", value:16/9 },
+  { id:"4x3",  name:"4 : 3",  value:4/3 },
+  { id:"1x1",  name:"1 : 1",  value:1 },
+  { id:"3x4",  name:"3 : 4",  value:3/4 },
+];
+const BUILTIN_PRESETS = [
+  { id:"classic", name:"经典发布", params:{ padding:96,  radius:20, shadow:55, gradientId:"dusk",   ratioId:"16x9" } },
+  { id:"minimal", name:"极简留白", params:{ padding:160, radius:12, shadow:25, gradientId:"paper",  ratioId:"4x3" } },
+  { id:"poster",  name:"海报竖版", params:{ padding:72,  radius:28, shadow:70, gradientId:"grape",  ratioId:"3x4" } },
+  { id:"square",  name:"方图分享", params:{ padding:88,  radius:24, shadow:45, gradientId:"lagoon", ratioId:"1x1" } },
+  { id:"bare",    name:"原图直出", params:{ padding:0,   radius:0,  shadow:0,  gradientId:"ink",    ratioId:"auto" } },
+];
+
+const state = {
+  params: { ...BUILTIN_PRESETS[0].params },
+  activePresetId: BUILTIN_PRESETS[0].id,
+  savedPresets: [],
+  rejectCount: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+const allPresets = () => [...BUILTIN_PRESETS, ...state.savedPresets];
+const activePreset = () => allPresets().find(p => p.id === state.activePresetId) || null;
+const sameParams = (a, b) =>
+  a.padding === b.padding && a.radius === b.radius && a.shadow === b.shadow &&
+  a.gradientId === b.gradientId && a.ratioId === b.ratioId;
+
+function deriveBeautifyState() {
+  const p = state.params;
+  const preset = activePreset();
+  const isModified = preset ? !sameParams(p, preset.params) : false;
+  const gradient = GRADIENTS.find(g => g.id === p.gradientId) || GRADIENTS[0];
+  const ratio = RATIOS.find(r => r.id === p.ratioId) || RATIOS[0];
+  /* 导出尺寸：截图 + 双侧内边距，再扩到目标比例（只扩不裁）。 */
+  let exportW = SHOT_W + p.padding * 2;
+  let exportH = SHOT_H + p.padding * 2;
+  if (ratio.value) {
+    if (exportW / exportH < ratio.value) exportW = Math.round(exportH * ratio.value);
+    else exportH = Math.round(exportW / ratio.value);
+  }
+  const exportSize = { width: exportW, height: exportH };
+  /* 阴影：强度 0–100 线性映射到偏移/模糊/不透明度。 */
+  const s = p.shadow / 100;
+  const shadowCss = p.shadow === 0 ? "none" :
+    `0 ${Math.round(6 + s * 30)}px ${Math.round(16 + s * 64)}px rgba(18,16,24,${(0.12 + s * 0.34).toFixed(2)})`;
+  return { preset, isModified, gradient, ratio, exportSize, shadowCss };
+}
+
+function render() {
+  const d = deriveBeautifyState();
+  const p = state.params;
+  /* 预览 */
+  const canvas = $("canvas");
+  canvas.style.background = d.gradient.css;
+  canvas.style.padding = (p.padding / 14.4).toFixed(2) + "%";
+  canvas.style.aspectRatio = d.ratio.value ? String(d.ratio.value) : "auto";
+  const shot = $("shot");
+  shot.style.borderRadius = p.radius + "px";
+  shot.style.boxShadow = d.shadowCss;
+  /* 标题与标记 */
+  $("stageTitle").textContent = d.preset ? d.preset.name : "自定义";
+  $("modifiedTag").hidden = !d.isModified;
+  $("exportReadout").innerHTML =
+    `导出尺寸 <strong>${d.exportSize.width} × ${d.exportSize.height}</strong> px（口径演示）`;
+  $("stageNote").textContent =
+    `内边距 ${p.padding}px · 圆角 ${p.radius}px · 阴影 ${p.shadow} · 背景「${d.gradient.name}」· 比例 ${d.ratio.name}。` +
+    `导出尺寸由虚构截图 ${SHOT_W}×${SHOT_H} 加双侧内边距、再扩到目标比例派生；本实验不生成真实图片文件。`;
+  /* 预设 chips */
+  const chips = $("presetChips");
+  chips.replaceChildren();
+  for (const preset of allPresets()) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.setAttribute("aria-pressed", String(preset.id === state.activePresetId));
+    btn.textContent = preset.name;
+    btn.addEventListener("click", () => applyPreset(preset.id));
+    if (preset.id.startsWith("saved-")) {
+      const wrap = document.createElement("span");
+      wrap.className = "chip-wrap";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "del";
+      del.textContent = "×";
+      del.title = `删除预设「${preset.name}」`;
+      del.setAttribute("aria-label", `删除预设「${preset.name}」`);
+      del.addEventListener("click", () => deletePreset(preset.id));
+      wrap.append(btn, del);
+      chips.append(wrap);
+    } else {
+      chips.append(btn);
+    }
+  }
+  /* 渐变色板 */
+  const sw = $("gradientSwatches");
+  sw.replaceChildren();
+  for (const g of GRADIENTS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "swatch";
+    btn.style.background = g.css;
+    btn.title = g.name;
+    btn.setAttribute("aria-label", `背景渐变：${g.name}`);
+    btn.setAttribute("aria-pressed", String(g.id === p.gradientId));
+    btn.addEventListener("click", () => { state.params.gradientId = g.id; render(); });
+    sw.append(btn);
+  }
+  /* 比例 chips */
+  const rc = $("ratioChips");
+  rc.replaceChildren();
+  for (const r of RATIOS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.textContent = r.name;
+    btn.setAttribute("aria-pressed", String(r.id === p.ratioId));
+    btn.addEventListener("click", () => { state.params.ratioId = r.id; render(); });
+    rc.append(btn);
+  }
+  /* 滑杆与读数 */
+  $("paddingRange").value = p.padding;
+  $("radiusRange").value = p.radius;
+  $("shadowRange").value = p.shadow;
+  $("paddingOut").textContent = p.padding + " px";
+  $("radiusOut").textContent = p.radius + " px";
+  $("shadowOut").textContent = String(p.shadow);
+  $("resetBtn").disabled = !d.isModified;
+}
+
+function applyPreset(id) {
+  const preset = allPresets().find(p => p.id === id);
+  if (!preset) return;
+  state.activePresetId = id;
+  state.params = { ...preset.params };
+  setFeedback("", "");
+  render();
+}
+
+function deletePreset(id) {
+  const preset = state.savedPresets.find(p => p.id === id);
+  state.savedPresets = state.savedPresets.filter(p => p.id !== id);
+  if (state.activePresetId === id) state.activePresetId = BUILTIN_PRESETS[0].id;
+  setFeedback(`已删除预设「${preset ? preset.name : id}」。当前参数保留，可继续微调或另存。`, "good");
+  render();
+}
+
+function setFeedback(text, kind) {
+  const el = $("feedback");
+  el.textContent = text;
+  el.className = "feedback" + (kind ? " " + kind : "");
+}
+
+function savePreset() {
+  const name = $("presetName").value.trim();
+  const reject = (why) => {
+    state.rejectCount += 1;
+    setFeedback(`${why}（已拒绝 ${state.rejectCount} 次）`, "bad");
+  };
+  if (!name) return reject("预设名不能为空，先起个名字再保存。");
+  if (allPresets().some(p => p.name === name)) return reject(`已有同名预设「${name}」，换个名字。`);
+  const preset = { id: "saved-" + Date.now().toString(36), name, params: { ...state.params } };
+  state.savedPresets.push(preset);
+  state.activePresetId = preset.id;
+  $("presetName").value = "";
+  setFeedback(`已保存预设「${name}」，之后点它即可整组套用。`, "good");
+  render();
+}
+
+$("paddingRange").addEventListener("input", (e) => { state.params.padding = Number(e.target.value); render(); });
+$("radiusRange").addEventListener("input", (e) => { state.params.radius = Number(e.target.value); render(); });
+$("shadowRange").addEventListener("input", (e) => { state.params.shadow = Number(e.target.value); render(); });
+$("saveBtn").addEventListener("click", savePreset);
+$("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") savePreset(); });
+$("resetBtn").addEventListener("click", () => applyPreset(state.activePresetId));
+$("copyBtn").addEventListener("click", async () => {
+  const d = deriveBeautifyState();
+  const payload = JSON.stringify({
+    preset: d.preset ? d.preset.name : "自定义",
+    modified: d.isModified,
+    params: state.params,
+    exportSize: d.exportSize,
+  }, null, 2);
+  try {
+    await navigator.clipboard.writeText(payload);
+    setFeedback("参数 JSON 已复制到剪贴板。", "good");
+  } catch {
+    setFeedback("剪贴板不可用，未能复制；参数读数见舞台下方说明。", "bad");
+  }
+});
+
+render();
+</script>
+</body>
+</html>
