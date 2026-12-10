@@ -1972,6 +1972,15 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 13 轮新增（Ark UI AngleSlider 模式）；curationStage 为 draft，待人工评审。
 
+### 219. 在线单选组（radio-group-lab）
+
+- 来源与授权：灵感来自 Ark UI 的 RadioGroup 组件（[ark-ui.com](https://ark-ui.com/docs/components/radio-group)，chakra-ui/ark，MIT 许可证），登记在已有参考项目 `ref-chakra-ui-ark` 下。只根据「单值选中 + 漫游焦点 + 禁用项」的效果概念独立重实现，未复制其源码；焦点/选中分离模型、环绕与跳过计数口径、文案均为本实验原创。
+- 文件：`demos/curated/radio-group-lab/index.html`，设计说明同目录 `DESIGN.md`。
+- 能力：`state.selectedValue`（null 为未选）唯一事实源，`deriveRadioState` 派生选中态、漫游 tabindex、表单读数与提交可用性；`focusIndex` 与选中值分离，两种键盘口径可切换——方向键即选中与方向键只移动、空格确认（焦点停未选项带待确认标记，Tab 回组落焦点项）；方向键首尾环绕、禁用项自动跳过并分别计数，Home/End 跳首末可用项；禁用项用 `aria-disabled` 保持点击拒绝可达可数但永不进 Tab 序；一切选中走 `commitSelection` 单入口，未选提交拒绝，清空回到未选态。配送方式为本地虚构演示，不联网、不保存并明示。
+- 精调优先点：manual 口径下 Tab 回组落焦点项与落选中项的取舍；禁用项可点击拒绝与直接不可达的取舍；中文选项 typeahead 的拼音映射成本；未选态是否允许提交。
+- 授权边界：代码与文案原创，无外部图片，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
+- 日期与批次：2026-12-11 链式收录第 14 轮新增（Ark UI RadioGroup 模式）；curationStage 为 draft，待人工评审。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

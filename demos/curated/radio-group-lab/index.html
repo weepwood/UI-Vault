@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线单选组 · 漫游焦点与禁用跳过</title>
+<style>
+/* TUNING
+   主题：米白面板 + 深青强调；--accent 控制选中圆点、选中描边与提交按钮。
+   状态：state.selectedValue 是唯一选中事实源（null 表示未选）；
+   state.focusIndex 是漫游焦点位置，与选中值刻意分离——两种键盘口径
+   （方向键即选中 / 方向键只移动、空格确认）研究的正是二者何时合流。
+   选中态、漫游 tabindex、表单读数、提交可用性全部由 deriveRadioState
+   派生，不回存第二份呈现状态。
+   输入：一切选中写入走 commitSelection 单入口，禁用项拒绝并计数；
+   方向键移动走 moveFocus，首尾环绕、禁用项自动跳过并分别计数。
+   布局阈值：<=860px 双栏堆叠；减少动效时关闭描边与圆点过渡。
+*/
+:root{
+  --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --ink:#21312f;
+  --muted:#66736f; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --accent-ink:#ffffff; --focus:#2563eb; --warn:#9a5b13;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:850px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#radioGroupStage{display:grid;gap:9px}
+.option{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:13px 15px;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.option:hover{border-color:var(--accent)}
+.option:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.option[data-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.option[data-focused="true"]{box-shadow:inset 0 0 0 1px var(--focus)}
+.option[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.option[aria-disabled="true"]:hover{border-color:var(--line)}
+.radio-dot{flex:none;width:21px;height:21px;border:2px solid #9fb3aa;border-radius:50%;display:grid;place-items:center;transition:border-color .15s ease}
+.radio-dot::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .15s ease}
+.option[data-checked="true"] .radio-dot{border-color:var(--accent)}
+.option[data-checked="true"] .radio-dot::after{transform:scale(1)}
+.option-main{flex:1;min-width:0}
+.option-name{display:block;font-weight:700;font-size:15px}
+.option-desc{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.55}
+.option-meta{flex:none;text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.option-meta strong{display:block;color:var(--ink);font-size:14.5px}
+.badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);color:var(--warn);font-size:11.5px;font-weight:700;vertical-align:2px}
+.pending-tag{display:none;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--focus);color:#fff;font-size:11.5px;font-weight:700;vertical-align:2px}
+.option[data-pending="true"] .pending-tag{display:inline-block}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn-primary[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.summary{margin:12px 0 0;color:var(--muted);font-size:13.5px;line-height:1.7;min-height:1.7em}
+.summary strong{color:var(--accent)}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:18px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.option,.radio-dot,.radio-dot::after{transition:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Radio Group</p>
+  <h1>在线单选组 · 漫游焦点与禁用跳过</h1>
+  <p class="intro">学 Ark UI 一类 RadioGroup 的状态模型：<strong>一个 selectedValue 是唯一事实源</strong>，漫游焦点位置与选中值刻意分离。切到「方向键只移动」口径试试——焦点可以停在未选中的选项上（带「待确认」标记），按空格才真正选中；方向键首尾环绕，禁用项会被自动跳过。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="groupTitle">
+      <h2 class="card-title" id="groupTitle">虚构订单 · 配送方式</h2>
+      <p class="card-sub">本地虚构演示：选项与价格均为占位，不联网、不下单。Tab 进入单选组后用方向键移动，Home / End 跳到首尾可用项。</p>
+      <div id="radioGroupStage" role="radiogroup" aria-label="配送方式"></div>
+      <div class="actions">
+        <button class="btn btn-primary" type="button" id="submitBtn" aria-disabled="true">确认配送方式</button>
+        <button class="btn" type="button" id="clearBtn">清空选择</button>
+      </div>
+      <p class="summary" id="summary" aria-live="polite"></p>
+    </section>
+
+    <aside class="side">
+      <div class="controls">
+        <div>
+          <p class="group-label">键盘口径</p>
+          <div class="chips" id="modeChips" role="group" aria-label="键盘口径"></div>
+        </div>
+        <dl class="readout" id="readout"></dl>
+      </div>
+      <p class="log" id="log" aria-live="polite"></p>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 Ark UI 的 RadioGroup 组件方向（<a href="https://ark-ui.com/docs/components/radio-group" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；焦点/选中分离模型、禁用跳过与环绕计数口径、选项文案均为原创。配送方式为本地虚构演示，不联网、不保存、不产生真实订单。
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* 状态单源：selectedValue 为唯一选中事实（null = 未选）；
+   focusIndex 是漫游焦点位置，与选中值分离；selectionMode 是键盘口径；
+   counters 只做审计。选中态、tabindex、表单读数、提交可用性
+   全部由 deriveRadioState 派生。 */
+const OPTIONS = [
+  { value: 'standard', name: '标准快递', desc: '虚构承运商陆运，工作日派送', eta: '3–5 天', price: '免运费' },
+  { value: 'next-day', name: '次日达', desc: '今晚截单，明日送达', eta: '次日', price: '+¥12' },
+  { value: 'same-day', name: '当日达', desc: '同城仓直发，晚间送达', eta: '当日', price: '+¥28' },
+  { value: 'flash', name: '同城闪送', desc: '骑手即时取送', eta: '约 1 小时', price: '+¥35', disabled: true, disabledReason: '暂未开通' },
+  { value: 'pickup', name: '门店自提', desc: '到虚构门店柜台凭码领取', eta: '到店通知', price: '免运费' },
+  { value: 'cold-chain', name: '冷链专送', desc: '全程冷藏箱运输', eta: '预约时段', price: '+¥45', disabled: true, disabledReason: '需提前预约' }
+];
+const MODES = [
+  { id: 'follow', label: '方向键即选中' },
+  { id: 'manual', label: '方向键只移动 · 空格确认' }
+];
+const state = {
+  selectedValue: null,
+  focusIndex: 0,
+  selectionMode: 'follow',
+  submittedValue: null,
+  counters: {
+    selectionChangeTotal: 0,
+    focusMoveTotal: 0,
+    wrapTotal: 0,
+    skippedTotal: 0,
+    disabledRejectedTotal: 0,
+    sameValueTotal: 0
+  }
+};
+
+const stage = document.getElementById('radioGroupStage');
+const modeChips = document.getElementById('modeChips');
+const readout = document.getElementById('readout');
+const logEl = document.getElementById('log');
+const summary = document.getElementById('summary');
+const submitBtn = document.getElementById('submitBtn');
+
+function enabledIndexes() {
+  return OPTIONS.map((option, index) => index).filter(index => !OPTIONS[index].disabled);
+}
+
+function deriveRadioState() {
+  const selectedIndex = OPTIONS.findIndex(option => option.value === state.selectedValue);
+  const focused = OPTIONS[state.focusIndex];
+  // 漫游 tabindex：焦点项是唯一 Tab 落点；焦点与选中分离时，
+  // Tab 回到组内仍落在焦点项，而不是选中项——这是本实验研究的口径。
+  return {
+    selectedIndex,
+    selected: selectedIndex >= 0 ? OPTIONS[selectedIndex] : null,
+    focused,
+    focusDiverged: focused.value !== state.selectedValue,
+    pendingValue: state.selectionMode === 'manual' && focused.value !== state.selectedValue
+      ? focused.value : null,
+    formValue: state.selectedValue === null ? '（未选）' : `delivery=${state.selectedValue}`,
+    submitEnabled: state.selectedValue !== null,
+    submittedCurrent: state.submittedValue !== null && state.submittedValue === state.selectedValue
+  };
+}
+
+function buildOptions() {
+  OPTIONS.forEach((option, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'option';
+    button.dataset.index = String(index);
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', 'false');
+    if (option.disabled) button.setAttribute('aria-disabled', 'true');
+
+    const dot = document.createElement('span');
+    dot.className = 'radio-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const main = document.createElement('span');
+    main.className = 'option-main';
+    const name = document.createElement('span');
+    name.className = 'option-name';
+    name.textContent = option.name;
+    if (option.disabled) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = option.disabledReason;
+      name.appendChild(badge);
+    }
+    const pending = document.createElement('span');
+    pending.className = 'pending-tag';
+    pending.textContent = '待确认';
+    name.appendChild(pending);
+    const desc = document.createElement('span');
+    desc.className = 'option-desc';
+    desc.textContent = option.desc;
+    main.append(name, desc);
+
+    const meta = document.createElement('span');
+    meta.className = 'option-meta';
+    const price = document.createElement('strong');
+    price.textContent = option.price;
+    meta.append(price, document.createTextNode(option.eta));
+
+    button.append(dot, main, meta);
+    button.addEventListener('click', () => {
+      if (option.disabled) {
+        commitSelection(option.value, 'click');
+        return;
+      }
+      state.focusIndex = index;
+      commitSelection(option.value, 'click');
+    });
+    button.addEventListener('focus', () => {
+      if (!option.disabled && state.focusIndex !== index) {
+        state.focusIndex = index;
+        render();
+      }
+    });
+    stage.appendChild(button);
+  });
+}
+
+function buildModeChips() {
+  for (const mode of MODES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.dataset.mode = mode.id;
+    button.textContent = mode.label;
+    button.addEventListener('click', () => setSelectionMode(mode.id));
+    modeChips.appendChild(button);
+  }
+}
+
+function render(message) {
+  const derived = deriveRadioState();
+  [...stage.children].forEach((button, index) => {
+    const option = OPTIONS[index];
+    button.setAttribute('aria-checked', String(option.value === state.selectedValue));
+    button.dataset.checked = String(option.value === state.selectedValue);
+    button.dataset.focused = String(index === state.focusIndex);
+    button.dataset.pending = String(derived.pendingValue === option.value);
+    button.tabIndex = !option.disabled && index === state.focusIndex ? 0 : -1;
+  });
+  for (const button of modeChips.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.mode === state.selectionMode));
+  }
+  submitBtn.setAttribute('aria-disabled', String(!derived.submitEnabled));
+
+  const rows = [
+    ['已选值', derived.selected ? `${derived.selected.name}（${derived.selected.value}）` : '未选择'],
+    ['焦点位置', `第 ${state.focusIndex + 1} 项 · ${derived.focused.name}`],
+    ['焦点与选中', derived.focusDiverged ? '分离（焦点不在已选项）' : '合流'],
+    ['键盘口径', state.selectionMode === 'follow' ? '方向键即选中' : '方向键只移动 · 空格确认'],
+    ['表单读数', derived.formValue],
+    ['提交可用性', derived.submitEnabled ? '可提交' : '不可提交（未选）'],
+    ['选中变更', `${state.counters.selectionChangeTotal} 次`],
+    ['焦点移动', `${state.counters.focusMoveTotal} 次`],
+    ['首尾环绕', `${state.counters.wrapTotal} 次`],
+    ['跳过禁用项', `${state.counters.skippedTotal} 次`],
+    ['禁用拒绝', `${state.counters.disabledRejectedTotal} 次`]
+  ];
+  readout.replaceChildren(...rows.map(([term, value]) => {
+    const row = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = term;
+    dd.textContent = value;
+    row.append(dt, dd);
+    return row;
+  }));
+
+  if (derived.submittedCurrent) {
+    summary.innerHTML = `已确认（虚构）：<strong>${derived.selected.name}</strong>，${derived.selected.eta}，${derived.selected.price}。改选后需重新确认。`;
+  } else if (derived.selected) {
+    summary.innerHTML = `当前选择：<strong>${derived.selected.name}</strong>，${derived.selected.eta}，${derived.selected.price}。`;
+  } else {
+    summary.textContent = '尚未选择配送方式，确认按钮不可用。';
+  }
+  if (message) logEl.textContent = message;
+}
+
+/* 唯一选中入口：禁用拒绝、同值不重复计数变更，其余落点并审计。 */
+function commitSelection(value, source) {
+  const option = OPTIONS.find(item => item.value === value);
+  if (!option) return { ok: false, reason: 'unknown' };
+  if (option.disabled) {
+    state.counters.disabledRejectedTotal += 1;
+    render(`「${option.name}」${option.disabledReason}，已拒绝选中（累计拒绝 ${state.counters.disabledRejectedTotal} 次）。`);
+    return { ok: false, reason: 'disabled' };
+  }
+  if (state.selectedValue === value) {
+    state.counters.sameValueTotal += 1;
+    render(`「${option.name}」已经是当前选择，未重复变更。`);
+    return { ok: true, reason: 'same' };
+  }
+  state.selectedValue = value;
+  state.counters.selectionChangeTotal += 1;
+  render(`已选中「${option.name}」（${source === 'keyboard' ? '键盘' : '点击'}，累计变更 ${state.counters.selectionChangeTotal} 次）。`);
+  return { ok: true, reason: 'changed' };
+}
+
+/* 焦点移动：沿方向逐格走，禁用项跳过计数，越界环绕计数。
+   follow 口径下移动即选中；manual 口径只动焦点，选中值不动。 */
+function moveFocus(direction) {
+  const total = OPTIONS.length;
+  let index = state.focusIndex;
+  let skipped = 0;
+  let wrapped = false;
+  for (let step = 0; step < total; step += 1) {
+    index += direction;
+    if (index >= total) { index = 0; wrapped = true; }
+    if (index < 0) { index = total - 1; wrapped = true; }
+    if (!OPTIONS[index].disabled) break;
+    skipped += 1;
+  }
+  state.focusIndex = index;
+  state.counters.focusMoveTotal += 1;
+  state.counters.skippedTotal += skipped;
+  if (wrapped) state.counters.wrapTotal += 1;
+  stage.children[index].focus();
+  const notes = [];
+  if (wrapped) notes.push('已环绕到另一端');
+  if (skipped > 0) notes.push(`跳过 ${skipped} 个禁用项`);
+  if (state.selectionMode === 'follow') {
+    commitSelection(OPTIONS[index].value, 'keyboard');
+    if (notes.length) logEl.textContent += `（${notes.join('，')}。）`;
+  } else {
+    render(`焦点移到「${OPTIONS[index].name}」，尚未选中——按空格确认${notes.length ? `（${notes.join('，')}）` : ''}。`);
+  }
+}
+
+function jumpFocus(toLast) {
+  const indexes = enabledIndexes();
+  const index = toLast ? indexes[indexes.length - 1] : indexes[0];
+  state.focusIndex = index;
+  state.counters.focusMoveTotal += 1;
+  stage.children[index].focus();
+  if (state.selectionMode === 'follow') {
+    commitSelection(OPTIONS[index].value, 'keyboard');
+  } else {
+    render(`焦点跳到${toLast ? '末尾' : '首个'}可用项「${OPTIONS[index].name}」，按空格确认。`);
+  }
+}
+
+stage.addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    moveFocus(1);
+  } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+    event.preventDefault();
+    moveFocus(-1);
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    jumpFocus(false);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    jumpFocus(true);
+  } else if (event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault();
+    commitSelection(OPTIONS[state.focusIndex].value, 'keyboard');
+  }
+});
+
+function setSelectionMode(mode) {
+  if (state.selectionMode === mode) return;
+  state.selectionMode = mode;
+  render(mode === 'follow'
+    ? '已切到「方向键即选中」：下一次方向键移动会同时改选中值；切换本身不改当前选择与焦点。'
+    : '已切到「方向键只移动」：方向键只挪焦点，按空格才确认选中；切换本身不改当前选择与焦点。');
+}
+
+submitBtn.addEventListener('click', () => {
+  const derived = deriveRadioState();
+  if (!derived.submitEnabled) {
+    render('尚未选择配送方式，确认被拒绝——先选一项再提交。');
+    return;
+  }
+  state.submittedValue = state.selectedValue;
+  render(`已确认配送方式「${derived.selected.name}」（虚构演示，未产生真实订单）。`);
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  if (state.selectedValue === null) {
+    render('本来就没有选择，无需清空。');
+    return;
+  }
+  state.selectedValue = null;
+  state.submittedValue = null;
+  render('已清空选择，回到未选状态；焦点位置保持不变，提交重新不可用。');
+});
+
+buildOptions();
+buildModeChips();
+render('初始为未选状态：Tab 进入单选组，方向键移动并选中，禁用项会被跳过。');
+</script>
+</body>
+</html>

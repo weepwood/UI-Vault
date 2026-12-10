@@ -261,6 +261,7 @@ const curated=[
   {id:'number-input-lab',events:['numberInputStage','deriveNumberState','commitValue','stepBy','commitDraft','rejectedTotal','clampedTotal','invalidTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/number-input']},
   {id:'signature-pad-lab',events:['signaturePadStage','deriveSignatureState','commitStrokes','undoStroke','redoStroke','clearArmed','emptySubmitRejected','pressureSeen','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/signature-pad']},
   {id:'angle-slider-lab',events:['angleSliderStage','deriveAngleState','commitAngle','angleFromPointer','wrapClockwiseTotal','wrapCounterTotal','centerIgnoredTotal','snapStep','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/angle-slider']},
+  {id:'radio-group-lab',events:['radioGroupStage','deriveRadioState','commitSelection','moveFocus','selectionMode','disabledRejectedTotal','wrapTotal','skippedTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/radio-group']},
 ];
 
 for(const item of curated){
