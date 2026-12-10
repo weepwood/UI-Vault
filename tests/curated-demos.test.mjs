@@ -256,6 +256,7 @@ const curated=[
   {id:'pose-reference-lab',events:['poseReferenceStage','jointPoints','poseSvg','deriveSessionState','startSession','advancePose','remainingMs','aria-live','prefers-reduced-motion','posewear.pages.dev']},
   {id:'screenshot-beautify-lab',events:['screenshotBeautifyStage','deriveBeautifyState','activePresetId','isModified','rejectCount','savePreset','exportSize','aria-live','prefers-reduced-motion','snowshot.top']},
   {id:'isometric-icon-lab',events:['isometricIconStage','deriveIconState','selectedId','copyMarkup','aria-live','prefers-reduced-motion','overflow.design']},
+  {id:'logo-wall-lab',events:['logoWallStage','deriveWallState','markSvg','selectedId','setCategory','aria-live','prefers-reduced-motion','logoinspo.com']},
 ];
 
 for(const item of curated){
