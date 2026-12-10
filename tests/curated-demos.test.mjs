@@ -260,6 +260,7 @@ const curated=[
   {id:'otp-input-lab',events:['otpInputStage','deriveOtpState','setValue','onComplete','distribute','filteredTotal','overflowTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/pin-input']},
   {id:'number-input-lab',events:['numberInputStage','deriveNumberState','commitValue','stepBy','commitDraft','rejectedTotal','clampedTotal','invalidTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/number-input']},
   {id:'signature-pad-lab',events:['signaturePadStage','deriveSignatureState','commitStrokes','undoStroke','redoStroke','clearArmed','emptySubmitRejected','pressureSeen','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/signature-pad']},
+  {id:'angle-slider-lab',events:['angleSliderStage','deriveAngleState','commitAngle','angleFromPointer','wrapClockwiseTotal','wrapCounterTotal','centerIgnoredTotal','snapStep','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/angle-slider']},
 ];
 
 for(const item of curated){
