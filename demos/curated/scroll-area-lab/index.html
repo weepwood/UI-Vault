@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线自定义滚动区域 · 拇指几何与显隐口径</title>
+<style>
+/* TUNING
+   主题：档案纸面 + 深青拇指；--accent 只标记拇指、进度与当前
+   章节，--track 是轨道底色，--focus 是键盘焦点环。
+   状态：viewport.scrollTop 是唯一滚动事实；拇指高度/位置、
+   滚动百分比、到顶/到底与读数全部由 deriveScrollAreaState
+   按实测 clientHeight / scrollHeight / trackHeight 派生，
+   不回存第二份呈现状态。显隐另有 mode、pointerInside、
+   focusInside、dragging 与 hideDeadline 五个输入，隐藏期限
+   单独存、单独计数，不与滚动位置混算。
+   几何：rawThumbHeight = trackHeight × clientHeight /
+   scrollHeight；实际拇指高 = clamp(raw, minThumbHeight,
+   trackHeight)。钳制生效时拇指不再与可视比例等比，但
+   thumbTop = progress × (trackHeight − thumbHeight) 仍保证
+   顶/底两端精确对齐，拖拽按同一行程反算 scrollTop。
+   输入：原生滚动容器负责滚轮/触摸/惯性；自绘拇指可拖拽，
+   点击轨道按 0.9 屏翻页；键盘 ↑↓ / PageUp / PageDown /
+   Home / End 由实验接管并计数。
+   布局阈值：<=860px 双栏堆叠；减少动效时取消显隐过渡与
+   程序化平滑滚动，隐藏期限是功能口径，保留不变。
+*/
+:root{
+  --bg:#edf1ec; --panel:#fffdf8; --panel-2:#eef3ef; --ink:#1d2b29;
+  --muted:#5d6f6b; --line:#d2ddd6; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --track:#dde7e0; --thumb:#0f766e; --thumb-hover:#0b5f58;
+  --warn:#9a5b13; --focus:#7c3aed; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#scrollAreaStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+.progress-rail{position:absolute;left:0;right:0;top:0;height:4px;background:var(--track);z-index:4}
+.progress-fill{height:100%;width:0;background:var(--accent)}
+#scrollViewport{
+  height:470px;overflow-y:auto;overflow-x:hidden;outline:none;
+  scrollbar-width:none;padding:26px 44px 34px 28px;scroll-behavior:auto;
+}
+#scrollViewport::-webkit-scrollbar{display:none}
+#scrollViewport:focus-visible{box-shadow:inset 0 0 0 3px var(--focus)}
+.article{max-width:560px}
+.article .kicker{margin:0 0 6px;color:var(--accent);font-size:12.5px;font-weight:750;letter-spacing:.12em}
+.article h3{margin:0 0 10px;font-family:Georgia,"Songti SC",serif;font-size:27px;line-height:1.25}
+.article .lede{margin:0 0 20px;color:var(--muted);font-size:15px;line-height:1.85}
+.article section{padding:17px 0 4px;border-top:1px solid var(--line)}
+.article h4{margin:0 0 8px;font-size:16.5px}
+.article h4 .no{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:8px}
+.article p{margin:0 0 12px;font-size:14.5px;line-height:1.9;color:#33423f}
+.article .note{margin:0 0 16px;padding:11px 14px;background:var(--panel-2);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;font-size:13.5px;line-height:1.75;color:var(--muted)}
+.endmark{margin:22px 0 4px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:.2em}
+
+.scroll-track{
+  position:absolute;top:10px;bottom:10px;right:8px;width:14px;z-index:5;
+  border-radius:999px;background:var(--track);opacity:1;
+  transition:opacity .22s ease;touch-action:none;cursor:pointer;
+}
+.scroll-track[data-visible="false"]{opacity:0;pointer-events:none}
+.scroll-thumb{
+  position:absolute;left:2px;right:2px;top:0;border-radius:999px;
+  background:var(--thumb);cursor:grab;touch-action:none;
+}
+.scroll-thumb:hover,.scroll-thumb[data-dragging="true"]{background:var(--thumb-hover)}
+.scroll-thumb[data-dragging="true"]{cursor:grabbing}
+.scroll-thumb[data-clamped="true"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.edge-badge{
+  position:absolute;left:14px;z-index:4;padding:4px 10px;border-radius:999px;
+  background:var(--ink);color:#f7f2e7;font-size:12px;font-weight:700;
+  opacity:0;pointer-events:none;transition:opacity .18s ease;
+}
+.edge-badge[data-on="true"]{opacity:1}
+#topBadge{top:14px}
+#bottomBadge{bottom:14px}
+
+.stage-tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.tool-btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.tool-btn:hover{border-color:var(--accent)}
+.tool-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.tool-btn[disabled]{opacity:.45;cursor:not-allowed}
+
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:19px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip,.toggle{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip[aria-pressed="true"],.toggle[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:13.5px}
+.slider-row output{font-variant-numeric:tabular-nums;font-weight:700}
+.slider-row input[type="range"]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.slider-row input[type="range"]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.formula{margin:0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:12.5px;line-height:1.85;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.formula strong{color:var(--ink)}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;overflow-wrap:anywhere}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  #scrollViewport{height:420px;padding:22px 40px 30px 20px}
+}
+body[data-reduced-motion="true"] .scroll-track,
+body[data-reduced-motion="true"] .edge-badge{transition:none}
+@media (prefers-reduced-motion:reduce){
+  .scroll-track,.edge-badge{transition:none}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Scroll Area</p>
+  <h1>在线自定义滚动区域 · 拇指几何与显隐口径</h1>
+  <p class="intro">学 Ark UI 一类 ScrollArea 的几何口径：<strong>原生容器负责滚动，自绘拇指只负责呈现与拖拽</strong>。拇指高度由可视比例派生、太矮时按最小高度钳制，位置仍保证顶底精确对齐；显隐有常显、悬停显、滚动后延时隐藏三种模式，隐藏期限单独计数。可以拖拇指、点轨道翻页，或聚焦正文后用方向键与 PageUp / PageDown 滚动。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="scrollAreaTitle">
+      <h2 class="card-title" id="scrollAreaTitle">虚构长文 · 雾港档案</h2>
+      <p class="card-sub">以下地名、机构与数字均为本地虚构占位。原生滚动条已隐藏，右侧青色拇指为自绘；把内容切到「长篇」可以看到最小高度钳制生效（拇指带内描边）。</p>
+      <div id="scrollAreaStage">
+        <div class="progress-rail" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+        <div id="scrollViewport" tabindex="0" role="region" aria-label="雾港档案正文滚动区域，可用方向键、PageUp、PageDown、Home、End 滚动">
+          <article class="article" id="articleBody"></article>
+        </div>
+        <span class="edge-badge" id="topBadge" data-on="true">已到顶</span>
+        <span class="edge-badge" id="bottomBadge" data-on="false">已到底</span>
+        <div class="scroll-track" id="scrollTrack" data-visible="true" aria-hidden="true">
+          <div class="scroll-thumb" id="scrollThumb" data-dragging="false" data-clamped="false"></div>
+        </div>
+      </div>
+      <div class="stage-tools" role="group" aria-label="滚动工具">
+        <button class="tool-btn" type="button" id="toTopBtn">回到顶部</button>
+        <button class="tool-btn" type="button" id="pageUpBtn">上一页</button>
+        <button class="tool-btn" type="button" id="pageDownBtn">下一页</button>
+        <button class="tool-btn" type="button" id="toBottomBtn">去到底部</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="controls">
+        <div>
+          <p class="group-label">显隐模式</p>
+          <div class="chips" id="modeChips" role="group" aria-label="滚动条显隐模式"></div>
+        </div>
+        <div>
+          <p class="group-label">内容长度</p>
+          <div class="chips" id="lengthChips" role="group" aria-label="内容长度"></div>
+        </div>
+        <div class="slider-row">
+          <label for="minThumbRange">拇指最小高度</label>
+          <output id="minThumbOut" for="minThumbRange">44 px</output>
+          <input type="range" id="minThumbRange" min="24" max="96" step="4" value="44">
+        </div>
+        <div class="slider-row">
+          <label for="hideDelayRange">滚动后隐藏期限</label>
+          <output id="hideDelayOut" for="hideDelayRange">1200 ms</output>
+          <input type="range" id="hideDelayRange" min="400" max="3000" step="200" value="1200">
+        </div>
+        <div>
+          <p class="group-label">动效</p>
+          <div class="chips">
+            <button class="toggle" type="button" id="motionToggle" aria-pressed="false">减少动效</button>
+          </div>
+        </div>
+        <p class="formula" id="formula"></p>
+        <dl class="readout" id="readout"></dl>
+      </div>
+      <p class="log" id="log" aria-live="polite"></p>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 Ark UI 的 ScrollArea 组件方向（<a href="https://ark-ui.com/docs/components/scroll-area" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；拇指几何、显隐口径、状态模型与虚构长文均为原创。页面不联网、不保存，计数只在当前页面内存中。
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* 状态单源：viewport.scrollTop 是唯一滚动事实，拇指几何、百分比、
+   到顶/到底全部由 deriveScrollAreaState 按实测尺寸派生。显隐输入
+   （mode / pointerInside / focusInside / dragging / hideDeadline）
+   与滚动位置分开存，隐藏期限单独计数；counters 只做审计。 */
+const CHAPTERS = [
+  ['雾起时分', '清晨五点四十分，雾港的灯塔先于太阳醒来。值班员老陈把昨夜的潮汐记录抄进蓝皮本，字迹被海风吹得微微发斜。他说雾不是遮挡，雾是港口给自己留的缓冲——船看不清岸的时候，反而会把速度降到最稳。'],
+  ['旧仓库的编号', '三号码头后面的旧仓库没有招牌，只有墙上褪色的编号。档案员小满花了两个冬天，把散落在各处的入库单按年份重新装订。她发现编号的规律不在数字本身，而在每批货物抵达时海水的咸度——咸度越高，编号跳得越远。'],
+  ['潮汐表之外', '官方潮汐表精确到分钟，可渔民们只信自家门框上的刻痕。刻痕记录的不是水位，而是船底擦过礁石的次数。两套系统并行了四十年，谁也没有说服谁，倒是在每个大潮夜互相印证。'],
+  ['夜航灯的排班', '夜航灯一共十七盏，排班表贴在调度室的玻璃上。最年轻的调度员负责最暗的那盏，因为她说暗灯附近的水域最安静，适合练习听声辨位。灯光的节奏由潮汐决定，人只是照着节奏开关。'],
+  ['盐田与账本', '盐田的账本用铅笔写，怕墨水被潮气洇开。每一格盐的产量都对应着一段天气：南风天出的盐颗粒粗，北风天出的盐发甜。收购商起初不信，后来发现用盐腌的鱼，味道确实跟着账本走。'],
+  ['修理铺的规矩', '港边修理铺只修三样东西：锚链、罗盘和收音机。老师傅说这三样分别管住船身、方向和消息，缺一不可。来修别的东西的人会被请去喝茶，茶是免费的，规矩是硬的。'],
+  ['候鸟驿站', '每年十月，候鸟在防波堤尽头停三天。观鸟的人在堤上架起长焦镜头，渔民则绕道走，怕惊了鸟群影响鱼讯。驿站的记录本上，鸟的种类一年比一年多，堤也一年比一年长。'],
+  ['雾笛的音阶', '雾笛有三个音：长音报方位，短音报距离，连响是让行。学徒要听满一个雾季才能上岗，因为雾里的回声会骗人，同一声笛在不同湿度下听起来像两个港口。'],
+  ['档案室的窗', '档案室朝北开窗，全年没有直射阳光。纸质档案怕光也怕潮，窗台上常年摆着一碗生石灰。管理员说这间屋子的温度比外面低两度，正好适合保存那些不急着被想起的事。'],
+  ['渡轮时刻表', '渡轮一天四班，时刻表印在票根背面。雾大时班次自动顺延，但票根不作废——这是雾港不成文的体面。乘客们在候船室里交换消息，谁家的船晚归，满屋子人都会帮忙留意。'],
+  ['礁石测绘队', '测绘队每年枯水期出海一次，把新露出的礁石编号入图。队长说海底的地形和人心一样，表面平静的地方最需要年年复查。测绘图挂在调度室，红点是礁，蓝线是安全航道。'],
+  ['灯塔的访客簿', '灯塔访客簿从一九八七年记到现在，最新一页是小学生写的：雾散的时候，海和天是一个颜色。值班员在旁边批注：此言属实，晴天亦然。访客簿不许带走，只能在塔下读完。'],
+  ['渔网修补课', '社区夜校开渔网修补课，来的人一半是渔民，一半是来学手工的年轻人。老师说补网和补人生一样，先找到破口的边缘，再顺着原来的纹路走，硬拉只会把洞扯大。'],
+  ['海雾预报员', '预报员老吴不用仪器，靠看山形和闻风。他说雾来之前，远山会先变成剪影，空气里有淡淡的铁锈味。气象站的年轻人起初当笑话听，后来把他的口诀记进了值班手册。'],
+  ['沉船纪念碑', '防波堤中段立着一块不大的纪念碑，刻着七个名字。每年清明，有人来放一束野花，从不留名。碑文只有一行：他们把船开回了离岸最近的地方。'],
+  ['冬港的集市', '冬天的集市在仓库里办，摊位按船号排。卖的最多的不是鱼，是修补好的渔具和自家腌的咸菜。集市散场时，管理员挨个检查电闸，像检查一艘刚靠岸的船。'],
+  ['归港信号', '归港信号是三短一长，意思是平安、满载、需要热水。岸上的人听到信号就开始烧水、腾冰库、给留守的家人打电话。一套信号用了半个世纪，没有谁想过要换。'],
+  ['雾散之后', '雾散通常在上午十点，散得毫无预兆。刚才还只闻其声的船，一艘接一艘从白茫茫里浮出来，像被谁逐个点名。老陈合上蓝皮本说，今天的记录到此为止，剩下的交给太阳。']
+];
+const LENGTHS = [
+  { id: 'short', label: '短篇 · 5 章', chapters: 5 },
+  { id: 'medium', label: '中篇 · 10 章', chapters: 10 },
+  { id: 'long', label: '长篇 · 18 章', chapters: 18 }
+];
+const MODES = [
+  { id: 'always', label: '常显' },
+  { id: 'hover', label: '悬停显' },
+  { id: 'scroll', label: '滚动后隐藏' }
+];
+const PAGE_RATIO = 0.9;      // 点击轨道 / PageUp / PageDown 的翻页比例（屏）
+const ARROW_STEP = 48;       // 方向键单步像素
+const state = {
+  mode: 'scroll',
+  lengthId: 'long',
+  minThumbHeight: 44,
+  hideDelayMs: 1200,
+  pointerInside: false,
+  focusInside: false,
+  dragging: false,
+  thumbVisible: true,
+  hideDeadline: null,        // 滚动后隐藏的期限，单独存、单独计数
+  reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  counters: {
+    dragTotal: 0, trackPageTotal: 0, keyboardTotal: 0,
+    showTotal: 0, autoHideTotal: 0, postponeTotal: 0,
+    topHitTotal: 0, bottomHitTotal: 0
+  }
+};
+
+const stage = document.getElementById('scrollAreaStage');
+const viewport = document.getElementById('scrollViewport');
+const article = document.getElementById('articleBody');
+const track = document.getElementById('scrollTrack');
+const thumb = document.getElementById('scrollThumb');
+const progressFill = document.getElementById('progressFill');
+const topBadge = document.getElementById('topBadge');
+const bottomBadge = document.getElementById('bottomBadge');
+const readout = document.getElementById('readout');
+const formula = document.getElementById('formula');
+const logEl = document.getElementById('log');
+let rafPending = false;
+let wasAtTop = true;
+let wasAtBottom = false;
+let dragStart = null; // { pointerY, scrollTop }
+
+function deriveScrollAreaState(now = Date.now()) {
+  const clientHeight = viewport.clientHeight;
+  const scrollHeight = viewport.scrollHeight;
+  const trackHeight = track.clientHeight;
+  const maxScroll = Math.max(0, scrollHeight - clientHeight);
+  const scrollTop = Math.min(Math.max(0, viewport.scrollTop), maxScroll);
+  const visibleRatio = scrollHeight > 0 ? clientHeight / scrollHeight : 1;
+  const rawThumbHeight = trackHeight * visibleRatio;
+  const thumbHeight = Math.min(trackHeight, Math.max(state.minThumbHeight, rawThumbHeight));
+  const thumbTravel = Math.max(0, trackHeight - thumbHeight);
+  const progress = maxScroll > 0 ? scrollTop / maxScroll : 0;
+  return {
+    scrollTop, maxScroll, clientHeight, scrollHeight, trackHeight,
+    visibleRatio, rawThumbHeight, thumbHeight,
+    clamped: rawThumbHeight < state.minThumbHeight,
+    thumbTravel, progress,
+    thumbTop: progress * thumbTravel,
+    atTop: scrollTop <= 0,
+    atBottom: maxScroll > 0 && scrollTop >= maxScroll - 1,
+    scrollable: maxScroll > 0,
+    hideRemainingMs: state.hideDeadline === null ? null : Math.max(0, state.hideDeadline - now)
+  };
+}
+
+function log(message) { logEl.textContent = message; }
+
+function renderArticle() {
+  const count = LENGTHS.find(item => item.id === state.lengthId).chapters;
+  const parts = [
+    '<p class="kicker">雾港档案 · 虚构长文</p>',
+    '<h3>雾港档案：一个港口的缓冲地带</h3>',
+    '<p class="lede">以下地名、机构、人物与数字均为本地虚构占位，只为给滚动区域提供足够长的正文。滚动时留意右侧拇指：它的高度、位置与显隐，全部由当前滚动位置和实测尺寸派生。</p>'
+  ];
+  CHAPTERS.slice(0, count).forEach(([title, body], index) => {
+    parts.push('<section><h4><span class="no">' + String(index + 1).padStart(2, '0') + '</span>' + title + '</h4><p>' + body + '</p>' +
+      (index % 4 === 3 ? '<p class="note">档案员注：本章数字为虚构演示，雾港并不存在于任何地图上。</p>' : '') + '</section>');
+  });
+  parts.push('<p class="endmark">— 全文完 —</p>');
+  article.innerHTML = parts.join('');
+}
+
+function setThumbVisible(next, reason) {
+  if (state.thumbVisible === next) return;
+  state.thumbVisible = next;
+  if (next) state.counters.showTotal += 1;
+  if (reason === 'auto-hide') state.counters.autoHideTotal += 1;
+}
+
+function scheduleHide() {
+  state.hideDeadline = Date.now() + state.hideDelayMs;
+}
+
+function applyModeVisibility(reason) {
+  if (state.mode === 'always') {
+    state.hideDeadline = null;
+    setThumbVisible(true, reason);
+  } else if (state.mode === 'hover') {
+    state.hideDeadline = null;
+    setThumbVisible(state.pointerInside || state.focusInside || state.dragging, reason);
+  } else { // scroll：先显示，再由期限决定隐藏
+    setThumbVisible(true, reason);
+    scheduleHide();
+  }
+  render();
+}
+
+function scrollToTopValue(value, smooth) {
+  const derived = deriveScrollAreaState();
+  const target = Math.min(Math.max(0, value), derived.maxScroll);
+  viewport.scrollTo({ top: target, behavior: smooth && !state.reducedMotion ? 'smooth' : 'auto' });
+}
+
+function render() {
+  const d = deriveScrollAreaState();
+  thumb.style.height = d.thumbHeight + 'px';
+  thumb.style.transform = 'translateY(' + d.thumbTop + 'px)';
+  thumb.dataset.dragging = String(state.dragging);
+  thumb.dataset.clamped = String(d.clamped);
+  track.dataset.visible = String(state.thumbVisible && d.scrollable);
+  progressFill.style.width = (d.progress * 100).toFixed(2) + '%';
+  topBadge.dataset.on = String(d.atTop);
+  bottomBadge.dataset.on = String(d.atBottom);
+  document.getElementById('toTopBtn').disabled = d.atTop;
+  document.getElementById('pageUpBtn').disabled = d.atTop;
+  document.getElementById('pageDownBtn').disabled = d.atBottom;
+  document.getElementById('toBottomBtn').disabled = d.atBottom;
+
+  if (d.atTop && !wasAtTop) { state.counters.topHitTotal += 1; log('已滚动到顶部。'); }
+  if (d.atBottom && !wasAtBottom) { state.counters.bottomHitTotal += 1; log('已滚动到底部。'); }
+  wasAtTop = d.atTop;
+  wasAtBottom = d.atBottom;
+
+  formula.innerHTML =
+    '拇指高 = clamp(轨道高 <strong>' + Math.round(d.trackHeight) + '</strong> × 可视比例 <strong>' +
+    (d.visibleRatio * 100).toFixed(1) + '%</strong> = <strong>' + d.rawThumbHeight.toFixed(1) + 'px</strong>, 最小 <strong>' +
+    state.minThumbHeight + 'px</strong>) = <strong>' + d.thumbHeight.toFixed(1) + 'px</strong>' +
+    (d.clamped ? '（钳制生效，拇指不再与可视比例等比）' : '（未钳制，与可视比例等比）') +
+    '<br>拇指位置 = 进度 <strong>' + (d.progress * 100).toFixed(1) + '%</strong> × 行程 <strong>' +
+    d.thumbTravel.toFixed(1) + 'px</strong> = <strong>' + d.thumbTop.toFixed(1) + 'px</strong>，顶底两端精确对齐。';
+
+  const rows = [
+    ['scrollTop / 最大滚动', Math.round(d.scrollTop) + ' / ' + Math.round(d.maxScroll) + ' px'],
+    ['滚动百分比', (d.progress * 100).toFixed(1) + '%'],
+    ['可视比例', (d.visibleRatio * 100).toFixed(1) + '%（' + d.clientHeight + ' / ' + d.scrollHeight + ' px）'],
+    ['拇指高（原始 → 实际）', d.rawThumbHeight.toFixed(1) + ' → ' + d.thumbHeight.toFixed(1) + ' px' + (d.clamped ? ' · 已钳制' : '')],
+    ['位置状态', d.atTop ? '已到顶' : d.atBottom ? '已到底' : '滚动中'],
+    ['显隐模式 / 当前', MODES.find(m => m.id === state.mode).label + ' / ' + (state.thumbVisible ? '显示' : '隐藏')],
+    ['隐藏期限剩余', d.hideRemainingMs === null ? '—' : d.hideRemainingMs + ' ms'],
+    ['拖拽 / 轨道翻页 / 键盘', state.counters.dragTotal + ' / ' + state.counters.trackPageTotal + ' / ' + state.counters.keyboardTotal],
+    ['显示 / 自动隐藏 / 延期', state.counters.showTotal + ' / ' + state.counters.autoHideTotal + ' / ' + state.counters.postponeTotal],
+    ['到顶 / 到底次数', state.counters.topHitTotal + ' / ' + state.counters.bottomHitTotal]
+  ];
+  readout.innerHTML = rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('');
+}
+
+function requestRender() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; render(); });
+}
+
+viewport.addEventListener('scroll', () => {
+  if (state.mode === 'scroll' && !state.dragging) {
+    setThumbVisible(true, 'scroll');
+    scheduleHide();
+  }
+  requestRender();
+}, { passive: true });
+
+stage.addEventListener('pointerenter', () => {
+  state.pointerInside = true;
+  if (state.mode === 'hover') applyModeVisibility('hover-enter');
+});
+stage.addEventListener('pointerleave', () => {
+  state.pointerInside = false;
+  if (state.mode === 'hover') applyModeVisibility('hover-leave');
+});
+stage.addEventListener('focusin', () => {
+  state.focusInside = true;
+  if (state.mode === 'hover') applyModeVisibility('focus-in');
+});
+stage.addEventListener('focusout', event => {
+  if (!stage.contains(event.relatedTarget)) {
+    state.focusInside = false;
+    if (state.mode === 'hover') applyModeVisibility('focus-out');
+  }
+});
+
+thumb.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  state.dragging = true;
+  state.counters.dragTotal += 1;
+  dragStart = { pointerY: event.clientY, scrollTop: viewport.scrollTop };
+  thumb.setPointerCapture(event.pointerId);
+  if (state.mode !== 'always') setThumbVisible(true, 'drag-start');
+  state.hideDeadline = null;
+  log('开始拖拽拇指：位移按拇指行程反算 scrollTop。');
+  render();
+});
+thumb.addEventListener('pointermove', event => {
+  if (!state.dragging || !dragStart) return;
+  const d = deriveScrollAreaState();
+  if (d.thumbTravel <= 0) return;
+  const deltaScroll = (event.clientY - dragStart.pointerY) / d.thumbTravel * d.maxScroll;
+  scrollToTopValue(dragStart.scrollTop + deltaScroll, false);
+});
+function endDrag(event) {
+  if (!state.dragging) return;
+  state.dragging = false;
+  dragStart = null;
+  log('拖拽结束，当前进度 ' + (deriveScrollAreaState().progress * 100).toFixed(1) + '%。');
+  if (state.mode === 'scroll') scheduleHide();
+  if (state.mode === 'hover') applyModeVisibility('drag-end'); else render();
+}
+thumb.addEventListener('pointerup', endDrag);
+thumb.addEventListener('pointercancel', endDrag);
+
+track.addEventListener('pointerdown', event => {
+  if (event.target === thumb) return;
+  const rect = track.getBoundingClientRect();
+  const d = deriveScrollAreaState();
+  const clickY = event.clientY - rect.top;
+  const direction = clickY < d.thumbTop ? -1 : 1;
+  state.counters.trackPageTotal += 1;
+  scrollToTopValue(viewport.scrollTop + direction * viewport.clientHeight * PAGE_RATIO, true);
+  log(direction < 0 ? '点击轨道上部：向上翻一页（0.9 屏）。' : '点击轨道下部：向下翻一页（0.9 屏）。');
+});
+
+viewport.addEventListener('keydown', event => {
+  const page = viewport.clientHeight * PAGE_RATIO;
+  const actions = {
+    ArrowDown: () => scrollToTopValue(viewport.scrollTop + ARROW_STEP, false),
+    ArrowUp: () => scrollToTopValue(viewport.scrollTop - ARROW_STEP, false),
+    PageDown: () => scrollToTopValue(viewport.scrollTop + page, true),
+    PageUp: () => scrollToTopValue(viewport.scrollTop - page, true),
+    Home: () => scrollToTopValue(0, true),
+    End: () => scrollToTopValue(deriveScrollAreaState().maxScroll, true)
+  };
+  if (!actions[event.key]) return;
+  event.preventDefault();
+  state.counters.keyboardTotal += 1;
+  actions[event.key]();
+  log('键盘 ' + event.key + ' 已接管滚动（第 ' + state.counters.keyboardTotal + ' 次）。');
+});
+
+document.getElementById('toTopBtn').addEventListener('click', () => scrollToTopValue(0, true));
+document.getElementById('toBottomBtn').addEventListener('click', () => scrollToTopValue(deriveScrollAreaState().maxScroll, true));
+document.getElementById('pageUpBtn').addEventListener('click', () => scrollToTopValue(viewport.scrollTop - viewport.clientHeight * PAGE_RATIO, true));
+document.getElementById('pageDownBtn').addEventListener('click', () => scrollToTopValue(viewport.scrollTop + viewport.clientHeight * PAGE_RATIO, true));
+
+function buildChips(containerId, items, currentId, onPick) {
+  const box = document.getElementById(containerId);
+  box.innerHTML = '';
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.textContent = item.label;
+    btn.setAttribute('aria-pressed', String(item.id === currentId));
+    btn.addEventListener('click', () => onPick(item.id));
+    box.appendChild(btn);
+  });
+}
+function refreshChips() {
+  buildChips('modeChips', MODES, state.mode, id => {
+    state.mode = id;
+    refreshChips();
+    log('显隐模式切换为「' + MODES.find(m => m.id === id).label + '」。');
+    applyModeVisibility('mode-change');
+  });
+  buildChips('lengthChips', LENGTHS, state.lengthId, id => {
+    const before = deriveScrollAreaState().progress;
+    state.lengthId = id;
+    renderArticle();
+    refreshChips();
+    requestAnimationFrame(() => {
+      scrollToTopValue(before * deriveScrollAreaState().maxScroll, false);
+      log('内容长度切换，滚动进度按比例保留在 ' + (before * 100).toFixed(1) + '%。');
+      render();
+    });
+  });
+}
+
+const minThumbRange = document.getElementById('minThumbRange');
+minThumbRange.addEventListener('input', () => {
+  state.minThumbHeight = Number(minThumbRange.value);
+  document.getElementById('minThumbOut').textContent = state.minThumbHeight + ' px';
+  render();
+});
+const hideDelayRange = document.getElementById('hideDelayRange');
+hideDelayRange.addEventListener('input', () => {
+  state.hideDelayMs = Number(hideDelayRange.value);
+  document.getElementById('hideDelayOut').textContent = state.hideDelayMs + ' ms';
+  if (state.mode === 'scroll' && state.thumbVisible) scheduleHide();
+  render();
+});
+const motionToggle = document.getElementById('motionToggle');
+function syncMotion() {
+  document.body.dataset.reducedMotion = String(state.reducedMotion);
+  motionToggle.setAttribute('aria-pressed', String(state.reducedMotion));
+}
+motionToggle.addEventListener('click', () => {
+  state.reducedMotion = !state.reducedMotion;
+  syncMotion();
+  log(state.reducedMotion ? '减少动效已开：显隐过渡与平滑滚动关闭，隐藏期限保留。' : '减少动效已关。');
+  render();
+});
+
+/* 隐藏期限单独 tick：到期时若仍在悬停/聚焦/拖拽则延期并计数，
+   否则自动隐藏并计数；期限剩余读数随 tick 刷新。 */
+setInterval(() => {
+  if (state.mode === 'scroll' && state.thumbVisible && state.hideDeadline !== null && Date.now() >= state.hideDeadline) {
+    if (state.pointerInside || state.focusInside || state.dragging) {
+      state.counters.postponeTotal += 1;
+      scheduleHide();
+      log('隐藏期限到期但指针/焦点仍在区域内，已延期（第 ' + state.counters.postponeTotal + ' 次）。');
+    } else {
+      state.hideDeadline = null;
+      setThumbVisible(false, 'auto-hide');
+      log('滚动后隐藏：期限到期，拇指已自动隐藏（第 ' + state.counters.autoHideTotal + ' 次）。');
+    }
+  }
+  render();
+}, 120);
+
+window.addEventListener('resize', requestRender);
+renderArticle();
+refreshChips();
+syncMotion();
+applyModeVisibility('init');
+log('滚动正文试试：拇指几何与显隐期限都在右侧实时派生。');
+</script>
+</body>
+</html>
