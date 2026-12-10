@@ -273,7 +273,7 @@ const curated=[
   {id:'timer-lab',events:['timerStage','deriveTimerState','deadlineAt','startedAt','frozenMs','naiveMs','finishAnnounced','foregroundSyncTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/timer']},
   {id:'floating-panel-lab',events:['panelStage','deriveFloatingPanelState','clampRect','resizeRect','snapRect','raisePanel','clampTotal','minimized','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/floating-panel']},
   {id:'scramble-text-lab',events:['scrambleStage','deriveScrambleState','hashSeed','settleRanks','runTotal','completeTotal','interruptedTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
-  {id:'dock-magnify-lab',events:['dockStage','deriveDockState','falloffAt','pointerX','focusIndex','enterTotal','activateTotal','aria-live','prefers-reduced-motion','reactbits.dev']},  {id:'pixel-trail-lab',events:['pixelTrailStage','deriveTrailState','brightnessAt','lineCells','litAt','interpolatedTotal','sameCellIgnoredTotal','expiredTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
+  {id:'dock-magnify-lab',events:['dockStage','deriveDockState','falloffAt','pointerX','focusIndex','enterTotal','activateTotal','aria-live','prefers-reduced-motion','reactbits.dev']},  {id:'pixel-trail-lab',events:['pixelTrailStage','deriveTrailState','brightnessAt','lineCells','litAt','interpolatedTotal','sameCellIgnoredTotal','expiredTotal','aria-live','prefers-reduced-motion','reactbits.dev']}, {id:'magnet-lines-lab',events:['magnetLinesStage','deriveMagnetState','falloffAt','targetAngleAt','shortestArc','virtual','modeSwitchTotal','aria-live','prefers-reduced-motion','reactbits.dev']},
 ];
 
 for(const item of curated){
