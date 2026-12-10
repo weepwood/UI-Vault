@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线卡片轮换堆 · 队列次序与换位相位派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 magic-bento-lab / click-spark-lab 同族；
+   场景为虚构「雾港明信片」轮换堆，--focus 是键盘焦点环。
+   状态事实：卡片队列 order（队首在前）、当前换位方向与相位 phase、
+   待执行方向队列 pending、自动轮换已等待时间、悬停标记与参数。
+   每张卡不存位置：偏移、旋转、缩放、透明度与层级全部由
+   「当前队列下标 + 目标下标 + 相位」派生。
+   置换口径：换位进行中 order 保持换位前次序，相位到达 1 才旋转
+   队列并归零；层级在相位 0.5 翻转——正向换位时队首卡前半程
+   在最上层滑出、过半后沉到最下层进入队尾，反向换位时队尾卡
+   前半程在最下层、过半后升到最上层来到队首。
+   触发口径：空闲时立即开始；换位中触发不打断、不改当前目标，
+   方向进入 pending 排队（上限 3，超出拒绝并计数），落定后依次
+   执行。悬停只暂停自动倒计时，当前换位照常落定，点击仍立即换位。
+   减少动效：不自动轮换；手动触发直接旋转队列落定，不产生相位；
+   运行中切入减少动效时，当前与排队换位依次直接落定。
+   布局阈值：<=860px 双栏堆叠；<=560px 卡片说明文字隐藏。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#cardSwapStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.stage-area{position:relative;height:440px;overflow:hidden;border-radius:10px;cursor:pointer;touch-action:manipulation;
+  background:radial-gradient(circle at 50% 42%,rgba(94,234,212,.13),transparent 58%)}
+.stage-area:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.swap-card{
+  position:absolute;left:50%;top:50%;width:min(330px,72%);aspect-ratio:330/218;
+  margin:0;border-radius:18px;padding:20px 22px;pointer-events:none;
+  color:#12312c;box-shadow:0 24px 48px rgba(0,0,0,.34);
+  transform-origin:center;will-change:transform,opacity;
+}
+.swap-card .kicker{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.68}
+.swap-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(24px,4vw,36px);font-weight:650;line-height:1.12}
+.swap-card .note{margin:12px 0 0;font-size:13px;line-height:1.65;opacity:.76;max-width:24em}
+.swap-card .stamp{position:absolute;right:18px;bottom:16px;border:1.5px solid currentColor;border-radius:999px;
+  padding:3px 10px;font-size:11px;font-weight:750;letter-spacing:.08em;opacity:.62}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.phase-bar{height:10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden;margin:0 0 16px}
+.phase-bar i{display:block;height:100%;width:0;background:linear-gradient(to right,#14b8a6,#fbbf24)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 18px;font-size:14px;color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){
+  .stage-area{height:380px}
+  .swap-card{padding:16px 18px}
+  .swap-card .note{display:none}
+}
+@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Card Swap</p>
+  <h1>在线卡片轮换堆 · 队列次序与换位相位派生</h1>
+  <p class="intro">一叠错位叠放的明信片自动轮换：最前一张滑出、沉到队尾，其余依次前移补位。卡片队列次序是唯一事实源，每张卡的偏移、旋转、缩放与层级都由队列下标和换位相位派生；换位过半时层级翻转，次序只在落定瞬间旋转。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="卡片轮换堆舞台">
+      <h2 class="card-title">虚构雾港明信片 · 轮换堆</h2>
+      <p class="card-sub">等待自动轮换，或点击卡堆立即换位；悬停舞台会暂停自动倒计时。也可以聚焦舞台，用方向键或空格手动换位。换位途中连点不会打断当前一张，只会排队。</p>
+
+      <div id="cardSwapStage">
+        <p class="stage-scene" id="sceneLabel">等待自动轮换</p>
+        <div class="stage-area" id="stageArea" tabindex="0" role="application"
+             aria-label="卡片轮换堆：点击立即换位；键盘右方向键或空格下一张，左方向键上一张；悬停暂停自动轮换">
+          <article class="swap-card" data-card="lighthouse"><p class="kicker">Postcard 01 · 灯塔</p><p class="value">雾港灯塔</p><p class="note">虚构明信片：旋转光束每十二秒扫过内港，雾号在整点响起。</p><span class="stamp">雾港邮局</span></article>
+          <article class="swap-card" data-card="ferry"><p class="kicker">Postcard 02 · 渡轮</p><p class="value">黄昏渡轮</p><p class="note">虚构明信片：末班渡轮载着晚霞离岸，甲板上留着海盐味的风。</p><span class="stamp">雾港邮局</span></article>
+          <article class="swap-card" data-card="market"><p class="kicker">Postcard 03 · 鱼市</p><p class="value">清晨鱼市</p><p class="note">虚构明信片：第一箱银鱼上岸时，摊主会把灯笼挂到最高处。</p><span class="stamp">雾港邮局</span></article>
+          <article class="swap-card" data-card="station"><p class="kicker">Postcard 04 · 车站</p><p class="value">海边车站</p><p class="note">虚构明信片：列车进站前，站台广播先播一段潮汐预报。</p><span class="stamp">雾港邮局</span></article>
+          <article class="swap-card" data-card="garden"><p class="kicker">Postcard 05 · 花园</p><p class="value">屋顶花园</p><p class="note">虚构明信片：薄荷与迷迭香沿着旧仓库的屋檐排成一列。</p><span class="stamp">雾港邮局</span></article>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：Tab 聚焦舞台，→ / ↓ / 空格下一张，← / ↑ 上一张。自动轮换不播报，手动换位、排队与拒绝经 aria-live 播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>队列次序</dt><dd id="readOrder">—</dd>
+        <dt>队首卡片</dt><dd id="readFront">—</dd>
+        <dt>换位相位</dt><dd id="readProgress">—</dd>
+        <dt>层级状态</dt><dd id="readLayer">—</dd>
+        <dt>排队换位</dt><dd id="readPending">—</dd>
+        <dt>自动倒计时</dt><dd id="readCountdown">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+      <div class="phase-bar" aria-hidden="true"><i id="phaseBarFill"></i></div>
+
+      <div class="control-group">
+        <span class="control-label" id="intervalLabel">自动轮换间隔</span>
+        <div class="segmented" role="group" aria-labelledby="intervalLabel" id="intervalGroup">
+          <button type="button" data-interval="2.4" aria-pressed="false">2.4 秒</button>
+          <button type="button" data-interval="3.6" aria-pressed="true">3.6 秒</button>
+          <button type="button" data-interval="5" aria-pressed="false">5 秒</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="durationLabel">单次换位时长</span>
+        <div class="segmented" role="group" aria-labelledby="durationLabel" id="durationGroup">
+          <button type="button" data-duration="0.45" aria-pressed="false">0.45 秒快</button>
+          <button type="button" data-duration="0.75" aria-pressed="true">0.75 秒中</button>
+          <button type="button" data-duration="1.05" aria-pressed="false">1.05 秒慢</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="prevBtn">上一张</button>
+        <button type="button" class="btn" id="nextBtn">下一张</button>
+        <button type="button" class="btn" id="burstBtn">模拟连点三次</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>自动触发</span><strong id="countAuto">0</strong></div>
+        <div><span>手动触发</span><strong id="countManual">0</strong></div>
+        <div><span>换位落定</span><strong id="countComplete">0</strong></div>
+        <div><span>排队触发</span><strong id="countQueued">0</strong></div>
+        <div><span>队列满拒绝</span><strong id="countRejected">0</strong></div>
+        <div><span>悬停暂停</span><strong id="countPause">0</strong></div>
+        <div><span>键盘换位</span><strong id="countKeys">0</strong></div>
+        <div><span>参数切换</span><strong id="countParams">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：换位中队列次序不变、只推进相位；相位过半层级翻转，落定才旋转队列。连点不打断当前换位，方向排队上限 3 次。悬停只暂停自动倒计时。减少动效不自动轮换，手动换位直接落定。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 CardSwap 一类卡片轮换堆效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「叠放卡片依次滑出沉到队尾」的概念，队列置换、相位与层级翻转派生口径、卡片内容文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const CARDS = [
+  { id: 'lighthouse', name: '雾港灯塔', bg: 'linear-gradient(150deg,#fef3c7,#fde68a)' },
+  { id: 'ferry',      name: '黄昏渡轮', bg: 'linear-gradient(150deg,#ccfbf1,#99f6e4)' },
+  { id: 'market',     name: '清晨鱼市', bg: 'linear-gradient(150deg,#dbeafe,#bfdbfe)' },
+  { id: 'station',    name: '海边车站', bg: 'linear-gradient(150deg,#fce7f3,#fbcfe8)' },
+  { id: 'garden',     name: '屋顶花园', bg: 'linear-gradient(150deg,#dcfce7,#bbf7d0)' }
+];
+const CARD_BY_ID = {};
+CARDS.forEach(function (card) { CARD_BY_ID[card.id] = card; });
+/* 队列槽位：下标 0 为队首。偏移单位 px，旋转单位 deg。 */
+const SLOTS = [
+  { x: -34, y: 22,  rotate: -3.2, scale: 1,    opacity: 1 },
+  { x: -8,  y: 4,   rotate: -1.2, scale: .965, opacity: .98 },
+  { x: 18,  y: -14, rotate: 1.1,  scale: .93,  opacity: .94 },
+  { x: 44,  y: -32, rotate: 3.1,  scale: .895, opacity: .9 },
+  { x: 70,  y: -50, rotate: 5.2,  scale: .86,  opacity: .86 }
+];
+const STEP_SECONDS = 1 / 120;
+const MAX_STEPS_PER_FRAME = 24;
+const MAX_PENDING = 3;
+const LAYER_FLIP_PHASE = .5;
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function clamp01(v) { return clamp(v, 0, 1); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function easeInOutCubic(t) {
+  t = clamp01(t);
+  return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function createState(options) {
+  const o = options || {};
+  return {
+    order: CARDS.map(function (card) { return card.id; }),
+    swapping: false,
+    direction: 1,                 /* 当前换位方向：1 正向，-1 反向 */
+    phase: 0,                     /* 当前换位相位 0..1；空闲恒为 0 */
+    pending: [],                  /* 换位中排队的方向队列 */
+    autoElapsed: 0,
+    autoInterval: o.autoInterval == null ? 3.6 : o.autoInterval,
+    swapDuration: o.swapDuration == null ? .75 : o.swapDuration,
+    hoverPaused: false,
+    reducedMotion: !!o.reducedMotion,
+    accumulator: 0,
+    droppedStepTotal: 0,
+    autoTotal: 0,
+    manualTotal: 0,
+    completeTotal: 0,
+    queuedTotal: 0,
+    rejectedTotal: 0,
+    pauseTotal: 0,
+    keyboardTotal: 0,
+    paramSwitchTotal: 0
+  };
+}
+
+function targetIndexFor(index, direction, count) {
+  if (direction > 0) return index === 0 ? count - 1 : index - 1;
+  return index === count - 1 ? 0 : index + 1;
+}
+
+function specialIndexFor(direction, count) {
+  return direction > 0 ? 0 : count - 1;
+}
+
+/* 逐卡派生：当前下标与目标下标之间按缓动相位插值；特殊卡
+   （正向队首 / 反向队尾）额外走横向弧线滑出或滑入。层级在
+   相位 0.5 翻转，其余卡按目标下标定层级。 */
+function deriveCardSwapState(state) {
+  const count = state.order.length;
+  const eased = state.swapping ? easeInOutCubic(state.phase) : 0;
+  const specialIndex = specialIndexFor(state.direction, count);
+  const layerFlipped = state.swapping && state.phase >= LAYER_FLIP_PHASE;
+  const cards = state.order.map(function (id, index) {
+    const targetIndex = state.swapping
+      ? targetIndexFor(index, state.direction, count) : index;
+    const from = SLOTS[index], to = SLOTS[targetIndex];
+    const isSpecial = state.swapping && index === specialIndex;
+    const arc = isSpecial ? Math.sin(Math.PI * clamp01(state.phase)) : 0;
+    let zIndex;
+    if (!state.swapping) zIndex = 50 - index * 10;
+    else if (isSpecial) {
+      zIndex = state.direction > 0
+        ? (layerFlipped ? 1 : 100)
+        : (layerFlipped ? 100 : 1);
+    } else zIndex = 60 - targetIndex * 10;
+    return {
+      id: id,
+      name: CARD_BY_ID[id].name,
+      index: index,
+      targetIndex: targetIndex,
+      isSpecial: isSpecial,
+      x: lerp(from.x, to.x, eased) + arc * 190 * state.direction,
+      y: lerp(from.y, to.y, eased) + arc * 34,
+      rotate: lerp(from.rotate, to.rotate, eased) + arc * 7 * state.direction,
+      scale: lerp(from.scale, to.scale, eased),
+      opacity: lerp(from.opacity, to.opacity, eased),
+      zIndex: zIndex
+    };
+  });
+  return {
+    order: state.order.slice(),
+    frontId: state.order[0],
+    frontName: CARD_BY_ID[state.order[0]].name,
+    cards: cards,
+    swapping: state.swapping,
+    direction: state.direction,
+    phase: state.swapping ? state.phase : 0,
+    layerFlipped: layerFlipped,
+    pendingCount: state.pending.length,
+    autoRemaining: state.reducedMotion ? null
+      : Math.max(0, state.autoInterval - state.autoElapsed),
+    phaseName: state.reducedMotion ? 'static'
+      : state.swapping ? (layerFlipped ? 'settling' : 'leaving')
+      : state.hoverPaused ? 'paused' : 'waiting'
+  };
+}
+
+function rotateOrder(state, direction) {
+  if (direction > 0) state.order.push(state.order.shift());
+  else state.order.unshift(state.order.pop());
+}
+
+function startSwap(state, direction) {
+  state.swapping = true;
+  state.direction = direction;
+  state.phase = 0;
+  state.autoElapsed = 0;
+}
+
+/* 触发换位：空闲立即开始；换位中排队（上限 3，超出拒绝）；
+   减少动效直接旋转队列落定。source 区分 auto / manual。 */
+function triggerSwap(state, direction, source) {
+  direction = direction < 0 ? -1 : 1;
+  if (source === 'auto') state.autoTotal += 1;
+  else state.manualTotal += 1;
+  if (state.reducedMotion) {
+    rotateOrder(state, direction);
+    state.completeTotal += 1;
+    state.autoElapsed = 0;
+    return { result: 'settled', derived: deriveCardSwapState(state) };
+  }
+  if (!state.swapping) {
+    startSwap(state, direction);
+    return { result: 'started', derived: deriveCardSwapState(state) };
+  }
+  if (state.pending.length >= MAX_PENDING) {
+    state.rejectedTotal += 1;
+    return { result: 'rejected', derived: deriveCardSwapState(state) };
+  }
+  state.pending.push(direction);
+  state.queuedTotal += 1;
+  return { result: 'queued', derived: deriveCardSwapState(state) };
+}
+
+function completeSwap(state) {
+  rotateOrder(state, state.direction);
+  state.completeTotal += 1;
+  state.swapping = false;
+  state.phase = 0;
+  state.autoElapsed = 0;
+  if (state.pending.length) startSwap(state, state.pending.shift());
+}
+
+/* 固定步长推进：换位中只推进相位；空闲且未悬停、未减少动效
+   时累计自动倒计时，到期触发正向换位。 */
+function stepSwap(state, dt) {
+  if (state.swapping) {
+    state.phase += dt / state.swapDuration;
+    if (state.phase >= 1 - 1e-9) completeSwap(state);
+    return;
+  }
+  if (state.reducedMotion || state.hoverPaused) return;
+  state.autoElapsed += dt;
+  if (state.autoElapsed >= state.autoInterval - 1e-9) {
+    state.autoElapsed = 0;
+    triggerSwap(state, 1, 'auto');
+  }
+}
+
+function advance(state, frameSeconds) {
+  state.accumulator += Math.max(0, frameSeconds);
+  let steps = Math.floor(state.accumulator / STEP_SECONDS + 1e-9);
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedStepTotal += steps - MAX_STEPS_PER_FRAME;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  } else {
+    state.accumulator -= steps * STEP_SECONDS;
+  }
+  for (let i = 0; i < steps; i += 1) stepSwap(state, STEP_SECONDS);
+  return deriveCardSwapState(state);
+}
+
+/* 悬停只暂停自动倒计时：进入悬停且自动轮换本可运行时计一次
+   暂停；当前换位不受影响，点击仍可立即换位。 */
+function setHoverPaused(state, paused) {
+  paused = !!paused;
+  if (state.hoverPaused === paused) return deriveCardSwapState(state);
+  state.hoverPaused = paused;
+  if (paused && !state.reducedMotion) state.pauseTotal += 1;
+  return deriveCardSwapState(state);
+}
+
+function setParam(state, key, value) {
+  if (state[key] === value) return deriveCardSwapState(state);
+  state[key] = value;
+  state.paramSwitchTotal += 1;
+  if (key === 'autoInterval') state.autoElapsed = Math.min(state.autoElapsed, value);
+  return deriveCardSwapState(state);
+}
+
+/* 切入减少动效：当前与排队换位依次直接落定，不留半程相位。 */
+function setReducedMotion(state, reduced) {
+  state.reducedMotion = !!reduced;
+  if (state.reducedMotion) {
+    if (state.swapping) {
+      rotateOrder(state, state.direction);
+      state.completeTotal += 1;
+      state.swapping = false;
+      state.phase = 0;
+    }
+    while (state.pending.length) {
+      rotateOrder(state, state.pending.shift());
+      state.completeTotal += 1;
+    }
+    state.autoElapsed = 0;
+  }
+  return deriveCardSwapState(state);
+}
+
+function resetState(state) {
+  const fresh = createState({ reducedMotion: state.reducedMotion });
+  Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
+  return deriveCardSwapState(state);
+}
+
+/* ===== DOM 层 ===== */
+const stageArea = document.getElementById('stageArea');
+const sceneLabel = document.getElementById('sceneLabel');
+const liveRegion = document.getElementById('liveRegion');
+const cardEls = {};
+Array.prototype.forEach.call(document.querySelectorAll('.swap-card'), function (el) {
+  const id = el.getAttribute('data-card');
+  el.style.background = CARD_BY_ID[id].bg;
+  cardEls[id] = el;
+});
+const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const state = createState({ reducedMotion: reducedQuery.matches });
+
+function announce(text) { liveRegion.textContent = text; }
+
+function phaseText(derived) {
+  if (derived.phaseName === 'static') return '静态 · 减少动效，手动换位直接落定';
+  if (derived.phaseName === 'leaving') {
+    return derived.direction > 0 ? '换位中 · 队首滑出，层级未翻转' : '换位中 · 队尾滑入，层级未翻转';
+  }
+  if (derived.phaseName === 'settling') {
+    return derived.direction > 0 ? '换位中 · 已沉到队尾层级' : '换位中 · 已升到队首层级';
+  }
+  if (derived.phaseName === 'paused') return '悬停暂停 · 自动倒计时冻结';
+  return '等待自动轮换 · 队首「' + derived.frontName + '」';
+}
+
+function render() {
+  const derived = deriveCardSwapState(state);
+  derived.cards.forEach(function (card) {
+    const el = cardEls[card.id];
+    el.style.transform = 'translate(-50%,-50%) translate(' + card.x.toFixed(2) + 'px,'
+      + card.y.toFixed(2) + 'px) rotate(' + card.rotate.toFixed(2) + 'deg) scale('
+      + card.scale.toFixed(4) + ')';
+    el.style.opacity = card.opacity.toFixed(3);
+    el.style.zIndex = card.zIndex;
+    el.setAttribute('aria-hidden', String(card.index !== 0));
+  });
+  sceneLabel.textContent = phaseText(derived);
+  document.getElementById('readPhase').textContent = phaseText(derived);
+  document.getElementById('readOrder').textContent = derived.cards.map(function (c) {
+    return c.name;
+  }).join(' → ');
+  document.getElementById('readFront').textContent = derived.frontName;
+  document.getElementById('readProgress').textContent = derived.swapping
+    ? Math.round(derived.phase * 100) + '%（' + (derived.direction > 0 ? '正向' : '反向') + '）'
+    : '—';
+  document.getElementById('readLayer').textContent = !derived.swapping ? '按队列下标'
+    : derived.layerFlipped ? '已过半翻转' : '未翻转';
+  document.getElementById('readPending').textContent = derived.pendingCount + ' / ' + MAX_PENDING + ' 次';
+  document.getElementById('readCountdown').textContent = derived.autoRemaining == null
+    ? '不自动轮换'
+    : derived.swapping ? '换位落定后重计'
+    : state.hoverPaused ? '悬停暂停中（剩 ' + derived.autoRemaining.toFixed(1) + ' 秒）'
+    : derived.autoRemaining.toFixed(1) + ' 秒';
+  document.getElementById('readParams').textContent =
+    '间隔 ' + state.autoInterval + ' 秒 · 换位 ' + state.swapDuration + ' 秒';
+  document.getElementById('phaseBarFill').style.width = (derived.phase * 100) + '%';
+  document.getElementById('countAuto').textContent = state.autoTotal;
+  document.getElementById('countManual').textContent = state.manualTotal;
+  document.getElementById('countComplete').textContent = state.completeTotal;
+  document.getElementById('countQueued').textContent = state.queuedTotal;
+  document.getElementById('countRejected').textContent = state.rejectedTotal;
+  document.getElementById('countPause').textContent = state.pauseTotal;
+  document.getElementById('countKeys').textContent = state.keyboardTotal;
+  document.getElementById('countParams').textContent = state.paramSwitchTotal;
+  return derived;
+}
+
+function manualSwap(direction, viaKeyboard) {
+  if (viaKeyboard) state.keyboardTotal += 1;
+  const outcome = triggerSwap(state, direction, 'manual');
+  const derived = render();
+  if (outcome.result === 'queued') {
+    announce('当前换位未落定，已排队第 ' + derived.pendingCount + ' 次，不打断当前卡片。');
+  } else if (outcome.result === 'rejected') {
+    announce('排队已满 3 次，本次触发被拒绝。');
+  } else if (outcome.result === 'settled') {
+    announce('已直接换位，队首为「' + derived.frontName + '」。');
+  } else {
+    announce(direction > 0 ? '开始换位，队首卡滑出。' : '开始反向换位，队尾卡滑入。');
+  }
+}
+
+stageArea.addEventListener('click', function () { manualSwap(1, false); });
+stageArea.addEventListener('pointerenter', function () {
+  const before = state.pauseTotal;
+  setHoverPaused(state, true);
+  render();
+  if (state.pauseTotal > before) announce('悬停暂停自动轮换倒计时。');
+});
+stageArea.addEventListener('pointerleave', function () {
+  setHoverPaused(state, false);
+  render();
+});
+stageArea.addEventListener('keydown', function (event) {
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ') {
+    event.preventDefault();
+    manualSwap(1, true);
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    manualSwap(-1, true);
+  }
+});
+
+function bindSegmented(groupId, attr, key, label) {
+  const group = document.getElementById(groupId);
+  group.addEventListener('click', function (event) {
+    const btn = event.target.closest('button[data-' + attr + ']');
+    if (!btn) return;
+    setParam(state, key, Number(btn.getAttribute('data-' + attr)));
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    render();
+    announce(label + '已切换。');
+  });
+}
+bindSegmented('intervalGroup', 'interval', 'autoInterval', '自动轮换间隔');
+bindSegmented('durationGroup', 'duration', 'swapDuration', '单次换位时长');
+
+document.getElementById('nextBtn').addEventListener('click', function () { manualSwap(1, false); });
+document.getElementById('prevBtn').addEventListener('click', function () { manualSwap(-1, false); });
+document.getElementById('burstBtn').addEventListener('click', function () {
+  manualSwap(1, false);
+  manualSwap(1, false);
+  manualSwap(1, false);
+});
+document.getElementById('resetBtn').addEventListener('click', function () {
+  resetState(state);
+  [['intervalGroup', 'data-interval', state.autoInterval],
+   ['durationGroup', 'data-duration', state.swapDuration]].forEach(function (cfg) {
+    const group = document.getElementById(cfg[0]);
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.getAttribute(cfg[1])) === cfg[2]));
+    });
+  });
+  render();
+  announce('已重置队列与计数。');
+});
+
+reducedQuery.addEventListener('change', function (event) {
+  setReducedMotion(state, event.matches);
+  render();
+  announce(event.matches
+    ? '减少动效开启，不自动轮换，手动换位直接落定。'
+    : '减少动效关闭，自动轮换恢复。');
+});
+
+let lastTimestamp = null;
+function frame(timestamp) {
+  if (lastTimestamp == null) lastTimestamp = timestamp;
+  const elapsed = Math.min(.25, (timestamp - lastTimestamp) / 1000);
+  lastTimestamp = timestamp;
+  advance(state, elapsed);
+  render();
+  window.requestAnimationFrame(frame);
+}
+render();
+window.requestAnimationFrame(frame);
+</script>
+</body>
+</html>
