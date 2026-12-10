@@ -267,6 +267,7 @@ const curated=[
   {id:'scroll-area-lab',events:['scrollAreaStage','deriveScrollAreaState','hideDeadline','minThumbHeight','rawThumbHeight','thumbTravel','trackPageTotal','autoHideTotal','postponeTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/scroll-area']},
   {id:'popover-lab',events:['popoverStage','derivePopoverState','preferredSide','shiftAmount','arrowMiss','outsideCloseTotal','escCloseTotal','toggleCloseTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/popover']},
   {id:'combobox-lab',events:['comboboxStage','deriveComboboxState','generation','pendingGeneration','staleDiscardedTotal','highlightIntent','activeDescendant','dirtySelection','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/combobox']},
+  {id:'select-lab',events:['selectStage','deriveSelectState','selectedId','highlightIntent','typeBuffer','typeaheadHitTotal','directTypeaheadTotal','escCloseTotal','aria-live','prefers-reduced-motion','ark-ui.com/docs/components/select']},
 ];
 
 for(const item of curated){
