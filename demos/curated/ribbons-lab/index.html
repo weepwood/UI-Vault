@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线丝带轨迹 · 路径点寿命与宽度派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 image-trail-lab / decay-card-lab 同族；
+   场景为虚构「雾港夜航」光带，--focus 是键盘虚拟指针标记与焦点环。
+   状态事实：路径点队列每点只存 {x, y, bornAt, stroke}（位置、
+   出生时刻与所属笔号），不存速度、不存宽度、不存轮廓。轮廓按笔
+   分组派生、总长只算笔内，多笔同队列不跨笔连线。呈现全部派生：
+   - 点速度 = 与前一点的距离 / 出生时刻差（首点借用下一点速度）；
+   - 半宽 = 最大半宽 × 速度因子 × 年龄因子；
+   - 轮廓 = 每点沿相邻点法线方向 ± 半宽的偏移点连成的多边形。
+   宽度口径（可切换对照）：
+   - 快划细：速度因子 = 1 - 0.65×clamp(速度/1600)，静止最宽、快划收细；
+   - 快划宽：速度因子 = 0.35 + 0.65×clamp(速度/1600)，快划最宽。
+   年龄因子 = (1 - 年龄/寿命)^0.8：头部最宽、尾部逐点收细到 0，
+   停下后整条丝带随点老化收细，寿命到期的尾部点逐个回收计数。
+   点距口径：采样距上一插入点 <6px 合并（不插点、锚点不动，
+   慢移靠累计距离最终插点，合并单独计数）；单段 >28px 时沿线段
+   插值补点使相邻点距 <=28px，补点出生时刻按段内比例插值，
+   补点与直接插点分别计数——快划不断带、慢划不堆点。
+   锚点口径：进入舞台首个采样起笔插点；间隔 >250ms、离开舞台
+   或失焦断笔，下一采样重新起笔、不跨笔连线；队列全部回收后
+   下一采样同样重新起笔。点数上限 600，超限丢弃最旧并计数。
+   采样带模拟时间戳入队、固定步长 dt=1/120s 处理，同一采样表
+   30/60/120fps 切分终态逐位一致（数值断言覆盖）；单帧最多
+   补 24 步，超出丢弃计数。
+   键盘口径：聚焦舞台激活虚拟指针并起笔，方向键移动 24px
+   （Shift 72px），采样同队列同口径，速度由出生时刻差派生，
+   连按等价持续划动；失焦断笔撤销虚拟指针。
+   减少动效：不生成丝带，只呈现静态样本光带；采样照常处理，
+   被抑制的插点单独计数，可对照「本应生成多少点」。
+   舞台逻辑坐标固定 720x432，距离与速度按此折算与显示尺寸无关。
+   布局阈值：<=860px 双栏堆叠。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#ribbonStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden;touch-action:none;cursor:crosshair}
+#ribbonStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.stage-area{position:relative;height:360px;overflow:hidden;border-radius:10px}
+.stage-grid{position:absolute;inset:0;background:
+  repeating-linear-gradient(to right,rgba(94,234,212,.06) 0 1px,transparent 1px 36px),
+  repeating-linear-gradient(to bottom,rgba(94,234,212,.06) 0 1px,transparent 1px 36px)}
+#ribbonCanvas{position:absolute;inset:0;width:100%;height:100%}
+.virtual-pointer{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2.4px solid #f59e0b;border-radius:50%;pointer-events:none;display:none;z-index:999}
+.virtual-pointer::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f59e0b}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.pool-bar{height:10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden;margin:0 0 16px}
+.pool-bar i{display:block;height:100%;width:0;background:linear-gradient(to right,#14b8a6,#b45309)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 18px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .stage-area{height:300px}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Ribbons</p>
+  <h1>在线丝带轨迹 · 路径点寿命与宽度派生</h1>
+  <p class="intro">在舞台里划动，指针会拖出一条连续丝带，停下后逐渐收细消失。路径点只存位置与出生时刻：每点的速度由相邻点距离与时刻差派生，半宽由速度与年龄派生，轮廓由法线偏移派生。宽度口径可切换「快划细 / 快划宽」对照；点距过近合并、过远插值补点，尾部按寿命逐点回收。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="丝带轨迹舞台">
+      <h2 class="card-title">虚构雾港夜航 · 光带</h2>
+      <p class="card-sub">在舞台里任意划动：先慢慢挪，再快速甩，观察丝带宽度如何随速度变化；停下后看它从尾部收细回收。也可以聚焦舞台用方向键连按驱动，或点「模拟划过」注入一笔标准波形路径对照读数。</p>
+
+      <div id="ribbonStage" tabindex="0" role="application"
+           aria-label="丝带轨迹舞台。指针划过时拖出连续丝带，宽度由划动速度与路径点年龄派生，停下后收细消失。聚焦后方向键移动虚拟指针，Shift 加方向键移动更快，同样拖出丝带。">
+        <p class="stage-scene" id="sceneLabel">静止 · 路径点 0</p>
+        <div class="stage-area" id="stageArea">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <canvas id="ribbonCanvas" width="1440" height="864" aria-hidden="true"></canvas>
+          <div class="virtual-pointer" id="virtualPointer" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：聚焦舞台激活虚拟指针并起笔，方向键移动 24px、Shift+方向键 72px，采样与真实指针同队列同口径，失焦断笔撤销。参数变更、清空与模拟划过经 aria-live 播报，逐点插入不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>路径点数</dt><dd id="readPoints">—</dd>
+        <dt>丝带总长</dt><dd id="readLength">—</dd>
+        <dt>头部速度</dt><dd id="readHeadSpeed">—</dd>
+        <dt>当前最大半宽</dt><dd id="readMaxHalf">—</dd>
+        <dt>宽度口径</dt><dd id="readMode">—</dd>
+        <dt>输入来源</dt><dd id="readSource">—</dd>
+      </dl>
+      <div class="pool-bar" aria-hidden="true"><i id="poolBarFill"></i></div>
+
+      <div class="control-group">
+        <span class="control-label" id="modeLabel">宽度口径（速度如何影响半宽）</span>
+        <div class="segmented" role="group" aria-labelledby="modeLabel" id="modeGroup">
+          <button type="button" data-mode="fastThin" aria-pressed="true">快划细</button>
+          <button type="button" data-mode="fastWide" aria-pressed="false">快划宽</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="lifeLabel">路径点寿命（出生到尾部回收）</span>
+        <div class="segmented" role="group" aria-labelledby="lifeLabel" id="lifeGroup">
+          <button type="button" data-life="0.8" aria-pressed="false">0.8s 短</button>
+          <button type="button" data-life="1.4" aria-pressed="true">1.4s 中</button>
+          <button type="button" data-life="2.4" aria-pressed="false">2.4s 长</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="widthLabel">最大半宽（速度与年龄因子全满时）</span>
+        <div class="segmented" role="group" aria-labelledby="widthLabel" id="widthGroup">
+          <button type="button" data-width="10" aria-pressed="false">10px 窄</button>
+          <button type="button" data-width="16" aria-pressed="true">16px 中</button>
+          <button type="button" data-width="24" aria-pressed="false">24px 宽</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="sweepBtn">模拟划过</button>
+        <button type="button" class="btn" id="clearBtn">清空</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>插入点</span><strong id="countInserted">0</strong></div>
+        <div><span>插值补点</span><strong id="countInterp">0</strong></div>
+        <div><span>合并采样</span><strong id="countMerged">0</strong></div>
+        <div><span>尾部回收</span><strong id="countRecycled">0</strong></div>
+        <div><span>起笔 / 断笔</span><strong id="countStrokes">0 / 0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>参数变更</span><strong id="countParams">0</strong></div>
+        <div><span>丢弃时间</span><strong id="countDropped">0 ms</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：路径点只存位置与出生时刻，速度、半宽与轮廓全派生。采样距上一插入点 &lt;6px 合并，单段 &gt;28px 插值补点；间隔 &gt;250ms 或离开舞台断笔、重入重新起笔，不跨笔连线。尾部点寿命到期逐个回收。减少动效时不生成丝带、只呈现静态样本光带。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 Ribbons 一类丝带轨迹效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「指针划过拖出连续丝带、停下后收细消失」的概念，路径点寿命与宽度派生口径、场景与文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_W = 720, STAGE_H = 432;
+const DT = 1 / 120;                   /* 固定步长 s */
+const MAX_STEPS_PER_FRAME = 24;       /* 单帧最多补步，超出丢弃计数 */
+const NEW_STROKE_GAP_MS = 250;        /* 大于此间隔视为断笔，重新起笔 */
+const MIN_DIST = 6;                   /* 采样距上一插入点小于此值则合并 */
+const MAX_DIST = 28;                  /* 单段超过此值插值补点 */
+const MAX_POINTS = 600;               /* 点数上限，超限丢弃最旧计数 */
+const SPEED_FULL = 1600;              /* 速度因子满量程 px/s */
+const AGE_POWER = 0.8;                /* 年龄收细指数 */
+
+function createState(options) {
+  const o = options || {};
+  return {
+    life: o.life == null ? 1.4 : o.life,
+    maxHalfWidth: o.maxHalfWidth == null ? 16 : o.maxHalfWidth,
+    widthMode: o.widthMode || 'fastThin',
+    reducedMotion: !!o.reducedMotion,
+    points: [],           /* 每点只存 {x,y,bornAt,stroke}，其余全派生 */
+    currentStroke: 0,
+    queue: [],            /* 待处理采样 {x,y,t,source}，t 为模拟 ms */
+    anchor: null,         /* 上一插入点 {x,y,t}；null 表示待起笔 */
+    lastSampleT: null,
+    insertedTotal: 0,
+    interpolatedTotal: 0, /* 插值补出的点（不含段端点） */
+    mergedTotal: 0,       /* 距锚点过近被合并的采样 */
+    recycledTotal: 0,     /* 寿命到期尾部回收 */
+    cappedTotal: 0,       /* 超过点数上限丢弃最旧 */
+    strokeTotal: 0,
+    breakTotal: 0,
+    suppressedTotal: 0,   /* 减少动效下被抑制的插点数 */
+    source: 'none',
+    simTime: 0,
+    accumulator: 0,
+    droppedMs: 0
+  };
+}
+
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+/* 速度因子：快划细与快划宽互为镜像，满量程 SPEED_FULL。 */
+function speedFactor(mode, speed) {
+  const n = clamp01(speed / SPEED_FULL);
+  return mode === 'fastWide' ? 0.35 + 0.65 * n : 1 - 0.65 * n;
+}
+/* 年龄因子：头部最宽、尾部收细到 0。 */
+function ageFactor(age, life) {
+  if (life <= 0) return 0;
+  return Math.pow(clamp01(1 - age / life), AGE_POWER);
+}
+
+/* 采样入队：t 为模拟时间 ms；队列按 t 保持有序。 */
+function queueSample(state, x, y, tMs, source) {
+  const s = { x, y, t: tMs, source: source || 'pointer' };
+  let i = state.queue.length;
+  while (i > 0 && state.queue[i - 1].t > tMs) i--;
+  state.queue.splice(i, 0, s);
+  return s;
+}
+
+/* 断笔：下一采样重新起笔。离开舞台 / 失焦时调用。 */
+function breakStroke(state) {
+  if (state.anchor) { state.anchor = null; state.breakTotal++; }
+}
+
+/* 插入一个路径点；减少动效只计数不入队；超上限丢弃最旧。 */
+function insertPoint(state, x, y, tMs) {
+  if (state.reducedMotion) { state.suppressedTotal++; return null; }
+  while (state.points.length >= MAX_POINTS) {
+    state.points.shift();
+    state.cappedTotal++;
+  }
+  const p = { x, y, bornAt: tMs / 1000, stroke: state.currentStroke };
+  state.points.push(p);
+  state.insertedTotal++;
+  return p;
+}
+
+/* 处理一个到期采样：起笔、合并，或沿线段插值补点。 */
+function processSample(state, s) {
+  state.source = s.source;
+  const gap = state.lastSampleT == null ? Infinity : s.t - state.lastSampleT;
+  state.lastSampleT = s.t;
+  if (!state.anchor || gap > NEW_STROKE_GAP_MS || state.points.length === 0) {
+    if (state.anchor && gap > NEW_STROKE_GAP_MS) state.breakTotal++;
+    state.anchor = { x: s.x, y: s.y, t: s.t };
+    state.strokeTotal++;
+    state.currentStroke++;
+    insertPoint(state, s.x, s.y, s.t);
+    return;
+  }
+  const dx = s.x - state.anchor.x, dy = s.y - state.anchor.y;
+  const segLen = Math.hypot(dx, dy);
+  if (segLen < MIN_DIST) { state.mergedTotal++; return; }
+  const n = Math.ceil(segLen / MAX_DIST);
+  for (let k = 1; k <= n; k++) {
+    const f = k / n;
+    insertPoint(state,
+      state.anchor.x + dx * f,
+      state.anchor.y + dy * f,
+      state.anchor.t + (s.t - state.anchor.t) * f);
+    if (k < n) state.interpolatedTotal++;
+  }
+  state.anchor = { x: s.x, y: s.y, t: s.t };
+}
+
+/* 每点派生：速度（同笔相邻点距离/时刻差）、半宽。
+   每笔首点无前点，借用同笔下一点速度；孤点速度为 0。 */
+function derivePoints(state, now) {
+  const pts = state.points;
+  const speeds = pts.map((p, i) => {
+    if (i === 0 || pts[i - 1].stroke !== p.stroke) return 0;
+    const q = pts[i - 1];
+    const dt = Math.max(p.bornAt - q.bornAt, 1e-4);
+    return Math.hypot(p.x - q.x, p.y - q.y) / dt;
+  });
+  for (let i = 0; i < pts.length; i++) {
+    if ((i === 0 || pts[i - 1].stroke !== pts[i].stroke) &&
+        i + 1 < pts.length && pts[i + 1].stroke === pts[i].stroke) {
+      speeds[i] = speeds[i + 1];
+    }
+  }
+  return pts.map((p, i) => {
+    const age = now - p.bornAt;
+    return {
+      x: p.x, y: p.y, age, speed: speeds[i], stroke: p.stroke,
+      halfWidth: state.maxHalfWidth * speedFactor(state.widthMode, speeds[i]) *
+        ageFactor(age, state.life)
+    };
+  });
+}
+
+/* 轮廓派生：每点沿相邻点法线 ± 半宽偏移，左侧尾->头、右侧头->尾。 */
+function buildOutline(derived) {
+  const n = derived.length;
+  if (n < 2) return [];
+  const left = [], right = [];
+  for (let i = 0; i < n; i++) {
+    const prev = derived[Math.max(i - 1, 0)];
+    const next = derived[Math.min(i + 1, n - 1)];
+    let dx = next.x - prev.x, dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) { dx = 1; dy = 0; } else { dx /= len; dy /= len; }
+    const nx = -dy, ny = dx, hw = derived[i].halfWidth;
+    left.push({ x: derived[i].x + nx * hw, y: derived[i].y + ny * hw });
+    right.push({ x: derived[i].x - nx * hw, y: derived[i].y - ny * hw });
+  }
+  return left.concat(right.reverse());
+}
+
+/* 一步：处理到期采样，回收寿命到期的尾部点。 */
+function stepRibbon(state, dt) {
+  const simMs = state.simTime * 1000;
+  while (state.queue.length && state.queue[0].t <= simMs) {
+    processSample(state, state.queue.shift());
+  }
+  while (state.points.length &&
+         state.simTime - state.points[0].bornAt >= state.life) {
+    state.points.shift();
+    state.recycledTotal++;
+  }
+  state.simTime += dt;
+}
+
+/* 累加器推进：帧间隔只决定补步数；超限丢弃并计数。返回实际步数。 */
+function advance(state, frameMs) {
+  state.accumulator += frameMs / 1000;
+  let steps = Math.floor(state.accumulator / DT);
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedMs += (steps - MAX_STEPS_PER_FRAME) * DT * 1000;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  } else {
+    state.accumulator -= steps * DT;
+  }
+  for (let s = 0; s < steps; s++) stepRibbon(state, DT);
+  return steps;
+}
+
+/* 注入一笔标准划过：正弦波形路径，供按钮与数值断言复用。 */
+function queueSweep(state, speedPxS, source) {
+  const v = speedPxS || 720;
+  const x0 = 60, x1 = STAGE_W - 60, midY = STAGE_H / 2, amp = 90;
+  const durMs = (x1 - x0) / v * 1000;
+  const startMs = state.simTime * 1000 + 16;
+  let n = 0;
+  for (let t = 0; t <= durMs; t += 16) {
+    const f = t / durMs;
+    queueSample(state, x0 + (x1 - x0) * f,
+      midY + amp * Math.sin(f * Math.PI * 2), startMs + t, source || 'simulated');
+    n++;
+  }
+  queueSample(state, x1, midY, startMs + durMs, source || 'simulated');
+  return n + 1;
+}
+
+/* 派生读数：轮廓、总长、头部速度、最大半宽与阶段，同源派生。 */
+function deriveRibbonState(state) {
+  const now = state.simTime;
+  const points = derivePoints(state, now);
+  const outlines = [];
+  let group = [];
+  for (const p of points) {
+    if (group.length && group[0].stroke !== p.stroke) {
+      if (group.length >= 2) outlines.push(buildOutline(group));
+      group = [];
+    }
+    group.push(p);
+  }
+  if (group.length >= 2) outlines.push(buildOutline(group));
+  let totalLength = 0;
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].stroke !== points[i - 1].stroke) continue;
+    totalLength += Math.hypot(points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y);
+  }
+  const head = points.length ? points[points.length - 1] : null;
+  const maxHalf = points.length ?
+    Math.max.apply(null, points.map((p) => p.halfWidth)) : 0;
+  let phase;
+  if (state.reducedMotion) phase = '静态（减少动效）';
+  else if (!points.length) phase = '静止';
+  else if (state.anchor && state.lastSampleT != null &&
+           now * 1000 - state.lastSampleT <= NEW_STROKE_GAP_MS) phase = '拖出中';
+  else phase = '收尾回收中';
+  return {
+    points, outlines, totalLength,
+    pointCount: points.length,
+    poolRatio: points.length / MAX_POINTS,
+    headSpeed: head ? head.speed : 0,
+    headHalfWidth: head ? head.halfWidth : 0,
+    maxHalfWidthNow: maxHalf,
+    oldestAge: points.length ? points[0].age : 0,
+    phase
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createState, queueSample, processSample, breakStroke, insertPoint, derivePoints, buildOutline, stepRibbon, advance, queueSweep, deriveRibbonState, speedFactor, ageFactor, DT, MIN_DIST, MAX_DIST, MAX_POINTS };
+}
+
+/* ===== 页面层 ===== */
+if (typeof document !== 'undefined') {
+  const stage = document.getElementById('ribbonStage');
+  const stageArea = document.getElementById('stageArea');
+  const sceneLabel = document.getElementById('sceneLabel');
+  const liveRegion = document.getElementById('liveRegion');
+  const virtualPointer = document.getElementById('virtualPointer');
+  const canvas = document.getElementById('ribbonCanvas');
+  const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let state = createState({ reducedMotion: reduceMotion.matches });
+  let rafId = null, lastFrameT = null;
+  let epochStamp = performance.now();
+  let virtual = null;
+  const counters = { keys: 0, params: 0, clears: 0 };
+
+  function announce(msg) { liveRegion.textContent = msg; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function simMsOf(timeStamp) { return timeStamp - epochStamp; }
+
+  function drawRibbon(outlines, head) {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+    const grad = ctx.createLinearGradient(0, 0, STAGE_W, 0);
+    grad.addColorStop(0, 'rgba(20,184,166,.85)');
+    grad.addColorStop(0.6, 'rgba(94,234,212,.9)');
+    grad.addColorStop(1, 'rgba(245,158,11,.9)');
+    for (const outline of outlines) {
+      if (outline.length < 4) continue;
+      ctx.beginPath();
+      ctx.moveTo(outline[0].x, outline[0].y);
+      for (let i = 1; i < outline.length; i++) ctx.lineTo(outline[i].x, outline[i].y);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(236,253,245,.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    if (head && head.halfWidth > 0.5) {
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, head.halfWidth, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(245,158,11,.9)';
+      ctx.fill();
+    }
+  }
+
+  /* 减少动效静态样本：正弦路径 + 年龄收细的半宽，同轮廓派生口径。 */
+  function drawStatic() {
+    const pts = [];
+    for (let i = 0; i <= 60; i++) {
+      const f = i / 60;
+      pts.push({
+        x: 60 + (STAGE_W - 120) * f,
+        y: STAGE_H / 2 + 90 * Math.sin(f * Math.PI * 2),
+        halfWidth: state.maxHalfWidth * Math.pow(f, 0.8)
+      });
+    }
+    drawRibbon([buildOutline(pts)], pts[pts.length - 1]);
+  }
+
+  function render() {
+    const d = deriveRibbonState(state);
+    if (state.reducedMotion) drawStatic();
+    else drawRibbon(d.outlines, d.points.length ? d.points[d.points.length - 1] : null);
+    sceneLabel.textContent = d.phase + ' · 路径点 ' + d.pointCount +
+      ' · 总长 ' + Math.round(d.totalLength) + ' px';
+    document.getElementById('readPhase').textContent = d.phase;
+    document.getElementById('readPoints').textContent =
+      d.pointCount + ' / ' + MAX_POINTS + '（上限）';
+    document.getElementById('readLength').textContent = Math.round(d.totalLength) + ' px';
+    document.getElementById('readHeadSpeed').textContent =
+      d.pointCount ? Math.round(d.headSpeed) + ' px/s' : '—';
+    document.getElementById('readMaxHalf').textContent =
+      d.pointCount ? d.maxHalfWidthNow.toFixed(1) + ' px（上限 ' + state.maxHalfWidth + '）' : '—';
+    document.getElementById('readMode').textContent =
+      (state.widthMode === 'fastWide' ? '快划宽' : '快划细') +
+      ' · 寿命 ' + state.life + 's · 最大半宽 ' + state.maxHalfWidth + 'px';
+    document.getElementById('readSource').textContent =
+      state.source === 'pointer' ? '真实指针' :
+      state.source === 'keyboard' ? '键盘虚拟指针' :
+      state.source === 'simulated' ? '模拟划过' : '无';
+    document.getElementById('poolBarFill').style.width = (d.poolRatio * 100).toFixed(1) + '%';
+    document.getElementById('countInserted').textContent = state.insertedTotal;
+    document.getElementById('countInterp').textContent = state.interpolatedTotal;
+    document.getElementById('countMerged').textContent = state.mergedTotal;
+    document.getElementById('countRecycled').textContent = state.recycledTotal;
+    document.getElementById('countStrokes').textContent = state.strokeTotal + ' / ' + state.breakTotal;
+    document.getElementById('countKeys').textContent = counters.keys;
+    document.getElementById('countParams').textContent = counters.params;
+    document.getElementById('countDropped').textContent = Math.round(state.droppedMs) + ' ms';
+  }
+
+  function idle() { return state.queue.length === 0 && state.points.length === 0; }
+  function frame(t) {
+    rafId = null;
+    if (lastFrameT != null) advance(state, Math.min(t - lastFrameT, 250));
+    lastFrameT = t;
+    epochStamp = t - state.simTime * 1000;
+    render();
+    if (!idle()) rafId = requestAnimationFrame(frame);
+    else lastFrameT = null;
+  }
+  function ensureLoop() {
+    if (rafId == null) {
+      epochStamp = performance.now() - state.simTime * 1000;
+      lastFrameT = null;
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function stagePos(ev) {
+    const rect = stageArea.getBoundingClientRect();
+    return {
+      x: clamp((ev.clientX - rect.left) / rect.width * STAGE_W, 0, STAGE_W),
+      y: clamp((ev.clientY - rect.top) / rect.height * STAGE_H, 0, STAGE_H)
+    };
+  }
+  stage.addEventListener('pointermove', (ev) => {
+    ensureLoop();
+    const p = stagePos(ev);
+    const t = Math.max(simMsOf(ev.timeStamp), state.simTime * 1000);
+    queueSample(state, p.x, p.y, t, 'pointer');
+  });
+  stage.addEventListener('pointerleave', () => { breakStroke(state); render(); });
+
+  function showVirtual() {
+    if (!virtual) { virtualPointer.style.display = 'none'; return; }
+    virtualPointer.style.display = 'block';
+    virtualPointer.style.left = (virtual.x / STAGE_W * 100) + '%';
+    virtualPointer.style.top = (virtual.y / STAGE_H * 100) + '%';
+  }
+  stage.addEventListener('focus', () => {
+    virtual = { x: STAGE_W / 2, y: STAGE_H / 2 };
+    ensureLoop();
+    queueSample(state, virtual.x, virtual.y, state.simTime * 1000, 'keyboard');
+    showVirtual();
+    announce('虚拟指针已激活并起笔，方向键移动拖出丝带。');
+  });
+  stage.addEventListener('blur', () => {
+    virtual = null;
+    breakStroke(state);
+    showVirtual();
+    render();
+  });
+  stage.addEventListener('keydown', (ev) => {
+    const step = ev.shiftKey ? 72 : 24;
+    const dirs = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const d = dirs[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    if (!virtual) virtual = { x: STAGE_W / 2, y: STAGE_H / 2 };
+    virtual.x = clamp(virtual.x + d[0], 0, STAGE_W);
+    virtual.y = clamp(virtual.y + d[1], 0, STAGE_H);
+    ensureLoop();
+    const t = Math.max(simMsOf(ev.timeStamp), state.simTime * 1000);
+    queueSample(state, virtual.x, virtual.y, t, 'keyboard');
+    counters.keys++;
+    showVirtual();
+  });
+
+  function bindSegmented(id, attr, apply) {
+    const group = document.getElementById(id);
+    group.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-pressed', 'true');
+      counters.params++;
+      apply(btn.dataset[attr]);
+      render();
+      ensureLoop();
+    });
+  }
+  bindSegmented('modeGroup', 'mode', (v) => {
+    state.widthMode = v;
+    announce('宽度口径改为' + (v === 'fastWide' ? '快划宽：划得越快丝带越宽。' : '快划细：划得越快丝带越细。'));
+  });
+  bindSegmented('lifeGroup', 'life', (v) => {
+    state.life = Number(v);
+    announce('路径点寿命改为 ' + v + ' 秒，已有点即时按新寿命收细与回收。');
+  });
+  bindSegmented('widthGroup', 'width', (v) => {
+    state.maxHalfWidth = Number(v);
+    announce('最大半宽改为 ' + v + 'px。');
+  });
+
+  document.getElementById('sweepBtn').addEventListener('click', () => {
+    breakStroke(state);
+    queueSweep(state, 720, 'simulated');
+    announce('已注入一笔正弦波形模拟划过，拖出一条丝带。');
+    ensureLoop();
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    const keep = { life: state.life, maxHalfWidth: state.maxHalfWidth, widthMode: state.widthMode, reducedMotion: reduceMotion.matches };
+    state = createState(keep);
+    counters.clears++;
+    announce('已清空丝带与计数。');
+    render();
+    ensureLoop();
+  });
+  reduceMotion.addEventListener('change', () => {
+    state.reducedMotion = reduceMotion.matches;
+    if (state.reducedMotion) state.points = [];
+    announce(state.reducedMotion ? '减少动效：不生成丝带，只呈现静态样本光带。' : '已恢复丝带轨迹。');
+    render();
+    ensureLoop();
+  });
+
+  render();
+}
+</script>
+</body>
+</html>

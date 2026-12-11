@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线融合球 · 标量场阈值与等值线派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 magnet-lines-lab / pixel-trail-lab 同族；
+   融合体填充为青色半透明，等值线描边为琥珀，
+   --focus 是键盘虚拟指针球标记与焦点环。
+   状态：每球只存圆心、半径与漂移速度，指针球位置同理；
+   任意点场强、等值线轮廓、连通域个数、轮廓总长
+   全部由 deriveMetaState 按标量场同源派生，不回存呈现。
+   场口径：field(x,y) = Σ r² / max(d², 4)，d² 下限 4px²
+   只软化球心奇点使峰值有限，不改变阈值轮廓的形状口径。
+   孤立球的轮廓半径 = r / sqrt(threshold)，阈值 1 时恰为 r。
+   轮廓口径：12px 网格 marching squares，边上线性插值求
+   交点；鞍点格（对角两角在阈值上）用格心场强裁决——
+   格心也在阈值上则两叶连通、轮廓绕开另外两角，
+   否则两叶分离、轮廓各绕一角。填充多边形与描边段
+   共用同一裁决，不会出现填充连通而描边分离的矛盾。
+   连通域口径：阈值上采样节点的 4-连通域个数；
+   个数变化需连续 3 帧一致才记一次融合/分离事件，
+   防轮廓擦过节点时的单帧抖动误报。改阈值/球数
+   重置基线，不把参数跳变记成融合事件。
+   漂移口径：球心钳制在 [r, 舞台-r] 内、碰壁反射速度；
+   暂停或减少动效时冻结漂移，指针球仍可移动重派生场。
+   画布内部坐标固定 720×432，网格步长 12px 整除。
+   键盘：舞台可聚焦，聚焦即在中心激活虚拟指针球，
+   方向键移动 24px、Shift+方向键 72px，钳制在舞台内；
+   真实指针在场时优先于虚拟指针球。
+   布局阈值：<=860px 双栏堆叠。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#metaBallsStage{border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px}
+#metaBallsStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#metaCanvas{display:block;width:100%;height:auto;border-radius:8px;touch-action:none;cursor:crosshair}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 20px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Meta Balls</p>
+  <h1>在线融合球 · 标量场阈值与等值线派生</h1>
+  <p class="intro">多个圆球在舞台内漂移，靠近时边缘融合拉丝。每球只存圆心与半径，任意点的场强由各球 r²/d² 叠加派生，融合轮廓是场强等于阈值的等值线，用 marching squares 在网格上逐格插值求出；连通域个数的增减记为分离与融合事件。场景为虚构，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="融合球舞台">
+      <h2 class="card-title">虚构岚山展厅 · 熔蜡灯阵列</h2>
+      <p class="card-sub">把指针移进舞台，指针球会参与场叠加、与漂移球融合；也可以聚焦舞台用方向键移动虚拟指针球。调低阈值看轮廓膨胀连片，调高看它收缩断开。</p>
+
+      <div id="metaBallsStage" tabindex="0" role="application"
+           aria-label="融合球舞台。聚焦后方向键移动虚拟指针球，场与等值线随之重派生，Shift 加方向键移动更快。">
+        <p class="stage-scene" id="sceneLabel">漂移中 · 指针球未进入</p>
+        <canvas id="metaCanvas" width="720" height="432" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">键盘：聚焦舞台即在中心激活虚拟指针球，方向键移动 24px、Shift+方向键 72px；真实指针在场时优先。连通域个数与轮廓读数常驻右侧，融合/分离事件经 aria-live 播报，逐帧漂移不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阈值</dt><dd id="readThreshold">—</dd>
+        <dt>参与球数</dt><dd id="readBalls">—</dd>
+        <dt>连通域</dt><dd id="readComponents">—</dd>
+        <dt>轮廓段数</dt><dd id="readSegments">—</dd>
+        <dt>轮廓总长</dt><dd id="readContour">—</dd>
+        <dt>节点场强峰值</dt><dd id="readPeak">—</dd>
+        <dt>指针球</dt><dd id="readPointer">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="labelThreshold">场强阈值</span>
+        <div class="segmented" role="group" aria-labelledby="labelThreshold" id="thresholdGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelCount">漂移球数</span>
+        <div class="segmented" role="group" aria-labelledby="labelCount" id="countGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelSpeed">漂移速度</span>
+        <div class="segmented" role="group" aria-labelledby="labelSpeed" id="speedGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelDrift">漂移</span>
+        <div class="segmented" role="group" aria-labelledby="labelDrift" id="driftGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelGrid">采样网格</span>
+        <div class="segmented" role="group" aria-labelledby="labelGrid" id="gridGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelReduce">减少动效（手动）</span>
+        <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 MetaBalls 一类融合球效果（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，标量场与等值线口径、状态模型与文案均为原创，场景为虚构。状态只在页面内存，不联网、不保存。</p>
+</div>
+<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+<script>
+'use strict';
+const STAGE_W=720,STAGE_H=432;
+const GRID_STEP=12; /* marching squares 网格步长，整除舞台 */
+const POINTER_R=36;
+
+const state={
+  /* 预置 8 球：圆心、半径、漂移速度（px/s）为事实输入 */
+  balls:[
+    {x:150,y:140,r:42,vx:38,vy:26},
+    {x:238,y:176,r:34,vx:-30,vy:34},
+    {x:430,y:120,r:46,vx:-42,vy:22},
+    {x:560,y:250,r:38,vx:34,vy:-30},
+    {x:300,y:320,r:30,vx:46,vy:-24},
+    {x:120,y:330,r:36,vx:28,vy:-38},
+    {x:620,y:110,r:28,vx:-36,vy:40},
+    {x:480,y:350,r:32,vx:-26,vy:-34},
+  ],
+  ballCount:6,        /* 参与漂移的球数：4 | 6 | 8 */
+  threshold:1.0,      /* 场强阈值：0.7 | 1.0 | 1.4 */
+  speed:1,            /* 漂移速度倍率：0.5 | 1 | 2 */
+  drifting:true,      /* 漂移开关 */
+  showGrid:false,     /* 显示采样网格与阈值上节点 */
+  pointer:null,       /* 真实指针位置 {x,y}，不在场为 null */
+  virtual:null,       /* 键盘虚拟指针球 {x,y}，未激活为 null */
+  reduceMotion:false,
+};
+const counters={
+  mergeTotal:0,         /* 融合事件（连通域减少，3 帧防抖后记一次） */
+  splitTotal:0,         /* 分离事件（连通域增加） */
+  enterTotal:0,         /* 真实指针进入舞台 */
+  leaveTotal:0,         /* 真实指针离开舞台 */
+  keyboardMoveTotal:0,  /* 方向键移动虚拟指针球 */
+  paramChangeTotal:0,   /* 阈值/球数/速度/漂移/网格/减少动效调整 */
+};
+
+/* PURE-BEGIN */
+/* 标量场：Σ r²/max(d²,4)；d² 下限只软化球心奇点 */
+function fieldAt(x,y,balls){
+  let sum=0;
+  for(const ball of balls){
+    const dx=x-ball.x,dy=y-ball.y;
+    sum+=ball.r*ball.r/Math.max(dx*dx+dy*dy,4);
+  }
+  return sum;
+}
+
+/* 孤立球的等值线半径：r²/R²=threshold => R=r/sqrt(threshold) */
+function contourRadius(ball,threshold){
+  return ball.r/Math.sqrt(threshold);
+}
+
+/* 边上线性插值交点：va、vb 分居阈值两侧时才调用 */
+function edgeCrossing(ax,ay,va,bx,by,vb,threshold){
+  const t=(threshold-va)/(vb-va);
+  return {x:ax+(bx-ax)*t,y:ay+(by-ay)*t};
+}
+
+/* 单格 marching squares。values 为四角场强 [左上,右上,右下,左下]，
+   centerValue 为格心场强（鞍点裁决用）。
+   返回 {segments:[[p,q],...], polygons:[[p,...],...]}，
+   填充多边形与描边段共用同一鞍点裁决。 */
+function marchingCell(values,centerValue,x,y,step,threshold){
+  const corners=[
+    {x:x,y:y},{x:x+step,y:y},{x:x+step,y:y+step},{x:x,y:y+step},
+  ];
+  const above=values.map(v=>v>=threshold);
+  /* 边 0 上(0-1)、1 右(1-2)、2 下(2-3)、3 左(3-0) */
+  const edgePairs=[[0,1],[1,2],[2,3],[3,0]];
+  const crossings=edgePairs.map(([a,b])=>
+    above[a]===above[b]?null:
+    edgeCrossing(corners[a].x,corners[a].y,values[a],
+      corners[b].x,corners[b].y,values[b],threshold));
+  const crossingEdges=[0,1,2,3].filter(e=>crossings[e]!==null);
+  const segments=[];
+  const polygons=[];
+  if(crossingEdges.length===0){
+    if(above[0])polygons.push(corners.slice());
+    return {segments,polygons};
+  }
+  const saddle=crossingEdges.length===4;
+  const centerAbove=centerValue>=threshold;
+  if(!saddle){
+    segments.push([crossings[crossingEdges[0]],crossings[crossingEdges[1]]]);
+  }else if(above[0]===above[2]&&above[0]){
+    /* 左上+右下在阈值上：格心也在则绕开右上/左下，否则各绕一角 */
+    if(centerAbove){
+      segments.push([crossings[0],crossings[1]],[crossings[2],crossings[3]]);
+    }else{
+      segments.push([crossings[3],crossings[0]],[crossings[1],crossings[2]]);
+    }
+  }else{
+    /* 右上+左下在阈值上：与上一情形镜像 */
+    if(centerAbove){
+      segments.push([crossings[3],crossings[0]],[crossings[1],crossings[2]]);
+    }else{
+      segments.push([crossings[0],crossings[1]],[crossings[2],crossings[3]]);
+    }
+  }
+  if(saddle&&!centerAbove){
+    /* 两叶分离：每叶是「角 + 相邻两边交点」的三角形 */
+    for(let i=0;i<4;i++){
+      if(!above[i])continue;
+      polygons.push([corners[i],crossings[(i+3)%4],crossings[i]]);
+    }
+  }else{
+    /* 沿四角遍历：阈值上角入多边形，跨边时插入交点 */
+    const polygon=[];
+    for(let i=0;i<4;i++){
+      if(above[i])polygon.push(corners[i]);
+      if(crossings[i]!==null)polygon.push(crossings[i]);
+    }
+    polygons.push(polygon);
+  }
+  return {segments,polygons};
+}
+
+/* 阈值上节点的 4-连通域个数（对角相接不算连通） */
+function countComponents(grid,cols,rows,threshold){
+  const seen=new Uint8Array(cols*rows);
+  let components=0;
+  for(let start=0;start<grid.length;start++){
+    if(grid[start]<threshold||seen[start])continue;
+    components++;
+    const stack=[start];
+    seen[start]=1;
+    while(stack.length>0){
+      const idx=stack.pop();
+      const col=idx%cols,row=(idx-col)/cols;
+      const neighbors=[];
+      if(col>0)neighbors.push(idx-1);
+      if(col<cols-1)neighbors.push(idx+1);
+      if(row>0)neighbors.push(idx-cols);
+      if(row<rows-1)neighbors.push(idx+cols);
+      for(const next of neighbors){
+        if(grid[next]>=threshold&&!seen[next]){
+          seen[next]=1;
+          stack.push(next);
+        }
+      }
+    }
+  }
+  return components;
+}
+
+/* 指针球优先级：真实指针 > 虚拟指针 > 无 */
+function pointerBall(s){
+  if(s.pointer!==null)
+    return {x:s.pointer.x,y:s.pointer.y,r:POINTER_R,kind:'pointer'};
+  if(s.virtual!==null)
+    return {x:s.virtual.x,y:s.virtual.y,r:POINTER_R,kind:'virtual'};
+  return null;
+}
+
+function deriveMetaState(s){
+  const active=s.balls.slice(0,s.ballCount);
+  const pointer=pointerBall(s);
+  const balls=pointer===null?active:active.concat([pointer]);
+  const cols=STAGE_W/GRID_STEP+1,rows=STAGE_H/GRID_STEP+1;
+  const grid=new Float64Array(cols*rows);
+  let peak=0,aboveCount=0;
+  for(let row=0;row<rows;row++){
+    for(let col=0;col<cols;col++){
+      const value=fieldAt(col*GRID_STEP,row*GRID_STEP,balls);
+      grid[row*cols+col]=value;
+      if(value>peak)peak=value;
+      if(value>=s.threshold)aboveCount++;
+    }
+  }
+  const segments=[],polygons=[];
+  let contourLength=0;
+  for(let row=0;row<rows-1;row++){
+    for(let col=0;col<cols-1;col++){
+      const x=col*GRID_STEP,y=row*GRID_STEP;
+      const values=[
+        grid[row*cols+col],grid[row*cols+col+1],
+        grid[(row+1)*cols+col+1],grid[(row+1)*cols+col],
+      ];
+      const center=fieldAt(x+GRID_STEP/2,y+GRID_STEP/2,balls);
+      const cell=marchingCell(values,center,x,y,GRID_STEP,s.threshold);
+      for(const segment of cell.segments){
+        segments.push(segment);
+        contourLength+=Math.hypot(
+          segment[1].x-segment[0].x,segment[1].y-segment[0].y);
+      }
+      for(const polygon of cell.polygons)polygons.push(polygon);
+    }
+  }
+  return {
+    balls,pointerKind:pointer===null?'none':pointer.kind,
+    cols,rows,grid,peak,aboveCount,segments,polygons,contourLength,
+    components:countComponents(grid,cols,rows,s.threshold),
+  };
+}
+
+/* 漂移一步：匀速移动、球心钳制在 [r, 舞台-r]、碰壁反射速度。
+   纯函数：返回新数组，不改入参。 */
+function advanceBalls(balls,dtSeconds,speedScale){
+  return balls.map(ball=>{
+    let {x,y,vx,vy}=ball;
+    x+=vx*speedScale*dtSeconds;
+    y+=vy*speedScale*dtSeconds;
+    if(x<ball.r){x=ball.r;vx=Math.abs(vx);}
+    if(x>STAGE_W-ball.r){x=STAGE_W-ball.r;vx=-Math.abs(vx);}
+    if(y<ball.r){y=ball.r;vy=Math.abs(vy);}
+    if(y>STAGE_H-ball.r){y=STAGE_H-ball.r;vy=-Math.abs(vy);}
+    return {x,y,r:ball.r,vx,vy};
+  });
+}
+/* PURE-END */
+
+/* DOM */
+const stage=document.getElementById('metaBallsStage');
+const canvas=document.getElementById('metaCanvas');
+const ctx=canvas.getContext('2d');
+const sceneLabel=document.getElementById('sceneLabel');
+const liveRegion=document.getElementById('liveRegion');
+const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+let rafId=null,lastTime=null;
+/* 连通域事件防抖呈现状态：基线 + 待确认个数/帧数 */
+let componentBaseline=null,pendingComponents=null,pendingFrames=0;
+
+function effectiveReduce(){return state.reduceMotion||systemReduce.matches;}
+function isDrifting(){return state.drifting&&!effectiveReduce();}
+
+function resetComponentBaseline(){
+  componentBaseline=null;
+  pendingComponents=null;
+  pendingFrames=0;
+}
+
+/* 连通域个数变化连续 3 帧一致才记事件，防单帧抖动误报 */
+function trackComponents(components){
+  if(componentBaseline===null){
+    componentBaseline=components;
+    return;
+  }
+  if(components===componentBaseline){
+    pendingComponents=null;
+    pendingFrames=0;
+    return;
+  }
+  if(pendingComponents!==components){
+    pendingComponents=components;
+    pendingFrames=1;
+    return;
+  }
+  pendingFrames++;
+  if(pendingFrames<3)return;
+  if(components<componentBaseline){
+    counters.mergeTotal++;
+    liveRegion.textContent='融合：连通域变为 '+components+' 个';
+  }else{
+    counters.splitTotal++;
+    liveRegion.textContent='分离：连通域变为 '+components+' 个';
+  }
+  componentBaseline=components;
+  pendingComponents=null;
+  pendingFrames=0;
+}
+
+function render(){
+  const view=deriveMetaState(state);
+  trackComponents(view.components);
+  ctx.fillStyle='#10201d';
+  ctx.fillRect(0,0,STAGE_W,STAGE_H);
+  if(state.showGrid){
+    ctx.strokeStyle='rgba(94,234,212,0.14)';
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let x=0;x<=STAGE_W;x+=GRID_STEP){ctx.moveTo(x,0);ctx.lineTo(x,STAGE_H);}
+    for(let y=0;y<=STAGE_H;y+=GRID_STEP){ctx.moveTo(0,y);ctx.lineTo(STAGE_W,y);}
+    ctx.stroke();
+    ctx.fillStyle='rgba(251,191,36,0.85)';
+    for(let row=0;row<view.rows;row++){
+      for(let col=0;col<view.cols;col++){
+        if(view.grid[row*view.cols+col]>=state.threshold){
+          ctx.beginPath();
+          ctx.arc(col*GRID_STEP,row*GRID_STEP,2,0,Math.PI*2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+  /* 填充：marching squares 多边形（与描边共用鞍点裁决） */
+  ctx.fillStyle='rgba(20,184,166,0.5)';
+  for(const polygon of view.polygons){
+    ctx.beginPath();
+    polygon.forEach((point,i)=>{
+      if(i===0)ctx.moveTo(point.x,point.y);
+      else ctx.lineTo(point.x,point.y);
+    });
+    ctx.closePath();
+    ctx.fill();
+  }
+  /* 描边：等值线段 */
+  ctx.strokeStyle='#fbbf24';
+  ctx.lineWidth=2;
+  ctx.lineCap='round';
+  ctx.beginPath();
+  for(const segment of view.segments){
+    ctx.moveTo(segment[0].x,segment[0].y);
+    ctx.lineTo(segment[1].x,segment[1].y);
+  }
+  ctx.stroke();
+  /* 球心标记：事实源可见 */
+  for(const ball of view.balls){
+    ctx.fillStyle='rgba(240,237,230,0.9)';
+    ctx.beginPath();
+    ctx.arc(ball.x,ball.y,3,0,Math.PI*2);
+    ctx.fill();
+  }
+  if(view.pointerKind!=='none'){
+    const pointer=view.balls[view.balls.length-1];
+    ctx.strokeStyle=view.pointerKind==='virtual'?'#fbbf24':'#f0ede6';
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.arc(pointer.x,pointer.y,9,0,Math.PI*2);
+    ctx.stroke();
+  }
+  sceneLabel.textContent=
+    (isDrifting()?'漂移中':'漂移冻结')+' · '+
+    (view.pointerKind==='none'?'指针球未进入':
+     view.pointerKind==='virtual'?'虚拟指针球参与场叠加':'指针球参与场叠加');
+  document.getElementById('readThreshold').textContent=
+    state.threshold.toFixed(1)+'（孤立轮廓半径 = r × '+
+    (1/Math.sqrt(state.threshold)).toFixed(3)+'）';
+  document.getElementById('readBalls').textContent=
+    view.balls.length+' 个（漂移 '+state.ballCount+
+    (view.pointerKind==='none'?'':' + 指针球 1')+'）';
+  document.getElementById('readComponents').textContent=view.components+' 个';
+  document.getElementById('readSegments').textContent=view.segments.length+' 段';
+  document.getElementById('readContour').textContent=
+    Math.round(view.contourLength)+' px';
+  document.getElementById('readPeak').textContent=view.peak.toFixed(2);
+  document.getElementById('readPointer').textContent=
+    view.pointerKind==='none'?'未进入':
+    view.pointerKind==='virtual'?'键盘虚拟指针球':'真实指针球';
+  renderCounters();
+}
+
+/* 漂移时逐帧推进；冻结时只按需渲染，不空转 */
+function scheduleRender(){
+  if(rafId!==null)return;
+  const tick=now=>{
+    rafId=null;
+    if(isDrifting()){
+      const dt=lastTime===null?0:Math.min((now-lastTime)/1000,0.05);
+      lastTime=now;
+      const active=advanceBalls(
+        state.balls.slice(0,state.ballCount),dt,state.speed);
+      state.balls=active.concat(state.balls.slice(state.ballCount));
+      render();
+      scheduleRender();
+    }else{
+      lastTime=null;
+      render();
+    }
+  };
+  rafId=requestAnimationFrame(tick);
+}
+
+function renderCounters(){
+  const labels={
+    mergeTotal:'融合事件',splitTotal:'分离事件',
+    enterTotal:'指针进入',leaveTotal:'指针离开',
+    keyboardMoveTotal:'键盘移动',paramChangeTotal:'参数调整',
+  };
+  const box=document.getElementById('counters');
+  box.textContent='';
+  for(const key of Object.keys(labels)){
+    const row=document.createElement('div');
+    const name=document.createElement('span');name.textContent=labels[key];
+    const value=document.createElement('strong');value.textContent=counters[key];
+    row.append(name,value);box.appendChild(row);
+  }
+}
+
+function pointerPoint(event){
+  const rect=canvas.getBoundingClientRect();
+  return {
+    x:(event.clientX-rect.left)*STAGE_W/rect.width,
+    y:(event.clientY-rect.top)*STAGE_H/rect.height,
+  };
+}
+canvas.addEventListener('pointerenter',event=>{
+  counters.enterTotal++;
+  state.pointer=pointerPoint(event);
+  scheduleRender();
+});
+canvas.addEventListener('pointermove',event=>{
+  state.pointer=pointerPoint(event);
+  scheduleRender();
+});
+canvas.addEventListener('pointerleave',()=>{
+  counters.leaveTotal++;
+  state.pointer=null; /* 交还虚拟指针球，或场中只剩漂移球 */
+  scheduleRender();
+});
+
+stage.addEventListener('focus',()=>{
+  if(state.virtual===null)
+    state.virtual={x:STAGE_W/2,y:STAGE_H/2};
+  scheduleRender();
+});
+stage.addEventListener('blur',()=>{
+  state.virtual=null; /* 失焦即撤销虚拟指针球，不留幽灵场 */
+  scheduleRender();
+});
+stage.addEventListener('keydown',event=>{
+  const step=event.shiftKey?72:24;
+  if(state.virtual===null)
+    state.virtual={x:STAGE_W/2,y:STAGE_H/2};
+  let {x,y}=state.virtual;
+  if(event.key==='ArrowLeft')x=Math.max(0,x-step);
+  else if(event.key==='ArrowRight')x=Math.min(STAGE_W,x+step);
+  else if(event.key==='ArrowUp')y=Math.max(0,y-step);
+  else if(event.key==='ArrowDown')y=Math.min(STAGE_H,y+step);
+  else return;
+  event.preventDefault();
+  counters.keyboardMoveTotal++;
+  state.virtual={x,y};
+  scheduleRender();
+});
+
+document.getElementById('resetCountersBtn').addEventListener('click',()=>{
+  for(const key of Object.keys(counters))counters[key]=0;
+  renderCounters();
+});
+
+function buildSegmented(id,options,getValue,onPick){
+  const group=document.getElementById(id);
+  for(const option of options){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent=option.label;
+    btn.dataset.value=String(option.value);
+    btn.setAttribute('aria-pressed',String(getValue()===option.value));
+    btn.addEventListener('click',()=>{
+      onPick(option.value);
+      for(const b of group.children)
+        b.setAttribute('aria-pressed',String(b.dataset.value===String(getValue())));
+    });
+    group.appendChild(btn);
+  }
+}
+buildSegmented('thresholdGroup',
+  [{value:0.7,label:'0.7 膨胀'},{value:1,label:'1.0 基准'},{value:1.4,label:'1.4 收缩'}],
+  ()=>state.threshold,value=>{
+    if(value===state.threshold)return;
+    state.threshold=value;counters.paramChangeTotal++;
+    resetComponentBaseline(); /* 参数跳变不记融合事件 */
+    scheduleRender();
+  });
+buildSegmented('countGroup',
+  [{value:4,label:'4 个'},{value:6,label:'6 个'},{value:8,label:'8 个'}],
+  ()=>state.ballCount,value=>{
+    if(value===state.ballCount)return;
+    state.ballCount=value;counters.paramChangeTotal++;
+    resetComponentBaseline();
+    scheduleRender();
+  });
+buildSegmented('speedGroup',
+  [{value:0.5,label:'×0.5'},{value:1,label:'×1'},{value:2,label:'×2'}],
+  ()=>state.speed,value=>{
+    if(value===state.speed)return;
+    state.speed=value;counters.paramChangeTotal++;scheduleRender();
+  });
+buildSegmented('driftGroup',
+  [{value:true,label:'漂移运行'},{value:false,label:'暂停漂移'}],
+  ()=>state.drifting,value=>{
+    if(value===state.drifting)return;
+    state.drifting=value;counters.paramChangeTotal++;
+    liveRegion.textContent=value?'漂移已恢复':'漂移已暂停，场冻结';
+    scheduleRender();
+  });
+buildSegmented('gridGroup',
+  [{value:false,label:'隐藏网格'},{value:true,label:'显示网格'}],
+  ()=>state.showGrid,value=>{
+    if(value===state.showGrid)return;
+    state.showGrid=value;counters.paramChangeTotal++;scheduleRender();
+  });
+buildSegmented('reduceGroup',
+  [{value:false,label:'跟随系统'},{value:true,label:'手动减少'}],
+  ()=>state.reduceMotion,value=>{
+    if(value===state.reduceMotion)return;
+    state.reduceMotion=value;counters.paramChangeTotal++;scheduleRender();
+  });
+
+render();
+scheduleRender();
+</script>
+</body>
+</html>

@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线流动菜单 · 悬停行填充方向与跑马灯派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 card-swap-lab / magic-bento-lab 同族；
+   场景为虚构「雾港夜航」菜单，--focus 是键盘焦点环。
+   状态事实：每行只存有符号填充相位 pos（-1 填充层藏在行上方、
+   0 铺满整行、+1 滑出行下方）、目标 target（-1/0/+1）与最近
+   进入边 enteredFrom；全局只存模拟时钟、指针/焦点行与参数。
+   派生口径：覆盖度 = 1-|pos|，填充位移 = pos×100%，跑马灯偏移
+   由模拟时钟与覆盖度派生，静态标签不透明度 = 1-覆盖度，文字
+   颜色混合比 = 覆盖度，箭头位移 = 覆盖度×6px。无逐行动画状态。
+   方向口径：进入/离开只改目标、从不改 pos，因此填充未满就从
+   另一侧离开是「穿越」（行进方向不变、目标越过 0），填充中途
+   从进入边退回、或滑出中途重新进入是「中途反向」（行进方向
+   翻转），两者都不跳变、分别计数。快速扫过多行时中间行依次
+   进入再离开，各行相位独立推进、互不打断。
+   减少动效：进入/离开直达目标相位，跑马灯静止；计数照常。
+   布局阈值：<=860px 双栏堆叠；<=560px 行内说明文字隐藏。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#flowingMenuStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.menu-list{position:relative;border-radius:10px;overflow:hidden;background:#f7f2e4;touch-action:pan-y}
+.menu-list:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.menu-row{position:relative;height:64px;overflow:hidden;border-bottom:1px solid var(--line)}
+.menu-row:last-child{border-bottom:0}
+.row-fill{position:absolute;inset:0;background:linear-gradient(100deg,#0f766e,#14b8a6);will-change:transform}
+.row-label{position:absolute;inset:0;display:flex;align-items:center;gap:16px;padding:0 22px;pointer-events:none}
+.row-index{font-size:12px;font-weight:800;letter-spacing:.12em;opacity:.62}
+.row-name{font-family:Georgia,"Songti SC",serif;font-size:clamp(21px,3.4vw,29px);font-weight:650;line-height:1}
+.row-note{font-size:12.5px;opacity:.72}
+.row-arrow{margin-left:auto;font-size:20px;font-weight:700}
+.row-marquee{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;pointer-events:none;color:#ecfdf5}
+.marquee-strip{display:flex;width:max-content;will-change:transform}
+.marquee-seg{display:flex;align-items:center;gap:26px;padding-right:26px;white-space:nowrap;
+  font-family:Georgia,"Songti SC",serif;font-size:clamp(21px,3.4vw,29px);font-weight:650}
+.marquee-seg .dot{font-size:13px;opacity:.75}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 18px;font-size:14px;color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){
+  .menu-row{height:56px}
+  .row-note{display:none}
+  .row-label{padding:0 16px;gap:12px}
+}
+@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Flowing Menu</p>
+  <h1>在线流动菜单 · 悬停行填充方向与跑马灯派生</h1>
+  <p class="intro">一列菜单行，指针从上边缘进入时填充层从上方滑入铺满整行、行内文字切换为横向跑马灯，从下边缘离开时填充继续向下滑出。每行只存一个有符号填充相位与目标，覆盖度、填充位移、跑马灯偏移与文字颜色全部逐行派生；快速上下扫过多行时各行相位独立推进。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="流动菜单舞台">
+      <h2 class="card-title">虚构雾港夜航 · 菜单</h2>
+      <p class="card-sub">把指针上下扫过菜单行：填充从进入的那一侧滑入、向离开的那一侧滑出。也可以聚焦菜单，用上下方向键移动焦点行，填充方向随焦点移动方向派生。</p>
+
+      <div id="flowingMenuStage">
+        <p class="stage-scene" id="sceneLabel">指针未进入 · 整墙静止</p>
+        <div class="menu-list" id="menuList" tabindex="0" role="application"
+             aria-label="流动菜单：指针上下扫过行触发方向填充；键盘上下方向键移动焦点行">
+          <div class="menu-row" data-row="0"><div class="row-fill"></div>
+            <div class="row-marquee" aria-hidden="true"><div class="marquee-strip"></div></div>
+            <div class="row-label"><span class="row-index">01</span><span class="row-name">渡轮时刻</span><span class="row-note">末班 23:40 离岸</span><span class="row-arrow">→</span></div></div>
+          <div class="menu-row" data-row="1"><div class="row-fill"></div>
+            <div class="row-marquee" aria-hidden="true"><div class="marquee-strip"></div></div>
+            <div class="row-label"><span class="row-index">02</span><span class="row-name">灯塔参观</span><span class="row-note">旋转光束每十二秒</span><span class="row-arrow">→</span></div></div>
+          <div class="menu-row" data-row="2"><div class="row-fill"></div>
+            <div class="row-marquee" aria-hidden="true"><div class="marquee-strip"></div></div>
+            <div class="row-label"><span class="row-index">03</span><span class="row-name">鱼市夜摊</span><span class="row-note">第一箱银鱼上岸后开市</span><span class="row-arrow">→</span></div></div>
+          <div class="menu-row" data-row="3"><div class="row-fill"></div>
+            <div class="row-marquee" aria-hidden="true"><div class="marquee-strip"></div></div>
+            <div class="row-label"><span class="row-index">04</span><span class="row-name">海边车站</span><span class="row-note">进站前先播潮汐预报</span><span class="row-arrow">→</span></div></div>
+          <div class="menu-row" data-row="4"><div class="row-fill"></div>
+            <div class="row-marquee" aria-hidden="true"><div class="marquee-strip"></div></div>
+            <div class="row-label"><span class="row-index">05</span><span class="row-name">屋顶花园</span><span class="row-note">薄荷沿旧仓库屋檐排开</span><span class="row-arrow">→</span></div></div>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：Tab 聚焦菜单，↓ / ↑ 移动焦点行。指针扫过不播报，键盘焦点行、参数切换与重置经 aria-live 播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>当前行</dt><dd id="readActive">—</dd>
+        <dt>各行相位</dt><dd id="readPositions">—</dd>
+        <dt>各行覆盖度</dt><dd id="readCoverage">—</dd>
+        <dt>填充方向</dt><dd id="readDirection">—</dd>
+        <dt>跑马灯偏移</dt><dd id="readMarquee">—</dd>
+        <dt>模拟时钟</dt><dd id="readClock">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="durationLabel">填充滑入时长（整行）</span>
+        <div class="segmented" role="group" aria-labelledby="durationLabel" id="durationGroup">
+          <button type="button" data-duration="0.3" aria-pressed="false">0.3 秒快</button>
+          <button type="button" data-duration="0.45" aria-pressed="true">0.45 秒中</button>
+          <button type="button" data-duration="0.6" aria-pressed="false">0.6 秒慢</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="speedLabel">跑马灯速度</span>
+        <div class="segmented" role="group" aria-labelledby="speedLabel" id="speedGroup">
+          <button type="button" data-speed="60" aria-pressed="false">60 px/s</button>
+          <button type="button" data-speed="90" aria-pressed="true">90 px/s</button>
+          <button type="button" data-speed="130" aria-pressed="false">130 px/s</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="sweepBtn">模拟快速扫过</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>进入触发</span><strong id="countTrigger">0</strong></div>
+        <div><span>填充完成</span><strong id="countComplete">0</strong></div>
+        <div><span>滑出完成</span><strong id="countExit">0</strong></div>
+        <div><span>中途反向</span><strong id="countReversal">0</strong></div>
+        <div><span>未满穿越</span><strong id="countPass">0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>参数切换</span><strong id="countParams">0</strong></div>
+        <div><span>丢弃步数</span><strong id="countDropped">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：相位 -1 为填充藏在行上方、0 为铺满、+1 为滑出行下方；进入/离开只改目标不改相位，所以未满穿越与中途反向都不跳变。减少动效填充直达、跑马灯静止。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 FlowingMenu 一类流动菜单效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「悬停行按进入方向填充、行内切换跑马灯」的概念，填充相位、方向判定与跑马灯派生口径、菜单文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const ROWS = [
+  { name: '渡轮时刻', kicker: 'Ferry' },
+  { name: '灯塔参观', kicker: 'Lighthouse' },
+  { name: '鱼市夜摊', kicker: 'Night Market' },
+  { name: '海边车站', kicker: 'Station' },
+  { name: '屋顶花园', kicker: 'Garden' }
+];
+const ROW_COUNT = ROWS.length;
+const ROW_HEIGHT = 64;              /* 逻辑行高 px，指针 y 换算行号用 */
+const STAGE_HEIGHT = ROW_COUNT * ROW_HEIGHT;
+const STEP_SECONDS = 1 / 120;
+const MAX_STEPS_PER_FRAME = 24;
+const MARQUEE_SEGMENT = 220;        /* 跑马灯单段逻辑宽度 px，DOM 实测后传入 */
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function createState(options) {
+  const o = options || {};
+  return {
+    rows: ROWS.map(function () {
+      return { pos: -1, target: -1, enteredFrom: null };
+    }),
+    clock: 0,
+    fillDuration: o.fillDuration == null ? .45 : o.fillDuration,
+    marqueeSpeed: o.marqueeSpeed == null ? 90 : o.marqueeSpeed,
+    reducedMotion: !!o.reducedMotion,
+    pointerRow: null,               /* 指针当前所在行；null 为不在舞台内 */
+    pointerY: null,
+    focusRow: null,                 /* 键盘焦点行；null 为未聚焦 */
+    lastFocusDirection: 1,
+    simQueue: [],                   /* 模拟扫过的定时动作 {at, run} */
+    accumulator: 0,
+    droppedStepTotal: 0,
+    triggerTotal: 0,
+    completeTotal: 0,
+    exitTotal: 0,
+    reversalTotal: 0,
+    passThroughTotal: 0,
+    keyboardTotal: 0,
+    paramSwitchTotal: 0
+  };
+}
+
+/* 行进方向：目标与相位之差的符号；静止为 0。 */
+function travelDirection(row) {
+  if (row.target > row.pos) return 1;
+  if (row.target < row.pos) return -1;
+  return 0;
+}
+
+function isRestPos(pos) { return pos === -1 || pos === 0 || pos === 1; }
+
+/* 改目标的统一入口：只改 target、从不改 pos。
+   - 新行进方向与旧行进方向相反、且相位不在静止点：中途反向。
+   - 目标从 0 改到 ±1、行进方向不变、且尚未铺满：未满穿越。
+   减少动效时直达目标并按到达口径计数。 */
+function retarget(state, row, target) {
+  const oldTravel = travelDirection(row);
+  const newTravel = target > row.pos ? 1 : target < row.pos ? -1 : 0;
+  if (oldTravel !== 0 && newTravel !== 0 && newTravel !== oldTravel
+      && !isRestPos(row.pos)) {
+    state.reversalTotal += 1;
+  } else if (row.target === 0 && (target === 1 || target === -1)
+      && newTravel === oldTravel && row.pos !== 0) {
+    state.passThroughTotal += 1;
+  }
+  row.target = target;
+  if (state.reducedMotion && row.pos !== target) {
+    row.pos = target;
+    if (target === 0) state.completeTotal += 1;
+    else state.exitTotal += 1;
+  }
+}
+
+/* 进入一行：fromEdge 为 'top'（自上边缘进入，填充自上方滑入）
+   或 'bottom'。静止在对侧时先把相位摆到进入边——这只发生在
+   填充完全不可见时（pos=±1），不产生可见跳变；其余情况相位
+   连续，只改目标。 */
+function enterRow(state, index, fromEdge) {
+  const row = state.rows[index];
+  state.triggerTotal += 1;
+  row.enteredFrom = fromEdge;
+  if (row.pos === 1 && fromEdge === 'top') row.pos = -1;
+  else if (row.pos === -1 && fromEdge === 'bottom') row.pos = 1;
+  retarget(state, row, 0);
+  return deriveFlowingState(state);
+}
+
+/* 离开一行：towardEdge 为离开方向，填充继续向该侧滑出。 */
+function leaveRow(state, index, towardEdge) {
+  const row = state.rows[index];
+  retarget(state, row, towardEdge === 'bottom' ? 1 : -1);
+  return deriveFlowingState(state);
+}
+
+function rowAtY(y) {
+  return clamp(Math.floor(y / ROW_HEIGHT), 0, ROW_COUNT - 1);
+}
+
+/* 指针位置采样：行号变化时逐行结算——离开旧行、中间行依次
+   进入再离开（穿越）、进入新行，方向由纵向移动符号判定。
+   首次进入舞台时按行内最近边缘判定进入边。 */
+function pointerTo(state, y) {
+  y = clamp(y, 0, STAGE_HEIGHT - .001);
+  const row = rowAtY(y);
+  if (state.pointerRow == null) {
+    const frac = (y - row * ROW_HEIGHT) / ROW_HEIGHT;
+    enterRow(state, row, frac < .5 ? 'top' : 'bottom');
+  } else if (row !== state.pointerRow) {
+    const dir = row > state.pointerRow ? 1 : -1;
+    const toward = dir > 0 ? 'bottom' : 'top';
+    const from = dir > 0 ? 'top' : 'bottom';
+    leaveRow(state, state.pointerRow, toward);
+    for (let i = state.pointerRow + dir; i !== row; i += dir) {
+      enterRow(state, i, from);
+      leaveRow(state, i, toward);
+    }
+    enterRow(state, row, from);
+  }
+  state.pointerRow = row;
+  state.pointerY = y;
+  return deriveFlowingState(state);
+}
+
+/* 指针离开舞台：y 在舞台上方朝上滑出、下方朝下滑出，
+   从侧面离开时朝当前行最近边缘滑出。 */
+function pointerLeave(state, y) {
+  if (state.pointerRow == null) return deriveFlowingState(state);
+  let toward;
+  if (y < 0) toward = 'top';
+  else if (y >= STAGE_HEIGHT) toward = 'bottom';
+  else {
+    const frac = (y - state.pointerRow * ROW_HEIGHT) / ROW_HEIGHT;
+    toward = frac < .5 ? 'top' : 'bottom';
+  }
+  leaveRow(state, state.pointerRow, toward);
+  state.pointerRow = null;
+  state.pointerY = null;
+  return deriveFlowingState(state);
+}
+
+/* 键盘焦点：聚焦时落在首行（自上进入）或保持原焦点行；
+   方向键移动时旧行朝移动方向滑出、新行自对侧滑入，
+   与指针扫过同一口径。失焦时朝最近一次移动方向滑出。 */
+function focusStage(state) {
+  if (state.focusRow == null) {
+    state.focusRow = 0;
+    state.lastFocusDirection = 1;
+    enterRow(state, 0, 'top');
+  }
+  return deriveFlowingState(state);
+}
+
+function moveFocus(state, direction) {
+  direction = direction < 0 ? -1 : 1;
+  if (state.focusRow == null) return focusStage(state);
+  const next = clamp(state.focusRow + direction, 0, ROW_COUNT - 1);
+  if (next === state.focusRow) return deriveFlowingState(state);
+  state.keyboardTotal += 1;
+  state.lastFocusDirection = direction;
+  leaveRow(state, state.focusRow, direction > 0 ? 'bottom' : 'top');
+  state.focusRow = next;
+  enterRow(state, next, direction > 0 ? 'top' : 'bottom');
+  return deriveFlowingState(state);
+}
+
+function blurStage(state) {
+  if (state.focusRow != null) {
+    leaveRow(state, state.focusRow,
+      state.lastFocusDirection > 0 ? 'bottom' : 'top');
+    state.focusRow = null;
+  }
+  return deriveFlowingState(state);
+}
+
+/* 逐行派生：覆盖度、填充位移、跑马灯偏移、标签/跑马灯
+   不透明度、颜色混合比与箭头位移全部由 pos 与模拟时钟派生。 */
+function deriveFlowingState(state, segmentWidth) {
+  const segment = segmentWidth || MARQUEE_SEGMENT;
+  const marqueeBase = state.reducedMotion ? 0
+    : -((state.clock * state.marqueeSpeed) % segment);
+  let filledCount = 0, movingCount = 0, activeRow = null, maxCoverage = 0;
+  const rows = state.rows.map(function (row, index) {
+    const coverage = 1 - Math.abs(row.pos);
+    if (row.pos === 0) filledCount += 1;
+    if (row.pos !== row.target) movingCount += 1;
+    if (coverage > maxCoverage) { maxCoverage = coverage; activeRow = index; }
+    const travel = travelDirection(row);
+    return {
+      index: index,
+      name: ROWS[index].name,
+      pos: row.pos,
+      target: row.target,
+      enteredFrom: row.enteredFrom,
+      coverage: coverage,
+      fillOffsetPct: row.pos * 100,
+      marqueeOffset: marqueeBase * coverage,
+      labelOpacity: 1 - coverage,
+      marqueeOpacity: coverage,
+      colorMix: coverage,
+      arrowShift: coverage * 6,
+      phaseName: row.pos === 0 ? 'filled'
+        : travel === 0 ? 'idle'
+        : row.target === 0 ? 'filling' : 'exiting'
+    };
+  });
+  return {
+    rows: rows,
+    clock: state.clock,
+    activeRow: maxCoverage > 0 ? activeRow : null,
+    activeName: maxCoverage > 0 ? ROWS[activeRow].name : null,
+    maxCoverage: maxCoverage,
+    filledCount: filledCount,
+    movingCount: movingCount,
+    marqueeBase: marqueeBase,
+    phaseName: state.reducedMotion ? 'static'
+      : movingCount > 0 ? 'flowing'
+      : filledCount > 0 ? 'filled' : 'idle'
+  };
+}
+
+/* 固定步长推进：时钟推进（减少动效冻结）、模拟动作到期执行、
+   各行相位以 1/fillDuration 的速率独立靠拢各自目标，
+   到达 0 计填充完成、到达 ±1 计滑出完成，各只计一次。 */
+function stepOnce(state, dt) {
+  if (!state.reducedMotion) state.clock += dt;
+  while (state.simQueue.length && state.simQueue[0].at <= state.clock + 1e-9) {
+    state.simQueue.shift().run(state);
+  }
+  const rate = dt / state.fillDuration;
+  state.rows.forEach(function (row) {
+    if (row.pos === row.target) return;
+    const before = row.pos;
+    row.pos = row.target > row.pos
+      ? Math.min(row.target, row.pos + rate)
+      : Math.max(row.target, row.pos - rate);
+    if (Math.abs(row.pos - row.target) < 1e-9) row.pos = row.target;
+    if (row.pos === row.target && before !== row.target) {
+      if (row.target === 0) state.completeTotal += 1;
+      else state.exitTotal += 1;
+    }
+  });
+}
+
+function advance(state, frameSeconds) {
+  state.accumulator += Math.max(0, frameSeconds);
+  let steps = Math.floor(state.accumulator / STEP_SECONDS + 1e-9);
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedStepTotal += steps - MAX_STEPS_PER_FRAME;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  } else {
+    state.accumulator -= steps * STEP_SECONDS;
+  }
+  for (let i = 0; i < steps; i += 1) stepOnce(state, STEP_SECONDS);
+  return deriveFlowingState(state);
+}
+
+/* 模拟快速扫过：自上而下逐行进入/离开、末行停留铺满后
+   向下滑出，动作按模拟时钟排队，与真实指针扫过同口径。 */
+function simulateSweep(state) {
+  const start = state.clock;
+  const gap = .09;
+  for (let i = 0; i < ROW_COUNT; i += 1) {
+    (function (index) {
+      state.simQueue.push({ at: start + index * gap, run: function (s) {
+        if (index > 0) leaveRow(s, index - 1, 'bottom');
+        enterRow(s, index, 'top');
+      } });
+    })(i);
+  }
+  state.simQueue.push({ at: start + ROW_COUNT * gap + .8, run: function (s) {
+    leaveRow(s, ROW_COUNT - 1, 'bottom');
+  } });
+  state.simQueue.sort(function (a, b) { return a.at - b.at; });
+  return deriveFlowingState(state);
+}
+
+function setParam(state, key, value) {
+  if (state[key] === value) return deriveFlowingState(state);
+  state[key] = value;
+  state.paramSwitchTotal += 1;
+  return deriveFlowingState(state);
+}
+
+/* 切入减少动效：各行直达目标相位并按到达口径计数，
+   跑马灯随时钟冻结而静止；切出后从当前相位继续。 */
+function setReducedMotion(state, reduced) {
+  state.reducedMotion = !!reduced;
+  if (state.reducedMotion) {
+    state.rows.forEach(function (row) {
+      if (row.pos !== row.target) {
+        row.pos = row.target;
+        if (row.target === 0) state.completeTotal += 1;
+        else state.exitTotal += 1;
+      }
+    });
+  }
+  return deriveFlowingState(state);
+}
+
+function resetState(state) {
+  const fresh = createState({ reducedMotion: state.reducedMotion });
+  Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
+  return deriveFlowingState(state);
+}
+
+/* ===== DOM 层 ===== */
+const menuList = document.getElementById('menuList');
+const sceneLabel = document.getElementById('sceneLabel');
+const liveRegion = document.getElementById('liveRegion');
+const rowEls = Array.prototype.slice.call(document.querySelectorAll('.menu-row'));
+rowEls.forEach(function (el, index) {
+  const strip = el.querySelector('.marquee-strip');
+  let html = '';
+  for (let i = 0; i < 8; i += 1) {
+    html += '<span class="marquee-seg"><span>' + ROWS[index].name
+      + '</span><span class="dot">●</span><span>' + ROWS[index].kicker
+      + '</span><span class="dot">●</span></span>';
+  }
+  strip.innerHTML = html;
+});
+const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const state = createState({ reducedMotion: reducedQuery.matches });
+
+function announce(text) { liveRegion.textContent = text; }
+
+function mixColor(mix) {
+  const from = [38, 36, 29], to = [236, 253, 245];
+  const rgb = from.map(function (v, i) {
+    return Math.round(v + (to[i] - v) * mix);
+  });
+  return 'rgb(' + rgb.join(',') + ')';
+}
+
+function phaseText(derived) {
+  if (derived.phaseName === 'static') return '静态 · 减少动效，填充直达、跑马灯静止';
+  if (derived.phaseName === 'flowing') {
+    return '流动中 · ' + derived.movingCount + ' 行相位推进中';
+  }
+  if (derived.phaseName === 'filled') return '已铺满 ·「' + derived.activeName + '」跑马灯运行中';
+  return '指针未进入 · 整墙静止';
+}
+
+function render() {
+  const segEl = rowEls[0].querySelector('.marquee-seg');
+  const segment = segEl && segEl.offsetWidth > 0 ? segEl.offsetWidth : MARQUEE_SEGMENT;
+  const derived = deriveFlowingState(state, segment);
+  derived.rows.forEach(function (row) {
+    const el = rowEls[row.index];
+    el.querySelector('.row-fill').style.transform =
+      'translateY(' + row.fillOffsetPct.toFixed(2) + '%)';
+    const label = el.querySelector('.row-label');
+    label.style.color = mixColor(row.colorMix);
+    label.style.opacity = (1 - row.coverage * .85).toFixed(3);
+    el.querySelector('.row-arrow').style.transform =
+      'translateX(' + row.arrowShift.toFixed(2) + 'px)';
+    const marquee = el.querySelector('.row-marquee');
+    marquee.style.opacity = row.marqueeOpacity.toFixed(3);
+    el.querySelector('.marquee-strip').style.transform =
+      'translateX(' + row.marqueeOffset.toFixed(2) + 'px)';
+  });
+  sceneLabel.textContent = phaseText(derived);
+  document.getElementById('readPhase').textContent = phaseText(derived);
+  document.getElementById('readActive').textContent = derived.activeName == null
+    ? '—' : '第 ' + (derived.activeRow + 1) + ' 行「' + derived.activeName + '」';
+  document.getElementById('readPositions').textContent = derived.rows.map(function (r) {
+    return r.pos.toFixed(2);
+  }).join(' / ');
+  document.getElementById('readCoverage').textContent = derived.rows.map(function (r) {
+    return Math.round(r.coverage * 100) + '%';
+  }).join(' / ');
+  document.getElementById('readDirection').textContent = derived.rows.map(function (r) {
+    return r.phaseName === 'filled' ? '铺满'
+      : r.phaseName === 'filling' ? '自' + (r.enteredFrom === 'bottom' ? '下' : '上') + '滑入'
+      : r.phaseName === 'exiting' ? '向' + (r.target > 0 ? '下' : '上') + '滑出'
+      : '静止';
+  }).join(' · ');
+  document.getElementById('readMarquee').textContent = state.reducedMotion
+    ? '静止（减少动效）'
+    : derived.marqueeBase.toFixed(1) + ' px（段宽 ' + Math.round(segment) + ' px）';
+  document.getElementById('readClock').textContent = state.clock.toFixed(2) + ' 秒';
+  document.getElementById('readParams').textContent =
+    '填充 ' + state.fillDuration + ' 秒 · 跑马灯 ' + state.marqueeSpeed + ' px/s';
+  document.getElementById('countTrigger').textContent = state.triggerTotal;
+  document.getElementById('countComplete').textContent = state.completeTotal;
+  document.getElementById('countExit').textContent = state.exitTotal;
+  document.getElementById('countReversal').textContent = state.reversalTotal;
+  document.getElementById('countPass').textContent = state.passThroughTotal;
+  document.getElementById('countKeys').textContent = state.keyboardTotal;
+  document.getElementById('countParams').textContent = state.paramSwitchTotal;
+  document.getElementById('countDropped').textContent = state.droppedStepTotal;
+  return derived;
+}
+
+menuList.addEventListener('pointermove', function (event) {
+  const rect = menuList.getBoundingClientRect();
+  const scaleY = STAGE_HEIGHT / rect.height;
+  pointerTo(state, (event.clientY - rect.top) * scaleY);
+  render();
+});
+menuList.addEventListener('pointerleave', function (event) {
+  const rect = menuList.getBoundingClientRect();
+  const scaleY = STAGE_HEIGHT / rect.height;
+  pointerLeave(state, (event.clientY - rect.top) * scaleY);
+  render();
+});
+menuList.addEventListener('focus', function () {
+  focusStage(state);
+  render();
+  announce('焦点行「' + ROWS[state.focusRow].name + '」，上下方向键移动。');
+});
+menuList.addEventListener('blur', function () {
+  blurStage(state);
+  render();
+});
+menuList.addEventListener('keydown', function (event) {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveFocus(state, event.key === 'ArrowDown' ? 1 : -1);
+    render();
+    announce('焦点行「' + ROWS[state.focusRow].name + '」。');
+  }
+});
+
+function bindSegmented(groupId, attr, key, label) {
+  const group = document.getElementById(groupId);
+  group.addEventListener('click', function (event) {
+    const btn = event.target.closest('button[data-' + attr + ']');
+    if (!btn) return;
+    setParam(state, key, Number(btn.getAttribute('data-' + attr)));
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    render();
+    announce(label + '已切换。');
+  });
+}
+bindSegmented('durationGroup', 'duration', 'fillDuration', '填充滑入时长');
+bindSegmented('speedGroup', 'speed', 'marqueeSpeed', '跑马灯速度');
+
+document.getElementById('sweepBtn').addEventListener('click', function () {
+  simulateSweep(state);
+  render();
+  announce('模拟快速扫过：逐行进入再离开，末行停留后向下滑出。');
+});
+document.getElementById('resetBtn').addEventListener('click', function () {
+  resetState(state);
+  [['durationGroup', 'data-duration', state.fillDuration],
+   ['speedGroup', 'data-speed', state.marqueeSpeed]].forEach(function (cfg) {
+    const group = document.getElementById(cfg[0]);
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.getAttribute(cfg[1])) === cfg[2]));
+    });
+  });
+  render();
+  announce('已重置相位与计数。');
+});
+
+reducedQuery.addEventListener('change', function (event) {
+  setReducedMotion(state, event.matches);
+  render();
+  announce(event.matches
+    ? '减少动效开启，填充直达、跑马灯静止。'
+    : '减少动效关闭，填充滑动恢复。');
+});
+
+let lastTimestamp = null;
+function frame(timestamp) {
+  if (lastTimestamp == null) lastTimestamp = timestamp;
+  const elapsed = Math.min(.25, (timestamp - lastTimestamp) / 1000);
+  lastTimestamp = timestamp;
+  advance(state, elapsed);
+  render();
+  window.requestAnimationFrame(frame);
+}
+render();
+window.requestAnimationFrame(frame);
+</script>
+</body>
+</html>

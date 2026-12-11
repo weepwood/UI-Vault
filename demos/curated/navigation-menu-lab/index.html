@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线导航菜单 · 方向感知滑动与视口形变</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青强调，与 field-lab / hover-card-lab 同族；
+   --accent 标记当前入口与焦点环，--warn 标记待打开/待关闭的
+   期限读数，--focus 是键盘焦点环。
+   状态：state.openValue 是「哪个面板打开」的唯一事实源（null 为
+   全关）；pendingOpen {value, deadline} 与 closeDeadline 是唯二
+   期限；entryDirection 记录最近一次切换的方向事实（none /
+   from-left / from-right）。阶段（closed / pendingOpen / open /
+   pendingClose）、aria-expanded、视口位置与尺寸、方向文案全部
+   由 deriveNavMenuState 同源派生，不回存第二份呈现。
+   共享视口：四个面板共用一个下拉视口，视口宽高取当前面板的
+   实测尺寸并以过渡形变；视口左偏移 = 触发器中心 − 视口宽/2，
+   钳制在舞台内，同样过渡。切换时新面板按 entryDirection 滑入：
+   新入口在旧入口右侧则内容从右滑入（from-right），反之从左。
+   首次打开无方向（none），只做淡入上移。
+   开合口径：悬停进入入口先 pendingOpen，意图延迟（0/200/400ms
+   可调）到期才打开，延迟内离开整组计一次「划过未打开」；已有
+   面板打开时入口间移动默认即时切换（可改为也走打开延迟，旧面
+   板保持可见）；离开整组进入 pendingClose，宽限（0/300/600ms）
+   内回到入口或视口取消关闭。点击触发器切换（触摸同理），悬停
+   打开后再点同一触发器即关闭。外部点击、焦点离开整组、Esc、
+   点选链接分别关闭并分别计数；Esc 关闭后焦点回触发器。
+   键盘：入口间 ←/→ 移动焦点（环绕），已有面板打开时打开值跟
+   随焦点即时切换；↓ 打开并进入面板首个链接；面板内 ↑/↓ 环绕
+   移动、Home/End 首末、←/→ 切换入口并聚焦新面板首个链接；
+   Tab 关闭且不拦截焦点。
+   布局阈值：<=860px 双栏堆叠、顶栏入口换行；减少动效（系统或
+   手动）取消视口形变、滑动与淡入过渡，延迟口径保留。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --warn-soft:#fdf0dc;
+  --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+/* 舞台：虚构站点顶栏 + 下方占位区，共享视口悬浮其上 */
+#navigationMenuStage{border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:visible}
+.nav-wrap{position:relative;padding-bottom:10px}
+.topbar{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:10px 14px;border-bottom:1px solid var(--line);
+  border-radius:16px 16px 0 0;background:var(--panel);
+}
+.brand{display:flex;align-items:center;gap:9px;margin-right:10px;font-weight:750;font-size:15px}
+.brand-mark{
+  width:26px;height:26px;border-radius:8px;background:var(--accent);color:#fff;
+  display:grid;place-items:center;font-size:14px;font-family:Georgia,serif;
+}
+.nav-trigger{
+  border:0;background:transparent;cursor:pointer;color:var(--ink);
+  padding:8px 13px;border-radius:10px;font-size:14.5px;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:background .14s ease,color .14s ease;
+}
+.nav-trigger:hover{background:var(--panel-2)}
+.nav-trigger[data-open="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.nav-trigger[data-pending="true"]{background:var(--warn-soft)}
+.nav-trigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.nav-trigger .caret{font-size:10px;transition:transform .18s ease}
+.nav-trigger[data-open="true"] .caret{transform:rotate(180deg)}
+.nav-plain{
+  margin-left:auto;color:var(--muted);font-size:14px;text-decoration:none;
+  padding:8px 10px;border-radius:10px;
+}
+.nav-plain:hover{color:var(--accent)}
+.nav-plain:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.viewport{
+  position:absolute;top:calc(100% - 2px);left:0;z-index:5;
+  background:#fff;border:1.5px solid var(--line);border-radius:16px;
+  box-shadow:0 18px 44px rgba(38,36,29,.16);
+  overflow:hidden;opacity:0;pointer-events:none;
+  transform:translateY(-6px);
+  transition:width .28s ease,height .28s ease,left .28s ease,opacity .16s ease,transform .16s ease;
+}
+.viewport.is-open{opacity:1;pointer-events:auto;transform:translateY(0)}
+.nav-panel{position:absolute;top:0;left:0;visibility:hidden}
+.nav-panel.is-active{visibility:visible}
+.nav-panel.w-wide{width:560px;max-width:calc(100vw - 96px)}
+.nav-panel.w-mid{width:440px;max-width:calc(100vw - 96px)}
+.nav-panel.w-narrow{width:300px;max-width:calc(100vw - 96px)}
+.nav-panel.w-small{width:330px;max-width:calc(100vw - 96px)}
+@keyframes slide-from-right{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slide-from-left{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:translateX(0)}}
+.nav-panel.enter-from-right{animation:slide-from-right .24s ease}
+.nav-panel.enter-from-left{animation:slide-from-left .24s ease}
+.panel-inner{padding:16px}
+.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.panel-grid.single{grid-template-columns:1fr}
+.panel-feature{
+  grid-column:1/-1;margin:0 0 10px;padding:14px;border-radius:12px;
+  background:var(--accent-soft);line-height:1.65;
+}
+.panel-feature strong{display:block;font-size:15px;margin-bottom:3px}
+.panel-feature span{color:var(--muted);font-size:13px}
+.panel-link{
+  display:block;padding:9px 11px;border-radius:10px;text-decoration:none;color:var(--ink);
+  line-height:1.5;
+}
+.panel-link strong{display:block;font-size:14px;font-weight:650}
+.panel-link span{color:var(--muted);font-size:12.5px}
+.panel-link:hover{background:var(--panel-2)}
+.panel-link:hover strong{color:var(--accent)}
+.panel-link:focus-visible{outline:3px solid var(--focus);outline-offset:-1px}
+.panel-note{margin:10px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.65}
+
+.stage-hero{padding:26px 22px 30px;min-height:300px}
+.stage-hero h3{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:24px;font-weight:650}
+.stage-hero p{margin:0;max-width:520px;color:var(--muted);line-height:1.8;font-size:14px}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all}
+.readout dd.is-pending{color:var(--warn)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:8px 16px;font-size:13.5px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .panel-grid{grid-template-columns:1fr}
+  .stage-hero{min-height:260px}
+}
+@media (prefers-reduced-motion:reduce){
+  .viewport,.nav-trigger,.nav-trigger .caret{transition:none}
+  .nav-panel.enter-from-right,.nav-panel.enter-from-left{animation:none}
+}
+.reduce-motion .viewport,.reduce-motion .nav-trigger,.reduce-motion .nav-trigger .caret{transition:none}
+.reduce-motion .nav-panel.enter-from-right,.reduce-motion .nav-panel.enter-from-left{animation:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Navigation Menu</p>
+  <h1>在线导航菜单 · 方向感知滑动与视口形变</h1>
+  <p class="intro">顶栏多入口共用一个下拉视口：<code>openValue</code> 是唯一事实源，面板内容、视口尺寸形变、内容滑入方向全部派生。悬停先走意图延迟，入口间移动即时切换，离开整组延时关闭。下方是虚构的「岚山植物园」站点，链接只计数、不跳转。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="导航菜单舞台">
+      <h2 class="card-title">虚构站点顶栏</h2>
+      <p class="card-sub">把指针依次划过「参观 → 展览 → 学术 → 关于」，看视口形变与滑入方向；快速划过则不会打开。</p>
+
+      <div id="navigationMenuStage">
+        <div class="nav-wrap" id="navWrap">
+          <nav class="topbar" aria-label="主导航（虚构演示）" id="topbar"></nav>
+          <div class="viewport" id="viewport"></div>
+        </div>
+        <div class="stage-hero">
+          <h3>雾起岚山，花开有期</h3>
+          <p>这是占位正文区，用来观察下拉视口悬浮在内容之上时的形变与方向。面板链接为虚构演示，点击只记录去向并关闭菜单，不会真的跳转。</p>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：Tab 到入口后 ←/→ 移动（打开时跟随切换），↓ 进入面板，面板内 ↑/↓ 移动、←/→ 换入口，Esc 关闭并回入口。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>openValue</dt><dd id="readOpen">—</dd>
+        <dt>滑入方向</dt><dd id="readDirection">—</dd>
+        <dt>视口尺寸</dt><dd id="readViewport">—</dd>
+        <dt>期限剩余</dt><dd id="readDeadline">—</dd>
+        <dt>最近去向</dt><dd id="readDestination">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="labelOpenDelay">打开意图延迟</span>
+        <div class="segmented" role="group" aria-labelledby="labelOpenDelay" id="openDelayGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelCloseDelay">离开关闭宽限</span>
+        <div class="segmented" role="group" aria-labelledby="labelCloseDelay" id="closeDelayGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelSwitch">入口间切换</span>
+        <div class="segmented" role="group" aria-labelledby="labelSwitch" id="switchGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelMotion">方向滑动</span>
+        <div class="segmented" role="group" aria-labelledby="labelMotion" id="motionGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelReduce">减少动效（手动）</span>
+        <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetBtn" type="button">重置计数</button>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 Ark UI 的 NavigationMenu 组件（<a href="https://ark-ui.com/docs/components/navigation-menu">ark-ui.com/docs/components/navigation-menu</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，状态模型、方向与形变口径、导航结构与文案均为原创，站点与链接均为虚构。状态只在页面内存，不联网、不保存。</p>
+</div>
+<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+<script>
+'use strict';
+/* 数据：虚构植物园站点，四个入口面板尺寸刻意不同以观察视口形变 */
+const ENTRIES=[
+  {value:'visit',label:'参观',widthClass:'w-wide',
+   feature:{title:'春季夜游 · 雾港花径',desc:'虚构活动：每周五晚开放温室与花径，名额预约制。'},
+   links:[
+     ['开放时间','每日 8:30–17:30，夜游日延至 21:00'],
+     ['门票与预约','成人票、年卡与团体预约入口'],
+     ['园区地图','温室、花径与观景台分布'],
+     ['无障碍参观','无障碍路线与轮椅租借'],
+     ['交通指南','地铁、公交与停车场信息'],
+     ['常见问题','寄存、宠物与雨天安排'],
+   ]},
+  {value:'exhibit',label:'展览',widthClass:'w-mid',
+   feature:{title:'高山植物特展',desc:'虚构展览：云雾带植物的生境复原与标本陈列。'},
+   links:[
+     ['当前展览','正在展出的三个主题展'],
+     ['即将开幕','下季度展览预告'],
+     ['常设展厅','温室与标本馆常设陈列'],
+     ['导览预约','讲解员导览时段'],
+   ]},
+  {value:'research',label:'学术',widthClass:'w-narrow',single:true,
+   links:[
+     ['植物名录','园区栽培植物数据库'],
+     ['标本馆','腊叶标本查阅申请'],
+     ['研究动态','课题组与论文速递'],
+     ['学术活动','讲座与工作坊日历'],
+     ['合作交流','机构合作与访学'],
+   ]},
+  {value:'about',label:'关于',widthClass:'w-small',single:true,
+   links:[
+     ['园区简介','建园历史与使命'],
+     ['组织架构','部门与联系方式'],
+     ['加入我们','招聘与志愿者'],
+   ],
+   note:'岚山植物园为本实验虚构的站点，不对应任何真实机构。'},
+];
+
+const state={
+  openValue:null,
+  pendingOpen:null,      /* {value, deadline} */
+  closeDeadline:null,
+  entryDirection:'none', /* none | from-left | from-right */
+  openDelay:200,
+  closeDelay:300,
+  instantSwitch:true,
+  directionMotion:true,
+  reduceMotion:false,
+  lastDestination:null,
+  counters:{
+    openTotal:0, switchTotal:0, closeTotal:0, flyByTotal:0,
+    leaveCloseTotal:0, escCloseTotal:0, outsideCloseTotal:0,
+    focusOutCloseTotal:0, toggleCloseTotal:0, linkTotal:0,
+  },
+};
+
+const indexOfValue=v=>ENTRIES.findIndex(e=>e.value===v);
+const labelOfValue=v=>{const e=ENTRIES[indexOfValue(v)];return e?e.label:v;};
+
+/* 派生：阶段、方向文案、期限剩余全部由 state 同源推出 */
+function deriveNavMenuState(s,now){
+  let phase='closed';
+  if(s.openValue&&s.closeDeadline)phase='pendingClose';
+  else if(s.openValue)phase='open';
+  else if(s.pendingOpen)phase='pendingOpen';
+  const deadline=s.pendingOpen?s.pendingOpen.deadline:s.closeDeadline;
+  return{
+    phase,
+    openValue:s.openValue,
+    pendingValue:s.pendingOpen?s.pendingOpen.value:null,
+    activeIndex:s.openValue?indexOfValue(s.openValue):-1,
+    entryDirection:s.entryDirection,
+    directionLabel:s.entryDirection==='from-right'?'从右滑入（新入口在右）'
+      :s.entryDirection==='from-left'?'从左滑入（新入口在左）':'无方向（首次打开淡入）',
+    remainingMs:deadline?Math.max(0,deadline-now):null,
+  };
+}
+
+/* DOM 构建：触发器与面板只建一次，渲染只更新属性 */
+const topbar=document.getElementById('topbar');
+const viewport=document.getElementById('viewport');
+const navWrap=document.getElementById('navWrap');
+const liveRegion=document.getElementById('liveRegion');
+const triggerEls=new Map(), panelEls=new Map();
+
+const brand=document.createElement('span');
+brand.className='brand';
+brand.innerHTML='<span class="brand-mark" aria-hidden="true">岚</span>岚山植物园';
+topbar.appendChild(brand);
+
+for(const entry of ENTRIES){
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='nav-trigger';
+  btn.id='nav-trigger-'+entry.value;
+  btn.setAttribute('aria-haspopup','true');
+  btn.setAttribute('aria-expanded','false');
+  btn.setAttribute('aria-controls','nav-panel-'+entry.value);
+  btn.innerHTML=entry.label+'<span class="caret" aria-hidden="true">▾</span>';
+  topbar.appendChild(btn);
+  triggerEls.set(entry.value,btn);
+
+  const panel=document.createElement('div');
+  panel.className='nav-panel '+entry.widthClass;
+  panel.id='nav-panel-'+entry.value;
+  panel.setAttribute('role','region');
+  panel.setAttribute('aria-label',entry.label+'菜单');
+  const inner=document.createElement('div');
+  inner.className='panel-inner';
+  const grid=document.createElement('div');
+  grid.className='panel-grid'+(entry.single?' single':'');
+  if(entry.feature){
+    const f=document.createElement('p');
+    f.className='panel-feature';
+    const strong=document.createElement('strong');strong.textContent=entry.feature.title;
+    const span=document.createElement('span');span.textContent=entry.feature.desc;
+    f.append(strong,span);
+    grid.appendChild(f);
+  }
+  for(const [title,desc] of entry.links){
+    const a=document.createElement('a');
+    a.className='panel-link';
+    a.href='#'+entry.value+'/'+encodeURIComponent(title);
+    a.dataset.destination=entry.label+' / '+title;
+    const strong=document.createElement('strong');strong.textContent=title;
+    const span=document.createElement('span');span.textContent=desc;
+    a.append(strong,span);
+    grid.appendChild(a);
+  }
+  inner.appendChild(grid);
+  if(entry.note){
+    const note=document.createElement('p');
+    note.className='panel-note';
+    note.textContent=entry.note;
+    inner.appendChild(note);
+  }
+  panel.appendChild(inner);
+  viewport.appendChild(panel);
+  panelEls.set(entry.value,panel);
+}
+const plain=document.createElement('a');
+plain.className='nav-plain';
+plain.href='#tickets';
+plain.textContent='票务';
+plain.dataset.destination='票务（无面板入口）';
+topbar.appendChild(plain);
+
+function announce(msg){liveRegion.textContent='';requestAnimationFrame(()=>{liveRegion.textContent=msg;});}
+
+/* 唯一打开入口：方向由新旧入口下标比较派生并记录为事实 */
+function commitOpen(value){
+  if(state.openValue===value){state.pendingOpen=null;state.closeDeadline=null;render();return;}
+  if(state.openValue){
+    state.entryDirection=indexOfValue(value)>indexOfValue(state.openValue)?'from-right':'from-left';
+    state.counters.switchTotal++;
+    announce('已切换到'+labelOfValue(value)+'菜单');
+  }else{
+    state.entryDirection='none';
+    state.counters.openTotal++;
+    announce('已打开'+labelOfValue(value)+'菜单');
+  }
+  state.openValue=value;
+  state.pendingOpen=null;
+  state.closeDeadline=null;
+  render(true);
+}
+
+/* 唯一关闭入口：reason 决定计数归属 */
+function commitClose(reason){
+  if(!state.openValue){state.pendingOpen=null;state.closeDeadline=null;render();return;}
+  state.openValue=null;
+  state.pendingOpen=null;
+  state.closeDeadline=null;
+  state.counters.closeTotal++;
+  const key={leave:'leaveCloseTotal',esc:'escCloseTotal',outside:'outsideCloseTotal',
+    focusOut:'focusOutCloseTotal',toggle:'toggleCloseTotal',link:'linkTotal'}[reason];
+  if(key&&reason!=='link')state.counters[key]++;
+  if(reason!=='link')announce('菜单已关闭');
+  render();
+}
+
+function requestHoverOpen(value){
+  state.closeDeadline=null;
+  if(state.openValue===value){state.pendingOpen=null;render();return;}
+  if(state.openValue&&state.instantSwitch){commitOpen(value);return;}
+  if(state.openDelay<=0){commitOpen(value);return;}
+  state.pendingOpen={value,deadline:Date.now()+state.openDelay};
+  render();
+}
+
+function cancelPendingAsFlyBy(){
+  if(state.pendingOpen&&!state.openValue)state.counters.flyByTotal++;
+  state.pendingOpen=null;
+}
+
+/* 期限驱动：单一定时检查，剩余读数随 tick 更新 */
+setInterval(()=>{
+  const now=Date.now();
+  if(state.pendingOpen&&now>=state.pendingOpen.deadline){commitOpen(state.pendingOpen.value);return;}
+  if(state.closeDeadline&&now>=state.closeDeadline){commitClose('leave');return;}
+  if(state.pendingOpen||state.closeDeadline)renderReadout();
+},40);
+
+/* 渲染：触发器状态、面板激活、视口形变与位置 */
+let lastRenderedOpen=null;
+function render(animatePanel){
+  const d=deriveNavMenuState(state,Date.now());
+  for(const entry of ENTRIES){
+    const btn=triggerEls.get(entry.value);
+    btn.dataset.open=String(state.openValue===entry.value);
+    btn.dataset.pending=String(d.pendingValue===entry.value);
+    btn.setAttribute('aria-expanded',String(state.openValue===entry.value));
+    const panel=panelEls.get(entry.value);
+    const active=state.openValue===entry.value;
+    panel.classList.toggle('is-active',active);
+    if(active&&animatePanel&&lastRenderedOpen!==entry.value){
+      panel.classList.remove('enter-from-left','enter-from-right');
+      if(state.directionMotion&&state.entryDirection!=='none'){
+        void panel.offsetWidth;
+        panel.classList.add('enter-'+state.entryDirection);
+      }
+    }
+  }
+  if(state.openValue){
+    const panel=panelEls.get(state.openValue);
+    const trigger=triggerEls.get(state.openValue);
+    const wrapRect=navWrap.getBoundingClientRect();
+    const triggerRect=trigger.getBoundingClientRect();
+    const w=panel.offsetWidth,h=panel.offsetHeight;
+    const center=triggerRect.left-wrapRect.left+triggerRect.width/2;
+    const left=Math.max(0,Math.min(center-w/2,wrapRect.width-w));
+    viewport.style.width=w+'px';
+    viewport.style.height=h+'px';
+    viewport.style.left=left+'px';
+    viewport.classList.add('is-open');
+  }else{
+    viewport.classList.remove('is-open');
+  }
+  lastRenderedOpen=state.openValue;
+  renderReadout();
+  renderCounters();
+}
+
+const PHASE_LABEL={closed:'已关闭',pendingOpen:'待打开（意图延迟中）',open:'已打开',pendingClose:'待关闭（离开宽限中）'};
+function renderReadout(){
+  const d=deriveNavMenuState(state,Date.now());
+  const phaseEl=document.getElementById('readPhase');
+  phaseEl.textContent=PHASE_LABEL[d.phase];
+  phaseEl.className=(d.phase==='pendingOpen'||d.phase==='pendingClose')?'is-pending':'';
+  document.getElementById('readOpen').textContent=state.openValue
+    ?state.openValue+'（'+labelOfValue(state.openValue)+'）'
+    :(d.pendingValue?'null，待打开 '+d.pendingValue:'null');
+  document.getElementById('readDirection').textContent=d.directionLabel;
+  document.getElementById('readViewport').textContent=state.openValue
+    ?viewport.style.width+' × '+viewport.style.height
+    :'—（关闭时保留上次尺寸）';
+  const dl=document.getElementById('readDeadline');
+  dl.textContent=d.remainingMs===null?'—':d.remainingMs+' ms';
+  dl.className=d.remainingMs===null?'':'is-pending';
+  document.getElementById('readDestination').textContent=state.lastDestination||'—';
+}
+
+const COUNTER_LABELS=[
+  ['openTotal','打开'],['switchTotal','入口切换'],['closeTotal','关闭（总）'],
+  ['flyByTotal','划过未打开'],['leaveCloseTotal','离开延时关闭'],['escCloseTotal','Esc 关闭'],
+  ['outsideCloseTotal','外部点击关闭'],['focusOutCloseTotal','焦点离开关闭'],
+  ['toggleCloseTotal','触发器再点关闭'],['linkTotal','点选链接'],
+];
+function renderCounters(){
+  const box=document.getElementById('counters');
+  box.innerHTML='';
+  for(const [key,label] of COUNTER_LABELS){
+    const div=document.createElement('div');
+    const span=document.createElement('span');span.textContent=label;
+    const strong=document.createElement('strong');strong.textContent=state.counters[key];
+    div.append(span,strong);
+    box.appendChild(div);
+  }
+}
+
+/* 悬停口径：只认鼠标/触控笔，触摸走点击切换 */
+for(const entry of ENTRIES){
+  const btn=triggerEls.get(entry.value);
+  btn.addEventListener('pointerenter',e=>{
+    if(e.pointerType==='touch')return;
+    requestHoverOpen(entry.value);
+  });
+  btn.addEventListener('click',()=>{
+    if(state.openValue===entry.value)commitClose('toggle');
+    else commitOpen(entry.value);
+  });
+}
+viewport.addEventListener('pointerenter',e=>{
+  if(e.pointerType==='touch')return;
+  state.closeDeadline=null;
+  if(state.pendingOpen&&state.openValue)state.pendingOpen=null; /* 延迟切换中回到视口则取消切换 */
+  render();
+});
+navWrap.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='touch')return;
+  if(state.pendingOpen&&!state.openValue){cancelPendingAsFlyBy();render();return;}
+  if(state.pendingOpen)state.pendingOpen=null;
+  if(state.openValue){
+    if(state.closeDelay<=0){commitClose('leave');return;}
+    state.closeDeadline=Date.now()+state.closeDelay;
+    render();
+  }
+});
+
+/* 外部点击与焦点离开 */
+document.addEventListener('pointerdown',e=>{
+  if(navWrap.contains(e.target))return;
+  if(state.openValue)commitClose('outside');
+  else if(state.pendingOpen){state.pendingOpen=null;render();}
+});
+navWrap.addEventListener('focusout',e=>{
+  if(e.relatedTarget&&navWrap.contains(e.relatedTarget))return;
+  if(state.openValue)commitClose('focusOut');
+});
+
+/* 链接点选：记录去向、计数、关闭，不跳转 */
+viewport.addEventListener('click',e=>{
+  const a=e.target.closest('.panel-link');
+  if(!a)return;
+  e.preventDefault();
+  state.lastDestination=a.dataset.destination;
+  state.counters.linkTotal++;
+  announce('已选择'+a.dataset.destination+'（虚构演示，不跳转）');
+  commitClose('link');
+});
+plain.addEventListener('click',e=>{
+  e.preventDefault();
+  state.lastDestination=plain.dataset.destination;
+  state.counters.linkTotal++;
+  announce('已选择票务（虚构演示，不跳转）');
+  if(state.openValue)commitClose('link');else render();
+});
+
+/* 键盘：入口移动/进入面板/面板内移动与换入口 */
+function focusFirstLink(value){
+  const link=panelEls.get(value).querySelector('.panel-link');
+  if(link)link.focus();
+}
+topbar.addEventListener('keydown',e=>{
+  const btn=e.target.closest('.nav-trigger');
+  if(!btn)return;
+  const value=ENTRIES.find(en=>triggerEls.get(en.value)===btn).value;
+  const idx=indexOfValue(value);
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    const next=ENTRIES[(idx+(e.key==='ArrowRight'?1:-1)+ENTRIES.length)%ENTRIES.length];
+    triggerEls.get(next.value).focus();
+    if(state.openValue)commitOpen(next.value);
+  }else if(e.key==='Home'||e.key==='End'){
+    e.preventDefault();
+    const target=e.key==='Home'?ENTRIES[0]:ENTRIES[ENTRIES.length-1];
+    triggerEls.get(target.value).focus();
+    if(state.openValue)commitOpen(target.value);
+  }else if(e.key==='ArrowDown'){
+    e.preventDefault();
+    commitOpen(value);
+    focusFirstLink(value);
+  }else if(e.key==='Escape'&&state.openValue){
+    e.preventDefault();
+    commitClose('esc');
+  }
+});
+viewport.addEventListener('keydown',e=>{
+  const link=e.target.closest('.panel-link');
+  if(!link||!state.openValue)return;
+  const links=[...panelEls.get(state.openValue).querySelectorAll('.panel-link')];
+  const idx=links.indexOf(link);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    links[(idx+(e.key==='ArrowDown'?1:-1)+links.length)%links.length].focus();
+  }else if(e.key==='Home'||e.key==='End'){
+    e.preventDefault();
+    links[e.key==='Home'?0:links.length-1].focus();
+  }else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    const cur=indexOfValue(state.openValue);
+    const next=ENTRIES[(cur+(e.key==='ArrowRight'?1:-1)+ENTRIES.length)%ENTRIES.length];
+    commitOpen(next.value);
+    focusFirstLink(next.value);
+  }else if(e.key==='Escape'){
+    e.preventDefault();
+    const trigger=triggerEls.get(state.openValue);
+    commitClose('esc');
+    trigger.focus();
+  }else if(e.key==='Tab'){
+    commitClose('focusOut');
+  }
+});
+
+/* 调节控件 */
+function segmented(groupId,options,get,set){
+  const group=document.getElementById(groupId);
+  const buttons=options.map(([label,value])=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=label;
+    b.setAttribute('aria-pressed',String(get()===value));
+    b.addEventListener('click',()=>{
+      set(value);
+      for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
+      render();
+    });
+    group.appendChild(b);
+    return b;
+  });
+}
+segmented('openDelayGroup',[['0 ms',0],['200 ms',200],['400 ms',400]],
+  ()=>state.openDelay,v=>{state.openDelay=v;});
+segmented('closeDelayGroup',[['0 ms',0],['300 ms',300],['600 ms',600]],
+  ()=>state.closeDelay,v=>{state.closeDelay=v;});
+segmented('switchGroup',[['即时切换',true],['走打开延迟',false]],
+  ()=>state.instantSwitch,v=>{state.instantSwitch=v;});
+segmented('motionGroup',[['开启',true],['关闭',false]],
+  ()=>state.directionMotion,v=>{state.directionMotion=v;});
+segmented('reduceGroup',[['关闭',false],['开启',true]],
+  ()=>state.reduceMotion,v=>{
+    state.reduceMotion=v;
+    document.documentElement.classList.toggle('reduce-motion',v);
+  });
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  for(const key of Object.keys(state.counters))state.counters[key]=0;
+  state.lastDestination=null;
+  announce('计数已重置');
+  render();
+});
+window.addEventListener('resize',()=>{if(state.openValue)render();});
+
+render();
+</script>
+</body>
+</html>

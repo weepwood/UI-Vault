@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线等距图标 · 参数化线条图标挑选与复制</title>
+<style>
+/* TUNING
+   主题：深色工作台 + 图标墙；--accent 控制主操作与选中态，
+   图标本身的配色由 THEMES 四套主题（tile/三面/描边/强调）派生。
+   状态：state（category / stroke / themeId / size / selectedId）
+   是唯一参数源；可见图标、整墙 SVG、详情大图与可复制标记全部由
+   deriveIconState 派生，不单独存储。
+   几何：图标全部由三维网格坐标经等距投影
+   sx = 32 + (x - y) * U * cos30°，sy = 31 + (x + y) * U / 2 - z * U
+   （U = 6.2，viewBox 64×64）参数生成；盒体画左/右/顶三面，
+   圆柱与数据库用水平圆投影的椭圆，定位针为朝向观者的屏幕圆。
+   布局阈值：<=900px 图标墙与控制区上下堆叠；减少动效时关过渡。
+*/
+:root{
+  --bg:#191b20; --panel:#22252c; --panel-2:#2a2e37; --ink:#ece9e2;
+  --muted:#a7a29a; --line:#383d47; --accent:#e8a04c; --accent-ink:#2a1c08;
+  --focus:#7db8e8; --bad:#e87d6a; --good:#8fc98a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input,textarea{font:inherit}
+.page{width:min(1160px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:840px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.wall-panel,.control-panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.wall-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.wall-title{margin:0;font-size:19px;font-weight:700}
+.wall-count{margin-left:auto;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.wall-count strong{color:var(--ink)}
+.icon-wall{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.icon-tile{border:1px solid var(--line);border-radius:14px;padding:12px 6px 9px;cursor:pointer;display:grid;justify-items:center;gap:7px;color:var(--ink);transition:transform .18s ease,border-color .18s ease}
+.icon-tile:hover{transform:translateY(-2px);border-color:var(--accent)}
+.icon-tile[aria-pressed="true"]{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.icon-tile .tile-name{font-size:12.5px;color:inherit;opacity:.85}
+.icon-tile svg{display:block}
+.wall-note{margin:12px 2px 0;color:var(--muted);font-size:13px;line-height:1.65}
+.control-panel{display:grid;gap:20px}
+.group-label{margin:0 0 9px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:7px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#1d1f24;border-color:var(--ink);font-weight:700}
+.chip .chip-count{font-size:11.5px;opacity:.65;font-variant-numeric:tabular-nums}
+.swatches{display:flex;flex-wrap:wrap;gap:9px}
+.swatch{width:46px;height:34px;border-radius:10px;border:2px solid transparent;cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{border-color:var(--ink);outline:2px solid var(--accent);outline-offset:2px}
+.slider-row{display:grid;grid-template-columns:86px 1fr 64px;align-items:center;gap:12px}
+.slider-row label{font-size:14px}
+.slider-row output{text-align:right;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%;accent-color:var(--accent);height:28px}
+.detail{display:grid;grid-template-columns:128px 1fr;gap:14px;align-items:center}
+.detail-stage{border:1px solid var(--line);border-radius:16px;display:grid;place-items:center;padding:14px;min-height:128px}
+.detail-meta h2{margin:0 0 4px;font-size:19px}
+.detail-meta p{margin:0 0 6px;color:var(--muted);font-size:13.5px;line-height:1.6}
+.copy-btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:11px;padding:10px 16px;font-weight:750;cursor:pointer}
+.copy-btn:hover{filter:brightness(1.07)}
+.markup{width:100%;min-height:96px;resize:vertical;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;color:var(--muted);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.55}
+.status{margin:0;font-size:13.5px;color:var(--muted);min-height:1.4em}
+.status.ok{color:var(--good)}
+.status.bad{color:var(--bad)}
+.toggle-row{display:flex;align-items:center;gap:9px;font-size:14px;cursor:pointer}
+.toggle-row input{width:18px;height:18px;accent-color:var(--accent)}
+footer{margin-top:26px;color:var(--muted);font-size:13px;line-height:1.7}
+footer a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .detail{grid-template-columns:104px 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .icon-tile{transition:none}
+  .icon-tile:hover{transform:none}
+}
+body.reduce-motion .icon-tile{transition:none}
+body.reduce-motion .icon-tile:hover{transform:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Isometric Icons</p>
+  <h1>在线等距图标</h1>
+  <p class="intro">十四个等距线条图标，全部由三维网格坐标经等距投影公式现场生成，没有一张图片。调类别、描边、配色与尺寸，整墙图标随参数一起派生；点选任意图标查看大图，并复制自包含的 SVG 标记拿去用。</p>
+
+  <div class="layout">
+    <section class="wall-panel" aria-label="图标墙">
+      <div class="wall-head">
+        <h2 class="wall-title">图标墙</h2>
+        <p class="wall-count" id="wallCount"></p>
+      </div>
+      <div class="icon-wall" id="isometricIconStage" role="group" aria-label="可选图标"></div>
+      <p class="wall-note">每个图标的几何都写成三维坐标：盒体取左、右、顶三面，圆柱取水平圆的投影椭圆，强调线与圆点单独成组。改描边或配色时，墙面、详情与复制标记用同一份派生结果，不会出现三处不一致。</p>
+    </section>
+
+    <section class="control-panel" aria-label="参数与详情">
+      <div>
+        <p class="group-label" id="catLabel">类别</p>
+        <div class="chips" id="categoryChips" role="group" aria-labelledby="catLabel"></div>
+      </div>
+      <div>
+        <p class="group-label" id="themeLabel">配色主题</p>
+        <div class="swatches" id="themeSwatches" role="group" aria-labelledby="themeLabel"></div>
+      </div>
+      <div>
+        <p class="group-label" id="sizeLabel">预览尺寸</p>
+        <div class="chips" id="sizeChips" role="group" aria-labelledby="sizeLabel"></div>
+      </div>
+      <div class="slider-row">
+        <label for="strokeRange">描边粗细</label>
+        <input type="range" id="strokeRange" min="0.8" max="3" step="0.2" value="1.6">
+        <output id="strokeOut" for="strokeRange"></output>
+      </div>
+
+      <div class="detail">
+        <div class="detail-stage" id="detailStage" aria-hidden="true"></div>
+        <div class="detail-meta">
+          <h2 id="detailName"></h2>
+          <p id="detailDesc"></p>
+          <button class="copy-btn" id="copyBtn" type="button">复制 SVG 标记</button>
+        </div>
+      </div>
+      <div>
+        <p class="group-label" id="markupLabel">自包含 SVG 标记</p>
+        <textarea class="markup" id="markupBox" readonly aria-labelledby="markupLabel" spellcheck="false"></textarea>
+      </div>
+      <p class="status" id="copyStatus" aria-live="polite"></p>
+      <label class="toggle-row">
+        <input type="checkbox" id="motionToggle">
+        减少动效（关图标悬停浮起）
+      </label>
+    </section>
+  </div>
+
+  <footer>
+    灵感来自 fa 收藏的 Overflow Design 等距线条图标（<a href="https://www.overflow.design/isometric/" rel="noreferrer">overflow.design</a>）一类图标挑选模式；对方许可未核实/未声明。本实验为独立重实现：未使用其图标、素材与文案，十四个图标的几何全部由原创三维坐标参数生成，页面内保留署名与原链接。状态只在页面内存，不联网、不保存。
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* 等距投影：x 轴向右下、y 轴向左下、z 轴向上，viewBox 64×64。 */
+const U = 6.2, CX = 32, CY = 31, COS = Math.cos(Math.PI / 6);
+const P = ([x, y, z]) => [CX + (x - y) * U * COS, CY + (x + y) * U * 0.5 - z * U];
+const fmt = (n) => Math.round(n * 100) / 100;
+
+function boxFaces(x, y, z, w, d, h) {
+  return [
+    { kind: "face", shade: "left", pts: [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]] },
+    { kind: "face", shade: "right", pts: [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]] },
+    { kind: "face", shade: "top", pts: [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]] },
+  ];
+}
+function ellipsePts(cx, cy, z, r, n = 28) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (Math.PI * 2 * i) / n;
+    pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t), z]);
+  }
+  return pts;
+}
+function arcXZ(cx, y, cz, r, n = 20) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (Math.PI * i) / n;
+    pts.push([cx + r * Math.cos(t), y, cz + r * Math.sin(t)]);
+  }
+  return pts;
+}
+function cylinder(cx, cy, z0, z1, r, bands = []) {
+  const prims = [
+    { kind: "line", pts: ellipsePts(cx, cy, z0, r) },
+    { kind: "line", pts: [[cx - r, cy, z0], [cx - r, cy, z1]] },
+    { kind: "line", pts: [[cx + r, cy, z0], [cx + r, cy, z1]] },
+  ];
+  for (const bz of bands) prims.push({ kind: "line", pts: ellipsePts(cx, cy, bz, r) });
+  prims.push({ kind: "face", shade: "top", pts: ellipsePts(cx, cy, z1, r) });
+  return prims;
+}
+
+const CATEGORIES = [
+  { id: "all", name: "全部" },
+  { id: "geo", name: "基础几何" },
+  { id: "data", name: "数据系统" },
+  { id: "office", name: "办公文件" },
+  { id: "life", name: "生活物件" },
+];
+
+const ICONS = [
+  { id: "cube", name: "立方体", cat: "geo", desc: "单个盒体的左、右、顶三面，是整套图标的几何原点。", prims: boxFaces(0.7, 0.7, 0.5, 2.6, 2.6, 2.6) },
+  { id: "layers", name: "层叠", cat: "geo", desc: "三块等距平板等距堆叠，间隙与板厚同为参数。", prims: [0.4, 1.35, 2.3].flatMap((z) => boxFaces(0.5, 0.5, z, 3, 3, 0.35)) },
+  { id: "pyramid", name: "金字塔", cat: "geo", desc: "方底四棱锥只画两个可见三角面，背面棱以线条补齐。", prims: [
+    { kind: "face", shade: "left", pts: [[0.5, 3.5, 0.4], [3.5, 3.5, 0.4], [2, 2, 3.4]] },
+    { kind: "face", shade: "right", pts: [[3.5, 0.5, 0.4], [3.5, 3.5, 0.4], [2, 2, 3.4]] },
+    { kind: "line", pts: [[0.5, 0.5, 0.4], [0.5, 3.5, 0.4]] },
+    { kind: "line", pts: [[0.5, 0.5, 0.4], [3.5, 0.5, 0.4]] },
+  ] },
+  { id: "cylinder", name: "圆柱", cat: "geo", desc: "水平圆投影成椭圆，上下椭圆加两条侧边线构成柱身。", prims: cylinder(2, 2, 0.5, 3.1, 1.4) },
+  { id: "server", name: "服务器", cat: "data", desc: "两台机箱盒体堆叠，指示灯与槽线走强调组。", prims: [
+    ...boxFaces(0.6, 0.6, 0.3, 2.8, 2.8, 1.5),
+    ...boxFaces(0.6, 0.6, 2.0, 2.8, 2.8, 1.5),
+    { kind: "dot", pts: [[1.2, 3.4, 1.05]] },
+    { kind: "dot", pts: [[1.2, 3.4, 2.75]] },
+    { kind: "accent", pts: [[1.7, 3.4, 1.05], [3.0, 3.4, 1.05]] },
+    { kind: "accent", pts: [[1.7, 3.4, 2.75], [3.0, 3.4, 2.75]] },
+  ] },
+  { id: "database", name: "数据库", cat: "data", desc: "圆柱加两道分层椭圆带，是数据存储的经典隐喻。", prims: cylinder(2, 2, 0.4, 3.2, 1.5, [1.33, 2.27]) },
+  { id: "chart", name: "柱状图", cat: "data", desc: "底座平板上三根递增柱体，趋势线走强调组。", prims: [
+    ...boxFaces(0.2, 0.2, 0, 3.6, 3.6, 0.25),
+    ...boxFaces(0.6, 2.2, 0.25, 0.7, 0.7, 1.2),
+    ...boxFaces(1.65, 2.2, 0.25, 0.7, 0.7, 2.0),
+    ...boxFaces(2.7, 2.2, 0.25, 0.7, 0.7, 2.9),
+    { kind: "accent", pts: [[0.95, 2.55, 1.85], [2.0, 2.55, 2.65], [3.05, 2.55, 3.55]] },
+  ] },
+  { id: "terminal", name: "终端", cat: "data", desc: "扁盒机身，提示符折线与下划线贴在左前面上。", prims: [
+    ...boxFaces(0.4, 1.1, 0.5, 3.2, 1.8, 2.6),
+    { kind: "accent", pts: [[0.9, 2.9, 2.3], [1.5, 2.9, 2.0], [0.9, 2.9, 1.7]] },
+    { kind: "accent", pts: [[1.8, 2.9, 1.7], [2.6, 2.9, 1.7]] },
+  ] },
+  { id: "folder", name: "文件夹", cat: "office", desc: "主体盒加左上标签盒，标签宽度即识别特征。", prims: [
+    ...boxFaces(0.2, 1.2, 0.5, 3.6, 1.6, 2.2),
+    ...boxFaces(0.2, 1.2, 2.7, 1.4, 1.6, 0.45),
+  ] },
+  { id: "mail", name: "信封", cat: "office", desc: "薄盒机身，封口折线由强调组画在正面上。", prims: [
+    ...boxFaces(0.3, 1.7, 0.6, 3.4, 0.6, 2.4),
+    { kind: "accent", pts: [[0.3, 2.3, 3.0], [2.0, 2.3, 1.9], [3.7, 2.3, 3.0]] },
+  ] },
+  { id: "calendar", name: "日历", cat: "office", desc: "立式薄盒加装订环，日期点阵走强调圆点。", prims: [
+    ...boxFaces(0.5, 1.6, 0.4, 3.0, 0.8, 3.0),
+    { kind: "accent", pts: [[0.5, 2.4, 2.7], [3.5, 2.4, 2.7]] },
+    { kind: "dot", pts: [[1.1, 2.4, 1.9]] }, { kind: "dot", pts: [[2.0, 2.4, 1.9]] }, { kind: "dot", pts: [[2.9, 2.4, 1.9]] },
+    { kind: "dot", pts: [[1.1, 2.4, 1.1]] }, { kind: "dot", pts: [[2.0, 2.4, 1.1]] },
+    { kind: "line", pts: [[1.1, 2.0, 3.4], [1.1, 2.0, 3.85]] },
+    { kind: "line", pts: [[2.9, 2.0, 3.4], [2.9, 2.0, 3.85]] },
+  ] },
+  { id: "house", name: "房子", cat: "life", desc: "盒体墙身加双坡屋顶，门框走强调组。", prims: [
+    ...boxFaces(0.7, 0.7, 0.3, 2.6, 2.6, 1.9),
+    { kind: "face", shade: "left", pts: [[0.5, 3.5, 2.2], [3.5, 3.5, 2.2], [3.5, 2.0, 3.3], [0.5, 2.0, 3.3]] },
+    { kind: "face", shade: "right", pts: [[3.5, 0.5, 2.2], [3.5, 3.5, 2.2], [3.5, 2.0, 3.3]] },
+    { kind: "accent", pts: [[1.7, 3.3, 0.3], [1.7, 3.3, 1.5], [2.3, 3.3, 1.5], [2.3, 3.3, 0.3]] },
+  ] },
+  { id: "pin", name: "定位针", cat: "life", desc: "朝向观者的屏幕圆加针尖，是全套里唯一的屏幕空间元素。", prims: [
+    { kind: "screenCircle", c: [2, 2, 2.7], r: 11 },
+    { kind: "screenDot", c: [2, 2, 2.7], r: 4 },
+    { kind: "screenLine", pts: [[24.5, 34.5], [32, 49], [39.5, 34.5]] },
+  ] },
+  { id: "lock", name: "挂锁", cat: "life", desc: "锁体盒加半圆锁梁，锁孔走强调组。", prims: [
+    ...boxFaces(0.9, 1.1, 0.4, 2.2, 1.8, 2.0),
+    { kind: "line", pts: arcXZ(2, 2.0, 2.4, 0.75) },
+    { kind: "dot", pts: [[2.0, 2.9, 1.55]] },
+    { kind: "accent", pts: [[2.0, 2.9, 1.35], [2.0, 2.9, 0.95]] },
+  ] },
+];
+
+const THEMES = [
+  { id: "paper", name: "纸面墨线", tile: "#f4f1ea", top: "#ffffff", left: "#e7e1d3", right: "#d5ccb6", stroke: "#2b2b30", accent: "#c96a1e" },
+  { id: "blueprint", name: "蓝图", tile: "#16324f", top: "#2b5a86", left: "#21496e", right: "#1a3c5c", stroke: "#cfe6ff", accent: "#ffd166" },
+  { id: "clay", name: "陶土", tile: "#f7ece2", top: "#f3c6a5", left: "#e5a87e", right: "#d18a5c", stroke: "#5b3423", accent: "#2e6f6a" },
+  { id: "neon", name: "夜色", tile: "#14161c", top: "#2c3140", left: "#222633", right: "#1a1e29", stroke: "#9fd8ff", accent: "#ff7eb6" },
+];
+const SIZES = [40, 56, 72, 88];
+
+const state = { category: "all", stroke: 1.6, themeId: "paper", size: 56, selectedId: "cube" };
+
+function pathFrom(pts3d) {
+  return pts3d.map((p, i) => {
+    const [sx, sy] = P(p);
+    return `${i === 0 ? "M" : "L"}${fmt(sx)} ${fmt(sy)}`;
+  }).join(" ");
+}
+function iconSvg(icon, theme, stroke, px, standalone) {
+  const parts = [];
+  for (const prim of icon.prims) {
+    if (prim.kind === "face") {
+      parts.push(`<path d="${pathFrom(prim.pts)} Z" fill="${theme[prim.shade]}" stroke="${theme.stroke}" stroke-width="${stroke}" stroke-linejoin="round"/>`);
+    } else if (prim.kind === "line") {
+      parts.push(`<path d="${pathFrom(prim.pts)}" fill="none" stroke="${theme.stroke}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    } else if (prim.kind === "accent") {
+      parts.push(`<path d="${pathFrom(prim.pts)}" fill="none" stroke="${theme.accent}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    } else if (prim.kind === "dot") {
+      const [sx, sy] = P(prim.pts[0]);
+      parts.push(`<circle cx="${fmt(sx)}" cy="${fmt(sy)}" r="${fmt(stroke * 1.15)}" fill="${theme.accent}"/>`);
+    } else if (prim.kind === "screenCircle") {
+      const [sx, sy] = P(prim.c);
+      parts.push(`<circle cx="${fmt(sx)}" cy="${fmt(sy)}" r="${prim.r}" fill="${theme.top}" stroke="${theme.stroke}" stroke-width="${stroke}"/>`);
+    } else if (prim.kind === "screenDot") {
+      const [sx, sy] = P(prim.c);
+      parts.push(`<circle cx="${fmt(sx)}" cy="${fmt(sy)}" r="${prim.r}" fill="${theme.accent}"/>`);
+    } else if (prim.kind === "screenLine") {
+      const d = prim.pts.map(([sx, sy], i) => `${i === 0 ? "M" : "L"}${sx} ${sy}`).join(" ");
+      parts.push(`<path d="${d}" fill="none" stroke="${theme.stroke}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    }
+  }
+  const title = standalone ? `<title>${icon.name}</title>` : "";
+  const xmlns = standalone ? ` xmlns="http://www.w3.org/2000/svg"` : "";
+  return `<svg${xmlns} viewBox="0 0 64 64" width="${px}" height="${px}" role="img" aria-label="${icon.name}">${title}${parts.join("")}</svg>`;
+}
+
+/* 单源派生：可见图标、主题、详情与复制标记全部出自 state。 */
+function deriveIconState(s) {
+  const theme = THEMES.find((t) => t.id === s.themeId) || THEMES[0];
+  const visible = ICONS.filter((icon) => s.category === "all" || icon.cat === s.category);
+  const selected = ICONS.find((icon) => icon.id === s.selectedId) || ICONS[0];
+  const counts = {};
+  for (const c of CATEGORIES) counts[c.id] = c.id === "all" ? ICONS.length : ICONS.filter((i) => i.cat === c.id).length;
+  return {
+    theme,
+    visible,
+    selected,
+    counts,
+    markup: iconSvg(selected, theme, s.stroke, 64, true),
+    primCount: selected.prims.length,
+  };
+}
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  wall: $("isometricIconStage"), wallCount: $("wallCount"),
+  categoryChips: $("categoryChips"), themeSwatches: $("themeSwatches"), sizeChips: $("sizeChips"),
+  strokeRange: $("strokeRange"), strokeOut: $("strokeOut"),
+  detailStage: $("detailStage"), detailName: $("detailName"), detailDesc: $("detailDesc"),
+  copyBtn: $("copyBtn"), markupBox: $("markupBox"), copyStatus: $("copyStatus"),
+  motionToggle: $("motionToggle"),
+};
+
+function setStatus(text, kind) {
+  els.copyStatus.textContent = text;
+  els.copyStatus.className = "status" + (kind ? " " + kind : "");
+}
+
+function render() {
+  const d = deriveIconState(state);
+  els.wallCount.innerHTML = `当前显示 <strong>${d.visible.length}</strong> / ${ICONS.length} 个`;
+  els.wall.innerHTML = "";
+  for (const icon of d.visible) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "icon-tile";
+    btn.style.background = d.theme.tile;
+    btn.style.color = d.theme.stroke;
+    btn.setAttribute("aria-pressed", String(icon.id === state.selectedId));
+    btn.setAttribute("aria-label", `选择图标：${icon.name}`);
+    btn.innerHTML = iconSvg(icon, d.theme, state.stroke, state.size, false) +
+      `<span class="tile-name"></span>`;
+    btn.querySelector(".tile-name").textContent = icon.name;
+    btn.addEventListener("click", () => { state.selectedId = icon.id; setStatus(""); render(); });
+    els.wall.appendChild(btn);
+  }
+  els.categoryChips.innerHTML = "";
+  for (const c of CATEGORIES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.setAttribute("aria-pressed", String(state.category === c.id));
+    btn.innerHTML = `${c.name}<span class="chip-count">${d.counts[c.id]}</span>`;
+    btn.addEventListener("click", () => { state.category = c.id; render(); });
+    els.categoryChips.appendChild(btn);
+  }
+  els.themeSwatches.innerHTML = "";
+  for (const t of THEMES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "swatch";
+    btn.title = t.name;
+    btn.setAttribute("aria-label", `配色主题：${t.name}`);
+    btn.setAttribute("aria-pressed", String(state.themeId === t.id));
+    btn.style.background = `linear-gradient(135deg, ${t.top} 0 45%, ${t.left} 45% 72%, ${t.right} 72% 100%)`;
+    btn.addEventListener("click", () => { state.themeId = t.id; render(); });
+    els.themeSwatches.appendChild(btn);
+  }
+  els.sizeChips.innerHTML = "";
+  for (const px of SIZES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.textContent = `${px}px`;
+    btn.setAttribute("aria-pressed", String(state.size === px));
+    btn.addEventListener("click", () => { state.size = px; render(); });
+    els.sizeChips.appendChild(btn);
+  }
+  els.strokeOut.textContent = state.stroke.toFixed(1);
+  els.detailStage.style.background = d.theme.tile;
+  els.detailStage.innerHTML = iconSvg(d.selected, d.theme, state.stroke, 96, false);
+  els.detailName.textContent = d.selected.name;
+  const catName = (CATEGORIES.find((c) => c.id === d.selected.cat) || {}).name || "";
+  els.detailDesc.textContent = `${catName} · ${d.primCount} 个几何图元。${d.selected.desc}`;
+  els.markupBox.value = d.markup;
+}
+
+async function copyMarkup() {
+  const text = els.markupBox.value;
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus("已复制 SVG 标记，可直接粘贴使用。", "ok");
+    return;
+  } catch (err) {
+    /* 剪贴板 API 不可用时降级为选中文本框手动复制，如实提示。 */
+  }
+  els.markupBox.focus();
+  els.markupBox.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+  if (ok) setStatus("已复制 SVG 标记（降级路径），可直接粘贴使用。", "ok");
+  else setStatus("自动复制失败：标记已选中，请按 Ctrl/Cmd + C 手动复制。", "bad");
+}
+
+els.strokeRange.addEventListener("input", () => { state.stroke = Number(els.strokeRange.value); render(); });
+els.copyBtn.addEventListener("click", copyMarkup);
+els.motionToggle.addEventListener("change", () => {
+  document.body.classList.toggle("reduce-motion", els.motionToggle.checked);
+});
+if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  els.motionToggle.checked = true;
+  document.body.classList.add("reduce-motion");
+}
+render();
+</script>
+</body>
+</html>

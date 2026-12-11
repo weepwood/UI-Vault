@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线选择器 · 触发器值同步与首字跳转</title>
+<style>
+/* TUNING
+   主题：冷灰纸面 + 靛蓝强调，与 combobox-lab 同族但更「按钮化」；
+   --accent 标记高亮行与焦点环，--selected 只标记已选定勾选，
+   --warn 标记首字跳转未命中等拒绝读数，--focus 是键盘焦点环。
+   状态：state 只存事实输入——selectedId（唯一选定事实，null 表示
+   未选定）、open、highlightIntent（高亮意图索引，-1 表示无）、
+   typeBuffer/typeDeadline（首字跳转缓冲与其过期时刻）、各关闭/
+   选定路径计数与开关设置。触发器显示值、占位、已选标记、有效
+   高亮、aria-activedescendant、缓冲剩余全部由 deriveSelectState
+   同源派生，不回存第二份呈现状态。
+   打开口径：点击/回车/空格/下键打开时高亮落在当前已选值（无选定
+   或已选值被禁用时落首个可用项）；上键打开时无选定则落末个可用项。
+   移动口径：方向键逐项移动并跳过禁用项，默认钳制到首末（可切换
+   循环）；Home/End 直达首末可用项；PageUp/PageDown 跳 5 个可用项。
+   首字跳转：打开状态键入可打印字符累积成缓冲（默认 700ms 超时
+   清空，可调 300–1500ms），按名称或拼音首字母前缀匹配、跳过禁用
+   项、环绕查找；缓冲为同一字符重复时只按单字匹配并从当前高亮
+   下一项起轮换同首字选项。关闭状态键入字符走原生 select 口径：
+   直接选定命中的下一项（直选计数与打开态选定分开）。
+   关闭路径分开计数：回车/空格/点选选定回填；Esc 关闭不改值；
+   Tab 关闭保留原值且不拦截焦点；外部点击关闭不抢焦点；触发器
+   再点为切换关闭。点禁用项拒绝并计数，不关闭。
+   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时取消
+   列表过渡与箭头旋转，键盘与跳转口径不变。
+*/
+:root{
+  --bg:#eceef4; --panel:#fdfdff; --panel-2:#eef0fa; --ink:#1e2338;
+  --muted:#525b78; --line:#ccd2e4; --accent:#4f46e5; --accent-soft:#e0e7ff;
+  --selected:#0f766e; --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#selectStage{max-width:520px}
+.select-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.select-box{position:relative}
+.select-row{display:flex;align-items:stretch;gap:8px}
+#selectTrigger{
+  flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:12px 14px;font-size:15px;color:var(--ink);
+}
+#selectTrigger:hover{border-color:var(--accent)}
+#selectTrigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#selectTrigger[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.trigger-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.trigger-value.is-placeholder{color:var(--muted);font-weight:400}
+.trigger-meta{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.trigger-chevron{color:var(--muted);transition:transform .14s ease}
+#selectTrigger[aria-expanded="true"] .trigger-chevron{transform:rotate(180deg)}
+#selectClear{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  color:var(--muted);padding:0 14px;font-size:13.5px;
+}
+#selectClear:hover{color:var(--accent);border-color:var(--accent)}
+#selectClear:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#selectClear[hidden]{display:none}
+.select-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
+.select-status b{color:var(--selected)}
+.select-status b.warn{color:var(--warn)}
+#selectListbox{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;margin:0;padding:6px;
+  list-style:none;background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 44px rgba(30,35,56,.20);max-height:320px;overflow:auto;
+  transition:opacity .14s ease,transform .14s ease;
+}
+#selectListbox[hidden]{display:none}
+.select-option{
+  display:flex;align-items:baseline;gap:10px;padding:9px 11px;border-radius:9px;cursor:pointer;
+}
+.select-option .opt-check{width:16px;flex:none;color:var(--selected);font-weight:800;text-align:center}
+.select-option .opt-name{font-size:14.5px;font-weight:600}
+.select-option .opt-key{font-size:12px;color:var(--muted);letter-spacing:.08em}
+.select-option .opt-group{margin-left:auto;font-size:12px;color:var(--muted)}
+.select-option.is-highlighted{background:var(--accent);color:#fff}
+.select-option.is-highlighted .opt-key,.select-option.is-highlighted .opt-group{color:var(--accent-soft)}
+.select-option.is-highlighted .opt-check{color:#fff}
+.select-option[aria-disabled="true"]{cursor:not-allowed;opacity:.45}
+.select-option[aria-disabled="true"] .opt-name{text-decoration:line-through}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.control-group{margin:0 0 16px}
+.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.switch-row{display:flex;flex-wrap:wrap;gap:14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.slider-row input{flex:1;accent-color:var(--accent)}
+.slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px;text-align:right}
+.readouts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.readouts li span{color:var(--muted)}
+.readouts li b{font-variant-numeric:tabular-nums;text-align:right}
+.readouts li b.warn{color:var(--warn)}
+.degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
+.degrade-note b{color:var(--ink)}
+footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#selectListbox,.trigger-chevron{transition:none}}
+body.reduce-motion #selectListbox,body.reduce-motion .trigger-chevron{transition:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Select</p>
+  <h1>在线选择器 · 触发器值同步与首字跳转</h1>
+  <p class="intro">选择器看起来只是「按钮 + 列表」，难的是口径：打开时高亮落在哪、禁用项怎么跳、键入字母时首字跳转如何累积与轮换、每条关闭路径到底改不改值。这里用虚构港口做选项，触发器显示、占位与已选标记全部由唯一的 <code>selectedId</code> 派生；打开后连按几次 <code>l</code> 可以轮换所有 L 开头的港口，快速输入 <code>ls</code> 则直达岚山港。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="stageTitle">
+      <h2 class="card-title" id="stageTitle">舞台</h2>
+      <p class="card-sub">点击或回车打开；方向键/Home/End/PageUp/PageDown 移动高亮（跳过停航项）；键入字母首字跳转；回车选定，Esc 不改值关闭，Tab 保留原值离开。关闭状态直接键入字母会按原生 select 口径直选。</p>
+      <div id="selectStage">
+        <span class="select-label" id="selectLabel">选择出发港（虚构数据）</span>
+        <div class="select-box">
+          <div class="select-row">
+            <button id="selectTrigger" type="button" aria-haspopup="listbox" aria-expanded="false"
+              aria-controls="selectListbox" aria-labelledby="selectLabel selectTriggerValue"
+              aria-activedescendant="">
+              <span class="trigger-value is-placeholder" id="selectTriggerValue">请选择出发港</span>
+              <span class="trigger-meta" id="selectTriggerMeta"></span>
+              <span class="trigger-chevron" aria-hidden="true">▾</span>
+            </button>
+            <button id="selectClear" type="button" hidden>清除</button>
+          </div>
+          <ul id="selectListbox" role="listbox" aria-labelledby="selectLabel" hidden></ul>
+        </div>
+        <p class="select-status" id="selectStatus">尚未选定，触发器显示占位。</p>
+        <p class="stage-hint">首字跳转试法：打开后连按 <code>l</code> 三次，依次轮换岚江港 → 临渊港 → 岚山港（芦荡港停航被跳过）；停顿超过超时再按 <code>s</code>，缓冲重新累积。右侧读数会显示当前缓冲与命中/未命中计数。</p>
+      </div>
+    </section>
+
+    <aside class="side" aria-labelledby="controlTitle">
+      <h2 id="controlTitle">跳转与移动开关</h2>
+
+      <div class="control-group">
+        <span class="control-label" id="timeoutLabel">首字缓冲超时</span>
+        <div class="slider-row">
+          <input type="range" id="timeoutRange" min="300" max="1500" step="100" value="700" aria-labelledby="timeoutLabel">
+          <output id="timeoutOutput">700ms</output>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">移动口径</span>
+        <div class="switch-row">
+          <label><input type="checkbox" id="wrapToggle">方向键循环（默认钳制）</label>
+          <label><input type="checkbox" id="motionToggle">减少动效</label>
+        </div>
+      </div>
+
+      <h2>派生读数</h2>
+      <ul class="readouts">
+        <li><span>列表状态</span><b id="roStatus">关闭</b></li>
+        <li><span>触发器显示（派生）</span><b id="roTrigger">请选择出发港</b></li>
+        <li><span>有效高亮 / activedescendant</span><b id="roHighlight">无</b></li>
+        <li><span>首字缓冲</span><b id="roBuffer">空</b></li>
+        <li><span>首字命中 / 未命中</span><b id="roTypeahead">0 / 0</b></li>
+        <li><span>选定回填 / 关闭态直选</span><b id="roCommits">0 / 0</b></li>
+        <li><span>Esc / Tab / 外部 / 切换关闭</span><b id="roCloses">0 / 0 / 0 / 0</b></li>
+        <li><span>禁用项拒绝点击</span><b id="roDisabled">0</b></li>
+      </ul>
+
+      <p class="degrade-note"><b>关闭路径口径：</b>只有回车、空格、点选与关闭态首字直选会改值；Esc、Tab、外部点击、触发器再点都保留原值，四条路径分别计数。选定计数按「确认动作」计，即使选的还是当前值也计数，值是否变化看触发器派生读数。</p>
+    </aside>
+  </div>
+
+  <p class="sr-only" aria-live="polite" id="liveRegion"></p>
+
+  <footer>
+    灵感来自 Ark UI 的 Select 组件（<a href="https://ark-ui.com/docs/components/select" target="_blank" rel="noreferrer">ark-ui.com/docs/components/select</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，高亮、首字跳转与关闭路径口径、状态模型与文案均为原创；选项为虚构演示，不联网、不保存。单文件可整份复制，复制时保留本署名。
+  </footer>
+</div>
+
+<script>
+"use strict";
+const PAGE_JUMP = 5; // PageUp/PageDown 一次跳过的可用项数
+
+// 虚构港口：名称 / 拼音首字母（首字跳转匹配键）/ 分区 / 是否停航
+const PORTS = [
+  ["安澜港","AN","东汀",false],["北汀港","BT","北岭",false],
+  ["沧澜港","CL","南泽",true],["东岬港","DJ","东汀",false],
+  ["枫桥港","FQ","南泽",false],["海雾港","HW","东汀",false],
+  ["岚江港","LJ","北岭",false],["临渊港","LY","南泽",false],
+  ["芦荡港","LD","南泽",true],["岚山港","LS","北岭",false],
+  ["南屿港","NY","南泽",false],["沙洲港","SZ","西原",false],
+  ["朔风港","SF","北岭",false],["松涛港","ST","北岭",false],
+  ["汀洲港","TZ","南泽",false],["雾岭港","WL","北岭",true],
+  ["西陲港","XC","西原",false],["盐湖港","YH","西原",false],
+  ["渔火港","YH","东汀",false],
+].map(([name, key, group, disabled], i) => ({ id: "port-" + i, name, key, group, disabled }));
+
+const trigger = document.getElementById("selectTrigger");
+const triggerValue = document.getElementById("selectTriggerValue");
+const triggerMeta = document.getElementById("selectTriggerMeta");
+const clearButton = document.getElementById("selectClear");
+const listbox = document.getElementById("selectListbox");
+const statusLine = document.getElementById("selectStatus");
+const liveRegion = document.getElementById("liveRegion");
+
+// 唯一事实输入；呈现全部由 deriveSelectState 派生
+const state = {
+  selectedId: null,           // 唯一选定事实，null 表示未选定（显示占位）
+  open: false,
+  highlightIntent: -1,        // 高亮意图索引，-1 表示无高亮
+  typeBuffer: "",             // 首字跳转缓冲（小写累积）
+  typeDeadline: 0,            // 缓冲过期时刻（performance.now 基准），0 表示无缓冲
+  typeaheadTimeoutMs: 700,
+  wrapEnabled: false,
+  typeaheadHitTotal: 0,
+  typeaheadMissTotal: 0,
+  commitTotal: 0,             // 打开态确认动作（回车/空格/点选），同值也计数
+  directTypeaheadTotal: 0,    // 关闭态首字直选次数
+  escCloseTotal: 0,
+  tabCloseTotal: 0,
+  outsideCloseTotal: 0,
+  toggleCloseTotal: 0,
+  disabledRejectedTotal: 0,
+  clearTotal: 0,
+};
+
+let bufferTimer = 0;
+
+function enabledIndexes() {
+  const out = [];
+  PORTS.forEach((p, i) => { if (!p.disabled) out.push(i); });
+  return out;
+}
+function selectedIndex() {
+  return PORTS.findIndex(p => p.id === state.selectedId);
+}
+
+// 派生：触发器显示、有效高亮、缓冲状态全部同源计算，不回存
+function deriveSelectState(s) {
+  const selected = PORTS.find(p => p.id === s.selectedId) || null;
+  let highlight = -1;
+  if (s.open && s.highlightIntent >= 0 && s.highlightIntent < PORTS.length &&
+      !PORTS[s.highlightIntent].disabled) {
+    highlight = s.highlightIntent;
+  }
+  return {
+    selected,
+    isPlaceholder: !selected,
+    triggerLabel: selected ? selected.name : "请选择出发港",
+    triggerMeta: selected ? selected.key + " · " + selected.group : "",
+    highlight,
+    activeDescendant: highlight >= 0 ? "select-option-" + PORTS[highlight].id : "",
+    bufferActive: s.typeBuffer.length > 0,
+  };
+}
+
+function announce(text) { liveRegion.textContent = text; }
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function render() {
+  const d = deriveSelectState(state);
+  trigger.setAttribute("aria-expanded", String(state.open));
+  trigger.setAttribute("aria-activedescendant", d.activeDescendant);
+  triggerValue.textContent = d.triggerLabel;
+  triggerValue.classList.toggle("is-placeholder", d.isPlaceholder);
+  triggerMeta.textContent = d.triggerMeta;
+  clearButton.hidden = d.isPlaceholder;
+  listbox.hidden = !state.open;
+
+  if (state.open) {
+    listbox.innerHTML = PORTS.map((p, i) =>
+      '<li class="select-option' + (i === d.highlight ? " is-highlighted" : "") + '"' +
+      ' id="select-option-' + p.id + '" role="option" data-index="' + i + '"' +
+      ' aria-selected="' + String(p.id === state.selectedId) + '"' +
+      (p.disabled ? ' aria-disabled="true"' : "") + ">" +
+      '<span class="opt-check" aria-hidden="true">' + (p.id === state.selectedId ? "✓" : "") + "</span>" +
+      '<span class="opt-name">' + escapeHtml(p.name) + "</span>" +
+      '<span class="opt-key">' + escapeHtml(p.key) + "</span>" +
+      '<span class="opt-group">' + escapeHtml(p.group) + (p.disabled ? " · 停航" : "") + "</span></li>"
+    ).join("");
+    const active = listbox.children[d.highlight];
+    if (active) active.scrollIntoView({ block: "nearest" });
+  }
+
+  statusLine.innerHTML = d.selected
+    ? "已选定 <b>" + escapeHtml(d.selected.name) + "</b>（" +
+      escapeHtml(d.selected.key) + " · " + escapeHtml(d.selected.group) + "），触发器与勾选标记同源派生。"
+    : "尚未选定，触发器显示占位。";
+
+  document.getElementById("roStatus").textContent = state.open ? "打开" : "关闭";
+  document.getElementById("roTrigger").textContent =
+    d.triggerLabel + (d.isPlaceholder ? "（占位）" : "");
+  document.getElementById("roHighlight").textContent =
+    d.highlight >= 0
+      ? PORTS[d.highlight].name + " / " + d.activeDescendant
+      : "无";
+  document.getElementById("roBuffer").textContent =
+    d.bufferActive ? "「" + state.typeBuffer + "」" : "空";
+  const ta = document.getElementById("roTypeahead");
+  ta.textContent = state.typeaheadHitTotal + " / " + state.typeaheadMissTotal;
+  ta.classList.toggle("warn", state.typeaheadMissTotal > 0);
+  document.getElementById("roCommits").textContent =
+    state.commitTotal + " / " + state.directTypeaheadTotal;
+  document.getElementById("roCloses").textContent =
+    state.escCloseTotal + " / " + state.tabCloseTotal + " / " +
+    state.outsideCloseTotal + " / " + state.toggleCloseTotal;
+  const dis = document.getElementById("roDisabled");
+  dis.textContent = String(state.disabledRejectedTotal);
+  dis.classList.toggle("warn", state.disabledRejectedTotal > 0);
+}
+
+function clearBuffer() {
+  state.typeBuffer = "";
+  state.typeDeadline = 0;
+  window.clearTimeout(bufferTimer);
+}
+
+// 打开口径：高亮落在已选值；无选定（或已选被禁用）时下行落首项、上行落末项
+function openList(fromEnd) {
+  if (state.open) return;
+  state.open = true;
+  clearBuffer();
+  const enabled = enabledIndexes();
+  const sel = selectedIndex();
+  if (sel >= 0 && !PORTS[sel].disabled) state.highlightIntent = sel;
+  else state.highlightIntent = fromEnd ? enabled[enabled.length - 1] : enabled[0];
+  render();
+}
+
+function closeList() {
+  state.open = false;
+  state.highlightIntent = -1;
+  clearBuffer();
+  render();
+}
+
+// 选定回填：唯一改值入口（打开态确认与关闭态直选共用，计数分开）
+function commitSelection(index, viaDirectTypeahead) {
+  const option = PORTS[index];
+  if (!option || option.disabled) return;
+  state.selectedId = option.id;
+  if (viaDirectTypeahead) state.directTypeaheadTotal++;
+  else state.commitTotal++;
+  announce("已选定 " + option.name);
+  if (state.open) closeList(); else render();
+}
+
+// 在可用项序列内移动高亮：跳过禁用项，钳制或循环由开关决定
+function moveHighlight(step) {
+  const enabled = enabledIndexes();
+  const d = deriveSelectState(state);
+  const pos = enabled.indexOf(d.highlight);
+  let nextPos;
+  if (pos < 0) nextPos = step > 0 ? 0 : enabled.length - 1;
+  else if (state.wrapEnabled) nextPos = (pos + step + enabled.length) % enabled.length;
+  else nextPos = Math.max(0, Math.min(enabled.length - 1, pos + step));
+  state.highlightIntent = enabled[nextPos];
+  render();
+}
+
+// 首字跳转查找：环绕扫描可用项，名称或拼音首字母前缀匹配
+function findTypeaheadMatch(searchKey, startIndex) {
+  for (let n = 0; n < PORTS.length; n++) {
+    const i = (startIndex + n) % PORTS.length;
+    const p = PORTS[i];
+    if (p.disabled) continue;
+    if (p.name.toLowerCase().startsWith(searchKey) ||
+        p.key.toLowerCase().startsWith(searchKey)) return i;
+  }
+  return -1;
+}
+
+// 键入字符：累积缓冲；同字重复只按单字轮换；超时由定时器清缓冲
+function typeahead(char) {
+  const now = performance.now();
+  if (now > state.typeDeadline) state.typeBuffer = "";
+  state.typeBuffer += char.toLowerCase();
+  state.typeDeadline = now + state.typeaheadTimeoutMs;
+  window.clearTimeout(bufferTimer);
+  bufferTimer = window.setTimeout(() => { clearBuffer(); render(); }, state.typeaheadTimeoutMs);
+
+  const repeated = state.typeBuffer.length > 1 &&
+    [...state.typeBuffer].every(c => c === state.typeBuffer[0]);
+  const searchKey = repeated ? state.typeBuffer[0] : state.typeBuffer;
+  const d = deriveSelectState(state);
+  const anchor = state.open ? d.highlight : selectedIndex();
+  // 单字/同字轮换从锚点下一项起找；多字累积从锚点本身起找以便逐步收窄
+  const start = (state.typeBuffer.length === 1 || repeated)
+    ? anchor + 1
+    : Math.max(anchor, 0);
+  const match = findTypeaheadMatch(searchKey, start < 0 ? 0 : start);
+  if (match < 0) {
+    state.typeaheadMissTotal++;
+    announce("没有以「" + searchKey + "」开头的可用港口");
+    render();
+    return;
+  }
+  state.typeaheadHitTotal++;
+  if (state.open) {
+    state.highlightIntent = match;
+    render();
+  } else {
+    // 关闭态原生口径：首字命中直接选定，不打开列表
+    commitSelection(match, true);
+  }
+}
+
+trigger.addEventListener("click", () => {
+  if (state.open) { state.toggleCloseTotal++; closeList(); }
+  else openList(false);
+});
+
+trigger.addEventListener("keydown", (event) => {
+  const d = deriveSelectState(state);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!state.open) openList(event.key === "ArrowUp");
+    else moveHighlight(event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "Home" && state.open) {
+    event.preventDefault();
+    state.highlightIntent = enabledIndexes()[0];
+    render();
+  } else if (event.key === "End" && state.open) {
+    event.preventDefault();
+    const enabled = enabledIndexes();
+    state.highlightIntent = enabled[enabled.length - 1];
+    render();
+  } else if ((event.key === "PageDown" || event.key === "PageUp") && state.open) {
+    event.preventDefault();
+    moveHighlight(event.key === "PageDown" ? PAGE_JUMP : -PAGE_JUMP);
+  } else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    if (!state.open) openList(false);
+    else if (d.highlight >= 0) commitSelection(d.highlight, false);
+  } else if (event.key === "Escape" && state.open) {
+    event.preventDefault();
+    state.escCloseTotal++;
+    announce("已取消，保留原值");
+    closeList();
+  } else if (event.key === "Tab" && state.open) {
+    // Tab 只关列表保留原值，不拦截焦点移动
+    state.tabCloseTotal++;
+    closeList();
+  } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    typeahead(event.key);
+  }
+});
+
+listbox.addEventListener("pointermove", (event) => {
+  const item = event.target.closest(".select-option");
+  if (!item) return;
+  const index = Number(item.dataset.index);
+  if (!PORTS[index].disabled && index !== state.highlightIntent) {
+    state.highlightIntent = index;
+    render();
+  }
+});
+listbox.addEventListener("pointerdown", (event) => {
+  const item = event.target.closest(".select-option");
+  if (!item) return;
+  event.preventDefault(); // 保住触发器焦点，关闭路径口径统一
+  const index = Number(item.dataset.index);
+  if (PORTS[index].disabled) {
+    state.disabledRejectedTotal++;
+    announce(PORTS[index].name + " 停航，不可选");
+    render();
+    return;
+  }
+  commitSelection(index, false);
+  trigger.focus();
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (state.open && !event.target.closest("#selectStage")) {
+    state.outsideCloseTotal++;
+    closeList();
+  }
+});
+
+clearButton.addEventListener("click", () => {
+  state.selectedId = null;
+  state.clearTotal++;
+  announce("已清除选定");
+  render();
+  trigger.focus();
+});
+
+// 右侧控件
+const timeoutRange = document.getElementById("timeoutRange");
+timeoutRange.addEventListener("input", () => {
+  state.typeaheadTimeoutMs = Number(timeoutRange.value);
+  document.getElementById("timeoutOutput").textContent = state.typeaheadTimeoutMs + "ms";
+});
+document.getElementById("wrapToggle").addEventListener("change", (e) => { state.wrapEnabled = e.target.checked; });
+document.getElementById("motionToggle").addEventListener("change", (e) => {
+  document.body.classList.toggle("reduce-motion", e.target.checked);
+});
+
+render();
+</script>
+</body>
+</html>

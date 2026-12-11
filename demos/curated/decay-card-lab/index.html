@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线衰减卡片 · 指针速度驱动的位移派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 lanyard-lab / ballpit-lab 同族；
+   卡片为虚构唱片行会员卡，--focus 是键盘虚拟指针标记与焦点环。
+   模型：输入信号 -> 滤波衰减 -> 呈现参数。指针速度大小是
+   唯一驱动量，指针位置不参与派生：舞台内任意位置划动都
+   驱动同一张卡片，慢划不扭、快划融化、停下逐渐恢复。
+   采样口径：指针采样带模拟时间戳入队，固定步长处理到期
+   采样；相邻采样差分得原始速度（上限 3500px/s 钳制），
+   间隔 <4ms 的采样合并（只更新位置、不产生速度样本，
+   避免除零尖峰），间隔 >250ms 视为新一笔、不跨笔算速度。
+   原始速度以采样保持方式成为输入速度：保持 80ms，超时
+   无新采样视为停下、输入速度归零。
+   平滑口径：平滑速度按一阶低通向输入速度靠拢，
+   时间常数 tau=90ms——单采样抖动被滤掉，持续快划才
+   把平滑速度推高；停下后平滑速度以同一 tau 衰减到零。
+   映射口径：目标位移 = 最大位移 * clamp((平滑速度-150) /
+   (1600-150), 0, 1)。150px/s 以下死区不扭，1600px/s
+   及以上满扭，中间线性。最大位移可调（28/56/88px）。
+   衰减口径：当前位移向目标位移指数靠拢，但升降不对称——
+   上升半衰期固定 40ms（跟手），恢复半衰期可调
+   （0.12/0.3/0.7s，只管停下后融化边缘的回落速度）。
+   呈现口径：SVG feTurbulence + feDisplacementMap 的 scale
+   等于当前位移（px）；位移 <0.05px 时摘掉滤镜呈现静态
+   卡片，不让 scale=0 的滤镜白白占一层合成。滤镜区域
+   外扩 25%，位移后的边缘不被裁掉。
+   强划动计数：位移达到最大位移 70% 记一次，回落到 30%
+   以下才重新武装（迟滞防同一次划动重复计数）；峰值
+   位移与峰值平滑速度常驻读数。
+   键盘口径：聚焦舞台激活虚拟指针，方向键移动 24px
+   （Shift 72px），每次移动按 40ms 采样间隔折算速度入队
+   ——连按方向键等价于持续划动，单按一下只是轻扭。
+   减少动效：位移恒为零、滤镜不挂载，只呈现静态卡片；
+   速度读数照常更新，方便对照「本应扭多少」。
+   舞台逻辑坐标固定 720x432，速度按此折算与显示尺寸无关。
+   布局阈值：<=860px 双栏堆叠。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#decayStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden;touch-action:none;cursor:crosshair}
+#decayStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.stage-area{position:relative;height:360px;display:flex;align-items:center;justify-content:center}
+.stage-grid{position:absolute;inset:0;background:
+  repeating-linear-gradient(to right,rgba(94,234,212,.06) 0 1px,transparent 1px 36px),
+  repeating-linear-gradient(to bottom,rgba(94,234,212,.06) 0 1px,transparent 1px 36px)}
+.decay-card{
+  position:relative;width:min(340px,82%);aspect-ratio:1.586;border-radius:18px;
+  background:linear-gradient(135deg,#134e4a 0%,#0f766e 55%,#14b8a6 100%);
+  color:#ecfdf5;padding:22px 24px;display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:0 18px 38px rgba(0,0,0,.38);will-change:filter;
+}
+.decay-card .brand{font-size:12px;font-weight:750;letter-spacing:.22em;color:#99f6e4}
+.decay-card .name{font-family:Georgia,"Songti SC",serif;font-size:30px;font-weight:650;line-height:1.15;margin-top:6px}
+.decay-card .meta{display:flex;justify-content:space-between;align-items:flex-end;font-size:12.5px;color:#ccfbf1}
+.decay-card .disc{width:52px;height:52px;border-radius:50%;flex:none;
+  background:radial-gradient(circle,#10201d 0 18%,#5eead4 19% 24%,#0b3b36 25% 62%,#115e59 63% 100%)}
+.virtual-pointer{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2.4px solid #f59e0b;border-radius:50%;pointer-events:none;display:none}
+.virtual-pointer::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f59e0b}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.disp-bar{height:10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden;margin:0 0 16px}
+.disp-bar i{display:block;height:100%;width:0;background:linear-gradient(to right,#14b8a6,#b45309)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 18px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .stage-area{height:300px}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Decay Card</p>
+  <h1>在线衰减卡片 · 指针速度驱动的位移派生</h1>
+  <p class="intro">在舞台里快速划动指针，卡片边缘会像融化一样扭曲；停下后扭曲按半衰期逐渐恢复，慢划则完全不扭。驱动量只有指针速度大小，位置不参与：原始速度先经采样保持与一阶低通平滑，再经死区/满速钳制映射成目标位移，当前位移上升快、恢复慢地指数靠拢，SVG 位移滤镜的 scale 就等于当前位移。卡片与场景均为虚构，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="衰减卡片舞台">
+      <h2 class="card-title">虚构雾港唱片行 · 会员卡</h2>
+      <p class="card-sub">在舞台任意位置快速划动试试：划得越快扭得越狠，停下后看它按恢复半衰期慢慢「凝固」回来。也可以聚焦舞台，用方向键移动虚拟指针连按驱动，或点「模拟快划」注入一笔标准速度的划动对照读数。</p>
+
+      <div id="decayStage" tabindex="0" role="application"
+           aria-label="衰减卡片舞台。指针快速划动会使卡片边缘扭曲，停下后逐渐恢复。聚焦后方向键移动虚拟指针，Shift 加方向键移动更快，连按可驱动扭曲。">
+        <p class="stage-scene" id="sceneLabel">静止 · 位移 0 px</p>
+        <div class="stage-area" id="stageArea">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="decay-card" id="decayCard" aria-hidden="true">
+            <div>
+              <div class="brand">WUGANG RECORDS · 虚构</div>
+              <div class="name">雾港唱片行</div>
+            </div>
+            <div class="meta">
+              <div>会员卡<br><strong>FG-031 · 林小满</strong></div>
+              <div class="disc"></div>
+            </div>
+          </div>
+          <div class="virtual-pointer" id="virtualPointer" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：聚焦舞台激活虚拟指针，方向键移动 24px、Shift+方向键 72px，每次移动按 40ms 采样间隔折算速度——连按等价持续划动，失焦撤销虚拟指针。强划动触发、参数变更与重置经 aria-live 播报，逐帧衰减不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>平滑速度</dt><dd id="readSpeed">—</dd>
+        <dt>目标位移</dt><dd id="readTarget">—</dd>
+        <dt>当前位移 scale</dt><dd id="readDisp">—</dd>
+        <dt>恢复进度</dt><dd id="readRecovery">—</dd>
+        <dt>映射口径</dt><dd id="readMapping">—</dd>
+        <dt>输入来源</dt><dd id="readSource">—</dd>
+      </dl>
+      <div class="disp-bar" aria-hidden="true"><i id="dispBarFill"></i></div>
+
+      <div class="control-group">
+        <span class="control-label" id="halfLifeLabel">恢复半衰期（停下后位移减半所需）</span>
+        <div class="segmented" role="group" aria-labelledby="halfLifeLabel" id="halfLifeGroup">
+          <button type="button" data-half-life="0.12" aria-pressed="false">0.12s 快</button>
+          <button type="button" data-half-life="0.3" aria-pressed="true">0.3s 中</button>
+          <button type="button" data-half-life="0.7" aria-pressed="false">0.7s 慢</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="maxDispLabel">最大位移（满速时的 scale）</span>
+        <div class="segmented" role="group" aria-labelledby="maxDispLabel" id="maxDispGroup">
+          <button type="button" data-max-disp="28" aria-pressed="false">28px 轻</button>
+          <button type="button" data-max-disp="56" aria-pressed="true">56px 中</button>
+          <button type="button" data-max-disp="88" aria-pressed="false">88px 狠</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="noiseLabel">噪点尺度（feTurbulence 基频）</span>
+        <div class="segmented" role="group" aria-labelledby="noiseLabel" id="noiseGroup">
+          <button type="button" data-noise="0.008" aria-pressed="false">粗</button>
+          <button type="button" data-noise="0.014" aria-pressed="true">中</button>
+          <button type="button" data-noise="0.022" aria-pressed="false">细</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="swipeBtn">模拟快划</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>强划动</span><strong id="countSwipes">0</strong></div>
+        <div><span>峰值位移</span><strong id="countPeakDisp">0 px</strong></div>
+        <div><span>峰值速度</span><strong id="countPeakSpeed">0 px/s</strong></div>
+        <div><span>采样 / 合并</span><strong id="countSamples">0 / 0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>参数变更</span><strong id="countParams">0</strong></div>
+        <div><span>丢弃时间</span><strong id="countDropped">0 ms</strong></div>
+        <div><span>重置</span><strong id="countResets">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：150px/s 以下死区不扭，1600px/s 满扭；上升半衰期固定 40ms 跟手，恢复半衰期只管回落。采样间隔 &lt;4ms 合并、&gt;250ms 视为新一笔不跨笔算速度；输入速度采样保持 80ms，超时无新采样视为停下。减少动效时位移恒为零、只呈现静态卡片，速度读数照常。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 Decay Card 一类衰减卡片效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「指针速度驱动卡片扭曲、停下后衰减恢复」的概念，采样与平滑口径、映射与半衰期模型、卡片文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="decayFilter" x="-25%" y="-25%" width="150%" height="150%">
+    <feTurbulence id="decayTurbulence" type="fractalNoise" baseFrequency="0.014" numOctaves="2" seed="7" result="noise"/>
+    <feDisplacementMap id="decayDisplacement" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<script>
+'use strict';
+/* ===== 纯信号层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_W = 720, STAGE_H = 432;
+const DT = 1 / 120;                   /* 固定步长 s */
+const MAX_STEPS_PER_FRAME = 24;       /* 单帧最多补步，超出丢弃计数 */
+const SPEED_TAU = 0.09;               /* 平滑速度一阶低通时间常数 s */
+const INPUT_HOLD_MS = 80;             /* 原始速度采样保持时长，超时视为停下 */
+const MIN_SAMPLE_DT_MS = 4;           /* 小于此间隔的采样合并，不产生速度样本 */
+const NEW_STROKE_GAP_MS = 250;        /* 大于此间隔视为新一笔，不跨笔算速度 */
+const SPEED_CAP = 3500;               /* 原始速度上限 px/s */
+const DEADZONE = 150;                 /* 死区：以下不扭 px/s */
+const FULL_SPEED = 1600;              /* 满速：及以上满扭 px/s */
+const ATTACK_HALF_LIFE = 0.04;        /* 上升半衰期 s，固定跟手 */
+
+function createState(options) {
+  const o = options || {};
+  return {
+    halfLife: o.halfLife == null ? 0.3 : o.halfLife,
+    maxDisp: o.maxDisp == null ? 56 : o.maxDisp,
+    reducedMotion: !!o.reducedMotion,
+    speed: 0,                 /* 平滑速度 px/s */
+    inputSpeed: 0,            /* 采样保持的原始速度 px/s */
+    inputUntilMs: -Infinity,  /* 输入速度保持截止（模拟 ms） */
+    disp: 0,                  /* 当前位移 px，即滤镜 scale */
+    queue: [],                /* 待处理采样 {x,y,t,source}，t 为模拟 ms */
+    lastSample: null,
+    source: 'none',
+    inEpisode: false,         /* 强划动迟滞武装状态 */
+    episodePeak: 0,
+    peakDisp: 0,
+    peakSpeed: 0,
+    swipeTotal: 0,
+    sampleTotal: 0,
+    mergedTotal: 0,
+    simTime: 0,
+    accumulator: 0,
+    droppedMs: 0
+  };
+}
+
+/* 采样入队：t 为模拟时间 ms；队列按 t 保持有序。 */
+function queueSample(state, x, y, tMs, source) {
+  const s = { x, y, t: tMs, source: source || 'pointer' };
+  let i = state.queue.length;
+  while (i > 0 && state.queue[i - 1].t > tMs) i--;
+  state.queue.splice(i, 0, s);
+  return s;
+}
+
+/* 处理一个到期采样：差分原始速度，合并/新笔口径在此裁决。 */
+function processSample(state, s) {
+  const last = state.lastSample;
+  state.source = s.source;
+  if (!last || s.t - last.t > NEW_STROKE_GAP_MS) {
+    state.lastSample = s;     /* 新一笔：只记位置，不产生速度 */
+    return;
+  }
+  const dtMs = s.t - last.t;
+  if (dtMs < MIN_SAMPLE_DT_MS) {
+    state.mergedTotal++;
+    state.lastSample = { x: s.x, y: s.y, t: last.t, source: s.source };
+    return;
+  }
+  const dist = Math.hypot(s.x - last.x, s.y - last.y);
+  state.inputSpeed = Math.min(dist / (dtMs / 1000), SPEED_CAP);
+  state.inputUntilMs = s.t + INPUT_HOLD_MS;
+  state.lastSample = s;
+  state.sampleTotal++;
+}
+
+/* 速度 -> 目标位移：死区/满速钳制的线性映射。 */
+function targetForSpeed(state, speed) {
+  const ratio = Math.max(0, Math.min(1, (speed - DEADZONE) / (FULL_SPEED - DEADZONE)));
+  return ratio * state.maxDisp;
+}
+
+/* 一步：处理到期采样，平滑速度低通靠拢，位移指数靠拢目标。 */
+function stepDecay(state, dt) {
+  const simMs = state.simTime * 1000;
+  while (state.queue.length && state.queue[0].t <= simMs) {
+    processSample(state, state.queue.shift());
+  }
+  const u = simMs <= state.inputUntilMs ? state.inputSpeed : 0;
+  state.speed += (u - state.speed) * (1 - Math.exp(-dt / SPEED_TAU));
+  if (state.speed > state.peakSpeed) state.peakSpeed = state.speed;
+  const target = targetForSpeed(state, state.speed);
+  if (state.reducedMotion) {
+    state.disp = 0;
+  } else {
+    const hl = target > state.disp ? ATTACK_HALF_LIFE : state.halfLife;
+    state.disp += (target - state.disp) * (1 - Math.exp(-Math.LN2 * dt / hl));
+  }
+  if (state.disp > state.peakDisp) state.peakDisp = state.disp;
+  /* 强划动迟滞计数：达 70% 记一次，落到 30% 以下重新武装 */
+  if (!state.inEpisode && state.disp >= 0.7 * state.maxDisp) {
+    state.inEpisode = true;
+    state.swipeTotal++;
+    state.episodePeak = state.disp;
+  } else if (state.inEpisode) {
+    if (state.disp > state.episodePeak) state.episodePeak = state.disp;
+    if (state.disp < 0.3 * state.maxDisp) state.inEpisode = false;
+  }
+  state.simTime += dt;
+}
+
+/* 累加器推进：帧间隔只决定补步数；超限丢弃并计数。返回实际步数。 */
+function advance(state, frameMs) {
+  state.accumulator += frameMs / 1000;
+  let steps = Math.floor(state.accumulator / DT);
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedMs += (steps - MAX_STEPS_PER_FRAME) * DT * 1000;
+    steps = MAX_STEPS_PER_FRAME;
+    state.accumulator = 0;
+  } else {
+    state.accumulator -= steps * DT;
+  }
+  for (let s = 0; s < steps; s++) stepDecay(state, DT);
+  return steps;
+}
+
+/* 注入一笔标准快划：水平匀速采样，供按钮与数值断言复用。 */
+function queueSwipe(state, speedPxS, source) {
+  const v = speedPxS || 1800;
+  const x0 = 60, x1 = STAGE_W - 60, y = STAGE_H / 2;
+  const durMs = (x1 - x0) / v * 1000;
+  const startMs = state.simTime * 1000 + 16;
+  let n = 0;
+  for (let t = 0; t <= durMs; t += 16) {
+    queueSample(state, x0 + v * t / 1000, y, startMs + t, source || 'simulated');
+    n++;
+  }
+  queueSample(state, x1, y, startMs + durMs, source || 'simulated');
+  return n + 1;
+}
+
+/* 派生读数：目标、阶段、恢复进度、滤镜开关，全部由状态派生。 */
+function deriveDecayState(state) {
+  const target = targetForSpeed(state, state.speed);
+  let phase;
+  if (state.reducedMotion) phase = '静止（减少动效）';
+  else if (state.disp < 0.5 && target < 0.5) phase = '静止';
+  else if (target > state.disp + 0.5) phase = '扭曲上升';
+  else phase = '恢复中';
+  const recoveryPct = state.episodePeak > 0.5
+    ? Math.max(0, Math.min(1, 1 - state.disp / state.episodePeak)) * 100
+    : 100;
+  return {
+    speed: state.speed,
+    target,
+    disp: state.disp,
+    ratio: state.maxDisp > 0 ? state.disp / state.maxDisp : 0,
+    phase,
+    recoveryPct,
+    filterActive: !state.reducedMotion && state.disp >= 0.05,
+    filterScale: state.reducedMotion ? 0 : state.disp
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createState, queueSample, processSample, targetForSpeed, stepDecay, advance, queueSwipe, deriveDecayState, DT, DEADZONE, FULL_SPEED, SPEED_CAP };
+}
+
+/* ===== 页面层 ===== */
+if (typeof document !== 'undefined') {
+  const stage = document.getElementById('decayStage');
+  const stageArea = document.getElementById('stageArea');
+  const card = document.getElementById('decayCard');
+  const sceneLabel = document.getElementById('sceneLabel');
+  const liveRegion = document.getElementById('liveRegion');
+  const virtualPointer = document.getElementById('virtualPointer');
+  const displacement = document.getElementById('decayDisplacement');
+  const turbulence = document.getElementById('decayTurbulence');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let state = createState({ reducedMotion: reduceMotion.matches });
+  let rafId = null, lastFrameT = null;
+  let epochStamp = performance.now();   /* 事件时间戳 -> 模拟 ms 的锚 */
+  let virtual = null;                   /* 键盘虚拟指针 {x,y} 逻辑坐标 */
+  let lastQueuedT = -Infinity;
+  let announcedSwipes = 0;
+  const counters = { keys: 0, params: 0, resets: 0 };
+
+  function announce(msg) { liveRegion.textContent = msg; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function simMsOf(timeStamp) { return timeStamp - epochStamp; }
+
+  function render() {
+    const d = deriveDecayState(state);
+    if (d.filterActive) {
+      displacement.setAttribute('scale', d.filterScale.toFixed(2));
+      if (card.style.filter !== 'url("#decayFilter")') card.style.filter = 'url("#decayFilter")';
+    } else if (card.style.filter) {
+      card.style.filter = '';
+    }
+    sceneLabel.textContent = d.phase + ' · 位移 ' + d.disp.toFixed(1) + ' px · 速度 ' + Math.round(d.speed) + ' px/s';
+    document.getElementById('readPhase').textContent = d.phase;
+    document.getElementById('readSpeed').textContent = Math.round(d.speed) + ' px/s';
+    document.getElementById('readTarget').textContent = d.target.toFixed(1) + ' px';
+    document.getElementById('readDisp').textContent = d.disp.toFixed(1) + ' px（最大 ' + state.maxDisp + '）';
+    document.getElementById('readRecovery').textContent =
+      state.episodePeak > 0.5 ? d.recoveryPct.toFixed(0) + '%（本轮峰值 ' + state.episodePeak.toFixed(1) + ' px）' : '—';
+    document.getElementById('readMapping').textContent =
+      DEADZONE + ' 死区 / ' + FULL_SPEED + ' 满速 · 上升半衰期 40ms / 恢复 ' + state.halfLife + 's';
+    document.getElementById('readSource').textContent =
+      state.source === 'pointer' ? '真实指针' :
+      state.source === 'keyboard' ? '键盘虚拟指针' :
+      state.source === 'simulated' ? '模拟快划' : '无';
+    document.getElementById('dispBarFill').style.width = (d.ratio * 100).toFixed(1) + '%';
+    document.getElementById('countSwipes').textContent = state.swipeTotal;
+    document.getElementById('countPeakDisp').textContent = state.peakDisp.toFixed(1) + ' px';
+    document.getElementById('countPeakSpeed').textContent = Math.round(state.peakSpeed) + ' px/s';
+    document.getElementById('countSamples').textContent = state.sampleTotal + ' / ' + state.mergedTotal;
+    document.getElementById('countKeys').textContent = counters.keys;
+    document.getElementById('countParams').textContent = counters.params;
+    document.getElementById('countDropped').textContent = Math.round(state.droppedMs) + ' ms';
+    document.getElementById('countResets').textContent = counters.resets;
+    if (state.swipeTotal > announcedSwipes) {
+      announcedSwipes = state.swipeTotal;
+      announce('强划动触发，位移已达 ' + state.disp.toFixed(0) + ' px，停下后按半衰期恢复。');
+    }
+  }
+
+  function idle() {
+    return state.queue.length === 0 && state.speed < 1 && state.disp < 0.05 &&
+      state.simTime * 1000 > state.inputUntilMs;
+  }
+  function frame(t) {
+    rafId = null;
+    if (lastFrameT != null) advance(state, Math.min(t - lastFrameT, 250));
+    lastFrameT = t;
+    epochStamp = t - state.simTime * 1000;
+    render();
+    if (!idle()) rafId = requestAnimationFrame(frame);
+    else lastFrameT = null;
+  }
+  function ensureLoop() {
+    if (rafId == null) {
+      epochStamp = performance.now() - state.simTime * 1000;
+      lastFrameT = null;
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function stagePos(ev) {
+    const rect = stageArea.getBoundingClientRect();
+    return {
+      x: clamp((ev.clientX - rect.left) / rect.width * STAGE_W, 0, STAGE_W),
+      y: clamp((ev.clientY - rect.top) / rect.height * STAGE_H, 0, STAGE_H)
+    };
+  }
+  stage.addEventListener('pointermove', (ev) => {
+    ensureLoop();
+    const p = stagePos(ev);
+    const t = Math.max(simMsOf(ev.timeStamp), state.simTime * 1000);
+    queueSample(state, p.x, p.y, t, 'pointer');
+    lastQueuedT = Math.max(lastQueuedT, t);
+  });
+
+  /* 键盘：聚焦激活虚拟指针，方向键移动并按 40ms 间隔折算速度 */
+  function showVirtual() {
+    if (!virtual) { virtualPointer.style.display = 'none'; return; }
+    virtualPointer.style.display = 'block';
+    virtualPointer.style.left = (virtual.x / STAGE_W * 100) + '%';
+    virtualPointer.style.top = (virtual.y / STAGE_H * 100) + '%';
+  }
+  stage.addEventListener('focus', () => {
+    virtual = { x: STAGE_W / 2, y: STAGE_H / 2 };
+    showVirtual();
+    announce('虚拟指针已激活，方向键移动，连按可驱动卡片扭曲。');
+  });
+  stage.addEventListener('blur', () => {
+    virtual = null;
+    showVirtual();
+  });
+  stage.addEventListener('keydown', (ev) => {
+    const step = ev.shiftKey ? 72 : 24;
+    const dirs = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const d = dirs[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    if (!virtual) virtual = { x: STAGE_W / 2, y: STAGE_H / 2 };
+    virtual.x = clamp(virtual.x + d[0], 0, STAGE_W);
+    virtual.y = clamp(virtual.y + d[1], 0, STAGE_H);
+    ensureLoop();
+    const t = Math.max(simMsOf(ev.timeStamp), lastQueuedT + 40, state.simTime * 1000);
+    queueSample(state, virtual.x, virtual.y, t, 'keyboard');
+    lastQueuedT = t;
+    counters.keys++;
+    showVirtual();
+  });
+
+  function bindSegmented(id, attr, apply) {
+    const group = document.getElementById(id);
+    group.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-pressed', 'true');
+      counters.params++;
+      apply(btn.dataset[attr]);
+      render();
+      ensureLoop();
+    });
+  }
+  bindSegmented('halfLifeGroup', 'halfLife', (v) => {
+    state.halfLife = Number(v);
+    announce('恢复半衰期改为 ' + v + ' 秒。');
+  });
+  bindSegmented('maxDispGroup', 'maxDisp', (v) => {
+    state.maxDisp = Number(v);
+    announce('最大位移改为 ' + v + ' px。');
+  });
+  bindSegmented('noiseGroup', 'noise', (v) => {
+    turbulence.setAttribute('baseFrequency', v);
+    announce('噪点基频改为 ' + v + '。');
+  });
+
+  document.getElementById('swipeBtn').addEventListener('click', () => {
+    queueSwipe(state, 1800, 'simulated');
+    lastQueuedT = Math.max(lastQueuedT, state.simTime * 1000 + 400);
+    announce('已注入一笔 1800 px/s 的模拟快划。');
+    ensureLoop();
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    const keep = { halfLife: state.halfLife, maxDisp: state.maxDisp, reducedMotion: reduceMotion.matches };
+    state = createState(keep);
+    announcedSwipes = 0;
+    lastQueuedT = -Infinity;
+    counters.resets++;
+    announce('已重置，位移与峰值清零。');
+    render();
+    ensureLoop();
+  });
+  reduceMotion.addEventListener('change', () => {
+    state.reducedMotion = reduceMotion.matches;
+    if (state.reducedMotion) state.disp = 0;
+    announce(state.reducedMotion ? '减少动效：位移恒为零，只呈现静态卡片。' : '已恢复速度驱动扭曲。');
+    render();
+    ensureLoop();
+  });
+
+  render();
+}
+</script>
+</body>
+</html>

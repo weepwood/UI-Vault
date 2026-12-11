@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线组合框 · 输入过滤、高亮派生与异步竞态</title>
+<style>
+/* TUNING
+   主题：冷灰纸面 + 靛蓝高亮；--accent 只标记高亮行、焦点环
+   与已选定状态，--warn 标记作废响应、未选定等竞态/中间读数，
+   --focus 是键盘焦点环。
+   状态：state 只存事实输入——inputValue、open、highlightIntent
+   （方向键/悬停给出的高亮意图索引）、selectedId、generation
+   （最新请求代次）、pendingGeneration（在途请求代次，0 表示无）、
+   appliedQuery/appliedResults（最近一次被应用的响应及其查询词）、
+   与发/应/废三类计数及开关设置。有效高亮、aria-activedescendant、
+   列表状态（就绪/加载中/空结果）、「已修改未选定」全部由
+   deriveComboboxState 同源派生，不回存第二份呈现状态。
+   异步口径：输入即发请求（可开 150ms 防抖合并连打）；每个请求
+   带单调递增代次，响应回来时若代次不是最新，一律作废并计数，
+   绝不覆盖较新的结果——这是本实验的核心口径。模拟延迟可调，
+   「乱序响应」打开后短查询更慢，专门用来复现旧响应晚到。
+   加载中保留上一批结果并降透明度、标「上一批」，不闪空。
+   高亮口径：新结果应用时高亮重置（自动高亮首项开则 0，关则
+   无高亮）；方向键在有效高亮基础上移动，可选循环或钳制；
+   高亮意图越界时派生层钳制，不写回 state。
+   键盘分档：回车选中高亮项并回填关闭；Esc 第一档关闭列表、
+   第二档清空输入与选定；Tab 关闭列表但不选中，输入文本保留，
+   与已选定值不一致时明示「已修改未选定」。
+   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时
+   取消列表过渡与加载指示动画，竞态口径不变。
+*/
+:root{
+  --bg:#eceef4; --panel:#fdfdff; --panel-2:#eef0fa; --ink:#1e2338;
+  --muted:#525b78; --line:#ccd2e4; --accent:#4f46e5; --accent-soft:#e0e7ff;
+  --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#comboboxStage{max-width:520px}
+.combo-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.combo-box{position:relative}
+.combo-input-row{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.combo-input-row:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#comboInput{flex:1;min-width:0;border:0;padding:12px 14px;font-size:15px;background:transparent;color:var(--ink)}
+#comboInput:focus{outline:none}
+.combo-clear,.combo-toggle{
+  border:0;background:transparent;cursor:pointer;color:var(--muted);
+  padding:0 12px;font-size:14px;display:flex;align-items:center;
+}
+.combo-clear:hover,.combo-toggle:hover{color:var(--accent)}
+.combo-clear:focus-visible,.combo-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.combo-clear[hidden]{display:none}
+.combo-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
+.combo-status b{color:var(--accent)}
+.combo-status b.warn{color:var(--warn)}
+#comboListbox{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;margin:0;padding:6px;
+  list-style:none;background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 44px rgba(30,35,56,.20);max-height:308px;overflow:auto;
+  transition:opacity .14s ease,transform .14s ease;
+}
+#comboListbox[hidden]{display:none}
+#comboListbox.is-stale{opacity:.55}
+.combo-option{
+  display:flex;align-items:baseline;gap:10px;padding:9px 11px;border-radius:9px;cursor:pointer;
+}
+.combo-option .opt-name{font-size:14.5px;font-weight:600}
+.combo-option .opt-code{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.combo-option .opt-group{margin-left:auto;font-size:12px;color:var(--muted)}
+.combo-option mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 1px}
+.combo-option.is-highlighted{background:var(--accent);color:#fff}
+.combo-option.is-highlighted .opt-code,.combo-option.is-highlighted .opt-group{color:var(--accent-soft)}
+.combo-option.is-highlighted mark{background:rgba(255,255,255,.28)}
+.combo-option[aria-selected="true"] .opt-name::after{content:" ✓";color:var(--accent)}
+.combo-option.is-highlighted[aria-selected="true"] .opt-name::after{color:#fff}
+.combo-empty,.combo-loading{padding:14px 11px;font-size:13.5px;color:var(--muted)}
+.combo-loading .dots::after{content:"";animation:comboDots 1.2s steps(4) infinite}
+@keyframes comboDots{0%{content:""}25%{content:"·"}50%{content:"··"}75%{content:"···"}}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.control-group{margin:0 0 16px}
+.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.switch-row{display:flex;flex-wrap:wrap;gap:14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.slider-row input{flex:1;accent-color:var(--accent)}
+.slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px;text-align:right}
+.readouts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.readouts li span{color:var(--muted)}
+.readouts li b{font-variant-numeric:tabular-nums;text-align:right}
+.readouts li b.warn{color:var(--warn)}
+.degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
+.degrade-note b{color:var(--ink)}
+footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#comboListbox{transition:none}.combo-loading .dots::after{animation:none;content:"…"}}
+body.reduce-motion #comboListbox{transition:none}
+body.reduce-motion .combo-loading .dots::after{animation:none;content:"…"}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Combobox</p>
+  <h1>在线组合框 · 输入过滤、高亮派生与异步竞态</h1>
+  <p class="intro">组合框的难点不在过滤，而在异步：连打几个字就发出几个请求，响应乱序回来时旧结果绝不能覆盖新结果。这里用本地延时模拟「服务器」过滤（不联网，选项为虚构观测站），每个请求带单调递增代次，晚到的旧响应一律作废并计数。打开「乱序响应」再快速输入，就能亲眼看到作废发生。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="stageTitle">
+      <h2 class="card-title" id="stageTitle">舞台</h2>
+      <p class="card-sub">输入名称、代码或分区过滤；方向键移动高亮，回车选中，Esc 先关列表、再按清空。加载中保留上一批结果并降透明度。</p>
+      <div id="comboboxStage">
+        <label class="combo-label" for="comboInput">选择观测站（虚构数据）</label>
+        <div class="combo-box">
+          <div class="combo-input-row">
+            <input id="comboInput" type="text" role="combobox" aria-expanded="false"
+              aria-controls="comboListbox" aria-autocomplete="list" aria-activedescendant=""
+              autocomplete="off" spellcheck="false" placeholder="试试输入「岚」或代码 SN">
+            <button class="combo-clear" id="comboClear" type="button" aria-label="清除输入与选定" hidden>✕</button>
+            <button class="combo-toggle" id="comboToggle" type="button" aria-label="展开或收起选项列表" tabindex="-1">▾</button>
+          </div>
+          <ul id="comboListbox" role="listbox" aria-label="观测站候选" hidden></ul>
+        </div>
+        <p class="combo-status" id="comboStatus">尚未选定。</p>
+        <p class="stage-hint">竞态复现：打开右侧「乱序响应」、把延迟拉到 600ms 以上，然后快速输入再删改——短查询的响应更慢，回来时已被更新的请求取代，右侧「作废旧响应」计数随之增加。</p>
+      </div>
+    </section>
+
+    <aside class="side" aria-labelledby="controlTitle">
+      <h2 id="controlTitle">异步与高亮开关</h2>
+
+      <div class="control-group">
+        <span class="control-label" id="latencyLabel">模拟延迟（本地延时，不联网）</span>
+        <div class="slider-row">
+          <input type="range" id="latencyRange" min="0" max="900" step="50" value="350" aria-labelledby="latencyLabel">
+          <output id="latencyOutput">350ms</output>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">竞态与高亮口径</span>
+        <div class="switch-row">
+          <label><input type="checkbox" id="chaosToggle" checked>乱序响应（短查询更慢）</label>
+          <label><input type="checkbox" id="debounceToggle">防抖 150ms</label>
+          <label><input type="checkbox" id="autoHighlightToggle" checked>新结果自动高亮首项</label>
+          <label><input type="checkbox" id="wrapToggle" checked>方向键循环</label>
+          <label><input type="checkbox" id="motionToggle">减少动效</label>
+        </div>
+      </div>
+
+      <h2>派生读数</h2>
+      <ul class="readouts">
+        <li><span>列表状态</span><b id="roStatus">关闭</b></li>
+        <li><span>当前查询 / 已应用查询</span><b id="roQuery">— / —</b></li>
+        <li><span>请求代次（最新 / 在途）</span><b id="roGeneration">0 / 无</b></li>
+        <li><span>发出 / 应用 / 作废</span><b id="roCounts">0 / 0 / 0</b></li>
+        <li><span>结果数</span><b id="roResultCount">—</b></li>
+        <li><span>有效高亮 / activedescendant</span><b id="roHighlight">无</b></li>
+        <li><span>选定状态</span><b id="roSelection">未选定</b></li>
+      </ul>
+
+      <p class="degrade-note"><b>竞态口径：</b>响应只认代次不认到达顺序——代次不是最新的响应一律作废计数，永不覆盖新结果；加载中保留上一批并明示「上一批」，不闪空、不假装是当前查询的结果。防抖只减少发出数，不改变作废口径。</p>
+    </aside>
+  </div>
+
+  <p class="sr-only" aria-live="polite" id="liveRegion"></p>
+
+  <footer>
+    灵感来自 Ark UI 的 Combobox 组件（<a href="https://ark-ui.com/docs/components/combobox" target="_blank" rel="noreferrer">ark-ui.com/docs/components/combobox</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，过滤与竞态口径、状态模型与文案均为原创；选项为虚构演示，异步为本地延时模拟、不联网、不保存。单文件可整份复制，复制时保留本署名。
+  </footer>
+</div>
+
+<script>
+"use strict";
+const DEBOUNCE_MS = 150;      // 防抖合并窗口
+const CHAOS_STEP_MS = 260;    // 乱序模式下每少一个字符多等的毫秒数（上限另钳）
+
+// 虚构观测站：名称 / 代码 / 分区，全部原创占位数据
+const STATIONS = [
+  ["岚山站","SN-LS","北岭"],["岚江口站","SN-LJ","北岭"],["雾岭站","SN-WL","北岭"],
+  ["松涛站","SN-ST","北岭"],["雪线站","SN-XX","北岭"],["北塔站","SN-BT","北岭"],
+  ["临渊站","SY-LY","南泽"],["芦荡站","SY-LD","南泽"],["潮汐站","SY-CX","南泽"],
+  ["汀洲站","SY-TZ","南泽"],["南屿站","SY-NY","南泽"],["雾汀站","SY-WT","南泽"],
+  ["赤岩站","SW-CY","西原"],["驼铃站","SW-TL","西原"],["戈壁哨站","SW-GB","西原"],
+  ["西陲站","SW-XC","西原"],["盐湖站","SW-YH","西原"],["风蚀站","SW-FS","西原"],
+  ["东岬站","SE-DJ","东汀"],["灯塔站","SE-DT","东汀"],["渔火站","SE-YH","东汀"],
+  ["东汀站","SE-DT2","东汀"],["海雾站","SE-HW","东汀"],["岚汀站","SE-LT","东汀"],
+].map(([name, code, group], i) => ({ id: "station-" + i, name, code, group }));
+
+const input = document.getElementById("comboInput");
+const clearButton = document.getElementById("comboClear");
+const toggleButton = document.getElementById("comboToggle");
+const listbox = document.getElementById("comboListbox");
+const statusLine = document.getElementById("comboStatus");
+const liveRegion = document.getElementById("liveRegion");
+
+// 唯一事实输入；呈现全部由 deriveComboboxState 派生
+const state = {
+  inputValue: "",
+  open: false,
+  highlightIntent: -1,        // 方向键/悬停给出的意图索引，-1 表示无高亮
+  selectedId: null,
+  generation: 0,              // 最新请求代次（单调递增）
+  pendingGeneration: 0,       // 在途请求代次，0 表示无在途
+  appliedQuery: null,         // 最近一次被应用的响应对应的查询词
+  appliedResults: [],         // 最近一次被应用的响应结果
+  sentTotal: 0,
+  appliedTotal: 0,
+  staleDiscardedTotal: 0,
+  latencyMs: 350,
+  chaosEnabled: true,
+  debounceEnabled: false,
+  autoHighlight: true,
+  wrapEnabled: true,
+};
+
+let debounceTimer = 0;
+
+// 模拟「服务器」过滤：名称/代码/分区子串匹配，大小写不敏感
+function filterStations(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return STATIONS.slice();
+  return STATIONS.filter(s =>
+    s.name.toLowerCase().includes(q) ||
+    s.code.toLowerCase().includes(q) ||
+    s.group.toLowerCase().includes(q));
+}
+
+function simulatedLatency(query) {
+  if (!state.chaosEnabled) return state.latencyMs;
+  // 乱序口径：查询越短响应越慢，旧请求更容易晚到
+  const extra = Math.max(0, 4 - query.trim().length) * CHAOS_STEP_MS;
+  return Math.min(1600, state.latencyMs + extra);
+}
+
+// 发出一次请求：代次递增，响应回来时按代次裁决应用或作废
+function issueRequest(query) {
+  const generation = ++state.generation;
+  state.pendingGeneration = generation;
+  state.sentTotal++;
+  const delay = simulatedLatency(query);
+  window.setTimeout(() => {
+    if (generation !== state.generation) {
+      // 旧响应晚到：作废计数，绝不覆盖较新的结果
+      state.staleDiscardedTotal++;
+      render();
+      return;
+    }
+    state.pendingGeneration = 0;
+    state.appliedQuery = query;
+    state.appliedResults = filterStations(query);
+    state.appliedTotal++;
+    state.highlightIntent = state.autoHighlight && state.appliedResults.length ? 0 : -1;
+    announce(state.appliedResults.length
+      ? "共 " + state.appliedResults.length + " 个候选"
+      : "没有匹配的观测站");
+    render();
+  }, delay);
+  render();
+}
+
+function requestForInput() {
+  if (state.debounceEnabled) {
+    window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => issueRequest(state.inputValue), DEBOUNCE_MS);
+    render();
+  } else {
+    issueRequest(state.inputValue);
+  }
+}
+
+// 派生：有效高亮、列表状态、选定状态全部同源计算，不回存
+function deriveComboboxState(s) {
+  const results = s.appliedResults;
+  const loading = s.pendingGeneration !== 0;
+  const showingStale = loading && s.appliedQuery !== null && s.appliedQuery !== s.inputValue;
+  let highlight = -1;
+  if (s.open && results.length && s.highlightIntent >= 0) {
+    highlight = Math.min(s.highlightIntent, results.length - 1);
+  }
+  const selected = STATIONS.find(st => st.id === s.selectedId) || null;
+  const dirtySelection = !!selected && s.inputValue !== selected.name;
+  let listStatus = "关闭";
+  if (s.open) {
+    if (loading && s.appliedQuery === null) listStatus = "首次加载中";
+    else if (loading) listStatus = showingStale ? "加载中（显示上一批）" : "加载中";
+    else if (!results.length) listStatus = "空结果";
+    else listStatus = "就绪";
+  }
+  return {
+    results, loading, showingStale, highlight, selected, dirtySelection, listStatus,
+    activeDescendant: highlight >= 0 ? "combo-option-" + results[highlight].id : "",
+  };
+}
+
+function announce(text) { liveRegion.textContent = text; }
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// 匹配片段高亮：只对已应用查询词做标记，与结果同源
+function markMatch(text, query) {
+  const q = query.trim();
+  if (!q) return escapeHtml(text);
+  const at = text.toLowerCase().indexOf(q.toLowerCase());
+  if (at < 0) return escapeHtml(text);
+  return escapeHtml(text.slice(0, at)) + "<mark>" +
+    escapeHtml(text.slice(at, at + q.length)) + "</mark>" +
+    escapeHtml(text.slice(at + q.length));
+}
+
+function render() {
+  const d = deriveComboboxState(state);
+  input.value = state.inputValue;
+  input.setAttribute("aria-expanded", String(state.open));
+  input.setAttribute("aria-activedescendant", d.activeDescendant);
+  clearButton.hidden = !(state.inputValue || state.selectedId);
+  listbox.hidden = !state.open;
+  listbox.classList.toggle("is-stale", d.showingStale);
+  listbox.setAttribute("aria-busy", String(d.loading));
+
+  if (state.open) {
+    if (d.loading && state.appliedQuery === null) {
+      listbox.innerHTML = '<li class="combo-loading" role="presentation">正在加载候选<span class="dots"></span>（本地模拟）</li>';
+    } else if (!d.results.length) {
+      listbox.innerHTML = '<li class="combo-empty" role="presentation">没有匹配「' +
+        escapeHtml(state.appliedQuery ?? "") + '」的观测站，换个关键词试试。</li>';
+    } else {
+      listbox.innerHTML = d.results.map((s, i) =>
+        '<li class="combo-option' + (i === d.highlight ? " is-highlighted" : "") + '"' +
+        ' id="combo-option-' + s.id + '" role="option" data-index="' + i + '"' +
+        ' aria-selected="' + String(s.id === state.selectedId) + '">' +
+        '<span class="opt-name">' + markMatch(s.name, state.appliedQuery ?? "") + "</span>" +
+        '<span class="opt-code">' + markMatch(s.code, state.appliedQuery ?? "") + "</span>" +
+        '<span class="opt-group">' + escapeHtml(s.group) + "</span></li>"
+      ).join("");
+      const active = listbox.children[d.highlight];
+      if (active) active.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  // 选定状态行
+  if (d.selected && !d.dirtySelection) {
+    statusLine.innerHTML = "已选定 <b>" + escapeHtml(d.selected.name) + "</b>（" +
+      escapeHtml(d.selected.code) + " · " + escapeHtml(d.selected.group) + "）";
+  } else if (d.selected && d.dirtySelection) {
+    statusLine.innerHTML = "已修改未选定：输入与已选定的 <b class=\"warn\">" +
+      escapeHtml(d.selected.name) + "</b> 不一致，回车选中候选或 Esc 清空。";
+  } else {
+    statusLine.textContent = "尚未选定。";
+  }
+
+  // 派生读数
+  document.getElementById("roStatus").textContent = d.listStatus;
+  document.getElementById("roQuery").textContent =
+    "「" + state.inputValue + "」 / " + (state.appliedQuery === null ? "—" : "「" + state.appliedQuery + "」");
+  document.getElementById("roGeneration").textContent =
+    state.generation + " / " + (state.pendingGeneration || "无");
+  const counts = document.getElementById("roCounts");
+  counts.textContent = state.sentTotal + " / " + state.appliedTotal + " / " + state.staleDiscardedTotal;
+  counts.classList.toggle("warn", state.staleDiscardedTotal > 0);
+  document.getElementById("roResultCount").textContent =
+    state.appliedQuery === null ? "—" : String(d.results.length);
+  document.getElementById("roHighlight").textContent =
+    d.highlight >= 0 ? d.highlight + " / " + d.activeDescendant : "无";
+  const sel = document.getElementById("roSelection");
+  sel.textContent = !d.selected ? "未选定"
+    : d.dirtySelection ? d.selected.name + "（已修改未选定）" : d.selected.name;
+  sel.classList.toggle("warn", d.dirtySelection);
+}
+
+function openList() {
+  if (state.open) return;
+  state.open = true;
+  // 打开即按当前输入发请求；已有同查询结果时不重复发
+  if (state.appliedQuery !== state.inputValue && !state.pendingGeneration) {
+    issueRequest(state.inputValue);
+  } else {
+    render();
+  }
+}
+
+function closeList() {
+  state.open = false;
+  state.highlightIntent = -1;
+  render();
+}
+
+function selectOption(index) {
+  const d = deriveComboboxState(state);
+  const option = d.results[index];
+  if (!option) return;
+  state.selectedId = option.id;
+  state.inputValue = option.name;
+  state.open = false;
+  state.highlightIntent = -1;
+  announce("已选定 " + option.name);
+  render();
+}
+
+function clearAll() {
+  state.inputValue = "";
+  state.selectedId = null;
+  state.highlightIntent = -1;
+  if (state.open) requestForInput(); else render();
+}
+
+input.addEventListener("focus", openList);
+input.addEventListener("input", () => {
+  state.inputValue = input.value;
+  state.open = true;
+  requestForInput();
+});
+input.addEventListener("keydown", (event) => {
+  const d = deriveComboboxState(state);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!state.open) { openList(); return; }
+    if (!d.results.length) return;
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    let next = d.highlight < 0 ? (step > 0 ? 0 : d.results.length - 1) : d.highlight + step;
+    if (state.wrapEnabled) next = (next + d.results.length) % d.results.length;
+    else next = Math.max(0, Math.min(d.results.length - 1, next));
+    state.highlightIntent = next;
+    render();
+  } else if (event.key === "Home" && state.open) {
+    event.preventDefault();
+    state.highlightIntent = d.results.length ? 0 : -1;
+    render();
+  } else if (event.key === "End" && state.open) {
+    event.preventDefault();
+    state.highlightIntent = d.results.length - 1;
+    render();
+  } else if (event.key === "Enter") {
+    if (state.open && d.highlight >= 0) {
+      event.preventDefault();
+      selectOption(d.highlight);
+    }
+  } else if (event.key === "Escape") {
+    // 分档口径：第一档关列表，第二档清空输入与选定
+    if (state.open) { event.preventDefault(); closeList(); }
+    else if (state.inputValue || state.selectedId) { event.preventDefault(); clearAll(); }
+  } else if (event.key === "Tab") {
+    // Tab 只关列表不选中，输入文本保留，未选定状态由派生明示
+    if (state.open) closeList();
+  }
+});
+
+listbox.addEventListener("pointermove", (event) => {
+  const item = event.target.closest(".combo-option");
+  if (!item) return;
+  const index = Number(item.dataset.index);
+  if (index !== state.highlightIntent) {
+    state.highlightIntent = index;
+    render();
+  }
+});
+listbox.addEventListener("pointerdown", (event) => {
+  const item = event.target.closest(".combo-option");
+  if (!item) return;
+  event.preventDefault(); // 保住输入焦点，选中后口径统一
+  selectOption(Number(item.dataset.index));
+  input.focus();
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (state.open && !event.target.closest("#comboboxStage")) closeList();
+});
+
+clearButton.addEventListener("click", () => { clearAll(); input.focus(); });
+toggleButton.addEventListener("click", () => {
+  if (state.open) closeList(); else { openList(); input.focus(); }
+});
+
+// 右侧控件
+const latencyRange = document.getElementById("latencyRange");
+latencyRange.addEventListener("input", () => {
+  state.latencyMs = Number(latencyRange.value);
+  document.getElementById("latencyOutput").textContent = state.latencyMs + "ms";
+});
+document.getElementById("chaosToggle").addEventListener("change", (e) => { state.chaosEnabled = e.target.checked; });
+document.getElementById("debounceToggle").addEventListener("change", (e) => { state.debounceEnabled = e.target.checked; });
+document.getElementById("autoHighlightToggle").addEventListener("change", (e) => { state.autoHighlight = e.target.checked; });
+document.getElementById("wrapToggle").addEventListener("change", (e) => { state.wrapEnabled = e.target.checked; });
+document.getElementById("motionToggle").addEventListener("change", (e) => {
+  document.body.classList.toggle("reduce-motion", e.target.checked);
+});
+
+render();
+</script>
+</body>
+</html>

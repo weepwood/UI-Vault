@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线磁力线阵 · 朝向派生与距离衰减</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青舞台，与 pixel-trail-lab / dock-magnify-lab 同族；
+   --line-dim 是远离指针的线段色，--line-hi 是衰减峰值色，
+   --focus 是键盘虚拟指针标记与焦点环。
+   状态：指针位置（或键盘虚拟指针位置）是唯一事实源；
+   每根线段的朝向角、长度、粗细、颜色、受影响计数
+   全部由 deriveMagnetState 按 atan2 与距离衰减同源派生。
+   朝向口径：指向指针 angle=atan2(dy,dx)；切线环绕再加 90°。
+   线段带端点圆点标示朝向端，否则角度相差 180° 不可分辨。
+   衰减口径：余弦 falloff=0.5*(1+cos(pi*d/radius))，
+   d>=radius 时为 0；长度=基准长+(上限长-基准长)*falloff，
+   上限长钳制为间距的 1.25 倍，避免相邻线段过度交叠。
+   回落口径：无指针且无虚拟指针时全部回到静息朝向 -45°、
+   基准长度，不保留最后朝向——静息态可预期、可断言。
+   显示角是过渡呈现状态（非事实源）：每帧以最短弧向目标角
+   靠拢；减少动效时显示角直接等于目标角。
+   画布内部坐标固定 720×432，间距 24/36/48px 均整除；
+   改间距即换线阵坐标系，显示角重置为目标角。
+   键盘：舞台可聚焦，聚焦即激活虚拟指针（默认舞台中心），
+   方向键移动 24px、Shift+方向键 72px，钳制在舞台内；
+   真实指针在场时优先于虚拟指针。
+   布局阈值：<=860px 双栏堆叠。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  --line-hi:#fbbf24; --line-dim:#2dd4bf;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#magnetLinesStage{border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px}
+#magnetLinesStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#magnetCanvas{display:block;width:100%;height:auto;border-radius:8px;touch-action:none;cursor:crosshair}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 20px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Magnet Lines</p>
+  <h1>在线磁力线阵 · 朝向派生与距离衰减</h1>
+  <p class="intro">一面线段网格，每根线段的朝向由「中心指向指针」的方向经 atan2 派生，长度、粗细与颜色由距离衰减派生；指针位置是唯一事实源。朝向可在「指向指针」与「切线环绕」间切换对照，指针离开后整阵回到静息朝向。场景为虚构，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="磁力线阵舞台">
+      <h2 class="card-title">虚构岚山地磁观测站 · 针阵墙</h2>
+      <p class="card-sub">把指针移到针阵上看朝向场如何重派生，移开看整阵回落到静息朝向；也可以聚焦针阵用方向键移动虚拟指针。</p>
+
+      <div id="magnetLinesStage" tabindex="0" role="application"
+           aria-label="磁力线阵针墙。聚焦后方向键移动虚拟指针，线段朝向随之重派生，Shift 加方向键移动更快。">
+        <p class="stage-scene" id="sceneLabel">静息朝向 · 指针未进入</p>
+        <canvas id="magnetCanvas" width="720" height="432" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">键盘：聚焦针墙即在中心激活虚拟指针，方向键移动 24px、Shift+方向键 72px；真实指针在场时优先于虚拟指针。受影响线数与最近线朝向经右侧读数常驻可读，朝向口径切换经 aria-live 播报，指针移动不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>朝向口径</dt><dd id="readMode">—</dd>
+        <dt>场源</dt><dd id="readSource">—</dd>
+        <dt>线阵</dt><dd id="readGrid">—</dd>
+        <dt>受影响线数</dt><dd id="readAffected">—</dd>
+        <dt>最近线距离</dt><dd id="readNearest">—</dd>
+        <dt>最近线目标角</dt><dd id="readAngle">—</dd>
+        <dt>最大衰减值</dt><dd id="readFalloff">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="labelMode">朝向口径</span>
+        <div class="segmented" role="group" aria-labelledby="labelMode" id="modeGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelRadius">衰减半径</span>
+        <div class="segmented" role="group" aria-labelledby="labelRadius" id="radiusGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelStretch">最大伸长</span>
+        <div class="segmented" role="group" aria-labelledby="labelStretch" id="stretchGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelSpacing">线阵间距</span>
+        <div class="segmented" role="group" aria-labelledby="labelSpacing" id="spacingGroup"></div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="labelReduce">减少动效（手动）</span>
+        <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 MagnetLines 一类磁力线阵效果（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，朝向与衰减口径、状态模型与文案均为原创，场景为虚构。状态只在页面内存，不联网、不保存。</p>
+</div>
+<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+<script>
+'use strict';
+const STAGE_W=720,STAGE_H=432;
+const REST_ANGLE=-Math.PI/4; /* 静息朝向 -45° */
+const MODES={
+  point:{label:'指向指针'},
+  tangent:{label:'切线环绕'},
+};
+
+const state={
+  pointer:null,       /* 真实指针位置 {x,y}（舞台坐标），不在场为 null */
+  virtual:null,       /* 键盘虚拟指针 {x,y}，未激活为 null */
+  mode:'point',       /* point | tangent */
+  radius:200,         /* 衰减半径 px：120 | 200 | 300 */
+  stretch:2.2,        /* 最大伸长倍率（相对基准长）：1.6 | 2.2 | 2.8 */
+  spacing:36,         /* 线阵间距 px：24 | 36 | 48，均整除 720×432 */
+  reduceMotion:false,
+};
+const counters={
+  enterTotal:0,        /* 真实指针进入舞台 */
+  leaveTotal:0,        /* 真实指针离开舞台（整阵开始回落或交还虚拟指针） */
+  keyboardMoveTotal:0, /* 方向键移动虚拟指针 */
+  modeSwitchTotal:0,   /* 指向/切线口径切换 */
+  paramChangeTotal:0,  /* 半径/伸长/间距/减少动效参数调整 */
+};
+
+/* PURE-BEGIN */
+/* 余弦衰减 0..1：d=0 时 1，d>=radius 时 0，端点导数为 0 无折角 */
+function falloffAt(dist,radius){
+  if(dist>=radius)return 0;
+  return 0.5*(1+Math.cos(Math.PI*dist/radius));
+}
+
+/* 目标朝向角：无场源回静息角；指向=atan2(dy,dx)，切线再加 90°。
+   场源恰与线段中心重合时 atan2(0,0)=0，朝向正右，口径确定。 */
+function targetAngleAt(cx,cy,source,mode){
+  if(source===null)return REST_ANGLE;
+  const angle=Math.atan2(source.y-cy,source.x-cx);
+  return mode==='tangent'?angle+Math.PI/2:angle;
+}
+
+/* 最短弧角差（-pi..pi）：显示角过渡不绕远路 */
+function shortestArc(from,to){
+  return Math.atan2(Math.sin(to-from),Math.cos(to-from));
+}
+
+function gridDims(spacing){
+  return {cols:STAGE_W/spacing,rows:STAGE_H/spacing};
+}
+
+/* 场源优先级：真实指针 > 虚拟指针 > 无（静息） */
+function fieldSource(s){
+  if(s.pointer!==null)return {point:s.pointer,kind:'pointer'};
+  if(s.virtual!==null)return {point:s.virtual,kind:'virtual'};
+  return {point:null,kind:'rest'};
+}
+
+function deriveMagnetState(s){
+  const {cols,rows}=gridDims(s.spacing);
+  const source=fieldSource(s);
+  const baseLen=s.spacing*0.42;
+  /* 上限长钳制为间距 1.25 倍：伸长倍率再大也不过度交叠 */
+  const maxLen=Math.min(baseLen*s.stretch,s.spacing*1.25);
+  const lines=[];
+  let affectedCount=0,maxFalloff=0,nearest=null;
+  for(let row=0;row<rows;row++){
+    for(let col=0;col<cols;col++){
+      const cx=(col+0.5)*s.spacing,cy=(row+0.5)*s.spacing;
+      const dist=source.point===null?Infinity:
+        Math.hypot(source.point.x-cx,source.point.y-cy);
+      const falloff=source.point===null?0:falloffAt(dist,s.radius);
+      const angle=targetAngleAt(cx,cy,source.point,s.mode);
+      const length=baseLen+(maxLen-baseLen)*falloff;
+      const width=2+2.5*falloff;
+      if(falloff>0)affectedCount++;
+      if(falloff>maxFalloff)maxFalloff=falloff;
+      if(nearest===null||dist<nearest.dist)
+        nearest={col,row,dist,angle,falloff};
+      lines.push({col,row,cx,cy,dist,falloff,angle,length,width});
+    }
+  }
+  return {cols,rows,lines,sourceKind:source.kind,baseLen,maxLen,
+    affectedCount,maxFalloff,nearest};
+}
+/* PURE-END */
+
+/* DOM */
+const stage=document.getElementById('magnetLinesStage');
+const canvas=document.getElementById('magnetCanvas');
+const ctx=canvas.getContext('2d');
+const sceneLabel=document.getElementById('sceneLabel');
+const liveRegion=document.getElementById('liveRegion');
+const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+let displayAngles=null; /* 过渡呈现状态：每线当前显示角，向目标角靠拢 */
+let rafId=null;
+
+function effectiveReduce(){return state.reduceMotion||systemReduce.matches;}
+
+function resetDisplayAngles(){
+  const view=deriveMagnetState(state);
+  displayAngles=view.lines.map(line=>line.angle);
+}
+
+/* 渲染一帧；返回是否仍在过渡（显示角未贴合目标角） */
+function render(){
+  const view=deriveMagnetState(state);
+  if(displayAngles===null||displayAngles.length!==view.lines.length)
+    displayAngles=view.lines.map(line=>line.angle);
+  const reduce=effectiveReduce();
+  let settling=false;
+  ctx.fillStyle='#10201d';
+  ctx.fillRect(0,0,STAGE_W,STAGE_H);
+  view.lines.forEach((line,i)=>{
+    let shown=displayAngles[i];
+    if(reduce){
+      shown=line.angle;
+    }else{
+      const diff=shortestArc(shown,line.angle);
+      if(Math.abs(diff)>0.002){
+        shown+=diff*0.22; /* 每帧靠拢 22%，指数收敛不超调 */
+        settling=true;
+      }else{
+        shown=line.angle;
+      }
+    }
+    displayAngles[i]=shown;
+    const f=line.falloff;
+    /* 颜色由衰减派生：远端深青 -> 峰值琥珀，透明度随衰减 */
+    const r=Math.round(45+(251-45)*f),g=Math.round(212+(191-212)*f),
+      b=Math.round(191+(36-191)*f);
+    const alpha=(0.32+0.68*f).toFixed(3);
+    const hx=Math.cos(shown)*line.length/2,hy=Math.sin(shown)*line.length/2;
+    ctx.strokeStyle='rgba('+r+','+g+','+b+','+alpha+')';
+    ctx.lineWidth=line.width;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(line.cx-hx,line.cy-hy);
+    ctx.lineTo(line.cx+hx,line.cy+hy);
+    ctx.stroke();
+    /* 朝向端圆点：区分角度相差 180° 的两端 */
+    ctx.fillStyle='rgba('+r+','+g+','+b+','+alpha+')';
+    ctx.beginPath();
+    ctx.arc(line.cx+hx,line.cy+hy,Math.max(1.6,line.width*0.85),0,Math.PI*2);
+    ctx.fill();
+  });
+  /* 场源标记：真实指针小点，虚拟指针琥珀环 */
+  const source=fieldSource(state);
+  if(source.point!==null){
+    if(source.kind==='virtual'){
+      ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(source.point.x,source.point.y,9,0,Math.PI*2);
+      ctx.stroke();
+    }else{
+      ctx.fillStyle='#f0ede6';
+      ctx.beginPath();
+      ctx.arc(source.point.x,source.point.y,3,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  sceneLabel.textContent=
+    view.sourceKind==='rest'?'静息朝向 · 指针未进入':
+    view.sourceKind==='virtual'?'虚拟指针场源 · 方向键移动':
+    '指针场源 · '+MODES[state.mode].label;
+  document.getElementById('readMode').textContent=MODES[state.mode].label+
+    (effectiveReduce()?' · 减少动效直达':'');
+  document.getElementById('readSource').textContent=
+    view.sourceKind==='rest'?'无（静息 -45°）':
+    view.sourceKind==='virtual'?'键盘虚拟指针':'真实指针';
+  document.getElementById('readGrid').textContent=
+    view.cols+' × '+view.rows+'（间距 '+state.spacing+' px，共 '+
+    view.lines.length+' 根）';
+  document.getElementById('readAffected').textContent=
+    view.affectedCount+' / '+view.lines.length+' 根';
+  document.getElementById('readNearest').textContent=
+    view.sourceKind==='rest'?'—':view.nearest.dist.toFixed(1)+' px';
+  document.getElementById('readAngle').textContent=
+    view.sourceKind==='rest'?'—（静息 -45.0°）':
+    (view.nearest.angle*180/Math.PI).toFixed(1)+'°';
+  document.getElementById('readFalloff').textContent=view.maxFalloff.toFixed(3);
+  renderCounters();
+  return settling;
+}
+
+/* 只在过渡未贴合时续跑 rAF；贴合即停，不空转 */
+function scheduleRender(){
+  if(rafId!==null)return;
+  const tick=()=>{
+    rafId=null;
+    if(render())scheduleRender();
+  };
+  rafId=requestAnimationFrame(tick);
+}
+
+function renderCounters(){
+  const labels={
+    enterTotal:'指针进入',leaveTotal:'指针离开',
+    keyboardMoveTotal:'键盘移动',modeSwitchTotal:'朝向切换',
+    paramChangeTotal:'参数调整',
+  };
+  const box=document.getElementById('counters');
+  box.textContent='';
+  for(const key of Object.keys(labels)){
+    const row=document.createElement('div');
+    const name=document.createElement('span');name.textContent=labels[key];
+    const value=document.createElement('strong');value.textContent=counters[key];
+    row.append(name,value);box.appendChild(row);
+  }
+}
+
+function pointerPoint(event){
+  const rect=canvas.getBoundingClientRect();
+  return {
+    x:(event.clientX-rect.left)*STAGE_W/rect.width,
+    y:(event.clientY-rect.top)*STAGE_H/rect.height,
+  };
+}
+canvas.addEventListener('pointerenter',event=>{
+  counters.enterTotal++;
+  state.pointer=pointerPoint(event);
+  scheduleRender();
+});
+canvas.addEventListener('pointermove',event=>{
+  state.pointer=pointerPoint(event);
+  scheduleRender();
+});
+canvas.addEventListener('pointerleave',()=>{
+  counters.leaveTotal++;
+  state.pointer=null; /* 交还虚拟指针，或整阵回落静息朝向 */
+  scheduleRender();
+});
+
+stage.addEventListener('focus',()=>{
+  if(state.virtual===null)
+    state.virtual={x:STAGE_W/2,y:STAGE_H/2};
+  scheduleRender();
+});
+stage.addEventListener('blur',()=>{
+  state.virtual=null; /* 失焦即撤销虚拟场源，不留幽灵场 */
+  scheduleRender();
+});
+stage.addEventListener('keydown',event=>{
+  const step=event.shiftKey?72:24;
+  if(state.virtual===null)
+    state.virtual={x:STAGE_W/2,y:STAGE_H/2};
+  let {x,y}=state.virtual;
+  if(event.key==='ArrowLeft')x=Math.max(0,x-step);
+  else if(event.key==='ArrowRight')x=Math.min(STAGE_W,x+step);
+  else if(event.key==='ArrowUp')y=Math.max(0,y-step);
+  else if(event.key==='ArrowDown')y=Math.min(STAGE_H,y+step);
+  else return;
+  event.preventDefault();
+  counters.keyboardMoveTotal++;
+  state.virtual={x,y};
+  scheduleRender();
+});
+
+document.getElementById('resetCountersBtn').addEventListener('click',()=>{
+  for(const key of Object.keys(counters))counters[key]=0;
+  renderCounters();
+});
+
+function buildSegmented(id,options,getValue,onPick){
+  const group=document.getElementById(id);
+  for(const option of options){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent=option.label;
+    btn.dataset.value=String(option.value);
+    btn.setAttribute('aria-pressed',String(getValue()===option.value));
+    btn.addEventListener('click',()=>{
+      onPick(option.value);
+      for(const b of group.children)
+        b.setAttribute('aria-pressed',String(b.dataset.value===String(getValue())));
+    });
+    group.appendChild(btn);
+  }
+}
+buildSegmented('modeGroup',
+  Object.entries(MODES).map(([value,m])=>({value,label:m.label})),
+  ()=>state.mode,value=>{
+    if(value===state.mode)return;
+    state.mode=value;
+    counters.modeSwitchTotal++;
+    liveRegion.textContent='朝向口径已切换为'+MODES[value].label;
+    scheduleRender();
+  });
+buildSegmented('radiusGroup',
+  [{value:120,label:'120 px'},{value:200,label:'200 px'},{value:300,label:'300 px'}],
+  ()=>state.radius,value=>{
+    if(value===state.radius)return;
+    state.radius=value;counters.paramChangeTotal++;scheduleRender();
+  });
+buildSegmented('stretchGroup',
+  [{value:1.6,label:'×1.6'},{value:2.2,label:'×2.2'},{value:2.8,label:'×2.8'}],
+  ()=>state.stretch,value=>{
+    if(value===state.stretch)return;
+    state.stretch=value;counters.paramChangeTotal++;scheduleRender();
+  });
+buildSegmented('spacingGroup',
+  [{value:24,label:'密 24 px'},{value:36,label:'中 36 px'},{value:48,label:'疏 48 px'}],
+  ()=>state.spacing,value=>{
+    if(value===state.spacing)return;
+    state.spacing=value;counters.paramChangeTotal++;
+    resetDisplayAngles(); /* 换坐标系，显示角直接贴合新目标角 */
+    scheduleRender();
+  });
+buildSegmented('reduceGroup',
+  [{value:false,label:'跟随系统'},{value:true,label:'手动减少'}],
+  ()=>state.reduceMotion,value=>{
+    if(value===state.reduceMotion)return;
+    state.reduceMotion=value;counters.paramChangeTotal++;scheduleRender();
+  });
+
+render();
+</script>
+</body>
+</html>

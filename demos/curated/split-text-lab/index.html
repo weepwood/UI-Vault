@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拆字入场 · 逐字逐词、模糊位移与交错口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调、--line 分隔线、--stage 舞台底色。
+   布局阈值：>=900px 控制区与舞台双栏，<900px 单栏；舞台标题用 clamp 随宽度缩放。
+   拆分口径：逐字按 Intl.Segmenter 的 grapheme 字素簇拆分，避免把 emoji 与组合字符拆坏；
+   逐词按 word 粒度拆分，空格只保留排版间隔、不占动画序号。原文始终另置 sr-only 完整副本，
+   舞台碎片 aria-hidden，读屏不逐字拼读。
+   时间口径：每个动画单元的 delay = rank × staggerMs；rank 由顺序模式派生
+   （正序、逆序、中心向外），总时长 = durationMs + 最大 rank × staggerMs，读数与公式一致。
+   呈现口径：入场只动画 opacity、transform 与 filter blur；位移方向固定自下而上，
+   模糊与位移量都可调到 0，借此对照「纯淡入 / 模糊浮现 / 位移浮现」三种信息层级。
+   完成口径：Web Animations 的 finished Promise 结算完成；generation 代次令牌让快速重播时
+   旧一轮的完成回调自动作废，不会把新一轮误报为已完成。
+   减少动效口径：系统 prefers-reduced-motion 或手动开关任一生效时不创建动画，文字直接完整呈现；
+   重播仍计数并播报「直接呈现」，减的是动画，不是状态语义。
+   数据边界：标题文案为本地虚构占位，可编辑但不保存、不联网；状态只在页面内存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#6d28d9;--accent-soft:#f1eafd;--line:#d8d5df;--card:#fff;--bg:#f5f3f8;--stage:#171321;--stage-ink:#f7f2ff;--stage-muted:#c9bce8;--ok:#137333;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.field{display:block;margin:12px 0 4px;font-size:14px}
+label.field output{float:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%}
+input[type="text"]{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:14px;background:#f3f0fa}
+.feedback.bad{background:#fdeceb;color:var(--bad)}
+.stage{min-height:420px;border-radius:14px;background:radial-gradient(circle at 78% 12%,rgba(167,139,250,.34),transparent 34%),linear-gradient(145deg,#211936,var(--stage));color:var(--stage-ink);padding:34px 30px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.kicker{margin:0 0 14px;color:var(--stage-muted);font-size:12px;font-weight:700;letter-spacing:.16em}
+#splitTextStage{margin:0;font-size:clamp(38px,6vw,72px);line-height:1.16;font-weight:750;letter-spacing:.01em;max-width:12em}
+.unit{display:inline-block;will-change:opacity,transform,filter}
+.space{display:inline-block;width:.32em}
+.stage-note{margin:22px 0 0;color:var(--stage-muted);font-size:14px;max-width:42em}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.stage{min-height:340px;padding:26px 20px}}
+@media (prefers-reduced-motion: reduce){
+  .unit{transition:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>拆字入场 · 逐字逐词、模糊位移与交错口径</h1>
+  <p class="sub">把一句标题拆成字或词，再让每个单元带着模糊与位移错峰浮现。拆分粒度、交错顺序和总时长分开控制，原文始终完整可读。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制区">
+      <h2>文案</h2>
+      <div class="row" id="presetRow" aria-label="预置文案"></div>
+      <label class="field" for="customText">自定义标题（最多 64 个字素簇）</label>
+      <input id="customText" type="text" value="让想法逐字亮起来" maxlength="96" autocomplete="off">
+      <div class="row">
+        <button class="act" id="applyText" type="button">应用文案</button>
+        <button class="act primary" id="replayBtn" type="button">重播入场</button>
+      </div>
+
+      <h2 style="margin-top:18px">拆分与顺序</h2>
+      <div class="row" aria-label="拆分粒度">
+        <button class="act" type="button" data-mode="grapheme" aria-pressed="true">逐字</button>
+        <button class="act" type="button" data-mode="word" aria-pressed="false">逐词</button>
+      </div>
+      <div class="row" aria-label="交错顺序">
+        <button class="act" type="button" data-order="forward" aria-pressed="true">正序</button>
+        <button class="act" type="button" data-order="reverse" aria-pressed="false">逆序</button>
+        <button class="act" type="button" data-order="center" aria-pressed="false">中心向外</button>
+      </div>
+
+      <label class="field" for="staggerRange">交错延迟 <output id="staggerOut">54ms</output></label>
+      <input id="staggerRange" type="range" min="0" max="160" step="2" value="54">
+      <label class="field" for="durationRange">单元时长 <output id="durationOut">720ms</output></label>
+      <input id="durationRange" type="range" min="240" max="1600" step="40" value="720">
+      <label class="field" for="blurRange">起始模糊 <output id="blurOut">12px</output></label>
+      <input id="blurRange" type="range" min="0" max="20" step="1" value="12">
+      <label class="field" for="riseRange">起始位移 <output id="riseOut">34px</output></label>
+      <input id="riseRange" type="range" min="0" max="72" step="2" value="34">
+
+      <div class="row">
+        <button class="act" id="reducedBtn" type="button" aria-pressed="false">手动减少动效</button>
+      </div>
+      <div class="stats" aria-label="入场读数">
+        <div><b id="statUnits">0</b><span>动画单元</span></div>
+        <div><b id="statTotal">0ms</b><span>总时长</span></div>
+        <div><b id="statPlays">0</b><span>播放次数</span></div>
+        <div><b id="statDone">0</b><span>完成次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">切换逐字 / 逐词或交错顺序会立即重播。把模糊和位移分别拉到 0，可以对照每种呈现手段到底贡献了什么。</div>
+    </section>
+
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage">
+        <p class="kicker">虚构标题 · 本地演示</p>
+        <p id="splitTextStage" aria-hidden="true"></p>
+        <p class="sr-only" id="stageTextSr"></p>
+        <p class="stage-note">舞台碎片只负责视觉入场；完整原文保存在隐藏副本中。标题适合拆分，正文不要逐字拆开，以免伤害阅读、复制与排版稳定性。</p>
+      </div>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：灵感来自 <a href="https://reactbits.dev/" target="_blank" rel="noreferrer">React Bits</a> 的文字动画类组件；上游为 MIT + Commons Clause（禁止再分发组件本身）。本页未打开或复制其源码、提示词、素材与文案，拆分、交错、完成判定与无障碍口径均为独立重实现。标题为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* state 是唯一状态；units、rank 与总时长全部由当前文案和参数派生。
+   动画只经 playReveal 单入口创建，generation 防止旧一轮完成回调污染新一轮读数。 */
+const PRESETS=[
+  '让想法逐字亮起来',
+  'Design arrives one word at a time',
+  '夜色退后，星光开始排队',
+  '把复杂留给系统，把简单留给人'
+];
+const state={
+  text:PRESETS[0],
+  mode:'grapheme',
+  orderMode:'forward',
+  staggerMs:54,
+  durationMs:720,
+  blurPx:12,
+  risePx:34,
+  manualReduced:false,
+  playCount:0,
+  completeCount:0,
+  rejectCount:0,
+  generation:0,
+  animations:[]
+};
+const el=id=>document.getElementById(id);
+const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+function announce(text){el('live').textContent=text;}
+function reducedMotion(){return state.manualReduced||systemReduced.matches;}
+
+function segmentText(text,mode){
+  if(typeof Intl!=='undefined'&&Intl.Segmenter){
+    const segmenter=new Intl.Segmenter('zh-CN',{granularity:mode});
+    const parts=Array.from(segmenter.segment(text),part=>({
+      text:part.segment,
+      animate:mode==='grapheme'?!/^\s+$/u.test(part.segment):Boolean(part.isWordLike)
+    }));
+    if(mode==='word'){
+      const merged=[];
+      for(const part of parts){
+        const previous=merged[merged.length-1];
+        if(!part.animate&&!/^\s+$/u.test(part.text)&&previous&&previous.animate){
+          previous.text+=part.text;
+        }else{
+          if(!part.animate&&!/^\s+$/u.test(part.text))part.animate=true;
+          merged.push(part);
+        }
+      }
+      return merged;
+    }
+    return parts;
+  }
+  if(mode==='word'){
+    return text.split(/(\s+)/u).filter(Boolean).map(part=>({text:part,animate:! /^\s+$/u.test(part)}));
+  }
+  return Array.from(text).map(part=>({text:part,animate:! /^\s+$/u.test(part)}));
+}
+function graphemeCount(text){return segmentText(text,'grapheme').length;}
+function animatedUnits(){return segmentText(state.text,state.mode).filter(part=>part.animate);}
+function rankFor(index,count){
+  if(state.orderMode==='reverse')return count-1-index;
+  if(state.orderMode==='center'){
+    const center=(count-1)/2;
+    return Math.round(Math.abs(index-center)*2)/2;
+  }
+  return index;
+}
+function maxRank(count){
+  if(count===0)return 0;
+  return Math.max(...Array.from({length:count},(_,index)=>rankFor(index,count)));
+}
+function totalDuration(count){
+  return count===0?0:state.durationMs+maxRank(count)*state.staggerMs;
+}
+function renderStage(){
+  const stage=el('splitTextStage');
+  stage.textContent='';
+  let animatedIndex=0;
+  for(const part of segmentText(state.text,state.mode)){
+    const span=document.createElement('span');
+    span.textContent=part.text;
+    if(part.animate){
+      span.className='unit';
+      span.dataset.index=String(animatedIndex++);
+    }else{
+      span.className='space';
+      if(!/^\s+$/u.test(part.text))span.textContent=part.text;
+    }
+    stage.appendChild(span);
+  }
+  el('stageTextSr').textContent=state.text;
+}
+function renderReadouts(){
+  const count=animatedUnits().length;
+  el('statUnits').textContent=String(count);
+  el('statTotal').textContent=totalDuration(count)+'ms';
+  el('statPlays').textContent=String(state.playCount);
+  el('statDone').textContent=String(state.completeCount);
+  el('staggerOut').textContent=state.staggerMs+'ms';
+  el('durationOut').textContent=state.durationMs+'ms';
+  el('blurOut').textContent=state.blurPx+'px';
+  el('riseOut').textContent=state.risePx+'px';
+}
+function setFeedback(text,bad){
+  const box=el('feedback');
+  box.textContent=text;
+  box.classList.toggle('bad',Boolean(bad));
+}
+function cancelAnimations(){
+  for(const animation of state.animations)animation.cancel();
+  state.animations=[];
+}
+function playReveal(reason){
+  cancelAnimations();
+  renderStage();
+  state.playCount++;
+  const generation=++state.generation;
+  const units=Array.from(el('splitTextStage').querySelectorAll('.unit'));
+  renderReadouts();
+  if(reducedMotion()||units.length===0){
+    state.completeCount++;
+    renderReadouts();
+    const message=units.length===0?'没有可动画的文字单元，舞台保持空白。':'减少动效生效：文字直接完整呈现，没有创建入场动画。';
+    setFeedback(message,false);
+    announce(message);
+    return;
+  }
+  const animations=units.map((unit,index)=>{
+    const animation=unit.animate([
+      {opacity:0,transform:'translateY('+state.risePx+'px)',filter:'blur('+state.blurPx+'px)'},
+      {opacity:1,transform:'translateY(0)',filter:'blur(0px)'}
+    ],{
+      duration:state.durationMs,
+      delay:rankFor(index,units.length)*state.staggerMs,
+      easing:'cubic-bezier(.22,1,.36,1)',
+      fill:'both'
+    });
+    return animation;
+  });
+  state.animations=animations;
+  setFeedback('正在播放：'+units.length+' 个单元，'+(state.mode==='grapheme'?'逐字':'逐词')+'拆分，总时长 '+totalDuration(units.length)+'ms。',false);
+  Promise.allSettled(animations.map(animation=>animation.finished)).then(()=>{
+    if(generation!==state.generation)return;
+    state.completeCount++;
+    state.animations=[];
+    renderReadouts();
+    setFeedback('入场完成。快速连点重播时，旧一轮不会冒充新一轮完成。',false);
+    announce('文字入场动画完成');
+  });
+}
+function applyText(text,source){
+  const next=text.trim();
+  if(!next||graphemeCount(next)>64){
+    state.rejectCount++;
+    setFeedback('文案未应用：不能为空，且最多 64 个字素簇。已拒绝 '+state.rejectCount+' 次。',true);
+    announce('文案未应用');
+    return false;
+  }
+  state.text=next;
+  el('customText').value=next;
+  playReveal(source);
+  return true;
+}
+function bindPressed(selector,attr,apply){
+  document.querySelectorAll(selector).forEach(button=>{
+    button.addEventListener('click',()=>{
+      document.querySelectorAll(selector).forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      apply(button.dataset[attr]);
+    });
+  });
+}
+function bindRange(id,key){
+  el(id).addEventListener('input',event=>{
+    state[key]=Number(event.target.value);
+    renderReadouts();
+  });
+  el(id).addEventListener('change',()=>playReveal(key));
+}
+
+const presetRow=el('presetRow');
+PRESETS.forEach((preset,index)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='act';
+  button.textContent='文案 '+(index+1);
+  button.setAttribute('aria-label','使用预置文案：'+preset);
+  button.addEventListener('click',()=>applyText(preset,'preset'));
+  presetRow.appendChild(button);
+});
+el('applyText').addEventListener('click',()=>applyText(el('customText').value,'custom'));
+el('customText').addEventListener('keydown',event=>{
+  if(event.key==='Enter')applyText(el('customText').value,'custom');
+});
+el('replayBtn').addEventListener('click',()=>playReveal('replay'));
+bindPressed('[data-mode]','mode',mode=>{
+  state.mode=mode;
+  playReveal('mode');
+});
+bindPressed('[data-order]','order',order=>{
+  state.orderMode=order;
+  playReveal('order');
+});
+bindRange('staggerRange','staggerMs');
+bindRange('durationRange','durationMs');
+bindRange('blurRange','blurPx');
+bindRange('riseRange','risePx');
+el('reducedBtn').addEventListener('click',()=>{
+  state.manualReduced=!state.manualReduced;
+  el('reducedBtn').setAttribute('aria-pressed',String(state.manualReduced));
+  playReveal('reduced');
+});
+if(systemReduced.addEventListener){
+  systemReduced.addEventListener('change',()=>playReveal('system-reduced'));
+}
+playReveal('initial');
+</script>
+</body>
+</html>

@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线辉光便当格 · 逐卡边框辉光角度派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深青格墙，与 click-spark-lab / gooey-nav-lab 同族；
+   场景为虚构「雾港调度台」便当格，--focus 是键盘焦点环。
+   状态事实：真实指针 realPointer 与键盘虚拟指针 virtualPointer
+   （有效指针优先级：真实 > 虚拟 > 无）、参数（衰减半径、辉光
+   半宽角）。卡片矩形是固定逻辑布局常量（舞台 720x440），不存
+   任何逐卡辉光状态。
+   逐卡派生：辉光角度 = 卡中心指向指针的 atan2；辉光强度 =
+   指针到卡矩形距离（点到矩形，指针在卡内距离为 0，不是点到
+   中心）的余弦衰减，半径处归零、半径外严格为零；内部微光
+   中心 = 指针在卡矩形上的最近点。边框辉光用 conic-gradient
+   在朝向指针一侧形成峰值，峰值半宽角可调。
+   熄灭口径：真实指针离开舞台即撤销真实指针；若无虚拟指针，
+   有效指针为空、整墙辉光同刻严格归零（无残留、无衰减动画），
+   并计数一次「整墙熄灭」（仅当离开前确有受影响卡时）。
+   减少动效：辉光强度恒为零，只呈现静态格墙；指针位置与读数
+   照常派生，受影响卡数与最强辉光按零辉光口径呈现。
+   布局阈值：<=860px 双栏堆叠；<=560px 卡片说明文字隐藏。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#magicBentoStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+.stage-area{position:relative;aspect-ratio:720/440;overflow:hidden;border-radius:10px;cursor:crosshair;touch-action:none}
+.stage-area:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.bento-card{
+  position:absolute;border-radius:14px;padding:12px 14px;pointer-events:none;
+  background:
+    radial-gradient(circle at var(--px,50%) var(--py,50%), rgba(var(--rgb),calc(var(--intensity,0)*.20)), transparent 58%),
+    linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
+  border:1px solid rgba(148,196,189,.22);
+  color:#e7f4f1;overflow:hidden;
+}
+.bento-card::before{
+  content:"";position:absolute;inset:0;border-radius:14px;padding:1.5px;
+  background:conic-gradient(from calc(var(--glow-angle,0deg) - var(--spread,55deg)),
+    transparent 0deg,
+    rgba(var(--rgb),calc(var(--intensity,0)*.95)) var(--spread,55deg),
+    transparent calc(var(--spread,55deg)*2),
+    transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+          mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+          mask-composite:exclude;
+}
+.bento-card .kicker{margin:0 0 5px;font-size:10.5px;font-weight:750;letter-spacing:.12em;color:#8fd8cd;text-transform:uppercase}
+.bento-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(17px,2.6vw,27px);font-weight:650;line-height:1.15}
+.bento-card .note{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:rgba(231,244,241,.66)}
+.pointer-marker{
+  position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+  border:2px solid #fbbf24;pointer-events:none;display:none;
+}
+.pointer-marker::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fbbf24}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.glow-bar{height:10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden;margin:0 0 16px}
+.glow-bar i{display:block;height:100%;width:0;background:linear-gradient(to right,#14b8a6,#fbbf24)}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  padding:6px 13px;font-size:13px;color:var(--ink);
+}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  padding:9px 18px;font-size:14px;color:var(--ink);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .bento-card{padding:8px 10px}
+  .bento-card .note{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.segmented button{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Magic Bento</p>
+  <h1>在线辉光便当格 · 逐卡边框辉光角度派生</h1>
+  <p class="intro">一面大小不等的便当格卡片，指针靠近时每张卡的边框在朝向指针的一侧亮起辉光。指针位置是唯一事实源：每张卡的辉光角度由卡中心指向指针的方向派生，强度由指针到卡矩形的距离衰减派生——指针在卡内距离为零，大卡边缘不会先于小卡熄灭。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="辉光便当格舞台">
+      <h2 class="card-title">虚构雾港调度台 · 辉光格墙</h2>
+      <p class="card-sub">把指针移到格墙上：靠近的卡边框朝向指针一侧亮起，内部微光聚在离指针最近的点。指针离开舞台整墙同刻熄灭。也可以聚焦舞台，用方向键移动虚拟指针。</p>
+
+      <div id="magicBentoStage">
+        <p class="stage-scene" id="sceneLabel">静默 · 指针移入格墙点亮辉光</p>
+        <div class="stage-area" id="stageArea" tabindex="0" role="application"
+             aria-label="辉光格墙：移动指针逐卡点亮边框辉光；键盘方向键移动虚拟指针，Shift 大步">
+          <article class="bento-card" data-card="0"><p class="kicker">Tide · 潮汐</p><p class="value">涨潮 2.4 米</p><p class="note">虚构读数：午后高潮提前二十分钟，内港水位平稳。</p></article>
+          <article class="bento-card" data-card="1"><p class="kicker">Berth · 泊位</p><p class="value">3 号泊位空闲</p><p class="note">下一班货轮预计黄昏靠泊。</p></article>
+          <article class="bento-card" data-card="2"><p class="kicker">Wind · 风速</p><p class="value">东北风 6 级</p><p class="note">阵风时段注意系缆。</p></article>
+          <article class="bento-card" data-card="3"><p class="kicker">Lighthouse · 灯塔</p><p class="value">光程 18 海里</p><p class="note">虚构雾港灯塔：旋转周期十二秒，雾号每两分钟一长声。值守记录显示昨夜能见度最低时仍可辨识光束。</p></article>
+          <article class="bento-card" data-card="4"><p class="kicker">Cargo · 货运</p><p class="value">今日吞吐 1,240 箱</p><p class="note">冷链箱占比三成，堆场周转正常。</p></article>
+          <article class="bento-card" data-card="5"><p class="kicker">Ferry · 渡轮</p><p class="value">末班 22:40</p><p class="note">雾天可能提前停航。</p></article>
+          <article class="bento-card" data-card="6"><p class="kicker">Signal · 信号</p><p class="value">航道畅通</p><p class="note">信号塔三色灯全绿，进出港船舶按序通行。</p></article>
+          <article class="bento-card" data-card="7"><p class="kicker">Crew · 值班</p><p class="value">夜班 6 人</p><p class="note">交接在子夜，茶水间补给充足。</p></article>
+          <div class="pointer-marker" id="pointerMarker" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p class="stage-hint">键盘：Tab 聚焦舞台，方向键移动虚拟指针（Shift 大步），辉光同样逐卡派生；失焦撤销虚拟指针。进入、离开与整墙熄灭经 aria-live 播报，逐帧移动不播报。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>指针来源</dt><dd id="readSource">—</dd>
+        <dt>指针位置</dt><dd id="readPointer">—</dd>
+        <dt>受影响卡数</dt><dd id="readAffected">—</dd>
+        <dt>最强辉光卡</dt><dd id="readStrongest">—</dd>
+        <dt>最强强度</dt><dd id="readIntensity">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+      <div class="glow-bar" aria-hidden="true"><i id="glowBarFill"></i></div>
+
+      <div class="control-group">
+        <span class="control-label" id="radiusLabel">衰减半径（矩形距离，半径外严格为零）</span>
+        <div class="segmented" role="group" aria-labelledby="radiusLabel" id="radiusGroup">
+          <button type="button" data-radius="120" aria-pressed="false">120px 窄</button>
+          <button type="button" data-radius="180" aria-pressed="true">180px 中</button>
+          <button type="button" data-radius="260" aria-pressed="false">260px 宽</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="spreadLabel">辉光半宽角（边框峰值两侧张角）</span>
+        <div class="segmented" role="group" aria-labelledby="spreadLabel" id="spreadGroup">
+          <button type="button" data-spread="35" aria-pressed="false">±35° 窄</button>
+          <button type="button" data-spread="55" aria-pressed="true">±55° 中</button>
+          <button type="button" data-spread="80" aria-pressed="false">±80° 宽</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="tourBtn">模拟巡游</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>指针进入</span><strong id="countEnter">0</strong></div>
+        <div><span>指针离开</span><strong id="countLeave">0</strong></div>
+        <div><span>整墙熄灭</span><strong id="countExtinguish">0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>模拟巡游</span><strong id="countTour">0</strong></div>
+        <div><span>参数切换</span><strong id="countParams">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：强度按指针到卡矩形的距离衰减（卡内为零），不是到卡中心；角度按卡中心指向指针派生。指针离开且无虚拟指针时整墙同刻熄灭、不留残光。减少动效时辉光恒为零，只呈现静态格墙。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 MagicBento 一类辉光便当格效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「指针靠近时逐卡边框朝向指针一侧亮起辉光」的概念，逐卡辉光角度与矩形距离衰减派生口径、卡片内容文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const STAGE_W = 720, STAGE_H = 440;
+/* 卡片逻辑矩形：大小不等，位置以 % 映射到舞台呈现。 */
+const CARDS = [
+  { id: 'tide',       name: '潮汐', x: 16,  y: 16,  w: 292, h: 148, rgb: '94,234,212' },
+  { id: 'berth',      name: '泊位', x: 320, y: 16,  w: 184, h: 148, rgb: '251,191,36' },
+  { id: 'wind',       name: '风速', x: 516, y: 16,  w: 188, h: 148, rgb: '165,180,252' },
+  { id: 'lighthouse', name: '灯塔', x: 16,  y: 176, w: 184, h: 248, rgb: '253,164,175' },
+  { id: 'cargo',      name: '货运', x: 212, y: 176, w: 292, h: 116, rgb: '110,231,183' },
+  { id: 'ferry',      name: '渡轮', x: 516, y: 176, w: 188, h: 116, rgb: '125,211,252' },
+  { id: 'signal',     name: '信号', x: 212, y: 304, w: 292, h: 120, rgb: '196,181,253' },
+  { id: 'crew',       name: '值班', x: 516, y: 304, w: 188, h: 120, rgb: '252,211,77' }
+];
+const AFFECTED_EPSILON = 0.02;        /* 强度达到此值计为受影响 */
+const TOUR_POINTS = [
+  { x: 120, y: 90 }, { x: 420, y: 70 }, { x: 610, y: 230 }, { x: 300, y: 370 }
+];
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function clamp01(v) { return clamp(v, 0, 1); }
+
+/* 点到矩形距离：指针在卡内为 0；只在某一轴外取该轴间隙；
+   在角外取欧氏距离。这是与「点到中心」口径的关键区别。 */
+function rectDistance(card, x, y) {
+  const dx = Math.max(card.x - x, 0, x - (card.x + card.w));
+  const dy = Math.max(card.y - y, 0, y - (card.y + card.h));
+  return Math.hypot(dx, dy);
+}
+
+/* 指针在卡矩形上的最近点：内部微光中心。 */
+function closestPoint(card, x, y) {
+  return {
+    x: clamp(x, card.x, card.x + card.w),
+    y: clamp(y, card.y, card.y + card.h)
+  };
+}
+
+/* 余弦衰减：距离 0 处为 1，半径处归零，半径外严格为零，
+   两端导数为 0，辉光进出半径无折角。 */
+function falloffAt(distance, radius) {
+  if (distance >= radius) return 0;
+  return 0.5 * (1 + Math.cos(Math.PI * distance / radius));
+}
+
+/* 辉光角度：卡中心指向指针，数学约定（0° 向右、逆时针为正
+   的 atan2 取负 y 的屏幕坐标即顺时针为正）；指针与中心重合时
+   atan2(0,0)=0，口径确定不抖动。cssDeg 换算到 conic-gradient
+   约定（0° 向顶、顺时针为正）。 */
+function angleAt(card, x, y) {
+  const cx = card.x + card.w / 2, cy = card.y + card.h / 2;
+  const deg = Math.atan2(y - cy, x - cx) * 180 / Math.PI;
+  return { deg: deg, cssDeg: deg + 90 };
+}
+
+function createState(options) {
+  const o = options || {};
+  return {
+    realPointer: null,                /* {x,y} 或 null */
+    virtualPointer: null,             /* {x,y} 或 null */
+    radius: o.radius == null ? 180 : o.radius,
+    spread: o.spread == null ? 55 : o.spread,
+    reducedMotion: !!o.reducedMotion,
+    tourIndex: 0,
+    enterTotal: 0,
+    leaveTotal: 0,
+    extinguishTotal: 0,
+    keyboardMoveTotal: 0,
+    tourTotal: 0,
+    paramSwitchTotal: 0
+  };
+}
+
+function effectivePointer(state) {
+  if (state.realPointer) return { x: state.realPointer.x, y: state.realPointer.y, source: 'real' };
+  if (state.virtualPointer) return { x: state.virtualPointer.x, y: state.virtualPointer.y, source: 'virtual' };
+  return null;
+}
+
+/* 逐卡派生：角度、矩形距离、强度、最近点（微光中心，换算为
+   卡内百分比）；受影响卡数与最强辉光卡同源派生。减少动效时
+   强度恒为零（角度与距离照常派生供读数对照）。 */
+function deriveBentoState(state) {
+  const pointer = effectivePointer(state);
+  const cards = CARDS.map(function (card) {
+    if (!pointer) {
+      return { id: card.id, name: card.name, angleDeg: null, cssDeg: null,
+               distance: null, intensity: 0, glowX: 50, glowY: 50 };
+    }
+    const angle = angleAt(card, pointer.x, pointer.y);
+    const distance = rectDistance(card, pointer.x, pointer.y);
+    const near = closestPoint(card, pointer.x, pointer.y);
+    return {
+      id: card.id, name: card.name,
+      angleDeg: angle.deg, cssDeg: angle.cssDeg,
+      distance: distance,
+      intensity: state.reducedMotion ? 0 : falloffAt(distance, state.radius),
+      glowX: (near.x - card.x) / card.w * 100,
+      glowY: (near.y - card.y) / card.h * 100
+    };
+  });
+  let affectedCount = 0, strongest = null;
+  cards.forEach(function (c) {
+    if (c.intensity >= AFFECTED_EPSILON) affectedCount += 1;
+    if (c.intensity > 0 && (!strongest || c.intensity > strongest.intensity)) strongest = c;
+  });
+  return {
+    pointer: pointer,
+    cards: cards,
+    affectedCount: affectedCount,
+    strongestCard: strongest,
+    maxIntensity: strongest ? strongest.intensity : 0,
+    phase: state.reducedMotion ? 'static'
+      : !pointer ? 'dark'
+      : affectedCount > 0 ? 'glowing' : 'present'
+  };
+}
+
+function setRealPointer(state, x, y) {
+  if (!state.realPointer) state.enterTotal += 1;
+  state.realPointer = { x: clamp(x, 0, STAGE_W), y: clamp(y, 0, STAGE_H) };
+  return deriveBentoState(state);
+}
+
+/* 真实指针离开：撤销真实指针；若无虚拟指针接管且离开前确有
+   受影响卡，记一次整墙熄灭。辉光不存状态，熄灭即同刻归零。 */
+function clearRealPointer(state) {
+  if (!state.realPointer) return deriveBentoState(state);
+  const before = deriveBentoState(state);
+  state.realPointer = null;
+  state.leaveTotal += 1;
+  if (!state.virtualPointer && before.affectedCount > 0) state.extinguishTotal += 1;
+  return deriveBentoState(state);
+}
+
+function activateVirtual(state) {
+  if (!state.virtualPointer) {
+    state.virtualPointer = { x: STAGE_W / 2, y: STAGE_H / 2 };
+  }
+  return deriveBentoState(state);
+}
+
+function moveVirtual(state, dx, dy) {
+  activateVirtual(state);
+  state.virtualPointer = {
+    x: clamp(state.virtualPointer.x + dx, 0, STAGE_W),
+    y: clamp(state.virtualPointer.y + dy, 0, STAGE_H)
+  };
+  state.keyboardMoveTotal += 1;
+  return deriveBentoState(state);
+}
+
+function clearVirtual(state) {
+  if (!state.virtualPointer) return deriveBentoState(state);
+  const before = deriveBentoState(state);
+  state.virtualPointer = null;
+  if (!state.realPointer && before.affectedCount > 0) state.extinguishTotal += 1;
+  return deriveBentoState(state);
+}
+
+/* 模拟巡游：虚拟指针依次跳到预设点，对照不同位置的逐卡派生。 */
+function tourStep(state) {
+  const point = TOUR_POINTS[state.tourIndex % TOUR_POINTS.length];
+  state.tourIndex += 1;
+  state.virtualPointer = { x: point.x, y: point.y };
+  state.tourTotal += 1;
+  return deriveBentoState(state);
+}
+
+function setParam(state, key, value) {
+  if (state[key] === value) return deriveBentoState(state);
+  state[key] = value;
+  state.paramSwitchTotal += 1;
+  return deriveBentoState(state);
+}
+
+function resetState(state) {
+  const fresh = createState({ reducedMotion: state.reducedMotion });
+  Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
+  return deriveBentoState(state);
+}
+
+/* ===== DOM 层 ===== */
+const stageArea = document.getElementById('stageArea');
+const sceneLabel = document.getElementById('sceneLabel');
+const pointerMarker = document.getElementById('pointerMarker');
+const cardEls = Array.prototype.slice.call(document.querySelectorAll('.bento-card'));
+const liveRegion = document.getElementById('liveRegion');
+const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const state = createState({ reducedMotion: reducedQuery.matches });
+
+cardEls.forEach(function (el, i) {
+  const card = CARDS[i];
+  el.style.left = (card.x / STAGE_W * 100) + '%';
+  el.style.top = (card.y / STAGE_H * 100) + '%';
+  el.style.width = (card.w / STAGE_W * 100) + '%';
+  el.style.height = (card.h / STAGE_H * 100) + '%';
+  el.style.setProperty('--rgb', card.rgb);
+});
+
+function announce(text) { liveRegion.textContent = text; }
+
+function phaseText(derived) {
+  if (derived.phase === 'static') return '静态 · 减少动效，辉光恒为零';
+  if (derived.phase === 'dark') return '静默 · 指针移入格墙点亮辉光';
+  if (derived.phase === 'present') return '指针在场 · 半径内无卡受影响';
+  return '辉光中 · ' + derived.affectedCount + ' 张卡受影响';
+}
+
+function render() {
+  const derived = deriveBentoState(state);
+  derived.cards.forEach(function (c, i) {
+    const el = cardEls[i];
+    el.style.setProperty('--intensity', c.intensity.toFixed(4));
+    el.style.setProperty('--spread', state.spread + 'deg');
+    if (c.cssDeg != null) el.style.setProperty('--glow-angle', c.cssDeg.toFixed(2) + 'deg');
+    el.style.setProperty('--px', c.glowX.toFixed(2) + '%');
+    el.style.setProperty('--py', c.glowY.toFixed(2) + '%');
+  });
+  if (derived.pointer) {
+    pointerMarker.style.display = 'block';
+    pointerMarker.style.left = (derived.pointer.x / STAGE_W * 100) + '%';
+    pointerMarker.style.top = (derived.pointer.y / STAGE_H * 100) + '%';
+    pointerMarker.style.borderColor = derived.pointer.source === 'real' ? '#5eead4' : '#fbbf24';
+  } else {
+    pointerMarker.style.display = 'none';
+  }
+  sceneLabel.textContent = phaseText(derived);
+  document.getElementById('readPhase').textContent = phaseText(derived);
+  document.getElementById('readSource').textContent = !derived.pointer ? '无'
+    : derived.pointer.source === 'real' ? '真实指针' : '键盘虚拟指针';
+  document.getElementById('readPointer').textContent = derived.pointer
+    ? '(' + Math.round(derived.pointer.x) + ', ' + Math.round(derived.pointer.y) + ')'
+    : '—';
+  document.getElementById('readAffected').textContent = derived.affectedCount + ' / ' + CARDS.length + ' 张';
+  document.getElementById('readStrongest').textContent = derived.strongestCard
+    ? derived.strongestCard.name + '（角度 ' + Math.round(derived.strongestCard.angleDeg) + '°，矩形距离 '
+      + Math.round(derived.strongestCard.distance) + 'px）'
+    : '—';
+  document.getElementById('readIntensity').textContent = derived.maxIntensity.toFixed(3);
+  document.getElementById('readParams').textContent =
+    '半径 ' + state.radius + 'px · 半宽角 ±' + state.spread + '°';
+  document.getElementById('glowBarFill').style.width = (derived.maxIntensity * 100) + '%';
+  document.getElementById('countEnter').textContent = state.enterTotal;
+  document.getElementById('countLeave').textContent = state.leaveTotal;
+  document.getElementById('countExtinguish').textContent = state.extinguishTotal;
+  document.getElementById('countKeys').textContent = state.keyboardMoveTotal;
+  document.getElementById('countTour').textContent = state.tourTotal;
+  document.getElementById('countParams').textContent = state.paramSwitchTotal;
+  return derived;
+}
+
+function toLogical(event) {
+  const rect = stageArea.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) / rect.width * STAGE_W,
+    y: (event.clientY - rect.top) / rect.height * STAGE_H
+  };
+}
+
+stageArea.addEventListener('pointermove', function (event) {
+  const wasIn = !!state.realPointer;
+  const p = toLogical(event);
+  setRealPointer(state, p.x, p.y);
+  render();
+  if (!wasIn) announce('指针进入格墙，辉光逐卡派生。');
+});
+stageArea.addEventListener('pointerleave', function () {
+  const before = state.extinguishTotal;
+  clearRealPointer(state);
+  const derived = render();
+  announce(state.extinguishTotal > before
+    ? '指针离开，整墙辉光熄灭。'
+    : derived.pointer ? '真实指针离开，虚拟指针接管。' : '指针离开。');
+});
+stageArea.addEventListener('focus', function () {
+  activateVirtual(state);
+  render();
+});
+stageArea.addEventListener('blur', function () {
+  clearVirtual(state);
+  render();
+});
+stageArea.addEventListener('keydown', function (event) {
+  const step = event.shiftKey ? 72 : 24;
+  const moves = {
+    ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+    ArrowUp: [0, -step], ArrowDown: [0, step]
+  };
+  if (!moves[event.key]) return;
+  event.preventDefault();
+  moveVirtual(state, moves[event.key][0], moves[event.key][1]);
+  render();
+});
+
+function bindSegmented(groupId, attr, key, label) {
+  const group = document.getElementById(groupId);
+  group.addEventListener('click', function (event) {
+    const btn = event.target.closest('button[data-' + attr + ']');
+    if (!btn) return;
+    setParam(state, key, Number(btn.getAttribute('data-' + attr)));
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    render();
+    announce(label + '已切换，辉光按新参数逐卡重派生。');
+  });
+}
+bindSegmented('radiusGroup', 'radius', 'radius', '衰减半径');
+bindSegmented('spreadGroup', 'spread', 'spread', '辉光半宽角');
+
+document.getElementById('tourBtn').addEventListener('click', function () {
+  const derived = tourStep(state);
+  render();
+  announce('模拟巡游到 (' + derived.pointer.x + ', ' + derived.pointer.y + ')，'
+    + derived.affectedCount + ' 张卡受影响'
+    + (derived.strongestCard ? '，最强为' + derived.strongestCard.name + '卡。' : '。'));
+});
+document.getElementById('resetBtn').addEventListener('click', function () {
+  resetState(state);
+  ['radiusGroup', 'spreadGroup'].forEach(function (groupId) {
+    const group = document.getElementById(groupId);
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+      const attr = groupId === 'radiusGroup' ? 'data-radius' : 'data-spread';
+      const target = groupId === 'radiusGroup' ? state.radius : state.spread;
+      b.setAttribute('aria-pressed', String(Number(b.getAttribute(attr)) === target));
+    });
+  });
+  render();
+  announce('已重置，整墙熄灭，参数回到默认。');
+});
+
+reducedQuery.addEventListener('change', function (event) {
+  state.reducedMotion = event.matches;
+  render();
+  announce(event.matches ? '减少动效开启，辉光恒为零。' : '减少动效关闭，辉光恢复派生。');
+});
+
+render();
+</script>
+</body>
+</html>

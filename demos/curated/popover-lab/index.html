@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线浮层面板 · 放置翻转与移位钳制</title>
+<style>
+/* TUNING
+   主题：冷灰纸面 + 靛蓝浮层；--accent 只标记触发器、箭头与
+   当前放置，--warn 标记翻转/钳制/溢出等降级读数，--focus
+   是键盘焦点环。
+   状态：state 只存事实输入——open、preferredSide/Align、
+   triggerX/triggerY（触发器左上角，舞台坐标）、offset、
+   flipEnabled、shiftEnabled、arrowEnabled 与三类关闭计数；
+   实际 placement、面板坐标、翻转与否、移位量、箭头偏移、
+   残余溢出全部由 derivePopoverState 按实测舞台/触发器/
+   面板尺寸同源派生，不回存第二份呈现状态。
+   降级顺序（空间不足时）：1) 首选侧放得下就用首选；
+   2) 放不下且对侧空间更大则翻转到对侧（对齐不变）；
+   3) 沿交叉轴移位钳制进舞台内边距；4) 主轴仍溢出时
+   最后钳制主轴（面板可能盖住触发器），并明示「主轴钳制」。
+   关掉翻转或移位开关即跳过对应步，残余溢出如实读数。
+   箭头：箭头中心对准触发器中心在面板边上的投影，移位多少
+   箭头反向补偿多少；投影超出箭头可达区间时箭头钉在边端，
+   明示「箭头脱靶」及偏差像素。
+   输入：点击触发器切换；拖动触发器（位移 >4px 视为拖动，
+   不触发切换）；触发器聚焦时方向键移动触发器、Enter/空格
+   切换；外部点击与 Esc 关闭并分别计数，Esc 与切换关闭后
+   焦点回触发器，外部点击仅当焦点在面板内时回触发器。
+   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时
+   取消浮层过渡，几何口径不变。
+*/
+:root{
+  --bg:#eceef4; --panel:#fdfdff; --panel-2:#eef0fa; --ink:#1e2338;
+  --muted:#525b78; --line:#ccd2e4; --accent:#4f46e5; --accent-soft:#e0e7ff;
+  --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+
+#popoverStage{
+  position:relative;height:460px;border:1.5px solid var(--line);border-radius:16px;
+  background:
+    radial-gradient(circle, #c9d0e6 1px, transparent 1.2px) 0 0/22px 22px,
+    #f7f8fc;
+  overflow:hidden;touch-action:none;
+}
+.stage-boundary{position:absolute;inset:8px;border:1.5px dashed #a5b0d4;border-radius:10px;pointer-events:none}
+.stage-hint{position:absolute;left:14px;bottom:10px;margin:0;color:var(--muted);font-size:12.5px;pointer-events:none}
+#popoverTrigger{
+  position:absolute;width:132px;height:44px;border:0;border-radius:12px;cursor:grab;
+  background:var(--accent);color:#fff;font-weight:700;font-size:14.5px;
+  box-shadow:0 8px 20px rgba(79,70,229,.35);user-select:none;-webkit-user-select:none;
+  display:flex;align-items:center;justify-content:center;gap:7px;z-index:3;
+}
+#popoverTrigger:active{cursor:grabbing}
+#popoverTrigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#popoverTrigger .grip{opacity:.65;font-size:12px;letter-spacing:2px}
+#popoverPanel{
+  position:absolute;width:264px;background:#fff;border:1.5px solid var(--line);
+  border-radius:14px;box-shadow:0 18px 44px rgba(30,35,56,.22);padding:16px;z-index:4;
+  transition:opacity .16s ease,transform .16s ease;
+}
+#popoverPanel[hidden]{display:none}
+#popoverPanel h3{margin:0 0 6px;font-size:16px}
+#popoverPanel p{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.panel-rows{margin:0 0 14px;padding:0;list-style:none}
+.panel-rows li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+.panel-rows li b{font-variant-numeric:tabular-nums}
+.panel-action{
+  width:100%;border:0;border-radius:10px;padding:9px 0;background:var(--accent-soft);
+  color:var(--accent);font-weight:700;cursor:pointer;
+}
+.panel-action:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#popoverArrow{
+  position:absolute;width:14px;height:14px;background:#fff;z-index:5;pointer-events:none;
+  border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);
+}
+#popoverArrow[hidden]{display:none}
+
+.side h2{margin:0 0 12px;font-size:16px}
+.control-group{margin:0 0 16px}
+.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.preset-row button{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;
+  cursor:pointer;font-size:13.5px;color:var(--ink);
+}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.seg button:focus-visible,.preset-row button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.preset-row{display:flex;flex-wrap:wrap;gap:6px}
+.switch-row{display:flex;flex-wrap:wrap;gap:14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.slider-row input{flex:1;accent-color:var(--accent)}
+.slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:52px;text-align:right}
+.readouts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.readouts li span{color:var(--muted)}
+.readouts li b{font-variant-numeric:tabular-nums;text-align:right}
+.readouts li b.warn{color:var(--warn)}
+.degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
+.degrade-note b{color:var(--ink)}
+footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}#popoverStage{height:420px}}
+@media (prefers-reduced-motion:reduce){#popoverPanel{transition:none}}
+body.reduce-motion #popoverPanel{transition:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Popover</p>
+  <h1>在线浮层面板 · 放置翻转与移位钳制</h1>
+  <p class="intro">锚定浮层的放置几何实验：12 种 placement（四边 × 起/中/末对齐），空间不足时按固定降级顺序自动翻转、移位钳制，箭头随移位反向补偿。把触发器拖到舞台边角，或点下方预设位置，观察实际放置如何偏离首选。面板内容为本地虚构演示，不联网、不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="stageTitle">
+      <h2 class="card-title" id="stageTitle">舞台</h2>
+      <p class="card-sub">虚线框是钳制内边距（8px）。拖动触发器、点击切换浮层；触发器聚焦时方向键移动、Enter 切换。</p>
+      <div id="popoverStage">
+        <div class="stage-boundary" aria-hidden="true"></div>
+        <button id="popoverTrigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="popoverPanel">
+          <span class="grip" aria-hidden="true">⠿</span>项目简报
+        </button>
+        <div id="popoverPanel" role="dialog" aria-label="虚构项目简报" hidden>
+          <h3>虚构项目简报</h3>
+          <p>以下数字为本地虚构占位，只用来撑起面板尺寸，方便观察放置几何。</p>
+          <ul class="panel-rows">
+            <li><span>里程碑</span><b>4 / 6</b></li>
+            <li><span>待评审</span><b>3 项</b></li>
+            <li><span>风险等级</span><b>低</b></li>
+          </ul>
+          <button class="panel-action" type="button" id="panelAction">面板内按钮（测焦点）</button>
+        </div>
+        <div id="popoverArrow" aria-hidden="true" hidden></div>
+        <p class="stage-hint">把触发器拖到四角试试翻转与移位</p>
+      </div>
+    </section>
+
+    <aside class="side" aria-labelledby="controlTitle">
+      <h2 id="controlTitle">放置与降级开关</h2>
+
+      <div class="control-group">
+        <span class="control-label" id="sideLabel">首选边</span>
+        <div class="seg" role="group" aria-labelledby="sideLabel" id="sideSeg">
+          <button type="button" data-side="top" aria-pressed="false">上</button>
+          <button type="button" data-side="right" aria-pressed="false">右</button>
+          <button type="button" data-side="bottom" aria-pressed="true">下</button>
+          <button type="button" data-side="left" aria-pressed="false">左</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label" id="alignLabel">对齐</span>
+        <div class="seg" role="group" aria-labelledby="alignLabel" id="alignSeg">
+          <button type="button" data-align="start" aria-pressed="false">起</button>
+          <button type="button" data-align="center" aria-pressed="true">中</button>
+          <button type="button" data-align="end" aria-pressed="false">末</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">触发器预设位置</span>
+        <div class="preset-row" id="presetRow">
+          <button type="button" data-preset="tl">左上</button>
+          <button type="button" data-preset="tr">右上</button>
+          <button type="button" data-preset="bl">左下</button>
+          <button type="button" data-preset="br">右下</button>
+          <button type="button" data-preset="center">中央</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">降级与呈现</span>
+        <div class="switch-row">
+          <label><input type="checkbox" id="flipToggle" checked>自动翻转</label>
+          <label><input type="checkbox" id="shiftToggle" checked>移位钳制</label>
+          <label><input type="checkbox" id="arrowToggle" checked>显示箭头</label>
+          <label><input type="checkbox" id="motionToggle">减少动效</label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label" id="offsetLabel">触发器间距 offset</span>
+        <div class="slider-row">
+          <input type="range" id="offsetRange" min="0" max="32" step="2" value="10" aria-labelledby="offsetLabel">
+          <output id="offsetOutput">10px</output>
+        </div>
+      </div>
+
+      <h2>派生读数</h2>
+      <ul class="readouts">
+        <li><span>首选 placement</span><b id="roPreferred">bottom-center</b></li>
+        <li><span>实际 placement</span><b id="roActual">—</b></li>
+        <li><span>翻转</span><b id="roFlip">—</b></li>
+        <li><span>移位量（交叉轴）</span><b id="roShift">—</b></li>
+        <li><span>主轴钳制</span><b id="roSqueeze">—</b></li>
+        <li><span>箭头偏移 / 脱靶</span><b id="roArrow">—</b></li>
+        <li><span>残余溢出</span><b id="roOverflow">—</b></li>
+        <li><span>打开次数</span><b id="roOpenTotal">0</b></li>
+        <li><span>关闭计数（切换/外部/Esc）</span><b id="roCloseCounts">0 / 0 / 0</b></li>
+      </ul>
+
+      <p class="degrade-note"><b>降级顺序：</b>首选侧放得下就用首选 → 放不下且对侧空间更大则翻转 → 沿交叉轴移位钳制进内边距 → 主轴仍溢出才最后钳制主轴。关掉翻转或移位开关即跳过对应步，溢出如实读数。</p>
+    </aside>
+  </div>
+
+  <p class="sr-only" aria-live="polite" id="liveRegion"></p>
+
+  <footer>
+    灵感来自 Ark UI 的 Popover 组件（<a href="https://ark-ui.com/docs/components/popover" target="_blank" rel="noreferrer">ark-ui.com/docs/components/popover</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，放置几何、降级口径与文案均为原创；面板内容为虚构演示。单文件可整份复制，复制时保留本署名。
+  </footer>
+</div>
+
+<script>
+"use strict";
+const STAGE_PADDING = 8;      // 钳制内边距
+const ARROW_SIZE = 14;        // 箭头方块边长
+const ARROW_PAD = 18;         // 箭头中心距面板边端最小距离
+const DRAG_THRESHOLD = 4;     // 超过此位移视为拖动而非点击
+
+const stage = document.getElementById("popoverStage");
+const trigger = document.getElementById("popoverTrigger");
+const panel = document.getElementById("popoverPanel");
+const arrow = document.getElementById("popoverArrow");
+const liveRegion = document.getElementById("liveRegion");
+
+// 唯一事实输入；呈现全部由 derivePopoverState 派生
+const state = {
+  open: false,
+  preferredSide: "bottom",
+  preferredAlign: "center",
+  triggerX: 240,
+  triggerY: 104,
+  offset: 10,
+  flipEnabled: true,
+  shiftEnabled: true,
+  arrowEnabled: true,
+  openTotal: 0,
+  toggleCloseTotal: 0,
+  outsideCloseTotal: 0,
+  escCloseTotal: 0,
+  flipTotal: 0,
+};
+
+const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+const SIDE_LABEL = { top: "上", right: "右", bottom: "下", left: "左" };
+const ALIGN_LABEL = { start: "起", center: "中", end: "末" };
+
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+// 给定 placement 求面板左上角（舞台坐标），不做任何降级
+function rawPosition(side, align, t, p, offset) {
+  let x, y;
+  if (side === "bottom") y = t.y + t.h + offset;
+  else if (side === "top") y = t.y - offset - p.h;
+  else if (side === "right") x = t.x + t.w + offset;
+  else x = t.x - offset - p.w;
+  if (side === "top" || side === "bottom") {
+    if (align === "start") x = t.x;
+    else if (align === "end") x = t.x + t.w - p.w;
+    else x = t.x + t.w / 2 - p.w / 2;
+  } else {
+    if (align === "start") y = t.y;
+    else if (align === "end") y = t.y + t.h - p.h;
+    else y = t.y + t.h / 2 - p.h / 2;
+  }
+  return { x, y };
+}
+
+// 某侧主轴可用空间（触发器边到舞台内边距，扣掉 offset）
+function mainSpace(side, t, stageSize, offset) {
+  if (side === "bottom") return stageSize.h - STAGE_PADDING - (t.y + t.h) - offset;
+  if (side === "top") return t.y - STAGE_PADDING - offset;
+  if (side === "right") return stageSize.w - STAGE_PADDING - (t.x + t.w) - offset;
+  return t.x - STAGE_PADDING - offset;
+}
+
+function derivePopoverState(input) {
+  const { stageSize, triggerRect: t, panelSize: p } = input;
+  const vertical = input.preferredSide === "top" || input.preferredSide === "bottom";
+  const panelMain = vertical ? p.h : p.w;
+
+  // 降级 1/2：首选侧放不下且对侧空间更大 → 翻转
+  let side = input.preferredSide;
+  let flipped = false;
+  const spacePreferred = mainSpace(side, t, stageSize, input.offset);
+  const spaceOpposite = mainSpace(OPPOSITE[side], t, stageSize, input.offset);
+  if (input.flipEnabled && spacePreferred < panelMain && spaceOpposite > spacePreferred) {
+    side = OPPOSITE[side];
+    flipped = true;
+  }
+
+  const raw = rawPosition(side, input.preferredAlign, t, p, input.offset);
+  let { x, y } = raw;
+
+  // 降级 3：交叉轴移位钳制
+  let shiftAmount = 0;
+  if (input.shiftEnabled) {
+    if (vertical) {
+      const cx = clamp(x, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.w - STAGE_PADDING - p.w));
+      shiftAmount = cx - x; x = cx;
+    } else {
+      const cy = clamp(y, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.h - STAGE_PADDING - p.h));
+      shiftAmount = cy - y; y = cy;
+    }
+  }
+
+  // 降级 4：主轴仍溢出才最后钳制（可能盖住触发器）
+  let squeezed = 0;
+  if (vertical) {
+    const cy = clamp(y, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.h - STAGE_PADDING - p.h));
+    squeezed = cy - y; y = cy;
+  } else {
+    const cx = clamp(x, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.w - STAGE_PADDING - p.w));
+    squeezed = cx - x; x = cx;
+  }
+
+  // 残余溢出：面板超出舞台内边距的最大像素（翻转/移位关掉时可见）
+  const overflow = Math.max(
+    0,
+    STAGE_PADDING - x, STAGE_PADDING - y,
+    x + p.w - (stageSize.w - STAGE_PADDING),
+    y + p.h - (stageSize.h - STAGE_PADDING)
+  );
+
+  // 箭头：中心对准触发器中心投影，移位反向补偿；超界钉边端并报脱靶
+  const crossPanel = vertical ? p.w : p.h;
+  const triggerCenterCross = vertical ? t.x + t.w / 2 : t.y + t.h / 2;
+  const panelCrossStart = vertical ? x : y;
+  const idealArrow = triggerCenterCross - panelCrossStart;
+  const arrowCenter = clamp(idealArrow, ARROW_PAD, Math.max(ARROW_PAD, crossPanel - ARROW_PAD));
+  const arrowMiss = Math.round(Math.abs(idealArrow - arrowCenter));
+
+  return {
+    side, align: input.preferredAlign, flipped, x, y,
+    shiftAmount: Math.round(shiftAmount),
+    squeezed: Math.round(squeezed),
+    overflow: Math.round(overflow),
+    arrowCenter, arrowMiss,
+    spacePreferred: Math.round(spacePreferred),
+    spaceOpposite: Math.round(spaceOpposite),
+  };
+}
+
+function measurePanel() {
+  const wasHidden = panel.hidden;
+  if (wasHidden) { panel.style.visibility = "hidden"; panel.hidden = false; }
+  const size = { w: panel.offsetWidth, h: panel.offsetHeight };
+  if (wasHidden) { panel.hidden = true; panel.style.visibility = ""; }
+  return size;
+}
+
+let lastDerived = null;
+let lastAnnounced = "";
+
+function render() {
+  const stageSize = { w: stage.clientWidth, h: stage.clientHeight };
+  const triggerRect = {
+    x: state.triggerX, y: state.triggerY,
+    w: trigger.offsetWidth, h: trigger.offsetHeight,
+  };
+  trigger.style.left = state.triggerX + "px";
+  trigger.style.top = state.triggerY + "px";
+  trigger.setAttribute("aria-expanded", String(state.open));
+
+  const derived = derivePopoverState({
+    stageSize, triggerRect, panelSize: measurePanel(),
+    preferredSide: state.preferredSide, preferredAlign: state.preferredAlign,
+    offset: state.offset, flipEnabled: state.flipEnabled, shiftEnabled: state.shiftEnabled,
+  });
+  lastDerived = derived;
+
+  panel.hidden = !state.open;
+  if (state.open) {
+    panel.style.left = derived.x + "px";
+    panel.style.top = derived.y + "px";
+    const showArrow = state.arrowEnabled;
+    arrow.hidden = !showArrow;
+    if (showArrow) {
+      const half = ARROW_SIZE / 2;
+      // 箭头贴在面板朝向触发器的一边，旋转 45° 露出外角
+      if (derived.side === "bottom") {
+        arrow.style.left = derived.x + derived.arrowCenter - half + "px";
+        arrow.style.top = derived.y - half + 1 + "px";
+        arrow.style.transform = "rotate(225deg)";
+      } else if (derived.side === "top") {
+        arrow.style.left = derived.x + derived.arrowCenter - half + "px";
+        arrow.style.top = derived.y + panel.offsetHeight - half - 1 + "px";
+        arrow.style.transform = "rotate(45deg)";
+      } else if (derived.side === "right") {
+        arrow.style.left = derived.x - half + 1 + "px";
+        arrow.style.top = derived.y + derived.arrowCenter - half + "px";
+        arrow.style.transform = "rotate(135deg)";
+      } else {
+        arrow.style.left = derived.x + panel.offsetWidth - half - 1 + "px";
+        arrow.style.top = derived.y + derived.arrowCenter - half + "px";
+        arrow.style.transform = "rotate(-45deg)";
+      }
+    }
+  } else {
+    arrow.hidden = true;
+  }
+
+  // 读数
+  const fmt = (side, align) => side + "-" + align;
+  document.getElementById("roPreferred").textContent = fmt(state.preferredSide, state.preferredAlign);
+  document.getElementById("roActual").textContent = state.open ? fmt(derived.side, derived.align) : "未打开";
+  const roFlip = document.getElementById("roFlip");
+  roFlip.textContent = !state.open ? "—"
+    : derived.flipped
+      ? `已翻转到${SIDE_LABEL[derived.side]}侧（首选空间 ${derived.spacePreferred}px < 对侧 ${derived.spaceOpposite}px）`
+      : "未翻转";
+  roFlip.className = state.open && derived.flipped ? "warn" : "";
+  const roShift = document.getElementById("roShift");
+  roShift.textContent = !state.open ? "—" : derived.shiftAmount === 0 ? "0px" : (derived.shiftAmount > 0 ? "+" : "") + derived.shiftAmount + "px";
+  roShift.className = state.open && derived.shiftAmount !== 0 ? "warn" : "";
+  const roSqueeze = document.getElementById("roSqueeze");
+  roSqueeze.textContent = !state.open ? "—" : derived.squeezed === 0 ? "无" : Math.abs(derived.squeezed) + "px（面板可能盖住触发器）";
+  roSqueeze.className = state.open && derived.squeezed !== 0 ? "warn" : "";
+  const roArrow = document.getElementById("roArrow");
+  roArrow.textContent = !state.open || !state.arrowEnabled ? "—"
+    : Math.round(derived.arrowCenter) + "px" + (derived.arrowMiss > 0 ? `，脱靶 ${derived.arrowMiss}px` : "，正对触发器");
+  roArrow.className = state.open && derived.arrowMiss > 0 ? "warn" : "";
+  const roOverflow = document.getElementById("roOverflow");
+  roOverflow.textContent = !state.open ? "—" : derived.overflow === 0 ? "0px" : derived.overflow + "px 超出内边距";
+  roOverflow.className = state.open && derived.overflow > 0 ? "warn" : "";
+  document.getElementById("roOpenTotal").textContent = state.openTotal;
+  document.getElementById("roCloseCounts").textContent =
+    `${state.toggleCloseTotal} / ${state.outsideCloseTotal} / ${state.escCloseTotal}`;
+  document.getElementById("offsetOutput").textContent = state.offset + "px";
+}
+
+function announce(text) {
+  if (text === lastAnnounced) return;
+  lastAnnounced = text;
+  liveRegion.textContent = text;
+}
+
+function openPanel() {
+  if (state.open) return;
+  state.open = true;
+  state.openTotal += 1;
+  render();
+  if (lastDerived && lastDerived.flipped) {
+    state.flipTotal += 1;
+    announce(`浮层已打开，首选${SIDE_LABEL[state.preferredSide]}侧空间不足，已翻转到${SIDE_LABEL[lastDerived.side]}侧。`);
+  } else {
+    announce("浮层已打开。");
+  }
+  render();
+}
+
+function closePanel(reason) {
+  if (!state.open) return;
+  state.open = false;
+  if (reason === "toggle") state.toggleCloseTotal += 1;
+  else if (reason === "outside") state.outsideCloseTotal += 1;
+  else if (reason === "esc") state.escCloseTotal += 1;
+  render();
+  announce("浮层已关闭。");
+  // 焦点口径：Esc 与切换关闭回触发器；外部点击仅当焦点在面板内时回
+  if (reason === "esc" || reason === "toggle" || panel.contains(document.activeElement)) {
+    trigger.focus();
+  }
+}
+
+// 触发器拖动：位移超过阈值视为拖动并抑制本次 click 切换
+let drag = null;
+let suppressClick = false;
+trigger.addEventListener("pointerdown", (e) => {
+  drag = { startX: e.clientX, startY: e.clientY, originX: state.triggerX, originY: state.triggerY, moved: false };
+  trigger.setPointerCapture(e.pointerId);
+});
+trigger.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.startX;
+  const dy = e.clientY - drag.startY;
+  if (!drag.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) drag.moved = true;
+  if (!drag.moved) return;
+  state.triggerX = clamp(drag.originX + dx, 0, stage.clientWidth - trigger.offsetWidth);
+  state.triggerY = clamp(drag.originY + dy, 0, stage.clientHeight - trigger.offsetHeight);
+  render();
+});
+trigger.addEventListener("pointerup", () => {
+  if (drag && drag.moved) {
+    suppressClick = true;
+    if (state.open && lastDerived) {
+      announce(`触发器已移动，实际放置 ${lastDerived.side}-${lastDerived.align}` +
+        (lastDerived.flipped ? "（已翻转）" : "") +
+        (lastDerived.shiftAmount !== 0 ? `，移位 ${lastDerived.shiftAmount}px` : "") + "。");
+    }
+  }
+  drag = null;
+});
+trigger.addEventListener("click", () => {
+  if (suppressClick) { suppressClick = false; return; }
+  if (state.open) closePanel("toggle"); else openPanel();
+});
+trigger.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 32 : 8;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    state.triggerX = clamp(state.triggerX + moves[e.key][0], 0, stage.clientWidth - trigger.offsetWidth);
+    state.triggerY = clamp(state.triggerY + moves[e.key][1], 0, stage.clientHeight - trigger.offsetHeight);
+    render();
+  }
+});
+
+// 外部点击与 Esc 关闭，分别计数
+document.addEventListener("pointerdown", (e) => {
+  if (!state.open) return;
+  if (trigger.contains(e.target) || panel.contains(e.target)) return;
+  closePanel("outside");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.open) closePanel("esc");
+});
+document.getElementById("panelAction").addEventListener("click", () => {
+  announce("面板内按钮被点击（虚构演示，无实际动作）。");
+});
+
+// 控件接线
+function wireSeg(id, attr, apply) {
+  const seg = document.getElementById(id);
+  seg.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-" + attr + "]");
+    if (!btn) return;
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    apply(btn.dataset[attr]);
+    render();
+  });
+}
+wireSeg("sideSeg", "side", (v) => { state.preferredSide = v; });
+wireSeg("alignSeg", "align", (v) => { state.preferredAlign = v; });
+
+document.getElementById("presetRow").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-preset]");
+  if (!btn) return;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const tw = trigger.offsetWidth, th = trigger.offsetHeight, m = 14;
+  const spots = {
+    tl: [m, m], tr: [w - tw - m, m], bl: [m, h - th - m],
+    br: [w - tw - m, h - th - m], center: [(w - tw) / 2, (h - th) / 2],
+  };
+  const [x, y] = spots[btn.dataset.preset];
+  state.triggerX = Math.round(x);
+  state.triggerY = Math.round(y);
+  render();
+  announce("触发器已移到预设位置" + (state.open && lastDerived
+    ? `，实际放置 ${lastDerived.side}-${lastDerived.align}` + (lastDerived.flipped ? "（已翻转）" : "") : "") + "。");
+});
+
+document.getElementById("flipToggle").addEventListener("change", (e) => { state.flipEnabled = e.target.checked; render(); });
+document.getElementById("shiftToggle").addEventListener("change", (e) => { state.shiftEnabled = e.target.checked; render(); });
+document.getElementById("arrowToggle").addEventListener("change", (e) => { state.arrowEnabled = e.target.checked; render(); });
+document.getElementById("motionToggle").addEventListener("change", (e) => {
+  document.body.classList.toggle("reduce-motion", e.target.checked);
+});
+document.getElementById("offsetRange").addEventListener("input", (e) => {
+  state.offset = Number(e.target.value);
+  render();
+});
+window.addEventListener("resize", render);
+
+render();
+</script>
+</body>
+</html>

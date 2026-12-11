@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>进退场状态机 · Presence 挂载、卸载与打断口径</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏。
+   状态机口径：present 是唯一输入；phase 由状态机派生，取值 unmounted / entering / present /
+   exiting / hidden（已挂载但隐藏）。面板的 data-state 只写 open / closed 两个值供 CSS 动画消费，
+   与 Ark UI Presence 的约定一致——动画长什么样是样式层的事，挂没挂载是状态机的事，两层分开。
+   挂载口径：lazyMount 开时首次 present=true 之前节点不在 DOM；关时一开始就挂载并 hidden。
+   unmountOnExit 开时退场动画结束才真正移除节点；关时退场后保留节点并加 hidden 属性。
+   完成口径：onEnterComplete / onExitComplete 只在动画真正结束时各触发一次；判定走 animationend
+   与 duration+80ms 兜底定时器双路，任一先到即结算，generation 代次令牌保证打断后旧回调不误结算。
+   打断口径：退场中途改回 present=true 记 interruptCount 并直接转入 entering，不等退场播完、
+   不先卸载再挂载（节点身份不变，内部计数器不丢）；进场中途关闭同理。
+   skipAnimationOnMount 只影响「首次挂载即 present」那一次，之后每次切换都正常播动画。
+   减少动效口径：prefers-reduced-motion 时进退场瞬时结算（仍触发 complete 回调与计数），
+   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉面板动画作结构兜底。
+   与 toast / dialog 类实验的区别：那些是具体组件的业务状态；本实验只研究「节点何时进出 DOM」
+   这一层生命周期，面板内容是占位，换任何内容口径不变。
+   数据边界：面板文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
+.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.muted{color:var(--muted);font-size:13px}
+.stage{background:linear-gradient(160deg,#fdfdfb,#eef0ea);border:1px solid var(--line);border-radius:12px;padding:28px 20px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.dom-note{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.presence-panel{width:min(420px,100%);background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 12px 32px rgba(20,24,40,.12)}
+.presence-panel h3{margin:0 0 6px;font-size:17px}
+.presence-panel p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.presence-panel[data-state="open"]{animation:presence-in var(--dur,320ms) ease both}
+.presence-panel[data-state="closed"]{animation:presence-out var(--dur,320ms) ease both}
+@keyframes presence-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes presence-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(14px) scale(.98)}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){
+  .presence-panel{animation:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>进退场状态机 · Presence 挂载、卸载与打断口径</h1>
+  <p class="sub">参考 Ark UI 的 Presence 工具独立重实现：present 是唯一输入，节点何时进 DOM、何时真正卸载、动画被打断时怎么办，全部由一个小状态机决定；样式层只看 data-state 的 open / closed。</p>
+  <div class="grid">
+    <section class="card" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="presentBtn" aria-pressed="false">present = false</button>
+        <button class="act" type="button" id="rapidBtn">快速连点 5 次</button>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="lazyBtn" aria-pressed="true">lazyMount</button>
+        <button class="act" type="button" id="unmountBtn" aria-pressed="true">unmountOnExit</button>
+        <button class="act" type="button" id="skipBtn" aria-pressed="false">skipAnimationOnMount</button>
+      </div>
+      <div class="row">
+        <label for="dur">动画时长</label>
+        <input id="dur" type="range" min="120" max="1200" step="40" value="480">
+        <span class="rval" id="durVal">480ms</span>
+      </div>
+      <div class="row">
+        <button class="act" type="button" id="resetBtn">重置实验</button>
+        <span class="muted">改 lazyMount 后需重置才看得出首挂差异</span>
+      </div>
+      <div class="stats" aria-label="读数">
+        <div><b id="statPhase">unmounted</b><span>phase（状态机派生）</span></div>
+        <div><b id="statDom">不在 DOM</b><span>节点位置</span></div>
+        <div><b id="statMount">0</b><span>挂载次数</span></div>
+        <div><b id="statInterrupt">0</b><span>打断次数 interruptCount</span></div>
+        <div><b id="statEnter">0</b><span>onEnterComplete</span></div>
+        <div><b id="statExit">0</b><span>onExitComplete</span></div>
+      </div>
+      <div class="feedback" id="feedback">先把动画时长拉到 1200ms，再打开 present、立刻关掉、又立刻打开：退场被打断时节点不卸载、内部计数不丢，interruptCount 会记下这一次。关掉 unmountOnExit 再退场，读数会显示节点留在 DOM 里只是 hidden。</div>
+    </section>
+    <section class="card" aria-label="舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="stage">
+        <div class="dom-note" id="domNote">舞台容器（面板节点当前不在 DOM 中）</div>
+      </div>
+      <p class="muted" style="margin-top:10px">键盘：所有开关都是原生按钮，Tab 可达、空格/回车切换；面板内计数按钮在挂载期间同样可达，卸载后自然离开焦点序。</p>
+    </section>
+  </div>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：交互方向参考 <a href="https://ark-ui.com/docs/utilities/presence" target="_blank" rel="noreferrer">Ark UI · Presence</a>（Chakra Systems，<a href="https://github.com/chakra-ui/ark" target="_blank" rel="noreferrer">chakra-ui/ark</a> 为 MIT 许可证）；本页为独立重实现，未复制其源码、未引入依赖，phase 状态机、打断计数与完成判定口径为本实验自定。面板文案为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* 状态机：present 唯一输入；phase ∈ unmounted/entering/present/exiting/hidden。
+   generation 代次令牌：每次进退场结算或打断都递增，旧的 animationend/兜底定时器凭代次作废。 */
+const state={present:false,phase:'unmounted',lazyMount:true,unmountOnExit:true,skipAnimationOnMount:false,
+  durationMs:480,mountCount:0,enterComplete:0,exitComplete:0,interruptCount:0,innerCount:0,
+  generation:0,everMounted:false,reduced:false};
+const el=id=>document.getElementById(id);
+const stage=el('stage');
+let panel=null;
+let settleTimer=null;
+function announce(text){el('live').textContent=text;}
+function buildPanel(){
+  const node=document.createElement('div');
+  node.className='presence-panel';
+  node.setAttribute('role','region');
+  node.setAttribute('aria-label','演示面板');
+  node.innerHTML='<h3>演示面板</h3><p>内容为本地虚构占位。下面的计数存在节点内部：退场被打断时若节点被卸载重建，这个数会归零——它不归零，证明打断走的是同一节点。</p>';
+  const btn=document.createElement('button');
+  btn.className='act';btn.type='button';btn.id='innerBtn';
+  btn.addEventListener('click',()=>{state.innerCount++;syncInner();});
+  node.appendChild(btn);
+  node.addEventListener('animationend',()=>{
+    if(node.dataset.gen!==String(state.generation))return;
+    settlePhase();
+  });
+  return node;
+}
+function syncInner(){
+  const btn=panel&&panel.querySelector('#innerBtn');
+  if(btn)btn.textContent='面板内计数：'+state.innerCount+'（点我 +1）';
+}
+function mountPanel(){
+  panel=buildPanel();
+  panel.style.setProperty('--dur',state.durationMs+'ms');
+  stage.insertBefore(panel,el('domNote'));
+  state.mountCount++;state.everMounted=true;
+  syncInner();
+}
+function render(){
+  el('statPhase').textContent=state.phase;
+  el('statDom').textContent=!panel?'不在 DOM':(panel.hidden?'DOM 中 · hidden':'DOM 中 · 可见');
+  el('statMount').textContent=String(state.mountCount);
+  el('statInterrupt').textContent=String(state.interruptCount);
+  el('statEnter').textContent=String(state.enterComplete);
+  el('statExit').textContent=String(state.exitComplete);
+  el('domNote').textContent=!panel?'舞台容器（面板节点当前不在 DOM 中）'
+    :(panel.hidden?'舞台容器（节点在 DOM 中，hidden 隐藏）':'舞台容器（节点在 DOM 中）');
+  const btn=el('presentBtn');
+  btn.setAttribute('aria-pressed',String(state.present));
+  btn.textContent='present = '+String(state.present);
+}
+function armSettle(){
+  const gen=state.generation;
+  clearTimeout(settleTimer);
+  settleTimer=setTimeout(()=>{if(gen===state.generation)settlePhase();},state.durationMs+80);
+}
+function settlePhase(){
+  clearTimeout(settleTimer);
+  if(state.phase==='entering'){
+    state.phase='present';state.enterComplete++;
+    announce('进场完成，onEnterComplete 已触发');
+  }else if(state.phase==='exiting'){
+    state.exitComplete++;
+    if(state.unmountOnExit){
+      panel.remove();panel=null;state.phase='unmounted';
+      announce('退场完成，节点已卸载，onExitComplete 已触发');
+    }else{
+      panel.hidden=true;state.phase='hidden';
+      announce('退场完成，节点保留并 hidden，onExitComplete 已触发');
+    }
+  }else{return;}
+  render();
+}
+function setPresent(next){
+  next=!!next;
+  if(next===state.present&&state.phase!=='unmounted'&&state.phase!=='hidden')return;
+  const wasAnimating=state.phase==='entering'||state.phase==='exiting';
+  if(wasAnimating&&next!==state.present)state.interruptCount++;
+  state.present=next;
+  state.generation++;
+  if(next){
+    if(!panel)mountPanel();
+    panel.hidden=false;
+    panel.style.setProperty('--dur',state.durationMs+'ms');
+    panel.dataset.gen=String(state.generation);
+    const skipFirst=state.skipAnimationOnMount&&state.mountCount===1&&state.enterComplete===0;
+    if(state.reduced||skipFirst){
+      panel.dataset.state='open';state.phase='entering';settlePhase();
+    }else{
+      panel.dataset.state='closed';
+      void panel.offsetWidth;
+      panel.dataset.state='open';
+      state.phase='entering';armSettle();
+    }
+  }else{
+    if(!panel){state.phase='unmounted';render();return;}
+    panel.dataset.gen=String(state.generation);
+    if(state.reduced){
+      panel.dataset.state='closed';state.phase='exiting';settlePhase();
+    }else{
+      panel.dataset.state='closed';
+      state.phase='exiting';armSettle();
+    }
+  }
+  render();
+}
+function resetLab(){
+  clearTimeout(settleTimer);
+  if(panel){panel.remove();panel=null;}
+  state.present=false;state.phase='unmounted';state.mountCount=0;state.enterComplete=0;
+  state.exitComplete=0;state.interruptCount=0;state.innerCount=0;state.everMounted=false;
+  state.generation++;
+  if(!state.lazyMount){
+    mountPanel();panel.hidden=true;panel.dataset.state='closed';state.phase='hidden';
+  }
+  render();
+  announce('实验已重置');
+}
+function bindToggle(id,key){
+  el(id).addEventListener('click',()=>{
+    state[key]=!state[key];
+    el(id).setAttribute('aria-pressed',String(state[key]));
+    announce(key+' 已'+(state[key]?'开启':'关闭'));
+  });
+}
+el('presentBtn').addEventListener('click',()=>setPresent(!state.present));
+el('rapidBtn').addEventListener('click',()=>{
+  let n=0;
+  const step=()=>{setPresent(!state.present);n++;if(n<5)setTimeout(step,140);};
+  step();
+});
+bindToggle('lazyBtn','lazyMount');
+bindToggle('unmountBtn','unmountOnExit');
+bindToggle('skipBtn','skipAnimationOnMount');
+el('resetBtn').addEventListener('click',resetLab);
+el('dur').addEventListener('input',e=>{
+  state.durationMs=Math.min(1200,Math.max(120,Number(e.target.value)||480));
+  el('durVal').textContent=state.durationMs+'ms';
+  if(panel)panel.style.setProperty('--dur',state.durationMs+'ms');
+});
+const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+state.reduced=mq.matches;
+if(mq.addEventListener)mq.addEventListener('change',e=>{state.reduced=e.matches;});
+resetLab();
+</script>
+</body>
+</html>

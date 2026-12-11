@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>粘性堆叠卡片 · 滚动覆盖与同源派生退场</title>
+<style>
+/* TUNING
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调、--line 分隔线；五张卡各自带
+   --card-bg / --card-ink / --card-soft，颜色只区分章节，不编码状态。
+   几何口径：卡高 420px、卡间滚动间隔 190px、粘性顶距 28px，因此相邻卡的粘住位置
+   相差 STEP=610px。轨道底部留白按视口高派生，保证最后一张恰好能滚到粘住位置。
+   覆盖口径：第 i 张的 coverRatio = clamp((scrollTop - i×610 - 190) / 420, 0, 1)。
+   也就是下一张先走完 190px 间隔才开始压住本卡，再走完一张卡高时完全覆盖。
+   派生口径：scrollTop 是唯一滚动状态；总进度、当前卡、每卡覆盖比例，以及前卡的
+   scale / brightness / translateY 全部由同一 scrollTop 与三个强度参数现算，不另存动画状态。
+   键盘口径：滚动区可聚焦，方向键与 PageUp/PageDown 逐卡步进，Home 回到顶部，End 到末卡；
+   按钮提供同样的非滚动替代路径。当前卡在下一张覆盖过半时切换，并经 aria-live 播报。
+   减少动效口径：系统 prefers-reduced-motion 或手动开关任一生效时，取消缩放、变暗与上移，
+   只保留原生粘性堆叠和位置切换；逐卡步进改为直接落位。读数语义不变。
+   数据边界：五张章节卡与指标均为本地虚构占位；状态只在页面内存，不联网、不保存。 */
+:root{
+  --ink:#1d2026;--muted:#626875;--accent:#2457d6;--accent-soft:#e8efff;
+  --line:#d9dde6;--card:#fff;--bg:#f3f5f9;--ok:#137333;
+  --viewport-h:560px;--card-h:420px;--card-gap:190px;--stick-top:28px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:940px){.grid{grid-template-columns:340px 1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px;color:var(--ink)}
+button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,.viewport:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.field{display:block;margin:12px 0 4px;font-size:14px}
+label.field output{float:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:14px}
+.stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.progress{height:8px;border-radius:99px;background:#e5e9f2;overflow:hidden;margin-top:12px}
+.progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit}
+.cover-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.cover-list li{display:grid;grid-template-columns:58px 1fr 44px;gap:8px;align-items:center;font-size:13px}
+.cover-list .bar{height:6px;background:#e5e9f2;border-radius:99px;overflow:hidden}
+.cover-list .bar i{display:block;height:100%;width:0;background:#7c5cd6}
+.cover-list output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.feedback{border-radius:10px;padding:12px;margin-top:14px;font-size:14px;background:#eef3ff}
+.viewport{
+  height:var(--viewport-h);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+  border:1px solid var(--line);border-radius:16px;background:
+    linear-gradient(rgba(36,87,214,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(36,87,214,.05) 1px,transparent 1px),#e9edf5;
+  background-size:28px 28px;padding:0 18px;
+}
+.track{padding-top:var(--stick-top);padding-bottom:calc(var(--viewport-h) - 448px)}
+.stack-card{
+  position:sticky;top:var(--stick-top);height:var(--card-h);margin:0 0 var(--card-gap);
+  border-radius:22px;padding:30px;overflow:hidden;color:var(--card-ink);background:var(--card-bg);
+  box-shadow:0 18px 44px rgba(24,32,54,.20);transform-origin:center top;will-change:transform,filter;
+}
+.stack-card:last-child{margin-bottom:0}
+.stack-card::after{
+  content:"";position:absolute;width:300px;height:300px;border-radius:50%;right:-96px;bottom:-150px;
+  background:var(--card-soft);opacity:.72;pointer-events:none;
+}
+.card-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;position:relative;z-index:1}
+.eyebrow{margin:0;font-size:12px;font-weight:750;letter-spacing:.16em;text-transform:uppercase;opacity:.72}
+.card-no{font-size:42px;line-height:1;font-weight:800;opacity:.24;font-variant-numeric:tabular-nums}
+.stack-card h3{font-size:clamp(30px,4vw,48px);line-height:1.12;margin:42px 0 14px;max-width:10em;position:relative;z-index:1}
+.stack-card p{font-size:16px;max-width:34em;margin:0;position:relative;z-index:1}
+.card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px;position:relative;z-index:1}
+.card-meta span{border:1px solid currentColor;border-radius:99px;padding:5px 10px;font-size:13px;background:rgba(255,255,255,.18)}
+.card-foot{position:absolute;left:30px;right:30px;bottom:26px;display:flex;justify-content:space-between;gap:16px;font-size:13px;opacity:.78;z-index:1}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+@media(max-width:640px){
+  :root{--viewport-h:520px}
+  .viewport{padding:0 10px}
+  .stack-card{padding:24px 22px;border-radius:18px}
+  .stack-card h3{margin-top:30px}
+  .card-foot{left:22px;right:22px}
+  .stats{grid-template-columns:repeat(3,1fr)}
+}
+@media (prefers-reduced-motion: reduce){
+  .stack-card{transition:none!important}
+  .progress i,.cover-list .bar i{transition:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>粘性堆叠卡片 · 滚动覆盖与同源派生退场</h1>
+  <p class="sub">五张原创章节卡在滚动区内依次粘住。后一张压上来时，前一张按同一覆盖比例轻微缩小、变暗并上移；所有读数都来自同一个滚动位置。</p>
+
+  <div class="grid">
+    <section class="panel" aria-label="控制与读数">
+      <h2>逐卡步进</h2>
+      <div class="row">
+        <button class="act" id="prevBtn" type="button">上一张</button>
+        <button class="act primary" id="nextBtn" type="button">下一张</button>
+        <button class="act" id="topBtn" type="button">回到顶部</button>
+      </div>
+      <div class="row">
+        <button class="act" id="reducedBtn" type="button" aria-pressed="false">手动减少动效</button>
+      </div>
+
+      <h2 style="margin-top:18px">退场强度</h2>
+      <label class="field" for="scaleRange">最大缩小 <output id="scaleOut">5.5%</output></label>
+      <input id="scaleRange" type="range" min="0" max="10" step="0.5" value="5.5">
+      <label class="field" for="dimRange">最大变暗 <output id="dimOut">28%</output></label>
+      <input id="dimRange" type="range" min="0" max="45" step="1" value="28">
+      <label class="field" for="liftRange">最大上移 <output id="liftOut">18px</output></label>
+      <input id="liftRange" type="range" min="0" max="36" step="1" value="18">
+
+      <div class="stats" aria-label="滚动读数">
+        <div><b id="statProgress">0%</b><span>滚动进度</span></div>
+        <div><b id="statCurrent">1 / 5</b><span>当前卡</span></div>
+        <div><b id="statScroll">0px</b><span>滚动位置</span></div>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+      <h2 style="margin-top:18px">每卡覆盖比例</h2>
+      <ul class="cover-list" id="coverList"></ul>
+      <div class="feedback" id="feedback">在右侧滚动区向下滚，或聚焦滚动区后用方向键逐卡步进。下一张覆盖过半时，当前卡序号才会切换。</div>
+    </section>
+
+    <section class="panel" aria-label="粘性堆叠舞台">
+      <h2>滚动舞台</h2>
+      <div class="viewport" id="stickyCardStage" tabindex="0" role="region" aria-label="粘性堆叠卡片滚动区，可用方向键逐卡步进">
+        <div class="track" id="cardTrack">
+          <article class="stack-card" style="--card-bg:#dce9ff;--card-ink:#17325f;--card-soft:#8fb4ff">
+            <div class="card-top"><p class="eyebrow">Field notes · 虚构章节</p><span class="card-no">01</span></div>
+            <h3>先把现场看完整</h3>
+            <p>不要急着给问题命名。记录谁在等待、哪一步反复发生、哪些信息总在最后一刻才出现，现场的形状会自己浮出来。</p>
+            <div class="card-meta"><span>观察 12 处</span><span>等待最长 9 分钟</span><span>重复动作 4 类</span></div>
+            <div class="card-foot"><span>阶段：观察</span><span>产出：问题地图</span></div>
+          </article>
+
+          <article class="stack-card" style="--card-bg:#ffe4c7;--card-ink:#5a3212;--card-soft:#ffb36b">
+            <div class="card-top"><p class="eyebrow">Problem framing · 虚构章节</p><span class="card-no">02</span></div>
+            <h3>把问题收拢到一句话</h3>
+            <p>如果一句话里同时塞了三个目标，团队其实还没有做选择。先决定这一次只改善哪一个结果，其余的明确排队。</p>
+            <div class="card-meta"><span>目标 1 个</span><span>暂缓 3 项</span><span>判据可观察</span></div>
+            <div class="card-foot"><span>阶段：收拢</span><span>产出：取舍清单</span></div>
+          </article>
+
+          <article class="stack-card" style="--card-bg:#d9f2df;--card-ink:#17452a;--card-soft:#7ed49a">
+            <div class="card-top"><p class="eyebrow">Small sample · 虚构章节</p><span class="card-no">03</span></div>
+            <h3>做一个足够小的样本</h3>
+            <p>样本的价值不在完整，而在能被真实使用。只保留一条主路径，让失败来得早、来得便宜，也更容易看清原因。</p>
+            <div class="card-meta"><span>主路径 1 条</span><span>试用 6 人</span><span>周期 2 天</span></div>
+            <div class="card-foot"><span>阶段：试作</span><span>产出：可试版本</span></div>
+          </article>
+
+          <article class="stack-card" style="--card-bg:#eadcff;--card-ink:#3d2166;--card-soft:#b794ff">
+            <div class="card-top"><p class="eyebrow">Review loop · 虚构章节</p><span class="card-no">04</span></div>
+            <h3>邀请别人推翻它</h3>
+            <p>复核不是礼貌性点头。把最不确定的假设摆在最前面，请使用者用自己的顺序完成任务，再记录他们在哪里停下。</p>
+            <div class="card-meta"><span>假设 5 条</span><span>停顿点 8 处</span><span>推翻 2 条</span></div>
+            <div class="card-foot"><span>阶段：复核</span><span>产出：修订顺序</span></div>
+          </article>
+
+          <article class="stack-card" style="--card-bg:#20242e;--card-ink:#f5f7fb;--card-soft:#46536e">
+            <div class="card-top"><p class="eyebrow">Leave a loop · 虚构章节</p><span class="card-no">05</span></div>
+            <h3>最后留下一个回路</h3>
+            <p>发布不是句号。留下一个能持续收到信号的入口，并约定下一次回看的时间，改进才不会只靠记忆维持。</p>
+            <div class="card-meta"><span>信号入口 1 个</span><span>回看周期 14 天</span><span>负责人明确</span></div>
+            <div class="card-foot"><span>阶段：回路</span><span>产出：下一次问题</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sr-only" aria-live="polite" id="live"></div>
+  <footer>
+    来源与授权：灵感来自 <a href="https://www.snapblocks.site/" target="_blank" rel="noreferrer">Snapblocks</a> 一类滚动驱动组件所代表的粘性堆叠效果方向；Snapblocks 为专有付费库，禁止把其源码或提示词发布到公开仓库或组件库。本页未打开或参考其源码与付费内容，未复制专有提示词、设计素材、截图与文案；卡片文案、布局、状态模型与代码均为独立重实现。章节与指标为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+  </footer>
+</main>
+<script>
+'use strict';
+/* state.scrollTop 是唯一滚动状态。coverRatioFor、当前卡与总进度都只读它；
+   deriveCardState 再把同一覆盖比例映射为 scale、brightness 与 translateY。 */
+const CARD_H=420;
+const CARD_GAP=190;
+const STEP=CARD_H+CARD_GAP;
+const state={
+  scrollTop:0,
+  scaleAmount:0.055,
+  dimAmount:0.28,
+  liftPx:18,
+  manualReduced:false,
+  lastActive:-1
+};
+const el=id=>document.getElementById(id);
+const viewport=el('stickyCardStage');
+const cards=Array.from(document.querySelectorAll('.stack-card'));
+const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function clamp(value,min,max){return Math.min(max,Math.max(min,value));}
+function reducedMotion(){return state.manualReduced||systemReduced.matches;}
+function announce(text){el('live').textContent=text;}
+function maxScroll(){return Math.max(0,viewport.scrollHeight-viewport.clientHeight);}
+function coverRatioFor(index,scrollTop){
+  if(index>=cards.length-1)return 0;
+  return clamp((scrollTop-index*STEP-CARD_GAP)/CARD_H,0,1);
+}
+function activeIndexFor(scrollTop){
+  return clamp(Math.floor((scrollTop+CARD_GAP+CARD_H/2)/STEP),0,cards.length-1);
+}
+function deriveCardState(index,scrollTop){
+  const cover=coverRatioFor(index,scrollTop);
+  if(reducedMotion())return {cover,scale:1,brightness:1,lift:0};
+  return {
+    cover,
+    scale:1-state.scaleAmount*cover,
+    brightness:1-state.dimAmount*cover,
+    lift:-state.liftPx*cover
+  };
+}
+function buildCoverReadouts(){
+  const list=el('coverList');
+  list.textContent='';
+  cards.forEach((card,index)=>{
+    const li=document.createElement('li');
+    const label=document.createElement('span');
+    label.textContent='第 '+(index+1)+' 张';
+    const bar=document.createElement('span');
+    bar.className='bar';
+    const fill=document.createElement('i');
+    fill.id='coverBar'+index;
+    bar.appendChild(fill);
+    const output=document.createElement('output');
+    output.id='coverOut'+index;
+    output.textContent='0%';
+    li.append(label,bar,output);
+    list.appendChild(li);
+  });
+}
+function render(){
+  const limit=maxScroll();
+  const progress=limit===0?0:clamp(state.scrollTop/limit,0,1);
+  const active=activeIndexFor(state.scrollTop);
+  cards.forEach((card,index)=>{
+    const derived=deriveCardState(index,state.scrollTop);
+    card.style.transform='translateY('+derived.lift.toFixed(2)+'px) scale('+derived.scale.toFixed(4)+')';
+    card.style.filter='brightness('+derived.brightness.toFixed(4)+')';
+    card.style.zIndex=String(index+1);
+    card.setAttribute('aria-current',index===active?'true':'false');
+    el('coverBar'+index).style.width=(derived.cover*100).toFixed(1)+'%';
+    el('coverOut'+index).textContent=Math.round(derived.cover*100)+'%';
+  });
+  el('statProgress').textContent=Math.round(progress*100)+'%';
+  el('statCurrent').textContent=(active+1)+' / '+cards.length;
+  el('statScroll').textContent=Math.round(state.scrollTop)+'px';
+  el('progressBar').style.width=(progress*100).toFixed(1)+'%';
+  el('scaleOut').textContent=(state.scaleAmount*100).toFixed(1)+'%';
+  el('dimOut').textContent=Math.round(state.dimAmount*100)+'%';
+  el('liftOut').textContent=state.liftPx+'px';
+  if(active!==state.lastActive){
+    const first=state.lastActive===-1;
+    state.lastActive=active;
+    if(!first)announce('当前卡：第 '+(active+1)+' 张，共 '+cards.length+' 张');
+  }
+}
+function setScrollProgress(value){
+  state.scrollTop=clamp(value,0,maxScroll());
+  render();
+}
+function stepToCard(index){
+  const target=clamp(index,0,cards.length-1);
+  viewport.scrollTo({top:target*STEP,behavior:reducedMotion()?'auto':'smooth'});
+  if(reducedMotion())setScrollProgress(target*STEP);
+  el('feedback').textContent='已步进到第 '+(target+1)+' 张。覆盖比例仍由实际滚动位置派生，平滑滚动途中读数会连续变化。';
+}
+function nearestIndex(){return clamp(Math.round(state.scrollTop/STEP),0,cards.length-1);}
+function nextCard(){stepToCard(Math.min(cards.length-1,nearestIndex()+1));}
+function prevCard(){stepToCard(Math.max(0,Math.ceil(state.scrollTop/STEP)-1));}
+
+viewport.addEventListener('scroll',()=>setScrollProgress(viewport.scrollTop),{passive:true});
+viewport.addEventListener('keydown',event=>{
+  if(event.key==='ArrowDown'||event.key==='PageDown'){
+    event.preventDefault();nextCard();
+  }else if(event.key==='ArrowUp'||event.key==='PageUp'){
+    event.preventDefault();prevCard();
+  }else if(event.key==='Home'){
+    event.preventDefault();stepToCard(0);
+  }else if(event.key==='End'){
+    event.preventDefault();stepToCard(cards.length-1);
+  }
+});
+el('nextBtn').addEventListener('click',nextCard);
+el('prevBtn').addEventListener('click',prevCard);
+el('topBtn').addEventListener('click',()=>stepToCard(0));
+el('scaleRange').addEventListener('input',event=>{
+  state.scaleAmount=Number(event.target.value)/100;render();
+});
+el('dimRange').addEventListener('input',event=>{
+  state.dimAmount=Number(event.target.value)/100;render();
+});
+el('liftRange').addEventListener('input',event=>{
+  state.liftPx=Number(event.target.value);render();
+});
+el('reducedBtn').addEventListener('click',()=>{
+  state.manualReduced=!state.manualReduced;
+  el('reducedBtn').setAttribute('aria-pressed',String(state.manualReduced));
+  render();
+  const message=reducedMotion()
+    ?'减少动效生效：取消缩放、变暗与上移，只保留粘性堆叠和位置切换。'
+    :'减少动效关闭：前卡退场效果按当前覆盖比例恢复。';
+  el('feedback').textContent=message;
+  announce(message);
+});
+if(systemReduced.addEventListener){
+  systemReduced.addEventListener('change',render);
+}
+window.addEventListener('resize',()=>setScrollProgress(viewport.scrollTop));
+buildCoverReadouts();
+setScrollProgress(0);
+</script>
+</body>
+</html>

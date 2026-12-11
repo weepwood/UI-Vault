@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线验证码输入 · 分段格与粘贴分发</title>
+<style>
+/* TUNING
+   主题：深色验证卡 + 等宽数字格；--accent 控制焦点格与主操作。
+   状态：state.value 单字符串是唯一事实源；每格字符、完成态、
+   验证按钮可用性全部由 deriveOtpState 派生，不存格数组。
+   caret 只是交互光标（点哪格编哪格），永远钳在 value 末尾之内，
+   不允许字符串出现空洞。完成回调走边沿判定：未满→填满才触发
+   一次，删掉一位重新布防，再次填满可再次触发。
+   粘贴口径：只取数字分发，非数字过滤并计数提示，溢出截断并
+   计数；掩码只切 input type，不改 value 本身。
+   布局阈值：<=860px 双栏堆叠；减少动效时关过渡与完成脉冲。
+*/
+:root{
+  --bg:#191b20; --panel:#22252c; --panel-2:#2a2e37; --ink:#ece9e2;
+  --muted:#a7a29a; --line:#383d47; --accent:#e8a04c; --accent-ink:#2a1c08;
+  --focus:#7db8e8; --ok:#7fc98a; --warn:#e8a04c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:840px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.cells{display:flex;gap:10px;flex-wrap:wrap}
+.cell{width:58px;height:68px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel-2);color:var(--ink);text-align:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;caret-color:var(--accent);transition:border-color .15s ease,transform .15s ease}
+.cell:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--accent)}
+.cell.filled{border-color:#4c5364}
+.cells.complete .cell{border-color:var(--ok)}
+@keyframes pulse{0%{transform:translateY(0)}40%{transform:translateY(-4px)}100%{transform:translateY(0)}}
+.cells.pulse .cell{animation:pulse .32s ease}
+.hint{margin:14px 0 0;color:var(--muted);font-size:13px;line-height:1.7;min-height:1.7em}
+.hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+.btn.primary:disabled{background:var(--panel-2);border-color:var(--line);color:var(--muted)}
+.result{margin:16px 0 0;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.result.ok{border-color:var(--ok);color:var(--ink)}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#1d1f24;border-color:var(--ink);font-weight:700}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;word-break:break-all}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.cell{width:50px;height:60px;font-size:24px}}
+@media (prefers-reduced-motion:reduce){.cell{transition:none}.cells.pulse .cell{animation:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Pin Input</p>
+  <h1>在线验证码输入 · 分段格与粘贴分发</h1>
+  <p class="intro">学 Ark UI 一类 PinInput 的状态模型：<strong>一个字符串是唯一事实源</strong>，每格显示什么、是否填满、验证按钮能不能按，全部现算派生。试着把整串验证码粘贴进来——非数字会被过滤并计数；填满瞬间完成回调只触发一次，删掉一位重新布防。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="cardTitle">
+      <h2 class="card-title" id="cardTitle">输入验证码</h2>
+      <p class="card-sub">验证码已「发送」到虚构号码 138****0000（本地演示，不联网、不校验真实性，输任何数字都算数）。</p>
+      <div class="cells" id="otpInputStage" role="group" aria-label="验证码输入格"></div>
+      <p class="hint" id="pasteHint">小提示：可以直接粘贴整串，例如试试复制「验证码：4 8 2-9 1 6」再粘进来。</p>
+      <div class="actions">
+        <button class="btn primary" id="verifyBtn" type="button" disabled>验证</button>
+        <button class="btn" id="resendBtn" type="button">重新发送</button>
+        <button class="btn" id="clearBtn" type="button">清空</button>
+      </div>
+      <p class="result" id="resultBox">尚未填满。填满后验证按钮亮起，完成回调在填满边沿触发一次。</p>
+    </section>
+
+    <aside class="side" aria-label="参数与状态读数">
+      <div class="controls">
+        <div>
+          <p class="group-label">位数</p>
+          <div class="chips" id="lengthChips"></div>
+        </div>
+        <div>
+          <p class="group-label">显示</p>
+          <div class="chips">
+            <button class="chip" id="maskChip" type="button" aria-pressed="false">掩码显示</button>
+          </div>
+        </div>
+        <div>
+          <p class="group-label">派生读数</p>
+          <dl class="readout">
+            <div><dt>value（唯一状态源）</dt><dd id="roValue">（空）</dd></div>
+            <div><dt>已填 / 位数</dt><dd id="roFilled">0 / 6</dd></div>
+            <div><dt>光标格 caret</dt><dd id="roCaret">第 1 格</dd></div>
+            <div><dt>完成回调触发</dt><dd id="roCompletions">0 次</dd></div>
+            <div><dt>累计过滤非数字</dt><dd id="roFiltered">0 个</dd></div>
+            <div><dt>累计溢出截断</dt><dd id="roOverflow">0 个</dd></div>
+          </dl>
+          <p class="log" id="eventLog" aria-live="polite"></p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 <a href="https://ark-ui.com/docs/components/pin-input" rel="noreferrer">Ark UI 的 PinInput 组件</a>（chakra-ui/ark，MIT 许可证，Chakra Systems Inc.）；本实验为独立重实现，未复制其源码，状态模型与完成边沿口径为本实验自定。验证码与号码均为本地虚构演示，不联网、不保存、不校验真实性。
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* 状态单源：value 是唯一事实；caret 是交互光标，钳在 value 末尾之内，
+   字符串永不出现空洞。完成态、每格字符、按钮可用性全部派生。 */
+const LENGTHS = [4, 6, 8];
+const state = {
+  value: "",
+  caret: 0,
+  length: 6,
+  masked: false,
+  completions: 0,      // 完成边沿触发次数（只统计，不参与派生）
+  filteredTotal: 0,    // 累计被过滤的非数字个数
+  overflowTotal: 0,    // 累计溢出截断的数字个数
+  resendLeft: 0,       // 重新发送倒计时秒数，0 表示可点
+  verified: false
+};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function deriveOtpState(s) {
+  const cells = Array.from({ length: s.length }, (_, i) => s.value[i] || "");
+  return {
+    cells,
+    filled: s.value.length,
+    complete: s.value.length === s.length,
+    caret: Math.min(s.caret, Math.min(s.value.length, s.length - 1))
+  };
+}
+
+const cellsEl = document.getElementById("otpInputStage");
+const hintEl = document.getElementById("pasteHint");
+const verifyBtn = document.getElementById("verifyBtn");
+const resendBtn = document.getElementById("resendBtn");
+const resultBox = document.getElementById("resultBox");
+const logEl = document.getElementById("eventLog");
+let inputs = [];
+let resendTimer = null;
+
+function log(msg) { logEl.textContent = msg; }
+
+/* 唯一写入口：所有 value 变更都走这里，完成边沿在这里判定。
+   未满→填满：触发一次完成回调；填满→未满：重新布防。 */
+function setValue(next, nextCaret, note) {
+  const wasComplete = state.value.length === state.length;
+  state.value = next.slice(0, state.length);
+  state.caret = Math.max(0, Math.min(nextCaret, state.length - 1));
+  state.verified = false;
+  const nowComplete = state.value.length === state.length;
+  if (nowComplete && !wasComplete) {
+    state.completions += 1;
+    onComplete(state.value);
+  }
+  render();
+  if (note) log(note);
+  focusCaret();
+}
+
+function onComplete(code) {
+  resultBox.className = "result ok";
+  resultBox.textContent = "完成回调触发（第 " + state.completions + " 次）：已填满 " + code.length +
+    " 位。删掉任意一位即重新布防，再次填满会再次触发。";
+  if (!reducedMotion.matches) {
+    cellsEl.classList.remove("pulse");
+    void cellsEl.offsetWidth;
+    cellsEl.classList.add("pulse");
+  }
+}
+
+function focusCaret() {
+  const d = deriveOtpState(state);
+  const el = inputs[d.caret];
+  if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  if (el) el.select();
+}
+
+function buildCells() {
+  cellsEl.textContent = "";
+  inputs = [];
+  for (let i = 0; i < state.length; i++) {
+    const input = document.createElement("input");
+    input.className = "cell";
+    input.inputMode = "numeric";
+    input.autocomplete = i === 0 ? "one-time-code" : "off";
+    input.setAttribute("aria-label", "验证码第 " + (i + 1) + " 位，共 " + state.length + " 位");
+    input.dataset.index = String(i);
+    input.addEventListener("focus", () => {
+      state.caret = Math.min(i, state.value.length);
+      render();
+      if (state.caret !== i) focusCaret(); else input.select();
+    });
+    input.addEventListener("keydown", onKeydown);
+    input.addEventListener("input", onInput);
+    input.addEventListener("paste", onPaste);
+    cellsEl.appendChild(input);
+    inputs.push(input);
+  }
+}
+
+function onKeydown(event) {
+  const i = Number(event.currentTarget.dataset.index);
+  const v = state.value;
+  if (event.key === "Backspace") {
+    event.preventDefault();
+    if (i < v.length && i === v.length - 1) {
+      setValue(v.slice(0, i), Math.max(0, i - 1), "退格：删掉末位，光标左移。");
+    } else if (i < v.length) {
+      setValue(v.slice(0, i) + v.slice(i + 1), i, "退格：删掉光标格，后面数字左移补位（字符串无空洞）。");
+    } else if (i > 0) {
+      setValue(v.slice(0, i - 1), i - 1, "光标格为空：左移并删掉前一位。");
+    }
+  } else if (event.key === "Delete") {
+    event.preventDefault();
+    if (i < v.length) setValue(v.slice(0, i) + v.slice(i + 1), i, "Delete：删掉光标格，光标不动。");
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    state.caret = Math.max(0, i - 1); render(); focusCaret();
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    state.caret = Math.min(state.length - 1, i + 1, state.value.length); render(); focusCaret();
+  } else if (event.key === "Home") {
+    event.preventDefault();
+    state.caret = 0; render(); focusCaret();
+  } else if (event.key === "End") {
+    event.preventDefault();
+    state.caret = Math.min(state.value.length, state.length - 1); render(); focusCaret();
+  }
+}
+
+function distribute(digits, from, filtered, sourceLabel) {
+  const room = state.length - from;
+  const taken = digits.slice(0, room);
+  const overflow = digits.length - taken.length;
+  state.filteredTotal += filtered;
+  state.overflowTotal += overflow;
+  const next = state.value.slice(0, from) + taken + state.value.slice(from + taken.length);
+  const parts = [sourceLabel + "：分发 " + taken.length + " 位数字"];
+  if (filtered) parts.push("过滤非数字 " + filtered + " 个");
+  if (overflow) parts.push("溢出截断 " + overflow + " 个");
+  hintEl.innerHTML = "最近一次粘贴/填充：写入 <strong>" + taken.length + "</strong> 位" +
+    (filtered ? "，过滤非数字 <strong>" + filtered + "</strong> 个" : "") +
+    (overflow ? "，溢出截断 <strong>" + overflow + "</strong> 个" : "") + "。";
+  setValue(next, Math.min(from + taken.length, state.length - 1), parts.join("，") + "。");
+}
+
+function onPaste(event) {
+  event.preventDefault();
+  const text = (event.clipboardData || window.clipboardData).getData("text") || "";
+  const digits = text.replace(/\D/g, "");
+  const filtered = text.length - digits.length;
+  if (!digits) {
+    state.filteredTotal += filtered;
+    render();
+    log("粘贴内容没有数字，整串拒绝（过滤 " + filtered + " 个字符），value 不变。");
+    return;
+  }
+  distribute(digits, state.caret, filtered, "粘贴");
+}
+
+function onInput(event) {
+  const i = Number(event.currentTarget.dataset.index);
+  const raw = event.currentTarget.value;
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) { render(); return; }
+  if (digits.length > 1) { // 自动填充或输入法整串进入，按粘贴口径分发
+    distribute(digits, i, raw.length - digits.length, "整串填充");
+    return;
+  }
+  const v = state.value;
+  const next = v.slice(0, i) + digits + v.slice(i + 1);
+  setValue(next, Math.min(i + 1, state.length - 1),
+    i < v.length ? "覆盖第 " + (i + 1) + " 位并前进。" : "写入第 " + (i + 1) + " 位并前进。");
+}
+
+function render() {
+  const d = deriveOtpState(state);
+  inputs.forEach((input, i) => {
+    input.type = state.masked ? "password" : "text";
+    if (input.value !== d.cells[i]) input.value = d.cells[i];
+    input.classList.toggle("filled", Boolean(d.cells[i]));
+  });
+  cellsEl.classList.toggle("complete", d.complete);
+  verifyBtn.disabled = !d.complete;
+  document.getElementById("roValue").textContent =
+    state.value ? (state.masked ? "•".repeat(state.value.length) : state.value) : "（空）";
+  document.getElementById("roFilled").textContent = d.filled + " / " + state.length;
+  document.getElementById("roCaret").textContent = "第 " + (d.caret + 1) + " 格";
+  document.getElementById("roCompletions").textContent = state.completions + " 次";
+  document.getElementById("roFiltered").textContent = state.filteredTotal + " 个";
+  document.getElementById("roOverflow").textContent = state.overflowTotal + " 个";
+  resendBtn.disabled = state.resendLeft > 0;
+  resendBtn.textContent = state.resendLeft > 0 ? "重新发送（" + state.resendLeft + "s）" : "重新发送";
+  if (!d.complete && !state.verified) {
+    resultBox.className = "result";
+    resultBox.textContent = "尚未填满（" + d.filled + "/" + state.length + "）。填满后验证按钮亮起，完成回调在填满边沿触发一次。";
+  }
+  document.querySelectorAll("#lengthChips .chip").forEach((chip) => {
+    chip.setAttribute("aria-pressed", String(Number(chip.dataset.length) === state.length));
+  });
+  document.getElementById("maskChip").setAttribute("aria-pressed", String(state.masked));
+}
+
+const lengthChips = document.getElementById("lengthChips");
+LENGTHS.forEach((n) => {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.className = "chip";
+  chip.dataset.length = String(n);
+  chip.textContent = n + " 位";
+  chip.setAttribute("aria-pressed", String(n === state.length));
+  chip.addEventListener("click", () => {
+    if (n === state.length) return;
+    const wasComplete = state.value.length === state.length;
+    state.length = n;
+    buildCells();
+    setValue(state.value, Math.min(state.caret, n - 1),
+      "位数切到 " + n + " 位" + (state.value.length > n ? "，超出部分截断。" : "。"));
+    if (wasComplete && state.value.length < n) log("位数变长：由填满变未满，完成回调重新布防。");
+  });
+  lengthChips.appendChild(chip);
+});
+
+document.getElementById("maskChip").addEventListener("click", () => {
+  state.masked = !state.masked;
+  render();
+  log(state.masked ? "掩码开：只切 input type，value 本身不变。" : "掩码关：明文显示。");
+  focusCaret();
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  setValue("", 0, "已清空，完成回调重新布防。");
+});
+
+verifyBtn.addEventListener("click", () => {
+  state.verified = true;
+  resultBox.className = "result ok";
+  resultBox.textContent = "「验证通过」（本地演示口径：不联网、不比对任何真实验证码，填满即通过）。真实产品里这里应把 value 整串提交，而不是逐格读取。";
+  log("验证点击：提交的是单字符串 value，而不是逐格拼接。");
+});
+
+resendBtn.addEventListener("click", () => {
+  state.resendLeft = 30;
+  render();
+  log("已模拟重新发送，30 秒内不可重复点击（倒计时为本地演示）。");
+  clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    state.resendLeft -= 1;
+    if (state.resendLeft <= 0) { state.resendLeft = 0; clearInterval(resendTimer); }
+    render();
+  }, 1000);
+});
+
+buildCells();
+render();
+log("就绪：逐格输入、方向键移动、或整串粘贴都可以。");
+</script>
+</body>
+</html>

@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线钉住横滚 · 纵向滚动驱动横向画廊</title>
+<style>
+/* TUNING
+   主题：深色画廊 + 原创 SVG 展品；--card-w 控制展品卡宽度，--gap 控制轨道间距。
+   几何：runway 高度 = 舞台高度 + maxShift * scrollFactor；scrollFactor 越大，
+   同样的横向位移需要越长的纵向行程（scrub 越慢）。scrollProgress 是唯一状态源，
+   translateX、进度条、当前展品、序号与前后按钮状态全部由它派生，不单独存储。
+   布局阈值：<=760px 卡片占满大部分视口宽；减少动效时取消钉住，轨道改为原生横向滚动。
+*/
+:root{
+  --bg:#14161a; --paper:#1e2128; --ink:#ece7db; --muted:#a8a294; --line:#343945;
+  --accent:#e0a458; --accent-ink:#241a0d; --focus:#8ab4ff;
+  --card-w:min(72vw,540px); --gap:24px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:34px 0 10px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,58px);line-height:1.05;font-weight:650}
+.intro{max-width:780px;margin:14px 0 24px;color:var(--muted);line-height:1.75}
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin:0 0 8px;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.control{display:grid;gap:7px;min-width:190px;color:var(--muted);font-size:13px}
+.control output{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700}
+.control input[type="range"]{width:210px;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;padding-bottom:5px;color:var(--ink);font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.reset{margin-left:auto;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.reset:hover{background:var(--ink);color:var(--bg)}
+.runway{position:relative}
+.sticky-stage{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px 0;overflow:hidden}
+.stage-head{width:min(1180px,calc(100% - 32px));margin:0 auto;display:flex;align-items:end;gap:18px}
+.stage-title{min-width:0;flex:1}
+.stage-kicker{margin:0 0 4px;color:var(--muted);font-size:13px;letter-spacing:.12em}
+.stage-name{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(26px,4vw,42px);line-height:1.1;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.counter{color:var(--muted);font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
+.counter strong{color:var(--accent);font-size:22px}
+.nav-buttons{display:flex;gap:10px}
+.nav-btn{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:19px;cursor:pointer;display:grid;place-items:center}
+.nav-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.nav-btn:disabled{opacity:.32;cursor:default}
+.nav-btn:focus-visible,.dot:focus-visible,.sticky-stage:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.viewport{overflow:hidden}
+.track{display:flex;gap:var(--gap);width:max-content;padding:6px max(24px,6vw);will-change:transform}
+.exhibit{width:var(--card-w);flex:none;background:var(--paper);border:1px solid var(--line);border-radius:22px;overflow:hidden;opacity:.45;transition:opacity .25s ease,border-color .25s ease}
+.exhibit.is-current{opacity:1;border-color:var(--accent)}
+.exhibit svg{display:block;width:100%;height:auto}
+.exhibit-body{padding:18px 20px 20px}
+.exhibit-index{margin:0 0 6px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em}
+.exhibit-name{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:26px;font-weight:650}
+.exhibit-desc{margin:0;color:var(--muted);line-height:1.7;font-size:15px}
+.exhibit-meta{margin:12px 0 0;color:var(--muted);font-size:13px}
+.stage-foot{width:min(1180px,calc(100% - 32px));margin:0 auto;display:grid;gap:12px}
+.progress{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.progress-fill{height:100%;width:0;background:var(--accent);border-radius:999px}
+.dots{display:flex;gap:8px;flex-wrap:wrap}
+.dot{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.dot[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+.readout{width:min(1180px,calc(100% - 32px));margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 22px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.after{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:10px 0 30px}
+.note{margin:14px 2px 0;color:var(--muted);line-height:1.75;font-size:14px}
+footer{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.75}
+footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* 原生横滚模式：取消钉住与变换，轨道回到浏览器自己的横向滚动 */
+body.is-native .runway{height:auto!important}
+body.is-native .sticky-stage{position:static;height:auto;overflow:visible}
+body.is-native .viewport{overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px}
+body.is-native .track{transform:none!important}
+body.is-native .exhibit{scroll-snap-align:center}
+@media (max-width:760px){
+  :root{--card-w:min(84vw,540px);--gap:16px}
+  .page{width:min(100% - 20px,680px);padding-top:24px}
+  .stage-head,.stage-foot,.readout,.after{width:calc(100% - 20px)}
+  .reset{margin-left:0}
+  .counter{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="page">
+    <p class="eyebrow">Pinned horizontal gallery</p>
+    <h1>在线钉住横滚</h1>
+    <p class="intro">向下滚动时舞台被钉在视口里，纵向滚动位置被连续映射成横向轨道位移，像走过一间横向展开的画廊。进度、当前展品、序号和按钮状态全部由同一个滚动位置派生。展品为虚构内容，场景为原创 SVG。</p>
+
+    <section class="controls" aria-label="实验调节">
+      <label class="control">行程倍率 scrollFactor <output id="factorOut">1.0×</output>
+        <input id="scrollFactor" type="range" min="0.6" max="1.8" step="0.1" value="1">
+      </label>
+      <label class="check"><input id="snapToggle" type="checkbox"> 停下后吸附到展品</label>
+      <label class="check"><input id="reduceMotion" type="checkbox"> 减少动效</label>
+      <button class="reset" id="reset" type="button">回到开头</button>
+    </section>
+  </div>
+
+  <section class="runway" id="runway" aria-label="钉住式横向画廊">
+    <div class="sticky-stage" id="pinnedScrollStage" tabindex="0" role="region" aria-label="横向画廊舞台，可用左右方向键逐项步进">
+      <div class="stage-head">
+        <div class="stage-title">
+          <p class="stage-kicker">虚构展览 · 潮汐与档案</p>
+          <p class="stage-name" id="stageName">盐田光谱</p>
+        </div>
+        <p class="counter"><strong id="counterNow">01</strong> / <span id="counterTotal">06</span></p>
+        <div class="nav-buttons">
+          <button class="nav-btn" id="prevBtn" type="button" aria-label="上一件展品">←</button>
+          <button class="nav-btn" id="nextBtn" type="button" aria-label="下一件展品">→</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="track" id="track"></div>
+      </div>
+      <div class="stage-foot">
+        <div class="progress" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="dots" id="dots" aria-label="展品索引"></div>
+      </div>
+      <div class="readout" aria-label="状态读数">
+        <span>scrollProgress <strong id="progressReadout">0%</strong></span>
+        <span>translateX <strong id="shiftReadout">0px</strong></span>
+        <span>maxShift <strong id="maxShiftReadout">0px</strong></span>
+        <span>currentIndex <strong id="indexReadout">0</strong></span>
+        <span>模式 <strong id="modeReadout">pinned</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="after">
+    <p class="note">试着把行程倍率拉到 1.8：同样的横向距离需要滚更久，scrub 变慢；拉到 0.6 则更快扫完。打开「停下后吸附」，松手后画廊会滑到最近的展品。勾选「减少动效」后钉住取消，轨道变成浏览器原生横向滚动。舞台聚焦时可用 ← → 逐项步进，Home / End 直达首尾。</p>
+    <p class="sr-only" id="live" aria-live="polite"></p>
+
+    <footer>
+      灵感来自 <a href="https://gsap.com/scrolltrigger/">GSAP ScrollTrigger</a> 一类钉住滚动模式（pin + scrub）。GSAP 本体为 Webflow 自定义免费许可，并非 OSI 开源；本实验未打开或参考 GSAP Showcase 的具体作品，未使用 GSAP 代码、素材或文案。展品、场景、代码与状态模型均为 UI-Vault 独立原创，数据为虚构演示，不联网、不保存。
+    </footer>
+  </div>
+</main>
+
+<script>
+const exhibits=[
+  {name:'盐田光谱',desc:'退潮后的盐田被切成色块，蒸发量决定每一格的饱和度。',meta:'虚构展品 · 色彩研究',palette:['#f2e3c6','#c96f4a','#e8b84b','#7a4a35'],motif:'salt'},
+  {name:'云层邮局',desc:'把信件按云层高度分拣，积云层加急，卷云层慢慢来。',meta:'虚构展品 · 服务想象',palette:['#dfe9f2','#4a6b8a','#f2c14e','#ffffff'],motif:'post'},
+  {name:'旧码头吊车',desc:'退役吊车的臂架角度被逐年记录，像一本缓慢的姿势日记。',meta:'虚构展品 · 工业记忆',palette:['#e8e2d4','#37424e','#d96f4e','#9db4c0'],motif:'crane'},
+  {name:'山地气象站',desc:'海拔每升高一百米，记录员的字迹就潦草一分。',meta:'虚构展品 · 数据叙事',palette:['#e3ecdd','#3d5a45','#e8b84b','#f5e6bd'],motif:'station'},
+  {name:'河口灯塔',desc:'灯光周期与潮汐表对齐，渔船靠数闪烁判断涨潮时刻。',meta:'虚构展品 · 导航系统',palette:['#1f2a3d','#e46b4f','#f2e3c6','#5b7a99'],motif:'lighthouse'},
+  {name:'桥下集市',desc:'桥洞的阴影是摊位的天然屋顶，雨天反而最热闹。',meta:'虚构展品 · 城市观察',palette:['#f0e0d0','#8a4a5a','#e0a458','#4a5a6b'],motif:'market'}
+];
+
+const runway=document.querySelector('#runway');
+const stage=document.querySelector('#pinnedScrollStage');
+const viewport=document.querySelector('#viewport');
+const track=document.querySelector('#track');
+const dotsBox=document.querySelector('#dots');
+const live=document.querySelector('#live');
+const factorInput=document.querySelector('#scrollFactor');
+const snapInput=document.querySelector('#snapToggle');
+const reduceInput=document.querySelector('#reduceMotion');
+const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const state={
+  scrollProgress:0,
+  scrollFactor:Number(factorInput.value),
+  snap:false,
+  manualReduced:false,
+  announcedIndex:-1
+};
+let snapTimer=0;
+let announceTimer=0;
+let rafPending=false;
+
+function sceneSVG(item,index){
+  const [bg,main,accent,pale]=item.palette;
+  const motifs={
+    salt:`${[0,1,2].map(r=>[0,1,2,3].map(c=>`<rect x="${36+c*118}" y="${150+r*62}" width="106" height="50" rx="8" fill="${(r+c)%3===0?accent:(r+c)%3===1?main:pale}" opacity="${.55+((r+c)%3)*.2}"/>`).join('')).join('')}<circle cx="428" cy="84" r="40" fill="${accent}"/><path d="M0 140 H540" stroke="${main}" stroke-width="5"/>`,
+    post:`<ellipse cx="180" cy="150" rx="130" ry="52" fill="${pale}"/><ellipse cx="330" cy="118" rx="110" ry="46" fill="${pale}" opacity=".85"/><rect x="196" y="196" width="148" height="96" rx="10" fill="${main}"/><path d="M196 210 L270 258 L344 210" fill="none" stroke="${pale}" stroke-width="7"/><circle cx="428" cy="72" r="30" fill="${accent}"/><path d="M60 300 Q150 268 240 300 T420 300" fill="none" stroke="${main}" stroke-width="5" stroke-linecap="round" opacity=".5"/>`,
+    crane:`<path d="M150 330 V70 H470" fill="none" stroke="${main}" stroke-width="14"/><path d="M150 120 L330 70 M150 200 L430 70" stroke="${main}" stroke-width="6" opacity=".6"/><path d="M410 70 V196" stroke="${accent}" stroke-width="6"/><rect x="372" y="196" width="76" height="52" rx="6" fill="${accent}"/><rect x="96" y="330" width="360" height="14" rx="7" fill="${main}"/>${[0,1,2,3].map(i=>`<rect x="${110+i*86}" y="282" width="64" height="48" rx="6" fill="${i%2?pale:main}" opacity=".8"/>`).join('')}`,
+    station:`<path d="M0 330 L170 130 L300 250 L400 150 L540 330Z" fill="${main}"/><path d="M170 130 L206 172 L170 196 L138 170Z" fill="${pale}"/><rect x="352" y="196" width="64" height="48" rx="6" fill="${pale}"/><path d="M384 196 V128 M384 140 L430 122 M384 156 L344 140" stroke="${accent}" stroke-width="6" stroke-linecap="round"/><circle cx="96" cy="80" r="30" fill="${accent}"/>`,
+    lighthouse:`<path d="M238 330 L262 120 H298 L322 330Z" fill="${pale}"/><path d="M250 250 H310 M256 186 H304" stroke="${main}" stroke-width="16"/><rect x="254" y="88" width="52" height="36" rx="6" fill="${main}"/><circle cx="280" cy="106" r="13" fill="${accent}"/><path d="M306 96 L500 52 L500 160Z" fill="${accent}" opacity=".35"/><path d="M0 330 Q90 306 180 330 T360 330 T540 330 V360 H0Z" fill="${main}" opacity=".8"/>`,
+    market:`<path d="M0 150 Q270 30 540 150 L540 210 Q270 100 0 210Z" fill="${main}"/>${[0,1,2,3].map(i=>`<path d="M${56+i*122} 268 L${86+i*122} 222 L${116+i*122} 268Z" fill="${i%2?accent:pale}"/><rect x="${62+i*122}" y="268" width="48" height="44" rx="5" fill="${main}" opacity=".85"/>`).join('')}<rect x="0" y="322" width="540" height="10" rx="5" fill="${main}" opacity=".6"/><circle cx="478" cy="70" r="26" fill="${accent}"/>`
+  };
+  return `<svg viewBox="0 0 540 360" role="img" aria-label="${item.name}原创场景示意"><rect width="540" height="360" fill="${bg}"/><text x="28" y="46" fill="${main}" font-size="17" font-weight="700" letter-spacing="4">0${index+1} / EXHIBIT</text>${motifs[item.motif]}</svg>`;
+}
+
+track.innerHTML=exhibits.map((item,index)=>`
+  <article class="exhibit" data-index="${index}" aria-label="展品 ${index+1}：${item.name}">
+    ${sceneSVG(item,index)}
+    <div class="exhibit-body">
+      <p class="exhibit-index">EXHIBIT 0${index+1}</p>
+      <h2 class="exhibit-name">${item.name}</h2>
+      <p class="exhibit-desc">${item.desc}</p>
+      <p class="exhibit-meta">${item.meta}</p>
+    </div>
+  </article>`).join('');
+dotsBox.innerHTML=exhibits.map((item,index)=>
+  `<button class="dot" type="button" data-index="${index}" aria-label="跳到展品 ${index+1}：${item.name}">0${index+1}</button>`).join('');
+
+const cards=[...track.querySelectorAll('.exhibit')];
+const dots=[...dotsBox.querySelectorAll('.dot')];
+const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+const reduced=()=>state.manualReduced||systemReduced.matches;
+
+// 几何量每次现算：轨道总宽减去视口宽，就是横向需要走完的距离。
+function maxShift(){
+  return Math.max(0,track.scrollWidth-viewport.clientWidth);
+}
+function runwayTravel(){
+  return maxShift()*state.scrollFactor;
+}
+function layoutRunway(){
+  if(reduced()){
+    runway.style.height='';
+    return;
+  }
+  runway.style.height=`${stage.clientHeight+runwayTravel()}px`;
+}
+
+// 唯一状态源：钉住模式读纵向滚动位置，原生模式读轨道横向滚动位置。
+function readProgress(){
+  if(reduced()){
+    const shift=maxShift();
+    return shift>0?clamp(viewport.scrollLeft/shift,0,1):0;
+  }
+  const travel=runwayTravel();
+  if(travel<=0)return 0;
+  const rect=runway.getBoundingClientRect();
+  return clamp(-rect.top/travel,0,1);
+}
+
+// 全部呈现状态都从 scrollProgress 派生，不单独存储当前展品或位移。
+function deriveGalleryState(progress){
+  const shift=maxShift();
+  const index=Math.round(progress*(exhibits.length-1));
+  return {
+    translateX:-progress*shift,
+    index,
+    atStart:progress<=0.001,
+    atEnd:progress>=0.999
+  };
+}
+
+function render(){
+  state.scrollProgress=readProgress();
+  const view=deriveGalleryState(state.scrollProgress);
+  if(!reduced()){
+    track.style.transform=`translateX(${view.translateX}px)`;
+  }
+  cards.forEach((card,i)=>card.classList.toggle('is-current',i===view.index));
+  dots.forEach((dot,i)=>dot.setAttribute('aria-current',String(i===view.index)));
+  document.querySelector('#stageName').textContent=exhibits[view.index].name;
+  document.querySelector('#counterNow').textContent=String(view.index+1).padStart(2,'0');
+  document.querySelector('#counterTotal').textContent=String(exhibits.length).padStart(2,'0');
+  document.querySelector('#progressFill').style.width=`${state.scrollProgress*100}%`;
+  document.querySelector('#prevBtn').disabled=view.atStart;
+  document.querySelector('#nextBtn').disabled=view.atEnd;
+  document.querySelector('#progressReadout').textContent=`${Math.round(state.scrollProgress*100)}%`;
+  document.querySelector('#shiftReadout').textContent=`${Math.round(view.translateX)}px`;
+  document.querySelector('#maxShiftReadout').textContent=`${Math.round(maxShift())}px`;
+  document.querySelector('#indexReadout').textContent=view.index;
+  document.querySelector('#modeReadout').textContent=reduced()?'native':'pinned';
+  document.querySelector('#factorOut').textContent=`${state.scrollFactor.toFixed(1)}×`;
+  factorInput.disabled=reduced();
+  if(view.index!==state.announcedIndex){
+    state.announcedIndex=view.index;
+    window.clearTimeout(announceTimer);
+    announceTimer=window.setTimeout(()=>{
+      live.textContent=`当前展品 ${view.index+1} / ${exhibits.length}：${exhibits[view.index].name}`;
+    },350);
+  }
+}
+
+function scheduleRender(){
+  if(rafPending)return;
+  rafPending=true;
+  window.requestAnimationFrame(()=>{rafPending=false;render();});
+}
+
+// 步进不是改状态，而是把滚动位置送到该展品对应的进度，呈现仍由滚动派生。
+function stepToExhibit(index){
+  const target=clamp(index,0,exhibits.length-1);
+  const progress=target/(exhibits.length-1);
+  if(reduced()){
+    viewport.scrollTo({left:progress*maxShift(),behavior:'auto'});
+    scheduleRender();
+    return;
+  }
+  const runwayTop=window.scrollY+runway.getBoundingClientRect().top;
+  window.scrollTo({top:runwayTop+progress*runwayTravel(),behavior:reduced()?'auto':'smooth'});
+}
+
+function snapToExhibit(){
+  if(!state.snap||reduced())return;
+  const exact=state.scrollProgress*(exhibits.length-1);
+  const nearest=Math.round(exact);
+  if(Math.abs(exact-nearest)>0.03)stepToExhibit(nearest);
+}
+
+window.addEventListener('scroll',()=>{
+  scheduleRender();
+  window.clearTimeout(snapTimer);
+  snapTimer=window.setTimeout(snapToExhibit,160);
+},{passive:true});
+viewport.addEventListener('scroll',scheduleRender,{passive:true});
+window.addEventListener('resize',()=>{layoutRunway();scheduleRender();});
+
+document.querySelector('#prevBtn').addEventListener('click',()=>{
+  stepToExhibit(deriveGalleryState(state.scrollProgress).index-1);
+});
+document.querySelector('#nextBtn').addEventListener('click',()=>{
+  stepToExhibit(deriveGalleryState(state.scrollProgress).index+1);
+});
+dots.forEach(dot=>dot.addEventListener('click',()=>stepToExhibit(Number(dot.dataset.index))));
+stage.addEventListener('keydown',event=>{
+  const index=deriveGalleryState(state.scrollProgress).index;
+  if(event.key==='ArrowRight'){event.preventDefault();stepToExhibit(index+1);}
+  if(event.key==='ArrowLeft'){event.preventDefault();stepToExhibit(index-1);}
+  if(event.key==='Home'){event.preventDefault();stepToExhibit(0);}
+  if(event.key==='End'){event.preventDefault();stepToExhibit(exhibits.length-1);}
+});
+
+factorInput.addEventListener('input',()=>{
+  // 改行程倍率时保住当前进度：先记下进度，改完 runway 高度再送回同一进度。
+  const progress=state.scrollProgress;
+  state.scrollFactor=Number(factorInput.value);
+  layoutRunway();
+  if(!reduced()){
+    const runwayTop=window.scrollY+runway.getBoundingClientRect().top;
+    window.scrollTo({top:runwayTop+progress*runwayTravel(),behavior:'auto'});
+  }
+  render();
+});
+snapInput.addEventListener('change',()=>{
+  state.snap=snapInput.checked;
+  snapToExhibit();
+});
+function applyMode(){
+  document.body.classList.toggle('is-native',reduced());
+  layoutRunway();
+  render();
+}
+reduceInput.addEventListener('change',()=>{
+  state.manualReduced=reduceInput.checked;
+  applyMode();
+});
+systemReduced.addEventListener?.('change',applyMode);
+document.querySelector('#reset').addEventListener('click',()=>{
+  stepToExhibit(0);
+  live.textContent='已回到画廊开头';
+});
+
+applyMode();
+</script>
+</body>
+</html>

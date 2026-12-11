@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线数字输入 · 步进钳制与格式化派生</title>
+<style>
+/* TUNING
+   主题：浅色订购卡 + 等宽数字；--accent 控制焦点与主读数。
+   状态：state.value 单个数值是唯一事实源；千分位/小数位/单位的
+   显示文本全部由 deriveNumberState 派生，绝不回存格式化字符串。
+   编辑两段口径：聚焦进入草稿态（显示原始数字串），失焦/回车才
+   解析提交；非法草稿回滚并计数，越界草稿钳制并计数，Esc 取消。
+   步进：按钮/键盘/滚轮/长按加速共用 stepBy 唯一入口；已在边界
+   再推为拒绝并计数，部分越界钳到边界并计数。
+   步长派生：有效步长 = 10^-小数位 × 步长倍率，不单独存储。
+   布局阈值：<=860px 双栏堆叠；减少动效时关过渡与拒绝抖动。
+*/
+:root{
+  --bg:#f3efe7; --panel:#fffdf8; --panel-2:#f7f2e7; --ink:#2b2620;
+  --muted:#7d7466; --line:#e2d9c8; --accent:#b45f2d; --accent-ink:#fff7ee;
+  --focus:#2d6cb4; --ok:#3d7a4a; --warn:#b45f2d; --bad:#b03a2e;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:840px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.stepper{display:flex;align-items:stretch;gap:0;max-width:460px}
+.step-btn{width:56px;border:1.5px solid var(--line);background:var(--panel-2);color:var(--ink);font-size:24px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.step-btn:first-child{border-radius:14px 0 0 14px}
+.step-btn:last-child{border-radius:0 14px 14px 0}
+.step-btn:hover{border-color:var(--accent);color:var(--accent)}
+.step-btn:active{background:var(--accent);color:var(--accent-ink)}
+.step-btn.at-bound{opacity:.4}
+.field{flex:1;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);background:#fff;display:flex;align-items:center}
+.field input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);text-align:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;padding:14px 6px;caret-color:var(--accent)}
+.field input:focus{outline:none}
+.field:focus-within{box-shadow:inset 0 0 0 2px var(--focus)}
+.field.editing{box-shadow:inset 0 0 0 2px var(--accent)}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.stepper.shake{animation:shake .22s ease}
+.range-track{max-width:460px;height:6px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line);margin-top:14px;overflow:hidden}
+.range-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .15s ease}
+.hint{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.7;min-height:1.7em}
+.hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;word-break:break-all}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.field input{font-size:25px}}
+@media (prefers-reduced-motion:reduce){.range-fill{transition:none}.stepper.shake{animation:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Number Input</p>
+  <h1>在线数字输入 · 步进钳制与格式化派生</h1>
+  <p class="intro">学 Ark UI 一类 NumberInput 的状态模型：<strong>一个数值是唯一事实源</strong>，千分位、小数位、单位拼出的显示文本全部现算派生，绝不回存。试着长按加号加速、滚轮微调，或者直接打字输入——编辑时是草稿，失焦才解析提交，非法输入会回滚并计数。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="cardTitle">
+      <h2 class="card-title" id="cardTitle">虚构订购数量</h2>
+      <p class="card-sub">本地演示：范围 0 – 1,000，不联网、不保存、不产生真实订单。聚焦输入框进入草稿态（显示原始数字），失焦或回车提交，Esc 取消。</p>
+      <div class="stepper" id="numberInputStage">
+        <button class="step-btn" id="decBtn" type="button" aria-label="减少">−</button>
+        <div class="field" id="fieldBox">
+          <input id="numField" type="text" inputmode="decimal" autocomplete="off"
+                 role="spinbutton" aria-label="订购数量"
+                 aria-valuemin="0" aria-valuemax="1000">
+        </div>
+        <button class="step-btn" id="incBtn" type="button" aria-label="增加">+</button>
+      </div>
+      <div class="range-track" aria-hidden="true"><div class="range-fill" id="rangeFill"></div></div>
+      <p class="hint" id="stateHint">展示态：显示文本由数值派生。点输入框开始编辑草稿。</p>
+      <div class="actions">
+        <button class="btn" id="toMinBtn" type="button">到下限 0</button>
+        <button class="btn" id="toMaxBtn" type="button">到上限 1,000</button>
+        <button class="btn" id="resetBtn" type="button">重置为 128</button>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="参数与状态读数">
+      <div class="controls">
+        <div>
+          <p class="group-label">小数位</p>
+          <div class="chips" id="decimalChips"></div>
+        </div>
+        <div>
+          <p class="group-label">步长倍率</p>
+          <div class="chips" id="stepChips"></div>
+        </div>
+        <div>
+          <p class="group-label">单位</p>
+          <div class="chips" id="unitChips"></div>
+        </div>
+        <div>
+          <p class="group-label">派生读数</p>
+          <dl class="readout">
+            <div><dt>value（唯一状态源）</dt><dd id="roValue">128</dd></div>
+            <div><dt>显示文本（派生）</dt><dd id="roDisplay">128 件</dd></div>
+            <div><dt>有效步长（派生）</dt><dd id="roStep">1</dd></div>
+            <div><dt>区间位置</dt><dd id="roPos">12.8%</dd></div>
+            <div><dt>编辑状态</dt><dd id="roMode">展示态</dd></div>
+            <div><dt>越界拒绝</dt><dd id="roRejected">0 次</dd></div>
+            <div><dt>钳制到边界</dt><dd id="roClamped">0 次</dd></div>
+            <div><dt>非法草稿回滚</dt><dd id="roInvalid">0 次</dd></div>
+          </dl>
+          <p class="log" id="eventLog" aria-live="polite"></p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 <a href="https://ark-ui.com/docs/components/number-input" rel="noreferrer">Ark UI 的 NumberInput 组件</a>（chakra-ui/ark，MIT 许可证，Chakra Systems Inc.）；本实验为独立重实现，未复制其源码，钳制/拒绝与草稿两段口径为本实验自定。订购数量为本地虚构演示，不联网、不保存、不产生真实订单。
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* 状态单源：value 是唯一事实（数值）；显示文本、有效步长、区间
+   位置、按钮边界态全部派生。draft 只在编辑态存在，是未提交的
+   原始字符串，永不直接写进 value——失焦解析后才走 commitValue。 */
+const MIN = 0, MAX = 1000, INITIAL = 128;
+const DECIMALS = [0, 1, 2];
+const STEP_MULTS = [1, 10, 100];
+const UNITS = ["件", "元", "kg", ""];
+const state = {
+  value: INITIAL,
+  decimals: 0,
+  stepMult: 1,
+  unit: "件",
+  draft: null,         // null=展示态；字符串=编辑中的草稿
+  rejectedTotal: 0,    // 已在边界仍试图越界的拒绝次数
+  clampedTotal: 0,     // 部分越界被钳到边界的次数
+  invalidTotal: 0      // 非法草稿回滚次数
+};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function roundTo(v, decimals) {
+  const f = Math.pow(10, decimals);
+  return Math.round(v * f) / f;
+}
+
+function deriveNumberState(s) {
+  const step = Math.pow(10, -s.decimals) * s.stepMult;
+  const formatted = new Intl.NumberFormat("zh-CN", {
+    minimumFractionDigits: s.decimals,
+    maximumFractionDigits: s.decimals
+  }).format(s.value);
+  return {
+    step,
+    display: s.unit ? formatted + " " + s.unit : formatted,
+    rawText: String(roundTo(s.value, s.decimals)),
+    position: (s.value - MIN) / (MAX - MIN),
+    atMin: s.value <= MIN,
+    atMax: s.value >= MAX,
+    editing: s.draft !== null
+  };
+}
+
+const stageEl = document.getElementById("numberInputStage");
+const fieldBox = document.getElementById("fieldBox");
+const field = document.getElementById("numField");
+const hintEl = document.getElementById("stateHint");
+const logEl = document.getElementById("eventLog");
+const decBtn = document.getElementById("decBtn");
+const incBtn = document.getElementById("incBtn");
+
+function log(msg) { logEl.textContent = msg; }
+
+/* 唯一写入口：所有 value 变更走这里。返回实际落点与处置类型，
+   调用方据此计数与播报；处置口径：in-range 直接落、clamped
+   部分越界钳到边界、rejected 已在边界且仍向外推、unchanged 无变化。 */
+function commitValue(next) {
+  const rounded = roundTo(next, state.decimals);
+  if (rounded > MAX) {
+    if (state.value >= MAX) return "rejected";
+    state.value = MAX; return "clamped";
+  }
+  if (rounded < MIN) {
+    if (state.value <= MIN) return "rejected";
+    state.value = MIN; return "clamped";
+  }
+  if (rounded === state.value) return "unchanged";
+  state.value = rounded;
+  return "ok";
+}
+
+function applyOutcome(outcome, okNote) {
+  if (outcome === "rejected") {
+    state.rejectedTotal += 1;
+    if (!reducedMotion.matches) {
+      stageEl.classList.remove("shake");
+      void stageEl.offsetWidth;
+      stageEl.classList.add("shake");
+    }
+    log("已在边界，越界步进被拒绝（累计 " + state.rejectedTotal + " 次），value 不变。");
+  } else if (outcome === "clamped") {
+    state.clampedTotal += 1;
+    log("部分越界，已钳制到边界 " + deriveNumberState(state).display +
+        "（累计钳制 " + state.clampedTotal + " 次）。");
+  } else if (outcome === "ok" && okNote) {
+    log(okNote);
+  }
+  render();
+}
+
+/* 步进唯一入口：按钮、键盘、滚轮、长按加速都汇到这里。
+   times 是本次步进的步数倍率（长按加速时 >1）。 */
+function stepBy(dir, times, sourceLabel) {
+  const wasEditing = state.draft !== null;
+  if (wasEditing) commitDraft("步进前先提交草稿");
+  const d = deriveNumberState(state);
+  const delta = dir * d.step * (times || 1);
+  const outcome = commitValue(state.value + delta);
+  applyOutcome(outcome, sourceLabel + "：" + (dir > 0 ? "+" : "−") +
+    Math.abs(roundTo(delta, state.decimals)) + " → " + deriveNumberState(state).display + "。");
+  if (wasEditing && document.activeElement === field) {
+    state.draft = deriveNumberState(state).rawText; // 步进后仍在编辑，草稿换新原始串
+    field.value = state.draft;
+    render();
+  }
+}
+
+/* 草稿两段：聚焦进草稿（原始数字串），失焦/回车解析提交。
+   解析口径：去掉千分位逗号、空格与当前单位后缀后用 Number 解析；
+   空串或 NaN 为非法 → 回滚到原 value 并计数；越界走 commitValue
+   的钳制/拒绝口径。Esc 直接取消草稿，不计数。 */
+function beginDraft() {
+  if (state.draft !== null) return;
+  state.draft = deriveNumberState(state).rawText;
+  field.value = state.draft;
+  render();
+  field.select();
+  log("进入草稿态：显示原始数字串，格式化文本已卸下；失焦或回车提交，Esc 取消。");
+}
+
+function commitDraft(note) {
+  if (state.draft === null) return;
+  const text = state.draft.trim().replace(/,/g, "").replace(/\s+/g, "");
+  const stripped = state.unit && text.endsWith(state.unit)
+    ? text.slice(0, -state.unit.length) : text;
+  state.draft = null;
+  if (stripped === "" || Number.isNaN(Number(stripped))) {
+    state.invalidTotal += 1;
+    render();
+    log("草稿「" + (text || "（空）") + "」无法解析为数字，已回滚到 " +
+        deriveNumberState(state).display + "（累计回滚 " + state.invalidTotal + " 次）。");
+    return;
+  }
+  const outcome = commitValue(Number(stripped));
+  applyOutcome(outcome, (note || "草稿提交") + "：" + stripped + " → " +
+    deriveNumberState(state).display + "（显示文本重新派生）。");
+}
+
+function cancelDraft() {
+  if (state.draft === null) return;
+  state.draft = null;
+  render();
+  log("草稿已取消（Esc），value 未变，不计入非法回滚。");
+}
+
+field.addEventListener("focus", beginDraft);
+field.addEventListener("input", () => { state.draft = field.value; render(); });
+field.addEventListener("blur", () => commitDraft());
+field.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); commitDraft(); field.blur(); }
+  else if (event.key === "Escape") { event.preventDefault(); cancelDraft(); field.blur(); }
+  else if (event.key === "ArrowUp") { event.preventDefault(); stepBy(1, event.shiftKey ? 10 : 1, "键盘 ↑"); }
+  else if (event.key === "ArrowDown") { event.preventDefault(); stepBy(-1, event.shiftKey ? 10 : 1, "键盘 ↓"); }
+  else if (event.key === "PageUp") { event.preventDefault(); stepBy(1, 100, "键盘 PageUp"); }
+  else if (event.key === "PageDown") { event.preventDefault(); stepBy(-1, 100, "键盘 PageDown"); }
+  else if (event.key === "Home") { event.preventDefault(); applyOutcome(commitValue(MIN), "键盘 Home：到下限。"); }
+  else if (event.key === "End") { event.preventDefault(); applyOutcome(commitValue(MAX), "键盘 End：到上限。"); }
+});
+/* 滚轮只在输入框聚焦时接管，避免劫持页面滚动 */
+field.addEventListener("wheel", (event) => {
+  if (document.activeElement !== field) return;
+  event.preventDefault();
+  stepBy(event.deltaY < 0 ? 1 : -1, event.shiftKey ? 10 : 1, "滚轮");
+}, { passive: false });
+
+/* 长按加速：按下先走一步，停顿 400ms 后以 80ms 节奏重复；
+   每重复 12 次倍率升一档（×1 → ×5 → ×25），松开/离开即停。
+   减少动效不影响步进本身，只关抖动与过渡。 */
+function bindHold(btn, dir) {
+  let delayTimer = null, repeatTimer = null, repeats = 0;
+  const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
+  btn.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    btn.setPointerCapture(event.pointerId);
+    repeats = 0;
+    stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
+    delayTimer = setTimeout(() => {
+      repeatTimer = setInterval(() => {
+        repeats += 1;
+        const mult = repeats > 24 ? 25 : repeats > 12 ? 5 : 1;
+        stepBy(dir, mult, "长按加速 ×" + mult);
+      }, 80);
+    }, 400);
+  });
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointercancel", stop);
+  btn.addEventListener("lostpointercapture", stop);
+  btn.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!event.repeat) stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
+    }
+  });
+}
+bindHold(decBtn, -1);
+bindHold(incBtn, 1);
+
+function buildChips(elId, options, getCurrent, onPick, labelOf) {
+  const box = document.getElementById(elId);
+  options.forEach((opt) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = labelOf(opt);
+    chip.dataset.value = String(opt);
+    chip.setAttribute("aria-pressed", String(opt === getCurrent()));
+    chip.addEventListener("click", () => onPick(opt));
+    box.appendChild(chip);
+  });
+  return () => {
+    box.querySelectorAll(".chip").forEach((chip) => {
+      chip.setAttribute("aria-pressed", String(chip.dataset.value === String(getCurrent())));
+    });
+  };
+}
+
+const syncDecimalChips = buildChips("decimalChips", DECIMALS, () => state.decimals, (n) => {
+  if (n === state.decimals) return;
+  if (state.draft !== null) commitDraft("切换小数位前先提交草稿");
+  state.decimals = n;
+  const outcome = commitValue(state.value); // 按新精度重舍入，仍走唯一入口
+  applyOutcome(outcome, "小数位切到 " + n + " 位：value 按新精度重舍入，显示与有效步长重新派生。");
+}, (n) => n + " 位");
+
+const syncStepChips = buildChips("stepChips", STEP_MULTS, () => state.stepMult, (n) => {
+  state.stepMult = n;
+  render();
+  log("步长倍率 ×" + n + "：有效步长派生为 " + deriveNumberState(state).step + "，value 本身不变。");
+}, (n) => "×" + n);
+
+const syncUnitChips = buildChips("unitChips", UNITS, () => state.unit, (u) => {
+  state.unit = u;
+  render();
+  log(u ? "单位切到「" + u + "」：只改派生显示文本，value 不变。" : "单位已去掉：只改派生显示文本，value 不变。");
+}, (u) => u || "无单位");
+
+document.getElementById("toMinBtn").addEventListener("click", () =>
+  applyOutcome(commitValue(MIN), "跳到下限 0。"));
+document.getElementById("toMaxBtn").addEventListener("click", () =>
+  applyOutcome(commitValue(MAX), "跳到上限 1,000。"));
+document.getElementById("resetBtn").addEventListener("click", () =>
+  applyOutcome(commitValue(INITIAL), "已重置为 128（计数不清零，保留处置记录）。"));
+
+function render() {
+  const d = deriveNumberState(state);
+  if (document.activeElement !== field || state.draft === null) {
+    field.value = d.editing ? state.draft : d.display;
+  }
+  fieldBox.classList.toggle("editing", d.editing);
+  field.setAttribute("aria-valuenow", String(state.value));
+  field.setAttribute("aria-valuetext", d.display);
+  decBtn.classList.toggle("at-bound", d.atMin);
+  incBtn.classList.toggle("at-bound", d.atMax);
+  document.getElementById("rangeFill").style.width = (d.position * 100).toFixed(1) + "%";
+  if (d.editing) {
+    hintEl.textContent = "编辑态：草稿「" + (state.draft || "（空）") + "」尚未提交，value 仍是 " + d.display + "。";
+  } else {
+    hintEl.textContent = "展示态：显示文本由数值派生。点输入框开始编辑草稿，长按 ± 加速，聚焦后滚轮可微调。";
+  }
+  document.getElementById("roValue").textContent = String(state.value);
+  document.getElementById("roDisplay").textContent = d.display;
+  document.getElementById("roStep").textContent = String(d.step);
+  document.getElementById("roPos").textContent = (d.position * 100).toFixed(1) + "%";
+  document.getElementById("roMode").textContent = d.editing ? "编辑草稿" : "展示态";
+  document.getElementById("roRejected").textContent = state.rejectedTotal + " 次";
+  document.getElementById("roClamped").textContent = state.clampedTotal + " 次";
+  document.getElementById("roInvalid").textContent = state.invalidTotal + " 次";
+  syncDecimalChips(); syncStepChips(); syncUnitChips();
+}
+
+render();
+log("就绪：步进、长按加速、滚轮微调、直接打字都可以；到边界再推会被拒绝并计数。");
+</script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线请求旅程 · 数据包穿越虚构系统</title>
+<style>
+/* TUNING
+   主题：深海军蓝机房 + 琥珀数据包；--path 控制未走路径，--trail 控制已走轨迹。
+   状态：journeyProgress（0–1）是唯一状态源。数据包坐标由 SVG 路径
+   getPointAtLength(journeyProgress × 总长) 映射，节点点亮、当前阶段、
+   累计延迟、轨迹描边与时间轴位置全部由它派生，不单独存储。
+   节奏：DURATION_MS 是一倍速走完全程的毫秒数；speed 只改推进速度，不改落点。
+   布局阈值：<=760px 阶段说明与延迟清单改为上下堆叠；减少动效时不自动旅行，
+   数据包只在站点之间跳步，时间轴吸附到站点。
+*/
+:root{
+  --bg:#0d1522; --paper:#16213a; --paper-2:#1b2a47; --ink:#e8eef7; --muted:#93a5c0;
+  --line:#2b3c5e; --path:#33507e; --trail:#57c7e3; --accent:#f2b04e; --accent-ink:#2a1c05;
+  --ok:#5fd68b; --focus:#8ab4ff;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input,select{font:inherit}
+.page{width:min(1120px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--trail);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px);line-height:1.05;font-weight:650}
+.intro{max-width:800px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.transport{display:flex;gap:10px;align-items:center}
+.play-btn{border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);padding:10px 22px;font-weight:750;cursor:pointer;min-width:118px}
+.play-btn:hover:not(:disabled){filter:brightness(1.07)}
+.play-btn:disabled{opacity:.35;cursor:default}
+.step-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);font-size:17px;cursor:pointer;display:grid;place-items:center}
+.step-btn:hover:not(:disabled){border-color:var(--trail);color:var(--trail)}
+.step-btn:disabled{opacity:.32;cursor:default}
+.control{display:grid;gap:7px;color:var(--muted);font-size:13px}
+.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.check{display:flex;gap:8px;align-items:center;padding-bottom:9px;color:var(--ink);font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.reset{margin-left:auto;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.reset:hover{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.timeline-row{display:flex;align-items:center;gap:14px;margin:16px 2px 0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.timeline-row input[type="range"]{flex:1;accent-color:var(--accent);height:28px}
+.stage{margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:10px 10px 2px}
+.stage svg{display:block;width:100%;height:auto}
+.route-base{fill:none;stroke:var(--path);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 12}
+.route-trail{fill:none;stroke:var(--trail);stroke-width:5;stroke-linecap:round}
+.node-ring{fill:var(--paper-2);stroke:var(--line);stroke-width:2;transition:stroke .25s ease,fill .25s ease}
+.node-icon{fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s ease}
+.node-name{fill:var(--muted);font-size:17px;font-weight:700;text-anchor:middle;transition:fill .25s ease}
+.node-role{fill:var(--muted);font-size:12.5px;text-anchor:middle;opacity:.85}
+.node.is-passed .node-ring{stroke:var(--trail)}
+.node.is-passed .node-icon{stroke:var(--trail)}
+.node.is-passed .node-name{fill:var(--ink)}
+.node.is-current .node-ring{fill:#2a3c63;stroke:var(--accent);stroke-width:3}
+.node.is-current .node-icon{stroke:var(--accent)}
+.node.is-current .node-name{fill:var(--accent)}
+.packet-halo{fill:var(--accent);opacity:.22}
+.packet-core{fill:var(--accent);stroke:#ffe1ae;stroke-width:2}
+.packet-label{fill:var(--accent-ink);font-size:11px;font-weight:800;text-anchor:middle}
+.below{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:16px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.stage-kicker{margin:0 0 6px;color:var(--trail);font-size:13px;font-weight:750;letter-spacing:.12em}
+.stage-title{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:27px;font-weight:650;line-height:1.2}
+.stage-desc{margin:0;color:var(--muted);line-height:1.75;min-height:56px}
+.latency-total{display:flex;align-items:baseline;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.latency-total strong{font-size:38px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.latency-total span{color:var(--muted);font-size:13px;line-height:1.5}
+.panel h2{margin:0 0 12px;font-size:15px;letter-spacing:.06em}
+.segments{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.segment{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13.5px;color:var(--muted)}
+.segment .seg-name{color:var(--ink)}
+.segment .seg-ms{font-variant-numeric:tabular-nums}
+.segment .seg-bar{grid-column:1/-1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.segment .seg-fill{height:100%;width:0;background:var(--trail);border-radius:999px}
+.segment.is-done .seg-ms{color:var(--ok)}
+.stations{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.station-btn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
+.station-btn:hover{border-color:var(--trail);color:var(--ink)}
+.station-btn[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+.station-btn.is-passed{color:var(--trail);border-color:var(--path)}
+.readout{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:16px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.note{margin:16px 2px 0;color:var(--muted);line-height:1.75;font-size:14px}
+footer{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.75}
+footer a{color:var(--trail)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:760px){
+  .page{width:calc(100% - 20px)}
+  .below{grid-template-columns:1fr}
+  .reset{margin-left:0}
+  .stage-desc{min-height:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Packet journey · data storytelling</p>
+  <h1>在线请求旅程</h1>
+  <p class="intro">一个请求数据包沿路径穿过虚构系统：客户端、CDN 边缘、网关、应用服务、缓存、数据库。播放、拖动时间轴或逐站步进时，数据包坐标、节点点亮、当前阶段说明与累计延迟全部由同一个进度值派生。系统、节点与延迟数字均为原创虚构。</p>
+
+  <section class="controls" aria-label="旅程控制">
+    <div class="transport">
+      <button class="step-btn" id="prevBtn" type="button" aria-label="退回上一站">←</button>
+      <button class="play-btn" id="playBtn" type="button" aria-pressed="false">▶ 播放旅程</button>
+      <button class="step-btn" id="nextBtn" type="button" aria-label="前进到下一站">→</button>
+    </div>
+    <label class="control">速度
+      <select id="speedSelect" aria-label="播放速度">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+    </label>
+    <label class="check"><input id="reduceMotion" type="checkbox"> 减少动效（逐站步进）</label>
+    <button class="reset" id="reset" type="button">回到起点</button>
+  </section>
+
+  <div class="timeline-row">
+    <span>起点</span>
+    <input id="timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="旅程时间轴，拖动查看任意时刻">
+    <span>终点</span>
+  </div>
+
+  <section class="stage" id="packetJourneyStage" tabindex="0" role="region" aria-label="请求旅程舞台，可用左右方向键逐站步进，空格播放或暂停">
+    <svg id="scene" viewBox="0 0 960 440" role="img" aria-label="虚构系统拓扑：数据包沿路径依次经过客户端、CDN 边缘、网关、应用服务、缓存与数据库">
+      <path class="route-base" id="routeBase" d=""/>
+      <path class="route-trail" id="routeTrail" d=""/>
+      <g id="nodes"></g>
+      <g id="packet">
+        <circle class="packet-halo" r="24"/>
+        <circle class="packet-core" r="14"/>
+        <text class="packet-label" y="4">REQ</text>
+      </g>
+    </svg>
+  </section>
+
+  <div class="stations" id="stations" aria-label="站点索引"></div>
+
+  <div class="below">
+    <section class="panel" aria-label="当前阶段">
+      <p class="stage-kicker" id="stageKicker">第 1 站 / 共 6 站</p>
+      <h2 class="stage-title" id="stageTitle">客户端 · 发起请求</h2>
+      <p class="stage-desc" id="stageDesc"></p>
+      <div class="latency-total">
+        <strong id="latencyTotal">0 ms</strong>
+        <span>累计延迟（虚构数字）<br>全程共 <span id="latencyAll">91</span> ms</span>
+      </div>
+    </section>
+    <section class="panel" aria-label="分段延迟">
+      <h2>分段延迟（虚构）</h2>
+      <ul class="segments" id="segments"></ul>
+    </section>
+  </div>
+
+  <div class="readout" aria-label="状态读数">
+    <span>journeyProgress <strong id="progressReadout">0%</strong></span>
+    <span>packet <strong id="packetReadout">—</strong></span>
+    <span>cumulativeLatency <strong id="latencyReadout">0 ms</strong></span>
+    <span>stationIndex <strong id="stationReadout">0</strong></span>
+    <span>模式 <strong id="modeReadout">travel</strong></span>
+  </div>
+
+  <p class="note">试着拖动时间轴到任意位置：数据包、已走轨迹、节点点亮和累计延迟会一起停在同一时刻，因为它们读的是同一个进度。勾选「减少动效」后不再自动旅行，数据包只在站点之间跳步，时间轴也会吸附到站点。舞台聚焦时可用 ← → 逐站步进、空格播放/暂停、Home / End 直达首尾。</p>
+  <p class="sr-only" id="live" aria-live="polite"></p>
+
+  <footer>
+    灵感来自 fa 收藏的「一个请求的旅程 · System Design」（<a href="https://designed-to-scale.vercel.app/">designed-to-scale.vercel.app</a>）一类数据叙事模式；对方许可未核实/未声明。本实验未打开或参考其具体实现、文本、图解与素材，系统架构、节点、延迟数字、文案与代码全部为 UI-Vault 独立原创虚构，状态只在页面内存，不联网、不保存。
+  </footer>
+</main>
+
+<script>
+// 虚构系统：六个站点与五段延迟全部原创，数字只为叙事节奏服务。
+const stations=[
+  {name:'客户端',role:'发起请求',x:104,y:150,icon:'M-17 12 H17 M-13 12 V-13 H13 V12 M-5 19 H5',
+   desc:'用户点下按钮，浏览器把请求打包成一个数据包，带上目标地址与身份凭证，准备出发。'},
+  {name:'CDN 边缘',role:'就近接入',x:262,y:308,icon:'M0 -16 A16 16 0 1 0 0 16 A16 16 0 1 0 0 -16 M-16 0 H16 M0 -16 C7 -7 7 7 0 16 C-7 7 -7 -7 0 -16',
+   desc:'请求先抵达离用户最近的边缘节点。静态资源若已缓存可直接返回；这次要的是动态数据，继续向源站进发。'},
+  {name:'网关',role:'鉴权与限流',x:420,y:150,icon:'M-15 16 V-6 A15 15 0 0 1 15 -6 V16 M-15 4 H15 M0 -21 V-6',
+   desc:'网关核对凭证、检查配额，并把请求路由到合适的服务。凭证无效的请求会在这里被直接拦下。'},
+  {name:'应用服务',role:'业务处理',x:578,y:308,icon:'M-16 -12 H16 V-2 H-16 Z M-16 3 H16 V13 H-16 Z M-11 -7 H-8 M-11 8 H-8',
+   desc:'服务实例接手请求，执行业务逻辑。它需要一份热点数据，先去问缓存，而不是直接惊动数据库。'},
+  {name:'缓存',role:'热点数据',x:736,y:150,icon:'M3 -18 L-8 2 H1 L-3 18 L9 -3 H0 Z',
+   desc:'缓存里存着最近被频繁读取的数据。命中就能立刻返回；这次恰好未命中，只好继续向数据库要。'},
+  {name:'数据库',role:'持久存储',x:876,y:308,icon:'M-14 -12 A14 6 0 1 0 14 -12 A14 6 0 1 0 -14 -12 M-14 -12 V12 A14 6 0 0 0 14 12 V-12 M-14 0 A14 6 0 0 0 14 0',
+   desc:'数据库查到记录并返回。响应将沿原路折返，途中还会把这份数据写回缓存，让下一次请求少走一程。'}
+];
+const segments=[
+  {ms:18,text:'客户端 → CDN 边缘：最后一公里接入'},
+  {ms:24,text:'CDN 边缘 → 网关：跨区域回源'},
+  {ms:12,text:'网关 → 应用服务：内网路由'},
+  {ms:6,text:'应用服务 → 缓存：同机房查询'},
+  {ms:31,text:'缓存 → 数据库：未命中后的落盘查询'}
+];
+const TOTAL_MS=segments.reduce((sum,s)=>sum+s.ms,0);
+const DURATION_MS=9000;
+
+const routeBase=document.querySelector('#routeBase');
+const routeTrail=document.querySelector('#routeTrail');
+const nodesBox=document.querySelector('#nodes');
+const packet=document.querySelector('#packet');
+const stage=document.querySelector('#packetJourneyStage');
+const timeline=document.querySelector('#timeline');
+const playBtn=document.querySelector('#playBtn');
+const prevBtn=document.querySelector('#prevBtn');
+const nextBtn=document.querySelector('#nextBtn');
+const speedSelect=document.querySelector('#speedSelect');
+const reduceInput=document.querySelector('#reduceMotion');
+const live=document.querySelector('#live');
+const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Catmull-Rom 样条转贝塞尔，让路径平滑穿过每个站点中心。
+function buildPath(points){
+  let d=`M ${points[0].x} ${points[0].y}`;
+  for(let i=0;i<points.length-1;i++){
+    const p0=points[Math.max(0,i-1)],p1=points[i],p2=points[i+1],p3=points[Math.min(points.length-1,i+2)];
+    const c1x=p1.x+(p2.x-p0.x)/6,c1y=p1.y+(p2.y-p0.y)/6;
+    const c2x=p2.x-(p3.x-p1.x)/6,c2y=p2.y-(p3.y-p1.y)/6;
+    d+=` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+const pathD=buildPath(stations);
+routeBase.setAttribute('d',pathD);
+routeTrail.setAttribute('d',pathD);
+const pathLength=routeBase.getTotalLength();
+
+// 站点在路径上的进度位置：采样找距站点中心最近的弧长，步进落点因此精确压在节点上。
+const stationFractions=stations.map(station=>{
+  let best=0,bestDist=Infinity;
+  const samples=2400;
+  for(let i=0;i<=samples;i++){
+    const p=routeBase.getPointAtLength(pathLength*i/samples);
+    const dist=(p.x-station.x)**2+(p.y-station.y)**2;
+    if(dist<bestDist){bestDist=dist;best=i/samples;}
+  }
+  return best;
+});
+stationFractions[0]=0;
+stationFractions[stationFractions.length-1]=1;
+
+nodesBox.innerHTML=stations.map((station,i)=>`
+  <g class="node" data-index="${i}" transform="translate(${station.x} ${station.y})">
+    <circle class="node-ring" r="34"/>
+    <path class="node-icon" d="${station.icon}"/>
+    <text class="node-name" y="${station.y<230?-52:64}">${station.name}</text>
+    <text class="node-role" y="${station.y<230?-32:84}">${station.role}</text>
+  </g>`).join('');
+document.querySelector('#stations').innerHTML=stations.map((station,i)=>
+  `<button class="station-btn" type="button" data-index="${i}" aria-label="跳到第 ${i+1} 站：${station.name}">${i+1}. ${station.name}</button>`).join('');
+document.querySelector('#segments').innerHTML=segments.map((segment,i)=>`
+  <li class="segment" data-index="${i}">
+    <span class="seg-name">${segment.text}</span>
+    <span class="seg-ms">${segment.ms} ms</span>
+    <span class="seg-bar"><span class="seg-fill" style="display:block"></span></span>
+  </li>`).join('');
+document.querySelector('#latencyAll').textContent=TOTAL_MS;
+
+const nodeEls=[...nodesBox.querySelectorAll('.node')];
+const stationBtns=[...document.querySelectorAll('.station-btn')];
+const segmentEls=[...document.querySelectorAll('.segment')];
+const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+
+const state={
+  journeyProgress:0,
+  playing:false,
+  speed:1,
+  manualReduced:false,
+  announcedStation:-1
+};
+let rafId=0;
+let lastTick=0;
+let announceTimer=0;
+const reduced=()=>state.manualReduced||systemReduced.matches;
+
+// 全部呈现状态都从 journeyProgress 派生：坐标、点亮、阶段、累计延迟同源。
+function deriveJourneyState(progress){
+  const point=routeBase.getPointAtLength(progress*pathLength);
+  let stationIndex=0;
+  stationFractions.forEach((fraction,i)=>{if(progress>=fraction-0.0005)stationIndex=i;});
+  const segmentIndex=Math.min(stationIndex,segments.length-1);
+  const from=stationFractions[segmentIndex];
+  const to=stationFractions[segmentIndex+1];
+  const segmentLocal=to>from?clamp((progress-from)/(to-from),0,1):1;
+  let cumulativeLatency=0;
+  segments.forEach((segment,i)=>{
+    if(i<segmentIndex)cumulativeLatency+=segment.ms;
+    else if(i===segmentIndex)cumulativeLatency+=segment.ms*segmentLocal;
+  });
+  const atStation=Math.abs(progress-stationFractions[stationIndex])<0.004||progress>=0.999;
+  return {
+    point,
+    stationIndex,
+    segmentIndex,
+    segmentLocal,
+    cumulativeLatency,
+    atStation,
+    atStart:progress<=0.0005,
+    atEnd:progress>=0.9995
+  };
+}
+
+function render(){
+  const view=deriveJourneyState(state.journeyProgress);
+  packet.setAttribute('transform',`translate(${view.point.x.toFixed(1)} ${view.point.y.toFixed(1)})`);
+  routeTrail.style.strokeDasharray=`${state.journeyProgress*pathLength} ${pathLength}`;
+  nodeEls.forEach((node,i)=>{
+    node.classList.toggle('is-passed',i<view.stationIndex||(i===view.stationIndex&&view.atStation));
+    node.classList.toggle('is-current',i===view.stationIndex);
+  });
+  stationBtns.forEach((btn,i)=>{
+    btn.setAttribute('aria-current',String(i===view.stationIndex));
+    btn.classList.toggle('is-passed',i<view.stationIndex);
+  });
+  segmentEls.forEach((el,i)=>{
+    const fill=i<view.segmentIndex?1:i===view.segmentIndex?view.segmentLocal:0;
+    el.querySelector('.seg-fill').style.width=`${fill*100}%`;
+    el.classList.toggle('is-done',fill>=1);
+  });
+  const station=stations[view.stationIndex];
+  document.querySelector('#stageKicker').textContent=
+    view.atEnd?`旅程完成 · 共 ${stations.length} 站`:`第 ${view.stationIndex+1} 站 / 共 ${stations.length} 站`;
+  document.querySelector('#stageTitle').textContent=view.atStation||view.atEnd
+    ?`${station.name} · ${station.role}`
+    :`前往${stations[view.segmentIndex+1].name}途中`;
+  document.querySelector('#stageDesc').textContent=view.atStation||view.atEnd
+    ?station.desc
+    :`${segments[view.segmentIndex].text}，本段虚构延迟 ${segments[view.segmentIndex].ms} ms，数据包正在途中。`;
+  document.querySelector('#latencyTotal').textContent=`${Math.round(view.cumulativeLatency)} ms`;
+  document.querySelector('#progressReadout').textContent=`${Math.round(state.journeyProgress*100)}%`;
+  document.querySelector('#packetReadout').textContent=`(${Math.round(view.point.x)}, ${Math.round(view.point.y)})`;
+  document.querySelector('#latencyReadout').textContent=`${Math.round(view.cumulativeLatency)} ms`;
+  document.querySelector('#stationReadout').textContent=view.stationIndex;
+  document.querySelector('#modeReadout').textContent=reduced()?'stepped':'travel';
+  if(document.activeElement!==timeline){
+    timeline.value=Math.round(state.journeyProgress*1000);
+  }
+  prevBtn.disabled=view.atStart;
+  nextBtn.disabled=view.atEnd;
+  playBtn.disabled=reduced();
+  speedSelect.disabled=reduced();
+  playBtn.textContent=state.playing?'⏸ 暂停':'▶ 播放旅程';
+  playBtn.setAttribute('aria-pressed',String(state.playing));
+  if(view.stationIndex!==state.announcedStation&&view.atStation){
+    state.announcedStation=view.stationIndex;
+    window.clearTimeout(announceTimer);
+    announceTimer=window.setTimeout(()=>{
+      live.textContent=`到达第 ${view.stationIndex+1} 站：${station.name}，累计延迟 ${Math.round(view.cumulativeLatency)} 毫秒（虚构）`;
+    },300);
+  }
+}
+
+// 唯一写入入口：所有输入（播放、拖动、步进、键盘）都只改 journeyProgress。
+function setJourneyProgress(progress){
+  state.journeyProgress=clamp(progress,0,1);
+  render();
+}
+function stepToStation(index){
+  stopPlaying();
+  const target=clamp(index,0,stations.length-1);
+  setJourneyProgress(stationFractions[target]);
+}
+function stopPlaying(){
+  state.playing=false;
+  window.cancelAnimationFrame(rafId);
+}
+function tick(now){
+  if(!state.playing)return;
+  const dt=now-lastTick;
+  lastTick=now;
+  const next=state.journeyProgress+dt*state.speed/DURATION_MS;
+  if(next>=1){
+    setJourneyProgress(1);
+    stopPlaying();
+    render();
+    return;
+  }
+  setJourneyProgress(next);
+  rafId=window.requestAnimationFrame(tick);
+}
+function togglePlay(){
+  if(reduced())return;
+  if(state.playing){
+    stopPlaying();
+    render();
+    return;
+  }
+  if(state.journeyProgress>=0.9995)setJourneyProgress(0);
+  state.playing=true;
+  lastTick=performance.now();
+  rafId=window.requestAnimationFrame(tick);
+  render();
+}
+
+playBtn.addEventListener('click',togglePlay);
+prevBtn.addEventListener('click',()=>{
+  const view=deriveJourneyState(state.journeyProgress);
+  stepToStation(view.atStation?view.stationIndex-1:view.stationIndex);
+});
+nextBtn.addEventListener('click',()=>{
+  const view=deriveJourneyState(state.journeyProgress);
+  stepToStation(view.stationIndex+1);
+});
+stationBtns.forEach(btn=>btn.addEventListener('click',()=>stepToStation(Number(btn.dataset.index))));
+timeline.addEventListener('input',()=>{
+  stopPlaying();
+  let progress=Number(timeline.value)/1000;
+  if(reduced()){
+    // 减少动效：时间轴吸附到最近站点，不停留在半路。
+    progress=stationFractions.reduce((best,fraction)=>
+      Math.abs(fraction-progress)<Math.abs(best-progress)?fraction:best,stationFractions[0]);
+    timeline.value=Math.round(progress*1000);
+  }
+  setJourneyProgress(progress);
+});
+speedSelect.addEventListener('change',()=>{state.speed=Number(speedSelect.value);});
+function applyMode(){
+  if(reduced()){
+    stopPlaying();
+    // 切入减少动效时吸附到最近站点，保证只停在站点上。
+    const nearest=stationFractions.reduce((best,fraction)=>
+      Math.abs(fraction-state.journeyProgress)<Math.abs(best-state.journeyProgress)?fraction:best,stationFractions[0]);
+    state.journeyProgress=nearest;
+  }
+  render();
+}
+reduceInput.addEventListener('change',()=>{
+  state.manualReduced=reduceInput.checked;
+  applyMode();
+});
+systemReduced.addEventListener?.('change',applyMode);
+document.querySelector('#reset').addEventListener('click',()=>{
+  stepToStation(0);
+  live.textContent='已回到旅程起点：客户端';
+});
+stage.addEventListener('keydown',event=>{
+  const view=deriveJourneyState(state.journeyProgress);
+  if(event.key==='ArrowRight'){event.preventDefault();stepToStation(view.stationIndex+1);}
+  if(event.key==='ArrowLeft'){event.preventDefault();stepToStation(view.atStation?view.stationIndex-1:view.stationIndex);}
+  if(event.key==='Home'){event.preventDefault();stepToStation(0);}
+  if(event.key==='End'){event.preventDefault();stepToStation(stations.length-1);}
+  if(event.key===' '){event.preventDefault();togglePlay();}
+});
+
+applyMode();
+</script>
+</body>
+</html>

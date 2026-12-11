@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线流体泼溅 · 速度场注入与染料衰减派生</title>
+<style>
+/* TUNING
+   主题：暖纸面 + 深海青舞台，与 hyperspeed-lab / flowing-menu-lab 同族；
+   场景为虚构「雾港染料池」，--focus 是键盘焦点环。
+   状态事实：60×36 粗网格每格只存速度 (u,v) 与染料量 dye；
+   全局只存模拟时钟、采样队列、参数与计数。颜色、染料总量、
+   总动量、峰值速度与活跃格数全部由 deriveSplashState 同源派生。
+   注入：指针采样带模拟时间戳入队，固定步长处理到期采样；
+   相邻采样构成线段，速度低于 60px/s 视为静止悬停不注入并计数，
+   否则沿线段按余弦衰减泼溅动量与染料，划得越快注入越强。
+   推进：半拉格朗日平流（回溯点双线性采样）→ 邻居扩散 →
+   压力投影（Jacobi 16 迭代使速度场近似无散）→ 指数衰减 →
+   边界环吸收。衰减移除量与边界吸收量分别累计，
+   与注入总量、当前总量常驻对照守恒口径。
+   减少动效：场推进冻结、只呈现静态染料场，注入采样被抑制并计数；
+   手动单步仍可推进一小段场演化。
+   布局阈值：<=860px 双栏堆叠；<=560px 读数与计数收紧。
+*/
+:root{
+  --bg:#f0ede6; --panel:#fffdf8; --ink:#26241d; --muted:#5f5a4c;
+  --line:#d8d2c2; --accent:#0f766e; --focus:#b45309;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#splashStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#07151d;padding:14px;overflow:hidden}
+#splashStage:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
+#fluidCanvas{display:block;width:100%;aspect-ratio:720/432;border-radius:10px;background:#041018;touch-action:pan-y}
+.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.side h2{margin:0 0 12px;font-size:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.control-group{margin:0 0 14px}
+.control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented button{border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 16px;font-size:14px;color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
+.counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.counters span{color:var(--muted)}
+.counters strong{font-variant-numeric:tabular-nums}
+.footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.75}
+.footer a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:560px){.counters{grid-template-columns:1fr}.card,.side{padding:16px}}
+@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">Curated Lab · Splash Cursor</p>
+  <h1>在线流体泼溅 · 速度场注入与染料衰减派生</h1>
+  <p class="intro">指针划过染料池时向粗网格速度场注入动量与染料，染料随速度场平流、扩散并衰减。每格只存速度与染料量，颜色、总量与峰值速度全部由网格状态派生；静止悬停不注入，划得越快注入越强。场景虚构原创，不保存。</p>
+
+  <div class="layout">
+    <section class="card" aria-label="流体泼溅舞台">
+      <h2 class="card-title">虚构雾港染料池</h2>
+      <p class="card-sub">在舞台内移动指针搅动染料；也可以聚焦舞台，用方向键移动虚拟指针同样注入，空格暂停或继续。</p>
+      <div id="splashStage" tabindex="0" role="application"
+           aria-label="流体泼溅：指针移动向速度场注入动量与染料；键盘方向键移动虚拟指针同样注入，空格暂停或继续">
+        <p class="stage-scene" id="sceneLabel">染料池 · 衰减中</p>
+        <canvas id="fluidCanvas" width="720" height="432" aria-hidden="true"></canvas>
+      </div>
+      <p class="stage-hint">指针移动不播报；键盘移动、暂停、单步、参数切换与重置经 aria-live 播报。染料总量与注入、衰减、边界吸收三笔账常驻对照。</p>
+    </section>
+
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>派生读数</h2>
+      <dl class="readout">
+        <dt>阶段</dt><dd id="readPhase">—</dd>
+        <dt>染料总量</dt><dd id="readDye">—</dd>
+        <dt>总动量</dt><dd id="readMomentum">—</dd>
+        <dt>峰值速度</dt><dd id="readPeak">—</dd>
+        <dt>活跃格数</dt><dd id="readActive">—</dd>
+        <dt>染料质心</dt><dd id="readCentroid">—</dd>
+        <dt>当前参数</dt><dd id="readParams">—</dd>
+      </dl>
+
+      <div class="control-group">
+        <span class="control-label" id="radiusLabel">注入半径</span>
+        <div class="segmented" role="group" aria-labelledby="radiusLabel" id="radiusGroup">
+          <button type="button" data-radius="24" aria-pressed="false">24px</button>
+          <button type="button" data-radius="42" aria-pressed="true">42px</button>
+          <button type="button" data-radius="60" aria-pressed="false">60px</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="decayLabel">衰减率（每秒）</span>
+        <div class="segmented" role="group" aria-labelledby="decayLabel" id="decayGroup">
+          <button type="button" data-decay="0.25" aria-pressed="false">0.25 慢</button>
+          <button type="button" data-decay="0.5" aria-pressed="true">0.5 中</button>
+          <button type="button" data-decay="0.9" aria-pressed="false">0.9 快</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="advectLabel">平流步长倍率</span>
+        <div class="segmented" role="group" aria-labelledby="advectLabel" id="advectGroup">
+          <button type="button" data-advect="0.6" aria-pressed="false">×0.6</button>
+          <button type="button" data-advect="1" aria-pressed="true">×1</button>
+          <button type="button" data-advect="1.6" aria-pressed="false">×1.6</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="pauseBtn">暂停</button>
+        <button type="button" class="btn" id="stepBtn">单步推进</button>
+        <button type="button" class="btn" id="sweepBtn">模拟划过</button>
+        <button type="button" class="btn" id="resetBtn">重置</button>
+      </div>
+
+      <h2>计数</h2>
+      <div class="counters">
+        <div><span>注入段数</span><strong id="countInject">0</strong></div>
+        <div><span>静止抑制</span><strong id="countSuppressed">0</strong></div>
+        <div><span>染料注入总量</span><strong id="countDyeIn">0</strong></div>
+        <div><span>衰减移除量</span><strong id="countDecay">0</strong></div>
+        <div><span>边界吸收量</span><strong id="countBoundary">0</strong></div>
+        <div><span>键盘移动</span><strong id="countKeys">0</strong></div>
+        <div><span>模拟划过</span><strong id="countSweep">0</strong></div>
+        <div><span>丢弃步数</span><strong id="countDropped">0</strong></div>
+      </div>
+      <p class="stage-hint">口径备忘：半拉格朗日平流不严格守恒染料总量，压力投影只压低速度散度，注入、衰减与边界吸收三笔账与当前总量只作近似对照；均匀染料场无注入时衰减严格按指数口径。减少动效冻结场推进，只呈现静态染料场。</p>
+    </aside>
+  </div>
+
+  <p class="footer">灵感来自 React Bits 的 SplashCursor 一类流体泼溅光标效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「指针划过注入动量与染料、染料随速度场平流衰减」的概念，网格场注入、平流与衰减派生口径、场景文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
+  <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* ===== 纯模型层（无 DOM 依赖，可抽出做数值断言） ===== */
+const COLS = 60;
+const ROWS = 36;
+const CELL = 12;
+const STAGE_WIDTH = COLS * CELL;
+const STAGE_HEIGHT = ROWS * CELL;
+const STEP_SECONDS = 1 / 120;
+const MAX_STEPS_PER_FRAME = 24;
+const MIN_INJECT_SPEED = 60;      // px/s，低于此视为静止悬停
+const MAX_CELL_SPEED = 90;        // 格/秒，注入速度上限
+const DYE_CAP = 1.6;              // 单格染料上限
+const MAX_SAMPLE_GAP = .25;       // 秒，超过视为新一笔
+const DIFFUSE_DYE = .04;
+const DIFFUSE_VEL = .02;
+const PRESSURE_ITERATIONS = 16;
+const BOUNDARY_DYE_RATE = 2.2;    // 边界环染料吸收率 /秒
+const BOUNDARY_VEL_RATE = 6;      // 边界环速度吸收率 /秒
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function cellIndex(x, y) { return y * COLS + x; }
+
+function seedDye(state) {
+  const blobs = [
+    { x: 18, y: 12, amp: .95, sigma: 4 },
+    { x: 42, y: 24, amp: .85, sigma: 5 }
+  ];
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      let d = 0;
+      for (const b of blobs) {
+        const dx = x - b.x, dy = y - b.y;
+        d += b.amp * Math.exp(-(dx * dx + dy * dy) / (2 * b.sigma * b.sigma));
+      }
+      state.dye[cellIndex(x, y)] = d;
+    }
+  }
+}
+
+function createState(options) {
+  const o = options || {};
+  const state = {
+    u: new Float32Array(COLS * ROWS),
+    v: new Float32Array(COLS * ROWS),
+    dye: new Float32Array(COLS * ROWS),
+    scratchU: new Float32Array(COLS * ROWS),
+    scratchV: new Float32Array(COLS * ROWS),
+    scratchDye: new Float32Array(COLS * ROWS),
+    pressure: new Float32Array(COLS * ROWS),
+    divergence: new Float32Array(COLS * ROWS),
+    injectRadiusPx: o.injectRadiusPx == null ? 42 : o.injectRadiusPx,
+    decayRate: o.decayRate == null ? .5 : o.decayRate,
+    advectScale: o.advectScale == null ? 1 : o.advectScale,
+    simTime: 0,
+    stepTotal: 0,
+    frameTimeTotal: 0,
+    stepsDone: 0,
+    sampleQueue: [],
+    lastSample: null,
+    lastInjectTime: -Infinity,
+    paused: false,
+    reducedMotion: !!o.reducedMotion,
+    injectTotal: 0,
+    suppressedTotal: 0,
+    dyeInjectedTotal: 0,
+    decayRemovedTotal: 0,
+    boundaryAbsorbedTotal: 0,
+    droppedStepTotal: 0,
+    initialDyeTotal: 0
+  };
+  seedDye(state);
+  state.initialDyeTotal = totalDye(state);
+  return state;
+}
+
+function totalDye(state) {
+  let sum = 0;
+  for (let i = 0; i < state.dye.length; i++) sum += state.dye[i];
+  return sum;
+}
+
+function queueSample(state, x, y, t, stroke) {
+  state.sampleQueue.push({ x, y, t, stroke: stroke || 0 });
+  state.sampleQueue.sort((a, b) => a.t - b.t);
+}
+
+function splatAt(state, px, py, velX, velY, dyeAmount) {
+  const radiusCells = state.injectRadiusPx / CELL;
+  const cx = px / CELL, cy = py / CELL;
+  const x0 = Math.max(0, Math.floor(cx - radiusCells));
+  const x1 = Math.min(COLS - 1, Math.ceil(cx + radiusCells));
+  const y0 = Math.max(0, Math.floor(cy - radiusCells));
+  const y1 = Math.min(ROWS - 1, Math.ceil(cy + radiusCells));
+  let added = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const dx = x + .5 - cx, dy = y + .5 - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist >= radiusCells) continue;
+      const w = .5 * (1 + Math.cos(Math.PI * dist / radiusCells));
+      const i = cellIndex(x, y);
+      const blend = w * .6;
+      state.u[i] += (velX - state.u[i]) * blend;
+      state.v[i] += (velY - state.v[i]) * blend;
+      const before = state.dye[i];
+      state.dye[i] = Math.min(DYE_CAP, before + w * dyeAmount);
+      added += state.dye[i] - before;
+    }
+  }
+  return added;
+}
+
+function injectSegment(state, x0, y0, x1, y1, dtSample) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const length = Math.hypot(dx, dy);
+  const speed = length / Math.max(dtSample, 1 / 240);
+  if (length < 2 || speed < MIN_INJECT_SPEED) {
+    state.suppressedTotal++;
+    return false;
+  }
+  let velX = dx / Math.max(dtSample, 1 / 240) / CELL;
+  let velY = dy / Math.max(dtSample, 1 / 240) / CELL;
+  const cellSpeed = Math.hypot(velX, velY);
+  if (cellSpeed > MAX_CELL_SPEED) {
+    velX *= MAX_CELL_SPEED / cellSpeed;
+    velY *= MAX_CELL_SPEED / cellSpeed;
+  }
+  const speedFactor = clamp(speed / 1000, .3, 1);
+  const dyeAmount = .3 * speedFactor;
+  const spacing = Math.max(6, state.injectRadiusPx / 2);
+  const splats = Math.max(1, Math.ceil(length / spacing));
+  for (let s = 0; s <= splats; s++) {
+    const f = s / splats;
+    state.dyeInjectedTotal += splatAt(state, x0 + dx * f, y0 + dy * f, velX, velY, dyeAmount);
+  }
+  state.injectTotal++;
+  state.lastInjectTime = state.simTime;
+  return true;
+}
+
+function processSamples(state, upToTime) {
+  while (state.sampleQueue.length && state.sampleQueue[0].t <= upToTime) {
+    const s = state.sampleQueue.shift();
+    const prev = state.lastSample;
+    if (prev && prev.stroke === s.stroke && s.t - prev.t <= MAX_SAMPLE_GAP && s.t > prev.t) {
+      injectSegment(state, prev.x, prev.y, s.x, s.y, s.t - prev.t);
+    }
+    state.lastSample = s;
+  }
+}
+
+function sampleBilinear(field, x, y) {
+  const cx = clamp(x, 0, COLS - 1), cy = clamp(y, 0, ROWS - 1);
+  const x0 = Math.floor(cx), y0 = Math.floor(cy);
+  const x1 = Math.min(COLS - 1, x0 + 1), y1 = Math.min(ROWS - 1, y0 + 1);
+  const fx = cx - x0, fy = cy - y0;
+  const top = field[cellIndex(x0, y0)] * (1 - fx) + field[cellIndex(x1, y0)] * fx;
+  const bottom = field[cellIndex(x0, y1)] * (1 - fx) + field[cellIndex(x1, y1)] * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+
+function advectField(state) {
+  const dt = STEP_SECONDS * state.advectScale;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = cellIndex(x, y);
+      const backX = x - state.u[i] * dt;
+      const backY = y - state.v[i] * dt;
+      state.scratchU[i] = sampleBilinear(state.u, backX, backY);
+      state.scratchV[i] = sampleBilinear(state.v, backX, backY);
+      state.scratchDye[i] = sampleBilinear(state.dye, backX, backY);
+    }
+  }
+  state.u.set(state.scratchU);
+  state.v.set(state.scratchV);
+  state.dye.set(state.scratchDye);
+}
+
+function diffuseField(state) {
+  const diffuse = (field, scratch, mix) => {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const i = cellIndex(x, y);
+        const left = field[cellIndex(Math.max(0, x - 1), y)];
+        const right = field[cellIndex(Math.min(COLS - 1, x + 1), y)];
+        const up = field[cellIndex(x, Math.max(0, y - 1))];
+        const down = field[cellIndex(x, Math.min(ROWS - 1, y + 1))];
+        scratch[i] = field[i] + ((left + right + up + down) / 4 - field[i]) * mix;
+      }
+    }
+    field.set(scratch);
+  };
+  diffuse(state.dye, state.scratchDye, DIFFUSE_DYE);
+  diffuse(state.u, state.scratchU, DIFFUSE_VEL);
+  diffuse(state.v, state.scratchV, DIFFUSE_VEL);
+}
+
+function projectVelocity(state) {
+  // 压力投影：Jacobi 迭代解泊松方程，减去压力梯度使速度场近似无散，
+  // 否则注入速度的散度会让半拉格朗日平流凭空吞掉染料。
+  const { u, v, pressure: p, divergence: div } = state;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = cellIndex(x, y);
+      const uL = u[cellIndex(Math.max(0, x - 1), y)];
+      const uR = u[cellIndex(Math.min(COLS - 1, x + 1), y)];
+      const vU = v[cellIndex(x, Math.max(0, y - 1))];
+      const vD = v[cellIndex(x, Math.min(ROWS - 1, y + 1))];
+      div[i] = (uR - uL + vD - vU) / 2;
+      p[i] = 0;
+    }
+  }
+  for (let iter = 0; iter < PRESSURE_ITERATIONS; iter++) {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const i = cellIndex(x, y);
+        const pL = p[cellIndex(Math.max(0, x - 1), y)];
+        const pR = p[cellIndex(Math.min(COLS - 1, x + 1), y)];
+        const pU = p[cellIndex(x, Math.max(0, y - 1))];
+        const pD = p[cellIndex(x, Math.min(ROWS - 1, y + 1))];
+        state.scratchDye[i] = (pL + pR + pU + pD - div[i]) / 4;
+      }
+    }
+    p.set(state.scratchDye);
+  }
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = cellIndex(x, y);
+      u[i] -= (p[cellIndex(Math.min(COLS - 1, x + 1), y)] - p[cellIndex(Math.max(0, x - 1), y)]) / 2;
+      v[i] -= (p[cellIndex(x, Math.min(ROWS - 1, y + 1))] - p[cellIndex(x, Math.max(0, y - 1))]) / 2;
+    }
+  }
+}
+
+function decayField(state) {
+  const dyeFactor = Math.exp(-state.decayRate * STEP_SECONDS);
+  state.decayRemovedTotal += totalDye(state) * (1 - dyeFactor);
+  const velFactor = Math.exp(-state.decayRate * .7 * STEP_SECONDS);
+  for (let i = 0; i < state.dye.length; i++) {
+    state.dye[i] *= dyeFactor;
+    state.u[i] *= velFactor;
+    state.v[i] *= velFactor;
+  }
+}
+
+function absorbBoundary(state) {
+  const dyeFactor = Math.exp(-BOUNDARY_DYE_RATE * STEP_SECONDS);
+  const velFactor = Math.exp(-BOUNDARY_VEL_RATE * STEP_SECONDS);
+  const absorb = (x, y) => {
+    const i = cellIndex(x, y);
+    state.boundaryAbsorbedTotal += state.dye[i] * (1 - dyeFactor);
+    state.dye[i] *= dyeFactor;
+    state.u[i] *= velFactor;
+    state.v[i] *= velFactor;
+  };
+  for (let x = 0; x < COLS; x++) { absorb(x, 0); absorb(x, ROWS - 1); }
+  for (let y = 1; y < ROWS - 1; y++) { absorb(0, y); absorb(COLS - 1, y); }
+}
+
+function stepOnce(state, force) {
+  if (state.reducedMotion && !force) {
+    // 冻结场推进：到期采样被抑制并计数，网格状态不变。
+    const upTo = state.simTime + STEP_SECONDS;
+    while (state.sampleQueue.length && state.sampleQueue[0].t <= upTo) {
+      const s = state.sampleQueue.shift();
+      const prev = state.lastSample;
+      if (prev && prev.stroke === s.stroke && s.t > prev.t) state.suppressedTotal++;
+      state.lastSample = s;
+    }
+    state.simTime += STEP_SECONDS;
+    state.stepTotal++;
+    return;
+  }
+  processSamples(state, state.simTime + STEP_SECONDS);
+  advectField(state);
+  diffuseField(state);
+  projectVelocity(state);
+  decayField(state);
+  absorbBoundary(state);
+  state.simTime += STEP_SECONDS;
+  state.stepTotal++;
+}
+
+function advance(state, frameSeconds, force) {
+  if (state.paused && !force) return 0;
+  state.frameTimeTotal += frameSeconds;
+  const targetSteps = Math.floor(state.frameTimeTotal / STEP_SECONDS + 1e-6);
+  let steps = targetSteps - state.stepsDone;
+  if (steps <= 0) return 0;
+  state.stepsDone = targetSteps;
+  if (steps > MAX_STEPS_PER_FRAME) {
+    state.droppedStepTotal += steps - MAX_STEPS_PER_FRAME;
+    steps = MAX_STEPS_PER_FRAME;
+  }
+  for (let i = 0; i < steps; i++) stepOnce(state, force);
+  return steps;
+}
+
+function manualStep(state, steps) {
+  const n = steps || 12;
+  for (let i = 0; i < n; i++) stepOnce(state, true);
+  // 手动推进消耗模拟时间，同步帧时钟避免恢复后追赶。
+  state.frameTimeTotal = Math.max(state.frameTimeTotal, state.simTime);
+  state.stepsDone = Math.max(state.stepsDone, Math.floor(state.frameTimeTotal / STEP_SECONDS + 1e-6));
+  return n;
+}
+
+function simulateSweep(state) {
+  const stroke = 9000 + state.stepTotal;
+  const start = state.simTime + .05;
+  const points = 84;
+  for (let i = 0; i <= points; i++) {
+    const f = i / points;
+    const x = 60 + f * (STAGE_WIDTH - 120);
+    const y = STAGE_HEIGHT / 2 + Math.sin(f * Math.PI * 3) * 120;
+    queueSample(state, x, y, start + f * 1.4, stroke);
+  }
+  return points + 1;
+}
+
+function deriveSplashState(state) {
+  let dye = 0, momentum = 0, peak = 0, active = 0, cx = 0, cy = 0;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = cellIndex(x, y);
+      const d = state.dye[i];
+      dye += d;
+      cx += d * (x + .5) * CELL;
+      cy += d * (y + .5) * CELL;
+      const speed = Math.hypot(state.u[i], state.v[i]);
+      momentum += speed;
+      if (speed > peak) peak = speed;
+      if (d > .02) active++;
+    }
+  }
+  const phase = state.reducedMotion ? '静态染料场'
+    : state.paused ? '已暂停'
+    : state.simTime - state.lastInjectTime < .25 ? '注入中'
+    : dye < .5 ? '近乎静止' : '衰减中';
+  return {
+    totalDye: dye,
+    momentum,
+    peakSpeed: peak,
+    activeCells: active,
+    centroid: dye > 0 ? { x: cx / dye, y: cy / dye } : null,
+    phase
+  };
+}
+
+/* ===== DOM 层 ===== */
+const stage = document.getElementById('splashStage');
+const canvas = document.getElementById('fluidCanvas');
+const ctx = canvas.getContext('2d');
+const fieldCanvas = document.createElement('canvas');
+fieldCanvas.width = COLS;
+fieldCanvas.height = ROWS;
+const fieldCtx = fieldCanvas.getContext('2d');
+const liveRegion = document.getElementById('liveRegion');
+const sceneLabel = document.getElementById('sceneLabel');
+const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let state = createState({ reducedMotion: reducedQuery.matches });
+let strokeId = 1;
+let pointerPos = null;      // {x,y,virtual}
+let virtualPos = null;
+let lastQueuedT = -Infinity;
+let keyTotal = 0;
+let sweepTotal = 0;
+let paramTotal = 0;
+let pauseTotal = 0;
+
+function announce(text) { liveRegion.textContent = text; }
+
+function nextSampleTime(spacing) {
+  const t = Math.max(state.simTime, lastQueuedT + (spacing || 1 / 240));
+  lastQueuedT = t;
+  return t;
+}
+
+function stagePoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: clamp((event.clientX - rect.left) / rect.width * STAGE_WIDTH, 0, STAGE_WIDTH),
+    y: clamp((event.clientY - rect.top) / rect.height * STAGE_HEIGHT, 0, STAGE_HEIGHT)
+  };
+}
+
+stage.addEventListener('pointerenter', (event) => {
+  strokeId++;
+  const p = stagePoint(event);
+  pointerPos = { x: p.x, y: p.y, virtual: false };
+  queueSample(state, p.x, p.y, nextSampleTime(), strokeId);
+});
+stage.addEventListener('pointermove', (event) => {
+  const p = stagePoint(event);
+  pointerPos = { x: p.x, y: p.y, virtual: false };
+  queueSample(state, p.x, p.y, nextSampleTime(), strokeId);
+});
+stage.addEventListener('pointerleave', () => {
+  strokeId++;
+  pointerPos = virtualPos ? { x: virtualPos.x, y: virtualPos.y, virtual: true } : null;
+});
+
+stage.addEventListener('focus', () => {
+  if (!virtualPos) virtualPos = { x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2 };
+  if (!pointerPos) pointerPos = { x: virtualPos.x, y: virtualPos.y, virtual: true };
+});
+stage.addEventListener('blur', () => {
+  strokeId++;
+  virtualPos = null;
+  if (pointerPos && pointerPos.virtual) pointerPos = null;
+});
+stage.addEventListener('keydown', (event) => {
+  const step = event.shiftKey ? 72 : 24;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[event.key]) {
+    event.preventDefault();
+    if (!virtualPos) virtualPos = { x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2 };
+    queueSample(state, virtualPos.x, virtualPos.y, nextSampleTime(.04), 5000);
+    virtualPos.x = clamp(virtualPos.x + moves[event.key][0], 0, STAGE_WIDTH);
+    virtualPos.y = clamp(virtualPos.y + moves[event.key][1], 0, STAGE_HEIGHT);
+    queueSample(state, virtualPos.x, virtualPos.y, nextSampleTime(.04), 5000);
+    pointerPos = { x: virtualPos.x, y: virtualPos.y, virtual: true };
+    keyTotal++;
+    announce('虚拟指针移动并注入，位置 ' + Math.round(virtualPos.x) + '，' + Math.round(virtualPos.y));
+  } else if (event.key === ' ') {
+    event.preventDefault();
+    togglePause();
+  }
+});
+
+function colorFor(dye, speed) {
+  const t = clamp(dye / 1.15, 0, 1);
+  const glow = clamp(speed / 60, 0, .35);
+  // 深海青底 → 青绿 → 青蓝 → 品红，速度附加亮度
+  const stops = [[4, 16, 24], [13, 84, 92], [20, 184, 166], [56, 189, 248], [232, 121, 249]];
+  const pos = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(pos));
+  const f = pos - i;
+  const r = stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f;
+  const g = stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f;
+  const b = stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f;
+  return [clamp(r + glow * 160, 0, 255), clamp(g + glow * 160, 0, 255), clamp(b + glow * 160, 0, 255)];
+}
+
+function render() {
+  const image = fieldCtx.createImageData(COLS, ROWS);
+  for (let i = 0; i < COLS * ROWS; i++) {
+    const speed = Math.hypot(state.u[i], state.v[i]);
+    const [r, g, b] = colorFor(state.dye[i], speed);
+    image.data[i * 4] = r;
+    image.data[i * 4 + 1] = g;
+    image.data[i * 4 + 2] = b;
+    image.data[i * 4 + 3] = 255;
+  }
+  fieldCtx.putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fieldCanvas, 0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+  if (pointerPos) {
+    ctx.beginPath();
+    ctx.arc(pointerPos.x, pointerPos.y, state.injectRadiusPx, 0, Math.PI * 2);
+    ctx.strokeStyle = pointerPos.virtual ? 'rgba(251,191,36,.85)' : 'rgba(94,234,212,.55)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(pointerPos.x, pointerPos.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = pointerPos.virtual ? '#fbbf24' : '#5eead4';
+    ctx.fill();
+  }
+  const derived = deriveSplashState(state);
+  sceneLabel.textContent = '染料池 · ' + derived.phase;
+  document.getElementById('readPhase').textContent = derived.phase;
+  document.getElementById('readDye').textContent = derived.totalDye.toFixed(1) + '（初始 ' + state.initialDyeTotal.toFixed(1) + '）';
+  document.getElementById('readMomentum').textContent = derived.momentum.toFixed(1) + ' 格/秒';
+  document.getElementById('readPeak').textContent = derived.peakSpeed.toFixed(1) + ' 格/秒';
+  document.getElementById('readActive').textContent = derived.activeCells + ' / ' + (COLS * ROWS);
+  document.getElementById('readCentroid').textContent = derived.centroid
+    ? Math.round(derived.centroid.x) + '，' + Math.round(derived.centroid.y) : '—';
+  document.getElementById('readParams').textContent =
+    '半径 ' + state.injectRadiusPx + 'px · 衰减 ' + state.decayRate + '/秒 · 平流 ×' + state.advectScale;
+  document.getElementById('countInject').textContent = state.injectTotal;
+  document.getElementById('countSuppressed').textContent = state.suppressedTotal;
+  document.getElementById('countDyeIn').textContent = state.dyeInjectedTotal.toFixed(1);
+  document.getElementById('countDecay').textContent = state.decayRemovedTotal.toFixed(1);
+  document.getElementById('countBoundary').textContent = state.boundaryAbsorbedTotal.toFixed(1);
+  document.getElementById('countKeys').textContent = keyTotal;
+  document.getElementById('countSweep').textContent = sweepTotal;
+  document.getElementById('countDropped').textContent = state.droppedStepTotal;
+}
+
+function togglePause() {
+  state.paused = !state.paused;
+  pauseTotal++;
+  document.getElementById('pauseBtn').textContent = state.paused ? '继续' : '暂停';
+  announce(state.paused ? '已暂停场推进' : '继续场推进');
+}
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('stepBtn').addEventListener('click', () => {
+  manualStep(state, 12);
+  announce('手动单步推进 0.1 秒');
+  render();
+});
+document.getElementById('sweepBtn').addEventListener('click', () => {
+  simulateSweep(state);
+  sweepTotal++;
+  announce(state.reducedMotion ? '减少动效下模拟划过被抑制' : '模拟划过已排队注入');
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  const keep = {
+    injectRadiusPx: state.injectRadiusPx,
+    decayRate: state.decayRate,
+    advectScale: state.advectScale,
+    reducedMotion: state.reducedMotion
+  };
+  state = createState(keep);
+  lastQueuedT = -Infinity;
+  document.getElementById('pauseBtn').textContent = '暂停';
+  announce('染料池已重置');
+  render();
+});
+
+function bindSegmented(groupId, attr, apply, label) {
+  const group = document.getElementById(groupId);
+  group.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-pressed', 'true');
+    apply(parseFloat(btn.dataset[attr]));
+    paramTotal++;
+    announce(label + '已切换为 ' + btn.textContent.trim());
+    render();
+  });
+}
+bindSegmented('radiusGroup', 'radius', (v) => { state.injectRadiusPx = v; }, '注入半径');
+bindSegmented('decayGroup', 'decay', (v) => { state.decayRate = v; }, '衰减率');
+bindSegmented('advectGroup', 'advect', (v) => { state.advectScale = v; }, '平流步长');
+
+reducedQuery.addEventListener('change', (event) => {
+  state.reducedMotion = event.matches;
+  announce(event.matches ? '减少动效：场推进冻结，只呈现静态染料场' : '恢复场推进');
+});
+
+let lastFrame = performance.now();
+function frame(now) {
+  const elapsed = Math.min(.25, (now - lastFrame) / 1000);
+  lastFrame = now;
+  advance(state, elapsed);
+  render();
+  requestAnimationFrame(frame);
+}
+render();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

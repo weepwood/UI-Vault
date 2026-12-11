@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线剪贴板 · 复制反馈与回退口径</title>
+<style>
+/* TUNING
+   主题：纸面米白 + 深蓝强调；--accent 控制复制按钮与成功反馈，
+   --warn 只用于手动复制回退，不把失败伪装成成功。
+   状态：state.copiedValue 是唯一“已复制”事实，state.resetAt 是
+   唯一回退期限；按钮文案、图标、剩余时间与当前反馈全部由
+   deriveClipboardState 派生。pendingValue / fallbackValue 只表示
+   尝试中与失败待手动处理，绝不冒充 copiedValue。
+   输入：一切复制走 commitCopy 单入口；真实调用
+   navigator.clipboard.writeText。重复复制重置期限，复制不同值时
+   旧反馈立即让位，异步旧结果以 requestToken 作废。
+   布局阈值：<=860px 双栏堆叠；减少动效时关闭按钮与进度过渡。
+*/
+:root{
+  --bg:#edf1f5; --panel:#fffdf8; --panel-2:#eef3f7; --ink:#1d2a38;
+  --muted:#647386; --line:#d5dee7; --accent:#2457c5; --accent-soft:#dbeafe;
+  --success:#087f5b; --success-soft:#d3f9e5; --warn:#9a5b13; --warn-soft:#fff3d6;
+  --focus:#7c3aed; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:860px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#clipboardStage{display:grid;gap:11px}
+.copy-row{border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fff;transition:border-color .16s ease,background .16s ease}
+.copy-row[data-state="copied"]{border-color:var(--success);background:var(--success-soft)}
+.copy-row[data-state="fallback"]{border-color:var(--warn);background:var(--warn-soft)}
+.copy-row[data-state="pending"]{border-color:var(--accent);background:var(--accent-soft)}
+.row-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:9px}
+.row-name{font-weight:750}
+.row-kind{color:var(--muted);font-size:12.5px}
+.value-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+.value-input{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);color:var(--ink);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+.value-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.copy-btn{min-width:112px;border:1px solid var(--accent);border-radius:11px;background:var(--accent);color:#fff;padding:10px 14px;cursor:pointer;font-weight:700;transition:background .16s ease,transform .16s ease}
+.copy-btn:hover{transform:translateY(-1px)}
+.copy-btn:focus-visible,.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.copy-row[data-state="copied"] .copy-btn{background:var(--success);border-color:var(--success)}
+.copy-row[data-state="fallback"] .copy-btn{background:#fff;color:var(--warn);border-color:var(--warn)}
+.copy-btn[aria-disabled="true"]{opacity:.58;cursor:wait}
+.feedback-line{display:flex;justify-content:space-between;gap:12px;min-height:1.55em;margin-top:8px;color:var(--muted);font-size:12.5px;line-height:1.55}
+.feedback-line strong{color:var(--success)}
+.copy-row[data-state="fallback"] .feedback-line strong{color:var(--warn)}
+.progress{height:4px;margin-top:7px;border-radius:999px;background:rgba(29,42,56,.1);overflow:hidden}
+.progress-bar{height:100%;width:0;background:var(--success);transition:width .12s linear}
+.notice{margin:16px 0 0;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.7;background:var(--panel-2)}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:19px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip,.toggle{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip[aria-pressed="true"],.toggle[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;overflow-wrap:anywhere}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.value-line{grid-template-columns:1fr}.copy-btn{width:100%}}
+@media (prefers-reduced-motion:reduce){.copy-row,.copy-btn,.progress-bar{transition:none}.copy-btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Clipboard</p>
+  <h1>在线剪贴板 · 复制反馈与回退口径</h1>
+  <p class="intro">学 Ark UI 一类 Clipboard 的反馈状态机：<strong>单个 copiedValue 与回退期限是事实源</strong>。重复复制会重置计时，复制另一个值时旧反馈立即让位；真实写入失败则选中文本请你手动复制，绝不把失败显示成“已复制”。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="clipboardTitle">
+      <h2 class="card-title" id="clipboardTitle">虚构分享面板</h2>
+      <p class="card-sub">以下邀请码、链接、色值与命令均为本地虚构占位。点击会真实调用浏览器剪贴板；页面本身不保存复制历史，刷新即清空计数。</p>
+      <div id="clipboardStage"></div>
+      <p class="notice" id="fallbackNotice">回退口径：权限拒绝、非安全上下文或浏览器不支持 Clipboard API 时，页面会选中对应文本并提示按 Ctrl/⌘+C；这只是一次手动选择，不代表已经复制。</p>
+    </section>
+
+    <aside class="side">
+      <div class="controls">
+        <div>
+          <p class="group-label">反馈停留时间</p>
+          <div class="chips" id="durationChips" role="group" aria-label="反馈停留时间"></div>
+        </div>
+        <div>
+          <p class="group-label">失败路径演示</p>
+          <button class="toggle" type="button" id="forceFallbackBtn" aria-pressed="false">模拟剪贴板拒绝</button>
+        </div>
+        <dl class="readout" id="readout"></dl>
+      </div>
+      <p class="log" id="log" aria-live="polite"></p>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 Ark UI 的 Clipboard 组件方向（<a href="https://ark-ui.com/docs/components/clipboard" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；copiedValue / resetAt 状态模型、回退与计数口径、虚构文本均为原创。页面不联网、不保存复制历史；真实剪贴板内容由浏览器管理。
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* 状态单源：copiedValue 是唯一已复制事实，resetAt 是唯一回退期限。
+   pendingValue 与 fallbackValue 不等于成功；按钮、剩余时间、读数
+   全部由 deriveClipboardState 派生。counters 只做审计。 */
+const ITEMS = [
+  { id: 'invite', name: '团队邀请码', kind: '虚构邀请码', value: 'VAULT-DEMO-7K2P' },
+  { id: 'share', name: '分享链接', kind: '虚构链接', value: 'https://example.invalid/vault/share/demo-042' },
+  { id: 'color', name: '品牌色值', kind: '虚构色值', value: '#2457C5' },
+  { id: 'command', name: '安装命令', kind: '虚构命令', value: 'npm install @example/vault-demo' }
+];
+const DURATIONS = [1200, 2000, 3500];
+const state = {
+  copiedValue: null,
+  resetAt: null,
+  pendingValue: null,
+  fallbackValue: null,
+  feedbackMs: 2000,
+  forceFallback: false,
+  requestToken: 0,
+  counters: {
+    attemptTotal: 0,
+    successTotal: 0,
+    repeatTotal: 0,
+    switchTotal: 0,
+    fallbackTotal: 0,
+    resetTotal: 0,
+    staleResultTotal: 0
+  }
+};
+
+const stage = document.getElementById('clipboardStage');
+const durationChips = document.getElementById('durationChips');
+const forceFallbackBtn = document.getElementById('forceFallbackBtn');
+const readout = document.getElementById('readout');
+const logEl = document.getElementById('log');
+let resetTimer = null;
+let tickTimer = null;
+const rowByValue = new Map();
+
+function itemForValue(value) {
+  return ITEMS.find(item => item.value === value) || null;
+}
+
+function deriveClipboardState(now = Date.now()) {
+  const remainingMs = state.copiedValue === null || state.resetAt === null
+    ? 0 : Math.max(0, state.resetAt - now);
+  const copiedItem = itemForValue(state.copiedValue);
+  const fallbackItem = itemForValue(state.fallbackValue);
+  const pendingItem = itemForValue(state.pendingValue);
+  return {
+    copiedItem,
+    fallbackItem,
+    pendingItem,
+    remainingMs,
+    progress: state.copiedValue === null ? 0 : remainingMs / state.feedbackMs,
+    phase: state.pendingValue !== null ? 'pending'
+      : state.copiedValue !== null ? 'copied'
+      : state.fallbackValue !== null ? 'fallback' : 'idle',
+    clipboardAvailable: Boolean(window.isSecureContext && navigator.clipboard?.writeText)
+  };
+}
+
+function rowState(item, derived) {
+  if (state.pendingValue === item.value) return 'pending';
+  if (state.copiedValue === item.value) return 'copied';
+  if (state.fallbackValue === item.value) return 'fallback';
+  return 'idle';
+}
+
+function buildRows() {
+  ITEMS.forEach(item => {
+    const row = document.createElement('article');
+    row.className = 'copy-row';
+    row.dataset.value = item.value;
+
+    const head = document.createElement('div');
+    head.className = 'row-head';
+    const name = document.createElement('span');
+    name.className = 'row-name';
+    name.textContent = item.name;
+    const kind = document.createElement('span');
+    kind.className = 'row-kind';
+    kind.textContent = item.kind;
+    head.append(name, kind);
+
+    const line = document.createElement('div');
+    line.className = 'value-line';
+    const input = document.createElement('input');
+    input.className = 'value-input';
+    input.value = item.value;
+    input.readOnly = true;
+    input.setAttribute('aria-label', `${item.name}文本`);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-btn';
+    button.addEventListener('click', () => commitCopy(item));
+    line.append(input, button);
+
+    const feedback = document.createElement('div');
+    feedback.className = 'feedback-line';
+    const message = document.createElement('span');
+    const remaining = document.createElement('span');
+    feedback.append(message, remaining);
+
+    const progress = document.createElement('div');
+    progress.className = 'progress';
+    progress.setAttribute('aria-hidden', 'true');
+    const bar = document.createElement('div');
+    bar.className = 'progress-bar';
+    progress.appendChild(bar);
+
+    row.append(head, line, feedback, progress);
+    stage.appendChild(row);
+    rowByValue.set(item.value, { row, input, button, message, remaining, bar });
+  });
+}
+
+function buildControls() {
+  DURATIONS.forEach(ms => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.dataset.ms = String(ms);
+    chip.textContent = `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} 秒`;
+    chip.setAttribute('aria-pressed', String(ms === state.feedbackMs));
+    chip.addEventListener('click', () => setFeedbackDuration(ms));
+    durationChips.appendChild(chip);
+  });
+  forceFallbackBtn.addEventListener('click', () => {
+    state.forceFallback = !state.forceFallback;
+    forceFallbackBtn.setAttribute('aria-pressed', String(state.forceFallback));
+    logEl.textContent = state.forceFallback
+      ? '已开启模拟拒绝：下一次复制将进入手动复制回退。'
+      : '已关闭模拟拒绝：恢复真实剪贴板写入。';
+    render();
+  });
+}
+
+function clearTimers() {
+  if (resetTimer !== null) window.clearTimeout(resetTimer);
+  if (tickTimer !== null) window.clearInterval(tickTimer);
+  resetTimer = null;
+  tickTimer = null;
+}
+
+function scheduleReset(token) {
+  clearTimers();
+  const delay = Math.max(0, state.resetAt - Date.now());
+  resetTimer = window.setTimeout(() => expireFeedback(token), delay);
+  tickTimer = window.setInterval(render, 100);
+}
+
+function expireFeedback(token) {
+  if (token !== state.requestToken || state.copiedValue === null) {
+    state.counters.staleResultTotal += 1;
+    return;
+  }
+  const item = itemForValue(state.copiedValue);
+  state.copiedValue = null;
+  state.resetAt = null;
+  state.counters.resetTotal += 1;
+  clearTimers();
+  logEl.textContent = `「${item?.name || '文本'}」的已复制反馈已超时复位。`;
+  render();
+}
+
+async function writeClipboard(value) {
+  if (state.forceFallback) throw new Error('Simulated clipboard denial');
+  if (!window.isSecureContext || !navigator.clipboard?.writeText) {
+    throw new Error('Clipboard API unavailable');
+  }
+  await navigator.clipboard.writeText(value);
+}
+
+async function commitCopy(item) {
+  const previousValue = state.copiedValue;
+  const wasRepeat = previousValue === item.value;
+  const wasSwitch = previousValue !== null && !wasRepeat;
+  const token = ++state.requestToken;
+  state.counters.attemptTotal += 1;
+  state.pendingValue = item.value;
+  state.fallbackValue = null;
+
+  // 复制不同值时旧反馈立即让位；重复复制保留成功态直到新写入确认，
+  // 随后以新 resetAt 重置完整停留时间。
+  if (wasSwitch) {
+    state.copiedValue = null;
+    state.resetAt = null;
+    clearTimers();
+  }
+  render();
+
+  try {
+    await writeClipboard(item.value);
+    if (token !== state.requestToken) {
+      state.counters.staleResultTotal += 1;
+      return;
+    }
+    state.pendingValue = null;
+    state.copiedValue = item.value;
+    state.resetAt = Date.now() + state.feedbackMs;
+    state.counters.successTotal += 1;
+    if (wasRepeat) state.counters.repeatTotal += 1;
+    if (wasSwitch) state.counters.switchTotal += 1;
+    scheduleReset(token);
+    logEl.textContent = wasRepeat
+      ? `已再次复制「${item.name}」，反馈计时已重置。`
+      : `已复制「${item.name}」。`;
+  } catch (error) {
+    if (token !== state.requestToken) {
+      state.counters.staleResultTotal += 1;
+      return;
+    }
+    state.pendingValue = null;
+    state.copiedValue = null;
+    state.resetAt = null;
+    state.fallbackValue = item.value;
+    state.counters.fallbackTotal += 1;
+    clearTimers();
+    logEl.textContent = `未能自动复制「${item.name}」：文本已选中，请按 Ctrl/⌘+C 手动复制。页面没有保存这段文本。`;
+    render();
+    const refs = rowByValue.get(item.value);
+    refs.input.focus();
+    refs.input.select();
+    return;
+  }
+  render();
+}
+
+function setFeedbackDuration(ms) {
+  state.feedbackMs = ms;
+  durationChips.querySelectorAll('.chip').forEach(chip => {
+    chip.setAttribute('aria-pressed', String(Number(chip.dataset.ms) === ms));
+  });
+  if (state.copiedValue !== null) {
+    state.resetAt = Date.now() + ms;
+    scheduleReset(state.requestToken);
+    logEl.textContent = `反馈停留时间已改为 ${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} 秒，当前计时已重置。`;
+  }
+  render();
+}
+
+function render() {
+  const derived = deriveClipboardState();
+  ITEMS.forEach(item => {
+    const refs = rowByValue.get(item.value);
+    const phase = rowState(item, derived);
+    refs.row.dataset.state = phase;
+    refs.button.setAttribute('aria-disabled', String(phase === 'pending'));
+    refs.button.disabled = phase === 'pending';
+    refs.button.textContent = phase === 'copied' ? '✓ 已复制'
+      : phase === 'pending' ? '… 复制中'
+      : phase === 'fallback' ? '↻ 重试复制' : '⧉ 复制';
+    refs.button.setAttribute('aria-label', phase === 'copied'
+      ? `${item.name}已复制，再次点击可重新复制`
+      : `复制${item.name}`);
+    refs.message.innerHTML = phase === 'copied' ? '<strong>已复制到剪贴板</strong>'
+      : phase === 'pending' ? '正在请求浏览器写入…'
+      : phase === 'fallback' ? '<strong>未自动复制</strong> · 文本已选中，请手动复制'
+      : '尚未复制';
+    refs.remaining.textContent = phase === 'copied'
+      ? `${(derived.remainingMs / 1000).toFixed(1)} 秒后复位` : '';
+    refs.bar.style.width = phase === 'copied' ? `${derived.progress * 100}%` : '0%';
+  });
+
+  const rows = [
+    ['当前阶段', derived.phase],
+    ['copiedValue', state.copiedValue || '（无）'],
+    ['当前反馈', derived.copiedItem?.name || '（无）'],
+    ['剩余反馈', state.copiedValue ? `${derived.remainingMs} ms` : '—'],
+    ['Clipboard API', derived.clipboardAvailable ? '可用' : '不可用 / 非安全上下文'],
+    ['尝试 / 成功', `${state.counters.attemptTotal} / ${state.counters.successTotal}`],
+    ['重复复制重置', `${state.counters.repeatTotal} 次`],
+    ['切换值让位', `${state.counters.switchTotal} 次`],
+    ['失败回退', `${state.counters.fallbackTotal} 次`],
+    ['超时复位', `${state.counters.resetTotal} 次`],
+    ['旧异步结果作废', `${state.counters.staleResultTotal} 次`]
+  ];
+  readout.replaceChildren(...rows.map(([label, value]) => {
+    const wrap = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = value;
+    wrap.append(dt, dd);
+    return wrap;
+  }));
+}
+
+buildRows();
+buildControls();
+render();
+</script>
+</body>
+</html>

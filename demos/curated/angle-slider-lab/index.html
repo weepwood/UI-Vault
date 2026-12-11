@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在线角度滑杆 · 圆盘拖动与角度派生</title>
+<style>
+/* TUNING
+   主题：深青圆盘 + 米白面板；--accent 控制弧线、指针与主读数。
+   状态：state.angle（0–359°）是唯一角度事实源，正北为 0°、顺时针为正；
+   刻度位置、指针方向、弧线填充、八方位文案、扇区范围、对向角与
+   数值读数全部由 deriveAngleState 派生，不回存第二份呈现状态。
+   输入：指针位置以 atan2(dx, -dy) 反查角度；吸附档位 1°/15°/45°
+   只决定指针落点如何取整，切换档位不改当前 angle。键盘方向键
+   精确 ±1°、Shift ±15°，不被吸附吞掉。跨过正北（359°↔0°）
+   按方向分别计数；圆心死区内的指针不提交并计数。
+   布局阈值：<=860px 双栏堆叠；减少动效时关闭指针过渡。
+*/
+:root{
+  --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --ink:#21312f;
+  --muted:#66736f; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --accent-ink:#ffffff; --focus:#2563eb; --warn:#9a5b13;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit}
+.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
+.intro{max-width:850px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.dial-wrap{display:grid;justify-items:center;gap:10px}
+#angleSliderStage{display:block;width:min(430px,100%);height:auto;touch-action:none;cursor:grab;border-radius:50%}
+#angleSliderStage:active{cursor:grabbing}
+#angleSliderStage:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+.dial-face{fill:#f8f5ec;stroke:var(--line);stroke-width:1.5}
+.dial-track{fill:none;stroke:#dbe5df;stroke-width:14;stroke-linecap:round}
+.dial-arc{fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round}
+.tick{stroke:#9fb3aa;stroke-width:2;stroke-linecap:round}
+.tick.major{stroke:#5f7a70;stroke-width:3}
+.tick-label{fill:var(--muted);font-size:12px;font-weight:650;text-anchor:middle;dominant-baseline:middle}
+.cardinal-label{fill:var(--ink);font-size:14px;font-weight:800;text-anchor:middle;dominant-baseline:middle}
+.needle-group{transform-box:view-box;transform-origin:center;transition:transform .18s ease}
+.needle-group.no-transition{transition:none}
+.needle{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.needle-tail{stroke:#9fb3aa;stroke-width:4;stroke-linecap:round}
+.thumb{fill:var(--panel);stroke:var(--accent);stroke-width:5}
+.hub{fill:var(--ink);stroke:var(--panel);stroke-width:3}
+.center-angle{fill:var(--ink);font-size:34px;font-weight:800;text-anchor:middle}
+.center-direction{fill:var(--accent);font-size:16px;font-weight:800;text-anchor:middle}
+.hint{margin:0;color:var(--muted);font-size:13px;line-height:1.7;text-align:center;min-height:1.7em}
+.hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.controls{display:grid;gap:18px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
+.readout{margin:0;display:grid;gap:8px;font-size:13.5px}
+.readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.readout dt{color:var(--muted)}
+.readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right}
+.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer a{color:var(--focus)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.needle-group{transition:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">Curated Lab · Angle Slider</p>
+  <h1>在线角度滑杆 · 圆盘拖动与角度派生</h1>
+  <p class="intro">学 Ark UI 一类 AngleSlider 的状态模型：<strong>一个 angle 是唯一事实源</strong>，正北为 0°、顺时针为正；指针、弧线、八方位文案与读数全部现算派生。拖动圆盘任意位置试试，跨过正北会被单独计数；切换吸附档位只改变下一次指针落点，不会偷偷改掉当前角度。</p>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="dialTitle">
+      <h2 class="card-title" id="dialTitle">虚构展厅射灯 · 朝向</h2>
+      <p class="card-sub">本地虚构演示：角度只留在页面内存，不连接真实设备。圆心附近是死区，指针太靠近圆心时不提交。</p>
+      <div class="dial-wrap">
+        <svg id="angleSliderStage" viewBox="0 0 360 360" tabindex="0" role="slider"
+             aria-label="射灯朝向角度" aria-valuemin="0" aria-valuemax="359"
+             aria-valuenow="45" aria-valuetext="东北，45 度"
+             aria-describedby="dialHelp">
+          <circle class="dial-face" cx="180" cy="180" r="158"></circle>
+          <circle class="dial-track" cx="180" cy="180" r="124"></circle>
+          <path class="dial-arc" id="dialArc" d=""></path>
+          <g id="tickLayer" aria-hidden="true"></g>
+          <g class="needle-group" id="needleGroup" aria-hidden="true">
+            <line class="needle-tail" x1="180" y1="180" x2="180" y2="216"></line>
+            <line class="needle" x1="180" y1="180" x2="180" y2="72"></line>
+            <circle class="thumb" cx="180" cy="56" r="15"></circle>
+          </g>
+          <circle class="hub" cx="180" cy="180" r="9" aria-hidden="true"></circle>
+          <text class="center-angle" id="centerAngle" x="180" y="244">45°</text>
+          <text class="center-direction" id="centerDirection" x="180" y="270">东北</text>
+        </svg>
+        <p class="hint" id="hint" aria-live="polite"></p>
+        <div class="actions" aria-label="角度步进">
+          <button class="btn" type="button" data-step="-15">−15°</button>
+          <button class="btn" type="button" data-step="-1">−1°</button>
+          <button class="btn" type="button" data-step="1">+1°</button>
+          <button class="btn" type="button" data-step="15">+15°</button>
+          <button class="btn" type="button" id="resetBtn">回到东北 45°</button>
+        </div>
+        <p class="sr-only" id="dialHelp">方向键每次调整 1 度，按住 Shift 每次调整 15 度；Home 回到正北，End 到 359 度。</p>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="controls">
+        <div>
+          <p class="group-label">指针吸附档位</p>
+          <div class="chips" id="snapChips" role="group" aria-label="指针吸附档位"></div>
+        </div>
+        <div>
+          <p class="group-label">八方位落点</p>
+          <div class="chips" id="directionChips" role="group" aria-label="八方位落点"></div>
+        </div>
+        <dl class="readout" id="readout"></dl>
+      </div>
+      <p class="log" id="log" aria-live="polite"></p>
+    </aside>
+  </div>
+
+  <footer>
+    灵感来自 Ark UI 的 AngleSlider 组件方向（<a href="https://ark-ui.com/docs/components/angle-slider" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；坐标口径、吸附与跨北计数规则、文案均为原创。射灯朝向为本地虚构演示，不联网、不保存、不控制真实设备。
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* 状态单源：angle 为唯一角度事实；snapStep 是输入口径，counters 是
+   跨北与死区的审计计数。其余呈现全部由 deriveAngleState 派生。 */
+const CENTER = 180;
+const TRACK_RADIUS = 124;
+const DEAD_ZONE_RATIO = 0.18;
+const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+const SNAP_STEPS = [1, 15, 45];
+const state = {
+  angle: 45,
+  snapStep: 15,
+  counters: {
+    wrapClockwiseTotal: 0,
+    wrapCounterTotal: 0,
+    centerIgnoredTotal: 0
+  }
+};
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const stage = document.getElementById('angleSliderStage');
+const tickLayer = document.getElementById('tickLayer');
+const dialArc = document.getElementById('dialArc');
+const needleGroup = document.getElementById('needleGroup');
+const centerAngle = document.getElementById('centerAngle');
+const centerDirection = document.getElementById('centerDirection');
+const hint = document.getElementById('hint');
+const logEl = document.getElementById('log');
+const readout = document.getElementById('readout');
+const snapChips = document.getElementById('snapChips');
+const directionChips = document.getElementById('directionChips');
+
+function normalizeAngle(value) {
+  return ((Math.round(value) % 360) + 360) % 360;
+}
+
+function polar(angle, radius) {
+  const radians = angle * Math.PI / 180;
+  return {
+    x: CENTER + radius * Math.sin(radians),
+    y: CENTER - radius * Math.cos(radians)
+  };
+}
+
+function arcPath(angle) {
+  if (angle === 0) return '';
+  const start = polar(0, TRACK_RADIUS);
+  const end = polar(angle, TRACK_RADIUS);
+  const largeArc = angle > 180 ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${TRACK_RADIUS} ${TRACK_RADIUS} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+function deriveAngleState() {
+  const angle = normalizeAngle(state.angle);
+  const directionIndex = Math.floor(((angle + 22.5) % 360) / 45);
+  const sectorStart = normalizeAngle(directionIndex * 45 - 22.5);
+  const sectorEnd = normalizeAngle(directionIndex * 45 + 22.5);
+  return {
+    angle,
+    radians: angle * Math.PI / 180,
+    directionIndex,
+    direction: DIRECTIONS[directionIndex],
+    sectorStart,
+    sectorEnd,
+    opposite: normalizeAngle(angle + 180),
+    circlePercent: angle / 360 * 100,
+    thumb: polar(angle, TRACK_RADIUS),
+    arc: arcPath(angle)
+  };
+}
+
+function buildTicks() {
+  const svgNs = 'http://www.w3.org/2000/svg';
+  for (let angle = 0; angle < 360; angle += 15) {
+    const major = angle % 45 === 0;
+    const inner = polar(angle, major ? 104 : 110);
+    const outer = polar(angle, 117);
+    const line = document.createElementNS(svgNs, 'line');
+    line.setAttribute('x1', inner.x.toFixed(2));
+    line.setAttribute('y1', inner.y.toFixed(2));
+    line.setAttribute('x2', outer.x.toFixed(2));
+    line.setAttribute('y2', outer.y.toFixed(2));
+    line.setAttribute('class', major ? 'tick major' : 'tick');
+    tickLayer.appendChild(line);
+    if (major) {
+      const labelPoint = polar(angle, 145);
+      const text = document.createElementNS(svgNs, 'text');
+      text.setAttribute('x', labelPoint.x.toFixed(2));
+      text.setAttribute('y', labelPoint.y.toFixed(2));
+      text.setAttribute('class', angle % 90 === 0 ? 'cardinal-label' : 'tick-label');
+      text.textContent = angle % 90 === 0 ? DIRECTIONS[angle / 45] : `${angle}°`;
+      tickLayer.appendChild(text);
+    }
+  }
+}
+
+function buildChips() {
+  for (const step of SNAP_STEPS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.dataset.snapStep = String(step);
+    button.textContent = step === 1 ? '1° 精确' : `${step}° 吸附`;
+    button.addEventListener('click', () => setSnapStep(step));
+    snapChips.appendChild(button);
+  }
+  DIRECTIONS.forEach((direction, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.dataset.directionIndex = String(index);
+    button.textContent = direction;
+    button.addEventListener('click', () => commitAngle(index * 45, { source: 'preset' }));
+    directionChips.appendChild(button);
+  });
+}
+
+function render(message) {
+  const derived = deriveAngleState();
+  dialArc.setAttribute('d', derived.arc);
+  needleGroup.style.transform = `rotate(${derived.angle}deg)`;
+  centerAngle.textContent = `${derived.angle}°`;
+  centerDirection.textContent = derived.direction;
+  stage.setAttribute('aria-valuenow', String(derived.angle));
+  stage.setAttribute('aria-valuetext', `${derived.direction}，${derived.angle} 度`);
+
+  for (const button of snapChips.children) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.snapStep) === state.snapStep));
+  }
+  for (const button of directionChips.children) {
+    const index = Number(button.dataset.directionIndex);
+    button.setAttribute('aria-pressed', String(index === derived.directionIndex && derived.angle === index * 45));
+  }
+
+  const rows = [
+    ['当前角度', `${derived.angle}°`],
+    ['方向', `${derived.direction}（${derived.sectorStart}°–${derived.sectorEnd}° 扇区）`],
+    ['弧线填充', `${derived.circlePercent.toFixed(1)}%`],
+    ['对向角', `${derived.opposite}°`],
+    ['指针吸附', `${state.snapStep}°`],
+    ['顺时针跨北', `${state.counters.wrapClockwiseTotal} 次`],
+    ['逆时针跨北', `${state.counters.wrapCounterTotal} 次`],
+    ['圆心死区忽略', `${state.counters.centerIgnoredTotal} 次`]
+  ];
+  readout.replaceChildren(...rows.map(([term, value]) => {
+    const row = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = term;
+    dd.textContent = value;
+    row.append(dt, dd);
+    return row;
+  }));
+
+  hint.innerHTML = `当前朝向 <strong>${derived.direction} ${derived.angle}°</strong>；拖动圆盘或用方向键调整。`;
+  if (message) logEl.textContent = message;
+}
+
+function commitAngle(rawAngle, options = {}) {
+  const previous = state.angle;
+  const previousDirection = deriveAngleState().directionIndex;
+  let next = normalizeAngle(rawAngle);
+  if (options.snap) {
+    next = normalizeAngle(Math.round(next / state.snapStep) * state.snapStep);
+  }
+
+  let wrapMessage = '';
+  if (previous >= 270 && next <= 90 && previous !== next) {
+    state.counters.wrapClockwiseTotal += 1;
+    wrapMessage = `顺时针跨过正北（${previous}° → ${next}°），累计 ${state.counters.wrapClockwiseTotal} 次。`;
+  } else if (previous <= 90 && next >= 270 && previous !== next) {
+    state.counters.wrapCounterTotal += 1;
+    wrapMessage = `逆时针跨过正北（${previous}° → ${next}°），累计 ${state.counters.wrapCounterTotal} 次。`;
+  }
+
+  state.angle = next;
+  const derived = deriveAngleState();
+  if (wrapMessage && !reducedMotion.matches) {
+    // 跨北时不让指针沿长弧倒转回 0°，本帧直接落点。
+    needleGroup.classList.add('no-transition');
+    render(wrapMessage);
+    requestAnimationFrame(() => needleGroup.classList.remove('no-transition'));
+    return derived;
+  }
+
+  let message = '';
+  if (wrapMessage) message = wrapMessage;
+  else if (derived.directionIndex !== previousDirection) {
+    message = `方向扇区切换为${derived.direction}（${derived.angle}°）。`;
+  } else if (options.source === 'preset') {
+    message = `已落到${derived.direction} ${derived.angle}°。`;
+  }
+  render(message);
+  return derived;
+}
+
+function angleFromPointer(event) {
+  const rect = stage.getBoundingClientRect();
+  const scaleX = 360 / rect.width;
+  const scaleY = 360 / rect.height;
+  const x = (event.clientX - rect.left) * scaleX;
+  const y = (event.clientY - rect.top) * scaleY;
+  const dx = x - CENTER;
+  const dy = y - CENTER;
+  const distance = Math.hypot(dx, dy);
+  if (distance < TRACK_RADIUS * DEAD_ZONE_RATIO) return null;
+  return normalizeAngle(Math.atan2(dx, -dy) * 180 / Math.PI);
+}
+
+let draggingPointerId = null;
+function handlePointer(event) {
+  const angle = angleFromPointer(event);
+  if (angle === null) {
+    state.counters.centerIgnoredTotal += 1;
+    render(`指针进入圆心死区，本次不提交（累计忽略 ${state.counters.centerIgnoredTotal} 次）。`);
+    return;
+  }
+  commitAngle(angle, { snap: true, source: 'pointer' });
+}
+
+stage.addEventListener('pointerdown', event => {
+  draggingPointerId = event.pointerId;
+  stage.setPointerCapture(event.pointerId);
+  stage.focus();
+  handlePointer(event);
+});
+stage.addEventListener('pointermove', event => {
+  if (event.pointerId === draggingPointerId) handlePointer(event);
+});
+function endPointer(event) {
+  if (event.pointerId === draggingPointerId) draggingPointerId = null;
+}
+stage.addEventListener('pointerup', endPointer);
+stage.addEventListener('pointercancel', endPointer);
+
+stage.addEventListener('keydown', event => {
+  const step = event.shiftKey ? 15 : 1;
+  let next = null;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = state.angle + step;
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = state.angle - step;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = 359;
+  if (next === null) return;
+  event.preventDefault();
+  commitAngle(next, { source: 'keyboard' });
+});
+
+function setSnapStep(step) {
+  state.snapStep = step;
+  render(`指针吸附已切到 ${step}°；当前角度保持 ${state.angle}°，下一次指针落点才按新档位取整。`);
+}
+
+for (const button of document.querySelectorAll('[data-step]')) {
+  button.addEventListener('click', () => {
+    commitAngle(state.angle + Number(button.dataset.step), { source: 'button' });
+  });
+}
+document.getElementById('resetBtn').addEventListener('click', () => {
+  commitAngle(45, { source: 'preset' });
+});
+
+buildTicks();
+buildChips();
+render('初始朝向为东北 45°；吸附档位默认 15°，键盘步进始终精确。');
+</script>
+</body>
+</html>
