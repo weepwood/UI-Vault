@@ -1260,5 +1260,53 @@ window.UI_VAULT_DESIGN_RESOURCES = [
       "可复制"
     ],
     "badge": "源码"
+  },
+  {
+    "id": "w3c-clipboard-write-text",
+    "title": "W3C · Clipboard API 写入",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "W3C",
+    "url": "https://www.w3.org/TR/clipboard-apis/#dom-clipboard-writetext",
+    "summary": "异步剪贴板写入的完成与拒绝条件。",
+    "usage": "分别对「复制给 AI」和「复制源码」断言实际写入内容；权限拒绝时给出可手动复制的原文，不显示成功。",
+    "tags": [
+      "剪贴板",
+      "错误恢复",
+      "交互验收"
+    ],
+    "badge": "W3C 规范"
+  },
+  {
+    "id": "wcag-status-messages",
+    "title": "W3C · WCAG 状态消息",
+    "kind": "doc",
+    "topic": "Web 质量",
+    "source": "W3C WAI",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html",
+    "summary": "解释怎样让辅助技术感知状态变化，且不必转移焦点。",
+    "usage": "用可播报的状态消息说明复制了哪种内容；正常反馈不抢焦点，键盘仍能从原按钮继续。",
+    "tags": [
+      "无障碍",
+      "状态消息",
+      "键盘"
+    ],
+    "badge": "官方指南"
+  },
+  {
+    "id": "aria-apg-tabs",
+    "title": "W3C APG · 标签页交互",
+    "kind": "doc",
+    "topic": "组件",
+    "source": "W3C WAI",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/tabs/",
+    "summary": "标签页的焦点、选中状态、面板关系和键盘规则；区分自动与手动激活。",
+    "usage": "预览或源码面板存在明显加载延迟时优先手动激活；验证快速切换后复制的仍是当前资产的指定内容。",
+    "tags": [
+      "标签页",
+      "键盘",
+      "焦点"
+    ],
+    "badge": "官方指南"
   }
 ];
