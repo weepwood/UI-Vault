@@ -37,7 +37,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
       <button id="preview-search" className="topbar-search-action" type="button"
         aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K"
         aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={String(searchOpen)}
-        onClick={onSearch}><Icon name="search"/></button>
+        onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
       {onParameters&&<button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">
