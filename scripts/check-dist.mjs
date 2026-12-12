@@ -69,7 +69,9 @@ const bundleSentinels={
   './ui/preview-toolbar.css':'.topbar-project',
   './ui/directory-controls.css':'.project-panel',
   './ui/continuous-disclosure.css':'.ui-continuous-disclosure',
-  './ui/layout-motion.css':'.ui-animated-tabs'
+  './ui/layout-motion.css':'.ui-animated-tabs',
+  './ui/workbench-visual.css':'.topbar-search-copy',
+  './ui/workbench-motion.css':'.category-indicator'
 };
 for(const [componentPath,sentinel] of Object.entries(bundleSentinels)){
   assert.ok(versionedCSS.includes(sentinel),'主站 CSS 合并产物缺少组件样式：'+componentPath);
