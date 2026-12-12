@@ -640,7 +640,7 @@ function WorkbenchPortals({nodes}){
       projects={state.projects} groupByProject={state.sort==='project'} groupBy={state.groupBy}
       scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
       loading={state.loading}/>,nodes.gallery)}
-    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels}
+    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
       previewMode={state.previewSize} customWidth={state.customWidth}
       onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
       versionId={state.versionId} onChangeVersion={changeVersion}
@@ -651,7 +651,7 @@ function WorkbenchPortals({nodes}){
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>,nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
-      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
+      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
@@ -674,6 +674,7 @@ function WorkbenchPortals({nodes}){
     </a></>,nodes.sidebarDestinations)}
     {createPortal(notice,nodes.toast)}
     <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
+      showcaseAssets={dialogOpen?state.assets:[]}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
       componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[]}
