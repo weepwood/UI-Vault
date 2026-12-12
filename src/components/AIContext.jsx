@@ -17,7 +17,7 @@ export function AIQuickCopy({asset,version,notify,onCopyText}){
    const result=await prepared;
    controller.signal.throwIfAborted();
    notify(message(result));
-  }catch(error){if(!controller.signal.aborted){notify('未能复制 AI 资料，请打开项目说明直接复制或下载。'+(error.message?' '+error.message:''));controller.abort();pending.current=null;setBusy(false);}}
+  }catch{if(!controller.signal.aborted){notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');controller.abort();pending.current=null;setBusy(false);}}
   finally{if(!controller.signal.aborted){pending.current=null;setBusy(false);}}
  }
  return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText||!aiContextPlan(asset,version)||busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy?'准备中…':'复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy?'…':'AI'}</span></button>;
@@ -38,19 +38,81 @@ export function AIContextPanel({asset,version,onCopyText,notify}){
  const canRetry=!!error||value?.omitted.some(file=>file.retryable);
  return <section className="ai-context-panel" aria-label="AI 参考资料">
   <div className="ai-context-heading"><strong>AI 参考资料</strong><span role="status">{error?'读取失败':value?([value.guideIncluded?'含设计说明':'资产描述',value.sourceCount?'含 '+value.sourceCount+' 份源码':'无附带源码'].join(' · ')):'正在准备…'}{value?.omitted.length?' · '+value.omitted.length+' 份未附带':''}</span></div>
+  <AIContextDelivery key={retry} value={value} plan={plan} onCopyText={onCopyText} download={download}>
+   {canRetry&&<div className="ai-context-recovery"><span>{error||'部分文件读取失败'}</span><button type="button" onClick={()=>setRetry(x=>x+1)}>重新读取资料</button></div>}
+  </AIContextDelivery>
+ </section>;
+}
+
+// 预览和复制共用同一份已审查的结果，不从源码浏览列表重新拼装内容。
+const copyScopes=[
+ {field:'text',label:'全部参考',action:'复制 AI 参考资料',success:'AI 参考资料已复制'},
+ {field:'prompt',label:'提示词',action:'仅复制提示词',success:'AI 提示词已复制'},
+ {field:'sourceText',label:'获准源码',action:'仅复制获准源码',success:'参考源码已复制'}
+];
+
+function AIContextDelivery({value,plan,onCopyText,download,children}){
+ const details=useRef(null),text=useRef(null),attempt=useRef(0);
+ const [expanded,setExpanded]=useState(false);
+ const [scope,setScope]=useState('text');
+ const [recovery,setRecovery]=useState(null);
+ const available=copyScopes.filter(({field})=>field!=='sourceText'||value?.sourceText);
+ const current=available.find(item=>item.field===scope)||available[0];
+ function selectAll(){
+  text.current?.focus();
+  text.current?.select();
+ }
+ useLayoutEffect(()=>{
+  if(recovery&&expanded)selectAll();
+ },[recovery,expanded]);
+ async function copy(item,event){
+  const seq=++attempt.current;
+  const trigger=event.currentTarget;
+  const focused=document.activeElement;
+  const copied=await onCopyText(value[item.field],item.success);
+  // 不让过期的权限结果覆盖下一次选择，也不从其它控件抢焦点。
+  if(seq!==attempt.current||!trigger.isConnected)return;
+  if(copied!==false){setRecovery(null);setScope(item.field);return;}
+  if(document.activeElement!==focused&&document.activeElement!==trigger)return;
+  details.current.open=true;
+  setExpanded(true);
+  setScope(item.field);
+  setRecovery(seq);
+ }
+ return <>
   <div className="source-buttons ai-context-actions">
-   <button type="button" className="ai-copy-primary" disabled={!value} onClick={()=>onCopyText(value.text,'AI 参考资料已复制')}><Icon name="copy"/>复制 AI 参考资料</button>
-   <button type="button" disabled={!value} onClick={()=>onCopyText(value.prompt,'AI 提示词已复制')}>仅复制提示词</button>
-   {value?.sourceText&&<button type="button" onClick={()=>onCopyText(value.sourceText,'参考源码已复制')}>仅复制获准源码</button>}
+   {available.map(item=><button key={item.field} type="button"
+    className={item.field==='text'?'ai-copy-primary':undefined}
+    disabled={!value} onClick={event=>copy(item,event)}>
+    {item.field==='text'&&<Icon name="copy"/>}{item.action}
+   </button>)}
   </div>
-  {canRetry&&<div className="ai-context-recovery"><span>{error||'部分文件读取失败'}</span><button type="button" onClick={()=>setRetry(x=>x+1)}>重新读取资料</button></div>}
-  <details className="ai-context-details"><summary>查看资料与下载</summary>
+  {children}
+  <details className="ai-context-details" ref={details} onToggle={event=>{
+   if(event.target!==details.current)return;
+   setExpanded(event.currentTarget.open);
+   if(!event.currentTarget.open){attempt.current++;setRecovery(null);}
+  }}>
+   <summary>查看资料与下载</summary>
+   {expanded&&value&&<div className="ai-context-review">
+    <div className="ai-context-options" role="group" aria-label="预览范围">
+     {available.map(({field,label})=><label key={field}>
+      <input type="radio" name="ai-copy-scope" value={field} checked={field===current.field}
+       onChange={()=>{attempt.current++;setRecovery(null);setScope(field);}}/>{label}
+     </label>)}
+     <button className="ai-context-select-all" type="button" onClick={selectAll}>全选文本</button>
+    </div>
+    {recovery&&<span role="status" id="ai-copy-help">未能写入剪贴板，请按 ⌘C 或 Ctrl+C 手动复制。</span>}
+    <textarea ref={text} className="source-view" readOnly spellCheck={false}
+     aria-label={'待复制内容：'+current.label} aria-describedby={recovery?'ai-copy-help':undefined}
+     value={value[current.field]}/>
+   </div>}
+   {!value&&<pre className="source-view source-view-wrap" tabIndex={0} aria-label="AI 提示词">{plan.prompt}</pre>}
    <div className="source-buttons">
     <button type="button" disabled={!value} onClick={()=>download(value.prompt,'PROMPT.md')}><Icon name="download"/>PROMPT.md</button>
     <button type="button" disabled={!value} onClick={()=>download(value.text,'AI-CONTEXT.md')}>下载参考资料</button>
    </div>
    {value?.omitted.length>0&&<details><summary>未附带文件（{value.omitted.length}）</summary><ul>{value.omitted.map(f=><li key={f.path}>{f.path}：{f.reason}</li>)}</ul></details>}
-   <details><summary>查看提示词与设计说明</summary><pre className="source-view source-view-wrap" tabIndex={0} aria-label="AI 提示词">{value?.prompt||plan.prompt}</pre></details>
   </details>
- </section>;
+ </>;
 }
