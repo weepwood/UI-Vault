@@ -314,7 +314,7 @@ function WorkbenchPortals({nodes}){
   const {state,filtered,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
-    copyText,copyLink,copySource}=app;
+    copyText,copyLink,copySource,retryCatalog}=app;
   const [fullDirectory,setFullDirectory]=useState(false);
   const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
   const [navCollapsed,setNavCollapsed]=useState(()=>readNavCollapsed());
@@ -541,7 +541,7 @@ function WorkbenchPortals({nodes}){
   useEffect(()=>{
     const resetControl=nodes.reset;
     const emptyReset=nodes.emptyReset;
-    const handle=()=>state.error?window.location.reload():reset();
+    const handle=()=>state.error?retryCatalog():reset();
     resetControl.addEventListener('click',handle);
     emptyReset.addEventListener('click',handle);
     // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
@@ -562,7 +562,7 @@ function WorkbenchPortals({nodes}){
       resetControl.removeEventListener('click',handle);
       emptyReset.removeEventListener('click',handle);
     };
-  },[nodes,reset,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
+  },[nodes,reset,retryCatalog,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
   useEffect(()=>{
     if(!notice)return;
     nodes.toast.classList.add('show');
