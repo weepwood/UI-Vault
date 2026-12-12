@@ -172,9 +172,9 @@ function useResultMotion(listRef,open,value,enabled){
   return capture;
 }
 
-// 按参考 Command Palette 的设计独立实现：中央面板、渐变光晕、固定高度结果、键盘高亮。
+// 全局搜索：中央面板、固定结果视口、键盘高亮与空结果恢复。
 // 搜索状态由弹窗局部参数提供，输入不会修改第二栏 ProjectList。
-export function CompactSearchPanel({inputRef,value,onChange,items,loading,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
+export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
   const {overlayRef,surfaceRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
   // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
   const [selection,setSelection]=useState({query:value,index:0});
@@ -290,6 +290,8 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
   };
   let rowIndex=-1;
   const shownCount=flat.length;
+  const hasQuery=Boolean(value.trim());
+  const clearSearch=()=>{onChange('');inputRef.current?.focus();};
   return <div className="command-palette-overlay" ref={overlayRef} inert={!open} aria-hidden={!open||undefined}
     data-search-open={open} onMouseDown={event=>{
       if(open&&event.target===event.currentTarget)onClose(true);
@@ -308,8 +310,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
           placeholder="搜索项目、设计风格或技术栈…" value={value} maxLength={160}
           onChange={event=>{const next=event.target.value;captureRows(next);onChange(next);}}/>
         {value&&<button className="command-palette-clear" type="button" aria-label="清空搜索"
-          onClick={()=>{onChange('');inputRef.current?.focus();}}><Icon name="x"/></button>}
-        <span className="command-palette-count" aria-label={'匹配 '+items.length+' 项'}>{loading?'…':items.length}</span>
+          onClick={clearSearch}><Icon name="x"/></button>}
+        <span className="command-palette-count">
+          {loading?'…':<><span>{hasQuery?'匹配':'共'} </span>{items.length} 项</>}
+        </span>
         <button className="command-palette-close" type="button" aria-label="关闭全局搜索"
           onClick={()=>onClose(true)}>关闭</button>
       </div>
@@ -318,7 +322,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
           <div className="command-palette-list" ref={listRef} id="compact-search-results"
             role="listbox" aria-label="匹配的项目">
             {loading?<div className="command-palette-empty">正在加载项目…</div>:
-            !shownCount?<div className="command-palette-empty" role="status">没有找到与“{value}”匹配的项目</div>:
+            !shownCount?<div className="command-palette-empty" role="status">
+              <strong>{hasQuery?'没有找到匹配的项目':'暂无可搜索的项目'}</strong>
+              {hasQuery&&<span>试试更短的关键词，或按设计风格、技术栈搜索。</span>}
+            </div>:
             groups.map(group=><div className="command-palette-group" key={group.label} role="group"
               aria-label={group.label}>
               <div className="command-palette-group-label">{group.label}</div>
@@ -334,11 +341,14 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
                   <span className="command-palette-item-copy">
                     <span className="command-palette-item-label"><MatchTitle title={item.title} query={value}/></span>
                     <span className="command-palette-item-detail asset-delivery-line">
-                      <span className="asset-delivery-label">{detail.delivery}</span>
+                      <span className="asset-delivery-label" data-delivery={detail.delivery}>{detail.delivery}</span>
                       <span className="asset-delivery-context">{detail.context}</span>
                     </span>
                   </span>
-                  <span className="command-palette-item-meta">{item.projectId||'UI-Vault'}</span>
+                  <span className="command-palette-item-meta">
+                    {labels?.[item.type]&&<span className="command-palette-kind">{labels[item.type]}</span>}
+                    <span className="command-palette-project">{item.projectId||'UI-Vault'}</span>
+                  </span>
                 </button>;
               })}
             </div>)}
@@ -348,7 +358,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,loading,recent
             {limit<240?<button type="button" className="command-palette-more" onClick={showMore}>显示更多</button>:<span>请缩小关键词范围</span>}
           </div>}
           <div className="command-palette-footer">
-            <span><kbd>↑</kbd><kbd>↓</kbd> 导航　<kbd>↵</kbd> 选择</span>
+            {!loading&&shownCount>0?<span><kbd>↑</kbd><kbd>↓</kbd> 导航　<kbd>↵</kbd> 选择</span>:
+              !loading&&hasQuery?<button className="command-palette-reset" type="button" onClick={clearSearch}>
+                清空并查看推荐
+              </button>:<span/>}
             <span><kbd>Esc</kbd> {value?'清空':'关闭'}　<kbd>⌘/Ctrl K</kbd></span>
           </div>
         </div>
