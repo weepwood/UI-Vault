@@ -15,7 +15,9 @@ export const THEME_GROUPS=Object.freeze([
   {name:'蒸汽波 · Vaporwave',primary:'atlas-vaporwave',alternates:['website-style-vaporwave'],difference:'Atlas 聚焦复古数字界面；website_designs 提供粉青渐变、网络怀旧的网页案例与原始指南。'},
   {name:'日式侘寂 · Wabi-Sabi',primary:'atlas-zen',alternates:['website-style-wabi-sabi'],difference:'Atlas 提供克制的界面样板；website_designs 提供不完美、自然纹理的网页案例与原始指南。'},
   {name:'瑞士国际主义 · Swiss Style',primary:'atlas-swiss',alternates:['atlas-frame-swiss'],difference:'Atlas 聚焦网格与无衬线版式；Frame Lab 展示红色强调、排版驱动的后台。'}
-  ,{name:'柔和渐变 · Soft Gradient',primary:'atlas-soft-gradient',alternates:['website-style-soft-gradient'],difference:'Atlas 提供柔和渐变的界面样板；website_designs 提供同主题的网页案例与原始指南。'}
+  ,{name:'柔和渐变 · Soft Gradient',primary:'atlas-soft-gradient',alternates:['atlas-frame-gradient','website-style-soft-gradient'],difference:'Atlas 展示柔雾色带与半哑光面板；Frame Lab 展示暖色工作台；website_designs 解释大面积色场与网页用法。'}
+  ,{name:'Y2K 复古未来 · Y2K Futurism',primary:'atlas-y2k',alternates:['website-style-y2k-futurism'],difference:'Atlas 用糖果色和铬金属做界面样板；website_designs 展示早期 CGI 材质及其文化背景。'}
+  ,{name:'像素复古 · 8-bit',primary:'atlas-pixel',alternates:['website-style-8-bit'],difference:'Atlas 展示整数网格和游戏化状态；website_designs 解释有限色板、阶梯边缘与早期硬件约束。'}
   ,{name:'设计系统客户端 · Design-System Clients',primary:'atlas-client-linear',alternates:['atlas-client-ant','atlas-client-apple','atlas-client-atlassian','atlas-client-carbon','atlas-client-discord','atlas-client-figma','atlas-client-fluent','atlas-client-notion','atlas-client-polaris','atlas-client-primer','atlas-client-spotify','atlas-client-vscode'],difference:'同为「以某设计系统语言重绘的客户端界面」系列：成员换的是设计系统（Ant、Fluent、Carbon、Primer、Polaris 等），布局母题相近，浏览时收拢为一个入口，详情页可互相导航逐个查看。'}
 ].map(group=>Object.freeze({...group,alternates:Object.freeze(group.alternates)})));
 const byId=new Map(THEME_GROUPS.flatMap(group=>[group.primary,...group.alternates].map(id=>[id,group])));
