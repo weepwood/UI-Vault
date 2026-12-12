@@ -4,7 +4,7 @@ import {ViewportSwitcher} from './ViewportSwitcher.jsx';
 export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../../assets/core/github-source-link.js';
-export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
+export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
   onInfo,onMenu,menuOpen,onSearch,searchOpen=false,onParameters,parametersOpen=false,onCopyText,notify}){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
   const [favoritePulse,setFavoritePulse]=useState(0);
@@ -22,9 +22,9 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
         aria-controls="library-rail" onClick={onMenu}><Icon name="menu"/></button>
       <div className="project-identity">
         <span className="topbar-kind" id="preview-kind">{asset?kind:'选择项目'}</span>
-        <h1 id="preview-title" tabIndex={-1}>{asset?.title||'没有匹配的项目'}</h1>
+        <h1 id="preview-title" tabIndex={-1}>{asset?.title||(missingAssetId!=null?'未找到项目':'没有匹配的项目')}</h1>
         <span className="topbar-subtitle" id="preview-subtitle">
-          {asset?(asset.subtitle||asset.description):'清除筛选条件以继续浏览。'}
+          {asset?(asset.subtitle||asset.description):missingAssetId!=null?'请检查项目链接，或从目录重新选择。':'清除筛选条件以继续浏览。'}
         </span>
       </div>
     </div>
