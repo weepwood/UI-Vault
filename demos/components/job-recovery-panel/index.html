@@ -10,27 +10,39 @@
  --background:light-dark(#f1f0e9,#1a1e1c);--surface:light-dark(#fdfdf8,#242a27);--ink:light-dark(#212922,#f2f4ed);
  --subtle:light-dark(#515d54,#b6c4b8);--line:light-dark(#d9ded5,#49564e);--accent:light-dark(#244d3d,#b2d8bf);
  --on-accent:light-dark(#fff,#182b21);--soft:light-dark(#edf2eb,#303d34);--warning:light-dark(#883e23,#ffc0a6);
+ --warning-bg:light-dark(#faeae0,#452e24);--sheet-shadow:0 14px 35px light-dark(#26372813,#0003);
 }
 *{box-sizing:border-box}body{background:var(--background);color:var(--ink);margin:0}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,64px) 0}
-h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,40px);line-height:1.14;letter-spacing:-.04em;margin:8px 0}
+main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,5vw,54px) 0}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,35px);line-height:1.18;letter-spacing:-.032em;margin:8px 0}
 .kicker,.figure,.count{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.05em}
 .kicker{color:var(--accent)}.intro,.note,.summary{color:var(--subtle);font-size:13px}
 header{margin-bottom:24px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sheet-shadow)}
 .head{padding:20px clamp(16px,4vw,26px);border-bottom:1px solid var(--line)}
-.head h2{font-size:17px}
+.head h2{font-size:19px;letter-spacing:-.02em}
 .headline,.metrics,.footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
 .badge{color:var(--accent);background:var(--soft);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:650}
-.card[data-state="partial"] .badge{color:var(--warning)}
-.metrics{font-size:13px;color:var(--subtle);margin:14px 0 6px}
+.card[data-state="partial"] .badge{color:var(--warning);background:var(--warning-bg)}
+.metrics{font-size:13px;color:var(--subtle);margin:17px 0 7px}
+.count{font-variant-numeric:tabular-nums}
+.totals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:14px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--background)}
+.totals div{display:flex;gap:9px;align-items:baseline;justify-content:space-between;padding:7px 11px;color:var(--subtle)}
+.totals div+div{border-inline-start:1px solid var(--line)}
+.totals dt{font-size:12px}.totals dd{margin:0;font:650 18px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--ink)}
+.card[data-state="partial"] #job-failed{color:var(--warning)}
 .progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:99px;overflow:hidden;background:var(--soft);accent-color:var(--accent)}
 .progress::-webkit-progress-bar{background:var(--soft)}.progress::-webkit-progress-value{background:var(--accent)}
 .progress::-moz-progress-bar{background:var(--accent)}
 ul{margin:0;padding:0 clamp(16px,4vw,26px);list-style:none}
 li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 li:last-child{border:0}.figure{color:var(--subtle)}.name{overflow-wrap:anywhere;font-weight:580}
-.row-status{font-size:12px;color:var(--subtle)}li[data-state="failed"] .row-status{color:var(--warning);font-weight:650}
+.row-status{font-size:12px;color:var(--subtle);display:inline-flex;align-items:center;gap:5px}
+.row-status::before{content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
+li[data-state="done"] .row-status{color:var(--accent)}
+li[data-state="done"] .row-status::before{background:currentColor}
+li[data-state="failed"] .row-status{color:var(--warning);background:var(--warning-bg);border-radius:6px;padding:2px 6px;font-weight:650}
+li[data-state="failed"] .row-status::before{border-radius:1px;transform:rotate(45deg)}
 .footer{padding:16px clamp(16px,4vw,26px);border-top:1px solid var(--line)}
 .summary{flex:1 1 240px}.note{margin-top:12px}
 button{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:5px 13px;background:var(--surface);color:var(--ink);font:inherit;font-weight:650;font-size:13px;cursor:pointer}
@@ -55,6 +67,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   <div class="headline"><h2 id="job-title">导出设计资产</h2><span id="phase" class="badge" aria-hidden="true"></span></div>
   <div class="metrics"><label id="progress-label" for="progress">已处理文件</label><span class="count" id="count" aria-hidden="true"></span></div>
   <progress class="progress" id="progress" aria-labelledby="progress-label" value="0" max="4"></progress>
+  <dl class="totals" aria-label="批次结果"><div><dt>已成功</dt><dd id="job-succeeded">0</dd></div><div><dt>待重试</dt><dd id="job-failed">0</dd></div></dl>
  </div>
  <ul id="files" aria-label="文件结果"></ul>
  <div class="footer">
@@ -80,6 +93,7 @@ let states,mode,timer,generation=0;
 function render(){
  const complete=states.filter(s=>s==='done').length,failed=states.filter(s=>s==='failed').length;
  const processed=complete+failed;
+ get('job-succeeded').textContent=complete;get('job-failed').textContent=failed;
  card.dataset.state=mode;phase.textContent=phases[mode];
  progress.value=processed;count.textContent=processed+' / '+rows.length;
  rows.forEach(({row,status},index)=>{row.dataset.state=states[index];status.textContent=labels[states[index]];});
