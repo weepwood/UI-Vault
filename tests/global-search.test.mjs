@@ -46,7 +46,7 @@ test('顶栏命令搜索与目录共享稳定 Emoji，结果包含命中信息',
  assert.match(panel,/projectEmoji\(item.id\)/);
  assert.match(row,/projectEmoji\(asset.id\)/);
  assert.doesNotMatch(panel,/iconByType/);
- assert.match(panel,/searchMatchDetail\(item,value\)/);
+ assert.match(panel,/searchMatchDetail\(item,value,labels\)/);
  assert.match(panel,/MatchTitle title=\{item.title\} query=\{value\}/);
  assert.match(toolbar,/id="preview-search"/);
  assert.ok(toolbar.indexOf('<ViewportSwitcher ') < toolbar.indexOf('id="preview-search"'));

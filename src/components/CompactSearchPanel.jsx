@@ -174,7 +174,7 @@ function useResultMotion(listRef,open,value,enabled){
 
 // 全局搜索：中央面板、固定结果视口、键盘高亮与空结果恢复。
 // 搜索状态由弹窗局部参数提供，输入不会修改第二栏 ProjectList。
-export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
+export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading,error,onRetry,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}){
   const {overlayRef,surfaceRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
   // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
   const [selection,setSelection]=useState({query:value,index:0});
@@ -187,7 +187,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
   const captureRows=useResultMotion(listRef,open,value,Boolean(motionInput));
   const nextPageFocus=useRef(null);
   const revealFrame=useRef(0);
+  const ready=!loading&&!error;
   const groups=useMemo(()=>{
+    // 目录尚不可用时不允许旧结果继续响应 Enter、翻页或读屏导航。
+    if(!ready)return [];
     if(value.trim())return [{label:'搜索结果',items:items.slice(0,limit)}];
     const recent=new Set(recentIds);
     const recentItems=recentIds.map(id=>items.find(item=>item.id===id)).filter(Boolean);
@@ -196,16 +199,16 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
       ...(recentItems.length?[{label:'最近打开',items:recentItems}]:[]),
       {label:'推荐项目',items:recommendations}
     ];
-  },[items,value,recentIds,limit]);
+  },[ready,items,value,recentIds,limit]);
   const flat=useMemo(()=>groups.flatMap(group=>group.items),[groups]);
   // Matching descriptions depend on the query/result set, not pointer or keyboard focus.
   const details=useMemo(()=>flat.map(item=>{
-    const matched=value.trim()?searchMatchDetail(item,value):null;
+    const matched=value.trim()?searchMatchDetail(item,value,labels):null;
     return {
       delivery:getAssetDeliveryLabel(item),
       context:matched?(matched.label+' · '+matched.text):(item.subtitle||item.description||item.projectId||'UI Vault')
     };
-  }),[flat,value]);
+  }),[flat,value,labels]);
   // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
   const active=selection.query===value&&selection.index<flat.length?selection.index:0;
   useLayoutEffect(()=>{
@@ -304,7 +307,8 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
         <Icon name="search"/>
         <input id="compact-search-input" ref={inputRef} type="text" role="combobox"
           autoComplete="off" autoCorrect="off" spellCheck="false"
-          aria-expanded="true" aria-autocomplete="list" aria-controls="compact-search-results"
+          aria-expanded={ready} aria-autocomplete="list" aria-controls={ready?'compact-search-results':undefined}
+          aria-busy={loading||undefined}
           aria-activedescendant={!loading&&shownCount?'command-result-'+active:undefined}
           aria-label="全局搜索项目" aria-keyshortcuts="Control+K Meta+K"
           placeholder="搜索项目、设计风格或技术栈…" value={value} maxLength={160}
@@ -312,7 +316,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
         {value&&<button className="command-palette-clear" type="button" aria-label="清空搜索"
           onClick={clearSearch}><Icon name="x"/></button>}
         <span className="command-palette-count">
-          {loading?'…':<><span>{hasQuery?'匹配':'共'} </span>{items.length} 项</>}
+          {loading?'…':error?'未加载':<><span>{hasQuery?'匹配':'共'} </span>{items.length} 项</>}
         </span>
         <button className="command-palette-close" type="button" aria-label="关闭全局搜索"
           onClick={()=>onClose(true)}>关闭</button>
@@ -320,8 +324,17 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
       <div className="command-palette-body">
         <div className="command-palette-listcard">
           <div className="command-palette-list" ref={listRef} id="compact-search-results"
-            role="listbox" aria-label="匹配的项目">
-            {loading?<div className="command-palette-empty">正在加载项目…</div>:
+            role={ready?'listbox':undefined} aria-label={ready?'匹配的项目':undefined}>
+            {loading?<div className="command-palette-empty" role="status">正在加载项目…</div>:
+            error?<div className="command-palette-empty">
+              <div className="command-palette-problem" role="alert">
+                <strong>目录加载失败</strong><span>{error}</span>
+              </div>
+              {onRetry&&<button type="button" className="command-palette-retry" onClick={()=>{
+                inputRef.current?.focus({preventScroll:true});
+                onRetry();
+              }}>重新加载目录</button>}
+            </div>:
             !shownCount?<div className="command-palette-empty" role="status">
               <strong>{hasQuery?'没有找到匹配的项目':'暂无可搜索的项目'}</strong>
               {hasQuery&&<span>试试更短的关键词，或按设计风格、技术栈搜索。</span>}
@@ -353,13 +366,13 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
               })}
             </div>)}
           </div>
-          {value.trim()&&items.length>shownCount&&<div className="command-palette-footer command-palette-pagination" role="status">
+          {ready&&hasQuery&&items.length>shownCount&&<div className="command-palette-footer command-palette-pagination" role="status">
             <span>显示 {shownCount} / {items.length} 项</span>
             {limit<240?<button type="button" className="command-palette-more" onClick={showMore}>显示更多</button>:<span>请缩小关键词范围</span>}
           </div>}
           <div className="command-palette-footer">
             {!loading&&shownCount>0?<span><kbd>↑</kbd><kbd>↓</kbd> 导航　<kbd>↵</kbd> 选择</span>:
-              !loading&&hasQuery?<button className="command-palette-reset" type="button" onClick={clearSearch}>
+              ready&&hasQuery?<button className="command-palette-reset" type="button" onClick={clearSearch}>
                 清空并查看推荐
               </button>:<span/>}
             <span><kbd>Esc</kbd> {value?'清空':'关闭'}　<kbd>⌘/Ctrl K</kbd></span>

@@ -621,6 +621,7 @@ function WorkbenchPortals({nodes}){
         motionInput={searchInputMode} onExitComplete={finishSearchExit}
         value={paletteQuery} onChange={setPaletteQuery}
         items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent}
+        error={state.error} onRetry={app.retryCatalog}
         onClose={closePalette} onChoose={id=>{
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
