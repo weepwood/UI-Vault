@@ -620,7 +620,7 @@ function WorkbenchPortals({nodes}){
       <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
         motionInput={searchInputMode} onExitComplete={finishSearchExit}
         value={paletteQuery} onChange={setPaletteQuery}
-        items={paletteItems} loading={state.loading} recentIds={commandRecent}
+        items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent}
         onClose={closePalette} onChoose={id=>{
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
