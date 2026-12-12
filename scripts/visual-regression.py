@@ -523,7 +523,15 @@ def verify_react_interactions(browser, origin):
         search_panel = page.locator("#compact-search-dialog")
         search_panel.wait_for(state="visible")
         assert search_panel.bounding_box()["width"] >= 680, "搜索面板桌面宽度未扩大"
-        assert search_panel.evaluate("(el) => getComputedStyle(el).backdropFilter.includes('blur(28px)')"), "搜索面板没有使用背景模糊"
+        # 模糊应用在单层遮罩，不叠在文字阅读面；阅读面必须保持不透明。
+        assert search_panel.evaluate("""el=>{
+            const panel=getComputedStyle(el), veil=getComputedStyle(el.closest('.command-palette-overlay'));
+            const probe=document.createElement('canvas').getContext('2d');
+            probe.fillStyle=panel.backgroundColor;
+            probe.fillRect(0,0,1,1);
+            return panel.backdropFilter==='none' && veil.backdropFilter==='blur(1.5px)' &&
+                probe.getImageData(0,0,1,1).data[3]===255;
+        }"""), "搜索遮罩和不透明阅读面的分层不符合设计"
         page.locator("#compact-search-input").fill("atlas-academia")
         search_result = page.locator("#compact-search-results .compact-search-result").first
         search_result.wait_for(state="visible")
@@ -3930,8 +3938,14 @@ def verify_workbench_surface_states(browser, origin):
             expect(selected).to_have_css("background-color",selected_bg)
             thumb=page.locator(".project-scroll").evaluate("e=>getComputedStyle(e).scrollbarColor")
             assert ("84, 98, 109" if theme=="dark" else "192, 201, 204") in thumb,thumb
-            border=page.evaluate("""()=>{const n=document.createElement('i');n.style.color='var(--accent-line)';document.documentElement.append(n);const c=getComputedStyle(n).color;n.remove();return c}""")
-            expect(page.locator(".quick-filters .filter-button.is-active").first).to_have_css("border-color",border)
+            active_filter=page.locator(".quick-filters .filter-button.is-active").first
+            expect(active_filter).to_have_attribute("aria-pressed","true")
+            border=active_filter.evaluate("""(e,desktop)=>{
+                const n=document.createElement('i');
+                n.style.color=desktop?'color-mix(in srgb, var(--accent) 24%, var(--surface))':'var(--accent-line)';
+                e.append(n);const c=getComputedStyle(n).color;n.remove();return c
+            }""",width>760)
+            expect(active_filter).to_have_css("border-color",border)
             page.screenshot(path=str(OUTPUT/f"workbench-surface-{width}-{theme}.png"))
             if width<=760:page.locator(".sidebar-dismiss").click()
             button=page.locator("#preview-search")

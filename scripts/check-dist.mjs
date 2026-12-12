@@ -3,6 +3,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {ROOT,inspectCatalog} from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
+import {readBudgetedAssets} from './lib/performance-budget.mjs';
 const out=resolve(ROOT,'dist');
 await assert.rejects(stat(join(out,'assets/core/workbench-state.d.ts')),{code:'ENOENT'},'内部类型声明不得进入静态站点');
 const {errors,items}=await inspectCatalog();
@@ -44,7 +45,8 @@ assert.ok(publishedHTML.includes('href="./?view=settings"'),'左侧设置入口�
 assert.ok(!publishedHTML.includes('id="settings-dialog"'),'首页不应再保留设置弹窗');
 const entry=await readFile(join(out,`assets/app.${jsFingerprint}.js`),'utf8');
 assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'主站未加载同版本 React 组件');
-const reactBundle=await readFile(join(out,'assets/react-workbench.js'),'utf8');
+const {bundle,gzipBytes,fontBytes}=readBudgetedAssets(out);
+const reactBundle=bundle.toString('utf8');
 assert.ok(reactBundle.length>30_000,'React 组件 bundle 缺失或异常短');
 assert.ok(!/from ['"]react(?:-dom)?(?:\/[^'"]+)?['"]/.test(reactBundle),'React 运行时不应依赖浏览器裸模块导入');
 // 组件展厅在 sandbox iframe 中以经典脚本加载，必须是不含 import/export 的自包含 bundle。
@@ -69,7 +71,10 @@ const bundleSentinels={
   './ui/preview-toolbar.css':'.topbar-project',
   './ui/directory-controls.css':'.project-panel',
   './ui/continuous-disclosure.css':'.ui-continuous-disclosure',
-  './ui/layout-motion.css':'.ui-animated-tabs'
+  './ui/layout-motion.css':'.ui-animated-tabs',
+  './ui/workbench-visual.css':'.topbar-search-copy',
+  './ui/workbench-motion.css':'.category-indicator',
+  './ui/search-visual-refinement.css':'.command-palette-kind'
 };
 for(const [componentPath,sentinel] of Object.entries(bundleSentinels)){
   assert.ok(versionedCSS.includes(sentinel),'主站 CSS 合并产物缺少组件样式：'+componentPath);
@@ -108,11 +113,11 @@ for(const font of fontManifest.fonts){
   assert.ok(fontStyles.includes(font.file),'字体 CSS 未引用：'+font.file);
   totalFontBytes+=bytes.length;
 }
-assert.ok(totalFontBytes<12_000_000,'所有子集总体积超过预算');
+assert.equal(totalFontBytes,fontBytes,'发布目录的 WOFF2 字节数与字体清单不一致');
 assert.match(await readFile(join(fontDir,'OFL.txt'),'utf8'),/SIL OPEN FONT LICENSE/i,'缺少字体授权条款');
 const entryCSS=await readFile(join(out,'assets/styles.css'),'utf8');
 assert.ok(entryCSS.includes('fonts/975-yuan.css'),'主样式未引用 WOFF2 子集 CSS');
 assert.ok(!entryCSS.includes('raw.githubusercontent.com/lxgw/975Yuan'),'不应继续引用外链 TTF');
 // ZIP 只允许包含资产清单声明的文件，内容与独立入口必须一致。
 runPythonOrThrow(['scripts/build-bundles.py','--verify'],{cwd:ROOT});
-console.log('静态产物完整性检查成功；网页字体总计 '+(totalFontBytes/1024/1024).toFixed(2)+' MiB（按字符范围加载）。');
+console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），WOFF2 共 ${fontBytes} B。`);

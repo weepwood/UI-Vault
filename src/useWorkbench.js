@@ -5,7 +5,7 @@ import {useCallback,useEffect,useLayoutEffect,useReducer,useRef,useState} from '
 import {validateRuntimeCatalog} from '../assets/core/catalog.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {useCatalogResults} from './useCatalogResults.js';
-import {loadFavorites,saveFavorites} from '../assets/core/favorites.js';
+import {createFavoritesStore,FAVORITES_KEY} from '../assets/core/favorites.js';
 import {safeSourcePath,readSourceText,writePreparedClipboard} from '../assets/core/source-files.js';
 import {resolveAsset} from '../assets/core/render.js';
 import {resolveVersionId,selectAssetVersion} from '../assets/core/asset-versions.js';
@@ -14,13 +14,13 @@ import {readViewportSession,saveViewportSession} from '../assets/core/viewport-s
 import {loadSettings,applySettings,SETTINGS_KEY} from '../assets/core/settings.js';
 
 const router=createWorkbenchRouter(window);
-function initial(){
+function initial(favoritesStore){
   const session=createWorkbenchState();
   const preferences=loadSettings();
   const viewport=readViewportSession();
-  return {...session,favorites:loadFavorites(),preferences,
+  return {...session,favorites:favoritesStore.snapshot(),preferences,missingAssetId:null,
     previewSize:viewport?.mode||preferences.preview,customWidth:viewport?.width||session.customWidth,
-    view:router.read().view,versionId:'original',menuOpen:false,loading:true,error:null};
+    view:router.read().view,versionId:'original',menuOpen:false,loading:true,error:null,catalogRevision:0};
 }
 async function fetchJSON(path,signal){
   const response=await fetch(resolveAsset(path),{cache:'no-cache',redirect:'error',signal});
@@ -33,12 +33,12 @@ async function fetchJSON(path,signal){
  * 浏览器历史、持久化和主题是 Store 外部副作用，统一由 Hooks 执行。
  */
 export function useWorkbench(){
-  const [state,dispatch]=useReducer(workbenchReducer,undefined,initial);
+  const [favoritesStore]=useState(()=>createFavoritesStore());
+  const [state,dispatch]=useReducer(workbenchReducer,favoritesStore,initial);
   const [notice,setNotice]=useReducer((_old,next)=>next,'');
   const [noticeRevision,setNoticeRevision]=useState(0);
   const [previewHealthSnapshot,setPreviewHealthSnapshot]=useState(null);
   const previousSettings=useRef(state.preferences);
-  const initialized=useRef(false);
   const sourceCopyRequest=useRef(null);
   useLayoutEffect(()=>()=>sourceCopyRequest.current?.abort(),[state.active?.id,state.versionId,state.view]);
   const notify=useCallback(message=>{
@@ -65,7 +65,8 @@ export function useWorkbench(){
       dispatch({type:'error',message:timedOut?'项目目录加载超时，请重试。':'项目加载失败，请检查网络连接和静态站点构建。'});
     }).finally(()=>clearTimeout(timeout));
     return ()=>{disposed=true;clearTimeout(timeout);controller.abort();};
-  },[]);
+  },[state.catalogRevision]);
+  const retryCatalog=useCallback(()=>dispatch({type:'retryCatalog'}),[]);
   // 预览响应头与 Project 代码/部署状态独立采样；失败不阻断工作台运行。
   useEffect(()=>{
     if(state.loading||state.error)return;
@@ -79,14 +80,21 @@ export function useWorkbench(){
   useEffect(()=>{
     // versionId 也必须进依赖：router.navigate 在 href 相同时直接返回 false，
     // 因此版本没写进 URL 时（首次加载、切换项目归位 V1）这里才会真正补一次 replace。
-    if(!state.loading&&!state.error)router.setAsset(state.active?.id||null,'replace',state.versionId);
-  },[state.active?.id,state.loading,state.error,state.versionId]);
+    if(!state.loading&&!state.error&&state.missingAssetId==null)router.setAsset(state.active?.id||null,'replace',state.versionId);
+  },[state.active?.id,state.loading,state.error,state.versionId,state.missingAssetId]);
+  const syncFavorites=useCallback(()=>{
+    dispatch({type:'syncFavorites',favorites:favoritesStore.snapshot()});
+  },[favoritesStore]);
   useEffect(()=>{
-    if(!initialized.current){initialized.current=true;return;}
-    // 持久化失败只能在写入后回报；用微任务把提示排到 effect 之外，
-    // 既不在 effect 体内同步 setState（级联渲染），提示时机也仍在同一轮任务内。
-    if(!saveFavorites(state.favorites))queueMicrotask(()=>notify('无法持久保存收藏，本次会话仍可使用'));
-  },[state.favorites,notify]);
+    const onStorage=event=>{if(event.key===FAVORITES_KEY||event.key===null)syncFavorites();};
+    window.addEventListener('storage',onStorage);
+    window.addEventListener('pageshow',syncFavorites);
+    syncFavorites(); // 补齐从首次读取到监听器挂载之间的变更。
+    return ()=>{
+      window.removeEventListener('storage',onStorage);
+      window.removeEventListener('pageshow',syncFavorites);
+    };
+  },[syncFavorites]);
   useLayoutEffect(()=>{applySettings(state.preferences);},[state.preferences]);
   // 在固定与自定义视口之间切换时记住上次选择；不污染设置面板的默认预设。
   useEffect(()=>{
@@ -97,7 +105,7 @@ export function useWorkbench(){
     if(previousSettings.current===state.preferences)return;
     previousSettings.current=state.preferences;
     try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(state.preferences));}
-    // 同收藏：存储异常提示用微任务回报，不在 effect 体内同步 setState。
+    // 存储异常提示用微任务回报，不在 effect 体内同步 setState。
     catch{queueMicrotask(()=>notify('当前浏览器无法保存设置，刷新后可能恢复默认值'));}
   },[state.preferences,notify]);
   useEffect(()=>{
@@ -148,9 +156,14 @@ export function useWorkbench(){
   const reset=useCallback(()=>{leaveSettings();dispatch({type:'reset'});},[leaveSettings]);
   const favorite=useCallback(id=>{
     if(!id)return;
-    notify(state.favorites.has(id)?'已从收藏中移除':'已加入收藏');
-    dispatch({type:'favorite',id});
-  },[state.favorites,notify]);
+    const liked=!state.favorites.has(id);
+    notify(liked?'已加入收藏':'已从收藏中移除');
+    dispatch({type:'favorite',id,liked});
+    void favoritesStore.saveFavoritesChange(id,liked).then(saved=>{
+      syncFavorites();
+      if(!saved)notify('无法持久保存收藏，本次会话仍可使用');
+    });
+  },[state.favorites,favoritesStore,syncFavorites,notify]);
   const changePreference=useCallback((key,value)=>{
     dispatch({type:'preference',key,value});
   },[]);
@@ -189,6 +202,6 @@ export function useWorkbench(){
   },[state.assets,state.active?.id,state.versionId,notify]);
 
   return {state,filtered,tags,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,
-    dispatch,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
+    dispatch,retryCatalog,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
 }

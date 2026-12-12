@@ -25,7 +25,7 @@ export function ProjectRow({asset,labels,selected,onSelect,query='',position,set
       <span className="project-row-copy">
         <span className="project-row-title"><SearchHighlight value={asset.title} query={query}/></span>
         <span className="project-row-subtitle asset-delivery-line">
-          <span className="asset-delivery-label">{delivery}</span>
+          <span className="asset-delivery-label" data-delivery={delivery}>{delivery}</span>
           <span className="asset-delivery-context">{match
           ?<><span className="search-match-label">{match.label}</span> · <SearchHighlight value={match.text} query={query}/></>
           :representative?'同主题实现 · '+projectRowSubtitle(asset,labels):projectRowSubtitle(asset,labels)}</span>

@@ -1,41 +1,52 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>网格渐变背景 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;--bg:light-dark(#f8f8f6,#17191a);--surface:light-dark(#fff,#303334);--ink:light-dark(#1d2829,#f1f4f2);--muted:light-dark(#536063,#b7c2c1);--rule:light-dark(#dde1df,#424749);--chrome:light-dark(#e9ecea,#232728)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
-.muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stage{position:relative;height:320px;border-radius:8px;overflow:hidden;border:1px solid var(--rule);background:light-dark(#e8e4da,#14181a)}
-.blob{position:absolute;border-radius:50%;filter:blur(46px);opacity:.66;will-change:transform;transition:background 1s ease}
-.b1{width:340px;height:340px;left:-70px;top:-90px;background:#dfa050;animation:drift1 21s ease-in-out infinite alternate}
-.b2{width:300px;height:300px;right:-60px;top:-40px;background:#c07352;animation:drift2 25s ease-in-out infinite alternate}
-.b3{width:320px;height:320px;left:32%;bottom:-150px;background:#7c8a55;animation:drift3 23s ease-in-out infinite alternate}
-.b4{width:200px;height:200px;right:16%;bottom:-70px;background:#476f60;animation:drift1 27s ease-in-out infinite alternate-reverse}
+main{width:min(824px,100% - 48px);min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:20px;margin:auto;padding:36px 0}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+h1{font-size:clamp(20px,3vw,25px);line-height:1.25;margin:0;letter-spacing:-.03em}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.stage{position:relative;height:clamp(352px,54vh,500px);border-radius:20px;overflow:hidden;isolation:isolate;background:light-dark(#f3e7cd,#182526)}
+.blob{position:absolute;border-radius:50%;filter:blur(46px);opacity:.9;will-change:transform;transition:background-color 1s ease}
+.b1{width:73%;height:88%;left:-18%;top:-18%;background:#dfa050;animation:drift1 21s ease-in-out infinite alternate}
+.b2{width:73%;height:82%;right:-11%;top:-19%;background:#c07352;animation:drift2 25s ease-in-out infinite alternate}
+.b3{width:81%;height:73%;left:-2%;bottom:-28%;background:#7c8a55;animation:drift3 23s ease-in-out infinite alternate}
+.b4{width:54%;height:68%;right:-4%;bottom:-17%;background:#476f60;animation:drift1 27s ease-in-out infinite alternate-reverse}
 @keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(40px,24px) scale(1.08)}}
 @keyframes drift2{from{transform:translate(0,0) scale(1.05)}to{transform:translate(-34px,30px) scale(.96)}}
 @keyframes drift3{from{transform:translate(0,0) scale(.97)}to{transform:translate(-26px,-20px) scale(1.07)}}
 .stage.paused .blob{animation-play-state:paused}
-.grain{position:absolute;inset:0;background-image:radial-gradient(rgb(255 255 255/.16) 1px,transparent 1px);background-size:5px 5px;mix-blend-mode:overlay;pointer-events:none}
-.hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;padding:22px}
-.hero .card{border-left:2px solid light-dark(rgb(36 43 37/.55),rgb(238 243 238/.55));padding:2px 0 2px 16px;max-width:48ch}
-.hero h2{margin:0;font-size:27px;line-height:1.2;letter-spacing:-.02em}
-.hero p{margin:5px 0 0;font-size:13.5px;color:light-dark(#3f4a42,#d5e2d8)}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
-.seg button{padding:9px 14px;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
-.btn{padding:9px 16px;border-radius:10px;border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
-.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
-.readout{margin-top:12px;font-size:14px;min-height:1.6em;text-align:left}
-@media (prefers-reduced-motion: reduce){.blob{animation:none!important}.blob,.card{transition:none!important}}
+.grain{position:absolute;inset:0;background-image:radial-gradient(rgb(255 255 255/.14) .65px,transparent .85px);background-size:3px 3px;mix-blend-mode:overlay;pointer-events:none}
+.hero{position:absolute;inset:0;display:flex;align-items:flex-end;padding:clamp(16px,4vw,36px)}
+.hero .card{padding:20px 24px;max-width:386px;border-radius:16px;background:light-dark(rgb(255 254 249/.81),rgb(18 25 30/.80));backdrop-filter:blur(20px);border:1px solid #ffffff40;box-shadow:0 6px 25px -12px #1f262e30}
+.hero h2{margin:0;font-size:clamp(25px,4vw,34px);line-height:1.2;letter-spacing:-.03em}
+.hero p{margin:10px 0 0;font-size:14px;line-height:1.7;text-wrap:pretty}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.seg{display:inline-flex;padding:3px;gap:3px;background:var(--chrome);border-radius:11px}
+button{padding:8px 14px;border:0;background:transparent;color:var(--muted);font-weight:500;font-family:inherit;font-size:14px;line-height:1.5;cursor:pointer;border-radius:8px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #19232520;font-weight:600}
+button:enabled:hover{color:var(--ink)}
+.btn{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--rule);color:var(--ink);border-radius:10px}
+.btn:enabled:hover{background:var(--surface)}
+.btn:disabled{cursor:default;color:var(--muted)}
+.btn::before{content:"";width:10px;height:12px;border-inline:3px solid currentColor}
+.btn[aria-pressed=true]:enabled::before{border:6px solid transparent;border-left:10px solid;box-sizing:border-box;width:10px;border-right:0}
+.readout{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:20px 0 0}
+.readout code{display:flex;align-items:center;gap:10px;font:500 13px/1.55 ui-monospace,monospace;letter-spacing:.025em;color:var(--ink);user-select:all}
+.readout code::before{content:"";flex:0 0 26px;height:26px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #10181b14}
+@media(max-width:580px){main{width:calc(100% - 32px);padding:24px 0;gap:16px}.readout{grid-template-columns:1fr 1fr;gap:12px}.controls{width:100%;justify-content:space-between;gap:6px}.seg button{padding-inline:10px}.btn{font-size:13px;padding-inline:8px}.hero .card{padding:16px}.stage{height:360px}}
+@media(prefers-reduced-motion:reduce){.blob{animation:none;transition:none}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>网格渐变背景</h1><p class="muted">多色光斑缓慢漂移融合的网格渐变，可切换色板</p></header>
+<header>
+  <h1>网格渐变背景</h1>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="色板" id="paletteSeg"></div>
+    <button type="button" class="btn" id="pauseBtn" aria-pressed="false">暂停漂移</button>
+  </div>
+</header>
 <section class="panel">
   <div class="stage" id="stage">
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
@@ -45,11 +56,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
       <p id="heroDesc">赭石、陶土、鼠尾草与松针绿在雾面里缓慢交融，低饱和的暖调，适合产品发布页与活动专题的头图背景。</p>
     </div></div>
   </div>
-  <div class="controls">
-    <div class="seg" role="group" aria-label="色板" id="paletteSeg"></div>
-    <button type="button" class="btn" id="pauseBtn" aria-pressed="false">暂停漂移</button>
-  </div>
-  <p class="readout" role="status" id="readout"></p>
+  <div class="readout" role="status" aria-atomic="true" id="readout"></div>
 </section>
 </main>
 <script>
@@ -75,12 +82,24 @@ function apply(key){
   blobs.forEach((el,i)=>el.style.background=p.colors[i]);
   heroTitle.textContent=p.title;heroDesc.textContent=p.desc;
   [...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===key?'true':'false'));
-  readout.innerHTML=`当前色板：<b>${p.label}</b> · ${p.colors.join(' / ')} —— ${p.desc}`;
+  readout.setAttribute('aria-label',p.label+'色板');
+  readout.replaceChildren(...p.colors.map(color=>{
+    const code=document.createElement('code');
+    code.textContent=color.toUpperCase();code.style.setProperty('--swatch',color);
+    return code;
+  }));
 }
-pauseBtn.addEventListener('click',()=>{
-  const paused=stage.classList.toggle('paused');
-  pauseBtn.setAttribute('aria-pressed',paused?'true':'false');
-  pauseBtn.textContent=paused?'继续漂移':'暂停漂移';
-});
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let paused=false;
+function renderMotion(){
+  const stopped=reduced.matches||paused;
+  stage.classList.toggle('paused',stopped);
+  pauseBtn.disabled=reduced.matches;
+  pauseBtn.setAttribute('aria-pressed',String(stopped));
+  pauseBtn.textContent=reduced.matches?'已减弱动态':paused?'继续漂移':'暂停漂移';
+}
+pauseBtn.addEventListener('click',()=>{paused=!paused;renderMotion()});
+reduced.addEventListener('change',renderMotion);
+renderMotion();
 apply('dawn');
 </script></body></html>

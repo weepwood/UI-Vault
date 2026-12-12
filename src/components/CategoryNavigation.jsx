@@ -1,14 +1,90 @@
+import {useLayoutEffect,useRef} from 'react';
 import {Icon} from './Icon.jsx';
 
 // 资源分类导航：主站侧栏与组件展厅共用同一实现。
 const categoryIcons={'design-style':'layers',style:'palette',component:'component',effect:'zap',layout:'panels-top-left',demo:'play',resource:'book-open',reference:'bookmark'};
 
+function categoryFrames(from,to){
+  // 以目标中心为原点。沿竖轴前缘先行，长距离只拉伸部分行高，避免扫过整片目录。
+  const pose=(y,xScale,yScale)=>({transform:`translateY(${y}px) scale(${xScale},${yScale})`});
+  const dy=from.top-to.top+(from.height-to.height)/2;
+  const stretch=Math.min(.46,Math.abs(dy)/to.height*.3);
+  return [pose(dy,from.width/to.width,from.height/to.height),
+    pose(dy*.5,1-stretch*.16,1+stretch),pose(0,1,1)];
+}
+
+function useCategoryIndicator(current,settingsActive){
+  const marker=useRef(null),pending=useRef(null),active=useRef(null);
+  useLayoutEffect(()=>{
+    const node=marker.current,list=node.parentElement,win=node.ownerDocument.defaultView;
+    if(list.id!=='category-nav')return;
+    const settle=()=>{pending.current=null;active.current?.stop();};
+    const media=win.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+    const observer=new win.MutationObserver(settle);
+    observer.observe(node.ownerDocument.documentElement,{attributes:true,attributeFilter:['data-motion','data-density','data-theme']});
+    const shell=list.closest('.app-shell');
+    if(shell)observer.observe(shell,{attributes:true,attributeFilter:['class']});
+    media.addEventListener('change',settle);
+    win.addEventListener('resize',settle);
+    return ()=>{
+      observer.disconnect();
+      media.removeEventListener('change',settle);
+      win.removeEventListener('resize',settle);
+      settle();
+    };
+  },[]);
+
+  useLayoutEffect(()=>{
+    const node=marker.current,list=node.parentElement,win=node.ownerDocument.defaultView;
+    const intent=pending.current;
+    pending.current=null;
+    active.current?.stop();
+    if(!intent||intent.id!==current||settingsActive)return;
+    const target=list.querySelector('.nav-button.is-active');
+    if(!target||!win.getComputedStyle(list).getPropertyValue('--category-glide').trim())return;
+    const to=target.getBoundingClientRect(),from=intent.from;
+    if(!to.width||!to.height||!from.width||!from.height||Math.abs(to.left-from.left+(to.width-from.width)/2)>1)return;
+    // 读取真实选中样式，移动时仅底板替代背景；按钮、文字、焦点和热区均不位移。
+    list.dataset.categoryMotion='measure';
+    const style=win.getComputedStyle(target),bounds=list.getBoundingClientRect();
+    const duration=parseFloat(style.getPropertyValue(intent.keyboard?'--motion-base':'--motion-slow'))||(intent.keyboard?160:220);
+    Object.assign(node.style,{top:(to.top-bounds.top-list.clientTop)+'px',left:(to.left-bounds.left-list.clientLeft)+'px',
+      width:to.width+'px',height:to.height+'px',background:style.background,border:style.border,
+      borderRadius:style.borderRadius,boxShadow:style.boxShadow});
+    node.hidden=false;
+    const animation=node.animate(categoryFrames(from,to),{duration,easing:'cubic-bezier(.32,.72,0,1)',fill:'both'});
+    list.dataset.categoryMotion='moving';
+    const stop=()=>{
+      if(active.current?.stop!==stop)return;
+      active.current=null;
+      animation.cancel();
+      node.hidden=true;
+      // 恢复真实底色后再允许 hover 过渡，避免落位时第二次淡入。
+      list.dataset.categoryMotion='land';
+      void win.getComputedStyle(target).backgroundColor;
+      delete list.dataset.categoryMotion;
+    };
+    active.current={stop};
+    animation.onfinish=animation.oncancel=stop;
+  },[current,settingsActive]);
+
+  function prepare(id,event){
+    const node=marker.current;
+    if(id===current||settingsActive||node?.parentElement?.id!=='category-nav'||typeof node.animate!=='function')return;
+    const previous=active.current?node:node.parentElement.querySelector('.nav-button.is-active');
+    if(previous)pending.current={id,keyboard:event.detail===0,from:previous.getBoundingClientRect()};
+  }
+  return {marker,prepare};
+}
+
 export function CategoryNavigation({categories,current,settingsActive,onChange}){
-  return <>{categories.map(category=><button key={category.id} type="button"
+  const {marker,prepare}=useCategoryIndicator(current,settingsActive);
+  return <><span ref={marker} className="category-indicator" aria-hidden="true" hidden/>
+    {categories.map(category=><button key={category.id} type="button"
     className={'nav-button'+(!settingsActive&&current===category.id?' is-active':'')}
     data-category={category.id} aria-pressed={String(!settingsActive&&current===category.id)}
     aria-label={category.label} title={category.label}
-    onClick={()=>onChange(category.id)}>
+    onClick={event=>{prepare(category.id,event);onChange(category.id);}}>
     <span className="nav-index" aria-hidden="true">
       <Icon name={categoryIcons[category.id]||'layout-grid'}/>
     </span>

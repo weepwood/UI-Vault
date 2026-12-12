@@ -40,7 +40,8 @@ test('发布入口 CSS 引用同版本组件和字体样式，不改动原 CSS �
   const source=await readFile(join(ROOT,'assets/styles.css'),'utf8'),revision='0123456789abcdef';
   const output=versionCssImports(source,revision);
   const imports=[...source.matchAll(/@import url\("(\.\/[^"]+\.css)"\)/g)];
-  assert.equal(imports.length,9);
+  assert.equal(imports.length,12);
+  assert.deepEqual(imports.slice(-3).map(([,path])=>path),['./ui/workbench-visual.css','./ui/workbench-motion.css','./ui/search-visual-refinement.css']);
   assert.ok(imports.some(([,path])=>path==='./ui/continuous-disclosure.css'));
   for(const [,path] of imports)assert.ok(output.includes('@import url("'+path+'?v='+revision+'")'));
   assert.equal(output.replaceAll('?v='+revision,''),source);

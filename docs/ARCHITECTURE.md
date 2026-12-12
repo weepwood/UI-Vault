@@ -1,6 +1,6 @@
 # UI-Vault 当前架构
 
-更新：2026-11-29。描述当前独立研发分支的实际架构；发布状态及历史记录见 ROADMAP 与 docs/history。
+更新：2026-12-12。以下描述源码与默认构建边界，不代表所有分支已上线；发布状态及历史记录见 ROADMAP 与 docs/history。
 
 ## 项目定位
 
@@ -59,6 +59,13 @@ dist/ → GitHub Pages
 `source=local` 的资源由 `preview` 指向本地 Demo HTML；`source=external` 可登记真实存在的 `siteUrl`，在 iframe 加载失败或被 CSP 拦截时保留原站链接。
 
 `previewCapabilities` 只允许受限的 `downloads`、`popups`、`fullscreen`、`webgpu`。所有默认 iframe 都使用 opaque origin，不得附加 `allow-same-origin`。需要高权限能力的完整应用，应在原站独立运行而不是扩权内嵌。
+
+## 当前公开构建与历史交付边界
+
+- 当前默认路径是[浏览、真实预览、收藏、复制给 AI](SIMPLIFIED-WORKFLOW.md)。公开站点发出原有预览、获准源码与显式登记的独立 ZIP；它不发布整个仓库。
+- 历史 Registry、Foundation 安装和完整私有资产仍可保留研究证据，不是主站依赖，也不随默认构建公开发布。不要因某个资产能预览、能看获准源码，就称它可安装或可再分发。
+- 维护入口仍是 catalog 源数据。组件展陈可组合已有资产和可直达示例；除非有证据表明现有模型无法满足，不添加平行清单、运行时在线编译或共享认证。
+- Pages 部署、正式版本说明校验和 GitHub Release 是不同结果。普通修复保持版本不变；准备正式升级时先在 PR 校验对应说明，不从 PR 发布。
 
 ## 源码与设计基础
 

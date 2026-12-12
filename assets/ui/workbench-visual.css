@@ -1,0 +1,164 @@
+/* 工作台：只改变宿主层次，不改 Demo 的样式、目录行距或控件热区。 */
+.topbar-search-copy { display: none; }
+
+@media (min-width: 761px) {
+  .app-shell {
+    --rail-paper: color-mix(in srgb, var(--sidebar) 95%, var(--accent));
+    --rail-rule: color-mix(in srgb, var(--ink) 10%, transparent);
+    --rail-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+    --rail-current: color-mix(in srgb, var(--accent) 17%, var(--surface));
+    --desk: color-mix(in srgb, var(--workbench-preview-surface) 96%, var(--accent));
+    --stage-outline: 0 0 0 1px var(--rail-rule), 0 2px 4px #0c19250a, 0 6px 16px #0c19250a;
+  }
+
+  /* 顶部品牌、同级导航、分区标题依次降低字重；收起时保留原图标坐标。 */
+  .library-rail #sidebar { background: var(--rail-paper); }
+  #sidebar .brand-type strong { font-size: 18px; letter-spacing: -.04em; }
+  #sidebar .brand-type small { font-size: 11px; letter-spacing: .06em; color: var(--text); }
+  #sidebar .brand-mark {
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: var(--surface);
+    box-shadow: var(--control-inset), 0 2px 4px #1025371a;
+  }
+  #sidebar .section-row {
+    padding-inline: 10px 0;
+    color: var(--text);
+    font-size: 11px;
+    letter-spacing: .06em;
+  }
+  #sidebar :is(.workbench-shortcuts, .sidebar-footer) { border-color: var(--rail-rule); }
+  #sidebar :is(.nav-button, .filter-button, .workbench-shortcut, .sidebar-destination) {
+    font-size: calc(13px + var(--font-step));
+    border-radius: var(--radius-md);
+  }
+  #sidebar .category-nav .nav-button:not(.is-active) { color: var(--text); }
+  #sidebar :is(.nav-button, .filter-button, .workbench-shortcut):not(.is-active, [aria-current=page]):hover {
+    background: var(--rail-hover);
+    color: var(--ink);
+  }
+  #sidebar :is(.filter-button.is-active, .workbench-shortcut[aria-current=page], .nav-button.is-active) {
+    color: var(--ink);
+    background: var(--rail-current);
+    border-color: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  }
+  #sidebar :is(.nav-button, .filter-button).is-active .ui-icon { color: var(--accent); }
+  #sidebar .filter-count { font-size: 11px; color: var(--text); }
+
+  /* 目录标题与数量作为同一信息组；筛选层与滚动层仅用一道分线。 */
+  #project-panel { background: var(--surface); }
+  #project-panel .list-controls { padding: 0 15px; border-color: transparent; }
+  #project-panel .project-controls-heading { margin: 0; }
+  #project-panel .project-controls-label {
+    font-size: calc(16px + var(--font-step));
+    font-weight: 700;
+    justify-content: flex-start;
+  }
+  #project-panel .result-count {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 0;
+    border-radius: 6px;
+    padding-inline: 7px;
+  }
+  #project-panel .directory-tools {
+    padding-top: 0;
+    padding-bottom: 11px;
+    border-color: var(--line);
+  }
+  #project-panel .directory-tools :is(.select-trigger, .directory-filter-toggle) {
+    font-size: calc(12px + var(--font-step));
+  }
+  #project-panel .project-item:not(.is-selected, :hover)::after {
+    content: "";
+    position: absolute;
+    inset: auto 8px 0 50px;
+    height: 1px;
+    background: var(--line-soft);
+    pointer-events: none;
+  }
+  #project-panel .project-item:not(.is-selected):hover { background: var(--hover); }
+  #project-panel .project-item.is-selected {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+  #project-panel .project-item:is(.is-selected, :hover) .project-row-subtitle { color: var(--text); }
+  #project-panel .project-row-title { font-weight: 700; }
+  #project-panel .project-row-emoji { font-size: 22px; }
+  #project-panel .asset-delivery-label[data-delivery="可独立交付"] { color: var(--accent); font-weight: 600; }
+  #project-panel .empty-list { color: var(--text); padding: 40px 16px; line-height: 1.75; }
+  #project-panel .empty-list button { font-weight: 600; border-color: var(--accent-line); }
+
+  /* 预览区：把位置与操作分开。收藏、仓库为轻操作，不重复描边。 */
+  .app-shell .main:has(> .preview-stage:not([hidden])) { background: var(--desk); }
+  .app-shell .main > .topbar { border-color: var(--rail-rule); }
+  .app-shell .topbar .project-identity .topbar-kind {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .app-shell .topbar .topbar-actions .square-action:not(:hover, [aria-pressed=true], [aria-expanded=true]) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .app-shell .topbar #preview-search:not(:hover, [aria-expanded=true]) {
+    background: var(--canvas);
+    color: var(--text);
+    box-shadow: none;
+  }
+  #preview-stage:is([data-size=mobile], [data-size=tablet], [data-size=desktop], [data-size=custom]) {
+    background: radial-gradient(circle, var(--rail-rule) 1px, transparent 1px) center / 16px 16px, var(--desk);
+  }
+  #preview-stage .live-frame { box-shadow: 0 0 0 1px var(--rail-rule), 0 5px 16px #10253712; }
+  #preview-stage .preview-placeholder p { font-size: 13px; line-height: 1.7; }
+
+  /* 检查器：仅当前字段强化，数值一律等宽，密集操作不叠加描边。 */
+  .main #parameter-dock .parameter-dock-header { font-size: 14px; color: var(--ink); }
+  .main #parameter-dock .parameter-field:focus-within { border-color: var(--accent-line-strong); }
+  .main #parameter-dock .parameter-field input { accent-color: var(--accent); font-variant-numeric: tabular-nums; }
+  .main #parameter-dock .parameter-section-nav button:not(:hover, [aria-current=location], [data-selected=true]) {
+    border-color: transparent;
+    color: var(--text);
+  }
+
+  /* 与目录沿用相同的结果层次，匹配文字不依赖色差。 */
+  .command-palette-panel .command-palette-item-label { font-size: 14px; font-weight: 650; }
+  .command-palette-panel .command-palette-item-detail { font-size: 12px; }
+  .command-palette-panel .command-palette-item-icon { border: 0; background: transparent; font-size: 22px; }
+  .command-palette-panel .command-palette-match { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .command-palette-panel .command-palette-item.is-active .command-palette-match { background: var(--surface); }
+}
+
+/* 常见笔记本宽度仍显示主操作；有版本选择器时让出空间。 */
+@media (min-width: 761px) and (max-width: 1320px) {
+  @container preview-toolbar (min-width: 720px) {
+    .topbar:not(:has(.select-field--version)) #preview-ai-copy { width: auto; padding-inline: 10px; }
+    .topbar:not(:has(.select-field--version)) #preview-ai-copy .ai-action-label { display: inline; }
+  }
+}
+
+/* 使用预览列的可用宽度，不以整窗宽度推测剩余空间。 */
+@container preview-toolbar (min-width: 930px) {
+  .topbar #preview-search:has(.topbar-search-copy) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    flex-basis: auto;
+    padding-inline: 10px;
+  }
+  .topbar #preview-search .topbar-search-copy { display: inline; font-size: 12px; white-space: nowrap; }
+}
+
+@media (min-width: 761px) and (min-height: 620px) {
+  @container preview-toolbar (min-width: 780px) {
+    /* 真实 iframe 仍由原有 ResizeObserver 根据可见区域测量，不另做缩放。 */
+    .main > #preview-stage:has(> .live-frame) {
+      /* 常见 1280px 桌面保留至少 768px 内容宽，避免意外跨越 Demo 断点。 */
+      margin: min(1vw, 16px, calc((100cqw - 768px) / 2));
+      border-radius: var(--radius-md);
+      box-shadow: var(--stage-outline);
+    }
+  }
+}

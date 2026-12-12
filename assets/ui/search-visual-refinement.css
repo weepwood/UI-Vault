@@ -1,0 +1,141 @@
+/* 运动时由 veil 接管，保持与资料检查器相同的遮罩强度，避免叠加两次。 */
+@media (min-width: 761px) {
+  .command-palette-overlay[data-search-open]:not([data-search-moving]),
+  .command-palette-overlay > .command-palette-veil {
+    background: rgb(13 21 27 / 33%);
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
+  }
+}
+
+/* 全局搜索共用一块表面。展开/回收时只绘制运动表面，避免露出静止底板。 */
+.command-palette-overlay:not([data-search-moving]) #compact-search-dialog,
+#compact-search-dialog .command-palette-surface {
+  background: var(--surface);
+  border-color: var(--line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#compact-search-dialog::before,
+#compact-search-dialog .command-palette-surface::before { content: none; }
+
+#compact-search-dialog {
+  gap: 0;
+  padding: 0;
+  border-radius: 16px;
+}
+#compact-search-dialog .command-palette-field {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 15px 15px 0 0;
+  background: transparent;
+  box-shadow: none;
+}
+#compact-search-dialog .command-palette-field:focus-within {
+  border-color: var(--accent);
+}
+#compact-search-dialog .command-palette-field:focus-within > .ui-icon { color: var(--accent); }
+#compact-search-dialog .command-palette-field input { caret-color: var(--accent); }
+#compact-search-dialog .command-palette-count {
+  display: inline-flex;
+  gap: .25em;
+  white-space: nowrap;
+  background: transparent;
+  font-weight: 500;
+  font-size: 12px;
+  padding: 0;
+}
+#compact-search-dialog .command-palette-listcard {
+  border: 0;
+  border-radius: 0 0 15px 15px;
+  background: transparent;
+}
+#compact-search-dialog .command-palette-group-label {
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+#compact-search-dialog .command-palette-item.is-active {
+  box-shadow: inset 3px 0 var(--accent);
+}
+#compact-search-dialog .command-palette-item:is(.is-active, :hover)
+  :is(.command-palette-item-detail, .command-palette-item-meta) { color: var(--text); }
+#compact-search-dialog .asset-delivery-label[data-delivery="可独立交付"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+#compact-search-dialog .command-palette-item-meta {
+  font-size: 11px;
+  text-align: right;
+  line-height: 1.5;
+}
+.command-palette-kind, .command-palette-project {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-palette-kind { color: var(--text); font-size: 12px; }
+#compact-search-dialog .command-palette-footer { background: var(--sidebar); }
+#compact-search-dialog .command-palette-pagination { background: var(--surface); }
+#compact-search-dialog .command-palette-empty {
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.6;
+}
+#compact-search-dialog .command-palette-empty strong { color: var(--ink); font-size: 16px; }
+.command-palette-reset {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  padding: 0 4px;
+  min-height: 20px;
+  border-radius: 4px;
+}
+.command-palette-reset:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 561px) and (min-height: 441px) {
+  /* 原有 480px 结果窗 + 45px 键盘提示。分页只从结果窗借空间，输入框不跳动。 */
+  #compact-search-dialog .command-palette-body { height: min(525px, calc(100dvh - 155px)); }
+  #compact-search-dialog .command-palette-list { flex: 1 1 0; }
+  #compact-search-dialog .command-palette-footer { flex: none; }
+  #compact-search-dialog .command-palette-field { min-height: 70px; padding-inline: 22px 14px; }
+  #compact-search-dialog .command-palette-field input { font-size: 17px; }
+  #compact-search-dialog .command-palette-group-label { font-size: 12px; padding-inline: 24px; }
+  #compact-search-dialog .command-palette-footer { padding-inline: 22px; font-size: 12px; }
+}
+@media (max-width: 560px) {
+  #compact-search-dialog .command-palette-count > span { display: none; }
+  #compact-search-dialog .command-palette-empty { font-size: 12px; }
+}
+@media (max-height: 360px) {
+  #compact-search-dialog .command-palette-empty { padding: 4px; gap: 2px; font-size: 11px; }
+  #compact-search-dialog .command-palette-empty strong { font-size: 13px; }
+}
+@media (forced-colors: active) {
+  #compact-search-dialog .command-palette-field:focus-within,
+  #compact-search-dialog .command-palette-item.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* 请求失败与成功但无匹配是两种状态。重试位于结果窗内，不挤压输入与键盘提示。 */
+.command-palette-problem { display: grid; gap: 6px; }
+.command-palette-retry {
+  min-height: 34px;
+  padding: 4px 12px;
+  margin-top: 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--workbench-control-radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.command-palette-retry:hover { border-color: var(--accent-line-strong); }
+@media (max-height: 360px) {
+  .command-palette-problem { gap: 2px; }
+  .command-palette-retry { margin-top: 0; min-height: 28px; }
+}

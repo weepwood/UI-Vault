@@ -46,3 +46,29 @@ test('跨来源三项归组只隐藏未收藏且非当前的备选项，来源�
  assert.deepEqual(filterAssets([a,b,c],{projectId:c.projectId}),[c]);
  assert.deepEqual(relatedThemeAssets(a,[a,{...b,privateSnapshot:true},c]),[c]);
 });
+
+test('柔和渐变、Y2K、像素复古各自收拢入口，不把不同机制当作重复',()=>{
+ const compact=compactThemeBrowse(assets);
+ const expected=[
+  ['atlas-soft-gradient','atlas-frame-gradient','website-style-soft-gradient'],
+  ['atlas-y2k','website-style-y2k-futurism'],
+  ['atlas-pixel','website-style-8-bit'],
+ ];
+ for(const [primary,...alternates] of expected){
+  const a=byId.get(primary);
+  assert.deepEqual(consolidatedThemeOf(a)?.alternates,alternates);
+  assert.ok(compact.includes(a));
+  for(const id of alternates){
+   const b=byId.get(id);
+   assert.ok(b.designGuidePath&&b.license&&b.preview);
+   assert.ok(!compact.includes(b));
+   assert.ok(compactThemeBrowse(assets,{activeId:id}).includes(b));
+   assert.ok(compactThemeBrowse(assets,{favorites:new Set([id])}).includes(b));
+   assert.ok(relatedThemeAssets(b,assets).includes(a));
+  }
+ }
+ for(const id of ['atlas-frame-retro','website-style-brutalist-web-design','atlas-client-material','gradient-mesh-background']){
+  const a=byId.get(id);
+  assert.ok(a&&compact.includes(a),id);
+ }
+});

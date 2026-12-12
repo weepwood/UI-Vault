@@ -1,51 +1,53 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>卡片滑动牌堆 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2f4f1,#16181a);--surface:light-dark(#ffffff,#232629);--ink:light-dark(#23282a,#eef1ee);--muted:light-dark(#67706b,#9aa39c);--rule:light-dark(#dde2dc,#3d423f);--accent:light-dark(#1f7a55,#4cc38a);--danger:light-dark(#c0453e,#e06c60);--card:light-dark(#fdfdfb,#2b2f2c)}
+:root{color-scheme:light dark;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;--bg:light-dark(#f6f5ef,#131917);--ink:light-dark(#192d29,#f0f2eb);--muted:light-dark(#556460,#b4c4be);--rule:light-dark(#dadfd9,#43504b);--accent:light-dark(#12654f,#a0dfc2);--on:light-dark(#fff,#132b22);--danger:light-dark(#a43a2c,#ffb5a4);--card:light-dark(#fffefa,#202c28)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
-.muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip}
+main{width:min(420px,100% - 40px);margin:auto;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:32px 0}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;line-height:1.4;margin:0;letter-spacing:-.025em}
+.counter{font:550 13px/1.5 ui-monospace,monospace;color:var(--muted);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
 /* 牌堆：卡片绝对定位叠放，只有顶卡可拖；底层卡按深度缩放下移 */
-.deck{position:relative;height:330px;max-width:400px;margin:6px auto 0;outline-offset:6px}
-.scard{position:absolute;inset:0;background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
-  box-shadow:0 6px 16px -10px rgb(30 40 35/.28);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s;will-change:transform}
-.scard .art{height:150px;flex:0 0 auto}
-.scard .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
-.scard h2{font-size:19px;margin:0;letter-spacing:-.01em}
-.scard p{margin:0;font-size:13.5px;color:var(--muted)}
-.scard .meta{font-size:13px;font-weight:650}
-.scard .meta b{color:var(--accent);font-weight:700}
-.scard .kind{margin-top:auto;font:600 11.5px/1.5 ui-monospace,monospace;letter-spacing:.05em;color:var(--accent)}
+.deck{position:relative;height:394px;margin:0 auto;outline-offset:6px}
+.scard{position:absolute;inset:0;background:var(--card);border:1px solid var(--rule);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;
+  box-shadow:0 1px 3px #1529220c,0 15px 32px -20px #0d2d2650;transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s;will-change:transform}
+.scard .art{height:196px;flex:none}
+.art svg{display:block;width:100%;height:100%}
+.scard .body{padding:17px 21px;display:flex;flex-direction:column;gap:5px;flex:1}
+.scard h2{font-size:20px;margin:0;line-height:1.35;letter-spacing:-.015em}
+.scard p{margin:0;font-size:13.5px;line-height:1.65;color:var(--muted)}
+.scard .meta{margin-top:auto;border-top:1px solid var(--rule);padding-top:9px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.scard .meta b{font-size:18px;letter-spacing:-.02em;color:var(--ink);font-weight:650}
+.scard .kind{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--accent)}
 .scard.top{cursor:grab;touch-action:none}
 .scard.top:active{cursor:grabbing}
 .scard.dragging{transition:none}
 .scard.gone{pointer-events:none}
-.stamp{position:absolute;top:14px;padding:3px 10px;border:2px solid currentColor;border-radius:8px;font-weight:750;font-size:14px;letter-spacing:.12em;opacity:0;pointer-events:none;background:rgb(255 255 255/.14)}
+.stamp{position:absolute;top:14px;padding:3px 10px;border:2px solid currentColor;border-radius:8px;font-weight:750;font-size:14px;letter-spacing:.12em;opacity:0;pointer-events:none;background:var(--card)}
 .stamp.keep{right:14px;color:var(--accent);transform:rotate(8deg)}
 .stamp.skip{left:14px;color:var(--danger);transform:rotate(-8deg)}
 .deck-empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px}
 .deck-empty.show{display:grid}
 .deck-empty h2{margin:0 0 6px;font-size:19px}
 .deck-empty p{margin:0;color:var(--muted);font-size:13.5px}
-.controls{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:22px}
-.cbtn{width:52px;height:52px;border-radius:50%;border:1px solid var(--rule);background:var(--card);font-size:21px;line-height:1;cursor:pointer;color:var(--ink);display:grid;place-items:center;transition:transform .18s,border-color .18s}
-.cbtn:hover{transform:translateY(-2px)}
+.controls{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:36px}
+.cbtn{width:54px;height:54px;border-radius:50%;border:1px solid var(--rule);background:var(--card);font:500 21px/1 system-ui;cursor:pointer;color:var(--ink);display:grid;place-items:center;transition:box-shadow .18s,border-color .18s}
+.cbtn:enabled:hover{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 12%,transparent);border-color:currentColor}
 .cbtn.skip{color:var(--danger)}
-.cbtn.keep{color:var(--accent);width:60px;height:60px;font-size:25px}
-.cbtn.undo{font-size:18px}
-.cbtn:disabled{opacity:.38;cursor:not-allowed;transform:none}
-.status{text-align:center;color:var(--muted);font-size:13px;margin:16px 0 0;min-height:20px}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:10px}
-@media (max-width:560px){.deck{height:310px}.scard .art{height:132px}}
+.cbtn.keep{border-color:transparent;color:var(--on);background:var(--accent)}
+.cbtn.undo{width:44px;height:44px;font-size:18px}
+.cbtn:disabled{opacity:.38;cursor:not-allowed}
+.status{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 0;min-height:3.1em}
+.kbd{display:flex;justify-content:center;gap:18px;margin:0;color:var(--muted);font-size:12px}
+kbd{font:inherit;color:var(--ink)}
+@media(max-width:435px){.deck{height:382px}.scard .art{height:165px}.scard .body{padding:14px 16px}.scard h2{font-size:18px}}
+@media(max-width:360px){.deck{height:395px}.scard .art{height:143px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>卡片滑动牌堆</h1><p class="muted">一叠待挑选的民宿房源：顶卡可以拖着甩出去，右甩收藏、左甩跳过，底层卡会跟着放大顶上来；不想拖时用下方按钮或方向键也一样</p></header>
+<header><h1>卡片滑动牌堆</h1><span class="counter" id="counter" aria-hidden="true"></span></header>
 <section class="panel">
   <div class="deck" id="deck" tabindex="0" role="group" aria-label="卡片牌堆：左右方向键收藏或跳过顶卡，也可以拖拽顶卡">
     <div class="deck-empty" id="empty">
@@ -59,35 +61,79 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
     <button type="button" class="cbtn keep" id="btnKeep" aria-label="收藏顶卡"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5.1 5 7.8 5c1.7 0 3.3.9 4.2 2.3C12.9 5.9 14.5 5 16.2 5 18.9 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg></button>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-  <p class="kbd">拖拽顶卡左右甩出 · ← 跳过 / → 收藏 · 按钮同样可用</p>
+  <p class="kbd"><span><kbd>←</kbd> 跳过</span><span>拖动卡片或按方向键</span><span>收藏 <kbd>→</kbd></span></p>
 </section>
+<!-- 原创矢量小景，只复制固定模板，不把数据拼入 HTML。 -->
+<template id="landscapes">
+  <svg viewBox="0 0 420 196" preserveAspectRatio="xMidYMid slice">
+    <rect width="420" height="196" fill="#c2dbda"/><circle fill="#ffe7ad" cx="304" cy="52" r="29"/>
+    <path fill="#98b7b0" d="M0 99 53 46 89 78 111 56 172 92 212 65 243 87 297 72 369 115H0"/>
+    <path fill="#628c81" d="M0 82Q77 67 148 105T309 101L420 61V128H0"/>
+    <path fill="#87b6af" d="M0 116H420V196H0Z"/><path fill="#e6d9b1" d="M262 121h88l-45 3zM280 132h63l-36 2zM254 144h85l-50 3zM286 154h79l-51 2z"/>
+    <path fill="#365e54" d="M0 70Q46 91 81 118T193 152Q139 162 0 175Z"/>
+    <path fill="#f7dfb2" d="M116 125h39v23h-39z"/><path fill="#283f39" d="M102 128l23-15h24l19 15zM129 134h8v14h-8z"/>
+    <path d="M0 122Q35 129 94 145T234 174L420 163V196H0Z" fill="#22453d"/>
+    <path fill="#173e37" d="M30 146 44 110H34L50 78H41L60 33 78 78H70L84 110H76L97 151ZM389 182H311L332 145H326L347 103 367 145H360Z"/>
+    <path fill="none" stroke="#46695e" stroke-width="1.6" d="M196 44q7-1 10 5 3-7 11-7m-32 15q6 0 8 4 4-5 9-5"/>
+  </svg>
+  <svg viewBox="0 0 420 196" preserveAspectRatio="xMidYMid slice">
+    <rect width="420" height="196" fill="#ebcca9"/><circle cx="104" cy="65" r="38" fill="#fff0c9"/>
+    <path fill="#b86446" d="M0 97 122 63V196H0ZM110 196V81L252 32 385 79V196Z"/><path fill="#f6ddb4" d="M125 196V86L252 41 370 86V196Z"/>
+    <path fill="#97513d" d="M106 87 252 25 394 87H374L252 42 125 87ZM115 102H390V110H115Z"/>
+    <path fill="#456158" d="M160 196V146a20 20 0 0 1 40 0V196ZM232 196V146a20 20 0 0 1 40 0V196ZM304 196V146a20 20 0 0 1 40 0V196Z"/>
+    <circle fill="#bf7550" cx="252" cy="78" r="15"/><path fill="#305247" d="M0 196V120Q48 119 63 146Q91 110 121 196ZM420 196H358Q353 132 386 117Q380 66 420 55Z"/>
+  </svg>
+  <svg viewBox="0 0 420 196" preserveAspectRatio="xMidYMid slice">
+    <rect width="420" height="196" fill="#33465e"/><circle cx="103" cy="43" r="19" fill="#f5e4b1"/>
+    <path fill="#637888" d="M0 84H43V68H107V145H148V82H207V146H240V111H284V45H319V122H343V70H420V196H0Z"/>
+    <path fill="#1a293a" d="M0 104H136V196H0ZM116 84 254 63 334 84V196H116ZM315 118H420V196H315Z"/>
+    <path stroke="#f8c988" stroke-width="11" stroke-dasharray="13 13" d="M146 105H316M146 130H316M20 125H119M336 139H417"/>
+    <path fill="#da9f65" d="M184 196V152H254V196ZM14 196V164H90V196Z"/><path stroke="#33465e" stroke-width="7" d="M216 152V196M47 164V196"/>
+  </svg>
+  <svg viewBox="0 0 420 196" preserveAspectRatio="xMidYMid slice">
+    <rect width="420" height="196" fill="#e9ac71"/><circle cx="110" cy="83" r="42" fill="#ffe0a1"/>
+    <path fill="#a96f57" d="M0 91H54V64H75V108H127V69H173V118H210V88H260V125H390V52H420V196H0Z"/>
+    <path fill="#705463" d="M0 128H420V196H0Z"/><path stroke="#f1b37c" d="M61 140H152M83 150H145M50 164H122M93 179H142"/>
+    <g fill="none" stroke="#493d50" stroke-width="3"><circle cx="292" cy="78" r="57"/><path d="M292 21V135M235 78H349M252 38 332 118M252 118 332 38M265 145 292 78 319 145"/></g>
+    <g fill="#41394c"><circle cx="292" cy="78" r="7"/><circle cx="292" cy="21" r="5"/><circle cx="292" cy="135" r="5"/><circle cx="235" cy="78" r="5"/><circle cx="349" cy="78" r="5"/><circle cx="252" cy="38" r="5"/><circle cx="332" cy="118" r="5"/><circle cx="252" cy="118" r="5"/><circle cx="332" cy="38" r="5"/><path d="M176 196Q203 138 420 138V196Z"/></g>
+  </svg>
+  <svg viewBox="0 0 420 196" preserveAspectRatio="xMidYMid slice">
+    <rect width="420" height="196" fill="#233c41"/><circle cx="94" cy="54" r="23" fill="#f5ebc8"/>
+    <path fill="#385951" d="M0 126 38 64 116 113 185 60 256 114 349 67 420 117V196H0Z"/>
+    <path fill="#153c37" d="M0 96 102 133 177 97 313 137 420 92V196H0Z"/>
+    <path fill="#102b2a" d="M0 140Q199 184 420 128V196H0ZM78 171H17L40 121H30L48 84 66 121H56ZM380 159H309L336 108H325L345 44 366 108H356Z"/>
+    <path fill="#d68445" d="M135 164 188 95H249L307 164Z"/><path fill="#fce29a" d="M135 164 188 95 240 164Z"/><path fill="#9c5735" d="M173 164 188 123 202 164Z"/>
+    <g fill="#ffefcb"><circle cx="192" cy="26" r="1.8"/><circle cx="150" cy="67" r="1.5"/><circle cx="267" cy="42" r="2"/><circle cx="306" cy="31" r="1.4"/><circle cx="229" cy="59" r="1"/></g>
+  </svg>
+</template>
 <script>
 "use strict";
 const CARDS=[
- {title:"松间民宿 · 半山湖景房",kind:"云南大理 · 双廊镇",price:"¥386",meta:" / 晚 · 评分 4.92（213 条）",desc:"推开门就是洱海，步行 300 米到码头。大床 1.8 米，含双早；缺点是上山最后一段路没有路灯，房东会到路口接。",art:"radial-gradient(circle at 78% 26%,#f2d492 0 9%,transparent 10%),linear-gradient(180deg,#aecadb 0 46%,#7d9b8a 46% 64%,#4c6b5d 64% 100%)"},
- {title:"白鹭巷口老宅院",kind:"福建厦门 · 鼓浪屿",price:"¥520",meta:" / 晚 · 评分 4.78（96 条）",desc:"1920 年的南洋老宅改的，一楼天井能喝茶。隔音一般，楼下钢琴博物馆 9 点开门，睡懒觉的人慎选靠街那间。",art:"linear-gradient(180deg,#e8c39a 0 52%,#b0714f 52% 76%,#7d4c33 76% 100%)"},
- {title:"鹿原青年旅舍 · 六人间床位",kind:"四川成都 · 玉林路",price:"¥79",meta:" / 床 · 评分 4.65（1,204 条）",desc:"床位带帘子和阅读灯，公共区有台磨豆机随便用。晚上 11 点后安静，行李寄存免费，适合一个人穷游中转两晚。",art:"linear-gradient(180deg,#2e3a4a 0 58%,#46586e 58% 74%,#1d2634 74% 100%)"},
- {title:"枫桥江景公寓 27 层",kind:"江苏苏州 · 金鸡湖东",price:"¥458",meta:" / 晚 · 评分 4.88（57 条）",desc:"落地窗正对摩天轮，夜景是真的好。自助入住、密码锁，楼下就是商场；厨房只有电磁炉，做不了重油烟的菜。",art:"linear-gradient(180deg,#d9a05b 0 38%,#8a5a44 38% 64%,#3c3a4a 64% 100%)"},
- {title:"星野山顶帐篷营地",kind:"浙江湖州 · 莫干山",price:"¥899",meta:" / 晚 · 评分 4.95（38 条）",desc:"帐篷里有独立卫浴和电热毯，含早餐和一次篝火烤棉花糖。下雨天山路难开，营地提供接驳车，需提前一天约。",art:"radial-gradient(circle at 20% 22%,#e8e6da 0 4%,transparent 5%),linear-gradient(180deg,#20312b 0 56%,#38503f 56% 72%,#101b16 72% 100%)"}
+ {title:"松间民宿 · 半山湖景房",kind:"云南大理 · 双廊镇",price:"¥386",meta:" / 晚 · 评分 4.92（213 条）",desc:"推开门就是洱海，步行 300 米到码头。大床 1.8 米，含双早；缺点是上山最后一段路没有路灯，房东会到路口接。"},
+ {title:"白鹭巷口老宅院",kind:"福建厦门 · 鼓浪屿",price:"¥520",meta:" / 晚 · 评分 4.78（96 条）",desc:"1920 年的南洋老宅改的，一楼天井能喝茶。隔音一般，楼下钢琴博物馆 9 点开门，睡懒觉的人慎选靠街那间。"},
+ {title:"鹿原青年旅舍 · 六人间床位",kind:"四川成都 · 玉林路",price:"¥79",meta:" / 床 · 评分 4.65（1,204 条）",desc:"床位带帘子和阅读灯，公共区有台磨豆机随便用。晚上 11 点后安静，行李寄存免费，适合一个人穷游中转两晚。"},
+ {title:"枫桥江景公寓 27 层",kind:"江苏苏州 · 金鸡湖东",price:"¥458",meta:" / 晚 · 评分 4.88（57 条）",desc:"落地窗正对摩天轮，夜景是真的好。自助入住、密码锁，楼下就是商场；厨房只有电磁炉，做不了重油烟的菜。"},
+ {title:"星野山顶帐篷营地",kind:"浙江湖州 · 莫干山",price:"¥899",meta:" / 晚 · 评分 4.95（38 条）",desc:"帐篷里有独立卫浴和电热毯，含早餐和一次篝火烤棉花糖。下雨天山路难开，营地提供接驳车，需提前一天约。"}
 ];
 const deck=document.getElementById("deck"),empty=document.getElementById("empty"),emptyText=document.getElementById("emptyText"),
  status=document.getElementById("status"),btnSkip=document.getElementById("btnSkip"),btnKeep=document.getElementById("btnKeep"),
  btnUndo=document.getElementById("btnUndo"),restart=document.getElementById("restart");
-const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 let order=CARDS.map((_,i)=>i);   // 还在牌堆里的卡片下标，[0] 为顶卡
+let flightId=0;
 let history=[];                  // {idx, verdict:'keep'|'skip'}
 const els=new Map();
 function build(){
   CARDS.forEach((c,i)=>{
     const el=document.createElement("article");el.className="scard";el.dataset.idx=i;
-    const art=document.createElement("div");art.className="art";art.style.background=c.art;art.setAttribute("aria-hidden","true");
+    const art=document.createElement("div");art.className="art";art.append(document.getElementById("landscapes").content.children[i].cloneNode(true));art.setAttribute("aria-hidden","true");
     const body=document.createElement("div");body.className="body";
     const h=document.createElement("h2");h.textContent=c.title;
     const m=document.createElement("span");m.className="meta";
     const b=document.createElement("b");b.textContent=c.price;m.append(b,document.createTextNode(c.meta));
     const p=document.createElement("p");p.textContent=c.desc;
     const k=document.createElement("span");k.className="kind";k.textContent=c.kind;
-    body.append(h,m,p,k);
+    body.append(k,h,p,m);
     const keep=document.createElement("span");keep.className="stamp keep";keep.textContent="收藏";
     const skip=document.createElement("span");skip.className="stamp skip";skip.textContent="跳过";
     el.append(art,body,keep,skip);deck.insertBefore(el,empty);els.set(i,el);
@@ -105,6 +151,7 @@ function layout(){
     el.setAttribute("aria-hidden",depth===0?"false":"true");
   });
   const done=order.length===0;
+  document.getElementById("counter").textContent=String(Math.min(history.length+1,CARDS.length)).padStart(2,"0")+" / "+String(CARDS.length).padStart(2,"0");
   empty.classList.toggle("show",done);
   const keeps=history.filter(h=>h.verdict==="keep").length,skips=history.length-keeps;
   emptyText.textContent=`收藏 ${keeps} 间 · 跳过 ${skips} 间`;
@@ -115,14 +162,14 @@ function decide(verdict){
   if(!order.length)return;
   const idx=order[0],el=els.get(idx),dir=verdict==="keep"?1:-1;
   history.push({idx,verdict});order.shift();
-  el.classList.remove("top");
-  if(reduced){el.style.display="none";layout();announce(idx,verdict);return;}
-  el.dataset.flying="1";
+  el.classList.remove("top");el.setAttribute("aria-hidden","true");
+  if(reduced.matches){el.style.display="none";layout();announce(idx,verdict);return;}
+  const flight=String(++flightId);el.dataset.flying=flight;el.style.zIndex="110";
   el.style.transform=`translateX(${dir*130}%) rotate(${dir*16}deg)`;el.style.opacity="0";
   layout(); // 底层卡先顶上来
-  setTimeout(()=>{delete el.dataset.flying;
+  setTimeout(()=>{if(el.dataset.flying!==flight)return;delete el.dataset.flying;
     if(order.includes(idx)){const st=status.textContent;layout();status.textContent=st;return;} // 飞出途中被撤销/重开：卡已回堆，不再隐藏也不播报，仅刷新分层并保留当时的状态文案
-    el.style.display="none";announce(idx,verdict);},300);
+    el.style.display="none";if(history.at(-1)?.idx===idx)announce(idx,verdict);},300);
 }
 function announce(idx,verdict){
   const c=CARDS[idx];
@@ -131,7 +178,7 @@ function announce(idx,verdict){
 function undo(){
   const last=history.pop();if(!last)return;
   order.unshift(last.idx);
-  const el=els.get(last.idx);el.style.display="";el.style.transform="";el.style.opacity="1";
+  const el=els.get(last.idx);delete el.dataset.flying;el.style.display="";el.style.transform="";el.style.opacity="1";
   layout();status.textContent=`已撤销，回到《${CARDS[last.idx].title}》`;
 }
 /* 顶卡拖拽：pointer 事件统一鼠标/触摸，位移过阈值甩出、否则弹回 */
@@ -154,7 +201,7 @@ function endDrag(e){
   const dx=e.clientX-drag.x0,el=drag.el;drag=null;
   el.classList.remove("dragging");
   el.querySelector(".stamp.keep").style.opacity="0";el.querySelector(".stamp.skip").style.opacity="0";
-  if(Math.abs(dx)>88){decide(dx>0?"keep":"skip");}
+  if(e.type!=="pointercancel"&&Math.abs(dx)>88){decide(dx>0?"keep":"skip");}
   else{el.style.transform="";layout();}
 }
 deck.addEventListener("pointerup",endDrag);
@@ -162,7 +209,7 @@ deck.addEventListener("pointercancel",endDrag);
 btnSkip.addEventListener("click",()=>decide("skip"));
 btnKeep.addEventListener("click",()=>decide("keep"));
 btnUndo.addEventListener("click",undo);
-restart.addEventListener("click",()=>{order=CARDS.map((_,i)=>i);history=[];els.forEach(el=>{el.style.display="";el.style.transform="";el.style.opacity="1"});layout();});
+restart.addEventListener("click",()=>{order=CARDS.map((_,i)=>i);history=[];els.forEach(el=>{delete el.dataset.flying;el.style.display="";el.style.transform="";el.style.opacity="1"});layout();deck.focus();});
 deck.addEventListener("keydown",e=>{
   if(e.key==="ArrowRight"){e.preventDefault();decide("keep");}
   else if(e.key==="ArrowLeft"){e.preventDefault();decide("skip");}

@@ -6,7 +6,14 @@ import {setCatalogData,changeCatalogFilter,resetCatalogFilters,
   setCatalogQuery,setCatalogSort,setCatalogTag,setCatalogReuse,setCatalogFacet,clearCatalogFacets,setCatalogGroup,activateAsset,deactivateAsset,
   changePreviewMode,setCustomPreviewWidth} from '../assets/core/workbench-state.js';
 
+function showMissingAsset(next,id){
+  deactivateAsset(next);
+  next.missingAssetId=id;
+  next.versionId='original';
+  return next;
+}
 function chooseVisible(next,preferred=null){
+  if(next.missingAssetId!=null)return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
   const previousId=next.active?.id;
   const visible=filterAssets(next.assets,next,next.favorites);
   if(!visible.length){deactivateAsset(next);next.versionId='original';return next;}
@@ -22,14 +29,21 @@ export function workbenchReducer(current,action){
     case 'catalog':{
       setCatalogData(next,action.assets,action.categories,action.projects);
       next.loading=false;next.error=null;
-      const preferred=action.routeAsset&&action.assets.find(a=>a.id===action.routeAsset)||
-        action.assets.find(a=>a.source==='local'&&a.curated===true)||
-        action.assets.find(a=>a.source==='local')||action.assets[0];
-      if(preferred)activateAsset(next,preferred,next.previewSize);
-      chooseVisible(next);
+      const linked=action.assets.find(a=>a.id===action.routeAsset);
+      if(action.routeAsset!=null&&!linked)return showMissingAsset(next,action.routeAsset);
+      next.missingAssetId=null;
+      if(linked)activateAsset(next,linked,next.previewSize);
+      else{
+        const preferred=action.assets.find(a=>a.source==='local'&&a.curated===true)||
+          action.assets.find(a=>a.source==='local')||action.assets[0];
+        chooseVisible(next,preferred?.id);
+      }
       next.versionId=resolveVersionId(next.active,action.routeVariant);
       return next;
     }
+    case 'retryCatalog':
+      if(current.loading||!current.error)return current;
+      return {...next,loading:true,error:null,catalogRevision:current.catalogRevision+1};
     case 'error':return {...next,loading:false,error:action.message};
     case 'filter':changeCatalogFilter(next,action.kind,action.value);return chooseVisible(next);
     case 'reset':resetCatalogFilters(next);return chooseVisible(next);
@@ -46,6 +60,7 @@ export function workbenchReducer(current,action){
     case 'select':{
       const asset=next.assets.find(a=>a.id===action.id);
       if(asset){
+        next.missingAssetId=null;
         const oldId=next.active?.id;
         activateAsset(next,asset,next.previewSize);
         if(oldId!==next.active?.id)next.versionId='original';
@@ -55,9 +70,16 @@ export function workbenchReducer(current,action){
     case 'version':next.versionId=resolveVersionId(next.active,action.id);return next;
     case 'favorite':{
       const favorites=new Set(current.favorites);
-      if(favorites.has(action.id))favorites.delete(action.id);else favorites.add(action.id);
+      if(action.liked??!favorites.has(action.id))favorites.add(action.id);else favorites.delete(action.id);
       next.favorites=favorites;
       return next.favoritesOnly?chooseVisible(next):next;
+    }
+    case 'syncFavorites':{
+      const {favorites}=action;
+      if(current.favorites.size===favorites.size&&[...favorites].every(id=>current.favorites.has(id)))return current;
+      next.favorites=favorites;
+      const removed=current.active&&current.favorites.has(current.active.id)&&!favorites.has(current.active.id);
+      return next.favoritesOnly&&(!next.active||removed)?chooseVisible(next):next;
     }
     case 'preference':{
       next.preferences={...current.preferences,[action.key]:action.value};
@@ -91,7 +113,10 @@ export function workbenchReducer(current,action){
       next.view=action.view;
       next.menuOpen=false;
       const asset=next.assets.find(a=>a.id===action.asset);
+      if(!next.loading&&!next.error&&action.asset!=null&&!asset)return showMissingAsset(next,action.asset);
+      next.missingAssetId=null;
       if(asset)activateAsset(next,asset,next.previewSize);
+      else if(current.missingAssetId!=null)chooseVisible(next);
       next.versionId=resolveVersionId(next.active,action.variant);
       return next;
     }

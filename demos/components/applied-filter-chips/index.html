@@ -1,14 +1,64 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>筛选条件与结果 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--error:light-dark(#903b26,#ffb19c)}
-*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
-button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button:not([aria-disabled=true]):hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}button[aria-disabled=true]{opacity:.72;cursor:default}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-
-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}.field select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:44px;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat}.form-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.draft-note{padding:9px 11px;border-left:2px solid var(--rule);background:var(--soft);border-radius:0 6px 6px 0}.draft-note[data-dirty=true]{border-left-color:var(--accent)}.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.result-head h3{margin:0;font-size:14px}.result-head p{font-variant-numeric:tabular-nums}.row-title{font-weight:550}#clear{margin-inline-start:auto}#chips{gap:6px}#chips button{padding-inline:12px}#none{padding:12px;border:1px dashed var(--rule);border-radius:8px;font-size:13px;color:var(--muted)}.field{display:grid;gap:4px}.field label{font-size:13px;font-weight:650}#active{border-top:1px solid var(--rule);padding-top:12px;gap:8px}#active strong{font-size:13px}#chips button{background:var(--soft);border-radius:100px;color:var(--accent)}ul{list-style:none;margin:0;padding:0}li{display:flex;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--rule);padding:10px 0}
-
-:root{--bg:light-dark(#edf1f4,#1f2024);--surface:light-dark(#f9fcfe,#26282e);--accent:light-dark(#284e72,#a7c6e5);--soft:light-dark(#e5edf5,#30414f)}
-</style></head><body><main><header><p class="tag">INTERACTION PATTERNS / 可复用组件</p><h1>筛选条件与结果</h1><p class="muted">同时看见已应用条件，以及条件为何改变列表</p></header>
+:root{
+  color-scheme:light dark;
+  --canvas:light-dark(#f4f6f8,#191b1f);--paper:light-dark(#fff,#22252b);
+  --ink:light-dark(#182335,#eef2fa);--sub:light-dark(#546277,#b6c1d1);
+  --rule:light-dark(#dfe5eb,#39424e);--edge:light-dark(#95a2b3,#788498);
+  --accent:light-dark(#2254a4,#a2c5ff);--on:light-dark(#fff,#102d59);
+  --soft:light-dark(#eef4ff,#263a56);--quiet:light-dark(#f6f8fa,#282d35);
+  --done:light-dark(#186753,#8ed7bc);--review:light-dark(#8b5211,#f3c383);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ul{margin:0}
+body{background:var(--canvas);color:var(--ink)}
+[hidden]{display:none!important}
+main{width:min(764px,100% - 32px);padding:clamp(24px,6vh,68px) 0;margin:auto}
+header{margin:0 0 24px 2px}
+h1{font-size:clamp(25px,4vw,32px);line-height:1.3;letter-spacing:-.03em}
+header p{margin-top:7px;font-size:14px}
+h2{font-size:18px;line-height:1.45;letter-spacing:-.02em;margin-bottom:18px}
+.muted,small{color:var(--sub)}
+.panel{padding:clamp(16px,3.7vw,28px);border:1px solid var(--rule);border-radius:16px;background:var(--paper);box-shadow:0 1px 2px #14294508,0 10px 30px #14294505}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:14px}
+.field{display:grid;gap:6px;min-width:0}
+.field label{font-size:13px;font-weight:600}
+.form-actions,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:8px;min-height:44px;padding:6px 13px;cursor:pointer;font-size:14px}
+select{width:100%;min-width:0;padding-right:8px}
+button{font-weight:550}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button[aria-disabled=true]{background:var(--quiet);color:var(--sub);border-color:var(--rule);cursor:default}
+button:hover:not([aria-disabled=true]),select:hover{border-color:var(--accent);box-shadow:0 1px 3px #172c4820}
+button:active:not([aria-disabled=true]){box-shadow:inset 0 0 0 40px #0001}
+#draft{margin:12px 0 18px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px}
+#draft::before,.row-status::before{content:"";display:inline-block;width:7px;height:7px;border:1.5px solid;border-radius:50%;flex-shrink:0}
+#draft[data-dirty=true]{color:var(--accent);font-weight:550}
+#draft[data-dirty=true]::before,.row-status[data-done=true]::before{background:currentColor}
+.selection{display:flex;align-items:center;min-height:64px;border-block:1px solid var(--rule);padding:9px 0;font-size:13px}
+#active{display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap}
+#active strong{font-weight:550;color:var(--sub)}
+#chips button{background:var(--soft);color:var(--accent);border:1px solid transparent;border-radius:8px;min-height:36px;font-size:13px}
+#chips button:hover{border-color:var(--accent)}
+#clear{margin-left:auto;padding:4px;color:var(--accent);background:transparent;border:none;font-size:13px}
+#clear:hover{text-decoration:underline;text-underline-offset:4px;box-shadow:none}
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:21px 0 12px}
+h3{font-size:15px}#count{font-size:13px;font-variant-numeric:tabular-nums}
+ul{list-style:none;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) 15% auto;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--rule);font-size:14px}
+.row-title{font-weight:550;display:flex;align-items:center;gap:10px}
+.row-title svg{width:18px;height:18px;flex-shrink:0;color:var(--sub)}
+small{font-size:13px}
+.row-status{display:flex;align-items:center;gap:7px;color:var(--review)}
+.row-status[data-done=true]{color:var(--done)}
+#none{background:var(--quiet);border-radius:9px;padding:28px 14px;font-size:14px;text-align:center;color:var(--sub)}
+@media(max-width:640px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.form-actions{grid-column:1/-1}.form-actions button{flex:1}#chips button{min-height:44px}#draft{min-height:40px;margin:6px 0}.selection{min-height:64px}}
+@media(max-width:430px){.row-title svg{display:none}.row-title{font-size:13px}li{gap:6px}#active strong{width:100%}#chips{gap:4px}#chips button{padding-inline:7px}button,select{padding-inline:8px}}
+</style></head><body><main>
+<header><h1>筛选条件与结果</h1><p class="muted">先选择条件，再应用到清单。未应用的修改不会改变结果。</p></header>
 
 <section class="panel stack" aria-labelledby="scope">
  <h2 id="scope">设计交付清单</h2>
@@ -16,7 +66,10 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-i
  <div class="field"><label for="kind">类型</label><select id="kind"><option value="">全部类型</option><option>组件</option><option>页面</option></select></div>
  <div class="form-actions"><button class="primary" id="apply" type="button" aria-describedby="draft">应用筛选</button><button id="discard" type="button" aria-describedby="draft">放弃修改</button></div></form>
  <p id="draft" class="muted draft-note">筛选条件与列表一致。</p>
- <div id="active" class="stack" hidden><div class="line"><strong>已应用</strong><button type="button" id="clear">清除全部</button></div><div id="chips" class="line"></div></div>
+ <div class="selection">
+  <p id="all" class="muted">已应用：全部状态、全部类型</p>
+  <div id="active" hidden><strong>已应用</strong><div id="chips" class="line"></div><button type="button" id="clear">清除全部</button></div>
+ </div>
  <div class="result-head"><h3>匹配结果</h3><p id="count" role="status" class="muted"></p></div>
  <ul id="rows" aria-label="匹配资产"></ul><p id="none" hidden>没有符合当前组合的资产。移除一项条件可扩大范围。</p>
 </section>
@@ -33,7 +86,7 @@ function describeDraft(){
 function render(){
  describeDraft();
  const values=Object.entries(state).filter(([,value])=>value);
- const chips=get('chips');chips.replaceChildren();get('active').hidden=!values.length;
+ const chips=get('chips');chips.replaceChildren();get('active').hidden=!values.length;get('all').hidden=values.length>0;
  for(const [id,value] of values){
   const chip=document.createElement('button');chip.type='button';chip.dataset.key=id;
   chip.textContent=value+' ×';chip.setAttribute('aria-label','移除'+(id==='status'?'状态':'类型')+'：'+value);
@@ -43,7 +96,16 @@ function render(){
  const list=get('rows');list.replaceChildren();list.hidden=!rows.length;
  for(const [name,status,kind] of rows){
   const item=document.createElement('li'),meta=document.createElement('small');
-  const title=document.createElement('span');title.className='row-title';title.textContent=name;meta.textContent=status+' / '+kind;item.append(title,meta);list.append(item);
+  const title=document.createElement('span');title.className='row-title';title.textContent=name;
+  const ns='http://www.w3.org/2000/svg';
+  const icon=document.createElementNS(ns,'svg'),symbol=document.createElementNS(ns,'path');
+  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+  symbol.setAttribute('d',kind==='页面'?'M4 4h16v16H4zM4 9h16M9 9v11':'M12 2l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4zM12 14l4 4-4 4-4-4z');
+  symbol.setAttribute('stroke','currentColor');symbol.setAttribute('fill','none');symbol.setAttribute('stroke-width','1.6');symbol.setAttribute('stroke-linejoin','round');
+  icon.append(symbol);title.prepend(icon);
+  const marker=document.createElement('small');marker.className='row-status';
+  marker.dataset.done=String(status==='已通过');marker.textContent=status;
+  meta.textContent=kind;item.append(title,meta,marker);list.append(item);
  }
  get('none').hidden=!!rows.length;
  get('count').textContent=rows.length+' 项匹配资产，'+values.length+' 项条件已应用。';

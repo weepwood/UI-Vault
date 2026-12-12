@@ -4,7 +4,7 @@ import {ViewportSwitcher} from './ViewportSwitcher.jsx';
 export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../../assets/core/github-source-link.js';
-export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
+export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
   onInfo,onMenu,menuOpen,onSearch,searchOpen=false,onParameters,parametersOpen=false,onCopyText,notify}){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
   const [favoritePulse,setFavoritePulse]=useState(0);
@@ -22,9 +22,9 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
         aria-controls="library-rail" onClick={onMenu}><Icon name="menu"/></button>
       <div className="project-identity">
         <span className="topbar-kind" id="preview-kind">{asset?kind:'选择项目'}</span>
-        <h1 id="preview-title" tabIndex={-1}>{asset?.title||'没有匹配的项目'}</h1>
+        <h1 id="preview-title" tabIndex={-1}>{asset?.title||(missingAssetId!=null?'未找到项目':'没有匹配的项目')}</h1>
         <span className="topbar-subtitle" id="preview-subtitle">
-          {asset?(asset.subtitle||asset.description):'清除筛选条件以继续浏览。'}
+          {asset?(asset.subtitle||asset.description):missingAssetId!=null?'请检查项目链接，或从目录重新选择。':'清除筛选条件以继续浏览。'}
         </span>
       </div>
     </div>
@@ -37,7 +37,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,labels,previewMode,cu
       <button id="preview-search" className="topbar-search-action" type="button"
         aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K"
         aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={String(searchOpen)}
-        onClick={onSearch}><Icon name="search"/></button>
+        onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
       {onParameters&&<button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">

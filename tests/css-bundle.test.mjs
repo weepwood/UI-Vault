@@ -39,7 +39,8 @@ test('CSS 压缩：删除注释与安全空白，保留语义空格与原子内�
 test('CSS 合并：真实主站入口合并后无 @import 残留且包含全部组件哨兵',async()=>{
   const entry=await readFile(join(ROOT,'assets/styles.css'),'utf8');
   const paths=[...entry.matchAll(/@import\s+url\(\s*["'](\.\/[^"'?#\s]+\.css)["']\s*\)/g)].map(m=>m[1]);
-  assert.equal(paths.length,9,'主站入口应登记 9 条相对 @import');
+  assert.equal(paths.length,12,'主站入口应登记 12 条相对 @import');
+  assert.deepEqual(paths.slice(-3),['./ui/workbench-visual.css','./ui/workbench-motion.css','./ui/search-visual-refinement.css']);
   const contents=new Map();
   // Font CSS is generated at build time; the unit test uses a deterministic fixture.
   // The real build/check-dist still requires the actual generated font stylesheet.
@@ -49,7 +50,7 @@ test('CSS 合并：真实主站入口合并后无 @import 残留且包含全部�
   }
   const bundled=minifyCss(bundleCssImports(entry,contents));
   assert.ok(!bundled.includes('@import'),'合并产物不得残留 @import');
-  for(const sentinel of ['fonts/975yuan-400-latin.woff2','.search-field','.select-field--sort','.project-item','.project-dialog','.topbar-project','.project-panel','.ui-continuous-disclosure','.ui-animated-tabs']){
+  for(const sentinel of ['fonts/975yuan-400-latin.woff2','.search-field','.select-field--sort','.project-item','.project-dialog','.topbar-project','.project-panel','.ui-continuous-disclosure','.ui-animated-tabs','.topbar-search-copy','.category-indicator','.command-palette-kind']){
     assert.ok(bundled.includes(sentinel),'合并产物缺少哨兵：'+sentinel);
   }
   const rawTotal=entry.length+[...contents.values()].reduce((sum,css)=>sum+css.length,0);

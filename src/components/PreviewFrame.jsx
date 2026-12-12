@@ -21,7 +21,7 @@ function previewUrl(asset){
 // 少数站点不会触发 load（或被浏览器拦截后不回报），超时后也收起进度条，不让它一直转。
 const LOAD_TIMEOUT_MS=12000;
 
-function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,externalEvidence}){
+function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,externalEvidence,missingAssetId,onSearch}){
   const frame=useRef(null);
   const resizeHandle=useRef(null);
   const resizeDrag=useRef(null);
@@ -199,6 +199,16 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
       <p>正在加载项目目录…</p>
     </div>;
   }
+  if(!asset&&missingAssetId!=null&&!error){
+    const id=missingAssetId.length>64?missingAssetId.slice(0,64)+'…':missingAssetId;
+    return <div className="preview-placeholder">
+      <Icon name="search"/>
+      <strong role="status">链接中的项目不存在</strong>
+      <p>{id.trim()?<>当前目录中没有「<bdi style={{overflowWrap:'anywhere'}}>{id}</bdi>」。</>:'链接中缺少项目编号。'}
+        请从左侧选择其他项目，或重新搜索。</p>
+      <button type="button" onClick={onSearch}>搜索项目</button>
+    </div>;
+  }
   if(!asset){
     return <div className="preview-placeholder"><Icon name={error?'alert-circle':'search'}/>
       <p>{error||'左侧没有匹配项。请更换搜索关键词或点击“重置筛选”。'}</p>
@@ -256,4 +266,5 @@ export const PreviewFrame=memo(PreviewContent,(before,after)=>
   before.asset?.siteUrl===after.asset?.siteUrl&&before.asset?.source===after.asset?.source&&
   before.asset?.privateLive===after.asset?.privateLive&&before.asset?.previewCapabilities===after.asset?.previewCapabilities&&before.mode===after.mode&&before.error===after.error&&
   before.loading===after.loading&&before.externalEvidence===after.externalEvidence&&before.customWidth===after.customWidth&&
+  before.missingAssetId===after.missingAssetId&&before.onSearch===after.onSearch&&
   before.onCustomWidth===after.onCustomWidth);

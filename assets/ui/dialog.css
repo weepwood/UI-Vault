@@ -3,7 +3,7 @@
 .project-dialog{border:1px solid var(--line);border-radius:13px;padding:0;width:min(780px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(84vh,830px);max-height:min(84dvh,830px);background:var(--surface);color:var(--ink);box-shadow:0 25px 85px #13232c33;overflow:hidden}
 .project-dialog:not([open]){display:none}
 .project-dialog[open]{display:block;animation:dialog-in var(--motion-slow,220ms) var(--ease-out,cubic-bezier(.2,.8,.2,1))}
-.project-dialog::backdrop{background:rgba(23,34,42,.46);backdrop-filter:blur(3px)}
+.project-dialog::backdrop{background:rgba(23,34,42,.33);backdrop-filter:blur(1.5px)}
 /* 打开时淡入并上移 8px。只用位移不用缩放：ProjectDialog 打开瞬间会读取高度并锁定，缩放会让读数偏小。
  * ::backdrop 在部分浏览器中读不到自定义属性，这里直接写数值。 */
 .project-dialog[open]::backdrop{animation:dialog-backdrop-in .22s ease-out}
@@ -345,6 +345,14 @@ html[data-motion="reduced"] .source-manifest-actions :is(button,a){transition:no
 .ai-context-details[open]>.source-buttons{margin:8px 0}
 .ai-context-details ul{margin:4px 0 8px;padding-left:18px;overflow-wrap:anywhere}
 .ai-context-details .source-view{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;min-height:80px}
+.ai-context-review{display:grid;gap:6px;min-width:0;margin:4px 0}
+.ai-context-options,.ai-context-options label{display:flex;align-items:center;gap:5px}
+.ai-context-options{flex-wrap:wrap;gap:4px 14px;color:var(--text)}
+.ai-context-options label,.ai-context-select-all{min-height:28px;cursor:pointer}
+.ai-context-options input{margin:0;accent-color:var(--accent)}
+.ai-context-select-all{margin-left:auto;background:none;border:0;padding:0 3px;color:var(--accent);font:inherit}
+.ai-context-review textarea.source-view{width:100%;min-width:0;height:154px;resize:vertical;background:var(--canvas);color:var(--ink)}
+.ai-context-options input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .ai-context-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ai-context-recovery button{font:inherit;background:none;color:var(--accent);border:0;padding:4px 0;cursor:pointer}
 .ai-context-panel :is(button,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -362,3 +370,78 @@ html[data-motion="reduced"] .source-manifest-actions :is(button,a){transition:no
 .ai-context-heading span{line-height:1.5}
 .ai-context-details summary{min-height:28px}
 @media(max-width:560px){.ai-context-actions button{min-height:40px}.dialog-tabs button{min-height:40px}.source-buttons :is(button,a){min-height:36px}}
+
+/* 项目检查器：标题、操作、资料按阅读顺序分层，沿用原生 dialog 与标签指示线。 */
+#project-dialog .ai-context-size{
+  color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+@media(min-width:761px) and (min-height:600px){
+  #project-dialog{--gutter:28px;box-shadow:0 2px 6px #08192314,0 22px 68px #08192338}
+  #project-dialog .dialog-header{padding:22px var(--gutter) 12px}
+  #project-dialog .dialog-kind{font-size:12px;letter-spacing:.025em}
+  #project-dialog .dialog-heading h2{font-size:calc(24px + var(--font-step,0px));letter-spacing:-.025em;line-height:1.35}
+  #project-dialog .dialog-close{width:34px;height:34px;border-color:transparent;background:var(--canvas)}
+  #project-dialog .dialog-close:hover{background:var(--hover);color:var(--ink)}
+  #project-dialog .dialog-tabs{padding-inline:var(--gutter);gap:12px}
+  #project-dialog .dialog-tabs button{font-size:13px;padding:11px 10px}
+  #project-dialog .dialog-tabs button:not([aria-selected=true]):hover{background:var(--hover);border-radius:6px 6px 0 0}
+  #project-dialog :is(#dialog-overview,#dialog-source){padding:20px var(--gutter) 24px}
+  #dialog-overview .ai-context-panel{
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;
+    padding-bottom:14px;margin-bottom:20px;border-color:var(--line);
+  }
+  #dialog-overview .ai-context-heading{display:grid;gap:2px}
+  #dialog-overview .ai-context-heading strong{font-size:15px}
+  #dialog-overview .ai-context-heading span{font-size:12px;color:var(--text)}
+  #dialog-overview :is(.ai-context-recovery,.ai-context-details){grid-column:1/-1}
+  #dialog-overview .ai-context-details>summary{width:fit-content;color:var(--accent);font-weight:550}
+  #dialog-overview .ai-context-details>summary:hover{text-decoration:underline;text-underline-offset:3px}
+  #dialog-overview .ai-context-review{gap:10px}
+  #dialog-overview .ai-context-options{gap:6px 14px}
+  #dialog-overview .ai-context-options label:has(:checked){color:var(--accent);font-weight:650}
+  #dialog-overview .ai-context-size{margin-left:auto}
+  #dialog-overview .ai-context-select-all{margin:0;padding-inline:8px;border-radius:5px}
+  #dialog-overview .ai-context-select-all:hover{background:var(--hover)}
+  #dialog-overview .ai-context-review textarea{height:180px;font-size:12px;line-height:1.65}
+  #project-dialog :is(.ai-context-panel,.source-actions) .source-buttons :is(button,a){
+    font-size:12px;min-height:34px;padding-inline:11px;gap:6px;
+  }
+  #dialog-overview .ai-context-actions{gap:3px}
+  #dialog-overview .ai-context-actions button:not(.ai-copy-primary){background:transparent;border-color:transparent}
+  #dialog-overview .ai-context-actions button:not(.ai-copy-primary,:disabled):hover{background:var(--hover);color:var(--ink)}
+  #project-dialog :is(.ai-copy-primary,#source-copy):enabled{
+    background:var(--ink);color:var(--surface);border-color:transparent;font-weight:600;box-shadow:var(--control-inset);
+  }
+  #project-dialog :is(.ai-copy-primary,#source-copy):enabled:hover{background:var(--accent)}
+
+  #dialog-overview .project-info{gap:18px}
+  #dialog-overview #project-info>p:first-child{font-size:14px;line-height:1.85;overflow-wrap:anywhere}
+  #dialog-overview .meta-grid{grid-template-columns:1fr 2fr 1fr;gap:14px 24px;padding:16px 0}
+  #dialog-overview .meta-grid>div{padding:0}
+  #dialog-overview .meta-grid>div:last-child{grid-column:1/-1}
+  #dialog-overview .meta-grid dt{font-size:12px;line-height:1.5}
+  #dialog-overview .meta-grid dd{font-size:13px;line-height:1.65}
+  #dialog-overview .reuse-notes{font-size:13px;overflow-wrap:anywhere}
+  #dialog-overview .reuse-notes li+li{margin-top:7px}
+  #dialog-overview .reuse-notes li::marker{color:var(--accent)}
+  #dialog-overview .project-info+.project-info{border-top:1px solid var(--line);margin-top:20px;padding-top:18px;gap:10px}
+  #dialog-overview .project-info h3{margin:0;font-size:15px}
+
+  /* 交付动作在上；路径、文件树和真实源码组成一个阅读区。 */
+  #dialog-source{gap:8px;overflow-y:auto}
+  #dialog-source .source-actions,#dialog-source .source-file-label{font-size:12px}
+  #dialog-source .source-delivery-note{padding:0 0 6px;font-size:12px}
+  #dialog-source .source-reader-tools{border-top:1px solid var(--line);padding:12px 0 4px;font-size:12px}
+  #dialog-source .source-wrap-toggle{min-height:28px;color:var(--text)}
+  #dialog-source .source-reader-layout{
+    gap:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-md);
+    background:var(--canvas);min-height:130px;
+  }
+  #dialog-source :is(.source-view,.source-file-browser){border:0;border-radius:0}
+  #dialog-source .source-view{background:var(--canvas);color:var(--ink);font-size:12px;line-height:1.7;padding:16px}
+  #dialog-source .source-file-browser{background:var(--surface);border-bottom:1px solid var(--line);padding:8px}
+  #dialog-source .source-file-browser[open]{border:0;border-right:1px solid var(--line)}
+  #dialog-source .source-file-browser summary{padding-inline:4px;font-weight:600;color:var(--text)}
+  #dialog-source .source-file-browser li button{min-height:32px}
+  #dialog-source .source-file-browser :focus-visible{outline-offset:-2px}
+}

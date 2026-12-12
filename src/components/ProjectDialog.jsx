@@ -5,6 +5,7 @@ import {resolveAsset} from '../../assets/core/render.js';
 import {Icon} from './WorkbenchSelect.jsx';
 import {getSourceFiles,downloadSourceText,readSourceText} from '../../assets/core/source-files.js';
 import {getRepositoryArchiveUrl,getStandaloneBundlePath} from '../../assets/core/project-delivery.js';
+import {ShowcaseGuide} from './ShowcaseGuide.jsx';
 import {DesignGuide} from './DesignGuide.jsx';
 import {AIContextPanel} from './AIContext.jsx';
 import {SourceCode} from './SourceCode.jsx';
@@ -136,7 +137,7 @@ function PageInfoPanel({info,asset}){
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,relatedComponents=[],consolidatedTheme,relatedThemes=[],open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
+export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,showcaseAssets=[],relatedComponents=[],consolidatedTheme,relatedThemes=[],open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
   const [tab,setTab]=useState('overview');
   const [filePath,setFilePath]=useState('');
   const [sourceRetry,setSourceRetry]=useState(0);
@@ -332,6 +333,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
       aria-labelledby="tab-overview" tabIndex={0} hidden={tab!=='overview'}>
       {open&&tab==='overview'&&asset&&!asset.privateSnapshot&&<AIContextPanel key={asset.id+":"+asset.preview+":"+versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}/>}
       {['ui-foundation-kit','workbench-components'].includes(asset?.id)&&<button type="button" className="parameter-dock-launch" onClick={()=>onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
+      {open&&tab==='overview'&&<ShowcaseGuide asset={asset} assets={showcaseAssets} onSelect={onRelatedAsset}/>}
       <div id="project-info" className="project-info" onClick={infoClick}
         dangerouslySetInnerHTML={{__html:asset?projectInfoMarkup(asset,labels):''}}/>
       {relatedComponents.length>0&&<section className="project-info"><h3>相关实现 · {componentFamily.name}</h3><p>同类组件的不同实现，具体行为与复用条件以各自说明为准。</p><div className="project-links related-implementations">{relatedComponents.map(item=><div className="related-implementation" key={item.id}><button type="button" aria-describedby={item.subtitle?"related-desc-"+item.id:undefined} onClick={()=>onRelatedAsset?.(item.id)}>{item.title}</button>{item.subtitle&&<span id={"related-desc-"+item.id}>{item.subtitle}</span>}</div>)}</div></section>}

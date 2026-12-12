@@ -314,7 +314,7 @@ function WorkbenchPortals({nodes}){
   const {state,filtered,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
-    copyText,copyLink,copySource}=app;
+    copyText,copyLink,copySource,retryCatalog}=app;
   const [fullDirectory,setFullDirectory]=useState(false);
   const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
   const [navCollapsed,setNavCollapsed]=useState(()=>readNavCollapsed());
@@ -541,7 +541,7 @@ function WorkbenchPortals({nodes}){
   useEffect(()=>{
     const resetControl=nodes.reset;
     const emptyReset=nodes.emptyReset;
-    const handle=()=>state.error?window.location.reload():reset();
+    const handle=()=>state.error?retryCatalog():reset();
     resetControl.addEventListener('click',handle);
     emptyReset.addEventListener('click',handle);
     // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
@@ -562,7 +562,7 @@ function WorkbenchPortals({nodes}){
       resetControl.removeEventListener('click',handle);
       emptyReset.removeEventListener('click',handle);
     };
-  },[nodes,reset,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
+  },[nodes,reset,retryCatalog,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
   useEffect(()=>{
     if(!notice)return;
     nodes.toast.classList.add('show');
@@ -620,7 +620,8 @@ function WorkbenchPortals({nodes}){
       <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
         motionInput={searchInputMode} onExitComplete={finishSearchExit}
         value={paletteQuery} onChange={setPaletteQuery}
-        items={paletteItems} loading={state.loading} recentIds={commandRecent}
+        items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent}
+        error={state.error} onRetry={app.retryCatalog}
         onClose={closePalette} onChoose={id=>{
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
@@ -639,7 +640,7 @@ function WorkbenchPortals({nodes}){
       projects={state.projects} groupByProject={state.sort==='project'} groupBy={state.groupBy}
       scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
       loading={state.loading}/>,nodes.gallery)}
-    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels}
+    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
       previewMode={state.previewSize} customWidth={state.customWidth}
       onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
       versionId={state.versionId} onChangeVersion={changeVersion}
@@ -650,7 +651,7 @@ function WorkbenchPortals({nodes}){
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>,nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
-      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence}/>,nodes.stage)}
+      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
@@ -673,6 +674,7 @@ function WorkbenchPortals({nodes}){
     </a></>,nodes.sidebarDestinations)}
     {createPortal(notice,nodes.toast)}
     <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
+      showcaseAssets={dialogOpen?state.assets:[]}
       project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
       componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[]}
