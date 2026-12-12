@@ -30,6 +30,9 @@ export function workbenchReducer(current,action){
       next.versionId=resolveVersionId(next.active,action.routeVariant);
       return next;
     }
+    case 'retryCatalog':
+      if(current.loading||!current.error)return current;
+      return {...next,loading:true,error:null,catalogRevision:current.catalogRevision+1};
     case 'error':return {...next,loading:false,error:action.message};
     case 'filter':changeCatalogFilter(next,action.kind,action.value);return chooseVisible(next);
     case 'reset':resetCatalogFilters(next);return chooseVisible(next);

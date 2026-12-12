@@ -20,7 +20,7 @@ function initial(){
   const viewport=readViewportSession();
   return {...session,favorites:loadFavorites(),preferences,
     previewSize:viewport?.mode||preferences.preview,customWidth:viewport?.width||session.customWidth,
-    view:router.read().view,versionId:'original',menuOpen:false,loading:true,error:null};
+    view:router.read().view,versionId:'original',menuOpen:false,loading:true,error:null,catalogRevision:0};
 }
 async function fetchJSON(path,signal){
   const response=await fetch(resolveAsset(path),{cache:'no-cache',redirect:'error',signal});
@@ -65,7 +65,8 @@ export function useWorkbench(){
       dispatch({type:'error',message:timedOut?'项目目录加载超时，请重试。':'项目加载失败，请检查网络连接和静态站点构建。'});
     }).finally(()=>clearTimeout(timeout));
     return ()=>{disposed=true;clearTimeout(timeout);controller.abort();};
-  },[]);
+  },[state.catalogRevision]);
+  const retryCatalog=useCallback(()=>dispatch({type:'retryCatalog'}),[]);
   // 预览响应头与 Project 代码/部署状态独立采样；失败不阻断工作台运行。
   useEffect(()=>{
     if(state.loading||state.error)return;
@@ -189,6 +190,6 @@ export function useWorkbench(){
   },[state.assets,state.active?.id,state.versionId,notify]);
 
   return {state,filtered,tags,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,
-    dispatch,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
+    dispatch,retryCatalog,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
 }
