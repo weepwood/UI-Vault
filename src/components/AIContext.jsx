@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {aiContextPlan,loadAIContext} from '../../assets/core/ai-context.js';
 import {downloadSourceText,writePreparedClipboard} from '../../assets/core/source-files.js';
 import {Icon} from './Icon.jsx';
@@ -58,6 +58,8 @@ function AIContextDelivery({value,plan,onCopyText,download,children}){
  const [recovery,setRecovery]=useState(null);
  const available=copyScopes.filter(({field})=>field!=='sourceText'||value?.sourceText);
  const current=available.find(item=>item.field===scope)||available[0];
+ const preview=expanded&&value?value[current.field]:'';
+ const bytes=useMemo(()=>new TextEncoder().encode(preview).byteLength,[preview]);
  function selectAll(){
   text.current?.focus();
   text.current?.select();
@@ -100,12 +102,13 @@ function AIContextDelivery({value,plan,onCopyText,download,children}){
       <input type="radio" name="ai-copy-scope" value={field} checked={field===current.field}
        onChange={()=>{attempt.current++;setRecovery(null);setScope(field);}}/>{label}
      </label>)}
+     <span className="ai-context-size" title="当前范围的 UTF-8 文本大小">文本大小 {bytes.toLocaleString('zh-CN')} B</span>
      <button className="ai-context-select-all" type="button" onClick={selectAll}>全选文本</button>
     </div>
     {recovery&&<span role="status" id="ai-copy-help">未能写入剪贴板，请按 ⌘C 或 Ctrl+C 手动复制。</span>}
     <textarea ref={text} className="source-view" readOnly spellCheck={false}
      aria-label={'待复制内容：'+current.label} aria-describedby={recovery?'ai-copy-help':undefined}
-     value={value[current.field]}/>
+     value={preview}/>
    </div>}
    {!value&&<pre className="source-view source-view-wrap" tabIndex={0} aria-label="AI 提示词">{plan.prompt}</pre>}
    <div className="source-buttons">

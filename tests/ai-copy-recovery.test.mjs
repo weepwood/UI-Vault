@@ -83,3 +83,23 @@ test('剪贴板权限返回前焦点已离开时，拒绝结果不弹开预览',
  assert.equal(get('.ai-context-details').open,false);
  assert.equal(buttons()[1].ownerDocument.activeElement,buttons()[1]);
 });
+
+test('展开后只计量当前范围的 UTF-8 文本，切换范围不写剪贴板',async t=>{
+ const copy=t.mock.fn(async()=>true);
+ const {get}=await show(t,{onCopyText:copy});
+ assert.equal(get('.ai-context-size'),null);
+ const details=get('.ai-context-details');
+ const toggled=new Promise(resolve=>details.addEventListener('toggle',resolve,{once:true}));
+ await act(async()=>{details.querySelector('summary').click();await toggled;});
+ const sizes=[];
+ for(const field of ['text','prompt','sourceText']){
+  await click(get('[value="'+field+'"]'));
+  const payload=get('textarea').value;
+  const bytes=new TextEncoder().encode(payload).byteLength;
+  assert.ok(bytes>payload.length,'不能把 UTF-16 长度冒充 UTF-8 字节数');
+  assert.equal(get('.ai-context-size').textContent,'文本大小 '+bytes.toLocaleString('zh-CN')+' B');
+  sizes.push(bytes);
+ }
+ assert.ok(sizes[0]>sizes[1]&&sizes[0]>sizes[2]);
+ assert.equal(copy.mock.callCount(),0);
+});
