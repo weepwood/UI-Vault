@@ -12,11 +12,18 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
 button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.shine{font-size:clamp(30px,7vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.25;margin:6px 0 10px;background:linear-gradient(110deg,var(--base) 40%,var(--hi) 50%,var(--base) 60%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sweep 3.2s linear infinite}
+.shine{font-size:clamp(30px,7vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.25;margin:6px 0 10px;background:linear-gradient(var(--angle,110deg),var(--base) calc(50% - var(--width,10%)),var(--hi) 50%,var(--base) calc(50% + var(--width,10%)));background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sweep 3.2s linear infinite}
 .shine.paused{animation-play-state:paused}
 @keyframes sweep{from{background-position:130% 0}to{background-position:-90% 0}}
 .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 @media (prefers-reduced-motion: reduce){.shine{animation:none;color:var(--ink);background:none}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+.shine{overflow-wrap:anywhere}
+.embedded #speed{display:none}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文字流光</h1><p class="muted">一道高光周期性扫过标题文字，低调地抓住视线</p></header>
@@ -30,6 +37,57 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"text","label":"流光文案 · 最多 24 字","type":"text","maxLength":24,"default":"让每一次发布都闪闪发光"},{"key":"duration","label":"扫光周期","type":"number","min":500,"max":9000,"default":3200,"unit":"ms"},{"key":"angle","label":"光束角度","type":"number","min":0,"max":180,"default":110,"unit":"°"},{"key":"width","label":"高光半宽","type":"number","min":3,"max":40,"default":10,"unit":"%"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("shine-text",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add("embedded");
 const shine=document.getElementById('shine');
 const toggle=document.getElementById('toggle'),speed=document.getElementById('speed');
 toggle.addEventListener('click',()=>{
@@ -39,7 +97,15 @@ toggle.addEventListener('click',()=>{
 speed.addEventListener('click',()=>{
   const slow=speed.getAttribute('aria-pressed')!=='true';
   speed.setAttribute('aria-pressed',String(slow));
-  shine.style.animationDuration=slow?'6.5s':'3.2s';speed.textContent=slow?'常速模式':'慢速模式';
+  settings.duration=slow?6500:3200;shine.style.animationDuration=settings.duration+'ms';speed.textContent=slow?'常速模式':'慢速模式';
+});
+connectMotion(next=>{
+  shine.textContent=next.text;
+  shine.style.setProperty('--angle',next.angle+'deg');
+  shine.style.setProperty('--width',next.width+'%');
+  shine.style.animationDuration=next.duration+'ms';
+  speed.setAttribute('aria-pressed',String(next.duration===6500));
+  speed.textContent=next.duration===6500?'常速模式':'慢速模式';
 });
 </script>
 </body></html>

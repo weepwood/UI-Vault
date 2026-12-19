@@ -21,6 +21,12 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 /* 重播复位：禁用过渡地瞬时回到起点，再恢复过渡重新播放（避免移除/恢复播放类在同一帧被合并、过渡不触发） */
 .reveal-wrap.reset .ch,.reveal-wrap.reset .w{transition:none!important}
 @media (prefers-reduced-motion: reduce){.reveal .ch,.sub .w{transform:none!important;opacity:1!important;transition:none!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1 class="page">文字分段揭示</h1><p class="muted">标题逐字从遮罩中上浮，副文案逐词淡入，节奏分层</p></header>
@@ -34,6 +40,57 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"stagger","label":"逐字间隔","type":"number","min":0,"max":180,"default":45,"unit":"ms"},{"key":"duration","label":"上浮时长","type":"number","min":100,"max":1800,"default":700,"unit":"ms"},{"key":"delay","label":"副标题延迟","type":"number","min":0,"max":2000,"default":500,"unit":"ms"},{"key":"phrase","label":"分句间隔","type":"number","min":0,"max":500,"default":160,"unit":"ms"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("split-text-reveal",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add("embedded");
 const reveal=document.getElementById('reveal'),sub=document.getElementById('sub'),wrap=document.getElementById('wrap');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let delay=0;
@@ -53,7 +110,9 @@ for(const part of '先看懂交互，再原创实现；把源码和复刻提示�
   w.style.transitionDelay=(500+wDelay*160)+'ms';wDelay++;sub.append(w);
 }
 sub.setAttribute('aria-label','先看懂交互，再原创实现；把源码和复刻提示词一起保存，下次在任何项目里都能快速复用。');
+let initial;
 function play(){
+  clearTimeout(initial);
   wrap.classList.add('reset');
   wrap.classList.remove('play');reveal.classList.remove('play');
   void wrap.offsetWidth;
@@ -61,6 +120,16 @@ function play(){
   wrap.classList.add('play');reveal.classList.add('play');
 }
 if(reduce.matches){wrap.classList.add('play');reveal.classList.add('play');}
-else setTimeout(play,150);
+else initial=setTimeout(play,150);
 document.getElementById('replay').addEventListener('click',play);
+connectMotion(next=>{
+  reveal.querySelectorAll('.ch').forEach((node,i)=>{
+    node.style.transitionDelay=i*next.stagger+'ms';
+    node.style.transitionDuration=next.duration+'ms';
+  });
+  sub.querySelectorAll('.w').forEach((node,i)=>{
+    node.style.transitionDelay=(next.delay+i*next.phrase)+'ms';
+  });
+  play();
+});
 </script></body></html>

@@ -25,6 +25,13 @@ input[type="range"]{accent-color:var(--accent);width:130px}
 .readout{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-top:6px}
 .readout output{font:600 13px/1.5 ui-monospace,monospace}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+
+.embedded .controls label{display:none}.embedded .disc{width:min(320px,74vw,56dvh)}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>环形旋转文字</h1><p class="muted">一句话被排成一个圆环慢慢转：字形本身沿圆周排版，悬停时减速到几乎停下，方便读清每一个字</p></header>
@@ -56,6 +63,57 @@ input[type="range"]{accent-color:var(--accent);width:130px}
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"speed","label":"转速","type":"number","min":0,"max":36,"default":14,"unit":"°/s"},{"key":"hover","label":"悬停速度比例","type":"number","min":0,"max":100,"default":12,"unit":"%"},{"key":"inertia","label":"转向缓动","type":"number","min":50,"max":1200,"default":350,"unit":"ms"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("circular-text",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add("embedded");
 const ring=document.getElementById('ring'),disc=document.getElementById('disc'),
   readout=document.getElementById('readout'),toggleBtn=document.getElementById('toggle'),
   dirBtn=document.getElementById('dir'),speedIn=document.getElementById('speed'),speedOut=document.getElementById('speedOut');
@@ -63,12 +121,12 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let angle=0,vel=0,base=14,dirSign=1,hovering=false,running=true,last=performance.now(),rafId=null;
 function targetVel(){
   if(!running||reduce.matches)return 0;
-  return base*dirSign*(hovering?0.12:1);
+  return base*dirSign*(hovering?settings.hover/100:1);
 }
 function frame(now){
   const dt=Math.min(64,now-last);last=now;
   /* 角速度向目标缓动（约 0.35s 时间常数），悬停减速与改向都不会突跳 */
-  vel+=(targetVel()-vel)*(1-Math.exp(-dt/350));
+  vel+=(targetVel()-vel)*(1-Math.exp(-dt/settings.inertia));
   if(Math.abs(vel)<0.001&&targetVel()===0)vel=0;
   angle=(angle+vel*dt/1000)%360;
   ring.setAttribute('transform',`rotate(${angle.toFixed(2)} 160 160)`);
@@ -88,8 +146,13 @@ dirBtn.addEventListener('click',()=>{
   dirBtn.textContent=dirSign>0?'逆时针':'顺时针';
   dirBtn.setAttribute('aria-pressed',String(dirSign<0));
 });
-speedIn.addEventListener('input',()=>{base=+speedIn.value;speedOut.textContent=`${base}°/s`;});
+speedIn.addEventListener('input',()=>{settings.speed=base=+speedIn.value;speedOut.textContent=`${base}°/s`;});
 reduce.addEventListener?.('change',()=>{if(reduce.matches){vel=0;}});
 start();
+connectMotion(next=>{
+  speedIn.value=String(next.speed);
+  base=next.speed;
+  speedOut.textContent=base+'°/s';
+});
 </script>
 </body></html>

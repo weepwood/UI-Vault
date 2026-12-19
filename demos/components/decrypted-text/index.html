@@ -15,6 +15,12 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 .dec .s{color:var(--scramble)}
 .dec-sub{color:var(--muted);font-size:14px;margin:0 0 18px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+.dec{overflow-wrap:anywhere}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文字解码揭示</h1><p class="muted">标题从乱码里逐字锁定，像信号被解码出来</p></header>
@@ -26,33 +32,93 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"text","label":"目标文案 · 最多 24 字","type":"text","maxLength":24,"default":"信号已锁定，欢迎回来"},{"key":"perChar","label":"逐字间隔","type":"number","min":20,"max":240,"default":90,"unit":"ms"},{"key":"hold","label":"乱码停留","type":"number","min":0,"max":1200,"default":260,"unit":"ms"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("decrypted-text",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add("embedded");
 const el=document.getElementById('dec');
-const TARGET='信号已锁定，欢迎回来';
+let TARGET=Array.from(settings.text);
 const CHARS='!<>-_\\/[]{}=+*^?#01アイウエオカキクケコサシスセソ';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let raf=null;
 function render(done){
-  let out='';
-  for(let i=0;i<TARGET.length;i++){
-    if(i<done)out+='<span>'+TARGET[i]+'</span>';
-    else if(TARGET[i]==='，')out+='<span>，</span>';
-    else out+='<span class="s">'+CHARS[Math.floor(Math.random()*CHARS.length)]+'</span>';
-  }
-  el.innerHTML=out;
+  const spans=TARGET.map((char,i)=>{
+    const span=document.createElement('span');
+    if(i<done||char==='，')span.textContent=char;
+    else{
+      span.className='s';
+      span.textContent=CHARS[Math.floor(Math.random()*CHARS.length)];
+    }
+    return span;
+  });
+  el.replaceChildren(...spans);
 }
 function play(){
   cancelAnimationFrame(raf);
-  if(reduced.matches){el.textContent=TARGET;return;}
-  const start=performance.now(),perChar=90,hold=260;
+  if(reduced.matches){el.textContent=settings.text;return;}
+  const start=performance.now(),{perChar,hold}=settings;
   (function frame(now){
     const done=Math.min(TARGET.length,Math.floor((now-start-hold)/perChar)+1);
     render(Math.max(0,done));
     if(done<TARGET.length)raf=requestAnimationFrame(frame);
-    else el.textContent=TARGET;
+    else el.textContent=settings.text;
   })(start);
 }
 el.addEventListener('pointerenter',play);
 document.getElementById('replay').addEventListener('click',play);
 play();
+reduced.addEventListener('change',play);
+connectMotion(next=>{
+  TARGET=Array.from(next.text);
+  document.getElementById('plain').textContent=next.text;
+  play();
+});
 </script>
 </body></html>

@@ -23,6 +23,12 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 .hold-btn.done .fill{background:var(--soft);transform:scaleX(1)}
 .progress-note{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+.hold-btn{min-width:min(230px,100%)}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>长按确认按钮</h1><p class="muted">长按进度填充，松手回退防误触</p></header>
@@ -41,9 +47,60 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"duration","label":"确认时长","type":"number","min":500,"max":3000,"default":1200,"unit":"ms"},{"key":"decay","label":"回退时长","type":"number","min":40,"max":500,"default":180,"unit":"ms"},{"key":"radius","label":"按钮圆角","type":"number","min":0,"max":26,"default":12,"unit":"px"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("hold-to-confirm-button",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add('embedded');
 const btn=document.getElementById('holdBtn'),fill=document.getElementById('holdFill'),label=document.getElementById('holdLabel'),state=document.getElementById('holdState'),live=document.getElementById('live'),resetBtn=document.getElementById('resetBtn');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DURATION=1200;let raf=null,startAt=null,progress=0,done=false,holding=false;
+let DURATION=1200;let raf=null,startAt=null,progress=0,done=false,holding=false;
 function render(){fill.style.transform=`scaleX(${progress.toFixed(3)})`;state.textContent=done?'已执行删除（演示）':`当前进度：${Math.round(progress*100)}%`;}
 function step(ts){
   if(!holding)return;
@@ -53,13 +110,13 @@ function step(ts){
   raf=requestAnimationFrame(step);
 }
 function begin(){
-  if(done||holding)return;holding=true;startAt=null;btn.classList.add('holding');
+  if(done||holding)return;cancelAnimationFrame(raf);progress=0;holding=true;startAt=null;btn.classList.add('holding');
   raf=requestAnimationFrame(step);
 }
 function cancel(){
   if(!holding||done)return;holding=false;cancelAnimationFrame(raf);btn.classList.remove('holding');
   const from=progress,t0=performance.now();
-  (function decay(ts){const k=Math.min(1,(ts-t0)/(reduced?30:180));progress=from*(1-k);render();if(k<1&&!holding)requestAnimationFrame(decay);})(t0);
+  (function decay(ts){const k=Math.min(1,(ts-t0)/(reduced?30:settings.decay));progress=from*(1-k);render();if(k<1&&!holding)raf=requestAnimationFrame(decay);})(t0);
 }
 function complete(){
   done=true;holding=false;btn.classList.remove('holding');btn.classList.add('done');
@@ -67,7 +124,7 @@ function complete(){
   live.textContent='长按完成，演示记录已删除';
   resetBtn.hidden=false;
 }
-btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);begin();});
+btn.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();btn.setPointerCapture(e.pointerId);begin();});
 btn.addEventListener('pointerup',cancel);
 btn.addEventListener('pointercancel',cancel);
 btn.addEventListener('keydown',e=>{
@@ -76,11 +133,25 @@ btn.addEventListener('keydown',e=>{
 btn.addEventListener('keyup',e=>{
   if(e.key===' '||e.key==='Enter'){e.preventDefault();cancel();}
 });
-btn.addEventListener('click',e=>{e.preventDefault();if(!done)live.textContent='需要按住不放约 1.2 秒才会执行';});
+btn.addEventListener('click',e=>{e.preventDefault();if(!done)live.textContent='需要按住不放约 '+DURATION/1000+' 秒才会执行';});
 resetBtn.addEventListener('click',()=>{
   done=false;progress=0;btn.classList.remove('done');label.textContent='长按删除演示记录';
   resetBtn.hidden=true;render();live.textContent='演示已重置';btn.focus();
 });
 render();
 
+btn.addEventListener('blur',cancel);
+btn.addEventListener('lostpointercapture',cancel);
+window.addEventListener('blur',cancel);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+connectMotion(next=>{
+  // 切换确认时长一律终止正在进行的手势，不代替用户执行操作。
+  cancelAnimationFrame(raf);
+  holding=false;btn.classList.remove('holding');
+  if(!done)progress=0;
+  DURATION=next.duration;
+  btn.style.borderRadius=next.radius+'px';
+  document.getElementById('holdHint').textContent='按住按钮约 '+DURATION/1000+' 秒才会执行，中途松手回退。键盘可按住空格或回车。';
+  render();
+});
 </script></body></html>

@@ -15,7 +15,7 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .beam-card{position:relative;border-radius:12px;padding:24px;background:var(--surface);isolation:isolate}
-.beam-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:conic-gradient(from var(--a),transparent 0 62%,var(--beam) 82%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin var(--dur,7s) linear infinite;z-index:-1}
+.beam-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--width,2px);background:conic-gradient(from var(--a),transparent 0 62%,var(--beam) 82%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin var(--dur,7s) linear infinite;z-index:-1}
 .beam-card::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--rule);z-index:-2}
 .beam-card h2{margin:0 0 6px;font-size:20px}
 .beam-card p{margin:0;color:var(--muted);font-size:14px}
@@ -25,6 +25,12 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 @keyframes spin{to{--a:360deg}}
 @supports not (background:conic-gradient(from var(--a),red,blue)){.beam-card::before{background:conic-gradient(from 20deg,transparent 0 62%,var(--beam) 82%,transparent 100%);animation:none}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+.embedded [data-dur]{display:none}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>流光边框卡片</h1><p class="muted">一段光束沿卡片边框持续巡游，突出主推内容而不抢正文</p></header>
@@ -48,14 +54,74 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"duration","label":"巡游周期","type":"number","min":1000,"max":15000,"default":7000,"unit":"ms"},{"key":"width","label":"光束粗细","type":"number","min":1,"max":8,"default":2,"unit":"px"},{"key":"radius","label":"卡片圆角","type":"number","min":0,"max":40,"default":12,"unit":"px"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("border-beam-card",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add('embedded');
 const card=document.getElementById('card'),pause=document.getElementById('pause');
 document.querySelectorAll('[data-dur]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-dur]').forEach(x=>x.setAttribute('aria-pressed','false'));
+  settings.duration=parseFloat(b.dataset.dur)*1000;
   b.setAttribute('aria-pressed','true');card.style.setProperty('--dur',b.dataset.dur);
 }));
 pause.addEventListener('click',()=>{
   const off=card.classList.toggle('paused');
   pause.setAttribute('aria-pressed',String(off));pause.textContent=off?'继续流光':'暂停流光';
+});
+connectMotion(next=>{
+  card.style.setProperty('--dur',next.duration+'ms');
+  card.style.setProperty('--width',next.width+'px');
+  card.style.borderRadius=next.radius+'px';
+  document.querySelectorAll('[data-dur]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(parseFloat(button.dataset.dur)*1000===next.duration));
+  });
 });
 </script>
 </body></html>

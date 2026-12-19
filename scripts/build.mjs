@@ -44,6 +44,8 @@ async function buildStaticSite(out){
     try{files=await readdir(dir,{withFileTypes:true});}
     catch(e){if(e.code==='ENOENT')return;throw e;}
     for(const file of files){
+      // Finder 的目录元数据从不发布，其他隐藏项和同名链接仍须拒绝。
+      if(file.name==='.DS_Store'&&file.isFile())continue;
       if(file.name.startsWith('.'))throw new Error('公开资源目录包含隐藏文件：'+relativeDir+'/'+file.name);
       const rel=relativeDir+'/'+file.name;
       // Internal TypeScript declaration, colocated for compiler resolution only.

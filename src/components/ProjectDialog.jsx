@@ -137,8 +137,13 @@ function PageInfoPanel({info,asset}){
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,showcaseAssets=[],relatedComponents=[],consolidatedTheme,relatedThemes=[],open,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
+export function ProjectDialog({root,asset,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,showcaseAssets=[],relatedComponents=[],consolidatedTheme,relatedThemes=[],open,openSource,dockOpen,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset}){
   const [tab,setTab]=useState('overview');
+  const [sourceRequested,setSourceRequested]=useState(false);
+  if(Boolean(open&&openSource)!==sourceRequested){
+    setSourceRequested(Boolean(open&&openSource));
+    if(open&&openSource)setTab('source');
+  }
   const [filePath,setFilePath]=useState('');
   const [sourceRetry,setSourceRetry]=useState(0);
   const [wrapSource,setWrapSource]=useState(false);
@@ -401,7 +406,7 @@ export function ProjectDialog({root,asset,versionId="original",labels,project=nu
           title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>
       </section>}
       {open&&tab==='page-info'&&parameterSchemaFor(asset)&&onEditParameters&&<button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
-      {open&&tab==='page-info'&&parameterSchemaFor(asset)&&<DemoParameterPanel key={asset.id+':'+asset.preview} asset={asset} notify={notify}/>}
+      {open&&tab==='page-info'&&!dockOpen&&parameterSchemaFor(asset)&&<DemoParameterPanel key={asset.id+':'+asset.preview} asset={asset} notify={notify}/>}
       <PageInfoPanel info={pageInfo.id===asset?.id?pageInfo.info:null} asset={asset}/>
     </section>
     {asset?.designGuidePath&&<section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel"

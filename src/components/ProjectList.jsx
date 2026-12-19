@@ -1,3 +1,4 @@
+import {parameterSchemaFor} from '../../assets/core/demo-parameters.js';
 import React from 'react';
 import {consolidatedThemeOf} from '../../assets/core/catalog-consolidation.js';
 import {getAssetDeliveryLabel} from '../../assets/core/project-delivery.js';
@@ -15,17 +16,19 @@ function SearchHighlight({value,query}){
 }
 export function ProjectRow({asset,labels,selected,onSelect,query='',position,setSize}){
   const delivery=getAssetDeliveryLabel(asset);
+  const tunable=Boolean(parameterSchemaFor(asset));
   const theme=consolidatedThemeOf(asset);
   const representative=theme?.primary===asset.id;
   const match=query.trim()?searchMatchDetail(asset,query,labels):null;
   return <article className={'project-item'+(selected?' is-selected':'')} role="listitem" data-id={asset.id} aria-posinset={position} aria-setsize={setSize}>
     <button className="project-row" type="button" data-open={asset.id}
-      aria-current={String(selected)} aria-label={'预览 '+asset.title+'，'+delivery+(representative?'，含同主题实现':'')} onClick={()=>onSelect(asset.id)}>
+      aria-current={String(selected)} aria-label={'预览 '+asset.title+'，'+delivery+(tunable?'，可调参数':'')+(representative?'，含同主题实现':'')} onClick={()=>onSelect(asset.id)}>
       <span className="project-row-icon project-row-emoji" aria-hidden="true">{projectEmoji(asset.id)}</span>
       <span className="project-row-copy">
         <span className="project-row-title"><SearchHighlight value={asset.title} query={query}/></span>
         <span className="project-row-subtitle asset-delivery-line">
           <span className="asset-delivery-label" data-delivery={delivery}>{delivery}</span>
+          {tunable&&<span className="motion-available">可调</span>}
           <span className="asset-delivery-context">{match
           ?<><span className="search-match-label">{match.label}</span> · <SearchHighlight value={match.text} query={query}/></>
           :representative?'同主题实现 · '+projectRowSubtitle(asset,labels):projectRowSubtitle(asset,labels)}</span>

@@ -18,6 +18,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
 .row output{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>磁吸按钮</h1><p class="muted">指针靠近时按钮被轻轻吸附，离开后弹性回到原位</p></header>
@@ -29,12 +35,64 @@ button{font:inherit;color:inherit;cursor:pointer}
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"pull","label":"吸附强度","type":"number","min":0,"max":65,"default":38,"unit":"%"},{"key":"radius","label":"感应半径","type":"number","min":60,"max":240,"default":170,"unit":"px"},{"key":"spring","label":"回弹系数","type":"number","min":5,"max":30,"default":14,"unit":"%"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("magnetic-button",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add('embedded');
 const zone=document.getElementById('zone'),btn=document.getElementById('magnet'),label=btn.querySelector('span'),
 status=document.getElementById('status'),count=document.getElementById('count');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let tx=0,ty=0,x=0,y=0,vx=0,vy=0,raf=0,clicks=0;
 function loop(){
-  vx+=(tx-x)*.14;vy+=(ty-y)*.14;vx*=.76;vy*=.76;x+=vx;y+=vy;
+  const k=settings.spring/100;
+  vx+=(tx-x)*k;vy+=(ty-y)*k;vx*=.76;vy*=.76;x+=vx;y+=vy;
   btn.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
   label.style.transform=`translate(${(x*.25).toFixed(2)}px,${(y*.25).toFixed(2)}px)`;
   if(Math.abs(tx-x)+Math.abs(ty-y)+Math.abs(vx)+Math.abs(vy)>.05){raf=requestAnimationFrame(loop);}
@@ -44,11 +102,19 @@ function kick(){if(!raf)raf=requestAnimationFrame(loop);}
 zone.addEventListener('pointermove',event=>{
   if(reduce.matches)return;
   const r=btn.getBoundingClientRect(),cx=r.left+r.width/2-x,cy=r.top+r.height/2-y;
-  const dx=event.clientX-cx,dy=event.clientY-cy,dist=Math.hypot(dx,dy),max=110;
-  if(dist<max+60){const pull=.38*(1-dist/(max+140));tx=dx*pull;ty=dy*pull;}
+  const dx=event.clientX-cx,dy=event.clientY-cy,dist=Math.hypot(dx,dy),max=settings.radius;
+  if(dist<max){const pull=settings.pull/100*(1-dist/(max+80));tx=dx*pull;ty=dy*pull;}
   else{tx=0;ty=0;}
   kick();
 });
 zone.addEventListener('pointerleave',()=>{tx=0;ty=0;if(!reduce.matches)kick();});
 btn.addEventListener('click',()=>{clicks++;count.textContent=`已点击 ${clicks} 次`;status.textContent='按钮已触发，磁吸只改变位置，不改变点击语义。';});
+function center(){
+  cancelAnimationFrame(raf);
+  tx=ty=x=y=vx=vy=raf=0;
+  btn.style.transform=label.style.transform='';
+}
+reduce.addEventListener('change',center);
+zone.addEventListener('pointercancel',center);
+connectMotion(center);
 </script></body></html>
