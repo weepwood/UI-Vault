@@ -1681,7 +1681,85 @@ const WARM_LAYOUT_FIELDS=Object.freeze([
   {key:'motionDuration',label:'悬停动效时长',type:'number',group:'动效曲线',min:0,max:600,step:20,unit:'ms',default:0},
   {key:'motionLift',label:'悬停抬升距离',type:'number',group:'动效曲线',min:0,max:8,unit:'px',default:0}
 ].map(Object.freeze));
+// 单文件动效只内嵌本项字段和协议函数。默认值同时用于独立运行与重置。
+const numberField=(key,label,min,max,value,unit='ms')=>({key,label,type:'number',min,max,default:value,unit});
+const textField=(label,maxLength,value)=>({key:'text',label,type:'text',maxLength,default:value});
+const motionEntry=(id,fields)=>[id,Object.freeze({
+  preview:'demos/components/'+id+'/index.html',
+  fields:Object.freeze(fields.map(Object.freeze))
+})];
+const MOTION_DEMOS=Object.freeze(Object.fromEntries([
+  motionEntry('split-flap-display',[
+    textField('首条标语 · 最多 8 字',8,'先看清，再动手'),
+    numberField('step','单片时长',36,180,118),
+    numberField('stagger','字格错峰',0,180,46),
+    numberField('hold','落定停留',800,9000,4300),
+    {key:'ink',label:'字面颜色',type:'color',default:'#f2f0e9'}
+  ]),
+  motionEntry('decrypted-text',[
+    textField('目标文案 · 最多 24 字',24,'信号已锁定，欢迎回来'),
+    numberField('perChar','逐字间隔',20,240,90),
+    numberField('hold','乱码停留',0,1200,260)
+  ]),
+  motionEntry('shine-text',[
+    textField('流光文案 · 最多 24 字',24,'让每一次发布都闪闪发光'),
+    numberField('duration','扫光周期',500,9000,3200),
+    numberField('angle','光束角度',0,180,110,'°'),
+    numberField('width','高光半宽',3,40,10,'%')
+  ]),
+  motionEntry('split-text-reveal',[
+    numberField('stagger','逐字间隔',0,180,45),
+    numberField('duration','上浮时长',100,1800,700),
+    numberField('delay','副标题延迟',0,2000,500),
+    numberField('phrase','分句间隔',0,500,160)
+  ]),
+  motionEntry('circular-text',[
+    numberField('speed','转速',0,36,14,'°/s'),
+    numberField('hover','悬停速度比例',0,100,12,'%'),
+    numberField('inertia','转向缓动',50,1200,350)
+  ]),
+  motionEntry('magnetic-button',[
+    numberField('pull','吸附强度',0,65,38,'%'),
+    numberField('radius','感应半径',60,240,170,'px'),
+    numberField('spring','回弹系数',5,30,14,'%')
+  ]),
+  motionEntry('hold-to-confirm-button',[
+    numberField('duration','确认时长',500,3000,1200),
+    numberField('decay','回退时长',40,500,180),
+    numberField('radius','按钮圆角',0,26,12,'px')
+  ]),
+  motionEntry('like-particle-button',[
+    numberField('count','粒子数量',4,32,10,'颗'),
+    numberField('radius','扩散距离',20,90,52,'px'),
+    numberField('duration','飞散时长',160,1400,520)
+  ]),
+  motionEntry('dock-magnifier',[
+    numberField('zoom','额外放大',0,80,55,'%'),
+    numberField('radius','影响范围',40,220,130,'px'),
+    numberField('lift','上浮系数',0,42,16,'px')
+  ]),
+  motionEntry('glare-hover',[
+    numberField('angle','初始光角',0,360,115,'°'),
+    numberField('width','高光半宽',2,30,8,'%'),
+    numberField('duration','扫光时长',200,2400,800),
+    {key:'follow',label:'跟随指针',type:'boolean',default:true}
+  ]),
+  motionEntry('border-beam-card',[
+    numberField('duration','巡游周期',1000,15000,7000),
+    numberField('width','光束粗细',1,8,2,'px'),
+    numberField('radius','卡片圆角',0,40,12,'px')
+  ]),
+  motionEntry('animated-counter',[
+    numberField('duration','计数时长',200,5000,1300),
+    numberField('power','减速强度',1,16,10,''),
+    numberField('stagger','依次启动',0,600,0)
+  ])
+]));
+function isMotionDemo(asset){
+  return asset?.source==='local'&&Object.hasOwn(MOTION_DEMOS,asset.id)&&MOTION_DEMOS[asset.id].preview===asset.preview;
+}
 const REGISTRY=Object.freeze({
+  ...MOTION_DEMOS,
   [FOUNDATION_ID]:{preview:FOUNDATION_PREVIEW,fields:FOUNDATION_FIELDS},
   'aurora-field':{preview:'demos/effects/aurora-field/index.html',fields:BACKDROP_FIELDS},
   'liquid-orb':{preview:'demos/components/liquid-orb/index.html',fields:ORB_FIELDS},
@@ -1693,6 +1771,8 @@ function parameterSchemaFor(asset){
   return asset.preview===entry.preview?entry.fields:null;
 }
 function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
   if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
   if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
   if(field.type==='boolean')return typeof value==='boolean';

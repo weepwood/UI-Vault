@@ -8,3 +8,5 @@
 - 私有档案与隔离运行预览仅本地服务可读，不自动复制。公开构建禁止私有内容。
 - 普通开发：npm run dev；本地完整检查：npm run check；视觉检查：npm run visual:test。
 - Registry、Foundation 工程交付和原运维页面不再参与主站交互或默认构建。旧实现及证据保留，历史基线 d6af3d7；两项专用工作流归档至 docs/history/workflows。旧 V0.11 门禁结论不因本次产品调整改写。
+
+组件展示与调参见 [使用方式与接入顺序](COMPONENT-PLAYGROUND.md)。

@@ -1,3 +1,4 @@
+import {parameterSchemaFor} from './demo-parameters.js';
 import {COMPONENT_FAMILIES,componentFamilyOf} from './component-families.js';
 import {INTERACTION_MECHANISMS,interactionMechanismsOf} from './interaction-mechanisms.js';
 import {isStyleTag,styleTagsOf} from './style-taxonomy.js';
@@ -308,11 +309,12 @@ export function tokenizeSearch(query){
 }
 function searchFields(asset,labels={}){
   const family=componentFamilyOf(asset);
+  const parameters=parameterSchemaFor(asset);
   return [
     {key:'title',values:[asset.title]},
     {key:'id',values:[asset.id]},
     {key:'project',values:[asset.projectId]},
-    {key:'tags',values:asset.tags||[]},
+    {key:'tags',values:parameters?[...(asset.tags||[]),'实时调参','可调参数','playground',...parameters.map(field=>field.label)]:asset.tags||[]},
     {key:'family',values:family?[family.name,...family.keywords]:[]},
     {key:'mechanism',values:interactionMechanismsOf(asset).flatMap(m=>[m.name,...m.keywords])},
     {key:'technologies',values:asset.technologies||[]},

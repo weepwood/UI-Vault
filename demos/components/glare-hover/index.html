@@ -12,9 +12,9 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .glare-card{position:relative;display:block;width:100%;text-align:left;overflow:hidden;border:1px solid var(--rule);border-radius:16px;padding:26px;background:linear-gradient(150deg,var(--soft),var(--surface) 55%);--angle:115deg}
-.glare-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(var(--angle),transparent 42%,light-dark(rgb(255 255 255/.55),rgb(255 255 255/.16)) 50%,transparent 58%);opacity:0;transition:opacity .3s;pointer-events:none}
+.glare-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(var(--angle),transparent calc(50% - var(--width,8%)),light-dark(rgb(255 255 255/.55),rgb(255 255 255/.16)) 50%,transparent calc(50% + var(--width,8%)));opacity:0;transition:opacity .3s;pointer-events:none}
 .glare-card:hover::after,.glare-card:focus-visible::after{opacity:1}
-.glare-card.sweep::after{opacity:1;animation:sweep .8s ease}
+.glare-card.sweep::after{opacity:1;animation:sweep var(--duration,.8s) ease}
 @keyframes sweep{from{transform:translateX(-45%) rotate(0.001deg)}to{transform:translateX(45%) rotate(0.001deg)}}
 .glare-card h2{margin:0 0 6px;font-size:20px}
 .glare-card p{margin:0;color:var(--muted);font-size:14px;max-width:46ch}
@@ -22,6 +22,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .glare-card .price small{font-size:13px;color:var(--muted);font-weight:500}
 .row{margin-top:14px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>眩光悬停卡片</h1><p class="muted">一道斜光随指针角度扫过卡面——只有眩光、没有倾斜，卡片本身保持端正</p></header>
@@ -35,16 +41,80 @@ button{font:inherit;color:inherit;cursor:pointer}
 </section>
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"angle","label":"初始光角","type":"number","min":0,"max":360,"default":115,"unit":"°"},{"key":"width","label":"高光半宽","type":"number","min":2,"max":30,"default":8,"unit":"%"},{"key":"duration","label":"扫光时长","type":"number","min":200,"max":2400,"default":800,"unit":"ms"},{"key":"follow","label":"跟随指针","type":"boolean","default":true}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("glare-hover",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add('embedded');
 const card=document.getElementById('card'),status=document.getElementById('status');
 card.addEventListener('pointermove',e=>{
+  if(!settings.follow||reduced.matches)return;
   const r=card.getBoundingClientRect();
   const x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
   const deg=Math.atan2(y,x)*180/Math.PI+90;
   card.style.setProperty('--angle',deg.toFixed(1)+'deg');
 });
-card.addEventListener('click',()=>{
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function sweep(){
+  if(reduced.matches)return;
   card.classList.remove('sweep');void card.offsetWidth;card.classList.add('sweep');
+}
+card.addEventListener('click',()=>{
+  sweep();
   status.textContent='已触发一次扫过（演示，不会真的订阅）。';
 });
 card.addEventListener('animationend',()=>card.classList.remove('sweep'));
+card.addEventListener('pointerleave',()=>card.style.setProperty('--angle',settings.angle+'deg'));
+connectMotion(next=>{
+  card.style.setProperty('--angle',next.angle+'deg');
+  card.style.setProperty('--width',next.width+'%');
+  card.style.setProperty('--duration',next.duration+'ms');
+  sweep();
+});
 </script></body></html>

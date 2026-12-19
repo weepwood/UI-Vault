@@ -1,3 +1,4 @@
+import {motionOptionsFor} from '../assets/core/motion-playground.js';
 import {snapshotRow} from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
@@ -24,7 +25,7 @@ import {PreviewFrame} from './components/PreviewFrame.jsx';
 import {ProjectDialog} from './components/ProjectDialog.jsx';
 import {DemoParameterPanel} from './components/DemoParameterPanel.jsx';
 import {ParameterDockResize} from './components/ParameterDockResize.jsx';
-import {parameterSchemaFor} from '../assets/core/demo-parameters.js';
+import {isMotionDemo,parameterSchemaFor} from '../assets/core/demo-parameters.js';
 import {SettingsPanel} from './components/SettingsPanel.jsx';
 import {closeDropdowns} from '../assets/core/dropdown.js';
 import {getExternalLinkNotice} from '../assets/core/external-link-message.js';
@@ -352,11 +353,15 @@ function WorkbenchPortals({nodes}){
   if(dialogState.key!==dialogKey)setDialogState({key:dialogKey,open:false});
   const dialogOpen=dialogState.open;
   const dockKey=dialogKey+'|'+(effectiveAsset?.preview||'');
-  const [dockState,setDockState]=useState({key:dockKey,open:false});
-  if(dockState.key!==dockKey)setDockState({key:dockKey,open:false});
+  const defaultDock=isMotionDemo(effectiveAsset);
+  const motionOptions=useMemo(()=>motionOptionsFor(state.assets),[state.assets]);
+  const [dockState,setDockState]=useState({key:dockKey,open:defaultDock});
+  if(dockState.key!==dockKey)setDockState({key:dockKey,open:defaultDock});
   const dockOpen=dockState.open&&!notLibrary&&Boolean(parameterSchemaFor(effectiveAsset));
   const closeDock=()=>setDockState({key:dockKey,open:false});
-  useLayoutEffect(()=>{nodes.parameterDock.toggleAttribute('hidden',!dockOpen);},[nodes,dockOpen]);
+  useLayoutEffect(()=>{nodes.parameterDock.toggleAttribute('hidden',!dockOpen);
+    if(dockOpen)nodes.parameterDock.scrollTo(0,0);
+  },[nodes,dockOpen,dockKey]);
   const setDialogOpen=useCallback(value=>setDialogState({key:dialogKey,open:Boolean(value)}),[dialogKey]);
   const onDialogChange=useCallback(value=>setDialogOpen(Boolean(value)),[setDialogOpen]);
   const onMenuToggle=useCallback(()=>menu(!state.menuOpen),[menu,state.menuOpen]);
@@ -653,8 +658,14 @@ function WorkbenchPortals({nodes}){
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
       onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
     {createPortal(dockOpen&&<div className="parameter-dock-inner">
-      <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>实时参数 · {effectiveAsset.title}</strong><button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
-      <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing/>
+      <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock?'实时参数':'实时参数 · '+effectiveAsset.title}</strong>
+        {defaultDock&&<select className="motion-switch" aria-label="切换可调动效" value={effectiveAsset.id} onChange={event=>onSelect(event.target.value)}>
+          {motionOptions.map(([group,items])=><optgroup key={group} label={group}>
+            {items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
+          </optgroup>)}
+        </select>}
+        {defaultDock&&<button type="button" className="motion-source" onClick={()=>setDialogState({key:dialogKey,open:true,source:true})}><UIIcon name="code-xml"/>源码</button>}<button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
+      <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing onCopy={copyText}/>
     </div>,nodes.parameterDock)}
     {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
@@ -679,7 +690,7 @@ function WorkbenchPortals({nodes}){
       projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
       componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[]}
       consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={dialogOpen?relatedThemeAssets(effectiveAsset,state.assets):[]}
-      open={dialogOpen} onOpenChange={onDialogChange} onCopySource={copySource}
+      open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource}
       onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/>
   </>;
 }

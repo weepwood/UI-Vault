@@ -1,3 +1,4 @@
+import {parameterSchemaFor} from '../../assets/core/demo-parameters.js';
 import React,{useCallback,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Icon} from './Icon.jsx';
 import {getAssetDeliveryLabel} from '../../assets/core/project-delivery.js';
@@ -203,10 +204,11 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
   const flat=useMemo(()=>groups.flatMap(group=>group.items),[groups]);
   // Matching descriptions depend on the query/result set, not pointer or keyboard focus.
   const details=useMemo(()=>flat.map(item=>{
+    const fields=value.trim()==='实时调参'&&parameterSchemaFor(item);
     const matched=value.trim()?searchMatchDetail(item,value,labels):null;
     return {
       delivery:getAssetDeliveryLabel(item),
-      context:matched?(matched.label+' · '+matched.text):(item.subtitle||item.description||item.projectId||'UI Vault')
+      context:fields?fields.slice(0,3).map(field=>field.label.split(' · ')[0]).join(' / '):matched?(matched.label+' · '+matched.text):(item.subtitle||item.description||item.projectId||'UI Vault')
     };
   }),[flat,value,labels]);
   // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
@@ -375,6 +377,10 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
               ready&&hasQuery?<button className="command-palette-reset" type="button" onClick={clearSearch}>
                 清空并查看推荐
               </button>:<span/>}
+            {ready&&!hasQuery&&items.some(item=>parameterSchemaFor(item))&&
+              <button type="button" className="command-palette-reset playground-search" onClick={()=>{
+                onChange('实时调参');inputRef.current?.focus({preventScroll:true});
+              }}>查看可调组件</button>}
             <span><kbd>Esc</kbd> {value?'清空':'关闭'}　<kbd>⌘/Ctrl K</kbd></span>
           </div>
         </div>

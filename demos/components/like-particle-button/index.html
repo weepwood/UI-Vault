@@ -26,6 +26,12 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 @keyframes bump{40%{transform:translateY(-4px) scale(1.15)}}
 .particle{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;pointer-events:none;z-index:3}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.embedded body{display:grid;min-height:100dvh;align-items:center}
+.embedded main{padding-block:16px;min-width:0}
+.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded .panel{margin-top:0}
+
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>点赞粒子按钮</h1><p class="muted">点按粒子迸发，计数弹跳</p></header>
@@ -42,20 +48,73 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 
 </main>
 <script>
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"count","label":"粒子数量","type":"number","min":4,"max":32,"default":10,"unit":"颗"},{"key":"radius","label":"扩散距离","type":"number","min":20,"max":90,"default":52,"unit":"px"},{"key":"duration","label":"飞散时长","type":"number","min":160,"max":1400,"default":520,"unit":"ms"}];
+function validParameter(field,value){
+  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
+    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
+  if(field.type==='boolean')return typeof value==='boolean';
+  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
+  return false;
+}
+function normalizeParameters(fields,values,{complete=false}={}){
+  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
+  const result={};
+  for(const [key,value] of Object.entries(values)){
+    const field=fields.find(item=>item.key===key);
+    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
+    result[key]=field.type==='color'?value.toLowerCase():value;
+  }
+  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
+  return result;
+}
+function parameterMessage(action,requestId,values,assetId){
+  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+}
+function validParameterMessage(data,actions,assetId){
+  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+}
+function installParameterBridge(assetId,fields,{read,apply,reset}){
+  if(window.parent===window)return;
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
+    const {action,requestId,values}=event.data;
+    try{
+      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
+      else if(action==='reset')reset();
+      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
+    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
+  });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("like-particle-button",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+if(window.parent!==window)document.documentElement.classList.add('embedded');
 const btn=document.getElementById('likeBtn'),count=document.getElementById('likeCount'),live=document.getElementById('live');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let liked=false,n=128;
 const COLORS=['#d6455a','#e8833a','#e3b93c','#4d9e6b','#4a7fc9','#8a5fc0'];
 function burst(){
-  for(let i=0;i<10;i++){
+  clearParticles();
+  if(reduced.matches)return;
+  for(let i=0;i<settings.count;i++){
     const p=document.createElement('span');p.className='particle';
     p.style.background=COLORS[i%COLORS.length];
     btn.appendChild(p);
-    const ang=(Math.PI*2*i)/10+Math.random()*0.5,dist=52+Math.random()*30;
+    const ang=(Math.PI*2*i)/settings.count+Math.random()*0.5,dist=settings.radius+Math.random()*30;
     const anim=p.animate([
       {transform:'translate(-50%,-50%) scale(1)',opacity:1},
       {transform:`translate(calc(-50% + ${Math.cos(ang)*dist}px),calc(-50% + ${Math.sin(ang)*dist}px)) scale(.3)`,opacity:0}
-    ],{duration:520+Math.random()*160,easing:'cubic-bezier(.17,.67,.35,1)'});
+    ],{duration:settings.duration+Math.random()*160,easing:'cubic-bezier(.17,.67,.35,1)'});
     anim.onfinish=()=>p.remove();
   }
 }
@@ -64,9 +123,18 @@ btn.addEventListener('click',()=>{
   btn.classList.toggle('liked',liked);
   btn.setAttribute('aria-pressed',String(liked));
   count.textContent=String(n);
-  if(liked&&!reduced){burst();btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
+  if(liked&&!reduced.matches){burst();btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
   count.classList.remove('bump');void count.offsetWidth;count.classList.add('bump');
   live.textContent=liked?`已点赞，当前 ${n} 个赞`:`已取消点赞，当前 ${n} 个赞`;
 });
 
+function clearParticles(){
+  for(const particle of btn.querySelectorAll('.particle')){
+    for(const animation of particle.getAnimations())animation.cancel();
+    particle.remove();
+  }
+}
+reduced.addEventListener('change',clearParticles);
+// 调参只演示特效，不代替用户点赞或修改计数。
+connectMotion(burst);
 </script></body></html>
