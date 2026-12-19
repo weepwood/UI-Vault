@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('设置在工作台右侧两栏原位展示，左侧导航保留',()=>{
@@ -30,7 +31,7 @@ test('GitHub 仓库地址仅位于内嵌设置视图的关于分区',()=>{
 
 test('设置与资源目录共用 React 受控下拉组件',()=>{
  const settings=read('src/components/SettingsPanel.jsx');
- const filters=read('src/react-workbench.jsx');
+ const filters=readWorkbenchSource();
  const controls=read('src/components/WorkbenchSelect.jsx');
  const css=read('assets/styles.css');
  assert.match(settings,/<WorkbenchSelect/);
@@ -42,7 +43,7 @@ test('设置与资源目录共用 React 受控下拉组件',()=>{
 });
 
 test('设置在同一工作台切换并与路由历史同步',()=>{
- const react=read('src/react-workbench.jsx');
+ const react=readWorkbenchSource();
  const hooks=read('src/useWorkbench.js');
  const css=read('assets/styles.css');
  const router=read('assets/core/workbench-router.js');
@@ -66,7 +67,7 @@ test('项目 emoji 继续无边框无底色',()=>{
 
 test('设置是唯一页脚入口，路由选中与悬停视觉分离',()=>{
  const html=read('index.html');
- const workbench=read('src/react-workbench.jsx');
+ const workbench=readWorkbenchSource();
  const css=read('assets/styles.css');
  const nav=html.slice(html.indexOf('<nav class="sidebar-footer"'),html.indexOf('</nav>',html.indexOf('<nav class="sidebar-footer"')));
  assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['settings-open','settings']]);

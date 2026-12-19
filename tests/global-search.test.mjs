@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {searchCommandAssets,readCommandRecent,addCommandRecent,COMMAND_RECENT_KEY} from '../assets/core/global-search.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('全局搜索使用独立参数，包含跨分类项目而不修改原有目录',()=>{
@@ -25,7 +26,7 @@ test('最近选择缓存限制为六项且存储不可用不影响搜索',()=>{
  assert.deepEqual(addCommandRecent('a',[],fallback),['a']);
 });
 test('搜索组件独立于中栏过滤状态，不调用目录变更函数',()=>{
- const workbench=read('src/react-workbench.jsx');
+ const workbench=readWorkbenchSource();
  const panel=read('src/components/CompactSearchPanel.jsx');
  const html=read('index.html');
  assert.match(workbench,/items=\{paletteItems\}/);
@@ -66,7 +67,7 @@ test('首屏壳节点校验应使用顶栏搜索入口，不阻止 React 挂载'
 });
 
 test('搜索面板卸载后不排序和匹配全局目录，退场与背景隔离解耦',()=>{
- const workbench=read('src/react-workbench.jsx');
+ const workbench=readWorkbenchSource();
  assert.match(workbench,/searchMounted\?searchCommandAssets\(state.assets,paletteQuery,state.labels\):EMPTY_PALETTE_RESULTS/);
  assert.match(workbench,/\[searchMounted,state.assets,paletteQuery,state.labels\]/);
  assert.match(workbench,/onExitComplete=\{finishSearchExit\}/);
@@ -74,7 +75,7 @@ test('搜索面板卸载后不排序和匹配全局目录，退场与背景隔�
 });
 
 test('全局搜索显式关闭、隔离背景并恢复有效焦点',()=>{
- const workbench=read('src/react-workbench.jsx');
+ const workbench=readWorkbenchSource();
  const panel=read('src/components/CompactSearchPanel.jsx');
  const css=read('assets/styles.css');
  assert.match(panel,/aria-label="关闭全局搜索"\s+onClick=\{\(\)=>onClose\(true\)\}/);

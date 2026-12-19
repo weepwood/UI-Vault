@@ -1,6 +1,8 @@
 # UI-Vault 当前架构
 
-更新：2026-12-12。以下描述源码与默认构建边界，不代表所有分支已上线；发布状态及历史记录见 ROADMAP 与 docs/history。
+更新：2026-12-20。以下描述源码与默认构建边界，不代表所有分支已上线；发布状态及历史记录见 ROADMAP 与 docs/history。
+
+当前产品范围以 [ROADMAP.md](ROADMAP.md) 的 2026-12-04 冻结决定为准：只做浏览、真实预览、收藏和复制给 AI。本文“已冻结、仅保留的子系统”一节列出的代码与文档不再是当前方向，也不要据此新增功能。
 
 ## 项目定位
 
@@ -12,9 +14,13 @@ UI-Vault 是公开的静态 UI 资产库、交互实验室与跨仓预览工作�
 index.html  （三栏外壳、初始回退 DOM）
   └─ assets/app.js  （加载/版本错配保护）
        └─ assets/react-workbench.js  （esbuild 构建）
-            ├─ src/react-workbench.jsx   React 单根 + Portals
+            ├─ src/react-workbench.jsx   React 单根、Portals 与各挂载区的 DOM 同步
             ├─ src/useWorkbench.js       useReducer + Effects
             ├─ src/workbench-reducer.js    无 DOM 的纯状态转换
+            ├─ src/useCommandPalette.js 全局搜索面板的开关、焦点与快捷键
+            ├─ src/components/ListControls.jsx   排序、筛选、分组与筛选方案
+            ├─ src/components/QuickFilters.jsx   全部 / 手工精调 / 收藏 / 跨仓快捷筛选
+            │   └─ src/useDirectoryDisclosure.js  筛选面板展开动画
             ├─ src/components/          目录、预览、菜单、设置和 Dialog
             └─ assets/core/             可测试的纯函数
                  ├─ catalog.js          搜索/排序/过滤
@@ -67,9 +73,21 @@ dist/ → GitHub Pages
 - 维护入口仍是 catalog 源数据。组件展陈可组合已有资产和可直达示例；除非有证据表明现有模型无法满足，不添加平行清单、运行时在线编译或共享认证。
 - Pages 部署、正式版本说明校验和 GitHub Release 是不同结果。普通修复保持版本不变；准备正式升级时先在 PR 校验对应说明，不从 PR 发布。
 
+## 已冻结、仅保留的子系统
+
+以下模块不在任何构建产物中（按 esbuild metafile 核对，2026-12-20），只被 `scripts/` 中的 CLI 和 `tests/` 引用。它们属于已冻结的 Registry 安装、项目运维与设计研究流程，按 ROADMAP 保留实现与证据，不参与主站交互，也不应继续扩展：
+
+- `src/components/`：`RegistryBrowser`、`ProjectOperationsPanel`、`ProjectHealthPanel`、`PrivateStudyPanel`、`PrivateVersionPanel`、`KnowledgeRecord`、`DesignPlan`、`DesignPlanPreview`、`DesignRegistryDelivery`、`DesignMaterialDelivery`
+- `assets/core/`：`registry-browser`、`registry-profiles`、`reuse-manifest`、`project-health`、`knowledge-*`、`design-plan`、`design-plan-style`、`design-material`、`design-registry-delivery`
+- 对应入口脚本：`install-registry.mjs`、`project-health.mjs`、`search-knowledge.mjs`、`verify-knowledge-handoff.mjs`、`verify-registry-frameworks.mjs`
+- 对应文档：[PRODUCT-ASSET-REGISTRY.md](PRODUCT-ASSET-REGISTRY.md)、[REUSE-REGISTRY.md](REUSE-REGISTRY.md)、[PROJECT-OPERATIONS.md](PROJECT-OPERATIONS.md)、[KNOWLEDGE-INDEX.md](KNOWLEDGE-INDEX.md)
+
+`assets/core/` 目前是平铺目录，其中多数文件被约 170 处 import 引用，部分路径还作为公开的 `sourceFiles` 写入资产清单。在提供路径迁移方案之前不要按领域移动这些文件。
+
 ## 源码与设计基础
 
 - `assets/styles.css` 和 `assets/ui/*.css` 提供工作台样式；`DESIGN.md` 记录当前设计规则。
+- esbuild 产物一律不入库：`assets/react-workbench.js`、`assets/source-highlight-worker.js`、`assets/showcase/` 和 `assets/style-atlas/*-demo.js` 均由 `npm run react:build` 生成，已列入 `.gitignore`。
 - `subprojects/ui-foundation-kit/` 提供跨项目 Token 与样式基础，不应直接与业务型 Workbench 组件混同。
 - `demos/components/workbench-system/` 展示工作台真实 React 组件，避免生产组件和展示代码分叉。
 - 多文件 Demo 使用 `sourceFiles` 显式列出允许查看/下载的文件；`copyable:true` 仅用于真正自包含的单文件 HTML。
@@ -113,6 +131,9 @@ npm run check
 - 原 CSS/HTML Demo 与跨框架适配器保持独立。Registry 以显式模块白名单、依赖闭包及 v1 版本锁交付；新 fingerprint 对实际完整快照校验，不新增协议或服务。
 - 静态相对 import 图在维护源码范围内验证循环，类型专用边及动态 import 不在本次认证范围。
 - 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。
+- 行为合同类测试会读取工作台源码文本。涉及多个模块的断言统一使用 `tests/helpers/workbench-source.mjs` 的 `readWorkbenchSource()`，拆分或移动模块时只改这一处清单。
+
+以下两段描述 Registry 的索引与交付协议。该方向已冻结（见上文“已冻结、仅保留的子系统”），保留在此仅说明现有代码的约束：
 
 公开 Registry 索引结构由 assets/core/registry-browser.js 统一执行；CLI 和完整快照指纹同时核对原始模块描述与索引，保留旧索引可选文件摘要。CLI 仍独立核验实际内容哈希与安装闭包。
 

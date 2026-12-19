@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 
-// 移动端目录、搜索快捷键与焦点管理由 src/react-workbench.jsx 的 WorkbenchPortals 负责。
+// 移动端目录、搜索快捷键与焦点管理由 src/react-workbench.jsx 的 WorkbenchPortals
+// 及其拆出的 useCommandPalette、ListControls 负责；readWorkbenchSource() 为这组源码的拼接。
 // 原生 createMobileNavigation() 已于 2026-11-22 删除，以下检查同一组行为合同。
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const react=read('src/react-workbench.jsx');
+const react=readWorkbenchSource();
 const toolbar=read('src/components/PreviewToolbar.jsx');
 const has=(source,token,message)=>assert.ok(source.includes(token),message+'：'+token);
 
