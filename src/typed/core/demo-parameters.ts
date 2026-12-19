@@ -13,7 +13,7 @@ export type ParameterField=ColorParameterField|NumberParameterField|TextParamete
 export type ParameterSchema=readonly ParameterField[];
 export type DefaultedParameterField=ParameterField&{default:ParameterValue};
 export interface ParameterDemo{preview:string;fields:ParameterSchema}
-export interface ParameterMessage{channel:string;version:number;assetId:string;action:string;requestId:string;values?:ParameterValues}
+export interface ParameterMessage{channel:string;version:number;assetId:string;action:string;/** 键始终存在；没有请求 ID 时为 undefined。 */requestId:string|undefined;values?:ParameterValues}
 // 键集合与 WARM_LAYOUT_FIELDS 保持一致；索引签名保留按变量键取值（v[f.key]）的能力。
 type WarmNumberKey='sidebar'|'radius'|'gap'|'padding'|'gradientAngle'|'gradientMidPosition'|'gradientMid2Position'|'shadowOpacity'|'shadowBlur'|'shadowY'|'shadow2Opacity'|'shadow2Blur'|'shadow2X'|'shadow2Y'|'shadow2Spread'|'curveX1'|'curveY1'|'curveX2'|'curveY2'|'motionDuration'|'motionLift';
 type WarmBooleanKey='gradient'|'gradientMid'|'gradientMid2'|'shadowReversed';
@@ -36,8 +36,8 @@ export const FOUNDATION_FIELDS=Object.freeze(([
   {key:'control',label:'控件高度',type:'number',css:'--ui-size-control',min:24,max:64,unit:'px'},
   {key:'font',label:'基础字号',type:'number',css:'--ui-type-base',min:12,max:22,unit:'px'},
   {key:'motion',label:'基础动效时长',type:'number',css:'--ui-motion-fast',min:0,max:600,unit:'ms'}
-] satisfies ParameterField[]).map(Object.freeze));
-const enumField=(key:string,label:string,choices:readonly ParameterChoice[]):EnumParameterField=>Object.freeze({key,label,type:'enum',options:Object.freeze(choices.map(item=>item.value)),choices:Object.freeze(choices.map(Object.freeze))});
+] satisfies ParameterField[]).map(item=>Object.freeze(item)));
+const enumField=(key:string,label:string,choices:readonly ParameterChoice[]):EnumParameterField=>Object.freeze({key,label,type:'enum',options:Object.freeze(choices.map(item=>item.value)),choices:Object.freeze(choices.map(item=>Object.freeze(item)))});
 export const BACKDROP_FIELDS=Object.freeze(([
   enumField('effect','背景效果',[{"value":"aurora","label":"流动极光"},{"value":"mesh","label":"网格渐变"},{"value":"silk","label":"丝绸流彩"},{"value":"lava","label":"流体色团"},{"value":"holo","label":"镭射幻彩"},{"value":"fluted","label":"渐变条屏"},{"value":"grainy","label":"颗粒渐变"},{"value":"horizon","label":"暮光地平线"},{"value":"beams","label":"舞台光束"},{"value":"sunburst","label":"日芒"},{"value":"ring","label":"霓虹光环"},{"value":"bokeh","label":"光斑散景"},{"value":"retro","label":"赛博网格"},{"value":"memphis","label":"孟菲斯"},{"value":"isogrid","label":"等距晶格"},{"value":"arches","label":"彩虹拱门"},{"value":"topo","label":"等高线"},{"value":"swiss","label":"瑞士构成"},{"value":"bauhaus","label":"包豪斯构成"},{"value":"papercut","label":"剪纸层叠"},{"value":"stars","label":"夜空星点"},{"value":"ribbed","label":"棱纹玻璃"},{"value":"cv-tiles","label":"包豪斯方阵"},{"value":"cv-iso","label":"等距方柱"},{"value":"cv-halftone","label":"半调波点"},{"value":"cv-orbits","label":"轨道刻度"},{"value":"gl-moire","label":"摩尔纹"},{"value":"cv-tri","label":"三角镶嵌"},{"value":"cv-spiro","label":"繁花曲线"},{"value":"cv-tunnel","label":"方阵旋涡"},{"value":"gl-hex","label":"蜂巢脉冲"},{"value":"gl-kaleido","label":"几何万花筒"},{"value":"gl-liquid","label":"液态流光"},{"value":"gl-ribbon","label":"丝带光流"},{"value":"gl-cells","label":"细胞光晶"},{"value":"gl-nebula","label":"涡旋星云"},{"value":"gl-chrome","label":"液态金属"},{"value":"cv-particles","label":"粒子星座"},{"value":"cv-flow","label":"流场笔触"},{"value":"cv-ridge","label":"山脊波线"},{"value":"cv-rain","label":"数字雨"},{"value":"cv-truchet","label":"弧线拼贴"}]),
   enumField('palette','配色方案',[{"value":"0","label":"极地"},{"value":"1","label":"落日"},{"value":"2","label":"赛博"},{"value":"3","label":"深海"},{"value":"4","label":"石墨金"},{"value":"5","label":"森野"},{"value":"6","label":"奶油"},{"value":"7","label":"雾蓝"},{"value":"8","label":"莫兰迪"},{"value":"9","label":"黑白"}]),
@@ -48,12 +48,12 @@ export const BACKDROP_FIELDS=Object.freeze(([
   {key:'grain',label:'颗粒纹理',type:'boolean'},
   {key:'vignette',label:'暗角',type:'boolean'},
   {key:'follow',label:'指针跟随',type:'boolean'}
-] satisfies ParameterField[]).map(Object.freeze));
+] satisfies ParameterField[]).map(item=>Object.freeze(item)));
 export const ORB_FIELDS=Object.freeze(([
   {key:'speed',label:'流速（%）',type:'number',min:25,max:200,step:5},
   {key:'playing',label:'播放动画',type:'boolean'},
   {key:'glass',label:'玻璃外壳',type:'boolean'}
-] satisfies ParameterField[]).map(Object.freeze));
+] satisfies ParameterField[]).map(item=>Object.freeze(item)));
 export const WARM_LAYOUT_FIELDS=Object.freeze(([
   {key:'canvas',label:'画布颜色',type:'color',css:'--warm-canvas',default:'#f4f0eb'},
   {key:'surface',label:'卡片颜色',type:'color',css:'--warm-surface',default:'#fdfbf8'},
@@ -88,13 +88,13 @@ export const WARM_LAYOUT_FIELDS=Object.freeze(([
   {key:'curveY2',label:'控制点 Y2',type:'number',group:'动效曲线',min:0,max:100,unit:'%',default:100},
   {key:'motionDuration',label:'悬停动效时长',type:'number',group:'动效曲线',min:0,max:600,step:20,unit:'ms',default:0},
   {key:'motionLift',label:'悬停抬升距离',type:'number',group:'动效曲线',min:0,max:8,unit:'px',default:0}
-] satisfies ParameterField[]).map(Object.freeze));
+] satisfies ParameterField[]).map(item=>Object.freeze(item)));
 // 单文件动效只内嵌本项字段和协议函数。默认值同时用于独立运行与重置。
 const numberField=(key:string,label:string,min:number,max:number,value:number,unit='ms'):NumberParameterField=>({key,label,type:'number',min,max,default:value,unit});
 const textField=(label:string,maxLength:number,value:string):TextParameterField=>({key:'text',label,type:'text',maxLength,default:value});
 const motionEntry=(id:string,fields:readonly ParameterField[]):[string,ParameterDemo]=>[id,Object.freeze({
   preview:'demos/components/'+id+'/index.html',
-  fields:Object.freeze(fields.map(Object.freeze))
+  fields:Object.freeze(fields.map(item=>Object.freeze(item)))
 })];
 export const MOTION_DEMOS=Object.freeze(Object.fromEntries([
   motionEntry('split-flap-display',[
@@ -176,7 +176,7 @@ const REGISTRY:Readonly<Record<string,ParameterDemo>>=Object.freeze({
 export function parameterSchemaFor(asset:CatalogAsset|null|undefined):ParameterSchema|null{
   if(asset?.source!=='local'||!Object.hasOwn(REGISTRY,asset.id))return null;
   const entry=REGISTRY[asset.id];
-  return asset.preview===entry?.preview?entry.fields:null;
+  return entry&&asset.preview===entry.preview?entry.fields:null;
 }
 export function validParameter(field:ParameterField,value:unknown):boolean{
   if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&

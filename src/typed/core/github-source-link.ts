@@ -3,6 +3,7 @@ import type {CatalogAsset} from './catalog-types.js';
 const UI_VAULT_REPOSITORY='https://github.com/weepwood/UI-Vault';
 
 function githubRepositoryRoot(value:string|null|undefined):string|null{
+ if(value==null)return null; // new URL(null) 同样会抛出并返回 null
  try{
   const url=new URL(value);
   if(url.protocol!=='https:'||url.hostname!=='github.com'||url.username||url.password||url.port)return null;
