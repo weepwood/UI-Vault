@@ -37,7 +37,7 @@ test('搜索快捷键与 Escape 由同一个 keydown 监听处理，并在卸载
 });
 
 test('编辑输入时的斜杠不抢焦点，切换到桌面宽度时自动收起目录',()=>{
-  has(react,"closest?.('input,textarea,select,[contenteditable=\"true\"]')",'缺少可编辑区域判断');
+  has(react,"closest('input,textarea,select,[contenteditable=\"true\"]')",'缺少可编辑区域判断');
   has(react,"!editable&&event.key==='/'",'斜杠快捷键不应在输入框中触发');
   has(react,"window.matchMedia('(max-width:760px)')",'缺少移动端断点');
   has(react,'if(!query.matches)menu(false)','切换到桌面宽度时应收起目录');

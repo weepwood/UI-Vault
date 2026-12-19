@@ -82,7 +82,7 @@ test('全局搜索显式关闭、隔离背景并恢复有效焦点',()=>{
  assert.match(panel,/if\(value\)\{onChange\(''\);inputRef\.current\?\.focus/);
  assert.match(workbench,/background=\[nodes\.shell,nodes\.skipLink\]/);
  assert.match(workbench,/node\.toggleAttribute\('inert',states\[index\]\)/);
- assert.match(workbench,/previous\.closest\?\.\('\[inert\],\[hidden\]'\)/);
+ assert.match(workbench,/previous\.closest\('\[inert\],\[hidden\]'\)/);
  assert.match(workbench,/event\.isComposing\|\|event\.keyCode===229\|\|nodes\.dialog\.open/);
  assert.match(workbench,/onSelect\(id,true\)/);
  assert.match(css,/\.command-palette-close:focus-visible/);
