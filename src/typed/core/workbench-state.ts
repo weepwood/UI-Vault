@@ -5,6 +5,7 @@
  */
 import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from '../../../assets/core/preview.js';
 import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from '../../../assets/core/catalog.js';
+import type {CatalogAsset,CatalogCategory,CatalogProject} from './catalog-types.js';
 
 export type FacetValue=string|string[];
 export type FacetKey='tag'|'style'|'technology'|'source'|'projectId';
@@ -12,9 +13,9 @@ export type FilterMode='favoritesOnly'|'importedOnly'|'curatedOnly';
 export type SortMode='featured'|'newest'|'az'|'project';
 export type GroupMode='none'|'project'|'category'|'style'|'technology'|'source'|'reuse';
 export type PreviewMode='fluid'|'mobile'|'tablet'|'desktop'|'custom';
-export interface WorkbenchAsset {id:string;[key:string]:unknown}
-export interface WorkbenchCategory {id:string;label:string;[key:string]:unknown}
-export interface WorkbenchProject {id:string;[key:string]:unknown}
+export type WorkbenchAsset=CatalogAsset;
+export type WorkbenchCategory=CatalogCategory;
+export type WorkbenchProject=CatalogProject;
 export interface WorkbenchFilters {
  category:string;tag:FacetValue;style:FacetValue;technology:FacetValue;source:FacetValue;projectId:FacetValue;
  reuse:string;query:string;sort:SortMode;groupBy:GroupMode;favoritesOnly:boolean;importedOnly:boolean;curatedOnly:boolean;

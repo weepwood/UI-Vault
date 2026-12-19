@@ -27,7 +27,8 @@ const liftImports=(destination,text)=>{
 };
 // 已由显式条目或 Registry 登记的产物不重复登记；其余规范源按所在目录自动登记。
 const registered=new Set(entries.map(entry=>Array.isArray(entry)?entry[1]:entry.destination));
-const sources=dir=>readdirSync(dir).filter(name=>/\.tsx?$/.test(name)&&!name.endsWith('.d.ts')).sort();
+// 以 -types.ts 结尾的文件只含类型，不生成运行时文件。
+const sources=dir=>readdirSync(dir).filter(name=>/\.tsx?$/.test(name)&&!name.endsWith('.d.ts')&&!/-types\.ts$/.test(name)).sort();
 const outputExtension=source=>source.endsWith('.tsx')?'jsx':'js';
 const add=source=>{
  const stem=source.replace(/\.tsx?$/,'');
