@@ -3,7 +3,7 @@ import type {CatalogAsset,CatalogLabels} from './catalog-types.js';
 
 export const escapeHtml=(value:unknown):string=>String(value??'').replace(/[&<>"']/g,c=>
   // 正则保证 c 只会是这几个已登记的键，按名称查表后直接得到对应实体。
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c]);
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c]??c);
 export const resolveAsset=(path:string):string=>new URL(path,document.baseURI).href;
 
 function referenceVisual(asset:CatalogAsset):string {
@@ -30,7 +30,7 @@ export function cardMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels:C
     '<button type="button" class="card-open" data-open="'+safe(a.id)+'" aria-label="查看'+safe(a.title)+'的详细信息"></button>'+
     '<button type="button" class="card-favorite" data-favorite="'+safe(a.id)+'" aria-pressed="'+liked+'" aria-label="'+(liked?'取消收藏':'收藏')+safe(a.title)+'">'+iconMarkup('heart')+'</button></div>'+
     '<div class="card-bottom">'+
-    '<div class="card-topline"><span>'+safe(labels[a.type]||a.type)+'</span><span class="card-origin">'+(a.curated?'手工实验 · '+({draft:'待精调',refining:'精调中',stable:'已定稿'} as Record<string,string>)[a.curationStage??'']||'待精调'):a.source==='local'?'本站 Demo':'外部项目')+'</span></div>'+
+    '<div class="card-topline"><span>'+safe(labels[a.type]||a.type)+'</span><span class="card-origin">'+(a.curated?'手工实验 · '+(({draft:'待精调',refining:'精调中',stable:'已定稿'} as Record<string,string>)[a.curationStage??'']||'待精调'):a.source==='local'?'本站 Demo':'外部项目')+'</span></div>'+
     '<button type="button" class="card-title" data-open="'+safe(a.id)+'">'+safe(a.title)+'</button>'+
     '<p class="card-desc">'+safe(a.description)+'</p>'+
     '<div class="card-tech">'+a.technologies.slice(0,3).map(t=>'<span>'+safe(t)+'</span>').join('')+'</div></div></article>';
