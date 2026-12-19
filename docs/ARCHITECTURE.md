@@ -128,6 +128,8 @@ npm run check
 
 - src/typed 与 scripts/typed 为已迁移核心资产和 Registry 的维护源；tsc 固定生成旧路径兼容 JS/JSX/MJS 与声明，非全库 TS。
 - 主站状态模型 canonical src/typed/workbench-state.ts，生成 assets/core/workbench-state.js；纯 reducer 不依赖 window，Hook 负责路由、存储及副作用。
+- 工作台入口层已类型化的模块：`source-highlight`、`source-highlight-worker`、`workbench-reducer`、`useCatalogResults`、`useDirectoryDisclosure`、`useCommandPalette`。规范 TS 在 `src/typed/`，`npm run types:sync` 把 JS 与声明生成回 `src/` 下的原路径，导入方无需改动；`WorkbenchSession` 与 `WorkbenchAction` 是 reducer 及其调用方的类型契约。
+- `assets/core/` 多数模块仍是 JS，其推断签名偏窄；类型化模块在调用点用显式别名声明真实入参，待对应模块转为 TS 后移除。
 - 原 CSS/HTML Demo 与跨框架适配器保持独立。Registry 以显式模块白名单、依赖闭包及 v1 版本锁交付；新 fingerprint 对实际完整快照校验，不新增协议或服务。
 - 静态相对 import 图在维护源码范围内验证循环，类型专用边及动态 import 不在本次认证范围。
 - 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。
