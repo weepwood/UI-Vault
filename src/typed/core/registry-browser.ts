@@ -80,17 +80,22 @@ export function registryCommands(id:string|string[]):string[]{
 // Compare raw public v1 descriptors; optional file digests are absent in older indexes.
 // This is metadata consistency, not file-content verification (the CLI hashes content).
 export function assertRegistryModuleMatchesIndex(index:RegistryIndexHeader,row:RegistryModuleDescriptor,item:unknown):void{
+ const record=isRecord(item)?item:null;
  const runtimeEqual=(record:Record<string,unknown>)=>{
   if(row.runtime===undefined||record.runtime===undefined)return row.runtime===record.runtime;
-  if(!isRecord(record.runtime))return false;
-  const keys=Object.keys(row.runtime);
-  return keys.length===Object.keys(record.runtime).length&&keys.every(key=>Object.hasOwn(record.runtime,key)&&record.runtime[key]===row.runtime[key]);
+  const expected=row.runtime as Record<string,unknown>; // 索引行的运行时表：只读取自有键，非对象值时与 Object.keys 的原结果一致
+  const actual=isRecord(record.runtime)?record.runtime:null;
+  if(!actual)return false;
+  const keys=Object.keys(expected);
+  return keys.length===Object.keys(actual).length&&keys.every(key=>Object.hasOwn(actual,key)&&actual[key]===expected[key]);
  };
- if(!isRecord(item)||item.id!==row.id||item.title!==row.title||item.kind!==row.kind||item.format!==index.format||
-   item.protocolVersion!==index.protocolVersion||item.version!==index.version||item.license!=='MIT'||
-   !isList(item.dependencies)||item.dependencies.length!==row.dependencies.length||item.dependencies.some((id,i)=>id!==row.dependencies[i])||
-   !isList(item.files)||item.files.length!==row.fileCount||item.framework!==row.framework||!runtimeEqual(item))throw Error('Registry 索引与模块不一致：'+row.id);
- if(row.files!==undefined&&row.files.some((file,i)=>file.path!==item.files[i]?.path||file.sha256!==item.files[i]?.sha256))
+ if(!record||record.id!==row.id||record.title!==row.title||record.kind!==row.kind||record.format!==index.format||
+   record.protocolVersion!==index.protocolVersion||record.version!==index.version||record.license!=='MIT'||
+   !isList(record.dependencies)||record.dependencies.length!==row.dependencies.length||record.dependencies.some((id,i)=>id!==row.dependencies[i])||
+   !isList(record.files)||record.files.length!==row.fileCount||record.framework!==row.framework||!runtimeEqual(record))throw Error('Registry 索引与模块不一致：'+row.id);
+ const rowFiles=row.files;
+ const itemFiles=record.files as (Record<string,unknown>|undefined)[]; // 上方条件已确认 record.files 为数组；只读取 path / sha256 与索引行比对
+ if(rowFiles!==undefined&&rowFiles.some((file,i)=>file.path!==itemFiles[i]?.path||file.sha256!==itemFiles[i]?.sha256))
    throw Error('Registry 索引文件摘要不一致：'+row.id);
 }
 

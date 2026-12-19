@@ -20,7 +20,7 @@ function readFavorites(storage:FavoritesStorage):Set<string>|null{
     const target=storage===undefined?globalThis.localStorage:storage;
     if(!target)return null;
     const parsed:unknown=JSON.parse(target.getItem(FAVORITES_KEY)??'[]');
-    return Array.isArray(parsed)&&parsed.every((x:unknown):x is string=>typeof x==='string')?new Set(parsed):null;
+    return Array.isArray(parsed)?new Set(parsed.filter((x:unknown):x is string=>typeof x==='string')):null;
   }catch{return null;}
 }
 export function loadFavorites(storage?:FavoritesStorage):Set<string>{
