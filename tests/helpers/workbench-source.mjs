@@ -1,0 +1,14 @@
+// 工作台源码按职责拆成多个模块；行为合同类测试统一读取这组文件的拼接文本。
+import {readFileSync} from 'node:fs';
+
+const WORKBENCH_SOURCES=Object.freeze([
+  'src/react-workbench.jsx',
+  'src/components/QuickFilters.jsx',
+  'src/components/ListControls.jsx',
+  'src/useDirectoryDisclosure.js',
+  'src/useCommandPalette.js'
+]);
+
+export function readWorkbenchSource(){
+  return WORKBENCH_SOURCES.map(path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8')).join('\n');
+}

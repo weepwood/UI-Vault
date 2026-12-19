@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {NAV_COLLAPSED_KEY,readNavCollapsed,saveNavCollapsed} from '../assets/core/sidebar-collapse.js';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 function mockStorage(initial){
  const store=new Map(initial);
@@ -23,7 +24,7 @@ test('左上 Logo 为支持 hover 与键盘的原生 button，并保留移动端
  const html=read('index.html');
  const css=read('assets/styles.css');
  const symbols=read('assets/icons/lucide.svg');
- const react=read('src/react-workbench.jsx');
+ const react=readWorkbenchSource();
  assert.match(html,/<button type="button" id="nav-collapse-toggle"/);
  assert.match(html,/aria-controls="sidebar"/);
  assert.match(html,/class="brand-mark brand-mobile-mark" href="\.\/"/);
@@ -37,7 +38,7 @@ test('左上 Logo 为支持 hover 与键盘的原生 button，并保留移动端
 });
 test('收缩后的分类和快捷筛选仍有无障碍名称与标题说明',()=>{
  const nav=read('src/components/CategoryNavigation.jsx');
- const workbench=read('src/react-workbench.jsx');
+ const workbench=readWorkbenchSource();
  assert.match(nav,/aria-label=\{category\.label\} title=\{category\.label\}/);
  assert.match(workbench,/aria-label=\{item\.label\} title=\{item\.label\}/);
  assert.match(workbench,/onSearch=\{openPalette\}/);
@@ -45,7 +46,7 @@ test('收缩后的分类和快捷筛选仍有无障碍名称与标题说明',()=
 
 test('侧栏展开先完成列宽过渡，再显示不折行的品牌和导航文字',()=>{
  const css=read('assets/styles.css');
- const react=read('src/react-workbench.jsx');
+ const react=readWorkbenchSource();
  assert.match(css,/\.app-shell\.is-nav-revealing/);
  assert.match(css,/white-space:nowrap/);
  assert.match(css,/opacity:0/);
@@ -57,7 +58,7 @@ test('侧栏展开先完成列宽过渡，再显示不折行的品牌和导航�
 });
 
 test('全局搜索为居中对话框，入口位于设备选择器和说明按钮之间',()=>{
- const html=read('index.html'),jsx=read('src/react-workbench.jsx');
+ const html=read('index.html'),jsx=readWorkbenchSource();
  const panel=read('src/components/CompactSearchPanel.jsx');
  const css=read('assets/styles.css');
  assert.match(html,/id="preview-search"[^>]*aria-label="打开全局搜索"/);

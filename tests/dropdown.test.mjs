@@ -6,6 +6,7 @@ import { ROOT } from '../scripts/lib/catalog.mjs';
 import { ICON_NAMES } from '../assets/core/icons.js';
 import { closeDropdowns, trackDropdown } from '../assets/core/dropdown.js';
 import * as dropdownModule from '../assets/core/dropdown.js';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 
 const read=path=>readFile(join(ROOT,path),'utf8');
 
@@ -15,7 +16,7 @@ test('排序使用共享下拉，分面使用受控原生 select',async()=>{
   assert.match(html,/class="select-field select-field--tag"><select id="tag-filter"/);
   assert.match(html,/<option value="featured">精选优先<\/option>/);
   assert.match(html,/<option value="">全部标签<\/option>/);
-  const react=await read('src/react-workbench.jsx');
+  const react=await readWorkbenchSource();
   const component=await read('src/components/WorkbenchSelect.jsx');
   assert.match(react,/<WorkbenchSelect id="sort"/);
   assert.match(react,/id:'tag-filter'/);
@@ -63,7 +64,7 @@ test('排序、标签、展开、选中图标均来自现有 Lucide 精简图标
   const source=await read('src/components/WorkbenchSelect.jsx');
   for(const name of ['arrow-up-down','layers','calendar-days','bookmark','check','chevron-down'])
     assert.ok(ICON_NAMES.includes(name),'缺少 Lucide 图标 '+name);
-  assert.match(await read('src/react-workbench.jsx'),/featured:'layers',newest:'calendar-days',az:'arrow-up-down'/);
+  assert.match(await readWorkbenchSource(),/featured:'layers',newest:'calendar-days',az:'arrow-up-down'/);
   assert.ok(source.includes('<Icon name="check"/>'));
   assert.ok(source.includes('<Icon name="chevron-down"/>'));
 });
