@@ -3,8 +3,8 @@
  * 纯数据与纯状态转换放在这里；DOM、历史记录和 iframe 生命周期由 useWorkbench 与组件负责。
  * 保持现有扁平字段协议，与 filterAssets() 及浏览器收藏数据兼容。
  */
-import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from '../../assets/core/preview.js';
-import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from '../../assets/core/catalog.js';
+import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from '../../../assets/core/preview.js';
+import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from '../../../assets/core/catalog.js';
 
 export type FacetValue=string|string[];
 export type FacetKey='tag'|'style'|'technology'|'source'|'projectId';

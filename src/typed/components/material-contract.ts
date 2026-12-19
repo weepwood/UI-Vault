@@ -15,7 +15,7 @@ export interface MaterialValues {
 export type MaterialKey=keyof MaterialValues;
 export type MaterialNumberKey={ [K in MaterialKey]:MaterialValues[K] extends number?K:never }[MaterialKey];
 export interface MaterialField { key:MaterialKey; label:string; type:'color'|'boolean'|'number'; default:string|number|boolean; min?:number; max?:number; step?:number; unit?:string }
-import {WARM_LAYOUT_FIELDS,normalizeParameters,warmLayoutCssValues} from '../../assets/core/demo-parameters.js';
+import {WARM_LAYOUT_FIELDS,normalizeParameters,warmLayoutCssValues} from '../../../assets/core/demo-parameters.js';
 type LegacyField=Omit<MaterialField,'key'>&{key:string;group?:string};
 const legacyFields=WARM_LAYOUT_FIELDS as readonly LegacyField[];
 const expectedKinds={

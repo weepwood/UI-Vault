@@ -1,10 +1,10 @@
 import React from 'react';
-import type {AnimatedTabsProps} from '../../src/typed/AnimatedTabs.jsx';
-import type {SortableListProps} from '../../src/typed/SortableList.jsx';
+import type {AnimatedTabsProps} from '../../src/typed/components/AnimatedTabs.jsx';
+import type {SortableListProps} from '../../src/typed/components/SortableList.jsx';
 import {h} from 'vue';
-import {GradientStopEditor} from '../../src/typed/GradientStopEditor.jsx';
-import {MATERIAL_DEFAULTS,normalizeMaterial} from '../../src/typed/material-contract.js';
-import {createMaterialHistory,reduceMaterialHistory} from '../../src/typed/material-history.js';
+import {GradientStopEditor} from '../../src/typed/components/GradientStopEditor.jsx';
+import {MATERIAL_DEFAULTS,normalizeMaterial} from '../../src/typed/components/material-contract.js';
+import {createMaterialHistory,reduceMaterialHistory} from '../../src/typed/components/material-history.js';
 import {UiSelect as ReactSelect,UiDialog as ReactDialog} from '../../src/typed/adapters/react/UiPrimitives.js';
 import {UiSelect as VueSelect,UiDialog as VueDialog} from '../../src/typed/adapters/vue/src/components/UiPrimitives.js';
 import type {Option} from '../../src/typed/adapters/shared/primitive-contract.js';
