@@ -1,6 +1,6 @@
 import {useRef,useState,useLayoutEffect} from 'react';
 import type {KeyboardEvent as ReactKeyboardEvent,PointerEvent as ReactPointerEvent} from 'react';
-import {clampDockSize,readDockSize,saveDockSize,DOCK_MIN,DOCK_MAX} from '../../../assets/core/parameter-dock-size.js';
+import {clampDockSize,readDockSize,saveDockSize,DOCK_MIN,DOCK_MAX} from '../core/parameter-dock-size.js';
 export interface ParameterDockResizeProps {dock:HTMLElement}
 interface DockGesture {id:number;y:number;start:number;last:number|null;height:number}
 export function ParameterDockResize({dock}:ParameterDockResizeProps){

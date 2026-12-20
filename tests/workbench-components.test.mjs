@@ -75,7 +75,7 @@ test('组件展示直接渲染主站 React 组件，而不是重写实现',async
 
 test('主站与展厅共用同一组件文件，展厅 bundle 独立构建',async()=>{
   const [react,toolbar,select,builder,ignore]=await Promise.all([
-    'src/react-workbench.jsx','src/components/PreviewToolbar.jsx','src/components/WorkbenchSelect.jsx',
+    'src/typed/react-workbench.tsx','src/typed/components/PreviewToolbar.tsx','src/typed/components/WorkbenchSelect.tsx',
     'scripts/build-react.mjs','.gitignore'
   ].map(read));
   assert.match(react,/import \{ProjectRow,ProjectList\} from '[.]\/components\/ProjectList[.]jsx'/);
@@ -84,7 +84,7 @@ test('主站与展厅共用同一组件文件，展厅 bundle 独立构建',asyn
   assert.doesNotMatch(react,/function (ProjectRow|ProjectList|CategoryNavigation|SearchField|Icon)\(/,
     '组件定义应只存在于 src/components/');
   assert.match(toolbar,/export \{ViewportSwitcher\}/);
-  assert.match(await read('src/components/ViewportSwitcher.jsx'),/export function ViewportSwitcher\(/);
+  assert.match(await read('src/typed/components/ViewportSwitcher.tsx'),/export function ViewportSwitcher\(/);
   assert.match(select,/import \{Icon\} from '[.]\/Icon[.]jsx'/);
   assert.doesNotMatch(select,/function Icon\(/,'Icon 只能定义一次');
   assert.match(builder,/demos\/components\/workbench-system\/demo[.]jsx/);
@@ -111,19 +111,19 @@ test('展厅用主站 token、适配窄屏，不替换原来的全局组件样�
 });
 
 test('主站直达真实展厅与配方实验室，展厅保留沙箱权限和原图标',async()=>{
- const [html,demo,icon,builder]=await Promise.all(['index.html',base+'demo.jsx','src/components/Icon.jsx','scripts/build-react.mjs'].map(read));
+ const [html,demo,icon,builder]=await Promise.all(['index.html',base+'demo.jsx','src/typed/components/Icon.tsx','scripts/build-react.mjs'].map(read));
  assert.match(html,/id="shortcut-components" href="[.]\/\?asset=workbench-components"/);
  assert.match(html,/id="shortcut-recipe-lab" href="[.]\/\?asset=design-recipe-lab"/);
  assert.match(demo,/import lucideSprite from /);
  assert.match(demo,/IconSpriteContext.Provider value=\{sprite\}/);
- assert.match(icon,/createContext\('[.]\/assets\/icons\/lucide[.]svg'\)/);
+ assert.match(icon,/createContext<string>\('[.]\/assets\/icons\/lucide[.]svg'\)/);
  assert.match(builder,/loader:\{'[.]svg':'text'\}/);
  assert.match(demo,/wb-reset-demo/);
  assert.match(demo,/window.self!==window.top/);
 });
 
 test('共享表单支持原生禁用、错误说明及关闭禁用下拉',async()=>{
- const [search,select,demo]=await Promise.all(['src/components/SearchField.jsx','src/components/WorkbenchSelect.jsx',base+'demo.jsx'].map(read));
+ const [search,select,demo]=await Promise.all(['src/typed/components/SearchField.tsx','src/typed/components/WorkbenchSelect.tsx',base+'demo.jsx'].map(read));
  for(const component of [search,select]){
    assert.match(component,component===select?/disabled=\{disabled\|\|!options.length\}/:/disabled=\{disabled\}/);
    assert.match(component,/aria-invalid=\{invalid\|\|undefined\}/);

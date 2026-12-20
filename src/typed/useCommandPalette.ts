@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {MouseEvent as ReactMouseEvent} from 'react';
-import {readCommandRecent} from '../../assets/core/global-search.js';
+import {readCommandRecent} from './core/global-search.js';
 
 // 全局搜索命令面板的开关、焦点归还与快捷键。弹层是 body portal，
 // 隔离背景时不卸载底下的预览 iframe。
@@ -61,8 +61,10 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
     const onKey=(event:KeyboardEvent)=>{
       // 项目说明是原生模态框，快捷键不应在它下方开启另一层面板。
       if(event.defaultPrevented||event.isComposing||event.keyCode===229||nodes.dialog.open)return;
+      // 快捷键也可能直接派发到 document，只有元素才能查找所属控件。
+      const target=event.target instanceof Element?event.target:null;
       if(event.key==='Escape'&&compactSearchOpen){
-        if((event.target as Element|null)?.closest('#compact-search-dialog'))return; // 弹窗内部：先清空，再退出。
+        if(target?.closest('#compact-search-dialog'))return; // 弹窗内部：先清空，再退出。
         event.preventDefault();
         closePalette(true);
         return;
@@ -72,7 +74,7 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
         closeDirectoryAndRestoreFocus();
         return;
       }
-      const editable=Boolean((event.target as Element|null)?.closest('input,textarea,select,[contenteditable="true"]'));
+      const editable=Boolean(target?.closest('input,textarea,select,[contenteditable="true"]'));
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){
         event.preventDefault();
         if(compactSearchOpen){
@@ -87,6 +89,7 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
     };
     document.addEventListener('keydown',onKey);
     return ()=>document.removeEventListener('keydown',onKey);
-  },[nodes,menuOpen,compactSearchOpen,closePalette,openPalette,closeDirectoryAndRestoreFocus]);  return {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,
+  },[nodes,menuOpen,compactSearchOpen,closePalette,openPalette,closeDirectoryAndRestoreFocus]);
+  return {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,
     paletteQuery,setPaletteQuery,commandRecent,setCommandRecent,openPalette,closePalette,finishSearchExit};
 }

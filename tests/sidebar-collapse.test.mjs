@@ -37,7 +37,7 @@ test('左上 Logo 为支持 hover 与键盘的原生 button，并保留移动端
  assert.match(react,/onSearch=\{openPalette\}/);
 });
 test('收缩后的分类和快捷筛选仍有无障碍名称与标题说明',()=>{
- const nav=read('src/components/CategoryNavigation.jsx');
+ const nav=read('src/typed/components/CategoryNavigation.tsx');
  const workbench=readWorkbenchSource();
  assert.match(nav,/aria-label=\{category\.label\} title=\{category\.label\}/);
  assert.match(workbench,/aria-label=\{item\.label\} title=\{item\.label\}/);
@@ -59,7 +59,7 @@ test('侧栏展开先完成列宽过渡，再显示不折行的品牌和导航�
 
 test('全局搜索为居中对话框，入口位于设备选择器和说明按钮之间',()=>{
  const html=read('index.html'),jsx=readWorkbenchSource();
- const panel=read('src/components/CompactSearchPanel.jsx');
+ const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const css=read('assets/styles.css');
  assert.match(html,/id="preview-search"[^>]*aria-label="打开全局搜索"/);
  assert.doesNotMatch(html,/id="nav-expand-search"/);

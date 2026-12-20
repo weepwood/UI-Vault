@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {closeDropdowns,trackDropdown} from '../../../assets/core/dropdown.js';
+import {closeDropdowns,trackDropdown} from '../core/dropdown.js';
 import {Icon} from './Icon.jsx';
 
 // 保留现有 select-field DOM/CSS 协议，但值、弹窗和键盘行为全部归 React。

@@ -35,7 +35,7 @@ test('主站为常驻左侧目录和右侧网页画布，不使用弹出抽屉',
   assert.match(html,/id="library-rail"/);
   assert.match(html,/id="project-panel"/);
   assert.match(css,/\.preview-stage\s*\{[^}]*flex:\s*1 1 0/);
-  const react=await read('src/react-workbench.jsx');
+  const react=await read('src/typed/react-workbench.tsx');
   assert.match(app,/mountWorkbench\(\)/);
   assert.match(react,/<ProjectList items={filtered}/);
   assert.match(react,/<CategoryNavigation categories={state.categories}/);
@@ -43,9 +43,9 @@ test('主站为常驻左侧目录和右侧网页画布，不使用弹出抽屉',
   assert.doesNotMatch(app,/drawer\.classList|overlay\.classList|openDetail\(/);
 });
 test('左侧目录条目使用稳定 emoji 并保留无障碍选中状态，不再显示爱心',async()=>{
-  const list=await read('src/components/ProjectList.jsx');
+  const list=await read('src/typed/components/ProjectList.tsx');
   assert.ok(list.includes("'project-item'+(selected?' is-selected':'')"));
-  assert.ok(list.includes('aria-current={String(selected)}'));
+  assert.ok(list.includes('aria-current={selected}'));
   assert.ok(list.includes('data-open={asset.id}'));
   assert.ok(list.includes('className="project-row-icon project-row-emoji"'));
   assert.doesNotMatch(list,/data-favorite|project-star/);
@@ -96,14 +96,15 @@ test('项目说明安全转义并带有源码、技术栈与手工精调说明',
 });
 test('设备模式、历史路由与收藏在 React Hook 中同步，iframe 不随筛选重载',async()=>{
  const [hooks,preview,router,reducer]=await Promise.all([
-  'src/useWorkbench.js','src/components/PreviewFrame.jsx','assets/core/workbench-router.js','src/typed/workbench-reducer.ts'
+  'src/typed/useWorkbench.ts','src/typed/components/PreviewFrame.tsx','src/typed/core/workbench-router.ts','src/typed/workbench-reducer.ts'
  ].map(read));
  assert.match(reducer,/case 'previewMode'/);
  assert.match(reducer,/changePreviewMode\(next,action.value\)/);
  assert.match(preview,/applyPreviewLayout\(stage,frame.current,mode,customWidth\)/);
  assert.match(hooks,/router.setAsset\(id,options.historyMode\|\|'push',version\)/);
  assert.match(hooks,/router.subscribe\(/);
- assert.ok(router.includes("host.history[historyMode+'State']"));
+ assert.ok(router.includes('host.history.pushState('));
+ assert.ok(router.includes('host.history.replaceState('));
  assert.ok(router.includes("host.addEventListener('popstate'"));
  assert.match(preview,/ResizeObserver/);
  assert.match(preview,/memo\(PreviewContent/);

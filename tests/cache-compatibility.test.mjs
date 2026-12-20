@@ -6,7 +6,7 @@ import { ROOT } from '../scripts/lib/catalog.mjs';
 
 test('HTML/JS 缓存错配不再直接调用缺失 sidebar 的 inert',async()=>{
   const [app,html,build,check]=await Promise.all([
-    'assets/app.js','index.html','scripts/build.mjs','scripts/check-dist.mjs'
+    'src/typed/app.ts','index.html','scripts/build.mjs','scripts/check-dist.mjs'
   ].map(path=>readFile(join(ROOT,path),'utf8')));
   const ids=[...app.matchAll(/'([a-z-]+)'/g)]
     .map(x=>x[1])
@@ -19,7 +19,7 @@ test('HTML/JS 缓存错配不再直接调用缺失 sidebar 的 inert',async()=>{
   }
   const guard=app.indexOf('if(!verifyWorkbenchShell())return;');
   const mount=app.indexOf('mountWorkbench();',guard);
-  const react=await readFile(join(ROOT,'src/react-workbench.jsx'),'utf8');
+  const react=await readFile(join(ROOT,'src/typed/react-workbench.tsx'),'utf8');
   assert.ok(guard>=0&&mount>guard,'挂载 React 前必须验证 shell 与版本');
   assert.ok(react.includes('nodes.rail.inert=mobile&&!menuOpen'),'React 必须保护移动端非交互区域');
   assert.match(html,/id="sidebar"/);

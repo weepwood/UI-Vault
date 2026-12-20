@@ -3,8 +3,8 @@
  * 纯数据与纯状态转换放在这里；DOM、历史记录和 iframe 生命周期由 useWorkbench 与组件负责。
  * 保持现有扁平字段协议，与 filterAssets() 及浏览器收藏数据兼容。
  */
-import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from '../../../assets/core/preview.js';
-import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from '../../../assets/core/catalog.js';
+import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from './preview.js';
+import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from './catalog.js';
 import type {CatalogAsset,CatalogCategory,CatalogProject} from './catalog-types.js';
 
 export type FacetValue=string|string[];
@@ -28,7 +28,7 @@ function hasValue<T extends string>(list:readonly T[],value:unknown):value is T{
  return typeof value==='string'&&(list as readonly string[]).includes(value);
 }
 const facetKeys=FACET_KEYS as readonly FacetKey[];
-const REUSE_IDS=new Set(REUSE_LEVELS.map(level=>level.id));
+const REUSE_IDS=new Set<string>(REUSE_LEVELS.map(level=>level.id));
 
 export const DEFAULT_FILTERS:Readonly<WorkbenchFilters>=Object.freeze({
   category:'all',

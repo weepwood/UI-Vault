@@ -23,7 +23,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
   const [values,setValues]=useState<ParameterValues|null|undefined>(null);
   const [status,setStatus]=useState('尚未连接参数接口');
   const [busy,setBusy]=useState(false),[blocking,setBlocking]=useState(false);
-  const [drafts,setDrafts]=useState<ParameterValues>({});
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
   const transportRef=useRef<ParameterTransport<ParameterJob,ParameterRequestToken,ParameterJobResult>|null>(null),revision=useRef(0),fileGeneration=useRef({value:0});
   const [autoApply,setAutoApply]=useState<boolean|undefined>(liveEditing);
   useEffect(()=>{
@@ -88,7 +88,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
   }
   // Latest file selection wins across both import entry points. Do not let a
   // delayed file replace a newer manual edit/read or a newer file selection.
-  async function readImport(file:File,maxBytes:number,parse:(raw:string)=>unknown,apply:(value:unknown)=>void,errorMessage:string){
+  async function readImport<T>(file:File,maxBytes:number,parse:(raw:string)=>T,apply:(value:T)=>void,errorMessage:string){
     const generation=++fileGeneration.current.value,initialRevision=revision.current;
     try{
       if(file.size>maxBytes)throw Error('文件过大');

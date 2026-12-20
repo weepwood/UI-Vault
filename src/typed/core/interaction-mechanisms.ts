@@ -20,9 +20,8 @@ export const INTERACTION_MECHANISMS:readonly InteractionMechanism[]=Object.freez
   {name:'队列调度 · Queue Scheduling',keywords:['并发限制','全局暂停'],ids:['drop-upload-lab']},
   {name:'手势方向锁定 · Gesture Axis Lock',keywords:['方向消歧','手势轴锁定'],ids:['message-motion-lab']}
 ].map(m=>Object.freeze({...m,keywords:Object.freeze(m.keywords),ids:Object.freeze(m.ids)})));
-const byId=new Map();
-for(const mechanism of INTERACTION_MECHANISMS){
 const byId=new Map<string,InteractionMechanism[]>();
+for(const mechanism of INTERACTION_MECHANISMS){
   for(const id of mechanism.ids){
     const entries=byId.get(id)||[];
     entries.push(mechanism);

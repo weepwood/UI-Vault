@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('全局搜索仅用高亮背景提示选择，不额外渲染勾号',()=>{
-  const component=source('src/components/CompactSearchPanel.jsx');
+  const component=source('src/typed/components/CompactSearchPanel.tsx');
   assert.doesNotMatch(component,/command-palette-item-enter|name="check"/);
   assert.match(component,/aria-selected=\{active===index\}/);
   // 保留既有测试和视觉回归所使用的搜索结果选择器。

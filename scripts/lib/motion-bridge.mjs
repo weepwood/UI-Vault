@@ -12,7 +12,7 @@ export function motionBridgeSource(id){
     '/* UI Vault 单文件参数协议 */',
     'const PARAMETER_CHANNEL='+JSON.stringify(PARAMETER_CHANNEL)+',PARAMETER_VERSION='+PARAMETER_VERSION+';',
     'const fields='+JSON.stringify(MOTION_DEMOS[id].fields)+';',
-    ...helpers.map(fn=>fn.toString().replaceAll('assetId=FOUNDATION_ID','assetId')),
+    ...helpers.map(fn=>fn.toString().replace(/assetId\s*=\s*FOUNDATION_ID/g,'assetId')),
     'const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));',
     MOTION_SLOT,
     'let settings={...defaults};',

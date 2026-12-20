@@ -444,7 +444,7 @@ function facetValues(asset:CatalogAsset,key:FacetKey):string[]{
 export function facetSelection(value:unknown):string[]{
   return [...new Set((Array.isArray(value)?value:[value]).filter(item=>typeof item==='string'&&item.trim()).map(item=>item.trim()))];
 }
-export function normalizeFacetSelection(value:unknown):FacetValue{
+export function normalizeFacetSelection(value:unknown):string|string[]{
   const values=facetSelection(value).slice(0,30);
   return values.length>1?values:values[0]||'';
 }

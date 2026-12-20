@@ -91,8 +91,7 @@ export function ProjectOperationsPanel({projects=[],assets=[],health=null,previe
  return <div className="ops-shell">
    <header className="ops-header">
      <button id="operations-menu-toggle" type="button" className="menu-toggle" onClick={onMenuToggle}
-       // menuOpen 为布尔值；String() 的结果只会是 'true' / 'false'（满足 Booleanish）。
-       aria-controls="library-rail" aria-expanded={String(menuOpen) as 'true'|'false'} aria-label="打开导航菜单"><Icon name="menu"/></button>
+       aria-controls="library-rail" aria-expanded={menuOpen} aria-label="打开导航菜单"><Icon name="menu"/></button>
      <div>
        <span className="ops-eyebrow">PROJECT OPERATIONS</span>
        <h1 id="operations-title" tabIndex={-1}>项目状态</h1>

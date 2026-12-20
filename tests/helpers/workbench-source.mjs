@@ -3,9 +3,9 @@
 import {readFileSync} from 'node:fs';
 
 const WORKBENCH_SOURCES=Object.freeze([
-  'src/react-workbench.jsx',
-  'src/components/QuickFilters.jsx',
-  'src/components/ListControls.jsx',
+  'src/typed/react-workbench.tsx',
+  'src/typed/components/QuickFilters.tsx',
+  'src/typed/components/ListControls.tsx',
   'src/typed/useDirectoryDisclosure.ts',
   'src/typed/useCommandPalette.ts'
 ]);

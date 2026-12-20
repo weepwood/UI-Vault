@@ -19,7 +19,7 @@ test('Topbar 包含项目名称、分类、设备模式与全部操作，预览�
  assert.doesNotMatch(html,/本地 Demo · 可以直接操作网页|9 个本地 Demo \/ 35 个项目/);
 });
 test('工作台启动校验使用 GitHub 源码入口节点',async()=>{
- const app=await read('assets/app.js');
+ const app=await read('src/typed/app.ts');
  assert.match(app,/'preview-github'/);
  assert.doesNotMatch(app,/'preview-copy-link'/);
 });
@@ -36,14 +36,14 @@ test('源码和说明只在原生资料弹窗显示，不占预览区高度',asy
 });
 test('React Dialog 具备原生关闭、标签页、AbortController 与焦点恢复',async()=>{
  const [app,react,dialog]=await Promise.all([
-   'assets/app.js','src/react-workbench.jsx','src/components/ProjectDialog.jsx'
+   'src/typed/app.ts','src/typed/react-workbench.tsx','src/typed/components/ProjectDialog.tsx'
  ].map(read));
  assert.match(app,/mountWorkbench\(\)/);
  assert.match(react,/<ProjectDialog root={nodes.dialog}/);
  for(const token of ['root.showModal()','root.close()','new AbortController()',
    "root.addEventListener('close'","root.addEventListener('pointerdown'","root.addEventListener('pointerup'","root.addEventListener('pointercancel'",
    "['ArrowLeft','ArrowRight','Home','End']",
-   'aria-selected={String(tab===','onCopyText(source.text']){
+   'aria-selected={tab===','onCopyText(source.text']){
    assert.ok(dialog.includes(token),'React Dialog 缺少：'+token);
  }
  assert.doesNotMatch(app,/sourceLoadKey|sourceLoadedId|setInfoTab\(/);

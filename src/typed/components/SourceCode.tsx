@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {languageForHighlight,MAX_HIGHLIGHT_LENGTH,validHighlightTokens} from '../../source-highlight.js';
-import type {HighlightToken} from '../../source-highlight.js';
+import {languageForHighlight,MAX_HIGHLIGHT_LENGTH,validHighlightTokens} from '../source-highlight.js';
+import type {HighlightToken} from '../source-highlight.js';
 import {resolveAsset} from '../core/render.js';
 
 interface HighlightResult {text:string;language:unknown;tokens:HighlightToken[]|null}

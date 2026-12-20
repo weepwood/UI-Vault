@@ -4,8 +4,6 @@ import { filterAssets } from '../assets/core/catalog.js';
 import { resolveVersionId } from '../assets/core/asset-versions.js';
 import { DEFAULT_SETTINGS } from '../assets/core/settings.js';
 import { setCatalogData, changeCatalogFilter, resetCatalogFilters, setCatalogQuery, setCatalogSort, setCatalogTag, setCatalogReuse, setCatalogFacet, clearCatalogFacets, setCatalogGroup, activateAsset, deactivateAsset, changePreviewMode, setCustomPreviewWidth } from '../assets/core/workbench-state.js';
-// assets/core 尚未类型化：filterAssets 接受完整会话字段（分面可多选），JS 推断的参数类型偏窄。
-const filterSession = filterAssets;
 function showMissingAsset(next, id) {
     deactivateAsset(next);
     next.missingAssetId = id;
@@ -16,7 +14,7 @@ function chooseVisible(next, preferred = null) {
     if (next.missingAssetId != null)
         return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
     const previousId = next.active?.id;
-    const visible = filterSession(next.assets, next, next.favorites);
+    const visible = filterAssets(next.assets, next, next.favorites);
     if (!visible.length) {
         deactivateAsset(next);
         next.versionId = 'original';

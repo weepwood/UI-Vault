@@ -57,7 +57,7 @@ assert.ok(!/^\s*(?:import|export)\s/m.test(showcaseBundle),'组件展厅 bundle 
 assert.ok(entry.includes("mountWorkbench"),'主入口必须启动 React 工作台');
 assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'React 组件版本必须与 HTML 一致');
 const core=await readFile(join(out,'assets/core/workbench.js'),'utf8');
-assert.match(core,new RegExp('from [\\\x27"][.]/icons[.]js[?]v='+jsFingerprint),'子模块没有使用同一版本标记');
+assert.match(core,new RegExp('from\\s*[\\\x27"][.]/icons[.]js[?]v='+jsFingerprint),'子模块没有使用同一版本标记');
 const versionedCSS=await readFile(join(out,`assets/styles.${cssFingerprint}.css`),'utf8');
 // 主站 CSS 已在构建期合并压缩：版本化产物不得残留 @import，且每个被内联的
 // 组件样式都必须留下可辨识标记；源组件文件仍按原路径发布供旧入口兼容。

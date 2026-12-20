@@ -34,13 +34,12 @@ test('资源导航、项目列表、真实预览在独立三栏',async()=>{
 });
 test('React 列表独立滚动，使用统一过滤器和独立预览',async()=>{
  const [css,react,hooks,preview,list,results]=await Promise.all([read('assets/styles.css'),readWorkbenchSource(),
-  ...['src/useWorkbench.js','src/components/PreviewFrame.jsx','src/components/ProjectList.jsx','src/typed/useCatalogResults.ts'].map(read)]);
+  ...['src/typed/useWorkbench.ts','src/typed/components/PreviewFrame.tsx','src/typed/components/ProjectList.tsx','src/typed/useCatalogResults.ts'].map(read)]);
  assert.match(css,/[.]project-panel [.]project-scroll\s*\{[^}]*flex:\s*1 1 0/);
  assert.match(css,/[.]project-panel [.]project-scroll\s*\{[^}]*overscroll-behavior:\s*contain/);
  assert.match(hooks,/const \{filtered,tags,facets\}=useCatalogResults\(state\)/);
- // 类型化后通过别名调用：别名绑定的是共享的 filterAssets。
- assert.match(results,/const filterSession=filterAssets as unknown/);
- assert.match(results,/filterSession\(assets,filters,favorites\)/);
+ assert.match(results,/import \{filterAssets,.*from '[.]\/core\/catalog[.]js'/);
+ assert.match(results,/filterAssets\(assets,filters,favorites\)/);
  assert.match(react,/<ProjectList items={filtered}/);
  assert.match(react,/<PreviewFrame asset={previewAsset}/);
  assert.match(list,/key={asset.id}/);

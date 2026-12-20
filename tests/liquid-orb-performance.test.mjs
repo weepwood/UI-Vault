@@ -6,8 +6,8 @@ import { Script } from 'node:vm';
 import { ROOT } from '../scripts/lib/catalog.mjs';
 
 const orb = await readFile(join(ROOT, 'demos/components/liquid-orb/index.html'), 'utf8');
-const preview = await readFile(join(ROOT, 'src/components/PreviewFrame.jsx'), 'utf8');
-const previewLayout = await readFile(join(ROOT, 'assets/core/preview.js'), 'utf8');
+const preview = await readFile(join(ROOT, 'src/typed/components/PreviewFrame.tsx'), 'utf8');
+const previewLayout = await readFile(join(ROOT, 'src/typed/core/preview.ts'), 'utf8');
 const inlineScript = orb.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
 const sourceLiteral = orb.match(/const shaderSource = ("(?:\\.|[^"\\])*");/)?.[1];
 assert.ok(inlineScript, '缺少玻璃球内联渲染脚本');

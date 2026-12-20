@@ -30,9 +30,9 @@ test('GitHub 仓库地址仅位于内嵌设置视图的关于分区',()=>{
 });
 
 test('设置与资源目录共用 React 受控下拉组件',()=>{
- const settings=read('src/components/SettingsPanel.jsx');
+ const settings=read('src/typed/components/SettingsPanel.tsx');
  const filters=readWorkbenchSource();
- const controls=read('src/components/WorkbenchSelect.jsx');
+ const controls=read('src/typed/components/WorkbenchSelect.tsx');
  const css=read('assets/styles.css');
  assert.match(settings,/<WorkbenchSelect/);
  assert.match(filters,/<WorkbenchSelect id="sort"/);
@@ -44,9 +44,9 @@ test('设置与资源目录共用 React 受控下拉组件',()=>{
 
 test('设置在同一工作台切换并与路由历史同步',()=>{
  const react=readWorkbenchSource();
- const hooks=read('src/useWorkbench.js');
+ const hooks=read('src/typed/useWorkbench.ts');
  const css=read('assets/styles.css');
- const router=read('assets/core/workbench-router.js');
+ const router=read('src/typed/core/workbench-router.ts');
  assert.match(react,/nodes[.]settings[.]hidden=!settingsActive/);
  assert.match(react,/openView\('settings'\)/);
  assert.match(hooks,/router[.]setView\(view,historyMode\)/);

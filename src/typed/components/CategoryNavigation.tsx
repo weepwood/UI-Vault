@@ -50,7 +50,7 @@ function useCategoryIndicator(current:string,settingsActive:boolean|undefined){
     const to=target.getBoundingClientRect(),from=intent.from;
     if(!to.width||!to.height||!from.width||!from.height||Math.abs(to.left-from.left+(to.width-from.width)/2)>1)return;
     // 读取真实选中样式，移动时仅底板替代背景；按钮、文字、焦点和热区均不位移。
-    list.dataset.categoryMotion='measure';
+    list.setAttribute('data-category-motion','measure');
     const style=win.getComputedStyle(target),bounds=list.getBoundingClientRect();
     const duration=parseFloat(style.getPropertyValue(intent.keyboard?'--motion-base':'--motion-slow'))||(intent.keyboard?160:220);
     Object.assign(node.style,{top:(to.top-bounds.top-list.clientTop)+'px',left:(to.left-bounds.left-list.clientLeft)+'px',
@@ -58,16 +58,16 @@ function useCategoryIndicator(current:string,settingsActive:boolean|undefined){
       borderRadius:style.borderRadius,boxShadow:style.boxShadow});
     node.hidden=false;
     const animation=node.animate(categoryFrames(from,to),{duration,easing:'cubic-bezier(.32,.72,0,1)',fill:'both'});
-    list.dataset.categoryMotion='moving';
+    list.setAttribute('data-category-motion','moving');
     const stop=()=>{
       if(active.current?.stop!==stop)return;
       active.current=null;
       animation.cancel();
       node.hidden=true;
       // 恢复真实底色后再允许 hover 过渡，避免落位时第二次淡入。
-      list.dataset.categoryMotion='land';
+      list.setAttribute('data-category-motion','land');
       void win.getComputedStyle(target).backgroundColor;
-      delete list.dataset.categoryMotion;
+      list.removeAttribute('data-category-motion');
     };
     active.current={stop};
     animation.onfinish=animation.oncancel=stop;

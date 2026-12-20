@@ -55,8 +55,10 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
             // 项目说明是原生模态框，快捷键不应在它下方开启另一层面板。
             if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || nodes.dialog.open)
                 return;
+            // 快捷键也可能直接派发到 document，只有元素才能查找所属控件。
+            const target = event.target instanceof Element ? event.target : null;
             if (event.key === 'Escape' && compactSearchOpen) {
-                if (event.target?.closest('#compact-search-dialog'))
+                if (target?.closest('#compact-search-dialog'))
                     return; // 弹窗内部：先清空，再退出。
                 event.preventDefault();
                 closePalette(true);
@@ -67,7 +69,7 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
                 closeDirectoryAndRestoreFocus();
                 return;
             }
-            const editable = Boolean(event.target?.closest('input,textarea,select,[contenteditable="true"]'));
+            const editable = Boolean(target?.closest('input,textarea,select,[contenteditable="true"]'));
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
                 if (compactSearchOpen) {

@@ -17,7 +17,7 @@ test('排序使用共享下拉，分面使用受控原生 select',async()=>{
   assert.match(html,/<option value="featured">精选优先<\/option>/);
   assert.match(html,/<option value="">全部标签<\/option>/);
   const react=await readWorkbenchSource();
-  const component=await read('src/components/WorkbenchSelect.jsx');
+  const component=await read('src/typed/components/WorkbenchSelect.tsx');
   assert.match(react,/<WorkbenchSelect id="sort"/);
   assert.match(react,/id:'tag-filter'/);
   assert.match(react,/<select id=\{field.id\} value=\{facetSelection\(state\[field.key\]\)\[0\]\|\|''\}/);
@@ -28,11 +28,11 @@ test('排序使用共享下拉，分面使用受控原生 select',async()=>{
 });
 
 test('下拉菜单支持键盘焦点、ARIA、外部点击、滚动与 Esc 关闭',async()=>{
-  const source=await read('src/components/WorkbenchSelect.jsx');
+  const source=await read('src/typed/components/WorkbenchSelect.tsx');
   for(const key of ['ArrowDown','ArrowUp','Home','End','Escape','Enter','Tab'])
     assert.ok(source.includes(key),'缺少键盘交互 '+key);
-  for(const part of ['aria-haspopup="listbox"','aria-controls={menuId}','aria-expanded={String(open&&!disabled)}',
-    'role="listbox"','role="option"','aria-selected={String(option.value===value)}',
+  for(const part of ['aria-haspopup="listbox"','aria-controls={menuId}',"aria-expanded={open&&!disabled?'true':'false'}",
+    'role="listbox"','role="option"',"aria-selected={option.value===value?'true':'false'}",
     "document.addEventListener('pointerdown'","document.addEventListener('focusin'",
     'hidden tabIndex={-1}','trigger.current?.focus({preventScroll:true})',
     'item.focus({preventScroll:true})','popup.scrollTop+=','useLayoutEffect(()=>{'])
@@ -55,13 +55,13 @@ test('closeDropdowns 统一收起所有已登记的展开菜单，注销后不�
 });
 
 test('React 下拉在展开期间登记到共享注册表',async()=>{
-  const source=await read('src/components/WorkbenchSelect.jsx');
-  assert.match(source,/import \{closeDropdowns,trackDropdown\} from '[.][.]\/[.][.]\/assets\/core\/dropdown[.]js'/);
+  const source=await read('src/typed/components/WorkbenchSelect.tsx');
+  assert.match(source,/import \{closeDropdowns,trackDropdown\} from '[.][.]\/core\/dropdown[.]js'/);
   assert.ok(source.includes('trackDropdown({close:()=>setOpen(false)})'),'WorkbenchSelect 未登记关闭函数');
 });
 
 test('排序、标签、展开、选中图标均来自现有 Lucide 精简图标集',async()=>{
-  const source=await read('src/components/WorkbenchSelect.jsx');
+  const source=await read('src/typed/components/WorkbenchSelect.tsx');
   for(const name of ['arrow-up-down','layers','calendar-days','bookmark','check','chevron-down'])
     assert.ok(ICON_NAMES.includes(name),'缺少 Lucide 图标 '+name);
   assert.match(await readWorkbenchSource(),/featured:'layers',newest:'calendar-days',az:'arrow-up-down'/);

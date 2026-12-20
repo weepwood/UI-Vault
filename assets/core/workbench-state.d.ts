@@ -1,23 +1,14 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { CatalogAsset, CatalogCategory, CatalogProject } from '../../src/typed/core/catalog-types.js';
 export type FacetValue = string | string[];
 export type FacetKey = 'tag' | 'style' | 'technology' | 'source' | 'projectId';
 export type FilterMode = 'favoritesOnly' | 'importedOnly' | 'curatedOnly';
 export type SortMode = 'featured' | 'newest' | 'az' | 'project';
 export type GroupMode = 'none' | 'project' | 'category' | 'style' | 'technology' | 'source' | 'reuse';
 export type PreviewMode = 'fluid' | 'mobile' | 'tablet' | 'desktop' | 'custom';
-export interface WorkbenchAsset {
-    id: string;
-    [key: string]: unknown;
-}
-export interface WorkbenchCategory {
-    id: string;
-    label: string;
-    [key: string]: unknown;
-}
-export interface WorkbenchProject {
-    id: string;
-    [key: string]: unknown;
-}
+export type WorkbenchAsset = CatalogAsset;
+export type WorkbenchCategory = CatalogCategory;
+export type WorkbenchProject = CatalogProject;
 export interface WorkbenchFilters {
     category: string;
     tag: FacetValue;

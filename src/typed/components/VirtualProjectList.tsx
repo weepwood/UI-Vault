@@ -1,8 +1,8 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {FocusEvent as ReactFocusEvent,KeyboardEvent as ReactKeyboardEvent,ReactNode} from 'react';
-import {virtualWindow,virtualScrollAnchor,restoreVirtualScroll} from '../../../assets/core/virtual-window.js';
+import {virtualWindow,virtualScrollAnchor,restoreVirtualScroll} from '../core/virtual-window.js';
 import type {VirtualScrollAnchor} from '../core/virtual-window.js';
-import {readDirectoryAnchor,saveDirectoryAnchor} from '../../../assets/core/directory-session.js';
+import {readDirectoryAnchor,saveDirectoryAnchor} from '../core/directory-session.js';
 
 // 只挂载可视区域及缓冲行。分组模式/小目录由 ProjectList 使用完整列表。
 export interface VirtualProjectListProps<T extends {id:string}> {

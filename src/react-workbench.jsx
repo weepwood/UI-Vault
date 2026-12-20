@@ -1,385 +1,373 @@
-import {motionOptionsFor} from '../assets/core/motion-playground.js';
-import {snapshotRow} from '../assets/core/project-operations.js';
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+import { motionOptionsFor } from '../assets/core/motion-playground.js';
+import { snapshotRow } from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
-import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
-import {CategoryNavigation} from './components/CategoryNavigation.jsx';
-import {CompactSearchPanel} from './components/CompactSearchPanel.jsx';
-
+import { ProjectRow, ProjectList } from './components/ProjectList.jsx';
+import { CategoryNavigation } from './components/CategoryNavigation.jsx';
+import { CompactSearchPanel } from './components/CompactSearchPanel.jsx';
 // React 单根通过 Portals 接管所有交互区域。
 // ProjectRow、ProjectList、CategoryNavigation、SearchField 拆到 src/components/，
 // 主站与组件展厅（demos/components/workbench-system/）共用同一实现。
-export {ProjectRow,ProjectList,CategoryNavigation};
-
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {useWorkbench} from './useWorkbench.js';
-import {useCommandPalette} from './useCommandPalette.js';
-import {addCommandRecent,searchCommandAssets} from '../assets/core/global-search.js';
-import {ListControls} from './components/ListControls.jsx';
-import {QuickFilters} from './components/QuickFilters.jsx';
-import {REUSE_LEVELS} from '../assets/core/catalog.js';
-import {createPortal} from 'react-dom';
-import {Icon as UIIcon} from './components/WorkbenchSelect.jsx';
-import {componentFamilyOf,relatedComponentAssets} from '../assets/core/component-families.js';
-import {consolidatedThemeOf,relatedThemeAssets} from '../assets/core/catalog-consolidation.js';
-import {selectAssetVersion} from '../assets/core/asset-versions.js';
-import {PreviewToolbar} from './components/PreviewToolbar.jsx';
-import {PreviewFrame} from './components/PreviewFrame.jsx';
-import {ProjectDialog} from './components/ProjectDialog.jsx';
-import {DemoParameterPanel} from './components/DemoParameterPanel.jsx';
-import {ParameterDockResize} from './components/ParameterDockResize.jsx';
-import {isMotionDemo,parameterSchemaFor} from '../assets/core/demo-parameters.js';
-import {SettingsPanel} from './components/SettingsPanel.jsx';
-import {closeDropdowns} from '../assets/core/dropdown.js';
-import {getExternalLinkNotice} from '../assets/core/external-link-message.js';
-import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from '../assets/core/sidebar-collapse.js';
-
-const EMPTY_PALETTE_RESULTS=Object.freeze([]);
-function WorkbenchPortals({nodes}){
-  const app=useWorkbench();
-  const {state,filtered,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
-    selectAsset,filter,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
-    favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
-    copyText,copyLink,copySource,retryCatalog}=app;
-  const [fullDirectory,setFullDirectory]=useState(false);
-  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
-  const [navCollapsed,setNavCollapsed]=useState(()=>readNavCollapsed());
-  // 与 state.query / filtered 完全隔离；不会引发第二栏重新筛选。
-  // 图标栏进入完整宽度前不展示长文字，避免网格动画中汉字被压成竖排。
-  const previousNav=useRef({collapsed:navCollapsed,mobile});
-  const menuOpen=mobile&&state.menuOpen;
-  const selected=state.active;
-  const effectiveAsset=useMemo(()=>selectAssetVersion(selected,state.versionId),[selected,state.versionId]);
-  const [privateView,setPrivateView]=useState({assetId:null,id:'archive'});
-  const activePrivateView=privateView.assetId===selected?.id?selected?.privateViews?.find(v=>v.id===privateView.id):null;
-  const previewAsset=activePrivateView?{...effectiveAsset,preview:activePrivateView.preview,privateLive:true}:effectiveAsset;
-  const settingsActive=state.view==='settings';
-  const previewAssetId=previewAsset?.source==='external'?previewAsset.id:null;
-  const externalEvidence=useMemo(()=>snapshotRow(previewHealthSnapshot,previewAssetId),[previewHealthSnapshot,previewAssetId]);
-  const notLibrary=settingsActive;
-  const liked=selected?state.favorites.has(selected.id):false;
-  // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
-  // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
-  // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
-  const dialogKey=(selected?.id||'')+'|'+state.view;
-  const [dialogState,setDialogState]=useState({key:dialogKey,open:false});
-  if(dialogState.key!==dialogKey)setDialogState({key:dialogKey,open:false});
-  const dialogOpen=dialogState.open;
-  const dockKey=dialogKey+'|'+(effectiveAsset?.preview||'');
-  const defaultDock=isMotionDemo(effectiveAsset);
-  const motionOptions=useMemo(()=>motionOptionsFor(state.assets),[state.assets]);
-  const [dockState,setDockState]=useState({key:dockKey,open:defaultDock});
-  if(dockState.key!==dockKey)setDockState({key:dockKey,open:defaultDock});
-  const dockOpen=dockState.open&&!notLibrary&&Boolean(parameterSchemaFor(effectiveAsset));
-  const closeDock=()=>setDockState({key:dockKey,open:false});
-  useLayoutEffect(()=>{nodes.parameterDock.toggleAttribute('hidden',!dockOpen);
-    if(dockOpen)nodes.parameterDock.scrollTo(0,0);
-  },[nodes,dockOpen,dockKey]);
-  const setDialogOpen=useCallback(value=>setDialogState({key:dialogKey,open:Boolean(value)}),[dialogKey]);
-  const onDialogChange=useCallback(value=>setDialogOpen(Boolean(value)),[setDialogOpen]);
-  const onMenuToggle=useCallback(()=>menu(!state.menuOpen),[menu,state.menuOpen]);
-  useLayoutEffect(()=>{
-    for(const [id,assetId] of [['shortcut-components','workbench-components'],['shortcut-recipe-lab','design-recipe-lab']]){
-      const link=document.getElementById(id);
-      if(link){if(!notLibrary&&selected?.id===assetId)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
-    }
-  },[notLibrary,selected?.id]);
-  const onSelect=useCallback((id,focusPreview=false)=>{
-    selectAsset(id);
-    if(mobile||focusPreview)requestAnimationFrame(()=>document.getElementById('preview-title')?.focus({preventScroll:true}));
-  },[selectAsset,mobile]);
-
-  // 两阶段展开：宽度动画期间文字保持透明且不换行，布局完成后再淡入。
-  // 只监听主 grid 的 transitionend；减少动画设置或取消中断时直接恢复内容。
-  useLayoutEffect(()=>{
-    const wasCollapsed=previousNav.current.collapsed;
-    previousNav.current={collapsed:navCollapsed,mobile};
-    const opening=!mobile&&wasCollapsed&&!navCollapsed;
-    nodes.shell.classList.toggle('is-nav-revealing',opening);
-    nodes.shell.classList.toggle('is-nav-collapsed',!mobile&&navCollapsed);
-    nodes.collapseToggle.setAttribute('aria-expanded',String(mobile||!navCollapsed));
-    const label=navCollapsed&&!mobile?'展开侧边栏':'收起侧边栏';
-    nodes.collapseToggle.setAttribute('aria-label',label);
-    nodes.collapseToggle.setAttribute('title',label);
-    if(!opening){
-      return ()=>nodes.shell.classList.remove('is-nav-revealing');
-    }
-    let done=false;
-    const finish=()=>{
-      if(done)return;
-      done=true;
-      nodes.shell.classList.remove('is-nav-revealing');
-    };
-    const onEnd=event=>{
-      if(event.target===nodes.shell&&event.propertyName==='grid-template-columns')finish();
-    };
-    const toMs=value=>value.trim().endsWith('ms')?parseFloat(value):parseFloat(value)*1000;
-    const css=getComputedStyle(nodes.shell);
-    const times=css.transitionDuration.split(',').map(toMs);
-    const delays=css.transitionDelay.split(',').map(toMs);
-    const wait=Math.max(...times.map((time,i)=>time+(delays[i%delays.length]||0)),0);
-    if(wait<=20){finish();return;}
-    nodes.shell.addEventListener('transitionend',onEnd);
-    nodes.shell.addEventListener('transitioncancel',onEnd);
-    const fallback=window.setTimeout(finish,wait+100);
-    return ()=>{
-      window.clearTimeout(fallback);
-      nodes.shell.removeEventListener('transitionend',onEnd);
-      nodes.shell.removeEventListener('transitioncancel',onEnd);
-      nodes.shell.classList.remove('is-nav-revealing');
-    };
-  },[nodes,navCollapsed,mobile]);
-  const closeDirectoryAndRestoreFocus=useCallback(()=>{
-    menu(false);
-    // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
-    requestAnimationFrame(()=>{
-      const target=document.getElementById(settingsActive?'settings-menu-toggle':'menu-toggle');
-      target?.focus({preventScroll:true});
-    });
-  },[menu,settingsActive]);
-  const {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,paletteQuery,setPaletteQuery,
-    commandRecent,setCommandRecent,openPalette,closePalette,finishSearchExit}=useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,closeDirectoryAndRestoreFocus});
-  const paletteItems=useMemo(
-    ()=>searchMounted?searchCommandAssets(state.assets,paletteQuery,state.labels):EMPTY_PALETTE_RESULTS,
-    [searchMounted,state.assets,paletteQuery,state.labels]
-  );
-
-  useEffect(()=>{
-    const onToggle=()=>{
-      setCompactSearchOpen(false);
-      if(mobile){menu(false);return;}
-      setNavCollapsed(value=>{
-        const next=!value;
-        saveNavCollapsed(next);
-        return next;
-      });
-    };
-    const onStorage=event=>{
-      if(event.key===NAV_COLLAPSED_KEY)setNavCollapsed(event.newValue==='true');
-    };
-    nodes.collapseToggle.addEventListener('click',onToggle);
-    window.addEventListener('storage',onStorage);
-    return ()=>{
-      nodes.collapseToggle.removeEventListener('click',onToggle);
-      window.removeEventListener('storage',onStorage);
-    };
-  },[nodes,mobile,menu,setCompactSearchOpen]);
-
-  useEffect(()=>{
-    const query=window.matchMedia('(max-width:760px)');
-    const change=()=>{setMobile(query.matches);if(!query.matches)menu(false);};
-    query.addEventListener?.('change',change);
-    return ()=>query.removeEventListener?.('change',change);
-  },[menu]);
-  useLayoutEffect(()=>{
-    nodes.shell.classList.toggle('is-settings',settingsActive);
-    // 挂载区显隐/inert 在 effect 内直接写 DOM 是既有设计（AGENTS.md 第 9-12 条），
-    // 改成 state 渲染会重建 iframe；同块的 inert 与 settings.hidden 写法还被
-    // tests/mobile-navigation.test.mjs、tests/settings-location.test.mjs 锁定。
-    // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
-    nodes.settings.hidden=!settingsActive;
-    nodes.projectPanel.inert=notLibrary;
-    nodes.rail.classList.toggle('is-open',menuOpen);
-    nodes.shade.hidden=!menuOpen;
-    nodes.main.inert=menuOpen||notLibrary;
-    nodes.settings.inert=menuOpen||!settingsActive;
-    nodes.rail.inert=mobile&&!menuOpen;
-    if(notLibrary||menuOpen)closeDropdowns();
-  },[nodes,settingsActive,notLibrary,menuOpen,mobile]);
-  useLayoutEffect(()=>{
-    if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus({preventScroll:true});
-  },[nodes,menuOpen]);
-  useEffect(()=>{
-    nodes.dismiss.addEventListener('click',closeDirectoryAndRestoreFocus);
-    nodes.shade.addEventListener('click',closeDirectoryAndRestoreFocus);
-    return ()=>{
-      nodes.dismiss.removeEventListener('click',closeDirectoryAndRestoreFocus);
-      nodes.shade.removeEventListener('click',closeDirectoryAndRestoreFocus);
-    };
-  },[nodes,closeDirectoryAndRestoreFocus]);
-
-  useEffect(()=>{
-    const resetControl=nodes.reset;
-    const emptyReset=nodes.emptyReset;
-    const handle=()=>state.error?retryCatalog():reset();
-    resetControl.addEventListener('click',handle);
-    emptyReset.addEventListener('click',handle);
-    // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
-    // 这些是挂载区的原生 DOM 文本/显隐，改成 state 渲染会给纯展示文案多一次渲染并动到 iframe 宿主。
-    // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
-    resetControl.hidden=!filteredActive;
-    // 目录还在加载时不显示空状态，否则首屏会先闪出“没有找到项目”。
-    nodes.empty.hidden=state.loading||(filtered.length>0&&!state.error);
-    emptyReset.textContent=state.error?'重新加载':'显示全部项目';
-    nodes.emptyMessage.textContent=state.error||
-      (state.favoritesOnly&&state.favorites.size===0?'这里还没有收藏的项目。':
-        state.query.trim()?'没有找到与“'+state.query.trim().slice(0,36)+'”匹配的项目。请尝试减少关键词或清除筛选条件。':
-        '没有找到符合当前条件的项目。');
-    nodes.resultsStatus.textContent=state.loading?'正在加载项目目录…':state.error?'目录加载失败':state.query.trim()?
-      '搜索“'+state.query.trim().slice(0,36)+'”，找到 '+filtered.length+' 个项目':
-      '当前显示 '+filtered.length+' 个项目';
-    return ()=>{
-      resetControl.removeEventListener('click',handle);
-      emptyReset.removeEventListener('click',handle);
-    };
-  },[nodes,reset,retryCatalog,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
-  useEffect(()=>{
-    if(!notice)return;
-    nodes.toast.classList.add('show');
-    const timer=setTimeout(()=>nodes.toast.classList.remove('show'),2600);
-    return ()=>{clearTimeout(timer);nodes.toast.classList.remove('show');};
-  },[notice,noticeRevision,nodes]);
-  useEffect(()=>{
-    if(selected?.source!=='external'||selected.externalLinkBridge!==true||!selected.siteUrl)return;
-    const receive=event=>{
-      const frame=nodes.stage.querySelector('iframe[data-preview-frame="external"][data-external-link-bridge="true"]');
-      const link=getExternalLinkNotice(event,frame,selected.siteUrl);
-      if(!link)return;
-      notify(`已点击 ${link.hostname} 链接；嵌入预览不会跳转，请点“在原站查看”。`);
-    };
-    window.addEventListener('message',receive);
-    return ()=>window.removeEventListener('message',receive);
-  },[nodes.stage,notify,selected?.externalLinkBridge,selected?.id,selected?.siteUrl,selected?.source]);
-  useEffect(()=>{
-    // 设置页状态行是 aria-live 区域，文案与 toast 同源，在 effect 内直接写入 DOM。
-    // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 文本，不修改 React props
-    nodes.settingsStatus.textContent=notice;
-  },[notice,nodes]);
-  useLayoutEffect(()=>{
-    nodes.stage.setAttribute('data-size',selected?.source==='local'?state.previewSize:'fluid');
-  },[nodes,selected?.id,selected?.source,state.previewSize]);
-
-  // 主工作区和目录栏不在同一个 grid 行内：以 Topbar 实际占用高度为准，
-  // 而非猜测固定 px。浏览器缩放、字体偏好和窄屏换行后也能对齐分隔线。
-  useLayoutEffect(()=>{
-    const header=nodes.topbar;
-    const controls=nodes.listControls;
-    const sync=(entry)=>{
-      const box=entry?.borderBoxSize;
-      const height=(Array.isArray(box)?box[0]?.blockSize:box?.blockSize)||header.offsetHeight;
-      if(height>0)controls.style.setProperty('--list-controls-height',height+'px');
-    };
-    sync();
-    if(typeof ResizeObserver==='undefined'){
-      window.addEventListener('resize',sync);
-      return ()=>{
-        window.removeEventListener('resize',sync);
-        controls.style.removeProperty('--list-controls-height');
-      };
-    }
-    const observer=new ResizeObserver(entries=>sync(entries[0]));
-    observer.observe(header);
-    return ()=>{
-      observer.disconnect();
-      controls.style.removeProperty('--list-controls-height');
-    };
-  },[nodes]);
-
-  return <>
-    {searchMounted&&createPortal(
-      <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
-        motionInput={searchInputMode} onExitComplete={finishSearchExit}
-        value={paletteQuery} onChange={setPaletteQuery}
-        items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent}
-        error={state.error} onRetry={app.retryCatalog}
-        onClose={closePalette} onChoose={id=>{
-          setCommandRecent(ids=>addCommandRecent(id,ids));
-          closePalette(false);
-          if(state.view!=='library')openView('library');
-          onSelect(id,true);
-        }}/>,document.body)}
-    {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
-    {createPortal(<CategoryNavigation categories={state.categories} current={state.category}
-      settingsActive={notLibrary} onChange={id=>filter('category',id)}/>,nodes.categories)}
-    {createPortal(<ListControls state={state} facets={facets} onSort={changeSort}
-      onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseLevels={REUSE_LEVELS}
-      onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory}
-      count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value=>changePreference('density',value)}/>,nodes.listControls)}
-    {createPortal(<ProjectList items={filtered} labels={state.labels}
-      selectedId={selected?.id} onSelect={onSelect} query={state.query}
-      projects={state.projects} groupByProject={state.sort==='project'} groupBy={state.groupBy}
-      scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
-      loading={state.loading}/>,nodes.gallery)}
-    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
-      previewMode={state.previewSize} customWidth={state.customWidth}
-      onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
-      versionId={state.versionId} onChangeVersion={changeVersion}
-      privateViewId={activePrivateView?.id||'archive'} onPrivateView={id=>setPrivateView({assetId:selected?.id,id})}
-      liked={liked} onFavorite={()=>favorite(selected?.id)}
-      onInfo={()=>{closeDock();if(selected)setDialogOpen(true);}}
-      parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset)?()=>{if(dockOpen)closeDock();else{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}:undefined}
-      onMenu={onMenuToggle} menuOpen={menuOpen}
-      onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>,nodes.topbar)}
-    {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
-      onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
-    {createPortal(dockOpen&&<div className="parameter-dock-inner">
-      <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock?'实时参数':'实时参数 · '+effectiveAsset.title}</strong>
-        {defaultDock&&<select className="motion-switch" aria-label="切换可调动效" value={effectiveAsset.id} onChange={event=>onSelect(event.target.value)}>
-          {motionOptions.map(([group,items])=><optgroup key={group} label={group}>
-            {items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
+export { ProjectRow, ProjectList, CategoryNavigation };
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useWorkbench } from './useWorkbench.js';
+import { useCommandPalette } from './useCommandPalette.js';
+import { addCommandRecent, searchCommandAssets } from '../assets/core/global-search.js';
+import { ListControls } from './components/ListControls.jsx';
+import { QuickFilters } from './components/QuickFilters.jsx';
+import { REUSE_LEVELS } from '../assets/core/catalog.js';
+import { createPortal } from 'react-dom';
+import { Icon as UIIcon } from './components/WorkbenchSelect.jsx';
+import { componentFamilyOf, relatedComponentAssets } from '../assets/core/component-families.js';
+import { consolidatedThemeOf, relatedThemeAssets } from '../assets/core/catalog-consolidation.js';
+import { selectAssetVersion } from '../assets/core/asset-versions.js';
+import { PreviewToolbar } from './components/PreviewToolbar.jsx';
+import { PreviewFrame } from './components/PreviewFrame.jsx';
+import { ProjectDialog } from './components/ProjectDialog.jsx';
+import { DemoParameterPanel } from './components/DemoParameterPanel.jsx';
+import { ParameterDockResize } from './components/ParameterDockResize.jsx';
+import { isMotionDemo, parameterSchemaFor } from '../assets/core/demo-parameters.js';
+import { SettingsPanel } from './components/SettingsPanel.jsx';
+import { closeDropdowns } from '../assets/core/dropdown.js';
+import { getExternalLinkNotice } from '../assets/core/external-link-message.js';
+import { readNavCollapsed, saveNavCollapsed, NAV_COLLAPSED_KEY } from '../assets/core/sidebar-collapse.js';
+const EMPTY_PALETTE_RESULTS = Object.freeze([]);
+function WorkbenchPortals({ nodes }) {
+    const app = useWorkbench();
+    const { state, filtered, facets, filteredActive, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
+    const [fullDirectory, setFullDirectory] = useState(false);
+    const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:760px)').matches);
+    const [navCollapsed, setNavCollapsed] = useState(() => readNavCollapsed());
+    // 与 state.query / filtered 完全隔离；不会引发第二栏重新筛选。
+    // 图标栏进入完整宽度前不展示长文字，避免网格动画中汉字被压成竖排。
+    const previousNav = useRef({ collapsed: navCollapsed, mobile });
+    const menuOpen = mobile && state.menuOpen;
+    const selected = state.active;
+    const effectiveAsset = useMemo(() => selectAssetVersion(selected, state.versionId), [selected, state.versionId]);
+    const [privateView, setPrivateView] = useState({ assetId: null, id: 'archive' });
+    const activePrivateView = privateView.assetId === selected?.id ? selected?.privateViews?.find(v => v.id === privateView.id) : null;
+    const previewAsset = activePrivateView && effectiveAsset ? { ...effectiveAsset, preview: activePrivateView.preview, privateLive: true } : effectiveAsset;
+    const settingsActive = state.view === 'settings';
+    const previewAssetId = previewAsset?.source === 'external' ? previewAsset.id : null;
+    const externalEvidence = useMemo(() => snapshotRow(previewHealthSnapshot, previewAssetId), [previewHealthSnapshot, previewAssetId]);
+    const notLibrary = settingsActive;
+    const liked = selected ? state.favorites.has(selected.id) : false;
+    // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
+    // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
+    // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
+    const dialogKey = (selected?.id || '') + '|' + state.view;
+    const [dialogState, setDialogState] = useState({ key: dialogKey, open: false });
+    if (dialogState.key !== dialogKey)
+        setDialogState({ key: dialogKey, open: false });
+    const dialogOpen = dialogState.open;
+    const dockKey = dialogKey + '|' + (effectiveAsset?.preview || '');
+    const defaultDock = isMotionDemo(effectiveAsset);
+    const motionOptions = useMemo(() => motionOptionsFor(state.assets), [state.assets]);
+    const [dockState, setDockState] = useState({ key: dockKey, open: defaultDock });
+    if (dockState.key !== dockKey)
+        setDockState({ key: dockKey, open: defaultDock });
+    const dockOpen = dockState.open && !notLibrary && Boolean(parameterSchemaFor(effectiveAsset));
+    const closeDock = () => setDockState({ key: dockKey, open: false });
+    useLayoutEffect(() => {
+        nodes.parameterDock.toggleAttribute('hidden', !dockOpen);
+        if (dockOpen)
+            nodes.parameterDock.scrollTo(0, 0);
+    }, [nodes, dockOpen, dockKey]);
+    const setDialogOpen = useCallback((value) => setDialogState({ key: dialogKey, open: Boolean(value) }), [dialogKey]);
+    const onDialogChange = useCallback((value) => setDialogOpen(Boolean(value)), [setDialogOpen]);
+    const onMenuToggle = useCallback(() => menu(!state.menuOpen), [menu, state.menuOpen]);
+    useLayoutEffect(() => {
+        for (const [id, assetId] of [['shortcut-components', 'workbench-components'], ['shortcut-recipe-lab', 'design-recipe-lab']]) {
+            const link = document.getElementById(id);
+            if (link) {
+                if (!notLibrary && selected?.id === assetId)
+                    link.setAttribute('aria-current', 'page');
+                else
+                    link.removeAttribute('aria-current');
+            }
+        }
+    }, [notLibrary, selected?.id]);
+    const onSelect = useCallback((id, focusPreview = false) => {
+        selectAsset(id);
+        if (mobile || focusPreview)
+            requestAnimationFrame(() => document.getElementById('preview-title')?.focus({ preventScroll: true }));
+    }, [selectAsset, mobile]);
+    // 两阶段展开：宽度动画期间文字保持透明且不换行，布局完成后再淡入。
+    // 只监听主 grid 的 transitionend；减少动画设置或取消中断时直接恢复内容。
+    useLayoutEffect(() => {
+        const wasCollapsed = previousNav.current.collapsed;
+        previousNav.current = { collapsed: navCollapsed, mobile };
+        const opening = !mobile && wasCollapsed && !navCollapsed;
+        nodes.shell.classList.toggle('is-nav-revealing', opening);
+        nodes.shell.classList.toggle('is-nav-collapsed', !mobile && navCollapsed);
+        nodes.collapseToggle.setAttribute('aria-expanded', String(mobile || !navCollapsed));
+        const label = navCollapsed && !mobile ? '展开侧边栏' : '收起侧边栏';
+        nodes.collapseToggle.setAttribute('aria-label', label);
+        nodes.collapseToggle.setAttribute('title', label);
+        if (!opening) {
+            return () => nodes.shell.classList.remove('is-nav-revealing');
+        }
+        let done = false;
+        const finish = () => {
+            if (done)
+                return;
+            done = true;
+            nodes.shell.classList.remove('is-nav-revealing');
+        };
+        const onEnd = (event) => {
+            if (event.target === nodes.shell && event.propertyName === 'grid-template-columns')
+                finish();
+        };
+        const toMs = (value) => value.trim().endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
+        const css = getComputedStyle(nodes.shell);
+        const times = css.transitionDuration.split(',').map(toMs);
+        const delays = css.transitionDelay.split(',').map(toMs);
+        const wait = Math.max(...times.map((time, i) => time + (delays[i % delays.length] || 0)), 0);
+        if (wait <= 20) {
+            finish();
+            return;
+        }
+        nodes.shell.addEventListener('transitionend', onEnd);
+        nodes.shell.addEventListener('transitioncancel', onEnd);
+        const fallback = window.setTimeout(finish, wait + 100);
+        return () => {
+            window.clearTimeout(fallback);
+            nodes.shell.removeEventListener('transitionend', onEnd);
+            nodes.shell.removeEventListener('transitioncancel', onEnd);
+            nodes.shell.classList.remove('is-nav-revealing');
+        };
+    }, [nodes, navCollapsed, mobile]);
+    const closeDirectoryAndRestoreFocus = useCallback(() => {
+        menu(false);
+        // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
+        requestAnimationFrame(() => {
+            const target = document.getElementById(settingsActive ? 'settings-menu-toggle' : 'menu-toggle');
+            target?.focus({ preventScroll: true });
+        });
+    }, [menu, settingsActive]);
+    const { searchMounted, compactSearchOpen, setCompactSearchOpen, compactSearchInputRef, searchInputMode, paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, openPalette, closePalette, finishSearchExit } = useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus });
+    const paletteItems = useMemo(() => searchMounted ? searchCommandAssets(state.assets, paletteQuery, state.labels) : EMPTY_PALETTE_RESULTS, [searchMounted, state.assets, paletteQuery, state.labels]);
+    useEffect(() => {
+        const onToggle = () => {
+            setCompactSearchOpen(false);
+            if (mobile) {
+                menu(false);
+                return;
+            }
+            setNavCollapsed(value => {
+                const next = !value;
+                saveNavCollapsed(next);
+                return next;
+            });
+        };
+        const onStorage = (event) => {
+            if (event.key === NAV_COLLAPSED_KEY)
+                setNavCollapsed(event.newValue === 'true');
+        };
+        nodes.collapseToggle.addEventListener('click', onToggle);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            nodes.collapseToggle.removeEventListener('click', onToggle);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, [nodes, mobile, menu, setCompactSearchOpen]);
+    useEffect(() => {
+        const query = window.matchMedia('(max-width:760px)');
+        const change = () => { setMobile(query.matches); if (!query.matches)
+            menu(false); };
+        query.addEventListener?.('change', change);
+        return () => query.removeEventListener?.('change', change);
+    }, [menu]);
+    useLayoutEffect(() => {
+        nodes.shell.classList.toggle('is-settings', settingsActive);
+        // 挂载区显隐/inert 在 effect 内直接写 DOM 是既有设计（AGENTS.md 第 9-12 条），
+        // 改成 state 渲染会重建 iframe；同块的 inert 与 settings.hidden 写法还被
+        // tests/mobile-navigation.test.mjs、tests/settings-location.test.mjs 锁定。
+        // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
+        nodes.settings.hidden = !settingsActive;
+        nodes.projectPanel.inert = notLibrary;
+        nodes.rail.classList.toggle('is-open', menuOpen);
+        nodes.shade.hidden = !menuOpen;
+        nodes.main.inert = menuOpen || notLibrary;
+        nodes.settings.inert = menuOpen || !settingsActive;
+        nodes.rail.inert = mobile && !menuOpen;
+        if (notLibrary || menuOpen)
+            closeDropdowns();
+    }, [nodes, settingsActive, notLibrary, menuOpen, mobile]);
+    useLayoutEffect(() => {
+        if (menuOpen && !nodes.rail.contains(document.activeElement))
+            nodes.dismiss.focus({ preventScroll: true });
+    }, [nodes, menuOpen]);
+    useEffect(() => {
+        nodes.dismiss.addEventListener('click', closeDirectoryAndRestoreFocus);
+        nodes.shade.addEventListener('click', closeDirectoryAndRestoreFocus);
+        return () => {
+            nodes.dismiss.removeEventListener('click', closeDirectoryAndRestoreFocus);
+            nodes.shade.removeEventListener('click', closeDirectoryAndRestoreFocus);
+        };
+    }, [nodes, closeDirectoryAndRestoreFocus]);
+    useEffect(() => {
+        const resetControl = nodes.reset;
+        const emptyReset = nodes.emptyReset;
+        const handle = () => state.error ? retryCatalog() : reset();
+        resetControl.addEventListener('click', handle);
+        emptyReset.addEventListener('click', handle);
+        // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
+        // 这些是挂载区的原生 DOM 文本/显隐，改成 state 渲染会给纯展示文案多一次渲染并动到 iframe 宿主。
+        // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
+        resetControl.hidden = !filteredActive;
+        // 目录还在加载时不显示空状态，否则首屏会先闪出“没有找到项目”。
+        nodes.empty.hidden = state.loading || (filtered.length > 0 && !state.error);
+        emptyReset.textContent = state.error ? '重新加载' : '显示全部项目';
+        nodes.emptyMessage.textContent = state.error ||
+            (state.favoritesOnly && state.favorites.size === 0 ? '这里还没有收藏的项目。' :
+                state.query.trim() ? '没有找到与“' + state.query.trim().slice(0, 36) + '”匹配的项目。请尝试减少关键词或清除筛选条件。' :
+                    '没有找到符合当前条件的项目。');
+        nodes.resultsStatus.textContent = state.loading ? '正在加载项目目录…' : state.error ? '目录加载失败' : state.query.trim() ?
+            '搜索“' + state.query.trim().slice(0, 36) + '”，找到 ' + filtered.length + ' 个项目' :
+            '当前显示 ' + filtered.length + ' 个项目';
+        return () => {
+            resetControl.removeEventListener('click', handle);
+            emptyReset.removeEventListener('click', handle);
+        };
+    }, [nodes, reset, retryCatalog, filteredActive, filtered.length, state.loading, state.error, state.favoritesOnly, state.favorites.size, state.query]);
+    useEffect(() => {
+        if (!notice)
+            return;
+        nodes.toast.classList.add('show');
+        const timer = setTimeout(() => nodes.toast.classList.remove('show'), 2600);
+        return () => { clearTimeout(timer); nodes.toast.classList.remove('show'); };
+    }, [notice, noticeRevision, nodes]);
+    useEffect(() => {
+        if (selected?.source !== 'external' || selected.externalLinkBridge !== true || !selected.siteUrl)
+            return;
+        const receive = (event) => {
+            const frame = nodes.stage.querySelector('iframe[data-preview-frame="external"][data-external-link-bridge="true"]');
+            const link = getExternalLinkNotice(event, frame, selected.siteUrl);
+            if (!link)
+                return;
+            notify(`已点击 ${link.hostname} 链接；嵌入预览不会跳转，请点“在原站查看”。`);
+        };
+        window.addEventListener('message', receive);
+        return () => window.removeEventListener('message', receive);
+    }, [nodes.stage, notify, selected?.externalLinkBridge, selected?.id, selected?.siteUrl, selected?.source]);
+    useEffect(() => {
+        // 设置页状态行是 aria-live 区域，文案与 toast 同源，在 effect 内直接写入 DOM。
+        // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 文本，不修改 React props
+        nodes.settingsStatus.textContent = notice;
+    }, [notice, nodes]);
+    useLayoutEffect(() => {
+        nodes.stage.setAttribute('data-size', selected?.source === 'local' ? state.previewSize : 'fluid');
+    }, [nodes, selected?.id, selected?.source, state.previewSize]);
+    // 主工作区和目录栏不在同一个 grid 行内：以 Topbar 实际占用高度为准，
+    // 而非猜测固定 px。浏览器缩放、字体偏好和窄屏换行后也能对齐分隔线。
+    useLayoutEffect(() => {
+        const header = nodes.topbar;
+        const controls = nodes.listControls;
+        const sync = (entry) => {
+            const box = entry && "borderBoxSize" in entry ? entry.borderBoxSize : undefined;
+            const height = (Array.isArray(box) ? box[0]?.blockSize : box?.blockSize) || header.offsetHeight;
+            if (height > 0)
+                controls.style.setProperty('--list-controls-height', height + 'px');
+        };
+        sync();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', sync);
+            return () => {
+                window.removeEventListener('resize', sync);
+                controls.style.removeProperty('--list-controls-height');
+            };
+        }
+        const observer = new ResizeObserver(entries => sync(entries[0]));
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            controls.style.removeProperty('--list-controls-height');
+        };
+    }, [nodes]);
+    return <>
+    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} value={paletteQuery} onChange={setPaletteQuery} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={app.retryCatalog} onClose={closePalette} onChoose={id => {
+                setCommandRecent(ids => addCommandRecent(id, ids));
+                closePalette(false);
+                if (state.view !== 'library')
+                    openView('library');
+                onSelect(id, true);
+            }}/>, document.body)}
+    {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id => { reset(); changeFacet("projectId", id); }}/>, nodes.quickFilters)}
+    {createPortal(<CategoryNavigation categories={state.categories} current={state.category} settingsActive={notLibrary} onChange={id => filter('category', id)}/>, nodes.categories)}
+    {createPortal(<ListControls state={state} facets={facets} onSort={changeSort} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseLevels={REUSE_LEVELS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
+    {createPortal(<ProjectList items={filtered} labels={state.labels} selectedId={selected?.id} onSelect={onSelect} query={state.query} projects={state.projects} groupByProject={state.sort === 'project'} groupBy={state.groupBy} scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density} loading={state.loading}/>, nodes.gallery)}
+    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { closeDock(); if (selected)
+            setDialogOpen(true); }} parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset) ? () => { if (dockOpen)
+            closeDock();
+        else {
+            setDialogOpen(false);
+            setDockState({ key: dockKey, open: true });
+            requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true }));
+        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>, nodes.topbar)}
+    {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
+    {createPortal(dockOpen && effectiveAsset && <div className="parameter-dock-inner">
+      <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock ? '实时参数' : '实时参数 · ' + effectiveAsset.title}</strong>
+        {defaultDock && <select className="motion-switch" aria-label="切换可调动效" value={effectiveAsset.id} onChange={event => onSelect(event.target.value)}>
+          {motionOptions.map(([group, items]) => <optgroup key={group} label={group}>
+            {items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </optgroup>)}
         </select>}
-        {defaultDock&&<button type="button" className="motion-source" onClick={()=>setDialogState({key:dialogKey,open:true,source:true})}><UIIcon name="code-xml"/>源码</button>}<button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
+        {defaultDock && <button type="button" className="motion-source" onClick={() => setDialogState({ key: dialogKey, open: true, source: true })}><UIIcon name="code-xml"/>源码</button>}<button type="button" aria-label="关闭实时参数" onClick={() => { closeDock(); (document.getElementById('preview-parameters') || document.getElementById('preview-info'))?.focus({ preventScroll: true }); }}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing onCopy={copyText}/>
-    </div>,nodes.parameterDock)}
-    {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
-      onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
-      visible={settingsActive}/>,nodes.settings)}
+    </div>, nodes.parameterDock)}
+    {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference} onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}/>, nodes.settings)}
     {createPortal(<>
-      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings"
-      aria-label="打开工作台设置" title="设置"
-      aria-current={settingsActive?'page':undefined}
-      onClick={event=>{
-        event.preventDefault();
-        menu(false);
-        openView('settings');
-        setDialogOpen(false);
-        requestAnimationFrame(()=>document.getElementById('settings-title')?.focus({preventScroll:true}));
-      }}>
+      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings" aria-label="打开工作台设置" title="设置" aria-current={settingsActive ? 'page' : undefined} onClick={event => {
+                event.preventDefault();
+                menu(false);
+                openView('settings');
+                setDialogOpen(false);
+                requestAnimationFrame(() => document.getElementById('settings-title')?.focus({ preventScroll: true }));
+            }}>
       <UIIcon name="settings"/><span>设置</span>
-    </a></>,nodes.sidebarDestinations)}
-    {createPortal(notice,nodes.toast)}
-    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels}
-      showcaseAssets={dialogOpen?state.assets:[]}
-      project={state.projects.find(p=>p.id===effectiveAsset?.projectId)||null}
-      projectAssetCount={state.assets.filter(a=>a.projectId===effectiveAsset?.projectId).length}
-      componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[]}
-      consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={dialogOpen?relatedThemeAssets(effectiveAsset,state.assets):[]}
-      open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource}
-      onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={()=>{setDialogOpen(false);setDockState({key:dockKey,open:true});requestAnimationFrame(()=>document.getElementById('parameter-dock-title')?.focus({preventScroll:true}));}}/>
+    </a></>, nodes.sidebarDestinations)}
+    {createPortal(notice, nodes.toast)}
+    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={state.projects.find(p => p.id === effectiveAsset?.projectId) || null} projectAssetCount={state.assets.filter(a => a.projectId === effectiveAsset?.projectId).length} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen ? relatedComponentAssets(effectiveAsset, state.assets) : []} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={dialogOpen ? relatedThemeAssets(effectiveAsset, state.assets) : []} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
   </>;
 }
 /**
  * 单个 React 根统管所有动态工作台控件，以 Portals 保留原有 HTML 布局容器。
  * React 只清理明确列出的挂载区域，不触碰独立 Demo 的 HTML 文件。
  */
-export function mountWorkbench(){
-  const $=selector=>document.querySelector(selector);
-  const nodes={
-    shell:$('.app-shell'),skipLink:$('.skip-link'),rail:$('#library-rail'),main:$('#main'),
-    projectPanel:$('#project-panel'),shade:$('#mobile-shade'),
-    quickFilters:$('.quick-filters'),categories:$('#category-nav'),
-    listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),
-    topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),
-    sidebarDestinations:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
-    dialog:$('#project-dialog'),
-    toast:$('#toast'),reset:$('#reset-filters'),empty:$('#empty'),
-    emptyReset:$('#clear-filters'),emptyMessage:$('#empty-message'),
-    resultsStatus:$('#results-status'),settingsStatus:$('#settings-status'),dismiss:$('#sidebar-dismiss')
-  };
-  const missing=Object.entries(nodes).filter(([,el])=>!el).map(([key])=>key);
-  if(missing.length)throw Error('React 工作台缺少挂载节点：'+missing.join(', '));
-  for(const key of ['quickFilters','categories','listControls','directoryTools','gallery',
-    'topbar','stage','parameterDock','settings','sidebarDestinations','dialog','toast']){
-    nodes[key].replaceChildren();
-  }
-  const mount=document.createElement('div');
-  mount.id='react-workbench-root';
-  mount.hidden=true;
-  document.body.append(mount);
-  const root=createRoot(mount);
-  root.render(<WorkbenchPortals nodes={nodes}/>);
-  return ()=>{
-    root.unmount();
-    mount.remove();
-  };
+function workbenchNodes() {
+    const $ = (selector) => document.querySelector(selector);
+    const nodes = {
+        shell: $('.app-shell'), skipLink: $('.skip-link'), rail: $('#library-rail'), main: $('#main'),
+        projectPanel: $('#project-panel'), shade: $('#mobile-shade'),
+        quickFilters: $('.quick-filters'), categories: $('#category-nav'),
+        listControls: $('.list-controls'), directoryTools: $('#directory-tools'), directoryScroll: $('.project-scroll'), gallery: $('#gallery'),
+        topbar: $('.topbar'), stage: $('#preview-stage'), parameterDock: $('#parameter-dock'), settings: $('#settings-view'),
+        sidebarDestinations: $('.sidebar-footer'), collapseToggle: $('#nav-collapse-toggle'),
+        dialog: $('#project-dialog'),
+        toast: $('#toast'), reset: $('#reset-filters'), empty: $('#empty'),
+        emptyReset: $('#clear-filters'), emptyMessage: $('#empty-message'),
+        resultsStatus: $('#results-status'), settingsStatus: $('#settings-status'), dismiss: $('#sidebar-dismiss')
+    };
+    const missing = Object.entries(nodes).filter(([, el]) => !el).map(([key]) => key);
+    if (missing.length)
+        throw Error('React 工作台缺少挂载节点：' + missing.join(', '));
+    return nodes;
+}
+export function mountWorkbench() {
+    const nodes = workbenchNodes();
+    for (const key of ['quickFilters', 'categories', 'listControls', 'directoryTools', 'gallery',
+        'topbar', 'stage', 'parameterDock', 'settings', 'sidebarDestinations', 'dialog', 'toast']) {
+        nodes[key].replaceChildren();
+    }
+    const mount = document.createElement('div');
+    mount.id = 'react-workbench-root';
+    mount.hidden = true;
+    document.body.append(mount);
+    const root = createRoot(mount);
+    root.render(<WorkbenchPortals nodes={nodes}/>);
+    return () => {
+        root.unmount();
+        mount.remove();
+    };
 }

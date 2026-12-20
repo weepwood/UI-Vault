@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import { projectEmoji, projectRowSubtitle } from '../assets/core/workbench.js';
 
 // 项目目录条目由 src/components/ProjectList.jsx 渲染（主站与组件展厅共用）。
-const list=readFileSync(new URL('../src/components/ProjectList.jsx',import.meta.url),'utf8');
+const list=readFileSync(new URL('../src/typed/components/ProjectList.tsx',import.meta.url),'utf8');
 
 test('固定 emoji 池按 ID 稳定分配，与名称、分类、排序无关',()=>{
   const ids=['aurora-field','mrr-admin','NOEMA','ui-foundation-kit','s2u','alpha'];
@@ -19,7 +19,7 @@ test('项目列表显示 emoji，不输出爱心按钮，预览仍可点击',()=
   assert.ok(list.includes('className="project-row-icon project-row-emoji" aria-hidden="true"'));
   assert.ok(list.includes('{projectEmoji(asset.id)}'),'emoji 应只由项目 ID 决定');
   assert.ok(list.includes('data-open={asset.id}'));
-  assert.ok(list.includes('aria-current={String(selected)}'));
+  assert.ok(list.includes('aria-current={selected}'));
   assert.ok(list.includes("onClick={()=>onSelect(asset.id)}"));
   assert.doesNotMatch(list,/data-favorite|project-star|heart/);
 });

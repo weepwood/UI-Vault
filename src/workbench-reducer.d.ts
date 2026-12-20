@@ -1,10 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import type { WorkbenchAsset, WorkbenchCategory, WorkbenchFilters, WorkbenchProject, WorkbenchState, FacetKey, GroupMode, PreviewMode, SortMode } from '../assets/core/workbench-state.js';
+import type { WorkbenchAsset, WorkbenchCategory, WorkbenchFilters, WorkbenchProject, WorkbenchState, FacetKey, GroupMode, SortMode } from './typed/core/workbench-state.js';
 /** 工作台偏好：键与 assets/core/settings.js 的 DEFAULT_SETTINGS 一致，取值由设置面板校验。 */
-export interface WorkbenchPreferences {
-    preview: PreviewMode;
-    [key: string]: unknown;
-}
+export type WorkbenchPreferences = import('./typed/core/settings.js').Settings;
 /** useWorkbench 的会话状态：目录筛选协议加上收藏、偏好、视图与加载状态。 */
 export interface WorkbenchSession extends WorkbenchState {
     favorites: Set<string>;

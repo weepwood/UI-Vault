@@ -3,9 +3,9 @@ import type {CatalogAsset} from './catalog-types.js';
 // 有限合作协议：只有显式登记的本地 Foundation Demo；不扩大 iframe sandbox 权限。
 export const READY_CHANNEL='ui-vault:preview-ready';
 export interface ReadyRequest {channel:string;version:number;action:string;assetId:string;nonce:string}
-export type ReadyChallenge = ReadyRequest;
+export type ReadyChallenge = Pick<ReadyRequest,"nonce"|"assetId">;
 /** 外站检测记录（由外站状态检测写入；字段随检测进度逐步补齐）。 */
-export interface ExternalEvidenceRow {kind?:string;stale?:boolean;framePolicy?:string;http?:string;[key:string]:unknown}
+export interface ExternalEvidenceRow {kind?:string;stale?:boolean;framePolicy?:string;http?:string}
 export interface ReadyReplyEvent {data?:unknown;source?:unknown;origin?:string}
 export function supportsPreviewReady(asset: CatalogAsset|null|undefined): boolean {
   return Boolean(asset?.source==='local'&&asset.id==='ui-foundation-kit'&&asset.preview==='demos/experiments/ui-foundation-kit/index.html');

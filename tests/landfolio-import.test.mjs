@@ -86,9 +86,9 @@ test('Landfolio 保留内容文件与登记一致，收拢移除项不再发布'
 });
 
 test('UI-Vault 版本选择包含预览、源码、文档与同源发布路径',()=>{
-  const toolbar=file('src/components/PreviewToolbar.jsx');
-  const frame=file('src/components/PreviewFrame.jsx');
-  const react=file('src/react-workbench.jsx');
+  const toolbar=file('src/typed/components/PreviewToolbar.tsx');
+  const frame=file('src/typed/components/PreviewFrame.tsx');
+  const react=file('src/typed/react-workbench.tsx');
   const build=file('scripts/build.mjs');
   const dist=file('scripts/check-dist.mjs');
   assert.match(toolbar,/id="asset-version"/);

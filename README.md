@@ -11,14 +11,16 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 - [设计规范](DESIGN.md) · [改善 AI 生成 UI 的研究与开源项目](docs/AI-DESIGN-RESEARCH.md) · [当前 AI 参考流程](docs/SIMPLIFIED-WORKFLOW.md)
 - 许可：原创内容依 [LICENSE](LICENSE)（MIT）；第三方素材与其授权边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-## React 工作台（统一 Hooks）
+## TypeScript 与 React 工作台
 
-当前主工作台由 React 19 管理全部动态界面：项目目录、分类、搜索、排序、收藏、预览工具栏、设备切换、项目详情 Dialog、两栏设置中心与真实 iframe。状态和副作用通过 `src/useWorkbench.js` 统一管理；`assets/app.js` 仅做启动与缓存版本保护。
+当前主工作台由 React 19 管理全部动态界面：项目目录、分类、搜索、排序、收藏、预览工具栏、设备切换、项目详情 Dialog、两栏设置中心与真实 iframe。状态和副作用通过 `src/typed/useWorkbench.ts` 统一管理；`assets/app.js` 仅做启动与缓存版本保护。
 
-- 真实组件和统一 React Root：`src/react-workbench.jsx`、`src/components/`
-- 资源过滤、状态纯函数、收藏和设置存储协议继续复用 `assets/core/`
+- 真实组件和统一 React Root：`src/typed/react-workbench.tsx`、`src/typed/components/`
+- 资源过滤、状态纯函数、收藏和设置存储协议继续复用 `src/typed/core/`
 - 主站 CSS、Lucide 与静态构建白名单保留；旧 9 组 Chromium 截图基线仍待按实际产品变更复核
 - **各独立 Demo 不迁移**：HTML/Vue/React/网页镜像继续按原路径运行并经 iframe 展示
+
+主站维护源码放在 `src/typed/`。修改后运行 `npm run types:sync`，更新旧路径下的 JS、JSX、声明文件和单文件 Demo 内嵌参数协议。请将生成结果与源码一同提交。
 
 具体约束和后续优化见 [React 工作台架构说明](docs/REACT-MIGRATION.md)。[共享组件 CSS 与视觉回归](docs/CSS-MODULES-VISUAL.md)。
 
@@ -32,7 +34,7 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 
 - [在 UI-Vault 中打开组件展厅](https://weepwood.github.io/UI-Vault/?asset=workbench-components)：直接预览、点击并检查工作台原有组件。
 - [组件来源、分级与统一规划](docs/COMPONENT-SYSTEM.md)：Workbench 与 UI Foundation Kit 的所有权边界、组件清单、抽取次序及交互验收标准。
-- [演示代码](demos/components/workbench-system/)：六组组件示例，`demo.jsx` 直接渲染主站 `src/components/` 中的 React 组件，样式来自 `assets/styles.css`。
+- [演示代码](demos/components/workbench-system/)：六组组件示例，`demo.jsx` 通过 `src/components/` 的兼容产物渲染主站组件，样式来自 `assets/styles.css`。
 - 不将多文件组件演示伪装成单文件可复制代码；原有 Foundation 源码作为参考保留，不再扩展为组件分发平台。
 
 ## 子项目 · UI Foundation Kit
@@ -64,7 +66,9 @@ npm run dev                  # http://localhost:4173
 npm run new:demo -- components magnetic-button 磁吸按钮
 npm run new:reference -- ui-demo https://github.com/example/repo 参考设计
 npm run catalog:sync
-npm run check:fast            # 校验 + 测试 + 设计审计 + lint（本地迭代）
+npm run types:sync            # 从 TS 源码生成兼容产物
+npm run typecheck             # 严格检查源码、兼容声明和生成结果
+npm run check:fast            # 类型检查 + 校验 + 测试 + 设计审计 + lint（本地迭代）
 npm run check                 # 正式发布或构建专项（额外含构建与发布目录检查）
 ```
 
@@ -75,7 +79,7 @@ npm run check                 # 正式发布或构建专项（额外含构建与
 - `content/categories.json`：动态注册导航与类别
 - `demos/`：独立可运行页面，支持不同 UI 技术栈
 - `media/`：可授权的静态封面
-- `assets/core/`：检索、渲染和收藏模块
+- `src/typed/core/`：检索、渲染和收藏模块
 - `scripts/`：Demo 生成、结构校验、目录构建
 - `tests/`：纯函数与资产契约回归测试
 
@@ -158,7 +162,7 @@ npm run check           # 完整 CI 等价检查
 ## 当前工作台结构
 
 - **三栏**：导航与设置 / 项目目录 / 常驻 iframe 预览；移动端按需展开目录。
-- **统一 React 运行态**：`src/useWorkbench.js` 是 UI 状态协调点，`src/components/` 负责交互组件，`assets/core/` 保存纯逻辑。
+- **统一 React 运行态**：`src/typed/useWorkbench.ts` 是 UI 状态协调点，`src/typed/components/` 负责交互组件，`src/typed/core/` 保存纯逻辑。
 - **独立 Demo**：HTML、Vue、React 等项目保持自身技术栈；跨仓项目以受限 iframe 预览，失败时保留原站链接。
 - **资产协议**：`catalog/assets/*.json` 是唯一事实来源；权限通过 `previewCapabilities` 显式声明，`copyable` 只用于自包含单文件 HTML。
 - **发布**：日常 `check:fast`，按风险触发专项检查；正式发布 `check` 加 Chromium 视觉回归及 Windows 验证。

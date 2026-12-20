@@ -77,9 +77,9 @@ test('标签候选可以从搜索结果集合生成并保留当前已选择标�
 
 test('搜索输入不再出现独立黑色焦点边框，并支持清除、回车和预览稳定',()=>{
   const css=read('assets/ui/controls.css');
-  const react=read('src/react-workbench.jsx');
-  const search=read('src/components/SearchField.jsx');
-  const hooks=read('src/useWorkbench.js');
+  const react=read('src/typed/react-workbench.tsx');
+  const search=read('src/typed/components/SearchField.tsx');
+  const hooks=read('src/typed/useWorkbench.ts');
   assert.match(css,/\.search-field input:focus,\.search-field input:focus-visible\s*\{\s*outline:none/);
   assert.match(css,/\.search-field:focus-within/);
   assert.match(search,/className="search-clear"/);

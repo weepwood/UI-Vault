@@ -5,13 +5,13 @@ export interface KnowledgeRecord {
  provenance:{kind:string;license:string;[key:string]:unknown};
  style:{tags:string[];scope:string;review:string;evidence:string|null};
  guide:KnowledgeFile|null;preview:KnowledgeFile|null;
- delivery:{mode:string;technologies?:string[];sourceFiles:KnowledgeFile[];[key:string]:unknown};
+ delivery:{title:string;mode:string;technologies?:string[];sourceFiles:(KnowledgeFile & {name:string})[];[key:string]:unknown};
  archiveReview?:{observation:string;[key:string]:unknown};
  [key:string]:unknown;
 }
 export interface DesignRecipe {
  id:string;title:string;principle:string;mechanism:string;useWhen:string;avoidWhen:string;agentInstruction:string;
- references:string[];checks:string[];implementation?:{assetId:string;version:string};
+ references:string[];checks:string[];implementation?:{assetId:string;experimentId:string;version:string};
 }
 export interface KnowledgeIndex {
  format:string;version:number;catalogSha256:string;records:KnowledgeRecord[];recipes:DesignRecipe[];

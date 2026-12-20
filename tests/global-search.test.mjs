@@ -27,7 +27,7 @@ test('最近选择缓存限制为六项且存储不可用不影响搜索',()=>{
 });
 test('搜索组件独立于中栏过滤状态，不调用目录变更函数',()=>{
  const workbench=readWorkbenchSource();
- const panel=read('src/components/CompactSearchPanel.jsx');
+ const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const html=read('index.html');
  assert.match(workbench,/items=\{paletteItems\}/);
  assert.match(workbench,/value=\{paletteQuery\} onChange=\{setPaletteQuery\}/);
@@ -40,9 +40,9 @@ test('搜索组件独立于中栏过滤状态，不调用目录变更函数',()=
 });
 
 test('顶栏命令搜索与目录共享稳定 Emoji，结果包含命中信息',()=>{
- const panel=read('src/components/CompactSearchPanel.jsx');
- const toolbar=read('src/components/PreviewToolbar.jsx');
- const row=read('src/components/ProjectList.jsx');
+ const panel=read('src/typed/components/CompactSearchPanel.tsx');
+ const toolbar=read('src/typed/components/PreviewToolbar.tsx');
+ const row=read('src/typed/components/ProjectList.tsx');
  const css=read('assets/styles.css');
  assert.match(panel,/projectEmoji\(item.id\)/);
  assert.match(row,/projectEmoji\(asset.id\)/);
@@ -76,7 +76,7 @@ test('搜索面板卸载后不排序和匹配全局目录，退场与背景隔�
 
 test('全局搜索显式关闭、隔离背景并恢复有效焦点',()=>{
  const workbench=readWorkbenchSource();
- const panel=read('src/components/CompactSearchPanel.jsx');
+ const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const css=read('assets/styles.css');
  assert.match(panel,/aria-label="关闭全局搜索"\s+onClick=\{\(\)=>onClose\(true\)\}/);
  assert.match(panel,/if\(value\)\{onChange\(''\);inputRef\.current\?\.focus/);

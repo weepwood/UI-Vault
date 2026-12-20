@@ -31,11 +31,11 @@ test('项目级排序和项目 ID 搜索不会破坏既有 Asset ID',()=>{
 test('工作台使用独立 Project 数据，不把项目分组状态传入 iframe',async()=>{
  const {readFileSync}=await import('node:fs');
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
- const app=read('src/react-workbench.jsx');
- const loader=read('src/useWorkbench.js');
- const list=read('src/components/ProjectList.jsx');
+ const app=read('src/typed/react-workbench.tsx');
+ const loader=read('src/typed/useWorkbench.ts');
+ const list=read('src/typed/components/ProjectList.tsx');
  assert.match(loader,/content\/projects\.json/);
  assert.match(app,/groupBy=\{state\.groupBy\}/);
  assert.match(list,/groupAssetsByProject\(items,projects\)/);
- assert.doesNotMatch(read('src/components/PreviewFrame.jsx'),/projects\.map|groupByProject/);
+ assert.doesNotMatch(read('src/typed/components/PreviewFrame.tsx'),/projects\.map|groupByProject/);
 });

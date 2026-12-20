@@ -1,4 +1,4 @@
-import {getProjectHealth,actionsStatusLabel,dateUTC} from '../../../assets/core/project-health.js';
+import {getProjectHealth,actionsStatusLabel,dateUTC} from '../core/project-health.js';
 import type {ProjectHealthSnapshot} from '../core/project-health.js';
 import type {CatalogProject} from '../core/catalog-types.js';
 

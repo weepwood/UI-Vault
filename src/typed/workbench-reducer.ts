@@ -1,14 +1,14 @@
-import {snapshotFilters} from '../../assets/core/filter-presets.js';
-import {filterAssets} from '../../assets/core/catalog.js';
-import {resolveVersionId} from '../../assets/core/asset-versions.js';
-import {DEFAULT_SETTINGS} from '../../assets/core/settings.js';
+import {snapshotFilters} from './core/filter-presets.js';
+import {filterAssets} from './core/catalog.js';
+import {resolveVersionId} from './core/asset-versions.js';
+import {DEFAULT_SETTINGS} from './core/settings.js';
 import {setCatalogData,changeCatalogFilter,resetCatalogFilters,
   setCatalogQuery,setCatalogSort,setCatalogTag,setCatalogReuse,setCatalogFacet,clearCatalogFacets,setCatalogGroup,activateAsset,deactivateAsset,
-  changePreviewMode,setCustomPreviewWidth} from '../../assets/core/workbench-state.js';
-import type {WorkbenchAsset,WorkbenchCategory,WorkbenchFilters,WorkbenchProject,WorkbenchState,FacetKey,GroupMode,PreviewMode,SortMode} from '../../assets/core/workbench-state.js';
+  changePreviewMode,setCustomPreviewWidth} from './core/workbench-state.js';
+import type {WorkbenchAsset,WorkbenchCategory,WorkbenchFilters,WorkbenchProject,WorkbenchState,FacetKey,GroupMode,SortMode} from './core/workbench-state.js';
 
 /** 工作台偏好：键与 assets/core/settings.js 的 DEFAULT_SETTINGS 一致，取值由设置面板校验。 */
-export interface WorkbenchPreferences {preview:PreviewMode;[key:string]:unknown}
+export type WorkbenchPreferences=import('./core/settings.js').Settings;
 /** useWorkbench 的会话状态：目录筛选协议加上收藏、偏好、视图与加载状态。 */
 export interface WorkbenchSession extends WorkbenchState {
  favorites:Set<string>;preferences:WorkbenchPreferences;
@@ -42,9 +42,6 @@ export type WorkbenchAction=
  |{type:'menu';value:boolean}
  |{type:'navigate';view:string;asset?:string|null;variant?:string|null};
 
-// assets/core 尚未类型化：filterAssets 接受完整会话字段（分面可多选），JS 推断的参数类型偏窄。
-const filterSession=filterAssets as unknown as (assets:WorkbenchAsset[],state:WorkbenchSession,favorites:Set<string>)=>WorkbenchAsset[];
-
 function showMissingAsset(next:WorkbenchSession,id:string){
  deactivateAsset(next);
  next.missingAssetId=id;
@@ -54,7 +51,7 @@ function showMissingAsset(next:WorkbenchSession,id:string){
 function chooseVisible(next:WorkbenchSession,preferred:string|null|undefined=null){
  if(next.missingAssetId!=null)return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
  const previousId=next.active?.id;
- const visible=filterSession(next.assets,next,next.favorites);
+ const visible=filterAssets(next.assets,next,next.favorites);
  if(!visible.length){deactivateAsset(next);next.versionId='original';return next;}
  const currentActive=next.active;
  const desired=(preferred&&visible.find(item=>item.id===preferred))||
@@ -128,7 +125,7 @@ export function workbenchReducer(current:WorkbenchSession,action:WorkbenchAction
    return next;
   }
   case 'preferences':{
-   if(Object.keys(DEFAULT_SETTINGS).every(key=>current.preferences[key]===action.values[key]))return current;
+   if((Object.keys(DEFAULT_SETTINGS) as (keyof WorkbenchPreferences)[]).every(key=>current.preferences[key]===action.values[key]))return current;
    next.preferences=action.values;
    // Theme/font sync must not overwrite the session's explicit preview choice.
    if(current.preferences.preview!==action.values.preview&&next.active?.source==='local')

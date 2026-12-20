@@ -1,0 +1,20 @@
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { Action, Choose, FacetKey, GroupMode, SortMode, WorkbenchFilters } from '../typed/workbench-types.js';
+import type { WorkbenchSession } from '../workbench-reducer.js';
+import type { CatalogFacetOptions, ReuseLevel } from '../typed/core/catalog.js';
+export declare function ListControls({ state, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseLevels, count, toolsRoot, onDensity }: {
+    state: WorkbenchSession;
+    facets: CatalogFacetOptions;
+    onSort: (value: SortMode) => void;
+    onFacet: (key: FacetKey, value: unknown) => void;
+    onReuse: Choose;
+    onClear: Action;
+    onGroup: (value: GroupMode) => void;
+    onApplyPreset: (filters: WorkbenchFilters) => void;
+    fullDirectory: boolean;
+    onFullDirectory: (value: boolean) => void;
+    reuseLevels: readonly ReuseLevel[];
+    count: number;
+    toolsRoot: HTMLElement;
+    onDensity: Choose;
+}): import("react").JSX.Element;

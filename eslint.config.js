@@ -35,7 +35,7 @@ export default [
   },
   {
     // 主站 React 层：解析 JSX 并启用 React Hooks 规则（ROADMAP P1）。
-    files: ['src/**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx}', 'src/typed/**/*.{ts,tsx}'],
     languageOptions: {
       parserOptions: { ecmaFeatures: { jsx: true } },
       globals: { ...globals.browser },

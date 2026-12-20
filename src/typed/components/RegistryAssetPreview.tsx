@@ -1,4 +1,5 @@
-import React,{useReducer,useState} from 'react';
+import type React from 'react';
+import {useReducer,useState} from 'react';
 import {HexColorInput} from './MaterialColorInput.jsx';
 import {GradientStopEditor} from './GradientStopEditor.jsx';
 import {ShadowActions} from './ShadowLayerEditor.jsx';

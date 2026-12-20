@@ -40,14 +40,15 @@ export interface CatalogAsset {
  designGuidePath?:string;
  versions?:AssetVersion[];
  // 以下为运行时附加字段，不出现在 schema 中
- privateSnapshot?:boolean;privateLive?:boolean;privateViews?:PrivateView[];relatedAssets?:string[];
+ privateSnapshot?:boolean;privateLive?:boolean;privateViews?:PrivateView[];relatedAssets?:{id:string;relationship:string;title:string}[];
+ privateProfile?:{project:string;composition:{asset:string;snapshot:string;revision:string;slot:unknown}[]};
  [key:string]:unknown;
 }
 
 export type ProjectKind=string;
 export interface CatalogProject {
  id:string;name:string;kind:ProjectKind;repository:string;
- defaultBranch?:string;homepage?:string;
+ privateSnapshot?:boolean;defaultBranch?:string;homepage?:string;
  [key:string]:unknown;
 }
 export interface CatalogCategory {id:string;label:string;symbol?:string;[key:string]:unknown}

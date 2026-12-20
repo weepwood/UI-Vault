@@ -6,7 +6,7 @@ import {getSourceFiles} from '../assets/core/source-files.js';
 
 // 项目说明 / 源码弹窗由 src/components/ProjectDialog.jsx 实现。
 // 原生 createProjectDialog() 已于 2026-11-22 删除，以下检查同一组行为合同。
-const dialog=readFileSync(new URL('../src/components/ProjectDialog.jsx',import.meta.url),'utf8');
+const dialog=readFileSync(new URL('../src/typed/components/ProjectDialog.tsx',import.meta.url),'utf8');
 const has=token=>assert.ok(dialog.includes(token),'ProjectDialog 缺少：'+token);
 const asset=(id,overrides={})=>({
   id,title:'资源 '+id,type:'demo',source:'local',code:'demos/'+id+'/index.html',
@@ -17,7 +17,7 @@ test('项目详情文本安全转义，复制操作交给业务回调',()=>{
   const html=projectInfoMarkup(asset('one',{description:'<script>alert(1)</script>'}),{demo:'独立 Demo'});
   assert.match(html,/&lt;script&gt;/);
   assert.ok(!html.includes('<script>'));
-  has("closest('[data-copy]')");
+  has("closest<HTMLElement>('[data-copy]')");
   has('onCopySource(copy.dataset.copy)');
   has("closest('[data-copy-link]'))onCopyLink()");
 });

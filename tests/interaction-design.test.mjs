@@ -64,7 +64,7 @@ test('只有本地 Demo 展示视口切换，外部参考保持来源',()=>{
 });
 test('React 收藏、筛选与设置不重建真实预览 iframe',async()=>{
  const [react,preview,hooks,reducer]=await Promise.all([
-   'src/react-workbench.jsx','src/components/PreviewFrame.jsx','src/useWorkbench.js','src/workbench-reducer.js'
+   'src/typed/react-workbench.tsx','src/typed/components/PreviewFrame.tsx','src/typed/useWorkbench.ts','src/typed/workbench-reducer.ts'
  ].map(p=>readFile(join(ROOT,p),'utf8')));
  assert.match(react,/<PreviewFrame asset={previewAsset}/);
  assert.match(preview,/export const PreviewFrame=memo\(/);
