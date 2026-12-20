@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {filterAssets,reuseLevelOf,REUSE_LEVELS} from '../assets/core/catalog.js';
 import {createWorkbenchState,DEFAULT_FILTERS,setCatalogReuse,resetCatalogFilters,hasActiveCatalogFilters} from '../assets/core/workbench-state.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 
 const sample=(extra={})=>{
   const base={
@@ -49,7 +50,7 @@ test('状态协议：reuse 属于默认筛选，可设置、校验并随重置�
 });
 
 test('目录控件渲染复用程度筛选，级别标签与核心枚举一致',()=>{
-  const jsx=readFileSync(new URL('../src/react-workbench.jsx',import.meta.url),'utf8');
+  const jsx=readWorkbenchSource();
   const css=readFileSync(new URL('../assets/ui/directory-controls.css',import.meta.url),'utf8');
   assert.ok(jsx.includes('id="reuse-filter"'));
   assert.ok(jsx.includes('按复用程度筛选'));

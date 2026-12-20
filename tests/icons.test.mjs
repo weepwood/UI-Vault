@@ -24,7 +24,7 @@ test('Lucide 精简 SVG 图标集与图标白名单一一对应',async()=>{
 test('主站只使用实际存在的 Lucide 图标，不混用字符形状',async()=>{
   const index=await read('index.html');
   const app=await read('assets/app.js');
-  const render=await read('assets/core/render.js');
+  const render=await read('src/typed/core/render.ts');
   const sprite=new Set(ICON_NAMES);
   const staticUses=[...index.matchAll(/<use href="\.\/assets\/icons\/lucide\.svg#([a-z0-9-]+)"/g)].map(x=>x[1]);
   const dynamicUses=[...[app,render].join('\n').matchAll(/iconMarkup\('([a-z0-9-]+)'\)/g)].map(x=>x[1]);

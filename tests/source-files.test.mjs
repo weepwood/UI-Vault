@@ -54,7 +54,7 @@ test('本地下载使用 UTF-8 Blob，保留正确的原始扩展名',()=>{
 });
 test('React 源码弹窗具有文件选择、按文件读取、复制和下载',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const dialog=await readFile(new URL('../src/components/ProjectDialog.jsx',import.meta.url),'utf8');
+  const dialog=await readFile(new URL('../src/typed/components/ProjectDialog.tsx',import.meta.url),'utf8');
   assert.match(dialog,/getSourceFiles\(asset\)/);
   assert.match(dialog,/className="source-file-browser"/);
   assert.match(dialog,/source-tree-current/);

@@ -58,8 +58,8 @@ test('每个风格都有独立 HTML 源码与对应 Markdown 指南',()=>{
 });
 
 test('项目资料弹窗包含按需加载的 Design.md、复制和下载',()=>{
-  const dialog=file('src/components/ProjectDialog.jsx');
-  const reader=file('src/components/DesignGuide.jsx');
+  const dialog=file('src/typed/components/ProjectDialog.tsx');
+  const reader=file('src/typed/components/DesignGuide.tsx');
   assert.ok(dialog.includes('设计指南'));
   assert.ok(dialog.includes('design-guide'));
   assert.ok(reader.includes('downloadSourceText'));

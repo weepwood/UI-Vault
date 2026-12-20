@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('设备选择器与说明按钮之间放置搜索图标，快捷键打开中央面板',()=>{
   const html=read('index.html');
-  const react=read('src/react-workbench.jsx');
+  const react=readWorkbenchSource();
   const toolbar=read('assets/ui/preview-toolbar.css');
   assert.match(html,/id="preview-search"[^>]*aria-controls="compact-search-dialog"/);
   assert.ok(html.indexOf('id="viewport-controls"')<html.indexOf('id="preview-search"'));
@@ -37,7 +38,7 @@ test('项目目录、结果数量、排序和标签筛选结构完整',()=>{
 
 test('项目控件紧凑显示、下拉可用且适配深色和小屏幕',()=>{
   const css=read('assets/styles.css')+'\n'+read('assets/ui/directory-controls.css');
-  const dropdown=read('src/components/WorkbenchSelect.jsx');
+  const dropdown=read('src/typed/components/WorkbenchSelect.tsx');
   assert.match(css,/[.]project-panel [.]list-controls [.]project-controls-heading/);
   assert.match(css,/[.]project-panel [.]result-count/);
   assert.match(css,/[.]project-panel [.]directory-tools [.]select-trigger/);

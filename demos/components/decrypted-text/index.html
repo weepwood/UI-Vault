@@ -35,43 +35,62 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 /* UI Vault 单文件参数协议 */
 const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
 const fields=[{"key":"text","label":"目标文案 · 最多 24 字","type":"text","maxLength":24,"default":"信号已锁定，欢迎回来"},{"key":"perChar","label":"逐字间隔","type":"number","min":20,"max":240,"default":90,"unit":"ms"},{"key":"hold","label":"乱码停留","type":"number","min":0,"max":1200,"default":260,"unit":"ms"}];
-function validParameter(field,value){
-  if(field.type==='text')return typeof value==='string'&&value.trim().length>0&&
-    Array.from(value).length<=field.maxLength&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
-  if(field.type==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
-  if(field.type==='number')return Number.isInteger(value)&&value>=field.min&&value<=field.max&&(!field.step||(value-field.min)%field.step===0);
-  if(field.type==='boolean')return typeof value==='boolean';
-  if(field.type==='enum')return typeof value==='string'&&field.options.includes(value);
-  return false;
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
 }
-function normalizeParameters(fields,values,{complete=false}={}){
-  if(!values||typeof values!=='object'||Array.isArray(values))throw new TypeError('参数必须为对象');
-  const result={};
-  for(const [key,value] of Object.entries(values)){
-    const field=fields.find(item=>item.key===key);
-    if(!field||!validParameter(field,value))throw new TypeError('无效参数：'+key);
-    result[key]=field.type==='color'?value.toLowerCase():value;
-  }
-  if(complete&&fields.some(field=>!Object.hasOwn(result,field.key)))throw new TypeError('缺少参数');
-  return result;
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
 }
-function parameterMessage(action,requestId,values,assetId){
-  return {channel:PARAMETER_CHANNEL,version:PARAMETER_VERSION,assetId,action,requestId,...(values===undefined?{}:{values})};
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
 }
-function validParameterMessage(data,actions,assetId){
-  return !!data&&data.channel===PARAMETER_CHANNEL&&data.version===PARAMETER_VERSION&&data.assetId===assetId&&actions.includes(data.action)&&typeof data.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(data.requestId);
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
 }
-function installParameterBridge(assetId,fields,{read,apply,reset}){
-  if(window.parent===window)return;
-  window.addEventListener('message',event=>{
-    if(event.source!==window.parent||event.origin!==location.origin||!validParameterMessage(event.data,['read','apply','reset'],assetId))return;
-    const {action,requestId,values}=event.data;
-    try{
-      if(action==='apply')apply(normalizeParameters(fields,values,{complete:true}));
-      else if(action==='reset')reset();
-      event.source.postMessage(parameterMessage('state',requestId,normalizeParameters(fields,read(),{complete:true}),assetId),event.origin);
-    }catch{event.source.postMessage(parameterMessage('error',requestId,undefined,assetId),event.origin);}
-  });
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
 }
 const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
 const initialParameters=null; /* UI Vault preset */

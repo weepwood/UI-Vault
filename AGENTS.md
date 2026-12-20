@@ -36,7 +36,7 @@ UI Vault 是长期维护的个人 UI 资产库，用于收藏、预览和复用�
 | 精调某个外部 UI | 在 `demos/curated/<id>/` 手工实现，见下文「手工精选实验」 |
 | 增加 UI 类别 | 修改 `content/categories.json`，不需要改页面导航代码 |
 | 统一设计规范 / 新增主题 | 在 `content/tokens/` 添加 Token 并关联到资产 JSON；不要写死进全站 CSS |
-| 修改工作台功能 | 改 `src/components/`、`src/useWorkbench.js`、`src/react-workbench.jsx` 及对应测试 |
+| 修改工作台功能 | 改 `src/typed/components/`、`src/typed/useWorkbench.ts`、`src/typed/react-workbench.tsx` 及对应测试 |
 | 修改设计规则 | 改 `DESIGN.md` 对应章节，并在 `docs/DESIGN-HISTORY.md` 追加记录 |
 
 ---
@@ -62,12 +62,12 @@ UI Vault 是长期维护的个人 UI 资产库，用于收藏、预览和复用�
 
 ### 架构边界
 
-9. 主站唯一的状态协调点是 `src/useWorkbench.js`（React Hooks + `useReducer`，纯状态转换在 `src/workbench-reducer.js`）；组件入口是 `src/react-workbench.jsx`；界面按职责拆分在 `src/components/`。
-10. `assets/app.js` 只负责静态页面版本校验和 `mountWorkbench()`。**禁止**在这里恢复项目筛选、路由、设置或 iframe 的原生 DOM 控制逻辑。
+9. 主站唯一的状态协调点是 `src/typed/useWorkbench.ts`（React Hooks + `useReducer`，纯状态转换在 `src/typed/workbench-reducer.ts`）；组件入口是 `src/typed/react-workbench.tsx`；界面按职责拆分在 `src/typed/components/`。
+10. `src/typed/app.ts` 生成的 `assets/app.js` 只负责静态页面版本校验和 `mountWorkbench()`。**禁止**在这里恢复项目筛选、路由、设置或 iframe 的原生 DOM 控制逻辑。
 11. React 单根通过 Portals 挂载到 `index.html` 原有的三栏容器。保留旧 DOM 锚点和 CSS class；修改壳层结构时，必须同时更新快照和兼容测试。
 12. `PreviewFrame` 必须保持 iframe 节点稳定：收藏、筛选、调整字体、切换设置、改变窗口大小都不应触发重新加载。
 13. `demos/`、`subprojects/` 和页面镜像不需要使用 React，也不加入主站构建，继续按白名单发布各自的静态文件。不同 Demo 禁止运行时跨目录 import，独立跨仓项目不能依赖 UI-Vault 的业务 Bundle。iframe 新权限只能在资产 `previewCapabilities` 声明，并经 schema 和运行时白名单校验；不得引入 `allow-same-origin`。
-14. `assets/core/` 放可测试的纯函数（检索、状态、路由、存储协议、预览计算），继续被 React 层复用。
+14. `src/typed/core/` 放可测试的纯函数（检索、状态、路由、存储协议、预览计算），继续被 React 层复用。
 
 存储可靠性：读取 `localStorage` / `sessionStorage` 对象本身也可能抛出异常，必须放在 `try` 内；不可用时保持会话可操作，写入失败不得报告已持久化。见 [docs/SETTINGS.md](docs/SETTINGS.md) 与 `tests/storage-resilience.test.mjs`。
 
@@ -79,7 +79,7 @@ UI Vault 是长期维护的个人 UI 资产库，用于收藏、预览和复用�
 
 ### 图标
 
-18. 主站图标只用 Lucide SVG 子集（`assets/icons/lucide.svg`、`assets/core/icons.js`），规则见 [DESIGN.md §6](DESIGN.md#6-图标) 和 [docs/ICONOGRAPHY.md](docs/ICONOGRAPHY.md)。
+18. 主站图标只用 Lucide SVG 子集（`assets/icons/lucide.svg`、`src/typed/core/icons.ts`），规则见 [DESIGN.md §6](DESIGN.md#6-图标) 和 [docs/ICONOGRAPHY.md](docs/ICONOGRAPHY.md)。
 
 ### 验证与提交
 
@@ -155,7 +155,7 @@ Frame Lab 的 12 项资产依赖主站共享 reference-shell CSS/JS，不得标�
 - 学习参考与可再分发资产的许可边界分开；原参考素材不因未核实授权自动删除，不推断根 MIT 适用于第三方。单文件复制必须显式 copyable:true；其他源码展示按白名单。
 - 目录标签仅依据明确命名/来源；虚拟滚动恢复首行 ID；5000 项压力测试使用合成夹具。不要把 HTTP、iframe load/timeout 当作可交互证据。
 - 参数编辑只用于登记资产；白名单 CSS/消息协议、保留断点和默认值、显式导入确认；不自动应用导入文件，不重建 iframe。实测应用、重置、撤销、超时恢复；不降低现有延迟及几何门禁。
-- TypeScript 的维护源码位于 src/typed 与 scripts/typed；原 JS/JSX/MJS 和声明是兼容产物，修改后执行 types:sync。严格索引检查、精确可选属性检查、TS Lint、运行时校验和逐字节一致性均保留。主站尚为混合源码；不机械迁移独立 Demo。
+- TypeScript 的维护源码位于 src/typed 与 scripts/typed；原 JS/JSX/MJS 和声明是兼容产物，修改后执行 types:sync。严格索引检查、精确可选属性检查、TS Lint、运行时校验和逐字节一致性均保留。主站入口、组件、Hooks 与核心函数均维护 TypeScript 源码，不机械迁移独立 Demo。
 - Registry 仍是 v1 源码快照协议，不自动安装依赖/执行源码/覆盖宿主；资产 ID、锁、依赖闭包、路径及 SHA-256 保持向后兼容。框架适配改动必须走独立 Registry runtime 验收（真实复制、编译、浏览器操作）；Vue 源码 ZIP 使用真实锁与独立 CI。版本指纹不是签名。浏览器与 CLI 共用公开索引校验；旧索引可缺少文件摘要，但真实安装内容和锁仍须校验。
 - 公开类型化 React 资产优先在 scripts/lib/component-assets.mjs 登记（生成路径、依赖闭包、公开文件）；预览必须直接使用实际组件。使用 types:sync / typecheck、完整 Registry 闭包和真实浏览器验收；新依赖固定版本并登记实际许可。动效和排序不得绕过宿主业务状态。
 - 私有历史锁与证据只读，新增试验用独立 Git 外目录；最终运行证据必须关联准确快照和实际提交/源码摘要。保留 Chromium、WebKit 和无障碍门禁；Windows 和 Firefox 按需独立诊断，不自动更新基线。

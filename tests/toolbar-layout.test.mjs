@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('原站入口保留，Topbar 不再渲染影响高度的沙箱说明',()=>{
-  const toolbar=read('src/components/PreviewToolbar.jsx');
-  const frame=read('src/components/PreviewFrame.jsx');
+  const toolbar=read('src/typed/components/PreviewToolbar.tsx');
+  const frame=read('src/typed/components/PreviewFrame.tsx');
   const legacy=read('assets/core/workbench.js');
   const css=read('assets/styles.css')+'\n'+read('assets/ui/directory-controls.css');
   assert.doesNotMatch(toolbar,/topbar-embed-notice/);
@@ -23,7 +24,7 @@ test('原站入口保留，Topbar 不再渲染影响高度的沙箱说明',()=>{
 
 test('目录标题并排时与 Topbar 对齐，堆叠时保留单行高度',()=>{
   const html=read('index.html');
-  const react=read('src/react-workbench.jsx');
+  const react=readWorkbenchSource();
   const css=read('assets/styles.css')+'\n'+read('assets/ui/directory-controls.css');
   const toolbarCss=read('assets/ui/preview-toolbar.css');
   assert.match(toolbarCss,/--workbench-toolbar-height:56px/);
@@ -43,11 +44,11 @@ test('目录标题并排时与 Topbar 对齐，堆叠时保留单行高度',()=>
 });
 
 test('目录栏使用 ResizeObserver 跟随 Topbar 的真实盒子高度',()=>{
-  const react=read('src/react-workbench.jsx');
+  const react=readWorkbenchSource();
   assert.match(react,/nodes\.topbar/);
   assert.match(react,/nodes\.listControls/);
   assert.match(react,/new ResizeObserver\(entries=>sync\(entries\[0\]\)\)/);
-  assert.match(react,/entry\?\.borderBoxSize/);
+  assert.match(react,/entry\.borderBoxSize/);
   assert.match(react,/controls\.style\.setProperty\('--list-controls-height',height\+'px'\)/);
   assert.match(react,/controls\.style\.removeProperty\('--list-controls-height'\)/);
 });

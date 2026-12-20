@@ -15,7 +15,7 @@ export interface MaterialValues {
 export type MaterialKey=keyof MaterialValues;
 export type MaterialNumberKey={ [K in MaterialKey]:MaterialValues[K] extends number?K:never }[MaterialKey];
 export interface MaterialField { key:MaterialKey; label:string; type:'color'|'boolean'|'number'; default:string|number|boolean; min?:number; max?:number; step?:number; unit?:string }
-import {WARM_LAYOUT_FIELDS,normalizeParameters,warmLayoutCssValues} from '../../assets/core/demo-parameters.js';
+import {WARM_LAYOUT_FIELDS,normalizeParameters,warmLayoutCssValues} from '../core/demo-parameters.js';
 type LegacyField=Omit<MaterialField,'key'>&{key:string;group?:string};
 const legacyFields=WARM_LAYOUT_FIELDS as readonly LegacyField[];
 const expectedKinds={
@@ -38,7 +38,7 @@ export function normalizeMaterial(values:unknown,options?:{complete?:true}):Mate
 export function normalizeMaterial(values:unknown,options:{complete:false}):Partial<MaterialValues>;
 export function normalizeMaterial(values:unknown,{complete=true}:{complete?:boolean}={}):Partial<MaterialValues>{
  // Legacy validator checks every key and value, and completeness when requested.
- return normalizeParameters(MATERIAL_FIELDS,values,{complete}) as Partial<MaterialValues>;
+ return normalizeParameters(MATERIAL_FIELDS as import("../core/demo-parameters.js").ParameterSchema,values,{complete}) as Partial<MaterialValues>;
 }
 export function materialStyle(values:MaterialValues):{backgroundColor:string;backgroundImage:string;boxShadow:string}{
  const normalized=normalizeMaterial(values);

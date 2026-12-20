@@ -22,6 +22,6 @@ export const componentAssets=[
 ];
 export function componentGeneratedEntries(){
  const files=[...new Set(componentAssets.flatMap(asset=>paths(asset.sources)))];
- return files.map(path=>[path.replace('src/components/','src/typed/'),path]);
+ return files.map(path=>[path.replace('src/components/','src/typed/components/'),path]);
 }
 export function componentPublicFiles(){return [...new Set(componentAssets.flatMap(asset=>asset.publicFiles))];}

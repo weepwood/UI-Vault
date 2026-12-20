@@ -2,13 +2,14 @@
 // 依赖：tests/helpers/jsx-register.mjs（esbuild JSX 钩子）与 react-harness（happy-dom + act）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { render, fire } from './helpers/react-harness.mjs';
+import { render, fire, setupReactDom } from './helpers/react-harness.mjs';
 import { Icon } from '../src/components/Icon.jsx';
 import { PreviewFrame } from '../src/components/PreviewFrame.jsx';
 import { WorkbenchSelect } from '../src/components/WorkbenchSelect.jsx';
 import { ProjectList, ProjectRow } from '../src/components/ProjectList.jsx';
 import { SearchField } from '../src/components/SearchField.jsx';
 import { CompactSearchPanel } from '../src/components/CompactSearchPanel.jsx';
+import { useCommandPalette } from '../src/useCommandPalette.js';
 import { useCatalogResults } from '../src/useCatalogResults.js';
 
 const labels = { component: '组件', style: '风格', reference: '参考', all: '全部资源' };
@@ -368,4 +369,28 @@ test('同主题目录默认精简，搜索、筛选、收藏及当前预览仍�
     rerender(<Probe value={{...state,favoritesOnly:true,favorites:new Set([alternate.id])}}/>);
     assert.deepEqual(observed.filtered.map(a=>a.id),[alternate.id]);
   }finally{unmount();}
+});
+
+test('命令面板支持直接派发到 document 的快捷键并在退场时重新打开', () => {
+  function Palette({nodes}) {
+    const {compactSearchOpen,searchMounted}=useCommandPalette({
+      nodes,mobile:false,menuOpen:false,settingsActive:false,menu:()=>{},closeDirectoryAndRestoreFocus:()=>{}
+    });
+    return <output>{compactSearchOpen?'打开':searchMounted?'退场':'关闭'}</output>;
+  }
+  setupReactDom();
+  const doc=document;
+  const nodes={shell:doc.createElement('div'),skipLink:doc.createElement('a'),dialog:doc.createElement('dialog')};
+  const panel=render(<Palette nodes={nodes}/>);
+  try {
+    fire(doc,'keydown',{key:'k',ctrlKey:true});
+    assert.equal(panel.container.textContent,'打开');
+    fire(doc,'keydown',{key:'Escape'});
+    assert.equal(panel.container.textContent,'退场');
+    fire(doc,'keydown',{key:'k',ctrlKey:true});
+    assert.equal(panel.container.textContent,'打开');
+    assert.equal(nodes.shell.hasAttribute('inert'),true);
+  } finally {
+    panel.unmount();
+  }
 });

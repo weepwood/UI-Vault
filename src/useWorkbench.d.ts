@@ -1,0 +1,53 @@
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { WorkbenchSession } from './workbench-reducer.js';
+import type { SortMode, GroupMode, FacetKey, WorkbenchFilters } from './typed/core/workbench-state.js';
+import type { WorkbenchView, HistoryMode } from './typed/core/workbench-router.js';
+import type { ExternalEvidenceRow } from './typed/core/preview-ready.js';
+type NavigationOptions = {
+    historyMode?: HistoryMode;
+};
+import { workbenchReducer } from './workbench-reducer.js';
+export { workbenchReducer };
+/**
+ * 全工作台唯一 React 状态源：
+ * Session + 过滤器 + 收藏 + 偏好 + 视图 + 移动导航。
+ * 浏览器历史、持久化和主题是 Store 外部副作用，统一由 Hooks 执行。
+ */
+export declare function useWorkbench(): {
+    state: WorkbenchSession;
+    filtered: import("./typed/workbench-types.js").Asset[];
+    tags: string[];
+    facets: import("./typed/core/catalog.js").CatalogFacetOptions;
+    filteredActive: boolean;
+    previewHealthSnapshot: {
+        assets: Record<string, ExternalEvidenceRow>;
+    } | null;
+    notice: string;
+    noticeRevision: number;
+    notify: (message: string) => void;
+    dispatch: import("react").ActionDispatch<[action: import("./workbench-reducer.js").WorkbenchAction]>;
+    retryCatalog: () => void;
+    openView: (view: WorkbenchView, { historyMode }?: NavigationOptions) => void;
+    leaveSettings: () => void;
+    selectAsset: (id: string, options?: NavigationOptions) => void;
+    filter: (kind: string, value?: unknown) => void;
+    changeSearch: (value: string) => void;
+    changeSort: (value: SortMode) => void;
+    changeTag: (value: unknown) => void;
+    changeReuse: (value: string) => void;
+    changeFacet: (key: FacetKey, value: unknown) => void;
+    changeGroup: (value: GroupMode) => void;
+    applyPreset: (filters: Partial<WorkbenchFilters>) => void;
+    clearFacets: () => void;
+    reset: () => void;
+    favorite: (id?: string) => void;
+    changePreference: (key: string, value: unknown) => void;
+    resetPreferences: () => void;
+    changePreview: (value: unknown) => void;
+    changeCustomWidth: (value: unknown) => void;
+    changeVersion: (id: string) => void;
+    menu: (value: boolean) => void;
+    copyText: (text: string, message: string) => Promise<boolean>;
+    copyLink: () => void;
+    copySource: (id: string) => Promise<void>;
+};

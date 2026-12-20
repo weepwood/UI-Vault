@@ -19,10 +19,10 @@ const shared = {
 };
 
 await Promise.all([
-  build({...shared,format:'iife',entryPoints:[resolve(ROOT,'src/source-highlight-worker.js')],outfile:resolve(ROOT,'assets/source-highlight-worker.js')}),
+  build({...shared,format:'iife',entryPoints:[resolve(ROOT,'src/typed/source-highlight-worker.ts')],outfile:resolve(ROOT,'assets/source-highlight-worker.js')}),
   build({
     ...shared,
-    entryPoints:[resolve(ROOT,'src/react-workbench.jsx')],
+    entryPoints:[resolve(ROOT,'src/typed/react-workbench.tsx')],
     outfile:resolve(ROOT,'assets/react-workbench.js')
   }),
   build({

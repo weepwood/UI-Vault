@@ -3,7 +3,7 @@ import {mkdir,writeFile,rm,realpath,lstat,readFile,readdir} from 'node:fs/promis
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {validRegistryRuntimeName,validRegistryFilePath,readRegistryIndex,assertRegistryModuleMatchesIndex} from '../../assets/core/registry-browser.js';
+import {validRegistryRuntimeName,validRegistryFilePath,readRegistryIndex,assertRegistryModuleMatchesIndex} from '../../src/typed/core/registry-browser.js';
 const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
 const safePath=(value:unknown):value is string=>validRegistryFilePath(value);
 export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly string[]):InstallPlan{

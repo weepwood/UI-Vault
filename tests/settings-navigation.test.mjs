@@ -25,9 +25,9 @@ test('设置视图内部为两栏：分类导航与当前分类详情',()=>{
 });
 
 test('设置分类由 React 状态切换，预览保持挂载',()=>{
- const settings=read('src/components/SettingsPanel.jsx');
- const react=read('src/react-workbench.jsx');
- const preview=read('src/components/PreviewFrame.jsx');
+ const settings=read('src/typed/components/SettingsPanel.tsx');
+ const react=read('src/typed/react-workbench.tsx');
+ const preview=read('src/typed/components/PreviewFrame.tsx');
  assert.match(settings,/const \[section,setSection\]=useState\('appearance'\)/);
  assert.match(settings,/setSection\(id\)/);
  assert.match(settings,/hidden={!active}/);

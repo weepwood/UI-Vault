@@ -96,6 +96,6 @@ test('本地设计资源通过清单获得受控的新标签页权限',async()=>
 });
 
 test('React 导航为设计资源提供 Lucide 图标',async()=>{
-  const jsx=await readFile(join(ROOT,'src/components/CategoryNavigation.jsx'),'utf8');
+  const jsx=await readFile(join(ROOT,'src/typed/components/CategoryNavigation.tsx'),'utf8');
   assert.ok(jsx.includes("resource:'book-open'"));
 });

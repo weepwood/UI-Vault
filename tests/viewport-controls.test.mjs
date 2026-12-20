@@ -31,10 +31,10 @@ test('设备选择弹层不占用工具栏宽度，并适配小屏与深色主�
 });
 
 test('Lucide Scan 与紧凑按钮、完整信息面板的视觉协议',()=>{
-  const toolbar=read('src/components/ViewportSwitcher.jsx');
+  const toolbar=read('src/typed/components/ViewportSwitcher.tsx');
   const css=read('assets/ui/preview-toolbar.css');
   const sprite=read('assets/icons/lucide.svg');
-  const registry=read('assets/core/icons.js');
+  const registry=read('src/typed/core/icons.ts');
   assert.match(toolbar,/mode:'fluid',icon:'scan',name:'自适应'/);
   assert.match(sprite,/<symbol id="scan" viewBox="0 0 24 24">/);
   assert.match(registry,/'scan'/);
@@ -49,13 +49,13 @@ test('Lucide Scan 与紧凑按钮、完整信息面板的视觉协议',()=>{
 
 test('设备切换器按点击展开，保留键盘与焦点，支持自定义宽度',()=>{
  const app=read('assets/app.js');
- const component=read('src/components/ViewportSwitcher.jsx');
- const preview=read('src/components/PreviewFrame.jsx');
- const shell=read('src/react-workbench.jsx');
+ const component=read('src/typed/components/ViewportSwitcher.tsx');
+ const preview=read('src/typed/components/PreviewFrame.tsx');
+ const shell=read('src/typed/react-workbench.tsx');
  assert.match(app,/mountWorkbench\(\)/);
  for(const token of ['function ViewportSwitcher',"event.key==='Escape'",
    "'ArrowDown','ArrowUp','Home','End'",
-   'data-preview-size={item.mode}','aria-pressed={String(mode===item.mode)}',
+   'data-preview-size={item.mode}',"aria-pressed={mode===item.mode?'true':'false'}",
    'trigger.current?.focus','onClick={event=>setExpanded(state=>!state,inputFor(event))}',
    'onCustomWidth(Number(draft))','calculatePreviewLayout']){
    assert.ok(component.includes(token),'设备选择器缺少：'+token);
@@ -69,16 +69,16 @@ test('设备切换器按点击展开，保留键盘与焦点，支持自定义�
 });
 
 test('Tab 保留面板内原生顺序，自定义宽度可由键盘到达',()=>{
- const component=read('src/components/ViewportSwitcher.jsx');
+ const component=read('src/typed/components/ViewportSwitcher.tsx');
  assert.doesNotMatch(component,/event.key==='Tab'[^\n]*setExpanded/);
  assert.match(component,/onBlur=\{event=>\{if\(!event\.currentTarget\.contains\(event\.relatedTarget\)\)setExpanded\(false,lastPointer.current\)/);
- assert.match(component,/event.target!==trigger.current&&!buttons.current.includes\(event.target\)/);
+ assert.match(component,/event.target!==trigger.current&&!buttons.current.includes\(event.target as HTMLButtonElement\)/);
  assert.match(component,/index<0\?\(event.key==='ArrowDown'\?0:last\)/);
  assert.doesNotMatch(component,/aria-haspopup="true"/);
 });
 
 test('设备菜单用单一真实节点接管动画，语义关闭不等待退场',()=>{
- const component=read('src/components/ViewportSwitcher.jsx');
+ const component=read('src/typed/components/ViewportSwitcher.tsx');
  const css=read('assets/ui/preview-toolbar.css');
  assert.equal(component.match(/id="viewport-options"/g).length,1);
  assert.match(component,/inert=\{!expanded\} aria-hidden=\{!expanded\}/);

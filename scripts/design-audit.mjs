@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { ROOT } from './lib/catalog.mjs';
 import { auditContrast } from './lib/contrast.mjs';
 const [css,html,app,reactSource,hooks,toolbar,preview,dialog,settings]=await Promise.all([
-  'assets/styles.css','index.html','assets/app.js','src/react-workbench.jsx',
-  'src/useWorkbench.js','src/components/PreviewToolbar.jsx','src/components/PreviewFrame.jsx',
-  'src/components/ProjectDialog.jsx','src/components/SettingsPanel.jsx'
+  'assets/styles.css','index.html','src/typed/app.ts','src/typed/react-workbench.tsx',
+  'src/typed/useWorkbench.ts','src/typed/components/PreviewToolbar.tsx','src/typed/components/PreviewFrame.tsx',
+  'src/typed/components/ProjectDialog.tsx','src/typed/components/SettingsPanel.tsx'
 ].map(p=>readFile(join(ROOT,p),'utf8')));
 const errors=[];
 for(const row of auditContrast(css)){

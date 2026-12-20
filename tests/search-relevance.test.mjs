@@ -77,16 +77,16 @@ test('标签候选可以从搜索结果集合生成并保留当前已选择标�
 
 test('搜索输入不再出现独立黑色焦点边框，并支持清除、回车和预览稳定',()=>{
   const css=read('assets/ui/controls.css');
-  const react=read('src/react-workbench.jsx');
-  const search=read('src/components/SearchField.jsx');
-  const hooks=read('src/useWorkbench.js');
+  const react=read('src/typed/react-workbench.tsx');
+  const search=read('src/typed/components/SearchField.tsx');
+  const hooks=read('src/typed/useWorkbench.ts');
   assert.match(css,/\.search-field input:focus,\.search-field input:focus-visible\s*\{\s*outline:none/);
   assert.match(css,/\.search-field:focus-within/);
   assert.match(search,/className="search-clear"/);
   assert.match(search,/event.key==='Escape'&&value/);
   assert.match(search,/event.key==='Enter'&&value.trim\(\)/);
   assert.match(react,/query={state.query}/);
-  assert.match(read('src/workbench-reducer.js'),/case 'query':setCatalogQuery\(next,action.value\);return next;/);
+  assert.match(read('src/typed/workbench-reducer.ts'),/case 'query':setCatalogQuery\(next,action.value\);return next;/);
   // 具体标签候选行为由 React 行为测试覆盖，保留主工作台使用共享筛选 Hook 的集成守卫。
   assert.match(hooks,/const \{filtered,tags,facets\}=useCatalogResults\(state\)/);
 });

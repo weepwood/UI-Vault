@@ -6,19 +6,27 @@
 
 ```text
 index.html                  三栏结构 / 元数据 / 无脚本初始容器
-assets/app.js               仅负责版本错配检测和 mountWorkbench()
-src/react-workbench.jsx     单根 React + Portals / 列表 / 分类 / 全局交互
-src/useWorkbench.js         useReducer 统一 Store + 副作用 Hooks
-src/components/
-  WorkbenchSelect.jsx       排序、标签和设置共用的 React 可访问下拉
-  PreviewToolbar.jsx        顶部项目、收藏、复制、设备菜单、移动入口
-  PreviewFrame.jsx          memo iframe、设备尺寸、ResizeObserver
-  ProjectDialog.jsx         原生 dialog + React tab + 源码请求取消
-  SettingsPanel.jsx         两栏设置、主题、字体、密度及浏览体验
-assets/core/                纯资源过滤、状态转换、偏好/收藏持久化
+src/typed/app.ts            仅负责版本错配检测和 mountWorkbench()
+src/typed/react-workbench.tsx     单根 React + Portals / 列表 / 分类 / 全局交互
+src/typed/useWorkbench.ts         useReducer 统一 Store + 副作用 Hooks
+src/typed/components/
+  WorkbenchSelect.tsx       排序、标签和设置共用的 React 可访问下拉
+  PreviewToolbar.tsx        顶部项目、收藏、复制、设备菜单、移动入口
+  PreviewFrame.tsx          memo iframe、设备尺寸、ResizeObserver
+  ProjectDialog.tsx         原生 dialog + React tab + 源码请求取消
+  SettingsPanel.tsx         两栏设置、主题、字体、密度及浏览体验
+src/typed/core/                纯资源过滤、状态转换、偏好/收藏持久化
 assets/ui/*.css             组件共享 CSS 与响应式覆盖
 demos/                      HTML、Vue、React 与镜像保持独立
 ```
+
+## TypeScript 开发流程
+
+工作台与高亮 Worker 由 esbuild 直接打包 TS 和 TSX。源码中的相对导入沿用 `.js` 和 `.jsx` 扩展名，TypeScript 与 esbuild 会在 `src/typed/` 内解析到对应源码。类型专用模块以 `-types.ts` 结尾，通过 `import type` 引用。
+
+1. 在 `src/typed/` 修改应用，或在 `scripts/typed/` 修改已迁移的 Registry 模块。
+2. 运行 `npm run types:sync`。生成器维护 `assets/app.js`、`assets/core/`、`src/` 下的兼容入口和组件，以及已登记单文件 Demo 中标记的参数协议段。独立 Demo 保留各自的技术栈。
+3. 运行 `npm run typecheck`。主配置严格检查源码和类型用例，逐字节核对生成结果，再通过 `tsconfig.compat.json` 单独检查兼容声明的导入。运行 `npm run check` 验证行为和静态构建。
 
 ## 核心设计约束
 

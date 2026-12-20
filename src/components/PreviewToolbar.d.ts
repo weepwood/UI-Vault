@@ -1,0 +1,30 @@
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { Asset, Labels, PreviewMode, Choose, Action, CopyText, Notify } from '../typed/workbench-types.js';
+import { ViewportSwitcher } from './ViewportSwitcher.jsx';
+export { ViewportSwitcher };
+export declare function PreviewToolbar({ asset, effectiveAsset, missingAssetId, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId, onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen, onParameters, parametersOpen, onCopyText, notify }: {
+    asset: Asset | null;
+    effectiveAsset?: Asset | null | undefined;
+    missingAssetId: string | null;
+    labels: Labels;
+    previewMode: PreviewMode;
+    customWidth: number;
+    onChangePreview: Choose;
+    onCustomWidth: (width: number) => void;
+    stageElement: HTMLElement;
+    versionId?: string;
+    onChangeVersion: Choose;
+    privateViewId: string;
+    onPrivateView: Choose;
+    liked: boolean;
+    onFavorite: Action;
+    onInfo: Action;
+    onMenu: Action;
+    menuOpen: boolean;
+    onSearch: Action;
+    searchOpen?: boolean;
+    onParameters?: Action | undefined;
+    parametersOpen?: boolean;
+    onCopyText: CopyText;
+    notify: Notify;
+}): import("react").JSX.Element;
