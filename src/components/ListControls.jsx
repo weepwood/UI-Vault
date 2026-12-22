@@ -28,7 +28,7 @@ function facetLabel(key, value, projects) {
         return projects.find(project => project.id === value)?.name || value;
     return value;
 }
-export function ListControls({ state, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseLevels, count, toolsRoot, onDensity }) {
+export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseLevels, count, toolsRoot, onDensity }) {
     const [expanded, setExpanded] = useState(false);
     const [presets, setPresets] = useState(() => readFilterPresets());
     const [presetName, setPresetName] = useState('');
@@ -119,6 +119,15 @@ export function ListControls({ state, facets, onSort, onFacet, onReuse, onClear,
           <UIIcon name="sliders-horizontal"/><span>筛选{activeCount ? ' · ' + activeCount : ''}</span>
         </button>
       </div>
+      {browse && <div className="directory-similar">
+        <select aria-label="跳至同类实现" value="" onChange={event => browse.locate(event.target.value)}>
+          <option value="" disabled>同类索引 · {browse.groups.length} 组</option>
+          {[...browse.sections].map(([section, entries]) => <optgroup key={section} label={section}>
+            {entries.map(item => <option key={item.id} value={item.id}>{item.name}（{item.count}）</option>)}
+          </optgroup>)}
+        </select>
+        <button type="button" onClick={browse.toggleAll}>{browse.allOpen ? '全部收起' : '全部展开'}</button>
+      </div>}
       {group !== 'none' && <div className="directory-group-status"><UIIcon name="folder"/><span>{groupOptions.find(option => option.value === group)?.label}</span><button type="button" onClick={() => onGroup('none')} aria-label="取消分组"><UIIcon name="x"/></button></div>}
       {presets.length > 0 && <div className="directory-preset-quick">
         <select aria-label="常用筛选方案" id="directory-preset" value={presetChoice} onChange={event => {

@@ -7,6 +7,9 @@
 .poster-inner{height:100%;display:grid;padding:var(--margin,7cqw);gap:3cqw;position:relative;grid-template-rows:auto auto minmax(0,1fr) auto;align-items:start}.masthead{display:flex;justify-content:space-between;align-items:start;gap:2cqw;border-bottom:1px solid currentColor;padding-bottom:2cqw;font:600 2.5cqw/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}.issue{font-variant-numeric:tabular-nums;white-space:nowrap}.headline{font:760 13cqw/.88 system-ui,-apple-system,sans-serif;letter-spacing:-.045em;text-transform:uppercase;overflow-wrap:normal}.headline span{display:block}.art{width:100%;height:100%;min-height:0;display:block;overflow:hidden}.foot{display:grid;grid-template-columns:2fr 1fr;gap:3cqw;border-top:1px solid currentColor;padding-top:2.4cqw;align-items:end}.foot p{font:500 2.65cqw/1.45 system-ui,-apple-system,sans-serif}.foot .index{font:700 7cqw/1 system-ui,sans-serif;text-align:right;letter-spacing:-.06em}.poster[data-mode=editorial] .poster-inner{grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:4cqw}.poster[data-mode=editorial] .masthead,.poster[data-mode=editorial] .headline,.poster[data-mode=editorial] .foot{grid-column:1/-1}.poster[data-mode=editorial] .headline{font:400 15cqw/.87 Georgia,"Times New Roman",serif;text-transform:none;letter-spacing:-.045em}.poster[data-mode=editorial] .art{grid-column:1/-1}.poster[data-mode=geometry] .poster-inner{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;gap:3cqw}.poster[data-mode=geometry] .masthead,.poster[data-mode=geometry] .art,.poster[data-mode=geometry] .headline,.poster[data-mode=geometry] .foot{grid-column:1/-1}.poster[data-mode=geometry] .art{grid-row:2}.poster[data-mode=geometry] .headline{grid-row:3;font-size:10cqw;letter-spacing:-.04em}.poster[data-mode=geometry] .headline span{display:inline}.poster[data-mode=geometry] .headline span+span::before{content:" "}.poster[data-grid=true] .poster-inner::after{content:"";position:absolute;inset:var(--margin,7cqw);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),var(--guide) calc(25% - 1px),var(--guide) 25%),repeating-linear-gradient(0deg,transparent 0,transparent calc(4cqw - 1px),var(--guide) calc(4cqw - 1px),var(--guide) 4cqw);border:1px solid var(--guide);pointer-events:none;z-index:2}
 .caption{width:min(100%,480px);display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px;flex-wrap:wrap}.controls{min-width:0;border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:14px}.field{display:grid;gap:6px;font-size:12px;font-weight:600;min-width:0}.field select{width:100%;min-width:0}.field input[type=range]{width:100%;margin:0;height:30px;accent-color:var(--accent)}.field-head{display:flex;justify-content:space-between;gap:8px}.field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}.palette{display:flex;gap:4px}.palette span{height:28px;flex:1;border:1px solid var(--line);border-radius:5px}.section{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}.check{display:flex;gap:8px;align-items:center;font-size:12px;min-height:44px}.check input{accent-color:var(--accent)}.seed{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12px}.seed strong{font:600 13px/1.4 ui-monospace,monospace}.note{font-size:12px;color:var(--muted);line-height:1.65}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 @media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.display{padding:12px}.top{padding:12px}.modes{width:100%}.modes button{flex:1;padding-inline:5px}}
+
+/* 预览优先 */
+.embedded main{padding:10px;margin:0 auto}.embedded main>header{display:none}.embedded main>section{margin-top:0}.embedded .top{padding:8px 12px}
 </style></head><body><main>
 <header><h1>构图标本 · 生成式编辑排版</h1><p class="hint">同一主题，以网格、编辑排版与几何构图表达不同的视觉重心。</p></header>
 <section class="shell" aria-label="编辑排版样例"><div class="top"><div><h2>FORM STUDIES / 01</h2><p class="hint">原创双语展览标本 · 可重复生成</p></div><div class="modes" role="group" aria-label="构图模式"><button id="grid" aria-pressed="true">理性网格</button><button id="editorial" aria-pressed="false">编辑排版</button><button id="geometry" aria-pressed="false">几何海报</button></div></div>
@@ -16,6 +19,8 @@
 <div class="field"><div class="field-head"><label for="density">图形密度</label><output id="density-value" for="density">6</output></div><input id="density" type="range" min="3" max="10" value="6" step="1"></div>
 <div class="section"><div class="seed"><span>图形种子</span><strong id="seed-value">0042</strong></div><button id="regenerate">生成下一构图</button><label class="check"><input type="checkbox" id="guides">显示构图网格</label><button id="reset">恢复初始标本</button></div><div class="section"><h2>设计说明</h2><p class="note" id="note">以清晰的文字层级、左对齐和规律间距建立秩序；图形在有界区域内重复与变化。</p><p class="note">只使用系统字体和程序图形，不加载外部字体、图片或素材。</p></div></section></div><p class="status" id="status" role="status">已应用理性网格。</p></section></main>
 <script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+
 const $=id=>document.getElementById(id),poster=$('poster'),art=$('art'),ns='http://www.w3.org/2000/svg';
 const palettes={paper:['#efece4','#202d35','#245d89','#b9c8c6','#d8b77f'],ember:['#f4e9d8','#342820','#ad3a29','#dba88c','#536a61'],night:['#20272d','#f1eadb','#d9ce68','#687f91','#b8b1a4']};
 const modes={grid:['理性网格','系统无衬线','以清晰的文字层级、左对齐和规律间距建立秩序；图形在有界区域内重复与变化。'],editorial:['编辑排版','系统衬线','以高反差标题和紧凑图文分隔形成编辑感；曲线与大面积负空间减弱机械网格。'],geometry:['几何海报','系统无衬线','让图形先于文字，利用重叠、尺度对比与偏心布局建立视觉重心。']};
@@ -59,4 +64,123 @@ for(const id of ['palette','margin','density','guides'])$(id).addEventListener('
 $('regenerate').addEventListener('click',()=>{seed=(seed+1)%10000;render();$('status').textContent='已生成种子 '+String(seed).padStart(4,'0')+' 的构图。';});
 $('reset').addEventListener('click',()=>{mode='grid';seed=42;$('palette').value='paper';$('margin').value=7;$('density').value=6;$('guides').checked=false;render();$('status').textContent='已恢复初始标本。';});
 render();
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"mode","label":"构图","type":"enum","options":["grid","editorial","geometry"],"choices":[{"value":"grid","label":"网格"},{"value":"editorial","label":"编辑"},{"value":"geometry","label":"几何"}],"default":"grid"},{"key":"palette","label":"色板","type":"enum","options":["paper","ember","night"],"choices":[{"value":"paper","label":"纸张"},{"value":"ember","label":"余烬"},{"value":"night","label":"夜色"}],"default":"paper"},{"key":"seed","label":"种子","type":"number","min":0,"max":9999,"default":42,"unit":"","step":1},{"key":"margin","label":"边距","type":"number","min":5,"max":11,"default":7,"unit":"%","step":1},{"key":"density","label":"密度","type":"number","min":3,"max":10,"default":6,"unit":"","step":1},{"key":"guides","label":"辅助线","type":"boolean","default":false}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("editorial-composition-study",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="editorial-composition-study";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindControls({
+  inputs:['palette','margin','density','guides'],buttons:['grid','editorial','geometry','regenerate','reset'],
+  read:()=>({mode,seed,palette:$('palette').value,margin:+$('margin').value,density:+$('density').value,guides:$('guides').checked}),
+  apply(next){
+    mode=next.mode;
+    seed=next.seed;
+    for(const k of ['palette','margin','density'])$(k).value=next[k];
+    $('guides').checked=next.guides;
+    render();
+  }
+});
+})();
 </script></body></html>

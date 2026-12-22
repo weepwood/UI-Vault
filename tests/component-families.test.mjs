@@ -48,3 +48,17 @@ test('业务家族跨技术来源，仍保留精确分类和资产边界',()=>{
   }
   assert.equal(componentFamilyOf(byId.get('stepper-lab')),undefined,'数值步进器不属于分步流程');
 });
+
+test('同一用途可跨分类发现，精确分类和收藏仍然生效',()=>{
+  for(const [query,ids] of [
+    ['网格特效',['dither-background','interactive-grid-lab']],
+    ['滚动编排',['sticky-card-stack-lab','pinned-horizontal-scroll-lab']],
+    ['图标坞',['dock-magnifier','dock-magnify-lab']],
+    ['验证码输入',['otp-input','otp-input-lab']]
+  ]){
+    const hits=filterAssets(assets,{query});
+    for(const id of ids)assert.ok(hits.some(row=>row.id===id),id);
+    assert.deepEqual(filterAssets(assets,{query,favoritesOnly:true},new Set([ids[0]])).map(row=>row.id),[ids[0]]);
+  }
+  assert.ok(!filterAssets(assets,{query:'网格特效',category:'effect'}).some(row=>row.id==='dither-background'));
+});

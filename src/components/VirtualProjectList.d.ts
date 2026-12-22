@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 export interface VirtualProjectListProps<T extends {
     id: string;
 }> {
+    jump?: {
+        id: string;
+    } | null | undefined;
     items: readonly T[];
     selectedId: string | null | undefined;
     scrollRoot: HTMLElement;
@@ -13,4 +16,4 @@ export interface VirtualProjectListProps<T extends {
 }
 export declare function VirtualProjectList<T extends {
     id: string;
-}>({ items, selectedId, scrollRoot, density, renderRow, grouped, sessionKey }: VirtualProjectListProps<T>): import("react").JSX.Element;
+}>({ items, jump, selectedId, scrollRoot, density, renderRow, grouped, sessionKey }: VirtualProjectListProps<T>): import("react").JSX.Element;

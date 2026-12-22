@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {MOTION_DEMOS,isMotionDemo,parameterSchemaFor,exportDemoParameters,normalizeParameters} from '../assets/core/demo-parameters.js';
 import {importParameterSnapshot} from '../assets/core/parameter-snapshot.js';
 import {searchCommandAssets} from '../assets/core/global-search.js';
-import {motionBridgeSource} from '../scripts/lib/motion-bridge.mjs';
+import {motionBridgeSource,nativeBridgeSource} from '../scripts/lib/motion-bridge.mjs';
 import {rhythms,canExportMotion,configuredMotionHtml,motionOptionsFor} from '../assets/core/motion-playground.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -12,7 +12,7 @@ const assets=Object.keys(MOTION_DEMOS).map(id=>JSON.parse(read('catalog/assets/'
 for(const asset of assets){
   test(asset.id+' 仅精确路径可调，独立协议、节奏、快照与默认参数一致',()=>{
     assert.ok(isMotionDemo(asset)&&asset.copyable);
-    assert.ok(read(asset.preview).includes(motionBridgeSource(asset.id)));
+    assert.ok(read(asset.preview).includes(MOTION_DEMOS[asset.id].nativeControls?nativeBridgeSource(asset.id):motionBridgeSource(asset.id)));
     for(const other of [{...asset,source:'external'},{...asset,preview:asset.preview+'?other'}]){
       assert.equal(parameterSchemaFor(other),null);
       assert.equal(isMotionDemo(other),false);
@@ -61,4 +61,22 @@ test('定制 HTML 只改唯一数据槽，拒绝档案、错版及不允许复�
   const custom=configuredMotionHtml(shine,values,read(shine.preview));
   assert.equal(custom.includes(values.text),false);
   assert.deepEqual(JSON.parse(custom.match(/const initialParameters=(.*);/)[1]),values);
+});
+
+test('原生滑块候选清单无重复，已接入列表与登记和导出字段一致',()=>{
+  const audit=read('docs/CONTROL-CANDIDATES.md');
+  const rows=[...audit.matchAll(/^\| `([a-z0-9-]+)` \| [^|]+ \| ([^|]+) \|/gm)];
+  assert.equal(rows.length,134);
+  assert.equal(new Set(rows.map(row=>row[1])).size,134);
+  const native=assets.filter(asset=>MOTION_DEMOS[asset.id].nativeControls);
+  const connected=rows.filter(row=>row.index<audit.indexOf('## 下一批'));
+  assert.deepEqual(connected.map(row=>row[1]).sort(),native.map(asset=>asset.id).sort());
+  for(const [,id,summary] of connected){
+    assert.equal(summary,MOTION_DEMOS[id].fields.map(field=>field.label).join('、'));
+  }
+  for(const [,id] of rows){
+    const asset=JSON.parse(read('catalog/assets/'+id+'.json'));
+    assert.equal(asset.source,'local');
+    assert.ok(read(asset.preview).includes('type="range"'),id);
+  }
 });

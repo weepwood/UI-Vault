@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
-import {isMotionDemo,parameterSchemaFor,normalizeParameters,parameterMessage,validParameterMessage} from '../core/demo-parameters.js';
+import {MOTION_DEMOS,isMotionDemo,parameterSchemaFor,normalizeParameters,parameterMessage,validParameterMessage} from '../core/demo-parameters.js';
 import {createParameterTransport} from '../core/parameter-transport.js';
 import type {CatalogAsset} from '../core/catalog-types.js';
 import type {ParameterMessage,ParameterSchema,ParameterValues} from '../core/demo-parameters.js';
@@ -28,6 +28,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
   const [autoApply,setAutoApply]=useState<boolean|undefined>(liveEditing);
   useEffect(()=>{
     const fileLifecycle=fileGeneration.current;
+    let acknowledged:(ParameterRequestToken & {revision:number})|null=null,queued=false;
     const transport=createParameterTransport<ParameterJob,ParameterRequestToken,ParameterJobResult>({
       send(job){
         const frame=document.querySelector<HTMLIFrameElement>('#preview-stage iframe[data-preview-frame="local"]');
@@ -39,7 +40,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
         frame.contentWindow.postMessage(parameterMessage(job.action,id,job.snapshot,asset.id),'*');
         return {id,frame};
       },
-      onState(state){setBusy(state.busy||state.queued);setBlocking(state.blocking);if(state.busy||state.queued)setStatus('正在同步最新参数…');},
+      onState(state){queued=state.queued;setBusy(state.busy||state.queued);setBlocking(state.blocking);if(state.busy||state.queued)setStatus('正在同步最新参数…');},
       onResult(job:LiveJob<ParameterJob>,result:ParameterJobResult,{queued}:{queued:boolean}){
         if(job.revision===revision.current&&!queued){setValues(result.values);setDrafts({});setStatus('已连接 · 参数已同步');}
         else if(!queued)setStatus('参数已编辑 · 尚未应用');
@@ -51,18 +52,32 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
       const entry=transport.current(),request=entry?.token;
       // message 事件数据属于外部输入：先按键读取，随后由 validParameterMessage 逐字段校验。
       const data=event.data as Partial<ParameterMessage>|null|undefined;
+      // 原生控件仅可请求一次回读。未应用的草稿、导入快照和排队中的编辑有优先权。
+      if(!request&&!queued&&motion&&MOTION_DEMOS[asset.id]?.nativeControls&&acknowledged&&
+        acknowledged.revision===revision.current&&event.origin==='null'&&
+        event.source===acknowledged.frame.contentWindow&&acknowledged.frame.isConnected&&
+        document.querySelector('#preview-stage iframe[data-preview-frame="local"]')===acknowledged.frame&&
+        validParameterMessage(event.data,['changed'],asset.id)&&data?.requestId===acknowledged.id){
+        acknowledged=null;
+        fileLifecycle.value++;
+        transport.manual({action:'read',revision:revision.current});
+        return;
+      }
       if(!request||event.source!==request.frame.contentWindow||event.origin!=='null'||!request.frame.isConnected||
         document.querySelector('#preview-stage iframe[data-preview-frame="local"]')!==request.frame||
         !data||!validParameterMessage(data,['state','error'],asset.id)||data.requestId!==request.id)return;
       try{
         if(data.action==='error')throw Error('Demo 拒绝了参数请求');
         // fields 为空时原 JS 同样在 normalizeParameters 内抛出 TypeError，并由下方 catch 转为错误结果。
-        transport.complete(request,{values:normalizeParameters(fields as ParameterSchema,data.values,{complete:true})});
-      }catch(error){transport.complete(request,{error:(error instanceof Error?error.message:'')||'返回参数无效'});}
+        const next=normalizeParameters(fields as ParameterSchema,data.values,{complete:true});
+        acknowledged={...request,revision:entry.job.revision};
+        transport.complete(request,{values:next});
+      }catch(error){acknowledged=null;
+        transport.complete(request,{error:(error instanceof Error?error.message:'')||'返回参数无效'});}
     }
     window.addEventListener('message',receive);
     return ()=>{fileLifecycle.value++;window.removeEventListener('message',receive);transport.dispose();transportRef.current=null;};
-  },[fields,asset.id,asset.preview]);
+  },[fields,asset.id,asset.preview,motion]);
   useEffect(()=>{
     if(motion&&frameStatus==='loaded'&&!values&&revision.current===0){
       transportRef.current?.manual({action:'read',revision:0});

@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { virtualWindow, virtualScrollAnchor, restoreVirtualScroll } from '../../assets/core/virtual-window.js';
 import { readDirectoryAnchor, saveDirectoryAnchor } from '../../assets/core/directory-session.js';
-export function VirtualProjectList({ items, selectedId, scrollRoot, density, renderRow, grouped = false, sessionKey = '' }) {
+export function VirtualProjectList({ items, jump, selectedId, scrollRoot, density, renderRow, grouped = false, sessionKey = '' }) {
     const rowHeight = density === 'compact' ? 48 : 60;
     const host = useRef(null), pendingFocus = useRef(null);
     const savedAnchor = useRef(null), previousLayout = useRef(null);
@@ -59,6 +59,19 @@ export function VirtualProjectList({ items, selectedId, scrollRoot, density, ren
         sync();
         return () => { cancelAnimationFrame(frame); window.clearTimeout(saveTimer); persist(); observer?.disconnect(); scrollRoot.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); window.removeEventListener('pagehide', persist); };
     }, [scrollRoot, items, rowHeight, grouped, sessionKey]);
+    // 跳到尚未挂载的组时先定位虚拟窗口，再沿用键盘导航的焦点恢复。
+    const lastJump = useRef(null);
+    useLayoutEffect(() => {
+        if (!jump || lastJump.current === jump || !host.current)
+            return;
+        const index = items.findIndex(item => item.id === jump.id);
+        if (index < 0)
+            return;
+        lastJump.current = jump;
+        pendingFocus.current = jump.id;
+        const offset = host.current.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - scrollRoot.clientTop + scrollRoot.scrollTop;
+        scrollRoot.scrollTo({ top: offset + index * rowHeight });
+    }, [jump, items, rowHeight, scrollRoot]);
     useLayoutEffect(() => {
         const id = pendingFocus.current;
         if (id === null)

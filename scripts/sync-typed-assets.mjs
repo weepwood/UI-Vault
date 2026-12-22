@@ -67,7 +67,7 @@ async function syncBridges(){
  const full=[FOUNDATION_PREVIEW,'demos/effects/aurora-field/index.html','demos/components/liquid-orb/index.html','demos/layouts/warm-workbench/index.html'];
  const bridges=full.map(path=>[path,'/* UI Vault 参数核心开始 */\n'+core+'\n/* UI Vault 参数核心结束 */']);
  for(const [id,{preview}] of Object.entries(MOTION_DEMOS)){
-  if(!/^[a-z0-9-]+$/.test(id)||preview!=='demos/components/'+id+'/index.html')throw Error('动效预览路径无效：'+id);
+  if(!/^[a-z0-9-]+$/.test(id)||!['components','curated','experiments'].some(folder=>preview==='demos/'+folder+'/'+id+'/index.html'))throw Error('动效预览路径无效：'+id);
   bridges.push([preview,motionBridgeSource(id)]);
  }
  for(const [path,source] of bridges){

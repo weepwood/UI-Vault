@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
-import {THEME_GROUPS,compactThemeBrowse,consolidatedThemeOf,relatedThemeAssets} from '../assets/core/catalog-consolidation.js';
+import {directoryGroups,directoryRows,THEME_GROUPS,compactThemeBrowse,consolidatedThemeOf,relatedThemeAssets} from '../assets/core/catalog-consolidation.js';
 import {filterAssets} from '../assets/core/catalog.js';
 const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
 const byId=new Map(assets.map(a=>[a.id,a]));
@@ -71,4 +71,23 @@ test('柔和渐变、Y2K、像素复古各自收拢入口，不把不同机制�
   const a=byId.get(id);
   assert.ok(a&&compact.includes(a),id);
  }
+});
+
+test('归并目录的组内相邻、完整展开、私有隔离和收藏可见性',()=>{
+ const matches=filterAssets(assets);
+ const index=directoryGroups(matches);
+ const collapsed=directoryRows(matches,index);
+ assert.equal(collapsed.length,matches.length-index.parents.size);
+ const all=directoryRows(matches,index,{expanded:new Set(index.heads.keys())});
+ assert.equal(all.length,matches.length);
+ assert.deepEqual(new Set(all),new Set(matches));
+ for(const [head,group] of index.heads){
+   const start=all.findIndex(item=>item.id===head);
+   assert.deepEqual(all.slice(start+1,start+group.count),group.others);
+   const pinned=group.others[0];
+   assert.ok(directoryRows(matches,index,{favorites:new Set([pinned.id])}).includes(pinned));
+   assert.ok(directoryRows(matches,index,{activeId:pinned.id}).includes(pinned));
+ }
+ const pair=[byId.get('dither-background'),{...byId.get('interactive-grid-lab'),privateSnapshot:true}];
+ assert.deepEqual(directoryRows(pair,directoryGroups(pair)),pair);
 });

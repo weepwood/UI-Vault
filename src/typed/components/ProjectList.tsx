@@ -1,11 +1,15 @@
 import type {Asset,Project,Labels,Choose,GroupMode} from '../workbench-types.js';
-interface RowProps {labels:Labels;onSelect:Choose;query?:string|undefined}
+interface RowProps {
+ group?:import('../core/catalog-consolidation.js').DirectoryHeading<Asset>|undefined;
+ child?:boolean;expanded?:boolean;onToggle?:(id:string)=>void;
+ labels:Labels;onSelect:Choose;query?:string|undefined}
 interface ListProps extends RowProps {
+ browse?:import('../useCatalogResults.js').Browse|null;
  items:Asset[];selectedId:string|undefined;loading?:boolean;projects?:Project[];groupByProject?:boolean;
  groupBy?:GroupMode;scrollRoot?:HTMLElement|undefined;virtualize?:boolean;density?:string;
 }
 type Group={id:string;name?:string;project?:Project|null;items:Asset[]};
-type GroupProps=RowProps & Pick<ListProps,'selectedId'|'scrollRoot'|'virtualize'> & {density:string};
+type GroupProps=Omit<RowProps,'group'> & Pick<ListProps,'selectedId'|'scrollRoot'|'virtualize'> & {density:string};
 import {parameterSchemaFor} from '../core/demo-parameters.js';
 import React from 'react';
 import {consolidatedThemeOf} from '../core/catalog-consolidation.js';
@@ -13,6 +17,7 @@ import {getAssetDeliveryLabel} from '../core/project-delivery.js';
 import {projectEmoji,projectRowSubtitle} from '../core/workbench.js';
 import {highlightSearchText,searchMatchDetail} from '../core/catalog.js';
 import {groupAssetsByProject,groupCatalogAssets} from '../core/projects.js';
+import {Icon} from './Icon.jsx';
 import {VirtualProjectList} from './VirtualProjectList.jsx';
 import {groupedVirtualRows} from '../core/virtual-window.js';
 
@@ -22,27 +27,35 @@ function SearchHighlight({value,query}:{value:string;query:string}){
   return <>{highlightSearchText(value,query).map((part,i)=>
     part.matched?<mark key={i} className="search-match">{part.text}</mark>:part.text)}</>;
 }
-export function ProjectRow({asset,labels,selected,onSelect,query='',position,setSize}:RowProps & {asset:Asset;selected:boolean;position?:number;setSize?:number}){
+export function ProjectRow({asset,labels,selected,onSelect,query='',position,setSize,group,expanded,child,onToggle}:RowProps & {asset:Asset;selected:boolean;position?:number;setSize?:number}){
   const delivery=getAssetDeliveryLabel(asset);
   const tunable=Boolean(parameterSchemaFor(asset));
   const theme=consolidatedThemeOf(asset);
   const representative=theme?.primary===asset.id;
+  const prefix=group&&!asset.title.startsWith(group.name)?group.name+' · ':'';
+  const detail=(group||child)&&(asset.title.split(' · ').slice(1).join(' · ')||asset.subtitle);
   const match=query.trim()?searchMatchDetail(asset,query,labels):null;
-  return <article className={'project-item'+(selected?' is-selected':'')} role="listitem" data-id={asset.id} aria-posinset={position} aria-setsize={setSize}>
+  return <article className={'project-item'+(selected?' is-selected':'')} role="listitem" data-id={asset.id} data-similar-child={child||undefined} aria-posinset={position} aria-setsize={setSize}>
     <button className="project-row" type="button" data-open={asset.id}
-      aria-current={selected} aria-label={'预览 '+asset.title+'，'+delivery+(tunable?'，可调参数':'')+(representative?'，含同主题实现':'')} onClick={()=>onSelect(asset.id)}>
+      title={group||child?prefix+asset.title:undefined} aria-current={selected} aria-label={'预览 '+asset.title+'，'+delivery+(tunable?'，可调参数':'')+(representative?'，含同主题实现':'')} onClick={()=>onSelect(asset.id)}>
       <span className="project-row-icon project-row-emoji" aria-hidden="true">{projectEmoji(asset.id)}</span>
       <span className="project-row-copy">
-        <span className="project-row-title"><SearchHighlight value={asset.title} query={query}/></span>
+        <span className="project-row-title">{prefix}<SearchHighlight value={asset.title} query={query}/></span>
         <span className="project-row-subtitle asset-delivery-line">
           <span className="asset-delivery-label" data-delivery={delivery}>{delivery}</span>
           {tunable&&<span className="motion-available">可调</span>}
           <span className="asset-delivery-context">{match
           ?<><span className="search-match-label">{match.label}</span> · <SearchHighlight value={match.text} query={query}/></>
-          :representative?'同主题实现 · '+projectRowSubtitle(asset,labels):projectRowSubtitle(asset,labels)}</span>
+          :detail?detail:representative?'同主题实现 · '+projectRowSubtitle(asset,labels):projectRowSubtitle(asset,labels)}</span>
         </span>
       </span>
     </button>
+    {group&&<button type="button" className="similar-toggle" aria-expanded={expanded}
+      aria-label={(expanded?'收起':'展开')+group.name+'，共 '+group.count+' 项'}
+      title={group.name+' · '+group.count+' 项，收起时保留当前项和收藏'}
+      onClick={()=>onToggle?.(asset.id)}>
+      {group.count}<Icon name="chevron-down"/>
+    </button>}
   </article>;
 }
 
@@ -86,9 +99,22 @@ function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,densi
 }
 const SKELETON_ROWS=[0,1,2,3,4,5,6];
 
-export function ProjectList({items,labels,selectedId,onSelect,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable'}:ListProps){
+export function ProjectList({items,browse,labels,selectedId,onSelect,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable'}:ListProps){
   const grouping=groupByProject?'project':groupBy;
   const groups=React.useMemo(()=>grouping==='none'?[]:grouping==='project'?groupAssetsByProject(items,projects):groupCatalogAssets(items,grouping,{projects,labels}),[items,grouping,projects,labels]);
+  const jump=browse?.jump;
+  const windowed=virtualize&&scrollRoot&&items.length>120;
+  React.useLayoutEffect(()=>{
+    if(!jump||windowed||!scrollRoot)return;
+    const button=scrollRoot.querySelector<HTMLElement>('[data-open="'+CSS.escape(jump.id)+'"]');
+    button?.scrollIntoView({block:'nearest'});
+    button?.focus({preventScroll:true});
+  },[jump,windowed,scrollRoot]);
+  function similarProps(asset:Asset){
+    if(!browse)return {};
+    return {group:browse.heads.get(asset.id),expanded:browse.expanded.has(asset.id),
+      child:browse.parents.has(asset.id),onToggle:browse.toggle};
+  }
   // 目录首次加载时显示占位行，避免列表先空白、再整体跳出。
   if(loading)return <>{SKELETON_ROWS.map(index=><div key={index} className="project-skeleton" aria-hidden="true">
     <span className="project-skeleton-icon"/>
@@ -101,10 +127,10 @@ export function ProjectList({items,labels,selectedId,onSelect,query='',loading=f
         selectedId={selectedId} onSelect={onSelect} query={query}
         scrollRoot={scrollRoot} virtualize={virtualize} density={density}/>)}</>;
   }
-  if(virtualize&&scrollRoot&&items.length>120)return <VirtualProjectList
+  if(windowed)return <VirtualProjectList jump={jump}
     items={items} selectedId={selectedId} scrollRoot={scrollRoot} density={density} sessionKey={query?'':'flat'}
     renderRow={(asset,index)=><MemoProjectRow asset={asset} labels={labels} selected={asset.id===selectedId}
-      onSelect={onSelect} query={query} position={index+1} setSize={items.length}/>}/>;
-  return <>{items.map(asset=><MemoProjectRow key={asset.id} asset={asset} labels={labels}
+      onSelect={onSelect} query={query} position={index+1} setSize={items.length} {...similarProps(asset)}/>}/>;
+  return <>{items.map(asset=><MemoProjectRow key={asset.id} asset={asset} labels={labels} {...similarProps(asset)}
     selected={asset.id===selectedId} onSelect={onSelect} query={query}/>)}</>;
 }

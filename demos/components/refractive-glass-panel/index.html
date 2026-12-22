@@ -9,6 +9,9 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,3vw,36px)}main{max-width:1040px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px;cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,input:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
 .workbench{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.top .hint{margin:0}.mode{display:flex;gap:5px;flex-wrap:wrap}.mode button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 258px}.preview{min-width:0;padding:14px;display:flex;flex-direction:column}.scene{flex:1 0 auto;position:relative;isolation:isolate;overflow:hidden;border-radius:12px;height:clamp(290px,38vw,390px);background:radial-gradient(circle at 25% 32%,#789ebd,transparent 45%),radial-gradient(circle at 85% 72%,#d9aa91,transparent 42%),linear-gradient(125deg,#304c72,#7c8eaa 55%,#394d68)}.scene>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.glass{position:absolute;width:min(82%,374px);height:174px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:26px;overflow:hidden;isolation:isolate;background:#26364b;box-shadow:0 20px 42px #15243c65,0 3px 8px #14263f35}.glass>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 #ffffffd9,inset 1px 0 0 #ffffff72,inset 0 -1px 0 #ffffff52,inset 0 -3px 6px #162d4340;border:1px solid #ffffff50;background:linear-gradient(140deg,#ffffff18,transparent 36%,transparent 70%,#ffffff0b)}.glass[data-mode=solid]::after{box-shadow:none;background:none;border-color:#698096}.glass[data-mode=solid]{background:#26364b}.glass-content{position:relative;z-index:1;margin:19px 16px 0;color:#fff;background:#132236dd;border:1px solid #ffffff26;border-radius:13px;padding:12px;display:grid;gap:6px}.glass-content .eyebrow{font-size:10px;letter-spacing:.12em;color:#dce8f4;font-weight:650}.glass-content strong{font-size:19px;letter-spacing:-.025em}.glass-content p{font-size:11px;color:#dce8f4}.chip{position:absolute;z-index:1;right:16px;bottom:14px;color:white;background:#132236e8;border:1px solid #ffffff38;border-radius:999px;padding:4px 9px;font-size:10px;font-weight:600}.stage-label{position:absolute;left:13px;top:12px;background:#16283be6;color:#f3f7fb;font-size:10px;padding:4px 8px;border-radius:5px;letter-spacing:.07em}.caption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}.controls{min-width:0;background:var(--soft);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:14px}.field{display:grid;gap:6px;min-width:0}.field>div{display:flex;justify-content:space-between;gap:8px;align-items:center}.field label{font-size:12px;font-weight:600}.field output{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.field input{width:100%;min-width:0;height:30px;margin:0;accent-color:var(--accent)}.reset{width:100%;font-size:12px}.status{font-size:12px;color:var(--muted);padding:10px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere;min-height:40px}.divider{border-top:1px solid var(--line)}
 @media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.top{padding:12px}.mode{width:100%}.mode button{flex:1;padding:8px 5px}.scene{flex:none;height:310px}.glass-content{margin:17px 13px 0;padding:10px}.glass-content strong{font-size:17px}.chip{right:13px}.stage-label{font-size:9px}}
+
+/* 预览优先 */
+.embedded main{padding:10px;margin:0 auto}.embedded main>header{display:none}.embedded main>section{margin-top:0}.embedded .top{padding:8px 12px}
 </style>
 </head>
 <body><main>
@@ -29,6 +32,8 @@
 </section></div><p id="status" class="status" role="status">背景折射仅作用于此原创 Canvas，不采集页面或屏幕。</p></section>
 </main>
 <script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+
 const $=id=>document.getElementById(id),scene=$('scene'),glass=$('glass'),background=$('background'),lens=$('lens');
 const keys=['bend','edge','frost','tint','offset'],defaults={bend:18,edge:26,frost:3,tint:12,offset:0};
 const reduce=matchMedia('(prefers-reduced-transparency: reduce)');
@@ -117,4 +122,120 @@ for(const c of [background,lens])c.addEventListener('contextlost',fallback);
 window.addEventListener('resize',schedule);
 if(typeof ResizeObserver==='function')new ResizeObserver(schedule).observe(scene);
 label();schedule();
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"mode","label":"模式","type":"enum","options":["refract","flat","solid"],"choices":[{"value":"refract","label":"折射"},{"value":"flat","label":"平面"},{"value":"solid","label":"实色"}],"default":"refract"},{"key":"bend","label":"折射强度","type":"number","min":0,"max":28,"default":18,"unit":"","step":1},{"key":"edge","label":"边缘","type":"number","min":8,"max":40,"default":26,"unit":"","step":1},{"key":"frost","label":"磨砂","type":"number","min":0,"max":12,"default":3,"unit":"","step":1},{"key":"tint","label":"染色","type":"number","min":0,"max":60,"default":12,"unit":"%","step":1},{"key":"offset","label":"偏移","type":"number","min":-100,"max":100,"default":0,"unit":"px","step":5}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("refractive-glass-panel",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="refractive-glass-panel";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindControls({
+  inputs:keys,buttons:['reset','refract','flat','solid'],
+  read:()=>({mode,...Object.fromEntries(keys.map(k=>[k,get(k)]))}),
+  apply(next){
+    for(const k of keys)$(k).value=next[k];
+    choose(reduce.matches?'solid':next.mode);
+  }
+});
+})();
 </script></body></html>

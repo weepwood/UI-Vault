@@ -1276,6 +1276,8 @@ def verify_directory_filter_motion(browser, origin):
 
 def verify_directory_facets(browser, origin):
     """目录标题不拥挤、组合筛选可操作，分面切换不影响全局搜索入口。"""
+    assets = decode_asset_manifest(json.loads((DIST / "content/assets.json").read_text(encoding="utf-8")))
+    expected_local = sum(item["source"] == "local" for item in assets)
     for width in (1440, 820, 390):
         context = browser.new_context(viewport={"width": width, "height": 844},
                                       reduced_motion="reduce", locale="zh-CN")
@@ -1296,11 +1298,19 @@ def verify_directory_facets(browser, origin):
                   && button.getBoundingClientRect().right <= root.getBoundingClientRect().right+1;
             }"""), "目录工具栏越界或覆盖标题"
             before = int(page.locator("#results-count").inner_text())
+            similar = page.locator(".directory-similar button")
+            similar.click()
+            expect(page.locator("#results-count")).to_have_text(str(len(assets)))
+            similar.click()
+            expect(page.locator("#results-count")).to_have_text(str(before))
             toggle.click()
             source = page.locator("#source-filter")
             source.select_option("local")
             local_count = int(page.locator("#results-count").inner_text())
-            assert 0 < local_count < before, "资源形式筛选未缩小目录"
+            # 默认目录按同类折叠，显式筛选按单项显示。两者的行数不能直接比较。
+            assert local_count == expected_local and 0 < local_count < len(assets), (
+                f"本地资源筛选结果与发布清单不符：{local_count} / {expected_local}"
+            )
             tech = page.locator("#technology-filter")
             value = tech.locator("option").nth(1).get_attribute("value")
             tech.select_option(value)
@@ -3708,6 +3718,15 @@ def verify_material_edit_boundaries(browser, origin):
         page.mouse.move(x,y)
         page.mouse.down()
         page.mouse.move(x+55,y,steps=5)
+        # 连续 pointermove 触发的 React 提交不保证在 CDP 应答前完成；等待属性离开初始值后再断言方向。
+        try:
+            expect(stop).not_to_have_attribute("aria-valuenow","50",timeout=3000)
+        except AssertionError:
+            print("DEBUG_MATERIAL_DRAG", {"rect":rect,"iframe":page.locator("#preview-stage iframe").bounding_box(),
+                  "aria":stop.get_attribute("aria-valuenow"),"hit":page.evaluate(
+                      "(pt)=>{const e=document.elementFromPoint(pt[0],pt[1]);return e?e.tagName+'#'+e.id+'.'+e.className:null}",[x,y])}, flush=True)
+            page.screenshot(path=str(OUTPUT/"debug-material-drag.png"))
+            raise
         assert int(stop.get_attribute("aria-valuenow"))>50
         undo=frame.get_by_role("button",name="撤销",exact=True)
         expect(undo).to_be_disabled()

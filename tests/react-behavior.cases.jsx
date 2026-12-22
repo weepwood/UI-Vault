@@ -394,3 +394,39 @@ test('命令面板支持直接派发到 document 的快捷键并在退场时重�
     panel.unmount();
   }
 });
+
+test('默认同类入口可独立展开，预览、收藏与显式搜索保持各自身份',()=>{
+  const grid={...asset,id:'dither-background',title:'点阵',featured:true};
+  const lab={...asset,id:'interactive-grid-lab',title:'互动网格',type:'effect'};
+  const other={...asset,id:'retro-grid-lab',title:'复古网格',type:'effect'};
+  const state={assets:[grid,asset,lab,other],labels,favorites:new Set(),category:'all',sort:'featured',query:''};
+  let selected;
+  function Probe({value}){
+    const {filtered,browse}=useCatalogResults(value);
+    return <ProjectList items={filtered} labels={labels} browse={browse} onSelect={id=>{selected=id;}}/>;
+  }
+  const {container,rerender,unmount}=render(<Probe value={state}/>);
+  const ids=()=>$$(container,'[data-open]').map(button=>button.dataset.open);
+  try{
+    assert.deepEqual(ids(),[grid.id,asset.id]);
+    fire($(container,'.similar-toggle'),'click');
+    assert.equal(selected,undefined);
+    assert.equal($(container,'.similar-toggle').getAttribute('aria-expanded'),'true');
+    assert.equal(ids().length,4);
+    fire($(container,'[data-open="interactive-grid-lab"]'),'click');
+    assert.equal(selected,lab.id);
+    rerender(<Probe value={{...state,active:lab}}/>);
+    fire($(container,'.similar-toggle'),'click');
+    assert.deepEqual(ids(),[grid.id,lab.id,asset.id]);
+    rerender(<Probe value={{...state,favorites:new Set([other.id])}}/>);
+    assert.deepEqual(ids(),[grid.id,other.id,asset.id]);
+    rerender(<Probe value={{...state,category:'effect'}}/>);
+    assert.equal(ids().length,1);
+    assert.equal($(container,'.similar-toggle').textContent.trim(),'2');
+    for(const patch of [{query:'网格特效'},{tag:'组件'},{sort:'newest'},{sort:'az'},{groupBy:'project'}]){
+      rerender(<Probe value={{...state,...patch}}/>);
+      assert.equal($(container,'.similar-toggle'),null);
+      assert.ok(ids().includes(lab.id)&&ids().includes(other.id));
+    }
+  }finally{unmount();}
+});

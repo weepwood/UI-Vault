@@ -1,3 +1,4 @@
+/* global window, document, location, assetId, connectMotion */
 import {MOTION_SLOT} from '../../assets/core/motion-playground.js';
 // 保留单 HTML 可复制性。只提取现有的纯校验、协议与当前资产字段，不打包其他 Demo。
 import {
@@ -23,4 +24,53 @@ export function motionBridgeSource(id){
     '}',
     '/* 参数协议结束 */'
   ].join('\n');
+}
+
+// 独立示例保留自身渲染与事件逻辑。原生控件只通知主站重新读取，不能主动写入主站状态。
+export function nativeBridgeSource(id){
+  if(!MOTION_DEMOS[id]?.nativeControls)throw Error('未登记原生控件');
+  return [
+    motionBridgeSource(id),
+    'const assetId='+JSON.stringify(id)+';',
+    bindControls.toString(),bindRanges.toString()
+  ].join('\n');
+}
+
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+
+// 仅手工声明的原生滑块使用此适配。缩放在 DOM 边界完成，协议与快照始终使用整数。
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
 }

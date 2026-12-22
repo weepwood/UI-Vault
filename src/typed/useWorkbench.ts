@@ -131,7 +131,7 @@ export function useWorkbench(){
     };
   },[state.preferences]);
 
-  const {filtered,tags,facets}=useCatalogResults(state);
+  const {filtered,tags,facets,browse}=useCatalogResults(state);
   const filteredActive=hasActiveCatalogFilters(state);
   const openView=useCallback((view:WorkbenchView,{historyMode='push'}:NavigationOptions={})=>{
     router.setView(view,historyMode);
@@ -206,7 +206,7 @@ export function useWorkbench(){
     finally{if(sourceCopyRequest.current===controller)sourceCopyRequest.current=null;}
   },[state.assets,state.active?.id,state.versionId,notify]);
 
-  return {state,filtered,tags,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,
+  return {state,filtered,tags,facets,browse,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,
     dispatch,retryCatalog,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
 }

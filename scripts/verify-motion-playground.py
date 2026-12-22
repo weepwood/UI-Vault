@@ -1,4 +1,4 @@
-"""构建后针对十二项组件执行隔离 Chromium 交互验收，不写视觉基线。"""
+"""构建后针对可调组件执行隔离 Chromium 交互验收，不写视觉基线。"""
 import argparse
 import json
 import tempfile
@@ -13,6 +13,52 @@ from playwright.sync_api import expect, sync_playwright
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def verify_background(page, name, output):
+    """桌面独立文件的临时状态、键盘操作和系统偏好切换。"""
+    page.set_viewport_size({"width": 1120, "height": 830})
+    page.set_default_timeout(5000)
+    page.screenshot(path=output / (name + "-desktop.png"))
+    clean = page.locator("#clean")
+    clean.press("Enter")
+    expect(page.locator(".hero")).to_be_hidden()
+    clean.press("Space")
+    expect(page.locator(".hero")).to_be_visible()
+    pause = page.locator("#btnPause")
+    if name == "dither-background":
+        page.locator("#step").press("Enter")
+        expect(pause).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("!running && phase===Math.PI/4")
+        pause.click()
+        page.locator("#rSpeed").press("Home")
+        assert page.evaluate("!running")
+        page.locator("#rSpeed").press("End")
+        page.wait_for_function("running")
+    elif name == "heatwave-background":
+        page.locator("#rSpeed").press("Home")
+        page.locator("#pulse").press("Enter")
+        page.wait_for_function("pulses.length===1")
+        pause.click()
+        frozen = page.evaluate("[clock,trail.length,pulses.length]")
+        page.locator("#stage").click()
+        assert page.evaluate("[clock,trail.length,pulses.length]") == frozen
+        pause.click()
+        page.wait_for_function("!running && pulses.length===0 && trail.length===0")
+        page.locator("#stage").hover()
+        page.wait_for_function("trail.length>0")
+    else:
+        pause.click()
+        expect(page.locator(".meteor")).to_have_count(0)
+        page.locator("#once").press("Enter")
+        expect(page.locator(".meteor")).to_have_count(1)
+        expect(page.locator(".meteor")).to_have_count(0)
+        pause.click()
+    page.emulate_media(reduced_motion="reduce")
+    expect(pause).to_be_disabled()
+    assert page.evaluate("timer===null && !document.querySelector('.meteor')" if name == "meteors-background" else "!running")
+    page.emulate_media(reduced_motion="no-preference")
+    expect(pause).to_be_enabled()
 
 
 def verify(page, origin, output):
@@ -55,7 +101,7 @@ def verify(page, origin, output):
         page.emulate_media(color_scheme="dark" if width == 390 else "light", reduced_motion="reduce")
         page.goto(origin + "?asset=split-flap-display")
         synced()
-        expect(switch.locator("option")).to_have_count(12)
+        expect(switch.locator("option")).to_have_count(34)
         expect(frame.locator("#readout")).to_contain_text("先看清")
         assert dock.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
         assert frame.locator("html").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
@@ -63,7 +109,7 @@ def verify(page, origin, output):
 
     page.locator("#preview-search").click()
     page.locator(".playground-search").click()
-    expect(page.locator("#compact-search-results [data-command-id]")).to_have_count(16)
+    expect(page.locator("#compact-search-results [data-command-id]")).to_have_count(38)
     page.screenshot(path=output / "search-mobile.png")
     page.locator('[data-command-id="split-flap-display"]').click()
     expect(page.locator("#compact-search-dialog")).not_to_be_visible()
@@ -175,6 +221,63 @@ def verify(page, origin, output):
         page.screenshot(path=output / (name + ".png"))
         verify_download(name)
         print(name, "通过")
+    # 实际滑块 ID、主站整数倍率。对照原生 DOM，避免只验证嵌入的参数副本。
+    native = {
+        "dither-background": ("rSpeed", 100), "heatwave-background": ("rSpeed", 100),
+        "luminous-flow-field": ("density", 1), "meteors-background": ("rate", 1),
+        "flickering-grid-lab": ("chance", 100), "interactive-grid-lab": ("radius", 10),
+        "vortex-lab": ("drift", 10000), "sparkles-lab": ("size", 10),
+        "scroll-velocity-marquee": ("gain", 100), "text-generate-effect": ("gap", 1),
+        "parallax-gallery-lab": ("shift", 1), "scroll-velocity-lab": ("gain", 100),
+        "pinned-horizontal-scroll-lab": ("scrollFactor", 100),
+        "sticky-card-stack-lab": ("scaleRange", 10), "sticky-scrollytelling-lab": ("sticky-offset", 1),
+        "scroll-snap-lab": ("decay-slider", 100), "directional-material-swatch": ("rough", 1),
+        "refractive-glass-panel": ("frost", 1), "noise-overlay-lab": ("opacity", 100),
+        "editorial-composition-study": ("margin", 1), "animated-breadcrumb": ("wrange", 1),
+        "frame-design-lab": ("layout-gap", 1),
+    }
+    snapshot = """() => Array.from(document.querySelectorAll('input[type=range],select,input[type=checkbox],button[aria-pressed]'),
+        e=>[e.id,e.type==='checkbox'?e.checked:e.tagName==='BUTTON'?e.getAttribute('aria-pressed'):e.value])"""
+    for name, (key, scale) in native.items():
+        print("验证", name, flush=True)
+        switch.select_option(name)
+        page.wait_for_url(lambda url: "asset=" + name in url)
+        synced()
+        demo = page.frame(url=lambda url: f"/{name}/" in url)
+        assert demo, name
+        slider = demo.locator("#" + key)
+        start = slider.input_value()
+        dock.locator(".motion-examples button").first.click()
+        expect(slider).not_to_have_value(start)
+        synced()
+        expected = demo.evaluate(snapshot)
+        page.screenshot(path=output / (name + ".png"))
+        with page.expect_download() as download:
+            dock.locator(".motion-download").click()
+        filename = output / (name + "-custom.html")
+        download.value.save_as(filename)
+        standalone = page.context.new_page()
+        standalone.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            standalone.set_content(filename.read_text(encoding="utf-8"))
+            actual = standalone.evaluate(snapshot)
+            assert actual == expected, (name, actual, expected)
+            if name in ("dither-background", "heatwave-background", "meteors-background"):
+                verify_background(standalone, name, output)
+        finally:
+            standalone.close()
+        dock.locator('[aria-label="恢复默认"]').click()
+        expect(slider).to_have_value(start)
+        synced()
+        minimum, maximum = slider.evaluate("e=>[e.min,e.max]")
+        target = minimum if start != minimum else maximum
+        host = dock.locator(f'.parameter-slider[min="{round(float(minimum)*scale)}"][max="{round(float(maximum)*scale)}"]')
+        slider.evaluate("""(e,v)=>{e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))}""", target)
+        expect(host.first).to_have_value(str(round(float(target)*scale)))
+        synced()
+        host.first.press("End" if target == minimum else "Home")
+        expect(slider).to_have_value(maximum if target == minimum else minimum)
+        synced()
     assert not errors, errors
 
 

@@ -2117,7 +2117,78 @@ const motionEntry = (id, fields) => [id, Object.freeze({
         preview: 'demos/components/' + id + '/index.html',
         fields: Object.freeze(fields.map(item => Object.freeze(item)))
     })];
+// 已有交互控件按真实值域登记。倍率以百分比传输，避免把浮点步长写进整数协议。
+const control = (key, label, min, max, value, unit = '', step = 1) => ({ ...numberField(key, label, min, max, value, unit), step });
+const toggle = (key, label, value) => ({ key, label, type: 'boolean', default: value });
+const choice = (key, label, items) => ({ ...enumField(key, label, Object.entries(items).map(([value, name]) => ({ value, label: name }))), default: Object.keys(items)[0] });
+const controlEntry = (id, fields, folder = 'components') => [id, Object.freeze({
+        preview: 'demos/' + folder + '/' + id + '/index.html', nativeControls: true, fields: Object.freeze(fields.map(field => Object.freeze(field)))
+    })];
 const MOTION_DEMOS = Object.freeze(Object.fromEntries([
+    controlEntry('dither-background', [
+        control('cell', '点阵格距', 4, 13, 7, 'px'), control('speed', '波纹流速', 0, 240, 100, '%', 20)
+    ]),
+    controlEntry('heatwave-background', [
+        control('speed', '热环流速', 0, 200, 100, '%', 20), control('heat', '指针热量', 0, 200, 100, '%', 20)
+    ]),
+    controlEntry('luminous-flow-field', [
+        choice('palette', '光色', { ice: '冰蓝', ember: '琥珀', violet: '靛紫' }),
+        control('density', '流线数量', 8, 40, 24, '条', 4), control('bend', '弯曲幅度', 0, 100, 60, '%'),
+        control('phase', '静态相位', 0, 359, 0, '°'), toggle('particles', '沿线光点', true), toggle('caption', '显示内容层', true)
+    ]),
+    controlEntry('meteors-background', [control('rate', '流星密度', 1, 10, 5)]),
+    controlEntry('flickering-grid-lab', [
+        control('cell', '方格尺寸', 6, 28, 12, 'px'), control('gap', '网格间距', 2, 10, 4, 'px'),
+        control('chance', '闪烁概率', 1, 30, 8, '%'), control('opacity', '最高不透明度', 20, 100, 75, '%', 5),
+        control('hue', '色相', 0, 360, 205, '°', 5)
+    ], 'curated'),
+    controlEntry('interactive-grid-lab', [
+        control('cell', '网格尺寸', 18, 44, 28, 'px', 2), control('radius', '扩散半径', 10, 40, 25, '⁄10 格', 5),
+        control('decay', '亮度保留率', 90, 99, 95, '%'), control('hue', '色相', 180, 330, 210, '°', 5)
+    ], 'curated'),
+    controlEntry('vortex-lab', [
+        control('count', '粒子数量', 60, 420, 240, '颗', 20), control('speed', '旋转速度', 20, 250, 100, '%', 10),
+        control('drift', '径向漂移', 0, 16, 6, '‱', 2), control('fade', '尾迹淡出', 8, 40, 18, '%', 2), control('hue', '色相', 190, 320, 225, '°', 5)
+    ], 'curated'),
+    controlEntry('sparkles-lab', [
+        control('density', '星点数量', 20, 220, 110, '颗', 10), control('speed', '闪烁速度', 20, 300, 100, '%', 10),
+        control('size', '星点尺寸', 6, 26, 16, '⁄10 px', 2), control('hue', '色相', 190, 330, 215, '°', 5)
+    ], 'curated'),
+    controlEntry('scroll-velocity-marquee', [control('base', '基准速度', 0, 60, 24, 'px/s', 2), control('gain', '滚动增益', 0, 300, 140, '%', 20)]),
+    controlEntry('text-generate-effect', [control('gap', '逐词间隔', 40, 220, 110, 'ms', 10)]),
+    controlEntry('parallax-gallery-lab', [control('shift', '视差距离', 20, 90, 60, 'px', 5)], 'curated'),
+    controlEntry('scroll-velocity-lab', [
+        control('base', '基准速度', 10, 120, 40, 'px/s', 5), control('gain', '滚动增益', 50, 400, 150, '%', 25),
+        control('fontSize', '字号', 20, 44, 30, 'px', 2)
+    ], 'curated'),
+    controlEntry('pinned-horizontal-scroll-lab', [control('scrollFactor', '滚动距离系数', 60, 180, 100, '%', 10)], 'curated'),
+    controlEntry('sticky-card-stack-lab', [
+        control('scale', '缩小比例', 0, 100, 55, '‰', 5), control('dim', '暗化', 0, 45, 28, '%'), control('lift', '上移', 0, 36, 18, 'px')
+    ], 'curated'),
+    controlEntry('sticky-scrollytelling-lab', [
+        control('offset', '吸顶距离', 8, 160, 24, 'px', 4), control('height', '段落高度', 62, 112, 82, 'vh', 2)
+    ], 'curated'),
+    controlEntry('scroll-snap-lab', [
+        control('decay', '衰减', 5, 60, 22, '%'), control('proximity', '吸附距离', 40, 200, 120, 'px', 20)
+    ], 'curated'),
+    controlEntry('directional-material-swatch', [
+        choice('preset', '材质', { aluminum: '铝', ceramic: '陶瓷', titanium: '钛' }),
+        control('rough', '粗糙度', 0, 100, 32), control('aniso', '各向异性', 0, 100, 78), control('angle', '纹理方向', 0, 180, 0, '°', 5),
+        control('grain', '颗粒', 0, 100, 38), control('light-x', '光源 X', 0, 100, 32, '%'), control('light-y', '光源 Y', 0, 100, 35, '%'),
+        toggle('rim', '边缘光', true)
+    ]),
+    controlEntry('refractive-glass-panel', [
+        choice('mode', '模式', { refract: '折射', flat: '平面', solid: '实色' }),
+        control('bend', '折射强度', 0, 28, 18), control('edge', '边缘', 8, 40, 26), control('frost', '磨砂', 0, 12, 3),
+        control('tint', '染色', 0, 60, 12, '%'), control('offset', '偏移', -100, 100, 0, 'px', 5)
+    ]),
+    controlEntry('noise-overlay-lab', [control('grain', '颗粒', 1, 4, 2, 'px'), control('opacity', '不透明度', 0, 60, 25, '%', 5)], 'curated'),
+    controlEntry('editorial-composition-study', [
+        choice('mode', '构图', { grid: '网格', editorial: '编辑', geometry: '几何' }), choice('palette', '色板', { paper: '纸张', ember: '余烬', night: '夜色' }),
+        control('seed', '种子', 0, 9999, 42), control('margin', '边距', 5, 11, 7, '%'), control('density', '密度', 3, 10, 6), toggle('guides', '辅助线', false)
+    ]),
+    controlEntry('animated-breadcrumb', [control('width', '容器宽度', 300, 880, 880, 'px', 10)]),
+    controlEntry('frame-design-lab', [control('gap', '布局间距', 4, 28, 12, 'px'), control('padding', '布局内边距', 4, 30, 15, 'px')], 'experiments'),
     motionEntry('split-flap-display', [
         textField('首条标语 · 最多 8 字', 8, '先看清，再动手'),
         numberField('step', '单片时长', 36, 180, 118),
