@@ -3718,6 +3718,15 @@ def verify_material_edit_boundaries(browser, origin):
         page.mouse.move(x,y)
         page.mouse.down()
         page.mouse.move(x+55,y,steps=5)
+        # 连续 pointermove 触发的 React 提交不保证在 CDP 应答前完成；等待属性离开初始值后再断言方向。
+        try:
+            expect(stop).not_to_have_attribute("aria-valuenow","50",timeout=3000)
+        except AssertionError:
+            print("DEBUG_MATERIAL_DRAG", {"rect":rect,"iframe":page.locator("#preview-stage iframe").bounding_box(),
+                  "aria":stop.get_attribute("aria-valuenow"),"hit":page.evaluate(
+                      "(pt)=>{const e=document.elementFromPoint(pt[0],pt[1]);return e?e.tagName+'#'+e.id+'.'+e.className:null}",[x,y])}, flush=True)
+            page.screenshot(path=str(OUTPUT/"debug-material-drag.png"))
+            raise
         assert int(stop.get_attribute("aria-valuenow"))>50
         undo=frame.get_by_role("button",name="撤销",exact=True)
         expect(undo).to_be_disabled()
