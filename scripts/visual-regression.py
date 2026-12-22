@@ -1276,6 +1276,8 @@ def verify_directory_filter_motion(browser, origin):
 
 def verify_directory_facets(browser, origin):
     """目录标题不拥挤、组合筛选可操作，分面切换不影响全局搜索入口。"""
+    assets = decode_asset_manifest(json.loads((DIST / "content/assets.json").read_text(encoding="utf-8")))
+    expected_local = sum(item["source"] == "local" for item in assets)
     for width in (1440, 820, 390):
         context = browser.new_context(viewport={"width": width, "height": 844},
                                       reduced_motion="reduce", locale="zh-CN")
@@ -1296,11 +1298,19 @@ def verify_directory_facets(browser, origin):
                   && button.getBoundingClientRect().right <= root.getBoundingClientRect().right+1;
             }"""), "目录工具栏越界或覆盖标题"
             before = int(page.locator("#results-count").inner_text())
+            similar = page.locator(".directory-similar button")
+            similar.click()
+            expect(page.locator("#results-count")).to_have_text(str(len(assets)))
+            similar.click()
+            expect(page.locator("#results-count")).to_have_text(str(before))
             toggle.click()
             source = page.locator("#source-filter")
             source.select_option("local")
             local_count = int(page.locator("#results-count").inner_text())
-            assert 0 < local_count < before, "资源形式筛选未缩小目录"
+            # 默认目录按同类折叠，显式筛选按单项显示。两者的行数不能直接比较。
+            assert local_count == expected_local and 0 < local_count < len(assets), (
+                f"本地资源筛选结果与发布清单不符：{local_count} / {expected_local}"
+            )
             tech = page.locator("#technology-filter")
             value = tech.locator("option").nth(1).get_attribute("value")
             tech.select_option(value)
