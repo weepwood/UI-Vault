@@ -28,6 +28,9 @@ article{padding:8px 0}
 article p{line-height:1.85;color:var(--ink)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+
+/* 预览优先 */
+.embedded main{padding:10px;margin:0 auto}.embedded main>header{display:none}.embedded main>section{margin-top:0}.embedded .top{padding:8px 12px}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>滚动速度跑马灯</h1><p class="muted">这两行字跑多快、往哪跑、歪多少，全由你滚动页面的速度说了算：滚得越急，它们跑得越快、倾斜越大；向上滚，它们还会倒着跑</p></header>
@@ -69,6 +72,8 @@ article p{line-height:1.85;color:var(--ink)}
 <p class="sr-only">本页包含两组由滚动速度驱动的跑马灯横幅，文字为「滚动越快，跑得越快」与「方向也会跟着变」，属于装饰性动效。</p>
 </main>
 <script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+
 const PHRASE_A='滚动越快 · 跑得越快 · ',PHRASE_B='方向也会跟着变 · ';
 function fillTrack(el,phrase){
   const set=document.createElement('span');set.textContent=phrase.repeat(4);
@@ -111,5 +116,114 @@ document.getElementById('nudge').addEventListener('click',()=>{
 });
 addEventListener('resize',()=>{/* offsetWidth 每帧读取，无需缓存 */});
 requestAnimationFrame(frame);
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"base","label":"基准速度","type":"number","min":0,"max":60,"default":24,"unit":"px/s","step":2},{"key":"gain","label":"滚动增益","type":"number","min":0,"max":300,"default":140,"unit":"%","step":20}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("scroll-velocity-marquee",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="scroll-velocity-marquee";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindRanges({base:['base'],gain:['gain',100]});
+})();
 </script>
 </body></html>

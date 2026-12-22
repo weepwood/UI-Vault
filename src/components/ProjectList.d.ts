@@ -1,11 +1,16 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { Asset, Project, Labels, Choose, GroupMode } from '../typed/workbench-types.js';
 interface RowProps {
+    group?: import('../typed/core/catalog-consolidation.js').DirectoryHeading<Asset> | undefined;
+    child?: boolean;
+    expanded?: boolean;
+    onToggle?: (id: string) => void;
     labels: Labels;
     onSelect: Choose;
     query?: string | undefined;
 }
 interface ListProps extends RowProps {
+    browse?: import('../useCatalogResults.js').Browse | null;
     items: Asset[];
     selectedId: string | undefined;
     loading?: boolean;
@@ -17,11 +22,11 @@ interface ListProps extends RowProps {
     density?: string;
 }
 import React from 'react';
-export declare function ProjectRow({ asset, labels, selected, onSelect, query, position, setSize }: RowProps & {
+export declare function ProjectRow({ asset, labels, selected, onSelect, query, position, setSize, group, expanded, child, onToggle }: RowProps & {
     asset: Asset;
     selected: boolean;
     position?: number;
     setSize?: number;
 }): React.JSX.Element;
-export declare function ProjectList({ items, labels, selectedId, onSelect, query, loading, projects, groupByProject, groupBy, scrollRoot, virtualize, density }: ListProps): React.JSX.Element;
+export declare function ProjectList({ items, browse, labels, selectedId, onSelect, query, loading, projects, groupByProject, groupBy, scrollRoot, virtualize, density }: ListProps): React.JSX.Element;
 export {};

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import test from 'node:test';
+import {inspectCatalog} from '../scripts/lib/catalog.mjs';
+import {searchCommandAssets} from '../assets/core/global-search.js';
+import {canExportMotion,motionOptionsFor} from '../assets/core/motion-playground.js';
+
+const {items}=await inspectCatalog();
+const ids=rows=>rows.map(row=>row.id).sort();
+
+test('盘点与公开目录逐项对应，默认收拢只影响展示',()=>{
+  const script=fileURLToPath(new URL('../scripts/catalog-map.mjs',import.meta.url));
+  const {summary,rows}=JSON.parse(execFileSync(process.execPath,[script,'--json'],{encoding:'utf8',maxBuffer:8*1024*1024}));
+  assert.deepEqual(ids(rows),ids(items));
+  assert.equal(summary.total,summary.local+summary.external);
+  assert.equal(summary.defaultRows,rows.filter(row=>row.visible).length);
+  assert.ok(rows.every(row=>row.project&&row.entry&&row.category&&row.delivery));
+  assert.ok(rows.filter(row=>!row.visible).every(row=>rows.some(primary=>primary.id===row.primary&&primary.visible)));
+  assert.deepEqual(ids(rows.filter(row=>row.custom)),ids(items.filter(canExportMotion)));
+});
+
+test('导出检索与真实可下载集合一致，可按调参分组继续缩小范围',()=>{
+  const expected=ids(items.filter(canExportMotion));
+  for(const query of ['定制导出','自定义 HTML']){
+    assert.deepEqual(ids(searchCommandAssets(items,query)),expected);
+  }
+  for(const [label,group] of motionOptionsFor(items)){
+    assert.deepEqual(ids(searchCommandAssets(items,label+' 定制导出')),ids(group.filter(canExportMotion)));
+  }
+  const original=items.find(canExportMotion);
+  for(const patch of [{privateSnapshot:true},{copyable:false},{source:'external'}]){
+    assert.deepEqual(searchCommandAssets([{...original,...patch}],'定制导出'),[]);
+  }
+});

@@ -6,10 +6,10 @@ import {readDirectoryAnchor,saveDirectoryAnchor} from '../core/directory-session
 
 // 只挂载可视区域及缓冲行。分组模式/小目录由 ProjectList 使用完整列表。
 export interface VirtualProjectListProps<T extends {id:string}> {
- items:readonly T[];selectedId:string|null|undefined;scrollRoot:HTMLElement;density:string;
+ jump?:{id:string}|null|undefined; items:readonly T[];selectedId:string|null|undefined;scrollRoot:HTMLElement;density:string;
  renderRow:(item:T,index:number)=>ReactNode;grouped?:boolean;sessionKey?:string;
 }
-export function VirtualProjectList<T extends {id:string}>({items,selectedId,scrollRoot,density,renderRow,grouped=false,sessionKey=''}:VirtualProjectListProps<T>){
+export function VirtualProjectList<T extends {id:string}>({items,jump,selectedId,scrollRoot,density,renderRow,grouped=false,sessionKey=''}:VirtualProjectListProps<T>){
   const rowHeight=density==='compact'?48:60;
   const host=useRef<HTMLDivElement>(null),pendingFocus=useRef<string|null>(null);
   const savedAnchor=useRef<VirtualScrollAnchor|null>(null),previousLayout=useRef<{items:readonly T[];rowHeight:number}|null>(null);
@@ -60,6 +60,17 @@ export function VirtualProjectList<T extends {id:string}>({items,selectedId,scro
     sync();
     return ()=>{cancelAnimationFrame(frame);window.clearTimeout(saveTimer);persist();observer?.disconnect();scrollRoot.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('pagehide',persist);};
   },[scrollRoot,items,rowHeight,grouped,sessionKey]);
+  // 跳到尚未挂载的组时先定位虚拟窗口，再沿用键盘导航的焦点恢复。
+  const lastJump=useRef<typeof jump>(null);
+  useLayoutEffect(()=>{
+    if(!jump||lastJump.current===jump||!host.current)return;
+    const index=items.findIndex(item=>item.id===jump.id);
+    if(index<0)return;
+    lastJump.current=jump;
+    pendingFocus.current=jump.id;
+    const offset=host.current.getBoundingClientRect().top-scrollRoot.getBoundingClientRect().top-scrollRoot.clientTop+scrollRoot.scrollTop;
+    scrollRoot.scrollTo({top:offset+index*rowHeight});
+  },[jump,items,rowHeight,scrollRoot]);
   useLayoutEffect(()=>{
     const id=pendingFocus.current;
     if(id===null)return;

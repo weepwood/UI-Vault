@@ -1,3 +1,4 @@
+import {canExportMotion,motionGroupFor} from './motion-playground.js';
 import {parameterSchemaFor} from './demo-parameters.js';
 import {COMPONENT_FAMILIES,componentFamilyOf} from './component-families.js';
 import {INTERACTION_MECHANISMS,interactionMechanismsOf} from './interaction-mechanisms.js';
@@ -282,6 +283,7 @@ const TERM_ALIASES:Readonly<Record<string,readonly string[]>>=Object.freeze({
 const OMIT_TOKENS=new Set(['and','or']);
 // 多词风格名必须作为整体识别，优先最长的已登记别名。
 const REGISTERED_PHRASES=new Set<string>([
+  '自定义 html',
   ...Object.keys(TERM_ALIASES),
   ...[...COMPONENT_FAMILIES,...INTERACTION_MECHANISMS].flatMap(entry=>[
     ...entry.name.split(' · '),...entry.keywords
@@ -315,12 +317,16 @@ export function tokenizeSearch(query:unknown):string[]{
 }
 function searchFields(asset:CatalogAsset,labels:CatalogLabels={}):SearchField[]{
   const family=componentFamilyOf(asset);
-  const parameters=parameterSchemaFor(asset);
+  const parameters=asset.privateSnapshot?null:parameterSchemaFor(asset);
+  const capabilities=parameters?['实时调参','可调参数','playground',...parameters.map(field=>field.label)]:[];
+  const group=motionGroupFor(asset);
+  if(group)capabilities.push(group);
+  if(group&&canExportMotion(asset))capabilities.push('定制导出','自定义 HTML');
   return [
     {key:'title',values:[asset.title]},
     {key:'id',values:[asset.id]},
     {key:'project',values:[asset.projectId]},
-    {key:'tags',values:parameters?[...(asset.tags||[]),'实时调参','可调参数','playground',...parameters.map(field=>field.label)]:asset.tags||[]},
+    {key:'tags',values:[...(asset.tags||[]),...capabilities]},
     {key:'family',values:family?[family.name,...family.keywords]:[]},
     {key:'mechanism',values:interactionMechanismsOf(asset).flatMap(m=>[m.name,...m.keywords])},
     {key:'technologies',values:asset.technologies||[]},

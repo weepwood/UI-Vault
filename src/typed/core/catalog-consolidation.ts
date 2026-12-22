@@ -1,3 +1,4 @@
+import {componentFamilyOf} from './component-families.js';
 // Explicitly reviewed same-theme browse groups. Keep original IDs, previews and licenses.
 // The primary is a directory representative, not an assertion of equivalent implementation.
 export interface ThemeGroup {name:string;primary:string;alternates:readonly string[];difference:string}
@@ -36,9 +37,42 @@ export function relatedThemeAssets<T extends ThemeAssetRef>(asset:ThemeAssetRef|
   // Safe: the preceding filter keeps only ids present in `available`.
   .map(id=>available.get(id) as T);
 }
-export function compactThemeBrowse<T extends ThemeAssetRef>(items:T[],{activeId,favorites=new Set<string>()}:CompactThemeBrowseOptions={}):T[]{
-  const present=new Set<string>(items.filter(item=>!item.privateSnapshot).map(item=>item.id));
-  const hidden=new Set<string>(THEME_GROUPS.filter(group=>present.has(group.primary)).flatMap(group=>
-    group.alternates.filter(id=>present.has(id)&&id!==activeId&&!favorites.has(id))));
-  return hidden.size?items.filter(item=>item.privateSnapshot||!hidden.has(item.id)):items;
+export function compactThemeBrowse<T extends ThemeAssetRef>(items:T[],options?:CompactThemeBrowseOptions){
+  return directoryRows(items,directoryGroups(items,false),options);
+}
+
+// 仅使用人工登记关系。先按当前分类取交集，保证不同分类的实现不会被带入列表。
+export interface DirectoryHeading<T>{id:string;section:string;name:string;count:number;others:T[]}
+export function directoryGroups<T extends ThemeAssetRef>(items:T[],includeFamilies=true){
+  const buckets=new Map<{name:string;primary?:string;section?:string},T[]>();
+  for(const item of items){
+    const group=consolidatedThemeOf(item)||(includeFamilies&&componentFamilyOf(item));
+    if(!group)continue;
+    if(!buckets.has(group))buckets.set(group,[]);
+    buckets.get(group)!.push(item);
+  }
+  const heads=new Map<string,DirectoryHeading<T>>(),parents=new Map<string,string>();
+  for(const [group,members] of buckets){
+    if(members.length<2)continue;
+    const head=group.primary?members.find(item=>item.id===group.primary):members[0];
+    if(!head)continue;
+    const others=members.filter(item=>item!==head);
+    heads.set(head.id,{id:head.id,section:group.section||'视觉主题',name:group.name.split(' · ')[0]??group.name,count:members.length,others});
+    for(const item of others)parents.set(item.id,head.id);
+  }
+  return {heads,parents};
+}
+
+export function directoryRows<T extends ThemeAssetRef>(items:T[],{heads,parents}:ReturnType<typeof directoryGroups<T>>,{activeId,favorites=new Set(),expanded=new Set()}:CompactThemeBrowseOptions & {expanded?:Set<string>}={}){
+  if(!heads.size)return items;
+  const rows=[];
+  for(const item of items){
+    if(parents.has(item.id))continue;
+    rows.push(item);
+    const group=heads.get(item.id);
+    if(group)for(const other of group.others){
+      if(expanded.has(item.id)||other.id===activeId||favorites.has(other.id))rows.push(other);
+    }
+  }
+  return rows;
 }

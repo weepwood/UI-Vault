@@ -5,6 +5,9 @@
 *{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,input:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
 .workbench{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.presets{display:flex;gap:6px;flex-wrap:wrap}.presets button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 252px}.preview{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}.scene{flex:1;min-height:310px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:24px 18px;background:radial-gradient(ellipse at 35% 12%,#52626d,#202931 65%,#192229);border-radius:12px;overflow:hidden}.plate{position:relative;width:min(100%,470px);aspect-ratio:480/256;isolation:isolate;border-radius:20px;background:var(--fallback,#aab6bd);border:1px solid #ffffff64;box-shadow:0 3px 1px #0b141a8c,0 12px 28px #0007,0 30px 60px #0004;overflow:hidden}.plate canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.plate::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 1px 2px #ffffffb0,inset 0 -2px 3px #17232c65,inset 1px 0 1px #ffffff40; border:1px solid #ffffff40}.plate[data-edge=off]::after{display:none}.plate[data-edge=off]{box-shadow:none;border-color:transparent}.bolt{position:absolute;width:7px;height:7px;border-radius:50%;background:linear-gradient(145deg,#fff8,#24313a80);border:1px solid #27323c50;box-shadow:0 1px 1px #fff6}.bolt:nth-of-type(1){left:10px;top:10px}.bolt:nth-of-type(2){right:10px;top:10px}.bolt:nth-of-type(3){left:10px;bottom:10px}.bolt:nth-of-type(4){right:10px;bottom:10px}.scene-caption{display:flex;justify-content:space-between;gap:10px;width:min(100%,470px);color:#e0eaf0;font-size:11px;letter-spacing:.06em;flex-wrap:wrap}.scene-caption strong{font-weight:600;font-size:12px}.description{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.description span{font-size:12px;color:var(--muted)}.description button{font-size:12px}.controls{background:var(--soft);border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:12px;min-width:0}.field{display:grid;gap:5px}.field>div{display:flex;justify-content:space-between;align-items:center;gap:6px}.field label{font-size:12px;font-weight:600}.field output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.field input{width:100%;min-width:0;margin:0;height:28px;accent-color:var(--accent)}.separator{border-top:1px solid var(--line);margin:2px 0}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}.reset{font-size:12px}
 @media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.scene{min-height:235px;padding:18px 12px}.plate{border-radius:13px}.top{padding:12px}.presets{width:100%}.presets button{flex:1;padding-inline:6px}.scene-caption{letter-spacing:0}}
+
+/* 预览优先 */
+.embedded main{padding:10px;margin:0 auto}.embedded main>header{display:none}.embedded main>section{margin-top:0}.embedded .top{padding:8px 12px}
 </style></head><body><main>
 <header><h1>方向性材质 · 拉丝与磨砂</h1><p class="hint">同一块样片，观察纹理、粗糙度与方向性高光的关系。</p></header>
 <section class="workbench" aria-label="方向性材质实验"><div class="top"><div><h2>Surface / 材质样片</h2><p id="renderer" class="hint">正在生成表面…</p></div><div class="presets" role="group" aria-label="材质预设"><button id="aluminum" aria-pressed="true">拉丝铝</button><button id="ceramic" aria-pressed="false">磨砂陶瓷</button><button id="titanium" aria-pressed="false">缎面钛</button></div></div>
@@ -18,6 +21,8 @@
 <div class="field"><div><label for="light-y">光源纵向位置</label><output id="light-y-value" for="light-y">35%</output></div><input id="light-y" type="range" min="0" max="100" value="35"></div>
 <button class="reset" id="reset">恢复当前材质</button></section></div><p class="status" id="status" role="status">选择预设或调整参数；边缘光与材质像素分别渲染。</p></section>
 </main><script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+
 const $=id=>document.getElementById(id),canvas=$('surface'),plate=$('plate');
 const presets={aluminum:{name:'拉丝铝',n:'01',base:[132,145,155],spec:[108,113,115],rough:32,aniso:78,angle:0,grain:38,'light-x':32,'light-y':35},ceramic:{name:'磨砂陶瓷',n:'02',base:[175,163,145],spec:[64,59,52],rough:82,aniso:0,angle:0,grain:30,'light-x':32,'light-y':35},titanium:{name:'缎面钛',n:'03',base:[106,108,121],spec:[116,110,104],rough:46,aniso:48,angle:35,grain:24,'light-x':32,'light-y':35}};
 const keys=['rough','aniso','angle','grain','light-x','light-y'];
@@ -70,4 +75,124 @@ for(const k of keys)$(k).addEventListener('input',()=>{sync();schedule();});
 $('reset').addEventListener('click',()=>choose(preset));
 $('edge').addEventListener('click',()=>{const on=plate.dataset.edge!=='on';plate.dataset.edge=on?'on':'off';$('edge').setAttribute('aria-pressed',String(on));});
 canvas.addEventListener('contextlost',fallback);sync();schedule();
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"preset","label":"材质","type":"enum","options":["aluminum","ceramic","titanium"],"choices":[{"value":"aluminum","label":"铝"},{"value":"ceramic","label":"陶瓷"},{"value":"titanium","label":"钛"}],"default":"aluminum"},{"key":"rough","label":"粗糙度","type":"number","min":0,"max":100,"default":32,"unit":"","step":1},{"key":"aniso","label":"各向异性","type":"number","min":0,"max":100,"default":78,"unit":"","step":1},{"key":"angle","label":"纹理方向","type":"number","min":0,"max":180,"default":0,"unit":"°","step":5},{"key":"grain","label":"颗粒","type":"number","min":0,"max":100,"default":38,"unit":"","step":1},{"key":"light-x","label":"光源 X","type":"number","min":0,"max":100,"default":32,"unit":"%","step":1},{"key":"light-y","label":"光源 Y","type":"number","min":0,"max":100,"default":35,"unit":"%","step":1},{"key":"rim","label":"边缘光","type":"boolean","default":true}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("directional-material-swatch",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="directional-material-swatch";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindControls({
+  inputs:keys,buttons:['reset','edge',...Object.keys(presets)],
+  read:()=>({preset,...params(),rim:plate.dataset.edge==='on'}),
+  apply(next){
+    preset=next.preset;
+    for(const k of keys)$(k).value=next[k];
+    plate.dataset.edge=next.rim?'on':'off';
+    $('edge').setAttribute('aria-pressed',String(next.rim));
+    sync();
+    schedule();
+  }
+});
+})();
 </script></body></html>

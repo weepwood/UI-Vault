@@ -1,62 +1,88 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>热浪背景 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2f1ec,#17181a);--surface:light-dark(#ffffff,#232529);--ink:light-dark(#26282a,#eef0ee);--muted:light-dark(#6d716c,#9ba19a);--rule:light-dark(#dedbd2,#3d4045);--accent:light-dark(#c2410c,#ffb37a);--stage:#0d0a24;--stage-ink:#fff6e8}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
-.muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
-/* 舞台：Canvas 铺满，标题压在热场之上（canvas 本身对读屏隐藏）；舞台恒为深色，热力色带才成立 */
-.stage{position:relative;border-radius:12px;overflow:hidden;background:var(--stage);height:340px;cursor:crosshair}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.stage .hero{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;pointer-events:none}
-.stage .hero h2{color:var(--stage-ink);font-size:clamp(24px,5.4vw,38px);margin:0 0 8px;letter-spacing:-.02em;text-shadow:0 2px 22px rgb(0 0 0/.6)}
-.stage .hero p{color:#ffd9a8;margin:0;font-size:14px;text-shadow:0 1px 12px rgb(0 0 0/.65)}
-.controls{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-top:18px}
-.ctl{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted);flex:1;min-width:150px}
-.ctl output{color:var(--ink);font-weight:650}
-input[type="range"]{width:100%;accent-color:var(--accent)}
-.pbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
-.pbtn:hover{border-color:var(--accent);color:var(--accent)}
-.readout{font:600 11.5px/1.6 ui-monospace,monospace;color:var(--muted);margin-top:12px}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:10px}
-@media (max-width:560px){.stage{height:280px}}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+/* TUNING：舞台配色与构图独立，控件保持单文件可用。 */
+:root{color-scheme:light dark;--accent:light-dark(#ab371b,#ffab87);--ink:light-dark(#1b222a,#f2f3f6);--sub:light-dark(#555e6b,#b3bbca);--line:light-dark(#d9dce1,#393e48);--paper:light-dark(#fff,#20232a);font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:light-dark(#f4f5f7,#16181d);color:var(--ink)}
+main{width:min(940px,100% - 40px);margin:auto;padding:clamp(26px,5vh,64px) 0}
+header{margin-bottom:22px}
+.tag,.readout,.hero small,output{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.05em}
+.tag{color:var(--accent);letter-spacing:.14em;margin:0}
+h1{font-size:32px;margin:4px 0;letter-spacing:-.03em}
+.muted,.readout{color:var(--sub);margin:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.stage{position:relative;isolation:isolate;overflow:hidden;height:clamp(340px,49vh,490px)}
+canvas,.hero{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero{z-index:2;display:flex;flex-direction:column;justify-content:center;padding:6%;color:white}
+.hero h2{font-size:clamp(32px,6vw,70px);line-height:1.2;margin:12px 0;letter-spacing:.025em}
+.hero p{margin:0;font-size:15px}
+.hero small{letter-spacing:.18em}
+.clean .hero{display:none}
+.tools,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 22px}
+.tools{border-bottom:1px solid var(--line);padding-block:12px}
+.readout{flex:1;min-width:140px;letter-spacing:0;font-weight:500}
+button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:36px;padding:6px 14px;cursor:pointer;font:600 13px system-ui}
+button:hover:enabled,button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.controls{gap:16px 36px;padding-block:20px}
+.ctl{flex:1;min-width:150px;font-weight:600;font-size:14px}
+output{float:right;color:var(--accent);font-size:14px}
+input[type=range]{display:block;width:100%;margin:10px 0 0;height:18px;cursor:pointer;accent-color:var(--accent)}
+.embedded main{width:100%;padding:0}
+.embedded header{display:none}
+.embedded .panel{border:0;border-radius:0}
+.embedded .stage{height:clamp(244px,calc(100vh - 62px),650px)}
+.embedded .tools{padding:10px 14px}
+.stage{background:#170e26;cursor:crosshair}
+.hero{justify-content:flex-start;background:linear-gradient(130deg,#160a22eb 0%,#17092599 25%,transparent 60%)}
+.hero small{color:#ffbc8c}
+.hero h2{font-weight:850;letter-spacing:.1em}
+.hero p{color:#ffe3cb;text-shadow:0 1px 5px #170925}
+.hero:after{content:"";position:absolute;right:5%;top:14%;height:38%;width:9px;background:repeating-linear-gradient(transparent 0 5px,#1b0f2144 5px 7px),linear-gradient(#fff2b3,#ff682e,#b62751,#43204e)}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>热浪背景</h1><p class="muted">舞台底部单点热源不断升起同心热环，热值按热力色带分级着色；移动指针会在场上留下升温的热痕，点击则向外送出一圈热波——整套效果只用 Canvas 2D 逐格采样，不用 WebGL</p></header>
+<header><p class="tag">FIELD STUDIES　/　02　THERMAL</p><h1>热浪背景</h1><p class="muted">移动指针留下热痕，点击画面发出热波。也可以用下方按钮从中心触发。</p></header>
 <section class="panel">
   <div class="stage" id="stage">
     <canvas id="cv" aria-hidden="true"></canvas>
-    <div class="hero"><div>
-      <h2>像热成像一样看背景</h2>
-      <p>移动指针加热 · 点击发出热波 · 离开视口自动暂停</p>
-    </div></div>
+    <div class="hero"><small>THERMAL FIELD</small><h2>余热</h2><p>移动加热　/　点击扩散</p></div>
+  </div>
+  <div class="tools">
+    <span class="readout" id="readout"></span>
+    <button type="button" id="pulse">触发热波</button>
+    <button type="button" id="clean" aria-pressed="false">只看背景</button>
+    <button type="button" id="btnPause" aria-pressed="false">暂停</button>
   </div>
   <div class="controls">
     <label class="ctl">热环流速 <output id="oSpeed">1.0×</output>
       <input type="range" id="rSpeed" min="0" max="2" step="0.2" value="1"></label>
     <label class="ctl">光标热度 <output id="oHeat">1.0×</output>
       <input type="range" id="rHeat" min="0" max="2" step="0.2" value="1"></label>
-    <button type="button" class="pbtn" id="btnPause" aria-pressed="false">暂停</button>
   </div>
-  <p class="readout" id="readout">初始化…</p>
-  <p class="kbd">热痕约 1.6 秒冷却 · 热波扩散约 1.2 秒消退 · 减少动态偏好下只绘制一帧静态热环</p>
 </section>
+</main>
 <script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+const clean=document.getElementById('clean');
+clean.addEventListener('click',()=>{
+  const hidden=document.getElementById('stage').classList.toggle('clean');
+  clean.setAttribute('aria-pressed',String(hidden));
+  clean.textContent=hidden?'显示文案':'只看背景';
+});
+
 "use strict";
 const stage=document.getElementById("stage"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const rSpeed=document.getElementById("rSpeed"),rHeat=document.getElementById("rHeat"),
  oSpeed=document.getElementById("oSpeed"),oHeat=document.getElementById("oHeat"),
  btn=document.getElementById("btnPause"),readout=document.getElementById("readout");
-const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const preference=matchMedia("(prefers-reduced-motion: reduce)");
+let reduced=preference.matches;
+preference.addEventListener('change',()=>{reduced=preference.matches;sync();});
 const CELL=6,LEVELS=16,TRAIL_MS=1600,PULSE_MS=1200;
-/* 热力色带（冷→热）：深靛沉入舞台底色，逐级蓝→青→绿→黄→橙→亮黄白；量化 16 级出等温带感 */
-const STOPS=[[13,10,36],[27,32,110],[31,64,193],[0,111,214],[0,169,143],[66,186,64],[171,207,47],[255,179,0],[255,87,34],[255,243,176]];
+/* 16 级热力色带，最冷端与底色一致。 */
+const STOPS=[[23,14,38],[58,22,68],[112,29,78],[183,38,71],[232,60,47],[255,112,45],[255,190,88],[255,245,178]];
 function buildLUT(){
   const lut=[];
   for(let i=0;i<LEVELS;i++){
@@ -68,13 +94,13 @@ function buildLUT(){
 }
 const LUT=buildLUT();
 let W=0,H=0,raf=0,running=false,manualPause=false,inView=true,phase=0,lastTs=0;
-let trail=[],pulses=[],lastTrailAt=0;
+let trail=[],pulses=[],lastTrailAt=-24,clock=0;
 /* 热场：底部中心热源的同心环（随距离衰减）+ 纵向基底热 + 光标热痕（高斯+时间衰减）+ 点击热波（扩散环前沿） */
 function heat(x,y,now){
-  const sx=W/2,sy=H+26;
+  const sx=W*.64,sy=H+18;
   const d=Math.hypot(x-sx,y-sy);
   const ring=Math.pow(.5+.5*Math.sin(d*.052-phase),1.6);
-  let v=.34*ring*Math.exp(-d/(H*1.9))+.13*(1-y/H)+.05;
+  let v=.56*ring*Math.exp(-d/(H*1.6))+.33*y/H+.05;
   for(const p of trail){
     const age=(now-p.t)/TRAIL_MS;if(age>1)continue;
     const dd=(x-p.x)*(x-p.x)+(y-p.y)*(y-p.y);
@@ -99,24 +125,32 @@ function draw(now){
       ctx.fillRect(i*CELL,j*CELL,CELL+1,CELL+1);
     }
   }
-  readout.textContent=`网格 ${cols} × ${rows} ＝ ${cols*rows} 个采样点 · 格距 ${CELL}px · 热力 ${LEVELS} 级 · 热痕 ${trail.length} 点 · ${running?"运行中":(reduced?"静态帧（减少动态偏好）":"已暂停")}`;
+  const status=reduced?'减少动态':manualPause?'已暂停':Number(rSpeed.value)===0?'热环静止':'播放中';
+  const info=status+'　·　热痕 '+trail.length+'　热波 '+pulses.length;
+  if(readout.textContent!==info)readout.textContent=info;
 }
 function loop(ts){
   if(!running)return;
   const dt=Math.min(50,ts-lastTs);lastTs=ts;
   phase+=dt*.0021*Number(rSpeed.value);
-  const now=performance.now();
+  clock+=dt;
+  const now=clock;
   trail=trail.filter(p=>now-p.t<TRAIL_MS);
   pulses=pulses.filter(p=>now-p.t<PULSE_MS);
   draw(now);
-  raf=requestAnimationFrame(loop);
+  if(needsFrame())raf=requestAnimationFrame(loop);
+  else running=false;
 }
+function interactive(){return !reduced&&!manualPause&&inView&&!document.hidden;}
+function needsFrame(){return Number(rSpeed.value)>0||pulses.length>0||trail.length>0;}
 function sync(){
-  const should=!reduced&&!manualPause&&inView&&!document.hidden;
+  const should=interactive()&&needsFrame();
+  document.getElementById('pulse').disabled=!interactive();
   if(should&&!running){running=true;lastTs=performance.now();raf=requestAnimationFrame(loop);}
-  else if(!should&&running){running=false;cancelAnimationFrame(raf);draw(performance.now());}
-  else if(!should){draw(performance.now());}
-  btn.textContent=manualPause?"继续":"暂停";
+  else if(!should&&running){running=false;cancelAnimationFrame(raf);draw(clock);}
+  else if(!should){draw(clock);}
+  btn.disabled=reduced;
+  btn.textContent=reduced?'静态展示':manualPause?'继续':'暂停';
   btn.setAttribute("aria-pressed",String(manualPause));
 }
 function resize(){
@@ -125,30 +159,149 @@ function resize(){
   W=Math.round(rect.width);H=Math.round(rect.height);
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  draw(performance.now());
+  draw(clock);
 }
 function stagePos(e){const r=stage.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
 stage.addEventListener("pointermove",e=>{
-  if(reduced)return;
-  const now=performance.now();
+  if(!interactive()||!Number(rHeat.value))return;
+  const now=clock;
   if(now-lastTrailAt<24)return;                    // 热痕采样节流，避免点列过密
   lastTrailAt=now;
   const p=stagePos(e);
   trail.push({x:p.x,y:p.y,t:now,s:.5*Number(rHeat.value)});
   if(trail.length>90)trail.splice(0,trail.length-90);
+  if(!running)sync();
 });
-stage.addEventListener("pointerdown",e=>{
-  if(reduced)return;
-  const p=stagePos(e);
-  pulses.push({x:p.x,y:p.y,t:performance.now()});
-  if(pulses.length>4)pulses.splice(0,pulses.length-4);
-});
+function pulseAt({x,y}){
+  if(!interactive())return;
+  pulses.push({x,y,t:clock});
+  if(pulses.length>4)pulses.shift();
+  if(!running)sync();
+}
+stage.addEventListener('pointerdown',e=>{if(e.button===0)pulseAt(stagePos(e));});
+document.getElementById('pulse').addEventListener('click',()=>pulseAt({x:W/2,y:H/2}));
 new ResizeObserver(resize).observe(stage);
 new IntersectionObserver(en=>{inView=en[0].isIntersecting;sync();},{threshold:.05}).observe(stage);
 document.addEventListener("visibilitychange",sync);
-rSpeed.addEventListener("input",()=>{oSpeed.textContent=Number(rSpeed.value).toFixed(1)+"×";if(!running)draw(performance.now());});
+rSpeed.addEventListener("input",()=>{oSpeed.textContent=Number(rSpeed.value).toFixed(1)+"×";sync();});
 rHeat.addEventListener("input",()=>{oHeat.textContent=Number(rHeat.value).toFixed(1)+"×";});
 btn.addEventListener("click",()=>{manualPause=!manualPause;sync();});
 resize();sync();
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"speed","label":"热环流速","type":"number","min":0,"max":200,"default":100,"unit":"%","step":20},{"key":"heat","label":"指针热量","type":"number","min":0,"max":200,"default":100,"unit":"%","step":20}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("heatwave-background",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="heatwave-background";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindControls({
+  inputs:['rSpeed','rHeat'],
+  read:()=>({speed:Math.round(+rSpeed.value*100),heat:Math.round(+rHeat.value*100)}),
+  apply(next){
+    rSpeed.value=next.speed/100;rHeat.value=next.heat/100;
+    rSpeed.dispatchEvent(new Event('input'));rHeat.dispatchEvent(new Event('input'));
+  }
+});
+})();
 </script>
-</main></body></html>
+</body></html>

@@ -1,57 +1,242 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>流星背景 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
-.muted{color:var(--muted);font-size:13px}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:20px 0 14px}
-.controls label{font-size:13px;font-weight:650;display:flex;gap:8px;align-items:center}
-.stage{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(160deg,#101623,#1d2a44 60%,#27354f);min-height:320px;display:grid;place-items:center;padding:24px}
-.meteor{position:absolute;top:-10%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgb(255 255 255/.6);animation:fall linear forwards;pointer-events:none}
-.meteor::before{content:"";position:absolute;top:50%;right:1px;transform:translateY(-50%);width:110px;height:1px;background:linear-gradient(to left,rgb(255 255 255/.85),transparent)}
-@keyframes fall{to{transform:translate(-46vh,52vh) rotate(0.001deg);opacity:0}}
-.hero{position:relative;text-align:center;color:#eef2ff;max-width:420px}
-.hero h2{margin:0 0 8px;font-size:clamp(22px,4.5vw,30px)}
-.hero p{margin:0;color:#b9c4de;font-size:14px}
-@media (prefers-reduced-motion: reduce){.meteor{display:none}}
+/* TUNING：舞台配色与构图独立，控件保持单文件可用。 */
+:root{color-scheme:light dark;--accent:light-dark(#24635c,#8ae1ce);--ink:light-dark(#1b222a,#f2f3f6);--sub:light-dark(#555e6b,#b3bbca);--line:light-dark(#d9dce1,#393e48);--paper:light-dark(#fff,#20232a);font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:light-dark(#f4f5f7,#16181d);color:var(--ink)}
+main{width:min(940px,100% - 40px);margin:auto;padding:clamp(26px,5vh,64px) 0}
+header{margin-bottom:22px}
+.tag,.readout,.hero small,output{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.05em}
+.tag{color:var(--accent);letter-spacing:.14em;margin:0}
+h1{font-size:32px;margin:4px 0;letter-spacing:-.03em}
+.muted,.readout{color:var(--sub);margin:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.stage{position:relative;isolation:isolate;overflow:hidden;height:clamp(340px,49vh,490px)}
+canvas,.hero{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero{z-index:2;display:flex;flex-direction:column;justify-content:center;padding:6%;color:white}
+.hero h2{font-size:clamp(32px,6vw,70px);line-height:1.2;margin:12px 0;letter-spacing:.025em}
+.hero p{margin:0;font-size:15px}
+.hero small{letter-spacing:.18em}
+.clean .hero{display:none}
+.tools,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 22px}
+.tools{border-bottom:1px solid var(--line);padding-block:12px}
+.readout{flex:1;min-width:140px;letter-spacing:0;font-weight:500}
+button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:36px;padding:6px 14px;cursor:pointer;font:600 13px system-ui}
+button:hover:enabled,button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.controls{gap:16px 36px;padding-block:20px}
+.ctl{flex:1;min-width:150px;font-weight:600;font-size:14px}
+output{float:right;color:var(--accent);font-size:14px}
+input[type=range]{display:block;width:100%;margin:10px 0 0;height:18px;cursor:pointer;accent-color:var(--accent)}
+.embedded main{width:100%;padding:0}
+.embedded header{display:none}
+.embedded .panel{border:0;border-radius:0}
+.embedded .stage{height:clamp(244px,calc(100vh - 62px),650px)}
+.embedded .tools{padding:10px 14px}
+.stage{background:radial-gradient(ellipse at 70% 115%,#f6bc8a 0%,#a47785 20%,#365281 39%,#12284c 62%,#071427 92%)}
+.sky,.sky:after,.sky:before{position:absolute;inset:0;pointer-events:none}
+.sky:before,.sky:after{content:"";background:#152440;clip-path:polygon(0 68%,9% 75%,17% 71%,26% 82%,34% 78%,41% 84%,55% 91%,64% 87%,71% 89%,79% 81%,82% 83%,90% 72%,93% 74%,100% 65%,100% 100%,0 100%)}
+.sky:after{background:#081329;clip-path:polygon(0 78%,12% 88%,22% 85%,37% 94%,43% 92%,58% 98%,72% 92%,78% 93%,91% 84%,100% 81%,100% 100%,0 100%)}
+.star{position:absolute;border-radius:50%;background:#ebf7ff}
+.hero{align-items:center;text-shadow:0 2px 12px #071427}
+.hero h2{font:600 clamp(30px,5vw,58px)/1.35 "Songti SC",serif;letter-spacing:.11em}
+.hero small{color:#f9dfbb}
+.meteor{position:absolute;top:0;width:3px;height:3px;border-radius:50%;background:white;box-shadow:0 0 8px 2px #bbdeff;animation:fall linear forwards;pointer-events:none}
+.meteor:before{content:"";position:absolute;top:1px;left:1px;transform:rotate(-36.87deg);transform-origin:left;width:135px;height:1px;background:linear-gradient(90deg,#fff,#bedaff80 40%,transparent)}
+@keyframes fall{0%{opacity:0}12%,54%{opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@media(prefers-reduced-motion:reduce){.meteor{display:none}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>流星背景</h1><p class="muted">深色横幅上不时划过的流星，为标题区添一点夜空感</p></header>
-<div class="controls">
-  <label>流星密度 <input type="range" id="rate" min="1" max="10" value="5" aria-label="流星密度"></label>
-  <button type="button" id="once">划过一颗</button>
-</div>
-<section class="stage" id="stage" aria-label="流星背景演示区">
-  <div class="hero"><h2>把想法，发布到星空下</h2><p>流星只是装饰层：正文保持高对比与可读，装饰元素对辅助技术隐藏，减少动效时完全停用。</p></div>
+<header><p class="tag">FIELD STUDIES　/　03　NIGHT SKY</p><h1>流星背景</h1><p class="muted">调整自动划过的频率，或单独放出一颗流星，观察它与标题的相对位置。</p></header>
+<section class="panel">
+  <section class="stage" id="stage" aria-label="流星背景演示区">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="hero"><small>PERSEIDS　/　08.12</small><h2>等一场流星雨</h2></div>
+  </section>
+  <div class="tools">
+    <span class="readout" id="readout"></span>
+    <button type="button" id="once">划过一颗</button>
+    <button type="button" id="clean" aria-pressed="false">只看背景</button>
+    <button type="button" id="btnPause" aria-pressed="false">暂停</button>
+  </div>
+  <div class="controls">
+    <label class="ctl">流星密度 <output id="density" for="rate"></output><input type="range" id="rate" min="1" max="10" value="5" aria-label="流星密度"></label>
+  </div>
 </section>
-<p class="muted" style="margin-top:12px">密度滑杆控制生成间隔；每颗流星动画结束后自动移除节点，不留 DOM 垃圾。</p>
 </main>
 <script>
+if(window.parent!==window)document.documentElement.classList.add('embedded');
+const clean=document.getElementById('clean');
+clean.addEventListener('click',()=>{
+  const hidden=document.getElementById('stage').classList.toggle('clean');
+  clean.setAttribute('aria-pressed',String(hidden));
+  clean.textContent=hidden?'显示文案':'只看背景';
+});
+
 const stage=document.getElementById('stage'),rate=document.getElementById('rate');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const sky=document.querySelector('.sky'),once=document.getElementById('once');
+const pause=document.getElementById('btnPause'),readout=document.getElementById('readout');
+let seed=73;
+function random(){seed=seed*16807%2147483647;return seed/2147483647;}
+for(let i=0;i<175;i++){
+  const dot=document.createElement('i');
+  dot.className='star';
+  const size=i%15===0?2:1;
+  dot.style.cssText='left:'+random()*100+'%;top:'+random()*80+'%;width:'+size+'px;height:'+size+'px;opacity:'+(.22+random()*.74);
+  sky.append(dot);
+}
+let timer=null,paused=false,inView=true;
+function enabled(){return !reduced.matches&&!document.hidden&&inView;}
 function meteor(){
-  if(reduced.matches)return;
-  const m=document.createElement('span');m.className='meteor';m.setAttribute('aria-hidden','true');
-  m.style.left=(8+Math.random()*88)+'%';
-  m.style.animationDuration=(0.7+Math.random()*0.9)+'s';
-  m.addEventListener('animationend',()=>m.remove());
+  if(!enabled()||stage.querySelectorAll('.meteor').length>=5)return;
+  const m=document.createElement('span');
+  m.className='meteor';
+  m.setAttribute('aria-hidden','true');
+  const distance=Math.min(stage.clientWidth*.58,stage.clientHeight*.97);
+  m.style.setProperty('--dx',-distance+'px');
+  m.style.setProperty('--dy',distance*.75+'px');
+  m.style.left=(52+Math.random()*46)+'%';
+  m.style.animationDuration=(.92+Math.random()*.55)+'s';
+  m.addEventListener('animationend',()=>m.remove(),{once:true});
   stage.prepend(m);
 }
-let timer=null;
 function schedule(){
   clearInterval(timer);
-  if(reduced.matches)return;
-  timer=setInterval(()=>{if(document.hidden)return;if(Math.random()<0.75)meteor();},Math.max(240,2600-rate.value*230));
+  timer=null;
+  const interval=2600-Number(rate.value)*230;
+  document.getElementById('density').textContent=rate.value+' / 10';
+  once.disabled=pause.disabled=reduced.matches;
+  pause.textContent=reduced.matches?'静态展示':paused?'继续':'暂停';
+  pause.setAttribute('aria-pressed',String(paused));
+  readout.textContent=reduced.matches?'减少动态':paused?'自动播放已暂停':'每 '+(interval/1000).toFixed(2)+' 秒一颗';
+  if(!enabled()||paused){
+    stage.querySelectorAll('.meteor').forEach(node=>node.remove());
+    return;
+  }
+  timer=setInterval(meteor,interval);
 }
 rate.addEventListener('input',schedule);
-document.getElementById('once').addEventListener('click',meteor);
-reduced.addEventListener?.('change',schedule);
+once.addEventListener('click',meteor);
+pause.addEventListener('click',()=>{paused=!paused;schedule();});
+document.addEventListener('visibilitychange',schedule);
+new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;schedule();}).observe(stage);
+reduced.addEventListener('change',schedule);
 schedule();
+meteor();
+;(()=>{
+/* UI Vault 单文件参数协议 */
+const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;
+const fields=[{"key":"rate","label":"流星密度","type":"number","min":1,"max":10,"default":5,"unit":"","step":1}];
+function validParameter(field, value) {
+    if (field.type === 'text')
+        return typeof value === 'string' && value.trim().length > 0 &&
+            Array.from(value).length <= field.maxLength && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
+    if (field.type === 'color')
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    if (field.type === 'number')
+        return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max && (!field.step || (value - field.min) % field.step === 0);
+    if (field.type === 'boolean')
+        return typeof value === 'boolean';
+    if (field.type === 'enum')
+        return typeof value === 'string' && field.options.includes(value);
+    return false;
+}
+function normalizeParameters(fields, values, { complete = false } = {}) {
+    if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new TypeError('参数必须为对象');
+    const result = {};
+    // 值尚未校验：仅把已确认是对象的输入按键遍历，每一项仍以 unknown 交给 validParameter。
+    for (const [key, value] of Object.entries(values)) {
+        const field = fields.find(item => item.key === key);
+        if (!field || !validParameter(field, value))
+            throw new TypeError('无效参数：' + key);
+        result[key] = field.type === 'color' ? value.toLowerCase() : value;
+    }
+    if (complete && fields.some(field => !Object.hasOwn(result, field.key)))
+        throw new TypeError('缺少参数');
+    return result;
+}
+function parameterMessage(action, requestId, values, assetId) {
+    return { channel: PARAMETER_CHANNEL, version: PARAMETER_VERSION, assetId, action, requestId, ...(values === undefined ? {} : { values }) };
+}
+function validParameterMessage(data, actions, assetId) {
+    // postMessage 数据属于外部输入：这里只做属性读取与全等比较，非对象或字段缺失的数据自然返回 false。
+    const message = data;
+    return !!message && message.channel === PARAMETER_CHANNEL && message.version === PARAMETER_VERSION && message.assetId === assetId && typeof message.action === 'string' && actions.includes(message.action) && typeof message.requestId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(message.requestId);
+}
+function installParameterBridge(assetId, fields, { read, apply, reset }) {
+    if (window.parent === window)
+        return;
+    window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin || !validParameterMessage(event.data, ['read', 'apply', 'reset'], assetId))
+            return;
+        // 数据已通过 validParameterMessage 校验，且 source 已确认为同源父窗口。
+        const { action, requestId, values } = event.data;
+        try {
+            if (action === 'apply')
+                apply(normalizeParameters(fields, values, { complete: true }));
+            else if (action === 'reset')
+                reset();
+            event.source.postMessage(parameterMessage('state', requestId, normalizeParameters(fields, read(), { complete: true }), assetId), event.origin);
+        }
+        catch {
+            event.source.postMessage(parameterMessage('error', requestId, undefined, assetId), event.origin);
+        }
+    });
+}
+const defaults=Object.fromEntries(fields.map(field=>[field.key,field.default]));
+const initialParameters=null; /* UI Vault preset */
+let settings={...defaults};
+function connectMotion(update,read=()=>settings){
+  function apply(next){settings=next;update(next);}
+  if(initialParameters)apply(normalizeParameters(fields,initialParameters,{complete:true}));
+  installParameterBridge("meteors-background",fields,{read,apply,reset:()=>apply({...defaults})});
+}
+/* 参数协议结束 */
+const assetId="meteors-background";
+function bindControls({read,apply,inputs=[],buttons=[]}){
+  let lastRequest=null;
+  if(window.parent!==window){
+    window.addEventListener('message',event=>{
+      if(event.source===window.parent&&event.origin===location.origin&&
+        validParameterMessage(event.data,['read','apply','reset'],assetId)){
+        lastRequest={id:event.data.requestId,origin:event.origin};
+      }
+    });
+    const changed=()=>{
+      if(lastRequest)window.parent.postMessage(parameterMessage('changed',lastRequest.id,undefined,assetId),lastRequest.origin);
+    };
+    for(const id of inputs)document.getElementById(id).addEventListener('change',changed);
+    for(const id of buttons)document.getElementById(id).addEventListener('click',changed);
+  }
+  connectMotion(apply,read);
+}
+function bindRanges(mapping,buttons=[]){
+  const ranges=Object.entries(mapping).map(([key,[id,scale=1]])=>{
+    const input=document.getElementById(id);
+    if(input?.type!=='range')throw Error('缺少滑块 '+id);
+    return {key,id,input,scale};
+  });
+  bindControls({
+    inputs:ranges.map(item=>item.id),buttons,
+    read:()=>Object.fromEntries(ranges.map(({key,input,scale})=>[key,Math.round(input.valueAsNumber*scale)])),
+    apply(next){
+      for(const {key,input,scale} of ranges){
+        const value=next[key]/scale;
+        if(input.valueAsNumber===value)continue;
+        input.valueAsNumber=value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+}
+bindControls({
+  inputs:['rate'],read:()=>({rate:+rate.value}),
+  apply(next){rate.value=next.rate;schedule();}
+});
+})();
 </script>
 </body></html>

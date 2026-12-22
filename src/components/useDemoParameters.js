@@ -1,6 +1,6 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { isMotionDemo, parameterSchemaFor, normalizeParameters, parameterMessage, validParameterMessage } from '../../assets/core/demo-parameters.js';
+import { MOTION_DEMOS, isMotionDemo, parameterSchemaFor, normalizeParameters, parameterMessage, validParameterMessage } from '../../assets/core/demo-parameters.js';
 import { createParameterTransport } from '../../assets/core/parameter-transport.js';
 function previewStatus() { return document.querySelector('#preview-stage iframe[data-preview-frame="local"]')?.dataset.previewStatus; }
 function subscribePreviewStatus(notify) { const stage = document.querySelector('#preview-stage'); if (!stage)
@@ -19,6 +19,7 @@ export function useDemoParameters(asset, liveEditing) {
     const [autoApply, setAutoApply] = useState(liveEditing);
     useEffect(() => {
         const fileLifecycle = fileGeneration.current;
+        let acknowledged = null, queued = false;
         const transport = createParameterTransport({
             send(job) {
                 const frame = document.querySelector('#preview-stage iframe[data-preview-frame="local"]');
@@ -32,7 +33,7 @@ export function useDemoParameters(asset, liveEditing) {
                 frame.contentWindow.postMessage(parameterMessage(job.action, id, job.snapshot, asset.id), '*');
                 return { id, frame };
             },
-            onState(state) { setBusy(state.busy || state.queued); setBlocking(state.blocking); if (state.busy || state.queued)
+            onState(state) { queued = state.queued; setBusy(state.busy || state.queued); setBlocking(state.blocking); if (state.busy || state.queued)
                 setStatus('正在同步最新参数…'); },
             onResult(job, result, { queued }) {
                 if (job.revision === revision.current && !queued) {
@@ -51,6 +52,17 @@ export function useDemoParameters(asset, liveEditing) {
             const entry = transport.current(), request = entry?.token;
             // message 事件数据属于外部输入：先按键读取，随后由 validParameterMessage 逐字段校验。
             const data = event.data;
+            // 原生控件仅可请求一次回读。未应用的草稿、导入快照和排队中的编辑有优先权。
+            if (!request && !queued && motion && MOTION_DEMOS[asset.id]?.nativeControls && acknowledged &&
+                acknowledged.revision === revision.current && event.origin === 'null' &&
+                event.source === acknowledged.frame.contentWindow && acknowledged.frame.isConnected &&
+                document.querySelector('#preview-stage iframe[data-preview-frame="local"]') === acknowledged.frame &&
+                validParameterMessage(event.data, ['changed'], asset.id) && data?.requestId === acknowledged.id) {
+                acknowledged = null;
+                fileLifecycle.value++;
+                transport.manual({ action: 'read', revision: revision.current });
+                return;
+            }
             if (!request || event.source !== request.frame.contentWindow || event.origin !== 'null' || !request.frame.isConnected ||
                 document.querySelector('#preview-stage iframe[data-preview-frame="local"]') !== request.frame ||
                 !data || !validParameterMessage(data, ['state', 'error'], asset.id) || data.requestId !== request.id)
@@ -59,15 +71,18 @@ export function useDemoParameters(asset, liveEditing) {
                 if (data.action === 'error')
                     throw Error('Demo 拒绝了参数请求');
                 // fields 为空时原 JS 同样在 normalizeParameters 内抛出 TypeError，并由下方 catch 转为错误结果。
-                transport.complete(request, { values: normalizeParameters(fields, data.values, { complete: true }) });
+                const next = normalizeParameters(fields, data.values, { complete: true });
+                acknowledged = { ...request, revision: entry.job.revision };
+                transport.complete(request, { values: next });
             }
             catch (error) {
+                acknowledged = null;
                 transport.complete(request, { error: (error instanceof Error ? error.message : '') || '返回参数无效' });
             }
         }
         window.addEventListener('message', receive);
         return () => { fileLifecycle.value++; window.removeEventListener('message', receive); transport.dispose(); transportRef.current = null; };
-    }, [fields, asset.id, asset.preview]);
+    }, [fields, asset.id, asset.preview, motion]);
     useEffect(() => {
         if (motion && frameStatus === 'loaded' && !values && revision.current === 0) {
             transportRef.current?.manual({ action: 'read', revision: 0 });
