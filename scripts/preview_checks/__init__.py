@@ -87,6 +87,7 @@ CHECKS = {
     "online-meeting-lab": workspaces.verify_online_meeting,
     "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
+    "pet-grooming-lab": appointments.verify_pet_grooming,
     "photography-lab": appointments.verify_photography,
     "piano-practice-lab": motion.verify_piano_practice,
     "pinned-horizontal-scroll-lab": motion.verify_pinned_horizontal_scroll,
