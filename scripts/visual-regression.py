@@ -14,6 +14,7 @@ import json
 import re
 import os
 from pathlib import Path
+from visual_search import detail_only_query
 import threading
 import shutil
 from manifest_decode import decode_asset_manifest
@@ -4172,8 +4173,12 @@ def verify_directory_url_state(browser, origin):
         page.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
         page.wait_for_function("() => new URL(location.href).searchParams.get('group')==='style'")
         style_select=page.locator("#style-filter")
-        style_value=style_select.locator("option").evaluate_all("els=>els.find(el=>el.value)?.value||''")
-        assert style_value,"缺少可选的视觉风格分面"
+        # 后续要切换到另一条结果。按真实目录里的组件数量选择分面，首个选项可能只有一条。
+        components=[a for a in json.loads((DIST/"content/assets.index.json").read_text(encoding="utf-8"))["assets"]
+                    if a["type"]=="component"]
+        styles=style_select.locator("option").evaluate_all("els=>els.map(el=>el.value).filter(Boolean)")
+        style_value=next((s for s in styles if sum(s in a.get("tags",[]) for a in components)>1),None)
+        assert style_value,("缺少可切换项目的视觉风格分面",styles)
         style_select.select_option(style_value)
         page.wait_for_function("() => new URL(location.href).searchParams.getAll('style').length===1")
         assert page.evaluate("history.length")==history_base,"筛选/排序变化不应新增历史条目（应为 replaceState）"
@@ -4202,6 +4207,7 @@ def verify_directory_url_state(browser, origin):
         # 选中资产 pushState 新条目：新条目携带当前目录参数，后退/前进恢复各自目录与资产。
         current_asset=page.evaluate("() => new URL(location.href).searchParams.get('asset')")
         candidates=page.locator(".project-row").evaluate_all("(els)=>els.map(el=>el.dataset.open)")
+        assert len(set(candidates))>1,(style_value,current_asset,candidates,saved)
         other_asset=next(item for item in candidates if item!=current_asset)
         page.locator(f'.project-row[data-open="{other_asset}"]').click()
         page.wait_for_function("(id)=>new URL(location.href).searchParams.get('asset')===id",arg=other_asset)
@@ -4246,7 +4252,10 @@ def verify_directory_url_state(browser, origin):
 
 def verify_directory_full_text(browser, origin):
     """目录直达链接也需要全文。首批失败时区分索引结果和最终命中，重试不挤占历史。"""
-    for width,height,query,asset in ((390,844,"无障碍",""),(1440,900,"布局","command-palette")):
+    # “无障碍”已能匹配 React Aria 的标题。保留该真实查询，另测只命中正文的场景。
+    cases=((390,844,detail_only_query(DIST),""), (1440,900,"无障碍","animated-counter"),
+           (1440,900,"布局","command-palette"))
+    for width,height,query,asset in cases:
         with browser.new_context(viewport={"width":width,"height":height},locale="zh-CN",reduced_motion="reduce") as context:
             page=context.new_page()
             errors=track_page_errors(page)
@@ -4264,17 +4273,17 @@ def verify_directory_full_text(browser, origin):
             partial_count=int(count.text_content().split()[-1])
             history=page.evaluate("history.length")
             if not asset:
-                assert partial_count==0
+                assert partial_count==0,(query,partial_count)
                 expect(page.locator("#preview-stage")).to_contain_text("全文加载失败")
                 page.get_by_role("button",name="重新加载全文").click()
             else:
-                assert partial_count>0
+                assert partial_count>0,(query,partial_count)
                 frame=page.locator('#preview-stage iframe[data-preview-status="loaded"]').element_handle()
                 page.evaluate("el=>{window.reloads=0;el.addEventListener('load',()=>window.reloads++);}",frame)
                 page.get_by_role("button",name="重试全文").click()
                 expect(page.locator(".directory-filter-toggle")).to_be_focused()
             expect(count).to_have_text(re.compile(r"^[1-9][0-9]*$"))
-            assert int(count.text_content())>partial_count
+            assert int(count.text_content())>partial_count,(query,partial_count,count.text_content())
             expect(page.locator("#empty")).to_be_hidden()
             expect(page.locator("#results-status")).to_contain_text("找到 ")
             assert len(full)==2,full

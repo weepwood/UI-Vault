@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>城市供水 · 交互桑基图</title>
+<style>
+:root{color-scheme:light;--paper:#f8f8f3;--ink:#122e35;--label:#445e63;--line:#bbcbca;--base:#fff;--a:#1d8d83;--b:#557acb;--c:#d38040;--focus:#994000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,48px)}
+h1,p{margin:0}
+h1{font-size:clamp(25px,4vw,38px);line-height:1.25;letter-spacing:-.03em}
+header,header>div,.period,.facts,.stage,.foot,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{align-items:flex-start;padding-bottom:24px;border-bottom:1px solid var(--ink)}
+header svg{color:var(--ink);width:40px}
+button,summary{cursor:pointer;font:inherit;color:inherit}
+button{border:1px solid var(--line);border-radius:6px;background:var(--base);font-weight:550;padding:8px 14px;min-height:41px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:hover{box-shadow:inset 0 0 0 1px currentColor}
+:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+.period{gap:6px}
+.facts{padding:15px 0 24px}
+.facts p{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+#total{font:500 clamp(36px,5.5vw,59px)/1.1 Georgia,serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.035em}
+small,.note,caption{color:var(--label);font-size:14px}
+.stage{font-size:14px;color:var(--label);padding-bottom:12px}
+.chart{position:relative;height:clamp(325px,40vw,420px);isolation:isolate}
+#water{width:100%;height:100%;display:block;overflow:visible}
+#water path{fill-opacity:.72;mix-blend-mode:multiply}
+#water path[data-dim]{fill-opacity:.09}
+.node{position:absolute;top:var(--y);left:var(--x);transform:translate(var(--shift),-50%);min-width:clamp(58px,10vw,92px);font-size:clamp(13px,1.8vw,16px);padding:5px 8px 6px;line-height:1.35;letter-spacing:.02em;border-color:var(--ink)}
+.node strong{display:block;font-size:1.08em;font-variant-numeric:tabular-nums}
+.node[aria-pressed=true]::after{content:"";position:absolute;inset:-5px;border:2px solid var(--ink);border-radius:9px;pointer-events:none}
+.node:focus-visible{outline-offset:6px}
+.node[data-dim]{color:var(--label);border-color:var(--line);border-style:dashed}
+.foot{border-block:1px solid var(--line);margin:18px 0 0;padding:16px 0;font-size:16px}
+#reading{font-weight:640;flex:1 1 190px}
+#reading small{display:block;font-weight:450;margin-top:3px}
+#clear{font-size:14px}
+summary{padding:15px 0;font-weight:600}
+summary:hover{text-decoration:underline}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}
+caption{text-align:left;padding-bottom:12px}
+th,td{border-block:1px solid var(--line);padding:10px 6px}
+:is(th,td):last-child{text-align:right}
+tfoot{font-weight:700}
+@media(max-width:560px){
+ header{gap:18px;padding-bottom:15px}
+ header svg{width:32px}
+ .facts{padding-block:14px 22px;gap:6px}
+ .facts .note{width:100%}
+ .chart{height:358px}
+ .node{padding:6px 4px;min-width:55px}
+ .note,small,caption{font-size:13px}
+ .foot{gap:10px}
+ #clear{padding-inline:10px}
+ #reading{flex-basis:170px}
+ th,td{font-size:14px;padding:9px 2px}
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--paper:#0c1f24;--ink:#e1f5f6;--label:#b4cbd0;--line:#4e686b;--base:#122c31;--a:#60d7b7;--b:#759ef3;--c:#f1a060;--focus:#f5ba68}
+ #water path{mix-blend-mode:screen}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+    <path d="M5 28C-2 20 18 17 20 1 22 17 42 20 35 28M5 28c9 14 21 14 30 0"/>
+    <path d="M4 25q8-4 16 0t16 0M9 31q6-3 11 0t11 0"/></svg>
+    <h1>城市供水流向</h1></div>
+  <div role="group" class="period" aria-label="切换模拟情景">
+    <button aria-pressed="true">常规日</button><button aria-pressed="false">高峰日</button>
+  </div>
+</header>
+<div class="facts">
+  <p><span>当日供水</span><strong id="total"></strong><span>千立方米</span></p>
+  <p class="note">模拟数据 · 带宽表示水量，颜色区分水源。</p>
+</div>
+<div class="stage" aria-hidden="true"><span>水源</span><span>净水厂</span><span>用途</span></div>
+<div class="chart" id="chart" role="group" aria-label="供水流向，选择节点筛选相关路径">
+  <svg id="water" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+</div>
+<div class="foot">
+  <p role="status" id="reading"></p>
+  <button id="clear">查看全部</button>
+</div>
+<details>
+  <summary>逐条查看流量</summary>
+  <table>
+    <caption>表格与图中的筛选同步，单位为千立方米。</caption>
+    <thead><tr><th scope="col">水源</th><th scope="col">净水厂</th><th scope="col">用途</th><th scope="col">水量</th></tr></thead>
+    <tbody id="values"></tbody>
+    <tfoot><tr><th colspan="3" scope="row">选中路径合计</th><td id="sum"></td></tr></tfoot>
+  </table>
+</details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const columns=[['北湖','西江','深井'],['一厂','二厂'],['生活','工业','市政']];
+const stages=['水源','净水厂','用途'];
+const inks=['var(--a)','var(--b)','var(--c)'];
+// 每行是一条完整路径。三列节点的总量和两段带宽都从同一份数据求和。
+const routes=[
+  [0,0,0,190,240],[0,0,1,65,78],[0,1,0,80,94],[0,1,2,45,57],
+  [1,0,0,120,150],[1,0,1,42,55],[1,0,2,38,54],[1,1,1,145,170],
+  [1,1,2,60,68],[2,0,0,40,54],[2,1,0,75,94],[2,1,1,60,74],[2,1,2,40,62]
+];
+const modes=Array.from(document.querySelectorAll('.period button'));
+let mode=0, active=null, bands=[];
+const amount=r=>r[3+mode];
+const sum=rows=>rows.reduce((v,r)=>v+amount(r),0);
+const touches=(r,node)=>r[node.col]===node.index;
+const nodes=columns.map((items,col)=>items.map((title,index)=>{
+  const button=document.createElement('button');
+  button.className='node';
+  button.dataset.name=title;
+  button.style.setProperty('--x',col*50+'%');
+  button.style.setProperty('--shift',-col*50+'%');
+  const node={col,index,title,button};
+  button.onclick=()=>highlight(active===node?null:node);
+  $('chart').append(button);
+  return node;
+}));
+function place(){
+  const total=sum(routes), scale=328/total;
+  $('total').textContent=total.toLocaleString('zh-CN');
+  modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(mode===i)));
+  // 各列留出共 72 个图形单位的间距，其余高度使用同一线性比例。
+  nodes.forEach(column=>{
+    let y=0;
+    for(const node of column){
+      const {button,title,col}=node;
+      const value=sum(routes.filter(r=>touches(r,node)));
+      node.top=y;
+      const h=value*scale;node.height=h;
+      button.style.setProperty('--y',(y+h/2)/4+'%');
+      button.textContent=title;
+      const number=document.createElement('strong');
+      number.textContent=value;button.append(number);
+      button.setAttribute('aria-label',stages[col]+' '+title+'，'+value+' 千立方米');
+      y+=h+72/(column.length-1);
+    }
+  });
+  bands=[];$('water').replaceChildren();
+  for(let side=0;side<2;side++){
+    const starts=nodes[side].map(n=>n.top), ends=nodes[side+1].map(n=>n.top);
+    const x=side?500:12, end=side?988:500, mid=(x+end)/2;
+    const ordered=routes.slice().sort((a,b)=>a[side]-b[side]||a[side+1]-b[side+1]);
+    for(const r of ordered){
+      const i=r[side], j=r[side+1], a=starts[i], b=ends[j], h=amount(r)*scale;
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',['M',x,a,'C',mid,a,mid,b,end,b,'v',h,'C',mid,b+h,mid,a+h,x,a+h,'Z'].join(' '));
+      path.setAttribute('fill',inks[r[0]]);
+      $('water').append(path);
+      starts[i]+=h;ends[j]+=h;
+      bands.push({path,r});
+    }
+  }
+  // 水厂在此接收并按用途重新分配；显式标出重新堆叠的位置。
+  for(const n of nodes.flat()){
+    const mark=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    mark.setAttribute('x',[6,494,982][n.col]);
+    mark.setAttribute('y',n.top);
+    mark.setAttribute('width',12);
+    mark.setAttribute('height',n.height);
+    mark.setAttribute('fill',n.col===0?inks[n.index]:'var(--ink)');
+    $('water').append(mark);
+  }
+  highlight(active);
+}
+function highlight(node){
+  active=node;
+  const visible=routes.filter(r=>!node||touches(r,node));
+  const sumVisible=sum(visible);
+  for(const entry of nodes.flat()){
+    entry.button.setAttribute('aria-pressed',String(entry===node));
+    entry.button.toggleAttribute('data-dim',!visible.some(r=>touches(r,entry)));
+  }
+  for(const {path,r} of bands)path.toggleAttribute('data-dim',!visible.includes(r));
+  $('reading').textContent=node?node.title+' · '+sumVisible+' 千立方米，占全天 '+(100*sumVisible/sum(routes)).toFixed(1)+'%':'全部 '+visible.length+' 条路径 · '+modes[mode].textContent;
+  const hint=document.createElement('small');
+  hint.textContent=node?'已突出 '+visible.length+' 条路径，节点标注仍为全天总量。':'选择节点追踪来水和去向，再次选择取消。';
+  $('reading').append(hint);
+  $('values').replaceChildren();
+  for(const r of visible){
+    const row=$('values').insertRow();
+    columns.forEach((col,i)=>{row.insertCell().textContent=col[r[i]];});
+    row.insertCell().textContent=amount(r);
+  }
+  $('sum').textContent=sumVisible;
+}
+modes.forEach((button,index)=>button.onclick=()=>{mode=index;place();});
+$('clear').onclick=()=>highlight(null);
+$('chart').onkeydown=e=>{if(e.key==='Escape')highlight(null);};
+place();
+</script>
+</body>
+</html>

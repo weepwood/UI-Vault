@@ -127,3 +127,26 @@
 ## 专业组件精修（第16批）
 
 精修表格批量选择与筛选条件管理，不增加资产。表格新增常驻筛选范围、可见条目序号与总量、固定复选框列、行表头语义、最近一次归档数量；撤销时清除已有选区并提示。筛选新增放弃修改，只恢复草稿不提交；无差异禁用语义、保留焦点，等宽字段与清晰结果分组。基线320px截图确认原表格无溢出、原筛选缺少草稿恢复；最终截图发现WebKit原生选择器视觉偏矮，改为44px统一外观，保留原生交互。npm run check 484/484、类型、Lint、构建与静态产物通过；两资产×双浏览器×三尺寸12组通过，四组模拟触控与axe通过，240px横向滚动固定选择列双浏览器通过；Chromium各三尺寸实际剪贴板含HTML及指南（15488/12104字节），WebKit验证成功反馈。完整业务模式23/23及既有动效与320px独立页面通过。证据Git外 artifacts/UI-Vault/asset-refinement-20261204/component-polish/{check-final.log,browser-final.log,reference-cases.log}及前后截图。示例本地数据与单次撤销不代表生产权限、服务端事务或跨页选择机制；未验证真实屏幕阅读器、全部资产、Firefox、性能或发布全量回归。无新增依赖，未推送发布。
+
+## 配色、选择、可视化与排印
+
+以下六个案例均为自包含 HTML。每个案例在工作台中有单独的设计指南和可复制源码。演示不依赖运行时网络请求，表中的来源用于说明交互和计算依据。
+
+| 案例 | 可直接尝试 | 复用边界与依据 |
+| --- | --- | --- |
+| [配色校样](../demos/components/contrast-proof/DESIGN.md) | 在白底上交替输入 #777 和 #767676，调整并撤销 | 按未舍入的比值判断纯色文字，[WCAG 2.2 文字对比度](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) |
+| [跨时区排期](../demos/components/zone-planner/DESIGN.md) | 纽约切换夏令时、加德满都的 45 分钟偏移及跨年 | 通过 [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts) 单独换算每个时刻，无日历接入 |
+| [双栏穿梭选择](../demos/components/transfer-picker/DESIGN.md) | 筛选后全选，加入展单，再撤销 | 仅移动当前筛选范围内可编辑的勾选项，参考 [Ant Design Transfer](https://ant.design/components/transfer/) |
+| [交互桑基图](../demos/components/flow-allocation/DESIGN.md) | 筛选水厂、切换情景并展开逐条明细 | 固定三列，使用模拟数据，参考 [D3 Sankey](https://github.com/d3/d3-sankey) |
+| [流式字号](../demos/experiments/fluid-type-ruler/DESIGN.md) | 比较两端与中点，试用固定字号及负截距 | 假设根字号为 16px，输出 [clamp()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/clamp) 或固定 rem |
+| [双色套印](../demos/experiments/overprint-studio/DESIGN.md) | 切换印版并导出可独立打开的 SVG | 屏幕[混合模式](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/mix-blend-mode)模拟，实际印刷仍要校样 |
+
+另登记十二条外部参考，按主题检索 React Aria、Ant Design Transfer、Floating UI、Radix Colors、Open Props、Primer Primitives、Tabler Icons、Observable Plot、D3 Sankey、IBM Plex、Rough.js 和 98.css。每条保留上游仓库、文档、许可与复用注意事项。仅收藏链接与解读，未导入其源码、字体或发行包。
+
+构建后运行以下命令。专项验证读取真实主站深链接，使用内存剪贴板检查主站参考资料、预览内拒绝复制的回退，以及窄屏手势和导出文件。布局命令可以切换到 WebKit 或深色主题。
+
+```sh
+npm run build
+python scripts/verify-practical-resources.py
+npm run demos:audit -- contrast-proof zone-planner transfer-picker flow-allocation fluid-type-ruler overprint-studio --axe 1024 --strict-axe
+```
