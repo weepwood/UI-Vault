@@ -3,6 +3,7 @@
 from . import (
     appointments,
     boards,
+    bookings,
     controls,
     data_views,
     editors,
@@ -30,6 +31,7 @@ CHECKS = {
     "browser-flags-guide": references.verify_reference_guides,
     "calendar-heatmap": navigation.verify_calendar_heatmap,
     "calligraphy-lab": appointments.verify_calligraphy,
+    "car-maintenance-lab": bookings.verify_car_maintenance,
     "cascade-tree-lab": controls.verify_cascade_tree,
     "chart-brush-lab": motion.verify_chart_brush,
     "clipboard-lab": controls.verify_clipboard,

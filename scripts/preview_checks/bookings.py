@@ -1,0 +1,50 @@
+from playwright.async_api import expect
+
+
+async def pick_day(frame, last=False):
+    table = frame.locator("#slotTable")
+    selectable = table.locator("button[data-day]:enabled")
+    entry = table.locator("button[data-day]:enabled[tabindex='0']")
+    await expect(entry).to_have_count(1)
+    await entry.press("End")
+    await expect(selectable.last).to_be_focused()
+    if not last:
+        await selectable.last.press("Home")
+        await expect(selectable.first).to_be_focused()
+    await entry.press("Enter")
+    chosen = table.locator('button[aria-pressed="true"]')
+    await expect(chosen).to_be_focused()
+    return await chosen.evaluate("b=>[Number(b.dataset.day),Number(b.dataset.hour)]")
+
+
+async def roll_days(frame):
+    for _ in range(6):
+        await frame.locator("#clock24").press("Enter")
+    assert await frame.evaluate("firstDay()===6")
+    await expect(frame.locator('#slotTable [data-day="0"]')).to_have_count(0)
+    assert await frame.locator("#slotTable button:enabled").count()
+
+
+async def verify_car_maintenance(frame, asset_id):
+    await pick_day(frame)
+    await frame.locator("#orderBtn").press("Enter")
+    total = await frame.evaluate("orderQuote().totalCents")
+    await frame.locator("[data-vehicle=suv]").press("Enter")
+    await expect(frame.locator("[data-vehicle=suv]")).to_be_focused()
+    assert await frame.evaluate("orderQuote().totalCents") == total
+    await roll_days(frame)
+    day, hour = await pick_day(frame)
+    await frame.locator("#rescheduleBtn").press("Enter")
+    assert await frame.evaluate("[state.order.day,state.order.hour]") == [day, hour]
+    for _ in range(2):
+        await frame.locator("#advanceBtn").press("Enter")
+    await expect(frame.locator("#extraYes")).to_be_focused()
+    await frame.locator("#extraYes").press("Enter")
+    more = await frame.evaluate("state.order.totalCents")
+    assert more > total
+    await frame.locator("[data-vehicle=ev]").press("Enter")
+    assert await frame.evaluate("orderQuote().totalCents") == more
+    await expect(frame.locator("#cancelBtn")).to_be_disabled()
+    for _ in range(3):
+        await frame.locator("#advanceBtn").press("Enter")
+    await expect(frame.locator("#orderBody")).to_contain_text("已交车")
