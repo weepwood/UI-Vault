@@ -1470,32 +1470,37 @@ def verify_directory_filter_motion(browser, origin):
             assert abs(sample["settled"]["box"][2]-sample["widthBefore"])<1, sample
             rest_height=sample["settled"]["box"][3]
             assert rest_height>sample["quarter"]["height"]+1, sample
+            # 退场仅 100 ms。在按键前监听本次动效，避免几次跨进程读取后已自然收尾。
+            def watch_keyboard_motion():
+                panel.evaluate("""form=>{
+                  window.__filterMotion=null;
+                  const observer=new MutationObserver(()=>{
+                    const animation=form.getAnimations()[0];
+                    if(!animation)return;
+                    observer.disconnect();
+                    const {duration,easing}=animation.effect.getTiming();
+                    window.__filterMotion={duration,easing,animating:form.hasAttribute('data-directory-animating'),
+                      inert:form.inert,hidden:form.hidden,held:document.querySelector('.directory-filter-toggle').dataset.filterVisible??null};
+                  });
+                  observer.observe(form,{attributes:true,attributeFilter:['data-directory-animating']});
+                }""")
             source=page.locator("#source-filter")
             source.focus()
+            watch_keyboard_motion()
             source.press("Escape")
             assert button.get_attribute("aria-expanded")=="false"
             assert button.evaluate("el => el===document.activeElement")
-            keyboard=panel.evaluate("""form=>{
-              const a=form.getAnimations()[0];
-              if(!a)throw Error('Missing keyboard close motion');
-              const timing=a.effect.getTiming();
-              return {duration:timing.duration,easing:timing.easing,animating:form.hasAttribute('data-directory-animating'),
-                inert:form.inert,hidden:form.hidden,held:document.querySelector('.directory-filter-toggle').dataset.filterVisible??null};
-            }""")
+            keyboard=page.evaluate("window.__filterMotion")
             assert keyboard=={"duration":100,"easing":"cubic-bezier(0.4, 0, 1, 1)","animating":True,"inert":True,"hidden":True,"held":"true"}, keyboard
             panel.wait_for(state="hidden")
             assert button.get_attribute("data-filter-visible") is None
             assert abs(page.locator("#gallery .project-row").first.bounding_box()["y"]-sample["rowBefore"])<1
             assert not panel.evaluate("form => form.getAnimations().length")
             button.focus()
+            watch_keyboard_motion()
             button.press("Enter")
-            opened=panel.evaluate("""form=>{
-              const a=form.getAnimations()[0];
-              if(!a)throw Error('Missing keyboard open motion');
-              const timing=a.effect.getTiming();
-              return {duration:timing.duration,easing:timing.easing,animating:form.hasAttribute('data-directory-animating')};
-            }""")
-            assert opened=={"duration":160,"easing":"cubic-bezier(0.2, 0.8, 0.2, 1)","animating":True}, opened
+            opened=page.evaluate("window.__filterMotion")
+            assert opened=={"duration":160,"easing":"cubic-bezier(0.2, 0.8, 0.2, 1)","animating":True,"inert":False,"hidden":False,"held":"true"}, opened
             panel.wait_for(state="visible")
             page.wait_for_function("!document.querySelector('#directory-facets').hasAttribute('data-directory-animating')")
             assert button.get_attribute("data-filter-visible") is None
@@ -4950,14 +4955,32 @@ def verify_control_reduced_motion(browser, origin):
             page.add_init_script("localStorage.setItem('ui-vault:preferences:v1',"+json.dumps(settings)+")")
             page.goto(origin+"?asset=warm-workbench",wait_until="domcontentloaded")
             page.locator(".project-row").first.wait_for(state="attached")
-            for button_id in ("preview-favorite","preview-info","preview-search"):
+            expect(page.locator("#preview-ai-copy")).to_be_enabled()
+            for button_id in ("preview-favorite","preview-info","preview-search","preview-ai-copy","preview-parameters","preview-open"):
                 button=page.locator("#"+button_id)
                 button.hover()
                 page.mouse.down()
-                assert button.evaluate("""e=>{const t=getComputedStyle(e).transform;
-                  return t==='none'||new DOMMatrix(t).isIdentity;}""")
+                # 首帧可能仍是过渡前的单位矩阵。保持真实按下状态，到下一帧再核对最终样式。
+                sample=button.evaluate("""async e=>{
+                  const read=()=>{
+                    const t=getComputedStyle(e).transform;
+                    return {pressed:e.matches(':active'),still:t==='none'||new DOMMatrix(t).isIdentity};
+                  };
+                  const start=read();
+                  await Promise.all(e.getAnimations().filter(a=>a.transitionProperty==='transform').map(a=>a.finished));
+                  await new Promise(requestAnimationFrame);
+                  return [start,read()];
+                }""")
+                if button_id in ("preview-ai-copy","preview-parameters","preview-open"):
+                    # 离开再释放，避免复制、打开参数栏或导航到独立站点。
+                    page.mouse.move(6,6)
                 page.mouse.up()
-                if button_id in ("preview-info","preview-search"):page.keyboard.press("Escape")
+                assert sample==[{"pressed":True,"still":True}]*2,(motion,preference,button_id,sample)
+                if button_id in ("preview-info","preview-search"):
+                    target=page.locator("#project-dialog[open] #tab-source" if button_id=="preview-info" else "#compact-search-input")
+                    expect(target).to_be_visible()
+                    page.keyboard.press("Escape")
+                    expect(target).to_be_hidden()
             assert page.locator("#preview-favorite .ui-icon").evaluate("""e=>{
               e.classList.add('is-pulsing');return getComputedStyle(e).animationName;
             }""")=="none"
