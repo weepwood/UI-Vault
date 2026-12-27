@@ -218,6 +218,55 @@ async def exercise(frame, asset_id):
         await expect(count).to_have_text("7")
         await start.drag_to(end)
         await expect(count).to_have_text("8")
+    elif asset_id == "cylinder-carousel":
+        scene = frame.locator("#scene")
+        dots = frame.locator(".dot")
+        readout = frame.get_by_role("status")
+        for name in ("hours", "records"):
+            await frame.locator(f'[data-theme="{name}"]').click()
+            await expect(dots).to_have_count(6)
+            for i in range(6):
+                dot = dots.nth(i)
+                await dot.click()
+                await expect(dot).to_have_attribute("aria-current", "true")
+                await expect(readout).to_contain_text((await dot.get_attribute("aria-label"))[2:])
+                assert await frame.locator(".card").evaluate_all("""(cards,i)=>{
+                    const p=cards[i].parentElement.getBoundingClientRect();
+                    const face=document.elementFromPoint(p.left+p.width/2,p.top+p.height/2);
+                    return face?.closest('.card')===cards[i] &&
+                      cards.filter(c=>getComputedStyle(c).visibility==='visible').length===3 &&
+                      cards.every(c=>c.scrollHeight<=c.clientHeight+1);
+                }""", i)
+            await dots.last.press("ArrowRight")
+            await expect(dots.first).to_be_focused()
+            await scene.press("End")
+            await expect(dots.last).to_have_attribute("aria-current", "true")
+            await frame.locator("#next").press("Space")
+            await expect(dots.first).to_have_attribute("aria-current", "true")
+            await frame.locator("#prev").press("Enter")
+            await expect(dots.last).to_have_attribute("aria-current", "true")
+        await scene.press("Home")
+        box = await scene.bounding_box()
+        x, y = box["x"] + box["width"]*.8, box["y"] + box["height"]*.5
+        await frame.page.mouse.move(x, y)
+        await frame.page.mouse.down()
+        await frame.page.mouse.move(x - 130, y, steps=5)
+        await frame.page.mouse.up()
+        await expect(dots.nth(1)).to_have_attribute("aria-current", "true")
+    elif asset_id == "piano-practice-lab":
+        keys = frame.locator(".key[data-note]")
+        await expect(keys).to_have_count(24)
+        assert await keys.evaluate_all("""els=>els.every(e=>{
+            const rect=e.getBoundingClientRect();
+            return rect.width>=24&&rect.height>=24;
+        })""")
+        await keys.first.press("ArrowRight")
+        await expect(keys.nth(1)).to_be_focused()
+        await keys.nth(1).press("End")
+        await expect(keys.last).to_be_focused()
+        await keys.last.press("Home")
+        await expect(keys.first).to_be_focused()
+        await expect(frame.locator(".key[tabindex='0']")).to_have_count(1)
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
