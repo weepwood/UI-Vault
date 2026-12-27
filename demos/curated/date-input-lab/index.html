@@ -17,7 +17,7 @@
    减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，解析与派生口径完全不变。
    与 month-calendar-lab 的区别：对方在月视图里点选日期；本实验只处理「把键入文本解析成日期并逐项校验」，月历只是派生呈现、不可点选。与 stepper-lab 的区别：对方解析数值并钳制，本实验解析日期文本且越界只拦截不钳制。与 tag-input-lab 的区别：对方是多值成签集合，本实验是单值日期的归一与判定。
    数据边界：观测日志与日期均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -73,6 +73,7 @@ table.cal td.dim{color:#b9bdc4}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+input[aria-invalid="true"]{border-color:var(--warn);box-shadow:inset 0 -2px var(--warn)}
 </style>
 </head>
 <body>
@@ -265,15 +266,34 @@ return '<li><span class="hiso">'+h.iso+'</span><span>'+h.weekdayLabel+'</span><s
 document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.checked=el.value===state.rangeMode;});
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;
-function doCommit(){const inp=document.getElementById('date-input');const ok=commitDate(inp.value);if(ok)inp.value=state.current;}
+function doCommit(){const inp=document.getElementById('date-input');const ok=commitDate(inp.value);markResult(inp,ok);if(ok)inp.value=state.current;}
 document.getElementById('commit-btn').addEventListener('click',doCommit);
 document.getElementById('date-input').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doCommit();}});
 document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.addEventListener('change',function(){setRangeMode(el.value);});});
-document.getElementById('set-start').addEventListener('click',function(){setRangeBound('start',document.getElementById('range-start').value);});
-document.getElementById('set-end').addEventListener('click',function(){setRangeBound('end',document.getElementById('range-end').value);});
-document.getElementById('clear-start').addEventListener('click',function(){document.getElementById('range-start').value='';setRangeBound('start','');});
-document.getElementById('clear-end').addEventListener('click',function(){document.getElementById('range-end').value='';setRangeBound('end','');});
-document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('date-input').value='2026-12-01';resetAll();});
+function markResult(input,ok){
+  const hint=document.getElementById(input.id+'-error');
+  input.setAttribute('aria-invalid',String(!ok));
+  hint.textContent=ok?'':state.feedback;
+}
+const fields=document.querySelectorAll('input[type="text"]');
+fields.forEach(function(input){
+  const hint=document.createElement('span');
+  hint.id=input.id+'-error';
+  hint.className='sr';
+  input.after(hint);
+  input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby')||'')+' '+hint.id).trim());
+  input.addEventListener('input',function(){markResult(input,true);});
+});
+['start','end'].forEach(function(side){
+  const input=document.getElementById('range-'+side);
+  function apply(){markResult(input,setRangeBound(side,input.value));}
+  input.addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();apply();}
+  });
+  document.getElementById('set-'+side).addEventListener('click',apply);
+  document.getElementById('clear-'+side).addEventListener('click',function(){input.value='';apply();});
+});
+document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('date-input').value='2026-12-01';fields.forEach(function(input){markResult(input,true);});resetAll();});
 setFeedback('日期录入就绪：当前日期 2026-12-01（预置，星期二），范围口径为「不晚于基准日 2026-12-07」。试着录入 2024-02-29（闰年合法）与 2026-02-29（平年 bad-day），或把口径切到自定义区间后重判同一日期。','',false);
 renderAll();
 </script>

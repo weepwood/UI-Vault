@@ -11,7 +11,7 @@
    布局：桌面左筛选卡右控制栏，860px 以下单列；直方图与滑杆同宽对齐同一价格轴。
    交互：吸附步长 10/25/50、最小间隔 0–200、预设区间；双手柄不可交叉，
    aria-valuemin/max 随对方手柄更新（APG Multi-Thumb 方向）。 */
-:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#1e2422;--muted:#6a736d;--line:#ddd6c8;--accent:#0f6a5c;--accent-soft:#d8ebe4;--bar:#c9d8d2;--warn:#b3402e;--radius:14px}
+:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#1e2422;--muted:#555f58;--line:#ddd6c8;--accent:#0f6a5c;--accent-soft:#d8ebe4;--bar:#c9d8d2;--warn:#b3402e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
@@ -28,14 +28,14 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .hist .col{flex:1;min-width:0;border-radius:3px 3px 0 0;background:var(--bar);position:relative}
 .hist .col .fill{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0;background:var(--accent)}
 .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;padding:4px 14px 0;font-variant-numeric:tabular-nums}
-.slider-zone{position:relative;height:56px;margin:2px 14px 0;touch-action:none}
-.rail{position:absolute;left:0;right:0;top:26px;height:6px;border-radius:99px;background:#e4ddcd}
-.band{position:absolute;top:26px;height:6px;border-radius:99px;background:var(--accent);cursor:grab}
+.slider-zone{position:relative;height:110px;margin:2px 14px 0;touch-action:none}
+.rail{position:absolute;left:0;right:0;top:52px;height:6px;border-radius:99px;background:#e4ddcd}
+.band{position:absolute;top:52px;height:6px;border-radius:99px;background:var(--accent);cursor:grab}
 .band:active{cursor:grabbing}
-.thumb{position:absolute;top:29px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--accent);transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
+.thumb{position:absolute;top:55px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--accent);transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
 .thumb:hover{box-shadow:0 0 0 5px var(--accent-soft)}
 .thumb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.thumb .tag{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.thumb .tag{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
 .inputs{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .inputs label{font-size:13.5px;color:var(--muted)}
 .inputs input{width:110px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-variant-numeric:tabular-nums}
@@ -61,6 +61,11 @@ footer{color:var(--muted);font-size:13px;margin-top:22px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.hist{height:110px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.slider-zone.near #tagHigh{top:26px;bottom:auto}
+.slider-zone.stack #thumbLow{top:40px}
+.slider-zone.stack #thumbHigh{top:70px}
+.thumb:focus-visible{z-index:3}
+.band::before{content:"";position:absolute;inset:-10px 0}
 </style>
 </head>
 <body>
@@ -87,9 +92,9 @@ footer{color:var(--muted);font-size:13px;margin-top:22px}
 <button type="button" class="thumb" id="thumbHigh" role="slider" aria-label="最高价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000"><span class="tag" id="tagHigh">¥1000</span></button>
 </div>
 <div class="inputs">
-<label for="inputLow">最低价 ¥</label><input id="inputLow" inputmode="numeric" value="0">
+<label for="inputLow">最低价 ¥</label><input id="inputLow" inputmode="numeric" aria-describedby="inputErr" value="0">
 <span aria-hidden="true">–</span>
-<label for="inputHigh">最高价 ¥</label><input id="inputHigh" inputmode="numeric" value="1000">
+<label for="inputHigh">最高价 ¥</label><input id="inputHigh" inputmode="numeric" aria-describedby="inputErr" value="1000">
 <button type="button" id="clearBtn">清除区间</button>
 <span class="err" id="inputErr" role="alert"></span>
 </div>
@@ -106,7 +111,7 @@ footer{color:var(--muted);font-size:13px;margin-top:22px}
 <div class="group">
 <label for="gapRange">最小间隔 <span class="val" id="gapVal">¥50</span></label>
 <input type="range" id="gapRange" min="0" max="200" step="10" value="50">
-<p>两手柄至少相距此值；调大时若当前区间太窄，自动向两侧撑开。</p>
+<p>不足一个步长的部分向上取整。间隔调大时，窄区间会自动向两侧撑开。</p>
 </div>
 <div class="group">
 <label for="binsSel">直方图分箱</label>
@@ -145,20 +150,21 @@ const $=id=>document.getElementById(id);
 const els={hist:$("hist"),zone:$("zone"),band:$("band"),low:$("thumbLow"),high:$("thumbHigh"),tagLow:$("tagLow"),tagHigh:$("tagHigh"),inLow:$("inputLow"),inHigh:$("inputHigh"),err:$("inputErr"),range:$("rangeText"),hit:$("hitText"),median:$("medianText"),samples:$("samples"),live:$("live"),presets:$("presets")};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const snapValue=v=>Math.round(v/state.snap)*state.snap;
+const effectiveGap=()=>Math.ceil(state.minGap/state.snap)*state.snap;
 const pct=v=>(v-PARAMS.min)/(PARAMS.max-PARAMS.min)*100;
 /* 区间唯一入口：吸附、钳制、最小间隔都在这里收口。
    anchor 指定被操作的一端，另一端不动；撑不开时锚端退让。 */
 function setRange(low,high,anchor,announce){
   low=snapValue(clamp(low,PARAMS.min,PARAMS.max));
   high=snapValue(clamp(high,PARAMS.min,PARAMS.max));
-  if(high-low<state.minGap){
-    if(anchor==="low")low=high-state.minGap;
-    else if(anchor==="high")high=low+state.minGap;
-    else{const mid=(low+high)/2;low=mid-state.minGap/2;high=mid+state.minGap/2;}
-    if(low<PARAMS.min){high+=PARAMS.min-low;low=PARAMS.min;}
-    if(high>PARAMS.max){low-=high-PARAMS.max;high=PARAMS.max;}
-    low=clamp(snapValue(low),PARAMS.min,PARAMS.max-state.minGap);
-    high=clamp(snapValue(high),low+state.minGap,PARAMS.max);
+  const gap=effectiveGap();
+  if(high-low<gap){
+    if(anchor==="low")low=high-gap;
+    else if(anchor==="high")high=low+gap;
+    else{
+      low=clamp(snapValue((low+high-gap)/2),PARAMS.min,PARAMS.max-gap);
+      high=low+gap;
+    }
   }
   state.low=low;state.high=high;
   render();
@@ -197,12 +203,18 @@ function render(){
   els.high.style.left=pct(state.high)+"%";
   els.tagLow.textContent="¥"+state.low;
   els.tagHigh.textContent="¥"+state.high;
+  const gap=effectiveGap();
+  $("gapVal").textContent="¥"+state.minGap+(gap===state.minGap?"":"（实际 ¥"+gap+"）");
+  $("gapRange").setAttribute("aria-valuetext",$("gapVal").textContent);
+  layoutHandles();
+  els.err.textContent="";
+  for(const input of [els.inLow,els.inHigh])input.removeAttribute("aria-invalid");
   /* APG：依赖边界随对方手柄更新。 */
   els.low.setAttribute("aria-valuenow",state.low);
-  els.low.setAttribute("aria-valuemax",state.high-state.minGap);
+  els.low.setAttribute("aria-valuemax",state.high-effectiveGap());
   els.low.setAttribute("aria-valuetext","最低价 ¥"+state.low);
   els.high.setAttribute("aria-valuenow",state.high);
-  els.high.setAttribute("aria-valuemin",state.low+state.minGap);
+  els.high.setAttribute("aria-valuemin",state.low+effectiveGap());
   els.high.setAttribute("aria-valuetext","最高价 ¥"+state.high);
   if(document.activeElement!==els.inLow)els.inLow.value=state.low;
   if(document.activeElement!==els.inHigh)els.inHigh.value=state.high;
@@ -230,15 +242,25 @@ function priceFromPointer(e){
   const r=els.zone.getBoundingClientRect();
   return PARAMS.min+clamp((e.clientX-r.left)/r.width,0,1)*(PARAMS.max-PARAMS.min);
 }
+function layoutHandles(){
+  const distance=els.zone.clientWidth*(state.high-state.low)/(PARAMS.max-PARAMS.min);
+  els.zone.classList.toggle("near",distance<64);
+  els.zone.classList.toggle("stack",distance<32);
+}
+new ResizeObserver(layoutHandles).observe(els.zone);
 let drag=null;
 function startDrag(mode,e){
-  drag={mode,startPrice:priceFromPointer(e),startLow:state.low,startHigh:state.high};
+  if(drag||!e.isPrimary||e.button!==0)return;
+  const price=priceFromPointer(e);
+  const offset=mode==="band"?0:price-state[mode];
+  drag={id:e.pointerId,mode,offset,startPrice:price,startLow:state.low,startHigh:state.high};
+  if(mode!=="band")e.currentTarget.focus({preventScroll:true});
   e.currentTarget.setPointerCapture(e.pointerId);
   e.preventDefault();
 }
 function moveDrag(e){
-  if(!drag)return;
-  const p=priceFromPointer(e);
+  if(!drag||e.pointerId!==drag.id)return;
+  const p=priceFromPointer(e)-drag.offset;
   if(drag.mode==="low")setRange(p,state.high,"low");
   else if(drag.mode==="high")setRange(state.low,p,"high");
   else{
@@ -248,7 +270,13 @@ function moveDrag(e){
     state.low=low;state.high=low+span;render();
   }
 }
-function endDrag(){if(drag){drag=null;announceRange();}}
+function endDrag(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  const {startLow,startHigh}=drag;
+  drag=null;
+  if(e.type!=="pointerup")setRange(startLow,startHigh,null);
+  announceRange();
+}
 els.low.addEventListener("pointerdown",e=>startDrag("low",e));
 els.high.addEventListener("pointerdown",e=>startDrag("high",e));
 els.band.addEventListener("pointerdown",e=>startDrag("band",e));
@@ -256,8 +284,10 @@ for(const el of [els.low,els.high,els.band]){
   el.addEventListener("pointermove",moveDrag);
   el.addEventListener("pointerup",endDrag);
   el.addEventListener("pointercancel",endDrag);
+  el.addEventListener("lostpointercapture",endDrag);
 }
 els.zone.addEventListener("pointerdown",e=>{
+  if(drag||!e.isPrimary||e.button!==0)return;
   if(e.target!==els.zone&&!e.target.classList.contains("rail"))return;
   const p=priceFromPointer(e);
   if(Math.abs(p-state.low)<=Math.abs(p-state.high)){setRange(p,state.high,"low",true);els.low.focus();}
@@ -266,8 +296,8 @@ els.zone.addEventListener("pointerdown",e=>{
 /* 键盘：方向键步进、Shift 大步、PageUp/Down ±100、Home/End 到允许边界。 */
 function onThumbKeydown(which,e){
   const cur=which==="low"?state.low:state.high;
-  const lo=which==="low"?PARAMS.min:state.low+state.minGap;
-  const hi=which==="low"?state.high-state.minGap:PARAMS.max;
+  const lo=which==="low"?PARAMS.min:state.low+effectiveGap();
+  const hi=which==="low"?state.high-effectiveGap():PARAMS.max;
   const step=state.snap*(e.shiftKey?10:1);
   let next=null;
   if(e.key==="ArrowLeft"||e.key==="ArrowDown")next=cur-step;
@@ -306,7 +336,7 @@ function commitInput(which){
 }
 for(const [which,input] of [["low",els.inLow],["high",els.inHigh]]){
   input.addEventListener("change",()=>commitInput(which));
-  input.addEventListener("keydown",e=>{if(e.key==="Enter"){commitInput(which);input.blur();}});
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();commitInput(which);}});
 }
 /* 预设与清除。 */
 for(const [label,low,high] of PRESETS){
@@ -321,7 +351,6 @@ $("clearBtn").addEventListener("click",()=>setRange(PARAMS.min,PARAMS.max,null,t
 $("snapSel").addEventListener("change",e=>{state.snap=+e.target.value;setRange(state.low,state.high,null,true);});
 $("gapRange").addEventListener("input",e=>{
   state.minGap=+e.target.value;
-  $("gapVal").textContent="¥"+state.minGap;
   setRange(state.low,state.high,null);
 });
 $("gapRange").addEventListener("change",announceRange);

@@ -15,7 +15,7 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关拇指与填充的过渡，状态机不变。
    与 price-range-lab 的区别：对方是双拇指区间（两值 + 最小间隔 + 直方图），本实验是单值（一个数 + 刻度吸附口径）。与 stepper-lab 的区别：对方是 spinbutton（按钮步进 + 文本解析 + 长按连发），本实验是 slider（连续轨道 + 指针拖动 + 刻度）。与 rating-lab 的区别：对方是 radiogroup 离散评分，本实验是连续量调节。普通资产 elastic-range-slider / range-slider-wave / spring-detent-slider / visual-comparison-slider 是写死参数的成品动效组件（非 curated、无单入口状态机与拦截计数）。
    数据边界：环境参数均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 @media(prefers-color-scheme:dark){:root{--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#8fd6aa;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#303b49;--hl:#314566}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -179,10 +179,10 @@ const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.cl
 hooks.render=renderAll;
 function rawFromPointer(s,wrap,clientX){const rect=wrap.getBoundingClientRect();if(rect.width<=0)return state.values[s.id];
 let ratio=(clientX-rect.left)/rect.width;if(ratio<0)ratio=0;if(ratio>1)ratio=1;return s.min+ratio*(s.max-s.min);}
-SLIDERS.forEach(function(s){const wrap=els[s.id].track;let pointer=null,offset=0;
+SLIDERS.forEach(function(s){const wrap=els[s.id].track;let pointer=null,offset=0,startValue;
 wrap.addEventListener('pointerdown',function(ev){
 if(pointer!==null||ev.button!==0||!ev.isPrimary)return;
-pointer=ev.pointerId;wrap.classList.add('dragging');
+startValue=state.values[s.id];pointer=ev.pointerId;wrap.classList.add('dragging');
 const thumb=els[s.id].thumb;
 offset=ev.target===thumb?ev.clientX-(thumb.getBoundingClientRect().left+thumb.offsetWidth/2):0;
 try{wrap.setPointerCapture(pointer);}catch(err){}
@@ -192,6 +192,10 @@ wrap.addEventListener('pointermove',function(ev){if(ev.pointerId!==pointer)retur
 function endDrag(ev){if(ev.pointerId!==pointer)return;
 pointer=null;wrap.classList.remove('dragging');
 if(wrap.hasPointerCapture(ev.pointerId))wrap.releasePointerCapture(ev.pointerId);
+if(ev.type!=='pointerup'){
+  setValue(s.id,startValue,{source:'pointer',quiet:true});
+  announce(s.label+' 已取消拖动，恢复为 '+sliderReadout(s.id).formatted+'。');return;
+}
 const r=sliderReadout(s.id);announce(s.label+' 已设为 '+r.formatted+'（'+r.valueText+'）。');}
 wrap.addEventListener('pointerup',endDrag);wrap.addEventListener('pointercancel',endDrag);wrap.addEventListener('lostpointercapture',endDrag);
 els[s.id].thumb.addEventListener('keydown',function(ev){
