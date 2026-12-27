@@ -59,8 +59,68 @@ class QuietHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+# Initial board dimensions, including rows with unequal lengths on the hex board.
+GRID_ROWS = {
+    "breakout-lab": [20]*28, "paddle-ball-lab": [20]*24, "falling-blocks-lab": [10]*20,
+    "snake-lab": [20]*20, "sokoban-lab": [6]*5, "number-merge-lab": [4]*4,
+    "chess-lab": [8]*8, "connect-four-lab": [7]*6, "gomoku-lab": [15]*15,
+    "go-game-lab": [9]*9, "minesweeper-lab": [9]*9,
+    "hex-minesweeper-lab": [4,5,6,7,6,5,4],
+    "sudoku-lab": [9]*9, "sudoku-race-lab": [9]*9,
+    "sliding-puzzle-lab": [4]*4, "whack-mole-lab": [3]*3,
+    "link-match-lab": [8]*6, "memory-match-lab": [4]*3,
+    "guitar-practice-lab": [0]+[6]*6,
+    "nonogram-lab": [0]+[5]*5, "nonogram-race-lab": [0]+[5]*5,
+}
+
+
+async def verify_grid(frame, asset_id):
+    """Use real focus and cell positions, including after DOM updates."""
+    grid = frame.get_by_role("grid")
+    expected = GRID_ROWS[asset_id]
+    await expect(grid.get_by_role("row")).to_have_count(len(expected))
+    rows = await grid.evaluate("""grid=>Array.from(grid.querySelectorAll('[role=row]'),row=>
+      row.querySelectorAll(':scope > [role=gridcell]').length)""")
+    assert rows == expected, (asset_id, rows)
+    assert await grid.evaluate("""grid=>[grid,...grid.querySelectorAll('*')]
+        .filter(el=>el.tabIndex===0&&!el.disabled).length===1""")
+    if await grid.get_attribute("tabindex") == "0":
+        await grid.press("ArrowLeft")
+        await expect(grid).to_be_focused()
+        return
+
+    stop = grid.locator('[tabindex="0"]')
+    await expect(stop).to_have_count(1)
+    before = await stop.bounding_box()
+    key = await stop.evaluate("""el=>el.closest('[role=gridcell]').nextElementSibling?'ArrowRight':'ArrowLeft'""")
+    await stop.press(key)
+    await expect(stop).to_be_focused()
+    after = await stop.bounding_box()
+    assert before and after
+    assert (after["x"]-before["x"])*(1 if key == "ArrowRight" else -1) > 1, (key,before,after)
+    await stop.press("ArrowLeft" if key == "ArrowRight" else "ArrowRight")
+    await expect(stop).to_be_focused()
+    returned = await stop.bounding_box()
+    assert returned and abs(returned["x"]-before["x"])<1
+    if asset_id == "whack-mole-lab":
+        await frame.locator("#start").click()
+        await stop.focus()
+        await stop.evaluate("e=>window.heldHole=e")
+        await frame.evaluate("advanceTimer(1500)")
+        assert await stop.evaluate("e=>e===window.heldHole&&e===document.activeElement")
+    elif asset_id in {"minesweeper-lab", "hex-minesweeper-lab"}:
+        await stop.press("f")
+        await expect(stop).to_be_focused()
+        await expect(stop).to_have_attribute("aria-label", re.compile("旗"))
+    elif asset_id in {"chess-lab", "go-game-lab", "gomoku-lab", "connect-four-lab"}:
+        await stop.press("Enter")
+        await expect(stop).to_be_focused()
+
+
 async def exercise(frame, asset_id):
     """Verify real behavior along paths where a fitting page can still be broken."""
+    if asset_id in GRID_ROWS:
+        await verify_grid(frame, asset_id)
     if asset_id == "animated-breadcrumb":
         fold = frame.locator(".cfold")
         await fold.press("ArrowDown")
@@ -578,7 +638,7 @@ async def exercise(frame, asset_id):
         await options.last.press("Space")
         await expect(options.last).to_have_attribute("aria-selected", "true")
     else:
-        return False
+        return asset_id in GRID_ROWS
     return True
 
 
