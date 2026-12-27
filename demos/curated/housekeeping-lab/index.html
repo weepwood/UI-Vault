@@ -10,7 +10,7 @@
    布局阈值：>1020px 试算区 + 右侧订单栏；<1020 单列堆叠，时段表横向滚动。
    可调交互：服务单价与建议时长系数在脚本顶部 SERVICES，改期免费提前小时数与爽约费比例在 PARAMS。
 */
-:root{--bg:#f2f4f1;--panel:#fffefa;--ink:#1f2a26;--muted:#66756e;--line:#d9e2dc;--accent:#0f6b5c;--accent-soft:#e0f0ea;--ok:#2e7d4f;--warn:#9a6a10;--bad:#b3261e;--radius:16px}
+:root{--bg:#f2f4f1;--panel:#fffefa;--ink:#1f2a26;--muted:#526059;--line:#d9e2dc;--accent:#0f6b5c;--accent-soft:#e0f0ea;--ok:#2e7d4f;--warn:#9a6a10;--bad:#b3261e;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
@@ -87,6 +87,16 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}.svc-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+table.slots{min-width:550px}
+table.slots th{white-space:nowrap}
+.slot{min-height:48px;scroll-margin:5px}
+.slot:disabled{opacity:1;cursor:default}
+.slot.past,.slot.toolate,.slot.past small,.slot.toolate small{color:#555e68}
+.slot.mine small{color:#fff}
+.slot:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#order-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.log:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -144,7 +154,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
       </section>
 
       <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
-        <h2 id="order-h">我的订单</h2>
+        <h2 id="order-h" tabindex="-1">我的订单</h2>
         <div id="orderBody"></div>
       </section>
 
@@ -156,9 +166,9 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
           <button type="button" class="act" id="clock24">推进 1 天</button>
           <button type="button" class="act" id="resetBtn">重置演示</button>
         </div>
-        <p class="hint">改期/取消规则：距开始超过 12 小时免费；2–12 小时收订单金额 20%；2 小时内不可取消（可改期一次，收 20%）。</p>
+        <p class="hint">改期/取消规则：距开始超过 12 小时免费；超过 2 小时至 12 小时收 20%。开始前 2 小时内仅限改期一次，收 20%。到达开始时间后不可改期或取消。</p>
         <h3>动态</h3>
-        <ul class="log" id="logList"></ul>
+        <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
     </div>
   </div>
@@ -230,22 +240,47 @@ function seedOccupied(day,hour){
 }
 function slotKey(day,hour){return day+'-'+hour;}
 function slotStartHours(day,hour){return day*24+(hour-8);} /* 以今天 8:00 为 0 点 */
+function activeOrder(){
+  return state.order&&['dispatching','assigned'].includes(state.order.status);
+}
+function slotDuration(){return activeOrder()?state.order.hours:durationHours();}
+function changeBlocker(){
+  const left=hoursUntilStart();
+  if(left<=0)return '预约已开始，不可改期';
+  if(left<=PARAMS.noCancelHours&&state.order.changedLate)return '已使用临近改期机会';
+  return '';
+}
+function finishOrder(){
+  if(state.order?.status!=='assigned')return;
+  state.order.status='done';
+  state.picked=null;
+  log('已模拟完成本次服务。');
+  announce('服务已完成，可选择新时段。');
+  renderAll();
+}
 function slotState(day,hour){
   const start=slotStartHours(day,hour);
-  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(activeOrder()&&state.order.day===day&&state.order.hour===hour)return 'mine';
   if(start<state.nowHours)return 'past';
-  if(hour+durationHours()>PARAMS.dayEndHour)return 'toolate';
+  if(hour+slotDuration()>PARAMS.dayEndHour)return 'toolate';
   if(seedOccupied(day,hour)||state.othersTaken.has(slotKey(day,hour)))return 'taken';
   return 'free';
 }
-function dateLabel(day){
-  if(day<DAY_LABELS.length)return DAY_LABELS[day];
-  const d=new Date();d.setDate(d.getDate()+day);
+// 所有日号相对同一个演示起点，时钟推进只平移可选窗口。
+const originDate=new Date();
+function firstDay(){return Math.floor((8+state.nowHours)/24);}
+function visibleDays(){return Array.from({length:5},(_,i)=>firstDay()+i);}
+function dayStamp(day){
+  const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
   return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function dateLabel(day){
+  const delta=day-firstDay();
+  return delta>=0&&delta<DAY_LABELS.length?DAY_LABELS[delta]:dayStamp(day);
 }
 function clockLabel(){
   const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
-  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+  return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function setService(id){
   state.serviceId=id;state.durationHours=null;state.picked=null;
@@ -263,11 +298,11 @@ function selectSlot(day,hour){
   const st=slotState(day,hour);
   if(st!=='free'){announce(st==='taken'?'该时段已被约满':st==='past'?'该时段已过':'该时段开始后服务将超过 21:00，请选更早时段');return;}
   state.picked={day,hour};renderSlots();renderQuote();
-  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计 '+durationHours()+' 小时');
+  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计 '+slotDuration()+' 小时');
 }
 function simulateOthers(){
   const free=[];
-  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  for(const d of visibleDays())for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
   if(!free.length){announce('未来五天已无空余时段可模拟');return;}
   const pick=free[Math.floor(Math.random()*free.length)];
   state.othersTaken.add(slotKey(pick[0],pick[1]));
@@ -278,7 +313,7 @@ function simulateOthers(){
   renderSlots();renderQuote();
 }
 function placeOrder(){
-  if(state.order&&state.order.status!=='cancelled'){announce('已有进行中订单，先取消或完成后再下单');return;}
+  if(activeOrder()){announce('已有进行中订单，先取消或完成后再下单');return;}
   if(!state.picked){announce('请先选择预约时段');return;}
   if(slotState(state.picked.day,state.picked.hour)!=='free'){
     announce('所选时段刚被约满，请重新选择');state.picked=null;renderSlots();renderQuote();return;
@@ -286,7 +321,7 @@ function placeOrder(){
   const quote=computeQuote();
   state.order={serviceId:state.serviceId,area:state.area,layoutId:state.layoutId,
     hours:quote.hours,totalCents:quote.totalCents,day:state.picked.day,hour:state.picked.hour,
-    status:'dispatching',cleaner:null,rescheduled:false};
+    status:'dispatching',cleaner:null,changedLate:false,changeCents:0};
   state.picked=null;
   log('下单成功（模拟），'+dateLabel(state.order.day)+' '+state.order.hour+':00，'+formatMoney(quote.totalCents)+'，正在派单');
   announce('下单成功，正在为您派单');
@@ -313,23 +348,25 @@ function cancelFeeCents(order,hoursLeft){
   return Math.round(order.totalCents*PARAMS.feeRatio);
 }
 function cancelOrder(){
-  if(!state.order||state.order.status==='cancelled')return;
+  if(!activeOrder())return;
   const left=hoursUntilStart();
   if(left<=PARAMS.noCancelHours){announce('距开始不足 2 小时，不可取消，可改期一次');log('取消被拦截：距开始 '+left.toFixed(1)+' 小时');return;}
   const fee=cancelFeeCents(state.order,left);
-  state.order.status='cancelled';
+  state.order.status='cancelled';state.order.fee=fee;
   log('订单已取消（模拟），'+(fee?'收取取消费 '+formatMoney(fee):'免费取消')+'，时段已释放');
   announce('订单已取消，'+(fee?'取消费 '+formatMoney(fee):'免费取消'));
   renderAll();
 }
 function rescheduleOrder(){
-  if(!state.order||state.order.status==='cancelled')return;
+  if(!activeOrder())return;
+  const blocker=changeBlocker();if(blocker){announce(blocker);return;}
   if(!state.picked){announce('先在时段表中选一个新的时段，再点改期');return;}
   if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
   const left=hoursUntilStart();
   const fee=left>PARAMS.freeChangeHours?0:cancelFeeCents(state.order,left);
   const from=dateLabel(state.order.day)+' '+state.order.hour+':00';
-  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;
+  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.changeCents+=fee;
+  if(left<=PARAMS.noCancelHours)state.order.changedLate=true;
   state.picked=null;
   log('已改期：'+from+' → '+dateLabel(state.order.day)+' '+state.order.hour+':00'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
   announce('改期成功'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
@@ -359,12 +396,13 @@ function renderAddons(){
     const on=!!state.addons[a.id];
     const qty=a.qty&&on?'<span class="stepper"><button type="button" data-ac="-1" aria-label="减少空调台数" '+(state.acQty<=1?'disabled':'')+'>−</button><b>'+state.acQty+' 台</b><button type="button" data-ac="1" aria-label="增加空调台数" '+(state.acQty>=a.maxQty?'disabled':'')+'>＋</button></span>':'';
     return '<div class="addon'+(on?' on':'')+'"><div><b>'+a.name+'</b><span>'+a.desc+' · '+formatMoney(a.priceCents)+(a.qty?'/台':'')+'</span></div>'+qty+
-      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'">'+(on?'移除':'加入')+'</button></div>';
+      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'" aria-label="'+(on?'移除':'加入')+a.name+'">'+(on?'移除':'加入')+'</button></div>';
   }).join('');
 }
 function renderSlots(){
-  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
-  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+  if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
+  const head='<tr><th scope="col">时段</th>'+visibleDays().map(d=>'<th scope="col" class="'+(d===firstDay()?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+visibleDays().map(day=>{
     const st=slotState(day,hour);
     const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
     const label=st==='mine'?'✓ 我的预约':st==='taken'?'已约满':st==='past'?'已过':st==='toolate'?'太晚':picked?'已选':'可约';
@@ -373,55 +411,75 @@ function renderSlots(){
     return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
       ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
   }).join('')+'</tr>').join('');
-  $('slotTable').innerHTML=head+rows;
-  $('slotHint').textContent='服务时长 '+durationHours()+' 小时，开始时段须保证 21:00 前结束；方向键在时段间漫游，Enter 选定。';
+  updateSlots(head,rows);
+  $('slotHint').textContent=(activeOrder()?'改期沿用原服务时长 ':'服务时长 ')+slotDuration()+' 小时，开始时段须保证 21:00 前结束；方向键在时段间漫游，Enter 选定。';
 }
 function renderQuote(){
   const quote=computeQuote();
   $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
-  const hasOrder=state.order&&state.order.status!=='cancelled';
+  const hasOrder=activeOrder();
   $('quoteNote').textContent=hasOrder?'已有进行中订单；改期时先在上方选新时段，再到订单卡点改期。':
     state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计 '+quote.hours+' 小时。':'尚未选择时段，选定后可下单。';
   $('orderBtn').disabled=hasOrder||!state.picked;
 }
 function renderOrder(){
   const panel=$('orderPanel'),order=state.order;
-  if(!order){panel.hidden=true;return;}
-  panel.hidden=false;
-  const stageIdx=order.status==='cancelled'?-1:order.status==='dispatching'?1:2;
-  const steps=['已下单','派单中','阿姨已接单'].map((s,i)=>
-    '<li class="'+(i<stageIdx?'done':i===stageIdx?'now':'')+'"'+(i===stageIdx?' aria-current="step"':'')+'>'+s+'</li>').join('');
-  let html='';
+  panel.hidden=!order;
+  if(!order)return;
+  const left=hoursUntilStart(),fee=cancelFeeCents(order,left);
+  const stage=['dispatching','assigned','done'].indexOf(order.status);
+  const steps=['已下单','派单中','已接单','已完成'].map((s,i)=>{
+    const current=i===stage+1;
+    return '<li class="'+(current?'now':i<=stage?'done':'')+'"'+(current?' aria-current="step"':'')+'>'+s+'</li>';
+  }).join('');
+  let html='<p style="margin:0 0 4px"><b>'+SERVICES[order.serviceId].name+'</b> · '+order.area+'㎡ · '+order.hours+' 小时</p>'+
+    '<p class="hint" style="margin:0">上门 '+dayStamp(order.day)+' '+order.hour+':00 · 订单金额 '+formatMoney(order.totalCents)+'</p>';
+  if(order.changeCents)html+='<p class="hint">累计改期费 '+formatMoney(order.changeCents)+'（另计）</p>';
   if(order.status==='cancelled'){
-    html='<div class="banner err">订单已取消，时段已释放。可以重新选时段下单。</div>';
+    html+='<div class="banner err">订单已取消，'+(order.fee?'取消费 '+formatMoney(order.fee):'免费取消')+'。时段已释放，可重新下单。</div>';
   }else{
-    const left=hoursUntilStart();
-    const fee=cancelFeeCents(order,left);
-    html='<p style="margin:0 0 4px"><b>'+SERVICES[order.serviceId].name+'</b> · '+order.area+'㎡ · '+order.hours+' 小时</p>'+
-      '<p class="hint" style="margin:0">上门：'+dateLabel(order.day)+' '+order.hour+':00（距开始 '+left.toFixed(1)+' 小时）· 应付 '+formatMoney(order.totalCents)+(order.rescheduled?' · 已改期':'')+'</p>'+
-      '<ol class="steps">'+steps+'</ol>';
-    if(order.status==='dispatching'){
+    html+='<ol class="steps">'+steps+'</ol>';
+    if(order.status==='done'){
+      html+='<div class="banner">服务已完成（模拟），服务费及改期费合计 '+formatMoney(order.totalCents+order.changeCents)+'。可选择新时段下单。</div>';
+    }else if(order.status==='dispatching'){
       html+='<div class="banner">正在为您匹配附近阿姨（模拟派单）…</div>'+
-        '<button type="button" class="act primary" id="dispatchBtn">推进派单（模拟）</button> ';
-    }else if(order.cleaner){
+        '<button type="button" class="act primary" id="dispatchBtn">推进派单（模拟）</button>';
+    }else{
       const c=order.cleaner;
-      html+='<div class="cleaner"><div class="avatar" aria-hidden="true">'+c.name[0]+'</div><div><b>'+c.name+'</b><span>评分 '+c.rating+' · 已接 '+c.jobs+' 单 · 距您 '+c.distanceKm+'km</span><span>'+c.tags+' · 预计提前 10 分钟到达（模拟）</span></div></div>';
+      html+='<div class="cleaner"><div class="avatar" aria-hidden="true">'+c.name[0]+'</div><div><b>'+c.name+'</b><span>评分 '+c.rating+' · 已接 '+c.jobs+' 单 · 距您 '+c.distanceKm+' km</span><span>'+c.tags+'</span></div></div>'+
+        '<button type="button" class="act primary" id="finishBtn">模拟完成服务</button>';
     }
-    html+='<p class="hint">现在取消：'+(left<=PARAMS.noCancelHours?'距开始不足 2 小时，不可取消':fee?'收取消费 '+formatMoney(fee)+'（20%）':'免费取消')+'；改期同口径。</p>'+
-      '<div class="row"><button type="button" class="act" id="rescheduleBtn">改期到已选时段</button>'+
-      '<button type="button" class="act" id="cancelBtn" '+(left<=PARAMS.noCancelHours?'disabled':'')+'>取消订单</button></div>';
+  }
+  if(activeOrder()){
+    const locked=changeBlocker(),noCancel=left<=PARAMS.noCancelHours;
+    html+='<p class="hint">'+(left>0?'距开始 '+left+' 小时':'已到预约时间')+' · '+
+      (noCancel?'不可取消':fee?'取消费 '+formatMoney(fee):'免费取消')+' · '+
+      (locked|| (fee?'改期费 '+formatMoney(fee):'免费改期'))+'</p>'+
+      '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(locked?'disabled':'')+'>改期到已选时段</button>'+
+      '<button type="button" class="act" id="cancelBtn" '+(noCancel?'disabled':'')+'>取消订单</button></div>';
   }
   $('orderBody').innerHTML=html;
-  const d=$('dispatchBtn');if(d)d.addEventListener('click',advanceDispatch);
-  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleOrder);
-  const c=$('cancelBtn');if(c)c.addEventListener('click',cancelOrder);
+  $('dispatchBtn')?.addEventListener('click',advanceDispatch);
+  $('finishBtn')?.addEventListener('click',finishOrder);
+  $('rescheduleBtn')?.addEventListener('click',rescheduleOrder);
+  $('cancelBtn')?.addEventListener('click',cancelOrder);
 }
 function renderLog(){
   $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
-  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（起点 '+dayStamp(0)+' 8:00）';
 }
-function renderAll(){renderServices();renderAddons();renderSlots();renderQuote();renderOrder();renderLog();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-svc","data-layout","data-addon","data-ac"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  renderServices();renderAddons();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:attr==="data-ac"?document.querySelector('[data-ac]:enabled'):
+    active.id==="durPlus"?$("durMinus"):active.id==="durMinus"?$("durPlus"):$("finishBtn")||$("order-h");
+  if(target)target.focus({preventScroll:true});
+}
 /* 事件 */
 $('svcGrid').addEventListener('click',e=>{const b=e.target.closest('[data-svc]');if(b)setService(b.dataset.svc);});
 $('layoutChips').addEventListener('click',e=>{const b=e.target.closest('[data-layout]');if(b){state.layoutId=b.dataset.layout;state.durationHours=null;renderAll();}});
@@ -437,19 +495,36 @@ $('addonGrid').addEventListener('click',e=>{
 $('slotTable').addEventListener('click',e=>{
   const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
 });
+function updateSlots(head,rows){
+  const table=$("slotTable"),old=document.activeElement;
+  const restore=old?.matches("#slotTable [data-day]");
+  const prior=table.querySelector('[tabindex="0"]');
+  table.innerHTML=head+rows;
+  const cells=[...table.querySelectorAll("[data-day]")];
+  const same=previous=>previous&&cells.find(b=>!b.disabled&&b.dataset.day===previous.dataset.day&&b.dataset.hour===previous.dataset.hour);
+  const entry=same(old)||cells.find(b=>!b.disabled&&b.getAttribute("aria-pressed")==="true")||
+    same(prior)||cells.find(b=>!b.disabled);
+  for(const cell of cells)cell.tabIndex=cell===entry?0:-1;
+  if(restore)(entry||$("simulateBtn")).focus({preventScroll:true});
+}
 function onSlotKeydown(e){
-  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
-  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
-  const hi=SLOT_HOURS.indexOf(hour);
-  let nd=day,nh=hi;
-  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
-  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
-  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
-  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
-  else return;
+  const from=e.target.closest("[data-day]");
+  if(!from||e.ctrlKey||e.metaKey||e.altKey)return;
+  const table=$("slotTable"),cells=[...table.querySelectorAll("[data-day]")];
+  const index=cells.indexOf(from),cols=visibleDays().length;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(!step)return;
   e.preventDefault();
-  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
-  if(target)target.focus();
+  const start=e.key==="Home"?0:e.key==="End"?cells.length-1:index+step;
+  for(let i=start;i>=0&&i<cells.length;i+=step){
+    if(cells[i].disabled)continue;
+    const prior=table.querySelector('[tabindex="0"]');
+    if(prior)prior.tabIndex=-1;
+    cells[i].tabIndex=0;
+    cells[i].focus();
+    cells[i].scrollIntoView({block:"nearest",inline:"nearest"});
+    break;
+  }
 }
 $('slotTable').addEventListener('keydown',onSlotKeydown);
 $('simulateBtn').addEventListener('click',simulateOthers);

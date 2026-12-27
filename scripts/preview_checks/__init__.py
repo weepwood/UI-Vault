@@ -63,6 +63,7 @@ CHECKS = {
     "gr8r-task-workbench": workspaces.verify_gr8r_task_workbench,
     "guitar-practice-lab": boards.verify_guitar_practice,
     "hierarchy-resource-tree": pickers.verify_hierarchy_resource_tree,
+    "housekeeping-lab": bookings.verify_housekeeping,
     "image-crop-lab": graphics.verify_image_crop,
     "import-mapping-lab": motion.verify_tabular_views,
     "inline-edit-lab": editors.verify_inline_edit,
