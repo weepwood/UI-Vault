@@ -440,23 +440,29 @@ async def audit(origin, paths, executable):
                         result["interaction"]="validation/reload draft/restore/submit/reset timer isolation"
                     elif path.parent.name == "command-palette":
                         q=page.locator("#q")
+                        labels=page.locator(".item .label")
+                        commands=["New project","New document","Invite teammate","New task",
+                                  "Release checklist — v2.4","Sprint board — Week 24","Workspace settings"]
+                        await expect(labels).to_have_text(commands)
                         await q.fill("新建")
-                        await expect(page.locator(".item")).to_have_count(2)
+                        await expect(labels).to_have_count(3)
+                        await expect(labels).to_contain_text(["New project","New document","New task"])
                         await page.evaluate("window.__selected=[];document.querySelector('#q').addEventListener('palette:select',e=>window.__selected.push(e.detail.item.id))")
                         await q.press("ArrowDown")
+                        await expect(page.locator('.item[aria-selected=true] .label')).to_contain_text("New document")
                         await q.press("Enter")
-                        assert await page.evaluate("window.__selected.length")==1
+                        assert await page.evaluate("window.__selected")==["doc"]
                         await q.evaluate("(e)=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true}))")
-                        assert await page.evaluate("window.__selected.length")==1
+                        assert await page.evaluate("window.__selected")==["doc"]
                         await q.fill("不存在的命令")
                         await expect(page.locator(".empty")).to_be_visible()
                         assert await q.get_attribute("aria-activedescendant") is None
                         await q.press("Escape")
                         await expect(q).to_have_value("")
-                        await expect(page.locator(".item")).to_have_count(5)
+                        await expect(labels).to_have_text([commands[1],commands[0],*commands[2:]])
                         await page.evaluate("sessionStorage.setItem('pal:recent','{}')")
                         await page.reload()
-                        await expect(page.locator(".item")).to_have_count(5)
+                        await expect(labels).to_have_text(commands)
                         result["interaction"]="Chinese alias/keyboard execution/repeat suppression/empty/Escape/storage validation"
                     elif path.parent.name == "drop-upload-lab":
                         await page.locator("#demo-btn").click()
@@ -670,10 +676,16 @@ async def audit(origin, paths, executable):
                     elif path.parent.name == "shared-element-motion":
                         await page.emulate_media(reduced_motion="no-preference")
                         await page.locator("#duration").select_option("500")
-                        await page.locator('[data-id=design] .card-toggle').click()
-                        await page.wait_for_timeout(80)
-                        continuity=await page.evaluate("""()=>{const before=cards.map(c=>c.getBoundingClientRect()),h=stage.getBoundingClientRect().height;change('motion');return {height:Math.abs(stage.getBoundingClientRect().height-h),rect:Math.max(...cards.map((c,i)=>{const r=c.getBoundingClientRect(),b=before[i];return Math.max(Math.abs(r.x-b.x),Math.abs(r.y-b.y),Math.abs(r.width-b.width),Math.abs(r.height-b.height))}))}}""")
-                        assert continuity["height"]<2 and continuity["rect"]<2,continuity
+                        for target in ("design","motion"):
+                            continuity=await page.evaluate("""target=>{
+                              const read=()=>[stage,...cards].map(c=>c.getBoundingClientRect());
+                              const before=read();
+                              stage.querySelector('[data-id="'+target+'"] .card-toggle').click();
+                              return Math.max(...read().flatMap((rect,i)=>
+                                ['x','y','width','height'].map(key=>Math.abs(rect[key]-before[i][key]))));
+                            }""",target)
+                            assert continuity<2,(target,continuity)
+                            await page.wait_for_timeout(80)
                         await expect(page.locator("#detail-design")).to_be_hidden()
                         await expect(page.locator("#detail-motion")).to_be_visible()
                         await page.locator('[data-id=motion] .card-toggle').focus()
