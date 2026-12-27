@@ -68,12 +68,12 @@ main.stage{padding:22px clamp(16px,3vw,30px) 34px;display:grid;grid-template-col
 .panel .hint{font-size:12.5px;color:var(--muted);margin:0 0 14px}
 .btnrow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
 .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--acc-soft);color:var(--acc-strong)}
-.pill.ok{background:color-mix(in hsl,var(--up) 16%,var(--surface));color:var(--up)}
-.pill.bad{background:color-mix(in hsl,var(--down) 14%,var(--surface));color:var(--down)}
-.pill.warn{background:color-mix(in hsl,var(--warn) 16%,var(--surface));color:var(--warn)}
+.pill.ok{background:color-mix(in srgb,var(--up) 16%,var(--surface));color:var(--up)}
+.pill.bad{background:color-mix(in srgb,var(--down) 14%,var(--surface));color:var(--down)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--warn)}
 .stat .k{font-size:12.5px;color:var(--muted);font-weight:600}
 .stat .v{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:3px 0 2px;font-variant-numeric:tabular-nums}
-.mono .stat .v,.mono .tnum{font-family:ui-monospace,monospace;letter-spacing:-.06em}
+.stat .v,.tnum{font-family:var(--numeric-font);letter-spacing:var(--numeric-tracking)}
 .delta{font-size:12.5px;font-weight:700;color:var(--up)}
 .delta span{color:var(--muted);font-weight:500}
 svg.spark{display:block;width:100%;height:52px;margin-top:10px}
@@ -107,6 +107,13 @@ th{color:var(--muted);font-size:12px;font-weight:700}
 tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tablewrap{overflow-x:auto}
+[hidden]{display:none!important}
+.btn:disabled{opacity:.58;cursor:not-allowed;border-color:var(--rule);color:var(--muted)}
+.tokrow{flex-wrap:wrap}
+.tokrow .st{flex:1 1 114px;overflow-wrap:anywhere}
+#tokOut::selection{color:var(--on-acc);background:var(--acc)}
+button.tab{font-family:inherit;font-weight:600}
+@media (max-width:360px){.tabbar button.tab{padding-inline:7px;flex:1}}
 .avatars{display:flex;align-items:center}
 .avatars span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--on-acc);background:var(--acc);border:2px solid var(--surface);margin-left:-8px}
 .avatars span:first-child{margin-left:0}
@@ -141,7 +148,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:2px 0 6px}
     <section class="ctl">
       <h2>风格预设</h2>
       <p class="hint">预设改的是圆角、间距与数字字体，不只是颜色。</p>
-      <div class="presets" id="presets"></div>
+      <div class="presets" id="presets" role="radiogroup" aria-label="风格预设"></div>
     </section>
     <section class="ctl">
       <h2>明暗</h2>
@@ -167,9 +174,10 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:2px 0 6px}
       <p class="hint">主按钮用主色实色，次按钮描边，徽标用主色浅底。</p>
       <div class="btnrow">
         <button class="btn primary" type="button" id="ctaBtn">创建项目</button>
-        <button class="btn" type="button">保存草稿</button>
-        <button class="btn ghost" type="button">了解更多</button>
-        <button class="btn danger" type="button">删除</button>
+        <button class="btn" type="button" id="saveDraft">保存草稿</button>
+        <button class="btn" type="button" id="loadDraft" hidden>恢复草稿</button>
+        <button class="btn ghost" type="button" id="readTokens">查看令牌</button>
+        <button class="btn danger" type="button" id="deleteDraft" disabled>删除草稿</button>
       </div>
       <div class="btnrow" style="margin-top:14px">
         <span class="pill">进行中</span><span class="pill ok">已完成</span><span class="pill warn">待审核</span><span class="pill bad">已逾期</span>
@@ -221,7 +229,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:2px 0 6px}
       <h2 id="p5t">提示与表格</h2>
       <p class="hint">提示条用主色浅底，表格状态徽标与语义色分工。</p>
       <div class="alert" id="alertBox"><span aria-hidden="true">◆</span><span><b>新主题已应用。</b> 所有区块读取同一组令牌，切换控制项即可整体换肤。</span><button class="x" id="alertX" type="button" aria-label="关闭提示">✕</button></div>
-      <div class="tablewrap"><table>
+      <div class="tablewrap" role="region" aria-label="示例订单表"><table>
         <thead><tr><th>订单</th><th>客户</th><th>状态</th><th class="num">金额</th></tr></thead>
         <tbody>
           <tr><td class="tnum">#2041</td><td>林晚舟</td><td><span class="pill ok">已完成</span></td><td class="num tnum">¥1,280</td></tr>
@@ -249,35 +257,77 @@ const PRESETS=[
  {id:'sharp',name:'锐利',desc:'圆角 2 · 等宽数字',radius:2,pad:16,gap:12,mono:true}];
 const DEF={hue:262,gray:'neutral',preset:'classic',mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'};
 let state={...DEF};
-function hsl(h,s,l){return `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%)`}
+function hsl(h,s,l){return `hsl(${Math.round(h)} ${s}% ${l}%)`}
 function hslHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));const to=v=>Math.round(v*255).toString(16).padStart(2,'0').toUpperCase();return '#'+to(f(0))+to(f(8))+to(f(4))}
-function tokens(){
-  const g=GRAYS.find(x=>x.id===state.gray),p=PRESETS.find(x=>x.id===state.preset),H=state.hue,d=state.mode==='dark';
-  const gray=l=>hsl(g.h,g.c,l);
-  const t=d?{
-    '--background':gray(10.5),'--surface':gray(14.8),'--surface-2':gray(19.5),'--ink':gray(93),'--muted':gray(67),'--border':gray(26.5),
-    '--primary':hsl(H,80,65),'--primary-strong':hsl(H,84,73),'--primary-soft':hsl(H,42,23),'--on-primary':hsl(H,65,9),
-    '--up':hsl(152,58,58),'--down':hsl(4,78,66),'--warn':hsl(38,85,60)
-  }:{
-    '--background':gray(96.5),'--surface':gray(99.6),'--surface-2':gray(93.8),'--ink':gray(15),'--muted':gray(40),'--border':gray(85.5),
-    '--primary':hsl(H,74,44),'--primary-strong':hsl(H,78,36),'--primary-soft':hsl(H,88,92),'--on-primary':'#FFFFFF',
-    '--up':hsl(152,62,34),'--down':hsl(4,66,46),'--warn':hsl(38,85,38)
-  };
-  t['--radius']=p.radius+'px';
-  return t;
+function luminance(hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b;
 }
-const MAP={'--background':'--bg','--surface':'--surface','--surface-2':'--surface2','--ink':'--ink','--muted':'--muted','--border':'--rule','--primary':'--acc','--primary-strong':'--acc-strong','--primary-soft':'--acc-soft','--on-primary':'--on-acc','--up':'--up','--down':'--down','--warn':'--warn','--radius':'--radius'};
+function ratio(fg,bg){
+  const a=luminance(fg),b=luminance(bg);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+// Keep the chosen hue and saturation. Adjust lightness only as far as
+// needed for the label on the solid button and the badge on its soft fill.
+function accent(hue,dark){
+  const on=dark?hslHex(hue,65,9):'#FFFFFF';
+  const soft=dark?hslHex(hue,42,23):hslHex(hue,88,92);
+  const step=dark?1:-1;
+  function tone(saturation,lightness,backgrounds){
+    for(let l=lightness;l>=0&&l<=100;l+=step){
+      const hex=hslHex(hue,saturation,l);
+      if(backgrounds.every(bg=>ratio(hex,bg)>=4.65))return hex;
+    }
+    return dark?'#FFFFFF':'#000000';
+  }
+  const main=tone(dark?80:74,dark?65:44,[on]);
+  const strong=tone(dark?84:78,dark?73:36,[on,soft]);
+  return {'--primary':main,'--primary-strong':strong,'--primary-soft':soft,'--on-primary':on};
+}
+function tokens(){
+  const g=GRAYS.find(x=>x.id===state.gray),p=PRESETS.find(x=>x.id===state.preset),d=state.mode==='dark';
+  const gray=l=>hsl(g.h,g.c,l);
+  const base=d?{
+    '--background':gray(10.5),'--surface':gray(14.8),'--surface-2':gray(19.5),'--ink':gray(93),'--muted':gray(70),'--border':gray(26.5)
+  }:{
+    '--background':gray(96.5),'--surface':gray(99.6),'--surface-2':gray(93.8),'--ink':gray(15),'--muted':gray(38),'--border':gray(85.5)
+  };
+  const feedback=d?{
+    '--up':hsl(152,58,65),'--down':hsl(4,78,75),'--warn':hsl(38,85,66)
+  }:{
+    '--up':hsl(152,62,26),'--down':hsl(4,66,39),'--warn':hsl(38,85,28)
+  };
+  return {...base,...accent(state.hue,d),...feedback,'--radius':p.radius+'px',
+    '--pad':p.pad+'px','--gap':p.gap+'px',
+    '--numeric-font':p.mono?'ui-monospace, monospace':'inherit',
+    '--numeric-tracking':p.mono?'-.06em':'normal'};
+}
+const MAP={'--background':'--bg','--surface-2':'--surface2','--border':'--rule',
+  '--primary':'--acc','--primary-strong':'--acc-strong','--primary-soft':'--acc-soft','--on-primary':'--on-acc'};
+let copyGen=0;
 function apply(){
-  const t=tokens(),root=document.documentElement,p=PRESETS.find(x=>x.id===state.preset);
-  for(const k in t)root.style.setProperty(MAP[k],t[k]);
-  root.style.setProperty('--pad',p.pad+'px');root.style.setProperty('--gap',p.gap+'px');
+  const t=tokens(),root=document.documentElement;
+  for(const [name,value] of Object.entries(t))root.style.setProperty(MAP[name]||name,value);
   root.style.colorScheme=state.mode;
-  document.body.classList.toggle('mono',p.mono);
   $('#sparkLine').setAttribute('stroke',t['--primary']);
-  $('#hexOut').textContent=hslHex(state.hue,74,44);
+  $('#hexOut').textContent=t['--primary'];
   $('#hueOut').textContent='色相 '+state.hue+'°';
-  $('#tokOut').textContent=':root{\n'+Object.entries(t).map(([k,v])=>`  ${k}: ${v};`).join('\n')+'\n}';
-  document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===state.mode)));
+  $('#hueRange').setAttribute('aria-valuetext',state.hue+' 度，主色 '+t['--primary']);
+  ++copyGen;
+  $('#copySt').textContent='';
+  $('#tokOut').textContent=':root{\n'+Object.entries(t).map(([k,v])=>'  '+k+': '+v+';').join('\n')+'\n}';
+  document.querySelectorAll('#modeSeg button').forEach(b=>{
+    const current=b.dataset.mode===state.mode;
+    b.setAttribute('aria-checked',String(current));
+    b.tabIndex=current?0:-1;
+  });
+  if(root.dataset.swatchMode!==state.mode){
+    root.dataset.swatchMode=state.mode;
+    swBox.querySelectorAll('input').forEach(r=>{
+      r.nextElementSibling.style.background=accent(+r.value,state.mode==='dark')['--primary'];
+    });
+  }
 }
 /* 主色 */
 const swBox=$('#swatches');
@@ -313,26 +363,67 @@ $('#modeSeg').addEventListener('click',e=>{
   const b=e.target.closest('button[data-mode]');if(!b)return;
   state.mode=b.dataset.mode;apply();
 });
-$('#resetBtn').addEventListener('click',()=>{
-  state={...DEF};
-  $('#hueRange').value=state.hue;
-  document.querySelectorAll('input[name=hue]').forEach(r=>{r.checked=+r.value===state.hue});
-  document.querySelectorAll('input[name=gray]').forEach(r=>{r.checked=r.value===state.gray});
-  document.querySelectorAll('input[name=preset]').forEach(r=>{r.checked=r.value===state.preset});
+$('#modeSeg').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  state.mode=e.key==='Home'?'light':e.key==='End'?'dark':state.mode==='dark'?'light':'dark';
   apply();
+  $('#modeSeg [aria-checked=true]').focus();
 });
-/* 复制令牌（反馈清除用轮次令牌，防迟到回调覆写新状态） */
-let copyGen=0;
+function restore(settings){
+  state={...settings};
+  $('#hueRange').value=state.hue;
+  for(const key of ['hue','gray','preset']){
+    document.querySelectorAll('input[name='+key+']').forEach(r=>{r.checked=r.value===String(state[key])});
+  }
+  apply();
+}
+$('#resetBtn').addEventListener('click',()=>{
+  restore(DEF);
+  $('#alertBox').hidden=false;
+  $('#ctaSt').textContent='已恢复默认主题。';
+});
 $('#copyBtn').addEventListener('click',async()=>{
   const gen=++copyGen,text=$('#tokOut').textContent,st=$('#copySt');
-  let ok=false;
-  try{await navigator.clipboard.writeText(text);ok=true}
-  catch(e){
-    const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-    document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(_){ok=false}ta.remove();
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch{
+    if(gen!==copyGen)return;
+    const pre=$('#tokOut'),range=document.createRange(),selection=getSelection();
+    pre.focus();
+    range.selectNodeContents(pre);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    st.textContent='已选中全部令牌，请手动复制。';
+    return;
   }
-  st.textContent=ok?'已复制 '+text.split('\n').length+' 行令牌':'复制失败，请手动选中上方代码复制';
+  if(gen!==copyGen)return;
+  st.textContent='已复制 '+Object.keys(tokens()).length+' 条令牌';
   setTimeout(()=>{if(gen===copyGen)st.textContent=''},2200);
+});
+// A transient local draft lets users compare a different hue or preset
+// without writing the sample's state to shared storage.
+let draft;
+$('#saveDraft').addEventListener('click',()=>{
+  draft={...state};
+  $('#loadDraft').hidden=false;
+  $('#deleteDraft').disabled=false;
+  $('#ctaSt').textContent='本次预览已保存 '+$('#hexOut').textContent+' 主题。';
+});
+$('#loadDraft').addEventListener('click',()=>{
+  restore(draft);
+  $('#ctaSt').textContent='已恢复草稿 '+$('#hexOut').textContent+'。';
+});
+$('#deleteDraft').addEventListener('click',()=>{
+  draft=undefined;
+  $('#loadDraft').hidden=true;
+  $('#deleteDraft').disabled=true;
+  $('#saveDraft').focus();
+  $('#ctaSt').textContent='草稿已删除，当前配色保留。';
+});
+$('#readTokens').addEventListener('click',()=>{
+  $('#tokOut').focus();
+  $('#tokOut').scrollIntoView({block:'center'});
 });
 /* 画廊控件 */
 $('#ctaBtn').addEventListener('click',()=>{$('#ctaSt').textContent='主按钮已点击（演示，不会真的创建项目）。'});
@@ -359,7 +450,16 @@ tabs.forEach((t,i)=>{
     if(n!==null){e.preventDefault();pickTab(n,true)}
   });
 });
-$('#alertX').addEventListener('click',()=>{$('#alertBox').style.display='none'});
+const tableWrap=$('.tablewrap');
+new ResizeObserver(()=>{
+  if(tableWrap.scrollWidth>tableWrap.clientWidth+1)tableWrap.tabIndex=0;
+  else tableWrap.removeAttribute('tabindex');
+}).observe(tableWrap);
+$('#alertX').addEventListener('click',()=>{
+  $('#alertBox').hidden=true;
+  tableWrap.tabIndex=tableWrap.scrollWidth>tableWrap.clientWidth+1?0:-1;
+  tableWrap.focus();
+});
 addEventListener('resize',()=>moveInd(tabs.findIndex(t=>t.getAttribute('aria-selected')==='true')));
 apply();
 requestAnimationFrame(()=>{moveInd(0);$('#progFill').style.width='68%'});

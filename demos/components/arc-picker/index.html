@@ -10,105 +10,114 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .muted{color:var(--muted);font-size:13px}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.arc{position:relative;height:168px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.arc{position:relative;height:140px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 .arc.dragging{cursor:grabbing}
-.arc.anim .opt{transition:transform .45s cubic-bezier(.2,.8,.25,1),opacity .45s}
-.opt{position:absolute;left:50%;top:12px;width:88px;padding:10px 4px 9px;text-align:center;background:var(--surface);border:1px solid var(--rule);border-radius:12px;color:var(--ink);cursor:pointer;will-change:transform,opacity}
+.arc.anim .opt{transition:transform .45s cubic-bezier(.2,.8,.25,1)}
+.opt{position:absolute;left:50%;top:12px;width:92px;padding:10px 4px 9px;text-align:center;background:var(--surface);border:1px solid var(--rule);border-radius:12px;color:var(--ink);cursor:pointer;will-change:transform,opacity}
 .opt b{display:block;font-size:17px;line-height:1.3}
-.opt span{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
+.opt span{display:block;font-size:11px;font-variant-numeric:tabular-nums;letter-spacing:-.015em;color:var(--ink);margin-top:2px;white-space:nowrap}
 .opt[aria-selected="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.bracket{position:absolute;left:50%;top:6px;width:100px;height:80px;transform:translateX(-50%);pointer-events:none;z-index:120}
+.bracket{position:absolute;left:50%;top:6px;width:102px;height:80px;transform:translateX(-50%);pointer-events:none;z-index:120}
 .bracket::before,.bracket::after{content:"";position:absolute;top:0;width:28px;height:100%}
 .bracket::before{left:0;border-top:3px solid var(--accent);border-left:3px solid var(--accent);border-bottom:3px solid var(--accent);border-radius:10px 0 0 10px}
 .bracket::after{right:0;border-top:3px solid var(--accent);border-right:3px solid var(--accent);border-bottom:3px solid var(--accent);border-radius:0 10px 10px 0}
 .readout{margin-top:14px;font-size:14px;min-height:1.6em;text-align:center}
-.hint{margin:6px 0 0;text-align:center}
+.hint{text-wrap:balance;margin:6px 0 0;text-align:center}
+@media (max-width:520px){.arc{height:104px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>圆弧选择器</h1><p class="muted">八档风速沿顶部弧线排开，拖到中间的那一档就是当前选择</p></header>
+<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>圆弧选择器</h1><p class="muted">拖动弧线或点选卡片，查看 1 至 8 级风力</p></header>
 <section class="panel">
-  <div class="arc" id="arc" role="listbox" tabindex="0" aria-label="风速选择器，左右方向键切换，Home 回到微风，End 跳到飓风" aria-activedescendant="opt-0">
+  <div class="arc" id="arc" role="listbox" aria-orientation="horizontal" tabindex="0" aria-label="风速选择器，左右方向键切换，Home 回到软风，End 跳到大风" aria-activedescendant="opt-0">
     <div class="bracket" aria-hidden="true"></div>
   </div>
   <p class="readout" role="status" id="readout"></p>
-  <p class="muted hint">拖拽 / 滚轮 / 方向键切换 · Home 回到微风 · End 跳到飓风</p>
+  <p class="muted hint">滚轮或方向键切换 · Home / End 跳到首尾</p>
 </section>
 </main>
 <script>
+// Sample wind levels, levels 1–8. See DESIGN.md for the source table.
 const data=[
- {name:'微风',speed:'0.3–1.5 m/s',desc:'树叶轻摇，适合户外散步。'},
- {name:'和风',speed:'1.6–3.3 m/s',desc:'旗帜微动，骑行正舒适。'},
- {name:'清风',speed:'3.4–5.4 m/s',desc:'吹面不寒，宜开窗通风。'},
- {name:'强风',speed:'5.5–7.9 m/s',desc:'伞面难撑，出行注意防风。'},
- {name:'劲风',speed:'8.0–10.7 m/s',desc:'树枝摇摆，晾晒衣物当心。'},
- {name:'疾风',speed:'10.8–13.8 m/s',desc:'步行吃力，谨防高空坠物。'},
- {name:'狂风',speed:'13.9–17.1 m/s',desc:'行车困难，尽量减少外出。'},
- {name:'飓风',speed:'17.2 m/s 以上',desc:'极端天气，请留在室内。'}
+ {name:'软风',speed:'0.3–1.5',desc:'烟柱略向一侧倾斜。'},
+ {name:'轻风',speed:'1.6–3.3',desc:'叶片开始沙沙作响。'},
+ {name:'微风',speed:'3.4–5.4',desc:'细枝与旗帜随风摆动。'},
+ {name:'和风',speed:'5.5–7.9',desc:'轻纸片在地面打旋。'},
+ {name:'清风',speed:'8.0–10.7',desc:'小树随风摇动，水面泛起波纹。'},
+ {name:'强风',speed:'10.8–13.8',desc:'粗树枝也能明显摇动。'},
+ {name:'疾风',speed:'13.9–17.1',desc:'整棵树都在摆动。'},
+ {name:'大风',speed:'17.2–20.7',desc:'树梢的细枝可能折断。'}
 ];
 const stage=document.getElementById('arc'),readout=document.getElementById('readout');
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let sel=0,f=0,dragging=false,startX=0,startF=0,moved=0,downOpt=null;
-const bracket=stage.querySelector('.bracket');
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+let pending;
+let sel=0,f=0,pointer=null,startX=0,startF=0,moved=0,downOpt=null;
 data.forEach((d,i)=>{
-  const b=document.createElement('button');b.type='button';b.className='opt';b.id='opt-'+i;
-  b.setAttribute('role','option');b.setAttribute('aria-label',`${d.name}，${d.speed}`);
-  b.innerHTML=`<b>${d.name}</b><span>${d.speed}</span>`;
+  const b=document.createElement('div');b.className='opt';b.id='opt-'+i;
+  b.setAttribute('role','option');b.setAttribute('aria-label',`${d.name}，${d.speed} 米每秒`);
+  b.innerHTML=`<b>${d.name}</b><span>${d.speed} m/s</span>`;
+  b.addEventListener('click',event=>{
+    if(event.detail!==0)return;
+    stage.focus({preventScroll:true});go(i);
+  });
   stage.append(b);
 });
 const items=[...stage.querySelectorAll('.opt')];
 function render(){
   items.forEach((el,i)=>{
     const o=i-f,a=Math.abs(o);
-    const x=o*58,y=a*a*5.5,r=o*8,s=Math.max(.6,1-a*.09);
+    const x=o*101,y=a*a*5.5,r=o*8,s=Math.max(.6,1-a*.09);
     el.style.transform=`translate(-50%,0) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${s.toFixed(3)})`;
-    el.style.opacity=a>4.5?'0':Math.max(.2,1-a*.16).toFixed(2);
+    el.style.opacity=a>4.5?'0':'1';
     el.style.pointerEvents=a>4.5?'none':'';
     el.style.zIndex=100-Math.round(a*10);
     el.setAttribute('aria-selected',i===sel?'true':'false');
-    el.tabIndex=i===sel?0:-1;
   });
   stage.setAttribute('aria-activedescendant','opt-'+sel);
 }
 function show(){
   const d=data[sel];
-  readout.innerHTML=`当前：<b>${d.name}</b> · ${d.speed} —— ${d.desc}`;
+  readout.innerHTML=`第 ${sel+1} 级 · <b>${d.name}</b> · ${d.speed} m/s<br>${d.desc}`;
 }
 function go(i){
   sel=Math.max(0,Math.min(data.length-1,i));f=sel;
-  if(!reduce)stage.classList.add('anim');
+  clearTimeout(pending);stage.classList.toggle('anim',!motion.matches);
   render();show();
-  if(!reduce)setTimeout(()=>stage.classList.remove('anim'),480);
+  if(!motion.matches)pending=setTimeout(()=>stage.classList.remove('anim'),480);
 }
 stage.addEventListener('pointerdown',e=>{
-  dragging=true;moved=0;startX=e.clientX;startF=f;
+  if(pointer!==null||e.button!==0||!e.isPrimary)return;
+  stage.focus({preventScroll:true});
+  pointer=e.pointerId;moved=0;startX=e.clientX;startF=f;
   downOpt=e.target.closest('.opt'); // 指针捕获会把 pointerup 的 target 改写为 stage，点击判定必须用按下时的真实目标
   stage.classList.add('dragging');stage.classList.remove('anim');
   stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener('pointermove',e=>{
-  if(!dragging)return;
+  if(pointer!==e.pointerId)return;
   const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
-  f=Math.max(-.5,Math.min(data.length-.5,startF-dx/58));
+  f=Math.max(-.5,Math.min(data.length-.5,startF-dx/101));
   render();
 });
-function endDrag(){
-  if(!dragging)return;
-  dragging=false;stage.classList.remove('dragging');
-  if(moved<6&&downOpt){
-    go(items.indexOf(downOpt));
-  }else{
-    go(Math.round(f));
-  }
+function endDrag(e){
+  if(e.pointerId!==pointer)return;
+  pointer=null;
+  stage.classList.remove('dragging');
+  if(e.type!=='pointerup')go(sel);
+  else if(moved<6&&downOpt)go(items.indexOf(downOpt));
+  else go(Math.round(f));
   downOpt=null;
 }
-stage.addEventListener('pointerup',endDrag);
-stage.addEventListener('pointercancel',()=>{dragging=false;downOpt=null;stage.classList.remove('dragging');go(Math.round(f));});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,endDrag);
 stage.addEventListener('wheel',e=>{
-  e.preventDefault();
-  go(sel+((e.deltaY>0||e.deltaX>0)?1:-1));
+  if(e.ctrlKey||e.metaKey||pointer!==null)return;
+  const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  const next=sel+Math.sign(delta);
+  if(!delta||next<0||next>=items.length)return;
+  e.preventDefault();go(next);
 },{passive:false});
 stage.addEventListener('keydown',e=>{
+  if(pointer!==null||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key;
   if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();go(sel-1);}
   else if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();go(sel+1);}
