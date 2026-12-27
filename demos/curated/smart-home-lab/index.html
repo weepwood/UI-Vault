@@ -38,7 +38,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
 .room h3{margin:0 0 4px;font-size:16px}
 .room .roompower{color:var(--muted);font-size:13px;margin:0 0 12px;font-variant-numeric:tabular-nums}
 .device{border:1px solid var(--line);background:#1b1813;border-radius:12px;padding:12px;margin-bottom:10px}
-.device.offline{opacity:.55;border-style:dashed}
+.device.offline{background:#26211d;border-style:dashed;border-color:#938274}
 .device .top{display:flex;align-items:center;gap:10px}
 .device .icon{width:28px;display:flex;justify-content:center;color:var(--muted);flex:none}
 .device .icon svg{width:21px;height:21px}
@@ -51,7 +51,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:left .18s,background .18s}
 .switch[aria-checked="true"]{background:#6b4d12;border-color:var(--accent)}
 .switch[aria-checked="true"]::after{left:24px;background:var(--accent)}
-.switch:disabled{cursor:not-allowed;opacity:.5}
+.switch:disabled{cursor:not-allowed;opacity:.8}
 .sliderrow{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted);font-size:13px}
 .sliderrow label{min-width:52px}
 .sliderrow input{flex:1;accent-color:var(--accent);height:26px;min-width:0}
@@ -83,20 +83,35 @@ footer{color:var(--muted);font-size:13px}
 @media(max-width:640px){.rooms,.scenes{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.switch::after{transition:none}}
 .device .top{flex-wrap:wrap}.device .top>*{min-width:0}.field{flex-wrap:wrap}.field>span{max-width:100%}
+.interior{display:block;width:100%;height:auto;background:#191a1e;border-radius:10px;margin:0 0 14px}
+.device .name{overflow-wrap:anywhere}
+.device .kind{display:block;margin-top:1px}
+.device .top{gap:8px}
+.device .switch{margin-left:auto}
+@media(max-width:440px){
+ .wrap{padding:16px 12px}
+ .stats{gap:8px}
+ .stat{padding:10px;min-width:0}
+ .stat b{font-size:18px}
+ .device{padding:10px}
+ .device .icon{display:none}
+ .device .name{flex-basis:78px}
+ .device .top{gap:6px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
 <h1>智能家居场景 · 设备联动、场景触发与能耗汇总</h1>
-<p>虚构三房间十三台设备：灯光亮度与色温、空调温度、窗帘开合、智能插座。场景一键应用逐台写入，离线设备跳过并说明；自动化规则可启停，由下方按钮模拟传感器事件触发；能耗按额定功率与当前状态实时汇总，今日用电随模拟时钟累计。不连接真实家居设备。</p>
+<p>虚构三房间十三台设备：灯光亮度与色温、空调温度、窗帘开合、智能插座。场景一键应用逐台写入，离线设备跳过并说明；自动化规则可启停，由下方按钮模拟传感器事件触发；能耗按额定功率与当前状态实时汇总，模拟时钟跨日时自动结算，页面隐藏期间暂停。不连接真实家居设备。</p>
 </header>
 
 <section class="stats" aria-label="能耗与状态汇总" id="stats"></section>
 
 <section class="card" aria-labelledby="scene-h">
 <h2 id="scene-h">场景</h2>
-<p class="sub">点击应用（或按数字键 1–4）。当前状态与场景一致时卡片高亮；离线设备会被跳过并在日志说明。</p>
+<p class="sub">点击应用（或按数字键 1–4）。当前状态与场景一致时卡片高亮；离线设备会被跳过并在日志说明。撤销场景时保留之后手动修改的参数。</p>
 <div class="scenes" id="scenes"></div>
 <div class="controls">
 <button id="undo-btn" disabled>撤销上次场景/自动化</button>
@@ -128,7 +143,7 @@ footer{color:var(--muted);font-size:13px}
 <section class="card" aria-labelledby="log-h">
 <h2 id="log-h">事件日志</h2>
 <p class="sub">场景逐台写入、自动化触发与跳过原因都记录在这里（最新在上）。</p>
-<ul class="log" id="log"></ul>
+<ul class="log" id="log" aria-label="设备事件记录"></ul>
 </section>
 </div>
 
@@ -161,9 +176,9 @@ function freshDevices(){return[
 ];}
 const SCENES=[
  {id:'home',name:'回家模式',desc:'客厅主灯与落地灯亮起，窗帘打开，空调 25°C',targets:{'living-main':{on:true,brightness:85,tempK:4000},'living-floor':{on:true,brightness:60},'living-curtain':{on:true,open:80},'living-ac':{on:true,temp:25},'living-tv':{on:true}}},
- {id:'movie',name:'观影模式',desc:'客厅调暗、窗帘关闭，电视插座通电',targets:{'living-main':{on:true,brightness:15,tempK:2700},'living-floor':{on:false},'living-curtain':{on:true,open:0},'living-tv':{on:true},'study-desk':{on:false}}},
- {id:'sleep',name:'睡眠模式',desc:'全屋灯光关闭，卧室空调 26°C、窗帘关闭',targets:{'living-main':{on:false},'living-floor':{on:false},'living-tv':{on:false},'bed-lamp':{on:true,brightness:20,tempK:2700},'bed-ac':{on:true,temp:26},'bed-curtain':{on:true,open:0},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}},
- {id:'away',name:'离家模式',desc:'关闭灯光、空调与插座，窗帘半开通风',targets:{'living-main':{on:false},'living-floor':{on:false},'living-ac':{on:false},'living-tv':{on:false},'living-curtain':{on:true,open:50},'bed-lamp':{on:false},'bed-ac':{on:false},'bed-humidifier':{on:false},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}}
+ {id:'movie',name:'观影模式',desc:'客厅调暗、窗帘关闭，电视插座通电',targets:{'living-main':{on:true,brightness:15,tempK:2700},'living-floor':{on:false},'living-curtain':{on:false,open:0},'living-tv':{on:true},'study-desk':{on:false}}},
+ {id:'sleep',name:'睡眠模式',desc:'床头灯保留 20%，卧室空调 26°C，关闭其他灯光',targets:{'living-main':{on:false},'living-floor':{on:false},'living-tv':{on:false},'bed-lamp':{on:true,brightness:20,tempK:2700},'bed-ac':{on:true,temp:26},'bed-curtain':{on:false,open:0},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}},
+ {id:'away',name:'离家模式',desc:'关闭灯光、空调与插座，客厅窗帘半开',targets:{'living-main':{on:false},'living-floor':{on:false},'living-ac':{on:false},'living-tv':{on:false},'living-curtain':{on:true,open:50},'bed-lamp':{on:false},'bed-ac':{on:false},'bed-humidifier':{on:false},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}}
 ];
 const RULES=[
  {id:'sunset-lights',name:'日落开灯',desc:'光照低于阈值时，打开客厅主灯与落地灯（70%）',sensor:'sunset'},
@@ -225,6 +240,7 @@ function toggleDevice(s,id){
  d.on=!d.on;
  if(d.kind==='cover'&&d.on&&d.open===0)d.open=50;
  if(d.kind==='cover'&&!d.on)d.open=0;
+ keepManual(s,d,d.kind==='cover'?['on','open']:['on']);
  pushLog(s,(d.on?'打开 ':'关闭 ')+d.name+'（'+describeDevice(d)+'）');
  return d;
 }
@@ -233,6 +249,7 @@ function setDeviceValue(s,id,key,value){
  d[key]=value;
  if(key==='open')d.on=value>0;
  if((key==='brightness'||key==='temp')&&value>0)d.on=true;
+ keepManual(s,d,key==='tempK'?[key]:[key,'on']);
  return d;
 }
 /* 自动化单入口：传感器事件先更新环境读数，再按规则启停决定是否执行动作。 */
@@ -265,16 +282,26 @@ function simulateSensor(s,kind){
  const result=applyAutomation(s,rule);
  return{triggered:true,rule,...result};
 }
-/* 模拟时钟：推进分钟数并按当前功率累计今日用电（kWh）。 */
+/* 每次推进模拟分钟。跨过午夜时结清上一日，今天只累加过零点后的时段。 */
 function tickEnergy(s,minutes){
+ const start=s.simMinutes%1440;
+ const perMinute=totalPower(s)/60000;
  s.simMinutes+=minutes;
- s.todayKwh+=totalPower(s)/1000*(minutes/60);
+ if(start+minutes>=1440){
+  s.previousKwh=minutes-(1440-start)>=1440?perMinute*1440:s.todayKwh+perMinute*(1440-start);
+  s.todayKwh=perMinute*(s.simMinutes%1440);
+ }else s.todayKwh+=minutes*perMinute;
  return s.todayKwh;
+}
+function keepManual(s,d,keys){
+ const before=s.undoSnapshot?.find(item=>item.id===d.id);
+ if(before)for(const key of keys)before[key]=d[key];
 }
 function undoLast(s){
  if(!s.undoSnapshot)return false;
- s.devices=s.undoSnapshot;s.undoSnapshot=null;s.lastScene=null;
- pushLog(s,'已撤销上次场景/自动化，设备状态恢复');
+ for(const before of s.undoSnapshot)Object.assign(deviceById(s,before.id),before);
+ s.undoSnapshot=null;s.lastScene=null;
+ pushLog(s,'已撤销上次场景/自动化，保留其后的手动调整');
  return true;
 }
 function announce(text){$('live').textContent='';requestAnimationFrame(()=>{$('live').textContent=text;});}
@@ -283,19 +310,157 @@ function renderStats(){
  const onCount=state.devices.filter(d=>d.online&&d.on).length;
  const offline=state.devices.filter(d=>!d.online).length;
  const top=[...state.devices].sort((a,b)=>devicePower(b)-devicePower(a))[0];
- $('stats').innerHTML=[
+ const values=[
   [formatPower(w),'当前总功率'],
   [state.todayKwh.toFixed(2)+' kWh','今日已用电（模拟）· 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2)],
   [onCount+' / '+state.devices.length+' 台','开启中设备'+(offline?' · '+offline+' 台离线':'')],
   [top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—','当前最大耗电设备']
- ].map(([b,span])=>'<div class="stat"><b></b><span></span></div>').join('');
- [...$('stats').children].forEach((el,i)=>{el.querySelector('b').textContent=[formatPower(w),state.todayKwh.toFixed(2)+' kWh',onCount+' / '+state.devices.length+' 台',top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—'][i];
-  el.querySelector('span').textContent=['当前总功率','今日已用电（模拟）· 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2),'开启中设备'+(offline?' · '+offline+' 台离线':''),'当前最大耗电设备'][i];});
+ ];
+ const stats=$('stats');
+ if(!stats.children.length)stats.innerHTML='<div class="stat"><b></b><span></span></div>'.repeat(values.length);
+ values.forEach(([value,label],i)=>{
+   const [b,span]=stats.children[i].children;
+   if(b.textContent!==value)b.textContent=value;
+   if(span.textContent!==label)span.textContent=label;
+ });
+}
+function renderSensors(){
+ const s=state.sensors,day=1+Math.floor(state.simMinutes/1440);
+ const previous=state.previousKwh==null?'':' · 昨日 '+state.previousKwh.toFixed(2)+' kWh';
+ $('sensor-readout').textContent='室温 '+s.tempC+'°C · 湿度 '+s.humidity+'% · 光照 '+s.lux+' lux · '+
+  (s.occupied?'有人在家':'无人')+' · 模拟第 '+day+' 天 '+formatClock(state.simMinutes)+previous;
+}
+// 各房间的矢量剖面只读取演示设备值。柜体、窗户和家具均在本页绘制。
+const roomArt={
+ living:`
+  <g>
+   <rect x="114" y="66" width="109" height="40" rx="9" fill="#8a5f4a"/>
+   <path d="M124 76h39v22h-39zM168 76h43v22h-43z" fill="#ba8061"/>
+   <rect x="109" y="93" width="119" height="26" rx="7" fill="#a46b52"/>
+   <path d="M114 103h110M167 95v8" stroke="#764a3b" stroke-width="2"/>
+   <path d="M117 119v7m103-7v7" stroke="#362522" stroke-width="5"/>
+   <path d="m127 74 21 2-3 17-21-2z" fill="#e3b576"/>
+   <path d="m183 77 17-4 3 16-17 4z" fill="#51877e"/>
+   <path d="M101 64V120m-10 1h20" stroke="#d7ad77" stroke-width="3"/>
+   <path d="M92 45h19l6 21H85Z" fill="var(--lamp)"/>
+   <ellipse cx="100" cy="74" rx="58" ry="63" fill="url(#floor-glow)" opacity="var(--floor)"/>
+   <path d="M246 89h65v28h-65Z" fill="#876148"/>
+   <path d="M252 98h49m-22-1v15M277 77v10m-12 0h25" stroke="#302222" stroke-width="3"/>
+   <rect x="239" y="33" width="75" height="49" rx="3" fill="#151822"/>
+   <g opacity="var(--screen)">
+    <path d="M242 36h69v43h-69Z" fill="#668fa0"/>
+    <circle cx="289" cy="49" r="8" fill="#ffe292"/>
+    <path d="m242 70 23-18 28 20 18-11v18h-69Z" fill="#2a4e5b"/>
+   </g>
+   <path d="M70 91h7v15h-7z" fill="#ae7652"/>
+   <path d="M74 93q-14-2-11-13 12-2 11 13m1 0q-5-16 8-17 7 9-8 17" fill="#709278"/>
+   <path d="M147 130v10m46-10v10" stroke="#513328" stroke-width="4"/>
+   <rect x="134" y="125" width="71" height="6" rx="3" fill="#e0a767"/>
+  </g>`,
+ bed:`
+  <g>
+   <rect x="149" y="50" width="122" height="53" rx="8" fill="#87624e"/>
+   <path d="M149 80h122l26 45H122Z" fill="#d0b997"/>
+   <path d="m159 71 43-2-3 15h-46zm54-2 44 3 6 12h-49z" fill="#f3ddba"/>
+   <path d="M140 95h137l21 33H120Z" fill="#668b8b"/>
+   <path d="M139 97h140M126 119h166" stroke="#93b9ac" stroke-width="3"/>
+   <path d="M120 128h178v9H120Z" fill="#593f31"/>
+   <rect x="92" y="88" width="39" height="30" rx="4" fill="#775540"/>
+   <path d="M94 102h35m-18-16V68" stroke="#d4ac71" stroke-width="3"/>
+   <path d="M100 49h23l6 21H94Z" fill="var(--lamp)"/>
+   <path d="M43 99h27l-3 22H46Z" fill="#cfac87"/>
+   <path d="M48 100q8-5 18 0" stroke="var(--device)" stroke-width="3"/>
+   <path d="M50 97c-10-17 13-11-2-29m12 29c-9-11 12-14 3-24" stroke="#bad3cf" opacity="var(--mist)" stroke-width="3" fill="none"/>
+   <path d="M263 16h29v39h-29Z" fill="#dac495"/>
+   <circle cx="277" cy="32" r="9" fill="#b86c4f"/>
+   <path d="m266 46 10-11 12 9v8h-22Z" fill="#6a887f"/>
+  </g>`,
+ study:`
+  <g>
+   <path d="M222 15h79v100h-79Z" fill="#503c31"/>
+   <path d="M222 15h79v100h-79ZM222 47h79m-79 33h79m-38-65v100" fill="none" stroke="#9f7757" stroke-width="4"/>
+   <path d="M229 23h7v22h-7zm13 8h6v14h-6zm29 26h7v20h-7zm11 2h8v18h-8zm-53 27h8v26h-8z" fill="#cb9164"/>
+   <path d="M250 21h6v24h-6zm-17 38h8v18h-8zm10-4h9v22h-9zm3 38h10v19h-10z" fill="#729b89"/>
+   <path d="M280 28c-17 13-8 16 3 16 16 0 8-10 3-16l3-7h-12Z" fill="#b7c3b6"/>
+   <path d="M69 91h140m-128 0v37m117-37v37" stroke="#ad7754" stroke-width="7"/>
+   <rect x="107" y="37" width="76" height="43" rx="4" fill="#151720"/>
+   <path d="M146 79v9m-12 0h24" stroke="#a99c84" stroke-width="4"/>
+   <g opacity="var(--screen)">
+    <path d="M111 41h68v35h-68Z" fill="#30595c"/>
+    <path d="M118 48h35m-30 7h46m-46 7h17m-22 7h24" stroke="#a2d4ba" stroke-width="2.4"/>
+   </g>
+   <path d="M90 86 70 54l23-19" stroke="#dbb871" stroke-width="4" fill="none"/>
+   <path d="m91 32 16 10-19 12Z" fill="var(--lamp)"/>
+   <rect x="115" y="80" width="56" height="45" rx="14" fill="#6c4c3b"/>
+   <path d="M144 118v18m-20 0h40" stroke="#241e1a" stroke-width="6"/>
+  </g>`
+};
+function roomDrawing(room){
+ const key=['living','bed','study'][ROOMS.indexOf(room)];
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 320 152');
+ svg.classList.add('interior');
+ svg.dataset.room=key;
+ svg.setAttribute('aria-hidden','true');
+ svg.innerHTML=`
+   <defs>
+    ${key==='living'?'<radialGradient id="floor-glow"><stop stop-color="var(--lamp)" stop-opacity=".85"/><stop offset="1" stop-color="var(--lamp)" stop-opacity="0"/></radialGradient>':''}
+    <radialGradient id="flare-${key}"><stop stop-color="var(--warm)" stop-opacity=".7"/><stop offset="1" stop-color="var(--warm)" stop-opacity="0"/></radialGradient>
+   </defs>
+   <path d="M0 0h320v152H0Z" fill="#342b2d"/>
+   <path d="M0 102h320v50H0Z" fill="#624738"/>
+   <path d="M0 100h320M0 110h320M0 122h320M0 137h320M40 104 9 152m83-48-16 48m84-48v48m70-48 16 48m35-48 29 48" fill="none" stroke="#473432" stroke-width="2"/>
+   <ellipse cx="165" cy="130" rx="103" ry="13" fill="#a87957" opacity=".56"/>
+   <g transform="translate(11 16)">
+    <rect width="68" height="71" fill="var(--sky)" rx="2"/>
+    <path d="M0 55h8V30h14v13h9v-5h13V25h11v12h13v32H0Z" fill="#253942"/>
+    <path d="M12 37h5m-5 9h5m30-12h4M33 51h5m18-5h6" stroke="#f2cd68" stroke-width="3"/>
+    <path d="M0 0h68v71H0ZM34 0v71M0 31h68M-4 72h76" fill="none" stroke="#ad8b66" stroke-width="3"/>
+    <rect class="shade left" x="-2" width="12" height="71" fill="#80504b"/>
+    <rect class="shade right" x="58" width="12" height="71" fill="#80504b"/>
+    <path d="M-5-2h78" stroke="#e1ad73" stroke-width="3"/>
+   </g>
+   ${key==='study'?'':'<rect x="181" y="8" width="57" height="19" rx="4" fill="#c4bbaa"/><path d="M187 22h42" stroke="#625247" stroke-width="2"/><circle cx="231" cy="14" r="2.4" fill="var(--ac)"/>'}
+   ${key==='living'?'<path d="M132 0v21" stroke="#ba8c59" stroke-width="2"/><path d="M113 32a19 15 0 0 1 38 0Z" fill="var(--main)"/>':''}
+   ${roomArt[key]}
+   <rect width="320" height="152" fill="#0a1122" opacity="var(--dim)"/>
+   ${key==='living'?'<path d="M242 36h69v43h-69Z" fill="#91d9ff" opacity="var(--tv-glow)"/>':''}
+   <ellipse cx="${key==='living'?132:key==='bed'?111:95}" cy="${key==='living'?42:key==='bed'?68:48}" rx="143" ry="126" fill="url(#flare-${key})" opacity="var(--light)"/>
+ `;
+ return svg;
+}
+function syncDrawing(s,room){
+ const key=['living','bed','study'][ROOMS.indexOf(room)];
+ const svg=document.querySelector('.interior[data-room="'+key+'"]');
+ if(!svg)return;
+ const get=id=>deviceById(s,key+'-'+id);
+ const lamp=get(key==='living'?'main':key==='bed'?'lamp':'desk');
+ const level=lamp.on?lamp.brightness/100:0;
+ const floor=get('floor'),screen=get('tv')||get('pc');
+ const curtain=get('curtain'),shade=curtain.online?Math.round(36*(1-curtain.open/100)):36;
+ const glow=d=>d.tempK<=3200?'#ffbd6e':d.tempK<=4500?'#ffe6a0':'#d2f3ff';
+ const warm=glow(lamp);
+ const set=(name,v)=>svg.style.setProperty('--'+name,String(v));
+ set('warm',warm);set('light',Math.sqrt(level));set('dim',.49-.36*level);
+ set('floor',floor?.on?Math.sqrt(floor.brightness/100):0);
+ set('lamp',(floor||lamp).on?glow(floor||lamp):'#928779');
+ set('main',lamp.on?warm:'#958773');
+ set('screen',screen?.on?1:0);set('tv-glow',screen?.on ? .19:0);set('mist',get('humidifier')?.on?1:0);
+ set('device',get('humidifier')?.on?'#71ffe0':'#433e3e');
+ set('ac',get('ac')?.on?'#0f825f':'#665d51');
+ set('sky',s.sensors.lux<100?'#192641':'#456e83');
+ svg.querySelector('.left').setAttribute('width',shade);
+ const right=svg.querySelector('.right');
+ right.setAttribute('x',70-shade);right.setAttribute('width',shade);
 }
 function renderScenes(){
- $('scenes').innerHTML='';
+ if($('scenes').childElementCount){
+  SCENES.forEach((scene,i)=>$('scenes').children[i].setAttribute('aria-pressed',String(sceneMatches(state,scene))));
+  $('undo-btn').disabled=!state.undoSnapshot;
+  return;
+ }
  SCENES.forEach((scene,i)=>{
-  const btn=document.createElement('button');btn.className='scene';btn.type='button';
+  const btn=document.createElement('button');btn.className='scene';btn.type='button';btn.dataset.scene=scene.id;
   btn.setAttribute('aria-pressed',String(sceneMatches(state,scene)));
   btn.innerHTML='<span class="key">'+(i+1)+'</span><b></b><small></small>';
   btn.querySelector('b').textContent=scene.name;btn.querySelector('small').textContent=scene.desc;
@@ -310,16 +475,25 @@ function sliderRow(d,key,label,min,max,step,format){
  const input=document.createElement('input');input.type='range';input.id='s-'+d.id+'-'+key;
  input.min=min;input.max=max;input.step=step;input.value=d[key];input.disabled=!d.online;
  input.setAttribute('aria-label',d.name+label);
- const out=document.createElement('output');out.textContent=format(d[key]);
+ const out=document.createElement('output');out.htmlFor.add(input.id);
+ input.dataset.key=key;
+ input.refresh=()=>{
+  const formatted=format(d[key]);
+  if(Number(input.value)!==d[key])input.value=d[key];
+  input.setAttribute('aria-valuetext',formatted);
+  out.textContent=formatted;
+ };
+ input.refresh();
  input.addEventListener('input',()=>{
   setDeviceValue(state,d.id,key,Number(input.value));
-  out.textContent=format(Number(input.value));renderStats();renderScenes();syncDeviceCard(d);
+  renderStats();renderScenes();syncDeviceCard(d);syncDrawing(state,d.room);
  });
  input.addEventListener('change',()=>{pushLog(state,d.name+' '+label+'调至 '+format(d[key]));renderLog();announce(d.name+label+format(d[key])+'，当前总功率 '+formatPower(totalPower(state)));});
  row.append(lab,input,out);return row;
 }
 function syncDeviceCard(d){
  const card=document.querySelector('[data-device="'+d.id+'"]');if(!card)return;
+ card.querySelectorAll('input[data-key]').forEach(input=>input.refresh());
  card.querySelector('.switch').setAttribute('aria-checked',String(d.on));
  const chip=card.querySelector('.chip');
  chip.textContent=!d.online?'离线':d.on?'● 开启':'○ 关闭';
@@ -329,14 +503,19 @@ function syncDeviceCard(d){
  roomEl.textContent='房间功率 '+formatPower(roomPower(state,d.room));
 }
 function renderRooms(){
- const host=$('rooms');host.innerHTML='';
+ const host=$('rooms');
+ if(host.children.length){
+  state.devices.forEach(syncDeviceCard);
+  ROOMS.forEach(room=>syncDrawing(state,room));
+  return;
+ }
  for(const room of ROOMS){
   const sec=document.createElement('section');sec.className='card room';
   sec.setAttribute('aria-label',room+'设备');
   const h=document.createElement('h3');h.textContent=room;
   const rp=document.createElement('p');rp.className='roompower';
   rp.textContent='房间功率 '+formatPower(roomPower(state,room));
-  sec.append(h,rp);
+  sec.append(h,rp,roomDrawing(room));
   for(const d of state.devices.filter(x=>x.room===room)){
    const card=document.createElement('article');card.className='device'+(d.online?'':' offline');
    card.dataset.device=d.id;
@@ -362,13 +541,22 @@ function renderRooms(){
    sec.append(card);
   }
   host.append(sec);
+  syncDrawing(state,room);
  }
  state.devices.forEach(syncDeviceCard);
 }
 function renderRules(){
- const host=$('rules');host.innerHTML='';
+ const host=$('rules');
+ if(host.children.length){
+  state.rules.forEach((rule,i)=>{
+    const item=host.children[i];
+    item.querySelector('.switch').setAttribute('aria-checked',String(rule.enabled));
+    item.querySelector('.last').textContent=rule.lastTriggered?'上次触发 '+rule.lastTriggered:'尚未触发';
+  });
+  renderSensors();return;
+ }
  for(const rule of state.rules){
-  const row=document.createElement('div');row.className='rule';
+  const row=document.createElement('div');row.className='rule';row.dataset.rule=rule.id;
   const body=document.createElement('div');body.className='body';
   const b=document.createElement('b');b.textContent=rule.name;
   const p=document.createElement('p');p.textContent=rule.desc;
@@ -382,9 +570,13 @@ function renderRules(){
    announce('规则'+rule.name+(rule.enabled?'已启用':'已停用'));});
   row.append(body,sw);host.append(row);
  }
- const s=state.sensors;
- $('sensor-readout').textContent='室温 '+s.tempC+'°C · 湿度 '+s.humidity+'% · 光照 '+s.lux+' lux · '+(s.occupied?'有人在家':'无人')+' · 模拟时间 '+formatClock(state.simMinutes);
+ renderSensors();
 }
+function syncLogFocus(){
+ const log=$('log');
+ if(log.scrollHeight>log.clientHeight)log.tabIndex=0;else log.removeAttribute('tabindex');
+}
+new ResizeObserver(syncLogFocus).observe($('log'));
 function renderLog(){
  const host=$('log');host.innerHTML='';
  if(!state.log.length){const li=document.createElement('li');li.textContent='暂无事件，先应用一个场景或模拟传感器事件。';host.append(li);return;}
@@ -393,6 +585,7 @@ function renderLog(){
   const t=document.createElement('span');t.className='t';t.textContent=item.at;
   li.append(t,document.createTextNode(item.text));host.append(li);
  }
+ host.scrollTop=0;syncLogFocus();
 }
 function renderAll(){renderStats();renderScenes();renderRooms();renderRules();renderLog();}
 function doScene(sceneId){
@@ -404,10 +597,15 @@ document.querySelectorAll('[data-sensor]').forEach(btn=>btn.addEventListener('cl
  if(r.triggered)announce('自动化「'+r.rule.name+'」已触发，写入 '+r.applied.length+' 台'+(r.skipped.length?'，跳过离线 '+r.skipped.join('、'):'')+'，当前总功率 '+formatPower(totalPower(state)));
  else announce('传感器事件已到达，但规则「'+(r.rule?r.rule.name:'')+'」'+r.reason+'，未执行');
 }));
-$('undo-btn').addEventListener('click',()=>{if(undoLast(state)){renderAll();announce('已撤销，当前总功率 '+formatPower(totalPower(state)));}});
-$('reset-btn').addEventListener('click',()=>{state=freshState();pushLog(state,'演示数据已重置');renderAll();announce('演示数据已重置');});
+$('undo-btn').addEventListener('click',()=>{if(undoLast(state)){renderAll();$('scenes').querySelector('button').focus({preventScroll:true});announce('已撤销，当前总功率 '+formatPower(totalPower(state)));}});
+$('reset-btn').addEventListener('click',()=>{
+ state=freshState();$('rooms').replaceChildren();$('rules').replaceChildren();
+ PARAMS.simMinutesPerSecond=30;PARAMS.tariffYuanPerKwh=.6;
+ $('simspeed').value=30;$('simspeed-out').textContent='30 分钟/秒';
+ $('tariff').value=60;$('tariff-out').textContent='¥0.60';
+ syncSimulation();pushLog(state,'演示数据已重置');renderAll();announce('演示数据已重置');});
 $('simspeed').addEventListener('input',e=>{PARAMS.simMinutesPerSecond=Number(e.target.value);
- $('simspeed-out').textContent=PARAMS.simMinutesPerSecond===0?'暂停':PARAMS.simMinutesPerSecond+' 分钟/秒';});
+ $('simspeed-out').textContent=PARAMS.simMinutesPerSecond===0?'暂停':PARAMS.simMinutesPerSecond+' 分钟/秒';syncSimulation();});
 $('tariff').addEventListener('input',e=>{PARAMS.tariffYuanPerKwh=Number(e.target.value)/100;
  $('tariff-out').textContent='¥'+PARAMS.tariffYuanPerKwh.toFixed(2);renderStats();});
 document.addEventListener('keydown',e=>{
@@ -417,9 +615,17 @@ document.addEventListener('keydown',e=>{
 });
 pushLog(state,'演示开始：客厅主灯、空调与书房台灯开启，卧室窗帘与书架灯带离线');
 renderAll();
-setInterval(()=>{
- if(PARAMS.simMinutesPerSecond>0){tickEnergy(state,PARAMS.simMinutesPerSecond);renderStats();renderRules();}
-},1000);
+let simulation=null;
+function syncSimulation(){
+ clearInterval(simulation);simulation=null;
+ if(document.hidden||PARAMS.simMinutesPerSecond<=0)return;
+ simulation=setInterval(()=>{
+  tickEnergy(state,PARAMS.simMinutesPerSecond);
+  renderStats();renderSensors();
+ },1000);
+}
+document.addEventListener('visibilitychange',syncSimulation);
+syncSimulation();
 </script>
 </body>
 </html>

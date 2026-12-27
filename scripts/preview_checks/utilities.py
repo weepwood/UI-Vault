@@ -223,3 +223,46 @@ async def verify_timer(frame, asset_id):
     await expect(h).to_have_value("00")
     await expect(s).to_have_value("10")
     await expect(stage).to_have_attribute("data-phase", "idle")
+
+
+async def verify_smart_home(frame, asset_id):
+    await expect(frame.locator("svg.interior")).to_have_count(3)
+    await expect(frame.locator("#rooms .switch")).to_have_count(13)
+    await expect(frame.locator("#rooms .switch:disabled")).to_have_count(2)
+    await frame.locator("#simspeed").press("Home")
+    assert await frame.evaluate("simulation===null")
+    movie = frame.locator('[data-scene="movie"]')
+    await movie.press("Enter")
+    await expect(movie).to_be_focused()
+    await expect(movie).to_have_attribute("aria-pressed", "true")
+    await expect(frame.locator('[data-device="living-curtain"] .switch')).to_have_attribute("aria-checked", "false")
+    await expect(frame.locator('[data-room="living"] .left')).to_have_attribute("width", "36")
+    main = frame.locator("#s-living-main-brightness")
+    await main.press("ArrowRight")
+    await expect(main).to_have_value("20")
+    await expect(movie).to_have_attribute("aria-pressed", "false")
+    await frame.locator("#undo-btn").press("Enter")
+    await expect(main).to_have_value("20")
+    await expect(frame.locator("#s-living-curtain-open")).to_have_value("70")
+    await frame.locator('[data-scene="sleep"]').press("Space")
+    await expect(frame.locator("#log")).to_contain_text("离线，已跳过")
+    await expect(frame.locator("#s-bed-lamp-brightness")).to_have_value("20")
+    hot = frame.locator('[data-rule="hot-ac"] .switch')
+    await frame.locator('[data-sensor="hot"]').press("Enter")
+    await expect(frame.locator("#log")).to_contain_text("已停用")
+    await hot.press("Enter")
+    await expect(hot).to_be_focused()
+    await frame.locator('[data-sensor="hot"]').press("Enter")
+    await expect(frame.locator("#s-living-ac-temp")).to_have_value("24")
+    assert await frame.evaluate("""() => {
+      const s=freshState(),rate=totalPower(s)/60000,prior=s.todayKwh;
+      s.simMinutes=1434;
+      tickEnergy(s,30);
+      return Math.abs(s.previousKwh-prior-6*rate)<1e-9 && Math.abs(s.todayKwh-24*rate)<1e-9;
+    }""")
+    await frame.locator("#tariff").press("End")
+    await frame.locator("#reset-btn").press("Enter")
+    await expect(frame.locator("#tariff")).to_have_value("60")
+    await expect(frame.locator("#simspeed")).to_have_value("30")
+    await expect(frame.locator("#s-living-main-brightness")).to_have_value("80")
+    await frame.locator('[data-scene="home"]').press("Space")

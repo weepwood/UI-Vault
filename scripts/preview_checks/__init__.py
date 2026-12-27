@@ -125,6 +125,7 @@ CHECKS = {
     "signature-pad-lab": workspaces.verify_signature_pad,
     "skeleton-load-lab": feedback.verify_skeleton_load,
     "slider-lab": controls.verify_slider,
+    "smart-home-lab": utilities.verify_smart_home,
     "sortable-table-lab": editors.verify_sortable_table,
     "spreadsheet-formula-lab": editors.verify_spreadsheet_formula,
     "sticky-footer-lab": data_views.verify_sticky_footer,
