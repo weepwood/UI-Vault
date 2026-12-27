@@ -64,6 +64,27 @@ function WorkbenchPortals({ nodes }) {
     if (dialogState.key !== dialogKey)
         setDialogState({ key: dialogKey, open: false });
     const dialogOpen = dialogState.open;
+    const pendingOpener = useRef(null);
+    const takePendingOpener = useCallback(() => {
+        const opener = pendingOpener.current;
+        pendingOpener.current = null;
+        return opener;
+    }, []);
+    useLayoutEffect(() => {
+        if (!dialogOpen)
+            return;
+        const dialog = nodes.dialog;
+        return () => {
+            // 模块尚未接管就取消、切换项目或卸载时，清理占位并归还焦点。
+            const opener = takePendingOpener();
+            if (!opener)
+                return;
+            if (dialog.open)
+                dialog.close();
+            if (opener.isConnected)
+                opener.focus({ preventScroll: true });
+        };
+    }, [dialogOpen, nodes.dialog, takePendingOpener]);
     const dialogModule = usePanelModule(dialogOpen, loadProjectDialog);
     const ProjectDialog = dialogModule.value?.ProjectDialog;
     // 来源按生效版本确定，数量始终来自完整目录，与筛选和弹窗开关无关。
@@ -441,8 +462,8 @@ function WorkbenchPortals({ nodes }) {
       <UIIcon name="settings"/><span>设置</span>
     </a></>, nodes.sidebarDestinations)}
     {createPortal(notice, nodes.toast)}
-    {dialogOpen && !ProjectDialog && createPortal(<DialogPending name="项目说明" root={nodes.dialog} failed={dialogModule.failed} retry={dialogModule.retry} close={cancelPendingDialog}/>, nodes.dialog)}
-    {ProjectDialog && dialogModule.value && <ProjectDialog root={nodes.dialog} AIContextPanel={dialogModule.value.AIContextPanel} pageInfo={pageInfo} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={openDock}/>}
+    {dialogOpen && !ProjectDialog && createPortal(<DialogPending name="项目说明" root={nodes.dialog} opener={pendingOpener} failed={dialogModule.failed} retry={dialogModule.retry} close={cancelPendingDialog}/>, nodes.dialog)}
+    {ProjectDialog && dialogModule.value && <ProjectDialog root={nodes.dialog} takePendingOpener={takePendingOpener} AIContextPanel={dialogModule.value.AIContextPanel} pageInfo={pageInfo} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={openDock}/>}
   </>;
 }
 /**

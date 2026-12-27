@@ -1,5 +1,5 @@
 import {useLayoutEffect,useState} from 'react';
-import type {KeyboardEvent} from 'react';
+import type {KeyboardEvent,RefObject} from 'react';
 import type {Action} from '../workbench-types.js';
 
 // 仅首次进入面板时取模块。退出后忽略迟到结果，重开复用浏览器模块缓存。
@@ -26,17 +26,25 @@ export function PanelPending({name,failed,retry,close}:PendingProps){
 }
 
 // 慢连接下沿用原生对话框处理 Esc 与焦点。快速命中本地缓存时不闪现占位框。
-export function DialogPending({root,...props}:PendingProps & {root:HTMLDialogElement}){
+export function DialogPending({root,opener,...props}:PendingProps & {root:HTMLDialogElement;opener:RefObject<HTMLElement|null>}){
+  const {failed,close}=props;
   useLayoutEffect(()=>{
-    const show=()=>{if(root.isConnected&&!root.open)root.showModal();};
-    const timer=window.setTimeout(show,props.failed?0:180);
-    root.addEventListener('cancel',props.close);
+    const show=()=>{
+      if(!root.isConnected||root.open)return;
+      opener.current=document.activeElement instanceof HTMLElement?document.activeElement:document.body;
+      root.showModal();
+    };
+    const timer=window.setTimeout(show,failed?0:180);
+    root.addEventListener('cancel',close);
+    const onClose=()=>{if(!root.open&&opener.current)close();};
+    root.addEventListener('close',onClose);
     return ()=>{
       window.clearTimeout(timer);
-      root.removeEventListener('cancel',props.close);
-      if(root.open)root.close();
+      root.removeEventListener('cancel',close);
+      root.removeEventListener('close',onClose);
+      // 资料模块接管时仍使用同一个原生模态层，取消或卸载由工作台收尾。
     };
-  },[root,props.close,props.failed]);
+  },[root,opener,close,failed]);
   return <div><h2 id="dialog-title">项目说明 / 源码</h2><PanelPending {...props}/></div>;
 }
 

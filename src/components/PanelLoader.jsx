@@ -24,19 +24,27 @@ export function PanelPending({ name, failed, retry, close }) {
   </div>;
 }
 // 慢连接下沿用原生对话框处理 Esc 与焦点。快速命中本地缓存时不闪现占位框。
-export function DialogPending({ root, ...props }) {
+export function DialogPending({ root, opener, ...props }) {
+    const { failed, close } = props;
     useLayoutEffect(() => {
-        const show = () => { if (root.isConnected && !root.open)
-            root.showModal(); };
-        const timer = window.setTimeout(show, props.failed ? 0 : 180);
-        root.addEventListener('cancel', props.close);
+        const show = () => {
+            if (!root.isConnected || root.open)
+                return;
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+            root.showModal();
+        };
+        const timer = window.setTimeout(show, failed ? 0 : 180);
+        root.addEventListener('cancel', close);
+        const onClose = () => { if (!root.open && opener.current)
+            close(); };
+        root.addEventListener('close', onClose);
         return () => {
             window.clearTimeout(timer);
-            root.removeEventListener('cancel', props.close);
-            if (root.open)
-                root.close();
+            root.removeEventListener('cancel', close);
+            root.removeEventListener('close', onClose);
+            // 资料模块接管时仍使用同一个原生模态层，取消或卸载由工作台收尾。
         };
-    }, [root, props.close, props.failed]);
+    }, [root, opener, close, failed]);
     return <div><h2 id="dialog-title">项目说明 / 源码</h2><PanelPending {...props}/></div>;
 }
 // 加载占位与完整搜索都在工作台外的同一模态层中，Tab 不能离开它。

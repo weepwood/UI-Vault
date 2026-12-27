@@ -4552,8 +4552,50 @@ def verify_catalog_layering(browser, origin):
     print("目录分层回归通过：首屏只请求索引（gzip ≤ 140 KiB），按桶加载详情，首次自由文本检索补全正文，失败可回退和原位重试。")
 
 
+def verify_slow_dialog_handoff(browser, origin):
+    """在真实模块请求上控制慢加载，验证从占位到正式内容没有关闭、重开或焦点跳出。"""
+    for cancel in (False,True):
+        with browser.new_context(viewport={"width":1280,"height":840},locale="zh-CN",reduced_motion="reduce") as context:
+            held=[]
+            page=context.new_page()
+            errors=track_page_errors(page)
+            context.route("**/chunks/ProjectDialog-*",lambda route:held.append(route))
+            page.goto(origin+"?asset=warm-workbench",wait_until="domcontentloaded")
+            opener=page.locator("#preview-info")
+            expect(opener).to_be_enabled()
+            dialog=page.locator("#project-dialog")
+            dialog.evaluate("""el=>{
+              window.modalCalls={show:0,close:0};
+              for(const [method,key] of [['showModal','show'],['close','close']]){
+                const original=el[method].bind(el);
+                el[method]=(...args)=>{window.modalCalls[key]++;return original(...args)};
+              }
+            }""")
+            opener.press("Enter")
+            expect(dialog.get_by_role("button",name="取消",exact=True)).to_be_visible()
+            assert len(held)==1
+            if cancel:
+                page.keyboard.press("Escape")
+                expect(dialog).to_be_hidden()
+                expect(opener).to_be_focused()
+            with page.expect_response("**/chunks/ProjectDialog-*"):
+                held[0].continue_()
+            if cancel:
+                expect(dialog).to_be_hidden()
+                opener.press("Enter")
+            expect(dialog.locator("#dialog-overview")).to_be_visible()
+            expect(dialog).to_have_attribute("data-stable-height","true")
+            expect(dialog.locator("#dialog-close")).to_be_focused()
+            assert page.evaluate("window.modalCalls")=={"show":1+int(cancel),"close":int(cancel)}
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+            expect(opener).to_be_focused()
+            assert len(held)==1 and not errors,errors
+
+
 def verify_lazy_panel_recovery(browser, origin):
     """用真实 HTTP 503 验证面板和按需 AI 依赖可独立重试，同版本重试不得重建预览。"""
+    verify_slow_dialog_handoff(browser, origin)
     cases=[
         ("CompactSearchPanel","#preview-search","#compact-search-input"),
         ("ProjectDialog","#preview-info","#project-dialog[open] #dialog-overview"),
