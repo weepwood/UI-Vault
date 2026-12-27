@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>事件时间线 · 可拖拽聚焦</title>
 <style>
-:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--shadow:0 12px 32px light-dark(#20374822,#00000066);--cw:min(300px,76vw);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#52616d,#bbcbd7);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--shadow:0 12px 32px light-dark(#20374822,#00000066);--cw:min(300px,76vw);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
 main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
 .stage{margin-top:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
 .viewport{position:relative;height:404px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .viewport.dragging{cursor:grabbing}
-.years{position:absolute;inset:0;pointer-events:none}
-.year{position:absolute;top:22px;font-size:92px;font-weight:800;letter-spacing:-.04em;color:light-dark(#26313a10,#eaf0f412);transform:translateX(-50%);white-space:nowrap}
+.years{position:absolute;inset:0 0 auto;height:72px;pointer-events:none}
+.year{position:absolute;top:14px;font-size:clamp(25px,6vw,52px);font-weight:720;line-height:1;letter-spacing:-.045em;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.year.active{color:var(--accent)}
+.year.active::after{content:'';height:3px;position:absolute;bottom:-6px;left:1px;right:1px;background:currentColor;border-radius:8px}
 .track{position:absolute;top:50%;left:0;display:flex;gap:56px;will-change:transform}
-.card{flex:none;width:var(--cw);padding:16px 16px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow);will-change:transform,opacity}
+.card{flex:none;width:var(--cw);padding:16px 16px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow);will-change:transform}
 .card time{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
 .card h3{margin:5px 0 10px;font-size:17px;letter-spacing:-.01em}
 .card .media{height:104px;border-radius:9px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
@@ -30,14 +32,14 @@ main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;m
 .controls button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .result{flex:1;margin:0;font-size:12.5px;color:var(--muted);text-align:right}
-@media(max-width:560px){.viewport{height:372px}.year{font-size:64px}}
+@media(max-width:560px){.viewport{height:372px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.result{grid-column:1/-1;text-align:center;text-wrap:balance}.controls button{padding-inline:6px}}
 @media(prefers-reduced-motion:reduce){.card{box-shadow:var(--shadow)}}
 </style>
 </head>
 <body>
 <main>
 <h1>事件时间线</h1>
-<p class="lede">按日期排布的事件卡轨道：拖拽带惯性滑动，松手后最近的事件弹回中央并放大，年份大字在背景以较慢速度视差漂移。</p>
+<p class="lede">按日期排布的事件卡轨道：拖拽带惯性滑动，松手后最近的事件弹回中央并放大，上方的年份标记随当前事件移动。</p>
 <section class="stage" aria-label="事件时间线演示">
 <div class="viewport" id="viewport">
 <div class="years" id="years" aria-hidden="true"></div>
@@ -76,13 +78,16 @@ const viewport=document.getElementById('viewport'),track=document.getElementById
 const prevB=document.getElementById('prev'),nextB=document.getElementById('next');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const GAP=56;
-let cards=[],cw=300,step=356,vw=0,x=0,targetX=0,vx=0,idx=2,rafId=null,drag=null;
+let cards=[],yearLabels=[],cw=300,step=356,vw=0,x=0,targetX=0,vx=0,idx=2,rafId=null,drag=null;
 
 EVENTS.forEach((ev,i)=>{
   const b=document.createElement('button');
   b.type='button';b.className='card';b.dataset.i=i;
   b.setAttribute('aria-label',ev.date+' · '+ev.title);
   b.innerHTML='<time>'+ev.date+'</time><h3>'+ev.title+'</h3><div class="media" style="color:var(--accent)">'+ART[ev.art]+'</div><p class="meta">'+ev.meta+'</p>';
+  b.addEventListener('click',e=>{
+    if(e.detail===0)goTo(i,{focus:true});
+  });
   track.appendChild(b);cards.push(b);
   // 缝隙标尺刻度
   if(i<EVENTS.length-1){
@@ -93,6 +98,7 @@ EVENTS.forEach((ev,i)=>{
     }
   }
 });
+const artwork=cards.map(card=>card.querySelector('.media'));
 function layoutTicks(){
   cards.forEach((c,i)=>{
     if(i>=EVENTS.length-1)return;
@@ -103,29 +109,42 @@ function layoutTicks(){
   });
 }
 function buildYears(){
-  yearsEl.innerHTML='';
-  const span={};
-  EVENTS.forEach((ev,i)=>{
-    const y=ev.date.slice(0,4);
-    if(!span[y])span[y]=[i,i];else span[y][1]=i;
+  const groups=new Map();
+  EVENTS.forEach((event,i)=>{
+    const year=event.date.slice(0,4);
+    if(!groups.has(year))groups.set(year,[]);
+    groups.get(year).push(i);
   });
-  // 年份大字定位在该年事件跨度的中点：定位在首卡时，初始聚焦第 3 个事件的视图里两个年份都恰好落在舞台外（实测读图发现）
-  Object.entries(span).forEach(([y,[a,b]])=>{
-    const s=document.createElement('span');s.className='year';s.textContent=y;
-    s.style.left=(((a+b)/2)*step+cw/2)+'px';yearsEl.appendChild(s);
+  yearsEl.replaceChildren();
+  yearLabels=Array.from(groups,([year,indices])=>{
+    const el=document.createElement('span');
+    el.className='year';el.textContent=year;
+    yearsEl.append(el);
+    return {el,year,center:(indices[0]+indices.at(-1))/2,width:el.offsetWidth};
+  });
+}
+function positionYears(){
+  // Give every year a lane. Keep labels fully inside the viewport at the ends.
+  const lane=vw/yearLabels.length;
+  const current=Math.max(0,Math.min(cards.length-1,Math.round((offsetFor(0)-x)/step)));
+  yearLabels.forEach(({el,year,center,width},i)=>{
+    const origin=i*lane+(lane-width)/2;
+    const room=Math.max(0,(lane-width)/2-12);
+    const offset=RM.matches?0:Math.min(room,Math.max(-room,(x-offsetFor(center))*.35));
+    el.style.transform='translateX('+(origin+offset)+'px)';
+    el.classList.toggle('active',EVENTS[current].date.startsWith(year));
   });
 }
 const offsetFor=i=>vw/2-(i*step+cw/2);
 function render(){
   track.style.transform='translate('+x+'px,-50%)';
-  const pf=RM.matches?1:.35;
-  yearsEl.style.transform='translateX('+(x*pf+(1-pf)*offsetFor(2))+'px)';
+  positionYears();
   const center=vw/2;
   cards.forEach((c,i)=>{
     const cc=i*step+cw/2+x;
     const t=Math.min(Math.abs(cc-center)/step,1);
     c.style.transform='scale('+(1-.16*t).toFixed(4)+')';
-    c.style.opacity=(1-.45*t).toFixed(3);
+    artwork[i].style.opacity=(1-.45*t).toFixed(3);
   });
 }
 function settle(announce=true){
@@ -136,33 +155,53 @@ function settle(announce=true){
   prevB.disabled=idx===0;nextB.disabled=idx===EVENTS.length-1;
   if(announce)result.textContent='当前聚焦：'+EVENTS[idx].date+' · '+EVENTS[idx].title+'（第 '+(idx+1)+' / '+EVENTS.length+' 个）';
 }
+function stopSpring(){
+  if(rafId!==null)cancelAnimationFrame(rafId);
+  rafId=null;vx=0;
+}
 function spring(){
   if(rafId!==null)return;
-  const loop=()=>{
-    vx+=(targetX-x)*.085;vx*=.78;x+=vx;
-    if(Math.abs(targetX-x)<.4&&Math.abs(vx)<.4){x=targetX;vx=0;rafId=null;render();settle();return;}
+  let last=performance.now();
+  function loop(now){
+    // Integrate in steps no larger than a 60 Hz frame, also on 120 Hz displays.
+    let dt=Math.max(0,Math.min(4,(now-last)*.06));
+    last=now;
+    while(dt>0){
+      const h=Math.min(1,dt);
+      vx+=(targetX-x)*.085*h;vx*=.78**h;x+=vx*h;
+      dt-=h;
+    }
+    if(Math.abs(targetX-x)<.4&&Math.abs(vx)<.4){
+      x=targetX;vx=0;rafId=null;render();settle();return;
+    }
     render();rafId=requestAnimationFrame(loop);
-  };
+  }
   rafId=requestAnimationFrame(loop);
 }
 function goTo(i,{focus=false,announce=true}={}){
   idx=Math.max(0,Math.min(EVENTS.length-1,i));
   targetX=offsetFor(idx);
   if(focus)cards[idx].focus({preventScroll:true});
-  if(RM.matches){if(rafId){cancelAnimationFrame(rafId);rafId=null;}x=targetX;vx=0;render();settle(announce);return;}
+  if(RM.matches){stopSpring();x=targetX;render();settle(announce);return;}
   settle(false);spring();
   if(announce)result.textContent='正在移动到：'+EVENTS[idx].date+' · '+EVENTS[idx].title;
 }
 function measure(){
-  vw=viewport.clientWidth;cw=cards[0].offsetWidth;step=cw+GAP;
-  layoutTicks();x=targetX=offsetFor(idx);render();settle(false);
+  if(drag){viewport.classList.remove('dragging');drag=null;}
+  stopSpring();
+  vw=viewport.clientWidth;
+  // Use the unscaled layout width, including fractional CSS pixels.
+  cw=parseFloat(getComputedStyle(cards[0]).width);
+  step=cw+GAP;
+  buildYears();layoutTicks();x=targetX=offsetFor(idx);render();settle();
 }
-buildYears();measure();settle();
+measure();
+RM.addEventListener('change',measure);
 
 /* 拖拽：指针捕获 + 速度投影 + 弹簧吸附 */
 viewport.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.controls'))return;
-  if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+  if(drag||e.button!==0||!e.isPrimary)return;
+  stopSpring();
   drag={id:e.pointerId,sx:e.clientX,ox:x,moved:0,lastX:e.clientX,lastT:performance.now(),vel:0,card:e.target.closest('.card')};
   viewport.setPointerCapture(e.pointerId);
   viewport.classList.add('dragging');
@@ -180,19 +219,21 @@ viewport.addEventListener('pointermove',e=>{
 });
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
-  const wasDrag=drag.moved>=6,card=drag.card,vel=drag.vel;
+  const wasDrag=drag.moved>=6,card=drag.card,vel=performance.now()-drag.lastT>90?0:drag.vel;
   drag=null;viewport.classList.remove('dragging');
+  if(e.type!=='pointerup'){goTo(idx);return;}
   if(!wasDrag&&card){goTo(Number(card.dataset.i),{focus:true});return;}
   const projected=x+vel*11;
   let best=0,bd=1e9;
   for(let i=0;i<EVENTS.length;i++){const d=Math.abs(offsetFor(i)-projected);if(d<bd){bd=d;best=i;}}
-  goTo(best);
+  goTo(best,{focus:track.contains(document.activeElement)});
 }
 viewport.addEventListener('pointerup',endDrag);
 viewport.addEventListener('pointercancel',endDrag);
+viewport.addEventListener('lostpointercapture',endDrag);
 /* 键盘：方向键让焦点与轨道一起走 */
 track.addEventListener('keydown',e=>{
-  const card=e.target.closest('.card');if(!card)return;
+  const card=e.target.closest('.card');if(!card||drag||e.altKey||e.metaKey||e.ctrlKey)return;
   const i=Number(card.dataset.i);
   if(e.key==='ArrowRight'){e.preventDefault();goTo(i+1,{focus:true});}
   else if(e.key==='ArrowLeft'){e.preventDefault();goTo(i-1,{focus:true});}

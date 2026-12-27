@@ -8,18 +8,20 @@ main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{container-type:inline-size;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.group{display:flex;align-items:center;padding:26px 6px 8px}
-.avatar{position:relative;flex:none;width:52px;height:52px;border-radius:50%;border:3px solid var(--surface);display:grid;place-items:center;font-weight:700;color:#fff;font-size:16px;margin-left:-14px;transition:margin .38s cubic-bezier(.22,1.3,.36,1),transform .25s;cursor:pointer;padding:0}
+.group{--size:clamp(32px,calc((100cqi - 34px)/6),52px);display:flex;align-items:center;flex-wrap:wrap;row-gap:34px;padding:26px 6px 8px}
+.avatar{position:relative;flex:none;width:var(--size);height:var(--size);border-radius:50%;border:3px solid var(--surface);display:grid;place-items:center;font-weight:700;color:#fff;font-size:clamp(12px,3.4cqi,16px);margin-left:max(-14px,calc(30px - var(--size)));transition:margin .38s cubic-bezier(.22,1.3,.36,1),transform .25s;cursor:pointer;padding:0}
 .avatar:first-child{margin-left:0}
 .group:hover .avatar,.group:focus-within .avatar,.group.all .avatar{margin-left:4px}
 .group:hover .avatar:first-child,.group:focus-within .avatar:first-child,.group.all .avatar:first-child{margin-left:0}
-.avatar:hover,.avatar:focus-visible{transform:translateY(-6px) scale(1.08);z-index:3}
+.avatar:hover,.avatar:focus-visible{transform:translateY(-6px) scale(1.08);z-index:12!important}
 .avatar .tip{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;font-weight:500;padding:3px 9px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
 .avatar:hover .tip,.avatar:focus-visible .tip{opacity:1}
-.more{background:var(--soft)!important;color:var(--ink)!important;font-size:14px}
+.avatar[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+.avatar[aria-pressed="true"]:focus-visible{outline-offset:5px}
+.more{background:var(--soft)!important;color:var(--ink)!important;font-size:clamp(12px,3cqi,14px)}
 .extra{display:none}
 .group.all .extra{display:grid}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
@@ -30,12 +32,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <section class="panel">
   <div class="group" id="group" role="group" aria-label="项目成员，共 9 人"></div>
   <div class="row">
-    <p class="muted" id="status" role="status">共 9 位成员，默认显示 5 位与溢出计数；点计数徽章展开全部。</p>
+    <p class="muted" id="status" role="status">共 9 位成员，点 +4 展开全部。</p>
   </div>
 </section>
 </main>
 <script>
-const members=[['林晓','LX','#3f7d5c'],['陈默','CM','#4a6fa5'],['苏晴','SQ','#a55a7d'],['周屿','ZY','#7d6a3f'],['何棠','HT','#5c7d8a'],['陆遥','LY','#6a5aa5'],['沈砚','SY','#8a5a3f'],['顾宁','GN','#3f8a7a'],['白榆','BY','#7a4a5e']];
+const members=[['林晓','LX','#3f7d5c'],['陈默','CM','#4a6fa5'],['苏晴','SQ','#a55a7d'],['周屿','ZY','#7d6a3f'],['何棠','HT','#4d6e7d'],['陆遥','LY','#6a5aa5'],['沈砚','SY','#8a5a3f'],['顾宁','GN','#2f786a'],['白榆','BY','#7a4a5e']];
 const group=document.getElementById('group'),status=document.getElementById('status');
 const VISIBLE=5;
 members.forEach(([name,ini,color],i)=>{
@@ -43,7 +45,10 @@ members.forEach(([name,ini,color],i)=>{
   b.style.background=color;b.textContent=ini;b.setAttribute('aria-label',`成员 ${name}`);
   const tip=document.createElement('span');tip.className='tip';tip.textContent=name;tip.setAttribute('aria-hidden','true');b.append(tip);
   b.style.zIndex=String(members.length-i);
-  b.addEventListener('click',()=>{status.textContent=`已选择成员「${name}」（演示）。`;});
+  b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',()=>{
+    group.querySelectorAll('[aria-pressed]').forEach(avatar=>avatar.setAttribute('aria-pressed',String(avatar===b)));
+    status.textContent=`已选择成员「${name}」（演示）。`;});
   group.append(b);
   if(i===VISIBLE-1){
     const more=document.createElement('button');more.type='button';more.className='avatar more';
@@ -51,10 +56,18 @@ members.forEach(([name,ini,color],i)=>{
     more.setAttribute('aria-label',`展开其余 ${members.length-VISIBLE} 位成员`);
     more.addEventListener('click',()=>{
       const all=group.classList.toggle('all');
-      more.setAttribute('aria-expanded',String(all));more.style.display=all?'none':'grid';
+      more.setAttribute('aria-expanded',String(all));
+      more.textContent=all?'收起':'+'+(members.length-VISIBLE);
+      more.setAttribute('aria-label',all?'收起额外成员':'展开其余 '+(members.length-VISIBLE)+' 位成员');
       status.textContent=all?'已展开全部 9 位成员。':`已收起，显示 ${VISIBLE} 位成员与溢出计数。`;
     });
     group.append(more);
+    group.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||!group.classList.contains('all'))return;
+      event.preventDefault();
+      more.click();
+      more.focus();
+    });
   }
 });
 </script></body></html>
