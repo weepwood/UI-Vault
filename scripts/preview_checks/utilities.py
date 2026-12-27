@@ -266,3 +266,39 @@ async def verify_smart_home(frame, asset_id):
     await expect(frame.locator("#simspeed")).to_have_value("30")
     await expect(frame.locator("#s-living-main-brightness")).to_have_value("80")
     await frame.locator('[data-scene="home"]').press("Space")
+
+
+async def verify_prize_wheel(frame, asset_id):
+    await frame.locator("#pityRange").press("Home")
+    assert await frame.evaluate("PARAMS.pityThreshold") == 5
+    assert await frame.evaluate("""() => {
+        const rng=Math.random;
+        try {
+            Math.random=()=>0;
+            for(let i=0;i<4;i++)spinWheel();
+            return state.pityCount===4&&isPityDraw()&&state.history.length===4;
+        } finally {Math.random=rng}
+    }""")
+    await expect(frame.locator("#nextPool")).to_contain_text("保底池")
+    row = frame.locator('#oddsBody [data-prize="jackpot"]')
+    await expect(row.locator("td").nth(1)).to_have_text("8.3%")
+    spin = frame.locator("#spinBtn")
+    await spin.press("Enter")
+    await expect(spin).to_be_focused()
+    await expect(frame.locator("#pityHits")).to_have_text("1")
+    assert await frame.evaluate("""() => {
+        const sector=sectorAngles().find(s=>s.prize===state.lastResult);
+        const point=new DOMPoint(...polar(200,200,150,sector.center)).matrixTransform($('wheelRotor').getScreenCTM());
+        const rect=$('wheel').getBoundingClientRect();
+        return Math.abs(point.x-rect.left-rect.width/2)<1 && point.y<rect.top+rect.height/2 &&
+            state.history[0].pity && state.chances===7;
+    }""")
+    await frame.evaluate("() => {for(let i=0;i<8;i++)spinWheel()}")
+    await expect(spin).to_have_attribute("aria-disabled", "true")
+    await expect(frame.locator("#history li")).to_have_count(12)
+    await expect(frame.locator("#history")).to_have_attribute("tabindex", "0")
+    await frame.locator("#addBtn").press("Space")
+    await expect(spin).to_have_attribute("aria-disabled", "false")
+    await frame.locator("#resetBtn").press("Enter")
+    await expect(frame.locator("#history li")).to_have_count(0)
+    await expect(frame.locator("#chances")).to_have_text("12")

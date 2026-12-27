@@ -113,6 +113,7 @@ CHECKS = {
     "pose-reference-lab": motion.verify_pose_reference,
     "price-range-lab": controls.verify_price_range,
     "pricing-page-section": motion.verify_tabular_views,
+    "prize-wheel-lab": utilities.verify_prize_wheel,
     "progress-bar-lab": feedback.verify_progress_bar,
     "radio-group-lab": controls.verify_radio_group,
     "rare-interactions": workspaces.verify_rare_interactions,
