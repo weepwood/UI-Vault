@@ -12,7 +12,7 @@
    可调交互：正文段落数 0–10（增删单入口 setCount），档位预设 空/短/临界/长/满（临界档 5 段恰为 316px，与临界高度相等仍算贴底）；滚动单入口 setScrollTop（原生滚动、滑杆、步进按钮、键盘共用），推离时才有滚动范围；模式切换点以虚线临界线标记在文档 372px 处（页眉 56 + 临界 316）。
    与 anchor-nav-lab 的区别：对方是长文档章节 scrollspy（当前章节判定），本实验是整页骨架的页脚定位模式派生，无章节语义；与 frozen-panes-lab 的区别：对方是容器内表格粘性冻结，本实验冻结的是文档流中的页脚位置模式，不是滚动中的钉住元素。
    数据边界：页面文案为本地虚构访客须知占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--foot:#eceef1}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--warn:#8a4809;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--foot:#eceef1}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -33,29 +33,37 @@ button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{o
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.gauge{height:14px;border:1px solid var(--line);border-radius:7px;position:relative;background:#fff;margin:10px 0 4px;overflow:visible}
+.gauge{height:14px;border:1px solid var(--line);border-radius:7px;position:relative;background:#fff;margin:23px 0 8px;overflow:visible}
 .gauge-fill{height:100%;border-radius:7px;background:var(--accent);width:0}
 .gauge.over .gauge-fill{background:var(--warn)}
 .gauge-mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
 .gauge-mark span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
 input[type="range"]{width:100%}
-.viewport{height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}
-.doc{display:grid;grid-template-rows:56px 1fr 48px;min-height:100%;position:relative}
-.doc-head{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfbf9;font-weight:600}
+.viewport{height:var(--viewport-h);overflow-y:auto;box-shadow:0 0 0 1px var(--line);border-radius:8px;background:#fff;position:relative}
+.doc{display:grid;grid-template-rows:var(--header-h) 1fr var(--footer-h);min-height:100%;position:relative}
+.doc-head{height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfbf9;font-weight:600}
 .doc-head .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);font-weight:400}
-.doc-main{padding:10px 16px}
-.para{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:0 0 8px;overflow:hidden;background:#fff}
+.doc-main{padding:0 8px}
+.para{display:flex;flex-direction:column;justify-content:center;border-bottom:1px dashed var(--line);padding:1px 4px;margin:0;line-height:1.24;background:#fff}
+.para:last-child{border-bottom:0}
 .para h4{margin:0 0 2px;font-size:13.5px}
 .para p{margin:0;font-size:12.5px;color:var(--muted)}
 .empty-note{color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:6px;padding:10px}
-.doc-foot{height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:var(--foot);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.doc-foot .mode{font-weight:600;color:var(--accent)}
+.doc-foot{height:var(--footer-h);margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:var(--foot);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.doc-foot .mode{flex:none;font-weight:600;color:var(--accent)}
 .doc-foot .mode.pushed{color:var(--warn)}
-.crit-line{position:absolute;left:0;right:0;top:372px;border-top:2px dashed var(--warn);pointer-events:none}
-.crit-line span{position:absolute;right:8px;top:-19px;font-size:11px;color:var(--warn);background:#fff;padding:0 4px}
+.crit-line{position:absolute;left:0;right:0;top:calc(var(--viewport-h) - var(--footer-h));border-top:2px dashed var(--warn);pointer-events:none}
+.crit-key{display:flex;gap:6px;align-items:center;color:var(--warn);font-size:12px}
+.crit-key::before{content:'';width:26px;flex:none;border-top:2px dashed currentColor}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:480px){
+  .doc-head,.doc-foot{padding-inline:9px;gap:6px}
+  .para h4{font-size:13px}
+  .para p{font-size:12px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
@@ -85,11 +93,12 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 </div>
 <section class="card" aria-label="页面骨架舞台">
 <h2>云岭观测站 · 访客须知（虚构页面骨架）</h2>
+<p class="crit-key">临界线 · 正文 316px 终点（文档 372px）</p>
 <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="页面骨架视口，可滚动">
 <div class="doc" id="doc">
 <header class="doc-head">云岭观测站<span class="badge">页眉 · 56px</span></header>
 <div class="doc-main" id="doc-main"></div>
-<div class="crit-line" aria-hidden="true"><span>临界线 · 正文 316px 终点（文档 372px）</span></div>
+<div class="crit-line" aria-hidden="true"></div>
 <footer class="doc-foot"><span>© 云岭观测站 · 访客须知（虚构）</span><span class="mode" id="foot-mode">页脚 · 贴底</span></footer>
 </div>
 </div>
@@ -209,6 +218,9 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function setFeedback(msg){feedback.textContent=msg;}
 function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
 function modeLabel(m){return m==='stuck'?'贴底 stuck':'推离 pushed';}
+viewport.style.setProperty('--viewport-h',VIEWPORT_H+'px');
+viewport.style.setProperty('--header-h',HEADER_H+'px');
+viewport.style.setProperty('--footer-h',FOOTER_H+'px');
 function renderDoc(){
   if(state.count===0){
     docMain.innerHTML='<div class="empty-note">正文为空（0 段）：骨架只剩页眉与页脚，页脚仍贴在视口底部。</div>';
@@ -256,7 +268,7 @@ function syncScrollFromState(){
 function describeMode(s){
   return s.mode==='stuck'
     ? '正文 '+s.contentH+'px 未超过临界 '+s.critical+'px：页脚贴底，正文与页脚之间留有 '+s.gap+'px 空隙，视口不可滚动。'
-    : '正文 '+s.contentH+'px 超过临界 '+s.critical+'px：页脚被推到文档末尾，最大滚动 '+s.maxScroll+'px，滚到底时页脚距视口顶 '+s.footerTop+'px。';
+    : '正文 '+s.contentH+'px 超过临界 '+s.critical+'px：页脚被推到文档末尾，最大滚动 '+s.maxScroll+'px，滚到底时页脚距视口顶 '+footerTopFor(s.contentH,s.maxScroll)+'px。';
 }
 function afterContentChange(action){
   renderAll();syncScrollFromState();
@@ -280,6 +292,7 @@ function onSliderInput(){
   if(setScrollTop(Number(slider.value))){renderChrome();syncScrollFromState();}
 }
 function onViewportKeydown(e){
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   let handled=true;
   if(e.key==='ArrowDown')doStepScroll(40);
   else if(e.key==='ArrowUp')doStepScroll(-40);
