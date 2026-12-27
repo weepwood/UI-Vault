@@ -17,7 +17,7 @@
    折叠选区（无选中文字）时行内按钮切换「待输入标记」，随后输入的文字自动带标记。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--pressed:#0f62fe;--pressed-ink:#fff;--ok:#137333;--radius:16px}
+--accent:#1059cf;--accent-soft:#e3eff8;--pressed:#1059cf;--pressed-ink:#fff;--ok:#137333;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -57,6 +57,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){.layout{grid-template-columns:1fr}.editor{padding:14px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+#editor{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -262,21 +263,39 @@ function snapshot(){
  const off=range?textOffsets(range):{start:0,end:0};
  return {html:editor.innerHTML,start:off.start,end:off.end};
 }
+function trimHistory(){
+ const extra=historyStack.length-PARAMS.historyLimit;
+ if(extra<=0)return;
+ const older=Math.min(extra,historyIndex);
+ historyStack.splice(0,older);
+ historyIndex-=older;
+ historyStack.length=PARAMS.historyLimit;
+}
 function pushHistory(label){
  if(applyingHistory)return;
- historyStack=historyStack.slice(0,historyIndex+1);
- historyStack.push(snapshot());
- while(historyStack.length>PARAMS.historyLimit)historyStack.shift();
- historyIndex=historyStack.length-1;
+ const entry=snapshot();
+ if(entry.html===historyStack[historyIndex]?.html){
+  historyStack[historyIndex]=entry;
+ }else{
+  historyStack=historyStack.slice(0,historyIndex+1);
+  historyIndex=historyStack.push(entry)-1;
+  trimHistory();
+ }
  updateHistoryButtons();updateReadout();
  if(label)setStatus(label);
 }
 function updateHistoryButtons(){
  const undo=toolbar.querySelector('[data-cmd="undo"]');
  const redo=toolbar.querySelector('[data-cmd="redo"]');
- if(undo)undo.disabled=historyIndex<=0;
- if(redo)redo.disabled=historyIndex>=historyStack.length-1;
+ if(undo)undo.disabled=typingTimer===null&&historyIndex<=0;
+ if(redo)redo.disabled=typingTimer!==null||historyIndex>=historyStack.length-1;
  if((undo&&undo.disabled&&rovingId==='undo')||(redo&&redo.disabled&&rovingId==='redo'))setRoving('bold',false);
+}
+function flushTyping(){
+ if(typingTimer===null)return;
+ clearTimeout(typingTimer);
+ typingTimer=null;
+ pushHistory('已记录输入，可撤销。');
 }
 function applyHistory(entry,label){
  applyingHistory=true;
@@ -288,10 +307,12 @@ function applyHistory(entry,label){
  setStatus(label);announce(label);
 }
 function undoEdit(){
+ flushTyping();
  if(historyIndex<=0){announce('没有可撤销的操作。');return;}
  historyIndex--;applyHistory(historyStack[historyIndex],'已撤销，回到上一步。');
 }
 function redoEdit(){
+ flushTyping();
  if(historyIndex>=historyStack.length-1){announce('没有可重做的操作。');return;}
  historyIndex++;applyHistory(historyStack[historyIndex],'已重做。');
 }
@@ -409,6 +430,8 @@ function clearFormatting(){
  editor.focus();restoreSelection();syncToolbarState();
 }
 function runCommand(id){
+ flushTyping();
+ if(id!=='undo'&&id!=='redo')pushHistory();
  const mark=INLINE_MARKS.find(m=>m.id===id);
  if(mark)return toggleInlineMark(mark);
  const block=BLOCK_FORMATS.find(b=>b.id===id);
@@ -419,6 +442,12 @@ function runCommand(id){
 }
 
 editor.addEventListener('beforeinput',event=>{
+ if(event.isComposing)return;
+ if(event.cancelable&&(event.inputType==='historyUndo'||event.inputType==='historyRedo')){
+  event.preventDefault();
+  if(event.inputType==='historyUndo')undoEdit();else redoEdit();
+  return;
+ }
  if(!pendingMarks.size||event.inputType!=='insertText'||!event.data)return;
  const range=selectionInEditor();
  if(!range||!range.collapsed)return;
@@ -440,7 +469,8 @@ editor.addEventListener('beforeinput',event=>{
 });
 function scheduleTypingHistory(){
  clearTimeout(typingTimer);
- typingTimer=setTimeout(()=>pushHistory('已记录输入，可撤销。'),600);
+ typingTimer=setTimeout(flushTyping,600);
+ updateHistoryButtons();
 }
 editor.addEventListener('input',()=>{
  if(applyingHistory)return;
@@ -451,6 +481,7 @@ editor.addEventListener('click',e=>{
  if(a)e.preventDefault();
 });
 editor.addEventListener('keydown',event=>{
+ if(event.isComposing||event.keyCode===229)return;
  const mod=event.ctrlKey||event.metaKey;
  const key=event.key.toLowerCase();
  if(event.altKey&&event.key==='F10'){
@@ -485,7 +516,7 @@ fontRange.value=15;fontVal.textContent='15px';
 historyRange.addEventListener('input',()=>{
  PARAMS.historyLimit=Number(historyRange.value);
  historyVal.textContent=PARAMS.historyLimit+' 步';
- while(historyStack.length>PARAMS.historyLimit&&historyIndex>0){historyStack.shift();historyIndex--;}
+ trimHistory();
  updateHistoryButtons();updateReadout();
 });
 fontRange.addEventListener('input',()=>{
@@ -497,6 +528,7 @@ syncCheck.addEventListener('change',()=>{
  if(PARAMS.syncState)syncToolbarState();
 });
 document.getElementById('resetBtn').addEventListener('click',()=>{
+ clearTimeout(typingTimer);typingTimer=null;lastRange=null;
  editor.innerHTML=INITIAL_HTML;pendingMarks.clear();
  historyStack=[];historyIndex=-1;pushHistory('文档已重置。');
  editor.focus();restoreOffsets(0,0);syncToolbarState();announce('文档已重置。');
