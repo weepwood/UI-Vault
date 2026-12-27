@@ -4,6 +4,7 @@ Build first. No third-party requests are allowed. This checks initial layout, ru
 errors and continuous CSS motion, not the appearance of every interaction. Pass
 --axe WIDTH for a separate WCAG scan at one of the requested widths. Use
 --reveal to scroll through the website and landing-page examples before scanning.
+Use --axe-after-actions with --axe to additionally scan the 320px interaction results.
 """
 import argparse
 import asyncio
@@ -221,6 +222,14 @@ async def exercise(frame, asset_id):
         assert await table.evaluate("el=>el.scrollLeft>0")
         await table.press("Home")
         assert await table.evaluate("el=>el.scrollLeft===0")
+        form = frame.locator(".ant-demo-form")
+        await form.get_by_text("提交表单").click()
+        await expect(form.get_by_text("请输入项目名称")).to_be_visible()
+        await form.locator('input[placeholder*="组件文档"]').fill("离线校验")
+        await form.locator(".ant-select").click()
+        await frame.locator(".ant-select-item-option-content").filter(has_text="Web 应用").click()
+        await form.get_by_text("提交表单").click()
+        await expect(frame.locator(".ant-message")).to_contain_text("已提交：离线校验")
     elif asset_id == "drop-upload-lab":
         await frame.evaluate("""()=>{
             window.picks=0;
@@ -301,6 +310,9 @@ async def exercise(frame, asset_id):
         text = frame.locator("#manual-copy textarea")
         await expect(text).to_be_focused()
         assert "--radius: 26px" in await text.input_value()
+        await frame.locator("#close-copy").click()
+        await expect(frame.locator("#manual-copy")).to_be_hidden()
+        await frame.locator("#copy-css").press("Enter")
         await text.press("Escape")
         await expect(frame.locator("#manual-copy")).to_be_hidden()
     elif asset_id == "flow-graph-lab":
@@ -995,10 +1007,14 @@ async def exercise(frame, asset_id):
             assert await frame.evaluate("frameId===0&&!state.playing")
             thumb = frame.locator("#videoStage")
             await thumb.press("Space")
+            await expect(frame.locator("#playBtn")).to_have_text("暂停")
+            assert await box.evaluate("node=>node.scrollWidth<=node.clientWidth+1"), "播放器控制栏溢出"
+            # Preserve the label node during an ordinary press across several animation frames.
+            await frame.locator("#playBtn").click(delay=100)
+            await expect(frame.locator("#playBtn")).to_have_text("播放")
+            assert await frame.evaluate("frameId===0&&!state.playing"), "暂停后仍在绘制"
             await frame.locator("#playBtn").click()
-            assert await frame.evaluate("frameId===0&&!state.playing")
-            await frame.locator("#playBtn").click()
-            assert await frame.evaluate("frameId!==0&&state.playing")
+            assert await frame.evaluate("frameId!==0&&state.playing"), "恢复播放后没有调度绘制"
             await frame.locator("#playBtn").press("Escape")
             await expect(thumb).to_be_focused()
             assert await frame.evaluate("frameId===0&&!state.playing")
@@ -1010,6 +1026,23 @@ async def exercise(frame, asset_id):
             await frame.locator("#ad-confirm").click()
             await expect(frame.locator("#btn-delete-record")).to_have_count(0)
             await expect(frame.locator("#result-title")).to_be_focused()
+        else:
+            edit = frame.locator("#triggerEdit")
+            name = frame.locator("#nameInput")
+            await edit.press("Enter")
+            await name.fill(" ")
+            await frame.locator("#formSave").click()
+            await expect(name).to_have_attribute("aria-invalid", "true")
+            await name.fill("样例设计师")
+            await name.press("Enter")
+            await expect(edit).to_be_focused()
+            await edit.press("Enter")
+            await name.fill("放弃的修改")
+            await frame.locator("#openNested").click()
+            await frame.locator("#nestedDiscard").click()
+            await edit.press("Enter")
+            await expect(name).to_have_value("样例设计师")
+            await name.press("Escape")
     elif asset_id == "anchor-nav-lab":
         entries = frame.locator("#navlist .navitem")
         await entries.nth(2).press("Enter")
@@ -1166,6 +1199,121 @@ async def exercise(frame, asset_id):
         await frame.locator("#clearBtn").click()
         await expect(frame.locator("#inputErr")).to_be_empty()
         await expect(low).to_have_attribute("aria-valuenow", "0")
+    elif asset_id == "mega-footer-section":
+        field = frame.locator("#email")
+        await field.fill("invalid")
+        await frame.locator("#subForm button").click()
+        await expect(field).to_be_focused()
+        await expect(field).to_have_attribute("aria-invalid", "true")
+        await field.fill("demo@example.com")
+        await field.press("Enter")
+        await expect(frame.locator("#subMsg")).to_contain_text("模拟订阅成功")
+        await expect(field).to_have_value("")
+    elif asset_id == "morphing-modal":
+        trigger = frame.locator("#trigger")
+        await trigger.press("Enter")
+        await frame.locator("#name").fill("预览示例")
+        await frame.locator('#form button[type="submit"]').click()
+        await expect(frame.locator("#status")).to_contain_text("预览示例")
+        await expect(trigger).to_be_focused()
+        await trigger.press("Enter")
+        await expect(frame.locator("#name")).to_have_value("")
+        await frame.locator("#name").press("Escape")
+    elif asset_id == "signature-pad-lab":
+        canvas = frame.locator("#signaturePadStage")
+        await frame.locator("#submitBtn").click()
+        await expect(canvas).to_be_focused()
+        await canvas.scroll_into_view_if_needed()
+        r = await canvas.bounding_box()
+        mouse = frame.page.mouse
+        for cancel in [False, True]:
+            await mouse.move(r["x"] + 10, r["y"] + 10)
+            await mouse.down()
+            await mouse.move(r["x"] + 75, r["y"] + 35, steps=7)
+            if cancel:
+                await frame.page.keyboard.press("Escape")
+            await mouse.up()
+            if not cancel:
+                await frame.locator("#undoBtn").click()
+                await canvas.scroll_into_view_if_needed()
+                r = await canvas.bounding_box()
+        await expect(frame.locator("#undoBtn")).to_be_disabled()
+        await frame.locator("#redoBtn").click()
+        await frame.locator("#submitBtn").click()
+        await expect(frame.locator("#submitBtn")).to_be_disabled()
+        await expect(canvas).to_have_attribute("aria-label", re.compile("共 1 笔"))
+    elif asset_id == "field-lab":
+        first = frame.locator("#fieldList .field-input").first
+        await frame.locator("#submitButton").click()
+        await expect(first).to_be_focused()
+        await expect(first).to_have_attribute("aria-invalid", "true")
+        await first.fill("测试用户")
+        await first.press("Enter")
+        await expect(frame.locator("#submitBanner")).to_be_visible()
+    elif asset_id == "fitness-live-lab":
+        message = frame.locator("#danmaku-input")
+        await frame.locator("#send-btn").click()
+        await expect(frame.locator("#send-feedback")).to_contain_text("不能为空")
+        await message.fill("加油")
+        await frame.locator("#send-btn").click()
+        await expect(message).to_have_value("")
+        await expect(message).to_be_focused()
+    elif asset_id == "message-motion-lab":
+        field = frame.locator("#message-input")
+        await field.fill("周末展览")
+        await field.press("Shift+Enter")
+        await expect(field).to_have_value("周末展览\n")
+        await frame.locator('#composer button[type="submit"]').click()
+        await expect(frame.locator("#messages").get_by_text("周末展览", exact=True)).to_have_count(1)
+        await expect(field).to_have_value("")
+    elif asset_id == "online-meeting-lab":
+        await frame.locator("#joinBtn").click()
+        for _ in range(3):
+            await frame.locator("#waitTickBtn").click()
+        await frame.locator("#ctlChat").click()
+        await frame.locator("#chatInput").fill("讨论日程")
+        await frame.locator("#chatForm button").click()
+        await expect(frame.locator("#msgs")).to_contain_text("讨论日程")
+        await expect(frame.locator("#chatInput")).to_be_focused()
+    elif asset_id == "telehealth-lab":
+        await frame.locator("#doctorList button:enabled").first.click()
+        await frame.locator("#startQueueBtn").click()
+        for _ in range(20):
+            if not await frame.locator("#advanceQueueBtn").is_visible():
+                break
+            await frame.locator("#advanceQueueBtn").click()
+        await frame.locator("#chatInput").fill("演示消息")
+        await frame.locator("#sendBtn").click()
+        await expect(frame.locator("#chatLog")).to_contain_text("演示消息")
+        await expect(frame.locator("#chatInput")).to_have_value("")
+    elif asset_id == "rare-interactions":
+        await frame.locator("#taskInput").fill("校验示例")
+        await frame.locator("#taskForm button").click()
+        await expect(frame.locator("#taskList").get_by_text("校验示例")).to_have_count(1)
+        for word, action in [("演示消息", "Enter"), ("第二次演示", "click")]:
+            await frame.locator("#promptText").fill(word)
+            if action == "click":
+                await frame.locator("#sendPrompt").click()
+            else:
+                await frame.locator("#promptText").press(action)
+            await expect(frame.locator("#promptResult")).to_contain_text(word)
+    elif asset_id == "gr8r-task-workbench":
+        await frame.locator("#task-search").fill("未匹配的条件")
+        await frame.locator("#new-task").click()
+        await frame.locator("#task-title").fill(" ")
+        await frame.locator('#task-form [type="submit"]').click()
+        await expect(frame.locator("#task-title")).to_have_attribute("aria-invalid", "true")
+        await frame.locator("#task-title").fill("校验示例")
+        await frame.locator("#task-title").press("Enter")
+        await expect(frame.locator("#create-dialog")).to_be_hidden()
+        task = frame.locator("#task-list").get_by_role("checkbox", name="完成：校验示例")
+        await task.press("Space")
+        await expect(task).to_be_checked()
+        await expect(task).to_be_focused()
+        swatch = frame.locator('button[data-accent="teal"]')
+        await swatch.click()
+        await expect(swatch).to_have_attribute("aria-pressed", "true")
+        await expect(frame.locator("body")).not_to_have_attribute("aria-pressed", "true")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -1175,6 +1323,15 @@ async def exercise(frame, asset_id):
                     u=>u.ownerSVGElement.getBoundingClientRect().width>0);
                 return visible.length>0 && visible.every(u=>u.getBBox().width>0 && u.getBBox().height>0);
             }""")
+            if section == "viewport":
+                await frame.locator("#viewport-current").press("Enter")
+                await frame.locator("#viewport-custom-input").fill("743")
+                await frame.locator(".viewport-custom-apply").click()
+                await expect(frame.locator("#viewport-current")).to_have_attribute("title", "自定义 · 743 px")
+                await frame.locator("#viewport-current").press("Enter")
+                await frame.locator("#viewport-custom-input").fill("837")
+                await frame.locator("#viewport-custom-input").press("Enter")
+                await expect(frame.locator("#viewport-current")).to_have_attribute("title", "自定义 · 837 px")
     elif asset_id == "screenshot-beautify-lab":
         choices = frame.locator("#ratioChips button")
         await expect(choices.first).to_be_visible()
@@ -1360,7 +1517,7 @@ async def inspect(browser, origin, asset_id, path, args, axe):
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
         page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and (
-            m.text.startswith("Error: <") or "lucide.svg" in m.text) else None)
+            m.text.startswith(("Error: <", "Blocked form submission")) or "lucide.svg" in m.text) else None)
         try:
             if args.standalone:
                 frame = page.main_frame
@@ -1394,6 +1551,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                     continue
                 if width == 320 and await exercise(frame, asset_id):
                     result["interaction"] = True
+                    if args.axe_after_actions:
+                        if args.axe != width:
+                            await frame.evaluate(axe)
+                        await frame.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+                        result["actionViolations"] = await frame.evaluate(SCAN)
                     if step + 1 < len(args.widths):
                         # Checks can leave controls open. Scan the initial page at other sizes.
                         await frame.goto(origin + path, wait_until="load")
@@ -1443,9 +1605,12 @@ def main():
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
     parser.add_argument("--reveal", action="store_true", help="scroll style pages and check delayed content")
     parser.add_argument("--axe", type=int, metavar="WIDTH", help="report WCAG findings at WIDTH")
+    parser.add_argument("--axe-after-actions", action="store_true", help="also scan embedded 320px action results")
     parser.add_argument("--strict-axe", action="store_true", help="fail for any axe violation")
     parser.add_argument("--output", type=Path, default=ROOT / "visual-output/demo-previews.json")
     args = parser.parse_args()
+    if args.axe_after_actions and (args.standalone or 320 not in args.widths or not args.axe):
+        parser.error("--axe-after-actions needs an embedded 320px check and --axe WIDTH")
     if (args.axe is not None and args.axe not in args.widths) or (args.strict_axe and not args.axe):
         parser.error("choose --axe from --widths when scanning WCAG")
     entries = json.loads(subprocess.check_output(
@@ -1474,11 +1639,13 @@ def main():
         "anchors": sum(layout.get("scroll", {}).get("anchors", 0) for r in results for layout in r["layouts"]),
         "axeWidth": args.axe, "axeScanned": sum("violations" in r for r in results),
         "axeAffected": sum(bool(r.get("violations")) for r in results),
+        "actionScanned": sum("actionViolations" in r for r in results),
+        "actionAffected": sum(bool(r.get("actionViolations")) for r in results),
     }
     print(json.dumps(report, ensure_ascii=False))
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps({**report, "results": results}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return int(bool(report["failed"] or args.strict_axe and report["axeAffected"]))
+    return int(bool(report["failed"] or args.strict_axe and (report["axeAffected"] or report["actionAffected"])))
 
 
 if __name__ == "__main__":
