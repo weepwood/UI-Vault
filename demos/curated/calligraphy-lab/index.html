@@ -222,8 +222,8 @@ const YONG=[
 ];
 function strokeCountOf(ch){return ch==="永"?YONG.length:0;}
 function toggleChar(i){const done=doneSet(state.bookId);done.has(i)?done.delete(i):done.add(i);state.strokeStep=0;const p=copyProgress();announce("单字已临摹 "+p.done+"/"+p.total+"，进度 "+p.pct+"%");renderAll();}
-function stepStroke(delta){const cur=currentChar();if(!cur){announce("本字帖单字已全部临摹完成。");return;}const total=strokeCountOf(cur.char);state.strokeStep=Math.max(0,Math.min(total,state.strokeStep+delta));announce("笔画演示：第 "+state.strokeStep+"/"+total+" 笔");renderAll();}
-function showAllStrokes(){const cur=currentChar();if(!cur){announce("本字帖单字已全部临摹完成。");return;}state.strokeStep=strokeCountOf(cur.char);announce("已显示全部 "+state.strokeStep+" 笔（示意）");renderAll();}
+function stepStroke(delta){const cur=currentChar();if(!cur){announce("本字帖单字已全部临摹完成。");return;}const total=strokeCountOf(cur.char);state.strokeStep=Math.max(0,Math.min(total,state.strokeStep+delta));announce("笔画演示：第 "+state.strokeStep+"/"+total+" 笔");renderStage();}
+function showAllStrokes(){const cur=currentChar();if(!cur){announce("本字帖单字已全部临摹完成。");return;}state.strokeStep=strokeCountOf(cur.char);announce("已显示全部 "+state.strokeStep+" 笔（示意）");renderStage();}
 function checkinOf(bookId){if(!state.checkins[bookId])state.checkins[bookId]={count:0,minutes:0};return state.checkins[bookId];}
 function practiceCheckin(minutes){if(copyProgress().done===0){announce("请先勾选至少一个单字，再临摹打卡。");return;}const rec=checkinOf(state.bookId);rec.count++;rec.minutes+=minutes;announce("临摹打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(bookById(state.bookId).name+" 临摹打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
 function selectPackage(id){state.packageId=id;renderAll();}

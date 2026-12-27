@@ -126,6 +126,7 @@ CHECKS = {
     "website-style-synthwave": references.verify_style_navigation,
     "week-schedule-lab": data_views.verify_week_schedule,
     "workbench-components": workspaces.verify_workbench_components,
+    "yoga-course-lab": appointments.verify_yoga_course,
 }
 INTERACTIVE_IDS = frozenset(CHECKS.keys() | boards.GRID_ROWS.keys())
 
