@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {gzipSync} from 'node:zlib';
 import {aiMetrics,computeMetrics,datasets,distribution,origin,startupPayload} from '../scripts/lib/workbench-baseline.mjs';
-import {fixturePath,installObservers,observeSourceRequest} from '../scripts/lib/workbench-browser.mjs';
+import {blockServiceWorkers,cancellation,fixturePath,installObservers,observeSourceRequest} from '../scripts/lib/workbench-browser.mjs';
 
 test('最近秩分位数排除空数据，保留样本顺序，不使用耗时阈值',()=>{
   const values=Array.from({length:20},(_,i)=>20-i);
@@ -148,4 +148,60 @@ test('页面观察器只在目录行、搜索目标或空状态、预览地址�
   frame.dataset.previewUrl=origin+'after';step();
   assert.ok(Number.isFinite(probe.switchTo.elapsed));
   assert.equal(probe.switchTo.sameNode,true);
+});
+
+test('离线测量在沙箱内不触发 serviceWorker getter，同时阻止正常页面注册',async()=>{
+  const navigator={get serviceWorker(){throw Error('沙箱不允许访问该属性');}};
+  class ServiceWorkerContainer{register(){assert.fail('不能真正注册');}}
+  for(const globals of [{navigator},{navigator,ServiceWorkerContainer}]){
+    runInNewContext('('+blockServiceWorkers.toString()+')()',globals);
+  }
+  assert.equal(await new ServiceWorkerContainer().register('/sw.js'),undefined);
+});
+
+test('暂扣源码的路由仅收尾一次，夹具清理不计为应用取消，异常时也能释放',async()=>{
+  for(const mode of ['cancel','timeout','failure']){
+    const events=[],probe={},controller=new AbortController();
+    let handler,pending;
+    const original=()=>Promise.resolve();
+    const window={__vaultMeasure:probe,fetch:original,history:{back(){
+      if(mode==='failure')throw Error('切换失败');
+      if(mode==='cancel')controller.abort();
+    }}};
+    const target=origin+'demo.html';
+    const page={
+      locator:selector=>({
+        waitFor:async()=>{},
+        click:async()=>{
+          if(selector!=='#tab-source')return;
+          await window.fetch(target,{signal:controller.signal});
+          pending=handler({
+            request:()=>({resourceType:()=>'fetch'}),
+            fallback:()=>assert.fail('暂扣后不能回退并再次响应'),
+            abort:async code=>{await Promise.resolve();events.push(code);}
+          });
+        }
+      }),
+      route:async(url,fn)=>{assert.equal(url,target);handler=fn;},
+      evaluate:async(fn,arg)=>runInNewContext('('+fn.toString()+')(arg)',{window,arg,performance}),
+      waitForFunction:async(_fn,_arg,options)=>{
+        if(options&&mode==='timeout')throw Object.assign(Error('超时'),{name:'TimeoutError'});
+      },
+      unrouteAll:async options=>{
+        assert.equal(options.behavior,'wait');
+        await pending;
+        events.push('drained');
+      }
+    };
+    const measured=cancellation(page,{code:'demo.html'},{id:'previous',title:'上一项'});
+    if(mode==='failure')await assert.rejects(measured,/切换失败/);
+    else{
+      const result=await measured;
+      assert.equal(result.held,true);
+      assert.equal(result.aborted,mode==='cancel');
+      assert.equal(Number.isFinite(result.backToAbortMs),mode==='cancel');
+    }
+    assert.deepEqual(events,['aborted','drained']);
+    assert.equal(window.fetch,original);
+  }
 });

@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {resolve,extname} from 'node:path';
 import {distribution,origin} from './workbench-baseline.mjs';
 
-export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',serviceWorkers:'block'};
+export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',offline:true};
 export const browserSampling={coldContexts:3,warmup:1,rounds:5};
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
   '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -14,6 +14,13 @@ export function fixturePath(url,allowed){
   if(target.origin+'/'!==origin)return null;
   const path=target.pathname.slice(1)||'index.html';
   return allowed.has(path)||/^assets\/fonts\/[\w-]+\.woff2$/.test(path)?path:null;
+}
+
+// Playwright 1.55 的 serviceWorkers: 'block' 会在沙箱子帧读取 navigator.serviceWorker 并触发
+// SecurityError。改在每个新文档的原型上阻止注册，保持 iframe 的不透明来源与页面异常记录。
+export function blockServiceWorkers(){
+  const container=globalThis.ServiceWorkerContainer;
+  if(container)Object.defineProperty(container.prototype,'register',{value:async()=>undefined,writable:false,configurable:false});
 }
 
 // 在导航前注册。起点来自页面内捕获的真实事件，终点为目标结果已布局的首个 rAF。
@@ -118,7 +125,7 @@ export function observeSourceRequest(target){
 }
 
 // 仅在最后一次试验暂扣源码响应。
-async function cancellation(page,current,previous){
+export async function cancellation(page,current,previous){
   // 概览挂载 AIContextPanel，也可能读取同一份文件。先离开概览，再只观察源码标签的请求。
   await page.locator('#preview-info').click();
   await page.locator('#tab-page-info').click();
@@ -131,7 +138,8 @@ async function cancellation(page,current,previous){
     held=true;
     await page.evaluate(()=>{window.__vaultMeasure.held=true;});
     await gate.promise;
-    await route.fallback();
+    // 已在页面内记录完主动取消（或超时）。结束被暂扣的请求，不再转交给离线文件路由。
+    await route.abort('aborted');
   };
   await page.route(url,pause);
   try{
@@ -154,8 +162,9 @@ async function cancellation(page,current,previous){
     return {held,aborted:held&&elapsed!==null,backToAbortMs:held?elapsed:null};
   }finally{
     gate.resolve();
-    await page.evaluate(()=>window.__vaultMeasure.restore?.());
-    await page.unroute(url,pause);
+    // 该页只注册这个临时路由。等回调结束，再让外层关闭上下文。全程保留 context 的离线拦截。
+    try{await page.unrouteAll({behavior:'wait'});}
+    finally{await page.evaluate(()=>window.__vaultMeasure.restore?.());}
   }
 }
 
@@ -168,6 +177,7 @@ async function runScenario(browser,data,row){
   for(let pass=0;pass<browserSampling.coldContexts;pass++){
     const context=await browser.newContext(browserSettings);
     try{
+      await context.addInitScript(blockServiceWorkers);
       await context.route('**/*',async route=>{
         const path=fixturePath(route.request().url(),allowed);
         if(!path)return route.abort();
@@ -198,7 +208,11 @@ async function runScenario(browser,data,row){
       await switchAssets(page,targets,result.switches);
       result.cancellation=await cancellation(page,targets.at(-1),targets.at(-2));
       result.status=errors.length?'page-errors':'measured';
-    }finally{await context.close();}
+    }finally{
+      // 先等离线夹具完成在途响应，避免冷启动首行刚出现时仍有字体或预览文件在读取。
+      try{await context.unrouteAll({behavior:'wait'});}
+      finally{await context.close();}
+    }
   }
 }
 
