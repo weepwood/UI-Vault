@@ -66,7 +66,7 @@ test('关闭时切换导航、打开后切换阅读工具不重算来源数量�
 test('参数栏首次直达源码，切换说明后再打开仍直达源码且复用同一文件',async t=>{
   setupReactDom();
   if(typeof ResizeObserver==='undefined'){
-    globalThis.ResizeObserver=window.ResizeObserver;
+    globalThis.ResizeObserver=globalThis.window.ResizeObserver;
     t.after(()=>{delete globalThis.ResizeObserver;});
   }
   const id='split-flap-display',preview='demos/components/'+id+'/index.html';
