@@ -32,9 +32,13 @@
     const button=event.target.closest('[data-fav]');
     if(!button)return;
     const id=button.dataset.fav;
+    const slot=[...results.querySelectorAll('[data-fav]')].indexOf(button);
     if(favoriteIds.has(id))favoriteIds.delete(id);else favoriteIds.add(id);
     render();
-    results.querySelector('[data-fav="'+id+'"]')?.focus();
+    // On removal the card disappears in 本次收藏. Keep a predictable tab stop.
+    const visible=results.querySelectorAll('[data-fav]');
+    const next=visible[Math.min(slot,visible.length-1)];
+    (next || filters.find(filter=>filter.dataset.kind===active)).focus();
   });
   const preselected=new URLSearchParams(location.search).get('kind');
   if(filters.some(btn=>btn.dataset.kind===preselected))active=preselected;
