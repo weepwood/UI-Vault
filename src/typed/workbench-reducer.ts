@@ -98,6 +98,9 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
    if(assets===next.assets)return current;
    const activeId=next.active?.id;
    next.assets=assets;
+   // 仅正文命中的目录链接，首屏索引还选不出项目。等全文就绪再按最新筛选补选，
+   // 不覆盖显式选择、版本或失效链接（chooseVisible 保留 missingAssetId）。
+   if(!next.active&&next.query.trim()&&assets.every(hasAssetDetail))return chooseVisible(next);
    next.active=assets.find(asset=>asset.id===activeId)||next.active;
    return next;
   }

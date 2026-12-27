@@ -341,3 +341,77 @@ test('分片失败和全文检索共用一次完整清单请求，工作台卸�
   assert.equal(signal.aborted,true);
   await act(async()=>gate.resolve(Response.json([secondary])));
 });
+
+function directoryLink(t,route,load){
+  const full=[primary,secondary];
+  return mountCatalog(t,route,path=>{
+    if(path==='assets.index.json')return Response.json(encodeAssetIndex(full));
+    if(path==='assets.json')return load(full);
+    if(path.startsWith('assets.detail-'))return detailResponse(primary);
+    return Response.json(manifests[path]);
+  });
+}
+
+test('只带目录查询的链接在正文就绪前不报零命中，失败后可重试并选中首个结果',async t=>{
+  const gate=Promise.withResolvers();
+  let requests=0;
+  const route='/?q='+encodeURIComponent('新资产详情');
+  const {find,checkContext}=await directoryLink(t,route,full=>++requests===1?gate.promise:Response.json(full));
+  for(const selector of ['#results-status','#empty-message','#preview-title','#preview-stage']){
+    assert.match(find(selector).textContent,/正在检索全文/);
+  }
+  assert.notEqual(find('#results-count').textContent,'0');
+  await act(async()=>gate.resolve(new Response('',{status:503})));
+  for(const selector of ['#results-status','#empty-message','#preview-stage']){
+    assert.match(find(selector).textContent,/仅检索索引/);
+  }
+  checkContext();
+  await act(async()=>find('#preview-stage button').click());
+  assert.equal(requests,2);
+  assert.equal(find('#empty').hidden,true);
+  assert.equal(find('#results-count').textContent,'1');
+  assert.equal(find('#gallery [data-open]').dataset.open,secondary.id);
+  assert.equal(find('#preview-title').textContent,secondary.title);
+  assert.ok(find('#preview-stage iframe').src.includes(secondary.preview));
+  assert.equal(new URL(globalThis.location.href).searchParams.get('asset'),secondary.id);
+  assert.equal(new URL(globalThis.location.href).searchParams.get('q'),'新资产详情');
+});
+
+test('带资产和版本的目录链接在正文失败时保留索引命中，目录重试不替换预览',async t=>{
+  let requests=0;
+  const route='/?asset='+primary.id+'&variant='+variant.id+'&q='+encodeURIComponent('新资产');
+  const {find,checkContext}=await directoryLink(t,route,full=>++requests===1?new Response('',{status:503}):Response.json(full));
+  const frame=find('#preview-stage iframe');
+  assert.ok(frame.src.includes(variant.preview));
+  assert.match(find('#results-count').textContent,/仅索引.*1/);
+  assert.equal(find('#gallery [data-open]').dataset.open,secondary.id);
+  assert.match(find('#results-status').textContent,/仅检索索引/);
+  await act(async()=>find('.project-controls-heading button').click());
+  assert.equal(requests,2);
+  assert.equal(find('.project-controls-heading button'),null);
+  assert.equal(find('#results-count').textContent,'1');
+  assert.equal(find('#preview-stage iframe'),frame);
+  assert.ok(frame.src.includes(variant.preview));
+  assert.equal(globalThis.document.activeElement,find('.directory-filter-toggle'));
+  checkContext();
+});
+
+test('全文就绪不覆盖失效资产链接',async t=>{
+  const route='/?asset=retired&q='+encodeURIComponent('新资产详情');
+  const {find,checkContext}=await directoryLink(t,route,full=>Response.json(full));
+  assert.equal(find('#results-count').textContent,'1');
+  assert.equal(find('#preview-title').textContent,'未找到项目');
+  assert.match(find('#preview-stage').textContent,/链接中的项目不存在/);
+  assert.equal(find('#preview-stage iframe'),null);
+  checkContext();
+});
+
+test('目录链接全文检索完成仍无匹配时才显示空结果',async t=>{
+  const {find,checkContext}=await directoryLink(t,'/?q=no-match-xyz',full=>Response.json(full));
+  assert.equal(find('#results-count').textContent,'0');
+  assert.equal(find('#empty').hidden,false);
+  assert.match(find('#empty-message').textContent,/没有找到/);
+  assert.equal(find('#clear-filters').textContent,'显示全部项目');
+  assert.equal(find('#preview-title').textContent,'没有匹配的项目');
+  checkContext();
+});

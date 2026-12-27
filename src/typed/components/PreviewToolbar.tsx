@@ -6,9 +6,9 @@ import {ViewportSwitcher} from './ViewportSwitcher.jsx';
 export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../core/github-source-link.js';
-export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
+export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,searchStatus,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
   onInfo,onMenu,menuOpen,onSearch,searchOpen=false,searchVisible=searchOpen,onParameters,parametersOpen=false,onCopyText,notify,detailReady=true}:{
- asset:Asset|null;effectiveAsset?:Asset|null|undefined;missingAssetId:string|null;loading?:boolean;error?:string|null;labels:Labels;previewMode:PreviewMode;customWidth:number;
+ asset:Asset|null;effectiveAsset?:Asset|null|undefined;missingAssetId:string|null;loading?:boolean;error?:string|null;searchStatus?:string;labels:Labels;previewMode:PreviewMode;customWidth:number;
  onChangePreview:Choose;onCustomWidth:(width:number)=>void;stageElement:HTMLElement;versionId?:string;onChangeVersion:Choose;
  privateViewId:string;onPrivateView:Choose;liked:boolean;onFavorite:Action;onInfo:Action;onMenu:Action;menuOpen:boolean;
  onSearch:Action;searchOpen?:boolean;searchVisible?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify;detailReady?:boolean
@@ -18,9 +18,9 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
   const kind=asset?(labels[asset.type]||asset.type)+' · '+
     (asset.privateSnapshot?'本地源码档案':asset.source==='local'?'本站 Demo':asset.siteUrl?'在线站点':'外部资源'):'项目目录';
   const title=asset?asset.title:loading?'正在加载项目目录…':error?'目录加载失败':
-    missingAssetId!=null?'未找到项目':'没有匹配的项目';
+    missingAssetId!=null?'未找到项目':searchStatus||'没有匹配的项目';
   const subtitle=asset?(asset.subtitle||asset.description):loading?'':error||
-    (missingAssetId!=null?'请检查项目链接，或从目录重新选择。':'清除筛选条件以继续浏览。');
+    (missingAssetId!=null?'请检查项目链接，或从目录重新选择。':searchStatus?'':'清除筛选条件以继续浏览。');
   const openUrl=effectiveAsset&&(effectiveAsset.source==='local'?
     new URL(effectiveAsset.preview!,document.baseURI).href:effectiveAsset.siteUrl||effectiveAsset.url||effectiveAsset.originRepo);
   const sourceUrl=githubSourceLink(effectiveAsset);

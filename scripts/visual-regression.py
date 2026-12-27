@@ -4232,7 +4232,7 @@ def verify_directory_url_state(browser, origin):
             assert "unknown=1" in legacy_url and "view=" not in legacy_url
             assert legacy.locator("#sort").input_value()=="featured"
             assert legacy.locator("#directory-group").input_value()=="none"
-            assert int(legacy.locator("#results-count").inner_text())>0
+            expect(legacy.locator("#results-count")).to_have_text(re.compile(r"^[1-9][0-9]*$"))
             # 在恢复的查询上继续筛选：q 保留且仍以 replaceState 更新。
             legacy.locator("#category-nav [data-category='component']").click()
             legacy.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
@@ -4242,6 +4242,56 @@ def verify_directory_url_state(browser, origin):
     finally:
         context.close()
     print("目录 URL 状态回归通过：replaceState 筛选、分享/刷新恢复、pushState 选中与前进后退、旧链接兼容。")
+
+
+def verify_directory_full_text(browser, origin):
+    """目录直达链接也需要全文。首批失败时区分索引结果和最终命中，重试不挤占历史。"""
+    for width,height,query,asset in ((390,844,"无障碍",""),(1440,900,"布局","command-palette")):
+        with browser.new_context(viewport={"width":width,"height":height},locale="zh-CN",reduced_motion="reduce") as context:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            full=[]
+            def record(request):
+                if request.url.split("?")[0].endswith("/content/assets.json"):
+                    full.append(request.url)
+            page.on("request",record)
+            context.route("**/content/assets.json*",lambda route:route.fulfill(status=503,body="unavailable"),times=1)
+            url=origin+"?q="+query+("&asset="+asset if asset else "")
+            page.goto(url,wait_until="domcontentloaded")
+            count=page.locator("#results-count")
+            expect(page.locator("#results-status")).to_contain_text("仅检索索引")
+            expect(count).to_have_text(re.compile(r"仅索引 [0-9]+"))
+            partial_count=int(count.text_content().split()[-1])
+            history=page.evaluate("history.length")
+            if not asset:
+                assert partial_count==0
+                expect(page.locator("#preview-stage")).to_contain_text("全文加载失败")
+                page.get_by_role("button",name="重新加载全文").click()
+            else:
+                assert partial_count>0
+                frame=page.locator('#preview-stage iframe[data-preview-status="loaded"]').element_handle()
+                page.evaluate("el=>{window.reloads=0;el.addEventListener('load',()=>window.reloads++);}",frame)
+                page.get_by_role("button",name="重试全文").click()
+                expect(page.locator(".directory-filter-toggle")).to_be_focused()
+            expect(count).to_have_text(re.compile(r"^[1-9][0-9]*$"))
+            assert int(count.text_content())>partial_count
+            expect(page.locator("#empty")).to_be_hidden()
+            expect(page.locator("#results-status")).to_contain_text("找到 ")
+            assert len(full)==2,full
+            if not asset:
+                page.locator('#preview-stage iframe[data-preview-status="loaded"]').wait_for()
+                asset=page.locator('#gallery [data-open][aria-current="true"]').get_attribute("data-open")
+                assert asset
+                assert page.locator("#preview-title").inner_text() not in ("没有匹配的项目","全文加载失败")
+            else:
+                assert page.evaluate("el=>el===document.querySelector('#preview-stage iframe')&&window.reloads===0",frame)
+            page.wait_for_function("""([query,id])=>{
+              const params=new URL(location.href).searchParams;
+              return params.get('q')===query&&params.get('asset')===id;
+            }""",arg=[query,asset])
+            assert page.evaluate("history.length")==history
+            assert not errors,errors
+    print("目录全文直达回归通过：仅正文命中时恢复预览，索引命中时保留指定项目，失败可重试且不新增历史。")
 
 
 def verify_favorites_backup(browser, origin):
@@ -5350,6 +5400,7 @@ def main():
                     verify_search_experience,
                     verify_search_syntax_and_actions,
                     verify_directory_url_state,
+                    verify_directory_full_text,
                     verify_favorites_backup,
                     verify_font_budget_and_delivery,
                     verify_catalog_layering,

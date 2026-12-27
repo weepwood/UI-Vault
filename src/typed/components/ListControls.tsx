@@ -29,10 +29,10 @@ function facetLabel(key:FacetKey,value:string,projects:Project[]){
   if(key==='projectId')return projects.find(project=>project.id===value)?.name||value;
   return value;
 }
-export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseFilters,count,toolsRoot,onDensity}:{
+export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseFilters,count,searching,retrySearch,toolsRoot,onDensity}:{
  browse?:import('../useCatalogResults.js').Browse|null; state:WorkbenchSession;facets:CatalogFacetOptions;onSort:(value:SortMode)=>void;onFacet:(key:FacetKey,value:unknown)=>void;
  onReuse:Choose;onClear:Action;onGroup:(value:GroupMode)=>void;onApplyPreset:(filters:WorkbenchFilters)=>void;
- fullDirectory:boolean;onFullDirectory:(value:boolean)=>void;reuseFilters:readonly ReuseFilter[];count:number;toolsRoot:HTMLElement;onDensity:Choose
+ fullDirectory:boolean;onFullDirectory:(value:boolean)=>void;reuseFilters:readonly ReuseFilter[];count:number;searching?:boolean;retrySearch?:Action|undefined;toolsRoot:HTMLElement;onDensity:Choose
 }){
   const [expanded,setExpanded]=useState(false);
   const [presets,setPresets]=useState(()=>readFilterPresets());
@@ -96,7 +96,13 @@ export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear
   return <>
     <div className="section-row project-controls-heading">
       <span className="project-controls-label">项目目录
-        <span className="result-count" id="results-count" aria-label="当前项目数量">{state.loading?'—':count}</span>
+        <span className="result-count" id="results-count" aria-label="当前项目数量">
+          {state.loading?'—':searching?'检索中…':retrySearch?'仅索引 '+count:count}
+        </span>
+        {retrySearch&&<button type="button" className="text-reset" onClick={()=>{
+          filterTrigger.current?.focus({preventScroll:true});
+          retrySearch();
+        }}>重试全文</button>}
       </span>
     </div>
     {createPortal(<>

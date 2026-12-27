@@ -6,15 +6,15 @@ import { ViewportSwitcher } from './ViewportSwitcher.jsx';
 export { ViewportSwitcher }; // 兼容工作台组件展厅既有导入路径
 import { Icon, WorkbenchSelect } from './WorkbenchSelect.jsx';
 import { githubSourceLink } from '../../assets/core/github-source-link.js';
-export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, loading, error, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId = 'original', onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen = false, searchVisible = searchOpen, onParameters, parametersOpen = false, onCopyText, notify, detailReady = true }) {
+export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, loading, error, searchStatus, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId = 'original', onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen = false, searchVisible = searchOpen, onParameters, parametersOpen = false, onCopyText, notify, detailReady = true }) {
     // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
     const [favoritePulse, setFavoritePulse] = useState(0);
     const kind = asset ? (labels[asset.type] || asset.type) + ' · ' +
         (asset.privateSnapshot ? '本地源码档案' : asset.source === 'local' ? '本站 Demo' : asset.siteUrl ? '在线站点' : '外部资源') : '项目目录';
     const title = asset ? asset.title : loading ? '正在加载项目目录…' : error ? '目录加载失败' :
-        missingAssetId != null ? '未找到项目' : '没有匹配的项目';
+        missingAssetId != null ? '未找到项目' : searchStatus || '没有匹配的项目';
     const subtitle = asset ? (asset.subtitle || asset.description) : loading ? '' : error ||
-        (missingAssetId != null ? '请检查项目链接，或从目录重新选择。' : '清除筛选条件以继续浏览。');
+        (missingAssetId != null ? '请检查项目链接，或从目录重新选择。' : searchStatus ? '' : '清除筛选条件以继续浏览。');
     const openUrl = effectiveAsset && (effectiveAsset.source === 'local' ?
         new URL(effectiveAsset.preview, document.baseURI).href : effectiveAsset.siteUrl || effectiveAsset.url || effectiveAsset.originRepo);
     const sourceUrl = githubSourceLink(effectiveAsset);

@@ -194,6 +194,10 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     [searchMounted,paletteQuery,state.labels,state.assets]
   );
   const fullText=useFullText(app,compactSearchOpen?paletteParsed.text:'');
+  // 目录链接和筛选方案也能携带查询。面板独立输入时不更改目录计数和预览。
+  const directoryPending=Boolean(state.query.trim()&&fullText.pending);
+  const retryDirectory=state.query.trim()?fullText.retry:undefined;
+  const directoryStatus=directoryPending?'正在检索全文…':retryDirectory?'全文加载失败，当前仅检索索引':'';
   const paletteItems=useMemo(
     ()=>searchMounted?searchCommandAssets(state.assets,paletteQuery,state.labels,{
       favorites:state.favorites,pinyin:pinyinIndex,parsed:paletteParsed,includeDetail:fullText.ready
@@ -305,18 +309,18 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     // 目录还在加载时不显示空状态，否则首屏会先闪出“没有找到项目”。
     nodes.empty.hidden=state.loading||(filtered.length>0&&!state.error);
     emptyReset.textContent=state.error?'重新加载':'显示全部项目';
-    nodes.emptyMessage.textContent=state.error||
+    nodes.emptyMessage.textContent=state.error||directoryStatus||
       (state.favoritesOnly&&state.favorites.size===0?'这里还没有收藏的项目。':
         state.query.trim()?'没有找到与“'+state.query.trim().slice(0,36)+'”匹配的项目。请尝试减少关键词或清除筛选条件。':
         '没有找到符合当前条件的项目。');
-    nodes.resultsStatus.textContent=state.loading?'正在加载项目目录…':state.error?'目录加载失败':state.query.trim()?
+    nodes.resultsStatus.textContent=state.loading?'正在加载项目目录…':state.error?'目录加载失败':directoryStatus||(state.query.trim()?
       '搜索“'+state.query.trim().slice(0,36)+'”，找到 '+filtered.length+' 个项目':
-      '当前显示 '+filtered.length+' 个项目';
+      '当前显示 '+filtered.length+' 个项目');
     return ()=>{
       resetControl.removeEventListener('click',handle);
       emptyReset.removeEventListener('click',handle);
     };
-  },[nodes,reset,retryCatalog,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query]);
+  },[nodes,reset,retryCatalog,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,state.favorites.size,state.query,directoryStatus]);
   useEffect(()=>{
     if(!notice)return;
     nodes.toast.classList.add('show');
@@ -405,14 +409,14 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort}
       onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS}
       onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory}
-      count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value=>changePreference('density',value)}/>,nodes.listControls)}
+      count={filtered.length} searching={directoryPending} retrySearch={retryDirectory} toolsRoot={nodes.directoryTools} onDensity={value=>changePreference('density',value)}/>,nodes.listControls)}
     {createPortal(<ProjectList items={filtered} browse={browse} labels={state.labels}
       selectedId={selected?.id} onSelect={onSelect} query={state.query}
       projects={state.projects} groupByProject={state.sort==='project'} groupBy={state.groupBy}
       scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
       loading={state.loading} reveal={revealTarget}/>,nodes.gallery)}
     {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
-      loading={state.loading} error={state.error}
+      loading={state.loading} error={state.error} searchStatus={directoryStatus}
       previewMode={state.previewSize} customWidth={state.customWidth}
       onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
       versionId={state.versionId} onChangeVersion={changeVersion}
@@ -423,6 +427,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify} detailReady={detailReady}/>,nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
+      searchStatus={selected?'':directoryStatus} retrySearch={selected?undefined:retryDirectory}
       onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
     {createPortal(dockOpen&&effectiveAsset&&(ParameterDock?<ParameterDock dock={nodes.parameterDock} dockKey={dockKey} asset={effectiveAsset} assets={state.assets}
       defaultDock={defaultDock} onSelect={onSelect} notify={notify} onCopyText={copyText}

@@ -46,7 +46,7 @@ settings.js -> localStorage (用户偏好)
 favorites.js -> localStorage (收藏)
 ```
 
-`useWorkbench` 首屏优先请求 `content/assets.index.json`，索引不可用时回退 `content/assets.json`；选中资产后按 `detailShardOf(id)` 拉取对应详情分片并合并到 `state.assets`，失败时用完整清单一次性补齐。普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
+`useWorkbench` 首屏优先请求 `content/assets.index.json`，索引不可用时回退 `content/assets.json`；选中资产后按 `detailShardOf(id)` 拉取对应详情分片并合并到 `state.assets`，失败时用完整清单一次性补齐。普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，目录和搜索面板都标明当前只检索索引，允许原位重试。带查询的链接若仅命中正文，全文就绪后补选首个匹配项目。已选项目、版本和失效链接保持原样。
 
 入口 `assets/react-workbench.js` 与静态依赖由构建生成的 `modulepreload` 链接并行加载。`src/typed/panelModules.ts` 提供搜索、设置、参数、项目说明和 AI 资料五个模块的加载函数。聚焦、指向和打开入口复用请求。项目说明同时加载 AI 资料模块，顶栏的 `AIQuickCopy` 复用该模块，剪贴板写入仍由点击触发。`usePanelModule` 管理各面板的加载、取消与重试，延迟响应不会重新打开已关闭的面板。预览信息由 `usePreviewInfo` 维护，独立于弹窗代码的下载与挂载。
 

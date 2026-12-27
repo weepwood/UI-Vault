@@ -48,7 +48,7 @@ content/projects.json + content/assets.json + content/assets.index.json + 16 个
 
 `catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段。Ajv 校验结构，项目和目录脚本继续检查路径、许可与跨字段约束。禁止手改生成清单。工作台通过 `decodeAssetIndex` 解码首屏索引，通过 `decodeAssetDetailShard` 校验所选资产所在的桶。完整清单由 `decodeAssetManifest` 解码，兼容 v1 数组与 v2 字典格式。`validateRuntimeCatalog` 区分索引和完整清单的必需字段。
 
-普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
+普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，目录和搜索面板都标明当前只检索索引，允许原位重试。带查询的链接若仅命中正文，全文就绪后补选首个匹配项目。已选项目、版本和失效链接保持原样。
 
 `source=local` 的资源由 `preview` 指向本地 Demo HTML；`source=external` 可登记真实存在的 `siteUrl`，在 iframe 加载失败或被 CSP 拦截时保留原站链接。
 

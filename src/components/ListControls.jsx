@@ -28,7 +28,7 @@ function facetLabel(key, value, projects) {
         return projects.find(project => project.id === value)?.name || value;
     return value;
 }
-export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, toolsRoot, onDensity }) {
+export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, searching, retrySearch, toolsRoot, onDensity }) {
     const [expanded, setExpanded] = useState(false);
     const [presets, setPresets] = useState(() => readFilterPresets());
     const [presetName, setPresetName] = useState('');
@@ -106,7 +106,13 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
     return <>
     <div className="section-row project-controls-heading">
       <span className="project-controls-label">项目目录
-        <span className="result-count" id="results-count" aria-label="当前项目数量">{state.loading ? '—' : count}</span>
+        <span className="result-count" id="results-count" aria-label="当前项目数量">
+          {state.loading ? '—' : searching ? '检索中…' : retrySearch ? '仅索引 ' + count : count}
+        </span>
+        {retrySearch && <button type="button" className="text-reset" onClick={() => {
+                filterTrigger.current?.focus({ preventScroll: true });
+                retrySearch();
+            }}>重试全文</button>}
       </span>
     </div>
     {createPortal(<>

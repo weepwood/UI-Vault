@@ -125,6 +125,12 @@ def main():
                             page.locator('[data-settings-section="data"]').click()
                             expect(page.locator("#favorites-import")).to_be_enabled()
                             blockers+=scan(page,f"{scheme}-{width}-favorites")
+                            # 仅在说明中命中的查询，覆盖浅色与深色下的失败提示和重试按钮。
+                            context.route("**/content/assets.json*",lambda route:route.fulfill(status=503,body="unavailable"),times=1)
+                            page.goto(origin+"?q=无障碍",wait_until="domcontentloaded")
+                            expect(page.locator("#preview-stage")).to_contain_text("仅检索索引")
+                            expect(page.get_by_role("button",name="重新加载全文")).to_be_enabled()
+                            blockers+=scan(page,f"{scheme}-{width}-directory-retry")
                         finally:
                             context.close()
             for name in (("firefox","webkit") if args.include_firefox else ("webkit",)):
