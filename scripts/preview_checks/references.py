@@ -24,6 +24,12 @@ async def verify_atlas_client_material(frame, asset_id):
     await frame.locator('[data-example="component-buttons"] button').press("Enter")
     await expect(search).to_have_value("")
     await expect(frame.locator("#component-buttons")).to_be_focused()
+    # Under reduced motion, theme changes must also reach previously hidden examples.
+    assert await frame.evaluate("""()=>{
+        const ink=getComputedStyle(document.body).color;
+        return Array.from(document.querySelectorAll('.example-heading h3,.section-heading h2'))
+          .filter(e=>e.getClientRects().length).every(e=>getComputedStyle(e).color===ink);
+    }"""), "切换深色并清空搜索后仍有标题保留浅色主题的文字颜色"
 
 
 async def verify_atlas_client_ant(frame, asset_id):
