@@ -3839,11 +3839,13 @@ def verify_search_row_continuity(browser, origin):
     try:
         page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
         page.locator("#preview-search").click()
+        # The pending input also has an overlay but the real panel has not entered yet.
+        # Result motion is intentionally disabled during the panel's own transform.
+        field=page.locator("#compact-search-input")
         page.wait_for_function("""() => {
-            const overlay=document.querySelector('.command-palette-overlay');
+            const overlay=document.querySelector('#compact-search-input')?.closest('.command-palette-overlay');
             return Boolean(overlay)&&!overlay.hasAttribute('data-search-moving');
         }""")
-        field=page.locator("#compact-search-input")
         row=page.locator('[data-command-id="glass-panel"]')
         title=row.locator(".command-palette-item-copy")
         field.fill("glass")
