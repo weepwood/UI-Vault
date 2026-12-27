@@ -2,15 +2,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { projectInfoMarkup } from '../../assets/core/workbench.js';
-import { resolveAsset } from '../../assets/core/render.js';
 import { Icon } from './WorkbenchSelect.jsx';
 import { getSourceFiles, readSourceText } from '../../assets/core/source-files.js';
 import { SourceDeliveryActions } from './SourceDeliveryActions.jsx';
 import { ShowcaseGuide } from './ShowcaseGuide.jsx';
 import { DesignGuide } from './DesignGuide.jsx';
-import { AIContextPanel } from './AIContext.jsx';
+import { PanelPending, usePanelModule } from './PanelLoader.jsx';
 import { SourceCode } from './SourceCode.jsx';
-import { DemoParameterPanel } from './DemoParameterPanel.jsx';
+import { loadParameterDock } from '../panelModules.js';
 import { parameterSchemaFor } from '../../assets/core/demo-parameters.js';
 import { DIALOG_CLOSE_DURATION, PANEL_MOTION_EASE, panelMotionReduced, watchPanelMotion } from '../../assets/core/panel-motion.js';
 function safeStrings(value) {
@@ -141,7 +140,7 @@ const PageInfoPanel = memo(function PageInfoPanel({ info, asset }) {
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({ root, asset, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady = true, retryDetail }) {
+export function ProjectDialog({ root, AIContextPanel, asset, pageInfo = null, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady = true, retryDetail }) {
     const [tab, setTab] = useState('overview');
     const [sourceRequested, setSourceRequested] = useState(false);
     if (Boolean(open && openSource) !== sourceRequested) {
@@ -156,7 +155,6 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     const [sourceToolsOpen, setSourceToolsOpen] = useState(false);
     // 只保存“真正取回（或失败）的源码”；加载占位与未打开时的提示由下面的 source 在渲染期派生。
     const [loadedSource, setSource] = useState({ id: null, path: null, text: '', status: '', ready: false });
-    const [pageInfo, setPageInfo] = useState({ id: null, info: null });
     const assetId = asset?.id, assetSource = asset?.source, assetPreview = asset?.preview;
     const { tabList, indicator, prepare: prepareTabIndicator } = useDialogTabIndicator(tab, open, assetId);
     // 关闭时仍保留各页签的 DOM。同一 ID 切换版本也会替换资产和源码白名单。
@@ -164,6 +162,8 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     const selectedFile = useMemo(() => files.find(file => file.path === filePath) || files[0], [files, filePath]);
     const infoMarkup = useMemo(() => ({ __html: asset ? projectInfoMarkup(asset, labels) : '' }), [asset, labels]);
     const pageParameters = useMemo(() => open && tab === 'page-info' && parameterSchemaFor(asset), [open, tab, asset]);
+    const parameters = usePanelModule(Boolean(pageParameters && !dockOpen), loadParameterDock);
+    const DemoParameterPanel = parameters.value?.DemoParameterPanel;
     // 源码面板的显示状态按“资产 + 文件”派生：已取回的同一文件一直复用（来回切换标签不闪加载态、
     // 也不重复请求）；本次打开源码标签但尚未取回时显示加载占位；其余情况显示对应来源的提示占位。
     const sourceIntended = !!assetId && assetSource === 'local' && !!selectedFile && open && tab === 'source';
@@ -180,10 +180,10 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     const savedFocus = useRef(null);
     const sourceTab = useRef(null);
     const lastTabPointer = useRef('pointer');
-    // 切换资产必须同步丢弃上一次的标签页、源码与页面信息：若改成渲染期派生，
+    // 切换资产必须同步丢弃上一次的标签页与源码：若改成渲染期派生，
     // 再次打开同一资产时会命中旧内容而不再重新请求源码（现有测试也锁定了这个 effect 形态）。
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    useEffect(() => { setTab('overview'); setSourceToolsOpen(false); setFilePath(''); setSource({ id: null, path: null, text: '', status: '', ready: false }); setPageInfo({ id: null, info: null }); }, [assetId, assetPreview]);
+    useEffect(() => { setTab('overview'); setSourceToolsOpen(false); setFilePath(''); setSource({ id: null, path: null, text: '', status: '', ready: false }); }, [assetId, assetPreview]);
     useEffect(() => {
         if (!root)
             return;
@@ -309,27 +309,6 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [asset?.id, open, tab, selectedFile?.path, sourceRetry]);
     useEffect(() => {
-        if (!assetId || assetSource !== 'local')
-            return;
-        const receive = (event) => {
-            const frame = document.querySelector('#preview-stage iframe[data-preview-frame="local"]');
-            if (!frame || event.source !== frame.contentWindow || event.data?.type !== 'ui-vault:page-info')
-                return;
-            try {
-                const expected = new URL(resolveAsset(assetPreview), document.baseURI).pathname;
-                if (event.data.path !== expected)
-                    return;
-            }
-            catch {
-                return;
-            }
-            if (event.data.info && typeof event.data.info === 'object')
-                setPageInfo({ id: assetId, info: event.data.info });
-        };
-        window.addEventListener('message', receive);
-        return () => window.removeEventListener('message', receive);
-    }, [assetId, assetPreview, assetSource]);
-    useEffect(() => {
         if (!open || tab !== 'page-info' || !assetId || assetSource !== 'local')
             return;
         const frame = document.querySelector('#preview-stage iframe[data-preview-frame="local"]');
@@ -434,8 +413,9 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
         <a hidden={project.privateSnapshot} href={project.repository} target="_blank" rel="noopener noreferrer" title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>
       </section>}
       {pageParameters && onEditParameters && <button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
-      {pageParameters && !dockOpen && asset && <DemoParameterPanel key={asset.id + ':' + asset.preview} asset={asset} notify={notify} onCopy={onCopyText}/>}
-      <PageInfoPanel info={pageInfo.id === asset?.id ? pageInfo.info : null} asset={asset}/>
+      {pageParameters && !dockOpen && asset && (DemoParameterPanel ? <DemoParameterPanel key={asset.id + ':' + asset.preview} asset={asset} notify={notify} onCopy={onCopyText}/> :
+            <PanelPending name="参数编辑器" failed={parameters.failed} retry={parameters.retry} close={() => setTab('overview')}/>)}
+      <PageInfoPanel info={pageInfo} asset={asset}/>
     </section>
     {asset?.designGuidePath && <section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel" aria-labelledby="tab-design-guide" tabIndex={0} hidden={tab !== 'design-guide'}>
       {tab === 'design-guide' && <DesignGuide asset={asset} onCopyText={onCopyText} notify={notify}/>}

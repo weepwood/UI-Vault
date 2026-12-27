@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act} from 'react';
 import {fire} from './helpers/react-harness.mjs';
-import {exampleAsset,mountCatalog,mountLibrary} from './helpers/workbench-harness.mjs';
+import {exampleAsset,mountCatalog,mountLibrary,panelAction} from './helpers/workbench-harness.mjs';
 import {readFileSync} from 'node:fs';
 import {projectInfoMarkup} from '../assets/core/workbench.js';
 import {getSourceFiles} from '../assets/core/source-files.js';
@@ -39,7 +39,10 @@ test('关闭时切换导航、打开后切换阅读工具不重算来源数量�
   // v1 目录直接返回对象，避免 JSON 序列化提前消耗用于计数的访问器。
   const {find}=await mountCatalog(t,'/?asset=first',path=>Object.hasOwn(catalog,path)
     ?{ok:true,json:async()=>catalog[path]}:new Response('示例源码'));
-  const click=selector=>act(async()=>find(selector).click());
+  const click=selector=>panelAction(selector,()=>find(selector).click());
+  assert.equal(find('.source-file-label'),null,'未打开时不提前挂载说明页');
+  await click('#preview-info');
+  await click('#dialog-close');
   assert.equal(find('#project-dialog').open,false);
   assert.equal(find('.source-file-label').textContent,'main.js');
   assert.match(find('.project-source-card-title').textContent,/2 条资产/);
@@ -65,6 +68,8 @@ test('同一资产跨来源切换版本，关闭的弹窗也更新项目数量�
     preview:'demos/alpha/alternate.html',code:'demos/alpha/alternate.html'};
   const items=[exampleAsset('alpha',{versions:[version]}),exampleAsset('beta'),exampleAsset('gamma',{projectId:'lab'})];
   const {get,click,requests}=await mountLibrary(t,{items});
+  await click('#preview-info');
+  await click('#dialog-close');
   for(const id of ['alternate','original']){
     await click('#asset-version + [aria-haspopup=listbox]');
     await click('#asset-version-listbox [data-value="'+id+'"]');

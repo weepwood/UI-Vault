@@ -1,46 +1,11 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiContextPlan, loadAIContext, AIContextAbortError } from '../../assets/core/ai-context.js';
-import { downloadSourceText, writePreparedClipboard } from '../../assets/core/source-files.js';
+import { downloadSourceText } from '../../assets/core/source-files.js';
 import { Icon } from './Icon.jsx';
-export function AIQuickCopy({ asset, version, notify, onCopyText, detailReady = true }) {
-    const plan = useMemo(() => detailReady ? aiContextPlan(asset, version) : null, [asset, version, detailReady]);
-    const [preparing, setPreparing] = useState(null);
-    const busy = !!plan && preparing === plan;
-    const pending = useRef(null);
-    useLayoutEffect(() => () => {
-        pending.current?.abort(new AIContextAbortError('asset-changed'));
-        pending.current = null;
-    }, [asset, version]);
-    async function copy() {
-        if (!plan || pending.current)
-            return;
-        const controller = new AbortController();
-        pending.current = controller;
-        setPreparing(plan);
-        try {
-            const prepared = loadAIContext(asset, version, { signal: controller.signal });
-            const message = (result) => result.omitted.length ? 'AI 参考资料已复制（含未附带文件说明）' : 'AI 参考资料已复制';
-            await writePreparedClipboard(prepared.then(result => result.text), { signal: controller.signal });
-            const result = await prepared;
-            controller.signal.throwIfAborted();
-            notify(message(result));
-        }
-        catch {
-            if (!controller.signal.aborted) {
-                controller.abort();
-                notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');
-            }
-        }
-        finally {
-            if (pending.current === controller) {
-                pending.current = null;
-                setPreparing(null);
-            }
-        }
-    }
-    return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText || !plan || busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy ? '准备中…' : '复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy ? '…' : 'AI'}</span></button>;
-}
+// 兼容原组件入口。顶栏直接引用轻量按钮，避免提前加载资料组装逻辑。
+export { AIQuickCopy } from './AIQuickCopy.jsx';
+export { loadAIContext };
 function resultSummary({ guideIncluded, sourceCount, omitted }) {
     const parts = [guideIncluded ? '含设计说明' : '含资产描述', sourceCount ? sourceCount + ' 个源码文件' : '无附带源码'];
     if (omitted.length)

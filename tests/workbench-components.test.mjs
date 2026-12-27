@@ -80,7 +80,10 @@ test('主站与展厅共用同一组件文件，展厅 bundle 独立构建',asyn
   ].map(read));
   assert.match(react,/import \{ProjectRow,ProjectList\} from '[.]\/components\/ProjectList[.]jsx'/);
   assert.match(react,/import \{CategoryNavigation\} from '[.]\/components\/CategoryNavigation[.]jsx'/);
-  assert.match(react,/import \{CompactSearchPanel\} from '[.]\/components\/CompactSearchPanel[.]jsx'/);
+  const modules=await read('src/typed/panelModules.ts');
+  assert.match(modules,/const loadSearchPanel=moduleLoader\(\(\)=>import\('[.]\/components\/CompactSearchPanel[.]jsx'\)\)/);
+  assert.match(react,/usePanelModule\(compactSearchOpen,loadSearchPanel\)/);
+  assert.doesNotMatch(react,/from ['"][.]\/components\/CompactSearchPanel[.]jsx['"]/,'搜索面板不进入首屏主包');
   assert.doesNotMatch(react,/function (ProjectRow|ProjectList|CategoryNavigation|SearchField|Icon)\(/,
     '组件定义应只存在于 src/components/');
   assert.match(toolbar,/export \{ViewportSwitcher\}/);

@@ -1,6 +1,7 @@
 import type {Asset,Labels,Action,Choose} from '../workbench-types.js';
 import React,{useCallback,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Icon} from './Icon.jsx';
+import {trapSearchTab} from './PanelLoader.jsx';
 import {getAssetDeliveryLabel} from '../core/project-delivery.js';
 import {projectEmoji} from '../core/workbench.js';
 import {highlightSearchText} from '../core/catalog.js';
@@ -233,7 +234,8 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
   useLayoutEffect(()=>{
     if(!open)return;
     inputRef.current?.focus({preventScroll:true});
-    inputRef.current?.select();
+    // 慢连接下用户可能已在占位输入框中开始键入，保留光标及已有文字。
+    if(!inputRef.current?.value)inputRef.current?.select();
   },[inputRef,open]);
   useLayoutEffect(()=>{
     listRef.current?.scrollTo({top:0});
@@ -329,14 +331,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
       event.preventDefault();jumpEdge(event.key==='End');
     }else if(event.key==='Enter'){
       event.preventDefault();choose(active);
-    }else if(event.key==='Tab'){
-      const focusables=Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-        'input:not([disabled]),button:not([disabled]):not([tabindex="-1"])'
-      ));
-      const first=focusables[0],last=focusables[focusables.length-1];
-      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
-      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
-    }
+    }else trapSearchTab(event);
   };
   let rowIndex=-1;
   const shownCount=flat.length;

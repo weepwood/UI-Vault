@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {lstat,readFile,stat} from 'node:fs/promises';
+import {lstat,readdir,readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {ROOT,inspectCatalog} from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
@@ -53,7 +53,11 @@ assert.ok(publishedHTML.includes('href="./?view=settings"'),'左侧设置入口�
 assert.ok(!publishedHTML.includes('id="settings-dialog"'),'首页不应再保留设置弹窗');
 const entry=await readFile(join(out,`assets/app.${jsFingerprint}.js`),'utf8');
 assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'主站未加载同版本 React 组件');
-const {bundle,gzipBytes,fontBytes,firstScreenFontBytes}=readBudgetedAssets(out);
+const {bundle,gzipBytes,rawBytes,totalRawBytes,totalGzipBytes,initialFiles,lazyChunks,files:workbenchFiles,
+  fontBytes,firstScreenFontBytes}=readBudgetedAssets(out,{revision:jsFingerprint});
+const preloads=Array.from(publishedHTML.matchAll(/<link rel="modulepreload" href="([^"]+)">/g),match=>match[1]);
+assert.deepEqual(preloads.sort(),initialFiles.map(name=>'./'+name+'?v='+jsFingerprint).sort(),'预加载仅允许当前版本的首屏静态依赖');
+assert.equal(lazyChunks.size,5,'按需模块必须独立重试，不可引入隐式的静态二次依赖');
 const reactBundle=bundle.toString('utf8');
 assert.ok(reactBundle.length>30_000,'React 组件 bundle 缺失或异常短');
 assert.ok(!/from ['"]react(?:-dom)?(?:\/[^'"]+)?['"]/.test(reactBundle),'React 运行时不应依赖浏览器裸模块导入');
@@ -61,6 +65,13 @@ assert.ok(!/from ['"]react(?:-dom)?(?:\/[^'"]+)?['"]/.test(reactBundle),'React �
 const showcaseBundle=await readFile(join(out,'assets/showcase/workbench-system.js'),'utf8');
 assert.ok(showcaseBundle.length>30_000,'组件展厅 bundle 缺失或异常短');
 assert.ok(!/^\s*(?:import|export)\s/m.test(showcaseBundle),'组件展厅 bundle 不能是 ES module');
+// 主站按需拆分：入口、静态共享块与动态导入块都绑定同一构建指纹；动态块不得进入首屏预算。
+const chunkFiles=await readdir(join(out,'assets','chunks'));
+for(const name of chunkFiles)assert.ok(workbenchFiles.has('assets/chunks/'+name),'发布物中的无关联分块：'+name);
+assert.equal(chunkFiles.length,workbenchFiles.size-1,'工作台分块清单不完整');
+for(const name of ['SettingsPanel','CompactSearchPanel','ProjectDialog','ParameterDock','AIContext']){
+  assert.equal([...lazyChunks].filter(path=>path.startsWith('assets/chunks/'+name+'-')).length,1,'缺少按需块或被计入首屏：'+name);
+}
 
 assert.ok(entry.includes("mountWorkbench"),'主入口必须启动 React 工作台');
 assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'React 组件版本必须与 HTML 一致');
@@ -128,7 +139,7 @@ assert.equal(details.length,fullAssets.length,'索引与详情分片合并后的
 const mergedById=new Map(details.map(asset=>[asset.id,asset]));
 for(const full of fullAssets)assert.deepEqual(mergedById.get(full.id),full,'索引与详情分片无法还原完整资产：'+full.id);
 const firstScreenJson=readFirstScreenJsonBudget(out);
-// 模块化业务代码通过 esbuild 收纳进一个 React bundle，页面不再请求旧控制器。
+// 模块化业务代码通过 esbuild 打包并按需拆分，页面不再请求旧控制器。
 assert.ok(!entry.includes('core/workbench-state.js'),'旧业务状态不应从主入口重复加载');
 const workbenchState=await readFile(join(out,'assets/core/workbench-state.js'),'utf8');
 assert.ok(workbenchState.includes('./preview.js?v='+jsFingerprint),'状态模块依赖未版本化');
@@ -173,4 +184,4 @@ assert.ok(entryCSS.includes('fonts/975-yuan.css'),'主样式未引用 WOFF2 子�
 assert.ok(!entryCSS.includes('raw.githubusercontent.com/lxgw/975Yuan'),'不应继续引用外链 TTF');
 // ZIP 只允许包含资产清单声明的文件，内容与独立入口必须一致。
 runPythonOrThrow(['scripts/build-bundles.py','--verify'],{cwd:ROOT});
-console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），首屏 WOFF2 ${firstScreenFontBytes} B，WOFF2 共 ${fontBytes} B，首屏目录 JSON gzip ${firstScreenJson.total} B，详情分片 16 个共 ${detailBytes} B。`);
+console.log(`静态产物完整性检查成功；主包初始 JS ${rawBytes} B（${initialFiles.length} 个首屏静态块，gzip ${gzipBytes} B；${chunkFiles.length} 个分块，其中 ${lazyChunks.size} 个按需块，全部 JS ${totalRawBytes} B、gzip ${totalGzipBytes} B，入口 ${bundle.length} B），首屏 WOFF2 ${firstScreenFontBytes} B，WOFF2 共 ${fontBytes} B，首屏目录 JSON gzip ${firstScreenJson.total} B，详情分片 16 个共 ${detailBytes} B。`);

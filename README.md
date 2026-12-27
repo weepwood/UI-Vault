@@ -77,6 +77,7 @@ npm run check                 # 完整本地检查，额外含构建与发布目
 
 - `catalog/projects/<id>.json` 和 `catalog/assets/<id>.json` 分别维护来源项目与资产，用 `projectId` 关联
 - `content/projects.json`、`content/assets.json`（完整清单）、`content/assets.index.json`（首屏索引）、16 个 `content/assets.detail-NN.json` 详情分片和 `content/search-pinyin.json` 由 `npm run catalog:sync` 同步生成，禁止手动编辑
+- `assets/react-workbench.js`、`assets/chunks/*.js`：esbuild 构建的主工作台入口与按需拆分块（构建产物不入库；首屏主包 gzip 预算 ≤ 150 KiB）
 - `content/categories.json`：动态注册导航与类别
 - `demos/`：独立可运行页面，支持不同 UI 技术栈
 - `src/typed/core/`：检索、渲染和收藏模块

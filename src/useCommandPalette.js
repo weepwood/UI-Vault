@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readCommandRecent, readRecentSearches, addRecentSearch } from '../assets/core/global-search.js';
 import { decodePinyinIndex } from '../assets/core/search-pinyin.js';
+import { loadSearchPanel, preloadPanel } from './panelModules.js';
 import { resolveAsset } from '../assets/core/render.js';
 export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus }) {
     const [compactSearchOpen, setCompactSearchOpen] = useState(false);
@@ -42,6 +43,8 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
         return () => background.forEach((node, index) => node.toggleAttribute('inert', states[index]));
     }, [nodes, compactSearchOpen]);
     const openPalette = useCallback((event) => {
+        // 快捷键和触屏可能没有 hover/focus，先启动请求，再更新弹层状态。
+        preloadPanel(loadSearchPanel);
         cancelAnimationFrame(searchFocusFrame.current);
         // Chromium 的 MouseEvent 带有 pointerType / sourceCapabilities，标准类型里没有声明。
         const native = event?.nativeEvent;

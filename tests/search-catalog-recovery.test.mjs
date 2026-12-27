@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,createElement} from 'react';
 import {render,fire} from './helpers/react-harness.mjs';
-import {enterText,mountCatalog} from './helpers/workbench-harness.mjs';
+import {enterText,mountCatalog,panelAction} from './helpers/workbench-harness.mjs';
 import {CompactSearchPanel} from '../src/components/CompactSearchPanel.jsx';
 import {PreviewFrame} from '../src/components/PreviewFrame.jsx';
 import {encodeAssetIndex,detailShardOf,detailShardPath,DETAIL_SHARD_FORMAT} from '../assets/core/catalog-manifest.js';
@@ -126,7 +126,7 @@ for(const [failure,file,problem,message,entry] of [
     assert.doesNotMatch(find('#main').textContent,/没有匹配|清除筛选/);
     let input;
     if(search){
-      fire(document,'keydown',{key:'k',ctrlKey:true});
+      await panelAction('#preview-search',()=>fire(document,'keydown',{key:'k',ctrlKey:true}));
       input=find('#compact-search-dialog input');
       enterText(input,sample.title);
       assert.match(find('.command-palette-problem').textContent,message);
@@ -169,7 +169,7 @@ test('目录有效但深链接失效时提供搜索，不重试目录或跳到�
   assert.equal(find('#preview-stage iframe'),null);
   const search=find('#preview-stage button');
   assert.equal(search.textContent,'搜索项目');
-  fire(search,'click');
+  await panelAction('#preview-search',()=>fire(search,'click'));
   assert.ok(find('#compact-search-dialog input'));
   assert.deepEqual(requests.sort(),[...paths,'search-pinyin.json']);
   checkContext();
@@ -253,7 +253,7 @@ test('详情和回退都失败时保留预览，重试只请求当前桶，成�
   const frame=find('#preview-stage iframe');
   assert.ok(frame);
   assert.equal(find('#preview-ai-copy').disabled,true);
-  await act(async()=>find('#preview-info').click());
+  await panelAction('#preview-info',()=>find('#preview-info').click());
   const retry=find('#dialog-overview [role="alert"] button');
   assert.equal(retry.textContent,'重新加载详情');
   await act(async()=>retry.click());
@@ -284,7 +284,7 @@ test('只筛选不读全文，首次输入共享请求，简介、复用说明�
   const gate=Promise.withResolvers();
   const {find,requests,full,checkContext}=await layeredCatalog(t,()=>gate.promise);
   const frame=find('#preview-stage iframe');
-  await act(async()=>find('#preview-search').click());
+  await panelAction('#preview-search',()=>find('#preview-search').click());
   const input=find('#compact-search-input');
   await act(async()=>enterText(input,'fav:false'));
   assert.equal(requests.includes('assets.json'),false);
@@ -310,7 +310,7 @@ test('全文和索引不匹配时保留元数据检索，原位重试补齐全�
   let attempts=0;
   const {find,checkContext}=await layeredCatalog(t,full=>Response.json(++attempts===1?[primary]:full.map(a=>({...a,preview:'demos/other/index.html'}))));
   const frame=find('#preview-stage iframe'),url=frame.src;
-  await act(async()=>find('#preview-search').click());
+  await panelAction('#preview-search',()=>find('#preview-search').click());
   const input=find('#compact-search-input');
   await act(async()=>enterText(input,primary.title));
   assert.equal(find('[data-command-id]').dataset.commandId,primary.id);
@@ -333,7 +333,7 @@ test('分片失败和全文检索共用一次完整清单请求，工作台卸�
   let signal;
   const {find,requests,dispose}=await layeredCatalog(t,(_,s)=>{signal=s;return gate.promise;},()=>new Response('',{status:503}));
   assert.equal(find('#preview-ai-copy').disabled,true);
-  await act(async()=>find('#preview-search').click());
+  await panelAction('#preview-search',()=>find('#preview-search').click());
   await act(async()=>enterText(find('#compact-search-input'),'别名命中'));
   assert.equal(requests.filter(p=>p==='assets.json').length,1);
   assert.equal(signal.aborted,false);

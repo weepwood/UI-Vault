@@ -22,6 +22,12 @@ test('入口由静态 build 调用配对，注释和其他字符串无效，未�
   assert.throws(()=>bundleEntries(code.replace("'demos/new/main.jsx'",'variable')),/静态仓库路径/);
   assert.throws(()=>bundleEntries(code.replace('demos/new','demos/private-registry')),/越界/);
   assert.throws(()=>bundleEntries('build(config)'),/entryPoints/);
+  const split="build({entryPoints:{'app':resolve(ROOT,'src/app.tsx')},outdir:resolve(ROOT,'assets'),splitting:true,entryNames:'[name]',chunkNames:'chunks/[name]-[hash]'})";
+  assert.deepEqual(bundleEntries(split),[{input:'src/app.tsx',output:'assets/app.js',at:'scripts/build-react.mjs:1'}]);
+  for(const invalid of [split.replace("'app'","'../app'"),split.replace('true','false'),split.replace('chunks/','other/'),split.replace("'[name]'","getName()")]){
+    assert.throws(()=>bundleEntries(invalid),/分块入口/);
+  }
+  assert.throws(()=>bundleEntries(split.replace("'assets'","'scripts'")),/越界/);
 });
 
 test('页面相对基址、查询参数、CSS 导入与远程及注释中的假引用',()=>{

@@ -15,6 +15,24 @@ export function enterText(input,value){
   fire(input,'keyup');
 }
 
+// 与工作台同源的模块 Promise。只有触发具体入口后才等待对应模块，不猜测磁盘或事件循环时间。
+const panelImports={
+  '#preview-info':'loadProjectDialog',
+  '#preview-search':'loadSearchPanel',
+  '#settings-open':'loadSettingsPanel',
+  '#preview-parameters':'loadParameterDock',
+  '#preview-ai-copy':'loadAIContext'
+};
+export async function panelAction(selector,action){
+  await act(async()=>{
+    action();
+    if(Object.hasOwn(panelImports,selector)){
+      const modules=await import('../../src/panelModules.js');
+      await modules[panelImports[selector]]();
+    }
+  });
+}
+
 export async function mountCatalog(t,route,fetcher){
   setupReactDom();
   const {window,document,history,location}=globalThis;
@@ -132,7 +150,7 @@ export async function mountLibrary(t,{
     assert.ok(!node.disabled&&!node.closest('[hidden],[inert],[aria-disabled="true"]'),'不可操作的控件 '+selector);
     return node;
   }
-  const click=async selector=>{await act(async()=>control(selector).click());};
+  const click=selector=>panelAction(selector,()=>control(selector).click());
   function select(selector,value){
     const node=control(selector);
     assert.ok([...node.options].some(option=>option.value===value&&!option.disabled),'无可用选项 '+value);

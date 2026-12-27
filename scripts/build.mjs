@@ -5,6 +5,7 @@ import { ROOT, inspectCatalog, safeRelativePath } from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
 import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
 import {bundleCssImports,minifyCss} from './lib/css-revision.mjs';
+import {workbenchGraph,workbenchEntry} from './lib/workbench-chunks.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
 import {EXCLUDED_CORE_MODULES} from './lib/public-assets.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
@@ -54,6 +55,8 @@ async function buildStaticSite(out){
       // Internal TypeScript declaration, colocated for compiler resolution only.
       if(rel==='assets/core/workbench-state.d.ts'&&file.isFile())continue;
       if(EXCLUDED_CORE_MODULES.includes(rel)&&file.isFile())continue;
+      // 忽略目录里的历史分块与无关文件，工作台分块只按实际依赖清单发布。
+      if(rel==='assets/chunks'&&file.isDirectory())continue;
       if(file.isDirectory())await copyTree(rel,extensions);
       else if(file.isFile() && extensions.has(extname(file.name).toLowerCase())){
         await copy(rel);
@@ -73,7 +76,13 @@ async function buildStaticSite(out){
   await writeFile(resolve(out,'content/search-pinyin.json'),pinyinManifest.trimEnd(),'utf8');
   await writeFile(resolve(out,'content/assets.index.json'),indexManifest.trimEnd(),'utf8');
   for(const shard of detailShards)await writeFile(resolve(out,'content',shard.name),shard.contents.trimEnd(),'utf8');
+  const {files,initial}=workbenchGraph(ROOT);
   await copyTree('assets',webAssets);
+  for(const rel of files.keys()){
+    if(rel===workbenchEntry)continue;
+    await copy(rel);
+    versionedAssets.push(rel);
+  }
   await copyTree('content/tokens',tokenAssets);
   const included=new Set();
   const sourceFilePaths=new Set();
@@ -129,13 +138,23 @@ async function buildStaticSite(out){
   }
   html=html.replace('href="./assets/styles.css"',`href="./assets/styles.${assetRevision}.css"`);
   html=html.replace('src="./assets/app.js"',`src="./assets/app.${assetRevision}.js"`);
+  // 在解析 HTML 时并行取静态依赖，不让浏览器逐层发现模块。按需面板不生成预加载标签。
+  const preloads=[...initial].map(file=>'<link rel="modulepreload" href="./'+file+'?v='+assetRevision+'">');
+  html=html.replace('</head>',preloads.join('\n  ')+'\n</head>');
   await writeFile(htmlPath,html,'utf8');
   await writeFile(resolve(out,`assets/styles.${assetRevision}.css`),bundledStyles,'utf8');
 
   // 保持依赖图中的所有 JS 模块使用本次构建的相同指纹；源仓库代码保持原样。
   function withRevision(importSource){
-    return importSource.replace(/(\bfrom\s*['"])(\.[^'"]+\.(?:js|mjs))(['"])/g,
-      (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote);
+    return importSource
+      .replace(/(\bfrom\s*['"])(\.[^'"]+\.(?:js|mjs))(['"])/g,
+        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote)
+      .replace(/(\bimport\s*\(\s*['"])(\.[^'"]+\.js)\?retry=(['"]\+attempt\))/g,
+        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+'&retry='+quote)
+      .replace(/(\bimport\s*\(\s*['"])(\.[^'"]+\.(?:js|mjs))(['"]\s*\))/g,
+        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote)
+      .replace(/(\bimport\s*['"])(\.[^'"]+\.(?:js|mjs))(['"])/g,
+        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote);
   }
   for(const relative of versionedAssets.filter(path=>/\.(?:js|mjs)$/.test(path))){
     const source=await readFile(resolve(out,relative),'utf8');

@@ -42,18 +42,18 @@ export function VirtualProjectList({ items, jump, selectedId, scrollRoot, densit
         // 在同一个统一窗口中重排、折叠、密度切换时恢复首个可视资产/组标题。
         // 分组内嵌小窗口不控制共享滚动容器，避免多个窗口竞争。
         const previous = previousLayout.current;
-        if (!previous && sessionKey && !grouped && host.current) {
-            const anchor = readDirectoryAnchor(sessionKey);
-            if (anchor && items.some(item => item.id === anchor.id)) {
+        if (!grouped && host.current) {
+            const changed = previous && (previous.items !== items || previous.rowHeight !== rowHeight);
+            const anchor = changed ? savedAnchor.current : !previous && sessionKey ? readDirectoryAnchor(sessionKey) : null;
+            if (anchor && (previous || items.some(item => item.id === anchor.id))) {
                 const offset = host.current.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - scrollRoot.clientTop + scrollRoot.scrollTop;
-                scrollRoot.scrollTo({ top: offset + restoreVirtualScroll(items, anchor, rowHeight) });
+                const top = restoreVirtualScroll(items, anchor, rowHeight);
+                // 首行锚点也可能在容器的上内边距下方。补齐详情时保留这段空白，避免整列上移。
+                if (top > 0 || scrollRoot.scrollTop > offset)
+                    scrollRoot.scrollTo({ top: top > 0 ? offset + top : 0 });
             }
         }
         window.addEventListener('pagehide', persist);
-        if (!grouped && previous && savedAnchor.current && (previous.items !== items || previous.rowHeight !== rowHeight) && host.current) {
-            const offset = host.current.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - scrollRoot.clientTop + scrollRoot.scrollTop;
-            scrollRoot.scrollTo({ top: offset + restoreVirtualScroll(items, savedAnchor.current, rowHeight) });
-        }
         previousLayout.current = { items, rowHeight };
         // 初次布局直接采样，后续滚动与 ResizeObserver 使用 rAF 合并。
         sync();

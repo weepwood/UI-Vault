@@ -13,6 +13,25 @@
 - 选中资产的分片和回退清单都失败时，保留真实预览，在项目说明中重试。AI 参考复制须等正文到齐。
 - 浏览器性能测量把首个全文查询的清单大小与等待耗时单列。连续检索使用完整目录，保留逐查询的有序 ID 摘要与输入至渲染采样。
 
+## 2026-12-27 · 工作台模块重试与首屏预算
+
+- 用共享的动态导入函数和 `usePanelModule` 接替 12 月 24 日方案中的 `React.lazy`。首次指向、聚焦或打开入口时加载，保留慢连接中已经输入的文字，取消后忽略迟到结果。请求失败后重试使用新的 URL，避免浏览器复用失败的模块记录。
+- 保留主线的 AI 复制、搜索结果行复用和预览生命周期。两处 AI 入口共享一个模块。首屏只预加载静态依赖，初始 gzip 上限 150 KiB，全部工作台 JS 仍受原始 600 KiB 和 gzip 192 KiB 限制。
+- 生成目录按上轮清单和内容摘要清理。构建遇到同名手工文件会停止，发布只包含当前入口可达的模块。补齐目录详情或恢复会话时保持首行留白和滚动位置。
+
+## 2026-12-24 · 主包按需拆分与首屏 JS 预算（Phase 1）
+
+- **问题**：`assets/react-workbench.js` 为单一 esbuild 产物（585,585 B 原始 / 180,146 B gzip），设置页、命令搜索、项目说明弹窗、源码高亮、实时参数栏与 AI 参考资料全部进入首屏主包，超过 150 KiB gzip 的首屏 JS 预算；新增功能只能持续推高主包。
+- **决定**：
+  - `scripts/build-react.mjs` 对主工作台启用 `splitting: true`，入口保持 `assets/react-workbench.js`，按需块输出到 `assets/chunks/[name]-[hash].js`，每次构建前清理旧块；`.gitignore` 与 ESLint 忽略该产物目录。
+  - `react-workbench.tsx` 用 `React.lazy` + 动态 `import()` 延迟加载 `CompactSearchPanel`、`ProjectDialog`、`ParameterDock`、`SettingsPanel`；弹窗、设置与参数栏首次打开后保留挂载，首屏不渲染也不请求对应块。新增 `ParameterDock.tsx` 承载原参数栏 JSX、`motionOptionsFor` 与 `DemoParameterPanel`/`ParameterDockResize`，主入口不再静态引入这些模块。设置入口在悬停/聚焦时预取设置块。
+  - 新增轻量 `AIQuickCopy.tsx`：顶栏按钮与禁用态保持同步渲染，点击时才动态加载 `core/ai-context.js`（含参考校验）；以 promise 形式把文本传给 `writePreparedClipboard`，剪贴板写入仍在点击手势内发生，不扩大首屏依赖。
+  - `scripts/build.mjs` 的 `withRevision` 扩展为同时版本化 `import ... from`、动态 `import()` 与副作用 `import` 的相对 JS 路径；`scripts/check-dist.mjs` 校验静态与动态模块引用都带同一构建指纹、所有分块可达、按需块不进入首屏静态闭包，并校验不存在未被引用的陈旧分块。
+  - `scripts/lib/performance-budget.mjs` 的 `readBudgetedAssets` 改为递归统计入口与静态共享块（不跟随动态 `import()`）：原始合计 ≤ 600 KiB、gzip 合计 ≤ 150 KiB；`tests/performance-budget.test.mjs` 新增「只统计入口与静态共享块、动态懒加载块不计入」边界夹具（副作用导入计入、越界引用和缺失静态块直接失败）。
+  - Chromium 回归新增 `verify_lazy_panel_chunks`：首屏不请求 `SettingsPanel` / `CompactSearchPanel` / `ProjectDialog` / `ParameterDock` / `ai-context` 任一按需块；搜索、项目说明、实时参数、AI 复制、设置首次打开各只请求一次且交互与剪贴板正常；调整设置页用例等待新面板标题后再断言。
+- **替代**：单个 React bundle 首屏加载全部面板（585,585 B / gzip 180,146 B）；`readBudgetedAssets` 只看 `react-workbench.js` 单文件且 gzip 上限 192 KiB。
+- **验证**：`npm run types:sync`（184 个兼容产物）、`npm run react:build`、`node scripts/build.mjs`、`npm run check-dist`（首屏 JS 444,995 B 原始 / gzip 143,481 B，10 个首屏静态块，16 个分块中 7 个按需块）；`tests/performance-budget.test.mjs` 11/11 与全量单测通过；`npm run lint`、`npm run typecheck`、`node scripts/design-audit.mjs`、`npm run validate`；Chromium 回归 `verify_lazy_panel_chunks`、`verify_live_parameter_dock`、`verify_ai_reference`、`verify_settings_popover_boundaries`、`verify_favorites_backup`、`verify_directory_url_state`、`verify_sidebar_collapse`、`verify_compact_search_and_fixed_icons`、`verify_search_palette_motion`、`verify_search_experience`、`verify_search_syntax_and_actions`、`verify_search_row_continuity`、`verify_catalog_layering`、`verify_startup_and_short_shell`、`verify_catalog_and_source_recovery`、`verify_synthetic_grouped_directory`、`verify_directory_session_and_search_limit` 等通过；`verify_dialog_tab_motion`、`verify_dialog_close_motion`、`verify_foundation_parameters`、`verify_effect_parameters`、`verify_warm_layout_parameters`、`verify_parameter_readiness`、`verify_project_operations`、`verify_workbench_surface_states` 通过。
+
 ## 2026-12-24 · 目录数据分层：首屏索引与 16 桶按需详情（Phase 1）
 
 - **问题**：`content/assets.json` 为 951,708 B（gzip 274,944 B），首屏一次下载全部简介与复用说明；详情正文只在选中资产后的项目说明、AI 参考资料与知识记录中需要。

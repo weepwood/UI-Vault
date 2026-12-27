@@ -1,10 +1,8 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { motionOptionsFor } from '../assets/core/motion-playground.js';
 import { snapshotRow } from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import { ProjectRow, ProjectList } from './components/ProjectList.jsx';
 import { CategoryNavigation } from './components/CategoryNavigation.jsx';
-import { CompactSearchPanel } from './components/CompactSearchPanel.jsx';
 // React 单根通过 Portals 接管所有交互区域。
 // ProjectRow、ProjectList、CategoryNavigation、SearchField 拆到 src/components/，
 // 主站与组件展厅（demos/components/workbench-system/）共用同一实现。
@@ -25,14 +23,13 @@ import { selectAssetVersion } from '../assets/core/asset-versions.js';
 import { projectById, projectAssetCount } from '../assets/core/projects.js';
 import { PreviewToolbar } from './components/PreviewToolbar.jsx';
 import { PreviewFrame } from './components/PreviewFrame.jsx';
-import { ProjectDialog } from './components/ProjectDialog.jsx';
-import { DemoParameterPanel } from './components/DemoParameterPanel.jsx';
-import { ParameterDockResize } from './components/ParameterDockResize.jsx';
 import { isMotionDemo, parameterSchemaFor } from '../assets/core/demo-parameters.js';
-import { SettingsPanel } from './components/SettingsPanel.jsx';
 import { closeDropdowns } from '../assets/core/dropdown.js';
 import { getExternalLinkNotice } from '../assets/core/external-link-message.js';
 import { readNavCollapsed, saveNavCollapsed, NAV_COLLAPSED_KEY } from '../assets/core/sidebar-collapse.js';
+import { usePreviewInfo } from './usePreviewInfo.js';
+import { usePanelModule, DialogPending, PanelPending, trapSearchTab } from './components/PanelLoader.jsx';
+import { loadSettingsPanel, loadSearchPanel, loadProjectDialog, loadParameterDock, preloadPanel } from './panelModules.js';
 const EMPTY_PALETTE_RESULTS = Object.freeze([]);
 const EMPTY_PALETTE_SUGGESTIONS = Object.freeze([]);
 function WorkbenchPortals({ nodes }) {
@@ -51,6 +48,9 @@ function WorkbenchPortals({ nodes }) {
     const activePrivateView = privateView.assetId === selected?.id ? selected?.privateViews?.find(v => v.id === privateView.id) : null;
     const previewAsset = activePrivateView && effectiveAsset ? { ...effectiveAsset, preview: activePrivateView.preview, privateLive: true } : effectiveAsset;
     const settingsActive = state.view === 'settings';
+    const settingsModule = usePanelModule(settingsActive, loadSettingsPanel);
+    const SettingsPanel = settingsModule.value?.SettingsPanel;
+    const pageInfo = usePreviewInfo(previewAsset);
     const previewAssetId = previewAsset?.source === 'external' ? previewAsset.id : null;
     const externalEvidence = useMemo(() => snapshotRow(previewHealthSnapshot, previewAssetId), [previewHealthSnapshot, previewAssetId]);
     const notLibrary = settingsActive;
@@ -64,6 +64,8 @@ function WorkbenchPortals({ nodes }) {
     if (dialogState.key !== dialogKey)
         setDialogState({ key: dialogKey, open: false });
     const dialogOpen = dialogState.open;
+    const dialogModule = usePanelModule(dialogOpen, loadProjectDialog);
+    const ProjectDialog = dialogModule.value?.ProjectDialog;
     // 来源按生效版本确定，数量始终来自完整目录，与筛选和弹窗开关无关。
     const projectId = effectiveAsset?.projectId;
     const project = useMemo(() => projectById(state.projects, projectId), [state.projects, projectId]);
@@ -72,18 +74,51 @@ function WorkbenchPortals({ nodes }) {
     const relatedThemes = useMemo(() => dialogOpen ? relatedThemeAssets(effectiveAsset, state.assets) : [], [dialogOpen, effectiveAsset, state.assets]);
     const dockKey = dialogKey + '|' + (effectiveAsset?.preview || '');
     const defaultDock = isMotionDemo(effectiveAsset);
-    const motionOptions = useMemo(() => motionOptionsFor(state.assets), [state.assets]);
     const [dockState, setDockState] = useState({ key: dockKey, open: defaultDock });
     if (dockState.key !== dockKey)
         setDockState({ key: dockKey, open: defaultDock });
     const dockOpen = dockState.open && !notLibrary && Boolean(parameterSchemaFor(effectiveAsset));
+    const dockModule = usePanelModule(dockOpen, loadParameterDock);
+    const ParameterDock = dockModule.value?.ParameterDock;
     const closeDock = () => setDockState({ key: dockKey, open: false });
+    const focusDock = useRef(false);
+    const openDock = () => {
+        setDialogOpen(false);
+        focusDock.current = true;
+        setDockState({ key: dockKey, open: true });
+    };
+    useLayoutEffect(() => {
+        if (!dockOpen) {
+            focusDock.current = false;
+            return;
+        }
+        if (!ParameterDock || !focusDock.current)
+            return;
+        const frame = requestAnimationFrame(() => {
+            document.getElementById('parameter-dock-title')?.focus({ preventScroll: true });
+            focusDock.current = false;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [ParameterDock, dockOpen, dockKey]);
     useLayoutEffect(() => {
         nodes.parameterDock.toggleAttribute('hidden', !dockOpen);
         if (dockOpen)
             nodes.parameterDock.scrollTo(0, 0);
     }, [nodes, dockOpen, dockKey]);
     const setDialogOpen = useCallback((value) => setDialogState({ key: dialogKey, open: Boolean(value) }), [dialogKey]);
+    const cancelPendingDialog = useCallback(() => setDialogOpen(false), [setDialogOpen]);
+    useEffect(() => {
+        if (!dialogOpen || ProjectDialog)
+            return;
+        const onKey = (event) => {
+            if (event.key === 'Escape' && !event.isComposing) {
+                event.preventDefault();
+                cancelPendingDialog();
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [dialogOpen, ProjectDialog, cancelPendingDialog]);
     const onDialogChange = useCallback((value) => setDialogOpen(Boolean(value)), [setDialogOpen]);
     const onMenuToggle = useCallback(() => menu(!state.menuOpen), [menu, state.menuOpen]);
     useLayoutEffect(() => {
@@ -156,6 +191,19 @@ function WorkbenchPortals({ nodes }) {
         });
     }, [menu, settingsActive]);
     const { searchMounted, compactSearchOpen, setCompactSearchOpen, compactSearchInputRef, searchInputMode, paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, recentSearches, rememberSearch, pinyinIndex, openPalette, closePalette, finishSearchExit } = useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus });
+    const searchModule = usePanelModule(compactSearchOpen, loadSearchPanel);
+    // 加载完成时不要替换正在组词的输入框，否则浏览器会先提交拼音，再追加候选字。
+    const [composing, setComposing] = useState(false);
+    if (composing && !compactSearchOpen)
+        setComposing(false);
+    const CompactSearchPanel = composing ? undefined : searchModule.value?.CompactSearchPanel;
+    // 组件未就绪时没有退场动画，退出后也要停止检索。快速重开会取消本次收尾。
+    useEffect(() => {
+        if (!searchMounted || compactSearchOpen || CompactSearchPanel)
+            return;
+        const frame = requestAnimationFrame(finishSearchExit);
+        return () => cancelAnimationFrame(frame);
+    }, [searchMounted, compactSearchOpen, CompactSearchPanel, finishSearchExit]);
     const [revealTarget, setRevealTarget] = useState(null);
     const paletteParsed = useMemo(() => searchMounted ? parseSearchQuery(paletteQuery, state.labels, state.assets.length ? state.assets : undefined) : EMPTY_PARSED_QUERY, [searchMounted, paletteQuery, state.labels, state.assets]);
     const fullText = useFullText(app, compactSearchOpen ? paletteParsed.text : '');
@@ -240,7 +288,13 @@ function WorkbenchPortals({ nodes }) {
         if (notLibrary || menuOpen)
             closeDropdowns();
     }, [nodes, settingsActive, notLibrary, menuOpen, mobile]);
-    useLayoutEffect(() => {
+    useEffect(() => {
+        if (!settingsActive || !SettingsPanel)
+            return;
+        const frame = requestAnimationFrame(() => document.getElementById('settings-title')?.focus({ preventScroll: true }));
+        return () => cancelAnimationFrame(frame);
+    }, [settingsActive, SettingsPanel]);
+    useEffect(() => {
         if (menuOpen && !nodes.rail.contains(document.activeElement))
             nodes.dismiss.focus({ preventScroll: true });
     }, [nodes, menuOpen]);
@@ -339,7 +393,16 @@ function WorkbenchPortals({ nodes }) {
         };
     }, [nodes]);
     return <>
-    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} searchingDetails={fullText.pending} retrySearch={fullText.retry} value={paletteQuery} onChange={setPaletteQuery} queryText={paletteParsed.text} tokens={paletteParsed.tokens} suggestions={paletteSuggestions} recentSearches={recentSearches} favorites={state.favorites} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={retryCatalog} onToggleFavorite={favorite} onLocate={locatePaletteItem} onApplySearch={setPaletteQuery} onClose={closePalette} onChoose={id => {
+    {compactSearchOpen && !CompactSearchPanel && createPortal(<div className="command-palette-overlay" data-search-open="true">
+        <section className="command-palette-panel" role="dialog" aria-label="打开全局搜索" aria-modal="true" onKeyDown={trapSearchTab}>
+          <div className="command-palette-field">
+            <UIIcon name="search"/>
+            <input id="pending-search-input" onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { setPaletteQuery(event.currentTarget.value); setComposing(false); }} autoFocus aria-label="全局搜索项目" value={paletteQuery} maxLength={160} placeholder="搜索项目、设计风格或技术栈…" autoComplete="off" onChange={event => setPaletteQuery(event.target.value)}/>
+          </div>
+          <PanelPending name="搜索" failed={searchModule.failed} retry={searchModule.retry} close={() => closePalette(true)}/>
+        </section>
+      </div>, document.body)}
+    {searchMounted && CompactSearchPanel && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} searchingDetails={fullText.pending} retrySearch={fullText.retry} value={paletteQuery} onChange={setPaletteQuery} queryText={paletteParsed.text} tokens={paletteParsed.tokens} suggestions={paletteSuggestions} recentSearches={recentSearches} favorites={state.favorites} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={retryCatalog} onToggleFavorite={favorite} onLocate={locatePaletteItem} onApplySearch={setPaletteQuery} onClose={closePalette} onChoose={id => {
                 if (paletteQuery.trim())
                     rememberSearch(paletteQuery);
                 setCommandRecent(ids => addCommandRecent(id, ids));
@@ -352,38 +415,30 @@ function WorkbenchPortals({ nodes }) {
     {createPortal(<CategoryNavigation categories={state.categories} current={state.category} settingsActive={notLibrary} onChange={id => filter('category', id)}/>, nodes.categories)}
     {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
     {createPortal(<ProjectList items={filtered} browse={browse} labels={state.labels} selectedId={selected?.id} onSelect={onSelect} query={state.query} projects={state.projects} groupByProject={state.sort === 'project'} groupBy={state.groupBy} scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density} loading={state.loading} reveal={revealTarget}/>, nodes.gallery)}
-    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} loading={state.loading} error={state.error} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { closeDock(); if (selected)
-            setDialogOpen(true); }} parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset) ? () => { if (dockOpen)
+    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} loading={state.loading} error={state.error} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { if (selected) {
+            preloadPanel(loadProjectDialog);
             closeDock();
-        else {
-            setDialogOpen(false);
-            setDockState({ key: dockKey, open: true });
-            requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true }));
-        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify} detailReady={detailReady}/>, nodes.topbar)}
+            setDialogOpen(true);
+        } }} parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset) ? () => { if (dockOpen)
+            closeDock();
+        else
+            openDock(); } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify} detailReady={detailReady}/>, nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
-    {createPortal(dockOpen && effectiveAsset && <div className="parameter-dock-inner">
-      <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock ? '实时参数' : '实时参数 · ' + effectiveAsset.title}</strong>
-        {defaultDock && <select className="motion-switch" aria-label="切换可调组件" value={effectiveAsset.id} onChange={event => onSelect(event.target.value)}>
-          {motionOptions.map(([group, items]) => <optgroup key={group} label={group}>
-            {items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-          </optgroup>)}
-        </select>}
-        {defaultDock && <button type="button" className="motion-source" onClick={() => setDialogState({ key: dialogKey, open: true, source: true })}><UIIcon name="code-xml"/>源码</button>}<button type="button" aria-label="关闭实时参数" onClick={() => { closeDock(); (document.getElementById('preview-parameters') || document.getElementById('preview-info'))?.focus({ preventScroll: true }); }}><UIIcon name="x"/></button></div>
-      <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing onCopy={copyText}/>
-    </div>, nodes.parameterDock)}
-    {createPortal(<SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference} onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen} favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}/>, nodes.settings)}
+    {createPortal(dockOpen && effectiveAsset && (ParameterDock ? <ParameterDock dock={nodes.parameterDock} dockKey={dockKey} asset={effectiveAsset} assets={state.assets} defaultDock={defaultDock} onSelect={onSelect} notify={notify} onCopyText={copyText} onSource={() => setDialogState({ key: dialogKey, open: true, source: true })} onClose={() => { closeDock(); (document.getElementById('preview-parameters') || document.getElementById('preview-info'))?.focus({ preventScroll: true }); }}/> :
+            <PanelPending name="实时参数" failed={dockModule.failed} retry={dockModule.retry} close={closeDock}/>), nodes.parameterDock)}
+    {createPortal(SettingsPanel ? <SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference} onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen} favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}/> : settingsActive && <PanelPending name="设置" failed={settingsModule.failed} retry={settingsModule.retry} close={() => openView('library')}/>, nodes.settings)}
     {createPortal(<>
-      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings" aria-label="打开工作台设置" title="设置" aria-current={settingsActive ? 'page' : undefined} onClick={event => {
+      <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings" aria-label="打开工作台设置" title="设置" aria-current={settingsActive ? 'page' : undefined} onPointerEnter={() => preloadPanel(loadSettingsPanel)} onFocus={() => preloadPanel(loadSettingsPanel)} onClick={event => {
                 event.preventDefault();
                 menu(false);
                 openView('settings');
                 setDialogOpen(false);
-                requestAnimationFrame(() => document.getElementById('settings-title')?.focus({ preventScroll: true }));
             }}>
       <UIIcon name="settings"/><span>设置</span>
     </a></>, nodes.sidebarDestinations)}
     {createPortal(notice, nodes.toast)}
-    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
+    {dialogOpen && !ProjectDialog && createPortal(<DialogPending name="项目说明" root={nodes.dialog} failed={dialogModule.failed} retry={dialogModule.retry} close={cancelPendingDialog}/>, nodes.dialog)}
+    {ProjectDialog && dialogModule.value && <ProjectDialog root={nodes.dialog} AIContextPanel={dialogModule.value.AIContextPanel} pageInfo={pageInfo} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={openDock}/>}
   </>;
 }
 /**

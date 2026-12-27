@@ -3,6 +3,7 @@ import type {MouseEvent as ReactMouseEvent} from 'react';
 import {readCommandRecent,readRecentSearches,addRecentSearch} from './core/global-search.js';
 import {decodePinyinIndex} from './core/search-pinyin.js';
 import type {PinyinIndex} from './core/search-pinyin.js';
+import {loadSearchPanel,preloadPanel} from './panelModules.js';
 import {resolveAsset} from './core/render.js';
 
 // 全局搜索命令面板的开关、焦点归还与快捷键。弹层是 body portal，
@@ -51,6 +52,8 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
     return ()=>background.forEach((node,index)=>node.toggleAttribute('inert',states[index]));
   },[nodes,compactSearchOpen]);
   const openPalette=useCallback((event?:ReactMouseEvent<HTMLElement>)=>{
+    // 快捷键和触屏可能没有 hover/focus，先启动请求，再更新弹层状态。
+    preloadPanel(loadSearchPanel);
     cancelAnimationFrame(searchFocusFrame.current);
     // Chromium 的 MouseEvent 带有 pointerType / sourceCapabilities，标准类型里没有声明。
     const native=event?.nativeEvent as (MouseEvent&{pointerType?:string;sourceCapabilities?:{firesTouchEvents:boolean}})|undefined;

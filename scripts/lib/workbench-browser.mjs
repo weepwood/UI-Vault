@@ -179,14 +179,15 @@ export async function cancellation(page,current,previous){
 
 async function runScenario(browser,data,row){
   const targets=data.switchIds.map(id=>data.assets.find(asset=>asset.id===id));
-  const allowed=new Set(['content/assets.json',pinyinPath,...data.detailPaths,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
+  const lazy=data.lazyModules();
+  const allowed=new Set([...lazy,'content/assets.json',pinyinPath,...data.detailPaths,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
     'content/preview-health.json','assets/source-highlight-worker.js',...targets.flatMap(a=>[a.preview,a.designGuidePath])]);
   const cold=[],errors=[];
   const result=row.browser={status:'running',switches:[],errors};
   for(let pass=0;pass<browserSampling.coldContexts;pass++){
     const context=await browser.newContext(browserSettings);
     const details=[];
-    let textStarted=false,fullRequests=0;
+    let textStarted=false,fullRequests=0,interacting=false;
     try{
       await context.addInitScript(blockServiceWorkers);
       await context.route('**/*',async route=>{
@@ -197,6 +198,7 @@ async function runScenario(browser,data,row){
           fullRequests++;
           if(!textStarted||fullRequests!==1)errors.push('unexpected-full-manifest');
         }
+        if(!interacting&&lazy.has(path))errors.push('unexpected-startup-chunk');
         if(data.detailPaths.has(path))details.push(path);
         else if(new URL(url).pathname.startsWith('/content/assets.detail-'))errors.push('unexpected-detail');
         if(!path)return route.abort();
@@ -223,6 +225,7 @@ async function runScenario(browser,data,row){
       await page.locator('#preview-favorite').click();
       await page.waitForSelector('#preview-favorite[aria-pressed="true"]');
       result.afterFavorite=await frameState(page);
+      interacting=true;
       const timings=await searchTimings(page,row.search.queries,data.pinyinProbe,()=>{textStarted=true;});
       result.inputToRender=timings.inputToRender;
       result.firstFullText={...data.fullTextBytes,elapsedMs:timings.firstQueryMs};

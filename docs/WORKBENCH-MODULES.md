@@ -48,6 +48,8 @@ favorites.js -> localStorage (收藏)
 
 `useWorkbench` 首屏优先请求 `content/assets.index.json`，索引不可用时回退 `content/assets.json`；选中资产后按 `detailShardOf(id)` 拉取对应详情分片并合并到 `state.assets`，失败时用完整清单一次性补齐。普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
 
+入口 `assets/react-workbench.js` 与静态依赖由构建生成的 `modulepreload` 链接并行加载。`src/typed/panelModules.ts` 提供搜索、设置、参数、项目说明和 AI 资料五个模块的加载函数。聚焦、指向和打开入口复用请求。项目说明同时加载 AI 资料模块，顶栏的 `AIQuickCopy` 复用该模块，剪贴板写入仍由点击触发。`usePanelModule` 管理各面板的加载、取消与重试，延迟响应不会重新打开已关闭的面板。预览信息由 `usePreviewInfo` 维护，独立于弹窗代码的下载与挂载。
+
 项目说明由 `project-dialog.js` 管理独立源码请求的中断与延迟响应检查。移动端菜单状态由 `mobile-navigation.js` 维护，路由模块仅修改 History API 中的 URL，页面是否显示/隐藏仍由主工作台协调。这种分层确保视图切换不会被路由层误当成“重建 iframe”。
 
 会话状态沿用 `filterAssets()` 支持的扁平字段结构，避免一次迁移中改写资源索引协议。`changeCatalogFilter` 使快捷模式互斥；`activateAsset` 在重复选中同一 ID 时返回 `false`，以保留 iframe 状态。工作台仍只有在真实资源切换时才更新 iframe HTML。

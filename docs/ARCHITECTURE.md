@@ -77,7 +77,8 @@ Registry 安装、项目运维和设计知识工作流已冻结。主工作台�
 ## 源码与设计基础
 
 - `assets/styles.css` 和 `assets/ui/*.css` 提供工作台样式，[DESIGN.md](../DESIGN.md) 记录当前设计规则。
-- `npm run react:build` 还单独打包工作台组件展厅、交互示例、Ant Design 与 Material Web 图鉴。这些入口使用独立脚本，不并入工作台主包。`assets/react-workbench.js`、`assets/source-highlight-worker.js`、`assets/showcase/` 和两个 `assets/style-atlas/*-demo.js` 均为忽略入库的构建产物。
+- `npm run react:build` 还单独打包工作台组件展厅、交互示例、Ant Design 与 Material Web 图鉴。这些入口使用独立脚本，不并入工作台主包。`assets/react-workbench.js`、`assets/chunks/`、`assets/source-highlight-worker.js`、`assets/showcase/` 和两个 `assets/style-atlas/*-demo.js` 均为忽略入库的构建产物。
+- 工作台预加载入口与静态依赖。`panelModules.ts` 在用户指向、聚焦或打开相应入口时加载设置、命令搜索、项目说明、实时参数和 AI 资料模块。构建只发布入口实际引用的代码块，预加载、静态与动态引用及重试使用同一版本指纹。
 - `subprojects/ui-foundation-kit/` 提供跨项目 Token 与样式基础，不应直接与业务型 Workbench 组件混同。
 - `demos/components/workbench-system/` 展示工作台真实 React 组件，避免生产组件和展示代码分叉。
 - 多文件 Demo 使用 `sourceFiles` 显式列出允许查看/下载的文件；`copyable:true` 仅用于真正自包含的单文件 HTML。

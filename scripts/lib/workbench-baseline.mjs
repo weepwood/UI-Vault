@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {ROOT,safeRelativePath,formatAssetDetailShards} from './catalog.mjs';
 import {cssReferences,pageReferences} from './site-entries.mjs';
+import {workbenchGraph} from './workbench-chunks.mjs';
 import {moduleReferences} from './module-graph.mjs';
 import {encodeAssetManifest,encodeAssetIndex,decodeAssetIndex,decodeAssetManifest,detailShardOf,detailShardPath} from '../../assets/core/catalog-manifest.js';
 import {catalogFacetOptions,createCatalogFacetMatcher,filterAssets,validateRuntimeCatalog} from '../../assets/core/catalog.js';
@@ -85,6 +86,8 @@ export async function datasets(mode){
   const real=decodeAssetManifest(JSON.parse(full));
   if(real.some(item=>item.privateSnapshot||item.privateLive||item.id.startsWith('private-')))throw Error('拒绝测量私有目录');
   const synthetic=syntheticAssets(real);
+  let graph;
+  const lazyModules=()=>{graph??=workbenchGraph(root);return graph.lazy;};
   const make=(kind,manifest,queries,technology,aiIds,switchIds)=>{
     const raw=[manifest,categories,projects].map(data=>data.toString());
     const [encoded,cats,projectList]=raw.map(data=>JSON.parse(data));
@@ -109,7 +112,7 @@ export async function datasets(mode){
     fixtures.set(pinyinPath,index);
     fixtures.set('content/assets.json',fullText);
     const read=path=>fixtures.get(path)??localFile(root,path);
-    return {kind,raw,read,assets,complete,detailPaths,fullTextBytes:{bytes:fullText.length,gzipBytes:gzipSync(fullText).length},labels,queries,pinyin,pinyinProbe:{query:probe,firstId},technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
+    return {kind,raw,read,assets,complete,detailPaths,lazyModules,fullTextBytes:{bytes:fullText.length,gzipBytes:gzipSync(fullText).length},labels,queries,pinyin,pinyinProbe:{query:probe,firstId},technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
   };
   return [
     make('real',source,['glass','液态','React','command palette','布局','unknown-zz'],'React',

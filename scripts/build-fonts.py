@@ -25,7 +25,7 @@ BASE = f"https://raw.githubusercontent.com/lxgw/975Yuan/{UPSTREAM}/"
 # Two weight tiers: regular (400) covers 400-599, bold (700) covers 600-900.
 WEIGHTS = {400: "LXGW975YuanSC-400W.ttf", 700: "LXGW975YuanSC-700W.ttf"}
 WEIGHT_RANGES = {400: (400, 599), 700: (600, 900)}
-VERS = f"{fontTools.__version__}/{UPSTREAM}/v3"
+VERS = f"{fontTools.__version__}/{UPSTREAM}/v4"
 GROUPS = ("latin", "ui-core", "ui-tail", "common")
 INITIAL_GROUPS = {"latin", "ui-core"}
 INITIAL_BUDGET = 500 * 1024
@@ -188,9 +188,9 @@ def build_subsets(stage: Path):
         data = download("TTF/" + filename, source, 20_000_000)
         if data[:4] not in (b"\x00\x01\x00\x00", b"true", b"OTTO"):
             raise RuntimeError("Unexpected TTF header for " + filename)
-        font = TTFont(source, lazy=True)
-        available = set(font.getBestCmap())
-        font.close()
+        with TTFont(source, lazy=True) as font:
+            available = set(font.getBestCmap())
+            modified = font["head"].modified
         low, high = WEIGHT_RANGES[weight]
         for name in GROUPS:
             chars = groups[name] & available
@@ -198,17 +198,16 @@ def build_subsets(stage: Path):
                 raise RuntimeError(f"Missing glyphs in {filename}/{name}")
             result_name = f"975yuan-{weight}-{name}.woff2"
             result_path = stage / result_name
-            original = TTFont(source)
-            options = subset.Options()
-            options.flavor = "woff2"
-            options.recalc_timestamp = False
-            subsetter = subset.Subsetter(options=options)
-            subsetter.populate(unicodes=chars)
-            subsetter.subset(original)
-            original.flavor = "woff2"
-            original.save(result_path)
-            original.close()
+            # 保存时 TTFont 自行决定是否更新时间戳。保留上游时间，避免同一输入刷新全站版本。
+            with TTFont(source, recalcTimestamp=False) as original:
+                subsetter = subset.Subsetter(options=subset.Options())
+                subsetter.populate(unicodes=chars)
+                subsetter.subset(original)
+                original.flavor = "woff2"
+                original.save(result_path)
             with TTFont(result_path) as verified:
+                if verified["head"].modified != modified:
+                    raise RuntimeError("Unexpected build timestamp in " + result_name)
                 if verified.flavor != "woff2" or not chars.issubset(verified.getBestCmap()):
                     raise RuntimeError("Bad WOFF2 subset " + result_name)
             length = result_path.stat().st_size

@@ -1,6 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
+import { loadSearchPanel, loadProjectDialog, loadParameterDock, preloadPanel } from '../panelModules.js';
 import { useState } from 'react';
-import { AIQuickCopy } from './AIContext.jsx';
+import { AIQuickCopy } from './AIQuickCopy.jsx';
 import { ViewportSwitcher } from './ViewportSwitcher.jsx';
 export { ViewportSwitcher }; // 兼容工作台组件展厅既有导入路径
 import { Icon, WorkbenchSelect } from './WorkbenchSelect.jsx';
@@ -32,12 +33,12 @@ export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, 
       <ViewportSwitcher mode={previewMode} customWidth={customWidth} onChange={onChangePreview} onCustomWidth={onCustomWidth} stageElement={stageElement} visible={asset?.source === 'local'}/>
       {(asset?.privateViews?.length) && <WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId || 'archive'} onChange={onPrivateView} options={[{ value: 'archive', label: '历史与源码' }, ...(asset.privateViews || []).map(v => ({ value: v.id, label: v.label || v.id }))]} icon="layers" className="select-field--version"/>}
       {versions.length > 0 && <WorkbenchSelect id="asset-version" label="切换设计版本" value={versionId} onChange={onChangeVersion} options={versionOptions} icon="layers" className="select-field--version"/>}
-      <button id="preview-search" className="topbar-search-action" type="button" aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K" aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={searchOpen} data-search-visible={searchVisible ? 'true' : 'false'} onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
-      {onParameters && <button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
+      <button id="preview-search" className="topbar-search-action" type="button" aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K" aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={searchOpen} data-search-visible={searchVisible ? 'true' : 'false'} onPointerEnter={() => preloadPanel(loadSearchPanel)} onFocus={() => preloadPanel(loadSearchPanel)} onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
+      {onParameters && <button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onPointerEnter={() => preloadPanel(loadParameterDock)} onFocus={() => preloadPanel(loadParameterDock)} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">
         {onCopyText && effectiveAsset && !effectiveAsset.privateSnapshot && <AIQuickCopy key={effectiveAsset.id + ":" + effectiveAsset.preview + ":" + versionId} asset={effectiveAsset} version={versionId} onCopyText={onCopyText} notify={notify} detailReady={detailReady}/>}
-        <button type="button" id="preview-info" className="info-action" aria-label="项目说明 / 源码" aria-haspopup="dialog" aria-controls="project-dialog" disabled={!asset} onClick={onInfo}>
+        <button type="button" id="preview-info" className="info-action" aria-label="项目说明 / 源码" aria-haspopup="dialog" aria-controls="project-dialog" disabled={!asset} onPointerEnter={() => preloadPanel(loadProjectDialog)} onFocus={() => preloadPanel(loadProjectDialog)} onClick={onInfo}>
           <Icon name="book-open"/><span>项目说明 / 源码</span>
         </button>
         <button type="button" id="preview-favorite" className="square-action" aria-label={(liked ? '取消收藏 ' : '收藏 ') + (asset?.title || '当前项目')} aria-pressed={liked} disabled={!asset} onClick={() => { onFavorite(); setFavoritePulse(count => count + 1); }}>

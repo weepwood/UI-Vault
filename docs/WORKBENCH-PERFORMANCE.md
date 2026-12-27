@@ -35,6 +35,8 @@ node scripts/measure-workbench.mjs --dist --browser --json > /tmp/ui-vault-run-2
 
 合成项共用同一预览和源码，重复字段使 gzip 压缩率偏高。它适合观察目录规模，不代表 5000 个不同 Demo 的网络成本。原 `benchmark-search.mjs` 的轮换样本和搜索微基准单独保留。两组的查询、命中分布不同，耗时比值不能直接解释为复杂度变化。
 
+构建预算和浏览器计时分开核对。`readBudgetedAssets` 按模块依赖统计工作台入口及静态依赖，gzip 上限 150 KiB。加入按需块后另外检查 600 KiB 原始和 192 KiB gzip 的总上限。启动测量还会统计 `app.js` 等外壳脚本，浏览器会拒绝首次交互前意外请求的按需模块。比较面板打开耗时时应注明是否已通过指针或焦点预取，区别于下述输入至结果可见的时间。
+
 ## 六组指标
 
 Node 预热 2 轮，正式采样 10 轮，分位数取升序第 `ceil(n × q)` 项。每组搜索纳入 6 个查询，共 60 个样本。小样本的 P95 可能就是最大值。浏览器按 1440 × 900、zh-CN、减少动态效果运行，使用 Playwright 本地响应夹具，启用离线模式并在每个文档初始化时阻止 Service Worker 注册。沙箱子页不读取受限的 navigator.serviceWorker，保留原始页面异常记录。

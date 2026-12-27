@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {readBudgetedAssets, readFirstScreenJsonBudget, FIRST_SCREEN_JSON_FILES, treeBytes} from '../scripts/lib/performance-budget.mjs';
 import {join} from 'node:path';
@@ -155,9 +155,9 @@ test('主包原始大小与 gzip 大小分别强制执行', t => {
   writeFontManifest(fonts, [{file: 'latin.woff2', bytes: 4, group: 'latin', initial: true}]);
   writeFileSync(bundle, Buffer.alloc(600 * KiB + 1, 32));
   assert.throws(() => readBudgetedAssets(out), /600 KiB/);
-  // 固定的难压缩数据，原始体积低于 600 KiB，压缩后仍超过 192 KiB。
+  // 固定的难压缩数据，原始体积低于 600 KiB，压缩后仍超过 150 KiB。
   writeFileSync(bundle, createHash('shake256', {outputLength: 256 * KiB}).update('budget').digest());
-  assert.throws(() => readBudgetedAssets(out), /gzip.*192 KiB/);
+  assert.throws(() => readBudgetedAssets(out), /gzip.*150 KiB/);
 });
 
 test('首屏目录 JSON 按 gzip 合计强制 140 KiB 预算，缺文件或损坏直接失败', t => {
@@ -176,4 +176,35 @@ test('首屏目录 JSON 按 gzip 合计强制 140 KiB 预算，缺文件或损�
   assert.throws(() => readFirstScreenJsonBudget(out), /无法解析/);
   writeFileSync(join(out, 'content', 'assets.index.json'), 'null');
   assert.throws(() => readFirstScreenJsonBudget(out), /结构无效/);
+});
+
+test('首屏 JS 预算只统计入口与静态共享块，动态懒加载块不计入', t => {
+  const {out, bundle, fonts} = stage(t);
+  const chunks = join(out, 'assets', 'chunks');
+  mkdirSync(chunks, {recursive: true});
+  writeFileSync(join(fonts, 'latin.woff2'), 'wOF2');
+  writeFontManifest(fonts, [{file: 'latin.woff2', bytes: 4, group: 'latin', initial: true}]);
+  const shared = join(chunks, 'shared-AAAAAAAA.js');
+  writeFileSync(shared, 'export const shared=1;');
+  const lazy = join(chunks, 'lazy-BBBBBBBB.js');
+  writeFileSync(lazy, Buffer.alloc(300 * KiB, 32));
+  writeFileSync(bundle, 'import{a}from"./chunks/shared-AAAAAAAA.js?v=0123456789abcdef";import("./chunks/lazy-BBBBBBBB.js?v=0123456789abcdef");console.log(a);');
+  const result = readBudgetedAssets(out);
+  assert.deepEqual(result.initialFiles.sort(), ['assets/chunks/shared-AAAAAAAA.js', 'assets/react-workbench.js']);
+  assert.equal(result.gzipBytes, gzipSync(readFileSync(bundle)).length + gzipSync(readFileSync(shared)).length);
+  assert.equal(result.rawBytes, readFileSync(bundle).length + readFileSync(shared).length);
+  assert.equal(result.bundle.length, statSync(bundle).size);
+  // 副作用导入属于首屏；越界静态引用必须失败。
+  writeFileSync(bundle, 'import"./chunks/shared-AAAAAAAA.js";import("./chunks/lazy-BBBBBBBB.js");');
+  assert.deepEqual(readBudgetedAssets(out).initialFiles.sort(), ['assets/chunks/shared-AAAAAAAA.js', 'assets/react-workbench.js']);
+  // 懒加载不能绕开全量预算。用合法 JS 固定压缩前后体积所在的区间。
+  const noise=createHash('shake256',{outputLength:208*KiB}).update('lazy').digest('base64');
+  writeFileSync(lazy,'export const data="'+noise+'";');
+  assert.throws(()=>readBudgetedAssets(out),/全部分块 gzip.*192 KiB/);
+  writeFileSync(lazy,Buffer.alloc(600*KiB,32));
+  assert.throws(()=>readBudgetedAssets(out),/全部分块.*600 KiB/);
+  writeFileSync(bundle, 'import{x}from"../outside.js";');
+  assert.throws(() => readBudgetedAssets(out), /发布目录外/);
+  writeFileSync(bundle, 'import"./chunks/missing-CCCCCCCC.js";');
+  assert.throws(() => readBudgetedAssets(out), {code: 'ENOENT'});
 });

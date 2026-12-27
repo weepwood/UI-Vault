@@ -1,4 +1,6 @@
 // AI 上下文来自当前有效资产及现有公开白名单；不读取知识索引、不执行参考文本。
+import {AIContextAbortError,canCopyAIContext} from './ai-context-policy.js';
+export {AIContextAbortError};
 import {safeSourcePath,approvedReferenceSource,readSourceText,SourceReadError} from './source-files.js';
 import {resolveVersionId,selectAssetVersion} from './asset-versions.js';
 import {componentFamilyOf} from './component-families.js';
@@ -45,7 +47,7 @@ function planFiles(asset:CatalogAsset,version:string){
 }
 
 export function aiContextPlan(input:CatalogAsset|null|undefined,requestedVersion:string='original'):AIContextPlan|null{
- if(!input||input.privateSnapshot||input.privateLive||typeof input.id!=='string'||input.id.startsWith('private-'))return null;
+ if(!canCopyAIContext(input))return null;
  // 有版本表时遵循工作台的无效版本回退规则，也兼容只提供当前有效资产和版本号的调用方。
  const version=input.versions?.length?resolveVersionId(input,requestedVersion):requestedVersion;
  const asset=selectAssetVersion(input,version)??input;
@@ -121,13 +123,6 @@ export interface LoadAIContextResult {
  guideIncluded:boolean;sourceCount:number;
 }
 
-/** 取消会使整次操作失效，不能把之前读到的部分内容交给剪贴板。 */
-export class AIContextAbortError extends Error {
- override name='AbortError';
- constructor(readonly code:'cancelled'|'asset-changed'){
-  super(code==='cancelled'?'已取消读取 AI 参考资料':'当前资产或版本已变化');
- }
-}
 function checkCancellation(signal?:AbortSignal){
  if(!signal?.aborted)return;
  if(signal.reason instanceof AIContextAbortError)throw signal.reason;

@@ -96,6 +96,14 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, _fmt, *_args):
         pass
 
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            # 切换预览或关闭页面会取消传输。保留断开记录，其余服务器和页面错误照常上报。
+            self.close_connection = True
+            print("浏览器在响应结束前断开连接", self.path.split("?", 1)[0], flush=True)
+
 
 def create_server():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(DIST)))
@@ -153,6 +161,7 @@ def capture(page, mode, theme):
         page.locator("#settings-open").click()
         target = page.locator("#settings-view")
         target.wait_for(state="visible")
+        page.locator("#settings-title").wait_for(state="visible")
         assert target.get_attribute("hidden") is None, "设置视图未显示"
         return target.screenshot(animations="disabled")
     if mode in ("dialog", "mobile-dialog"):
@@ -647,6 +656,7 @@ def verify_react_interactions(browser, origin):
 
         page.locator("#settings-open").click()
         page.locator("#settings-view").wait_for(state="visible")
+        page.locator("#settings-title").wait_for(state="visible")
         assert "view=settings" in page.url, "设置路由未写入地址"
         page.evaluate("() => { window.__settingsScroll = document.querySelector('.settings-scroll'); }")
         for section in ("interface", "typography", "about", "appearance"):
@@ -661,6 +671,7 @@ def verify_react_interactions(browser, origin):
         assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault:preferences:v1')).theme") == "dark", "主题未保存"
         page.reload(wait_until="domcontentloaded")
         page.locator("#settings-view").wait_for(state="visible")
+        page.locator("#settings-title").wait_for(state="visible")
         assert page.evaluate("document.documentElement.dataset.theme") == "dark", "重新加载后主题未恢复"
         page.locator("#settings-reset").click()
         assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault:preferences:v1')).theme") == "system", "重置未恢复主题默认值"
@@ -2450,6 +2461,7 @@ def verify_compact_source_reader(browser, origin):
             trigger=page.locator("#preview-info")
             trigger.click()
             dialog=page.locator(".project-dialog")
+            expect(dialog).to_be_visible()
             before=dialog.bounding_box()["height"]
             page.locator("#tab-source").click()
             code=page.locator(".source-view")
@@ -4364,6 +4376,8 @@ def verify_catalog_layering(browser, origin):
             page.wait_for_function("(title)=>document.querySelector('#preview-title')?.textContent.trim()===title",arg=full[target]["title"])
             expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
             page.wait_for_load_state("networkidle")
+            if width>=760:
+                assert page.locator(".project-scroll").evaluate("el=>el.scrollTop")==0,"补齐详情后目录顶部错位"
             assert requests.count("assets.index.json")==1,requests
             assert "assets.json" not in requests,requests
             assert requests.count(shard_name(target))==1,requests
@@ -4387,6 +4401,11 @@ def verify_catalog_layering(browser, origin):
             page.wait_for_function("(title)=>document.querySelector('#preview-title')?.textContent.trim()===title",arg=full[second]["title"])
             expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
             page.wait_for_load_state("networkidle")
+            if width>=760:
+                directory=page.locator(".project-scroll")
+                assert directory.evaluate("el=>el.scrollTop")==0,"重新载入时首行锚点吞掉了目录内边距"
+                directory.evaluate("el=>el.scrollTop=1285")
+                page.wait_for_function("() => JSON.parse(sessionStorage.getItem('ui-vault:directory-session:v1'))?.flat?.index>10")
             assert requests.count("assets.index.json")==2,requests
             assert requests.count(shard_name(second))==1,requests
             assert requests.count(shard_name(target))==1,requests
@@ -4411,6 +4430,8 @@ def verify_catalog_layering(browser, origin):
             field.fill("布局")
             expect(page.locator(".command-palette-count")).to_contain_text("匹配")
             assert requests.count("assets.json")==1,requests
+            if width>=760:
+                assert directory.evaluate("el=>el.scrollTop")==1285,"加载全文后目录锚点错位"
             assert page.evaluate("el=>document.querySelector('#preview-stage iframe')===el",frame)
             assert not errors,"目录分层页面脚本异常："+"; ".join(errors)
         finally:
@@ -4463,6 +4484,158 @@ def verify_catalog_layering(browser, origin):
         finally:
             context.close()
     print("目录分层回归通过：首屏只请求索引（gzip ≤ 140 KiB），按桶加载详情，首次自由文本检索补全正文，失败可回退和原位重试。")
+
+
+def verify_lazy_panel_recovery(browser, origin):
+    """用真实 HTTP 503 验证面板和按需 AI 依赖可独立重试，同版本重试不得重建预览。"""
+    cases=[
+        ("CompactSearchPanel","#preview-search","#compact-search-input"),
+        ("ProjectDialog","#preview-info","#project-dialog[open] #dialog-overview"),
+        ("AIContext","#preview-info","#project-dialog[open] .ai-copy-primary"),
+        ("ParameterDock","#preview-parameters","#parameter-dock-title"),
+        ("SettingsPanel","#settings-open","#settings-title"),
+    ]
+    for name,trigger,target in cases:
+        with browser.new_context(viewport={"width":1440,"height":900},locale="zh-CN",reduced_motion="reduce") as context:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            requests=[]
+            def respond(route):
+                requests.append(route.request.url)
+                if len(requests)==1:
+                    route.fulfill(status=503,body="temporarily unavailable")
+                else:
+                    route.continue_()
+            context.route("**/chunks/"+name+"-*",respond)
+            page.goto(origin+"?asset=warm-workbench",wait_until="domcontentloaded")
+            expect(page.locator("#preview-ai-copy")).to_be_enabled()
+            frame=page.locator('#preview-stage iframe[data-preview-status="loaded"]').element_handle()
+            page.evaluate("""frame=>{window.retryLoads=0;frame.addEventListener("load",()=>window.retryLoads++)}""",frame)
+            # 不经过 hover 或 focus 预取，覆盖从完全冷状态直接打开面板。
+            page.locator(trigger).evaluate("el=>el.click()")
+            retry=page.get_by_role("button",name="重试",exact=True)
+            expect(retry).to_be_visible()
+            assert len(requests)==1,requests
+            retry.click()
+            expect(page.locator(target)).to_be_visible(timeout=8000)
+            assert len(requests)==2 and requests[1]==requests[0]+"&retry=1",requests
+            assert page.evaluate("el=>document.querySelector('#preview-stage iframe')===el && window.retryLoads===0",frame)
+            assert not errors,(name,errors)
+    # 故意延迟搜索块，确认等候期间的输入不会丢，Esc 可取消而且迟到的模块不会重开面板。
+    for cancel in (True,False):
+        with browser.new_context(viewport={"width":390,"height":844},locale="zh-CN",reduced_motion="reduce") as context:
+            held=[]
+            page=context.new_page()
+            errors=track_page_errors(page)
+            context.route("**/chunks/CompactSearchPanel-*",lambda route:held.append(route))
+            page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
+            expect(page.locator("#preview-ai-copy")).to_be_enabled()
+            with page.expect_request("**/chunks/CompactSearchPanel-*"):
+                page.keyboard.press("Control+k")
+            waiting=page.locator("#pending-search-input")
+            expect(waiting).to_be_focused()
+            waiting.fill("无障碍")
+            if cancel:
+                page.keyboard.press("Escape")
+                expect(waiting).to_have_count(0)
+                assert not page.locator(".app-shell").evaluate("el=>el.inert")
+            assert len(held)==1
+            with page.expect_response("**/chunks/CompactSearchPanel-*"):
+                held[0].continue_()
+            if cancel:
+                expect(page.locator("#preview-search")).to_have_attribute("data-search-visible","false")
+                expect(page.locator("#compact-search-dialog")).to_have_count(0)
+                page.keyboard.press("Control+k")
+            field=page.locator("#compact-search-input")
+            expect(field).to_be_focused()
+            expect(field).to_have_value("" if cancel else "无障碍")
+            if not cancel:
+                expect(page.locator(".compact-search-result").first).to_be_visible()
+                field.press("End")
+                field.press("a")
+                expect(field).to_have_value("无障碍a")
+            assert not errors,errors
+    # 使用 Chromium 的真实组词事件。普通 fill 无法模拟分块到达时仍在进行的中文选词。
+    with browser.new_context(viewport={"width":1440,"height":900},locale="zh-CN",reduced_motion="reduce") as context:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        held=[]
+        context.route("**/chunks/CompactSearchPanel-*",lambda route:held.append(route))
+        page.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
+        expect(page.locator("#preview-ai-copy")).to_be_enabled()
+        with page.expect_request("**/chunks/CompactSearchPanel-*"):
+            page.keyboard.press("Control+k")
+        waiting=page.locator("#pending-search-input")
+        expect(waiting).to_be_focused()
+        waiting.press("Shift+Tab")
+        cancel=page.get_by_role("button",name="取消",exact=True)
+        expect(cancel).to_be_focused()
+        cancel.press("Tab")
+        expect(waiting).to_be_focused()
+        ime=context.new_cdp_session(page)
+        ime.send("Input.imeSetComposition",{"text":"wuzhangai","selectionStart":9,"selectionEnd":9})
+        expect(waiting).to_have_value("wuzhangai")
+        with page.expect_response("**/chunks/CompactSearchPanel-*"):
+            held[0].continue_()
+        page.wait_for_load_state("networkidle")
+        expect(waiting).to_be_focused()
+        ime.send("Input.insertText",{"text":"无障碍"})
+        field=page.locator("#compact-search-input")
+        expect(field).to_be_focused()
+        expect(field).to_have_value("无障碍")
+        expect(page.locator(".compact-search-result").first).to_be_visible()
+        assert not errors,errors
+    print("按需加载故障恢复通过：五块首次 503 后重试，慢加载保留输入、组词与键盘焦点，取消不重建预览。")
+
+
+def verify_lazy_panel_chunks(browser, origin):
+    """按需面板拆分：首屏不请求懒加载块；首次打开搜索、说明、参数、AI 复制与设置时才各取一次。"""
+    lazy_prefixes=("SettingsPanel-","CompactSearchPanel-","ProjectDialog-","ParameterDock-","AIContext-")
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN",color_scheme="light",permissions=["clipboard-read","clipboard-write"])
+    try:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        chunks=[]
+        page.on("request",lambda request:chunks.append(request.url.rsplit("/assets/chunks/",1)[-1].split("?",1)[0]) if "/assets/chunks/" in request.url else None)
+        def hits(prefix):return [name for name in chunks if name.startswith(prefix)]
+        page.goto(origin+"?asset=warm-workbench",wait_until="domcontentloaded")
+        expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
+        page.wait_for_load_state("networkidle")
+        assert chunks,"首屏应加载静态共享块"
+        assert not [name for name in chunks if name.startswith(lazy_prefixes)],f"首屏不应提前请求按需面板块：{chunks}"
+        # 搜索面板：首次打开才加载。
+        page.locator("#preview-search").click()
+        page.locator("#compact-search-dialog").wait_for(state="visible")
+        expect(page.locator("#compact-search-input")).to_be_focused()
+        page.keyboard.press("Escape")
+        page.locator("#compact-search-dialog").wait_for(state="hidden")
+        assert len(hits("CompactSearchPanel-"))==1,hits("CompactSearchPanel-")
+        # 项目说明：首次打开才加载；随后切到资料页打开实时参数。
+        page.locator("#preview-info").click()
+        page.locator("#project-dialog").wait_for(state="visible")
+        assert len(hits("ProjectDialog-"))==1,hits("ProjectDialog-")
+        page.locator("#tab-page-info").click()
+        page.get_by_role("button",name="在预览旁实时编辑").click()
+        page.locator("#parameter-dock-title").wait_for(state="visible")
+        assert len(hits("ParameterDock-"))==1,hits("ParameterDock-")
+        page.locator("#parameter-dock").get_by_role("button",name="关闭实时参数").click()
+        page.locator("#parameter-dock").wait_for(state="hidden")
+        # AI 复制：提示词与参考校验按需加载，剪贴板仍在点击手势内写入。
+        page.bring_to_front()
+        page.evaluate("()=>navigator.clipboard.writeText('')")
+        page.locator("#preview-ai-copy").click()
+        expect(page.locator("#toast")).to_contain_text("AI 参考资料已复制",timeout=15000)
+        assert len(hits("AIContext-"))==1,hits("AIContext-")
+        # 设置页：首次打开才加载完整设置面板。
+        page.locator("#settings-open").click()
+        page.locator("#settings-title").wait_for(state="visible")
+        assert len(hits("SettingsPanel-"))==1,hits("SettingsPanel-")
+        for prefix in lazy_prefixes:assert len(hits(prefix))==1,(prefix,hits(prefix))
+        assert len(chunks)==len(set(chunks)),f"按需面板块不应重复下载：{chunks}"
+        assert not errors,"按需加载页面脚本异常："+"; ".join(errors)
+    finally:
+        context.close()
+    print("按需面板分块回归通过：首屏不请求懒加载块，搜索/说明/参数/AI/设置首次打开各加载一次且功能可用。")
 
 
 def verify_material_edit_boundaries(browser, origin):
@@ -5157,6 +5330,8 @@ def main():
                     verify_favorites_backup,
                     verify_font_budget_and_delivery,
                     verify_catalog_layering,
+                    verify_lazy_panel_chunks,
+                    verify_lazy_panel_recovery,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,

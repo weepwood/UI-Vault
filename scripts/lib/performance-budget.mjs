@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';
+import {workbenchGraph,workbenchEntry} from './workbench-chunks.mjs';
 import {gzipSync} from 'node:zlib';
 
 // 首屏目录 JSON：索引 + 分类 + 项目 + 预览健康快照 + 按需拼音索引，按 gzip 传输体积合计。
@@ -70,12 +71,20 @@ export function readFontBudget(out) {
   return {fontBytes, firstScreenFontBytes};
 }
 
-// 以发布目录而非工作区为准，缺失产物必须失败；字体包含未登记的额外分片。
-export function readBudgetedAssets(out) {
-  const bundle = readFileSync(join(out, 'assets', 'react-workbench.js'));
-  assert.ok(bundle.length <= 600 * 1024, `react-workbench.js 为 ${bundle.length} 字节，超过 600 KiB 预算`);
-  const gzipBytes = gzipSync(bundle).length;
-  assert.ok(gzipBytes <= 192 * 1024, `react-workbench.js gzip 后为 ${gzipBytes} 字节，超过 192 KiB 预算`);
-  const {fontBytes, firstScreenFontBytes} = readFontBudget(out);
-  return {bundle, gzipBytes, fontBytes, firstScreenFontBytes};
+// 分离首次打开和全部按需加载的成本。完整 JS 沿用拆包前的上限。
+export function readBudgetedAssets(out,options){
+  const {files,initial,lazy}=workbenchGraph(out,options);
+  let rawBytes=0,gzipBytes=0,totalRawBytes=0,totalGzipBytes=0;
+  for(const [file,raw] of files){
+    const size=gzipSync(raw).length;
+    if(initial.has(file)){rawBytes+=raw.length;gzipBytes+=size;}
+    totalRawBytes+=raw.length;
+    totalGzipBytes+=size;
+  }
+  assert.ok(totalRawBytes<=600*1024,'react-workbench.js 含全部分块 '+totalRawBytes+' 字节，超过 600 KiB 预算');
+  assert.ok(gzipBytes<=150*1024,'react-workbench.js 初始 JS gzip 合计 '+gzipBytes+' 字节，超过 150 KiB 预算');
+  assert.ok(totalGzipBytes<=192*1024,'react-workbench.js 含全部分块 gzip 合计 '+totalGzipBytes+' 字节，超过 192 KiB 预算');
+  const {fontBytes,firstScreenFontBytes}=readFontBudget(out);
+  return {bundle:files.get(workbenchEntry),files,initialFiles:[...initial],lazyChunks:lazy,
+    gzipBytes,rawBytes,totalRawBytes,totalGzipBytes,fontBytes,firstScreenFontBytes};
 }
