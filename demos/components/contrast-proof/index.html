@@ -209,15 +209,16 @@ for(const swatch of swatches){
 }
 keys.forEach((key,i)=>{
   const field=$(key), picker=$(key+'Color');
-  let before=pair;
+  let before=pair, priorUndo=last;
+  function begin(){before=pair;priorUndo=last;}
   function update(value){
     const next=[...pair]; next[i]=value;
-    if(before&&before.join()!==next.join())last=before;
+    last=before.join()===next.join()?priorUndo:before;
     pair=next;
     field.removeAttribute('aria-invalid'); $('message').hidden=true;
     render();
   }
-  field.addEventListener('focus',()=>{before=pair;editing=key;});
+  field.addEventListener('focus',()=>{begin();editing=key;});
   field.addEventListener('input',()=>{
     const value=parse(field.value);
     if(value)update(value);
@@ -237,12 +238,13 @@ keys.forEach((key,i)=>{
     field.value=pair[i];
   });
   field.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){change([...(before||pair)],false);field.select();editing=key;}
-    if(e.key==='Enter'&&parse(field.value)){field.value=pair[i];field.select();render(true);}
+    if(e.key==='Escape'){last=priorUndo;change([...before],false);field.select();editing=key;}
+    if(e.key==='Enter'&&parse(field.value)){field.value=pair[i];field.select();render(true);begin();}
   });
-  picker.addEventListener('focus',()=>{before=pair;});
+  picker.addEventListener('focus',begin);
+  picker.addEventListener('pointerdown',begin);
   picker.addEventListener('input',()=>update(picker.value.toUpperCase()));
-  picker.addEventListener('change',()=>{render(true);before=pair;});
+  picker.addEventListener('change',()=>{render(true);begin();});
 });
 $('swap').onclick=()=>change([pair[1],pair[0]]);
 $('reset').onclick=()=>change([...initial]);
