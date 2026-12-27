@@ -17,7 +17,9 @@ export interface AssetVersion {
 export interface PrivateView {id:string;preview:string;label?:string;[key:string]:unknown}
 
 export interface CatalogAsset {
- id:string;title:string;description:string;type:string;source:AssetSource;
+ id:string;title:string;type:string;source:AssetSource;
+ /** 索引尚未补齐分片时无正文。独立资产与完整清单仍要求非空简介。 */
+ description?:string;
  tags:string[];technologies:string[];license:string;featured:boolean;created:string;
  subtitle?:string;
  /** 预览页路径（demos/…/index.html） */

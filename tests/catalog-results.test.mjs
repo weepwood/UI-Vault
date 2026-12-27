@@ -19,9 +19,13 @@ async function mountResults(t,raw){
     Object.defineProperty(globalThis,key,{value,configurable:true});
     t.after(()=>{if(original)Object.defineProperty(globalThis,key,original);else delete globalThis[key];});
   }
-  const files=new Map(['assets','categories','projects'].map((name,i)=>['/content/'+name+'.json',raw[i]]));
+  const files=new Map(['assets.index','categories','projects'].map((name,i)=>['/content/'+name+'.json',raw[i]]));
   files.set('/content/preview-health.json','{}');
-  t.mock.method(globalThis,'fetch',async input=>{
+  t.mock.method(globalThis,'fetch',async(input,{signal})=>{
+    // 目录选择器必须能在详情仍未到达时给出完整、稳定的索引字段结果。
+    if(/assets[.]detail-\d{2}[.]json$/.test(input)){
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+    }
     const url=new URL(input);
     assert.equal(url.origin,window.location.origin);
     assert.ok(files.has(url.pathname));
@@ -61,8 +65,8 @@ for(const {kind,assets,raw,queries,technology} of catalog){
       assert.equal(state.missingAssetId,reference.missingAssetId,message);
       const {assets,favorites,tag,style,technology,source,projectId,...base}=reference;
       const selected={tag,style,technology,source,projectId};
-      const ordered=filterAssets(assets,base,favorites);
-      const visible=Object.values(selected).some(Boolean)?filterAssets(assets,reference,favorites):ordered;
+      const ordered=filterAssets(assets,{...base,includeDetail:false},favorites);
+      const visible=Object.values(selected).some(Boolean)?filterAssets(assets,{...reference,includeDetail:false},favorites):ordered;
       const rows=compact?directoryRows(visible,directoryGroups(visible),{activeId:reference.active?.id,favorites}):visible;
       assert.deepEqual(ids(filtered),ids(rows),message);
       assert.deepEqual(facets,catalogFacetOptions(ordered,selected),message);
@@ -102,10 +106,10 @@ for(const {kind,assets,raw,queries,technology} of catalog){
 }
 
 test('同一方案只评分一次，分面、普通收藏和分组复用有序范围，范围变化及时失效',async t=>{
-  const run=await mountResults(t,['[]','[]','[]']);
+  const run=await mountResults(t,[JSON.stringify({format:'ui-vault-assets-index/2',strings:[],assets:[]}), '[]','[]']);
   let reads=0;
   const assets=['a','b'].map((id,i)=>({id,title:id,type:'demo',source:'local',created:'2026-01-01',
-    technologies:[i?'Vue':'React'],tags:[],get description(){reads++;return '示例';}}));
+    technologies:[i?'Vue':'React'],tags:[],description:'正文',get subtitle(){reads++;return '示例';}}));
   const load=label=>({type:'catalog',assets,categories:[{id:'demo',label}],projects:[]});
   run(load('演示'));
   const initial=run(preset({query:'演示'}));

@@ -1,6 +1,8 @@
 import {snapshotFilters} from './core/filter-presets.js';
 import {filterAssets} from './core/catalog.js';
 import {resolveVersionId} from './core/asset-versions.js';
+import {mergeAssetDetails,hasAssetDetail} from './core/catalog-manifest.js';
+import type {CatalogDetailMap} from './core/catalog-manifest.js';
 import {DEFAULT_SETTINGS} from './core/settings.js';
 import {setCatalogData,changeCatalogFilter,resetCatalogFilters,
   setCatalogQuery,setCatalogSort,setCatalogTag,setCatalogReuse,setCatalogFacet,clearCatalogFacets,setCatalogGroup,activateAsset,deactivateAsset,
@@ -17,6 +19,7 @@ export interface WorkbenchSession extends WorkbenchState {
 }
 export type WorkbenchAction=
  |{type:'catalog';assets:WorkbenchAsset[];categories:WorkbenchCategory[];projects:WorkbenchProject[];routeAsset?:string|null;routeVariant?:string|null}
+ |{type:'details';details:CatalogDetailMap}
  |{type:'retryCatalog'}
  |{type:'error';message:string}
  |{type:'filter';kind:string;value?:unknown}
@@ -67,7 +70,7 @@ export function createWorkbenchReducer(selectVisible:(state:WorkbenchSession)=>W
 }
 
 // 兼容独立调用。工作台实例注入与目录共享的筛选结果，不把缓存放进会话。
-export const workbenchReducer=createWorkbenchReducer(state=>filterAssets(state.assets,state,state.favorites));
+export const workbenchReducer=createWorkbenchReducer(state=>filterAssets(state.assets,{...state,includeDetail:Boolean(state.query)&&state.assets.every(hasAssetDetail)},state.favorites));
 
 function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseVisible:ChooseVisible):WorkbenchSession{
  const next={...current};
@@ -87,6 +90,15 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
     chooseVisible(next,preferred?.id);
    }
    next.versionId=resolveVersionId(next.active,action.routeVariant);
+   return next;
+  }
+  case 'details':{
+   // 详情分片到达后只替换正文发生变化的条目；当前选中项必须指向合并后的记录。
+   const assets=mergeAssetDetails(next.assets,action.details);
+   if(assets===next.assets)return current;
+   const activeId=next.active?.id;
+   next.assets=assets;
+   next.active=assets.find(asset=>asset.id===activeId)||next.active;
    return next;
   }
   case 'retryCatalog':

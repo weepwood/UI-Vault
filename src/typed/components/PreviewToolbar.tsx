@@ -6,11 +6,11 @@ export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../core/github-source-link.js';
 export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
-  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,searchVisible=searchOpen,onParameters,parametersOpen=false,onCopyText,notify}:{
+  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,searchVisible=searchOpen,onParameters,parametersOpen=false,onCopyText,notify,detailReady=true}:{
  asset:Asset|null;effectiveAsset?:Asset|null|undefined;missingAssetId:string|null;loading?:boolean;error?:string|null;labels:Labels;previewMode:PreviewMode;customWidth:number;
  onChangePreview:Choose;onCustomWidth:(width:number)=>void;stageElement:HTMLElement;versionId?:string;onChangeVersion:Choose;
  privateViewId:string;onPrivateView:Choose;liked:boolean;onFavorite:Action;onInfo:Action;onMenu:Action;menuOpen:boolean;
- onSearch:Action;searchOpen?:boolean;searchVisible?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify
+ onSearch:Action;searchOpen?:boolean;searchVisible?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify;detailReady?:boolean
 }){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
   const [favoritePulse,setFavoritePulse]=useState(0);
@@ -50,7 +50,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
       {onParameters&&<button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">
-        {onCopyText&&effectiveAsset&&!effectiveAsset.privateSnapshot&&<AIQuickCopy key={effectiveAsset.id+":"+effectiveAsset.preview+":"+versionId} asset={effectiveAsset} version={versionId} onCopyText={onCopyText} notify={notify}/>}
+        {onCopyText&&effectiveAsset&&!effectiveAsset.privateSnapshot&&<AIQuickCopy key={effectiveAsset.id+":"+effectiveAsset.preview+":"+versionId} asset={effectiveAsset} version={versionId} onCopyText={onCopyText} notify={notify} detailReady={detailReady}/>}
         <button type="button" id="preview-info" className="info-action" aria-label="项目说明 / 源码" aria-haspopup="dialog"
           aria-controls="project-dialog" disabled={!asset} onClick={onInfo}>
           <Icon name="book-open"/><span>项目说明 / 源码</span>

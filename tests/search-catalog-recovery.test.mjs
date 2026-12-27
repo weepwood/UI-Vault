@@ -5,6 +5,7 @@ import {render,fire} from './helpers/react-harness.mjs';
 import {enterText,mountCatalog} from './helpers/workbench-harness.mjs';
 import {CompactSearchPanel} from '../src/components/CompactSearchPanel.jsx';
 import {PreviewFrame} from '../src/components/PreviewFrame.jsx';
+import {encodeAssetIndex,detailShardOf,detailShardPath,DETAIL_SHARD_FORMAT} from '../assets/core/catalog-manifest.js';
 import {searchCommandAssets} from '../assets/core/global-search.js';
 
 const labels={component:'界面组件'};
@@ -80,7 +81,8 @@ const manifests={
   'categories.json':[{id:sample.type,label:query}],
   'projects.json':[{id:sample.projectId,name:'UI Vault'}]
 };
-const paths=Object.keys(manifests).sort();
+// 模拟仍只部署完整清单的宿主，每轮应恰好回退一次。
+const paths=[...Object.keys(manifests),'assets.index.json'].sort();
 
 const buttons={预览:'#preview-stage button',目录:'#clear-filters',搜索:'.command-palette-retry'};
 for(const [failure,file,problem,message,entry] of [
@@ -90,7 +92,7 @@ for(const [failure,file,problem,message,entry] of [
   ['项目记录无效','projects.json',()=>Response.json([null]),/数据格式不正确/,'预览'],
   ['超时','projects.json',null,/目录加载超时/,'搜索']
 ]){
-  test(file+' '+failure+'，从'+entry+'原位重试只重取一次三份清单',async t=>{
+  test(file+' '+failure+'，从'+entry+'原位重试只取一次索引与三份旧清单',async t=>{
     const search=entry==='搜索';
     const route='/?asset='+sample.id+'&variant='+variant.id+(search?'&view=settings':'');
     const pending=Promise.withResolvers();
@@ -105,7 +107,7 @@ for(const [failure,file,problem,message,entry] of [
     const errors=t.mock.method(console,'error',()=>{});
     const {find,checkContext}=await mountCatalog(t,route,(path,signal)=>{
       requests.push({path,signal});
-      if(path==='search-pinyin.json')return new Response('',{status:404});
+      if(path==='assets.index.json'||path==='search-pinyin.json')return new Response('',{status:404});
       if(!retrying&&path===file)return problem?problem():pending.promise;
       return Response.json(manifests[path]);
     });
@@ -160,7 +162,7 @@ test('目录有效但深链接失效时提供搜索，不重试目录或跳到�
   const requests=[];
   const {find,checkContext}=await mountCatalog(t,'/?asset=retired',path=>{
     requests.push(path);
-    if(path==='search-pinyin.json')return new Response('',{status:404});
+    if(path==='assets.index.json'||path==='search-pinyin.json')return new Response('',{status:404});
     return Response.json(manifests[path]);
   });
   assert.equal(find('#preview-title').textContent,'未找到项目');
@@ -190,4 +192,152 @@ test('iframe 超时后仅重试当前预览，沿用原节点且不触发目录�
   assert.equal(frame.dataset.previewStatus,'pending');
   assert.equal(new URL(frame.src).searchParams.get('ui-vault-retry'),'1');
   assert.equal(onRetryCatalog.mock.callCount(),0);
+});
+
+const primary=manifests['assets.json'][0];
+const secondary={...primary,id:'other-asset',title:'新资产',preview:'demos/other/index.html',code:'demos/other/index.html',description:'新资产详情'};
+function detailResponse(asset){
+  return Response.json({format:DETAIL_SHARD_FORMAT,bucket:detailShardOf(asset.id),assets:{[asset.id]:{description:asset.description}}});
+}
+
+test('索引信封合法但记录损坏时只回退一次，完整清单仍须有正文',async t=>{
+  const badIndex=encodeAssetIndex([{...primary,tags:null}]);
+  const requests=[];
+  const {find,checkContext}=await mountCatalog(t,'/?asset='+primary.id,(path)=>{
+    requests.push(path);
+    return Response.json(path==='assets.index.json'?badIndex:manifests[path]);
+  });
+  assert.deepEqual(requests.sort(),paths);
+  assert.equal(find('#preview-ai-copy').disabled,false);
+  checkContext();
+});
+
+test('快速切换资产中止旧详情，迟到的分片不改变当前预览或触发完整回退',async t=>{
+  const gate=Promise.withResolvers(),requests=[];
+  const index=encodeAssetIndex([primary,secondary]);
+  const first=detailShardPath(detailShardOf(primary.id)).slice('content/'.length);
+  const second=detailShardPath(detailShardOf(secondary.id)).slice('content/'.length);
+  assert.notEqual(first,second);
+  let previous;
+  const {find}=await mountCatalog(t,'/?asset='+primary.id,(path,signal)=>{
+    requests.push(path);
+    if(path===first){previous=signal;return gate.promise;}
+    if(path===second)return detailResponse(secondary);
+    return Response.json(path==='assets.index.json'?index:manifests[path]);
+  });
+  const frame=find('#preview-stage iframe');
+  assert.equal(find('#preview-ai-copy').disabled,true);
+  await act(async()=>find('[data-open="other-asset"]').click());
+  assert.ok(previous.aborted);
+  assert.equal(find('#preview-title').textContent,secondary.title);
+  assert.equal(find('#preview-ai-copy').disabled,false);
+  await act(async()=>gate.resolve(detailResponse(primary)));
+  assert.equal(find('#preview-stage iframe'),frame);
+  assert.equal(find('#preview-title').textContent,secondary.title);
+  assert.equal(requests.filter(p=>p==='assets.json').length,0);
+  assert.equal(requests.filter(p=>p===second).length,1);
+});
+
+test('详情和回退都失败时保留预览，重试只请求当前桶，成功后才允许 AI 复制',async t=>{
+  const index=encodeAssetIndex([primary]);
+  const requests=[];
+  const shard=detailShardPath(detailShardOf(primary.id)).slice('content/'.length);
+  const {find,checkContext}=await mountCatalog(t,'/?asset='+primary.id,(path)=>{
+    requests.push(path);
+    if(path===shard)return requests.filter(p=>p===shard).length===1?new Response('',{status:503}):detailResponse(primary);
+    if(path==='assets.json')return Response.json([secondary]);
+    if(path==='assets.index.json')return Response.json(index);
+    if(path.endsWith('.html'))return new Response('示例');
+    return Response.json(manifests[path]);
+  });
+  const frame=find('#preview-stage iframe');
+  assert.ok(frame);
+  assert.equal(find('#preview-ai-copy').disabled,true);
+  await act(async()=>find('#preview-info').click());
+  const retry=find('#dialog-overview [role="alert"] button');
+  assert.equal(retry.textContent,'重新加载详情');
+  await act(async()=>retry.click());
+  assert.equal(find('#dialog-overview [role="alert"] button'),null);
+  assert.equal(find('#preview-ai-copy').disabled,false);
+  assert.equal(find('#preview-stage iframe'),frame);
+  for(const path of ['assets.index.json','assets.json','categories.json','projects.json'])assert.equal(requests.filter(p=>p===path).length,1);
+  assert.equal(requests.filter(p=>p===shard).length,2);
+  checkContext();
+});
+
+function layeredCatalog(t,loadFull,firstRequest){
+  const full=[primary,{...secondary,reuseNotes:['别名命中'],tuningPoints:['调参命中']}];
+  const requests=[];
+  const index=encodeAssetIndex(full);
+  const shard=detailShardPath(detailShardOf(primary.id)).slice('content/'.length);
+  return mountCatalog(t,'/?asset='+primary.id,(path,signal)=>{
+    requests.push(path);
+    if(path==='assets.index.json')return Response.json(index);
+    if(path===shard)return firstRequest?firstRequest():detailResponse(primary);
+    if(path==='assets.json')return loadFull(full,signal);
+    if(path==='search-pinyin.json')return new Response('',{status:404});
+    return Response.json(manifests[path]);
+  }).then(result=>({...result,requests,full}));
+}
+
+test('只筛选不读全文，首次输入共享请求，简介、复用说明和调参点均按最新查询检索',async t=>{
+  const gate=Promise.withResolvers();
+  const {find,requests,full,checkContext}=await layeredCatalog(t,()=>gate.promise);
+  const frame=find('#preview-stage iframe');
+  await act(async()=>find('#preview-search').click());
+  const input=find('#compact-search-input');
+  await act(async()=>enterText(input,'fav:false'));
+  assert.equal(requests.includes('assets.json'),false);
+  await act(async()=>enterText(input,'测试组件'));
+  // 只加载了首项所在的桶。不能拿已打开的正文给首项额外加分。
+  assert.equal(input.getAttribute('aria-busy'),'true');
+  assert.equal(find('[data-command-id]'),null);
+  assert.match(find('.command-palette-empty').textContent,/正在检索全文/);
+  await act(async()=>enterText(input,'fav:false 新资产详情'));
+  await act(async()=>gate.resolve(Response.json(full)));
+  assert.equal(input.hasAttribute('aria-busy'),false);
+  assert.equal(find('[data-command-id]').dataset.commandId,secondary.id);
+  for(const term of ['别名命中','调参命中','测试组件']){
+    await act(async()=>enterText(input,term));
+    assert.equal(find('[data-command-id]').dataset.commandId,term==='测试组件'?primary.id:secondary.id);
+  }
+  assert.equal(requests.filter(p=>p==='assets.json').length,1);
+  assert.equal(find('#preview-stage iframe'),frame);
+  checkContext();
+});
+
+test('全文和索引不匹配时保留元数据检索，原位重试补齐全文，不采纳回退清单的预览路径',async t=>{
+  let attempts=0;
+  const {find,checkContext}=await layeredCatalog(t,full=>Response.json(++attempts===1?[primary]:full.map(a=>({...a,preview:'demos/other/index.html'}))));
+  const frame=find('#preview-stage iframe'),url=frame.src;
+  await act(async()=>find('#preview-search').click());
+  const input=find('#compact-search-input');
+  await act(async()=>enterText(input,primary.title));
+  assert.equal(find('[data-command-id]').dataset.commandId,primary.id);
+  assert.match(find('#compact-search-dialog').textContent,/当前仅检索索引/);
+  await act(async()=>enterText(input,'新资产详情'));
+  assert.equal(find('[data-command-id]'),null);
+  assert.equal(attempts,1);
+  await act(async()=>find('.command-palette-retry').click());
+  assert.equal(attempts,2);
+  assert.equal(input.ownerDocument.activeElement,input);
+  assert.equal(find('[data-command-id]').dataset.commandId,secondary.id);
+  assert.equal(find('.command-palette-retry'),null);
+  assert.equal(find('#preview-stage iframe'),frame);
+  assert.equal(frame.src,url);
+  checkContext();
+});
+
+test('分片失败和全文检索共用一次完整清单请求，工作台卸载会取消在途请求',async t=>{
+  const gate=Promise.withResolvers();
+  let signal;
+  const {find,requests,dispose}=await layeredCatalog(t,(_,s)=>{signal=s;return gate.promise;},()=>new Response('',{status:503}));
+  assert.equal(find('#preview-ai-copy').disabled,true);
+  await act(async()=>find('#preview-search').click());
+  await act(async()=>enterText(find('#compact-search-input'),'别名命中'));
+  assert.equal(requests.filter(p=>p==='assets.json').length,1);
+  assert.equal(signal.aborted,false);
+  dispose();
+  assert.equal(signal.aborted,true);
+  await act(async()=>gate.resolve(Response.json([secondary])));
 });

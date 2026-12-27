@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {gzipSync} from 'node:zlib';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {aiMetrics,computeMetrics,datasets,distribution,origin,startupPayload} from '../scripts/lib/workbench-baseline.mjs';
 import {blockServiceWorkers,cancellation,fixturePath,installObservers,observeSourceRequest} from '../scripts/lib/workbench-browser.mjs';
 
@@ -19,7 +20,7 @@ test('指纹入口逐请求统计原始和 gzip 字节，去重并标记缺失�
     ['assets/ui.css','body {color:black}'],
     ['assets/app.abc.js',"import './react-workbench.js?v=abc';"],
     ['assets/react-workbench.js',"new Worker('assets/source-highlight-worker.js')"],
-    ['content/assets.json','["汉字"]'],['content/projects.json','[]'],['content/categories.json','[]']
+    ['content/assets.index.json','["汉字"]'],['content/projects.json','[]'],['content/categories.json','[]']
   ]);
   const read=async path=>{
     if(!files.has(path))throw Object.assign(new Error('缺失文件'),{code:'ENOENT'});
@@ -52,7 +53,20 @@ test('真实目录和视觉回归压力夹具独立使用 v2，采样跳过预�
     assert.ok([...input.pinyin.keys()].every(id=>ids.has(id)));
     assert.ok(ids.has(input.pinyinProbe.firstId));
     assert.ok(!(await startupPayload(input.read)).files.some(f=>f.path==='content/search-pinyin.json'));
-    assert.equal(input.manifestFormat,'ui-vault-assets/2');
+    assert.equal(input.manifestFormat,'ui-vault-assets-index/2');
+    assert.ok(input.assets.every(item=>!('description' in item)));
+    assert.ok(input.complete.every(item=>item.description));
+    const full=await input.read('content/assets.json');
+    assert.deepEqual(decodeAssetManifest(JSON.parse(full)),input.complete);
+    assert.deepEqual(input.fullTextBytes,{bytes:full.length,gzipBytes:gzipSync(full).length});
+    assert.equal(input.detailPaths.size,1);
+    for(const file of input.detailPaths){
+      const shard=JSON.parse(await input.read(file));
+      assert.ok(Object.keys(shard.assets).every(id=>ids.has(id)));
+    }
+    const initial=(await startupPayload(input.read)).files.map(f=>f.path);
+    assert.ok(initial.includes('content/assets.index.json'));
+    assert.ok(!initial.includes('content/assets.json')&&!initial.some(path=>input.detailPaths.has(path)));
     const {catalog,search,directory}=computeMetrics({...input,queries:['unknown-zz']},{warmup:1,rounds:2});
     for(const metric of [...Object.values(catalog),search.compute,directory.match,directory.group,directory.candidateCounts]){
       assert.equal(metric.samples,2);
@@ -133,7 +147,11 @@ test('页面观察器只在目录行、搜索目标或空状态、预览地址�
   handlers.input({target:{id:'compact-search-input',value:'word'}});
   nodes.set(first,{...visible,dataset:{commandId:'old'}});step();
   assert.equal(probe.query.elapsed,undefined);
+  const busy='#compact-search-input[aria-busy="true"], #compact-search-dialog .command-palette-retry';
+  nodes.set(busy,visible);
   nodes.set(first,{...visible,dataset:{commandId:'new'}});step();
+  assert.equal(probe.query.elapsed,undefined);
+  nodes.delete(busy);step();
   assert.ok(Number.isFinite(probe.query.elapsed));
   probe.query={query:'none',firstId:null};
   handlers.input({target:{id:'compact-search-input',value:'none'}});

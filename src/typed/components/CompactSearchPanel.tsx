@@ -193,6 +193,7 @@ interface CompactSearchPanelProps {
   open?:boolean;motionInput:React.RefObject<PanelMotionInput>;onExitComplete:Action;
   /** 去掉语法 token 后的字面查询词，用于高亮、匹配详情与「是否有关键词」判断；缺省按整段查询处理。 */
   queryText?:string|undefined;
+  searchingDetails?:boolean|undefined;retrySearch?:Action|undefined;
   /** 已识别的筛选语法 token，渲染为可移除的芯片。 */
   tokens?:readonly SearchQueryToken[];
   /** 零结果时确定可搜到内容的改写建议。 */
@@ -208,7 +209,7 @@ interface CompactSearchPanelProps {
 // 全局搜索：中央面板、固定结果视口、键盘高亮与空结果纠错。
 // 搜索状态由弹窗局部参数提供，输入不会修改第二栏 ProjectList。
 export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading,error,onRetry,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete,
-  queryText=value,tokens=EMPTY_TOKENS,suggestions=EMPTY_TEXT_LIST,recentSearches=EMPTY_TEXT_LIST,favorites,onToggleFavorite,onLocate,onApplySearch}:CompactSearchPanelProps){
+  queryText=value,searchingDetails=false,retrySearch,tokens=EMPTY_TOKENS,suggestions=EMPTY_TEXT_LIST,recentSearches=EMPTY_TEXT_LIST,favorites,onToggleFavorite,onLocate,onApplySearch}:CompactSearchPanelProps){
   const {overlayRef,panelRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
   // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
   const [selection,setSelection]=useState({query:value,index:0});
@@ -360,7 +361,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
           autoComplete="off" autoCorrect="off" spellCheck="false"
           aria-expanded={shownCount>0} aria-haspopup={popup} aria-autocomplete="list"
           aria-controls={shownCount?'compact-search-results':undefined}
-          aria-busy={loading||undefined}
+          aria-busy={loading||searchingDetails||undefined}
           aria-activedescendant={!loading&&shownCount?'command-result-'+active:undefined}
           aria-label="全局搜索项目" aria-keyshortcuts="Control+K Meta+K"
           placeholder="搜索项目、设计风格或技术栈…（支持 type: theme: project: tag: fav:）" value={value} maxLength={160}
@@ -368,11 +369,18 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
         {value&&<button className="command-palette-clear" type="button" aria-label="清空搜索"
           onClick={clearSearch}><Icon name="x"/></button>}
         <span className="command-palette-count">
-          {loading?'…':error?'未加载':<><span>{hasQuery?'匹配':'共'} </span>{items.length} 项</>}
+          {loading?'…':error?'未加载':searchingDetails?'检索中…':<><span>{hasQuery?'匹配':'共'} </span>{items.length} 项</>}
         </span>
         <button className="command-palette-close" type="button" aria-label="关闭全局搜索"
           onClick={()=>onClose(true)}>关闭</button>
       </div>
+      {ready&&retrySearch&&<div className="command-palette-tokens" role="status">
+        <span>全文加载失败，当前仅检索索引</span>
+        <button type="button" className="command-palette-retry" onClick={()=>{
+          inputRef.current?.focus({preventScroll:true});
+          retrySearch();
+        }}>重新加载全文</button>
+      </div>}
       {ready&&tokens.length>0&&<div className="command-palette-tokens" aria-label="已应用的搜索条件">
         {tokens.map((token,index)=><button key={index+':'+token.raw} type="button" className="command-palette-token"
           aria-label={'移除条件 '+searchTokenLabel(token,labels)} title="点击移除条件"
@@ -405,6 +413,7 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
                 onRetry();
               }}>重新加载目录</button>}
             </div>:
+            !shownCount&&searchingDetails?<div className="command-palette-empty" role="status">正在检索全文…</div>:
             !shownCount?<div className="command-palette-empty" role="status">
               <strong>{hasQuery?'没有找到匹配的项目':'暂无可搜索的项目'}</strong>
               {hasQuery&&<span>试试更短的关键词，或按设计风格、技术栈搜索。</span>}

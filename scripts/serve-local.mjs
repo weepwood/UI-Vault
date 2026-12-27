@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {readFile,stat,realpath} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
-import {ROOT} from './lib/catalog.mjs';
+import {ROOT,formatAssetIndex,formatAssetDetailShards} from './lib/catalog.mjs';
 import {privateDataRoot} from './product-registry.mjs';
 import {readPrivateCatalog,renderPrivateRecord,PRIVATE_PREFIX} from './lib/product-registry/local-catalog.mjs';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
@@ -32,6 +32,9 @@ for(const record of catalog.records.values()){
  try{record.uses=findUses(record);}catch{record.uses=null;}
 }
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.avif':'image/avif','.gif':'image/gif','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8','.zip':'application/zip','.wasm':'application/wasm','.webm':'video/webm','.mp4':'video/mp4'};
+// 本地私有目录同样分层：首屏索引与详情分片都从合并后的 catalog 即时生成。
+const localIndex=formatAssetIndex(catalog.assets);
+const localDetailShards=new Map(formatAssetDetailShards(catalog.assets).map(shard=>['content/'+shard.name,shard.contents]));
 const port=Number(process.env.PORT||4178);
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('端口无效');
 const host='127.0.0.1:'+port;
@@ -41,11 +44,18 @@ createServer(async(req,res)=>{
  let path;
  try{path=decodeURIComponent(new URL(req.url,'http://'+host).pathname).replace(/^\//,'');}catch{return finish(400,'Bad request');}
  if(path.includes('\\')||path.includes('\0')||path.split('/').some(p=>p.startsWith('.')))return finish(400,'Bad path');
- const privateRoute=path==='content/assets.json'||path==='content/projects.json'||path.startsWith(PRIVATE_PREFIX);
+ const detailPath=/^content\/assets[.]detail-\d{2}[.]json$/.test(path);
+ const privateRoute=path==='content/assets.json'||path==='content/assets.index.json'||path==='content/projects.json'||detailPath||path.startsWith(PRIVATE_PREFIX);
  if(privateRoute&&['cross-site','same-site'].includes(req.headers['sec-fetch-site']))return finish(403,'Forbidden');
  if(privateRoute){
   const headers={'cross-origin-resource-policy':'same-origin','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"};
-  if(path==='content/assets.json'||path==='content/projects.json')return finish(200,JSON.stringify(path.endsWith('assets.json')?catalog.assets:catalog.projects),{...headers,'content-type':mime['.json']});
+  if(path==='content/projects.json')return finish(200,JSON.stringify(catalog.projects),{...headers,'content-type':mime['.json']});
+  if(path==='content/assets.json')return finish(200,JSON.stringify(catalog.assets),{...headers,'content-type':mime['.json']});
+  if(path==='content/assets.index.json')return finish(200,localIndex,{...headers,'content-type':mime['.json']});
+  if(detailPath){
+   const shard=localDetailShards.get(path);
+   return shard?finish(200,shard,{...headers,'content-type':mime['.json']}):finish(404,'Not found',headers);
+  }
   const liveMatch=/^demos\/private-registry\/([a-z0-9-]+)\/live\/([a-f0-9]{64})\.html$/.exec(path);
   if(liveMatch){
     const entry=live.get(liveMatch[1]+'/'+liveMatch[2]);

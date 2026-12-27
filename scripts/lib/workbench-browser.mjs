@@ -44,6 +44,7 @@ export function installObservers(){
     if(!task||event.target.id!=='compact-search-input'||event.target.value!==task.query)return;
     const start=performance.now();
     onFrame(()=>{
+      if(document.querySelector('#compact-search-input[aria-busy="true"], #compact-search-dialog .command-palette-retry'))return false;
       const first=document.querySelector('[data-command-index="0"]');
       return task.firstId?first?.dataset.commandId===task.firstId&&visible(first):
         !first&&visible(document.querySelector('.command-palette-empty strong'));
@@ -60,27 +61,31 @@ export function installObservers(){
   },true);
 }
 
-async function searchTimings(page,probes,pinyinProbe){
+async function searchTimings(page,probes,pinyinProbe,beginFullText){
   const input=page.locator('#compact-search-input');
   const samples=[];
   await page.locator('#preview-search').click();
-  // 先确认运行时已经消费索引；仅等待响应到达会把解码和 React 更新混入采样。
-  await input.fill(pinyinProbe.query);
-  await page.waitForFunction(id=>document.querySelector('[data-command-index="0"]')?.dataset.commandId===id,pinyinProbe.firstId);
+  await input.waitFor();
+  async function sample({query,firstId}){
+    await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
+    await input.fill(query);
+    await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.query.elapsed));
+    return page.evaluate(()=>{
+      const result=window.__vaultMeasure.query.elapsed;
+      window.__vaultMeasure.query=null;
+      return result;
+    });
+  }
+  // 首个输入只通过拼音命中，等待完整正文校验和界面更新，单独报告首次全文成本。
+  beginFullText();
+  const firstQueryMs=await sample(pinyinProbe);
   for(let round=-browserSampling.warmup;round<browserSampling.rounds;round++){
-    for(const {query,firstId} of probes){
-      await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
-      await input.fill(query);
-      await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.query.elapsed));
-      const ms=await page.evaluate(()=>{
-        const result=window.__vaultMeasure.query.elapsed;
-        window.__vaultMeasure.query=null;
-        return result;
-      });
+    for(const probe of probes){
+      const ms=await sample(probe);
       if(round>=0)samples.push(ms);
     }
   }
-  return distribution(samples);
+  return {firstQueryMs,inputToRender:distribution(samples)};
 }
 
 async function frameState(page){
@@ -104,6 +109,7 @@ async function switchAssets(page,items,output){
     const changed=items[i-1].preview!==preview;
     const child=await (await frame.elementHandle()).contentFrame();
     await child.waitForURL(new URL(preview,origin).href,{waitUntil:'load'});
+    await page.locator('#preview-ai-copy:enabled').waitFor();
     const settled=await frameState(page);
     output.push({id,previewChanged:changed,selectionToPreviewMs:selection.elapsed,
       sameNode:selection.sameNode&&settled.sameNode,loads:settled.loads});
@@ -173,16 +179,26 @@ export async function cancellation(page,current,previous){
 
 async function runScenario(browser,data,row){
   const targets=data.switchIds.map(id=>data.assets.find(asset=>asset.id===id));
-  const allowed=new Set([pinyinPath,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
+  const allowed=new Set(['content/assets.json',pinyinPath,...data.detailPaths,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
     'content/preview-health.json','assets/source-highlight-worker.js',...targets.flatMap(a=>[a.preview,a.designGuidePath])]);
   const cold=[],errors=[];
   const result=row.browser={status:'running',switches:[],errors};
   for(let pass=0;pass<browserSampling.coldContexts;pass++){
     const context=await browser.newContext(browserSettings);
+    const details=[];
+    let textStarted=false,fullRequests=0;
     try{
       await context.addInitScript(blockServiceWorkers);
       await context.route('**/*',async route=>{
-        const path=fixturePath(route.request().url(),allowed);
+        const url=route.request().url();
+        const path=fixturePath(url,allowed);
+        // 正常路径应先拿到当前桶，首次自由文本查询才读完整清单。回退会改变测量口径。
+        if(path==='content/assets.json'){
+          fullRequests++;
+          if(!textStarted||fullRequests!==1)errors.push('unexpected-full-manifest');
+        }
+        if(data.detailPaths.has(path))details.push(path);
+        else if(new URL(url).pathname.startsWith('/content/assets.detail-'))errors.push('unexpected-detail');
         if(!path)return route.abort();
         let body;
         try{body=await data.read(path);}
@@ -198,6 +214,7 @@ async function runScenario(browser,data,row){
       result.firstRow=distribution(cold);
       if(pass+1<browserSampling.coldContexts)continue;
       await page.waitForSelector('#preview-stage iframe[data-preview-status="loaded"]');
+      await page.locator('#preview-ai-copy:enabled').waitFor();
       await page.evaluate(()=>{
         const probe=window.__vaultMeasure;
         probe.frame=document.querySelector('#preview-stage iframe');
@@ -206,10 +223,16 @@ async function runScenario(browser,data,row){
       await page.locator('#preview-favorite').click();
       await page.waitForSelector('#preview-favorite[aria-pressed="true"]');
       result.afterFavorite=await frameState(page);
-      result.inputToRender=await searchTimings(page,row.search.queries,data.pinyinProbe);
+      const timings=await searchTimings(page,row.search.queries,data.pinyinProbe,()=>{textStarted=true;});
+      result.inputToRender=timings.inputToRender;
+      result.firstFullText={...data.fullTextBytes,elapsedMs:timings.firstQueryMs};
       result.afterSearch=await frameState(page);
       await switchAssets(page,targets,result.switches);
       result.cancellation=await cancellation(page,targets.at(-1),targets.at(-2));
+      if(details.length!==1)errors.push('detail-count');
+      if(fullRequests!==1)errors.push('full-text-count');
+      result.detailShards=details.length;
+      result.firstFullText.requests=fullRequests;
       result.status=errors.length?'page-errors':'measured';
     }finally{
       // 先等离线夹具完成在途响应，避免冷启动首行刚出现时仍有字体或预览文件在读取。

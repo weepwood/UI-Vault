@@ -3,6 +3,35 @@ import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 
+// 首屏目录 JSON：索引 + 分类 + 项目 + 预览健康快照 + 按需拼音索引，按 gzip 传输体积合计。
+// 详情正文不在此列：assets.detail-NN.json 仅在选中资产后按分片拉取。
+export const FIRST_SCREEN_JSON_FILES = Object.freeze([
+  'content/assets.index.json',
+  'content/projects.json',
+  'content/categories.json',
+  'content/preview-health.json',
+  'content/search-pinyin.json',
+]);
+export const FIRST_SCREEN_JSON_BUDGET = 140 * 1024;
+export function readFirstScreenJsonBudget(out, files = FIRST_SCREEN_JSON_FILES, budget = FIRST_SCREEN_JSON_BUDGET) {
+  const perFile = {};
+  let total = 0;
+  for (const rel of files) {
+    const path = join(out, rel);
+    assert.ok(existsSync(path), `首屏目录 JSON 缺失：${rel}`);
+    const raw = readFileSync(path);
+    let parsed;
+    try { parsed = JSON.parse(raw.toString('utf8')); }
+    catch { assert.fail(`首屏目录 JSON 无法解析：${rel}`); }
+    assert.ok(parsed !== null && typeof parsed === 'object', `首屏目录 JSON 结构无效：${rel}`);
+    const gzip = gzipSync(raw).length;
+    perFile[rel] = gzip;
+    total += gzip;
+  }
+  assert.ok(total <= budget, `首屏目录 JSON gzip 合计为 ${total} 字节，超过 ${Math.round(budget / 1024)} KiB（${budget} 字节）预算`);
+  return {total, perFile};
+}
+
 export function treeBytes(dir, suffix) {
   let total = 0;
   for (const entry of readdirSync(dir, {withFileTypes: true})) {

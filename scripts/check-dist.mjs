@@ -4,21 +4,23 @@ import {lstat,readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {ROOT,inspectCatalog} from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
-import {readBudgetedAssets} from './lib/performance-budget.mjs';
+import {readBudgetedAssets,readFirstScreenJsonBudget} from './lib/performance-budget.mjs';
+import {decodeAssetIndex,decodeAssetDetailShard,decodeAssetManifest,mergeAssetDetails} from '../assets/core/catalog-manifest.js';
 import {EXCLUDED_CORE_MODULES} from './lib/public-assets.mjs';
 const out=resolve(ROOT,'dist');
 await assert.rejects(stat(join(out,'assets/core/workbench-state.d.ts')),{code:'ENOENT'},'内部类型声明不得进入静态站点');
 for(const path of EXCLUDED_CORE_MODULES){
   await assert.rejects(lstat(join(out,path)),{code:'ENOENT'},'不得发布历史兼容模块：'+path);
 }
-const {errors,items,pinyinManifest}=await inspectCatalog();
+const {errors,items,pinyinManifest,indexManifest,detailShards}=await inspectCatalog();
 if(errors.length)throw Error(errors.join('\n'));
 assert.equal(await readFile(join(out,'content/search-pinyin.json'),'utf8'),pinyinManifest.trimEnd(),'发布拼音索引与权威条目不一致');
-const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/vendor/Layout-motion-LICENSE.txt','assets/showcase/workbench-system.js','assets/showcase/interaction-examples.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/projects.json','content/preview-health.json','content/categories.json'];
+const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/vendor/Layout-motion-LICENSE.txt','assets/showcase/workbench-system.js','assets/showcase/interaction-examples.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/assets.index.json','content/search-pinyin.json','content/projects.json','content/preview-health.json','content/categories.json'];
 for(const a of items){
   if(a.source==='local'){paths.push(a.preview);if(a.copyable!==false)paths.push(a.code);if(a.publish)paths.push(...a.publish);if(a.sourceFiles)paths.push(...a.sourceFiles.map(file=>file.path));if(a.designGuidePath)paths.push(a.designGuidePath);for(const version of a.versions||[]){paths.push(version.preview,version.code,version.designGuidePath);}}
   if(a.coverImage)paths.push(a.coverImage);
 }
+for(const shard of detailShards)paths.push('content/'+shard.name);
 for(const p of new Set(paths))assert.ok((await stat(join(out,p))).isFile(),'缺失发布文件：'+p);
 
 // Product boundary: legacy engineering outputs and private snapshots must not be published.
@@ -87,12 +89,45 @@ for(const [componentPath,sentinel] of Object.entries(bundleSentinels)){
   assert.ok((await stat(resolve(out,'assets',componentPath))).isFile(),'缺少 CSS 依赖：'+componentPath);
 }
 // 发布清单为紧凑序列化：解析结果必须与源清单逐字段一致，且字节数更小。
-for(const manifestPath of ['content/assets.json','content/projects.json','content/categories.json']){
+for(const manifestPath of ['content/assets.json','content/projects.json','content/categories.json','content/assets.index.json']){
   const published=await readFile(join(out,manifestPath),'utf8');
   const source=await readFile(join(ROOT,manifestPath),'utf8');
   assert.deepEqual(JSON.parse(published),JSON.parse(source),'发布清单与源清单解析结果不一致：'+manifestPath);
   assert.ok(published.length<source.length,'发布清单未紧凑序列化：'+manifestPath);
 }
+// 目录分层：索引只含列表与检索字段；16 个详情分片与索引可无损合并回完整 assets.json。
+const indexRaw=await readFile(join(out,'content/assets.index.json'),'utf8');
+const indexAssets=decodeAssetIndex(JSON.parse(indexRaw));
+assert.equal(indexAssets.length,items.length,'目录索引条目数应与资产总数一致');
+assert.deepEqual(JSON.parse(indexRaw),JSON.parse(indexManifest),'发布索引与权威条目生成结果不一致');
+for(const asset of indexAssets){
+  for(const field of ['description','reuseNotes','tuningPoints']){
+    assert.ok(!Object.hasOwn(asset,field),'目录索引不应包含详情字段 '+field+'：'+asset.id);
+  }
+}
+assert.equal(detailShards.length,16,'应生成 16 个详情分片');
+const buckets=new Set();
+let details=indexAssets;
+let detailBytes=0;
+for(const shard of detailShards){
+  const published=await readFile(join(out,'content',shard.name),'utf8');
+  const parsed=JSON.parse(published);
+  assert.deepEqual(parsed,JSON.parse(shard.contents),'发布详情分片与权威条目生成结果不一致：'+shard.name);
+  assert.match(shard.name,/^assets[.]detail-\d{2}[.]json$/);
+  const bucket=Number(shard.name.slice('assets.detail-'.length,'assets.detail-'.length+2));
+  buckets.add(bucket);
+  const decoded=decodeAssetDetailShard(parsed,bucket);
+  assert.ok(decoded.size>0,'详情分片不应为空：'+shard.name);
+  assert.equal(published,shard.contents.trimEnd(),'详情分片未紧凑序列化：'+shard.name);
+  detailBytes+=Buffer.byteLength(published);
+  details=mergeAssetDetails(details,decoded);
+}
+for(let bucket=0;bucket<16;bucket++)assert.ok(buckets.has(bucket),'缺少详情分片桶：'+bucket);
+const fullAssets=decodeAssetManifest(JSON.parse(await readFile(join(out,'content/assets.json'),'utf8')));
+assert.equal(details.length,fullAssets.length,'索引与详情分片合并后的条目数不一致');
+const mergedById=new Map(details.map(asset=>[asset.id,asset]));
+for(const full of fullAssets)assert.deepEqual(mergedById.get(full.id),full,'索引与详情分片无法还原完整资产：'+full.id);
+const firstScreenJson=readFirstScreenJsonBudget(out);
 // 模块化业务代码通过 esbuild 收纳进一个 React bundle，页面不再请求旧控制器。
 assert.ok(!entry.includes('core/workbench-state.js'),'旧业务状态不应从主入口重复加载');
 const workbenchState=await readFile(join(out,'assets/core/workbench-state.js'),'utf8');
@@ -138,4 +173,4 @@ assert.ok(entryCSS.includes('fonts/975-yuan.css'),'主样式未引用 WOFF2 子�
 assert.ok(!entryCSS.includes('raw.githubusercontent.com/lxgw/975Yuan'),'不应继续引用外链 TTF');
 // ZIP 只允许包含资产清单声明的文件，内容与独立入口必须一致。
 runPythonOrThrow(['scripts/build-bundles.py','--verify'],{cwd:ROOT});
-console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），首屏 WOFF2 ${firstScreenFontBytes} B，WOFF2 共 ${fontBytes} B。`);
+console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），首屏 WOFF2 ${firstScreenFontBytes} B，WOFF2 共 ${fontBytes} B，首屏目录 JSON gzip ${firstScreenJson.total} B，详情分片 16 个共 ${detailBytes} B。`);

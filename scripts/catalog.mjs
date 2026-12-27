@@ -4,7 +4,7 @@ const command=process.argv[2] ?? 'check';
 if(command==='sync') {
   try {
     const {projects,assets}=await withCatalogWriteLock(ROOT,syncCatalogManifests);
-    console.log('已生成 '+projects+' 条 Project 与 '+assets+' 条 Asset，以及对应的拼音搜索索引。');
+    console.log('已生成 '+projects+' 条 Project 与 '+assets+' 条 Asset，以及目录索引、16 个详情分片和拼音搜索索引。');
   }
   catch(e){console.error(e.message);process.exitCode=1;}
 } else if(command==='check'){

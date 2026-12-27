@@ -7,6 +7,8 @@ type NavigationOptions = {
     historyMode?: HistoryMode;
 };
 export { workbenchReducer } from './workbench-reducer.js';
+import type { CatalogAssetDetail } from './typed/core/catalog-manifest.js';
+import type { CatalogAsset } from './typed/core/catalog-types.js';
 /**
  * 全工作台唯一 React 状态源：
  * Session + 过滤器 + 收藏 + 偏好 + 视图 + 移动导航。
@@ -14,29 +16,31 @@ export { workbenchReducer } from './workbench-reducer.js';
  */
 export declare function useWorkbench(): {
     state: WorkbenchSession;
-    filtered: import("./typed/workbench-types.js").Asset[];
+    filtered: CatalogAsset[];
     tags: string[];
     facets: import("./typed/core/catalog.js").CatalogFacetOptions;
     browse: {
-        groups: import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>[];
-        sections: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>[]>;
+        groups: import("./typed/core/catalog-consolidation.js").DirectoryHeading<CatalogAsset>[];
+        sections: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<CatalogAsset>[]>;
         expanded: Set<string>;
         allOpen: boolean;
         toggle: (id: string, open?: boolean) => void;
         jump: {
             id: string;
             index: {
-                heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>>;
+                heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<CatalogAsset>>;
                 parents: Map<string, string>;
             };
         } | null;
         clearJump(): void;
         locate(id: string): void;
         toggleAll(): void;
-        heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>>;
+        heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<CatalogAsset>>;
         parents: Map<string, string>;
     } | null;
     filteredActive: boolean;
+    detailReady: boolean;
+    retryDetail: (() => void) | undefined;
     previewHealthSnapshot: {
         assets: Record<string, ExternalEvidenceRow>;
     } | null;
@@ -44,6 +48,7 @@ export declare function useWorkbench(): {
     noticeRevision: number;
     notify: (message: string) => void;
     dispatch: import("react").ActionDispatch<[action: import("./workbench-reducer.js").WorkbenchAction]>;
+    readFull: () => Promise<Map<string, CatalogAssetDetail>>;
     retryCatalog: () => void;
     openView: (view: WorkbenchView, { historyMode }?: NavigationOptions) => void;
     leaveSettings: () => void;
@@ -77,4 +82,9 @@ export declare function useWorkbench(): {
     copyText: (text: string, message: string) => Promise<boolean>;
     copyLink: () => void;
     copySource: (id: string) => Promise<void>;
+};
+export declare function useFullText({ state, readFull, dispatch }: ReturnType<typeof useWorkbench>, paletteText: string): {
+    ready: boolean;
+    pending: boolean;
+    retry: (() => void) | undefined;
 };

@@ -1,13 +1,13 @@
 import type {AIContextPlan,LoadAIContextResult} from '../core/ai-context.js';
 import type {Asset,Notify,CopyText} from '../workbench-types.js';
-interface AIProps {asset:Asset;version:string;notify:Notify;onCopyText:CopyText}
+interface AIProps {asset:Asset;version:string;notify:Notify;onCopyText:CopyText;detailReady?:boolean}
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {aiContextPlan,loadAIContext,AIContextAbortError} from '../core/ai-context.js';
 import {downloadSourceText,writePreparedClipboard} from '../core/source-files.js';
 import {Icon} from './Icon.jsx';
 
-export function AIQuickCopy({asset,version,notify,onCopyText}:AIProps){
- const plan=useMemo(()=>aiContextPlan(asset,version),[asset,version]);
+export function AIQuickCopy({asset,version,notify,onCopyText,detailReady=true}:AIProps){
+ const plan=useMemo(()=>detailReady?aiContextPlan(asset,version):null,[asset,version,detailReady]);
  const [preparing,setPreparing]=useState<AIContextPlan|null>(null);
  const busy=!!plan&&preparing===plan;
  const pending=useRef<AbortController|null>(null);
@@ -45,8 +45,8 @@ function resultSummary({guideIncluded,sourceCount,omitted}:LoadAIContextResult){
  return parts.join(' · ');
 }
 
-export function AIContextPanel({asset,version,onCopyText,notify}:AIProps){
- const plan=useMemo(()=>aiContextPlan(asset,version),[asset,version]);
+export function AIContextPanel({asset,version,onCopyText,notify,detailReady=true}:AIProps){
+ const plan=useMemo(()=>detailReady?aiContextPlan(asset,version):null,[asset,version,detailReady]);
  const [result,setResult]=useState<{plan:AIContextPlan;retry:number;value?:LoadAIContextResult;error?:string}|null>(null);
  const [retry,setRetry]=useState(0);
  useEffect(()=>{
@@ -59,6 +59,7 @@ export function AIContextPanel({asset,version,onCopyText,notify}:AIProps){
   });
   return ()=>controller.abort(new AIContextAbortError('asset-changed'));
  },[asset,version,plan,retry]);
+ if(!detailReady)return <p role="status">正在读取资产详情，完成后可复制 AI 参考资料。</p>
  if(!plan)return <p>私有源码档案不会自动复制到 AI 上下文。请在原始本地预览中查看资料。</p>;
  const current=result?.plan===plan&&result.retry===retry?result:null;
  const value=current?.value,error=current?.error;

@@ -45,6 +45,8 @@ export interface CommandSearchOptions {
   pinyin?:PinyinIndex|null|undefined;
   /** 调用方已解析的查询，避免重复解析。 */
   parsed?:ParsedSearchQuery|undefined;
+  /** 是否让简介/复用说明等按需详情参与检索；缺省 true 保持完整清单行为。 */
+  includeDetail?:boolean|undefined;
 }
 
 // 全局 Palette 只读取目录元数据并计算结果：不能修改目录筛选或预览状态。
@@ -56,7 +58,7 @@ export function searchCommandAssets(assets:readonly CatalogAsset[],query:unknown
     :assets;
   return filterAssets(candidates,{
     category:'all',tag:'',favoritesOnly:false,importedOnly:false,curatedOnly:false,
-    sort:'featured',query:parsed.text,labels,pinyin:options.pinyin??null
+    sort:'featured',query:parsed.text,labels,pinyin:options.pinyin??null,includeDetail:options.includeDetail??true
   });
 }
 
@@ -135,7 +137,7 @@ function suggestionVocabulary(assets:readonly CatalogAsset[]):string[]{
 export function suggestSearchQueries(assets:readonly CatalogAsset[],query:unknown,labels:CatalogLabels={},options:Omit<CommandSearchOptions,'parsed'>={},emptyResult?:ParsedSearchQuery):string[]{
   const original=String(query??'').normalize('NFKC').replace(/\s+/g,' ').trim();
   if(!original||!assets.length)return [];
-  const run=(value:string)=>searchCommandAssets(assets,value,labels,{favorites:options.favorites,pinyin:options.pinyin});
+  const run=(value:string)=>searchCommandAssets(assets,value,labels,{favorites:options.favorites,pinyin:options.pinyin,includeDetail:options.includeDetail});
   // 面板已经得到空结果和解析值，无需对原词再次检索。
   if(!emptyResult&&run(original).length)return [];
   const parsed=emptyResult??parseSearchQuery(original,labels,assets);

@@ -41,12 +41,14 @@ scripts/lib/projects.mjs + scripts/lib/catalog.mjs  （来源与交叉引用校�
 scripts/catalog.mjs sync  （npm run catalog:sync）
                │
                ▼
-content/projects.json + content/assets.json （自动生成，按 id 排序）
+content/projects.json + content/assets.json + content/assets.index.json + 16 个详情分片 + 拼音索引 （自动生成，按 id 排序）
                ├─ src/typed/useWorkbench.ts 读取清单和分类
                └─ scripts/build.mjs 按白名单生成 dist/
 ```
 
-`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段。Ajv 校验结构，项目和目录脚本继续检查路径、许可与跨字段约束。禁止手改两个生成清单。工作台先用 `src/typed/core/catalog-manifest.ts` 的 `decodeAssetManifest` 解码资产清单（兼容 v1 数组与 v2 字典格式），再用 `src/typed/core/catalog.ts` 的 `validateRuntimeCatalog` 校验。
+`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段。Ajv 校验结构，项目和目录脚本继续检查路径、许可与跨字段约束。禁止手改生成清单。工作台通过 `decodeAssetIndex` 解码首屏索引，通过 `decodeAssetDetailShard` 校验所选资产所在的桶。完整清单由 `decodeAssetManifest` 解码，兼容 v1 数组与 v2 字典格式。`validateRuntimeCatalog` 区分索引和完整清单的必需字段。
+
+普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
 
 `source=local` 的资源由 `preview` 指向本地 Demo HTML；`source=external` 可登记真实存在的 `siteUrl`，在 iframe 加载失败或被 CSP 拦截时保留原站链接。
 
@@ -56,7 +58,7 @@ content/projects.json + content/assets.json （自动生成，按 id 排序）
 
 [scripts/build.mjs](../scripts/build.mjs) 先校验公开目录，在临时目录完成构建后再替换 `dist/`。公开文件分三部分。
 
-1. **站点与公共资源**包括 `index.html`、旧设置跳转页 `settings.html`、`favicon.svg`、三份公开清单、按扩展名白名单复制的 `assets/` 与 `content/tokens/`。跳过内部声明 `assets/core/workbench-state.d.ts` 和[逐项排除的历史模块](../scripts/lib/public-assets.mjs)。发布页引用同一指纹的入口 JS 和合并后的 CSS，保留 `assets/app.js` 和 `assets/styles.css` 兼容路径。
+1. **站点与公共资源**包括 `index.html`、旧设置跳转页 `settings.html`、`favicon.svg`、公开清单、目录索引、16 个详情分片与拼音索引、按扩展名白名单复制的 `assets/` 与 `content/tokens/`。跳过内部声明 `assets/core/workbench-state.d.ts` 和[逐项排除的历史模块](../scripts/lib/public-assets.mjs)。发布页引用同一指纹的入口 JS 和合并后的 CSS，保留 `assets/app.js` 和 `assets/styles.css` 兼容路径。
 2. **逐项登记的资源**包括本地 `preview`、`copyable !== false` 时的 `code`、已登记的指南、版本入口与源码及指南、`publish`、`sourceFiles`，以及登记的 `coverImage`。允许的部分源码位于 `src/components/` 等兼容路径，不会复制整个源码树。复制文件不赋予单文件交付资格，单文件仍要求显式 `copyable: true`。
 3. **构建生成的文件**包括 [scripts/build-bundles.py](../scripts/build-bundles.py) 按 `bundleFiles` 生成的 `downloads/<id>.zip`，以及 `content/preview-health.json` 离线预览快照。`src/typed/core/project-operations.ts` 的快照逻辑仍在使用。离线状态为未核实，HTTP 成功或 iframe 加载事件也不能证明可交互。
 

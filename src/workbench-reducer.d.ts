@@ -1,4 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { CatalogDetailMap } from './typed/core/catalog-manifest.js';
 import type { WorkbenchAsset, WorkbenchCategory, WorkbenchFilters, WorkbenchProject, WorkbenchState, FacetKey, GroupMode, SortMode } from './typed/core/workbench-state.js';
 /** 工作台偏好：键与 assets/core/settings.js 的 DEFAULT_SETTINGS 一致，取值由设置面板校验。 */
 export type WorkbenchPreferences = import('./typed/core/settings.js').Settings;
@@ -21,6 +22,9 @@ export type WorkbenchAction = {
     projects: WorkbenchProject[];
     routeAsset?: string | null;
     routeVariant?: string | null;
+} | {
+    type: 'details';
+    details: CatalogDetailMap;
 } | {
     type: 'retryCatalog';
 } | {

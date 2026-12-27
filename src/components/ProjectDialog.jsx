@@ -141,7 +141,7 @@ const PageInfoPanel = memo(function PageInfoPanel({ info, asset }) {
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({ root, asset, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset }) {
+export function ProjectDialog({ root, asset, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady = true, retryDetail }) {
     const [tab, setTab] = useState('overview');
     const [sourceRequested, setSourceRequested] = useState(false);
     if (Boolean(open && openSource) !== sourceRequested) {
@@ -398,7 +398,8 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
       <span className="dialog-tab-indicator" ref={indicator} aria-hidden="true"/>
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel" aria-labelledby="tab-overview" tabIndex={0} hidden={tab !== 'overview'}>
-      {open && tab === 'overview' && asset && !asset.privateSnapshot && <AIContextPanel key={asset.id + ":" + asset.preview + ":" + versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}/>}
+      {open && tab === 'overview' && asset && !asset.privateSnapshot && retryDetail && <p role="alert">资产详情加载失败。<button type="button" className="text-reset" onClick={retryDetail}>重新加载详情</button></p>}
+      {open && tab === 'overview' && asset && !asset.privateSnapshot && !retryDetail && <AIContextPanel key={asset.id + ":" + asset.preview + ":" + versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText} detailReady={detailReady}/>}
       {['ui-foundation-kit', 'workbench-components'].includes(asset?.id || '') && <button type="button" className="parameter-dock-launch" onClick={() => onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
       {open && tab === 'overview' && <ShowcaseGuide asset={asset} assets={showcaseAssets} onSelect={onRelatedAsset}/>}
       <div id="project-info" className="project-info" onClick={infoClick} dangerouslySetInnerHTML={infoMarkup}/>

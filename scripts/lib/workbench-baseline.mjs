@@ -3,10 +3,10 @@ import {createHash} from 'node:crypto';
 import {readFile,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
-import {ROOT,safeRelativePath} from './catalog.mjs';
+import {ROOT,safeRelativePath,formatAssetDetailShards} from './catalog.mjs';
 import {cssReferences,pageReferences} from './site-entries.mjs';
 import {moduleReferences} from './module-graph.mjs';
-import {encodeAssetManifest,decodeAssetManifest} from '../../assets/core/catalog-manifest.js';
+import {encodeAssetManifest,encodeAssetIndex,decodeAssetIndex,decodeAssetManifest,detailShardOf,detailShardPath} from '../../assets/core/catalog-manifest.js';
 import {catalogFacetOptions,createCatalogFacetMatcher,filterAssets,validateRuntimeCatalog} from '../../assets/core/catalog.js';
 import {buildSearchPinyinIndex} from './search-pinyin.mjs';
 import {decodePinyinIndex} from '../../assets/core/search-pinyin.js';
@@ -17,7 +17,7 @@ import {aiContextPlan,loadAIContext} from '../../assets/core/ai-context.js';
 export const origin='https://ui-vault.invalid/';
 export const sampling={warmup:2,rounds:10};
 export const pinyinPath='content/search-pinyin.json';
-const manifests=['content/assets.json','content/categories.json','content/projects.json'];
+const manifests=['content/assets.index.json','content/categories.json','content/projects.json'];
 const digest=data=>createHash('sha256').update(data).digest('hex');
 
 export function distribution(samples){
@@ -80,32 +80,42 @@ export async function startupPayload(read){
 
 export async function datasets(mode){
   const root=await realpath(mode==='dist'?join(ROOT,'dist'):ROOT);
-  const [source,categories,projects]=await Promise.all(manifests.map(path=>localFile(root,path)));
-  const pinyinFile=await localFile(root,pinyinPath);
-  const real=decodeAssetManifest(JSON.parse(source));
+  const [source,categories,projects,full,pinyinFile]=await Promise.all(
+    [...manifests,'content/assets.json',pinyinPath].map(path=>localFile(root,path)));
+  const real=decodeAssetManifest(JSON.parse(full));
   if(real.some(item=>item.privateSnapshot||item.privateLive||item.id.startsWith('private-')))throw Error('拒绝测量私有目录');
   const synthetic=syntheticAssets(real);
   const make=(kind,manifest,queries,technology,aiIds,switchIds)=>{
     const raw=[manifest,categories,projects].map(data=>data.toString());
     const [encoded,cats,projectList]=raw.map(data=>JSON.parse(data));
-    const assets=decodeAssetManifest(encoded);
-    validateRuntimeCatalog(assets,cats,projectList);
+    const assets=decodeAssetIndex(encoded);
+    const complete=kind==='real'?real:synthetic;
+    validateRuntimeCatalog(assets,cats,projectList,{index:true});
+    validateRuntimeCatalog(complete,cats,projectList);
+    if(assets.length!==complete.length||assets.some((item,i)=>item.id!==complete[i].id))throw Error('索引与完整目录不匹配');
+    const detailPaths=new Set([detailShardPath(detailShardOf(switchIds[0]))]);
+    const fullText=kind==='real'?full:Buffer.from(JSON.stringify(encodeAssetManifest(complete)));
+    const shards=kind==='real'?[]:formatAssetDetailShards(complete);
+    const fixtures=new Map(shards.map(row=>['content/'+row.name,Buffer.from(row.contents.trimEnd())]));
     const labels=Object.fromEntries(cats.map(c=>[c.id,c.label]));
     // 拼音只在打开搜索后请求，不计入首屏。压力目录不能借用真实目录的索引。
     const index=kind==='real'?pinyinFile:Buffer.from(JSON.stringify(buildSearchPinyinIndex(assets)));
     const pinyin=decodePinyinIndex(JSON.parse(index));
     if(!pinyin)throw Error('拼音测量索引无效');
     const probe=kind==='real'?'ytbl':pinyin.get('stress-0')[1].slice(0,19);
-    const firstId=searchCommandAssets(assets,probe,labels,{pinyin})[0]?.id;
-    if(!firstId||searchCommandAssets(assets,probe,labels).length)throw Error('预热词应仅通过拼音命中');
-    const read=path=>path===manifests[0]?manifest:path===pinyinPath?index:localFile(root,path);
-    return {kind,raw,read,assets,labels,queries,pinyin,pinyinProbe:{query:probe,firstId},technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
+    const firstId=searchCommandAssets(complete,probe,labels,{pinyin})[0]?.id;
+    if(!firstId||searchCommandAssets(complete,probe,labels).length)throw Error('预热词应仅通过拼音命中');
+    fixtures.set(manifests[0],manifest);
+    fixtures.set(pinyinPath,index);
+    fixtures.set('content/assets.json',fullText);
+    const read=path=>fixtures.get(path)??localFile(root,path);
+    return {kind,raw,read,assets,complete,detailPaths,fullTextBytes:{bytes:fullText.length,gzipBytes:gzipSync(fullText).length},labels,queries,pinyin,pinyinProbe:{query:probe,firstId},technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
   };
   return [
     make('real',source,['glass','液态','React','command palette','布局','unknown-zz'],'React',
       ['command-palette','interaction-examples','workbench-components','immersive-3d-forma','aurora-field'],
       ['ui-foundation-kit','command-palette','editor-shell','ui-foundation-kit']),
-    make('synthetic',Buffer.from(JSON.stringify(encodeAssetManifest(synthetic))),
+    make('synthetic',Buffer.from(JSON.stringify(encodeAssetIndex(synthetic))),
       ['Stress 0001','Stress 040','Tech 035','Stress 4250','Stress 499','unknown-zz'],'Tech 042',
       ['stress-0'],['stress-0','stress-1','stress-2','stress-3'])
   ];
@@ -117,7 +127,7 @@ function timed(samples,fn,record){
   return result;
 }
 
-export function computeMetrics({raw,assets,labels,queries,technology,pinyin},options=sampling){
+export function computeMetrics({raw,assets,complete,labels,queries,technology,pinyin},options=sampling){
   const parse=[],decode=[],validate=[],match=[],counts=[],group=[];
   const search=queries.map(query=>({query,times:[]}));
   const ordered=filterAssets(assets,{labels});
@@ -126,10 +136,10 @@ export function computeMetrics({raw,assets,labels,queries,technology,pinyin},opt
   for(let round=-options.warmup;round<options.rounds;round++){
     const record=round>=0;
     const [encoded,categories,projects]=timed(parse,()=>raw.map(text=>JSON.parse(text)),record);
-    const decoded=timed(decode,()=>decodeAssetManifest(encoded),record);
-    timed(validate,()=>validateRuntimeCatalog(decoded,categories,projects),record);
+    const decoded=timed(decode,()=>decodeAssetIndex(encoded),record);
+    timed(validate,()=>validateRuntimeCatalog(decoded,categories,projects,{index:true}),record);
     for(const probe of search){
-      probe.hits=timed(probe.times,()=>searchCommandAssets(assets,probe.query,labels,{pinyin}),record);
+      probe.hits=timed(probe.times,()=>searchCommandAssets(complete,probe.query,labels,{pinyin}),record);
     }
     matches=timed(match,()=>ordered.filter(createCatalogFacetMatcher(selected)),record);
     facets=timed(counts,()=>catalogFacetOptions(ordered,selected),record);
@@ -179,6 +189,6 @@ export async function nodeBaseline(data){
   const transfer=await startupPayload(data.read);
   const metrics=computeMetrics(data);
   const ai=[];
-  for(const id of data.aiIds)ai.push(await aiMetrics(data.assets.find(a=>a.id===id),data.read));
+  for(const id of data.aiIds)ai.push(await aiMetrics(data.complete.find(a=>a.id===id),data.read));
   return {kind:data.kind,assets:data.assets.length,manifestFormat:data.manifestFormat,transfer,...metrics,ai};
 }

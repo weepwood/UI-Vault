@@ -134,6 +134,7 @@ test('跨项目版本深链接在说明弹窗和 AI 快速复制中使用同一�
   const data={...catalog,'assets.json':[asset],'projects.json':[...catalog['projects.json'],project]};
   const reads=[];
   const {find}=await mountCatalog(t,'/UI-Vault/?asset=alpha&variant=alternate',path=>{
+    if(path==='assets.index.json')return new Response('',{status:404});
     if(Object.hasOwn(data,path))return Response.json(data[path]);
     reads.push(path);
     return new Response('当前版本指南');

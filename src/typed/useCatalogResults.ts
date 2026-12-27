@@ -3,6 +3,7 @@ import type {FacetKey,WorkbenchAsset} from './core/workbench-state.js';
 export type Browse=NonNullable<ReturnType<typeof useCatalogResults>['browse']>;
 import {useMemo,useState} from 'react';
 import {directoryGroups,directoryRows} from './core/catalog-consolidation.js';
+import {hasAssetDetail} from './core/catalog-manifest.js';
 import {filterAssets,catalogFacetOptions,createCatalogFacetMatcher,facetSelection} from './core/catalog.js';
 
 // 两层输入都是固定字段的快照，数组、标签表和收藏集合随 reducer 更新替换引用。
@@ -28,7 +29,7 @@ type Facets=Pick<WorkbenchSession,FacetKey>;
 
 // chooseVisible 和目录共用未折叠结果。只有基础范围改变时才重新评分排序。
 export function createCatalogSelector(){
-  const rank=memoizeLast(({assets,favorites,...filters}:Scope)=>filterAssets(assets,filters,favorites));
+  const rank=memoizeLast(({assets,favorites,...filters}:Scope)=>filterAssets(assets,{...filters,includeDetail:Boolean(filters.query)&&assets.every(hasAssetDetail)},favorites));
   const match=memoizeLast(({ordered,...selectedFacets}:Facets & {ordered:WorkbenchAsset[]})=>{
     const hasFacets=Object.values(selectedFacets).some(value=>facetSelection(value).length);
     const matches=hasFacets?ordered.filter(createCatalogFacetMatcher(selectedFacets)):ordered;

@@ -31,6 +31,7 @@ function summary(report){
         '，技术分组 '+ms(directory.group)+'（'+directory.groups+' 组）'
     );
     if(browser.status!=='measured')lines.push('  浏览器 '+browser.status+'  '+(browser.reason??''));
+    if(browser.firstFullText)lines.push('  首次全文输入到渲染 '+browser.firstFullText.elapsedMs.toFixed(2)+' ms，按需清单 '+browser.firstFullText.bytes+' / '+browser.firstFullText.gzipBytes);
     if(browser.afterSearch)lines.push('  收藏 / 搜索后保留 iframe '+browser.afterFavorite.sameNode+' / '+browser.afterSearch.sameNode);
     for(const s of browser.switches??[])lines.push('  切换 '+s.id+' '+s.selectionToPreviewMs.toFixed(2)+' ms，地址变化 '+s.previewChanged+'，保留节点 '+s.sameNode);
     if(browser.cancellation)lines.push('  源码请求取消 '+browser.cancellation.aborted+'，返回到取消 '+(browser.cancellation.backToAbortMs??'未测得')+' ms');

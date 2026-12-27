@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {act} from 'react';
+import {encodeAssetIndex,detailShardOf,detailShardPath,DETAIL_SHARD_FORMAT} from '../../assets/core/catalog-manifest.js';
 import {fire,setupReactDom} from './react-harness.mjs';
 
 // 使用真实壳层、React 根和 Portals。只提供合成清单，禁止加载 iframe 页面。
@@ -99,10 +100,17 @@ export async function mountLibrary(t,{
 }={}){
   const route='/UI-Vault/?asset='+items[0].id;
   const catalog={
+    'assets.index.json':encodeAssetIndex(items),
     'assets.json':items,
     'categories.json':[{id:'component',label:'界面组件'}],
     'projects.json':[{id:'demo',name:'组件库'},{id:'lab',name:'实验室'}]
   };
+  for(const {id,description,reuseNotes,tuningPoints} of items){
+    const bucket=detailShardOf(id);
+    const name=detailShardPath(bucket).slice('content/'.length);
+    const shard=catalog[name]??={format:DETAIL_SHARD_FORMAT,bucket,assets:{}};
+    shard.assets[id]={description,reuseNotes,tuningPoints};
+  }
   const requests=[];
   const mounted=await mountCatalog(t,route,(name,signal,url)=>{
     const local=url.origin===globalThis.location.origin;

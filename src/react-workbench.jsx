@@ -10,7 +10,7 @@ import { CompactSearchPanel } from './components/CompactSearchPanel.jsx';
 // 主站与组件展厅（demos/components/workbench-system/）共用同一实现。
 export { ProjectRow, ProjectList, CategoryNavigation };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useWorkbench } from './useWorkbench.js';
+import { useWorkbench, useFullText } from './useWorkbench.js';
 import { useCommandPalette } from './useCommandPalette.js';
 import { addCommandRecent, searchCommandAssets, suggestSearchQueries } from '../assets/core/global-search.js';
 import { parseSearchQuery, EMPTY_PARSED_QUERY } from '../assets/core/search-query.js';
@@ -37,7 +37,7 @@ const EMPTY_PALETTE_RESULTS = Object.freeze([]);
 const EMPTY_PALETTE_SUGGESTIONS = Object.freeze([]);
 function WorkbenchPortals({ nodes }) {
     const app = useWorkbench();
-    const { state, filtered, browse, facets, filteredActive, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSearch, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
+    const { state, filtered, browse, facets, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSearch, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
     const [fullDirectory, setFullDirectory] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:760px)').matches);
     const [navCollapsed, setNavCollapsed] = useState(() => readNavCollapsed());
@@ -158,12 +158,13 @@ function WorkbenchPortals({ nodes }) {
     const { searchMounted, compactSearchOpen, setCompactSearchOpen, compactSearchInputRef, searchInputMode, paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, recentSearches, rememberSearch, pinyinIndex, openPalette, closePalette, finishSearchExit } = useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus });
     const [revealTarget, setRevealTarget] = useState(null);
     const paletteParsed = useMemo(() => searchMounted ? parseSearchQuery(paletteQuery, state.labels, state.assets.length ? state.assets : undefined) : EMPTY_PARSED_QUERY, [searchMounted, paletteQuery, state.labels, state.assets]);
+    const fullText = useFullText(app, compactSearchOpen ? paletteParsed.text : '');
     const paletteItems = useMemo(() => searchMounted ? searchCommandAssets(state.assets, paletteQuery, state.labels, {
-        favorites: state.favorites, pinyin: pinyinIndex, parsed: paletteParsed
-    }) : EMPTY_PALETTE_RESULTS, [searchMounted, state.assets, paletteQuery, state.labels, state.favorites, pinyinIndex, paletteParsed]);
-    const paletteSuggestions = useMemo(() => searchMounted && paletteQuery.trim() && !state.loading && !state.error && !paletteItems.length
-        ? suggestSearchQueries(state.assets, paletteQuery, state.labels, { favorites: state.favorites, pinyin: pinyinIndex }, paletteParsed)
-        : EMPTY_PALETTE_SUGGESTIONS, [searchMounted, paletteQuery, state.loading, state.error, paletteItems, paletteParsed, state.assets, state.labels, state.favorites, pinyinIndex]);
+        favorites: state.favorites, pinyin: pinyinIndex, parsed: paletteParsed, includeDetail: fullText.ready
+    }) : EMPTY_PALETTE_RESULTS, [searchMounted, fullText.ready, state.assets, paletteQuery, state.labels, state.favorites, pinyinIndex, paletteParsed]);
+    const paletteSuggestions = useMemo(() => searchMounted && !fullText.pending && paletteQuery.trim() && !state.loading && !state.error && !paletteItems.length
+        ? suggestSearchQueries(state.assets, paletteQuery, state.labels, { favorites: state.favorites, pinyin: pinyinIndex, includeDetail: fullText.ready }, paletteParsed)
+        : EMPTY_PALETTE_SUGGESTIONS, [searchMounted, fullText.ready, fullText.pending, paletteQuery, state.loading, state.error, paletteItems, paletteParsed, state.assets, state.labels, state.favorites, pinyinIndex]);
     // 在目录中定位：关闭面板、回到目录并清除会隐藏目标的查询/筛选，再选中并滚动到该行。
     const locatePaletteItem = useCallback((id) => {
         closePalette(false);
@@ -338,7 +339,7 @@ function WorkbenchPortals({ nodes }) {
         };
     }, [nodes]);
     return <>
-    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} value={paletteQuery} onChange={setPaletteQuery} queryText={paletteParsed.text} tokens={paletteParsed.tokens} suggestions={paletteSuggestions} recentSearches={recentSearches} favorites={state.favorites} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={retryCatalog} onToggleFavorite={favorite} onLocate={locatePaletteItem} onApplySearch={setPaletteQuery} onClose={closePalette} onChoose={id => {
+    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} searchingDetails={fullText.pending} retrySearch={fullText.retry} value={paletteQuery} onChange={setPaletteQuery} queryText={paletteParsed.text} tokens={paletteParsed.tokens} suggestions={paletteSuggestions} recentSearches={recentSearches} favorites={state.favorites} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={retryCatalog} onToggleFavorite={favorite} onLocate={locatePaletteItem} onApplySearch={setPaletteQuery} onClose={closePalette} onChoose={id => {
                 if (paletteQuery.trim())
                     rememberSearch(paletteQuery);
                 setCommandRecent(ids => addCommandRecent(id, ids));
@@ -358,7 +359,7 @@ function WorkbenchPortals({ nodes }) {
             setDialogOpen(false);
             setDockState({ key: dockKey, open: true });
             requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true }));
-        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify}/>, nodes.topbar)}
+        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify} detailReady={detailReady}/>, nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
     {createPortal(dockOpen && effectiveAsset && <div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock ? '实时参数' : '实时参数 · ' + effectiveAsset.title}</strong>
@@ -382,7 +383,7 @@ function WorkbenchPortals({ nodes }) {
       <UIIcon name="settings"/><span>设置</span>
     </a></>, nodes.sidebarDestinations)}
     {createPortal(notice, nodes.toast)}
-    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
+    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
   </>;
 }
 /**

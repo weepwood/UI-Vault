@@ -10,7 +10,7 @@ import {EXCLUDED_CORE_MODULES} from './lib/public-assets.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
-const {errors,items,manifest,pinyinManifest}=await inspectCatalog();
+const {errors,items,manifest,pinyinManifest,indexManifest,detailShards}=await inspectCatalog();
 if(errors.length){console.error(errors.join('\n'));process.exit(1);}
 if(items.some(a=>a.privateSnapshot||a.id.startsWith('private-')||a.preview?.startsWith('demos/private-registry/')))throw Error('公开构建拒绝私有资产');
 const allowed=new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.avif','.gif','.woff2','.woff','.ttf','.otf','.wasm','.webm','.mp4','.txt','.md']);
@@ -71,6 +71,8 @@ async function buildStaticSite(out){
   }
   // 拼音索引从权威条目即时生成并写入发布目录，不依赖工作区中可能过期的生成文件。
   await writeFile(resolve(out,'content/search-pinyin.json'),pinyinManifest.trimEnd(),'utf8');
+  await writeFile(resolve(out,'content/assets.index.json'),indexManifest.trimEnd(),'utf8');
+  for(const shard of detailShards)await writeFile(resolve(out,'content',shard.name),shard.contents.trimEnd(),'utf8');
   await copyTree('assets',webAssets);
   await copyTree('content/tokens',tokenAssets);
   const included=new Set();

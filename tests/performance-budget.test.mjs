@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {readBudgetedAssets, treeBytes} from '../scripts/lib/performance-budget.mjs';
+import {readBudgetedAssets, readFirstScreenJsonBudget, FIRST_SCREEN_JSON_FILES, treeBytes} from '../scripts/lib/performance-budget.mjs';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {ROOT} from '../scripts/lib/catalog.mjs';
@@ -52,6 +52,21 @@ function stage(t) {
 
 function writeFontManifest(fonts, entries) {
   writeFileSync(join(fonts, 'manifest.json'), JSON.stringify({fonts: entries}));
+}
+
+function writeFirstScreenJson(out) {
+  const content = join(out, 'content');
+  mkdirSync(content, {recursive: true});
+  const values = {
+    'assets.index.json': {format: 'ui-vault-assets-index/2', strings: [], assets: []},
+    'projects.json': [],
+    'categories.json': [],
+    'preview-health.json': {version: 1, assets: {}},
+    'search-pinyin.json': {version: 1, entries: []},
+  };
+  for (const file of FIRST_SCREEN_JSON_FILES) {
+    writeFileSync(join(out, file), JSON.stringify(values[file.slice('content/'.length)]));
+  }
 }
 
 test('构建产物强制存在：缺 JS、没有 WOFF2 或缺少字体清单时不能跳过', t => {
@@ -143,4 +158,22 @@ test('主包原始大小与 gzip 大小分别强制执行', t => {
   // 固定的难压缩数据，原始体积低于 600 KiB，压缩后仍超过 192 KiB。
   writeFileSync(bundle, createHash('shake256', {outputLength: 256 * KiB}).update('budget').digest());
   assert.throws(() => readBudgetedAssets(out), /gzip.*192 KiB/);
+});
+
+test('首屏目录 JSON 按 gzip 合计强制 140 KiB 预算，缺文件或损坏直接失败', t => {
+  const {out} = stage(t);
+  assert.throws(() => readFirstScreenJsonBudget(out), /首屏目录 JSON 缺失：content\/assets[.]index[.]json/);
+  writeFirstScreenJson(out);
+  const {total, perFile} = readFirstScreenJsonBudget(out);
+  assert.equal(Object.keys(perFile).sort().join(','), [...FIRST_SCREEN_JSON_FILES].sort().join(','));
+  assert.ok(total > 0 && total <= 140 * KiB);
+  assert.equal(readFirstScreenJsonBudget(out, FIRST_SCREEN_JSON_FILES, total).total, total);
+  assert.throws(() => readFirstScreenJsonBudget(out, FIRST_SCREEN_JSON_FILES, total - 1), /首屏目录 JSON gzip 合计.*超过 .*预算/);
+  // 随机字节不可压缩：约 141 KiB 的载荷必然击穿 gzip 预算。
+  writeFileSync(join(out, 'content', 'assets.index.json'), JSON.stringify({payload: createHash('shake256', {outputLength: 141 * KiB}).update('json-budget').digest('hex')}));
+  assert.throws(() => readFirstScreenJsonBudget(out), /首屏目录 JSON gzip 合计.*超过 140 KiB.*预算/);
+  writeFileSync(join(out, 'content', 'assets.index.json'), '{');
+  assert.throws(() => readFirstScreenJsonBudget(out), /无法解析/);
+  writeFileSync(join(out, 'content', 'assets.index.json'), 'null');
+  assert.throws(() => readFirstScreenJsonBudget(out), /结构无效/);
 });

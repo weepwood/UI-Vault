@@ -318,7 +318,7 @@ export function tokenizeSearch(query:unknown):string[]{
   }
   return [...new Set(terms)].slice(0,8);
 }
-function searchFields(asset:CatalogAsset,labels:CatalogLabels={}):SearchField[]{
+function searchFields(asset:CatalogAsset,labels:CatalogLabels={},includeDetail=true):SearchField[]{
   const family=componentFamilyOf(asset);
   const parameters=asset.privateSnapshot?null:parameterSchemaFor(asset);
   const capabilities=parameters?['实时调参','可调参数','playground',...parameters.map(field=>field.label)]:[];
@@ -335,8 +335,8 @@ function searchFields(asset:CatalogAsset,labels:CatalogLabels={}):SearchField[]{
     {key:'technologies',values:asset.technologies||[]},
     {key:'subtitle',values:[asset.subtitle]},
     {key:'category',values:[labels[asset.type],asset.type]},
-    {key:'description',values:[asset.description]},
-    {key:'notes',values:[...(asset.reuseNotes||[]),...(asset.tuningPoints||[])]},
+    // 全量正文到齐后统一纳入简介与复用说明，分片加载顺序不能改变检索范围。
+    ...(includeDetail?[{key:'description' as const,values:[asset.description]},{key:'notes' as const,values:[...(asset.reuseNotes||[]),...(asset.tuningPoints||[])]}]:[]),
     {key:'source',values:[asset.url,asset.originRepo,asset.sourceUrl,asset.siteUrl]}
   ];
 }
@@ -389,9 +389,9 @@ function matchNormalized({text,compact}:NormalizedText,term:string):number{
 function matchQuality(value:unknown,term:string):number{
   return matchNormalized(normalizedValue(value),term);
 }
-function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:CatalogLabels,phrase:string,compactPhrase:string,pinyin:PinyinIndex|null):number{
+function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:CatalogLabels,phrase:string,compactPhrase:string,pinyin:PinyinIndex|null,includeDetail=true):number{
   // 每个候选资产的字段只归一化一次，多词匹配复用同一批字段。
-  const fields=searchFields(asset,labels).map(({key,values})=>({
+  const fields=searchFields(asset,labels,includeDetail).map(({key,values})=>({
     weight:FIELD_WEIGHTS[key],values:values.map(normalizedValue)
   }));
   const pinyinEntry=pinyin?pinyin.get(asset.id):undefined;
@@ -520,8 +520,10 @@ export interface CatalogFilterOptions {
  reuse?:string;query?:string;favoritesOnly?:boolean;importedOnly?:boolean;curatedOnly?:boolean;sort?:CatalogSort;labels?:CatalogLabels;
  /** 可选的离线拼音索引（仅命令面板按需加载）；缺省不改变原有匹配。 */
  pinyin?:PinyinIndex|null;
+ /** 是否把简介/复用说明等按需详情纳入检索；工作台首屏传 false 保持索引字段一致。 */
+ includeDetail?:boolean;
 }
-export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag='',style='',technology='',source='',projectId='',reuse='',query='',favoritesOnly=false,importedOnly=false,curatedOnly=false,sort='featured',labels={},pinyin=null}:CatalogFilterOptions={},favorites:ReadonlySet<string>=new Set<string>()):CatalogAsset[]{
+export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag='',style='',technology='',source='',projectId='',reuse='',query='',favoritesOnly=false,importedOnly=false,curatedOnly=false,sort='featured',labels={},pinyin=null,includeDetail=true}:CatalogFilterOptions={},favorites:ReadonlySet<string>=new Set<string>()):CatalogAsset[]{
   const terms=tokenizeSearch(query);
   const phrase=terms.join(' ');
   const compactPhrase=phrase.replace(/\s/g,'');
@@ -534,7 +536,7 @@ export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag=
       (curatedOnly&&asset.curated!==true)||
       (reuse&&!matchesReuseFilter(asset,reuse))||
       !matchesFacets(asset))continue;
-    const score=terms.length?assetRelevance(asset,terms,labels,phrase,compactPhrase,pinyin):0;
+    const score=terms.length?assetRelevance(asset,terms,labels,phrase,compactPhrase,pinyin,includeDetail):0;
     if(score<0)continue;
     matches.push({asset,score});
   }

@@ -6,6 +6,25 @@
 
 ---
 
+## 2026-12-27 · 保留首屏索引与全文检索
+
+- 按需检索取代只搜索索引字段的方案。当前目录中「无障碍」有 21 条命中全部来自正文，「布局」只查索引时从 112 条减至 47 条。
+- 普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
+- 选中资产的分片和回退清单都失败时，保留真实预览，在项目说明中重试。AI 参考复制须等正文到齐。
+- 浏览器性能测量把首个全文查询的清单大小与等待耗时单列。连续检索使用完整目录，保留逐查询的有序 ID 摘要与输入至渲染采样。
+
+## 2026-12-24 · 目录数据分层：首屏索引与 16 桶按需详情（Phase 1）
+
+- **问题**：`content/assets.json` 为 951,708 B（gzip 274,944 B），首屏一次下载全部简介与复用说明；详情正文只在选中资产后的项目说明、AI 参考资料与知识记录中需要。
+- **决定**：
+  - `catalog-manifest.ts` 新增 `encodeAssetIndex` / `decodeAssetIndex`（`ui-vault-assets-index/2` 信封，沿用字符串驻留）、`stripAssetDetail` 去掉 `description` / `reuseNotes` / `tuningPoints`、`detailShardOf`（FNV-1a mod 16）、`detailShardPath`、`decodeAssetDetailShard`（严格校验桶号、格式、非空描述与字符串数组）与 `mergeAssetDetails`（按值比较、只替换正文变化的条目、重复合并幂等）。
+  - `scripts/lib/catalog.mjs` 生成索引与 16 个详情分片并纳入同步校验与原子写入；`scripts/build.mjs` 往发布目录写入紧凑版索引与分片，同时保留完整 `content/assets.json` 作为单文件回退；`scripts/serve-local.mjs` 为私有目录即时生成同名索引与分片并沿用跨站拒绝头。
+  - `useWorkbench` 首屏优先请求 `content/assets.index.json`，404/格式不兼容时退回 `content/assets.json`；选中资产后按桶拉取详情分片，分片缺少当前资产或失败时退回完整清单一次性补齐；`workbench-reducer` 新增 `details` 动作合并正文并同步更新当前选中项引用。
+  - 目录与命令面板检索传 `includeDetail: false`，只使用索引字段；`assetRelevance` / `filterAssets` / `searchCommandAssets` / `suggestSearchQueries` 默认仍兼容完整清单。`aiContextPlan` 与 `detailReady` 控制 AI 快捷复制和 AI 面板等详情到达后再启用。
+  - `scripts/lib/performance-budget.mjs` 新增 `readFirstScreenJsonBudget`：索引 + 项目 + 分类 + 预览健康快照 + 拼音索引 gzip 合计 ≤ 140 KiB；`check-dist` 校验索引不含详情字段、16 个分片桶齐全、紧凑序列化与索引+分片可语义还原完整清单。
+- **替代**：首屏直接下载完整 `content/assets.json` 并在内存中检索简介/复用说明；正文未到达时 AI 参考资料不完整的历史行为。首屏目录 JSON 实测 108,320 B gzip（索引 69,852 B，约原完整清单 gzip 的 25%）。
+- **验证**：`npm run types:sync`、`npm run react:build`、`node scripts/build.mjs`、`npm run check-dist`；全量单测 874/874（新增 `tests/catalog-layers.test.mjs` 与首屏 JSON 预算边界）；`npm run lint`、`npm run typecheck`、`node scripts/design-audit.mjs`、`npm run validate`；Chromium 回归新增 `verify_catalog_layering`（桌面/移动首屏只请求索引与当前分片、索引无详情字段、gzip 预算、索引 404/损坏回退完整清单），并更新依赖正文检索的 `verify_search_row_continuity`、`verify_directory_session_and_search_limit` 与三处清单拦截场景。
+
 ## 2026-12-24 · 字体减重：两档字重与首屏分组（Phase 1）
 
 - **问题**：三个字重 × 三组子集共 9 个 WOFF2，首屏实际加载 6 个文件约 1.09 MB，超过 500 KB 首屏字体预算。

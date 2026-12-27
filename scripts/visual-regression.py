@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import io
 import json
 import re
@@ -1652,6 +1653,14 @@ def verify_large_directory_groups(browser, origin):
         context.close()
 
 
+def detail_bucket(asset_id):
+    value=2166136261
+    for char in asset_id:
+        value^=ord(char)
+        value=(value*16777619)&0xFFFFFFFF
+    return value%16
+
+
 def verify_synthetic_grouped_directory(browser, origin):
     """5000 个合成目录条目只用于测试，不写入真实资产或发布内容。"""
     context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN")
@@ -1660,7 +1669,17 @@ def verify_synthetic_grouped_directory(browser, origin):
         sample=next(item for item in source if item["id"]=="ui-foundation-kit")
         assets=[dict(sample,id=f"stress-{i}",title=f"Stress {i:04d}",technologies=[f"Tech {i//50:03d}"]) for i in range(5000)]
         page=context.new_page()
+        fields=("description","reuseNotes","tuningPoints")
+        index={"format":"ui-vault-assets-index/2","strings":[],"assets":[{k:v for k,v in a.items() if k not in fields} for a in assets]}
+        requests=[]
+        def serve_shard(route):
+            bucket=int(route.request.url.split("assets.detail-")[1][:2])
+            body={a["id"]:{k:a[k] for k in fields if k in a} for a in assets if detail_bucket(a["id"])==bucket}
+            route.fulfill(json={"format":"ui-vault-asset-detail/1","bucket":bucket,"assets":body})
+        page.on("request",lambda r:requests.append(r.url.split("/content/")[-1].split("?")[0]) if "/content/" in r.url else None)
         context.route("**/content/assets.json*",lambda route:route.fulfill(json=assets))
+        context.route("**/content/assets.index.json*",lambda route:route.fulfill(json=index))
+        context.route("**/content/assets.detail-*.json*",serve_shard)
         page.goto(origin,wait_until="domcontentloaded")
         page.locator(".directory-virtual-list").wait_for(state="visible",timeout=30000)
         page.locator(".directory-filter-toggle").click()
@@ -1697,6 +1716,9 @@ def verify_synthetic_grouped_directory(browser, origin):
         }""")
         report={"assets":5000,"groups":100,"mountedRows":page.locator("#gallery .project-row").count(),"frameP50Ms":round(frames[44],2),"frameP95Ms":round(frames[85],2),"samples":len(frames)}
         assert report["mountedRows"]<60
+        expect(page.locator("#preview-ai-copy")).to_be_enabled()
+        assert requests.count("assets.index.json")==1 and "assets.json" not in requests,requests
+        assert len([name for name in requests if name.startswith("assets.detail-")])==1,requests
         (OUTPUT/"grouped-directory-performance.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         print("GROUPED_DIRECTORY_PERFORMANCE="+json.dumps(report),flush=True)
     finally:
@@ -1717,6 +1739,7 @@ def verify_directory_session_and_search_limit(browser, origin):
         page.locator("#preview-search").click()
         field=page.locator("#compact-search-input")
         field.fill("设计")
+        expect(field).not_to_have_attribute("aria-busy","true")
         page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length===60")
         more=page.get_by_role("button",name="显示更多")
         more.focus()
@@ -1777,7 +1800,7 @@ def verify_startup_and_short_shell(browser, origin):
     held=[]
     requests=[]
     try:
-        context.route("**/content/assets.json*",lambda route:held.append(route))
+        context.route("**/content/assets.index.json*",lambda route:held.append(route))
         page=context.new_page()
         page.on("request",lambda request:requests.append(request.url))
         page.goto(origin+"?asset=warm-workbench",wait_until="domcontentloaded")
@@ -3242,13 +3265,14 @@ def verify_catalog_and_source_recovery(browser, origin):
     try:
         page=context.new_page()
         target=origin+"?asset=website-style-bauhaus&variant=landfolio-bauhaus"
+        manifest_glob="**/content/assets*.json*"
         for body in ("unavailable","[null]"):
-            context.route("**/content/assets.json",lambda route:route.fulfill(status=503 if body=="unavailable" else 200,content_type="application/json",body=body))
+            context.route(manifest_glob,lambda route:route.fulfill(status=503 if body=="unavailable" else 200,content_type="application/json",body=body))
             page.goto(target,wait_until="domcontentloaded")
             retry=page.get_by_role("button",name="重新加载目录",exact=True)
             expect(retry).to_be_visible()
             assert page.url==target,page.url
-            context.unroute("**/content/assets.json")
+            context.unroute(manifest_glob)
             retry.click()
             expect(page.locator("#preview-stage iframe")).to_have_attribute("src",re.compile("landfolio/themes/bauhaus.html"))
             assert page.url==target,page.url
@@ -3805,6 +3829,7 @@ def verify_search_row_continuity(browser, origin):
         row=page.locator('[data-command-id="glass-panel"]')
         title=row.locator(".command-palette-item-copy")
         field.fill("glass")
+        expect(field).not_to_have_attribute("aria-busy","true")
         row.wait_for(state="visible")
         row.evaluate("el => {window.retainedSearchRow=el}")
         old=title.bounding_box()["y"]
@@ -4315,6 +4340,129 @@ def verify_font_budget_and_delivery(browser, origin):
         finally:
             context.close()
     print("首屏字体回归通过：两档四份拉丁/核心分片，总字节低于 500 KiB。")
+
+
+def verify_catalog_layering(browser, origin):
+    """目录分层：首屏只拉索引，选中资产按 16 桶分片补齐详情；索引不可用时回退完整清单。"""
+    full={a["id"]:a for a in decode_asset_manifest(json.loads((ROOT/"content/assets.json").read_text(encoding="utf-8")))}
+    def shard_name(asset_id):
+        return f"assets.detail-{detail_bucket(asset_id):02d}.json"
+    for width,height in ((1440,900),(390,844)):
+        context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",locale="zh-CN",color_scheme="light")
+        try:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            requests=[]
+            bodies={}
+            page.on("request",lambda request:requests.append(request.url.rsplit("/content/",1)[-1].split("?",1)[0]) if "/content/" in request.url else None)
+            def record(response):
+                if "/content/" in response.url and response.status==200:
+                    bodies[response.url.rsplit("/content/",1)[-1].split("?",1)[0]]=response.body()
+            page.on("response",record)
+            target="command-palette"
+            page.goto(origin+f"?asset={target}",wait_until="domcontentloaded")
+            page.wait_for_function("(title)=>document.querySelector('#preview-title')?.textContent.trim()===title",arg=full[target]["title"])
+            expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
+            page.wait_for_load_state("networkidle")
+            assert requests.count("assets.index.json")==1,requests
+            assert "assets.json" not in requests,requests
+            assert requests.count(shard_name(target))==1,requests
+            assert not [name for name in requests if name.startswith("assets.detail-") and name!=shard_name(target)],requests
+            index=json.loads(bodies["assets.index.json"])
+            assert all("description" not in asset and "reuseNotes" not in asset and "tuningPoints" not in asset for asset in index["assets"])
+            assert len(index["assets"])==len(full)
+            first_screen=[name for name in ("assets.index.json","categories.json","projects.json","preview-health.json") if name in bodies]
+            assert len(first_screen)==4,(first_screen,list(bodies))
+            assert sum(len(gzip.compress(bodies[name],9)) for name in first_screen)<=140*1024
+            assert len(gzip.compress(bodies["assets.index.json"],9))<=80*1024
+            snippet=full[target]["description"][:16].strip()
+            page.locator("#preview-info").click()
+            page.locator("#project-dialog").wait_for(state="visible")
+            page.wait_for_function("(text)=>document.querySelector('#project-info')?.textContent.includes(text)",arg=snippet)
+            page.keyboard.press("Escape")
+            page.locator("#project-dialog").wait_for(state="hidden")
+            # 切换另一个资产：只补它所在分片，首屏仍不请求完整清单。
+            second="editor-shell"
+            page.goto(origin+f"?asset={second}",wait_until="domcontentloaded")
+            page.wait_for_function("(title)=>document.querySelector('#preview-title')?.textContent.trim()===title",arg=full[second]["title"])
+            expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
+            page.wait_for_load_state("networkidle")
+            assert requests.count("assets.index.json")==2,requests
+            assert requests.count(shard_name(second))==1,requests
+            assert requests.count(shard_name(target))==1,requests
+            assert "assets.json" not in requests,requests
+            if width<760:
+                page.keyboard.press("Control+k")
+            else:
+                page.locator("#preview-search").click()
+            field=page.locator("#compact-search-input")
+            field.fill("fav:false")
+            expect(page.locator(".command-palette-token")).to_have_count(1)
+            assert "assets.json" not in requests,requests
+            frame=page.locator("#preview-stage iframe").element_handle()
+            # 用仅在说明中命中的实际记录验证全文。结果应与之前打开哪个分片无关。
+            expected=[a["id"] for a in full.values() if "无障碍" in json.dumps([a.get(k) for k in ("description","reuseNotes","tuningPoints")],ensure_ascii=False)]
+            assert expected
+            field.fill("无障碍")
+            expect(field).not_to_have_attribute("aria-busy","true")
+            expect(page.locator(".command-palette-retry")).to_have_count(0)
+            shown=page.locator("[data-command-id]").evaluate_all("rows=>rows.map(row=>row.dataset.commandId)")
+            assert set(expected)<=set(shown),(expected,shown)
+            field.fill("布局")
+            expect(page.locator(".command-palette-count")).to_contain_text("匹配")
+            assert requests.count("assets.json")==1,requests
+            assert page.evaluate("el=>document.querySelector('#preview-stage iframe')===el",frame)
+            assert not errors,"目录分层页面脚本异常："+"; ".join(errors)
+        finally:
+            context.close()
+    # 详情与完整清单都失败，预览仍可用。项目说明内重试当前桶，成功才恢复 AI。
+    with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN") as context:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        target="command-palette"
+        fail=lambda route:route.fulfill(status=503,body="unavailable")
+        context.route("**/content/assets.json*",fail)
+        context.route("**/content/"+shard_name(target)+"*",fail,times=1)
+        page.goto(origin+f"?asset={target}",wait_until="domcontentloaded")
+        frame=page.locator('#preview-stage iframe[data-preview-status="loaded"]').element_handle()
+        page.locator("#preview-info").click()
+        retry=page.get_by_role("button",name="重新加载详情")
+        expect(retry).to_be_visible()
+        expect(page.locator("#preview-ai-copy")).to_be_disabled()
+        retry.click()
+        expect(retry).to_have_count(0)
+        expect(page.locator("#preview-ai-copy")).to_be_enabled()
+        expect(page.locator("#project-info")).to_contain_text(full[target]["description"][:16].strip())
+        assert page.evaluate("el=>document.querySelector('#preview-stage iframe')===el",frame)
+        assert not errors,errors
+    # 旧静态宿主仍只有完整 assets.json 时，索引 404 或格式不兼容都必须自动回退。
+    for failure in ("missing","invalid"):
+        context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN",color_scheme="light")
+        try:
+            if failure=="missing":
+                context.route("**/content/assets.index.json*",lambda route:route.fulfill(status=404,content_type="application/json",body='{"error":"not found"}'))
+            else:
+                context.route("**/content/assets.index.json*",lambda route:route.fulfill(status=200,content_type="application/json",body='{"format":"broken"}'))
+            page=context.new_page()
+            errors=track_page_errors(page)
+            requests=[]
+            page.on("request",lambda request:requests.append(request.url.rsplit("/content/",1)[-1].split("?",1)[0]) if "/content/" in request.url else None)
+            target="command-palette"
+            page.goto(origin+f"?asset={target}",wait_until="domcontentloaded")
+            page.wait_for_function("(title)=>document.querySelector('#preview-title')?.textContent.trim()===title",arg=full[target]["title"])
+            expect(page.locator("#preview-ai-copy")).to_be_enabled(timeout=15000)
+            page.wait_for_load_state("networkidle")
+            assert requests.count("assets.index.json")==1,requests
+            assert requests.count("assets.json")==1,requests
+            assert not [name for name in requests if name.startswith("assets.detail-")],requests
+            snippet=full[target]["description"][:16].strip()
+            page.locator("#preview-info").click()
+            page.locator("#project-dialog").wait_for(state="visible")
+            page.wait_for_function("(text)=>document.querySelector('#project-info')?.textContent.includes(text)",arg=snippet)
+            assert not errors,"单文件回退页面脚本异常："+"; ".join(errors)
+        finally:
+            context.close()
+    print("目录分层回归通过：首屏只请求索引（gzip ≤ 140 KiB），按桶加载详情，首次自由文本检索补全正文，失败可回退和原位重试。")
 
 
 def verify_material_edit_boundaries(browser, origin):
@@ -5008,6 +5156,7 @@ def main():
                     verify_directory_url_state,
                     verify_favorites_backup,
                     verify_font_budget_and_delivery,
+                    verify_catalog_layering,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,

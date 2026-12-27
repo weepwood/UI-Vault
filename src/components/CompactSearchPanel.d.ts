@@ -20,6 +20,8 @@ interface CompactSearchPanelProps {
     onExitComplete: Action;
     /** 去掉语法 token 后的字面查询词，用于高亮、匹配详情与「是否有关键词」判断；缺省按整段查询处理。 */
     queryText?: string | undefined;
+    searchingDetails?: boolean | undefined;
+    retrySearch?: Action | undefined;
     /** 已识别的筛选语法 token，渲染为可移除的芯片。 */
     tokens?: readonly SearchQueryToken[];
     /** 零结果时确定可搜到内容的改写建议。 */
@@ -31,5 +33,5 @@ interface CompactSearchPanelProps {
     onLocate?: (id: string) => void;
     onApplySearch?: (query: string) => void;
 }
-export declare function CompactSearchPanel({ inputRef, value, onChange, items, labels, loading, error, onRetry, recentIds, onChoose, onClose, open, motionInput, onExitComplete, queryText, tokens, suggestions, recentSearches, favorites, onToggleFavorite, onLocate, onApplySearch }: CompactSearchPanelProps): React.JSX.Element;
+export declare function CompactSearchPanel({ inputRef, value, onChange, items, labels, loading, error, onRetry, recentIds, onChoose, onClose, open, motionInput, onExitComplete, queryText, searchingDetails, retrySearch, tokens, suggestions, recentSearches, favorites, onToggleFavorite, onLocate, onApplySearch }: CompactSearchPanelProps): React.JSX.Element;
 export {};

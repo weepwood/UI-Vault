@@ -32,7 +32,9 @@
 ## 数据流
 
 ```text
-catalog/assets/*.json -> content/assets.json
+catalog/assets/*.json -> content/assets.json（完整回退清单）
+                    -> content/assets.index.json（首屏列表/检索字段）
+                    -> content/assets.detail-NN.json（16 桶按需详情）
                     -> app.js (fetch/启动与 DOM 绑定)
                     -> workbench-state.js (会话状态与状态转换)
                     -> catalog.js (纯过滤、排序、搜索)
@@ -43,6 +45,8 @@ catalog/assets/*.json -> content/assets.json
 settings.js -> localStorage (用户偏好)
 favorites.js -> localStorage (收藏)
 ```
+
+`useWorkbench` 首屏优先请求 `content/assets.index.json`，索引不可用时回退 `content/assets.json`；选中资产后按 `detailShardOf(id)` 拉取对应详情分片并合并到 `state.assets`，失败时用完整清单一次性补齐。普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，搜索面板明确提示范围，并允许原位重试。
 
 项目说明由 `project-dialog.js` 管理独立源码请求的中断与延迟响应检查。移动端菜单状态由 `mobile-navigation.js` 维护，路由模块仅修改 History API 中的 URL，页面是否显示/隐藏仍由主工作台协调。这种分层确保视图切换不会被路由层误当成“重建 iframe”。
 
