@@ -146,9 +146,12 @@ function installLocalSprite(){
   local.style.cssText='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
   document.body.prepend(local);
   const base=location.href.split('#')[0];
-  for(const use of document.querySelectorAll('.ui-icon use')){
-    const href=use.getAttribute('href');
-    if(href?.startsWith('./assets/icons/lucide.svg#'))use.setAttribute('href',base+'#'+href.split('#')[1]);
+  // 先插入定义，再给静态图标赋值。避免 HTML 预加载器先请求被沙箱拦截的外部 SVG。
+  for(const use of document.querySelectorAll('.ui-icon use[data-symbol]')){
+    const id=use.dataset.symbol;
+    const symbol=document.getElementById(id);
+    if(symbol?.localName!=='symbol'||!local.contains(symbol))throw Error('缺少展厅图标 '+id);
+    use.setAttribute('href',base+'#'+id);
   }
   return base;
 }

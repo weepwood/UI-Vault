@@ -74,6 +74,15 @@ async def exercise(frame, asset_id):
         await expect(frame.locator("[aria-current=page]")).to_be_focused()
         await expect(frame.locator("#fullpath")).to_have_text("首页 / 项目")
         await frame.locator("#reset").click()
+    elif asset_id == "workbench-components":
+        for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
+            await frame.locator(f'[data-story="{section}"]').click()
+            await expect(frame.locator(f"#story-{section}")).to_be_visible()
+            await frame.wait_for_function("""()=>{
+                const visible=[...document.querySelectorAll('svg.ui-icon use')].filter(
+                    u=>u.ownerSVGElement.getBoundingClientRect().width>0);
+                return visible.length>0 && visible.every(u=>u.getBBox().width>0 && u.getBBox().height>0);
+            }""")
     elif asset_id == "screenshot-beautify-lab":
         choices = frame.locator("#ratioChips button")
         await expect(choices.first).to_be_visible()
@@ -258,7 +267,8 @@ async def inspect(browser, origin, asset_id, path, args, axe):
         page.set_default_timeout(12000)
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
-        page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and m.text.startswith("Error: <") else None)
+        page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and (
+            m.text.startswith("Error: <") or "lucide.svg" in m.text) else None)
         try:
             await page.goto(origin + "_demo-host")
             frame = page.frames[-1]
