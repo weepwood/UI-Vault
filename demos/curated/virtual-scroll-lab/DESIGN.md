@@ -10,11 +10,11 @@
 
 ## 能力与状态
 
-- 窗口渲染：默认 10,000 条虚构日志，`getVirtualRange` 按 `scrollTop`、行高与 overscan 计算起止索引，`renderWindow` 只渲染窗口内约几十行，总高占位撑住滚动条；读数区显示 DOM 行数、节省比例与上次渲染耗时。
+- 窗口渲染：默认 10,000 条虚构日志，`getVirtualRange` 按 `scrollTop`、行高与 overscan 计算起止索引，`renderWindow` 按数据对象复用相邻窗口内的行，只创建进入窗口的节点，及时释放离开的节点，总高占位撑住滚动条；读数区显示 DOM 行数、节省比例与上次渲染耗时。
 - 可调参数：行高 32–64px（切换时按首行锚定不跳位）、overscan 0–20 行、总条数 1,000 / 5,000 / 10,000 / 30,000 重新生成。
 - 键盘与定位：列表为 `listbox`，活动行经 `aria-activedescendant` 指向已渲染行，行带 `aria-setsize` / `aria-posinset` / `aria-selected`；方向键、PageUp / PageDown、Home / End 移动活动行并保证可见，行号输入经 `scrollToIndex` 居中定位，`aria-live` 播报定位与插入结果。
 - 滚动锚定：`prependRows` 在顶部插入 50 条时记录当前首行，`anchorScroll` 按插入高度补偿 `scrollTop` 使首行不跳位；关闭锚定开关可对照跳位差异。活动行索引随插入同步偏移。
-- 动效与响应式：定位平滑滚动在 `prefers-reduced-motion` 下改为直接落位；窄屏隐藏服务列，控制栏移到列表下方。
+- 动效与响应式：定位始终直接落位，避免长距离滚动；窄屏隐藏服务列，控制栏移到列表下方。
 
 ## 与近邻资产的区别
 

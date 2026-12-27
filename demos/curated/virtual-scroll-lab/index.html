@@ -13,7 +13,7 @@
    窗口计算集中在 getVirtualRange，渲染在 renderWindow，定位在 scrollToIndex，顶部插入锚定在 prependRows / anchorScroll。 */
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;--warn:#8a5a00;--warn-soft:#fdf3e0;
+--accent:#1059cf;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;--warn:#8a5a00;--warn-soft:#fdf3e0;
 --danger:#b3261e;--danger-soft:#fdecea;--radius:14px;--row-height:44px}
 @media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#1d2530;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27;--danger:#ffaaa4;--danger-soft:#4a2e30}.btn.primary{color:#19212b}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
@@ -30,7 +30,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .toolbar label{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .toolbar input[type=number]{width:104px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink)}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:650}
 .btn:hover{border-color:var(--accent)}
 .viewport{position:relative;height:480px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);overscroll-behavior:contain;overflow-anchor:none}
 .viewport:focus-visible{outline-offset:-2px}
@@ -58,6 +58,9 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
 @media (max-width:900px){.layout{grid-template-columns:1fr}.viewport{height:420px}}
 @media (max-width:560px){.row{grid-template-columns:72px 66px minmax(0,1fr)}.row .svc{display:none}.toolbar .btn{flex:1}.viewport{height:380px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.row .seq{display:flex;flex-direction:column;line-height:1.2;font-size:12px}
+.row .seq span{font-size:11px}
+@media(max-width:560px){.row{grid-template-columns:54px 50px minmax(0,1fr);gap:6px;padding:0 8px}.level{padding:2px 5px}}
 </style>
 </head>
 <body>
@@ -111,11 +114,11 @@ const windowEl=document.getElementById('window');
 const statusEl=document.getElementById('status');
 const readoutEl=document.getElementById('readout');
 const liveEl=document.getElementById('live');
-const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const rows=new Map();
 const SERVICES=['api-gateway','auth','billing','search','worker','cache','notify','media'];
 const LEVELS=[['info','INFO'],['ok','OK'],['warn','WARN'],['error','ERROR']];
 const MESSAGES=['请求处理完成','缓存命中率更新','后台任务已排队','连接池扩容','索引增量同步','限流阈值复核','图片转码完成','会话令牌轮换','慢查询已标记','部署健康检查通过'];
-let items=[];let activeIndex=0;let nextSeq=1;let renderQueued=false;let lastRenderMs=0;let lastRange={start:0,end:0};
+let items=[];let activeIndex=0;let nextSeq=1;let renderQueued=false;let lastRenderMs=0;
 function makeItem(seq){
   const seed=(seq*2654435761)>>>0;
   const level=LEVELS[seed%17===0?3:(seed%7===0?2:(seed%3===0?1:0))];
@@ -127,7 +130,7 @@ function makeItem(seq){
 }
 function generateItems(count){items=[];for(let i=0;i<count;i++)items.push(makeItem(nextSeq++));}
 function getVirtualRange(){
-  const scrollTop=viewport.scrollTop;
+  const scrollTop=Math.max(0,Math.min(viewport.scrollTop,items.length*PARAMS.rowHeight-viewport.clientHeight));
   const visibleStart=Math.floor(scrollTop/PARAMS.rowHeight);
   const visibleEnd=Math.ceil((scrollTop+viewport.clientHeight)/PARAMS.rowHeight);
   const start=Math.max(0,visibleStart-PARAMS.overscan);
@@ -138,28 +141,47 @@ function renderWindow(){
   renderQueued=false;
   const t0=performance.now();
   spacer.style.height=(items.length*PARAMS.rowHeight)+'px';
-  const range=getVirtualRange();lastRange=range;
+  const range=getVirtualRange();
   windowEl.style.transform='translateY('+(range.start*PARAMS.rowHeight)+'px)';
-  const frag=document.createDocumentFragment();
+  // 窗口外的节点立即释放。其余行随数据对象复用，顶部插入时只校正序号。
+  const visible=new Set(items.slice(range.start,range.end));
+  for(const [item,row] of rows){
+    if(!visible.has(item)){row.remove();rows.delete(item);}
+  }
+  let insertion=windowEl.firstElementChild;
   for(let i=range.start;i<range.end;i++){
     const item=items[i];
-    const row=document.createElement('div');
-    row.className='row'+(i===activeIndex?' is-active':'');
-    row.id='row-'+item.id;row.dataset.index=String(i);
-    row.setAttribute('role','option');
-    row.setAttribute('aria-selected',i===activeIndex?'true':'false');
-    row.setAttribute('aria-setsize',String(items.length));
-    row.setAttribute('aria-posinset',String(i+1));
-    const seq=document.createElement('span');seq.className='seq';seq.textContent='#'+(i+1)+' · '+item.time;
-    const lv=document.createElement('span');lv.className='level '+item.level;lv.textContent=item.levelLabel;
-    const svc=document.createElement('span');svc.className='svc';svc.textContent=item.service;
-    const msg=document.createElement('span');msg.className='msg';msg.textContent=item.message;
-    row.append(seq,lv,svc,msg);frag.appendChild(row);
+    let row=rows.get(item);
+    if(!row){
+      row=document.createElement('div');
+      row.className='row';
+      row.id='row-'+item.id;
+      row.setAttribute('role','option');
+      const seq=document.createElement('span');seq.className='seq';
+      const time=document.createElement('span');time.textContent=item.time;
+      seq.append(document.createTextNode(''),time);
+      const lv=document.createElement('span');lv.className='level '+item.level;lv.textContent=item.levelLabel;
+      const svc=document.createElement('span');svc.className='svc';svc.textContent=item.service;
+      const msg=document.createElement('span');msg.className='msg';msg.textContent=item.message;
+      row.append(seq,lv,svc,msg);
+      rows.set(item,row);
+    }
+    if(row.dataset.index!==String(i)){
+      row.dataset.index=String(i);
+      row.setAttribute('aria-posinset',String(i+1));
+      row.firstChild.firstChild.data='#'+(i+1)+' ';
+    }
+    if(row.getAttribute('aria-setsize')!==String(items.length))row.setAttribute('aria-setsize',String(items.length));
+    if(row.getAttribute('aria-selected')!==String(i===activeIndex)){
+      row.classList.toggle('is-active',i===activeIndex);
+      row.setAttribute('aria-selected',String(i===activeIndex));
+    }
+    if(row!==insertion)windowEl.insertBefore(row,insertion);
+    insertion=row.nextElementSibling;
   }
-  windowEl.replaceChildren(frag);
-  const activeItem=items[activeIndex];
-  if(activeItem&&(activeIndex>=range.start&&activeIndex<range.end)){
-    viewport.setAttribute('aria-activedescendant','row-'+activeItem.id);
+  const activeRow=rows.get(items[activeIndex]);
+  if(activeRow){
+    if(viewport.getAttribute('aria-activedescendant')!==activeRow.id)viewport.setAttribute('aria-activedescendant',activeRow.id);
   }else{viewport.removeAttribute('aria-activedescendant');}
   lastRenderMs=performance.now()-t0;
   updateReadout(range);
@@ -206,7 +228,8 @@ function setActive(index,scroll){
 }
 function anchorScroll(insertedCount,firstVisibleId,offsetInRow){
   if(!PARAMS.anchorEnabled)return false;
-  const index=items.findIndex(item=>item.id===firstVisibleId);
+  const expected=Math.floor(Math.max(0,viewport.scrollTop)/PARAMS.rowHeight)+insertedCount;
+  const index=items[expected]?.id===firstVisibleId?expected:items.findIndex(item=>item.id===firstVisibleId);
   if(index<0)return false;
   viewport.scrollTop=index*PARAMS.rowHeight+offsetInRow;
   return true;
@@ -214,7 +237,7 @@ function anchorScroll(insertedCount,firstVisibleId,offsetInRow){
 function prependRows(count){
   const range=getVirtualRange();
   const firstVisible=items[range.visibleStart];
-  const offsetInRow=viewport.scrollTop-range.visibleStart*PARAMS.rowHeight;
+  const offsetInRow=Math.max(0,Math.min(PARAMS.rowHeight-1,viewport.scrollTop-range.visibleStart*PARAMS.rowHeight));
   const fresh=[];for(let i=0;i<count;i++)fresh.push(makeItem(nextSeq++));
   items=fresh.concat(items);viewport.setAttribute('aria-label','虚构日志列表，共 '+items.length+' 条');
   activeIndex+=count;
@@ -256,8 +279,8 @@ document.getElementById('prependBtn').addEventListener('click',function(){prepen
 document.getElementById('topBtn').addEventListener('click',function(){scrollToIndex(0,'start');});
 document.getElementById('bottomBtn').addEventListener('click',function(){scrollToIndex(items.length-1,'end');});
 document.getElementById('rowHeight').addEventListener('input',function(event){
-  const anchorIndex=Math.floor(viewport.scrollTop/PARAMS.rowHeight);
-  const fraction=(viewport.scrollTop/PARAMS.rowHeight)-anchorIndex;
+  const anchorIndex=getVirtualRange().visibleStart;
+  const fraction=Math.max(0,Math.min(1,viewport.scrollTop/PARAMS.rowHeight-anchorIndex));
   PARAMS.rowHeight=Number(event.target.value);
   document.documentElement.style.setProperty('--row-height',PARAMS.rowHeight+'px');
   document.getElementById('rowHeightOut').textContent=PARAMS.rowHeight+'px';
