@@ -295,8 +295,6 @@
       ideaSave.textContent = saved ? '♥' : '♡';
       ideaSave.setAttribute('aria-label', saved ? '取消收藏' : '加入收藏');
     }
-    const swatch = event.target.closest('[data-copy]');
-    if (swatch) navigator.clipboard?.writeText(swatch.dataset.copy).catch(() => {});
   });
 
   let itemCount = document.querySelectorAll('#item-list [data-item]').length || 3;

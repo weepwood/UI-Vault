@@ -859,5 +859,91 @@ body[data-reference-shell="client"] > main .notice {
 @media (prefers-reduced-motion: reduce) {
   #style-atlas-copy-status { transition: none; }
 }
-/* Page notes are shown in the shared workbench dialog instead of demo headers. */
-details.reference-menu { display: none !important; }
+
+/* In a workbench the shared dialog owns the notes. Standalone references
+   retain their own disclosure with the same sources, tokens and caveats. */
+html:not([data-atlas-standalone]) details.reference-menu { display: none; }
+html[data-atlas-standalone] body[data-reference-shell] > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+html[data-atlas-standalone] body[data-reference-shell] > header > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-atlas-standalone] details.reference-menu {
+  flex-shrink: 0;
+}
+html[data-atlas-standalone] body[data-reference-shell] details .reference-panel {
+  position: fixed;
+  inset: var(--info-top, 62px) 16px auto auto;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--info-top, 62px) - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 14px/1.6 system-ui, sans-serif;
+  color: #27343b;
+}
+body[data-reference-shell] .reference-menu :is(.reference-kind, .reference-summary, .notice, .muted, .note, .footer) {
+  color: #4f6069;
+}
+body[data-reference-shell] .reference-menu .reference-summary { margin: 0 0 10px; }
+body[data-reference-shell] .reference-menu .reference-panel a {
+  color: #135c8c;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+body[data-reference-shell] .reference-menu .reference-panel :focus-visible,
+body[data-reference-shell] .reference-menu .reference-panel:focus-visible {
+  outline: 3px solid #21658d;
+  outline-offset: 2px;
+}
+body[data-reference-shell] .reference-menu .reference-panel pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body[data-reference-shell] .reference-menu :is(.grid, .palette, .card, .reference-content, .panel, .detail) {
+  min-width: 0;
+}
+body[data-reference-shell] .reference-menu .palette { flex-wrap: wrap; }
+body[data-reference-shell] .reference-menu .source-list { gap: 10px; flex-wrap: wrap; }
+#atlas-manual-copy {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  color: #293740;
+  font: 13px/1.5 system-ui, sans-serif;
+}
+#atlas-manual-copy textarea {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin-top: 4px;
+  resize: vertical;
+  background: #f5f7f8;
+  color: #182831;
+  border: 1px solid #7a898f;
+  font: 13px/1.5 ui-monospace, monospace;
+}
+#atlas-manual-copy button {
+  justify-self: start;
+  padding: 6px 12px;
+  color: #fff;
+  background: #235775;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  body[data-reference-shell] .reference-menu :is(.reference-content, .grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-reference-shell] .reference-menu .reference-content .panel { grid-row: auto; }
+}
