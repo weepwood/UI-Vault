@@ -1,6 +1,12 @@
 # Landfolio → UI-Vault 风格整合与版本对照
 
-## 导入范围
+## 当前库存
+
+主目录有 12 个 Landfolio 风格入口，另有 26 个附加版本。对应的 38 个 HTML 位于 `demos/experiments/landfolio/themes/`。全部 201 份主题索引仍然保留，供溯源使用。索引存在不代表该主题当前可以运行。
+
+预览保留原作者和 MIT 信息。带 `data-ui-vault` 的样式是本地适配，用于调整窄屏导航、控制装饰溢出及遵循系统减少动效偏好。升级前同时检查这些改动和上游差异。
+
+## 历史导入范围
 
 - 上游仓库：https://github.com/ctlsim/landfolio
 - 固定上游提交：`566c8f0a97c87acd0b3ca0bcb911f53159883e63`
@@ -13,7 +19,7 @@
 
 ## 原始文件与导入状态
 
-`demos/experiments/landfolio/themes/*.html` 保存 201 份原始完整 HTML；导入时与上游提交逐一比对 Git Blob SHA，结果 **201/201 一致**。将上游代码存于 UI-Vault，运行时不依赖上游仓库继续存在；部分 HTML 包含外部字体、媒体链接，离线不保证完全显示。
+初次导入的 201 份 HTML 曾逐一核对上游 Git Blob SHA，当时 **201/201 一致**。这项记录只描述导入当时的文件。当前预览直接读取本地 HTML，部分外部字体和媒体在离线环境会回退。
 
 `demos/experiments/landfolio/designs/*.md` 是由 Landfolio 官方主题名称、描述、标签生成的 **简要归档索引**，不是上游自带的完整 Design.md（Landfolio 并无 201 份同名完整指南）。此处明确区分原始素材与本站整理，避免把索引误称原作者设计文档。
 

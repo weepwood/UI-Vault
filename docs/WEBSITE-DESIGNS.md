@@ -2,7 +2,7 @@
 
 ## 本仓库归档
 
-314 个独立 HTML 设计风格直接显示在 UI-Vault 的「设计风格」分类，无二级图鉴入口。每个风格有原始 HTML 示例及对应完整 Markdown 设计指南，分别独立保存于：
+当前目录保留 24 个独立 HTML 预览。历史导入清单记录 314 个名称，对应 314 份 Markdown 指南。已登记的预览与指南分别保存在以下位置。
 
 - `demos/experiments/website-designs/examples/<风格名>.html`
 - `demos/experiments/website-designs/designs/<风格名>.md`
@@ -30,10 +30,12 @@ npm run catalog:sync
 npm run check
 ```
 
-发布验证包括：314 条数据完整、314 个本地 Markdown 存在、无外部 `designGuideUrl`、静态产物包含对应 Markdown。
+发布前检查已登记的 HTML 和指南一一对应、无外部 `designGuideUrl`、静态产物包含对应 Markdown。历史清单仍有 314 个不同名称。
+
+本地 HTML 针对窄屏换行、图表尺寸、SVG 语法及减少动效做了适配。标有 `data-ui-vault` 的样式属于本地改动。与上游逐字节核对的结论仅针对导入时的指南。
 
 ## 多来源风格版本
 
-来自 `ctlsim/landfolio` 的 201 个 HTML 主题通过独立对照表 `catalog/imports/landfolio.json` 合并：其中 103 个实现匹配本项目原有设计风格、12 个是新导入风格内部的同主题追加实现、86 个新增独立条目。原有 website_designs 314 份 HTML 与完整 Design.md 不变。Landfolio 另有 201 份本地简要 Markdown 索引（不是其上游的完整设计指南），与同名 HTML 配对保存。
+本仓按主题组织版本。资产的 `preview` 和 `code` 指向默认实现，`versions[]` 保存其他来源的实现。切换版本时仍保留资产 ID 与收藏。分享时使用 `?asset=…&variant=…`。
 
-UI-Vault 的主目录按风格而非实现计数。单条资产 `preview/code` 是原版 V1，`versions[]` 为附加 V2/V3；在 Topbar 切换，保留项目 ID、收藏与分享链接。设计风格总数 400；实现版本共 515（314 原有 + 201 Landfolio）。来源见 [LANDFOLIO-INTEGRATION.md](LANDFOLIO-INTEGRATION.md)。
+当前这两类来源合计 36 个主入口。website_designs 有 24 个，Landfolio 有 12 个。另有 26 个 Landfolio 附加版本，共 62 个预览。原始导入的 400 个条目、515 个实现是历史统计。详见 [Landfolio 导入记录](LANDFOLIO-INTEGRATION.md)。
