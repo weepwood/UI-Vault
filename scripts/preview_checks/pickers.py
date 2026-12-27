@@ -173,6 +173,19 @@ async def verify_orb(frame, asset_id):
           }}});
           Object.defineProperty(navigator,'clipboard',{value:{async writeText(){throw Error('denied')}}});
         }""")
+    colors = frame.locator("#color-enable")
+    dependent = frame.locator("#color-group").locator("[data-color],[data-palette],#color-mix,#color-shell")
+    count = await dependent.count()
+    assert count > 4
+    await expect(colors).to_have_attribute("aria-pressed", "false")
+    await expect(dependent.and_(frame.locator(":disabled"))).to_have_count(count)
+    await colors.press("Enter")
+    await expect(dependent.and_(frame.locator(":disabled"))).to_have_count(0)
+    await frame.locator("#color-mix").press("Home")
+    await colors.press("Enter")
+    await expect(dependent.and_(frame.locator(":disabled"))).to_have_count(count)
+    await expect(frame.locator("#color-mix")).to_have_value("0")
+    await expect(frame.locator("#color-random")).to_be_enabled()
     mic = frame.locator("#mic-toggle")
     await expect(frame.locator("#mic-gain")).to_be_disabled()
     await mic.click()
@@ -224,7 +237,8 @@ async def verify_orb(frame, asset_id):
     assert await field.evaluate("""el=>{
           const root=new DOMParser().parseFromString(el.value,'text/html');
           return root.querySelector('#mic-toggle').getAttribute('aria-pressed')==='false' &&
-            root.querySelector('#mic-gain').disabled && !root.querySelector('dialog[open]') &&
+            root.querySelector('#mic-gain').disabled && root.querySelector('#color-mix').disabled &&
+            !root.querySelector('dialog[open]') &&
             root.querySelector('#export-copy').textContent==='复制';
         }""")
     await frame.locator("#export-close").click()

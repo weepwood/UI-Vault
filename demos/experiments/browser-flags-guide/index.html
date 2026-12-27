@@ -422,17 +422,17 @@ function summaryFor(f){
  return recText+' '+f.why;
 }
 function renderCategories(){
- if($('#categories').childElementCount && $('#categories').dataset.browser===state.browser){
+ if($('#categories').childElementCount && $('#categories').dataset.categoryBrowser===state.browser){
   $$('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===state.cat)));
   return;
  }
- $('#categories').dataset.browser=state.browser;
+ $('#categories').dataset.categoryBrowser=state.browser;
  const cats=Object.entries(CATS);$('#categories').innerHTML=cats.map(([k,name])=>{
  const n=FLAGS.filter(f=>f.browsers.includes(state.browser)&&(k==='all'||(k==='settings'?f.kind==='setting':f.cat===k))).length;
  return `<button type="button" class="sidebtn" data-category="${k}" aria-pressed="${state.cat===k}"><span>${name}</span><span class="mini">${n}</span></button>`;
 }).join('')}
 function renderBrowser(){
- $$('[data-browser]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.browser===state.browser)));
+ $$('button[data-browser]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.browser===state.browser)));
  $('#detect-text').textContent=detected===state.browser?'已根据当前浏览器匹配':detected?'手动切换 · 检测到 '+BROWSERS[detected].label:'未能确认浏览器，支持手动切换';
  $('#open-flags').innerHTML=icon('external')+' 打开 '+BROWSERS[state.browser].label+' Flags';
 }
@@ -554,7 +554,7 @@ document.addEventListener('click',async e=>{
  const recOption=e.target.closest('[data-rec-option]');if(recOption){selectRecommendation(recOption.dataset.recOption);return}
  if(!e.target.closest('#recommendation-select'))closeRecommendation();
  const cat=e.target.closest('[data-category]');if(cat){state.cat=cat.dataset.category;render();document.getElementById('list')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});return}
- const br=e.target.closest('[data-browser]');if(br){state.browser=br.dataset.browser;try{localStorage.setItem('flags-guide-browser',state.browser)}catch(e){}render();return}
+ const br=e.target.closest('button[data-browser]');if(br){state.browser=br.dataset.browser;try{localStorage.setItem('flags-guide-browser',state.browser)}catch(e){}render();return}
  const go=e.target.closest('[data-internal]');if(go){e.preventDefault();await openInternal(go.dataset.internal);return}
  const cp=e.target.closest('[data-copy]');if(cp){await copyFrom(cp,cp.dataset.copy,'地址');return}
  const sv=e.target.closest('[data-save]');if(sv){if(saved[sv.dataset.save])delete saved[sv.dataset.save];else saved[sv.dataset.save]={time:Date.now()};const persistent=saveState();

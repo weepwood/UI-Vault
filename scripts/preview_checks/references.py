@@ -196,6 +196,13 @@ async def verify_reference_guides(frame, asset_id):
         await frame.locator("#search").fill("Line Clamp")
         await expect(frame.locator("#demo-range")).to_be_visible()
     else:
+        for browser in ("edge", "chrome"):
+            button = frame.locator(f'button[data-browser="{browser}"]')
+            await button.press("Enter")
+            await expect(button).to_have_attribute("aria-pressed", "true")
+            await expect(frame.locator('[data-browser][aria-pressed=true]')).to_have_count(1)
+            await expect(frame.locator("#categories")).to_have_attribute("data-category-browser", browser)
+            await expect(frame.locator("#categories[aria-pressed]")).to_have_count(0)
         query = frame.locator("#search")
         # Simulate typing and clearing before the debounced update can run.
         await query.evaluate("""e=>{

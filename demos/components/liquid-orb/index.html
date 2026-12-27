@@ -167,7 +167,9 @@ body[data-theme=paper][data-slider=glass] .lg-range.dragging .lg-thumb,body[data
 .palettes button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px 6px;border:0;border-radius:9px;background:var(--fill2);box-shadow:inset 0 0 0 .5px var(--sep);font-size:11px;color:var(--ink)}
 .palettes button i{width:100%;max-width:52px;height:12px;border-radius:99px;background:var(--pg);box-shadow:inset 0 0 0 .5px #ffffff33}
 .palettes button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--tint)}
-.colors-off .wells,.colors-off .palettes,.colors-off .color-dep{opacity:.4;pointer-events:none}
+.colors-off .well-dot,.colors-off .palettes i,.colors-off #color-shell .switch,.colors-off #color-mix{opacity:.4}
+.colors-off .wells,.colors-off .palettes,.colors-off .color-dep{cursor:default}
+.colors-off button:disabled{opacity:1;cursor:default}
 .sw{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;text-align:left;font-size:13px;color:var(--ink)}
 .sw[aria-pressed=true] .switch{background:#30d158}.sw[aria-pressed=true] .switch::after{transform:translateX(16px)}
 
@@ -703,6 +705,8 @@ body.embed{background:transparent!important}
   const colorGroup = $("#color-group"), colorInputs = $$("[data-color]");
   function syncColors(save = true){
     colorGroup.classList.toggle("colors-off", !C.enabled);
+    colorGroup.querySelectorAll("[data-color],[data-palette],#color-mix,#color-shell")
+      .forEach(control => { control.disabled = !C.enabled; });
     $("#color-enable").setAttribute("aria-pressed", String(C.enabled));
     $("#color-shell").setAttribute("aria-pressed", String(C.shell));
     colorInputs.forEach((el, i) => { el.value = C.list[i]; el.parentElement.style.setProperty("--c", C.list[i]); });
