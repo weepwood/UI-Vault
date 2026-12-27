@@ -181,27 +181,62 @@ document.getElementById('mode-mark').setAttribute('aria-pressed',state.mode==='m
 document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+p.size+'×'+p.size+'）';
 const sw=document.getElementById('puzzle-switch');sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+' · '+formatTime(pz.limit)+'</button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
-function renderBoard(){const n=size(),rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const fr=Math.floor(state.focusIdx/n),fc=state.focusIdx%n;const disabled=state.status!=='playing';
+function renderBoard(){
+const hadFocus=boardEl.contains(document.activeElement);
+const n=size(),rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const fr=Math.floor(state.focusIdx/n),fc=state.focusIdx%n;const disabled=state.status!=='playing';
 boardEl.className='board'+(n>=15?' small':'');boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
-let html='<div class="corner" aria-hidden="true"></div>';
-for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(state.grid[r*n+c]);html+='<div class="clue col'+(lineSatisfied(line,cc[c])?' done':'')+'" aria-hidden="true">'+cc[c].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';}
-for(let r=0;r<n;r++){const line=[];for(let c2=0;c2<n;c2++)line.push(state.grid[r*n+c2]);
-html+='<div class="clue row'+(lineSatisfied(line,rc[r])?' done':'')+'" aria-hidden="true">'+rc[r].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';
+let html='<div role="row" style="display:contents"><div role="columnheader" aria-label="线索" class="corner"></div>';
+for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(state.grid[r*n+c]);html+='<div role="columnheader" class="clue col'+(lineSatisfied(line,cc[c])?' done':'')+'" aria-label="第 '+(c+1)+' 列，线索 '+cc[c].join('、')+'">'+cc[c].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';}
+html+='</div>';
+for(let r=0;r<n;r++){
+html+='<div role="row" style="display:contents">';
+const line=[];for(let c2=0;c2<n;c2++)line.push(state.grid[r*n+c2]);
+html+='<div role="rowheader" class="clue row'+(lineSatisfied(line,rc[r])?' done':'')+'" aria-label="第 '+(r+1)+' 行，线索 '+rc[r].join('、')+'">'+rc[r].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';
 for(let c=0;c<n;c++){const idx=r*n+c;let cls='cell';if(state.grid[idx]===1)cls+=' fill';if(state.grid[idx]===2)cls+=' mark';if(fr===r||fc===c)cls+=' hl';if((c+1)%5===0&&c!==n-1)cls+=' sepR';if((r+1)%5===0&&r!==n-1)cls+=' sepB';if(idx===state.hintIdx)cls+=' hint';if(idx===state.errorIdx)cls+=' err';
-html+='<button type="button" class="'+cls+'" data-idx="'+idx+'" aria-label="'+cellLabel(idx)+'"'+(disabled?' disabled':'')+'></button>';}}
+html+='<button type="button" role="gridcell" class="'+cls+'" data-idx="'+idx+'" tabindex="'+(idx===state.focusIdx?0:-1)+'" aria-label="'+cellLabel(idx)+'"'+(disabled?' disabled':'')+'></button>';}
+html+='</div>';
+}
 boardEl.innerHTML=html;
 boardEl.setAttribute('aria-label','数织竞速棋盘 '+n+'×'+n+'，题目 '+PUZZLES[state.puzzle].name+'，剩余 '+formatTime(state.remaining)+'，错误 '+state.errors+'/'+MAX_ERRORS+'，已填对 '+correctCount()+' 格，共 '+totalFilled()+' 格，状态 '+({playing:'竞速中',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]);
 boardEl.querySelectorAll('button.cell').forEach(function(b){const idx=Number(b.getAttribute('data-idx'));
 b.addEventListener('click',function(){state.focusIdx=idx;paintCell(idx);});
 b.addEventListener('contextmenu',function(e){e.preventDefault();state.focusIdx=idx;markCell(idx);});
-b.addEventListener('focus',function(){if(state.focusIdx!==idx){state.focusIdx=idx;renderBoardOnly();}});
-b.addEventListener('pointerenter',function(){if(state.focusIdx!==idx){state.focusIdx=idx;renderBoardOnly();}});});}
-function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus){const b=boardEl.querySelector('button.cell[data-idx="'+state.focusIdx+'"]');if(b)b.focus();}}
+b.addEventListener('focus',function(){
+  if(state.focusIdx!==idx){state.focusIdx=idx;renderBoardOnly();}
+});
+b.addEventListener('pointerenter',function(e){
+  if(e.pointerType==='mouse')highlightLines(idx);
+});
+});
+if(hadFocus){
+  if(disabled)boardEl.focus({preventScroll:true});
+  else boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
+}
+}
+function highlightLines(idx){
+  const n=size();
+  boardEl.querySelectorAll('button.cell').forEach((button,i)=>{
+    button.classList.toggle('hl',Math.floor(i/n)===Math.floor(idx/n)||i%n===idx%n);
+  });
+}
+boardEl.addEventListener('pointerleave',()=>highlightLines(state.focusIdx));
+function renderBoardOnly(){
+  const previous=boardEl.querySelector('[tabindex="0"]');
+  if(previous)previous.tabIndex=-1;
+  const current=boardEl.querySelector('[data-idx="'+state.focusIdx+'"]');
+  if(current)current.tabIndex=0;
+  highlightLines(state.focusIdx);
+}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
 function focusCell(idx){state.focusIdx=idx;renderBoardOnly();const b=boardEl.querySelector('button.cell[data-idx="'+idx+'"]');if(b)b.focus();}
-function onBoardKeydown(e){const n=size();const r=Math.floor(state.focusIdx/n),c=state.focusIdx%n;const k=e.key;
-if(k==='ArrowLeft'){e.preventDefault();focusCell(r*n+Math.max(0,c-1));}
+function onBoardKeydown(e){
+if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+if(state.status!=='playing'&&!['p','P'].includes(e.key))return;
+const n=size();const r=Math.floor(state.focusIdx/n),c=state.focusIdx%n;const k=e.key;
+if(k==='Home'){e.preventDefault();focusCell(r*n);}
+else if(k==='End'){e.preventDefault();focusCell(r*n+n-1);}
+else if(k==='ArrowLeft'){e.preventDefault();focusCell(r*n+Math.max(0,c-1));}
 else if(k==='ArrowRight'){e.preventDefault();focusCell(r*n+Math.min(n-1,c+1));}
 else if(k==='ArrowUp'){e.preventDefault();focusCell(Math.max(0,r-1)*n+c);}
 else if(k==='ArrowDown'){e.preventDefault();focusCell(Math.min(n-1,r+1)*n+c);}

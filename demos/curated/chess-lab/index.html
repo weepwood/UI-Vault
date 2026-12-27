@@ -13,7 +13,7 @@
 可调交互：残局关卡在 PUZZLES，子力价值在 PIECE_VALUES，
 对手强度抖动在 LEVELS，形势估算口径在 evaluateBoard。
 */
-:root{--bg:#efe9dd;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#6b4f2a;--accent-dark:#4e3818;--accent-soft:#f3e5cb;--light-sq:#f0d9b5;--dark-sq:#b58863;--red:#b03a2e;--red-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#efe9dd;--panel:#fdfaf2;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#6b4f2a;--accent-dark:#4e3818;--accent-soft:#f3e5cb;--light-sq:#f0d9b5;--dark-sq:#b58863;--red:#b03a2e;--red-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
@@ -503,6 +503,7 @@ function renderBoard(){
   const checkColor=inCheck(board,'w')?'w':(inCheck(board,'b')?'b':null);
   let html='';
   for(let i=0;i<64;i++){
+    if(i%8===0)html+='<div role="row" style="display:contents">';
     const [r,c]=rc(i),p=board[i];
     const classes=['cell',(r+c)%2?'dark':'light'];
     if(p)classes.push(colorOf(p)==='w'?'white':'black');
@@ -513,8 +514,12 @@ function renderBoard(){
     html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-cell="'+i+'" tabindex="'+(state.focus===i?'0':'-1')+'" aria-label="'+label+'">'
       +(p?'<span class="piece" aria-hidden="true">'+GLYPHS[p]+'</span>':'')
       +(targetSet.has(i)?'<span class="dot" aria-hidden="true"></span>':'')+'</button>';
+    if(i%8===7)html+='</div>';
   }
-  $('board').innerHTML=html;
+  const boardEl=$('board');
+  const hadFocus=boardEl.contains(document.activeElement);
+  boardEl.innerHTML=html;
+  if(hadFocus)boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
   document.querySelectorAll('[data-cell]').forEach(el=>el.addEventListener('click',()=>selectCell(Number(el.dataset.cell))));
   const hint=state.viewIndex!==null?'复盘中：第 '+state.viewIndex+' 手 '+view.label+'（禁止走子）'
     :state.over?state.result

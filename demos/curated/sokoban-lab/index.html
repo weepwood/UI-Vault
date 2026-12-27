@@ -164,13 +164,17 @@ let lastAnnounce=0;
 hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
 hooks.render=renderAll;
 function renderBoard(){const p=parsed();const dead=new Set(deadlockedBoxes());board.style.gridTemplateColumns='repeat('+p.w+',1fr)';let html='';
-for(let y=0;y<p.h;y++){for(let x=0;x<p.w;x++){const k=cellKey(x,y);let cls='cell';let label='空地';
+for(let y=0;y<p.h;y++){
+ html+='<div role="row" style="display:contents">';
+ for(let x=0;x<p.w;x++){const k=cellKey(x,y);let cls='cell';let label='空地';
 if(p.walls.has(k)){cls+=' wall';label='墙';}
 if(p.goals.has(k)){cls+=' goal';label='目标点';}
 if(state.boxes.indexOf(k)>=0){cls=p.goals.has(k)?'cell box ongoal':'cell box';label=p.goals.has(k)?'箱子，已归位':'箱子';if(dead.has(k)){cls+=' dead';label='箱子，已死锁';}}
 if(state.player[0]===x&&state.player[1]===y){cls=p.goals.has(k)?'cell player ongoal':'cell player';label='小人';}
 if(state.hintCell===k)cls+=' hint';
-html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-label="'+escapeHtml(label)+'，第 '+(y+1)+' 行第 '+(x+1)+' 列"></div>';}}
+html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-label="'+escapeHtml(label)+'，第 '+(y+1)+' 行第 '+(x+1)+' 列"></div>';}
+ html+='</div>';
+}
 board.innerHTML=html;
 board.setAttribute('aria-label','推箱子棋盘，关卡 '+levelData().name+'，已归位 '+boxesOnGoals()+'/'+state.boxes.length+' 个箱子，小人在第 '+(state.player[1]+1)+' 行第 '+(state.player[0]+1)+' 列');}
 function renderStats(){statsEl.innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.pushes+'</b><span>推箱</span></div><div><b>'+boxesOnGoals()+'/'+state.boxes.length+'</b><span>已归位</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';const lv=levelData();levelInfo.textContent='关卡「'+lv.name+'」（'+lv.level+'）：'+state.boxes.length+' 个箱子、'+state.boxes.length+' 个目标点。';}

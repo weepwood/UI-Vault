@@ -14,7 +14,7 @@
 攻防评分权重在 scorePoint / chooseOpponentMove，形势提示口径在 threatLabel。
 规则取舍：自由规则，不设三三/四四/长连禁手，长连（≥6）同样判胜，见 DESIGN.md。
 */
-:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--danger:#b3261e;--radius:16px}
+:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--danger:#b3261e;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
@@ -336,6 +336,7 @@ function renderBoard(){
   const winSet=new Map(state.reviewIndex===null?state.winLine.map(([r,c],i)=>[r*SIZE+c,i+1]):[]);
   let html='';
   for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    if(c===0)html+='<div role="row" style="display:contents">';
     const v=view[r][c];
     const classes=['point'];
     if(c===0)classes.push('edge-l');if(c===SIZE-1)classes.push('edge-r');
@@ -347,8 +348,11 @@ function renderBoard(){
     const star=STAR_POINTS.some(([sr,sc])=>sr===r&&sc===c)?'<span class="star" aria-hidden="true"></span>':'';
     const label=moveLabel(r,c)+(v?' '+colorName(v):' 空点')+(winSet.has(r*SIZE+c)?' 获胜连线第'+winSet.get(r*SIZE+c)+'子':'');
     html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-r="'+r+'" data-c="'+c+'" tabindex="'+(state.focus.r===r&&state.focus.c===c?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'+star+'<span class="ghost" aria-hidden="true"></span><span class="hintmark" aria-hidden="true"></span><span class="stone" aria-hidden="true">'+(winSet.get(r*SIZE+c)||'')+'</span></button>';
+    if(c===SIZE-1)html+='</div>';
   }
+  const hadFocus=boardEl.contains(document.activeElement);
   boardEl.innerHTML=html;
+  if(hadFocus)boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
   boardEl.querySelectorAll('.point').forEach(el=>{
     el.addEventListener('click',()=>{state.focus={r:+el.dataset.r,c:+el.dataset.c};placeStone(+el.dataset.r,+el.dataset.c);});
     el.addEventListener('keydown',onBoardKeydown);

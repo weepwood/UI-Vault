@@ -137,9 +137,27 @@ let cellEls=[],loopTimer=null,lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.durability+'</b><span>耐久</span></div><div><b>'+state.catches+'</b><span>接球</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('catch-bar').style.width=catchRate()+'%';document.getElementById('level-info').textContent='种子 '+state.seed+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束'})[state.status]+'；速度 '+speedLevel(state.catches)+' 级（'+stepInterval(state.catches)+' 毫秒/步）；接球率 '+catchRate()+'%；最高连击 '+state.bestCombo+(state.launched?'':'；预测落点第 '+(landingX()+1)+' 列')+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);}
-function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}}
+function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
+for(let r=0;r<ROWS;r++){
+  const row=document.createElement('div');
+  row.setAttribute('role','row');
+  row.style.display='contents';
+  for(let c=0;c<COLS;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.setAttribute('role','gridcell');
+    row.appendChild(cell);
+    cellEls.push(cell);
+  }
+  boardEl.appendChild(row);
+}
+}
 const pathSet=new Set();let landIdx=-1;if(!state.launched&&state.status==='playing'){const p=predictPath();p.forEach(function(pt){pathSet.add(pt.y*COLS+pt.x);});if(p.length)landIdx=p[p.length-1].y*COLS+p[p.length-1].x;}
-for(let i=0;i<COLS*ROWS;i++){const x=i%COLS,y=Math.floor(i/COLS);let cls='cell';if(y===PADDLE_Y&&x>=state.paddleX&&x<state.paddleX+PADDLE_W)cls+=' paddle';else if(state.ball.x===x&&state.ball.y===y)cls+=' ball';else if(i===landIdx)cls+=' land';else if(pathSet.has(i))cls+=' path';cellEls[i].className=cls;}
+for(let i=0;i<COLS*ROWS;i++){const x=i%COLS,y=Math.floor(i/COLS);let cls='cell';if(y===PADDLE_Y&&x>=state.paddleX&&x<state.paddleX+PADDLE_W)cls+=' paddle';else if(state.ball.x===x&&state.ball.y===y)cls+=' ball';else if(i===landIdx)cls+=' land';else if(pathSet.has(i))cls+=' path';const cell=cellEls[i];
+if(cell.className===cls)continue;
+cell.className=cls;
+if(cls==='cell')cell.removeAttribute('aria-label');
+else cell.setAttribute('aria-label',cls==='cell paddle'?'挡板':cls==='cell ball'?'小球':cls==='cell land'?'预测落点':'预测路径');}
 boardEl.setAttribute('aria-label','弹球接球场地，挡板位于第 '+(state.paddleX+1)+' 至 '+(state.paddleX+PADDLE_W)+' 列，小球位于第 '+(state.ball.x+1)+' 列第 '+(state.ball.y+1)+' 行，耐久 '+state.durability+' 点，得分 '+state.score+(state.launched?'':'，预测落点第 '+(landingX()+1)+' 列'));}
 function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'&&state.launched){loopTimer=setTimeout(function(){stepBall();},stepInterval(state.catches));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}

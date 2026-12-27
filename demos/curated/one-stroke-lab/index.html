@@ -70,7 +70,7 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 </section>
 <section class="card" aria-label="一笔画画布">
 <h2 id="board-title">画布</h2>
-<div class="board" id="board" role="grid" aria-label="一笔画画布，点选节点逐边连线" tabindex="0"></div>
+<div class="board" id="board" role="group" aria-label="一笔画画布，点选节点逐边连线" tabindex="0"></div>
 <div class="feedback" id="feedback">选择关卡后，点任意节点起笔。</div>
 </section>
 </div>
@@ -138,7 +138,12 @@ function renderBoard(){const g=levelGraph();let lines='';g.edges.forEach(functio
 let html='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>';
 const odds=oddNodes();
 Object.keys(g.nodes).forEach(function(id){const p=nodePos(id);let cls='node';if(state.current===id)cls+=' current';if(odds.indexOf(id)>=0)cls+=' odd';html+='<button type="button" class="'+cls+'" data-node="'+escapeHtml(id)+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="节点 '+escapeHtml(id.toUpperCase())+(odds.indexOf(id)>=0?'，奇点':'')+(state.current===id?'，当前节点':'')+'">'+escapeHtml(id.toUpperCase())+'</button>';});
+const previous=board.contains(document.activeElement)&&document.activeElement.dataset.node;
 board.innerHTML=html;
+if(previous){
+  const current=[...board.querySelectorAll('[data-node]')].find(button=>button.dataset.node===previous);
+  (current||board).focus({preventScroll:true});
+}
 board.setAttribute('aria-label','一笔画画布，关卡 '+g.name+'，已走 '+state.used.length+'/'+g.edges.length+' 条边'+(state.current?'，当前节点 '+state.current.toUpperCase():''));}
 function renderStats(){const g=levelGraph();const odds=oddNodes();statsEl.innerHTML='<div><b>'+state.used.length+'/'+g.edges.length+'</b><span>已走边</span></div><div><b>'+progressRate()+'%</b><span>进度</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';levelInfo.textContent='关卡「'+g.name+'」（'+g.level+'）：'+g.edges.length+' 条边，奇点 '+odds.length+' 个'+(odds.length===2?'，须从一个奇点起笔、另一个收笔':odds.length===0?'，全偶点可任意起笔并回到起点':'')+'。';}
 function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
@@ -146,7 +151,9 @@ Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('a
 LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
 board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-node]');if(btn)moveToNode(btn.dataset.node);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
-function onBoardKeydown(ev){if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
+function onBoardKeydown(ev){
+if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;
+if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(ev.key)<0)return;ev.preventDefault();if(!state.current)return;const g=levelGraph();const cur=g.nodes[state.current];const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];let best=null,bestScore=0.55;neighborsOf(state.current).forEach(function(n){const p=g.nodes[n];const dx=p[0]-cur[0],dy=p[1]-cur[1];const len=Math.hypot(dx,dy);if(!len)return;const dot=(dx*dir[0]+dy*dir[1])/len;const usedPenalty=state.used.indexOf(edgeKey(state.current,n))>=0?0.3:0;const score=dot-usedPenalty;if(score>bestScore){bestScore=score;best=n;}});if(best)moveToNode(best);else setFeedback('该方向没有可走的相邻节点。','bad',true);}
 document.getElementById('restart').addEventListener('click',restartGame);
 document.getElementById('undo').addEventListener('click',undoMove);

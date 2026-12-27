@@ -8,7 +8,7 @@
 /* TUNING
    主题 Token：--ink 正文、--muted 次级、--accent 笔头甲（朱红）、--blue 笔头乙（蓝）、--ok 汇合与通关绿、--line 未走边与分隔线；提示边按所属笔头同色虚线。
    布局阈值：>=900px 双栏（左控制/统计，右画布），<900px 单栏；画布为正方形，节点按钮 40px 圆点按关卡坐标归一化定位。
-   可调交互：关卡图结构与边数、双头起点口径（固定为两个奇点）、活动头切换方式（按钮/Tab/点选另一笔头）、提示求解方式（双头间欧拉 trail + 连通性检查）、死路判定与撤销规则、计时启动方式。
+   可调交互：关卡图结构与边数、双头起点口径（固定为两个奇点）、活动头切换方式（按钮/X/点选另一笔头）、提示求解方式（双头间欧拉 trail + 连通性检查）、死路判定与撤销规则、计时启动方式。
    数据边界：关卡为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--blue:#1a56c4;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea}
 *{box-sizing:border-box}
@@ -61,14 +61,14 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <body>
 <main>
 <h1>在线双向一笔画 · 双端接力、边不重复与关卡进度</h1>
-<p class="sub">虚构演示：两支笔（甲红、乙蓝）分别从图的两个奇点（粉圈）出发接力推进。点选与当前笔头相邻的节点沿边走子，每条边只能走一次；随时可切换笔头（按钮、Tab 键，或直接点另一支笔所在的节点）。双头走完所有边即通关——两笔从奇点出发时，走完必然在同一节点汇合。状态只在页面内存，不联网、不保存成绩。</p>
+<p class="sub">虚构演示：两支笔（甲红、乙蓝）分别从图的两个奇点（粉圈）出发接力推进。点选与当前笔头相邻的节点沿边走子，每条边只能走一次；随时可切换笔头（按钮、X 键，或直接点另一支笔所在的节点）。双头走完所有边即通关——两笔从奇点出发时，走完必然在同一节点汇合。状态只在页面内存，不联网、不保存成绩。</p>
 <div class="grid">
 <section class="card" aria-label="控制与统计">
 <h2>关卡</h2>
 <div class="row" role="group" aria-label="关卡选择" id="level-row"></div>
 <div class="row">
 <button class="act primary" type="button" id="restart">重开本关</button>
-<button class="act" type="button" id="switch-head">切换笔头</button>
+<button class="act" type="button" id="switch-head" aria-keyshortcuts="X">切换笔头</button>
 <button class="act" type="button" id="undo">撤销一步</button>
 <button class="act" type="button" id="hint">提示下一边</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
@@ -78,11 +78,11 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
 <p class="muted" id="level-info"></p>
-<p class="muted">键盘：Tab 移到节点按钮后回车走子；焦点在画布区域时，方向键让当前笔头按该方向沿边走到相邻节点，Tab 切换笔头，U 撤销，H 提示。某个笔头无未走边可走时切换到另一笔头继续；双头都无路且仍有剩余边即死路，可撤销或重开。提示按双头之间剩余边的欧拉路径求解：若剩余边已与双头断开，提示会建议撤销。</p>
+<p class="muted">键盘：Tab 移到节点按钮后回车走子；焦点在画布区域时，方向键让当前笔头按该方向沿边走到相邻节点，X 切换笔头，U 撤销，H 提示。某个笔头无未走边可走时切换到另一笔头继续；双头都无路且仍有剩余边即死路，可撤销或重开。提示按双头之间剩余边的欧拉路径求解：若剩余边已与双头断开，提示会建议撤销。</p>
 </section>
 <section class="card" aria-label="双向一笔画画布">
 <h2 id="board-title">画布</h2>
-<div class="board" id="board" role="grid" aria-label="双向一笔画画布，两支笔从两个奇点接力连线" tabindex="0"></div>
+<div class="board" id="board" role="group" aria-label="双向一笔画画布，两支笔从两个奇点接力连线" tabindex="0"></div>
 <div class="feedback" id="feedback">选择关卡后，点与笔头甲相邻的节点开始接力。</div>
 </section>
 </div>
@@ -164,7 +164,12 @@ function renderBoard(){const g=levelGraph();const owner=edgeOwner();let lines=''
 let html='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>';
 const odds=oddNodes();
 Object.keys(g.nodes).forEach(function(id){const p=nodePos(id);let cls='node';const hasA=state.heads.A===id,hasB=state.heads.B===id;if(hasA&&hasB)cls+=' both';else if(hasA)cls+=' headA';else if(hasB)cls+=' headB';if(odds.indexOf(id)>=0)cls+=' odd';if((state.active==='A'&&hasA&&!hasB)||(state.active==='B'&&hasB&&!hasA)||(headsMeet()&&hasA))cls+=' activeHead';let label='节点 '+id.toUpperCase();if(hasA&&hasB)label+='，双头汇合于此';else if(hasA)label+='，笔头甲在此';else if(hasB)label+='，笔头乙在此';if(odds.indexOf(id)>=0)label+='，奇点（笔头起点）';html+='<button type="button" class="'+cls+'" data-node="'+escapeHtml(id)+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="'+escapeHtml(label)+'">'+escapeHtml(id.toUpperCase())+'</button>';});
+const previous=board.contains(document.activeElement)&&document.activeElement.dataset.node;
 board.innerHTML=html;
+if(previous){
+  const current=[...board.querySelectorAll('[data-node]')].find(button=>button.dataset.node===previous);
+  (current||board).focus({preventScroll:true});
+}
 board.setAttribute('aria-label','双向一笔画画布，关卡 '+g.name+'，已走 '+state.used.length+'/'+g.edges.length+' 条边，当前笔头'+headName(state.active)+'在节点 '+String(state.heads[state.active]).toUpperCase());}
 function renderStats(){const g=levelGraph();statsEl.innerHTML='<div><b>'+state.used.length+'/'+g.edges.length+'</b><span>已走边</span></div><div><b>'+progressRate()+'%</b><span>进度</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';
 headsEl.innerHTML='<div class="head-chip a'+(state.active==='A'?' active':'')+'">笔头甲 · 节点 '+escapeHtml(String(state.heads.A).toUpperCase())+' · '+headMoves('A')+' 步</div><div class="head-chip b'+(state.active==='B'?' active':'')+'">笔头乙 · 节点 '+escapeHtml(String(state.heads.B).toUpperCase())+' · '+headMoves('B')+' 步</div>';
@@ -174,7 +179,14 @@ Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('a
 LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
 board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-node]');if(btn)moveToNode(btn.dataset.node);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
-function onBoardKeydown(ev){if(ev.key==='Tab'){ev.preventDefault();switchHead();return;}if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
+function onBoardKeydown(ev){
+if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;
+if(ev.key==='x'||ev.key==='X'){
+  ev.preventDefault();
+  if(!ev.repeat)switchHead();
+  return;
+}
+if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(ev.key)<0)return;ev.preventDefault();const pos=state.heads[state.active];if(!pos)return;const g=levelGraph();const cur=g.nodes[pos];const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];let best=null,bestScore=0.55;neighborsOf(pos).forEach(function(n){const p=g.nodes[n];const dx=p[0]-cur[0],dy=p[1]-cur[1];const len=Math.hypot(dx,dy);if(!len)return;const dot=(dx*dir[0]+dy*dir[1])/len;const usedPenalty=state.used.indexOf(edgeKey(pos,n))>=0?0.3:0;const score=dot-usedPenalty;if(score>bestScore){bestScore=score;best=n;}});if(best)moveHeadTo(best);else setFeedback('该方向没有可走的相邻节点。','bad',true);}
 document.getElementById('restart').addEventListener('click',restartGame);
 document.getElementById('switch-head').addEventListener('click',switchHead);

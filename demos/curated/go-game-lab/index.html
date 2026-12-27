@@ -12,7 +12,7 @@
 可调交互：棋盘路数在 SIZE，贴目在 KOMI，计时预设在 CLOCK_PRESETS，
 对手难度在 DIFFICULTIES，形势估算口径在 estimateScore。
 */
-:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
@@ -259,12 +259,17 @@ function renderBoard(){
   const snap=viewed(),lastMove=snap.move;
   let html='<div class="board-flex"><div class="row-nums" aria-hidden="true">'+Array.from({length:SIZE},(_,y)=>'<span>'+(SIZE-y)+'</span>').join('')+'</div><div class="board" role="grid" aria-label="9 路围棋棋盘">';
   for(let i=0;i<SIZE*SIZE;i++){
+    if(i%SIZE===0)html+='<div role="row" style="display:contents">';
     const c=snap.board[i];
     const label=moveLabel(i)+(c?(c==='black'?' 黑棋':' 白棋'):' 空点')+(lastMove&&lastMove.point===i?'，最后一手':'');
     html+='<button type="button" role="gridcell" class="point '+(c||'')+(lastMove&&lastMove.point===i?' last':'')+'" data-point="'+i+'" tabindex="'+(i===state.focusIdx?'0':'-1')+'" aria-label="'+label+'" onclick="placeStone('+i+')" onkeydown="onBoardKeydown(event)"><span class="stone"></span>'+(c?'':'<span class="ghost"></span>')+'</button>';
+    if(i%SIZE===SIZE-1)html+='</div>';
   }
   html+='</div></div>';
-  $('board').innerHTML=html;
+  const board=$('board');
+  const hadFocus=board.contains(document.activeElement);
+  board.innerHTML=html;
+  if(hadFocus)board.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
   $('board-hint').textContent=state.viewIndex!=null?'复盘中：第 '+state.viewIndex+' 手局面，不能落子。':state.gameOver?'对局已结束，可在右侧步进复盘。':'方向键在交叉点间漫游，回车或空格落子；最后一手以朱红圈标记。';
 }
 function renderStatus(){

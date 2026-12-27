@@ -128,9 +128,30 @@ let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderStats(){const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);}
-function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}}
+function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
+for(let r=0;r<ROWS;r++){
+  const row=document.createElement('div');
+  row.setAttribute('role','row');
+  row.style.display='contents';
+  for(let c=0;c<COLS;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.setAttribute('role','gridcell');
+    row.appendChild(cell);
+    cellEls.push(cell);
+  }
+  boardEl.appendChild(row);
+}
+}
 const bodySet=new Set(state.snake.slice(1).map(function(c){return c.y*COLS+c.x;}));const head=state.snake[0];const headIdx=head?head.y*COLS+head.x:-1;const foodIdx=state.food?state.food.y*COLS+state.food.x:-1;
-for(let i=0;i<COLS*ROWS;i++){cellEls[i].className='cell'+(i===headIdx?' head':bodySet.has(i)?' body':i===foodIdx?' food':'');}
+for(let i=0;i<COLS*ROWS;i++){
+  const cell=cellEls[i];
+  const cls=i===headIdx?'cell head':bodySet.has(i)?'cell body':i===foodIdx?'cell food':'cell';
+  if(cell.className===cls)continue;
+  cell.className=cls;
+  if(cls==='cell')cell.removeAttribute('aria-label');
+  else cell.setAttribute('aria-label',cls==='cell head'?'蛇头':cls==='cell body'?'蛇身':'食物');
+}
 boardEl.setAttribute('aria-label','贪吃蛇棋盘，蛇头位于第 '+(head?head.x+1:0)+' 列第 '+(head?head.y+1:0)+' 行，长度 '+state.snake.length+'，得分 '+state.score);}
 function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'){loopTimer=setTimeout(function(){stepGame();},stepInterval(levelForScore(state.eaten)));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}

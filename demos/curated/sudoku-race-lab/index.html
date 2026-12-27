@@ -33,7 +33,7 @@ button:focus-visible,.cell:focus-visible{outline:2px solid var(--accent);outline
 .bar>i{display:block;height:100%;background:var(--ok)}
 .board{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,540px);aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);background:#fff}
 .cell{position:relative;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font-size:clamp(18px,4.5vw,28px);font-variant-numeric:tabular-nums;color:#2456a6;padding:0;display:flex;align-items:center;justify-content:center;min-width:0}
-.cell:nth-child(9n){border-right:0}.cell:nth-child(n+73){border-bottom:0}
+.cell:last-child{border-right:0}.board>[role=row]:last-child .cell{border-bottom:0}
 .cell.box-r{border-right:2px solid var(--ink)}.cell.box-b{border-bottom:2px solid var(--ink)}
 .cell.given{background:var(--given);color:var(--ink);font-weight:700;cursor:default}
 .cell.hinted{color:var(--warn);font-weight:700}
@@ -181,9 +181,16 @@ const d=puzzleData(state.puzzle);document.getElementById('level-info').textConte
 const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
 document.getElementById('board-title').textContent='棋盘 · '+d.name+'（'+d.levelLabel+'）';}
 function renderBoard(){const peers=new Set(peersOf(state.selected));const selectedValue=state.board[state.selected];
+const hadFocus=boardEl.contains(document.activeElement);
 boardEl.innerHTML=state.board.map(function(v,i){const cls=['cell'];if(state.given[i])cls.push('given');if(state.hinted.has(i))cls.push('hinted');if(peers.has(i))cls.push('peer');if(selectedValue&&v===selectedValue&&i!==state.selected)cls.push('same');if(i===state.selected)cls.push('selected');if(i===state.errorIdx)cls.push('err');if(colOf(i)===2||colOf(i)===5)cls.push('box-r');if(rowOf(i)===2||rowOf(i)===5)cls.push('box-b');
 const label=cellLabel(i)+(state.given[i]?'，给定 '+v:state.hinted.has(i)?'，提示 '+v:v?'，已填 '+v:'，空格')+(i===state.errorIdx?'，上次填错位置':'');
-return '<button type="button" role="gridcell" class="'+cls.join(' ')+'" data-cell="'+i+'" tabindex="'+(i===state.selected?'0':'-1')+'" aria-label="'+escapeHtml(label)+'" aria-selected="'+(i===state.selected)+'">'+(v?String(v):'')+'</button>';}).join('');
+
+const start=i%9===0?'<div role="row" style="display:contents">':'';
+const end=i%9===8?'</div>':'';
+return start+'<button type="button" role="gridcell" class="'+cls.join(' ')+'" data-cell="'+i+'" tabindex="'+(i===state.selected?'0':'-1')+'" aria-label="'+escapeHtml(label)+'" aria-selected="'+(i===state.selected)+'">'+(v?String(v):'')+'</button>'+end;
+}).join('');
+if(hadFocus)boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
+
 boardEl.setAttribute('aria-label','九乘九数独竞速棋盘，题目 '+PUZZLES[state.puzzle].name+'，剩余 '+formatTime(state.remaining)+'，错误 '+state.errors+'/'+MAX_ERRORS+'，已填对 '+correctCount()+' 格，共 '+blankTotal()+' 格');
 boardEl.querySelectorAll('button.cell').forEach(function(el){el.addEventListener('click',function(){selectCell(Number(el.getAttribute('data-cell')));});});}
 function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus){const b=boardEl.querySelector('button.cell[data-cell="'+state.selected+'"]');if(b)b.focus();}}
