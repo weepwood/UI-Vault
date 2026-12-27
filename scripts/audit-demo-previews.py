@@ -2,7 +2,8 @@
 
 Build first. No third-party requests are allowed. This checks initial layout, runtime
 errors and continuous CSS motion, not the appearance of every interaction. Pass
---axe WIDTH for a separate WCAG scan at one of the requested widths.
+--axe WIDTH for a separate WCAG scan at one of the requested widths. Use
+--reveal to scroll through the website and landing-page examples before scanning.
 """
 import argparse
 import asyncio
@@ -39,6 +40,35 @@ MEASURE = """() => {
     a.effect?.getTiming().iterations===Infinity);
   return {width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
     loops:loops.slice(0,5).map(a=>a.animationName||a.id||'Web Animation')};
+}"""
+# Trigger real IntersectionObservers, including sections below the fold. Check
+# the settled layout separately so a late reveal cannot mask an initial failure.
+STYLE_ROOTS = ("demos/experiments/website-designs/examples/", "demos/experiments/landfolio/themes/")
+REVEAL = """async () => {
+  const tick = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const root = document.documentElement;
+  const step = Math.max(1, Math.round(innerHeight * .75));
+  const bottom = () => Math.max(0, root.scrollHeight - innerHeight);
+  let visits = 0;
+  for (let y = 0; visits < 120; y += step) {
+    window.scrollTo({top: Math.min(y, bottom()), behavior: 'instant'});
+    await tick();
+    ++visits;
+    if (scrollY >= bottom() - 1) break;
+  }
+  const reachedEnd = scrollY >= bottom() - 1;
+  window.scrollTo({top: 0, behavior: 'instant'});
+  await tick();
+  // Some examples deliberately stagger several rows using setTimeout.
+  const sections = [...document.querySelectorAll('.reveal, .fade-in, .animate-in, .ws-section, .animate-on-scroll, [data-anim]')];
+  const hidden = () => sections.filter(e =>
+    e.getClientRects().length && e.innerText.trim() && Number(getComputedStyle(e).opacity) === 0);
+  const moving = () => sections.some(e => e.getAnimations().some(a =>
+    a.playState === 'running' && Number.isFinite(a.effect?.getTiming().iterations)));
+  const deadline = performance.now() + 2000;
+  while ((hidden().length || moving()) && performance.now() < deadline) await tick();
+  return {visits, reachedEnd, hidden: hidden().slice(0, 3).map(e => e.className),
+    overflow: root.scrollWidth - root.clientWidth, smooth: getComputedStyle(root).scrollBehavior === 'smooth'};
 }"""
 SCAN = """async () => {
   const result=await axe.run(document,{iframes:false,preload:false,resultTypes:['violations'],
@@ -473,7 +503,8 @@ async def exercise(frame, asset_id):
         await expect(board.locator('[tabindex="0"]')).to_have_count(1)
     elif asset_id in {"website-style-8-bit", "website-style-bento-grid", "website-style-glassmorphism",
                       "website-style-skeuomorphism", "website-style-cyberpunk", "website-style-dark-academia",
-                      "website-style-claymorphism", "website-style-brutalist-web-design", "website-style-frutiger-aero"}:
+                      "website-style-claymorphism", "website-style-brutalist-web-design", "website-style-frutiger-aero",
+                      "website-style-synthwave"}:
         if asset_id in {"website-style-skeuomorphism", "website-style-claymorphism"}:
             toggles = frame.get_by_role("switch")
             await expect(toggles).to_have_count(2 if asset_id.endswith("skeuomorphism") else 1)
@@ -485,9 +516,9 @@ async def exercise(frame, asset_id):
                 await toggle.press("Enter")
                 await expect(toggle).to_have_attribute("aria-checked", state)
         if asset_id in {"website-style-brutalist-web-design", "website-style-frutiger-aero", "website-style-cyberpunk",
-                       "website-style-skeuomorphism"}:
+                       "website-style-skeuomorphism", "website-style-synthwave"}:
             tables = frame.locator("[data-scroll-table]")
-            await expect(tables).to_have_count(1 if asset_id.endswith(("cyberpunk","skeuomorphism")) else 2)
+            await expect(tables).to_have_count(1 if asset_id.endswith(("cyberpunk", "skeuomorphism", "synthwave")) else 2)
             for table in await tables.all():
                 await table.scroll_into_view_if_needed()
                 if await table.evaluate("e=>e.scrollWidth>e.clientWidth+1"):
@@ -713,6 +744,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 result["layouts"].append(layout)
                 if layout["width"] != width or layout["overflow"] > 1 or layout["loops"]:
                     errors.append(f"{width}px {layout}")
+                if args.reveal and path.startswith(STYLE_ROOTS):
+                    scroll = await frame.evaluate(REVEAL)
+                    layout["scroll"] = scroll
+                    if not scroll["reachedEnd"] or scroll["overflow"] > 1 or scroll["hidden"] or scroll["smooth"]:
+                        errors.append(f"{width}px scroll {scroll}")
                 if width == args.axe:
                     await frame.evaluate(axe)
                     result["violations"] = await frame.evaluate(SCAN)
@@ -727,7 +763,7 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                         await frame.evaluate("()=>document.fonts.ready")
                 if width == 1440 and asset_id in {
                     "website-style-brutalist-web-design", "website-style-frutiger-aero",
-                    "website-style-cyberpunk", "website-style-skeuomorphism"
+                    "website-style-cyberpunk", "website-style-skeuomorphism", "website-style-synthwave"
                 }:
                     await expect(frame.locator("[data-scroll-table][tabindex]")).to_have_count(0)
                 if width == 1440 and asset_id == "animated-breadcrumb":
@@ -768,6 +804,7 @@ def main():
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--scheme", choices=("light", "dark"), default="light")
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
+    parser.add_argument("--reveal", action="store_true", help="scroll style pages and check delayed content")
     parser.add_argument("--axe", type=int, metavar="WIDTH", help="report WCAG findings at WIDTH")
     parser.add_argument("--strict-axe", action="store_true", help="fail for any axe violation")
     parser.add_argument("--output", type=Path, default=ROOT / "visual-output/demo-previews.json")
@@ -796,6 +833,7 @@ def main():
         "total": len(results), "layouts": sum(len(r["layouts"]) for r in results),
         "failed": [r["id"] for r in results if r["errors"]],
         "interactions": [r["id"] for r in results if r.get("interaction")],
+        "scrolled": sum("scroll" in layout for r in results for layout in r["layouts"]),
         "axeWidth": args.axe, "axeScanned": sum("violations" in r for r in results),
         "axeAffected": sum(bool(r.get("violations")) for r in results),
     }

@@ -1598,6 +1598,11 @@
   }
 }
 </style>
+<style data-ui-vault="reading">
+.bau-section-header__number, .bau-principle__number { color: #645e59; }
+.bau-palette-section .bau-section-header__number, .bau-color-card__role, .bau-footer__bottom { color: #beb9b2; }
+.bau-manifesto__text { opacity: 1; }
+</style>
 </head>
 <body>
 
@@ -2194,7 +2199,7 @@
         e.preventDefault();
         var target = document.querySelector(this.getAttribute('href'));
         if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          target.scrollIntoView({ behavior: 'auto', block: 'start' });
         }
         // Close mobile nav if open
         var mobileNav = document.querySelector('.bau-nav__links');
@@ -2207,6 +2212,7 @@
     if (composition) {
       var hero = document.querySelector('.bau-hero');
       hero.addEventListener('mousemove', function(e) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         var rect = hero.getBoundingClientRect();
         var x = (e.clientX - rect.left) / rect.width - 0.5;
         var y = (e.clientY - rect.top) / rect.height - 0.5;
@@ -2221,6 +2227,7 @@
       });
 
       hero.addEventListener('mouseleave', function() {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         var circle = composition.querySelector('.bau-composition__circle');
         var square = composition.querySelector('.bau-composition__square');
         var triangle = composition.querySelector('.bau-composition__triangle');
