@@ -32,8 +32,8 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -57,7 +57,10 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .logo:hover,.logo:focus-visible{filter:none;opacity:1;transform:scale(1.06)}
 .mark{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none}
 .logo b{font-size:16px;white-space:nowrap}
-.band.static{overflow:visible}
+.band.static{height:auto;mask-image:none;-webkit-mask-image:none;padding:14px}
+.band.static .set{min-width:0;flex-wrap:wrap;justify-content:center;row-gap:12px}
+.band.static .logo{max-width:100%}
+.band.static .logo b{white-space:normal;overflow-wrap:anywhere}
 .band.static .track{flex-wrap:wrap;width:auto;height:auto;transform:none!important}
 .band.static .set-b{display:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -66,6 +69,8 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .logo{transition:none}
 }
+.row:has(> label + input[type="range"]){display:grid;grid-template-columns:1fr auto;gap:0 10px}
+.row>label+input[type="range"]{grid-area:2/1/auto/-1;min-width:0;width:100%;margin-inline:0;height:28px}
 </style>
 </head>
 <body>
