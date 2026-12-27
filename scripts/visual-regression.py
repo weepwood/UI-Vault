@@ -14,6 +14,7 @@ import json
 import re
 import os
 from pathlib import Path
+from visual_search import detail_only_query
 import threading
 import shutil
 from manifest_decode import decode_asset_manifest
@@ -4252,7 +4253,7 @@ def verify_directory_url_state(browser, origin):
 def verify_directory_full_text(browser, origin):
     """目录直达链接也需要全文。首批失败时区分索引结果和最终命中，重试不挤占历史。"""
     # “无障碍”已能匹配 React Aria 的标题。保留该真实查询，另测只命中正文的场景。
-    cases=((390,844,"屏幕阅读器",""), (1440,900,"无障碍","animated-counter"),
+    cases=((390,844,detail_only_query(DIST),""), (1440,900,"无障碍","animated-counter"),
            (1440,900,"布局","command-palette"))
     for width,height,query,asset in cases:
         with browser.new_context(viewport={"width":width,"height":height},locale="zh-CN",reduced_motion="reduce") as context:
