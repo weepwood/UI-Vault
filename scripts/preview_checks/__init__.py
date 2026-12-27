@@ -79,6 +79,7 @@ CHECKS = {
     "month-calendar-lab": navigation.verify_month_calendar,
     "morphing-modal": workspaces.verify_morphing_modal,
     "multi-step-form-lab": controls.verify_multi_step_form,
+    "music-practice-lab": appointments.verify_music_practice,
     "nonogram-lab": boards.verify_nonogram,
     "nonogram-race-lab": boards.verify_nonogram,
     "number-input-lab": controls.verify_number_input,
