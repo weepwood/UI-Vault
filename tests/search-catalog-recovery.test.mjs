@@ -93,11 +93,16 @@ for(const [failure,file,problem,message,entry] of [
   test(file+' '+failure+'，从'+entry+'原位重试只重取一次三份清单',async t=>{
     const search=entry==='搜索';
     const route='/?asset='+sample.id+'&variant='+variant.id+(search?'&view=settings':'');
-    const errors=t.mock.method(console,'error',()=>{});
     const pending=Promise.withResolvers();
     const requests=[];
     let retrying=false;
-    if(!problem)t.mock.timers.enable({apis:['setTimeout']});
+    if(!problem){
+      t.mock.timers.enable({apis:['setTimeout']});
+      // Node 22 首次使用 MockTimers 时会在 nextTick 通过 console.error 输出实验性警告。
+      // 先让 Node 输出警告，再从工作台挂载前开始计数。
+      await new Promise(resolve=>process.nextTick(resolve));
+    }
+    const errors=t.mock.method(console,'error',()=>{});
     const {find,checkContext}=await mountCatalog(t,route,(path,signal)=>{
       requests.push({path,signal});
       if(!retrying&&path===file)return problem?problem():pending.promise;
