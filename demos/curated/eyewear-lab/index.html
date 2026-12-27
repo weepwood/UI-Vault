@@ -18,7 +18,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
 h1{font-size:26px;margin:0 0 6px}
 .lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -83,9 +83,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 footer a{color:var(--accent-dark)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}.tryon{grid-template-columns:1fr}}
+@media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}.tryon{grid-template-columns:1fr}}
 @media (max-width:640px){.rx-grid{grid-template-columns:58px repeat(3,minmax(74px,1fr));gap:6px}.pd-row{grid-template-columns:58px 1fr}.pd-row .hint{grid-column:2}.stepper{grid-template-columns:28px 1fr 28px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:700px){
+ .rx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;align-items:center}
+ .rx-grid>:first-child,.rx-grid .rx-head{display:none}
+ .rx-grid .eye-label{grid-column:1/-1;margin-top:4px}
+ .rx-grid .stepper{display:grid;grid-column:1/-1;grid-template-columns:minmax(72px,1fr) 36px minmax(58px,1fr) 36px;align-items:center}
+ .rx-grid .stepper::before{content:attr(data-label);font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -123,16 +130,16 @@ footer a{color:var(--accent-dark)}
 </section>
 <section class="panel" aria-labelledby="h-rx">
 <h2 id="h-rx">2 · 度数录入与校验</h2>
-<div class="rx-grid" aria-label="左右眼度数">
+<div class="rx-grid" role="group" aria-label="左右眼度数">
 <span></span><span class="rx-head">球镜 SPH（D）</span><span class="rx-head">柱镜 CYL（D）</span><span class="rx-head">轴位 AXIS（°）</span>
 <span class="eye-label">右眼 OD</span>
-<span class="stepper"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="-0.25" aria-label="右眼球镜减少 0.25">−</button><input id="rx-right-sphere" inputmode="decimal" aria-label="右眼球镜"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="0.25" aria-label="右眼球镜增加 0.25">+</button></span>
-<span class="stepper"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="-0.25" aria-label="右眼柱镜减少 0.25">−</button><input id="rx-right-cyl" inputmode="decimal" aria-label="右眼柱镜"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="0.25" aria-label="右眼柱镜增加 0.25">+</button></span>
-<span class="stepper"><button type="button" data-step-eye="right" data-step-field="axis" data-step="-5" aria-label="右眼轴位减少 5 度">−</button><input id="rx-right-axis" inputmode="numeric" aria-label="右眼轴位"><button type="button" data-step-eye="right" data-step-field="axis" data-step="5" aria-label="右眼轴位增加 5 度">+</button></span>
+<span class="stepper" data-label="球镜 SPH (D)"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="-0.25" aria-label="右眼球镜减少 0.25">−</button><input id="rx-right-sphere" inputmode="decimal" aria-label="右眼球镜"><button type="button" data-step-eye="right" data-step-field="sphere" data-step="0.25" aria-label="右眼球镜增加 0.25">+</button></span>
+<span class="stepper" data-label="柱镜 CYL (D)"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="-0.25" aria-label="右眼柱镜减少 0.25">−</button><input id="rx-right-cyl" inputmode="decimal" aria-label="右眼柱镜"><button type="button" data-step-eye="right" data-step-field="cyl" data-step="0.25" aria-label="右眼柱镜增加 0.25">+</button></span>
+<span class="stepper" data-label="轴位 AXIS (°)"><button type="button" data-step-eye="right" data-step-field="axis" data-step="-5" aria-label="右眼轴位减少 5 度">−</button><input id="rx-right-axis" inputmode="numeric" aria-label="右眼轴位"><button type="button" data-step-eye="right" data-step-field="axis" data-step="5" aria-label="右眼轴位增加 5 度">+</button></span>
 <span class="eye-label">左眼 OS</span>
-<span class="stepper"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="-0.25" aria-label="左眼球镜减少 0.25">−</button><input id="rx-left-sphere" inputmode="decimal" aria-label="左眼球镜"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="0.25" aria-label="左眼球镜增加 0.25">+</button></span>
-<span class="stepper"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="-0.25" aria-label="左眼柱镜减少 0.25">−</button><input id="rx-left-cyl" inputmode="decimal" aria-label="左眼柱镜"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="0.25" aria-label="左眼柱镜增加 0.25">+</button></span>
-<span class="stepper"><button type="button" data-step-eye="left" data-step-field="axis" data-step="-5" aria-label="左眼轴位减少 5 度">−</button><input id="rx-left-axis" inputmode="numeric" aria-label="左眼轴位"><button type="button" data-step-eye="left" data-step-field="axis" data-step="5" aria-label="左眼轴位增加 5 度">+</button></span>
+<span class="stepper" data-label="球镜 SPH (D)"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="-0.25" aria-label="左眼球镜减少 0.25">−</button><input id="rx-left-sphere" inputmode="decimal" aria-label="左眼球镜"><button type="button" data-step-eye="left" data-step-field="sphere" data-step="0.25" aria-label="左眼球镜增加 0.25">+</button></span>
+<span class="stepper" data-label="柱镜 CYL (D)"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="-0.25" aria-label="左眼柱镜减少 0.25">−</button><input id="rx-left-cyl" inputmode="decimal" aria-label="左眼柱镜"><button type="button" data-step-eye="left" data-step-field="cyl" data-step="0.25" aria-label="左眼柱镜增加 0.25">+</button></span>
+<span class="stepper" data-label="轴位 AXIS (°)"><button type="button" data-step-eye="left" data-step-field="axis" data-step="-5" aria-label="左眼轴位减少 5 度">−</button><input id="rx-left-axis" inputmode="numeric" aria-label="左眼轴位"><button type="button" data-step-eye="left" data-step-field="axis" data-step="5" aria-label="左眼轴位增加 5 度">+</button></span>
 </div>
 <div class="pd-row">
 <span class="eye-label">瞳距 PD</span>

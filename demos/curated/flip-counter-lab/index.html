@@ -30,8 +30,8 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -45,8 +45,8 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{background:radial-gradient(circle at 50% 34%,#22262d,#101216);border:1px solid var(--line);border-radius:12px;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:30px 16px}
-.flip-row{display:flex;gap:8px;perspective:600px}
-.flip-cell{width:52px;height:76px;border-radius:9px;background:linear-gradient(180deg,#33373f 49.5%,#26292f 50.5%);color:#f2f4f7;font-size:46px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px #454a53;will-change:transform;transition:box-shadow 200ms ease;font-variant-numeric:tabular-nums}
+.flip-row{display:flex;width:min(352px,100%);justify-content:center;gap:clamp(3px,1vw,8px);perspective:600px}
+.flip-cell{flex:0 1 52px;min-width:0;aspect-ratio:52/76;border-radius:9px;background:linear-gradient(180deg,#33373f 49.5%,#26292f 50.5%);color:#f2f4f7;font-size:clamp(24px,7.5vw,46px);font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px #454a53;will-change:transform;transition:box-shadow 200ms ease;font-variant-numeric:tabular-nums}
 .flip-cell .d{display:block}
 .stage .cap{color:#98a2b3;font-size:13px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -55,6 +55,8 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .flip-cell{transition:none}
 }
+.row:has(> label + input[type="range"]){display:grid;grid-template-columns:1fr auto;gap:0 10px}
+.row>label+input[type="range"]{grid-area:2/1/auto/-1;min-width:0;width:100%;margin-inline:0;height:28px}
 </style>
 </head>
 <body>

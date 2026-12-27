@@ -31,8 +31,8 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -45,7 +45,7 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.stage{position:relative;border-radius:12px;background:#0b0d12;aspect-ratio:16/10;min-height:340px;overflow:hidden}
+.stage{position:relative;width:100%;border-radius:12px;background:#0b0d12;aspect-ratio:16/10;min-height:340px;overflow:hidden}
 .stage svg{position:absolute;inset:0;width:100%;height:100%}
 .node{position:absolute;transform:translate(-50%,-50%);background:#171b23;border:1px solid #2c3342;color:#e6ebf2;
   border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;text-align:center;min-width:92px;z-index:2}
@@ -57,6 +57,9 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .node{transition:none}
 }
+@media(max-width:420px){.node{min-width:72px;padding:8px 6px;font-size:13px}}
+.row:has(> label + input[type="range"]){display:grid;grid-template-columns:1fr auto;gap:0 10px}
+.row>label+input[type="range"]{grid-area:2/1/auto/-1;min-width:0;width:100%;margin-inline:0;height:28px}
 </style>
 </head>
 <body>
