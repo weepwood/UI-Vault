@@ -252,7 +252,7 @@ async def audit(entries, origin, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", help="asset-id or asset-id/version-id")
-    parser.add_argument("--widths", type=int, nargs="+", default=WIDTHS)
+    parser.add_argument("--widths", type=int, nargs="+", help="viewport widths, in the order to check")
     parser.add_argument("--interactions-only", action="store_true", help="run only registered embedded interactions at 320px")
     parser.add_argument("--standalone", action="store_true", help="check top-level layout and axe, omit embedded-only actions")
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
@@ -264,11 +264,13 @@ def main():
     parser.add_argument("--strict-axe", action="store_true", help="fail for any axe violation")
     parser.add_argument("--output", type=Path, default=ROOT / "visual-output/demo-previews.json")
     args = parser.parse_args()
+    if args.widths is None:
+        args.widths = [320] if args.interactions_only else WIDTHS
+    if len(args.widths) != len(set(args.widths)) or min(args.widths) < 1:
+        parser.error("--widths must contain distinct positive widths")
     if args.interactions_only and args.standalone:
         parser.error("--interactions-only requires the embedded sandbox")
     if args.interactions_only:
-        if args.widths is WIDTHS:
-            args.widths = [320]
         if 320 not in args.widths:
             parser.error("--interactions-only requires 320 in --widths")
         if missing := set(args.ids) - INTERACTIVE_IDS:

@@ -97,6 +97,8 @@ npm run check                 # 完整本地检查，额外含构建与发布目
 
 可用 `npm run demos:audit -- animated-breadcrumb screenshot-beautify-lab --browser webkit` 单独检查资产，用 `资产 ID/版本 ID` 指定版本。使用 `--standalone` 可检查单独打开页面时的布局，跳过仅适用于嵌入预览的交互。加 `--reveal` 可逐屏滚动网站风格和 Landfolio 示例，检查滚动到底、延迟内容、横向溢出和缺失的页内锚点，并点击可见的导航链接检查标题遮挡。报告中的 `scrolled` 记录滚动检查次数，`anchors` 记录导航点击次数。加 `--axe 1024` 扫描对应宽度并报告问题。嵌入预览可同时加 `--axe-after-actions` 扫描 320px 交互结束时的界面，`actionScanned` 与 `actionAffected` 分别统计扫过及有问题的入口数。加 `--strict-axe` 后，任一阶段的违规均使本次命令失败。报告写入 `visual-output/demo-previews.json`。巡检禁止访问外网，外部字体使用本机回退。自动化的首屏检查不能覆盖每个操作状态，交互用例见报告中的 `interactions`。
 
+聚焦操作路径时可运行 `npm run demos:audit -- --interactions-only --axe 320 --axe-after-actions --strict-axe`，再加 `--browser webkit --scheme dark` 复查另一种浏览器和配色。该模式仅检查 `scripts/preview_checks/` 登记的嵌入入口，默认宽度为 320px。每次操作完成后再次检查布局、运行异常和减少动效，次数单列在 `actionLayouts`，不重复计入初始的 `layouts`。
+
 前两条命令都不运行发布浏览器验收。浏览器环境需安装 [视觉测试依赖](scripts/requirements-visual.txt) 及 Playwright 的 Chromium 和 WebKit，具体步骤见 [发布工作流](.github/workflows/deploy.yml)。不要自动接受新基线。axe 报告中的非阻断项仍需逐项复核。
 
 静态构建先在同一文件系统的临时目录内生成页面与既有独立 Demo 下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物。单独执行 `npm run build` 时，还需运行 `node scripts/check-dist.mjs` 检查产物。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`。若 `dist/` 缺失，先恢复备份再清理遗留锁。
