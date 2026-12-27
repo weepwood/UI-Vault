@@ -2457,6 +2457,131 @@ def verify_expanded_workbench_screenshots(browser, origin):
             context.close()
 
 
+def verify_related_navigation(browser, origin):
+    """用实际交互状态区分焦点移动和预览导航，检查分类总数及窄屏触控区域。"""
+    for width, height, theme in ((1440, 900, "light"), (768, 900, "dark"), (390, 844, "dark"), (320, 640, "light")):
+        context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme,
+                                      reduced_motion="reduce", locale="zh-CN", has_touch=width <= 768)
+        try:
+            page = context.new_page()
+            errors = track_page_errors(page)
+            page.goto(origin + "?asset=accordion-lab", wait_until="domcontentloaded")
+            mode = page.frame_locator("#preview-stage iframe").locator("#mode-multi")
+            mode.click()
+            expect(mode).to_have_attribute("aria-pressed", "true")
+            page.evaluate("window.initialFrame=document.querySelector('#preview-stage iframe')")
+            if width <= 760:
+                page.locator("#menu-toggle").click()
+            category = page.locator('#category-nav [data-category="component"]')
+            expect(category).to_be_visible()
+            page.wait_for_function("""() => {
+                const counts = [...document.querySelectorAll('#category-nav .filter-count')];
+                const touch = matchMedia('(any-pointer: coarse)').matches || innerWidth <= 760;
+                return counts.length && counts.every(el => getComputedStyle(el).fontVariantNumeric === 'tabular-nums' &&
+                    el.scrollWidth <= el.clientWidth + 1 && (!touch || el.parentElement.getBoundingClientRect().height >= 44)) &&
+                    counts.reduce((sum, el) => sum + Number(el.textContent), 0) === Number(document.querySelector('#total-count').textContent);
+            }""")
+            category.press("Enter")
+            expect(category).to_have_attribute("aria-pressed", "true")
+            if width <= 760:
+                expect(page.locator("#menu-toggle")).to_be_focused()
+            related = page.locator("#main > .related-components")
+            expect(related).to_have_count(1)
+            items = related.locator("button")
+            expect(items).to_have_count(8)
+            expect(items.first.locator("small")).to_have_text("界面组件")
+            page.locator("#code-tab").click()
+            expect(related).to_be_visible()
+            page.locator("#preview-tab").click()
+            items.first.press("End")
+            expect(items.last).to_be_focused()
+            page.wait_for_function("""() => {
+                const item = document.activeElement, r = item.getBoundingClientRect();
+                const list = item.parentElement.getBoundingClientRect();
+                return r.left >= list.left - 1 && r.right <= list.right + 1 && r.height >= 44 &&
+                    getComputedStyle(item).outlineStyle !== 'none' && document.documentElement.scrollWidth <= innerWidth + 1;
+            }""")
+            page.keyboard.press("Home")
+            expect(items.first).to_be_focused()
+            assert page.evaluate("window.initialFrame===document.querySelector('#preview-stage iframe')")
+            expect(mode).to_have_attribute("aria-pressed", "true")
+            page.keyboard.press("Enter")
+            page.wait_for_function("""() => {
+                const params = new URL(location.href).searchParams;
+                return params.get('asset') === 'bouncy-accordion' && params.get('category') === 'component';
+            }""")
+            expect(page.locator("#preview-title")).to_be_focused()
+            target = page.frame_locator("#preview-stage iframe").locator("#head-1")
+            target.click()
+            expect(target).to_have_attribute("aria-expanded", "true")
+            page.go_back()
+            page.wait_for_function("() => new URL(location.href).searchParams.get('asset') === 'accordion-lab'")
+            expect(mode).to_be_visible()
+            assert not errors, errors
+        finally:
+            context.close()
+
+
+def verify_preview_source_tabs(browser, origin):
+    """截图不能证明切换后子页面仍保留交互状态，也不能核对剪贴板实际内容。"""
+    for width, height, theme in ((1440, 900, "light"), (768, 900, "dark"), (390, 844, "dark"), (320, 640, "light")):
+        context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme,
+                                      reduced_motion="reduce", locale="zh-CN", permissions=["clipboard-read", "clipboard-write"])
+        try:
+            context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+            page = context.new_page()
+            errors = track_page_errors(page)
+            page.goto(origin + "?asset=accordion-lab", wait_until="domcontentloaded")
+            mode = page.frame_locator("#preview-stage iframe").locator("#mode-multi")
+            mode.click()
+            expect(mode).to_have_attribute("aria-pressed", "true")
+            page.evaluate("window.originalFrame=document.querySelector('#preview-stage iframe')")
+            preview = page.get_by_role("tab", name="预览", exact=True)
+            source = page.get_by_role("tab", name="源码", exact=True)
+            preview.press("End")
+            expect(source).to_be_focused()
+            expect(source).to_have_attribute("aria-selected", "true")
+            expect(page.locator("#preview-stage")).to_be_hidden()
+            panel = page.locator("#preview-source")
+            copy = panel.get_by_role("button", name="复制源码")
+            expect(copy).to_be_enabled()
+            assert source.evaluate("el=>getComputedStyle(el).outlineStyle!='none'")
+            assert panel.evaluate("el=>parseFloat(getComputedStyle(el).animationDuration)<0.001")
+            copy.click()
+            expect(page.locator("#toast")).to_have_text("已复制 index.html")
+            assert page.evaluate("()=>navigator.clipboard.readText()") == (ROOT / "demos/curated/accordion-lab/index.html").read_text("utf-8")
+            page.locator("#preview-favorite").click()
+            source.press("Home")
+            expect(preview).to_be_focused()
+            expect(mode).to_be_visible()
+            expect(mode).to_have_attribute("aria-pressed", "true")
+            assert page.evaluate("window.originalFrame===document.querySelector('#preview-stage iframe')")
+            page.frame_locator("#preview-stage iframe").locator("#mode-single").click()
+            expect(mode).to_have_attribute("aria-pressed", "false")
+
+            page.goto(origin + "?asset=workbench-components", wait_until="domcontentloaded")
+            source.click()
+            panel.locator("summary").click()
+            panel.get_by_role("button", name=re.compile("SearchField[.]jsx")).click()
+            expect(panel.locator("code")).to_contain_text("export function SearchField")
+            page.wait_for_function("""() => {
+                const bar=document.querySelector('.topbar'), panel=document.querySelector('#preview-source');
+                const code=panel.querySelector('pre'), tabs=bar.querySelector('.preview-tabs');
+                const r=tabs.getBoundingClientRect(), title=bar.querySelector('h1').getBoundingClientRect();
+                return code.clientHeight>=80 && panel.scrollWidth<=panel.clientWidth+1 &&
+                  bar.scrollWidth<=bar.clientWidth+1 && title.width>0 && title.right<=r.left &&
+                  [...tabs.children].every(b=>b.clientHeight>=(innerWidth<=480?44:32));
+            }""")
+            page.locator("#preview-info").click()
+            page.locator("#tab-source").click()
+            expect(page.locator("#dialog-source .source-tree-current")).to_have_text("index.html")
+            page.keyboard.press("Escape")
+            expect(panel.locator(".source-tree-current")).to_have_text("SearchField.jsx")
+            assert not errors, errors
+        finally:
+            context.close()
+
+
 def verify_compact_source_reader(browser, origin):
     """窄屏/短屏优先阅读源码，完整交付工具仍可展开，外框稳定。"""
     for width,height,theme in ((320,640,"dark"),(667,300,"light"),(390,280,"dark")):
@@ -5478,6 +5603,8 @@ def main():
                     verify_warm_layout_parameters,
                     verify_live_parameter_dock,
                     verify_expanded_workbench_screenshots,
+                    verify_related_navigation,
+                    verify_preview_source_tabs,
                     verify_compact_source_reader,
                     verify_showcase_discovery,
                     verify_native_form_controls,

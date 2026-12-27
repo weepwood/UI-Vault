@@ -16,6 +16,8 @@ import type { CatalogAsset } from './typed/core/catalog-types.js';
  */
 export declare function useWorkbench(): {
     state: WorkbenchSession;
+    codeOpen: boolean;
+    setCodeOpen: import("react").Dispatch<import("react").SetStateAction<boolean>>;
     filtered: CatalogAsset[];
     tags: string[];
     facets: import("./typed/core/catalog.js").CatalogFacetOptions;

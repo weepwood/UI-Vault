@@ -1,16 +1,18 @@
 import {loadSearchPanel,loadProjectDialog,loadParameterDock,preloadPanel} from '../panelModules.js';
 import type {Asset,Labels,PreviewMode,Choose,Action,CopyText,Notify} from '../workbench-types.js';
 import {useState} from 'react';
+import {tabKeys} from './PanelLoader.jsx';
 import {AIQuickCopy} from './AIQuickCopy.jsx';
 import {ViewportSwitcher} from './ViewportSwitcher.jsx';
 export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../core/github-source-link.js';
-export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,searchStatus,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
+export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,searchStatus,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,codeOpen,onCodeChange,
   onInfo,onMenu,menuOpen,onSearch,searchOpen=false,searchVisible=searchOpen,onParameters,parametersOpen=false,onCopyText,notify,detailReady=true}:{
  asset:Asset|null;effectiveAsset?:Asset|null|undefined;missingAssetId:string|null;loading?:boolean;error?:string|null;searchStatus?:string;labels:Labels;previewMode:PreviewMode;customWidth:number;
  onChangePreview:Choose;onCustomWidth:(width:number)=>void;stageElement:HTMLElement;versionId?:string;onChangeVersion:Choose;
  privateViewId:string;onPrivateView:Choose;liked:boolean;onFavorite:Action;onInfo:Action;onMenu:Action;menuOpen:boolean;
+ codeOpen:boolean;onCodeChange:(open:boolean)=>void;
  onSearch:Action;searchOpen?:boolean;searchVisible?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify;detailReady?:boolean
 }){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
@@ -36,10 +38,16 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
         <h1 id="preview-title" tabIndex={-1}>{title}</h1>
         <span className="topbar-subtitle" id="preview-subtitle">{subtitle}</span>
       </div>
+      <div className="preview-tabs" role="tablist" aria-label="项目视图" onKeyDown={tabKeys}>
+        <button type="button" role="tab" id="preview-tab" aria-controls="preview-stage"
+          aria-selected={!codeOpen} tabIndex={codeOpen?-1:0} onClick={()=>onCodeChange(false)}>预览</button>
+        <button type="button" role="tab" id="code-tab" aria-controls="preview-source" disabled={!asset}
+          aria-selected={codeOpen} tabIndex={codeOpen?0:-1} onClick={()=>onCodeChange(true)}>源码</button>
+      </div>
     </div>
     <div className="topbar-tools">
       <ViewportSwitcher mode={previewMode} customWidth={customWidth} onChange={onChangePreview}
-        onCustomWidth={onCustomWidth} stageElement={stageElement} visible={asset?.source==='local'}/>
+        onCustomWidth={onCustomWidth} stageElement={stageElement} visible={!codeOpen&&asset?.source==='local'}/>
       {(asset?.privateViews?.length)&&<WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId||'archive'} onChange={onPrivateView} options={[{value:'archive',label:'历史与源码'},...(asset.privateViews||[]).map(v=>({value:v.id,label:v.label||v.id}))]} icon="layers" className="select-field--version"/>}
       {versions.length>0&&<WorkbenchSelect id="asset-version" label="切换设计版本" value={versionId}
         onChange={onChangeVersion} options={versionOptions} icon="layers" className="select-field--version"/>}

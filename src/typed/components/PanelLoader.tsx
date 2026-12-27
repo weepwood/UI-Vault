@@ -58,3 +58,15 @@ export function trapSearchTab(event:KeyboardEvent){
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
 }
+
+// 两组水平页签共用自动激活规则。走按钮原有的 click 路径，键盘操作也能触发指示线。
+export function tabKeys(event:KeyboardEvent){
+  const {key,currentTarget}=event;
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(key))return;
+  event.preventDefault();
+  const tabs=Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'));
+  const index=tabs.findIndex(button=>button.tabIndex===0);
+  const next=key==='Home'?tabs[0]:key==='End'?tabs.at(-1):tabs[(index+(key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
+  next?.focus();
+  next?.click();
+}

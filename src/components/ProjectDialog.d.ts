@@ -1,6 +1,8 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { Asset, Project, Labels, Choose, Action, CopyText, Notify } from '../typed/workbench-types.js';
 import type { PageInfo } from '../usePreviewInfo.js';
+import { SourceReader } from './SourceReader.jsx';
+export { SourceReader };
 /**
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。

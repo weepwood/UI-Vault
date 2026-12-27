@@ -1,5 +1,6 @@
 import {build} from 'esbuild';
 import {ROOT} from './lib/catalog.mjs';
+import {workbenchBundle} from './lib/workbench-bundle.mjs';
 import {installWorkbench} from './lib/workbench-chunks.mjs';
 import {resolve} from 'node:path';
 
@@ -25,6 +26,7 @@ await Promise.all([
     ...shared,
     // 首屏之外的交互面板通过动态 import() 拆成按需块；入口与静态共享块随首屏加载。
     splitting:true,write:false,charset:'utf8',
+    plugins:[workbenchBundle],
     entryPoints:{'react-workbench':resolve(ROOT,'src/typed/react-workbench.tsx')},
     outdir:resolve(ROOT,'assets'),
     entryNames:'[name]',

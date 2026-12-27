@@ -18,4 +18,5 @@ export declare function DialogPending({ root, opener, ...props }: PendingProps &
     opener: RefObject<HTMLElement | null>;
 }): import("react").JSX.Element;
 export declare function trapSearchTab(event: KeyboardEvent): void;
+export declare function tabKeys(event: KeyboardEvent): void;
 export {};

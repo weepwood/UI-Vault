@@ -192,3 +192,180 @@ html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transit
    native iframe surface. Outside clicks dismiss the menu; focus and iframe
    permissions are unchanged. */
 .main:has(.topbar #private-view-listbox:not([hidden])) .preview-stage iframe{pointer-events:none}
+
+/* 项目视图与标题在同一行。选中状态同时用强调色、字重和底线表达。 */
+.preview-tabs {
+  display:flex; flex:none; margin-inline-start:auto; gap:2px;
+}
+.preview-tabs button {
+  min-width:46px; min-height:34px; padding:0 10px;
+  font-size:calc(12px + var(--font-step,0px)); white-space:nowrap;
+  border:0; border-radius:var(--workbench-control-radius,6px);
+  background:transparent; color:var(--text);
+  transition:color var(--motion-fast), background-color var(--motion-fast);
+}
+.preview-tabs button[aria-selected=false]:hover:enabled { background:var(--hover) }
+.preview-tabs button[aria-selected=true] {
+  background:var(--accent-soft); color:var(--accent); font-weight:650;
+  text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:2px;
+}
+.preview-tabs button:focus-visible { outline-offset:0 }
+
+/* 按预览列宽收起次要文字，为标题、版本切换和两个页签留出空间。 */
+@container preview-toolbar (max-width:1000px) {
+  .topbar .topbar-actions :is(.open-action,.info-action) {
+    width:34px; padding:0;
+  }
+  .topbar .topbar-actions :is(.open-action,.info-action) span { display:none }
+  .topbar .select-field--version { flex-basis:108px; width:108px; min-width:108px }
+}
+@container preview-toolbar (max-width:760px) {
+  .topbar .viewport-controls, .topbar .select-field--version { width:34px; min-width:34px; flex-basis:34px }
+  .topbar .viewport-current, .topbar .select-field--version .select-trigger { justify-content:center; padding:0 }
+  .topbar .viewport-current :is(.viewport-current-label,.viewport-current-chevron),
+  .topbar .select-field--version :is(.select-value,.select-chevron) { display:none }
+  .topbar .viewport-options { inset-inline:0 auto }
+  .main .topbar-tools { gap:6px }
+  .topbar .topbar-actions { gap:4px }
+  .preview-tabs button { padding-inline:6px }
+}
+@container preview-toolbar (max-width:520px) {
+  .main > .topbar { flex-direction:column; align-items:stretch; gap:5px }
+  .main .topbar .topbar-project { flex:0 0 auto; width:100% }
+  .main .topbar .topbar-tools { width:100%; flex-wrap:wrap; justify-content:flex-start }
+  .main .topbar .topbar-actions { margin-inline-start:auto }
+}
+@media(max-width:480px) {
+  .preview-tabs button { min-height:44px }
+  .main > .topbar .topbar-actions :is(.open-action,.info-action) { width:44px }
+}
+
+/* 与预览平级。短窗容纳不下说明和阅读区时，允许整个源码页签滚动。 */
+#preview-source {
+  flex:1 1 0; position:relative; display:flex; flex-direction:column;
+  min-height:0; overflow:auto; background:var(--surface); color:var(--text);
+  animation:source-in var(--motion-base) var(--ease-out);
+}
+@keyframes source-in { from { opacity:0 } }
+#preview-source:focus-visible, #preview-source .source-file-browser :focus-visible {
+  outline:2px solid var(--focus); outline-offset:-3px;
+}
+#preview-source .source-actions {
+  padding:8px 14px; color:var(--text); flex-wrap:nowrap; font-size:12px; border-bottom:1px solid var(--line);
+}
+#preview-source .source-file-controls { flex:1; flex-wrap:wrap; gap:4px 12px; overflow-wrap:anywhere }
+#preview-source .source-file-label { max-width:100%; color:var(--ink); font-size:13px }
+#preview-source .source-buttons { width:auto; flex:none }
+#preview-source .source-buttons button { min-height:34px; font-size:12px }
+#preview-source .source-reader-layout { flex-basis:0; gap:0; min-height:88px }
+#preview-source .source-file-browser {
+  border:0; border-radius:0; border-bottom:1px solid var(--line); padding:4px 10px; color:var(--text);
+}
+#preview-source .source-file-browser :is(button,summary) { min-height:34px; padding-inline:6px }
+#preview-source .source-file-browser[open] { border-inline-end:1px solid var(--line) }
+#preview-source .source-file-browser button span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#preview-source .source-file-browser button[aria-pressed=true] { font-weight:700 }
+#preview-source .source-file-browser small { color:inherit }
+#preview-source .source-view {
+  border:0; border-radius:0; padding:16px; background:var(--canvas); color:var(--ink);
+  font-size:calc(13px + var(--font-step,0px)); line-height:1.65; overscroll-behavior:contain;
+}
+@media(max-width:760px) {
+  #preview-source .source-actions { padding:6px 10px }
+  #preview-source .source-buttons button, #preview-source .text-reset,
+  #preview-source .source-file-browser :is(button,summary) { min-height:44px }
+  #preview-source .source-view { padding:12px }
+  #preview-source .source-reader-layout:has(details) { min-height:142px }
+  #preview-source .source-reader-layout:has(details[open]) { min-height:calc(150px + min(110px,15dvh)) }
+}
+
+/* 获取与用法只在源码页签内占位；短窗可收起说明，保留文件操作。 */
+#preview-source .source-usage {
+  flex:none; min-width:0; padding:8px 14px 12px; border-bottom:1px solid var(--line);
+  font-size:calc(12px + var(--font-step,0px)); line-height:1.6; overflow-wrap:anywhere;
+}
+.source-usage-heading { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:34px }
+.source-usage-heading h2 { margin:0 4px 0 0; color:var(--ink); font-size:1.17em; font-weight:650 }
+.source-usage-heading span {
+  padding:1px 6px; color:var(--accent); background:var(--accent-soft); border-radius:4px;
+}
+.source-usage-heading button {
+  display:inline-flex; align-items:center; gap:4px; min-height:34px; margin-inline-start:auto;
+  padding:0 4px; border:0; border-radius:4px; background:transparent; color:var(--text);
+  font:inherit; transition:background-color var(--motion-fast,120ms),color var(--motion-fast,120ms);
+}
+.source-usage-heading button:hover { background:var(--hover); color:var(--accent) }
+.source-usage-heading .ui-icon { width:14px; height:14px; transition:transform var(--motion-base,160ms) var(--ease-out) }
+.source-usage-heading [aria-expanded=true] .ui-icon { transform:rotate(180deg) }
+#source-usage-notes { margin-top:8px; animation:source-in var(--motion-slow,220ms) var(--ease-out) }
+#source-usage-notes p { margin:3px 0 0 }
+.source-license { margin-inline-start:14px }
+.source-usage .source-buttons { margin-top:5px }
+#preview-source .source-usage .source-buttons :is(button,a) {
+  max-width:100%; min-height:34px; justify-content:center; font:inherit; line-height:1.35;
+}
+#preview-source .source-usage .source-buttons :is(button,a):first-child:not(:disabled) {
+  background:var(--accent-soft); color:var(--accent); border-color:var(--accent);
+}
+#preview-source .source-usage .source-buttons :is(button,a):first-child:not(:disabled):hover {
+  background:var(--accent); color:var(--surface);
+}
+#preview-source .source-usage :is(button,a):focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+@container preview-toolbar (max-width:760px) {
+  #preview-source .source-usage :is(.source-usage-heading button,.source-buttons button,.source-buttons a) {
+    min-height:44px;
+  }
+}
+@container preview-toolbar (max-width:560px) {
+  #preview-source .source-usage { padding:4px 10px 10px }
+  .source-usage-heading { gap:4px }
+  .source-usage-heading h2 { margin:0 }
+  .source-usage-heading span { padding-inline:4px }
+  .source-license { display:block; margin:2px 0 0 }
+  #preview-source .source-usage .source-buttons {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr)); gap:6px;
+  }
+  #preview-source .source-usage .source-buttons :is(button,a) { padding-inline:4px }
+}
+@media(prefers-reduced-motion:reduce) {
+  #preview-source .source-usage .source-buttons :is(button,a):active { transform:none }
+}
+html[data-motion="reduced"] #preview-source .source-usage .source-buttons :is(button,a):active { transform:none }
+
+/* 预览与源码共用一行，长名称在按钮内截断，滚动和焦点都留在右栏。 */
+.related-components {
+  display:flex; align-items:center; flex:none; min-width:0;
+  background:var(--surface); border-top:1px solid var(--line); color:var(--ink);
+}
+.related-components h2 {
+  flex:none; margin:0; padding-inline:14px; border-inline-end:1px solid var(--line);
+  font-size:calc(12px + var(--font-step)); line-height:2; font-weight:650;
+}
+.related-items {
+  display:flex; gap:4px; min-width:0; padding:4px 8px;
+  overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+}
+.related-items button {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:center; flex:none;
+  min-height:44px; min-width:min(8em,100%); max-width:min(15em,100%); padding:4px 10px;
+  border:0; border-radius:6px; background:transparent; color:inherit; text-align:start;
+  font-size:calc(12px + var(--font-step)); line-height:1.45;
+  transition:background-color var(--motion-fast,120ms) ease;
+}
+.related-items :is(span,small) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.related-items span { font-weight:600; }
+.related-items small { font-size:calc(11px + var(--font-step)); color:var(--text); }
+.related-items button:hover { background:var(--hover); }
+.related-items button:active { background:var(--hover-strong); }
+.related-items button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+@container preview-toolbar (max-width:480px) {
+  .related-components h2 { padding-inline:10px; }
+  .related-items { padding-inline:4px; }
+}
+/* 参数面板最多占 70dvh，给右栏主体保留空间。极短窗口允许整栏滚动，保持参数区可操作。 */
+.main:has(> .related-components) > :is(#preview-stage,#preview-source) { min-height:min(88px,25dvh); }
+.main:has(> .related-components) > #parameter-dock { flex-shrink:1; }
+@media (max-height:480px) {
+  .main:has(> .related-components) { overflow-y:auto; }
+  .main:has(> .related-components) > #parameter-dock { flex-shrink:0; }
+}

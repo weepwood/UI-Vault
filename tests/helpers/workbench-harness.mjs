@@ -18,11 +18,13 @@ export function enterText(input,value){
 // 与工作台同源的模块 Promise。只有触发具体入口后才等待对应模块，不猜测磁盘或事件循环时间。
 const panelImports={
   '#preview-info':'loadProjectDialog',
+  '#code-tab':'loadSourcePanel',
   '.motion-source':'loadProjectDialog',
   '#preview-search':'loadSearchPanel',
   '#settings-open':'loadSettingsPanel',
   '#preview-parameters':'loadParameterDock',
-  '#preview-ai-copy':'loadAIContext'
+  '#preview-ai-copy':'loadAIContext',
+  '#source-ai-copy':'loadAIContext'
 };
 export async function panelAction(selector,action){
   await act(async()=>{
@@ -115,13 +117,14 @@ export function exampleAsset(id,fields={}){
 
 export async function mountLibrary(t,{
   items=[exampleAsset('alpha',{tags:['按钮'],copyable:true}),exampleAsset('beta',{projectId:'lab',tags:['卡片'],created:'2026-01-02'})],
+  categories=[{id:'component',label:'界面组件'}],
   fetchFile=()=>new Response('示例正文')
 }={}){
   const route='/UI-Vault/?asset='+items[0].id;
   const catalog={
     'assets.index.json':encodeAssetIndex(items),
     'assets.json':items,
-    'categories.json':[{id:'component',label:'界面组件'}],
+    'categories.json':categories,
     'projects.json':[{id:'demo',name:'组件库'},{id:'lab',name:'实验室'}]
   };
   for(const {id,description,reuseNotes,tuningPoints} of items){

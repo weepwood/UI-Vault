@@ -4,9 +4,9 @@ import type {HighlightToken} from '../source-highlight.js';
 import {resolveAsset} from '../core/render.js';
 
 interface HighlightResult {text:string;language:unknown;tokens:HighlightToken[]|null}
-export interface SourceCodeProps {text:string;language?:unknown;enabled?:boolean}
+export interface SourceCodeProps {id?:string;text:string;language?:unknown;enabled?:boolean}
 
-export function SourceCode({text,language,enabled}:SourceCodeProps){
+export function SourceCode({id='source-code',text,language,enabled}:SourceCodeProps){
   const supported=Boolean(languageForHighlight(language)&&text.length<=MAX_HIGHLIGHT_LENGTH);
   const active=Boolean(enabled&&supported);
   const [result,setResult]=useState<HighlightResult|null>(null);
@@ -33,5 +33,5 @@ export function SourceCode({text,language,enabled}:SourceCodeProps){
   const current=active&&result?.text===text&&result?.language===language?result:null;
   const tokens=current?.tokens;
   const state=!enabled?'off':!supported?'unsupported':current?(tokens?'ready':'fallback'):'loading';
-  return <code id="source-code" data-highlight-state={state}>{tokens?tokens.map((token,index)=>token.kind?<span key={index} className={'syntax-'+token.kind}>{token.text}</span>:token.text):text}</code>;
+  return <code id={id} data-highlight-state={state}>{tokens?tokens.map((token,index)=>token.kind?<span key={index} className={'syntax-'+token.kind}>{token.text}</span>:token.text):text}</code>;
 }
