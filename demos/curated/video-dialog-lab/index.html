@@ -70,6 +70,11 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .play-badge{transition:none}
 }
+@media(max-width:480px){
+  .player-bar{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+  #seek{grid-area:2/1/3/4;width:100%;min-width:0;margin:0;height:28px}
+  .player-bar button{padding-inline:11px;min-height:40px}
+}
 </style>
 </head>
 <body>
@@ -139,29 +144,36 @@ const DURATION_MS=48000;
 const ENTRY_MS=240;
 const state={dialogOpen:false,entryMode:'zoom',entryProgress:1,autoplay:true,playing:false,playhead:0,openCount:0,entryStart:0,timeMs:0,reduced:false};
 const el=id=>document.getElementById(id);
-const dialog=el('videoDialog'),playerBox=el('playerBox');
+const dialog=el('videoDialog');
 function fmt(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function playerState(){
   if(!state.dialogOpen)return '未打开';
   if(state.playhead>=DURATION_MS)return '已播完';
   return state.playing?'播放中':'已暂停';
 }
+// 逐帧写入相同文字会替换文本节点，WebKit 按下到松开之间可因此丢失点击。
+function setText(id,text){
+  const node=el(id);
+  if(node.textContent!==text)node.textContent=text;
+}
 function render(){
   const ratio=state.playhead/DURATION_MS;
-  el('seek').value=String(Math.round(state.playhead));
-  el('timecode').textContent=fmt(state.playhead)+' / '+fmt(DURATION_MS);
+  const position=Math.round(state.playhead/250)*250;
+  if(el('seek').valueAsNumber!==position)el('seek').valueAsNumber=position;
+  const time=fmt(state.playhead);
+  setText('timecode',time+' / '+fmt(DURATION_MS));
   el('scanline').style.left=(ratio*100)+'%';
   el('cloudA').style.left=((8+ratio*46))+'%';
   el('cloudB').style.left=((52-ratio*30))+'%';
-  el('playBtn').textContent=state.playing?'暂停':'播放';
+  setText('playBtn',state.playing?'暂停':'播放');
   const eased=1-Math.pow(1-state.entryProgress,3);
   const scale=state.entryMode==='zoom'?0.92+0.08*eased:0.6+0.4*eased;
   dialog.style.transform='scale('+scale+')';
   dialog.style.opacity=String(0.4+0.6*eased);
-  el('statPlayer').textContent=playerState();
-  el('statHead').textContent=fmt(state.playhead);
-  el('statOpens').textContent=String(state.openCount);
-  el('statEntry').textContent=state.dialogOpen?Math.round(state.entryProgress*100)+'%':'—';
+  setText('statPlayer',playerState());
+  setText('statHead',time);
+  setText('statOpens',String(state.openCount));
+  setText('statEntry',state.dialogOpen?Math.round(state.entryProgress*100)+'%':'—');
   syncLoop();
 }
 let opener=null;

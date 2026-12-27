@@ -19,8 +19,8 @@
 */
 :root{
   --bg:#f3efe7; --panel:#fffdf8; --panel-2:#f7f2e7; --ink:#2b2620;
-  --muted:#7d7466; --line:#e2d9c8; --accent:#b45f2d; --accent-ink:#fff7ee;
-  --focus:#2d6cb4; --ok:#3d7a4a; --warn:#b45f2d; --bad:#b03a2e;
+  --muted:#625c52; --line:#e2d9c8; --accent:#95451d; --accent-ink:#fff7ee;
+  --focus:#2d6cb4; --ok:#3d7a4a; --warn:#95451d; --bad:#b03a2e;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -174,12 +174,12 @@ function fitCanvas(canvas) {
   return { w, h, dpr };
 }
 
-function drawStrokes(ctx, w, h, dpr) {
+function drawStrokes(ctx, w, h, dpr, strokes = state.strokes) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#2b2620';
   ctx.fillStyle = '#2b2620';
-  for (const s of state.strokes) {
+  for (const s of strokes) {
     const pts = s.points;
     if (pts.length === 1) {
       ctx.beginPath();
@@ -197,11 +197,10 @@ function drawStrokes(ctx, w, h, dpr) {
   }
 }
 
-function drawStage() {
+function drawStage(derived) {
   const { w, h, dpr } = fitCanvas(stage);
   const ctx = stage.getContext('2d');
   ctx.clearRect(0, 0, w, h);
-  const derived = deriveSignatureState();
   // 书写引导线：基线 + 起笔标记，空签时另有占位文案（均派生呈现，不入状态）
   const baseY = h * 0.78;
   ctx.strokeStyle = '#e2d9c8';
@@ -209,19 +208,18 @@ function drawStage() {
   ctx.setLineDash([6 * dpr, 5 * dpr]);
   ctx.beginPath(); ctx.moveTo(w * 0.06, baseY); ctx.lineTo(w * 0.94, baseY); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#b45f2d';
+  ctx.fillStyle = '#95451d';
   ctx.font = `700 ${15 * dpr}px Georgia, serif`;
   ctx.fillText('×', w * 0.06, baseY - 8 * dpr);
   if (derived.isEmpty) {
-    ctx.fillStyle = '#b8ab93';
+    ctx.fillStyle = '#746a59';
     ctx.font = `${15 * dpr}px "PingFang SC", sans-serif`;
     ctx.fillText('在此签名（虚构演示）', w * 0.11, baseY - 10 * dpr);
   }
   drawStrokes(ctx, w, h, dpr);
 }
 
-function drawPreview() {
-  const derived = deriveSignatureState();
+function drawPreview(derived) {
   preview.style.display = derived.isEmpty ? 'none' : 'block';
   previewEmpty.style.display = derived.isEmpty ? 'block' : 'none';
   if (derived.isEmpty) return;
@@ -254,8 +252,8 @@ function render(message) {
     ['清空 / 提交', `${state.counters.cleared} / ${state.counters.submitted} 次`]
   ];
   readout.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-  drawStage();
-  drawPreview();
+  drawStage(d);
+  drawPreview(d);
   if (message) logEl.textContent = message;
 }
 
@@ -270,8 +268,7 @@ function commitStrokes(next, { keepRedo = false } = {}) {
 }
 
 let activeStroke = null;
-function samplePoint(event) {
-  const rect = stage.getBoundingClientRect();
+function samplePoint(event, rect) {
   const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
   const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
   const p = event.pressure;
@@ -282,25 +279,45 @@ function samplePoint(event) {
 }
 
 stage.addEventListener('pointerdown', (event) => {
-  if (event.button !== undefined && event.button !== 0) return;
+  if (activeStroke || event.button !== 0 || !event.isPrimary) return;
   stage.setPointerCapture(event.pointerId);
-  activeStroke = { points: [samplePoint(event)] };
-  commitStrokes([...state.strokes, activeStroke]);
+  const { strokes, redoStack, submitted, pressureSeen, clearArmed } = state;
+  const previous = { strokes, redoStack, submitted, pressureSeen, clearArmed };
+  const points = [samplePoint(event, stage.getBoundingClientRect())];
+  activeStroke = { id: event.pointerId, points, previous };
+  commitStrokes([...strokes, { points }]);
   render();
 });
 stage.addEventListener('pointermove', (event) => {
-  if (!activeStroke) return;
-  const events = typeof event.getCoalescedEvents === 'function' && event.getCoalescedEvents().length
-    ? event.getCoalescedEvents() : [event];
-  for (const e of events) {
-    const pt = samplePoint(e);
-    const last = activeStroke.points[activeStroke.points.length - 1];
-    if (Math.hypot(pt.x - last.x, pt.y - last.y) > 0.0015) activeStroke.points.push(pt);
+  if (event.pointerId !== activeStroke?.id) return;
+  const rect = stage.getBoundingClientRect();
+  const events = event.getCoalescedEvents?.();
+  const points = activeStroke.points;
+  const from = points.length - 1;
+  for (const e of events?.length ? events : [event]) {
+    const pt = samplePoint(e, rect);
+    const last = points[points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) > 0.0015) points.push(pt);
   }
-  render();
+  if (points.length === from + 1) return;
+  // 一批采样只绘制新增线段，落笔结束再统一计算统计与重绘。
+  const segment = [{ points: points.slice(from) }];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  drawStrokes(stage.getContext('2d'), stage.width, stage.height, dpr, segment);
+  drawStrokes(preview.getContext('2d'), preview.width, preview.height, dpr * 0.7, segment);
 });
-function endStroke() {
+function cancelStroke() {
   if (!activeStroke) return;
+  const { strokes, ...flags } = activeStroke.previous;
+  activeStroke = null;
+  commitStrokes(strokes);
+  Object.assign(state, flags);
+  render('本笔已取消，之前的笔画与重做记录保留。');
+  announce('已取消书写。');
+}
+function endStroke(event) {
+  if (event.pointerId !== activeStroke?.id) return;
+  if (event.type !== 'pointerup') { cancelStroke(); return; }
   activeStroke = null;
   const d = deriveSignatureState();
   render(`已记录一笔：共 ${d.strokeCount} 笔、${d.pointCount} 个采样点。`);
@@ -308,8 +325,11 @@ function endStroke() {
 }
 stage.addEventListener('pointerup', endStroke);
 stage.addEventListener('pointercancel', endStroke);
+stage.addEventListener('lostpointercapture', endStroke);
+window.addEventListener('blur', cancelStroke);
 
 function undoStroke() {
+  if (activeStroke) { cancelStroke(); return; }
   if (!state.strokes.length) return;
   const last = state.strokes[state.strokes.length - 1];
   state.redoStack = [...state.redoStack, last];
@@ -319,6 +339,7 @@ function undoStroke() {
   announce(state.strokes.length ? '已撤销一笔。' : '已撤销，签名为空。');
 }
 function redoStroke() {
+  if (activeStroke) return;
   if (!state.redoStack.length) return;
   const next = state.redoStack[state.redoStack.length - 1];
   state.redoStack = state.redoStack.slice(0, -1);
@@ -328,6 +349,7 @@ function redoStroke() {
   announce('已重做一笔。');
 }
 function clearStrokes() {
+  if (activeStroke) return;
   if (!state.strokes.length) return;
   if (!state.clearArmed) {
     state.clearArmed = true;
@@ -341,6 +363,7 @@ function clearStrokes() {
   announce('已清空，请重新签名。');
 }
 function submitSignature() {
+  if (activeStroke) return;
   const d = deriveSignatureState();
   if (d.isEmpty) {
     state.counters.emptySubmitRejected++;
@@ -368,6 +391,8 @@ clearBtn.addEventListener('click', clearStrokes);
 submitBtn.addEventListener('click', submitSignature);
 
 document.addEventListener('keydown', (event) => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape' && activeStroke) { event.preventDefault(); cancelStroke(); return; }
   const mod = event.ctrlKey || event.metaKey;
   if (mod && event.key.toLowerCase() === 'z') {
     event.preventDefault();
@@ -393,7 +418,7 @@ for (const w of WIDTHS) {
   widthChips.appendChild(chip);
 }
 
-window.addEventListener('resize', render);
+window.addEventListener('resize', () => render());
 render('在框内书写开始；空签提交会被拒绝并计数，清空需二次确认。');
 announce('签名为空，请在框内书写。');
 </script>
