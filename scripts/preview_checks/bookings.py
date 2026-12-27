@@ -349,3 +349,56 @@ async def verify_renovation(frame, asset_id):
     await pick_day(frame)
     await frame.locator("#orderBtn").press("Enter")
     assert await frame.evaluate("state.order.stageIndex===-1 && state.order.extras.length===0")
+
+
+async def verify_pet_boarding(frame, asset_id):
+    await frame.locator('[data-pet="naitang"]').press("Enter")
+    place = frame.locator("#place-booking")
+    await expect(place).to_be_disabled()
+    await frame.locator('[data-pet="ahuang"]').press("Enter")
+    await expect(frame.locator('[data-room="dog-standard"]')).to_be_disabled()
+    walk = frame.locator('[data-extra="walk"]')
+    await walk.press("Space")
+    await expect(walk).to_be_focused()
+    await frame.locator('[data-pet="tuanzi"]').press("Enter")
+    await expect(walk).not_to_be_checked()
+    await frame.locator('[data-room="cat-suite"]').press("Enter")
+    await expect(place).to_be_disabled()
+    await frame.locator("#first-room").press("Enter")
+    day = frame.locator('#availability [tabindex="0"]')
+    await expect(day).to_be_focused()
+    await expect(day).to_have_attribute("data-night", "5")
+    await day.press("ArrowDown")
+    await expect(day).to_have_attribute("data-night", "12")
+    await day.press("ArrowUp")
+    await day.press("Enter")
+    await frame.locator("#simulate-others").press("Enter")
+    await expect(place).to_be_disabled()
+    await frame.locator("#reset").press("Enter")
+    for _ in range(3):
+        await frame.locator("#nights-plus").press("Enter")
+    await frame.locator('[data-transport="round"]').press("Enter")
+    await place.press("Enter")
+    assert await frame.evaluate("state.order.quote.discountCents") == 6160
+    assert await frame.evaluate("state.order.quote.totalCents") == 67140
+    assert await frame.evaluate("cancelFeeCents(state.order).feeCents") == 0
+    for fee in (11088, 11088, 27720):
+        await frame.locator("#advance-clock").press("Enter")
+        assert await frame.evaluate("cancelFeeCents(state.order).feeCents") == fee
+    await frame.locator("#cancel-booking").press("Enter")
+    await expect(frame.locator("#order")).to_contain_text("另补 ¥75.78")
+    await frame.locator("#reset").press("Enter")
+    await frame.locator('[data-extra="groom"]').press("Space")
+    await place.press("Enter")
+    await frame.locator('[data-pet="ahuang"]').press("Enter")
+    await frame.locator('[data-extra="groom"]').press("Space")
+    for _ in range(6):
+        await frame.locator("#advance-stay").press("Enter")
+    await expect(frame.locator(".report")).to_have_count(4)
+    await expect(frame.locator(".report").first).to_contain_text("梳毛洗护")
+    await expect(frame.locator("#order")).to_contain_text("团子")
+    assert await frame.evaluate("!activeStay() && state.order.stage==='done'")
+    assert await frame.evaluate("occupiedOn('cat-standard',3)===seedOccupied('cat-standard',3)")
+    await frame.locator("#start-offset").select_option(index=13)
+    await expect(place).to_be_disabled()
+    await expect(frame.locator("#quote-banner")).to_contain_text("不能覆盖")

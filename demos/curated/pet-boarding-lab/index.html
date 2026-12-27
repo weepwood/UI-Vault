@@ -11,7 +11,7 @@
    可调交互：虚构宠物在 PETS，房型容量与每晚价在 ROOMS，附加服务计价方式在 EXTRAS，
    接送方式在 TRANSPORT，长住折扣与取消规则在 LONG_STAY/CANCEL_RULES；金额全程整数分。
 */
-:root{--bg:#f6f1e8;--panel:#fffdf8;--ink:#2e2620;--muted:#7a6a5c;--line:#e3d7c6;--accent:#b45309;--accent-soft:#fbeedd;--ok:#2e7d4f;--warn:#93630b;--bad:#b3261e;--radius:16px}
+:root{--bg:#f6f1e8;--panel:#fffdf8;--ink:#2e2620;--muted:#695a4d;--line:#e3d7c6;--accent:#9c4608;--accent-soft:#fbeedd;--ok:#226b40;--warn:#805109;--bad:#b3261e;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
@@ -45,7 +45,7 @@ h1{font-size:26px;margin:0 0 6px}
 .extra .price{text-align:right;font-size:13px;white-space:nowrap}
 .extra .price b{color:var(--accent)}
 .field{display:grid;gap:6px;margin-bottom:12px}
-.field label{font-size:13px;color:var(--muted);font-weight:600}
+.field label,.field>span[id]{font-size:13px;color:var(--muted);font-weight:600}
 select{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;font:inherit;color:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
@@ -64,7 +64,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .scroll{overflow-x:auto}
-table.quote{width:100%;border-collapse:collapse;font-size:13px;min-width:300px}
+table.quote{width:100%;border-collapse:collapse;font-size:13px;overflow-wrap:anywhere}
 table.quote th,table.quote td{padding:7px 4px;border-bottom:1px dashed var(--line);text-align:right;vertical-align:top}
 table.quote th:first-child,table.quote td:first-child{text-align:left}
 table.quote tr.total td{border-bottom:0;font-size:16px;font-weight:800;padding-top:10px}
@@ -89,12 +89,29 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}.cards,.cards.rooms{grid-template-columns:1fr}}
 @media (max-width:620px){.extra{align-items:flex-start;flex-wrap:wrap}.steps li{font-size:11px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+#availability{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+.night{min-width:0;display:grid;justify-items:center;justify-content:center;gap:4px;padding:7px 0;color:var(--muted);background:#faf5ed;border:1px solid var(--line);border-radius:6px;font:600 11px/1.3 system-ui;cursor:pointer;font-variant-numeric:tabular-nums}
+.night b{font-size:14px;color:var(--ok)}
+.night.within{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.night.full b{color:var(--bad)}
+.night[aria-pressed="true"],.night[aria-pressed="true"] b{background:var(--accent);color:white}
+.night:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.night:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
+#stay-note{font-size:13px;margin:4px 0 8px}
+#first-room[hidden]{display:none}
+#order-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.card:disabled{opacity:1;background:#f4f1ed;border-style:dashed}
+.night span{letter-spacing:-.4px}
+.qty button[disabled]{cursor:default;background:#f6f1e8;color:var(--muted)}
+table.quote td:last-child{white-space:nowrap}
+#availability-h{font-size:14px}
+#log:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 </head>
 <body>
 <main>
   <h1>宠物寄养 · 房型预订、喂养日报与接送安排</h1>
-  <p class="lede">虚构宠物寄养演示：选择宠物档案后按体重与物种适配房型，入住日期与晚数推导离店日，房型余量按每晚占用取最小值；附加服务与接送方式实时试算（整数分），预订后模拟入住、每日喂养日报与接回，取消费用按距入住时长判定。</p>
+  <p class="lede">虚构宠物寄养演示：选择宠物档案后按体重与物种适配房型，入住日期与晚数推导离店日，房型余量按每晚剩余间数取最小值；附加服务与接送方式实时试算（整数分），预订后模拟入住、每日喂养日报与接回，取消费用按距入住时长判定。</p>
   <div class="notice">演示说明：宠物、房型、价格与余量均为虚构数据，他人预订由本地脚本模拟并明确标注；不真预订、不联网、不保存。疫苗状态仅为演示字段，不构成宠物健康建议。</div>
   <div class="layout">
     <div>
@@ -124,7 +141,14 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
           <select id="start-offset"></select>
         </div>
         <div class="field">
-          <label id="nights-label">寄养晚数（住满 7 晚房费 9 折）</label>
+          <b id="availability-h"></b>
+          <p class="hint">点击日期，或用方向键移动后按回车。橙框内是寄养日期，满房日可点选查冲突。</p>
+          <div id="availability" role="group" aria-labelledby="availability-h"></div>
+          <p id="stay-note" role="status"></p>
+          <button id="first-room" type="button" class="act" hidden></button>
+        </div>
+        <div class="field">
+          <span id="nights-label">寄养晚数（住满 7 晚房费 9 折）</span>
           <div class="qty" role="group" aria-labelledby="nights-label">
             <button type="button" id="nights-minus" aria-label="减少一晚">−</button>
             <output id="nights-out" aria-live="off"></output>
@@ -132,7 +156,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
           </div>
         </div>
         <div class="field">
-          <label id="transport-label">接送方式</label>
+          <span id="transport-label">接送方式</span>
           <div class="chips" id="transport" role="group" aria-labelledby="transport-label"></div>
         </div>
         <p class="hint" id="date-hint"></p>
@@ -151,10 +175,10 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
         </div>
       </section>
       <section class="panel" aria-labelledby="order-h">
-        <h2 id="order-h">6 · 寄养订单与喂养日报</h2>
+        <h2 id="order-h" tabindex="-1">6 · 寄养订单与喂养日报</h2>
         <div id="order"></div>
         <h3>动态记录</h3>
-        <ul class="log" id="log"></ul>
+        <ul class="log" id="log" aria-label="寄养记录"></ul>
       </section>
     </div>
   </div>
@@ -165,7 +189,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 'use strict';
 const PETS=[
   {id:'tuanzi',name:'团子',species:'cat',speciesLabel:'猫 · 英短',weightKg:4.2,age:'3 岁',temper:'安静亲人',vaccine:'ok',vaccineLabel:'疫苗有效',feeding:'每日两餐，冻干拌粮'},
-  {id:'ahuang',name:'阿黄',species:'dog',speciesLabel:'狗 · 中华田园犬',weightKg:18,age:'5 岁',temper:'活泼好动',vaccine:'soon',vaccineLabel:'疫苗 20 天后到期',feeding:'每日两餐，需遛放'},
+  {id:'ahuang',name:'阿黄',species:'dog',speciesLabel:'狗 · 中华田园犬',weightKg:18,age:'5 岁',temper:'活泼好动',vaccine:'soon',validUntil:20,vaccineLabel:'疫苗 20 天后到期',feeding:'每日两餐，需遛放'},
   {id:'naitang',name:'奶糖',species:'dog',speciesLabel:'狗 · 比熊',weightKg:6,age:'2 岁',temper:'胆小黏人',vaccine:'expired',vaccineLabel:'疫苗已过期',feeding:'每日三餐少量多餐'},
 ];
 const ROOMS=[
@@ -193,7 +217,8 @@ const $=id=>document.getElementById(id);
 const pet=()=>PETS.find(p=>p.id===state.petId);
 const room=()=>ROOMS.find(r=>r.id===state.roomId);
 function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
-function dateAt(offset){const d=new Date();d.setDate(d.getDate()+offset);return d;}
+const originDate=new Date();
+function dateAt(offset){const d=new Date(originDate);d.setDate(d.getDate()+offset);return d;}
 function fmtDate(offset){const d=dateAt(offset);return (d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'[d.getDay()];}
 function checkoutOffset(){return state.startOffset+state.nights;}
 function roomFits(p,r){
@@ -201,16 +226,20 @@ function roomFits(p,r){
   if(p.weightKg>r.maxKg)return {ok:false,reason:'体重超限：'+p.name+' '+p.weightKg+'kg，'+r.name+'上限 '+r.maxKg+'kg'};
   return {ok:true,reason:''};
 }
+// 预设三周的逐晚占用，重复样本便于比较长住、换房与跨周。数值均为占用间数。
+const weeklyUse={
+  'cat-standard':[1,1,2,0,2,1,2,3,0,1,1,2,1,2,0,2,1,2,1,1,2],
+  'cat-suite':   [0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],
+  'dog-standard':[1,0,2,1,2,1,1,0,0,1,2,2,1,1,1,0,2,1,0,0,2],
+  'dog-large':   [1,1,0,1,0,0,1,1,1,0,1,2,1,0,0,1,0,0,0,1,1]
+};
 function seedOccupied(roomId,offset){
-  const r=ROOMS.find(x=>x.id===roomId);
-  let h=0;const s=roomId+'@'+offset;
-  for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
-  const frac=(h%1000)/1000;
-  return Math.min(r.capacity,Math.floor(Math.pow(frac,1.7)*(r.capacity+1)));
+  const usage=weeklyUse[roomId];
+  return Math.min(ROOMS.find(x=>x.id===roomId).capacity,usage[offset%usage.length]);
 }
 function occupiedOn(roomId,offset){
   const others=(state.othersTaken[roomId]||{})[offset]||0;
-  const mine=state.order&&state.order.stage!=='cancelled'&&state.order.roomId===roomId&&offset>=state.order.startOffset&&offset<state.order.startOffset+state.order.nights?1:0;
+  const mine=activeStay()&&state.order.roomId===roomId&&offset>=state.order.startOffset&&offset<state.order.startOffset+state.order.nights?1:0;
   return seedOccupied(roomId,offset)+others+mine;
 }
 function remainingRooms(roomId,startOffset,nights){
@@ -246,14 +275,15 @@ function cancelFeeCents(order){
 }
 function bookingBlocker(){
   const p=pet(),r=room(),fit=roomFits(p,r);
+  if(p.vaccine==='soon'&&checkoutOffset()>p.validUntil)return p.name+'的演示档案不能覆盖本次寄养，请调整日期或切换档案。';
   if(p.vaccine==='expired')return p.name+'的疫苗已过期，门店暂不能接收寄养，请先补种后再预订（演示规则）。';
   if(!fit.ok)return fit.reason+'，请选择适配房型。';
   if(hoursUntilCheckin(state.startOffset)<=0)return '所选入住日期已过（模拟时钟已推进），请选择更晚的入住日期。';
-  if(remainingRooms(r.id,state.startOffset,state.nights)<=0)return r.name+'在所选日期已满房（余量按每晚占用取最小值），请换房型或改期。';
+  if(remainingRooms(r.id,state.startOffset,state.nights)<=0)return r.name+'在所选日期已满房（按每晚余量取最小值），请换房型或改期。';
   return '';
 }
 function announce(msg){$('live').textContent=msg;}
-function addLog(msg){state.log.unshift(msg);announce(msg);renderLog();}
+function addLog(msg){$('log').scrollTop=0;state.log.unshift(msg);state.log.length=Math.min(10,state.log.length);announce(msg);renderLog();}
 function selectPet(id){
   state.petId=id;
   const fit=roomFits(pet(),room());
@@ -290,15 +320,19 @@ function simulateOthers(){
 }
 function advanceClock(){
   state.clockHours+=24;
+  const o=state.order;
+  if(o&&o.stage==='booked'&&hoursUntilCheckin(o.startOffset)<=0){advanceStay();return}
+  if(o&&o.stage==='staying'){advanceStay();return}
   renderAll();
-  addLog('模拟时钟推进 1 天，距入住约 '+Math.max(0,hoursUntilCheckin(state.startOffset))+' 小时。');
+  const start=o&&o.stage==='booked'?o.startOffset:state.startOffset;
+  addLog('模拟时钟推进 1 天，距'+(activeStay()?'订单':'所选日期')+'入住约 '+Math.max(0,hoursUntilCheckin(start))+' 小时。');
 }
 function placeBooking(){
   const blocker=bookingBlocker();
   if(blocker){announce(blocker);renderQuote();return;}
-  if(state.order&&state.order.stage!=='cancelled'&&state.order.stage!=='done'){announce('已有进行中的寄养订单，请先完成或取消后再预订');return;}
+  if(activeStay()){announce('已有进行中的寄养订单，请先完成或取消后再预订');return;}
   const quote=computeQuote();
-  state.order={petId:state.petId,roomId:state.roomId,startOffset:state.startOffset,nights:state.nights,transportId:state.transportId,quote,stage:'booked',day:0,reports:[]};
+  state.order={petId:state.petId,roomId:state.roomId,startOffset:state.startOffset,nights:state.nights,transportId:state.transportId,extras:[...state.extras],quote,stage:'booked',day:0,reports:[]};
   renderAll();
   addLog('预订成功（模拟）：'+pet().name+'入住'+room().name+'，'+fmtDate(state.startOffset)+' 至 '+fmtDate(checkoutOffset())+' 共 '+state.nights+' 晚，总价 '+formatMoney(quote.totalCents)+'，预付定金 '+formatMoney(quote.depositCents)+'。');
 }
@@ -309,20 +343,26 @@ function dailyReport(order,day){
   return {day,title:'第 '+day+' 天 · '+fmtDate(order.startOffset+day-1),items:[
     '喂养：'+p.feeding+'，本日进食正常',
     '活动：'+acts[(day-1)%acts.length],
+    ...order.extras.filter(id=>id==='walk'||id==='medicine'||(id==='groom'&&day===order.nights)).map(id=>
+      '加项：'+EXTRAS.find(e=>e.id===id).name+'（模拟记录）'),
     '状态：'+moods[(day-1)%moods.length]+'，排便正常（演示记录）',
   ]};
 }
 function advanceStay(){
   const o=state.order;if(!o)return;
   if(o.stage==='booked'){
+    state.clockHours=Math.max(state.clockHours,o.startOffset*24+10);
     o.stage='staying';o.day=1;o.reports.push(dailyReport(o,1));
     addLog('模拟入住：'+PETS.find(p=>p.id===o.petId).name+'已入住'+ROOMS.find(r=>r.id===o.roomId).name+'，生成第 1 天喂养日报。');
   }else if(o.stage==='staying'){
     if(o.day<o.nights){
-      o.day+=1;o.reports.push(dailyReport(o,o.day));
+      o.day+=1;
+      state.clockHours=Math.max(state.clockHours,(o.startOffset+o.day-1)*24+10);
+      o.reports.push(dailyReport(o,o.day));
       addLog('生成第 '+o.day+' 天喂养日报。');
     }else{
       o.stage='checkout';
+      state.clockHours=Math.max(state.clockHours,(o.startOffset+o.nights)*24+10);
       addLog('寄养期满，等待接回：'+TRANSPORT.find(t=>t.id===o.transportId).name+'。');
     }
   }else if(o.stage==='checkout'){
@@ -334,9 +374,9 @@ function advanceStay(){
 function cancelBooking(){
   const o=state.order;if(!o||o.stage!=='booked')return;
   const {hours,rule,feeCents}=cancelFeeCents(o);
-  o.stage='cancelled';
+  o.stage='cancelled';o.feeCents=feeCents;
   renderAll();
-  addLog('订单已取消（模拟）：距入住约 '+Math.max(0,hours)+' 小时，'+rule.label+'，取消费 '+formatMoney(feeCents)+'，定金其余部分退回。');
+  addLog('订单已取消（模拟）：距入住约 '+Math.max(0,hours)+' 小时，'+rule.label+'，'+settlement(o,feeCents));
 }
 function resetDemo(){
   state.petId='tuanzi';state.roomId='cat-standard';state.startOffset=3;state.nights=4;
@@ -346,12 +386,12 @@ function resetDemo(){
 }
 function renderPets(){
   $('pets').innerHTML=PETS.map(p=>{
-    const tag=p.vaccine==='ok'?'<span class="tag ok">✓ '+p.vaccineLabel+'</span>':p.vaccine==='soon'?'<span class="tag warn">! '+p.vaccineLabel+'</span>':'<span class="tag bad">× '+p.vaccineLabel+'</span>';
+    const tag=p.vaccine==='ok'?'<span class="tag ok">✓ '+p.vaccineLabel+'</span>':p.vaccine==='soon'?'<span class="tag warn">! '+badgeText(p)+'</span>':'<span class="tag bad">× '+p.vaccineLabel+'</span>';
     return '<button type="button" class="card" aria-pressed="'+(p.id===state.petId)+'" data-pet="'+p.id+'"><b>'+p.name+tag+'</b><span>'+p.speciesLabel+' · '+p.weightKg+'kg · '+p.age+'</span><span>性格：'+p.temper+'</span><span>喂养：'+p.feeding+'</span></button>';
   }).join('');
   for(const b of $('pets').querySelectorAll('[data-pet]'))b.addEventListener('click',()=>selectPet(b.dataset.pet));
   const p=pet();
-  $('pet-hint').textContent=p.vaccine==='expired'?'注意：'+p.name+'疫苗已过期，当前不能预订寄养（演示规则），可切换其他宠物体验完整流程。':p.vaccine==='soon'?'提醒：'+p.name+'疫苗 20 天后到期，寄养期间仍在有效期内，可正常预订。':'当前宠物：'+p.name+'（'+p.speciesLabel+'，'+p.weightKg+'kg），房型按物种与体重适配。';
+  $('pet-hint').textContent=p.vaccine==='expired'?'注意：'+p.name+'疫苗已过期，当前不能预订寄养（演示规则），可切换其他宠物体验完整流程。':p.vaccine==='soon'?p.name+'的演示档案覆盖至 '+fmtDate(p.validUntil)+' 离店，'+(checkoutOffset()<=p.validUntil?'可覆盖所选日期。':'不能覆盖所选日期。'):'当前宠物：'+p.name+'（'+p.speciesLabel+'，'+p.weightKg+'kg），房型按物种与体重适配。';
 }
 function renderRooms(){
   $('rooms').innerHTML=ROOMS.map(r=>{
@@ -361,7 +401,7 @@ function renderRooms(){
     return '<button type="button" class="card" aria-pressed="'+(r.id===state.roomId)+'" data-room="'+r.id+'"'+(fit.ok?'':' disabled')+'><b>'+r.name+tag+'</b><span>'+r.desc+'</span><span>接待：'+(r.species[0]==='cat'?'猫咪':'犬只')+' · 体重上限 '+r.maxKg+'kg · 共 '+r.capacity+' 间</span><span class="price-line">'+formatMoney(r.nightlyCents)+' / 晚</span>'+(fit.ok?'':'<span>'+fit.reason+'</span>')+'</button>';
   }).join('');
   for(const b of $('rooms').querySelectorAll('[data-room]'))b.addEventListener('click',()=>selectRoom(b.dataset.room));
-  $('room-hint').textContent='余量为所选 '+state.nights+' 晚内每晚占用取最小值，含种子预置与模拟他人预订。';
+  $('room-hint').textContent='余量为所选 '+state.nights+' 晚内每晚剩余房间数的最小值，已扣除模拟订单和其他预订。';
 }
 function renderExtras(){
   $('extras').innerHTML=EXTRAS.map(e=>{
@@ -372,32 +412,35 @@ function renderExtras(){
 }
 function renderDates(){
   const sel=$('start-offset');
-  sel.innerHTML=Array.from({length:14},(_,i)=>i+1).map(off=>'<option value="'+off+'"'+(off===state.startOffset?' selected':'')+'>'+fmtDate(off)+'（'+off+' 天后）</option>').join('');
+  sel.innerHTML=startDays().map(off=>'<option value="'+off+'"'+(off===state.startOffset?' selected':'')+'>'+fmtDate(off)+'（'+(off===Math.floor(state.clockHours/24)?'今天':(off-Math.floor(state.clockHours/24))+' 天后')+'）</option>').join('');
   $('nights-out').textContent=state.nights+' 晚';
+  $('nights-minus').disabled=state.nights<=1;
+  $('nights-plus').disabled=state.nights>=14;
   $('transport').innerHTML=TRANSPORT.map(t=>'<button type="button" class="chip" aria-pressed="'+(t.id===state.transportId)+'" data-transport="'+t.id+'">'+t.name+(t.cents?' '+formatMoney(t.cents):' 免费')+'</button>').join('');
   for(const b of $('transport').querySelectorAll('[data-transport]'))b.addEventListener('click',()=>selectTransport(b.dataset.transport));
-  $('date-hint').textContent=fmtDate(state.startOffset)+' 10:00 前入住，'+fmtDate(checkoutOffset())+' 18:00 前离店，共 '+state.nights+' 晚。'+TRANSPORT.find(t=>t.id===state.transportId).desc+'。';
-  $('clock-hint').textContent='模拟时钟已推进 '+Math.floor(state.clockHours/24)+' 天，距入住约 '+Math.max(0,hoursUntilCheckin(state.startOffset))+' 小时。';
+  $('date-hint').textContent=fmtDate(state.startOffset)+' 10:00 前入住，'+fmtDate(checkoutOffset())+' 18:00 前离店，共 '+state.nights+' 晚。'+(state.transportId==='self'?'':TRANSPORT.find(t=>t.id===state.transportId).desc+'。');
+  $('clock-hint').textContent='模拟时钟已推进 '+Math.floor(state.clockHours/24)+' 天，距所选日期入住约 '+Math.max(0,hoursUntilCheckin(state.startOffset))+' 小时。';
 }
 function renderQuote(){
   const q=computeQuote(),blocker=bookingBlocker();
-  $('quote-banner').innerHTML=blocker?'<div class="banner err">'+blocker+'</div>':q.discountCents?'<div class="banner ok">已享长住优惠：房费 9 折，省 '+formatMoney(q.discountCents)+'。</div>':'';
+  $('quote-banner').innerHTML=activeStay()?'<div class="banner ok">订单已保留。此处为另一单的试算，完成或取消当前订单后可重新预订。</div>':blocker?'<div class="banner err">'+blocker+'</div>':q.discountCents?'<div class="banner ok">已享长住优惠：房费 9 折，省 '+formatMoney(q.discountCents)+'。</div>':'';
   $('quote').innerHTML='<tbody>'+q.lines.map(l=>'<tr><td>'+l.label+(l.sub?'<span class="sub">'+l.sub+'</span>':'')+'</td><td>'+(l.cents<0?'−':'')+formatMoney(Math.abs(l.cents))+'</td></tr>').join('')
     +'<tr class="total"><td>总价<span class="sub">预付定金 30%：'+formatMoney(q.depositCents)+'，离店结尾款 '+formatMoney(q.totalCents-q.depositCents)+'</span></td><td>'+formatMoney(q.totalCents)+'</td></tr></tbody>';
-  $('place-booking').disabled=Boolean(blocker)||Boolean(state.order&&state.order.stage!=='cancelled'&&state.order.stage!=='done');
+  $('place-booking').disabled=Boolean(blocker)||Boolean(activeStay());
 }
 function renderOrder(){
   const o=state.order,box=$('order');
   if(!o){box.innerHTML='<p class="hint">尚无订单。完成左侧选择后点击「确认预订（模拟）」，再在此模拟入住与每日喂养日报。</p>';return;}
   const p=PETS.find(x=>x.id===o.petId),r=ROOMS.find(x=>x.id===o.roomId);
-  if(o.stage==='cancelled'){box.innerHTML='<div class="banner err">订单已取消（模拟），房型余量已释放，可重新预订。</div>';return;}
+  if(o.stage==='cancelled'){box.innerHTML='<div class="banner err">订单已取消（模拟），房型余量已释放，可重新预订。'+settlement(o,o.feeCents)+'</div>';return;}
   const stageIdx=o.stage==='booked'?0:o.stage==='staying'?1:o.stage==='checkout'?2:3;
   const steps='<ol class="steps">'+STAGES.map((s,i)=>'<li class="'+(i<stageIdx?'done':i===stageIdx?'now':'')+'">'+s+'</li>').join('')+'</ol>';
-  const cancelInfo=o.stage==='booked'?(()=>{const c=cancelFeeCents(o);return '<p class="hint">现在取消：距入住约 '+Math.max(0,c.hours)+' 小时，'+c.rule.label+'，取消费 '+formatMoney(c.feeCents)+'。</p>';})():'';
-  const reports=o.reports.length?'<div class="reports">'+o.reports.map(rep=>'<article class="report"><b>'+rep.title+'</b><ul>'+rep.items.map(i=>'<li>'+i+'</li>').join('')+'</ul></article>').join('')+'</div>':'<p class="hint">入住后每日生成喂养日报（喂养、活动、状态）。</p>';
+  const cancelInfo=o.stage==='booked'?(()=>{const c=cancelFeeCents(o);return '<p class="hint">现在取消：距入住约 '+Math.max(0,c.hours)+' 小时，'+c.rule.label+'，'+settlement(o,c.feeCents)+'</p>';})():'';
+  const reports=o.reports.length?'<div class="reports">'+o.reports.slice().reverse().map(rep=>'<article class="report"><b>'+rep.title+'</b><ul>'+rep.items.map(i=>'<li>'+i+'</li>').join('')+'</ul></article>').join('')+'</div>':'<p class="hint">入住后每日生成喂养日报（喂养、活动、状态）。</p>';
   const advanceLabel=o.stage==='booked'?'模拟入住':o.stage==='staying'?(o.day<o.nights?'推进一天并生成日报':'寄养期满，待接回'):o.stage==='checkout'?'确认接回并结清尾款':'';
   box.innerHTML='<p><b>'+p.name+'</b> · '+r.name+' · '+fmtDate(o.startOffset)+' 至 '+fmtDate(o.startOffset+o.nights)+'（'+o.nights+' 晚）</p>'
     +'<p class="hint">总价 '+formatMoney(o.quote.totalCents)+'，定金 '+formatMoney(o.quote.depositCents)+'，接送：'+TRANSPORT.find(t=>t.id===o.transportId).name+'。</p>'
+    +'<p class="hint">已订服务：'+(o.extras.map(id=>EXTRAS.find(e=>e.id===id).name).join('、')||'无附加服务')+'。</p>'
     +steps+cancelInfo+reports
     +'<div class="row" style="margin-top:12px">'
     +(advanceLabel?'<button class="act primary" type="button" id="advance-stay">'+advanceLabel+'</button>':'')
@@ -406,8 +449,81 @@ function renderOrder(){
   const adv=$('advance-stay');if(adv)adv.addEventListener('click',advanceStay);
   const can=$('cancel-booking');if(can)can.addEventListener('click',cancelBooking);
 }
-function renderLog(){$('log').innerHTML=state.log.map(m=>'<li>'+m+'</li>').join('')||'<li>暂无动态。</li>';}
-function renderAll(){renderPets();renderRooms();renderExtras();renderDates();renderQuote();renderOrder();renderLog();}
+function logFocus(){
+  const log=$('log');
+  if(log.scrollHeight>log.clientHeight)log.tabIndex=0;else log.removeAttribute("tabindex");
+}
+function renderLog(){
+  $('log').innerHTML=state.log.map(m=>'<li>'+m+'</li>').join('')||'<li>暂无动态。</li>';
+  logFocus();
+}
+new ResizeObserver(logFocus).observe($('log'));
+// 每格显示当晚可用间数。入住按钮只选择日期，整段余量由最少的一晚决定。
+function startDays(){
+  const first=Math.max(1,Math.floor((state.clockHours-10)/24)+1);
+  return Array.from({length:14},(_,i)=>first+i);
+}
+function renderCalendar(){
+  const r=room(),win=$('availability'),start=state.startOffset,last=checkoutOffset()-1;
+  const days=startDays();
+  const available=off=>r.capacity-occupiedOn(r.id,off);
+  const conflict=Array.from({length:state.nights},(_,i)=>start+i).find(off=>!available(off));
+  const firstFit=days.find(off=>remainingRooms(r.id,off,state.nights)>0);
+  $('availability-h').textContent=r.name+' · '+(dateAt(days[0]).getMonth()+1)+' 月起每晚余房';
+  const info=fmtDate(start)+' 至 '+fmtDate(last)+'，共 '+state.nights+' 晚。';
+  $('stay-note').textContent=info+(conflict!=null?fmtDate(conflict)+' 已满。'+
+    (firstFit==null?'暂无连续空房，可缩短晚数或更换房型。':''):'最少还可订 '+remainingRooms(r.id,start,state.nights)+' 间。');
+  win.replaceChildren();
+  for(const off of days){
+    const rem=available(off),d=dateAt(off),b=document.createElement("button");
+    b.className='night'+(off>=start&&off<=last?' within':'')+(rem?'':' full');
+    b.type='button';b.dataset.night=String(off);
+    b.tabIndex=off===start?0:-1;
+    b.setAttribute("aria-pressed",String(off===start));
+    b.setAttribute("aria-label",fmtDate(off)+'，当晚'+(rem?'剩 '+rem+' 间':'满房')+'，设为入住日');
+    b.innerHTML='<span>'+(d.getDate()===1?(d.getMonth()+1)+'月1':d.getDate())+'</span><b>'+(rem||'满')+'</b>';
+    b.addEventListener('click',()=>setStartOffset(off));
+    win.append(b);
+  }
+  const next=$('first-room');
+  next.hidden=conflict==null||firstFit==null;
+  if(!next.hidden){
+    next.textContent='改到最早空档 · '+fmtDate(firstFit);
+    next.onclick=()=>{setStartOffset(firstFit);win.querySelector('[aria-pressed="true"]').focus()};
+  }
+}
+$('availability').addEventListener("keydown",event=>{
+  const btn=event.target.closest('[data-night]');
+  if(!btn||event.altKey||event.metaKey||event.ctrlKey)return;
+  const cells=[...btn.parentElement.children],i=cells.indexOf(btn);
+  const index={Home:0,End:cells.length-1,ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-7,ArrowDown:i+7}[event.key];
+  if(index===undefined)return;
+  event.preventDefault();
+  if(!cells[index])return;
+  btn.tabIndex=-1;cells[index].tabIndex=0;cells[index].focus();
+});
+function settlement(order,fee){
+  const left=order.quote.depositCents-fee;
+  return '取消费 '+formatMoney(fee)+'，'+(left<0?'另补 ': '定金退还 ')+formatMoney(Math.abs(left))+'（模拟）。';
+}
+function badgeText(p){
+  if(p.vaccine!=='soon')return p.vaccineLabel;
+  const remain=p.validUntil-Math.floor(state.clockHours/24);
+  return remain>0?'档案还有 '+remain+' 天到期':'档案已到期';
+}
+function activeStay(){return state.order&&!['done','cancelled'].includes(state.order.stage)}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-pet","data-room","data-extra","data-transport","data-night"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  const days=startDays();
+  if(!days.includes(state.startOffset))state.startOffset=days[0];
+  renderPets();renderRooms();renderExtras();renderDates();renderCalendar();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:active?.id==='nights-minus'?$('nights-plus'):active?.id==='nights-plus'?$('nights-minus'):$('advance-stay')||$('order-h');
+  if(target)target.focus({preventScroll:true});
+}
 $('start-offset').addEventListener('change',e=>setStartOffset(e.target.value));
 $('nights-minus').addEventListener('click',()=>setNights(-1));
 $('nights-plus').addEventListener('click',()=>setNights(1));
