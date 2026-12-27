@@ -12,7 +12,7 @@
 可调交互：宠物与疫苗在 PETS，医生在 DOCTORS，就诊类型与附加项在 VISITS/ADDONS，
 时段与取消费在 PARAMS，阶段在 STAGES，临近到期阈值在 PARAMS.soonDays。
 */
-:root{--bg:#eef6f1;--panel:#fbfffc;--ink:#1f3329;--muted:#5f7769;--line:#d7e6dc;--accent:#0f766e;--accent-dark:#0b5a54;--accent-soft:#dff2ec;--amber:#9a5a12;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#eef6f1;--panel:#fbfffc;--ink:#1f3329;--muted:#4b6054;--line:#d7e6dc;--accent:#0f766e;--accent-dark:#0b5a54;--accent-soft:#dff2ec;--amber:#9a5a12;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -76,6 +76,10 @@ footer a{color:var(--accent-dark)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.slot.full:disabled{color:var(--muted);opacity:1;cursor:default}
+.portrait{width:56px;height:56px;float:right;margin-left:6px}
+[data-pet] span{line-height:1.6;text-wrap:pretty}
 </style>
 </head>
 <body>
@@ -114,7 +118,7 @@ footer a{color:var(--accent-dark)}
 <section class="panel" aria-labelledby="h-slots">
 <h2 id="h-slots">4 · 就诊日期与时段</h2>
 <div class="chips" id="dateChips" role="group" aria-label="就诊日期"></div>
-<div class="slots" id="slotGrid" style="margin-top:10px"></div>
+<div class="slots" id="slotGrid" role="group" aria-labelledby="h-slots" style="margin-top:10px"></div>
 <div class="row">
 <button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
 <button class="act" id="clock6Btn" type="button">模拟时钟 +6 小时</button>
@@ -134,7 +138,7 @@ footer a{color:var(--accent-dark)}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-order">
-<h2 id="h-order">预约与就诊进度</h2>
+<h2 id="h-order" tabindex="-1">预约与就诊进度</h2>
 <div id="orderBox"></div>
 </section>
 <section class="panel" aria-labelledby="h-log">
@@ -201,7 +205,7 @@ function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
 function petOf(id){return PETS.find(p=>p.id===(id||state.petId));}
 function doctorOf(id){return DOCTORS.find(d=>d.id===(id||state.doctorId));}
 function visitOf(id){return VISITS.find(v=>v.id===(id||state.visitId));}
-function clockDays(){return Math.floor(state.clockHours/24);}
+function clockDays(){return firstDay();}
 function vaccineItems(petId){return state.vaccines.find(v=>v.petId===(petId||state.petId)).items;}
 function vaccineStatus(item){
  const daysLeft=item.dueInDays-clockDays();
@@ -209,7 +213,8 @@ function vaccineStatus(item){
  if(daysLeft<=PARAMS.soonDays)return {code:'soon',label:daysLeft===0?'今天到期':daysLeft+' 天后到期',daysLeft};
  return {code:'ok',label:daysLeft+' 天后到期',daysLeft};
 }
-function dueVaccines(petId){return vaccineItems(petId).filter(i=>vaccineStatus(i).code!=='ok');}
+function vaccineRecords(petId){return vaccineItems(petId).filter(item=>item.id!=='deworm');}
+function dueVaccines(petId){return vaccineRecords(petId).filter(i=>vaccineStatus(i).code!=='ok');}
 function filterDoctors(){
  return DOCTORS.filter(d=>(state.dept==='全部'||d.dept===state.dept)&&(!state.distanceCap||d.distanceKm<=state.distanceCap));
 }
@@ -239,17 +244,20 @@ function seedTaken(doctorId,day,hour){
 }
 function slotStartHours(day,hour){return day*24+(hour-8);}
 function slotState(doctorId,day,hour){
+ if(hour==null)return 'empty';
  if(slotStartHours(day,hour)<=state.clockHours)return 'past';
  const key=slotKey(doctorId,day,hour);
  if(state.booking&&state.booking.stage<3&&slotKey(state.booking.doctorId,state.booking.day,state.booking.hour)===key)return 'mine';
  if(seedTaken(doctorId,day,hour)||state.othersTaken[key])return 'taken';
  return 'free';
 }
+const originDate=new Date();
+function firstDay(){return Math.floor((state.clockHours+8)/24);}
 function dateLabel(day){
  const names=['今天','明天','后天'];
- const d=new Date();d.setDate(d.getDate()+day);
- const base=(d.getMonth()+1)+'月'+d.getDate()+'日';
- return (names[day]?names[day]+' · ':'')+base;
+ const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
+ const prefix=names[day-firstDay()];
+ return (prefix?prefix+' · ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日';
 }
 function announce(msg){$('live').textContent=msg;}
 function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);announce(msg);}
@@ -262,17 +270,17 @@ function toggleReminder(){
 function setDept(dept){state.dept=dept;renderAll();}
 function setDistanceCap(cap){state.distanceCap=cap;renderAll();}
 function setSort(sort){state.sort=sort;renderAll();}
-function selectDoctor(id){state.doctorId=id;log('已选择 '+doctorOf().hospital+' · '+doctorOf().name+'（'+doctorOf().dept+'）。');renderAll();}
+function selectDoctor(id){state.doctorId=id;state.slotHour=null;log('已选择 '+doctorOf().hospital+' · '+doctorOf().name+'（'+doctorOf().dept+'）。');renderAll();}
 function selectVisitType(id){state.visitId=id;renderAll();}
 function toggleAddon(id){state.addons[id]=!state.addons[id];renderAll();}
-function selectDate(day){state.day=day;renderAll();}
+function selectDate(day){state.day=day;state.slotHour=null;renderAll();}
 function selectSlot(hour){
  if(slotState(state.doctorId,state.day,hour)!=='free'){announce('该时段不可约，请换一个时段。');return;}
  state.slotHour=hour;renderAll();
 }
 function simulateOthers(){
  let n=0;
- for(const d of DOCTORS)for(let day=0;day<PARAMS.days;day++)for(const h of PARAMS.slotHours){
+ for(const d of DOCTORS)for(let day=firstDay();day<firstDay()+PARAMS.days;day++)for(const h of PARAMS.slotHours){
   const key=slotKey(d.id,day,h);
   if(slotState(d.id,day,h)==='free'&&((day*3+h+d.id.charCodeAt(1))%11===0)){state.othersTaken[key]=true;n++;}
  }
@@ -283,6 +291,7 @@ function orderBlocker(){
  if(state.booking&&state.booking.stage<3)return '已有进行中的预约，请先完成或取消后再预约。';
  if(!filterDoctors().some(d=>d.id===state.doctorId))return '所选医生不在当前筛选结果中，请调整筛选或重新选择医生。';
  const s=slotState(state.doctorId,state.day,state.slotHour);
+ if(s==='empty')return '请为当前医生和日期选择时段。';
  if(s==='past')return '所选时段已过，请换一个时段。';
  if(s!=='free')return '所选时段已被预约，请换一个时段。';
  return '';
@@ -291,7 +300,8 @@ function placeBooking(){
  const blocker=orderBlocker();
  if(blocker){log('预约拦截：'+blocker);renderAll();return false;}
  const q=computeQuote();
- state.booking={petId:state.petId,doctorId:state.doctorId,visitId:state.visitId,day:state.day,hour:state.slotHour,
+ const record=state.visitId==='vaccine'?vaccineRecords().sort((a,b)=>a.dueInDays-b.dueInDays)[0]:null;
+ state.booking={recordId:record?.id,recordName:record?.name,petId:state.petId,doctorId:state.doctorId,visitId:state.visitId,day:state.day,hour:state.slotHour,
   totalCents:q.totalCents,stage:0,addons:Object.keys(state.addons).filter(k=>state.addons[k])};
  log('预约成功（演示）：'+petOf().name+' · '+visitOf().name+'，'+dateLabel(state.day)+' '+state.slotHour+':00，'+doctorOf().name+'，合计 '+formatMoney(q.totalCents)+'。');
  renderAll();return true;
@@ -300,11 +310,10 @@ function advanceVisit(){
  const b=state.booking;if(!b||b.stage>=3)return;
  b.stage++;
  if(b.stage===3){
-  if(b.visitId==='vaccine'){
-   const items=vaccineItems(b.petId).slice().sort((a,c)=>vaccineStatus(a).daysLeft-vaccineStatus(c).daysLeft);
-   const target=items[0];
+  if(b.visitId==='vaccine'&&b.recordId){
+   const target=vaccineRecords(b.petId).find(item=>item.id===b.recordId);
    target.dueInDays=clockDays()+365;
-   log('就诊完成（演示）：'+petOf(b.petId).name+' 的「'+target.name+'」记录已更新，下次到期约 365 天后。');
+   log('就诊完成（演示）：'+petOf(b.petId).name+' 的「'+target.name+'」记录已更新，页面使用固定示例间隔。');
   }else{
    log('就诊完成（演示）：面诊记录已生成；本页不作诊断与用药建议，如有异常请遵线下医嘱。');
   }
@@ -329,6 +338,7 @@ function cancelBooking(){
 }
 function rescheduleBooking(){
  const b=state.booking;if(!b||b.stage!==0){log('改期拦截：仅待就诊阶段可改期。');renderAll();return;}
+ if(state.doctorId!==b.doctorId||b.petId!==state.petId){log('请返回原预约的宠物和医生选择新时段。');return;}
  if(b.day===state.day&&b.hour===state.slotHour){log('改期提示：请先在上方选择一个新的日期时段。');renderAll();return;}
  const s=slotState(b.doctorId,state.day,state.slotHour);
  if(s!=='free'){log('改期拦截：新时段不可约，请换一个时段。');renderAll();return;}
@@ -345,29 +355,64 @@ function advanceClock(hours){
  renderAll();
 }
 function resetDemo(){state=freshState();log('演示已重置。');renderAll();}
-function onSlotKeydown(event){
- const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'];
- if(!keys.includes(event.key))return;
- event.preventDefault();
- const btns=[...document.querySelectorAll('#slotGrid .slot:not(:disabled)')];
- const i=btns.indexOf(document.activeElement);if(i<0)return;
- const step=(event.key==='ArrowRight'||event.key==='ArrowDown')?1:-1;
- const next=btns[(i+step+btns.length)%btns.length];if(next)next.focus();
+function onSlotKeydown(ev){
+  const grid=ev.currentTarget.closest(".slots");
+  const buttons=[...grid.querySelectorAll(".slot")];
+  const start=buttons.indexOf(ev.currentTarget);
+  const columns=getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  const step={ArrowRight:1,ArrowDown:columns,ArrowLeft:-1,ArrowUp:-columns,Home:1,End:-1}[ev.key];
+  if(!step||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+  ev.preventDefault();
+  const next=ev.key==="Home"?0:ev.key==="End"?buttons.length-1:start+step;
+  for(let i=next;i>=0&&i<buttons.length;i+=step){
+    if(buttons[i].disabled)continue;
+    ev.currentTarget.tabIndex=-1;
+    buttons[i].tabIndex=0;
+    buttons[i].focus();
+    break;
+  }
+}
+// 三个虚构档案。插图不依赖字体、网络或外部符号表。
+function petPortrait(id){
+  const faces={
+    tuanzi:'<circle cx="36" cy="36" r="35" fill="#d8ece1"/>'+
+      '<path fill="#fefffa" stroke="#bab4a3" d="M20 53C8 55 4 41 10 34Q5 22 17 20Q18 9 30 11Q37 4 45 11Q57 9 58 22Q68 24 62 36C69 47 59 57 52 53Q36 67 20 53Z"/>'+
+      '<path fill="none" stroke="#e2dbcb" stroke-width="2" d="M17 29q7-2 7-8q7 3 10-3m10 4q5 1 6 6m-35 9q6-5 8 1m28-3q5-4 7 2"/>'+
+      '<ellipse cx="36" cy="46" rx="7" ry="8" fill="#fed5bb"/>',
+    doubao:'<circle cx="36" cy="36" r="35" fill="#f1dfbd"/>'+
+      '<path fill="#8593a8" d="M14 36Q10 17 15 10L29 18Q36 16 43 18L57 10Q62 20 58 36C66 68 6 68 14 36Z"/>'+
+      '<path fill="#f7b2a6" d="M17 16l8 5-8 7zm38 0-8 5 8 7z"/>'+
+      '<path fill="#59677e" d="M29 18l3 8-8-6zm6-1h4l-3 11zm8 1 5 2-8 6zM14 35l8 4-9 1zm44 0-8 4 9 1z"/>'+
+      '<ellipse cx="36" cy="46" rx="12" ry="9" fill="#e7e8e9"/>'+
+      '<path stroke="#535864" d="m28 45-18-1m18 4-16 4m32-7 18-1m-18 4 16 4"/>',
+    niangao:'<circle cx="36" cy="36" r="35" fill="#e1e9f0"/>'+
+      '<path fill="#fffaf1" stroke="#cdbdaa" d="M14 37L11 9L30 18Q36 15 42 18L61 9L58 37C64 67 8 67 14 37Z"/>'+
+      '<path fill="#de904b" d="M12 10L30 18Q34 16 37 17C38 34 23 39 14 38ZM60 10L58 37Q51 26 43 18Z"/>'+
+      '<path fill="#7e604d" d="M24 19Q26 23 25 27L20 19ZM32 18L30 24L28 18M47 18l-2 7 7-5Z"/>'+
+      '<path fill="#f3bfab" d="M16 16l7 5-6 6zm40 0-7 5 6 6z"/>'+
+      '<path stroke="#99745b" d="m27 45-18-2m18 5-15 4m33-7 18-2m-18 5 15 4"/>'
+  };
+  if(!faces[id])return "";
+  return '<svg class="portrait" aria-hidden="true" viewBox="0 0 72 72">'+faces[id]+
+    '<g fill="#28252b"><circle cx="26" cy="34" r="3.1"/><circle cx="46" cy="34" r="3.1"/>'+
+    '<path d="M31 41q5-4 10 0q-1 4-5 5q-4-1-5-5"/></g>'+
+    '<path fill="none" stroke="#382934" stroke-width="1.4" stroke-linecap="round" d="M36 44v2q-3 6-7 2m7-2q3 6 7 2"/>'+
+    '<g fill="white"><circle cx="25" cy="33" r="1"/><circle cx="45" cy="33" r="1"/></g></svg>';
 }
 function renderPets(){
  $('petOptions').innerHTML=PETS.map(p=>{
   const due=dueVaccines(p.id).length;
-  return '<button type="button" class="option" aria-pressed="'+(p.id===state.petId)+'" data-pet="'+p.id+'"><b>'+escapeHtml(p.name)+' · '+p.species+'</b><span>'+p.age+' · '+p.weightKg+' kg'+(due?' · '+due+' 项疫苗需留意':' · 疫苗记录正常')+'</span></button>';
+  return '<button type="button" class="option" aria-pressed="'+(p.id===state.petId)+'" data-pet="'+p.id+'">'+petPortrait(p.id)+'<b>'+escapeHtml(p.name)+' · '+p.species+'</b><span>'+p.age+' · '+p.weightKg+' kg<br>'+(due?due+' 项疫苗需留意':'暂无疫苗提醒')+'</span></button>';
  }).join('');
  document.querySelectorAll('[data-pet]').forEach(el=>el.addEventListener('click',()=>selectPet(el.dataset.pet)));
  $('vaccineList').innerHTML=vaccineItems().map(item=>{
   const s=vaccineStatus(item);
-  return '<li><div><b>'+escapeHtml(item.name)+'</b><span>演示记录 · 阈值 '+PARAMS.soonDays+' 天内为临近到期</span></div><span class="badge '+s.code+'">'+s.label+'</span></li>';
+  return '<li><div><b>'+escapeHtml(item.name)+'</b><span>'+(item.id==='deworm'?'单列记录 · 不计入疫苗提醒':'疫苗演示记录')+' · 阈值 '+PARAMS.soonDays+' 天内为临近到期</span></div><span class="badge '+s.code+'">'+s.label+'</span></li>';
  }).join('');
  const on=state.reminders[state.petId];
  $('reminderBtn').setAttribute('aria-pressed',String(on));
  $('reminderBtn').textContent='疫苗到期提醒：'+(on?'已开启':'已关闭');
- $('reminderHint').textContent=dueVaccines().length?petOf().name+' 有 '+dueVaccines().length+' 项疫苗已逾期或临近到期，建议预约接种（演示提示）。':'当前宠物疫苗记录均在正常区间。';
+ $('reminderHint').textContent=dueVaccines().length?petOf().name+' 有 '+dueVaccines().length+' 项疫苗示例记录进入提醒范围。':'当前宠物没有进入提醒范围的疫苗记录。';
 }
 function renderDoctors(){
  $('deptChips').innerHTML=DEPTS.map(d=>'<button type="button" class="chip" aria-pressed="'+(d===state.dept)+'" data-dept="'+d+'">'+d+'</button>').join('');
@@ -394,14 +439,17 @@ function renderOptions(){
  $('visitHint').textContent=state.visitId==='vaccine'&&dueVaccines().length?'当前宠物有疫苗已逾期或临近到期，疫苗接种完成后将更新最紧迫一项的到期记录（演示）。':'附加项为演示项目，是否需要请以线下医生评估为准。';
 }
 function renderSlots(){
- $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,day)=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
+ if(state.day<firstDay()){state.day=firstDay();state.slotHour=null;}
+ $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,i)=>firstDay()+i).map(day=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
  document.querySelectorAll('[data-day]').forEach(el=>el.addEventListener('click',()=>selectDate(Number(el.dataset.day))));
  const labels={free:'可约',taken:'已约',mine:'我的预约',past:'已过'};
  $('slotGrid').innerHTML=PARAMS.slotHours.map(hour=>{
   const s=slotState(state.doctorId,state.day,hour);
   return '<button type="button" class="slot'+(s!=='free'?' full':'')+'" aria-pressed="'+(hour===state.slotHour&&s==='free')+'" data-hour="'+hour+'" '+(s!=='free'?'disabled':'')+'><b>'+hour+':00</b><span>'+labels[s]+' · '+doctorOf().name+'</span></button>';
  }).join('');
+ const entry=$("slotGrid").querySelector('[aria-pressed="true"]:enabled')||$("slotGrid").querySelector('button:enabled');
  document.querySelectorAll('#slotGrid .slot').forEach(el=>{
+  el.tabIndex=el===entry?0:-1;
   el.addEventListener('click',()=>selectSlot(Number(el.dataset.hour)));
   el.addEventListener('keydown',onSlotKeydown);
  });
@@ -422,17 +470,43 @@ function renderOrder(){
  let card='';
  if(b.stage===3)card='<div class="card"><b>就诊记录（虚构演示）</b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+' · '+escapeHtml(doctorOf(b.doctorId).hospital)+' '+escapeHtml(doctorOf(b.doctorId).name)+'\n合计 '+formatMoney(b.totalCents)+'。本记录不作诊断与用药建议，后续安排请遵线下医嘱。</div>';
  $('orderBox').innerHTML='<p><b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+'</b><br><span class="hint">'+escapeHtml(doctorOf(b.doctorId).hospital)+' · '+escapeHtml(doctorOf(b.doctorId).name)+'（'+doctorOf(b.doctorId).dept+'）<br>'+dateLabel(b.day)+' '+b.hour+':00 · 合计 '+formatMoney(b.totalCents)+(b.stage<3?' · 当前取消费 '+(fee===null?'不可取消':formatMoney(fee)):'')+'</span></p>'
+  +(b.recordName?'<p class="hint">本次模拟更新「'+escapeHtml(b.recordName)+'」，其他记录保留。</p>':'')
   +'<ol class="stages">'+stages+'</ol>'+card
   +'<div class="row">'
   +(b.stage<3?'<button class="act primary" id="advanceBtn" type="button">推进就诊（演示）</button>':'')
   +(b.stage===0?'<button class="act" id="rescheduleBtn" type="button">改期到所选时段</button><button class="act" id="cancelBtn" type="button">取消预约</button>':'')
   +'</div>';
  const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceVisit);
- const res=$('rescheduleBtn');if(res)res.addEventListener('click',rescheduleBooking);
+ const res=$('rescheduleBtn');
+ if(res){
+  res.disabled=b.doctorId!==state.doctorId||b.petId!==state.petId;
+  if(res.disabled){
+   const back=document.createElement("button");
+   back.type="button";back.className="act";
+   back.textContent="返回 "+petOf(b.petId).name+" · "+doctorOf(b.doctorId).name+" 选时段";
+   back.addEventListener("click",()=>{
+     state.petId=b.petId;
+     state.dept="全部";state.distanceCap=0;
+     selectDoctor(b.doctorId);
+     ($("slotGrid").querySelector('[tabindex="0"]')||$("dateChips").querySelector("button")).focus();
+   });
+   res.after(back);
+  }
+  res.addEventListener("click",rescheduleBooking);
+ }
  const can=$('cancelBtn');if(can)can.addEventListener('click',cancelBooking);
 }
 function renderLog(){$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');}
-function renderAll(){renderPets();renderDoctors();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-pet","data-dept","data-dist","data-sort","data-doctor","data-visit","data-addon","data-day","data-hour"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  renderPets();renderDoctors();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$('advanceBtn')||$('h-order');
+  if(target)target.focus({preventScroll:true});
+}
 $('reminderBtn').addEventListener('click',toggleReminder);
 $('othersBtn').addEventListener('click',simulateOthers);
 $('clock6Btn').addEventListener('click',()=>advanceClock(6));

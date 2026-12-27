@@ -224,3 +224,34 @@ async def verify_eyewear(frame, asset_id):
         await frame.locator("#advanceBtn").press("Enter")
     assert await frame.evaluate("state.order.stage===4")
     await expect(frame.locator("#h-order")).to_be_focused()
+
+
+async def verify_pet_medical(frame, asset_id):
+    pet = frame.locator("[data-pet=niangao]")
+    await pet.press("Enter")
+    await expect(pet).to_be_focused()
+    await expect(frame.locator("[data-pet] .portrait")).to_have_count(3)
+    await frame.locator("#reminderBtn").press("Enter")
+    for _ in range(6):
+        await frame.locator("#clockDayBtn").press("Enter")
+    await pick_hour(frame)
+    before = await frame.evaluate("state.vaccines")
+    await frame.locator("#bookBtn").press("Enter")
+    assert await frame.evaluate("state.booking.recordId==='triple'")
+    await frame.locator("[data-pet=tuanzi]").press("Enter")
+    await frame.locator("[data-doctor=d2]").press("Enter")
+    await expect(frame.locator("#rescheduleBtn")).to_be_disabled()
+    await frame.locator("#rescheduleBtn + button").press("Enter")
+    await expect(pet).to_have_attribute("aria-pressed", "true")
+    await expect(frame.locator("#reminderBtn")).to_have_attribute("aria-pressed", "false")
+    await pick_hour(frame, day=1)
+    await frame.locator("#rescheduleBtn").press("Enter")
+    assert await frame.evaluate("state.booking.day===7 && state.booking.doctorId==='d1'")
+    await frame.locator("[data-pet=doubao]").press("Enter")
+    for _ in range(3):
+        await frame.locator("#advanceBtn").press("Enter")
+    after = await frame.evaluate("state.vaccines")
+    diff = [(pet["petId"], entry["id"]) for prior, pet in zip(before, after)
+            for old, entry in zip(prior["items"], pet["items"]) if old != entry]
+    assert diff == [("niangao", "triple")], diff
+    await expect(frame.locator("#orderBox .card")).to_contain_text("年糕")
