@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act} from 'react';
-import {fire} from './helpers/react-harness.mjs';
+import {fire,setupReactDom} from './helpers/react-harness.mjs';
 import {exampleAsset,mountCatalog,mountLibrary,panelAction} from './helpers/workbench-harness.mjs';
 import {readFileSync} from 'node:fs';
 import {projectInfoMarkup} from '../assets/core/workbench.js';
@@ -61,6 +61,33 @@ test('关闭时切换导航、打开后切换阅读工具不重算来源数量�
   assert.equal(find('#toast').textContent,'项目源码已复制');
   await click('.source-compact-toggle');
   assert.deepEqual(reads,opened);
+});
+
+test('参数栏首次直达源码，切换说明后再打开仍直达源码且复用同一文件',async t=>{
+  setupReactDom();
+  if(typeof ResizeObserver==='undefined'){
+    globalThis.ResizeObserver=window.ResizeObserver;
+    t.after(()=>{delete globalThis.ResizeObserver;});
+  }
+  const id='split-flap-display',preview='demos/components/'+id+'/index.html';
+  const items=[exampleAsset(id,{preview,code:preview,copyable:true})];
+  const {get,click,requests}=await mountLibrary(t,{items});
+  await panelAction('#preview-parameters',()=>{});
+  const openSource=async()=>{
+    await click('.motion-source');
+    assert.equal(get('#tab-source').getAttribute('aria-selected'),'true');
+    assert.equal(get('#dialog-source').hidden,false);
+    assert.equal(get('#source-code').textContent,'示例正文');
+  };
+  await openSource();
+  assert.deepEqual(requests.map(r=>r.path),['/UI-Vault/'+preview]);
+  await click('#tab-overview');
+  assert.equal(get('#dialog-overview').hidden,false);
+  await click('#dialog-close');
+  // 概览中的 AI 参考可能独立读取文件。再次直达源码应命中上一次的正文。
+  const count=requests.length;
+  await openSource();
+  assert.equal(requests.length,count);
 });
 
 test('同一资产跨来源切换版本，关闭的弹窗也更新项目数量、说明和源码白名单',async t=>{

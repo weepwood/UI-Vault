@@ -141,13 +141,10 @@ const PageInfoPanel = memo(function PageInfoPanel({ info, asset }) {
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
 export function ProjectDialog({ root, AIContextPanel, asset, pageInfo = null, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady = true, retryDetail }) {
-    const [tab, setTab] = useState('overview');
-    const [sourceRequested, setSourceRequested] = useState(false);
-    if (Boolean(open && openSource) !== sourceRequested) {
-        setSourceRequested(Boolean(open && openSource));
-        if (open && openSource)
-            setTab('source');
-    }
+    const assetId = asset?.id, assetSource = asset?.source, assetPreview = asset?.preview;
+    const direct = Boolean(open && openSource);
+    const [entry, setEntry] = useState({ assetId, assetPreview, direct });
+    const [tab, setTab] = useState(direct ? 'source' : 'overview');
     const [filePath, setFilePath] = useState('');
     const [sourceRetry, setSourceRetry] = useState(0);
     const [wrapSource, setWrapSource] = useState(false);
@@ -155,7 +152,19 @@ export function ProjectDialog({ root, AIContextPanel, asset, pageInfo = null, ve
     const [sourceToolsOpen, setSourceToolsOpen] = useState(false);
     // 只保存“真正取回（或失败）的源码”；加载占位与未打开时的提示由下面的 source 在渲染期派生。
     const [loadedSource, setSource] = useState({ id: null, path: null, text: '', status: '', ready: false });
-    const assetId = asset?.id, assetSource = asset?.source, assetPreview = asset?.preview;
+    // 懒加载弹窗可能由参数栏首次唤起。只在更换资产或版本时清空缓存，
+    // 在进入直达入口的那次渲染选中源码，后续仍可手动切换页签。
+    const changed = entry.assetId !== assetId || entry.assetPreview !== assetPreview;
+    if (changed || entry.direct !== direct) {
+        setEntry({ assetId, assetPreview, direct });
+        if (changed) {
+            setSourceToolsOpen(false);
+            setFilePath('');
+            setSource({ id: null, path: null, text: '', status: '', ready: false });
+        }
+        if (changed || direct)
+            setTab(direct ? 'source' : 'overview');
+    }
     const { tabList, indicator, prepare: prepareTabIndicator } = useDialogTabIndicator(tab, open, assetId);
     // 关闭时仍保留各页签的 DOM。同一 ID 切换版本也会替换资产和源码白名单。
     const files = useMemo(() => getSourceFiles(asset), [asset]);
@@ -180,10 +189,6 @@ export function ProjectDialog({ root, AIContextPanel, asset, pageInfo = null, ve
     const savedFocus = useRef(null);
     const sourceTab = useRef(null);
     const lastTabPointer = useRef('pointer');
-    // 切换资产必须同步丢弃上一次的标签页与源码：若改成渲染期派生，
-    // 再次打开同一资产时会命中旧内容而不再重新请求源码（现有测试也锁定了这个 effect 形态）。
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    useEffect(() => { setTab('overview'); setSourceToolsOpen(false); setFilePath(''); setSource({ id: null, path: null, text: '', status: '', ready: false }); }, [assetId, assetPreview]);
     useEffect(() => {
         if (!root)
             return;
