@@ -1,6 +1,7 @@
 """Explicit mapping of local demo IDs to embedded browser interactions."""
 
 from . import (
+    appointments,
     boards,
     controls,
     data_views,
@@ -28,13 +29,16 @@ CHECKS = {
     "bottom-sheet": navigation.verify_bottom_sheet,
     "browser-flags-guide": references.verify_reference_guides,
     "calendar-heatmap": navigation.verify_calendar_heatmap,
+    "calligraphy-lab": appointments.verify_calligraphy,
     "cascade-tree-lab": controls.verify_cascade_tree,
     "chart-brush-lab": motion.verify_chart_brush,
     "clipboard-lab": controls.verify_clipboard,
+    "coding-lab": appointments.verify_coding,
     "color-picker-lab": controls.verify_color_picker,
     "continuous-progress-panel": pickers.verify_continuous_progress_panel,
     "count-badge-lab": feedback.verify_count_badge,
     "cylinder-carousel": motion.verify_cylinder_carousel,
+    "dance-course-lab": appointments.verify_dance_course,
     "dashboard-overview-page": motion.verify_tabular_views,
     "data-table-sortable": navigation.verify_data_table_sortable,
     "date-input-lab": controls.verify_date_and_time,
@@ -76,12 +80,17 @@ CHECKS = {
     "month-calendar-lab": navigation.verify_month_calendar,
     "morphing-modal": workspaces.verify_morphing_modal,
     "multi-step-form-lab": controls.verify_multi_step_form,
+    "music-practice-lab": appointments.verify_music_practice,
     "nonogram-lab": boards.verify_nonogram,
     "nonogram-race-lab": boards.verify_nonogram,
     "number-input-lab": controls.verify_number_input,
     "one-stroke-lab": boards.verify_stroke_paths,
+    "online-course-lab": appointments.verify_online_course,
     "online-meeting-lab": workspaces.verify_online_meeting,
+    "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
+    "pet-grooming-lab": appointments.verify_pet_grooming,
+    "photography-lab": appointments.verify_photography,
     "piano-practice-lab": motion.verify_piano_practice,
     "pinned-horizontal-scroll-lab": motion.verify_pinned_horizontal_scroll,
     "pivot-table-lab": graphics.verify_pivot_table,
@@ -105,6 +114,7 @@ CHECKS = {
     "telehealth-lab": workspaces.verify_telehealth,
     "theme-studio-page": pickers.verify_theme_studio_page,
     "time-input-lab": controls.verify_date_and_time,
+    "tutoring-lab": appointments.verify_tutoring,
     "two-way-stroke-lab": boards.verify_stroke_paths,
     "undo-history-lab": navigation.verify_undo_history,
     "video-dialog-lab": controls.verify_dialog,
@@ -122,6 +132,7 @@ CHECKS = {
     "website-style-synthwave": references.verify_style_navigation,
     "week-schedule-lab": data_views.verify_week_schedule,
     "workbench-components": workspaces.verify_workbench_components,
+    "yoga-course-lab": appointments.verify_yoga_course,
 }
 INTERACTIVE_IDS = frozenset(CHECKS.keys() | boards.GRID_ROWS.keys())
 

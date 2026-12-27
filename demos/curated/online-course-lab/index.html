@@ -11,14 +11,14 @@
    可调交互：测验及格线 PARAMS.passScore、每章课时构成 CHAPTERS、
    解锁规则 chapterUnlocked（前置章节全部完成才解锁下一章）。
 */
-:root{--bg:#f2f0ea;--panel:#fdfcf9;--ink:#26241f;--muted:#6f6a5e;--line:#ddd6c8;--accent:#3b4a8f;--accent-soft:#e2e5f4;--warn:#b45309;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#2f7d4f;--ok-soft:#e0efe4;--radius:12px}
+:root{--bg:#f2f0ea;--panel:#fdfcf9;--ink:#26241f;--muted:#575349;--line:#ddd6c8;--accent:#3b4a8f;--accent-soft:#e2e5f4;--warn:#91400b;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#24653e;--ok-soft:#e0efe4;--radius:12px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1220px;margin:0 auto;padding:28px 20px 40px}
 h1{font-size:26px;margin:0 0 6px}
 .lede{color:var(--muted);margin:0 0 14px;max-width:78ch}
 .notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
-.layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.layout{display:grid;grid-template-columns:380px minmax(0,1fr);gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .progress-track{height:12px;border-radius:999px;background:var(--accent-soft);overflow:hidden}
@@ -30,12 +30,12 @@ h1{font-size:26px;margin:0 0 6px}
 .chapter-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .chapter-head h3{font-size:15px;margin:0}
 .chapter-head .pct{font-size:12px;color:var(--muted);white-space:nowrap}
-.chapter.locked{opacity:.62}
+.chapter.locked{border-style:dashed}
 .lock-note{font-size:13px;color:var(--warn);margin:4px 0 8px}
 ul.lessons{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px}
 button.lesson{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;cursor:pointer;font:inherit;font-size:14px}
 button.lesson[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
-button.lesson:disabled{cursor:not-allowed;opacity:.55}
+button.lesson:disabled{cursor:not-allowed;opacity:1;background:#f5f3ee;color:var(--muted)}
 .lesson .st{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff;color:var(--muted)}
 .lesson.done .st{background:var(--ok);border-color:var(--ok);color:#fff}
 .lesson .tt{flex:1}
@@ -50,8 +50,30 @@ button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .meta{color:var(--muted);font-size:13px}
-.stage{border:1px dashed var(--line);border-radius:12px;background:#fff;padding:22px;text-align:center;color:var(--muted)}
-.stage .big{font-size:34px;line-height:1.2}
+.stage{background:#f1f2f8;color:var(--ink);border-radius:12px;overflow:hidden}
+.stage h4{margin:0;padding:13px 14px 0;font-size:14px;color:var(--accent)}
+.stage>svg{display:block;width:100%;max-width:540px;margin:0 auto}
+.study-time{display:flex;align-items:center;gap:10px;padding:4px 14px}
+.study-time input{min-width:0;flex:1;accent-color:var(--accent);height:30px;margin:0}
+.study-time span{width:5ch;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums;font-size:13px}
+.study-time button{padding:5px 9px;font-size:13px;min-width:62px}
+.study-intro{margin:0;padding:8px 14px 14px;font-size:13px;color:#3e4661;line-height:1.65}
+.study-nav{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.study-nav h2{margin:0}
+.study-nav .act{font-size:13px;padding:4px 10px}
+#h-lesson{scroll-margin-block-start:16px}
+.q{min-width:0}
+.q input{flex-shrink:0;accent-color:var(--accent)}
+.q legend{max-width:100%}
+.q label:focus-within{box-shadow:inset 0 0 0 1px var(--accent)}
+#quiz-message{color:var(--warn)}
+@media(max-width:560px){
+  button.lesson{display:grid;grid-template-columns:24px 1fr;text-align:left;gap:4px 9px}
+  .lesson .st{grid-row:span 2}
+  .lesson .kind{white-space:normal;grid-column:2}
+  .chapter-head{align-items:start}
+  .stage>svg{width:100%}
+}
 .q{border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px;margin:0 0 14px}
 .q legend{font-weight:600;padding:0 6px}
 .q label{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;cursor:pointer}
@@ -65,14 +87,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .cert h3{margin:6px 0 4px;font-size:22px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
-@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main>
 <h1>在线课程 · 学习进度、章节解锁与测验反馈</h1>
-<p class="lede">虚构课程《界面动效入门》共四章十二节：前一章全部完成才解锁下一章，视频与图文课时标记完成推进总进度，随堂测验单选即时判分并给出解析，答错可重答、记录最高分，全部完成生成结业卡片。</p>
+<p class="lede">虚构课程《界面动效入门》共四章十二节：依次完成前面的章节才能解锁下一章，演示与图文课时标记完成推进总进度，随堂测验单选即时判分并给出解析，答错可重答、记录最高分，全部完成生成结业卡片。</p>
 <p class="notice">演示说明：课程、课时与题目均为虚构数据，不真上课、不联网、不保存；进度只存在于本页内存，刷新即重置。</p>
 <div class="layout">
 <div>
@@ -92,7 +114,8 @@ footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);fon
 </div>
 <div>
 <section class="panel" aria-labelledby="h-lesson">
-<h2 id="h-lesson">当前课时</h2>
+<div class="study-nav"><h2 id="h-lesson" tabindex="-1">当前课时</h2>
+<button class="act" type="button" id="return-catalog">回到目录</button></div>
 <div id="lesson-body"></div>
 </section>
 <section class="panel" id="cert-panel" aria-labelledby="h-cert" hidden>
@@ -109,10 +132,10 @@ footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);fon
 <script>
 "use strict";
 const PARAMS = { passScore: 2 };
-const KIND = { video: "▶ 视频", article: "▤ 图文", quiz: "✎ 测验" };
+const KIND = { video: "▶ 演示", article: "▤ 图文", quiz: "✎ 测验" };
 const CHAPTERS = [
   { id: "ch1", title: "第 1 章 · 动效基础", lessons: [
-    { id: "l1", kind: "video", title: "为什么界面需要动效", minutes: 8, body: "动效的职责是交代状态变化的来龙去脉：元素从哪来、到哪去、谁影响了谁。本节用三个对照例子说明有无动效时用户的心智模型差异。" },
+    { id: "l1", kind: "video", title: "为什么界面需要动效", minutes: 8, body: "动效的职责是交代状态变化的来龙去脉：元素从哪来、到哪去、谁影响了谁。比较同一圆点的两种切换方式，观察哪种更容易跟踪。" },
     { id: "l2", kind: "article", title: "时长与缓动曲线", minutes: 6, body: "小元素 150–250ms、大面积位移 300–500ms 是常用区间；缓动曲线决定加速与减速的分配，入场宜减速、离场宜加速，线性只适合匀速循环。" },
     { id: "l3", kind: "quiz", title: "随堂测验 · 基础概念", minutes: 5, questions: [
       { q: "下拉菜单展开最合适的时长区间是？", options: ["30–60ms", "150–250ms", "800–1000ms"], answer: 1, why: "小元素展开在 150–250ms 既能被感知又不拖沓；太短等于没有动效，太长会挡住操作。" },
@@ -154,6 +177,7 @@ const state = {
   quizBest: {},
   quizAnswers: {},
   currentLessonId: "l1",
+  frames: {},
 };
 const $ = (id) => document.getElementById(id);
 function announce(msg) { $("live").textContent = msg; }
@@ -165,8 +189,7 @@ function lessonComplete(lesson) {
 }
 function chapterComplete(chapter) { return chapter.lessons.every(lessonComplete); }
 function chapterUnlocked(index) {
-  if (index === 0) return true;
-  return chapterComplete(CHAPTERS[index - 1]);
+  return index >= 0 && CHAPTERS.slice(0, index).every(chapterComplete);
 }
 function courseProgress() {
   const done = ALL_LESSONS.filter(lessonComplete).length;
@@ -179,10 +202,11 @@ function gradeQuiz(lesson) {
 function selectLesson(id) {
   const lesson = lessonById(id);
   const idx = CHAPTERS.indexOf(chapterOf(id));
-  if (!chapterUnlocked(idx)) { announce("该章节尚未解锁，请先完成前一章全部课时。"); return; }
+  if (!chapterUnlocked(idx)) { announce("该章节尚未解锁，请先完成前面的全部课时。"); return; }
   state.currentLessonId = id;
   renderCatalog();
   renderLesson();
+  $("h-lesson").focus();
   announce("已打开课时：" + lesson.title);
 }
 function toggleLessonComplete(id) {
@@ -205,13 +229,18 @@ function answerQuestion(lessonId, qIndex, optionIndex) {
   const lesson = lessonById(lessonId);
   const q = lesson.questions[qIndex];
   announce(optionIndex === q.answer ? "第 " + (qIndex + 1) + " 题答对了。" : "第 " + (qIndex + 1) + " 题答错了，可查看解析后重答。");
-  renderLesson();
+  updateQuestion($("lesson-body").querySelectorAll(".q")[qIndex],q,optionIndex);
+  $("quiz-message").textContent = "";
 }
 function submitQuiz(id) {
   const lesson = lessonById(id);
   const answers = state.quizAnswers[id] || {};
   if (Object.keys(answers).length < lesson.questions.length) {
-    announce("还有题目未作答，答完三题后再提交。");
+    const missing = lesson.questions.findIndex((_,i) => answers[i] == null);
+    const message = "第 " + (missing + 1) + " 题还未作答，请答完后提交。";
+    $("quiz-message").textContent = message;
+    announce(message);
+    $("lesson-body").querySelectorAll(".q")[missing].querySelector("input").focus();
     return;
   }
   const score = gradeQuiz(lesson);
@@ -229,14 +258,13 @@ function continueLearning() {
   const chapter = idx === -1 ? CHAPTERS[CHAPTERS.length - 1] : CHAPTERS[idx];
   const lesson = chapter.lessons.find((l) => !lessonComplete(l)) || chapter.lessons[chapter.lessons.length - 1];
   selectLesson(lesson.id);
-  const el = document.querySelector('[data-lesson="' + lesson.id + '"]');
-  if (el) el.focus();
 }
 function resetCourse() {
   state.completed.clear();
   state.quizBest = {};
   state.quizAnswers = {};
   state.currentLessonId = "l1";
+  state.frames = {};
   announce("进度已重置，从第 1 章开始。");
   renderAll();
 }
@@ -270,7 +298,8 @@ function renderCatalog() {
     if (!unlocked) {
       const note = document.createElement("p");
       note.className = "lock-note";
-      note.textContent = "完成「" + CHAPTERS[ci - 1].title + "」全部课时后解锁。";
+      const missing = CHAPTERS.slice(0,ci).find(c => !chapterComplete(c));
+      note.textContent = "需依次完成前面的章节。请先完成「" + missing.title + "」。";
       wrap.append(note);
     }
     const ul = document.createElement("ul");
@@ -288,6 +317,7 @@ function renderCatalog() {
       if (lessonComplete(lesson)) st.textContent = "✓";
       else if (unlocked) st.textContent = "○";
       else st.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+      btn.setAttribute("aria-label", lesson.title + "，" + KIND[lesson.kind] + (lessonComplete(lesson) ? "，已完成" : "，未完成") + "，" + lesson.minutes + " 分钟");
       st.setAttribute("aria-hidden", "true");
       const tt = document.createElement("span");
       tt.className = "tt";
@@ -305,7 +335,211 @@ function renderCatalog() {
     box.append(wrap);
   });
 }
+// 八个离线图解都可逐帧拖看。用归一化演示时间讲清运动规律，不将慢放时长作为产品参数。
+const STUDIES = {
+  l1: ["状态连续", "上排直接切换，下排让同一圆点从左到右移动。拖到中点看差别。"],
+  l2: ["位移曲线", "横轴是时间，纵轴是完成的位移。直线匀速，蓝线先快后慢。"],
+  l4: ["FLIP 重排", "六张卡片沿外圈换位，暖色卡片从左上移到左下。用首尾两个布局之差反推每张卡片的偏移。"],
+  l5: ["共享元素", "同一幅山景从缩略图展开到详情。中心、宽高与圆角一起过渡。"],
+  l7: ["惯性与边界", "横轴为位置，时间从上向下推进。圆点先滑行，越过虚线后回到边界。"],
+  l8: ["阻尼对照", "上排欠阻尼，先越过目标再回摆。下排临界阻尼，逐渐贴近目标。"],
+  l10: ["减少动效", "位置保持不动。两处图形直接切换状态，并用勾号和文字确认结果。"],
+  l11: ["中途打断", "上排从起点重新出发，下排从中断处回程。留意时间走过一半的瞬间。"]
+};
+const ease = t => 1 - (1-t)**3;
+const smooth = t => t*t*(3-2*t);
+function spring(t, decay, frequency) {
+  return 1 - Math.exp(-decay*t) * (Math.cos(frequency*t) + decay/frequency*Math.sin(frequency*t));
+}
+function createStudy(stage, lesson) {
+  const id = lesson.id;
+  const [topic, explanation] = STUDIES[id];
+  stage.className = "stage";
+  stage.innerHTML =
+    '<h4></h4><svg viewBox="0 0 320 148" aria-hidden="true"></svg>'+
+    '<div class="study-time"><button class="act" id="study-play" type="button"></button>'+
+    '<input type="range" min="0" max="100" step="1" aria-label="图解进度" id="study-time">'+
+    '<span id="study-pct" aria-hidden="true"></span></div><p class="study-intro"></p>';
+  stage.querySelector("h4").textContent = topic + " · 交互图解";
+  stage.querySelector(".study-intro").textContent = explanation;
+  const svg = stage.querySelector("svg"), play = stage.querySelector("button");
+  const range = stage.querySelector("input"), readout = stage.querySelector("#study-pct");
+  const ink = "#293870", coral = "#b4472f", mist = "#d4d9e9";
+  function node(tag, attrs, parent = svg) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    set(el, attrs); parent.append(el); return el;
+  }
+  function set(el, attrs) {
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  }
+  function path(d, stroke, extra = {}) {
+    return node("path", { d, stroke, "stroke-width": 2, fill: "none", ...extra });
+  }
+  function dot(x, y, fill) { return node("circle", { cx: x, cy: y, fill, r: 9 }); }
+  function caption(x, y, text) {
+    node("text", { x, y, fill: "#353648", "font-size": 13, "font-weight": 600 }).textContent = text;
+  }
+  let draw;
+  if (id === "l4") {
+    const positions = [[23,15],[119,15],[215,15],[23,79],[119,79],[215,79]];
+    const tiles = positions.map((_,i) => {
+      const tile = node("g", {});
+      node("rect", { width: 82, height: 54, rx: 7, fill: i === 0 ? coral : ink }, tile);
+      node("text", { x: 41, y: 33, fill: "white", "text-anchor":"middle", "font-size": 17 }, tile).textContent = i+1;
+      return tile;
+    });
+    const targets = [3,0,1,4,5,2];
+    draw = t => {
+      const inv = 1-smooth(t);
+      // 各卡沿周边移动，经过拐角时缩小，避免相邻编号互相遮挡。
+      const size = 1-.48*Math.sin(Math.PI*inv);
+      for (let i = 0; i < tiles.length; i++) {
+        const [x,y] = positions[targets[i]], [oldX,oldY] = positions[i];
+        const left = x+(oldX-x)*inv+41*(1-size), top = y+(oldY-y)*inv+27*(1-size);
+        set(tiles[i], { transform: "translate("+left+" "+top+") scale("+size+")" });
+      }
+    };
+  } else if (id === "l5") {
+    const rows = node("g", {});
+    for (let i=0; i<3; i++) {
+      node("rect", {x: 20, y: 9+i*46, width: 63, height: 37, rx: 5, fill: mist}, rows);
+      node("rect", {x: 96, y: 17+i*46, width: 122+i*12, height: 7, rx: 3, fill: ink}, rows);
+      node("rect", {x: 96, y: 32+i*46, width: 182-i*18, height: 5, rx: 2, fill: "#98a0bf"}, rows);
+    }
+    const card = node("svg", {viewBox: "0 0 200 110", preserveAspectRatio: "xMidYMid slice"});
+    const sky = node("rect", {width: 200, height: 110, fill: "#f5caaa"}, card);
+    node("circle", {cx: 137, cy: 44, r: 24, fill: coral}, card);
+    node("path", {d:"M0 82L54 22L110 82L153 52L200 92V98H0Z",fill: "#697a95"}, card);
+    node("path", {d:"M0 54L74 82L107 62L159 89L200 73V110H0Z",fill: ink}, card);
+    draw = t => {
+      const u = smooth(t);
+      set(rows, {opacity: 1-u});
+      set(sky, {rx: 15-11*u});
+      set(card, {x: 20+15*u, y: 55-50*u, width: 63+187*u, height: 37+101*u});
+    };
+  } else if (id === "l2") {
+    path("M34 16V124H294", "#9299b5");
+    path("M34 124L284 24", coral, {"stroke-dasharray":"5 5"});
+    path("M34 124C117.33 24 200.67 24 284 24", ink, {"stroke-width":3});
+    caption(44,23,"减速"); caption(238,117,"匀速"); caption(258,141,"时间");
+    const rail = path("", "#949cb2"), a = dot(0,0,coral), b = dot(0,0,ink);
+    draw = t => {
+      const x = 34+250*t;
+      set(rail, {d: "M"+x+" 17V124"});
+      set(a,{cx:x,cy:124-100*t}); set(b,{cx:x,cy:124-100*ease(t)});
+    };
+  } else if (id === "l7") {
+    const wall = 246, start = 36, width = wall-start;
+    const impact = .38, drag = 1.6;
+    const speed = drag/Math.expm1(drag*impact);
+    function position(t) {
+      if (t <= impact) return Math.expm1(-drag*t)/Math.expm1(-drag*impact);
+      const dt = t-impact;
+      // 碰撞瞬间保持入射速度，随后按阻尼弹簧回落。
+      return 1+speed*Math.exp(-7*dt)*Math.sin(12*dt)/12;
+    }
+    caption(16,70,"时间"); caption(263,135,"边界");
+    path("M246 10V138",coral,{"stroke-dasharray":"4 5"});
+    const points = Array.from({length:101},(_,i)=>[start+width*position(i/100),18+1.12*i]);
+    path("M"+points.map(p=>p.join(" ")).join("L"),"#a9b0cb");
+    const ball = dot(0,0,ink);
+    draw = t => set(ball,{cx:start+width*position(t),cy:18+112*t});
+  } else if (id === "l10") {
+    const marks = [76,244].map(x => {
+      const base = dot(x,61,ink);
+      set(base,{r:28});
+      return [base,path("M"+(x-10)+" 61l7 8 14-17","white",{"stroke-width":4})];
+    });
+    caption(63,116,"草稿"); caption(231,116,"完成");
+    draw = t => marks.forEach(([base,tick],i) => {
+      const current = i===Number(t>=.5);
+      set(base,{fill:current?ink:mist});
+      set(tick,{visibility:current?"visible":"hidden"});
+    });
+  } else {
+    const labels = {
+      l1: ["跳变","连续"],
+      l8: ["欠阻尼","临界阻尼"],
+      l11: ["重启","接续"]
+    }[id];
+    const balls = labels.map((label,i) => {
+      const y = i ? 104 : 44;
+      caption(12,y+5,label);
+      path("M84 "+y+"H271",mist,{"stroke-width":6,"stroke-linecap":"round"});
+      path("M271 "+(y-15)+"v30","#9398af");
+      return dot(84,y,i?ink:coral);
+    });
+    draw = t => {
+      let values;
+      if (id === "l1") values = [Number(t>=.5),smooth(t)];
+      if (id === "l8") values = [spring(t,5.6,11),1-(1+9*t)*Math.exp(-9*t)];
+      if (id === "l11") values = t<.5 ? [smooth(t),smooth(t)] : [1-smooth(2*t-1),.5*(1-smooth(2*t-1))];
+      balls.forEach((ball,i)=>set(ball,{cx:84+187*values[i]}));
+    };
+  }
+  let request = null, position = state.frames[id] ?? 36;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  function update(value) {
+    position = value;
+    state.frames[id] = value;
+    range.value = String(value);
+    readout.textContent = value+"%";
+    range.setAttribute("aria-valuetext",value+"%");
+    draw(value/100);
+  }
+  function pause() {
+    if (request !== null) cancelAnimationFrame(request);
+    request = null;
+    play.textContent = reduce.matches ? "步进" : position===100 ? "重播" : "播放";
+    play.title = reduce.matches ? "每次前进 10%，到达终点后回到开头" : "慢放当前图解";
+  }
+  play.addEventListener("click", () => {
+    if (request !== null) { pause(); return; }
+    if (reduce.matches) { update(position===100 ? 0 : Math.min(100,position+10)); return; }
+    if (position===100) update(0);
+    const start = performance.now() - position*24;
+    play.textContent = "暂停";
+    function tick(time) {
+      if (reduce.matches || document.hidden) { pause(); return; }
+      const pct = Math.max(0,Math.min(100,Math.floor((time-start)/24)));
+      if (pct!==position) update(pct);
+      if (pct===100) pause();
+      else request = requestAnimationFrame(tick);
+    }
+    request = requestAnimationFrame(tick);
+  });
+  range.addEventListener("input", () => {update(Number(range.value)); pause();});
+  reduce.addEventListener("change",pause);
+  document.addEventListener("visibilitychange",pause);
+  const observer = new IntersectionObserver(([entry]) => {if(!entry.isIntersecting) pause();});
+  observer.observe(stage);
+  update(position);
+  pause();
+  return () => {
+    observer.disconnect();
+    reduce.removeEventListener("change",pause);
+    document.removeEventListener("visibilitychange",pause);
+    pause();
+  };
+}
+let closeStudy = null;
+function updateQuestion(fs, q, choice) {
+  const answered = choice != null;
+  fs.querySelectorAll("label").forEach((label, index) => {
+    const right = answered && index === q.answer;
+    const wrong = index === choice && !right;
+    label.className = right ? "right" : wrong ? "wrong" : "";
+    label.querySelector("span").textContent = "ABCD"[index] + ". " + q.options[index] +
+      (right ? " ✓" : wrong ? " ✗" : "");
+  });
+  const feedback = fs.querySelector("p");
+  feedback.className = "feedback" + (!answered ? "" : choice === q.answer ? " ok" : " err");
+  feedback.textContent = !answered ? "" :
+    (choice === q.answer ? "答对了。" : "答错了，可改选重答。") + "解析：" + q.why;
+}
 function renderLesson() {
+  closeStudy?.();
+  closeStudy = null;
   const lesson = lessonById(state.currentLessonId);
   const chapter = chapterOf(lesson.id);
   const box = $("lesson-body");
@@ -319,14 +553,7 @@ function renderLesson() {
   box.append(meta, title);
   if (lesson.kind !== "quiz") {
     const stage = document.createElement("div");
-    stage.className = "stage";
-    const big = document.createElement("div");
-    big.className = "big";
-    big.textContent = lesson.kind === "video" ? "▶" : "▤";
-    big.setAttribute("aria-hidden", "true");
-    const cap = document.createElement("p");
-    cap.textContent = lesson.kind === "video" ? "虚构视频占位（不加载真实媒体）" : "虚构图文正文";
-    stage.append(big, cap);
+    closeStudy = createStudy(stage, lesson);
     const body = document.createElement("p");
     body.textContent = lesson.body;
     const controls = document.createElement("div");
@@ -334,6 +561,7 @@ function renderLesson() {
     const done = lessonComplete(lesson);
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.id = "mark-lesson";
     btn.className = "act" + (done ? "" : " primary");
     btn.textContent = done ? "✓ 已完成（点击取消）" : "标记完成";
     btn.setAttribute("aria-pressed", String(done));
@@ -359,33 +587,27 @@ function renderLesson() {
     fs.append(legend);
     q.options.forEach((opt, oi) => {
       const label = document.createElement("label");
-      if (answers[qi] != null) {
-        if (oi === q.answer) label.className = "right";
-        else if (answers[qi] === oi) label.className = "wrong";
-      }
       const radio = document.createElement("input");
       radio.type = "radio";
       radio.name = lesson.id + "-q" + qi;
       radio.checked = answers[qi] === oi;
       radio.addEventListener("change", () => answerQuestion(lesson.id, qi, oi));
       const span = document.createElement("span");
-      span.textContent = "ABCD"[oi] + ". " + opt +
-        (answers[qi] != null && oi === q.answer ? " ✓" : "") +
-        (answers[qi] === oi && oi !== q.answer ? " ✗" : "");
       label.append(radio, span);
       fs.append(label);
     });
     const fb = document.createElement("p");
-    fb.className = "feedback" + (answers[qi] == null ? "" : answers[qi] === q.answer ? " ok" : " err");
-    fb.textContent = answers[qi] == null ? "" :
-      (answers[qi] === q.answer ? "答对了。" : "答错了，可改选重答。") + "解析：" + q.why;
+    fb.id = "feedback-" + qi;
     fs.append(fb);
+    fs.setAttribute("aria-describedby",fb.id);
+    updateQuestion(fs, q, answers[qi]);
     box.append(fs);
   });
   const controls = document.createElement("div");
   controls.className = "controls";
   const submit = document.createElement("button");
   submit.type = "button";
+  submit.id = "submit-quiz";
   submit.className = "act primary";
   submit.textContent = "提交测验";
   submit.addEventListener("click", () => submitQuiz(lesson.id));
@@ -393,7 +615,9 @@ function renderLesson() {
   const done = lessonComplete(lesson);
   badge.className = "badge " + (done ? "done" : "open");
   badge.textContent = done ? "已通过" : "未通过";
-  controls.append(submit, badge);
+  const note = document.createElement("span");
+  note.id = "quiz-message";
+  controls.append(submit, badge, note);
   box.append(controls);
 }
 function renderCertificate() {
@@ -429,11 +653,16 @@ function renderCertificate() {
   box.append(cert);
 }
 function renderAll() {
+  const focus = document.activeElement?.id;
   renderProgress();
   renderCatalog();
   renderLesson();
   renderCertificate();
+  if (focus === "mark-lesson" || focus === "submit-quiz") $(focus)?.focus({preventScroll:true});
 }
+$("return-catalog").addEventListener("click", () => {
+  document.querySelector('button.lesson[aria-current="true"]').focus();
+});
 $("btn-continue").addEventListener("click", continueLearning);
 $("btn-reset").addEventListener("click", resetCourse);
 document.addEventListener("keydown", (event) => {

@@ -499,7 +499,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/online-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、课时与题目均为虚构演示数据，不真上课、不联网、不保存。解锁、判分与进度状态机为自写，服务端与证书取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构课程四章十二节，视频/图文/测验三类课时；`chapterUnlocked` 前一章全部完成才解锁下一章，取消完成会重新锁定但保留记录；测验单选即时判分与解析、答错可重答，`submitQuiz` 记录最高分（只升不降），达到及格线本节完成；`courseProgress` 同源派生进度条、百分比与计数，继续学习定位首个未完成课时，全部完成生成结业卡片含各测验最高分，键盘方向键在已解锁课时间漫游，aria-live 播报、响应式、prefers-reduced-motion。与树形勾选、分步表单、健康目标的区别是课程进度状态机。
+- 当前能力：虚构课程四章十二节，演示和图文课含 8 个可拖动的原创 SVG 图解，支持慢放与减少动效步进；`chapterUnlocked` 检查全部前置章节，取消完成会重新锁定但保留记录；测验单选即时判分与解析、答错可重答，`submitQuiz` 记录最高分（只升不降），达到及格线本节完成；`courseProgress` 同源派生进度条、百分比与计数，继续学习定位首个未完成课时，全部完成生成结业卡片含各测验最高分，键盘方向键在已解锁课时间漫游，aria-live 播报、响应式、prefers-reduced-motion。与树形勾选、分步表单、健康目标的区别是课程进度状态机。
 - 优先精调：章节与课时构成及跳章规则、测验题量与及格线、即时解析时机、目录信息密度与锁定文案、结业卡片层级。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 49 轮（2026-12-07，主题：教育交互实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
@@ -669,8 +669,8 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 ## 74. [在线摄影 · 摄影师筛选、约拍档期与选片交付](../demos/curated/photography-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
-- 文件：`demos/curated/photography-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；摄影师、套餐、档期与照片均为虚构演示数据，他人预约由本地脚本模拟并明确标注，照片为内嵌 SVG 占位，不采集或上传真实照片，不真约拍、不联网、不保存。筛选、试算、档期与选片状态机为自写，合同与隐私取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构八位摄影师，`filterPhotographers` 按风格与时薪上限筛选，`sortPhotographers` 按评分、时薪或拍摄场次排序，所选摄影师不在结果中时保留试算并拦截下单；三档套餐以时长、底片与精修配额区分，`computeQuote` 整数分试算拍摄费、周末加收 15%、附加服务与订金 30%；未来七天每日四时段按摄影师独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待拍摄/拍摄中/选片中，36 张 SVG 占位底片网格勾选精修（`togglePhoto`/`selectionSummary`），超配额每张加修 ¥40 实时计费，`confirmSelection` 至少选 1 张提交后进入精修中、再推进已交付；改期取消按距拍摄时长判定免费或订单金额 20%、拍摄开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与图片裁剪、婚礼预算供应商档期、花束定制配送时段的区别是约拍档期、选片配额与精修交付状态机。
+- 文件：`demos/curated/photography-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；摄影师、套餐、档期与照片均为虚构演示数据，他人预约由本地脚本模拟并明确标注，选片展示九景、四种光线的内嵌 SVG 构图小样，不采集或上传真实照片，不真约拍、不联网、不保存。筛选、试算、档期与选片状态机为自写，合同与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八位摄影师，`filterPhotographers` 按风格与时薪上限筛选，`sortPhotographers` 按评分、时薪或拍摄场次排序，所选摄影师不在结果中时保留试算并拦截下单；三档套餐以时长、底片与精修配额区分，`computeQuote` 整数分试算拍摄费、周末加收 15%、附加服务与订金 30%；未来七天每日四时段按摄影师独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待拍摄/拍摄中/选片中，36 张 SVG 小样支持方向键导航、勾选精修与只看已选（`togglePhoto`/`selectionSummary`），超配额每张加修 ¥40 实时计费，`confirmSelection` 至少选 1 张提交后进入精修中、再推进已交付；改期取消按距拍摄时长判定免费或订单金额 20%、拍摄开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与图片裁剪、婚礼预算供应商档期、花束定制配送时段的区别是约拍档期、选片配额与精修交付状态机。
 - 优先精调：摄影师构成与时薪梯度、套餐时长与精修配额、周末加收与加修单价、档期粒度与占用密度、取消阶梯与订金比例。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 68 轮（2026-12-07，主题：摄影服务实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
@@ -705,8 +705,8 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 ## 78. [在线舞蹈 · 课程筛选、动作分解与跟练进度](../demos/curated/dance-course-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
-- 文件：`demos/curated/dance-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，动作示意为内嵌 SVG 占位，不真上课、不联网、不保存。筛选、动作分解、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构八门舞蹈课程，`filterCourses` 按舞种、难度与单节时长上限筛选，`sortCourses` 按评分、单节价、时长或学员数排序，所选不在结果中拦截预约；每门课 8–12 个动作小节勾选（`toggleSection`/`proficiency`/`currentSection`）同源派生熟练度与当前小节，倍速 0.5/0.75/1/1.25 与镜像开关切换 SVG 示意状态，`practiceCheckin` 须先勾小节才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`）；未来五天每日五时段按课程独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待上课、跟练中、反馈中、已完成并扣减 1 节，改期取消按距上课时长判定免费或单节价 20%、跟练开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与健身直播弹幕跟练、录播章节测验、乐器陪练曲目进度的区别是舞种难度筛选、动作分解熟练度与倍速镜像跟练状态机。
+- 文件：`demos/curated/dance-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，原创八拍示意使用内嵌 SVG，不真上课、不联网、不保存。筛选、动作分解、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八门舞蹈课程，`filterCourses` 按舞种、难度与单节时长上限筛选，`sortCourses` 按评分、单节价、时长或学员数排序，所选不在结果中拦截预约；每门课 8–12 个动作小节勾选（`toggleSection`/`proficiency`/`currentSection`）同源派生熟练度与当前小节，通过八拍定格、倍速 0.5/0.75/1/1.25 与镜像开关对照无声动作，`practiceCheckin` 须先勾小节才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`）；未来五天每日五时段按课程独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待上课、跟练中、反馈中、已完成并扣减 1 节，改期取消按距上课时长判定免费或单节价 20%、跟练开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与健身直播弹幕跟练、录播章节测验、乐器陪练曲目进度的区别是舞种难度筛选、动作分解熟练度与倍速镜像跟练状态机。
 - 优先精调：课程构成与单节价格梯度、动作小节数与熟练度口径、倍速档位与镜像示意方式、课时包折扣与附加项构成、时段粒度与取消阶梯。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 72 轮（2026-12-07，主题：舞蹈课程实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
@@ -714,8 +714,8 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 ## 79. [在线书法 · 字帖筛选、临摹进度与作品点评](../demos/curated/calligraphy-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
-- 文件：`demos/curated/calligraphy-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；字帖、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实手写图像，字形示意为内嵌 SVG 占位，不真上课、不上传作品、不联网、不保存。筛选、单字临摹、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构八本字帖，`filterCopybooks` 按书体、难度与字数上限筛选，`sortCopybooks` 按评分、单节价、字数或学员数排序，所选不在结果中拦截提交；每本 12–24 个单字勾选（`toggleChar`/`copyProgress`/`currentChar`）同源派生临摹进度与当前单字，米字格描红示意与笔画顺序步进（`stepStroke`/`showAllStrokes`，笔画数为演示推导），`practiceCheckin` 须先勾单字才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`），提交点评须至少勾选一个单字；未来五天每日五时段按字帖独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待点评、点评中、已反馈并扣减 1 节，改期取消按距点评时长判定免费或单节价 20%、点评开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与白板手绘、录播章节测验、乐器陪练曲目进度的区别是书体难度筛选、单字临摹进度与米字格笔画步进点评状态机。
+- 文件：`demos/curated/calligraphy-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；字帖、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，临摹格仅使用当前页面内存，换字清空，不上传或持久化笔迹。筛选、单字临摹、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八本字帖，`filterCopybooks` 按书体、难度与字数上限筛选，`sortCopybooks` 按评分、单节价、字数或学员数排序，所选不在结果中拦截提交；每本 12–24 个单字勾选（`toggleChar`/`copyProgress`/`currentChar`）同源派生临摹进度与当前单字，米字格支持格内书写、单笔撤销、换字清空。“永”字有原创五笔示意（`stepStroke`/`showAllStrokes`），其余字用本机字体显示底稿，`practiceCheckin` 须先勾单字才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`），提交点评须至少勾选一个单字；未来五天每日五时段按字帖独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待点评、点评中、已反馈并扣减 1 节，改期取消按距点评时长判定免费或单节价 20%、点评开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与白板手绘、录播章节测验、乐器陪练曲目进度的区别是书体难度筛选、单字临摹进度与米字格笔画步进点评状态机。
 - 优先精调：字帖构成与单节点评价格梯度、单字数与临摹进度口径、米字格描红与笔画步进示意方式、课时包折扣与附加项构成、时段粒度与取消阶梯。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 73 轮（2026-12-07，主题：书法练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
@@ -723,8 +723,8 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 ## 80. [在线瑜伽 · 课程筛选、体式序列与跟练进度](../demos/curated/yoga-course-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
-- 文件：`demos/curated/yoga-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，体式示意为内嵌 SVG 占位，不作健身或医疗建议，不真上课、不联网、不保存。筛选、体式序列、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构八门瑜伽课程，`filterCourses` 按流派、强度与时长上限筛选，`sortCourses` 按评分、单节价、时长或学员数排序，所选不在结果中拦截预约；每门课 8–12 个体式勾选（`togglePose`/`poseProgress`/`currentPose`）同源派生序列进度与当前体式，单体式保持秒数 `stepHold` 以 5 秒步进钳制 10–90 秒，呼吸节奏开关 `toggleBreathing` 切换 SVG 示意动画，`practiceCheckin` 须先勾体式才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`）；未来五天每日五时段按课程独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待上课、跟练中、反馈中、已完成并扣减 1 节，改期取消按距上课时长判定免费或单节价 20%、跟练开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与健身直播弹幕跟练、舞蹈动作分解倍速镜像、健康目标进度的区别是流派强度筛选、体式序列保持计时与呼吸节奏跟练状态机。
+- 文件：`demos/curated/yoga-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，16 个原创 SVG 图标对应体式名称，不作健身或医疗建议，不真上课、不联网、不保存。筛选、体式序列、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 当前能力：虚构八门瑜伽课程，`filterCourses` 按流派、强度与时长上限筛选，`sortCourses` 按评分、单节价、时长或学员数排序，所选不在结果中拦截预约；每门课 8–12 个体式勾选（`togglePose`/`poseProgress`/`currentPose`）同源派生序列进度与当前体式，单体式保持秒数 `stepHold` 以 5 秒步进钳制 10–90 秒，可暂停或重置倒计时，结束后仍由用户勾选完成。呼吸节奏开关 `toggleBreathing` 切换 SVG 光圈，`practiceCheckin` 须先勾体式才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`）；未来五天每日五时段按课程独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待上课、跟练中、反馈中、已完成并扣减 1 节，改期取消按距上课时长判定免费或单节价 20%、跟练开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与健身直播弹幕跟练、舞蹈动作分解倍速镜像、健康目标进度的区别是流派强度筛选、体式序列保持计时与呼吸节奏跟练状态机。
 - 优先精调：课程构成与单节价格梯度、体式数与序列进度口径、保持秒数范围与呼吸示意方式、课时包折扣与附加项构成、时段粒度与取消阶梯。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 74 轮（2026-12-07，主题：瑜伽课程实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
@@ -741,7 +741,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 ## 82. [在线绘画 · 范画筛选、构图进度与作品点评](../demos/curated/painting-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
-- 文件：`demos/curated/painting-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；范画、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实绘画图像，范画示意为内嵌 SVG 占位，不真上课、不上传作品、不联网、不保存。筛选、构图步骤、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
+- 文件：`demos/curated/painting-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；范画、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实绘画图像，提供八幅原创构图小稿及各自的配色、观察提示和灰度对照，不真上课、不上传作品、不联网、不保存。筛选、构图步骤、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
 - 当前能力：虚构八幅范画，`filterPaintings` 按题材、难度与步骤数上限筛选，`sortPaintings` 按评分、单节价、步骤数或学员数排序，所选不在结果中拦截提交；每幅 8–12 个构图步骤勾选（`toggleStep`/`compositionProgress`/`currentStep`）同源派生进度与当前步骤，九宫格与对角线辅助线开关（`toggleGuide`/`clearGuides`/`guideOverlay`）叠加 SVG 示意，`practiceCheckin` 须先勾步骤才可打卡累计；课时包节数折扣与附加项整数分试算（`computeQuote`），提交点评须至少勾选一个步骤；未来五天每日五时段按范画独立占用，`slotState` 三源合并判定（种子预置、脚本模拟他人、我的订单），下单复检；`advanceOrder` 推进待点评、点评中、已反馈并扣减 1 节，改期取消按距点评时长判定免费或单节价 20%、点评开始后拦截，时段方向键漫游、aria-live 播报、响应式、prefers-reduced-motion。与白板自由手绘、图片裁剪、字帖单字临摹的区别是题材难度筛选、构图步骤进度与辅助线开关点评状态机。
 - 优先精调：范画构成与单节点评价格梯度、构图步骤数与进度口径、辅助线示意方式、课时包折扣与附加项构成、时段粒度与取消阶梯。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
@@ -769,7 +769,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Loading 与 Notifications 覆盖等待与反馈）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/coding-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；题目、通过率与判题结果均为虚构演示数据，不执行用户代码、不联网判题，判题由本地脚本按预置用例与代码关键词命中模拟并明确标注，代码只留在页面内存、不保存。筛选、编辑与判题状态机为自写，沙箱与隐私取舍写在同目录 `DESIGN.md`。
-- 当前能力：虚构八道题，`filterProblems` 按难度、标签与通过率上限筛选，`sortProblems` 按通过率、提交量或用例数排序，所选不在结果中拦截提交（自测不受限）；深色代码编辑区行号同步，`onEditorKeydown` Tab 缩进与 Shift+Tab 减少缩进，各题各语言代码页面内存保留；`judgeSignals`/`verdictFor` 按解法关键词命中估算通过用例（代码过短判编译错误），`caseResult` 逐条耗时内存示意；`startJudge` 分样例自测与提交判题，`advanceJudge` 先消化队列再推进排队、编译、运行用例、完成，运行阶段先揭示一半用例；提交全过记入题单进度，`practiceCheckin` 须先通过一题才可打卡，aria-live 播报、响应式、prefers-reduced-motion。与代码编辑多光标、表格公式求值、录播章节测验的区别是题单筛选、代码编辑与模拟判题状态机。
+- 当前能力：虚构八道题，`filterProblems` 按难度、标签与通过率上限筛选，`sortProblems` 按通过率、提交量或用例数排序，所选不在结果中拦截提交（自测不受限）；深色代码编辑区行号同步，`onEditorKeydown` 处理单行与多行缩进，Esc 关闭后可用 Tab 离开编辑区，各题各语言的代码与选区保留在页面内存，恢复模板可撤销；`judgeSignals`/`verdictFor` 按解法关键词命中估算通过用例（代码过短判编译错误），`caseResult` 逐条耗时内存示意；`startJudge` 分样例自测与提交判题，`advanceJudge` 先消化队列再推进排队、编译、运行用例、完成，运行阶段先揭示一半用例；提交全过记入题单进度，`practiceCheckin` 须先通过一题才可打卡，aria-live 播报、响应式、prefers-reduced-motion。与代码编辑多光标、表格公式求值、录播章节测验的区别是题单筛选、代码编辑与模拟判题状态机。
 - 优先精调：题目构成与难度标签梯度、模拟判题关键词口径、编辑器缩进与行号同步、判题阶段与用例揭示节奏、队列模拟与打卡门槛。
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 79 轮（2026-12-07，主题：编程练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。

@@ -7,12 +7,12 @@
 <style>
 /* TUNING
 主题：鼠尾草绿底 + 深青点缀；时段占用、跟练阶段与体式完成均用文字加边框/纹理
-双表达，不只靠颜色区分。课程与价格虚构，体式示意为内嵌 SVG 占位。
+双表达，不只靠颜色区分。课程与价格虚构，FIGURES 为独立体式图标，计时器按绝对截止时间更新。
 布局阈值：>1040px 左侧课程/体式/课时包/时段 + 右侧试算/跟练栏；<1040px 单列。
 可调交互：课程在 COURSES，体式池在 POSE_POOL，课时包在 PACKAGES，
 附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
 */
-:root{--bg:#eef3ec;--panel:#fbfdf9;--ink:#24352b;--muted:#6d7f72;--line:#cfdccf;--accent:#2e7d6b;--accent-dark:#1f5c4e;--accent-soft:#e0f0e8;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#eef3ec;--panel:#fbfdf9;--ink:#24352b;--muted:#506555;--line:#cfdccf;--accent:#236b5e;--accent-dark:#1f5c4e;--accent-soft:#e0f0e8;--amber:#96600f;--amber-soft:#fdf3df;--ok:#166846;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -63,10 +63,21 @@ tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
 .log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
-.stage-view{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;text-align:center}
-.stage-view svg{max-width:260px;width:100%;height:auto}
-.breath{transform-origin:60px 52px;animation:breath 4s ease-in-out infinite alternate}
-@keyframes breath{from{transform:scale(.82)}to{transform:scale(1.18)}}
+.stage-view{background:#f2f1df;max-width:430px;aspect-ratio:8/5;border-radius:14px;overflow:hidden;margin:0 auto}
+.stage-view svg{width:100%;height:100%;display:block}
+.finished{height:100%;display:grid;place-items:center;color:var(--accent-dark)}
+.stage-view.breathing .breath{transform-origin:120px 79px;animation:breath 4s ease-in-out infinite alternate}
+.stage-view.suspended .breath{animation-play-state:paused}
+@keyframes breath{from{transform:scale(.78)}to{transform:scale(1.14)}}
+.hold-top,.hold-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px auto;max-width:430px}
+#pose-name{font-size:19px}
+#time-left{font-size:22px;color:var(--accent-dark);font-weight:700;font-variant-numeric:tabular-nums}
+.hold-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.hold-controls button{padding:8px 4px;min-height:40px}
+#hold-hint,#breath-label{grid-column:1/-1}
+#breathing[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-dark);border-color:var(--accent-dark)}
+#h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.slot:disabled,.slot.full span{opacity:1;color:#385345}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:1fr}}
@@ -76,7 +87,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 <body>
 <main>
 <h1>在线瑜伽 · 课程筛选、体式序列与跟练进度</h1>
-<p class="lede">虚构演示：课程、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音视频，体式示意为内嵌 SVG 占位，不作健身或医疗建议，不真上课、不联网、不保存。先筛选课程，再勾选体式推进序列进度，调节单体式保持秒数与呼吸节奏示意，选课时包与时段预约跟练。</p>
+<p class="lede">选择课程，查看体式图标，试用计时、打卡与预约。体式图标和秒数只演示交互，不提供动作教学或健康建议。课程和费用均为虚构，不记录音视频。</p>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-course">
@@ -98,12 +109,16 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 </section>
 <section class="panel" aria-labelledby="h-poses">
 <h2 id="h-poses">2 · 体式序列与呼吸示意</h2>
+<div class="hold-top"><strong id="pose-name"></strong><span role="timer" aria-label="剩余计时" id="time-left"></span></div>
 <div class="stage-view" id="stage-view"></div>
-<div class="row">
-<button class="act" type="button" id="hold-minus">保持 −5 秒</button>
-<button class="act" type="button" id="hold-plus">保持 +5 秒</button>
-<button class="act" type="button" id="breathing" aria-pressed="false">呼吸节奏：关</button>
+<div class="hold-controls">
+<button class="act primary" type="button" id="hold-play">开始计时</button>
+<button class="act" type="button" id="hold-reset">重置计时</button>
+<button class="act" type="button" id="hold-minus">减少 5 秒</button>
+<button class="act" type="button" id="hold-plus">增加 5 秒</button>
 <span class="hint" id="hold-hint"></span>
+<button class="act" type="button" id="breathing" style="grid-column:1/-1" aria-pressed="false">呼吸节奏示意</button>
+<span class="hint" id="breath-label"></span>
 </div>
 <div id="poses-area" style="margin-top:12px"></div>
 <h3>跟练打卡</h3>
@@ -120,7 +135,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 <section class="panel" aria-labelledby="h-slot">
 <h2 id="h-slot">4 · 预约跟练时段</h2>
 <p class="hint" id="clock-hint"></p>
-<div class="slots" id="slots" style="margin-top:10px"></div>
+<div class="slots" id="slots" role="group" aria-labelledby="h-slot" style="margin-top:10px"></div>
 <div class="row">
 <button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
 <button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
@@ -140,7 +155,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-order">
-<h2 id="h-order">跟练进度</h2>
+<h2 id="h-order" tabindex="-1">跟练进度</h2>
 <div id="order"><p class="hint">尚未预约跟练。</p></div>
 <ul class="log" id="log"></ul>
 </section>
@@ -174,7 +189,7 @@ const ADDONS=[
 const CHECKIN_MINUTES=[15,30,45];
 const STAGES=["待上课","跟练中","反馈中","已完成"];
 let state;
-function initialState(){return{style:"全部",intensity:"全部",durationCap:0,sort:"rating",courseId:"y1",holdSeconds:30,breathing:false,donePoses:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
+function initialState(){return{style:"全部",intensity:"全部",durationCap:0,sort:"rating",courseId:"y1",hold:null,holdSeconds:30,breathing:false,donePoses:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -193,44 +208,237 @@ function doneSet(courseId){if(!state.donePoses[courseId])state.donePoses[courseI
 function poseProgress(courseId){const course=courseById(courseId||state.courseId);const done=doneSet(course.id).size;const total=course.poseCount;return{done,total,pct:Math.round(done/total*100)};}
 function currentPose(courseId){const course=courseById(courseId||state.courseId);const done=doneSet(course.id);const poses=posesOf(course);for(let i=0;i<poses.length;i++)if(!done.has(i))return{index:i,name:poses[i]};return null;}
 function togglePose(i){const done=doneSet(state.courseId);done.has(i)?done.delete(i):done.add(i);const p=poseProgress();announce("体式已完成 "+p.done+"/"+p.total+"，序列进度 "+p.pct+"%");renderAll();}
-function stepHold(delta){state.holdSeconds=Math.max(PARAMS.holdMin,Math.min(PARAMS.holdMax,state.holdSeconds+delta));announce("单体式保持时长："+state.holdSeconds+" 秒（演示）");renderAll();}
-function toggleBreathing(){state.breathing=!state.breathing;announce("呼吸节奏示意已"+(state.breathing?"开启：圆圈随吸气放大、呼气缩小":"关闭"));renderAll();}
+function stepHold(delta){if(state.hold?.phase==="running")return;state.holdSeconds=Math.max(PARAMS.holdMin,Math.min(PARAMS.holdMax,state.holdSeconds+delta));announce("单体式保持时长："+state.holdSeconds+" 秒（演示）");renderStage();}
+function toggleBreathing(){state.breathing=!state.breathing;syncBreath();announce($("breath-label").textContent);}
 function checkinOf(courseId){if(!state.checkins[courseId])state.checkins[courseId]={count:0,minutes:0};return state.checkins[courseId];}
 function practiceCheckin(minutes){if(poseProgress().done===0){announce("请先勾选至少一个体式，再跟练打卡。");return;}const rec=checkinOf(state.courseId);rec.count++;rec.minutes+=minutes;announce("跟练打卡成功：本次 "+minutes+" 分钟，累计 "+rec.count+" 次共 "+rec.minutes+" 分钟（演示）");log(courseById(state.courseId).name+" 跟练打卡 "+minutes+" 分钟，累计 "+rec.minutes+" 分钟。");renderAll();}
 function selectPackage(id){state.packageId=id;renderAll();}
 function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
-function slotDate(dayOffset,time){const base=new Date();base.setHours(0,0,0,0);const d=new Date(base.getTime()+dayOffset*86400000);const[h,m]=time.split(":").map(Number);d.setHours(h,m,0,0);return d;}
+// 固定演示起点，以本地日历计算偏移。跨午夜或夏令时后，原订单的日期不随窗口平移。
+const originDay=new Date();
+function dateNumber(d){return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;}
+function firstDay(){return dateNumber(nowSim())-dateNumber(originDay);}
+function slotDate(dayOffset,time){
+  const [h,m]=time.split(":").map(Number);
+  return new Date(originDay.getFullYear(),originDay.getMonth(),originDay.getDate()+Number(dayOffset),h,m);
+}
 function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
 function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
 function seedTaken(courseId,dayOffset,time){let h=0;const s=courseId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
 function slotKeyOf(courseId,dayOffset,time){return courseId+"|"+dayOffset+"|"+time;}
 function slotState(dayOffset,time){const key=slotKeyOf(state.courseId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(state.courseId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";if(state.order&&state.order.stage===0&&state.order.slotKey===key)return"mine";return"free";}
 function selectSlot(dayOffset,time){if(slotState(dayOffset,time)!=="free")return;state.slotKey=dayOffset+"|"+time;announce("已选择时段 "+dateLabel(dayOffset,time));renderAll();}
-function simulateOthers(){let added=0;for(let d=0;d<PARAMS.days&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.courseId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
+function simulateOthers(){let added=0;for(let d=firstDay(),end=d+PARAMS.days;d<end&&added<6;d++)for(const t of PARAMS.slotTimes){if(added>=6)break;if(slotState(d,t)==="free"&&state.slotKey!==d+"|"+t){state.othersTaken.add(slotKeyOf(state.courseId,d,t));added++;}}announce("脚本模拟他人预约占用了 "+added+" 个时段（演示）");log("模拟他人预约占用 "+added+" 个时段。");renderAll();}
 function computeQuote(){const course=courseById(state.courseId);const pkg=packageById(state.packageId);const packCents=Math.round(course.priceCents*pkg.count*pkg.discount);const addonRows=ADDONS.filter(a=>state.addons.has(a.id)).map(a=>({name:a.name,cents:a.cents}));const addonsCents=addonRows.reduce((s,r)=>s+r.cents,0);return{singleCents:course.priceCents,count:pkg.count,discount:pkg.discount,packCents,perLessonCents:Math.round(packCents/pkg.count),addonRows,addonsCents,totalCents:packCents+addonsCents};}
 function bookingBlocker(){if(state.order&&state.order.stage<3)return"已有进行中的跟练预约，完成或取消后再预约。";const course=courseById(state.courseId);if(!filterCourses().some(c=>c.id===course.id))return"所选课程不在当前筛选结果中，请调整筛选或重新选择。";if(!state.slotKey)return"请先选择跟练时段。";const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free")return"所选时段已被占用，请重新选择。";return"";}
 function placeOrder(){const blocker=bookingBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.slotKey.split("|");const q=computeQuote();const p=poseProgress();state.order={courseId:state.courseId,packageId:state.packageId,slotKey:slotKeyOf(state.courseId,Number(day),time),day:Number(day),time,stage:0,totalCents:q.totalCents,perLessonCents:q.perLessonCents,remaining:q.count,holdSeconds:state.holdSeconds,posesDone:p.done,posesTotal:p.total};announce("跟练预约成功（模拟），课时包共 "+q.count+" 节");log("已预约 "+courseById(state.courseId).name+" · "+dateLabel(Number(day),time)+"，课时包 "+q.count+" 节。");renderAll();}
 function advanceOrder(){const o=state.order;if(!o||o.stage>=3)return;o.stage++;if(o.stage===3){o.remaining=Math.max(0,o.remaining-1);log("课后反馈已生成（模拟），扣减 1 节，课时包剩余 "+o.remaining+" 节。");}announce("跟练进度："+STAGES[o.stage]);log("跟练推进到「"+STAGES[o.stage]+"」。");renderAll();}
 function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
 function cancelFeeCents(){const o=state.order;if(!o)return 0;if(o.stage>=1)return -1;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(o.perLessonCents*PARAMS.cancelRate);}
-function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("跟练已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消跟练预约。":"已取消跟练预约，收取消费 "+formatMoney(fee)+"（演示）。");log("取消跟练预约，取消费 "+formatMoney(fee)+"。");renderAll();}
-function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待上课订单可改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.courseId,o.day,time);announce("跟练已改期到 "+dateLabel(o.day,time));log("跟练改期到 "+dateLabel(o.day,time)+"。");renderAll();}
+function cancelOrder(){const o=state.order;if(!o)return;const fee=cancelFeeCents();if(fee<0){announce("跟练已开始，不可取消。");return;}state.order=null;announce(fee===0?"已免费取消跟练预约。":"已取消跟练预约，收取取消费 "+formatMoney(fee)+"（演示）。");log("取消跟练预约，取消费 "+formatMoney(fee)+"。");renderAll();}
+function rescheduleOrder(){const o=state.order;if(!o||o.stage!==0){announce("仅待上课订单可改期。");return;}if(o.courseId!==state.courseId){announce("请先回到原课程再改期。");return;}if(!state.slotKey){announce("请先在时段区选择新时段，再点改期。");return;}const[day,time]=state.slotKey.split("|");if(slotState(Number(day),time)!=="free"){announce("新时段已被占用，改期失败。");renderAll();return;}o.day=Number(day);o.time=time;o.slotKey=slotKeyOf(o.courseId,o.day,time);announce("跟练已改期到 "+dateLabel(o.day,time));log("跟练改期到 "+dateLabel(o.day,time)+"。");renderAll();}
 function advanceClock(hours){state.clockOffsetHours+=hours;announce("模拟时钟已推进 "+hours+" 小时。");renderAll();}
 function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
-function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const btns=[...grid.querySelectorAll(".slot:not(:disabled)")];const idx=btns.indexOf(document.activeElement);if(idx<0)return;let next=null;if(ev.key==="ArrowRight"||ev.key==="ArrowDown")next=btns[Math.min(btns.length-1,idx+1)];else if(ev.key==="ArrowLeft"||ev.key==="ArrowUp")next=btns[Math.max(0,idx-1)];if(next){ev.preventDefault();next.focus();}}
+function onSlotKeydown(ev){
+  const grid=ev.currentTarget.closest(".slots");
+  const buttons=[...grid.querySelectorAll(".slot")];
+  const start=buttons.indexOf(ev.currentTarget);
+  const columns=getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  const step={ArrowRight:1,ArrowDown:columns,ArrowLeft:-1,ArrowUp:-columns,Home:1,End:-1}[ev.key];
+  if(!step||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+  ev.preventDefault();
+  const next=ev.key==="Home"?0:ev.key==="End"?buttons.length-1:start+step;
+  for(let i=next;i>=0&&i<buttons.length;i+=step){
+    if(buttons[i].disabled)continue;
+    ev.currentTarget.tabIndex=-1;
+    buttons[i].tabIndex=0;
+    buttons[i].focus();
+    break;
+  }
+}
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
-function poseSvg(){const cur=currentPose();const name=cur?cur.name:"序列完成";const lean=cur?(cur.index%5-2)*7:0;const breathCls=state.breathing?' class="breath"':"";return '<svg viewBox="0 0 120 120" role="img" aria-label="体式示意占位图（非真实教学图）"><line x1="14" y1="104" x2="106" y2="104" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/><g'+breathCls+'><circle cx="60" cy="52" r="26" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" opacity="0.65"/></g><g transform="rotate('+lean+' 60 104)" stroke="var(--accent-dark)" stroke-width="4" stroke-linecap="round" fill="none"><circle cx="60" cy="30" r="7" fill="var(--accent-dark)" stroke="none"/><path d="M60 38 V72 M60 48 L40 62 M60 48 L80 62 M60 72 L46 102 M60 72 L74 102"/></g></svg><p class="hint">当前体式：'+escapeHtml(name)+(cur?"（第 "+(cur.index+1)+" 个）":"")+" · 保持 "+state.holdSeconds+" 秒 · 呼吸节奏示意"+(state.breathing?"开（吸气放大 / 呼气缩小）":"关")+"（SVG 占位示意）</p>";}
-function renderStage(){$("stage-view").innerHTML=poseSvg();$("hold-hint").textContent="单体式保持 "+state.holdSeconds+" 秒（"+PARAMS.holdMin+"–"+PARAMS.holdMax+" 秒，步进 "+PARAMS.holdStep+" 秒）";$("hold-minus").disabled=state.holdSeconds<=PARAMS.holdMin;$("hold-plus").disabled=state.holdSeconds>=PARAMS.holdMax;const b=$("breathing");b.setAttribute("aria-pressed",String(state.breathing));b.textContent="呼吸节奏："+(state.breathing?"开":"关");}
+// 体式名称对应独立图标，不依据数组次序旋转同一张图。
+const FIGURES={
+  "山式":[120,38,"M120 53V84","M112 55L109 90M115 83L114 133H109","M129 55L132 90M125 83L126 133H131"],
+  "猫牛式":[159,92,"M109 96Q125 74 145 86","M140 88L137 134H144M107 96L103 130H78","M149 89L151 134H158M115 95L114 132H89"],
+  "下犬式":[92,112,"M100 99L127 76","M100 98L69 133H63M127 77L154 133H160","M97 102L77 134H70M130 77L165 134H171"],
+  "战士一式":[128,49,"M125 64L115 95","M119 64L109 32 115 19M115 94L86 132H77","M134 66L140 36 134 20M117 94L151 97 151 133H160"],
+  "战士二式":[126,50,"M119 64L118 96","M115 65H72M118 95L80 133H71","M122 65H166M120 95H154L157 133H165"],
+  "三角式":[152,71,"M141 78L107 91","M140 79V32M108 91L73 133H65","M142 78L149 126M110 91L153 133H160"],
+  "树式":[120,44,"M120 58L119 87","M114 59L103 36 119 18M117 85L114 133H109","M126 59L137 36 121 18M122 86L144 104 121 112"],
+  "眼镜蛇式":[163,78,"M124 125Q152 121 156 93","M151 97L142 133H151M126 125L98 128 65 131","M160 97L155 134H166M126 127L99 133H75"],
+  "桥式":[181,127,"M165 129L126 108","M162 129L120 132M130 108L99 99 91 133H81","M161 131L118 134M123 108L92 102 82 133H73"],
+  "婴儿式":[145,126,"M94 111Q115 98 132 117","M128 117L151 132H179M96 110L121 128 76 129","M134 119L153 134H185M95 115L121 133H69"],
+  "坐姿前屈":[158,109,"M99 127Q108 96 142 107","M132 106L161 111 172 118M99 126L164 127 168 118","M131 111L147 114 174 119M98 131L173 132 177 120"],
+  "仰卧扭转":[172,126,"M157 126L119 122","M152 125L143 99 126 88M120 121L59 131","M156 127L177 134H196M118 124L97 105 77 124"],
+  "平板式":[174,94,"M158 101L117 111","M153 103L152 133H159M118 111L59 126 63 134","M163 103L163 134H171M118 113L65 130 70 134"],
+  "船式":[78,79,"M87 90L115 130","M86 93L135 91M114 129L148 82 157 77","M90 97L138 97M120 129L155 87 164 83"],
+  "鸽子式":[135,74,"M132 89L117 127","M125 94L105 133H114M119 126L61 132H52","M136 94L149 133H159M119 129L151 120 131 134"],
+  "摊尸式":[181,126,"M164 128H123","M158 127L132 109 118 110M125 127L64 124 57 120","M161 129L137 134H119M122 130L62 134H54"]
+};
+function poseSvg(cur){
+  if(!cur)return '<p class="finished">本节序列已全部勾选</p>';
+  const [x,y,torso,back,front]=FIGURES[cur.name];
+  return '<svg viewBox="0 0 240 150" role="img" aria-label="'+cur.name+' · 体式图标">'
+    +'<circle class="breath" cx="120" cy="79" r="55" fill="#d4e8cd"/>'
+    +'<circle cx="175" cy="34" r="12" fill="#efbe7c"/>'
+    +'<path fill="#b9d2bf" d="M0 122Q49 99 95 123T240 108V150H0Z"/>'
+    +'<path fill="#8bbaa8" d="M0 134Q70 151 151 127T240 124V150H0Z"/>'
+    +'<path stroke="#326655" stroke-width="2" d="M36 138H204"/>'
+    +'<g class="figure" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+    +'<path d="'+back+'" stroke="#598579" stroke-width="7"/>'
+    +'<path d="'+torso+'" stroke="#205f54" stroke-width="14"/>'
+    +'<path d="'+front+'" stroke="#143e39" stroke-width="7"/>'
+    +'<circle cx="'+x+'" cy="'+y+'" r="8.5" fill="#b0603e"/></g></svg>';
+}
+let holdTimer=null,visible=!("IntersectionObserver" in window);
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+function updateCounter(){
+  const h=state.hold;
+  clearTimeout(holdTimer);holdTimer=null;
+  if(h.phase==="running"){
+    h.ms=Math.max(0,h.deadline-performance.now());
+    if(!h.ms){
+      h.phase="done";
+      announce("模拟倒计时结束，可自行勾选本项。");
+    }else holdTimer=setTimeout(updateCounter,Math.ceil(h.ms%1000||1000));
+  }
+  const running=h.phase==="running",active=!!currentPose();
+  $("time-left").textContent=String(Math.ceil(h.ms/1000))+" 秒";
+  $("hold-play").textContent=({running:"暂停",paused:"继续",done:"重新计时",ready:"开始计时"})[h.phase];
+  $("hold-play").disabled=!active;
+  $("hold-reset").disabled=!active||h.phase==="ready";
+  $("hold-minus").disabled=running||state.holdSeconds<=PARAMS.holdMin;
+  $("hold-plus").disabled=running||state.holdSeconds>=PARAMS.holdMax;
+  $("hold-hint").textContent=h.phase==="done"?"计时结束，进度由你勾选。":
+    "模拟时长 "+state.holdSeconds+" 秒 · "+(running?"计时中":h.phase==="paused"?"已暂停":"可在 10 至 90 秒间调整");
+}
+function resetHold(){
+  state.hold={phase:"ready",ms:state.holdSeconds*1000,deadline:0};
+  updateCounter();
+}
+function toggleHold(){
+  const h=state.hold;
+  if(!currentPose())return;
+  if(h.phase==="running"){
+    h.ms=Math.max(0,h.deadline-performance.now());
+    h.phase=h.ms?"paused":"done";
+  }else{
+    if(h.phase==="done")h.ms=state.holdSeconds*1000;
+    h.phase="running";h.deadline=performance.now()+h.ms;
+  }
+  updateCounter();
+}
+function syncBreath(){
+  const active=state.breathing&&!!currentPose();
+  const enabled=active&&!still.matches;
+  const stage=$("stage-view");
+  stage.classList.toggle("breathing",enabled);
+  stage.classList.toggle("suspended",!visible||document.hidden);
+  $("breathing").disabled=!currentPose();
+  $("breathing").setAttribute("aria-pressed",String(active));
+  $("breath-label").textContent=active?(enabled?"光圈按节奏变化":"系统减少动效 · 光圈保持静态"):"光圈关闭";
+}
+function renderStage(){
+  const cur=currentPose(),name=cur?cur.name:"序列完成";
+  const key=state.courseId+":"+(cur?.index??"end")+":"+state.holdSeconds;
+  const stage=$("stage-view"),focused=document.activeElement;
+  if(stage.dataset.figureName!==name){
+    stage.dataset.figureName=name;
+    stage.innerHTML=poseSvg(cur);
+    $("pose-name").textContent=name;
+  }
+  if(!state.hold||state.hold.key!==key){
+    resetHold();state.hold.key=key;
+  }
+  syncBreath();
+  if(focused?.disabled&&focused.closest(".hold-controls"))$("hold-play").focus({preventScroll:true});
+}
+$("hold-play").addEventListener("click",toggleHold);
+$("hold-reset").addEventListener("click",()=>{
+  state.hold=null;renderStage();
+  $("hold-play").focus({preventScroll:true});
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&state.hold.phase==="running")toggleHold();
+  syncBreath();
+});
+still.addEventListener("change",syncBreath);
+if("IntersectionObserver" in window){
+  new IntersectionObserver(entries=>{
+    visible=entries[entries.length-1].isIntersecting;
+    syncBreath();
+  }).observe($("stage-view"));
+}
 function renderCourses(){$("style-chips").innerHTML=STYLES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.style===s)+'" data-style="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));const list=sortCourses(filterCourses());$("courses").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.courseId===c.id)+'" data-course="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.style+" · 强度"+c.intensity+" · "+c.durationMin+" 分钟 · "+c.poseCount+" 个体式</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的课程，请放宽条件。</p>';document.querySelectorAll("[data-course]").forEach(b=>b.addEventListener("click",()=>selectCourse(b.dataset.course)));const cur=courseById(state.courseId);$("course-hint").textContent="当前选择："+cur.name+"（"+cur.style+" · 强度"+cur.intensity+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
-function renderPoses(){const course=courseById(state.courseId);const p=poseProgress();const cur=currentPose();const done=doneSet(course.id);let html='<p class="hint">'+escapeHtml(course.name)+' 体式序列：已完成 '+p.done+"/"+p.total+' 个，进度 '+p.pct+'%。虚线框为当前体式。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="体式序列进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';posesOf(course).forEach((name,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-pose="'+i+'" aria-label="体式 '+escapeHtml(name)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+'"><b>'+escapeHtml(name)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+"</span></button>";});html+="</div>";$("poses-area").innerHTML=html;document.querySelectorAll("[data-pose]").forEach(b=>b.addEventListener("click",()=>togglePose(Number(b.dataset.pose))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(course.id);$("checkin-hint").textContent="须先勾选至少一个体式才能打卡；本课程已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
+function renderPoses(){const course=courseById(state.courseId);const p=poseProgress();const cur=currentPose();const done=doneSet(course.id);let html='<p class="hint">'+escapeHtml(course.name)+' 体式序列：已完成 '+p.done+"/"+p.total+' 个，进度 '+p.pct+'%。虚线框为当前体式。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="体式序列进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';posesOf(course).forEach((name,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-pose="'+i+'" aria-label="体式 '+escapeHtml(name)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+'"><b>'+escapeHtml(name)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前体式":"未完成")+"</span></button>";});html+="</div>";$("poses-area").innerHTML=html;$("poses-area").querySelectorAll("button[data-pose]").forEach(b=>b.addEventListener("click",()=>togglePose(Number(b.dataset.pose))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(course.id);$("checkin-hint").textContent="须先勾选至少一个体式才能打卡；本课程已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
 function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
-function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+courseById(state.courseId).name+"未来 "+PARAMS.days+" 天。";let html="";for(let d=0;d<PARAMS.days;d++)for(const t of PARAMS.slotTimes){const st=slotState(d,t);const key=d+"|"+t;const label=st==="past"?"已过":st==="taken"?"已被约":st==="mine"?"我的预约":"可约";html+='<button type="button" class="slot'+(st!=="free"?" full":"")+'" aria-pressed="'+(state.slotKey===key)+'" '+(st!=="free"?"disabled":"")+' data-slot="'+key+'"><b>'+dateLabel(d,t)+"</b><span>"+label+"</span></button>";}$("slots").innerHTML=html;$("slots").querySelectorAll("[data-slot]").forEach(b=>{b.addEventListener("click",()=>{const[d,t]=b.dataset.slot.split("|");selectSlot(Number(d),t);});b.addEventListener("keydown",onSlotKeydown);});}
+function renderSlots(){
+  const grid=$("slots"),first=firstDay();
+  $("clock-hint").textContent="模拟时钟 +"+state.clockOffsetHours+" 小时 · "+courseById(state.courseId).name+" · 未来 "+PARAMS.days+" 天";
+  if(grid.dataset.firstDay!==String(first)){
+    grid.dataset.firstDay=String(first);
+    const cells=document.createDocumentFragment();
+    for(let d=first;d<first+PARAMS.days;d++)for(const time of PARAMS.slotTimes){
+      const button=document.createElement("button");
+      button.type="button";button.className="slot";button.dataset.slot=d+"|"+time;
+      const date=document.createElement("b");date.textContent=dateLabel(d,time);
+      button.append(date,document.createElement("span"));
+      button.addEventListener("click",()=>selectSlot(d,time));
+      button.addEventListener("keydown",onSlotKeydown);
+      cells.append(button);
+    }
+    grid.replaceChildren(cells);
+  }
+  let selected=null,available=null;
+  for(const button of grid.children){
+    const [day,time]=button.dataset.slot.split("|");
+    const status=slotState(Number(day),time);
+    const active=status==="free"&&state.slotKey===button.dataset.slot;
+    button.disabled=status!=="free";
+    button.classList.toggle("full",button.disabled);
+    button.setAttribute("aria-pressed",String(active));
+    const label={past:"已过",taken:"已被约",mine:"我的预约",free:active?"已选":"可约"}[status];
+    if(button.lastChild.textContent!==label)button.lastChild.textContent=label;
+    button.tabIndex=-1;
+    if(active)selected=button;
+    if(!available&&!button.disabled)available=button;
+  }
+  if(!selected)state.slotKey=null;
+  const entry=selected||available;
+  if(entry)entry.tabIndex=0;
+}
 function renderQuote(){const q=computeQuote();const course=courseById(state.courseId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(course.name)+" 单节价</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+q.count+" 节 × "+Math.round(q.discount*100)+"%）</td><td>"+formatMoney(q.packCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"（一次性）</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（折合每节 '+formatMoney(q.perLessonCents)+'）</td><td>'+formatMoney(q.totalCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
 function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
 function renderOrder(){const el=$("order");const o=state.order;let html="";if(o){const course=courseById(o.courseId);const fee=cancelFeeCents();html+="<p><b>"+escapeHtml(course.name)+" · "+packageById(o.packageId).name+"</b><br>"+dateLabel(o.day,o.time)+" · 预约时体式 "+o.posesDone+"/"+o.posesTotal+" · 保持 "+o.holdSeconds+" 秒 · 合计 "+formatMoney(o.totalCents)+"<br>课时包剩余 "+o.remaining+" 节</p>"+stageHtml(o.stage);if(o.stage===3)html+='<div class="card">课后反馈（脚本模拟）：序列完成度不错，建议下一轮在下犬式多停留两个呼吸再进入串联。已扣减 1 节，课时包剩余 '+o.remaining+" 节。</div>";html+='<div class="row">';if(o.stage<3)html+='<button class="act primary" type="button" id="advance">模拟推进：'+STAGES[o.stage+1]+"</button>";if(o.stage===0)html+='<button class="act" type="button" id="reschedule">改期到所选时段</button>';if(o.stage<3)html+='<button class="act" type="button" id="cancel" '+(fee<0?"disabled":"")+">取消预约"+(fee>0?"（收 "+formatMoney(fee)+"）":fee===0?"（免费）":"（已开始不可取消）")+"</button>";html+="</div>";}
-el.innerHTML=html||'<p class="hint">尚未预约跟练。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs)rs.addEventListener("click",rescheduleOrder);const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
-function renderAll(){renderCourses();renderStage();renderPoses();renderOptions();renderSlots();renderQuote();renderOrder();}
+el.innerHTML=html||'<p class="hint">尚未预约跟练。</p>';const adv=$("advance");if(adv)adv.addEventListener("click",advanceOrder);const rs=$("reschedule");if(rs){
+  rs.disabled=o.courseId!==state.courseId;
+  if(rs.disabled){
+    const back=document.createElement("button");
+    back.type="button";back.className="act";
+    back.textContent="回到「"+courseById(o.courseId).name+"」选时段";
+    back.addEventListener("click",()=>{
+      selectCourse(o.courseId);
+      ($("slots").querySelector("button[tabindex='0']")||$("simulate")).focus();
+    });
+    rs.after(back);
+  }
+  rs.addEventListener("click",rescheduleOrder);
+}const cc=$("cancel");if(cc)cc.addEventListener("click",cancelOrder);$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-style","data-course","data-pose","data-checkin","data-package","data-addon"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  $("intensity").value=state.intensity;
+  $("duration-cap").value=String(state.durationCap);
+  $("sort").value=state.sort;
+  renderCourses();renderStage();renderPoses();renderOptions();renderSlots();renderQuote();renderOrder();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$("h-order");
+  if(target)target.focus({preventScroll:true});
+}
 $("intensity").addEventListener("change",e=>setIntensity(e.target.value));
 $("duration-cap").addEventListener("change",e=>setDurationCap(e.target.value));
 $("sort").addEventListener("change",e=>setSort(e.target.value));
