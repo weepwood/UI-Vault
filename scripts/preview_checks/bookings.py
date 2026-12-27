@@ -303,3 +303,49 @@ async def verify_florist(frame, asset_id):
         await frame.locator("#advanceBtn").press("Enter")
     await expect(frame.locator("#orderBox")).to_contain_text("已送达")
     await expect(frame.locator("#orderBox .card")).to_contain_text("卡片测试")
+
+
+async def verify_renovation(frame, asset_id):
+    for layout, count in (("one", 5), ("two", 6), ("three", 9), ("four", 10)):
+        chip = frame.locator(f'[data-layout="{layout}"]')
+        await chip.press("Enter")
+        await expect(chip).to_be_focused()
+        await expect(frame.locator("[data-room]")).to_have_count(count)
+        assert await frame.evaluate("""() => [...document.querySelectorAll('[data-room]')].every(
+            b=>b.offsetWidth>=40 && b.offsetHeight>=44 && b.scrollWidth<=b.offsetWidth)""")
+    room = frame.locator('[data-room="c"]')
+    quote = await frame.evaluate("computeQuote().total")
+    await room.press("Enter")
+    await expect(room).to_be_focused()
+    await expect(frame.locator('[data-kind="bedroom"][aria-pressed="false"]')).to_have_count(4)
+    assert await frame.evaluate("computeQuote().total") < quote
+    await frame.locator('[data-space="bedroom"]').press("Space")
+    assert await frame.evaluate("computeQuote().total") == quote
+    for _ in range(6):
+        await frame.locator("#clockDayBtn").press("Enter")
+    assert await frame.evaluate("firstDay()===6")
+    booked = await pick_day(frame)
+    assert booked[0] >= 6
+    await frame.locator("#orderBtn").press("Enter")
+    await expect(frame.locator(".slot.mine")).to_be_disabled()
+    new = await pick_day(frame, last=True)
+    await frame.locator("#rescheduleBtn").press("Enter")
+    assert await frame.evaluate("[state.order.day,state.order.hour]") == new != booked
+    await frame.locator('[data-room="p"]').press("Enter")
+    assert await frame.evaluate("computeQuote().total") > quote
+    await frame.locator("#advanceBtn").press("Enter")
+    for stage in range(6):
+        advance, accept = frame.locator("#advanceBtn"), frame.locator("#acceptBtn")
+        await expect(advance).to_be_disabled()
+        if stage in (1, 2):
+            await expect(accept).to_be_disabled()
+            await frame.locator("#confirmExtraBtn" if stage == 1 else "#rejectExtraBtn").press("Enter")
+        await expect(accept).to_be_focused()
+        await accept.press("Enter")
+        await expect(advance).to_be_focused()
+        await advance.press("Enter")
+    await expect(frame.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "100")
+    assert await frame.evaluate("orderTotalCents(state.order)") == quote + 185000
+    await pick_day(frame)
+    await frame.locator("#orderBtn").press("Enter")
+    assert await frame.evaluate("state.order.stageIndex===-1 && state.order.extras.length===0")

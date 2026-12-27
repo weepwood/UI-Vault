@@ -109,6 +109,7 @@ CHECKS = {
     "progress-bar-lab": feedback.verify_progress_bar,
     "radio-group-lab": controls.verify_radio_group,
     "rare-interactions": workspaces.verify_rare_interactions,
+    "renovation-lab": bookings.verify_renovation,
     "rich-text-toolbar-lab": editors.verify_rich_text_toolbar,
     "screenshot-beautify-lab": motion.verify_screenshot_beautify,
     "scroll-velocity-lab": motion.verify_scroll_velocity,
