@@ -28,7 +28,7 @@
     } else if (!pattern.characteristics) {
       // Frame Lab stores notes in cards. Client examples already have structured
       // lists in pattern-data, so don't repeat those lists as generic cards.
-      for (const card of panel?.querySelectorAll(':scope > .grid > .card') || []) {
+      for (const card of panel?.querySelectorAll(':scope > .grid > .card, :scope > .reference-details > .reference-token') || []) {
         const code = text(card.querySelector('pre code, pre'));
         sections.push({
           title: text(card.querySelector('h2')),
@@ -133,12 +133,12 @@
     }
 
     document.addEventListener('click', async event => {
-      const button = event.target.closest('[data-copy], #copy-tokens, #copy');
+      const button = event.target.closest('[data-copy], #copy-tokens, #copy, #copy-frame');
       if (!button) return;
       const id = ++operation;
       document.getElementById('atlas-manual-copy')?.remove();
       const atlas = readData('atlas-data');
-      const value = button.dataset.copy ?? (atlas ? JSON.stringify(tokenData(atlas), null, 2) :
+      const value = button.dataset.copy ?? button.dataset.preview ?? (atlas ? JSON.stringify(tokenData(atlas), null, 2) :
         text(document.getElementById('tokens')));
       if (!value) {
         announce('未找到可复制的内容', 'error');
@@ -148,12 +148,137 @@
         await navigator.clipboard.writeText(value);
         if (operation === id) announce(button.dataset.copy ? value + ' 已复制到剪贴板' : 'JSON 已复制到剪贴板', 'success');
       } catch {
-        if (operation === id && button.getClientRects().length) manualCopy(button, value);
+        if (operation === id && button.getClientRects().length && (!button.dataset.preview || button.dataset.preview === value)) {
+          manualCopy(button, value);
+        }
       }
     });
   }
 
+  function enableFrameLab(mock) {
+    const nav = [...mock.querySelectorAll('[data-tab]')];
+    const heading = mock.querySelector('#page-title');
+    const rows = mock.querySelector('#rows');
+    const total = mock.querySelector('#total');
+    const add = mock.querySelector('#add-row');
+    const metrics = mock.querySelector('.metrics');
+    const original = JSON.parse(text(document.getElementById('tokens')));
+    const initialTitle = heading.textContent;
+    const settings = document.createElement('section');
+    settings.className = 'frame-settings';
+    settings.setAttribute('aria-label', '外观设置');
+    settings.hidden = true;
+    settings.innerHTML = [
+      '<div class="frame-setting">',
+      '  <label for="accent-picker">强调色</label>',
+      '  <div><input id="accent-picker" type="color"><input id="at-accent-value" aria-label="十六进制色值" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="accent-help"></div>',
+      '  <small id="accent-help">输入 # 与 6 位十六进制数字</small>',
+      '</div>',
+      '<div class="frame-setting">',
+      '  <label for="radius">圆角 <output for="radius"></output></label>',
+      '  <input id="radius" type="range" min="0" max="32" step="1">',
+      '</div>',
+      '<button type="button" id="reset-frame">还原原始参数</button>',
+      '<button type="button" id="copy-frame">复制当前参数</button>',
+    ].join('');
+    heading.after(settings);
+    const picker = settings.querySelector('#accent-picker');
+    const value = settings.querySelector('#at-accent-value');
+    const radius = settings.querySelector('#radius');
+    const output = settings.querySelector('output');
+    const copy = settings.querySelector('#copy-frame');
+    const next = { ...original, colors: [...original.colors] };
+
+    function refresh() {
+      const color = picker.value.toUpperCase();
+      const [r, g, b] = color.slice(1).match(/../g).map(hex => {
+        const channel = parseInt(hex, 16) / 255;
+        return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      });
+      const luminance = .2126 * r + .7152 * g + .0722 * b;
+      // Choose the higher-contrast foreground without changing the sample color.
+      const black = (luminance + .05) / .05;
+      const white = 1.05 / (luminance + .05);
+      mock.style.setProperty('--frame-ink', black >= white ? '#000' : '#fff');
+      mock.style.setProperty('--fa', color);
+      mock.style.setProperty('--fr', radius.value + 'px');
+      next.colors[3] = color;
+      next.radius = Number(radius.value);
+      output.textContent = radius.value + ' px';
+      radius.setAttribute('aria-valuetext', output.textContent);
+      copy.dataset.preview = JSON.stringify(next, null, 2);
+      settings.querySelector('#atlas-manual-copy')?.remove();
+    }
+
+    function setColor(color) {
+      picker.value = color;
+      value.value = color.toUpperCase();
+      value.removeAttribute('aria-invalid');
+      settings.querySelector('#accent-help').textContent = '输入 # 与 6 位十六进制数字';
+      copy.disabled = false;
+      refresh();
+    }
+    function reset() {
+      radius.value = original.radius;
+      setColor(original.colors[3]);
+    }
+    value.addEventListener('input', () => {
+      const valid = /^#[a-f0-9]{6}$/i.test(value.value);
+      value.setAttribute('aria-invalid', String(!valid));
+      copy.disabled = !valid;
+      settings.querySelector('#accent-help').textContent = valid ? '输入 # 与 6 位十六进制数字' : '格式不正确，例如 #0055AA';
+      settings.querySelector('#atlas-manual-copy')?.remove();
+      if (valid) {
+        picker.value = value.value;
+        refresh();
+      }
+    });
+    picker.addEventListener('input', () => setColor(picker.value));
+    radius.addEventListener('input', refresh);
+    settings.querySelector('#reset-frame').addEventListener('click', reset);
+    reset();
+
+    const live = document.createElement('span');
+    live.className = 'frame-note';
+    live.setAttribute('role', 'status');
+    add.before(live);
+    function select(tab) {
+      nav.forEach(button => {
+        button.classList.toggle('active', button === tab);
+        button.setAttribute('aria-pressed', String(button === tab));
+      });
+      const projects = tab.dataset.tab === '项目';
+      const editing = tab.dataset.tab === '设置';
+      heading.textContent = editing ? '外观设置' : projects ? '待办项目' : initialTitle;
+      live.textContent = '';
+      settings.hidden = !editing;
+      metrics.hidden = projects;
+      rows.hidden = editing;
+      for (const row of rows.children) {
+        row.hidden = projects && text(row.querySelector('small')).startsWith('已完成');
+      }
+    }
+    nav.forEach(button => button.addEventListener('click', () => select(button)));
+    select(nav[0]);
+
+    add.addEventListener('click', () => {
+      if (!settings.hidden) select(nav[0]);
+      const n = Number(total.textContent) + 1;
+      total.textContent = String(n).padStart(2, '0');
+      const row = document.createElement('div');
+      const label = document.createElement('span');
+      const status = document.createElement('small');
+      label.textContent = '新建规范项 ' + n;
+      status.textContent = '待评审';
+      row.append(label, status);
+      rows.prepend(row);
+      live.textContent = '已添加规范项 ' + n;
+    });
+  }
+
   function init() {
+    const frame = document.querySelector('body[data-reference-shell="frame"] .mock');
+    if (frame) enableFrameLab(frame);
     const menu = document.querySelector('details.reference-menu');
     if (embedded) connectWorkbench();
     else if (menu) enableReferenceMenu(menu);
