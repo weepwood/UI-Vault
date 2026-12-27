@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 import {gzipSync} from 'node:zlib';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {aiMetrics,computeMetrics,datasets,distribution,origin,startupPayload} from '../scripts/lib/workbench-baseline.mjs';
-import {blockServiceWorkers,cancellation,fixturePath,installObservers,observeSourceRequest} from '../scripts/lib/workbench-browser.mjs';
+import {blockServiceWorkers,cancellation,fixturePath,installObservers,observeSourceRequest,registerFixtureRoute} from '../scripts/lib/workbench-browser.mjs';
 
 test('最近秩分位数排除空数据，保留样本顺序，不使用耗时阈值',()=>{
   const values=Array.from({length:20},(_,i)=>20-i);
@@ -180,6 +180,42 @@ test('离线测量在沙箱内不触发 serviceWorker getter，同时阻止正�
     runInNewContext('('+blockServiceWorkers.toString()+')()',globals);
   }
   assert.equal(await new ServiceWorkerContainer().register('/sw.js'),undefined);
+});
+
+test('离线夹具在并发响应和收尾期间新来的请求都完成后才注销路由',async()=>{
+  const events=[];
+  let handle;
+  const owner={
+    route:async(pattern,handler)=>{assert.equal(pattern,'**/*');handle=handler;},
+    unrouteAll:async options=>{assert.deepEqual(options,{behavior:'wait'});events.push('drained');}
+  };
+  const release=await registerFixtureRoute(owner,'**/*',async request=>{
+    events.push(await request.promise);
+  });
+  const fast=Promise.withResolvers(),slow=Promise.withResolvers(),late=Promise.withResolvers();
+  const first=handle(fast),second=handle(slow);
+  const draining=release();
+  fast.resolve('fast');
+  await first;
+  const third=handle(late);
+  slow.resolve('slow');
+  await second;
+  assert.deepEqual(events,['fast','slow']);
+  late.resolve('late');
+  await Promise.all([third,draining]);
+  assert.deepEqual(events,['fast','slow','late','drained']);
+});
+
+test('离线夹具保留响应错误且失败的回调不会阻塞注销',async()=>{
+  let handle,drained=false;
+  const owner={
+    route:async(_pattern,handler)=>{handle=handler;},
+    unrouteAll:async()=>{drained=true;}
+  };
+  const release=await registerFixtureRoute(owner,'**/*',async()=>{throw Error('响应失败');});
+  await assert.rejects(handle(),/响应失败/);
+  await release();
+  assert.equal(drained,true);
 });
 
 test('暂扣源码的路由仅收尾一次，夹具清理不计为应用取消，异常时也能释放',async()=>{

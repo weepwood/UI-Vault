@@ -133,6 +133,25 @@ export function observeSourceRequest(target){
   };
 }
 
+// 每个夹具独占一页或一个上下文。Playwright 1.55 的 unrouteAll 会先移除路由，
+// 此时首个回调结束就可能让其他未响应的请求自动继续。先等它们及期间新来的请求完成。
+export async function registerFixtureRoute(owner,pattern,handler){
+  const active=new Set();
+  await owner.route(pattern,async route=>{
+    const done=Promise.withResolvers();
+    active.add(done.promise);
+    try{return await handler(route);}
+    finally{
+      active.delete(done.promise);
+      done.resolve();
+    }
+  });
+  return async()=>{
+    while(active.size)await Promise.all(active);
+    await owner.unrouteAll({behavior:'wait'});
+  };
+}
+
 // 仅在最后一次试验暂扣源码响应。
 export async function cancellation(page,current,previous){
   // 概览挂载 AIContextPanel，也可能读取同一份文件。先离开概览，再只观察源码标签的请求。
@@ -150,7 +169,7 @@ export async function cancellation(page,current,previous){
     // 已在页面内记录完主动取消（或超时）。结束被暂扣的请求，不再转交给离线文件路由。
     await route.abort('aborted');
   };
-  await page.route(url,pause);
+  const release=await registerFixtureRoute(page,url,pause);
   try{
     await page.evaluate(observeSourceRequest,url);
     await page.locator('#tab-source').click();
@@ -172,7 +191,7 @@ export async function cancellation(page,current,previous){
   }finally{
     gate.resolve();
     // 该页只注册这个临时路由。等回调结束，再让外层关闭上下文。全程保留 context 的离线拦截。
-    try{await page.unrouteAll({behavior:'wait'});}
+    try{await release();}
     finally{await page.evaluate(()=>window.__vaultMeasure.restore?.());}
   }
 }
@@ -188,9 +207,10 @@ async function runScenario(browser,data,row){
     const context=await browser.newContext(browserSettings);
     const details=[];
     let textStarted=false,fullRequests=0,interacting=false;
+    let release;
     try{
       await context.addInitScript(blockServiceWorkers);
-      await context.route('**/*',async route=>{
+      release=await registerFixtureRoute(context,'**/*',async route=>{
         const url=route.request().url();
         const path=fixturePath(url,allowed);
         // 正常路径应先拿到当前桶，首次自由文本查询才读完整清单。回退会改变测量口径。
@@ -239,7 +259,7 @@ async function runScenario(browser,data,row){
       result.status=errors.length?'page-errors':'measured';
     }finally{
       // 先等离线夹具完成在途响应，避免冷启动首行刚出现时仍有字体或预览文件在读取。
-      try{await context.unrouteAll({behavior:'wait'});}
+      try{await release?.();}
       finally{await context.close();}
     }
   }

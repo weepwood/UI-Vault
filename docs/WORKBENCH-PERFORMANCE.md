@@ -26,7 +26,7 @@ node scripts/measure-workbench.mjs --dist --browser --json > /tmp/ui-vault-run-2
 
 ## 数据和比较口径
 
-`environment` 记录 UTC 日期、Git 短哈希、平台、CPU、Node、浏览器版本和视口配置。未能启动浏览器时版本为空，视口仅为目标设置。每组的 `transfer.fingerprint` 由实际测量文件的路径、长度、gzip 大小和 SHA-256 生成。优先核对构建、输入文件、查询序列、命中 ID 摘要、各分面选项数和 AI 读取结果，随后比较时长。
+`environment` 记录 UTC 日期、Git 短哈希、平台、CPU、Node、浏览器版本和视口配置。未能启动浏览器时版本为空，视口仅为目标设置。每组的 `transfer.fingerprint` 由实际测量文件的路径、长度、gzip 大小和 SHA-256 生成。Node 自带的压缩库版本可能改变 gzip 大小及指纹。跨版本时逐文件比对路径、原始字节数和 SHA-256，同一版本再比较压缩量。优先核对构建、输入文件、查询序列、命中 ID 摘要、各分面选项数和 AI 读取结果，随后比较时长。
 
 | 数据集 | 目录和查询 | 分面及分组 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ node scripts/measure-workbench.mjs --dist --browser --json > /tmp/ui-vault-run-2
 
 ## 六组指标
 
-Node 预热 2 轮，正式采样 10 轮，分位数取升序第 `ceil(n × q)` 项。每组搜索纳入 6 个查询，共 60 个样本。小样本的 P95 可能就是最大值。浏览器按 1440 × 900、zh-CN、减少动态效果运行，使用 Playwright 本地响应夹具，启用离线模式并在每个文档初始化时阻止 Service Worker 注册。沙箱子页不读取受限的 navigator.serviceWorker，保留原始页面异常记录。
+Node 预热 2 轮，正式采样 10 轮，分位数取升序第 `ceil(n × q)` 项。每组搜索纳入 6 个查询，共 60 个样本。小样本的 P95 可能就是最大值。浏览器按 1440 × 900、zh-CN、减少动态效果运行，使用 Playwright 本地响应夹具，启用离线模式并在每个文档初始化时阻止 Service Worker 注册。沙箱子页不读取受限的 navigator.serviceWorker，保留原始页面异常记录。每轮结束前保持离线路由生效，待所有在途响应和等待期间新来的请求完成后再注销路由、关闭上下文，避免并发文件读取与自动放行竞争。
 
 1. **首次打开**。从 HTML 追踪 CSS 导入及 JS 静态依赖，加上 assets.index、categories 和 projects 三份启动清单。原始响应体逐文件计字节，分别 gzip 后相加。未计响应头、字体二进制、预览内容、后加载的 Worker、preview-health、拼音、选中项的详情分片和全文清单。浏览器新建三个独立上下文，从导航时间原点量到首个目录行具备布局尺寸的首个动画帧。
 2. **目录加载**。对三份 JSON 文本计解析总耗时，单独记录资产驻留解码以及三份数据的运行时校验。磁盘读取和夹具准备均在计时外。
