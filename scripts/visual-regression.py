@@ -4290,6 +4290,33 @@ def verify_favorites_backup(browser, origin):
     print("收藏备份回归通过：版本化导出、导入校验合并去重、清空二次确认与移动端无溢出。")
 
 
+def verify_font_budget_and_delivery(browser, origin):
+    """首屏字体只请求 latin + ui-core 两档四份 WOFF2：总字节 ≤ 500 KiB，长尾与常用字兜底不随首屏加载。"""
+    expected=sorted(['975yuan-400-latin.woff2','975yuan-400-ui-core.woff2','975yuan-700-latin.woff2','975yuan-700-ui-core.woff2'])
+    for width,height in ((1440,900),(390,844)):
+        context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",locale="zh-CN",color_scheme="light")
+        try:
+            page=context.new_page()
+            errors=track_page_errors(page)
+            responses=[]
+            page.on("response",lambda r:responses.append(r) if ".woff2" in r.url else None)
+            page.goto(origin,wait_until="networkidle")
+            page.evaluate("() => document.fonts.ready")
+            names=sorted(r.url.rsplit("/",1)[-1].split("?",1)[0] for r in responses)
+            assert names==expected,names
+            assert all(r.status==200 for r in responses),[r.status for r in responses]
+            total=sum(len(r.body()) for r in responses)
+            assert 0<total<=500*1024,f"首屏字体 {total} B 超过 500 KiB"
+            loaded=page.evaluate("""() => [...document.fonts].filter(f=>f.family.includes('975 Yuan')&&f.status==='loaded').map(f=>f.family+'|'+f.weight)""")
+            assert len(loaded)==4,loaded
+            assert page.evaluate("""() => ['400 14px "975 Yuan"','700 14px "975 Yuan"'].every(f=>document.fonts.check(f,'设计资料库 全部资源 精选工作台'))"""),"首屏字体未覆盖界面文案"
+            assert "975 Yuan" in page.evaluate("getComputedStyle(document.body).fontFamily")
+            assert not errors,"字体首屏加载脚本异常："+"; ".join(errors)
+        finally:
+            context.close()
+    print("首屏字体回归通过：两档四份拉丁/核心分片，总字节低于 500 KiB。")
+
+
 def verify_material_edit_boundaries(browser, origin):
     """Invalid persisted material settings and interrupted edit transactions."""
     with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce") as context:
@@ -4980,6 +5007,7 @@ def main():
                     verify_search_syntax_and_actions,
                     verify_directory_url_state,
                     verify_favorites_backup,
+                    verify_font_budget_and_delivery,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,

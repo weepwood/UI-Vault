@@ -160,7 +160,8 @@ export async function moduleOwnership(){
   const fontScript=read('scripts/build-fonts.py');
   const fontStyle='assets/fonts/975-yuan.css';
   if(!/^OUTPUT\s*=\s*ROOT\s*\/\s*"assets"\s*\/\s*"fonts"/m.test(fontScript)||
-    !/^\s*\(OUTPUT\s*\/\s*"975-yuan\.css"\)\.write_text\(/m.test(fontScript)){
+    !/^\s*\(stage\s*\/\s*"975-yuan\.css"\)\.write_text\(/m.test(fontScript)||
+    !/^\s*\(stage\s*\/\s*"975-yuan\.css"\)\.replace\(OUTPUT\s*\/\s*"975-yuan\.css"\)/m.test(fontScript)){
     issues.push('无法核对字体样式生成路径 '+fontStyle);
   }
   files.add(fontStyle);

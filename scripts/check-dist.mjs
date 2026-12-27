@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {lstat,readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -50,7 +51,7 @@ assert.ok(publishedHTML.includes('href="./?view=settings"'),'左侧设置入口�
 assert.ok(!publishedHTML.includes('id="settings-dialog"'),'首页不应再保留设置弹窗');
 const entry=await readFile(join(out,`assets/app.${jsFingerprint}.js`),'utf8');
 assert.ok(entry.includes("./react-workbench.js?v="+jsFingerprint),'主站未加载同版本 React 组件');
-const {bundle,gzipBytes,fontBytes}=readBudgetedAssets(out);
+const {bundle,gzipBytes,fontBytes,firstScreenFontBytes}=readBudgetedAssets(out);
 const reactBundle=bundle.toString('utf8');
 assert.ok(reactBundle.length>30_000,'React 组件 bundle 缺失或异常短');
 assert.ok(!/from ['"]react(?:-dom)?(?:\/[^'"]+)?['"]/.test(reactBundle),'React 运行时不应依赖浏览器裸模块导入');
@@ -105,24 +106,36 @@ for(const p of ['assets/ui/viewport-switcher.js','assets/ui/project-dialog.js','
 // 自托管网页字体必须完整，避免 GitHub Pages 上出现字体 404 或回退到 45MB 外链 TTF。
 const fontDir=join(out,'assets/fonts');
 const fontManifest=JSON.parse(await readFile(join(fontDir,'manifest.json'),'utf8'));
-assert.equal(fontManifest.fonts.length,9,'应生成三种字重 × 三组 WOFF2 子集');
+assert.equal(fontManifest.fonts.length,8,'应生成两档字重 × 四组 WOFF2 子集');
 const fontStyles=await readFile(join(fontDir,'975-yuan.css'),'utf8');
+assert.equal(createHash('sha256').update(fontStyles).digest('hex'),fontManifest.cssSha256,'字体样式与构建清单不一致');
+const fontKeys=new Set();
 let totalFontBytes=0;
+let declaredInitialBytes=0;
 for(const font of fontManifest.fonts){
-  assert.match(font.file,/^975yuan-(400|500|700)-(latin|ui|common)[.]woff2$/);
+  assert.match(font.file,/^975yuan-(400|700)-(latin|ui-core|ui-tail|common)[.]woff2$/);
+  assert.equal(font.file,'975yuan-'+font.weight+'-'+font.group+'.woff2','字体文件与分组不一致');
   const file=join(fontDir,font.file);
   const bytes=await readFile(file);
   assert.equal(bytes.subarray(0,4).toString('ascii'),'wOF2','必须使用有效的 WOFF2 文件：'+font.file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),font.sha256,'字体内容与构建清单不一致：'+font.file);
   assert.equal(bytes.length,font.bytes,'字体大小与构建清单不一致：'+font.file);
   assert.ok(font.bytes>1000&&font.bytes<3_000_000,'子集体积异常：'+font.file);
   assert.ok(fontStyles.includes(font.file),'字体 CSS 未引用：'+font.file);
+  assert.equal(font.initial,font.group==='latin'||font.group==='ui-core','字体清单首屏标记错误：'+font.file);
+  fontKeys.add(font.weight+'/'+font.group);
   totalFontBytes+=bytes.length;
+  if(font.initial)declaredInitialBytes+=bytes.length;
+}
+for(const weight of [400,700])for(const group of ['latin','ui-core','ui-tail','common']){
+  assert.ok(fontKeys.has(weight+'/'+group),'字体清单缺少组合：'+weight+'/'+group);
 }
 assert.equal(totalFontBytes,fontBytes,'发布目录的 WOFF2 字节数与字体清单不一致');
+assert.equal(declaredInitialBytes,firstScreenFontBytes,'首屏字体字节数与字体清单不一致');
 assert.match(await readFile(join(fontDir,'OFL.txt'),'utf8'),/SIL OPEN FONT LICENSE/i,'缺少字体授权条款');
 const entryCSS=await readFile(join(out,'assets/styles.css'),'utf8');
 assert.ok(entryCSS.includes('fonts/975-yuan.css'),'主样式未引用 WOFF2 子集 CSS');
 assert.ok(!entryCSS.includes('raw.githubusercontent.com/lxgw/975Yuan'),'不应继续引用外链 TTF');
 // ZIP 只允许包含资产清单声明的文件，内容与独立入口必须一致。
 runPythonOrThrow(['scripts/build-bundles.py','--verify'],{cwd:ROOT});
-console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），WOFF2 共 ${fontBytes} B。`);
+console.log(`静态产物完整性检查成功；主包 ${bundle.length} B（gzip ${gzipBytes} B），首屏 WOFF2 ${firstScreenFontBytes} B，WOFF2 共 ${fontBytes} B。`);

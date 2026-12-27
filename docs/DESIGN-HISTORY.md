@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-24 · 字体减重：两档字重与首屏分组（Phase 1）
+
+- **问题**：三个字重 × 三组子集共 9 个 WOFF2，首屏实际加载 6 个文件约 1.09 MB，超过 500 KB 首屏字体预算。
+- **决定**：
+  - 字重由 400/500/700 收敛为两档：400 映射 `400–599`，700 映射 `600–900`；不再生成 500 子集。
+  - `ui` 拆为 `ui-core` 与 `ui-tail`：前者取入口 HTML、React 界面文案（`src/typed/components`、`react-workbench.tsx`、`useWorkbench.ts`）及资产标题/标签元数据；后者是其余公开说明与正文的字符。
+  - `manifest.json` 增加 `initial` 标记（`latin`、`ui-core` 为 true），生成器清理旧命名分片，并在生成阶段固定首屏预算 500 KiB 与总量安全上限。
+  - 性能预算扩展 `readFontBudget`：校验字体清单、首屏分组字节 ≤ 500 KiB、全量 WOFF2 ≤ 3 MiB，由 `check-dist` 与单测夹具执行；Chromium 回归新增 `verify_font_budget_and_delivery` 验证桌面/移动首屏仅请求 4 个初始分片、总字节 ≤ 500 KiB 且已加载 400/700 两档。
+- **替代**：旧的 `latin` / `ui` / `common` 三组九文件与 400–499 / 500–649 / 650–900 三档区间；`docs/FONT-OPTIMIZATION.md` 同步更新。
+- **验证**：`npm run fonts:build`（首屏 485,016 B，全量 1,611,228 B，8 文件）、`npm run check-dist`、`tests/performance-budget.test.mjs`、`verify_font_budget_and_delivery` 与布局回归通过；首屏字体请求由 6 个约 1.09 MB 降至 4 个 473.6 KiB。
+
 ## 2026-12-24 · 收藏导出 / 导入 / 清空确认（Phase 1）
 
 - **问题**：收藏只保存在当前浏览器的 `localStorage`，无法迁移或备份；也没有安全的清空入口。

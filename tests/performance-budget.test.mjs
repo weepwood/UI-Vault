@@ -50,32 +50,94 @@ function stage(t) {
   return {out, bundle, fonts};
 }
 
-test('构建产物强制存在：缺 JS 或没有 WOFF2 时不能跳过', t => {
-  const {out, bundle} = stage(t);
+function writeFontManifest(fonts, entries) {
+  writeFileSync(join(fonts, 'manifest.json'), JSON.stringify({fonts: entries}));
+}
+
+test('构建产物强制存在：缺 JS、没有 WOFF2 或缺少字体清单时不能跳过', t => {
+  const {out, bundle, fonts} = stage(t);
   assert.throws(() => readBudgetedAssets(out), {code: 'ENOENT'});
   writeFileSync(bundle, 'export {}');
   assert.throws(() => readBudgetedAssets(out), /WOFF2/);
+  writeFileSync(join(fonts, 'latin.woff2'), 'wOF2');
+  assert.throws(() => readBudgetedAssets(out), /manifest[.]json/);
+  writeFontManifest(fonts, [{file: 'latin.woff2', bytes: 4, group: 'latin', initial: true}]);
+  assert.equal(readBudgetedAssets(out).firstScreenFontBytes, 4);
 });
 
 test('预算含边界：主包 600 KiB、所有子目录字体共 3 MiB；统计真实 gzip 字节数', t => {
   const {out, bundle, fonts} = stage(t);
   const bytes = Buffer.alloc(600 * KiB, 32);
   writeFileSync(bundle, bytes);
-  writeFileSync(join(fonts, 'regular.woff2'), Buffer.alloc(2 * MiB));
+  writeFileSync(join(fonts, 'latin.woff2'), Buffer.alloc(1000));
+  writeFileSync(join(fonts, 'tail.woff2'), Buffer.alloc(2 * MiB));
   mkdirSync(join(fonts, 'nested'));
-  writeFileSync(join(fonts, 'nested', 'bold.woff2'), Buffer.alloc(MiB));
-  writeFileSync(join(fonts, 'manifest.json'), '{}');
+  writeFileSync(join(fonts, 'nested', 'common.woff2'), Buffer.alloc(MiB - 1000));
+  writeFontManifest(fonts, [
+    {file: 'latin.woff2', bytes: 1000, group: 'latin', initial: true},
+    {file: 'tail.woff2', bytes: 2 * MiB, group: 'ui-tail', initial: false},
+    {file: 'nested/common.woff2', bytes: MiB - 1000, group: 'common', initial: false},
+  ]);
   const result = readBudgetedAssets(out);
   assert.equal(result.bundle.length, bytes.length);
   assert.equal(result.gzipBytes, gzipSync(bytes).length);
   assert.equal(result.fontBytes, 3 * MiB);
+  assert.equal(result.firstScreenFontBytes, 1000);
   writeFileSync(join(fonts, 'extra.woff2'), 'x');
   assert.throws(() => readBudgetedAssets(out), /3 MiB/);
 });
 
+test('首屏字体预算只统计 initial 分组：500 KiB 含边界，长尾分片不计入', t => {
+  const {out, bundle, fonts} = stage(t);
+  writeFileSync(bundle, 'export {}');
+  const latin = 30 * KiB;
+  const core = 470 * KiB;
+  writeFileSync(join(fonts, 'latin.woff2'), Buffer.alloc(latin));
+  writeFileSync(join(fonts, 'ui-core.woff2'), Buffer.alloc(core));
+  writeFileSync(join(fonts, 'ui-tail.woff2'), Buffer.alloc(200 * KiB));
+  const entries = [
+    {file: 'latin.woff2', bytes: latin, group: 'latin', initial: true},
+    {file: 'ui-core.woff2', bytes: core, group: 'ui-core', initial: true},
+    {file: 'ui-tail.woff2', bytes: 200 * KiB, group: 'ui-tail', initial: false},
+  ];
+  writeFontManifest(fonts, entries);
+  assert.equal(readBudgetedAssets(out).firstScreenFontBytes, 500 * KiB);
+  writeFileSync(join(fonts, 'ui-core.woff2'), Buffer.alloc(core + 1));
+  entries[1].bytes = core + 1;
+  writeFontManifest(fonts, entries);
+  assert.throws(() => readBudgetedAssets(out), /首屏 WOFF2.*500 KiB/);
+});
+
+test('字体清单必须声明首屏分组，且字节字段必须是数字', t => {
+  const {out, bundle, fonts} = stage(t);
+  writeFileSync(bundle, 'export {}');
+  writeFileSync(join(fonts, 'latin.woff2'), 'wOF2');
+  writeFontManifest(fonts, [{file: 'latin.woff2', bytes: 4, group: 'latin', initial: false}]);
+  assert.throws(() => readBudgetedAssets(out), /首屏/);
+  writeFontManifest(fonts, [{file: 'latin.woff2', bytes: '4', group: 'latin', initial: true}]);
+  assert.throws(() => readBudgetedAssets(out), /字节数无效/);
+});
+
+test('字体清单不得重复、虚报字节或把首屏分组移到长尾', t => {
+  const {out, bundle, fonts} = stage(t);
+  writeFileSync(bundle, 'export {}');
+  writeFileSync(join(fonts, 'latin.woff2'), 'wOF2');
+  const file = {file:'latin.woff2', bytes:4, group:'latin', initial:true};
+  for (const [rows, expected] of [
+    [[file, file], /重复/],
+    [[{...file,bytes:1}], /实际大小/],
+    [[{...file,bytes:-4}], /字节数无效/],
+    [[{...file,initial:false}], /首屏/]
+  ]) {
+    writeFontManifest(fonts, rows);
+    assert.throws(() => readBudgetedAssets(out), expected);
+  }
+});
+
 test('主包原始大小与 gzip 大小分别强制执行', t => {
   const {out, bundle, fonts} = stage(t);
-  writeFileSync(join(fonts, 'regular.woff2'), 'wOF2');
+  writeFileSync(join(fonts, 'latin.woff2'), 'wOF2');
+  writeFontManifest(fonts, [{file: 'latin.woff2', bytes: 4, group: 'latin', initial: true}]);
   writeFileSync(bundle, Buffer.alloc(600 * KiB + 1, 32));
   assert.throws(() => readBudgetedAssets(out), /600 KiB/);
   // 固定的难压缩数据，原始体积低于 600 KiB，压缩后仍超过 192 KiB。
