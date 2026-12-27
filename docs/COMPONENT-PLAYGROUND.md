@@ -1,6 +1,6 @@
 # UI Vault 组件展示与调参
 
-公开目录统计基于提交 `fb726fb`。
+公开目录统计更新于 2026-12-27。可用 `npm run catalog:map` 复核。
 
 ## 从翻牌字幕牌开始
 
@@ -14,25 +14,25 @@
 
 ## 资产盘点
 
-按 `catalog/assets` 中每个资产 ID 计一次，项目按 `catalog/projects` 计。版本、文件、同主题备选不能混作资产数。71 个项目中有 543 条资产，471 条本地、72 条外部。默认目录收拢组件家族与同主题条目，空收藏且未选中备选时展示 402 行。检索可以定位独立 ID。
+按 `catalog/assets` 中每个资产 ID 计一次，项目按 `catalog/projects` 计。版本、文件、同主题备选不能混作资产数。83 个项目中有 561 条资产，477 条本地、84 条外部。默认目录收拢组件家族与同主题条目，空收藏且未选中备选时展示 420 行。检索可以定位独立 ID。
 
 | 类型 | 总数 | 本地 | 明示单文件复制 | 设计指南 | 主站参数 |
 |---|---:|---:|---:|---:|---:|
-| component | 297 | 292 | 287 | 291 | 23 |
+| component | 301 | 296 | 291 | 296 | 23 |
 | effect | 62 | 59 | 58 | 59 | 9 |
 | style | 58 | 55 | 0 | 55 | 0 |
 | design-style | 37 | 37 | 0 | 37 | 0 |
 | layout | 28 | 17 | 17 | 17 | 5 |
-| demo | 7 | 3 | 1 | 2 | 1 |
-| reference | 49 | 3 | 3 | 3 | 0 |
-| resource | 5 | 5 | 3 | 2 | 0 |
-| 合计 | 543 | 471 | 369 | 466 | 38 |
+| demo | 9 | 5 | 3 | 5 | 1 |
+| reference | 61 | 3 | 3 | 3 | 0 |
+| resource | 5 | 5 | 3 | 5 | 0 |
+| 合计 | 561 | 477 | 375 | 477 | 38 |
 
 ### 源码登记与交付标签
 
 - **源码浏览**有 42 项显式登记 `sourceFiles`。其中 41 项显示「源码参考」，另 1 项 Notion Design Demo 同时提供独立 ZIP，显示「可独立交付」。单文件回退读取的 `code` 不计入显式登记。
-- **独立 ZIP** 有 7 项登记 `bundleFiles`。其中 6 项各登记一个 HTML，均在 369 项 `copyable: true` 的单文件资产内。只有 Notion 登记了 9 个运行文件，需整包使用。
-- **可独立交付**按资产 ID 取两种能力的并集，共 369 + 7 − 6 = 370 项。外部 GitHub 仓库快照不计入本地独立 ZIP。标签逻辑见 [project-delivery.ts](../src/typed/core/project-delivery.ts)，集合核对见 [交付测试](../tests/project-delivery.test.mjs)。
+- **独立 ZIP** 有 7 项登记 `bundleFiles`。其中 6 项各登记一个 HTML，均在 375 项 `copyable: true` 的单文件资产内。只有 Notion 登记了 9 个运行文件，需整包使用。
+- **可独立交付**按资产 ID 取两种能力的并集，共 375 + 7 − 6 = 376 项。外部 GitHub 仓库快照不计入本地独立 ZIP。标签逻辑见 [project-delivery.ts](../src/typed/core/project-delivery.ts)，集合核对见 [交付测试](../tests/project-delivery.test.mjs)。
 
 248 项人工精选仍处在 draft。按 projectId 有 32 项属于 ref-davidhdev-react-bits，按 sourceUrl 包含 reactbits.dev 有 38 项，两个集合的定义不同。
 
