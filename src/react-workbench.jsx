@@ -21,6 +21,7 @@ import { Icon as UIIcon } from './components/WorkbenchSelect.jsx';
 import { componentFamilyOf, relatedComponentAssets } from '../assets/core/component-families.js';
 import { consolidatedThemeOf, relatedThemeAssets } from '../assets/core/catalog-consolidation.js';
 import { selectAssetVersion } from '../assets/core/asset-versions.js';
+import { projectById, projectAssetCount } from '../assets/core/projects.js';
 import { PreviewToolbar } from './components/PreviewToolbar.jsx';
 import { PreviewFrame } from './components/PreviewFrame.jsx';
 import { ProjectDialog } from './components/ProjectDialog.jsx';
@@ -60,6 +61,12 @@ function WorkbenchPortals({ nodes }) {
     if (dialogState.key !== dialogKey)
         setDialogState({ key: dialogKey, open: false });
     const dialogOpen = dialogState.open;
+    // 来源按生效版本确定，数量始终来自完整目录，与筛选和弹窗开关无关。
+    const projectId = effectiveAsset?.projectId;
+    const project = useMemo(() => projectById(state.projects, projectId), [state.projects, projectId]);
+    const projectCount = useMemo(() => projectId ? projectAssetCount(state.assets, projectId) : 0, [state.assets, projectId]);
+    const relatedComponents = useMemo(() => dialogOpen ? relatedComponentAssets(effectiveAsset, state.assets) : [], [dialogOpen, effectiveAsset, state.assets]);
+    const relatedThemes = useMemo(() => dialogOpen ? relatedThemeAssets(effectiveAsset, state.assets) : [], [dialogOpen, effectiveAsset, state.assets]);
     const dockKey = dialogKey + '|' + (effectiveAsset?.preview || '');
     const defaultDock = isMotionDemo(effectiveAsset);
     const motionOptions = useMemo(() => motionOptionsFor(state.assets), [state.assets]);
@@ -335,7 +342,7 @@ function WorkbenchPortals({ nodes }) {
       <UIIcon name="settings"/><span>设置</span>
     </a></>, nodes.sidebarDestinations)}
     {createPortal(notice, nodes.toast)}
-    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={state.projects.find(p => p.id === effectiveAsset?.projectId) || null} projectAssetCount={state.assets.filter(a => a.projectId === effectiveAsset?.projectId).length} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={dialogOpen ? relatedComponentAssets(effectiveAsset, state.assets) : []} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={dialogOpen ? relatedThemeAssets(effectiveAsset, state.assets) : []} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
+    <ProjectDialog root={nodes.dialog} asset={effectiveAsset} versionId={state.versionId} labels={state.labels} showcaseAssets={dialogOpen ? state.assets : []} project={project} projectAssetCount={projectCount} componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents} consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes} open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource} onCopyLink={copyLink} onCopyText={copyText} notify={notify} onRelatedAsset={id => { setDialogOpen(false); onSelect(id); }} onEditParameters={() => { setDialogOpen(false); setDockState({ key: dockKey, open: true }); requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true })); }}/>
   </>;
 }
 /**
