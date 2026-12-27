@@ -12,7 +12,7 @@
 可调交互：题目在 PROBLEMS，判题阶段在 STAGES，打卡时长在 CHECKIN_MINUTES，
 队列与取消规则在 PARAMS，模拟判题口径在 judgeSignals/verdictFor。
 */
-:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#7a7264;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--code-bg:#26221d;--code-ink:#f2ead9;--radius:16px}
+:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#5f584e;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--code-bg:#26221d;--code-ink:#f2ead9;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -56,13 +56,19 @@ tr.fail td{color:var(--accent-dark);font-weight:600}
 .sample{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sample pre,.statement{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;white-space:pre-wrap;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
 .sample b{font-size:12px;color:var(--muted)}
-.editor{display:grid;grid-template-columns:44px 1fr;border:1px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--code-bg)}
-.gutter{color:#9a917e;text-align:right;padding:12px 8px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #453e33}
+.editor{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--code-bg)}
+.gutter{color:#c9bca4;contain:size;min-height:0;text-align:right;padding:12px 8px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #453e33}
 textarea{border:none;background:transparent;color:var(--code-ink);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:12px;min-height:220px;resize:vertical;white-space:pre;overflow:auto}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:1fr}.sample{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+textarea{min-width:0;tab-size:2;caret-color:#ffcf82}
+textarea:focus-visible{outline:2px solid #ffcf82;outline-offset:-3px}
+.indent-toggle{display:inline-flex;align-items:center;gap:4px;font-size:14px;min-height:32px}
+.indent-toggle input{accent-color:var(--accent);height:18px;width:18px}
+#h-judge:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#code-help{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -99,13 +105,16 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 <option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="C++">C++</option>
 </select></label>
 <button class="act" type="button" id="starter">恢复模板</button>
+<button class="act" type="button" id="undo-template" hidden>撤销恢复</button>
+<label class="indent-toggle"><input type="checkbox" id="indent-mode" checked>Tab 缩进</label>
 <span class="hint" id="code-stats"></span>
 </div>
 <div class="editor">
 <div class="gutter" id="gutter" aria-hidden="true">1</div>
-<textarea id="code" aria-label="代码编辑区，Tab 插入两个空格，Shift 加 Tab 减少缩进" spellcheck="false"></textarea>
+<textarea id="code" aria-label="代码编辑区" aria-describedby="code-help" wrap="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
 </div>
-<p class="hint">Tab 插入两个空格，Shift+Tab 减少当前行缩进；行号随滚动同步。模拟判题按题目关键词命中估算通过用例，补全解法关键词（如循环、排序、哈希表）可提高通过数——这只是演示口径，不代表真实判题。</p>
+<p class="hint" id="code-help">缩进模式下 Tab 插入两个空格，支持多行选择。Shift+Tab 减少缩进，Esc 关闭模式后按 Tab 离开。</p>
+<p class="hint">模拟判题按题目关键词命中估算通过用例，补全解法关键词（如循环、排序、哈希表）可提高通过数——这只是演示口径，不代表真实判题。</p>
 <div class="row">
 <button class="act" type="button" id="selftest">运行样例自测（模拟）</button>
 <button class="act primary" type="button" id="submit">提交判题（模拟）</button>
@@ -119,7 +128,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 </div>
 <div>
 <section class="panel" aria-labelledby="h-judge">
-<h2 id="h-judge">判题进度（模拟）</h2>
+<h2 id="h-judge" tabindex="-1">判题进度（模拟）</h2>
 <div id="judge"><p class="hint">尚未运行自测或提交。</p></div>
 <div class="row">
 <button class="act" type="button" id="reset">重置演示</button>
@@ -155,7 +164,7 @@ Python:"# 在此写解法（演示：不执行代码，判题为本地模拟）\
 JavaScript:"// 在此写解法（演示：不执行代码，判题为本地模拟）\nfunction solve() {\n  // TODO: 补全解法\n}\n",
 "C++":"// 在此写解法（演示：不执行代码，判题为本地模拟）\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  // TODO: 补全解法\n  return 0;\n}\n"};
 let state;
-function initialState(){return{level:"全部",tag:"全部",rateCap:0,sort:"rateDesc",problemId:"c1",language:"Python",codes:{},solved:new Set(),attempts:{},judge:null,queueAhead:PARAMS.queueStart,checkin:{count:0,minutes:0},log:[]};}
+function initialState(){return{level:"全部",tag:"全部",rateCap:0,sort:"rateDesc",problemId:"c1",language:"Python",codes:{},views:{},backups:{},solved:new Set(),attempts:{},judge:null,queueAhead:PARAMS.queueStart,checkin:{count:0,minutes:0},log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -170,11 +179,81 @@ function codeKey(){return state.problemId+"|"+state.language;}
 function currentCode(){const k=codeKey();if(state.codes[k]===undefined)state.codes[k]=STARTERS[state.language];return state.codes[k];}
 function selectProblem(id){saveCode();state.problemId=id;const p=problemById(id);announce("已选择题目 "+p.title+"（"+p.level+" · 通过率 "+p.passRate+"%）");renderAll();}
 function setLanguage(v){saveCode();state.language=v;announce("语言已切换为 "+v+"，各语言代码分别保留在页面内存。");renderAll();}
-function saveCode(){const el=$("code");if(el)state.codes[codeKey()]=el.value;}
-function restoreStarter(){state.codes[codeKey()]=STARTERS[state.language];announce("已恢复 "+state.language+" 模板。");renderAll();}
-function codeStats(code){const lines=code.split("\n").length;return{lines,chars:code.length};}
-function updateLineNumbers(){const el=$("code");const n=el.value.split("\n").length;let html="";for(let i=1;i<=n;i++)html+=i+"\n";$("gutter").textContent=html;$("gutter").scrollTop=el.scrollTop;const s=codeStats(el.value);$("code-stats").textContent="共 "+s.lines+" 行 · "+s.chars+" 字符（仅页面内存）";}
-function onEditorKeydown(ev){const el=ev.currentTarget;if(ev.key!=="Tab")return;ev.preventDefault();const start=el.selectionStart;const end=el.selectionEnd;const value=el.value;if(ev.shiftKey){const lineStart=value.lastIndexOf("\n",start-1)+1;const remove=value.slice(lineStart,lineStart+2)==="  "?2:value[lineStart]===" "?1:0;if(remove){el.value=value.slice(0,lineStart)+value.slice(lineStart+remove);el.selectionStart=el.selectionEnd=Math.max(lineStart,start-remove);}}else{el.value=value.slice(0,start)+"  "+value.slice(end);el.selectionStart=el.selectionEnd=start+2;}saveCode();updateLineNumbers();}
+function bookmark(el){
+  return {start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection,top:el.scrollTop,left:el.scrollLeft};
+}
+function saveCode(){
+  const el=$("code");
+  state.codes[codeKey()]=el.value;
+  state.views[codeKey()]=bookmark(el);
+}
+function restoreStarter(){
+  const key=codeKey(),el=$("code");
+  if(el.value===STARTERS[state.language])return;
+  state.backups[key]={code:el.value,view:bookmark(el)};
+  state.codes[key]=STARTERS[state.language];
+  delete state.views[key];
+  announce("已恢复 "+state.language+" 模板，可撤销。");
+  renderAll();
+  $("undo-template").focus();
+}
+function undoTemplate(){
+  const key=codeKey(),prior=state.backups[key];
+  if(!prior)return;
+  state.codes[key]=prior.code;
+  state.views[key]=prior.view;
+  delete state.backups[key];
+  renderAll();
+  $("code").focus({preventScroll:true});
+  announce("已恢复当前题目和语言的草稿。");
+}
+function codeStats(code){
+  return {lines:code.split("\n").length,chars:Array.from(code).length};
+}
+function updateLineNumbers(){
+  const el=$("code"),gutter=$("gutter"),s=codeStats(el.value);
+  if(gutter.dataset.lines!==String(s.lines)){
+    gutter.dataset.lines=s.lines;
+    gutter.textContent=Array.from({length:s.lines},(_,i)=>i+1).join("\n");
+    gutter.style.width=Math.max(5,String(s.lines).length+3)+"ch";
+  }
+  gutter.scrollTop=el.scrollTop;
+  $("code-stats").textContent="共 "+s.lines+" 行 · "+s.chars+" 字符（仅页面内存）";
+  $("starter").disabled=el.value===STARTERS[state.language];
+  $("undo-template").hidden=!state.backups[codeKey()];
+}
+function onEditorKeydown(ev){
+  const el=ev.currentTarget;
+  if(ev.isComposing||ev.metaKey||ev.altKey||ev.ctrlKey)return;
+  if(ev.key==="Escape"&&$("indent-mode").checked){
+    ev.preventDefault();
+    $("indent-mode").checked=false;
+    announce("缩进模式已关闭。按 Tab 或 Shift 加 Tab 离开编辑区。");
+    return;
+  }
+  if(ev.key!=="Tab"||!$("indent-mode").checked)return;
+  ev.preventDefault();
+  const {start,end,direction,top,left}=bookmark(el),value=el.value;
+  if(start===end&&!ev.shiftKey){
+    el.setRangeText("  ",start,end,"end");
+  }else{
+    const from=start===0?0:value.lastIndexOf("\n",start-1)+1;
+    // 选区末端恰好是下一行行首时，仅处理真正选中的行。
+    const endsAtBreak=end>start&&value[end-1]==="\n";
+    const after=value.indexOf("\n",endsAtBreak?end-1:end);
+    const to=after<0?value.length:after;
+    const lines=value.slice(from,to).split("\n");
+    const changed=lines.map(line=>ev.shiftKey?line.replace(/^(?: {1,2}|\t)/,""):"  "+line);
+    const block=changed.join("\n"),delta=block.length-(to-from);
+    if(!delta)return;
+    const firstChange=changed[0].length-lines[0].length;
+    el.setRangeText(block,from,to);
+    const nextStart=Math.max(from,start+firstChange);
+    el.setSelectionRange(nextStart,Math.max(nextStart,end+delta),direction);
+  }
+  el.scrollTop=top;el.scrollLeft=left;
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+}
 function judgeSignals(code,problem){const lower=code.toLowerCase();const hits=problem.signals.filter(s=>lower.includes(s));return{hits,total:problem.signals.length,ratio:problem.signals.length?hits.length/problem.signals.length:0};}
 function verdictFor(code,problem,mode){const total=mode==="self"?problem.samples.length:problem.caseCount;if(code.trim().length<15)return{verdict:"编译错误（模拟）",passed:0,total,compileError:true};const sig=judgeSignals(code,problem);const passed=sig.ratio>=1?total:Math.floor(total*sig.ratio);return{verdict:passed===total?"通过（模拟）":"答案错误（模拟）",passed,total,compileError:false,hits:sig.hits};}
 function caseResult(problem,index,passedCount,compileError){if(compileError)return{status:"未运行",timeMs:0,memoryMB:0};let h=0;const s=problem.id+"|"+index;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;const pass=index<passedCount;return{status:pass?"通过":"失败",timeMs:pass?8+h%120:problem.timeLimitMs,memoryMB:12+h%40};}
@@ -187,23 +266,48 @@ function cancelJudge(){const j=state.judge;if(!j||j.stage>=3)return;state.judge=
 function simulateQueue(){state.queueAhead+=PARAMS.queueAdd;announce("脚本模拟他人提交，判题队列前方增加到 "+state.queueAhead+" 份（演示）。");log("模拟他人提交排队，前方 "+state.queueAhead+" 份。");renderAll();}
 function solvedProgress(){const done=state.solved.size;const total=PROBLEMS.length;return{done,total,pct:Math.round(done/total*100)};}
 function practiceCheckin(minutes){if(state.solved.size===0){announce("请先通过至少一道题，再练习打卡。");return;}state.checkin.count++;state.checkin.minutes+=minutes;announce("练习打卡成功：本次 "+minutes+" 分钟，累计 "+state.checkin.count+" 次共 "+state.checkin.minutes+" 分钟（演示）");log("练习打卡 "+minutes+" 分钟，累计 "+state.checkin.minutes+" 分钟。");renderAll();}
-function resetDemo(){state=initialState();announce("演示已重置。");renderAll();}
+function resetDemo(){state=initialState();$("indent-mode").checked=true;delete $("code").dataset.key;announce("演示已重置。");renderAll();}
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
 function renderProblems(){$("level-chips").innerHTML=LEVELS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.level===s)+'" data-level="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-level]").forEach(b=>b.addEventListener("click",()=>setLevel(b.dataset.level)));const list=sortProblems(filterProblems());$("problems").innerHTML=list.length?list.map(p=>'<button type="button" class="option" aria-pressed="'+(state.problemId===p.id)+'" data-problem="'+p.id+'"><b>'+escapeHtml(p.title)+(state.solved.has(p.id)?' <span class="solved">已通过</span>':"")+"</b><span>"+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"%</span><span>提交 "+p.submissions+" · 用例 "+p.caseCount+" · 时限 "+p.timeLimitMs+"ms</span></button>").join(""):'<p class="hint">没有符合筛选的题目，请放宽条件。</p>';document.querySelectorAll("[data-problem]").forEach(b=>b.addEventListener("click",()=>selectProblem(b.dataset.problem)));const cur=problemById(state.problemId);$("list-hint").textContent="当前选择："+cur.title+"（"+cur.level+"）"+(list.some(p=>p.id===cur.id)?"":"；不在当前筛选结果中，提交判题将被拦截。");}
 function renderProblem(){const p=problemById(state.problemId);let html="<p><b>"+escapeHtml(p.title)+"</b> · "+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"% · 提交 "+p.submissions+"<br>时间限制 "+p.timeLimitMs+"ms · 内存限制 "+p.memoryLimitMB+"MB · 判题用例 "+p.caseCount+" 个 · 本题已提交 "+(state.attempts[p.id]||0)+" 次（模拟）</p>";html+='<div class="statement">'+escapeHtml(p.statement)+"</div>";p.samples.forEach((s,i)=>{html+='<div class="sample"><div><b>样例 '+(i+1)+' 输入</b><pre>'+escapeHtml(s.input)+'</pre></div><div><b>样例 '+(i+1)+' 输出</b><pre>'+escapeHtml(s.output)+"</pre></div></div>";});$("problem").innerHTML=html;}
-function renderEditor(){const el=$("code");const code=currentCode();if(el.value!==code)el.value=code;$("language").value=state.language;updateLineNumbers();const blocker=submitBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("submit").disabled=!!blocker;$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));$("checkin-hint").textContent="须先通过至少一道题才能打卡；已打卡 "+state.checkin.count+" 次，累计 "+state.checkin.minutes+" 分钟（演示记录）。";}
+function renderEditor(){const el=$("code");const code=currentCode(),key=codeKey();
+  if(el.dataset.key!==key||el.value!==code){
+    el.dataset.key=key;
+    el.value=code;
+    const view=state.views[key];
+    el.setSelectionRange(view?.start||0,view?.end||0,view?.direction||"none");
+    el.scrollTop=view?.top||0;el.scrollLeft=view?.left||0;
+  }
+  $("selftest").disabled=!!state.judge&&state.judge.stage<3;
+  $("language").value=state.language;updateLineNumbers();const blocker=submitBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("submit").disabled=!!blocker;$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));$("checkin-hint").textContent="须先通过至少一道题才能打卡；已打卡 "+state.checkin.count+" 次，累计 "+state.checkin.minutes+" 分钟（演示记录）。";}
 function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
 function renderJudge(){const el=$("judge");const j=state.judge;let html="<p class=\"hint\">判题队列前方 "+state.queueAhead+" 份提交（模拟）。</p>";if(!j){el.innerHTML=html+'<p class="hint">尚未运行自测或提交。</p>';return;}const problem=problemById(j.problemId);html+="<p><b>"+(j.mode==="self"?"样例自测":"提交判题")+" · "+escapeHtml(problem.title)+"</b>（"+j.language+"，模拟）</p>"+stageHtml(j.stage);if(j.stage===0)html+='<p class="hint">排队中：前方 '+state.queueAhead+" 份，推进判题可逐份消化队列。</p>";if(j.compileError&&j.stage>=2)html+='<div class="card bad">编译错误（模拟）：代码过短或未补全解法，用例未运行。请补全后重新提交。</div>';if(j.revealed>0&&!j.compileError){html+="<table><tr><th>用例</th><th>结果</th><th class=\"num\">耗时</th><th class=\"num\">内存</th></tr>";for(let i=0;i<j.revealed;i++){const r=caseResult(problem,i,j.passed,j.compileError);html+='<tr class="'+(r.status==="通过"?"pass":"fail")+'"><td>'+(j.mode==="self"?"样例 ":"用例 ")+(i+1)+"</td><td>"+r.status+'</td><td class="num">'+r.timeMs+'ms</td><td class="num">'+r.memoryMB+"MB</td></tr>";}html+="</table>";if(j.stage<3)html+='<p class="hint">已揭示 '+j.revealed+"/"+j.total+" 个用例结果（模拟）。</p>";}if(j.stage===3){const ok=j.passed===j.total&&!j.compileError;html+='<div class="card'+(ok?"":" bad")+'">'+j.verdict+"：通过 "+j.passed+"/"+j.total+" 个用例"+(j.hits.length?"；命中的解法关键词："+j.hits.join("、"):"；未命中解法关键词")+"。判题为本地脚本模拟，不代表真实运行结果。</div>";}html+='<div class="row">';if(j.stage<3)html+='<button class="act primary" type="button" id="advance-judge">模拟推进：'+(j.stage===0&&state.queueAhead>0?"消化队列":STAGES[j.stage+1])+"</button>";if(j.stage<3)html+='<button class="act" type="button" id="cancel-judge">取消判题</button>';html+="</div>";el.innerHTML=html;const adv=$("advance-judge");if(adv)adv.addEventListener("click",advanceJudge);const cc=$("cancel-judge");if(cc)cc.addEventListener("click",cancelJudge);}
 function renderProgress(){const p=solvedProgress();$("progress").innerHTML='<p class="hint">题单已通过 '+p.done+"/"+p.total+" 题，进度 "+p.pct+'%。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="题单完成进度"><i style="width:'+p.pct+'%"></i></div><p class="hint">'+PROBLEMS.map(x=>escapeHtml(x.title)+(state.solved.has(x.id)?"（已通过）":"")).join("、")+"</p>";$("log").innerHTML=state.log.map(m=>"<li>"+escapeHtml(m)+"</li>").join("");}
-function renderAll(){renderProblems();renderProblem();renderEditor();renderJudge();renderProgress();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-level","data-problem","data-checkin"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  $("tag").value=state.tag;$("rate-cap").value=state.rateCap;$("sort").value=state.sort;
+  renderProblems();renderProblem();renderEditor();renderJudge();renderProgress();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$("advance-judge")||$("h-judge");
+  if(target)target.focus({preventScroll:true});
+}
 $("tag").addEventListener("change",e=>setTag(e.target.value));
 $("rate-cap").addEventListener("change",e=>setRateCap(e.target.value));
 $("sort").addEventListener("change",e=>setSort(e.target.value));
 $("language").addEventListener("change",e=>setLanguage(e.target.value));
 $("starter").addEventListener("click",restoreStarter);
+$("undo-template").addEventListener("click",undoTemplate);
+new ResizeObserver(()=>{
+  const code=$("code");
+  $("gutter").style.height=code.clientHeight+"px";
+  $("gutter").scrollTop=code.scrollTop;
+}).observe($("code"));
 $("code").addEventListener("keydown",onEditorKeydown);
-$("code").addEventListener("input",()=>{saveCode();updateLineNumbers();});
+$("code").addEventListener("input",()=>{delete state.backups[codeKey()];saveCode();updateLineNumbers();});
 $("code").addEventListener("scroll",()=>{$("gutter").scrollTop=$("code").scrollTop;});
 $("selftest").addEventListener("click",runSelfTest);
 $("submit").addEventListener("click",submitJudge);

@@ -33,6 +33,7 @@ CHECKS = {
     "cascade-tree-lab": controls.verify_cascade_tree,
     "chart-brush-lab": motion.verify_chart_brush,
     "clipboard-lab": controls.verify_clipboard,
+    "coding-lab": appointments.verify_coding,
     "color-picker-lab": controls.verify_color_picker,
     "continuous-progress-panel": pickers.verify_continuous_progress_panel,
     "count-badge-lab": feedback.verify_count_badge,

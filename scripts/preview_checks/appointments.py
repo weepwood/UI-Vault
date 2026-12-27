@@ -380,3 +380,46 @@ async def verify_online_course(frame, asset_id):
     await frame.locator("#btn-reset").press("Enter")
     await expect(frame.locator("[data-lesson]:disabled")).to_have_count(9)
     await expect(frame.locator("#progress-pct")).to_have_text("0%")
+
+
+async def verify_coding(frame, asset_id):
+    code = frame.locator("#code")
+    original = "  first\nsecond\nthird"
+    await code.fill(original)
+    await code.evaluate("el => el.setSelectionRange(0,15)")
+    await code.press("Tab")
+    await expect(code).to_have_value("    first\n  second\nthird")
+    await code.press("Shift+Tab")
+    await expect(code).to_have_value(original)
+    assert await code.evaluate("e => [e.selectionStart,e.selectionEnd]") == [0, 15]
+    await code.press("Escape")
+    await code.press("Tab")
+    await expect(frame.locator("#selftest")).to_be_focused()
+    await frame.locator("#starter").press("Enter")
+    await frame.locator("#undo-template").press("Enter")
+    await expect(code).to_be_focused()
+    await expect(code).to_have_value(original)
+    await frame.locator("#language").select_option("JavaScript")
+    await code.fill("second draft")
+    await frame.locator("#language").select_option("Python")
+    await expect(code).to_have_value(original)
+    await code.fill("\n".join(["row"] * 190))
+    await code.evaluate("el => el.scrollTop = el.scrollHeight")
+    await expect(frame.locator("#code-stats")).to_contain_text("190 行")
+    await frame.wait_for_function("""() => {
+      const a=document.getElementById('code'),b=document.getElementById('gutter');
+      return a.scrollTop>2400 && Math.abs(a.scrollTop-b.scrollTop)<3;
+    }""", timeout=3000)
+    await code.fill("short")
+    await frame.locator("#submit").press("Enter")
+    await expect(frame.locator("#selftest")).to_be_disabled()
+    await frame.locator("[data-problem=c2]").press("Enter")
+    await expect(frame.locator("[data-problem=c2]")).to_be_focused()
+    advance = frame.locator("#advance-judge")
+    for _ in range(5):
+        await advance.press("Enter")
+    await expect(frame.locator("#judge")).to_contain_text("编译错误")
+    await expect(frame.locator("#h-judge")).to_be_focused()
+    await frame.locator("#selftest").press("Enter")
+    await frame.locator("#cancel-judge").press("Enter")
+    await expect(frame.locator("#judge")).to_contain_text("尚未运行")
