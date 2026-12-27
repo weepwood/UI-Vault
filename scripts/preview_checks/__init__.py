@@ -13,6 +13,7 @@ from . import (
     navigation,
     pickers,
     references,
+    utilities,
     workspaces,
 )
 
@@ -40,6 +41,7 @@ CHECKS = {
     "continuous-progress-panel": pickers.verify_continuous_progress_panel,
     "counseling-lab": bookings.verify_counseling,
     "count-badge-lab": feedback.verify_count_badge,
+    "coupon-promo-lab": utilities.verify_coupon_promo,
     "cylinder-carousel": motion.verify_cylinder_carousel,
     "dance-course-lab": appointments.verify_dance_course,
     "dashboard-overview-page": motion.verify_tabular_views,
