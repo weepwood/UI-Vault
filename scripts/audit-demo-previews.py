@@ -227,7 +227,10 @@ async def exercise(frame, asset_id):
         await expect(form.get_by_text("请输入项目名称")).to_be_visible()
         await form.locator('input[placeholder*="组件文档"]').fill("离线校验")
         await form.locator(".ant-select").click()
-        await frame.locator(".ant-select-item-option-content").filter(has_text="Web 应用").click()
+        option = frame.locator(".ant-select-item-option-content").filter(has_text="Web 应用")
+        # The portalled list starts off-screen while its anchor is being measured.
+        await expect(option).to_be_in_viewport(ratio=0.95)
+        await option.click()
         await form.get_by_text("提交表单").click()
         await expect(frame.locator(".ant-message")).to_contain_text("已提交：离线校验")
     elif asset_id == "drop-upload-lab":
