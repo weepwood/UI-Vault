@@ -333,6 +333,23 @@ async def exercise(frame, asset_id):
         await frame.wait_for_function("frameId!==null")
         await frame.page.emulate_media(reduced_motion="reduce")
         await frame.wait_for_function("frameId===null&&state.bandOffset===0")
+    elif asset_id in {"one-stroke-lab", "two-way-stroke-lab"}:
+        board = frame.locator('#board[role="group"]')
+        nodes = board.get_by_role("button")
+        await board.press("Tab")
+        await expect(nodes.first).to_be_focused()
+        await nodes.first.press("Shift+Tab")
+        await expect(board).to_be_focused()
+        if asset_id == "two-way-stroke-lab":
+            head = await board.get_attribute("aria-label")
+            await board.press("x")
+            assert head != await board.get_attribute("aria-label")
+            await board.press("x")
+            await expect(board).to_have_attribute("aria-label", head)
+        await nodes.first.press("Enter")
+        await expect(nodes.first).to_be_focused()
+        await nodes.last.press("Tab")
+        assert not await board.evaluate("e=>e.contains(document.activeElement)")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
