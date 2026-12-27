@@ -2,7 +2,8 @@
 
 Build first. No third-party requests are allowed. This checks initial layout, runtime
 errors and continuous CSS motion, not the appearance of every interaction. Pass
---axe WIDTH for a separate WCAG scan at one of the requested widths.
+--axe WIDTH for a separate WCAG scan at one of the requested widths. Use
+--reveal to scroll through the website and landing-page examples before scanning.
 """
 import argparse
 import asyncio
@@ -37,8 +38,62 @@ MEASURE = """() => {
   const root=document.documentElement;
   const loops=document.getAnimations().filter(a=>a.playState==='running'&&
     a.effect?.getTiming().iterations===Infinity);
-  return {width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
+  // The viewport includes a classic scrollbar. The content area does not.
+  return {width:innerWidth,contentWidth:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
     loops:loops.slice(0,5).map(a=>a.animationName||a.id||'Web Animation')};
+}"""
+# Trigger real IntersectionObservers, including sections below the fold. Check
+# the settled layout separately so a late reveal cannot mask an initial failure.
+STYLE_ROOTS = ("demos/experiments/website-designs/examples/", "demos/experiments/landfolio/themes/")
+REVEAL = """async () => {
+  const tick = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const root = document.documentElement;
+  const step = Math.max(1, Math.round(innerHeight * .75));
+  const bottom = () => Math.max(0, root.scrollHeight - innerHeight);
+  let visits = 0;
+  for (let y = 0; visits < 120; y += step) {
+    window.scrollTo({top: Math.min(y, bottom()), behavior: 'instant'});
+    await tick();
+    ++visits;
+    if (scrollY >= bottom() - 1) break;
+  }
+  const reachedEnd = scrollY >= bottom() - 1;
+  window.scrollTo({top: 0, behavior: 'instant'});
+  await tick();
+  // Some examples deliberately stagger several rows using setTimeout.
+  const missingAnchors = [...document.querySelectorAll('a[href^="#"]')]
+    .map(a => a.hash.slice(1)).filter(id => id && !document.getElementById(decodeURIComponent(id)));
+  const sections = [...document.querySelectorAll('.reveal, .fade-in, .animate-in, .ws-section, .animate-on-scroll, [data-anim]')];
+  const hidden = () => sections.filter(e =>
+    e.getClientRects().length && e.innerText.trim() && Number(getComputedStyle(e).opacity) === 0);
+  const moving = () => sections.some(e => e.getAnimations().some(a =>
+    a.playState === 'running' && Number.isFinite(a.effect?.getTiming().iterations)));
+  const deadline = performance.now() + 2000;
+  while ((hidden().length || moving()) && performance.now() < deadline) await tick();
+  const obscured = [];
+  let anchors = 0;
+  const selector = 'nav a[href^="#"], header a[href^="#"], [role=navigation] a[href^="#"]';
+  for (const link of document.querySelectorAll(selector)) {
+    if (!link.hash || !link.getClientRects().length) continue;
+    const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!target) continue;
+    link.click();
+    ++anchors;
+    await tick();
+    await tick();
+    const nav = link.closest('nav, header, [role=navigation]').getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    const heading = (target.querySelector('h1, h2, h3') || target).getBoundingClientRect();
+    if (box.top >= innerHeight || box.bottom <= 0 ||
+        (nav.top <= 10 && nav.bottom > 0 && heading.top < nav.bottom - 1)) {
+      obscured.push({id: target.id, heading: Math.round(heading.top), nav: Math.round(nav.bottom)});
+    }
+  }
+  window.scrollTo({top: 0, behavior: 'instant'});
+  await tick();
+  return {visits, reachedEnd, missingAnchors, anchors, obscured,
+    hidden: hidden().slice(0, 3).map(e => e.className),
+    overflow: root.scrollWidth - root.clientWidth, smooth: getComputedStyle(root).scrollBehavior === 'smooth'};
 }"""
 SCAN = """async () => {
   const result=await axe.run(document,{iframes:false,preload:false,resultTypes:['violations'],
@@ -471,6 +526,97 @@ async def exercise(frame, asset_id):
         await target.press("ArrowDown")
         await expect(board.locator('[data-r="1"][data-c="1"]')).to_be_focused()
         await expect(board.locator('[tabindex="0"]')).to_have_count(1)
+    elif asset_id in {"website-style-8-bit", "website-style-bento-grid", "website-style-glassmorphism",
+                      "website-style-skeuomorphism", "website-style-cyberpunk", "website-style-dark-academia",
+                      "website-style-claymorphism", "website-style-brutalist-web-design", "website-style-frutiger-aero",
+                      "website-style-synthwave"}:
+        if asset_id in {"website-style-skeuomorphism", "website-style-claymorphism"}:
+            toggles = frame.get_by_role("switch")
+            await expect(toggles).to_have_count(2 if asset_id.endswith("skeuomorphism") else 1)
+            for toggle in await toggles.all():
+                await expect(toggle).to_have_accessible_name(re.compile(r"\S"))
+                state = await toggle.get_attribute("aria-checked")
+                await toggle.press("Space")
+                await expect(toggle).to_have_attribute("aria-checked", "false" if state=="true" else "true")
+                await toggle.press("Enter")
+                await expect(toggle).to_have_attribute("aria-checked", state)
+        if asset_id in {"website-style-brutalist-web-design", "website-style-frutiger-aero", "website-style-cyberpunk",
+                       "website-style-skeuomorphism", "website-style-synthwave"}:
+            tables = frame.locator("[data-scroll-table]")
+            await expect(tables).to_have_count(1 if asset_id.endswith(("cyberpunk", "skeuomorphism", "synthwave")) else 2)
+            for table in await tables.all():
+                await table.scroll_into_view_if_needed()
+                if await table.evaluate("e=>e.scrollWidth>e.clientWidth+1"):
+                    await expect(table).to_have_attribute("tabindex", "0")
+                    await table.press("End")
+                    assert await table.evaluate("e=>e.scrollLeft>0&&e.scrollWidth-e.clientWidth-e.scrollLeft<2")
+                    await table.press("Home")
+                    assert await table.evaluate("e=>e.scrollLeft===0")
+                else:
+                    assert await table.get_attribute("tabindex") is None
+        code = frame.locator("pre, .code-block, .code-body, .code-card-code")
+        assert await code.evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)")
+        if asset_id == "website-style-skeuomorphism":
+            await frame.locator('.toolbar-nav a[href="#controls"]').click()
+            await frame.wait_for_function("""() => {
+              const toolbar=document.querySelector('.toolbar').getBoundingClientRect();
+              const heading=document.querySelector('#controls h2').getBoundingClientRect();
+              return heading.top >= toolbar.bottom && heading.bottom < innerHeight;
+            }""")
+            dial = frame.get_by_role("slider", name="Dial rotation")
+            for key, value in [("Home", -130), ("ArrowLeft", -130), ("PageUp", -120), ("End", 130), ("ArrowDown", 129)]:
+                await dial.press(key)
+                await expect(dial).to_have_attribute("aria-valuenow", str(value))
+                await expect(frame.locator("#dialValue")).to_have_text(f"{value}°")
+            await dial.click()  # press the center cap to reset
+            await expect(dial).to_have_attribute("aria-valuenow", "0")
+            assert await dial.evaluate("""e => {
+              const style = getComputedStyle(e, '::before');
+              return style.transitionDuration === '0s' && new DOMMatrix(style.transform).a === 1;
+            }""")
+            level = frame.get_by_role("slider", name="Slider level")
+            for key, value in [("Home", 0), ("End", 100), ("ArrowLeft", 99)]:
+                await level.press(key)
+                await expect(level).to_have_value(str(value))
+                await expect(frame.locator("#levelValue")).to_have_text(f"{value}%")
+        if asset_id == "website-style-8-bit":
+            await expect(frame.locator("#hud-timer-val")).to_have_text("999")
+            await frame.page.emulate_media(reduced_motion="no-preference")
+            await expect(frame.locator("#hud-timer-val")).not_to_have_text("999")
+            await frame.page.emulate_media(reduced_motion="reduce")
+            current = await frame.locator("#hud-timer-val").text_content()
+            await frame.page.wait_for_timeout(1100)
+            assert await frame.locator("#hud-timer-val").text_content() == current
+    elif asset_id == "website-style-memphis-design":
+        menu = frame.locator(".mobile-toggle")
+        await menu.press("Enter")
+        await expect(menu).to_have_attribute("aria-expanded", "true")
+        await frame.locator('#navLinks a[href="#playground"]').press("Escape")
+        await expect(menu).to_be_focused()
+        await expect(menu).to_have_attribute("aria-expanded", "false")
+        canvas = frame.locator("#playgroundCanvas")
+        count = frame.locator("#shapeCount")
+        play = frame.locator("#autoplay")
+        clear = frame.get_by_role("button", name="Clear Canvas")
+        burst = frame.get_by_role("button", name="Shape Burst!")
+        await canvas.scroll_into_view_if_needed()
+        await canvas.press("Space")
+        await expect(count).to_have_text("3")
+        await burst.press("Enter")
+        await expect(count).to_have_text("28")
+        await play.press("Space")
+        await expect(play).to_have_attribute("aria-pressed", "true")
+        await expect(count).not_to_have_text("28")
+        await clear.press("Enter")
+        await expect(play).to_have_attribute("aria-pressed", "false")
+        await frame.page.emulate_media(reduced_motion="no-preference")
+        await burst.press("Enter")
+        await expect(count).not_to_have_text("0")
+        await clear.press("Enter")
+        await frame.page.wait_for_timeout(350)
+        await expect(count).to_have_text("0")
+        await expect(canvas.locator("span")).to_have_count(0)
+        await frame.page.emulate_media(reduced_motion="reduce")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -682,8 +828,15 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 await page.wait_for_timeout(180)
                 layout = await frame.evaluate(MEASURE)
                 result["layouts"].append(layout)
-                if layout["width"] != width or layout["overflow"] > 1 or layout["loops"]:
+                if (layout["width"] != width or not 0 < layout["contentWidth"] <= width
+                        or layout["overflow"] > 1 or layout["loops"]):
                     errors.append(f"{width}px {layout}")
+                if args.reveal and path.startswith(STYLE_ROOTS):
+                    scroll = await frame.evaluate(REVEAL)
+                    layout["scroll"] = scroll
+                    if (not scroll["reachedEnd"] or scroll["overflow"] > 1 or scroll["hidden"]
+                            or scroll["smooth"] or scroll["missingAnchors"] or scroll["obscured"]):
+                        errors.append(f"{width}px scroll {scroll}")
                 if width == args.axe:
                     await frame.evaluate(axe)
                     result["violations"] = await frame.evaluate(SCAN)
@@ -696,6 +849,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                         # Checks can leave controls open. Scan the initial page at other sizes.
                         await frame.goto(origin + path, wait_until="load")
                         await frame.evaluate("()=>document.fonts.ready")
+                if width == 1440 and asset_id in {
+                    "website-style-brutalist-web-design", "website-style-frutiger-aero",
+                    "website-style-cyberpunk", "website-style-skeuomorphism", "website-style-synthwave"
+                }:
+                    await expect(frame.locator("[data-scroll-table][tabindex]")).to_have_count(0)
                 if width == 1440 and asset_id == "animated-breadcrumb":
                     await expect(frame.locator(".cfold")).to_have_count(0)
                     await frame.locator("#wrange").press("Home")
@@ -734,6 +892,7 @@ def main():
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--scheme", choices=("light", "dark"), default="light")
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
+    parser.add_argument("--reveal", action="store_true", help="scroll style pages and check delayed content")
     parser.add_argument("--axe", type=int, metavar="WIDTH", help="report WCAG findings at WIDTH")
     parser.add_argument("--strict-axe", action="store_true", help="fail for any axe violation")
     parser.add_argument("--output", type=Path, default=ROOT / "visual-output/demo-previews.json")
@@ -762,6 +921,8 @@ def main():
         "total": len(results), "layouts": sum(len(r["layouts"]) for r in results),
         "failed": [r["id"] for r in results if r["errors"]],
         "interactions": [r["id"] for r in results if r.get("interaction")],
+        "scrolled": sum("scroll" in layout for r in results for layout in r["layouts"]),
+        "anchors": sum(layout.get("scroll", {}).get("anchors", 0) for r in results for layout in r["layouts"]),
         "axeWidth": args.axe, "axeScanned": sum("violations" in r for r in results),
         "axeAffected": sum(bool(r.get("violations")) for r in results),
     }
