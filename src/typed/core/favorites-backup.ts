@@ -37,6 +37,8 @@ export function parseFavoritesBackup(input:unknown,knownIds?:ReadonlySet<string>
  if(!data||typeof data!=='object'||Array.isArray(data))throw new RangeError('收藏备份格式无效');
  const record=data as Record<string,unknown>;
  if(record.version!==FAVORITES_BACKUP_VERSION)throw new RangeError('不支持的收藏备份版本');
+ // 标准收藏文件没有 format。旧个人备份只读取收藏，不接收偏好或研究数据。
+ if(record.format!==undefined&&record.format!=='ui-vault-personal-backup')throw new RangeError('不支持的收藏备份格式');
  const list=record.favorites;
  if(!Array.isArray(list))throw new RangeError('收藏备份缺少 favorites 列表');
  if(list.length>MAX_FAVORITES_BACKUP_ITEMS)throw new RangeError('收藏备份条目过多');

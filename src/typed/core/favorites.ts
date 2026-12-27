@@ -1,4 +1,4 @@
-import {mergeFavorites} from './favorites-backup.js';
+import {mergeFavorites,serializeFavoritesBackup} from './favorites-backup.js';
 export const FAVORITES_KEY='ui-vault-favorites-v1';
 
 /** 收藏存储接口；传入 null 表示没有可用存储。 */
@@ -94,7 +94,14 @@ export function createFavoritesStore({storage,locks}:FavoritesStoreOptions={}):F
     throw Error('收藏已变化，请核对后重新确认。');
    }
    const next=append?mergeFavorites(known,incoming).favorites:incoming;
-   const added=append?mergeFavorites(current,incoming).added:0;
+   const visible=append?mergeFavorites(current,incoming):null;
+   const added=visible?.added??0;
+   // 旧备份和本地收藏分别合规，合并后仍可能超限。写入前用导出协议校验，
+   // 同时保护跨页最新值和仅本页可见的待写入收藏。
+   if(visible){
+    if(next.size>known.size)serializeFavoritesBackup(next);
+    if(added&&pending.size)serializeFavoritesBackup(visible.favorites);
+   }
    const touched=append?incoming:new Set([...known,...current,...incoming]);
    // 读取失败绝不以旧快照覆盖存储；只保留此次明确涉及的键。
    const persisted=stored!==null&&((append&&stored.size===next.size)||saveFavorites(next,storage));

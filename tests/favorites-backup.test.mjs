@@ -120,3 +120,40 @@ test('导出文件必须能通过同版本的条数和 UTF-8 字节限制',()=>{
  assert.throws(()=>serializeFavoritesBackup(Array.from({length:5001},(_,i)=>String(i))),/条目过多/);
  assert.throws(()=>serializeFavoritesBackup(Array.from({length:500},(_,i)=>'字'.repeat(190)+i)),/256 KB/);
 });
+
+test('旧个人备份仅取已登记收藏，不接收研究记录、设置和其他协议',()=>{
+ const raw={format:'ui-vault-personal-backup',version:1,favorites:['a','b','a','missing'],
+  personal:{version:1,research:{topics:['private']}},preferences:{theme:'dark'}};
+ assert.deepEqual(parseFavoritesBackup(JSON.stringify(raw),new Set(['a','b'])),
+  {favorites:['a','b'],skipped:1,total:4});
+ assert.throws(()=>parseFavoritesBackup(JSON.stringify({...raw,format:'ui-vault-directory-presets'})),/格式/);
+});
+
+test('锁内重新核对收藏并集上限，拒绝时不部分写入，也不丢失外页新项',async()=>{
+ const ids=Array.from({length:4999},(_,i)=>'id-'+i);
+ const storage=memory(ids);
+ const store=createFavoritesStore({storage,locks:{request:async(_key,commit)=>{
+  storage.setItem('',JSON.stringify([...ids,'outside']));
+  return commit();
+ }}});
+ assert.equal(store.snapshot().size,4999);
+ await assert.rejects(store.importFavorites(['id-0','new']),/条目过多/);
+ assert.deepEqual(storage.value(),[...ids,'outside']);
+ assert.deepEqual([...store.snapshot()],storage.value());
+ assert.deepEqual(await store.importFavorites(['outside']),{added:0,total:5000,persisted:true});
+});
+
+test('收藏并集按 UTF-8 与导出格式计量，包含仅在本页生效的待保存项',async()=>{
+ const ids=Array.from({length:500},(_,i)=>'文'.repeat(190)+i);
+ const first=ids.slice(0,250),last=ids.slice(250);
+ for(const sessionOnly of [false,true]){
+  const storage=memory([]);
+  const store=createFavoritesStore({storage,locks:null});
+  storage.failSet(sessionOnly);
+  await store.importFavorites(first);
+  storage.failSet(false);
+  await assert.rejects(store.importFavorites(last),/256 KB/);
+  assert.deepEqual([...store.snapshot()],first);
+  assert.deepEqual(storage.value(),sessionOnly?[]:first);
+ }
+});
