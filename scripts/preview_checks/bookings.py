@@ -402,3 +402,56 @@ async def verify_pet_boarding(frame, asset_id):
     await frame.locator("#start-offset").select_option(index=13)
     await expect(place).to_be_disabled()
     await expect(frame.locator("#quote-banner")).to_contain_text("不能覆盖")
+
+
+async def verify_personal_training(frame, asset_id):
+    schedule = frame.locator("#schedule")
+    entry = schedule.locator('.slot[tabindex="0"]')
+    await expect(entry).to_have_count(1)
+    await entry.press("End")
+    await expect(schedule.locator(".slot:enabled").last).to_be_focused()
+    await frame.locator("#next-open").press("Enter")
+    await expect(entry).to_be_focused()
+    assert await entry.evaluate("b=>b.classList.contains('free')")
+    await entry.press("Enter")
+    await expect(entry).to_be_focused()
+    assert await frame.evaluate("state.pack.remaining===7")
+    conflict = await frame.evaluate("""() => {
+        const b=state.bookings[0];
+        const c=COACHES.find(x=>x.id!==b.coachId && slotState(x.id,b.day,b.hour)==='conflict');
+        return [c.id,b.day,b.hour];
+    }""")
+    coach, day, hour = conflict
+    other = frame.locator(f'[data-coach="{coach}"]')
+    await other.press("Enter")
+    await expect(other).to_be_focused()
+    await expect(frame.locator(f'.slot.conflict[data-day="{day}"][data-hour="{hour}"]')).to_be_disabled()
+    await frame.locator("[data-cancel]").press("Enter")
+    initial = await frame.evaluate("state.pack.remaining")
+    assert initial == (8 if day * 24 + hour - 10 >= 12 else 7)
+    full = schedule.locator("button.full").first
+    await full.press("Enter")
+    assert await frame.evaluate("state.pack.remaining") == initial
+    await frame.locator("#simulate-cancel").press("Enter")
+    assert await frame.evaluate("state.pack.remaining") == initial - 1
+    await full.press("Enter")
+    assert await frame.evaluate("state.bookings.length===2")
+    for _ in range(7):
+        await frame.locator("#advance-1d").press("Enter")
+    assert await frame.evaluate("state.bookings.length===0 && firstDay()===7")
+    await frame.locator("#simulate-cancel").press("Enter")
+    assert await frame.evaluate("state.pack.remaining") == initial - 1
+    # Two days extend past expiry even when the coach rests on one of them.
+    await frame.locator("#advance-1d").press("Enter")
+    await expect(schedule.locator(".expired").first).to_be_disabled()
+    for _ in range(5):
+        await frame.locator("#advance-1d").press("Enter")
+    await expect(schedule.locator("button:enabled")).to_have_count(0)
+    await expect(frame.locator(".scroll")).to_have_attribute("tabindex", "0")
+    renewal = frame.locator('[data-renew="0"]')
+    await renewal.press("Enter")
+    await expect(renewal).to_be_focused()
+    assert await frame.evaluate("state.pack.expiryDayOffset") == 103
+    await frame.locator("#next-open").press("Enter")
+    await entry.press("Space")
+    assert await frame.evaluate("state.pack.remaining") == initial + 8

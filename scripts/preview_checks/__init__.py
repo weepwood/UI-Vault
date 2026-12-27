@@ -97,6 +97,7 @@ CHECKS = {
     "online-meeting-lab": workspaces.verify_online_meeting,
     "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
+    "personal-training-lab": bookings.verify_personal_training,
     "pet-boarding-lab": bookings.verify_pet_boarding,
     "pet-grooming-lab": appointments.verify_pet_grooming,
     "pet-medical-lab": bookings.verify_pet_medical,
