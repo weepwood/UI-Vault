@@ -98,6 +98,7 @@ CHECKS = {
     "one-stroke-lab": boards.verify_stroke_paths,
     "online-course-lab": appointments.verify_online_course,
     "online-meeting-lab": workspaces.verify_online_meeting,
+    "order-timeline-lab": utilities.verify_order_timeline,
     "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
     "personal-training-lab": bookings.verify_personal_training,

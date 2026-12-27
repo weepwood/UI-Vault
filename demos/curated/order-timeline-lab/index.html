@@ -11,7 +11,7 @@
    布局：桌面左时间线右控制栏，860px 以下单列；节点间距与详情展开高度派生，不写死总高。
    交互：异常延误时长 2–48 小时滑杆、自动推进间隔可调、详情默认展开当前节点；
    键盘上下移动节点、Enter 展开、Home/End 跳首尾。 */
-:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#68736c;--line:#ddd5c6;--accent:#17604a;--accent-soft:#dcebe2;--warn:#b3402e;--warn-soft:#f9e3dd;--amber:#8a5a00;--amber-soft:#f7ead0;--radius:14px}
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#565f59;--line:#ddd5c6;--accent:#17604a;--accent-soft:#dcebe2;--warn:#9c3726;--warn-soft:#f9e3dd;--amber:#8a5a00;--amber-soft:#f7ead0;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
@@ -77,13 +77,32 @@ footer a{color:var(--accent)}
   .progress-fill{transition:none}
   *{scroll-behavior:auto!important}
 }
+#route{max-width:440px;margin:8px auto 14px;color:var(--accent)}
+#route.issue{color:var(--warn)}
+#route svg{display:block;width:100%;height:auto}
+#route figcaption{display:grid;grid-template-columns:repeat(3,1fr);font-size:13px;text-align:center;color:var(--ink)}
+#route figcaption span:first-child{text-align:left}
+#route figcaption span:last-child{text-align:right}
+.node-btn{flex-wrap:wrap;gap:4px 8px}
+.node-btn .name{white-space:nowrap}
+.chip,.node-btn .when{flex:none}
+.detail[hidden],.detail .alert[hidden]{display:none}
+@media(max-width:550px){
+ .card{padding:14px}
+ .node{padding-left:35px}
+ .node-btn{padding-inline:6px}
+ .node-btn .when{margin-left:0;flex-basis:100%;white-space:normal}
+ .detail{margin-inline:4px}
+ .progress-row{flex-wrap:wrap}
+ .order-head .meta{font-size:13px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <h1>订单状态时间线 · 物流节点、异常标记与预计到达</h1>
-  <p>虚构订单的纵向物流时间线：节点状态全部由当前进度与异常标记派生（已完成 / 当前 / 待发生 / 异常），异常会顺延预计到达。点节点展开详情；右侧可模拟推进、注入延误或退回、恢复正常。订单与时刻均为虚构演示数据，不联网、不保存。</p>
+  <p>虚构订单的纵向物流时间线：节点状态全部由当前进度与异常标记派生（已完成 / 当前 / 待发生 / 异常），异常会顺延预计到达。点节点展开详情；可模拟推进、延误与退回，再决定是否保留已发生的延误。订单与时刻均为虚构演示数据，不联网、不保存。</p>
 </header>
 <div class="layout">
   <section class="card" aria-label="订单物流时间线">
@@ -95,6 +114,32 @@ footer a{color:var(--accent)}
         <div class="sub" id="eta-sub">预计到达</div>
       </div>
     </div>
+    <figure id="route" aria-label="包裹路线示意">
+      <svg viewBox="0 0 360 80" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 60H360M48 27h21m-14-5h22m151 6h9m-13-4h6" stroke="#c2c9b9" stroke-width="1.6"/>
+        <g stroke="#326551" stroke-width="2" fill="#fffdf8">
+          <path d="M10 59V36l15-9 15 9v23Zm4-21h22M21 59V44h9v15"/>
+          <path d="M158 59V32h23v27Zm23 0V20h14v39Zm14 0V39h9v20Z"/>
+          <path d="M164 40h11m-11 6h11m-11 6h11m11-25h4m-4 7h4m-4 7h4m-4 7h4"/>
+          <path d="M314 59V36l15-13 15 13v23Zm-3-20 18-16 18 16m-27-1h5v5h-5Zm11 0h6v5h-6Zm-6 21v-9h8v9"/>
+        </g>
+        <path d="M25 68H330" stroke="#b5bba9" stroke-width="3" stroke-dasharray="3 5"/>
+        <path id="journey" d="M25 68H25" stroke="currentColor" stroke-width="4"/>
+        <g id="stops" stroke-width="3" fill="#fffdf8" stroke="#607263">
+          <circle cx="25" cy="68" r="5"/><circle cx="180" cy="68" r="5"/><circle cx="330" cy="68" r="5"/>
+        </g>
+        <g id="truck" stroke="currentColor" stroke-width="2">
+          <path d="M-32 43h6m-10 6h10"/>
+          <path d="M-20 52V33H5v19ZM5 52V39h9l7 8v5Z" fill="#fffdf8"/>
+          <path d="M10 42v5h10M-14 39h12m-13 5h6"/>
+          <circle cx="-12" cy="54" r="4.5" fill="#fffdf8"/><circle cx="13" cy="54" r="4.5" fill="#fffdf8"/>
+        </g>
+        <g id="received" fill="#17604a" style="display:none">
+          <circle cx="296" cy="33" r="12"/><path d="m290 33 4 4 8-9" fill="none" stroke="white" stroke-width="2.5"/>
+        </g>
+      </svg>
+      <figcaption><span>杭州仓</span><span>青浦分拨</span><span>徐汇派送</span></figcaption>
+    </figure>
     <div class="progress-track"><div class="progress-fill" id="progress-fill" role="progressbar" aria-label="配送进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
     <div class="progress-row"><span id="progress-label">—</span><span id="remaining-label">—</span></div>
     <ol class="timeline" id="timeline"></ol>
@@ -111,13 +156,14 @@ footer a{color:var(--accent)}
     </div>
     <div class="group">
       <label for="delay-range">异常延误时长：<b id="delay-label">12 小时</b></label>
-      <input type="range" id="delay-range" min="2" max="48" step="2" value="12">
+      <input type="range" id="delay-range" min="2" max="48" step="2" value="12" aria-valuetext="12 小时">
       <div class="btn-row">
         <button class="danger" id="inject-delay-btn" type="button">注入延误</button>
         <button class="danger" id="inject-return-btn" type="button">注入退回</button>
-        <button id="resolve-btn" type="button">恢复正常</button>
+        <button id="resolve-btn" type="button">追回本次时差</button>
+        <button id="keep-delay" type="button">计入实际延误</button>
       </div>
-      <p class="readout">异常只注入当前节点；延误与退回都会顺延预计到达，退回额外增加一站回程时长。</p>
+      <p class="readout">异常仅影响当前及后续节点。退回另加 18 小时。追回时差可取消本次顺延，计入延误会保留已耗时并继续运输。</p>
     </div>
     <div class="group">
       <div class="btn-row">
@@ -143,19 +189,20 @@ const NODES=[
   {id:'confirmed',name:'订单确认',place:'线上商城',hours:1,detail:'支付成功，订单已确认，等待仓库拣货。'},
   {id:'picking',name:'仓库拣货',place:'杭州仓 A 区',hours:3,detail:'拣货员已领取任务，正在按波次拣选商品。'},
   {id:'packed',name:'打包出库',place:'杭州仓出库口',hours:2,detail:'称重、贴单完成，包裹已交接承运商。'},
-  {id:'linehaul',name:'干线运输',place:'杭州 → 上海',hours:10,detail:'班车在途，预计夜间到达上海分拨中心。'},
+  {id:'linehaul',name:'干线运输',place:'杭州 → 上海',hours:10,detail:'班车在途，下一站是上海分拨中心。'},
   {id:'sorting',name:'到达分拨中心',place:'上海青浦分拨中心',hours:6,detail:'分拣入港，按配送网点分流。'},
   {id:'out-for-delivery',name:'派送中',place:'上海徐汇网点',hours:5,detail:'快递员已揽件出站，正在按路线派送。'},
   {id:'delivered',name:'已签收',place:'收货地址',hours:0,detail:'包裹已签收，订单完成。'}
 ];
 const EXCEPTION_TEXT={
-  delay:{label:'延误',note:'受天气/班次影响滞留，预计到达顺延。'},
-  return:{label:'退回中',note:'地址异常，包裹退回上一分拨点核对后重新派送，预计到达顺延。'}
+  delay:{label:'延误',note:'受天气/班次影响滞留。'},
+  return:{label:'退回中',note:'地址异常，包裹退回上一分拨点核对后重新派送。'}
 };
 const state={
   currentIndex:3,                 /* 当前进行中的节点下标；等于 NODES.length 表示全部完成 */
   exception:null,                 /* {nodeIndex,type,delayHours} 或 null */
   delayHours:12,
+  spent:NODES.map(()=>0),
   expanded:new Set(['linehaul']),
   focusIndex:3,
   auto:false,
@@ -179,8 +226,11 @@ function exceptionDelayHours(){
   if(!state.exception)return 0;
   return state.exception.delayHours+(state.exception.type==='return'?PARAMS.returnExtraHours:0);
 }
+function spentHours(index=NODES.length-1){
+  return state.spent.slice(0,index+1).reduce((sum,value)=>sum+value,0);
+}
 function etaTime(){ /* 预计到达 = 下单 + 全程计划时长 + 异常顺延 */
-  return BASE_TIME+(totalPlannedHours()+exceptionDelayHours())*3600*1000;
+  return BASE_TIME+(totalPlannedHours()+spentHours()+exceptionDelayHours())*3600*1000;
 }
 function remainingHours(){
   if(isDelivered())return 0;
@@ -190,9 +240,8 @@ function remainingHours(){
 }
 function progressPercent(){
   if(isDelivered())return 100;
-  const doneHours=plannedOffsetHours(state.currentIndex-1<0?0:state.currentIndex-1)*(state.currentIndex>0?1:0);
-  const total=totalPlannedHours()+exceptionDelayHours();
-  return Math.round(doneHours/total*100);
+  const total=totalPlannedHours()+spentHours()+exceptionDelayHours();
+  return Math.min(99,Math.round((total-remainingHours())/total*100));
 }
 function formatTime(ms){
   const d=new Date(ms+8*3600*1000); /* 固定 UTC+8 显示，避免查看者时区漂移 */
@@ -201,9 +250,9 @@ function formatTime(ms){
 }
 function nodeTimeLabel(index){
   const st=nodeState(index);
-  const planned=BASE_TIME+plannedOffsetHours(index)*3600*1000;
+  const planned=BASE_TIME+(plannedOffsetHours(index)+spentHours(index))*3600*1000;
   if(st==='done')return formatTime(planned);
-  if(st==='exception')return '原计划 '+formatTime(planned);
+  if(st==='exception')return '变更前 '+formatTime(planned);
   if(index===NODES.length-1)return '预计 '+formatTime(etaTime());
   return '预计 '+formatTime(planned+exceptionDelayHours()*3600*1000);
 }
@@ -213,48 +262,69 @@ const STATE_META={
   upcoming:{icon:'○',chip:'待发生'},
   exception:{icon:'!',chip:'异常'}
 };
-function renderTimeline(){
-  timelineEl.textContent='';
-  NODES.forEach((node,index)=>{
-    const st=nodeState(index);
-    const li=document.createElement('li');
-    li.className='node '+st;
-    const dot=document.createElement('span');
-    dot.className='dot';dot.setAttribute('aria-hidden','true');
-    dot.textContent=STATE_META[st].icon;
-    li.appendChild(dot);
-    const btn=document.createElement('button');
-    btn.type='button';btn.className='node-btn';btn.dataset.index=String(index);
-    btn.tabIndex=index===state.focusIndex?0:-1;
-    btn.setAttribute('aria-expanded',String(state.expanded.has(node.id)));
-    btn.setAttribute('aria-controls','detail-'+node.id);
-    if(st==='current'||st==='exception')btn.setAttribute('aria-current','step');
-    const name=document.createElement('span');name.className='name';name.textContent=node.name;
-    const chip=document.createElement('span');chip.className='chip '+st;
-    chip.textContent=st==='exception'?EXCEPTION_TEXT[state.exception.type].label:STATE_META[st].chip;
-    const when=document.createElement('span');when.className='when';when.textContent=nodeTimeLabel(index);
-    btn.append(name,chip,when);
-    btn.addEventListener('click',()=>{state.focusIndex=index;toggleNode(node.id);});
-    btn.addEventListener('keydown',onNodeKeydown);
-    btn.addEventListener('focus',()=>{state.focusIndex=index;syncTabIndex();});
-    li.appendChild(btn);
-    if(state.expanded.has(node.id)){
-      const detail=document.createElement('div');
-      detail.className='detail';detail.id='detail-'+node.id;
-      const p1=document.createElement('p');p1.textContent=node.detail;
-      const p2=document.createElement('p');p2.className='muted';
-      p2.textContent='地点：'+node.place+' · 本站计划时长 '+node.hours+' 小时';
-      detail.append(p1,p2);
-      if(st==='exception'){
-        const alert=document.createElement('p');alert.className='alert';
-        alert.textContent=EXCEPTION_TEXT[state.exception.type].note+'顺延 '+exceptionDelayHours()+' 小时，预计到达改为 '+formatTime(etaTime())+'。';
-        detail.appendChild(alert);
-      }
-      li.appendChild(detail);
-    }
-    timelineEl.appendChild(li);
+function renderRoute(){
+  const done=isDelivered(),reverse=state.exception?.type==='return';
+  const pos=done?330:state.currentIndex===5?265:state.currentIndex===4?180:100;
+  $('route').classList.toggle('issue',!!state.exception);
+  $('journey').setAttribute('d','M25 68H'+pos);
+  const truck=$('truck');
+  truck.style.display=done?'none':'';
+  const x=pos===180?(reverse?125:136):pos;
+  truck.setAttribute('transform','translate('+x+' 0) scale('+(reverse?-1:1)+' 1)');
+  $('received').style.display=done?'':'none';
+  [...$('stops').children].forEach(node=>{
+    node.setAttribute('fill',Number(node.getAttribute('cx'))<=pos?'currentColor':'#fffdf8');
   });
-  renderSummary();
+  $('route').setAttribute('aria-label','包裹路线示意，杭州仓经青浦分拨至徐汇。'+
+    (done?'已签收':NODES[state.currentIndex].name+(state.exception?'，'+EXCEPTION_TEXT[state.exception.type].label:'')));
+}
+function renderTimeline(){
+  const active=document.activeElement;
+  if(timelineEl.contains(active))state.focusIndex=Number(active.dataset.index);
+  NODES.forEach((node,index)=>{
+    let li=timelineEl.children[index];
+    if(!li){
+      li=document.createElement('li');
+      li.innerHTML='<span class="dot" aria-hidden="true"></span>'+
+        '<button type="button" class="node-btn"><span class="name"></span><span class="chip"></span><span class="when"></span></button>'+
+        '<div class="detail"><p></p><p class="muted"></p><p class="alert"></p></div>';
+      const btn=li.querySelector('.node-btn');
+      btn.dataset.index=String(index);
+      btn.setAttribute('aria-controls','detail-'+node.id);
+      btn.querySelector('.name').textContent=node.name;
+      btn.addEventListener('click',()=>{state.focusIndex=index;toggleNode(node.id);});
+      btn.addEventListener('keydown',onNodeKeydown);
+      btn.addEventListener('focus',()=>{state.focusIndex=index;syncTabIndex();});
+      const detail=li.querySelector('.detail');
+      detail.id='detail-'+node.id;
+      detail.querySelector('p').textContent=node.detail;
+      detail.querySelector('.muted').textContent='地点：'+node.place+' · 本站计划时长 '+node.hours+' 小时';
+      timelineEl.appendChild(li);
+    }
+    const st=nodeState(index),open=state.expanded.has(node.id);
+    li.className='node '+st;
+    li.querySelector('.dot').textContent=STATE_META[st].icon;
+    const btn=li.querySelector('.node-btn');
+    btn.tabIndex=index===state.focusIndex?0:-1;
+    btn.setAttribute('aria-expanded',String(open));
+    if(st==='current'||st==='exception')btn.setAttribute('aria-current','step');
+    else btn.removeAttribute('aria-current');
+    const chip=li.querySelector('.chip');
+    chip.className='chip '+st;
+    chip.textContent=st==='exception'?EXCEPTION_TEXT[state.exception.type].label:STATE_META[st].chip;
+    li.querySelector('.when').textContent=nodeTimeLabel(index);
+    li.querySelector('.detail').hidden=!open;
+    const alert=li.querySelector('.alert');
+    alert.hidden=st!=='exception'&&!state.spent[index];
+    const recorded=state.spent[index]?'本站已计入 '+state.spent[index]+' 小时延误。':'';
+    alert.textContent=recorded+(st==='exception'?EXCEPTION_TEXT[state.exception.type].note+
+      '本次预计增加 '+exceptionDelayHours()+' 小时。':'');
+  });
+  renderRoute();renderSummary();
+  if(active?.disabled){
+    const next=isDelivered()?'reset-btn':state.exception?'resolve-btn':'advance-btn';
+    $(next).focus({preventScroll:true});
+  }
 }
 function renderSummary(){
   const pct=progressPercent();
@@ -269,16 +339,19 @@ function renderSummary(){
   if(state.exception){
     sub.innerHTML='';
     const s=document.createElement('span');s.className='delayed';
-    s.textContent='因'+EXCEPTION_TEXT[state.exception.type].label+'顺延 '+exceptionDelayHours()+' 小时';
+    s.textContent='本次'+(state.exception.type==='return'?'退回':'延误')+'顺延 '+exceptionDelayHours()+' 小时';
     sub.append('预计到达 · ',s);
   }else{
-    sub.textContent=isDelivered()?'签收完成':'预计到达 · 按计划推进';
+    sub.textContent=isDelivered()?'签收于 '+formatTime(etaTime()):'预计到达 · '+(spentHours()?'累计延误 '+spentHours()+' 小时':'按计划推进');
   }
   $('state-readout').innerHTML='';
   const b=document.createElement('b');
   b.textContent=isDelivered()?'全部节点完成':'当前：'+NODES[state.currentIndex].name;
   $('state-readout').append(b,state.exception?'（异常：'+EXCEPTION_TEXT[state.exception.type].label+'）':'');
-  $('advance-btn').disabled=isDelivered();
+  $('advance-btn').disabled=isDelivered()||!!state.exception;
+  $('auto-toggle').disabled=isDelivered()||!!state.exception;
+  $('delay-range').disabled=isDelivered();
+  $('keep-delay').disabled=!state.exception;
   $('inject-delay-btn').disabled=isDelivered()||!!state.exception;
   $('inject-return-btn').disabled=isDelivered()||!!state.exception;
   $('resolve-btn').disabled=!state.exception;
@@ -312,6 +385,8 @@ function advanceNode(){
   if(state.exception){announce('当前节点异常中，先恢复正常再推进。');return;}
   const finished=NODES[state.currentIndex];
   state.currentIndex+=1;
+  // 签收是零时长终点，完成派送后一次进入终态。
+  if(state.currentIndex===NODES.length-1&&NODES.at(-1).hours===0)state.currentIndex=NODES.length;
   if(!isDelivered()){
     state.expanded=new Set([NODES[state.currentIndex].id]);
     state.focusIndex=state.currentIndex;
@@ -326,46 +401,50 @@ function advanceNode(){
 }
 function injectException(type){
   if(isDelivered()||state.exception)return;
+  setAuto(false);
   state.exception={nodeIndex:state.currentIndex,type:type,delayHours:state.delayHours};
   state.expanded.add(NODES[state.currentIndex].id);
   renderTimeline();
   announce(NODES[state.currentIndex].name+'发生'+EXCEPTION_TEXT[type].label+'，预计到达顺延 '+exceptionDelayHours()+' 小时，改为 '+formatTime(etaTime())+'。');
 }
-function resolveException(){
+function resolveException(retain=false){
   if(!state.exception)return;
-  const node=NODES[state.exception.nodeIndex];
+  const index=state.exception.nodeIndex,node=NODES[index];
+  const delay=exceptionDelayHours();
+  if(retain)state.spent[index]+=delay;
   state.exception=null;
   renderTimeline();
-  announce(node.name+'已恢复正常，预计到达回到 '+formatTime(etaTime())+'。');
+  announce(node.name+'恢复运输，'+(retain?'计入 '+delay+' 小时延误，':'已追回本次时差，')+
+    '预计到达 '+formatTime(etaTime())+'。');
 }
 function resetOrder(){
   setAuto(false);
   state.currentIndex=3;state.exception=null;state.focusIndex=3;
+  state.spent.fill(0);state.delayHours=12;
+  $('delay-range').value=state.delayHours;$('delay-range').setAttribute('aria-valuetext','12 小时');$('delay-label').textContent=state.delayHours+' 小时';
   state.expanded=new Set(['linehaul']);
   renderTimeline();
   announce('订单已重置到干线运输。');
 }
 function setAuto(on){
-  state.auto=on;
-  $('auto-toggle').checked=on;
-  if(state.autoTimer){clearInterval(state.autoTimer);state.autoTimer=null;}
-  if(on){
-    state.autoTimer=setInterval(()=>{
-      if(state.exception||isDelivered()){setAuto(false);return;}
-      advanceNode();
-    },PARAMS.autoIntervalMs);
-  }
+  state.auto=on&&!state.exception&&!isDelivered();
+  $('auto-toggle').checked=state.auto;
+  clearInterval(state.autoTimer);state.autoTimer=null;
+  if(state.auto&&!document.hidden)state.autoTimer=setInterval(advanceNode,PARAMS.autoIntervalMs);
 }
+document.addEventListener('visibilitychange',()=>setAuto(state.auto));
 $('advance-btn').addEventListener('click',advanceNode);
 $('reset-btn').addEventListener('click',resetOrder);
 $('inject-delay-btn').addEventListener('click',()=>injectException('delay'));
 $('inject-return-btn').addEventListener('click',()=>injectException('return'));
-$('resolve-btn').addEventListener('click',resolveException);
+$('resolve-btn').addEventListener('click',()=>resolveException());
+$('keep-delay').addEventListener('click',()=>resolveException(true));
 $('expand-all-btn').addEventListener('click',()=>{state.expanded=new Set(NODES.map(n=>n.id));renderTimeline();announce('已展开全部节点详情。');});
 $('collapse-all-btn').addEventListener('click',()=>{state.expanded.clear();renderTimeline();announce('已收起全部节点详情。');});
 $('delay-range').addEventListener('input',event=>{
   state.delayHours=Number(event.target.value);
   $('delay-label').textContent=state.delayHours+' 小时';
+  event.target.setAttribute('aria-valuetext',state.delayHours+' 小时');
   if(state.exception){state.exception.delayHours=state.delayHours;renderTimeline();}
 });
 $('auto-toggle').addEventListener('change',event=>setAuto(event.target.checked));

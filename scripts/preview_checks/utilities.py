@@ -95,3 +95,38 @@ async def verify_flight_checkin(frame, asset_id):
     await expect(frame.locator("#pass")).to_be_visible()
     assert await frame.evaluate("""state.checkedIn && !state.randomSeat &&
         !OCCUPIED.has(state.seat) && seatZone(parseInt(state.seat)).id==='free'""")
+
+
+async def verify_order_timeline(frame, asset_id):
+    node = frame.locator(".node-btn[tabindex='0']")
+    await node.press("Home")
+    await node.press("Space")
+    await expect(node).to_have_attribute("aria-expanded", "true")
+    await node.press("End")
+    await expect(node).to_have_attribute("data-index", "6")
+    before = await frame.evaluate("etaTime()")
+    await frame.locator("#auto-toggle").press("Space")
+    await frame.locator("#inject-return-btn").press("Enter")
+    await expect(frame.locator("#auto-toggle")).not_to_be_checked()
+    await expect(frame.locator("#advance-btn")).to_be_disabled()
+    await frame.locator("#delay-range").press("ArrowRight")
+    assert await frame.evaluate("etaTime()") == before + 32 * 3600000
+    assert await frame.evaluate("remainingHours()") == 53
+    await frame.locator("#keep-delay").press("Enter")
+    assert await frame.evaluate("remainingHours()") == 21
+    assert await frame.evaluate("etaTime()") == before + 32 * 3600000
+    await frame.locator("#advance-btn").press("Enter")
+    await frame.locator("#inject-delay-btn").press("Enter")
+    await frame.locator("#resolve-btn").press("Enter")
+    assert await frame.evaluate("etaTime()") == before + 32 * 3600000
+    for _ in range(2):
+        await frame.locator("#advance-btn").press("Enter")
+    await expect(frame.locator("#progress-fill")).to_have_attribute("aria-valuenow", "100")
+    await expect(frame.locator(".node.done")).to_have_count(7)
+    await expect(frame.locator(".node-btn[aria-current]")).to_have_count(0)
+    await expect(frame.locator("#eta-sub")).to_contain_text("12月9日 21:00")
+    assert await frame.evaluate("""() => [...document.querySelectorAll('.node-btn')].every(
+        b=>document.getElementById(b.getAttribute('aria-controls')).hidden===(b.ariaExpanded==='false'))""")
+    await frame.locator("#reset-btn").press("Enter")
+    assert await frame.evaluate("etaTime()") == before
+    await expect(frame.locator("#delay-range")).to_have_value("12")
