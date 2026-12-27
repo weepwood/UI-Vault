@@ -1,4 +1,4 @@
-"""Exercise the published local catalog, including alternate versions, inside isolated frames.
+"""Exercise the published local catalog, including alternate versions, embedded or standalone.
 
 Build first. No third-party requests are allowed. This checks initial layout, runtime
 errors and continuous CSS motion, not the appearance of every interaction. Pass
@@ -315,6 +315,24 @@ async def exercise(frame, asset_id):
         await expect(frame.locator("#counterNow")).to_have_text("06")
         await view.press("Home")
         await expect(frame.locator("#counterNow")).to_have_text("01")
+    elif asset_id == "scroll-velocity-lab":
+        stage = frame.locator("#velStage")
+        await expect(frame.locator("#pauseBtn")).to_be_disabled()
+        await stage.press("PageDown")
+        assert await stage.evaluate("e=>e.scrollTop>0")
+        await stage.press("Home")
+        assert await stage.evaluate("e=>e.scrollTop===0")
+        assert await frame.evaluate("frameId===null&&state.bandOffset===0&&state.velocity===0")
+        await frame.page.emulate_media(reduced_motion="no-preference")
+        await expect(frame.locator("#pauseBtn")).to_be_enabled()
+        await frame.locator("#pauseBtn").focus()
+        await frame.wait_for_function("state.bandOffset>0")
+        await frame.locator("#pauseBtn").press("Enter")
+        assert await frame.evaluate("frameId===null&&state.pauseManual")
+        await frame.locator("#pauseBtn").press("Enter")
+        await frame.wait_for_function("frameId!==null")
+        await frame.page.emulate_media(reduced_motion="reduce")
+        await frame.wait_for_function("frameId===null&&state.bandOffset===0")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -511,8 +529,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
         page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and (
             m.text.startswith("Error: <") or "lucide.svg" in m.text) else None)
         try:
-            await page.goto(origin + "_demo-host")
-            frame = page.frames[-1]
+            if args.standalone:
+                frame = page.main_frame
+            else:
+                await page.goto(origin + "_demo-host")
+                frame = page.frames[-1]
             response = await frame.goto(origin + path, wait_until="load")
             assert response and response.ok, "未加载入口"
             await frame.evaluate("()=>document.fonts.ready")
@@ -528,6 +549,9 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 if width == args.axe:
                     await frame.evaluate(axe)
                     result["violations"] = await frame.evaluate(SCAN)
+                if args.standalone:
+                    # The full pages have distinct controls and article layouts.
+                    continue
                 if width == 320 and await exercise(frame, asset_id):
                     result["interaction"] = True
                     if step + 1 < len(args.widths):
@@ -568,6 +592,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", help="asset-id or asset-id/version-id")
     parser.add_argument("--widths", type=int, nargs="+", default=WIDTHS)
+    parser.add_argument("--standalone", action="store_true", help="check top-level layout and axe, omit embedded-only actions")
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--scheme", choices=("light", "dark"), default="light")
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
@@ -595,7 +620,7 @@ def main():
             server.shutdown()
             thread.join()
     report = {
-        "browser": args.browser, "scheme": args.scheme, "widths": args.widths,
+        "browser": args.browser, "scheme": args.scheme, "standalone": args.standalone, "widths": args.widths,
         "total": len(results), "layouts": sum(len(r["layouts"]) for r in results),
         "failed": [r["id"] for r in results if r["errors"]],
         "interactions": [r["id"] for r in results if r.get("interaction")],

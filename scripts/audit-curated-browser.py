@@ -944,12 +944,13 @@ def main():
         server.shutdown()
         server.server_close()
         thread.join()
-    failed = [r for r in results if r["errors"] or r.get("http") != 200 or not r.get("visibleText")]
+    failed = [r for r in results if r["errors"] or r.get("http") != 200 or not r.get("visibleText")
+              or r.get("horizontalOverflow", 0) > 1]
     report = {"total": len(results), "failed": len(failed), "interactionPassed": [r["id"] for r in results if r.get("interaction") and not r["errors"]], "overflow": [r["id"] for r in results if r.get("horizontalOverflow", 0) > 1], "results": results}
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "results"}, ensure_ascii=False))
     for result in failed:
-        print(result["id"], result["errors"])
+        print(result["id"], result["errors"], "overflow", result.get("horizontalOverflow"))
     return int(bool(failed))
 
 
