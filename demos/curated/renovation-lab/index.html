@@ -12,7 +12,7 @@
    可调交互：户型在 LAYOUTS，装修方式在 MODES，材料档次在 TIERS，空间项目在 SPACES，
    施工阶段与增项在 STAGES / EXTRAS，取消阶梯在 PARAMS。
 */
-:root{--bg:#f4efe8;--panel:#fffdf9;--ink:#33291f;--muted:#7a6c5c;--line:#e3d8c8;--accent:#b45f2d;--accent-dark:#8a451e;--accent-soft:#f7e8db;--teal:#2f6f6a;--teal-soft:#e2efec;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#f4efe8;--panel:#fffdf9;--ink:#33291f;--muted:#625446;--line:#e3d8c8;--accent:#a34d20;--accent-dark:#8a451e;--accent-soft:#f7e8db;--teal:#2f6f6a;--teal-soft:#e2efec;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#276a42;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -88,6 +88,23 @@ footer a{color:var(--accent-dark)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+table.slots{min-width:550px}
+table.slots th{white-space:nowrap}
+.slot{min-height:48px;scroll-margin:5px}
+.slot:disabled{opacity:1;cursor:default}
+.slot.past,.slot.toolate,.slot.past small,.slot.toolate small{color:#555e68}
+.slot.mine small{color:#fff}
+.slot:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#floor-plan{display:grid;gap:3px;grid-auto-rows:minmax(80px,auto);background:#58493c;border:4px solid #58493c;margin:16px auto 0;max-width:620px}
+#floor-plan button{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-width:0;padding:15px 0 5px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;line-height:1.5;color:var(--muted);background:repeating-linear-gradient(-45deg,#f6f1e9 0 4px,#eee8de 4px 6px);border:0;border-radius:0}
+#floor-plan svg{width:min(48px,90%);height:36px}
+#floor-plan button[aria-pressed="true"]{color:#184e49;background:#dbebe4}
+#floor-plan button[aria-pressed="true"] i::after{content:"✓";display:grid;place-items:center;position:absolute;top:2px;right:2px;background:var(--teal);width:15px;height:15px;border-radius:50%;color:white;font:700 12px/1 system-ui}
+#floor-plan button:hover{box-shadow:inset 0 0 0 2px var(--teal)}
+#floor-plan button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+#layout-tally{max-width:620px;background:#58493c;padding:5px 8px 8px;text-align:center;margin:0 auto 16px;color:white;font-size:13px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -113,12 +130,15 @@ footer a{color:var(--accent-dark)}
 </section>
 <section class="panel" aria-labelledby="h-spaces">
 <h2 id="h-spaces">2 · 空间项目（可增减）</h2>
+<p class="hint">点房间切换同类项目。户型图仅示意分区，面积以滑杆为准。</p>
+<div id="floor-plan" role="group" aria-label="按房间选择项目"></div>
+<p id="layout-tally" role="status"></p>
 <p class="hint">每项按面积推导工程量：人工占 45%、材料占 55%。清包只计人工，半包计人工 + 辅材（材料部分的 40%），全包计人工 + 全部材料；材料档次只放大材料部分。</p>
 <div class="spaces" id="spaceGrid"></div>
 </section>
 <section class="panel" aria-labelledby="h-slots">
 <h2 id="h-slots">3 · 量房时段</h2>
-<p class="hint">未来五天、每日四个时段。斜纹为已约（含脚本模拟的他人预约），方向键可在时段间漫游，Enter 选中。</p>
+<p class="hint">未来五天、每日四个时段。斜纹为已约（含脚本模拟的他人预约），方向键移动，Home / End 直达首末个空位，Enter 选中。</p>
 <div class="scroll"><table class="slots" id="slotTable" aria-label="量房时段表"></table></div>
 <div class="row">
 <button class="act" id="simulateBtn" type="button">模拟他人预约（演示）</button>
@@ -140,7 +160,7 @@ footer a{color:var(--accent-dark)}
 <p class="hint">下单后冻结报价快照；施工中的增项经你确认后才计入总价，拒绝不计价。</p>
 </section>
 <section class="panel" aria-labelledby="h-order">
-<h2 id="h-order">订单与施工进度</h2>
+<h2 id="h-order" tabindex="-1">订单与施工进度</h2>
 <div id="orderBox"><p class="hint">尚未下单。选好量房时段后点「确认量房并下单」。</p></div>
 </section>
 <section class="panel" aria-labelledby="h-log">
@@ -220,10 +240,13 @@ function setArea(v){state.area=Math.min(180,Math.max(40,Math.round(v)));renderAl
 function setMode(id){state.modeId=id;renderAll();log('装修方式改为'+mode().name+'：'+mode().desc+'。')}
 function setTier(id){state.tierId=id;renderAll();log('材料档次改为'+tier().name+'（材料部分 ×'+tier().mult+'）。')}
 function toggleSpace(id){state.spaces[id]=!state.spaces[id];const s=SPACES.find(x=>x.id===id);renderAll();log((state.spaces[id]?'已加入':'已移除')+'空间项目「'+s.name+'」。')}
+const originDate=new Date();
+function firstDay(){return Math.floor((9+state.clockOffsetHours)/24)}
+function visibleDays(){return Array.from({length:PARAMS.days},(_,i)=>firstDay()+i)}
 function dateLabel(dayOffset){
- const d=new Date();d.setDate(d.getDate()+dayOffset);
+ const d=new Date(originDate);d.setDate(d.getDate()+dayOffset);
  const wk=['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
- return (dayOffset===0?'今天':dayOffset===1?'明天':wk)+' '+(d.getMonth()+1)+'/'+d.getDate();
+ return (dayOffset===firstDay()?'今天':dayOffset===firstDay()+1?'明天':wk)+' '+(d.getMonth()+1)+'/'+d.getDate();
 }
 function slotKey(day,hour){return day+'-'+hour}
 function seedTaken(day,hour){return ((day*7+hour*3)%5)===0||((day+hour)%7)===3}
@@ -236,6 +259,7 @@ function slotState(day,hour){
 }
 function selectSlot(day,hour){
  const st=slotState(day,hour);
+ if(st==='mine')return;
  if(st==='taken'){log(dateLabel(day)+' '+hour+':00 已被约（含模拟他人预约），请换一个时段。');return}
  if(st==='past'){log(dateLabel(day)+' '+hour+':00 已过模拟当前时间，不能选。');return}
  state.picked={day,hour};renderSlots();renderQuote();
@@ -243,7 +267,7 @@ function selectSlot(day,hour){
 }
 function simulateOthers(){
  let added=0;
- for(let d=0;d<PARAMS.days&&added<2;d++)for(const h of PARAMS.slotHours){
+ for(const d of visibleDays())for(const h of PARAMS.slotHours){
   if(added>=2)break;
   if(slotState(d,h)==='free'&&!(state.picked&&state.picked.day===d&&state.picked.hour===h)){state.othersTaken.add(slotKey(d,h));added++}
  }
@@ -251,7 +275,7 @@ function simulateOthers(){
  log(added?'脚本模拟：他人刚约走了 '+added+' 个量房时段（演示占用）。':'脚本模拟：没有空余时段可被他人约走。');
 }
 function orderBlocker(){
- if(state.order)return '已有进行中的订单，先取消或完成施工再下新单。';
+ if(state.order&&!state.order.finished)return '已有进行中的订单，先取消或完成施工再下新单。';
  if(!SPACES.some(s=>state.spaces[s.id]))return '至少保留一个空间项目才能试算下单。';
  if(!state.picked)return '请先选择量房时段。';
  const st=slotState(state.picked.day,state.picked.hour);
@@ -277,7 +301,7 @@ function cancelOrder(){
  if(o.stageIndex>=0){log('施工已开始，不能在线取消；真实产品需走停工结算流程。');return}
  const fee=cancelFeeCents(o);
  state.order=null;renderAll();
- log(fee===0?'已取消订单，距量房超过 '+PARAMS.freeCancelHours+' 小时，免费取消、订金全额退（模拟）。':'已取消订单，距量房不足 '+PARAMS.freeCancelHours+' 小时，收取订金的 '+(PARAMS.cancelFeeRate*100)+'% 作为违约金 '+formatMoney(fee)+'（模拟）。');
+ log(fee===0?'已取消订单，距量房超过 '+PARAMS.freeCancelHours+' 小时，免费取消、订金全额退（模拟）。':'已取消订单，距量房不超过 '+PARAMS.freeCancelHours+' 小时，收取订金的 '+(PARAMS.cancelFeeRate*100)+'% 作为违约金 '+formatMoney(fee)+'（模拟）。');
 }
 function rescheduleOrder(){
  const o=state.order;if(!o)return;
@@ -322,19 +346,38 @@ function advanceClock(hours){
  state.clockOffsetHours+=hours;renderAll();
  log('模拟时钟推进 '+hours+' 小时（累计 +'+state.clockOffsetHours+' 小时），时段与取消规则已按新时间判定。');
 }
-function onSlotKeydown(ev){
- const btn=ev.target.closest('.slot');if(!btn)return;
- const day=+btn.dataset.day,hour=+btn.dataset.hour;
- let d=day,h=hour;
- if(ev.key==='ArrowRight')d=Math.min(PARAMS.days-1,day+1);
- else if(ev.key==='ArrowLeft')d=Math.max(0,day-1);
- else if(ev.key==='ArrowDown'){const i=PARAMS.slotHours.indexOf(hour);h=PARAMS.slotHours[Math.min(PARAMS.slotHours.length-1,i+1)]}
- else if(ev.key==='ArrowUp'){const i=PARAMS.slotHours.indexOf(hour);h=PARAMS.slotHours[Math.max(0,i-1)]}
- else return;
- ev.preventDefault();
- const next=document.querySelector('.slot[data-day="'+d+'"][data-hour="'+h+'"]');
- if(next)next.focus();
+function updateSlots(head,rows){
+  const table=$("slotTable"),old=document.activeElement;
+  const restore=old?.matches("#slotTable [data-day]");
+  const prior=table.querySelector('[tabindex="0"]');
+  table.innerHTML=head+rows;
+  const cells=[...table.querySelectorAll("[data-day]")];
+  const same=previous=>previous&&cells.find(b=>!b.disabled&&b.dataset.day===previous.dataset.day&&b.dataset.hour===previous.dataset.hour);
+  const entry=same(old)||cells.find(b=>!b.disabled&&b.getAttribute("aria-pressed")==="true")||
+    same(prior)||cells.find(b=>!b.disabled);
+  for(const cell of cells)cell.tabIndex=cell===entry?0:-1;
+  if(restore)(entry||$("simulateBtn")).focus({preventScroll:true});
 }
+function onSlotKeydown(e){
+  const from=e.target.closest("[data-day]");
+  if(!from||e.ctrlKey||e.metaKey||e.altKey)return;
+  const table=$("slotTable"),cells=[...table.querySelectorAll("[data-day]")];
+  const index=cells.indexOf(from),cols=visibleDays().length;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(!step)return;
+  e.preventDefault();
+  const start=e.key==="Home"?0:e.key==="End"?cells.length-1:index+step;
+  for(let i=start;i>=0&&i<cells.length;i+=step){
+    if(cells[i].disabled)continue;
+    const prior=table.querySelector('[tabindex="0"]');
+    if(prior)prior.tabIndex=-1;
+    cells[i].tabIndex=0;
+    cells[i].focus();
+    cells[i].scrollIntoView({block:"nearest",inline:"nearest"});
+    break;
+  }
+}
+
 function resetDemo(){
  state.layoutId='two';state.area=89;state.modeId='half';state.tierId='comfort';
  state.spaces=Object.fromEntries(SPACES.map(s=>[s.id,s.on]));state.picked=null;
@@ -348,7 +391,7 @@ function renderOptions(){
  $('modeOptions').innerHTML=MODES.map(m=>'<button type="button" class="option" aria-pressed="'+(m.id===state.modeId)+'" data-mode="'+m.id+'"><b>'+m.name+'</b><span>'+m.desc+'</span></button>').join('');
  $('tierChips').innerHTML=TIERS.map(t=>'<button type="button" class="chip" aria-pressed="'+(t.id===state.tierId)+'" data-tier="'+t.id+'">'+t.name+' ×'+t.mult+'</button>').join('');
  $('tierHint').textContent=tier().desc+'；清包不含材料，档次不影响清包报价。';
- $('clockHint').textContent='模拟当前时间：今天 9:00 起 +'+state.clockOffsetHours+' 小时';
+ $('clockHint').textContent='模拟时间：'+dateLabel(firstDay())+' '+(9+state.clockOffsetHours)%24+':00 · 已推进 '+state.clockOffsetHours+' 小时';
 }
 function renderSpaces(){
  $('spaceGrid').innerHTML=SPACES.map(s=>{
@@ -357,22 +400,23 @@ function renderSpaces(){
  }).join('');
 }
 function renderSlots(){
- let html='<tr><th scope="col">时段</th>'+Array.from({length:PARAMS.days},(_,d)=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
+ let html='<tr><th scope="col">时段</th>'+visibleDays().map(d=>'<th scope="col" class="'+(d===firstDay()?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
  for(const h of PARAMS.slotHours){
   html+='<tr><th scope="row">'+h+':00</th>';
-  for(let d=0;d<PARAMS.days;d++){
+  for(const d of visibleDays()){
    const st=slotState(d,h);
    const picked=state.picked&&state.picked.day===d&&state.picked.hour===h;
    const label=st==='mine'?'我的量房':st==='taken'?'已约':st==='past'?'已过':picked?'已选':'可约';
-   html+='<td><button type="button" class="slot '+st+(picked?' picked':'')+'" data-day="'+d+'" data-hour="'+h+'" aria-pressed="'+!!picked+'" aria-label="'+dateLabel(d)+' '+h+'点 '+label+'">'+h+':00<small>'+label+'</small></button></td>';
+   html+='<td><button type="button" '+(st==='free'?'':'disabled ')+'class="slot '+st+(picked?' picked':'')+'" data-day="'+d+'" data-hour="'+h+'" aria-pressed="'+!!picked+'" aria-label="'+dateLabel(d)+' '+h+'点 '+label+'">'+h+':00<small>'+label+'</small></button></td>';
   }
   html+='</tr>';
  }
- $('slotTable').innerHTML=html;
+ updateSlots(html,"");
 }
 function renderQuote(error){
  const q=computeQuote();
- const banner=error?'<div class="banner err" role="alert">'+error+'</div>':state.order?'<div class="banner ok">已有订单，报价已冻结；下方为当前配置的参考试算。</div>':'';
+ const banner=error?'<div class="banner err" role="alert">'+error+'</div>':state.order?.finished?'<div class="banner ok">上一单已交付，可另选时段开新单。新单将替换下方已完成记录。</div>':state.order?'<div class="banner ok">已有订单，报价已冻结；下方为当前配置的参考试算。</div>':'';
  $('quoteBanner').innerHTML=banner;
  $('quoteList').innerHTML=
   q.lines.map(l=>'<li><span>'+l.name+'</span><span>'+formatMoney(l.cents)+'</span></li>').join('')
@@ -381,7 +425,7 @@ function renderQuote(error){
   +'<li class="total"><span>预估总价</span><span>'+formatMoney(q.total)+'</span></li>'
   +'<li><span class="sub">每平米约</span><span class="sub">'+formatMoney(q.perSqm)+'/㎡</span></li>'
   +'<li><span class="sub">订金（'+(PARAMS.depositRate*100)+'%）</span><span class="sub">'+formatMoney(q.deposit)+'</span></li>';
- $('orderBtn').disabled=!!state.order;
+ $('orderBtn').disabled=!!state.order&&!state.order.finished;
 }
 function renderOrder(){
  const o=state.order,box=$('orderBox');
@@ -409,15 +453,69 @@ function renderOrder(){
    html+='<button class="act primary" id="advanceBtn" type="button">'+(o.stageIndex===STAGES.length-1?'完成竣工验收':'推进到下一阶段')+'</button>';
   }
   html+='</div>';
-  if(o.stageIndex<0){const fee=cancelFeeCents(o);html+='<p class="hint">取消规则：距量房超过 '+PARAMS.freeCancelHours+' 小时免费；不足则收订金的 '+(PARAMS.cancelFeeRate*100)+'%（当前取消'+(fee===0?'免费':'需付 '+formatMoney(fee))+'）。施工开始后不可在线取消。</p>'}
+  if(o.stageIndex<0){const fee=cancelFeeCents(o);html+='<p class="hint">取消规则：距量房超过 '+PARAMS.freeCancelHours+' 小时免费；其余情况收订金的 '+(PARAMS.cancelFeeRate*100)+'%（当前取消'+(fee===0?'免费':'需付 '+formatMoney(fee))+'）。施工开始后不可在线取消。</p>'}
  }
  box.innerHTML=html;
+ if($('acceptBtn'))$('acceptBtn').disabled=!!o.pendingExtra;
+ if($('advanceBtn')&&o.stageIndex>=0)$('advanceBtn').disabled=!o.accepted[STAGES[o.stageIndex].id];
  const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
  bind('advanceBtn',advanceConstruction);bind('acceptBtn',acceptStage);
  bind('confirmExtraBtn',confirmExtra);bind('rejectExtraBtn',rejectExtra);
  bind('cancelBtn',cancelOrder);bind('rescheduleBtn',rescheduleOrder);
 }
-function renderAll(){renderOptions();renderSpaces();renderSlots();renderQuote();renderOrder()}
+// 图形是可操作的分区索引。客厅与餐厅共用一项，多个卧室、卫生间同理。
+const floorPlan={
+ one:['a a k','a a w','l l l','p p p'],
+ two:['a a b b','a a b b','k l l w','k l l p'],
+ three:['a a b b','c c w x','c c l l','k t l l','k t p p'],
+ four:['a a b b','c c d d','w l l x','k t t p']
+};
+const furniture={
+ bedroom:'<rect x="15" y="5" width="34" height="38" rx="3"/><rect x="19" y="8" width="11" height="7" rx="2"/><rect x="34" y="8" width="11" height="7" rx="2"/><path d="M15 18h34M15 23h34M7 5h6v8H7Zm44 0h6v8h-6Z"/>',
+ living:'<rect x="9" y="4" width="46" height="18" rx="5"/><path d="M15 22V10h34v12M32 10v12M10 42h44M18 39h28"/><rect x="22" y="26" width="20" height="10" rx="3"/>',
+ kitchen:'<path d="M9 6h46v11H20v25H9ZM20 17H9m0 13h11M31 6v11m16-11v11"/><rect x="34" y="8" width="10" height="7" rx="2"/><circle cx="15" cy="23" r="3"/><circle cx="15" cy="36" r="3"/>',
+ bath:'<rect x="13" y="5" width="38" height="17" rx="4"/><path d="M20 5v5m-2 0h4M13 30h14v11H13Z"/><rect x="35" y="30" width="15" height="12" rx="5"/><circle cx="20" cy="35" r="3"/>',
+ balcony:'<path d="M8 39h48M8 43h48M16 39V23m31 16V21M32 39V12"/><circle cx="16" cy="22" r="6"/><circle cx="47" cy="20" r="7"/><circle cx="32" cy="12" r="9"/>',
+ dining:'<rect x="14" y="13" width="36" height="22" rx="4"/><path d="M18 13V7h10v6m8 0V7h10v6M18 35v6h10v-6m8 0v6h10v-6"/><circle cx="32" cy="24" r="4"/>'
+};
+const regions={
+ a:['bedroom','主卧'],b:['bedroom','次卧'],c:['bedroom','卧室三'],d:['bedroom','卧室四'],
+ w:['bath','主卫'],x:['bath','次卫'],k:['kitchen','厨房'],l:['living','客厅'],
+ t:['living','餐厅','dining'],p:['balcony','阳台']
+};
+function renderPlan(){
+ const plan=$('floor-plan'),rows=floorPlan[state.layoutId];
+ if(plan.dataset.plan!==state.layoutId){
+  plan.dataset.plan=state.layoutId;
+  plan.style.gridTemplateAreas=rows.map(row=>'"'+row+'"').join(' ');
+  plan.style.gridTemplateColumns='repeat('+rows[0].split(' ').length+',minmax(0,1fr))';
+  plan.replaceChildren();
+  for(const key of new Set(rows.join(' ').split(' '))){
+   const [id,title,icon=id]=regions[key],room=document.createElement("button");
+   const label=key==='l'&&!rows.some(r=>r.includes('t'))?'客餐厅':title;
+   room.type="button";room.dataset.room=key;room.dataset.kind=id;room.style.gridArea=key;
+   room.setAttribute('aria-label',label+'，切换全部'+SPACES.find(s=>s.id===id).name+'项目');
+   room.innerHTML='<svg viewBox="0 0 64 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">'+furniture[icon]+'</svg>'+
+    '<span>'+label+'</span><i aria-hidden="true"></i>';
+   room.addEventListener('click',()=>toggleSpace(id));
+   plan.append(room);
+  }
+ }
+ for(const room of plan.children)room.setAttribute('aria-pressed',String(state.spaces[room.dataset.kind]));
+ const q=computeQuote();
+ $('layout-tally').textContent=layout().rooms+' · 含管理费 '+formatMoney(q.total);
+}
+
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-layout","data-mode","data-tier","data-space"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  renderOptions();renderSpaces();renderPlan();renderSlots();renderQuote();renderOrder();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$('confirmExtraBtn')||$('acceptBtn')||$('advanceBtn')||$('h-order');
+  if(target)target.focus({preventScroll:true});
+}
 document.addEventListener('click',ev=>{
  const l=ev.target.closest('[data-layout]');if(l){setLayout(l.dataset.layout);return}
  const m=ev.target.closest('[data-mode]');if(m){setMode(m.dataset.mode);return}

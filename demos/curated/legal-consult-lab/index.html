@@ -12,7 +12,7 @@
    可调交互：律师名录与费率在脚本顶部 LAWYERS，咨询方式系数在 MODES，时长档位折扣在 DURATIONS，
    文书类型与材料清单在 DOC_TYPES，取消阶梯在 PARAMS。
 */
-:root{--bg:#f2f0ea;--panel:#fffdf8;--ink:#22262e;--muted:#6b7280;--line:#ddd8cc;--accent:#2b3a55;--accent-soft:#e6eaf1;--gold:#b08a3c;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#f2f0ea;--panel:#fffdf8;--ink:#22262e;--muted:#4e5767;--line:#ddd8cc;--accent:#2b3a55;--accent-soft:#e6eaf1;--gold:#815b1d;--warn:#94410a;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
@@ -88,6 +88,20 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+table.slots{min-width:550px}
+table.slots th{white-space:nowrap}
+.slot{min-height:48px;scroll-margin:5px}
+.slot:disabled{opacity:1;cursor:default}
+.slot.past,.slot.toolate,.slot.past small,.slot.toolate small{color:#555e68}
+.slot.mine small{color:#fff}
+.slot:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#order-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.log:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.lawyer .tag{color:white;display:inline-block;line-height:1.65}
+.materials label{cursor:pointer;min-height:36px}
+.materials input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:390px){.lawyers{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -145,7 +159,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
       </section>
 
       <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
-        <h2 id="order-h">我的咨询</h2>
+        <h2 id="order-h" tabindex="-1">我的咨询</h2>
         <div id="orderBody"></div>
       </section>
 
@@ -159,7 +173,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
         </div>
         <p class="hint">改期/取消规则：距开始超过 12 小时免费；12 小时内收咨询费 20%（文书费全额退）；咨询开始后不可取消或改期。</p>
         <h3>动态</h3>
-        <ul class="log" id="logList"></ul>
+        <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
     </div>
   </div>
@@ -248,32 +262,39 @@ function seedTaken(lawyerId,day,hour){
 function slotKey(lawyerId,day,hour){return lawyerId+'-'+day+'-'+hour;}
 function slotStartHours(day,hour){return day*24+(hour-8);} /* 以今天 8:00 为 0 点 */
 function slotState(day,hour){
-  if(state.order&&state.order.status!=='cancelled'&&state.order.lawyerId===state.lawyerId&&
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'&&state.order.lawyerId===state.lawyerId&&
      state.order.day===day&&state.order.hour===hour)return 'mine';
   if(slotStartHours(day,hour)<state.nowHours)return 'past';
   if(seedTaken(state.lawyerId,day,hour)||state.othersTaken[slotKey(state.lawyerId,day,hour)])return 'taken';
   return 'free';
 }
-function dateLabel(day){
-  if(day<DAY_LABELS.length)return DAY_LABELS[day];
-  const d=new Date();d.setDate(d.getDate()+day);
+// 所有日号相对同一个演示起点，时钟推进只平移可选窗口。
+const originDate=new Date();
+function firstDay(){return Math.floor((8+state.nowHours)/24);}
+function visibleDays(){return Array.from({length:5},(_,i)=>firstDay()+i);}
+function dayStamp(day){
+  const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
   return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function dateLabel(day){
+  const delta=day-firstDay();
+  return delta>=0&&delta<DAY_LABELS.length?DAY_LABELS[delta]:dayStamp(day);
 }
 function clockLabel(){
   const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
-  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+  return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function setField(field){
-  state.field=field;renderLawyers();
+  state.field=field;renderAll();
   const list=filterLawyers();
   announce('领域筛选：'+field+'，共 '+list.length+' 位律师'+(list.some(l=>l.id===state.lawyerId)?'':'；当前所选律师不在结果中，预约仍按其试算，可改选'));
 }
 function setYears(years){
-  state.minYears=years;renderLawyers();
+  state.minYears=years;renderAll();
   announce('执业年限下限 '+(years?years+' 年':'不限')+'，共 '+filterLawyers().length+' 位律师');
 }
 function setSort(sort){
-  state.sort=sort;renderLawyers();
+  state.sort=sort;renderAll();
   const first=sortLawyers(filterLawyers())[0];
   announce('已按'+$('sortSelect').selectedOptions[0].textContent+'排序'+(first?'，首位 '+first.name:''));
 }
@@ -303,7 +324,7 @@ function selectSlot(day,hour){
 }
 function simulateOthers(){
   const free=[];
-  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  for(const d of visibleDays())for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
   if(!free.length){announce(lawyerOf().name+'未来五天已无空余时段可模拟');return;}
   const pick=free[Math.floor(Math.random()*free.length)];
   state.othersTaken[slotKey(state.lawyerId,pick[0],pick[1])]=true;
@@ -338,8 +359,8 @@ function advanceConsult(){
     order.consultStage=CONSULT_STAGES.length-1;
     if(order.docId!=='none'){
       order.status='drafting';order.docStage=0;
-      log('咨询结束（模拟），文书服务「'+order.docName+'」开始：请勾选已提交的材料');
-      announce('咨询结束，文书起草开始，请先提交材料清单');
+      log('咨询结束（模拟），文书服务「'+order.docName+'」开始：请勾选示例材料');
+      announce('咨询结束，文书起草开始，请勾选示例材料');
     }else{
       order.status='done';
       log('咨询结束（模拟），本次咨询完成');
@@ -357,8 +378,9 @@ function toggleMaterial(index){
   order.materials[index]=!order.materials[index];
   const doc=docOf(order.docId);
   const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
-  announce('材料已提交 '+doneCount+' / '+doc.materials.length+(doneCount===doc.materials.length?'，材料齐备，可推进到初稿':''));
-  renderOrder();
+  announce('材料已勾选 '+doneCount+' / '+doc.materials.length+(doneCount===doc.materials.length?'，材料齐备，可推进到初稿':''));
+  $('material-count').textContent=doneCount+' / '+doc.materials.length;
+  $('docBtn').disabled=!materialsReady();
 }
 function materialsReady(){
   const order=state.order,doc=docOf(order.docId);
@@ -444,8 +466,9 @@ function renderOptions(){
     (d.priceCents?' · '+formatMoney(d.priceCents):'')+'</b><span>'+d.desc+(d.materials.length?' · 需 '+d.materials.length+' 项材料':'')+'</span></button>').join('');
 }
 function renderSlots(){
-  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
-  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+  if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
+  const head='<tr><th scope="col">时段</th>'+visibleDays().map(d=>'<th scope="col" class="'+(d===firstDay()?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+visibleDays().map(day=>{
     const st=slotState(day,hour);
     const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
     const label=st==='mine'?'✓ 我的预约':st==='taken'?'已被约':st==='past'?'已过':picked?'已选':'可约';
@@ -454,7 +477,7 @@ function renderSlots(){
     return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
       ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
   }).join('')+'</tr>').join('');
-  $('slotTable').innerHTML=head+rows;
+  updateSlots(head,rows);
   $('slotHint').textContent=lawyerOf().name+'未来五天时段（每时段一位咨询人）；方向键在时段间漫游，Enter 选定。';
 }
 function renderQuote(){
@@ -495,20 +518,34 @@ function renderOrder(){
       html+='<h3>文书进度 · '+order.docName+'</h3>'+stepsHtml(DOC_STAGES,order.docStage);
       if(order.docStage===0){
         const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
-        html+='<p class="hint">材料清单（已提交 '+doneCount+' / '+doc.materials.length+'，全部勾选后可推进到初稿）：</p>'+
+        html+='<p class="hint">模拟材料清单 · <b id="material-count">'+doneCount+' / '+doc.materials.length+'</b>。只勾选状态，不提交文件。全部勾选后可推进到初稿。</p>'+
           '<ul class="materials">'+doc.materials.map((m,i)=>'<li><label><input type="checkbox" data-material="'+i+'" '+(order.materials[i]?'checked':'')+'><span class="'+(order.materials[i]?'done':'')+'">'+m+'</span></label></li>').join('')+'</ul>';
       }
       html+='<div class="row" style="margin-top:10px"><button type="button" class="act primary" id="docBtn" '+(order.docStage===0&&!materialsReady()?'disabled':'')+'>'+
         (order.docStage>=DOC_STAGES.length-2?'定稿交付（模拟）':'推进到'+DOC_STAGES[order.docStage+1]+'（模拟）')+'</button></div>';
     }
-    html+='<p class="hint">现在取消/改期：'+(started?'咨询已开始，不可取消或改期':fee?'收咨询费 20% 即 '+formatMoney(fee)+'，文书费全额退':'免费')+'。</p>'+
+    html+='<p class="hint">现在取消/改期：'+(started?'咨询已开始，不可取消或改期':fee?'收咨询费 20% 即 '+formatMoney(fee)+'，取消时文书费全额退':'免费')+'。</p>'+
       '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(started?'disabled':'')+'>改期到已选时段</button>'+
       '<button type="button" class="act" id="cancelBtn" '+(started?'disabled':'')+'>取消咨询</button></div>';
   }
   $('orderBody').innerHTML=html;
   const cb=$('consultBtn');if(cb)cb.addEventListener('click',advanceConsult);
   const db=$('docBtn');if(db)db.addEventListener('click',advanceDoc);
-  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleBooking);
+  const r=$('rescheduleBtn');
+  if(r){
+    if(!r.disabled&&order.lawyerId!==state.lawyerId){
+      r.disabled=true;
+      const back=document.createElement('button');
+      back.type='button';back.className='act';
+      back.textContent='回到原律师「'+order.lawyerName+'」选时段';
+      back.addEventListener('click',()=>{
+        selectLawyer(order.lawyerId);
+        ($('slotTable').querySelector('[tabindex="0"]')||$('simulateBtn')).focus();
+      });
+      r.after(back);
+    }
+    r.addEventListener('click',rescheduleBooking);
+  }
   const c=$('cancelBtn');if(c)c.addEventListener('click',cancelBooking);
   panel.querySelectorAll('[data-material]').forEach(box=>{
     box.addEventListener('change',()=>toggleMaterial(Number(box.dataset.material)));
@@ -516,9 +553,19 @@ function renderOrder(){
 }
 function renderLog(){
   $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
-  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（起点 '+dayStamp(0)+' 8:00）';
 }
-function renderAll(){renderLawyers();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-field","data-years","data-lawyer","data-mode","data-minutes","data-doc","data-material"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  $('sortSelect').value=state.sort;
+  renderLawyers();renderOptions();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$('consultBtn')||document.querySelector('[data-material]')||$('docBtn')||$('order-h');
+  if(target)target.focus({preventScroll:true});
+}
 /* 事件 */
 $('fieldChips').addEventListener('click',e=>{
   const b=e.target.closest('[data-field]');if(b)setField(b.dataset.field);
@@ -542,19 +589,36 @@ $('docGrid').addEventListener('click',e=>{
 $('slotTable').addEventListener('click',e=>{
   const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
 });
+function updateSlots(head,rows){
+  const table=$("slotTable"),old=document.activeElement;
+  const restore=old?.matches("#slotTable [data-day]");
+  const prior=table.querySelector('[tabindex="0"]');
+  table.innerHTML=head+rows;
+  const cells=[...table.querySelectorAll("[data-day]")];
+  const same=previous=>previous&&cells.find(b=>!b.disabled&&b.dataset.day===previous.dataset.day&&b.dataset.hour===previous.dataset.hour);
+  const entry=same(old)||cells.find(b=>!b.disabled&&b.getAttribute("aria-pressed")==="true")||
+    same(prior)||cells.find(b=>!b.disabled);
+  for(const cell of cells)cell.tabIndex=cell===entry?0:-1;
+  if(restore)(entry||$("simulateBtn")).focus({preventScroll:true});
+}
 function onSlotKeydown(e){
-  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
-  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
-  const hi=SLOT_HOURS.indexOf(hour);
-  let nd=day,nh=hi;
-  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
-  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
-  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
-  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
-  else return;
+  const from=e.target.closest("[data-day]");
+  if(!from||e.ctrlKey||e.metaKey||e.altKey)return;
+  const table=$("slotTable"),cells=[...table.querySelectorAll("[data-day]")];
+  const index=cells.indexOf(from),cols=visibleDays().length;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(!step)return;
   e.preventDefault();
-  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
-  if(target)target.focus();
+  const start=e.key==="Home"?0:e.key==="End"?cells.length-1:index+step;
+  for(let i=start;i>=0&&i<cells.length;i+=step){
+    if(cells[i].disabled)continue;
+    const prior=table.querySelector('[tabindex="0"]');
+    if(prior)prior.tabIndex=-1;
+    cells[i].tabIndex=0;
+    cells[i].focus();
+    cells[i].scrollIntoView({block:"nearest",inline:"nearest"});
+    break;
+  }
 }
 $('slotTable').addEventListener('keydown',onSlotKeydown);
 $('simulateBtn').addEventListener('click',simulateOthers);

@@ -12,7 +12,7 @@
    可调交互：咨询师名录在 COUNSELORS，方式系数在 MODES，时长档位在 DURATIONS，
    虚构自评题与分级阈值在 QUESTIONS / BANDS，取消阶梯在 PARAMS。
 */
-:root{--bg:#eef2ec;--panel:#fffefa;--ink:#26312b;--muted:#68766d;--line:#d8e0d5;--accent:#4f7461;--accent-dark:#385847;--accent-soft:#e3eee7;--violet:#776b9a;--violet-soft:#eeeaf6;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#eef2ec;--panel:#fffefa;--ink:#26312b;--muted:#505e54;--line:#d8e0d5;--accent:#4f7461;--accent-dark:#385847;--accent-soft:#e3eee7;--violet:#63557f;--violet-soft:#eeeaf6;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -48,7 +48,7 @@ select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);
 .question legend{font-weight:650;padding:0 4px}
 .answers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .answer{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 4px;cursor:pointer;font:inherit;font-size:13px}
-.answer[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff;font-weight:700}
+.answer:has(:checked){background:var(--violet);border-color:var(--violet);color:#fff;font-weight:700}
 .result{border-radius:14px;padding:13px;margin-top:12px;background:var(--violet-soft);border:1px solid #d8d0ea}
 .result b{font-size:16px}
 .result p{margin:5px 0 0;color:#514a68;font-size:13px}
@@ -96,6 +96,22 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 @media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:620px){.answers{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+table.slots{min-width:550px}
+table.slots th{white-space:nowrap}
+.slot{min-height:48px;scroll-margin:5px}
+.slot:disabled{opacity:1;cursor:default}
+.slot.past,.slot.toolate,.slot.past small,.slot.toolate small{color:#555e68}
+.slot.mine small{color:#fff}
+.slot:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#order-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.log:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.counselor .tag{display:inline-block;color:#fff;line-height:1.6}
+.answer{display:flex;align-items:center;justify-content:center;gap:6px}
+.answer input{margin:0;accent-color:var(--violet);flex:none;width:15px;height:15px}
+.answer:focus-within{outline:2px solid var(--violet);outline-offset:2px}
+.question{min-width:0}
+@media(max-width:390px){.counselors{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -168,7 +184,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
       </section>
 
       <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
-        <h2 id="order-h">我的咨询</h2>
+        <h2 id="order-h" tabindex="-1">我的咨询</h2>
         <div id="orderBody"></div>
       </section>
 
@@ -182,7 +198,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
         </div>
         <p class="hint">改期/取消规则：距开始超过 24 小时免费；24 小时内收咨询费 20%；咨询开始后不可取消或改期。若你正处于紧急危险中，请优先联系当地紧急服务或可信赖的人，不要等待本页演示流程。</p>
         <h3>动态</h3>
-        <ul class="log" id="logList"></ul>
+        <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
     </div>
   </div>
@@ -282,6 +298,7 @@ function assessmentScore(){return state.answers.reduce((sum,v)=>sum+(v||0),0);}
 function assessmentBand(score){return BANDS.find(b=>score<=b.max)||BANDS[BANDS.length-1];}
 function answerQuestion(index,value){
   state.answers[index]=value;
+  state.shareAssessment=false;
   state.assessmentResult=null;
   renderAssessment();renderQuote();
   announce('第 '+(index+1)+' 题已选「'+ANSWER_OPTIONS[value].label+'」，已完成 '+assessmentProgress()+' / '+QUESTIONS.length+' 题');
@@ -290,24 +307,27 @@ function submitAssessment(){
   const done=assessmentProgress();
   if(done<QUESTIONS.length){
     announce('自评尚未完成，还差 '+(QUESTIONS.length-done)+' 题，请逐题作答后再提交');
+    const missing=state.answers.indexOf(null);
+    $('questionList').querySelector('[data-question="'+missing+'"]')?.focus();
     log('自评提交被拦截：已完成 '+done+' / '+QUESTIONS.length+' 题');
     return;
   }
   const score=assessmentScore(),band=assessmentBand(score);
   state.assessmentResult={score,bandLabel:band.label,advice:band.advice};
   renderAssessment();renderQuote();
-  log('状态自评完成（虚构演示）：'+score+' 分，'+band.label+'；不作诊断');
+  log('状态自评完成（虚构演示），动态记录不保留分数或答案。');
   announce('自评完成，'+score+' 分，'+band.label+'。这是虚构演示分级，不作诊断');
 }
 function resetAssessment(){
   state.answers=Array(QUESTIONS.length).fill(null);
   state.assessmentResult=null;state.shareAssessment=false;
-  renderAssessment();renderQuote();
+  if(state.order)state.order.assessmentSummary=null;
+  renderAssessment();renderQuote();renderOrder();
   announce('自评已清空，答案未保存');
 }
 function toggleShareAssessment(checked){
-  state.shareAssessment=!!checked;
-  renderAssessment();renderQuote();
+  state.shareAssessment=!!checked&&!!state.assessmentResult;
+  renderQuote();
   announce(state.shareAssessment?'已同意随预约附带自评分级摘要（演示，不含逐题答案）':'已取消附带自评摘要');
 }
 /* 时段：day 0..4，hour 为开始小时；占用三源合并（种子预置/模拟他人/我的预约），按咨询师分别判定。 */
@@ -324,34 +344,42 @@ function slotState(day,hour){
   if(seedTaken(state.counselorId,day,hour)||state.othersTaken[slotKey(state.counselorId,day,hour)])return 'taken';
   return 'free';
 }
-function dateLabel(day){
-  if(day<DAY_LABELS.length)return DAY_LABELS[day];
-  const d=new Date();d.setDate(d.getDate()+day);
+// 所有日号相对同一个演示起点，时钟推进只平移可选窗口。
+const originDate=new Date();
+function firstDay(){return Math.floor((8+state.nowHours)/24);}
+function visibleDays(){return Array.from({length:5},(_,i)=>firstDay()+i);}
+function dayStamp(day){
+  const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
   return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function dateLabel(day){
+  const delta=day-firstDay();
+  return delta>=0&&delta<DAY_LABELS.length?DAY_LABELS[delta]:dayStamp(day);
 }
 function clockLabel(){
   const total=8+state.nowHours,day=Math.floor(total/24),hour=total%24;
-  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+  return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function setArea(area){
-  state.area=area;renderCounselors();
+  state.area=area;renderAll();
   const list=filterCounselors();
   announce('擅长领域筛选：'+area+'，共 '+list.length+' 位咨询师'+(list.some(c=>c.id===state.counselorId)?'':'；当前所选咨询师不在结果中，预约仍按其试算，可改选'));
 }
 function setApproach(approach){
-  state.approach=approach;renderCounselors();
+  state.approach=approach;renderAll();
   announce('流派筛选：'+approach+'，共 '+filterCounselors().length+' 位咨询师');
 }
 function setPriceCap(cents){
-  state.maxRateCents=cents;renderCounselors();
+  state.maxRateCents=cents;renderAll();
   announce('价格上限 '+(cents?formatMoney(cents)+' / 50 分钟':'不限')+'，共 '+filterCounselors().length+' 位咨询师');
 }
 function setSort(sort){
-  state.sort=sort;renderCounselors();
+  state.sort=sort;renderAll();
   const first=sortCounselors(filterCounselors())[0];
   announce('已按'+$('sortSelect').selectedOptions[0].textContent+'排序'+(first?'，首位 '+first.name:''));
 }
 function selectCounselor(id){
+  if(state.counselorId!==id)state.shareAssessment=false;
   state.counselorId=id;state.picked=null;renderAll();
   const c=counselorOf();
   announce('已选'+c.name+'（'+c.areas.join('、')+'，'+c.approach+'，评分 '+c.rating+'），应付 '+formatMoney(computeQuote().totalCents)+'，请重新选择时段');
@@ -372,7 +400,7 @@ function selectSlot(day,hour){
 }
 function simulateOthers(){
   const free=[];
-  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  for(const d of visibleDays())for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
   if(!free.length){announce(counselorOf().name+'未来五天已无空余时段可模拟');return;}
   const pick=free[Math.floor(Math.random()*free.length)];
   state.othersTaken[slotKey(state.counselorId,pick[0],pick[1])]=true;
@@ -395,9 +423,10 @@ function placeBooking(){
     assessmentSummary:state.assessmentResult&&state.shareAssessment?
       state.assessmentResult.score+' 分 · '+state.assessmentResult.bandLabel:null,
     day:state.picked.day,hour:state.picked.hour,status:'booked',stage:0,rescheduled:false};
+  state.shareAssessment=false;
   state.picked=null;
   log('预约成功（模拟），'+counselor.name+' · '+dateLabel(state.order.day)+' '+state.order.hour+':00 '+modeOf().name+' '+state.minutes+' 分钟，应付 '+formatMoney(quote.totalCents)+
-    (state.order.assessmentSummary?'，附带自评摘要 '+state.order.assessmentSummary:'，未附带自评摘要'));
+    (state.order.assessmentSummary?'，已附带本次自评摘要':'，未附带自评摘要'));
   announce('预约成功，'+counselor.name+' '+dateLabel(state.order.day)+' '+state.order.hour+'点');
   renderAll();
 }
@@ -483,22 +512,29 @@ function renderAssessment(){
   $('assessmentProgressText').textContent='已完成 '+done+' / '+QUESTIONS.length+' 题'+(done===QUESTIONS.length?'，可以提交查看演示分级。':'，逐题选择后可提交。');
   $('assessmentProgress').setAttribute('aria-valuenow',String(done));
   $('assessmentProgressBar').style.width=(done/QUESTIONS.length*100)+'%';
-  $('questionList').innerHTML=QUESTIONS.map((q,i)=>
-    '<fieldset class="question"><legend>'+(i+1)+'. '+q+'</legend><div class="answers" role="group" aria-label="第 '+(i+1)+' 题选项">'+
-    ANSWER_OPTIONS.map(o=>'<button type="button" class="answer" data-question="'+i+'" data-value="'+o.value+'" aria-pressed="'+(state.answers[i]===o.value)+'">'+o.label+'</button>').join('')+
-    '</div></fieldset>').join('');
+  if(!$('questionList').children.length){
+    $('questionList').innerHTML=QUESTIONS.map((q,i)=>
+      '<fieldset class="question"><legend>'+(i+1)+'. '+q+'</legend><div class="answers">'+
+      ANSWER_OPTIONS.map(o=>'<label class="answer"><input type="radio" name="q'+i+'" data-question="'+i+'" data-value="'+o.value+'"><span>'+o.label+'</span></label>').join('')+
+      '</div></fieldset>').join('');
+  }
+  for(const input of $('questionList').querySelectorAll('input')){
+    const chosen=state.answers[Number(input.dataset.question)]===Number(input.dataset.value);
+    input.checked=chosen;
+  }
   const result=state.assessmentResult;
   $('assessmentResult').innerHTML=result?
     '<div class="result" role="status"><b>'+result.score+' 分 · '+result.bandLabel+'</b>'+
     '<p>'+result.advice+'</p><p>这是虚构演示题的计分分级，不作诊断，也不能替代专业评估。</p>'+
     '<label class="share"><input type="checkbox" id="shareAssessment" '+(state.shareAssessment?'checked':'')+'>'+
-    '<span>预约时附带分级摘要（仅分数与分级，不含逐题答案；演示中不会真的发送或保存）</span></label></div>':'';
+    '<span>向'+counselorOf().name+'的下一次预约附带摘要（仅分数与分级）。改答案或切换咨询师需重新勾选。清空自评会一并移除演示订单中的摘要。</span></label></div>':'';
   const share=$('shareAssessment');
   if(share)share.addEventListener('change',e=>toggleShareAssessment(e.target.checked));
 }
 function renderSlots(){
-  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
-  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+  if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
+  const head='<tr><th scope="col">时段</th>'+visibleDays().map(d=>'<th scope="col" class="'+(d===firstDay()?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+visibleDays().map(day=>{
     const st=slotState(day,hour);
     const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
     const label=st==='mine'?'✓ 我的预约':st==='taken'?'已被约':st==='past'?'已过':picked?'已选':'可约';
@@ -507,7 +543,7 @@ function renderSlots(){
     return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
       ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
   }).join('')+'</tr>').join('');
-  $('slotTable').innerHTML=head+rows;
+  updateSlots(head,rows);
   $('slotHint').textContent=counselorOf().name+'未来五天时段（每时段一位来访者）；方向键在时段间漫游，Enter 选定。';
 }
 function renderQuote(){
@@ -545,14 +581,37 @@ function renderOrder(){
   }
   $('orderBody').innerHTML=html;
   const sb=$('sessionBtn');if(sb)sb.addEventListener('click',advanceSession);
-  const r=$('rescheduleBtn');if(r)r.addEventListener('click',rescheduleBooking);
+  const r=$('rescheduleBtn');
+  if(r){
+    if(!r.disabled&&order.counselorId!==state.counselorId){
+      r.disabled=true;
+      const back=document.createElement('button');
+      back.type='button';back.className='act';
+      back.textContent='回到原咨询师「'+order.counselorName+'」选时段';
+      back.addEventListener('click',()=>{
+        selectCounselor(order.counselorId);
+        ($('slotTable').querySelector('[tabindex="0"]')||$('simulateBtn')).focus();
+      });
+      r.after(back);
+    }
+    r.addEventListener('click',rescheduleBooking);
+  }
   const c=$('cancelBtn');if(c)c.addEventListener('click',cancelBooking);
 }
 function renderLog(){
   $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
-  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 8:00）';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（起点 '+dayStamp(0)+' 8:00）';
 }
-function renderAll(){renderCounselors();renderOptions();renderAssessment();renderSlots();renderQuote();renderOrder();renderLog();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-area","data-approach","data-price","data-counselor","data-mode","data-minutes"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  $('sortSelect').value=state.sort;renderCounselors();renderOptions();renderAssessment();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$('sessionBtn')||$('order-h');
+  if(target)target.focus({preventScroll:true});
+}
 /* 事件 */
 $('areaChips').addEventListener('click',e=>{
   const b=e.target.closest('[data-area]');if(b)setArea(b.dataset.area);
@@ -573,7 +632,7 @@ $('modeGrid').addEventListener('click',e=>{
 $('durationGrid').addEventListener('click',e=>{
   const b=e.target.closest('[data-minutes]');if(b)selectDuration(Number(b.dataset.minutes));
 });
-$('questionList').addEventListener('click',e=>{
+$('questionList').addEventListener('change',e=>{
   const b=e.target.closest('[data-question]');if(b)answerQuestion(Number(b.dataset.question),Number(b.dataset.value));
 });
 $('assessmentSubmit').addEventListener('click',submitAssessment);
@@ -581,19 +640,36 @@ $('assessmentReset').addEventListener('click',resetAssessment);
 $('slotTable').addEventListener('click',e=>{
   const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
 });
+function updateSlots(head,rows){
+  const table=$("slotTable"),old=document.activeElement;
+  const restore=old?.matches("#slotTable [data-day]");
+  const prior=table.querySelector('[tabindex="0"]');
+  table.innerHTML=head+rows;
+  const cells=[...table.querySelectorAll("[data-day]")];
+  const same=previous=>previous&&cells.find(b=>!b.disabled&&b.dataset.day===previous.dataset.day&&b.dataset.hour===previous.dataset.hour);
+  const entry=same(old)||cells.find(b=>!b.disabled&&b.getAttribute("aria-pressed")==="true")||
+    same(prior)||cells.find(b=>!b.disabled);
+  for(const cell of cells)cell.tabIndex=cell===entry?0:-1;
+  if(restore)(entry||$("simulateBtn")).focus({preventScroll:true});
+}
 function onSlotKeydown(e){
-  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
-  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
-  const hi=SLOT_HOURS.indexOf(hour);
-  let nd=day,nh=hi;
-  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
-  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
-  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
-  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
-  else return;
+  const from=e.target.closest("[data-day]");
+  if(!from||e.ctrlKey||e.metaKey||e.altKey)return;
+  const table=$("slotTable"),cells=[...table.querySelectorAll("[data-day]")];
+  const index=cells.indexOf(from),cols=visibleDays().length;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(!step)return;
   e.preventDefault();
-  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
-  if(target)target.focus();
+  const start=e.key==="Home"?0:e.key==="End"?cells.length-1:index+step;
+  for(let i=start;i>=0&&i<cells.length;i+=step){
+    if(cells[i].disabled)continue;
+    const prior=table.querySelector('[tabindex="0"]');
+    if(prior)prior.tabIndex=-1;
+    cells[i].tabIndex=0;
+    cells[i].focus();
+    cells[i].scrollIntoView({block:"nearest",inline:"nearest"});
+    break;
+  }
 }
 $('slotTable').addEventListener('keydown',onSlotKeydown);
 $('simulateBtn').addEventListener('click',simulateOthers);

@@ -12,7 +12,7 @@
 可调交互：镜框在 FRAMES，度数范围在 PARAMS.rxRanges，镜片档位在 LENSES，
 附加膜层在 COATINGS，门店在 STORES，时段与取消规则在 PARAMS，阶段在 STAGES。
 */
-:root{--bg:#eef1f6;--panel:#fbfcff;--ink:#232a3d;--muted:#667085;--line:#d8deea;--accent:#4056a8;--accent-dark:#30437f;--accent-soft:#e4e9f8;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#eef1f6;--panel:#fbfcff;--ink:#232a3d;--muted:#515b70;--line:#d8deea;--accent:#4056a8;--accent-dark:#30437f;--accent-soft:#e4e9f8;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
@@ -93,6 +93,13 @@ footer a{color:var(--accent-dark)}
  .rx-grid .stepper{display:grid;grid-column:1/-1;grid-template-columns:minmax(72px,1fr) 36px minmax(58px,1fr) 36px;align-items:center}
  .rx-grid .stepper::before{content:attr(data-label);font-size:13px}
 }
+#h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.slot.full:disabled{color:var(--muted);opacity:1;cursor:default}
+.sample{display:block;width:100%;height:64px;margin:0 auto 10px;background:#f4f6f9;border-radius:9px}
+.stage{background:linear-gradient(170deg,#f5f7fa,#fff)}
+[data-color] i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff}
+[data-frame] span{text-wrap:pretty}
+@media(max-width:450px){.sample{height:78px}}
 </style>
 </head>
 <body>
@@ -161,7 +168,7 @@ footer a{color:var(--accent-dark)}
 <div class="options" id="storeOptions"></div>
 <h3>日期</h3>
 <div class="chips" id="dateChips" role="group" aria-label="验光日期"></div>
-<div class="slots" id="slotGrid" style="margin-top:10px"></div>
+<div class="slots" id="slotGrid" role="group" aria-labelledby="h-slots" style="margin-top:10px"></div>
 <div class="row">
 <button class="act" id="othersBtn" type="button">模拟他人预约（演示）</button>
 <button class="act" id="clock6Btn" type="button">模拟时钟 +6 小时</button>
@@ -181,7 +188,7 @@ footer a{color:var(--accent-dark)}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-order">
-<h2 id="h-order">订单与加工进度</h2>
+<h2 id="h-order" tabindex="-1">订单与加工进度</h2>
 <div id="orderBox"></div>
 </section>
 <section class="panel" aria-labelledby="h-log">
@@ -362,17 +369,20 @@ function seedTaken(storeId,day,hour){
 }
 function slotStartHours(day,hour){return day*24+(hour-8);}
 function slotState(storeId,day,hour){
+ if(hour==null)return 'empty';
  if(slotStartHours(day,hour)<=state.clockHours)return 'past';
  const key=slotKey(storeId,day,hour);
  if(state.order&&state.order.stage<4&&slotKey(state.order.storeId,state.order.day,state.order.hour)===key)return 'mine';
  if(seedTaken(storeId,day,hour)||state.othersTaken[key])return 'taken';
  return 'free';
 }
+const originDate=new Date();
+function firstDay(){return Math.floor((state.clockHours+8)/24);}
 function dateLabel(day){
  const names=['今天','明天','后天'];
- const d=new Date();d.setDate(d.getDate()+day);
- const base=(d.getMonth()+1)+'月'+d.getDate()+'日';
- return (names[day]?names[day]+' · ':'')+base;
+ const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
+ const prefix=names[day-firstDay()];
+ return (prefix?prefix+' · ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日';
 }
 function announce(msg){if(typeof document!=='undefined')$('live').textContent=msg;}
 function log(msg){state.log.unshift(msg);state.log=state.log.slice(0,8);announce(msg);}
@@ -403,15 +413,15 @@ function stepPd(delta){
 }
 function selectLens(id){state.lensId=id;log('已选择镜片：'+lensOf().label+'。');renderAll();}
 function toggleCoating(id){state.coatings[id]=!state.coatings[id];renderAll();}
-function selectStore(id){state.storeId=id;log('已选择验光门店：'+storeOf().name+'。');renderAll();}
-function selectDate(day){state.day=day;renderAll();}
+function selectStore(id){state.storeId=id;state.slotHour=null;log('已选择验光门店：'+storeOf().name+'。');renderAll();}
+function selectDate(day){state.day=day;state.slotHour=null;renderAll();}
 function selectSlot(hour){
  if(slotState(state.storeId,state.day,hour)!=='free'){announce('该验光时段不可约，请换一个时段。');return;}
  state.slotHour=hour;renderAll();
 }
 function simulateOthers(){
  let n=0;
- for(const store of STORES)for(let day=0;day<PARAMS.days;day++)for(const hour of PARAMS.slotHours){
+ for(const store of STORES)for(let day=firstDay();day<firstDay()+PARAMS.days;day++)for(const hour of PARAMS.slotHours){
   const key=slotKey(store.id,day,hour);
   if(slotState(store.id,day,hour)==='free'&&((day*5+hour+store.id.charCodeAt(1))%11===0)){state.othersTaken[key]=true;n++;}
  }
@@ -424,6 +434,7 @@ function orderBlocker(){
  const validation=validatePrescription();
  if(!validation.valid)return '度数校验未通过：'+validation.errors.join('；')+'。';
  const s=slotState(state.storeId,state.day,state.slotHour);
+ if(s==='empty')return '请为当前门店和日期选择时段。';
  if(s==='past')return '所选验光时段已过，请换一个时段。';
  if(s!=='free')return '所选验光时段已被预约，请换一个时段。';
  return '';
@@ -472,40 +483,70 @@ function rescheduleOrder(){
 }
 function advanceClock(hours){
  state.clockHours+=hours;
- log('模拟时钟推进 '+hours+' 小时，当前为第 '+(Math.floor(state.clockHours/24)+1)+' 天；已过验光时段自动禁用。');
+ log('模拟时钟推进 '+hours+' 小时，当前为第 '+(firstDay()+1)+' 天；已过验光时段自动禁用。');
  renderAll();
 }
 function resetDemo(){state=freshState();syncRxInputs();log('演示已重置。');renderAll();}
-function onSlotKeydown(event){
- const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'];
- if(!keys.includes(event.key))return;
- event.preventDefault();
- const btns=[...document.querySelectorAll('#slotGrid .slot:not(:disabled)')];
- const i=btns.indexOf(document.activeElement);if(i<0)return;
- const step=(event.key==='ArrowRight'||event.key==='ArrowDown')?1:-1;
- const next=btns[(i+step+btns.length)%btns.length];if(next)next.focus();
+function onSlotKeydown(ev){
+  const grid=ev.currentTarget.closest(".slots");
+  const buttons=[...grid.querySelectorAll(".slot")];
+  const start=buttons.indexOf(ev.currentTarget);
+  const columns=getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  const step={ArrowRight:1,ArrowDown:columns,ArrowLeft:-1,ArrowUp:-columns,Home:1,End:-1}[ev.key];
+  if(!step||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+  ev.preventDefault();
+  const next=ev.key==="Home"?0:ev.key==="End"?buttons.length-1:start+step;
+  for(let i=next;i>=0&&i<buttons.length;i+=step){
+    if(buttons[i].disabled)continue;
+    ev.currentTarget.tabIndex=-1;
+    buttons[i].tabIndex=0;
+    buttons[i].focus();
+    break;
+  }
+}
+// 镜框与脸宽共用同一毫米坐标系，缩略图与大图调用同一绘制函数。
+function frameGraphic(frame,colorHex){
+ const w=frame.lensWidth, gap=frame.bridge, half=frameTotalWidth(frame)/2;
+ const round=frame.shape==='round',brow=frame.shape==='browline',rimless=frame.shape==='rimless';
+ const h=round?w*.87:brow?w*.72:w*.69;
+ const stroke=frame.material==='板材'||frame.material==='TR90'?2.9:1.65;
+ function lens(sign){
+  const edge=round?
+    '<ellipse cx="'+w/2+'" cy="0" rx="'+w/2+'" ry="'+h/2+'"/>':
+    '<path d="M0 -7 Q0 '+(-h/2)+' 9 '+(-h/2)+' H'+(w-9)+' Q'+w+' '+(-h/2)+' '+w+' -7 L'+(w-1)+' '+(h/2-9)+' Q'+(w-2)+' '+h/2+' '+(w-12)+' '+h/2+' H12 Q2 '+h/2+' 1 '+(h/2-9)+' Z"/>';
+  const trim=brow?'<path d="M0 -9Q0 '+(-h/2-1)+' 12 '+(-h/2-1)+'H'+(w-11)+'Q'+(w+2)+' '+(-h/2-1)+' '+(w+1)+' -8" stroke="'+colorHex+'" stroke-width="5.5" fill="none"/>':'';
+  return '<g transform="scale('+sign+' 1) translate('+gap/2+' 0)">'+
+    '<g fill="#a9d9ec" fill-opacity=".19" stroke="'+(rimless?'#8298a9':colorHex)+'" stroke-width="'+(rimless ? .65:brow?1.05:stroke)+'">'+edge+'</g>'+trim+
+    '<path d="M'+(.6*w)+' '+(-.29*h)+'l-5 7m10-7-3 4" stroke="#fff" opacity=".78" stroke-width="2"/>'+
+    '<path d="M'+(w-1)+' -7h7" stroke="'+colorHex+'" stroke-width="3.6"/>'+
+    '<circle cx="'+(w+3)+'" cy="-7" r=".87" fill="#f8dfaa"/>'+
+    (rimless?'<circle cx="3" cy="-4" r="1.6" fill="'+colorHex+'"/><path d="M0 -4h3" stroke="'+colorHex+'"/>':'')+'</g>';
+ }
+ return '<g data-rim="" stroke-linecap="round" data-width="'+(2*half)+'">'+
+   '<path d="M-'+gap/2+' -4 Q0 -10 '+gap/2+' -4" stroke="'+colorHex+'" stroke-width="'+(rimless?1.4:stroke)+'" fill="none"/>'+
+   lens(1)+lens(-1)+'</g>';
 }
 function frameSvg(frame,colorHex){
- const lensW=frame.lensWidth*1.55;const lensH=frame.shape==='round'?72:frame.shape==='square'?62:66;
- const gap=frame.bridge*0.9;const leftX=180-gap/2-lensW;const rightX=180+gap/2;const y=86;
- const stroke=colorHex;const width=frame.shape==='rimless'?2.5:frame.shape==='browline'?4:5;
- let left='';let right='';
- if(frame.shape==='round'){
-  left='<ellipse cx="'+(leftX+lensW/2)+'" cy="'+(y+lensH/2)+'" rx="'+(lensW/2)+'" ry="'+(lensH/2)+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
-  right='<ellipse cx="'+(rightX+lensW/2)+'" cy="'+(y+lensH/2)+'" rx="'+(lensW/2)+'" ry="'+(lensH/2)+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
- }else{
-  const rx=frame.shape==='square'?12:18;
-  left='<rect x="'+leftX+'" y="'+y+'" width="'+lensW+'" height="'+lensH+'" rx="'+rx+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
-  right='<rect x="'+rightX+'" y="'+y+'" width="'+lensW+'" height="'+lensH+'" rx="'+rx+'" fill="rgba(180,205,235,.18)" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ const width=frameTotalWidth(frame),face=state.faceWidth,half=face/2;
+ function dimension(size,y,label){
+  return '<g transform="translate(0 '+y+')" fill="#33425c">'+
+   '<path stroke="#66748a" fill="none" stroke-width=".7" d="M-'+size/2+' -2v4m0-2H-26M26 0H'+size/2+'m0-2v4"/>'+
+   '<text text-anchor="middle" y="2.6" font-size="7.6" font-weight="600">'+label+' '+size+'</text></g>';
  }
- const brow=frame.shape==='browline'?'<path d="M'+leftX+' '+y+' H'+(leftX+lensW)+' M'+rightX+' '+y+' H'+(rightX+lensW)+'" stroke="'+stroke+'" stroke-width="9" stroke-linecap="round"/>':'';
- return '<svg viewBox="0 0 360 220" aria-hidden="true"><ellipse cx="180" cy="112" rx="'+(state.faceWidth*0.62)+'" ry="96" fill="#f3e7dc" stroke="#d8c3ae" stroke-width="2"/>'
-  +'<circle cx="145" cy="116" r="4" fill="#4b4238"/><circle cx="215" cy="116" r="4" fill="#4b4238"/>'
-  +'<path d="M180 122 L172 146 Q180 151 188 146" fill="none" stroke="#b99b7d" stroke-width="3" stroke-linecap="round"/>'
-  +'<path d="M155 174 Q180 186 205 174" fill="none" stroke="#a97c68" stroke-width="3" stroke-linecap="round"/>'
-  +left+right+brow
-  +'<path d="M'+(leftX+lensW)+' '+(y+16)+' Q180 '+(y+4)+' '+rightX+' '+(y+16)+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round"/>'
-  +'<path d="M'+leftX+' '+(y+18)+' L'+(leftX-34)+' '+(y+8)+' M'+(rightX+lensW)+' '+(y+18)+' L'+(rightX+lensW+34)+' '+(y+8)+'" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round"/></svg>';
+ return '<svg viewBox="-99 -74 198 160" aria-hidden="true">'+
+  dimension(width,-64,'框宽')+dimension(face,75,'脸宽')+
+  '<g stroke="#bba594" stroke-width="1">'+
+  '<rect x="'+(-half-5)+'" y="-4" width="'+(face+10)+'" height="24" rx="12" fill="#edd1ba"/>'+
+  '<path d="M-'+half+' 0Q-'+half+' -53 0 -53T'+half+' 0C'+half+' 43 24 62 0 62S-'+half+' 43 -'+half+' 0Z" fill="#fae6d5"/>'+
+  '<path d="M0 5l-4 13q3 2 8 0" fill="none"/>'+
+  '<path d="M-12 33q12 7 24 0" stroke="#955951" stroke-width="1.6" fill="none"/>'+
+  '<path d="M-44 -12q11-6 23-2M21 -14q12-4 23 2" stroke="#735444" stroke-width="2" fill="none" stroke-linecap="round"/></g>'+
+  '<g fill="#4c392e"><circle r="3.2" cx="-32"/><circle r="3.2" cx="32"/></g>'+
+  frameGraphic(frame,colorHex)+'</svg>';
+}
+function thumbnail(frame){
+ const color=COLORS.find(c=>c.id===state.colorId);
+ return '<svg class="sample" viewBox="-86 -28 172 56" aria-hidden="true">'+frameGraphic(frame,color.hex)+'</svg>';
 }
 function renderFrames(){
  $('shapeChips').innerHTML=SHAPES.map(s=>'<button type="button" class="chip" aria-pressed="'+(s.id===state.shape)+'" data-shape="'+s.id+'">'+s.label+'</button>').join('');
@@ -518,7 +559,7 @@ function renderFrames(){
  document.querySelectorAll('[data-sort]').forEach(el=>el.addEventListener('click',()=>setSort(el.dataset.sort)));
  const list=sortFrames(filterFrames());
  $('frameOptions').innerHTML=list.length?list.map(f=>
-  '<button type="button" class="option" aria-pressed="'+(f.id===state.frameId)+'" data-frame="'+f.id+'"><b>'+escapeHtml(f.name)+' · '+formatMoney(f.priceCents)+'</b><span>'+shapeLabel(f.shape)+' / '+f.material+' · 评分 '+f.rating+'</span><span>镜片宽 '+f.lensWidth+' · 鼻梁 '+f.bridge+' · 镜腿 '+f.temple+' mm · '+f.weightG+' g</span></button>'
+  '<button type="button" class="option" aria-pressed="'+(f.id===state.frameId)+'" data-frame="'+f.id+'">'+thumbnail(f)+'<b>'+escapeHtml(f.name)+' · '+formatMoney(f.priceCents)+'</b><span>'+shapeLabel(f.shape)+' / '+f.material+' · 评分 '+f.rating+'</span><span>镜片宽 '+f.lensWidth+' · 鼻梁 '+f.bridge+' · 镜腿 '+f.temple+' mm · '+f.weightG+' g</span></button>'
  ).join(''):'<p class="hint">当前筛选下没有镜框，请放宽框型、材质或价格。</p>';
  document.querySelectorAll('[data-frame]').forEach(el=>el.addEventListener('click',()=>selectFrame(el.dataset.frame)));
  $('frameHint').textContent=list.some(f=>f.id===state.frameId)?'共 '+list.length+' 款镜框可选（虚构名录）。':'所选镜框不在当前筛选结果中，试戴与试算仍按所选镜框计算，下单会被拦截。';
@@ -534,15 +575,16 @@ function renderTryOn(){
  $('fitFill').style.width=Math.min(100,fit.ratio/1.2*100)+'%';
  $('faceWidth').value=state.faceWidth;
  $('faceWidthValue').textContent=state.faceWidth;
- $('colorChips').innerHTML=COLORS.map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===state.colorId)+'" data-color="'+c.id+'">'+c.label+'</button>').join('');
+ if(document.querySelector('[data-color="'+state.colorId+'"][aria-pressed="true"]'))return;
+ $('colorChips').innerHTML=COLORS.map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===state.colorId)+'" data-color="'+c.id+'"><i aria-hidden="true" style="background:'+c.hex+'"></i>'+c.label+'</button>').join('');
  document.querySelectorAll('[data-color]').forEach(el=>el.addEventListener('click',()=>selectColor(el.dataset.color)));
 }
 function syncRxInputs(){
  for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
   const input=$('rx-'+side+'-'+field);const value=state.rx[side][field];
-  input.value=Number.isFinite(value)?(field==='axis'?String(Math.round(value)):value.toFixed(2)):'';
+  input.value=Number.isFinite(value)?(isStepValue(value,PARAMS.rxRanges[field].step)?value.toFixed(field==='axis'?0:2):String(value)):'';
  }
- $('rx-pd').value=Number.isFinite(state.rx.pd)?state.rx.pd.toFixed(1):'';
+ $('rx-pd').value=Number.isFinite(state.rx.pd)?(isStepValue(state.rx.pd,PARAMS.rxRanges.pd.step)?state.rx.pd.toFixed(1):String(state.rx.pd)):'';
 }
 function renderRxState(){
  const validation=validatePrescription();
@@ -550,7 +592,7 @@ function renderRxState(){
   const input=$('rx-'+side+'-'+field);
   const sideLabel=side==='right'?'右眼':'左眼';
   const fieldLabel=field==='sphere'?'球镜':field==='cyl'?'柱镜':'轴位';
-  input.setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes(sideLabel+fieldLabel)||e.includes(sideLabel+'轴位'))));
+  input.setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes(sideLabel+fieldLabel))));
   if(field==='axis')input.disabled=state.rx[side].cyl===0;
  }
  document.querySelectorAll('[data-step-field="axis"]').forEach(btn=>{btn.disabled=state.rx[btn.dataset.stepEye].cyl===0;});
@@ -583,20 +625,23 @@ function renderLens(){
   +'厚度按等效度数与镜片宽粗估，不代表实际加工结果。';
 }
 function renderSlots(){
+ if(state.day<firstDay()){state.day=firstDay();state.slotHour=null;}
  $('storeOptions').innerHTML=STORES.map(s=>'<button type="button" class="option" aria-pressed="'+(s.id===state.storeId)+'" data-store="'+s.id+'"><b>'+escapeHtml(s.name)+'</b><span>评分 '+s.rating+' · '+s.distanceKm+' 公里</span></button>').join('');
  document.querySelectorAll('[data-store]').forEach(el=>el.addEventListener('click',()=>selectStore(el.dataset.store)));
- $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,day)=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
+ $('dateChips').innerHTML=Array.from({length:PARAMS.days},(_,i)=>firstDay()+i).map(day=>'<button type="button" class="chip" aria-pressed="'+(day===state.day)+'" data-day="'+day+'">'+dateLabel(day)+'</button>').join('');
  document.querySelectorAll('[data-day]').forEach(el=>el.addEventListener('click',()=>selectDate(Number(el.dataset.day))));
  const labels={free:'可约',taken:'已约',mine:'我的预约',past:'已过'};
  $('slotGrid').innerHTML=PARAMS.slotHours.map(hour=>{
   const s=slotState(state.storeId,state.day,hour);
   return '<button type="button" class="slot'+(s!=='free'?' full':'')+'" aria-pressed="'+(hour===state.slotHour&&s==='free')+'" data-hour="'+hour+'" '+(s!=='free'?'disabled':'')+'><b>'+hour+':00</b><span>'+labels[s]+' · '+escapeHtml(storeOf().name)+'</span></button>';
  }).join('');
+ const entry=$("slotGrid").querySelector('[aria-pressed="true"]:enabled')||$("slotGrid").querySelector('button:enabled');
  document.querySelectorAll('#slotGrid .slot').forEach(el=>{
+  el.tabIndex=el===entry?0:-1;
   el.addEventListener('click',()=>selectSlot(Number(el.dataset.hour)));
   el.addEventListener('keydown',onSlotKeydown);
  });
- $('clockHint').textContent='模拟时钟：第 '+(Math.floor(state.clockHours/24)+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
+ $('clockHint').textContent='模拟时钟：第 '+(firstDay()+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
 }
 function renderQuote(){
  const q=computeQuote();const blocker=orderBlocker();const thickness=thicknessSummary();
@@ -629,7 +674,16 @@ function renderOrder(){
  const can=$('cancelBtn');if(can)can.addEventListener('click',cancelOrder);
 }
 function renderLog(){$('logList').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');}
-function renderAll(){renderFrames();renderRxState();renderLens();renderSlots();renderQuote();renderOrder();renderLog();}
+function renderAll(){
+  const active=document.activeElement;
+  const attr=["data-shape","data-material","data-price","data-sort","data-frame","data-color","data-lens","data-coating","data-store","data-day","data-hour"].find(key=>active?.hasAttribute(key));
+  const token=attr&&active.getAttribute(attr);
+  renderFrames();renderRxState();renderLens();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
+  const target=replacement&&!replacement.disabled?replacement:$('advanceBtn')||$('h-order');
+  if(target)target.focus({preventScroll:true});
+}
 function initDemo(){
  syncRxInputs();
  $('faceWidth').addEventListener('input',event=>setFaceWidth(event.target.value));

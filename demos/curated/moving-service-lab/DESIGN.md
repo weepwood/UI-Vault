@@ -12,7 +12,8 @@
 - 唯一状态 `state`：物品数量 `qty`、所选车型 `vehicleId`（null 时跟随推荐）、附加服务、起终点楼层/电梯、距离、已选时段 `picked`、模拟他人占用 `othersTaken`、模拟时钟 `nowHours`、订单 `order`、动态 `log`。
 - 体积估价：`totalVolume`/`totalWeight` 由物品清单同源派生，`recommendedVehicle` 取同时满足容积与载重的最小车型；`overloadInfo` 派生装载率，选小车型或超过最大车型时 `orderBlocker` 拦截下单并说明建议（改选推荐车型或拆分两车）。`estimatedHours` 由体积推导搬运时长并约束时段完工时间。
 - 试算：`computeQuote` 整数分逐项明细——车型起步价（含师傅人数与 10 公里）、超里程费、起终点无电梯楼层费（`floorFeeCents`）、钢琴专项费、附加服务；定金 20%，验收后付尾款。
-- 时段与订单：未来五天每日四时段，每时段 2 支车队，`slotState` 三源合并判定占用（`seedTakenCount` 种子预置、`othersTaken` 模拟他人、我的订单），下单确认前复检被抢约报错；`advanceDispatch` 按钢琴/打包专长与评分距离匹配车队（`assignCrew`），`advanceMove` 推进打包/装车/运输/卸货/验收五阶段；改期取消按距开始时长判定（`cancelFeeCents`，>24 小时免费、≤24 小时 20%），开始打包后拦截变更。aria-live 播报关键事件，时段方向键漫游，prefers-reduced-motion 关闭过渡。
+- 车型图例由四幅内嵌 SVG 组成。容积、载重两条进度分别计算，超出容量时列出实际百分比。手选车型后可切回随清单推荐。
+- 时段与订单：模拟时钟滚动未来五天每日四时段，每时段 2 支车队，`slotState` 三源合并判定占用（`seedTakenCount` 种子预置、`othersTaken` 模拟他人、我的订单），下单确认前复检被抢约报错；订单冻结原清单是否含钢琴、是否选打包和预计时长，改期复用订单时长并累计改期费，`advanceDispatch` 按原清单的钢琴/打包专长与评分距离匹配车队（`assignCrew`），`advanceMove` 推进打包/装车/运输/卸货/验收五阶段；改期取消按距开始时长判定（`cancelFeeCents`，>24 小时免费、≤24 小时 20%），开始打包后拦截变更。aria-live 播报关键事件，时段方向键漫游，prefers-reduced-motion 关闭过渡。
 
 ## 与近邻实验的区别
 
