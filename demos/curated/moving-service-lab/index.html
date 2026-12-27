@@ -11,7 +11,7 @@
    布局阈值：>1020px 估价区 + 右侧试算/订单栏；<1020 单列堆叠，时段表横向滚动。
    可调交互：物品体积重量在脚本顶部 ITEMS，车型容量与起步价在 VEHICLES，楼层/里程费率与取消阶梯在 PARAMS。
 */
-:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#232a33;--muted:#6b7280;--line:#e0dacf;--accent:#1d4e89;--accent-soft:#e3edf7;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#232a33;--muted:#515a65;--line:#e0dacf;--accent:#1d4e89;--accent-soft:#e3edf7;--warn:#91400b;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#246540;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
@@ -97,6 +97,30 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+table.slots{min-width:550px}
+table.slots th{white-space:nowrap}
+.slot{min-height:48px;scroll-margin:5px}
+.slot:disabled{opacity:1;cursor:default}
+.slot.past,.slot.toolate,.slot.past small,.slot.toolate small{color:#555e68}
+.slot.mine small{color:#fff}
+.slot:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#order-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.log:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.vehicle .transport{display:block;width:98px;height:auto;margin:0 auto 9px}
+#followRecommendation{margin:0 0 12px}
+#followRecommendation[aria-pressed="true"]{color:white;background:var(--accent);border-color:var(--accent)}
+#weightBarText,#loadBarText{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+#weightBar:not(.over) i{background:var(--ok)}
+@media(max-width:535px){.vehicles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.vehicle{padding:9px}.vehicle .transport{max-width:100%}}
+.vehicle{display:grid;grid-template-rows:auto auto 1fr auto;align-items:start}
+.vehicle .tag{display:inline-block;width:fit-content;color:#fff;line-height:1.6}
+.vehicle>.price{margin-top:8px}
+@media(max-width:535px){
+  .vehicle b{min-height:53px}
+  .vehicle .tag{display:block;font-size:11px;line-height:1.8;margin:3px 0 5px}
+  .vehicle span{line-height:1.65;text-wrap:pretty}
+}
 </style>
 </head>
 <body>
@@ -109,12 +133,16 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
         <h2 id="items-h">1 · 物品清单</h2>
         <div class="items" id="itemGrid"></div>
         <h3>装载估算</h3>
-        <div class="loadbar" id="loadBar" role="progressbar" aria-label="所选车型装载率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill" style="width:0%"></i></div>
+        <p class="hint" id="loadBarText"></p>
+        <div class="loadbar" id="loadBar" role="progressbar" aria-label="所选车型容积占用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill"></i></div>
+        <p class="hint" id="weightBarText"></p>
+        <div class="loadbar" id="weightBar" role="progressbar" aria-label="所选车型载重占用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <p class="hint" id="loadHint"></p>
       </section>
 
       <section class="panel" aria-labelledby="vehicle-h">
         <h2 id="vehicle-h">2 · 车型与附加服务</h2>
+        <button id="followRecommendation" type="button" class="act" aria-pressed="true">随清单自动匹配</button>
         <div class="vehicles" id="vehicleGrid" role="group" aria-label="车型"></div>
         <h3>附加服务</h3>
         <div class="addons" id="addonGrid"></div>
@@ -171,7 +199,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
       </section>
 
       <section class="panel" aria-labelledby="order-h" id="orderPanel" hidden>
-        <h2 id="order-h">我的订单</h2>
+        <h2 id="order-h" tabindex="-1">我的订单</h2>
         <div id="orderBody"></div>
       </section>
 
@@ -185,7 +213,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
         </div>
         <p class="hint">改期/取消规则：距开始超过 24 小时免费；24 小时内收订单金额 20%；开始打包后不可取消或改期。</p>
         <h3>动态</h3>
-        <ul class="log" id="logList"></ul>
+        <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
     </div>
   </div>
@@ -215,7 +243,7 @@ const VEHICLES=[
   {id:'van-s',name:'小面',capacityM3:4,capacityKg:500,baseCents:19800,crew:2,desc:'单间/少量物品'},
   {id:'van-m',name:'金杯',capacityM3:7,capacityKg:1000,baseCents:32800,crew:2,desc:'一居室整搬'},
   {id:'truck-m',name:'厢式货车',capacityM3:12,capacityKg:1800,baseCents:52800,crew:3,desc:'两居室整搬'},
-  {id:'truck-l',name:'大货车',capacityM3:20,capacityKg:3000,baseCents:78800,crew:4,desc:'三居及以上/大件多'}
+  {id:'truck-l',name:'大货车',capacityM3:20,capacityKg:3000,baseCents:78800,crew:4,desc:'多居室 / 大件'}
 ];
 const ADDONS=[
   {id:'packing',name:'全屋打包',priceCents:38000,desc:'纸箱、气泡膜与封箱'},
@@ -242,7 +270,7 @@ function announce(msg){$('live').textContent=msg;}
 function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
 function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
 function itemOf(id){return ITEMS.find(i=>i.id===id);}
-function totalVolume(){return ITEMS.reduce((s,i)=>s+i.volume*(state.qty[i.id]||0),0);}
+function totalVolume(){return Math.round(ITEMS.reduce((s,i)=>s+i.volume*(state.qty[i.id]||0),0)*100)/100;}
 function totalWeight(){return ITEMS.reduce((s,i)=>s+i.weight*(state.qty[i.id]||0),0);}
 function itemCount(){return ITEMS.reduce((s,i)=>s+(state.qty[i.id]||0),0);}
 function recommendedVehicle(volume,weight){
@@ -296,24 +324,34 @@ function slotKey(day,hour){return day+'-'+hour;}
 function slotStartHours(day,hour){return day*24+(hour-7);} /* 以今天 7:00 为 0 点 */
 function takenCount(day,hour){
   let n=seedTakenCount(day,hour)+(state.othersTaken[slotKey(day,hour)]||0);
-  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)n+=1;
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'&&state.order.day===day&&state.order.hour===hour)n+=1;
   return n;
 }
+function moveHours(){
+  return state.order&&!changeBlocker()?state.order.hours:estimatedHours();
+}
 function slotState(day,hour){
-  if(state.order&&state.order.status!=='cancelled'&&state.order.day===day&&state.order.hour===hour)return 'mine';
+  if(state.order&&state.order.status!=='cancelled'&&state.order.status!=='done'&&state.order.day===day&&state.order.hour===hour)return 'mine';
   if(slotStartHours(day,hour)<state.nowHours)return 'past';
-  if(hour+estimatedHours()>PARAMS.dayEndHour)return 'toolate';
+  if(hour+moveHours()>PARAMS.dayEndHour)return 'toolate';
   if(takenCount(day,hour)>=PARAMS.slotCapacity)return 'taken';
   return 'free';
 }
-function dateLabel(day){
-  if(day<DAY_LABELS.length)return DAY_LABELS[day];
-  const d=new Date();d.setDate(d.getDate()+day);
+// 所有日号相对同一个演示起点，时钟推进只平移可选窗口。
+const originDate=new Date();
+function firstDay(){return Math.floor((7+state.nowHours)/24);}
+function visibleDays(){return Array.from({length:5},(_,i)=>firstDay()+i);}
+function dayStamp(day){
+  const d=new Date(originDate.getFullYear(),originDate.getMonth(),originDate.getDate()+day);
   return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function dateLabel(day){
+  const delta=day-firstDay();
+  return delta>=0&&delta<DAY_LABELS.length?DAY_LABELS[delta]:dayStamp(day);
 }
 function clockLabel(){
   const total=7+state.nowHours,day=Math.floor(total/24),hour=total%24;
-  return dateLabel(day)+' '+String(hour).padStart(2,'0')+':00';
+  return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function changeQty(id,delta){
   const item=itemOf(id),next=Math.min(item.max,Math.max(0,(state.qty[id]||0)+delta));
@@ -337,11 +375,11 @@ function selectSlot(day,hour){
   const st=slotState(day,hour);
   if(st!=='free'){announce(st==='taken'?'该时段车队已约满':st==='past'?'该时段已过':'该时段开始后预计超过 20:00 完工，请选更早时段');return;}
   state.picked={day,hour};renderSlots();renderQuote();
-  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计搬运 '+estimatedHours()+' 小时');
+  announce('已选 '+dateLabel(day)+' '+hour+':00 开始，预计搬运 '+moveHours()+' 小时');
 }
 function simulateOthers(){
   const free=[];
-  for(let d=0;d<5;d++)for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
+  for(const d of visibleDays())for(const h of SLOT_HOURS)if(slotState(d,h)==='free')free.push([d,h]);
   if(!free.length){announce('未来五天已无空余时段可模拟');return;}
   const pick=free[Math.floor(Math.random()*free.length)];
   const key=slotKey(pick[0],pick[1]);
@@ -362,7 +400,7 @@ function placeOrder(){
   }
   const quote=computeQuote(),v=vehicleOf();
   state.order={vehicleId:v.id,vehicleName:v.name,volume:totalVolume(),weight:totalWeight(),
-    items:itemCount(),totalCents:quote.totalCents,depositCents:quote.depositCents,
+    items:itemCount(),piano:!!state.qty.piano,packing:!!state.addons.packing,hours:estimatedHours(),changeCents:0,totalCents:quote.totalCents,depositCents:quote.depositCents,
     day:state.picked.day,hour:state.picked.hour,status:'dispatching',crew:null,stage:-1,rescheduled:false};
   state.picked=null;
   log('下单成功（模拟），'+v.name+' · '+dateLabel(state.order.day)+' '+state.order.hour+':00，应付 '+formatMoney(quote.totalCents)+'，定金 '+formatMoney(quote.depositCents)+'，正在派单');
@@ -371,7 +409,7 @@ function placeOrder(){
 }
 function assignCrew(){
   /* 派单匹配：含钢琴优先钢琴专长，含全屋打包优先打包好评，其余按评分与距离综合。 */
-  const want=(state.qty.piano||0)>0?'钢琴':state.addons.packing?'打包':null;
+  const want=state.order.piano?'钢琴':state.order.packing?'打包':null;
   const scored=CREWS.map(c=>({c,score:c.rating*2-c.distanceKm*0.2+(want&&c.tags.includes(want)?1:0)}));
   scored.sort((a,b)=>b.score-a.score);
   return scored[0].c;
@@ -425,7 +463,7 @@ function rescheduleOrder(){
   if(slotState(state.picked.day,state.picked.hour)!=='free'){announce('新时段不可用，请重选');return;}
   const fee=cancelFeeCents(state.order,hoursUntilStart());
   const from=dateLabel(state.order.day)+' '+state.order.hour+':00';
-  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;
+  state.order.day=state.picked.day;state.order.hour=state.picked.hour;state.order.rescheduled=true;state.order.changeCents+=fee;
   state.picked=null;
   log('已改期：'+from+' → '+dateLabel(state.order.day)+' '+state.order.hour+':00'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
   announce('改期成功'+(fee?'，改期费 '+formatMoney(fee):'，免费改期'));
@@ -437,6 +475,37 @@ function advanceClock(hours){
   renderAll();
 }
 /* 渲染 */
+// 车身是四种车型的图例，容量与载重在下方按数据分别计算。
+function vehicleIcon(v){
+  const van=v.id.startsWith("van"),long=v.id.endsWith("l"),short=v.id==="van-s";
+  const rear=short?37:van?24:long?4:16,top=short?20:van?15:long?4:10;
+  let body;
+  if(van){
+    body='<path fill="#24619b" d="M'+rear+' 49V'+(top+6)+'q0-6 6-6H94Q99 '+top+' 102 24l9 12 9 4v9Z"/>'+
+      '<path fill="#cfe4ed" d="M91 24h8l8 12H91Z"/>'+
+      '<rect x="'+(rear+5)+'" y="'+(top+5)+'" width="'+(80-rear)+'" height="'+(31-top)+'" rx="2" fill="#ffedca"/>'+
+      '<path fill="#eeb052" d="M'+(rear+3)+' 40H88v3H'+(rear+3)+'Z"/>';
+  }else{
+    body='<rect x="'+rear+'" y="'+top+'" width="'+(84-rear)+'" height="'+(45-top)+'" rx="3" fill="#f3b45a"/>'+
+      '<path fill="#21609a" d="M88 49V21h16l9 13 8 5v10Z"/>'+
+      '<path fill="#cfe4ed" d="M92 25h10l6 10H92Z"/>'+
+      '<path d="M'+(rear+6)+' '+(top+5)+'V40H78V'+(top+5)+'Z" stroke="#b57233" fill="none"/>'+
+      '<path d="M37 27h26m-6-6 6 6-6 6" fill="none" stroke="#814621" stroke-width="3"/>';
+  }
+  const tires=long?[17,35,104]:[rear+14,104];
+  return '<svg class="transport" viewBox="0 0 126 60" aria-hidden="true">'+body+
+    '<path d="M'+rear+' 49H121" stroke="#2d3c4c" stroke-width="5"/>'+
+    tires.map(x=>'<circle cx="'+x+'" cy="49" r="9" fill="#26384a"/><circle cx="'+x+'" cy="49" r="4" fill="#ede9df"/>').join("")+'</svg>';
+}
+function showLoad(id,amount,limit,unit,name){
+  const bar=$(id),pct=Math.round(100*amount/limit);
+  const label=name+" "+Number(amount.toFixed(2))+" / "+limit+" "+unit+" · "+pct+"%"+(amount>limit?" 超出":"");
+  bar.classList.toggle("over",amount>limit);
+  bar.setAttribute("aria-valuenow",Math.min(100,pct));
+  bar.setAttribute("aria-valuetext",label);
+  bar.firstElementChild.style.width=Math.min(100,pct)+"%";
+  $(id+"Text").textContent=label;
+}
 function renderItems(){
   $('itemGrid').innerHTML=ITEMS.map(item=>{
     const qty=state.qty[item.id]||0;
@@ -445,10 +514,10 @@ function renderItems(){
       '<b aria-label="'+item.name+'数量">'+qty+'</b>'+
       '<button type="button" data-item="'+item.id+'" data-delta="1" aria-label="增加'+item.name+'" '+(qty>=item.max?'disabled':'')+'>＋</button></span></div>';
   }).join('');
-  const info=overloadInfo(),pct=Math.min(100,Math.round(info.loadRatio*100));
-  $('loadBar').className='loadbar'+((info.overVolume||info.overWeight)?' over':'');
-  $('loadBar').setAttribute('aria-valuenow',pct);
-  $('loadFill').style.width=pct+'%';
+  const info=overloadInfo();
+  showLoad("loadBar",info.volume,info.vehicle.capacityM3,"m³","容积");
+  showLoad("weightBar",info.weight,info.vehicle.capacityKg,"kg","载重");
+  $("followRecommendation").setAttribute("aria-pressed",String(!state.vehicleId));
   $('loadHint').textContent='共 '+itemCount()+' 件 · 总体积 '+info.volume.toFixed(1)+'m³ · 总重量 '+info.weight+'kg；'+
     info.vehicle.name+'容量 '+info.vehicle.capacityM3+'m³ / '+info.vehicle.capacityKg+'kg，装载率 '+Math.round(info.loadRatio*100)+'%'+
     ((info.overVolume||info.overWeight)?'，已超载':'')+'；预计搬运 '+estimatedHours()+' 小时。';
@@ -458,18 +527,22 @@ function renderVehicles(){
   const selected=vehicleOf();
   $('vehicleGrid').innerHTML=VEHICLES.map(v=>{
     const over=totalVolume()>v.capacityM3||totalWeight()>v.capacityKg;
-    return '<button type="button" class="vehicle" data-vehicle="'+v.id+'" aria-pressed="'+(selected.id===v.id)+'"><b>'+v.name+
+    return '<button type="button" class="vehicle" data-vehicle="'+v.id+'" aria-pressed="'+(selected.id===v.id)+'">'+vehicleIcon(v)+'<b>'+v.name+
       (rec&&rec.id===v.id?'<span class="tag">推荐</span>':'')+(over?'<span class="tag over">装不下</span>':'')+'</b>'+
-      '<span>'+v.desc+' · 容积 '+v.capacityM3+'m³ · 载重 '+v.capacityKg+'kg · '+v.crew+' 名师傅</span>'+
+      '<span>'+v.desc+'<br>容积 '+v.capacityM3+' m³<br>载重 '+v.capacityKg+' kg<br>'+v.crew+' 名师傅</span>'+
       '<span class="price">'+formatMoney(v.baseCents)+' 起</span></button>';
   }).join('');
   $('addonGrid').innerHTML=ADDONS.map(a=>{
     const on=!!state.addons[a.id];
     return '<div class="addon'+(on?' on':'')+'"><div><b>'+a.name+'</b><span>'+a.desc+' · '+formatMoney(a.priceCents)+'</span></div>'+
-      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'">'+(on?'移除':'加入')+'</button></div>';
+      '<button type="button" class="act" data-addon="'+a.id+'" aria-pressed="'+on+'" aria-label="'+(on?'移除':'加入')+a.name+'">'+(on?'移除':'加入')+'</button></div>';
   }).join('');
 }
 function renderAddress(){
+  for(const key of ["from","to"]){
+    $(key+"Minus").disabled=state[key+"Floor"]<=1;
+    $(key+"Plus").disabled=state[key+"Floor"]>=30;
+  }
   $('fromOut').textContent=state.fromFloor+' 楼';
   $('toOut').textContent=state.toFloor+' 楼';
   $('fromLift').setAttribute('aria-pressed',state.fromLift);
@@ -482,8 +555,9 @@ function renderAddress(){
     '；里程含 '+PARAMS.includedKm+' 公里，超出 '+extraKm+' 公里按 '+formatMoney(PARAMS.extraKmCents)+'/公里。';
 }
 function renderSlots(){
-  const head='<tr><th scope="col">时段</th>'+[0,1,2,3,4].map(d=>'<th scope="col" class="'+(d===0?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
-  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+[0,1,2,3,4].map(day=>{
+  if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
+  const head='<tr><th scope="col">时段</th>'+visibleDays().map(d=>'<th scope="col" class="'+(d===firstDay()?'today':'')+'">'+dateLabel(d)+'</th>').join('')+'</tr>';
+  const rows=SLOT_HOURS.map(hour=>'<tr><th scope="row">'+hour+':00</th>'+visibleDays().map(day=>{
     const st=slotState(day,hour);
     const picked=state.picked&&state.picked.day===day&&state.picked.hour===hour;
     const left=PARAMS.slotCapacity-takenCount(day,hour);
@@ -493,8 +567,8 @@ function renderSlots(){
     return '<td><button type="button" class="slot '+cls+'" data-day="'+day+'" data-hour="'+hour+'" '+disabled+
       ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
   }).join('')+'</tr>').join('');
-  $('slotTable').innerHTML=head+rows;
-  $('slotHint').textContent='预计搬运 '+estimatedHours()+' 小时，开始时段须保证 20:00 前完工；方向键在时段间漫游，Enter 选定。';
+  updateSlots(head,rows);
+  $('slotHint').textContent=(state.order&&!changeBlocker()?'改期沿用原订单时长 ':'预计搬运 ')+moveHours()+' 小时，开始时段须保证 20:00 前完工；方向键在时段间漫游，Enter 选定。';
 }
 function renderQuote(){
   const quote=computeQuote(),blocker=orderBlocker();
@@ -535,6 +609,7 @@ function renderOrder(){
       '<div class="row"><button type="button" class="act" id="rescheduleBtn" '+(started?'disabled':'')+'>改期到已选时段</button>'+
       '<button type="button" class="act" id="cancelBtn" '+(started?'disabled':'')+'>取消订单</button></div>';
   }
+  if(order.changeCents)html+='<p class="hint">累计改期费 '+formatMoney(order.changeCents)+'（另计）。</p>';
   $('orderBody').innerHTML=html;
   const d=$('dispatchBtn');if(d)d.addEventListener('click',advanceDispatch);
   const m=$('moveBtn');if(m)m.addEventListener('click',advanceMove);
@@ -543,10 +618,26 @@ function renderOrder(){
 }
 function renderLog(){
   $('logList').innerHTML=state.log.length?state.log.map(m=>'<li>'+m+'</li>').join(''):'<li>暂无动态</li>';
-  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（演示起点为今天 7:00）';
+  $('clockOut').textContent='当前模拟时间：'+clockLabel()+'（起点 '+dayStamp(0)+' 7:00）';
 }
-function renderAll(){renderItems();renderVehicles();renderAddress();renderSlots();renderQuote();renderOrder();renderLog();}
-/* 事件 */
+function renderAll(){
+  const active=document.activeElement;
+  const data=active?.dataset;
+  renderItems();renderVehicles();renderAddress();renderSlots();renderQuote();renderOrder();renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  let next;
+  if(data.item){
+    const both=[...document.querySelectorAll('[data-item="'+CSS.escape(data.item)+'"]:enabled')];
+    next=both.find(b=>b.dataset.delta===data.delta)||both[0];
+  }
+  if(data.addon)next=document.querySelector('[data-addon="'+CSS.escape(data.addon)+'"]');
+  if(data.vehicle)next=document.querySelector('[data-vehicle="'+CSS.escape(data.vehicle)+'"]');
+  if(/^(from|to)(Minus|Plus)$/.test(active.id)){
+    next=$(active.id.endsWith("Minus")?active.id.replace("Minus","Plus"):active.id.replace("Plus","Minus"));
+  }
+  (next||$("moveBtn")||$("dispatchBtn")||$("order-h")).focus({preventScroll:true});
+}
+$('followRecommendation').addEventListener('click',()=>selectVehicle(null));
 $('itemGrid').addEventListener('click',e=>{
   const b=e.target.closest('[data-item]');if(b&&!b.disabled)changeQty(b.dataset.item,Number(b.dataset.delta));
 });
@@ -566,19 +657,36 @@ $('distRange').addEventListener('input',e=>{state.distanceKm=Number(e.target.val
 $('slotTable').addEventListener('click',e=>{
   const b=e.target.closest('[data-day]');if(b&&!b.disabled)selectSlot(Number(b.dataset.day),Number(b.dataset.hour));
 });
+function updateSlots(head,rows){
+  const table=$("slotTable"),old=document.activeElement;
+  const restore=old?.matches("#slotTable [data-day]");
+  const prior=table.querySelector('[tabindex="0"]');
+  table.innerHTML=head+rows;
+  const cells=[...table.querySelectorAll("[data-day]")];
+  const same=previous=>previous&&cells.find(b=>!b.disabled&&b.dataset.day===previous.dataset.day&&b.dataset.hour===previous.dataset.hour);
+  const entry=same(old)||cells.find(b=>!b.disabled&&b.getAttribute("aria-pressed")==="true")||
+    same(prior)||cells.find(b=>!b.disabled);
+  for(const cell of cells)cell.tabIndex=cell===entry?0:-1;
+  if(restore)(entry||$("simulateBtn")).focus({preventScroll:true});
+}
 function onSlotKeydown(e){
-  const b=e.target.closest&&e.target.closest('[data-day]');if(!b)return;
-  const day=Number(b.dataset.day),hour=Number(b.dataset.hour);
-  const hi=SLOT_HOURS.indexOf(hour);
-  let nd=day,nh=hi;
-  if(e.key==='ArrowRight')nd=Math.min(4,day+1);
-  else if(e.key==='ArrowLeft')nd=Math.max(0,day-1);
-  else if(e.key==='ArrowDown')nh=Math.min(SLOT_HOURS.length-1,hi+1);
-  else if(e.key==='ArrowUp')nh=Math.max(0,hi-1);
-  else return;
+  const from=e.target.closest("[data-day]");
+  if(!from||e.ctrlKey||e.metaKey||e.altKey)return;
+  const table=$("slotTable"),cells=[...table.querySelectorAll("[data-day]")];
+  const index=cells.indexOf(from),cols=visibleDays().length;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(!step)return;
   e.preventDefault();
-  const target=document.querySelector('[data-day="'+nd+'"][data-hour="'+SLOT_HOURS[nh]+'"]');
-  if(target)target.focus();
+  const start=e.key==="Home"?0:e.key==="End"?cells.length-1:index+step;
+  for(let i=start;i>=0&&i<cells.length;i+=step){
+    if(cells[i].disabled)continue;
+    const prior=table.querySelector('[tabindex="0"]');
+    if(prior)prior.tabIndex=-1;
+    cells[i].tabIndex=0;
+    cells[i].focus();
+    cells[i].scrollIntoView({block:"nearest",inline:"nearest"});
+    break;
+  }
 }
 $('slotTable').addEventListener('keydown',onSlotKeydown);
 $('simulateBtn').addEventListener('click',simulateOthers);

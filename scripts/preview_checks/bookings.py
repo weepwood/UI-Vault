@@ -74,3 +74,32 @@ async def verify_housekeeping(frame, asset_id):
     await frame.locator("#orderBtn").press("Enter")
     await frame.locator("#cancelBtn").press("Enter")
     await expect(frame.locator("#orderBody")).to_contain_text("免费取消")
+
+
+async def verify_moving_service(frame, asset_id):
+    await expect(frame.locator("#vehicleGrid .transport")).to_have_count(4)
+    await frame.locator("[data-vehicle=van-s]").press("Enter")
+    await expect(frame.locator("#loadBarText")).to_contain_text("超出")
+    await expect(frame.locator("#orderBtn")).to_be_disabled()
+    add = frame.locator("[data-item=piano][data-delta='1']")
+    remove = frame.locator("[data-item=piano][data-delta='-1']")
+    await add.press("Enter")
+    await expect(remove).to_be_focused()
+    await frame.locator("#followRecommendation").press("Enter")
+    await expect(frame.locator("#followRecommendation")).to_have_attribute("aria-pressed", "true")
+    await roll_days(frame)
+    await pick_day(frame, last=True)
+    await frame.locator("#orderBtn").press("Enter")
+    snapshot = await frame.evaluate("state.order.totalCents")
+    await remove.press("Enter")
+    await expect(add).to_be_focused()
+    await frame.locator("[data-addon=packing]").press("Enter")
+    await frame.locator("#dispatchBtn").press("Enter")
+    await expect(frame.locator("#moveBtn")).to_be_focused()
+    assert await frame.evaluate("state.order.crew.id === 't2' && moveHours()===state.order.hours")
+    await frame.locator("#moveBtn").press("Enter")
+    await expect(frame.locator("#cancelBtn")).to_be_disabled()
+    for _ in range(5):
+        await frame.locator("#moveBtn").press("Enter")
+    await expect(frame.locator("#orderBody")).to_contain_text("已验收")
+    assert await frame.evaluate("state.order.totalCents") == snapshot
