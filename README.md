@@ -178,6 +178,7 @@ npm run check           # 完整本地检查，浏览器验收另跑
 
 - [当前架构](docs/ARCHITECTURE.md) · [扩展指南](docs/EXTENDING.md) · [添加 Demo](docs/ADDING-DEMO.md)
 - [贡献流程](CONTRIBUTING.md) · [安全政策](SECURITY.md) · [第三方来源与授权](THIRD_PARTY_NOTICES.md) · [变更记录](CHANGELOG.md)
+- [v0.15.0 发行说明](docs/releases/v0.15.0.md) 列出六个单文件演示、十二项开源参考和主要交互改进。
 - [v0.14.1 历史版本补记](docs/releases/v0.14.1.md) 记录 Git 标签与合入提交的差异。正式发布和验收结果尚未核实。
 - [工程路线图](docs/ROADMAP.md) · [分支治理与发布设置](docs/REPOSITORY-GOVERNANCE.md)
 - `npm run link:check`：在联网环境中核查已登记的外部演示链接，结果写入 `link-report.json` 和 `link-report.md`；定期工作流仅报告，不阻止部署。
