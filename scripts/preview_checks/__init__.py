@@ -1,6 +1,7 @@
 """Explicit mapping of local demo IDs to embedded browser interactions."""
 
 from . import (
+    appointments,
     boards,
     controls,
     data_views,
@@ -28,6 +29,7 @@ CHECKS = {
     "bottom-sheet": navigation.verify_bottom_sheet,
     "browser-flags-guide": references.verify_reference_guides,
     "calendar-heatmap": navigation.verify_calendar_heatmap,
+    "calligraphy-lab": appointments.verify_calligraphy,
     "cascade-tree-lab": controls.verify_cascade_tree,
     "chart-brush-lab": motion.verify_chart_brush,
     "clipboard-lab": controls.verify_clipboard,
