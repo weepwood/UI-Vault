@@ -38,7 +38,8 @@ MEASURE = """() => {
   const root=document.documentElement;
   const loops=document.getAnimations().filter(a=>a.playState==='running'&&
     a.effect?.getTiming().iterations===Infinity);
-  return {width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
+  // The viewport includes a classic scrollbar. The content area does not.
+  return {width:innerWidth,contentWidth:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
     loops:loops.slice(0,5).map(a=>a.animationName||a.id||'Web Animation')};
 }"""
 # Trigger real IntersectionObservers, including sections below the fold. Check
@@ -827,7 +828,8 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 await page.wait_for_timeout(180)
                 layout = await frame.evaluate(MEASURE)
                 result["layouts"].append(layout)
-                if layout["width"] != width or layout["overflow"] > 1 or layout["loops"]:
+                if (layout["width"] != width or not 0 < layout["contentWidth"] <= width
+                        or layout["overflow"] > 1 or layout["loops"]):
                     errors.append(f"{width}px {layout}")
                 if args.reveal and path.startswith(STYLE_ROOTS):
                     scroll = await frame.evaluate(REVEAL)
