@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配色校样 · 文字对比度</title>
+<style>
+/* 调色只影响校样。工具文字和错误提示使用独立颜色。 */
+:root{color-scheme:light dark;--base:#f4f3ee;--paper:#fffefa;--ink:#172f29;--muted:#52635d;--line:#c8cec7;--pass:#096449;--fail:#a32922;--ring:#0066cb}
+@media(prefers-color-scheme:dark){:root{--base:#181c1a;--paper:#222a26;--ink:#f3f7ec;--muted:#b5c5bb;--line:#48564f;--pass:#91e3b5;--fail:#ffafa5;--ring:#81caff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(1040px,94%);margin:auto;padding:clamp(16px,5vh,72px) 0}
+h1,p{margin:0}
+header,.line,.score,.actions,.presets{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:18px}
+h1{font-size:clamp(23px,3.2vw,34px);letter-spacing:-.035em}
+button,input{font:inherit;color:inherit;min-width:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 14px;min-height:42px;font-weight:570;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.sheet{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(325px,1fr);border:1px solid var(--line);background:var(--paper);border-radius:14px;overflow:hidden}
+#proof{container-type:inline-size;background:var(--stock);color:var(--print);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;padding:clamp(22px,4vw,46px);isolation:isolate;min-height:450px}
+#proof p{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;font-weight:620}
+#proof .edition{border-bottom:1px solid currentColor;padding-bottom:14px}
+#proof h2{font:750 17cqi/1.12 "Songti SC","STSong",serif;margin:6cqi 0 0;letter-spacing:.04em}
+#proof .roman{font:italic 500 9cqi/1.2 Georgia,serif;letter-spacing:-.03em}
+#proof svg{display:block;width:126%;margin:2cqi 0 4cqi -13%}
+#proof .foot{border-top:1px solid currentColor;padding-top:14px}
+.editor{padding:clamp(18px,3vw,35px);min-width:0;display:flex;flex-direction:column;justify-content:center;gap:15px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px}
+.entry{min-width:0}
+.entry label{font-size:14px;font-weight:640}
+.input{margin-top:6px;display:flex;align-items:center;gap:5px;padding:4px;border-radius:8px;border:1px solid var(--line)}
+.input:focus-within{border-color:var(--ring)}
+input[type=color]{appearance:none;flex:none;width:32px;height:34px;background:transparent;border:0;padding:0;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid var(--line);border-radius:5px}
+input[type=text]{font:580 14px ui-monospace,monospace;border:0;background:transparent;width:100%;padding:7px 0;text-transform:uppercase}
+input[aria-invalid=true]{color:var(--fail)}
+#swap{padding:0;width:38px;height:44px}
+.hint{font-size:13px;color:var(--muted)}
+#message{font-size:14px;color:var(--fail)}
+.score{padding-top:14px;border-top:1px solid var(--line);align-items:baseline}
+#ratio{font:600 clamp(34px,4.5vw,54px)/1.1 ui-monospace,monospace;letter-spacing:-.04em}
+.check{display:grid;grid-template-columns:1.15fr 1fr auto;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+.check span{color:var(--muted);font-variant-numeric:tabular-nums}
+.check b{color:var(--pass)}
+.check b[data-ok=false]{color:var(--fail)}
+#repair:not(:disabled){background:var(--ink);color:var(--paper)}
+button:disabled{cursor:default;background:var(--base);color:var(--muted);border-color:var(--line)}
+.actions{justify-content:start;gap:8px}
+.controls{margin-top:18px}
+.presets{justify-content:flex-start;gap:8px}
+.presets i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(115deg,var(--a) 50%,var(--b) 50%)}
+.output{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-top:16px;padding:12px 0;border-top:1px solid var(--line)}
+#css{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;user-select:all;font-size:14px}
+#copy{flex-shrink:0}
+#live{min-height:1.6em;font-size:14px;color:var(--muted)}
+::selection{background:#fae5a6;color:#181b17}
+@media(max-width:740px){
+ .sheet{grid-template-columns:minmax(0,1fr)}
+ #proof{min-height:0;max-height:none}
+ #proof h2{font-size:min(13cqi,50px);margin-top:12px}
+ #proof .roman{font-size:min(7cqi,27px)}
+ #proof svg{height:auto;margin:0 -13% 10px}
+ #proof p{font-size:12px}
+ #proof .foot{padding-top:9px}
+ .editor{gap:12px}
+}
+@media(max-width:420px){
+ .pair{grid-template-columns:minmax(0,1fr) 36px;align-items:center}
+ .entry{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:6px}
+ .input{margin:0}
+ #swap{grid-area:1/2/3/3}
+ #swap svg{transform:rotate(90deg)}
+ .presets button{padding-inline:9px;font-size:14px}
+ .check{font-size:13px}
+ .output{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>配色校样</h1><button type="button" id="reset">恢复初始配色</button></header>
+  <div class="sheet">
+    <section id="proof" aria-label="示例海报" style="--stock:#f6e6bc;--print:#124542">
+      <p class="edition"><span>海岸印刷社</span><span>双月刊 / 06</span></p>
+      <div><h2>潮汐之间</h2><div lang="en" class="roman">Between tides</div></div>
+      <svg aria-hidden="true" viewBox="0 0 480 208" fill="none">
+        <circle cx="372" cy="56" r="43" fill="currentColor"/>
+        <g id="waves" stroke="currentColor" stroke-width="2.3"></g>
+      </svg>
+      <p class="foot"><span>舟山群岛 · 海洋特辑</span><span>第 1 版</span></p>
+    </section>
+    <section class="editor" aria-label="前景和背景">
+      <div class="pair">
+        <div class="entry"><label for="ink">文字</label><div class="input">
+          <input type="color" aria-label="拾取文字颜色" id="inkColor" value="#124542">
+          <input type="text" id="ink" spellcheck="false" autocomplete="off" aria-describedby="message" value="#124542">
+        </div></div>
+        <button id="swap" aria-label="交换文字和纸张颜色" title="交换颜色"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button>
+        <div class="entry"><label for="paper">纸张</label><div class="input">
+          <input type="color" aria-label="拾取纸张颜色" id="paperColor" value="#f6e6bc">
+          <input type="text" id="paper" spellcheck="false" autocomplete="off" aria-describedby="message" value="#F6E6BC">
+        </div></div>
+      </div>
+      <p id="message" role="alert" hidden></p>
+      <div class="score"><strong id="ratio"></strong><span>文字对比度</span></div>
+      <div id="results">
+        <div class="check"><strong>大字 AA</strong><span>至少 3∶1</span><b data-cut="3"></b></div>
+        <div class="check"><strong>正文 AA</strong><span>至少 4.5∶1</span><b data-cut="4.5"></b></div>
+        <div class="check"><strong>正文 AAA</strong><span>至少 7∶1</span><b data-cut="7"></b></div>
+      </div>
+      <div class="actions"><button id="repair">调到正文 AA</button><button id="undo" disabled>撤销</button></div>
+      <p class="hint">按 WCAG 2.2 计算不透明 sRGB 色。大字指至少 18 pt 的常规字或 14 pt 的粗体字。判断使用原始比值。</p>
+    </section>
+  </div>
+  <div class="controls">
+    <div class="presets" role="group" aria-label="示例配色">
+      <button data-pair="#124542 #F6E6BC"><i></i>海松</button>
+      <button data-pair="#B0E2FF #152044"><i></i>夜航</button>
+      <button data-pair="#DC765E #FAEDE6"><i></i>浅珊瑚</button>
+      <button data-pair="#FFFFFF #000000"><i></i>黑白</button>
+    </div>
+    <div class="output"><code id="css" tabindex="0"></code><button id="copy">复制 CSS</button></div>
+    <p id="live" role="status"></p>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const keys = ['ink','paper'];
+const swatches = [...document.querySelectorAll('[data-pair]')];
+const initial = swatches[0].dataset.pair.split(' ');
+let pair = [...initial], last = null, editing = null;
+for (let i=0; i<16; i++) {
+  const wave = document.createElementNS('http://www.w3.org/2000/svg','path');
+  wave.setAttribute('d','M-12 '+(50+i*6)+' C90 '+(12+i*9)+' 135 '+(123+i*6)+' 276 '+(88+i*6)+' S420 '+(140+i*4)+' 496 '+(86+i*5));
+  $('waves').append(wave);
+}
+function parse(raw) {
+  let hex = raw.trim().replace(/^#/,'').toUpperCase();
+  if (/^[0-9A-F]{3}$/.test(hex)) hex = [...hex].map(c=>c+c).join('');
+  return /^[0-9A-F]{6}$/.test(hex) ? '#'+hex : null;
+}
+const rgb = color => [1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+function luminance(color) {
+  const [r,g,b]=rgb(color).map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b;
+}
+function contrast(a,b) {
+  const x=luminance(a), y=luminance(b);
+  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+}
+// 沿黑、白两条线逐步试色，保留达到阈值且移动较少的 8 位 RGB 候选。
+function improve(ink,paper) {
+  const from=rgb(ink);
+  const candidates=[];
+  for(const end of [0,255]){
+    for(let step=1;step<=255;step++){
+      const next = from.map(c=>Math.round(c+(end-c)*step/255));
+      const hex = '#'+next.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+      if(contrast(hex,paper)>=4.5){
+        candidates.push({hex,distance:next.reduce((n,c,i)=>n+(c-from[i])**2,0)});
+        break;
+      }
+    }
+  }
+  return candidates.sort((a,b)=>a.distance-b.distance)[0].hex;
+}
+function render(announce=false){
+  const value=contrast(...pair);
+  // 向下截取，避免 4.499… 被显示成已达到 4.50。
+  $('ratio').textContent=(Math.floor(value*100)/100).toFixed(2)+'∶1';
+  $('proof').style.setProperty('--print',pair[0]);
+  $('proof').style.setProperty('--stock',pair[1]);
+  keys.forEach((key,i)=>{
+    if(editing!==key) $(key).value=pair[i];
+    $(key+'Color').value=pair[i];
+  });
+  for(const badge of document.querySelectorAll('[data-cut]')){
+    const ok=value>=Number(badge.dataset.cut);
+    badge.dataset.ok=String(ok);
+    badge.textContent=ok?'通过':'未通过';
+  }
+  for(const swatch of swatches) swatch.setAttribute('aria-pressed',String(swatch.dataset.pair===pair.join(' ')));
+  $('repair').disabled=value>=4.5;
+  $('repair').textContent=value>=4.5?'正文 AA 已达标':'调到正文 AA';
+  $('undo').disabled=!last;
+  $('css').textContent='color: '+pair[0]+';\nbackground-color: '+pair[1]+';';
+  $('live').textContent=announce?'当前对比度 '+$('ratio').textContent+'，正文 AA '+(value>=4.5?'通过':'未通过')+'。':'';
+}
+function change(next,remember=true){
+  if(remember && next.join()!==pair.join())last=pair;
+  pair=next;
+  editing=null;
+  $('message').hidden=true;
+  keys.forEach(key=>$(key).removeAttribute('aria-invalid'));
+  render(true);
+}
+for(const swatch of swatches){
+  const values = swatch.dataset.pair.split(' ');
+  swatch.style.setProperty('--a',values[0]);
+  swatch.style.setProperty('--b',values[1]);
+  swatch.addEventListener('click',()=>change([...values]));
+}
+keys.forEach((key,i)=>{
+  const field=$(key), picker=$(key+'Color');
+  let before=pair;
+  function update(value){
+    const next=[...pair]; next[i]=value;
+    if(before&&before.join()!==next.join())last=before;
+    pair=next;
+    field.removeAttribute('aria-invalid'); $('message').hidden=true;
+    render();
+  }
+  field.addEventListener('focus',()=>{before=pair;editing=key;});
+  field.addEventListener('input',()=>{
+    const value=parse(field.value);
+    if(value)update(value);
+    else {
+      field.setAttribute('aria-invalid','true');
+      $('message').hidden=false;
+      $('message').textContent='请输入 3 位或 6 位十六进制色值，例如 #124542。预览保留上次有效值。';
+    }
+  });
+  field.addEventListener('blur',()=>{
+    editing=null;
+    if(!parse(field.value)){
+      field.removeAttribute('aria-invalid');
+      $('message').hidden=true;
+      $('live').textContent='色值不完整，已恢复上次有效颜色。';
+    }
+    field.value=pair[i];
+  });
+  field.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){change([...(before||pair)],false);field.select();editing=key;}
+    if(e.key==='Enter'&&parse(field.value)){field.value=pair[i];field.select();render(true);}
+  });
+  picker.addEventListener('focus',()=>{before=pair;});
+  picker.addEventListener('input',()=>update(picker.value.toUpperCase()));
+  picker.addEventListener('change',()=>{render(true);before=pair;});
+});
+$('swap').onclick=()=>change([pair[1],pair[0]]);
+$('reset').onclick=()=>change([...initial]);
+$('undo').onclick=()=>{if(last){const previous=last;last=null;change(previous,false);$('ink').focus();}};
+$('repair').onclick=()=>{change([improve(...pair),pair[1]]);$('undo').focus();};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('css').textContent);$('live').textContent='配色样式已复制。';}
+  catch{const range=document.createRange();range.selectNodeContents($('css'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);$('live').textContent='无法直接写入剪贴板，已选中样式，请手动复制。';}
+};
+render();
+</script>
+</body>
+</html>
