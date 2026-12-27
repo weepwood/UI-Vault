@@ -23,8 +23,8 @@ function previewUrl(asset:Asset){
 // 少数站点不会触发 load（或被浏览器拦截后不回报），超时后也收起进度条，不让它一直转。
 const LOAD_TIMEOUT_MS=12000;
 
-function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,externalEvidence,missingAssetId,onSearch}:{
- asset:Asset|null|undefined;mode:PreviewMode;customWidth?:number;onCustomWidth?:(width:number)=>void;error?:string|null;
+function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,onRetryCatalog,externalEvidence,missingAssetId,onSearch}:{
+ asset:Asset|null|undefined;mode:PreviewMode;customWidth?:number;onCustomWidth?:(width:number)=>void;error?:string|null;onRetryCatalog?:Action;
  loading?:boolean;externalEvidence?:import("../core/project-operations.js").PreviewSnapshotRow|null|undefined;missingAssetId?:string|null;onSearch?:Action
 }){
   const frame=useRef<HTMLIFrameElement>(null);
@@ -221,7 +221,7 @@ function PreviewContent({asset,mode,customWidth=800,onCustomWidth,error,loading,
   if(!asset){
     return <div className="preview-placeholder"><Icon name={error?'alert-circle':'search'}/>
       <p>{error||'左侧没有匹配项。请更换搜索关键词或点击“重置筛选”。'}</p>
-      {error&&<button type="button" onClick={()=>window.location.reload()}>重新加载目录</button>}
+      {error&&onRetryCatalog&&<button type="button" onClick={onRetryCatalog}>重新加载目录</button>}
     </div>;
   }
   if(asset.source==='local'){
@@ -275,5 +275,5 @@ export const PreviewFrame=memo(PreviewContent,(before,after)=>
   before.asset?.siteUrl===after.asset?.siteUrl&&before.asset?.source===after.asset?.source&&
   before.asset?.privateLive===after.asset?.privateLive&&before.asset?.previewCapabilities===after.asset?.previewCapabilities&&before.mode===after.mode&&before.error===after.error&&
   before.loading===after.loading&&before.externalEvidence===after.externalEvidence&&before.customWidth===after.customWidth&&
-  before.missingAssetId===after.missingAssetId&&before.onSearch===after.onSearch&&
+  before.missingAssetId===after.missingAssetId&&before.onSearch===after.onSearch&&before.onRetryCatalog===after.onRetryCatalog&&
   before.onCustomWidth===after.onCustomWidth);

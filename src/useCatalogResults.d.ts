@@ -1,7 +1,19 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { WorkbenchSession } from './workbench-reducer.js';
 export type Browse = NonNullable<ReturnType<typeof useCatalogResults>['browse']>;
-export declare function useCatalogResults(state: WorkbenchSession): {
+export declare function createCatalogSelector(): (state: WorkbenchSession) => {
+    ordered: import("./typed/workbench-types.js").Asset[];
+    selectedFacets: {
+        source: import("./typed/core/workbench-state.js").FacetValue;
+        style: import("./typed/core/workbench-state.js").FacetValue;
+        projectId: import("./typed/core/workbench-state.js").FacetValue;
+        tag: import("./typed/core/workbench-state.js").FacetValue;
+        technology: import("./typed/core/workbench-state.js").FacetValue;
+    };
+    hasFacets: boolean;
+    matches: import("./typed/workbench-types.js").Asset[];
+};
+export declare function useCatalogResults(state: WorkbenchSession, selector?: ReturnType<typeof createCatalogSelector>): {
     filtered: import("./typed/workbench-types.js").Asset[];
     tags: string[];
     facets: import("./typed/core/catalog.js").CatalogFacetOptions;

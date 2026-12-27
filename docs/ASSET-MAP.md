@@ -1,6 +1,6 @@
 # UI Vault 资产导航与整理计划
 
-知道名称时用全局搜索，想比较实现时从第二栏的「同类索引」开始。维护目录从 `npm run catalog:map` 开始。本文以 2026-12-22 的公开目录为例，历史版本数量见各自的验收记录。
+知道名称时用全局搜索，想比较实现时从第二栏的「同类索引」开始。维护目录从 `npm run catalog:map` 开始。下列数字按提交 `fb726fb` 的公开目录统计，历史版本数量见各自的验收记录。
 
 ## 同类索引
 
@@ -26,8 +26,26 @@
 - 71 个来源项目，543 条公开资产，471 项本地、72 项外部。默认收起时，空收藏且未选中备选的目录展示 402 行。56 个组件家族覆盖 164 项，18 个视觉主题覆盖 51 项，共 74 组。另有 328 个独立入口。
 - 原始类型中，界面组件 297、动效实验 62、布局模板 28、独立 Demo 7、视觉风格 58、设计风格 37、设计资源 5、设计参考 49。精选是跨类型集合，248 项均为草稿，不另计入总数。
 - 精确标题、预览入口、单个本地入口文件字节三项比对均未发现重复。结果不涵盖相似视觉、依赖目录、URL 跳转或外站内容。相似项先做关联，只有核对指南、实现差异和许可后才考虑按主题收拢。
-- 4 项本地资产没有登记独立设计指南。浏览器设置、技能手册、设计词汇本身就是资料页，工作台组件展厅另有 REUSE.md。先检查读者能否找到使用说明，不为凑齐字段创建空指南。
+- 471 项本地资产中，466 项登记了 `designGuidePath`，其余 5 项见下表。外部参考不计入缺失。
 - 两个历史入口有明确用途，保留 [旧玻璃演示](GLASS-MATERIAL-LAB.md) 和 [风格导入记录](WEBSITE-DESIGNS.md)。未登记为当前预览不能作为删除依据。
+
+### 未登记独立设计指南的本地资产
+
+| 资产 ID | 现有说明 |
+| --- | --- |
+| `browser-flags-guide`、`design-skill-handbook`、`design-vocabulary` | 浏览器设置指南、技能手册和设计词汇本身就是资料页 |
+| `workbench-components` | 组件展厅的源码清单包含 [REUSE.md](../demos/components/workbench-system/REUSE.md) |
+| `immersive-3d-forma` | [资产登记](../catalog/assets/immersive-3d-forma.json) 的 `reuseNotes` 说明构建方式、源码位置和全屏限制，尚无独立设计指南 |
+
+`npm run --silent catalog:map -- --json` 的 `review.missingGuides` 保留所有缺失 ID。新增缺失时，先核实能否登记真实指南。确有例外时，在此处和 [盘点测试](../tests/catalog-map.test.mjs) 逐项记录理由，补齐后同步移除。不要创建空指南。
+
+### 复用筛选与旧方案
+
+在「复用条件」中选「单文件复制」可找到全部可复制的单文件 HTML，选「独立 ZIP」可找到登记了完整运行文件的本地包。两种筛选可以命中同一个资产。目录与全局搜索都显示同一交付标签，统计见 [源码登记与交付标签](COMPONENT-PLAYGROUND.md#源码登记与交付标签)。
+
+「按复用主组」每个 ID 只列一次。本地资产依次优先归入精选定稿、独立 ZIP、单文件、本地实现。精选定稿只表示人工精选的 `curationStage` 为 `stable`，不承诺安装或跨项目兼容。外部参考仍归入外部项目。
+
+读取、应用或导入 v1 方案时，原 `reuse` 值按旧主组恢复。`copyable` 显示为「单文件组」，`installable` 显示为「ZIP 主组」，`verified`、`sample`、`reference` 仍分别表示精选定稿、本地实现、外部项目。需要交叉匹配时，重新选择「单文件复制」或「独立 ZIP」并保存方案，新值分别为 `singleFile`、`standaloneBundle`。旧方案不会自动改写。
 
 ## 文件归属
 
@@ -35,11 +53,13 @@
 | --- | --- | --- |
 | 改标题、分类、来源、许可 | `catalog/assets/<id>.json` 和 `catalog/projects/<id>.json` | `npm run catalog:sync` 后检查生成差异，禁止手写 content 下的聚合清单 |
 | 改本地实现 | 以资产 preview、designGuidePath 和 sourceFiles 为准 | 核对独立打开、主站沙箱与复制边界。不要按类型搬目录 |
-| 增加同类导航 | `assets/core/component-families.js` | 按 section 指定索引分区。一个 ID 只归一个家族，至少两个真实实现，双向可达 |
-| 补充行为搜索 | `assets/core/interaction-mechanisms.js` | 同一实现可以有多个经过核对的机制 |
-| 调整默认折叠 | `assets/core/catalog-consolidation.js` | 保留收藏、选中项、单独检索与原深链接 |
+| 增加同类导航 | [src/typed/core/component-families.ts](../src/typed/core/component-families.ts) 的 `COMPONENT_FAMILIES` | 按 section 指定索引分区。一个 ID 只归一个家族，至少两个真实实现，双向可达 |
+| 补充行为搜索 | [src/typed/core/interaction-mechanisms.ts](../src/typed/core/interaction-mechanisms.ts) 的 `INTERACTION_MECHANISMS` | 同一实现可以有多个经过核对的机制 |
+| 调整主题与默认折叠 | [src/typed/core/catalog-consolidation.ts](../src/typed/core/catalog-consolidation.ts) 的 `THEME_GROUPS`、`directoryGroups` 和 `directoryRows` | 保留收藏、选中项、单独检索与原深链接 |
 | 增加调参和独立导出 | [组件接入说明](COMPONENT-PLAYGROUND.md) | 核对参数、许可、原生回读、移动端与下载还原 |
 | 检查发布内容 | 构建脚本、白名单、dist | dist 是可重建产物，私有档案、截图和本机盘点输出不进入公开目录 |
+
+修改上述 TypeScript 源码后运行 `npm run types:sync` 和 `npm run typecheck`。盘点脚本读取 `assets/core/` 下生成的兼容文件，同步后再核对结果。
 
 ## 接下来按顺序维护
 

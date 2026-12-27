@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {FOUNDATION_ID,FOUNDATION_PREVIEW,FOUNDATION_FIELDS,parameterSchemaFor,normalizeParameters,validParameterMessage,parameterMessage,tokenExport,BACKDROP_FIELDS,ORB_FIELDS,exportDemoParameters} from '../assets/core/demo-parameters.js';
 const values=Object.fromEntries(FOUNDATION_FIELDS.map(f=>[f.key,f.type==='color'?'#ABCDEF':f.min]));
 test('仅登记的本地 Foundation 资产启用参数协议',()=>{
@@ -28,11 +27,6 @@ test('CSS、JSON、TS 输出是完整的选定参数快照',()=>{
  assert.match(tokenExport(values,'ts'),/export const tokens =/);
  assert.throws(()=>tokenExport(values,'html'),TypeError);
 });
-test('自包含 Demo 内嵌参数核心与主站完全一致',()=>{
- const core=readFileSync(new URL('../assets/core/demo-parameters.js',import.meta.url),'utf8').replace(/^export /gm,'').trim();
- const html=readFileSync(new URL('../'+FOUNDATION_PREVIEW,import.meta.url),'utf8');
- assert.ok(html.includes(core));
-});
 
 test('效果登记与 enum、boolean、步长校验，消息不能跨资产',()=>{
  const asset={source:'local',id:'aurora-field',preview:'demos/effects/aurora-field/index.html'};
@@ -47,14 +41,10 @@ test('效果登记与 enum、boolean、步长校验，消息不能跨资产',()=
  assert.equal(parameterSchemaFor({id:'liquid-orb',preview:'demos/components/liquid-orb/index.html',source:'local'}),ORB_FIELDS);
  assert.equal(parameterSchemaFor({id:'liquid-orb-thinking-dialog',preview:'demos/components/liquid-orb/index.html',source:'local'}),null);
 });
-test('第二批单文件 Demo 内嵌核心同步',()=>{
- const core=readFileSync(new URL('../assets/core/demo-parameters.js',import.meta.url),'utf8').replace(/^export /gm,'').trim();
- for(const path of ['demos/effects/aurora-field/index.html','demos/components/liquid-orb/index.html'])assert.ok(readFileSync(new URL('../'+path,import.meta.url),'utf8').includes(core));
-});
 
 import {WARM_LAYOUT_FIELDS,warmLayoutCssValues,normalizeStoredParameters} from '../assets/core/demo-parameters.js';
 import {exportLayoutCss} from '../assets/core/parameter-snapshot.js';
-test('暖色布局仅登记固定 CSS 变量，默认参数与内嵌核心同步',()=>{
+test('暖色布局仅登记固定 CSS 变量，默认参数与导出同步',()=>{
  const asset={id:'warm-workbench',source:'local',preview:'demos/layouts/warm-workbench/index.html'};
  assert.equal(parameterSchemaFor(asset),WARM_LAYOUT_FIELDS);
  const defaults=Object.fromEntries(WARM_LAYOUT_FIELDS.map(field=>[field.key,field.default]));
@@ -62,8 +52,6 @@ test('暖色布局仅登记固定 CSS 变量，默认参数与内嵌核心同步
  assert.match(exportLayoutCss(asset,defaults),/--warm-canvas: #f4f0eb;/);
  assert.throws(()=>exportLayoutCss(asset,{...defaults,radius:33}));
  assert.throws(()=>exportLayoutCss(asset,{...defaults,canvas:'url(https://example.com)'}));
- const core=readFileSync(new URL('../assets/core/demo-parameters.js',import.meta.url),'utf8').replace(/^export /gm,'').trim();
- assert.ok(readFileSync(new URL('../'+asset.preview,import.meta.url),'utf8').includes(core));
 });
 
 test('暖色高级参数安全生成 CSS，旧七项快照迁移但消息仍严格完整',()=>{

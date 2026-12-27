@@ -91,40 +91,86 @@ export function approvedReferenceSource(path:unknown,assetId:unknown):boolean{
   return false;
 }
 
-// Public source reading: bounded and cancellable; never follow a redirect.
+/** 供上层区分可重试请求和固定限制，避免按浏览器的错误文案猜测原因。 */
+export class SourceReadError extends Error {
+  constructor(readonly code:'invalid-path'|'file-too-large'|'timeout'|'request-failed'|'invalid-text',message:string){
+    super(message);
+  }
+}
+
+async function readResponse(response:Response,signal:AbortSignal,max:number):Promise<string>{
+  signal.throwIfAborted();
+  if(!response.ok||Number(response.headers?.get('content-length'))>max){
+    void response.body?.cancel?.().catch(()=>{});
+    if(!response.ok)throw new SourceReadError('request-failed','HTTP '+response.status);
+    throw new SourceReadError('file-too-large','文件超过大小上限');
+  }
+  if(!response.body?.getReader){
+    const text=await response.text();
+    signal.throwIfAborted();
+    if(new TextEncoder().encode(text).length>max)throw new SourceReadError('file-too-large','文件超过大小上限');
+    return text;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  const cancel=()=>{void reader.cancel().catch(()=>{});};
+  signal.addEventListener('abort',cancel,{once:true});
+  let count=0,text='';
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      signal.throwIfAborted();
+      if(!done){
+        count+=value.byteLength;
+        if(count>max)throw new SourceReadError('file-too-large','文件超过大小上限');
+      }
+      try{text+=decoder.decode(value,{stream:!done});}
+      catch{throw new SourceReadError('invalid-text','非有效文本');}
+      if(done)return text;
+    }
+  }finally{
+    signal.removeEventListener('abort',cancel);
+    if(!signal.aborted)cancel();
+    reader.releaseLock();
+  }
+}
+
+// 只读本站白名单路径，拒绝重定向。请求或响应流未及时响应 abort 时也要按时退出。
 export async function readSourceText(path:unknown,{assetId,fetcher=globalThis.fetch,base=globalThis.document?.baseURI,signal,max=2*1024*1024,timeout=15000}:ReadSourceOptions={}):Promise<string>{
- if(!safeSourcePath(path,assetId))throw Error('非公开源码路径');
- const controller=new AbortController(),abort=()=>controller.abort(signal?.reason);
- if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
- const timer=setTimeout(()=>controller.abort(new Error('文件读取超时')),timeout);
- try{
- const url=new URL(path,base);
- if(url.origin!==new URL(base).origin)throw Error('非本站路径');
- controller.signal.throwIfAborted();
- const response=await fetcher(url.href,{signal:controller.signal,cache:'no-cache',redirect:'error'});
- controller.signal.throwIfAborted();
- if(!response.ok)throw Error('HTTP '+response.status);
- if(Number(response.headers?.get('content-length'))>max)throw Error('文件超过大小上限');
- if(response.body?.getReader){
-  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let count=0,text='';
-  try{for(;;){const {done,value}=await reader.read();if(done)break;controller.signal.throwIfAborted();count+=value.byteLength;if(count>max)throw Error('文件超过大小上限');text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return text;}
-  finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
- }
- const text=await response.text();controller.signal.throwIfAborted();if(new TextEncoder().encode(text).length>max)throw Error('文件超过大小上限');return text;
- }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  if(!safeSourcePath(path,assetId))throw new SourceReadError('invalid-path','非公开源码路径');
+  signal?.throwIfAborted();
+  const url=new URL(path,base);
+  if(url.origin!==new URL(base).origin)throw new SourceReadError('invalid-path','非本站路径');
+  const controller=new AbortController(),abort=()=>controller.abort(signal?.reason);
+  signal?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>controller.abort(new SourceReadError('timeout','文件读取超时')),timeout);
+  const stopped=new Promise<never>((_,reject)=>{
+    controller.signal.addEventListener('abort',()=>reject(controller.signal.reason),{once:true});
+  });
+  try{
+    const request=async()=>{
+      const response=await fetcher(url.href,{signal:controller.signal,cache:'no-cache',redirect:'error'});
+      return readResponse(response,controller.signal,max);
+    };
+    return await Promise.race([request(),stopped]);
+  }finally{
+    clearTimeout(timer);
+    signal?.removeEventListener('abort',abort);
+  }
 }
 
 // Start clipboard.write within the click, even if source text must be fetched.
 export async function writePreparedClipboard(prepared:string|Promise<string>,{signal,clipboard=globalThis.navigator?.clipboard,Item=globalThis.ClipboardItem}:ClipboardSourceOptions={}):Promise<void>{
-  const text=Promise.resolve(prepared).then(value=>{signal?.throwIfAborted();return value;});
+  const text=Promise.resolve(prepared);
   text.catch(()=>{});
   signal?.throwIfAborted();
   if(typeof Item==='function'&&typeof clipboard?.write==='function'){
-    const blob=text.then(value=>new Blob([value],{type:'text/plain'}));
+    const blob=text.then(value=>{signal?.throwIfAborted();return new Blob([value],{type:'text/plain'});});
     blob.catch(()=>{});
     await clipboard.write([new Item({'text/plain':blob})]);
   }else if(typeof clipboard?.writeText==='function'){
-    await clipboard.writeText(await text);
+    const value=await text;
+    signal?.throwIfAborted();
+    await clipboard.writeText(value);
   }else throw Error('浏览器不支持剪贴板写入');
   signal?.throwIfAborted();
 }

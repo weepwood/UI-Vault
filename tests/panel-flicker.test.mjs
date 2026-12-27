@@ -4,12 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
-test('设置分类切换保留同一滚动容器，不销毁内容 DOM',()=>{
-  const code=read('src/typed/components/SettingsPanel.tsx');
-  assert.match(code,/className="settings-scroll" ref={scrollRef}/);
-  assert.doesNotMatch(code,/className="settings-scroll" key=/);
-  assert.match(code,/useLayoutEffect\(\(\)=>\{if\(scrollRef.current\)scrollRef.current.scrollTop=0;\},\[section\]\)/);
-});
+// 设置切换的滚动容器身份和归零行为见 workbench-interactions.test.mjs W5。
 
 test('项目说明与源码切换保留弹窗高度且不重复加载已经读取的文件',()=>{
   const code=read('src/typed/components/ProjectDialog.tsx');

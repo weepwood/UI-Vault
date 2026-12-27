@@ -35,19 +35,13 @@ test('主站为常驻左侧目录和右侧网页画布，不使用弹出抽屉',
   assert.match(html,/id="library-rail"/);
   assert.match(html,/id="project-panel"/);
   assert.match(css,/\.preview-stage\s*\{[^}]*flex:\s*1 1 0/);
-  const react=await read('src/typed/react-workbench.tsx');
   assert.match(app,/mountWorkbench\(\)/);
-  assert.match(react,/<ProjectList items={filtered}/);
-  assert.match(react,/<CategoryNavigation categories={state.categories}/);
-  assert.match(react,/<PreviewFrame asset={previewAsset}/);
+  // 目录、分类和预览联动见 workbench-interactions.test.mjs W1、W4、W8。
   assert.doesNotMatch(app,/drawer\.classList|overlay\.classList|openDetail\(/);
 });
-test('左侧目录条目使用稳定 emoji 并保留无障碍选中状态，不再显示爱心',async()=>{
+test('左侧目录条目保留分类副标题，不显示爱心',async()=>{
   const list=await read('src/typed/components/ProjectList.tsx');
-  assert.ok(list.includes("'project-item'+(selected?' is-selected':'')"));
-  assert.ok(list.includes('aria-current={selected}'));
-  assert.ok(list.includes('data-open={asset.id}'));
-  assert.ok(list.includes('className="project-row-icon project-row-emoji"'));
+  // 目录图标、点击和唯一选中态见 workbench-interactions.test.mjs W9。
   assert.doesNotMatch(list,/data-favorite|project-star/);
   assert.equal(projectRowSubtitle(base,labels),'布局模板 · 可运行网页');
 });
@@ -94,20 +88,11 @@ test('项目说明安全转义并带有源码、技术栈与手工精调说明',
   assert.match(content,/data-copy="sample-asset"/);
   assert.match(content,/data-copy-link="true"/);
 });
-test('设备模式、历史路由与收藏在 React Hook 中同步，iframe 不随筛选重载',async()=>{
- const [hooks,preview,router,reducer]=await Promise.all([
-  'src/typed/useWorkbench.ts','src/typed/components/PreviewFrame.tsx','src/typed/core/workbench-router.ts','src/typed/workbench-reducer.ts'
- ].map(read));
- assert.match(reducer,/case 'previewMode'/);
- assert.match(reducer,/changePreviewMode\(next,action.value\)/);
- assert.match(preview,/applyPreviewLayout\(stage,frame.current,mode,customWidth\)/);
- assert.match(hooks,/router.setAsset\(id,options.historyMode\|\|'push',version\)/);
- assert.match(hooks,/router.subscribe\(/);
- assert.ok(router.includes('host.history.pushState('));
- assert.ok(router.includes('host.history.replaceState('));
- assert.ok(router.includes("host.addEventListener('popstate'"));
+// 历史写入、订阅与取消订阅见 workbench-router.test.mjs，挂载后前进后退见 workbench-interactions.test.mjs W1、W5。
+// 设备选择与自定义宽度见 W11。容器 ResizeObserver 分支仍需专项覆盖。
+test('预览监听容器变化，工作台保留移动端与减少动画样式',async()=>{
+ const preview=await read('src/typed/components/PreviewFrame.tsx');
  assert.match(preview,/ResizeObserver/);
- assert.match(preview,/memo\(PreviewContent/);
  const css=await read('assets/styles.css');
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/[.]sidebar[.]is-open/);

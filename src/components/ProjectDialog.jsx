@@ -4,22 +4,14 @@ import { createPortal } from 'react-dom';
 import { projectInfoMarkup } from '../../assets/core/workbench.js';
 import { resolveAsset } from '../../assets/core/render.js';
 import { Icon } from './WorkbenchSelect.jsx';
-import { getSourceFiles, downloadSourceText, readSourceText } from '../../assets/core/source-files.js';
-import { getRepositoryArchiveUrl, getStandaloneBundlePath } from '../../assets/core/project-delivery.js';
+import { getSourceFiles, readSourceText } from '../../assets/core/source-files.js';
+import { SourceDeliveryActions } from './SourceDeliveryActions.jsx';
 import { ShowcaseGuide } from './ShowcaseGuide.jsx';
 import { DesignGuide } from './DesignGuide.jsx';
 import { AIContextPanel } from './AIContext.jsx';
 import { SourceCode } from './SourceCode.jsx';
 import { DemoParameterPanel } from './DemoParameterPanel.jsx';
 import { parameterSchemaFor } from '../../assets/core/demo-parameters.js';
-function sourceLink(asset, file) {
-    if (!asset)
-        return 'https://github.com/weepwood/UI-Vault';
-    if (asset.source === 'local' && (file?.path || asset.code)) {
-        return 'https://github.com/weepwood/UI-Vault/blob/main/' + (file?.path || asset.code).split('/').map(encodeURIComponent).join('/');
-    }
-    return asset.sourceUrl || asset.url || asset.originRepo || 'https://github.com/weepwood/UI-Vault';
-}
 function safeStrings(value) {
     return Array.isArray(value) ? value.filter(item => typeof item === 'string').slice(0, 12) : [];
 }
@@ -329,21 +321,7 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     }
     const kind = asset ? (labels[asset.type] || asset.type) + ' · ' +
         (asset.privateSnapshot ? '本地源码档案' : asset.source === 'local' ? '本地 Demo' : asset.siteUrl ? '在线预览' : '外部项目') : '项目资料';
-    const isCurrent = source.id === asset?.id && source.path === selectedFile?.path;
-    // 独立交付文件通过静态白名单生成；外部仓库由 GitHub 提供整仓快照。
-    const standaloneBundle = getStandaloneBundlePath(asset);
-    const repositoryArchive = getRepositoryArchiveUrl(asset);
-    function downloadCurrent() {
-        if (!isCurrent || !source.ready || !selectedFile)
-            return;
-        try {
-            const name = downloadSourceText(source.text, selectedFile.name);
-            notify('已下载 ' + name);
-        }
-        catch {
-            notify('下载失败，请通过 GitHub 查看并保存文件');
-        }
-    }
+    const isCurrent = source.id === asset?.id && source.path === (selectedFile?.path ?? null);
     return createPortal(<div className="dialog-shell">
     <header className="dialog-header">
       <div className="dialog-heading">
@@ -379,39 +357,13 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     <section id="dialog-source" className="dialog-pane dialog-source-pane" role="tabpanel" aria-labelledby="tab-source" tabIndex={0} hidden={tab !== 'source'}>
       {<button type="button" className="source-compact-toggle" aria-expanded={sourceToolsOpen} aria-controls="source-delivery-tools" onClick={() => setSourceToolsOpen(value => !value)}>{sourceToolsOpen ? '收起交付工具' : '交付与阅读工具'}<Icon name="chevron-down"/></button>}
       <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={sourceToolsOpen}>
-      <div className="source-actions">
+      <SourceDeliveryActions asset={asset} selectedFile={selectedFile} source={source} isCurrent={isCurrent} onCopyText={onCopyText} notify={notify}>
         <div className="source-file-controls">
           {files.length === 1 && selectedFile && <span className="source-file-label">{selectedFile.name}</span>}
           <span id="source-status" role="status">{isCurrent ? source.status : '选择源码标签后加载'}</span>
           {isCurrent && source.status === '源码加载失败' && <button type="button" className="text-reset" onClick={() => { setSource({ id: null, path: null, text: '', status: '', ready: false }); setSourceRetry(n => n + 1); }}>重新读取源码</button>}
         </div>
-        <div className="source-buttons" role="group" aria-label="源码操作">
-          <button type="button" id="source-copy" disabled={!isCurrent || !source.ready} onClick={() => onCopyText(source.text, '项目源码已复制')}>
-            <Icon name="copy"/><span>复制源码</span>
-          </button>
-          <button type="button" id="source-download" disabled={!isCurrent || !source.ready} onClick={downloadCurrent}>
-            <Icon name="download"/><span>下载文件</span>
-          </button>
-          {standaloneBundle && <a id="source-bundle" href={resolveAsset(standaloneBundle)} download={asset.id + '.zip'} className="source-standalone-action" title="仅包含该 Demo 已审核的独立文件">
-            <Icon name="download"/><span>下载独立演示 ZIP</span>
-          </a>}
-          {repositoryArchive && <a id="source-repo-archive" href={repositoryArchive} target="_blank" rel="noopener noreferrer" title="GitHub 仓库快照；若当前资源属于仓库子目录，压缩包将包含完整仓库">
-            <Icon name="download"/><span>下载完整仓库 ZIP</span>
-          </a>}
-          <a id="source-repo" hidden={asset?.privateSnapshot} className="source-upstream-action" href={sourceLink(asset, selectedFile)} target="_blank" rel="noopener noreferrer">
-            <Icon name="external-link"/><span>GitHub 源码</span>
-          </a>
-        </div>
-      </div>
-      <p className="source-delivery-note" role="note">
-        {asset?.privateSnapshot ? '历史源码、版本哈希及变更证据位于主预览区。没有独立交付包。' : asset?.source === 'external'
-            ? '仓库 ZIP 包含完整项目；复用前请核对许可证与依赖。'
-            : standaloneBundle
-                ? '独立演示 ZIP 只包含该页面需要的已登记静态文件，可脱离 UI-Vault 工作台使用。'
-                : asset?.copyable === true
-                    ? '该 Demo 是可独立保存的单文件页面；如需复用，请保留源码中的来源与许可证说明。'
-                    : '源码供参考；依赖与构建方式请查看原项目。'}
-      </p>
+      </SourceDeliveryActions>
       {selectedFile && <div className="source-reader-tools"><span className="source-current-path" title={selectedFile.path}>{selectedFile.path}</span><label className="source-wrap-toggle"><input type="checkbox" checked={wrapSource} onChange={event => setWrapSource(event.target.checked)}/> 自动换行</label><label className="source-wrap-toggle"><input type="checkbox" checked={highlightSource} onChange={event => setHighlightSource(event.target.checked)}/> 语法高亮</label></div>}
       </div>
       <div className="source-reader-layout">

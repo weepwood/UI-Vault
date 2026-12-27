@@ -9,7 +9,7 @@ const initial={...createWorkbenchState(),favorites:new Set(),loading:true,catalo
 const catalog={type:'catalog',assets:[first,second],categories:[],projects:[]};
 
 test('仅失败后允许原位重试；重复点击只启动一次，保留原目录与深链接上下文',()=>{
-  const failed=workbenchReducer({...initial,query:'B'},{type:'error',message:'503'});
+  const failed=workbenchReducer({...initial,query:'B',view:'settings'},{type:'error',message:'503'});
   assert.equal(workbenchReducer(initial,{type:'retryCatalog'}),initial);
   const retry=workbenchReducer(failed,{type:'retryCatalog'});
   assert.equal(retry.loading,true);
@@ -17,8 +17,12 @@ test('仅失败后允许原位重试；重复点击只启动一次，保留原�
   assert.equal(retry.catalogRevision,1);
   assert.equal(retry.query,'B');
   assert.equal(workbenchReducer(retry,{type:'retryCatalog'}),retry);
-  const loaded=workbenchReducer(retry,{...catalog,routeAsset:'second'});
-  assert.equal(loaded.active,second);
+  const linked={...second,versions:[{id:'alternate'}]};
+  const loaded=workbenchReducer(retry,{...catalog,assets:[first,linked],routeAsset:'second',routeVariant:'alternate'});
+  assert.equal(loaded.active,linked);
+  assert.equal(loaded.versionId,'alternate');
+  assert.equal(loaded.view,'settings');
+  assert.equal(loaded.query,'B');
   assert.equal(loaded.loading,false);
   assert.equal(workbenchReducer(loaded,{type:'retryCatalog'}),loaded);
 });
@@ -43,6 +47,7 @@ test('失效和空白项目 ID 保持原意，不误显示首项；可主动选�
     assert.equal(missing.active,null);
     assert.equal(missing.missingAssetId,id);
     assert.equal(missing.error,null);
+    assert.equal(workbenchReducer(missing,{type:'retryCatalog'}),missing);
     const filtered=workbenchReducer(missing,{type:'filter',kind:'category',value:'demo'});
     assert.equal(filtered.active,null);
     const recovered=workbenchReducer(filtered,{type:'select',id:'second'});

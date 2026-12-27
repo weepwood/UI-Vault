@@ -6,6 +6,7 @@ import {runPythonOrThrow} from './lib/python.mjs';
 import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
 import {bundleCssImports,minifyCss} from './lib/css-revision.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
+import {EXCLUDED_CORE_MODULES} from './lib/public-assets.mjs';
 import {createOfflinePreviewSnapshot} from '../assets/core/project-operations.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
@@ -26,6 +27,8 @@ async function buildStaticSite(out){
 
   async function copy(rel,{sourceFile=false}={}) {
     if(rel.toLowerCase().startsWith('demos/private-registry/'))throw new Error('禁止发布私有资产：'+rel);
+    // 若将来有显式登记与排除清单冲突，要求复核，不能悄悄漏掉登记源码。
+    if(EXCLUDED_CORE_MODULES.includes(rel))throw new Error('公开登记与历史模块排除清单冲突：'+rel);
     if(rel.split('/').some(p=>!p || p.startsWith('.') || p==='..'))throw new Error('不安全的发布路径：'+rel);
     const from=resolve(ROOT,rel),to=resolve(out,rel);
     if(!from.startsWith(ROOT+sep) || !to.startsWith(out+sep))throw new Error('越界的发布路径：'+rel);
@@ -50,6 +53,7 @@ async function buildStaticSite(out){
       const rel=relativeDir+'/'+file.name;
       // Internal TypeScript declaration, colocated for compiler resolution only.
       if(rel==='assets/core/workbench-state.d.ts'&&file.isFile())continue;
+      if(EXCLUDED_CORE_MODULES.includes(rel)&&file.isFile())continue;
       if(file.isDirectory())await copyTree(rel,extensions);
       else if(file.isFile() && extensions.has(extname(file.name).toLowerCase())){
         await copy(rel);

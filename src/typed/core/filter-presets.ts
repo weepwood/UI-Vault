@@ -1,5 +1,5 @@
 import {DEFAULT_FILTERS,FILTER_MODES,GROUP_MODES,SORT_MODES} from './workbench-state.js';
-import {REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection} from './catalog.js';
+import {isReuseFilter,FACET_KEYS,normalizeFacetSelection,facetSelection} from './catalog.js';
 import type {WorkbenchFilters} from './workbench-state.js';
 
 export type FilterPresetStorage=Pick<Storage,'getItem'|'setItem'>|null|undefined;
@@ -25,7 +25,8 @@ export function snapshotFilters(input:unknown={}):WorkbenchFilters{
   if(!GROUP_MODES.includes(result.groupBy))result.groupBy='none';
   if(result.sort==='project'){result.sort='featured';result.groupBy='project';}
   result.source=normalizeFacetSelection(facetSelection(result.source).filter(value=>['local','external'].includes(value)));
-  if(result.reuse&&!REUSE_LEVELS.some(level=>level.id===result.reuse))result.reuse='';
+  // 读取、应用和导入都保留原始主组 ID，只有新选的能力使用新值。
+  if(!isReuseFilter(result.reuse))result.reuse='';
   const mode=FILTER_MODES.find(key=>result[key]);
   if(mode){result.category='all';for(const key of FILTER_MODES)result[key]=key===mode;}
   return result;

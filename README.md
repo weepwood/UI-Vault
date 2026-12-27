@@ -14,14 +14,14 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 
 ## TypeScript 与 React 工作台
 
-当前主工作台由 React 19 管理全部动态界面：项目目录、分类、搜索、排序、收藏、预览工具栏、设备切换、项目详情 Dialog、两栏设置中心与真实 iframe。状态和副作用通过 `src/typed/useWorkbench.ts` 统一管理；`assets/app.js` 仅做启动与缓存版本保护。
+当前主工作台由 React 19 管理项目目录、分类、搜索、排序、收藏、预览工具栏、设备切换、项目详情 Dialog、设置和真实 iframe。状态和副作用通过 [src/typed/useWorkbench.ts](src/typed/useWorkbench.ts) 统一管理。[src/typed/app.ts](src/typed/app.ts) 生成的 `assets/app.js` 仅做启动与缓存版本保护。
 
 - 真实组件和统一 React Root：`src/typed/react-workbench.tsx`、`src/typed/components/`
 - 资源过滤、状态纯函数、收藏和设置存储协议继续复用 `src/typed/core/`
 - 主站 CSS、Lucide 与静态构建白名单保留；旧 9 组 Chromium 截图基线仍待按实际产品变更复核
 - **各独立 Demo 不迁移**：HTML/Vue/React/网页镜像继续按原路径运行并经 iframe 展示
 
-主站维护源码放在 `src/typed/`。修改后运行 `npm run types:sync`，更新旧路径下的 JS、JSX、声明文件和单文件 Demo 内嵌参数协议。请将生成结果与源码一同提交。
+主站维护源码放在 [src/typed/](src/typed/)，已迁移的脚本在 [scripts/typed/](scripts/typed/)。修改后运行 `npm run types:sync`，更新旧路径下的 JS、JSX、MJS、声明文件和登记 Demo 的内嵌参数协议。再用 `npm run typecheck` 核对类型与生成结果。具体映射见 [当前架构](docs/ARCHITECTURE.md)。
 
 具体约束和后续优化见 [React 工作台架构说明](docs/REACT-MIGRATION.md)。[共享组件 CSS 与视觉回归](docs/CSS-MODULES-VISUAL.md)。
 
@@ -41,7 +41,7 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 ## 子项目 · UI Foundation Kit
 
 - [可复用设计工具栈源码](subprojects/ui-foundation-kit/)：设计 Token、CSS 组件、Vue 示例及 React / GPUI 迁移说明。
-- [在线演示](https://weepwood.github.io/UI-Vault/?asset=ui-foundation-kit)：在 UI Vault 双栏工作台中直接预览。
+- [在线演示](https://weepwood.github.io/UI-Vault/?asset=ui-foundation-kit) 可在 UI Vault 三栏工作台中直接预览。
 - [独立 HTML](demos/experiments/ui-foundation-kit/index.html)：自包含 Demo，可离线打开。
 - 从仓库根目录运行 `node --test tests/ui-foundation-kit.test.mjs` 检查 Token 构建；项目根目录 `npm run check` 也包含此项测试。
 
@@ -58,7 +58,7 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 
 ## 快速开始
 
-需要 Node 22+；主站使用 React 19 和 esbuild，先运行 `npm ci`。`npm run dev` / `npm run build` / `npm run check` 还需要 Python 3.12+ 来生成网页字体子集：`python -m pip install -r scripts/requirements-fonts.txt`（Windows 用 `python`，`python3` 通常是不可用的商店占位符；Linux/CI 用 `python3`）。
+需要 Node ≥ 22.12。主站使用 React 19 和 esbuild，先运行 `npm ci`。`npm run dev`、`npm run build` 和 `npm run check` 还需要 Python 生成网页字体子集。CI 使用 Python 3.12，以下命令在 Linux 上可将 `python` 换成 `python3`。
 
 ```bash
 npm ci
@@ -70,16 +70,15 @@ npm run catalog:sync
 npm run types:sync            # 从 TS 源码生成兼容产物
 npm run typecheck             # 严格检查源码、兼容声明和生成结果
 npm run check:fast            # 类型检查 + 校验 + 测试 + 设计审计 + lint（本地迭代）
-npm run check                 # 正式发布或构建专项（额外含构建与发布目录检查）
+npm run check                 # 完整本地检查，额外含构建与发布目录检查
 ```
 
 ## 架构原则
 
-- `catalog/assets/<id>.json`：每条资源独立维护，**唯一事实来源**
-- `content/assets.json`：自动生成的公开资产索引，不再手动编辑
+- `catalog/projects/<id>.json` 和 `catalog/assets/<id>.json` 分别维护来源项目与资产，用 `projectId` 关联
+- `content/projects.json` 和 `content/assets.json` 由 `npm run catalog:sync` 生成，禁止手动编辑
 - `content/categories.json`：动态注册导航与类别
 - `demos/`：独立可运行页面，支持不同 UI 技术栈
-- `media/`：可授权的静态封面
 - `src/typed/core/`：检索、渲染和收藏模块
 - `scripts/`：Demo 生成、结构校验、目录构建
 - `tests/`：纯函数与资产契约回归测试
@@ -88,20 +87,21 @@ npm run check                 # 正式发布或构建专项（额外含构建与
 
 ## 检查与构建
 
-```bash
-npm run validate
-npm run test
-npm run build
-node scripts/check-dist.mjs
-```
+| 适用场景 | 执行命令 | 检查范围 |
+| --- | --- | --- |
+| 日常迭代 | `npm run check:fast` | 类型与生成一致性、资产协议、Node 测试、设计审计和 ESLint |
+| 完整本地检查 | `npm run check` | 包含快速检查的全部项目，另执行 `npm run build` 和 `node scripts/check-dist.mjs` |
+| 正式发布的浏览器验收 | 构建完成后另跑 `npm run visual:test` 和 `python scripts/release-browser-audit.py` | Chromium 视觉与交互回归、WebKit 冒烟、axe 无障碍检查和报告复核 |
 
-静态构建先在同一文件系统的临时目录内生成页面与既有独立 Demo 下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物；正式发布仍需单独通过 `node scripts/check-dist.mjs`。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`；若 `dist/` 缺失，先恢复备份再清理遗留锁。
+前两条命令都不运行发布浏览器验收。浏览器环境需安装 [视觉测试依赖](scripts/requirements-visual.txt) 及 Playwright 的 Chromium 和 WebKit，具体步骤见 [发布工作流](.github/workflows/deploy.yml)。不要自动接受新基线。axe 报告中的非阻断项仍需逐项复核。
+
+静态构建先在同一文件系统的临时目录内生成页面与既有独立 Demo 下载包，全部构建步骤成功后才替换 `dist/`。构建步骤报错会保留上一份产物。单独执行 `npm run build` 时，还需运行 `node scripts/check-dist.mjs` 检查产物。发布切换被中断时，先确认没有其他构建在运行，再检查 `dist.publish-lock/` 与 `.ui-vault-build-*/previous/`。若 `dist/` 缺失，先恢复备份再清理遗留锁。
 
 资产与项目元数据报错会标注实际文件及字段路径（例如 `catalog/assets/example.json: Schema /sourceFiles/0/path`）。先修复源文件，再运行 `npm run catalog:sync`；任一源文件校验失败时，不重写现有清单。
 
 新增 Demo、登记参考与清单同步共用写入锁。遇到已有文件不会覆盖；新增失败只清理本次创建的文件。若命令被强制结束而留下 `.catalog-write-lock/`，先确认没有写入命令在运行，并核对现有登记及清单备份，再清理锁并运行校验。
 
-`npm run check` 会运行以上全部步骤。日常 PR 执行快速检查，高风险变更按路径升级至专项构建和 Chromium；手动 full、v* tag 及 main 版本升级触发完整 Linux 与浏览器验收。普通 main 合并执行构建与部署。Windows 本地开发环境检查独立为手动 Actions 工作流，不参与日常 CI 或发布门禁。详见 [仓库治理](docs/REPOSITORY-GOVERNANCE.md)。
+日常 PR 执行快速检查，高风险变更按路径增加构建、Chromium 或完整验收。手动 full、`v*` 标签及 main 版本升级触发完整 Linux 与浏览器验收。普通 main 合并执行必要校验、构建与部署。[Windows 本地环境检查](.github/workflows/windows-dev-check.yml) 仅手动触发，不参与合并或发布门禁。详见 [仓库治理](docs/REPOSITORY-GOVERNANCE.md)。
 
 构建产物为 `dist/`，使用发布白名单，避免公开 `catalog/`、`scripts/`、`tests/` 等内部目录。保持资产 ID、原有 `demos/.../index.html` 路径和浏览器收藏兼容。
 
@@ -113,7 +113,7 @@ node scripts/check-dist.mjs
 
 ```bash
 npm run design:audit    # 自动检查语义色对比度与基础交互规范
-npm run check           # 完整 CI 等价检查
+npm run check           # 完整本地检查，浏览器验收另跑
 ```
 
 新增加的资产详情支持手机 / 平板 / 桌面预览宽度以及直达资源链接。详见 [开源设计工程工作流](docs/OPEN-SOURCE-DESIGN-WORKFLOW.md)。
@@ -154,7 +154,7 @@ npm run check           # 完整 CI 等价检查
 
 - 外部 React、Vue 等项目继续使用独立 GitHub 仓库与各自 CI，UI-Vault 仅通过受限 iframe 预览。
 - 源码弹窗对 GitHub 外部项目提供**完整仓库 ZIP**入口（快照，不包括版本历史；如为子目录资源仍下载整仓）。
-- 对人工确认文件完整、许可明确的本地多文件 Demo，使用 `bundleFiles` 生成**可脱离 UI-Vault 的静态 ZIP**；首个示例为 Notion Design Demo。
+- 对人工确认文件完整、许可明确的本地 Demo，使用 `bundleFiles` 生成**可脱离 UI-Vault 的静态 ZIP**。单文件和多文件包的统计见 [组件展示与调参](docs/COMPONENT-PLAYGROUND.md#源码登记与交付标签)。
 - `sourceFiles` 是代码浏览清单，`bundleFiles` 是独立交付清单，两者不应混淆；未确认的第三方素材不自动打包。
 - 现有 Foundation Token 仅作可选参考；目标项目自行选择既有组件和框架，不要求发布 Registry、统一工程包或宿主认证。
 
@@ -166,12 +166,13 @@ npm run check           # 完整 CI 等价检查
 - **统一 React 运行态**：`src/typed/useWorkbench.ts` 是 UI 状态协调点，`src/typed/components/` 负责交互组件，`src/typed/core/` 保存纯逻辑。
 - **独立 Demo**：HTML、Vue、React 等项目保持自身技术栈；跨仓项目以受限 iframe 预览，失败时保留原站链接。
 - **资产协议**：`catalog/assets/*.json` 是唯一事实来源；权限通过 `previewCapabilities` 显式声明，`copyable` 只用于自包含单文件 HTML。
-- **发布**：日常 `check:fast`，按风险触发专项检查；正式发布 `check` 加 Chromium 视觉回归及 Windows 验证。
+- **验证**按[检查与构建](#检查与构建)分层执行。
 
 ## 工程协作与维护
 
 - [当前架构](docs/ARCHITECTURE.md) · [扩展指南](docs/EXTENDING.md) · [添加 Demo](docs/ADDING-DEMO.md)
 - [贡献流程](CONTRIBUTING.md) · [安全政策](SECURITY.md) · [第三方来源与授权](THIRD_PARTY_NOTICES.md) · [变更记录](CHANGELOG.md)
+- [v0.14.1 历史版本补记](docs/releases/v0.14.1.md) 记录 Git 标签与合入提交的差异。正式发布和验收结果尚未核实。
 - [工程路线图](docs/ROADMAP.md) · [分支治理与发布设置](docs/REPOSITORY-GOVERNANCE.md)
 - `npm run link:check`：在联网环境中核查已登记的外部演示链接，结果写入 `link-report.json` 和 `link-report.md`；定期工作流仅报告，不阻止部署。
 

@@ -2,17 +2,22 @@ import type {AIContextPlan,LoadAIContextResult} from '../core/ai-context.js';
 import type {Asset,Notify,CopyText} from '../workbench-types.js';
 interface AIProps {asset:Asset;version:string;notify:Notify;onCopyText:CopyText}
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {aiContextPlan,loadAIContext} from '../core/ai-context.js';
+import {aiContextPlan,loadAIContext,AIContextAbortError} from '../core/ai-context.js';
 import {downloadSourceText,writePreparedClipboard} from '../core/source-files.js';
 import {Icon} from './Icon.jsx';
 
 export function AIQuickCopy({asset,version,notify,onCopyText}:AIProps){
- const [busy,setBusy]=useState(false);
+ const plan=useMemo(()=>aiContextPlan(asset,version),[asset,version]);
+ const [preparing,setPreparing]=useState<AIContextPlan|null>(null);
+ const busy=!!plan&&preparing===plan;
  const pending=useRef<AbortController|null>(null);
- useLayoutEffect(()=>()=>pending.current?.abort(),[]);
+ useLayoutEffect(()=>()=>{
+  pending.current?.abort(new AIContextAbortError('asset-changed'));
+  pending.current=null;
+ },[asset,version]);
  async function copy(){
-  if(pending.current)return;
-  const controller=new AbortController();pending.current=controller;setBusy(true);
+  if(!plan||pending.current)return;
+  const controller=new AbortController();pending.current=controller;setPreparing(plan);
   try{
    const prepared=loadAIContext(asset,version,{signal:controller.signal});
    const message=(result:LoadAIContextResult)=>result.omitted.length?'AI 参考资料已复制（含未附带文件说明）':'AI 参考资料已复制';
@@ -20,28 +25,48 @@ export function AIQuickCopy({asset,version,notify,onCopyText}:AIProps){
    const result=await prepared;
    controller.signal.throwIfAborted();
    notify(message(result));
-  }catch{if(!controller.signal.aborted){notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');controller.abort();pending.current=null;setBusy(false);}}
-  finally{if(!controller.signal.aborted){pending.current=null;setBusy(false);}}
+  }catch{
+   if(!controller.signal.aborted){
+    controller.abort();
+    notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');
+   }
+  }finally{
+   if(pending.current===controller){pending.current=null;setPreparing(null);}
+  }
  }
- return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText||!aiContextPlan(asset,version)||busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy?'准备中…':'复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy?'…':'AI'}</span></button>;
+ return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText||!plan||busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy?'准备中…':'复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy?'…':'AI'}</span></button>;
 }
+
+function resultSummary({guideIncluded,sourceCount,omitted}:LoadAIContextResult){
+ const parts=[guideIncluded?'含设计说明':'含资产描述',sourceCount?sourceCount+' 个源码文件':'无附带源码'];
+ if(omitted.length)parts.push(omitted.length+' 项未附带');
+ const only=omitted.length===1?omitted[0]:null;
+ if(only?.code==='file-too-large')parts.push(only.reason);
+ return parts.join(' · ');
+}
+
 export function AIContextPanel({asset,version,onCopyText,notify}:AIProps){
- const plan=aiContextPlan(asset,version);
- const [result,setResult]=useState<{retry:number;value?:LoadAIContextResult;error?:string}|null>(null);
+ const plan=useMemo(()=>aiContextPlan(asset,version),[asset,version]);
+ const [result,setResult]=useState<{plan:AIContextPlan;retry:number;value?:LoadAIContextResult;error?:string}|null>(null);
  const [retry,setRetry]=useState(0);
  useEffect(()=>{
-  if(!asset||asset.privateSnapshot)return;
+  if(!plan)return;
   const controller=new AbortController();
-  loadAIContext(asset,version,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setResult({retry,value});}).catch(error=>{if(!controller.signal.aborted)setResult({retry,error:error.message});});
-  return ()=>controller.abort();
- },[asset,version,retry]);
+  loadAIContext(asset,version,{signal:controller.signal}).then(value=>{
+   if(!controller.signal.aborted)setResult({plan,retry,value});
+  }).catch(error=>{
+   if(!controller.signal.aborted)setResult({plan,retry,error:error.message});
+  });
+  return ()=>controller.abort(new AIContextAbortError('asset-changed'));
+ },[asset,version,plan,retry]);
  if(!plan)return <p>私有源码档案不会自动复制到 AI 上下文。请在原始本地预览中查看资料。</p>;
- const value=result?.retry===retry?result.value:null,error=result?.retry===retry?result.error:null;
+ const current=result?.plan===plan&&result.retry===retry?result:null;
+ const value=current?.value,error=current?.error;
  function download(text:string,name:string){try{downloadSourceText(text,name);notify('已下载 '+name);}catch{notify('下载失败');}}
  const canRetry=!!error||value?.omitted.some(file=>file.retryable);
  return <section className="ai-context-panel" aria-label="AI 参考资料">
-  <div className="ai-context-heading"><strong>AI 参考资料</strong><span role="status">{error?'读取失败':value?([value.guideIncluded?'含设计说明':'资产描述',value.sourceCount?'含 '+value.sourceCount+' 份源码':'无附带源码'].join(' · ')):'正在准备…'}{value?.omitted.length?' · '+value.omitted.length+' 份未附带':''}</span></div>
-  <AIContextDelivery key={retry} value={value} plan={plan} onCopyText={onCopyText} download={download}>
+  <div className="ai-context-heading"><strong>AI 参考资料</strong><span role="status">{error?'读取失败':value?resultSummary(value):'正在准备…'}</span></div>
+  <AIContextDelivery key={asset.id+':'+asset.preview+':'+version+':'+retry} value={value} plan={plan} onCopyText={onCopyText} download={download}>
    {canRetry&&<div className="ai-context-recovery"><span>{error||'部分文件读取失败'}</span><button type="button" onClick={()=>setRetry(x=>x+1)}>重新读取资料</button></div>}
   </AIContextDelivery>
  </section>;

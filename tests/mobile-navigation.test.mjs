@@ -1,51 +1,110 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {readWorkbenchSource} from './helpers/workbench-source.mjs';
+import {act} from 'react';
+import {fire} from './helpers/react-harness.mjs';
+import {enterText,mountLibrary} from './helpers/workbench-harness.mjs';
+const nextFrame=()=>new Promise(resolve=>globalThis.window.requestAnimationFrame(resolve));
 
-// 移动端目录、搜索快捷键与焦点管理由 src/react-workbench.jsx 的 WorkbenchPortals
-// 及其拆出的 useCommandPalette、ListControls 负责；readWorkbenchSource() 为这组源码的拼接。
-// 原生 createMobileNavigation() 已于 2026-11-22 删除，以下检查同一组行为合同。
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const react=readWorkbenchSource();
-const toolbar=read('src/typed/components/PreviewToolbar.tsx');
-const has=(source,token,message)=>assert.ok(source.includes(token),message+'：'+token);
-
-test('移动菜单打开、关闭和设置视图切换会同步 inert、遮罩与 aria',()=>{
-  for(const token of [
-    'nodes.rail.inert=mobile&&!menuOpen',
-    'nodes.main.inert=menuOpen||notLibrary',
-    'nodes.settings.inert=menuOpen||!settingsActive',
-    'nodes.shade.hidden=!menuOpen',
-    "nodes.rail.classList.toggle('is-open',menuOpen)",
-    'if(notLibrary||menuOpen)closeDropdowns()'
-  ])has(react,token,'移动目录状态同步缺少');
-  has(toolbar,'aria-expanded={menuOpen}','菜单按钮未同步 aria-expanded');
-  // 收起菜单后焦点回到当前视图的菜单按钮。
-  has(react,"document.getElementById(settingsActive?'settings-menu-toggle':'menu-toggle')",'收起菜单未恢复焦点');
-  // 移动抽屉内也保留全局入口，点击后关闭抽屉并聚焦中央命令面板。
-  has(react,'if(mobile)menu(false)','移动端打开全局搜索前应关闭抽屉');
-  has(react,'setCompactSearchOpen(true)','未提供全局搜索入口');
+test('W18 手机目录在预览和设置间切换时同步遮罩、可操作区域和焦点',async t=>{
+  const {window,document,get,click,watchPreview}=await mountLibrary(t);
+  const width=window.innerWidth;
+  const resize=value=>act(()=>window.happyDOM.setViewport({width:value}));
+  t.after(()=>resize(width));
+  const rail=get('#library-rail'),checkPreview=watchPreview();
+  function check(open,settings=false,mobile=true){
+    assert.equal(rail.inert,mobile&&!open);
+    assert.equal(rail.classList.contains('is-open'),open);
+    assert.equal(get('#mobile-shade').hidden,!open);
+    assert.equal(get('#main').inert,open||settings);
+    assert.equal(get('#settings-view').inert,open||!settings);
+    assert.equal(get(settings?'#settings-menu-toggle':'#menu-toggle').getAttribute('aria-expanded'),String(open));
+    checkPreview();
+  }
+  await click('#sort + button');
+  assert.equal(get('#sort-listbox').hidden,false);
+  await click('#settings-open');
+  assert.equal(get('#sort-listbox').hidden,true);
+  await click('[data-category="all"]');
+  resize(760);
+  check(false);
+  await click('#menu-toggle');
+  check(true);
+  assert.ok(document.activeElement===get('#sidebar-dismiss'));
+  fire(document,'keydown',{key:'Escape'});
+  await nextFrame();
+  check(false);
+  assert.ok(document.activeElement===get('#menu-toggle'));
+  await click('#menu-toggle');
+  await click('#settings-open');
+  await nextFrame();
+  check(false,true);
+  await click('#settings-theme + button');
+  assert.equal(get('#settings-theme-listbox').hidden,false);
+  await click('#settings-menu-toggle');
+  check(true,true);
+  assert.equal(get('#settings-theme-listbox').hidden,true);
+  await click('#mobile-shade');
+  await nextFrame();
+  check(false,true);
+  assert.ok(document.activeElement===get('#settings-menu-toggle'));
+  await click('#settings-menu-toggle');
+  resize(761);
+  check(false,true,false);
+  resize(760);
+  check(false,true);
 });
 
-test('搜索快捷键与 Escape 由同一个 keydown 监听处理，并在卸载时注销',()=>{
-  has(react,"(event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'",'缺少 ⌘/Ctrl+K');
-  has(react,'compactSearchInputRef.current?.select()','⌘/Ctrl+K 应全选已有关键词');
-  has(react,"event.key==='Escape'&&menuOpen",'Escape 应先关闭移动目录');
-  has(react,"document.addEventListener('keydown',onKey)",'缺少全局快捷键监听');
-  has(react,"document.removeEventListener('keydown',onKey)",'快捷键监听未在卸载时注销');
+test('W19 可编辑控件不拦截斜杠，快捷键从手机目录打开搜索、全选并在卸载后失效',async t=>{
+  const {window,document,get,find,click,dispose}=await mountLibrary(t);
+  const width=window.innerWidth;
+  t.after(()=>window.happyDOM.setViewport({width}));
+  act(()=>window.happyDOM.setViewport({width:480}));
+  await click('#menu-toggle');
+  await click('.directory-filter-toggle');
+  await click('.directory-management summary');
+  // 目录已有输入框和选择器，另外两个可编辑宿主供全局快捷键测试。
+  const textarea=document.createElement('textarea'),editable=document.createElement('div');
+  editable.setAttribute('contenteditable','true');
+  get('#library-rail').append(textarea,editable);
+  for(const field of [get('#directory-preset-name'),get('#tag-filter'),textarea,editable]){
+    field.focus();
+    assert.equal(fire(field,'keydown',{key:'/'}).defaultPrevented,false);
+    assert.ok(document.activeElement===field);
+  }
+  textarea.remove();
+  editable.remove();
+  assert.equal(find('#compact-search-dialog'),null);
+  await click('#sort + button');
+  assert.equal(get('#sort-listbox').hidden,false);
+  fire(document,'keydown',{key:'k',ctrlKey:true});
+  assert.equal(get('#sort-listbox').hidden,true);
+  assert.equal(get('#library-rail').inert,true);
+  const input=get('#compact-search-input');
+  assert.ok(document.activeElement===input);
+  enterText(input,'alpha');
+  input.setSelectionRange(2,2);
+  fire(input,'keydown',{key:'K',metaKey:true});
+  assert.deepEqual([input.selectionStart,input.selectionEnd],[0,5]);
+  fire(input,'keydown',{key:'Escape'});
+  assert.equal(input.value,'');
+  assert.equal(get('#preview-search').getAttribute('aria-expanded'),'true');
+  fire(input,'keydown',{key:'Escape'});
+  await nextFrame();
+  assert.equal(get('#preview-search').getAttribute('aria-expanded'),'false');
+  assert.equal(fire(document,'keydown',{key:'/'}).defaultPrevented,true);
+  assert.ok(document.activeElement===get('#compact-search-input'));
+  dispose();
+  assert.equal(fire(document,'keydown',{key:'k',ctrlKey:true}).defaultPrevented,false);
 });
 
-test('编辑输入时的斜杠不抢焦点，切换到桌面宽度时自动收起目录',()=>{
-  has(react,"closest('input,textarea,select,[contenteditable=\"true\"]')",'缺少可编辑区域判断');
-  has(react,"!editable&&event.key==='/'",'斜杠快捷键不应在输入框中触发');
-  has(react,"window.matchMedia('(max-width:760px)')",'缺少移动端断点');
-  has(react,'if(!query.matches)menu(false)','切换到桌面宽度时应收起目录');
-});
-
-test('打开抽屉与移除筛选会保持键盘焦点可追踪',()=>{
- has(react,'if(menuOpen&&!nodes.rail.contains(document.activeElement))nodes.dismiss.focus','打开目录时焦点进入抽屉');
- has(react,'if(hadFocus)filterTrigger.current?.focus','移除筛选后恢复到筛选触发器');
- assert.match(react,/closeDirectoryAndRestoreFocus=useCallback\(\(\)=>\{\s*menu\(false\);[\s\S]*?requestAnimationFrame/);
- has(react,"aria-label={'移除筛选：'",'移除按钮需要说明动作');
+test('W20 移除已聚焦的目录筛选后焦点返回筛选入口',async t=>{
+  const {document,get,click,select,ids}=await mountLibrary(t);
+  await click('.directory-filter-toggle');
+  select('#tag-filter','按钮');
+  const remove=get('[aria-label="移除筛选：按钮"]');
+  remove.focus();
+  fire(remove,'click');
+  assert.ok(!remove.isConnected);
+  assert.deepEqual(ids().sort(),['alpha','beta']);
+  assert.ok(document.activeElement===get('.directory-filter-toggle'));
 });

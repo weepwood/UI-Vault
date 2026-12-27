@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Chromium 组件截图回归：固定浏览器/视口，像素缩略图基线 + 完整截图产物。
 
-更新基线只允许显式 --bootstrap，首次从当前正式站点捕获快照；
-常规 PR / main CI 只读取提交的 visual-baselines.json，不自动接受 UI 变化。
+首次对照正式站点使用 --bootstrap，已审核的 UI 变更使用 --capture-current 采集候选。
+两者只写入 visual-output，常规 PR / main CI 只读取提交的 visual-baselines.json。
 """
 from __future__ import annotations
 
@@ -61,6 +61,19 @@ GR8R_STUDIO_FIXTURE = (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     "<title>Gr8r fixture</title></head><body><h1>Designed for focus</h1></body></html>"
 )
+GLASS_LAB_FIXTURE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>Glass Lab 嵌入测试</title>
+<style>
+  /* 避开宿主左上角的“预览空白？”入口，让桌面和手机都能直接点击。 */
+  body { margin: 0; padding-top: 80px; display: grid; justify-items: center; gap: 12px; }
+</style>
+<button type="button">切换材质</button>
+<output hidden>材质预览已切换</output>
+<script>
+  document.querySelector('button').addEventListener('click', () => {
+    document.querySelector('output').hidden = false;
+  });
+</script></html>"""
 
 
 def track_page_errors(page):
@@ -150,6 +163,8 @@ def capture(page, mode, theme):
         dialog = page.locator("#project-dialog")
         dialog.wait_for(state="visible")
         assert dialog.evaluate("(el)=>el.open"), "项目详情 Dialog 未打开"
+        # 摘要由异步文件读取结果决定，等资料就绪后再截取换行稳定的说明页。
+        expect(dialog.locator("#dialog-overview .ai-copy-primary")).to_be_enabled(timeout=15000)
         return dialog.screenshot(animations="disabled")
     if mode == "toolbar":
         return page.locator(".topbar").screenshot(animations="disabled")
@@ -922,7 +937,8 @@ def verify_liquid_orb_unified(browser, origin):
 
 
 def verify_glass_materials(browser, origin):
-    """玻璃材质资产应嵌入 Glass Lab 在线项目并保留原站入口。"""
+    """验证 Glass Lab 的外站地址、沙箱交互、原站入口和顶栏布局。"""
+    site = "https://weepwood.github.io/glass-lab/"
     for name, width, height in [("desktop", 1440, 1000), ("mobile", 390, 844)]:
         context = browser.new_context(
             viewport={"width": width, "height": height},
@@ -933,18 +949,30 @@ def verify_glass_materials(browser, origin):
         )
         page = context.new_page()
         try:
+            # 只替换这次外站导航的响应。上游可自行改版，工作台仍须允许渲染和真实点击。
+            serve_stub(page, site, GLASS_LAB_FIXTURE)
             page.goto(origin + "?asset=glass-panel", wait_until="domcontentloaded")
             title = page.get_by_role("heading", name="Glass Lab · 玻璃材质实验室")
             title.wait_for(state="visible", timeout=30000)
             assert title.inner_text() == "Glass Lab · 玻璃材质实验室"
-            preview = page.locator('iframe[data-preview-frame="external"]')
+            preview = page.locator('#preview-stage iframe[data-preview-frame="external"]')
             preview.wait_for(state="visible")
-            assert preview.get_attribute("src") == "https://weepwood.github.io/glass-lab/"
+            assert preview.get_attribute("src") == site
             assert preview.get_attribute("sandbox") == "allow-scripts allow-forms", "Emboss Lab 下载权限不应扩展给 Glass Lab"
-            assert page.locator("#preview-open").get_attribute("href") == "https://weepwood.github.io/glass-lab/"
-            embedded = page.frame_locator('iframe[data-preview-frame="external"]')
-            embedded.get_by_role("button", name="静态网格").wait_for(state="visible", timeout=30000)
-            embedded.locator("h3").filter(has_text="Liquid Glass").wait_for(state="visible")
+            assert preview.get_attribute("referrerpolicy") == "no-referrer"
+            original = page.locator("#preview-open")
+            expect(original).to_be_visible()
+            assert original.get_attribute("href") == site
+            assert original.get_attribute("target") == "_blank"
+            assert {"noopener", "noreferrer"} <= set((original.get_attribute("rel") or "").split())
+            embedded = preview.content_frame
+            control = embedded.get_by_role("button")
+            result = embedded.locator("output")
+            expect(control).to_be_visible()
+            assert control.evaluate("el => el.ownerDocument.URL") == site
+            expect(result).to_be_hidden()
+            control.click()
+            expect(result).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), name + ": 主站横向溢出"
             OUTPUT.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(OUTPUT / ("glass-lab-embed-" + name + ".png")), full_page=True, animations="disabled")
@@ -961,7 +989,7 @@ def verify_glass_materials(browser, origin):
 
         finally:
             context.close()
-    print("Glass Lab 回归通过：旧资产深链接、在线 iframe、材质内容及桌面/移动端预览。")
+    print("Glass Lab 回归通过：旧资产深链接、外站沙箱夹具交互、原站入口及桌面/移动端顶栏高度。")
 
 def verify_curated_asset_polish(browser, origin):
     """Guard actual asset behavior without adding another testing platform."""
@@ -4288,6 +4316,17 @@ def write_baseline(cases):
     return document
 
 
+def report_github_failures(failures):
+    """在 Actions 中逐项标注失败，完整错误仍保留在报告和最终异常中。"""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for failure in failures:
+        # 场景名、像素指标和 Playwright 等待的定位器通常位于错误开头。
+        summary = failure if len(failure) <= 500 else failure[:499] + "…"
+        message = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print("::error title=视觉回归失败::" + message, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bootstrap", action="store_true", help="显式从已发布的主站生成初始基线")
@@ -4418,6 +4457,7 @@ def main():
                         print("PASS "+name,flush=True)
                 (OUTPUT/"chromium-interaction-results.json").write_text(
                     json.dumps({"checks":results,"failures":failures},ensure_ascii=False,indent=2),encoding="utf-8")
+                report_github_failures(failures)
                 if failures:
                     raise AssertionError("Chromium 完整验收失败：\n"+"\n".join(failures))
                 print(f"Chromium 交互验收通过：{len(results)} 个场景。",flush=True)

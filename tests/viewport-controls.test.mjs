@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {act} from 'react';
+import {fire} from './helpers/react-harness.mjs';
+import {mountLibrary} from './helpers/workbench-harness.mjs';
 import {readFileSync} from 'node:fs';
 import {PREVIEW_WIDTHS} from '../assets/core/preview.js';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -31,11 +34,9 @@ test('设备选择弹层不占用工具栏宽度，并适配小屏与深色主�
 });
 
 test('Lucide Scan 与紧凑按钮、完整信息面板的视觉协议',()=>{
-  const toolbar=read('src/typed/components/ViewportSwitcher.tsx');
   const css=read('assets/ui/preview-toolbar.css');
   const sprite=read('assets/icons/lucide.svg');
   const registry=read('src/typed/core/icons.ts');
-  assert.match(toolbar,/mode:'fluid',icon:'scan',name:'自适应'/);
   assert.match(sprite,/<symbol id="scan" viewBox="0 0 24 24">/);
   assert.match(registry,/'scan'/);
   assert.match(css,/flex:0 0 112px;width:112px;min-width:112px;height:34px/);
@@ -47,47 +48,147 @@ test('Lucide Scan 与紧凑按钮、完整信息面板的视觉协议',()=>{
   assert.match(css,/viewport-custom-input-wrap/);
 });
 
-test('设备切换器按点击展开，保留键盘与焦点，支持自定义宽度',()=>{
+test('设备菜单保留旧入口边界，不得悬浮展开或接管 Tab 离开',()=>{
  const app=read('assets/app.js');
  const component=read('src/typed/components/ViewportSwitcher.tsx');
- const preview=read('src/typed/components/PreviewFrame.tsx');
- const shell=read('src/typed/react-workbench.tsx');
  assert.match(app,/mountWorkbench\(\)/);
- for(const token of ['function ViewportSwitcher',"event.key==='Escape'",
-   "'ArrowDown','ArrowUp','Home','End'",
-   'data-preview-size={item.mode}',"aria-pressed={mode===item.mode?'true':'false'}",
-   'trigger.current?.focus','onClick={event=>setExpanded(state=>!state,inputFor(event))}',
-   'onCustomWidth(Number(draft))','calculatePreviewLayout']){
-   assert.ok(component.includes(token),'设备选择器缺少：'+token);
- }
  assert.doesNotMatch(component,/onPointerEnter|onPointerLeave/);
- assert.match(shell,/customWidth={state.customWidth}/);
- assert.match(preview,/applyPreviewLayout/);
- assert.match(preview,/className="preview-resize-handle"/);
- assert.match(preview,/onPointerMove={moveWidth}/);
  assert.doesNotMatch(app,/viewportTrigger[.]addEventListener|viewportOptions[.]addEventListener/);
-});
-
-test('Tab 保留面板内原生顺序，自定义宽度可由键盘到达',()=>{
- const component=read('src/typed/components/ViewportSwitcher.tsx');
  assert.doesNotMatch(component,/event.key==='Tab'[^\n]*setExpanded/);
- assert.match(component,/onBlur=\{event=>\{if\(!event\.currentTarget\.contains\(event\.relatedTarget\)\)setExpanded\(false,lastPointer.current\)/);
- assert.match(component,/event.target!==trigger.current&&!buttons.current.includes\(event.target as HTMLButtonElement\)/);
- assert.match(component,/index<0\?\(event.key==='ArrowDown'\?0:last\)/);
  assert.doesNotMatch(component,/aria-haspopup="true"/);
 });
 
-test('设备菜单用单一真实节点接管动画，语义关闭不等待退场',()=>{
- const component=read('src/typed/components/ViewportSwitcher.tsx');
+test('设备菜单退场保留显示规则，表面不拦截指针',()=>{
  const css=read('assets/ui/preview-toolbar.css');
- assert.equal(component.match(/id="viewport-options"/g).length,1);
- assert.match(component,/inert=\{!expanded\} aria-hidden=\{!expanded\}/);
- assert.match(component,/interrupted\?getComputedStyle\(plate\)[.]transform/);
- assert.match(component,/input!=='keyboard'/);
- assert.match(component,/const moving=plate[.]animate/);
  assert.match(css,/[.]viewport-menu-surface\{[\s\S]*?pointer-events:none/);
- assert.match(component,/matchMedia\(motionQuery\)[.]matches/);
- assert.match(component,/dataset[.]motion==='reduced'/);
  assert.match(css,/hidden\]\[data-viewport-menu-in-flight\]\{display:flex!important\}/);
  assert.doesNotMatch(css,/@keyframes viewport-menu-in/);
+});
+
+test('W23 设备菜单键盘环绕，Tab 不被截断，离开控件才收起',async t=>{
+  // W11 覆盖选择预设和提交自定义宽度后的持久化、缩放和预览稳定性。
+  const {document,get,all,click}=await mountLibrary(t);
+  const trigger=get('#viewport-current'),menu=get('#viewport-options');
+  const options=all('#viewport-options [data-preview-size]');
+  const key=key=>fire(document.activeElement,'keydown',{key});
+  assert.equal(get('#viewport-current-label').textContent,'自适应');
+  get('#viewport-current-icon use[href$="#scan"]');
+  assert.deepEqual(options.map(item=>item.dataset.previewSize),Object.keys(PREVIEW_WIDTHS));
+  assert.equal(all('#viewport-options').length,1);
+  trigger.focus();
+  key('ArrowDown');
+  assert.ok(!menu.hidden&&!menu.inert);
+  assert.equal(menu.getAttribute('aria-hidden'),'false');
+  assert.ok(document.activeElement===options[0]);
+  for(const [input,index] of [['End',3],['ArrowDown',0],['ArrowUp',3],['Home',0],['ArrowDown',1]]){
+    assert.equal(key(input).defaultPrevented,true);
+    assert.ok(document.activeElement===options[index],input);
+  }
+  key('Escape');
+  assert.ok(menu.hidden&&menu.inert&&document.activeElement===trigger);
+  await click('#viewport-current');
+  key('ArrowDown');
+  assert.ok(document.activeElement===options[0]);
+  trigger.focus();
+  key('ArrowUp');
+  assert.ok(document.activeElement===options[3]);
+  assert.equal(key('Tab').defaultPrevented,false);
+  // happy-dom 不执行系统的 Tab 顺序，显式移动焦点来检查面板内外的 blur。
+  const width=get('#viewport-custom-input');
+  act(()=>width.focus());
+  assert.equal(key('ArrowDown').defaultPrevented,false);
+  assert.ok(document.activeElement===width&&!menu.hidden);
+  act(()=>get('#preview-info').focus());
+  assert.equal(menu.getAttribute('aria-hidden'),'true');
+  assert.ok(menu.hidden&&menu.inert);
+});
+
+test('W24 拖动和键盘调宽同步预览及缩放读数，到达两端也不重新导航',async t=>{
+  const {window,get,click,watchPreview}=await mountLibrary(t);
+  const checkPreview=watchPreview();
+  const stage=get('#preview-stage'),frame=get('#preview-stage iframe');
+  Object.defineProperties(stage,{clientWidth:{value:1200},clientHeight:{value:600}});
+  fire(window,'resize');
+  await click('#viewport-current');
+  await click('[data-preview-size="mobile"]');
+  const handle=get('.preview-resize-handle');
+  assert.equal(handle.hidden,false);
+  assert.equal(handle.getAttribute('aria-valuenow'),'390');
+  const pointer=(type,x)=>act(()=>{
+    handle.dispatchEvent(new window.PointerEvent(type,{bubbles:true,button:0,isPrimary:true,pointerId:4,clientX:x}));
+  });
+  pointer('pointerdown',300);
+  pointer('pointermove',340);
+  assert.equal(frame.style.width,'470px');
+  pointer('pointerup',340);
+  pointer('pointermove',390);
+  assert.equal(handle.getAttribute('aria-valuenow'),'470');
+  for(const [key,width,scale] of [['ArrowRight',490,100],['Home',320,100],['End',2560,47]]){
+    fire(handle,'keydown',{key});
+    assert.equal(handle.getAttribute('aria-valuenow'),String(width));
+    assert.equal(frame.style.width,width+'px');
+    assert.equal(get('.viewport-menu-footer span:first-of-type').textContent,width+' px');
+    assert.equal(get('.viewport-menu-footer span:last-child').textContent,'缩放 '+scale+'%');
+    checkPreview();
+  }
+});
+
+test('W25 设备菜单中断时从当前变换反向收起，键盘和减少动效时不逐项淡入',async t=>{
+  const {window,document,get,all,click}=await mountLibrary(t);
+  const menu=get('#viewport-options'),surface=get('.viewport-menu-surface'),trigger=get('#viewport-current');
+  const calls=[],entries=all('#viewport-options [data-viewport-reveal]');
+  assert.ok(entries.length>0);
+  // happy-dom 无动画时间线，捕获 Web Animations API 输入，不推断实际帧率。
+  for(const node of [surface,...entries]){
+    node.animate=frames=>{
+      const animation={cancel:t.mock.fn()};
+      calls.push({node,frames,animation});
+      return animation;
+    };
+  }
+  const pointerClick=()=>act(()=>{
+    for(const type of ['pointerdown','pointerup','click']){
+      trigger.dispatchEvent(new window.PointerEvent(type,{bubbles:true,detail:1,pointerType:'mouse',isPrimary:true}));
+    }
+  });
+  pointerClick();
+  assert.ok(!menu.hidden);
+  assert.equal(calls.length,0);
+  pointerClick();
+  window.happyDOM.settings.device.prefersReducedMotion='no-preference';
+  trigger.focus();
+  fire(trigger,'keydown',{key:'ArrowDown'});
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].node===surface);
+  // 只为进行中的表面动画提供浏览器采样值，实际中断由 Escape 触发。
+  const from='matrix(0.6, 0, 0, 0.6, 0, 0)';
+  const sampled=t.mock.method(globalThis,'getComputedStyle',node=>
+    node===surface?{transform:from}:window.getComputedStyle(node));
+  fire(document.activeElement,'keydown',{key:'Escape'});
+  sampled.mock.restore();
+  assert.ok(menu.hidden&&menu.inert&&menu.getAttribute('aria-hidden')==='true');
+  assert.ok(menu.hasAttribute('data-viewport-menu-in-flight'));
+  assert.equal(calls[0].animation.cancel.mock.callCount(),1);
+  assert.equal(calls[1].frames[0].transform,from);
+  calls[1].animation.onfinish();
+  assert.ok(!menu.hasAttribute('data-viewport-menu-in-flight'));
+  assert.ok(get('#viewport-options')===menu);
+  calls.length=0;
+  pointerClick();
+  assert.ok(entries.every(entry=>calls.some(call=>call.node===entry&&call.frames.at(-1).opacity===1)));
+  pointerClick();
+  calls[0].animation.onfinish();
+  assert.ok(menu.hasAttribute('data-viewport-menu-in-flight'),'旧动画结束不能打断正在收起的菜单');
+  calls.findLast(call=>call.node===surface).animation.onfinish();
+  assert.ok(menu.hidden&&!menu.hasAttribute('data-viewport-menu-in-flight'));
+  calls.length=0;
+  await click('#settings-open');
+  await click('[data-settings-section="preview"]');
+  await click('#settings-motion + button');
+  await click('#settings-motion-listbox [data-value="reduced"]');
+  await click('[data-category="all"]');
+  assert.equal(document.documentElement.dataset.motion,'reduced');
+  pointerClick();
+  assert.ok(!menu.hidden);
+  assert.equal(calls.length,0);
 });

@@ -4,12 +4,12 @@ import type {WorkbenchView,HistoryMode} from './core/workbench-router.js';
 import type {ExternalEvidenceRow} from './core/preview-ready.js';
 type NavigationOptions={historyMode?:HistoryMode};
 import {createWorkbenchState,hasActiveCatalogFilters} from './core/workbench-state.js';
-import {workbenchReducer} from './workbench-reducer.js';
-export {workbenchReducer};
+import {createWorkbenchReducer} from './workbench-reducer.js';
+export {workbenchReducer} from './workbench-reducer.js';
 import {useCallback,useEffect,useLayoutEffect,useReducer,useRef,useState} from 'react';
 import {validateRuntimeCatalog} from './core/catalog.js';
 import {decodeAssetManifest} from './core/catalog-manifest.js';
-import {useCatalogResults} from './useCatalogResults.js';
+import {createCatalogSelector,useCatalogResults} from './useCatalogResults.js';
 import {createFavoritesStore,FAVORITES_KEY} from './core/favorites.js';
 import {safeSourcePath,readSourceText,writePreparedClipboard} from './core/source-files.js';
 import {resolveAsset} from './core/render.js';
@@ -39,6 +39,10 @@ async function fetchJSON(path:string,signal:AbortSignal){
  */
 export function useWorkbench(){
   const [favoritesStore]=useState(()=>createFavoritesStore());
+  const [{selectCatalog,workbenchReducer}]=useState(()=>{
+    const selectCatalog=createCatalogSelector();
+    return {selectCatalog,workbenchReducer:createWorkbenchReducer(next=>selectCatalog(next).matches)};
+  });
   const [state,dispatch]=useReducer(workbenchReducer,favoritesStore,initial);
   const [notice,setNotice]=useReducer((_old:string,next:string)=>next,'');
   const [noticeRevision,setNoticeRevision]=useState(0);
@@ -52,24 +56,33 @@ export function useWorkbench(){
   },[]);
   useEffect(()=>{
     const controller=new AbortController();
-    let disposed=false,timedOut=false;
-    const timeout=setTimeout(()=>{timedOut=true;controller.abort();},20000);
+    let validating=false;
+    // 超时立即结束本轮，迟到的响应和中止产生的异常都不能覆盖下一轮。
+    const timeout=setTimeout(()=>{
+      controller.abort();
+      dispatch({type:'error',message:'项目目录加载超时，请重试。'});
+    },20000);
     Promise.all([
       fetchJSON('content/assets.json',controller.signal),
       fetchJSON('content/categories.json',controller.signal),
       fetchJSON('content/projects.json',controller.signal)
     ]).then(([manifest,categories,projects])=>{
-      if(disposed||controller.signal.aborted)return;
+      if(controller.signal.aborted)return;
+      validating=true;
       const assets=decodeAssetManifest(manifest);
       validateRuntimeCatalog(assets,categories,projects);
-      dispatch({type:'catalog',assets,categories,projects,routeAsset:router.read().asset,routeVariant:router.read().variant});
+      const {asset,variant}=router.read();
+      dispatch({type:'catalog',assets,categories,projects,routeAsset:asset,routeVariant:variant});
     }).catch(error=>{
-      if(disposed)return;
+      if(controller.signal.aborted)return;
       controller.abort();
       console.error('UI-Vault React 工作台：',error);
-      dispatch({type:'error',message:timedOut?'项目目录加载超时，请重试。':'项目加载失败，请检查网络连接和静态站点构建。'});
+      const message=validating||error instanceof SyntaxError
+        ?'项目目录数据格式不正确，请重新加载。'
+        :'项目目录请求失败，请检查网络连接后重试。';
+      dispatch({type:'error',message});
     }).finally(()=>clearTimeout(timeout));
-    return ()=>{disposed=true;clearTimeout(timeout);controller.abort();};
+    return ()=>{clearTimeout(timeout);controller.abort();};
   },[state.catalogRevision]);
   const retryCatalog=useCallback(()=>dispatch({type:'retryCatalog'}),[]);
   // 预览响应头与 Project 代码/部署状态独立采样；失败不阻断工作台运行。
@@ -131,7 +144,7 @@ export function useWorkbench(){
     };
   },[state.preferences]);
 
-  const {filtered,tags,facets,browse}=useCatalogResults(state);
+  const {filtered,tags,facets,browse}=useCatalogResults(state,selectCatalog);
   const filteredActive=hasActiveCatalogFilters(state);
   const openView=useCallback((view:WorkbenchView,{historyMode='push'}:NavigationOptions={})=>{
     router.setView(view,historyMode);

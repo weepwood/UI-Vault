@@ -1,6 +1,6 @@
 # UI-Vault 当前架构
 
-更新：2026-12-20。以下描述源码与默认构建边界，不代表所有分支已上线；发布状态及历史记录见 ROADMAP 与 docs/history。
+以下按提交 `fb726fb` 核对源码与默认构建边界。部署结果须独立确认。
 
 当前产品范围以 [ROADMAP.md](ROADMAP.md) 的 2026-12-04 冻结决定为准：只做浏览、真实预览、收藏和复制给 AI。本文“已冻结、仅保留的子系统”一节列出的代码与文档不再是当前方向，也不要据此新增功能。
 
@@ -10,31 +10,24 @@ UI-Vault 是公开的静态 UI 资产库、交互实验室与跨仓预览工作�
 
 ## 运行时结构
 
-```text
-index.html  （三栏外壳、初始回退 DOM）
-  └─ assets/app.js  （加载/版本错配保护）
-       └─ assets/react-workbench.js  （esbuild 构建）
-            ├─ src/react-workbench.jsx   React 单根、Portals 与各挂载区的 DOM 同步
-            ├─ src/useWorkbench.js       useReducer + Effects
-            ├─ src/workbench-reducer.js    无 DOM 的纯状态转换
-            ├─ src/useCommandPalette.js 全局搜索面板的开关、焦点与快捷键
-            ├─ src/components/ListControls.jsx   排序、筛选、分组与筛选方案
-            ├─ src/components/QuickFilters.jsx   全部 / 手工精调 / 收藏 / 跨仓快捷筛选
-            │   └─ src/useDirectoryDisclosure.js  筛选面板展开动画
-            ├─ src/components/          目录、预览、菜单、设置和 Dialog
-            └─ assets/core/             可测试的纯函数
-                 ├─ catalog.js          搜索/排序/过滤
-                 ├─ workbench-state.js  状态转换
-                 ├─ workbench-router.js 浏览器深链接
-                 ├─ favorites.js        收藏持久化
-                 ├─ settings.js         偏好持久化
-                 ├─ preview-policy.js   iframe 权限白名单
-                 └─ source-files.js     源码清单和下载
-```
+[index.html](../index.html) 提供导航、目录、预览三栏的 DOM 锚点。开发时它加载 `assets/app.js`，由 [src/typed/app.ts](../src/typed/app.ts) 校验页面结构并调用 `mountWorkbench()`。实际挂载函数位于 [src/typed/react-workbench.tsx](../src/typed/react-workbench.tsx)，由 esbuild 打包为 `assets/react-workbench.js`。React 通过单根与 Portals 挂载，保留现有 CSS、响应式布局和深链接。
 
-界面分成导航、项目目录、主预览三个区域。React 通过原有 DOM 锚点 Portal 挂载，保留现有 CSS、屏幕适配和 URL。主状态由 `useWorkbench` 管理，不应再把全局事件或业务状态写回 `assets/app.js`。
+下面的维护路径均相对于 [src/typed/](../src/typed/)。
 
-预览区保持 iframe 节点稳定：收藏、搜索、设置变化不应重载当前 Demo。外部页面不能被强行要求适配主站框架。
+| 职责 | 规范源码 |
+| --- | --- |
+| 状态与副作用 | `useWorkbench.ts` 统一协调。`workbench-reducer.ts` 处理纯状态转换，`core/workbench-state.ts` 定义目录状态与操作 |
+| 深链接、收藏和设置 | `core/workbench-router.ts`、`core/favorites.ts`、`core/settings.ts` |
+| 目录与搜索 | `useCatalogResults.ts`、`core/catalog.ts`、`core/global-search.ts`、`useCommandPalette.ts` |
+| 排序、筛选与目录展开 | `components/ListControls.tsx`、`components/QuickFilters.tsx`、`useDirectoryDisclosure.ts` |
+| 真实预览 | `components/PreviewFrame.tsx`、`core/preview-policy.ts`。收藏、筛选、调整设置或窗口大小时保持当前 iframe 节点稳定 |
+| 详情、源码与 AI 参考 | `components/ProjectDialog.tsx`、`core/source-files.ts`、`core/project-delivery.ts`、`core/ai-context.ts` |
+
+### 兼容产物与浏览器构建
+
+- `npm run types:sync` 按 [生成映射](../scripts/sync-typed-assets.mjs) 同步旧路径。`src/typed/core/` 的运行模块生成到 `assets/core/`，`src/typed/components/` 生成到 `src/components/`，其余工作台入口与 Hooks 生成到 `src/`，`app.ts` 单独生成 `assets/app.js`。相关声明及登记 Demo 的内嵌参数协议一起同步。
+- 已迁移的脚本在 [scripts/typed/](../scripts/typed/) 维护，生成 `scripts/lib/` 下对应的 MJS 和声明。`scripts/catalog-map.mjs`、`scripts/build.mjs` 等未列入映射的脚本仍直接维护。修改规范源码后先同步，再运行 `npm run typecheck` 检查严格类型和兼容产物逐字节一致性。
+- `npm run react:build` 由 [scripts/build-react.mjs](../scripts/build-react.mjs) 直接打包 `src/typed/react-workbench.tsx` 与 `src/typed/source-highlight-worker.ts`。兼容文件 `src/react-workbench.jsx` 供旧调用方使用。`npm run dev` 和 `npm run build` 都会执行浏览器打包，均不代替 `types:sync`。
 
 ## 资产协议
 
@@ -45,22 +38,15 @@ catalog/projects/*.json + catalog/assets/*.json + content/categories.json
 scripts/lib/projects.mjs + scripts/lib/catalog.mjs  （来源与交叉引用校验）
                │
                ▼
-scripts/catalog.mjs sync
+scripts/catalog.mjs sync  （npm run catalog:sync）
                │
                ▼
 content/projects.json + content/assets.json （自动生成，按 id 排序）
-               │
-               ▼
-assets/core/catalog.js → React 工作台
-               │
-               ▼
-scripts/build.mjs        （白名单静态发布）
-               │
-               ▼
-dist/ → GitHub Pages
+               ├─ src/typed/useWorkbench.ts 读取清单和分类
+               └─ scripts/build.mjs 按白名单生成 dist/
 ```
 
-`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段；`scripts/lib/catalog.mjs` 执行运行时及跨字段验证。JSON Schema 2020-12 由 Ajv 实际验证；手写语义检查保留，新增字段需同步必要的业务规则，严禁直接编辑生成的 `content/assets.json`。
+`catalog/project.schema.json` 与 `catalog/asset.schema.json` 分别定义 Project 和 Asset 的可接受字段。Ajv 校验结构，项目和目录脚本继续检查路径、许可与跨字段约束。禁止手改两个生成清单。工作台先用 `src/typed/core/catalog-manifest.ts` 的 `decodeAssetManifest` 解码资产清单（兼容 v1 数组与 v2 字典格式），再用 `src/typed/core/catalog.ts` 的 `validateRuntimeCatalog` 校验。
 
 `source=local` 的资源由 `preview` 指向本地 Demo HTML；`source=external` 可登记真实存在的 `siteUrl`，在 iframe 加载失败或被 CSP 拦截时保留原站链接。
 
@@ -68,75 +54,42 @@ dist/ → GitHub Pages
 
 ## 当前公开构建与历史交付边界
 
-- 当前默认路径是[浏览、真实预览、收藏、复制给 AI](SIMPLIFIED-WORKFLOW.md)。公开站点发出原有预览、获准源码与显式登记的独立 ZIP；它不发布整个仓库。
-- 历史 Registry、Foundation 安装和完整私有资产仍可保留研究证据，不是主站依赖，也不随默认构建公开发布。不要因某个资产能预览、能看获准源码，就称它可安装或可再分发。
-- 维护入口仍是 catalog 源数据。组件展陈可组合已有资产和可直达示例；除非有证据表明现有模型无法满足，不添加平行清单、运行时在线编译或共享认证。
-- Pages 部署、正式版本说明校验和 GitHub Release 是不同结果。普通修复保持版本不变；准备正式升级时先在 PR 校验对应说明，不从 PR 发布。
+[scripts/build.mjs](../scripts/build.mjs) 先校验公开目录，在临时目录完成构建后再替换 `dist/`。公开文件分三部分。
+
+1. **站点与公共资源**包括 `index.html`、旧设置跳转页 `settings.html`、`favicon.svg`、三份公开清单、按扩展名白名单复制的 `assets/` 与 `content/tokens/`。跳过内部声明 `assets/core/workbench-state.d.ts` 和[逐项排除的历史模块](../scripts/lib/public-assets.mjs)。发布页引用同一指纹的入口 JS 和合并后的 CSS，保留 `assets/app.js` 和 `assets/styles.css` 兼容路径。
+2. **逐项登记的资源**包括本地 `preview`、`copyable !== false` 时的 `code`、已登记的指南、版本入口与源码及指南、`publish`、`sourceFiles`，以及登记的 `coverImage`。允许的部分源码位于 `src/components/` 等兼容路径，不会复制整个源码树。复制文件不赋予单文件交付资格，单文件仍要求显式 `copyable: true`。
+3. **构建生成的文件**包括 [scripts/build-bundles.py](../scripts/build-bundles.py) 按 `bundleFiles` 生成的 `downloads/<id>.zip`，以及 `content/preview-health.json` 离线预览快照。`src/typed/core/project-operations.ts` 的快照逻辑仍在使用。离线状态为未核实，HTTP 成功或 iframe 加载事件也不能证明可交互。
+
+[scripts/check-dist.mjs](../scripts/check-dist.mjs) 明确禁止 `dist/` 含有 `registry/`、`content/knowledge-index.json`、`content/project-health.json`、`downloads/ui-foundation-kit-project.zip` 或 `demos/private-registry/`。私有档案和验收样本不得进入公开目录。
 
 ## 已冻结、仅保留的子系统
 
-以下模块不在任何构建产物中（按 esbuild metafile 核对，2026-12-20），只被 `scripts/` 中的 CLI 和 `tests/` 引用。它们属于已冻结的 Registry 安装、项目运维与设计研究流程，按 ROADMAP 保留实现与证据，不参与主站交互，也不应继续扩展：
+Registry 安装、项目运维和设计知识工作流已冻结。主工作台不挂载下列历史面板。A06 第二批从公开静态站点排除 12 个历史兼容 JS，仓库内仍生成并保留它们。交互示例使用的 `RegistryAssetPreview.jsx` 仍随登记源码发布。逐项证据、旧地址风险与回退见[历史模块归属核对](MODULE-OWNERSHIP.md)。
 
-- `src/components/`：`RegistryBrowser`、`ProjectOperationsPanel`、`ProjectHealthPanel`、`PrivateStudyPanel`、`PrivateVersionPanel`、`KnowledgeRecord`、`DesignPlan`、`DesignPlanPreview`、`DesignRegistryDelivery`、`DesignMaterialDelivery`
-- `assets/core/`：`registry-browser`、`registry-profiles`、`reuse-manifest`、`project-health`、`knowledge-*`、`design-plan`、`design-plan-style`、`design-material`、`design-registry-delivery`
-- 对应入口脚本：`install-registry.mjs`、`project-health.mjs`、`search-knowledge.mjs`、`verify-knowledge-handoff.mjs`、`verify-registry-frameworks.mjs`
+- 历史组件保留在 `src/typed/components/`，例如 `RegistryBrowser.tsx`、`ProjectOperationsPanel.tsx`、`ProjectHealthPanel.tsx`、`KnowledgeRecord.tsx` 和 `DesignPlan.tsx`。
+- 历史协议保留在 `src/typed/core/`，例如 `registry-browser.ts`、`project-health.ts`、`knowledge-record.ts` 和 `design-plan.ts`。旧 CLI 和测试仍有相应依赖。
 - 对应文档：[PRODUCT-ASSET-REGISTRY.md](PRODUCT-ASSET-REGISTRY.md)、[REUSE-REGISTRY.md](REUSE-REGISTRY.md)、[PROJECT-OPERATIONS.md](PROJECT-OPERATIONS.md)、[KNOWLEDGE-INDEX.md](KNOWLEDGE-INDEX.md)
 
-`assets/core/` 目前是平铺目录，其中多数文件被约 170 处 import 引用，部分路径还作为公开的 `sourceFiles` 写入资产清单。在提供路径迁移方案之前不要按领域移动这些文件。
+部分兼容路径已写入公开 `sourceFiles`。修改实现时保留这些路径、资产 ID 和既有链接。
 
 ## 源码与设计基础
 
-- `assets/styles.css` 和 `assets/ui/*.css` 提供工作台样式；`DESIGN.md` 记录当前设计规则。
-- esbuild 产物一律不入库：`assets/react-workbench.js`、`assets/source-highlight-worker.js`、`assets/showcase/` 和 `assets/style-atlas/*-demo.js` 均由 `npm run react:build` 生成，已列入 `.gitignore`。
+- `assets/styles.css` 和 `assets/ui/*.css` 提供工作台样式，[DESIGN.md](../DESIGN.md) 记录当前设计规则。
+- `npm run react:build` 还单独打包工作台组件展厅、交互示例、Ant Design 与 Material Web 图鉴。这些入口使用独立脚本，不并入工作台主包。`assets/react-workbench.js`、`assets/source-highlight-worker.js`、`assets/showcase/` 和两个 `assets/style-atlas/*-demo.js` 均为忽略入库的构建产物。
 - `subprojects/ui-foundation-kit/` 提供跨项目 Token 与样式基础，不应直接与业务型 Workbench 组件混同。
 - `demos/components/workbench-system/` 展示工作台真实 React 组件，避免生产组件和展示代码分叉。
 - 多文件 Demo 使用 `sourceFiles` 显式列出允许查看/下载的文件；`copyable:true` 仅用于真正自包含的单文件 HTML。
-- 外部网站、素材与组件来源必须保留链接和权利说明；相关登记见 `THIRD_PARTY_NOTICES.md`。
+- 外部网站、素材与组件来源必须保留链接和权利说明，相关登记见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 ## 测试与发布
 
-```text
-npm ci
-npm run check
-  ├─ 严格类型与兼容产物逐字节检查
-  ├─ Schema + 资产目录语义验证
-  ├─ Node 单元 / 协议回归
-  ├─ 设计对比度审计
-  ├─ React + 图鉴 + 字体构建
-  └─ dist 完整性检查
-
-.github/workflows/deploy.yml
-  ├─ 普通 PR：快速资产校验、单测、lint、设计审计
-  ├─ 高风险 PR：按变更路径触发构建、Chromium 或 Windows 专项
-  ├─ 手动 full / v* tag：完整验收
-  └─ main push：资产校验、构建、dist 检查后发布 Pages
-
-.github/workflows/link-check.yml
-  └─ 每周报告外部 siteUrl 可达性（不阻断发布）
-```
-
-主站的 `dist/` 由白名单生成，不能直接发布整个仓库。旧 Demo URL、`?asset=` 深链接与本地偏好键应保持兼容。
+- 日常使用 `npm run check:fast`，完整本地检查 `npm run check` 另含构建和发布目录检查。正式发布还要单独执行 Chromium、WebKit 与无障碍验收。命令见 [README](../README.md#检查与构建)，分级见 [CI 计划](../scripts/ci-plan.mjs) 和 [部署工作流](../.github/workflows/deploy.yml)。Windows 专项仅手动触发。
+- 定向复验可用 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`。跨模块源码断言统一使用 [readWorkbenchSource()](../tests/helpers/workbench-source.mjs)。
+- [版本计划](../scripts/release-plan.mjs) 在 PR 或 main 推送发生版本升级时检查 `docs/releases/v<版本>.md` 非空。只有 main 推送升级会生成发布计划。版本说明、标签、Pages 部署和 GitHub Release 分别核实。
+- [每周外链巡检](../.github/workflows/link-check.yml) 只报告可达性，不阻断发布。旧 Demo URL、`?asset=` 深链接与本地偏好键应保持兼容。
 
 ## 暂不引入的复杂度
 
 不统一迁移所有 HTML/Vue/React Demo，不建立账号系统，不要求数据库，不自动抓取私有仓库，不把第三方设计参考当作已授权可安装组件。
 
-进一步的组件行为测试、无障碍审计、性能预算和多技术栈安装支持见 `ROADMAP.md`。
-
-
-## TypeScript 与交付边界
-
-- src/typed 与 scripts/typed 为已迁移核心资产和 Registry 的维护源；tsc 固定生成旧路径兼容 JS/JSX/MJS 与声明，非全库 TS。
-- 主站状态模型 canonical src/typed/workbench-state.ts，生成 assets/core/workbench-state.js；纯 reducer 不依赖 window，Hook 负责路由、存储及副作用。
-- 工作台入口层已类型化的模块：`source-highlight`、`source-highlight-worker`、`workbench-reducer`、`useCatalogResults`、`useDirectoryDisclosure`、`useCommandPalette`。规范 TS 在 `src/typed/`，`npm run types:sync` 把 JS 与声明生成回 `src/` 下的原路径，导入方无需改动；`WorkbenchSession` 与 `WorkbenchAction` 是 reducer 及其调用方的类型契约。
-- `assets/core/` 多数模块仍是 JS，其推断签名偏窄；类型化模块在调用点用显式别名声明真实入参，待对应模块转为 TS 后移除。
-- 原 CSS/HTML Demo 与跨框架适配器保持独立。Registry 以显式模块白名单、依赖闭包及 v1 版本锁交付；新 fingerprint 对实际完整快照校验，不新增协议或服务。
-- 静态相对 import 图在维护源码范围内验证循环，类型专用边及动态 import 不在本次认证范围。
-- 日常定向复验使用 Node 原生 `node --test --import ./tests/helpers/jsx-register.mjs tests/<name>.test.mjs`，不能替代正式检查。未知核心源码默认触发视觉+构建，不再依赖逐个新增文件名。
-- 行为合同类测试会读取工作台源码文本。涉及多个模块的断言统一使用 `tests/helpers/workbench-source.mjs` 的 `readWorkbenchSource()`，拆分或移动模块时只改这一处清单。
-
-以下两段描述 Registry 的索引与交付协议。该方向已冻结（见上文“已冻结、仅保留的子系统”），保留在此仅说明现有代码的约束：
-
-公开 Registry 索引结构由 assets/core/registry-browser.js 统一执行；CLI 和完整快照指纹同时核对原始模块描述与索引，保留旧索引可选文件摘要。CLI 仍独立核验实际内容哈希与安装闭包。
-
-已类型化的公开 React 资产由 scripts/lib/component-assets.mjs 显式登记：生成映射、Registry 模块文件与依赖、隔离测试夹具共享该来源。Registry 实际预览使用内置 React 实现，不执行下载 JSON；索引闭包仅展示已登记去重文件与运行依赖，CLI 负责真实字节校验。动态页签使用 Radix 语义与 WAAPI FLIP，单列排序使用 dnd-kit 受控 ID 序列。
+现有 Registry v1 的源码快照、文件白名单、依赖闭包与版本锁仍受原有校验约束。[组件登记](../scripts/lib/component-assets.mjs) 仍用于生成映射与隔离测试，旧索引校验的维护入口为 [registry-browser.ts](../src/typed/core/registry-browser.ts)。历史约束见 [Registry 文档](REUSE-REGISTRY.md)。

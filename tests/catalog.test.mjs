@@ -74,3 +74,25 @@ test('手工精选 Demo 均在独立目录且带人工精调说明',async()=>{
   assert.throws(()=>validateRuntimeCatalog(invalid,categories,projects),/格式不正确/);
  }
  });
+
+test('运行时校验通过时返回 undefined，三份清单格式错误时抛出相同错误',async()=>{
+  const {validateRuntimeCatalog}=await import('../assets/core/catalog.js');
+  const project={id:'demo',name:'示例项目'};
+  const external={...base,id:'reference',source:'external',url:'https://example.org/',preview:undefined,code:undefined};
+  const assets=[base,external];
+  assert.equal(validateRuntimeCatalog(assets,cats,[project]),undefined);
+  assert.equal(validateRuntimeCatalog([],[],[]),undefined);
+  for(const args of [
+    [assets,null,[project]],
+    [assets,[...cats,cats[0]],[project]],
+    [assets,[{id:'component',label:' '}],[project]],
+    [assets,cats,[project,project]],
+    [assets,cats,[{...project,name:null}]],
+    [[{...base,code:''}],cats,[project]],
+    [[{...external,url:' '}],cats,[project]],
+    [[{...base,reuseNotes:[1]}],cats,[project]],
+    [[{...base,versions:{}}],cats,[project]]
+  ]){
+    assert.throws(()=>validateRuntimeCatalog(...args),{name:'Error',message:'资源清单格式不正确'});
+  }
+});

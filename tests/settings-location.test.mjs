@@ -42,17 +42,10 @@ test('设置与资源目录共用 React 受控下拉组件',()=>{
  assert.match(css,/[.]settings-select [.]select-popover/);
 });
 
-test('设置在同一工作台切换并与路由历史同步',()=>{
- const react=readWorkbenchSource();
- const hooks=read('src/typed/useWorkbench.ts');
+// 工作台内切换、页脚选中及历史恢复见 workbench-interactions.test.mjs W5，路由参数见 workbench-router.test.mjs。
+test('工作台只允许设置与资源库视图，设置布局保留导航并隐藏目录',()=>{
  const css=read('assets/styles.css');
  const router=read('src/typed/core/workbench-router.ts');
- assert.match(react,/nodes[.]settings[.]hidden=!settingsActive/);
- assert.match(react,/openView\('settings'\)/);
- assert.match(hooks,/router[.]setView\(view,historyMode\)/);
- assert.match(hooks,/router[.]subscribe/);
- assert.ok(router.includes("host.addEventListener('popstate'"));
- assert.ok(router.includes("url.searchParams.set('view',mode)"));
  assert.ok(router.includes("'settings','library'"));
  assert.match(css,/[.]app-shell[.]is-settings[\s\S]*?grid-template-columns:var\(--navigation-width\) minmax\(0,1fr\)/);
  assert.match(css,/[.]app-shell[.]is-settings [.]library-rail [.]project-panel \{ display:none; \}/);
@@ -72,7 +65,6 @@ test('设置是唯一页脚入口，路由选中与悬停视觉分离',()=>{
  const nav=html.slice(html.indexOf('<nav class="sidebar-footer"'),html.indexOf('</nav>',html.indexOf('<nav class="sidebar-footer"')));
  assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['settings-open','settings']]);
  assert.doesNotMatch(workbench,/id="operations-open"/);
- assert.match(workbench,/aria-current={settingsActive\?'page':undefined}/);
  assert.match(css,/sidebar-destination:not\(\[aria-current="page"\]\):hover \{ background:var\(--hover\)/);
  assert.match(css,/sidebar-destination\[aria-current="page"\] \{ background:var\(--accent-soft\)/);
  assert.match(css,/sidebar-destination\[aria-current="page"\]::before/);

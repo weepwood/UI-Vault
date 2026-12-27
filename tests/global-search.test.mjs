@@ -26,29 +26,20 @@ test('最近选择缓存限制为六项且存储不可用不影响搜索',()=>{
  assert.deepEqual(addCommandRecent('a',[],fallback),['a']);
 });
 test('搜索组件独立于中栏过滤状态，不调用目录变更函数',()=>{
- const workbench=readWorkbenchSource();
  const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const html=read('index.html');
- assert.match(workbench,/items=\{paletteItems\}/);
- assert.match(workbench,/value=\{paletteQuery\} onChange=\{setPaletteQuery\}/);
+ // workbench-interactions.test.mjs W10 覆盖查询隔离、指针高亮、键盘选择与最近打开。
  assert.doesNotMatch(panel,/changeSearch|setCatalogQuery|dispatch\(\{type:'query'/);
  assert.doesNotMatch(html,/id="search"/);
  assert.match(panel,/aria-modal="true"/);
- assert.match(panel,/onPointerMove/);
- assert.match(panel,/onKeyDown=\{handleKeyDown\}/);
- assert.match(panel,/recentIds/);
 });
 
-test('顶栏命令搜索与目录共享稳定 Emoji，结果包含命中信息',()=>{
+test('顶栏搜索入口位置和面板样式保持一致，禁止按类型分配图标',()=>{
  const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const toolbar=read('src/typed/components/PreviewToolbar.tsx');
- const row=read('src/typed/components/ProjectList.tsx');
  const css=read('assets/styles.css');
- assert.match(panel,/projectEmoji\(item.id\)/);
- assert.match(row,/projectEmoji\(asset.id\)/);
+ // W9、W10 从目录和命令结果核对同一 ID 的图标、分类命中说明和标题高亮。
  assert.doesNotMatch(panel,/iconByType/);
- assert.match(panel,/searchMatchDetail\(item,value,labels\)/);
- assert.match(panel,/MatchTitle title=\{item.title\} query=\{value\}/);
  assert.match(toolbar,/id="preview-search"/);
  assert.ok(toolbar.indexOf('<ViewportSwitcher ') < toolbar.indexOf('id="preview-search"'));
  assert.ok(toolbar.indexOf('id="preview-search"') < toolbar.indexOf('className="topbar-separator"'));
@@ -78,12 +69,10 @@ test('全局搜索显式关闭、隔离背景并恢复有效焦点',()=>{
  const workbench=readWorkbenchSource();
  const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const css=read('assets/styles.css');
- assert.match(panel,/aria-label="关闭全局搜索"\s+onClick=\{\(\)=>onClose\(true\)\}/);
- assert.match(panel,/if\(value\)\{onChange\(''\);inputRef\.current\?\.focus/);
- assert.match(workbench,/background=\[nodes\.shell,nodes\.skipLink\]/);
+ assert.match(panel,/aria-label="关闭全局搜索"/);
+ // W10 验证 Escape 清空、背景隔离、选中后聚焦预览及关闭后归还焦点。
  assert.match(workbench,/node\.toggleAttribute\('inert',states\[index\]\)/);
  assert.match(workbench,/previous\.closest\('\[inert\],\[hidden\]'\)/);
  assert.match(workbench,/event\.isComposing\|\|event\.keyCode===229\|\|nodes\.dialog\.open/);
- assert.match(workbench,/onSelect\(id,true\)/);
  assert.match(css,/\.command-palette-close:focus-visible/);
 });

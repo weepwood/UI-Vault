@@ -58,6 +58,19 @@ test('嵌入渲染模式保持可用，旧对话框资产深链接不丢失', ()
   assert.doesNotThrow(()=>new Script(script, {filename:'liquid-orb-unified.js'}));
 });
 
+test('旧对话框独立入口在 /UI-Vault/ 子路径下替换到统一页面的 #dialog',async()=>{
+  const legacy=assets.find(a=>a.id==='liquid-orb-thinking-dialog');
+  const primary=assets.find(a=>a.id==='liquid-orb');
+  const html=await readFile(join(ROOT,legacy.preview),'utf8');
+  const redirect=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(redirect);
+  const base='https://example.org/UI-Vault/';
+  const targets=[];
+  const location={href:new URL(legacy.preview,base).href,replace:url=>targets.push(url)};
+  new Script(redirect,{filename:legacy.preview}).runInNewContext({URL,location});
+  assert.deepEqual(targets,[new URL(primary.preview+'#dialog',base).href]);
+});
+
 test('思考胶囊以半高几何约束球体圆心，渲染半径按模式变化',()=>{
   assert.match(source,/--pill-inset:28px/);
   assert.match(source,/--pill-inset:21px/);

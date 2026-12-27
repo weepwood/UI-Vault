@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {act} from 'react';
+import {captureDownloads,exampleAsset,mountLibrary} from './helpers/workbench-harness.mjs';
 import {getSourceFiles,downloadSourceText,SOURCE_EXTENSIONS,readSourceText,writePreparedClipboard} from '../assets/core/source-files.js';
 import {checkEntry} from '../scripts/lib/catalog.mjs';
 
@@ -52,21 +54,12 @@ test('本地下载使用 UTF-8 Blob，保留正确的原始扩展名',()=>{
   assert.equal(anchor.download,'index.html');
   assert.equal(blob.type,'text/plain;charset=utf-8');
 });
-test('React 源码弹窗具有文件选择、按文件读取、复制和下载',async()=>{
+test('源码树禁止恢复旧文件下拉框',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const dialog=await readFile(new URL('../src/typed/components/ProjectDialog.tsx',import.meta.url),'utf8');
-  assert.match(dialog,/getSourceFiles\(asset\)/);
-  assert.match(dialog,/className="source-file-browser"/);
-  assert.match(dialog,/source-tree-current/);
-  assert.doesNotMatch(dialog,/id="source-file-select"/);
-  assert.match(dialog,/readSourceText\(path,\{assetId:asset.id,signal:controller.signal\}\)/);
-  assert.match(dialog,/source\.path===selectedFile\?\.path/);
-  assert.match(dialog,/id="source-download"/);
-  assert.match(dialog,/downloadSourceText\(source\.text,selectedFile\.name\)/);
-  assert.match(dialog,/getStandaloneBundlePath\(asset\)/);
-  assert.match(dialog,/getRepositoryArchiveUrl\(asset\)/);
-  assert.match(dialog,/id="source-bundle"/);
-  assert.match(dialog,/id="source-repo-archive"/);
+  for(const component of ['ProjectDialog','SourceDeliveryActions']){
+    const source=await readFile(new URL('../src/typed/components/'+component+'.tsx',import.meta.url),'utf8');
+    assert.doesNotMatch(source,/id="source-file-select"/,component);
+  }
 });
 
 test('真实工作台源码仅允许固定公开依赖，其他资产或任意src文件不可发布',()=>{
@@ -141,4 +134,197 @@ test('异步剪贴板在手势阶段立即调用，取消后不写入旧文本',
  stale.abort();finish('旧资产');
  await assert.rejects(pending,{name:'AbortError'});
  assert.equal(stored,'当前资产');
+});
+
+test('文件大小检查覆盖响应头、分块字节和无流回退，超限后停止读取',async()=>{
+ const path='demos/example/index.html',base='https://example.test/UI-Vault/';
+ const data=new TextEncoder().encode('中文');
+ const cancelled=[];
+ function response(header){
+  const stream=new ReadableStream({
+   start(controller){
+    controller.enqueue(data.slice(0,2));
+    controller.enqueue(data.slice(2));
+   },
+   cancel(){cancelled.push(header);}
+  });
+  return new Response(stream,header?{headers:{'content-length':'6'}}:{});
+ }
+ for(const header of [true,false]){
+  await assert.rejects(readSourceText(path,{base,max:5,fetcher:async()=>response(header)}),{code:'file-too-large'});
+ }
+ assert.deepEqual(cancelled,[true,false]);
+ const fetcher=async()=>({ok:true,text:async()=>'中文'});
+ await assert.rejects(readSourceText(path,{base,max:5,fetcher}),{code:'file-too-large'});
+ assert.equal(await readSourceText(path,{base,max:6,fetcher}),'中文');
+});
+
+test('等待响应体期间取消会终止分块读取，不返回已收到的半份文件',async()=>{
+ const path='demos/example/index.html',base='https://example.test/UI-Vault/';
+ const controller=new AbortController(),started=Promise.withResolvers();
+ let cancelled=false;
+ const body=new ReadableStream({
+  start(stream){stream.enqueue(new TextEncoder().encode('已收到的片段'));},
+  pull(){started.resolve();},
+  cancel(){cancelled=true;}
+ });
+ const task=readSourceText(path,{base,signal:controller.signal,fetcher:async()=>new Response(body)});
+ await started.promise;
+ controller.abort();
+ await assert.rejects(task,{name:'AbortError'});
+ assert.equal(cancelled,true);
+ assert.equal(body.locked,false);
+});
+
+test('纯文本剪贴板回退只写入未取消的当前结果',async()=>{
+ const current=Promise.withResolvers(),stale=Promise.withResolvers(),writes=[];
+ const clipboard={writeText:async text=>{writes.push(text);}};
+ const controller=new AbortController();
+ const old=writePreparedClipboard(stale.promise,{Item:null,clipboard,signal:controller.signal});
+ controller.abort();
+ const next=writePreparedClipboard(current.promise,{Item:null,clipboard});
+ current.resolve('当前版本');
+ await next;
+ stale.resolve('旧版本');
+ await assert.rejects(old,{name:'AbortError'});
+ assert.deepEqual(writes,['当前版本']);
+});
+
+test('W26 源码树切换中止慢请求，复制下载只使用当前文件，已读内容跨页签复用',async t=>{
+  const files=['demos/example/first.js','demos/example/second.css'];
+  const item=exampleAsset('example',{copyable:false,sourceFiles:files.map(path=>({path}))});
+  const late=Promise.withResolvers(),retry=Promise.withResolvers();
+  const firstReads=[late.promise,retry.promise];
+  const css='.next { color: red; }';
+  const {get,all,click,requests,watchPreview}=await mountLibrary(t,{items:[item],
+    fetchFile:({path})=>path.endsWith('/first.js')?firstReads.shift():new Response(css)});
+  const checkPreview=watchPreview();
+  const copy=t.mock.method(globalThis.navigator.clipboard,'writeText',async()=>{});
+  const downloads=captureDownloads(t);
+  await click('#preview-info');
+  assert.equal(requests.length,0,'仅登记浏览的源码不能自动附给 AI');
+  await click('#tab-source');
+  const tree=get('#dialog-source details.source-file-browser');
+  assert.equal(get('.source-tree-current').textContent,'first.js');
+  const upstream='https://github.com/weepwood/UI-Vault/blob/main/';
+  assert.equal(get('#source-repo').href,upstream+files[0]);
+  assert.equal(get('#source-copy').disabled,true);
+  assert.equal(get('#source-download').disabled,true);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].signal.aborted,false);
+  await click('.source-file-browser summary');
+  assert.ok(tree.open);
+  await click('.source-file-browser li:nth-child(2) button');
+  assert.ok(requests[0].signal.aborted);
+  assert.deepEqual(requests.map(r=>r.path),files.map(p=>'/UI-Vault/'+p));
+  assert.deepEqual(all('.source-file-browser button').map(o=>o.getAttribute('aria-pressed')),['false','true']);
+  await act(async()=>late.resolve(new Response('旧文件')));
+  assert.equal(get('.source-tree-current').textContent,'second.css');
+  assert.equal(get('#source-repo').href,upstream+files[1]);
+  assert.equal(get('#source-code').textContent,css);
+  assert.equal(get('#source-copy').disabled,false);
+  assert.equal(get('#source-download').disabled,false);
+  await click('#source-copy');
+  assert.equal(get('#toast').textContent,'项目源码已复制');
+  await click('#source-download');
+  assert.equal(get('#toast').textContent,'已下载 second.css');
+  assert.deepEqual(copy.mock.calls.map(c=>c.arguments[0]),[css]);
+  assert.equal(downloads.length,1);
+  assert.equal(downloads[0].name,'second.css');
+  assert.equal(await downloads[0].blob.text(),css);
+  await click('#tab-overview');
+  await click('#tab-source');
+  assert.equal(requests.length,2);
+  assert.equal(get('#source-code').textContent,css);
+  // 从已读文件切到待读文件，不能沿用上次可复制、可下载的状态。
+  if(!tree.open)await click('.source-file-browser summary');
+  await click('.source-file-browser li:first-child button');
+  assert.equal(get('.source-tree-current').textContent,'first.js');
+  assert.equal(get('#source-code').textContent,'正在加载本地源码…');
+  assert.ok(get('#source-copy').disabled&&get('#source-download').disabled);
+  await act(async()=>retry.resolve(new Response('新版 JS')));
+  assert.equal(get('#source-code').textContent,'新版 JS');
+  assert.equal(requests[2].path,'/UI-Vault/'+files[0]);
+  await click('#source-copy');
+  assert.deepEqual(copy.mock.calls.map(c=>c.arguments[0]),[css,'新版 JS']);
+  await click('#dialog-close');
+  checkPreview();
+});
+
+test('W27 独立 ZIP、外部整仓和无登记项目的交付入口隔离，不读取未授权源码',async t=>{
+  const local=exampleAsset('local',{copyable:false});
+  const remote=exampleAsset('remote',{source:'external',url:'https://github.com/example/demo',
+    sourceUrl:'https://github.com/example/demo/blob/main/index.html'});
+  const bundle=exampleAsset('bundle',{copyable:false,bundleFiles:['demos/bundle/index.html']});
+  const {window,get,find,click,requests}=await mountLibrary(t,{items:[local,remote,bundle]});
+  const messages={};
+  for(const item of [local,remote,bundle]){
+    await click('[data-open="'+item.id+'"]');
+    await click('#preview-info');
+    assert.equal(find('#project-info [data-copy]'),null);
+    await click('#tab-source');
+    assert.ok(get('#source-copy').disabled&&get('#source-download').disabled);
+    assert.equal(get('#tab-source').getAttribute('aria-selected'),'true');
+    assert.equal(get('#dialog-source').hidden,false);
+    messages[item.id]={status:get('#source-status').textContent,text:get('#source-code').textContent};
+    assert.equal(find('#dialog-source .source-file-label, #dialog-source .source-file-browser'),null);
+    assert.equal(find('#source-bundle')?.getAttribute('download'),item===bundle?'bundle.zip':undefined);
+    if(item===bundle)assert.equal(get('#source-bundle').href,window.location.origin+'/UI-Vault/downloads/bundle.zip');
+    assert.equal(find('#source-repo-archive')?.href,item===remote?'https://api.github.com/repos/example/demo/zipball':undefined);
+    assert.equal(get('#source-repo').href,item===remote?remote.sourceUrl:'https://github.com/weepwood/UI-Vault/blob/main/'+item.code);
+    const note=item===remote?/仓库 ZIP 包含完整项目/:item===bundle?/独立演示 ZIP/:/源码供参考/;
+    assert.match(get('#dialog-source .source-delivery-note').textContent,note);
+    assert.deepEqual(requests,[],item.id);
+    await click('#dialog-close');
+  }
+  assert.deepEqual(requests,[]);
+  const unregistered={status:'尚未登记可下载文件',text:'此多文件项目尚未登记可直接查看的源码文件，请在 GitHub 查看完整实现。'};
+  assert.deepEqual(messages,{
+    local:unregistered,
+    remote:{status:'外部项目 · 不复制第三方源代码',text:'此项目的源代码保存在原始仓库中，请通过 GitHub 源码链接查看。'},
+    bundle:unregistered
+  });
+});
+
+test('W36 工作台登记的共享源码按资产 ID 放行，换成普通资产时不请求同一路径',async t=>{
+  const path='src/components/SearchField.jsx';
+  const items=['workbench-components','ordinary'].map(id=>exampleAsset(id,{sourceFiles:[{path}]}));
+  const {get,click,requests}=await mountLibrary(t,{items,fetchFile:()=>new Response('共享搜索组件')});
+  await click('#preview-info');
+  // 该资产的 AI 说明会读取复用文档和示例文件，只统计随后打开源码页的请求。
+  const before=requests.length;
+  await click('#tab-source');
+  assert.deepEqual(requests.slice(before).map(r=>r.path),['/UI-Vault/'+path]);
+  assert.equal(get('#source-code').textContent,'共享搜索组件');
+  assert.equal(get('#source-copy').disabled,false);
+  await click('#dialog-close');
+  await click('[data-open="ordinary"]');
+  await click('#preview-info');
+  await click('#tab-source');
+  assert.doesNotMatch(get('#source-code').textContent,/共享搜索组件/);
+  assert.ok(get('#source-copy').disabled&&get('#source-download').disabled);
+  assert.equal(requests.length,before+1);
+});
+
+test('W37 浏览器下载失败后保留当前源码和上游入口，重试无需重新读取或导航',async t=>{
+  const item=exampleAsset('example',{sourceFiles:[{path:'demos/example/main.js'}]});
+  const {get,click,requests,watchPreview}=await mountLibrary(t,{items:[item],fetchFile:()=>new Response('示例脚本')});
+  const checkPreview=watchPreview();
+  await click('#preview-info');
+  await click('#tab-source');
+  const failure=t.mock.method(URL,'createObjectURL',()=>{throw Error('无法生成下载地址');});
+  await click('#source-download');
+  assert.equal(failure.mock.callCount(),1);
+  assert.equal(get('#toast').textContent,'下载失败，请通过 GitHub 查看并保存文件');
+  assert.equal(get('#source-code').textContent,'示例脚本');
+  assert.equal(get('#source-repo').href,'https://github.com/weepwood/UI-Vault/blob/main/demos/example/main.js');
+  failure.mock.restore();
+  const downloads=captureDownloads(t);
+  await click('#source-download');
+  assert.equal(downloads.length,1);
+  assert.equal(downloads[0].name,'main.js');
+  assert.equal(await downloads[0].blob.text(),'示例脚本');
+  assert.equal(get('#toast').textContent,'已下载 main.js');
+  assert.deepEqual(requests.map(r=>r.path),['/UI-Vault/demos/example/main.js']);
+  checkPreview();
 });

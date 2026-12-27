@@ -2,18 +2,48 @@
 import { useMemo, useState } from 'react';
 import { directoryGroups, directoryRows } from '../assets/core/catalog-consolidation.js';
 import { filterAssets, catalogFacetOptions, createCatalogFacetMatcher, facetSelection } from '../assets/core/catalog.js';
-// 基础范围只评分排序一次；分面切换直接从有序结果提取子集。
-export function useCatalogResults(state) {
-    const { assets, favorites, labels, category, tag, reuse, query, sort, style, technology, source, projectId, favoritesOnly, importedOnly, curatedOnly } = state;
-    const filters = useMemo(() => ({ labels, category, reuse, query, sort, favoritesOnly, importedOnly, curatedOnly }), [labels, category, reuse, query, sort, favoritesOnly, importedOnly, curatedOnly]);
-    const tagAssets = useMemo(() => filterAssets(assets, filters, favorites), [assets, filters, favorites]);
-    const selectedFacets = useMemo(() => ({ tag, style, technology, source, projectId }), [tag, style, technology, source, projectId]);
-    const matches = useMemo(() => Object.values(selectedFacets).some(value => facetSelection(value).length)
-        ? tagAssets.filter(createCatalogFacetMatcher(selectedFacets)) : tagAssets, [tagAssets, selectedFacets]);
+// 两层输入都是固定字段的快照，数组、标签表和收藏集合随 reducer 更新替换引用。
+function sameInputs(a, b) {
+    for (const key in a)
+        if (!Object.is(a[key], b[key]))
+            return false;
+    return true;
+}
+// 每层只保留当前工作台最近一次输入和结果，避免持有整个会话或历史查询。
+function memoizeLast(compute) {
+    let last;
+    return (input) => {
+        if (last && sameInputs(input, last.input))
+            return last.output;
+        const output = compute(input);
+        last = { input, output };
+        return output;
+    };
+}
+// chooseVisible 和目录共用未折叠结果。只有基础范围改变时才重新评分排序。
+export function createCatalogSelector() {
+    const rank = memoizeLast(({ assets, favorites, ...filters }) => filterAssets(assets, filters, favorites));
+    const match = memoizeLast(({ ordered, ...selectedFacets }) => {
+        const hasFacets = Object.values(selectedFacets).some(value => facetSelection(value).length);
+        const matches = hasFacets ? ordered.filter(createCatalogFacetMatcher(selectedFacets)) : ordered;
+        return { ordered, selectedFacets, hasFacets, matches };
+    });
+    return (state) => {
+        const { assets, favorites, labels, category, tag, reuse, query, sort, style, technology, source, projectId, favoritesOnly, importedOnly, curatedOnly } = state;
+        // 非收藏视图只需在 directoryRows 中保留已收藏的折叠项。
+        const ordered = rank({ assets, labels, category, reuse, query, sort, favoritesOnly, importedOnly, curatedOnly,
+            favorites: favoritesOnly ? favorites : undefined });
+        return match({ ordered, tag, style, technology, source, projectId });
+    };
+}
+export function useCatalogResults(state, selector) {
+    const select = useMemo(() => selector ?? createCatalogSelector(), [selector]);
+    const { ordered, selectedFacets, hasFacets, matches } = select(state);
+    const { favorites, query, sort, reuse, favoritesOnly, importedOnly, curatedOnly } = state;
     // 明确的搜索、收藏、分面和分组都保留完整命中，只有浏览时才归并。
     const compact = !query?.trim() && !favoritesOnly && !importedOnly && !curatedOnly && !reuse &&
         (!state.groupBy || state.groupBy === 'none') && sort === 'featured' &&
-        !Object.values(selectedFacets).some(value => facetSelection(value).length);
+        !hasFacets;
     const index = useMemo(() => directoryGroups(compact ? matches : []), [compact, matches]);
     const [expanded, setExpanded] = useState(() => new Set());
     const [jump, setJump] = useState(null);
@@ -44,7 +74,7 @@ export function useCatalogResults(state) {
             locate(id) { toggle(id, true); setJump({ id, index }); },
             toggleAll() { setExpanded(allOpen ? new Set() : new Set(index.heads.keys())); } };
     }, [index, expanded, jump]);
-    const facets = useMemo(() => catalogFacetOptions(tagAssets, selectedFacets), [tagAssets, selectedFacets]);
+    const facets = useMemo(() => catalogFacetOptions(ordered, selectedFacets), [ordered, selectedFacets]);
     const tags = useMemo(() => facets.tag.map(item => item.value), [facets.tag]);
     return { filtered, tags, facets, browse };
 }

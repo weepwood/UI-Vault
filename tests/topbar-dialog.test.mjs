@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {act} from 'react';
+import {fire} from './helpers/react-harness.mjs';
+import {mountLibrary} from './helpers/workbench-harness.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/lib/catalog.mjs';
@@ -34,17 +37,65 @@ test('源码和说明只在原生资料弹窗显示，不占预览区高度',asy
  assert.match(css,/\.preview-stage\s*\{[^}]*flex:1 1 0/);
  assert.doesNotMatch(css,/\.workbench-footer/);
 });
-test('React Dialog 具备原生关闭、标签页、AbortController 与焦点恢复',async()=>{
- const [app,react,dialog]=await Promise.all([
-   'src/typed/app.ts','src/typed/react-workbench.tsx','src/typed/components/ProjectDialog.tsx'
- ].map(read));
+test('旧入口只挂载工作台，不接管源码或页签',async()=>{
+ const app=await read('src/typed/app.ts');
  assert.match(app,/mountWorkbench\(\)/);
- assert.match(react,/<ProjectDialog root={nodes.dialog}/);
- for(const token of ['root.showModal()','root.close()','new AbortController()',
-   "root.addEventListener('close'","root.addEventListener('pointerdown'","root.addEventListener('pointerup'","root.addEventListener('pointercancel'",
-   "['ArrowLeft','ArrowRight','Home','End']",
-   'aria-selected={tab===','onCopyText(source.text']){
-   assert.ok(dialog.includes(token),'React Dialog 缺少：'+token);
- }
  assert.doesNotMatch(app,/sourceLoadKey|sourceLoadedId|setInfoTab\(/);
+});
+
+test('W28 原生资料弹窗键盘换页、取消拖动与遮罩关闭，关闭后归还焦点',async t=>{
+ const {window,document,get,click,dispose}=await mountLibrary(t);
+ const dialog=get('#project-dialog'),opener=get('#preview-info');
+ // happy-dom 的 show 和 showModal 都只设置 open，须观察实际调用来区分。
+ const showModal=t.mock.method(dialog,'showModal'),close=t.mock.method(dialog,'close');
+ const box=new window.DOMRect(30,30,520,431.5);
+ t.mock.method(dialog,'getBoundingClientRect',()=>box);
+ const focus=t.mock.method(opener,'focus');
+ opener.focus();
+ await click('#preview-info');
+ assert.equal(showModal.mock.callCount(),1);
+ assert.ok(dialog.open);
+ assert.equal(dialog.style.height,'432px');
+ assert.equal(dialog.dataset.stableHeight,'true');
+ get('#tab-overview').focus();
+ for(const [key,tab] of [['ArrowRight','source'],['End','page-info'],['ArrowRight','overview'],['ArrowLeft','page-info'],['Home','overview']]){
+   await act(async()=>{fire(document.activeElement,'keydown',{key});});
+   const active=get('#tab-'+tab);
+   assert.ok(document.activeElement===active);
+   assert.equal(active.getAttribute('aria-selected'),'true');
+   assert.equal(dialog.querySelectorAll('[role=tab][aria-selected=true]').length,1);
+   assert.equal(get('#dialog-'+tab).hidden,false);
+   assert.equal(dialog.style.height,'432px');
+ }
+ const pointer=(type,x)=>act(()=>{
+   dialog.dispatchEvent(new window.PointerEvent(type,{bubbles:true,isPrimary:true,button:0,pointerId:2,clientX:x,clientY:100}));
+ });
+ pointer('pointerdown',10);
+ pointer('pointercancel',10);
+ pointer('pointerup',10);
+ assert.ok(dialog.open);
+ pointer('pointerdown',100);
+ pointer('pointerup',10);
+ assert.ok(dialog.open);
+ pointer('pointerdown',10);
+ pointer('pointerup',10);
+ assert.ok(!dialog.open);
+ assert.equal(close.mock.callCount(),1);
+ assert.equal(dialog.style.height,'');
+ assert.equal(dialog.dataset.stableHeight,undefined);
+ assert.ok(document.activeElement===opener);
+ assert.equal(focus.mock.calls.at(-1).arguments[0]?.preventScroll,true);
+ await click('#preview-info');
+ assert.ok(dialog.open);
+ act(()=>dialog.close());
+ assert.ok(!dialog.open&&document.activeElement===opener);
+ await click('#preview-info');
+ assert.ok(dialog.open,'原生关闭后应能从同一入口再次打开');
+ await click('#dialog-close');
+ dispose();
+ // 卸载后原生容器可以独立复用，旧 close 处理器不应再清掉外部样式。
+ dialog.style.height='240px';
+ dialog.showModal();
+ dialog.close();
+ assert.equal(dialog.style.height,'240px');
 });

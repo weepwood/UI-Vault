@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {act,createElement,useState} from 'react';
+import {fire,render,setupReactDom} from './helpers/react-harness.mjs';
+import {enterText,mountLibrary} from './helpers/workbench-harness.mjs';
 import {readFileSync} from 'node:fs';
 import {
   normalizeSearchText,tokenizeSearch,assetSearchText,
@@ -75,20 +78,10 @@ test('标签候选可以从搜索结果集合生成并保留当前已选择标�
   assert.deepEqual(popularTags(scoped,14,'旧标签'),['组件库','Vue','旧标签']);
 });
 
-test('搜索输入不再出现独立黑色焦点边框，并支持清除、回车和预览稳定',()=>{
+test('搜索输入使用组合焦点样式',()=>{
   const css=read('assets/ui/controls.css');
-  const react=read('src/typed/react-workbench.tsx');
-  const search=read('src/typed/components/SearchField.tsx');
-  const hooks=read('src/typed/useWorkbench.ts');
   assert.match(css,/\.search-field input:focus,\.search-field input:focus-visible\s*\{\s*outline:none/);
   assert.match(css,/\.search-field:focus-within/);
-  assert.match(search,/className="search-clear"/);
-  assert.match(search,/event.key==='Escape'&&value/);
-  assert.match(search,/event.key==='Enter'&&value.trim\(\)/);
-  assert.match(react,/query={state.query}/);
-  assert.match(read('src/typed/workbench-reducer.ts'),/case 'query':setCatalogQuery\(next,action.value\);return next;/);
-  // 具体标签候选行为由 React 行为测试覆盖，保留主工作台使用共享筛选 Hook 的集成守卫。
-  assert.match(hooks,/const \{filtered,tags,facets,browse\}=useCatalogResults\(state\)/);
 });
 
 test('归一化缓存不掩盖资产内容、分类名称与数组字段的修改',()=>{
@@ -144,4 +137,61 @@ test('Tab 不匹配 table 或 stable，Tabs 仍可检索 Tab 控件',()=>{
   assert.deepEqual(filterAssets([table,tab],{query:'tab'}),[tab]);
   assert.deepEqual(filterAssets([table,tab],{query:'tabs'}),[tab]);
   assert.deepEqual(tokenizeSearch('slider velocity continuity'),['slider','velocity continuity']);
+});
+
+test('W17 搜索框提交非空查询，Escape 清空，点击清除后回焦',async t=>{
+  // SearchField 是组件展厅的受控输入。主站全局搜索和目录查询分别见 W10 和 W35。
+  setupReactDom();
+  const {SearchField}=await import('../src/components/SearchField.jsx');
+  const submitted=[];
+  function Field(){
+    const [value,onChange]=useState('');
+    return createElement(SearchField,{value,onChange,onSubmit:()=>submitted.push(value)});
+  }
+  const {document}=globalThis;
+  const {container,unmount}=render(createElement(Field));
+  t.after(unmount);
+  const input=container.querySelector('input');
+  input.focus();
+  enterText(input,'   ');
+  fire(input,'keydown',{key:'Enter'});
+  enterText(input,'玻璃');
+  fire(input,'keydown',{key:'Enter'});
+  assert.deepEqual(submitted,['玻璃']);
+  assert.equal(fire(input,'keydown',{key:'Escape'}).defaultPrevented,true);
+  assert.equal(input.value,'');
+  assert.equal(container.querySelector('.search-clear'),null);
+  enterText(input,'动效');
+  const clear=container.querySelector('.search-clear[aria-label="清除搜索内容"]');
+  clear.focus();
+  fire(clear,'click');
+  assert.equal(input.value,'');
+  assert.ok(document.activeElement===input);
+});
+
+test('W35 导入后主动选择带查询的筛选方案，目录显示匹配高亮且保留当前预览',async t=>{
+  const {window,get,find,click,select,ids,watchPreview,checkContext}=await mountLibrary(t);
+  const checkPreview=watchPreview();
+  await click('.directory-filter-toggle');
+  await click('.directory-management summary');
+  const input=get('.directory-management input[type=file]');
+  const backup={format:'ui-vault-directory-presets',version:1,presets:[
+    {name:'按名称',filters:{query:'alpha'}},{name:'清空查询',filters:{query:''}}
+  ]};
+  const files=new window.DataTransfer();
+  files.items.add(new window.File([JSON.stringify(backup)],'presets.json',{type:'application/json'}));
+  input.files=files.files;
+  await act(async()=>{fire(input,'change');});
+  assert.deepEqual(ids().sort(),['alpha','beta']);
+  assert.equal(find('#gallery mark'),null);
+  select('#directory-preset','按名称');
+  assert.deepEqual(ids(),['alpha']);
+  assert.equal(get('#gallery .project-row-title mark').textContent,'alpha');
+  assert.equal(get('#results-status').textContent,'搜索“alpha”，找到 1 个项目');
+  checkPreview();
+  select('#directory-preset','清空查询');
+  assert.deepEqual(ids().sort(),['alpha','beta']);
+  assert.equal(find('#gallery mark'),null);
+  checkPreview();
+  checkContext();
 });
