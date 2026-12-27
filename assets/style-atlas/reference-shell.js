@@ -276,7 +276,128 @@
     });
   }
 
+  function fitStudy(viewport) {
+    // Scale the small original compositions against both available dimensions.
+    // Width alone clips controls in short, landscape workbench panes.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const scale = Math.max(.8, Math.min(width / 323, height / 342, 1.9));
+      viewport.style.setProperty('--specimen-scale', scale.toFixed(3));
+    });
+    observer.observe(viewport);
+  }
+
+  // These two time-based examples tick once per second, only while visible.
+  // The OLED study illustrates transport state and never requests audio.
+  function enableClock(panel, media) {
+    const primary = panel.querySelector('[data-clock]');
+    const readout = panel.querySelector('output');
+    const slider = panel.querySelector('input[type="range"]');
+    const note = panel.querySelector('[role="status"]');
+    const steps = [...panel.querySelectorAll('[data-minute]')];
+    const label = media ? '静音演示' : '计时';
+    let minutes = 72;
+    let seconds = media ? Number(slider.value) : minutes * 60;
+    let startedAt = 0;
+    let running = false;
+    let timer;
+
+    const pad = n => String(n).padStart(2, '0');
+    const formatTime = n => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
+    const done = () => media ? seconds >= 100 : seconds <= 0;
+    function draw() {
+      const rest = !running && seconds % 60 === 0 && !media && !done();
+      readout.textContent = rest ? pad(seconds / 60) : formatTime(seconds);
+      readout.classList.toggle('show-seconds', !rest);
+      if (media) {
+        slider.value = seconds;
+        slider.style.setProperty('--elapsed', seconds + '%');
+        slider.setAttribute('aria-valuetext', formatTime(seconds) + ' / 01:40');
+      } else {
+        panel.querySelector('.neumo-dial small').textContent = rest ? 'MIN' : 'MIN / SEC';
+        for (const step of steps) {
+          step.disabled = running || (step.dataset.minute === '1' ? minutes === 99 : minutes === 1);
+        }
+      }
+      primary.setAttribute('aria-label', (running ? '暂停' : done() ? '重新开始' : '开始') + label);
+      primary.textContent = running ? 'Ⅱ' : '▶';
+    }
+    function stop(message) {
+      clearTimeout(timer);
+      running = false;
+      note.textContent = message;
+      draw();
+    }
+    function tick() {
+      clearTimeout(timer);
+      const elapsed = Date.now() - startedAt;
+      const passed = Math.max(0, Math.floor(elapsed / 1000));
+      startedAt += passed * 1000;
+      seconds = media ? Math.min(100, seconds + passed) : Math.max(0, seconds - passed);
+      if (done()) return stop(media ? '演示结束' : '计时结束');
+      draw();
+      if (!document.hidden) timer = setTimeout(tick, 1000 - Math.max(0, elapsed % 1000));
+    }
+    primary.addEventListener('click', () => {
+      if (running) {
+        tick();
+        if (running) stop('已暂停');
+        return;
+      }
+      if (done()) seconds = media ? 0 : minutes * 60;
+      startedAt = Date.now();
+      running = true;
+      note.textContent = media ? '静音演示中' : '计时中';
+      tick();
+    });
+    for (const step of steps) step.addEventListener('click', () => {
+      minutes = Math.min(99, Math.max(1, minutes + Number(step.dataset.minute)));
+      seconds = minutes * 60;
+      stop(minutes + ' 分钟');
+    });
+    slider?.addEventListener('input', () => {
+      seconds = Number(slider.value);
+      startedAt = Date.now();
+      if (done()) stop('演示结束');
+      else draw();
+    });
+    panel.querySelector('[data-reset]')?.addEventListener('click', () => {
+      seconds = minutes * 60;
+      stop('已重置');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(timer);
+      else if (running) tick();
+    });
+    draw();
+  }
+
+  function enableTaskCard(panel) {
+    const total = panel.querySelector('#sample-total');
+    const add = panel.querySelector('.material-fab');
+    const undo = panel.querySelector('#undo-task');
+    let count = Number(total.textContent);
+    const initial = count;
+    function change(delta) {
+      count += delta;
+      total.textContent = String(count).padStart(2, '0');
+      undo.hidden = count === initial;
+      if (undo.hidden) add.focus();
+    }
+    add.addEventListener('click', () => change(1));
+    undo.addEventListener('click', () => change(-1));
+  }
+
+
   function init() {
+    const study = document.querySelector('.atlas-stage .style-preview');
+    if (study) {
+      fitStudy(study);
+      const clock = study.querySelector('.neumorphism-ui, .nsp-oled');
+      if (clock) enableClock(clock, clock.classList.contains('nsp-oled'));
+      const taskCard = study.querySelector('.material-ui');
+      if (taskCard) enableTaskCard(taskCard);
+    }
     const frame = document.querySelector('body[data-reference-shell="frame"] .mock');
     if (frame) enableFrameLab(frame);
     const menu = document.querySelector('details.reference-menu');
