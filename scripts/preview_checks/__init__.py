@@ -59,6 +59,7 @@ CHECKS = {
     "field-lab": workspaces.verify_field,
     "fitness-live-lab": workspaces.verify_fitness_live,
     "flight-seat-map": pickers.verify_flight_seat_map,
+    "florist-lab": bookings.verify_florist,
     "flow-graph-lab": graphics.verify_flow_graph,
     "frame-design-lab": graphics.verify_frame_design,
     "gantt-lab": data_views.verify_gantt,

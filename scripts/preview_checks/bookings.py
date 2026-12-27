@@ -255,3 +255,51 @@ async def verify_pet_medical(frame, asset_id):
             for old, entry in zip(prior["items"], pet["items"]) if old != entry]
     assert diff == [("niangao", "triple")], diff
     await expect(frame.locator("#orderBox .card")).to_contain_text("年糕")
+
+
+async def verify_florist(frame, asset_id):
+    await frame.locator("[data-style=sunshine]").press("Enter")
+    await expect(frame.locator("#bouquet-view use")).to_have_count(16)
+    more = frame.locator("[data-stem=sunflower][data-delta='1']")
+    await more.press("Enter")
+    await expect(more).to_be_focused()
+    await expect(frame.locator("#bouquet-view use")).to_have_count(17)
+    await frame.locator("[data-pack=satin]").press("Enter")
+    await expect(frame.locator("[data-pack=satin]")).to_be_focused()
+    await frame.locator("[data-day='2']").press("Enter")
+    await expect(frame.locator("#festivalHint")).to_contain_text("×1.5")
+    await frame.locator("#slotGrid [data-slot]:enabled").first.press("Enter")
+    message = frame.locator("#cardMessage")
+    await message.fill("花" * 61)
+    await expect(frame.locator("#orderBtn")).to_be_disabled()
+    await expect(message).to_have_attribute("aria-invalid", "true")
+    await message.fill("卡片测试 🌻")
+    await frame.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {value: {
+        async writeText(text) { if (!window.allowed) throw Error("denied"); window.copied=text; }
+    }})""")
+    await frame.locator("#copy-bouquet").press("Enter")
+    await expect(frame.locator("#bouquet-code")).to_be_focused()
+    assert await frame.evaluate("document.activeElement.value === artSvg && !artSvg.includes('卡片测试')")
+    await frame.evaluate("window.allowed=true")
+    await frame.locator("#copy-bouquet").press("Enter")
+    assert await frame.evaluate("""() => {
+        const doc=new DOMParser().parseFromString(window.copied, "image/svg+xml");
+        return doc.querySelectorAll("use").length===17 && !doc.querySelector("parsererror");
+    }""")
+    await frame.locator("#orderBtn").press("Enter")
+    price = await frame.evaluate("state.order.quote.totalCents")
+    await frame.locator("[data-style=lily-garden]").press("Enter")
+    await expect(frame.locator("#orderBox .order-art use")).to_have_count(17)
+    await frame.locator("[data-day='3']").press("Enter")
+    entry = frame.locator("#slotGrid [tabindex='0']")
+    await entry.press("End")
+    await expect(frame.locator("#slotGrid button:enabled").last).to_be_focused()
+    await entry.press("Enter")
+    await expect(entry).to_be_focused()
+    await frame.locator("#rescheduleBtn").press("Enter")
+    assert await frame.evaluate("state.order.day===3 && state.order.packagingId==='satin'")
+    assert await frame.evaluate("state.order.quote.totalCents") == price
+    for _ in range(4):
+        await frame.locator("#advanceBtn").press("Enter")
+    await expect(frame.locator("#orderBox")).to_contain_text("已送达")
+    await expect(frame.locator("#orderBox .card")).to_contain_text("卡片测试")
