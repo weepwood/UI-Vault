@@ -1471,6 +1471,9 @@
     }
 
     .playground-canvas {
+      display: block;
+      padding: 0;
+      touch-action: pan-y;
       width: 100%;
       height: 400px;
       border: 3px solid var(--memphis-black);
@@ -1484,8 +1487,22 @@
     .playground-canvas__shape {
       position: absolute;
       pointer-events: none;
-      animation: fade-in-scale 0.4s ease-out both;
+      animation: stamp .25s ease-out both;
     }
+
+    @keyframes stamp {
+      from { scale: .5; opacity: 0; }
+      to { scale: 1; opacity: 1; }
+    }
+
+    .shape-count { margin: 14px 0 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .playground-canvas:focus-visible, .playground-controls button:focus-visible, .mobile-toggle:focus-visible {
+      outline: 3px solid var(--memphis-black); outline-offset: 5px;
+    }
+    .playground-controls [aria-pressed="true"] {
+      background: var(--memphis-black); color: white; box-shadow: none; transform: translate(3px, 3px);
+    }
+    .playground-controls [aria-pressed="true"]::before { content: "Ⅱ "; }
 
     .playground-controls {
       display: flex;
@@ -1628,6 +1645,8 @@
 
       .memphis-nav__links.open {
         display: flex;
+        max-height: calc(100dvh - 80px);
+        overflow-y: auto;
       }
 
       .mobile-toggle {
@@ -1722,6 +1741,7 @@
 }
 </style>
 <style data-ui-vault="reading">
+section[id] { scroll-margin-top: 90px; }
 .section-traits__header h2 .teal { color: #036b75; }
 .section-patterns__header h2, .section-patterns__header p,
 .memphis-btn--pink, .memphis-btn--teal { color: #161528; opacity: 1; }
@@ -1739,12 +1759,12 @@
       <span class="memphis-nav__logo-dot"></span>
       MEMPHIS
     </a>
-    <button class="mobile-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.memphis-nav__links').classList.toggle('open')">
+    <button class="mobile-toggle" aria-label="Toggle navigation" aria-controls="navLinks" aria-expanded="false">
       <span></span>
       <span></span>
       <span></span>
     </button>
-    <ul class="memphis-nav__links">
+    <ul class="memphis-nav__links" id="navLinks">
       <li><a href="#about">Origins</a></li>
       <li><a href="#traits">Traits</a></li>
       <li><a href="#palette">Palette</a></li>
@@ -2261,15 +2281,16 @@
     <div class="section-playground__inner">
       <div class="section-playground__header animate-on-scroll">
         <h2>Interactive Playground</h2>
-        <p>Click on the canvas below to scatter Memphis shapes. Because design should be fun.</p>
+        <p>Click or drag to scatter shapes. Press Space on the canvas to add three at the center.</p>
       </div>
 
-      <div class="playground-canvas" id="playgroundCanvas"></div>
+      <button type="button" class="playground-canvas" id="playgroundCanvas" aria-label="Scatter shapes on the canvas"></button>
+      <p class="shape-count"><span id="shapeCount">0</span> / 120 shapes</p>
 
       <div class="playground-controls">
         <button class="memphis-btn" onclick="clearPlayground()">Clear Canvas</button>
         <button class="memphis-btn memphis-btn--pink" onclick="burstShapes()">Shape Burst!</button>
-        <button class="memphis-btn memphis-btn--teal" onclick="toggleAutoplay()">Auto-Play</button>
+        <button class="memphis-btn memphis-btn--teal" id="autoplay" aria-pressed="false">Auto-Play</button>
       </div>
     </div>
   </section>
@@ -2328,9 +2349,14 @@
     })();
 
     // ---- Interactive Playground ----
-    var autoplayInterval = null;
-    var shapeCount = 0;
-    var maxShapes = 120;
+    const canvas = document.getElementById('playgroundCanvas');
+    const counter = document.getElementById('shapeCount');
+    const autoplay = document.getElementById('autoplay');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const maxShapes = 120;
+    let autoplayInterval = null;
+    let burstTimer = null;
+    let inView = false;
 
     var shapeColors = [
       '#f725a0', '#fad141', '#0cb2c0', '#672394',
@@ -2347,23 +2373,18 @@
     }
 
     function createShape(x, y, container) {
-      if (shapeCount >= maxShapes) {
-        var oldShapes = container.querySelectorAll('.playground-canvas__shape');
-        if (oldShapes.length > 0) {
-          oldShapes[0].remove();
-          shapeCount--;
-        }
-      }
-
-      var shape = document.createElement('div');
+      if (container.childElementCount >= maxShapes) container.firstElementChild.remove();
+      var shape = document.createElement('span');
       shape.className = 'playground-canvas__shape';
       var color = randomColor();
       var size = randomBetween(15, 60);
       var rotation = randomBetween(-45, 45);
       var type = Math.floor(Math.random() * 6);
 
-      shape.style.left = x + 'px';
-      shape.style.top = y + 'px';
+      const left = Math.min(container.clientWidth - 8, Math.max(8, x));
+      const top = Math.min(container.clientHeight - 8, Math.max(8, y));
+      shape.style.left = (100 * left / container.clientWidth) + '%';
+      shape.style.top = (100 * top / container.clientHeight) + '%';
       shape.style.transform = 'translate(-50%, -50%) rotate(' + rotation + 'deg)';
 
       switch(type) {
@@ -2412,99 +2433,115 @@
       }
 
       container.appendChild(shape);
-      shapeCount++;
+      counter.textContent = container.childElementCount;
     }
 
-    var canvas = document.getElementById('playgroundCanvas');
+    function localPoint(event) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left - canvas.clientLeft, y: event.clientY - rect.top - canvas.clientTop };
+    }
 
-    canvas.addEventListener('click', function(e) {
-      var rect = canvas.getBoundingClientRect();
-      var x = e.clientX - rect.left;
-      var y = e.clientY - rect.top;
-      for (var i = 0; i < 3; i++) {
-        var offsetX = x + randomBetween(-30, 30);
-        var offsetY = y + randomBetween(-30, 30);
-        createShape(offsetX, offsetY, canvas);
-      }
+    let stroke = null;
+    canvas.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      canvas.setPointerCapture(event.pointerId);
+      stroke = { ...localPoint(event), id: event.pointerId, moved: false };
     });
-
-    canvas.addEventListener('mousemove', function(e) {
-      if (e.buttons === 1) {
-        var rect = canvas.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        var y = e.clientY - rect.top;
-        createShape(x, y, canvas);
-      }
-    });
-
-    // Touch support
-    canvas.addEventListener('touchmove', function(e) {
-      e.preventDefault();
-      var rect = canvas.getBoundingClientRect();
-      var touch = e.touches[0];
-      var x = touch.clientX - rect.left;
-      var y = touch.clientY - rect.top;
+    canvas.addEventListener('pointermove', event => {
+      if (stroke?.id !== event.pointerId) return;
+      const { x, y } = localPoint(event);
+      if (Math.hypot(stroke.x - x, stroke.y - y) < 10) return;
+      stroke = { x, y, id: event.pointerId, moved: true };
       createShape(x, y, canvas);
-    }, { passive: false });
+    });
+    canvas.addEventListener('pointercancel', () => { stroke = null; });
+    canvas.addEventListener('click', event => {
+      const dragged = event.detail && stroke?.moved;
+      stroke = null;
+      if (dragged) return;
+      const { x, y } = event.detail ? localPoint(event) : { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+      for (let i = 0; i < 3; i++) {
+        createShape(x + randomBetween(-30, 30), y + randomBetween(-30, 30), canvas);
+      }
+    });
 
     function clearPlayground() {
-      canvas.innerHTML = '';
-      shapeCount = 0;
+      clearTimeout(burstTimer);
+      autoplay.setAttribute('aria-pressed', 'false');
+      syncPlayback();
+      canvas.replaceChildren();
+      counter.textContent = '0';
     }
 
     function burstShapes() {
-      var rect = canvas.getBoundingClientRect();
-      var centerX = rect.width / 2;
-      var centerY = rect.height / 2;
-
-      for (var i = 0; i < 25; i++) {
-        var angle = (Math.PI * 2 * i) / 25;
-        var radius = randomBetween(30, 180);
-        var x = centerX + Math.cos(angle) * radius;
-        var y = centerY + Math.sin(angle) * radius;
-
-        (function(ix, iy) {
-          setTimeout(function() {
-            createShape(ix, iy, canvas);
-          }, i * 40);
-        })(x, y);
+      clearTimeout(burstTimer);
+      let i = 0;
+      function stamp() {
+        const angle = Math.PI * 2 * i++ / 25;
+        const radius = randomBetween(30, Math.min(canvas.clientWidth, canvas.clientHeight) * .44);
+        createShape(canvas.clientWidth / 2 + Math.cos(angle) * radius,
+                    canvas.clientHeight / 2 + Math.sin(angle) * radius, canvas);
       }
+      function next() {
+        stamp();
+        if (i < 25) burstTimer = setTimeout(next, 40);
+      }
+      if (motion.matches) {
+        while (i < 25) stamp();
+      } else next();
     }
 
-    function toggleAutoplay() {
-      if (autoplayInterval) {
-        clearInterval(autoplayInterval);
-        autoplayInterval = null;
-      } else {
-        autoplayInterval = setInterval(function() {
-          var rect = canvas.getBoundingClientRect();
-          var x = randomBetween(20, rect.width - 20);
-          var y = randomBetween(20, rect.height - 20);
-          createShape(x, y, canvas);
-        }, 200);
+    function syncPlayback() {
+      clearInterval(autoplayInterval);
+      if (document.hidden || !inView) {
+        clearTimeout(burstTimer);
+        return;
       }
+      if (autoplay.getAttribute('aria-pressed') !== 'true') return;
+      autoplayInterval = setInterval(() => {
+        createShape(randomBetween(20, canvas.clientWidth - 20), randomBetween(20, canvas.clientHeight - 20), canvas);
+      }, 200);
     }
-
-    // ---- Smooth scroll for nav links ----
-    document.querySelectorAll('.memphis-nav__links a').forEach(function(link) {
-      link.addEventListener('click', function(e) {
-        var href = this.getAttribute('href');
-        if (href && href.startsWith('#')) {
-          e.preventDefault();
-          var target = document.querySelector(href);
-          if (target) {
-            target.scrollIntoView({ behavior: 'auto', block: 'start' });
-          }
-          // Close mobile menu
-          document.querySelector('.memphis-nav__links').classList.remove('open');
-        }
-      });
+    autoplay.addEventListener('click', () => {
+      autoplay.setAttribute('aria-pressed', String(autoplay.getAttribute('aria-pressed') !== 'true'));
+      syncPlayback();
     });
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    }).observe(canvas);
+    document.addEventListener('visibilitychange', syncPlayback);
+    motion.addEventListener('change', () => {
+      if (!motion.matches) return;
+      clearTimeout(burstTimer);
+      autoplay.setAttribute('aria-pressed', 'false');
+      syncPlayback();
+    });
+
+    const toggle = document.querySelector('.mobile-toggle');
+    const links = document.getElementById('navLinks');
+    function setMenu(open) {
+      toggle.setAttribute('aria-expanded', String(open));
+      links.classList.toggle('open', open);
+    }
+    toggle.addEventListener('click', () => setMenu(!links.classList.contains('open')));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && links.classList.contains('open')) {
+        setMenu(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.memphis-nav')) setMenu(false);
+    });
+    matchMedia('(max-width: 768px)').addEventListener('change', () => setMenu(false));
+    links.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMenu(false)));
 
     // ---- Parallax-like effect on hero shapes ----
     var heroSection = document.querySelector('.memphis-hero');
     if (heroSection) {
       window.addEventListener('scroll', function() {
+        if (motion.matches) return;
         var scrollY = window.scrollY;
         if (scrollY < window.innerHeight) {
           var shapes = heroSection.querySelectorAll('.deco-shape');

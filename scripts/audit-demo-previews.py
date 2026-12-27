@@ -60,6 +60,8 @@ REVEAL = """async () => {
   window.scrollTo({top: 0, behavior: 'instant'});
   await tick();
   // Some examples deliberately stagger several rows using setTimeout.
+  const missingAnchors = [...document.querySelectorAll('a[href^="#"]')]
+    .map(a => a.hash.slice(1)).filter(id => id && !document.getElementById(decodeURIComponent(id)));
   const sections = [...document.querySelectorAll('.reveal, .fade-in, .animate-in, .ws-section, .animate-on-scroll, [data-anim]')];
   const hidden = () => sections.filter(e =>
     e.getClientRects().length && e.innerText.trim() && Number(getComputedStyle(e).opacity) === 0);
@@ -67,7 +69,29 @@ REVEAL = """async () => {
     a.playState === 'running' && Number.isFinite(a.effect?.getTiming().iterations)));
   const deadline = performance.now() + 2000;
   while ((hidden().length || moving()) && performance.now() < deadline) await tick();
-  return {visits, reachedEnd, hidden: hidden().slice(0, 3).map(e => e.className),
+  const obscured = [];
+  let anchors = 0;
+  const selector = 'nav a[href^="#"], header a[href^="#"], [role=navigation] a[href^="#"]';
+  for (const link of document.querySelectorAll(selector)) {
+    if (!link.hash || !link.getClientRects().length) continue;
+    const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!target) continue;
+    link.click();
+    ++anchors;
+    await tick();
+    await tick();
+    const nav = link.closest('nav, header, [role=navigation]').getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    const heading = (target.querySelector('h1, h2, h3') || target).getBoundingClientRect();
+    if (box.top >= innerHeight || box.bottom <= 0 ||
+        (nav.top <= 10 && nav.bottom > 0 && heading.top < nav.bottom - 1)) {
+      obscured.push({id: target.id, heading: Math.round(heading.top), nav: Math.round(nav.bottom)});
+    }
+  }
+  window.scrollTo({top: 0, behavior: 'instant'});
+  await tick();
+  return {visits, reachedEnd, missingAnchors, anchors, obscured,
+    hidden: hidden().slice(0, 3).map(e => e.className),
     overflow: root.scrollWidth - root.clientWidth, smooth: getComputedStyle(root).scrollBehavior === 'smooth'};
 }"""
 SCAN = """async () => {
@@ -531,6 +555,67 @@ async def exercise(frame, asset_id):
                     assert await table.get_attribute("tabindex") is None
         code = frame.locator("pre, .code-block, .code-body, .code-card-code")
         assert await code.evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)")
+        if asset_id == "website-style-skeuomorphism":
+            await frame.locator('.toolbar-nav a[href="#controls"]').click()
+            await frame.wait_for_function("""() => {
+              const toolbar=document.querySelector('.toolbar').getBoundingClientRect();
+              const heading=document.querySelector('#controls h2').getBoundingClientRect();
+              return heading.top >= toolbar.bottom && heading.bottom < innerHeight;
+            }""")
+            dial = frame.get_by_role("slider", name="Dial rotation")
+            for key, value in [("Home", -130), ("ArrowLeft", -130), ("PageUp", -120), ("End", 130), ("ArrowDown", 129)]:
+                await dial.press(key)
+                await expect(dial).to_have_attribute("aria-valuenow", str(value))
+                await expect(frame.locator("#dialValue")).to_have_text(f"{value}°")
+            await dial.click()  # press the center cap to reset
+            await expect(dial).to_have_attribute("aria-valuenow", "0")
+            assert await dial.evaluate("""e => {
+              const style = getComputedStyle(e, '::before');
+              return style.transitionDuration === '0s' && new DOMMatrix(style.transform).a === 1;
+            }""")
+            level = frame.get_by_role("slider", name="Slider level")
+            for key, value in [("Home", 0), ("End", 100), ("ArrowLeft", 99)]:
+                await level.press(key)
+                await expect(level).to_have_value(str(value))
+                await expect(frame.locator("#levelValue")).to_have_text(f"{value}%")
+        if asset_id == "website-style-8-bit":
+            await expect(frame.locator("#hud-timer-val")).to_have_text("999")
+            await frame.page.emulate_media(reduced_motion="no-preference")
+            await expect(frame.locator("#hud-timer-val")).not_to_have_text("999")
+            await frame.page.emulate_media(reduced_motion="reduce")
+            current = await frame.locator("#hud-timer-val").text_content()
+            await frame.page.wait_for_timeout(1100)
+            assert await frame.locator("#hud-timer-val").text_content() == current
+    elif asset_id == "website-style-memphis-design":
+        menu = frame.locator(".mobile-toggle")
+        await menu.press("Enter")
+        await expect(menu).to_have_attribute("aria-expanded", "true")
+        await frame.locator('#navLinks a[href="#playground"]').press("Escape")
+        await expect(menu).to_be_focused()
+        await expect(menu).to_have_attribute("aria-expanded", "false")
+        canvas = frame.locator("#playgroundCanvas")
+        count = frame.locator("#shapeCount")
+        play = frame.locator("#autoplay")
+        clear = frame.get_by_role("button", name="Clear Canvas")
+        burst = frame.get_by_role("button", name="Shape Burst!")
+        await canvas.scroll_into_view_if_needed()
+        await canvas.press("Space")
+        await expect(count).to_have_text("3")
+        await burst.press("Enter")
+        await expect(count).to_have_text("28")
+        await play.press("Space")
+        await expect(play).to_have_attribute("aria-pressed", "true")
+        await expect(count).not_to_have_text("28")
+        await clear.press("Enter")
+        await expect(play).to_have_attribute("aria-pressed", "false")
+        await frame.page.emulate_media(reduced_motion="no-preference")
+        await burst.press("Enter")
+        await expect(count).not_to_have_text("0")
+        await clear.press("Enter")
+        await frame.page.wait_for_timeout(350)
+        await expect(count).to_have_text("0")
+        await expect(canvas.locator("span")).to_have_count(0)
+        await frame.page.emulate_media(reduced_motion="reduce")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -747,7 +832,8 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 if args.reveal and path.startswith(STYLE_ROOTS):
                     scroll = await frame.evaluate(REVEAL)
                     layout["scroll"] = scroll
-                    if not scroll["reachedEnd"] or scroll["overflow"] > 1 or scroll["hidden"] or scroll["smooth"]:
+                    if (not scroll["reachedEnd"] or scroll["overflow"] > 1 or scroll["hidden"]
+                            or scroll["smooth"] or scroll["missingAnchors"] or scroll["obscured"]):
                         errors.append(f"{width}px scroll {scroll}")
                 if width == args.axe:
                     await frame.evaluate(axe)
@@ -834,6 +920,7 @@ def main():
         "failed": [r["id"] for r in results if r["errors"]],
         "interactions": [r["id"] for r in results if r.get("interaction")],
         "scrolled": sum("scroll" in layout for r in results for layout in r["layouts"]),
+        "anchors": sum(layout.get("scroll", {}).get("anchors", 0) for r in results for layout in r["layouts"]),
         "axeWidth": args.axe, "axeScanned": sum("violations" in r for r in results),
         "axeAffected": sum(bool(r.get("violations")) for r in results),
     }
