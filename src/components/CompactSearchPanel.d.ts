@@ -1,11 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { Asset, Labels, Action, Choose } from '../typed/workbench-types.js';
 import React from 'react';
-declare const SEARCH_MOTION_DURATION: {
-    pointer: number;
-    touch: number;
-    keyboard: number;
-};
+import type { PanelMotionInput } from '../typed/core/panel-motion.js';
 export declare function CompactSearchPanel({ inputRef, value, onChange, items, labels, loading, error, onRetry, recentIds, onChoose, onClose, open, motionInput, onExitComplete }: {
     inputRef: React.RefObject<HTMLInputElement | null>;
     value: string;
@@ -19,7 +15,6 @@ export declare function CompactSearchPanel({ inputRef, value, onChange, items, l
     onChoose: Choose;
     onClose: (restore?: boolean) => void;
     open?: boolean;
-    motionInput: React.RefObject<keyof typeof SEARCH_MOTION_DURATION>;
+    motionInput: React.RefObject<PanelMotionInput>;
     onExitComplete: Action;
 }): React.JSX.Element;
-export {};

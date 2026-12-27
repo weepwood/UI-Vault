@@ -7,8 +7,12 @@
 /* 打开时淡入并上移 8px。只用位移不用缩放：ProjectDialog 打开瞬间会读取高度并锁定，缩放会让读数偏小。
  * ::backdrop 在部分浏览器中读不到自定义属性，这里直接写数值。 */
 .project-dialog[open]::backdrop{animation:dialog-backdrop-in .22s ease-out}
+/* 关闭时对话框下移 4px 并淡出，遮罩同步淡出；组件在动画结束后才调用 close() 并归还焦点。 */
+.project-dialog[data-dialog-closing]{animation:none;pointer-events:none}
+.project-dialog[data-dialog-closing]::backdrop{animation:dialog-backdrop-out .14s cubic-bezier(.4,0,1,1) both}
 @keyframes dialog-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes dialog-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-backdrop-out{from{opacity:1}to{opacity:0}}
 .dialog-shell{display:flex;flex-direction:column;max-height:min(84vh,830px);max-height:min(84dvh,830px);min-height:0}
 .dialog-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px 14px;flex:none}
 .dialog-heading{min-width:0}

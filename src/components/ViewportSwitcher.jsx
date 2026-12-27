@@ -2,31 +2,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { PREVIEW_WIDTHS, DEFAULT_CUSTOM_WIDTH, MIN_CUSTOM_WIDTH, MAX_CUSTOM_WIDTH, calculatePreviewLayout, isValidCustomWidth } from '../../assets/core/preview.js';
+import { PANEL_MOTION_EASE, panelMotionDuration, panelMotionReduced, panelOrigin, watchPanelMotion } from '../../assets/core/panel-motion.js';
 export const VIEWPORT_PRESETS = Object.freeze([
     { mode: 'fluid', icon: 'scan', name: '自适应', detail: '填满可用区域' },
     { mode: 'mobile', icon: 'smartphone', name: '手机', detail: '390 px · 移动端' },
     { mode: 'tablet', icon: 'tablet', name: '平板', detail: '768 px · 平板端' },
     { mode: 'desktop', icon: 'monitor', name: '桌面', detail: '1280 px · 桌面端' }
 ]);
-const MENU_EASE = 'cubic-bezier(.32,.72,0,1)';
-const MENU_DURATION = { pointer: 240, touch: 360, keyboard: 180 };
-const motionQuery = '(prefers-reduced-motion: reduce)';
-function stopReveal(animations) {
-    for (const animation of animations.current)
-        animation.cancel();
-    animations.current = [];
-}
-function stopMenuMotion(node, animation, reveal) {
+const MENU_CLOSED = 'translateY(-4px) scale(.94)';
+const MENU_OPEN = 'translateY(0px) scale(1)';
+function stopMenuMotion(node, animation) {
     animation.current?.cancel();
     animation.current = null;
-    stopReveal(reveal);
     node?.removeAttribute('data-viewport-menu-in-flight');
-}
-function menuOrigin(node, trigger) {
-    const panel = node.getBoundingClientRect(), button = trigger.getBoundingClientRect();
-    if (!panel.width || !panel.height)
-        return 'none';
-    return `translate(${button.left - panel.left}px,${button.bottom - panel.top}px) scale(${Math.min(1, button.width / panel.width)},.06)`;
+    node?.style.removeProperty('transform-origin');
 }
 /** 控件与目录筛选独立：只有明确点击或键盘操作才打开。 */
 export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_WIDTH, onChange, onCustomWidth, stageElement, visible = true }) {
@@ -51,8 +40,8 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
     const editDraft = (value) => setInputState({ key: inputKey, draft: value, attempted: false });
     const markAttempted = () => setInputState(state => ({ key: inputKey, draft: state.draft, attempted: true }));
     const [measured, setMeasured] = useState({ element: null, width: 0, height: 0 });
-    const root = useRef(null), trigger = useRef(null), buttons = useRef([]), menu = useRef(null), surface = useRef(null);
-    const animation = useRef(null), reveals = useRef([]), wasOpen = useRef(false), lastPointer = useRef('pointer');
+    const root = useRef(null), trigger = useRef(null), buttons = useRef([]), menu = useRef(null);
+    const animation = useRef(null), wasOpen = useRef(false), lastPointer = useRef('pointer');
     const pendingFocus = useRef(null);
     const current = VIEWPORT_PRESETS.find(item => item.mode === mode) ||
         { mode: 'custom', name: '自定义', icon: 'sliders-horizontal', detail: customWidth + ' px' };
@@ -71,68 +60,65 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
         return () => document.removeEventListener('pointerdown', outside);
     }, [expanded]);
     useLayoutEffect(() => {
-        const node = menu.current, anchor = trigger.current, plate = surface.current;
-        if (!node || !anchor || !plate)
+        const node = menu.current, inner = root.current, anchor = trigger.current;
+        if (!node || !inner || !anchor)
             return;
         const previouslyOpen = wasOpen.current;
         wasOpen.current = visible && expanded;
         const focus = pendingFocus.current;
         pendingFocus.current = null;
-        const finish = () => stopMenuMotion(node, animation, reveals);
-        if (!visible || (!expanded && !previouslyOpen) || typeof plate.animate !== 'function' ||
-            matchMedia(motionQuery).matches || document.documentElement.dataset.motion === 'reduced') {
+        const finish = () => {
+            stopMenuMotion(node, animation);
+            delete inner.dataset.viewportMenuVisible;
+        };
+        if (!visible || (!expanded && !previouslyOpen) || typeof node.animate !== 'function' || panelMotionReduced()) {
             finish();
             if (visible && expanded && focus !== null)
                 buttons.current[focus]?.focus({ preventScroll: true });
             return;
         }
+        // 退场时真实节点已被 hidden，先借助 in-flight 恢复显示再读取当前帧；语义状态保持关闭。
         const interrupted = animation.current !== null;
-        const from = interrupted ? getComputedStyle(plate).transform : null;
-        const entries = [...node.querySelectorAll('[data-viewport-reveal]')];
-        const sampled = interrupted ? entries.map(entry => getComputedStyle(entry).opacity) : [];
-        finish();
-        node.setAttribute('data-viewport-menu-in-flight', '');
-        const origin = menuOrigin(plate, anchor), input = expandedState.input, duration = MENU_DURATION[input];
-        const moving = plate.animate([
-            { transform: from || (expanded ? origin : 'none') }, { transform: expanded ? 'none' : origin }
-        ], { duration, easing: MENU_EASE, fill: 'both' });
+        if (!expanded)
+            node.setAttribute('data-viewport-menu-in-flight', '');
+        const computed = getComputedStyle(node);
+        const from = interrupted ? { transform: computed.transform, opacity: Number(computed.opacity) } : null;
+        stopMenuMotion(node, animation);
+        if (!expanded)
+            node.setAttribute('data-viewport-menu-in-flight', '');
+        inner.dataset.viewportMenuVisible = 'true';
+        const box = node.getBoundingClientRect(), button = anchor.getBoundingClientRect();
+        if (box.width && box.height)
+            node.style.transformOrigin = panelOrigin(box, button);
+        const phase = expanded ? 'open' : 'close';
+        const moving = node.animate([
+            { transform: from?.transform ?? (expanded ? MENU_CLOSED : MENU_OPEN), opacity: from?.opacity ?? (expanded ? 0 : 1) },
+            { transform: expanded ? MENU_OPEN : MENU_CLOSED, opacity: expanded ? 1 : 0 }
+        ], { duration: panelMotionDuration('viewport', phase, expandedState.input), easing: PANEL_MOTION_EASE[phase], fill: 'both' });
         animation.current = moving;
-        moving.onfinish = () => { if (animation.current === moving)
-            finish(); };
-        if (expanded && input !== 'keyboard') {
-            if (!interrupted) {
-                let row = 0;
-                reveals.current = entries.map(entry => {
-                    const delay = duration / 2 + (entry.classList.contains('viewport-preset') ? 25 * row++ : 0);
-                    return entry.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration: Math.min(45, duration - delay), fill: 'backwards', easing: 'ease-out' });
-                });
-            }
-            else {
-                // interrupted 时 sampled 与 entries 一一对应；空串兜底只用于满足索引访问类型。
-                reveals.current = entries.map((entry, index) => entry.animate([{ opacity: sampled[index] ?? '' }, { opacity: 1 }], { duration: Math.min(120, duration), fill: 'backwards' }));
-            }
-        }
-        else if (!expanded) {
-            reveals.current = entries.map((entry, index) => entry.animate([{ opacity: sampled[index] ?? 1 }, { opacity: 0 }], { duration: duration * .3, fill: 'both', easing: 'ease-out' }));
-        }
+        moving.onfinish = () => {
+            if (animation.current !== moving)
+                return;
+            animation.current = null;
+            moving.cancel();
+            node.removeAttribute('data-viewport-menu-in-flight');
+            node.style.removeProperty('transform-origin');
+            delete inner.dataset.viewportMenuVisible;
+        };
         if (expanded && focus !== null)
             buttons.current[focus]?.focus({ preventScroll: true });
     }, [expanded, visible, expandedState.input]);
     useLayoutEffect(() => {
-        const node = menu.current, media = matchMedia(motionQuery);
-        const settle = () => stopMenuMotion(node, animation, reveals);
-        const onMotionChange = () => { if (media.matches || document.documentElement.dataset.motion === 'reduced')
-            settle(); };
-        const observer = new MutationObserver(onMotionChange);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
-        media.addEventListener('change', onMotionChange);
-        window.addEventListener('resize', settle);
-        return () => {
-            observer.disconnect();
-            media.removeEventListener('change', onMotionChange);
-            window.removeEventListener('resize', settle);
-            settle();
+        const node = menu.current, inner = root.current;
+        const settle = () => {
+            stopMenuMotion(node, animation);
+            if (inner)
+                delete inner.dataset.viewportMenuVisible;
         };
+        const onMotionChange = () => { if (panelMotionReduced())
+            settle(); };
+        const stop = watchPanelMotion(onMotionChange, settle);
+        return () => { stop(); settle(); };
     }, []);
     // 用实际预览容器计算缩放，不能用浏览器窗口宽度冒充 iframe 视口宽度。
     // 这里只订阅容器尺寸；缩放比例在渲染期由纯函数派生，模式与自定义宽度变化无需重新测量。
@@ -212,11 +198,10 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
       <span id="viewport-current-label" className="viewport-current-label">{current.name}</span>
       <Icon name="chevron-down" className="ui-icon viewport-current-chevron"/>
     </button>
-    <div id="viewport-options" className="viewport-options" ref={menu} hidden={!expanded} inert={!expanded} aria-hidden={!expanded} onFocusCapture={() => stopReveal(reveals)}>
-      <span className="viewport-menu-surface" aria-hidden="true" ref={surface}/>
-      <div className="viewport-menu-heading" data-viewport-reveal>预览宽度 <span>设备模拟</span></div>
+    <div id="viewport-options" className="viewport-options" ref={menu} hidden={!expanded} inert={!expanded} aria-hidden={!expanded}>
+      <div className="viewport-menu-heading">预览宽度 <span>设备模拟</span></div>
       <div role="group" aria-label="设备预览模式" className="viewport-preset-list">
-        {VIEWPORT_PRESETS.map((item, index) => <button key={item.mode} type="button" className="viewport-preset" data-viewport-reveal data-preview-size={item.mode} aria-pressed={mode === item.mode ? 'true' : 'false'} ref={el => { buttons.current[index] = el; }} onClick={event => choose(item.mode, event)}>
+        {VIEWPORT_PRESETS.map((item, index) => <button key={item.mode} type="button" className="viewport-preset" data-preview-size={item.mode} aria-pressed={mode === item.mode ? 'true' : 'false'} ref={el => { buttons.current[index] = el; }} onClick={event => choose(item.mode, event)}>
           <span className="viewport-preset-icon" aria-hidden="true"><Icon name={item.icon}/></span>
           <span className="viewport-preset-copy">
             <strong>{item.name}</strong><small>{item.detail}</small>
@@ -226,7 +211,7 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
           </span>
         </button>)}
       </div>
-      <form className="viewport-custom-form" data-viewport-reveal onSubmit={applyCustom}>
+      <form className="viewport-custom-form" onSubmit={applyCustom}>
         <label htmlFor="viewport-custom-input">自定义宽度</label>
         <div className="viewport-custom-row">
           <div className="viewport-custom-input-wrap">
@@ -239,7 +224,7 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
           {attempted && !valid ? '请输入 320–2560 之间的整数' : '支持 320–2560 px'}
         </small>
       </form>
-      <div className="viewport-menu-footer" data-viewport-reveal aria-live="polite">
+      <div className="viewport-menu-footer" aria-live="polite">
         <Icon name="monitor" aria-hidden="true"/>
         <span>{metrics ? Math.round(metrics.width) + ' px' : '—'}</span>
         <span className="viewport-menu-dot" aria-hidden="true">·</span>

@@ -9,7 +9,7 @@
  transition:background-color var(--motion-fast,120ms) ease,color var(--motion-fast,120ms) ease,border-color var(--motion-fast,120ms) ease,transform var(--motion-fast,120ms) var(--ease-out);
 }
 .topbar-search-action>.ui-icon{display:block;width:17px;height:17px;flex:none}
-.topbar-search-action:hover,.topbar-search-action[aria-expanded="true"]{
+.topbar-search-action:hover,.topbar-search-action[aria-expanded="true"],.topbar-search-action[data-search-visible="true"]{
  background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);
 }
 .topbar-search-action:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -62,7 +62,7 @@ html[data-motion="reduced"] .topbar-search-action:active{transform:none}
   display:block;width:13px;height:13px;flex:none;color:var(--muted);
   transition:transform var(--motion-base,160ms) var(--ease-out);
 }
-.viewport-controls.is-expanded .viewport-current-chevron{transform:rotate(180deg)}
+.viewport-controls:is(.is-expanded,[data-viewport-menu-visible]) .viewport-current-chevron{transform:rotate(180deg)}
 .viewport-controls .viewport-options {
   position:absolute;top:calc(100% + 8px);right:0;display:flex;flex-direction:column;
   width:238px;max-width:min(238px,calc(100vw - 20px));padding:7px;
@@ -70,15 +70,7 @@ html[data-motion="reduced"] .topbar-search-action:active{transform:none}
   box-shadow:var(--workbench-popover-shadow,0 18px 45px #15283222,0 3px 12px #1528320b);
   z-index:50;
 }
-/* The surface travels; menu controls retain their final hit rectangles. */
-.viewport-controls .viewport-options:has(>.viewport-menu-surface){
-  isolation:isolate;border-color:transparent;background:none;box-shadow:none;
-}
-.viewport-controls .viewport-menu-surface{
-  position:absolute;inset:-1px;z-index:-1;pointer-events:none;transform-origin:top left;
-  border:1px solid var(--line);border-radius:inherit;background:var(--surface);
-  box-shadow:var(--workbench-popover-shadow,0 18px 45px #15283222,0 3px 12px #1528320b);
-}
+/* 菜单本体带内容一起过渡；退场期间真实节点保持绘制，但已 hidden / inert / 不可点击。 */
 .viewport-controls .viewport-options[hidden]{display:none!important}
 .viewport-controls .viewport-options[aria-hidden="true"]{pointer-events:none}
 .viewport-controls .viewport-options[hidden][data-viewport-menu-in-flight]{display:flex!important}
@@ -163,7 +155,7 @@ html[data-motion="reduced"] .topbar-search-action:active{transform:none}
   outline:2px solid var(--focus);outline-offset:2px;
 }
 html[data-theme="dark"] .viewport-controls .viewport-current{background:var(--surface)}
-html[data-theme="dark"] .viewport-controls :is(.viewport-options:not(:has(>.viewport-menu-surface)),.viewport-menu-surface){
+html[data-theme="dark"] .viewport-controls .viewport-options{
   background:var(--surface);box-shadow:0 18px 48px #0009,0 2px 10px #0004;
 }
 @container preview-toolbar (max-width:375px){
@@ -176,10 +168,8 @@ html[data-theme="dark"] .viewport-controls :is(.viewport-options:not(:has(>.view
   .viewport-controls .viewport-current,
   .viewport-controls .viewport-preset,
   .viewport-controls .viewport-current-chevron{transition:none}
-  .viewport-controls .viewport-menu-surface{transform:none!important}
 }
 html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transition:none}
-html[data-motion="reduced"] .viewport-controls .viewport-menu-surface{transform:none!important}
 
 /* 设计风格有多个版本时才展示，保持与设备选择器同高。 */
 .topbar .select-field--version{flex:0 1 174px;width:174px;min-width:116px;max-width:174px;z-index:18}

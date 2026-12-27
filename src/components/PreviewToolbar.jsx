@@ -5,7 +5,7 @@ import { ViewportSwitcher } from './ViewportSwitcher.jsx';
 export { ViewportSwitcher }; // 兼容工作台组件展厅既有导入路径
 import { Icon, WorkbenchSelect } from './WorkbenchSelect.jsx';
 import { githubSourceLink } from '../../assets/core/github-source-link.js';
-export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, loading, error, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId = 'original', onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen = false, onParameters, parametersOpen = false, onCopyText, notify }) {
+export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, loading, error, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId = 'original', onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen = false, searchVisible = searchOpen, onParameters, parametersOpen = false, onCopyText, notify }) {
     // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
     const [favoritePulse, setFavoritePulse] = useState(0);
     const kind = asset ? (labels[asset.type] || asset.type) + ' · ' +
@@ -32,7 +32,7 @@ export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, 
       <ViewportSwitcher mode={previewMode} customWidth={customWidth} onChange={onChangePreview} onCustomWidth={onCustomWidth} stageElement={stageElement} visible={asset?.source === 'local'}/>
       {(asset?.privateViews?.length) && <WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId || 'archive'} onChange={onPrivateView} options={[{ value: 'archive', label: '历史与源码' }, ...(asset.privateViews || []).map(v => ({ value: v.id, label: v.label || v.id }))]} icon="layers" className="select-field--version"/>}
       {versions.length > 0 && <WorkbenchSelect id="asset-version" label="切换设计版本" value={versionId} onChange={onChangeVersion} options={versionOptions} icon="layers" className="select-field--version"/>}
-      <button id="preview-search" className="topbar-search-action" type="button" aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K" aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={searchOpen} onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
+      <button id="preview-search" className="topbar-search-action" type="button" aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K" aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={searchOpen} data-search-visible={searchVisible ? 'true' : 'false'} onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
       {onParameters && <button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>
       <div className="topbar-actions">

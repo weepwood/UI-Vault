@@ -206,59 +206,84 @@ def capture_all(browser, origin, directory):
 
 
 def verify_viewport_menu_motion(browser, origin):
-    """The real anchored menu reverses from the current frame, without moving the iframe."""
+    """锚定菜单：真实面板带内容一起过渡，首帧内容可见、反向连续、按钮不被遮挡。"""
     context = browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="no-preference")
     try:
         page = context.new_page()
         page.goto(origin+"?asset=editor-shell", wait_until="domcontentloaded")
         trigger=page.locator("#viewport-current")
         panel=page.locator("#viewport-options")
-        surface=panel.locator(".viewport-menu-surface")
         trigger.wait_for(state="visible")
         page.evaluate("window.menuFrame=document.querySelector('#preview-stage iframe')")
-        # Make both interrupted transitions deterministic without evaluating through a fixed delay.
         sample=page.evaluate("""async () => {
           const trigger=document.querySelector('#viewport-current'),panel=document.querySelector('#viewport-options');
-          const surface=panel.querySelector('.viewport-menu-surface'),hot=panel.querySelector('.viewport-preset');
+          const hot=panel.querySelector('.viewport-preset');
           const click=()=>trigger.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
           const frame=()=>new Promise(requestAnimationFrame);
-          const pauseAt=async time=>{
-            const motion=surface.getAnimations()[0];
-            motion.pause(); await motion.ready; motion.currentTime=time;
-            return getComputedStyle(surface).transform;
-          };
+          const read=()=>({transform:getComputedStyle(panel).transform,opacity:Number(getComputedStyle(panel).opacity)});
+          const at=async time=>{const m=panel.getAnimations()[0];if(!m)throw Error('Missing panel motion');m.pause();await m.ready;m.currentTime=time;return read();};
+          const anchorHit=()=>{const r=trigger.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return Boolean(hit&&(hit===trigger||trigger.contains(hit)));};
+          const plate=Boolean(panel.querySelector('.viewport-menu-surface'));
           click(); await frame();
-          const staticHot=hot.getBoundingClientRect();
-          const opening=surface.getAnimations()[0];
-          const settings=opening.effect.getTiming();
-          const rows=[...panel.querySelectorAll('.viewport-preset')].map(row=>row.getAnimations()[0].effect.getTiming().delay);
-          const from=await pauseAt(74);
+          const opening=panel.getAnimations()[0];
+          const timing=opening.effect.getTiming();
+          const extraAnimations=[...panel.querySelectorAll('*')].reduce((n,node)=>n+node.getAnimations().length,0);
+          const start=await at(0);
+          const anchorAtStart=anchorHit();
+          const quarter=await at(timing.duration*.25);
+          const contentOpacity=Number(getComputedStyle(hot).opacity);
+          const from=await at(timing.duration*.4);
           click(); await frame();
-          const reverse=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
-          const closed=panel.inert && trigger.getAttribute('aria-expanded')==='false';
-          const closeFrame=await pauseAt(65);
-          const stable=hot.getBoundingClientRect();
+          const closing=panel.getAnimations()[0];
+          const closingTiming=closing.effect.getTiming();
+          const closingFrame=closing.effect.getKeyframes()[0];
+          const reverse={transform:closingFrame.transform,opacity:Number(closingFrame.opacity)};
+          const closed=panel.inert&&trigger.getAttribute('aria-expanded')==='false';
+          const leave=await at(65);
           click(); await frame();
-          const resumed=surface.getAnimations()[0].effect.getKeyframes()[0].transform;
-          return {from,reverse,closeFrame,resumed,closed,rows,stableHits:staticHot.left===stable.left&&staticHot.top===stable.top,duration:settings.duration,ease:settings.easing,same:panel===document.querySelector('#viewport-options')};
+          const reopening=panel.getAnimations()[0];
+          const reopeningFrame=reopening.effect.getKeyframes()[0];
+          const resumed={transform:reopeningFrame.transform,opacity:Number(reopeningFrame.opacity)};
+          reopening.finish(); await frame(); await frame();
+          const afterFinish={animations:panel.getAnimations().length,inFlight:panel.hasAttribute('data-viewport-menu-in-flight'),
+            visible:!panel.hidden,menuVisible:document.querySelector('#viewport-controls').dataset.viewportMenuVisible??null};
+          const settledHot=hot.getBoundingClientRect(),settledPanel=panel.getBoundingClientRect();
+          return {plate,start,anchorAtStart,quarter,contentOpacity,extraAnimations,from,reverse,
+            closingDuration:closingTiming.duration,closingEase:closingTiming.easing,closed,leave,resumed,afterFinish,
+            stableHot:{width:settledHot.width,height:settledHot.height,
+              inside:settledHot.left>=settledPanel.left-1&&settledHot.right<=settledPanel.right+1&&
+                settledHot.top>=settledPanel.top-1&&settledHot.bottom<=settledPanel.bottom+1},
+            duration:timing.duration,ease:timing.easing,
+            same:panel===document.querySelector('#viewport-options'),hitAnchor:anchorHit()};
         }""")
-        assert sample["same"] and sample["closed"] and sample["stableHits"], sample
-        assert sample["from"]==sample["reverse"] and sample["closeFrame"]==sample["resumed"], sample
-        assert sample["duration"]==240 and sample["rows"]==[120,145,170,195], sample
-        assert sample["ease"]=="cubic-bezier(0.32, 0.72, 0, 1)", sample
+        assert not sample["plate"], sample
+        assert sample["same"] and sample["closed"] and sample["stableHot"]["width"]>40 and sample["stableHot"]["height"]>20, sample
+        assert sample["stableHot"]["inside"], sample
+        assert sample["duration"]==180 and sample["ease"]=="cubic-bezier(0.2, 0.8, 0.2, 1)", sample
+        assert sample["closingDuration"]==130 and sample["closingEase"]=="cubic-bezier(0.4, 0, 1, 1)", sample
+        assert sample["extraAnimations"]==0 and sample["contentOpacity"]==1, sample
+        assert sample["anchorAtStart"] and sample["hitAnchor"], sample
+        assert sample["start"]["opacity"]<0.05 and sample["quarter"]["opacity"]>0.5, sample
+        assert sample["start"]["transform"]!="none" and sample["start"]["transform"]!=sample["quarter"]["transform"], sample
+        assert sample["from"]["transform"]==sample["reverse"]["transform"], sample
+        assert abs(sample["from"]["opacity"]-sample["reverse"]["opacity"])<0.01, sample
+        assert sample["leave"]["transform"]==sample["resumed"]["transform"], sample
+        assert abs(sample["leave"]["opacity"]-sample["resumed"]["opacity"])<0.01, sample
+        assert sample["afterFinish"]=={"animations":0,"inFlight":False,"visible":True,"menuVisible":None}, sample
         expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
         settled=panel.evaluate("""panel=>{
-          const box=panel.getBoundingClientRect(),plate=panel.querySelector('.viewport-menu-surface').getBoundingClientRect();
-          const button=document.getElementById('viewport-current').getBoundingClientRect();
-          return {width:box.width,gap:box.top-button.bottom,edge:Math.abs(plate.right-box.right)};
+          const box=panel.getBoundingClientRect(),button=document.getElementById('viewport-current').getBoundingClientRect();
+          return {width:box.width,gap:box.top-button.bottom,border:getComputedStyle(panel).borderTopWidth,
+            background:getComputedStyle(panel).backgroundColor};
         }""")
-        assert settled=={"width":238,"gap":8,"edge":0},settled
+        assert settled["width"]==238 and settled["gap"]==8 and settled["border"]=="1px", settled
+        assert settled["background"]!="rgba(0, 0, 0, 0)", settled
         trigger.press("Escape")
         expect(trigger).to_be_focused()
         expect(panel).to_be_hidden()
         trigger.press("ArrowDown")
         expect(panel.locator('[data-preview-size="fluid"]')).to_be_focused()
-        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==180
+        assert panel.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==150
         for _ in range(4):
             page.keyboard.press("Tab")
         expect(panel.locator("#viewport-custom-input")).to_be_focused()
@@ -269,9 +294,13 @@ def verify_viewport_menu_motion(browser, origin):
         expect(panel).to_be_hidden()
         assert page.evaluate("window.menuFrame===document.querySelector('#preview-stage iframe')")
         trigger.click()
-        expect(panel).to_have_attribute("data-viewport-menu-in-flight", "")
+        assert panel.evaluate("node => node.getAnimations().length")==1
+        assert panel.evaluate("node => node.style.transformOrigin")!=""
         page.set_viewport_size({"width":1320,"height":850})
-        expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
+        page.wait_for_function("() => !document.querySelector('#viewport-options').getAnimations().length")
+        assert panel.evaluate("node => node.style.transformOrigin")==""
+        assert panel.get_attribute("data-viewport-menu-in-flight") is None
+        assert panel.evaluate("node => document.querySelector('#viewport-controls').dataset.viewportMenuVisible ?? null") is None
         expect(panel).to_be_visible()
         trigger.press("Escape")
         expect(panel).to_be_hidden()
@@ -284,7 +313,8 @@ def verify_viewport_menu_motion(browser, origin):
                 page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
             trigger.press("Enter")
             expect(panel).to_be_visible()
-            assert not surface.evaluate("node => node.getAnimations().length"), policy
+            assert not panel.evaluate("node => node.getAnimations().length"), policy
+            assert not panel.evaluate("node => [...node.querySelectorAll('*')].some(child=>child.getAnimations().length)"), policy
             assert panel.get_attribute("data-viewport-menu-in-flight") is None
             trigger.press("Escape")
             expect(panel).to_be_hidden()
@@ -297,9 +327,8 @@ def verify_viewport_menu_motion(browser, origin):
         page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
         trigger=page.locator("#viewport-current")
         panel=page.locator("#viewport-options")
-        surface=panel.locator(".viewport-menu-surface")
         trigger.tap()
-        assert surface.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==360
+        assert panel.evaluate("node => node.getAnimations()[0]?.effect.getTiming().duration")==280
         expect(panel).not_to_have_attribute("data-viewport-menu-in-flight", "")
         box=panel.bounding_box()
         assert box and box["x"]>=0 and box["x"]+box["width"]<=390,box
@@ -423,6 +452,112 @@ def verify_dialog_tab_motion(browser, origin):
             context.close()
 
 
+def verify_dialog_close_motion(browser, origin):
+    """项目说明弹窗先播放 140ms 淡出下移再 close：Escape 与点击遮罩共用退场，焦点在收尾后归还。"""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="no-preference")
+    try:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        trigger=page.locator("#preview-info")
+        dialog=page.locator("#project-dialog")
+        def open_dialog():
+            trigger.click()
+            dialog.wait_for(state="visible")
+            dialog.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+        def watch_close():
+            page.evaluate("""() => {
+              const root=document.querySelector('#project-dialog');
+              window.__dialogClose=null;
+              const observer=new MutationObserver(()=>{
+                if(!root.hasAttribute('data-dialog-closing'))return;
+                const animation=root.getAnimations()[0];
+                if(animation){animation.pause();window.__dialogClose=animation;}
+                observer.disconnect();
+              });
+              observer.observe(root,{attributes:true,attributeFilter:['data-dialog-closing']});
+            }""")
+        open_dialog()
+        assert dialog.evaluate("el => el.contains(document.activeElement)"), "打开后焦点应位于弹窗内"
+        # 手势被系统取消（例如触摸滚动）只清空遮罩按下记录，不等同于原生 dialog 的 cancel。
+        dialog.evaluate("""async el => {
+          for (const type of ['pointerdown','pointercancel','pointerup'])
+            el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',isPrimary:true,clientX:4,clientY:4,bubbles:true}));
+          await new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        }""")
+        assert dialog.evaluate("el => el.open && !el.hasAttribute('data-dialog-closing')"), "取消手势不应关闭弹窗"
+        watch_close()
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => Boolean(window.__dialogClose)")
+        sample=dialog.evaluate("""async (dialog)=>{
+          const animation=window.__dialogClose,trigger=document.querySelector('#preview-info');
+          const frame=()=>new Promise(requestAnimationFrame);
+          const read=()=>({opacity:Number(getComputedStyle(dialog).opacity),transform:getComputedStyle(dialog).transform});
+          animation.currentTime=0;
+          const timing=animation.effect.getTiming(),start=read();
+          const closing=dialog.hasAttribute('data-dialog-closing');
+          const focusHeld=dialog.contains(document.activeElement)&&document.activeElement!==trigger;
+          animation.currentTime=timing.duration*.5;
+          const middle=read(),stillOpen=dialog.open;
+          animation.finish();
+          for(let i=0;i<60&&(dialog.open||dialog.hasAttribute('data-dialog-closing')||
+            dialog.dataset.stableHeight||dialog.style.height);i++)await frame();
+          for(let i=0;i<40&&document.activeElement!==trigger;i++)await frame();
+          return {duration:timing.duration,easing:timing.easing,fill:timing.fill,start,middle,closing,focusHeld,stillOpen,
+            open:dialog.open,closingAfter:dialog.hasAttribute('data-dialog-closing'),
+            stableHeight:Boolean(dialog.dataset.stableHeight),heightStyle:dialog.style.height,
+            focusReturned:document.activeElement===trigger};
+        }""")
+        assert sample["duration"]==140 and sample["easing"]=="cubic-bezier(0.4, 0, 1, 1)", sample
+        assert sample["fill"]=="both" and sample["closing"] and sample["stillOpen"] and sample["focusHeld"], sample
+        assert sample["start"]["opacity"]==1, sample
+        assert sample["start"]["transform"] in ("none","matrix(1, 0, 0, 1, 0, 0)"), sample
+        assert 0<sample["middle"]["opacity"]<1, sample
+        assert sample["middle"]["transform"] not in ("none","matrix(1, 0, 0, 1, 0, 0)"), sample
+        assert not sample["open"] and not sample["closingAfter"] and not sample["stableHeight"], sample
+        assert sample["heightStyle"]=="" and sample["focusReturned"], sample
+        expect(dialog).to_be_hidden()
+        # 点击遮罩与点击关闭按钮走同一退场路径。
+        open_dialog()
+        watch_close()
+        page.mouse.click(4,4)
+        page.wait_for_function("() => Boolean(window.__dialogClose)")
+        backdrop=dialog.evaluate("""(dialog)=>{
+          const timing=window.__dialogClose.effect.getTiming();
+          const closing=dialog.hasAttribute('data-dialog-closing');
+          window.__dialogClose.finish();
+          return {duration:timing.duration,easing:timing.easing,closing};
+        }""")
+        assert backdrop=={"duration":140,"easing":"cubic-bezier(0.4, 0, 1, 1)","closing":True}, backdrop
+        expect(dialog).to_be_hidden()
+        expect(trigger).to_be_focused()
+        # 系统与站点减少动效都即时关闭，不播放退场动画、不写入 closing 标记。
+        for policy in ("system","site"):
+            if policy=="system":
+                page.emulate_media(reduced_motion="reduce")
+            else:
+                page.emulate_media(reduced_motion="no-preference")
+                page.evaluate("document.documentElement.dataset.motion='reduced'")
+            open_dialog()
+            page.evaluate("""() => {
+              window.__dialogClosingSeen=false;
+              const root=document.querySelector('#project-dialog');
+              window.__dialogObserver=new MutationObserver(()=>{
+                if(root.hasAttribute('data-dialog-closing'))window.__dialogClosingSeen=true;
+              });
+              window.__dialogObserver.observe(root,{attributes:true,attributeFilter:['data-dialog-closing']});
+            }""")
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden")
+            expect(trigger).to_be_focused()
+            assert not page.evaluate("window.__dialogClosingSeen"), policy
+            page.evaluate("window.__dialogObserver.disconnect()")
+        assert not errors, errors
+        print("项目说明弹窗退场：140ms 下移淡出、遮罩同路径、焦点归还与减少动效即时关闭通过。",flush=True)
+    finally:
+        context.close()
+
+
 def verify_react_interactions(browser, origin):
     """同一 Chromium 会话验证 React 状态、iframe 保留、Dialog 和设置持久化。"""
     context = browser.new_context(
@@ -538,9 +673,9 @@ def verify_react_interactions(browser, origin):
         search_panel = page.locator("#compact-search-dialog")
         search_panel.wait_for(state="visible")
         assert search_panel.bounding_box()["width"] >= 680, "搜索面板桌面宽度未扩大"
-        # 模糊应用在单层遮罩，不叠在文字阅读面；阅读面必须保持不透明。
+        # 模糊只由独立遮罩层承担，不压在文字阅读面上；搜索面板本体保持不透明。
         assert search_panel.evaluate("""el=>{
-            const panel=getComputedStyle(el), veil=getComputedStyle(el.closest('.command-palette-overlay'));
+            const panel=getComputedStyle(el), veil=getComputedStyle(el.parentElement.querySelector('.command-palette-veil'));
             const probe=document.createElement('canvas').getContext('2d');
             probe.fillStyle=panel.backgroundColor;
             probe.fillRect(0,0,1,1);
@@ -1228,8 +1363,8 @@ def verify_rare_interactions(browser, origin):
 
 
 def verify_directory_filter_motion(browser, origin):
-    """Preserve filter placement, anchors and keyboard semantics through reversals."""
-    for touch, width, duration in ((False,1440,240),(True,390,360)):
+    """目录筛选在真实文档流中过渡高度与内容：无空白底板、语义即时、反向连续、降级即时。"""
+    for touch, width, open_duration, close_duration in ((False,1440,200,140),(True,390,300,200)):
         context=browser.new_context(viewport={"width":width,"height":844},
                                     is_mobile=touch,has_touch=touch,reduced_motion="no-preference")
         page=context.new_page()
@@ -1242,64 +1377,133 @@ def verify_directory_filter_motion(browser, origin):
             if touch:
                 page.wait_for_function("""() => document.querySelector('#library-rail').getAnimations().length===0""")
             panel=page.locator("#directory-facets")
-            surface=page.locator(".directory-facet-surface")
+            row_before=page.locator("#gallery .project-row").first.bounding_box()["y"]
             button.tap() if touch else button.click()
-            sample=button.evaluate("""async (trigger,{touch,duration})=>{
+            sample=button.evaluate("""async (trigger,{touch,rowBefore})=>{
               const form=document.querySelector('#directory-facets');
-              const plate=document.querySelector('.directory-facet-surface');
               const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
-              const next=()=>new Promise(requestAnimationFrame);
-              const pause=async time=>{
-                const a=plate.getAnimations()[0];
-                if(!a)throw Error('Filter surface did not animate');
-                a.pause();await a.ready;a.currentTime=time;return a;
+              const frame=()=>new Promise(requestAnimationFrame);
+              const numbers=value=>String(value).match(/-?\\d*\\.?\\d+(?:e[-+]?\\d+)?/gi)?.map(Number)??[];
+              const sameMatrix=(a,b)=>{
+                if(a===b)return true;
+                if(a==='none'||b==='none')return a===b;
+                const x=numbers(a),y=numbers(b);
+                return x.length===y.length&&x.every((n,i)=>Math.abs(n-y[i])<0.003);
               };
-              const click=()=>trigger.dispatchEvent(new PointerEvent('click',{
-                bubbles:true,detail:1,pointerType:touch?'touch':'mouse'
-              }));
-              const enter=await pause(0);
-              const start=box(trigger),first=box(plate),formRest=box(form);
-              enter.currentTime=duration*.24;
-              const mid=box(plate),stable=box(form),alpha=getComputedStyle(form).opacity;
-              click();await next();
-              const leave=await pause(0);
-              const reverse=box(plate),outgoing=box(form),disabled=form.hidden&&form.inert;
-              leave.currentTime=duration*.25;
-              const beforeReopen=box(plate);
-              click();await next();
-              const reopened=await pause(0);
-              const reentry=box(plate);
-              reopened.currentTime=duration;
-              const last=box(plate);
-              reopened.finish();await next();await next();
-              return {start,first,formRest,mid,stable,alpha,reverse,outgoing,disabled,beforeReopen,reentry,last,
-                duration:enter.effect.getTiming().duration, settled:plate.hidden};
-            }""",{"touch":touch,"duration":duration})
-            assert sample["duration"]==duration and sample["disabled"] and sample["settled"], sample
-            assert sample["alpha"]=="0", sample
-            for a,b in (("start","first"),("formRest","stable"),("formRest","outgoing"),
-                        ("mid","reverse"),("beforeReopen","reentry"),("last","formRest")):
-                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+              const read=()=>{
+                const style=getComputedStyle(form);
+                return {height:form.getBoundingClientRect().height,opacity:Number(style.opacity),transform:style.transform,
+                  marginTop:style.marginTop,paddingTop:style.paddingTop,paddingBottom:style.paddingBottom,borderTopWidth:style.borderTopWidth};
+              };
+              const sameState=(a,b)=>Math.abs(a.height-b.height)<1&&Math.abs(a.opacity-b.opacity)<0.03&&
+                sameMatrix(a.transform,b.transform)&&
+                ['marginTop','paddingTop','paddingBottom','borderTopWidth'].every(key=>Math.abs(parseFloat(a[key])-parseFloat(b[key]))<0.05);
+              const rowTop=()=>{const row=document.querySelector('#gallery .project-row');return row?row.getBoundingClientRect().top:null;};
+              const plate=Boolean(document.querySelector('.directory-facet-surface'));
+              const widthBefore=box(form)[2];
+              const enter=form.getAnimations()[0];
+              if(!enter)throw Error('Filter form did not animate');
+              enter.pause();await enter.ready;enter.currentTime=0;
+              const openTiming=enter.effect.getTiming(),target=enter.effect.target===form;
+              const start=read();
+              enter.currentTime=openTiming.duration*.25;
+              const quarter=read(),rowQuarter=rowTop();
+              const animatingDuringOpen=form.hasAttribute('data-directory-animating');
+              const heldDuringOpen=trigger.dataset.filterVisible??null;
+              const click=()=>trigger.dispatchEvent(new PointerEvent('click',{bubbles:true,detail:1,pointerType:touch?'touch':'mouse'}));
+              click();await frame();
+              const leave=form.getAnimations()[0];
+              if(!leave)throw Error('Filter form did not animate on close');
+              leave.pause();await leave.ready;leave.currentTime=0;
+              const closeTiming=leave.effect.getTiming();
+              const leaveStart=read();
+              const closed=form.hidden&&form.inert&&form.getAttribute('aria-hidden')==='true';
+              const buttonHeld=trigger.getAttribute('aria-expanded')==='false'&&trigger.dataset.filterVisible==='true';
+              leave.currentTime=closeTiming.duration*.25;
+              const outgoing=read();
+              click();await frame();
+              const reopened=form.getAnimations()[0];
+              if(!reopened)throw Error('Filter form did not animate on reopen');
+              reopened.pause();await reopened.ready;reopened.currentTime=0;
+              const reopenTiming=reopened.effect.getTiming();
+              const reentry=read();
+              reopened.finish();await frame();await frame();
+              const settled={animations:form.getAnimations().length,animating:form.hasAttribute('data-directory-animating'),
+                hidden:form.hidden,filterVisible:trigger.dataset.filterVisible??null,box:box(form),opacity:Number(getComputedStyle(form).opacity)};
+              return {plate,target,rowBefore,rowQuarter,rowAfter:rowTop(),widthBefore,start,quarter,leaveStart,outgoing,reentry,
+                animatingDuringOpen,heldDuringOpen,closed,buttonHeld,settled,
+                openDuration:openTiming.duration,openEase:openTiming.easing,closeDuration:closeTiming.duration,
+                closeEase:closeTiming.easing,reopenDuration:reopenTiming.duration,reopenEase:reopenTiming.easing,
+                restart:sameState(quarter,leaveStart),continuous:sameState(outgoing,reentry)};
+            }""",{"touch":touch,"rowBefore":row_before})
+            assert not sample["plate"] and sample["target"], sample
+            assert sample["openDuration"]==open_duration and sample["reopenDuration"]==open_duration, sample
+            assert sample["closeDuration"]==close_duration, sample
+            assert sample["openEase"]=="cubic-bezier(0.2, 0.8, 0.2, 1)", sample
+            assert sample["closeEase"]=="cubic-bezier(0.4, 0, 1, 1)", sample
+            # 首帧从 0 高度/透明起始，25% 时内容已可见且在真实文档流中让位。
+            assert sample["start"]["height"]<0.5 and sample["start"]["opacity"]<0.01, sample
+            assert sample["quarter"]["height"]>0 and 0.3<sample["quarter"]["opacity"]<1, sample
+            assert sample["quarter"]["transform"]!="none", sample
+            assert sample["animatingDuringOpen"] and sample["heldDuringOpen"]=="true", sample
+            assert abs(sample["quarter"]["height"]-sample["settled"]["box"][3])>1, sample
+            assert sample["rowBefore"] is not None, sample
+            assert sample["rowBefore"]+1<sample["rowQuarter"]<sample["rowAfter"]-1, sample
+            # 关闭：语义立即隐藏，但退场动画继续把真实内容收回，按钮激活态保持到动画结束。
+            assert sample["closed"] and sample["buttonHeld"], sample
+            assert sample["restart"] and sample["continuous"], sample
+            assert sample["settled"]["hidden"] is False and sample["settled"]["animating"] is False, sample
+            assert sample["settled"]["animations"]==0 and sample["settled"]["filterVisible"] is None, sample
+            assert sample["settled"]["opacity"]==1, sample
+            assert abs(sample["settled"]["box"][2]-sample["widthBefore"])<1, sample
+            rest_height=sample["settled"]["box"][3]
+            assert rest_height>sample["quarter"]["height"]+1, sample
             source=page.locator("#source-filter")
-            source.select_option("local")
             source.focus()
             source.press("Escape")
             assert button.get_attribute("aria-expanded")=="false"
             assert button.evaluate("el => el===document.activeElement")
-            assert surface.evaluate("el => el.getAnimations()[0].effect.getTiming().duration")==180
-            page.emulate_media(reduced_motion="reduce")
-            surface.wait_for(state="hidden")
+            keyboard=panel.evaluate("""form=>{
+              const a=form.getAnimations()[0];
+              if(!a)throw Error('Missing keyboard close motion');
+              const timing=a.effect.getTiming();
+              return {duration:timing.duration,easing:timing.easing,animating:form.hasAttribute('data-directory-animating'),
+                inert:form.inert,hidden:form.hidden,held:document.querySelector('.directory-filter-toggle').dataset.filterVisible??null};
+            }""")
+            assert keyboard=={"duration":100,"easing":"cubic-bezier(0.4, 0, 1, 1)","animating":True,"inert":True,"hidden":True,"held":"true"}, keyboard
             panel.wait_for(state="hidden")
+            assert button.get_attribute("data-filter-visible") is None
+            assert abs(page.locator("#gallery .project-row").first.bounding_box()["y"]-sample["rowBefore"])<1
+            assert not panel.evaluate("form => form.getAnimations().length")
+            button.focus()
+            button.press("Enter")
+            opened=panel.evaluate("""form=>{
+              const a=form.getAnimations()[0];
+              if(!a)throw Error('Missing keyboard open motion');
+              const timing=a.effect.getTiming();
+              return {duration:timing.duration,easing:timing.easing,animating:form.hasAttribute('data-directory-animating')};
+            }""")
+            assert opened=={"duration":160,"easing":"cubic-bezier(0.2, 0.8, 0.2, 1)","animating":True}, opened
+            panel.wait_for(state="visible")
+            page.wait_for_function("!document.querySelector('#directory-facets').hasAttribute('data-directory-animating')")
+            assert button.get_attribute("data-filter-visible") is None
+            page.emulate_media(reduced_motion="reduce")
+            button.click()
+            panel.wait_for(state="hidden")
+            assert not panel.evaluate("form => form.getAnimations().length")
+            assert button.get_attribute("data-filter-visible") is None
             button.click()
             panel.wait_for(state="visible")
-            assert surface.get_attribute("hidden") is not None
+            assert panel.get_attribute("data-directory-animating") is None
+            assert not panel.evaluate("form => form.getAnimations().length")
             page.emulate_media(reduced_motion="no-preference")
             page.evaluate("document.documentElement.dataset.motion='reduced'")
             button.click()
             panel.wait_for(state="hidden")
-            assert surface.get_attribute("hidden") is not None
+            assert not panel.evaluate("form => form.getAnimations().length")
         finally:
             context.close()
+    print("目录筛选动效：无空白底板、首帧内容可见、反向连续与减少动效即时降级通过。",flush=True)
 
 
 def verify_directory_facets(browser, origin):
@@ -3441,8 +3645,10 @@ def verify_topbar_alignment(browser, origin):
 
 
 def verify_search_palette_motion(browser, origin):
-    """Ensure the search shell reverses on the same node without relocating input or focus."""
-    for mode, width, duration in (("pointer",1440,280),("keyboard",1440,200),("touch",390,420)):
+    """搜索面板本体带内容从触发按钮中心展开与收回：无空白底板、首帧内容可见、反向连续、降级即时。"""
+    for mode, width, open_duration, close_duration in (
+        ("pointer",1440,200,150),("keyboard",1440,160,120),("touch",390,320,220)
+    ):
         context=browser.new_context(viewport={"width":width,"height":844},
                                     is_mobile=mode=="touch",has_touch=mode=="touch",
                                     reduced_motion="no-preference")
@@ -3460,61 +3666,122 @@ def verify_search_palette_motion(browser, origin):
                 trigger.tap()
             else:
                 trigger.click()
-            sample=panel.evaluate("""async (panel,duration)=>{
-              const surface=panel.querySelector('.command-palette-surface'),overlay=panel.parentElement;
-              const input=panel.querySelector('input'),anchor=document.querySelector('#preview-search');
-              const box=node=>{const {left,top,width,height}=node.getBoundingClientRect();return [left,top,width,height];};
-              const pause=async time=>{
-                const animation=surface.getAnimations()[0];
-                if(!animation)throw Error('Missing surface motion');
-                animation.pause();await animation.ready;animation.currentTime=time;
-                return animation;
+            sample=panel.evaluate("""async (panel,{openDuration,closeDuration})=>{
+              const overlay=panel.parentElement,input=panel.querySelector('input'),trigger=document.querySelector('#preview-search');
+              const numbers=value=>String(value).match(/-?\\d*\\.?\\d+(?:e[-+]?\\d+)?/gi)?.map(Number)??[];
+              const sameMatrix=(a,b)=>{
+                if(a===b)return true;
+                if(a==='none'||b==='none')return a===b;
+                const x=numbers(a),y=numbers(b);
+                return x.length===y.length&&x.every((n,i)=>Math.abs(n-y[i])<0.003);
               };
+              const read=()=>({transform:getComputedStyle(panel).transform,opacity:Number(getComputedStyle(panel).opacity)});
               const frame=()=>new Promise(requestAnimationFrame);
-              const enter=await pause(0);
-              const first=box(surface),start=box(anchor),inputPosition=box(input);
-              enter.currentTime=duration*.24;
-              const middle=box(surface),inputStable=box(input).every((x,i)=>Math.abs(x-inputPosition[i])<0.2);
+              const plate=Boolean(panel.querySelector('.command-palette-surface')??overlay.querySelector('.command-palette-surface'));
+              const enter=panel.getAnimations()[0];
+              if(!enter)throw Error('Missing panel motion');
+              enter.pause();await enter.ready;enter.currentTime=0;
+              const openTiming=enter.effect.getTiming(),target=enter.effect.target===panel;
+              const box=panel.getBoundingClientRect(),anchor=trigger.getBoundingClientRect();
+              // 由当前缩放矩阵反推未变换位置，再核对 transform-origin 是否就是触发按钮中心。
+              const matrix=numbers(getComputedStyle(panel).transform);
+              const scaleX=matrix[0]??1,scaleY=matrix[3]??1,translateX=matrix[4]??0,translateY=matrix[5]??0;
+              const origin=getComputedStyle(panel).transformOrigin.split(' ').map(parseFloat);
+              const expectedOrigin=[
+                (anchor.left+anchor.width/2+translateX-box.left)/scaleX,
+                (anchor.top+anchor.height/2+translateY-box.top)/scaleY
+              ];
+              const originMatches=Math.abs(origin[0]-expectedOrigin[0])<1&&Math.abs(origin[1]-expectedOrigin[1])<1;
+              const start=read();
+              const content=panel.querySelector('.command-palette-listcard');
+              const movingDuring=overlay.hasAttribute('data-search-moving');
+              const triggerDuring=trigger.dataset.searchVisible;
               const focused=document.activeElement===input;
+              const offset={x:input.offsetLeft,y:input.offsetTop,w:input.offsetWidth,h:input.offsetHeight};
+              enter.currentTime=openTiming.duration*.25;
+              const quarter=read();
+              const contentOpacity=Number(getComputedStyle(content).opacity);
+              const layoutStable=input.offsetLeft===offset.x&&input.offsetTop===offset.y&&
+                input.offsetWidth===offset.w&&input.offsetHeight===offset.h;
+              enter.currentTime=openTiming.duration*.4;
+              const middle=read();
               input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true,isComposing:true}));
               const imeKeptOpen=overlay.dataset.searchOpen==='true';
               input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
               await frame();
-              const leave=await pause(0);
-              const reverse=box(surface),inert=overlay.inert;
-              leave.currentTime=duration*.25;
-              const beforeReopen=box(surface);
+              const closing=panel.getAnimations()[0];
+              if(!closing)throw Error('Missing close motion');
+              closing.pause();await closing.ready;closing.currentTime=0;
+              const closeTiming=closing.effect.getTiming();
+              const closeFirst=closing.effect.getKeyframes()[0];
+              const reverse={transform:closeFirst.transform,opacity:Number(closeFirst.opacity)};
+              const semanticClosed=overlay.dataset.searchOpen==='false'&&overlay.inert&&overlay.getAttribute('aria-hidden')==='true';
+              const buttonHeld=trigger.dataset.searchVisible==='true'&&trigger.getAttribute('aria-expanded')==='false';
+              closing.currentTime=closeTiming.duration*.25;
+              const beforeReopen=read();
               document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
               await frame();
-              const reopened=await pause(0);
-              const reopen=box(surface);
-              reopened.finish();
-              await frame();await frame();
-              return {start,first,middle,reverse,beforeReopen,reopen,focused,inert,inputStable,imeKeptOpen,
-                sameNode:document.querySelector('.command-palette-surface')===surface,
-                duration:enter.effect.getTiming().duration,focusReturned:document.activeElement===input};
-            }""",duration)
-            assert sample["duration"]==duration and sample["sameNode"], sample
-            assert all(sample[k] for k in ("focused","inert","inputStable","imeKeptOpen","focusReturned")), sample
-            for a,b in (("start","first"),("middle","reverse"),("beforeReopen","reopen")):
-                assert all(abs(x-y)<1 for x,y in zip(sample[a],sample[b])), sample
+              const reopened=panel.getAnimations()[0];
+              if(!reopened)throw Error('Missing reopen motion');
+              reopened.pause();await reopened.ready;reopened.currentTime=0;
+              const reopenTiming=reopened.effect.getTiming();
+              const reentered=read();
+              reopened.finish();await frame();await frame();
+              const settled={animations:panel.getAnimations().length,moving:overlay.hasAttribute('data-search-moving'),
+                origin:panel.style.transformOrigin,triggerVisible:trigger.dataset.searchVisible,focused:document.activeElement===input};
+              return {plate,target,originMatches,start,quarter,contentOpacity,layoutStable,focused,movingDuring,triggerDuring,
+                imeKeptOpen,middle,reverse,semanticClosed,buttonHeld,beforeReopen,reentered,settled,
+                openDuration:openTiming.duration,openEase:openTiming.easing,closeDuration:closeTiming.duration,
+                closeEase:closeTiming.easing,reopenDuration:reopenTiming.duration,reopenEase:reopenTiming.easing,
+                continuous:sameMatrix(middle.transform,reverse.transform)&&Math.abs(middle.opacity-reverse.opacity)<0.02,
+                resumed:sameMatrix(beforeReopen.transform,reentered.transform)&&Math.abs(beforeReopen.opacity-reentered.opacity)<0.02};
+            }""",{"openDuration":open_duration,"closeDuration":close_duration})
+            assert not sample["plate"] and sample["target"] and sample["originMatches"], sample
+            assert sample["openDuration"]==open_duration and sample["closeDuration"]==close_duration, sample
+            assert sample["openEase"]=="cubic-bezier(0.2, 0.8, 0.2, 1)", sample
+            assert sample["closeEase"]=="cubic-bezier(0.4, 0, 1, 1)", sample
+            # 反向重开走 Control+K 的键盘时长。
+            assert sample["reopenDuration"]==160 and sample["reopenEase"]=="cubic-bezier(0.2, 0.8, 0.2, 1)", sample
+            assert sample["focused"] and sample["layoutStable"] and sample["imeKeptOpen"], sample
+            assert sample["movingDuring"] and sample["triggerDuring"]=="true", sample
+            assert sample["semanticClosed"] and sample["buttonHeld"], sample
+            assert sample["start"]["opacity"]<0.05 and sample["quarter"]["opacity"]>0.5, sample
+            assert sample["contentOpacity"]==1, sample
+            assert sample["start"]["transform"]!="none" and sample["start"]["transform"]!=sample["quarter"]["transform"], sample
+            assert sample["continuous"] and sample["resumed"], sample
+            assert sample["settled"]=={"animations":0,"moving":False,"origin":"","triggerVisible":"true","focused":True}, sample
             field.fill("液态")
             field.press("Escape")
             assert field.input_value()==""
             field.press("Escape")
             panel.wait_for(state="detached")
-            assert trigger.evaluate("el => document.activeElement===el")
+            expect(trigger).to_be_focused()
+            assert trigger.get_attribute("data-search-visible")=="false"
+            assert trigger.get_attribute("aria-expanded")=="false"
+            overlay=page.locator(".command-palette-overlay")
             page.emulate_media(reduced_motion="reduce")
-            page.keyboard.press("Control+k")
-            assert not panel.locator("..").get_attribute("data-search-moving")
+            trigger.click()
+            panel.wait_for(state="visible")
+            assert overlay.get_attribute("data-search-moving") is None
+            assert not panel.evaluate("el => el.getAnimations().length")
+            assert trigger.get_attribute("data-search-visible")=="true"
             page.keyboard.press("Escape")
             panel.wait_for(state="detached")
+            expect(trigger).to_be_focused()
+            assert trigger.get_attribute("data-search-visible")=="false"
             page.emulate_media(reduced_motion="no-preference")
             page.evaluate("document.documentElement.dataset.motion='reduced'")
+            trigger.focus()
             page.keyboard.press("Control+k")
-            assert not panel.locator("..").get_attribute("data-search-moving")
+            panel.wait_for(state="visible")
+            assert overlay.get_attribute("data-search-moving") is None
+            assert not panel.evaluate("el => el.getAnimations().length")
+            page.keyboard.press("Escape")
+            panel.wait_for(state="detached")
+            page.evaluate("delete document.documentElement.dataset.motion")
         finally:
             context.close()
+    print("全局搜索动效：面板本体带内容、锚点原点、首帧可见、反向连续与减少动效即时降级通过。",flush=True)
 
 
 def verify_search_row_continuity(browser, origin):
@@ -3524,7 +3791,10 @@ def verify_search_row_continuity(browser, origin):
     try:
         page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
         page.locator("#preview-search").click()
-        page.wait_for_function("!document.querySelector('.command-palette-overlay').hasAttribute('data-search-moving')")
+        page.wait_for_function("""() => {
+            const overlay=document.querySelector('.command-palette-overlay');
+            return Boolean(overlay)&&!overlay.hasAttribute('data-search-moving');
+        }""")
         field=page.locator("#compact-search-input")
         row=page.locator('[data-command-id="glass-panel"]')
         title=row.locator(".command-palette-item-copy")
@@ -4387,6 +4657,7 @@ def main():
                     verify_react_interactions,
                     verify_viewport_menu_motion,
                     verify_dialog_tab_motion,
+                    verify_dialog_close_motion,
                     verify_project_health_and_grouping,
                     verify_landfolio_version_switch,
                     verify_preview_external_to_local,

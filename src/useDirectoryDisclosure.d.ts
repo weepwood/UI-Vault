@@ -1,10 +1,16 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
+import type { PanelMotionInput } from './typed/core/panel-motion.js';
 export interface DisclosureIntent {
     next: boolean;
-    input: 'pointer' | 'touch' | 'keyboard';
-    box: DOMRect | null;
-    visual: DOMRect | null;
+    input: PanelMotionInput;
+    inFlight: boolean;
+    height: number;
     opacity: number;
+    transform: string;
+    marginTop: string;
+    paddingTop: string;
+    paddingBottom: string;
+    borderTopWidth: string;
 }
 interface DirectoryToolsRoot extends HTMLElement {
     clientLeft: number;
@@ -12,10 +18,13 @@ interface DirectoryToolsRoot extends HTMLElement {
     scrollLeft: number;
     scrollTop: number;
 }
+/**
+ * 目录筛选面板：保留触发按钮，表单在真实文档流中过渡高度与间距，内容随透明度/位移一起进出。
+ * 不用绝对定位的空白底板，也不在停顿中隐藏内容；语义 hidden/inert 立即更新，视觉退场单独收尾。
+ */
 export declare function useDirectoryDisclosure(expanded: boolean, toolsRoot: DirectoryToolsRoot | null): {
     trigger: import("react").RefObject<HTMLButtonElement | null>;
     panel: import("react").RefObject<HTMLDivElement | null>;
-    surface: import("react").RefObject<HTMLSpanElement | null>;
-    prepare: (input: "pointer" | "touch" | "keyboard") => void;
+    prepare: (input: PanelMotionInput) => void;
 };
 export {};

@@ -6,11 +6,11 @@ export {ViewportSwitcher}; // 兼容工作台组件展厅既有导入路径
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import {githubSourceLink} from '../core/github-source-link.js';
 export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loading,error,labels,previewMode,customWidth,onChangePreview,onCustomWidth,stageElement,versionId='original',onChangeVersion,privateViewId,onPrivateView,liked,onFavorite,
-  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,onParameters,parametersOpen=false,onCopyText,notify}:{
+  onInfo,onMenu,menuOpen,onSearch,searchOpen=false,searchVisible=searchOpen,onParameters,parametersOpen=false,onCopyText,notify}:{
  asset:Asset|null;effectiveAsset?:Asset|null|undefined;missingAssetId:string|null;loading?:boolean;error?:string|null;labels:Labels;previewMode:PreviewMode;customWidth:number;
  onChangePreview:Choose;onCustomWidth:(width:number)=>void;stageElement:HTMLElement;versionId?:string;onChangeVersion:Choose;
  privateViewId:string;onPrivateView:Choose;liked:boolean;onFavorite:Action;onInfo:Action;onMenu:Action;menuOpen:boolean;
- onSearch:Action;searchOpen?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify
+ onSearch:Action;searchOpen?:boolean;searchVisible?:boolean;onParameters?:Action|undefined;parametersOpen?:boolean;onCopyText:CopyText;notify:Notify
 }){
   // 每次点击收藏都换一个 key，让心形图标重新挂载并播放一次轻跳；切换项目不会改变它。
   const [favoritePulse,setFavoritePulse]=useState(0);
@@ -45,6 +45,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
       <button id="preview-search" className="topbar-search-action" type="button"
         aria-label="打开全局搜索" title="搜索项目 · Ctrl/⌘ K"
         aria-controls="compact-search-dialog" aria-haspopup="dialog" aria-expanded={searchOpen}
+        data-search-visible={searchVisible?'true':'false'}
         onClick={onSearch}><Icon name="search"/><span className="topbar-search-copy" aria-hidden="true">搜索</span></button>
       {onParameters&&<button type="button" id="preview-parameters" className="square-action parameter-toolbar-action" aria-label="实时参数" title="实时参数" aria-controls="parameter-dock" aria-expanded={parametersOpen} onClick={onParameters}><Icon name="sliders-horizontal"/></button>}
       <span className="topbar-separator" aria-hidden="true"/>

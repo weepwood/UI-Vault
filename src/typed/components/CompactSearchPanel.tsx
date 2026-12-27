@@ -5,6 +5,8 @@ import {getAssetDeliveryLabel} from '../core/project-delivery.js';
 import {projectEmoji} from '../core/workbench.js';
 import {highlightSearchText} from '../core/catalog.js';
 import {commandResultContext,deriveCommandResults} from '../core/global-search.js';
+import {PANEL_MOTION_EASE,panelMotionDuration,panelMotionReduced,panelOrigin,watchPanelMotion} from '../core/panel-motion.js';
+import type {PanelMotionInput} from '../core/panel-motion.js';
 
 const MAX_RESULTS=60;
 const EMPTY_RECENT=Object.freeze([]);
@@ -33,13 +35,12 @@ const ResultContent=React.memo(function ResultContent({item,query,labels}:{item:
   </>;
 });
 
-const SEARCH_MOTION_QUERY='(prefers-reduced-motion: reduce)';
-const searchMotionReduced=()=>matchMedia(SEARCH_MOTION_QUERY).matches||document.documentElement.dataset.motion==='reduced';
-const SEARCH_MOTION_EASE='cubic-bezier(.32,.72,0,1)';
-const SEARCH_MOTION_DURATION={pointer:280,touch:420,keyboard:200};
+const SEARCH_PANEL_CLOSED='translateY(-6px) scale(.96)';
+const SEARCH_PANEL_OPEN='translateY(0px) scale(1)';
 
-function usePaletteMotion(open:boolean,input:React.RefObject<keyof typeof SEARCH_MOTION_DURATION>,onExitComplete:Action){
-  const overlayRef=useRef<HTMLDivElement>(null),surfaceRef=useRef<HTMLSpanElement>(null),veilRef=useRef<HTMLSpanElement>(null);
+// 锚定内容优先：不再绘制空白底板，面板本体带着内容从触发按钮方向展开。
+function usePaletteMotion(open:boolean,input:React.RefObject<PanelMotionInput>,onExitComplete:Action){
+  const overlayRef=useRef<HTMLDivElement>(null),panelRef=useRef<HTMLElement>(null),veilRef=useRef<HTMLSpanElement>(null);
   const motion=useRef<Animation[]>([]);
   const wasOpen=useRef(false);
   const cancel=useCallback(()=>{
@@ -47,78 +48,69 @@ function usePaletteMotion(open:boolean,input:React.RefObject<keyof typeof SEARCH
     motion.current=[];
     for(const animation of previous)animation.cancel();
   },[]);
+  const release=useCallback(()=>{
+    overlayRef.current?.removeAttribute('data-search-moving');
+    panelRef.current?.style.removeProperty('transform-origin');
+  },[]);
 
   useLayoutEffect(()=>{
     if(!input)return;
-    const surface=surfaceRef.current,veil=veilRef.current,overlay=overlayRef.current;
-    if(!overlay||!surface||!veil)return;
-    const fields=Array.from(overlay.querySelectorAll('.command-palette-field,.command-palette-body'));
+    const overlay=overlayRef.current,panel=panelRef.current,veil=veilRef.current;
+    if(!overlay||!panel||!veil)return;
     const previous=motion.current;
     const reversing=previous.length>0;
-    const transform=reversing?getComputedStyle(surface).transform:null;
-    const opacity=(node:Element)=>Number(getComputedStyle(node).opacity);
-    const veilFrom=reversing?opacity(veil):open?0:1;
-    const fieldsFrom=fields.map(node=>reversing?opacity(node):open?0:1);
+    const transform=reversing?getComputedStyle(panel).transform:null;
+    const opacity=reversing?Number(getComputedStyle(panel).opacity):open?0:1;
+    const veilFrom=reversing?Number(getComputedStyle(veil).opacity):open?0:1;
     cancel();
     const hadOpen=wasOpen.current;
     wasOpen.current=open;
-    const reduced=searchMotionReduced();
-    if(reduced||typeof surface.animate!=='function'||(!open&&!hadOpen&&!reversing)){
-      delete overlay.dataset.searchMoving;
+    if(panelMotionReduced()||typeof panel.animate!=='function'||(!open&&!hadOpen&&!reversing)){
+      release();
       if(!open)onExitComplete();
       return;
     }
     const anchor=document.getElementById('preview-search')?.getBoundingClientRect();
-    const target=surface.getBoundingClientRect();
-    const anchored=anchor?.width&&target.width&&target.height;
-    const collapsed=anchored?`translate(${anchor.left-target.left}px,${anchor.top-target.top}px) scale(${anchor.width/target.width},${anchor.height/target.height})`:'none';
-    const duration=anchored?(SEARCH_MOTION_DURATION[input.current]??SEARCH_MOTION_DURATION.keyboard):150;
-    const play=(element:Element,frames:Keyframe[],easing='linear')=>element.animate(frames,{duration,easing,fill:'both'});
-    const terminal=open?'none':collapsed;
-    const surfaceFrames=anchored?[{transform:transform??(open?collapsed:'none')},{transform:terminal}]:
-      [{opacity:open?0:1},{opacity:open?1:0}];
-    const primary=play(surface,surfaceFrames,SEARCH_MOTION_EASE);
+    const box=panel.getBoundingClientRect();
+    if(anchor?.width&&box.width&&box.height)panel.style.transformOrigin=panelOrigin(box,anchor);
+    const phase=open?'open':'close';
+    const duration=panelMotionDuration('search',phase,input.current);
+    const play=(element:Element,frames:Keyframe[])=>element.animate(frames,{
+      duration,easing:PANEL_MOTION_EASE[phase],fill:'both'
+    });
+    const primary=play(panel,[
+      {transform:transform??(open?SEARCH_PANEL_CLOSED:SEARCH_PANEL_OPEN),opacity},
+      {transform:open?SEARCH_PANEL_OPEN:SEARCH_PANEL_CLOSED,opacity:open?1:0}
+    ]);
     motion.current=[
       primary,
-      play(veil,[{opacity:veilFrom},{opacity:open?1:0}]),
-      ...fields.map((node,index)=>{
-        const from=fieldsFrom[index];
-        return play(node,open?[{opacity:from},{opacity:from,offset:reversing?0.2:0.5},{opacity:1}]:
-          [{opacity:from},{opacity:0,offset:0.3},{opacity:0}]);
-      })
+      play(veil,[{opacity:veilFrom},{opacity:open?1:0}])
     ];
     overlay.dataset.searchMoving='true';
     primary.onfinish=()=>{
       if(motion.current[0]!==primary)return;
+      // 退场保留填充帧到卸载，避免取消动画后露出一帧完整面板。
       if(!open){onExitComplete();return;}
       cancel();
-      delete overlay.dataset.searchMoving;
+      release();
     };
-  },[open,input,onExitComplete,cancel]);
+  },[open,input,onExitComplete,cancel,release]);
 
   useLayoutEffect(()=>{
     if(!input)return;
-    const media=matchMedia(SEARCH_MOTION_QUERY);
     const settle=()=>{
       if(!motion.current.length)return;
       cancel();
-      delete overlayRef.current?.dataset.searchMoving;
+      release();
       if(!open)onExitComplete();
     };
-    const onPreference=()=>{if(searchMotionReduced())settle();};
-    const observer=new MutationObserver(onPreference);
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-    media.addEventListener?.('change',onPreference);
-    window.addEventListener('resize',settle);
-    return ()=>{
-      observer.disconnect();
-      media.removeEventListener?.('change',onPreference);
-      window.removeEventListener('resize',settle);
-    };
-  },[open,input,onExitComplete,cancel]);
+    const onPreference=()=>{if(panelMotionReduced())settle();};
+    const stop=watchPanelMotion(onPreference,settle);
+    return stop;
+  },[open,input,onExitComplete,cancel,release]);
   useLayoutEffect(()=>cancel,[cancel]);
 
-  return {overlayRef,surfaceRef,veilRef};
+  return {overlayRef,panelRef,veilRef};
 }
 
 // 只延续当前结果组里仍在视口内的同一资产；按钮本身不移动，点击与 ARIA 立即更新。
@@ -142,7 +134,7 @@ function useResultMotion(listRef:React.RefObject<HTMLDivElement|null>,open:boole
   const capture=(next:string)=>{
     const list=listRef.current;
     snapshot.current=null;
-    if(!enabled||!open||!list||typeof list.animate!=='function'||searchMotionReduced()||
+    if(!enabled||!open||!list||typeof list.animate!=='function'||panelMotionReduced()||
       !value.trim()||!next.trim()||list.scrollTop||list.closest('[data-search-moving]')){
       stop();
       return;
@@ -157,7 +149,7 @@ function useResultMotion(listRef:React.RefObject<HTMLDivElement|null>,open:boole
     const previous=snapshot.current;
     snapshot.current=null;
     stop();
-    if(!previous||previous.next!==value||!open||searchMotionReduced())return;
+    if(!previous||previous.next!==value||!open||panelMotionReduced())return;
     const list=listRef.current;
     if(!list||list.scrollTop)return;
     for(const {row,rect} of visibleRows(list)){
@@ -176,19 +168,14 @@ function useResultMotion(listRef:React.RefObject<HTMLDivElement|null>,open:boole
 
   useLayoutEffect(()=>{
     if(!enabled||!open)return;
-    const list=listRef.current,media=matchMedia(SEARCH_MOTION_QUERY);
-    const onPreference=()=>{if(searchMotionReduced())stop();};
-    const observer=new MutationObserver(onPreference);
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-    media.addEventListener?.('change',onPreference);
+    const list=listRef.current;
+    const onPreference=()=>{if(panelMotionReduced())stop();};
+    const stopWatching=watchPanelMotion(onPreference,stop);
     list?.addEventListener('scroll',stop,{passive:true});
-    window.addEventListener('resize',stop);
     return ()=>{
       stop();
-      observer.disconnect();
-      media.removeEventListener?.('change',onPreference);
+      stopWatching();
       list?.removeEventListener('scroll',stop);
-      window.removeEventListener('resize',stop);
     };
   },[enabled,open,listRef,stop]);
   return capture;
@@ -199,9 +186,9 @@ function useResultMotion(listRef:React.RefObject<HTMLDivElement|null>,open:boole
 export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading,error,onRetry,recentIds=EMPTY_RECENT,onChoose,onClose,open=true,motionInput,onExitComplete}:{
  inputRef:React.RefObject<HTMLInputElement|null>;value:string;onChange:Choose;items:readonly Asset[];labels:Labels;
  loading:boolean;error:string|null;onRetry:Action;recentIds?:readonly string[];onChoose:Choose;onClose:(restore?:boolean)=>void;
- open?:boolean;motionInput:React.RefObject<keyof typeof SEARCH_MOTION_DURATION>;onExitComplete:Action
+ open?:boolean;motionInput:React.RefObject<PanelMotionInput>;onExitComplete:Action
 }){
-  const {overlayRef,surfaceRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
+  const {overlayRef,panelRef,veilRef}=usePaletteMotion(open,motionInput,onExitComplete);
   // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
   const [selection,setSelection]=useState({query:value,index:0});
   if(selection.query!==value)setSelection({query:value,index:0});
@@ -309,9 +296,8 @@ export function CompactSearchPanel({inputRef,value,onChange,items,labels,loading
       if(open&&event.target===event.currentTarget)onClose(true);
     }}>
     <span className="command-palette-veil" ref={veilRef} aria-hidden="true"/>
-    <section id="compact-search-dialog" className="command-palette-panel" role="dialog"
+    <section id="compact-search-dialog" className="command-palette-panel" role="dialog" ref={panelRef}
       aria-modal="true" aria-label="搜索 UI Vault 项目" onKeyDown={handleKeyDown}>
-      <span className="command-palette-surface" ref={surfaceRef} aria-hidden="true"/>
       <div className="command-palette-field">
         <Icon name="search"/>
         <input id="compact-search-input" ref={inputRef} type="text" role="combobox"

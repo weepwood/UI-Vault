@@ -318,7 +318,7 @@ function WorkbenchPortals({ nodes }) {
             setDialogOpen(false);
             setDockState({ key: dockKey, open: true });
             requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true }));
-        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>, nodes.topbar)}
+        } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify}/>, nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
     {createPortal(dockOpen && effectiveAsset && <div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock ? '实时参数' : '实时参数 · ' + effectiveAsset.title}</strong>

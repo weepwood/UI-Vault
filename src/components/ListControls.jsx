@@ -55,7 +55,7 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
         setPresetChoice('');
         setPresetStatus(writeFilterPresets(next) ? '方案已删除' : '浏览器存储不可用，删除仅本次会话生效');
     }
-    const { trigger: filterTrigger, panel: filterPanel, surface: filterSurface, prepare: prepareFilterMotion } = useDirectoryDisclosure(expanded, toolsRoot);
+    const { trigger: filterTrigger, panel: filterPanel, prepare: prepareFilterMotion } = useDirectoryDisclosure(expanded, toolsRoot);
     const selected = facetFields.flatMap(field => facetSelection(state[field.key]).map(value => ({ ...field, value })));
     function removeFacet(key, value) { onFacet(key, normalizeFacetSelection(facetSelection(state[key]).filter(item => item !== value))); }
     function addFacet(key, value) { onFacet(key, value ? normalizeFacetSelection([...facetSelection(state[key]), value]) : ''); }
@@ -150,7 +150,6 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
           <span>{facetLabel(field.key, field.value, state.projects)}</span><UIIcon name="x"/></button>)}
         <button type="button" className="directory-clear" onClick={event => applyFilterRemoval(event, onClear)}>清除</button>
       </div>}
-      <span ref={filterSurface} className="directory-facet-surface" hidden aria-hidden="true"/>
       <div id="directory-facets" ref={filterPanel} className="directory-facets" hidden={!expanded} inert={!expanded} aria-hidden={!expanded || undefined} onKeyDown={closeFiltersOnEscape}>
         <div className="directory-facet-heading"><strong>筛选资产</strong><span>{activeCount} 项已选</span></div>
         {facetFields.map(field => <label className="directory-facet-field" key={field.key} htmlFor={field.id}>

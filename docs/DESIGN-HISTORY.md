@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-23 · 面板动效改为锚定内容优先（Phase 0）
+
+- **问题**：全局搜索、目录筛选、设备菜单三处浮层过去先绘制一块不含内容的纯色底板再整体缩放到约 0.1 倍，圆角与描边被压成直角方块，内容又要等到 50%（或 24%）才出现；关闭时触发按钮的 `aria-expanded` 立即复位，形成「方块盖住图标 → 图标突然跳到别处 → 空白块缩回」的断裂。项目说明弹窗则缺少关闭退场，按下 Escape 或点击遮罩时瞬间消失。
+- **决定**：删除 `.command-palette-surface`、`.directory-facet-surface`、`.viewport-menu-surface` 三块空白底板，改由面板本体携带内容、边框与圆角参与过渡。
+  - 全局搜索与设备菜单：对真实面板节点做 `transform + opacity`，`transform-origin` 取触发按钮中心；收起/重开从当前计算帧续接；触发按钮的视觉激活态独立于 `aria-expanded`，延续到退场结束（`data-search-visible`、`data-viewport-menu-visible`）。
+  - 目录筛选：表单留在真实文档流中过渡 `height`、`margin/padding`、透明度与 `translateY(-4px)`，列表随高度自然让位；语义 `hidden/inert` 立即生效，视觉退场用 `fill:'both'` 收尾。
+  - 项目说明弹窗：Escape（拦截 `cancel`）、遮罩与关闭按钮共用 140ms 淡出下移 4px 的退场，`::backdrop` 同步淡出，结束后才 `close()` 并归还焦点。
+  - 时长与曲线集中到 `src/typed/core/panel-motion.ts`：指针 / 触屏 / 键盘分档，展开 `cubic-bezier(.2,.8,.2,1)`、收起 `cubic-bezier(.4,0,1,1)`；减少动效（系统、应用内、强制颜色）直接显隐。
+- **替代**：此前 CSS 为三处浮层单独写的 `@keyframes` 底板缩放、`data-search-moving` 换底、`[data-directory-exit]` 等规则。
+- **验证**：`tests/panel-motion.test.mjs` 锁定共享参数与源码结构；`scripts/visual-regression.py` 新增帧采样断言（首帧内容可见、原点命中触发按钮中心、反向连续、退场语义即时、按钮激活态延后、收尾无残留）与弹窗退场检查。
+
 ## 2026-12-19 · 同类实现就地展开
 
 过去只有视觉主题默认收起，组件家族要进详情比较。目录改为按已登记的家族和主题就地展开，增加分区跳转，减少重复滚动。保留独立 ID、当前预览、收藏和检索入口。

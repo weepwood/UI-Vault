@@ -58,9 +58,9 @@ test('设备菜单保留旧入口边界，不得悬浮展开或接管 Tab 离开
  assert.doesNotMatch(component,/aria-haspopup="true"/);
 });
 
-test('设备菜单退场保留显示规则，表面不拦截指针',()=>{
+test('设备菜单本体承载内容并在退场期间保持显示',()=>{
  const css=read('assets/ui/preview-toolbar.css');
- assert.match(css,/[.]viewport-menu-surface\{[\s\S]*?pointer-events:none/);
+ assert.doesNotMatch(css,/[.]viewport-menu-surface/);
  assert.match(css,/hidden\]\[data-viewport-menu-in-flight\]\{display:flex!important\}/);
  assert.doesNotMatch(css,/@keyframes viewport-menu-in/);
 });
@@ -133,16 +133,16 @@ test('W24 拖动和键盘调宽同步预览及缩放读数，到达两端也不�
   }
 });
 
-test('W25 设备菜单中断时从当前变换反向收起，键盘和减少动效时不逐项淡入',async t=>{
+test('W25 设备菜单整体从当前帧反向收起，语义立即关闭，减少动效时无过渡',async t=>{
   const {window,document,get,all,click}=await mountLibrary(t);
-  const menu=get('#viewport-options'),surface=get('.viewport-menu-surface'),trigger=get('#viewport-current');
-  const calls=[],entries=all('#viewport-options [data-viewport-reveal]');
+  const menu=get('#viewport-options'),trigger=get('#viewport-current');
+  const calls=[],entries=all('#viewport-options [data-preview-size]');
   assert.ok(entries.length>0);
-  // happy-dom 无动画时间线，捕获 Web Animations API 输入，不推断实际帧率。
-  for(const node of [surface,...entries]){
-    node.animate=frames=>{
+  // 真实菜单承载全部选项，子项不再单独淡入。happy-dom 只捕获 WAAPI 输入，几何另在浏览器中验证。
+  for(const node of [menu,...entries]){
+    node.animate=(frames,options)=>{
       const animation={cancel:t.mock.fn()};
-      calls.push({node,frames,animation});
+      calls.push({node,frames,options,animation});
       return animation;
     };
   }
@@ -159,27 +159,36 @@ test('W25 设备菜单中断时从当前变换反向收起，键盘和减少动�
   trigger.focus();
   fire(trigger,'keydown',{key:'ArrowDown'});
   assert.equal(calls.length,1);
-  assert.ok(calls[0].node===surface);
-  // 只为进行中的表面动画提供浏览器采样值，实际中断由 Escape 触发。
+  assert.ok(calls[0].node===menu);
+  // 只为进行中的菜单动画提供浏览器采样值，实际中断由 Escape 触发。
   const from='matrix(0.6, 0, 0, 0.6, 0, 0)';
   const sampled=t.mock.method(globalThis,'getComputedStyle',node=>
-    node===surface?{transform:from}:window.getComputedStyle(node));
+    node===menu?{transform:from,opacity:'0.45'}:window.getComputedStyle(node));
   fire(document.activeElement,'keydown',{key:'Escape'});
   sampled.mock.restore();
   assert.ok(menu.hidden&&menu.inert&&menu.getAttribute('aria-hidden')==='true');
   assert.ok(menu.hasAttribute('data-viewport-menu-in-flight'));
   assert.equal(calls[0].animation.cancel.mock.callCount(),1);
   assert.equal(calls[1].frames[0].transform,from);
+  assert.equal(calls[1].frames[0].opacity,0.45);
+  assert.equal(calls[1].frames[1].opacity,0);
+  assert.equal(calls[0].options.duration,150);
+  assert.equal(calls[1].options.duration,100);
   calls[1].animation.onfinish();
   assert.ok(!menu.hasAttribute('data-viewport-menu-in-flight'));
   assert.ok(get('#viewport-options')===menu);
   calls.length=0;
   pointerClick();
-  assert.ok(entries.every(entry=>calls.some(call=>call.node===entry&&call.frames.at(-1).opacity===1)));
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].node===menu);
+  assert.equal(calls[0].frames.at(-1).opacity,1);
+  assert.equal(calls[0].options.duration,180);
   pointerClick();
   calls[0].animation.onfinish();
   assert.ok(menu.hasAttribute('data-viewport-menu-in-flight'),'旧动画结束不能打断正在收起的菜单');
-  calls.findLast(call=>call.node===surface).animation.onfinish();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].options.duration,130);
+  calls[1].animation.onfinish();
   assert.ok(menu.hidden&&!menu.hasAttribute('data-viewport-menu-in-flight'));
   calls.length=0;
   await click('#settings-open');

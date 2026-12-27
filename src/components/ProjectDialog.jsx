@@ -12,6 +12,7 @@ import { AIContextPanel } from './AIContext.jsx';
 import { SourceCode } from './SourceCode.jsx';
 import { DemoParameterPanel } from './DemoParameterPanel.jsx';
 import { parameterSchemaFor } from '../../assets/core/demo-parameters.js';
+import { DIALOG_CLOSE_DURATION, PANEL_MOTION_EASE, panelMotionReduced, watchPanelMotion } from '../../assets/core/panel-motion.js';
 function safeStrings(value) {
     return Array.isArray(value) ? value.filter(item => typeof item === 'string').slice(0, 12) : [];
 }
@@ -23,6 +24,10 @@ function lockDialogHeight(root) {
         return;
     root.style.height = Math.ceil(height) + 'px';
     root.dataset.stableHeight = 'true';
+}
+// 退场动画的样式钩子只写 DOM 属性；封装成函数，避免把 dialog 节点的命令式修改混进渲染值。
+function markDialogClosing(root, closing) {
+    root.toggleAttribute('data-dialog-closing', closing);
 }
 const TAB_MOTION_DURATION = { pointer: 280, touch: 420, keyboard: 200 };
 const TAB_MOTION_EASE = 'cubic-bezier(.32,.72,0,1)';
@@ -189,8 +194,42 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
                 lockDialogHeight(root);
             }
         }
-        else if (root.open)
-            root.close();
+        else if (root.open) {
+            if (panelMotionReduced() || typeof root.animate !== 'function') {
+                root.close();
+                return;
+            }
+            // 退场只做 4px 下移与淡出；动画结束后再 close()，让焦点归还在视觉收尾之后。
+            const animation = root.animate([
+                { opacity: 1, transform: 'translateY(0px)' },
+                { opacity: 0, transform: 'translateY(4px)' }
+            ], { duration: DIALOG_CLOSE_DURATION, easing: PANEL_MOTION_EASE.close, fill: 'both' });
+            markDialogClosing(root, true);
+            let finished = false;
+            const stop = () => {
+                if (finished)
+                    return;
+                finished = true;
+                unwatch();
+                window.clearTimeout(timer);
+                animation.onfinish = null;
+                animation.cancel();
+                markDialogClosing(root, false);
+            };
+            const finish = () => {
+                if (finished)
+                    return;
+                stop();
+                if (root.open)
+                    root.close();
+            };
+            const timer = window.setTimeout(finish, DIALOG_CLOSE_DURATION + 80);
+            const unwatch = watchPanelMotion(() => { if (panelMotionReduced())
+                finish(); }, finish);
+            animation.onfinish = finish;
+            // 切换资产或重新打开时先取消上一次退场，旧计时器不能关闭新弹窗。
+            return stop;
+        }
     }, [root, open, assetId]);
     useEffect(() => {
         if (!root)
@@ -202,6 +241,7 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
             backdropPointer = null;
             root.style.removeProperty('height');
             delete root.dataset.stableHeight;
+            markDialogClosing(root, false);
             onOpenChange(false);
             const target = savedFocus.current;
             if (target?.isConnected && !target.disabled && !target.closest?.('[inert]'))
@@ -219,12 +259,21 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
             if (dismiss)
                 onOpenChange(false);
         };
-        const cancel = () => { backdropPointer = null; };
+        const cancelPointer = () => { backdropPointer = null; };
+        // 原生 Escape 的 cancel 也先走退场动画；减少动效时保留浏览器即时关闭。
+        const cancel = (event) => {
+            backdropPointer = null;
+            if (!root.open || panelMotionReduced())
+                return;
+            event.preventDefault();
+            onOpenChange(false);
+        };
         root.addEventListener('close', close);
         root.addEventListener('pointerdown', down);
         root.addEventListener('pointerup', up);
-        root.addEventListener('pointercancel', cancel);
-        return () => { root.removeEventListener('close', close); root.removeEventListener('pointerdown', down); root.removeEventListener('pointerup', up); root.removeEventListener('pointercancel', cancel); };
+        root.addEventListener('pointercancel', cancelPointer);
+        root.addEventListener('cancel', cancel);
+        return () => { root.removeEventListener('close', close); root.removeEventListener('pointerdown', down); root.removeEventListener('pointerup', up); root.removeEventListener('pointercancel', cancelPointer); root.removeEventListener('cancel', cancel); };
     }, [root, onOpenChange]);
     useEffect(() => {
         if (!open || tab !== 'source' || !asset)
