@@ -36,6 +36,11 @@ async def audit(origin, paths, executable):
                 page.on("pageerror", lambda error: errors.append(repr(error)))
                 result = {"id": path.parent.name, "errors": errors}
                 try:
+                    if path.parent.name == "drop-upload-lab":
+                        # A real interval can complete the first file while another page is busy.
+                        # Freeze before navigation, then drive the registered interval itself.
+                        await page.clock.install(time=1_700_000_000)
+                        await page.clock.pause_at(1_700_000_060)
                     response = await page.goto(origin + path.relative_to(ROOT).as_posix(), wait_until="load", timeout=15000)
                     result["http"] = response.status if response else None
                     result.update(await page.evaluate("""() => ({
@@ -478,8 +483,11 @@ async def audit(origin, paths, executable):
                         await page.evaluate("window.__uploadRow=document.querySelector('.item.is-uploading')")
                         pause=page.locator(".item.is-uploading [data-focus-key^=pause-]")
                         await pause.focus()
-                        await page.wait_for_timeout(260)
-                        assert await page.evaluate("window.__uploadRow===document.querySelector('.item.is-uploading')")
+                        await page.clock.run_for(240)
+                        assert await page.evaluate("""() =>
+                            window.__uploadRow === document.querySelector('.item.is-uploading') &&
+                            items[0].uploaded > 0 && items[0].uploaded < items[0].size
+                        """), "progress should advance in the original upload row"
                         await expect(pause).to_be_focused()
                         await pause.click()
                         await expect(page.locator(".item.is-paused")).to_have_count(1)
@@ -487,11 +495,13 @@ async def audit(origin, paths, executable):
                         await expect(page.locator(".item.is-cancelled")).to_have_count(1)
                         await page.evaluate("""()=>{enqueueFiles([{name:'empty.txt',size:0},{name:'empty.txt',size:0}],'test')}""")
                         await expect(page.locator(".item.is-rejected")).to_have_count(5)
-                        await page.evaluate("()=>{for(let i=0;i<100;i++)tickQueue()}")
-                        assert await page.evaluate("items.some(it=>it.status==='error')")
+                        await page.clock.run_for(12_000)
+                        assert await page.evaluate("items.some(it=>it.status==='error')"), "missing simulated failure"
                         await page.locator(".item.is-error [data-focus-key^=retry-]").first.click()
-                        await page.evaluate("()=>{for(let i=0;i<100;i++)tickQueue()}")
-                        assert await page.evaluate("items.some(it=>it.willFail===false&&it.attempts===2&&it.status==='done')")
+                        await page.clock.run_for(12_000)
+                        assert await page.evaluate(
+                            "items.some(it=>it.willFail===false&&it.attempts===2&&it.status==='done')"
+                        ), "retry should resume and finish on the second attempt"
                         result["interaction"]="global pause/new enqueue/cap/stable progress/focus/cancel/zero-byte duplicate/retry"
                     elif path.parent.name == "notification-center-lab":
                         row=page.locator('[data-id=n1]')
