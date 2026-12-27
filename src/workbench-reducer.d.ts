@@ -95,6 +95,7 @@ export type WorkbenchAction = {
     view: string;
     asset?: string | null;
     variant?: string | null;
+    filters?: WorkbenchFilters | undefined;
 };
 export declare function createWorkbenchReducer(selectVisible: (state: WorkbenchSession) => WorkbenchAsset[]): (current: WorkbenchSession, action: WorkbenchAction) => WorkbenchSession;
 export declare const workbenchReducer: (current: WorkbenchSession, action: WorkbenchAction) => WorkbenchSession;

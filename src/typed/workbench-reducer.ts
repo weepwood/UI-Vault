@@ -4,7 +4,7 @@ import {resolveVersionId} from './core/asset-versions.js';
 import {DEFAULT_SETTINGS} from './core/settings.js';
 import {setCatalogData,changeCatalogFilter,resetCatalogFilters,
   setCatalogQuery,setCatalogSort,setCatalogTag,setCatalogReuse,setCatalogFacet,clearCatalogFacets,setCatalogGroup,activateAsset,deactivateAsset,
-  changePreviewMode,setCustomPreviewWidth} from './core/workbench-state.js';
+  changePreviewMode,setCustomPreviewWidth,applyDirectoryFilters} from './core/workbench-state.js';
 import type {WorkbenchAsset,WorkbenchCategory,WorkbenchFilters,WorkbenchProject,WorkbenchState,FacetKey,GroupMode,SortMode} from './core/workbench-state.js';
 
 /** 工作台偏好：键与 assets/core/settings.js 的 DEFAULT_SETTINGS 一致，取值由设置面板校验。 */
@@ -40,7 +40,7 @@ export type WorkbenchAction=
  |{type:'previewWidth';value:unknown}
  |{type:'view';value:string}
  |{type:'menu';value:boolean}
- |{type:'navigate';view:string;asset?:string|null;variant?:string|null};
+ |{type:'navigate';view:string;asset?:string|null;variant?:string|null;filters?:WorkbenchFilters|undefined};
 
 function showMissingAsset(next:WorkbenchSession,id:string){
  deactivateAsset(next);
@@ -75,6 +75,8 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   case 'catalog':{
    setCatalogData(next,action.assets,action.categories,action.projects);
    next.loading=false;next.error=null;
+   // 分享链接可能带有已下线或拼错的分类，目录到达后回落为全部而不是显示空结果。
+   if(next.category!=='all'&&!next.categories.some(category=>category.id===next.category))next.category='all';
    const linked=action.assets.find(a=>a.id===action.routeAsset);
    if(action.routeAsset!=null&&!linked)return showMissingAsset(next,action.routeAsset);
    next.missingAssetId=null;
@@ -159,11 +161,13 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   case 'navigate':{
    next.view=action.view;
    next.menuOpen=false;
+   // 前进/后退会恢复该历史条目的目录状态；筛选变化时只在没有深链接资产的情况下重选可见项。
+   const filtersChanged=action.filters?applyDirectoryFilters(next,action.filters):false;
    const asset=next.assets.find(a=>a.id===action.asset);
    if(!next.loading&&!next.error&&action.asset!=null&&!asset)return showMissingAsset(next,action.asset);
    next.missingAssetId=null;
    if(asset)activateAsset(next,asset,next.previewSize);
-   else if(current.missingAssetId!=null)chooseVisible(next);
+   else if(current.missingAssetId!=null||filtersChanged)chooseVisible(next);
    next.versionId=resolveVersionId(next.active,action.variant);
    return next;
   }

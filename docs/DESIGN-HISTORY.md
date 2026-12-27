@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-24 · 目录状态写入 URL（Phase 1）
+
+- **问题**：目录的分类、分面、排序、分组与查询只存在于内存状态，刷新或分享链接就会丢失；浏览器历史只记录选中的资产。
+- **决定**：
+  - 新增 URL 查询参数：`q`、`category`、`tag`、`style`、`tech`、`source`、`project`、`reuse`、`sort`、`group`、`fav`、`imported`、`curated`；多值分面用重复参数，默认值不写入。
+  - 目录状态变化通过 `workbench-router.ts` 的 `setDirectory` 默认以 `replaceState` 更新当前条目；选中资产仍由 `setAsset` 以 `pushState` 推送新条目，目录参数自动保留在分享链接（`assetURL`）中。
+  - `popstate` 触发的 navigate 动作恢复历史条目的目录筛选，仅在无资产深链接时重新选择可见项；失效分类在目录到达后回落为全部，非法排序/分组/复用回落默认并从 URL 清理，`asset` / `variant` / `view` 与未知参数保持兼容。
+  - 解析与规范化集中在 `src/typed/core/workbench-state.ts`：`normalizeDirectoryFilters`、`applyDirectoryFilters`、`readDirectoryFilters`、`writeDirectoryFilters`。
+- **替代**：目录状态只保存在组件内存、刷新后回到默认筛选的行为。
+- **验证**：`tests/workbench-router.test.mjs` 覆盖参数往返、多值分面、排序/分组耦合、默认值不写入与旧链接/非法值；`tests/workbench-recovery.test.mjs` 覆盖前进后退恢复筛选与失效分类回落；`scripts/visual-regression.py` 的 `verify_directory_url_state` 在真实 Chromium 中验证 `replaceState` 不新增历史条目、刷新与分享恢复、选中资产 `pushState` 与前进后退、`q` 查询与旧链接兼容。
+
 ## 2026-12-24 · 搜索 2.0：语法、拼音、建议与结果动作
 
 - **问题**：全局搜索只能做字面子串匹配，用户无法按类型、主题、项目、标签或收藏收窄结果；超出 240 条的结果被硬截断；错字（如「玻璃材制」）只得到空列表；收藏与定位必须关闭面板或离开搜索；长列表一次性挂载全部节点。

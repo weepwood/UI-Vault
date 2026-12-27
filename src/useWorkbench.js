@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { createWorkbenchState, hasActiveCatalogFilters } from '../assets/core/workbench-state.js';
+import { createWorkbenchState, hasActiveCatalogFilters, applyDirectoryFilters } from '../assets/core/workbench-state.js';
 import { createWorkbenchReducer } from './workbench-reducer.js';
 export { workbenchReducer } from './workbench-reducer.js';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
@@ -16,11 +16,13 @@ import { loadSettings, applySettings, SETTINGS_KEY } from '../assets/core/settin
 const router = createWorkbenchRouter(window);
 function initial(favoritesStore) {
     const session = createWorkbenchState();
+    const route = router.read();
+    applyDirectoryFilters(session, route.filters);
     const preferences = loadSettings();
     const viewport = readViewportSession();
     return { ...session, favorites: favoritesStore.snapshot(), preferences, missingAssetId: null,
         previewSize: viewport?.mode || preferences.preview, customWidth: viewport?.width || session.customWidth,
-        view: router.read().view, versionId: 'original', menuOpen: false, loading: true, error: null, catalogRevision: 0 };
+        view: route.view, versionId: 'original', menuOpen: false, loading: true, error: null, catalogRevision: 0 };
 }
 async function fetchJSON(path, signal) {
     const response = await fetch(resolveAsset(path), { cache: 'no-cache', redirect: 'error', signal });
@@ -95,6 +97,15 @@ export function useWorkbench() {
         return () => controller.abort();
     }, [state.loading, state.error]);
     useEffect(() => router.subscribe(route => dispatch({ type: 'navigate', ...route })), []);
+    // 目录状态随输入/筛选同步到 URL，只替换当前历史条目；选中资产仍由 setAsset 推送独立条目。
+    useEffect(() => {
+        router.setDirectory({
+            category: state.category, tag: state.tag, style: state.style, technology: state.technology, source: state.source, projectId: state.projectId,
+            reuse: state.reuse, query: state.query, sort: state.sort, groupBy: state.groupBy,
+            favoritesOnly: state.favoritesOnly, importedOnly: state.importedOnly, curatedOnly: state.curatedOnly
+        }, 'replace');
+    }, [state.category, state.tag, state.style, state.technology, state.source, state.projectId, state.reuse, state.query, state.sort, state.groupBy,
+        state.favoritesOnly, state.importedOnly, state.curatedOnly]);
     useEffect(() => {
         // versionId 也必须进依赖：router.navigate 在 href 相同时直接返回 false，
         // 因此版本没写进 URL 时（首次加载、切换项目归位 V1）这里才会真正补一次 replace。

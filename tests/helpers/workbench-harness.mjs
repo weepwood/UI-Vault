@@ -77,9 +77,9 @@ export async function mountCatalog(t,route,fetcher){
   const find=selector=>document.querySelector(selector);
   const root=find('#react-workbench-root');
   assert.ok(root);
-  function checkContext(){
-    assert.equal(location.pathname+location.search,route);
-    assert.equal(find('#settings-view').hidden,!route.includes('view=settings'));
+  function checkContext(expectedRoute=route){
+    assert.equal(location.pathname+location.search,expectedRoute);
+    assert.equal(find('#settings-view').hidden,!expectedRoute.includes('view=settings'));
     assert.equal(find('#react-workbench-root'),root);
     assert.equal(reload.mock.callCount(),0);
   }

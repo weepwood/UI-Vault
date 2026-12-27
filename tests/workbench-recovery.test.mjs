@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {workbenchReducer} from '../src/workbench-reducer.js';
-import {createWorkbenchState} from '../assets/core/workbench-state.js';
+import {createWorkbenchState,DEFAULT_FILTERS} from '../assets/core/workbench-state.js';
 
 const first={id:'first',title:'A',created:'2026-11-01',source:'local',type:'demo',tags:[],technologies:[]};
 const second={...first,id:'second',title:'B'};
@@ -62,4 +62,37 @@ test('失效和空白项目 ID 保持原意，不误显示首项；可主动选�
   }
   assert.equal(workbenchReducer(initial,{...catalog,routeAsset:null}).active,first);
   assert.equal(workbenchReducer(initial,{...catalog,routeAsset:'second',categories:[]}).active,second);
+});
+
+test('历史导航恢复目录筛选并在无深链接资产时重选可见项；失效分类回落全部',()=>{
+ const categories=[{id:'demo',label:'演示'},{id:'effect',label:'动效'}];
+ const loaded=workbenchReducer({...initial,favorites:new Set(['first'])},{...catalog,categories,routeAsset:'second'});
+ assert.equal(loaded.active,second);
+ assert.equal(loaded.category,'all');
+ // 后退到只保留关键词的历史条目：筛选生效，没有资产深链接时重选第一个可见项。
+ const back=workbenchReducer(loaded,{type:'navigate',asset:null,view:'library',filters:{...DEFAULT_FILTERS,query:'A'}});
+ assert.equal(back.query,'A');
+ assert.equal(back.active,first);
+ // 前进回资产深链接同时恢复默认目录状态。
+ const forward=workbenchReducer(back,{type:'navigate',asset:'second',view:'library',filters:{...DEFAULT_FILTERS}});
+ assert.equal(forward.query,'');
+ assert.equal(forward.active,second);
+ // 分享链接里的失效分类不影响目录加载。
+ const missing=workbenchReducer({...initial,category:'retired'},{...catalog,categories});
+ assert.equal(missing.category,'all');
+ assert.equal(missing.active,first);
+ const valid=workbenchReducer({...initial,category:'effect'},{...catalog,categories});
+ assert.equal(valid.category,'effect');
+ // 不存在目录资产时保持深链接失效态，不因筛选变化被悄悄覆盖。
+ const absent=workbenchReducer(loaded,{type:'navigate',asset:'gone',view:'library',filters:{...DEFAULT_FILTERS,sort:'az'}});
+ assert.equal(absent.missingAssetId,'gone');
+ assert.equal(absent.sort,'az');
+});
+
+test('目录就绪后历史导航到失效分类也会回落，同时保留资产和有效查询',()=>{
+ const loaded=workbenchReducer(initial,{...catalog,categories:[{id:'demo',label:'演示'}]});
+ const back=workbenchReducer(loaded,{type:'navigate',view:'library',asset:'second',filters:{category:'retired',query:'A'}});
+ assert.equal(back.category,'all');
+ assert.equal(back.query,'A');
+ assert.equal(back.active,second);
 });

@@ -4110,6 +4110,98 @@ def verify_search_syntax_and_actions(browser, origin):
     print("搜索 2.0 回归通过：语法芯片、收藏/定位第二动作、拼音、空结果建议、最近搜索与移动端无溢出。")
 
 
+def verify_directory_url_state(browser, origin):
+    """目录查询/筛选/排序/分组写入 URL：replaceState 不增条目、分享恢复、前进后退与旧链接兼容。"""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN",color_scheme="light")
+    try:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        page.locator(".project-row").first.wait_for(state="visible",timeout=30000)
+        entry1=page.url
+        history_base=page.evaluate("history.length")
+        # 排序、分组、分面与分类都使用 replaceState：历史条目数不变。
+        page.locator("#sort").locator("xpath=following-sibling::button[1]").click()
+        page.locator('.select-popover:not([hidden]) [role="option"][data-value="az"]').click()
+        page.wait_for_function("() => new URL(location.href).searchParams.get('sort')==='az'")
+        page.locator(".directory-filter-toggle").click()
+        page.locator("#directory-group").select_option("style")
+        page.locator("#category-nav [data-category='component']").click()
+        page.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
+        page.wait_for_function("() => new URL(location.href).searchParams.get('group')==='style'")
+        style_select=page.locator("#style-filter")
+        style_value=style_select.locator("option").evaluate_all("els=>els.find(el=>el.value)?.value||''")
+        assert style_value,"缺少可选的视觉风格分面"
+        style_select.select_option(style_value)
+        page.wait_for_function("() => new URL(location.href).searchParams.getAll('style').length===1")
+        assert page.evaluate("history.length")==history_base,"筛选/排序变化不应新增历史条目（应为 replaceState）"
+        saved=page.url
+        for key in ("category=component","sort=az","group=style","style="):
+            assert key in saved,(key,saved)
+        assert page.locator("#results-count").inner_text().isdigit() and int(page.locator("#results-count").inner_text())>0
+        page.screenshot(path=str(OUTPUT/"directory-url-state.png"))
+        # 刷新与分享同一链接都恢复目录状态。
+        page.reload(wait_until="domcontentloaded")
+        page.locator(".project-row").first.wait_for(state="visible",timeout=30000)
+        assert page.url==saved,(page.url,saved)
+        assert page.locator("#sort").input_value()=="az"
+        assert page.locator("#directory-group").input_value()=="style"
+        assert page.locator("#style-filter").input_value()==style_value
+        with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN") as share_context:
+            share=share_context.new_page()
+            share_errors=track_page_errors(share)
+            share.goto(saved,wait_until="domcontentloaded")
+            share.locator(".project-row").first.wait_for(state="visible",timeout=30000)
+            assert share.locator("#sort").input_value()=="az"
+            assert share.locator("#directory-group").input_value()=="style"
+            assert share.locator("#style-filter").input_value()==style_value
+            assert share.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="component"
+            assert not share_errors, "分享链接页面脚本异常："+"; ".join(share_errors)
+        # 选中资产 pushState 新条目：新条目携带当前目录参数，后退/前进恢复各自目录与资产。
+        current_asset=page.evaluate("() => new URL(location.href).searchParams.get('asset')")
+        candidates=page.locator(".project-row").evaluate_all("(els)=>els.map(el=>el.dataset.open)")
+        other_asset=next(item for item in candidates if item!=current_asset)
+        page.locator(f'.project-row[data-open="{other_asset}"]').click()
+        page.wait_for_function("(id)=>new URL(location.href).searchParams.get('asset')===id",arg=other_asset)
+        selected_url=page.url
+        assert page.evaluate("history.length")==history_base+1,"选中资产应新增历史条目"
+        for key in ("category=component","sort=az","group=style","style="):
+            assert key in selected_url,(key,selected_url)
+        page.go_back()
+        page.wait_for_function("(target)=>location.href===target",arg=saved)
+        assert page.locator("#sort").input_value()=="az"
+        assert page.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="component"
+        assert page.locator("#preview-title").inner_text()!=""
+        page.go_forward()
+        page.wait_for_function("(target)=>location.href===target",arg=selected_url)
+        assert page.locator("#sort").input_value()=="az"
+        assert page.locator("#preview-title").inner_text()!=""
+        # 查询词与旧参数：q 参与目录过滤并通过分享链接保留；失效分类/排序回落后清理 URL。
+        with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN") as legacy_context:
+            legacy=legacy_context.new_page()
+            legacy_errors=track_page_errors(legacy)
+            legacy.goto(origin+"?asset=editor-shell&view=operations&q=%E7%8E%BB%E7%92%83&category=retired&sort=bad&group=bad&reuse=bad&unknown=1",wait_until="domcontentloaded")
+            legacy.locator(".project-row").first.wait_for(state="visible",timeout=30000)
+            legacy.wait_for_function("""() => {
+              const params=new URL(location.href).searchParams;
+              return params.get('q')==='玻璃' && !params.has('category') && !params.has('sort') && !params.has('group') && !params.has('reuse');
+            }""")
+            legacy_url=legacy.url
+            assert "unknown=1" in legacy_url and "view=" not in legacy_url
+            assert legacy.locator("#sort").input_value()=="featured"
+            assert legacy.locator("#directory-group").input_value()=="none"
+            assert int(legacy.locator("#results-count").inner_text())>0
+            # 在恢复的查询上继续筛选：q 保留且仍以 replaceState 更新。
+            legacy.locator("#category-nav [data-category='component']").click()
+            legacy.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
+            assert "q=%E7%8E%BB%E7%92%83" in legacy.url and "unknown=1" in legacy.url
+            assert not legacy_errors,"旧链接兼容页面脚本异常："+"; ".join(legacy_errors)
+        assert not errors,"目录 URL 状态页面脚本异常："+"; ".join(errors)
+    finally:
+        context.close()
+    print("目录 URL 状态回归通过：replaceState 筛选、分享/刷新恢复、pushState 选中与前进后退、旧链接兼容。")
+
+
 def verify_material_edit_boundaries(browser, origin):
     """Invalid persisted material settings and interrupted edit transactions."""
     with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce") as context:
@@ -4798,6 +4890,7 @@ def main():
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
                     verify_search_syntax_and_actions,
+                    verify_directory_url_state,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,
