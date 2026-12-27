@@ -111,6 +111,7 @@ CHECKS = {
     "telehealth-lab": workspaces.verify_telehealth,
     "theme-studio-page": pickers.verify_theme_studio_page,
     "time-input-lab": controls.verify_date_and_time,
+    "tutoring-lab": appointments.verify_tutoring,
     "two-way-stroke-lab": boards.verify_stroke_paths,
     "undo-history-lab": navigation.verify_undo_history,
     "video-dialog-lab": controls.verify_dialog,

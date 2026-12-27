@@ -271,3 +271,36 @@ async def verify_music_practice(frame, asset_id):
         await frame.locator("#advance").press("Enter")
     await expect(frame.locator("#order .card")).to_contain_text("扣减 1 节")
     await expect(frame.locator("#h-order")).to_be_focused()
+
+
+async def verify_tutoring(frame, asset_id):
+    await expect(frame.locator("#buy-package")).to_be_disabled()
+    await frame.locator("#simulate").press("Enter")
+    await expect(frame.locator("#live")).to_contain_text("试听 3 个、正式课 3 个")
+    task = frame.locator("[data-homework]").first
+    await task.press("Enter")
+    await expect(task).to_be_focused()
+    for kind, steps in (("trial", 3), ("lesson", 2)):
+        if kind == "lesson":
+            await frame.locator("#buy-package").press("Enter")
+            await expect(frame.locator("#buy-package")).to_be_disabled()
+        grid = frame.locator(f"#{kind}-slots")
+        await choose_slot(grid)
+        await frame.locator(f"#book-{kind}").press("Enter")
+        await frame.locator("[data-teacher=t2]").press("Enter")
+        await expect(task).to_have_attribute("aria-pressed", "false")
+        await expect(frame.locator(f"#reschedule-{kind}")).to_be_disabled()
+        if kind == "lesson":
+            await expect(frame.locator("#order")).to_contain_text("作业进度 1/")
+        await frame.locator(f"#reschedule-{kind} + button").press("Enter")
+        await expect(task).to_have_attribute("aria-pressed", "true")
+        await choose_slot(grid)
+        await frame.locator(f"#reschedule-{kind}").press("Enter")
+        for _ in range(steps):
+            await frame.locator(f"#advance-{kind}").press("Enter")
+    await expect(frame.locator("#order")).to_contain_text("扣减 1 节")
+    assert await frame.evaluate("state.pack.remaining === state.pack.lessons-1")
+    await choose_slot(frame.locator("#lesson-slots"))
+    await frame.locator("#book-lesson").press("Enter")
+    await frame.locator("#cancel-lesson").press("Enter")
+    assert await frame.evaluate("!state.lesson && state.pack.remaining === state.pack.lessons-1")
