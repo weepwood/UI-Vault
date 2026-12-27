@@ -60,6 +60,7 @@ CHECKS = {
     "feed-lab": data_views.verify_feed,
     "field-lab": workspaces.verify_field,
     "fitness-live-lab": workspaces.verify_fitness_live,
+    "flight-checkin-lab": utilities.verify_flight_checkin,
     "flight-seat-map": pickers.verify_flight_seat_map,
     "florist-lab": bookings.verify_florist,
     "flow-graph-lab": graphics.verify_flow_graph,
