@@ -1,9 +1,11 @@
 /**
- * 工作台 URL 单一职责：项目深链接、设置视图和浏览器历史。
+ * 工作台 URL 单一职责：项目深链接、设置视图、目录状态和浏览器历史。
  * 不操作 DOM，也不改变 iframe；路由状态变化由 app.js 决定如何呈现。
  */
+import {normalizeDirectoryFilters,readDirectoryFilters,writeDirectoryFilters} from './workbench-state.js';
+import type {WorkbenchFilters,WorkbenchFilterInput} from './workbench-state.js';
 export type WorkbenchView='settings'|'library';
-export interface WorkbenchRoute {asset:string|null;variant:string;view:WorkbenchView}
+export interface WorkbenchRoute {asset:string|null;variant:string;view:WorkbenchView;filters:WorkbenchFilters}
 export type HistoryMode='push'|'replace'|null;
 /** 历史条目里随路由保存的状态；键与 app.js 读取的约定一致。 */
 export type HistoryState=Record<string,unknown>;
@@ -17,16 +19,23 @@ export interface WorkbenchRouter {
   read:()=>WorkbenchRoute;
   assetURL:(id?:string|null,variant?:string)=>URL;
   viewURL:(mode:string)=>URL;
+  directoryURL:(filters:WorkbenchFilterInput)=>URL;
   setAsset:(id?:string|null,historyMode?:HistoryMode,variant?:string)=>boolean;
   setVariant:(id:string,historyMode?:HistoryMode)=>boolean;
   setView:(mode:string,historyMode?:HistoryMode)=>boolean;
+  setDirectory:(filters:WorkbenchFilterInput,historyMode?:HistoryMode)=>boolean;
   subscribe:(listener:(route:WorkbenchRoute)=>void)=>()=>void;
 }
 export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
   if(!host?.location||!host?.history)throw new TypeError('路由需要 location 与 history');
   const read=():WorkbenchRoute=>{
     const url=new URL(host.location.href);
-    return {asset:url.searchParams.get('asset'),variant:url.searchParams.get('variant')||'original',view:url.searchParams.get('view')==='settings'?'settings':'library'};
+    return {
+      asset:url.searchParams.get('asset'),
+      variant:url.searchParams.get('variant')||'original',
+      view:url.searchParams.get('view')==='settings'?'settings':'library',
+      filters:readDirectoryFilters(url.searchParams)
+    };
   };
   const assetURL=(id?:string|null,variant='original'):URL=>{
     const url=new URL(host.location.href);
@@ -50,6 +59,7 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
     else url.searchParams.delete('view');
     return url;
   };
+  const directoryURL=(filters:WorkbenchFilterInput):URL=>writeDirectoryFilters(new URL(host.location.href),filters);
   function navigate(url:URL,historyMode:HistoryMode,state:HistoryState):boolean {
     if(!historyMode)return false;
     if(historyMode!=='push'&&historyMode!=='replace')throw new RangeError('不支持的历史记录操作');
@@ -69,11 +79,15 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
     if(!['settings','library'].includes(mode))throw new RangeError('未知视图');
     return navigate(viewURL(mode),historyMode,{view:mode});
   }
+  /** 目录筛选默认使用 replaceState，避免每次输入/筛选都产生历史条目；选中资产仍由 setAsset 推送。 */
+  function setDirectory(filters:WorkbenchFilterInput,historyMode:HistoryMode='replace'):boolean {
+    return navigate(directoryURL(filters),historyMode,{filters:normalizeDirectoryFilters(filters)});
+  }
   function subscribe(listener:(route:WorkbenchRoute)=>void):()=>void {
     if(typeof listener!=='function')throw new TypeError('路由监听器必须是函数');
     const handle=()=>listener(read());
     host.addEventListener('popstate',handle);
     return ()=>host.removeEventListener('popstate',handle);
   }
-  return {read,assetURL,viewURL,setAsset,setVariant,setView,subscribe};
+  return {read,assetURL,viewURL,directoryURL,setAsset,setVariant,setView,setDirectory,subscribe};
 }

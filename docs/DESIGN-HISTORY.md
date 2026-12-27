@@ -6,6 +6,100 @@
 
 ---
 
+## 2026-12-27 · 保留首屏索引与全文检索
+
+- 按需检索取代只搜索索引字段的方案。当前目录中「无障碍」有 21 条命中全部来自正文，「布局」只查索引时从 112 条减至 47 条。
+- 普通浏览、空查询和纯条件筛选只用索引。首次输入自由文本时，工作台按需请求一次完整 `content/assets.json`，与分片失败回退共享请求。校验通过且 ID 集合一致后，仅合并简介、复用说明和调参点，统一恢复目录与命令面板的全文检索。只拿到部分分片时按索引匹配，避免浏览历史影响命中。完整清单失败时，目录和搜索面板都标明当前只检索索引，允许原位重试。带查询的链接若仅命中正文，全文就绪后补选首个匹配项目。已选项目、版本和失效链接保持原样。
+- 选中资产的分片和回退清单都失败时，保留真实预览，在项目说明中重试。AI 参考复制须等正文到齐。
+- 浏览器性能测量把首个全文查询的清单大小与等待耗时单列。连续检索使用完整目录，保留逐查询的有序 ID 摘要与输入至渲染采样。
+
+## 2026-12-27 · 工作台模块重试与首屏预算
+
+- 用共享的动态导入函数和 `usePanelModule` 接替 12 月 24 日方案中的 `React.lazy`。首次指向、聚焦或打开入口时加载，保留慢连接中已经输入的文字，取消后忽略迟到结果。请求失败后重试使用新的 URL，避免浏览器复用失败的模块记录。
+- 保留主线的 AI 复制、搜索结果行复用和预览生命周期。两处 AI 入口共享一个模块。首屏只预加载静态依赖，初始 gzip 上限 150 KiB，全部工作台 JS 仍受原始 600 KiB 和 gzip 192 KiB 限制。
+- 生成目录按上轮清单和内容摘要清理。构建遇到同名手工文件会停止，发布只包含当前入口可达的模块。补齐目录详情或恢复会话时保持首行留白和滚动位置。
+
+## 2026-12-24 · 主包按需拆分与首屏 JS 预算（Phase 1）
+
+- **问题**：`assets/react-workbench.js` 为单一 esbuild 产物（585,585 B 原始 / 180,146 B gzip），设置页、命令搜索、项目说明弹窗、源码高亮、实时参数栏与 AI 参考资料全部进入首屏主包，超过 150 KiB gzip 的首屏 JS 预算；新增功能只能持续推高主包。
+- **决定**：
+  - `scripts/build-react.mjs` 对主工作台启用 `splitting: true`，入口保持 `assets/react-workbench.js`，按需块输出到 `assets/chunks/[name]-[hash].js`，每次构建前清理旧块；`.gitignore` 与 ESLint 忽略该产物目录。
+  - `react-workbench.tsx` 用 `React.lazy` + 动态 `import()` 延迟加载 `CompactSearchPanel`、`ProjectDialog`、`ParameterDock`、`SettingsPanel`；弹窗、设置与参数栏首次打开后保留挂载，首屏不渲染也不请求对应块。新增 `ParameterDock.tsx` 承载原参数栏 JSX、`motionOptionsFor` 与 `DemoParameterPanel`/`ParameterDockResize`，主入口不再静态引入这些模块。设置入口在悬停/聚焦时预取设置块。
+  - 新增轻量 `AIQuickCopy.tsx`：顶栏按钮与禁用态保持同步渲染，点击时才动态加载 `core/ai-context.js`（含参考校验）；以 promise 形式把文本传给 `writePreparedClipboard`，剪贴板写入仍在点击手势内发生，不扩大首屏依赖。
+  - `scripts/build.mjs` 的 `withRevision` 扩展为同时版本化 `import ... from`、动态 `import()` 与副作用 `import` 的相对 JS 路径；`scripts/check-dist.mjs` 校验静态与动态模块引用都带同一构建指纹、所有分块可达、按需块不进入首屏静态闭包，并校验不存在未被引用的陈旧分块。
+  - `scripts/lib/performance-budget.mjs` 的 `readBudgetedAssets` 改为递归统计入口与静态共享块（不跟随动态 `import()`）：原始合计 ≤ 600 KiB、gzip 合计 ≤ 150 KiB；`tests/performance-budget.test.mjs` 新增「只统计入口与静态共享块、动态懒加载块不计入」边界夹具（副作用导入计入、越界引用和缺失静态块直接失败）。
+  - Chromium 回归新增 `verify_lazy_panel_chunks`：首屏不请求 `SettingsPanel` / `CompactSearchPanel` / `ProjectDialog` / `ParameterDock` / `ai-context` 任一按需块；搜索、项目说明、实时参数、AI 复制、设置首次打开各只请求一次且交互与剪贴板正常；调整设置页用例等待新面板标题后再断言。
+- **替代**：单个 React bundle 首屏加载全部面板（585,585 B / gzip 180,146 B）；`readBudgetedAssets` 只看 `react-workbench.js` 单文件且 gzip 上限 192 KiB。
+- **验证**：`npm run types:sync`（184 个兼容产物）、`npm run react:build`、`node scripts/build.mjs`、`npm run check-dist`（首屏 JS 444,995 B 原始 / gzip 143,481 B，10 个首屏静态块，16 个分块中 7 个按需块）；`tests/performance-budget.test.mjs` 11/11 与全量单测通过；`npm run lint`、`npm run typecheck`、`node scripts/design-audit.mjs`、`npm run validate`；Chromium 回归 `verify_lazy_panel_chunks`、`verify_live_parameter_dock`、`verify_ai_reference`、`verify_settings_popover_boundaries`、`verify_favorites_backup`、`verify_directory_url_state`、`verify_sidebar_collapse`、`verify_compact_search_and_fixed_icons`、`verify_search_palette_motion`、`verify_search_experience`、`verify_search_syntax_and_actions`、`verify_search_row_continuity`、`verify_catalog_layering`、`verify_startup_and_short_shell`、`verify_catalog_and_source_recovery`、`verify_synthetic_grouped_directory`、`verify_directory_session_and_search_limit` 等通过；`verify_dialog_tab_motion`、`verify_dialog_close_motion`、`verify_foundation_parameters`、`verify_effect_parameters`、`verify_warm_layout_parameters`、`verify_parameter_readiness`、`verify_project_operations`、`verify_workbench_surface_states` 通过。
+
+## 2026-12-24 · 目录数据分层：首屏索引与 16 桶按需详情（Phase 1）
+
+- **问题**：`content/assets.json` 为 951,708 B（gzip 274,944 B），首屏一次下载全部简介与复用说明；详情正文只在选中资产后的项目说明、AI 参考资料与知识记录中需要。
+- **决定**：
+  - `catalog-manifest.ts` 新增 `encodeAssetIndex` / `decodeAssetIndex`（`ui-vault-assets-index/2` 信封，沿用字符串驻留）、`stripAssetDetail` 去掉 `description` / `reuseNotes` / `tuningPoints`、`detailShardOf`（FNV-1a mod 16）、`detailShardPath`、`decodeAssetDetailShard`（严格校验桶号、格式、非空描述与字符串数组）与 `mergeAssetDetails`（按值比较、只替换正文变化的条目、重复合并幂等）。
+  - `scripts/lib/catalog.mjs` 生成索引与 16 个详情分片并纳入同步校验与原子写入；`scripts/build.mjs` 往发布目录写入紧凑版索引与分片，同时保留完整 `content/assets.json` 作为单文件回退；`scripts/serve-local.mjs` 为私有目录即时生成同名索引与分片并沿用跨站拒绝头。
+  - `useWorkbench` 首屏优先请求 `content/assets.index.json`，404/格式不兼容时退回 `content/assets.json`；选中资产后按桶拉取详情分片，分片缺少当前资产或失败时退回完整清单一次性补齐；`workbench-reducer` 新增 `details` 动作合并正文并同步更新当前选中项引用。
+  - 目录与命令面板检索传 `includeDetail: false`，只使用索引字段；`assetRelevance` / `filterAssets` / `searchCommandAssets` / `suggestSearchQueries` 默认仍兼容完整清单。`aiContextPlan` 与 `detailReady` 控制 AI 快捷复制和 AI 面板等详情到达后再启用。
+  - `scripts/lib/performance-budget.mjs` 新增 `readFirstScreenJsonBudget`：索引 + 项目 + 分类 + 预览健康快照 + 拼音索引 gzip 合计 ≤ 140 KiB；`check-dist` 校验索引不含详情字段、16 个分片桶齐全、紧凑序列化与索引+分片可语义还原完整清单。
+- **替代**：首屏直接下载完整 `content/assets.json` 并在内存中检索简介/复用说明；正文未到达时 AI 参考资料不完整的历史行为。首屏目录 JSON 实测 108,320 B gzip（索引 69,852 B，约原完整清单 gzip 的 25%）。
+- **验证**：`npm run types:sync`、`npm run react:build`、`node scripts/build.mjs`、`npm run check-dist`；全量单测 874/874（新增 `tests/catalog-layers.test.mjs` 与首屏 JSON 预算边界）；`npm run lint`、`npm run typecheck`、`node scripts/design-audit.mjs`、`npm run validate`；Chromium 回归新增 `verify_catalog_layering`（桌面/移动首屏只请求索引与当前分片、索引无详情字段、gzip 预算、索引 404/损坏回退完整清单），并更新依赖正文检索的 `verify_search_row_continuity`、`verify_directory_session_and_search_limit` 与三处清单拦截场景。
+
+## 2026-12-24 · 字体减重：两档字重与首屏分组（Phase 1）
+
+- **问题**：三个字重 × 三组子集共 9 个 WOFF2，首屏实际加载 6 个文件约 1.09 MB，超过 500 KB 首屏字体预算。
+- **决定**：
+  - 字重由 400/500/700 收敛为两档：400 映射 `400–599`，700 映射 `600–900`；不再生成 500 子集。
+  - `ui` 拆为 `ui-core` 与 `ui-tail`：前者取入口 HTML、React 界面文案（`src/typed/components`、`react-workbench.tsx`、`useWorkbench.ts`）及资产标题/标签元数据；后者是其余公开说明与正文的字符。
+  - `manifest.json` 增加 `initial` 标记（`latin`、`ui-core` 为 true），生成器清理旧命名分片，并在生成阶段固定首屏预算 500 KiB 与总量安全上限。
+  - 性能预算扩展 `readFontBudget`：校验字体清单、首屏分组字节 ≤ 500 KiB、全量 WOFF2 ≤ 3 MiB，由 `check-dist` 与单测夹具执行；Chromium 回归新增 `verify_font_budget_and_delivery` 验证桌面/移动首屏仅请求 4 个初始分片、总字节 ≤ 500 KiB 且已加载 400/700 两档。
+- **替代**：旧的 `latin` / `ui` / `common` 三组九文件与 400–499 / 500–649 / 650–900 三档区间；`docs/FONT-OPTIMIZATION.md` 同步更新。
+- **验证**：`npm run fonts:build`（首屏 485,016 B，全量 1,611,228 B，8 文件）、`npm run check-dist`、`tests/performance-budget.test.mjs`、`verify_font_budget_and_delivery` 与布局回归通过；首屏字体请求由 6 个约 1.09 MB 降至 4 个 473.6 KiB。
+
+## 2026-12-24 · 收藏导出 / 导入 / 清空确认（Phase 1）
+
+- **问题**：收藏只保存在当前浏览器的 `localStorage`，无法迁移或备份；也没有安全的清空入口。
+- **决定**：
+  - 新增设置「数据」页（`SettingsPanel` 与静态回退 `index.html` 同步），提供导出、导入与清空三个动作及 `role="status"` 状态行。
+  - 导出格式固定为 `{"version":1,"favorites":[...]}`；`parseFavoritesBackup` 限制 256 KB / 5000 条，拒绝坏 JSON、未知版本、缺字段或非数组 `favorites`，跳过非字符串、空值、超长及不在当前目录词表中的条目，并对文件内重复 ID 去重。
+  - 导入通过 `mergeFavorites` 与现有收藏合并去重，只追加不覆盖；`favorites.ts` 新增 `setFavorites` 批量写入，写入失败时保留本页会话覆盖并在后续成功写入后清除。
+  - 清空采用页内二次确认：首次点击进入确认态并把焦点移到「确认清空」，确认后才写入空数组；取消或切换设置分类会收起确认态并归还焦点，不依赖阻塞式 `confirm()`。
+  - 数据页沿用设置面板的两栏、语义色与按钮焦点样式，窄屏不产生横向滚动。
+- **验证**：`tests/favorites-backup.test.mjs` 覆盖格式、版本、上限、校验跳过、合并去重与批量存储失败回退；`scripts/visual-regression.py` 的 `verify_favorites_backup` 在真实 Chromium 中验证导出下载内容、二次确认与取消、导入合并/重复导入/非法版本与坏 JSON、焦点与移动端无溢出。
+
+## 2026-12-24 · 目录状态写入 URL（Phase 1）
+
+- **问题**：目录的分类、分面、排序、分组与查询只存在于内存状态，刷新或分享链接就会丢失；浏览器历史只记录选中的资产。
+- **决定**：
+  - 新增 URL 查询参数：`q`、`category`、`tag`、`style`、`tech`、`source`、`project`、`reuse`、`sort`、`group`、`fav`、`imported`、`curated`；多值分面用重复参数，默认值不写入。
+  - 目录状态变化通过 `workbench-router.ts` 的 `setDirectory` 默认以 `replaceState` 更新当前条目；选中资产仍由 `setAsset` 以 `pushState` 推送新条目，目录参数自动保留在分享链接（`assetURL`）中。
+  - `popstate` 触发的 navigate 动作恢复历史条目的目录筛选，仅在无资产深链接时重新选择可见项；失效分类在目录到达后回落为全部，非法排序/分组/复用回落默认并从 URL 清理，`asset` / `variant` / `view` 与未知参数保持兼容。
+  - 解析与规范化集中在 `src/typed/core/workbench-state.ts`：`normalizeDirectoryFilters`、`applyDirectoryFilters`、`readDirectoryFilters`、`writeDirectoryFilters`。
+- **替代**：目录状态只保存在组件内存、刷新后回到默认筛选的行为。
+- **验证**：`tests/workbench-router.test.mjs` 覆盖参数往返、多值分面、排序/分组耦合、默认值不写入与旧链接/非法值；`tests/workbench-recovery.test.mjs` 覆盖前进后退恢复筛选与失效分类回落；`scripts/visual-regression.py` 的 `verify_directory_url_state` 在真实 Chromium 中验证 `replaceState` 不新增历史条目、刷新与分享恢复、选中资产 `pushState` 与前进后退、`q` 查询与旧链接兼容。
+
+## 2026-12-24 · 搜索 2.0：语法、拼音、建议与结果动作
+
+- **问题**：全局搜索只能做字面子串匹配，用户无法按类型、主题、项目、标签或收藏收窄结果；超出 240 条的结果被硬截断；错字（如「玻璃材制」）只得到空列表；收藏与定位必须关闭面板或离开搜索；长列表一次性挂载全部节点。
+- **决定**：
+  - 查询语法：`type:`、`theme:`、`project:`、`tag:`、`fav:` 在存在目录词表时校验取值，非法或未知取值回落为字面词；已识别条件与字面词取交集，并在输入框下方渲染为可单独移除的芯片。识别与移除逻辑集中在 `src/typed/core/search-query.ts`。
+  - 拼音：构建期用 `pinyin-pro`（仅开发依赖）生成 `content/search-pinyin.json`（首字母、全拼，按标题/副标题/标签脱敏索引），运行时首次打开搜索面板按需加载并校验版本；索引缺失或加载失败时静默退回字面匹配。
+  - 空结果建议：`suggestSearchQueries` 从近似标签、去掉或改写无效 token、热门标签中给出最多 3 条确实能命中的改写；高亮与匹配详情只看去掉语法后的字面词。
+  - 结果动作：每行在选项按钮旁提供收藏（切换 `aria-pressed`、不关闭面板、持久化）与在目录中定位（关闭面板、切回目录、焦点移到目标行、更新可分享 URL）。
+  - 渐进渲染与最近搜索：移除 240 条硬上限，结果按 60 项分块，滚动近底、键盘越块或「显示更多」继续加载，`Control+End` 直接展开并跳到末项；空查询展示最近 5 条可复用的搜索。
+- **替代**：240 条截断与「请缩小关键词范围」提示；搜索只支持字面匹配；结果行只有选择动作。V0.11 的定位稳定性规则（只滚动结果容器、次帧复核、查询变更取消待处理帧）继续保留。
+- **验证**：`tests/search-query.test.mjs` 覆盖语法、回退、拼音索引解码、建议与最近搜索；`scripts/visual-regression.py` 的 `verify_search_syntax_and_actions` 与更新后的 `verify_directory_session_and_search_limit`、`verify_search_row_continuity`、`verify_search_experience` 在真实 Chromium 中验证芯片、第二动作、定位、拼音、建议、最近搜索、分块加载与移动端无溢出。
+
+## 2026-12-23 · 面板动效改为锚定内容优先（Phase 0）
+
+- **问题**：全局搜索、目录筛选、设备菜单三处浮层过去先绘制一块不含内容的纯色底板再整体缩放到约 0.1 倍，圆角与描边被压成直角方块，内容又要等到 50%（或 24%）才出现；关闭时触发按钮的 `aria-expanded` 立即复位，形成「方块盖住图标 → 图标突然跳到别处 → 空白块缩回」的断裂。项目说明弹窗则缺少关闭退场，按下 Escape 或点击遮罩时瞬间消失。
+- **决定**：删除 `.command-palette-surface`、`.directory-facet-surface`、`.viewport-menu-surface` 三块空白底板，改由面板本体携带内容、边框与圆角参与过渡。
+  - 全局搜索与设备菜单：对真实面板节点做 `transform + opacity`，`transform-origin` 取触发按钮中心；收起/重开从当前计算帧续接；触发按钮的视觉激活态独立于 `aria-expanded`，延续到退场结束（`data-search-visible`、`data-viewport-menu-visible`）。
+  - 目录筛选：表单留在真实文档流中过渡 `height`、`margin/padding`、透明度与 `translateY(-4px)`，列表随高度自然让位；语义 `hidden/inert` 立即生效，视觉退场用 `fill:'both'` 收尾。
+  - 项目说明弹窗：Escape（拦截 `cancel`）、遮罩与关闭按钮共用 140ms 淡出下移 4px 的退场，`::backdrop` 同步淡出，结束后才 `close()` 并归还焦点。
+  - 时长与曲线集中到 `src/typed/core/panel-motion.ts`：指针 / 触屏 / 键盘分档，展开 `cubic-bezier(.2,.8,.2,1)`、收起 `cubic-bezier(.4,0,1,1)`；减少动效（系统、应用内、强制颜色）直接显隐。
+- **替代**：此前 CSS 为三处浮层单独写的 `@keyframes` 底板缩放、`data-search-moving` 换底、`[data-directory-exit]` 等规则。
+- **验证**：`tests/panel-motion.test.mjs` 锁定共享参数与源码结构；`scripts/visual-regression.py` 新增帧采样断言（首帧内容可见、原点命中触发按钮中心、反向连续、退场语义即时、按钮激活态延后、收尾无残留）与弹窗退场检查。
+
 ## 2026-12-19 · 同类实现就地展开
 
 过去只有视觉主题默认收起，组件家族要进详情比较。目录改为按已登记的家族和主题就地展开，增加分区跳转，减少重复滚动。保留独立 ID、当前预览、收藏和检索入口。

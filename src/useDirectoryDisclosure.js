@@ -1,90 +1,110 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useCallback, useLayoutEffect, useRef } from 'react';
-const DIRECTORY_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-const DIRECTORY_MOTION_DURATION = { pointer: 240, touch: 360, keyboard: 180 };
-const directoryMotionReduced = () => matchMedia(DIRECTORY_MOTION_QUERY).matches ||
-    document.documentElement.dataset.motion === 'reduced' || matchMedia('(forced-colors: active)').matches;
+import { PANEL_MOTION_EASE, panelMotionDuration, panelMotionReduced, watchPanelMotion } from '../assets/core/panel-motion.js';
+const ZERO_SPACING = { marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px' };
+const CLOSED_TRANSFORM = 'translateY(-4px)';
+const OPEN_TRANSFORM = 'translateY(0px)';
+function readMotionState(node) {
+    const style = getComputedStyle(node);
+    return {
+        height: node.getBoundingClientRect().height, opacity: Number(style.opacity), transform: style.transform,
+        marginTop: style.marginTop, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom,
+        borderTopWidth: style.borderTopWidth
+    };
+}
+/**
+ * 目录筛选面板：保留触发按钮，表单在真实文档流中过渡高度与间距，内容随透明度/位移一起进出。
+ * 不用绝对定位的空白底板，也不在停顿中隐藏内容；语义 hidden/inert 立即更新，视觉退场单独收尾。
+ */
 export function useDirectoryDisclosure(expanded, toolsRoot) {
-    const trigger = useRef(null), panel = useRef(null), surface = useRef(null);
+    const trigger = useRef(null), panel = useRef(null);
     const intent = useRef(null), active = useRef([]);
     const clear = useCallback(() => {
         for (const animation of active.current)
             animation.cancel();
         active.current = [];
-        if (surface.current)
-            surface.current.hidden = true;
         if (panel.current)
-            delete panel.current.dataset.directoryExit;
+            panel.current.removeAttribute('data-directory-animating');
+        if (trigger.current)
+            delete trigger.current.dataset.filterVisible;
     }, []);
     function prepare(input) {
-        const form = panel.current, plate = surface.current;
-        if (!form || !plate || typeof plate.animate !== 'function' || directoryMotionReduced()) {
+        const form = panel.current;
+        if (!form || typeof form.animate !== 'function' || panelMotionReduced()) {
             intent.current = null;
             return;
         }
-        const moving = active.current.length > 0;
-        intent.current = {
-            next: !expanded, input, box: (expanded || moving) ? form.getBoundingClientRect() : null,
-            visual: moving ? plate.getBoundingClientRect() : null,
-            opacity: moving ? Number(getComputedStyle(form).opacity) : expanded ? 1 : 0
-        };
+        const inFlight = active.current.length > 0;
+        if (inFlight || expanded) {
+            // 展开态或动画中：读取当前真实高度/透明度/位移作为下一次过渡的起点（可反向续接）。
+            intent.current = { next: !expanded, input, inFlight, ...readMotionState(form) };
+        }
+        else {
+            intent.current = { next: true, input, inFlight: false, height: 0, opacity: 0, transform: CLOSED_TRANSFORM, ...ZERO_SPACING };
+        }
     }
     useLayoutEffect(() => {
         const request = intent.current;
         intent.current = null;
         clear();
-        const form = panel.current, plate = surface.current, button = trigger.current;
-        if (!toolsRoot || !form || !plate || !button || !request || request.next !== expanded || directoryMotionReduced())
+        const form = panel.current, button = trigger.current;
+        if (!toolsRoot || !form || !button || !request || request.next !== expanded || panelMotionReduced())
             return;
-        const box = expanded ? form.getBoundingClientRect() : request.box;
-        const anchor = button.getBoundingClientRect();
-        if (!box?.width || !box.height || !anchor.width)
-            return;
-        const host = toolsRoot.getBoundingClientRect();
-        const place = (node) => {
-            node.style.setProperty('--directory-motion-x', (box.left - host.left - toolsRoot.clientLeft + toolsRoot.scrollLeft) + 'px');
-            node.style.setProperty('--directory-motion-y', (box.top - host.top - toolsRoot.clientTop + toolsRoot.scrollTop) + 'px');
-            node.style.setProperty('--directory-motion-width', box.width + 'px');
-            node.style.setProperty('--directory-motion-height', box.height + 'px');
-        };
-        place(plate);
-        plate.hidden = false;
-        if (!expanded) {
-            place(form);
-            form.dataset.directoryExit = 'true';
+        const phase = expanded ? 'open' : 'close';
+        let frames;
+        if (expanded) {
+            // 打开：React 已移除 hidden，先量取自然高度和真实间距作为终点。
+            const computed = getComputedStyle(form), height = form.getBoundingClientRect().height;
+            if (!height)
+                return;
+            const target = {
+                height: height + 'px', opacity: 1, transform: OPEN_TRANSFORM,
+                marginTop: computed.marginTop, paddingTop: computed.paddingTop, paddingBottom: computed.paddingBottom,
+                borderTopWidth: computed.borderTopWidth
+            };
+            const from = request.inFlight
+                ? { height: request.height + 'px', opacity: request.opacity, transform: request.transform, marginTop: request.marginTop,
+                    paddingTop: request.paddingTop, paddingBottom: request.paddingBottom, borderTopWidth: request.borderTopWidth }
+                : { height: '0px', opacity: 0, transform: CLOSED_TRANSFORM, ...ZERO_SPACING };
+            frames = [from, target];
         }
-        const transform = (rect) => `translate(${rect.left - box.left}px,${rect.top - box.top}px) scale(${rect.width / box.width},${rect.height / box.height})`;
-        const duration = request.input === 'keyboard' ? DIRECTORY_MOTION_DURATION.keyboard : request.input === 'touch' ? DIRECTORY_MOTION_DURATION.touch : DIRECTORY_MOTION_DURATION.pointer;
-        const animation = plate.animate([
-            { transform: transform(request.visual ?? (expanded ? anchor : box)) },
-            { transform: transform(expanded ? box : anchor) }
-        ], { duration, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' });
-        const alpha = request.opacity;
-        const content = form.animate(expanded ?
-            [{ opacity: alpha }, { opacity: alpha, offset: .5 }, { opacity: 1 }] :
-            [{ opacity: alpha }, { opacity: 0, offset: .3 }, { opacity: 0 }], { duration, fill: 'both' });
-        active.current = [animation, content];
-        animation.onfinish = () => { if (active.current[0] === animation)
-            clear(); };
+        else {
+            if (!request.height)
+                return;
+            const from = { height: request.height + 'px', opacity: request.opacity, transform: request.transform,
+                marginTop: request.marginTop, paddingTop: request.paddingTop, paddingBottom: request.paddingBottom,
+                borderTopWidth: request.borderTopWidth };
+            frames = [from, { height: '0px', opacity: 0, transform: CLOSED_TRANSFORM, ...ZERO_SPACING }];
+        }
+        form.setAttribute('data-directory-animating', '');
+        button.dataset.filterVisible = 'true';
+        const animation = form.animate(frames, {
+            duration: panelMotionDuration('directory', phase, request.input),
+            easing: PANEL_MOTION_EASE[phase], fill: 'both'
+        });
+        active.current = [animation];
+        animation.onfinish = () => {
+            if (active.current[0] !== animation)
+                return;
+            active.current = [];
+            animation.cancel();
+            form.removeAttribute('data-directory-animating');
+            delete button.dataset.filterVisible;
+        };
     }, [expanded, toolsRoot, clear]);
     useLayoutEffect(() => {
         if (!toolsRoot)
             return;
-        const queries = [matchMedia(DIRECTORY_MOTION_QUERY), matchMedia('(forced-colors: active)')];
-        const update = () => { if (directoryMotionReduced())
-            clear(); };
-        const observer = new MutationObserver(update);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
-        for (const query of queries)
-            query.addEventListener?.('change', update);
-        window.addEventListener('resize', clear);
-        return () => {
+        const button = trigger.current;
+        const settle = () => {
             clear();
-            observer.disconnect();
-            for (const query of queries)
-                query.removeEventListener?.('change', update);
-            window.removeEventListener('resize', clear);
+            if (button)
+                delete button.dataset.filterVisible;
         };
+        const update = () => { if (panelMotionReduced())
+            settle(); };
+        const stop = watchPanelMotion(update, settle);
+        return () => { settle(); stop(); };
     }, [toolsRoot, clear]);
-    return { trigger, panel, surface, prepare };
+    return { trigger, panel, prepare };
 }

@@ -1,0 +1,2 @@
+// Generated from canonical TypeScript by npm run types:sync; do not edit.
+export function canCopyAIContext(input){return Boolean(input&&!input.privateSnapshot&&!input.privateLive&&typeof input.id==="string"&&!input.id.startsWith("private-"))}export class AIContextAbortError extends Error{code;name="AbortError";constructor(code){super(code==="cancelled"?"已取消读取 AI 参考资料":"当前资产或版本已变化");this.code=code}}

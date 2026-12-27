@@ -1,10 +1,12 @@
 import {snapshotFilters} from './core/filter-presets.js';
 import {filterAssets} from './core/catalog.js';
 import {resolveVersionId} from './core/asset-versions.js';
+import {mergeAssetDetails,hasAssetDetail} from './core/catalog-manifest.js';
+import type {CatalogDetailMap} from './core/catalog-manifest.js';
 import {DEFAULT_SETTINGS} from './core/settings.js';
 import {setCatalogData,changeCatalogFilter,resetCatalogFilters,
   setCatalogQuery,setCatalogSort,setCatalogTag,setCatalogReuse,setCatalogFacet,clearCatalogFacets,setCatalogGroup,activateAsset,deactivateAsset,
-  changePreviewMode,setCustomPreviewWidth} from './core/workbench-state.js';
+  changePreviewMode,setCustomPreviewWidth,applyDirectoryFilters} from './core/workbench-state.js';
 import type {WorkbenchAsset,WorkbenchCategory,WorkbenchFilters,WorkbenchProject,WorkbenchState,FacetKey,GroupMode,SortMode} from './core/workbench-state.js';
 
 /** 工作台偏好：键与 assets/core/settings.js 的 DEFAULT_SETTINGS 一致，取值由设置面板校验。 */
@@ -17,6 +19,7 @@ export interface WorkbenchSession extends WorkbenchState {
 }
 export type WorkbenchAction=
  |{type:'catalog';assets:WorkbenchAsset[];categories:WorkbenchCategory[];projects:WorkbenchProject[];routeAsset?:string|null;routeVariant?:string|null}
+ |{type:'details';details:CatalogDetailMap}
  |{type:'retryCatalog'}
  |{type:'error';message:string}
  |{type:'filter';kind:string;value?:unknown}
@@ -40,7 +43,7 @@ export type WorkbenchAction=
  |{type:'previewWidth';value:unknown}
  |{type:'view';value:string}
  |{type:'menu';value:boolean}
- |{type:'navigate';view:string;asset?:string|null;variant?:string|null};
+ |{type:'navigate';view:string;asset?:string|null;variant?:string|null;filters?:WorkbenchFilters|undefined};
 
 function showMissingAsset(next:WorkbenchSession,id:string){
  deactivateAsset(next);
@@ -67,7 +70,7 @@ export function createWorkbenchReducer(selectVisible:(state:WorkbenchSession)=>W
 }
 
 // 兼容独立调用。工作台实例注入与目录共享的筛选结果，不把缓存放进会话。
-export const workbenchReducer=createWorkbenchReducer(state=>filterAssets(state.assets,state,state.favorites));
+export const workbenchReducer=createWorkbenchReducer(state=>filterAssets(state.assets,{...state,includeDetail:Boolean(state.query)&&state.assets.every(hasAssetDetail)},state.favorites));
 
 function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseVisible:ChooseVisible):WorkbenchSession{
  const next={...current};
@@ -75,6 +78,8 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   case 'catalog':{
    setCatalogData(next,action.assets,action.categories,action.projects);
    next.loading=false;next.error=null;
+   // 分享链接可能带有已下线或拼错的分类，目录到达后回落为全部而不是显示空结果。
+   if(next.category!=='all'&&!next.categories.some(category=>category.id===next.category))next.category='all';
    const linked=action.assets.find(a=>a.id===action.routeAsset);
    if(action.routeAsset!=null&&!linked)return showMissingAsset(next,action.routeAsset);
    next.missingAssetId=null;
@@ -85,6 +90,18 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
     chooseVisible(next,preferred?.id);
    }
    next.versionId=resolveVersionId(next.active,action.routeVariant);
+   return next;
+  }
+  case 'details':{
+   // 详情分片到达后只替换正文发生变化的条目；当前选中项必须指向合并后的记录。
+   const assets=mergeAssetDetails(next.assets,action.details);
+   if(assets===next.assets)return current;
+   const activeId=next.active?.id;
+   next.assets=assets;
+   // 仅正文命中的目录链接，首屏索引还选不出项目。等全文就绪再按最新筛选补选，
+   // 不覆盖显式选择、版本或失效链接（chooseVisible 保留 missingAssetId）。
+   if(!next.active&&next.query.trim()&&assets.every(hasAssetDetail))return chooseVisible(next);
+   next.active=assets.find(asset=>asset.id===activeId)||next.active;
    return next;
   }
   case 'retryCatalog':
@@ -122,7 +139,9 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   }
   case 'syncFavorites':{
    const {favorites}=action;
-   if(current.favorites.size===favorites.size&&[...favorites].every(id=>current.favorites.has(id)))return current;
+   // 导出按加入顺序生成，另一页清空再导入同一批 ID 时也要同步顺序。
+   const previous=current.favorites.values();
+   if(current.favorites.size===favorites.size&&[...favorites].every(id=>previous.next().value===id))return current;
    next.favorites=favorites;
    const previousActive=current.active;
    const removed=previousActive!==null&&current.favorites.has(previousActive.id)&&!favorites.has(previousActive.id);
@@ -159,11 +178,13 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   case 'navigate':{
    next.view=action.view;
    next.menuOpen=false;
+   // 前进/后退会恢复该历史条目的目录状态；筛选变化时只在没有深链接资产的情况下重选可见项。
+   const filtersChanged=action.filters?applyDirectoryFilters(next,action.filters):false;
    const asset=next.assets.find(a=>a.id===action.asset);
    if(!next.loading&&!next.error&&action.asset!=null&&!asset)return showMissingAsset(next,action.asset);
    next.missingAssetId=null;
    if(asset)activateAsset(next,asset,next.previewSize);
-   else if(current.missingAssetId!=null)chooseVisible(next);
+   else if(current.missingAssetId!=null||filtersChanged)chooseVisible(next);
    next.versionId=resolveVersionId(next.active,action.variant);
    return next;
   }

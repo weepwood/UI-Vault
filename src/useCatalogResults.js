@@ -1,6 +1,7 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useMemo, useState } from 'react';
 import { directoryGroups, directoryRows } from '../assets/core/catalog-consolidation.js';
+import { hasAssetDetail } from '../assets/core/catalog-manifest.js';
 import { filterAssets, catalogFacetOptions, createCatalogFacetMatcher, facetSelection } from '../assets/core/catalog.js';
 // 两层输入都是固定字段的快照，数组、标签表和收藏集合随 reducer 更新替换引用。
 function sameInputs(a, b) {
@@ -22,7 +23,7 @@ function memoizeLast(compute) {
 }
 // chooseVisible 和目录共用未折叠结果。只有基础范围改变时才重新评分排序。
 export function createCatalogSelector() {
-    const rank = memoizeLast(({ assets, favorites, ...filters }) => filterAssets(assets, filters, favorites));
+    const rank = memoizeLast(({ assets, favorites, ...filters }) => filterAssets(assets, { ...filters, includeDetail: Boolean(filters.query) && assets.every(hasAssetDetail) }, favorites));
     const match = memoizeLast(({ ordered, ...selectedFacets }) => {
         const hasFacets = Object.values(selectedFacets).some(value => facetSelection(value).length);
         const matches = hasFacets ? ordered.filter(createCatalogFacetMatcher(selectedFacets)) : ordered;
@@ -71,6 +72,7 @@ export function useCatalogResults(state, selector) {
             });
         }
         return { ...index, groups, sections, expanded, allOpen, toggle, jump: jump?.index === index ? jump : null,
+            clearJump() { setJump(null); },
             locate(id) { toggle(id, true); setJump({ id, index }); },
             toggleAll() { setExpanded(allOpen ? new Set() : new Set(index.heads.keys())); } };
     }, [index, expanded, jump]);

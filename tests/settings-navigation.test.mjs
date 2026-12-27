@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const sections=['appearance','interface','typography','preview','about'];
+const sections=['appearance','interface','typography','preview','data','about'];
 
 test('设置视图内部为两栏：分类导航与当前分类详情',()=>{
   const html=read('index.html');
@@ -18,6 +18,7 @@ test('设置视图内部为两栏：分类导航与当前分类详情',()=>{
   assert.match(view,/id="interface" class="settings-section" hidden/);
   assert.match(view,/id="typography" class="settings-section" hidden/);
   assert.match(view,/id="preview" class="settings-section" hidden/);
+  assert.match(view,/id="data" class="settings-section" hidden/);
   assert.match(view,/id="about" class="settings-section" hidden/);
   assert.match(view,/id="settings-description"/);
   assert.match(view,/id="settings-reset"/);

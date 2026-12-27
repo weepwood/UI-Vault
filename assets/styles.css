@@ -117,7 +117,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .live-frame{display:block;position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#fff;transform-origin:0 0;box-shadow:0 0 0 1px #d5dede}
 .preview-placeholder{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px;color:var(--muted)}
 .preview-placeholder>.ui-icon{width:35px;height:35px;opacity:.55}
-.preview-placeholder p{max-width:440px;margin:0;font-size:12px;line-height:1.7}
+.preview-placeholder p{max-width:440px;margin:0;font-size:12px;line-height:1.7;color:var(--text)}
 .preview-placeholder strong{color:var(--ink);font-size:17px;font-weight:650}
 .preview-placeholder :is(a,button){border:0;cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:#fff;background:var(--ink);padding:10px 14px;border-radius:7px;font-size:12px;margin-top:4px;transition:background-color var(--motion-fast) ease}
 .preview-placeholder :is(a,button):hover{background:#33434b}
@@ -315,7 +315,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
     z-index: 35;
     transition: transform var(--motion-slow) var(--ease-out), visibility var(--motion-slow);
   }
-  .library-rail.is-open { transform: translateX(0); visibility: visible; }
+  /* 打开时立即恢复可见性，让搜索定位可在第一帧聚焦目录行。收起时仍保留滑出过程。 */
+  .library-rail.is-open { transform: translateX(0); visibility: visible; transition-property: transform; }
   .library-rail .sidebar {
     position: static;
     top: auto;
@@ -525,6 +526,24 @@ body.settings-body { min-height:100vh;min-height:100dvh;background:var(--canvas)
 .settings-repo-text strong { font-size:13px;font-weight:700;color:var(--ink); }
 .settings-repo-text small { font-size:11px;color:var(--muted);overflow-wrap:anywhere; }
 .settings-repo-link > .ui-icon { width:16px;height:16px;flex:none;color:var(--muted); }
+
+.settings-favorites { display:flex;flex-direction:column;gap:14px;max-width:640px;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--sidebar); }
+.settings-favorites:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
+.settings-favorites-summary { display:flex;align-items:flex-start;gap:12px; }
+.settings-favorites-copy { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.settings-favorites-copy strong { font-size:13px;font-weight:700;color:var(--ink); }
+.settings-favorites-copy span { color:var(--muted);font-size:11px;line-height:1.7; }
+.settings-favorites-actions { display:flex;flex-wrap:wrap;align-items:center;gap:8px; }
+.settings-action { display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer;transition:color var(--motion-fast) ease,border-color var(--motion-fast) ease,background-color var(--motion-fast) ease; }
+.settings-action:hover:not(:disabled) { border-color:var(--accent);color:var(--accent);background:var(--accent-soft); }
+.settings-action:focus-visible,.settings-import-label:focus-within { outline:2px solid var(--focus);outline-offset:2px; }
+.settings-action:disabled { opacity:.5;cursor:not-allowed; }
+.settings-action--danger { color:var(--parameter-error); }
+.settings-action--danger:hover:not(:disabled) { border-color:var(--parameter-error);color:var(--parameter-error);background:var(--surface); }
+.settings-import-label { position:relative;overflow:hidden; }
+.settings-import-label input { position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer; }
+.settings-favorites-confirm { display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--text);font-size:11px;line-height:1.6; }
+.settings-favorites-status { margin:0;color:var(--muted);font-size:11px;line-height:1.6; }
 @media(max-width:760px) {
   .settings-page { display:block;border-inline:0; }
   .settings-rail { position:static;min-height:0;padding:17px 20px 12px;border-right:0;border-bottom:1px solid var(--line); }
@@ -1045,7 +1064,10 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
 }
 @media(prefers-reduced-motion:reduce) {
   .app-shell,.library-rail {transition:none!important}
+  .project-panel,.project-panel * {transition-duration:0s!important}
 }
+/* 0.01ms 也会令继承的 visibility 延迟一帧，使定位到的行暂时无法聚焦。 */
+html[data-motion="reduced"] :is(.project-panel,.project-panel *) {transition-duration:0s!important}
 
 
 /* 收缩导航展开：先过渡列宽，随后让文字淡入。绝不在窄列中折行或竖排。
@@ -1155,39 +1177,24 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
  padding:20px;
 }
 .command-palette-overlay[data-search-open="false"]{pointer-events:none}
+/* 遮罩只由独立 veil 层绘制并随面板淡入淡出；面板本体始终带着真实内容与样式参与过渡。 */
 .command-palette-veil{
- position:absolute;inset:0;pointer-events:none;visibility:hidden;
-}
-.command-palette-overlay,.command-palette-veil{
+ position:absolute;inset:0;pointer-events:none;
  background:rgba(13,21,27,.4);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
 }
-.command-palette-overlay[data-search-moving]{
- background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
-}
-.command-palette-overlay[data-search-moving] .command-palette-veil{visibility:visible}
 .command-palette-panel{
  position:relative;isolation:isolate;display:flex;flex-direction:column;gap:10px;
  width:min(720px,calc(100vw - 32px));max-height:min(740px,calc(100dvh - 32px));
- padding:10px;border:1px solid transparent;border-radius:20px;color:var(--ink);
-}
-.command-palette-surface{
- position:absolute;inset:-1px;z-index:-1;border-radius:inherit;pointer-events:none;transform-origin:top left;visibility:hidden;
-}
-.command-palette-panel,.command-palette-surface{
- border:1px solid rgba(255,255,255,.68);background:rgba(247,249,250,.78);
+ padding:10px;border:1px solid rgba(255,255,255,.68);border-radius:20px;color:var(--ink);
+ background:rgba(247,249,250,.78);
  -webkit-backdrop-filter:blur(28px) saturate(155%);
  backdrop-filter:blur(28px) saturate(155%);
  box-shadow:0 24px 84px rgba(8,18,25,.25),inset 0 1px rgba(255,255,255,.62);
 }
-.command-palette-panel::before,.command-palette-surface::before{
+.command-palette-panel::before{
  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
  background:linear-gradient(145deg,rgba(255,255,255,.19),transparent 45%);
 }
-.command-palette-overlay[data-search-moving] .command-palette-panel{
- background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
-}
-.command-palette-overlay[data-search-moving] .command-palette-panel::before{visibility:hidden}
-.command-palette-overlay[data-search-moving] .command-palette-surface{visibility:visible}
 .command-palette-overlay[data-search-open="false"]:not([data-search-moving]){visibility:hidden}
 .command-palette-field{
  display:flex;align-items:center;gap:13px;flex:none;min-height:56px;
@@ -1270,6 +1277,43 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
  min-width:0;max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
  color:var(--muted);font-size:10px;
 }
+/* 结果行容器：主选项按钮与右侧第二动作（收藏 / 在目录中定位）并排，不嵌套交互元素。 */
+.command-palette-row{position:relative;display:flex;align-items:center}
+.command-palette-row>.command-palette-item{flex:1;min-width:0}
+.command-palette-row.has-actions>.command-palette-item{padding-right:74px}
+.command-palette-row-actions{position:absolute;top:50%;right:20px;transform:translateY(-50%);display:flex;align-items:center;gap:2px}
+.command-palette-row-action{
+ display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:7px;
+ background:transparent;color:var(--muted);cursor:pointer;opacity:.72;
+ transition:background-color var(--motion-fast,120ms) ease,color var(--motion-fast,120ms) ease,opacity var(--motion-fast,120ms) ease;
+}
+.command-palette-row-action .ui-icon{width:14px;height:14px}
+.command-palette-row:hover .command-palette-row-action,.command-palette-row:focus-within .command-palette-row-action,.command-palette-row-action:focus-visible{opacity:1}
+.command-palette-row-action:hover{background:var(--hover-strong);color:var(--ink)}
+.command-palette-row-action[aria-pressed="true"]{color:var(--accent)}
+.command-palette-row-action:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* 搜索语法芯片、最近搜索与空结果建议：均为真实按钮，可鼠标点击也保留可见焦点。 */
+.command-palette-tokens,.command-palette-recent{display:flex;align-items:center;flex:none;gap:6px;padding:0 4px}
+.command-palette-tokens{flex-wrap:wrap;max-height:66px;overflow-y:auto;scrollbar-width:thin}
+.command-palette-recent{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.command-palette-token{
+ display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:26px;padding:0 6px 0 9px;
+ border:1px solid var(--accent-line);border-radius:999px;background:var(--accent-soft);color:var(--accent);
+ font:inherit;font-size:11px;font-weight:600;cursor:pointer;
+}
+.command-palette-token span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.command-palette-token .ui-icon{width:12px;height:12px;flex:none}
+.command-palette-token:hover{background:var(--hover-strong);color:var(--ink)}
+.command-palette-token:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.command-palette-recent-label,.command-palette-suggestions-label{flex:none;color:var(--muted);font-size:11px;white-space:nowrap}
+.command-palette-recent-chip,.command-palette-suggestion{
+ flex:none;min-height:26px;max-width:100%;padding:0 10px;border:1px solid var(--line);border-radius:999px;
+ background:var(--surface);color:var(--ink);font:inherit;font-size:11px;cursor:pointer;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.command-palette-recent-chip:hover,.command-palette-suggestion:hover{background:var(--hover-strong);border-color:var(--line-soft)}
+.command-palette-recent-chip:focus-visible,.command-palette-suggestion:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.command-palette-suggestions{display:flex;flex:none;width:100%;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:6px}
 .command-palette-empty{
  display:flex;align-items:center;justify-content:center;flex:1;min-height:180px;
  padding:24px;color:var(--muted);text-align:center;font-size:13px;
@@ -1286,11 +1330,11 @@ html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="table
  border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
  color:var(--muted);background:var(--surface);
 }
-html[data-theme="dark"] .command-palette-panel,html[data-theme="dark"] .command-palette-surface{
+html[data-theme="dark"] .command-palette-panel{
  background:rgba(26,33,38,.83);border-color:rgba(255,255,255,.15);
  box-shadow:0 28px 90px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.07);
 }
-html[data-theme="dark"] :is(.command-palette-panel,.command-palette-surface)::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
+html[data-theme="dark"] .command-palette-panel::before{background:linear-gradient(140deg,rgba(255,255,255,.045),transparent 48%)}
 html[data-theme="dark"] .command-palette-field{background:rgba(22,28,33,.64)}
 html[data-theme="dark"] .command-palette-listcard{background:rgba(18,24,29,.6)}
 html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
@@ -1300,6 +1344,8 @@ html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
  .command-palette-list{height:min(440px,calc(100dvh - 178px))}
  .command-palette-item{gap:10px;margin-inline:8px;padding-inline:9px}
  .command-palette-item-meta{display:none}
+ .command-palette-row.has-actions>.command-palette-item{padding-right:72px}
+ .command-palette-row-actions{right:14px}
  .command-palette-footer{padding:10px;gap:6px;font-size:10px}
  .command-palette-footer kbd{min-width:17px;height:18px;font-size:9px}
 }
@@ -1317,9 +1363,9 @@ html[data-theme="dark"] .command-palette-footer{background:rgba(18,24,29,.38)}
 }
 
 @media(prefers-reduced-motion:reduce){
- .command-palette-item{transition:none}
+ .command-palette-item,.command-palette-row-action{transition:none}
 }
-html[data-motion="reduced"] .command-palette-item{transition:none}
+html[data-motion="reduced"] .command-palette-item,html[data-motion="reduced"] .command-palette-row-action{transition:none}
 
 /* 导航纵向节奏保持恒定：分类标签在窄栏仅不可见，仍占据 27px 布局槽。 */
 @media(min-width:761px){

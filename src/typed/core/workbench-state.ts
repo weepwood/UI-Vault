@@ -48,6 +48,106 @@ export const FILTER_MODES:readonly FilterMode[]=Object.freeze(['favoritesOnly','
 export const SORT_MODES:readonly SortMode[]=Object.freeze(['featured','newest','az','project']);
 export const GROUP_MODES:readonly GroupMode[]=Object.freeze(['none','project','category','style','technology','source','reuse']);
 
+/** 目录状态写入 URL 时使用的参数名；资产深链接的 asset/variant/view 与主题参数不受影响。 */
+export const DIRECTORY_PARAMS=Object.freeze([
+ ['query','q'],['category','category'],['tag','tag'],['style','style'],['technology','tech'],['source','source'],
+ ['projectId','project'],['reuse','reuse'],['sort','sort'],['groupBy','group'],['favoritesOnly','fav'],
+ ['importedOnly','imported'],['curatedOnly','curated']
+] as const);
+
+function sameFacetValue(left:FacetValue,right:FacetValue){
+ const a=facetSelection(left),b=facetSelection(right);
+ return a.length===b.length&&a.every((item,index)=>item===b[index]);
+}
+
+/** 允许显式 undefined 的目录筛选输入（URL 参数与路由部分字段）。 */
+export type WorkbenchFilterInput=Partial<{[K in keyof WorkbenchFilters]:WorkbenchFilters[K]|undefined}>;
+
+/** 合并并校验目录筛选；非法排序/分组/复用取值回落默认，项目耦合（sort=project → groupBy=project）保持一致。 */
+export function normalizeDirectoryFilters(input:WorkbenchFilterInput={}):WorkbenchFilters{
+ const sort:SortMode=hasValue(SORT_MODES,input.sort)?input.sort:'featured';
+ const parsedGroup:GroupMode=hasValue(GROUP_MODES,input.groupBy)?input.groupBy:'none';
+ const groupBy:GroupMode=sort==='project'?'project':parsedGroup;
+ const reuseValue=typeof input.reuse==='string'?input.reuse.trim():'';
+ const category=typeof input.category==='string'&&input.category.trim()?input.category.trim():'all';
+ return {
+  category,
+  tag:normalizeFacetSelection(input.tag),
+  style:normalizeFacetSelection(input.style),
+  technology:normalizeFacetSelection(input.technology),
+  source:normalizeFacetSelection(input.source),
+  projectId:normalizeFacetSelection(input.projectId),
+  reuse:isReuseFilter(reuseValue)?reuseValue:'',
+  query:typeof input.query==='string'?input.query.slice(0,160):'',
+  sort,
+  groupBy,
+  favoritesOnly:Boolean(input.favoritesOnly),
+  importedOnly:Boolean(input.importedOnly),
+  curatedOnly:Boolean(input.curatedOnly)
+ };
+}
+
+/** 把目录筛选写回状态对象；返回是否有字段发生变化，供历史导航判断是否需要重选可见项目。 */
+export function applyDirectoryFilters(state:WorkbenchState,filters:WorkbenchFilterInput):boolean{
+ const next=normalizeDirectoryFilters(filters);
+ // 历史导航时目录可能已就绪，失效分类与首次加载使用相同的回落规则。
+ if(state.categories.length&&!state.categories.some(item=>item.id===next.category))next.category='all';
+ let changed=false;
+ if(state.category!==next.category){state.category=next.category;changed=true;}
+ if(state.reuse!==next.reuse){state.reuse=next.reuse;changed=true;}
+ if(state.query!==next.query){state.query=next.query;changed=true;}
+ if(state.sort!==next.sort){state.sort=next.sort;changed=true;}
+ if(state.groupBy!==next.groupBy){state.groupBy=next.groupBy;changed=true;}
+ if(state.favoritesOnly!==next.favoritesOnly){state.favoritesOnly=next.favoritesOnly;changed=true;}
+ if(state.importedOnly!==next.importedOnly){state.importedOnly=next.importedOnly;changed=true;}
+ if(state.curatedOnly!==next.curatedOnly){state.curatedOnly=next.curatedOnly;changed=true;}
+ if(!sameFacetValue(state.tag,next.tag)){state.tag=next.tag;changed=true;}
+ if(!sameFacetValue(state.style,next.style)){state.style=next.style;changed=true;}
+ if(!sameFacetValue(state.technology,next.technology)){state.technology=next.technology;changed=true;}
+ if(!sameFacetValue(state.source,next.source)){state.source=next.source;changed=true;}
+ if(!sameFacetValue(state.projectId,next.projectId)){state.projectId=next.projectId;changed=true;}
+ return changed;
+}
+
+/** 从 URL 查询参数读取目录状态；缺少或非法参数回落默认，旧链接的未知参数被忽略。 */
+export function readDirectoryFilters(params:URLSearchParams):WorkbenchFilters{
+ const truthy=(name:string)=>{const value=params.get(name);return value==='1'||value==='true'||value==='on';};
+ return normalizeDirectoryFilters({
+  category:params.get('category')??undefined,
+  tag:params.getAll('tag'),
+  style:params.getAll('style'),
+  technology:params.getAll('tech'),
+  source:params.getAll('source'),
+  projectId:params.getAll('project'),
+  reuse:params.get('reuse')??undefined,
+  query:params.get('q')??undefined,
+  sort:(params.get('sort')??undefined) as SortMode|undefined,
+  groupBy:(params.get('group')??undefined) as GroupMode|undefined,
+  favoritesOnly:truthy('fav'),
+  importedOnly:truthy('imported'),
+  curatedOnly:truthy('curated')
+ });
+}
+
+/** 将目录状态写入 URL 查询参数（只改动目录相关键，保留 asset/variant/view/theme 等既有参数）。 */
+export function writeDirectoryFilters(url:URL,filters:WorkbenchFilterInput):URL{
+ const next=normalizeDirectoryFilters(filters);
+ for(const [,name] of DIRECTORY_PARAMS)url.searchParams.delete(name);
+ const query=next.query.trim();
+ if(query)url.searchParams.set('q',query);
+ if(next.category!=='all')url.searchParams.set('category',next.category);
+ const append=(name:string,value:FacetValue)=>{for(const item of facetSelection(value))url.searchParams.append(name,item);};
+ append('tag',next.tag);append('style',next.style);append('tech',next.technology);
+ append('source',next.source);append('project',next.projectId);
+ if(next.reuse)url.searchParams.set('reuse',next.reuse);
+ if(next.sort!=='featured')url.searchParams.set('sort',next.sort);
+ if(next.groupBy!=='none')url.searchParams.set('group',next.groupBy);
+ if(next.favoritesOnly)url.searchParams.set('fav','1');
+ if(next.importedOnly)url.searchParams.set('imported','1');
+ if(next.curatedOnly)url.searchParams.set('curated','1');
+ return url;
+}
+
 /** @returns {object} 会话状态对象，字段兼容 core/catalog.js 的筛选协议。 */
 export function createWorkbenchState():WorkbenchState{
   return {

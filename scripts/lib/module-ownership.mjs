@@ -145,7 +145,8 @@ export async function moduleOwnership(){
   // 不遍历 Demo 库和子项目。只补充实际打包入口所在的目录和登记页面加载的资源。
   const demoDirs=entries.filter(e=>e.input.startsWith('demos/')&&checkFile(e.input)).map(e=>posix.dirname(e.input));
   const files=moduleFiles(ROOT,['src','assets','scripts','tests',...demoDirs],
-    path=>isModule(path)||/\.(?:css|svg)$/.test(path)&&!path.startsWith('scripts/')&&!path.startsWith('tests/'));
+    // 工作台分块由打包入口的真实源码图覆盖，不能将上次构建残留当成独立的发布依据。
+    path=>!path.startsWith('assets/chunks/')&&(isModule(path)||/\.(?:css|svg)$/.test(path)&&!path.startsWith('scripts/')&&!path.startsWith('tests/')));
   for(const path of published.keys())if(isModule(path)||path.endsWith('.css'))files.add(path);
   for(const {source,destination} of outputs){
     if(!files.has(source)||!files.has(destination))issues.push('规范源码或兼容文件缺失 '+source+' → '+destination);
@@ -160,7 +161,8 @@ export async function moduleOwnership(){
   const fontScript=read('scripts/build-fonts.py');
   const fontStyle='assets/fonts/975-yuan.css';
   if(!/^OUTPUT\s*=\s*ROOT\s*\/\s*"assets"\s*\/\s*"fonts"/m.test(fontScript)||
-    !/^\s*\(OUTPUT\s*\/\s*"975-yuan\.css"\)\.write_text\(/m.test(fontScript)){
+    !/^\s*\(stage\s*\/\s*"975-yuan\.css"\)\.write_text\(/m.test(fontScript)||
+    !/^\s*\(stage\s*\/\s*"975-yuan\.css"\)\.replace\(OUTPUT\s*\/\s*"975-yuan\.css"\)/m.test(fontScript)){
     issues.push('无法核对字体样式生成路径 '+fontStyle);
   }
   files.add(fontStyle);

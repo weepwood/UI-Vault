@@ -1,6 +1,5 @@
-/* 运动时由 veil 接管，保持与资料检查器相同的遮罩强度，避免叠加两次。 */
+/* 遮罩始终由 veil 承担，展开/回收时连续淡入淡出，不再切换两层背景。 */
 @media (min-width: 761px) {
-  .command-palette-overlay[data-search-open]:not([data-search-moving]),
   .command-palette-overlay > .command-palette-veil {
     background: rgb(13 21 27 / 33%);
     -webkit-backdrop-filter: blur(1.5px);
@@ -8,16 +7,14 @@
   }
 }
 
-/* 全局搜索共用一块表面。展开/回收时只绘制运动表面，避免露出静止底板。 */
-.command-palette-overlay:not([data-search-moving]) #compact-search-dialog,
-#compact-search-dialog .command-palette-surface {
+/* 搜索面板本体直接采用不透明表面；运动与静止共用同一节点，不露出空白底板。 */
+#compact-search-dialog {
   background: var(--surface);
   border-color: var(--line);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-#compact-search-dialog::before,
-#compact-search-dialog .command-palette-surface::before { content: none; }
+#compact-search-dialog::before { content: none; }
 
 #compact-search-dialog {
   gap: 0;

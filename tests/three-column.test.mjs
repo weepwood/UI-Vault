@@ -50,6 +50,14 @@ test('W16 目录按原生分面筛选，行随 ID 移动，活动预览独立保
  const {window,get,click,select,ids,checkContext,watchPreview,navigations}=await mountLibrary(t);
  get('#preview-stage iframe[data-preview-frame="local"]');
  const checkPreview=watchPreview();
+ const historySize=window.history.length;
+ const expectRoute=(asset,...tags)=>{
+  const params=new URLSearchParams({asset});
+  for(const tag of tags)params.append('tag',tag);
+  params.set('sort','newest');
+  checkContext('/UI-Vault/?'+params);
+  assert.equal(window.history.length,historySize,'调整分面时不能向历史记录追加条目');
+ };
  const row=get('#gallery [data-open="alpha"]');
  await click('#sort + button');
  await click('#sort-listbox [data-value="newest"]');
@@ -68,14 +76,15 @@ test('W16 目录按原生分面筛选，行随 ID 移动，活动预览独立保
  assert.equal(tag.value,'按钮','多选时原生选择器仍显示首项');
  assert.deepEqual(ids().sort(),['alpha','beta']);
  checkPreview();
- checkContext();
+ expectRoute('alpha','按钮','卡片');
  await click('[aria-label="移除筛选：按钮"]');
  assert.equal(tag.value,'卡片');
  assert.deepEqual(ids(),['beta']);
  assert.equal(get('#preview-title').textContent,'beta');
- assert.equal(window.location.search,'?asset=beta');
+ expectRoute('beta','卡片');
  await click('[aria-label="移除筛选：卡片"]');
  assert.equal(tag.value,'');
+ expectRoute('beta');
  assert.deepEqual(ids(),['beta','alpha']);
  assert.equal(get('[data-open=beta]').getAttribute('aria-current'),'true');
  assert.deepEqual(navigations,[new URL('demos/beta/index.html',window.location.href).href]);

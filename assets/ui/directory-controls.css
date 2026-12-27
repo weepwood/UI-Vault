@@ -21,33 +21,19 @@
 .project-panel .directory-tools .select-popover {width:max(100%,160px);max-width:calc(100vw - 24px);}
 .project-panel .directory-filter-toggle {display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;white-space:nowrap;}
 .project-panel .directory-tools :is(.select-trigger,.directory-filter-toggle,.directory-facet-field select):hover {background:var(--hover);}
-.project-panel .directory-filter-toggle:is([aria-expanded="true"],[data-active="true"]) {background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line,var(--line));}
+.project-panel .directory-filter-toggle:is([aria-expanded="true"],[data-active="true"],[data-filter-visible="true"]) {background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line,var(--line));}
 .project-panel .directory-active-filters {display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:7px;}
 .project-panel .directory-active-filters button {display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--canvas);color:var(--text);font-size:10px;}
 .project-panel .directory-active-filters button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .project-panel .directory-active-filters .ui-icon {width:11px;height:11px;flex:none;}
 .project-panel .directory-facets {display:grid;gap:8px;max-height:min(43vh,340px);scrollbar-gutter:stable;overflow-y:auto;overscroll-behavior:contain;padding:8px 2px 4px;margin-top:8px;border-top:1px solid var(--line-soft);}
 .project-panel .directory-facets[hidden] {display:none;}
-/* Retain the outgoing form only as inert paint. It no longer occupies list space. */
-.project-panel :is(.directory-facet-surface,.directory-facets[data-directory-exit]) {
-  position:absolute;left:var(--directory-motion-x);top:var(--directory-motion-y);
-  width:var(--directory-motion-width);height:var(--directory-motion-height);
-  margin:0;pointer-events:none;box-sizing:border-box;
+/* 展开/收起时表单留在真实文档流中过渡高度与间距，列表跟随让位；运动期间裁剪溢出。 */
+.project-panel .directory-facets[data-directory-animating] {
+  overflow:hidden;pointer-events:none;
 }
-.project-panel .directory-facet-surface {
-  z-index:0;transform-origin:top left;background:var(--surface);border-top:1px solid var(--line-soft);
-}
-.project-panel .directory-facet-surface[hidden] {display:none}
-/* The expanding plate sits behind both controls, including at the shared first frame. */
-.project-panel .directory-tools:has(.directory-facet-surface:not([hidden])) .list-controls-filters {
-  position:relative;z-index:2;
-}
-.project-panel .directory-tools:has(.directory-facet-surface:not([hidden])) .list-controls-filters::before {
-  content:"";position:absolute;inset:0;z-index:-1;background:var(--surface);pointer-events:none;
-}
-.project-panel .directory-facets:not([hidden]) {position:relative}
-.project-panel .directory-facets[data-directory-exit][hidden] {
-  display:grid!important;z-index:1;max-height:none;
+.project-panel .directory-facets[hidden][data-directory-animating] {
+  display:grid!important;
 }
 .project-panel .directory-facet-field {display:grid;gap:4px;min-width:0;color:var(--muted);font-size:11px;}
 .project-panel .directory-facet-field select {width:100%;padding:0 6px;}
@@ -81,7 +67,7 @@
 .project-panel .directory-facet-heading:first-child{border-top:0;padding-top:0}
 .project-panel .directory-facet-heading strong{font-weight:650;color:var(--ink)}
 .project-panel .directory-active-filters button{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
-.project-panel .directory-filter-toggle:is([aria-expanded=true],[data-active=true]){background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+.project-panel .directory-filter-toggle:is([aria-expanded=true],[data-active=true],[data-filter-visible=true]){background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
 @media(max-width:760px){.project-panel .directory-facets{max-height:31dvh}}
 
 .project-panel .directory-facet-field{grid-template-columns:minmax(0,65px) minmax(0,1fr);align-items:center;gap:6px}
@@ -96,7 +82,7 @@
 
 
 /* 筛选按钮是操作入口，激活筛选通过计数提示；展开后才使用完整强调状态。 */
-.project-panel .directory-filter-toggle[data-active="true"][aria-expanded="false"]{
+.project-panel .directory-filter-toggle[data-active="true"][aria-expanded="false"]:not([data-filter-visible="true"]){
   background:var(--surface);color:var(--ink);border-color:var(--accent-line-strong)
 }
 .project-panel .directory-filter-toggle[data-active="true"][aria-expanded="false"]:hover{background:var(--hover)}

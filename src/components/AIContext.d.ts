@@ -5,7 +5,9 @@ interface AIProps {
     version: string;
     notify: Notify;
     onCopyText: CopyText;
+    detailReady?: boolean;
 }
-export declare function AIQuickCopy({ asset, version, notify, onCopyText }: AIProps): import("react").JSX.Element;
-export declare function AIContextPanel({ asset, version, onCopyText, notify }: AIProps): import("react").JSX.Element;
-export {};
+import { loadAIContext } from '../typed/core/ai-context.js';
+export { AIQuickCopy } from './AIQuickCopy.jsx';
+export { loadAIContext };
+export declare function AIContextPanel({ asset, version, onCopyText, notify, detailReady }: AIProps): import("react").JSX.Element;

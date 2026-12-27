@@ -298,21 +298,21 @@ test('全局搜索追加结果只匹配新增行，焦点回到输入框且高�
   const input=inputRef.current,first=$(container,'[role=option]');
   const more=()=>$(container,'.command-palette-more');
   assert.equal($$(container,'[role=option]').length,60);
-  for(const start of [60,120,180]){
+  for(const start of [60,120,180,240]){
     reads.clear();
     more().focus();
     fire(more(),'click');
-    assert.deepEqual(reads,new Set(Array.from({length:60},(_,i)=>start+i)));
+    assert.deepEqual(reads,new Set(Array.from({length:Math.min(60,items.length-start)},(_,i)=>start+i)));
     assert.ok($(container,'[role=option]')===first);
     assert.ok(document.activeElement===input);
     assert.equal(input.getAttribute('aria-activedescendant'),'command-result-'+start);
     assert.equal($(container,'[aria-selected=true]').dataset.commandId,items[start].id);
   }
   assert.equal(more(),null);
-  assert.equal($$(container,'[role=option]').length,240);
-  assert.match(container.textContent,/请缩小关键词范围/);
+  assert.equal($$(container,'[role=option]').length,241);
+  assert.doesNotMatch(container.textContent,/请缩小关键词范围/);
   fire(input,'keydown',{key:'Enter'});
-  assert.deepEqual(chosen,['item-180']);
+  assert.deepEqual(chosen,['item-240']);
   // 同一 ID 的目录内容替换时刷新说明，并将越界的高亮归零。
   rerender(panel([{...items[0],tags:['新按钮']}]));
   assert.equal(input.getAttribute('aria-activedescendant'),'command-result-0');

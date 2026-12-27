@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {act} from 'react';
+import {encodeAssetIndex,detailShardOf,detailShardPath,DETAIL_SHARD_FORMAT} from '../../assets/core/catalog-manifest.js';
 import {fire,setupReactDom} from './react-harness.mjs';
 
 // 使用真实壳层、React 根和 Portals。只提供合成清单，禁止加载 iframe 页面。
@@ -12,6 +13,24 @@ export function enterText(input,value){
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);
   fire(input,'input');
   fire(input,'keyup');
+}
+
+// 与工作台同源的模块 Promise。只有触发具体入口后才等待对应模块，不猜测磁盘或事件循环时间。
+const panelImports={
+  '#preview-info':'loadProjectDialog',
+  '#preview-search':'loadSearchPanel',
+  '#settings-open':'loadSettingsPanel',
+  '#preview-parameters':'loadParameterDock',
+  '#preview-ai-copy':'loadAIContext'
+};
+export async function panelAction(selector,action){
+  await act(async()=>{
+    action();
+    if(Object.hasOwn(panelImports,selector)){
+      const modules=await import('../../src/panelModules.js');
+      await modules[panelImports[selector]]();
+    }
+  });
 }
 
 export async function mountCatalog(t,route,fetcher){
@@ -77,9 +96,9 @@ export async function mountCatalog(t,route,fetcher){
   const find=selector=>document.querySelector(selector);
   const root=find('#react-workbench-root');
   assert.ok(root);
-  function checkContext(){
-    assert.equal(location.pathname+location.search,route);
-    assert.equal(find('#settings-view').hidden,!route.includes('view=settings'));
+  function checkContext(expectedRoute=route){
+    assert.equal(location.pathname+location.search,expectedRoute);
+    assert.equal(find('#settings-view').hidden,!expectedRoute.includes('view=settings'));
     assert.equal(find('#react-workbench-root'),root);
     assert.equal(reload.mock.callCount(),0);
   }
@@ -99,10 +118,17 @@ export async function mountLibrary(t,{
 }={}){
   const route='/UI-Vault/?asset='+items[0].id;
   const catalog={
+    'assets.index.json':encodeAssetIndex(items),
     'assets.json':items,
     'categories.json':[{id:'component',label:'界面组件'}],
     'projects.json':[{id:'demo',name:'组件库'},{id:'lab',name:'实验室'}]
   };
+  for(const {id,description,reuseNotes,tuningPoints} of items){
+    const bucket=detailShardOf(id);
+    const name=detailShardPath(bucket).slice('content/'.length);
+    const shard=catalog[name]??={format:DETAIL_SHARD_FORMAT,bucket,assets:{}};
+    shard.assets[id]={description,reuseNotes,tuningPoints};
+  }
   const requests=[];
   const mounted=await mountCatalog(t,route,(name,signal,url)=>{
     const local=url.origin===globalThis.location.origin;
@@ -124,7 +150,7 @@ export async function mountLibrary(t,{
     assert.ok(!node.disabled&&!node.closest('[hidden],[inert],[aria-disabled="true"]'),'不可操作的控件 '+selector);
     return node;
   }
-  const click=async selector=>{await act(async()=>control(selector).click());};
+  const click=selector=>panelAction(selector,()=>control(selector).click());
   function select(selector,value){
     const node=control(selector);
     assert.ok([...node.options].some(option=>option.value===value&&!option.disabled),'无可用选项 '+value);

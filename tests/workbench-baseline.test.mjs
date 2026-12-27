@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {gzipSync} from 'node:zlib';
+import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {aiMetrics,computeMetrics,datasets,distribution,origin,startupPayload} from '../scripts/lib/workbench-baseline.mjs';
-import {fixturePath,installObservers,observeSourceRequest} from '../scripts/lib/workbench-browser.mjs';
+import {blockServiceWorkers,cancellation,fixturePath,installObservers,observeSourceRequest,registerFixtureRoute} from '../scripts/lib/workbench-browser.mjs';
 
 test('最近秩分位数排除空数据，保留样本顺序，不使用耗时阈值',()=>{
   const values=Array.from({length:20},(_,i)=>20-i);
@@ -19,7 +20,7 @@ test('指纹入口逐请求统计原始和 gzip 字节，去重并标记缺失�
     ['assets/ui.css','body {color:black}'],
     ['assets/app.abc.js',"import './react-workbench.js?v=abc';"],
     ['assets/react-workbench.js',"new Worker('assets/source-highlight-worker.js')"],
-    ['content/assets.json','["汉字"]'],['content/projects.json','[]'],['content/categories.json','[]']
+    ['content/assets.index.json','["汉字"]'],['content/projects.json','[]'],['content/categories.json','[]']
   ]);
   const read=async path=>{
     if(!files.has(path))throw Object.assign(new Error('缺失文件'),{code:'ENOENT'});
@@ -47,7 +48,25 @@ test('真实目录和视觉回归压力夹具独立使用 v2，采样跳过预�
   assert.equal(stress.assets[4999].title,'Stress 4999');
   assert.ok(real.assets.every(a=>!a.id.startsWith('stress-')));
   for(const input of [real,stress]){
-    assert.equal(input.manifestFormat,'ui-vault-assets/2');
+    const ids=new Set(input.assets.map(item=>item.id));
+    assert.equal(input.pinyin.size,ids.size);
+    assert.ok([...input.pinyin.keys()].every(id=>ids.has(id)));
+    assert.ok(ids.has(input.pinyinProbe.firstId));
+    assert.ok(!(await startupPayload(input.read)).files.some(f=>f.path==='content/search-pinyin.json'));
+    assert.equal(input.manifestFormat,'ui-vault-assets-index/2');
+    assert.ok(input.assets.every(item=>!('description' in item)));
+    assert.ok(input.complete.every(item=>item.description));
+    const full=await input.read('content/assets.json');
+    assert.deepEqual(decodeAssetManifest(JSON.parse(full)),input.complete);
+    assert.deepEqual(input.fullTextBytes,{bytes:full.length,gzipBytes:gzipSync(full).length});
+    assert.equal(input.detailPaths.size,1);
+    for(const file of input.detailPaths){
+      const shard=JSON.parse(await input.read(file));
+      assert.ok(Object.keys(shard.assets).every(id=>ids.has(id)));
+    }
+    const initial=(await startupPayload(input.read)).files.map(f=>f.path);
+    assert.ok(initial.includes('content/assets.index.json'));
+    assert.ok(!initial.includes('content/assets.json')&&!initial.some(path=>input.detailPaths.has(path)));
     const {catalog,search,directory}=computeMetrics({...input,queries:['unknown-zz']},{warmup:1,rounds:2});
     for(const metric of [...Object.values(catalog),search.compute,directory.match,directory.group,directory.candidateCounts]){
       assert.equal(metric.samples,2);
@@ -128,7 +147,11 @@ test('页面观察器只在目录行、搜索目标或空状态、预览地址�
   handlers.input({target:{id:'compact-search-input',value:'word'}});
   nodes.set(first,{...visible,dataset:{commandId:'old'}});step();
   assert.equal(probe.query.elapsed,undefined);
+  const busy='#compact-search-input[aria-busy="true"], #compact-search-dialog .command-palette-retry';
+  nodes.set(busy,visible);
   nodes.set(first,{...visible,dataset:{commandId:'new'}});step();
+  assert.equal(probe.query.elapsed,undefined);
+  nodes.delete(busy);step();
   assert.ok(Number.isFinite(probe.query.elapsed));
   probe.query={query:'none',firstId:null};
   handlers.input({target:{id:'compact-search-input',value:'none'}});
@@ -148,4 +171,96 @@ test('页面观察器只在目录行、搜索目标或空状态、预览地址�
   frame.dataset.previewUrl=origin+'after';step();
   assert.ok(Number.isFinite(probe.switchTo.elapsed));
   assert.equal(probe.switchTo.sameNode,true);
+});
+
+test('离线测量在沙箱内不触发 serviceWorker getter，同时阻止正常页面注册',async()=>{
+  const navigator={get serviceWorker(){throw Error('沙箱不允许访问该属性');}};
+  class ServiceWorkerContainer{register(){assert.fail('不能真正注册');}}
+  for(const globals of [{navigator},{navigator,ServiceWorkerContainer}]){
+    runInNewContext('('+blockServiceWorkers.toString()+')()',globals);
+  }
+  assert.equal(await new ServiceWorkerContainer().register('/sw.js'),undefined);
+});
+
+test('离线夹具在并发响应和收尾期间新来的请求都完成后才注销路由',async()=>{
+  const events=[];
+  let handle;
+  const owner={
+    route:async(pattern,handler)=>{assert.equal(pattern,'**/*');handle=handler;},
+    unrouteAll:async options=>{assert.deepEqual(options,{behavior:'wait'});events.push('drained');}
+  };
+  const release=await registerFixtureRoute(owner,'**/*',async request=>{
+    events.push(await request.promise);
+  });
+  const fast=Promise.withResolvers(),slow=Promise.withResolvers(),late=Promise.withResolvers();
+  const first=handle(fast),second=handle(slow);
+  const draining=release();
+  fast.resolve('fast');
+  await first;
+  const third=handle(late);
+  slow.resolve('slow');
+  await second;
+  assert.deepEqual(events,['fast','slow']);
+  late.resolve('late');
+  await Promise.all([third,draining]);
+  assert.deepEqual(events,['fast','slow','late','drained']);
+});
+
+test('离线夹具保留响应错误且失败的回调不会阻塞注销',async()=>{
+  let handle,drained=false;
+  const owner={
+    route:async(_pattern,handler)=>{handle=handler;},
+    unrouteAll:async()=>{drained=true;}
+  };
+  const release=await registerFixtureRoute(owner,'**/*',async()=>{throw Error('响应失败');});
+  await assert.rejects(handle(),/响应失败/);
+  await release();
+  assert.equal(drained,true);
+});
+
+test('暂扣源码的路由仅收尾一次，夹具清理不计为应用取消，异常时也能释放',async()=>{
+  for(const mode of ['cancel','timeout','failure']){
+    const events=[],probe={},controller=new AbortController();
+    let handler,pending;
+    const original=()=>Promise.resolve();
+    const window={__vaultMeasure:probe,fetch:original,history:{back(){
+      if(mode==='failure')throw Error('切换失败');
+      if(mode==='cancel')controller.abort();
+    }}};
+    const target=origin+'demo.html';
+    const page={
+      locator:selector=>({
+        waitFor:async()=>{},
+        click:async()=>{
+          if(selector!=='#tab-source')return;
+          await window.fetch(target,{signal:controller.signal});
+          pending=handler({
+            request:()=>({resourceType:()=>'fetch'}),
+            fallback:()=>assert.fail('暂扣后不能回退并再次响应'),
+            abort:async code=>{await Promise.resolve();events.push(code);}
+          });
+        }
+      }),
+      route:async(url,fn)=>{assert.equal(url,target);handler=fn;},
+      evaluate:async(fn,arg)=>runInNewContext('('+fn.toString()+')(arg)',{window,arg,performance}),
+      waitForFunction:async(_fn,_arg,options)=>{
+        if(options&&mode==='timeout')throw Object.assign(Error('超时'),{name:'TimeoutError'});
+      },
+      unrouteAll:async options=>{
+        assert.equal(options.behavior,'wait');
+        await pending;
+        events.push('drained');
+      }
+    };
+    const measured=cancellation(page,{code:'demo.html'},{id:'previous',title:'上一项'});
+    if(mode==='failure')await assert.rejects(measured,/切换失败/);
+    else{
+      const result=await measured;
+      assert.equal(result.held,true);
+      assert.equal(result.aborted,mode==='cancel');
+      assert.equal(Number.isFinite(result.backToAbortMs),mode==='cancel');
+    }
+    assert.deepEqual(events,['aborted','drained']);
+    assert.equal(window.fetch,original);
+  }
 });

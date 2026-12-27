@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 import {act} from 'react';
-import {mountCatalog} from './helpers/workbench-harness.mjs';
+import {mountCatalog,panelAction} from './helpers/workbench-harness.mjs';
 import {ROOT} from '../scripts/lib/catalog.mjs';
 import {typedOutputPlan,embeddedOutputPlan} from '../scripts/lib/typed-outputs.mjs';
 import {parameterCoreSource} from '../scripts/lib/motion-bridge.mjs';
@@ -141,7 +141,7 @@ test('主站与单文件桥接往返，导入等待手动应用，撤销、重�
   const child={postMessage(data,target){assert.equal(target,'*');sent.push(data);}};
   Object.defineProperty(frame,'contentWindow',{value:child,configurable:true});
   act(()=>frame.dispatchEvent(new window.Event('load')));
-  act(()=>find('#preview-parameters').click());
+  await panelAction('#preview-parameters',()=>find('#preview-parameters').click());
   const panel=find('.demo-parameter-panel');
   const action=label=>panel.querySelector('[aria-label="'+label+'"]');
   const status=()=>panel.querySelector('.parameter-status').textContent;

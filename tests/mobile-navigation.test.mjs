@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act} from 'react';
 import {fire} from './helpers/react-harness.mjs';
-import {enterText,mountLibrary} from './helpers/workbench-harness.mjs';
+import {enterText,mountLibrary,panelAction} from './helpers/workbench-harness.mjs';
 const nextFrame=()=>new Promise(resolve=>globalThis.window.requestAnimationFrame(resolve));
 
 test('W18 手机目录在预览和设置间切换时同步遮罩、可操作区域和焦点',async t=>{
@@ -76,7 +76,7 @@ test('W19 可编辑控件不拦截斜杠，快捷键从手机目录打开搜索�
   assert.equal(find('#compact-search-dialog'),null);
   await click('#sort + button');
   assert.equal(get('#sort-listbox').hidden,false);
-  fire(document,'keydown',{key:'k',ctrlKey:true});
+  await panelAction('#preview-search',()=>fire(document,'keydown',{key:'k',ctrlKey:true}));
   assert.equal(get('#sort-listbox').hidden,true);
   assert.equal(get('#library-rail').inert,true);
   const input=get('#compact-search-input');

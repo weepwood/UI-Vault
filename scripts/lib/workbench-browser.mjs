@@ -2,9 +2,9 @@
 // 仅供 measure-workbench.mjs 显式启用。Playwright 的响应夹具不监听端口，也不访问外网。
 import {createRequire} from 'node:module';
 import {resolve,extname} from 'node:path';
-import {distribution,origin} from './workbench-baseline.mjs';
+import {distribution,origin,pinyinPath} from './workbench-baseline.mjs';
 
-export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',serviceWorkers:'block'};
+export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',offline:true};
 export const browserSampling={coldContexts:3,warmup:1,rounds:5};
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
   '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -14,6 +14,13 @@ export function fixturePath(url,allowed){
   if(target.origin+'/'!==origin)return null;
   const path=target.pathname.slice(1)||'index.html';
   return allowed.has(path)||/^assets\/fonts\/[\w-]+\.woff2$/.test(path)?path:null;
+}
+
+// Playwright 1.55 的 serviceWorkers: 'block' 会在沙箱子帧读取 navigator.serviceWorker 并触发
+// SecurityError。改在每个新文档的原型上阻止注册，保持 iframe 的不透明来源与页面异常记录。
+export function blockServiceWorkers(){
+  const container=globalThis.ServiceWorkerContainer;
+  if(container)Object.defineProperty(container.prototype,'register',{value:async()=>undefined,writable:false,configurable:false});
 }
 
 // 在导航前注册。起点来自页面内捕获的真实事件，终点为目标结果已布局的首个 rAF。
@@ -37,6 +44,7 @@ export function installObservers(){
     if(!task||event.target.id!=='compact-search-input'||event.target.value!==task.query)return;
     const start=performance.now();
     onFrame(()=>{
+      if(document.querySelector('#compact-search-input[aria-busy="true"], #compact-search-dialog .command-palette-retry'))return false;
       const first=document.querySelector('[data-command-index="0"]');
       return task.firstId?first?.dataset.commandId===task.firstId&&visible(first):
         !first&&visible(document.querySelector('.command-palette-empty strong'));
@@ -53,24 +61,31 @@ export function installObservers(){
   },true);
 }
 
-async function searchTimings(page,probes){
+async function searchTimings(page,probes,pinyinProbe,beginFullText){
   const input=page.locator('#compact-search-input');
   const samples=[];
   await page.locator('#preview-search').click();
+  await input.waitFor();
+  async function sample({query,firstId}){
+    await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
+    await input.fill(query);
+    await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.query.elapsed));
+    return page.evaluate(()=>{
+      const result=window.__vaultMeasure.query.elapsed;
+      window.__vaultMeasure.query=null;
+      return result;
+    });
+  }
+  // 首个输入只通过拼音命中，等待完整正文校验和界面更新，单独报告首次全文成本。
+  beginFullText();
+  const firstQueryMs=await sample(pinyinProbe);
   for(let round=-browserSampling.warmup;round<browserSampling.rounds;round++){
-    for(const {query,firstId} of probes){
-      await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
-      await input.fill(query);
-      await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.query.elapsed));
-      const ms=await page.evaluate(()=>{
-        const result=window.__vaultMeasure.query.elapsed;
-        window.__vaultMeasure.query=null;
-        return result;
-      });
+    for(const probe of probes){
+      const ms=await sample(probe);
       if(round>=0)samples.push(ms);
     }
   }
-  return distribution(samples);
+  return {firstQueryMs,inputToRender:distribution(samples)};
 }
 
 async function frameState(page){
@@ -94,6 +109,7 @@ async function switchAssets(page,items,output){
     const changed=items[i-1].preview!==preview;
     const child=await (await frame.elementHandle()).contentFrame();
     await child.waitForURL(new URL(preview,origin).href,{waitUntil:'load'});
+    await page.locator('#preview-ai-copy:enabled').waitFor();
     const settled=await frameState(page);
     output.push({id,previewChanged:changed,selectionToPreviewMs:selection.elapsed,
       sameNode:selection.sameNode&&settled.sameNode,loads:settled.loads});
@@ -117,8 +133,27 @@ export function observeSourceRequest(target){
   };
 }
 
+// 每个夹具独占一页或一个上下文。Playwright 1.55 的 unrouteAll 会先移除路由，
+// 此时首个回调结束就可能让其他未响应的请求自动继续。先等它们及期间新来的请求完成。
+export async function registerFixtureRoute(owner,pattern,handler){
+  const active=new Set();
+  await owner.route(pattern,async route=>{
+    const done=Promise.withResolvers();
+    active.add(done.promise);
+    try{return await handler(route);}
+    finally{
+      active.delete(done.promise);
+      done.resolve();
+    }
+  });
+  return async()=>{
+    while(active.size)await Promise.all(active);
+    await owner.unrouteAll({behavior:'wait'});
+  };
+}
+
 // 仅在最后一次试验暂扣源码响应。
-async function cancellation(page,current,previous){
+export async function cancellation(page,current,previous){
   // 概览挂载 AIContextPanel，也可能读取同一份文件。先离开概览，再只观察源码标签的请求。
   await page.locator('#preview-info').click();
   await page.locator('#tab-page-info').click();
@@ -131,9 +166,10 @@ async function cancellation(page,current,previous){
     held=true;
     await page.evaluate(()=>{window.__vaultMeasure.held=true;});
     await gate.promise;
-    await route.fallback();
+    // 已在页面内记录完主动取消（或超时）。结束被暂扣的请求，不再转交给离线文件路由。
+    await route.abort('aborted');
   };
-  await page.route(url,pause);
+  const release=await registerFixtureRoute(page,url,pause);
   try{
     await page.evaluate(observeSourceRequest,url);
     await page.locator('#tab-source').click();
@@ -154,22 +190,37 @@ async function cancellation(page,current,previous){
     return {held,aborted:held&&elapsed!==null,backToAbortMs:held?elapsed:null};
   }finally{
     gate.resolve();
-    await page.evaluate(()=>window.__vaultMeasure.restore?.());
-    await page.unroute(url,pause);
+    // 该页只注册这个临时路由。等回调结束，再让外层关闭上下文。全程保留 context 的离线拦截。
+    try{await release();}
+    finally{await page.evaluate(()=>window.__vaultMeasure.restore?.());}
   }
 }
 
 async function runScenario(browser,data,row){
   const targets=data.switchIds.map(id=>data.assets.find(asset=>asset.id===id));
-  const allowed=new Set([...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
+  const lazy=data.lazyModules();
+  const allowed=new Set([...lazy,'content/assets.json',pinyinPath,...data.detailPaths,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
     'content/preview-health.json','assets/source-highlight-worker.js',...targets.flatMap(a=>[a.preview,a.designGuidePath])]);
   const cold=[],errors=[];
   const result=row.browser={status:'running',switches:[],errors};
   for(let pass=0;pass<browserSampling.coldContexts;pass++){
     const context=await browser.newContext(browserSettings);
+    const details=[];
+    let textStarted=false,fullRequests=0,interacting=false;
+    let release;
     try{
-      await context.route('**/*',async route=>{
-        const path=fixturePath(route.request().url(),allowed);
+      await context.addInitScript(blockServiceWorkers);
+      release=await registerFixtureRoute(context,'**/*',async route=>{
+        const url=route.request().url();
+        const path=fixturePath(url,allowed);
+        // 正常路径应先拿到当前桶，首次自由文本查询才读完整清单。回退会改变测量口径。
+        if(path==='content/assets.json'){
+          fullRequests++;
+          if(!textStarted||fullRequests!==1)errors.push('unexpected-full-manifest');
+        }
+        if(!interacting&&lazy.has(path))errors.push('unexpected-startup-chunk');
+        if(data.detailPaths.has(path))details.push(path);
+        else if(new URL(url).pathname.startsWith('/content/assets.detail-'))errors.push('unexpected-detail');
         if(!path)return route.abort();
         let body;
         try{body=await data.read(path);}
@@ -185,6 +236,7 @@ async function runScenario(browser,data,row){
       result.firstRow=distribution(cold);
       if(pass+1<browserSampling.coldContexts)continue;
       await page.waitForSelector('#preview-stage iframe[data-preview-status="loaded"]');
+      await page.locator('#preview-ai-copy:enabled').waitFor();
       await page.evaluate(()=>{
         const probe=window.__vaultMeasure;
         probe.frame=document.querySelector('#preview-stage iframe');
@@ -193,12 +245,23 @@ async function runScenario(browser,data,row){
       await page.locator('#preview-favorite').click();
       await page.waitForSelector('#preview-favorite[aria-pressed="true"]');
       result.afterFavorite=await frameState(page);
-      result.inputToRender=await searchTimings(page,row.search.queries);
+      interacting=true;
+      const timings=await searchTimings(page,row.search.queries,data.pinyinProbe,()=>{textStarted=true;});
+      result.inputToRender=timings.inputToRender;
+      result.firstFullText={...data.fullTextBytes,elapsedMs:timings.firstQueryMs};
       result.afterSearch=await frameState(page);
       await switchAssets(page,targets,result.switches);
       result.cancellation=await cancellation(page,targets.at(-1),targets.at(-2));
+      if(details.length!==1)errors.push('detail-count');
+      if(fullRequests!==1)errors.push('full-text-count');
+      result.detailShards=details.length;
+      result.firstFullText.requests=fullRequests;
       result.status=errors.length?'page-errors':'measured';
-    }finally{await context.close();}
+    }finally{
+      // 先等离线夹具完成在途响应，避免冷启动首行刚出现时仍有字体或预览文件在读取。
+      try{await release?.();}
+      finally{await context.close();}
+    }
   }
 }
 

@@ -3,12 +3,13 @@ import {assetSchema,checkMetadataShape} from './metadata-schema.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import {SOURCE_EXTENSIONS,safeSourcePath} from '../../assets/core/source-files.js';
-import {encodeAssetManifest} from '../../assets/core/catalog-manifest.js';
+import {encodeAssetManifest,encodeAssetIndex,DETAIL_FIELDS,DETAIL_SHARD_FORMAT,DETAIL_SHARD_COUNT,detailShardOf,detailShardPath} from '../../assets/core/catalog-manifest.js';
 import {PREVIEW_CAPABILITIES} from '../../assets/core/preview-policy.js';
 import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
 import {readMetadataDirectory,readMetadataJson} from './metadata-source.mjs';
+import {buildSearchPinyinIndex} from './search-pinyin.mjs';
 import {replaceCatalogManifests} from './catalog-write.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -33,11 +34,27 @@ export {normalizeEol};
 // 编码/解码与字段清单见 assets/core/catalog-manifest.js，全部消费端在
 // 解析后先经 decodeAssetManifest 还原（解码器同时接受 v1 裸数组）。
 const MANIFEST_OMIT_DEFAULTS = [['tuningGuide','docs/CURATED-LABS.md'],['curationStage','draft']];
-export const formatManifest = items => JSON.stringify(encodeAssetManifest([...items].sort((a,b)=>a.id.localeCompare(b.id,'en')).map(item=>{
+const prepareItems = items => [...items].sort((a,b)=>a.id.localeCompare(b.id,'en')).map(item=>{
   const copy={...item};
   for(const [key,standard] of MANIFEST_OMIT_DEFAULTS) if(copy[key]===standard) delete copy[key];
   return copy;
-})))+'\n';
+});
+export const formatManifest = items => JSON.stringify(encodeAssetManifest(prepareItems(items)))+'\n';
+// 目录数据分层（Phase 1）：首屏只下发列表与检索字段的索引；正文详情按稳定哈希分桶，
+// 选中资产时按分片拉取。完整 assets.json 保留为单文件回退与离线脚本的权威来源。
+export const formatAssetIndex = items => JSON.stringify(encodeAssetIndex(prepareItems(items)))+'\n';
+export const formatAssetDetailShards = items => {
+  const buckets = Array.from({length: DETAIL_SHARD_COUNT}, () => Object.create(null));
+  for(const item of prepareItems(items)){
+    const detail={};
+    for(const key of DETAIL_FIELDS) if(item[key]!==undefined) detail[key]=item[key];
+    buckets[detailShardOf(item.id)][item.id]=detail;
+  }
+  return buckets.map((assets,bucket)=>({
+    name: detailShardPath(bucket).slice('content/'.length),
+    contents: JSON.stringify({format:DETAIL_SHARD_FORMAT,bucket,assets})+'\n'
+  }));
+};
 
 export function checkCategories(categories) {
   const errors=[];
@@ -265,20 +282,35 @@ export async function inspectCatalog({checkGenerated=true}={}) {
     if(entry.curated && safeRelativePath(entry.tuningGuide,'docs/') && !(await safeExistingFile(entry.tuningGuide)))errors.push(path+': 找不到精调指南 '+entry.tuningGuide);
   }
   const manifest=formatManifest(items);
+  const pinyinManifest=errors.length?'':JSON.stringify(buildSearchPinyinIndex(items))+'\n';
+  const indexManifest=formatAssetIndex(items);
+  const detailShards=formatAssetDetailShards(items);
   if(checkGenerated&&errors.length===0) {
-    try {
-      const actual=normalizeEol(await readFile(MANIFEST_PATH,'utf8'));
-      if(actual!==manifest) errors.push('content/assets.json 与独立资产元数据不同步：请运行 node scripts/catalog.mjs sync');
-    } catch { errors.push('缺少 content/assets.json：请运行 node scripts/catalog.mjs sync'); }
+    for(const [name,expected] of [['search-pinyin.json',pinyinManifest],['assets.json',manifest],['assets.index.json',indexManifest]]) {
+      try {
+        const actual=normalizeEol(await readFile(join(ROOT,'content',name),'utf8'));
+        if(actual!==expected) errors.push('content/'+name+' 与独立资产元数据不同步：请运行 node scripts/catalog.mjs sync');
+      } catch { errors.push('缺少 content/'+name+'：请运行 node scripts/catalog.mjs sync'); }
+    }
+    for(const shard of detailShards) {
+      try {
+        const actual=normalizeEol(await readFile(join(ROOT,'content',shard.name),'utf8'));
+        if(actual!==shard.contents) errors.push('content/'+shard.name+' 与独立资产元数据不同步：请运行 node scripts/catalog.mjs sync');
+      } catch { errors.push('缺少 content/'+shard.name+'：请运行 node scripts/catalog.mjs sync'); }
+    }
   }
-  return {errors,items,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest};
+  return {errors,items,pinyinManifest,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest,indexManifest,detailShards};
 }
 // Validate both source sets before writing either generated manifest.
 export async function syncCatalogManifests() {
   const result=await inspectCatalog({checkGenerated:false});
   if(result.errors.length)throw Error(result.errors.join('\n'));
   await replaceCatalogManifests(join(ROOT,'content'),[
-    {name:'projects.json',contents:result.projectManifest},{name:'assets.json',contents:result.manifest}
+    {name:'search-pinyin.json',contents:result.pinyinManifest},
+    {name:'projects.json',contents:result.projectManifest},
+    {name:'assets.json',contents:result.manifest},
+    {name:'assets.index.json',contents:result.indexManifest},
+    ...result.detailShards.map(shard=>({name:shard.name,contents:shard.contents}))
   ]);
   return {projects:result.projects.length,assets:result.items.length};
 }

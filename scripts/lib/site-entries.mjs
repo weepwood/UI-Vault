@@ -33,8 +33,20 @@ export function bundleEntries(text){
       }
       throw Error(at+' 入口或输出不是静态仓库路径');
     }
-    if(!points||!ts.isArrayLiteralExpression(points)||points.elements.length!==1)throw Error(at+' 无法核对 entryPoints');
-    const input=path(points.elements[0]),output=path(property('outfile'));
+    let input,output;
+    if(points&&ts.isArrayLiteralExpression(points)&&points.elements.length===1){
+      input=path(points.elements[0]);
+      output=path(property('outfile'));
+    }else if(points&&ts.isObjectLiteralExpression(points)&&points.properties.length===1){
+      const [entry]=points.properties;
+      const names=property('entryNames'),chunks=property('chunkNames');
+      if(!ts.isPropertyAssignment(entry)||!ts.isStringLiteralLike(entry.name)||!/^[-\w]+$/.test(entry.name.text)||
+        property('splitting')?.kind!==ts.SyntaxKind.TrueKeyword||property('outfile')||
+        !names||!ts.isStringLiteralLike(names)||names.text!=='[name]'||
+        !chunks||!ts.isStringLiteralLike(chunks)||chunks.text!=='chunks/[name]-[hash]')throw Error(at+' 无法核对分块入口');
+      input=path(entry.initializer);
+      output=path(property('outdir'))+'/'+entry.name.text+'.js';
+    }else throw Error(at+' 无法核对 entryPoints');
     if(!(safeRelativePath(input,'src/')||safeRelativePath(input,'demos/'))||!safeRelativePath(output,'assets/')){
       throw Error(at+' 入口或输出越界');
     }

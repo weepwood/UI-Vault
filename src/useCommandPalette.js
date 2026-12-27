@@ -1,6 +1,9 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { readCommandRecent } from '../assets/core/global-search.js';
+import { readCommandRecent, readRecentSearches, addRecentSearch } from '../assets/core/global-search.js';
+import { decodePinyinIndex } from '../assets/core/search-pinyin.js';
+import { loadSearchPanel, preloadPanel } from './panelModules.js';
+import { resolveAsset } from '../assets/core/render.js';
 export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus }) {
     const [compactSearchOpen, setCompactSearchOpen] = useState(false);
     const [searchMounted, setSearchMounted] = useState(false);
@@ -8,8 +11,28 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
     const searchFocusFrame = useRef(0);
     const [paletteQuery, setPaletteQuery] = useState('');
     const [commandRecent, setCommandRecent] = useState(() => readCommandRecent());
+    const [recentSearches, setRecentSearches] = useState(() => readRecentSearches());
+    const [pinyinIndex, setPinyinIndex] = useState(null);
     const compactSearchInputRef = useRef(null);
     const searchReturnFocus = useRef(null);
+    // 拼音索引只在命令面板首次打开时按需加载，失败时静默退回普通元数据搜索。
+    useEffect(() => {
+        if (!searchMounted || pinyinIndex)
+            return;
+        const controller = new AbortController();
+        fetch(resolveAsset('content/search-pinyin.json'), { cache: 'no-cache', redirect: 'error', signal: controller.signal })
+            .then(response => response.ok ? response.json() : null)
+            .then(data => { const decoded = decodePinyinIndex(data); if (decoded && !controller.signal.aborted)
+            setPinyinIndex(decoded); })
+            .catch(() => { });
+        return () => controller.abort();
+    }, [searchMounted, pinyinIndex]);
+    const rememberSearch = useCallback((query) => {
+        setRecentSearches(previous => {
+            const next = addRecentSearch(query, previous);
+            return next.length === previous.length && next.every((item, index) => item === previous[index]) ? previous : next;
+        });
+    }, []);
     // 命令面板是 body portal，隔离背景时不卸载底下的预览 iframe。
     useLayoutEffect(() => {
         if (!compactSearchOpen)
@@ -20,6 +43,8 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
         return () => background.forEach((node, index) => node.toggleAttribute('inert', states[index]));
     }, [nodes, compactSearchOpen]);
     const openPalette = useCallback((event) => {
+        // 快捷键和触屏可能没有 hover/focus，先启动请求，再更新弹层状态。
+        preloadPanel(loadSearchPanel);
         cancelAnimationFrame(searchFocusFrame.current);
         // Chromium 的 MouseEvent 带有 pointerType / sourceCapabilities，标准类型里没有声明。
         const native = event?.nativeEvent;
@@ -91,5 +116,6 @@ export function useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActiv
         return () => document.removeEventListener('keydown', onKey);
     }, [nodes, menuOpen, compactSearchOpen, closePalette, openPalette, closeDirectoryAndRestoreFocus]);
     return { searchMounted, compactSearchOpen, setCompactSearchOpen, compactSearchInputRef, searchInputMode,
-        paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, openPalette, closePalette, finishSearchExit };
+        paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, recentSearches, rememberSearch, pinyinIndex,
+        openPalette, closePalette, finishSearchExit };
 }

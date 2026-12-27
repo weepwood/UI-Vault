@@ -184,7 +184,8 @@ test('W35 导入后主动选择带查询的筛选方案，目录显示匹配高�
   await act(async()=>{fire(input,'change');});
   assert.deepEqual(ids().sort(),['alpha','beta']);
   assert.equal(find('#gallery mark'),null);
-  select('#directory-preset','按名称');
+  // 方案携带的自由文本查询需等待按需清单完成后才播报最终计数。
+  await act(async()=>select('#directory-preset','按名称'));
   assert.deepEqual(ids(),['alpha']);
   assert.equal(get('#gallery .project-row-title mark').textContent,'alpha');
   assert.equal(get('#results-status').textContent,'搜索“alpha”，找到 1 个项目');

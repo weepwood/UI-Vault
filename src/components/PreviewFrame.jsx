@@ -21,7 +21,7 @@ function previewUrl(asset) {
 }
 // 少数站点不会触发 load（或被浏览器拦截后不回报），超时后也收起进度条，不让它一直转。
 const LOAD_TIMEOUT_MS = 12000;
-function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, loading, onRetryCatalog, externalEvidence, missingAssetId, onSearch }) {
+function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, loading, onRetryCatalog, searchStatus, retrySearch, externalEvidence, missingAssetId, onSearch }) {
     const frame = useRef(null);
     const resizeHandle = useRef(null);
     const resizeDrag = useRef(null);
@@ -241,6 +241,16 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
       <button type="button" onClick={onSearch}>搜索项目</button>
     </div>;
     }
+    if (!asset && searchStatus) {
+        return <div className="preview-placeholder" aria-busy={!retrySearch}>
+      <Icon name="search"/>
+      <p role="status">{searchStatus}</p>
+      {retrySearch && <button type="button" onClick={() => {
+                    document.getElementById('preview-title')?.focus({ preventScroll: true });
+                    retrySearch();
+                }}>重新加载全文</button>}
+    </div>;
+    }
     if (!asset) {
         return <div className="preview-placeholder"><Icon name={error ? 'alert-circle' : 'search'}/>
       <p>{error || '左侧没有匹配项。请更换搜索关键词或点击“重置筛选”。'}</p>
@@ -278,6 +288,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
 export const PreviewFrame = memo(PreviewContent, (before, after) => before.asset?.id === after.asset?.id && before.asset?.preview === after.asset?.preview &&
     before.asset?.siteUrl === after.asset?.siteUrl && before.asset?.source === after.asset?.source &&
     before.asset?.privateLive === after.asset?.privateLive && before.asset?.previewCapabilities === after.asset?.previewCapabilities && before.mode === after.mode && before.error === after.error &&
+    before.searchStatus === after.searchStatus && before.retrySearch === after.retrySearch &&
     before.loading === after.loading && before.externalEvidence === after.externalEvidence && before.customWidth === after.customWidth &&
     before.missingAssetId === after.missingAssetId && before.onSearch === after.onSearch && before.onRetryCatalog === after.onRetryCatalog &&
     before.onCustomWidth === after.onCustomWidth);

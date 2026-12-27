@@ -1,10 +1,10 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { createWorkbenchState, hasActiveCatalogFilters } from '../assets/core/workbench-state.js';
+import { createWorkbenchState, hasActiveCatalogFilters, applyDirectoryFilters } from '../assets/core/workbench-state.js';
 import { createWorkbenchReducer } from './workbench-reducer.js';
 export { workbenchReducer } from './workbench-reducer.js';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { validateRuntimeCatalog } from '../assets/core/catalog.js';
-import { decodeAssetManifest } from '../assets/core/catalog-manifest.js';
+import { decodeAssetDetailShard, decodeAssetIndex, decodeAssetManifest, detailShardOf, detailShardPath, hasAssetDetail } from '../assets/core/catalog-manifest.js';
 import { createCatalogSelector, useCatalogResults } from './useCatalogResults.js';
 import { createFavoritesStore, FAVORITES_KEY } from '../assets/core/favorites.js';
 import { safeSourcePath, readSourceText, writePreparedClipboard } from '../assets/core/source-files.js';
@@ -16,17 +16,81 @@ import { loadSettings, applySettings, SETTINGS_KEY } from '../assets/core/settin
 const router = createWorkbenchRouter(window);
 function initial(favoritesStore) {
     const session = createWorkbenchState();
+    const route = router.read();
+    applyDirectoryFilters(session, route.filters);
     const preferences = loadSettings();
     const viewport = readViewportSession();
     return { ...session, favorites: favoritesStore.snapshot(), preferences, missingAssetId: null,
         previewSize: viewport?.mode || preferences.preview, customWidth: viewport?.width || session.customWidth,
-        view: router.read().view, versionId: 'original', menuOpen: false, loading: true, error: null, catalogRevision: 0 };
+        view: route.view, versionId: 'original', menuOpen: false, loading: true, error: null, catalogRevision: 0 };
 }
 async function fetchJSON(path, signal) {
     const response = await fetch(resolveAsset(path), { cache: 'no-cache', redirect: 'error', signal });
     if (!response.ok)
         throw Error('请求失败：' + path + ' · HTTP ' + response.status);
     return response.json();
+}
+/**
+ * 首屏优先拉取不含正文的目录索引（content/assets.index.json）；
+ * 静态宿主尚未生成索引时退回完整 content/assets.json，兼容旧部署与离线副本。
+ */
+async function fetchCatalog(signal) {
+    try {
+        const index = decodeAssetIndex(await fetchJSON('content/assets.index.json', signal));
+        validateRuntimeCatalog(index, [], [], { index: true });
+        return { index };
+    }
+    catch (error) {
+        if (signal.aborted)
+            throw error;
+        // 仅索引访问或校验失败时回退，项目和分类清单仍由外层统一校验。
+        return { manifest: await fetchJSON('content/assets.json', signal) };
+    }
+}
+// 即使宿主不理会 abort 也要结束等待，并忽略其迟到的回包。
+function detailRequest(path) {
+    const controller = new AbortController();
+    let cancel = () => { };
+    const deadline = new Promise((_, reject) => {
+        cancel = () => { controller.abort(); reject(Error('详情请求已取消或超时')); };
+    });
+    const timer = window.setTimeout(cancel, 10000);
+    const promise = Promise.race([fetchJSON(path, controller.signal), deadline]).finally(() => window.clearTimeout(timer));
+    return { promise, cancel };
+}
+// 首次全文检索与分片失败回退复用同一个在途请求。整批校验成功后仅采纳说明字段。
+function createFullDetailLoader() {
+    let pending;
+    function read(assets) {
+        if (pending)
+            return pending.promise;
+        const request = detailRequest('content/assets.json');
+        const promise = request.promise.then(raw => {
+            const full = decodeAssetManifest(raw);
+            validateRuntimeCatalog(full, [], []);
+            const details = new Map();
+            for (const { id, description, reuseNotes, tuningPoints } of full) {
+                if (!description)
+                    throw Error('完整清单缺少正文');
+                const detail = { description };
+                if (reuseNotes)
+                    detail.reuseNotes = reuseNotes;
+                if (tuningPoints)
+                    detail.tuningPoints = tuningPoints;
+                details.set(id, detail);
+            }
+            if (details.size !== assets.length || assets.some(item => !details.has(item.id)))
+                throw Error('索引与完整清单不匹配');
+            return details;
+        }).catch(error => {
+            if (pending?.cancel === request.cancel)
+                pending = undefined;
+            throw error;
+        });
+        pending = { promise, cancel: request.cancel };
+        return promise;
+    }
+    return { read, clear() { pending?.cancel(); pending = undefined; } };
 }
 /**
  * 全工作台唯一 React 状态源：
@@ -59,15 +123,16 @@ export function useWorkbench() {
             dispatch({ type: 'error', message: '项目目录加载超时，请重试。' });
         }, 20000);
         Promise.all([
-            fetchJSON('content/assets.json', controller.signal),
+            fetchCatalog(controller.signal),
             fetchJSON('content/categories.json', controller.signal),
             fetchJSON('content/projects.json', controller.signal)
-        ]).then(([manifest, categories, projects]) => {
+        ]).then(([source, categories, projects]) => {
             if (controller.signal.aborted)
                 return;
             validating = true;
-            const assets = decodeAssetManifest(manifest);
-            validateRuntimeCatalog(assets, categories, projects);
+            const assets = source.index ?? decodeAssetManifest(source.manifest);
+            // 索引记录已严格验证。完整清单始终需要正文，分类与项目也必须通过校验。
+            validateRuntimeCatalog(source.index ? [] : assets, categories, projects);
             const { asset, variant } = router.read();
             dispatch({ type: 'catalog', assets, categories, projects, routeAsset: asset, routeVariant: variant });
         }).catch(error => {
@@ -83,6 +148,52 @@ export function useWorkbench() {
         return () => { clearTimeout(timeout); controller.abort(); };
     }, [state.catalogRevision]);
     const retryCatalog = useCallback(() => dispatch({ type: 'retryCatalog' }), []);
+    // 分片不影响预览。只合并关联当前请求的说明字段；损坏或缺失时尝试一次完整清单。
+    const [fullLoader] = useState(createFullDetailLoader);
+    useEffect(() => () => fullLoader.clear(), [fullLoader, state.catalogRevision]);
+    const readFull = useCallback(() => fullLoader.read(state.assets), [fullLoader, state.assets]);
+    const [detailRevision, setDetailRevision] = useState(0);
+    const [failedDetail, setFailedDetail] = useState(null);
+    const retryDetail = failedDetail && state.active === failedDetail ? () => {
+        setFailedDetail(null);
+        setDetailRevision(value => value + 1);
+    } : undefined;
+    useEffect(() => {
+        const active = state.active;
+        if (state.loading || state.error || !active || hasAssetDetail(active))
+            return;
+        const id = active.id;
+        let disposed = false;
+        const bucket = detailShardOf(id);
+        const request = detailRequest(detailShardPath(bucket));
+        const hydrate = async () => {
+            try {
+                const details = decodeAssetDetailShard(await request.promise, bucket);
+                if (!details.has(id))
+                    throw Error('详情分片缺少当前资产');
+                if (!disposed)
+                    dispatch({ type: 'details', details });
+            }
+            catch {
+                if (disposed)
+                    return;
+                try {
+                    const details = await readFull();
+                    if (disposed)
+                        return;
+                    dispatch({ type: 'details', details });
+                }
+                catch {
+                    if (disposed)
+                        return;
+                    setFailedDetail(active);
+                    notify('资产详情加载失败，请在项目说明中重试');
+                }
+            }
+        };
+        void hydrate();
+        return () => { disposed = true; request.cancel(); };
+    }, [state.loading, state.error, state.active, detailRevision, notify, readFull]);
     // 预览响应头与 Project 代码/部署状态独立采样；失败不阻断工作台运行。
     useEffect(() => {
         if (state.loading || state.error)
@@ -95,6 +206,15 @@ export function useWorkbench() {
         return () => controller.abort();
     }, [state.loading, state.error]);
     useEffect(() => router.subscribe(route => dispatch({ type: 'navigate', ...route })), []);
+    // 目录状态随输入/筛选同步到 URL，只替换当前历史条目；选中资产仍由 setAsset 推送独立条目。
+    useEffect(() => {
+        router.setDirectory({
+            category: state.category, tag: state.tag, style: state.style, technology: state.technology, source: state.source, projectId: state.projectId,
+            reuse: state.reuse, query: state.query, sort: state.sort, groupBy: state.groupBy,
+            favoritesOnly: state.favoritesOnly, importedOnly: state.importedOnly, curatedOnly: state.curatedOnly
+        }, 'replace');
+    }, [state.category, state.tag, state.style, state.technology, state.source, state.projectId, state.reuse, state.query, state.sort, state.groupBy,
+        state.favoritesOnly, state.importedOnly, state.curatedOnly]);
     useEffect(() => {
         // versionId 也必须进依赖：router.navigate 在 href 相同时直接返回 false，
         // 因此版本没写进 URL 时（首次加载、切换项目归位 V1）这里才会真正补一次 replace。
@@ -154,6 +274,7 @@ export function useWorkbench() {
         };
     }, [state.preferences]);
     const { filtered, tags, facets, browse } = useCatalogResults(state, selectCatalog);
+    const detailReady = hasAssetDetail(state.active);
     const filteredActive = hasActiveCatalogFilters(state);
     const openView = useCallback((view, { historyMode = 'push' } = {}) => {
         router.setView(view, historyMode);
@@ -197,6 +318,23 @@ export function useWorkbench() {
     const changePreference = useCallback((key, value) => {
         dispatch({ type: 'preference', key, value });
     }, []);
+    const importFavorites = useCallback(async (ids) => {
+        try {
+            return await favoritesStore.importFavorites(ids);
+        }
+        finally {
+            syncFavorites();
+        }
+    }, [favoritesStore, syncFavorites]);
+    const clearFavorites = useCallback(async () => {
+        try {
+            const persisted = await favoritesStore.setFavorites([], state.favorites);
+            return { cleared: state.favorites.size, persisted };
+        }
+        finally {
+            syncFavorites();
+        }
+    }, [favoritesStore, syncFavorites, state.favorites]);
     const resetPreferences = useCallback(() => {
         dispatch({ type: 'resetPreferences' });
         notify('已恢复默认设置');
@@ -250,7 +388,25 @@ export function useWorkbench() {
                 sourceCopyRequest.current = null;
         }
     }, [state.assets, state.active?.id, state.versionId, notify]);
-    return { state, filtered, tags, facets, browse, filteredActive, previewHealthSnapshot, notice, noticeRevision, notify,
-        dispatch, retryCatalog, openView, leaveSettings, selectAsset, filter, changeSearch, changeSort, changeTag, changeReuse, changeFacet, changeGroup, applyPreset, clearFacets, reset,
-        favorite, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource };
+    return { state, filtered, tags, facets, browse, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify,
+        dispatch, readFull, retryCatalog, openView, leaveSettings, selectAsset, filter, changeSearch, changeSort, changeTag, changeReuse, changeFacet, changeGroup, applyPreset, clearFacets, reset,
+        favorite, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource };
+}
+// 普通浏览与纯筛选不读取全文。不以已浏览分片做部分检索，避免访问历史影响命中。
+export function useFullText({ state, readFull, dispatch }, paletteText) {
+    const ready = useMemo(() => state.assets.every(hasAssetDetail), [state.assets]);
+    const needed = Boolean(!state.loading && !state.error && !ready && (state.query.trim() || paletteText.trim()));
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        if (!needed || failed)
+            return;
+        let disposed = false;
+        void readFull().then(details => {
+            if (!disposed)
+                dispatch({ type: 'details', details });
+        }, () => { if (!disposed)
+            setFailed(true); });
+        return () => { disposed = true; };
+    }, [needed, failed, readFull, dispatch]);
+    return { ready, pending: needed && !failed, retry: needed && failed ? () => setFailed(false) : undefined };
 }

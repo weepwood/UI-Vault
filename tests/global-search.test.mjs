@@ -112,8 +112,13 @@ test('首屏壳节点校验应使用顶栏搜索入口，不阻止 React 挂载'
 
 test('搜索面板卸载后不排序和匹配全局目录，退场与背景隔离解耦',()=>{
  const workbench=readWorkbenchSource();
- assert.match(workbench,/searchMounted\?searchCommandAssets\(state.assets,paletteQuery,state.labels\):EMPTY_PALETTE_RESULTS/);
- assert.match(workbench,/\[searchMounted,state.assets,paletteQuery,state.labels\]/);
+ assert.match(workbench,/searchMounted\?searchCommandAssets\(state\.assets,paletteQuery,state\.labels,\{/);
+ assert.match(workbench,/\[searchMounted,fullText\.ready,state\.assets,paletteQuery,state\.labels,state\.favorites,pinyinIndex,paletteParsed\]/);
+ assert.match(workbench,/includeDetail:fullText\.ready/);
+ assert.match(workbench,/queryText=\{paletteParsed\.text\}/);
+ assert.match(workbench,/tokens=\{paletteParsed\.tokens\}/);
+ assert.match(workbench,/suggestions=\{paletteSuggestions\}/);
+ assert.match(workbench,/onLocate=\{locatePaletteItem\}/);
  assert.match(workbench,/onExitComplete=\{finishSearchExit\}/);
  assert.match(workbench,/if\(!compactSearchOpen\)return;/);
 });

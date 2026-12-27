@@ -2,7 +2,7 @@
 import type { Action, Choose, FacetKey, GroupMode, SortMode, WorkbenchFilters } from '../typed/workbench-types.js';
 import type { WorkbenchSession } from '../workbench-reducer.js';
 import type { CatalogFacetOptions, ReuseFilter } from '../typed/core/catalog.js';
-export declare function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, toolsRoot, onDensity }: {
+export declare function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, searching, retrySearch, toolsRoot, onDensity }: {
     browse?: import('../useCatalogResults.js').Browse | null;
     state: WorkbenchSession;
     facets: CatalogFacetOptions;
@@ -16,6 +16,8 @@ export declare function ListControls({ state, browse, facets, onSort, onFacet, o
     onFullDirectory: (value: boolean) => void;
     reuseFilters: readonly ReuseFilter[];
     count: number;
+    searching?: boolean;
+    retrySearch?: Action | undefined;
     toolsRoot: HTMLElement;
     onDensity: Choose;
 }): import("react").JSX.Element;

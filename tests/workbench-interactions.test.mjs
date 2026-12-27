@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act} from 'react';
 import {fire} from './helpers/react-harness.mjs';
-import {enterText,mountCatalog} from './helpers/workbench-harness.mjs';
+import {enterText,mountCatalog,panelAction} from './helpers/workbench-harness.mjs';
 import {FAVORITES_KEY} from '../assets/core/favorites.js';
 import {DEFAULT_SETTINGS,SETTINGS_KEY} from '../assets/core/settings.js';
 import {NAV_COLLAPSED_KEY} from '../assets/core/sidebar-collapse.js';
@@ -34,7 +34,7 @@ async function workbench(t,route='/?asset=alpha'){
   const observer=new window.MutationObserver(records=>writes.push(...records));
   observer.observe(frame,{attributes:true,attributeFilter:['src']});
   t.after(()=>observer.disconnect());
-  const click=async selector=>{await act(async()=>{get(selector).click();});};
+  const click=selector=>panelAction(selector,()=>get(selector).click());
   async function choose(id,value){
     const selector='#'+id+' + [aria-haspopup=listbox]';
     const trigger=get(selector);
@@ -134,18 +134,19 @@ test('跨项目版本深链接在说明弹窗和 AI 快速复制中使用同一�
   const data={...catalog,'assets.json':[asset],'projects.json':[...catalog['projects.json'],project]};
   const reads=[];
   const {find}=await mountCatalog(t,'/UI-Vault/?asset=alpha&variant=alternate',path=>{
+    if(path==='assets.index.json')return new Response('',{status:404});
     if(Object.hasOwn(data,path))return Response.json(data[path]);
     reads.push(path);
     return new Response('当前版本指南');
   });
   const copy=t.mock.method(globalThis.navigator.clipboard,'writeText',async()=>{});
-  await act(async()=>find('#preview-ai-copy').click());
+  await panelAction('#preview-ai-copy',()=>find('#preview-ai-copy').click());
   assert.equal(copy.mock.callCount(),1);
   const [text]=copy.mock.calls[0].arguments;
   assert.ok(text.includes(project.homepage));
   assert.ok(text.includes('当前版本指南'));
   assert.ok(!text.includes(asset.originDemoUrl));
-  await act(async()=>find('#preview-info').click());
+  await panelAction('#preview-info',()=>find('#preview-info').click());
   const credit=find('#project-info .project-credit');
   assert.equal(credit.querySelector('a').textContent,'ctlsim / landfolio');
   assert.equal(credit.querySelector('a:last-child').href,project.homepage);
@@ -203,9 +204,9 @@ test('W5 设置分类同步可见内容和 aria-current，往返设置保留预�
   expectSettings(true);
   const scroll=get('.settings-scroll');
   const sections=all('.settings-section');
-  assert.equal(sections.length,5);
+  assert.equal(sections.length,6);
   assert.equal(get('.settings-section:not([hidden])').id,'appearance');
-  for(const id of ['typography','preview','interface','about','appearance']){
+  for(const id of ['typography','preview','interface','data','about','appearance']){
     scroll.scrollTop=120;
     assert.equal(scroll.scrollTop,120);
     await click('[data-settings-section="'+id+'"]');
@@ -322,7 +323,7 @@ test('W10 全局搜索独立于收藏筛选，快捷键、清空、选择和最�
   await click('[data-favorites]');
   const directory=()=>all('#gallery [data-open]').map(row=>row.dataset.open);
   assert.deepEqual(directory(),['alpha']);
-  fire(document,'keydown',{key:'k',ctrlKey:true});
+  await panelAction('#preview-search',()=>fire(document,'keydown',{key:'k',ctrlKey:true}));
   const input=get('#compact-search-input');
   assert.ok(document.activeElement===input);
   assert.equal(get('#compact-search-dialog').getAttribute('aria-modal'),'true');
@@ -337,7 +338,7 @@ test('W10 全局搜索独立于收藏筛选，快捷键、清空、选择和最�
   assert.equal(rows[1].getAttribute('aria-selected'),'true');
   assert.equal(input.getAttribute('aria-activedescendant'),rows[1].id);
   enterText(input,'beta');
-  const result=get('[role=option][data-command-id=beta]');
+  const result=get('[role=gridcell][data-command-id=beta]');
   assert.equal(all('[data-command-id]').length,1);
   assert.equal(result.getAttribute('aria-selected'),'true');
   assert.equal(input.getAttribute('aria-activedescendant'),result.id);
@@ -365,7 +366,7 @@ test('W10 全局搜索独立于收藏筛选，快捷键、清空、选择和最�
   fire(document,'keydown',{key:'k',metaKey:true});
   assert.equal(get('#preview-search').getAttribute('aria-expanded'),'true');
   assert.equal(get('#compact-search-input').value,'');
-  assert.equal(get('[role=group][aria-label="最近打开"] [data-command-id]').dataset.commandId,'beta');
+  assert.equal(get('[role=rowgroup][aria-label="最近打开"] [data-command-id]').dataset.commandId,'beta');
   await click('[aria-label="关闭全局搜索"]');
   assert.equal(get('#preview-search').getAttribute('aria-expanded'),'false');
   await new Promise(resolve=>window.requestAnimationFrame(resolve));

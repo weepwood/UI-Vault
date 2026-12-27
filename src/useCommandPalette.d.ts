@@ -1,5 +1,6 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { PinyinIndex } from './typed/core/search-pinyin.js';
 /** 命令面板用到的挂载节点；dialog 只读取 open 状态。 */
 export interface CommandPaletteNodes {
     shell: HTMLElement;
@@ -27,6 +28,9 @@ export declare function useCommandPalette({ nodes, mobile, menu, menuOpen, setti
     setPaletteQuery: import("react").Dispatch<import("react").SetStateAction<string>>;
     commandRecent: string[];
     setCommandRecent: import("react").Dispatch<import("react").SetStateAction<string[]>>;
+    recentSearches: string[];
+    rememberSearch: (query: string) => void;
+    pinyinIndex: PinyinIndex | null;
     openPalette: (event?: ReactMouseEvent<HTMLElement>) => void;
     closePalette: (restoreFocus?: boolean) => void;
     finishSearchExit: () => void;

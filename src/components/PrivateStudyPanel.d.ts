@@ -8,9 +8,9 @@ export declare function privateStudyOptions(asset: Asset, assets: Asset[], mode:
         privateLive: boolean;
         id: string;
         title: string;
-        description: string;
         type: string;
         source: import("../typed/core/catalog-types.js").AssetSource;
+        description?: string;
         tags: string[];
         technologies: string[];
         license: string;

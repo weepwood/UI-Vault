@@ -1,5 +1,6 @@
 import {build} from 'esbuild';
 import {ROOT} from './lib/catalog.mjs';
+import {installWorkbench} from './lib/workbench-chunks.mjs';
 import {resolve} from 'node:path';
 
 // 只打包主站 React 组件：demos/** 和 subprojects/** 保留各自运行框架。
@@ -22,9 +23,13 @@ await Promise.all([
   build({...shared,format:'iife',entryPoints:[resolve(ROOT,'src/typed/source-highlight-worker.ts')],outfile:resolve(ROOT,'assets/source-highlight-worker.js')}),
   build({
     ...shared,
-    entryPoints:[resolve(ROOT,'src/typed/react-workbench.tsx')],
-    outfile:resolve(ROOT,'assets/react-workbench.js')
-  }),
+    // 首屏之外的交互面板通过动态 import() 拆成按需块；入口与静态共享块随首屏加载。
+    splitting:true,write:false,charset:'utf8',
+    entryPoints:{'react-workbench':resolve(ROOT,'src/typed/react-workbench.tsx')},
+    outdir:resolve(ROOT,'assets'),
+    entryNames:'[name]',
+    chunkNames:'chunks/[name]-[hash]'
+  }).then(({outputFiles})=>installWorkbench(ROOT,outputFiles)),
   build({
     ...shared,
     // The main workbench runs local demos in sandbox="allow-scripts" iframes.

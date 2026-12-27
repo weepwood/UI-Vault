@@ -37,17 +37,19 @@ function typeOnly(statement){
 }
 
 // 循环检查仍只用静态边。归属检查另取字面量动态导入、Worker 和不确定的路径线索。
-export function moduleReferences(file,text,{dynamic=false}={}){
+export function moduleReferences(file,text,{dynamic=false,allSpecifiers=false,positions=false}={}){
   const source=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
   const refs=[];
   function add(node,kind,specifier){
     const line=source.getLineAndCharacterOfPosition(node.getStart(source)).line+1;
-    refs.push({kind,specifier,line});
+    const ref={kind,specifier,line};
+    if(positions){ref.start=node.getStart(source);ref.end=node.end;}
+    refs.push(ref);
   }
   function visit(node){
     if(ts.isImportDeclaration(node)||ts.isExportDeclaration(node)){
       const spec=node.moduleSpecifier;
-      if(!typeOnly(node)&&spec&&ts.isStringLiteralLike(spec)&&spec.text.startsWith('.')){
+      if(!typeOnly(node)&&spec&&ts.isStringLiteralLike(spec)&&(allSpecifiers||spec.text.startsWith('.'))){
         add(spec,ts.isImportDeclaration(node)?'import':'export',spec.text);
       }
       return;
@@ -55,8 +57,13 @@ export function moduleReferences(file,text,{dynamic=false}={}){
     if(!dynamic||ts.isImportTypeNode(node))return;
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword){
       const [spec]=node.arguments;
-      if(!spec||!ts.isStringLiteralLike(spec))add(node,'dynamic',null);
-      else if(spec.text.startsWith('.'))add(spec,'dynamic',spec.text);
+      if(spec&&ts.isStringLiteralLike(spec)){
+        if(allSpecifiers||spec.text.startsWith('.'))add(node,'dynamic',spec.text);
+      }else if(allSpecifiers&&spec&&ts.isBinaryExpression(spec)&&spec.operatorToken.kind===ts.SyntaxKind.PlusToken&&
+        ts.isStringLiteralLike(spec.left)&&/[?&]retry=$/.test(spec.left.text)&&ts.isIdentifier(spec.right)&&spec.right.text==='attempt'){
+        // 工作台构建期生成的重试只在已知分块的查询串末尾追加次数。
+        add(node,'dynamic',spec.left.text);
+      }else add(node,'dynamic',null);
       return;
     }
     if(ts.isNewExpression(node)&&node.expression.getText(source)==='Worker'){

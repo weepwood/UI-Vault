@@ -1,5 +1,6 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import type { PreviewMode } from '../typed/core/preview.js';
+import type { PanelMotionInput } from '../typed/core/panel-motion.js';
 /** 设备预设：mode 即预览模式，icon 为 Lucide 图标名。 */
 export interface ViewportPreset {
     mode: PreviewMode;
@@ -9,7 +10,7 @@ export interface ViewportPreset {
 }
 export declare const VIEWPORT_PRESETS: readonly ViewportPreset[];
 /** 打开菜单的输入方式：决定动效时长以及下一层的默认输入方式。 */
-export type ViewportInput = 'pointer' | 'touch' | 'keyboard';
+export type ViewportInput = PanelMotionInput;
 export interface ViewportSwitcherProps {
     mode?: PreviewMode;
     customWidth?: number;
