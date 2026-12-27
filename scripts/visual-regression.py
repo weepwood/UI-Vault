@@ -4316,6 +4316,17 @@ def write_baseline(cases):
     return document
 
 
+def report_github_failures(failures):
+    """在 Actions 中逐项标注失败，完整错误仍保留在报告和最终异常中。"""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for failure in failures:
+        # 场景名、像素指标和 Playwright 等待的定位器通常位于错误开头。
+        summary = failure if len(failure) <= 500 else failure[:499] + "…"
+        message = summary.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print("::error title=视觉回归失败::" + message, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bootstrap", action="store_true", help="显式从已发布的主站生成初始基线")
@@ -4446,6 +4457,7 @@ def main():
                         print("PASS "+name,flush=True)
                 (OUTPUT/"chromium-interaction-results.json").write_text(
                     json.dumps({"checks":results,"failures":failures},ensure_ascii=False,indent=2),encoding="utf-8")
+                report_github_failures(failures)
                 if failures:
                     raise AssertionError("Chromium 完整验收失败：\n"+"\n".join(failures))
                 print(f"Chromium 交互验收通过：{len(results)} 个场景。",flush=True)
