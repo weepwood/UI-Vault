@@ -208,6 +208,23 @@ export function useWorkbench() {
     const changePreference = useCallback((key, value) => {
         dispatch({ type: 'preference', key, value });
     }, []);
+    const importFavorites = useCallback(async (ids) => {
+        try {
+            return await favoritesStore.importFavorites(ids);
+        }
+        finally {
+            syncFavorites();
+        }
+    }, [favoritesStore, syncFavorites]);
+    const clearFavorites = useCallback(async () => {
+        try {
+            const persisted = await favoritesStore.setFavorites([], state.favorites);
+            return { cleared: state.favorites.size, persisted };
+        }
+        finally {
+            syncFavorites();
+        }
+    }, [favoritesStore, syncFavorites, state.favorites]);
     const resetPreferences = useCallback(() => {
         dispatch({ type: 'resetPreferences' });
         notify('已恢复默认设置');
@@ -263,5 +280,5 @@ export function useWorkbench() {
     }, [state.assets, state.active?.id, state.versionId, notify]);
     return { state, filtered, tags, facets, browse, filteredActive, previewHealthSnapshot, notice, noticeRevision, notify,
         dispatch, retryCatalog, openView, leaveSettings, selectAsset, filter, changeSearch, changeSort, changeTag, changeReuse, changeFacet, changeGroup, applyPreset, clearFacets, reset,
-        favorite, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource };
+        favorite, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource };
 }

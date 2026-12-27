@@ -59,6 +59,15 @@ export declare function useWorkbench(): {
     clearFacets: () => void;
     reset: () => void;
     favorite: (id?: string) => void;
+    importFavorites: (ids: readonly string[]) => Promise<{
+        persisted: boolean;
+        added: number;
+        total: number;
+    }>;
+    clearFavorites: () => Promise<{
+        cleared: number;
+        persisted: boolean;
+    }>;
     changePreference: (key: string, value: unknown) => void;
     resetPreferences: () => void;
     changePreview: (value: unknown) => void;

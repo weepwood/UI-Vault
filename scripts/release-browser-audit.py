@@ -119,6 +119,10 @@ def main():
                             blockers+=scan(page,f"{scheme}-{width}-parameters")
                             design_workflow(page,origin)
                             blockers+=scan(page,f"{scheme}-{width}-design-workflow")
+                            page.goto(origin+"?view=settings",wait_until="domcontentloaded")
+                            page.locator('[data-settings-section="data"]').click()
+                            expect(page.locator("#favorites-import")).to_be_enabled()
+                            blockers+=scan(page,f"{scheme}-{width}-favorites")
                         finally:
                             context.close()
             for name in (("firefox","webkit") if args.include_firefox else ("webkit",)):

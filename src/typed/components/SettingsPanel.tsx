@@ -1,6 +1,8 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {Icon,WorkbenchSelect} from './WorkbenchSelect.jsx';
 import type {Settings} from '../core/settings.js';
+import {downloadSourceText} from '../core/source-files.js';
+import {MAX_FAVORITES_BACKUP_BYTES,parseFavoritesBackup,serializeFavoritesBackup} from '../core/favorites-backup.js';
 
 type SettingField=keyof Settings;
 interface SettingsPage {id:string;title:string;icon:string;description:string}
@@ -10,6 +12,7 @@ const pages:SettingsPage[]=[
   {id:'interface',title:'界面',icon:'panels-top-left',description:'项目目录与导航栏'},
   {id:'typography',title:'字体',icon:'file-text',description:'工作台字体与排版'},
   {id:'preview',title:'浏览体验',icon:'monitor',description:'预览尺寸与动效'},
+  {id:'data',title:'数据',icon:'download',description:'收藏备份与本地数据清理'},
   {id:'about',title:'关于',icon:'github',description:'项目仓库与开源代码'}
 ];
 const fields:Record<SettingField,{label:string;options:readonly (readonly [string,string])[];icons?:Readonly<Record<string,string>>}>={
@@ -27,6 +30,7 @@ const captions:Record<string,string>={
   interface:'调整项目列表的信息密度和导航栏所占空间。',
   typography:'字体设置仅作用于 UI-Vault 工作台，不覆盖外部网站。',
   preview:'设置打开本站 Demo 时的默认预览方式。',
+  data:'导出、导入或清空当前浏览器里的收藏；导入只合并追加，不会覆盖已有收藏。',
   about:'项目仓库与开源代码。'
 };
 function Field({field,settings,onChange}:{field:SettingField;settings:Settings;onChange:(field:SettingField,value:string)=>void}){
@@ -49,15 +53,70 @@ function Section({id,active,children}:{id:string;active:boolean;children:React.R
 }
 export interface SettingsPanelProps {
  settings:Settings;onChange:(field:SettingField,value:string)=>void;onReset:()=>void;onMenuToggle:()=>void;menuOpen:boolean|undefined;
+ visible:boolean;favorites:ReadonlySet<string>;
+ knownAssetIds:ReadonlySet<string>;
+ onImportFavorites:(ids:readonly string[])=>Promise<{added:number;total:number;persisted:boolean}>;
+ onClearFavorites:()=>Promise<{cleared:number;persisted:boolean}>;
 }
-export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen}:SettingsPanelProps){
+export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen,visible,favorites,knownAssetIds,onImportFavorites,onClearFavorites}:SettingsPanelProps){
   const [section,setSection]=useState('appearance');
+  const [favoritesStatus,setFavoritesStatus]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [confirmation,setConfirmation]=useState<ReadonlySet<string>|null>(null);
+  const confirmClear=confirmation!==null&&confirmation===favorites&&visible;
+  // 同步到外页变动或离开设置即取消旧确认，不能清空用户没有确认过的集合。
+  if(confirmation&&!confirmClear){setConfirmation(null);setFavoritesStatus('');}
   const scrollRef=useRef<HTMLDivElement>(null);
+  const confirmClearRef=useRef<HTMLButtonElement>(null),clearButtonRef=useRef<HTMLButtonElement>(null),favoritesPanelRef=useRef<HTMLDivElement>(null);
   // pages 是上面的静态字面量表，至少含一项。
   const active=pages.find(page=>page.id===section)||pages[0] as SettingsPage;
   // 保持内容区 DOM 挂载；切换分类只更新 hidden，避免滚动容器被 key 卸载时闪白。
   useLayoutEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;},[section]);
-  function selectPage(id:string){setSection(id);}
+  useLayoutEffect(()=>{if(confirmClear&&section==='data')confirmClearRef.current?.focus({preventScroll:true});},[confirmClear,section]);
+  // 离开数据页时收起未确认的清空操作，避免返回后仍处于待确认状态。
+  function selectPage(id:string){if(id!=='data'&&confirmClear){setConfirmation(null);setFavoritesStatus('');}setSection(id);}
+  function exportFavoritesBackup(){
+    if(!favorites.size){setFavoritesStatus('当前没有可导出的收藏。');return;}
+    try{
+      downloadSourceText(serializeFavoritesBackup(favorites),'ui-vault-favorites.json');
+      setFavoritesStatus('已导出 '+favorites.size+' 项收藏。');
+    }catch(error){setFavoritesStatus('导出失败：'+(error instanceof RangeError?error.message:'当前环境不支持文件下载。'));}
+  }
+  async function importFavoritesBackup(event:React.ChangeEvent<HTMLInputElement>){
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file||busy)return;
+    if(!knownAssetIds.size){setFavoritesStatus('请在目录加载成功后导入收藏。');return;}
+    setConfirmation(null);
+    setBusy(true);
+    try{
+      if(file.size>MAX_FAVORITES_BACKUP_BYTES)throw new RangeError('收藏备份不得超过 256 KB');
+      const parsed=parseFavoritesBackup(await file.text(),knownAssetIds);
+      const result=await onImportFavorites(parsed.favorites);
+      const skipped=parsed.skipped?('，跳过 '+parsed.skipped+' 项无效或未登记条目'):'';
+      const base=result.added?('已合并 '+result.added+' 项收藏，共 '+result.total+' 项'):('没有新增收藏，当前共 '+result.total+' 项');
+      setFavoritesStatus(base+skipped+(result.persisted?'':'；浏览器存储不可用，仅本次会话生效')+'。');
+    }catch(error){setFavoritesStatus('导入失败：'+(error instanceof Error?error.message:String(error)));}
+    finally{setBusy(false);}
+  }
+  async function clearAllFavorites(){
+    if(!favorites.size){setConfirmation(null);setFavoritesStatus('当前没有可清空的收藏。');return;}
+    if(!confirmClear){setConfirmation(favorites);setFavoritesStatus('请再次确认是否清空全部 '+favorites.size+' 项收藏。');return;}
+    if(busy)return;
+    setBusy(true);
+    setConfirmation(null);
+    try{
+      const result=await onClearFavorites();
+      setFavoritesStatus('已清空 '+result.cleared+' 项收藏'+(result.persisted?'':'；浏览器存储不可用，仅本次会话生效')+'。');
+    }catch(error){setFavoritesStatus(error instanceof Error?error.message:'清空失败，请重试。');}
+    finally{setBusy(false);}
+    requestAnimationFrame(()=>favoritesPanelRef.current?.focus({preventScroll:true}));
+  }
+  function cancelClearFavorites(){
+    setConfirmation(null);
+    setFavoritesStatus('');
+    requestAnimationFrame(()=>clearButtonRef.current?.focus({preventScroll:true}));
+  }
   return <>
     <aside className="settings-category-rail" aria-label="设置分类">
       <div className="settings-category-header">
@@ -122,6 +181,29 @@ export function SettingsPanel({settings,onChange,onReset,onMenuToggle,menuOpen}:
           <div className="settings-grid">
             <Field field="preview" settings={settings} onChange={onChange}/>
             <Field field="motion" settings={settings} onChange={onChange}/>
+          </div>
+        </Section>
+        <Section id="data" active={section==='data'}>
+          <div className="settings-favorites" id="settings-favorites" ref={favoritesPanelRef} tabIndex={-1}>
+            <div className="settings-favorites-summary">
+              <span className="settings-repo-icon"><Icon name="heart"/></span>
+              <div className="settings-favorites-copy">
+                <strong>我的收藏 · {favorites.size} 项</strong>
+                <span>收藏保存在当前浏览器。导出的 JSON 带有版本号，可在其它浏览器或设备导入合并；导入只追加，不覆盖已有收藏。</span>
+              </div>
+            </div>
+            <div className="settings-favorites-actions">
+              <button type="button" id="favorites-export" className="settings-action" onClick={exportFavoritesBackup} disabled={busy||!favorites.size}>导出收藏 JSON</button>
+              <label className="settings-action settings-import-label">导入收藏 JSON<input id="favorites-import" disabled={busy||!knownAssetIds.size} type="file" accept="application/json,.json" aria-label="导入收藏 JSON" onChange={event=>{void importFavoritesBackup(event);}}/></label>
+              {!confirmClear?
+                <button type="button" id="favorites-clear" ref={clearButtonRef} className="settings-action settings-action--danger" onClick={()=>{void clearAllFavorites();}} disabled={busy||!favorites.size}>清空收藏</button>:
+                <span className="settings-favorites-confirm" role="group" aria-label="确认清空收藏">
+                  <span>将清空全部 {favorites.size} 项收藏，不可撤销。</span>
+                  <button type="button" id="favorites-clear-confirm" ref={confirmClearRef} className="settings-action settings-action--danger" onClick={()=>{void clearAllFavorites();}}>确认清空</button>
+                  <button type="button" id="favorites-clear-cancel" className="settings-action" onClick={cancelClearFavorites}>取消</button>
+                </span>}
+            </div>
+            <p className="settings-favorites-status" id="favorites-status" role="status">{favoritesStatus||(!knownAssetIds.size?'请在目录加载成功后导入收藏。':'导入会跳过重复、非字符串或不在当前目录中的条目。')}</p>
           </div>
         </Section>
         <Section id="about" active={section==='about'}>

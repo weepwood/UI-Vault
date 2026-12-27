@@ -4202,6 +4202,94 @@ def verify_directory_url_state(browser, origin):
     print("目录 URL 状态回归通过：replaceState 筛选、分享/刷新恢复、pushState 选中与前进后退、旧链接兼容。")
 
 
+def verify_favorites_backup(browser, origin):
+    """设置「数据」页：收藏 JSON 导出带版本号、导入校验并合并去重、清空需二次确认。"""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN",color_scheme="light",accept_downloads=True)
+    context.add_init_script("try{localStorage.setItem('ui-vault-favorites-v1', JSON.stringify(['editor-shell','glass-panel']))}catch{}")
+    try:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        page.goto(origin+"?asset=editor-shell&view=settings",wait_until="domcontentloaded")
+        page.locator("#settings-view").wait_for(state="visible",timeout=30000)
+        page.locator('[data-settings-section="data"]').click()
+        status=page.locator("#favorites-status")
+        status.wait_for(state="visible")
+        assert page.locator(".settings-favorites-copy strong").inner_text()=="我的收藏 · 2 项"
+        with page.expect_download(timeout=10000) as download_info:
+            page.locator("#favorites-export").click()
+        download=download_info.value
+        assert download.suggested_filename=="ui-vault-favorites.json",download.suggested_filename
+        exported=json.loads(Path(download.path()).read_text(encoding="utf-8"))
+        assert exported["version"]==1 and exported["favorites"]==["editor-shell","glass-panel"],exported
+        # 第一次点击只进入确认态，不改变存储；取消后恢复原按钮。
+        page.locator("#favorites-clear").click()
+        page.locator("#favorites-clear-confirm").wait_for(state="visible")
+        assert page.locator("#favorites-clear-confirm").evaluate("el=>document.activeElement===el")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1')).length")==2
+        assert "再次确认" in status.inner_text()
+        page.locator("#favorites-clear-cancel").click()
+        assert page.locator("#favorites-clear-confirm").count()==0
+        page.wait_for_function("() => document.activeElement?.id==='favorites-clear'")
+        # 二次确认后清空存储与界面计数。
+        page.locator("#favorites-clear").click()
+        page.locator("#favorites-clear-confirm").click()
+        page.wait_for_function("() => JSON.parse(localStorage.getItem('ui-vault-favorites-v1')).length===0")
+        expect(status).to_contain_text("已清空 2 项收藏")
+        assert page.locator(".settings-favorites-copy strong").inner_text()=="我的收藏 · 0 项"
+        assert page.locator("#favorite-count").inner_text()=="0"
+        assert page.locator("#favorites-clear").is_disabled()
+        page.wait_for_function("() => document.activeElement?.id==='settings-favorites'")
+        with tempfile.TemporaryDirectory() as tmp:
+            good=Path(tmp)/"favorites.json"
+            good.write_text(json.dumps({"version":1,"favorites":["editor-shell","glass-panel","unknown-asset-xyz","glass-panel"]}),encoding="utf-8")
+            page.locator("#favorites-import").set_input_files(str(good))
+            page.wait_for_function("() => document.querySelector('#favorites-status').textContent.includes('已合并')")
+            assert "已合并 2 项收藏，共 2 项" in status.inner_text(),status.inner_text()
+            assert "跳过 1 项" in status.inner_text(),status.inner_text()
+            assert sorted(page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1'))"))==["editor-shell","glass-panel"]
+            assert page.locator("#favorite-count").inner_text()=="2"
+            # 首次导出的文件也可直接导入，既有收藏顺序保持不变。
+            page.locator("#favorites-import").set_input_files(str(download.path()))
+            expect(status).to_contain_text("没有新增")
+            assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1'))")==exported["favorites"]
+            # 重复导入相同文件：合并不重复计数。
+            page.locator("#favorites-import").set_input_files(str(good))
+            page.wait_for_function("() => document.querySelector('#favorites-status').textContent.includes('没有新增')")
+            assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1')).length")==2
+            bad=Path(tmp)/"bad-version.json"
+            bad.write_text('{"version":9,"favorites":["editor-shell"]}',encoding="utf-8")
+            page.locator("#favorites-import").set_input_files(str(bad))
+            page.wait_for_function("() => document.querySelector('#favorites-status').textContent.includes('导入失败')")
+            assert "版本" in status.inner_text()
+            assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1')).length")==2
+            broken=Path(tmp)/"broken.json"
+            broken.write_text('{not-json',encoding="utf-8")
+            page.locator("#favorites-import").set_input_files(str(broken))
+            page.wait_for_function("() => document.querySelector('#favorites-status').textContent.includes('有效的 JSON')")
+            assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1')).length")==2
+            huge=Path(tmp)/"too-big.json"
+            huge.write_bytes(b" "*(256*1024+1))
+            page.locator("#favorites-import").set_input_files(str(huge))
+            expect(status).to_contain_text("256 KB")
+            assert page.evaluate("JSON.parse(localStorage.getItem('ui-vault-favorites-v1'))")==exported["favorites"]
+        # 另一页修改收藏之后，旧的确认按钮必须失效。
+        page.locator("#favorites-clear").click()
+        with context.new_page() as other:
+            other.goto(origin+"?asset=command-palette",wait_until="domcontentloaded")
+            other.locator("#preview-favorite").click()
+            expect(page.locator(".settings-favorites-copy strong")).to_contain_text("3 项")
+            expect(page.locator("#favorites-clear-confirm")).to_have_count(0)
+        page.screenshot(path=str(OUTPUT/"settings-favorites.png"))
+        # 手机宽度下数据页不引起横向滚动。
+        page.set_viewport_size({"width":390,"height":844})
+        page.wait_for_function("() => document.documentElement.scrollWidth <= innerWidth + 2")
+        page.screenshot(path=str(OUTPUT/"settings-favorites-mobile.png"))
+        assert not errors,"收藏备份页面脚本异常："+"; ".join(errors)
+    finally:
+        context.close()
+    print("收藏备份回归通过：版本化导出、导入校验合并去重、清空二次确认与移动端无溢出。")
+
+
 def verify_material_edit_boundaries(browser, origin):
     """Invalid persisted material settings and interrupted edit transactions."""
     with browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce") as context:
@@ -4891,6 +4979,7 @@ def main():
                     verify_search_experience,
                     verify_search_syntax_and_actions,
                     verify_directory_url_state,
+                    verify_favorites_backup,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,

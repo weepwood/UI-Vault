@@ -203,9 +203,9 @@ test('W5 设置分类同步可见内容和 aria-current，往返设置保留预�
   expectSettings(true);
   const scroll=get('.settings-scroll');
   const sections=all('.settings-section');
-  assert.equal(sections.length,5);
+  assert.equal(sections.length,6);
   assert.equal(get('.settings-section:not([hidden])').id,'appearance');
-  for(const id of ['typography','preview','interface','about','appearance']){
+  for(const id of ['typography','preview','interface','data','about','appearance']){
     scroll.scrollTop=120;
     assert.equal(scroll.scrollTop,120);
     await click('[data-settings-section="'+id+'"]');

@@ -119,7 +119,9 @@ function reduceWorkbench(current, action, chooseVisible) {
         }
         case 'syncFavorites': {
             const { favorites } = action;
-            if (current.favorites.size === favorites.size && [...favorites].every(id => current.favorites.has(id)))
+            // 导出按加入顺序生成，另一页清空再导入同一批 ID 时也要同步顺序。
+            const previous = current.favorites.values();
+            if (current.favorites.size === favorites.size && [...favorites].every(id => previous.next().value === id))
                 return current;
             next.favorites = favorites;
             const previousActive = current.active;

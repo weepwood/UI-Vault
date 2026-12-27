@@ -96,3 +96,10 @@ test('目录就绪后历史导航到失效分类也会回落，同时保留资�
  assert.equal(back.query,'A');
  assert.equal(back.active,second);
 });
+
+test('同步相同收藏的不同顺序时更新导出顺序，同时保留当前预览',()=>{
+ const loaded=workbenchReducer({...initial,favorites:new Set(['first','second'])},catalog);
+ const next=workbenchReducer(loaded,{type:'syncFavorites',favorites:new Set(['second','first'])});
+ assert.equal(next.active,loaded.active);
+ assert.deepEqual([...next.favorites],['second','first']);
+});

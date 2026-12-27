@@ -41,7 +41,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const app=useWorkbench();
   const {state,filtered,browse,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSearch,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
-    favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
+    favorite,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
     copyText,copyLink,copySource,retryCatalog}=app;
   const [fullDirectory,setFullDirectory]=useState(false);
   const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
@@ -60,6 +60,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const externalEvidence=useMemo(()=>snapshotRow(previewHealthSnapshot,previewAssetId),[previewHealthSnapshot,previewAssetId]);
   const notLibrary=settingsActive;
   const liked=selected?state.favorites.has(selected.id):false;
+  const knownAssetIds=useMemo(()=>new Set(state.assets.map(asset=>asset.id)),[state.assets]);
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
   // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
   // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
@@ -374,8 +375,9 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
         {defaultDock&&<button type="button" className="motion-source" onClick={()=>setDialogState({key:dialogKey,open:true,source:true})}><UIIcon name="code-xml"/>源码</button>}<button type="button" aria-label="关闭实时参数" onClick={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}><UIIcon name="x"/></button></div>
       <DemoParameterPanel key={dockKey} asset={effectiveAsset} notify={notify} liveEditing onCopy={copyText}/>
     </div>,nodes.parameterDock)}
-    {createPortal(<SettingsPanel settings={state.preferences} onChange={changePreference}
+    {createPortal(<SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
+      favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}
       />,nodes.settings)}
     {createPortal(<>
       <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings"

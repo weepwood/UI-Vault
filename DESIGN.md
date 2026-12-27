@@ -323,6 +323,10 @@ UI Vault 是用来**查找、查看、复制、复用 UI 资产**的个人工作
 
 目录的查询、分类/快捷筛选、分面（可多选）、复用程度、排序与分组写入 URL 查询参数（`q`、`category`、`tag`、`style`、`tech`、`source`、`project`、`reuse`、`sort`、`group`、`fav`、`imported`、`curated`）；默认值不写入。筛选、排序、分组和输入变化使用 `replaceState` 更新当前历史条目，不产生逐键历史记录；选中资产继续使用 `pushState` 推送条目并携带当时的目录参数。刷新、分享链接和浏览器前进/后退都会按条目恢复目录状态与选中资产；`asset`、`variant`、`view` 及未知参数保持兼容，失效分类回落为全部，非法排序/分组/复用回落默认并在同步后从 URL 清理。实现集中在 `src/typed/core/workbench-state.ts` 的 `readDirectoryFilters` / `writeDirectoryFilters` 与 `workbench-router.ts` 的 `setDirectory`。
 
+### 收藏备份与清空确认
+
+设置「数据」页提供收藏备份：导出为带 `version: 1` 的 `ui-vault-favorites.json`；导入限制 256 KB / 5000 条，拒绝坏 JSON、未知版本和缺字段文件，跳过非字符串、空值、超长及不在当前目录中的条目，只把去重后的收藏合并追加到现有收藏，不覆盖已有条目；清空收藏需要二次确认，首次点击进入确认态并聚焦「确认清空」，确认后才写入空列表，取消或离开数据页会收起确认态。写入失败时保留本页会话状态并在状态行说明「仅本次会话生效」。实现集中在 `src/typed/core/favorites-backup.ts` 的纯解析/合并函数与 `favorites.ts` 的 `setFavorites`。
+
 ### V0.11 冻结前搜索稳定性
 
 全局搜索保持原有 60 项分批、240 项上限、键盘高亮、短窗布局及三栏构图。键盘与分批定位只滚动结果容器，次帧复核可见性，查询变更和卸载取消待处理帧；显式定位期间不依赖浏览器自动滚动锚点。实际 667x300/390x280 回归修复后通过，不增加控件或改变视觉语言。私有媒体全屏权限继续拒绝。

@@ -8,6 +8,18 @@ export interface SettingsPanelProps {
     onReset: () => void;
     onMenuToggle: () => void;
     menuOpen: boolean | undefined;
+    visible: boolean;
+    favorites: ReadonlySet<string>;
+    knownAssetIds: ReadonlySet<string>;
+    onImportFavorites: (ids: readonly string[]) => Promise<{
+        added: number;
+        total: number;
+        persisted: boolean;
+    }>;
+    onClearFavorites: () => Promise<{
+        cleared: number;
+        persisted: boolean;
+    }>;
 }
-export declare function SettingsPanel({ settings, onChange, onReset, onMenuToggle, menuOpen }: SettingsPanelProps): React.JSX.Element;
+export declare function SettingsPanel({ settings, onChange, onReset, onMenuToggle, menuOpen, visible, favorites, knownAssetIds, onImportFavorites, onClearFavorites }: SettingsPanelProps): React.JSX.Element;
 export {};

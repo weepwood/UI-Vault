@@ -1,3 +1,4 @@
+import {mergeFavorites} from './favorites-backup.js';
 export const FAVORITES_KEY='ui-vault-favorites-v1';
 
 /** 收藏存储接口；传入 null 表示没有可用存储。 */
@@ -12,6 +13,10 @@ export interface FavoritesStore {
   /** 已落盘收藏与会话内未落盘意图的合并视图。 */
   snapshot:()=>Set<string>;
   saveFavoritesChange:(id:string,liked:boolean)=>Promise<boolean>;
+  /** 只追加备份里的收藏，并发标签页可在等待锁时继续写入。 */
+  importFavorites:(ids:Iterable<string>)=>Promise<{persisted:boolean;added:number;total:number}>;
+  /** 清空前核对确认时的集合。失败的写入仅在本次会话生效。 */
+  setFavorites:(favorites:Iterable<string>,confirmed?:ReadonlySet<string>)=>Promise<boolean>;
 }
 
 // “没有收藏”和“读不到收藏”必须分开，否则暂时读取失败会覆盖原有列表。
@@ -40,37 +45,68 @@ function setMembership(items:Set<string>,id:string,liked:boolean):void{
   else items.delete(id);
 }
 
-// 每个工作台只保留本页未落盘的意图。失败项作为会话覆盖层，不随下一次无关修改写回。
+// 失败的写入只叠加在本页。日后写入其它 ID 时，不能顺带把旧失败意图落盘。
 export function createFavoritesStore({storage,locks}:FavoritesStoreOptions={}):FavoritesStore{
-  let known=new Set<string>();
-  const pending=new Map<string,{liked:boolean}>();
-  function snapshot():Set<string>{
-    known=readFavorites(storage)??known;
-    const items=new Set(known);
-    for(const [id,{liked}] of pending)setMembership(items,id,liked);
-    return items;
+ let known=new Set<string>();
+ const pending=new Map<string,{liked:boolean}>();
+ function overlay(base:Set<string>){
+  const items=new Set(base);
+  for(const [id,{liked}] of pending)setMembership(items,id,liked);
+  return items;
+ }
+ function snapshot():Set<string>{
+  known=readFavorites(storage)??known;
+  return overlay(known);
+ }
+ async function withLock<T>(commit:()=>T):Promise<T>{
+  let entered=false;
+  try{
+   const manager=locks===undefined?globalThis.navigator?.locks:locks;
+   if(manager?.request)return await manager.request(FAVORITES_KEY,()=>{entered=true;return commit();});
+  }catch(error){
+   // 仅在请求锁本身被拒时降级。业务回调失败不能再执行一次。
+   if(entered)throw error;
   }
-  async function saveFavoritesChange(id:string,liked:boolean):Promise<boolean>{
-    const intent={liked};
-    pending.set(id,intent);
-    const commit=()=>{
-      if(pending.get(id)!==intent)return true; // 更晚的点击已接管此 ID。
-      const latest=readFavorites(storage);
-      if(!latest)return false;
-      setMembership(latest,id,liked);
-      if(!saveFavorites(latest,storage))return false;
-      known=latest;
-      pending.delete(id);
-      return true;
-    };
-    try{
-      const manager=locks===undefined?globalThis.navigator?.locks:locks;
-      if(manager?.request)return await manager.request(FAVORITES_KEY,commit);
-    }catch{
-      // 受限环境也可能拒绝锁请求，退回与无锁浏览器相同的路径。
-    }
-    // 无 Web Locks 时尽量缩短读改写窗口，但无法保证不同进程的同时写入互斥。
-    return commit();
-  }
-  return {snapshot,saveFavoritesChange};
+  return commit();
+ }
+ async function saveFavoritesChange(id:string,liked:boolean):Promise<boolean>{
+  const intent={liked};
+  pending.set(id,intent);
+  return withLock(()=>{
+   if(pending.get(id)!==intent)return true;
+   const latest=readFavorites(storage);
+   if(!latest)return false;
+   setMembership(latest,id,liked);
+   if(!saveFavorites(latest,storage))return false;
+   known=latest;
+   pending.delete(id);
+   return true;
+  });
+ }
+ function batch(ids:Iterable<string>,append:boolean,confirmed?:ReadonlySet<string>){
+  const incoming=new Set(ids),previous=new Map(pending);
+  return withLock(()=>{
+   // 先获锁再读，以免导入期间覆盖其它标签页新加入的收藏。
+   const stored=readFavorites(storage);
+   known=stored??known;
+   const current=overlay(known);
+   if(confirmed&&(confirmed.size!==current.size||[...confirmed].some(id=>!current.has(id)))){
+    throw Error('收藏已变化，请核对后重新确认。');
+   }
+   const next=append?mergeFavorites(known,incoming).favorites:incoming;
+   const added=append?mergeFavorites(current,incoming).added:0;
+   const touched=append?incoming:new Set([...known,...current,...incoming]);
+   // 读取失败绝不以旧快照覆盖存储；只保留此次明确涉及的键。
+   const persisted=stored!==null&&((append&&stored.size===next.size)||saveFavorites(next,storage));
+   if(persisted)known=next;
+   for(const id of touched){
+    if(pending.get(id)!==previous.get(id))continue; // 等待锁期间有更新的单项意图。
+    if(persisted)pending.delete(id);
+    else pending.set(id,{liked:next.has(id)});
+   }
+   return {persisted,added,total:overlay(known).size};
+  });
+ }
+ return {snapshot,saveFavoritesChange,importFavorites:ids=>batch(ids,true),
+  setFavorites:async(ids,confirmed)=>(await batch(ids,false,confirmed)).persisted};
 }
