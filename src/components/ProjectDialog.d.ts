@@ -5,9 +5,10 @@ import type { PageInfo } from '../usePreviewInfo.js';
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export declare function ProjectDialog({ root, AIContextPanel, asset, pageInfo, versionId, labels, project, projectAssetCount, componentFamily, showcaseAssets, relatedComponents, consolidatedTheme, relatedThemes, open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady, retryDetail }: {
+export declare function ProjectDialog({ root, takePendingOpener, AIContextPanel, asset, pageInfo, versionId, labels, project, projectAssetCount, componentFamily, showcaseAssets, relatedComponents, consolidatedTheme, relatedThemes, open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady, retryDetail }: {
     AIContextPanel: typeof import('./AIContext.jsx').AIContextPanel;
     root: HTMLDialogElement;
+    takePendingOpener: () => HTMLElement | null;
     pageInfo?: PageInfo | null;
     asset: Asset | null | undefined;
     versionId?: string;

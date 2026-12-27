@@ -12,7 +12,7 @@
 - 选区是唯一真相：`document` 的 `selectionchange` 触发 `syncToolbarState`，按选区两端共同的标记祖先（`activeMarks`）与当前块类型同步每个按钮的 `aria-pressed`，而不是点击时才更新。控制栏可关掉同步，对照状态过期时工具栏的误导程度。
 - 工具栏按钮 `mousedown` 时 `preventDefault` 保住编辑区选区，点击后格式化并把焦点与选区还给编辑区；键盘用户用 Alt+F10 进入工具栏（roving tabindex，←→/↑↓ 循环、Home/End 首尾、跳过禁用的撤销/重做），Esc 返回编辑区并恢复进入前的选区。
 - 折叠选区（无选中文字）时行内按钮切换「待输入标记」`pendingMarks`，`beforeinput` 拦截输入把新文字包上标记；选区变为非折叠时清空待输入标记。链接为占位演示，必须先选中文字。
-- 撤销/重做是自写快照栈：`pushHistory` 记录 `innerHTML` 与选区文本偏移，格式化立即入栈、打字防抖 600ms 入栈，上限可调（5–100 步）；`undoEdit` / `redoEdit` 恢复内容与光标位置，按钮禁用态随栈位置同步。Ctrl/⌘+B/I/U/Z、Ctrl/⌘+Shift+Z、Ctrl+Y 快捷键在编辑区内拦截，避免与浏览器默认行为冲突。
+- 撤销/重做是自写快照栈：`pushHistory` 记录 `innerHTML` 与选区文本偏移，格式化立即入栈、打字防抖 600ms 入栈，撤销或格式化前先写入尚未合并的文本，重置时取消计时，上限可调（5–100 步）；`undoEdit` / `redoEdit` 恢复内容与光标位置，按钮禁用态随栈位置同步。Ctrl/⌘+B/I/U/Z、Ctrl/⌘+Shift+Z、Ctrl+Y 快捷键在编辑区内拦截，避免与浏览器默认行为冲突。
 - 字数、选中字数、当前块类型、待输入标记与栈深度在读数区实时显示；格式化结果经 aria-live 播报（合并延迟可调）。
 
 ## 与近邻资产的区别

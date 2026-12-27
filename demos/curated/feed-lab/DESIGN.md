@@ -11,6 +11,7 @@
 
 ## 状态模型
 
+- 删除最后一条后焦点落到流后锚点。若池里仍有条目，重新加载会用追加的首条恢复阅读位置和键盘入口。
 - 唯一状态：`order`（已加载条目 id 序）、`pool`（未加载池 id 序）、`readingId`（正在读条目 id）、`readIds`（曾成为阅读条目的 id 集合）。条目本体只存 id/标题/正文/时间/置顶标记，位置不存任何下标——`readingIndex` 与每条的 posinset 都由 `indexOfId` 对当前 order 现算，setsize 取 order 长度。已读数由 order 与 readIds 交集派生，条目被删后其已读记录不再计数。
 - 阅读单入口：一切阅读位置移动只经 `setReading(id)`——点选条目、PageDown/PageUp（经 `stepReading` 按当前下标 ±1 取相邻 id）、首/末按钮（经 `goBoundary`）全部汇入。校验顺序：条目不存在或未加载记 bad-id；目标即当前条目记 same-item（不重复落位、读数可见）。`stepReading` 在调用前先判界：已在首条再往前记 at-first、已在末条再往后记 at-last，六类拦截（bad-id / at-first / at-last / pool-empty / same-item / bad-target）分别计数。落位成功即把该 id 记入 readIds——「已读」的定义就是曾成为阅读条目，不做独立的标记已读操作。
 - id 锚定与下标漂移：追加与删除只改 order 与 pool，永不改 readingId（删除正在读条目除外，见下）。因此删掉正在读条目之前的条目时，正在读的仍是同一条、posinset 自动前移；追加时正在读条目 posinset 不变、setsize 变大。读数表逐条呈现 posinset/setsize 与正在读标记，漂移不靠文字解释、直接可核对。

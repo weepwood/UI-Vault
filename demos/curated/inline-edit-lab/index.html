@@ -15,7 +15,7 @@
   color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
-  --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
+  --line:#d8e0e6; --accent:#1059cf; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --radius:14px;
 }
 *{box-sizing:border-box}
@@ -69,8 +69,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;backg
 .group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
 .group output{color:var(--ink);font-variant-numeric:tabular-nums}
 .group input[type="range"]{width:100%;accent-color:var(--accent)}
-.check{display:flex;gap:8px;align-items:center;font-size:13px}
-.check input{accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px;min-height:36px;cursor:pointer}
+.check input{accent-color:var(--accent);width:20px;height:20px;flex:none;margin:0}
 .history{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .history h3{font-size:13px;margin:0}
 .history-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px;display:grid;gap:2px}
@@ -97,6 +97,9 @@ footer a{color:var(--accent)}
 details.panel:not([open]){display:block}details.panel summary{cursor:pointer;font-weight:600}details.panel[open] summary{margin-bottom:14px}
 .field.is-editing{box-shadow:none;background:var(--panel)}
 @media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3;--ok-soft:#263d31}.btn.primary{color:#19212b}.undo-bar{border-color:var(--line)}}
+@media(prefers-color-scheme:dark){.btn.primary{color:var(--bg)}}
+.undo-bar p,.history-row,.view-value{overflow-wrap:anywhere;min-width:0}
+#undo-btn:disabled{cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -178,12 +181,13 @@ function validateField(field,raw){
   if(field.kind==='select'&&!field.options.includes(value))return{ok:false,message:'请选择有效选项。'};
   if(field.id==='budget'){const digits=value.replace(/[,\s¥]/g,'');const n=Number(digits);if(!digits||!Number.isFinite(n)||n<0||(PARAMS.strictValidation&&n>1000000))return{ok:false,message:'请输入有效的非负预算金额。'};return{ok:true,value:String(Math.round(n))};}
   if(!PARAMS.strictValidation)return{ok:true,value};
-  if(field.id==='name'&&(value.length<2||value.length>24))return{ok:false,message:'项目名称需要 2–24 个字符，当前 '+value.length+' 个。'};
+  if(field.id==='name'&&([...value].length<2||[...value].length>24))return{ok:false,message:'项目名称需要 2–24 个字符，当前 '+[...value].length+' 个。'};
   if(field.id==='owner'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value))return{ok:false,message:'邮箱格式不对，示例：name@example.com。'};
   return{ok:true,value};
 }
 
 function render(){
+  $('undo-btn').disabled=!!editingId||saving;
   for(const field of fields){
     const key=JSON.stringify([field.value,editingId===field.id,saving&&editingId===field.id]);
     const old=fieldNodes.get(field.id);if(old?.dataset.renderKey===key)continue;
@@ -262,7 +266,7 @@ function editorNode(field){
   wrap.append(save,cancel);
   wrap.addEventListener('focusout',e=>{
     if(saving||editingId!==field.id)return;
-    if(wrap.contains(e.relatedTarget))return;
+    if(wrap.contains(e.relatedTarget)||e.relatedTarget===$('reset'))return;
     const target=e.relatedTarget?.closest('.field');
     if(target&&target.dataset.field!==field.id&&e.relatedTarget.matches('.view-value,.edit-btn')){
       commitEdit(field.id,'blur');return;
@@ -313,13 +317,13 @@ function commitEdit(id,via){
   }
   if(result.value===field.value){
     editingId=null;render();
-    if(via==='enter'||via==='button'){const v=$('view-'+id);if(v)v.focus();}
+    if(via!=='blur'&&via!=='switch'){const v=$('view-'+id);if(v)v.focus();}
     announce(field.label+'没有变化。');
     return true;
   }
   const previous=field.value;
   saving=true;
-  const ownedFocus=fieldsEl.querySelector('[data-field="'+id+'"]').contains(document.activeElement);
+  const ownedFocus=via==='button'||fieldsEl.querySelector('[data-field="'+id+'"]').contains(document.activeElement);
   input.disabled=true;
   const editor=input.closest('.editor');
   editor.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -353,15 +357,18 @@ function showUndo(field,previous,next){
   $('undo-bar').classList.add('show');
   const tick=()=>{
     const left=Math.max(0,undoDeadline-Date.now());
-    $('undo-count').textContent=Math.ceil(left/1000)+' 秒后不可撤销';
+    const seconds=Math.ceil(left/1000)+' 秒后不可撤销';
+    if($('undo-count').textContent!==seconds)$('undo-count').textContent=seconds;
     $('undo-track-fill').style.width=(left/duration*100)+'%';
     if(left<=0)hideUndo();
   };
   tick();undoTimer=setInterval(tick,120);
 }
 function hideUndo(){
+  const restore=$('undo-bar').contains(document.activeElement)&&lastChange;
   clearInterval(undoTimer);undoTimer=null;lastChange=null;
   $('undo-bar').classList.remove('show');
+  if(restore)$('view-'+restore.id)?.focus();
 }
 function undoLast(){
   if(!lastChange||saving||editingId)return;

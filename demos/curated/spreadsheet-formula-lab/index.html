@@ -16,7 +16,7 @@
    公式栏高亮、网格描边、F4 切换与依赖统计共用，避免各写一份正则。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--bad:#d92d20;--bad-soft:#fef3f2;--radius:16px;
+--accent:#1055bf;--accent-soft:#e3eff8;--bad:#b42516;--bad-soft:#fef3f2;--radius:16px;
 --ref-0:#0f62fe;--ref-1:#b54708;--ref-2:#067647;--ref-3:#7a5af8;--ref-4:#c11574;--ref-5:#0e7490}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
@@ -44,12 +44,12 @@ caret-color:var(--ink);outline:none}
 .fx-result b{color:var(--ink)}
 .fx-result .err{color:var(--bad);font-weight:700}
 .grid-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-table.grid{border-collapse:collapse;min-width:720px;width:100%}
+table.grid{border-collapse:collapse;width:100%;table-layout:fixed}
 table.grid th,table.grid td{border:1px solid var(--line);padding:0;height:32px}
 table.grid thead th,table.grid th.rowhead{background:var(--panel);color:var(--muted);
 font-weight:600;font-size:12px;text-align:center;min-width:34px}
 table.grid th.rowhead{position:sticky;left:0;z-index:1}
-table.grid td{min-width:86px;position:relative;background:var(--surface)}
+table.grid td{min-width:0;position:relative;background:var(--surface)}
 table.grid td .cell{display:block;width:100%;height:100%;padding:6px 8px;text-align:right;
 font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 background:none;border:0;color:inherit;text-align:right;cursor:cell}
@@ -84,6 +84,15 @@ footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+table.grid thead th:first-child{width:36px;position:sticky;left:0;z-index:2}
+table.grid th:not(.rowhead):not(:first-child){scroll-snap-align:start}
+table.grid td .cell:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.grid-scroll{scroll-padding-inline-start:36px;scroll-snap-type:x proximity}
+.fx-wrap{min-width:0}
+.fx-result{max-width:38%;overflow:hidden;text-overflow:ellipsis}
+.readout,.legend,.chip{overflow-wrap:anywhere;min-width:0}
+@media(max-width:520px){.fxbar{flex-wrap:wrap}.fx-result{flex-basis:100%;max-width:100%;min-height:22px}}
+@media(forced-colors:active){.fx-input{background:Canvas;color:CanvasText}.fx-backdrop{display:none}}
 </style>
 </head>
 <body>
@@ -98,7 +107,7 @@ F4 切换相对 / 绝对引用，引用在公式栏与网格中同色高亮。�
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
 <h2 id="stage-title">销售表</h2>
-<p class="note">方向键移动，Enter 向下确认，Tab 向右确认，Esc 取消编辑，Delete 清空，
+<p class="note">方向键移动，Enter 向下，编辑时 Tab 向右确认、Shift+Tab 向左。浏览时 Tab 离开表格，Esc 取消编辑，Delete 清空，
 Ctrl/⌘+Z 撤销。编辑公式时点击或拖选网格插入引用。</p>
 <div class="fxbar">
 <div class="addr-box" id="addrBox" aria-hidden="true">A1</div>
@@ -155,7 +164,7 @@ aria-label="公式栏：当前单元格内容，编辑时拖选网格插入引�
 <script>
 'use strict';
 /* PARAMS：网格尺寸与引用色板；求值收口 evaluateAll，引用解析收口 parseRefs。 */
-const PARAMS={cols:8,rows:12,refColors:['#0f62fe','#b54708','#067647','#7a5af8','#c11574','#0e7490']};
+const PARAMS={cols:8,rows:12,refColors:['#1055bf','#9e4007','#06633d','#6341c9','#ab1264','#0d647b']};
 const COLS='ABCDEFGH';
 const INITIAL={
 A1:'产品',B1:'一月',C1:'二月',D1:'三月',E1:'合计',F1:'月均',G1:'占比%',H1:'备注',
@@ -216,6 +225,8 @@ function tokenize(src){
     const ch=src[i];
     if(ch===' '||ch==='\t'){i++;continue;}
     if(/[0-9.]/.test(ch)){const m=/^\d*\.?\d+/.exec(src.slice(i));
+      if(!m)throw cellError('#VALUE!');
+      if(!Number.isFinite(Number(m[0])))throw cellError('#NUM!');
       toks.push({t:'num',v:Number(m[0])});i+=m[0].length;continue;}
     if(ch==='$'||/[A-Za-z]/.test(ch)){
       const rest=src.slice(i);
@@ -292,7 +303,7 @@ function evaluateAll(cells){
     const raw=(cells[addr]||'').trim();
     if(raw===''){computed[addr]={value:null};return computed[addr];}
     if(raw[0]!=='='){const n=Number(raw);
-      computed[addr]={value:Number.isNaN(n)?raw:n};return computed[addr];}
+      computed[addr]={value:Number.isFinite(n)?n:raw};return computed[addr];}
     if(visiting.has(addr)){cycleCells.add(addr);throw cellError('#CIRC!');}
     visiting.add(addr);
     try{
@@ -300,6 +311,7 @@ function evaluateAll(cells){
         const d=compute(dep);
         if(d.error)throw cellError(d.error);
         return d.value;});
+      if(typeof v==='number'&&!Number.isFinite(v))throw cellError('#NUM!');
       computed[addr]={value:v};
     }catch(e){
       computed[addr]={value:null,error:e.code||'#VALUE!'};
@@ -322,49 +334,69 @@ function formatValue(v){
   if(v===null||v===undefined)return '';
   if(typeof v==='number'){
     const s=v.toFixed(state.decimals);
-    return s.replace(/\.?0+$/,'')||'0';}
+    if(Number(s)===0)return '0';
+    return s.includes('.')&&!/e/i.test(s)?s.replace(/0+$/,'').replace(/\.$/,''):s;}
   return String(v);
 }
 function currentFormulaText(){
   if(state.editing)return state.editing.draft;
   return state.cells[addrOf(state.sel.col,state.sel.row)]||'';
 }
+// 固定网格只建一次，选中和计算时更新现有节点。双击与键盘焦点依赖节点保持不变。
+const gridCells=new Map();
+function buildGrid(){
+  const head=gridEl.createTHead().insertRow();
+  function header(row,scope,text){
+    const th=document.createElement('th');th.scope=scope;th.textContent=text;
+    if(scope==='row')th.className='rowhead';
+    row.append(th);
+    return th;
+  }
+  header(head,'col','').setAttribute('aria-label','行号');
+  for(let c=0;c<PARAMS.cols;c++)header(head,'col',COLS[c]);
+  const body=gridEl.createTBody();
+  for(let r=0;r<PARAMS.rows;r++){
+    const row=body.insertRow();
+    header(row,'row',String(r+1));
+    for(let c=0;c<PARAMS.cols;c++){
+      const addr=addrOf(c,r),td=row.insertCell();
+      td.setAttribute('role','gridcell');
+      const button=document.createElement('button');
+      td.dataset.addr=button.dataset.addr=addr;
+      button.type='button';button.className='cell';
+      td.append(button);
+      gridCells.set(addr,{td,button});
+    }
+  }
+}
 function renderGrid(){
   const refs=state.highlight?parseRefs(currentFormulaText()):[];
   const hl=new Map();
   for(const ref of refs)for(const a of refCells(ref))if(!hl.has(a))hl.set(a,ref.color);
-  let html='<thead><tr><th scope="col" aria-label="行号"></th>';
-  for(let c=0;c<PARAMS.cols;c++)html+='<th scope="col">'+COLS[c]+'</th>';
-  html+='</tr></thead><tbody>';
-  for(let r=0;r<PARAMS.rows;r++){
-    html+='<tr role="row"><th class="rowhead" scope="row">'+(r+1)+'</th>';
-    for(let c=0;c<PARAMS.cols;c++){
-      const addr=addrOf(c,r),raw=state.cells[addr]||'';
-      const comp=state.computed[addr]||{value:null};
-      const isFormula=raw.trim().startsWith('=');
-      const selected=state.sel.col===c&&state.sel.row===r;
-      const editing=state.editing&&state.editing.addr===addr;
-      const display=editing?state.editing.draft
-        :state.showFormulas?raw
-        :comp.error?comp.error:formatValue(comp.value);
-      const cls=[typeof comp.value==='string'&&!isFormula?'text':'',
-        isFormula?'formula':'',selected?'selected':'',editing?'editing':'',
-        comp.error&&!state.showFormulas?'error':'',hl.has(addr)?'refhl':''].join(' ');
-      const style=hl.has(addr)?' style="--refc:'+hl.get(addr)+'"':'';
-      const label=addr+(comp.error?' 错误 '+comp.error:' 值 '+(display||'空'))
-        +(isFormula?' 公式 '+raw:'');
-      html+='<td role="gridcell" aria-selected="'+selected+'" class="'+cls+'"'+style
-        +' data-addr="'+addr+'"><button type="button" class="cell" data-addr="'+addr
-        +'" tabindex="'+(selected?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'
-        +escapeHtml(display)+'</button></td>';
-    }
-    html+='</tr>';
+  const current=addrOf(state.sel.col,state.sel.row);
+  for(const [addr,{td,button}] of gridCells){
+    const raw=state.cells[addr]||'',comp=state.computed[addr]||{value:null};
+    const isFormula=raw.trim().startsWith('=');
+    const selected=addr===current,editing=state.editing?.addr===addr;
+    const display=editing?state.editing.draft:state.showFormulas?raw:comp.error||formatValue(comp.value);
+    const cls=[typeof comp.value==='string'&&!isFormula?'text':'',isFormula?'formula':'',
+      selected?'selected':'',editing?'editing':'',comp.error&&!state.showFormulas?'error':'',
+      hl.has(addr)?'refhl':''].filter(Boolean).join(' ');
+    if(td.className!==cls)td.className=cls;
+    if(hl.has(addr))td.style.setProperty('--refc',hl.get(addr));
+    else td.style.removeProperty('--refc');
+    const label=addr+(comp.error?' 错误 '+comp.error:' 值 '+(display||'空'))
+      +(isFormula?' 公式 '+raw:'');
+    if(td.getAttribute('aria-selected')!==String(selected))td.setAttribute('aria-selected',String(selected));
+    if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+    if(button.getAttribute('tabindex')!==(selected?'0':'-1'))button.tabIndex=selected?0:-1;
+    if(button.textContent!==display)button.textContent=display;
   }
-  gridEl.innerHTML=html+'</tbody>';
 }
 function renderFormulaBar(){
   const addr=addrOf(state.sel.col,state.sel.row);
   $('addrBox').textContent=addr;
+  fxInput.setAttribute('aria-label',addr+' 公式栏，编辑时拖选网格插入引用，F4 切换引用类型');
   const text=currentFormulaText();
   if(document.activeElement!==fxInput||state.editing===null)fxInput.value=text;
   else if(fxInput.value!==text)fxInput.value=text;
@@ -391,7 +423,7 @@ function renderFormulaBar(){
 function previewDraft(){
   const draft=state.editing.draft.trim();
   if(!draft.startsWith('=')){const n=Number(draft);
-    return{value:draft===''?null:Number.isNaN(n)?draft:n};}
+    return{value:draft===''?null:Number.isFinite(n)?n:draft};}
   const cells={...state.cells,[state.editing.addr]:draft};
   return evaluateAll(cells).computed[state.editing.addr];
 }
@@ -419,8 +451,21 @@ function renderAll(){
   state.computed=evaluateAll(state.cells).computed;
   renderGrid();renderFormulaBar();renderReadout();
 }
-function focusCell(){const b=gridEl.querySelector('.cell[data-addr="'
-  +addrOf(state.sel.col,state.sel.row)+'"]');if(b)b.focus({preventScroll:true});}
+function revealColumn(){
+  const area=gridEl.parentElement;
+  const element=gridCells.get(addrOf(state.sel.col,state.sel.row)).button;
+  const {left,right}=element.getBoundingClientRect(),r=area.getBoundingClientRect();
+  const start=r.left+gridEl.querySelector('.rowhead').offsetWidth+1;
+  if(left<start)area.scrollLeft-=start-left;
+  else if(right>r.right-1)area.scrollLeft+=right-r.right+1;
+}
+function focusCell(){
+  const b=gridCells.get(addrOf(state.sel.col,state.sel.row)).button;
+  b.focus({preventScroll:true});
+  revealColumn();
+  const r=b.getBoundingClientRect();
+  if(r.top<0||r.bottom>innerHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
+}
 function selectCell(col,row,focus){
   state.sel={col:Math.max(0,Math.min(PARAMS.cols-1,col)),
     row:Math.max(0,Math.min(PARAMS.rows-1,row))};
@@ -436,14 +481,16 @@ function startEdit(addr,initial){
 function commitEdit(move){
   if(!state.editing)return;
   const{addr,draft}=state.editing;
-  state.undoStack.push({...state.cells});
-  if(draft.trim()==='')delete state.cells[addr];else state.cells[addr]=draft.trim();
+  if((state.cells[addr]||'')!==draft.trim()){
+    state.undoStack.push({...state.cells});
+    if(draft.trim()==='')delete state.cells[addr];else state.cells[addr]=draft.trim();
+  }
   state.editing=null;renderAll();
   const comp=state.computed[addr];
   announce(addr+' 已保存，计算值 '+(comp.error||formatValue(comp.value)||'空'));
   const p=parseAddr(addr);
   if(move==='down')selectCell(p.col,p.row+1,true);
-  else if(move==='right')selectCell(p.col+1,p.row,true);
+  else if(move==='right'||move==='left')selectCell(p.col+(move==='right'?1:-1),p.row,true);
   else focusCell();
 }
 function cancelEdit(){if(!state.editing)return;state.editing=null;renderAll();focusCell();
@@ -481,55 +528,78 @@ function cycleRefType(){
 /* ---------- 网格指针：选择 / 双击编辑 / 编辑时拖选插入引用 ---------- */
 function cellFromEvent(e){const b=e.target.closest('.cell');return b?b.dataset.addr:null;}
 gridEl.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||state.refDrag)return;
   const addr=cellFromEvent(e);if(!addr)return;
-  const p=parseAddr(addr);
   if(state.editing&&state.editing.draft.trim().startsWith('=')){
     e.preventDefault();
+    const previous={draft:fxInput.value,start:fxInput.selectionStart,end:fxInput.selectionEnd};
     const span=insertRefText(addr);
-    state.refDrag={anchor:p,span};
+    state.refDrag={anchor:parseAddr(addr),span,previous,pointerId:e.pointerId};
+    gridEl.setPointerCapture(e.pointerId);
     announce('插入引用 '+addr+'，拖选可扩展为范围');
-    return;
   }
-  if(state.editing)commitEdit(null);
-  selectCell(p.col,p.row,false);
 });
 gridEl.addEventListener('pointermove',e=>{
-  if(!state.refDrag)return;
-  const addr=cellFromEvent(e);if(!addr)return;
-  const p=parseAddr(addr),a=state.refDrag.anchor;
+  const drag=state.refDrag;
+  if(!drag||e.pointerId!==drag.pointerId||!state.editing)return;
+  const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');
+  if(!cell||!gridEl.contains(cell))return;
+  const p=parseAddr(cell.dataset.addr),a=drag.anchor;
   const c1=Math.min(a.col,p.col),c2=Math.max(a.col,p.col);
   const r1=Math.min(a.row,p.row),r2=Math.max(a.row,p.row);
   const text=(c1===c2&&r1===r2)?addrOf(c1,r1):addrOf(c1,r1)+':'+addrOf(c2,r2);
-  const{start,end}=state.refDrag.span;
+  const{start,end}=drag.span;
+  if(fxInput.value.slice(start,end)===text)return;
   state.editing.draft=fxInput.value.slice(0,start)+text+fxInput.value.slice(end);
   fxInput.value=state.editing.draft;
-  state.refDrag.span={start,end:start+text.length};
+  drag.span={start,end:start+text.length};
   fxInput.setSelectionRange(start+text.length,start+text.length);
   renderGrid();renderFormulaBar();
 });
-window.addEventListener('pointerup',()=>{
-  if(state.refDrag){announce('引用 '+fxInput.value.slice(state.refDrag.span.start,state.refDrag.span.end));
-    state.refDrag=null;fxInput.focus();}
-});
+function endReference(e){
+  const drag=state.refDrag;
+  if(!drag||('pointerId' in e&&drag.pointerId!==e.pointerId))return;
+  state.refDrag=null;
+  if(gridEl.hasPointerCapture(drag.pointerId))gridEl.releasePointerCapture(drag.pointerId);
+  if(!state.editing)return;
+  if(e.type==='pointerup'){
+    announce('引用 '+fxInput.value.slice(drag.span.start,drag.span.end));
+  }else{
+    const {draft,start,end}=drag.previous;
+    state.editing.draft=fxInput.value=draft;
+    fxInput.setSelectionRange(start,end);
+    renderGrid();renderFormulaBar();
+    announce('已取消拖选，保留原公式');
+  }
+  if(e.type!=='blur')fxInput.focus({preventScroll:true});
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])gridEl.addEventListener(type,endReference);
+window.addEventListener('blur',endReference);
 gridEl.addEventListener('dblclick',e=>{
-  const addr=cellFromEvent(e);if(addr)startEdit(addr);
+  const addr=cellFromEvent(e);if(addr&&!state.editing)startEdit(addr);
 });
 gridEl.addEventListener('click',e=>{
   const addr=cellFromEvent(e);
-  if(addr&&!state.editing)focusCell();
+  if(!addr||state.refDrag)return;
+  if(state.editing){
+    if(state.editing.draft.trim().startsWith('=')){fxInput.focus();return;}
+    commitEdit(null);
+  }
+  const p=parseAddr(addr);
+  selectCell(p.col,p.row,true);
 });
 
 /* ---------- 键盘 ---------- */
 gridEl.addEventListener('keydown',e=>{
+  if(e.isComposing||e.key==='Tab'||e.altKey)return;
   const{col,row}=state.sel;
   const addr=addrOf(col,row);
   if(e.key==='ArrowUp'){e.preventDefault();selectCell(col,row-1,true);}
   else if(e.key==='ArrowDown'||e.key==='Enter'){e.preventDefault();selectCell(col,row+1,true);}
   else if(e.key==='ArrowLeft'){e.preventDefault();selectCell(col-1,row,true);}
   else if(e.key==='ArrowRight'){e.preventDefault();selectCell(col+1,row,true);}
-  else if(e.key==='Tab'){e.preventDefault();selectCell(col+(e.shiftKey?-1:1),row,true);}
-  else if(e.key==='Home'){e.preventDefault();selectCell(0,row,true);}
-  else if(e.key==='End'){e.preventDefault();selectCell(PARAMS.cols-1,row,true);}
+  else if(e.key==='Home'){e.preventDefault();selectCell(0,e.ctrlKey||e.metaKey?0:row,true);}
+  else if(e.key==='End'){e.preventDefault();selectCell(PARAMS.cols-1,e.ctrlKey||e.metaKey?PARAMS.rows-1:row,true);}
   else if(e.key==='F2'){e.preventDefault();startEdit(addr);}
   else if(e.key==='Delete'||e.key==='Backspace'){
     e.preventDefault();state.undoStack.push({...state.cells});
@@ -551,17 +621,18 @@ fxInput.addEventListener('input',()=>{
 });
 fxInput.addEventListener('scroll',()=>{fxBackdrop.scrollLeft=fxInput.scrollLeft;});
 fxInput.addEventListener('keydown',e=>{
-  if(e.key==='Enter'){e.preventDefault();commitEdit('down');}
-  else if(e.key==='Tab'){e.preventDefault();commitEdit('right');}
+  if(e.isComposing)return;
+  if(e.key==='Escape'&&state.refDrag){e.preventDefault();endReference(e);return;}
+  if(!state.editing&&e.key==='Tab')return;
+  if(e.key==='Enter'){e.preventDefault();if(state.editing)commitEdit('down');else focusCell();}
+  else if(e.key==='Tab'){e.preventDefault();commitEdit(e.shiftKey?'left':'right');}
   else if(e.key==='Escape'){e.preventDefault();cancelEdit();}
   else if(e.key==='F4'){e.preventDefault();cycleRefType();}
 });
-fxInput.addEventListener('focus',()=>{
-  if(!state.editing){
-    const addr=addrOf(state.sel.col,state.sel.row);
-    state.editing={addr,draft:state.cells[addr]||''};renderAll();
-    fxInput.setSelectionRange(fxInput.value.length,fxInput.value.length);
-  }
+fxInput.addEventListener('click',()=>{
+  if(state.editing)return;
+  const addr=addrOf(state.sel.col,state.sel.row);
+  state.editing={addr,draft:state.cells[addr]||''};renderAll();
 });
 
 /* ---------- 控制栏 ---------- */
@@ -598,9 +669,18 @@ $('resetSheet').addEventListener('click',()=>{
   state.cells={...INITIAL};state.editing=null;renderAll();focusCell();announce('表格已重置');});
 document.addEventListener('click',e=>{
   const go=e.target.closest('[data-goto]');
-  if(go){const p=parseAddr(go.dataset.goto);if(p)selectCell(p.col,p.row,true);}
+  if(go){const p=parseAddr(go.dataset.goto);if(!p)return;if(state.editing)commitEdit(null);selectCell(p.col,p.row,true);}
 });
+buildGrid();
 renderAll();
+function fitColumns(){
+  const available=gridEl.parentElement.clientWidth-37;
+  const columns=Math.max(1,Math.min(PARAMS.cols,Math.floor(available/74)));
+  gridEl.style.width=Math.max(1,37+available*PARAMS.cols/columns)+'px';
+  revealColumn();
+}
+fitColumns();
+new ResizeObserver(fitColumns).observe(gridEl.parentElement);
 </script>
 </body>
 </html>

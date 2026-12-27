@@ -16,7 +16,7 @@
    减少动效口径：prefers-reduced-motion 时不确定性条段静止居中、自动时钟不自启，改用「推进 250ms」手动步进同一状态机；派生、结算与播报口径完全不变。
    与 skeleton-load-lab 的区别：对方是内容落位前的占位状态派生（等待/闪烁/落位/超时），进度不可量化；本实验是任务本身的量化进度与两种呈现口径对照。与 count-up-lab 的区别：对方是单个数值的补间呈现（显示值连续变化、无阶段与队列）；本实验是多任务顺序队列的阶段派生与播报节流，数字只作进度的派生读数。与 order-timeline-lab 的区别：对方是离散节点的状态时间线（节点推进与异常注入）；本实验是连续比例进度与确定性/不确定性口径。
    数据边界：任务与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--track:#e3e3de}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--track:#e3e3de}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -141,7 +141,8 @@ else{state.failures+=1;hooks.announce('「'+def.name+'」处理失败：在 '+pe
 const next=state.tasks.find(function(x){return x.startedAt==null&&!x.settledStage;});
 if(next){next.startedAt=state.timeMs;state.lastAnnouncedPct=-1;}
 else if(!state.allDoneAnnounced){state.allDoneAnnounced=true;state.finished=true;state.announces+=1;
-hooks.announce('队列全部结束：'+state.completions+' 条完成、'+state.failures+' 条失败。');}}
+state.paused=false;
+setFeedback('队列全部结束：'+state.completions+' 条完成、'+state.failures+' 条失败。',state.failures?'warn':'ok',true);}}
 function scanTransitions(){state.tasks.forEach(function(t){if(t.settledStage||t.startedAt==null)return;
 const def=defOf(t.id);const e=state.timeMs-t.startedAt;
 if(def.outcome==='fail'&&e>=def.duration*def.failAt){settleTask(t,'failed',Math.round(def.duration*def.failAt));return;}
@@ -150,11 +151,11 @@ if(effectiveMode(t)==='determinate'){const pct=percentOf(t);
 if(pct!==state.lastAnnouncedPct&&state.timeMs-state.lastAnnounceAt>=state.throttleMs){
 state.lastAnnouncedPct=pct;state.lastAnnounceAt=state.timeMs;state.announces+=1;state.progressAnnounces+=1;
 hooks.announce('「'+def.name+'」进度 '+pct+'%。');}}});}
-function stepFrame(dtMs,force){if(!state.started||state.finished||(state.paused&&!force)){hooks.render();return false;}
-const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();hooks.render();
+function stepFrame(dtMs,force,skipRender){if(!state.started||state.finished||(state.paused&&!force)){hooks.render();return false;}
+const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();if(!skipRender)hooks.render();
 return state.started&&!state.finished;}
 function advanceTime(ms){if(!state.started||state.finished)return false;
-let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d,true);left-=d;}return true;}
+let left=Math.max(0,Math.round(Number(ms)||0));while(left>0&&!state.finished){const d=Math.min(DT_CLAMP,left);stepFrame(d,true,true);left-=d;}return true;}
 function startQueue(){if(state.started){state.rejects.badState+=1;
 setFeedback('开始被拦截：队列已经启动（bad-state）。','warn',true);hooks.render();return false;}
 state.started=true;const first=state.tasks[0];if(first&&first.startedAt==null)first.startedAt=state.timeMs;
@@ -192,7 +193,8 @@ announces:state.announces,progressAnnounces:state.progressAnnounces,
 rejects:j.badValue+j.badMode+j.badState,badValue:j.badValue,badMode:j.badMode,badState:j.badState};}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion=motionQuery.matches;
 const stageEl=document.getElementById('stage');
 const taskEls={};
 TASKS.forEach(function(d){const wrap=document.createElement('div');wrap.className='task';
@@ -204,47 +206,138 @@ const track=document.createElement('div');track.className='track';
 track.innerHTML='<div class="fill" style="width:0%"></div><div class="seg" style="left:34%" hidden></div><div role="progressbar" style="position:absolute;inset:0"></div>';
 const fill=track.children[0];const seg=track.children[1];const bar=track.children[2];
 bar.setAttribute('aria-label',d.name);
+bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
 const helper=document.createElement('div');helper.className='helper';helper.textContent='排队中，等待前一条任务结算。';
 wrap.appendChild(head);wrap.appendChild(track);wrap.appendChild(helper);
 stageEl.appendChild(wrap);taskEls[d.id]={tag:tag,bar:bar,fill:fill,seg:seg,helper:helper};});
 let rafId=0,lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
-function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+function loop(ts){
+  const dt=lastTs?ts-lastTs:16.7;
+  lastTs=ts;
+  rafId=stepFrame(dt)?requestAnimationFrame(loop):0;
+}
+function kick(){
+  if(document.hidden||state.reduced||!canAdvance()){
+    cancelAnimationFrame(rafId);rafId=0;
+  }else if(!rafId){
+    lastTs=0;
+    rafId=requestAnimationFrame(loop);
+  }
+}
+document.addEventListener('visibilitychange',kick);
+motionQuery.addEventListener('change',e=>{
+  setReduced(e.matches);
+  kick();
+});
+const live=document.getElementById('live');
+let announceTimer, pendingMessages=[];
+function announce(msg){
+  pendingMessages.push(msg);
+  if(announceTimer)return;
+  live.textContent='';
+  announceTimer=setTimeout(()=>{
+    live.textContent=pendingMessages.join(' ');
+    pendingMessages=[];
+    announceTimer=0;
+  },60);
+}
 hooks.announce=announce;
+function text(el,value){
+  if(el.textContent!==value)el.textContent=value;
+}
+function setupReadout(stats,headers,names,numericStart){
+  const panel=document.getElementById('stats');
+  const counters=stats.map(label=>{
+    const cell=document.createElement('div');
+    const value=document.createElement('b');
+    const caption=document.createElement('span');
+    caption.textContent=label;
+    cell.append(value,caption);panel.append(cell);
+    return value;
+  });
+  const table=document.getElementById('item-table');
+  const heading=table.insertRow();
+  headers.forEach((label,i)=>{
+    const th=document.createElement('th');
+    th.scope='col';th.textContent=label;
+    if(i>=numericStart)th.style.textAlign='right';
+    heading.append(th);
+  });
+  const cells=names.map(name=>{
+    const row=table.insertRow();
+    return headers.map((_,i)=>{
+      const cell=row.insertCell();
+      if(i===0)cell.textContent=name;
+      if(i===1)return cell.appendChild(document.createElement('span'));
+      if(i>=numericStart)cell.className='num';
+      return cell;
+    });
+  });
+  return {counters,cells};
+}
+function canAdvance(){return state.started&&!state.finished&&!state.paused;}
 function fmtSec(ms){return (ms/1000).toFixed(1)+'s';}
-function renderAll(){const s=summary();const r=taskReadout();
-r.forEach(function(o){const els=taskEls[o.id];
-els.tag.textContent=o.label+(o.stage==='running'?' · '+MODE_LABELS[o.mode]:'');
-els.tag.className='tag'+(o.stage==='running'?' live':(o.stage==='done'?' armed':(o.stage==='failed'?' bad':'')));
-const settled=o.stage==='done'||o.stage==='failed';
-if(o.stage==='queued'){els.fill.hidden=false;els.seg.hidden=true;els.fill.className='fill';els.fill.style.width='0%';}
-else if(settled){els.fill.hidden=false;els.seg.hidden=true;els.fill.style.width='100%';
-els.fill.className='fill '+(o.stage==='done'?'ok':'bad');}
-else if(o.mode==='determinate'){els.fill.hidden=false;els.seg.hidden=true;els.fill.className='fill';
-els.fill.style.width=(o.percent||0)+'%';}
-else{els.fill.hidden=true;els.seg.hidden=false;
-const phase=state.reduced?0.5:(state.timeMs%INDET_MS)/INDET_MS;
-els.seg.style.left=(-32+phase*132)+'%';}
-els.bar.setAttribute('aria-valuemin','0');els.bar.setAttribute('aria-valuemax','100');
-if(o.valuenow==null)els.bar.removeAttribute('aria-valuenow');else els.bar.setAttribute('aria-valuenow',String(o.valuenow));
-if(o.stage==='queued')els.helper.textContent='排队中，等待前一条任务结算。';
-else if(o.stage==='done'){els.helper.textContent='✓ 已完成 · 用时 '+fmtSec(o.elapsed)+'（成功状态：全宽绿条保留作确认）';els.helper.className='helper ok';}
-else if(o.stage==='failed'){els.helper.textContent='✕ 处理失败：模拟校验未通过（失败信息按口径写在辅助文本，进度条全宽标红并保留可见）';els.helper.className='helper bad';}
-else if(o.mode==='determinate'){els.helper.textContent=o.percent+'% · 已用 '+fmtSec(o.elapsed)+' · 剩余约 '+fmtSec(o.remaining);els.helper.className='helper';}
-else{els.helper.textContent='处理中…（'+(o.totalKnown?'当前口径为不确定性':'总量未知')+'，不提供百分比与预计时长）';els.helper.className='helper';}});
-document.getElementById('stats').innerHTML='<div><b>'+s.done+' / 4 条</b><span>已完成</span></div><div><b>'+s.failed+' 条</b><span>已失败</span></div><div><b>'+s.announces+' 次</b><span>播报（含节流进度 '+s.progressAnnounces+'）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏值/坏口径/坏状态）</span></div>';
-document.getElementById('item-table').innerHTML='<tr><th>任务</th><th>阶段</th><th>有效口径</th><th style="text-align:right">百分比</th><th style="text-align:right">valuenow</th><th style="text-align:right">已用时</th><th style="text-align:right">剩余</th></tr>'+r.map(function(o){
-const cls=o.stage==='done'?'tag armed':(o.stage==='running'?'tag live':(o.stage==='failed'?'tag bad':'tag'));
-return '<tr><td>'+escapeHtml(o.name)+'</td><td><span class="'+cls+'">'+o.label+'</span></td><td>'+MODE_LABELS[o.mode]+(o.totalKnown?'':'（总量未知）')+'</td><td class="num">'+(o.percent==null?'—':o.percent+'%')+'</td><td class="num">'+(o.valuenow==null?'无':o.valuenow)+'</td><td class="num">'+fmtSec(o.elapsed)+'</td><td class="num">'+fmtSec(o.remaining)+'</td></tr>';}).join('');
-document.getElementById('mode-determinate').setAttribute('aria-pressed',String(state.mode==='determinate'));
-document.getElementById('mode-indeterminate').setAttribute('aria-pressed',String(state.mode==='indeterminate'));
-document.getElementById('throttle-slider').value=String(state.throttleMs);
-document.getElementById('throttle-val').textContent=state.throttleMs+'ms';
-document.getElementById('start-queue').disabled=state.started;
-document.getElementById('toggle-pause').textContent=state.paused?'继续':'暂停';
-const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+const {counters,cells}=setupReadout(
+  ['已完成','已失败','播报','拦截（坏值/坏口径/坏状态）'],
+  ['任务','阶段','有效口径','百分比','valuenow','已用时','剩余'],TASKS.map(d=>d.name),3
+);
+function renderAll(){
+  const s=summary();
+  taskReadout().forEach((o,index)=>{
+    const {tag,bar,seg,fill,helper}=taskEls[o.id];
+    const running=o.stage==='running',done=o.stage==='done',failed=o.stage==='failed';
+    const mode=MODE_LABELS[o.mode];
+    const indeterminate=running&&o.mode==='indeterminate';
+    const cls='tag'+(running?' live':done?' armed':failed?' bad':'');
+    const row=cells[index];
+    if(tag.className!==cls)tag.className=cls;
+    text(tag,o.label+(running?' · '+mode:''));
+    if(seg.hidden===indeterminate){seg.hidden=!indeterminate;fill.hidden=indeterminate;}
+    if(indeterminate){
+      const phase=state.reduced?0.5:(state.timeMs%INDET_MS)/INDET_MS;
+      seg.style.left=(-32+phase*132)+'%';
+    }else{
+      fill.style.width=(done||failed?100:o.percent||0)+'%';
+    }
+    const finish=done?' ok':failed?' bad':'';
+    if(fill.className!=='fill'+finish){
+      fill.className='fill'+finish;
+      helper.className='helper'+finish;
+    }
+    if(o.valuenow==null)bar.removeAttribute('aria-valuenow');
+    else if(bar.getAttribute('aria-valuenow')!==String(o.valuenow))bar.setAttribute('aria-valuenow',o.valuenow);
+    const progress=o.percent==null?'—':o.percent+'%';
+    const label=o.label+(failed?'，模拟校验未通过':running&&state.paused?'，暂停':'')+(o.percent==null?'':' '+progress);
+    if(bar.getAttribute('aria-valuetext')!==label)bar.setAttribute('aria-valuetext',label);
+    const remaining=done||failed||o.percent==null?'—':fmtSec(o.remaining);
+    if(done)text(helper,'✓ 已完成 · 用时 '+fmtSec(o.elapsed));
+    else if(failed)text(helper,'处理失败 · 模拟校验未通过'+(o.percent==null?'':'，中断于 '+progress));
+    else if(!running)text(helper,'排队中，等待前一条任务结算。');
+    else if(indeterminate)text(helper,'处理中…（'+(o.totalKnown?'当前口径为不确定性':'总量未知')+'，不提供百分比与预计时长）');
+    else text(helper,progress+' · 已用 '+fmtSec(o.elapsed)+' · 剩余约 '+remaining);
+    if(row[1].className!==cls)row[1].className=cls;
+    text(row[1],o.label);text(row[2],mode+(o.totalKnown?'':'（总量未知）'));
+    text(row[3],progress);text(row[4],o.valuenow==null?'无':String(o.valuenow));
+    text(row[5],fmtSec(o.elapsed));text(row[6],remaining);
+  });
+  text(counters[0],s.done+' / 4 条');text(counters[1],s.failed+' 条');
+  text(counters[2],s.announces+' 次');
+  text(counters[2].nextElementSibling,'播报（含节流进度 '+s.progressAnnounces+'）');
+  text(counters[3],s.rejects+' 次');
+  for(const mode of ['determinate','indeterminate']){
+    const button=document.getElementById('mode-'+mode);
+    if(button.getAttribute('aria-pressed')!==String(state.mode===mode))button.setAttribute('aria-pressed',state.mode===mode);
+  }
+  const throttle=document.getElementById('throttle-slider');
+  if(throttle.value!==String(state.throttleMs))throttle.value=String(state.throttleMs);
+  text(document.getElementById('throttle-val'),state.throttleMs+'ms');
+  const start=document.getElementById('start-queue');
+  if(start.disabled!==state.started)start.disabled=state.started;
+  text(document.getElementById('toggle-pause'),state.paused&&!state.finished?'继续':'暂停');
+  const fb=document.getElementById('feedback');text(fb,state.feedback);
+  const cls='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
+  if(fb.className!==cls)fb.className=cls;
+}
 hooks.render=renderAll;
 document.getElementById('mode-determinate').addEventListener('click',function(){setMode('determinate');});
 document.getElementById('mode-indeterminate').addEventListener('click',function(){setMode('indeterminate');});
@@ -253,8 +346,8 @@ document.getElementById('start-queue').addEventListener('click',function(){if(st
 document.getElementById('toggle-pause').addEventListener('click',function(){if(togglePause())kick();});
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;
 if(advanceTime(STEP_MS)){if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：任务按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();}
-else setFeedback('推进被拦截：队列尚未开始或已全部结束，请先点「开始处理」。','warn',true);});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+else{setFeedback(state.finished?'队列已结束，请复位后再开始。':'队列尚未开始，请先点「开始处理」。','warn',true);renderAll();}});
+document.getElementById('reset-all').addEventListener('click',function(){pendingMessages=[];resetAll();kick();});
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：不确定性条段静止呈现且不自动启动，请点「开始处理」后用「推进 250ms」手动步进同一状态机。','',false);}
 else{startQueue();kick();

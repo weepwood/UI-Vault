@@ -136,9 +136,9 @@ const PageInfoPanel=memo(function PageInfoPanel({info,asset}:{info:PageInfo|null
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
  */
-export function ProjectDialog({root,AIContextPanel,asset,pageInfo=null,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,showcaseAssets=[],relatedComponents=[],consolidatedTheme,relatedThemes=[],open,openSource,dockOpen,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset,detailReady=true,retryDetail}:{
+export function ProjectDialog({root,takePendingOpener,AIContextPanel,asset,pageInfo=null,versionId="original",labels,project=null,projectAssetCount=0,componentFamily,showcaseAssets=[],relatedComponents=[],consolidatedTheme,relatedThemes=[],open,openSource,dockOpen,onOpenChange,onCopySource,onCopyLink,onCopyText,notify,onEditParameters,onRelatedAsset,detailReady=true,retryDetail}:{
  AIContextPanel:typeof import('./AIContext.jsx').AIContextPanel;
- root:HTMLDialogElement;pageInfo?:PageInfo|null;asset:Asset|null|undefined;versionId?:string;labels:Labels;project?:Project|null;projectAssetCount?:number;
+ root:HTMLDialogElement;takePendingOpener:()=>HTMLElement|null;pageInfo?:PageInfo|null;asset:Asset|null|undefined;versionId?:string;labels:Labels;project?:Project|null;projectAssetCount?:number;
  componentFamily:import('../core/component-families.js').ComponentFamily|null|undefined;showcaseAssets?:Asset[];relatedComponents?:Asset[];
  consolidatedTheme:import('../core/catalog-consolidation.js').ThemeGroup|null|undefined;relatedThemes?:Asset[];
  open:boolean;openSource:boolean|undefined;dockOpen:boolean;onOpenChange:(open:boolean)=>void;onCopySource:Choose;
@@ -191,12 +191,14 @@ export function ProjectDialog({root,AIContextPanel,asset,pageInfo=null,versionId
   const savedFocus=useRef<(HTMLElement & {disabled?:boolean})|null>(null);
   const sourceTab=useRef<HTMLButtonElement>(null);
   const lastTabPointer=useRef<TabInput>('pointer');
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!root)return;
     if(open&&assetId){
-      if(!root.open){
-        savedFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-        root.showModal();
+      const opener=takePendingOpener();
+      if(opener||!root.open){
+        savedFocus.current=opener||(document.activeElement instanceof HTMLElement?document.activeElement:null);
+        if(!root.open)root.showModal();
+        else root.querySelector<HTMLButtonElement>('#dialog-close')?.focus({preventScroll:true});
         lockDialogHeight(root);
       }
     }else if(root.open){
@@ -231,7 +233,7 @@ export function ProjectDialog({root,AIContextPanel,asset,pageInfo=null,versionId
       // 切换资产或重新打开时先取消上一次退场，旧计时器不能关闭新弹窗。
       return stop;
     }
-  },[root,open,assetId]);
+  },[root,open,assetId,takePendingOpener]);
   useEffect(()=>{
     if(!root)return;
     let backdropPointer:number|null=null;

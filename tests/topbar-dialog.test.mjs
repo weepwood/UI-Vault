@@ -99,3 +99,37 @@ test('W28 原生资料弹窗键盘换页、取消拖动与遮罩关闭，关闭�
  dialog.close();
  assert.equal(dialog.style.height,'240px');
 });
+
+test('慢加载占位与资料共用一次原生打开，接管后关闭仍回到原入口',async t=>{
+ const {window,document,get,click,dispose}=await mountLibrary(t);
+ const dialog=get('#project-dialog'),opener=get('#preview-info');
+ const show=t.mock.method(dialog,'showModal'),close=t.mock.method(dialog,'close');
+ t.mock.method(dialog,'getBoundingClientRect',()=>new window.DOMRect(0,0,520,400));
+ // 在模块 Promise 完成前触发本轮占位，不依赖机器读取模块的速度。
+ const schedule=window.setTimeout.bind(window);
+ let pending;
+ t.mock.method(window,'setTimeout',(fn,delay,...args)=>{
+   if(delay===180&&dialog.querySelector('[role="status"]')){pending=fn;return 0;}
+   return schedule(fn,delay,...args);
+ });
+ try{
+   opener.focus();
+   act(()=>opener.click());
+   assert.equal(typeof pending,'function');
+   act(()=>pending());
+   assert.equal(show.mock.callCount(),1);
+   assert.ok(dialog.open);
+   dialog.querySelector('button').focus();
+   await act(async()=>{
+     const {loadProjectDialog}=await import('../src/panelModules.js');
+     await loadProjectDialog();
+   });
+   assert.equal(show.mock.callCount(),1);
+   assert.equal(close.mock.callCount(),0);
+   assert.equal(dialog.style.height,'400px');
+   assert.ok(document.activeElement===get('#dialog-close'));
+   await click('#dialog-close');
+   assert.equal(close.mock.callCount(),1);
+   assert.ok(document.activeElement===opener);
+ }finally{dispose();}
+});

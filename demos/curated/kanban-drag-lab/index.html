@@ -16,7 +16,7 @@
    键盘是拖拽的等价替代：空格拿起、方向键选落点、回车放下、Esc 取消，每步 aria-live 播报。 */
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
+--accent:#1059cf;--accent-soft:#e3eff8;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
 --radius:16px;--col-w:252px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
@@ -46,7 +46,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .card .title{font-weight:600;line-height:1.45}
 .card .meta{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:11px;color:var(--muted)}
 .tag{border-radius:999px;padding:1px 7px;background:var(--accent-soft);color:var(--accent)}
-.tag.warn{background:#fdf0dc;color:#b26a00}.tag.done{background:#e5f3e8;color:var(--ok)}
+.tag.warn{background:#fdf0dc;color:#894e00}.tag.done{background:#e5f3e8;color:var(--ok)}
 .pts{margin-left:auto;font-variant-numeric:tabular-nums}
 .indicator{flex:none;border-radius:11px;border:2px dashed var(--accent);background:var(--accent-soft);min-height:44px;display:grid;place-items:center;color:var(--accent);font-size:12px}
 .indicator.line{min-height:0;height:4px;border:0;border-radius:2px;background:var(--accent);padding:0}
@@ -69,6 +69,15 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer 
 details.controls summary{cursor:pointer;font-weight:600}details.controls[open] summary{margin-bottom:14px}
 .empty[hidden]{display:none}
 @media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3}.tag.warn{background:#493b27;color:#ffd092}.tag.done{background:#263d31;color:var(--ok)}}
+.card .move-trigger{background:var(--panel);border:1px solid var(--line);border-radius:7px;font:inherit;color:var(--accent);padding:0 9px;min-height:26px;cursor:pointer}
+#move-dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:20px;border-radius:16px;width:min(360px,calc(100% - 24px));max-height:90vh}
+#move-dialog::backdrop{background:rgba(14,23,34,.55)}
+#move-dialog h3,#move-dialog p{margin:0 0 12px}
+#move-dialog label{display:grid;gap:5px;color:var(--muted);margin:12px 0;font-size:13px}
+#move-dialog select,#move-dialog button{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0;max-width:100%;font:inherit;padding:9px}
+#move-dialog .move-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#move-dialog #move-confirm{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+#move-dialog :focus-visible,.move-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -76,7 +85,7 @@ details.controls summary{cursor:pointer;font-weight:600}details.controls[open] s
 <header>
   <div>
     <h1>看板拖拽 · 跨列移动、落点指示与键盘搬运</h1>
-    <p class="sub">三列虚构看板：拖卡片跨列或列内重排，落点有占位指示，拖到边缘自动滚动，Esc 取消；「进行中」列有 WIP 容量上限，超限拒绝落点。键盘等价操作：聚焦卡片空格拿起、方向键选落点、回车放下。数据全部虚构。</p>
+    <p class="sub">三列虚构看板：拖卡片跨列或列内重排，落点有占位指示，拖到边缘自动滚动，Esc 取消；「进行中」列有 WIP 容量上限，超限拒绝落点。也可用每张卡片的「移动」按钮精确选择列和位置。</p>
   </div>
   <span class="source">手工精选 · draft</span>
 </header>
@@ -85,6 +94,16 @@ details.controls summary{cursor:pointer;font-weight:600}details.controls[open] s
   <h2>任务看板（指针拖拽与键盘搬运等价）</h2>
   <p class="note">指针：按住卡片拖动，影子跟随、原位变虚，蓝色占位是落点，红色表示该列已达 WIP 上限；拖到看板左右边缘或列上下边缘自动滚动；Esc 取消回原位。键盘：Tab 聚焦卡片，空格拿起，←→ 换列、↑↓ 选位置，回车放下，Esc 取消。</p>
   <div class="board" id="board" aria-label="虚构任务看板"></div>
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <h3 id="move-title">移动任务</h3>
+    <p id="move-card"></p>
+    <label>目标列<select id="move-to"></select></label>
+    <label>放置位置<select id="move-position"></select></label>
+    <div class="move-actions">
+      <button type="button" id="move-cancel">取消</button>
+      <button type="button" id="move-confirm">确认移动</button>
+    </div>
+  </dialog>
   <p class="status" id="statusLine">尚未移动卡片。</p>
 </section>
 <details class="controls" aria-label="实验参数">
@@ -165,7 +184,10 @@ function cardEl(card,col){
   const m=document.createElement('div');m.className='meta';
   const tag=document.createElement('span');tag.className='tag '+card.tagClass;tag.textContent=card.tag;
   const pts=document.createElement('span');pts.className='pts';pts.textContent=card.pts+' 点';
-  m.append(tag,pts);el.append(t,m);
+  const move=document.createElement('button');
+  move.type='button';move.className='move-trigger';move.textContent='移动';
+  move.setAttribute('aria-label','移动「'+card.title+'」');
+  m.append(tag,pts,move);el.append(t,m);
   return el;
 }
 function render(focusCardId){
@@ -201,6 +223,46 @@ function render(focusCardId){
   }
 }
 
+// 点按、键盘、拖拽使用相同的落点索引和容量校验。
+const dialog=document.getElementById('move-dialog');
+const destination=document.getElementById('move-to');
+const position=document.getElementById('move-position');
+function updatePositions(){
+  const id=dialog.dataset.card;
+  const col=columns.find(c=>c.id===destination.value);
+  const rest=col.cards.filter(card=>card.id!==id);
+  position.replaceChildren(...rest.map((card,i)=>new Option((i+1)+' · 在「'+card.title+'」前',i)));
+  position.add(new Option((rest.length+1)+' · 列尾',rest.length));
+  const source=findCard(id);
+  position.value=String(source.col===col?source.index:rest.length);
+}
+board.addEventListener('click',e=>{
+  const button=e.target.closest('.move-trigger');
+  if(!button||drag)return;
+  if(carry)cancelCarry(false);
+  const id=button.closest('.card').dataset.cardId;
+  const source=findCard(id);
+  dialog.dataset.card=id;
+  document.getElementById('move-card').textContent=source.card.title;
+  destination.replaceChildren(...columns.map(col=>{
+    const full=isColumnFull(col,id);
+    const option=new Option(col.title+(full?' · 已满':''),col.id);
+    option.disabled=full;
+    return option;
+  }));
+  destination.value=source.col.id;
+  updatePositions();
+  dialog.showModal();
+});
+destination.addEventListener('change',updatePositions);
+document.getElementById('move-cancel').addEventListener('click',()=>dialog.close());
+document.getElementById('move-confirm').addEventListener('click',()=>{
+  const id=dialog.dataset.card;
+  if(!moveCard(id,destination.value,Number(position.value)))return;
+  dialog.close();
+  render(id);
+});
+
 /* ---------- 落点指示 ---------- */
 let indicator=null;
 function showIndicator(colId,index,valid){
@@ -211,12 +273,13 @@ function showIndicator(colId,index,valid){
   indicator=document.createElement('div');
   indicator.className='indicator'+(PARAMS.indicatorStyle==='line'?' line':'')+(valid?'':' is-invalid');
   indicator.setAttribute('aria-hidden','true');
-  if(PARAMS.indicatorStyle==='block')indicator.textContent=valid?'松手放到这里':'该列已达 WIP 上限';
+  if(PARAMS.indicatorStyle==='block')indicator.textContent=valid?(carry?'回车放到这里':'松手放到这里'):'该列已达 WIP 上限';
   const cards=[...list.querySelectorAll('.card:not(.is-source):not(.is-carried)')];
   if(index>=cards.length)list.append(indicator);else list.insertBefore(indicator,cards[index]);
   for(const s of board.querySelectorAll('.column'))s.classList.remove('is-target','is-full-target');
   const section=board.querySelector('.column[data-col-id="'+colId+'"]');
   if(section)section.classList.add(valid?'is-target':'is-full-target');
+  if(carry)indicator.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function hideIndicator(){
   if(indicator){indicator.remove();indicator=null;}
@@ -250,16 +313,21 @@ function autoScrollStep(){
   if(!drag)return;
   const edge=44,speed=PARAMS.autoScrollSpeed;
   const br=board.getBoundingClientRect();
+  const beforeX=board.scrollLeft;
   if(drag.x<br.left+edge)board.scrollLeft-=speed;
   else if(drag.x>br.right-edge)board.scrollLeft+=speed;
   const list=board.querySelector('.card-list[data-col-id="'+(drag.target?drag.target.colId:'')+'"]');
+  const beforeY=list?.scrollTop;
   if(list){
     const lr=list.getBoundingClientRect();
     if(drag.y<lr.top+edge)list.scrollTop-=speed;
     else if(drag.y>lr.bottom-edge)list.scrollTop+=speed;
   }
-  updateTarget(drag.x,drag.y);
-  drag.raf=requestAnimationFrame(autoScrollStep);
+  drag.raf=0;
+  if(beforeX!==board.scrollLeft||beforeY!==list?.scrollTop){
+    updateTarget(drag.x,drag.y);
+    drag.raf=requestAnimationFrame(autoScrollStep);
+  }
 }
 function startPointerDrag(e,cardId,sourceEl){
   const rect=sourceEl.getBoundingClientRect();
@@ -302,6 +370,7 @@ function endPointerDrag(commit){
 }
 let pending=null;
 board.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button'))return;
   const el=e.target.closest('.card');if(!el||carry||drag||pending||!e.isPrimary||e.button!==0)return;
   el.focus({preventScroll:true});
   try{el.setPointerCapture(e.pointerId);}catch(_){}
@@ -320,6 +389,7 @@ window.addEventListener('pointermove',e=>{
   drag.ghost.style.left=(e.clientX-drag.offsetX)+'px';
   drag.ghost.style.top=(e.clientY-drag.offsetY)+'px';
   updateTarget(e.clientX,e.clientY);
+  if(!drag.raf)drag.raf=requestAnimationFrame(autoScrollStep);
 });
 function updateTarget(x,y){
   if(!drag)return;
@@ -377,14 +447,21 @@ function dropCarriedCard(){
   moveCard(cardId,targetCol,targetIndex);
   render(cardId);
 }
-function cancelCarry(){
+function cancelCarry(restoreFocus=true){
   if(!carry)return;
-  const{cardId}=carry;carry=null;hideIndicator();
+  carry=null;hideIndicator();
   announce('已取消搬运，卡片留在原位。');
-  render(cardId);
+  const el=board.querySelector('.is-carried');
+  el?.classList.remove('is-carried');
+  if(restoreFocus)el?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+board.addEventListener('focusout',e=>{
+  if(carry&&e.target.matches('.is-carried'))cancelCarry(false);
+});
 board.addEventListener('keydown',e=>{
+  if(e.target.closest('button'))return;
   if(drag&&e.key==='Escape'){e.preventDefault();endPointerDrag(false);return;}
+  if(pending||drag)return;
   const el=e.target.closest('.card');if(!el)return;
   const cardId=el.dataset.cardId;
   if(!carry){

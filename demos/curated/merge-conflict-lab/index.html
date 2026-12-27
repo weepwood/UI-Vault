@@ -21,7 +21,7 @@
    b 保留双方、m 手动编辑、u 撤销本块决定（输入框内不触发）。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---line-soft:#e7edf1;--accent:#0f62fe;--accent-soft:#e3eff8;--radius:16px;
+--line-soft:#e7edf1;--accent:#1059cf;--accent-soft:#e3eff8;--radius:16px;
 --current-bg:#e8f0fe;--current-line:#0f62fe;--current-ink:#174ea6;
 --incoming-bg:#e6f4ea;--incoming-line:#188038;--incoming-ink:#0d652d;
 --base-bg:#f1f4f6;--base-line:#8a9ba5;--base-ink:#43565f;
@@ -70,7 +70,7 @@ background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding
 .side.base{background:var(--base-bg);border-color:var(--base-line);color:var(--base-ink)}
 .side.current{background:var(--current-bg);border-color:var(--current-line);color:var(--current-ink)}
 .side.incoming{background:var(--incoming-bg);border-color:var(--incoming-line);color:var(--incoming-ink)}
-.side .empty{font-style:italic;opacity:.75}
+.side .empty{font-style:italic}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .actions .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .manual{margin-top:11px}
@@ -101,6 +101,8 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+#result-fallback:not([hidden]){display:block;line-height:1.7;margin:8px 0}
+#result-text{display:block;width:100%;font:13px/1.6 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px}
 </style>
 </head>
 <body>
@@ -140,6 +142,7 @@ footer a{color:var(--accent)}
       <button class="btn" id="copy-result" type="button">复制结果</button>
       <button class="btn primary" id="complete-merge" type="button" disabled>完成合并（模拟）</button>
     </div>
+    <label id="result-fallback" hidden>复制受限，可直接复制下方纯文本<textarea id="result-text" readonly rows="5"></textarea></label>
     <div class="result" id="result" tabindex="0" aria-label="合并结果预览，未解决块以冲突标记占位"></div>
   </section>
 </main>
@@ -202,7 +205,7 @@ const SEGMENTS=[
 
 const state={activeIndex:0,completed:false};
 const conflicts=SEGMENTS.filter(s=>s.kind==='conflict');
-for(const c of conflicts){c.resolution=null;c.manualText='';c.bothOrder=null;}
+for(const c of conflicts){c.resolution=null;c.manualText=null;c.bothOrder=null;}
 
 const $=id=>document.getElementById(id);
 const segmentsEl=$('segments'),resultEl=$('result'),liveEl=$('live');
@@ -351,11 +354,12 @@ function renderResult(){
   });
   resultEl.textContent='';resultEl.appendChild(table);
   $('result-section').style.display=PARAMS.showResult?'':'none';
-  $('result-state').textContent=unresolvedCount()?'含 '+unresolvedCount()+' 处未解决标记':'无冲突标记，可完成合并';
+  $('result-fallback').hidden=true;
 }
 
 function renderStatus(){
   const done=resolvedCount(),left=unresolvedCount();
+  $('result-state').textContent=state.completed?'已模拟完成':left?'含 '+left+' 处未解决标记':'无冲突标记，可完成合并';
   $('resolved-count').textContent=done+' / '+conflicts.length;
   $('unresolved-count').textContent=String(left);
   $('unresolved-pill').className='pill '+(left?'danger':'ok');
@@ -375,7 +379,7 @@ function renderAll(){renderConflicts();renderResult();renderStatus();}
 function resolveConflict(index,value){
   const c=conflicts[index];
   state.activeIndex=index;state.completed=false;
-  if(value==='manual'&&!c.manualText){
+  if(value==='manual'&&c.manualText===null){
     const order=PARAMS.bothOrder;
     const first=order==='incoming-first'?c.incoming:c.current;
     const second=order==='incoming-first'?c.current:c.incoming;
@@ -425,12 +429,13 @@ function acceptAll(value){
 }
 
 function resetAll(){
-  for(const c of conflicts){c.resolution=null;c.manualText='';c.bothOrder=null;}
+  for(const c of conflicts){c.resolution=null;c.manualText=null;c.bothOrder=null;}
   state.activeIndex=0;state.completed=false;renderAll();
   announce('已重置全部冲突，未解决 '+unresolvedCount()+' 处。');
 }
 
 function onConflictKeydown(event,index){
+  if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing||event.repeat)return;
   const tag=(event.target.tagName||'').toLowerCase();
   if(tag==='textarea'||tag==='input'||tag==='select')return;
   const key=event.key.toLowerCase();
@@ -440,6 +445,7 @@ function onConflictKeydown(event,index){
 }
 
 document.addEventListener('keydown',event=>{
+  if(event.isComposing||event.defaultPrevented)return;
   const tag=(event.target.tagName||'').toLowerCase();
   if(tag==='textarea'||tag==='input'||tag==='select')return;
   if(event.altKey&&event.key==='ArrowDown'){event.preventDefault();goToConflict(1,true);}
@@ -465,12 +471,19 @@ $('show-result').addEventListener('change',event=>{
   PARAMS.showResult=event.target.checked;renderResult();
 });
 $('copy-result').addEventListener('click',async()=>{
-  const text=buildResult().map(r=>r.text).join('\n');
+  const source=()=>buildResult().map(r=>r.text).join('\n');
+  const text=source();
+  $('result-fallback').hidden=true;
   try{
     await navigator.clipboard.writeText(text);
+    if(text!==source())return;
     announce('结果已复制，共 '+buildResult().length+' 行'+(unresolvedCount()?'，仍含未解决标记':'')+'。');
   }catch(error){
-    announce('浏览器未允许复制，请在结果预览中手动选择文本。');
+    if(text!==source()||!PARAMS.showResult)return;
+    $('result-fallback').hidden=false;
+    const area=$('result-text');
+    area.value=text;area.focus();area.select();
+    announce('浏览器未允许复制，已选中不含行号的合并文本。');
   }
 });
 $('complete-merge').addEventListener('click',()=>{

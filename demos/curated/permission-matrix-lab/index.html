@@ -16,8 +16,8 @@
    网格遵循 APG Grid Pattern：整个矩阵只有一个 Tab 停靠点（roving tabindex），方向键在单元格间移动。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--added:#137333;--added-soft:#e2f2e6;
---removed:#b3261e;--removed-soft:#fbe7e5;--mixed:#b26a00;--mixed-soft:#fdf0dc;
+--accent:#1059cf;--accent-soft:#e3eff8;--added:#137333;--added-soft:#e2f2e6;
+--removed:#b3261e;--removed-soft:#fbe7e5;--mixed:#894e00;--mixed-soft:#fdf0dc;
 --radius:16px;--row:42px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
@@ -81,6 +81,17 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+.matrix-scroll{scroll-padding:84px 8px 8px 206px}
+.matrix .cellbox{width:21px;height:21px;flex:none}
+@media(max-width:540px){
+  table.matrix{table-layout:fixed;min-width:512px}
+  .matrix th.rowhead,.matrix td.rowhead{width:126px;min-width:126px}
+  .matrix th,.matrix td{padding:6px}
+  .matrix-scroll{scroll-padding-left:134px}
+  .rowhead-inner{gap:5px}
+  .group-count{display:block;margin:2px 0 0 2px}
+  .perm-dep{line-height:1.45}
+}
 </style>
 </head>
 <body>
@@ -124,7 +135,7 @@ footer a{color:var(--accent)}
       <div class="field">
         <label for="save-delay">模拟保存延迟 <span id="save-delay-val">600ms</span></label>
         <input type="range" id="save-delay" min="0" max="2000" step="100" value="600">
-        <p class="hint">保存期间按钮禁用并播报进度，完成后当前矩阵成为新的已保存快照。</p>
+        <p class="hint">模拟保存只记录按下按钮时的内容。等待时仍可调整矩阵，后续修改会保留为未保存变更。</p>
       </div>
       <div class="field">
         <label class="switch"><input type="checkbox" id="only-changed"> 只看有变更的行</label>
@@ -314,6 +325,7 @@ function visiblePerms(){
 }
 
 function render(){
+  const focused=matrixEl.contains(document.activeElement)?document.activeElement:null;
   const {added,removed}=computeChanges();
   const addedSet=new Set(added),removedSet=new Set(removed);
   const brokenSet=new Set(brokenDependencies().map(b=>key(b.permId,b.roleId)));
@@ -343,7 +355,7 @@ function render(){
     const grantedInGroup=group.perms.reduce((n,p)=>n+EDITABLE_ROLES.filter(r=>grants.has(key(p.id,r.id))).length,0);
     html+='<tr class="group-row" role="row" aria-rowindex="'+rowIndex+'">'
       +'<td class="rowhead" role="rowheader" aria-colindex="1" colspan="'+(ROLES.length+1)+'">'
-      +'<button class="group-toggle" type="button" data-group-toggle="'+group.id+'" aria-expanded="'+(!collapsed)+'">'
+      +'<button class="group-toggle" type="button" data-group-toggle="'+group.id+'" aria-expanded="'+(!collapsed)+'"'+(PARAMS.onlyChanged?' disabled':'')+'>'
       +'<span class="chev" aria-hidden="true">▾</span>'+group.name+'</button>'
       +'<span class="group-count">'+group.perms.length+' 项权限 · 已授权 '+grantedInGroup+' 格（不含管理员）</span>'
       +'</td></tr>';
@@ -382,6 +394,15 @@ function render(){
   syncHeaders();
   restoreFocusTabIndex();
   renderSummary(added,removed);
+  $('expand-btn').disabled=$('collapse-btn').disabled=PARAMS.onlyChanged;
+  if(focused?.dataset.nav){
+    const selector=['cell','row-select','col-select'].find(name=>focused.hasAttribute('data-'+name));
+    const same=selector&&matrixEl.querySelector('[data-'+selector+'="'+focused.getAttribute('data-'+selector)+'"]');
+    const target=same||matrixEl.querySelector('[data-nav][tabindex="0"]');
+    if(target)focusAt(...target.dataset.nav.split(',').map(Number));
+  }else if(focused?.dataset.groupToggle){
+    matrixEl.querySelector('[data-group-toggle="'+focused.dataset.groupToggle+'"]')?.focus();
+  }
 }
 
 /* roving tabindex：只有 focusPos 处的复选框进 Tab 序列；位置失效时回落到第一个。 */
@@ -409,6 +430,12 @@ function focusAt(row,col){
   focusPos={row,col};
   for(const b of boxes)b.el.tabIndex=(b===target?0:-1);
   target.el.focus();
+  // 浏览器只考虑滚动框边界，左侧行标题和顶部列标题也会遮挡格子。
+  const pane=matrixEl.parentElement;
+  const r=target.el.getBoundingClientRect();
+  const corner=matrixEl.querySelector('thead .rowhead').getBoundingClientRect();
+  if(col>0&&r.left<corner.right+6)pane.scrollLeft-=corner.right+6-r.left;
+  if(row>0&&r.top<corner.bottom+6)pane.scrollTop-=corner.bottom+6-r.top;
   return true;
 }
 /* APG Grid 键盘：方向键逐格、Home/End 行首尾、Ctrl+Home/End 首尾、PageUp/Down 跳 5 行。 */
@@ -421,8 +448,14 @@ function onGridKeydown(event){
   const maxCol=Math.max(...boxes.map(b=>b.col));
   let next=null;
   switch(event.key){
-    case 'ArrowRight':next=[row,Math.min(col+1,maxCol)];break;
-    case 'ArrowLeft':next=[row,Math.max(col-1,0)];break;
+    case 'ArrowRight':case 'ArrowLeft':{
+      const cells=boxes.filter(b=>b.row===row);
+      const index=cells.findIndex(b=>b.col===col);
+      const target=cells[index+(event.key==='ArrowRight'?1:-1)];
+      if(target)next=[row,target.col];
+      else next=[row,col];
+      break;
+    }
     case 'ArrowDown':next=[Math.min(row+1,maxRow),col];break;
     case 'ArrowUp':next=[Math.max(row-1,0),col];break;
     case 'PageDown':next=[Math.min(row+5,maxRow),col];break;
@@ -465,17 +498,18 @@ function renderSummary(added,removed){
       +permLabel(b.permId)+' 缺少前置「'+PERM_BY_ID.get(b.dep).name+'」</span></li>').join('');
 }
 
-/* 模拟保存：延迟后当前矩阵成为新快照；不写任何存储。 */
+/* 模拟保存仅记录提交时的快照，等待中的修改保留在 grants。 */
 function saveChanges(){
   const {added,removed}=computeChanges();
   if(saving||(!added.length&&!removed.length))return;
+  const pending=new Set(grants);
   saving=true;renderSummary(added,removed);
   $('save-btn').textContent='保存中…';
   announce('正在模拟保存 '+(added.length+removed.length)+' 项变更。');
   setTimeout(()=>{
-    saved=new Set(grants);saving=false;
+    saved=pending;saving=false;
     $('save-btn').textContent='保存变更（模拟）';
-    announce('已模拟保存，当前矩阵成为新的已保存快照。');
+    announce('已模拟保存提交时的矩阵。'+changeSummaryText());
     render();
   },PARAMS.saveDelayMs);
 }

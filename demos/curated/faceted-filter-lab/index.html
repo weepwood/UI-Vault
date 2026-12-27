@@ -17,8 +17,8 @@
    负责入撤销栈、写 URL hash 与播报；零结果放宽建议在 relaxSuggestions 逐条件试算。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--chip:#0f62fe;--chip-soft:#e3eff8;
---zero:#b26a00;--zero-soft:#fdf0dc;--radius:16px}
+--accent:#1059cf;--accent-soft:#e3eff8;--chip:#1059cf;--chip-soft:#e3eff8;
+--zero:#894e00;--zero-soft:#fdf0dc;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -92,6 +92,10 @@ footer a{color:var(--accent)}
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 .rail fieldset{min-inline-size:0}
+.tagbtn[aria-pressed="true"] .cnt{opacity:1}
+.chip{max-width:100%;overflow-wrap:anywhere}
+.chip button{flex:none;width:24px;height:24px}
+#share-fallback:not([hidden]){display:block;margin:10px 0;line-height:1.8}
 </style>
 </head>
 <body>
@@ -130,7 +134,7 @@ footer a{color:var(--accent)}
       <fieldset class="facet" id="facet-more">
         <legend>更多 <button class="clear-one" type="button" data-clear="more" disabled>清除</button></legend>
         <label class="checkrow"><input type="checkbox" id="curated-only"> 仅手工精选 <span class="cnt" id="curated-cnt"></span></label>
-        <input class="kw" id="keyword" type="search" placeholder="关键词，如：拖拽 / 表单" aria-label="关键词" autocomplete="off">
+        <input class="kw" id="keyword" type="search" maxlength="40" placeholder="关键词，如：拖拽 / 表单" aria-label="关键词" autocomplete="off">
       </fieldset>
 
       <div class="tuning">
@@ -170,6 +174,7 @@ footer a{color:var(--accent)}
         <button class="btn" id="clear-all-btn" type="button" disabled>清除全部条件</button>
         <button class="btn primary" id="copy-link-btn" type="button">复制筛选链接</button>
       </div>
+      <label id="share-fallback" hidden>复制受限，请手动复制筛选链接<input id="share-value" class="kw" readonly></label>
       <div class="chiprow" id="chip-row" aria-label="已选筛选条件"></div>
       <div class="grid" id="result-grid"></div>
       <div class="empty" id="empty-box" hidden></div>
@@ -315,7 +320,12 @@ function writeHash(){
 const live=document.getElementById('live');
 function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
 function commitFilters(next,what){
-  if(sameState(state,next))return;
+  // 键入后立刻勾选时，保留尚未到期的搜索词，避免回写旧值。
+  if(keywordTimer!==null){
+    cancelKeyword();
+    next.keyword=keywordInput.value.trim();
+  }
+  if(sameState(state,next)){syncControls();return;}
   undoStack.push(cloneState(state));
   if(undoStack.length>PARAMS.historyLimit)undoStack.shift();
   redoStack=[];
@@ -325,6 +335,7 @@ function commitFilters(next,what){
   announce(what+'，显示 '+n+' / '+ITEMS.length+' 条'+(n===0?'。没有结果，可按放宽建议移除条件，或撤销上一步。':''));
 }
 function undoFilters(){
+  flushKeyword();
   if(!undoStack.length)return;
   redoStack.push(cloneState(state));
   state=undoStack.pop();
@@ -332,6 +343,7 @@ function undoFilters(){
   announce('已撤销上一步筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
 }
 function redoFilters(){
+  flushKeyword();
   if(!redoStack.length)return;
   undoStack.push(cloneState(state));
   state=redoStack.pop();
@@ -339,9 +351,11 @@ function redoFilters(){
   announce('已重做筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
 }
 function removeCondition(cond){
+  if(cond.dim==='keyword')cancelKeyword();
   commitFilters(withoutCondition(state,cond),'已移除条件「'+cond.label+'」');
 }
 function clearAllFilters(){
+  cancelKeyword();
   const next=emptyState();next.tagMode=state.tagMode;
   commitFilters(next,'已清除全部筛选条件');
 }
@@ -350,7 +364,7 @@ function clearDimension(dim){
   if(dim==='cats')next.cats.clear();
   else if(dim==='tags')next.tags.clear();
   else if(dim==='heat')next.heatMin=0;
-  else if(dim==='more'){next.curatedOnly=false;next.keyword='';}
+  else if(dim==='more'){cancelKeyword();next.curatedOnly=false;next.keyword='';}
   commitFilters(next,'已清除本维度条件');
 }
 
@@ -358,6 +372,7 @@ function clearDimension(dim){
 function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!=null)node.textContent=text;return node;}
 
 function renderFacets(){
+  const focused=document.activeElement?.dataset;
   const catList=document.getElementById('cat-list');catList.textContent='';
   for(const cat of CATS){
     const label=el('label','checkrow');
@@ -378,6 +393,11 @@ function renderFacets(){
     btn.setAttribute('aria-label','标签 '+tag);
     if(PARAMS.showFacetCounts)btn.append(el('span','cnt',String(facetCount('tags',tag))));
     tagList.append(btn);
+  }
+  if(focused?.cat || focused?.tag){
+    [...document.querySelectorAll('[data-cat],[data-tag]')].find(node=>
+      (focused.cat && node.dataset.cat===focused.cat)||(focused.tag && node.dataset.tag===focused.tag)
+    )?.focus({preventScroll:true});
   }
   document.getElementById('curated-cnt').textContent=PARAMS.showFacetCounts?String(facetCount('curated',true)):'';
   document.querySelector('[data-clear="cats"]').disabled=!state.cats.size;
@@ -449,8 +469,15 @@ function renderEmpty(){
 }
 
 function renderAll(){
+  document.getElementById('share-fallback').hidden=true;
+  const chips=[...document.querySelectorAll('#chip-row button')];
+  const focused=chips.indexOf(document.activeElement);
   const results=applyFilters(state);
   renderFacets();renderChips();
+  if(focused!==-1){
+    const next=document.querySelectorAll('#chip-row button');
+    (next[Math.min(focused,next.length-1)]||document.getElementById('copy-link-btn')).focus();
+  }
   document.getElementById('result-count').innerHTML='显示 <b>'+results.length+'</b> / '+ITEMS.length+' 条';
   document.getElementById('result-grid').hidden=results.length===0;
   document.getElementById('empty-box').hidden=results.length!==0;
@@ -500,16 +527,28 @@ document.getElementById('curated-only').addEventListener('change',e=>{
 });
 let keywordTimer=null;
 const keywordInput=document.getElementById('keyword');
-keywordInput.addEventListener('input',()=>{
+function cancelKeyword(){
   clearTimeout(keywordTimer);
-  keywordTimer=setTimeout(()=>{
-    const next=cloneState(state);next.keyword=keywordInput.value.trim();
-    commitFilters(next,next.keyword?'关键词「'+next.keyword+'」':'已清除关键词');
-  },PARAMS.keywordDebounceMs);
-});
+  keywordTimer=null;
+}
+function flushKeyword(){
+  if(keywordTimer===null)return;
+  cancelKeyword();
+  const next=cloneState(state);next.keyword=keywordInput.value.trim();
+  commitFilters(next,next.keyword?'关键词「'+next.keyword+'」':'已清除关键词');
+}
+function scheduleKeyword(e){
+  cancelKeyword();
+  if(!e.isComposing)keywordTimer=setTimeout(flushKeyword,PARAMS.keywordDebounceMs);
+}
+keywordInput.addEventListener('input',scheduleKeyword);
+keywordInput.addEventListener('compositionstart',cancelKeyword);
+keywordInput.addEventListener('compositionend',scheduleKeyword);
 keywordInput.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter')flushKeyword();
   if(e.key==='Escape'&&keywordInput.value){
-    e.preventDefault();clearTimeout(keywordTimer);keywordInput.value='';
+    e.preventDefault();cancelKeyword();keywordInput.value='';
     const next=cloneState(state);next.keyword='';
     commitFilters(next,'已清除关键词');
   }
@@ -522,13 +561,24 @@ document.getElementById('redo-btn').addEventListener('click',redoFilters);
 document.getElementById('clear-all-btn').addEventListener('click',clearAllFilters);
 
 async function copyShareLink(){
+  flushKeyword();
   writeHash();
-  const url=location.href;
+  const hash=serializeHash(state);
+  const url=location.href.split('#')[0]+hash;
+  const fallback=document.getElementById('share-fallback');
+  fallback.hidden=true;
   try{
     await navigator.clipboard.writeText(url);
+    if(hash!==serializeHash(state))return;
     announce('筛选链接已复制，打开后会恢复当前 '+activeConditions(state).length+' 个条件');
   }catch(e){
-    announce('自动复制失败，地址栏 hash 已更新为当前筛选，可手动复制整条地址分享');
+    if(hash!==serializeHash(state))return;
+    const field=document.getElementById('share-value');
+    field.value=url;
+    fallback.hidden=false;
+    field.focus();
+    field.select();
+    announce('自动复制受限，请复制下方已选中的筛选链接');
   }
 }
 document.getElementById('copy-link-btn').addEventListener('click',copyShareLink);
@@ -551,6 +601,7 @@ for(const mode of ['any','all']){
 }
 
 document.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
   const tag=(e.target&&e.target.tagName)||'';
   const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
   if(e.key==='/'&&!typing){e.preventDefault();keywordInput.focus();keywordInput.select();return;}

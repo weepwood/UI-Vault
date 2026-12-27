@@ -16,7 +16,7 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关条目过渡；键盘全流程、拦截计数与读数完整保留。
    与 virtual-scroll-lab 的区别：对方是窗口化渲染（只渲染可视行、按下标定位、滚动驱动），本实验全量渲染已加载条目、按 id 锚定阅读位置，处理的是 feed 结构契约而非渲染窗口。与 email-thread-lab 的区别：对方是披露展开的邮件线程（展开/收起状态机），本实验条目无展开态、只有阅读位置与增删。与 notification-center-lab 的区别：对方是通知列表的未读管理与批量操作，本实验不做已读管理、已读只是「曾成为阅读条目」的派生记录。与普通资产 animated-list-feed 的区别：对方是新项从顶部滑入的入场动效成品（最多 6 条、旧项移出），本实验把 feed/article 语义、条目导航键与增删锚定摊开为可调可读数的实验台。
    数据边界：动态均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -167,8 +167,13 @@ const want=Math.max(1,Math.round(Number(n)||APPEND_BATCH));
 const take=state.pool.splice(0,Math.min(want,state.pool.length));
 for(let i=0;i<take.length;i+=1)state.order.push(take[i]);
 state.appends+=1;state.appendedTotal+=take.length;
+const wasEmpty=state.readingId===null;
+if(wasEmpty){
+  state.readingId=take[0];state.readIds[state.readingId]=true;
+  state.focusExit='';
+}
 const ri=readingIndex();
-setFeedback('已追加 '+take.length+' 条：已加载 '+state.order.length+' 条、池中剩余 '+state.pool.length+' 条；正在读的条目仍是第 '+(ri+1)+' 条，身份未变（aria-setsize 已更新为 '+state.order.length+'）。','ok',true);
+setFeedback('已追加 '+take.length+' 条：已加载 '+state.order.length+' 条、池中剩余 '+state.pool.length+ ' 条；'+(wasEmpty?'已从首条恢复阅读':'正在读的条目仍是第 '+(ri+1)+' 条，身份未变')+'（aria-setsize 已更新为 '+state.order.length+'）。','ok',true);
 hooks.render();return true;}
 function removeItem(id){const idx=indexOfId(id);const it=itemById(id);
 if(!it||idx<0){state.rejects.badId+=1;
@@ -211,13 +216,18 @@ state.readingId=state.order[0];state.readIds={};state.readIds[state.order[0]]=tr
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const feedEl=document.getElementById('feed');
 const articleEls={};
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+let announceTimer;
+function announce(msg){
+  const live=document.getElementById('live');
+  window.clearTimeout(announceTimer);
+  live.textContent='';
+  announceTimer=window.setTimeout(function(){live.textContent=msg;},160);
+}
 hooks.announce=announce;
-function focusReading(){const el=state.readingId?articleEls[state.readingId]:null;if(el)el.focus();}
+function focusReading(){const el=state.readingId?articleEls[state.readingId]:null;(el||document.getElementById('after-feed')).focus();}
 function buildArticles(){feedEl.setAttribute('aria-busy','true');
 feedEl.innerHTML='';Object.keys(articleEls).forEach(function(k){delete articleEls[k];});
-if(state.order.length===0){const d=document.createElement('div');d.className='empty';d.textContent='信息流已空：条目被全部删除，可点「全部复位」恢复。';feedEl.appendChild(d);}
+if(state.order.length===0){const d=document.createElement('div');d.className='empty';d.textContent='信息流已空：条目被全部删除，可加载剩余条目或点「全部复位」恢复。';feedEl.appendChild(d);}
 state.order.forEach(function(id,idx){const it=itemById(id);
 const tpl=document.createElement('template');
 tpl.innerHTML='<article class="art" role="article" tabindex="-1"></article>';
@@ -230,7 +240,9 @@ art.setAttribute('aria-describedby','b-'+id);
 art.innerHTML='<h3 id="t-'+id+'">'+escapeHtml(it.title)+'</h3><p class="meta">'+escapeHtml(it.time)+(it.pinned?' · 置顶':'')+' · 第 '+(idx+1)+' / '+state.order.length+' 条</p><p class="body" id="b-'+id+'">'+escapeHtml(it.body)+'</p><div class="ops"><button class="act" type="button" data-remove="'+id+'">删除此条</button></div>';
 art.addEventListener('click',function(ev){if(ev.target&&ev.target.dataset&&ev.target.dataset.remove)return;
 if(setReading(id))focusReading();});
-art.querySelector('[data-remove]').addEventListener('click',function(){const wasFocus=feedEl.contains(document.activeElement);removeItem(id);if(wasFocus)focusReading();});
+const removeButton=art.querySelector('[data-remove]');
+removeButton.setAttribute('aria-label','删除此条：'+it.title);
+removeButton.addEventListener('click',function(){removeItem(id);focusReading();});
 feedEl.appendChild(art);articleEls[id]=art;});
 feedEl.setAttribute('aria-busy','false');}
 let builtSig='';
@@ -239,6 +251,7 @@ const sig=state.order.join(',');
 if(sig!==builtSig){builtSig=sig;buildArticles();}
 state.order.forEach(function(id,idx){const el=articleEls[id];if(!el)return;
 el.classList.toggle('reading',id===state.readingId);
+el.tabIndex=id===state.readingId?0:-1;
 el.setAttribute('aria-posinset',String(idx+1));
 el.setAttribute('aria-setsize',String(state.order.length));});
 const readingTitle=state.readingId?itemById(state.readingId).title:'（无）';
