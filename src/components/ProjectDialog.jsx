@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { projectInfoMarkup } from '../../assets/core/workbench.js';
 import { resolveAsset } from '../../assets/core/render.js';
@@ -105,7 +105,7 @@ function useDialogTabIndicator(tab, open, assetId) {
     }
     return { tabList, indicator, prepare };
 }
-function PageInfoPanel({ info, asset }) {
+const PageInfoPanel = memo(function PageInfoPanel({ info, asset }) {
     if (!info)
         return <div className="page-info-empty"><strong>{asset?.title || '当前页面'}</strong><p>此页面暂未提供额外的组件说明。可在预览中查看交互与视觉效果。</p></div>;
     const pattern = info.pattern && typeof info.pattern === 'object' ? info.pattern : {};
@@ -131,7 +131,7 @@ function PageInfoPanel({ info, asset }) {
             })}</div></section>}
     {safeStrings(info.notices).map((notice, index) => <p className="page-info-notice" key={index}>{notice}</p>)}
   </div>;
-}
+});
 /**
  * ProjectDialog 的标签页、异步源码、焦点、Escape 和复制逻辑全由 React 管理。
  * 保留 <dialog id="project-dialog"> 原生顶层语义，状态切换不触碰 iframe。
@@ -154,8 +154,11 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
     const [pageInfo, setPageInfo] = useState({ id: null, info: null });
     const assetId = asset?.id, assetSource = asset?.source, assetPreview = asset?.preview;
     const { tabList, indicator, prepare: prepareTabIndicator } = useDialogTabIndicator(tab, open, assetId);
-    const files = getSourceFiles(asset);
-    const selectedFile = files.find(file => file.path === filePath) || files[0];
+    // 关闭时仍保留各页签的 DOM。同一 ID 切换版本也会替换资产和源码白名单。
+    const files = useMemo(() => getSourceFiles(asset), [asset]);
+    const selectedFile = useMemo(() => files.find(file => file.path === filePath) || files[0], [files, filePath]);
+    const infoMarkup = useMemo(() => ({ __html: asset ? projectInfoMarkup(asset, labels) : '' }), [asset, labels]);
+    const pageParameters = useMemo(() => open && tab === 'page-info' && parameterSchemaFor(asset), [open, tab, asset]);
     // 源码面板的显示状态按“资产 + 文件”派生：已取回的同一文件一直复用（来回切换标签不闪加载态、
     // 也不重复请求）；本次打开源码标签但尚未取回时显示加载占位；其余情况显示对应来源的提示占位。
     const sourceIntended = !!assetId && assetSource === 'local' && !!selectedFile && open && tab === 'source';
@@ -349,7 +352,7 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
       {open && tab === 'overview' && asset && !asset.privateSnapshot && <AIContextPanel key={asset.id + ":" + asset.preview + ":" + versionId} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText}/>}
       {['ui-foundation-kit', 'workbench-components'].includes(asset?.id || '') && <button type="button" className="parameter-dock-launch" onClick={() => onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
       {open && tab === 'overview' && <ShowcaseGuide asset={asset} assets={showcaseAssets} onSelect={onRelatedAsset}/>}
-      <div id="project-info" className="project-info" onClick={infoClick} dangerouslySetInnerHTML={{ __html: asset ? projectInfoMarkup(asset, labels) : '' }}/>
+      <div id="project-info" className="project-info" onClick={infoClick} dangerouslySetInnerHTML={infoMarkup}/>
       {componentFamily && relatedComponents.length > 0 && <section className="project-info"><h3>相关实现 · {componentFamily.name}</h3><p>同类组件的不同实现，具体行为与复用条件以各自说明为准。</p><div className="project-links related-implementations">{relatedComponents.map(item => <div className="related-implementation" key={item.id}><button type="button" aria-describedby={item.subtitle ? "related-desc-" + item.id : undefined} onClick={() => onRelatedAsset?.(item.id)}>{item.title}</button>{item.subtitle && <span id={"related-desc-" + item.id}>{item.subtitle}</span>}</div>)}</div></section>}
       {consolidatedTheme && relatedThemes.length > 0 && <section className="project-info"><h3>同主题实现 · {consolidatedTheme.name}</h3><p>{consolidatedTheme.difference} 默认目录合并同主题入口，搜索、收藏、来源筛选和原链接仍可访问各自实现。</p><div className="project-links">{relatedThemes.map(item => <button key={item.id} type="button" onClick={() => onRelatedAsset?.(item.id)}>{item.title}</button>)}</div></section>}
       {!!asset?.relatedAssets?.length && <section className="project-info"><h3>同类设计研究</h3><p>参考候选，不表示实现等价或已通过复用验证。</p><div className="project-links">{asset.relatedAssets.map(r => <button key={r.id} type="button" onClick={() => onRelatedAsset?.(r.id)}>{r.title} · {r.relationship}</button>)}</div></section>}
@@ -380,8 +383,8 @@ export function ProjectDialog({ root, asset, versionId = "original", labels, pro
         </div>
         <a hidden={project.privateSnapshot} href={project.repository} target="_blank" rel="noopener noreferrer" title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>
       </section>}
-      {open && tab === 'page-info' && parameterSchemaFor(asset) && onEditParameters && <button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
-      {open && tab === 'page-info' && !dockOpen && asset && parameterSchemaFor(asset) && <DemoParameterPanel key={asset.id + ':' + asset.preview} asset={asset} notify={notify} onCopy={onCopyText}/>}
+      {pageParameters && onEditParameters && <button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
+      {pageParameters && !dockOpen && asset && <DemoParameterPanel key={asset.id + ':' + asset.preview} asset={asset} notify={notify} onCopy={onCopyText}/>}
       <PageInfoPanel info={pageInfo.id === asset?.id ? pageInfo.info : null} asset={asset}/>
     </section>
     {asset?.designGuidePath && <section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel" aria-labelledby="tab-design-guide" tabIndex={0} hidden={tab !== 'design-guide'}>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act} from 'react';
 import {fire} from './helpers/react-harness.mjs';
-import {exampleAsset,mountLibrary} from './helpers/workbench-harness.mjs';
+import {exampleAsset,mountCatalog,mountLibrary} from './helpers/workbench-harness.mjs';
 import {readFileSync} from 'node:fs';
 import {projectInfoMarkup} from '../assets/core/workbench.js';
 import {getSourceFiles} from '../assets/core/source-files.js';
@@ -27,6 +27,79 @@ test('页签指示线不拦截指针，静止边框保留选中态',()=>{
   const css=readFileSync(new URL('../assets/ui/dialog.css',import.meta.url),'utf8');
   assert.match(css,/\.dialog-tab-indicator\{[^}]*pointer-events:none/);
   assert.match(css,/button\[aria-selected="true"\]\{[^}]*border-bottom-color:var\(--accent\)/);
+});
+
+test('关闭时切换导航、打开后切换阅读工具不重算来源数量、源码清单和说明',async t=>{
+  const reads={project:0,file:0,created:0};
+  const first={...exampleAsset('first'),get created(){reads.created++;return '2026-01-01';},
+    sourceFiles:[{get path(){reads.file++;return 'demos/first/main.js';}}]};
+  const second={...exampleAsset('second'),get projectId(){reads.project++;return 'demo';}};
+  const catalog={'assets.json':[first,second],'categories.json':[{id:'component',label:'组件'}],
+    'projects.json':[{id:'demo',name:'组件库'}]};
+  // v1 目录直接返回对象，避免 JSON 序列化提前消耗用于计数的访问器。
+  const {find}=await mountCatalog(t,'/?asset=first',path=>Object.hasOwn(catalog,path)
+    ?{ok:true,json:async()=>catalog[path]}:new Response('示例源码'));
+  const click=selector=>act(async()=>find(selector).click());
+  assert.equal(find('#project-dialog').open,false);
+  assert.equal(find('.source-file-label').textContent,'main.js');
+  assert.match(find('.project-source-card-title').textContent,/2 条资产/);
+  assert.ok(Object.values(reads).every(count=>count>0));
+  const closed={...reads};
+  await click('#nav-collapse-toggle');
+  await click('#nav-collapse-toggle');
+  assert.deepEqual(reads,closed);
+  await click('#preview-info');
+  await click('#tab-source');
+  assert.equal(find('#source-code').textContent,'示例源码');
+  t.mock.method(globalThis.navigator.clipboard,'writeText',async()=>{});
+  const opened={...reads};
+  await click('.source-compact-toggle');
+  await click('#source-copy');
+  assert.equal(find('#toast').textContent,'项目源码已复制');
+  await click('.source-compact-toggle');
+  assert.deepEqual(reads,opened);
+});
+
+test('同一资产跨来源切换版本，关闭的弹窗也更新项目数量、说明和源码白名单',async t=>{
+  const version={id:'alternate',label:'备选',projectId:'lab',description:'新版本说明',
+    preview:'demos/alpha/alternate.html',code:'demos/alpha/alternate.html'};
+  const items=[exampleAsset('alpha',{versions:[version]}),exampleAsset('beta'),exampleAsset('gamma',{projectId:'lab'})];
+  const {get,click,requests}=await mountLibrary(t,{items});
+  for(const id of ['alternate','original']){
+    await click('#asset-version + [aria-haspopup=listbox]');
+    await click('#asset-version-listbox [data-value="'+id+'"]');
+    const alternate=id==='alternate';
+    assert.equal(get('#project-dialog').open,false);
+    assert.equal(get('.project-source-card-title strong').textContent,alternate?'实验室':'组件库');
+    assert.equal(get('.project-source-card-title span:last-child').textContent,alternate?'1 条资产':'2 条资产');
+    assert.equal(get('#project-info p').textContent,alternate?version.description:items[0].description);
+    await click('#preview-info');
+    await click('#tab-source');
+    assert.equal(get('#source-code').textContent,alternate?'示例正文':'此多文件项目尚未登记可直接查看的源码文件，请在 GitHub 查看完整实现。');
+    assert.equal(get('#source-copy').disabled,!alternate);
+    assert.equal(get('#source-download').disabled,!alternate);
+    await click('#dialog-close');
+  }
+  assert.deepEqual(requests.map(r=>r.path),['/UI-Vault/'+version.code]);
+});
+
+test('关闭时接收当前预览的页面信息，打开后只响应同一窗口和路径的更新',async t=>{
+  const {window,get,click,watchPreview}=await mountLibrary(t);
+  const checkPreview=watchPreview();
+  const frame=get('#preview-stage iframe'),path=new URL(frame.src).pathname;
+  const send=(summary,source=frame.contentWindow,pathname=path)=>act(()=>window.dispatchEvent(
+    new window.MessageEvent('message',{source,data:{type:'ui-vault:page-info',path:pathname,info:{summary}}})));
+  send('打开前');
+  await click('#preview-info');
+  await click('#tab-page-info');
+  const summary=()=>get('.page-info-intro p').textContent;
+  assert.equal(summary(),'打开前');
+  send('其他窗口',window);
+  send('旧路径',frame.contentWindow,'/old');
+  assert.equal(summary(),'打开前');
+  send('更新后');
+  assert.equal(summary(),'更新后');
+  checkPreview();
 });
 
 test('W29 关闭说明再选择其他项目会取消旧读取，迟到响应不覆盖当前同名文件',async t=>{

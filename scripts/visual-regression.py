@@ -3741,20 +3741,28 @@ def verify_material_edit_boundaries(browser, origin):
         chooser.select_option("foundation-react-gradient-editor")
         stop=frame.get_by_role("slider",name="第一中色标",exact=True)
         expect(stop).to_be_visible()
+        expect(stop).to_have_attribute("aria-valuenow","50")
+        # 切换示例会重新挂载编辑器。由 hover 等待滑柄稳定、滚入视口并确认指针命中。
+        stop.hover()
         rect=stop.bounding_box()
         x,y=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
-        page.mouse.move(x,y)
         page.mouse.down()
-        page.mouse.move(x+55,y,steps=5)
-        # 连续 pointermove 触发的 React 提交不保证在 CDP 应答前完成；等待属性离开初始值后再断言方向。
         try:
+            # 按下应选中第一中色标。bounding_box 与 page.mouse 共用主视口坐标，不再乘 iframe 缩放。
+            expect(stop).to_have_attribute("data-selected","true",timeout=3000)
+            page.mouse.move(x+55,y,steps=5)
             expect(stop).not_to_have_attribute("aria-valuenow","50",timeout=3000)
-        except AssertionError:
-            print("DEBUG_MATERIAL_DRAG", {"rect":rect,"iframe":page.locator("#preview-stage iframe").bounding_box(),
-                  "aria":stop.get_attribute("aria-valuenow"),"hit":page.evaluate(
-                      "(pt)=>{const e=document.elementFromPoint(pt[0],pt[1]);return e?e.tagName+'#'+e.id+'.'+e.className:null}",[x,y])}, flush=True)
+        except AssertionError as exc:
+            detail={"selected":stop.get_attribute("data-selected"),"aria":stop.get_attribute("aria-valuenow"),
+                    "rect":rect,"iframe":page.locator("#preview-stage iframe").bounding_box(),
+                    "hit":stop.evaluate("""el=>{
+                        const r=el.getBoundingClientRect();
+                        const hit=el.ownerDocument.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                        return hit?.dataset.gradientStop || hit?.tagName || null;
+                    }""")}
+            print("DEBUG_MATERIAL_DRAG",detail,flush=True)
             page.screenshot(path=str(OUTPUT/"debug-material-drag.png"))
-            raise
+            raise AssertionError(f"DEBUG_MATERIAL_DRAG {detail} | {exc}") from exc
         assert int(stop.get_attribute("aria-valuenow"))>50
         undo=frame.get_by_role("button",name="撤销",exact=True)
         expect(undo).to_be_disabled()
