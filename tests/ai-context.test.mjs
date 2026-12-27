@@ -306,3 +306,17 @@ test('取消或切换资产时，即使已有部分结果也要终止整次准�
   assert.equal(calls.length,2);
  }
 });
+
+test('资料页与三维场景补齐指南，原有的复制与浏览范围保持不变',async()=>{
+ for(const id of ['browser-flags-guide','design-skill-handbook','design-vocabulary','immersive-3d-forma']){
+  const a=assets.find(item=>item.id===id);
+  const full=id==='browser-flags-guide'||id==='design-skill-handbook';
+  const plan=aiContextPlan(a);
+  assert.equal(plan.guide,'demos/experiments/'+id+'/DESIGN.md');
+  assert.deepEqual([...plan.approvedFiles],full?[a.code]:[],id);
+  const result=await loadAIContext(a,'original',{base,fetcher:async url=>
+   new Response(await readFile(new URL('../'+url.slice(base.length),import.meta.url),'utf8'))});
+  assert.ok(result.guideIncluded,id);
+  assert.deepEqual(result.included,full?[plan.guide,a.code]:[plan.guide],id);
+ }
+});

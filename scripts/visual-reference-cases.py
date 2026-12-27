@@ -1409,13 +1409,27 @@ CASES = [
 
 EXPERIMENTS = {"review-before-submit", "batch-selection-table", "contextual-empty-states"}
 CURATED_ASSETS = {"studio-project-workbench"}
+# Compact previews use the workbench title in place of the standalone header.
+EMBEDDED_HEADINGS = {
+    "refractive-glass-panel": "Material / 局部光学",
+    "directional-material-swatch": "Surface / 材质样片",
+    "editorial-composition-study": "FORM STUDIES / 01",
+    "luminous-flow-field": "FIELD / 01",
+}
+
 
 def asset_category(slug):
     return "curated" if slug in CURATED_ASSETS else "experiments" if slug in EXPERIMENTS else "components"
 
 def verify(browser, origin, output):
     context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-    context.grant_permissions(["clipboard-read", "clipboard-write"])
+    # Keep actual AI copy clicks and text checks local to this page.
+    context.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value:{
+      async writeText(text) {
+        if (window !== window.top) throw new DOMException('Blocked in preview','NotAllowedError');
+        window.referenceText = text;
+      }
+    }});""")
     context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
     page = context.new_page()
     errors = []
@@ -1430,6 +1444,10 @@ def verify(browser, origin, output):
             frame = iframe.content_frame
             if slug in CURATED_ASSETS:
                 expect(frame.locator("#content h1")).to_have_text("品牌系统 2.0")
+            elif slug in EMBEDDED_HEADINGS:
+                expect(frame.locator("main > header h1")).to_have_text(title)
+                expect(frame.locator("main > header")).to_be_hidden()
+                expect(frame.get_by_role("heading", name=EMBEDDED_HEADINGS[slug], exact=True)).to_be_visible()
             else:
                 expect(frame.get_by_role("heading", name=title, exact=True)).to_be_visible()
             if output:
@@ -1448,7 +1466,7 @@ def verify(browser, origin, output):
             if slug not in EXPERIMENTS:
                 page.get_by_role("button", name="复制给 AI", exact=True).click()
                 expect(page.locator("#toast")).to_have_text("AI 参考资料已复制", timeout=15000)
-                data = page.evaluate("() => navigator.clipboard.readText()")
+                data = page.evaluate("window.referenceText")
                 assert "ID："+slug in data
                 category = asset_category(slug)
                 assert "参考文件：demos/"+category+"/"+slug+"/DESIGN.md" in data

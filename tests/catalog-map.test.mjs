@@ -20,16 +20,12 @@ test('盘点与公开目录逐项对应，默认收拢只影响展示',()=>{
   assert.deepEqual(ids(rows.filter(row=>row.custom)),ids(items.filter(canExportMotion)));
 });
 
-test('盘点列出所有未登记设计指南的本地资产，新增缺失须逐项复核',()=>{
+test('全部本地资产都有登记的设计指南，外部链接不计入缺失',()=>{
   const missing=ids(items.filter(item=>item.source==='local'&&!item.designGuidePath));
   assert.deepEqual([...review.missingGuides].sort(),missing);
-  assert.deepEqual(missing,[
-    'browser-flags-guide', // 以下三项本身是资料页
-    'design-skill-handbook',
-    'design-vocabulary',
-    'immersive-3d-forma', // 构建与源码定位见资产 reuseNotes
-    'workbench-components' // 已登记 REUSE.md
-  ],'请核对差异中的资产 ID，补登记 designGuidePath 或在此及 docs/ASSET-MAP.md 记录例外原因，已补齐的条目应移出例外');
+  assert.deepEqual(missing,[],'请为本地资产登记有效的 designGuidePath。');
+  assert.equal(items.find(item=>item.id==='workbench-components').designGuidePath,
+    'demos/components/workbench-system/REUSE.md');
 });
 
 test('导出检索与真实可下载集合一致，可按调参分组继续缩小范围',()=>{

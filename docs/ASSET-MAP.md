@@ -1,6 +1,6 @@
 # UI Vault 资产导航与整理计划
 
-知道名称时用全局搜索，想比较实现时从第二栏的「同类索引」开始。维护目录从 `npm run catalog:map` 开始。下列数字按提交 `fb726fb` 的公开目录统计，历史版本数量见各自的验收记录。
+知道名称时用全局搜索，想比较实现时从第二栏的「同类索引」开始。维护目录从 `npm run catalog:map` 开始。下列数字按 2026-12-27 的公开目录统计，历史版本数量见各自的验收记录。
 
 ## 同类索引
 
@@ -23,21 +23,23 @@
 
 ## 读懂目录
 
-- 71 个来源项目，543 条公开资产，471 项本地、72 项外部。默认收起时，空收藏且未选中备选的目录展示 402 行。56 个组件家族覆盖 164 项，18 个视觉主题覆盖 51 项，共 74 组。另有 328 个独立入口。
-- 原始类型中，界面组件 297、动效实验 62、布局模板 28、独立 Demo 7、视觉风格 58、设计风格 37、设计资源 5、设计参考 49。精选是跨类型集合，248 项均为草稿，不另计入总数。
+- 83 个来源项目，561 条公开资产，477 项本地、84 项外部。默认收起时，空收藏且未选中备选的目录展示 420 行。56 个组件家族覆盖 164 项，18 个视觉主题覆盖 51 项，共 74 组。另有 346 个独立入口。
+- 原始类型中，界面组件 301、动效实验 62、布局模板 28、独立 Demo 9、视觉风格 58、设计风格 37、设计资源 5、设计参考 61。精选是跨类型集合，248 项均为草稿，不另计入总数。
 - 精确标题、预览入口、单个本地入口文件字节三项比对均未发现重复。结果不涵盖相似视觉、依赖目录、URL 跳转或外站内容。相似项先做关联，只有核对指南、实现差异和许可后才考虑按主题收拢。
-- 471 项本地资产中，466 项登记了 `designGuidePath`，其余 5 项见下表。外部参考不计入缺失。
+- 477 项本地资产均已登记 `designGuidePath`。外部参考不计入本地指南覆盖率。
 - 两个历史入口有明确用途，保留 [旧玻璃演示](GLASS-MATERIAL-LAB.md) 和 [风格导入记录](WEBSITE-DESIGNS.md)。未登记为当前预览不能作为删除依据。
 
-### 未登记独立设计指南的本地资产
+### 复用时先看什么
 
-| 资产 ID | 现有说明 |
-| --- | --- |
-| `browser-flags-guide`、`design-skill-handbook`、`design-vocabulary` | 浏览器设置指南、技能手册和设计词汇本身就是资料页 |
-| `workbench-components` | 组件展厅的源码清单包含 [REUSE.md](../demos/components/workbench-system/REUSE.md) |
-| `immersive-3d-forma` | [资产登记](../catalog/assets/immersive-3d-forma.json) 的 `reuseNotes` 说明构建方式、源码位置和全屏限制，尚无独立设计指南 |
+| 入口 | 设计指南 | 使用边界 |
+| --- | --- | --- |
+| 浏览器设置指南 | [列表、详情与本地清单](../demos/experiments/browser-flags-guide/DESIGN.md) | 仅查阅资料，保留原始核对日期 |
+| AI UI Skills 手册 | [阅读顺序与指令复制](../demos/experiments/design-skill-handbook/DESIGN.md) | 仅展示命令，不自动安装 |
+| 设计词汇 | [检索与实践指令](../demos/experiments/design-vocabulary/DESIGN.md) | 支持逐词指令，保留原始来源和整页复制限制 |
+| Workbench 组件展厅 | [真实 React 控件接入说明](../demos/components/workbench-system/REUSE.md) | 沿用已审阅的文件范围 |
+| Forma 展厅 | [操作、降级与源码入口](../demos/experiments/immersive-3d-forma/DESIGN.md) | 浏览构建产物，从 React 与 Three.js 源码复用 |
 
-`npm run --silent catalog:map -- --json` 的 `review.missingGuides` 保留所有缺失 ID。新增缺失时，先核实能否登记真实指南。确有例外时，在此处和 [盘点测试](../tests/catalog-map.test.mjs) 逐项记录理由，补齐后同步移除。不要创建空指南。
+`npm run --silent catalog:map -- --json` 的 `review.missingGuides` 应为空。本地资产可以登记已有的接入文档。设计指南要能回答使用场景、交互边界和验证方法，登记时保留原有复制、打包和许可范围。
 
 ### 复用筛选与旧方案
 
