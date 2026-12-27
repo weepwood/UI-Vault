@@ -165,7 +165,18 @@ function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true
 function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
 function togglePause(){if(state.finished)return;state.paused=!state.paused;if(state.paused){setFeedback('已暂停在 '+formatTime(state.seconds)+'，选牌与计时都冻结。','');}else{setFeedback(reducedMotion?'已继续（静态计数，用「推进 10 秒」手动推进）。':'已继续。','');}renderAll();}
 function resetDemo(){state.seed=20261207;state.best=0;document.getElementById('seed-input').value=state.seed;newGame();}
-function onBoardKeydown(event){const k=event.key;const target=event.target;const idx=target&&target.dataset?Number(target.dataset.idx):NaN;
+let tabStop=0;
+document.getElementById('board').addEventListener('focusin',event=>{
+ const tile=event.target.closest('[data-idx]');
+ if(!tile)return;
+ const old=event.currentTarget.querySelector('[tabindex="0"]');
+ if(old)old.tabIndex=-1;
+ tile.tabIndex=0;
+ tabStop=Number(tile.dataset.idx);
+});
+function onBoardKeydown(event){
+ if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+ const k=event.key;const target=event.target;const idx=target&&target.dataset?Number(target.dataset.idx):NaN;
  if(k==='h'||k==='H'){event.preventDefault();showHint();return;}
  if(k==='u'||k==='U'){event.preventDefault();undoMove();return;}
  if(k==='p'||k==='P'){event.preventDefault();togglePause();return;}
@@ -174,11 +185,23 @@ function onBoardKeydown(event){const k=event.key;const target=event.target;const
  while(true){const next=n+step;if(next<0||next>=CELLS)break;if(horiz&&Math.floor(next/COLS)!==Math.floor(n/COLS))break;n=next;if(state.board[n])break;}
  const btn=document.querySelector('.tile[data-idx="'+n+'"]');if(btn)btn.focus();}
 function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+remainingPairs(state.board)+'</b><span>剩余对数</span></div><div><b>'+state.combo+'</b><span>当前连击</span></div>';document.getElementById('progress-info').textContent='用时 '+formatTime(state.seconds)+' · 已消除 '+state.clears+' 对 · 尝试 '+state.moves+' 次 · 最高连击 '+state.bestCombo+' · 洗牌 '+state.shuffles+' 次'+(state.finished?' · 已完成。':isDeadlocked(state.board)?' · 当前死局，建议洗牌。':'');const btn=document.getElementById('toggle-pause');btn.textContent=state.paused?'继续':'暂停';btn.setAttribute('aria-pressed',String(state.paused));document.getElementById('undo').disabled=!state.history.length;}
-function renderBoard(){document.getElementById('board-title').textContent='牌阵 · 8×6 · 种子 '+state.seed+' · 剩余 '+remainingPairs(state.board)+' 对'+(state.finished?' · 已完成':'');const board=document.getElementById('board');let html='';
+function renderBoard(){document.getElementById('board-title').textContent='牌阵 · 8×6 · 种子 '+state.seed+' · 剩余 '+remainingPairs(state.board)+' 对'+(state.finished?' · 已完成':'');const board=document.getElementById('board');
+ const focused=board.contains(document.activeElement);
+ if(!state.board[tabStop]){
+   tabStop=state.board.findIndex((v,i)=>i>tabStop&&v);
+   if(tabStop<0)tabStop=state.board.findIndex(Boolean);
+ }
+ let html='';
  if(state.lastPath.length>1){const pts=state.lastPath.map(e=>((e%EW)+0.5)+','+(Math.floor(e/EW)+0.5)).join(' ');html+='<svg viewBox="0 0 '+EW+' '+EH+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'"/></svg>';}
- for(let i=0;i<CELLS;i++){const v=state.board[i];const ex=(i%COLS)+1,ey=Math.floor(i/COLS)+1;const cls=['tile'];if(i===state.selected)cls.push('sel');if(state.hintPair.includes(i))cls.push('hint');
-  html+='<button type="button" class="'+cls.join(' ')+'" data-idx="'+i+'" style="left:'+(ex*10)+'%;top:'+(ey*12.5)+'%;width:10%;height:12.5%" aria-label="'+escapeHtml(cellLabel(i))+'"'+(v?'':' disabled')+'><span class="face s'+v+'">'+(v?SYMBOLS[v-1].g:'')+'</span></button>';}
- board.innerHTML=html;const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+ for(let i=0;i<CELLS;i++){
+  if(i%COLS===0)html+='<div role="row" style="display:contents">';
+  const v=state.board[i];const ex=(i%COLS)+1,ey=Math.floor(i/COLS)+1;const cls=['tile'];if(i===state.selected)cls.push('sel');if(state.hintPair.includes(i))cls.push('hint');
+  html+='<button type="button" role="gridcell" tabindex="'+(i===tabStop?0:-1)+'" aria-selected="'+(i===state.selected)+'" class="'+cls.join(' ')+'" data-idx="'+i+'" style="left:'+(ex*10)+'%;top:'+(ey*12.5)+'%;width:10%;height:12.5%" aria-label="'+escapeHtml(cellLabel(i))+'"'+(v?'':' disabled')+'><span class="face s'+v+'">'+(v?SYMBOLS[v-1].g:'')+'</span></button>';
+  if((i+1)%COLS===0)html+='</div>';
+ }
+ board.innerHTML=html;
+ if(focused)(board.querySelector('[tabindex="0"]')||document.getElementById('restart')).focus({preventScroll:true});
+ const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 function renderControls(){}
 function renderAll(){renderStats();renderBoard();renderControls();}
 document.getElementById('board').addEventListener('click',event=>{const btn=event.target.closest('.tile');if(btn)selectCell(Number(btn.dataset.idx));});

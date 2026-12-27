@@ -124,16 +124,57 @@ function nextSeed(){newGame(state.seed>=999999?1:state.seed+1,state.level);}
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const boardEl=document.getElementById('board');
-let tileEls=[],mismatchTimer=null;
+let tileEls=[],mismatchTimer=null,tabIndex=0;
+function markTabStop(next){
+  if(!tileEls[next]||tileEls[next].disabled)return;
+  tileEls[tabIndex]?.setAttribute('tabindex','-1');
+  tabIndex=next;
+  tileEls[next].tabIndex=0;
+}
+boardEl.addEventListener('focusin',e=>{
+  const card=e.target.closest('[data-index]');
+  if(card)markTabStop(Number(card.dataset.index));
+});
 function announce(msg){document.getElementById('live').textContent='';window.setTimeout(function(){document.getElementById('live').textContent=msg;},30);}
 hooks.announce=announce;
 function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.matches+'/'+totalPairs()+'</b><span>已配对</span></div><div><b>'+state.streak+'</b><span>当前连对</span></div><div><b>'+state.bestStreak+'</b><span>最佳连对</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+Math.round(accuracyRate()*100)+'%</b><span>配对率</span></div>';document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:state.timerPaused?'已暂停':'进行中',won:'已完成'})[state.status]+(reducedMotion?'；减少动效：错对需手动合上，计时手动推进。':'')+'。';document.getElementById('close-pair').disabled=!state.pendingMismatch;const tt=document.getElementById('timer-toggle');tt.setAttribute('aria-pressed',state.timerPaused?'true':'false');tt.textContent=state.timerPaused?'继续计时':'暂停计时';const lv=state.level;document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===lv?'true':'false');});}
-function renderBoard(){const cols=LEVELS[state.level].cols;boardEl.style.gridTemplateColumns='repeat('+cols+',1fr)';boardEl.setAttribute('aria-label','记忆翻牌牌阵，'+LEVELS[state.level].label);if(tileEls.length!==state.deck.length){boardEl.innerHTML='';tileEls=state.deck.map(function(card,i){const b=document.createElement('button');b.type='button';b.className='tile';b.setAttribute('role','gridcell');b.dataset.index=String(i);b.addEventListener('click',function(){onFlip(i);});boardEl.appendChild(b);return b;});}
-state.deck.forEach(function(card,i){const el=tileEls[i];const show=card.faceUp||card.matched;el.className='tile'+(card.matched?' matched':show?' up':'');if(show&&state.pendingMismatch&&state.open.indexOf(i)>=0)el.className+=' peek-bad';el.disabled=card.matched||state.status==='won';el.setAttribute('aria-label','第 '+(i+1)+' 张牌，'+(card.matched?'已配对 '+card.symbol:show?'已翻开 '+card.symbol:'牌背'));el.innerHTML='<span class="glyph" aria-hidden="true">'+escapeHtml(show?card.symbol:'◆')+'</span>';});}
+function renderBoard(){
+const hadFocus=boardEl.contains(document.activeElement);
+const cols=LEVELS[state.level].cols;boardEl.style.gridTemplateColumns='repeat('+cols+',1fr)';boardEl.setAttribute('aria-label','记忆翻牌牌阵，'+LEVELS[state.level].label);if(tileEls.length!==state.deck.length){boardEl.innerHTML='';tabIndex=0;
+let row;
+tileEls=state.deck.map(function(card,i){
+  if(i%cols===0){
+    row=document.createElement('div');
+    row.setAttribute('role','row');
+    row.style.display='contents';
+    boardEl.appendChild(row);
+  }
+  const b=document.createElement('button');b.type='button';b.className='tile';b.setAttribute('role','gridcell');b.dataset.index=String(i);b.addEventListener('click',function(){onFlip(i);});row.appendChild(b);return b;});}
+state.deck.forEach(function(card,i){const el=tileEls[i];const show=card.faceUp||card.matched;el.className='tile'+(card.matched?' matched':show?' up':'');if(show&&state.pendingMismatch&&state.open.indexOf(i)>=0)el.className+=' peek-bad';el.disabled=card.matched||state.status==='won';
+el.tabIndex=!el.disabled&&i===tabIndex?0:-1;
+el.setAttribute('aria-label','第 '+(i+1)+' 张牌，'+(card.matched?'已配对 '+card.symbol:show?'已翻开 '+card.symbol:'牌背'));el.innerHTML='<span class="glyph" aria-hidden="true">'+escapeHtml(show?card.symbol:'◆')+'</span>';});
+if(tileEls[tabIndex]?.disabled){
+  const next=tileEls.findIndex((el,i)=>i>tabIndex&&!el.disabled);
+  const available=next>=0?next:tileEls.findIndex(el=>!el.disabled);
+  if(available>=0)markTabStop(available);
+  if(hadFocus)(tileEls[available]||document.getElementById('restart')).focus();
+}
+}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
 function onFlip(i){const r=flipCard(i);if(r==='mismatch'&&!reducedMotion){if(mismatchTimer)clearTimeout(mismatchTimer);mismatchTimer=setTimeout(function(){resolveMismatch();},900);}}
-boardEl.addEventListener('keydown',function(e){const idx=Number(document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.index:NaN);if(!Number.isFinite(idx))return;const cols=LEVELS[state.level].cols;let next=null;if(e.key==='ArrowRight')next=idx+1;else if(e.key==='ArrowLeft')next=idx-1;else if(e.key==='ArrowDown')next=idx+cols;else if(e.key==='ArrowUp')next=idx-cols;else return;e.preventDefault();if(state.pendingMismatch&&reducedMotion)resolveMismatch();if(next!==null&&tileEls[next])tileEls[next].focus();});
+boardEl.addEventListener('keydown',function(e){
+  const idx=Number(e.target.dataset.index);
+  if(!Number.isInteger(idx)||e.ctrlKey||e.altKey||e.metaKey)return;
+  const cols=LEVELS[state.level].cols;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:1,End:-1}[e.key];
+  if(typeof step!=='number')return;
+  e.preventDefault();
+  if(state.pendingMismatch&&reducedMotion)resolveMismatch();
+  let next=e.key==='Home'?0:e.key==='End'?tileEls.length-1:idx+step;
+  while(tileEls[next]?.disabled)next+=step;
+  tileEls[next]?.focus();
+});
 document.querySelectorAll('[data-level]').forEach(function(b){b.addEventListener('click',function(){setLevel(b.getAttribute('data-level'));});});
 document.getElementById('restart').addEventListener('click',function(){restartGame();});
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
