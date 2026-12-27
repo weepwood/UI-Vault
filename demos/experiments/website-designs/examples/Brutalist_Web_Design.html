@@ -1347,6 +1347,15 @@
   }
 }
 </style>
+<style data-ui-vault="reading">
+[data-scroll-table]:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+:root { --brutal-muted: #585858; }
+.btn--red, .effect-highlight mark.red, .effect-rotate { color: #000; }
+.btn--red:hover { color: #fff; background-color: #000; }
+.color-hex { opacity: 1; }
+.card-number { color: var(--brutal-muted); }
+</style>
 </head>
 <body>
 
@@ -1538,11 +1547,11 @@
         <span class="color-name">Near Black</span>
         <span class="color-hex">#333333</span>
       </div>
-      <div class="color-swatch color-swatch--light" style="background-color: var(--brutal-link);">
+      <div class="color-swatch color-swatch--dark" style="background-color: var(--brutal-link);">
         <span class="color-name">Link Blue</span>
         <span class="color-hex">#0000EE</span>
       </div>
-      <div class="color-swatch color-swatch--light" style="background-color: var(--brutal-visited);">
+      <div class="color-swatch color-swatch--dark" style="background-color: var(--brutal-visited);">
         <span class="color-name">Visited</span>
         <span class="color-hex">#551A8B</span>
       </div>
@@ -1554,11 +1563,11 @@
         <span class="color-name">Yellow</span>
         <span class="color-hex">#FFFF00</span>
       </div>
-      <div class="color-swatch color-swatch--dark" style="background-color: var(--brutal-green);">
+      <div class="color-swatch color-swatch--light" style="background-color: var(--brutal-green);">
         <span class="color-name">Green</span>
         <span class="color-hex">#00FF00</span>
       </div>
-      <div class="color-swatch color-swatch--light" style="background-color: var(--brutal-blue);">
+      <div class="color-swatch color-swatch--dark" style="background-color: var(--brutal-blue);">
         <span class="color-name">Blue</span>
         <span class="color-hex">#0000FF</span>
       </div>
@@ -1695,7 +1704,7 @@
 $ _<span class="ascii-cursor">|</span></div>
 
       <div class="effect-box effect-rotate">
-        <span class="effect-label" style="color: rgba(255,255,255,0.5);">06 / Rotate</span>
+        <span class="effect-label" style="color: #000;">06 / Rotate</span>
         <span class="rotate-text">Spin</span>
       </div>
 
@@ -1782,7 +1791,7 @@ $ _<span class="ascii-cursor">|</span></div>
       Just information in rectangles.
     </p>
 
-    <div class="data-table-wrap">
+    <div class="data-table-wrap" data-scroll-table role="region" aria-label="Brutalist and conventional CSS">
       <table class="data-table">
         <thead>
           <tr>
@@ -1846,7 +1855,7 @@ $ _<span class="ascii-cursor">|</span></div>
     </div>
 
     <h3 style="margin-top: 3rem;">Performance Comparison</h3>
-    <div class="data-table-wrap">
+    <div class="data-table-wrap" data-scroll-table role="region" aria-label="Site performance comparison">
       <table class="data-table">
         <thead>
           <tr>
@@ -2135,5 +2144,27 @@ $ _<span class="ascii-cursor">|</span></div>
     </div>
   </footer>
 
+<script data-ui-vault="reading">
+// Keep only genuinely overflowing tables in the tab order.
+document.querySelectorAll('[data-scroll-table]').forEach(region => {
+  const sync = () => {
+    if (region.scrollWidth > region.clientWidth + 1) region.tabIndex = 0;
+    else region.removeAttribute('tabindex');
+  };
+  sync();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(sync);
+    observer.observe(region);
+    observer.observe(region.querySelector('table'));
+  }
+  region.addEventListener('keydown', event => {
+    if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = {ArrowLeft: -56, ArrowRight: 56, Home: -region.scrollWidth, End: region.scrollWidth}[event.key];
+    if (typeof step !== 'number') return;
+    event.preventDefault();
+    region.scrollLeft += step;
+  });
+});
+</script>
 </body>
 </html>

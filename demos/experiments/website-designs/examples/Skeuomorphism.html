@@ -1992,12 +1992,17 @@
 .toolbar{padding:10px 14px}.toolbar-nav{min-width:0}.toolbar-nav a{display:inline-block;font-size:13px;padding:6px 10px}
 .hero h1{font-size:clamp(21px,6vw,42px);overflow-wrap:anywhere}}
 </style>
+<style data-ui-vault="reading">
+[data-scroll-table]:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.code-body pre { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.toggle-switch:focus-visible, .toolbar-brand:focus-visible { outline: 3px solid #174d83; outline-offset: 4px; }
+</style>
 </head>
 <body>
 
   <!-- ===== TOOLBAR ===== -->
   <nav class="toolbar" role="navigation" aria-label="Main navigation">
-    <a href="#" class="toolbar-brand">
+    <a href="#" class="toolbar-brand" aria-label="Skeuomorphism">
       <span class="toolbar-icon"></span>
       <span>Skeuomorphism</span>
     </a>
@@ -2126,13 +2131,13 @@
 
               <div class="controls-row">
                 <div class="control-item">
-                  <div class="toggle-switch" id="toggle1" role="switch" aria-checked="false" tabindex="0"></div>
-                  <span class="control-label">Toggle</span>
+                  <div class="toggle-switch" id="toggle1" role="switch" aria-labelledby="toggle-default" aria-checked="false" tabindex="0"></div>
+                  <span id="toggle-default" class="control-label">Toggle</span>
                 </div>
 
                 <div class="control-item">
-                  <div class="toggle-switch active" id="toggle2" role="switch" aria-checked="true" tabindex="0"></div>
-                  <span class="control-label">Active</span>
+                  <div class="toggle-switch active" id="toggle2" role="switch" aria-labelledby="toggle-active" aria-checked="true" tabindex="0"></div>
+                  <span id="toggle-active" class="control-label">Active</span>
                 </div>
 
                 <div class="control-item">
@@ -2394,7 +2399,7 @@
               Visual metaphors translated from physical reality into pure CSS.
             </p>
 
-            <div class="materials-panel">
+            <div class="materials-panel" data-scroll-table role="region" aria-label="Physical materials and web equivalents">
               <table class="materials-table">
                 <thead>
                   <tr>
@@ -2695,5 +2700,27 @@
     });
   </script>
 
+<script data-ui-vault="reading">
+// Keep only genuinely overflowing tables in the tab order.
+document.querySelectorAll('[data-scroll-table]').forEach(region => {
+  const sync = () => {
+    if (region.scrollWidth > region.clientWidth + 1) region.tabIndex = 0;
+    else region.removeAttribute('tabindex');
+  };
+  sync();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(sync);
+    observer.observe(region);
+    observer.observe(region.querySelector('table'));
+  }
+  region.addEventListener('keydown', event => {
+    if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = {ArrowLeft: -56, ArrowRight: 56, Home: -region.scrollWidth, End: region.scrollWidth}[event.key];
+    if (typeof step !== 'number') return;
+    event.preventDefault();
+    region.scrollLeft += step;
+  });
+});
+</script>
 </body>
 </html>

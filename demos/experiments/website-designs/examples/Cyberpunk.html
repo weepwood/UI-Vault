@@ -1314,6 +1314,14 @@
   }
 }
 </style>
+<style data-ui-vault="reading">
+[data-scroll-table]:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.code-block pre { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+:root { --cyber-text-secondary: #a1a1bf; }
+.cyber-card--purple .cyber-card__label, .code-block .sel { color: #d476ff; }
+.code-block .cmt { color: #9999bf; }
+.color-swatch__role, .font-card__use, .cyber-footer__copyright, .cyber-footer__tagline { opacity: 1; }
+</style>
 </head>
 <body>
 
@@ -1696,7 +1704,7 @@
         <h3 style="font-size: 0.85rem; color: var(--cyber-cyan); letter-spacing: 0.15em; margin-bottom: 20px;">
           Font Pairing Suggestions
         </h3>
-        <div style="overflow-x: auto;">
+        <div style="overflow-x: auto;" data-scroll-table role="region" aria-label="Font pairing suggestions">
           <table class="cyber-table">
             <thead>
               <tr>
@@ -2261,5 +2269,27 @@
       });
     }
   </script>
+<script data-ui-vault="reading">
+// Keep only genuinely overflowing tables in the tab order.
+document.querySelectorAll('[data-scroll-table]').forEach(region => {
+  const sync = () => {
+    if (region.scrollWidth > region.clientWidth + 1) region.tabIndex = 0;
+    else region.removeAttribute('tabindex');
+  };
+  sync();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(sync);
+    observer.observe(region);
+    observer.observe(region.querySelector('table'));
+  }
+  region.addEventListener('keydown', event => {
+    if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = {ArrowLeft: -56, ArrowRight: 56, Home: -region.scrollWidth, End: region.scrollWidth}[event.key];
+    if (typeof step !== 'number') return;
+    event.preventDefault();
+    region.scrollLeft += step;
+  });
+});
+</script>
 </body>
 </html>

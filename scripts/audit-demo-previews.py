@@ -471,6 +471,35 @@ async def exercise(frame, asset_id):
         await target.press("ArrowDown")
         await expect(board.locator('[data-r="1"][data-c="1"]')).to_be_focused()
         await expect(board.locator('[tabindex="0"]')).to_have_count(1)
+    elif asset_id in {"website-style-8-bit", "website-style-bento-grid", "website-style-glassmorphism",
+                      "website-style-skeuomorphism", "website-style-cyberpunk", "website-style-dark-academia",
+                      "website-style-claymorphism", "website-style-brutalist-web-design", "website-style-frutiger-aero"}:
+        if asset_id in {"website-style-skeuomorphism", "website-style-claymorphism"}:
+            toggles = frame.get_by_role("switch")
+            await expect(toggles).to_have_count(2 if asset_id.endswith("skeuomorphism") else 1)
+            for toggle in await toggles.all():
+                await expect(toggle).to_have_accessible_name(re.compile(r"\S"))
+                state = await toggle.get_attribute("aria-checked")
+                await toggle.press("Space")
+                await expect(toggle).to_have_attribute("aria-checked", "false" if state=="true" else "true")
+                await toggle.press("Enter")
+                await expect(toggle).to_have_attribute("aria-checked", state)
+        if asset_id in {"website-style-brutalist-web-design", "website-style-frutiger-aero", "website-style-cyberpunk",
+                       "website-style-skeuomorphism"}:
+            tables = frame.locator("[data-scroll-table]")
+            await expect(tables).to_have_count(1 if asset_id.endswith(("cyberpunk","skeuomorphism")) else 2)
+            for table in await tables.all():
+                await table.scroll_into_view_if_needed()
+                if await table.evaluate("e=>e.scrollWidth>e.clientWidth+1"):
+                    await expect(table).to_have_attribute("tabindex", "0")
+                    await table.press("End")
+                    assert await table.evaluate("e=>e.scrollLeft>0&&e.scrollWidth-e.clientWidth-e.scrollLeft<2")
+                    await table.press("Home")
+                    assert await table.evaluate("e=>e.scrollLeft===0")
+                else:
+                    assert await table.get_attribute("tabindex") is None
+        code = frame.locator("pre, .code-block, .code-body, .code-card-code")
+        assert await code.evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -696,6 +725,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                         # Checks can leave controls open. Scan the initial page at other sizes.
                         await frame.goto(origin + path, wait_until="load")
                         await frame.evaluate("()=>document.fonts.ready")
+                if width == 1440 and asset_id in {
+                    "website-style-brutalist-web-design", "website-style-frutiger-aero",
+                    "website-style-cyberpunk", "website-style-skeuomorphism"
+                }:
+                    await expect(frame.locator("[data-scroll-table][tabindex]")).to_have_count(0)
                 if width == 1440 and asset_id == "animated-breadcrumb":
                     await expect(frame.locator(".cfold")).to_have_count(0)
                     await frame.locator("#wrange").press("Home")
