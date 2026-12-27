@@ -15,7 +15,7 @@
    减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停徽章的缩放过渡，计数与派生口径完全不变。
    与 notification-center-lab 的区别：对方是通知列表级的未读管理（逐条标记已读、删除、撤销）；本实验不列消息，只研究多来源计数如何聚合、封顶与清零。与 avatar-group-lab 的 badgeLabelFor 的区别：对方是名单溢出折叠的静态计数（总数减显示数），本实验是多来源事件聚合与清零的状态机。与普通资产 notification-badge-pop 的区别：对方是单个徽章的弹出动效成品，本实验把聚合/封顶/静音/清零口径摊开成可调实验台。
    数据边界：消息中心与计数均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--badge:#da1e28;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--badge:#da1e28;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -49,7 +49,7 @@ table.items td.num{text-align:right;font-weight:600}
 .bell{position:relative;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
 .badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--badge);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;transition:transform .18s ease}
 .badge.dot{min-width:14px;height:14px;padding:0;top:-2px;right:-2px}
-.badge.mutedb{background:#8d8d8d}
+.badge.mutedb{background:#616975}
 .headbar .htext b{font-size:17px;display:block}
 .headbar .htext span{color:var(--muted);font-size:13px}
 .src{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff;margin-bottom:12px}
@@ -63,6 +63,10 @@ table.items td.num{text-align:right;font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.bell{flex:none}
+.src .shead>div:nth-child(2){flex:1 1 130px}
+.src .ops label.sw{min-height:32px}
+.src .ops input{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -178,7 +182,7 @@ const srcWrap=document.getElementById('sources');
 const srcEls={};
 SOURCES.forEach(function(s){const box=document.createElement('div');box.className='src';
 const head=document.createElement('div');head.className='shead';
-const icon=document.createElement('div');icon.className='sicon';icon.innerHTML=s.icon;icon.setAttribute('aria-hidden','true');
+const icon=document.createElement('div');icon.className='sicon';icon.innerHTML=s.icon;icon.setAttribute('role','img');
 const badge=document.createElement('span');badge.className='badge';icon.appendChild(badge);
 const nm=document.createElement('div');
 const nameEl=document.createElement('div');nameEl.className='sname';nameEl.textContent=s.name;
@@ -187,7 +191,7 @@ nm.appendChild(nameEl);nm.appendChild(desc);
 const stateTag=document.createElement('span');stateTag.className='tag';
 head.appendChild(icon);head.appendChild(nm);head.appendChild(stateTag);
 const ops=document.createElement('div');ops.className='ops';
-function mkBtn(label,fn){const b=document.createElement('button');b.type='button';b.className='act';b.textContent=label;b.addEventListener('click',fn);return b;}
+function mkBtn(label,fn){const b=document.createElement('button');b.type='button';b.className='act';b.textContent=label;b.setAttribute('aria-label',label+' · '+s.name);b.addEventListener('click',fn);return b;}
 ops.appendChild(mkBtn('+1 条',function(){applyEvent(s.id,1);}));
 ops.appendChild(mkBtn('+10 条',function(){applyEvent(s.id,10);}));
 ops.appendChild(mkBtn('+120 条',function(){applyEvent(s.id,120);}));
@@ -201,8 +205,13 @@ ops.appendChild(sw);
 box.appendChild(head);box.appendChild(ops);
 srcWrap.appendChild(box);
 srcEls[s.id]={badge:badge,tag:stateTag,cb:cb,icon:icon};});
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+let announceTimer;
+function announce(msg){
+  const live=document.getElementById('live');
+  window.clearTimeout(announceTimer);
+  live.textContent='';
+  announceTimer=window.setTimeout(function(){live.textContent=msg;},160);
+}
 hooks.announce=announce;
 function paintBadge(el,b,muted){el.style.display=b.visible?'flex':'none';
 el.textContent=b.dot?'':b.text;
@@ -213,6 +222,7 @@ const tb=badgeFor(s.total);paintBadge(document.getElementById('total-badge'),tb,
 document.getElementById('total-bell').setAttribute('aria-label','消息中心总未读 '+s.total+' 条'+(s.mutedCount?'（其中静音来源不计入总徽章）':''));
 document.getElementById('total-note').textContent='总徽章显示「'+(tb.visible?(tb.dot?'圆点':tb.text):'无')+'」= 未静音来源计数之和 '+s.total+' 条（全部来源真实合计 '+s.grandTotal+' 条）';
 r.forEach(function(o){const els=srcEls[o.id];paintBadge(els.badge,badgeFor(o.count),o.muted);
+els.icon.setAttribute('aria-label',o.name+'未读 '+o.count+' 条'+(o.muted?'，已静音':''));
 els.cb.checked=o.muted;
 els.tag.textContent=o.count<=0?'已清零':(o.muted?'静音中 · 不计入总徽章':(o.capped?'已封顶 · 真实 '+o.count+' 条':'计入总徽章'));
 els.tag.className='tag'+(o.count<=0?' armed':(o.muted?'':(o.capped?' bad':' live')));});

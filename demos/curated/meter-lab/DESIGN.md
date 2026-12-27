@@ -12,6 +12,8 @@
 
 ## 状态模型
 
+- 细竖线标记目标值。分段底色与当前数值都从最优值所在区间派生，储水量切换口径时颜色随之反转。标签独立换行，避免气压等相近阈值在小屏重叠。
+
 - 值与配置分开存：每个计量表只在 `state.values` 存一个当前值，分段配置（min / max / low / high / optimum）只存 `METERS` 常量；储水量另有两套口径预设（丰水 optimum 85 / 节水 optimum 15，low / high 同为 30 / 70），当前口径存 `state.configs`。所在段、等级、百分比位置、距段界距离、格式化与可读文本全部由 `zoneOf` / `percentOf` / `distToBoundary` / `valueTextOf` 同源派生，不另存。
 - 判定方向由 optimum 所在段决定：`zoneOf` 先按 low / high 把值与 optimum 各自落段，再比对——同段为最优；optimum 在中段时两外段均为可接受；optimum 在外段时中段可接受、最远外段警戒。因此舱内气压（optimum 101 在中段）永远不会出现警戒，机柜温度（optimum 8 在低段）值越高结论越差，与储水量丰水口径（optimum 85 在高段）方向正好相反。
 - 同值反结论对照：储水量初始 78% 落在高段，丰水口径下与 optimum 同段为最优；经 `setConfig` 切到节水口径后值不变、optimum 落到低段，高段成为最远外段，结论变为警戒。口径切换只改配置不改值，结论变化经同一播报通道报告。

@@ -16,7 +16,7 @@
    减少动效口径：prefers-reduced-motion 时停闪（phaseOf 恒为 0、骨架静态呈现）且自动时钟停转，改用「推进 250ms」手动步进同一状态机；状态派生、超时与重试口径完全不变。
    与 count-up-lab 的区别：对方是目标数值驱动的多计数器补间（显示值随进度连续变化）；本实验是离散的加载状态派生（等待/闪烁/落位/超时），数字只出现在读数里。与 press-charge-lab 的区别：对方是按压时长驱动的单值充能—阈值状态机；本实验是多块并行、各自就绪时刻与统一总时限的对照。与普通资产 skeleton-shimmer 的区别：对方是微光扫过 + 内容淡入的成品动效组件（固定时序、无读数）；本实验把就绪时刻、总时限、错峰与重试口径摊开成可调实验台。
    数据边界：看板与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--skel:#e3e3de}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--skel:#e3e3de}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -67,6 +67,10 @@ table.items td.num{text-align:right;font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.block:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.real .minis{align-items:start}
+.real .minis b{overflow-wrap:anywhere}
+@media(max-width:480px){.real .minis{gap:4px}.real .minis b{font-size:15px}}
 </style>
 </head>
 <body>
@@ -149,9 +153,9 @@ const allReady=state.blocks.every(function(b){return blockStateAt(b)==='ready';}
 if(allReady&&!state.allDoneAnnounced){state.allDoneAnnounced=true;state.completions+=1;changed=true;
 setFeedback('全部五个内容块已落位（第 '+state.completions+' 次全部完成）。','ok',true);}
 return changed;}
-function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();hooks.render();
+function stepFrame(dtMs,skipRender){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;scanTransitions();if(!skipRender)hooks.render();
 return state.blocks.some(function(b){const s=blockStateAt(b);return s==='waiting'||s==='loading';});}
-function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d);left-=d;}return true;}
+function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d,true);left-=d;}return true;}
 function retryBlock(id){if(typeof id!=='string'||!id){state.rejects.badId+=1;
 setFeedback('重试被拦截：内容块 id 不是有效字符串（bad-id）。','warn',true);hooks.render();return false;}
 const b=blockById(id);if(!b){state.rejects.unknownId+=1;
@@ -187,7 +191,8 @@ timeMs:state.timeMs,timeoutMs:state.timeoutMs,staggerMs:state.staggerMs,
 rejects:j.badId+j.unknownId+j.notTimeout+j.badValue,badId:j.badId,unknownId:j.unknownId,notTimeout:j.notTimeout,badValue:j.badValue};}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion=motionQuery.matches;
 const stageEl=document.getElementById('stage');
 const blockEls={};
 const CONTENT={
@@ -213,40 +218,131 @@ tout.appendChild(toutMsg);tout.appendChild(document.createElement('br'));tout.ap
 wrap.appendChild(head);wrap.appendChild(skel);wrap.appendChild(real);wrap.appendChild(tout);
 stageEl.appendChild(wrap);blockEls[d.id]={wrap:wrap,tag:tag,skel:skel,real:real,tout:tout,retry:retry,shines:skel.querySelectorAll('.shine')};});
 let rafId=0,lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
-function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+function loop(ts){
+  const dt=lastTs?ts-lastTs:16.7;
+  lastTs=ts;
+  rafId=stepFrame(dt)?requestAnimationFrame(loop):0;
+}
+function kick(){
+  if(document.hidden||state.reduced||!canAdvance()){
+    cancelAnimationFrame(rafId);rafId=0;
+  }else if(!rafId){
+    lastTs=0;
+    rafId=requestAnimationFrame(loop);
+  }
+}
+document.addEventListener('visibilitychange',kick);
+motionQuery.addEventListener('change',e=>{
+  setReduced(e.matches);
+  kick();
+});
+const live=document.getElementById('live');
+let announceTimer, pendingMessages=[];
+function announce(msg){
+  pendingMessages.push(msg);
+  if(announceTimer)return;
+  live.textContent='';
+  announceTimer=setTimeout(()=>{
+    live.textContent=pendingMessages.join(' ');
+    pendingMessages=[];
+    announceTimer=0;
+  },60);
+}
 hooks.announce=announce;
-function renderAll(){const s=summary();const r=blockReadout();
-BLOCKS.forEach(function(d){const o=r.find(function(x){return x.id===d.id;});const els=blockEls[d.id];
-els.wrap.setAttribute('aria-busy',String(o.state!=='ready'));
-els.tag.textContent=o.label;
-els.tag.className='tag'+(o.state==='loading'?' live':(o.state==='ready'?' armed':(o.state==='timeout'?' bad':'')));
-const showSkel=o.state==='waiting'||o.state==='loading';
-els.skel.style.display=showSkel?'flex':'none';
-els.skel.classList.toggle('waiting',o.state==='waiting');
-els.real.hidden=o.state!=='ready';
-els.tout.hidden=o.state!=='timeout';
-if(showSkel){const shift=-100+phaseOf(blockById(d.id))*200;
-els.shines.forEach(function(sh){sh.style.transform='translateX('+shift+'%)';});}});
-document.getElementById('stats').innerHTML='<div><b>'+s.ready+' / 5 块</b><span>已落位</span></div><div><b>'+s.timeouts+' 次</b><span>超时事件</span></div><div><b>'+s.retries+' 次</b><span>单独重试</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏 id/未知/非超时/坏值）</span></div>';
-document.getElementById('item-table').innerHTML='<tr><th>内容块</th><th>状态</th><th style="text-align:right">已用时</th><th style="text-align:right">就绪时刻</th><th style="text-align:right">重试</th></tr>'+r.map(function(o){
-const cls=o.state==='ready'?'tag armed':(o.state==='loading'?'tag live':(o.state==='timeout'?'tag bad':'tag'));
-return '<tr><td>'+escapeHtml(o.name)+'</td><td><span class="'+cls+'">'+o.label+'</span></td><td class="num">'+o.elapsed+'ms</td><td class="num">'+o.readyAt+'ms</td><td class="num">'+o.retries+'</td></tr>';}).join('');
-document.getElementById('timeout-slider').value=String(state.timeoutMs);
-document.getElementById('timeout-val').textContent=state.timeoutMs+'ms';
-document.getElementById('stagger-slider').value=String(state.staggerMs);
-document.getElementById('stagger-val').textContent=state.staggerMs+'ms';
-const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+function text(el,value){
+  if(el.textContent!==value)el.textContent=value;
+}
+function setupReadout(stats,headers,names,numericStart){
+  const panel=document.getElementById('stats');
+  const counters=stats.map(label=>{
+    const cell=document.createElement('div');
+    const value=document.createElement('b');
+    const caption=document.createElement('span');
+    caption.textContent=label;
+    cell.append(value,caption);panel.append(cell);
+    return value;
+  });
+  const table=document.getElementById('item-table');
+  const heading=table.insertRow();
+  headers.forEach((label,i)=>{
+    const th=document.createElement('th');
+    th.scope='col';th.textContent=label;
+    if(i>=numericStart)th.style.textAlign='right';
+    heading.append(th);
+  });
+  const cells=names.map(name=>{
+    const row=table.insertRow();
+    return headers.map((_,i)=>{
+      const cell=row.insertCell();
+      if(i===0)cell.textContent=name;
+      if(i===1)return cell.appendChild(document.createElement('span'));
+      if(i>=numericStart)cell.className='num';
+      return cell;
+    });
+  });
+  return {counters,cells};
+}
+function canAdvance(){
+  return state.blocks.some(b=>['waiting','loading'].includes(blockStateAt(b)));
+}
+const {counters,cells}=setupReadout(
+  ['已落位','超时事件','单独重试','拦截（坏 id/未知/非超时/坏值）'],
+  ['内容块','状态','已用时','就绪时刻','重试'],BLOCKS.map(d=>d.name),2
+);
+function renderAll(){
+  const s=summary();
+  blockReadout().forEach((o,index)=>{
+    const els=blockEls[o.id];
+    const showSkel=o.state==='waiting'||o.state==='loading';
+    const row=cells[index];
+    if(els.wrap.dataset.stage!==o.state){
+      els.wrap.dataset.stage=o.state;
+      // 超时后重试入口可用，不能继续让辅助技术等待。
+      els.wrap.setAttribute('aria-busy',String(showSkel));
+      els.tag.textContent=o.label;
+      els.tag.className='tag'+(o.state==='loading'?' live':o.state==='ready'?' armed':o.state==='timeout'?' bad':'');
+      els.skel.style.display=showSkel?'flex':'none';
+      els.skel.classList.toggle('waiting',o.state==='waiting');
+      els.real.hidden=o.state!=='ready';
+      els.tout.hidden=o.state!=='timeout';
+      row[1].className=els.tag.className;
+      row[1].textContent=o.label;
+    }
+    if(showSkel){
+      const shift=-100+phaseOf(blockById(o.id))*200;
+      els.shines.forEach(sh=>{sh.style.transform='translateX('+shift+'%)';});
+    }
+    text(row[2],Math.round(o.elapsed)+'ms');text(row[3],o.readyAt+'ms');text(row[4],String(o.retries));
+  });
+  text(counters[0],s.ready+' / 5 块');text(counters[1],s.timeouts+' 次');
+  text(counters[2],s.retries+' 次');text(counters[3],s.rejects+' 次');
+  for(const [key,value] of [['timeout',state.timeoutMs],['stagger',state.staggerMs]]){
+    const slider=document.getElementById(key+'-slider');
+    if(slider.value!==String(value))slider.value=String(value);
+    text(document.getElementById(key+'-val'),value+'ms');
+  }
+  const fb=document.getElementById('feedback');text(fb,state.feedback);
+  const cls='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
+  if(fb.className!==cls)fb.className=cls;
+}
 hooks.render=renderAll;
-BLOCKS.forEach(function(d){blockEls[d.id].retry.addEventListener('click',function(){retryBlock(d.id);kick();});});
+BLOCKS.forEach(d=>{
+  const els=blockEls[d.id];
+  els.retry.setAttribute('aria-label','重试「'+d.name+'」');
+  els.wrap.tabIndex=-1;
+  els.wrap.setAttribute('role','group');
+  els.wrap.setAttribute('aria-label',d.name);
+  els.retry.addEventListener('click',()=>{
+    if(retryBlock(d.id))els.wrap.focus({preventScroll:true});
+    kick();
+  });
+});
 document.getElementById('timeout-slider').addEventListener('input',function(ev){setTimeoutMs(Number(ev.target.value));kick();});
 document.getElementById('stagger-slider').addEventListener('input',function(ev){setStagger(Number(ev.target.value));});
-document.getElementById('restart-load').addEventListener('click',function(){restartLoad();kick();});
+document.getElementById('restart-load').addEventListener('click',function(){pendingMessages=[];restartLoad();kick();});
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
 if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：五块按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+document.getElementById('reset-all').addEventListener('click',function(){pendingMessages=[];resetAll();kick();});
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：已停闪（骨架静态呈现）且自动时钟停转，请用「推进 250ms」手动步进同一状态机观察等待、闪烁、落位与超时。','',false);}
 else{kick();
