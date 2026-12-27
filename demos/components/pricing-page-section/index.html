@@ -113,7 +113,7 @@ td.n{color:var(--muted)}
   </article>
 </section>
 <h3 class="sect" id="compare">特性对比</h3>
-<div class="tablewrap"><table>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="compare"><table>
   <thead><tr><th scope="col">特性</th><th scope="col">入门版</th><th scope="col">专业版</th><th scope="col">团队版</th></tr></thead>
   <tbody>
     <tr><td>项目数量</td><td>3 个</td><td>无限</td><td>无限</td></tr>
@@ -168,5 +168,22 @@ document.querySelectorAll('.buy,.cta').forEach(b=>b.addEventListener('click',()=
   const old=b.textContent;b.textContent='演示区块 · 未接支付';b.disabled=true;
   setTimeout(()=>{b.textContent=old;b.disabled=false;},1400);
 }));
+const area=document.querySelector('.tablewrap');
+function checkWidth(){
+  area.tabIndex=area.scrollWidth>area.clientWidth+1?0:-1;
+}
+const sizes=new ResizeObserver(checkWidth);
+sizes.observe(area);
+sizes.observe(area.querySelector('table'));
+checkWidth();
+area.addEventListener('keydown',event=>{
+  if(event.target!==area||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+  if(area.scrollWidth<=area.clientWidth+1)return;
+  const step=Math.max(72,Math.floor(area.clientWidth*.6));
+  const target={ArrowLeft:area.scrollLeft-step,ArrowRight:area.scrollLeft+step,Home:0,End:area.scrollWidth};
+  if(!Object.hasOwn(target,event.key))return;
+  event.preventDefault();
+  area.scrollLeft=target[event.key];
+});
 </script>
 </body></html>

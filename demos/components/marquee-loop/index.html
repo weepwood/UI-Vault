@@ -15,27 +15,30 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 .marquee{overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:var(--soft);padding:16px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .track{display:flex;width:max-content;animation:scroll var(--speed) linear infinite}
 .marquee:hover .track,.marquee:focus-within .track{animation-play-state:paused}
-.track.paused{animation-play-state:paused}
+.marquee:focus-visible{mask-image:none;-webkit-mask-image:none}
 .group{display:flex;gap:12px;padding-right:12px}
 .chip{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:9px 18px;font-weight:650;white-space:nowrap}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 @keyframes scroll{to{transform:translateX(-50%)}}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .controls .spacer{flex:1}
-@media (prefers-reduced-motion: reduce){.track{animation:none}.marquee{overflow-x:auto;-webkit-mask-image:none;mask-image:none}}
+.marquee.manual .track{animation:none}
+.marquee.manual{overflow-x:auto;-webkit-mask-image:none;mask-image:none}
+.marquee.manual .group[aria-hidden=true]{display:none}
+@media (prefers-reduced-motion: reduce){.marquee:not(.opted-in) .track{animation:none}}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>无限跑马灯</h1><p class="muted">两组相同内容首尾相接的无缝滚动，悬停或聚焦时自动暂停</p></header>
 <section class="panel">
-  <div class="marquee" id="marquee">
+  <div class="marquee" id="marquee" tabindex="0" role="region" aria-label="动效词汇，可横向浏览">
     <div class="track" id="track"></div>
   </div>
   <div class="controls">
     <button type="button" id="toggle" aria-pressed="false">暂停滚动</button>
     <span class="spacer"></span>
-    <button type="button" data-speed="40s">慢速</button>
+    <button type="button" data-speed="40s" aria-pressed="false">慢速</button>
     <button type="button" data-speed="26s" aria-pressed="true">常速</button>
-    <button type="button" data-speed="13s">快速</button>
+    <button type="button" data-speed="13s" aria-pressed="false">快速</button>
   </div>
   <p class="muted" id="status" role="status" style="margin-top:12px">内容重复一份仅用于视觉衔接，屏幕阅读器只会读到一组。</p>
 </section>
@@ -54,15 +57,40 @@ function group(hidden){
   return g;
 }
 track.append(group(false),group(true));
-toggle.addEventListener('click',()=>{
-  const paused=track.classList.toggle('paused');
-  toggle.setAttribute('aria-pressed',String(paused));
-  toggle.textContent=paused?'继续滚动':'暂停滚动';
-  status.textContent=paused?'已暂停滚动。':'滚动已继续。';
+const region=document.getElementById('marquee');
+const preference=matchMedia('(prefers-reduced-motion: reduce)');
+function manualMode(manual){
+  // 暂停时保留当前可见词条，手动浏览只呈现一份，继续时接着当前位置。
+  const current=region.classList.contains('manual')?region.scrollLeft:
+    region.getBoundingClientRect().left-track.getBoundingClientRect().left;
+  region.classList.toggle('manual',manual);
+  region.classList.toggle('opted-in',!manual&&preference.matches);
+  region.scrollLeft=manual?Math.max(0,current):0;
+  if(!manual){
+    const animation=track.getAnimations()[0],duration=animation?.effect.getTiming().duration;
+    const width=track.firstElementChild.offsetWidth;
+    if(animation&&width&&typeof duration==='number')animation.currentTime=duration*Math.max(0,current)/width;
+  }
+  toggle.setAttribute('aria-pressed',String(manual));
+  toggle.textContent=manual?'开启滚动':'暂停滚动';
+  status.textContent=manual?'已停止自动滚动。可横向滑动，或聚焦词条后用方向键查看。':'滚动中。悬停或聚焦暂停，左右方向键可改为手动浏览。';
+}
+preference.addEventListener('change',()=>manualMode(preference.matches));
+manualMode(preference.matches);
+toggle.addEventListener('click',()=>manualMode(!region.classList.contains('manual')));
+region.addEventListener('keydown',event=>{
+  if(event.metaKey||event.ctrlKey||event.altKey)return;
+  const keys=['Home','End','ArrowLeft','ArrowRight'];
+  if(!keys.includes(event.key))return;
+  event.preventDefault();
+  if(!region.classList.contains('manual'))manualMode(true);
+  const step=Math.max(100,Math.floor(region.clientWidth*.7));
+  const to={Home:0,End:region.scrollWidth,ArrowLeft:region.scrollLeft-step,ArrowRight:region.scrollLeft+step};
+  region.scrollLeft=to[event.key];
 });
 document.querySelectorAll('[data-speed]').forEach(btn=>btn.addEventListener('click',()=>{
   document.documentElement.style.setProperty('--speed',btn.dataset.speed);
   document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
-  status.textContent=`速度已切换为「${btn.textContent}」。`;
+  status.textContent=(region.classList.contains('manual')?'开启滚动后，':'')+`速度已切换为「${btn.textContent}」。`;
 }));
 </script></body></html>

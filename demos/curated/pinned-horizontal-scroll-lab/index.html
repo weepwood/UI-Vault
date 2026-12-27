@@ -48,9 +48,11 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,58px)
 .nav-btn:focus-visible,.dot:focus-visible,.sticky-stage:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .viewport{overflow:hidden}
 .track{display:flex;gap:var(--gap);width:max-content;padding:6px max(24px,6vw);will-change:transform}
-.exhibit{width:var(--card-w);flex:none;background:var(--paper);border:1px solid var(--line);border-radius:22px;overflow:hidden;opacity:.45;transition:opacity .25s ease,border-color .25s ease}
-.exhibit.is-current{opacity:1;border-color:var(--accent)}
-.exhibit svg{display:block;width:100%;height:auto}
+.exhibit{width:var(--card-w);flex:none;background:var(--paper);border:1px solid var(--line);border-radius:22px;overflow:hidden;transition:border-color .25s ease}
+.exhibit.is-current{border-color:var(--accent)}
+.exhibit svg{display:block;width:100%;height:auto;opacity:.56;transition:opacity .25s ease}
+.exhibit.is-current svg{opacity:1}
+.viewport:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .exhibit-body{padding:18px 20px 20px}
 .exhibit-index{margin:0 0 6px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em}
 .exhibit-name{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:26px;font-weight:650}
@@ -117,7 +119,7 @@ body.is-native .exhibit{scroll-snap-align:center}
           <button class="nav-btn" id="nextBtn" type="button" aria-label="下一件展品">→</button>
         </div>
       </div>
-      <div class="viewport" id="viewport">
+      <div class="viewport" id="viewport" role="group" aria-label="展品卡片，左右键切换，Home 和 End 到首尾">
         <div class="track" id="track"></div>
       </div>
       <div class="stage-foot">
@@ -318,6 +320,7 @@ document.querySelector('#nextBtn').addEventListener('click',()=>{
 });
 dots.forEach(dot=>dot.addEventListener('click',()=>stepToExhibit(Number(dot.dataset.index))));
 stage.addEventListener('keydown',event=>{
+  if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
   const index=deriveGalleryState(state.scrollProgress).index;
   if(event.key==='ArrowRight'){event.preventDefault();stepToExhibit(index+1);}
   if(event.key==='ArrowLeft'){event.preventDefault();stepToExhibit(index-1);}
@@ -342,6 +345,8 @@ snapInput.addEventListener('change',()=>{
 });
 function applyMode(){
   document.body.classList.toggle('is-native',reduced());
+  stage.tabIndex=reduced()?-1:0;
+  viewport.tabIndex=reduced()?0:-1;
   layoutRunway();
   render();
 }

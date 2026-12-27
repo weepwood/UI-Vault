@@ -267,6 +267,54 @@ async def exercise(frame, asset_id):
         await keys.last.press("Home")
         await expect(keys.first).to_be_focused()
         await expect(frame.locator(".key[tabindex='0']")).to_have_count(1)
+    elif asset_id in {"import-mapping-lab", "pricing-page-section", "dashboard-overview-page"}:
+        areas = frame.locator(".table-scroll" if asset_id == "import-mapping-lab" else ".tablewrap")
+        await expect(areas).to_have_count(2 if asset_id == "import-mapping-lab" else 1)
+        for area in await areas.all():
+            await area.press("ArrowRight")
+            assert await area.evaluate("e=>e.scrollLeft>0")
+            await area.press("End")
+            assert await area.evaluate("e=>e.scrollWidth-e.clientWidth-e.scrollLeft<2")
+            await area.press("Home")
+            assert await area.evaluate("e=>e.scrollLeft===0")
+    elif asset_id == "chart-brush-lab":
+        area = frame.locator("#detail-list")
+        await area.press("PageDown")
+        assert await area.evaluate("e=>e.scrollTop>0")
+        await area.press("End")
+        assert await area.evaluate("e=>e.scrollHeight-e.clientHeight-e.scrollTop<2")
+        await area.press("Home")
+        assert await area.evaluate("e=>e.scrollTop===0")
+    elif asset_id == "diff-viewer-lab":
+        panes = frame.locator(".pane")
+        await expect(panes).to_have_count(2)
+        await panes.first.press("ArrowDown")
+        await frame.wait_for_function("""()=>{
+          const [a,b]=document.querySelectorAll('.pane');
+          return a.scrollTop>0&&a.scrollTop===b.scrollTop;
+        }""")
+        await frame.locator("#viewUnified").press("Enter")
+        await expect(panes).to_have_count(1)
+        await panes.press("ArrowRight")
+        assert await panes.evaluate("e=>e.scrollLeft>0")
+    elif asset_id == "marquee-loop":
+        region = frame.locator("#marquee")
+        await expect(region.locator(".group:visible")).to_have_count(1)
+        await region.press("End")
+        assert await region.evaluate("e=>e.scrollLeft>0")
+        await region.press("Home")
+        assert await region.evaluate("e=>e.scrollLeft===0")
+        toggle = frame.locator("#toggle")
+        await toggle.press("Enter")
+        await expect(region.locator(".group:visible")).to_have_count(2)
+        await toggle.press("Enter")
+        await expect(region.locator(".group:visible")).to_have_count(1)
+    elif asset_id == "pinned-horizontal-scroll-lab":
+        view = frame.locator("#viewport")
+        await view.press("End")
+        await expect(frame.locator("#counterNow")).to_have_text("06")
+        await view.press("Home")
+        await expect(frame.locator("#counterNow")).to_have_text("01")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
