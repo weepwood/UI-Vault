@@ -1,6 +1,9 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {MouseEvent as ReactMouseEvent} from 'react';
-import {readCommandRecent} from './core/global-search.js';
+import {readCommandRecent,readRecentSearches,addRecentSearch} from './core/global-search.js';
+import {decodePinyinIndex} from './core/search-pinyin.js';
+import type {PinyinIndex} from './core/search-pinyin.js';
+import {resolveAsset} from './core/render.js';
 
 // 全局搜索命令面板的开关、焦点归还与快捷键。弹层是 body portal，
 // 隔离背景时不卸载底下的预览 iframe。
@@ -19,8 +22,26 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
   const searchFocusFrame=useRef(0);
   const [paletteQuery,setPaletteQuery]=useState('');
   const [commandRecent,setCommandRecent]=useState(()=>readCommandRecent());
+  const [recentSearches,setRecentSearches]=useState(()=>readRecentSearches());
+  const [pinyinIndex,setPinyinIndex]=useState<PinyinIndex|null>(null);
   const compactSearchInputRef=useRef<HTMLInputElement|null>(null);
   const searchReturnFocus=useRef<HTMLElement|null>(null);
+  // 拼音索引只在命令面板首次打开时按需加载，失败时静默退回普通元数据搜索。
+  useEffect(()=>{
+    if(!searchMounted||pinyinIndex)return;
+    const controller=new AbortController();
+    fetch(resolveAsset('content/search-pinyin.json'),{cache:'no-cache',redirect:'error',signal:controller.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{const decoded=decodePinyinIndex(data);if(decoded&&!controller.signal.aborted)setPinyinIndex(decoded);})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[searchMounted,pinyinIndex]);
+  const rememberSearch=useCallback((query:string)=>{
+    setRecentSearches(previous=>{
+      const next=addRecentSearch(query,previous);
+      return next.length===previous.length&&next.every((item,index)=>item===previous[index])?previous:next;
+    });
+  },[]);
   // 命令面板是 body portal，隔离背景时不卸载底下的预览 iframe。
   useLayoutEffect(()=>{
     if(!compactSearchOpen)return;
@@ -91,5 +112,6 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
     return ()=>document.removeEventListener('keydown',onKey);
   },[nodes,menuOpen,compactSearchOpen,closePalette,openPalette,closeDirectoryAndRestoreFocus]);
   return {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,
-    paletteQuery,setPaletteQuery,commandRecent,setCommandRecent,openPalette,closePalette,finishSearchExit};
+    paletteQuery,setPaletteQuery,commandRecent,setCommandRecent,recentSearches,rememberSearch,pinyinIndex,
+    openPalette,closePalette,finishSearchExit};
 }

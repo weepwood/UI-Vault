@@ -5,6 +5,8 @@ import {INTERACTION_MECHANISMS,interactionMechanismsOf} from './interaction-mech
 import {isStyleTag,styleTagsOf} from './style-taxonomy.js';
 import {getAssetCapabilities} from './project-delivery.js';
 import type {CatalogAsset,CatalogLabels} from './catalog-types.js';
+import {pinyinMatch} from './search-pinyin.js';
+import type {PinyinIndex} from './search-pinyin.js';
 // 搜索只使用资产目录中可核实的元数据，不从 iframe 或第三方页面读取内容。
 const FIELD_WEIGHTS=Object.freeze({
   title:120,id:100,project:65,tags:82,technologies:72,subtitle:43,
@@ -387,11 +389,12 @@ function matchNormalized({text,compact}:NormalizedText,term:string):number{
 function matchQuality(value:unknown,term:string):number{
   return matchNormalized(normalizedValue(value),term);
 }
-function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:CatalogLabels,phrase:string,compactPhrase:string):number{
+function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:CatalogLabels,phrase:string,compactPhrase:string,pinyin:PinyinIndex|null):number{
   // 每个候选资产的字段只归一化一次，多词匹配复用同一批字段。
   const fields=searchFields(asset,labels).map(({key,values})=>({
     weight:FIELD_WEIGHTS[key],values:values.map(normalizedValue)
   }));
+  const pinyinEntry=pinyin?pinyin.get(asset.id):undefined;
   let score=0;
   // 多个词需要全部命中；每个词可以匹配不同的元数据字段。
   for(const term of terms){
@@ -401,6 +404,11 @@ function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:Catalo
         const quality=matchNormalized(value,term);
         if(quality)best=Math.max(best,weight*quality);
       }
+    }
+    // 元数据都没命中时才用离线拼音索引补充分数，避免盖过标题/标签直接命中。
+    if(!best&&pinyinEntry){
+      const quality=pinyinMatch(pinyinEntry,term);
+      if(quality)best=95*quality;
     }
     if(!best)return -1;
     score+=best;
@@ -508,10 +516,12 @@ export function catalogFacetOptions(assets:readonly CatalogAsset[],filters:Catal
 export type CatalogSort='featured'|'newest'|'az'|'project';
 /** 目录筛选参数；所有字段可省略，分面字段接受单值字符串或字符串数组。 */
 export interface CatalogFilterOptions {
-  category?:string;tag?:FacetValue;style?:FacetValue;technology?:FacetValue;source?:FacetValue;projectId?:FacetValue;
-  reuse?:string;query?:string;favoritesOnly?:boolean;importedOnly?:boolean;curatedOnly?:boolean;sort?:CatalogSort;labels?:CatalogLabels;
+ category?:string;tag?:FacetValue;style?:FacetValue;technology?:FacetValue;source?:FacetValue;projectId?:FacetValue;
+ reuse?:string;query?:string;favoritesOnly?:boolean;importedOnly?:boolean;curatedOnly?:boolean;sort?:CatalogSort;labels?:CatalogLabels;
+ /** 可选的离线拼音索引（仅命令面板按需加载）；缺省不改变原有匹配。 */
+ pinyin?:PinyinIndex|null;
 }
-export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag='',style='',technology='',source='',projectId='',reuse='',query='',favoritesOnly=false,importedOnly=false,curatedOnly=false,sort='featured',labels={}}:CatalogFilterOptions={},favorites:ReadonlySet<string>=new Set<string>()):CatalogAsset[]{
+export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag='',style='',technology='',source='',projectId='',reuse='',query='',favoritesOnly=false,importedOnly=false,curatedOnly=false,sort='featured',labels={},pinyin=null}:CatalogFilterOptions={},favorites:ReadonlySet<string>=new Set<string>()):CatalogAsset[]{
   const terms=tokenizeSearch(query);
   const phrase=terms.join(' ');
   const compactPhrase=phrase.replace(/\s/g,'');
@@ -524,7 +534,7 @@ export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag=
       (curatedOnly&&asset.curated!==true)||
       (reuse&&!matchesReuseFilter(asset,reuse))||
       !matchesFacets(asset))continue;
-    const score=terms.length?assetRelevance(asset,terms,labels,phrase,compactPhrase):0;
+    const score=terms.length?assetRelevance(asset,terms,labels,phrase,compactPhrase,pinyin):0;
     if(score<0)continue;
     matches.push({asset,score});
   }

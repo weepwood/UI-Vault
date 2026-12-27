@@ -68,9 +68,15 @@ try{
   const {emitted:compiledPath,destination}=entry;
   let emitted=await readFile(join(out,compiledPath),'utf8');
   if(compiledPath==='scripts/typed/registry-install.mjs')emitted=emitted.replace('../../src/typed/core/registry-browser.js','../../assets/core/registry-browser.js');
-  // 对外纯函数保留名称，仅压缩空白。内嵌协议另需按行移除 export。
+  // 兼容路径保持 ESM 导出、函数及类名称。较小模块保留只压空白的结果，避免名称辅助函数反而增重。
+  // 内嵌协议另需按行移除 export，仍保持原样。
   if(destination.startsWith('assets/core/')&&destination.endsWith('.js')&&destination!=='assets/core/demo-parameters.js'){
-   emitted=(await transform(emitted,{minifyWhitespace:true,charset:'utf8',target:'es2022'})).code;
+   const options={minifyWhitespace:true,charset:'utf8',target:'es2022'};
+   const [plain,compact]=await Promise.all([
+    transform(emitted,options),
+    transform(emitted,{...options,minifySyntax:true,minifyIdentifiers:true,keepNames:true})
+   ]);
+   emitted=Buffer.byteLength(compact.code)<Buffer.byteLength(plain.code)?compact.code:plain.code;
   }
   if(compiledPath.startsWith('src/typed/')&&!compiledPath.startsWith('src/typed/adapters/'))emitted=liftImports(destination,emitted);
   return {entry,content:generatedHeader+'\n'+emitted};

@@ -47,6 +47,11 @@ test('真实目录和视觉回归压力夹具独立使用 v2，采样跳过预�
   assert.equal(stress.assets[4999].title,'Stress 4999');
   assert.ok(real.assets.every(a=>!a.id.startsWith('stress-')));
   for(const input of [real,stress]){
+    const ids=new Set(input.assets.map(item=>item.id));
+    assert.equal(input.pinyin.size,ids.size);
+    assert.ok([...input.pinyin.keys()].every(id=>ids.has(id)));
+    assert.ok(ids.has(input.pinyinProbe.firstId));
+    assert.ok(!(await startupPayload(input.read)).files.some(f=>f.path==='content/search-pinyin.json'));
     assert.equal(input.manifestFormat,'ui-vault-assets/2');
     const {catalog,search,directory}=computeMetrics({...input,queries:['unknown-zz']},{warmup:1,rounds:2});
     for(const metric of [...Object.values(catalog),search.compute,directory.match,directory.group,directory.candidateCounts]){

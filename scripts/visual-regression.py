@@ -1729,31 +1729,37 @@ def verify_directory_session_and_search_limit(browser, origin):
           const list = document.querySelector('.command-palette-list').getBoundingClientRect();
           return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
         }""")
-        field.press("Control+End")
-        expect(field).to_have_attribute("aria-activedescendant", "command-result-119")
+        total=int("".join(ch for ch in page.locator(".command-palette-count").inner_text() if ch.isdigit()))
+        assert total>240, f"分块渲染验证需要超过 240 条结果，当前 {total}"
         page.set_viewport_size({"width": 320, "height": 640})
-        for count in (180, 240):
+        # 240 条硬上限已移除：每次「显示更多」追加 60 条，直到显示全部结果后按钮消失。
+        shown=120
+        while shown<total:
+            more=page.get_by_role("button",name="显示更多")
             more.focus()
             page.keyboard.press("Enter")
-            expect(page.locator(".compact-search-result")).to_have_count(count)
+            previous=shown
+            shown=min(total,shown+60)
+            expect(page.locator(".compact-search-result")).to_have_count(shown)
             expect(field).to_be_focused()
-            expect(field).to_have_attribute("aria-activedescendant", f"command-result-{count-60}")
-        expect(page.get_by_text("请缩小关键词范围")).to_be_visible()
+            expect(field).to_have_attribute("aria-activedescendant", f"command-result-{previous}")
+        expect(page.locator(".command-palette-more")).to_have_count(0)
+        assert page.locator(".command-palette-pagination").count()==0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
-        page.screenshot(path=str(OUTPUT / "command-search-cap-mobile.png"))
+        page.screenshot(path=str(OUTPUT / "command-search-chunked-mobile.png"))
         for width,height in ((667,300),(390,280)):
             page.set_viewport_size({"width":width,"height":height})
             field.press("Control+Home")
             field.press("Control+End")
-            expect(field).to_have_attribute("aria-activedescendant","command-result-239")
-            page.wait_for_function("""() => {
+            expect(field).to_have_attribute("aria-activedescendant",f"command-result-{total-1}")
+            page.wait_for_function("""(last) => {
               const list=document.querySelector('.command-palette-list').getBoundingClientRect();
-              const row=document.getElementById('command-result-239').getBoundingClientRect();
+              const row=document.getElementById('command-result-'+last).getBoundingClientRect();
               const panel=document.querySelector('.command-palette-panel').getBoundingClientRect();
               const footer=document.querySelector('.command-palette-footer:last-child').getBoundingClientRect();
               return panel.top>=0&&panel.bottom<=innerHeight&&footer.bottom<=panel.bottom
                 &&list.height>=row.height&&row.top>=list.top-1&&row.bottom<=list.bottom+1;
-            }""")
+            }""", arg=total-1)
             page.screenshot(path=str(OUTPUT / f"command-search-short-{width}x{height}.png"))
         page.set_viewport_size({"width":320,"height":640})
         field.fill("bauhaus")
@@ -3807,7 +3813,7 @@ def verify_search_row_continuity(browser, origin):
           const a=el.getAnimations()[0];
           if(!a)throw Error('Retained visible result did not animate');
           a.pause();await a.ready;a.currentTime=0;
-          const rect=el.getBoundingClientRect(),row=el.closest('[role="option"]');
+          const rect=el.getBoundingClientRect(),row=el.closest('[role="gridcell"]');
           const result={first:rect.top,hit:row.getBoundingClientRect().top,
             duration:a.effect.getTiming().duration,parentAnimations:row.getAnimations().length,
             same:row===window.retainedSearchRow};
@@ -3980,6 +3986,128 @@ def verify_search_experience(browser, origin):
         finally:
             context.close()
     print("全局搜索回归通过：桌面/手机居中、搜索结果、键盘操作、清空与第二栏及 iframe 独立。")
+
+
+def verify_search_syntax_and_actions(browser, origin):
+    """搜索 2.0：语法芯片可移除、收藏不关闭面板、目录定位、拼音索引、空结果建议与最近搜索。"""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN",color_scheme="light")
+    try:
+        page=context.new_page()
+        errors=track_page_errors(page)
+        page.goto(origin+"?asset=editor-shell",wait_until="domcontentloaded")
+        field=page.locator("#compact-search-input")
+        dialog=page.locator("#compact-search-dialog")
+        page.locator("#preview-search").click()
+        dialog.wait_for(state="visible")
+        field.fill("type:界面组件 theme:玻璃材质 玻璃")
+        page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length>0")
+        chips=page.locator(".command-palette-token")
+        expect(chips).to_have_count(2)
+        assert chips.all_inner_texts()==["类型 · 界面组件","主题 · 玻璃材质"],chips.all_inner_texts()
+        rows=page.locator(".compact-search-result")
+        typed_count=rows.count()
+        assert page.locator(".command-palette-row-action").count()==typed_count*2,"每个结果行应有两个独立第二动作"
+        assert set(rows.locator(".command-palette-kind").all_inner_texts())=={"界面组件"},"type: 语法未限制结果类型"
+        assert all("玻璃" in text for text in rows.locator(".command-palette-item-label").all_inner_texts()),"字面词未参与交集过滤"
+        # 移除芯片：输入框文本同步去掉该 token，结果放宽但不关闭面板。
+        chips.first.click()
+        expect(chips).to_have_count(1)
+        assert "type:" not in field.input_value() and "theme:玻璃材质" in field.input_value(),field.input_value()
+        page.wait_for_function("(before) => document.querySelectorAll('.compact-search-result').length>=before",arg=typed_count)
+        page.screenshot(path=str(OUTPUT/"search-syntax-chips.png"))
+        # 收藏动作：不关闭面板、更新 aria-pressed 并持久化。
+        field.fill("玻璃材质")
+        page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length>0")
+        first=page.locator(".command-palette-row").filter(has=page.locator(".compact-search-result")).first
+        target_id=first.locator(".compact-search-result").get_attribute("data-command-id")
+        favorite_action=first.locator(".command-palette-row-action").first
+        assert favorite_action.get_attribute("aria-pressed") in ("false",None)
+        favorite_action.click()
+        expect(first.locator(".command-palette-row-action").first).to_have_attribute("aria-pressed","true")
+        assert dialog.is_visible(),"收藏第二动作不应关闭搜索面板"
+        page.wait_for_function("(id) => { try { return JSON.parse(localStorage.getItem('ui-vault-favorites-v1')||'[]').includes(id); } catch { return false; } }",arg=target_id)
+        # 在目录中定位：关闭面板、切到对应预览并在目录中选中/聚焦该行。
+        first.locator(".command-palette-row-action").nth(1).click()
+        dialog.wait_for(state="detached")
+        page.wait_for_function("(id) => document.querySelector('.project-item.is-selected')?.dataset.id===id",arg=target_id)
+        assert page.evaluate("(id) => document.activeElement?.matches('.project-row[data-open]') && document.activeElement.dataset.open===id",target_id),"定位后焦点应在目标目录行"
+        assert f"asset={target_id}" in page.url,"在目录中定位未更新可分享链接"
+        # 拼音：打开面板后按需加载离线索引，ytbl 命中液态玻璃。
+        page.locator("#preview-search").click()
+        dialog.wait_for(state="visible")
+        field.fill("ytbl")
+        page.wait_for_function("() => [...document.querySelectorAll('.compact-search-result .command-palette-item-label')].some(el=>el.textContent.includes('液态玻璃'))",timeout=15000)
+        assert page.locator(".compact-search-result").count()>=1
+        # 空结果建议：纠正错别字后可点击并恢复结果。
+        field.fill("玻璃材制")
+        suggestions=page.locator(".command-palette-suggestion")
+        suggestions.first.wait_for(state="visible")
+        assert 1<=suggestions.count()<=3,suggestions.count()
+        texts=suggestions.all_inner_texts()
+        assert "玻璃材质" in texts,texts
+        page.screenshot(path=str(OUTPUT/"search-empty-suggestions.png"))
+        suggestions.filter(has_text="玻璃材质").first.click()
+        expect(field).to_have_value("玻璃材质")
+        page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length>0")
+        assert page.locator(".command-palette-suggestions").count()==0,"恢复结果后仍显示空结果建议"
+        # 选择结果后记录最近搜索；再次打开显示芯片并可重新应用。
+        field.press("Enter")
+        dialog.wait_for(state="detached")
+        page.locator("#preview-search").click()
+        dialog.wait_for(state="visible")
+        recent=page.locator(".command-palette-recent-chip")
+        recent.first.wait_for(state="visible")
+        assert "玻璃材质" in recent.all_inner_texts(),recent.all_inner_texts()
+        recent.filter(has_text="玻璃材质").first.click()
+        expect(field).to_have_value("玻璃材质")
+        page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length>0")
+        page.screenshot(path=str(OUTPUT/"search-recent.png"))
+        # 手机宽度：芯片与行动作不引起横向滚动。
+        page.set_viewport_size({"width":390,"height":844})
+        field.fill("type:界面组件 玻璃")
+        page.wait_for_function("() => document.querySelectorAll('.compact-search-result').length>0")
+        assert page.locator(".command-palette-token").count()==1
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),"搜索 2.0 面板在手机宽度出现横向滚动"
+        page.screenshot(path=str(OUTPUT/"search-syntax-mobile.png"))
+        # 只让活动行的两个操作进入 Tab 顺序，保留 Enter 原生按钮行为。
+        field.fill("ｔｙｐｅ：界面组件 玻璃")
+        page.locator(".command-palette-token").first.click()
+        expect(field).to_have_value("玻璃")
+        field.fill("command-palette")
+        field.press("ArrowDown")
+        active=page.locator(".compact-search-result[aria-selected=true]")
+        target_id=active.get_attribute("data-command-id")
+        actions=active.locator("..").locator(".command-palette-row-action")
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            if actions.first.evaluate("el=>el===document.activeElement"):break
+        expect(actions.first).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(actions.nth(1)).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("#library-rail.is-open")).to_be_visible()
+        expect(page.locator(f'#gallery [data-open="{target_id}"]')).to_be_focused()
+        page.keyboard.press("Escape")
+        # 在已折叠的分组中定位，目标要重新挂载并获得焦点。
+        page.set_viewport_size({"width":1440,"height":900})
+        if not page.locator("#directory-group").is_visible():
+            if not page.locator(".directory-management summary").is_visible():
+                page.locator(".directory-filter-toggle").click()
+            if not page.locator("#directory-group").is_visible():
+                page.locator(".directory-management summary").click()
+        page.locator("#directory-group").select_option("technology")
+        group=page.locator("#gallery details").first
+        target_id=group.locator("[data-open]").first.get_attribute("data-open")
+        group.locator("summary").click()
+        expect(group).not_to_have_attribute("open","")
+        page.locator("#preview-search").click()
+        field.fill(target_id)
+        page.locator(f'[data-command-id="{target_id}"]').locator("..").locator(".command-palette-row-action").nth(1).click()
+        expect(group.locator(f'[data-open="{target_id}"]')).to_be_focused()
+        assert not errors,"搜索 2.0 脚本异常："+"; ".join(errors)
+    finally:
+        context.close()
+    print("搜索 2.0 回归通过：语法芯片、收藏/定位第二动作、拼音、空结果建议、最近搜索与移动端无溢出。")
 
 
 def verify_material_edit_boundaries(browser, origin):
@@ -4669,6 +4797,7 @@ def main():
                     verify_sidebar_transition_no_reflow,
                     verify_compact_search_and_fixed_icons,
                     verify_search_experience,
+                    verify_search_syntax_and_actions,
                     verify_asset_delivery_labels,
                     verify_search_palette_motion,
                     verify_search_row_continuity,

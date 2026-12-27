@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {FocusEvent as ReactFocusEvent,KeyboardEvent as ReactKeyboardEvent,ReactNode} from 'react';
 import {virtualWindow,virtualScrollAnchor,restoreVirtualScroll} from '../core/virtual-window.js';
 import type {VirtualScrollAnchor} from '../core/virtual-window.js';
@@ -71,7 +71,8 @@ export function VirtualProjectList<T extends {id:string}>({items,jump,selectedId
     const offset=host.current.getBoundingClientRect().top-scrollRoot.getBoundingClientRect().top-scrollRoot.clientTop+scrollRoot.scrollTop;
     scrollRoot.scrollTo({top:offset+index*rowHeight});
   },[jump,items,rowHeight,scrollRoot]);
-  useLayoutEffect(()=>{
+  // 父层先在布局阶段恢复目录的可交互性，再把焦点送入已挂载的目标行。
+  useEffect(()=>{
     const id=pendingFocus.current;
     if(id===null)return;
     const index=items.findIndex(item=>item.id===id);

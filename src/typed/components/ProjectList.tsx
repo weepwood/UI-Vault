@@ -5,11 +5,13 @@ interface RowProps {
  labels:Labels;onSelect:Choose;query?:string|undefined}
 interface ListProps extends RowProps {
  browse?:import('../useCatalogResults.js').Browse|null;
- items:Asset[];selectedId:string|undefined;loading?:boolean;projects?:Project[];groupByProject?:boolean;
- groupBy?:GroupMode;scrollRoot?:HTMLElement|undefined;virtualize?:boolean;density?:string;
+  items:Asset[];selectedId:string|undefined;loading?:boolean;projects?:Project[];groupByProject?:boolean;
+  groupBy?:GroupMode;scrollRoot?:HTMLElement|undefined;virtualize?:boolean;density?:string;
+  /** 从命令面板「在目录中定位」跳转时的一次性滚动/聚焦目标。 */
+  reveal?:{id:string}|null|undefined;
 }
 type Group={id:string;name?:string;project?:Project|null;items:Asset[]};
-type GroupProps=Omit<RowProps,'group'> & Pick<ListProps,'selectedId'|'scrollRoot'|'virtualize'> & {density:string};
+type GroupProps=Omit<RowProps,'group'> & Pick<ListProps,'selectedId'|'scrollRoot'|'virtualize'|'reveal'> & {density:string};
 import {parameterSchemaFor} from '../core/demo-parameters.js';
 import React from 'react';
 import {consolidatedThemeOf} from '../core/catalog-consolidation.js';
@@ -62,8 +64,13 @@ export function ProjectRow({asset,labels,selected,onSelect,query='',position,set
 const MemoProjectRow=React.memo(ProjectRow);
 
 // 原生 details 的 open 属性需要真实受控状态，defaultOpen 不是该元素的标准属性。
-function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,virtualize,density}:GroupProps & {group:Group}){
+function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,virtualize,density,reveal}:GroupProps & {group:Group}){
   const [expanded,setExpanded]=React.useState(true);
+  const [lastReveal,setLastReveal]=React.useState(reveal);
+  if(reveal&&lastReveal!==reveal){
+    setLastReveal(reveal);
+    setExpanded(true);
+  }
   const name=group.name||group.project?.name||'未归组';
   return <details className="asset-project-group" data-group-id={group.id} open={expanded}
     onToggle={event=>setExpanded(event.currentTarget.open)}>
@@ -73,7 +80,7 @@ function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,vi
     </summary>
     <div className="asset-project-items" role="list" aria-label={name+' 的资源'}>
       {expanded&&(virtualize&&scrollRoot&&group.items.length>120
-        ?<VirtualProjectList items={group.items} selectedId={selectedId} scrollRoot={scrollRoot} density={density} grouped
+        ?<VirtualProjectList jump={reveal} items={group.items} selectedId={selectedId} scrollRoot={scrollRoot} density={density} grouped
           renderRow={(asset,index)=><MemoProjectRow asset={asset} labels={labels} selected={asset.id===selectedId}
             onSelect={onSelect} query={query} position={index+1} setSize={group.items.length}/>}/>
         :group.items.map(asset=><MemoProjectRow key={asset.id} asset={asset} labels={labels}
@@ -82,10 +89,21 @@ function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,vi
   </details>;
 }
 // 单个窗口处理超大多分组目录；小目录沿用原生 details 和已有视觉基线。
-function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,density,grouping}:GroupProps & {groups:Group[];scrollRoot:HTMLElement;grouping:string}){
+function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,density,grouping,reveal}:GroupProps & {groups:Group[];scrollRoot:HTMLElement;grouping:string}){
   const [collapsed,setCollapsed]=React.useState(()=>new Set<string>());
+  const [lastReveal,setLastReveal]=React.useState(reveal);
+  if(reveal&&lastReveal!==reveal){
+    setLastReveal(reveal);
+    const target=groups.find(group=>group.items.some(item=>item.id===reveal.id));
+    if(target&&collapsed.has(target.id)){
+      const next=new Set(collapsed);
+      next.delete(target.id);
+      setCollapsed(next);
+    }
+  }
+  const jump=React.useMemo(()=>reveal?{id:'asset:'+reveal.id}:null,[reveal]);
   const rows=React.useMemo(()=>groupedVirtualRows<Asset,Group>(groups,collapsed),[groups,collapsed]);
-  return <VirtualProjectList items={rows} selectedId={'asset:'+selectedId} scrollRoot={scrollRoot} density={density} sessionKey={query?'':'group-'+grouping}
+  return <VirtualProjectList jump={jump} items={rows} selectedId={'asset:'+selectedId} scrollRoot={scrollRoot} density={density} sessionKey={query?'':'group-'+grouping}
     renderRow={row=>row.kind==='group'
       ?<div role="listitem" className="virtual-group-heading"><button type="button" className="asset-project-summary"
           aria-expanded={!collapsed.has(row.group.id)} aria-label={(row.group.name||row.group.project?.name||'未归组')+'，'+row.group.items.length+' 条资源'}
@@ -99,17 +117,18 @@ function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,densi
 }
 const SKELETON_ROWS=[0,1,2,3,4,5,6];
 
-export function ProjectList({items,browse,labels,selectedId,onSelect,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable'}:ListProps){
+export function ProjectList({items,browse,labels,selectedId,onSelect,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable',reveal=null}:ListProps){
   const grouping=groupByProject?'project':groupBy;
   const groups=React.useMemo(()=>grouping==='none'?[]:grouping==='project'?groupAssetsByProject(items,projects):groupCatalogAssets(items,grouping,{projects,labels}),[items,grouping,projects,labels]);
-  const jump=browse?.jump;
+  const jump=reveal??browse?.jump;
   const windowed=virtualize&&scrollRoot&&items.length>120;
-  React.useLayoutEffect(()=>{
-    if(!jump||windowed||!scrollRoot)return;
+  // 等工作台父层移除搜索遮罩和移动抽屉的 inert。尚未挂载的虚拟行由对应窗口定位。
+  React.useEffect(()=>{
+    if(!jump||!scrollRoot||(windowed&&grouping==='none'))return;
     const button=scrollRoot.querySelector<HTMLElement>('[data-open="'+CSS.escape(jump.id)+'"]');
     button?.scrollIntoView({block:'nearest'});
     button?.focus({preventScroll:true});
-  },[jump,windowed,scrollRoot]);
+  },[jump,windowed,scrollRoot,grouping]);
   function similarProps(asset:Asset){
     if(!browse)return {};
     return {group:browse.heads.get(asset.id),expanded:browse.expanded.has(asset.id),
@@ -121,9 +140,9 @@ export function ProjectList({items,browse,labels,selectedId,onSelect,query='',lo
     <span className="project-skeleton-lines"><span/><span/></span>
   </div>)}</>;
   if(grouping!=='none'){
-    if(virtualize&&scrollRoot&&items.length>=1000&&groups.length>=8)return <GroupedWindow key={grouping} grouping={grouping} groups={groups} labels={labels} selectedId={selectedId} onSelect={onSelect} query={query} scrollRoot={scrollRoot} density={density}/>;
+    if(virtualize&&scrollRoot&&items.length>=1000&&groups.length>=8)return <GroupedWindow reveal={reveal} key={grouping} grouping={grouping} groups={groups} labels={labels} selectedId={selectedId} onSelect={onSelect} query={query} scrollRoot={scrollRoot} density={density}/>;
     return <>{groups.map(group=>
-      <AssetProjectGroup key={grouping+':'+group.id} group={group} labels={labels}
+      <AssetProjectGroup reveal={reveal&&group.items.some(item=>item.id===reveal.id)?reveal:null} key={grouping+':'+group.id} group={group} labels={labels}
         selectedId={selectedId} onSelect={onSelect} query={query}
         scrollRoot={scrollRoot} virtualize={virtualize} density={density}/>)}</>;
   }

@@ -337,7 +337,7 @@ test('W10 全局搜索独立于收藏筛选，快捷键、清空、选择和最�
   assert.equal(rows[1].getAttribute('aria-selected'),'true');
   assert.equal(input.getAttribute('aria-activedescendant'),rows[1].id);
   enterText(input,'beta');
-  const result=get('[role=option][data-command-id=beta]');
+  const result=get('[role=gridcell][data-command-id=beta]');
   assert.equal(all('[data-command-id]').length,1);
   assert.equal(result.getAttribute('aria-selected'),'true');
   assert.equal(input.getAttribute('aria-activedescendant'),result.id);
@@ -365,7 +365,7 @@ test('W10 全局搜索独立于收藏筛选，快捷键、清空、选择和最�
   fire(document,'keydown',{key:'k',metaKey:true});
   assert.equal(get('#preview-search').getAttribute('aria-expanded'),'true');
   assert.equal(get('#compact-search-input').value,'');
-  assert.equal(get('[role=group][aria-label="最近打开"] [data-command-id]').dataset.commandId,'beta');
+  assert.equal(get('[role=rowgroup][aria-label="最近打开"] [data-command-id]').dataset.commandId,'beta');
   await click('[aria-label="关闭全局搜索"]');
   assert.equal(get('#preview-search').getAttribute('aria-expanded'),'false');
   await new Promise(resolve=>window.requestAnimationFrame(resolve));

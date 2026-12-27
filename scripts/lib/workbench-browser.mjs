@@ -2,7 +2,7 @@
 // 仅供 measure-workbench.mjs 显式启用。Playwright 的响应夹具不监听端口，也不访问外网。
 import {createRequire} from 'node:module';
 import {resolve,extname} from 'node:path';
-import {distribution,origin} from './workbench-baseline.mjs';
+import {distribution,origin,pinyinPath} from './workbench-baseline.mjs';
 
 export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',offline:true};
 export const browserSampling={coldContexts:3,warmup:1,rounds:5};
@@ -60,10 +60,13 @@ export function installObservers(){
   },true);
 }
 
-async function searchTimings(page,probes){
+async function searchTimings(page,probes,pinyinProbe){
   const input=page.locator('#compact-search-input');
   const samples=[];
   await page.locator('#preview-search').click();
+  // 先确认运行时已经消费索引；仅等待响应到达会把解码和 React 更新混入采样。
+  await input.fill(pinyinProbe.query);
+  await page.waitForFunction(id=>document.querySelector('[data-command-index="0"]')?.dataset.commandId===id,pinyinProbe.firstId);
   for(let round=-browserSampling.warmup;round<browserSampling.rounds;round++){
     for(const {query,firstId} of probes){
       await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
@@ -170,7 +173,7 @@ export async function cancellation(page,current,previous){
 
 async function runScenario(browser,data,row){
   const targets=data.switchIds.map(id=>data.assets.find(asset=>asset.id===id));
-  const allowed=new Set([...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
+  const allowed=new Set([pinyinPath,...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
     'content/preview-health.json','assets/source-highlight-worker.js',...targets.flatMap(a=>[a.preview,a.designGuidePath])]);
   const cold=[],errors=[];
   const result=row.browser={status:'running',switches:[],errors};
@@ -203,7 +206,7 @@ async function runScenario(browser,data,row){
       await page.locator('#preview-favorite').click();
       await page.waitForSelector('#preview-favorite[aria-pressed="true"]');
       result.afterFavorite=await frameState(page);
-      result.inputToRender=await searchTimings(page,row.search.queries);
+      result.inputToRender=await searchTimings(page,row.search.queries,data.pinyinProbe);
       result.afterSearch=await frameState(page);
       await switchAssets(page,targets,result.switches);
       result.cancellation=await cancellation(page,targets.at(-1),targets.at(-2));

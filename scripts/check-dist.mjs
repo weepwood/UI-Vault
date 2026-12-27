@@ -10,8 +10,9 @@ await assert.rejects(stat(join(out,'assets/core/workbench-state.d.ts')),{code:'E
 for(const path of EXCLUDED_CORE_MODULES){
   await assert.rejects(lstat(join(out,path)),{code:'ENOENT'},'不得发布历史兼容模块：'+path);
 }
-const {errors,items}=await inspectCatalog();
+const {errors,items,pinyinManifest}=await inspectCatalog();
 if(errors.length)throw Error(errors.join('\n'));
+assert.equal(await readFile(join(out,'content/search-pinyin.json'),'utf8'),pinyinManifest.trimEnd(),'发布拼音索引与权威条目不一致');
 const paths=['index.html','settings.html','favicon.svg','assets/app.js','assets/styles.css','assets/core/catalog.js','assets/core/render.js','assets/core/favorites.js','assets/core/dropdown.js','assets/react-workbench.js','assets/source-highlight-worker.js','assets/vendor/Prism-LICENSE.txt','assets/vendor/Layout-motion-LICENSE.txt','assets/showcase/workbench-system.js','assets/showcase/interaction-examples.js','assets/core/workbench-state.js','assets/core/workbench-router.js','assets/ui/controls.css','assets/ui/dropdown.css','assets/ui/project-row.css','assets/ui/dialog.css','assets/ui/preview-toolbar.css','content/assets.json','content/projects.json','content/preview-health.json','content/categories.json'];
 for(const a of items){
   if(a.source==='local'){paths.push(a.preview);if(a.copyable!==false)paths.push(a.code);if(a.publish)paths.push(...a.publish);if(a.sourceFiles)paths.push(...a.sourceFiles.map(file=>file.path));if(a.designGuidePath)paths.push(a.designGuidePath);for(const version of a.versions||[]){paths.push(version.preview,version.code,version.designGuidePath);}}

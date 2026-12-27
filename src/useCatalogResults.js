@@ -71,6 +71,7 @@ export function useCatalogResults(state, selector) {
             });
         }
         return { ...index, groups, sections, expanded, allOpen, toggle, jump: jump?.index === index ? jump : null,
+            clearJump() { setJump(null); },
             locate(id) { toggle(id, true); setJump({ id, index }); },
             toggleAll() { setExpanded(allOpen ? new Set() : new Set(index.heads.keys())); } };
     }, [index, expanded, jump]);

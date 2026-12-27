@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { virtualWindow, virtualScrollAnchor, restoreVirtualScroll } from '../../assets/core/virtual-window.js';
 import { readDirectoryAnchor, saveDirectoryAnchor } from '../../assets/core/directory-session.js';
 export function VirtualProjectList({ items, jump, selectedId, scrollRoot, density, renderRow, grouped = false, sessionKey = '' }) {
@@ -72,7 +72,8 @@ export function VirtualProjectList({ items, jump, selectedId, scrollRoot, densit
         const offset = host.current.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - scrollRoot.clientTop + scrollRoot.scrollTop;
         scrollRoot.scrollTo({ top: offset + index * rowHeight });
     }, [jump, items, rowHeight, scrollRoot]);
-    useLayoutEffect(() => {
+    // 父层先在布局阶段恢复目录的可交互性，再把焦点送入已挂载的目标行。
+    useEffect(() => {
         const id = pendingFocus.current;
         if (id === null)
             return;

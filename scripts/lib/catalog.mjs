@@ -9,6 +9,7 @@ import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
 import {readMetadataDirectory,readMetadataJson} from './metadata-source.mjs';
+import {buildSearchPinyinIndex} from './search-pinyin.mjs';
 import {replaceCatalogManifests} from './catalog-write.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -265,19 +266,25 @@ export async function inspectCatalog({checkGenerated=true}={}) {
     if(entry.curated && safeRelativePath(entry.tuningGuide,'docs/') && !(await safeExistingFile(entry.tuningGuide)))errors.push(path+': 找不到精调指南 '+entry.tuningGuide);
   }
   const manifest=formatManifest(items);
+  const pinyinManifest=errors.length?'':JSON.stringify(buildSearchPinyinIndex(items))+'\n';
   if(checkGenerated&&errors.length===0) {
+    try {
+      const actual=normalizeEol(await readFile(join(ROOT,'content','search-pinyin.json'),'utf8'));
+      if(actual!==pinyinManifest)errors.push('content/search-pinyin.json 与独立资产元数据不同步：请运行 npm run catalog:sync');
+    } catch {errors.push('缺少 content/search-pinyin.json：请运行 npm run catalog:sync');}
     try {
       const actual=normalizeEol(await readFile(MANIFEST_PATH,'utf8'));
       if(actual!==manifest) errors.push('content/assets.json 与独立资产元数据不同步：请运行 node scripts/catalog.mjs sync');
     } catch { errors.push('缺少 content/assets.json：请运行 node scripts/catalog.mjs sync'); }
   }
-  return {errors,items,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest};
+  return {errors,items,pinyinManifest,categories:source.categories,projects:projectsResult.projects,projectManifest:projectsResult.manifest,manifest};
 }
 // Validate both source sets before writing either generated manifest.
 export async function syncCatalogManifests() {
   const result=await inspectCatalog({checkGenerated:false});
   if(result.errors.length)throw Error(result.errors.join('\n'));
   await replaceCatalogManifests(join(ROOT,'content'),[
+    {name:'search-pinyin.json',contents:result.pinyinManifest},
     {name:'projects.json',contents:result.projectManifest},{name:'assets.json',contents:result.manifest}
   ]);
   return {projects:result.projects.length,assets:result.items.length};

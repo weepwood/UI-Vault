@@ -105,6 +105,7 @@ for(const [failure,file,problem,message,entry] of [
     const errors=t.mock.method(console,'error',()=>{});
     const {find,checkContext}=await mountCatalog(t,route,(path,signal)=>{
       requests.push({path,signal});
+      if(path==='search-pinyin.json')return new Response('',{status:404});
       if(!retrying&&path===file)return problem?problem():pending.promise;
       return Response.json(manifests[path]);
     });
@@ -127,7 +128,7 @@ for(const [failure,file,problem,message,entry] of [
       input=find('#compact-search-dialog input');
       enterText(input,sample.title);
       assert.match(find('.command-palette-problem').textContent,message);
-      assert.equal(find('#compact-search-dialog [role=option]'),null);
+      assert.equal(find('#compact-search-dialog [data-command-id]'),null);
     }
     const button=find(buttons[entry]);
     retrying=true;
@@ -142,7 +143,8 @@ for(const [failure,file,problem,message,entry] of [
       await act(async()=>pending.resolve(Response.json([null])));
     }
     checkContext();
-    assert.deepEqual(requests.slice(paths.length).map(r=>r.path).sort(),paths);
+    // 打开命令面板另取一次可选拼音索引。缺失时继续使用元数据，不参与目录重试。
+    assert.deepEqual(requests.slice(paths.length).map(r=>r.path).sort(),search?[...paths,'search-pinyin.json']:paths);
     assert.equal(find('#preview-title').textContent,sample.title);
     assert.equal(find('#preview-stage iframe').getAttribute('src'),new URL(variant.preview,location.href).href);
     if(search){
@@ -158,6 +160,7 @@ test('目录有效但深链接失效时提供搜索，不重试目录或跳到�
   const requests=[];
   const {find,checkContext}=await mountCatalog(t,'/?asset=retired',path=>{
     requests.push(path);
+    if(path==='search-pinyin.json')return new Response('',{status:404});
     return Response.json(manifests[path]);
   });
   assert.equal(find('#preview-title').textContent,'未找到项目');
@@ -166,7 +169,7 @@ test('目录有效但深链接失效时提供搜索，不重试目录或跳到�
   assert.equal(search.textContent,'搜索项目');
   fire(search,'click');
   assert.ok(find('#compact-search-dialog input'));
-  assert.deepEqual(requests.sort(),paths);
+  assert.deepEqual(requests.sort(),[...paths,'search-pinyin.json']);
   checkContext();
 });
 

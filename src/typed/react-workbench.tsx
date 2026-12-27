@@ -13,10 +13,11 @@ export {ProjectRow,ProjectList,CategoryNavigation};
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useWorkbench} from './useWorkbench.js';
 import {useCommandPalette} from './useCommandPalette.js';
-import {addCommandRecent,searchCommandAssets} from './core/global-search.js';
+import {addCommandRecent,searchCommandAssets,suggestSearchQueries} from './core/global-search.js';
+import {parseSearchQuery,EMPTY_PARSED_QUERY} from './core/search-query.js';
 import {ListControls} from './components/ListControls.jsx';
 import {QuickFilters} from './components/QuickFilters.jsx';
-import {REUSE_FILTERS} from './core/catalog.js';
+import {REUSE_FILTERS,filterAssets} from './core/catalog.js';
 import {createPortal} from 'react-dom';
 import {Icon as UIIcon} from './components/WorkbenchSelect.jsx';
 import {componentFamilyOf,relatedComponentAssets} from './core/component-families.js';
@@ -35,10 +36,11 @@ import {getExternalLinkNotice} from './core/external-link-message.js';
 import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from './core/sidebar-collapse.js';
 
 const EMPTY_PALETTE_RESULTS=Object.freeze([]);
+const EMPTY_PALETTE_SUGGESTIONS=Object.freeze([]);
 function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const app=useWorkbench();
   const {state,filtered,browse,facets,filteredActive,previewHealthSnapshot,notice,noticeRevision,notify,openView,
-    selectAsset,filter,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
+    selectAsset,filter,changeSearch,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
     copyText,copyLink,copySource,retryCatalog}=app;
   const [fullDirectory,setFullDirectory]=useState(false);
@@ -144,11 +146,46 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     });
   },[menu,settingsActive]);
   const {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,paletteQuery,setPaletteQuery,
-    commandRecent,setCommandRecent,openPalette,closePalette,finishSearchExit}=useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,closeDirectoryAndRestoreFocus});
-  const paletteItems=useMemo(
-    ()=>searchMounted?searchCommandAssets(state.assets,paletteQuery,state.labels):EMPTY_PALETTE_RESULTS,
-    [searchMounted,state.assets,paletteQuery,state.labels]
+    commandRecent,setCommandRecent,recentSearches,rememberSearch,pinyinIndex,openPalette,closePalette,finishSearchExit}=useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,closeDirectoryAndRestoreFocus});
+  const [revealTarget,setRevealTarget]=useState<{id:string}|null>(null);
+  const paletteParsed=useMemo(
+    ()=>searchMounted?parseSearchQuery(paletteQuery,state.labels,state.assets.length?state.assets:undefined):EMPTY_PARSED_QUERY,
+    [searchMounted,paletteQuery,state.labels,state.assets]
   );
+  const paletteItems=useMemo(
+    ()=>searchMounted?searchCommandAssets(state.assets,paletteQuery,state.labels,{
+      favorites:state.favorites,pinyin:pinyinIndex,parsed:paletteParsed
+    }):EMPTY_PALETTE_RESULTS,
+    [searchMounted,state.assets,paletteQuery,state.labels,state.favorites,pinyinIndex,paletteParsed]
+  );
+  const paletteSuggestions=useMemo(
+    ()=>searchMounted&&paletteQuery.trim()&&!state.loading&&!state.error&&!paletteItems.length
+      ?suggestSearchQueries(state.assets,paletteQuery,state.labels,{favorites:state.favorites,pinyin:pinyinIndex},paletteParsed)
+      :EMPTY_PALETTE_SUGGESTIONS,
+    [searchMounted,paletteQuery,state.loading,state.error,paletteItems,paletteParsed,state.assets,state.labels,state.favorites,pinyinIndex]
+  );
+  // 在目录中定位：关闭面板、回到目录并清除会隐藏目标的查询/筛选，再选中并滚动到该行。
+  const locatePaletteItem=useCallback((id:string)=>{
+    closePalette(false);
+    if(state.view!=='library')openView('library');
+    if(state.query)changeSearch('');
+    const visibleWithoutQuery=filterAssets(state.assets,{
+      category:state.category,tag:state.tag,style:state.style,technology:state.technology,source:state.source,
+      projectId:state.projectId,reuse:state.reuse,query:'',favoritesOnly:state.favoritesOnly,
+      importedOnly:state.importedOnly,curatedOnly:state.curatedOnly,sort:state.sort,labels:state.labels
+    },state.favorites).some(item=>item.id===id);
+    if(!visibleWithoutQuery)reset();
+    browse?.clearJump();
+    selectAsset(id);
+    if(mobile)menu(true);
+    else setNavCollapsed(false);
+    setRevealTarget({id});
+  },[closePalette,state,openView,changeSearch,reset,browse,selectAsset,mobile,menu]);
+  useEffect(()=>{
+    if(!revealTarget)return;
+    const frame=requestAnimationFrame(()=>setRevealTarget(null));
+    return ()=>cancelAnimationFrame(frame);
+  },[revealTarget]);
 
   useEffect(()=>{
     const onToggle=()=>{
@@ -289,10 +326,13 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     {searchMounted&&createPortal(
       <CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen}
         motionInput={searchInputMode} onExitComplete={finishSearchExit}
-        value={paletteQuery} onChange={setPaletteQuery}
+        value={paletteQuery} onChange={setPaletteQuery} queryText={paletteParsed.text} tokens={paletteParsed.tokens}
+        suggestions={paletteSuggestions} recentSearches={recentSearches} favorites={state.favorites}
         items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent}
         error={state.error} onRetry={retryCatalog}
+        onToggleFavorite={favorite} onLocate={locatePaletteItem} onApplySearch={setPaletteQuery}
         onClose={closePalette} onChoose={id=>{
+          if(paletteQuery.trim())rememberSearch(paletteQuery);
           setCommandRecent(ids=>addCommandRecent(id,ids));
           closePalette(false);
           if(state.view!=='library')openView('library');
@@ -309,7 +349,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       selectedId={selected?.id} onSelect={onSelect} query={state.query}
       projects={state.projects} groupByProject={state.sort==='project'} groupBy={state.groupBy}
       scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
-      loading={state.loading}/>,nodes.gallery)}
+      loading={state.loading} reveal={revealTarget}/>,nodes.gallery)}
     {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
       loading={state.loading} error={state.error}
       previewMode={state.previewSize} customWidth={state.customWidth}

@@ -76,6 +76,7 @@ export function useCatalogResults(state:WorkbenchSession,selector?:ReturnType<ty
       });
     }
     return {...index,groups,sections,expanded,allOpen,toggle,jump:jump?.index===index?jump:null,
+      clearJump(){setJump(null);},
       locate(id:string){toggle(id,true);setJump({id,index});},
       toggleAll(){setExpanded(allOpen?new Set():new Set(index.heads.keys()));}
     };

@@ -30,6 +30,7 @@ export declare function useCatalogResults(state: WorkbenchSession, selector?: Re
                 parents: Map<string, string>;
             };
         } | null;
+        clearJump(): void;
         locate(id: string): void;
         toggleAll(): void;
         heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>>;

@@ -8,12 +8,15 @@ import {cssReferences,pageReferences} from './site-entries.mjs';
 import {moduleReferences} from './module-graph.mjs';
 import {encodeAssetManifest,decodeAssetManifest} from '../../assets/core/catalog-manifest.js';
 import {catalogFacetOptions,createCatalogFacetMatcher,filterAssets,validateRuntimeCatalog} from '../../assets/core/catalog.js';
+import {buildSearchPinyinIndex} from './search-pinyin.mjs';
+import {decodePinyinIndex} from '../../assets/core/search-pinyin.js';
 import {searchCommandAssets} from '../../assets/core/global-search.js';
 import {groupCatalogAssets} from '../../assets/core/projects.js';
 import {aiContextPlan,loadAIContext} from '../../assets/core/ai-context.js';
 
 export const origin='https://ui-vault.invalid/';
 export const sampling={warmup:2,rounds:10};
+export const pinyinPath='content/search-pinyin.json';
 const manifests=['content/assets.json','content/categories.json','content/projects.json'];
 const digest=data=>createHash('sha256').update(data).digest('hex');
 
@@ -78,6 +81,7 @@ export async function startupPayload(read){
 export async function datasets(mode){
   const root=await realpath(mode==='dist'?join(ROOT,'dist'):ROOT);
   const [source,categories,projects]=await Promise.all(manifests.map(path=>localFile(root,path)));
+  const pinyinFile=await localFile(root,pinyinPath);
   const real=decodeAssetManifest(JSON.parse(source));
   if(real.some(item=>item.privateSnapshot||item.privateLive||item.id.startsWith('private-')))throw Error('拒绝测量私有目录');
   const synthetic=syntheticAssets(real);
@@ -87,8 +91,15 @@ export async function datasets(mode){
     const assets=decodeAssetManifest(encoded);
     validateRuntimeCatalog(assets,cats,projectList);
     const labels=Object.fromEntries(cats.map(c=>[c.id,c.label]));
-    const read=path=>path===manifests[0]?manifest:localFile(root,path);
-    return {kind,raw,read,assets,labels,queries,technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
+    // 拼音只在打开搜索后请求，不计入首屏。压力目录不能借用真实目录的索引。
+    const index=kind==='real'?pinyinFile:Buffer.from(JSON.stringify(buildSearchPinyinIndex(assets)));
+    const pinyin=decodePinyinIndex(JSON.parse(index));
+    if(!pinyin)throw Error('拼音测量索引无效');
+    const probe=kind==='real'?'ytbl':pinyin.get('stress-0')[1].slice(0,19);
+    const firstId=searchCommandAssets(assets,probe,labels,{pinyin})[0]?.id;
+    if(!firstId||searchCommandAssets(assets,probe,labels).length)throw Error('预热词应仅通过拼音命中');
+    const read=path=>path===manifests[0]?manifest:path===pinyinPath?index:localFile(root,path);
+    return {kind,raw,read,assets,labels,queries,pinyin,pinyinProbe:{query:probe,firstId},technology,aiIds,switchIds,manifestFormat:encoded.format??'v1'};
   };
   return [
     make('real',source,['glass','液态','React','command palette','布局','unknown-zz'],'React',
@@ -106,7 +117,7 @@ function timed(samples,fn,record){
   return result;
 }
 
-export function computeMetrics({raw,assets,labels,queries,technology},options=sampling){
+export function computeMetrics({raw,assets,labels,queries,technology,pinyin},options=sampling){
   const parse=[],decode=[],validate=[],match=[],counts=[],group=[];
   const search=queries.map(query=>({query,times:[]}));
   const ordered=filterAssets(assets,{labels});
@@ -118,7 +129,7 @@ export function computeMetrics({raw,assets,labels,queries,technology},options=sa
     const decoded=timed(decode,()=>decodeAssetManifest(encoded),record);
     timed(validate,()=>validateRuntimeCatalog(decoded,categories,projects),record);
     for(const probe of search){
-      probe.hits=timed(probe.times,()=>searchCommandAssets(assets,probe.query,labels),record);
+      probe.hits=timed(probe.times,()=>searchCommandAssets(assets,probe.query,labels,{pinyin}),record);
     }
     matches=timed(match,()=>ordered.filter(createCatalogFacetMatcher(selected)),record);
     facets=timed(counts,()=>catalogFacetOptions(ordered,selected),record);

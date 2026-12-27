@@ -20,6 +20,10 @@ interface ListProps extends RowProps {
     scrollRoot?: HTMLElement | undefined;
     virtualize?: boolean;
     density?: string;
+    /** 从命令面板「在目录中定位」跳转时的一次性滚动/聚焦目标。 */
+    reveal?: {
+        id: string;
+    } | null | undefined;
 }
 import React from 'react';
 export declare function ProjectRow({ asset, labels, selected, onSelect, query, position, setSize, group, expanded, child, onToggle }: RowProps & {
@@ -28,5 +32,5 @@ export declare function ProjectRow({ asset, labels, selected, onSelect, query, p
     position?: number;
     setSize?: number;
 }): React.JSX.Element;
-export declare function ProjectList({ items, browse, labels, selectedId, onSelect, query, loading, projects, groupByProject, groupBy, scrollRoot, virtualize, density }: ListProps): React.JSX.Element;
+export declare function ProjectList({ items, browse, labels, selectedId, onSelect, query, loading, projects, groupByProject, groupBy, scrollRoot, virtualize, density, reveal }: ListProps): React.JSX.Element;
 export {};
