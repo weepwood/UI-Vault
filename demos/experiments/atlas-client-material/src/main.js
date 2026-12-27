@@ -26,7 +26,7 @@ import '@material/web/labs/navigationbar/navigation-bar.js';
 import '@material/web/labs/navigationtab/navigation-tab.js';
 import '@material/web/menu/menu.js';
 import '@material/web/menu/menu-item.js';
-import '@material/web/list/list.js';
+// 由列表项内的原生按钮接收 Tab 焦点。外层列表不再设置第二组漫游焦点。
 import '@material/web/list/list-item.js';
 import '@material/web/divider/divider.js';
 import '@material/web/dialog/dialog.js';
@@ -69,6 +69,17 @@ Promise.all([
   const componentLinks = $$('.component-link');
   const sectionLinks = $$('[data-section-link]');
   if (summary) summary.textContent = `${examples.length} 个组件`;
+  function resetSearch() {
+    if (!search) return;
+    search.value = '';
+    search.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+  search?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && search.value && !event.isComposing) {
+      event.preventDefault();
+      resetSearch();
+    }
+  });
   search?.addEventListener('input', () => {
     const query = String(search.value ?? '').trim().toLocaleLowerCase();
     let visible = 0;
@@ -78,9 +89,12 @@ Promise.all([
       example.hidden = !matches;
       if (matches) visible += 1;
     });
-    sections.forEach((section) => {
+    sections.forEach((section, index) => {
       section.hidden = !$$('.component-example:not([hidden])', section).length;
+      const tab = categoryTabs?.children[index];
+      if (tab) tab.disabled = section.hidden;
     });
+    $('#no-examples').hidden = visible > 0;
     componentLinks.forEach((link) => {
       const target = $(link.getAttribute('href'));
       link.hidden = Boolean(target?.hidden);
@@ -123,11 +137,22 @@ Promise.all([
   });
 
   const segmented = $$('.segmented-showcase md-outlined-segmented-button');
-  segmented.forEach((button, index) => button.addEventListener('click', () => {
+  segmented.forEach((button) => button.addEventListener('click', () => {
     segmented.forEach((item) => { item.selected = item === button; });
-    $('#view-message').textContent = `当前视图：${button.textContent.trim()}`;
-    announce(`已切换到${button.textContent.trim()}视图`);
+    $('#view-message').textContent = `当前视图：${button.label}`;
+    announce(`已切换到${button.label}视图`);
   }));
+
+  $$('md-text-button[data-example]').forEach((item) => {
+    item.addEventListener('click', () => {
+      const target = document.getElementById(item.dataset.example);
+      if (!target) return;
+      if (target.hidden) resetSearch();
+      target.tabIndex = -1;
+      target.focus({preventScroll: true});
+      target.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+    });
+  });
 
   const demoTabs = $('#demo-tabs');
   const tabDescriptions = [
