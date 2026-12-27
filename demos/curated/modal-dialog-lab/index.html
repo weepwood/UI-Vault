@@ -164,7 +164,7 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;tran
     <form id="editForm" novalidate>
       <div class="field" id="nameField">
         <label for="nameInput">显示名称（必填）</label>
-        <input id="nameInput" name="name" value="虚构用户" autocomplete="off">
+        <input id="nameInput" name="name" aria-describedby="nameError" value="虚构用户" autocomplete="off">
         <p class="err" id="nameError" role="alert">名称不能为空。</p>
       </div>
       <div class="field">
@@ -355,7 +355,17 @@ document.getElementById("nestedDiscard").addEventListener("click",()=>{
   if(focusStack.length)closeTopDialog("放弃修改连带关闭");
 });
 document.getElementById("confirmOk").addEventListener("click",()=>closeTopDialog("确认删除（演示）"));
-document.getElementById("editForm").addEventListener("submit",event=>{
+const editForm=document.getElementById("editForm");
+let savedProfile={name:document.getElementById("nameInput").value,role:document.getElementById("roleSelect").value};
+function resetProfile(){
+  const input=document.getElementById("nameInput");
+  input.value=savedProfile.name;
+  document.getElementById("roleSelect").value=savedProfile.role;
+  input.removeAttribute("aria-invalid");
+  document.getElementById("nameField").classList.remove("has-error");
+}
+document.getElementById("triggerEdit").addEventListener("click",resetProfile);
+function saveProfile(event){
   event.preventDefault();
   const input=document.getElementById("nameInput");
   const field=document.getElementById("nameField");
@@ -365,8 +375,11 @@ document.getElementById("editForm").addEventListener("submit",event=>{
     return;
   }
   field.classList.remove("has-error");input.removeAttribute("aria-invalid");
+  savedProfile={name:input.value.trim(),role:document.getElementById("roleSelect").value};
   closeTopDialog("保存成功（演示）");
-});
+}
+editForm.addEventListener("submit",saveProfile);
+document.getElementById("formSave").addEventListener("click",saveProfile);
 document.getElementById("initialFocus").addEventListener("change",e=>{PARAMS.initialFocus=e.target.value;});
 document.getElementById("backdropClose").addEventListener("change",e=>{PARAMS.backdropClose=e.target.checked;});
 document.getElementById("trapStrict").addEventListener("change",e=>{

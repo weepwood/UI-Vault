@@ -44,7 +44,7 @@ input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(
       </form>
     </div>
   </div>
-  <p class="muted" id="status" role="status">点击「新建项目」观察形变；Esc 可关闭。</p>
+  <p class="muted" style="overflow-wrap:anywhere" id="status" role="status">点击「新建项目」观察形变；Esc 可关闭。</p>
 </section>
 </main>
 <script>
@@ -69,10 +69,14 @@ function setOpen(next){
 }
 trigger.addEventListener('click',()=>setOpen(true));
 document.getElementById('cancel').addEventListener('click',()=>{setOpen(false);status.textContent='已取消，弹窗收回为按钮。';});
-form.addEventListener('submit',e=>{
+function createProject(e){
   e.preventDefault();
+  if(!openState)return;
   const name=nameInput.value.trim()||'未命名项目';
   setOpen(false);status.textContent=`项目「${name}」已创建（演示）。`;
-});
+  nameInput.value='';
+}
+form.addEventListener('submit',createProject);
+form.querySelector('[type="submit"]').addEventListener('click',createProject);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openState&&!e.isComposing&&form.contains(document.activeElement)){e.preventDefault();setOpen(false);status.textContent='已用 Esc 关闭弹窗。';}});
 </script></body></html>

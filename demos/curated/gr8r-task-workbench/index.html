@@ -91,6 +91,9 @@ dialog{border:1px solid var(--line);border-radius:13px;background:var(--surface)
 .rail-nav button{width:100%}.segmented button{gap:5px}
 .heading>.primary .lucide-demo-icon{width:15px;height:15px}
 @media(max-width:620px){.heading>.primary{white-space:nowrap}}
+#task-error{display:none;color:var(--ink);font-size:13px}
+#task-title[aria-invalid="true"] + #task-error{display:block}
+.task-title,.board-item strong{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body data-theme="light" data-accent="indigo" data-density="comfortable">
@@ -119,7 +122,7 @@ dialog{border:1px solid var(--line);border-radius:13px;background:var(--surface)
  </main>
  <aside class="inspector" aria-label="样式调节"><h2>外观调节 / 设计 Token</h2><div class="field"><label for="theme">界面主题</label><select id="theme"><option value="light">浅色</option><option value="dark">深色</option></select></div><div class="field"><span id="accent-label" style="color:var(--muted);font-size:11px">强调色</span><div class="swatches" role="group" aria-labelledby="accent-label"><button data-accent="indigo" aria-label="蓝紫" aria-pressed="true" style="--swatch:#5362ce"></button><button data-accent="teal" aria-label="蓝绿" aria-pressed="false" style="--swatch:#18776e"></button><button data-accent="rose" aria-label="玫红" aria-pressed="false" style="--swatch:#a83a64"></button><button data-accent="graphite" aria-label="石墨" aria-pressed="false" style="--swatch:#54534f"></button></div></div><div class="field"><label for="density">信息密度</label><select id="density"><option value="comfortable">标准</option><option value="compact">紧凑</option></select></div><div class="field"><label for="radius">圆角 <output id="radius-output">10px</output></label><input type="range" id="radius" min="2" max="18" value="10"></div><p class="hint">调参仅作用于当前页面。要永久修改，请直接调整本 Demo 文件顶部的 CSS 变量。设计来源：gr8r-studio-ui。</p></aside>
 </div>
-<dialog id="create-dialog" aria-label="创建任务"><form id="task-form" method="dialog"><h2>新建任务</h2><label>任务名称<input id="task-title" name="title" maxlength="90" autocomplete="off" required placeholder="例如：复核表单焦点状态"></label><label>优先级<select name="priority"><option value="普通">普通</option><option value="重要">重要</option></select></label><div class="dialog-actions"><button type="button" class="secondary" id="cancel-task"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
+<dialog id="create-dialog" aria-label="创建任务"><form id="task-form" method="dialog"><h2>新建任务</h2><label>任务名称<input id="task-title" name="title" aria-describedby="task-error" maxlength="90" autocomplete="off" required placeholder="例如：复核表单焦点状态"><span id="task-error" role="alert">请填写任务名称</span></label><label>优先级<select name="priority"><option value="普通">普通</option><option value="重要">重要</option></select></label><div class="dialog-actions"><button type="button" class="secondary" id="cancel-task"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
   <path d="m6 6 12 12" /></svg><span>取消</span></button><button type="submit" class="primary"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
   <path d="M12 5v14" /></svg><span>添加任务</span></button></div></form></dialog>
 <div class="toast" role="status" id="toast" aria-live="polite"></div>
@@ -140,16 +143,44 @@ function badge(priority){const el=document.createElement('span');el.className='t
 function drawList(items){const root=$('task-list');root.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent='没有符合条件的任务，可尝试调整筛选。';root.append(p);return}for(const item of items){const row=document.createElement('label');row.className='task-row';const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.done;cb.dataset.id=String(item.id);cb.setAttribute('aria-label','完成：'+item.title);const title=document.createElement('span');title.className='task-title'+(item.done?' done':'');title.textContent=item.title;row.append(cb,title,badge(item.priority));root.append(row)}}
 function drawBoard(items){const root=$('task-board');root.replaceChildren();for(const [done,title] of [[false,'待处理'],[true,'已完成']]){const col=document.createElement('section');col.className='board-col';const head=document.createElement('h3');head.textContent=title+' · '+items.filter(t=>t.done===done).length;col.append(head);for(const item of items.filter(t=>t.done===done)){const card=document.createElement('div');card.className='board-item';const text=document.createElement('strong');text.textContent=item.title;const meta=document.createElement('small');meta.textContent=item.priority;const button=document.createElement('button');button.type='button';button.dataset.toggle=String(item.id);button.textContent=done?'设为未完成':'标记已完成';card.append(text,meta,button);col.append(card)}root.append(col)}}
 function render(){const items=visibleTasks(),done=tasks.filter(x=>x.done).length,open=tasks.length-done;$('count-all').textContent=String(tasks.length);$('count-done').textContent=String(done);$('count-open').textContent=String(open);$('visible-count').textContent='('+items.length+')';for(const [key,count] of [['all',tasks.length],['done',done],['open',open]])$('progress-'+key).style.width=(tasks.length?Math.round(count/tasks.length*100):0)+'%';$('task-list').hidden=view!=='list';$('task-board').hidden=view!=='board';if(view==='list')drawList(items);else drawBoard(items);$('only-open').setAttribute('aria-pressed',String(onlyOpen));}
-function toggle(id){const item=tasks.find(t=>t.id===id);if(!item)return;item.done=!item.done;render();notice(item.done?'任务已完成':'任务已恢复')}
+function toggle(id){
+  const item=tasks.find(t=>t.id===id);if(!item)return;
+  const index=visibleTasks().indexOf(item);
+  item.done=!item.done;
+  render();
+  const remaining=visibleTasks();
+  const next=remaining.includes(item)?item:remaining[Math.min(index,remaining.length-1)];
+  const target=view==='list'?$('task-list').querySelector('[data-id="'+next?.id+'"]')
+    :$('task-board').querySelector('[data-toggle="'+next?.id+'"]');
+  (target||$('only-open')).focus({preventScroll:false});
+  notice(item.done?'任务已完成':'任务已恢复');
+}
 $('task-list').addEventListener('change',event=>{const id=Number(event.target.dataset.id);if(id)toggle(id)});
 $('task-board').addEventListener('click',event=>{const id=Number(event.target.dataset.toggle);if(id)toggle(id)});
 $('task-search').addEventListener('input',render);$('only-open').addEventListener('click',()=>{onlyOpen=!onlyOpen;render()});$('nav-focus').addEventListener('click',()=>{onlyOpen=true;render();$('task-search').focus()});
 document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{view=button.dataset.view;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render()}));
 const dialog=$('create-dialog');function openDialog(){dialog.showModal();$('task-title').focus()}$('new-task').addEventListener('click',openDialog);$('nav-create').addEventListener('click',openDialog);$('cancel-task').addEventListener('click',()=>dialog.close());
-$('task-form').addEventListener('submit',event=>{event.preventDefault();const title=$('task-title').value.trim();if(!title){$('task-title').focus();return}tasks.unshift({id:nextId++,title,priority:document.querySelector('[name="priority"]').value,done:false});dialog.close();event.currentTarget.reset();onlyOpen=false;render();notice('已新增任务')});
+const taskForm=$('task-form');
+function createTask(event){
+  event.preventDefault();
+  const field=$('task-title');
+  const title=field.value.trim();
+  if(!title){field.setAttribute('aria-invalid','true');field.focus();return;}
+  tasks.unshift({id:nextId++,title,priority:taskForm.elements.priority.value,done:false});
+  const search=$('task-search');
+  const changed=!title.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase());
+  if(changed)search.value='';
+  dialog.close();
+  render();
+  notice(changed?'已新增任务，已清空不匹配的搜索':'已新增任务');
+}
+taskForm.addEventListener('submit',createTask);
+taskForm.querySelector('button[type="submit"]').addEventListener('click',createTask);
+$('task-title').addEventListener('input',()=> $('task-title').removeAttribute('aria-invalid'));
+dialog.addEventListener('close',()=>{taskForm.reset();$('task-title').removeAttribute('aria-invalid');});
 $('theme').addEventListener('change',event=>document.body.dataset.theme=event.target.value);
 $('density').addEventListener('change',event=>document.body.dataset.density=event.target.value);
-document.querySelectorAll('[data-accent]').forEach(button=>button.addEventListener('click',()=>{document.body.dataset.accent=button.dataset.accent;document.querySelectorAll('[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))}));
+document.querySelectorAll('.swatches button[data-accent]').forEach(button=>button.addEventListener('click',()=>{document.body.dataset.accent=button.dataset.accent;document.querySelectorAll('.swatches button[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))}));
 $('radius').addEventListener('input',event=>{const value=Number(event.target.value);document.documentElement.style.setProperty('--radius',value+'px');$('radius-output').textContent=value+'px'});
 document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();$('task-search').focus()}});
 render();

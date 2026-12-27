@@ -189,7 +189,12 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
                 (index + (event.key === 'ArrowDown' ? 1 : -1) + VIEWPORT_PRESETS.length) % VIEWPORT_PRESETS.length;
         buttons.current[next]?.focus({ preventScroll: true });
     }
-    return <div id="viewport-controls" className={'viewport-controls' + (expanded ? ' is-expanded' : '')} role="group" aria-label="模拟预览设备" hidden={!visible} ref={root} onKeyDown={keys} onPointerDownCapture={event => { lastPointer.current = event.pointerType === 'touch' ? 'touch' : 'pointer'; }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget))
+    return <div id="viewport-controls" className={'viewport-controls' + (expanded ? ' is-expanded' : '')} role="group" aria-label="模拟预览设备" hidden={!visible} ref={root} onKeyDown={keys} onPointerDownCapture={event => { lastPointer.current = event.pointerType === 'touch' ? 'touch' : 'pointer'; }} onMouseDown={event => {
+            // WebKit 点击按钮时会先让输入框失焦，relatedTarget 为空，导致菜单在 click 前关闭。
+            if (event.button === 0 && event.currentTarget.contains(document.activeElement) &&
+                event.target.closest('button'))
+                event.preventDefault();
+        }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget))
         setExpanded(false, lastPointer.current); }}>
     <button type="button" id="viewport-current" className="viewport-current" ref={trigger} aria-expanded={expanded ? 'true' : 'false'} aria-controls="viewport-options" aria-label={'当前预览：' + current.name + '，点击选择设备'} title={current.name + (selectedWidth ? ' · ' + selectedWidth + ' px' : ' · 填满可用区域')} onClick={event => setExpanded(state => !state, inputFor(event))}>
       <span id="viewport-current-icon" className="viewport-current-icon" aria-hidden="true">
@@ -218,7 +223,7 @@ export function ViewportSwitcher({ mode = 'fluid', customWidth = DEFAULT_CUSTOM_
             <input id="viewport-custom-input" type="number" inputMode="numeric" min={MIN_CUSTOM_WIDTH} max={MAX_CUSTOM_WIDTH} step="1" value={draft} aria-invalid={attempted && !valid ? 'true' : 'false'} aria-describedby="viewport-width-range" onChange={event => editDraft(event.target.value)}/>
             <span aria-hidden="true">px</span>
           </div>
-          <button type="submit" className="viewport-custom-apply" disabled={!valid}>应用</button>
+          <button type="submit" className="viewport-custom-apply" onClick={applyCustom} disabled={!valid}>应用</button>
         </div>
         <small id="viewport-width-range" className={attempted && !valid ? 'is-invalid' : ''}>
           {attempted && !valid ? '请输入 320–2560 之间的整数' : '支持 320–2560 px'}
