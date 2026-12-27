@@ -93,6 +93,9 @@ npm run check                 # 完整本地检查，额外含构建与发布目
 | 日常迭代 | `npm run check:fast` | 类型与生成一致性、资产协议、Node 测试、设计审计和 ESLint |
 | 完整本地检查 | `npm run check` | 包含快速检查的全部项目，另执行 `npm run build` 和 `node scripts/check-dist.mjs` |
 | 正式发布的浏览器验收 | 构建完成后另跑 `npm run visual:test` 和 `python scripts/release-browser-audit.py` | Chromium 视觉与交互回归、WebKit 冒烟、axe 无障碍检查和报告复核 |
+| 本地资产与附加版本巡检 | 构建后运行 `npm run demos:audit` | 离线沙箱检查 320、390、768、1024、1440 宽度的页面溢出、运行异常、减少动效和部分键盘交互 |
+
+可用 `npm run demos:audit -- animated-breadcrumb screenshot-beautify-lab --browser webkit` 单独检查资产，用 `资产 ID/版本 ID` 指定版本。Chromium 加 `--axe 1024` 扫描对应宽度并报告问题，加 `--strict-axe` 则任何规则违规都使本次命令失败。报告写入 `visual-output/demo-previews.json`。巡检禁止访问外网，外部字体使用本机回退。自动化的首屏检查不能覆盖每个操作状态，交互用例见报告中的 `interactions`。
 
 前两条命令都不运行发布浏览器验收。浏览器环境需安装 [视觉测试依赖](scripts/requirements-visual.txt) 及 Playwright 的 Chromium 和 WebKit，具体步骤见 [发布工作流](.github/workflows/deploy.yml)。不要自动接受新基线。axe 报告中的非阻断项仍需逐项复核。
 

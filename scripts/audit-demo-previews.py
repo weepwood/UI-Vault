@@ -1,0 +1,242 @@
+"""Exercise the published local catalog, including alternate versions, inside isolated frames.
+
+Build first. No third-party requests are allowed. This checks initial layout, runtime
+errors and continuous CSS motion, not the appearance of every interaction. Pass
+--axe WIDTH for a separate WCAG scan at one of the requested widths.
+"""
+import argparse
+import asyncio
+import json
+import re
+import subprocess
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.async_api import async_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+AXE = ROOT / "node_modules/axe-core/axe.min.js"
+WIDTHS = (320, 390, 768, 1024, 1440)
+MANIFEST = """
+import {readFileSync} from 'node:fs';
+import {decodeAssetManifest} from './assets/core/catalog-manifest.js';
+const assets=decodeAssetManifest(JSON.parse(readFileSync('dist/content/assets.json','utf8')));
+const entries=assets.filter(a=>a.source==='local').flatMap(a=>[
+  [a.id,a.preview], ...(a.versions||[]).map(v=>[a.id+'/'+v.id,v.preview])
+]);
+console.log(JSON.stringify(entries));
+"""
+# Use the minimum public sandbox. Do not inject CSS or relax iframe permissions.
+HOST = """<!doctype html><meta charset="utf-8">
+<style>body{margin:0}iframe{width:100vw;height:100vh;display:block;border:0}</style>
+<iframe sandbox="allow-scripts" title="本地预览"></iframe>"""
+MEASURE = """() => {
+  const root=document.documentElement;
+  const loops=document.getAnimations().filter(a=>a.playState==='running'&&
+    a.effect?.getTiming().iterations===Infinity);
+  return {width:root.clientWidth,overflow:root.scrollWidth-root.clientWidth,
+    loops:loops.slice(0,5).map(a=>a.animationName||a.id||'Web Animation')};
+}"""
+SCAN = """async () => {
+  const result=await axe.run(document,{iframes:false,preload:false,resultTypes:['violations'],
+    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+  return result.violations.map(v=>({id:v.id,impact:v.impact,count:v.nodes.length,
+    examples:v.nodes.slice(0,4).map(n=>({target:n.target,reason:n.failureSummary}))}));
+}"""
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def end_headers(self):
+        # Match the public font responses for opaque frames on the published site.
+        if self.path.startswith("/assets/fonts/") and self.path.endswith(".woff2"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
+
+async def exercise(frame, asset_id):
+    """Verify real behavior along paths where a fitting page can still be broken."""
+    if asset_id == "animated-breadcrumb":
+        fold = frame.locator(".cfold")
+        await fold.press("ArrowDown")
+        await expect(frame.get_by_role("menuitem").first).to_be_focused()
+        await frame.get_by_role("menuitem").first.press("End")
+        await expect(frame.get_by_role("menuitem").last).to_be_focused()
+        await frame.get_by_role("menuitem").last.press("Escape")
+        await expect(fold).to_be_focused()
+        await fold.press("Enter")
+        await frame.get_by_role("menuitem").first.press("Enter")
+        await expect(frame.locator("[aria-current=page]")).to_be_focused()
+        await expect(frame.locator("#fullpath")).to_have_text("首页 / 项目")
+        await frame.locator("#reset").click()
+    elif asset_id == "screenshot-beautify-lab":
+        choices = frame.locator("#ratioChips button")
+        await expect(choices.first).to_be_visible()
+        for index in range(await choices.count()):
+            button = choices.nth(index)
+            await button.press("Enter")
+            await expect(button).to_be_focused()
+            for key in ("Home", "End"):
+                await frame.locator("#paddingRange").press(key)
+                assert await frame.evaluate("""()=>{
+                    const shot=document.querySelector('#shot').getBoundingClientRect();
+                    const canvas=document.querySelector('#canvas').getBoundingClientRect();
+                    const [w,h]=document.querySelector('#exportReadout strong').textContent.split('×').map(Number);
+                    return w>0 && h>0 && Math.abs(canvas.height-canvas.width*h/w)<1 &&
+                      Math.abs(shot.width-canvas.width*1280/w)<1 &&
+                      Math.abs(shot.height-canvas.height*800/h)<1 &&
+                      Math.abs(shot.x+shot.right-canvas.x-canvas.right)<1 &&
+                      Math.abs(shot.y+shot.bottom-canvas.y-canvas.bottom)<1;
+                }"""), f"截图偏离成图比例 {index}, {key}"
+    elif asset_id == "pose-reference-lab":
+        stage = frame.locator("#stage-art")
+        first = await stage.inner_html()
+        await frame.locator("#next-btn").click()
+        await expect(stage.locator("svg")).to_be_visible()
+        assert first != await stage.inner_html(), "姿势未更新"
+        # Invalid SVG coordinates cause console diagnostics, not pageerror events.
+        assert await stage.locator("path[stroke-width='10']").evaluate(
+            "(p)=>p.getTotalLength()>0"), "颈部路径未绘制"
+    elif asset_id == "dock-magnify-lab":
+        dock = frame.locator("#dockStage")
+        assert await dock.evaluate("""e=>{
+          const r=e.getBoundingClientRect(), slots=[...e.querySelectorAll('.slot')];
+          return slots.length>0 && slots.every(s=>{
+            const b=s.getBoundingClientRect();return b.left>=r.left && b.right<=r.right;
+          });
+        }"""), "图标越过工具坞边框"
+    elif asset_id == "logo-loop-lab":
+        await expect(frame.locator("#logoLoop")).to_have_class(
+            re.compile(r"\bstatic\b"))
+        assert await frame.locator("#logoLoop").evaluate(
+            "e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1"
+        ), "静态 Logo 容器未包住所有项"
+    else:
+        return False
+    return True
+
+
+async def inspect(browser, origin, asset_id, path, args, axe):
+    errors = []
+    result = {"id": asset_id, "path": path, "errors": errors, "layouts": []}
+    width = args.widths[0]
+    async with await browser.new_context(
+        viewport={"width": width, "height": 844}, reduced_motion="reduce",
+        color_scheme=args.scheme, locale="zh-CN"
+    ) as context:
+        async def route_local(route):
+            if route.request.url == origin + "_demo-host":
+                await route.fulfill(content_type="text/html; charset=utf-8", body=HOST)
+            elif route.request.url.startswith(origin):
+                await route.continue_()
+            else:
+                result["offlineRequests"] = result.get("offlineRequests", 0) + 1
+                await route.abort()
+
+        await context.route("**/*", route_local)
+        page = await context.new_page()
+        page.set_default_timeout(12000)
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
+        page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and m.text.startswith("Error: <") else None)
+        try:
+            await page.goto(origin + "_demo-host")
+            frame = page.frames[-1]
+            response = await frame.goto(origin + path, wait_until="load")
+            assert response and response.ok, "未加载入口"
+            await frame.evaluate("()=>document.fonts.ready")
+            await expect(frame.locator("body")).to_be_visible()
+            for width in args.widths:
+                await page.set_viewport_size({"width": width, "height": 844})
+                # Allow resize observers, debounced columns and layout to settle.
+                await page.wait_for_timeout(180)
+                layout = await frame.evaluate(MEASURE)
+                result["layouts"].append(layout)
+                if layout["width"] != width or layout["overflow"] > 1 or layout["loops"]:
+                    errors.append(f"{width}px {layout}")
+                if width == args.axe:
+                    await frame.evaluate(axe)
+                    result["violations"] = await frame.evaluate(SCAN)
+                if width == 320 and await exercise(frame, asset_id):
+                    result["interaction"] = True
+                if width == 1440 and asset_id == "animated-breadcrumb":
+                    await expect(frame.locator(".cfold")).to_have_count(0)
+                    await frame.locator("#wrange").press("Home")
+                    await expect(frame.locator(".cfold")).to_be_visible()
+                    await frame.locator("#wrange").press("End")
+                    await expect(frame.locator(".cfold")).to_have_count(0)
+        except Exception as error:
+            errors.append(f"{type(error).__name__}: {error}")
+    if errors:
+        print(asset_id, *errors[:3], flush=True)
+    return result
+
+
+async def audit(entries, origin, args):
+    axe = AXE.read_text(encoding="utf-8") if args.axe else ""
+    async with async_playwright() as pw:
+        async with await getattr(pw, args.browser).launch() as browser:
+            slots = asyncio.Semaphore(args.jobs)
+
+            async def run(entry):
+                async with slots:
+                    try:
+                        return await asyncio.wait_for(inspect(browser, origin, *entry, args, axe), timeout=90)
+                    except Exception as error:
+                        return {"id": entry[0], "path": entry[1], "layouts": [],
+                                "errors": [f"{type(error).__name__}: {error}"]}
+
+            return await asyncio.gather(*(run(entry) for entry in entries))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ids", nargs="*", help="asset-id or asset-id/version-id")
+    parser.add_argument("--widths", type=int, nargs="+", default=WIDTHS)
+    parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--scheme", choices=("light", "dark"), default="light")
+    parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
+    parser.add_argument("--axe", type=int, metavar="WIDTH", help="report WCAG findings at WIDTH")
+    parser.add_argument("--strict-axe", action="store_true", help="fail for any axe violation")
+    parser.add_argument("--output", type=Path, default=ROOT / "visual-output/demo-previews.json")
+    args = parser.parse_args()
+    if (args.axe is not None and args.axe not in args.widths) or (args.strict_axe and not args.axe):
+        parser.error("choose --axe from --widths when scanning WCAG")
+    entries = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", MANIFEST], cwd=ROOT, encoding="utf-8"))
+    if args.ids:
+        entries = [e for e in entries if e[0] in args.ids]
+        if missing := set(args.ids) - {e[0] for e in entries}:
+            parser.error(f"unknown local entries: {sorted(missing)}")
+    if not entries:
+        parser.error("empty catalog")
+    handler = partial(QuietHandler, directory=str(DIST))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            results = asyncio.run(audit(entries, f"http://127.0.0.1:{server.server_port}/", args))
+        finally:
+            server.shutdown()
+            thread.join()
+    report = {
+        "browser": args.browser, "scheme": args.scheme, "widths": args.widths,
+        "total": len(results), "layouts": sum(len(r["layouts"]) for r in results),
+        "failed": [r["id"] for r in results if r["errors"]],
+        "interactions": [r["id"] for r in results if r.get("interaction")],
+        "axeWidth": args.axe, "axeScanned": sum("violations" in r for r in results),
+        "axeAffected": sum(bool(r.get("violations")) for r in results),
+    }
+    print(json.dumps(report, ensure_ascii=False))
+    args.output.parent.mkdir(exist_ok=True, parents=True)
+    args.output.write_text(json.dumps({**report, "results": results}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return int(bool(report["failed"] or args.strict_axe and report["axeAffected"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
