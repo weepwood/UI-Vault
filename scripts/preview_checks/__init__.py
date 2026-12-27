@@ -37,6 +37,7 @@ CHECKS = {
     "continuous-progress-panel": pickers.verify_continuous_progress_panel,
     "count-badge-lab": feedback.verify_count_badge,
     "cylinder-carousel": motion.verify_cylinder_carousel,
+    "dance-course-lab": appointments.verify_dance_course,
     "dashboard-overview-page": motion.verify_tabular_views,
     "data-table-sortable": navigation.verify_data_table_sortable,
     "date-input-lab": controls.verify_date_and_time,
