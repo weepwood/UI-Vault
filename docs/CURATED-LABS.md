@@ -43,7 +43,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 已实现：八组可操作 Demo、模式选择与键盘导航、筛选、主题切换、数字变化、模拟通知、进度任务、输入与停止、危险确认和 Toast。
 - 优先精调：导航指示器动态布局、下拉菜单空间、在 390px 以下的卡片排列、减少动效和多次快速交互。
 - 授权边界：参考的是交互设计方向，**没有复制、移植或重新分发 Rare UI 组件源码**；页面内保留原项目显著署名。Rare UI 限制组件本身的再分发，参见其 [LICENSE](https://github.com/swamimalode07/rare-ui/blob/main/LICENSE)。
-- 目前仅完成静态语法及资产检查，不将这些结果称为浏览器视觉验收。
+- [32 个组件的学习索引](../demos/curated/rare-interactions/DESIGN.md#rare-ui-组件学习索引)按五组整理了上游链接和交互检查问题。公开预览只运行本站的八组示例，无需启动本地服务。
 
 ## 5. [命令面板](../demos/curated/command-palette/index.html)
 
