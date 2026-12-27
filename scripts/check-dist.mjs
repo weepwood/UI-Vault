@@ -24,7 +24,7 @@ for(const shard of detailShards)paths.push('content/'+shard.name);
 for(const p of new Set(paths))assert.ok((await stat(join(out,p))).isFile(),'缺失发布文件：'+p);
 
 // Product boundary: legacy engineering outputs and private snapshots must not be published.
-for(const path of ['registry','content/knowledge-index.json','content/project-health.json','downloads/ui-foundation-kit-project.zip','demos/private-registry']){
+for(const path of ['registry','content/knowledge-index.json','content/project-health.json','downloads/ui-foundation-kit-project.zip','demos/private-registry','subprojects/rare-ui-study','scripts/serve-rare-ui-study.mjs']){
   await assert.rejects(stat(join(out,path)),{code:'ENOENT'},'不得发布历史工程制品或私有数据：'+path);
 }
 const previewHealth=JSON.parse(await readFile(join(out,'content/preview-health.json'),'utf8'));
