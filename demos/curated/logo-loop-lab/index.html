@@ -7,26 +7,26 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一条（横向）或一列（纵向，限高 300px）
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一条（横向）或一列（纵向，限高 320px）
    Logo 带，单个 Logo 是「字母标圆片 + 品牌名」的本地虚构品牌，无图片、无网络。
-   无缝口径：Logo 序列复制两份并排，loopOffset 是唯一位移状态，呈现位移 = loopOffset 对单份总长取模；
+   无缝口径：Logo 原序列两侧各放一份不可 Tab 的副本，loopOffset 是唯一位移状态，呈现位移 = loopOffset 对单份总长取模；
    单份总长由 DOM 实测回填（measureSet），增删 Logo 或改间距后重测并经 reanchor 保相位（同 marquee 口径）。
-   减速口径（本实验与走马灯的分工）：悬停/聚焦不暂停，而是把目标速度系数降到 0.12——当前系数 speedFactor
-   每帧向目标以 0.06 的比例逼近（缓动减速、缓动回速），所以进出悬停是「滑行」感而不是开关感；
+   减速口径（本实验与走马灯的分工）：悬停或聚焦整带时目标速度系数降到 0.12——当前系数 speedFactor
+   按真实帧间隔向目标逼近（60 Hz 下每帧 0.06），所以进出悬停是「滑行」感而不是开关感；
    读数 speedFactor 实时呈现，可核对它是否平滑逼近目标。手动暂停是独立的一路（按钮），与减速分开计数。
    方向口径：横向（左/右）与纵向（上/下）共用同一 loopOffset 与取模逻辑，纵向时轨道转 90° 排布
    （flex-direction:column + 对高度取模）；切换方向只改呈现映射，不动 loopOffset。
    呈现口径：单个 Logo 默认灰度（filter: grayscale(1) + opacity .78——首轮打磨截图发现 .55 在白底上过淡、
    带子近乎空白，故把不透明度下限抬到 .78 保可读，灰度口径不变），指针悬停或键盘聚焦到它时
-   恢复彩色并放大 1.06——聚焦单个 Logo 同时触发整带减速（focusin 冒泡到带容器）。
+   恢复彩色并放大 1.06——键盘聚焦单个 Logo 时居中定格，离开后恢复原相位。
    两侧渐隐用 mask 线性渐变（边缘 12% 淡出），纵向时 mask 方向随之旋转。
    参数口径：speed 20–200px/s、gap 16–64px、Logo 尺寸 40–72px 只经 setter 写入；改 gap/尺寸后重测单份总长并 reanchor。
-   减少动效口径：prefers-reduced-motion 时不自动滚动，序列静态换行呈现（只呈现第一份），减速/暂停口径保留；
+   减少动效口径：prefers-reduced-motion 时不自动滚动，序列静态换行呈现（只呈现第一份），暂停状态保留，静态时不排帧；
    CSS 侧 @media (prefers-reduced-motion: reduce) 关掉单个 Logo 的过渡。
    与 marquee-lab 的区别：对方是公告文本、三路暂停（停/走开关）；本实验是品牌 Logo、悬停减速（滑行逼近），
    且多一条纵向轴。与 word-rotate-lab 的区别：对方是索引式整词切换，本实验是连续位移取模。
    数据边界：品牌名与字母标为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -46,19 +46,24 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.band{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;position:relative}
+.band{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;overflow:clip;position:relative}
 .band.h{height:132px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .band.v{height:320px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent)}
-.track{display:flex;width:max-content;will-change:transform;align-items:center;height:100%}
+.track{display:flex;width:max-content;position:relative;align-items:center;height:100%}
 .band.v .track{flex-direction:column;width:100%;height:max-content}
-.set{display:flex;align-items:center}
+.set{display:flex;align-items:center;flex:none;gap:var(--gap);padding-right:var(--gap)}
+.band.v .set{padding:0 0 var(--gap)}
 .band.v .set{flex-direction:column;width:100%}
 .logo{display:flex;align-items:center;gap:10px;padding:6px 4px;filter:grayscale(1);opacity:.78;transition:filter 160ms ease,opacity 160ms ease,transform 160ms ease;cursor:pointer;background:none;border:0;font:inherit;color:inherit}
-.logo:hover,.logo:focus-visible{filter:none;opacity:1;transform:scale(1.06)}
-.mark{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none}
+.logo[aria-pressed="true"]{background:var(--hl);box-shadow:0 0 0 1px var(--accent);border-radius:9px}
+.logo:focus-visible{outline-offset:4px;border-radius:9px;transition:none}
+.logo:hover,.logo:focus-visible,.logo[aria-pressed="true"]{filter:none;opacity:1;transform:scale(1.06)}
+.mark{width:var(--size);height:var(--size);font-size:calc(var(--size) * .42);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#10131c;font-weight:800;flex:none}
 .logo b{font-size:16px;white-space:nowrap}
 .band.static{height:auto;mask-image:none;-webkit-mask-image:none;padding:14px}
-.band.static .set{min-width:0;flex-wrap:wrap;justify-content:center;row-gap:12px}
+.band.static .set{flex:0 1 auto;max-width:100%;padding:0;flex-wrap:wrap;justify-content:center;row-gap:var(--gap)}
+.band.static .track{justify-content:center}
+.band.static.v .set{align-items:center}
 .band.static .logo{max-width:100%}
 .band.static .logo b{white-space:normal;overflow-wrap:anywhere}
 .band.static .track{flex-wrap:wrap;width:auto;height:auto;transform:none!important}
@@ -71,12 +76,16 @@ footer a{color:var(--accent)}
 }
 .row:has(> label + input[type="range"]){display:grid;grid-template-columns:1fr auto;gap:0 10px}
 .row>label+input[type="range"]{grid-area:2/1/auto/-1;min-width:0;width:100%;margin-inline:0;height:28px}
+.selection{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;font-size:13px;color:var(--muted);margin:10px 0 0}
+.selection b{color:var(--accent)}
+button.act:disabled{color:var(--muted);cursor:default}
+@media(prefers-reduced-motion:reduce){.logo:hover,.logo:focus-visible,.logo[aria-pressed=true]{transform:none}}
 </style>
 </head>
 <body>
 <main>
   <h1>Logo 轮播 · 无缝横滚、悬停减速与方向口径</h1>
-  <p class="sub">参考 React Bits 的 LogoLoop 交互方向独立重实现：品牌 Logo 序列无缝循环，悬停不是暂停而是缓动减速到 12%（滑行感），单个 Logo 悬停/聚焦时由灰度恢复彩色。横/纵双方向共用同一位移状态，速度系数实时可读。</p>
+  <p class="sub">参考 React Bits 的 LogoLoop 交互方向独立重实现：品牌 Logo 序列无缝循环，悬停时逐渐减速至 12%，键盘聚焦单个 Logo 时居中定格。横/纵双方向共用同一位移状态，速度系数实时可读。</p>
   <div class="grid">
     <section class="card" aria-label="控制与读数">
       <h2>控制</h2>
@@ -110,16 +119,16 @@ footer a{color:var(--accent)}
         <div><b id="statLoops">0</b><span>累计圈数</span></div>
         <div><b id="statSet">—</b><span>单份总长 setLength</span></div>
       </div>
-      <div class="feedback" id="feedback">把指针停在带子上：速度系数会从 1.00 平滑滑到 0.12，而不是啪地停住；移开后同样平滑回速。</div>
-      <p class="muted">减速与暂停分开：减速是悬停/聚焦的系数逼近，暂停是按钮的硬开关，两者同时生效时以暂停为准。</p>
+      <div class="feedback" id="feedback"></div>
+      <p class="muted">手动暂停会保留当前位置。切换方向或尺寸后，轮播从同一进度继续。</p>
     </section>
     <section class="card" aria-label="舞台">
       <h2>舞台</h2>
       <div class="band h" id="logoLoop" tabindex="0" aria-label="Logo 轮播带，聚焦时减速">
         <div class="track" id="loopTrack"></div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：Tab 可逐个聚焦 Logo（聚焦即减速且该 Logo 恢复彩色）；读屏有静态品牌名单（见源码 sr-only 段落，此处不重复朗读滚动中的副本）。</p>
-      <p class="sr-only">品牌名单：云岭、北屿、青禾、星野、澜山、白鹭、栖凤、归朴（均为虚构品牌）。</p>
+      <p class="muted" style="margin-top:10px">用 Tab 逐项查看。轮播时，聚焦的品牌会居中定格。点按或回车标记品牌，再选一次取消。</p>
+      <p class="selection"><b role="status" id="selected">未标记品牌</b><span>8 个虚构品牌</span></p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -135,59 +144,70 @@ footer a{color:var(--accent)}
    呈现位移 = loopOffset 对 setLength 取模，横向写 translateX、纵向写 translateY，符号由 direction 决定。 */
 const DT_CLAMP=100;
 const SLOW_FACTOR=0.12;
-const BRANDS=[['云','#0ea5e9','云岭'],['北','#6366f1','北屿'],['青','#22c55e','青禾'],['星','#f59e0b','星野'],['澜','#06b6d4','澜山'],['白','#ec4899','白鹭'],['栖','#8b5cf6','栖凤'],['归','#f97316','归朴']];
-const state={loopOffset:0,loops:0,speedFactor:1,hovering:false,paused:false,direction:'left',speed:80,gap:36,size:52,setLength:1,timeMs:0,reduced:false};
+const BRANDS=[['云','#0ea5e9','云岭'],['北','#818cf8','北屿'],['青','#22c55e','青禾'],['星','#f59e0b','星野'],['澜','#06b6d4','澜山'],['白','#ec4899','白鹭'],['栖','#a78bfa','栖凤'],['归','#f97316','归朴']];
+const state={loopOffset:0,loops:0,speedFactor:1,hovering:false,paused:false,direction:'left',speed:80,gap:36,size:52,setLength:1,timeMs:0,reduced:false,reading:null};
 const el=id=>document.getElementById(id);
 const band=el('logoLoop'),track=el('loopTrack');
 function buildSets(){
-  track.innerHTML='';
-  ['set-a','set-b'].forEach(cls=>{
+  // 可访问的一组在中间，键盘定格第一或最后一项时两侧也有相邻标志。
+  for(const cls of ['set-b','set-a','set-b']){
     const set=document.createElement('div');
     set.className='set '+cls;
     if(cls==='set-b')set.setAttribute('aria-hidden','true');
     BRANDS.forEach(([ch,color,name])=>{
       const b=document.createElement('button');
-      b.type='button';b.className='logo';
-      b.style.marginRight=state.direction==='up'||state.direction==='down'?'0':state.gap+'px';
-      b.style.marginBottom=state.direction==='up'||state.direction==='down'?state.gap+'px':'0';
+      b.type='button';b.className='logo';b.dataset.brand=name;
+      b.setAttribute('aria-pressed','false');
       const m=document.createElement('span');m.className='mark';m.textContent=ch;
-      m.style.background=color;m.style.width=state.size+'px';m.style.height=state.size+'px';m.style.fontSize=Math.round(state.size*0.42)+'px';
+      m.setAttribute('aria-hidden','true');m.style.background=color;
       const t=document.createElement('b');t.textContent=name;
-      b.appendChild(m);b.appendChild(t);
-      if(cls==='set-b')b.tabIndex=-1;
+      b.append(m,t);
+      if(cls==='set-b'){
+        b.tabIndex=-1;
+        b.addEventListener('mousedown',e=>e.preventDefault());
+      }
       set.appendChild(b);
     });
     track.appendChild(set);
-  });
-  measureSet();
+  }
 }
 function measureSet(){
+  if(state.reduced)return;
   const first=track.querySelector('.set-a');
-  if(!first)return;
-  const vertical=state.direction==='up'||state.direction==='down';
-  const len=vertical?first.offsetHeight:first.offsetWidth;
+  const len=isVertical()?first.offsetHeight:first.offsetWidth;
   if(len>0&&len!==state.setLength){reanchor(state.setLength,len);state.setLength=len;}
 }
-function reanchor(oldLen,newLen){if(oldLen>0)state.loopOffset=state.loopOffset*newLen/oldLen;}
-function isVertical(){return state.direction==='up'||state.direction==='down';}
-function render(){
-  const off=state.setLength>0?((state.loopOffset%state.setLength)+state.setLength)%state.setLength:0;
-  const neg=state.direction==='left'||state.direction==='up';
-  const v=neg?-off:off-state.setLength;
-  track.style.transform=isVertical()?('translateY('+v+'px)'):('translateX('+v+'px)');
+function layout(){
   band.classList.toggle('v',isVertical());
   band.classList.toggle('h',!isVertical());
   band.classList.toggle('static',state.reduced);
-  el('statFactor').textContent=state.speedFactor.toFixed(2);
-  el('statOffset').textContent=Math.round(off)+'px';
-  el('statLoops').textContent=String(state.loops);
-  el('statSet').textContent=Math.round(state.setLength)+'px';
+  track.style.setProperty('--size',state.size+'px');
+  track.style.setProperty('--gap',state.gap+'px');
+  measureSet();
+  render();
 }
-function targetFactor(){return state.hovering?SLOW_FACTOR:1;}
+function reanchor(oldLen,newLen){if(oldLen>0)state.loopOffset=state.loopOffset*newLen/oldLen;}
+function isVertical(){return state.direction==='up'||state.direction==='down';}
+function write(id,value){if(el(id).textContent!==value)el(id).textContent=value;}
+function render(){
+  const off=state.loopOffset%state.setLength;
+  const neg=state.direction==='left'||state.direction==='up';
+  const vertical=isVertical();
+  let v=(neg?-off:off)-state.setLength;
+  const item=state.reading;
+  if(item)v=vertical?(band.clientHeight-item.offsetHeight)/2-item.offsetTop:
+    (band.clientWidth-item.offsetWidth)/2-item.offsetLeft;
+  track.style.transform=state.reduced?'none':(vertical?'translateY(':'translateX(')+v+'px)';
+  write('statFactor',state.reduced?'—':state.speedFactor.toFixed(2));
+  write('statOffset',state.reduced?'—':Math.round(off)+'px');
+  write('statLoops',String(state.loops));
+  write('statSet',state.reduced?'—':state.setLength+'px');
+}
+function targetFactor(){return state.hovering||band.contains(document.activeElement)?SLOW_FACTOR:1;}
 function stepFrame(dt){
   const step=Math.min(dt,DT_CLAMP);
   state.timeMs+=step;
-  state.speedFactor+=(targetFactor()-state.speedFactor)*0.06;
+  state.speedFactor+=(targetFactor()-state.speedFactor)*(1-Math.pow(.94,step*60/1000));
   if(Math.abs(targetFactor()-state.speedFactor)<0.005)state.speedFactor=targetFactor();
   if(!state.paused&&!state.reduced){
     const before=Math.floor(state.loopOffset/state.setLength);
@@ -197,37 +217,90 @@ function stepFrame(dt){
   }
   render();
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=null,frame=null,inView=!('IntersectionObserver' in window);
+function playing(){return inView&&!document.hidden&&!state.paused&&!state.reduced&&!state.reading;}
+function loop(ts){
+  frame=null;
+  if(!playing())return;
+  const dt=lastTs===null?0:ts-lastTs;
+  lastTs=ts;
+  stepFrame(dt);
+  frame=requestAnimationFrame(loop);
+}
+function syncLoop(){
+  const active=playing();
+  track.style.willChange=active?'transform':'auto';
+  if(active){
+    if(frame===null)frame=requestAnimationFrame(loop);
+  }else{
+    if(frame!==null)cancelAnimationFrame(frame);
+    frame=null;lastTs=null;
+  }
+}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setDirection(dir){
   if(!['left','right','up','down'].includes(dir))return;
   state.direction=dir;
   document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dir===dir)));
-  /* 方向切换统一重建序列（纵向改列排布与外边距方向），loopOffset 不清零、由 reanchor 保相位 */
-  buildSets();
-  render();
+  layout();
 }
 function setSpeed(v){state.speed=clampNum(v,20,200);el('speedVal').textContent=Math.round(state.speed)+'px/s';}
-function setGap(v){state.gap=clampNum(Math.round(v),16,64);el('gapVal').textContent=state.gap+'px';buildSets();render();}
-function setSize(v){state.size=clampNum(Math.round(v),40,72);el('sizeVal').textContent=state.size+'px';buildSets();render();}
+function setGap(v){state.gap=clampNum(Math.round(v),16,64);el('gapVal').textContent=state.gap+'px';layout();}
+function setSize(v){state.size=clampNum(Math.round(v),40,72);el('sizeVal').textContent=state.size+'px';layout();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;render();}
-el('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续滚动':'手动暂停';announce(state.paused?'已手动暂停':'已继续滚动');});
+function setReduced(on){
+  state.reduced=on;
+  el('pauseBtn').disabled=el('speed').disabled=on;
+  write('pauseBtn',on?'静态展示':state.paused?'继续滚动':'手动暂停');
+  write('feedback',on?'系统已开启减少动效，所有品牌静态排列。仍可调节方向、间距和尺寸。':'把指针停在带子上或用 Tab 聚焦轮播带，速度系数会平滑降至 0.12。离开后逐渐恢复。');
+  layout();
+  syncLoop();
+}
+el('pauseBtn').addEventListener('click',()=>{
+  state.paused=!state.paused;
+  el('pauseBtn').setAttribute('aria-pressed',String(state.paused));
+  write('pauseBtn',state.paused?'继续滚动':'手动暂停');
+  announce(state.paused?'已手动暂停':'已继续滚动');
+  syncLoop();
+});
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDirection(b.dataset.dir)));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
 el('gap').addEventListener('input',e=>setGap(e.target.value));
 el('size').addEventListener('input',e=>setSize(e.target.value));
-band.addEventListener('pointerenter',()=>{state.hovering=true;});
+band.addEventListener('pointerenter',e=>{state.hovering=e.pointerType!=='touch';});
 band.addEventListener('pointerleave',()=>{state.hovering=false;});
-band.addEventListener('focusin',()=>{state.hovering=true;});
-band.addEventListener('focusout',e=>{if(!band.contains(e.relatedTarget))state.hovering=false;});
+band.addEventListener('pointercancel',()=>{state.hovering=false;});
+band.addEventListener('focusin',e=>{
+  state.reading=e.target.closest('.set-a .logo:focus-visible');
+  render();syncLoop();
+});
+band.addEventListener('focusout',()=>{
+  state.reading=null;
+  render();syncLoop();
+});
+track.addEventListener('click',e=>{
+  const logo=e.target.closest('.logo');
+  if(!logo)return;
+  const selected=logo.getAttribute('aria-pressed')==='true'?'':logo.dataset.brand;
+  track.querySelectorAll('.logo').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.brand===selected)));
+  write('selected',selected?'已标记 '+selected:'未标记品牌');
+});
+document.addEventListener('visibilitychange',syncLoop);
+if('IntersectionObserver' in window){
+  new IntersectionObserver(entries=>{
+    inView=entries[entries.length-1].isIntersecting;
+    syncLoop();
+  }).observe(band);
+}
+buildSets();
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
-if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
-buildSets();
-render();
-requestAnimationFrame(loop);
+mq.addEventListener?.('change',e=>setReduced(e.matches));
+if('ResizeObserver' in window){
+  const observer=new ResizeObserver(()=>{measureSet();render();});
+  observer.observe(band);
+  observer.observe(track.querySelector('.set-a'));
+}
 </script>
 </body>
 </html>

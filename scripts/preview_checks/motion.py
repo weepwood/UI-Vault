@@ -210,6 +210,40 @@ async def verify_logo_loop(frame, asset_id):
     assert await frame.locator("#logoLoop").evaluate(
         "e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1"
     ), "静态 Logo 容器未包住所有项"
+    pause = frame.locator("#pauseBtn")
+    await expect(pause).to_be_disabled()
+    await frame.page.emulate_media(reduced_motion="no-preference")
+    band = frame.locator("#logoLoop")
+    await band.scroll_into_view_if_needed()
+    await frame.wait_for_function("state.loopOffset > 0")
+    await pause.press("Enter")
+    assert await frame.evaluate("frame === null && state.paused")
+    await frame.locator('[data-dir="up"]').press("Enter")
+    assert await frame.evaluate("""()=>{
+        const height=document.querySelector('.set-a').offsetHeight;
+        return height>band.clientHeight && height===parseInt(document.querySelector('#statSet').textContent)
+    }"""), "纵向轮播没有按实际高度取模"
+    await band.focus()
+    logos = band.get_by_role("button")
+    await expect(logos).to_have_count(8)
+    for index in range(8):
+        await frame.page.keyboard.press("Tab")
+        logo = logos.nth(index)
+        await expect(logo).to_be_focused()
+        assert await logo.evaluate("""e=>{
+            const item=e.getBoundingClientRect(), box=e.closest('.band').getBoundingClientRect();
+            return item.top>=box.top && item.bottom<=box.bottom && item.left>=box.left && item.right<=box.right;
+        }"""), "键盘聚焦的标志被轮播带裁切"
+    await logos.last.press("Enter")
+    await expect(frame.locator("#selected")).to_contain_text("归朴")
+    await pause.press("Enter")
+    await band.scroll_into_view_if_needed()
+    await frame.wait_for_function("frame !== null")
+    await frame.page.emulate_media(reduced_motion="reduce")
+    await frame.wait_for_function("frame === null && state.reduced")
+    await expect(logos.last).to_have_attribute("aria-pressed", "true")
+    await logos.last.press("Space")
+    await expect(logos.last).to_have_attribute("aria-pressed", "false")
 
 
 async def verify_animated_tooltip_people(frame, asset_id):
