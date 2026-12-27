@@ -539,7 +539,8 @@ body.client-content-first .demo .ca-windowbar > span:nth-child(2) {
 body.client-content-first .demo .ca-appheading small {
   display: block;
   margin-bottom: 4px;
-  color: color-mix(in srgb, var(--ca-text) 58%, transparent);
+  color: color-mix(in srgb, var(--ca-text) 78%, transparent);
+  opacity: 1;
   font-size: 11px;
   letter-spacing: .02em;
 }
@@ -1098,4 +1099,143 @@ body.content-first-page .mock .frame-settings[hidden] { display: none; }
 @media (max-width: 360px) {
   body.content-first-page .mock .activity > div { flex-direction: column; align-items: flex-start; align-content: start; justify-content: center; }
   body.content-first-page .mock .metric small { letter-spacing: -.02em; }
+}
+
+/* The simulated clients use native hidden state for search and view changes.
+   A row's flex/grid presentation must not override the filter. */
+.client-content-first .ca-mock [hidden] { display: none !important; }
+.client-content-first .ca-mock .ca-appsearch:not([hidden]) {
+  display: block;
+  scroll-margin: 12px;
+  border-color: color-mix(in srgb, var(--ca-text) 58%, transparent);
+}
+.client-content-first .ca-appsearch::placeholder { color: var(--ca-text); opacity: .8; }
+.client-content-first .ca-mock :is(input, button):focus-visible {
+  outline: 2px solid var(--ca-text);
+  outline-offset: 2px;
+}
+.client-content-first .ca-appnav button { font-size: 13px; min-height: 36px; }
+.client-content-first .ca-table button:focus-visible { outline-offset: -3px; }
+.client-content-first .ca-windowbar :is(#toggle-search, #search-main),
+.client-content-first #search-main {
+  min-width: 34px; min-height: 34px; border-radius: 6px; font-size: 20px;
+}
+.client-content-first .ca-mock button[aria-expanded="true"]:is(#toggle-search, #search-main) {
+  background: color-mix(in srgb, var(--ca-accent) 20%, transparent);
+}
+.client-content-first :is(#search-status, .ca-row-detail):not(:empty) {
+  color: var(--ca-text);
+  font-size: 13px;
+  padding: 4px 0 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.client-content-first .ca-row-detail:not(:empty) { padding: 12px 4px; }
+.client-content-first .ca-metrics > div { min-width: 0; }
+.client-content-first .ca-metrics :is(span, small) { font-size: 12px; }
+.client-content-first .ca-metrics span,
+.client-content-first .ca-table button span:first-child {
+  color: color-mix(in srgb, var(--ca-accent) 75%, var(--ca-text));
+}
+.client-content-first :is(.ca-discord, .ca-linear) .ca-metrics span,
+.client-content-first :is(.ca-discord, .ca-linear) .ca-table button span:first-child {
+  color: color-mix(in srgb, var(--ca-accent) 48%, var(--ca-text));
+}
+.client-content-first .ca-primer .ca-metrics span,
+.client-content-first .ca-primer .ca-table button span:first-child { color: #18783a; }
+.client-content-first .ca-primer #new-item { background: #18783a; }
+.client-content-first .ca-linear #new-item { background: #6155cd; }
+.client-content-first .ca-discord #new-item { background: #4c59dc; }
+.client-content-first .ca-table button small { opacity: .85; font-size: 12px; }
+.client-content-first .ca-table button > span:nth-child(2) { overflow-wrap: anywhere; min-width: 0; }
+.client-content-first .ca-table button.active { box-shadow: inset 3px 0 var(--ca-accent); }
+.client-content-first .ca-sectionbar #new-item { min-height: 36px; }
+.client-content-first :is(.ca-track-list, .ca-player-controls) button { min-height: 36px; }
+.client-content-first .ca-player-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.client-content-first .ca-player { flex-wrap: wrap; }
+.client-content-first #playing-title { flex: 1 1 170px; }
+.client-content-first .ca-vscode-explorer { overflow-y: auto; }
+.client-content-first .ca-vscode-editor .ca-tabs { flex-wrap: wrap; height: auto; min-height: max-content; }
+.client-content-first .ca-vscode-editor .ca-tabs button { min-height: 34px; overflow-wrap: anywhere; }
+.client-content-first .ca-vscode-editor .ca-tree-files button { min-height: 30px; }
+.client-content-first .ca-vscode-editor .ca-tabs button:focus-visible { outline-offset: -3px; }
+
+/* An editable sample and a working layer selection in the Figma reference. */
+body.client-content-first .demo .ca-figma-layers { overflow-y: auto; }
+body.client-content-first .demo .ca-figma-layers button {
+  flex-shrink: 0; min-height: 34px; white-space: normal; overflow-wrap: anywhere; font-size: 12px;
+}
+.client-content-first .ca-figma-editor .ca-tabs .on {
+  padding: 10px; border-top: 2px solid var(--ca-accent); background: #fff; font-size: 12px;
+}
+body.client-content-first .demo .ca-figma-artboard { min-width: 0; overflow-wrap: anywhere; }
+body.client-content-first .demo .ca-figma-artboard button {
+  background: #574fee; max-width: 100%; min-height: 36px; border-radius: 8px; overflow-wrap: anywhere;
+}
+body.client-content-first .demo .ca-figma-artboard button[aria-pressed="true"] {
+  background: #312b8e; box-shadow: inset 0 3px 5px #140e6666;
+}
+body.client-content-first .demo .ca-figma-input {
+  width: 100%; min-width: 0; min-height: 36px;
+  color: #252631; border-color: #85838e; font-size: 13px;
+}
+.client-content-first .ca-figma-input::placeholder { color: #646370; opacity: 1; }
+.client-content-first .ca-figma-inspector span { overflow-wrap: anywhere; }
+
+@media (max-width: 870px) {
+  body.client-content-first .demo .ca-figma-canvas { grid-template-columns: 126px minmax(0, 1fr); }
+  body.client-content-first .demo .ca-figma-inspector { display: none; }
+  .client-content-first .ca-metrics strong { font-size: 20px; }
+}
+@media (max-width: 700px) {
+  body.client-content-first .demo .ca-appbody { flex-direction: column; min-height: 0; }
+  body.client-content-first .demo .ca-mock { min-height: 360px; }
+  .client-content-first .ca-mock .ca-appnav {
+    display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px;
+    width: 100%; min-width: 0; flex: none; padding: 6px 10px; border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ca-text) 15%, transparent);
+  }
+  .client-content-first .ca-mock .ca-app-logo { display: none; }
+  .client-content-first .ca-mock .ca-appnav button {
+    flex: 1 1 auto; width: auto; text-align: center; padding: 8px 4px; font-size: 13px;
+  }
+  .client-content-first .ca-vscode .ca-appnav button::before { display: none; }
+  .client-content-first .ca-mock .ca-appmain { padding: 14px 12px; min-height: 0; }
+  .client-content-first .ca-mock .ca-appheading { margin-bottom: 12px; }
+  .client-content-first .ca-mock .ca-metrics {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  .client-content-first .ca-mock .ca-metrics > div {
+    display: flex; padding: 10px 7px; gap: 6px; justify-content: start; overflow-wrap: anywhere;
+  }
+  .client-content-first .ca-mock .ca-metrics strong { font-size: clamp(16px, 4.2vw, 21px); }
+  .client-content-first .ca-mock .ca-metrics :is(span, small) { font-size: 12px; line-height: 1.45; }
+  .client-content-first .ca-mock .ca-table button { gap: 8px; font-size: 13px; }
+  .client-content-first .ca-mock .ca-table button small { flex: 0 1 auto; max-width: 28%; }
+  .client-content-first .ca-mock .ca-table button span:last-child { display: none; }
+  .client-content-first .ca-mock .ca-feature-grid { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .client-content-first .ca-mock .ca-feature-grid button { min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+  .client-content-first .ca-vscode-editor .ca-vscode-workbench {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(260px, 1fr);
+  }
+  .client-content-first .ca-vscode-editor .ca-tree-files {
+    display: flex; flex-wrap: wrap; gap: 4px; padding-left: 0;
+  }
+  .client-content-first .ca-vscode-editor .ca-tree-files button { width: auto; padding: 5px 8px; max-width: 100%; }
+  .client-content-first .ca-vscode-editor .ca-tree-folder { display: none; }
+  .client-content-first .ca-vscode-editor .ca-vscode-explorer { max-height: 145px; }
+  body.client-content-first .demo .ca-editor.ca-vscode-editor { min-height: 480px; }
+}
+@media (max-width: 570px) {
+  body.client-content-first .demo .ca-editor.ca-figma-editor { min-height: 460px; }
+  body.client-content-first .demo .ca-figma-canvas {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.client-content-first .demo .ca-figma-layers {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px; max-height: 152px;
+  }
+  body.client-content-first .demo .ca-figma-layers strong { grid-column: 1 / -1; }
+  body.client-content-first .demo .ca-figma-stage { padding: 12px; }
+  .client-content-first .ca-figma-editor .ca-tabs { flex-wrap: wrap; }
 }
