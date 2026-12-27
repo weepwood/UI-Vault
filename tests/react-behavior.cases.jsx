@@ -285,6 +285,40 @@ test('全局搜索键盘移动不重复扫描结果字段，变更查询仍重�
   }finally{unmount();}
 });
 
+test('全局搜索追加结果只匹配新增行，焦点回到输入框且高亮新批首项', t => {
+  const reads=new Set(),chosen=[];
+  const items=Array.from({length:241},(_,i)=>({...asset,id:'item-'+i,
+    get tags(){reads.add(i);return ['按钮'];}
+  }));
+  const inputRef={current:null};
+  const panel=rows=><CompactSearchPanel inputRef={inputRef} value="按钮" items={rows} labels={labels}
+    loading={false} onChange={()=>{}} onClose={()=>{}} onChoose={id=>chosen.push(id)}/>;
+  const {container,rerender,unmount}=render(panel(items));
+  t.after(unmount);
+  const input=inputRef.current,first=$(container,'[role=option]');
+  const more=()=>$(container,'.command-palette-more');
+  assert.equal($$(container,'[role=option]').length,60);
+  for(const start of [60,120,180]){
+    reads.clear();
+    more().focus();
+    fire(more(),'click');
+    assert.deepEqual(reads,new Set(Array.from({length:60},(_,i)=>start+i)));
+    assert.ok($(container,'[role=option]')===first);
+    assert.ok(document.activeElement===input);
+    assert.equal(input.getAttribute('aria-activedescendant'),'command-result-'+start);
+    assert.equal($(container,'[aria-selected=true]').dataset.commandId,items[start].id);
+  }
+  assert.equal(more(),null);
+  assert.equal($$(container,'[role=option]').length,240);
+  assert.match(container.textContent,/请缩小关键词范围/);
+  fire(input,'keydown',{key:'Enter'});
+  assert.deepEqual(chosen,['item-180']);
+  // 同一 ID 的目录内容替换时刷新说明，并将越界的高亮归零。
+  rerender(panel([{...items[0],tags:['新按钮']}]));
+  assert.equal(input.getAttribute('aria-activedescendant'),'command-result-0');
+  assert.equal($(container,'.asset-delivery-context').textContent,'标签 · 新按钮');
+});
+
 test('目录筛选缓存不受预览、菜单或主题影响，筛选变更仍然生效', () => {
   const other={...asset,id:'other',title:'示例风格',subtitle:'Style sample',description:'视觉风格',type:'style',tags:['风格']};
   const state={assets:[asset,other],labels,favorites:new Set(),category:'all',

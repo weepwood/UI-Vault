@@ -1,16 +1,34 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { parameterSchemaFor } from '../../assets/core/demo-parameters.js';
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { getAssetDeliveryLabel } from '../../assets/core/project-delivery.js';
 import { projectEmoji } from '../../assets/core/workbench.js';
-import { highlightSearchText, searchMatchDetail } from '../../assets/core/catalog.js';
+import { highlightSearchText } from '../../assets/core/catalog.js';
+import { commandResultContext, deriveCommandResults } from '../../assets/core/global-search.js';
 const MAX_RESULTS = 60;
 const EMPTY_RECENT = Object.freeze([]);
 const MatchTitle = React.memo(function MatchTitle({ title, query }) {
     return <>{highlightSearchText(title, query).map((part, index) => part.matched
             ? <mark key={index} className="command-palette-match">{part.text}</mark>
             : <React.Fragment key={index}>{part.text}</React.Fragment>)}</>;
+});
+// 高亮只影响外层按钮，追加一批结果时复用已有行的图标与匹配说明。
+const ResultContent = React.memo(function ResultContent({ item, query, labels }) {
+    const delivery = getAssetDeliveryLabel(item);
+    return <>
+    <span className="command-palette-item-icon project-row-emoji" aria-hidden="true">{projectEmoji(item.id)}</span>
+    <span className="command-palette-item-copy">
+      <span className="command-palette-item-label"><MatchTitle title={item.title} query={query}/></span>
+      <span className="command-palette-item-detail asset-delivery-line">
+        <span className="asset-delivery-label" data-delivery={delivery}>{delivery}</span>
+        <span className="asset-delivery-context">{commandResultContext(item, query, labels)}</span>
+      </span>
+    </span>
+    <span className="command-palette-item-meta">
+      {labels?.[item.type] && <span className="command-palette-kind">{labels[item.type]}</span>}
+      <span className="command-palette-project">{item.projectId || 'UI-Vault'}</span>
+    </span>
+  </>;
 });
 const SEARCH_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const searchMotionReduced = () => matchMedia(SEARCH_MOTION_QUERY).matches || document.documentElement.dataset.motion === 'reduced';
@@ -202,30 +220,10 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
     const nextPageFocus = useRef(null);
     const revealFrame = useRef(0);
     const ready = !loading && !error;
-    const groups = useMemo(() => {
-        // 目录尚不可用时不允许旧结果继续响应 Enter、翻页或读屏导航。
-        if (!ready)
-            return [];
-        if (value.trim())
-            return [{ label: '搜索结果', items: items.slice(0, limit) }];
-        const recent = new Set(recentIds);
-        const recentItems = recentIds.map(id => items.find(item => item.id === id)).filter(item => item !== undefined);
-        const recommendations = items.filter(item => !recent.has(item.id)).slice(0, 12);
-        return [
-            ...(recentItems.length ? [{ label: '最近打开', items: recentItems }] : []),
-            { label: '推荐项目', items: recommendations }
-        ];
-    }, [ready, items, value, recentIds, limit]);
-    const flat = useMemo(() => groups.flatMap(group => group.items), [groups]);
-    // Matching descriptions depend on the query/result set, not pointer or keyboard focus.
-    const details = useMemo(() => flat.map(item => {
-        const fields = value.trim() === '实时调参' && parameterSchemaFor(item);
-        const matched = value.trim() ? searchMatchDetail(item, value, labels) : null;
-        return {
-            delivery: getAssetDeliveryLabel(item),
-            context: fields ? fields.slice(0, 3).map(field => field.label.split(' · ')[0]).join(' / ') : matched ? (matched.label + ' · ' + matched.text) : (item.subtitle || item.description || item.projectId || 'UI Vault')
-        };
-    }), [flat, value, labels]);
+    // 目录尚不可用时不允许旧结果继续响应 Enter、翻页或读屏导航。
+    const { groups, flat, showPlayground } = useMemo(() => ready
+        ? deriveCommandResults(items, value, recentIds, limit)
+        : { groups: [], flat: [], showPlayground: false }, [ready, items, value, recentIds, limit]);
     // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
     const active = selection.query === value && selection.index < flat.length ? selection.index : 0;
     useLayoutEffect(() => {
@@ -377,21 +375,9 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
               <div className="command-palette-group-label">{group.label}</div>
               {group.items.map(item => {
                             const index = ++rowIndex;
-                            const detail = details[index];
                             return <button type="button" key={item.id} id={'command-result-' + index} className={'command-palette-item compact-search-result' + (active === index ? ' is-active' : '')} data-command-index={index} data-command-id={item.id} role="option" aria-selected={active === index} tabIndex={-1} onPointerMove={() => { if (active !== index)
                                 setActive(index); }} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>
-                  <span className="command-palette-item-icon project-row-emoji" aria-hidden="true">{projectEmoji(item.id)}</span>
-                  <span className="command-palette-item-copy">
-                    <span className="command-palette-item-label"><MatchTitle title={item.title} query={value}/></span>
-                    <span className="command-palette-item-detail asset-delivery-line">
-                      <span className="asset-delivery-label" data-delivery={detail.delivery}>{detail.delivery}</span>
-                      <span className="asset-delivery-context">{detail.context}</span>
-                    </span>
-                  </span>
-                  <span className="command-palette-item-meta">
-                    {labels?.[item.type] && <span className="command-palette-kind">{labels[item.type]}</span>}
-                    <span className="command-palette-project">{item.projectId || 'UI-Vault'}</span>
-                  </span>
+                  <ResultContent item={item} query={value} labels={labels}/>
                 </button>;
                         })}
             </div>)}
@@ -405,7 +391,7 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
             ready && hasQuery ? <button className="command-palette-reset" type="button" onClick={clearSearch}>
                 清空并查看推荐
               </button> : <span />}
-            {ready && !hasQuery && items.some(item => parameterSchemaFor(item)) &&
+            {showPlayground &&
             <button type="button" className="command-palette-reset playground-search" onClick={() => {
                     onChange('实时调参');
                     inputRef.current?.focus({ preventScroll: true });

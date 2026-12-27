@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {searchCommandAssets,readCommandRecent,addCommandRecent,COMMAND_RECENT_KEY} from '../assets/core/global-search.js';
+import {searchCommandAssets,deriveCommandResults,commandResultContext,readCommandRecent,addCommandRecent,COMMAND_RECENT_KEY} from '../assets/core/global-search.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -25,6 +25,59 @@ test('最近选择缓存限制为六项且存储不可用不影响搜索',()=>{
  assert.deepEqual(readCommandRecent(fallback),[]);
  assert.deepEqual(addCommandRecent('a',[],fallback),['a']);
 });
+
+const adjustable={id:'split-flap-display',source:'local',preview:'demos/components/split-flap-display/index.html'};
+test('空查询按最近记录顺序分组，忽略失效 ID，推荐排除最近项且最多 12 条',()=>{
+ const items=Object.freeze(Array.from({length:18},(_,i)=>({id:String(i)})));
+ for(const recentIds of [[],['missing'],['17','0','missing','3'],['2','2','1']]){
+  // 用原面板的逐项查找和全量过滤核对显示顺序，包括存储中重复的最近记录。
+  const recent=recentIds.map(id=>items.find(item=>item.id===id)).filter(Boolean);
+  const recommended=items.filter(item=>!recentIds.includes(item.id)).slice(0,12);
+  const {groups,flat,showPlayground}=deriveCommandResults(items,'  ',recentIds,60);
+  assert.deepEqual(groups,[
+   ...(recent.length?[{label:'最近打开',items:recent}]:[]),
+   {label:'推荐项目',items:recommended}
+  ]);
+  assert.deepEqual(flat,[...recent,...recommended]);
+  assert.equal(showPlayground,false);
+ }
+ assert.deepEqual(deriveCommandResults([],'',[],60).flat,[]);
+});
+
+test('可调入口覆盖推荐范围外的项目，查齐推荐、可调项和最近记录后停止扫描',()=>{
+ const head=Array.from({length:12},(_,i)=>({id:String(i)}));
+ const last={id:'last'};
+ const tail={get id(){throw Error('结果已齐，不应再读取后续项目');}};
+ const result=deriveCommandResults([...head,adjustable,last,tail],'',['last'],60);
+ assert.equal(result.showPlayground,true);
+ assert.deepEqual(result.flat,[last,...head]);
+ assert.equal(deriveCommandResults([adjustable],'实时调参',[],60).showPlayground,false);
+});
+
+test('有查询时只截取已排序的命中项，保留别名匹配说明和空结果',()=>{
+ const alias={id:'a',title:'示例',tags:['玻璃']};
+ const direct={id:'b',title:'Glass'};
+ const query=' glass ';
+ const items=searchCommandAssets([alias,direct],query);
+ assert.deepEqual(items,[direct,alias]);
+ const {groups,flat}=deriveCommandResults(items,query,['a'],1);
+ assert.deepEqual(groups,[{label:'搜索结果',items:[direct]}]);
+ assert.deepEqual(flat,[direct]);
+ assert.equal(commandResultContext(alias,query,{}),'标签 · 玻璃');
+ assert.deepEqual(deriveCommandResults([],'missing',['a'],60).flat,[]);
+});
+
+test('实时调参优先展示前三个参数短名，其他命中与空查询沿用原说明',()=>{
+ const item={...adjustable,get tags(){throw Error('已有参数文案时不应再扫描匹配字段');}};
+ assert.equal(commandResultContext(item,' 实时调参 ',{}),'首条标语 / 单片时长 / 字格错峰');
+ assert.equal(commandResultContext({id:'other',tags:['实时调参']},'实时调参',{}),'标签 · 实时调参');
+ const extra={subtitle:'副标题',description:'描述',projectId:'project'};
+ assert.equal(commandResultContext(extra,' ',{}),'副标题');
+ assert.equal(commandResultContext({...extra,subtitle:''},'',{}),'描述');
+ assert.equal(commandResultContext({projectId:'project'},'',{}),'project');
+ assert.equal(commandResultContext({},'',{}),'UI Vault');
+});
+
 test('搜索组件独立于中栏过滤状态，不调用目录变更函数',()=>{
  const panel=read('src/typed/components/CompactSearchPanel.tsx');
  const html=read('index.html');
