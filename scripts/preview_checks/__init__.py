@@ -69,6 +69,7 @@ CHECKS = {
     "import-mapping-lab": motion.verify_tabular_views,
     "inline-edit-lab": editors.verify_inline_edit,
     "kanban-drag-lab": data_views.verify_kanban_drag,
+    "legal-consult-lab": bookings.verify_legal_consult,
     "link-match-lab": boards.verify_link_match,
     "liquid-orb": pickers.verify_orb,
     "liquid-orb-thinking-dialog": pickers.verify_orb,

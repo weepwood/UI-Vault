@@ -143,3 +143,34 @@ async def verify_counseling(frame, asset_id):
     await expect(frame.locator("#cancelBtn")).to_be_disabled()
     await frame.locator("#sessionBtn").press("Enter")
     assert await frame.evaluate("state.order.status==='done'")
+
+
+async def verify_legal_consult(frame, asset_id):
+    await frame.locator("[data-doc=review]").press("Enter")
+    await roll_days(frame)
+    await pick_day(frame, last=True)
+    await frame.locator("#bookBtn").press("Enter")
+    await frame.locator("[data-doc=none]").press("Enter")
+    await frame.locator("[data-lawyer=l2]").press("Enter")
+    await expect(frame.locator("#rescheduleBtn")).to_be_disabled()
+    await frame.locator("#rescheduleBtn + button").press("Enter")
+    await expect(frame.locator("[data-lawyer=l1]")).to_have_attribute("aria-pressed", "true")
+    for _ in range(2):
+        await frame.locator("#consultBtn").press("Enter")
+    checks = frame.locator("[data-material]")
+    await expect(checks).to_have_count(4)
+    await expect(checks.first).to_be_focused()
+    advance = frame.locator("#docBtn")
+    for box in await checks.all():
+        await expect(advance).to_be_disabled()
+        await box.press("Space")
+        await expect(box).to_be_checked()
+        await expect(box).to_be_focused()
+    await expect(frame.locator("#material-count")).to_have_text("4 / 4")
+    await expect(advance).to_be_enabled()
+    await checks.last.press("Space")
+    await expect(advance).to_be_disabled()
+    await checks.last.press("Space")
+    for _ in range(3):
+        await advance.press("Enter")
+    assert await frame.evaluate("state.order.status==='done' && state.order.docId==='review'")
