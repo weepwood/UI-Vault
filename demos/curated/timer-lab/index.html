@@ -27,8 +27,8 @@
 */
 :root{
   --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
-  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --warn:#9a5b13; --warn-soft:#fdf0dc;
+  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0c635e;
+  --accent-soft:#d9efec; --warn:#834e0e; --warn-soft:#fdf0dc;
   --danger:#b3261e; --danger-soft:#fbe9e7; --focus:#b45309;
   color-scheme:light;
 }
@@ -46,8 +46,11 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 
 /* 舞台：虚构展览倒计时，分段数字 + 进度 + 控制 */
 #timerStage{border:1.5px solid var(--line);border-radius:16px;background:#fff;padding:24px 22px 20px}
-.stage-scene{margin:0 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
-.stage-name{margin:0 0 18px;font-family:Georgia,"Songti SC",serif;font-size:24px;font-weight:650}
+.stage-scene{margin:0 0 3px;font-size:13px;font-weight:650;letter-spacing:.08em;color:#bce1d1}
+.stage-name{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(18px,4.6vw,26px);font-weight:650}
+.harbor{margin:-24px -22px 18px;background:#103f44;border-radius:14px 14px 0 0;text-align:center;color:#fff8dd;padding-top:20px;overflow:hidden}
+.harbor svg{width:100%;height:auto;display:block;margin-block-start:4px}
+.harbor p{padding-inline:8px}
 .segments{display:flex;gap:10px;flex-wrap:wrap}
 .segment{
   flex:1 1 0;min-width:76px;text-align:center;padding:14px 6px 10px;
@@ -58,8 +61,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   font-variant-numeric:tabular-nums;transition:transform .18s ease,color .18s ease;
 }
 .segment .unit{display:block;margin-top:4px;color:var(--muted);font-size:12.5px;letter-spacing:.2em}
-.segment.is-dim .value{color:var(--line)}
-.segment .value.pop{transform:translateY(-3px);color:var(--accent)}
+.segment.is-dim .value{color:#6e6b60}
 #timerStage[data-phase="paused"] .segment .value{color:var(--warn)}
 #timerStage[data-phase="finished"] .segment{border-color:var(--danger);background:var(--danger-soft)}
 #timerStage[data-phase="finished"] .segment .value{color:var(--danger)}
@@ -78,7 +80,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .btn.primary:hover:not(:disabled){color:#fff;filter:brightness(1.08)}
-.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn:disabled{background:var(--panel-2);color:var(--muted);cursor:not-allowed}
 .btn:focus-visible,.segmented button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 
@@ -110,10 +112,30 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 @media (prefers-reduced-motion:reduce){
   .segment .value,.progress-fill{transition:none}
-  .segment .value.pop{transform:none}
 }
 .reduce-motion .segment .value,.reduce-motion .progress-fill{transition:none}
-.reduce-motion .segment .value.pop{transform:none}
+.progress-meta{flex-wrap:wrap;gap:4px}
+@media(max-width:500px){
+ .page{width:calc(100% - 24px)}
+ .card,.side{padding:14px}
+ #timerStage{padding:16px 12px}
+ .harbor{margin:-16px -12px 16px}
+ .segments{gap:6px}
+ .segment{padding:10px 2px 8px;min-width:0}
+ .segment .value{font-size:clamp(27px,8vw,34px)}
+ .controls{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:5px}
+ .controls .btn{padding:10px 2px;min-height:44px}
+ .overtime{min-height:16px;margin:6px 0}
+ .progress-track{margin:6px 0}
+}
+.duration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px;margin-top:12px;align-items:end}
+.duration label,#duration-note{color:var(--muted);font-size:13px}
+.duration .btn{padding-inline:11px;height:40px}
+.duration input{display:block;box-sizing:border-box;width:100%;padding:6px 2px;height:40px;margin-top:4px;text-align:center;background:white;border:1px solid #867c6a;color:var(--ink);border-radius:8px;font:600 16px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.duration input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.duration input[aria-invalid]{border-color:var(--danger);background:var(--danger-soft)}
+#duration-note{margin:8px 0 0}
+#duration-note.error{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -128,8 +150,47 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
       <p class="card-sub">选「10 秒演示」启动看完整到时流程；运行中切到别的标签页再回来，剩余时间依然准确，只有偏差读数会跳一格。</p>
 
       <div id="timerStage" data-phase="idle">
-        <p class="stage-scene" id="sceneLabel">开幕倒计时</p>
-        <p class="stage-name">雾港美术馆 · 夜航特展（虚构）</p>
+        <div class="harbor">
+          <p class="stage-scene" id="sceneLabel">开幕倒计时</p>
+          <p class="stage-name">雾港美术馆 · 夜航特展</p>
+          <svg viewBox="0 0 600 152" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" id="harbor-art">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1">
+                <stop stop-color="#103f44"/><stop offset="1" stop-color="#4d9387"/>
+              </linearGradient>
+              <linearGradient id="beam" x1="1" x2="0" y2=".15">
+                <stop stop-color="#fff2a6" stop-opacity=".64"/><stop offset="1" stop-color="#ffe59c" stop-opacity="0"/>
+              </linearGradient>
+              <pattern id="ripples" width="130" height="23" patternUnits="userSpaceOnUse">
+                <path d="M8 5h24m25 12h45m9-9h9" stroke="#74ada1" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>
+              </pattern>
+            </defs>
+            <path fill="url(#sky)" d="M0 0H600V152H0Z"/>
+            <g fill="#ffe8af">
+              <circle cx="107" cy="45" r="25"/>
+              <path d="m46 15 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm302 17 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+              <circle cx="209" cy="20" r="1.6"/><circle cx="382" cy="31" r="2"/><circle cx="149" cy="15" r="1.3"/><circle cx="566" cy="28" r="2"/>
+            </g>
+            <path d="M0 86 41 66l67 14 63-34 51 18 40-8 65 24 137-23 66 23 70-19v56H0Z" fill="#28635e"/>
+            <path d="M0 55h24v23h17V61h13v29h18V76h16v9h38V66h13v18h17V48h4v-7h3v7h5v31h37v-6h28v20h64v11H0Z" fill="#144647"/>
+            <path d="M0 94q79-13 195-1t212-1q81-10 193-3v63H0Z" fill="#103e44"/>
+            <path d="M0 102H600V152H0Z" fill="url(#ripples)"/>
+            <path d="M509 31 206 1l-12 80Z" fill="url(#beam)"/>
+            <path d="M439 98q55-27 86-21t75-16v44Z" fill="#082e38"/>
+            <path d="M499 85 505 38H515L521 85ZM535 86V64H562V86Z" fill="#f8e3b5"/>
+            <path d="M503 20h14v17h-14Z" fill="#ffce68"/>
+            <path d="M500 22l10-10 11 10zm-2 14h24v6h-24zm5 17h14l1 8h-16zm-3 17h20l1 8h-22zm29-5 19-13 20 13Z" fill="#d07853"/>
+            <g stroke="#ffda8e" stroke-linecap="round" stroke-width="2.4">
+              <path d="M498 108h28m-23 7h12m-25 8h20m-6 7h17m-15 10h4M28 85h7m13-15v4m83-2v4m32-13v7m5 16h5m10 0h3"/>
+            </g>
+            <g id="ferry" transform="translate(72 0)">
+              <path d="M-30 115H31L21 127H-17Z" fill="#ce7047"/>
+              <path d="M-18 113V101H14L21 113Z" fill="#ffe3a0"/>
+              <path d="M-14 108H12M-7 101V94" stroke="#163f47" stroke-width="4" stroke-dasharray="6 4"/>
+              <path d="M-58 128h71m-44 6h10" stroke="#aec8b0" stroke-width="2"/>
+            </g>
+          </svg>
+        </div>
         <div class="segments" id="segments" role="timer" aria-label="计时器"></div>
         <p class="overtime" id="overtime"></p>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
@@ -162,6 +223,13 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
       <div class="control-group">
         <span class="control-label" id="labelPreset">时长</span>
         <div class="segmented" role="group" aria-labelledby="labelPreset" id="presetGroup"></div>
+        <div class="duration" role="group" aria-label="自定义时长">
+          <label>小时<input id="duration-h" inputmode="numeric" value="00" aria-describedby="duration-note"></label>
+          <label>分钟<input id="duration-m" inputmode="numeric" value="00" aria-describedby="duration-note"></label>
+          <label>秒<input id="duration-s" inputmode="numeric" value="10" aria-describedby="duration-note"></label>
+          <button class="btn" type="button" id="duration-set">应用</button>
+        </div>
+        <p id="duration-note" role="status">点应用或按回车更改时长。更改后会重置计时。</p>
       </div>
       <div class="control-group">
         <span class="control-label" id="labelTick">刷新间隔 tick</span>
@@ -291,6 +359,7 @@ function announce(text){ liveRegion.textContent=text; }
 /* 状态迁移：锚点只在这里写，暂停冻结、继续重算 */
 function startTimer(){
   const now=Date.now();
+  if(state.phase!=='idle'&&state.phase!=='finished')return;
   if(state.phase==='finished') resetTimer(false);
   if(state.mode==='countdown') state.deadlineAt=now+state.totalMs;
   else state.startedAt=now;
@@ -299,21 +368,27 @@ function startTimer(){
   state.finishAnnounced=false;
   state.phase='running';
   state.counters.startTotal++;
+  restartTickLoop();
   announce(state.mode==='countdown'?'倒计时已启动':'正计时已启动');
   render(now);
 }
 function pauseTimer(){
+  if(state.phase!=='running')return;
   const now=Date.now();
+  completeIfDue(now);
+  if(state.phase==='finished'){render(now);return}
   const d=deriveTimerState(state,now);
   state.frozenMs=state.mode==='countdown' ? Math.max(0,d.remainingMs) : d.elapsedMs;
   state.deadlineAt=null;
   state.startedAt=null;
   state.phase='paused';
   state.counters.pauseTotal++;
+  restartTickLoop();
   announce('已暂停，'+(state.mode==='countdown'?'剩余':'已用')+'已冻结');
   render(now);
 }
 function resumeTimer(){
+  if(state.phase!=='paused')return;
   const now=Date.now();
   /* 按冻结值重算锚点：暂停时长不进入计时 */
   if(state.mode==='countdown') state.deadlineAt=now+state.frozenMs;
@@ -321,6 +396,7 @@ function resumeTimer(){
   state.frozenMs=null;
   state.phase='running';
   state.counters.resumeTotal++;
+  restartTickLoop();
   announce('已继续');
   render(now);
 }
@@ -331,101 +407,114 @@ function resetTimer(count=true){
   state.frozenMs=null;
   state.naiveMs=0;
   state.finishAnnounced=false;
+  state.lastDriftMs=0;
+  state.lastTickAt=null;
+  restartTickLoop();
   if(count){ state.counters.resetTotal++; announce('已重置'); }
   render(Date.now());
 }
 
 /* tick：只读时钟与锚点做差；偏差与影子累加单独记录 */
-function tick(){
+function completeIfDue(now){
+  if(state.phase!=='running'||state.finishAnnounced||deriveTimerState(state,now).remainingMs>0)return;
+  state.finishAnnounced=true;
+  state.counters.finishTotal++;
+  if(state.mode==='countdown'){
+    state.phase='finished';
+    announce('倒计时到时');
+  }else announce('已达到目标时长，继续计时中');
+}
+function tick(sample=true){
+  if(document.hidden||!['running','finished'].includes(state.phase))return;
   const now=Date.now();
   if(state.lastTickAt!=null){
     state.lastDriftMs=now-(state.lastTickAt+state.tickMs);
-    if(state.phase==='running')
-      state.maxDriftMs=Math.max(state.maxDriftMs,state.lastDriftMs);
+    if(state.phase==='running')state.maxDriftMs=Math.max(state.maxDriftMs,state.lastDriftMs);
   }
   state.lastTickAt=now;
-  if(state.phase==='running'||state.phase==='finished'){
-    state.naiveMs+=state.tickMs; /* 故意逐 tick 累加，对照漂移 */
-    const d=deriveTimerState(state,now);
-    if(!state.finishAnnounced && d.remainingMs<=0){
-      state.finishAnnounced=true;
-      state.counters.finishTotal++;
-      if(state.mode==='countdown'){
-        state.phase='finished';
-        announce('倒计时到时');
-      }else{
-        announce('已达到目标时长，继续计时中');
-      }
-    }
-  }
+  // 回到前台只校准时钟，不给逐次累加的对照计数多算一次。
+  if(sample)state.naiveMs+=state.tickMs;
+  completeIfDue(now);
   render(now);
 }
-let tickTimer=setInterval(tick,state.tickMs);
+let tickTimer=null;
 function restartTickLoop(){
   clearInterval(tickTimer);
-  state.lastTickAt=null;
+  tickTimer=null;
+  if(document.hidden||!['running','finished'].includes(state.phase))return;
+  state.lastTickAt=Date.now();
   tickTimer=setInterval(tick,state.tickMs);
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && state.phase==='running'){
+  if(!document.hidden&&['running','finished'].includes(state.phase)){
     state.counters.foregroundSyncTotal++;
-    tick(); /* 回前台立即按锚点重算，节流期间的偏差一次显形 */
+    tick(false);
   }
+  restartTickLoop();
 });
-
+const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
+systemMotion.addEventListener('change',()=>render(Date.now()));
+function setText(el,text){
+  if(el.textContent!==String(text))el.textContent=text;
+}
+function changeSegment(seg,text,motion){
+  if(seg.last===text)return;
+  seg.value.textContent=text;
+  if(seg.last!==null&&motion){
+    seg.pop?.cancel();
+    seg.pop=seg.value.animate([{transform:'translateY(3px)'},{transform:'translateY(0)'}],
+      {duration:160,easing:'ease-out'});
+  }
+  seg.last=text;
+}
 function render(now){
   const d=deriveTimerState(state,now);
-  stage.dataset.phase=d.phase;
-  sceneLabel.textContent=state.mode==='countdown'?'开幕倒计时':'布展专注计时（目标时长）';
+  const active=document.activeElement;
+  const motion=!state.reduceMotion&&!systemMotion.matches;
+  if(stage.dataset.phase!==d.phase)stage.dataset.phase=d.phase;
+  setText(sceneLabel,state.mode==='countdown'?'虚构展览 · 开幕倒计时':'虚构展览 · 布展专注计时');
+  const ship=document.getElementById('ferry');
+  const x=motion?Math.round(72+439*d.progress):285;
+  const translation='translate('+x+' 0)';
+  if(ship.getAttribute('transform')!==translation)ship.setAttribute('transform',translation);
   let seenNonZero=false;
   for(const [key] of SEGMENT_DEFS){
-    const seg=segmentEls[key];
-    const v=d.segments[key];
-    const text=key==='days' ? String(v) : pad2(v);
-    if(seg.last!==text){
-      seg.value.textContent=text;
-      if(seg.last!==null && !state.reduceMotion){
-        seg.value.classList.remove('pop');
-        void seg.value.offsetWidth;
-        seg.value.classList.add('pop');
-      }
-      seg.last=text;
-    }
-    if(v>0) seenNonZero=true;
-    seg.box.classList.toggle('is-dim',!seenNonZero && key!=='seconds');
+    const seg=segmentEls[key],v=d.segments[key];
+    if(!motion&&seg.pop){seg.pop.cancel();seg.pop=null}
+    changeSegment(seg,key==='days'?String(v):pad2(v),motion);
+    if(v>0)seenNonZero=true;
+    seg.box.classList.toggle('is-dim',!seenNonZero&&key!=='seconds');
   }
-  segmentsEl.setAttribute('aria-label',
-    (state.mode==='countdown'?'倒计时剩余 ':'正计时已用 ')
-    +d.segments.days+' 天 '+d.segments.hours+' 时 '
-    +d.segments.minutes+' 分 '+d.segments.seconds+' 秒，'+d.phaseLabel);
-  overtimeEl.textContent=d.overtimeMs>0
-    ? (state.mode==='countdown'?'已超时 +':'已超目标 +')
-      +(d.overtimeMs/1000).toFixed(1)+' 秒（继续走字，播报只触发一次）'
-    : '';
+  const label=(state.mode==='countdown'?'倒计时剩余 ':'正计时已用 ')
+    +d.segments.days+' 天 '+d.segments.hours+' 时 '+d.segments.minutes+' 分 '+d.segments.seconds+' 秒，'+d.phaseLabel;
+  if(segmentsEl.getAttribute('aria-label')!==label)segmentsEl.setAttribute('aria-label',label);
+  setText(overtimeEl,d.overtimeMs>0?(state.mode==='countdown'?'已超时 +':'已超目标 +')+
+    (d.overtimeMs/1000).toFixed(1)+' 秒':'');
   progressFill.style.width=(d.progress*100).toFixed(2)+'%';
-  progressText.textContent=(d.progress*100).toFixed(1)+'%';
-  anchorText.textContent=d.anchorAt==null
-    ? (state.phase==='paused'?'锚点已冻结，继续时重算':'尚未启动')
-    : (state.mode==='countdown'?'截止于 ':'起点 ')+formatClock(d.anchorAt);
+  setText(progressText,(d.progress*100).toFixed(1)+'%');
+  setText(anchorText,d.anchorAt==null?(state.phase==='paused'?'锚点已冻结，继续时重算':'尚未启动'):
+    (state.mode==='countdown'?'截止于 ':'起点 ')+formatClock(d.anchorAt));
+  setText(startBtn,d.canResume?'继续':d.startLabel);
+  const primary=d.canPause?pauseBtn:startBtn;
+  for(const [btn,canUse] of [[startBtn,d.canStart||d.canResume],[pauseBtn,d.canPause],[resetBtn,d.canReset]]){
+    if(btn.disabled===canUse)btn.disabled=!canUse;
+    btn.classList.toggle('primary',btn===primary);
+  }
+  if(active?.disabled&&[startBtn,pauseBtn,resetBtn].includes(active))primary.focus({preventScroll:true});
 
-  startBtn.textContent=d.canResume?'继续':d.startLabel;
-  startBtn.disabled=!(d.canStart||d.canResume);
-  pauseBtn.disabled=!d.canPause;
-  resetBtn.disabled=!d.canReset;
-
-  document.getElementById('readPhase').textContent=d.phaseLabel+'（'+d.phase+'）';
-  document.getElementById('readAnchor').textContent=d.anchorLabel;
+  setText(document.getElementById('readPhase'),d.phaseLabel+'（'+d.phase+'）');
+  setText(document.getElementById('readAnchor'),d.anchorLabel);
   const readMs=document.getElementById('readMs');
-  readMs.textContent='剩余 '+Math.round(d.remainingMs)+' ms / 已用 '+Math.round(d.elapsedMs)+' ms';
-  readMs.className=d.overtimeMs>0?'is-danger':'';
-  document.getElementById('readProgress').textContent=(d.progress*100).toFixed(2)+'%';
+  setText(readMs,'剩余 '+Math.round(d.remainingMs)+' ms / 已用 '+Math.round(d.elapsedMs)+' ms');
+  readMs.classList.toggle('is-danger',d.overtimeMs>0);
+  setText(document.getElementById('readProgress'),(d.progress*100).toFixed(2)+'%');
   const readDrift=document.getElementById('readDrift');
-  readDrift.textContent=state.lastDriftMs+' ms（tick 间隔 '+state.tickMs+' ms）';
-  readDrift.className=Math.abs(state.lastDriftMs)>50?'is-warn':'';
-  document.getElementById('readMaxDrift').textContent=state.maxDriftMs+' ms';
+  setText(readDrift,state.lastDriftMs+' ms（tick 间隔 '+state.tickMs+' ms）');
+  readDrift.classList.toggle('is-warn',Math.abs(state.lastDriftMs)>50);
+  setText(document.getElementById('readMaxDrift'),state.maxDriftMs+' ms');
   const readNaive=document.getElementById('readNaive');
-  readNaive.textContent=(d.naiveErrorMs>=0?'+':'')+Math.round(d.naiveErrorMs)+' ms（累加值 − 真实已用）';
-  readNaive.className=Math.abs(d.naiveErrorMs)>50?'is-warn':'';
+  setText(readNaive,(d.naiveErrorMs>=0?'+':'')+Math.round(d.naiveErrorMs)+' ms（累加值 − 真实已用）');
+  readNaive.classList.toggle('is-warn',Math.abs(d.naiveErrorMs)>50);
   renderCounters();
 }
 
@@ -443,7 +532,7 @@ for(const [key,label] of COUNTER_DEFS){
 }
 function renderCounters(){
   for(const [key] of COUNTER_DEFS)
-    counterEls[key].textContent=state.counters[key];
+    setText(counterEls[key],state.counters[key]);
 }
 
 /* 调节器：模式/时长切换即重置，tick 间隔只改刷新频率 */
@@ -467,18 +556,57 @@ buildSegmented(document.getElementById('modeGroup'),
   [{value:'countdown',label:'倒计时'},{value:'countup',label:'正计时'}],
   ()=>state.mode,
   v=>{ if(v!==state.mode){ state.mode=v; resetTimer(false); } });
-buildSegmented(document.getElementById('presetGroup'),
+const durationFields=['h','m','s'].map(key=>document.getElementById('duration-'+key));
+const durationNote=document.getElementById('duration-note');
+function fillDuration(){
+  const seconds=Math.floor(state.totalMs/1000);
+  const digits=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+  durationFields.forEach((field,i)=>{
+    field.value=pad2(digits[i]);field.removeAttribute('aria-invalid');
+  });
+  durationNote.classList.remove('error');
+  durationNote.textContent='当前目标 '+digits.map(pad2).join(' : ')+'。更改时长会重置计时。';
+}
+function applyDuration(){
+  const values=durationFields.map(input=>input.value.trim());
+  const ms=(Number(values[0])*3600+Number(values[1])*60+Number(values[2]))*1000;
+  let message='';
+  durationFields.forEach((input,i)=>{
+    const allowed=i===0?999:59;
+    const invalid=!/^\d+$/.test(values[i])||Number(values[i])>allowed;
+    if(invalid){
+      input.setAttribute('aria-invalid','true');
+      if(!message)message=['小时','分钟','秒'][i]+'请填写 0 至 '+allowed+' 的整数。';
+    }else input.removeAttribute('aria-invalid');
+  });
+  if(!message&&ms===0){
+    durationFields[2].setAttribute('aria-invalid','true');message='目标时长至少为 1 秒。';
+  }
+  if(message){
+    durationNote.textContent=message+'原计时未更改。';durationNote.classList.add('error');
+    durationFields.find(field=>field.hasAttribute('aria-invalid')).focus();
+    return;
+  }
+  if(state.totalMs!==ms){state.totalMs=ms;resetTimer(false)}
+  syncPreset();fillDuration();
+}
+durationFields.forEach(input=>input.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing){event.preventDefault();applyDuration()}
+  if(event.key==='Escape')fillDuration();
+}));
+document.getElementById('duration-set').addEventListener('click',applyDuration);
+const syncPreset=buildSegmented(document.getElementById('presetGroup'),
   PRESETS.map(p=>({value:p.ms,label:p.label})),
   ()=>state.totalMs,
-  v=>{ if(v!==state.totalMs){ state.totalMs=v; resetTimer(false); } });
+  v=>{ if(v!==state.totalMs){ state.totalMs=v; resetTimer(false); } fillDuration(); });
 buildSegmented(document.getElementById('tickGroup'),
   [100,250,1000].map(ms=>({value:ms,label:ms+' ms'})),
   ()=>state.tickMs,
-  v=>{ state.tickMs=v; restartTickLoop(); render(Date.now()); });
+  v=>{ state.tickMs=v; completeIfDue(Date.now()); restartTickLoop(); render(Date.now()); });
 buildSegmented(document.getElementById('reduceGroup'),
   [{value:false,label:'跟随系统'},{value:true,label:'减少动效'}],
   ()=>state.reduceMotion,
-  v=>{ state.reduceMotion=v; document.body.classList.toggle('reduce-motion',v); });
+  v=>{ state.reduceMotion=v; document.body.classList.toggle('reduce-motion',v);render(Date.now()); });
 
 startBtn.addEventListener('click',()=>{
   if(state.phase==='paused') resumeTimer();
@@ -488,7 +616,7 @@ pauseBtn.addEventListener('click',pauseTimer);
 resetBtn.addEventListener('click',()=>resetTimer(true));
 document.getElementById('resetCountersBtn').addEventListener('click',()=>{
   for(const key of Object.keys(state.counters)) state.counters[key]=0;
-  state.maxDriftMs=0;
+  state.maxDriftMs=0;state.lastDriftMs=0;
   render(Date.now());
 });
 
