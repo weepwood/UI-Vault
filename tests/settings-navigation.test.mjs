@@ -24,16 +24,9 @@ test('设置视图内部为两栏：分类导航与当前分类详情',()=>{
   assert.match(view,/class="settings-repo-link"/);
 });
 
-test('设置分类由 React 状态切换，预览保持挂载',()=>{
+// workbench-interactions.test.mjs W5 实测分类初值、可见内容、aria-current 和预览节点。
+test('设置面板禁止使用整页导航切换分类',()=>{
  const settings=read('src/typed/components/SettingsPanel.tsx');
- const react=read('src/typed/react-workbench.tsx');
- const preview=read('src/typed/components/PreviewFrame.tsx');
- assert.match(settings,/const \[section,setSection\]=useState\('appearance'\)/);
- assert.match(settings,/setSection\(id\)/);
- assert.match(settings,/hidden={!active}/);
- assert.match(settings,/aria-current={section===page.id/);
- assert.match(react,/nodes[.]settings[.]hidden=!settingsActive/);
- assert.match(preview,/memo\(PreviewContent/);
  assert.doesNotMatch(settings,/window[.]location[.]assign/);
 });
 

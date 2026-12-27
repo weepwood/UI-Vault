@@ -2,7 +2,7 @@
 
 **2026-12-04 产品优先级调整**：预览旁直接复制 AI 参考（当前资产/版本、设计说明、许可允许的源码）；现有三栏、独立预览及响应式约束不变。工程证据和安装功能不再作为默认交互。
 
-> 本文只记录**当前有效**的设计规则，不再按版本逐段追加。
+> 本文记录**当前有效**的设计规则。标注为「历史冻结」的片段仅供追溯，不作为主站需求。
 > 历史决策、被替代的规则及原因见 [docs/DESIGN-HISTORY.md](docs/DESIGN-HISTORY.md)。
 > 修改规则时：直接改本文对应章节，并在 DESIGN-HISTORY.md 追加一条记录。
 
@@ -128,7 +128,7 @@ UI Vault 是用来**查找、查看、复制、复用 UI 资产**的个人工作
 
 ## 6. 图标
 
-- 主站图标固定使用 Lucide SVG 子集：`assets/icons/lucide.svg` + `assets/core/icons.js`。
+- 主站图标固定使用 Lucide SVG 子集，维护 `assets/icons/lucide.svg` 与 `src/typed/core/icons.ts`。
 - 不新增字符图标，不重复手绘同一含义的 SVG，不通过 CDN 引入图标包。
 - 装饰性图标加 `aria-hidden="true"`；控件依靠可见文字或 `aria-label` 表达含义。
 - 收藏状态由 `aria-pressed` 驱动统一心形图标的填充。
@@ -224,7 +224,7 @@ UI Vault 是用来**查找、查看、复制、复用 UI 资产**的个人工作
 | 层级 | 代码来源 | 职责 |
 | --- | --- | --- |
 | Foundation（跨项目） | `subprojects/ui-foundation-kit/tokens/`、`styles/` | 通用 Token 和基础组件 recipes（按钮、输入、Badge、Tabs、Switch、Dialog） |
-| Workbench（本站工作台） | `src/components/`、`assets/ui/`、`assets/core/`、`assets/styles.css` | 资源导航、筛选、项目条目、预览、设置 |
+| Workbench（本站工作台） | `src/typed/components/`、`assets/ui/`、`src/typed/core/`、`assets/styles.css` | 资源导航、筛选、项目条目、预览、设置 |
 | 组件展厅 | `demos/components/workbench-system/` | 直接调用上面的真实实现做演示，**不是第二份源码** |
 
 - 组件稳定后再抽取局部 CSS / JS，展厅继续引用同一实现。
@@ -249,6 +249,8 @@ UI Vault 是用来**查找、查看、复制、复用 UI 资产**的个人工作
 ---
 
 ## 项目状态管理视图
+
+> **历史冻结。** 根据 [2026-12-04 的产品决定](docs/ROADMAP.md)，下列条目仅记录旧运维视图，当前主站没有「项目状态」导航或独立管理页。[工作台路由](src/typed/core/workbench-router.ts) 将旧 `?view=operations` 链接解析为资产库视图。预览证据仍与部署状态分开，详见 [历史运维契约](docs/PROJECT-OPERATIONS.md)。
 
 - 状态表格是独立视图 `?view=operations`，与三栏预览分离；默认资源预览和设置的视觉基线不应因状态页面而变化。
 - 左下角的「项目状态」与「设置」是同级导航链接，各占一行，均不嵌入对方视图。只有当前路由使用 `aria-current="page"`、强调底色和短竖线；非当前项悬停只提供中性底色，键盘焦点用独立描边。窄屏保留 44 px 触控高度，折叠时保留可访问名称和图标。

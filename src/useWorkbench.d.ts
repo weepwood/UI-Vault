@@ -6,8 +6,7 @@ import type { ExternalEvidenceRow } from './typed/core/preview-ready.js';
 type NavigationOptions = {
     historyMode?: HistoryMode;
 };
-import { workbenchReducer } from './workbench-reducer.js';
-export { workbenchReducer };
+export { workbenchReducer } from './workbench-reducer.js';
 /**
  * 全工作台唯一 React 状态源：
  * Session + 过滤器 + 收藏 + 偏好 + 视图 + 移动导航。

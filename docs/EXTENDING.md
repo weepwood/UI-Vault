@@ -8,7 +8,7 @@
 npm ci
 npm run new:demo -- components magnetic-button 磁吸按钮
 npm run catalog:sync
-npm run check
+npm run check:fast
 ```
 
 脚手架创建 `demos/<类别>/<slug>/index.html` 和 `catalog/assets/<slug>.json`。Demo 应尽量独立运行，资源使用相对路径，并兼容 GitHub Pages 的 `/UI-Vault/` 子路径。
@@ -44,7 +44,7 @@ npm run new:reference -- example-ui https://github.com/example/repo 参考项目
 | `fullscreen` | 本地全屏演示 | 仅允许本地资源 |
 | `webgpu` | 本地 WebGPU 材质实验 | 仅允许本地资源，依赖设备支持 |
 
-权限实现位于 `assets/core/preview-policy.js`，目录验证位于 `scripts/lib/catalog.mjs`。禁止自行拼接任意 sandbox 标志。新增权限必须同时更新 schema、验证逻辑和测试。
+权限实现位于 [src/typed/core/preview-policy.ts](../src/typed/core/preview-policy.ts)，目录验证位于 [scripts/lib/catalog.mjs](../scripts/lib/catalog.mjs)。禁止自行拼接任意 sandbox 标志。新增权限必须同时更新 schema、验证逻辑和测试。
 
 ## 本地资源与源码下载
 
@@ -71,29 +71,33 @@ npm run new:reference -- example-ui https://github.com/example/repo 参考项目
 
 UI-Vault 优先作为项目索引，不强制所有 React/Vue/HTML 项目共享同一个工具链。源码弹窗对独立 GitHub 仓库提供整仓 ZIP 快照；子目录项目仍会下载整个仓库。
 
-本地多文件 Demo 如经人工确认可独立运行及素材可分发，可增加 `bundleFiles`（完整运行文件白名单），由构建器输出可离线保存的 `downloads/<id>.zip`。`sourceFiles` 仍只代表允许浏览的文件；二者不能混同。不要将需要 UI-Vault React 业务模块或跨 Demo 相对路径依赖的页面标记为独立 ZIP。
+本地 Demo 经人工确认可独立运行且素材可分发后，可用 `bundleFiles` 登记完整运行文件，由构建器输出 `downloads/<id>.zip`。单文件包只登记可复制的 HTML 入口。多文件包必须包含预览入口，其余文件限于同一 Demo 目录内显式列入 `publish` 的文件。`sourceFiles` 只代表允许浏览的文件。不要将需要 UI-Vault React 业务模块或跨 Demo 相对路径依赖的页面标记为独立 ZIP。
 
 详见 [多框架管理与独立交付规范](MULTI-FRAMEWORK.md)。
 
 ## 主站新功能应放在哪
 
+主站在 [src/typed/](../src/typed/) 维护。`src/` 下旧路径的 JS、JSX 和 `assets/core/` 下的兼容模块由 `npm run types:sync` 生成。修改脚本前先查 [生成映射](../scripts/sync-typed-assets.mjs)，已迁移的脚本在 [scripts/typed/](../scripts/typed/) 维护。
+
 | 需求 | 代码位置 |
 | --- | --- |
-| 目录筛选/检索 | `assets/core/catalog.js` |
-| 状态转换/路由 | `assets/core/workbench-state.js`、`workbench-router.js` |
-| 工作台状态与副作用 | `src/useWorkbench.js` |
-| 具体交互控件 | `src/components/` |
+| 启动与 React 挂载 | `src/typed/app.ts`、`src/typed/react-workbench.tsx` |
+| 目录筛选与全局检索 | `src/typed/core/catalog.ts`、`src/typed/core/global-search.ts`、`src/typed/useCatalogResults.ts` |
+| 目录状态与深链接 | `src/typed/core/workbench-state.ts`、`src/typed/core/workbench-router.ts` |
+| 工作台状态协调与纯状态转换 | `src/typed/useWorkbench.ts`、`src/typed/workbench-reducer.ts` |
+| 具体交互控件与预览 | `src/typed/components/`、`src/typed/components/PreviewFrame.tsx` |
+| 公开源码白名单与交付标注 | `src/typed/core/source-files.ts`、`src/typed/core/project-delivery.ts` |
 | 共享 CSS | `assets/ui/`、`assets/styles.css` |
-| 组件跨项目复用 | `subprojects/ui-foundation-kit/` |
-| 元数据与发布协议 | `catalog/asset.schema.json`、`scripts/lib/catalog.mjs`、`scripts/build.mjs` |
+| 既有跨项目 Token 与样式参考 | `subprojects/ui-foundation-kit/` |
+| 元数据与发布协议 | `catalog/asset.schema.json`、`catalog/project.schema.json`、`scripts/lib/catalog.mjs`、`scripts/lib/projects.mjs`、`scripts/build.mjs` |
 | 回归测试 | `tests/`、`scripts/visual-regression.py` |
 
-新资产可以独立维护；新业务逻辑不要写到 `assets/app.js`，它只负责启动与版本兼容性。
+`src/typed/app.ts` 只校验静态页面结构并启动工作台。筛选、路由、设置与 iframe 生命周期由 React 层管理。
 
 ## 变更完成的检查清单
 
 1. 记录来源、已知许可证及待核实状态，区分学习展示与可再分发交付。
-2. 新增或修改资产 JSON 并运行 `npm run catalog:sync`。
+2. 改动规范 TypeScript 后运行 `npm run types:sync` 和 `npm run typecheck`。改动资产或项目登记后运行 `npm run catalog:sync`。
 3. 保留稳定 ID、URL、存储键与三栏 DOM 锚点。
-4. 运行 `npm run check`，需要视觉确认时执行 `npm run visual:test`。
+4. 日常运行 `npm run check:fast`。构建或发布白名单变更运行 `npm run check`，涉及交互和预览权限时加做浏览器专项。详见 [检查与构建](../README.md#检查与构建)。
 5. PR 描述中写明新权限、外部依赖和测试结果；参见 [贡献指南](../CONTRIBUTING.md)。

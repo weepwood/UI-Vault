@@ -6,6 +6,9 @@ import { render, fire, setupReactDom } from './helpers/react-harness.mjs';
 import { Icon } from '../src/components/Icon.jsx';
 import { PreviewFrame } from '../src/components/PreviewFrame.jsx';
 import { WorkbenchSelect } from '../src/components/WorkbenchSelect.jsx';
+import { ListControls } from '../src/components/ListControls.jsx';
+import { REUSE_FILTERS } from '../assets/core/catalog.js';
+import { createWorkbenchState } from '../assets/core/workbench-state.js';
 import { ProjectList, ProjectRow } from '../src/components/ProjectList.jsx';
 import { SearchField } from '../src/components/SearchField.jsx';
 import { CompactSearchPanel } from '../src/components/CompactSearchPanel.jsx';
@@ -93,13 +96,13 @@ test('ProjectList 按项目分组时渲染 summary 计数并保持行级选择',
 
 test('WorkbenchSelect 保留隐藏原生 select 回退并展示当前标签值', () => {
   const { container, unmount } = render(
-    <WorkbenchSelect id="reuse-filter" label="按复用程度筛选" value="copyable"
-      options={[{ value: '', label: '全部复用度' }, { value: 'copyable', label: '可复制' }]}
+    <WorkbenchSelect id="reuse-filter" label="按复用条件筛选" value="singleFile"
+      options={[{ value: '', label: '全部复用' }, { value: 'singleFile', label: '单文件复制' }]}
       onChange={() => {}}/>);
   const native = $(container, 'select#reuse-filter');
   assert.ok(native, '保留原生 select 协议（浏览器回退与数据钩子）');
-  assert.equal(native.value, 'copyable');
-  assert.ok($(container, 'button.select-trigger').textContent.includes('可复制'));
+  assert.equal(native.value, 'singleFile');
+  assert.ok($(container, 'button.select-trigger').textContent.includes('单文件复制'));
   unmount();
 });
 
@@ -157,11 +160,66 @@ test('SearchField 有值时出现清除按钮，点击清空并回调 onChange',
   unmount();
 });
 
+test('复用下拉切换能力不重复列出资产，恢复旧方案时显示对应主组',t=>{
+  setupReactDom();
+  const tools=document.createElement('div');
+  document.body.append(tools);
+  const {matchMedia,MutationObserver}=globalThis;
+  globalThis.matchMedia=window.matchMedia.bind(window);
+  globalThis.MutationObserver=window.MutationObserver;
+  t.after(()=>{tools.remove();Object.assign(globalThis,{matchMedia,MutationObserver});});
+  const code='demos/example/index.html';
+  const single={...asset,id:'single',preview:code,code,copyable:true};
+  const both={...single,id:'both',bundleFiles:[code]};
+  const zip={...asset,id:'zip',bundleFiles:[code,'demos/example/app.js']};
+  const state={...createWorkbenchState(),assets:[single,both,zip],labels,favorites:new Set(),groupBy:'reuse'};
+  let choice;
+  function Directory({reuse}){
+    const current={...state,reuse};
+    const {filtered,facets}=useCatalogResults(current);
+    return <>
+      <ListControls state={current} facets={facets} toolsRoot={tools} count={filtered.length}
+        reuseFilters={REUSE_FILTERS} onReuse={value=>{choice=value;}}/>
+      <ProjectList items={filtered} labels={labels} groupBy="reuse" selectedId="both" onSelect={()=>{}}/>
+    </>;
+  }
+  const {container,rerender,unmount}=render(<Directory reuse=""/>);
+  try{
+    const select=$(tools,'#reuse-filter');
+    const rows=()=>$$(container,'.project-row').map(row=>row.dataset.open).sort();
+    const options=()=>Object.fromEntries([...select.options].map(option=>[option.value,option.textContent]));
+    assert.deepEqual(options(),{'':'全部复用',singleFile:'单文件复制',standaloneBundle:'独立 ZIP',
+      verified:'精选定稿',sample:'本地实现',reference:'外部项目'});
+    assert.deepEqual(rows(),['both','single','zip']);
+    assert.equal($(container,'[data-group-id="installable"] .asset-project-name').textContent,'独立 ZIP');
+    for(const [value,expected] of [['singleFile',['both','single']],['standaloneBundle',['both','zip']]]){
+      select.value=value;
+      fire(select,'change');
+      assert.equal(choice,value);
+      rerender(<Directory reuse={choice}/>);
+      assert.deepEqual(rows(),expected);
+      assert.equal($(container,'[aria-current="true"]').dataset.open,'both');
+      assert.ok($(tools,'.directory-active-filters').textContent.includes(options()[value]));
+    }
+    rerender(<Directory reuse="copyable"/>);
+    assert.equal(select.value,'copyable');
+    assert.equal(options().copyable,'单文件组');
+    assert.deepEqual(rows(),['single']);
+    rerender(<Directory reuse="installable"/>);
+    assert.equal(select.value,'installable');
+    assert.equal(options().installable,'ZIP 主组');
+    assert.equal(options().copyable,undefined);
+    assert.deepEqual(rows(),['both','zip']);
+    fire($(tools,'.directory-active-filters button'),'click');
+    assert.equal(choice,'');
+  }finally{unmount();}
+});
+
 test('目录与全局搜索显示一致的交付标注，保留匹配说明和选中行为', () => {
   const items=[
     {...asset,id:'reference',source:'external'},
     {...asset,id:'source',sourceFiles:[{path:'demos/example/readme.md'}]},
-    {...asset,id:'archive',bundleFiles:['index.html']},
+    {...asset,id:'archive',copyable:true,code:'demos/example/index.html',bundleFiles:['demos/example/index.html']},
     {...asset,id:'private',privateSnapshot:true}
   ];
   const inputRef={current:null};

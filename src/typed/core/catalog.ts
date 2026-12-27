@@ -3,6 +3,7 @@ import {parameterSchemaFor} from './demo-parameters.js';
 import {COMPONENT_FAMILIES,componentFamilyOf} from './component-families.js';
 import {INTERACTION_MECHANISMS,interactionMechanismsOf} from './interaction-mechanisms.js';
 import {isStyleTag,styleTagsOf} from './style-taxonomy.js';
+import {getAssetCapabilities} from './project-delivery.js';
 import type {CatalogAsset,CatalogLabels} from './catalog-types.js';
 // 搜索只使用资产目录中可核实的元数据，不从 iframe 或第三方页面读取内容。
 const FIELD_WEIGHTS=Object.freeze({
@@ -413,24 +414,41 @@ function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:Catalo
 }
 const byTitle=(a:CatalogAsset,b:CatalogAsset)=>a.title.localeCompare(b.title,'zh-CN');
 const byFeatured=(a:CatalogAsset,b:CatalogAsset)=>Number(b.featured)-Number(a.featured)||b.created.localeCompare(a.created)||byTitle(a,b);
-// 复用程度（Phase 1 目录治理）：从既有元数据派生，不增加 schema 字段。
-// 优先级：手工精选 stable > 独立演示包 > 单文件可复制 > 本地实验 > 外部参考。
+// 主组互斥。保留原 ID 与优先级，供目录分组、历史清单和 v1 筛选方案使用。
 export type ReuseLevelId='verified'|'installable'|'copyable'|'sample'|'reference';
 export interface ReuseLevel {id:ReuseLevelId;label:string}
 export const REUSE_LEVELS:readonly ReuseLevel[]=Object.freeze([
-  {id:'verified',label:'已验证'},
-  {id:'installable',label:'可安装'},
-  {id:'copyable',label:'可复制'},
+  {id:'verified',label:'精选定稿'},
+  {id:'installable',label:'独立 ZIP'},
+  {id:'copyable',label:'单文件'},
   {id:'sample',label:'本地实现'},
   {id:'reference',label:'外部项目'}
 ]);
 export function reuseLevelOf(asset:CatalogAsset):ReuseLevelId{
-  if(asset.privateSnapshot)return 'reference';
+  const capabilities=getAssetCapabilities(asset);
+  if(capabilities.previewKind!=='local')return 'reference';
   if(asset.curated&&asset.curationStage==='stable')return 'verified';
-  if(Array.isArray(asset.bundleFiles)&&asset.bundleFiles.length)return 'installable';
-  if(asset.copyable===true)return 'copyable';
-  if(asset.source==='local')return 'sample';
-  return 'reference';
+  if(capabilities.standaloneBundle)return 'installable';
+  if(capabilities.singleFile)return 'copyable';
+  return 'sample';
+}
+
+// 能力可交叉。旧方案按原主组精确恢复，仅在选中时显示旧选项，避免静默扩大结果。
+export type ReuseFilterId=ReuseLevelId|'singleFile'|'standaloneBundle';
+export interface ReuseFilter {id:ReuseFilterId;label:string;legacy?:boolean}
+export const REUSE_FILTERS:readonly ReuseFilter[]=Object.freeze([
+  {id:'singleFile',label:'单文件复制'},
+  {id:'standaloneBundle',label:'独立 ZIP'},
+  ...REUSE_LEVELS.filter(level=>level.id!=='copyable'&&level.id!=='installable'),
+  {id:'copyable',label:'单文件组',legacy:true},
+  {id:'installable',label:'ZIP 主组',legacy:true}
+]);
+export function isReuseFilter(value:unknown):value is ReuseFilterId{
+  return REUSE_FILTERS.some(filter=>filter.id===value);
+}
+function matchesReuseFilter(asset:CatalogAsset,reuse:string):boolean{
+  if(reuse==='singleFile'||reuse==='standaloneBundle')return getAssetCapabilities(asset)[reuse];
+  return reuseLevelOf(asset)===reuse;
 }
 // 目录分面：不同维度取交集，同维度候选计数忽略自身当前选项。
 export type FacetKey='tag'|'style'|'technology'|'source'|'projectId';
@@ -504,7 +522,7 @@ export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag=
       (favoritesOnly&&!favorites.has(asset.id))||
       (importedOnly&&!asset.originRepo)||
       (curatedOnly&&asset.curated!==true)||
-      (reuse&&reuseLevelOf(asset)!==reuse)||
+      (reuse&&!matchesReuseFilter(asset,reuse))||
       !matchesFacets(asset))continue;
     const score=terms.length?assetRelevance(asset,terms,labels,phrase,compactPhrase):0;
     if(score<0)continue;
@@ -594,26 +612,4 @@ export function popularTags(assets:readonly CatalogAsset[],limit=10,selected='')
   return tags;
 }
 
-
-// A small runtime boundary for broken or mixed static catalog responses.
-// Full schema and license/path rules remain build-time responsibilities.
-export function validateRuntimeCatalog(assets:unknown,categories:unknown,projects:unknown):void{
- const text=(value:unknown):value is string=>typeof value==='string'&&value.trim().length>0;
- const strings=(value:unknown):value is string[]=>Array.isArray(value)&&value.every(v=>typeof v==='string');
- const records=(rows:unknown,valid:(row:Record<string,unknown>)=>boolean):boolean=>{
-   if(!Array.isArray(rows))return false;
-   const ids=new Set<unknown>();
-   return rows.every(item=>{
-     // 外部数据已校验为非 null 对象；按索引签名读取以便逐字段验证。
-     const row:Record<string,unknown>|null=typeof item==='object'&&item!==null?item as Record<string,unknown>:null;
-     if(!row||!text(row.id)||ids.has(row.id)||!valid(row))return false;
-     ids.add(row.id);return true;
-   });
- };
- if(!records(categories,row=>text(row.label))||!records(projects,row=>text(row.name))||
-    !records(assets,row=>text(row.title)&&text(row.description)&&text(row.type)&&strings(row.tags)&&strings(row.technologies)&&
-      (row.source==='local'?text(row.preview)&&text(row.code):row.source==='external'&&text(row.url))&&
-      ['reuseNotes','tuningPoints'].every(key=>row[key]===undefined||strings(row[key]))&&
-      ['versions','sourceFiles','privateViews','relatedAssets'].every(key=>row[key]===undefined||Array.isArray(row[key]))))
-   throw Error('资源清单格式不正确');
-}
+export {validateRuntimeCatalog} from './catalog-runtime-validation.js';

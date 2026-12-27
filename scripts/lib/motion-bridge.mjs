@@ -1,10 +1,41 @@
 /* global window, document, location, assetId, connectMotion */
+import ts from 'typescript';
 import {MOTION_SLOT} from '../../assets/core/motion-playground.js';
 // 保留单 HTML 可复制性。只提取现有的纯校验、协议与当前资产字段，不打包其他 Demo。
 import {
-  MOTION_DEMOS,PARAMETER_CHANNEL,PARAMETER_VERSION,validParameter,normalizeParameters,
+  FOUNDATION_ID,MOTION_DEMOS,PARAMETER_CHANNEL,PARAMETER_VERSION,parameterSchemaFor,validParameter,normalizeParameters,
   parameterMessage,validParameterMessage,installParameterBridge
 } from '../../assets/core/demo-parameters.js';
+
+// 从同一份 tsc 产物原样截取声明，保留字段冻结、枚举选项、默认参数和函数体。
+// Foundation 使用页面自己的消息监听和 Token 导出，其余三页使用公共桥接。
+const pageDeclarations={
+  [FOUNDATION_ID]:['FOUNDATION_FIELDS','tokenExport'],
+  'aurora-field':['enumField','BACKDROP_FIELDS','installParameterBridge'],
+  'liquid-orb':['ORB_FIELDS','installParameterBridge'],
+  'warm-workbench':['WARM_LAYOUT_FIELDS','warmLayoutCssValues','installParameterBridge']
+};
+export function parameterCoreSource({id,destination,mode},core){
+  if(!parameterSchemaFor({id,source:'local',preview:destination})||!Object.hasOwn(pageDeclarations,id)){
+    throw Error('未登记的参数核心入口：'+destination);
+  }
+  let body=core;
+  if(mode==='scoped'){
+    const names=new Set(['PARAMETER_CHANNEL','PARAMETER_VERSION','FOUNDATION_ID',
+      'validParameter','normalizeParameters','parameterMessage','validParameterMessage',...pageDeclarations[id]]);
+    const file=ts.createSourceFile('demo-parameters.js',core,ts.ScriptTarget.Latest,false,ts.ScriptKind.JS);
+    const declarations=[];
+    for(const statement of file.statements){
+      const name=ts.isFunctionDeclaration(statement)?statement.name:
+        ts.isVariableStatement(statement)&&statement.declarationList.declarations.length===1?
+          statement.declarationList.declarations[0].name:null;
+      if(name&&ts.isIdentifier(name)&&names.delete(name.text))declarations.push(statement.getText(file));
+    }
+    if(names.size)throw Error(id+' 参数核心缺少声明：'+[...names].join(', '));
+    body=declarations.join('\n');
+  }else if(mode!=='full')throw Error('未知参数核心生成模式：'+mode);
+  return '/* UI Vault 参数核心开始 */\n'+body+'\n/* UI Vault 参数核心结束 */';
+}
 
 export function motionBridgeSource(id){
   if(!Object.hasOwn(MOTION_DEMOS,id))throw new TypeError('未登记动效');

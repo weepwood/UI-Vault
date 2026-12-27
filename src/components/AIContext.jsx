@@ -1,18 +1,23 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { aiContextPlan, loadAIContext } from '../../assets/core/ai-context.js';
+import { aiContextPlan, loadAIContext, AIContextAbortError } from '../../assets/core/ai-context.js';
 import { downloadSourceText, writePreparedClipboard } from '../../assets/core/source-files.js';
 import { Icon } from './Icon.jsx';
 export function AIQuickCopy({ asset, version, notify, onCopyText }) {
-    const [busy, setBusy] = useState(false);
+    const plan = useMemo(() => aiContextPlan(asset, version), [asset, version]);
+    const [preparing, setPreparing] = useState(null);
+    const busy = !!plan && preparing === plan;
     const pending = useRef(null);
-    useLayoutEffect(() => () => pending.current?.abort(), []);
+    useLayoutEffect(() => () => {
+        pending.current?.abort(new AIContextAbortError('asset-changed'));
+        pending.current = null;
+    }, [asset, version]);
     async function copy() {
-        if (pending.current)
+        if (!plan || pending.current)
             return;
         const controller = new AbortController();
         pending.current = controller;
-        setBusy(true);
+        setPreparing(plan);
         try {
             const prepared = loadAIContext(asset, version, { signal: controller.signal });
             const message = (result) => result.omitted.length ? 'AI 参考资料已复制（含未附带文件说明）' : 'AI 参考资料已复制';
@@ -23,37 +28,49 @@ export function AIQuickCopy({ asset, version, notify, onCopyText }) {
         }
         catch {
             if (!controller.signal.aborted) {
-                notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');
                 controller.abort();
-                pending.current = null;
-                setBusy(false);
+                notify('未能复制。请打开「项目说明」→「查看资料与下载」，全选文本后手动复制。');
             }
         }
         finally {
-            if (!controller.signal.aborted) {
+            if (pending.current === controller) {
                 pending.current = null;
-                setBusy(false);
+                setPreparing(null);
             }
         }
     }
-    return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText || !aiContextPlan(asset, version) || busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy ? '准备中…' : '复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy ? '…' : 'AI'}</span></button>;
+    return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText || !plan || busy} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy ? '准备中…' : '复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy ? '…' : 'AI'}</span></button>;
+}
+function resultSummary({ guideIncluded, sourceCount, omitted }) {
+    const parts = [guideIncluded ? '含设计说明' : '含资产描述', sourceCount ? sourceCount + ' 个源码文件' : '无附带源码'];
+    if (omitted.length)
+        parts.push(omitted.length + ' 项未附带');
+    const only = omitted.length === 1 ? omitted[0] : null;
+    if (only?.code === 'file-too-large')
+        parts.push(only.reason);
+    return parts.join(' · ');
 }
 export function AIContextPanel({ asset, version, onCopyText, notify }) {
-    const plan = aiContextPlan(asset, version);
+    const plan = useMemo(() => aiContextPlan(asset, version), [asset, version]);
     const [result, setResult] = useState(null);
     const [retry, setRetry] = useState(0);
     useEffect(() => {
-        if (!asset || asset.privateSnapshot)
+        if (!plan)
             return;
         const controller = new AbortController();
-        loadAIContext(asset, version, { signal: controller.signal }).then(value => { if (!controller.signal.aborted)
-            setResult({ retry, value }); }).catch(error => { if (!controller.signal.aborted)
-            setResult({ retry, error: error.message }); });
-        return () => controller.abort();
-    }, [asset, version, retry]);
+        loadAIContext(asset, version, { signal: controller.signal }).then(value => {
+            if (!controller.signal.aborted)
+                setResult({ plan, retry, value });
+        }).catch(error => {
+            if (!controller.signal.aborted)
+                setResult({ plan, retry, error: error.message });
+        });
+        return () => controller.abort(new AIContextAbortError('asset-changed'));
+    }, [asset, version, plan, retry]);
     if (!plan)
         return <p>私有源码档案不会自动复制到 AI 上下文。请在原始本地预览中查看资料。</p>;
-    const value = result?.retry === retry ? result.value : null, error = result?.retry === retry ? result.error : null;
+    const current = result?.plan === plan && result.retry === retry ? result : null;
+    const value = current?.value, error = current?.error;
     function download(text, name) { try {
         downloadSourceText(text, name);
         notify('已下载 ' + name);
@@ -63,8 +80,8 @@ export function AIContextPanel({ asset, version, onCopyText, notify }) {
     } }
     const canRetry = !!error || value?.omitted.some(file => file.retryable);
     return <section className="ai-context-panel" aria-label="AI 参考资料">
-  <div className="ai-context-heading"><strong>AI 参考资料</strong><span role="status">{error ? '读取失败' : value ? ([value.guideIncluded ? '含设计说明' : '资产描述', value.sourceCount ? '含 ' + value.sourceCount + ' 份源码' : '无附带源码'].join(' · ')) : '正在准备…'}{value?.omitted.length ? ' · ' + value.omitted.length + ' 份未附带' : ''}</span></div>
-  <AIContextDelivery key={retry} value={value} plan={plan} onCopyText={onCopyText} download={download}>
+  <div className="ai-context-heading"><strong>AI 参考资料</strong><span role="status">{error ? '读取失败' : value ? resultSummary(value) : '正在准备…'}</span></div>
+  <AIContextDelivery key={asset.id + ':' + asset.preview + ':' + version + ':' + retry} value={value} plan={plan} onCopyText={onCopyText} download={download}>
    {canRetry && <div className="ai-context-recovery"><span>{error || '部分文件读取失败'}</span><button type="button" onClick={() => setRetry(x => x + 1)}>重新读取资料</button></div>}
   </AIContextDelivery>
  </section>;

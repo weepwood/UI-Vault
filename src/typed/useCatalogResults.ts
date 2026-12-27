@@ -1,23 +1,57 @@
 import type {WorkbenchSession} from './workbench-reducer.js';
+import type {FacetKey,WorkbenchAsset} from './core/workbench-state.js';
 export type Browse=NonNullable<ReturnType<typeof useCatalogResults>['browse']>;
 import {useMemo,useState} from 'react';
 import {directoryGroups,directoryRows} from './core/catalog-consolidation.js';
 import {filterAssets,catalogFacetOptions,createCatalogFacetMatcher,facetSelection} from './core/catalog.js';
 
-// 基础范围只评分排序一次；分面切换直接从有序结果提取子集。
-export function useCatalogResults(state:WorkbenchSession){
-  const {assets,favorites,labels,category,tag,reuse,query,sort,style,technology,source,projectId,
-    favoritesOnly,importedOnly,curatedOnly}=state;
-  const filters=useMemo(()=>({labels,category,reuse,query,sort,favoritesOnly,importedOnly,curatedOnly}),
-    [labels,category,reuse,query,sort,favoritesOnly,importedOnly,curatedOnly]);
-  const tagAssets=useMemo(()=>filterAssets(assets,filters,favorites),[assets,filters,favorites]);
-  const selectedFacets=useMemo(()=>({tag,style,technology,source,projectId}),[tag,style,technology,source,projectId]);
-  const matches=useMemo(()=>Object.values(selectedFacets).some(value=>facetSelection(value).length)
-    ?tagAssets.filter(createCatalogFacetMatcher(selectedFacets)):tagAssets,[tagAssets,selectedFacets]);
+// 两层输入都是固定字段的快照，数组、标签表和收藏集合随 reducer 更新替换引用。
+function sameInputs<T extends object>(a:T,b:T){
+  for(const key in a)if(!Object.is(a[key],b[key]))return false;
+  return true;
+}
+
+// 每层只保留当前工作台最近一次输入和结果，避免持有整个会话或历史查询。
+function memoizeLast<Input extends object,Output>(compute:(input:Input)=>Output){
+  let last:{input:Input;output:Output}|undefined;
+  return (input:Input)=>{
+    if(last&&sameInputs(input,last.input))return last.output;
+    const output=compute(input);
+    last={input,output};
+    return output;
+  };
+}
+
+type Scope=Pick<WorkbenchSession,'assets'|'labels'|'category'|'reuse'|'query'|'sort'|'favoritesOnly'|'importedOnly'|'curatedOnly'>
+  & {favorites:Set<string>|undefined};
+type Facets=Pick<WorkbenchSession,FacetKey>;
+
+// chooseVisible 和目录共用未折叠结果。只有基础范围改变时才重新评分排序。
+export function createCatalogSelector(){
+  const rank=memoizeLast(({assets,favorites,...filters}:Scope)=>filterAssets(assets,filters,favorites));
+  const match=memoizeLast(({ordered,...selectedFacets}:Facets & {ordered:WorkbenchAsset[]})=>{
+    const hasFacets=Object.values(selectedFacets).some(value=>facetSelection(value).length);
+    const matches=hasFacets?ordered.filter(createCatalogFacetMatcher(selectedFacets)):ordered;
+    return {ordered,selectedFacets,hasFacets,matches};
+  });
+  return (state:WorkbenchSession)=>{
+    const {assets,favorites,labels,category,tag,reuse,query,sort,style,technology,source,projectId,
+      favoritesOnly,importedOnly,curatedOnly}=state;
+    // 非收藏视图只需在 directoryRows 中保留已收藏的折叠项。
+    const ordered=rank({assets,labels,category,reuse,query,sort,favoritesOnly,importedOnly,curatedOnly,
+      favorites:favoritesOnly?favorites:undefined});
+    return match({ordered,tag,style,technology,source,projectId});
+  };
+}
+
+export function useCatalogResults(state:WorkbenchSession,selector?:ReturnType<typeof createCatalogSelector>){
+  const select=useMemo(()=>selector??createCatalogSelector(),[selector]);
+  const {ordered,selectedFacets,hasFacets,matches}=select(state);
+  const {favorites,query,sort,reuse,favoritesOnly,importedOnly,curatedOnly}=state;
   // 明确的搜索、收藏、分面和分组都保留完整命中，只有浏览时才归并。
   const compact=!query?.trim()&&!favoritesOnly&&!importedOnly&&!curatedOnly&&!reuse&&
     (!state.groupBy||state.groupBy==='none')&&sort==='featured'&&
-    !Object.values(selectedFacets).some(value=>facetSelection(value).length);
+    !hasFacets;
   const index=useMemo(()=>directoryGroups(compact?matches:[]),[compact,matches]);
   const [expanded,setExpanded]=useState(()=>new Set<string>());
   const [jump,setJump]=useState<{id:string;index:typeof index}|null>(null);
@@ -46,7 +80,7 @@ export function useCatalogResults(state:WorkbenchSession){
       toggleAll(){setExpanded(allOpen?new Set():new Set(index.heads.keys()));}
     };
   },[index,expanded,jump]);
-  const facets=useMemo(()=>catalogFacetOptions(tagAssets,selectedFacets),[tagAssets,selectedFacets]);
+  const facets=useMemo(()=>catalogFacetOptions(ordered,selectedFacets),[ordered,selectedFacets]);
   const tags=useMemo(()=>facets.tag.map(item=>item.value),[facets.tag]);
   return {filtered,tags,facets,browse};
 }

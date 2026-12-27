@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {act} from 'react';
+import {captureDownloads,exampleAsset,mountLibrary} from './helpers/workbench-harness.mjs';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join,dirname} from 'node:path';
@@ -57,16 +59,60 @@ test('每个风格都有独立 HTML 源码与对应 Markdown 指南',()=>{
   assert.ok(file('demos/experiments/website-designs/LICENSE.txt').includes('Copyright (c) 2026 Chris Lemke'));
 });
 
-test('项目资料弹窗包含按需加载的 Design.md、复制和下载',()=>{
-  const dialog=file('src/typed/components/ProjectDialog.tsx');
+test('设计指南禁止读取历史远程地址字段',()=>{
   const reader=file('src/typed/components/DesignGuide.tsx');
-  assert.ok(dialog.includes('设计指南'));
-  assert.ok(dialog.includes('design-guide'));
-  assert.ok(reader.includes('downloadSourceText'));
-  assert.ok(reader.includes('onCopyText'));
-  assert.ok(reader.includes('AbortController'));
-  assert.ok(reader.includes('readSourceText(path'));
-  assert.ok(reader.includes('safeSourcePath(path,assetId)'));
-  assert.ok(reader.includes('resolveAsset(path)'));
   assert.ok(!reader.includes('designGuideUrl'));
+});
+
+test('W31 指南按页签读取，中止旧请求，复制和下载使用同一份本地 Markdown',async t=>{
+  const guide='demos/sample/Design.md';
+  const item=exampleAsset('sample',{designGuidePath:guide,copyable:false});
+  const late=Promise.withResolvers();
+  let pending=false;
+  const markdown='# 设计指南\n\n**正文**';
+  const {window,get,click,requests}=await mountLibrary(t,{items:[item],fetchFile:()=>pending?late.promise:new Response(markdown)});
+  const copy=t.mock.method(globalThis.navigator.clipboard,'writeText',async()=>{});
+  const downloads=captureDownloads(t);
+  assert.equal(requests.length,0);
+  await click('#preview-info');
+  assert.equal(get('#tab-design-guide').textContent,'设计指南');
+  // 说明页的 AI 面板也会读取指南。单独跟踪随后打开阅读器所发出的请求。
+  const before=requests.length;
+  pending=true;
+  await click('#tab-design-guide');
+  assert.equal(requests.length,before+1);
+  const read=requests.at(-1);
+  assert.equal(read.signal.aborted,false);
+  assert.ok(get('.design-guide-toolbar button').disabled);
+  assert.ok(get('.design-guide-toolbar button:nth-child(2)').disabled);
+  await click('#tab-source');
+  assert.ok(read.signal.aborted);
+  pending=false;
+  await click('#tab-design-guide');
+  assert.equal(requests.length,before+2);
+  await act(async()=>late.resolve(new Response('过期指南')));
+  await click('#tab-source');
+  await click('#tab-design-guide');
+  assert.equal(requests.length,before+2,'重开指南应读取已完成请求的缓存');
+  assert.equal(get('.design-guide-markdown strong').textContent,'正文');
+  assert.equal(get('.design-guide-toolbar a').href,window.location.origin+'/UI-Vault/'+guide);
+  await click('.design-guide-toolbar button:first-child');
+  await click('.design-guide-toolbar button:nth-child(2)');
+  assert.deepEqual(copy.mock.calls.map(c=>c.arguments[0]),[markdown]);
+  assert.equal(downloads.length,1);
+  assert.equal(downloads[0].name,'Design.md');
+  assert.equal(await downloads[0].blob.text(),markdown);
+  assert.ok(requests.every(r=>r.path==='/UI-Vault/'+guide));
+});
+
+test('W32 越界指南没有归档链接、下载或远程请求',async t=>{
+  const item=exampleAsset('invalid',{designGuidePath:'demos/invalid/../guide.md',designGuideUrl:'https://example.org/guide.md'});
+  const {get,find,click,requests}=await mountLibrary(t,{items:[item]});
+  await click('#preview-info');
+  await click('#tab-design-guide');
+  assert.match(get('#dialog-design-guide [role=alert]').textContent,/未登记有效/);
+  assert.equal(find('.design-guide-toolbar a'),null);
+  assert.ok(get('.design-guide-toolbar button').disabled);
+  assert.ok(get('.design-guide-toolbar button:nth-child(2)').disabled);
+  assert.deepEqual(requests,[]);
 });

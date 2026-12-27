@@ -1,6 +1,6 @@
 # UI Vault 组件展示与调参
 
-2026-12-22 · 整合基线 `0ede5257` · 公开目录
+公开目录统计基于提交 `fb726fb`。
 
 ## 从翻牌字幕牌开始
 
@@ -28,7 +28,13 @@
 | resource | 5 | 5 | 3 | 2 | 0 |
 | 合计 | 543 | 471 | 369 | 466 | 38 |
 
-41 项有明确的 sourceFiles，7 项有 bundleFiles。两种登记分别用于查看文件和多文件包，不能据此推断单文件可复制。248 项人工精选仍处在 draft。按 projectId 有 32 项属于 ref-davidhdev-react-bits，按 sourceUrl 包含 reactbits.dev 有 38 项，两个集合的定义不同。
+### 源码登记与交付标签
+
+- **源码浏览**有 42 项显式登记 `sourceFiles`。其中 41 项显示「源码参考」，另 1 项 Notion Design Demo 同时提供独立 ZIP，显示「可独立交付」。单文件回退读取的 `code` 不计入显式登记。
+- **独立 ZIP** 有 7 项登记 `bundleFiles`。其中 6 项各登记一个 HTML，均在 369 项 `copyable: true` 的单文件资产内。只有 Notion 登记了 9 个运行文件，需整包使用。
+- **可独立交付**按资产 ID 取两种能力的并集，共 369 + 7 − 6 = 370 项。外部 GitHub 仓库快照不计入本地独立 ZIP。标签逻辑见 [project-delivery.ts](../src/typed/core/project-delivery.ts)，集合核对见 [交付测试](../tests/project-delivery.test.mjs)。
+
+248 项人工精选仍处在 draft。按 projectId 有 32 项属于 ref-davidhdev-react-bits，按 sourceUrl 包含 reactbits.dev 有 38 项，两个集合的定义不同。
 
 ## 设计决策与实现边界
 
@@ -36,9 +42,9 @@
 - 保持单根 React、三栏和一个主预览。嵌入时突出组件，独立打开保留原说明和本地操作。
 - 只有登记了 ID、来源和路径的本地示例可以打开参数面板。原有的 `ui-foundation-kit`、`aurora-field`、`liquid-orb`、`warm-workbench` 保留手动打开和读取方式。
 - 34 项可导出组件默认展开，预览加载后读取。iframe 的 load 只触发握手，收到当前窗口、当前请求 ID 和完整合法值的响应后才报告同步。
-- `assets/core/demo-parameters.js` 管字段和校验。`assets/core/motion-playground.js` 管分组、示例和单文件定制。搜索与目录使用同一登记表。
-- `useDemoParameters.js` 管连接与编辑版本，复用单在途请求、最新值队列、超时和导入竞态保护。面板管理输入和撤销。每个组件自己管理动画、手势和业务状态。
-- `scripts/lib/motion-bridge.mjs` 提取单文件所需的协议和该项字段。更新协议时核对内嵌文本与测试，旧四项继续保留完整参数核心。禁止运行时依赖相邻 Demo。
+- `src/typed/core/demo-parameters.ts` 管字段和校验。`src/typed/core/motion-playground.ts` 管分组、示例和单文件定制。搜索与目录使用同一登记表。
+- `src/typed/components/useDemoParameters.ts` 管连接与编辑版本，复用单在途请求、最新值队列、超时和导入竞态保护。`src/typed/components/DemoParameterPanel.tsx` 管理输入和撤销。每个组件自己管理动画、手势和业务状态。
+- `scripts/lib/motion-bridge.mjs` 提取单文件所需的协议和该项字段。Foundation、Aurora、Liquid Orb 和 Warm Workbench 也按页内嵌所需声明，支持[逐页回退完整核心](DEMO-PARAMETERS.md#单文件生成与回退)。禁止运行时依赖主站参数模块或相邻 Demo。
 - 下载要求 copyable 为 true、登记源码路径与预览一致、非私有且仅有一个配置槽。使用原有源码读取器和完整快照校验，写入 JSON 时转义小于号。切换资产会取消尚未完成的读取。
 
 ## 首批十二项组件

@@ -48,19 +48,28 @@ function showMissingAsset(next:WorkbenchSession,id:string){
  next.versionId='original';
  return next;
 }
-function chooseVisible(next:WorkbenchSession,preferred:string|null|undefined=null){
- if(next.missingAssetId!=null)return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
- const previousId=next.active?.id;
- const visible=filterAssets(next.assets,next,next.favorites);
- if(!visible.length){deactivateAsset(next);next.versionId='original';return next;}
- const currentActive=next.active;
- const desired=(preferred&&visible.find(item=>item.id===preferred))||
- (currentActive&&visible.find(item=>item.id===currentActive.id))||visible[0];
- activateAsset(next,desired??null,next.previewSize);
- if(previousId!==next.active?.id)next.versionId='original';
- return next;
+type ChooseVisible=(next:WorkbenchSession,preferred?:string)=>WorkbenchSession;
+
+export function createWorkbenchReducer(selectVisible:(state:WorkbenchSession)=>WorkbenchAsset[]){
+ const chooseVisible:ChooseVisible=(next,preferred)=>{
+  if(next.missingAssetId!=null)return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
+  const previousId=next.active?.id;
+  const visible=selectVisible(next);
+  if(!visible.length){deactivateAsset(next);next.versionId='original';return next;}
+  const currentActive=next.active;
+  const desired=(preferred&&visible.find(item=>item.id===preferred))||
+    (currentActive&&visible.find(item=>item.id===currentActive.id))||visible[0];
+  activateAsset(next,desired??null,next.previewSize);
+  if(previousId!==next.active?.id)next.versionId='original';
+  return next;
+ };
+ return (current:WorkbenchSession,action:WorkbenchAction)=>reduceWorkbench(current,action,chooseVisible);
 }
-export function workbenchReducer(current:WorkbenchSession,action:WorkbenchAction):WorkbenchSession{
+
+// 兼容独立调用。工作台实例注入与目录共享的筛选结果，不把缓存放进会话。
+export const workbenchReducer=createWorkbenchReducer(state=>filterAssets(state.assets,state,state.favorites));
+
+function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseVisible:ChooseVisible):WorkbenchSession{
  const next={...current};
  switch(action.type){
   case 'catalog':{

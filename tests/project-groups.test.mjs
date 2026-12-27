@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {exampleAsset,mountLibrary} from './helpers/workbench-harness.mjs';
 import {groupAssetsByProject,projectById,projectAssetCount} from '../assets/core/projects.js';
 import {filterAssets,assetSearchText} from '../assets/core/catalog.js';
 
@@ -28,14 +29,27 @@ test('项目级排序和项目 ID 搜索不会破坏既有 Asset ID',()=>{
  assert.deepEqual(filterAssets(assets,{query:'style atlas'},new Set()).map(x=>x.id),['atlas-a','atlas-b']);
  assert.match(assetSearchText(assets[0]),/style atlas/);
 });
-test('工作台使用独立 Project 数据，不把项目分组状态传入 iframe',async()=>{
+test('预览组件禁止按项目分组或遍历项目清单',async()=>{
  const {readFileSync}=await import('node:fs');
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
- const app=read('src/typed/react-workbench.tsx');
- const loader=read('src/typed/useWorkbench.ts');
- const list=read('src/typed/components/ProjectList.tsx');
- assert.match(loader,/content\/projects\.json/);
- assert.match(app,/groupBy=\{state\.groupBy\}/);
- assert.match(list,/groupAssetsByProject\(items,projects\)/);
  assert.doesNotMatch(read('src/typed/components/PreviewFrame.tsx'),/projects\.map|groupByProject/);
+});
+
+test('W14 按独立项目清单分组和取消分组都不改变预览地址',async t=>{
+ const items=[exampleAsset('alpha'),exampleAsset('beta',{projectId:'lab'}),exampleAsset('gamma')];
+ const {get,all,click,select,ids,checkContext,watchPreview}=await mountLibrary(t,{items});
+ const checkPreview=watchPreview();
+ await click('.directory-filter-toggle');
+ select('#directory-group','project');
+ assert.deepEqual(all('#gallery .asset-project-group').map(group=>[
+   group.dataset.groupId,group.querySelector('.asset-project-name').textContent,
+   Array.from(group.querySelectorAll('[data-open]'),row=>row.dataset.open).sort()
+ ]).sort(),[['demo','组件库',['alpha','gamma']],['lab','实验室',['beta']]]);
+ assert.equal(get('#directory-group').value,'project');
+ checkPreview();
+ await click('[aria-label="取消分组"]');
+ assert.equal(all('#gallery .asset-project-group').length,0);
+ assert.deepEqual(ids().sort(),['alpha','beta','gamma']);
+ checkPreview();
+ checkContext();
 });

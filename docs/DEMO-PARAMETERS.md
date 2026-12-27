@@ -4,7 +4,13 @@
 
 消息字段：channel = ui-vault:demo-parameters，version = 1，assetId，action，requestId；apply 带 values。动作 read/apply/reset；子页回应 state（完整参数）或 error。父页核对当前 iframe、contentWindow、opaque origin "null"、requestId；子页核对直接父窗口与同站点 origin。由于目标子页为 opaque origin，父页发送必须使用 "*"，但只发送非敏感的白名单参数。3 秒超时允许重试。不使用消息进行导航、存储或代码执行。
 
-`assets/core/demo-parameters.js` 是字段、校验与导出逻辑来源；单文件 Foundation Demo 内嵌同一核心，测试检测漂移。颜色只允许六位 HEX，数值必须是指定整数范围。协议通用校验预留 boolean/enum；本次实际字段为 color/number。导出 12 项变量快照，不是完整主题，不自动生成 hover 或 WCAG 保证。重置移除覆盖值。当前编辑不持久化，不改变公开资产源数据。新增资产必须显式登记并逐个验收。
+`src/typed/core/demo-parameters.ts` 维护字段、校验与导出逻辑，`assets/core/demo-parameters.js` 是生成产物。颜色只允许六位 HEX，数值必须是指定整数范围。协议通用校验预留 boolean/enum；本次实际字段为 color/number。导出 12 项变量快照，不是完整主题，不自动生成 hover 或 WCAG 保证。重置移除覆盖值。当前编辑不持久化，不改变公开资产源数据。新增资产必须显式登记并逐个验收。
+
+## 单文件生成与回退
+
+`npm run types:sync` 从上述 JS 产物提取四个页面各自使用的声明，写入 HTML 的「UI Vault 参数核心」标记之间。Foundation 保留页面自己的监听器和 Token 导出，Aurora、Liquid Orb 和 Warm Workbench 使用公共消息桥。页面不需要在运行时加载主站模块。更新协议依赖时同步核对 `scripts/lib/motion-bridge.mjs` 的声明列表。
+
+单页需要恢复完整核心时，在 `scripts/lib/typed-outputs.mjs` 对应的 `core(id,destination)` 调用中加第三个参数 `'full'`，其他行保持原样。移除第三个参数即可恢复按页生成。切换后运行 `npm run types:sync`、`npm run typecheck` 和 `node --test --import ./tests/helpers/jsx-register.mjs tests/embedded-parameters.test.mjs`。用 `node scripts/sync-typed-assets.mjs --list` 核对每个目标的 `id`、`mode`、来源和生成器。
 
 ## 第二批效果试点
 

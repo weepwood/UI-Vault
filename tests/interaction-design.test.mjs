@@ -62,16 +62,13 @@ test('只有本地 Demo 展示视口切换，外部参考保持来源',()=>{
  if(previousDocument===undefined)delete globalThis.document;
  else globalThis.document=previousDocument;
 });
-test('React 收藏、筛选与设置不重建真实预览 iframe',async()=>{
- const [react,preview,hooks,reducer]=await Promise.all([
-   'src/typed/react-workbench.tsx','src/typed/components/PreviewFrame.tsx','src/typed/useWorkbench.ts','src/typed/workbench-reducer.ts'
+// 收藏、筛选和设置期间的 iframe 身份及导航由 workbench-interactions.test.mjs W4–W6 验证。
+test('预览保留隔离策略，状态层禁止直接重写 DOM 或 iframe 地址',async()=>{
+ const [preview,hooks,reducer]=await Promise.all([
+   'src/typed/components/PreviewFrame.tsx','src/typed/useWorkbench.ts','src/typed/workbench-reducer.ts'
  ].map(p=>readFile(join(ROOT,p),'utf8')));
- assert.match(react,/<PreviewFrame asset={previewAsset}/);
- assert.match(preview,/export const PreviewFrame=memo\(/);
- assert.match(preview,/before.asset\?\.id===after.asset\?\.id/);
  assert.match(preview,/referrerPolicy="no-referrer"/);
  assert.match(preview,/sandbox=\{sandbox\}/);
- assert.match(reducer,/case 'favorite'/);
  assert.doesNotMatch(reducer,/innerHTML|replaceChildren|iframe\.src/);
  assert.doesNotMatch(hooks,/innerHTML|replaceChildren|iframe\.src/);
 });

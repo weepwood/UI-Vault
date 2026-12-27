@@ -4,7 +4,7 @@
  * 保持现有扁平字段协议，与 filterAssets() 及浏览器收藏数据兼容。
  */
 import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from './preview.js';
-import { REUSE_LEVELS,FACET_KEYS,normalizeFacetSelection,facetSelection } from './catalog.js';
+import { isReuseFilter,FACET_KEYS,normalizeFacetSelection,facetSelection } from './catalog.js';
 import type {CatalogAsset,CatalogCategory,CatalogProject} from './catalog-types.js';
 
 export type FacetValue=string|string[];
@@ -28,7 +28,6 @@ function hasValue<T extends string>(list:readonly T[],value:unknown):value is T{
  return typeof value==='string'&&(list as readonly string[]).includes(value);
 }
 const facetKeys=FACET_KEYS as readonly FacetKey[];
-const REUSE_IDS=new Set<string>(REUSE_LEVELS.map(level=>level.id));
 
 export const DEFAULT_FILTERS:Readonly<WorkbenchFilters>=Object.freeze({
   category:'all',
@@ -122,8 +121,8 @@ export function clearCatalogFacets(state:WorkbenchState){
   return state;
 }
 export function setCatalogReuse(state:WorkbenchState,reuse:string){
-  if(reuse&&!REUSE_IDS.has(reuse))throw new RangeError('未知复用程度：'+reuse);
-  state.reuse=String(reuse);
+  if(reuse!==''&&!isReuseFilter(reuse))throw new RangeError('未知复用条件：'+reuse);
+  state.reuse=reuse;
   return state;
 }
 export function hasActiveCatalogFilters(state:WorkbenchState){

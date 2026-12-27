@@ -10,25 +10,30 @@ function showMissingAsset(next, id) {
     next.versionId = 'original';
     return next;
 }
-function chooseVisible(next, preferred = null) {
-    if (next.missingAssetId != null)
-        return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
-    const previousId = next.active?.id;
-    const visible = filterAssets(next.assets, next, next.favorites);
-    if (!visible.length) {
-        deactivateAsset(next);
-        next.versionId = 'original';
+export function createWorkbenchReducer(selectVisible) {
+    const chooseVisible = (next, preferred) => {
+        if (next.missingAssetId != null)
+            return next; // 筛选、跨页收藏同步不应悄悄改写失效链接。
+        const previousId = next.active?.id;
+        const visible = selectVisible(next);
+        if (!visible.length) {
+            deactivateAsset(next);
+            next.versionId = 'original';
+            return next;
+        }
+        const currentActive = next.active;
+        const desired = (preferred && visible.find(item => item.id === preferred)) ||
+            (currentActive && visible.find(item => item.id === currentActive.id)) || visible[0];
+        activateAsset(next, desired ?? null, next.previewSize);
+        if (previousId !== next.active?.id)
+            next.versionId = 'original';
         return next;
-    }
-    const currentActive = next.active;
-    const desired = (preferred && visible.find(item => item.id === preferred)) ||
-        (currentActive && visible.find(item => item.id === currentActive.id)) || visible[0];
-    activateAsset(next, desired ?? null, next.previewSize);
-    if (previousId !== next.active?.id)
-        next.versionId = 'original';
-    return next;
+    };
+    return (current, action) => reduceWorkbench(current, action, chooseVisible);
 }
-export function workbenchReducer(current, action) {
+// 兼容独立调用。工作台实例注入与目录共享的筛选结果，不把缓存放进会话。
+export const workbenchReducer = createWorkbenchReducer(state => filterAssets(state.assets, state, state.favorites));
+function reduceWorkbench(current, action, chooseVisible) {
     const next = { ...current };
     switch (action.type) {
         case 'catalog': {

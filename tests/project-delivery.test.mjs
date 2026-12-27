@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {posix} from 'node:path';
 import {checkEntry,inspectCatalog} from '../scripts/lib/catalog.mjs';
-import {getAssetDeliveryLabel,getStandaloneBundlePath,getRepositoryArchiveUrl,getFoundationProjectPath} from '../assets/core/project-delivery.js';
+import {getAssetCapabilities,getAssetDeliveryLabel,getStandaloneBundlePath,getRepositoryArchiveUrl,getFoundationProjectPath} from '../assets/core/project-delivery.js';
+import {getSourceFiles} from '../assets/core/source-files.js';
+import {filterAssets} from '../assets/core/catalog.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const data=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url),'utf8'));
@@ -48,13 +51,67 @@ test('Foundation 工程交付仅匹配明确本地资产及入口，外站/同�
  assert.equal(getFoundationProjectPath({...asset,source:'external'}),null);assert.equal(getFoundationProjectPath({...asset,preview:'demos/other/index.html'}),null);assert.equal(getFoundationProjectPath(notion),null);
 });
 
-test('Notion 演示与独立源项目的存储修复保持一致',()=>{
-  for(const name of ['script.js','library.js','styles.css']){
-    const demo=readFileSync(new URL('../demos/experiments/notion-design-demo/'+name,import.meta.url),'utf8');
-    const source=readFileSync(new URL('../subprojects/notion-design-demo/'+name,import.meta.url),'utf8');
-    assert.equal(demo,source);
-    if(name.endsWith('.js'))assert.match(demo,/try\{(?:return )?window\.localStorage\./);
+test('Notion 演示的全部登记运行文件与独立源项目逐字节一致',()=>{
+  const prefix=posix.dirname(notion.preview)+'/';
+  for(const path of notion.bundleFiles){
+    assert.ok(path.startsWith(prefix),path);
+    const name=path.slice(prefix.length);
+    const demo=readFileSync(new URL('../'+path,import.meta.url));
+    const source=readFileSync(new URL('../subprojects/'+notion.id+'/'+name,import.meta.url));
+    assert.ok(demo.equals(source),'Notion 运行文件与独立源项目不一致：'+name);
+    if(name==='script.js'||name==='library.js'){
+      assert.match(demo.toString('utf8'),/try\{(?:return )?window\.localStorage\./,name);
+    }
   }
+});
+
+test('目录「可独立交付」恰好覆盖单文件与独立 ZIP 的并集',()=>{
+  const ids=matches=>new Set(assets.filter(matches).map(asset=>asset.id));
+  const single=ids(asset=>asset.copyable===true);
+  const bundles=ids(asset=>asset.bundleFiles?.length);
+  const overlap=single.intersection(bundles);
+  const standalone=ids(asset=>getAssetDeliveryLabel(asset)==='可独立交付');
+
+  // 当前基准为 369 + 7 - 6 = 370。按登记文件核对重叠，避免同数错标。
+  const filtered=reuse=>new Set(filterAssets(assets,{reuse}).map(asset=>asset.id));
+  const singleResults=filtered('singleFile'),bundleResults=filtered('standaloneBundle');
+  assert.deepEqual(singleResults,single);
+  assert.deepEqual(bundleResults,bundles);
+  assert.deepEqual(singleResults.intersection(bundleResults),overlap);
+  assert.deepEqual(singleResults.union(bundleResults),standalone);
+  assert.ok(overlap.size>0&&overlap.size<bundles.size);
+  assert.deepEqual(ids(getStandaloneBundlePath),bundles);
+  assert.deepEqual(overlap,ids(asset=>asset.bundleFiles?.length===1));
+  assert.deepEqual(standalone,single.union(bundles));
+  assert.equal(standalone.size,single.size+bundles.size-overlap.size);
+  assert.deepEqual(ids(asset=>getAssetDeliveryLabel(asset)==='源码参考'),
+    ids(asset=>asset.sourceFiles?.length).difference(standalone));
+});
+
+test('逐项派生能力，预览类型、浏览清单与交付标签各自保留原有边界',()=>{
+  for(const asset of assets){
+    const caps=getAssetCapabilities(asset);
+    assert.equal(caps.singleFile,asset.copyable===true,asset.id);
+    assert.equal(caps.standaloneBundle,Boolean(asset.bundleFiles?.length),asset.id);
+    assert.deepEqual(caps.browsableSources,getSourceFiles(asset),asset.id);
+    assert.equal(caps.externalReference,asset.source==='external',asset.id);
+    assert.equal(caps.previewKind,asset.source==='local'?'local':asset.siteUrl?'external':'reference',asset.id);
+    assert.equal(caps.deliveryLabel,getAssetDeliveryLabel(asset),asset.id);
+  }
+  const local={id:'example',source:'local',copyable:true,code:'demos/example/index.html',bundleFiles:['demos/example/index.html']};
+  for(const patch of [{privateSnapshot:true},{id:'private-example'},{source:'external'}]){
+    const item={...local,...patch};
+    const caps=getAssetCapabilities(item);
+    assert.equal(caps.singleFile,false);
+    assert.equal(caps.standaloneBundle,false);
+    assert.equal(getStandaloneBundlePath(item),null);
+    assert.deepEqual(caps.browsableSources,[]);
+    assert.equal(caps.previewKind,patch.source?'reference':'archive');
+    assert.deepEqual(filterAssets([item],{reuse:'singleFile'}),[]);
+    assert.deepEqual(filterAssets([item],{reuse:'standaloneBundle'}),[]);
+  }
+  assert.equal(getAssetCapabilities({...local,code:'demos/../example.html'}).singleFile,false);
+  assert.equal(getAssetCapabilities({...local,copyable:undefined}).singleFile,false);
 });
 
 test('交付标注区分参考、文件和独立运行，不从精选状态或上游仓库推断',()=>{

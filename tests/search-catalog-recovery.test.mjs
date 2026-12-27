@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createElement} from 'react';
+import {act,createElement} from 'react';
 import {render,fire} from './helpers/react-harness.mjs';
+import {enterText,mountCatalog} from './helpers/workbench-harness.mjs';
 import {CompactSearchPanel} from '../src/components/CompactSearchPanel.jsx';
+import {PreviewFrame} from '../src/components/PreviewFrame.jsx';
 import {searchCommandAssets} from '../assets/core/global-search.js';
 
 const labels={component:'界面组件'};
@@ -70,4 +72,114 @@ test('失败时空目录不显示推荐入口；只有成功查询无匹配时�
     assert.match(container.textContent,/没有找到匹配的项目/);
     assert.ok(container.querySelector('.command-palette-reset'));
   }finally{unmount();}
+});
+
+const variant={id:'alternate',label:'备选',preview:'demos/test-widget/alternate.html',code:'demos/test-widget/alternate.html'};
+const manifests={
+  'assets.json':[{...sample,description:'测试组件',preview:'demos/test-widget/index.html',code:'demos/test-widget/index.html',versions:[variant]}],
+  'categories.json':[{id:sample.type,label:query}],
+  'projects.json':[{id:sample.projectId,name:'UI Vault'}]
+};
+const paths=Object.keys(manifests).sort();
+
+const buttons={预览:'#preview-stage button',目录:'#clear-filters',搜索:'.command-palette-retry'};
+for(const [failure,file,problem,message,entry] of [
+  ['HTTP 503','assets.json',()=>new Response(null,{status:503}),/目录请求失败/,'预览'],
+  ['JSON 语法错误','categories.json',()=>new Response('<html>'),/数据格式不正确/,'目录'],
+  ['无法解码','assets.json',()=>Response.json({format:'unknown'}),/数据格式不正确/,'搜索'],
+  ['项目记录无效','projects.json',()=>Response.json([null]),/数据格式不正确/,'预览'],
+  ['超时','projects.json',null,/目录加载超时/,'搜索']
+]){
+  test(file+' '+failure+'，从'+entry+'原位重试只重取一次三份清单',async t=>{
+    const search=entry==='搜索';
+    const route='/?asset='+sample.id+'&variant='+variant.id+(search?'&view=settings':'');
+    const errors=t.mock.method(console,'error',()=>{});
+    const pending=Promise.withResolvers();
+    const requests=[];
+    let retrying=false;
+    if(!problem)t.mock.timers.enable({apis:['setTimeout']});
+    const {find,checkContext}=await mountCatalog(t,route,(path,signal)=>{
+      requests.push({path,signal});
+      if(!retrying&&path===file)return problem?problem():pending.promise;
+      return Response.json(manifests[path]);
+    });
+    const {document,location}=globalThis;
+    if(!problem){
+      assert.match(find('#preview-title').textContent,/正在加载/);
+      act(()=>t.mock.timers.tick(20000));
+    }
+    checkContext();
+    assert.deepEqual(requests.map(r=>r.path).sort(),paths);
+    assert.ok(requests.every(r=>r.signal.aborted));
+    assert.equal(find('#empty').hidden,false);
+    assert.match(find('#empty-message').textContent,message);
+    assert.match(find('#preview-stage').textContent,message);
+    assert.equal(find('#preview-title').textContent,'目录加载失败');
+    assert.doesNotMatch(find('#main').textContent,/没有匹配|清除筛选/);
+    let input;
+    if(search){
+      fire(document,'keydown',{key:'k',ctrlKey:true});
+      input=find('#compact-search-dialog input');
+      enterText(input,sample.title);
+      assert.match(find('.command-palette-problem').textContent,message);
+      assert.equal(find('#compact-search-dialog [role=option]'),null);
+    }
+    const button=find(buttons[entry]);
+    retrying=true;
+    act(()=>{button.focus();button.click();button.click();});
+    checkContext();
+    assert.equal(find('#empty').hidden,true);
+    assert.match(find('#preview-title').textContent,/正在加载/);
+    assert.match(find('#preview-stage').textContent,/正在加载/);
+    await act(async()=>{});
+    if(!problem){
+      // 模拟不理会 abort 的过期响应，不能把已恢复的目录覆盖成错误状态。
+      await act(async()=>pending.resolve(Response.json([null])));
+    }
+    checkContext();
+    assert.deepEqual(requests.slice(paths.length).map(r=>r.path).sort(),paths);
+    assert.equal(find('#preview-title').textContent,sample.title);
+    assert.equal(find('#preview-stage iframe').getAttribute('src'),new URL(variant.preview,location.href).href);
+    if(search){
+      assert.equal(document.activeElement,input);
+      assert.equal(input.value,sample.title);
+      assert.match(find('#compact-search-dialog').textContent,/匹配 1 项/);
+    }
+    assert.equal(errors.mock.callCount(),problem?1:0);
+  });
+}
+
+test('目录有效但深链接失效时提供搜索，不重试目录或跳到首项',async t=>{
+  const requests=[];
+  const {find,checkContext}=await mountCatalog(t,'/?asset=retired',path=>{
+    requests.push(path);
+    return Response.json(manifests[path]);
+  });
+  assert.equal(find('#preview-title').textContent,'未找到项目');
+  assert.equal(find('#preview-stage iframe'),null);
+  const search=find('#preview-stage button');
+  assert.equal(search.textContent,'搜索项目');
+  fire(search,'click');
+  assert.ok(find('#compact-search-dialog input'));
+  assert.deepEqual(requests.sort(),paths);
+  checkContext();
+});
+
+test('iframe 超时后仅重试当前预览，沿用原节点且不触发目录重试',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const onRetryCatalog=t.mock.fn();
+  const {container,unmount}=render(createElement(PreviewFrame,{
+    asset:manifests['assets.json'][0],mode:'fluid',onRetryCatalog
+  }));
+  t.after(unmount);
+  const frame=container.querySelector('iframe');
+  act(()=>t.mock.timers.tick(12000));
+  assert.equal(frame.dataset.previewStatus,'timeout');
+  const retry=container.querySelector('.preview-recovery button');
+  assert.equal(retry.textContent,'重试预览');
+  fire(retry,'click');
+  assert.equal(container.querySelector('iframe'),frame);
+  assert.equal(frame.dataset.previewStatus,'pending');
+  assert.equal(new URL(frame.src).searchParams.get('ui-vault-retry'),'1');
+  assert.equal(onRetryCatalog.mock.callCount(),0);
 });

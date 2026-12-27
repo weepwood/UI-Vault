@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mountLibrary} from './helpers/workbench-harness.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT} from '../scripts/lib/catalog.mjs';
-import {readWorkbenchSource} from './helpers/workbench-source.mjs';
 const read=path=>readFile(join(ROOT,path),'utf8');
 
 test('资源导航、项目列表、真实预览在独立三栏',async()=>{
@@ -32,30 +32,51 @@ test('资源导航、项目列表、真实预览在独立三栏',async()=>{
  assert.match(css,/\.library-rail\s*\{\s*display:\s*grid/);
  assert.match(css,/\.project-panel\s*\{\s*display:\s*flex/);
 });
-test('React 列表独立滚动，使用统一过滤器和独立预览',async()=>{
- const [css,react,hooks,preview,list,results]=await Promise.all([read('assets/styles.css'),readWorkbenchSource(),
-  ...['src/typed/useWorkbench.ts','src/typed/components/PreviewFrame.tsx','src/typed/components/ProjectList.tsx','src/typed/useCatalogResults.ts'].map(read)]);
+test('项目列表有独立滚动区域',async()=>{
+ const css=await read('assets/styles.css');
  assert.match(css,/[.]project-panel [.]project-scroll\s*\{[^}]*flex:\s*1 1 0/);
  assert.match(css,/[.]project-panel [.]project-scroll\s*\{[^}]*overscroll-behavior:\s*contain/);
- assert.match(hooks,/const \{filtered,tags,facets,browse\}=useCatalogResults\(state\)/);
- assert.match(results,/import \{filterAssets,.*from '[.]\/core\/catalog[.]js'/);
- assert.match(results,/filterAssets\(assets,filters,favorites\)/);
- assert.match(react,/<ProjectList items={filtered}/);
- assert.match(react,/<PreviewFrame asset={previewAsset}/);
- assert.match(list,/key={asset.id}/);
- assert.match(preview,/data-preview-frame="local"/);
 });
-test('移动端两栏由 React 同步 inert、遮罩及导航焦点',async()=>{
- const [html,css,react]=await Promise.all([
-  read('index.html'),read('assets/styles.css'),readWorkbenchSource()
- ]);
+test('手机目录保留控制锚点、遮罩样式和断点',async()=>{
+ const [html,css]=await Promise.all(['index.html','assets/styles.css'].map(read));
  assert.match(html,/id="menu-toggle"[^>]*aria-controls="library-rail"/);
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/[.]library-rail[.]is-open/);
  assert.match(css,/@media\(max-width:480px\)/);
  assert.match(css,/grid-template-rows:\s*minmax\(0, auto\) minmax\(0,1fr\)/);
- for(const part of ['nodes.rail.inert=mobile&&!menuOpen','nodes.main.inert=menuOpen||notLibrary',
-  'nodes.rail.classList.toggle(\'is-open\',menuOpen)','if(mobile)menu(false)']){
-  assert.ok(react.includes(part),'React 移动导航缺少：'+part);
- }
+});
+
+test('W16 目录按原生分面筛选，行随 ID 移动，活动预览独立保留',async t=>{
+ const {window,get,click,select,ids,checkContext,watchPreview,navigations}=await mountLibrary(t);
+ get('#preview-stage iframe[data-preview-frame="local"]');
+ const checkPreview=watchPreview();
+ const row=get('#gallery [data-open="alpha"]');
+ await click('#sort + button');
+ await click('#sort-listbox [data-value="newest"]');
+ assert.deepEqual(ids(),['beta','alpha']);
+ assert.ok(get('#gallery [data-open="alpha"]')===row);
+ await click('#directory-tools .directory-filter-toggle');
+ const tag=get('#directory-tools #tag-filter');
+ assert.equal(tag.localName,'select');
+ select('#tag-filter','按钮');
+ assert.equal(tag.value,'按钮');
+ assert.deepEqual(ids(),['alpha']);
+ assert.equal(get('#results-count').textContent,'1');
+ assert.ok(get('#gallery [data-open="alpha"]')===row);
+ checkPreview();
+ select('#tag-filter','卡片');
+ assert.equal(tag.value,'按钮','多选时原生选择器仍显示首项');
+ assert.deepEqual(ids().sort(),['alpha','beta']);
+ checkPreview();
+ checkContext();
+ await click('[aria-label="移除筛选：按钮"]');
+ assert.equal(tag.value,'卡片');
+ assert.deepEqual(ids(),['beta']);
+ assert.equal(get('#preview-title').textContent,'beta');
+ assert.equal(window.location.search,'?asset=beta');
+ await click('[aria-label="移除筛选：卡片"]');
+ assert.equal(tag.value,'');
+ assert.deepEqual(ids(),['beta','alpha']);
+ assert.equal(get('[data-open=beta]').getAttribute('aria-current'),'true');
+ assert.deepEqual(navigations,[new URL('demos/beta/index.html',window.location.href).href]);
 });

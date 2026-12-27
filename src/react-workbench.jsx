@@ -15,7 +15,7 @@ import { useCommandPalette } from './useCommandPalette.js';
 import { addCommandRecent, searchCommandAssets } from '../assets/core/global-search.js';
 import { ListControls } from './components/ListControls.jsx';
 import { QuickFilters } from './components/QuickFilters.jsx';
-import { REUSE_LEVELS } from '../assets/core/catalog.js';
+import { REUSE_FILTERS } from '../assets/core/catalog.js';
 import { createPortal } from 'react-dom';
 import { Icon as UIIcon } from './components/WorkbenchSelect.jsx';
 import { componentFamilyOf, relatedComponentAssets } from '../assets/core/component-families.js';
@@ -43,7 +43,7 @@ function WorkbenchPortals({ nodes }) {
     const previousNav = useRef({ collapsed: navCollapsed, mobile });
     const menuOpen = mobile && state.menuOpen;
     const selected = state.active;
-    const effectiveAsset = useMemo(() => selectAssetVersion(selected, state.versionId), [selected, state.versionId]);
+    const effectiveAsset = useMemo(() => selectAssetVersion(selected, state.versionId, state.projects), [selected, state.versionId, state.projects]);
     const [privateView, setPrivateView] = useState({ assetId: null, id: 'archive' });
     const activePrivateView = privateView.assetId === selected?.id ? selected?.privateViews?.find(v => v.id === privateView.id) : null;
     const previewAsset = activePrivateView && effectiveAsset ? { ...effectiveAsset, preview: activePrivateView.preview, privateLive: true } : effectiveAsset;
@@ -209,7 +209,14 @@ function WorkbenchPortals({ nodes }) {
     useEffect(() => {
         const resetControl = nodes.reset;
         const emptyReset = nodes.emptyReset;
-        const handle = () => state.error ? retryCatalog() : reset();
+        const handle = () => {
+            if (state.loading)
+                return;
+            if (state.error)
+                retryCatalog();
+            else
+                reset();
+        };
         resetControl.addEventListener('click', handle);
         emptyReset.addEventListener('click', handle);
         // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
@@ -286,7 +293,7 @@ function WorkbenchPortals({ nodes }) {
         };
     }, [nodes]);
     return <>
-    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} value={paletteQuery} onChange={setPaletteQuery} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={app.retryCatalog} onClose={closePalette} onChoose={id => {
+    {searchMounted && createPortal(<CompactSearchPanel inputRef={compactSearchInputRef} open={compactSearchOpen} motionInput={searchInputMode} onExitComplete={finishSearchExit} value={paletteQuery} onChange={setPaletteQuery} items={paletteItems} labels={state.labels} loading={state.loading} recentIds={commandRecent} error={state.error} onRetry={retryCatalog} onClose={closePalette} onChoose={id => {
                 setCommandRecent(ids => addCommandRecent(id, ids));
                 closePalette(false);
                 if (state.view !== 'library')
@@ -295,9 +302,9 @@ function WorkbenchPortals({ nodes }) {
             }}/>, document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id => { reset(); changeFacet("projectId", id); }}/>, nodes.quickFilters)}
     {createPortal(<CategoryNavigation categories={state.categories} current={state.category} settingsActive={notLibrary} onChange={id => filter('category', id)}/>, nodes.categories)}
-    {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseLevels={REUSE_LEVELS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
+    {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
     {createPortal(<ProjectList items={filtered} browse={browse} labels={state.labels} selectedId={selected?.id} onSelect={onSelect} query={state.query} projects={state.projects} groupByProject={state.sort === 'project'} groupBy={state.groupBy} scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density} loading={state.loading}/>, nodes.gallery)}
-    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { closeDock(); if (selected)
+    {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} loading={state.loading} error={state.error} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { closeDock(); if (selected)
             setDialogOpen(true); }} parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset) ? () => { if (dockOpen)
             closeDock();
         else {
@@ -305,7 +312,7 @@ function WorkbenchPortals({ nodes }) {
             setDockState({ key: dockKey, open: true });
             requestAnimationFrame(() => document.getElementById('parameter-dock-title')?.focus({ preventScroll: true }));
         } } : undefined} onMenu={onMenuToggle} menuOpen={menuOpen} onSearch={openPalette} searchOpen={compactSearchOpen} onCopyText={copyText} notify={notify}/>, nodes.topbar)}
-    {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
+    {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot ? previewAsset.preview : undefined} mode={state.previewSize} customWidth={state.customWidth} onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>, nodes.stage)}
     {createPortal(dockOpen && effectiveAsset && <div className="parameter-dock-inner">
       <div className="parameter-dock-header"><ParameterDockResize dock={nodes.parameterDock}/><strong id="parameter-dock-title" tabIndex={-1}>{defaultDock ? '实时参数' : '实时参数 · ' + effectiveAsset.title}</strong>
         {defaultDock && <select className="motion-switch" aria-label="切换可调组件" value={effectiveAsset.id} onChange={event => onSelect(event.target.value)}>

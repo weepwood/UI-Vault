@@ -1,0 +1,228 @@
+/* global window, document, requestAnimationFrame, location */
+// 仅供 measure-workbench.mjs 显式启用。Playwright 的响应夹具不监听端口，也不访问外网。
+import {createRequire} from 'node:module';
+import {resolve,extname} from 'node:path';
+import {distribution,origin} from './workbench-baseline.mjs';
+
+export const browserSettings={viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce',serviceWorkers:'block'};
+export const browserSampling={coldContexts:3,warmup:1,rounds:5};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
+  '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
+
+export function fixturePath(url,allowed){
+  const target=new URL(url);
+  if(target.origin+'/'!==origin)return null;
+  const path=target.pathname.slice(1)||'index.html';
+  return allowed.has(path)||/^assets\/fonts\/[\w-]+\.woff2$/.test(path)?path:null;
+}
+
+// 在导航前注册。起点来自页面内捕获的真实事件，终点为目标结果已布局的首个 rAF。
+// Playwright 的选择器等待、进程间通信和操作前的自动等待均不计入耗时。
+export function installObservers(){
+  if(window!==window.top)return;
+  const probe=window.__vaultMeasure={loads:0};
+  const frame=()=>document.querySelector('#preview-stage iframe[data-preview-frame="local"]');
+  const visible=el=>el&&el.getClientRects().length&&el.getBoundingClientRect().height>0;
+  function onFrame(ready,done){
+    function check(){
+      if(ready())done(performance.now());
+      else requestAnimationFrame(check);
+    }
+    requestAnimationFrame(check);
+  }
+  onFrame(()=>visible(document.querySelector('#gallery .project-row[data-open]')),time=>{probe.firstRowMs=time;});
+  document.addEventListener('load',e=>{if(e.target===frame())probe.loads++;},true);
+  document.addEventListener('input',event=>{
+    const task=probe.query;
+    if(!task||event.target.id!=='compact-search-input'||event.target.value!==task.query)return;
+    const start=performance.now();
+    onFrame(()=>{
+      const first=document.querySelector('[data-command-index="0"]');
+      return task.firstId?first?.dataset.commandId===task.firstId&&visible(first):
+        !first&&visible(document.querySelector('.command-palette-empty strong'));
+    },time=>{task.elapsed=time-start;});
+  },true);
+  document.addEventListener('click',event=>{
+    const task=probe.switchTo;
+    if(!task||event.target.closest('[data-command-id]')?.dataset.commandId!==task.id)return;
+    const start=performance.now();
+    onFrame(()=>new URL(location.href).searchParams.get('asset')===task.id&&
+      document.querySelector('#preview-title')?.textContent===task.title&&
+      frame()?.dataset.previewUrl===new URL(task.preview,document.baseURI).href,
+    time=>{task.elapsed=time-start;task.sameNode=frame()===probe.frame;});
+  },true);
+}
+
+async function searchTimings(page,probes){
+  const input=page.locator('#compact-search-input');
+  const samples=[];
+  await page.locator('#preview-search').click();
+  for(let round=-browserSampling.warmup;round<browserSampling.rounds;round++){
+    for(const {query,firstId} of probes){
+      await page.evaluate(task=>{window.__vaultMeasure.query=task;},{query,firstId});
+      await input.fill(query);
+      await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.query.elapsed));
+      const ms=await page.evaluate(()=>{
+        const result=window.__vaultMeasure.query.elapsed;
+        window.__vaultMeasure.query=null;
+        return result;
+      });
+      if(round>=0)samples.push(ms);
+    }
+  }
+  return distribution(samples);
+}
+
+async function frameState(page){
+  return page.evaluate(()=>({
+    sameNode:document.querySelector('#preview-stage iframe')===window.__vaultMeasure.frame,
+    loads:window.__vaultMeasure.loads
+  }));
+}
+
+async function switchAssets(page,items,output){
+  const frame=page.locator('#preview-stage iframe[data-preview-frame="local"]');
+  // 测量结束时搜索面板仍打开，第一项直接复用它。
+  for(let i=1;i<items.length;i++){
+    const {id,title,preview}=items[i];
+    if(i>1)await page.locator('#preview-search').click();
+    await page.locator('#compact-search-input').fill(title);
+    await page.evaluate(task=>{window.__vaultMeasure.switchTo=task;},{id,title,preview});
+    await page.locator('[data-command-id="'+id+'"]').click();
+    await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.switchTo.elapsed));
+    const selection=await page.evaluate(()=>window.__vaultMeasure.switchTo);
+    const changed=items[i-1].preview!==preview;
+    const child=await (await frame.elementHandle()).contentFrame();
+    await child.waitForURL(new URL(preview,origin).href,{waitUntil:'load'});
+    const settled=await frameState(page);
+    output.push({id,previewChanged:changed,selectionToPreviewMs:selection.elapsed,
+      sameNode:selection.sameNode&&settled.sameNode,loads:settled.loads});
+    await page.locator('#compact-search-input').waitFor({state:'detached'});
+  }
+}
+
+// 只观察目标请求，保持原 fetch 返回值和 signal。读取超时由 SourceReadError 表示，单独排除。
+export function observeSourceRequest(target){
+  const original=window.fetch;
+  const probe=window.__vaultMeasure;
+  probe.restore=()=>{window.fetch=original;};
+  window.fetch=function(input,init){
+    if(!probe.tracked&&String(input)===target&&init?.signal){
+      probe.tracked=true;
+      init.signal.addEventListener('abort',()=>{
+        if(init.signal.reason?.name==='AbortError')probe.abortAt=performance.now();
+      },{once:true});
+    }
+    return original.call(this,input,init);
+  };
+}
+
+// 仅在最后一次试验暂扣源码响应。
+async function cancellation(page,current,previous){
+  // 概览挂载 AIContextPanel，也可能读取同一份文件。先离开概览，再只观察源码标签的请求。
+  await page.locator('#preview-info').click();
+  await page.locator('#tab-page-info').click();
+  await page.locator('#tab-page-info[aria-selected="true"]').waitFor();
+  const url=new URL(current.code,origin).href;
+  const gate=Promise.withResolvers();
+  let held=false;
+  const pause=async route=>{
+    if(route.request().resourceType()!=='fetch'||held)return route.fallback();
+    held=true;
+    await page.evaluate(()=>{window.__vaultMeasure.held=true;});
+    await gate.promise;
+    await route.fallback();
+  };
+  await page.route(url,pause);
+  try{
+    await page.evaluate(observeSourceRequest,url);
+    await page.locator('#tab-source').click();
+    await page.waitForFunction(()=>window.__vaultMeasure.tracked&&window.__vaultMeasure.held);
+    await page.evaluate(()=>{
+      window.__vaultMeasure.backAt=performance.now();
+      window.history.back();
+    });
+    await page.waitForFunction(({id,title})=>new URL(location.href).searchParams.get('asset')===id&&
+      document.querySelector('#preview-title')?.textContent===title,{id:previous.id,title:previous.title});
+    // 独立的短观察窗口，不把读取本身的超时误算为资产切换取消。
+    await page.waitForFunction(()=>window.__vaultMeasure.abortAt!==undefined,null,{timeout:3000})
+      .catch(error=>{if(error.name!=='TimeoutError')throw error;});
+    const elapsed=await page.evaluate(()=>{
+      const {abortAt,backAt}=window.__vaultMeasure;
+      return abortAt>=backAt?abortAt-backAt:null;
+    });
+    return {held,aborted:held&&elapsed!==null,backToAbortMs:held?elapsed:null};
+  }finally{
+    gate.resolve();
+    await page.evaluate(()=>window.__vaultMeasure.restore?.());
+    await page.unroute(url,pause);
+  }
+}
+
+async function runScenario(browser,data,row){
+  const targets=data.switchIds.map(id=>data.assets.find(asset=>asset.id===id));
+  const allowed=new Set([...row.transfer.files.map(f=>f.path),'favicon.svg','assets/icons/lucide.svg',
+    'content/preview-health.json','assets/source-highlight-worker.js',...targets.flatMap(a=>[a.preview,a.designGuidePath])]);
+  const cold=[],errors=[];
+  const result=row.browser={status:'running',switches:[],errors};
+  for(let pass=0;pass<browserSampling.coldContexts;pass++){
+    const context=await browser.newContext(browserSettings);
+    try{
+      await context.route('**/*',async route=>{
+        const path=fixturePath(route.request().url(),allowed);
+        if(!path)return route.abort();
+        let body;
+        try{body=await data.read(path);}
+        catch{return route.fulfill({status:404,body:''});}
+        return route.fulfill({contentType:types[extname(path)]??'application/octet-stream',body});
+      });
+      const page=await context.newPage();
+      page.on('pageerror',error=>errors.push(error.name));
+      await page.addInitScript(installObservers);
+      await page.goto(origin+'?asset='+targets[0].id,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>Number.isFinite(window.__vaultMeasure.firstRowMs));
+      cold.push(await page.evaluate(()=>window.__vaultMeasure.firstRowMs));
+      result.firstRow=distribution(cold);
+      if(pass+1<browserSampling.coldContexts)continue;
+      await page.waitForSelector('#preview-stage iframe[data-preview-status="loaded"]');
+      await page.evaluate(()=>{
+        const probe=window.__vaultMeasure;
+        probe.frame=document.querySelector('#preview-stage iframe');
+        probe.loads=0;
+      });
+      await page.locator('#preview-favorite').click();
+      await page.waitForSelector('#preview-favorite[aria-pressed="true"]');
+      result.afterFavorite=await frameState(page);
+      result.inputToRender=await searchTimings(page,row.search.queries);
+      result.afterSearch=await frameState(page);
+      await switchAssets(page,targets,result.switches);
+      result.cancellation=await cancellation(page,targets.at(-1),targets.at(-2));
+      result.status=errors.length?'page-errors':'measured';
+    }finally{await context.close();}
+  }
+}
+
+function failure(error){
+  if(error.message.includes('Hatch WebGL domain policy'))return 'Chromium 要求 Hatch WebGL 域策略，启动失败';
+  if(error.code==='MODULE_NOT_FOUND')return '未找到 Playwright，请指定 UI_VAULT_BROWSER_HOST';
+  return error.message.split('\n')[0].slice(0,180);
+}
+
+export async function browserBaselines(report,inputs){
+  let browser;
+  try{
+    const root=process.env.UI_VAULT_BROWSER_HOST;
+    const require=createRequire(root?resolve(root,'package.json'):import.meta.url);
+    const {chromium}=require('playwright');
+    report.environment.playwright=require('playwright/package.json').version;
+    browser=await chromium.launch({executablePath:process.env.UI_VAULT_CHROMIUM});
+    report.environment.browser='Chromium '+browser.version();
+    for(const [i,data] of inputs.entries()){
+      const row=report.datasets[i];
+      try{await runScenario(browser,data,row);}
+      catch(error){row.browser={...row.browser,status:'failed',reason:failure(error)};}
+    }
+  }catch(error){
+    for(const row of report.datasets)row.browser={status:'unavailable',reason:failure(error)};
+  }finally{await browser?.close();}
+}

@@ -1,6 +1,6 @@
 import type {Action,Choose,FacetKey,GroupMode,SortMode,WorkbenchFilters,Project} from '../workbench-types.js';
 import type {WorkbenchSession} from '../workbench-reducer.js';
-import type {CatalogFacetOptions,ReuseLevel} from '../core/catalog.js';
+import type {CatalogFacetOptions,ReuseFilter} from '../core/catalog.js';
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
 import {facetSelection,normalizeFacetSelection} from '../core/catalog.js';
@@ -15,7 +15,7 @@ const sortOptions=[
 const groupOptions=[
   {value:'none',label:'不分组'},{value:'project',label:'按来源项目'},{value:'category',label:'按资源类别'},
   {value:'style',label:'按主要风格'},{value:'technology',label:'按主要技术栈'},
-  {value:'source',label:'按资源形式'},{value:'reuse',label:'按复用程度'}
+  {value:'source',label:'按资源形式'},{value:'reuse',label:'按复用主组'}
 ];
 const facetFields=[
   {key:'tag',id:'tag-filter',label:'内容类型',empty:'全部内容'},
@@ -29,10 +29,10 @@ function facetLabel(key:FacetKey,value:string,projects:Project[]){
   if(key==='projectId')return projects.find(project=>project.id===value)?.name||value;
   return value;
 }
-export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseLevels,count,toolsRoot,onDensity}:{
+export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseFilters,count,toolsRoot,onDensity}:{
  browse?:import('../useCatalogResults.js').Browse|null; state:WorkbenchSession;facets:CatalogFacetOptions;onSort:(value:SortMode)=>void;onFacet:(key:FacetKey,value:unknown)=>void;
  onReuse:Choose;onClear:Action;onGroup:(value:GroupMode)=>void;onApplyPreset:(filters:WorkbenchFilters)=>void;
- fullDirectory:boolean;onFullDirectory:(value:boolean)=>void;reuseLevels:readonly ReuseLevel[];count:number;toolsRoot:HTMLElement;onDensity:Choose
+ fullDirectory:boolean;onFullDirectory:(value:boolean)=>void;reuseFilters:readonly ReuseFilter[];count:number;toolsRoot:HTMLElement;onDensity:Choose
 }){
   const [expanded,setExpanded]=useState(false);
   const [presets,setPresets]=useState(()=>readFilterPresets());
@@ -91,7 +91,8 @@ export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear
     setExpanded(false);
   };
   const activeCount=selected.length+Number(Boolean(state.reuse));
-  const reuseLabel=reuseLevels.find(level=>level.id===state.reuse)?.label||state.reuse;
+  const reuseOptions=reuseFilters.filter(filter=>!filter.legacy||filter.id===state.reuse);
+  const reuseLabel=reuseOptions.find(filter=>filter.id===state.reuse)?.label||state.reuse;
   return <>
     <div className="section-row project-controls-heading">
       <span className="project-controls-label">项目目录
@@ -160,9 +161,10 @@ export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear
           </select>
           {facetSelection(state[field.key]).length>0&&<span className="directory-preset-hint">已选 {facetSelection(state[field.key]).length} 项</span>}
         </label>)}
-        <label className="directory-facet-field" htmlFor="reuse-filter"><span>复用程度</span>
-          <select id="reuse-filter" aria-label="按复用程度筛选" value={state.reuse} onChange={event=>onReuse(event.target.value)}>
-            {[{id:'',label:'全部复用'},...reuseLevels].map(level=><option key={level.id} value={level.id}>{level.label}</option>)}
+        <label className="directory-facet-field" htmlFor="reuse-filter"><span>复用条件</span>
+          <select id="reuse-filter" aria-label="按复用条件筛选" value={state.reuse} onChange={event=>onReuse(event.target.value)}>
+            <option value="">全部复用</option>
+            {reuseOptions.map(filter=><option key={filter.id} value={filter.id}>{filter.label}</option>)}
           </select>
         </label>
         <button type="button" className="directory-clear directory-reset" onClick={event=>applyFilterRemoval(event,onClear)} disabled={!activeCount}>清除筛选条件</button>

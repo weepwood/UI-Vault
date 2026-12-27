@@ -1,0 +1,93 @@
+[
+  {
+    "name": "v1 历史裸数组原样返回，不解析数字",
+    "input": [{"id":"legacy","license":0,"versions":[{"sourceUrl":1}]}],
+    "expected": [{"id":"legacy","license":0,"versions":[{"sourceUrl":1}]}]
+  },
+  {"name":"v1 空清单","input":[],"expected":[]},
+  {"name":"v2 空清单","input":{"format":"ui-vault-assets/2","strings":[],"assets":[]},"expected":[]},
+  {
+    "name": "v2 全部驻留字段、共享下标、多版本及非驻留字段",
+    "input": {
+      "format":"ui-vault-assets/2",
+      "strings":["MIT","https://example.org/repo","https://example.org/demo","公开示例","project","https://example.org/src","https://example.org/","版本许可","second"],
+      "assets":[
+        {
+          "id":"first","license":0,"originRepo":1,"originDemoUrl":2,"originName":3,"projectId":4,"sourceUrl":5,"siteUrl":6,
+          "versions":[
+            {"id":"v2","license":7,"originRepo":1,"sourceUrl":5,"projectId":8,"label":"第二版"},
+            {"id":"v3","license":"原文许可","originRepo":"https://example.org/other","sourceUrl":2,"projectId":4}
+          ]
+        },
+        {"id":"other","license":0,"projectId":4,"versions":[]}
+      ]
+    },
+    "expected":[
+      {
+        "id":"first","license":"MIT","originRepo":"https://example.org/repo","originDemoUrl":"https://example.org/demo",
+        "originName":"公开示例","projectId":"project","sourceUrl":"https://example.org/src","siteUrl":"https://example.org/",
+        "versions":[
+          {"id":"v2","license":"版本许可","originRepo":"https://example.org/repo","sourceUrl":"https://example.org/src","projectId":"second","label":"第二版"},
+          {"id":"v3","license":"原文许可","originRepo":"https://example.org/other","sourceUrl":"https://example.org/demo","projectId":"project"}
+        ]
+      },
+      {"id":"other","license":"MIT","projectId":"project","versions":[]}
+    ]
+  },
+  {
+    "name":"缺省字段、空字符串及未驻留的字符串下标",
+    "input":{"format":"ui-vault-assets/2","strings":[""],"assets":[{},{"license":0,"sourceUrl":"0","versions":[{}]}]},
+    "expected":[{},{"license":"","sourceUrl":"0","versions":[{}]}]
+  },
+  {
+    "name":"非数字字段原样保留，布尔值不作为下标，非数组版本不展开",
+    "input":{"format":"ui-vault-assets/2","strings":["text"],"assets":[{"license":false,"projectId":null,"sourceUrl":[],"originName":{},"versions":"v2"},{"versions":[{"sourceUrl":true,"license":null,"siteUrl":0}]}]},
+    "expected":[{"license":false,"projectId":null,"sourceUrl":[],"originName":{},"versions":"v2"},{"versions":[{"sourceUrl":true,"license":null,"siteUrl":0}]}]
+  },
+  {"name":"主资产负下标","input":{"format":"ui-vault-assets/2","strings":["a"],"assets":[{"license":-1}]},"error":"资产清单驻留下标无效：license"},
+  {"name":"主资产下标等于表长","input":{"format":"ui-vault-assets/2","strings":["a"],"assets":[{"originRepo":1}]},"error":"资产清单驻留下标无效：originRepo"},
+  {"name":"空表下标为零","input":{"format":"ui-vault-assets/2","strings":[],"assets":[{"siteUrl":0}]},"error":"资产清单驻留下标无效：siteUrl"},
+  {
+    "name":"第二个版本来源越界",
+    "input":{"format":"ui-vault-assets/2","strings":["x"],"assets":[{"versions":[{"sourceUrl":0},{"sourceUrl":2}]}]},
+    "error":"资产清单驻留下标无效：versions.sourceUrl",
+    "python":{"error":"资产清单驻留下标无效：sourceUrl"}
+  },
+  {
+    "name":"版本负下标",
+    "input":{"format":"ui-vault-assets/2","strings":["x"],"assets":[{"versions":[{"projectId":-1}]}]},
+    "error":"资产清单驻留下标无效：versions.projectId",
+    "python":{"error":"资产清单驻留下标无效：projectId"}
+  },
+  {
+    "name":"小数下标在 TS 报错，Python 只解码整数",
+    "input":{"format":"ui-vault-assets/2","strings":["x"],"assets":[{"license":0.5}]},
+    "error":"资产清单驻留下标无效：license",
+    "python":{"expected":[{"license":0.5}]}
+  },
+  {
+    "name":"版本小数下标",
+    "input":{"format":"ui-vault-assets/2","strings":["x"],"assets":[{"versions":[{"sourceUrl":0.25}]}]},
+    "error":"资产清单驻留下标无效：versions.sourceUrl",
+    "python":{"expected":[{"versions":[{"sourceUrl":0.25}]}]}
+  },
+  {
+    "name":"空资产条目在 TS 展开为空对象，Python 拒绝",
+    "input":{"format":"ui-vault-assets/2","strings":[],"assets":[null]},
+    "expected":[{}],"python":{"error":"TypeError"}
+  },
+  {
+    "name":"空版本条目在 TS 展开为空对象，Python 拒绝",
+    "input":{"format":"ui-vault-assets/2","strings":[],"assets":[{"versions":[null]}]},
+    "expected":[{"versions":[{}]}],"python":{"error":"TypeError"}
+  },
+  {"name":"顶层空值","input":null,"error":"format"},
+  {"name":"顶层文本","input":"assets","error":"format"},
+  {"name":"缺失格式标识","input":{"strings":[],"assets":[]},"error":"format"},
+  {"name":"未知清单版本","input":{"format":"ui-vault-assets/3","strings":[],"assets":[]},"error":"format"},
+  {"name":"缺失字符串表","input":{"format":"ui-vault-assets/2","assets":[]},"error":"format"},
+  {"name":"字符串表非数组","input":{"format":"ui-vault-assets/2","strings":{},"assets":[]},"error":"format"},
+  {"name":"字符串表含非字符串","input":{"format":"ui-vault-assets/2","strings":["a",false],"assets":[]},"error":"format"},
+  {"name":"缺失资产数组","input":{"format":"ui-vault-assets/2","strings":[]},"error":"format"},
+  {"name":"资产数组格式错误","input":{"format":"ui-vault-assets/2","strings":[],"assets":{}},"error":"format"}
+]

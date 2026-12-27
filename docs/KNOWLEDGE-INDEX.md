@@ -1,10 +1,14 @@
 # 设计知识索引与 AI 复用协议
 
-## 入口与生成
+> **历史冻结。** [2026-12-04 的产品决定](ROADMAP.md) 已冻结知识索引、设计方案与 Registry 交付流程。当前使用 [搜索、真实预览与复制给 AI](SIMPLIFIED-WORKFLOW.md)。下文的数量、面板、命令和验收记录均属于旧流程。
+>
+> 默认 `npm run build` 不生成 `dist/content/knowledge-index.json` 或 `dist/registry/profiles.json`。[发布目录检查](../scripts/check-dist.mjs) 要求知识索引和整个 `dist/registry/` 缺席。工作台仍读取 `content/preview-health.json` 作为预览证据，见 [当前架构](ARCHITECTURE.md)。
 
-运行 `npm run build` 后读取 `dist/content/knowledge-index.json`，部署后对应站点根目录的 `content/knowledge-index.json`。它是独立、按需读取的数据文件，不进入主站首屏请求。Registry 组合交付读取 `dist/registry/profiles.json`。两者均为构建生成，不直接编辑 dist；`node scripts/check-dist.mjs` 会对照原始登记数据和安装计划。
+## 历史入口与生成
 
-知识索引格式 `ui-vault-knowledge-index` v1，records 以 `asset-id/version-id` 为键（原版为 original），当前 528 个资产、115 个版本、643 条记录。catalogSha256 表示有序登记资产 JSON 的内容指纹，并非签名。每条包含：
+旧知识面板曾按需请求独立的索引文件，Registry 组合交付另读 `registry/profiles.json`。历史生成逻辑保留在 [scripts/lib/knowledge-index.mjs](../scripts/lib/knowledge-index.mjs)，[索引测试](../tests/knowledge-index.test.mjs) 在临时目录验证生成结果。
+
+知识索引格式 `ui-vault-knowledge-index` v1，records 以 `asset-id/version-id` 为键（原版为 original），当时的快照包含 528 个资产、115 个版本、643 条记录。catalogSha256 表示有序登记资产 JSON 的内容指纹，并非签名。每条包含：
 
 - provenance：登记的原仓库、源码、在线来源、许可；许可是声明，不是法律审查，也不保证链接实时可用。
 - style：受控视觉标签、标签适用范围、指南审计状态和证据说明。衍生版本沿用父资产目录标签，不声称版本已人工审查。
@@ -26,13 +30,13 @@
 
 不新增研究工作台，不自动抓取外部仓库，不扩大公开源码范围，不改变现有资产 ID 或保存状态。
 
-## 工作台按需读取
+## 旧工作台按需读取
 
 项目说明 → 页面信息中选择“查看 AI 复用证据”，按当前资产和选定版本读取正式索引，提供许可/来源/指南与审查边界、相关配方、复制 JSON 和下载单条记录。只有显式打开后才请求索引；失败可重试，版本或路径不一致拒绝显示。Landfolio 的 catalog/archive-reviews.json 单独记录摘要及 HTML/CSS 源码片段人工审查，构建校验锚点与版本路径、附当前哈希；首批 8 项，不计入314原始指南，不声称完整视觉验收。
 
 ## 离线知识检索 CLI
 
-完成构建后运行 `node scripts/search-knowledge.mjs --query "Bauhaus" --type design-style --limit 5`；或者 `node scripts/search-knowledge.mjs --query "极夜" --version landfolio-polar-night`。支持 --index 指定可信本地索引、--tag、--type、--version、--delivery 精确筛选，多词全部匹配，标题/键优先、描述/标签/审查证据其次、关联配方再次；相同分数按版本键排序。返回 JSON，含总匹配数、最多100条记录、来源指纹与配方，供 Agent 上下文提取。只读离线，不执行源码，不联网；索引限制8MiB。配方按父资产关联，不是衍生版本独立认证。当前归档审查30/201（含4个衍生版本）。
+仅在已有可信历史索引时使用 `node scripts/search-knowledge.mjs --index <索引路径> --query "Bauhaus" --type design-style --limit 5`。默认索引路径仍指向旧构建目录。支持 `--tag`、`--type`、`--version`、`--delivery` 精确筛选，多词全部匹配，标题和键优先，同分按版本键排序。结果为 JSON，含总匹配数、最多 100 条记录、来源指纹与配方。CLI 只读离线，不执行源码，不联网，索引限制 8 MiB。配方按父资产关联，衍生版本未独立认证。当时归档审查 30/201（含 4 个衍生版本）。
 
 ## 可视设计配方实验室
 
@@ -40,9 +44,9 @@
 
 ## AI 设计交付与本地校验（v0.10 候选）
 
-当前版本知识面板支持下载 AI 接入清单 JSON 和对应 DESIGN.md。模板使用当前登记资产、版本、技术栈、许可声明、设计配方、直接登记文件摘要及验收检查项生成，不内嵌源码或字体，不覆盖宿主项目已有 DESIGN.md。配方建议属于派生设计知识，不是运行认证。
+旧版知识面板支持下载 AI 接入清单 JSON 和对应 DESIGN.md。模板使用当时登记的资产、版本、技术栈、许可声明、设计配方、直接登记文件摘要及验收检查项生成，不内嵌源码或字体，不覆盖宿主项目已有 DESIGN.md。配方建议属于派生设计知识，不是运行认证。
 
-在 UI-Vault 仓库根目录，使用可信本地构建产物：
+以下示例中的 `--root dist` 指包含旧索引及配套文件的可信历史产物目录。当前默认构建无法直接运行这组验证。
 
 ```bash
 node scripts/verify-knowledge-handoff.mjs --handoff /path/to/asset-ai-handoff.json --root dist
