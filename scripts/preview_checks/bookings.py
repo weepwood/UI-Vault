@@ -174,3 +174,53 @@ async def verify_legal_consult(frame, asset_id):
     for _ in range(3):
         await advance.press("Enter")
     assert await frame.evaluate("state.order.status==='done' && state.order.docId==='review'")
+
+
+async def pick_hour(frame, day=-1):
+    date = frame.locator("#dateChips [data-day]").nth(day)
+    await date.press("Enter")
+    await expect(date).to_be_focused()
+    slots = frame.locator("#slotGrid button:enabled")
+    entry = frame.locator('#slotGrid button:enabled[tabindex="0"]')
+    await expect(entry).to_have_count(1)
+    await entry.press("End")
+    await expect(slots.last).to_be_focused()
+    await entry.press("Home")
+    await expect(slots.first).to_be_focused()
+    await entry.press("Enter")
+    await expect(entry).to_have_attribute("aria-pressed", "true")
+    await expect(entry).to_be_focused()
+
+
+async def verify_eyewear(frame, asset_id):
+    await expect(frame.locator("[data-frame] .sample")).to_have_count(10)
+    for i in (1, 2, 3, 4):
+        option = frame.locator(f"[data-frame=f{i}]")
+        await option.press("Enter")
+        await expect(option).to_be_focused()
+        assert await frame.evaluate("""() =>
+            Number(document.querySelector('#tryOnStage [data-width]').dataset.width)===frameTotalWidth(frameOf())""")
+    await frame.locator("[data-color=navy]").press("Enter")
+    await expect(frame.locator("[data-color=navy]")).to_be_focused()
+    axis = frame.locator("#rx-right-axis")
+    await axis.fill("70.5")
+    await axis.press("Tab")
+    await expect(axis).to_have_attribute("aria-invalid", "true")
+    await expect(axis).to_have_value("70.5")
+    await expect(frame.locator("#rx-right-sphere")).to_have_attribute("aria-invalid", "false")
+    await expect(frame.locator("#bookBtn")).to_be_disabled()
+    await axis.fill("70")
+    await frame.locator("#rx-right-cyl").fill("0")
+    await expect(axis).to_be_disabled()
+    for _ in range(6):
+        await frame.locator("#clockDayBtn").press("Enter")
+    await pick_hour(frame)
+    await frame.locator("#bookBtn").press("Enter")
+    await frame.locator("[data-store=s2]").press("Enter")
+    await pick_hour(frame, day=1)
+    await frame.locator("#rescheduleBtn").press("Enter")
+    assert await frame.evaluate("state.order.storeId==='s2' && state.order.day===7")
+    for _ in range(4):
+        await frame.locator("#advanceBtn").press("Enter")
+    assert await frame.evaluate("state.order.stage===4")
+    await expect(frame.locator("#h-order")).to_be_focused()

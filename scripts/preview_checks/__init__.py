@@ -53,6 +53,7 @@ CHECKS = {
     "dock-magnify-lab": motion.verify_dock_magnify,
     "draggable-event-timeline": pickers.verify_draggable_event_timeline,
     "drop-upload-lab": graphics.verify_drop_upload,
+    "eyewear-lab": bookings.verify_eyewear,
     "faceted-filter-lab": data_views.verify_faceted_filter,
     "feed-lab": data_views.verify_feed,
     "field-lab": workspaces.verify_field,
