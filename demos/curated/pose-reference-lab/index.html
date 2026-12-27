@@ -18,8 +18,8 @@
    会话改为手动下一张，进度环只表示完成比例。
 */
 :root{
-  --bg:#f4efe7; --paper:#fffdf8; --paper-2:#f8f2e7; --ink:#2b2620; --muted:#7a6f61;
-  --line:#e2d8c8; --accent:#c25e3a; --accent-ink:#fff7ef; --focus:#3e6b8f;
+  --bg:#f4efe7; --paper:#fffdf8; --paper-2:#f8f2e7; --ink:#2b2620; --muted:#675d50;
+  --line:#e2d8c8; --accent:#a84425; --accent-ink:#fff7ef; --focus:#3e6b8f;
   --figure:#3a332b; --figure-far:#a08f7a; --prop:#d9cdb6;
   color-scheme:light;
 }
@@ -87,6 +87,7 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+@media(max-width:560px){.stage-head>div:first-child{min-width:0}.ring-wrap{flex:none}.stage-title{font-size:24px}}
 </style>
 </head>
 <body>
@@ -123,7 +124,7 @@ footer a{color:var(--accent)}
           <h2 class="stage-title" id="stage-title"></h2>
           <p class="stage-meta" id="stage-meta"></p>
         </div>
-        <div class="ring-wrap" id="ring-wrap" role="progressbar" aria-label="本张剩余时间" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="ring-wrap" id="ring-wrap" role="progressbar" aria-label="练习进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
           <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
             <circle class="ring-track" cx="38" cy="38" r="32"></circle>
             <circle class="ring-value" id="ring-value" cx="38" cy="38" r="32"></circle>
@@ -273,8 +274,9 @@ function poseById(id){return POSES.find(p=>p.id===id);}
 function deriveSessionState(now){
   const s=state.session;
   if(!s){
-    return {active:false,pose:poseById(state.selectedId),phase:'idle',
-      index:-1,total:0,remainingMs:0,fraction:1,canPrev:false,canNext:false};
+    const list=filteredPoses(),index=list.findIndex(p=>p.id===state.selectedId);
+    return {active:false,pose:list[index],phase:'idle',index,total:list.length,
+      remainingMs:0,fraction:0,canPrev:index>0,canNext:index>=0&&index<list.length-1};
   }
   const remainingMs=s.phase==='running'?Math.max(0,s.deadline-now):s.remainingMs;
   const fraction=s.phase==='manual'
@@ -285,22 +287,31 @@ function deriveSessionState(now){
     canPrev:s.index>0,canNext:s.index<s.queue.length-1};
 }
 
-let rafId=null;
-function stopTimer(){if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;}}
+// 每次最多前进一步圆周像素。用绝对截止时间消除定时器误差。
+let timer=null;
+function stopTimer(){clearTimeout(timer);timer=null;}
 function tick(){
-  const s=state.session;
-  if(!s||s.phase!=='running'){stopTimer();return;}
-  if(performance.now()>=s.deadline){advancePose(1,true);return;}
-  renderStage();
-  rafId=requestAnimationFrame(tick);
+  timer=null;
+  const now=performance.now(),s=state.session;
+  if(!s||s.phase!=='running')return;
+  if(now>=s.deadline){advancePose(1,true);return;}
+  renderTime(deriveSessionState(now));
+  startTimer();
 }
-function startTimer(){stopTimer();rafId=requestAnimationFrame(tick);}
+function startTimer(){
+  stopTimer();
+  const s=state.session;
+  if(!s||s.phase!=='running')return;
+  const remaining=Math.max(0,s.deadline-performance.now());
+  const nextSecond=remaining%1000||1000;
+  timer=setTimeout(tick,Math.ceil(Math.min(remaining,nextSecond,s.secondsPerPose*1000/RING_C)));
+}
 
 function announce(text){live.textContent=text;}
 
 function startSession(){
   const list=filteredPoses();
-  if(!list.length)return;
+  if(!list.length||state.session)return;
   const queue=list.map(p=>p.id);
   if(state.shuffle){
     for(let i=queue.length-1;i>0;i--){
@@ -316,6 +327,7 @@ function startSession(){
     remainingMs:state.secondsPerPose*1000
   };
   state.selectedId=queue[0];
+  $('poseReferenceStage').focus();
   if(!manual)startTimer();
   announce('速写会话开始，共 '+queue.length+' 张，每张 '+state.secondsPerPose+' 秒'+(manual?'，手动换张':'')+'。第一张：'+poseById(queue[0]).name);
   render();
@@ -366,50 +378,58 @@ function togglePause(){
 
 function renderChips(containerId,values,current,onPick){
   const box=$(containerId);
-  box.innerHTML='';
-  for(const value of values){
-    const btn=document.createElement('button');
-    btn.type='button';
-    btn.className='chip';
-    btn.textContent=value;
-    btn.setAttribute('aria-pressed',String(value===current));
-    btn.addEventListener('click',()=>onPick(value));
-    box.appendChild(btn);
+  if(!box.childElementCount){
+    for(const value of values){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='chip';
+      btn.textContent=value;
+      btn.addEventListener('click',()=>onPick(value));
+      box.appendChild(btn);
+    }
   }
+  for(const btn of box.children)btn.setAttribute('aria-pressed',String(btn.textContent===current));
 }
 
 const RING_C=2*Math.PI*32;
+$('ring-value').style.strokeDasharray=String(RING_C);
+function renderTime(view){
+  const ring=$('ring-value'), wrap=$('ring-wrap');
+  const fraction=Math.max(0,Math.min(1,view.fraction));
+  ring.style.strokeDashoffset=(RING_C*(1-fraction)).toFixed(1);
+  const manual=view.phase==='manual', value=!view.active?'–':
+    manual?(view.index+1)+'/'+view.total:String(Math.ceil(view.remainingMs/1000));
+  if($('ring-seconds').textContent!==value)$('ring-seconds').textContent=value;
+  const unit=manual?'进度':'秒';
+  if($('ring-unit').textContent!==unit)$('ring-unit').textContent=unit;
+  const percent=String(Math.round(fraction*100));
+  if(wrap.getAttribute('aria-valuenow')!==percent)wrap.setAttribute('aria-valuenow',percent);
+  const label=!view.active?'未开始会话':manual?'第 '+(view.index+1)+' 张，共 '+view.total+' 张':'本张剩余 '+value+' 秒';
+  if(wrap.getAttribute('aria-valuetext')!==label)wrap.setAttribute('aria-valuetext',label);
+}
 function renderStage(){
   const view=deriveSessionState(performance.now());
   const pose=view.pose;
   $('stage-kicker').textContent=view.active?'速写会话 · 第 '+(view.index+1)+' / '+view.total+' 张':'参考姿势';
-  $('stage-title').textContent=pose.name;
-  $('stage-meta').textContent=pose.category+' · '+pose.difficulty+' · 原创参数人偶';
-  $('stage-tip').textContent='观察提示：'+pose.tip;
+  $('stage-title').textContent=pose?.name||'没有匹配姿势';
+  $('stage-meta').textContent=pose?pose.category+' · '+pose.difficulty+' · 原创参数人偶':'请更改类别或难度';
+  $('stage-tip').textContent=pose?'观察提示：'+pose.tip:'';
   const art=$('stage-art');
-  const artKey=pose.id;
+  art.hidden=!pose;
+  const artKey=pose?.id||'';
   if(art.dataset.poseId!==artKey){
     art.dataset.poseId=artKey;
-    art.innerHTML=poseSvg(pose,pose.name+'姿势参考图');
+    art.innerHTML=pose?poseSvg(pose,pose.name+'姿势参考图'):'';
   }
-  const ring=$('ring-value');
-  ring.style.strokeDasharray=RING_C.toFixed(1);
-  ring.style.strokeDashoffset=(RING_C*(1-Math.max(0,Math.min(1,view.fraction)))).toFixed(1);
-  const seconds=Math.ceil(view.remainingMs/1000);
-  $('ring-seconds').textContent=view.active?(view.phase==='manual'?(view.index+1)+'/'+view.total:String(seconds)):'–';
-  $('ring-unit').textContent=view.phase==='manual'?'进度':'秒';
-  const wrap=$('ring-wrap');
-  wrap.setAttribute('aria-valuenow',String(Math.round(view.fraction*100)));
-  wrap.setAttribute('aria-label',view.active
-    ?(view.phase==='manual'?'会话进度第 '+(view.index+1)+' 张，共 '+view.total+' 张':'本张剩余 '+seconds+' 秒')
-    :'未开始会话');
-  $('prev-btn').disabled=view.active?!view.canPrev:false;
-  $('next-btn').disabled=view.active?!view.canNext&&view.phase!=='manual':false;
+  renderTime(view);
+  $('prev-btn').disabled=!view.canPrev;
+  $('next-btn').disabled=!view.canNext&&view.phase!=='manual';
+  $('next-btn').textContent=view.phase==='manual'&&!view.canNext?'完成练习':'下一张';
   $('pause-btn').disabled=!view.active||view.phase==='manual';
   $('pause-btn').textContent=view.phase==='paused'?'继续':'暂停';
   $('end-btn').disabled=!view.active;
   $('session-status').textContent=!view.active
-    ?'未开始会话，点卡片看大图'
+    ?(pose?'未开始会话，点卡片看大图':'没有可练习的姿势')
     :view.phase==='running'?'自动轮换中 · 每张 '+state.session.secondsPerPose+' 秒'
     :view.phase==='paused'?'已暂停'
     :'手动换张（减少动效）';
@@ -421,12 +441,11 @@ function renderCards(){
   $('empty').hidden=list.length>0;
   $('start-btn').disabled=list.length===0||Boolean(state.session);
   const box=$('cards');
-  box.innerHTML='';
-  for(const pose of list){
+  if(!box.childElementCount)for(const pose of POSES){
     const card=document.createElement('button');
     card.type='button';
     card.className='card';
-    card.setAttribute('aria-current',String(pose.id===state.selectedId));
+    card.dataset.id=pose.id;
     card.innerHTML=poseSvg(pose,pose.name)
       +'<span class="card-name">'+pose.name+'</span>'
       +'<span class="card-meta">'+pose.category+' · '+pose.difficulty+'</span>';
@@ -438,9 +457,18 @@ function renderCards(){
     });
     box.appendChild(card);
   }
+  for(const card of box.children){
+    card.hidden=!list.some(p=>p.id===card.dataset.id);
+    card.setAttribute('aria-current',String(card.dataset.id===state.selectedId));
+  }
 }
 
 function render(){
+  const focused=document.activeElement;
+  if(!state.session){
+    const list=filteredPoses();
+    if(!list.some(p=>p.id===state.selectedId))state.selectedId=list[0]?.id;
+  }
   renderChips('category-chips',CATEGORIES,state.category,value=>{
     state.category=value;render();
   });
@@ -449,6 +477,10 @@ function render(){
   });
   renderStage();
   renderCards();
+  $('reduce-check').checked=reduced();
+  $('reduce-check').disabled=systemReduced.matches;
+  $('seconds-select').disabled=$('shuffle-check').disabled=Boolean(state.session);
+  if(focused?.disabled&&focused.closest('#poseReferenceStage'))$('poseReferenceStage').focus({preventScroll:true});
 }
 
 $('seconds-select').addEventListener('change',event=>{
@@ -460,13 +492,19 @@ $('shuffle-check').addEventListener('change',event=>{
 function applyReduced(){
   const s=state.session;
   if(s&&reduced()&&s.phase!=='manual'){
-    s.remainingMs=Math.max(0,s.deadline-performance.now());
+    if(s.phase==='running')s.remainingMs=Math.max(0,s.deadline-performance.now());
     s.phase='manual';
     stopTimer();
     announce('减少动效已开启，会话改为手动换张。');
+  }else if(s&&!reduced()&&s.phase==='manual'){
+    s.phase='paused';
+    announce('已退出手动换张。按继续开始计时。');
   }
   render();
 }
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&state.session?.phase==='running')togglePause();
+});
 $('reduce-check').addEventListener('change',event=>{
   state.manualReduced=event.target.checked;
   applyReduced();
@@ -493,6 +531,7 @@ function stepSelection(step){
   render();
 }
 $('poseReferenceStage').addEventListener('keydown',event=>{
+  if(event.target!==event.currentTarget)return;
   if(event.key==='ArrowRight'){event.preventDefault();$('next-btn').click();}
   if(event.key==='ArrowLeft'){event.preventDefault();$('prev-btn').click();}
   if(event.key===' '&&state.session&&state.session.phase!=='manual'){
@@ -500,7 +539,6 @@ $('poseReferenceStage').addEventListener('keydown',event=>{
   }
 });
 
-if(systemReduced.matches)$('reduce-check').checked=true;
 render();
 </script>
 </body>

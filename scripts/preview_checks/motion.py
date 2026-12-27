@@ -164,6 +164,34 @@ async def verify_pose_reference(frame, asset_id):
     # Invalid SVG coordinates cause console diagnostics, not pageerror events.
     assert await stage.locator("path[stroke-width='10']").evaluate(
         "(p)=>p.getTotalLength()>0"), "颈部路径未绘制"
+    standing = frame.locator("#category-chips").get_by_text("站姿", exact=True)
+    await standing.press("Enter")
+    await expect(standing).to_be_focused()
+    await frame.locator("#difficulty-chips").get_by_text("挑战", exact=True).click()
+    await expect(frame.locator("#empty")).to_be_visible()
+    await expect(stage).to_be_hidden()
+    await expect(frame.locator("#start-btn")).to_be_disabled()
+    await expect(frame.locator("#next-btn")).to_be_disabled()
+    await frame.locator("#difficulty-chips").get_by_text("入门", exact=True).click()
+    second = frame.locator("#cards button:visible").nth(1)
+    await second.press("Enter")
+    await expect(second).to_be_focused()
+    await expect(second).to_have_attribute("aria-current", "true")
+    await frame.locator("#start-btn").press("Enter")
+    panel = frame.locator("#poseReferenceStage")
+    await expect(panel).to_be_focused()
+    await expect(frame.locator("#pause-btn")).to_be_disabled()
+    await expect(frame.locator("#ring-seconds")).to_have_text("1/2")
+    await panel.press("ArrowRight")
+    await expect(frame.locator("#ring-seconds")).to_have_text("2/2")
+    await frame.locator("#prev-btn").press("Space")
+    await expect(frame.locator("#ring-seconds")).to_have_text("1/2")
+    await expect(panel).to_be_focused()
+    await frame.locator("#next-btn").press("Enter")
+    await expect(frame.locator("#next-btn")).to_have_text("完成练习")
+    await frame.locator("#next-btn").press("Enter")
+    await expect(frame.locator("#start-btn")).to_be_enabled()
+    await expect(frame.locator("#end-btn")).to_be_disabled()
 
 
 async def verify_dock_magnify(frame, asset_id):
