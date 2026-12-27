@@ -84,6 +84,7 @@ CHECKS = {
     "nonogram-race-lab": boards.verify_nonogram,
     "number-input-lab": controls.verify_number_input,
     "one-stroke-lab": boards.verify_stroke_paths,
+    "online-course-lab": appointments.verify_online_course,
     "online-meeting-lab": workspaces.verify_online_meeting,
     "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
