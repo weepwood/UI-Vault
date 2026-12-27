@@ -151,7 +151,16 @@ hooks.announce=announce;
 function renderStats(){const total=state.size*state.size-1;const correct=correctCount(state.board);document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+correct+'/'+total+'</b><span>已归位</span></div>';document.getElementById('progress-bar').style.width=Math.round(correct/total*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',won:'已完成'})[state.status]+'；可解性已由打乱方式保证（逆序数校验 isSolvable）。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
 document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===state.level?'true':'false');});}
 function renderBoard(){boardEl.style.gridTemplateColumns='repeat('+state.size+',1fr)';boardEl.setAttribute('aria-label','滑块拼图棋盘，'+state.size+' 列 '+state.size+' 行，已归位 '+correctCount(state.board)+' 个，共 '+state.moves+' 步');
-if(tileEls.length!==state.board.length){boardEl.innerHTML='';tileEls=[];for(let i=0;i<state.board.length;i++){const btn=document.createElement('button');btn.type='button';btn.className='tile';btn.setAttribute('role','gridcell');btn.addEventListener('click',function(){state.focusIdx=Number(btn.getAttribute('data-idx'));slideAt(state.focusIdx);});boardEl.appendChild(btn);tileEls.push(btn);}}
+if(tileEls.length!==state.board.length){boardEl.innerHTML='';tileEls=[];
+let row;
+for(let i=0;i<state.board.length;i++){
+  if(i%state.size===0){
+    row=document.createElement('div');
+    row.setAttribute('role','row');
+    row.style.display='contents';
+    boardEl.appendChild(row);
+  }
+  const btn=document.createElement('button');btn.type='button';btn.className='tile';btn.setAttribute('role','gridcell');btn.addEventListener('click',function(){state.focusIdx=Number(btn.getAttribute('data-idx'));slideAt(state.focusIdx);});row.appendChild(btn);tileEls.push(btn);}}
 for(let i=0;i<state.board.length;i++){const v=state.board[i];const btn=tileEls[i];btn.setAttribute('data-idx',i);btn.textContent=v===0?'':String(v);btn.className='tile'+(v===0?' blank':v===i+1?' ok':'')+(state.hintTile&&v===state.hintTile?' hint':'');btn.tabIndex=i===state.focusIdx?0:-1;btn.setAttribute('aria-label',v===0?'空格，位于第 '+(colOf(i,state.size)+1)+' 列第 '+(rowOf(i,state.size)+1)+' 行':'滑块 '+v+(v===i+1?'，已归位':'')+(movableTiles(state.board,state.size).includes(i)?'，可滑动':''));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;

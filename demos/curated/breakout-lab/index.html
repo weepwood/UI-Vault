@@ -143,9 +143,27 @@ let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderStats(){const total=bricksTotal(),left=bricksRemaining();document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.lives+'</b><span>命数</span></div><div><b>'+state.level+'</b><span>关卡</span></div><div><b>'+left+'</b><span>剩余砖块</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('clear-bar').style.width=(total?Math.round((total-left)/total*100):0)+'%';document.getElementById('level-info').textContent='关卡 '+state.level+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束',won:'已通关'})[state.status]+'；步进 '+stepInterval(state.level)+' 毫秒/步；连击 ×'+state.combo+'；击砖 '+state.hits+' 次'+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',Number(b.getAttribute('data-level'))===state.level?'true':'false');});}
-function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];for(let i=0;i<COLS*ROWS;i++){const d=document.createElement('div');d.className='cell';d.setAttribute('role','gridcell');boardEl.appendChild(d);cellEls.push(d);}}
+function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
+for(let r=0;r<ROWS;r++){
+  const row=document.createElement('div');
+  row.setAttribute('role','row');
+  row.style.display='contents';
+  for(let c=0;c<COLS;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.setAttribute('role','gridcell');
+    row.appendChild(cell);
+    cellEls.push(cell);
+  }
+  boardEl.appendChild(row);
+}
+}
 const brickMap=new Map();state.bricks.forEach(function(b){if(b.hp>0)brickMap.set(b.y*COLS+b.x,b.hp);});
-for(let i=0;i<COLS*ROWS;i++){const x=i%COLS,y=Math.floor(i/COLS);let cls='cell';if(brickMap.has(i))cls+=' b'+brickMap.get(i);else if(y===PADDLE_Y&&x>=state.paddleX&&x<state.paddleX+PADDLE_W)cls+=' paddle';else if(state.ball.x===x&&state.ball.y===y)cls+=' ball';cellEls[i].className=cls;}
+for(let i=0;i<COLS*ROWS;i++){const x=i%COLS,y=Math.floor(i/COLS);let cls='cell';if(brickMap.has(i))cls+=' b'+brickMap.get(i);else if(y===PADDLE_Y&&x>=state.paddleX&&x<state.paddleX+PADDLE_W)cls+=' paddle';else if(state.ball.x===x&&state.ball.y===y)cls+=' ball';const cell=cellEls[i];
+if(cell.className===cls)continue;
+cell.className=cls;
+if(cls==='cell')cell.removeAttribute('aria-label');
+else cell.setAttribute('aria-label',brickMap.has(i)?'砖块，剩余耐久 '+brickMap.get(i):cls==='cell ball'?'小球':'挡板');}
 boardEl.setAttribute('aria-label','打砖块场地，挡板位于第 '+(state.paddleX+1)+' 至 '+(state.paddleX+PADDLE_W)+' 列，小球位于第 '+(state.ball.x+1)+' 列第 '+(state.ball.y+1)+' 行，剩余砖块 '+bricksRemaining()+' 块，得分 '+state.score);}
 function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'&&state.launched){loopTimer=setTimeout(function(){stepBall();},stepInterval(state.level));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}
