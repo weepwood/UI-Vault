@@ -479,7 +479,7 @@ body.atlas-content-first .atlas-stage .style-preview {
   height: 100%;
   min-height: 340px;
   container-type: size;
-  --specimen-scale: clamp(.86, calc(100cqw / 460px), 1.8);
+  --specimen-scale: 1;
 }
 body.atlas-content-first .atlas-stage .style-preview > .mini-window {
   width: 100%;
@@ -539,7 +539,8 @@ body.client-content-first .demo .ca-windowbar > span:nth-child(2) {
 body.client-content-first .demo .ca-appheading small {
   display: block;
   margin-bottom: 4px;
-  color: color-mix(in srgb, var(--ca-text) 58%, transparent);
+  color: color-mix(in srgb, var(--ca-text) 78%, transparent);
+  opacity: 1;
   font-size: 11px;
   letter-spacing: .02em;
 }
@@ -859,5 +860,435 @@ body[data-reference-shell="client"] > main .notice {
 @media (prefers-reduced-motion: reduce) {
   #style-atlas-copy-status { transition: none; }
 }
-/* Page notes are shown in the shared workbench dialog instead of demo headers. */
-details.reference-menu { display: none !important; }
+
+/* In a workbench the shared dialog owns the notes. Standalone references
+   retain their own disclosure with the same sources, tokens and caveats. */
+html:not([data-atlas-standalone]) details.reference-menu { display: none; }
+html[data-atlas-standalone] body[data-reference-shell] > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+html[data-atlas-standalone] body[data-reference-shell] > header > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-atlas-standalone] details.reference-menu {
+  flex-shrink: 0;
+}
+html[data-atlas-standalone] body[data-reference-shell] details .reference-panel {
+  position: fixed;
+  inset: var(--info-top, 62px) 16px auto auto;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--info-top, 62px) - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 14px/1.6 system-ui, sans-serif;
+  color: #27343b;
+}
+body[data-reference-shell] .reference-menu :is(.reference-kind, .reference-summary, .notice, .muted, .note, .footer) {
+  color: #4f6069;
+}
+body[data-reference-shell] .reference-menu .reference-summary { margin: 0 0 10px; }
+body[data-reference-shell] .reference-menu .reference-panel a {
+  color: #135c8c;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+body[data-reference-shell] .reference-menu .reference-panel :focus-visible,
+body[data-reference-shell] .reference-menu .reference-panel:focus-visible {
+  outline: 3px solid #21658d;
+  outline-offset: 2px;
+}
+body[data-reference-shell] .reference-menu .reference-panel pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body[data-reference-shell] .reference-menu :is(.grid, .palette, .card, .reference-content, .panel, .detail) {
+  min-width: 0;
+}
+body[data-reference-shell] .reference-menu .palette { flex-wrap: wrap; }
+body[data-reference-shell] .reference-menu .source-list { gap: 10px; flex-wrap: wrap; }
+#atlas-manual-copy {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  color: #293740;
+  font: 13px/1.5 system-ui, sans-serif;
+}
+#atlas-manual-copy textarea {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin-top: 4px;
+  resize: vertical;
+  background: #f5f7f8;
+  color: #182831;
+  border: 1px solid #7a898f;
+  font: 13px/1.5 ui-monospace, monospace;
+}
+#atlas-manual-copy button {
+  justify-self: start;
+  padding: 6px 12px;
+  color: #fff;
+  background: #235775;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  body[data-reference-shell] .reference-menu :is(.reference-content, .grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-reference-shell] .reference-menu .reference-content .panel { grid-row: auto; }
+}
+
+/* Leave room for an entire hex value, including the leading hash. */
+body[data-reference-shell] .reference-menu .reference-content { margin-top: 20px; }
+body[data-reference-shell] .reference-menu .reference-content .detail { padding: 12px 0; }
+body[data-reference-shell] .reference-menu .swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 12px 8px;
+}
+body[data-reference-shell] .reference-menu .swatch b {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+body[data-reference-shell] .reference-menu .palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+body[data-reference-shell] .reference-menu .palette button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 7px;
+  gap: 8px;
+  color: #2e4050;
+  border-radius: 5px;
+  font: 12px/1.4 ui-monospace, monospace;
+}
+body[data-reference-shell] .reference-menu .palette button span {
+  width: 24px; height: 24px;
+  border-radius: 3px;
+  margin: 0;
+  box-shadow: inset 0 0 0 1px #08121c22;
+}
+body[data-reference-shell] .reference-menu :is(.reference-kind, .note, .footer, .notice, .subhead, .details-list, .card li, .card p) {
+  font-size: 13px;
+  line-height: 1.7;
+}
+body[data-reference-shell] .reference-menu .reference-kind { margin: 0 0 6px; }
+body[data-reference-shell] .reference-menu .reference-summary { line-height: 1.7; }
+body[data-reference-shell] .reference-menu :is(th, td) { vertical-align: top; }
+body[data-reference-shell] .reference-menu code { font-size: 12px; }
+body[data-reference-shell] .reference-menu .card pre {
+  padding: 10px;
+  margin-block: 8px;
+  border-radius: 6px;
+  background: #f1f4f6;
+  color: #233948;
+  font: 12px/1.6 ui-monospace, monospace;
+}
+body[data-reference-shell] .reference-menu .source-list a { display: inline-flex; padding: 6px 4px; }
+body[data-reference-shell] .reference-menu :is(a, button, summary) { min-height: 28px; }
+body[data-reference-shell] .reference-menu .panel-header { flex-wrap: wrap; }
+@media (max-width: 420px) {
+  body[data-reference-shell] .reference-menu table :is(th, td) {
+    display: block; width: 100%; padding: 4px 0;
+  }
+  body[data-reference-shell] .reference-menu table th { padding-top: 8px; border-bottom: 0; }
+}
+
+/* Frame Lab actions and live settings share the original theme tokens. */
+body.content-first-page .mock [hidden] { display: none; }
+body.content-first-page .mock .rail button.active,
+body.content-first-page .mock button.action,
+body.content-first-page .mock #copy-frame {
+  color: var(--frame-ink);
+  background: var(--fa);
+  font-weight: 650;
+}
+body.content-first-page .mock .metric small { opacity: 1; font-weight: 500; }
+body.content-first-page .mock-main { min-height: 0; overflow-y: auto; }
+body.content-first-page .mock .activity { min-height: min-content; }
+body.content-first-page .mock .activity > div { flex-basis: auto; min-height: 46px; }
+body.content-first-page .mock .activity small { flex-shrink: 0; }
+body.content-first-page .mock .frame-note { font: 13px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+body.content-first-page .mock-top { justify-content: flex-start; }
+body.content-first-page .mock-top .frame-note { order: 1; }
+body.content-first-page .mock button { min-height: 36px; }
+body.content-first-page .mock :is(button, input):focus-visible {
+  outline: 3px solid var(--fi);
+  outline-offset: 2px;
+}
+body.content-first-page .mock .frame-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px 12px;
+  background: var(--fp);
+  color: var(--fi);
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid color-mix(in srgb, var(--fi) 24%, transparent);
+  border-radius: var(--fr);
+  margin-bottom: 18px;
+}
+body.content-first-page .mock .frame-settings[hidden] { display: none; }
+.frame-setting { flex: 1 1 186px; align-self: flex-start; min-width: 0; }
+.frame-setting > label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 8px; }
+.frame-setting > div { display: flex; align-items: center; gap: 8px; }
+.frame-setting output { float: right; font: 13px/1.5 ui-monospace, monospace; }
+.frame-setting input { height: 36px; margin: 0; padding: 0; cursor: pointer; accent-color: var(--fi); }
+.frame-setting input[type="range"] { width: 100%; }
+.frame-setting input[type="color"] { width: 44px; }
+.frame-setting small { display: block; font-size: 12px; margin-top: 4px; }
+#at-accent-value {
+  padding: 6px;
+  cursor: text;
+  min-width: 0;
+  width: 108px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--fi) 65%, transparent);
+  color: var(--fi);
+  background: var(--fp);
+  font: 14px ui-monospace, monospace;
+}
+#at-accent-value[aria-invalid="true"] { border: 2px solid #ce3e38; }
+#at-accent-value[aria-invalid="true"]::selection { background: #f7d4d0; color: #241414; }
+.frame-settings button {
+  border: 1px solid currentColor;
+  color: var(--fi);
+  background: var(--fp);
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: var(--fr);
+  cursor: pointer;
+}
+#copy-frame { border-color: transparent; }
+#copy-frame:disabled { opacity: .6; cursor: not-allowed; }
+.frame-settings #atlas-manual-copy { flex: 1 0 100%; color: var(--fi); }
+@media (max-width: 700px) {
+  body.content-first-page .mock { flex-direction: column; }
+  body.content-first-page .mock .rail {
+    width: 100%; flex: none; flex-direction: row; align-items: center;
+    border-right: none; border-bottom: 1px solid color-mix(in srgb, var(--fi) 18%, transparent);
+    flex-wrap: wrap; padding: 8px 12px; gap: 6px;
+  }
+  body.content-first-page .mock .rail b { margin: 0 auto 0 0; font-size: 13px; }
+  body.content-first-page .mock .rail button { padding: 8px 10px; font-size: 13px; }
+  body.content-first-page .mock .mock-main { padding: 16px; }
+  body.content-first-page .mock .metrics { gap: 8px; }
+  body.content-first-page .mock .metric { padding: 12px 6px; }
+  body.content-first-page .mock .metric small { font-size: 12px; }
+  body.content-first-page .mock .activity { padding-inline: 12px; }
+  body.content-first-page .mock .activity > div {
+    flex-wrap: wrap; gap: 6px 10px; padding: 10px 0; align-content: center;
+  }
+  body.content-first-page .mock[data-variant="brutal"] .activity > div { padding-inline: 6px; }
+}
+@media (max-width: 360px) {
+  body.content-first-page .mock .activity > div { flex-direction: column; align-items: flex-start; align-content: start; justify-content: center; }
+  body.content-first-page .mock .metric small { letter-spacing: -.02em; }
+}
+
+/* The simulated clients use native hidden state for search and view changes.
+   A row's flex/grid presentation must not override the filter. */
+.client-content-first .ca-mock [hidden] { display: none !important; }
+.client-content-first .ca-mock .ca-appsearch:not([hidden]) {
+  display: block;
+  scroll-margin: 12px;
+  border-color: color-mix(in srgb, var(--ca-text) 58%, transparent);
+}
+.client-content-first .ca-appsearch::placeholder { color: var(--ca-text); opacity: .8; }
+.client-content-first .ca-mock :is(input, button):focus-visible {
+  outline: 2px solid var(--ca-text);
+  outline-offset: 2px;
+}
+.client-content-first .ca-appnav button { font-size: 13px; min-height: 36px; }
+.client-content-first .ca-table button:focus-visible { outline-offset: -3px; }
+.client-content-first .ca-windowbar :is(#toggle-search, #search-main),
+.client-content-first #search-main {
+  min-width: 34px; min-height: 34px; border-radius: 6px; font-size: 20px;
+}
+.client-content-first .ca-mock button[aria-expanded="true"]:is(#toggle-search, #search-main) {
+  background: color-mix(in srgb, var(--ca-accent) 20%, transparent);
+}
+.client-content-first :is(#search-status, .ca-row-detail):not(:empty) {
+  color: var(--ca-text);
+  font-size: 13px;
+  padding: 4px 0 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.client-content-first .ca-row-detail:not(:empty) { padding: 12px 4px; }
+.client-content-first .ca-metrics > div { min-width: 0; }
+.client-content-first .ca-metrics :is(span, small) { font-size: 12px; }
+.client-content-first .ca-metrics span,
+.client-content-first .ca-table button span:first-child {
+  color: color-mix(in srgb, var(--ca-accent) 75%, var(--ca-text));
+}
+.client-content-first :is(.ca-discord, .ca-linear) .ca-metrics span,
+.client-content-first :is(.ca-discord, .ca-linear) .ca-table button span:first-child {
+  color: color-mix(in srgb, var(--ca-accent) 48%, var(--ca-text));
+}
+.client-content-first .ca-primer .ca-metrics span,
+.client-content-first .ca-primer .ca-table button span:first-child { color: #18783a; }
+.client-content-first .ca-primer #new-item { background: #18783a; }
+.client-content-first .ca-linear #new-item { background: #6155cd; }
+.client-content-first .ca-discord #new-item { background: #4c59dc; }
+.client-content-first .ca-table button small { opacity: .85; font-size: 12px; }
+.client-content-first .ca-table button > span:nth-child(2) { overflow-wrap: anywhere; min-width: 0; }
+.client-content-first .ca-table button.active { box-shadow: inset 3px 0 var(--ca-accent); }
+.client-content-first .ca-sectionbar #new-item { min-height: 36px; }
+.client-content-first :is(.ca-track-list, .ca-player-controls) button { min-height: 36px; }
+.client-content-first .ca-player-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.client-content-first .ca-player { flex-wrap: wrap; }
+.client-content-first #playing-title { flex: 1 1 170px; }
+.client-content-first .ca-vscode-explorer { overflow-y: auto; }
+.client-content-first .ca-vscode-editor .ca-tabs { flex-wrap: wrap; height: auto; min-height: max-content; }
+.client-content-first .ca-vscode-editor .ca-tabs button { min-height: 34px; overflow-wrap: anywhere; }
+.client-content-first .ca-vscode-editor .ca-tree-files button { min-height: 30px; }
+.client-content-first .ca-vscode-editor .ca-tabs button:focus-visible { outline-offset: -3px; }
+
+/* An editable sample and a working layer selection in the Figma reference. */
+body.client-content-first .demo .ca-figma-layers { overflow-y: auto; }
+body.client-content-first .demo .ca-figma-layers button {
+  flex-shrink: 0; min-height: 34px; white-space: normal; overflow-wrap: anywhere; font-size: 12px;
+}
+.client-content-first .ca-figma-editor .ca-tabs .on {
+  padding: 10px; border-top: 2px solid var(--ca-accent); background: #fff; font-size: 12px;
+}
+body.client-content-first .demo .ca-figma-artboard { min-width: 0; overflow-wrap: anywhere; }
+body.client-content-first .demo .ca-figma-artboard button {
+  background: #574fee; max-width: 100%; min-height: 36px; border-radius: 8px; overflow-wrap: anywhere;
+}
+body.client-content-first .demo .ca-figma-artboard button[aria-pressed="true"] {
+  background: #312b8e; box-shadow: inset 0 3px 5px #140e6666;
+}
+body.client-content-first .demo .ca-figma-input {
+  width: 100%; min-width: 0; min-height: 36px;
+  color: #252631; border-color: #85838e; font-size: 13px;
+}
+.client-content-first .ca-figma-input::placeholder { color: #646370; opacity: 1; }
+.client-content-first .ca-figma-inspector span { overflow-wrap: anywhere; }
+
+@media (max-width: 870px) {
+  body.client-content-first .demo .ca-figma-canvas { grid-template-columns: 126px minmax(0, 1fr); }
+  body.client-content-first .demo .ca-figma-inspector { display: none; }
+  .client-content-first .ca-metrics strong { font-size: 20px; }
+}
+@media (max-width: 700px) {
+  body.client-content-first .demo .ca-appbody { flex-direction: column; min-height: 0; }
+  body.client-content-first .demo .ca-mock { min-height: 360px; }
+  .client-content-first .ca-mock .ca-appnav {
+    display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px;
+    width: 100%; min-width: 0; flex: none; padding: 6px 10px; border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ca-text) 15%, transparent);
+  }
+  .client-content-first .ca-mock .ca-app-logo { display: none; }
+  .client-content-first .ca-mock .ca-appnav button {
+    flex: 1 1 auto; width: auto; text-align: center; padding: 8px 4px; font-size: 13px;
+  }
+  .client-content-first .ca-vscode .ca-appnav button::before { display: none; }
+  .client-content-first .ca-mock .ca-appmain { padding: 14px 12px; min-height: 0; }
+  .client-content-first .ca-mock .ca-appheading { margin-bottom: 12px; }
+  .client-content-first .ca-mock .ca-metrics {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  .client-content-first .ca-mock .ca-metrics > div {
+    display: flex; padding: 10px 7px; gap: 6px; justify-content: start; overflow-wrap: anywhere;
+  }
+  .client-content-first .ca-mock .ca-metrics strong { font-size: clamp(16px, 4.2vw, 21px); }
+  .client-content-first .ca-mock .ca-metrics :is(span, small) { font-size: 12px; line-height: 1.45; }
+  .client-content-first .ca-mock .ca-table button { gap: 8px; font-size: 13px; }
+  .client-content-first .ca-mock .ca-table button small { flex: 0 1 auto; max-width: 28%; }
+  .client-content-first .ca-mock .ca-table button span:last-child { display: none; }
+  .client-content-first .ca-mock .ca-feature-grid { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .client-content-first .ca-mock .ca-feature-grid button { min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+  .client-content-first .ca-vscode-editor .ca-vscode-workbench {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(260px, 1fr);
+  }
+  .client-content-first .ca-vscode-editor .ca-tree-files {
+    display: flex; flex-wrap: wrap; gap: 4px; padding-left: 0;
+  }
+  .client-content-first .ca-vscode-editor .ca-tree-files button { width: auto; padding: 5px 8px; max-width: 100%; }
+  .client-content-first .ca-vscode-editor .ca-tree-folder { display: none; }
+  .client-content-first .ca-vscode-editor .ca-vscode-explorer { max-height: 145px; }
+  body.client-content-first .demo .ca-editor.ca-vscode-editor { min-height: 480px; }
+}
+@media (max-width: 570px) {
+  body.client-content-first .demo .ca-editor.ca-figma-editor { min-height: 460px; }
+  body.client-content-first .demo .ca-figma-canvas {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.client-content-first .demo .ca-figma-layers {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px; max-height: 152px;
+  }
+  body.client-content-first .demo .ca-figma-layers strong { grid-column: 1 / -1; }
+  body.client-content-first .demo .ca-figma-stage { padding: 12px; }
+  .client-content-first .ca-figma-editor .ca-tabs { flex-wrap: wrap; }
+}
+
+/* Keep controls on the same surface as each visual study. */
+.atlas-stage .mini-window :is(button,input) { cursor: pointer; }
+.atlas-stage .mini-window :is(button,input):focus-visible {
+  outline: 3px solid #2541a0; outline-offset: 3px;
+}
+.atlas-stage .mini-window :is(.mini-nav, .neumo-state) { font-size: 11px; }
+.atlas-stage .neumorphism-ui { display: flex; flex-direction: column; }
+.atlas-stage .neumo-dial { margin: auto auto 20px; flex: none; }
+.atlas-stage .neumo-dial output.show-seconds { font-size: 34px; }
+.atlas-stage .neumo-controls button { font: 600 18px system-ui; border: 0; }
+.atlas-stage .neumo-controls [data-minute] { color: #273142; background: #e7ecf2; }
+.atlas-stage .neumo-controls button:disabled { box-shadow: none; color: #6b7681; cursor: not-allowed; }
+.atlas-stage .neumo-state {
+  display: flex; align-items: center; justify-content: center;
+  gap: 18px; margin: 16px 0 auto; font-variant-numeric: tabular-nums;
+}
+.atlas-stage .neumo-state button {
+  background: transparent; color: #354ca2; font-size: 12px;
+  border: 0; padding: 6px 9px; border-radius: 5px;
+}
+.atlas-stage .material-ui { display: flex; flex-direction: column; }
+.atlas-stage .material-ui h4 { margin: clamp(15px, 8cqh, 50px) 0 18px; }
+.atlas-stage .material-cards small { opacity: .88; font-size: 11px; }
+.atlas-stage .task-actions {
+  display: flex; gap: 18px; align-items: center; justify-content: flex-end;
+  padding-top: 16px; margin-top: auto;
+}
+.atlas-stage #undo-task {
+  border: 0; background: transparent; color: #543291;
+  padding: 9px 12px; font-size: 13px; border-radius: 10px;
+}
+.atlas-stage #undo-task:hover { background: #eadffc; }
+.atlas-stage .nsp-oled { display: flex; flex-direction: column; }
+.atlas-stage .nsp-oled-art { flex: 1 1 auto; min-height: 145px; }
+.atlas-stage .nsp-oled :is(button,input):focus-visible { outline-color: #88f4c2; }
+.atlas-stage .nsp-oled input {
+  appearance: none; height: 32px; min-width: 0; flex: 1; margin: 0;
+  accent-color: #88f4c2;
+  background: linear-gradient(to right,#88f4c2 var(--elapsed),#626262 var(--elapsed)) center / 100% 4px no-repeat;
+}
+.atlas-stage .nsp-oled input::-webkit-slider-thumb {
+  appearance: none; background: #88f4c2; width: 16px; height: 16px; border-radius: 50%;
+}
+.atlas-stage .nsp-oled input::-moz-range-thumb { background: #88f4c2; border: 0; }
+.atlas-stage .nsp-notion-body { padding: 14px; }
+.atlas-stage .nsp-notion aside { padding: 10px 6px; }
+.atlas-stage .nsp-notion-workspace { white-space: normal; font-size: 11px; }
+.atlas-stage .nsp-notion-body h4 { font-size: 25px; }
+.atlas-stage .organic-seal { top: 45px; right: 16px; }
+.atlas-stage .organic-ui h4 { font-size: 36px; }
+.atlas-stage .memphis-shape.squiggle { right: 16px; }
+.atlas-stage .terminal-content h4 { overflow-wrap: anywhere; }

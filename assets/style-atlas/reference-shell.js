@@ -1,113 +1,411 @@
+// Shared by the Atlas gallery, Frame Lab and client reference pages.
 (() => {
-  let hideTimer;
-  let status;
-
-  const getStatus = () => {
-    if (status) return status;
-    status = document.createElement('div');
-    status.id = 'style-atlas-copy-status';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.setAttribute('aria-atomic', 'true');
-    document.body.append(status);
-    return status;
-  };
-
-  const announce = (message, state = 'success') => {
-    const node = getStatus();
-    node.textContent = message;
-    node.dataset.state = state;
-    node.dataset.visible = 'true';
-    window.clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => { node.dataset.visible = 'false'; }, 2600);
-  };
-
-  const getCopyValue = (button) => {
-    if (button.hasAttribute('data-copy')) return button.dataset.copy;
-    const source = document.querySelector('#atlas-data');
-    if (source) {
-      const data = JSON.parse(source.textContent);
-      return JSON.stringify({ id: data.id, name: data.name, palette: data.palette, tokens: data.tokens }, null, 2);
-    }
-    return document.querySelector('#tokens')?.textContent?.trim() || '';
-  };
-
-  const writeClipboard = async (value) => {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return;
-    }
-    const input = document.createElement('textarea');
-    input.value = value;
-    input.setAttribute('readonly', '');
-    input.style.cssText = 'position:fixed;inset:auto auto 0 -9999px;opacity:0';
-    document.body.append(input);
-    input.select();
-    const copied = document.execCommand('copy');
-    input.remove();
-    if (!copied) throw new Error('Clipboard unavailable');
-  };
-
-  const collectPageInfo = () => {
-    let pattern = {};
-    try {
-      const source = document.querySelector('#pattern-data');
-      if (source) pattern = JSON.parse(source.textContent);
-    } catch { /* Fall back to the visible reference notes. */ }
-    const panel = document.querySelector('.reference-panel');
-    const text = (node) => node?.textContent?.trim() || '';
-    const sections = [...(panel?.querySelectorAll(':scope > .grid > .card') || [])].map((card) => ({
-      title: text(card.querySelector('h2')),
-      paragraphs: [...card.querySelectorAll(':scope > p')].map(text).filter(Boolean),
-      items: [...card.querySelectorAll(':scope > ul > li, :scope > ol > li')].map(text).filter(Boolean),
-      code: text(card.querySelector('pre code, pre')),
-    })).filter((section) => section.title || section.paragraphs.length || section.items.length || section.code);
-    const palette = [...(panel?.querySelectorAll('.palette [data-copy]') || [])]
-      .map((node) => node.dataset.copy).filter((value) => /^#[\da-f]{3,8}$/i.test(value));
-    const links = [...(panel?.querySelectorAll('.source-list a[href]') || [])]
-      .map((node) => ({ label: text(node), url: node.href })).filter((link) => /^https:\/\//i.test(link.url));
-    const notices = [...(panel?.querySelectorAll(':scope > .notice') || [])].map(text).filter(Boolean);
-    return {
-      pattern,
-      kind: text(panel?.querySelector('.reference-kind')),
-      summary: text(panel?.querySelector('.reference-summary')) || pattern.summary || '',
-      sections,
-      palette,
-      links: (pattern.sources?.length ? pattern.sources : links),
-      notices,
-    };
-  };
-
-  const publishPageInfo = () => window.parent.postMessage({
-    type: 'ui-vault:page-info',
-    path: window.location.pathname,
-    info: collectPageInfo(),
-  }, '*');
-
-  window.addEventListener('message', (event) => {
-    if (event.data?.type === 'ui-vault:request-page-info') publishPageInfo();
-  });
-  document.addEventListener('DOMContentLoaded', () => {
-    publishPageInfo();
-    document.querySelectorAll('details.reference-menu').forEach((menu) => menu.remove());
-  }, { once: true });
-  if (document.readyState !== 'loading') {
-    publishPageInfo();
-    document.querySelectorAll('details.reference-menu').forEach((menu) => menu.remove());
+  const embedded = window.parent !== window;
+  const text = node => node?.textContent?.trim() || '';
+  function readData(id) {
+    const source = document.getElementById(id);
+    if (!source) return null;
+    try { return JSON.parse(source.textContent); }
+    catch { return null; }
   }
 
-  document.addEventListener('click', async (event) => {
-    const button = event.target.closest?.('[data-copy], #copy-tokens');
-    if (!button) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    try {
-      const value = getCopyValue(button);
-      if (!value) throw new Error('No copy value');
-      await writeClipboard(value);
-      announce(button.id === 'copy-tokens' ? 'JSON 已复制到剪贴板' : `${value} 已复制到剪贴板`);
-    } catch {
-      announce('复制失败，请检查浏览器剪贴板权限后重试', 'error');
+  function tokenData(atlas) {
+    return { id: atlas.id, name: atlas.name, palette: atlas.palette, tokens: atlas.tokens };
+  }
+
+  function collectPageInfo() {
+    const panel = document.querySelector('.reference-panel');
+    const atlas = readData('atlas-data');
+    const pattern = readData('pattern-data') || {};
+    const summary = text(panel?.querySelector('.reference-summary')) || pattern.summary || '';
+    const sections = [];
+    if (atlas) {
+      pattern.name = atlas.name;
+      pattern.category = atlas.category.join(' · ');
+      pattern.suitableFor = atlas.bestFor;
+      pattern.cautions = atlas.risks;
+      sections.push({ title: '原始设计 Token', code: JSON.stringify(atlas.tokens, null, 2) });
+    } else if (!pattern.characteristics) {
+      // Frame Lab stores notes in cards. Client examples already have structured
+      // lists in pattern-data, so don't repeat those lists as generic cards.
+      for (const card of panel?.querySelectorAll(':scope > .grid > .card, :scope > .reference-details > .reference-token') || []) {
+        const code = text(card.querySelector('pre code, pre'));
+        sections.push({
+          title: text(card.querySelector('h2')),
+          paragraphs: [...card.querySelectorAll(':scope > p')].map(text).filter(Boolean),
+          items: [...card.querySelectorAll(':scope > ul > li, :scope > ol > li')].map(text).filter(Boolean),
+          ...(code ? { code } : {}),
+        });
+      }
     }
-  }, true);
+    const palette = [...(panel?.querySelectorAll('[data-copy]') || [])]
+      .map(button => button.dataset.copy).filter(value => /^#[\da-f]{3,8}$/i.test(value));
+    const links = [...(pattern.sources || [])];
+    for (const link of panel?.querySelectorAll('a[href]') || []) {
+      if (/^https:\/\//i.test(link.href) && !links.some(item => (item.url || item) === link.href)) {
+        links.push({ label: text(link), url: link.href });
+      }
+    }
+    if (pattern.sources) pattern.sources = links;
+    const notices = [...(panel?.querySelectorAll('.notice, .note, .footer') || [])].map(text).filter(Boolean);
+    return { pattern, kind: text(panel?.querySelector('.reference-kind')), summary, sections, palette, links, notices };
+  }
+
+  function connectWorkbench() {
+    // Keep the first complete snapshot. Reading the document after removing the
+    // standalone menu used to overwrite the dialog with empty notes on reopen.
+    const info = collectPageInfo();
+    const publish = () => window.parent.postMessage({
+      type: 'ui-vault:page-info', path: window.location.pathname, info,
+    }, '*');
+    window.addEventListener('message', event => {
+      if (event.source === window.parent && event.data?.type === 'ui-vault:request-page-info') publish();
+    });
+    publish();
+  }
+
+  function enableReferenceMenu(menu) {
+    const summary = menu.querySelector('summary');
+    const panel = menu.querySelector('.reference-panel');
+    document.documentElement.dataset.atlasStandalone = '';
+    const header = menu.closest('header');
+    const align = () => panel.style.setProperty('--info-top', Math.ceil(header.getBoundingClientRect().bottom + 8) + 'px');
+    new ResizeObserver(align).observe(header);
+    menu.addEventListener('toggle', align);
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', '页面信息内容');
+    panel.tabIndex = 0;
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        event.preventDefault();
+        menu.open = false;
+        summary.focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
+    });
+    document.addEventListener('focusin', event => {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+  }
+
+  function enableCopy() {
+    let status;
+    let timer;
+    let operation = 0;
+    function announce(message, state) {
+      if (!status) {
+        status = document.createElement('div');
+        status.id = 'style-atlas-copy-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-atomic', 'true');
+        document.body.append(status);
+      }
+      status.textContent = message;
+      status.dataset.state = state;
+      status.dataset.visible = 'true';
+      clearTimeout(timer);
+      timer = setTimeout(() => { status.dataset.visible = 'false'; }, 2600);
+    }
+
+    function manualCopy(button, value) {
+      const manual = document.createElement('div');
+      manual.id = 'atlas-manual-copy';
+      const label = document.createElement('label');
+      label.textContent = '未能自动复制，请手动复制选中内容';
+      const field = document.createElement('textarea');
+      field.readOnly = true;
+      field.rows = value.includes('\n') ? 5 : 1;
+      field.value = value;
+      label.append(field);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '收起';
+      close.addEventListener('click', () => {
+        manual.remove();
+        button.focus();
+      });
+      manual.append(label, close);
+      (button.closest('.palette, .swatches, .panel-header') || button).after(manual);
+      field.focus();
+      field.select();
+    }
+
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('[data-copy], #copy-tokens, #copy, #copy-frame');
+      if (!button) return;
+      const id = ++operation;
+      document.getElementById('atlas-manual-copy')?.remove();
+      const atlas = readData('atlas-data');
+      const value = button.dataset.copy ?? button.dataset.preview ?? (atlas ? JSON.stringify(tokenData(atlas), null, 2) :
+        text(document.getElementById('tokens')));
+      if (!value) {
+        announce('未找到可复制的内容', 'error');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(value);
+        if (operation === id) announce(button.dataset.copy ? value + ' 已复制到剪贴板' : 'JSON 已复制到剪贴板', 'success');
+      } catch {
+        if (operation === id && button.getClientRects().length && (!button.dataset.preview || button.dataset.preview === value)) {
+          manualCopy(button, value);
+        }
+      }
+    });
+  }
+
+  function enableFrameLab(mock) {
+    const nav = [...mock.querySelectorAll('[data-tab]')];
+    const heading = mock.querySelector('#page-title');
+    const rows = mock.querySelector('#rows');
+    const total = mock.querySelector('#total');
+    const add = mock.querySelector('#add-row');
+    const metrics = mock.querySelector('.metrics');
+    const original = JSON.parse(text(document.getElementById('tokens')));
+    const initialTitle = heading.textContent;
+    const settings = document.createElement('section');
+    settings.className = 'frame-settings';
+    settings.setAttribute('aria-label', '外观设置');
+    settings.hidden = true;
+    settings.innerHTML = [
+      '<div class="frame-setting">',
+      '  <label for="accent-picker">强调色</label>',
+      '  <div><input id="accent-picker" type="color"><input id="at-accent-value" aria-label="十六进制色值" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="accent-help"></div>',
+      '  <small id="accent-help">输入 # 与 6 位十六进制数字</small>',
+      '</div>',
+      '<div class="frame-setting">',
+      '  <label for="radius">圆角 <output for="radius"></output></label>',
+      '  <input id="radius" type="range" min="0" max="32" step="1">',
+      '</div>',
+      '<button type="button" id="reset-frame">还原原始参数</button>',
+      '<button type="button" id="copy-frame">复制当前参数</button>',
+    ].join('');
+    heading.after(settings);
+    const picker = settings.querySelector('#accent-picker');
+    const value = settings.querySelector('#at-accent-value');
+    const radius = settings.querySelector('#radius');
+    const output = settings.querySelector('output');
+    const copy = settings.querySelector('#copy-frame');
+    const next = { ...original, colors: [...original.colors] };
+
+    function refresh() {
+      const color = picker.value.toUpperCase();
+      const [r, g, b] = color.slice(1).match(/../g).map(hex => {
+        const channel = parseInt(hex, 16) / 255;
+        return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      });
+      const luminance = .2126 * r + .7152 * g + .0722 * b;
+      // Choose the higher-contrast foreground without changing the sample color.
+      const black = (luminance + .05) / .05;
+      const white = 1.05 / (luminance + .05);
+      mock.style.setProperty('--frame-ink', black >= white ? '#000' : '#fff');
+      mock.style.setProperty('--fa', color);
+      mock.style.setProperty('--fr', radius.value + 'px');
+      next.colors[3] = color;
+      next.radius = Number(radius.value);
+      output.textContent = radius.value + ' px';
+      radius.setAttribute('aria-valuetext', output.textContent);
+      copy.dataset.preview = JSON.stringify(next, null, 2);
+      settings.querySelector('#atlas-manual-copy')?.remove();
+    }
+
+    function setColor(color) {
+      picker.value = color;
+      value.value = color.toUpperCase();
+      value.removeAttribute('aria-invalid');
+      settings.querySelector('#accent-help').textContent = '输入 # 与 6 位十六进制数字';
+      copy.disabled = false;
+      refresh();
+    }
+    function reset() {
+      radius.value = original.radius;
+      setColor(original.colors[3]);
+    }
+    value.addEventListener('input', () => {
+      const valid = /^#[a-f0-9]{6}$/i.test(value.value);
+      value.setAttribute('aria-invalid', String(!valid));
+      copy.disabled = !valid;
+      settings.querySelector('#accent-help').textContent = valid ? '输入 # 与 6 位十六进制数字' : '格式不正确，例如 #0055AA';
+      settings.querySelector('#atlas-manual-copy')?.remove();
+      if (valid) {
+        picker.value = value.value;
+        refresh();
+      }
+    });
+    picker.addEventListener('input', () => setColor(picker.value));
+    radius.addEventListener('input', refresh);
+    settings.querySelector('#reset-frame').addEventListener('click', reset);
+    reset();
+
+    const live = document.createElement('span');
+    live.className = 'frame-note';
+    live.setAttribute('role', 'status');
+    add.before(live);
+    function select(tab) {
+      nav.forEach(button => {
+        button.classList.toggle('active', button === tab);
+        button.setAttribute('aria-pressed', String(button === tab));
+      });
+      const projects = tab.dataset.tab === '项目';
+      const editing = tab.dataset.tab === '设置';
+      heading.textContent = editing ? '外观设置' : projects ? '待办项目' : initialTitle;
+      live.textContent = '';
+      settings.hidden = !editing;
+      metrics.hidden = projects;
+      rows.hidden = editing;
+      for (const row of rows.children) {
+        row.hidden = projects && text(row.querySelector('small')).startsWith('已完成');
+      }
+    }
+    nav.forEach(button => button.addEventListener('click', () => select(button)));
+    select(nav[0]);
+
+    add.addEventListener('click', () => {
+      if (!settings.hidden) select(nav[0]);
+      const n = Number(total.textContent) + 1;
+      total.textContent = String(n).padStart(2, '0');
+      const row = document.createElement('div');
+      const label = document.createElement('span');
+      const status = document.createElement('small');
+      label.textContent = '新建规范项 ' + n;
+      status.textContent = '待评审';
+      row.append(label, status);
+      rows.prepend(row);
+      live.textContent = '已添加规范项 ' + n;
+    });
+  }
+
+  function fitStudy(viewport) {
+    // Scale the small original compositions against both available dimensions.
+    // Width alone clips controls in short, landscape workbench panes.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const scale = Math.max(.8, Math.min(width / 323, height / 342, 1.9));
+      viewport.style.setProperty('--specimen-scale', scale.toFixed(3));
+    });
+    observer.observe(viewport);
+  }
+
+  // These two time-based examples tick once per second, only while visible.
+  // The OLED study illustrates transport state and never requests audio.
+  function enableClock(panel, media) {
+    const primary = panel.querySelector('[data-clock]');
+    const readout = panel.querySelector('output');
+    const slider = panel.querySelector('input[type="range"]');
+    const note = panel.querySelector('[role="status"]');
+    const steps = [...panel.querySelectorAll('[data-minute]')];
+    const label = media ? '静音演示' : '计时';
+    let minutes = 72;
+    let seconds = media ? Number(slider.value) : minutes * 60;
+    let startedAt = 0;
+    let running = false;
+    let timer;
+
+    const pad = n => String(n).padStart(2, '0');
+    const formatTime = n => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
+    const done = () => media ? seconds >= 100 : seconds <= 0;
+    function draw() {
+      const rest = !running && seconds % 60 === 0 && !media && !done();
+      readout.textContent = rest ? pad(seconds / 60) : formatTime(seconds);
+      readout.classList.toggle('show-seconds', !rest);
+      if (media) {
+        slider.value = seconds;
+        slider.style.setProperty('--elapsed', seconds + '%');
+        slider.setAttribute('aria-valuetext', formatTime(seconds) + ' / 01:40');
+      } else {
+        panel.querySelector('.neumo-dial small').textContent = rest ? 'MIN' : 'MIN / SEC';
+        for (const step of steps) {
+          step.disabled = running || (step.dataset.minute === '1' ? minutes === 99 : minutes === 1);
+        }
+      }
+      primary.setAttribute('aria-label', (running ? '暂停' : done() ? '重新开始' : '开始') + label);
+      primary.textContent = running ? 'Ⅱ' : '▶';
+    }
+    function stop(message) {
+      clearTimeout(timer);
+      running = false;
+      note.textContent = message;
+      draw();
+    }
+    function tick() {
+      clearTimeout(timer);
+      const elapsed = Date.now() - startedAt;
+      const passed = Math.max(0, Math.floor(elapsed / 1000));
+      startedAt += passed * 1000;
+      seconds = media ? Math.min(100, seconds + passed) : Math.max(0, seconds - passed);
+      if (done()) return stop(media ? '演示结束' : '计时结束');
+      draw();
+      if (!document.hidden) timer = setTimeout(tick, 1000 - Math.max(0, elapsed % 1000));
+    }
+    primary.addEventListener('click', () => {
+      if (running) {
+        tick();
+        if (running) stop('已暂停');
+        return;
+      }
+      if (done()) seconds = media ? 0 : minutes * 60;
+      startedAt = Date.now();
+      running = true;
+      note.textContent = media ? '静音演示中' : '计时中';
+      tick();
+    });
+    for (const step of steps) step.addEventListener('click', () => {
+      minutes = Math.min(99, Math.max(1, minutes + Number(step.dataset.minute)));
+      seconds = minutes * 60;
+      stop(minutes + ' 分钟');
+    });
+    slider?.addEventListener('input', () => {
+      seconds = Number(slider.value);
+      startedAt = Date.now();
+      if (done()) stop('演示结束');
+      else draw();
+    });
+    panel.querySelector('[data-reset]')?.addEventListener('click', () => {
+      seconds = minutes * 60;
+      stop('已重置');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(timer);
+      else if (running) tick();
+    });
+    draw();
+  }
+
+  function enableTaskCard(panel) {
+    const total = panel.querySelector('#sample-total');
+    const add = panel.querySelector('.material-fab');
+    const undo = panel.querySelector('#undo-task');
+    let count = Number(total.textContent);
+    const initial = count;
+    function change(delta) {
+      count += delta;
+      total.textContent = String(count).padStart(2, '0');
+      undo.hidden = count === initial;
+      if (undo.hidden) add.focus();
+    }
+    add.addEventListener('click', () => change(1));
+    undo.addEventListener('click', () => change(-1));
+  }
+
+
+  function init() {
+    const study = document.querySelector('.atlas-stage .style-preview');
+    if (study) {
+      fitStudy(study);
+      const clock = study.querySelector('.neumorphism-ui, .nsp-oled');
+      if (clock) enableClock(clock, clock.classList.contains('nsp-oled'));
+      const taskCard = study.querySelector('.material-ui');
+      if (taskCard) enableTaskCard(taskCard);
+    }
+    const frame = document.querySelector('body[data-reference-shell="frame"] .mock');
+    if (frame) enableFrameLab(frame);
+    const menu = document.querySelector('details.reference-menu');
+    if (embedded) connectWorkbench();
+    else if (menu) enableReferenceMenu(menu);
+    enableCopy();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
 })();
