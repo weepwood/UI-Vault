@@ -11,7 +11,7 @@
    布局阈值：900px 以下画布与历史面板上下堆叠，面板限高滚动。
    可调交互：脚本顶部 PARAMS（合并窗口、历史上限、拖拽合并、分支配色），
    界面内滑杆与开关与 PARAMS 同源。 */
-:root{color-scheme:light dark;--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#7a7264;--line:#ddd5c4;--accent:#b3541e;--branch:#2e6f6a;--danger:#b3261e;--future:#b9b0a0;--radius:14px}
+:root{color-scheme:light dark;--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#655e53;--line:#ddd5c4;--accent:#9c4515;--branch:#2e6f6a;--danger:#b3261e;--future:#b9b0a0;--radius:14px}
 @media(prefers-color-scheme:dark){:root{--bg:#211e19;--panel:#2b2720;--ink:#eee7d9;--muted:#c0b49e;--line:#4b4336;--accent:#efa977;--branch:#8fcfc2;--danger:#ffaaa4;--future:#a69a88}.node.current{background:#493525}.node:hover{background:#3b3328}#canvas{background:radial-gradient(circle,#4b4336 1px,transparent 1px) 0 0/24px 24px,#25211c}button.primary{color:#211e19}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -94,7 +94,7 @@ footer a{color:var(--accent)}
     </section>
     <section class="card" aria-label="历史面板">
       <div class="panel-head"><h2>命令时间线</h2><span class="hint" id="nodeCount"></span></div>
-      <ol id="timeline" role="listbox" aria-label="历史节点，上下键选择，回车跳转"></ol>
+      <div id="timeline" role="listbox" aria-label="历史节点，上下键选择，回车跳转"></div>
       <p id="pruneNote" role="status"></p>
     </section>
   </div>
@@ -293,7 +293,6 @@ function renderTimeline(){
   timeline.innerHTML='';
   const ordered=[...nodes.values()].sort((a,b)=>a.id-b.id);
   for(const node of ordered){
-    const li=document.createElement('li');
     const btn=document.createElement('button');
     btn.type='button';btn.className='node';btn.dataset.nodeId=node.id;
     btn.setAttribute('role','option');
@@ -309,7 +308,7 @@ function renderTimeline(){
     meta.textContent='#'+node.id+' · '+node.snapshot.shapes.length+' 图形';
     btn.appendChild(meta);
     btn.addEventListener('click',()=>jumpToNode(node.id));
-    li.appendChild(btn);timeline.appendChild(li);
+    timeline.appendChild(btn);
   }
   if(focus)(timeline.querySelector('[data-node-id="'+focus+'"]')||timeline.querySelector('.current'))?.focus({preventScroll:true});
   $('nodeCount').textContent=nodes.size+' 个节点';

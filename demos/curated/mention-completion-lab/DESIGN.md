@@ -2,7 +2,7 @@
 
 ## 来源与授权
 
-- 补全键盘与无障碍方向参考 W3C WAI-ARIA Authoring Practices Guide 的 [Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)（实施前实际打开核实）：可编辑组合框的建议浮层随输入出现/消失，DOM 焦点始终留在输入区、用 `aria-activedescendant` 移动辅助技术焦点，`aria-expanded` 表示浮层开闭，Esc 关闭浮层且不改变已输入内容，Enter 接受当前建议（消息类应用可把接受值加入收件人列表，本实验对应插入提及芯片）。
+- 补全键盘与无障碍方向参考 W3C WAI-ARIA Authoring Practices Guide 的 [Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)（实施前实际打开核实）：可编辑组合框的建议浮层随输入出现/消失，DOM 焦点始终留在输入区、用 `aria-activedescendant` 移动辅助技术焦点。本例保留多行文本框语义，用 aria-haspopup、aria-controls 指向候选列表，用实时区播报候选和关闭状态。Esc 关闭浮层且不改变已输入内容，Enter 接受当前建议（消息类应用可把接受值加入收件人列表，本实验对应插入提及芯片）。
 - APG 以 W3C Software and Document License 发布（署名复用）；复用已注册参考项目 `ref-w3c-apg`。
 - 本实验为独立重实现，未复制或移植 APG 示例源码，未引入依赖；页面页脚保留显著署名与原链接，成员与评论均为虚构演示数据，不会真正发送。
 

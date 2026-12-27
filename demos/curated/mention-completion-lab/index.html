@@ -19,7 +19,7 @@
    中文输入法组合期间（compositionstart/end）不触发补全，避免拼音上屏被误判。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--chip-bg:#e3eff8;--chip-ink:#0b4bc4;--mark:#fff0b3;
+--accent:#1059db;--accent-soft:#e3eff8;--chip-bg:#e3eff8;--chip-ink:#0b4bc4;--mark:#fff0b3;
 --ok:#137333;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
@@ -97,7 +97,7 @@ footer a{color:var(--accent)}
 <div class="thread" id="thread"></div>
 <div class="composer" id="composer">
 <div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true"
-aria-label="评论输入框，输入触发字符提及成员" aria-expanded="false" aria-controls="popup"
+aria-label="评论输入框，输入触发字符提及成员" aria-haspopup="listbox" aria-controls="popup"
 aria-autocomplete="list" data-placeholder="写下你的回复，输入 @ 提及成员…"></div>
 <div class="popup" id="popup" role="listbox" aria-label="提及候选成员"></div>
 </div>
@@ -292,14 +292,13 @@ function syncActive(){
 }
 function openPopup(){
   popup.classList.add('open');
-  editor.setAttribute('aria-expanded','true');
   positionPopup();
 }
 function closePopup(reason){
   if(reason==='escape'&&triggerCtx)suppressedKey=triggerKey(triggerCtx);
   triggerCtx=null;candidates=[];activeIndex=0;
   popup.classList.remove('open');popup.textContent='';
-  editor.setAttribute('aria-expanded','false');
+  if(reason==='escape')announce('已收起提及候选，保留输入内容');
   editor.removeAttribute('aria-activedescendant');
   updateReadout();
 }
@@ -333,6 +332,7 @@ function insertMention(member){
   const chip=document.createElement('span');
   chip.className='chip';chip.contentEditable='false';
   chip.dataset.mentionId=member.id;
+  chip.setAttribute('role','img');
   chip.setAttribute('aria-label','提及 '+member.name);
   chip.textContent=PARAMS.triggerChar+member.name;
   const space=document.createTextNode(' ');

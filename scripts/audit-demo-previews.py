@@ -116,6 +116,81 @@ async def exercise(frame, asset_id):
         assert await frame.locator("#logoLoop").evaluate(
             "e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1"
         ), "静态 Logo 容器未包住所有项"
+    elif asset_id == "animated-tooltip-people":
+        person = frame.locator(".person").last
+        await person.focus()
+        await expect(person).to_have_attribute("aria-describedby", "tip")
+        await expect(frame.get_by_role("tooltip")).to_be_visible()
+        await person.press("Escape")
+        await expect(frame.locator("#tip")).to_be_hidden()
+        await expect(person).to_be_focused()
+    elif asset_id == "bottom-sheet":
+        sheet, launch = frame.locator("#sheet"), frame.locator("#openBtn")
+        await expect(sheet).to_have_js_property("inert", True)
+        await launch.press("Tab")
+        await expect(frame.locator('[data-detent="peek"]')).to_be_focused()
+        await launch.press("Enter")
+        await expect(frame.locator("#closeBtn")).to_be_focused()
+        await expect(sheet).to_have_js_property("inert", False)
+        await frame.locator("#grab").press("Space")
+        await expect(frame.locator('[data-detent="full"]')).to_have_attribute("aria-pressed", "true")
+        await frame.locator("#grab").press("Escape")
+        await expect(launch).to_be_focused()
+        await expect(launch).to_have_attribute("aria-expanded", "false")
+        await expect(sheet).to_have_js_property("inert", True)
+    elif asset_id == "calendar-heatmap":
+        rows = frame.get_by_role("row")
+        await expect(rows).to_have_count(7)
+        await expect(frame.get_by_role("gridcell")).to_have_count(7*52)
+        await frame.locator("#enlarge").click()
+        await expect(frame.locator(".weekday .cell").first).to_have_css("width", "24px")
+        active = frame.locator("#cols [tabindex='0']")
+        await active.press("Home")
+        await active.press("ArrowRight")
+        await expect(frame.locator('.weekday .cell:nth-child(2)[tabindex="0"]')).to_be_focused()
+        await rows.first.locator(".cell").first.press("ArrowUp")
+        await expect(rows.first.locator(".cell").first).to_be_focused()
+        await active.press("End")
+        await expect(rows.first.locator(".cell").last).to_be_focused()
+    elif asset_id == "data-table-sortable":
+        await frame.locator(".sortbtn").first.press("Enter")
+        await expect(frame.locator('[aria-sort="descending"]')).to_have_count(1)
+        await frame.locator(".sortbtn").nth(1).press("Enter")
+        await expect(frame.locator("th[aria-sort]")).to_have_count(1)
+        await expect(frame.locator('th[aria-sort="ascending"] .sortbtn')).to_be_focused()
+    elif asset_id == "select-lab":
+        trigger = frame.locator("#selectTrigger")
+        await trigger.press("ArrowDown")
+        await expect(trigger).to_have_attribute("aria-expanded", "true")
+        assert await trigger.evaluate("el=>document.getElementById(el.getAttribute('aria-activedescendant'))?.role==='option'")
+        await trigger.press("Escape")
+        await expect(trigger).to_be_focused()
+        await expect(frame.locator("#selectTrigger[aria-activedescendant]")).to_have_count(0)
+    elif asset_id == "mention-completion-lab":
+        editor = frame.locator("#editor")
+        await editor.focus()
+        await editor.press_sequentially("@")
+        await expect(frame.get_by_role("listbox")).to_be_visible()
+        first = await editor.get_attribute("aria-activedescendant")
+        await editor.press("ArrowDown")
+        assert first and first != await editor.get_attribute("aria-activedescendant")
+        await editor.press("Escape")
+        await expect(frame.get_by_role("listbox")).to_be_hidden()
+        await expect(editor).to_be_focused()
+        await expect(editor).to_contain_text("@")
+        await editor.press_sequentially("lxm")
+        await editor.press("Enter")
+        await expect(editor.locator(".chip")).to_have_count(1)
+        await expect(frame.get_by_role("listbox")).to_be_hidden()
+    elif asset_id == "undo-history-lab":
+        options = frame.locator("#timeline > [role=option]")
+        await options.last.press("Home")
+        await expect(options.first).to_be_focused()
+        await options.first.press("Enter")
+        await expect(options.first).to_have_attribute("aria-selected", "true")
+        await options.first.press("End")
+        await options.last.press("Space")
+        await expect(options.last).to_have_attribute("aria-selected", "true")
     else:
         return False
     return True
@@ -151,7 +226,7 @@ async def inspect(browser, origin, asset_id, path, args, axe):
             assert response and response.ok, "未加载入口"
             await frame.evaluate("()=>document.fonts.ready")
             await expect(frame.locator("body")).to_be_visible()
-            for width in args.widths:
+            for step, width in enumerate(args.widths):
                 await page.set_viewport_size({"width": width, "height": 844})
                 # Allow resize observers, debounced columns and layout to settle.
                 await page.wait_for_timeout(180)
@@ -164,6 +239,10 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                     result["violations"] = await frame.evaluate(SCAN)
                 if width == 320 and await exercise(frame, asset_id):
                     result["interaction"] = True
+                    if step + 1 < len(args.widths):
+                        # Checks can leave controls open. Scan the initial page at other sizes.
+                        await frame.goto(origin + path, wait_until="load")
+                        await frame.evaluate("()=>document.fonts.ready")
                 if width == 1440 and asset_id == "animated-breadcrumb":
                     await expect(frame.locator(".cfold")).to_have_count(0)
                     await frame.locator("#wrange").press("Home")
