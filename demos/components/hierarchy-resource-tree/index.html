@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>资源树 · 层级拖拽</title>
 <style>
-:root{color-scheme:light;--bg:#edf0f3;--panel:#fff;--ink:#25323d;--muted:#5e6e7d;--line:#d9e0e6;--soft:#f4f6f8;--accent:#276b72;--selected:#e0efef;--danger:#9b3934;--error-bg:#fae9e7;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+:root{color-scheme:light;--bg:#edf0f3;--panel:#fff;--ink:#25323d;--muted:#4c606e;--line:#d9e0e6;--soft:#f4f6f8;--accent:#276b72;--selected:#e0efef;--danger:#9b3934;--error-bg:#fae9e7;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#192126;--panel:#242e35;--ink:#e6eef3;--muted:#aebfca;--line:#46545f;--soft:#303d45;--accent:#9ddbd9;--selected:#304b50;--danger:#ffb8b0;--error-bg:#563733}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);padding:clamp(12px,3vw,36px)}main{max-width:960px;margin:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:15px}h3{font-size:12px}header p,.hint,.status{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px}button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
 .shell{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,30%)}.tree-panel{min-width:0;padding:14px 12px}.move-panel{min-width:0;padding:16px;border-left:1px solid var(--line);background:var(--soft)}.tree,.tree [role=group]{list-style:none;margin:0;padding:0}.tree{padding:2px 0;user-select:none}.tree [role=group]{padding-left:18px;border-left:1px solid var(--line);margin-left:15px}.treeitem{outline:none;position:relative}.treeitem[data-after-subtree=true]::after{content:"";position:absolute;bottom:-2px;left:3px;right:3px;height:2px;background:var(--accent);border-radius:2px;z-index:1;pointer-events:none}.treeitem[data-after-subtree=true]>.tree-row::after{display:none}.tree-row{display:flex;align-items:center;gap:6px;position:relative;min-height:42px;padding:3px 6px;border:1px solid transparent;border-radius:7px;cursor:pointer}.tree-row:hover{background:var(--soft)}.treeitem[aria-selected=true]>.tree-row{background:var(--selected);border-color:var(--accent)}.treeitem:focus-visible>.tree-row{outline:2px solid var(--accent);outline-offset:-2px}.disclosure{width:24px;height:30px;display:grid;place-items:center;color:var(--muted);flex-shrink:0}.disclosure[data-folder=true]{cursor:pointer}.disclosure svg,.kind svg,.grip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.kind{display:flex;color:var(--accent);flex-shrink:0}.name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.badge{font-size:11px;color:var(--muted);white-space:nowrap}.grip{display:grid;place-items:center;width:30px;height:36px;flex-shrink:0;color:var(--muted);cursor:grab;touch-action:pan-y}.grip:active{cursor:grabbing}.tree-row[data-drop=before]::before,.tree-row[data-drop=after]::after{content:"";position:absolute;left:3px;right:3px;height:2px;background:var(--accent);border-radius:2px;z-index:1}.tree-row[data-drop=before]::before{top:-2px}.tree-row[data-drop=after]::after{bottom:-2px}.tree-row[data-drop=inside]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--selected)}.tree-row[data-drop=invalid]{outline:2px solid var(--danger);outline-offset:-2px;background:var(--error-bg)}.tree[data-dragging=true] .grip{cursor:grabbing}.drop-note{min-height:24px;font-size:12px;color:var(--muted);padding:4px 6px}.drop-note[data-invalid=true]{color:var(--danger)}.fields{display:grid;gap:12px;margin-top:16px}.fields label{font-size:12px;font-weight:600;display:grid;gap:5px}.fields select{width:100%;min-width:0}.primary{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:600}.primary:hover:not(:disabled){background:var(--accent);filter:brightness(.93)}.summary{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;overflow-wrap:anywhere}.status{margin:0;padding:12px 16px;border-top:1px solid var(--line);min-height:43px;overflow-wrap:anywhere}.hint{overflow-wrap:anywhere}.empty{padding:12px;color:var(--muted)}
@@ -16,7 +16,7 @@
 <section class="shell" aria-label="素材资源管理器">
 <div class="top"><div><h2>项目资源</h2><p class="hint" id="inventory"></p></div><div class="actions"><button id="clear">清空选择</button><button id="undo" disabled>撤销移动</button><button id="reset">恢复示例</button></div></div>
 <div class="layout">
-<div class="tree-panel"><ul id="tree" class="tree" role="tree" aria-label="项目资源树" aria-multiselectable="true" aria-describedby="tree-help"></ul><p id="drop-note" class="drop-note" aria-hidden="true"></p><p class="hint" id="tree-help">点选或空格切换选中；方向键浏览与展开，Home/End 跳转。拖动右侧把手，在目标行上、中、下区域分别插入前方、移入或插入后方。</p></div>
+<div class="tree-panel"><ul id="tree" class="tree" role="tree" aria-label="项目资源树" aria-multiselectable="true" aria-describedby="tree-help"></ul><p id="drop-note" class="drop-note" aria-hidden="true"></p><p class="hint" id="tree-help">点选或空格切换选中。方向键浏览与展开，Home / End 跳转。树内可按 Ctrl / ⌘ + Z 撤销上次移动。拖动右侧把手，在目标行上、中、下区域分别插入前方、移入或插入后方。</p></div>
 <section class="move-panel" aria-labelledby="move-title"><h2 id="move-title">移动所选资源</h2><p class="hint">移动整个子树；同时选中父节点和后代时，只移动父节点。</p><p class="summary" id="summary">尚未选择</p>
 <div class="fields"><label for="target">目标位置<select id="target"></select></label><label for="relation">放置方式<select id="relation"><option value="inside">移入文件夹 / 根目录</option><option value="before">插入目标前方</option><option value="after">插入目标后方</option></select></label><button id="move" class="primary" disabled>移动所选</button></div><p class="hint" id="validation"></p></section>
 </div><p id="status" class="status" role="status">已准备好。</p></section></main>
@@ -70,7 +70,10 @@ function renderNodes(parent,group){
   const disclosure=document.createElement('span');disclosure.className='disclosure';disclosure.dataset.folder=String(!!n.folder&&children(n.id).length>0);disclosure.setAttribute('aria-hidden','true');if(n.folder&&children(n.id).length)disclosure.innerHTML=svg(icons[expanded.has(n.id)?'down':'right']);
   const kind=document.createElement('span');kind.className='kind';kind.setAttribute('aria-hidden','true');kind.innerHTML=svg(icons[n.folder?'folder':'file']);
   const name=document.createElement('span');name.className='name';name.textContent=n.name;
-  const badge=document.createElement('span');badge.className='badge';badge.setAttribute('aria-hidden','true');badge.textContent=n.folder?children(n.id).length+' 项':'文件';
+  const badge=document.createElement('span');badge.className='badge';badge.setAttribute('aria-hidden','true');const count=children(n.id).length;
+  const hidden=n.folder&&!expanded.has(n.id)?[...selected].filter(id=>ancestors(id).includes(n.id)).length:0;
+  badge.textContent=n.folder?(hidden?hidden+' 项已选':count+' 项'):'文件';
+  if(n.folder)li.setAttribute('aria-label',n.name+'，文件夹，'+count+' 个直接子项'+(hidden?'，含 '+hidden+' 项已选资源':''));
   const grip=document.createElement('span');grip.className='grip';grip.setAttribute('aria-hidden','true');grip.innerHTML=svg(icons.grip);
   row.append(disclosure,kind,name,badge,grip);li.append(row);group.append(li);
   if(n.folder&&children(n.id).length&&expanded.has(n.id)){const sub=document.createElement('ul');sub.setAttribute('role','group');li.append(sub);renderNodes(n.id,sub);}
@@ -99,6 +102,7 @@ let suppressClick=false;
 tree.addEventListener('click',e=>{
  const row=e.target.closest('.tree-row');if(!row||suppressClick)return;
  const id=row.dataset.node;focusId=id;
+ if(drag)return;
  if(e.target.closest('.disclosure')&&get(id).folder&&children(id).length){toggleFolder(id);return;}
  toggleSelection(id);
 });
@@ -106,6 +110,11 @@ tree.addEventListener('focusin',e=>{const li=e.target.closest('[role=treeitem]')
 tree.addEventListener('keydown',e=>{
  if(e.isComposing||e.keyCode===229)return;
  if(e.key==='Escape'&&drag){e.preventDefault();cancelDrag();return;}
+ if(drag)return;
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='z'&&history){
+   e.preventDefault();$('undo').click();return;
+ }
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
  const li=e.target.closest('[role=treeitem]');if(!li)return;
  const n=get(li.dataset.id),list=visible(),i=list.findIndex(v=>v.id===n.id);let next;
  if(e.key==='ArrowDown')next=list[Math.min(i+1,list.length-1)].id;

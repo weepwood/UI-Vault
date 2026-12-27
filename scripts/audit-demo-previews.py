@@ -617,6 +617,118 @@ async def exercise(frame, asset_id):
         await expect(count).to_have_text("0")
         await expect(canvas.locator("span")).to_have_count(0)
         await frame.page.emulate_media(reduced_motion="reduce")
+    elif asset_id == "animated-color-selector":
+        trigger, radio = frame.locator("#trigger"), frame.get_by_role("radio")
+        await trigger.press("Tab")
+        await expect(frame.locator(".fmt").first).to_be_focused()
+        await trigger.press("Enter")
+        await trigger.press("Tab")
+        await expect(radio.first).to_be_focused()
+        await expect(radio).to_have_count(10)
+        for index in range(10):
+            active = radio.nth(index)
+            await expect(active).to_have_attribute("aria-checked", "true")
+            assert await active.evaluate("""el=>{
+              const rect=el.getBoundingClientRect(), m=document.querySelector('#marker').getBoundingClientRect();
+              const clip=el.closest('.palclip').getBoundingClientRect();
+              return m.left >= clip.left-1 && m.right <= clip.right+1 && m.bottom<=clip.bottom+1 &&
+                Math.abs(m.left+m.width/2-rect.left-rect.width/2)<1 &&
+                Math.abs(m.top+m.height/2-rect.top-rect.height/2)<1;
+            }"""), index
+            if index < 9:
+                await active.press("ArrowRight")
+        await radio.last.press("Escape")
+        await expect(trigger).to_be_focused()
+        await expect(radio).to_have_count(0)
+        # Both paths stay in the sandbox and never use the system clipboard.
+        await frame.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:{
+            async writeText(s){if(!window.allowed)throw Error('denied'); window.value=s}
+        }})""")
+        await frame.locator(".fmt").first.click()
+        await expect(frame.locator("#manual")).to_have_value("#6E7180")
+        await frame.evaluate("window.allowed=true")
+        await frame.locator(".fmt").nth(1).click()
+        assert await frame.evaluate("window.value") == "rgb(110, 113, 128)"
+        await expect(frame.locator("#manual")).to_be_hidden()
+    elif asset_id == "arc-picker":
+        box = frame.get_by_role("listbox")
+        await expect(box.get_by_role("option")).to_have_count(8)
+        assert await box.evaluate("e=>[e,...e.children].filter(el=>el.tabIndex===0).length===1")
+        for key, i, label in (("End", 7, "大风"), ("ArrowRight", 7, "大风"),
+                              ("ArrowLeft", 6, "疾风"), ("Home", 0, "软风")):
+            await box.press(key)
+            await expect(box).to_be_focused()
+            await expect(box).to_have_attribute("aria-activedescendant", "opt-" + str(i))
+            await expect(box.locator('[aria-selected="true"]')).to_contain_text(label)
+            await expect(frame.locator("#readout")).to_contain_text(label)
+        await box.locator("#opt-1").click()
+        await expect(box).to_have_attribute("aria-activedescendant", "opt-1")
+    elif asset_id == "avatar-group-motion":
+        more = frame.locator(".more")
+        await more.press("Enter")
+        await expect(frame.locator(".avatar:visible")).to_have_count(10)
+        await expect(more).to_be_focused()
+        await more.press("Tab")
+        extra = frame.locator(".extra").first
+        await expect(extra).to_be_focused()
+        await extra.press("Space")
+        await expect(extra).to_have_attribute("aria-pressed", "true")
+        assert await frame.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        await extra.press("Escape")
+        await expect(more).to_be_focused()
+        await expect(more).to_have_attribute("aria-expanded", "false")
+        await expect(frame.locator(".avatar:visible")).to_have_count(6)
+    elif asset_id == "draggable-event-timeline":
+        current = frame.locator('.card[aria-current="true"]')
+        for key, i, year in (("End", 7, "2026"), ("Home", 0, "2025"), ("ArrowRight", 1, "2025")):
+            await current.press(key)
+            await expect(current).to_be_focused()
+            await expect(current).to_have_attribute("data-i", str(i))
+            await expect(frame.locator(".year.active")).to_have_text(year)
+            assert await frame.evaluate("""()=>{
+              const frame=document.querySelector('#viewport').getBoundingClientRect();
+              const card=document.querySelector('.card[aria-current=true]').getBoundingClientRect();
+              return Math.abs(card.x+card.width/2-frame.x-frame.width/2)<1&&
+                [...document.querySelectorAll('.year')].every(el=>{
+                  const r=el.getBoundingClientRect();return r.left>=frame.left&&r.right<=frame.right&&r.bottom<card.top;
+                });
+            }""")
+    elif asset_id == "flight-seat-map":
+        anchor = frame.locator('.seat[tabindex="0"]')
+        await expect(anchor).to_have_attribute("data-id", "1A")
+        await anchor.press("ArrowRight")
+        await expect(anchor).to_have_attribute("data-id", "1C")
+        await anchor.press("Control+End")
+        await expect(anchor).to_have_attribute("data-id", "10F")
+        for seat in ("10F", "1C", "3D", "6A", "9B"):
+            await frame.locator('.seat[data-id="' + seat + '"]').click()
+            await expect(anchor).to_have_attribute("data-id", seat)
+        await expect(frame.locator("#status")).to_contain_text("最多选 4")
+        await expect(frame.locator("#total")).to_have_text("¥360")
+        await frame.locator(".chip").first.press("Enter")
+        await expect(frame.locator("#total")).to_have_text("¥180")
+        await expect(frame.locator(".chip").first).to_be_focused()
+        await frame.locator("#clear").press("Enter")
+        await expect(anchor).to_be_focused()
+        await expect(frame.locator("#total")).to_have_text("¥0")
+        await anchor.press("Enter")
+        await frame.locator(".chip").press("Enter")
+        await expect(anchor).to_be_focused()
+        await expect(frame.locator(".chip")).to_have_count(0)
+    elif asset_id == "hierarchy-resource-tree":
+        brand = frame.locator('[data-id="brand"]')
+        palette = frame.locator('[data-id="palette"]')
+        await brand.press("ArrowLeft")
+        await expect(brand).to_have_attribute("aria-expanded", "false")
+        await expect(brand).to_have_accessible_name(re.compile("含 1 项已选资源"))
+        await brand.press("ArrowRight")
+        await frame.locator("#target").select_option("media")
+        await frame.locator("#move").press("Enter")
+        await expect(palette).to_be_focused()
+        await expect(brand.locator('[data-id="palette"]')).to_have_count(0)
+        await palette.press("Control+z")
+        await expect(brand.locator('[data-id="palette"]')).to_have_count(1)
+        await expect(frame.locator("#undo")).to_be_disabled()
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
