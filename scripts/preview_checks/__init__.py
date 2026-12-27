@@ -83,6 +83,7 @@ CHECKS = {
     "number-input-lab": controls.verify_number_input,
     "one-stroke-lab": boards.verify_stroke_paths,
     "online-meeting-lab": workspaces.verify_online_meeting,
+    "painting-lab": appointments.verify_painting,
     "permission-matrix-lab": editors.verify_permission_matrix,
     "piano-practice-lab": motion.verify_piano_practice,
     "pinned-horizontal-scroll-lab": motion.verify_pinned_horizontal_scroll,
