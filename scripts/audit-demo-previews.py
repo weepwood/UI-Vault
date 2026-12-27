@@ -188,6 +188,36 @@ async def exercise(frame, asset_id):
         assert "--radius: 26px" in await text.input_value()
         await text.press("Escape")
         await expect(frame.locator("#manual-copy")).to_be_hidden()
+    elif asset_id == "flow-graph-lab":
+        ports = frame.locator(".port")
+        await expect(ports).to_have_count(14)
+        assert await ports.evaluate_all("""els=>els.every(el=>{
+            const r=el.getBoundingClientRect(), area=el.closest('#canvas').getBoundingClientRect();
+            return r.width>=24&&r.height>=24&&r.left>=area.left&&r.right<=area.right
+              &&r.top>=area.top&&r.bottom<=area.bottom;
+        })""")
+        start = frame.locator('.port.out[data-node-id="start"]')
+        end = frame.locator('.port.in[data-node-id="manager"]')
+        count = frame.locator("#edgeCount")
+        await start.click()
+        await end.click()
+        await expect(count).to_have_text("8")
+        await frame.locator("#undo").click()
+        await expect(count).to_have_text("7")
+        await start.press("Enter")
+        await expect(start).to_be_focused()
+        await end.press("Space")
+        await expect(end).to_be_focused()
+        await expect(count).to_have_text("8")
+        await start.press("Enter")
+        await end.press("Space")
+        await expect(frame.locator("#status")).to_contain_text("重复边")
+        await end.press("Escape")
+        await expect(start).to_have_attribute("aria-pressed", "false")
+        await end.press("Control+z")
+        await expect(count).to_have_text("7")
+        await start.drag_to(end)
+        await expect(count).to_have_text("8")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
