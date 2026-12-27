@@ -19,7 +19,7 @@
 */
 :root{
   --bg:#edf1f5; --panel:#fffdf8; --panel-2:#eef3f7; --ink:#1d2a38;
-  --muted:#647386; --line:#d5dee7; --accent:#2457c5; --accent-soft:#dbeafe;
+  --muted:#546174; --line:#d5dee7; --accent:#2457c5; --accent-soft:#dbeafe;
   --success:#087f5b; --success-soft:#d3f9e5; --warn:#9a5b13; --warn-soft:#fff3d6;
   --focus:#7c3aed; color-scheme:light;
 }
@@ -50,7 +50,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .copy-btn:focus-visible,.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .copy-row[data-state="copied"] .copy-btn{background:var(--success);border-color:var(--success)}
 .copy-row[data-state="fallback"] .copy-btn{background:#fff;color:var(--warn);border-color:var(--warn)}
-.copy-btn[aria-disabled="true"]{opacity:.58;cursor:wait}
+.copy-btn[aria-disabled="true"]{background:var(--accent-soft);color:#173674;cursor:wait;transform:none}
 .feedback-line{display:flex;justify-content:space-between;gap:12px;min-height:1.55em;margin-top:8px;color:var(--muted);font-size:12.5px;line-height:1.55}
 .feedback-line strong{color:var(--success)}
 .copy-row[data-state="fallback"] .feedback-line strong{color:var(--warn)}
@@ -284,6 +284,7 @@ async function writeClipboard(value) {
 }
 
 async function commitCopy(item) {
+  if (state.pendingValue === item.value) return;
   const previousValue = state.copiedValue;
   const wasRepeat = previousValue === item.value;
   const wasSwitch = previousValue !== null && !wasRepeat;
@@ -358,7 +359,7 @@ function render() {
     const phase = rowState(item, derived);
     refs.row.dataset.state = phase;
     refs.button.setAttribute('aria-disabled', String(phase === 'pending'));
-    refs.button.disabled = phase === 'pending';
+    refs.button.setAttribute('aria-busy', String(phase === 'pending'));
     refs.button.textContent = phase === 'copied' ? '✓ 已复制'
       : phase === 'pending' ? '… 复制中'
       : phase === 'fallback' ? '↻ 重试复制' : '⧉ 复制';

@@ -14,7 +14,7 @@
    返回焦点在 returnFocus。本实验自写焦点管理以便看清机制；生产环境优先原生 <dialog> + showModal()。 */
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
+--accent:#1059cf;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
 --danger:#b3261e;--danger-soft:#fdecea;--radius:16px;--backdrop:rgba(18,28,36,.52)}
 @media(prefers-color-scheme:dark){:root{--bg:#171c24;--surface:#232b36;--panel:#293340;--ink:#e5ebf2;--muted:#b2becc;--line:#394554;--accent:#8db1ff;--accent-soft:#304467;--ok:#9de0ad;--ok-soft:#253f30;--danger:#ff9c98;--danger-soft:#4b292c;--backdrop:rgba(5,9,16,.68)}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
@@ -164,7 +164,7 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;tran
     <form id="editForm" novalidate>
       <div class="field" id="nameField">
         <label for="nameInput">显示名称（必填）</label>
-        <input id="nameInput" name="name" value="虚构用户" autocomplete="off">
+        <input id="nameInput" name="name" aria-describedby="nameError" value="虚构用户" autocomplete="off">
         <p class="err" id="nameError" role="alert">名称不能为空。</p>
       </div>
       <div class="field">
@@ -331,11 +331,20 @@ document.querySelectorAll("[data-close]").forEach(btn=>{
   btn.addEventListener("click",()=>closeTopDialog("按钮关闭"));
 });
 document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
-  let beganOutside=false;
-  backdrop.addEventListener("pointerdown",event=>{beganOutside=event.target===backdrop;});
+  let pointer=null,releaseOutside=false;
+  backdrop.addEventListener("pointerdown",event=>{
+    if(!event.isPrimary)return;
+    pointer=event.target===backdrop&&event.button===0?event.pointerId:null;
+    releaseOutside=false;
+  });
+  backdrop.addEventListener("pointerup",event=>{
+    releaseOutside=pointer===event.pointerId&&document.elementFromPoint(event.clientX,event.clientY)===backdrop;
+    pointer=null;
+  });
+  backdrop.addEventListener("pointercancel",()=>{pointer=null;releaseOutside=false;});
   backdrop.addEventListener("click",event=>{
-    if(!beganOutside||event.target!==backdrop)return;
-    beganOutside=false;
+    if(!releaseOutside||event.target!==backdrop)return;
+    releaseOutside=false;
     const top=focusStack[focusStack.length-1];
     if(top&&top.id===backdrop.dataset.backdropFor&&PARAMS.backdropClose)closeTopDialog("遮罩点击");
   });
@@ -346,7 +355,17 @@ document.getElementById("nestedDiscard").addEventListener("click",()=>{
   if(focusStack.length)closeTopDialog("放弃修改连带关闭");
 });
 document.getElementById("confirmOk").addEventListener("click",()=>closeTopDialog("确认删除（演示）"));
-document.getElementById("editForm").addEventListener("submit",event=>{
+const editForm=document.getElementById("editForm");
+let savedProfile={name:document.getElementById("nameInput").value,role:document.getElementById("roleSelect").value};
+function resetProfile(){
+  const input=document.getElementById("nameInput");
+  input.value=savedProfile.name;
+  document.getElementById("roleSelect").value=savedProfile.role;
+  input.removeAttribute("aria-invalid");
+  document.getElementById("nameField").classList.remove("has-error");
+}
+document.getElementById("triggerEdit").addEventListener("click",resetProfile);
+function saveProfile(event){
   event.preventDefault();
   const input=document.getElementById("nameInput");
   const field=document.getElementById("nameField");
@@ -356,8 +375,11 @@ document.getElementById("editForm").addEventListener("submit",event=>{
     return;
   }
   field.classList.remove("has-error");input.removeAttribute("aria-invalid");
+  savedProfile={name:input.value.trim(),role:document.getElementById("roleSelect").value};
   closeTopDialog("保存成功（演示）");
-});
+}
+editForm.addEventListener("submit",saveProfile);
+document.getElementById("formSave").addEventListener("click",saveProfile);
 document.getElementById("initialFocus").addEventListener("change",e=>{PARAMS.initialFocus=e.target.value;});
 document.getElementById("backdropClose").addEventListener("change",e=>{PARAMS.backdropClose=e.target.checked;});
 document.getElementById("trapStrict").addEventListener("change",e=>{

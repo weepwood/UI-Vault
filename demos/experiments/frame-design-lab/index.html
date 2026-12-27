@@ -134,7 +134,7 @@
   <h3 id="manual-title">手动复制</h3>
   <p>当前预览无法直接写入剪贴板。请使用系统复制操作。</p>
   <textarea readonly aria-label="待复制的设计参数"></textarea>
-  <form method="dialog"><button class="btn primary">关闭</button></form>
+  <button class="btn primary" id="close-copy" type="button">关闭</button>
 </dialog>
 <script>
 (()=>{'use strict';
@@ -193,6 +193,7 @@ function refreshTokens(){
 }
 function chooseStyle(id,scroll){const s=styles.find(x=>x.id===id);if(!s)return;selected=id;$('#demo').dataset.style=id;$('#demo').classList.toggle('glassy',['glass','fluent'].includes(id));$('#demo').style.setProperty('--d-accent',s.colors[3]);$('#demo').style.setProperty('--d-on-accent',accentInk(s.colors[3]));$('#demo').style.setProperty('--d-radius',s.radius+'px');$('#demo-radius').value=s.radius;$('#radius-value').textContent=s.radius;$('#inspector-name').textContent=s.name;$('#inspector-desc').textContent=s.desc;$('#inspector-use').textContent=s.use;$('#inspector-density').textContent=s.density;$('#inspector-trait').textContent=s.trait;refreshTokens();$('#dribbble-ref').href=s.ref;$('#figma-ref').href='https://www.figma.com/community/search?query='+encodeURIComponent(s.name+' UI kit');renderCards();if(scroll){$('#workbench h2').focus({preventScroll:true});goTo('workbench')}}
 function copyText(t,ok){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast(ok)).catch(()=>fallbackCopy(t))}else fallbackCopy(t)}
+$('#close-copy').addEventListener('click',()=>$('#manual-copy').close());
 function fallbackCopy(t){
  const modal=$('#manual-copy'),text=$('#manual-copy textarea');
  text.value=t;

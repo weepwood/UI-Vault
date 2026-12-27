@@ -10,7 +10,7 @@
    Layout: 2 columns >= 960px, 1 column below. Functional: tabs, picker, counters,
    notifications, task list, composer, delete confirmation, toast feedback.
    Original components are NOT copied or redistributed; source credited in the footer. */
-:root{font-family:Inter,"SF Pro Display","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-synthesis:none;--page:#f4f5f3;--surface:#fff;--surface-alt:#f9faf9;--ink:#20282b;--muted:#667176;--line:#e2e7e5;--accent:#b15d3e;--accent-soft:#faeee8;--danger:#af493c;--ring:#a34e30;--shadow:0 4px 20px rgba(20,31,30,.035);--radius:16px;--motion:210ms;color:var(--ink);background:var(--page)}
+:root{font-family:Inter,"SF Pro Display","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-synthesis:none;--page:#f4f5f3;--surface:#fff;--surface-alt:#f9faf9;--ink:#20282b;--muted:#667176;--line:#e2e7e5;--accent:#954423;--accent-soft:#faeee8;--danger:#af493c;--ring:#a34e30;--shadow:0 4px 20px rgba(20,31,30,.035);--radius:16px;--motion:210ms;color:var(--ink);background:var(--page)}
 :root[data-theme="dark"]{color-scheme:dark;--page:#16191b;--surface:#202427;--surface-alt:#272c2f;--ink:#edf0ef;--muted:#a7b0b0;--line:#3b4244;--accent:#e3a17c;--accent-soft:#3b302d;--danger:#f2a095;--ring:#efbd96;--shadow:0 6px 20px rgba(0,0,0,.11)}
 *{box-sizing:border-box}
 body{margin:0;min-width:300px}
@@ -60,7 +60,8 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
 .pill-nav{position:relative;display:flex;width:min(100%,410px);padding:5px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--line);isolation:isolate}
 .pill-nav .slider{position:absolute;top:5px;left:5px;height:calc(100% - 10px);width:33%;border-radius:9px;background:var(--ink);z-index:-1;transition:left 280ms cubic-bezier(.2,.8,.2,1),width 280ms cubic-bezier(.2,.8,.2,1)}
 .pill-nav button{flex:1;min-width:0;padding:12px 7px;background:transparent;border:0;border-radius:9px;font-size:12px;font-weight:580;color:var(--muted);transition:color var(--motion);position:relative}
-.pill-nav button[aria-pressed="true"]{color:var(--surface)}
+.pill-nav button[aria-pressed="true"]{color:var(--surface);background:var(--ink)}
+.pill-nav button{transition:background-color var(--motion),color var(--motion)}
 .live-note{font-size:12px;color:var(--muted);line-height:1.6;min-height:20px}
 .live-note b{color:var(--ink)}
 .picker-area{position:relative;width:min(100%,385px)}
@@ -157,6 +158,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
 @media(max-width:960px){.showcase{grid-template-columns:1fr}.shell{padding:22px 16px}.sample{max-width:none}.demo-stage{min-height:140px}}
 @media(max-width:560px){.page-head{flex-direction:column;align-items:stretch}.head-tools{justify-content:flex-start}.sample-head{padding:17px 17px 12px}.demo-stage{padding:12px 17px 20px}.sample-foot{padding:10px 17px}.filters{gap:4px}.filter{padding:8px 10px}.count-note{width:100%;margin:6px 0 0}.confirm-box{flex-wrap:wrap}.counter{padding:15px}.counter .number{font-size:32px}.prompt-controls{flex-wrap:wrap}.prompt-controls .action{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.task-label,#promptResult{overflow-wrap:anywhere;min-width:0}
 </style>
 </head>
 <body>
@@ -453,7 +455,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     $('#taskProgress').setAttribute('aria-valuenow', String(percent));
   };
   $('#taskList').addEventListener('change', updateTaskProgress);
-  $('#taskForm').addEventListener('submit', event => {
+  function addTask(event) {
     event.preventDefault();
     const field = $('#taskInput');
     const value = field.value.trim();
@@ -471,7 +473,9 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     field.value = '';
     field.focus();
     updateTaskProgress();
-  });
+  }
+  $('#taskForm').addEventListener('submit', addTask);
+  $('#taskForm button[type="submit"]').addEventListener('click', addTask);
   updateTaskProgress();
 
   let effort = '快速';
@@ -492,7 +496,7 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     resetComposer();
     $('#promptResult').textContent += '（已停止）';
   };
-  $('#promptForm').addEventListener('submit', event => {
+  function handlePrompt(event) {
     event.preventDefault();
     if (streamTimer !== null) { stopComposer(); return; }
     const prompt = $('#promptText').value.trim();
@@ -510,11 +514,13 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
       if (length >= response.length) resetComposer();
     }, reduced.matches ? 1 : 42);
     $('#promptText').value = '';
-  });
+  }
+  $('#promptForm').addEventListener('submit', handlePrompt);
+  $('#sendPrompt').addEventListener('click', handlePrompt);
   $('#promptText').addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.repeat) {
       event.preventDefault();
-      $('#promptForm').requestSubmit();
+      $('#sendPrompt').click();
     }
   });
 

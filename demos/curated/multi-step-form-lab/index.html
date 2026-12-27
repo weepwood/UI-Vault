@@ -16,7 +16,7 @@
   color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
-  --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
+  --line:#d8e0e6; --accent:#1059cf; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
   --step-ms:260ms;
 }
@@ -122,6 +122,9 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .panel.slide-in,.panel.fade-in{animation:none}
   *{transition:none!important}
+}
+@media(prefers-color-scheme:dark){
+  li.is-current .step-dot,.btn.primary{color:var(--bg)}
 }
 </style>
 </head>
@@ -232,7 +235,7 @@ footer a{color:var(--accent)}
       <button type="button" class="btn" id="prevBtn">上一步</button>
       <span class="right">
         <button type="button" class="btn" id="clearBtn">清空重填</button>
-        <button type="submit" class="btn primary" id="nextBtn">下一步</button>
+        <button type="button" class="btn primary" id="nextBtn">下一步</button>
       </span>
     </div>
   </form>
@@ -516,13 +519,20 @@ function restoreDraft() {
   draftStatus.textContent = "草稿：已恢复，继续填写会自动更新保存。";
   announce("草稿已恢复");
 }
+function removeDraft() {
+  try { localStorage.removeItem(DRAFT_KEY); return true; }
+  catch { return false; }
+}
 function discardDraft() {
+  const restoreFocus = draftBanner.contains(document.activeElement);
   cancelSave();
   pendingDraft = null;form.inert=false;renderProgress();
-  try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 存储不可用时忽略 */ }
+  const removed = removeDraft();
   draftBanner.classList.remove("is-show");
-  draftStatus.textContent = "草稿：已丢弃。填写后会重新自动保存。";
-  announce("草稿已丢弃");
+  if (restoreFocus || !completed) document.getElementById("h-step-" + currentStep).focus();
+  draftStatus.textContent = removed ? "草稿：已丢弃。填写后会重新自动保存。" : "草稿：已重置本次填写，浏览器存储不可用。";
+  announce(draftStatus.textContent);
+  return removed;
 }
 function submitForm() {
   if(submitting||completed||pendingDraft)return;
@@ -542,13 +552,15 @@ function submitForm() {
   announce("正在模拟提交");
   submitTimer=setTimeout(() => {
     submitTimer=null;submitting = false;completed=true;
-    try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 忽略 */ }
+    const removed = removeDraft();
     document.querySelectorAll(".panel").forEach((p) => p.classList.remove("is-active"));
     navBar.style.display = "none";
     successEl.classList.add("is-show");
+    const message = removed ? "草稿已清除。" : "浏览器存储不可用，无法确认旧草稿已清除。";
+    document.getElementById("successText").textContent = "资料已在本地模拟提交，没有发出任何网络请求。" + message;
     successEl.focus();
-    draftStatus.textContent = "草稿：提交成功后已清除。";
-    announce("模拟提交成功，草稿已清除");
+    draftStatus.textContent = "草稿：" + message;
+    announce("模拟提交成功。" + message);
     renderProgress();
   }, reduceMotion.matches ? 150 : 700);
 }
@@ -562,13 +574,20 @@ function resetForm() {
   maxReached = 0;
   successEl.classList.remove("is-show");
   navBar.style.display = "";
-  discardDraft();
+  const removed = discardDraft();
   showStep(0, true);
-  draftStatus.textContent = "草稿：已清空。填写后会自动保存到本机浏览器。";
-  announce("已清空，从第 1 步重新填写");
+  if (removed) draftStatus.textContent = "草稿：已清空。填写后会自动保存到本机浏览器。";
+  announce(removed ? "已清空，从第 1 步重新填写" : "从第 1 步重新填写。浏览器存储不可用。");
 }
 
-form.addEventListener("submit", (e) => { e.preventDefault(); if (!submitting) nextStep(); });
+// 内嵌预览禁止原生表单提交，按钮和单行文本输入共用本地校验。
+nextBtn.addEventListener("click", nextStep);
+form.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing || !e.target.matches('input[type="text"],input[type="email"],input[type="tel"]')) return;
+  e.preventDefault();
+  if (!e.repeat) nextStep();
+});
+form.addEventListener("submit", (e) => { e.preventDefault(); nextStep(); });
 prevBtn.addEventListener("click", prevStep);
 document.getElementById("clearBtn").addEventListener("click", resetForm);
 document.getElementById("restartBtn").addEventListener("click", resetForm);

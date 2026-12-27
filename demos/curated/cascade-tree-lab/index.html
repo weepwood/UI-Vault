@@ -14,7 +14,7 @@
    搜索保留祖先链在 applySearch。半选态用 aria-checked="mixed"，不用 aria-selected，避免双状态。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--mixed:#b26a00;--mixed-soft:#fdf0dc;--ok:#137333;
+--accent:#1059c9;--accent-soft:#e3eff8;--mixed:#8c5200;--mixed-soft:#fdf0dc;--ok:#137333;
 --radius:16px;--row:38px;--indent:24px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
@@ -51,7 +51,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .summary p{margin:0 0 8px;color:var(--muted);font-size:12px}.summary strong{color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px}
-.chip button{border:0;background:transparent;color:var(--muted);width:18px;height:18px;border-radius:50%;line-height:1}
+.chip button{border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;line-height:1}
 .empty{color:var(--muted);font-size:12px}
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
 .ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
@@ -268,12 +268,18 @@ function render(source){
   chipBox.textContent="";
   if(!selectedLeaves.length){
     const s=document.createElement("span");s.className="empty";s.textContent="还没有已选项，勾选任意节点试试。";chipBox.appendChild(s);
-  }else selectedLeaves.forEach(id=>{
+  }else selectedLeaves.forEach((id,index)=>{
     const chip=document.createElement("span");chip.className="chip";
     chip.append(document.createTextNode(nodes.get(id).label));
     const x=document.createElement("button");x.type="button";x.textContent="×";
     x.setAttribute("aria-label","移除 "+nodes.get(id).label);
-    x.addEventListener("click",()=>{checked.delete(id);if(PARAMS.cascade)syncAncestors(id);render("chip");announce("已移除 "+nodes.get(id).label+"。");});
+    x.addEventListener("click",()=>{
+      checked.delete(id);if(PARAMS.cascade)syncAncestors(id);
+      render("chip");announce("已移除 "+nodes.get(id).label+"。");
+      const remaining=chipBox.querySelectorAll("button");
+      const target=remaining[Math.min(index,remaining.length-1)]||treeRoot.querySelector('[tabindex="0"]')||document.getElementById("clearAllBtn");
+      target.focus();
+    });
     chip.appendChild(x);chipBox.appendChild(chip);
   });
   const mixed=order.filter(id=>nodeState(id)==="mixed").length;

@@ -27,6 +27,8 @@ npm run new:reference -- example-ui https://github.com/example/repo 参考项目
 
 ## 预览权限白名单
 
+本地表单需要在默认预览里完成校验和模拟操作。部分浏览器会在派发 `submit` 之前阻止原生提交。可让表单的 `submit` 和提交按钮的 `click` 共用一个处理函数，在函数开头调用 `event.preventDefault()`，然后做校验和状态更新。需要原生约束时先调用 `form.reportValidity()`。关闭原生对话框可用 `type="button"` 与 `dialog.close()`。多行输入保留换行和输入法选词，发送快捷键需判断 `isComposing`。在预览内分别用指针与回车验证，并确认每次操作只生效一次。可参考 [多步表单](../demos/curated/multi-step-form-lab/index.html) 和 [消息发送](../demos/curated/message-motion-lab/index.html)。
+
 默认本地 iframe 为 `sandbox="allow-scripts"`；默认外站 iframe 为 `sandbox="allow-scripts allow-forms"`。确实需要的功能，在资产元数据中声明：
 
 ```json

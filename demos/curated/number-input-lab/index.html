@@ -18,7 +18,7 @@
 */
 :root{
   --bg:#f3efe7; --panel:#fffdf8; --panel-2:#f7f2e7; --ink:#2b2620;
-  --muted:#7d7466; --line:#e2d9c8; --accent:#b45f2d; --accent-ink:#fff7ee;
+  --muted:#655e52; --line:#e2d9c8; --accent:#96461d; --accent-ink:#fff7ee;
   --focus:#2d6cb4; --ok:#3d7a4a; --warn:#b45f2d; --bad:#b03a2e;
   color-scheme:light;
 }
@@ -86,7 +86,7 @@ footer a{color:var(--focus)}
         <button class="step-btn" id="decBtn" type="button" aria-label="减少">−</button>
         <div class="field" id="fieldBox">
           <input id="numField" type="text" inputmode="decimal" autocomplete="off"
-                 role="spinbutton" aria-label="订购数量"
+                 role="spinbutton" aria-label="订购数量" aria-describedby="stateHint"
                  aria-valuemin="0" aria-valuemax="1000">
         </div>
         <button class="step-btn" id="incBtn" type="button" aria-label="增加">+</button>
@@ -246,7 +246,7 @@ function stepBy(dir, times, sourceLabel) {
 
 /* 草稿两段：聚焦进草稿（原始数字串），失焦/回车解析提交。
    解析口径：去掉千分位逗号、空格与当前单位后缀后用 Number 解析；
-   空串或 NaN 为非法 → 回滚到原 value 并计数；越界走 commitValue
+   空串或非有限值为非法 → 回滚到原 value 并计数；越界走 commitValue
    的钳制/拒绝口径。Esc 直接取消草稿，不计数。 */
 function beginDraft() {
   if (state.draft !== null) return;
@@ -263,7 +263,7 @@ function commitDraft(note) {
   const stripped = state.unit && text.endsWith(state.unit)
     ? text.slice(0, -state.unit.length) : text;
   state.draft = null;
-  if (stripped === "" || Number.isNaN(Number(stripped))) {
+  if (stripped === "" || !Number.isFinite(Number(stripped))) {
     state.invalidTotal += 1;
     render();
     log("草稿「" + (text || "（空）") + "」无法解析为数字，已回滚到 " +
@@ -285,19 +285,27 @@ function cancelDraft() {
 field.addEventListener("focus", beginDraft);
 field.addEventListener("input", () => { state.draft = field.value; render(); });
 field.addEventListener("blur", () => commitDraft());
+function goToBound(value, note) {
+  state.draft = null;
+  applyOutcome(commitValue(value), note);
+  state.draft = deriveNumberState(state).rawText;
+  field.value = state.draft;
+  render();
+}
 field.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
   if (event.key === "Enter") { event.preventDefault(); commitDraft(); field.blur(); }
   else if (event.key === "Escape") { event.preventDefault(); cancelDraft(); field.blur(); }
   else if (event.key === "ArrowUp") { event.preventDefault(); stepBy(1, event.shiftKey ? 10 : 1, "键盘 ↑"); }
   else if (event.key === "ArrowDown") { event.preventDefault(); stepBy(-1, event.shiftKey ? 10 : 1, "键盘 ↓"); }
   else if (event.key === "PageUp") { event.preventDefault(); stepBy(1, 100, "键盘 PageUp"); }
   else if (event.key === "PageDown") { event.preventDefault(); stepBy(-1, 100, "键盘 PageDown"); }
-  else if (event.key === "Home") { event.preventDefault(); applyOutcome(commitValue(MIN), "键盘 Home：到下限。"); }
-  else if (event.key === "End") { event.preventDefault(); applyOutcome(commitValue(MAX), "键盘 End：到上限。"); }
+  else if (event.key === "Home") { event.preventDefault(); goToBound(MIN, "键盘 Home：到下限。"); }
+  else if (event.key === "End") { event.preventDefault(); goToBound(MAX, "键盘 End：到上限。"); }
 });
 /* 滚轮只在输入框聚焦时接管，避免劫持页面滚动 */
 field.addEventListener("wheel", (event) => {
-  if (document.activeElement !== field) return;
+  if (document.activeElement !== field || event.ctrlKey || event.metaKey || !event.deltaY) return;
   event.preventDefault();
   stepBy(event.deltaY < 0 ? 1 : -1, event.shiftKey ? 10 : 1, "滚轮");
 }, { passive: false });
@@ -309,6 +317,8 @@ function bindHold(btn, dir) {
   let delayTimer = null, repeatTimer = null, repeats = 0;
   const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
   btn.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    stop();
     event.preventDefault();
     btn.setPointerCapture(event.pointerId);
     repeats = 0;
@@ -321,14 +331,18 @@ function bindHold(btn, dir) {
       }, 80);
     }, 400);
   });
+  btn.addEventListener("pointermove", (event) => {
+    if (!event.isPrimary || (!delayTimer && !repeatTimer)) return;
+    const r = btn.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) stop();
+  });
+  window.addEventListener("blur", stop);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   btn.addEventListener("pointerup", stop);
   btn.addEventListener("pointercancel", stop);
   btn.addEventListener("lostpointercapture", stop);
-  btn.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      if (!event.repeat) stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
-    }
+  btn.addEventListener("click", (event) => {
+    if (event.detail === 0) stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
   });
 }
 bindHold(decBtn, -1);

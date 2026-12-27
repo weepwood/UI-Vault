@@ -12,7 +12,7 @@
    密度档位在 DENSITY（每轮条数/轨道数），跟练动作在每节课 moves；模拟时钟以分钟推进。
    prefers-reduced-motion 时弹幕不滚动，改为静止列表呈现，自动模拟默认关闭。
 */
-:root{--bg:#eef2ec;--panel:#fbfdf9;--ink:#1d2a20;--muted:#5f7163;--line:#d5dfd2;--accent:#3f7d1e;--accent-soft:#e7f3dc;--live:#c62f1d;--warn:#93630b;--radius:16px}
+:root{--bg:#eef2ec;--panel:#fbfdf9;--ink:#1d2a20;--muted:#5f7163;--line:#d5dfd2;--accent:#336914;--accent-soft:#e7f3dc;--live:#c62f1d;--warn:#93630b;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
@@ -308,9 +308,13 @@ document.querySelectorAll("[data-density]").forEach(b=>b.addEventListener("click
 document.getElementById("tick").addEventListener("click",()=>{const n=tickDanmaku();
  if(!n)announceThrottled("当前不在直播中或弹幕已关闭，未模拟新弹幕",true);});
 document.getElementById("auto-toggle").addEventListener("click",()=>setAuto(!state.auto));
-document.getElementById("send-form").addEventListener("submit",e=>{e.preventDefault();
+function submitDanmaku(e){
+ e.preventDefault();
  const input=document.getElementById("danmaku-input");
- if(sendDanmaku(input.value))input.value="";});
+ if(sendDanmaku(input.value)){input.value="";input.focus({preventScroll:true});}
+}
+document.getElementById("send-form").addEventListener("submit",submitDanmaku);
+document.getElementById("send-btn").addEventListener("click",submitDanmaku);
 pushLog("已进入直播间《燃脂 HIIT 间歇》（弹幕脚本模拟）");
 tickDanmaku();renderAll();
 </script>

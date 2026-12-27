@@ -60,7 +60,7 @@ table.items td.num{text-align:right;font-weight:600}
 .stagebox{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff}
 .bigswatch{border-radius:10px;border:1px solid rgba(0,0,0,.15);padding:16px;color:#fff;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
 .bigswatch .hx{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
-.bigswatch .fm{font-size:13px;font-variant-numeric:tabular-nums;opacity:.92}
+.bigswatch .fm{font-size:13px;font-variant-numeric:tabular-nums}
 .banner{border-radius:10px;border:1px solid rgba(0,0,0,.15);padding:12px 14px;margin-top:12px}
 .banner .big{font-size:20px;font-weight:700}
 .banner .small{font-size:13px}
@@ -74,6 +74,10 @@ table.items td.num{text-align:right;font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.sample-mode{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:14px;cursor:pointer}
+.sample-mode input{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+.sample-pair{display:flex;align-items:center;gap:9px;margin-bottom:10px;font:600 12px ui-monospace,monospace}
+.sample-pair span{width:28px;height:28px;border-radius:7px;box-shadow:0 0 0 1px currentColor}
 </style>
 </head>
 <body>
@@ -112,6 +116,8 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <span class="hx" id="big-hex">#1059C6</span>
 <span class="fm" id="big-fmt">hsl(216, 85%, 42%) · rgb(16, 89, 198)</span>
 </div>
+<label class="sample-mode"><input id="raw-samples" type="checkbox">用原色显示全部示例文字（可能难以辨认）</label>
+<p class="muted">色块保留所选色。未达到相应 AA 要求的示例文字默认用黑白色显示，表中的比值始终按原色计算。</p>
 <div id="banners"></div>
 </div>
 <h2 style="margin-top:18px">对比度校验（当前色作前景）</h2>
@@ -258,14 +264,22 @@ return '<div class="row"><span class="chlab" id="lab-'+ch.key+'">'+ch.name+'</sp
 +'<input type="range" id="slider-'+ch.key+'" min="'+ch.min+'" max="'+ch.max+'" step="1" value="0" aria-labelledby="lab-'+ch.key+'">'
 +'<button class="step" type="button" data-step="1" data-ch="'+ch.key+'" aria-label="'+ch.name+' 增大 '+ch.step+ch.unit+'">+</button>'
 +'<span class="rval" id="val-'+ch.key+'"></span></div>';}).join('');
+const rawSamples=document.getElementById('raw-samples');
+rawSamples.addEventListener('change',renderAll);
+function readableInk(hsl){return luminanceOf(hsl)>=0.18?'#000':'#fff';}
 function renderAll(){const s=summary();
 document.getElementById('bigswatch').style.background=s.hex;
+document.getElementById('bigswatch').style.color=readableInk(state.color);
 document.getElementById('big-hex').textContent=s.hex;
 document.getElementById('big-fmt').textContent='hsl('+s.h+', '+s.s+'%, '+s.l+'%) · rgb('+s.rgb.r+', '+s.rgb.g+', '+s.rgb.b+') · 相对亮度 '+s.luminance.toFixed(4);
-document.getElementById('banners').innerHTML=s.backgrounds.map(function(b){
-return '<div class="banner" style="background:'+b.bgHex+'">'
-+'<div class="big" style="color:'+s.hex+'">告警：三号机柜温度越限</div>'
-+'<div class="small" style="color:'+s.hex+'">正文样例：当前色作为文字色，落在'+escapeHtml(b.name)+'（'+b.bgHex+'）背景上。</div>'
+document.getElementById('banners').innerHTML=s.backgrounds.map(function(b,i){
+const ink=readableInk(BACKGROUNDS[i].hsl);
+const big=rawSamples.checked||b.aaLarge?s.hex:ink;
+const small=rawSamples.checked||b.aa?s.hex:ink;
+return '<div class="banner" style="background:'+b.bgHex+';color:'+ink+'">'
++'<div class="sample-pair"><span style="background:'+s.hex+'" aria-hidden="true"></span>'+s.hex+' / '+b.bgHex+'</div>'
++'<div class="big" style="color:'+big+'">告警：三号机柜温度越限</div>'
++'<div class="small" style="color:'+small+'">正文样例：'+escapeHtml(b.name)+'背景上的观测记录。</div>'
 +'<div class="meta"><span class="tag '+(b.aa?'pass':'fail')+'">'+escapeHtml(b.name)+' · '+b.ratio.toFixed(2)+':1 · '+escapeHtml(b.level)+'</span></div></div>';}).join('');
 document.getElementById('contrast-table').innerHTML='<tr><th>背景</th><th>对比度</th><th>AA 正文</th><th>AA 大文本</th><th>AAA 正文</th><th>AAA 大文本</th></tr>'
 +s.backgrounds.map(function(b){function cell(ok){return '<td><span class="tag '+(ok?'pass':'fail')+'">'+(ok?'通过':'未达')+'</span></td>';}
@@ -297,11 +311,19 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-step]'),function(b
 btn.addEventListener('click',function(){stepChannel(btn.getAttribute('data-ch'),Number(btn.getAttribute('data-step')));});});
 document.getElementById('history').addEventListener('click',function(ev){
 const btn=ev.target.closest?ev.target.closest('[data-history]'):null;
-if(btn)applyHistory(Number(btn.getAttribute('data-history')));});
+if(btn){
+  applyHistory(Number(btn.getAttribute('data-history')));
+  const current=Array.from(document.querySelectorAll('[data-history]')).find(el=>el.title===btn.title);
+  current?.focus({preventScroll:true});
+}});
 function submitHex(){applyHex(document.getElementById('hex-input').value);}
 document.getElementById('hex-apply').addEventListener('click',submitHex);
-document.getElementById('hex-input').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();submitHex();}});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+document.getElementById('hex-input').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();submitHex();}});
+document.getElementById('reset-all').addEventListener('click',function(){
+  rawSamples.checked=false;
+  document.getElementById('hex-input').value='';
+  resetAll();
+});
 setFeedback('配色台就绪：初始色 '+hexOf(INITIAL)+' 在纸面白上达 AA、在墨色与品牌蓝上未达——同一前景换背景结论翻转，拖动明度滑杆看三条结论如何一起变。','',false);
 renderAll();
 </script>

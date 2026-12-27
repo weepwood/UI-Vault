@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import type {MouseEvent as ReactMouseEvent,KeyboardEvent as ReactKeyboardEvent,RefObject} from 'react';
+import type {MouseEvent as ReactMouseEvent,KeyboardEvent as ReactKeyboardEvent,RefObject,SyntheticEvent} from 'react';
 import {Icon} from './Icon.jsx';
 import {
   PREVIEW_WIDTHS,DEFAULT_CUSTOM_WIDTH,MIN_CUSTOM_WIDTH,MAX_CUSTOM_WIDTH,
@@ -163,7 +163,7 @@ export function ViewportSwitcher({
     if(mode!==value)onChange(value);
     close(true,inputFor(event));
   }
-  function applyCustom(event:ReactMouseEvent<HTMLFormElement>){
+  function applyCustom(event:SyntheticEvent<HTMLFormElement|HTMLButtonElement>){
     event.preventDefault();
     markAttempted();
     if(!valid)return;
@@ -195,6 +195,11 @@ export function ViewportSwitcher({
   return <div id="viewport-controls" className={'viewport-controls'+(expanded?' is-expanded':'')}
       role="group" aria-label="模拟预览设备" hidden={!visible} ref={root} onKeyDown={keys}
       onPointerDownCapture={event=>{lastPointer.current=event.pointerType==='touch'?'touch':'pointer';}}
+      onMouseDown={event=>{
+        // WebKit 点击按钮时会先让输入框失焦，relatedTarget 为空，导致菜单在 click 前关闭。
+        if(event.button===0 && event.currentTarget.contains(document.activeElement) &&
+          (event.target as Element).closest('button'))event.preventDefault();
+      }}
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setExpanded(false,lastPointer.current);}}>
     <button type="button" id="viewport-current" className="viewport-current"
       ref={trigger} aria-expanded={expanded?'true':'false'} aria-controls="viewport-options"
@@ -234,7 +239,7 @@ export function ViewportSwitcher({
               onChange={event=>editDraft(event.target.value)}/>
             <span aria-hidden="true">px</span>
           </div>
-          <button type="submit" className="viewport-custom-apply" disabled={!valid}>应用</button>
+          <button type="submit" className="viewport-custom-apply" onClick={applyCustom} disabled={!valid}>应用</button>
         </div>
         <small id="viewport-width-range" className={attempted&&!valid?'is-invalid':''}>
           {attempted&&!valid?'请输入 320–2560 之间的整数':'支持 320–2560 px'}
