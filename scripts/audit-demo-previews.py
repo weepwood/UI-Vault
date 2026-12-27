@@ -106,6 +106,88 @@ async def exercise(frame, asset_id):
         assert await table.evaluate("el=>el.scrollLeft>0")
         await table.press("Home")
         assert await table.evaluate("el=>el.scrollLeft===0")
+    elif asset_id == "drop-upload-lab":
+        await frame.evaluate("""()=>{
+            window.picks=0;
+            document.querySelector('#file-input').addEventListener('click', e=>{
+                e.preventDefault();window.picks++;
+            });
+        }""")
+        await frame.locator("#pick-btn").press("Enter")
+        await frame.locator("#pick-btn").press("Space")
+        await frame.locator(".dz-title").click()
+        await frame.locator("#demo-btn").press("Space")
+        await expect(frame.locator(".item").first).to_be_visible()
+        assert await frame.evaluate("picks") == 3
+    elif asset_id == "image-crop-lab":
+        crop = frame.locator("#cropBox")
+        await crop.press("Home")
+        initial = await crop.get_attribute("aria-valuetext")
+        await crop.press("Alt+ArrowRight")
+        assert await crop.get_attribute("aria-valuetext") != initial
+        await crop.press("Home")
+        await expect(crop).to_have_attribute("aria-valuetext", initial)
+        for aspect in ["1:1", "16:9", "3:4"]:
+            await frame.get_by_role("button", name=aspect, exact=True).press("Enter")
+            before = await crop.get_attribute("aria-valuetext")
+            await crop.press("Shift+ArrowUp")
+            assert await crop.get_attribute("aria-valuetext") != before
+            await frame.locator("#confirmBtn").press("Enter")
+            rect = await frame.locator("#previewFrame svg").get_attribute("viewBox")
+            x, y, w, h = map(int, rect.split())
+            a, b = map(int, aspect.split(":"))
+            assert 0 <= x < x + w <= 1200 and 0 <= y < y + h <= 800
+            assert abs(w - h * a / b) <= 1.5, (aspect, rect)
+        await crop.scroll_into_view_if_needed()
+        before = await crop.get_attribute("aria-valuetext")
+        rect = await crop.bounding_box()
+        x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+        await frame.page.mouse.move(x, y)
+        await frame.page.mouse.down()
+        await frame.page.mouse.move(x + 14, y, steps=4)
+        assert await crop.get_attribute("aria-valuetext") != before
+        await frame.page.keyboard.press("Escape")
+        await frame.page.mouse.up()
+        await expect(crop).to_have_attribute("aria-valuetext", before)
+    elif asset_id == "pivot-table-lab":
+        chip = frame.locator('[data-field="region"]')
+        await chip.press("Enter")
+        await expect(chip).to_have_attribute("aria-pressed", "true")
+        await frame.locator('[data-remove="region"]').press("Space")
+        await expect(frame.locator('[data-zone="pool"] [data-field="region"]')).to_be_focused()
+        await chip.press("r")
+        await expect(frame.locator('[data-zone="rows"] [data-field="region"]')).to_be_focused()
+        await chip.click()
+        await expect(chip).to_have_attribute("aria-pressed", "true")
+        await frame.locator('[data-zone="cols"] h2').click()
+        await expect(frame.locator('[data-zone="cols"] [data-field="region"]')).to_be_focused()
+    elif asset_id == "frame-design-lab":
+        favorite = frame.locator('[data-fav="bento"]')
+        await favorite.press("Enter")
+        await expect(favorite).to_have_attribute("aria-pressed", "true")
+        await expect(favorite).to_be_focused()
+        await frame.locator('[data-style-card="bento"] .inline-link').press("Enter")
+        await expect(frame.locator("#workbench h2")).to_be_focused()
+        await expect(frame.locator("#demo")).to_have_attribute("data-style", "bento")
+        await frame.locator("#demo-density").select_option("compact")
+        assert await frame.locator("#demo").evaluate("""node=>{
+            const r=node.getBoundingClientRect(),parent=node.parentElement.getBoundingClientRect();
+            const pane=node.querySelector('.d-main');
+            return r.left>=parent.left && r.right<=parent.right && pane.scrollWidth<=pane.clientWidth+1;
+        }""")
+        await frame.locator("#demo-dark-btn").press("Enter")
+        await expect(frame.locator("#token-code")).to_contain_text("--surface: #171925")
+        await expect(frame.locator("#color-swatches button").first).to_have_attribute("data-copy-color", "#171925")
+        await frame.locator("#demo-radius").press("End")
+        await expect(frame.locator("#token-code")).to_contain_text("26px")
+        # Force the denied path and never touch the OS clipboard.
+        await frame.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:undefined})""")
+        await frame.locator("#copy-css").press("Enter")
+        text = frame.locator("#manual-copy textarea")
+        await expect(text).to_be_focused()
+        assert "--radius: 26px" in await text.input_value()
+        await text.press("Escape")
+        await expect(frame.locator("#manual-copy")).to_be_hidden()
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()

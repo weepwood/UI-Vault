@@ -18,7 +18,7 @@
    这里收口，指针拖拽、八向缩放与键盘微调共用，避免三处各写一份钳制。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--handle:#fff;--radius:16px}
+--accent:#1059db;--accent-soft:#e3eff8;--handle:#fff;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -41,6 +41,7 @@ cursor:move;outline-offset:3px}
 .grid-lines .h1{top:33.333%;left:0;right:0;height:1px}.grid-lines .h2{top:66.666%;left:0;right:0;height:1px}
 .handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
 background:var(--handle);border:2px solid var(--accent);padding:0;touch-action:none;z-index:2}
+.handle::before{content:"";position:absolute;inset:-5px}
 .handle[data-dir="nw"]{left:0;top:0;cursor:nwse-resize}.handle[data-dir="n"]{left:50%;top:0;cursor:ns-resize}
 .handle[data-dir="ne"]{left:100%;top:0;cursor:nesw-resize}.handle[data-dir="e"]{left:100%;top:50%;cursor:ew-resize}
 .handle[data-dir="se"]{left:100%;top:100%;cursor:nwse-resize}.handle[data-dir="s"]{left:50%;top:100%;cursor:ns-resize}
@@ -81,23 +82,23 @@ footer a{color:var(--accent)}
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
 <h2 id="stage-title">裁剪舞台</h2>
-<p class="note">点选裁剪框后可用键盘微调；触摸拖拽同样可用，拖动时页面不滚动。</p>
+<p class="note">点选裁剪框后可用键盘微调。支持触摸拖动，拖动中按 Esc 可撤销。</p>
 <div class="stage" id="stage">
 <svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><use href="#sceneArt"/></svg>
 <div class="crop-box" id="cropBox" tabindex="0" role="slider" aria-label="裁剪框"
  aria-describedby="cropHelp" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="">
 <div class="grid-lines" id="gridLines" aria-hidden="true"><i class="v1"></i><i class="v2"></i><i class="h1"></i><i class="h2"></i></div>
-<button type="button" class="handle" data-dir="nw" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="n" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="ne" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="e" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="se" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="s" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="sw" tabindex="-1" aria-hidden="true"></button>
-<button type="button" class="handle" data-dir="w" tabindex="-1" aria-hidden="true"></button>
+<span class="handle" data-dir="nw" aria-hidden="true"></span>
+<span class="handle" data-dir="n" aria-hidden="true"></span>
+<span class="handle" data-dir="ne" aria-hidden="true"></span>
+<span class="handle" data-dir="e" aria-hidden="true"></span>
+<span class="handle" data-dir="se" aria-hidden="true"></span>
+<span class="handle" data-dir="s" aria-hidden="true"></span>
+<span class="handle" data-dir="sw" aria-hidden="true"></span>
+<span class="handle" data-dir="w" aria-hidden="true"></span>
 </div>
 </div>
-<p class="sr-only" id="cropHelp">方向键移动裁剪框，Shift 加方向键缩放，Alt 切换为一像素步长，Home 回到居中默认框。</p>
+<p class="sr-only" id="cropHelp">方向键移动裁剪框，Shift 加方向键缩放，Alt 切换为一像素步长，Home 回到默认框。按 Escape 撤销正在进行的拖动。</p>
 <div class="readout" id="readout"></div>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
@@ -160,21 +161,30 @@ function defaultCrop(){return{x:0.18,y:0.16,w:0.56,h:0.58}}
 function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v))}
 /* 几何约束单入口：最小尺寸 → 比例锁定 → 不越界。
    比例以自然像素计（舞台 3:2 与原图一致，归一化宽高比需乘 naturalH/naturalW 换算）。 */
-function clampCrop(c,anchor){
-  c.w=clamp(c.w,PARAMS.minCropW,1);c.h=clamp(c.h,PARAMS.minCropH,1);
+function clampCrop(c,anchor={}){
+  const maxW=anchor.right??(anchor.left!=null?1-anchor.left:1);
+  const maxH=anchor.bottom??(anchor.top!=null?1-anchor.top:1);
   if(ratio>0){
-    const targetH=c.w*PARAMS.naturalW/(ratio*PARAMS.naturalH);
-    if(targetH<=1){c.h=Math.max(PARAMS.minCropH,targetH)}
-    else{c.h=1;c.w=ratio*PARAMS.naturalH/PARAMS.naturalW}
-    if(anchor&&anchor.bottom)c.y=anchor.bottom-c.h;
-    if(anchor&&anchor.right)c.x=anchor.right-c.w;
+    const factor=ratio*PARAMS.naturalH/PARAMS.naturalW;
+    const min=Math.max(PARAMS.minCropW,PARAMS.minCropH*factor);
+    c.w=clamp(c.w,min,Math.min(maxW,maxH*factor));
+    c.h=c.w/factor;
+  }else{
+    c.w=clamp(c.w,PARAMS.minCropW,maxW);
+    c.h=clamp(c.h,PARAMS.minCropH,maxH);
   }
-  c.w=Math.min(c.w,1);c.h=Math.min(c.h,1);
+  if(anchor.centerX!=null)c.x=anchor.centerX-c.w/2;
+  if(anchor.centerY!=null)c.y=anchor.centerY-c.h/2;
+  if(anchor.bottom!=null)c.y=anchor.bottom-c.h;
+  if(anchor.right!=null)c.x=anchor.right-c.w;
   c.x=clamp(c.x,0,1-c.w);c.y=clamp(c.y,0,1-c.h);
   return c;
 }
-function cropPixels(){return{x:Math.round(crop.x*PARAMS.naturalW),y:Math.round(crop.y*PARAMS.naturalH),
-w:Math.round(crop.w*PARAMS.naturalW),h:Math.round(crop.h*PARAMS.naturalH)}}
+function cropPixels(){
+  const x=Math.round(crop.x*PARAMS.naturalW),y=Math.round(crop.y*PARAMS.naturalH);
+  return {x,y,w:Math.min(Math.round(crop.w*PARAMS.naturalW),PARAMS.naturalW-x),
+    h:Math.min(Math.round(crop.h*PARAMS.naturalH),PARAMS.naturalH-y)};
+}
 function renderCrop(){
   box.style.left=(crop.x*100)+'%';box.style.top=(crop.y*100)+'%';
   box.style.width=(crop.w*100)+'%';box.style.height=(crop.h*100)+'%';
@@ -206,37 +216,58 @@ let drag=null;
 function stagePoint(e){const r=stage.getBoundingClientRect();
   return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}}
 function startCropDrag(e,dir){
+  if(drag||!e.isPrimary||e.button!==0)return;
   e.preventDefault();box.focus({preventScroll:true});
-  drag={dir,start:stagePoint(e),orig:{...crop}};
+  drag={dir,pointer:e.pointerId,start:stagePoint(e),orig:{...crop}};
   e.currentTarget.setPointerCapture(e.pointerId);
 }
 function moveCropDrag(e){
-  if(!drag)return;const p=stagePoint(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y,o=drag.orig;
-  let c={...o};
-  if(drag.dir==='move'){c.x=o.x+dx;c.y=o.y+dy}
+  if(!drag||drag.pointer!==e.pointerId)return;
+  const p=stagePoint(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y,o=drag.orig,dir=drag.dir;
+  const c={...o},anchor={};
+  if(dir==='move'){c.x+=dx;c.y+=dy}
   else{
-    if(drag.dir.includes('e'))c.w=o.w+dx;
-    if(drag.dir.includes('s'))c.h=o.h+dy;
-    if(drag.dir.includes('w')){c.x=o.x+dx;c.w=o.w-dx}
-    if(drag.dir.includes('n')){c.y=o.y+dy;c.h=o.h-dy}
-    if(ratio>0&&(drag.dir==='n'||drag.dir==='s')){
-      c.w=c.h*ratio*PARAMS.naturalH/PARAMS.naturalW;
-      c.x=o.x+(o.w-c.w)/2;
+    const horizontal=dir.includes('e')||dir.includes('w');
+    const vertical=dir.includes('n')||dir.includes('s');
+    if(dir.includes('e')){c.w+=dx;anchor.left=o.x}
+    if(dir.includes('s')){c.h+=dy;anchor.top=o.y}
+    if(dir.includes('w')){c.w-=dx;anchor.right=o.x+o.w}
+    if(dir.includes('n')){c.h-=dy;anchor.bottom=o.y+o.h}
+    if(ratio>0){
+      // 角点沿约束对角线投影。只垂直拖动也应改变宽度。
+      const byHeight=c.h*ratio*PARAMS.naturalH/PARAMS.naturalW;
+      if(!horizontal)c.w=byHeight;
+      else if(vertical)c.w=(c.w*ratio*ratio+byHeight)/(1+ratio*ratio);
+      if(!horizontal)anchor.centerX=o.x+o.w/2;
+      if(!vertical)anchor.centerY=o.y+o.h/2;
     }
   }
-  const anchor={right:drag.dir.includes('w')?o.x+o.w:null,
-    bottom:drag.dir.includes('n')?o.y+o.h:null};
   crop=clampCrop(c,anchor);renderCrop();
 }
-function endCropDrag(){if(drag){drag=null;announceSize()}}
+function endCropDrag(e){
+  if(!drag||e.pointerId!==drag.pointer)return;
+  if(e.type==='pointercancel')crop=drag.orig;
+  drag=null;renderCrop();announceSize();
+}
 box.addEventListener('pointerdown',e=>{
   const handle=e.target.closest('.handle');
   startCropDrag(e,handle?handle.dataset.dir:'move')});
 box.addEventListener('pointermove',moveCropDrag);
 box.addEventListener('pointerup',endCropDrag);
 box.addEventListener('pointercancel',endCropDrag);
+box.addEventListener('lostpointercapture',endCropDrag);
 /* 键盘微调：方向键移动，Shift+方向键从右下缩放，Alt 一像素步长。 */
 function onCropKeydown(e){
+  if(drag){
+    if(e.key==='Escape'){
+      e.preventDefault();
+      const {pointer,orig}=drag;drag=null;crop=orig;
+      if(box.hasPointerCapture(pointer))box.releasePointerCapture(pointer);
+      renderCrop();announceSize();
+    }
+    return;
+  }
+  if(e.ctrlKey||e.metaKey)return;
   const step=(e.altKey?PARAMS.keyStepFine:PARAMS.keyStep);
   const dx=step/PARAMS.naturalW,dy=step/PARAMS.naturalH;let c={...crop},used=true;
   if(e.key==='ArrowLeft')e.shiftKey?c.w-=dx:c.x-=dx;
@@ -245,7 +276,14 @@ function onCropKeydown(e){
   else if(e.key==='ArrowDown')e.shiftKey?c.h+=dy:c.y+=dy;
   else if(e.key==='Home'){c=defaultCrop();if(ratio>0)c=clampCrop(c)}
   else used=false;
-  if(used){e.preventDefault();crop=clampCrop(c);renderCrop();announceSize()}
+  if(used){
+    e.preventDefault();
+    const resizing=e.shiftKey&&e.key.startsWith('Arrow');
+    if(resizing&&ratio>0&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+      c.w=c.h*ratio*PARAMS.naturalH/PARAMS.naturalW;
+    }
+    crop=clampCrop(c,resizing?{left:crop.x,top:crop.y}:undefined);renderCrop();announceSize();
+  }
 }
 box.addEventListener('keydown',onCropKeydown);
 document.getElementById('gridToggle').addEventListener('change',e=>{
