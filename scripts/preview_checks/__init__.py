@@ -38,6 +38,7 @@ CHECKS = {
     "coding-lab": appointments.verify_coding,
     "color-picker-lab": controls.verify_color_picker,
     "continuous-progress-panel": pickers.verify_continuous_progress_panel,
+    "counseling-lab": bookings.verify_counseling,
     "count-badge-lab": feedback.verify_count_badge,
     "cylinder-carousel": motion.verify_cylinder_carousel,
     "dance-course-lab": appointments.verify_dance_course,
