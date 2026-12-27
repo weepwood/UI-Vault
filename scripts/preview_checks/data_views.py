@@ -1,0 +1,192 @@
+from playwright.async_api import expect
+
+
+async def verify_faceted_filter(frame, asset_id):
+    kw = frame.locator("#keyword")
+    await kw.evaluate("""input => {
+          input.value='拖拽'
+          input.dispatchEvent(new Event('input', {bubbles:true}))
+          document.querySelector('[data-cat]').click()
+        }""")
+    await expect(kw).to_have_value("拖拽")
+    await expect(frame.locator("#ro-conds")).to_have_text("2")
+    tag = frame.locator("[data-tag]").first
+    await tag.press("Space")
+    await expect(tag).to_be_focused()
+    await expect(tag).to_have_attribute("aria-pressed", "true")
+    await frame.locator("#clear-all-btn").click()
+    await expect(kw).to_have_value("")
+    await frame.locator("#undo-btn").click()
+    await expect(kw).to_have_value("拖拽")
+    await frame.locator("#redo-btn").click()
+    await expect(frame.locator("#ro-conds")).to_have_text("0")
+    await kw.fill("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+    await kw.press("Enter")
+    await expect(frame.locator("#empty-box")).to_be_visible()
+    await frame.locator("#chip-row button").press("Enter")
+    await expect(frame.locator("#copy-link-btn")).to_be_focused()
+    await expect(frame.locator("#result-count b")).to_have_text("60")
+
+
+async def verify_kanban_drag(frame, asset_id):
+    card = frame.locator('[data-card-id="c1"]')
+    await card.press("Space")
+    await card.press("ArrowRight")
+    await expect(frame.locator(".indicator")).to_be_in_viewport(ratio=0.9)
+    await card.press("Tab")
+    await expect(frame.locator(".indicator")).to_have_count(0)
+    await card.locator(".move-trigger").click()
+    await frame.locator("#move-to").select_option("doing")
+    await frame.locator("#move-position").select_option("1")
+    await frame.locator("#move-confirm").click()
+    doing = frame.locator('.card-list[data-col-id="doing"] .card')
+    await expect(doing.nth(1)).to_have_attribute("data-card-id", "c1")
+    await expect(card).to_be_focused()
+    second = frame.locator('[data-card-id="c2"]')
+    await second.locator(".move-trigger").click()
+    await expect(frame.locator('#move-to option[value="doing"]')).to_have_js_property("disabled", True)
+    await frame.locator("#move-cancel").click()
+    await second.press("Space")
+    await second.press("ArrowRight")
+    await second.press("Enter")
+    await expect(frame.locator(".indicator.is-invalid")).to_have_count(1)
+    await second.press("Escape")
+    await expect(second).to_have_attribute("data-col-id", "todo")
+    await card.press("Space")
+    await card.press("ArrowLeft")
+    await card.press("ArrowUp")
+    await card.press("Enter")
+    await expect(card).to_have_attribute("data-col-id", "todo")
+    await expect(doing).to_have_count(3)
+
+
+async def verify_feed(frame, asset_id):
+    current = frame.locator("#feed .reading")
+    await expect(current).to_have_attribute("aria-posinset", "1")
+    await current.press("PageDown")
+    reading = await current.get_attribute("data-id")
+    await frame.locator("#feed [data-remove]").first.press("Enter")
+    await expect(current).to_have_attribute("data-id", reading)
+    await expect(current).to_have_attribute("aria-posinset", "1")
+    await expect(current).to_be_focused()
+    await current.press("Control+End")
+    await expect(frame.locator("#after-feed")).to_be_focused()
+    await frame.evaluate("""() => {
+          while(document.querySelectorAll('#feed article').length>1){
+            document.getElementById('remove-btn').click()
+          }
+        }""")
+    await current.locator("[data-remove]").press("Enter")
+    await expect(frame.locator("#after-feed")).to_be_focused()
+    await frame.locator("#append-btn").click()
+    await expect(current).to_have_attribute("aria-setsize", "3")
+    await expect(current).to_have_attribute("aria-posinset", "1")
+    await current.press("PageDown")
+    await expect(current).to_have_attribute("aria-posinset", "2")
+
+
+async def verify_virtual_scroll(frame, asset_id):
+    viewport = frame.locator("#viewport")
+    await viewport.press("End")
+    await expect(viewport).to_have_attribute("aria-activedescendant", "row-log-10000")
+    row = await frame.locator("#row-log-10000").element_handle()
+    await frame.locator("#prependBtn").click()
+    assert await row.evaluate("el => el === document.querySelector('#row-log-10000')")
+    await expect(frame.locator("#row-log-10000")).to_have_attribute("aria-posinset", "10050")
+    assert await row.evaluate("""el => {
+          const range=document.createRange()
+          range.selectNodeContents(el.querySelector('.seq'))
+          return range.getBoundingClientRect().right<=el.querySelector('.level').getBoundingClientRect().left
+        }"""), "Five-digit row number and time overlap the severity"
+    await viewport.press("ArrowUp")
+    assert await row.evaluate("el => el.isConnected && el.getAttribute('aria-selected') === 'false'")
+    await viewport.press("Home")
+    assert not await row.evaluate("el => el.isConnected")
+    await expect(viewport).to_have_attribute("aria-activedescendant", "row-log-10001")
+    assert await frame.locator("#window .row").count() < 50
+
+
+async def verify_gantt(frame, asset_id):
+    first = frame.locator('[data-task-id="t1"]')
+    last = frame.locator('[data-task-id="t9"]')
+    await frame.locator(".row-label").last.click()
+    await expect(last).to_be_focused()
+    await expect(last).to_be_in_viewport(ratio=0.95)
+    before = await last.get_attribute("aria-label")
+    await last.press("Shift+ArrowRight")
+    await expect(last).to_have_attribute("aria-label", before)
+    await last.press("ArrowUp")
+    await expect(frame.locator('[data-task-id="t8"]')).to_be_focused()
+    await frame.locator(".row-label").first.click()
+    await expect(first).to_be_focused()
+    await first.press("ArrowDown")
+    await frame.locator('[data-task-id="t2"]').press("ArrowLeft")
+    await expect(frame.locator("#conflictPill")).to_contain_text("1 处")
+    await frame.locator("#fixBtn").click()
+    await expect(frame.locator("#conflictPill")).to_contain_text("无")
+    await frame.locator("#autoShift").uncheck()
+    await first.press("ArrowRight")
+    await expect(frame.locator("#conflictPill")).to_contain_text("2 处")
+    await frame.locator("#fixBtn").click()
+    await expect(frame.locator("#conflictPill")).not_to_contain_text("2 处")
+    await frame.locator("#resetBtn").click()
+    await expect(frame.locator("#conflictPill")).to_contain_text("无")
+    await frame.locator(".row-label").first.click()
+    await frame.locator('[data-adjust="shorter"]').click()
+    await expect(frame.locator("#selectedCard")).to_contain_text("共 1 天")
+    await frame.locator('[data-adjust="longer"]').click()
+    await expect(frame.locator("#selectedCard")).to_contain_text("共 2 天")
+
+
+async def verify_week_schedule(frame, asset_id):
+    first = frame.locator('[data-id="mon-product"]')
+    await first.press("ArrowRight")
+    await expect(first).to_be_focused()
+    await expect(first).to_be_in_viewport(ratio=0.95)
+    await expect(frame.locator("#selectedCard")).to_contain_text("周二 09:00")
+    await frame.locator("#rejectCheck").check()
+    await first.press("ArrowDown")
+    await first.press("ArrowDown")
+    await expect(frame.locator("#readout")).to_contain_text("已拒绝落点")
+    await expect(frame.locator("#selectedCard")).to_contain_text("周二 09:00")
+    await frame.locator("#rejectCheck").uncheck()
+    await frame.locator('[data-step="ArrowDown"]:not([data-resize])').click()
+    await expect(frame.locator("#conflictCount")).to_contain_text("1 组")
+    await frame.locator("#resetBtn").click()
+    await expect(frame.locator("#conflictCount")).to_contain_text("无同负责人冲突")
+    await frame.locator("#snapSelect").select_option("60")
+    visual = frame.locator('[data-id="tue-prototype"]')
+    await visual.focus()
+    await visual.click(position={"x": 12, "y": 14})
+    await expect(frame.locator("#selectedCard")).to_contain_text("周二 09:30")
+    await first.press("PageUp")
+    await first.press("PageUp")
+    await frame.locator("#rangeSelect").select_option("480-1140")
+    await expect(first).to_have_count(0)
+    await frame.locator("#showAll").click()
+    await expect(first).to_have_attribute("aria-pressed", "false")
+    await frame.locator("#weekendCheck").uncheck()
+    await expect(frame.locator(".day-column")).to_have_count(5)
+
+
+async def verify_sticky_footer(frame, asset_id):
+    pane = frame.locator("#viewport")
+    async def verify_footer(max_scroll, scroll):
+        actual = await pane.evaluate("""el => {
+              const footer = el.querySelector('.doc-foot')
+              return [el.clientHeight, el.scrollHeight-el.clientHeight, el.scrollTop,
+                      footer.getBoundingClientRect().top-el.getBoundingClientRect().top]
+            }""")
+        assert actual == [420, max_scroll, scroll, 372+max_scroll-scroll], actual
+        await expect(frame.locator("#scroll-slider")).to_have_value(str(scroll))
+    await frame.locator('[data-preset="critical"]').click()
+    await verify_footer(0, 0)
+    await pane.press("=")
+    await verify_footer(84, 0)
+    await pane.press("End")
+    await verify_footer(84, 84)
+    await frame.locator('[data-preset="full"]').click()
+    await pane.press("End")
+    await verify_footer(372, 372)
+    await frame.locator('[data-preset="empty"]').click()
+    await verify_footer(0, 0)
