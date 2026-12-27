@@ -10,15 +10,14 @@
    布局阈值：>=920px 流程与侧栏双栏，<920px 单列堆叠；机舱图横向可滚。
    可调交互：分区排号与选座费、行李单价与上限、值机截止倒计时起点；参数默认值见脚本顶部 PARAMS。
    口径：全部为虚构演示数据，不真值机；费用整数元计算，确认后生成虚构登机牌。 */
-:root{--bg:#eef2f5;--panel:#fff;--ink:#1d2733;--muted:#66727f;--line:#d8e0e7;--accent:#0b5fa5;--accent-ink:#fff;
---z-extra:#8a5aa8;--z-front:#0b7a75;--z-free:#7d8b99;--warn:#b34724;--ok:#1c7a3d;--radius:14px}
+:root{--bg:#eef2f5;--panel:#fff;--ink:#1d2733;--muted:#526578;--line:#d8e0e7;--accent:#0b5fa5;--accent-ink:#fff;
+--z-exit:var(--warn);--z-extra:#764396;--z-front:#086a65;--z-free:#586c80;--warn:#973d1d;--ok:#166633;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1080px;margin:0 auto;padding:28px 18px 40px}
 h1{font-size:24px;margin:0 0 6px}
 .sub{color:var(--muted);margin:0 0 18px;max-width:74ch}
-.layout{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
-@media (max-width:919px){.layout{grid-template-columns:1fr}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
 .steps{display:flex;gap:6px;list-style:none;margin:0 0 18px;padding:0;flex-wrap:wrap}
 .steps li{flex:1;min-width:110px}
@@ -28,7 +27,7 @@ h1{font-size:24px;margin:0 0 6px}
 .steps button[aria-current="step"] .no{background:var(--accent);color:#fff}
 .steps button.done{color:var(--ok)}
 .steps button.done .no{background:var(--ok);color:#fff}
-.steps button:disabled{opacity:.55;cursor:not-allowed}
+.steps button:disabled{opacity:1;cursor:not-allowed;color:var(--muted)}
 h2{font-size:17px;margin:0 0 12px}
 .flight{display:flex;flex-wrap:wrap;gap:8px 22px;background:#f7fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
 .flight .route{font-size:19px;font-weight:800}
@@ -40,29 +39,29 @@ label.check small{display:block;color:var(--muted)}
 .nav{display:flex;gap:10px;justify-content:space-between;margin-top:16px}
 button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 16px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.45;cursor:not-allowed}
+button:disabled{opacity:.68;cursor:not-allowed}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
-button:focus-visible,input:focus-visible,.seat:focus-visible{outline:3px solid #e8a13a;outline-offset:2px}
-.cabin-scroll{overflow-x:auto;padding:4px 2px 10px}
-.cabin{min-width:430px;max-width:520px;margin:0 auto}
+button:focus-visible,input:focus-visible,.seat:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.cabin-scroll{padding:4px 2px 10px}
+.cabin{min-width:0;max-width:520px;margin:0 auto}
 .nose{text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-bottom:none;border-radius:90px 90px 0 0;padding:12px 0 4px}
-.cabin-body{border:1px solid var(--line);border-top:none;border-radius:0 0 26px 26px;padding:8px 18px 16px;background:#fbfdff}
-.col-head,.seat-row{display:grid;grid-template-columns:30px repeat(3,1fr) 26px repeat(3,1fr);gap:6px;align-items:center}
+.cabin-body{border:1px solid var(--line);border-top:none;border-radius:0 0 26px 26px;padding:8px clamp(5px,1.6vw,18px) 16px;background:#fbfdff}
+.col-head,.seat-row{display:grid;grid-template-columns:21px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:clamp(3px,.65vw,6px);align-items:center}
 .col-head{color:var(--muted);font-size:12.5px;text-align:center;margin-bottom:4px}
 .seat-row{margin-bottom:6px}
 .row-no{color:var(--muted);font-size:12.5px;text-align:right;padding-right:2px}
-.aisle{text-align:center;color:#b6c2cd;font-size:11px}
+.aisle{text-align:center;font-size:10px;line-height:1.1;color:var(--muted)}
 .seat{height:38px;border-radius:9px 9px 4px 4px;border:1.5px solid;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#fff;padding:0}
 .seat[data-zone="extra"]{border-color:var(--z-extra);color:var(--z-extra)}
 .seat[data-zone="front"]{border-color:var(--z-front);color:var(--z-front)}
 .seat[data-zone="free"]{border-color:var(--z-free);color:var(--z-free)}
-.seat[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.seat:disabled{background:#e6ebef;border-color:#d3dce3;color:#9fb0bd;cursor:not-allowed;text-decoration:line-through}
+.seat[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.seat:disabled{opacity:1;background:#e6ebef;border-color:#c6d0d8;color:#58697a;cursor:not-allowed;text-decoration:line-through}
 .exit-tag{grid-column:1/-1;text-align:center;color:var(--warn);font-size:12px;margin:2px 0}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted);margin:10px 0}
 .legend .dot{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid;margin-right:5px;vertical-align:-1px}
-.stepper{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
-.stepper .grow{flex:1}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:14px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.stepper .grow{flex:1 1 174px}
 .stepper small{display:block;color:var(--muted)}
 .stepper .qty{display:flex;align-items:center;gap:10px}
 .stepper .qty b{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
@@ -91,6 +90,36 @@ footer{margin-top:26px;color:var(--muted);font-size:13px;border-top:1px solid va
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.layout>.card,.side,.stepper .grow{min-width:0}
+.seat[data-zone="exit"]{border-color:var(--warn);color:var(--warn)}
+.seat:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.seat[aria-selected="true"]:hover{color:#fff}
+.seat[aria-selected="true"]{box-shadow:inset 0 -4px rgba(0,0,0,.2)}
+.seat:not(:disabled):hover:not([aria-selected="true"]){background:#e5f0f8;color:#114872}
+#pass:focus-visible,#panel h2:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#new-window{margin-top:8px}
+#simulate-close{margin-top:12px}
+#new-window[hidden],#simulate-close[hidden]{display:none}
+.barcode{max-width:100%;overflow:hidden}
+td.num,th.num{white-space:nowrap}
+.steps button.done:disabled{color:var(--ok)}
+@media(max-width:919px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){
+ main{padding-inline:12px}
+ .card{padding:13px}
+ .pass-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stepper{gap:8px}
+ .stepper .grow{flex-basis:100%}
+ .stepper .qty{justify-content:space-between;width:100%}
+ .stepper .qty button{height:42px;width:44px}
+ .steps button{font-size:13px;padding:9px 5px}
+ .seat{height:37px;font-size:12px}
+ .seat-row{margin-bottom:4px}
+ .col-head,.seat-row{grid-template-columns:17px repeat(3,minmax(0,1fr)) 14px repeat(3,minmax(0,1fr))}
+ .pass-head,.pass-grid,.pass-foot{padding:11px}
+ .nav{flex-wrap:wrap}
+ #nextBtn{margin-left:auto}
+}
 </style>
 </head>
 <body>
@@ -103,6 +132,7 @@ footer a{color:var(--accent)}
       <ol class="steps" id="steps"></ol>
       <div id="panel"></div>
       <p class="err" id="err" role="alert"></p>
+      <button type="button" hidden id="new-window">重开模拟值机窗口</button>
       <div class="nav">
         <button type="button" id="prevBtn">上一步</button>
         <button type="button" id="nextBtn" class="primary">下一步</button>
@@ -121,7 +151,8 @@ footer a{color:var(--accent)}
           <div class="row"><span>距值机截止</span><b class="countdown" id="countdown">–</b></div>
           <div class="row"><span>登机口关闭</span><b>起飞前 15 分钟</b></div>
         </div>
-        <p class="note">倒计时为本地模拟；真实值机以航司服务端时间为准。</p>
+        <button type="button" id="simulate-close">模拟值机截止</button>
+        <p class="note">本地模拟截止后不能提交。重开窗口保留选择，真实值机以航司服务端时间为准。</p>
       </section>
     </div>
   </div>
@@ -162,7 +193,7 @@ const state = {
   seat: null, randomSeat: false, exitAck: false,
   extraKg: 0, extraPieces: 0,
   checkedIn: false, sequence: null,
-  remainSec: PARAMS.countdownSec, focusSeat: "3A"
+  remainSec: PARAMS.countdownSec, deadline: Date.now()+PARAMS.countdownSec*1000, focusSeat:null
 };
 const $ = id => document.getElementById(id);
 const money = n => "¥" + n.toFixed(0);
@@ -181,6 +212,7 @@ function validateStep(step){
     if (!state.confirmDanger) return "请先阅读并确认危险品运输声明。";
   }
   if (step === 1){
+    if (state.seat && (OCCUPIED.has(state.seat)||!seatIds().includes(state.seat)))return "座位已不可用，请重新选座。";
     if (!state.seat && !state.randomSeat) return "请选择一个座位，或勾选随机分配。";
     if (state.seat && seatZone(parseInt(state.seat, 10)).id === "exit" && !state.exitAck)
       return "紧急出口排座位需确认能协助机组并满足乘机条件。";
@@ -189,50 +221,89 @@ function validateStep(step){
   return "";
 }
 
+function focusError(step){
+  const target=step===0?$(state.confirmDoc?"confirmDanger":"confirmDoc"):
+    step===1?$("exitAck")||document.querySelector('.seat[tabindex="0"]')||$("randomSeat"):
+    document.querySelector("[data-stepper]:enabled");
+  if(target)target.focus();
+}
 function goStep(next){
-  if (next > state.step){
-    for (let s = state.step; s < next; s++){
-      const err = validateStep(s);
-      if (err){ state.step = s; render(); showErr(err); return; }
+  if(state.checkedIn||next<0||next>=STEP_NAMES.length)return;
+  tickCountdown();
+  if(next>state.step){
+    if(!state.remainSec){$("new-window").focus();return}
+    for(let s=0;s<next;s++){
+      const err=validateStep(s);
+      if(err){state.step=s;render();showErr(err);focusError(s);return}
     }
   }
-  state.step = next;
-  state.maxStep = Math.max(state.maxStep, next);
-  showErr(""); render();
-  announce("第 " + (next + 1) + " 步：" + STEP_NAMES[next]);
+  state.step=next;
+  state.maxStep=Math.max(state.maxStep,next);
+  showErr("");render();
+  $("panel").querySelector("h2").focus();
+  announce("第 "+(next+1)+" 步："+STEP_NAMES[next]);
+}
+function seatIds(){
+  return Array.from({length:PARAMS.rows},(_,i)=>PARAMS.cols.map(col=>(i+1)+col)).flat();
+}
+function setSeatEntry(id,focus=true){
+  const cell=document.querySelector('[data-seat="'+id+'"]');
+  if(!cell||cell.disabled)return;
+  const prior=document.querySelector('.seat[tabindex="0"]');
+  if(prior)prior.tabIndex=-1;
+  cell.tabIndex=0;
+  state.focusSeat=id;
+  if(focus){cell.focus({preventScroll:true});cell.scrollIntoView({block:"nearest",inline:"nearest"})}
 }
 function showErr(msg){ $("err").textContent = msg; if (msg) announce(msg); }
 
 function toggleSeat(seatId){
   if (OCCUPIED.has(seatId) || state.checkedIn) return;
   state.seat = state.seat === seatId ? null : seatId;
+  state.exitAck=false;
   if (state.seat) state.randomSeat = false;
   state.focusSeat = seatId;
   showErr(""); render();
+  setSeatEntry(seatId);
   announce(state.seat ? "已选座位 " + seatId + "，" + seatZone(parseInt(seatId,10)).label + "，选座费 " + money(seatFee(seatId)) : "已取消选座");
 }
 
 function confirmCheckin(){
-  for (let s = 0; s < 3; s++){ const err = validateStep(s); if (err){ state.step = s; render(); showErr(err); return; } }
-  state.checkedIn = true;
-  state.sequence = 38;
-  if (!state.seat){ /* 随机分配：取第一个空闲标准座位演示 */
-    outer: for (let r = 8; r <= PARAMS.rows; r++) for (const c of PARAMS.cols)
-      if (!OCCUPIED.has(r + c)){ state.seat = r + c; break outer; }
+  if(state.checkedIn)return;
+  tickCountdown();
+  if(!state.remainSec){$("new-window").focus();return}
+  for(let s=0;s<3;s++){
+    const err=validateStep(s);
+    if(err){state.step=s;render();showErr(err);focusError(s);return}
   }
-  showErr(""); render();
-  announce("值机成功，座位 " + state.seat + "，登机口 " + FLIGHT.gate + "，登机序号 " + state.sequence);
+  if(state.randomSeat){
+    const available=seatIds().find(id=>seatZone(parseInt(id,10)).id==="free"&&!OCCUPIED.has(id));
+    if(!available){
+      state.step=1;state.randomSeat=false;render();showErr("已无可分配的标准座位，请手动选座。");focusError(1);return;
+    }
+    state.seat=available;state.focusSeat=available;state.randomSeat=false;
+  }
+  state.step=3;state.checkedIn=true;state.sequence=38;
+  showErr("");render();tickCountdown();
+  $("pass").focus();
+  announce("值机成功，座位 "+state.seat+"，登机口 "+FLIGHT.gate+"，登机序号 "+state.sequence);
 }
 function cancelCheckin(){
-  state.checkedIn = false; state.sequence = null; state.step = 0; state.maxStep = 0;
-  showErr(""); render(); announce("已取消值机，可重新办理");
+  if(!state.checkedIn)return;
+  state.checkedIn=false;state.sequence=null;state.step=0;state.maxStep=0;
+  state.confirmDoc=false;state.confirmDanger=false;state.exitAck=false;
+  state.seat=null;state.focusSeat=null;state.randomSeat=false;state.extraKg=0;state.extraPieces=0;
+  showErr("");render();tickCountdown();
+  if(!state.remainSec)$("new-window").focus();
+  else $("confirmDoc").focus();
+  announce("已取消值机并清除选座、行李与声明。");
 }
 
 function renderSteps(){
   $("steps").innerHTML = STEP_NAMES.map((name, i) => {
     const cls = i === state.step ? "" : (i < state.step || state.checkedIn) ? "done" : "";
     const cur = i === state.step ? ' aria-current="step"' : "";
-    const dis = i > state.maxStep && !state.checkedIn ? " disabled" : "";
+    const dis = state.checkedIn || i > state.maxStep ? " disabled" : "";
     return '<li><button type="button" class="' + cls + '"' + cur + dis + ' data-step="' + i + '"><span class="no">' +
       ((i < state.step || state.checkedIn) && i !== state.step ? "✓" : i + 1) + "</span>" + name + "</button></li>";
   }).join("");
@@ -248,34 +319,36 @@ function flightCard(){
 function panelConfirm(){
   return "<h2>确认行程与声明</h2>" + flightCard() +
     '<label class="check"><input type="checkbox" id="confirmDoc"' + (state.confirmDoc ? " checked" : "") + "><span>乘机人证件与订票信息一致<small>姓名拼写、证件号码与订票时一致，证件在有效期内。</small></span></label>" +
-    '<label class="check"><input type="checkbox" id="confirmDanger"' + (state.confirmDanger ? " checked" : "") + "><span>已阅读危险品运输声明<small>托运行李不含锂电池、易燃易爆等违禁品；充电宝须随身携带。</small></span></label>";
+    '<label class="check"><input type="checkbox" id="confirmDanger"' + (state.confirmDanger ? " checked" : "") + "><span>已阅读危险品运输声明<small>仅模拟确认步骤，实际限制请查阅承运航司和出发机场的最新规定。</small></span></label>";
 }
 
 function panelSeat(){
+  const free=seatIds().filter(id=>!OCCUPIED.has(id));
+  if(!free.includes(state.focusSeat))state.focusSeat=free[0]||null;
   const head = '<div class="col-head" aria-hidden="true"><span></span>' +
     PARAMS.cols.slice(0,3).map(c => "<span>" + c + "</span>").join("") + "<span></span>" +
     PARAMS.cols.slice(3).map(c => "<span>" + c + "</span>").join("") + "</div>";
   let rows = "";
   for (let r = 1; r <= PARAMS.rows; r++){
-    if (r === 7) rows += '<div class="exit-tag">— 紧急出口排 · 选此排需确认协助机组条件 —</div>';
+    if (r === 7) rows += '<div class="exit-tag" aria-hidden="true">— 紧急出口排 · 选此排需确认协助机组条件 —</div>';
     const cell = c => {
       const id = r + c, occ = OCCUPIED.has(id), zone = seatZone(r);
       const label = id + "，" + seatKind(c) + "，" + zone.label + (zone.fee ? "，选座费 " + money(zone.fee) : "，免费") + (occ ? "，已占用" : "");
       return '<button type="button" role="gridcell" class="seat" data-seat="' + id + '" data-zone="' + zone.id + '"' +
-        ' aria-pressed="' + (state.seat === id) + '" aria-label="' + label + '"' +
+        ' aria-selected="' + (state.seat === id) + '" aria-label="' + label + '"' +
         ' tabindex="' + (state.focusSeat === id ? 0 : -1) + '"' + (occ || state.checkedIn ? " disabled" : "") + ">" + c + "</button>";
     };
-    rows += '<div class="seat-row" role="row"><span class="row-no">' + r + "</span>" +
-      PARAMS.cols.slice(0,3).map(cell).join("") + '<span class="aisle">过道</span>' +
+    rows += '<div class="seat-row" role="row"><span class="row-no" aria-hidden="true">' + r + "</span>" +
+      PARAMS.cols.slice(0,3).map(cell).join("") + '<span class="aisle" aria-hidden="true">过道</span>' +
       PARAMS.cols.slice(3).map(cell).join("") + "</div>";
   }
   const legend = PARAMS.zones.map(z =>
-    '<span><span class="dot" style="border-color:var(--z-' + (z.id === "exit" ? "extra" : z.id) + ')"></span>' +
+    '<span><span class="dot" style="border-color:var(--z-' + z.id + ')"></span>' +
     z.label + (z.fee ? " " + money(z.fee) : " 免费") + "</span>").join("") +
     "<span>划线为已占用</span>";
   const exitCheck = state.seat && seatZone(parseInt(state.seat,10)).id === "exit"
     ? '<label class="check"><input type="checkbox" id="exitAck"' + (state.exitAck ? " checked" : "") +
-      "><span>我能协助机组操作紧急出口<small>年满 15 周岁、能听懂机组指令、无行动不便等限制。</small></span></label>" : "";
+      "><span>我能协助机组操作紧急出口<small>仅用于演示二次确认，实际资格由航司核验。</small></span></label>" : "";
   return "<h2>选择座位</h2>" +
     '<div class="legend">' + legend + "</div>" +
     '<div class="cabin-scroll"><div class="cabin"><div class="nose">机头方向 · 驾驶舱</div>' +
@@ -316,13 +389,13 @@ function panelDone(){
     "<table><thead><tr><th>项目</th><th>明细</th><th class=\"num\">金额</th></tr></thead><tbody>" + rows +
     '<tr class="total"><td colspan="2">应付合计</td><td class="num">' + money(totalFee()) + "</td></tr></tbody></table>";
   if (state.checkedIn){
-    html += '<div class="pass" aria-label="登机牌"><div class="pass-head"><b>登机牌 · ' + FLIGHT.no + "</b><span>序号 " + state.sequence + "</span></div>" +
+    html += '<div class="pass" id="pass" role="region" tabindex="-1" aria-label="模拟登机牌"><div class="pass-head"><b>模拟登机牌 · ' + FLIGHT.no + "</b><span>序号 " + state.sequence + "</span></div>" +
       '<div class="pass-grid">' +
       [["乘机人", FLIGHT.pax], ["座位", state.seat], ["登机口", FLIGHT.gate],
        ["登机时间", FLIGHT.boarding], ["起飞", FLIGHT.dep], ["托运行李", (1 + state.extraPieces) + " 件"]]
        .map(x => '<div><div class="k">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>").join("") +
       '</div><div class="pass-foot">' + barcode() +
-      '<span class="note">虚构条码占位 · 请提前 15 分钟到达登机口</span></div></div>' +
+      '<span class="note">虚构条码 · 仅供界面演示，不可用于登机</span></div></div>' +
       '<p class="note">值机成功（演示）。如需改座或行李，请先取消值机后重新办理。</p>';
   } else {
     html += '<p class="note">确认无误后点击「确认值机」生成登机牌；确认后座位与行李将被锁定（演示）。</p>';
@@ -342,11 +415,13 @@ function renderSummary(){
 function render(){
   renderSteps(); renderSummary();
   $("panel").innerHTML = [panelConfirm, panelSeat, panelBaggage, panelDone][state.step]();
+  $("panel").querySelector("h2").tabIndex=-1;
   $("prevBtn").disabled = state.step === 0;
   $("prevBtn").textContent = state.checkedIn && state.step === 3 ? "取消值机" : "上一步";
   const next = $("nextBtn");
   if (state.step < 3){ next.textContent = "下一步"; next.disabled = false; }
   else { next.textContent = state.checkedIn ? "已完成值机" : "确认值机"; next.disabled = state.checkedIn; }
+  if(!state.remainSec)next.disabled=true;
   bindPanel();
 }
 
@@ -357,26 +432,36 @@ function bindPanel(){
   const random = $("randomSeat");
   if (random) random.addEventListener("change", () => {
     state.randomSeat = random.checked;
-    if (state.randomSeat) state.seat = null;
-    showErr(""); render(); announce(state.randomSeat ? "已选择随机分配座位" : "已取消随机分配");
+    if (state.randomSeat){state.seat=null;state.exitAck=false}
+    showErr(""); render();$("randomSeat").focus({preventScroll:true});announce(state.randomSeat ? "已选择随机分配座位" : "已取消随机分配");
   });
   const exitAck = $("exitAck");
   if (exitAck) exitAck.addEventListener("change", () => { state.exitAck = exitAck.checked; showErr(""); });
   document.querySelectorAll(".seat").forEach(btn => {
     btn.addEventListener("click", () => toggleSeat(btn.dataset.seat));
     btn.addEventListener("keydown", onSeatKeydown);
+    btn.addEventListener("focus",()=>setSeatEntry(btn.dataset.seat,false));
   });
   document.querySelectorAll("[data-stepper]").forEach(btn => btn.addEventListener("click", () => {
+    if(state.checkedIn)return;
     const delta = +btn.dataset.delta;
     if (btn.dataset.stepper === "kg") state.extraKg = Math.min(PARAMS.extraKgMax, Math.max(0, state.extraKg + delta * PARAMS.extraKgStep));
     else state.extraPieces = Math.min(3, Math.max(0, state.extraPieces + delta));
     showErr(""); render();
+    const group=[...document.querySelectorAll('[data-stepper="'+btn.dataset.stepper+'"]:enabled')];
+    (group.find(control=>control.dataset.delta===btn.dataset.delta)||group[0])?.focus({preventScroll:true});
     announce("行李费 " + money(baggageFee()) + "，应付合计 " + money(totalFee()));
   }));
 }
 
 /* 座位网格键盘漫游：方向键逐格、跳过已占用，Home/End 行首尾 */
 function onSeatKeydown(e){
+  if(e.altKey||e.metaKey)return;
+  if(e.ctrlKey&&(e.key==="Home"||e.key==="End")){
+    e.preventDefault();
+    const enabled=seatIds().filter(id=>!OCCUPIED.has(id));
+    setSeatEntry(e.key==="Home"?enabled[0]:enabled.at(-1));return;
+  }
   const id = e.currentTarget.dataset.seat;
   let row = parseInt(id, 10), col = PARAMS.cols.indexOf(id.slice(-1));
   const move = (dr, dc) => {
@@ -386,9 +471,7 @@ function onSeatKeydown(e){
       if (r < 1 || r > PARAMS.rows || c < 0 || c >= PARAMS.cols.length) return;
       if (!OCCUPIED.has(r + PARAMS.cols[c])) break;
     }
-    state.focusSeat = r + PARAMS.cols[c]; render();
-    const el = document.querySelector('[data-seat="' + state.focusSeat + '"]');
-    if (el) el.focus();
+    setSeatEntry(r + PARAMS.cols[c]);
   };
   if (e.key === "ArrowRight"){ e.preventDefault(); move(0, 1); }
   else if (e.key === "ArrowLeft"){ e.preventDefault(); move(0, -1); }
@@ -407,14 +490,38 @@ $("nextBtn").addEventListener("click", () => {
   else confirmCheckin();
 });
 
+let timer;
 function tickCountdown(){
-  if (state.remainSec > 0) state.remainSec--;
-  const m = Math.floor(state.remainSec / 60), s = state.remainSec % 60;
-  const el = $("countdown");
-  el.textContent = state.remainSec > 0 ? m + " 分 " + String(s).padStart(2, "0") + " 秒" : "已截止（演示）";
-  el.classList.toggle("urgent", state.remainSec <= 600);
+  clearTimeout(timer);
+  const wasOpen=state.remainSec>0;
+  const until=state.deadline-Date.now();
+  state.remainSec=Math.max(0,Math.ceil(until/1000));
+  const m=Math.floor(state.remainSec/60),s=state.remainSec%60,el=$("countdown");
+  el.textContent=state.remainSec>0?m+" 分 "+String(s).padStart(2,"0")+" 秒":"已截止（演示）";
+  el.classList.toggle("urgent",state.remainSec<=600);
+  const closed=!state.remainSec&&!state.checkedIn;
+  $("new-window").hidden=!closed;
+  $("simulate-close").hidden=closed||state.checkedIn;
+  if(wasOpen&&closed){
+    showErr("模拟值机已截止，不能继续提交。可重开窗口保留当前选择。");
+    const wasNext=document.activeElement===$("nextBtn");
+    $("nextBtn").disabled=true;
+    if(wasNext)$("new-window").focus();
+  }
+  if(state.remainSec&&!document.hidden)timer=setTimeout(tickCountdown,Math.max(1,until-(state.remainSec-1)*1000));
 }
-setInterval(tickCountdown, 1000);
+$("simulate-close").addEventListener("click",()=>{
+  state.deadline=Date.now();
+  tickCountdown();
+  $("new-window").focus();
+});
+$("new-window").addEventListener("click",()=>{
+  state.deadline=Date.now()+PARAMS.countdownSec*1000;
+  tickCountdown();render();showErr("");
+  $("panel").querySelector("h2").focus();
+  announce("已重开模拟值机，原选择已保留。");
+});
+document.addEventListener("visibilitychange",tickCountdown);
 tickCountdown();
 render();
 </script>

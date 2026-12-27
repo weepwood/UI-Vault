@@ -10,7 +10,7 @@
    布局阈值：>=900px 转盘与侧栏双栏，<900px 单列堆叠；转盘直径 min(78vw, 420px)。
    可调交互：保底阈值（5–20 抽）、旋转时长（2–6 秒）、起始次数；参数默认值见脚本顶部 PARAMS。
    口径：结果先按权重抽定，转盘动画只是呈现；保底触发时只在史诗及以上奖池内按权重抽。 */
-:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#26231d;--muted:#7a7466;--line:#e3ddd0;--accent:#b34724;--accent-ink:#fff;
+:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#26231d;--muted:#655e51;--line:#e3ddd0;--accent:#a03f20;--accent-ink:#fff;
 --r-common:#9a958a;--r-rare:#2e6f8e;--r-epic:#7a4fa3;--r-legend:#c08a12;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -20,15 +20,15 @@ h1{font-size:24px;margin:0 0 6px}
 .layout{display:grid;grid-template-columns:minmax(300px,460px) 1fr;gap:20px;align-items:start}
 @media (max-width:899px){.layout{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
-.wheel-wrap{position:relative;width:min(78vw,420px);margin:6px auto 14px;aspect-ratio:1}
+.wheel-wrap{position:relative;width:min(100%,420px);margin:6px auto 14px;aspect-ratio:1}
 .pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:3;width:0;height:0;
 border-left:13px solid transparent;border-right:13px solid transparent;border-top:22px solid var(--accent);
 filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 #wheel{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 10px 30px rgba(60,45,20,.18)}
 .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:92px;height:92px;border-radius:50%;
 border:3px solid var(--panel);background:var(--accent);color:var(--accent-ink);font-size:17px;font-weight:700;cursor:pointer}
-.hub:disabled{background:#b9b2a4;cursor:not-allowed}
-.hub:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #2e6f8e;outline-offset:2px}
+.hub[aria-disabled=true]{background:#655445;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #2e6f8e;outline-offset:2px}
 .readouts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 12px}
 .chip{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:#fff;font-size:13px}
 .chip b{font-variant-numeric:tabular-nums}
@@ -62,6 +62,29 @@ footer a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .pity .fill{transition:none}
 }
+#wheel{background:#fffdf8;color:#34281f}
+#wheelRotor{transform-origin:200px 200px}
+.emblem{transform-origin:0 0}
+.hub{padding:0;font-size:clamp(14px,3.7vw,17px);width:clamp(70px,27%,98px);height:auto;aspect-ratio:1}
+.hub:hover:not(:disabled){color:var(--accent-ink);border-color:#fff}
+.hub:focus-visible{outline:3px solid #292118;outline-offset:3px}
+.history:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#nextPool{margin:0 0 10px;color:var(--accent);font-weight:650}
+#oddsBody th{font-weight:600;color:var(--ink)}
+#oddsBody small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+th:not(:first-child),td{text-align:right;white-space:nowrap}
+#oddsBody td:nth-child(3){font-weight:700}
+#oddsBody .latest{background:#f9edcf}
+#oddsBody .latest th{box-shadow:inset 3px 0 var(--accent)}
+@media(max-width:520px){
+ main{padding-inline:12px}
+ .card{padding:14px;min-width:0}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ th,td{padding:8px 3px;font-size:13px}
+ .dot{width:9px;height:9px;margin-right:4px}
+ label.slider{display:grid;grid-template-columns:auto minmax(60px,1fr) 51px;width:100%}
+ label.slider input{width:100%;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -87,9 +110,9 @@ footer a{color:var(--accent)}
         </div>
         <p id="pityText"></p>
       </div>
-      <p class="result" id="result" aria-hidden="true">点中央按钮或按空格开始</p>
+      <p class="result" id="result">点中央按钮或按空格开始</p>
       <div class="controls">
-        <button id="addBtn" type="button">做任务 +5 次</button>
+        <button id="addBtn" type="button">补充 5 次（模拟）</button>
         <button id="resetBtn" type="button">重置演示</button>
         <label class="slider">保底阈值
           <input id="pityRange" type="range" min="5" max="20" step="1" value="10">
@@ -100,21 +123,21 @@ footer a{color:var(--accent)}
           <b id="durRangeVal">4 秒</b>
         </label>
       </div>
-      <p class="note">键盘：空格抽奖（焦点不在按钮/滑杆上时）。开启「减少动态效果」时不旋转、直接出结果。动画期间按钮禁用，防重复点击。</p>
+      <p class="note">键盘：空格抽奖（焦点不在按钮/滑杆上时）。开启「减少动态效果」时不旋转、直接出结果。转动时锁定本轮参数，允许重置。紫色章、20 和金色菱形分别对应限定徽章、20 元券和终极大奖。</p>
     </section>
 
     <div class="side">
       <section class="card" aria-label="概率公示">
-        <h2>概率公示（权重即扇区）</h2>
+        <h2>概率公示</h2><p id="nextPool"></p>
         <table>
-          <thead><tr><th>奖项</th><th>稀有度</th><th>权重</th><th>公示概率</th><th>实际抽中</th></tr></thead>
+          <thead><tr><th>奖项</th><th>常规</th><th id="nextOdds">下一轮</th><th>次数</th></tr></thead>
           <tbody id="oddsBody"></tbody>
         </table>
         <p class="note" id="pityNote"></p>
       </section>
       <section class="card" aria-label="结果历史">
         <h2>结果历史</h2>
-        <ul class="history" id="history"></ul>
+        <ul class="history" id="history" aria-label="最近三十次模拟结果"></ul>
         <p class="empty" id="historyEmpty">还没有抽奖记录。</p>
       </section>
     </div>
@@ -224,63 +247,77 @@ function sectorPath(cx, cy, r, start, end) {
 }
 
 /* ---- 渲染 ---- */
-function renderWheel() {
-  const svg = $('wheel');
-  const NS = 'http://www.w3.org/2000/svg';
-  svg.textContent = '';
-  const g = document.createElementNS(NS, 'g');
-  g.setAttribute('id', 'wheelRotor');
-  g.style.transformOrigin = '200px 200px';
-  g.style.transform = `rotate(${state.rotation}deg)`;
-  for (const s of sectorAngles()) {
-    const path = document.createElementNS(NS, 'path');
-    path.setAttribute('d', sectorPath(200, 200, 196, s.start, s.end));
-    path.setAttribute('fill', RARITY[s.prize.rarity].color);
-    path.setAttribute('stroke', '#fffdf8');
-    path.setAttribute('stroke-width', '2');
-    g.appendChild(path);
-    const [tx, ty] = polar(200, 200, 138, s.center);
-    const text = document.createElementNS(NS, 'text');
-    text.setAttribute('x', tx.toFixed(1));
-    text.setAttribute('y', ty.toFixed(1));
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('dominant-baseline', 'middle');
-    text.setAttribute('font-size', s.end - s.start < 16 ? '12' : '15');
-    text.setAttribute('font-weight', '700');
-    text.setAttribute('fill', '#26231d');
-    text.setAttribute('transform', `rotate(${s.center} ${tx.toFixed(1)} ${ty.toFixed(1)})`);
-    text.textContent = s.prize.name;
-    g.appendChild(text);
+// 扇区角度按真实权重。窄扇区用徽章、面额和金色菱形与明细对应。
+const SECTOR_COLORS={
+  thanks:'#efe5cf',pts10:'#d9ccad',pts50:'#94c8d2',coupon5:'#72aec3',
+  badge:'#c4afe5',coupon20:'#ac8cd4',jackpot:'#ffd349'
+};
+const SYMBOLS={
+  thanks:'<path d="M-12 5q12 13 24 0M-8-6v3m16-3v3"/><circle r="19"/>',
+  pts10:'<circle r="18"/><path d="M-8-4h4v10m-3 0h6M4-5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0Z"/>',
+  pts50:'<circle r="18"/><path d="M-3-6h-7v6h4a3 3 0 0 1 0 7h-5M3-4a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0Z"/>',
+  coupon5:'<path d="M-21-12h42v7a5 5 0 0 0 0 10v7h-42V5a5 5 0 0 0 0-10ZM9-10v3m0 5v3m0 5v3M-11-5l5 5 5-5M-6 0v7m-4-5h8"/>',
+  badge:'<path d="m-12 9-4 15 10-3 5 5 2-14m9-3 5 15-8-3-6 5"/><circle cy="-5" r="14"/><path d="m0-13 3 5 6 1-5 4 2 6-6-3-6 3 2-6-5-4 6-1Z"/>',
+  coupon20:'<circle r="15"/><text text-anchor="middle" y="5.5" font-size="16" font-weight="800" stroke="none" fill="currentColor">20</text>',
+  jackpot:'<path d="M0-10 2.3 0 0 10-2.3 0Z" fill="currentColor" stroke="none"/>'
+};
+function wheelMark(sector) {
+  const {id,name}=sector.prize;
+  const width=sector.end-sector.start;
+  const radius=width<6?114:width<16?157:width<40?139:134;
+  const [x,y]=polar(200,200,radius,sector.center);
+  const caption=width>=40?(id==='coupon5'?'¥5 券':name):'';
+  // 菱形沿最窄扇区的半径放置，避免在转到侧边后横跨相邻扇区。
+  if(id==='jackpot')return '<g transform="translate('+x+' '+y+') rotate('+sector.center+')">'+SYMBOLS[id]+'</g>';
+  const iconY=caption?-12:0;
+  return '<g transform="translate('+x+' '+y+')"><g class="emblem" style="transform:rotate('+(-state.rotation)+'deg)">'+
+    '<g transform="translate(0 '+iconY+')" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8">'+
+    SYMBOLS[id]+'</g>'+
+    (caption?'<text text-anchor="middle" y="24" fill="currentColor" font-size="17" font-weight="700">'+caption+'</text>':'')+
+    '</g></g>';
+}
+function renderWheel(){
+  const svg=$('wheel');
+  const sectors=sectorAngles();
+  svg.innerHTML='<g id="wheelRotor" style="transform:rotate('+state.rotation+'deg)">'+
+    sectors.map(s=>'<path data-id="'+s.prize.id+'" d="'+sectorPath(200,200,193,s.start,s.end)+'" fill="'+SECTOR_COLORS[s.prize.id]+
+      '" stroke="#fffdf8" stroke-width="2"/>').join('')+
+    '<circle cx="200" cy="200" r="182" fill="none" stroke="#49351c" stroke-width="3" stroke-dasharray="1 13.3" stroke-linecap="round" opacity=".6"/>'+
+    sectors.map(wheelMark).join('')+'</g>';
+}
+function positionWheel(turn,duration){
+  const transition=duration?'transform '+duration+'s cubic-bezier(.12,.72,.08,1)':'none';
+  const rotor=$('wheelRotor');
+  rotor.style.transition=transition;
+  rotor.style.transform='rotate('+turn+'deg)';
+  for(const mark of rotor.querySelectorAll('.emblem')){
+    mark.style.transition=transition;
+    mark.style.transform='rotate('+(-turn)+'deg)';
   }
-  svg.appendChild(g);
 }
 function renderOdds() {
-  const counts = rarityStats();
-  const total = totalWeight(PRIZES);
-  const body = $('oddsBody');
-  body.textContent = '';
-  for (const p of PRIZES) {
-    const tr = document.createElement('tr');
-    const cells = [
-      { html: `<span class="dot" style="background:${RARITY[p.rarity].color}"></span>${p.name}` },
-      { text: RARITY[p.rarity].label },
-      { text: String(p.weight) },
-      { text: (p.weight / total * 100).toFixed(0) + '%' },
-      { text: counts[p.id] + ' 次' }
-    ];
-    for (const c of cells) {
-      const td = document.createElement('td');
-      if (c.html) td.innerHTML = c.html; else td.textContent = c.text;
-      tr.appendChild(td);
+  const counts=rarityStats(),total=totalWeight(PRIZES);
+  const body=$('oddsBody');
+  const pool=isPityDraw()?pityPool():PRIZES;
+  body.textContent='';
+  for(const p of PRIZES){
+    const tr=document.createElement('tr');
+    tr.dataset.prize=p.id;
+    const active=pool.includes(p)?p.weight/totalWeight(pool)*100:0;
+    const name=document.createElement('th');
+    name.scope='row';
+    name.innerHTML='<span class="dot" style="background:'+SECTOR_COLORS[p.id]+'"></span>'+p.name+
+      '<small>'+RARITY[p.rarity].label+' · 权重 '+p.weight+'</small>';
+    tr.append(name);
+    for(const text of [(p.weight/total*100).toFixed(0)+'%',Number(active.toFixed(1))+'%',String(counts[p.id])]){
+      const td=document.createElement('td');td.textContent=text;tr.append(td);
     }
+    if(state.lastResult===p)tr.classList.add('latest');
     body.appendChild(tr);
   }
-  const pool = pityPool();
-  const poolTotal = totalWeight(pool);
-  $('pityNote').textContent =
-    `保底规则：连续 ${PARAMS.pityThreshold - 1} 抽未出史诗及以上时，下一抽必出史诗及以上，` +
-    `保底池内概率为 ${pool.map(p => `${p.name} ${(p.weight / poolTotal * 100).toFixed(1)}%`).join('、')}。` +
-    '保底会使长期实际概率略高于公示概率。';
+  $('nextPool').textContent=(state.spinning?'本轮':'下一轮')+(isPityDraw()?' · 保底池':' · 常规池');
+  $('pityNote').textContent='盘面按常规权重绘制。连续 '+(PARAMS.pityThreshold-1)+
+    ' 轮未出史诗或传说，下一轮仅从这两级中按权重抽取。下方历史保留最近 30 轮，次数统计含全部记录。';
 }
 function renderHistory() {
   const list = $('history');
@@ -299,7 +336,15 @@ function renderHistory() {
     li.append(left, when);
     list.appendChild(li);
   }
+  list.scrollTop=0;
+  syncHistoryFocus();
 }
+function syncHistoryFocus(){
+  const el=$('history');
+  if(el.scrollHeight>el.clientHeight)el.tabIndex=0;
+  else el.removeAttribute('tabindex');
+}
+new ResizeObserver(syncHistoryFocus).observe($('history'));
 function renderStats() {
   $('chances').textContent = state.chances;
   $('drawn').textContent = state.history.length;
@@ -312,36 +357,56 @@ function renderStats() {
   $('pityText').textContent = isPityDraw()
     ? `已连续 ${state.pityCount} 抽未出史诗及以上：下一抽保底必出。`
     : `距上次史诗及以上 ${state.pityCount} 抽，再 ${PARAMS.pityThreshold - 1 - state.pityCount} 抽未出则触发保底。`;
-  $('spinBtn').disabled = state.spinning || state.chances <= 0;
+  $('spinBtn').setAttribute('aria-disabled',String(state.spinning || state.chances<=0));
+  $('nextOdds').textContent=state.spinning?'本轮':'下一轮';
+  $('pityRange').disabled=state.spinning;
+  $('durRange').disabled=state.spinning;
   $('spinBtn').textContent = state.spinning ? '转动中…' : (state.chances > 0 ? '抽一次' : '次数用完');
 }
 function renderAll() { renderOdds(); renderHistory(); renderStats(); }
 function announce(msg) { $('live').textContent = msg; }
 
 /* ---- 抽奖流程 ---- */
-function spinWheel() {
-  if (state.spinning) return;
-  if (state.chances <= 0) { announce('次数已用完，点「做任务 +5 次」补充演示次数。'); return; }
-  const { prize, pity } = drawPrize();
-  const sector = sectorAngles().find(s => s.prize.id === prize.id);
-  state.rotation = targetRotation(state.rotation, sector.center);
-  state.spinning = true;
-  renderStats();
-  $('result').textContent = '转动中…';
-  const rotor = $('wheelRotor');
-  const finish = () => finishSpin(prize, pity);
-  if (reducedMotion.matches) {
-    rotor.style.transition = 'none';
-    rotor.style.transform = `rotate(${state.rotation}deg)`;
-    finish();
-    return;
+let activeSpin=null;
+function clearSpin(){
+  if(activeSpin){
+    cancelAnimationFrame(activeSpin.frame);
+    clearTimeout(activeSpin.fallback);
+    $('wheelRotor').removeEventListener('transitionend',activeSpin.onEnd);
   }
-  rotor.style.transition = `transform ${PARAMS.spinSeconds}s cubic-bezier(.12,.72,.08,1)`;
-  requestAnimationFrame(() => {
-    rotor.style.transform = `rotate(${state.rotation}deg)`;
-  });
-  window.setTimeout(finish, PARAMS.spinSeconds * 1000 + 60);
+  activeSpin=null;
+  state.spinning=false;
 }
+function settleSpin(spin){
+  if(!spin||spin!==activeSpin)return;
+  clearSpin();
+  state.rotation=state.rotation%360;
+  positionWheel(state.rotation,0);
+  finishSpin(spin.prize,spin.pity);
+}
+function spinWheel(){
+  if(state.spinning)return;
+  if(state.chances<=0){announce('次数已用完，可补充演示次数。');return}
+  const spin=activeSpin=drawPrize();
+  const sector=sectorAngles().find(s=>s.prize===spin.prize);
+  state.rotation=targetRotation(state.rotation,sector.center);
+  state.spinning=true;
+  renderStats();renderOdds();
+  $('result').textContent='转动中…';
+  if(reducedMotion.matches||document.hidden){settleSpin(spin);return}
+  const rotor=$('wheelRotor');
+  spin.onEnd=event=>{
+    if(event.target===rotor&&event.propertyName==='transform')settleSpin(spin);
+  };
+  rotor.addEventListener('transitionend',spin.onEnd);
+  spin.frame=requestAnimationFrame(()=>{
+    if(spin!==activeSpin)return;
+    positionWheel(state.rotation,PARAMS.spinSeconds);
+    spin.fallback=setTimeout(()=>settleSpin(spin),PARAMS.spinSeconds*1000+150);
+  });
+}
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)settleSpin(activeSpin)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)settleSpin(activeSpin)});
 function finishSpin(prize, pity) {
   applyResult(prize, pity);
   state.spinning = false;
@@ -362,16 +427,14 @@ function addChances(n) {
   renderStats();
 }
 function resetDemo() {
-  if (state.spinning) return;
+  clearSpin();
   state.chances = PARAMS.startChances;
   state.pityCount = 0;
   state.pityHits = 0;
   state.history = [];
   state.lastResult = null;
   state.rotation = 0;
-  const rotor = $('wheelRotor');
-  rotor.style.transition = 'none';
-  rotor.style.transform = 'rotate(0deg)';
+  positionWheel(0,0);
   $('result').textContent = '点中央按钮或按空格开始';
   announce('演示已重置。');
   renderAll();
@@ -391,7 +454,8 @@ $('durRange').addEventListener('input', e => {
   $('durRangeVal').textContent = PARAMS.spinSeconds + ' 秒';
 });
 document.addEventListener('keydown', e => {
-  if (e.code !== 'Space') return;
+  if(e.repeat&&(e.code==='Space'||e.key==='Enter')&&e.target===$('spinBtn')){e.preventDefault();return}
+  if (e.code !== 'Space'||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented) return;
   const t = e.target;
   if (t && (t.tagName === 'BUTTON' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   e.preventDefault();

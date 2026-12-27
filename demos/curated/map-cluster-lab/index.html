@@ -10,7 +10,7 @@
    布局：桌面地图 + 340px 侧栏，920px 以下堆叠；世界坐标固定 1200×800。
    交互：脚本顶部 PARAMS 控制聚类半径、缩放范围、停用聚类层级、蜘蛛展开距离与动画时长。
    动效：视口缩放/平移补间与标记阴影短过渡；prefers-reduced-motion 下直接落位。 */
-:root{--bg:#eef1f4;--panel:#fff;--ink:#17202b;--muted:#647184;--line:#d5dce5;--accent:#176b5b;--accent-soft:#e2f2ee;--danger:#c92a2a;--radius:14px;--shadow:0 10px 28px rgba(23,32,43,.12);--inv:1}
+:root{--bg:#eef1f4;--panel:#fff;--ink:#17202b;--muted:#526174;--line:#d5dce5;--accent:#176b5b;--accent-soft:#e2f2ee;--danger:#c92a2a;--radius:14px;--shadow:0 10px 28px rgba(23,32,43,.12);--inv:1}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}
 :focus-visible{outline:3px solid rgba(23,107,91,.45);outline-offset:2px}
@@ -38,9 +38,9 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--mute
 .marker,.cluster{position:absolute;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;color:#fff;font-weight:750;box-shadow:0 3px 10px rgba(23,32,43,.32);transform:translate(-50%,-50%) scale(var(--inv));transform-origin:center;transition:box-shadow .15s ease,filter .15s ease;padding:0;z-index:3}
 .marker{width:30px;height:30px;font-size:13px}
 .marker::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:inherit;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg);z-index:-1}
-.cluster{background:rgba(23,107,91,.92);font-size:15px;z-index:4}
-.cluster.large{background:rgba(183,121,31,.94)}.cluster.huge{background:rgba(201,42,42,.92)}
-.marker:hover,.cluster:hover,.marker.highlight,.cluster.highlight{filter:brightness(1.1);box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
+.cluster{background:#155f50;font-size:15px;z-index:4}
+.cluster.large{background:#955707}.cluster.huge{background:#ac2727}
+.marker:hover,.cluster:hover,.marker.highlight,.cluster.highlight{box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
 .marker.selected,.cluster.selected{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--accent),0 6px 16px rgba(23,32,43,.38);z-index:9}
 .map-hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:11px;padding:6px;z-index:10}
 .map-hud .btn{min-height:34px;padding:5px 10px}.zoom-read{min-width:58px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -57,7 +57,7 @@ aside{display:flex;flex-direction:column;gap:12px;min-width:0}
 .store-list{display:flex;flex-direction:column;gap:6px;max-height:430px;overflow:auto;padding-right:2px}
 .store-item{display:grid;grid-template-columns:12px 1fr auto;gap:9px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;color:var(--ink)}
 .store-item:hover,.store-item.highlight{border-color:#8db8ad;background:#f2f8f6}.store-item.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(23,107,91,.18)}
-.store-dot{width:11px;height:11px;border-radius:50%}.store-name{font-weight:680;line-height:1.3}.store-meta{color:var(--muted);font-size:12px;line-height:1.35}.store-rating{color:#9a6700;font-weight:700;font-size:13px}
+.store-dot{width:11px;height:11px;border-radius:50%}.store-name{font-weight:680;line-height:1.3}.store-meta{color:var(--muted);font-size:12px;line-height:1.35}.store-rating{color:#815400;font-weight:700;font-size:13px}
 .empty{color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px;color:var(--muted)}
 kbd{background:#eef2f7;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink);font-family:inherit;white-space:nowrap}
@@ -66,6 +66,26 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
 @media (max-width:920px){.layout{grid-template-columns:1fr}.map-shell{height:580px}header{align-items:flex-start;flex-direction:column}.map-tip{display:none}.store-list{max-height:360px}}
 @media (max-width:560px){.wrap{padding:16px 12px}.map-shell{height:510px}h1{font-size:23px}.toolbar .group{border-right:0;padding-right:0}.tool-input{width:150px}.stats{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.map-shell{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto auto;background:#f9fbfa}
+.map{position:relative;inset:auto;grid-column:1/-1;min-width:0;background:#e6eee9;outline-offset:-3px}
+.map-tip,.map-hud,.scale-note{position:static;border-radius:0;border:none;z-index:auto}
+.map-tip{grid-column:1/-1;display:block;max-width:none;background:#eef6f2;color:#1c594b;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-hud{padding:8px 10px}
+.map-hud .btn{min-height:38px;min-width:38px}
+.map-hud [aria-disabled=true]{color:#526273;background:#f2f5f7;cursor:default}
+.scale-note{display:flex;align-items:center;text-align:right;padding:4px 10px}
+.marker,.cluster{padding:0;line-height:1}
+.marker:focus-visible,.cluster:focus-visible{outline:3px solid #17202b;outline-offset:2px;z-index:12}
+.store-list{padding:4px}
+.store-item{flex:none;grid-template-columns:12px minmax(0,1fr) auto;scroll-margin:4px}
+.store-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:560px){
+ .map-shell{height:clamp(348px,94vw,490px)}
+ .map-hud{padding:7px;gap:4px}
+ .map-hud .btn{padding:5px 8px}
+ .zoom-read{min-width:47px;font-size:14px}
+ .scale-note{font-size:11px;padding:3px 6px}
+}
 </style>
 </head>
 <body>
@@ -105,14 +125,14 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
           <div class="marker-layer" id="markerLayer"></div>
         </div>
       </div>
-      <div class="map-tip">点击数字徽标放大到成员范围；极近标记会蜘蛛展开。悬停或聚焦聚类可看覆盖范围。</div>
-      <div class="map-hud" aria-label="地图缩放">
+      <div class="map-tip" id="mapTip">点击数字放大，选择标记查看门店</div>
+      <div class="map-hud" role="group" aria-label="地图缩放">
         <button class="btn" id="zoomOut" type="button" aria-label="缩小地图">−</button>
         <span class="zoom-read" id="zoomRead">100%</span>
         <button class="btn" id="zoomIn" type="button" aria-label="放大地图">+</button>
         <button class="btn" id="fitMapHud" type="button">适配</button>
       </div>
-      <div class="scale-note" id="scaleNote">虚构街区 · 非真实地理数据</div>
+      <div class="scale-note" id="scaleNote">虚构街区</div>
     </section>
 
     <aside>
@@ -140,7 +160,7 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
       <section class="card" aria-label="键盘操作">
         <h2>键盘</h2>
         <div class="keys">
-          <span><kbd>方向键</kbd></span><span>地图聚焦时平移；列表中上下换门店</span>
+          <span><kbd>方向键</kbd></span><span>地图上平移，标记间按方向跳转。列表中上下换门店，Home / End 跳首尾。</span>
           <span><kbd>+</kbd> / <kbd>-</kbd></span><span>以地图中心缩放</span>
           <span><kbd>0</kbd></span><span>适配全图</span>
           <span><kbd>Enter</kbd></span><span>激活标记、聚类或列表项</span>
@@ -158,10 +178,10 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
 'use strict';
 const PARAMS={worldWidth:1200,worldHeight:800,storeCount:120,defaultRadius:56,minZoom:.42,maxZoom:3.2,disableClusteringAtZoom:3,spiderfyDistance:58,animationMs:420,panStep:76};
 const CATEGORIES=[
-  {id:'food',label:'餐饮',icon:'食',color:'#d9480f'},
+  {id:'food',label:'餐饮',icon:'食',color:'#ad3a11'},
   {id:'retail',label:'零售',icon:'店',color:'#2457d6'},
   {id:'service',label:'服务',icon:'服',color:'#7048b6'},
-  {id:'culture',label:'文化',icon:'文',color:'#087f5b'},
+  {id:'culture',label:'文化',icon:'文',color:'#066749'},
   {id:'health',label:'健康',icon:'健',color:'#c2255c'}
 ];
 const DISTRICTS=[
@@ -212,7 +232,7 @@ function renderBaseMap(){
   for(let x=70;x<1200;x+=118)parts.push('<path d="M'+x+' 0 V800" stroke="#fff" stroke-width="17"/><path d="M'+x+' 0 V800" stroke="#d3d9d2" stroke-width="1.5" stroke-dasharray="12 10"/>');
   for(let y=62;y<800;y+=92)parts.push('<path d="M0 '+y+' H1200" stroke="#fff" stroke-width="15"/><path d="M0 '+y+' H1200" stroke="#d3d9d2" stroke-width="1.5" stroke-dasharray="12 10"/>');
   parts.push('<path d="M0 430 C260 390 430 470 650 420 S1010 330 1200 390" fill="none" stroke="#f5c86e" stroke-width="20" opacity=".88"/><path d="M0 430 C260 390 430 470 650 420 S1010 330 1200 390" fill="none" stroke="#c9973f" stroke-width="2" stroke-dasharray="16 12"/>');
-  DISTRICTS.forEach(d=>parts.push('<text x="'+d.x+'" y="'+(d.y-54)+'" text-anchor="middle" font-size="19" font-weight="700" fill="#6b7a72" opacity=".72">'+d.name+'</text>'));
+  DISTRICTS.forEach(d=>parts.push('<text x="'+d.x+'" y="'+(d.y-54)+'" text-anchor="middle" font-size="20" font-weight="700" fill="#42564e">'+d.name+'</text>'));
   parts.push('<text x="1040" y="735" font-size="18" fill="#4d7d99">虚构河湾</text><text x="920" y="132" font-size="16" fill="#5d7d5a">北岭公园</text>');
   $('baseMap').innerHTML=parts.join('');
 }
@@ -255,40 +275,90 @@ function renderOverlay(hoverGroup=null){
     const pos=spiderPosition(spider,index);
     parts.push('<line class="spider-leg" x1="'+spider.x+'" y1="'+spider.y+'" x2="'+pos.x+'" y2="'+pos.y+'"/>');
   });
-  overlayEl.innerHTML=parts.join('');
+  const markup=parts.join('');
+  if(overlayEl._drawing!==markup){overlayEl.innerHTML=markup;overlayEl._drawing=markup}
 }
 function spiderPosition(group,index){
   const angle=-Math.PI/2+index/group.stores.length*Math.PI*2,radius=PARAMS.spiderfyDistance/viewport.k;
   return {x:group.x+Math.cos(angle)*radius,y:group.y+Math.sin(angle)*radius};
 }
+// 聚类与平移无关。只在缩放、半径或筛选结果变化时分组。
+let clusterCache;
+function groupsFor(items){
+  const key=[$('clusteringEnabled').checked,$('clusterRadius').value,viewport.k,...items.map(s=>s.id)].join('|');
+  if(clusterCache?.key!==key)clusterCache={key,groups:clusterMarkers(items)};
+  return clusterCache.groups;
+}
+function inView(pos,bounds){
+  return pos.x>=bounds.left&&pos.x<=bounds.right&&pos.y>=bounds.top&&pos.y<=bounds.bottom;
+}
+function setMapEntry(button){
+  const old=markerLayer.querySelector('[tabindex="0"]');
+  if(old&&old!==button)old.tabIndex=-1;
+  if(button&&button.tabIndex!==0)button.tabIndex=0;
+}
+function updateMarkers(groups,bounds){
+  const active=markerLayer.contains(document.activeElement)?document.activeElement:null;
+  const oldEntry=active||markerLayer.querySelector('[tabindex="0"]');
+  const oldId=oldEntry?.dataset.storeId||oldEntry?.dataset.first;
+  const existing=new Map([...markerLayer.children].map(el=>[el.dataset.focusKey,el]));
+  let selected=null,first=null,replacement=null,clusters=0,singles=0;
+  function display(group,pos,store){
+    const key=store?'marker:'+store.id:'cluster:'+group.key;
+    let el=existing.get(key);
+    const chosen=store?store.id===selectedId:group.stores.some(s=>s.id===selectedId);
+    const lit=store?store.id===highlightId:group.stores.some(s=>s.id===highlightId);
+    if(el)existing.delete(key);
+    else{
+      el=store?markerButton(store,pos):clusterButton(group);
+      el.tabIndex=-1;
+      el.dataset.first=store?store.id:group.stores[0].id;
+      markerLayer.appendChild(el);
+    }
+    if(el._x!==pos.x||el._y!==pos.y){
+      el.style.left=pos.x+'px';el.style.top=pos.y+'px';
+      el._x=pos.x;el._y=pos.y;
+    }
+    el.classList.toggle('selected',chosen);
+    el.classList.toggle('highlight',lit);
+    if(store&&el.getAttribute('aria-pressed')!==String(chosen))el.setAttribute('aria-pressed',String(chosen));
+    const visible=inView(pos,bounds);
+    if(el.dataset.visible!==String(visible))el.dataset.visible=String(visible);
+    if(!visible)return;
+    if(store)singles++;else clusters++;
+    if(!first)first=el;
+    if(chosen)selected=el;
+    if(el===oldEntry||(store?store.id===oldId:group.stores.some(s=>s.id===oldId)))replacement=el;
+  }
+  for(const group of groups){
+    if(group.key===spiderfiedKey){
+      group.stores.forEach((store,i)=>display(group,spiderPosition(group,i),store));
+    }else display(group,group,group.cluster?null:group.stores[0]);
+  }
+  for(const stale of existing.values())stale.remove();
+  const entry=active?replacement||selected||first:selected||replacement||first;
+  setMapEntry(entry);
+  if(active&&active!==entry)(entry||mapEl).focus({preventScroll:true});
+  return {clusters,singles};
+}
 function renderMap(announce=false){
-  const active=document.activeElement;
-  const focusKey=active&&markerLayer.contains(active)?active.dataset.focusKey:null;
+  const items=filteredStores(),bounds=visibleBounds(),buffer=visibleBounds(90);
+  currentGroups=groupsFor(items).filter(group=>inView(group,buffer));
+  if(spiderfiedKey&&!currentGroups.some(g=>g.key===spiderfiedKey&&g.cluster))spiderfiedKey=null;
   worldEl.style.transform='translate('+viewport.x+'px,'+viewport.y+'px) scale('+viewport.k+')';
   worldEl.style.setProperty('--inv',String(1/viewport.k));
-  const items=filteredStores(),bounds=visibleBounds(90);
-  currentGroups=clusterMarkers(items).filter(group=>group.x>=bounds.left&&group.x<=bounds.right&&group.y>=bounds.top&&group.y<=bounds.bottom);
-  if(spiderfiedKey&&!currentGroups.some(g=>g.key===spiderfiedKey&&g.cluster))spiderfiedKey=null;
-  markerLayer.textContent='';
-  currentGroups.forEach(group=>{
-    if(group.cluster&&group.key===spiderfiedKey){
-      group.stores.forEach((store,index)=>markerLayer.appendChild(markerButton(store,spiderPosition(group,index))));
-      return;
-    }
-    markerLayer.appendChild(group.cluster?clusterButton(group):markerButton(group.stores[0],group));
-  });
-  const visible=items.filter(s=>s.x>=bounds.left&&s.x<=bounds.right&&s.y>=bounds.top&&s.y<=bounds.bottom);
-  $('visibleCount').textContent=visible.length;
-  $('clusterCount').textContent=currentGroups.filter(g=>g.cluster).length;
-  $('singleCount').textContent=currentGroups.filter(g=>!g.cluster).length;
-  $('zoomStat').textContent=viewport.k.toFixed(1)+'×';
+  const counts=updateMarkers(currentGroups,bounds);
+  const visible=items.filter(s=>inView(s,bounds)).length;
+  $('visibleCount').textContent=visible;
+  $('clusterCount').textContent=counts.clusters;
+  $('singleCount').textContent=counts.singles;
+  $('zoomStat').textContent=viewport.k.toFixed(2)+'×';
   $('zoomRead').textContent=Math.round(viewport.k*100)+'%';
-  renderOverlay();
-  if(focusKey){
-    const next=markerLayer.querySelector('[data-focus-key="'+CSS.escape(focusKey)+'"]')||markerLayer.querySelector('.marker.selected,.cluster.selected');
-    if(next)next.focus({preventScroll:true});
-  }
-  if(announce)scheduleAnnounce('当前视口可见 '+visible.length+' 家门店，'+currentGroups.filter(g=>g.cluster).length+' 个聚类，'+currentGroups.filter(g=>!g.cluster).length+' 个单个标记，缩放 '+viewport.k.toFixed(1)+' 倍。');
+  $('zoomOut').setAttribute('aria-disabled',String(viewport.k<=zoomFloor()+1e-6));
+  $('zoomIn').setAttribute('aria-disabled',String(viewport.k>=PARAMS.maxZoom-1e-6));
+  const focus=document.activeElement?.dataset.focusKey;
+  renderOverlay(focus?.startsWith('cluster:')?currentGroups.find(g=>'cluster:'+g.key===focus):null);
+  if(announce)scheduleAnnounce('当前视口可见 '+visible+' 家门店，'+counts.clusters+' 个聚类，'+counts.singles+' 个单个标记，缩放 '+$('zoomRead').textContent+'。');
 }
 function markerButton(store,pos){
   const category=categoryOf(store),button=document.createElement('button');
@@ -298,10 +368,10 @@ function markerButton(store,pos){
   button.setAttribute('aria-label',store.name+'，'+category.label+'，'+store.district+'街区，评分 '+store.rating);
   button.title=store.name+' · '+store.district;
   button.addEventListener('click',()=>selectStore(store.id,{fromMap:true}));
-  button.addEventListener('mouseenter',()=>highlightStore(store.id,false));
-  button.addEventListener('mouseleave',()=>highlightStore(null,false));
-  button.addEventListener('focus',()=>highlightStore(store.id,false));
-  button.addEventListener('blur',()=>highlightStore(null,false));
+  button.addEventListener('mouseenter',()=>highlightStore(store.id));
+  button.addEventListener('mouseleave',()=>highlightStore(null));
+  button.addEventListener('focus',()=>highlightStore(store.id));
+  button.addEventListener('blur',()=>highlightStore(null));
   return button;
 }
 function clusterButton(group){
@@ -325,6 +395,11 @@ function activateCluster(group){
 }
 function spiderfyCluster(group){
   spiderfiedKey=spiderfiedKey===group.key?null:group.key;
+  if(spiderfiedKey){
+    const pad=PARAMS.spiderfyDistance+25;
+    viewport.x=clamp(viewport.x+group.x*viewport.k,pad,mapEl.clientWidth-pad)-group.x*viewport.k;
+    viewport.y=clamp(viewport.y+group.y*viewport.k,pad,mapEl.clientHeight-pad)-group.y*viewport.k;
+  }
   renderMap();
   setStatus(spiderfiedKey?'已蜘蛛展开 '+group.stores.length+' 家极近门店，点击任意标记查看详情，Esc 收起。':'已收起蜘蛛展开。');
 }
@@ -348,21 +423,22 @@ function selectStore(id,options={}){
   detail.querySelector('.detail-meta').textContent=store.address+' · 虚构演示门店';
   const values=detail.querySelectorAll('.detail-grid b');
   values[0].textContent=store.rating+' / '+store.reviews;values[1].textContent=store.hours;values[2].textContent=category.label;values[3].textContent=Math.round(store.x)+', '+Math.round(store.y);
+  $('mapTip').textContent=store.name+' · '+store.district+' · '+category.label+' · '+store.hours;
   syncListSelection(options.fromMap);
   renderMap();
   setStatus('已选中 '+store.name+'（'+store.district+' · '+category.label+'）。');
   if(options.zoom)zoomToShowLayer(store);
 }
 function zoomToShowLayer(store){
-  const rect=mapEl.getBoundingClientRect(),targetK=clamp(Math.max(viewport.k,2.55),PARAMS.minZoom,PARAMS.maxZoom);
+  const rect=mapEl.getBoundingClientRect(),targetK=clamp(Math.max(viewport.k,PARAMS.disableClusteringAtZoom),PARAMS.minZoom,PARAMS.maxZoom);
   animateViewport({k:targetK,x:rect.width/2-store.x*targetK,y:rect.height/2-store.y*targetK},()=>renderMap(true));
 }
-function highlightStore(id,rerender=true){
+function highlightStore(id){
   if(highlightId===id)return;
   highlightId=id;
-  listEl.querySelectorAll('.store-item').forEach(item=>item.classList.toggle('highlight',item.dataset.storeId===id));
-  if(rerender)renderMap();
-  else markerLayer.querySelectorAll('.marker,.cluster').forEach(el=>{
+  listEl.querySelector('.highlight')?.classList.remove('highlight');
+  if(id)listEl.querySelector('[data-store-id="'+CSS.escape(id)+'"]')?.classList.add('highlight');
+  markerLayer.querySelectorAll('.marker,.cluster').forEach(el=>{
     const group=currentGroups.find(g=>'cluster:'+g.key===el.dataset.focusKey);
     el.classList.toggle('highlight',el.dataset.storeId===id||Boolean(group&&group.stores.some(s=>s.id===id)));
   });
@@ -370,11 +446,19 @@ function highlightStore(id,rerender=true){
 function renderList(){
   const items=filteredStores().slice().sort((a,b)=>a.district.localeCompare(b.district,'zh-CN')||a.name.localeCompare(b.name,'zh-CN'));
   $('listCount').textContent=items.length+' 家';
+  if(selectedId&&!items.some(item=>item.id===selectedId)){
+    selectedId=null;
+    $('detail').innerHTML='<p>原门店不在筛选结果内，可从下方列表重新选择。</p>';
+  }
+  highlightId=null;
+  if(!selectedId)$('mapTip').textContent=items.length?'点击数字放大，选择标记查看门店':'没有匹配门店';
+  const entry=items.find(item=>item.id===selectedId)||items[0];
   listEl.textContent='';
-  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='没有符合条件的虚构门店。';listEl.appendChild(empty);return;}
+  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.setAttribute('role','option');empty.setAttribute('aria-disabled','true');empty.textContent='没有符合条件的虚构门店。';listEl.appendChild(empty);return;}
   items.forEach(store=>{
     const category=categoryOf(store),button=document.createElement('button');
     button.type='button';button.className='store-item'+(store.id===selectedId?' selected':'')+(store.id===highlightId?' highlight':'');
+    button.tabIndex=store===entry?0:-1;
     button.dataset.storeId=store.id;button.setAttribute('role','option');button.setAttribute('aria-selected',String(store.id===selectedId));
     button.innerHTML='<span class="store-dot"></span><span><span class="store-name"></span><br><span class="store-meta"></span></span><span class="store-rating"></span>';
     button.querySelector('.store-dot').style.background=category.color;
@@ -384,13 +468,18 @@ function renderList(){
     button.addEventListener('click',()=>selectStore(store.id,{zoom:true}));
     button.addEventListener('mouseenter',()=>highlightStore(store.id));
     button.addEventListener('mouseleave',()=>highlightStore(null));
-    button.addEventListener('focus',()=>highlightStore(store.id));
+    button.addEventListener('focus',()=>{
+      const previous=listEl.querySelector('[tabindex="0"]');
+      if(previous&&previous!==button)previous.tabIndex=-1;
+      button.tabIndex=0;
+      highlightStore(store.id);
+    });
     button.addEventListener('blur',()=>highlightStore(null));
     button.addEventListener('keydown',event=>{
-      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
+      if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
       event.preventDefault();
       const buttons=[...listEl.querySelectorAll('.store-item')],index=buttons.indexOf(button);
-      const next=buttons[clamp(index+(event.key==='ArrowDown'?1:-1),0,buttons.length-1)];
+      const next=event.key==='Home'?buttons[0]:event.key==='End'?buttons.at(-1):buttons[clamp(index+(event.key==='ArrowDown'?1:-1),0,buttons.length-1)];
       if(next){next.focus();next.scrollIntoView({block:'nearest'});}
     });
     listEl.appendChild(button);
@@ -400,7 +489,13 @@ function syncListSelection(scroll=false){
   listEl.querySelectorAll('.store-item').forEach(item=>{
     const active=item.dataset.storeId===selectedId;
     item.classList.toggle('selected',active);item.setAttribute('aria-selected',String(active));
-    if(active&&scroll)item.scrollIntoView({block:'nearest',behavior:reducedMotion.matches?'auto':'smooth'});
+    item.tabIndex=active?0:-1;
+    if(active&&scroll){
+      const top=item.getBoundingClientRect().top-listEl.getBoundingClientRect().top;
+      if(top<0||top+item.offsetHeight>listEl.clientHeight){
+        listEl.scrollTo({top:listEl.scrollTop+top-12,behavior:reducedMotion.matches?'auto':'smooth'});
+      }
+    }
   });
 }
 function setStatus(text){$('status').textContent=text;scheduleAnnounce(text)}
@@ -414,27 +509,35 @@ function animateViewport(target,done){
   function frame(now){
     if(token!==animationToken)return;
     const t=clamp((now-started)/PARAMS.animationMs,0,1),e=1-Math.pow(1-t,3);
-    viewport={x:start.x+(target.x-start.x)*e,y:start.y+(target.y-start.y)*e,k:start.k+(target.k-start.k)*e};
+    viewport=t===1?{...target}:{x:start.x+(target.x-start.x)*e,y:start.y+(target.y-start.y)*e,k:start.k+(target.k-start.k)*e};
     renderMap();
     if(t<1)requestAnimationFrame(frame);else if(done)done();
   }
   requestAnimationFrame(frame);
 }
+function fitScale(){
+  // 标记大小固定。为全图模式预留徽标和键盘外框的边距。
+  const inset=mapEl.clientWidth<460?36:20;
+  return Math.max(.01,Math.min((mapEl.clientWidth-inset)/PARAMS.worldWidth,(mapEl.clientHeight-inset)/PARAMS.worldHeight));
+}
+function zoomFloor(){return Math.min(PARAMS.minZoom,fitScale())}
 function fitMap(announce=true){
-  const rect=mapEl.getBoundingClientRect(),k=Math.min(rect.width/PARAMS.worldWidth,rect.height/PARAMS.worldHeight)*.97;
+  const rect=mapEl.getBoundingClientRect(),k=fitScale();
   animateViewport({k,x:(rect.width-PARAMS.worldWidth*k)/2,y:(rect.height-PARAMS.worldHeight*k)/2},()=>{if(announce){setStatus('已适配全图，低缩放下邻近门店合并为聚类。');renderMap(true);}});
 }
 function zoomAt(screenX,screenY,factor,announce=false){
   animationToken++;
   const worldX=(screenX-viewport.x)/viewport.k,worldY=(screenY-viewport.y)/viewport.k;
-  const k=clamp(viewport.k*factor,PARAMS.minZoom,PARAMS.maxZoom);
+  const k=clamp(viewport.k*factor,zoomFloor(),PARAMS.maxZoom);
+  if(viewport.k===k)return;
   viewport={k,x:screenX-worldX*k,y:screenY-worldY*k};
   renderMap(announce);
 }
 function panBy(dx,dy,announce=false){animationToken++;viewport.x+=dx;viewport.y+=dy;renderMap(announce)}
 
 mapEl.addEventListener('pointerdown',event=>{
-  if(event.target.closest('button'))return;
+  if(event.target.closest('button')||event.button!==0||pointers.size>=2)return;
+  animationToken++;
   mapEl.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(pointers.size===1)panState={x:event.clientX,y:event.clientY,vx:viewport.x,vy:viewport.y};
@@ -454,7 +557,7 @@ mapEl.addEventListener('pointermove',event=>{
     const center={x:(pts[0].x+pts[1].x)/2-rect.left,y:(pts[0].y+pts[1].y)/2-rect.top};
     const startCenter={x:pinchState.center.x-rect.left,y:pinchState.center.y-rect.top};
     const distance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-    const k=clamp(pinchState.viewport.k*distance/Math.max(1,pinchState.distance),PARAMS.minZoom,PARAMS.maxZoom);
+    const k=clamp(pinchState.viewport.k*distance/Math.max(1,pinchState.distance),zoomFloor(),PARAMS.maxZoom);
     const worldX=(startCenter.x-pinchState.viewport.x)/pinchState.viewport.k,worldY=(startCenter.y-pinchState.viewport.y)/pinchState.viewport.k;
     viewport={k,x:center.x-worldX*k,y:center.y-worldY*k};renderMap();return;
   }
@@ -462,6 +565,7 @@ mapEl.addEventListener('pointermove',event=>{
 });
 function endPointer(event){
   const wasActive=pointers.has(event.pointerId);
+  if(!wasActive)return;
   pointers.delete(event.pointerId);
   if(pointers.size<2)pinchState=null;
   if(pointers.size===1){const pt=[...pointers.values()][0];panState={x:pt.x,y:pt.y,vx:viewport.x,vy:viewport.y};}
@@ -469,13 +573,38 @@ function endPointer(event){
 }
 mapEl.addEventListener('pointerup',endPointer);
 mapEl.addEventListener('pointercancel',endPointer);
+mapEl.addEventListener('lostpointercapture',endPointer);
 mapEl.addEventListener('wheel',event=>{
   event.preventDefault();
   const rect=mapEl.getBoundingClientRect();
   zoomAt(event.clientX-rect.left,event.clientY-rect.top,event.deltaY<0?1.16:1/1.16);
   clearTimeout(mapEl._wheelTimer);mapEl._wheelTimer=setTimeout(()=>renderMap(true),180);
 },{passive:false});
+function moveBetweenMarkers(event){
+  const from=event.target.closest('[data-focus-key]');
+  if(!from||event.shiftKey)return false;
+  const cells=[...markerLayer.querySelectorAll('[data-visible="true"]')];
+  let next;
+  if(event.key==='Home'||event.key==='End')next=event.key==='Home'?cells[0]:cells.at(-1);
+  else{
+    const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if(!dir)return false;
+    let best=Infinity;
+    for(const el of cells){
+      const dx=el._x-from._x,dy=el._y-from._y,along=dx*dir[0]+dy*dir[1];
+      if(along<=0)continue;
+      const across=Math.abs(dx*dir[1]-dy*dir[0]);
+      const cost=Math.hypot(dx,dy)+across*1.5;
+      if(cost<best){best=cost;next=el}
+    }
+  }
+  event.preventDefault();
+  if(next)next.focus({preventScroll:true});
+  return true;
+}
+markerLayer.addEventListener('focusin',event=>setMapEntry(event.target));
 mapEl.addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||moveBetweenMarkers(event))return;
   const rect=mapEl.getBoundingClientRect();
   if(event.key.startsWith('Arrow')){event.preventDefault();const step=event.shiftKey?PARAMS.panStep*2:PARAMS.panStep;panBy(event.key==='ArrowLeft'?step:event.key==='ArrowRight'?-step:0,event.key==='ArrowUp'?step:event.key==='ArrowDown'?-step:0,true);}
   else if(event.key==='+'||event.key==='='){event.preventDefault();zoomAt(rect.width/2,rect.height/2,1.3,true);}
@@ -490,22 +619,51 @@ $('fitMapHud').addEventListener('click',()=>fitMap());
 $('clusterRadius').addEventListener('input',event=>{$('clusterRadiusText').textContent=event.target.value+'px';spiderfiedKey=null;renderMap(true);});
 $('clusteringEnabled').addEventListener('change',event=>{spiderfiedKey=null;renderMap(true);setStatus(event.target.checked?'聚类已启用，邻近标记按屏幕距离合并。':'聚类已关闭，全部单个标记直接显示。');});
 $('coverageEnabled').addEventListener('change',()=>renderOverlay());
-$('categoryFilter').addEventListener('change',()=>{spiderfiedKey=null;renderList();renderMap(true);});
-$('searchInput').addEventListener('input',()=>{spiderfiedKey=null;renderList();renderMap(true);});
+function refreshFilter(){
+  animationToken++;
+  spiderfiedKey=null;
+  renderList();
+  const results=filteredStores(),bounds=visibleBounds();
+  if(results.length&&!results.some(store=>inView(store,bounds))){
+    if(results.length===1)zoomToShowLayer(results[0]);else fitMap();
+  }else renderMap(true);
+  setStatus('筛选结果：'+results.length+' 家门店。');
+}
+$('categoryFilter').addEventListener('change',refreshFilter);
+$('searchInput').addEventListener('input',event=>{if(!event.isComposing)refreshFilter()});
+$('searchInput').addEventListener('compositionend',refreshFilter);
 $('resetMap').addEventListener('click',()=>{
   $('categoryFilter').value='all';$('searchInput').value='';$('clusterRadius').value=PARAMS.defaultRadius;$('clusterRadiusText').textContent=PARAMS.defaultRadius+'px';
   $('clusteringEnabled').checked=true;$('coverageEnabled').checked=true;selectedId=null;highlightId=null;spiderfiedKey=null;
   $('detail').innerHTML='<p>尚未选中。点击地图标记，或从下方列表选择一家门店。</p>';
   renderList();fitMap(false);setStatus('演示已重置为全部类别与默认聚类半径。');
 });
-window.addEventListener('resize',()=>renderMap());
+let previousSize;
+new ResizeObserver(()=>{
+  const w=mapEl.clientWidth,h=mapEl.clientHeight;
+  if(previousSize&&(previousSize.w!==w||previousSize.h!==h)){
+    animationToken++;
+    const oldK=viewport.k;
+    if(oldK<=previousSize.fitted+.0001){
+      viewport.k=fitScale();
+      viewport.x=(w-PARAMS.worldWidth*viewport.k)/2;viewport.y=(h-PARAMS.worldHeight*viewport.k)/2;
+    }else{
+      viewport.x+=(w-previousSize.w)/2;viewport.y+=(h-previousSize.h)/2;
+    }
+    renderMap();
+  }
+  previousSize={w,h,fitted:fitScale()};
+}).observe(mapEl);
 
 CATEGORIES.forEach(category=>{
   const option=document.createElement('option');option.value=category.id;option.textContent=category.label;$('categoryFilter').appendChild(option);
 });
 renderBaseMap();
 renderList();
-requestAnimationFrame(()=>fitMap(false));
+viewport.k=fitScale();
+viewport.x=(mapEl.clientWidth-PARAMS.worldWidth*viewport.k)/2;
+viewport.y=(mapEl.clientHeight-PARAMS.worldHeight*viewport.k)/2;
+renderMap();
 </script>
 </body>
 </html>

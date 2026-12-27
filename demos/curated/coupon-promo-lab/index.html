@@ -11,7 +11,7 @@
    布局：桌面左购物车+优惠清单、右试算明细粘性栏，920px 以下单列。
    交互：勾选商品/优惠实时试算；门槛按优惠前适用金额判定；金额全程整数分；
    一键最优枚举全部合法组合。键盘全用原生复选框与按钮，金额变化 aria-live 播报。 */
-:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#26221c;--muted:#7a7264;--line:#e3dccf;--accent:#c93a2e;--accent-soft:#fbeae7;--good:#2e7d4f;--warn:#b06a00;--radius:14px}
+:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#26221c;--muted:#655d4e;--line:#e3dccf;--accent:#af3126;--accent-soft:#fbeae7;--good:#246642;--warn:#884e00;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
@@ -26,7 +26,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:80ch}
 .item .name{flex:1;min-width:0}
 .item .name b{display:block;font-weight:600}
 .item .cat{color:var(--muted);font-size:12.5px}
-.item.off .name,.item.off .price{opacity:.45}
+.item.off .name,.item.off .price{color:var(--muted)}
 .price{font-variant-numeric:tabular-nums;white-space:nowrap}
 .qty{display:inline-flex;align-items:center;gap:6px}
 .qty button{width:26px;height:26px;border-radius:8px;padding:0;line-height:1}
@@ -69,6 +69,26 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:920px){.layout{grid-template-columns:1fr}.summary{position:static}}
 @media (prefers-reduced-motion: reduce){.progress i{transition:none}}
+.item .name,.promo .pname{cursor:pointer}
+.item .cat{display:block}
+.lines li>span:last-child{white-space:nowrap}
+.item input,.promo input{height:22px;width:22px;cursor:pointer;margin-inline:0}
+.qty button{width:30px;height:30px}
+#undo-best{margin:6px 0 0;width:100%}
+#undo-best[hidden]{display:none}
+.promo .gap{line-height:1.65}
+@media(max-width:520px){
+ .item{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:6px 10px;padding-block:12px}
+ .item input{grid-row:1/3}
+ .item .name{grid-column:2/4}
+ .qty{justify-self:start;gap:4px}
+ .qty button{width:33px;height:33px}
+ .price{font-size:14px}
+ .promo{display:grid;grid-template-columns:24px minmax(0,1fr);gap:5px 9px}
+ .pamount{grid-column:2;font-size:14px}
+ .pname .chip{margin:2px 0 0 5px}
+ .notice button{margin:6px 0 0}
+}
 </style>
 </head>
 <body>
@@ -98,6 +118,7 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 <ul class="lines" id="lines"></ul>
 <p class="saved" id="saved"></p>
 <button class="primary" id="best-btn" type="button">一键最优组合</button>
+<button id="undo-best" type="button" hidden>恢复刚才的选择</button>
 <p class="sub" id="best-note" style="margin-top:10px"></p>
 </section>
 <section class="card controls" aria-labelledby="ctl-h">
@@ -158,7 +179,7 @@ function promoDiscount(items,promo){
   if(promo.kind==='amount')return promo.amountCents;
   if(promo.kind==='percent'){
     const base=eligibleSubtotal(items,promo);
-    return Math.min(promo.capCents,Math.round(base*(1-promo.rate)));
+    return Math.min(promo.capCents,Math.round(base*(100-Math.round(100*promo.rate))/100));
   }
   return 0; /* shipping 在 evaluateSelection 里单独处理 */
 }
@@ -178,16 +199,17 @@ function evaluateSelection(items,selectedIds,chargeShipping){
     if(p.kind==='shipping')continue;
     const d=Math.min(promoDiscount(items,p),subtotal-discount);
     if(d>0){lines.push({label:p.name,cents:-d});discount+=d;}
-    else lines.push({label:p.name+'（未达门槛，未生效）',cents:0,muted:true});
+    else lines.push({label:p.name+(promoEligible(items,p)?'（无适用金额）':'（未达门槛）'),cents:0,muted:true});
   }
-  let shipping=subtotal>0&&chargeShipping?SHIPPING_CENTS:0;
+  const shippingBefore=subtotal>0&&chargeShipping?SHIPPING_CENTS:0;
+  let shipping=shippingBefore;
+  if(shippingBefore)lines.push({label:'运费',cents:shippingBefore});
   const shipPromo=chosen.find(p=>p.kind==='shipping');
-  if(shipPromo&&shipping>0&&promoEligible(items,shipPromo)){
-    lines.push({label:shipPromo.name,cents:-shipping});shipping=0;
-  }else if(shipPromo&&shipping>0){
-    lines.push({label:shipPromo.name+'（未达门槛，未生效）',cents:0,muted:true});
+  if(shipPromo&&shippingBefore&&promoEligible(items,shipPromo)){
+    lines.push({label:shipPromo.name,cents:-shippingBefore});shipping=0;
+  }else if(shipPromo){
+    lines.push({label:shipPromo.name+(shippingBefore?'（未达门槛）':'（无运费可抵）'),cents:0,muted:true});
   }
-  if(chargeShipping&&subtotal>0)lines.push({label:'运费',cents:shipping});
   const payable=Math.max(0,subtotal-discount)+shipping;
   return {subtotal,discount,shipping,payable,lines};
 }
@@ -205,12 +227,12 @@ function findBestCombination(items,chargeShipping){
   }
   return best;
 }
-/* 凑单提示：未勾选商品里，单件价格刚好补足差额的最便宜一件。 */
-function topUpSuggestion(items,gapCents){
+/* 只能补同一适用范围的未勾选行。购物车数量可能大于 1，以整行金额比较。 */
+function topUpSuggestion(items,gapCents,promo){
   if(gapCents<=0)return null;
-  const cands=items.filter(i=>!i.checked&&i.priceCents>=gapCents)
-    .sort((a,b)=>a.priceCents-b.priceCents);
-  return cands[0]||null;
+  const price=i=>i.priceCents*i.qty;
+  return items.filter(i=>!i.checked&&(!promo.cat||promo.cat===i.cat)&&price(i)>=gapCents)
+    .sort((a,b)=>price(a)-price(b))[0]||null;
 }
 /*CORE-END*/
 
@@ -218,7 +240,7 @@ const state={
   items:ITEMS.map(i=>({...i})),
   selected:new Set(['fr500']),
   chargeShipping:true,
-  showHint:true,
+  showHint:true,previous:null,
   notice:null
 };
 const $=id=>document.getElementById(id);
@@ -227,48 +249,65 @@ function currentResult(){return evaluateSelection(state.items,state.selected,sta
 
 function togglePromo(id){
   const promo=PROMOS.find(p=>p.id===id);
-  if(state.selected.has(id)){state.selected.delete(id);state.notice=null;}
+  if(state.selected.has(id)){clearBest();state.selected.delete(id);state.notice=null;}
   else{
     const conflicts=conflictsOf(promo,state.selected);
     if(conflicts.length){
       state.notice={promo,conflicts};
       announce('「'+promo.name+'」与已选的「'+conflicts.map(c=>c.name).join('、')+'」互斥，未能勾选。可点替换改用它。');
-      renderAll();return;
+      renderAll();$('notice').querySelector('button').focus();return;
     }
-    state.selected.add(id);state.notice=null;
+    clearBest();state.selected.add(id);state.notice=null;
   }
   const r=currentResult();
   announce((state.selected.has(id)?'已勾选「':'已取消「')+promo.name+'」，应付 '+formatMoney(r.payable)+'。');
   renderAll();
 }
 function replaceWith(id){
+  clearBest();
   const promo=PROMOS.find(p=>p.id===id);
   for(const c of conflictsOf(promo,state.selected))state.selected.delete(c.id);
   state.selected.add(id);state.notice=null;
   announce('已替换为「'+promo.name+'」，应付 '+formatMoney(currentResult().payable)+'。');
-  renderAll();
+  renderAll();$('promo-'+id).focus();
+}
+function clearBest(){
+  state.previous=null;
+  $('best-note').textContent='';
+  $('undo-best').hidden=true;
+}
+function undoBest(){
+  if(!state.previous)return;
+  state.selected=state.previous;
+  state.notice=null;
+  clearBest();renderAll();
+  $('best-btn').focus();
+  announce('已恢复原优惠，应付 '+formatMoney(currentResult().payable)+'。');
 }
 function applyBest(){
   const before=currentResult().payable;
   const best=findBestCombination(state.items,state.chargeShipping);
+  const same=best.ids.size===state.selected.size&&[...best.ids].every(id=>state.selected.has(id));
+  if(!same)state.previous=new Set(state.selected);
   state.selected=new Set(best.ids);state.notice=null;
   const names=PROMOS.filter(p=>best.ids.has(p.id)).map(p=>p.name);
   $('best-note').textContent=names.length
     ?'最优组合：'+names.join(' + ')+'，应付 '+formatMoney(best.payable)
-      +(before>best.payable?'，比刚才再省 '+formatMoney(before-best.payable)+'。':'，与当前选择一致。')
+      +(before>best.payable?'，比刚才再省 '+formatMoney(before-best.payable)+'。':same?'，与当前选择一致。':'，应付不变，用券更少。')
     :'当前购物车没有可生效的优惠。';
+  $('undo-best').hidden=!state.previous;
   announce('已应用最优组合，应付 '+formatMoney(best.payable)+'。');
   renderAll();
 }
 function setQty(id,delta){
   const item=state.items.find(i=>i.id===id);
-  item.qty=Math.min(9,Math.max(1,item.qty+delta));
+  clearBest();item.qty=Math.min(9,Math.max(1,item.qty+delta));
   announce(item.name+' 数量 '+item.qty+'，应付 '+formatMoney(currentResult().payable)+'。');
   renderAll();
 }
 function toggleItem(id){
   const item=state.items.find(i=>i.id===id);
-  item.checked=!item.checked;
+  clearBest();item.checked=!item.checked;
   announce((item.checked?'已勾选':'已取消')+item.name+'，应付 '+formatMoney(currentResult().payable)+'。');
   renderAll();
 }
@@ -279,10 +318,10 @@ function renderCart(){
     const row=document.createElement('div');
     row.className='item'+(item.checked?'':' off');
     const cb=document.createElement('input');
-    cb.type='checkbox';cb.checked=item.checked;
+    cb.type='checkbox';cb.checked=item.checked;cb.id='item-'+item.id;
     cb.setAttribute('aria-label','勾选 '+item.name);
     cb.addEventListener('change',()=>toggleItem(item.id));
-    const name=document.createElement('div');name.className='name';
+    const name=document.createElement('label');name.className='name';name.htmlFor=cb.id;
     const b=document.createElement('b');b.textContent=item.name;
     const cat=document.createElement('span');cat.className='cat';
     cat.textContent=item.cat+' · 单价 '+formatMoney(item.priceCents);
@@ -290,12 +329,14 @@ function renderCart(){
     const qty=document.createElement('span');qty.className='qty';
     const minus=document.createElement('button');minus.type='button';minus.textContent='−';
     minus.setAttribute('aria-label',item.name+' 减少数量');
+    minus.id='dec-'+item.id;minus.dataset.item=item.id;
     minus.disabled=item.qty<=1;
     minus.addEventListener('click',()=>setQty(item.id,-1));
     const out=document.createElement('output');out.textContent=item.qty;
     out.setAttribute('aria-label',item.name+' 数量');
     const plus=document.createElement('button');plus.type='button';plus.textContent='+';
     plus.setAttribute('aria-label',item.name+' 增加数量');
+    plus.id='inc-'+item.id;plus.dataset.item=item.id;
     plus.disabled=item.qty>=9;
     plus.addEventListener('click',()=>setQty(item.id,1));
     qty.append(minus,out,plus);
@@ -313,11 +354,11 @@ function renderPromos(){
     const row=document.createElement('div');
     row.className='promo'+(selected?' selected':'')+(prog.met?'':' ineligible');
     const cb=document.createElement('input');
-    cb.type='checkbox';cb.checked=selected;
+    cb.type='checkbox';cb.checked=selected;cb.id='promo-'+promo.id;
     cb.setAttribute('aria-label','勾选优惠 '+promo.name);
     cb.addEventListener('change',()=>togglePromo(promo.id));
     const body=document.createElement('div');body.className='pbody';
-    const name=document.createElement('div');name.className='pname';
+    const name=document.createElement('label');name.className='pname';name.htmlFor=cb.id;
     name.textContent=promo.name;
     const chip=document.createElement('span');
     const exclusive=promo.group==='main-coupon'||promo.group==='activity'||promo.exclusiveWithGroups;
@@ -344,9 +385,9 @@ function renderPromos(){
       if(prog.met)gap.textContent='已达门槛（适用金额 '+formatMoney(prog.have)+'）';
       else{
         gap.textContent='还差 '+formatMoney(prog.gap)+' 达门槛（适用金额 '+formatMoney(prog.have)+'）';
-        if(state.showHint){
-          const s=topUpSuggestion(state.items,prog.gap);
-          if(s)gap.textContent+='；勾选「'+s.name+'」（'+formatMoney(s.priceCents)+'）即可凑满';
+        if(state.showHint&&(promo.kind!=='shipping'||state.chargeShipping)){
+          const s=topUpSuggestion(state.items,prog.gap,promo);
+          if(s)gap.textContent+='。勾选「'+s.name+'」× '+s.qty+'（增加 '+formatMoney(s.priceCents*s.qty)+'）可达门槛。';
         }
       }
       body.append(gap);
@@ -367,9 +408,13 @@ function renderPromos(){
       +state.notice.conflicts.map(c=>c.name).join('、')+'」互斥，不能同时使用。';
     const btn=document.createElement('button');btn.type='button';
     btn.textContent='替换为「'+state.notice.promo.name+'」';
-    btn.style.marginLeft='10px';
+    btn.id='replace-promo';
     btn.addEventListener('click',()=>replaceWith(state.notice.promo.id));
-    notice.append(text,btn);
+    const keep=document.createElement('button');keep.type='button';keep.textContent='保留原券';
+    keep.addEventListener('click',()=>{
+      const id=state.notice.promo.id;state.notice=null;renderAll();$('promo-'+id).focus();
+    });
+    notice.append(text,btn,keep);
   }else{notice.className='notice';notice.textContent='';}
 }
 function renderSummary(){
@@ -391,10 +436,18 @@ function renderSummary(){
   const saved=r.discount+(state.chargeShipping&&r.shipping===0&&r.subtotal>0?SHIPPING_CENTS:0);
   $('saved').textContent=saved>0?'本次共优惠 '+formatMoney(saved)+'。':'尚未使用任何优惠。';
 }
-function renderAll(){renderCart();renderPromos();renderSummary();}
+function renderAll(){
+  const active=document.activeElement;
+  renderCart();renderPromos();renderSummary();
+  if(!active||active===document.body||active.isConnected)return;
+  const replacement=active.id&&$(active.id);
+  if(replacement&&!replacement.disabled){replacement.focus({preventScroll:true});return}
+  if(active.dataset.item)$(active.id.startsWith('inc-')?'dec-'+active.dataset.item:'inc-'+active.dataset.item).focus({preventScroll:true});
+}
+$('undo-best').addEventListener('click',undoBest);
 $('best-btn').addEventListener('click',applyBest);
 $('opt-shipping').addEventListener('change',e=>{
-  state.chargeShipping=e.target.checked;
+  clearBest();state.chargeShipping=e.target.checked;
   announce('运费'+(state.chargeShipping?'已计入':'已关闭')+'，应付 '+formatMoney(currentResult().payable)+'。');
   renderAll();
 });
