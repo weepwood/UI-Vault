@@ -18,6 +18,7 @@ export function enterText(input,value){
 // 与工作台同源的模块 Promise。只有触发具体入口后才等待对应模块，不猜测磁盘或事件循环时间。
 const panelImports={
   '#preview-info':'loadProjectDialog',
+  '.motion-source':'loadProjectDialog',
   '#preview-search':'loadSearchPanel',
   '#settings-open':'loadSettingsPanel',
   '#preview-parameters':'loadParameterDock',

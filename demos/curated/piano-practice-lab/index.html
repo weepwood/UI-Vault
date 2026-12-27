@@ -12,13 +12,13 @@
 可调交互：曲目在 PIECES，指法序列在 SEQUENCE_POOL，小节池在 SECTION_POOL，
 课时包在 PACKAGES，附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
 */
-:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#7a7264;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#62594f;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
 h1{font-size:26px;margin:0 0 6px}
 .lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -63,7 +63,10 @@ tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .stage.now{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
 .log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
-.keyboard{position:relative;display:flex;border:1px solid var(--ink);border-radius:0 0 12px 12px;overflow:hidden;background:#fff}
+.keyboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));row-gap:12px}
+.octave{position:relative;display:flex;min-width:0;border:1px solid var(--ink);border-radius:0 0 8px 8px;overflow:hidden;background:#fff}
+.key:focus-visible{outline:3px solid #1657c0;outline-offset:-3px}
+.key.black:focus-visible{outline-color:#f7cc6a}
 .key{position:relative;flex:1;height:170px;border:none;border-right:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;padding-bottom:8px}
 .key:last-child{border-right:none}
 .key .note{font-size:11px;color:var(--muted)}
@@ -71,7 +74,7 @@ tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .key.target{background:var(--accent-soft);box-shadow:inset 0 -6px 0 var(--accent)}
 .key.target .finger{display:block}
 .key.hit{background:var(--ok-soft)}
-.key.black{position:absolute;top:0;width:4.2%;height:104px;background:#26221d;color:#fff;z-index:2;border-radius:0 0 6px 6px;transform:translateX(-50%);justify-content:flex-end;padding-bottom:6px}
+.key.black{position:absolute;top:0;width:max(25px,8.4%);height:104px;background:#26221d;color:#fff;z-index:2;border-radius:0 0 6px 6px;transform:translateX(-50%);justify-content:flex-end;padding-bottom:6px}
 .key.black .note{color:#cfc8ba}
 .key.black.target{background:#5a231c;box-shadow:inset 0 -6px 0 var(--accent)}
 .beats{display:flex;gap:10px;align-items:center;margin:10px 0}
@@ -81,7 +84,7 @@ tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .bpm{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}.key{height:132px}.key.black{height:82px}}
+@media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}.key{height:132px}.key.black{height:82px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -110,7 +113,8 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 </section>
 <section class="panel" aria-labelledby="h-keys">
 <h2 id="h-keys">2 · 虚拟键盘指法练习</h2>
-<div class="keyboard" id="keyboard" role="group" aria-label="虚拟钢琴键盘示意，两组八度"></div>
+<div class="keyboard" id="keyboard" role="group" aria-label="虚拟钢琴键盘示意，两组八度" aria-describedby="piano-help"></div>
+<p class="hint" id="piano-help">左右键移动焦点，Home 和 End 跳到两端，按回车或空格确认。窄屏按八度分行。</p>
 <p class="hint" id="seq-hint"></p>
 <div class="row">
 <button class="act" type="button" id="seq-reset">重练本条序列</button>
@@ -267,7 +271,53 @@ function onSlotKeydown(ev){const grid=ev.currentTarget.closest(".slots");const b
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
 function renderPieces(){$("key-chips").innerHTML=KEY_SIGS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.keySig===s)+'" data-keysig="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-keysig]").forEach(b=>b.addEventListener("click",()=>setKeySig(b.dataset.keysig)));const list=sortPieces(filterPieces());$("books").innerHTML=list.length?list.map(b=>'<button type="button" class="option" aria-pressed="'+(state.pieceId===b.id)+'" data-piece="'+b.id+'"><b>'+escapeHtml(b.name)+"</b><span>"+b.keySig+" · "+b.level+" · 共 "+b.sectionCount+" 节 · 建议 "+b.bpm+" BPM</span><span>评分 "+b.rating.toFixed(1)+" · 学员 "+b.learners+" · 单节陪练 "+formatMoney(b.priceCents)+" · "+escapeHtml(b.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的曲目，请放宽条件。</p>';document.querySelectorAll("[data-piece]").forEach(b=>b.addEventListener("click",()=>selectPiece(b.dataset.piece)));const cur=pieceById(state.pieceId);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.keySig+" · "+cur.level+"）"+(list.some(b=>b.id===cur.id)?"":"；不在当前筛选结果中，预约陪练将被拦截。");}
-function renderKeyboard(){const target=targetNote();const whiteW=100/WHITE_NOTES.length;let html=WHITE_NOTES.map(note=>'<button type="button" class="key'+(target&&target.note===note?" target":"")+(state.lastHit===note?" hit":"")+'" data-note="'+note+'" aria-label="琴键 '+note+(target&&target.note===note?"，目标键，"+target.finger+" 指":"")+'"><span class="finger">'+(target&&target.note===note?target.finger:"")+'</span><span class="note">'+note+"</span></button>").join("");html+=BLACK_NOTES.map(b=>'<button type="button" class="key black'+(target&&target.note===b.note?" target":"")+(state.lastHit===b.note?" hit":"")+'" style="left:'+((b.after+1)*whiteW)+'%" data-note="'+b.note+'" aria-label="琴键 '+b.note+(target&&target.note===b.note?"，目标键，"+target.finger+" 指":"")+'"><span class="finger">'+(target&&target.note===b.note?target.finger:"")+'</span><span class="note">'+b.note+"</span></button>").join("");$("keyboard").innerHTML=html;$("keyboard").querySelectorAll("[data-note]").forEach(b=>b.addEventListener("click",()=>pressKey(b.dataset.note)));const seq=sequenceOf(pieceById(state.pieceId));$("seq-hint").textContent=target?"指法序列第 "+(state.seqIndex+1)+"/"+seq.length+" 个：目标 "+target.note+"（"+target.finger+" 指，朱红标记）；已对 "+state.seqCorrect+" 个，错音 "+state.seqWrong+" 次。":"指法序列已完成：共 "+state.seqCorrect+" 个正确、"+state.seqWrong+" 次错音，可重练或自由弹奏。";$("sound").textContent="声音："+(state.sound?"开":"关");$("sound").setAttribute("aria-pressed",state.sound);}
+// 只挂载一次，练习状态变化时保留键盘与触屏的焦点。
+function mountKeyboard(){
+  const host=$("keyboard"),buttons=[];
+  function append(row,note,left){
+    const button=document.createElement("button");
+    button.type="button";button.className=left==null?"key":"key black";
+    if(left!=null)button.style.left=left+"%";
+    button.dataset.note=note;button.tabIndex=buttons.length?-1:0;
+    const finger=document.createElement("span"),label=document.createElement("span");
+    finger.className="finger";label.className="note";label.textContent=note;
+    button.append(finger,label);
+    button.addEventListener("click",()=>pressKey(note));
+    row.append(button);buttons.push(button);
+  }
+  for(let start=0;start<WHITE_NOTES.length;start+=7){
+    const row=document.createElement("div");row.className="octave";
+    const notes=WHITE_NOTES.slice(start,start+7);
+    notes.forEach((note,i)=>{
+      append(row,note);
+      const black=BLACK_NOTES.find(key=>key.after===start+i);
+      if(black)append(row,black.note,(i+1)*100/notes.length);
+    });
+    host.append(row);
+  }
+  host.addEventListener("focusin",event=>{
+    if(buttons.includes(event.target))buttons.forEach(key=>{key.tabIndex=key===event.target?0:-1});
+  });
+  host.addEventListener("keydown",event=>{
+    if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+    const i=buttons.indexOf(event.target);
+    const destination={Home:0,End:buttons.length-1,ArrowLeft:i-1,ArrowRight:i+1};
+    if(i<0||!Object.hasOwn(destination,event.key))return;
+    event.preventDefault();
+    buttons[Math.max(0,Math.min(buttons.length-1,destination[event.key]))].focus();
+  });
+}
+function renderKeyboard(){
+  const target=targetNote();
+  if(!$("keyboard").childElementCount)mountKeyboard();
+  for(const key of $("keyboard").querySelectorAll("[data-note]")){
+    const note=key.dataset.note,isTarget=target?.note===note;
+    key.classList.toggle("target",isTarget);
+    key.classList.toggle("hit",state.lastHit===note);
+    key.setAttribute("aria-label","琴键 "+note+(isTarget?"，目标键，"+target.finger+" 指":""));
+    key.querySelector(".finger").textContent=isTarget?target.finger:"";
+  }
+  const seq=sequenceOf(pieceById(state.pieceId));$("seq-hint").textContent=target?"指法序列第 "+(state.seqIndex+1)+"/"+seq.length+" 个：目标 "+target.note+"（"+target.finger+" 指，朱红标记）；已对 "+state.seqCorrect+" 个，错音 "+state.seqWrong+" 次。":"指法序列已完成：共 "+state.seqCorrect+" 个正确、"+state.seqWrong+" 次错音，可重练或自由弹奏。";$("sound").textContent="声音："+(state.sound?"开":"关");$("sound").setAttribute("aria-pressed",state.sound);}
 function renderBeats(){$("bpm-label").textContent=state.bpm+" BPM";let html="";for(let i=1;i<=state.beatsPerBar;i++)html+='<span class="beat'+(i===1?" accent":"")+(state.beat===i?" on":"")+'">'+i+"</span>";$("beats").innerHTML=html;$("beat-hint").textContent="拍号 "+state.beatsPerBar+(state.beatsPerBar===6?"/8":"/4")+"，当前第 "+(state.beat||"—")+" 拍，累计 "+state.beatTotal+" 拍"+(REDUCED?"（减少动效：静态计数，手动下一拍推进）":"")+"；粗边为重音拍。";$("metro").textContent=state.metroOn?"停止节拍器":"启动节拍器";$("metro").setAttribute("aria-pressed",state.metroOn);}
 function renderSections(){const piece=pieceById(state.pieceId);const p=sectionProgress();const cur=currentSection();const done=doneSet(piece.id);let html='<h3>音阶小节进度</h3><p class="hint">'+escapeHtml(piece.name)+' 小节：已完成 '+p.done+"/"+p.total+' 节，进度 '+p.pct+'%。虚线框为当前小节。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="曲目小节进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';sectionsOf(piece).forEach((ch,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-section="'+i+'" aria-label="音阶小节 '+escapeHtml(ch)+"，"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+'"><b>'+escapeHtml(ch)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+"</span></button>";});html+="</div>";$("sections-area").innerHTML=html;document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click",()=>toggleSection(Number(b.dataset.section))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(piece.id);$("checkin-hint").textContent="须先勾选至少一个音阶小节才能打卡；本曲目已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
 function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}

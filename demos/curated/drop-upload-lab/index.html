@@ -16,7 +16,7 @@
   color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
-  --line:#d8e0e6; --accent:#0f62fe; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
+  --line:#d8e0e6; --accent:#1059db; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
 }
 @media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27}.btn.primary{color:#19212b}}
@@ -36,7 +36,7 @@ h1{font-size:20px;margin:0}
 .stage h2{font-size:13px;margin:0 0 4px}
 .stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .dropzone{border:1px dashed var(--muted);border-radius:16px;background:var(--panel);padding:30px 18px;text-align:center;transition:border-color .15s ease,background .15s ease}
-.dropzone:hover{border-color:var(--accent)}
+.dropzone:hover,.dropzone:focus-within{border-color:var(--accent)}
 .dropzone.is-dragging{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
 .dropzone svg{width:34px;height:34px;color:var(--accent)}
 .dropzone .dz-title{font-weight:650;margin:8px 0 4px}
@@ -112,18 +112,17 @@ footer a{color:var(--accent)}
       <h2 id="stage-title">上传区</h2>
       <p class="note">支持图片、PDF、文本、CSV、JSON、ZIP、MP4/MOV；单文件上限与并发数在右侧可调。重复文件（同名同大小）会被拒绝并说明原因。</p>
 
-      <div class="dropzone" id="dropzone" role="button" tabindex="0"
-           aria-label="拖放区：把文件拖到这里，或按回车选择文件">
+      <div class="dropzone" id="dropzone" role="group" aria-labelledby="drop-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <p class="dz-title">把文件拖到这里，或点击选择</p>
-        <p class="dz-hint">也可以复制文件后在本页粘贴。键盘聚焦本区域后按 <kbd>Enter</kbd> / <kbd>空格</kbd> 打开选择框。</p>
+        <p class="dz-title" id="drop-title">把文件拖到这里，或点击选择</p>
+        <p class="dz-hint">也可以复制文件后在本页粘贴。聚焦「选择文件」后按 <kbd>Enter</kbd> / <kbd>空格</kbd> 打开选择框。</p>
         <p class="dz-count" id="drag-count">松手即可加入队列</p>
         <div class="dz-actions">
           <button type="button" class="btn primary" id="pick-btn">选择文件</button>
           <button type="button" class="btn" id="demo-btn">加入演示文件</button>
         </div>
       </div>
-      <input class="sr-only" type="file" id="file-input" multiple
+      <input hidden type="file" id="file-input" multiple
              accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.txt,.md,.csv,.json,.zip,.mp4,.mov"
              aria-label="选择要加入队列的文件">
       <p class="sim-note">本地模拟：只读取文件名、大小与类型做校验，不读取内容、不真正上传。演示文件为虚构条目，其中一个会模拟失败一次，点「重试」可继续。</p>
@@ -464,12 +463,6 @@ document.addEventListener('paste', (event) => {
 dropzone.addEventListener('click', (event) => {
   if (event.target.closest('button')) return;
   fileInput.click();
-});
-dropzone.addEventListener('keydown', (event) => {
-  if ((event.key === 'Enter' || event.key === ' ') && event.target === dropzone) {
-    event.preventDefault();
-    fileInput.click();
-  }
 });
 document.getElementById('pick-btn').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {

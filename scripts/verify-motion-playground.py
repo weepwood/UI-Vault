@@ -129,10 +129,16 @@ def verify(page, origin, output):
     expect(dock.locator("input[aria-label='单片时长']")).to_have_value("118")
     dock.get_by_role("button", name="恢复默认").click()
     expect(frame.locator("#readout")).to_contain_text("先看清")
-    dock.locator(".motion-source").click()
-    expect(page.locator("#dialog-source .source-view")).to_contain_text("buildReel")
-    page.keyboard.press("Escape")
-    expect(dock.locator(".motion-source")).to_be_focused()
+    for attempt in range(2):
+        dock.locator(".motion-source").click()
+        expect(page.locator("#tab-source")).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#dialog-source")).to_be_visible()
+        expect(page.locator("#dialog-source .source-view")).to_contain_text("buildReel")
+        if attempt == 0:
+            page.locator("#tab-overview").click()
+            expect(page.locator("#dialog-overview")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dock.locator(".motion-source")).to_be_focused()
     dock.locator(".motion-files").click()
     data = {"format": "ui-vault-demo-parameters", "version": 1, "assetId": "split-flap-display",
             "values": {"text": "确认应用", "step": 80, "hold": 2500, "stagger": 40, "ink": "#ffffff"}}

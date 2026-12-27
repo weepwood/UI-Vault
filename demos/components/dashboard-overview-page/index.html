@@ -44,7 +44,7 @@ th{color:var(--muted);font-size:12px;font-weight:700}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tr:last-child td{border-bottom:0}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:light-dark(#e3ede4,#31453a);color:var(--accent)}
-.pill.warn{background:light-dark(#fdeeda,#4d3a1d);color:light-dark(#9a6206,#f2c879)}
+.pill.warn{background:light-dark(#fdeeda,#4d3a1d);color:light-dark(#875303,#f2c879)}
 .feed{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .feed li{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--rule)}
 .feed li:last-child{border-bottom:0}
@@ -117,7 +117,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
   </div>
   <section class="panel" id="orders" aria-labelledby="tbl-h">
     <h2 id="tbl-h">最近订单</h2><p class="hint">最近 5 笔订单（虚构数据），状态用文字徽标而非仅靠颜色区分</p>
-    <div class="tablewrap"><table>
+    <div class="tablewrap" tabindex="0" role="region" aria-labelledby="tbl-h"><table>
       <thead><tr><th>订单号</th><th>客户</th><th>商品</th><th>状态</th><th class="num">金额</th></tr></thead>
       <tbody>
         <tr><td>#8856</td><td>苏晴</td><td>陶土花器 · 大</td><td><span class="pill">已发货</span></td><td class="num">¥ 328</td></tr>
@@ -132,4 +132,23 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
 </main>
 </div>
 </div>
+<script>
+const area=document.querySelector('.tablewrap');
+function checkWidth(){
+  area.tabIndex=area.scrollWidth>area.clientWidth+1?0:-1;
+}
+const sizes=new ResizeObserver(checkWidth);
+sizes.observe(area);
+sizes.observe(area.querySelector('table'));
+checkWidth();
+area.addEventListener('keydown',event=>{
+  if(event.target!==area||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+  if(area.scrollWidth<=area.clientWidth+1)return;
+  const step=Math.max(72,Math.floor(area.clientWidth*.6));
+  const target={ArrowLeft:area.scrollLeft-step,ArrowRight:area.scrollLeft+step,Home:0,End:area.scrollWidth};
+  if(!Object.hasOwn(target,event.key))return;
+  event.preventDefault();
+  area.scrollLeft=target[event.key];
+});
+</script>
 </body></html>

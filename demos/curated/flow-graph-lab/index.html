@@ -10,7 +10,7 @@
    布局：桌面画布 + 320px 侧栏，860px 以下堆叠；节点固定 160×76 世界坐标。
    交互：脚本顶部 PARAMS 控制吸附半径、网格步长、缩放范围、历史上限与键盘步长。
    动效：仅按钮与节点阴影短过渡；prefers-reduced-motion 下全部关闭。 */
-:root{--bg:#eef1f5;--panel:#fff;--ink:#17202b;--muted:#647184;--line:#d5dce5;--accent:#2457d6;--accent-soft:#e4ebff;--ok:#087f5b;--danger:#c92a2a;--warn:#b7791f;--start:#087f5b;--task:#2457d6;--condition:#b7791f;--notify:#7048b6;--end:#495057;--radius:14px;--shadow:0 10px 28px rgba(23,32,43,.12)}
+:root{--bg:#eef1f5;--panel:#fff;--ink:#17202b;--muted:#516074;--line:#d5dce5;--accent:#2457d6;--accent-soft:#e4ebff;--ok:#087f5b;--danger:#c92a2a;--warn:#b7791f;--start:#087f5b;--task:#2457d6;--condition:#b7791f;--notify:#7048b6;--end:#495057;--radius:14px;--shadow:0 10px 28px rgba(23,32,43,.12)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}
 :focus-visible{outline:3px solid rgba(36,87,214,.45);outline-offset:2px}
@@ -28,9 +28,9 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--mute
 .canvas-shell{position:relative;min-height:640px;background:#f8fafc;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
 .canvas{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(circle,#cbd5e1 1.15px,transparent 1.15px);background-size:24px 24px}
 .canvas.panning{cursor:grabbing}.canvas.connecting{cursor:crosshair}
-.world{position:absolute;left:0;top:0;width:1120px;height:640px;transform-origin:0 0}
-.edges{position:absolute;inset:0;width:1120px;height:640px;overflow:visible}
-.edge{fill:none;stroke:#718096;stroke-width:2.2;marker-end:url(#arrow)}
+.world{position:absolute;left:0;top:0;width:1240px;height:960px;transform-origin:0 0}
+.edges{position:absolute;inset:0;width:1240px;height:960px;overflow:visible}
+.edge{fill:none;stroke:#718096;stroke-width:2.2;pointer-events:none;marker-end:url(#arrow)}
 .edge.selected{stroke:var(--accent);stroke-width:3.4}.edge.temp{stroke:var(--accent);stroke-dasharray:7 6}.edge.temp.invalid{stroke:var(--danger)}
 .edge-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}.edge-hit:focus{outline:none}.edge-hit:focus-visible{stroke:rgba(36,87,214,.25)}
 .edge-label{font-size:12px;fill:var(--muted);paint-order:stroke;stroke:#f8fafc;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
@@ -40,9 +40,21 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--mute
 .node .kind{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.02em}
 .node .dot{width:9px;height:9px;border-radius:50%;background:var(--task)}.node[data-kind="start"] .dot{background:var(--start)}.node[data-kind="condition"] .dot{background:var(--condition)}.node[data-kind="notify"] .dot{background:var(--notify)}.node[data-kind="end"] .dot{background:var(--end)}
 .node .label{font-weight:720;line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node .desc{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.port{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:#8496ab;box-shadow:0 0 0 1.5px #8496ab;transform:translateY(-50%);padding:0;z-index:3;touch-action:none}
-.port.in{left:-11px}.port.out{right:-11px;background:var(--accent);box-shadow:0 0 0 1.5px var(--accent)}
-.port:hover,.port:focus-visible{transform:translateY(-50%) scale(1.18)}.port.pending{background:var(--ok);box-shadow:0 0 0 5px rgba(8,127,91,.22)}
+.canvas-shell.stacked{min-height:720px}
+.canvas-shell.stacked .canvas-tip{display:none}
+.port{position:absolute;top:50%;width:var(--hit);height:var(--hit);padding:0;transform:translateY(-50%);background:transparent;border:0;border-radius:50%;z-index:3;display:grid;place-items:center;touch-action:none;cursor:crosshair}
+.port.in{left:var(--offset);--port:#687b93}
+.port.out{right:var(--offset);--port:var(--accent)}
+.port::before{content:"";width:var(--marker);height:var(--marker);border:2px solid #fff;border-radius:50%;background:var(--port);box-shadow:0 0 0 1.5px var(--port)}
+.port:hover::before,.port:focus-visible::before{transform:scale(1.15)}
+.port.pending::before{background:var(--ok);box-shadow:0 0 0 6px rgba(8,127,91,.25)}
+.stacked .port{left:50%;right:auto;transform:translateX(-50%)}
+.stacked .port.in{top:var(--offset)}
+.stacked .port.out{top:auto;bottom:var(--offset)}
+.stacked .node{display:flex;flex-direction:column;justify-content:center;padding:7px 13px}
+.stacked .node .kind{font-size:11px}
+.stacked .node .label{font-size:16px}
+.stacked .node .desc{font-size:12px}
 .canvas-hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:11px;padding:6px;z-index:5}
 .canvas-hud .btn{min-height:34px;padding:5px 9px}.zoom-read{min-width:52px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
 .canvas-tip{position:absolute;right:12px;top:12px;max-width:330px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:11px;padding:8px 11px;color:var(--muted);font-size:13px;z-index:5}
@@ -61,16 +73,16 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <header>
     <div>
       <h1>流程图节点连线</h1>
-      <p class="lede">虚构审批流程：拖节点排布，从右侧端口拉线到目标节点建边。重复边、自环与成环会被拒绝并说明原因；删除、建边和移动都可撤销。</p>
+      <p class="lede">虚构审批流程：拖节点排布，从蓝色端口拉线到目标节点建边。重复边、自环与成环会被拒绝并说明原因；删除、建边和移动都可撤销。</p>
     </div>
     <span class="badge">手工精选 · draft</span>
   </header>
 
-  <div class="toolbar" aria-label="流程图工具栏">
+  <div class="toolbar" role="group" aria-label="流程图工具栏">
     <div class="group">
       <select class="tool-select" id="newKind" aria-label="新节点类型">
         <option value="task">审批节点</option><option value="condition">条件节点</option><option value="notify">通知节点</option>
@@ -93,14 +105,14 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
     <section class="canvas-shell" aria-label="审批流程画布">
       <div class="canvas" id="canvas" tabindex="0" role="application" aria-label="流程图画布。拖动空白处平移，滚轮缩放；节点可聚焦后用方向键移动。">
         <div class="world" id="world">
-          <svg class="edges" id="edges" viewBox="0 0 1120 640" aria-label="流程连线">
+          <svg class="edges" id="edges" viewBox="0 0 1240 960" aria-label="流程连线">
             <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#718096"></path></marker></defs>
             <g id="edgeLayer"></g><g id="tempLayer"></g>
           </svg>
           <div id="nodeLayer"></div>
         </div>
       </div>
-      <div class="canvas-tip">从节点右侧蓝点拉线，靠近目标左侧端口会吸附；绿框可连接，红框会说明拒绝原因。双指可缩放平移。</div>
+      <div class="canvas-tip">从节点蓝点拉线，靠近目标灰点会吸附；绿框可连接，红框会说明拒绝原因。双指可缩放平移。</div>
       <div class="canvas-hud" aria-label="画布缩放">
         <button class="btn" id="zoomOut" type="button" aria-label="缩小画布">−</button>
         <span class="zoom-read" id="zoomRead">100%</span>
@@ -117,7 +129,7 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
           <div class="stat"><b id="edgeCount">0</b><span>连线</span></div>
           <div class="stat"><b id="historyCount">0</b><span>可撤销</span></div>
         </div>
-        <p class="status" id="status" style="margin-top:11px">流程已载入。拖动节点，或从右侧端口拉线。</p>
+        <p class="status" id="status" style="margin-top:11px">流程已载入。拖动节点，或从蓝色端口拉线。</p>
         <div class="field"><label for="rename">选中节点名称</label><input id="rename" type="text" maxlength="24" placeholder="先选中一个节点" disabled></div>
       </section>
       <section class="card">
@@ -142,20 +154,28 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
 
   <footer>独立重实现，未复制源码、未引入依赖；节点、边、端口与缩放平移的交互方向参考 <a href="https://github.com/xyflow/xyflow" target="_blank" rel="noreferrer">React Flow（xyflow）</a>，上游为 MIT 许可证。流程与人员均为虚构演示数据，不保存、不外发。</footer>
   <p class="sr-only" id="live" aria-live="polite"></p>
-</div>
+</main>
 <script>
 'use strict';
-const PARAMS={nodeWidth:160,nodeHeight:76,worldWidth:1120,worldHeight:640,grid:10,minZoom:.35,maxZoom:1.8,historyLimit:60,keyboardStep:10,fineStep:1};
+const PARAMS={nodeWidth:160,nodeHeight:76,worldWidth:1240,worldHeight:960,grid:10,minZoom:.35,maxZoom:1.8,historyLimit:60,keyboardStep:10,fineStep:1};
 const KIND={start:'开始',task:'审批',condition:'条件',notify:'通知',end:'结束'};
-const initialGraph=()=>({
+// 仅为未挪动的初始节点换行。手工编辑过位置的画布保留原坐标。
+function layoutExample(g,stacked){
+  g.stacked=stacked;
+  const wide=[[24,282],[228,282],[432,152],[636,282],[840,152],[840,412],[1044,412]];
+  const tall=[[570,36],[570,166],[570,296],[570,426],[448,556],[570,686],[570,816]];
+  g.nodes.forEach((node,i)=>{[node.x,node.y]=(stacked?tall:wide)[i]});
+  return g;
+}
+const initialGraph=()=>layoutExample({
   nodes:[
-    {id:'start',kind:'start',label:'提交申请',desc:'申请人发起',x:30,y:262},
-    {id:'form',kind:'task',label:'填写申请单',desc:'金额与事由',x:215,y:262},
-    {id:'manager',kind:'task',label:'直属主管审批',desc:'一级审批',x:400,y:132},
-    {id:'condition',kind:'condition',label:'金额判断',desc:'是否超过 5000',x:585,y:262},
-    {id:'finance',kind:'task',label:'财务复核',desc:'大额加签',x:770,y:132},
-    {id:'notify',kind:'notify',label:'通知申请人',desc:'站内信与邮件',x:770,y:392},
-    {id:'end',kind:'end',label:'归档结束',desc:'流程关闭',x:585,y:392}
+    {id:'start',kind:'start',label:'提交申请',desc:'申请人发起'},
+    {id:'form',kind:'task',label:'填写申请单',desc:'金额与事由'},
+    {id:'manager',kind:'task',label:'直属主管审批',desc:'一级审批'},
+    {id:'condition',kind:'condition',label:'金额判断',desc:'是否超过 5000'},
+    {id:'finance',kind:'task',label:'财务复核',desc:'大额加签'},
+    {id:'notify',kind:'notify',label:'通知申请人',desc:'站内信与邮件'},
+    {id:'end',kind:'end',label:'归档结束',desc:'流程关闭'}
   ],
   edges:[
     {id:'e-start-form',source:'start',target:'form',label:''},
@@ -166,11 +186,11 @@ const initialGraph=()=>({
     {id:'e-finance-notify',source:'finance',target:'notify',label:'通过'},
     {id:'e-notify-end',source:'notify',target:'end',label:''}
   ]
-});
+},document.getElementById('canvas').clientWidth<680);
 let graph=initialGraph();
 let selected={type:'node',id:'manager'};
-let viewport={x:0,y:0,k:1};
-let undoStack=[],redoStack=[],nodeSerial=1,pendingSource=null,suppressPortClickUntil=0;
+let viewport={x:0,y:0,k:1},minScale=PARAMS.minZoom;
+let undoStack=[],redoStack=[],nodeSerial=1,pendingSource=null;
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),nodeLayer=$('nodeLayer'),edgeLayer=$('edgeLayer'),tempLayer=$('tempLayer');
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -184,7 +204,12 @@ function snapshot(){return {graph:clone(graph),selected:clone(selected)};}
 function pushHistory(){
   undoStack.push(snapshot());if(undoStack.length>PARAMS.historyLimit)undoStack.shift();redoStack=[];
 }
-function restore(state){graph=clone(state.graph);selected=clone(state.selected);pendingSource=null;render();}
+function restore(state){
+  const stacked=graph.stacked;
+  graph=clone(state.graph);selected=clone(state.selected);pendingSource=null;
+  if(stacked!==graph.stacked||(!graph.placed&&graph.stacked!==(canvas.clientWidth<680)))fitView(false);
+  else render();
+}
 function undo(){
   if(!undoStack.length){announce('没有可撤销的操作。');return;}
   redoStack.push(snapshot());restore(undoStack.pop());announce('已撤销上一步，节点与连线已恢复。','ok');
@@ -213,7 +238,7 @@ function validateConnection(sourceId,targetId){
 }
 function connectNodes(sourceId,targetId){
   const check=validateConnection(sourceId,targetId);
-  if(!check.ok){announce('连接被拒绝：'+check.reason,'error');return false;}
+  if(!check.ok){render();announce('连接被拒绝：'+check.reason,'error');return false;}
   pushHistory();
   const edge={id:'e-'+sourceId+'-'+targetId+'-'+Date.now().toString(36),source:sourceId,target:targetId,label:''};
   graph.edges.push(edge);selected={type:'edge',id:edge.id};pendingSource=null;render();
@@ -228,7 +253,7 @@ function deleteSelected(){
   }
   const node=nodeById(selected.id);if(!node)return;
   const removedEdges=graph.edges.filter(edge=>edge.source===node.id||edge.target===node.id).length;
-  pushHistory();graph.nodes=graph.nodes.filter(item=>item.id!==node.id);
+  pushHistory();graph.placed=true;graph.nodes=graph.nodes.filter(item=>item.id!==node.id);
   graph.edges=graph.edges.filter(edge=>edge.source!==node.id&&edge.target!==node.id);
   selected=graph.nodes[0]?{type:'node',id:graph.nodes[0].id}:null;pendingSource=null;render();
   announce('已删除节点「'+node.label+'」及相连的 '+removedEdges+' 条连线，可撤销恢复。','ok');
@@ -246,9 +271,25 @@ function topoOrder(){
   }
   return order.length===graph.nodes.length?order:null;
 }
-function portPoint(node,side){return {x:node.x+(side==='out'?PARAMS.nodeWidth:0),y:node.y+PARAMS.nodeHeight/2};}
+function portPoint(node,side){
+  return graph.stacked
+    ? {x:node.x+PARAMS.nodeWidth/2,y:node.y+(side==='out'?PARAMS.nodeHeight:0)}
+    : {x:node.x+(side==='out'?PARAMS.nodeWidth:0),y:node.y+PARAMS.nodeHeight/2};
+}
+function bypass(from,to){
+  return graph.stacked&&Math.abs(from.x-to.x)<100&&to.y-from.y>PARAMS.nodeHeight*2;
+}
 function edgePath(from,to){
-  const bend=Math.max(52,Math.abs(to.x-from.x)*.42);
+  if(graph.stacked){
+    const d=Math.max(24,Math.abs(to.y-from.y)*.45);
+    if(bypass(from,to)){
+      const lane=Math.max(from.x,to.x)+108;
+      return 'M'+from.x+' '+from.y+' C'+from.x+' '+(from.y+36)+','+lane+' '+(from.y+8)+','+lane+' '+(from.y+50)+
+        ' L'+lane+' '+(to.y-50)+' C'+lane+' '+(to.y-8)+','+to.x+' '+(to.y-36)+','+to.x+' '+to.y;
+    }
+    return 'M'+from.x+' '+from.y+' C'+from.x+' '+(from.y+d)+','+to.x+' '+(to.y-d)+','+to.x+' '+to.y;
+  }
+  const bend=Math.max(20,Math.abs(to.x-from.x)*.42);
   return 'M'+from.x+' '+from.y+' C'+(from.x+bend)+' '+from.y+','+(to.x-bend)+' '+to.y+','+to.x+' '+to.y;
 }
 function svgEl(name,attrs={}){
@@ -270,7 +311,8 @@ function renderEdges(temp=null){
     edgeLayer.append(hit,path);
     if(edge.label){
       const from=portPoint(source,'out'),to=portPoint(target,'in');
-      const text=svgEl('text',{x:(from.x+to.x)/2,y:(from.y+to.y)/2-8,class:'edge-label','text-anchor':'middle'});
+      const x=bypass(from,to)?Math.max(from.x,to.x)+108:(from.x+to.x)/2;
+      const text=svgEl('text',{x,y:(from.y+to.y)/2+(graph.stacked?4:-8),class:'edge-label','text-anchor':'middle'});
       text.textContent=edge.label;edgeLayer.append(text);
     }
   }
@@ -295,14 +337,31 @@ function renderNodes(){
     const portIn=document.createElement('button');portIn.type='button';portIn.className='port in';portIn.dataset.port='in';portIn.dataset.nodeId=node.id;
     portIn.setAttribute('aria-label',node.label+' 的输入端口');
     const portOut=document.createElement('button');portOut.type='button';portOut.className='port out'+(pendingSource===node.id?' pending':'');portOut.dataset.port='out';portOut.dataset.nodeId=node.id;
+    portOut.setAttribute('aria-pressed',String(pendingSource===node.id));
     portOut.setAttribute('aria-label',node.label+' 的输出端口，按 Enter 开始连线');
     el.append(kind,label,desc,portIn,portOut);nodeLayer.append(el);
   }
 }
-function render(){
+function applyViewport(){
   world.style.transform='translate('+viewport.x+'px,'+viewport.y+'px) scale('+viewport.k+')';
   $('zoomRead').textContent=Math.round(viewport.k*100)+'%';
+}
+function render(){
+  const focus=document.activeElement;
+  const edge=focus?.dataset?.edgeId,node=focus?.dataset?.nodeId,port=focus?.dataset?.port;
+  canvas.parentElement.classList.toggle('stacked',graph.stacked);
+  // 命中区按屏幕像素下限换算，标记仍随节点缩放。向内收，避免两相邻端口重叠。
+  const hit=Math.max(24,26/viewport.k);
+  world.style.setProperty('--hit',hit+'px');
+  world.style.setProperty('--offset',-Math.min(19,hit/2)+'px');
+  world.style.setProperty('--marker',Math.max(14,Math.min(21,12/viewport.k))+'px');
+  applyViewport();
   renderEdges();renderNodes();
+  if(edge||node){
+    const replacement=edge ? edgeLayer.querySelector('[data-edge-id="'+edge+'"]')
+      : nodeLayer.querySelector('.node[data-node-id="'+node+'"]'+(port?' .port.'+port:''));
+    (replacement||canvas).focus({preventScroll:true});
+  }
   $('nodeCount').textContent=graph.nodes.length;$('edgeCount').textContent=graph.edges.length;$('historyCount').textContent=undoStack.length;
   $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;$('deleteSelected').disabled=!selected;
   const rename=$('rename'),selectedNode=selected&&selected.type==='node'?nodeById(selected.id):null;
@@ -343,11 +402,13 @@ let drag=null;const activePointers=new Map();let pinch=null;
 function beginHistoryOnce(state){if(!state.historyPushed){pushHistory();state.historyPushed=true;}}
 canvas.addEventListener('pointerdown',event=>{
   if(event.button!==undefined&&event.button!==0)return;
+  // 输入端口和边使用原生 click。交给画布捕获会让快速两点连线丢失第二次点击。
+  if(event.target.closest('.port.in,.edge-hit')&&!activePointers.size)return;
   activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(activePointers.size===2){
     const points=[...activePointers.values()];
     pinch={distance:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),center:{x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2},viewport:clone(viewport)};
-    drag=null;clearSnapClasses();renderEdges();canvas.classList.add('panning');return;
+    drag=null;pendingSource=null;clearSnapClasses();render();canvas.classList.remove('connecting');canvas.classList.add('panning');return;
   }
   const port=event.target.closest('.port'),nodeEl=event.target.closest('.node'),point=screenToWorld(event.clientX,event.clientY);
   canvas.setPointerCapture(event.pointerId);
@@ -357,7 +418,7 @@ canvas.addEventListener('pointerdown',event=>{
   }
   if(nodeEl&&!port){
     const node=nodeById(nodeEl.dataset.nodeId);selected={type:'node',id:node.id};
-    drag={type:'node',pointerId:event.pointerId,id:node.id,start:point,origin:{x:node.x,y:node.y},moved:false,historyPushed:false};
+    drag={type:'node',pointerId:event.pointerId,id:node.id,start:point,origin:{x:node.x,y:node.y},moved:false,historyPushed:false,placed:graph.placed};
     render();nodeLayer.querySelector('[data-node-id="'+node.id+'"]')?.focus({preventScroll:true});event.preventDefault();return;
   }
   if(event.target===canvas||event.target===world||event.target.closest('.edges')){
@@ -371,7 +432,7 @@ canvas.addEventListener('pointermove',event=>{
     const points=[...activePointers.values()].slice(0,2),rect=canvas.getBoundingClientRect();
     const distance=Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
     const center={x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
-    const k=Math.max(PARAMS.minZoom,Math.min(PARAMS.maxZoom,pinch.viewport.k*distance/Math.max(1,pinch.distance)));
+    const k=Math.max(minScale,Math.min(PARAMS.maxZoom,pinch.viewport.k*distance/Math.max(1,pinch.distance)));
     const worldAtStart={x:(pinch.center.x-rect.left-pinch.viewport.x)/pinch.viewport.k,y:(pinch.center.y-rect.top-pinch.viewport.y)/pinch.viewport.k};
     viewport={k,x:center.x-rect.left-worldAtStart.x*k,y:center.y-rect.top-worldAtStart.y*k};render();return;
   }
@@ -379,7 +440,7 @@ canvas.addEventListener('pointermove',event=>{
   const point=screenToWorld(event.clientX,event.clientY);
   if(drag.type==='node'){
     const node=nodeById(drag.id),dx=point.x-drag.start.x,dy=point.y-drag.start.y;
-    if(Math.hypot(dx,dy)>2){drag.moved=true;beginHistoryOnce(drag);}
+    if(Math.hypot(dx,dy)>2){drag.moved=true;beginHistoryOnce(drag);graph.placed=true;}
     if(drag.moved){
       node.x=snapValue(drag.origin.x+dx);node.y=snapValue(drag.origin.y+dy);clampNode(node);
       const el=nodeLayer.querySelector('[data-node-id="'+node.id+'"]');
@@ -393,8 +454,9 @@ canvas.addEventListener('pointermove',event=>{
     if(snap){
       const el=nodeLayer.querySelector('[data-node-id="'+snap.node.id+'"]');
       if(el)el.classList.add(check.ok?'snap-target':'snap-invalid');
-      announce(check.ok?'已吸附到「'+snap.node.label+'」，松手即可连接。':'已吸附到「'+snap.node.label+'」，但'+check.reason,check.ok?'ok':'error');
+      if(drag.announced!==drag.candidate)announce(check.ok?'已吸附到「'+snap.node.label+'」，松手即可连接。':'已吸附到「'+snap.node.label+'」，但'+check.reason,check.ok?'ok':'error');
     }
+    drag.announced=drag.candidate;
     renderEdges({sourceId:drag.sourceId,point:snap?snap.port:point,valid:!!snap&&check.ok});
   }else if(drag.type==='pan'){
     const dx=event.clientX-drag.startClient.x,dy=event.clientY-drag.startClient.y;
@@ -408,12 +470,11 @@ function finishPointer(event,cancelled=false){
   if(!drag||drag.pointerId!==event.pointerId)return;
   const finished=drag;drag=null;canvas.classList.remove('panning','connecting');clearSnapClasses();
   if(finished.type==='node'){
-    if(cancelled&&finished.moved){const node=nodeById(finished.id);node.x=finished.origin.x;node.y=finished.origin.y;if(finished.historyPushed)undoStack.pop();}
+    if(cancelled&&finished.moved){const node=nodeById(finished.id);node.x=finished.origin.x;node.y=finished.origin.y;graph.placed=finished.placed;if(finished.historyPushed)undoStack.pop();}
     render();
     if(finished.moved&&!cancelled)announce('已移动节点「'+nodeById(finished.id).label+'」。','ok');
   }else if(finished.type==='connect'){
-    suppressPortClickUntil=Date.now()+250;
-    if(!finished.moved){render();announce('已选择「'+nodeById(finished.sourceId).label+'」为连线起点，再点目标输入端口，或拖线到目标。');return;}
+    if(!cancelled&&!finished.moved){render();announce('已选择「'+nodeById(finished.sourceId).label+'」为连线起点，再点目标输入端口，或拖线到目标。');return;}
     if(cancelled||!finished.candidate){pendingSource=null;render();announce(cancelled?'已取消连线。':'未吸附到目标端口，连线已取消。');return;}
     connectNodes(finished.sourceId,finished.candidate);
   }else if(finished.type==='pan'&&!finished.moved){
@@ -423,7 +484,7 @@ function finishPointer(event,cancelled=false){
 canvas.addEventListener('pointerup',event=>finishPointer(event,false));
 canvas.addEventListener('pointercancel',event=>finishPointer(event,true));
 canvas.addEventListener('click',event=>{
-  const port=event.target.closest('.port');if(!port||Date.now()<suppressPortClickUntil)return;
+  const port=event.target.closest('.port');if(!port)return;
   const node=nodeById(port.dataset.nodeId);selected={type:'node',id:node.id};
   if(port.dataset.port==='out'){
     pendingSource=node.id;render();announce('已选择「'+node.label+'」为连线起点，请点目标节点的输入端口。');return;
@@ -432,34 +493,55 @@ canvas.addEventListener('click',event=>{
   else{render();announce('这是「'+node.label+'」的输入端口，先点来源节点的输出端口。');}
 });
 canvas.addEventListener('wheel',event=>{
+  if(event.ctrlKey||event.metaKey||!event.deltaY)return;
   event.preventDefault();const rect=canvas.getBoundingClientRect();
   zoomAt(event.clientX-rect.left,event.clientY-rect.top,viewport.k*(event.deltaY<0?1.1:.9));
 },{passive:false});
 function zoomAt(screenX,screenY,nextK){
-  const k=Math.max(PARAMS.minZoom,Math.min(PARAMS.maxZoom,nextK));
+  const k=Math.max(minScale,Math.min(PARAMS.maxZoom,nextK));
   const worldPoint={x:(screenX-viewport.x)/viewport.k,y:(screenY-viewport.y)/viewport.k};
   viewport={k,x:screenX-worldPoint.x*k,y:screenY-worldPoint.y*k};render();
 }
 function fitView(announceIt=true){
-  const rect=canvas.getBoundingClientRect(),k=Math.max(PARAMS.minZoom,Math.min(1.05,Math.min(rect.width/PARAMS.worldWidth,rect.height/PARAMS.worldHeight)));
-  viewport={k,x:(rect.width-PARAMS.worldWidth*k)/2,y:(rect.height-PARAMS.worldHeight*k)/2};render();
+  const stacked=canvas.clientWidth<680;
+  if(!graph.placed&&stacked!==graph.stacked)layoutExample(graph,stacked);
+  canvas.parentElement.classList.toggle('stacked',graph.stacked);
+  const {width,height}=canvas.getBoundingClientRect();
+  const top=canvas.parentElement.querySelector('.canvas-tip').offsetHeight+24,bottom=84;
+  const xs=graph.nodes.map(n=>n.x),ys=graph.nodes.map(n=>n.y);
+  if(!xs.length){xs.push(PARAMS.worldWidth/2);ys.push(PARAMS.worldHeight/2)}
+  const left=Math.min(...xs),right=Math.max(...xs)+PARAMS.nodeWidth+(graph.stacked?56:0);
+  const first=Math.min(...ys),last=Math.max(...ys)+PARAMS.nodeHeight;
+  const k=Math.max(.12,Math.min(1.05,(width-40)/(right-left),(height-top-bottom)/(last-first)));
+  minScale=Math.min(k,PARAMS.minZoom);
+  viewport={k,x:(width-(right+left)*k)/2,y:top+(height-top-bottom-(first+last)*k)/2};
+  render();
   if(announceIt)announce('已适配画布，缩放 '+Math.round(k*100)+'%。');
 }
+function revealNode(el){
+  if(!el||drag||pinch)return;
+  const item=el.getBoundingClientRect(),area=canvas.getBoundingClientRect();
+  const delta=(low,high,from,to)=>low<from?from-low:high>to?to-high:0;
+  const dx=delta(item.left,item.right,area.left+16,area.right-16);
+  const dy=delta(item.top,item.bottom,area.top+16,area.bottom-80);
+  if(dx||dy){viewport.x+=dx;viewport.y+=dy;applyViewport()}
+}
+nodeLayer.addEventListener('focusin',event=>revealNode(event.target.closest('.node')));
 function moveSelectedNode(dx,dy){
   if(!selected||selected.type!=='node')return false;
-  const node=nodeById(selected.id);pushHistory();node.x+=dx;node.y+=dy;clampNode(node);render();
+  const node=nodeById(selected.id);pushHistory();graph.placed=true;node.x+=dx;node.y+=dy;clampNode(node);render();
   nodeLayer.querySelector('[data-node-id="'+node.id+'"]')?.focus({preventScroll:true});
   announce('「'+node.label+'」已移动到 ('+Math.round(node.x)+', '+Math.round(node.y)+')。');return true;
 }
 document.addEventListener('keydown',event=>{
   const editing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}
+  if(!editing&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}
   if(event.key==='Escape'){
     if(drag){const pointerId=drag.pointerId;finishPointer({pointerId},true);}
     else if(pendingSource){pendingSource=null;render();announce('已取消待连接状态。');}
     return;
   }
-  if(editing)return;
+  if(editing||event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return;
   const nodeEl=event.target.closest?.('.node');
   if(nodeEl){
     selected={type:'node',id:nodeEl.dataset.nodeId};
@@ -480,11 +562,11 @@ $('addNode').addEventListener('click',()=>{
   const kind=$('newKind').value,rect=canvas.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
   pushHistory();
   const id='node-'+Date.now().toString(36)+'-'+nodeSerial;
-  const node={id,kind,label:KIND[kind]+'节点 '+nodeSerial++,desc:'虚构流程步骤',x:0,y:0};
+  const node={id,kind,label:KIND[kind]+'节点 '+nodeSerial++,desc:'虚构流程步骤'};
   node.x=snapValue(center.x-PARAMS.nodeWidth/2+((nodeSerial%3)-1)*24);node.y=snapValue(center.y-PARAMS.nodeHeight/2+((nodeSerial%3)-1)*18);clampNode(node);
-  graph.nodes.push(node);selected={type:'node',id};render();
+  graph.placed=true;graph.nodes.push(node);selected={type:'node',id};render();
   nodeLayer.querySelector('[data-node-id="'+id+'"]')?.focus({preventScroll:true});
-  announce('已新增「'+node.label+'」，从右侧端口拉线即可接入流程。','ok');
+  announce('已新增「'+node.label+'」，从蓝色端口拉线即可接入流程。','ok');
 });
 $('deleteSelected').addEventListener('click',deleteSelected);
 $('undo').addEventListener('click',undo);$('redo').addEventListener('click',redo);
@@ -498,7 +580,7 @@ $('rename').addEventListener('change',event=>{
   if(!value||value===node.label){event.target.value=node.label;return;}
   pushHistory();node.label=value;render();announce('节点已改名为「'+value+'」。','ok');
 });
-window.addEventListener('resize',()=>render());
+window.addEventListener('resize',()=>{if(!drag&&!pinch)fitView(false)});
 render();requestAnimationFrame(()=>fitView(false));
 </script>
 </body>

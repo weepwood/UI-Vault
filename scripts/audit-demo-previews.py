@@ -1,4 +1,4 @@
-"""Exercise the published local catalog, including alternate versions, inside isolated frames.
+"""Exercise the published local catalog, including alternate versions, embedded or standalone.
 
 Build first. No third-party requests are allowed. This checks initial layout, runtime
 errors and continuous CSS motion, not the appearance of every interaction. Pass
@@ -106,6 +106,233 @@ async def exercise(frame, asset_id):
         assert await table.evaluate("el=>el.scrollLeft>0")
         await table.press("Home")
         assert await table.evaluate("el=>el.scrollLeft===0")
+    elif asset_id == "drop-upload-lab":
+        await frame.evaluate("""()=>{
+            window.picks=0;
+            document.querySelector('#file-input').addEventListener('click', e=>{
+                e.preventDefault();window.picks++;
+            });
+        }""")
+        await frame.locator("#pick-btn").press("Enter")
+        await frame.locator("#pick-btn").press("Space")
+        await frame.locator(".dz-title").click()
+        await frame.locator("#demo-btn").press("Space")
+        await expect(frame.locator(".item").first).to_be_visible()
+        assert await frame.evaluate("picks") == 3
+    elif asset_id == "image-crop-lab":
+        crop = frame.locator("#cropBox")
+        await crop.press("Home")
+        initial = await crop.get_attribute("aria-valuetext")
+        await crop.press("Alt+ArrowRight")
+        assert await crop.get_attribute("aria-valuetext") != initial
+        await crop.press("Home")
+        await expect(crop).to_have_attribute("aria-valuetext", initial)
+        for aspect in ["1:1", "16:9", "3:4"]:
+            await frame.get_by_role("button", name=aspect, exact=True).press("Enter")
+            before = await crop.get_attribute("aria-valuetext")
+            await crop.press("Shift+ArrowUp")
+            assert await crop.get_attribute("aria-valuetext") != before
+            await frame.locator("#confirmBtn").press("Enter")
+            rect = await frame.locator("#previewFrame svg").get_attribute("viewBox")
+            x, y, w, h = map(int, rect.split())
+            a, b = map(int, aspect.split(":"))
+            assert 0 <= x < x + w <= 1200 and 0 <= y < y + h <= 800
+            assert abs(w - h * a / b) <= 1.5, (aspect, rect)
+        await crop.scroll_into_view_if_needed()
+        before = await crop.get_attribute("aria-valuetext")
+        rect = await crop.bounding_box()
+        x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+        await frame.page.mouse.move(x, y)
+        await frame.page.mouse.down()
+        await frame.page.mouse.move(x + 14, y, steps=4)
+        assert await crop.get_attribute("aria-valuetext") != before
+        await frame.page.keyboard.press("Escape")
+        await frame.page.mouse.up()
+        await expect(crop).to_have_attribute("aria-valuetext", before)
+    elif asset_id == "pivot-table-lab":
+        chip = frame.locator('[data-field="region"]')
+        await chip.press("Enter")
+        await expect(chip).to_have_attribute("aria-pressed", "true")
+        await frame.locator('[data-remove="region"]').press("Space")
+        await expect(frame.locator('[data-zone="pool"] [data-field="region"]')).to_be_focused()
+        await chip.press("r")
+        await expect(frame.locator('[data-zone="rows"] [data-field="region"]')).to_be_focused()
+        await chip.click()
+        await expect(chip).to_have_attribute("aria-pressed", "true")
+        await frame.locator('[data-zone="cols"] h2').click()
+        await expect(frame.locator('[data-zone="cols"] [data-field="region"]')).to_be_focused()
+    elif asset_id == "frame-design-lab":
+        favorite = frame.locator('[data-fav="bento"]')
+        await favorite.press("Enter")
+        await expect(favorite).to_have_attribute("aria-pressed", "true")
+        await expect(favorite).to_be_focused()
+        await frame.locator('[data-style-card="bento"] .inline-link').press("Enter")
+        await expect(frame.locator("#workbench h2")).to_be_focused()
+        await expect(frame.locator("#demo")).to_have_attribute("data-style", "bento")
+        await frame.locator("#demo-density").select_option("compact")
+        assert await frame.locator("#demo").evaluate("""node=>{
+            const r=node.getBoundingClientRect(),parent=node.parentElement.getBoundingClientRect();
+            const pane=node.querySelector('.d-main');
+            return r.left>=parent.left && r.right<=parent.right && pane.scrollWidth<=pane.clientWidth+1;
+        }""")
+        await frame.locator("#demo-dark-btn").press("Enter")
+        await expect(frame.locator("#token-code")).to_contain_text("--surface: #171925")
+        await expect(frame.locator("#color-swatches button").first).to_have_attribute("data-copy-color", "#171925")
+        await frame.locator("#demo-radius").press("End")
+        await expect(frame.locator("#token-code")).to_contain_text("26px")
+        # Force the denied path and never touch the OS clipboard.
+        await frame.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:undefined})""")
+        await frame.locator("#copy-css").press("Enter")
+        text = frame.locator("#manual-copy textarea")
+        await expect(text).to_be_focused()
+        assert "--radius: 26px" in await text.input_value()
+        await text.press("Escape")
+        await expect(frame.locator("#manual-copy")).to_be_hidden()
+    elif asset_id == "flow-graph-lab":
+        ports = frame.locator(".port")
+        await expect(ports).to_have_count(14)
+        assert await ports.evaluate_all("""els=>els.every(el=>{
+            const r=el.getBoundingClientRect(), area=el.closest('#canvas').getBoundingClientRect();
+            return r.width>=24&&r.height>=24&&r.left>=area.left&&r.right<=area.right
+              &&r.top>=area.top&&r.bottom<=area.bottom;
+        })""")
+        start = frame.locator('.port.out[data-node-id="start"]')
+        end = frame.locator('.port.in[data-node-id="manager"]')
+        count = frame.locator("#edgeCount")
+        await start.click()
+        await end.click()
+        await expect(count).to_have_text("8")
+        await frame.locator("#undo").click()
+        await expect(count).to_have_text("7")
+        await start.press("Enter")
+        await expect(start).to_be_focused()
+        await end.press("Space")
+        await expect(end).to_be_focused()
+        await expect(count).to_have_text("8")
+        await start.press("Enter")
+        await end.press("Space")
+        await expect(frame.locator("#status")).to_contain_text("重复边")
+        await end.press("Escape")
+        await expect(start).to_have_attribute("aria-pressed", "false")
+        await end.press("Control+z")
+        await expect(count).to_have_text("7")
+        await start.drag_to(end)
+        await expect(count).to_have_text("8")
+    elif asset_id == "cylinder-carousel":
+        scene = frame.locator("#scene")
+        dots = frame.locator(".dot")
+        readout = frame.get_by_role("status")
+        for name in ("hours", "records"):
+            await frame.locator(f'[data-theme="{name}"]').click()
+            await expect(dots).to_have_count(6)
+            for i in range(6):
+                dot = dots.nth(i)
+                await dot.click()
+                await expect(dot).to_have_attribute("aria-current", "true")
+                await expect(readout).to_contain_text((await dot.get_attribute("aria-label"))[2:])
+                assert await frame.locator(".card").evaluate_all("""(cards,i)=>{
+                    const p=cards[i].parentElement.getBoundingClientRect();
+                    const face=document.elementFromPoint(p.left+p.width/2,p.top+p.height/2);
+                    return face?.closest('.card')===cards[i] &&
+                      cards.filter(c=>getComputedStyle(c).visibility==='visible').length===3 &&
+                      cards.every(c=>c.scrollHeight<=c.clientHeight+1);
+                }""", i)
+            await dots.last.press("ArrowRight")
+            await expect(dots.first).to_be_focused()
+            await scene.press("End")
+            await expect(dots.last).to_have_attribute("aria-current", "true")
+            await frame.locator("#next").press("Space")
+            await expect(dots.first).to_have_attribute("aria-current", "true")
+            await frame.locator("#prev").press("Enter")
+            await expect(dots.last).to_have_attribute("aria-current", "true")
+        await scene.press("Home")
+        box = await scene.bounding_box()
+        x, y = box["x"] + box["width"]*.8, box["y"] + box["height"]*.5
+        await frame.page.mouse.move(x, y)
+        await frame.page.mouse.down()
+        await frame.page.mouse.move(x - 130, y, steps=5)
+        await frame.page.mouse.up()
+        await expect(dots.nth(1)).to_have_attribute("aria-current", "true")
+    elif asset_id == "piano-practice-lab":
+        keys = frame.locator(".key[data-note]")
+        await expect(keys).to_have_count(24)
+        assert await keys.evaluate_all("""els=>els.every(e=>{
+            const rect=e.getBoundingClientRect();
+            return rect.width>=24&&rect.height>=24;
+        })""")
+        await keys.first.press("ArrowRight")
+        await expect(keys.nth(1)).to_be_focused()
+        await keys.nth(1).press("End")
+        await expect(keys.last).to_be_focused()
+        await keys.last.press("Home")
+        await expect(keys.first).to_be_focused()
+        await expect(frame.locator(".key[tabindex='0']")).to_have_count(1)
+    elif asset_id in {"import-mapping-lab", "pricing-page-section", "dashboard-overview-page"}:
+        areas = frame.locator(".table-scroll" if asset_id == "import-mapping-lab" else ".tablewrap")
+        await expect(areas).to_have_count(2 if asset_id == "import-mapping-lab" else 1)
+        for area in await areas.all():
+            await area.press("ArrowRight")
+            assert await area.evaluate("e=>e.scrollLeft>0")
+            await area.press("End")
+            assert await area.evaluate("e=>e.scrollWidth-e.clientWidth-e.scrollLeft<2")
+            await area.press("Home")
+            assert await area.evaluate("e=>e.scrollLeft===0")
+    elif asset_id == "chart-brush-lab":
+        area = frame.locator("#detail-list")
+        await area.press("PageDown")
+        assert await area.evaluate("e=>e.scrollTop>0")
+        await area.press("End")
+        assert await area.evaluate("e=>e.scrollHeight-e.clientHeight-e.scrollTop<2")
+        await area.press("Home")
+        assert await area.evaluate("e=>e.scrollTop===0")
+    elif asset_id == "diff-viewer-lab":
+        panes = frame.locator(".pane")
+        await expect(panes).to_have_count(2)
+        await panes.first.press("ArrowDown")
+        await frame.wait_for_function("""()=>{
+          const [a,b]=document.querySelectorAll('.pane');
+          return a.scrollTop>0&&a.scrollTop===b.scrollTop;
+        }""")
+        await frame.locator("#viewUnified").press("Enter")
+        await expect(panes).to_have_count(1)
+        await panes.press("ArrowRight")
+        assert await panes.evaluate("e=>e.scrollLeft>0")
+    elif asset_id == "marquee-loop":
+        region = frame.locator("#marquee")
+        await expect(region.locator(".group:visible")).to_have_count(1)
+        await region.press("End")
+        assert await region.evaluate("e=>e.scrollLeft>0")
+        await region.press("Home")
+        assert await region.evaluate("e=>e.scrollLeft===0")
+        toggle = frame.locator("#toggle")
+        await toggle.press("Enter")
+        await expect(region.locator(".group:visible")).to_have_count(2)
+        await toggle.press("Enter")
+        await expect(region.locator(".group:visible")).to_have_count(1)
+    elif asset_id == "pinned-horizontal-scroll-lab":
+        view = frame.locator("#viewport")
+        await view.press("End")
+        await expect(frame.locator("#counterNow")).to_have_text("06")
+        await view.press("Home")
+        await expect(frame.locator("#counterNow")).to_have_text("01")
+    elif asset_id == "scroll-velocity-lab":
+        stage = frame.locator("#velStage")
+        await expect(frame.locator("#pauseBtn")).to_be_disabled()
+        await stage.press("PageDown")
+        assert await stage.evaluate("e=>e.scrollTop>0")
+        await stage.press("Home")
+        assert await stage.evaluate("e=>e.scrollTop===0")
+        assert await frame.evaluate("frameId===null&&state.bandOffset===0&&state.velocity===0")
+        await frame.page.emulate_media(reduced_motion="no-preference")
+        await expect(frame.locator("#pauseBtn")).to_be_enabled()
+        await frame.locator("#pauseBtn").focus()
+        await frame.wait_for_function("state.bandOffset>0")
+        await frame.locator("#pauseBtn").press("Enter")
+        assert await frame.evaluate("frameId===null&&state.pauseManual")
+        await frame.locator("#pauseBtn").press("Enter")
+        await frame.wait_for_function("frameId!==null")
+        await frame.page.emulate_media(reduced_motion="reduce")
+        await frame.wait_for_function("frameId===null&&state.bandOffset===0")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
@@ -302,8 +529,11 @@ async def inspect(browser, origin, asset_id, path, args, axe):
         page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" and (
             m.text.startswith("Error: <") or "lucide.svg" in m.text) else None)
         try:
-            await page.goto(origin + "_demo-host")
-            frame = page.frames[-1]
+            if args.standalone:
+                frame = page.main_frame
+            else:
+                await page.goto(origin + "_demo-host")
+                frame = page.frames[-1]
             response = await frame.goto(origin + path, wait_until="load")
             assert response and response.ok, "未加载入口"
             await frame.evaluate("()=>document.fonts.ready")
@@ -319,6 +549,9 @@ async def inspect(browser, origin, asset_id, path, args, axe):
                 if width == args.axe:
                     await frame.evaluate(axe)
                     result["violations"] = await frame.evaluate(SCAN)
+                if args.standalone:
+                    # The full pages have distinct controls and article layouts.
+                    continue
                 if width == 320 and await exercise(frame, asset_id):
                     result["interaction"] = True
                     if step + 1 < len(args.widths):
@@ -359,6 +592,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", help="asset-id or asset-id/version-id")
     parser.add_argument("--widths", type=int, nargs="+", default=WIDTHS)
+    parser.add_argument("--standalone", action="store_true", help="check top-level layout and axe, omit embedded-only actions")
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--scheme", choices=("light", "dark"), default="light")
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
@@ -386,7 +620,7 @@ def main():
             server.shutdown()
             thread.join()
     report = {
-        "browser": args.browser, "scheme": args.scheme, "widths": args.widths,
+        "browser": args.browser, "scheme": args.scheme, "standalone": args.standalone, "widths": args.widths,
         "total": len(results), "layouts": sum(len(r["layouts"]) for r in results),
         "failed": [r["id"] for r in results if r["errors"]],
         "interactions": [r["id"] for r in results if r.get("interaction")],

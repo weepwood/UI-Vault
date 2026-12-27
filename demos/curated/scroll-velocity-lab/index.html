@@ -27,23 +27,23 @@
    与 logo-loop-lab 的区别：对方是自动播放的常速带；本实验的带是被页面滚动「拨动」的，静止时只有基准慢速。
    与 scroll-progress-indicator 的区别：对方把滚动位置映射成进度；本实验把滚动速度映射成带速，位置不进公式。
    数据边界：舞台内演示长文为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059db;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
 button:focus-visible,input:focus-visible,.scroller:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent)}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center;margin-top:6px}
+.stats b{display:block;overflow-wrap:anywhere;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
@@ -69,7 +69,7 @@ footer a{color:var(--accent)}
 <body>
 <main>
   <h1>速度感应字带 · 滚动速度派生、方向翻转与平滑衰减</h1>
-  <p class="sub">参考 React Bits 的 Scroll Velocity 交互方向独立重实现：字带速度不来自位置、来自滚动速度——在右侧舞台里向下猛滚，字带加速；向上猛滚，字带能被推到反向；停下后速度按帧衰减回基准。滚动只发生在舞台框内，不劫持整页。</p>
+  <p class="sub">参考 React Bits 的 Scroll Velocity 交互方向独立重实现：字带速度不来自位置、来自滚动速度——在舞台框里向下猛滚，字带加速；向上猛滚，字带能被推到反向；停下后速度按帧衰减回基准。滚动只发生在舞台框内，不劫持整页。</p>
   <div class="grid">
     <section class="card" aria-label="控制与读数">
       <h2>控制</h2>
@@ -98,13 +98,13 @@ footer a{color:var(--accent)}
         <div><b id="statDir">向左</b><span>当前方向（符号派生）</span></div>
         <div><b id="statOffset">0px</b><span>带偏移 bandOffset</span></div>
       </div>
-      <div class="feedback" id="feedback">在右侧舞台里快速向下滚：velocity 读数冲高、字带明显加速并微微倾斜；然后快速向上滚——增益够大时合成速度变负，字带会整体反向。停下约半秒，一切衰减回基准。</div>
+      <div class="feedback" id="feedback">在舞台框里快速向下滚：velocity 读数冲高、字带明显加速并微微倾斜；然后快速向上滚——增益够大时合成速度变负，字带会整体反向。停下约半秒，一切衰减回基准。</div>
     </section>
     <section class="card" aria-label="舞台">
       <h2>舞台 · 在框内滚动</h2>
-      <div class="scroller" id="velStage" tabindex="0" aria-label="可滚动舞台，滚动速度驱动顶部字带">
+      <div class="scroller" id="velStage" role="region" tabindex="0" aria-label="可滚动舞台，滚动速度驱动顶部字带">
         <div class="band-viewport">
-          <div class="band-track" id="bandTrack">
+          <div class="band-track" id="bandTrack" aria-hidden="true">
             <div class="band-set" id="bandSetA"></div>
             <div class="band-set" id="bandSetB" aria-hidden="true"></div>
           </div>
@@ -119,7 +119,7 @@ footer a{color:var(--accent)}
           <p>（演示长文到此结束。继续滚动时字带仍会响应速度——内容到底不影响速度采样，这也是把滚动关在舞台框里的好处：整页该多长还是多长。）</p>
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，用方向键/空格滚动同样驱动字带；读屏有静态品牌名单（见源码 sr-only 段落），此处不重复朗读滚动中的副本。</p>
+      <p class="muted" style="margin-top:10px">聚焦舞台后可用方向键、空格或翻页键阅读。焦点离开后，字带会按播放设置继续移动。</p>
       <p class="sr-only">字带内容：云岭观测站、山有回音、风的故事、纸与星辰，四季观测，循环滚动。</p>
     </section>
   </div>
@@ -143,17 +143,23 @@ const el=id=>document.getElementById(id);
 const scroller=el('velStage'),track=el('bandTrack');
 function buildSets(){
   const html=WORDS.map(w=>'<span>'+w+'</span><i>✦</i>').join('');
-  el('bandSetA').innerHTML=html;el('bandSetB').innerHTML=html;
-  el('bandSetA').style.fontSize=state.fontPx+'px';el('bandSetB').style.fontSize=state.fontPx+'px';
-  state.setLength=el('bandSetA').scrollWidth;
+  const a=el('bandSetA'),b=el('bandSetB');
+  a.style.fontSize=b.style.fontSize=state.fontPx+'px';
+  a.innerHTML=html;
+  // The smallest font can leave a gap on a wide stage. Measure a full period.
+  const width=a.getBoundingClientRect().width;
+  const copies=width?Math.max(1,Math.ceil((track.parentElement.clientWidth+4)/width)):1;
+  a.innerHTML=b.innerHTML=html.repeat(copies);
+  state.setLength=a.getBoundingClientRect().width;
+  if(state.setLength)state.bandOffset%=state.setLength;
 }
 function effectiveSpeed(){return state.baseSpeed+state.velocity*state.gain;}
 function render(){
-  const eff=effectiveSpeed();
-  track.style.transform='translateX('+(-state.bandOffset)+'px)'+(state.skewOn?' skewX('+clampNum(-eff*0.012,-8,8).toFixed(2)+'deg)':'');
+  const eff=state.reduced?0:effectiveSpeed();
+  track.style.transform='translateX('+(-state.bandOffset)+'px)'+(state.skewOn?' skewX('+clampNum(-state.velocity*0.012,-8,8).toFixed(2)+'deg)':'');
   el('statVel').textContent=String(Math.round(state.velocity));
   el('statEff').textContent=String(Math.round(eff));
-  el('statDir').textContent=state.reduced?'静止':(eff>=0?'向左':'向右');
+  el('statDir').textContent=state.reduced?'静止':state.focusHold||state.pauseManual?'暂停':(eff>=0?'向左':'向右');
   el('statOffset').textContent=Math.round(state.bandOffset)+'px';
 }
 function stepFrame(dt){
@@ -168,12 +174,37 @@ function stepFrame(dt){
   }
   render();
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=0,frameId=null;
+function loop(ts){
+  const dt=lastTs?ts-lastTs:0;
+  lastTs=ts;
+  stepFrame(dt);
+  frameId=requestAnimationFrame(loop);
+}
+function syncMotion(){
+  if(frameId!==null)cancelAnimationFrame(frameId);
+  frameId=null;
+  lastTs=lastScrollTs=state.velocity=0;
+  if(!state.reduced&&!document.hidden&&!state.pauseManual&&!state.focusHold){
+    frameId=requestAnimationFrame(loop);
+  }
+  render();
+}
+document.addEventListener('visibilitychange',syncMotion);
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 /* 滚动采样：位移差 / 时间差 = 瞬时滚动速度；采样只写 velocity，不直接推带 */
 let lastScrollTop=0,lastScrollTs=0;
+scroller.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target!==scroller)return;
+  const page=scroller.clientHeight-90;
+  const step={ArrowDown:48,ArrowUp:-48,PageDown:page,PageUp:-page,' ':e.shiftKey?-page:page,
+    Home:-scroller.scrollHeight,End:scroller.scrollHeight}[e.key];
+  if(typeof step!=='number')return;
+  e.preventDefault();
+  scroller.scrollTop+=step;
+});
 scroller.addEventListener('scroll',()=>{
+  if(state.reduced||document.hidden)return;
   const now=performance.now();
   const dt=now-lastScrollTs;
   if(dt>0&&lastScrollTs>0){
@@ -181,25 +212,31 @@ scroller.addEventListener('scroll',()=>{
     state.velocity=state.velocity*0.5+inst*0.5; /* 一次平滑，避免单事件抖动 */
   }
   lastScrollTop=scroller.scrollTop;lastScrollTs=now;
+  if(state.pauseManual||state.focusHold)render();
 },{passive:true});
-function setBase(v){state.baseSpeed=clampNum(Math.round(v),10,120);el('baseVal').textContent=state.baseSpeed+'px/s';}
-function setGain(v){state.gain=clampNum(v,0.5,4);el('gainVal').textContent=state.gain.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';}
+function setBase(v){state.baseSpeed=clampNum(Math.round(v),10,120);el('baseVal').textContent=state.baseSpeed+'px/s';render();}
+function setGain(v){state.gain=clampNum(v,0.5,4);el('gainVal').textContent=state.gain.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';render();}
 function setFontPx(v){state.fontPx=clampNum(Math.round(v),20,44);el('fontVal').textContent=state.fontPx+'px';buildSets();render();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on){state.velocity=0;state.bandOffset=0;}render();}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on)state.bandOffset=0;
+  el('pauseBtn').disabled=el('skewBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'已减少动效':state.pauseManual?'继续字带':'暂停字带';
+  syncMotion();
+}
 el('base').addEventListener('input',e=>setBase(e.target.value));
 el('gain').addEventListener('input',e=>setGain(e.target.value));
 el('fontSize').addEventListener('input',e=>setFontPx(e.target.value));
 el('skewBtn').addEventListener('click',()=>{state.skewOn=!state.skewOn;el('skewBtn').setAttribute('aria-pressed',String(state.skewOn));el('skewBtn').textContent=state.skewOn?'倾斜开':'倾斜关';render();});
-el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续字带':'暂停字带';announce(state.pauseManual?'字带已暂停':'字带继续');});
-scroller.addEventListener('focus',()=>{state.focusHold=true;});
-scroller.addEventListener('blur',()=>{state.focusHold=false;});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续字带':'暂停字带';syncMotion();announce(state.pauseManual?'字带已暂停':'字带继续');});
+scroller.addEventListener('focus',()=>{state.focusHold=true;syncMotion();});
+scroller.addEventListener('blur',()=>{state.focusHold=false;syncMotion();});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 buildSets();
+new ResizeObserver(()=>{buildSets();render();}).observe(scroller);
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
-render();
-requestAnimationFrame(loop);
 ;(()=>{
 /* UI Vault 单文件参数协议 */
 const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;

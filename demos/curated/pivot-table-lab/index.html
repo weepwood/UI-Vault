@@ -11,7 +11,7 @@
    明细条数与种子在 PARAMS.rowCount / PARAMS.seed；聚合口径见 aggregateCell。 */
 :root{
   --accent:#2563eb; --accent-soft:#dbeafe; --heat:37,99,235;
-  --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --zone-bg:#f8fafc;
+  --ink:#1e293b; --muted:#536177; --line:#e2e8f0; --zone-bg:#f8fafc;
   --chip-bg:#fff; --chip-dim:#eff6ff; --chip-measure:#fef3c7;
   --danger:#dc2626; --radius:12px;
 }
@@ -27,7 +27,7 @@ select,button{font:inherit}
 select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
 button{padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 button:hover{border-color:var(--accent);color:var(--accent)}
-button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,.table-wrap:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .zones{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .zone{border:1.5px dashed #cbd5e1;border-radius:var(--radius);background:var(--zone-bg);padding:10px 12px;min-height:76px;transition:border-color .15s,background .15s}
 .zone.pool{grid-column:1/-1;min-height:64px}
@@ -36,14 +36,16 @@ button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid v
 .zone h2{font-size:12px;margin:0 0 8px;color:var(--muted);letter-spacing:.08em;font-weight:600}
 .zone h2 .hint{font-weight:400;letter-spacing:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:flex-start}
-.empty-hint{color:#94a3b8;font-size:12px;padding:7px 2px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #bfdbfe;border-radius:999px;background:var(--chip-dim);font-size:13px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.empty-hint{color:var(--muted);font-size:12px;padding:7px 2px}
+.chip{display:inline-flex;align-items:center;padding:2px;border:1px solid #bfdbfe;border-radius:999px;background:var(--chip-dim);font-size:13px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
 .chip.measure{background:var(--chip-measure);border-color:#fde68a}
 .chip.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .chip.dragging{opacity:.35}
-.chip .kind{font-size:10px;color:var(--muted)}
-.chip .x{border:none;background:none;padding:0 2px;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
-.chip .x:hover{color:var(--danger)}
+.chip [data-field]{border:0;border-radius:inherit;padding:6px 9px;min-height:32px;background:none;color:inherit;display:inline-flex;align-items:center;gap:6px;touch-action:none;cursor:grab}
+.chip [data-field]:hover{background:#ffffff80}
+.chip .kind{font-size:11px;color:var(--muted)}
+.chip .x{border:none;border-radius:50%;background:none;padding:0;width:28px;height:28px;cursor:pointer;color:var(--muted);font-size:17px;line-height:1}
+.chip .x:hover{background:#fff;color:var(--danger)}
 .drag-ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 8px 24px rgba(15,23,42,.25)}
 .filter-values{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px}
 .filter-values fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0}
@@ -97,7 +99,7 @@ footer a{color:var(--accent)}
 
   <section class="panel" aria-label="透视结果">
     <div class="readout" id="readout"></div>
-    <div class="table-wrap" id="tableWrap" style="margin-top:12px"></div>
+    <div class="table-wrap" id="tableWrap" tabindex="0" role="region" aria-label="透视汇总结果" style="margin-top:12px"></div>
   </section>
 
   <p class="sr-only" aria-live="polite" id="live"></p>
@@ -280,11 +282,11 @@ function announce(msg){ liveEl.textContent = ''; requestAnimationFrame(() => liv
 function chipHTML(fieldId){
   const f = FIELD[fieldId];
   const inZone = zoneOf(fieldId) !== 'pool';
-  return `<span class="chip ${f.kind === 'measure' ? 'measure' : ''} ${state.selected === fieldId ? 'selected' : ''}"
-    tabindex="0" role="button" data-field="${fieldId}"
+  return `<span class="chip ${f.kind === 'measure' ? 'measure' : ''} ${state.selected === fieldId ? 'selected' : ''}">
+    <button type="button" data-field="${fieldId}"
     aria-pressed="${state.selected === fieldId}"
     aria-label="字段 ${f.label}，${f.kind === 'measure' ? '数值' : '维度'}，当前在${ZONES.find(z=>z.id===zoneOf(fieldId)).label}区。拖拽或按 R C V F 0 搬运">
-    ${f.label}<span class="kind">${f.kind === 'measure' ? '数值' : '维度'}</span>
+    ${f.label}<span class="kind">${f.kind === 'measure' ? '数值' : '维度'}</span></button>
     ${inZone ? `<button type="button" class="x" data-remove="${fieldId}" aria-label="把${f.label}移回字段池">×</button>` : ''}
   </span>`;
 }
@@ -390,27 +392,29 @@ function renderTable(){
 function renderAll(){ renderZones(); renderTable(); }
 function refocusChip(fieldId){
   const el = zonesEl.querySelector(`[data-field="${fieldId}"]`);
-  if (el) el.focus({ preventScroll:true });
+  if (el) el.focus();
 }
 
 /* ---------- 指针拖拽：阈值启动、影子跟随、落点区高亮（合法/拒绝两色） ---------- */
 let drag = null;
 zonesEl.addEventListener('pointerdown', e => {
-  const chip = e.target.closest('.chip');
-  if (!chip || e.target.closest('[data-remove]')) return;
-  drag = { fieldId: chip.dataset.field, startX:e.clientX, startY:e.clientY, active:false, ghost:null, hotZone:null };
+  const chip = e.target.closest('[data-field]');
+  if (!chip || !e.isPrimary || e.button !== 0 || drag) return;
+  drag = { pointer:e.pointerId, fieldId: chip.dataset.field, startX:e.clientX, startY:e.clientY, active:false, ghost:null, hotZone:null };
 });
 window.addEventListener('pointermove', e => {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.pointer) return;
   if (!drag.active){
     if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
     drag.active = true;
     const src = zonesEl.querySelector(`[data-field="${drag.fieldId}"]`);
-    drag.ghost = src.cloneNode(true);
+    drag.ghost = src.closest('.chip').cloneNode(true);
+    drag.ghost.inert = true;
+    drag.ghost.querySelector('[data-field]').dataset.field = '';
     drag.ghost.classList.add('drag-ghost');
     drag.ghost.querySelector('.x')?.remove();
     document.body.appendChild(drag.ghost);
-    src.classList.add('dragging');
+    src.closest('.chip').classList.add('dragging');
   }
   drag.ghost.style.left = e.clientX + 'px';
   drag.ghost.style.top = e.clientY + 'px';
@@ -419,24 +423,33 @@ window.addEventListener('pointermove', e => {
   drag.hotZone = zoneEl ? zoneEl.dataset.zone : null;
   if (zoneEl) zoneEl.classList.add(canDrop(drag.fieldId, drag.hotZone).ok ? 'drop-hot' : 'drop-bad');
 });
-window.addEventListener('pointerup', () => {
-  if (!drag) return;
+window.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.pointer) return;
   const { fieldId, active, hotZone } = drag;
   drag.ghost?.remove();
   zonesEl.querySelectorAll('.zone').forEach(z => z.classList.remove('drop-hot','drop-bad'));
   drag = null;
-  if (!active){
+  if (!active) return;
+  if (hotZone && hotZone !== zoneOf(fieldId)) { if(!moveField(fieldId, hotZone)) renderZones(); }
+  else renderZones();
+});
+function cancelDrag(){
+  if (!drag) return;
+  const {fieldId,ghost}=drag;
+  ghost?.remove();drag=null;renderZones();refocusChip(fieldId);
+}
+window.addEventListener('pointercancel',e=>{if (e.pointerId===drag?.pointer) cancelDrag()});
+window.addEventListener('blur',cancelDrag);
+window.addEventListener('keydown',e=>{if(drag && e.key==='Escape'){e.preventDefault();cancelDrag()}});
+zonesEl.addEventListener('click', e => {
+  const fieldId = e.target.closest('[data-field]')?.dataset.field;
+  if (fieldId){
     /* 单击：点选 / 取消点选，之后点区域放置 */
     state.selected = state.selected === fieldId ? null : fieldId;
     renderZones(); refocusChip(fieldId);
     if (state.selected) announce(`已选中「${FIELD[fieldId].label}」，点任意区域放置，或按 R C V F 0 搬运。`);
     return;
   }
-  if (hotZone && hotZone !== zoneOf(fieldId)) moveField(fieldId, hotZone);
-  else renderZones();
-});
-window.addEventListener('pointercancel', () => { drag?.ghost?.remove(); drag = null; renderZones(); });
-zonesEl.addEventListener('click', e => {
   const removeBtn = e.target.closest('[data-remove]');
   if (removeBtn){ moveField(removeBtn.dataset.remove, 'pool'); return; }
   const zoneEl = e.target.closest('.zone');
@@ -449,19 +462,15 @@ zonesEl.addEventListener('click', e => {
 /* ---------- 键盘搬运 ---------- */
 const KEY_ZONE = { r:'rows', c:'cols', v:'values', f:'filters', '0':'pool' };
 zonesEl.addEventListener('keydown', e => {
-  const chip = e.target.closest('.chip');
-  if (!chip) return;
+  const chip = e.target.closest('[data-field]');
+  if (!chip || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   const fieldId = chip.dataset.field;
   const key = e.key.toLowerCase();
   if (KEY_ZONE[key]){ e.preventDefault(); moveField(fieldId, KEY_ZONE[key]); }
   else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); moveField(fieldId, 'pool'); }
   else if (e.key === 'ArrowLeft'){ e.preventDefault(); reorderInZone(fieldId, -1); }
   else if (e.key === 'ArrowRight'){ e.preventDefault(); reorderInZone(fieldId, 1); }
-  else if (e.key === 'Enter' || e.key === ' '){
-    e.preventDefault();
-    state.selected = state.selected === fieldId ? null : fieldId;
-    renderZones(); refocusChip(fieldId);
-  }
+
 });
 
 /* ---------- 筛选取值与控制栏 ---------- */
