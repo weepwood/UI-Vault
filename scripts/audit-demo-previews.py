@@ -729,6 +729,123 @@ async def exercise(frame, asset_id):
         await palette.press("Control+z")
         await expect(brand.locator('[data-id="palette"]')).to_have_count(1)
         await expect(frame.locator("#undo")).to_be_disabled()
+    elif asset_id == "theme-studio-page":
+        await frame.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:{
+          async writeText(s){if(!window.copyOK)throw Error('denied'); window.savedTokens=s}
+        }})""")
+        mode = frame.locator("#modeSeg [aria-checked=true]")
+        await mode.press("End")
+        await expect(mode).to_have_attribute("data-mode", "dark")
+        await expect(mode).to_be_focused()
+        await frame.locator('#swatches input[value="46"]').check()
+        await frame.locator('input[name="preset"][value="sharp"]').check()
+        token_field = frame.locator("#tokOut")
+        original = await token_field.text_content()
+        assert "--gap: 12px" in original and "--numeric-font: ui-monospace" in original
+        for target in ("Home", "End"):
+            await mode.press(target)
+            hex_color = await frame.locator("#hexOut").text_content()
+            await expect(token_field).to_contain_text("--primary: " + hex_color)
+            assert await frame.locator("#ctaBtn").evaluate("""(el,hex)=>{
+              const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+              ctx.fillStyle=getComputedStyle(el).backgroundColor;
+              return ctx.fillStyle.toLowerCase()===hex.toLowerCase();
+            }""", hex_color)
+        await frame.locator("#saveDraft").click()
+        await frame.locator("#resetBtn").click()
+        assert await token_field.text_content() != original
+        await frame.locator("#loadDraft").click()
+        await expect(token_field).to_have_text(original)
+        await frame.locator("#copyBtn").click()
+        await expect(token_field).to_be_focused()
+        assert await frame.evaluate("getSelection().toString()") == original
+        await frame.evaluate("window.copyOK=true")
+        await frame.locator("#copyBtn").click()
+        assert await frame.evaluate("window.savedTokens") == original
+        await frame.locator("#deleteDraft").click()
+        await expect(frame.locator("#saveDraft")).to_be_focused()
+    elif asset_id in {"liquid-orb", "liquid-orb-thinking-dialog"}:
+        # No browser permission prompt or real media. Simulate a permission
+        # request resolving after cancellation and a denied clipboard write.
+        await frame.evaluate("""()=>{
+          window.stops=0;
+          Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia(){
+            return new Promise(resolve=>{window.grant=()=>resolve({getTracks:()=>[{stop(){++window.stops}}]})});
+          }}});
+          Object.defineProperty(navigator,'clipboard',{value:{async writeText(){throw Error('denied')}}});
+        }""")
+        mic = frame.locator("#mic-toggle")
+        await expect(frame.locator("#mic-gain")).to_be_disabled()
+        await mic.click()
+        await expect(mic).to_have_attribute("aria-busy", "true")
+        await mic.press("Enter")
+        await frame.evaluate("window.grant()")
+        await frame.wait_for_function("window.stops === 1")
+        await expect(mic).to_have_attribute("aria-pressed", "false")
+        await expect(mic).to_have_attribute("aria-busy", "false")
+        await frame.evaluate("""()=>{
+          window.closes=0;
+          navigator.mediaDevices.getUserMedia=async()=>{
+            const track=new EventTarget();
+            track.stop=()=>{++window.stops};
+            window.ended=()=>track.dispatchEvent(new Event('ended'));
+            return {getTracks:()=>[track], getAudioTracks:()=>[track]};
+          };
+          window.AudioContext=class {
+            sampleRate=44100;
+            createAnalyser(){return {frequencyBinCount:512,getByteFrequencyData(data){data.fill(0)}}}
+            createMediaStreamSource(){return {connect(){}}}
+            async close(){++window.closes}
+          };
+        }""")
+        await mic.click()
+        await expect(mic).to_have_attribute("aria-pressed", "true")
+        await expect(frame.locator("#mic-gain")).to_be_enabled()
+        await frame.evaluate("window.ended()")
+        await expect(mic).to_have_attribute("aria-pressed", "false")
+        await expect(frame.locator("#mic-gain")).to_be_disabled()
+        assert await frame.evaluate("window.stops === 2 && window.closes === 1")
+        await frame.evaluate("""()=>{
+          navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError')};
+        }""")
+        await mic.click()
+        await expect(frame.locator("#mic-status")).to_have_text("权限被拒绝")
+        await expect(mic).to_have_attribute("aria-busy", "false")
+        await frame.locator('[data-theme-preset="sand"]').click()
+        await frame.locator("#export-open").click()
+        await frame.locator('[data-export="json"]').click()
+        field = frame.locator("#export-text")
+        value = json.loads(await field.input_value())
+        assert value["theme"] == "sand"
+        assert value["showcase"] == ("dialog" if asset_id.endswith("-dialog") else "orb")
+        await frame.locator("#export-copy").click()
+        await expect(frame.locator("#export-hint")).to_contain_text("手动复制")
+        assert await field.evaluate("el=>el.selectionStart===0&&el.selectionEnd===el.value.length")
+        await frame.locator('[data-export="page"]').click()
+        assert await field.evaluate("""el=>{
+          const root=new DOMParser().parseFromString(el.value,'text/html');
+          return root.querySelector('#mic-toggle').getAttribute('aria-pressed')==='false' &&
+            root.querySelector('#mic-gain').disabled && !root.querySelector('dialog[open]') &&
+            root.querySelector('#export-copy').textContent==='复制';
+        }""")
+        await frame.locator("#export-close").click()
+        await expect(frame.locator("#export-sheet")).to_be_hidden()
+    elif asset_id == "continuous-progress-panel":
+        head = frame.locator(".head")
+        lessons = frame.locator(".natural input")
+        await expect(frame.locator("#reverse")).to_have_attribute("aria-disabled", "true")
+        await expect(frame.locator("#reset")).to_have_attribute("aria-disabled", "true")
+        await lessons.first.check()
+        await lessons.last.check()
+        await expect(frame.locator(".track")).to_have_attribute("aria-valuenow", "7")
+        await head.press("Enter")
+        await expect(head).to_have_attribute("aria-expanded", "false")
+        assert await frame.locator(".natural").evaluate("e=>e.inert")
+        await frame.locator("#mode").select_option("spring")
+        await head.press("Space")
+        await expect(frame.locator("#total")).to_have_text("7 / 40")
+        await frame.locator("#reset").click()
+        await expect(frame.locator("#total")).to_have_text("0 / 40")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()
