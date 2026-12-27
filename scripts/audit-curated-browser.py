@@ -21,6 +21,15 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+async def prepare_clock(page, asset_id):
+    """Only the simulated upload queue needs deterministic timing before navigation."""
+    if asset_id == "drop-upload-lab":
+        # A real interval can complete the first file while another page is busy.
+        # Drive the registered interval itself and leave all other demos on real time.
+        await page.clock.install(time=1_700_000_000)
+        await page.clock.pause_at(1_700_000_060)
+
+
 async def audit(origin, paths, executable):
     async with async_playwright() as playwright:
         kwargs = {"executable_path": executable} if executable else {}
@@ -36,11 +45,7 @@ async def audit(origin, paths, executable):
                 page.on("pageerror", lambda error: errors.append(repr(error)))
                 result = {"id": path.parent.name, "errors": errors}
                 try:
-                    if path.parent.name == "drop-upload-lab":
-                        # A real interval can complete the first file while another page is busy.
-                        # Freeze before navigation, then drive the registered interval itself.
-                        await page.clock.install(time=1_700_000_000)
-                        await page.clock.pause_at(1_700_000_060)
+                    await prepare_clock(page, path.parent.name)
                     response = await page.goto(origin + path.relative_to(ROOT).as_posix(), wait_until="load", timeout=15000)
                     result["http"] = response.status if response else None
                     result.update(await page.evaluate("""() => ({
