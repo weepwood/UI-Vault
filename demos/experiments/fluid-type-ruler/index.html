@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流式字号标尺 · CSS clamp()</title>
+<style>
+:root{color-scheme:light;--paper:#f6f2e9;--ink:#272522;--red:#ab3216;--sub:#645c50;--line:#c2b8a4;--field:#fffcf5;--focus:#184ea1}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1090px;padding:clamp(16px,4vw,46px);margin:auto}
+h1,h2,p,fieldset,legend{margin:0;padding:0}
+header,.tools,.readout,.out,.ticks,.selector{display:flex;align-items:center;justify-content:space-between;gap:8px 15px;flex-wrap:wrap}
+header{border-bottom:3px solid var(--ink);padding-bottom:16px;align-items:baseline}
+h1{font-size:clamp(24px,3.5vw,36px);letter-spacing:-.03em;line-height:1.25}
+h1 span{font:italic 500 1.07em Georgia,serif;color:var(--red)}
+h2,legend{font-size:17px;font-weight:680}
+button,input,select{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:8px 10px;min-height:41px;min-width:0;max-width:100%}
+button,select{cursor:pointer}
+button{font-weight:580;padding-inline:15px}
+button:hover,select:hover{border-color:var(--ink)}
+input[type=range]{width:100%;margin:0;height:40px;padding:0;accent-color:var(--red);cursor:ew-resize;display:block}
+input[type=number]{width:100%;font:16px ui-monospace,monospace;min-width:0}
+input[aria-invalid=true]{outline:2px solid var(--red);outline-offset:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,30vw,308px);gap:clamp(22px,4vw,52px);margin-block:25px}
+.readout{align-items:baseline;padding-bottom:14px}
+#size{font:500 clamp(42px,6.5vw,70px)/1 Georgia,serif;color:var(--red);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.04em}
+#mode{font-weight:600}
+.note,.ticks,.foot,#status,.selector label,.readout small{font-size:14px;color:var(--sub)}
+.field{display:flex;align-items:center;gap:6px}
+.specimen{padding:9px 0;border-top:1px solid var(--line)}
+.ruler{padding-top:20px;background:repeating-linear-gradient(90deg,var(--sub) 0 1px,transparent 1px 50px) 0 0/100% 15px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10px) 0 0/100% 8px no-repeat}
+#sample{display:flex;align-items:center;min-height:166px;padding:12px 0 18px;line-height:1.2;letter-spacing:-.025em;font-weight:550;overflow-wrap:anywhere;text-wrap:balance}
+[data-face=serif]{font-family:Georgia,"Songti SC","STSong",serif}
+[data-face=sans]{font-family:system-ui,sans-serif}
+.selector{gap:10px}
+#text{flex:1 1 180px;width:100%}
+#face{flex:0 0 92px}
+#curve{margin:20px 0 8px;display:block;width:100%;height:94px;background:linear-gradient(to bottom,var(--line) 1px,transparent 1px) 0 0/100% 33.333%}
+#curve *{vector-effect:non-scaling-stroke}
+.ticks{font:13px ui-monospace,monospace}
+.tools{margin-top:18px}
+#width-value{font:600 17px ui-monospace,monospace}
+.controls{min-width:0}
+fieldset{min-width:0;border:0;padding-bottom:19px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.fields label{font-size:14px;color:var(--sub);min-width:0}
+.fields input{margin-top:5px;color:var(--ink)}
+#error{color:var(--red);font-size:14px;font-weight:600}
+#error:not(:empty){margin-bottom:16px}
+.foot+.foot{margin-top:14px}
+.foot{border-top:1px solid var(--line);padding-top:13px}
+.out{border-top:2px solid var(--ink);padding:18px 0 8px;gap:12px}
+code{font:15px/1.7 ui-monospace,monospace;flex:1 1 370px;overflow-wrap:anywhere;white-space:pre-wrap}
+#copy{background:var(--ink);color:var(--field);border-color:var(--ink)}
+#copy:hover:not(:disabled){background:var(--red);border-color:var(--red)}
+#copy:disabled{background:var(--sub);cursor:default}
+#status{min-height:1.5em}
+@media(max-width:715px){
+ .workspace{grid-template-columns:minmax(0,1fr);gap:22px;margin:18px 0}
+ #sample{min-height:125px}
+ .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
+ #error,.foot{grid-column:1/-1}
+ fieldset{padding-bottom:4px}
+}
+@media(max-width:525px){
+ .controls{display:block}
+ fieldset{padding-bottom:15px}
+ #face{flex-basis:84px}
+ #text{flex-basis:145px}
+ #curve{height:76px}
+ .ticks{font-size:12px}
+ .out{padding-top:12px}
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--paper:#201e1a;--ink:#fff7e9;--red:#ff926f;--sub:#cdc0b0;--line:#63584c;--field:#282622;--focus:#9ac6ff}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>流式字号标尺 <span>Aa</span></h1><button id="reset">重置</button></header>
+<div class="workspace">
+  <section aria-label="排版试样">
+    <div class="readout"><div><output id="size" for="width lo hi from to"></output> px</div><span id="mode"></span></div>
+    <div class="specimen">
+      <div class="ruler"><p id="sample" data-face="serif"></p></div>
+      <div class="selector">
+        <input type="text" id="text" maxlength="40" aria-label="自定义样文" value="风与形 Form &amp; Air" placeholder="输入试排文字">
+        <select id="face" aria-label="样文字体"><option value="serif">衬线</option><option value="sans">无衬线</option></select>
+      </div>
+    </div>
+    <svg id="curve" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
+      <path id="line" stroke="currentColor" fill="none" stroke-width="2"/>
+      <path id="mark" stroke="var(--red)" fill="none" stroke-width="3"/>
+    </svg>
+    <div class="ticks" aria-hidden="true"><span>280</span><span>710</span><span>1,140</span><span>1,570</span><span>2,000</span></div>
+    <div class="tools"><label for="width">模拟视口宽度</label><output id="width-value" for="width"></output></div>
+    <input id="width" type="range" min="280" max="2000" value="920" step="1">
+  </section>
+  <div class="controls">
+    <fieldset><legend>视口范围（px）</legend><div class="fields">
+      <label>起点<input type="number" id="from" value="360" min="280" max="1999" required aria-describedby="error"></label>
+      <label>终点<input type="number" id="to" value="1440" min="281" max="2000" required aria-describedby="error"></label>
+    </div></fieldset>
+    <fieldset><legend>字号范围（px）</legend><div class="fields">
+      <label>最小字号<input type="number" id="lo" value="24" min="12" max="120" required aria-describedby="error"></label>
+      <label>最大字号<input type="number" id="hi" value="72" min="12" max="120" required aria-describedby="error"></label>
+    </div></fieldset>
+    <p role="alert" id="error"></p>
+    <p class="foot">拖动标尺或按方向键查看字号。样文字号随模拟宽度变化，换行按当前页面的实际可用空间计算。</p>
+    <p class="foot">公式以 16 px 根字号换算为 rem。用户调整默认字号时，实际拐点会随之移动。</p>
+  </div>
+</div>
+<div class="out"><code id="css" tabindex="0"></code><button id="copy">复制 CSS</button></div>
+<p id="status" role="status"></p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const fields=['from','to','lo','hi'].map($);
+const decimal=n=>String(+n.toFixed(8));
+function read(){
+  const {from,to,lo,hi}=Object.fromEntries(fields.map(el=>[el.id,el.valueAsNumber]));
+  const bad=fields.filter(el=>!el.validity.valid);
+  let problem='';
+  if(bad.length)problem='视口请输入 280–2000 的整数，字号请输入 12–120 的整数。';
+  else if(from>=to){bad.push($('from'),$('to'));problem='视口终点需要大于起点。';}
+  else if(hi<lo){bad.push($('lo'),$('hi'));problem='最大字号不能小于最小字号。';}
+  for(const el of fields)el.setAttribute('aria-invalid',String(bad.includes(el)));
+  $('error').textContent=problem;
+  $('copy').disabled=Boolean(problem);
+  if(problem)return null;
+  const slope=(hi-lo)/(to-from);
+  const base=lo-from*slope;
+  return {from,to,lo,hi,slope,base};
+}
+function declaration({hi,lo,slope,base}){
+  const rem=px=>decimal(px/16)+'rem';
+  if(hi===lo)return 'font-size: '+rem(lo)+';';
+  return 'font-size: clamp('+rem(lo)+', '+rem(base)+' + '+decimal(100*slope)+'vw, '+rem(hi)+');';
+}
+function render(){
+  $('status').textContent='';
+  const width=$('width').valueAsNumber;
+  $('width-value').textContent=width+' px';
+  $('width').setAttribute('aria-valuetext',width+' 像素');
+  $('sample').textContent=$('text').value||$('text').defaultValue;
+  $('sample').dataset.face=$('face').value;
+  const config=read();
+  if(!config){
+    $('size').textContent='—';$('mode').textContent='请检查范围';
+    $('css').textContent='';$('curve').style.visibility='hidden';
+    $('sample').style.fontSize='';
+    return;
+  }
+  const {from,to,lo,hi,slope,base}=config;
+  const size=Math.max(lo,Math.min(hi,base+width*slope));
+  $('size').textContent=size.toFixed(2);
+  $('mode').textContent=lo===hi?'固定字号':width<=from?'最小字号':width>=to?'最大字号':'线性缩放';
+  $('sample').style.fontSize=size+'px';
+  $('css').textContent=declaration(config);
+  const x=w=>(w-280)*600/1720;
+  const y=s=>lo===hi?50:90-80*(s-lo)/(hi-lo);
+  $('curve').style.visibility='visible';
+  $('line').setAttribute('d',['M',0,y(lo),'H',x(from),'L',x(to),y(hi),'H',600].join(' '));
+  $('mark').setAttribute('d',['M',x(width),0,'V',100,'M',Math.max(0,x(width)-7),y(size),'H',Math.min(600,x(width)+7)].join(' '));
+}
+$('reset').onclick=()=>{
+  for(const input of document.querySelectorAll('input'))input.value=input.defaultValue;
+  $('face').selectedIndex=0;render();
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('css').textContent);$('status').textContent='已复制字号声明。';}
+  catch{
+    const sel=getSelection(),range=document.createRange();
+    range.selectNodeContents($('css'));sel.removeAllRanges();sel.addRange(range);
+    $('status').textContent='已选中声明，请手动复制。';
+  }
+};
+for(const input of [...fields,$('width'),$('text'),$('face')])input.addEventListener('input',render);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双色套印 · 版画试验台</title>
+<style>
+:root{color-scheme:light;--work:#d8d5cc;--ink:#1b231e;--sub:#51594f;--paper:#faf8f2;--line:#c5c8bf;--focus:#153fb5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--work);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1150px;padding:clamp(16px,4vw,44px);margin:auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,34vw,372px);gap:clamp(24px,5vw,72px);align-items:center}
+figure,h1,p,fieldset,legend{padding:0;margin:0}
+figure{min-width:0;display:grid;place-items:center}
+#paper{width:min(100%,max(390px,66vh));display:block;aspect-ratio:7/9;box-shadow:1px 2px 3px #20140326,0 16px 35px -14px #382b1959}
+#paper svg{width:100%;height:100%;display:block}
+.panel{min-width:0;background:var(--paper);padding:clamp(16px,2.5vw,28px);box-shadow:0 1px 1px #3027041a}
+h1{font-size:clamp(24px,3vw,30px);font-weight:680;line-height:1.25;letter-spacing:-.03em;margin-bottom:6px}
+p,.sub{color:var(--sub);font-size:14px}
+fieldset{border:none;min-width:0;margin-top:20px}
+legend{margin-bottom:9px}
+legend,label{font-weight:590}
+button,input,textarea{font:inherit;min-width:0;color:inherit}
+button{min-height:41px;padding:8px 12px;background:transparent;border:1px solid var(--line);cursor:pointer;line-height:1.35;font-weight:540;border-radius:4px}
+button:hover{box-shadow:inset 0 0 0 1px currentColor}
+button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink);border-color:var(--ink);font-weight:670}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#prints,#inks,.bottom{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#prints button{padding-inline:5px}
+#prints button[aria-pressed=true],#copy{background:var(--ink);color:var(--paper)}
+#inks{grid-template-columns:repeat(2,minmax(0,1fr))}
+#inks button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:47px;padding:6px;font-size:14px}
+.ink{display:flex;flex:none;background:var(--sheet);isolation:isolate;padding:3px;border-radius:2px}
+.ink i{width:21px;height:21px;background:var(--a);border-radius:50%;mix-blend-mode:multiply}
+.ink i+i{background:var(--b);margin-left:-6px}
+.adjust{margin-top:20px;border-top:1px solid var(--line);padding-top:15px}
+.tune{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+output{font:15px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;min-height:33px;margin:0 0 8px;accent-color:var(--ink);cursor:ew-resize}
+.bottom{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);margin:10px 0}
+#copy{font-weight:650;border-color:var(--ink)}
+#status{margin-top:12px;min-height:3em}
+#manual{border:1px solid var(--line);background:var(--paper);width:100%;font:13px/1.6 ui-monospace,monospace;resize:vertical;padding:8px;margin-top:10px}
+@media(max-width:740px){
+ main{grid-template-columns:minmax(0,1fr);max-width:550px}
+ #paper{max-width:390px}
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--work:#181a19;--ink:#f5f5ed;--sub:#c1c7bf;--paper:#262c2a;--line:#626e65;--focus:#a3bfff}
+}
+</style>
+</head>
+<body>
+<main>
+  <figure aria-label="印刷预览"><div id="paper"></div></figure>
+  <div class="panel">
+    <h1>双色套印</h1><p>两块印版，叠出第三种颜色。</p>
+    <fieldset><legend>构图</legend><div id="prints"></div></fieldset>
+    <fieldset><legend>油墨与纸张</legend><div id="inks"></div></fieldset>
+    <div class="adjust">
+      <div class="tune"><label for="shift">水平错位</label><output id="dx" for="shift"></output></div>
+      <input type="range" min="-70" max="70" step="1" value="18" id="shift">
+      <div class="tune"><label for="angle">第二版旋转</label><output id="turn" for="angle"></output></div>
+      <input type="range" min="-45" max="45" step="1" value="-8" id="angle">
+      <div class="tune"><label for="count">线条密度</label><output id="lines" for="count"></output></div>
+      <input type="range" min="8" max="40" step="1" value="24" id="count">
+    </div>
+    <div class="bottom"><button id="reset">恢复原样</button><button id="copy">复制 SVG</button></div>
+    <p id="status" role="status"></p>
+    <textarea id="manual" aria-label="可复制的 SVG 源码" rows="5" readonly hidden></textarea>
+  </div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const palettes=[
+  ['靛蓝朱红','#1945ae','#ff532e','#fbefda'],
+  ['青松金黄','#006753','#ffad16','#fff4d7'],
+  ['葡萄玫红','#542c93','#fa5080','#fff0ed'],
+  ['墨黑湖蓝','#292527','#13afdc','#f0ece2']
+];
+const prints=[['日蚀','Eclipse'],['地层','Strata'],['回声','Echo']];
+const inputs=[$('shift'),$('angle'),$('count')];
+let print=0,ink=0;
+const note='560 × 720 · 含纸色与两块印版。SVG 使用系统字体，可离线预览。';
+function plate(index,n){
+  const alt=index===1;
+  let drawing='';
+  if(print===0){
+    const cx=alt?347:205,cy=alt?401:323;
+    drawing='<circle cx="'+cx+'" cy="'+cy+'" r="142"/>';
+    for(let i=0;i<n;i++){
+      drawing+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(147+i*108/n).toFixed(2)+'" stroke-width="'+(55/n).toFixed(2)+'"/>';
+    }
+  }else if(print===1){
+    const mid=alt?355:190;
+    drawing='<circle cx="'+mid+'" cy="'+(alt?465:252)+'" r="94"/>';
+    for(let i=0;i<n;i++){
+      const y=alt?510-i*296/n:223+i*296/n;
+      const a=alt?-102:143;
+      drawing+='<path d="M-100 '+y+' Q110 '+(y-a)+' 265 '+y+' T680 '+y+'" stroke-width="'+(188/n).toFixed(2)+'"/>';
+    }
+  }else{
+    for(let i=0;i<n;i++){
+      const size=48+i*400/n;
+      const angle=(alt?-1:1)*i*52/n;
+      drawing+='<rect x="'+(280-size/2)+'" y="'+(360-size/2)+'" width="'+size+'" height="'+size+'" transform="rotate('+angle+' 280 360)" stroke-width="'+(94/n).toFixed(2)+'"/>';
+    }
+  }
+  return drawing;
+}
+function render(){
+  const [name,a,b,paper]=palettes[ink],[title,latin]=prints[print];
+  const [shift,angle,count]=inputs.map(el=>el.valueAsNumber);
+  $('dx').textContent=(shift>0?'+':'')+shift+' px';
+  $('turn').textContent=angle+'°';$('lines').textContent=count+' 条';
+  inputs.forEach((el,i)=>el.setAttribute('aria-valuetext',[$('dx'),$('turn'),$('lines')][i].textContent));
+  for(const [id,selected] of [['inks',ink],['prints',print]]){
+    Array.from($(id).children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===selected)));
+  }
+  // 图形和文字均来自固定选项或有边界的数值。印版在图形区内叠合，不改变标题区。
+  const layer=(index,color,transform)=>'<g fill="none" stroke="'+color+'" transform="'+transform+'" style="mix-blend-mode:multiply">'+
+    plate(index,count).replace(/^<circle /,'<circle fill="'+color+'" ')+'</g>';
+  $('paper').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="560" height="720" viewBox="0 0 560 720" role="img" style="isolation:isolate">'+
+    '<title>'+title+' · '+name+'双色套印海报</title>'+
+    '<desc>第二块印版水平错位 '+shift+' 像素，旋转 '+angle+' 度。每块印版含 '+count+' 条线。</desc>'+
+    '<defs><clipPath id="print-area"><path d="M32 132h496v456H32Z"/></clipPath></defs>'+
+    '<path fill="'+paper+'" d="M0 0h560v720H0Z"/>'+
+    '<g fill="'+a+'" font-family="Helvetica Neue,Arial,sans-serif">'+
+      '<text x="29" y="93" font-weight="700" font-size="84" letter-spacing="-5">'+latin+'</text>'+
+      '<text x="529" y="86" font-weight="700" font-size="42" text-anchor="end">'+title+'</text>'+
+      '<path stroke="'+a+'" stroke-width="2" d="M32 111h496M32 610h496"/>'+
+      '<text x="32" y="653" font-weight="700" font-size="24">叠色练习</text>'+
+      '<text x="32" y="683" font-size="15" letter-spacing="1.7">OVERPRINT STUDIES</text>'+
+      '<text x="528" y="679" font-weight="500" text-anchor="end" font-size="65" letter-spacing="-3">0'+(print+1)+'</text>'+
+      '<circle cx="343" cy="657" r="25"/><circle cx="376" cy="657" r="25" style="mix-blend-mode:multiply" fill="'+b+'"/>'+
+    '</g>'+
+    '<g clip-path="url(#print-area)">'+layer(0,a,'translate(0 0)')+layer(1,b,'translate('+shift+' 0) rotate('+angle+' 280 360)')+'</g>'+
+  '</svg>';
+  $('manual').hidden=true;$('manual').value='';
+  $('status').textContent=note;
+}
+for(const [i,[title]] of prints.entries()){
+  const button=document.createElement('button');
+  button.textContent=title;button.onclick=()=>{print=i;render();};
+  $('prints').append(button);
+}
+for(const [i,[name,a,b,paper]] of palettes.entries()){
+  const button=document.createElement('button');
+  button.innerHTML='<span class="ink" aria-hidden="true" style="--a:'+a+';--b:'+b+';--sheet:'+paper+'"><i></i><i></i></span>';
+  button.append(name);button.onclick=()=>{ink=i;render();};
+  $('inks').append(button);
+}
+$('copy').onclick=async()=>{
+  const drawing=$('paper').firstElementChild;
+  const data=new XMLSerializer().serializeToString(drawing);
+  try{
+    await navigator.clipboard.writeText(data);
+    if(drawing.isConnected)$('status').textContent='已复制当前画面的完整 SVG。';
+  }catch{
+    if(!drawing.isConnected)return;
+    $('manual').value=data;$('manual').hidden=false;$('manual').select();
+    $('status').textContent='请手动复制下方已选中的 SVG 源码。';
+  }
+};
+$('reset').onclick=()=>{
+  print=0;ink=0;
+  inputs.forEach(input=>{input.value=input.defaultValue;});
+  render();
+};
+inputs.forEach(input=>{input.oninput=render;});
+render();
+</script>
+</body>
+</html>
