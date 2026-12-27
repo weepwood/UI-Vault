@@ -18,7 +18,7 @@
 */
 :root{
   --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --ink:#21312f;
-  --muted:#66736f; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --muted:#56645f; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
   --accent-ink:#ffffff; --focus:#2563eb; --warn:#9a5b13;
   color-scheme:light;
 }
@@ -358,6 +358,7 @@ function handlePointer(event) {
 }
 
 stage.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || draggingPointerId !== null) return;
   draggingPointerId = event.pointerId;
   stage.setPointerCapture(event.pointerId);
   stage.focus();
@@ -371,8 +372,10 @@ function endPointer(event) {
 }
 stage.addEventListener('pointerup', endPointer);
 stage.addEventListener('pointercancel', endPointer);
+stage.addEventListener('lostpointercapture', endPointer);
 
 stage.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || draggingPointerId !== null) return;
   const step = event.shiftKey ? 15 : 1;
   let next = null;
   if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = state.angle + step;

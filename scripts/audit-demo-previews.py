@@ -969,6 +969,104 @@ async def exercise(frame, asset_id):
         await frame.locator("#next").press("Enter")
         await expect(frame.locator(".step").last).to_be_focused()
         await expect(frame.locator("#progressText")).to_contain_text("1 / 3")
+    elif asset_id in {"alert-dialog-lab", "modal-dialog-lab", "video-dialog-lab"}:
+        opener, panel = {
+            "alert-dialog-lab": ("#btn-clear-log", "#alert-dialog"),
+            "modal-dialog-lab": ("#triggerDelete", "#confirmDialog"),
+            "video-dialog-lab": ("#openBtn2", "#videoDialog"),
+        }[asset_id]
+        trigger, box = frame.locator(opener), frame.locator(panel)
+        await trigger.press("Enter")
+        await expect(box).to_be_visible()
+        bounds = await box.bounding_box()
+        inside = (bounds["x"] + 18, bounds["y"] + 18)
+        outside = (5, 5)
+        mouse = frame.page.mouse
+        for start, end in [(inside, outside), (outside, inside)]:
+            await mouse.move(*start)
+            await mouse.down()
+            await mouse.move(*end, steps=5)
+            await mouse.up()
+            await expect(box).to_be_visible()
+        await mouse.click(*outside)
+        await expect(box).to_be_hidden()
+        await expect(trigger).to_be_focused()
+        if asset_id == "video-dialog-lab":
+            assert await frame.evaluate("frameId===0&&!state.playing")
+            thumb = frame.locator("#videoStage")
+            await thumb.press("Space")
+            await frame.locator("#playBtn").click()
+            assert await frame.evaluate("frameId===0&&!state.playing")
+            await frame.locator("#playBtn").click()
+            assert await frame.evaluate("frameId!==0&&state.playing")
+            await frame.locator("#playBtn").press("Escape")
+            await expect(thumb).to_be_focused()
+            assert await frame.evaluate("frameId===0&&!state.playing")
+        elif asset_id == "alert-dialog-lab":
+            await frame.locator("#esc-block").click()
+            await frame.locator("#btn-delete-record").press("Enter")
+            await frame.locator("#ad-cancel").press("Escape")
+            await expect(box).to_be_visible()
+            await frame.locator("#ad-confirm").click()
+            await expect(frame.locator("#btn-delete-record")).to_have_count(0)
+            await expect(frame.locator("#result-title")).to_be_focused()
+    elif asset_id == "anchor-nav-lab":
+        entries = frame.locator("#navlist .navitem")
+        await entries.nth(2).press("Enter")
+        await expect(entries.nth(2)).to_be_focused()
+        await expect(entries.nth(2)).to_have_attribute("aria-current", "true")
+        await entries.last.press("Enter")
+        await expect(entries.last).to_be_focused()
+        await expect(entries.last).to_have_attribute("aria-current", "true")
+        await frame.locator("#pos-slider").press("End")
+        await expect(frame.locator("#progressbar")).to_have_attribute("aria-valuenow", "100")
+    elif asset_id == "angle-slider-lab":
+        stage = frame.locator("#angleSliderStage")
+        for key, value in [("Home", 0), ("ArrowLeft", 359), ("Shift+ArrowRight", 14), ("End", 359)]:
+            await stage.press(key)
+            await expect(stage).to_have_attribute("aria-valuenow", str(value))
+        await stage.click(button="right")
+        await expect(stage).to_have_attribute("aria-valuenow", "359")
+    elif asset_id == "cascade-tree-lab":
+        first = frame.locator("#treeRoot [role=treeitem]").first
+        await first.press("Space")
+        remove = frame.locator("#chipBox button")
+        assert await remove.count() > 1
+        await remove.first.press("Enter")
+        await expect(remove.first).to_be_focused()
+        await expect(first).to_have_attribute("aria-checked", "mixed")
+    elif asset_id == "clipboard-lab":
+        await frame.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:{
+          writeText(value){return new Promise(resolve=>{window.done=()=>{window.saved=value;resolve()}})}
+        }})""")
+        button = frame.locator(".copy-btn").first
+        await button.press("Enter")
+        await expect(button).to_have_attribute("aria-busy", "true")
+        await expect(button).to_be_focused()
+        await frame.evaluate("window.done()")
+        await expect(button).to_have_attribute("aria-busy", "false")
+        await expect(button).to_be_focused()
+        await frame.locator("#forceFallbackBtn").click()
+        await button.press("Enter")
+        field = frame.locator(".value-input").first
+        await expect(field).to_be_focused()
+        assert await field.evaluate("e=>e.value===window.saved&&e.selectionEnd===e.value.length")
+    elif asset_id == "color-picker-lab":
+        field = frame.locator("#hex-input")
+        raw = frame.locator("#raw-samples")
+        await field.fill("#fff")
+        await field.press("Enter")
+        await expect(frame.locator("#big-hex")).to_have_text("#FFFFFF")
+        sample = frame.locator(".banner .small").first
+        await expect(sample).to_have_css("color", "rgb(0, 0, 0)")
+        table = frame.locator("#contrast-table")
+        before = await table.inner_text()
+        await raw.check()
+        await expect(sample).to_have_css("color", "rgb(255, 255, 255)")
+        assert before == await table.inner_text() and "1.00" in before
+        await frame.locator("#reset-all").click()
+        await expect(raw).not_to_be_checked()
+        await expect(field).to_have_value("")
     elif asset_id == "workbench-components":
         for section in ("foundation", "forms", "navigation", "feedback", "viewport", "tokens"):
             await frame.locator(f'[data-story="{section}"]').click()

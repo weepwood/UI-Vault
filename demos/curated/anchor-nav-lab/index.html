@@ -11,7 +11,7 @@
    可调交互：当前章节判定线 = 滚动位置 + 视口高 × 判定比例（滑杆 0–50%，默认 25%）；滚到最大滚动时强制最后一章（底部规则）；点击锚点定位到章节顶部（钳制到最大滚动）；滚动驱动/手动步进双模式共用同一 setScrollTop 状态机；减少动效时默认手动步进且点击直接跳转。
    与 sticky-scrollytelling-lab 的区别：对方是粘性舞台 + 离散步进叙事（滚动换步、无章节锚点与当前项高亮），本实验是长文档 scrollspy 当前章节判定 + 锚点跳转 + 阅读进度状态机；与 parallax-lab 的区别：对方用滚动进度驱动多层位移（无导航语义），本实验的滚动位置只派生当前章节、已读集合与进度。
    数据边界：文档章节与正文为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bar:#0f62fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bar:#0f62fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -159,8 +159,21 @@ hooks.announce=announce;
 function syncScroller(instant){const target=Math.round(state.scrollTop);if(Math.abs(scrollerEl.scrollTop-target)<1)return;if(instant||reducedMotion||state.mode==='manual'){scrollerEl.scrollTop=target;}else{scrollerEl.scrollTo({top:target,behavior:'smooth'});}}
 let navSignature='';
 function renderNav(){const sig=state.active+'|'+SECTIONS.map(function(s,i){return state.visited[i]?1:0;}).join('');if(sig===navSignature)return;navSignature=sig;
-document.getElementById('navlist').innerHTML=SECTIONS.map(function(s,i){const cur=i===state.active;const done=!!state.visited[i];return '<li><button class="navitem'+(cur?' current':'')+'" type="button" data-sec="'+i+'" '+(cur?'aria-current="true"':'')+'><span class="no">'+(i+1)+'</span><span>'+escapeHtml(s.title)+'</span>'+(done?'<span class="done">已读</span>':'')+'</button></li>';}).join('');
-document.querySelectorAll('#navlist .navitem').forEach(function(b){b.addEventListener('click',function(){goToSection(Number(b.getAttribute('data-sec')));syncScroller(false);});});}
+const list=document.getElementById('navlist');
+if(!list.childElementCount){
+  list.innerHTML=SECTIONS.map((s,i)=>'<li><button class="navitem" type="button" data-sec="'+i+'"><span class="no">'+(i+1)+'</span><span>'+escapeHtml(s.title)+'</span><span class="done" hidden>已读</span></button></li>').join('');
+  list.querySelectorAll('.navitem').forEach((button,index)=>{
+    button.addEventListener('click',()=>{goToSection(index);syncScroller(false)});
+  });
+}
+list.querySelectorAll('.navitem').forEach((button,index)=>{
+  const active=index===state.active;
+  button.classList.toggle('current',active);
+  if(active)button.setAttribute('aria-current','true');
+  else button.removeAttribute('aria-current');
+  button.querySelector('.done').hidden=!state.visited[index];
+});
+}
 function renderDoc(){document.getElementById('doc').innerHTML=SECTIONS.map(function(s,i){let skl='';for(let k=0;k<3;k++)skl+='<div class="skl" style="width:'+(86-k*14)+'%"></div>';return '<section id="sec-'+s.id+'" data-sec="'+i+'" style="height:'+s.height+'px" aria-label="'+escapeHtml(sectionLabel(i))+'"><h3><span class="no">'+(i+1)+'.</span> '+escapeHtml(s.title)+'</h3><p>'+escapeHtml(s.lead)+'</p><ul>'+s.points.map(function(p){return '<li>'+escapeHtml(p)+'</li>';}).join('')+'</ul>'+skl+'</section>';}).join('');}
 function renderChrome(){const s=summary();
 document.getElementById('progress-fill').style.width=s.percent+'%';

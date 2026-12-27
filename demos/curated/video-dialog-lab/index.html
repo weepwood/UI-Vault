@@ -26,7 +26,7 @@
    播放状态与对话框生命周期的衔接（开→播、关→暂停、重开→续播）。
    与 hero 类普通资产的区别：本实验把入场进度、播放头与 seek 的派生口径摊开为可读数的实验台。
    数据边界：片名、正片时长与画面均为本地虚构（弹窗内节选 48s 为模拟值），状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -107,7 +107,7 @@ footer a{color:var(--accent)}
           <div class="thumb-meta">节选 00:48</div>
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：缩略图可聚焦、回车打开；弹窗内 Esc 关闭、焦点自动回到缩略图。减少动效时入场直接落位。</p>
+      <p class="muted" style="margin-top:10px">键盘：缩略图可聚焦、回车打开；弹窗内 Esc 关闭、焦点回到打开弹窗的入口。减少动效时入场直接落位。</p>
     </section>
   </div>
   <dialog id="videoDialog" aria-label="视频播放弹窗">
@@ -162,9 +162,12 @@ function render(){
   el('statHead').textContent=fmt(state.playhead);
   el('statOpens').textContent=String(state.openCount);
   el('statEntry').textContent=state.dialogOpen?Math.round(state.entryProgress*100)+'%':'—';
+  syncLoop();
 }
-function openDialog(){
+let opener=null;
+function openDialog(event){
   if(state.dialogOpen)return;
+  opener=event?.currentTarget||el('videoStage');
   state.dialogOpen=true;state.openCount+=1;
   state.entryProgress=state.reduced?1:0;state.entryStart=state.timeMs;
   dialog.showModal();
@@ -177,7 +180,7 @@ function closeDialog(){
   state.playing=false;
   state.dialogOpen=false;
   if(dialog.open)dialog.close();
-  el('videoStage').focus();
+  opener?.focus();opener=null;
   announce('视频弹窗已关闭，进度保留在 '+fmt(state.playhead));
   render();
 }
@@ -197,16 +200,24 @@ function stepFrame(dt){
   state.timeMs+=step;
   if(state.dialogOpen&&state.entryProgress<1){
     state.entryProgress=Math.min(1,(state.timeMs-state.entryStart)/ENTRY_MS);
-    render();
   }
   if(state.dialogOpen&&state.playing){
     state.playhead=Math.min(DURATION_MS,state.playhead+step);
     if(state.playhead>=DURATION_MS){state.playing=false;announce('播放结束');}
-    render();
+  }
+  render();
+}
+let lastTs=0,frameId=0;
+function syncLoop(){
+  if(!document.hidden&&state.dialogOpen&&(state.entryProgress<1||state.playing)){
+    if(!frameId)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId)cancelAnimationFrame(frameId);
+    frameId=lastTs=0;
   }
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function loop(ts){frameId=0;const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);}
+document.addEventListener('visibilitychange',syncLoop);
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;if(on)state.entryProgress=1;render();}
 document.querySelectorAll('[data-emode]').forEach(b=>b.addEventListener('click',()=>{state.entryMode=b.dataset.emode;document.querySelectorAll('[data-emode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.emode===state.entryMode)));}));
@@ -214,17 +225,35 @@ el('autoplayBtn').addEventListener('click',()=>{state.autoplay=!state.autoplay;e
 el('openBtn2').addEventListener('click',openDialog);
 const thumb=el('videoStage');
 thumb.addEventListener('click',openDialog);
-thumb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDialog();}});
+thumb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDialog(e);}});
 el('playBtn').addEventListener('click',togglePlay);
 el('seek').addEventListener('input',e=>seekTo(e.target.value));
 el('closeBtn').addEventListener('click',closeDialog);
-dialog.addEventListener('click',e=>{if(e.target===dialog)closeDialog();});
+// Only matching primary pointer events entirely on the backdrop can dismiss.
+function outside(e){
+  const r=dialog.getBoundingClientRect();
+  return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+}
+let shadePointer=null,shadeClick=false;
+dialog.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;
+  shadePointer=e.button===0&&outside(e)?e.pointerId:null;
+  shadeClick=false;
+});
+dialog.addEventListener('pointerup',e=>{
+  shadeClick=e.pointerId===shadePointer&&outside(e);
+  shadePointer=null;
+});
+dialog.addEventListener('pointercancel',()=>{shadePointer=null;shadeClick=false});
+dialog.addEventListener('click',e=>{
+  if(shadeClick&&e.target===dialog)closeDialog();
+  shadeClick=false;
+});
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 render();
-requestAnimationFrame(loop);
 </script>
 </body>
 </html>

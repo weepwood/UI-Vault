@@ -14,7 +14,7 @@
    返回焦点在 returnFocus。本实验自写焦点管理以便看清机制；生产环境优先原生 <dialog> + showModal()。 */
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
+--accent:#1059cf;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
 --danger:#b3261e;--danger-soft:#fdecea;--radius:16px;--backdrop:rgba(18,28,36,.52)}
 @media(prefers-color-scheme:dark){:root{--bg:#171c24;--surface:#232b36;--panel:#293340;--ink:#e5ebf2;--muted:#b2becc;--line:#394554;--accent:#8db1ff;--accent-soft:#304467;--ok:#9de0ad;--ok-soft:#253f30;--danger:#ff9c98;--danger-soft:#4b292c;--backdrop:rgba(5,9,16,.68)}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
@@ -331,11 +331,20 @@ document.querySelectorAll("[data-close]").forEach(btn=>{
   btn.addEventListener("click",()=>closeTopDialog("按钮关闭"));
 });
 document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
-  let beganOutside=false;
-  backdrop.addEventListener("pointerdown",event=>{beganOutside=event.target===backdrop;});
+  let pointer=null,releaseOutside=false;
+  backdrop.addEventListener("pointerdown",event=>{
+    if(!event.isPrimary)return;
+    pointer=event.target===backdrop&&event.button===0?event.pointerId:null;
+    releaseOutside=false;
+  });
+  backdrop.addEventListener("pointerup",event=>{
+    releaseOutside=pointer===event.pointerId&&document.elementFromPoint(event.clientX,event.clientY)===backdrop;
+    pointer=null;
+  });
+  backdrop.addEventListener("pointercancel",()=>{pointer=null;releaseOutside=false;});
   backdrop.addEventListener("click",event=>{
-    if(!beganOutside||event.target!==backdrop)return;
-    beganOutside=false;
+    if(!releaseOutside||event.target!==backdrop)return;
+    releaseOutside=false;
     const top=focusStack[focusStack.length-1];
     if(top&&top.id===backdrop.dataset.backdropFor&&PARAMS.backdropClose)closeTopDialog("遮罩点击");
   });
