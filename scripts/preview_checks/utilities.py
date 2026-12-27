@@ -130,3 +130,46 @@ async def verify_order_timeline(frame, asset_id):
     await frame.locator("#reset-btn").press("Enter")
     assert await frame.evaluate("etaTime()") == before
     await expect(frame.locator("#delay-range")).to_have_value("12")
+
+
+async def verify_map_cluster(frame, asset_id):
+    markers = frame.locator('#markerLayer [tabindex="0"]')
+    items = frame.locator("#storeList .store-item")
+    choice = frame.locator('#storeList [tabindex="0"]')
+    await expect(markers).to_have_count(1)
+    await expect(choice).to_have_count(1)
+    await expect(items).to_have_count(120)
+    initial = await frame.evaluate("viewport.k")
+    await frame.locator("#map").press("-")
+    assert await frame.evaluate("viewport.k") <= initial
+    await frame.locator("#map").press("0")
+    await expect(frame.locator("#visibleCount")).to_have_text("120")
+    await markers.press("Enter")
+    await expect(markers).to_be_focused()
+    assert await frame.evaluate("viewport.k") > initial
+    await choice.press("End")
+    await expect(items.last).to_be_focused()
+    await choice.press("Home")
+    await choice.press("ArrowDown")
+    await choice.press("Enter")
+    await expect(items.nth(1)).to_have_attribute("aria-selected", "true")
+    await expect(frame.locator(".marker.selected")).to_have_count(1)
+    assert await frame.evaluate("""() => {
+        const bounds=visibleBounds();
+        return Number($('visibleCount').textContent)===stores.filter(s=>s.x>=bounds.left&&s.x<=bounds.right&&
+          s.y>=bounds.top&&s.y<=bounds.bottom).length && !!selectedId &&
+          markerLayer.querySelector('.marker.selected').dataset.storeId===selectedId;
+    }""")
+    await frame.locator("#searchInput").fill("没有这样的店")
+    await expect(items).to_have_count(0)
+    await expect(frame.locator("#visibleCount")).to_have_text("0")
+    assert await frame.evaluate("selectedId===null")
+    await frame.locator("#resetMap").press("Enter")
+    await frame.locator("#clusteringEnabled").press("Space")
+    await expect(frame.locator(".marker")).to_have_count(120)
+    await expect(markers).to_have_count(1)
+    await markers.press("End")
+    await markers.press("Enter")
+    await expect(choice).to_have_attribute("aria-selected", "true")
+    await frame.locator("#resetMap").press("Enter")
+    await expect(items).to_have_count(120)

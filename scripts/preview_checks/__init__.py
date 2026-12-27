@@ -79,6 +79,7 @@ CHECKS = {
     "liquid-orb": pickers.verify_orb,
     "liquid-orb-thinking-dialog": pickers.verify_orb,
     "logo-loop-lab": motion.verify_logo_loop,
+    "map-cluster-lab": utilities.verify_map_cluster,
     "marquee-loop": motion.verify_marquee_loop,
     "mega-footer-section": workspaces.verify_mega_footer_section,
     "memory-match-lab": boards.verify_memory_match,
