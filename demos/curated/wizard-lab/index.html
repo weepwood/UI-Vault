@@ -25,7 +25,7 @@
    与 stepper 类的区别：步进器是「量的增减控件」或单步指示；向导是带校验门与状态保存的多步流程，
    本质是状态机不是指示器。与 tabs 的区别：标签可任意跳，向导的步有先后与门禁。
    数据边界：表单内容为本地虚构占位（不收集真实信息），状态只在页面内存，不联网、不保存、不提交到任何地方。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bad:#b3261e}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059db;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bad:#b3261e}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible,.step-dot:focus-visible{outline:2px sol
 .step-dot .n{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);margin:0 auto 4px;background:#fff;font-weight:700}
 .step-dot.done .n{background:var(--accent);border-color:var(--accent);color:#fff}
 .step-dot.current .n{border-color:var(--accent);color:var(--accent)}
-.step-dot.locked{cursor:not-allowed;opacity:.55}
+.step-dot.locked{cursor:not-allowed;color:var(--muted)}.step-dot.locked .n{border-style:dashed}
 .progress-line{height:4px;background:var(--soft);border-radius:99px;margin:8px 0 18px;overflow:hidden}
 .progress-line i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width 300ms ease}
 fieldset{border:0;padding:0;margin:0}
@@ -99,7 +99,7 @@ footer a{color:var(--accent)}
     <section class="card" aria-label="舞台">
       <h2>舞台 · 云岭观测站值班申请（虚构）</h2>
       <div class="stage-card" id="wizardCard">
-        <div class="steps-bar" id="stepsBar" role="list" aria-label="申请步骤"></div>
+        <div class="steps-bar" id="stepsBar" role="group" aria-label="申请步骤"></div>
         <div class="progress-line"><i id="progressFill"></i></div>
         <div id="stepPanels"></div>
         <div class="nav-row" id="navRow">
@@ -146,7 +146,7 @@ function renderBar(){
     const done=state.done.has(i)&&!state.dirty.has(i);
     if(done)b.classList.add('done');
     if(i===state.step)b.classList.add('current');
-    if(i>state.maxReached)b.classList.add('locked');
+    if(i>state.maxReached){b.classList.add('locked');b.setAttribute('aria-disabled','true');}
     b.innerHTML='<span class="n">'+(done?'✓':(i+1))+'</span>'+t;
     b.setAttribute('aria-current',i===state.step?'step':'false');
     b.addEventListener('click',()=>jumpTo(i));

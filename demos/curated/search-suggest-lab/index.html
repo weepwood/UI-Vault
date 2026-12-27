@@ -10,7 +10,7 @@
    布局：桌面左搜索右读数，760px 以下单列；建议浮层最大高 420px 内滚。
    交互：防抖 0–400ms、模拟延迟 0–900ms、结果上限 3–12 均在控制栏可调；
    键盘上下循环、Enter 确认、Esc 关闭保留输入；输入法组合期间不搜索不确认。 */
-:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#68736c;--line:#ddd5c6;--accent:#17604a;--accent-soft:#e2efe8;--mark:#ffe08a;--danger:#b3402e;--radius:14px}
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#56625b;--line:#ddd5c6;--accent:#17604a;--accent-soft:#e2efe8;--mark:#ffe08a;--danger:#b3402e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
@@ -47,10 +47,10 @@ kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;bord
 .result{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
 .result h2{font-size:16px;margin:0 0 8px}
 .result ul{margin:0;padding-left:18px;color:var(--muted)}
-.controls{display:grid;gap:14px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .controls h2{font-size:16px;margin:0}
 .ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:4px}
-.ctl input[type=range]{width:100%}
+.ctl input[type=range]{width:100%;min-width:0;margin-inline:0}
 .ctl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
 .readout{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:13.5px;border-top:1px dashed var(--line);padding-top:12px}
 .readout dt{color:var(--muted)}.readout dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
@@ -58,7 +58,7 @@ kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;bord
 footer{color:var(--muted);font-size:13px;margin-top:22px}
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:760px){.layout{grid-template-columns:1fr}.option .meta{display:none}}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.option .meta{display:none}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -86,9 +86,9 @@ footer a{color:var(--accent)}
 </section>
 <aside class="card controls" aria-label="调节与读数">
 <h2>调节</h2>
-<div class="ctl"><label>防抖 <span id="debounceVal"></span></label><input id="debounce" type="range" min="0" max="400" step="20" value="120"></div>
-<div class="ctl"><label>模拟异步延迟 <span id="latencyVal"></span></label><input id="latency" type="range" min="0" max="900" step="50" value="250"></div>
-<div class="ctl"><label>结果上限 <span id="limitVal"></span></label><input id="limit" type="range" min="3" max="12" step="1" value="8"></div>
+<div class="ctl"><label for="debounce">防抖 <span id="debounceVal"></span></label><input id="debounce" type="range" min="0" max="400" step="20" value="120"></div>
+<div class="ctl"><label for="latency">模拟异步延迟 <span id="latencyVal"></span></label><input id="latency" type="range" min="0" max="900" step="50" value="250"></div>
+<div class="ctl"><label for="limit">结果上限 <span id="limitVal"></span></label><input id="limit" type="range" min="3" max="12" step="1" value="8"></div>
 <div class="ctl"><label class="check"><input id="jitter" type="checkbox" checked> 延迟带随机抖动（制造乱序）</label></div>
 <div class="ctl"><label class="check"><input id="highlight" type="checkbox" checked> 命中片段高亮</label></div>
 <dl class="readout">

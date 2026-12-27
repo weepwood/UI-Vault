@@ -125,6 +125,18 @@ test('主站直达真实展厅与配方实验室，展厅保留沙箱权限和�
  assert.match(demo,/window.self!==window.top/);
 });
 
+test('展厅静态图标只引用已打包的符号，避免 WebKit 在脚本执行前加载外部图集',async()=>{
+  const [html,sprite]=await Promise.all([base+'index.html','assets/icons/lucide.svg'].map(read));
+  const symbols=new Set([...sprite.matchAll(/<symbol id="([^"]+)"/g)].map(m=>m[1]));
+  const icons=[...html.matchAll(/<use\b([^>]*)>/g)];
+  assert.ok(icons.length>0);
+  for(const [,attributes] of icons){
+    assert.doesNotMatch(attributes,/\bhref\s*=/);
+    const name=/data-symbol="([^"]+)"/.exec(attributes)?.[1];
+    assert.ok(symbols.has(name),attributes);
+  }
+});
+
 test('共享表单支持原生禁用、错误说明及关闭禁用下拉',async()=>{
  const [search,select,demo]=await Promise.all(['src/typed/components/SearchField.tsx','src/typed/components/WorkbenchSelect.tsx',base+'demo.jsx'].map(read));
  for(const component of [search,select]){

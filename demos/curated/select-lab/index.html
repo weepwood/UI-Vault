@@ -134,9 +134,8 @@ body.reduce-motion #selectListbox,body.reduce-motion .trigger-chevron{transition
         <span class="select-label" id="selectLabel">选择出发港（虚构数据）</span>
         <div class="select-box">
           <div class="select-row">
-            <button id="selectTrigger" type="button" aria-haspopup="listbox" aria-expanded="false"
-              aria-controls="selectListbox" aria-labelledby="selectLabel selectTriggerValue"
-              aria-activedescendant="">
+            <button id="selectTrigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false"
+              aria-controls="selectListbox" aria-labelledby="selectLabel selectTriggerValue">
               <span class="trigger-value is-placeholder" id="selectTriggerValue">请选择出发港</span>
               <span class="trigger-meta" id="selectTriggerMeta"></span>
               <span class="trigger-chevron" aria-hidden="true">▾</span>
@@ -277,7 +276,8 @@ function escapeHtml(text) {
 function render() {
   const d = deriveSelectState(state);
   trigger.setAttribute("aria-expanded", String(state.open));
-  trigger.setAttribute("aria-activedescendant", d.activeDescendant);
+  if(state.open && d.activeDescendant)trigger.setAttribute("aria-activedescendant", d.activeDescendant);
+  else trigger.removeAttribute("aria-activedescendant");
   triggerValue.textContent = d.triggerLabel;
   triggerValue.classList.toggle("is-placeholder", d.isPlaceholder);
   triggerMeta.textContent = d.triggerMeta;

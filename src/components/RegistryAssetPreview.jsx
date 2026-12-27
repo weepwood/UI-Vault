@@ -22,7 +22,7 @@ function MaterialPreview({ id }) {
                     patch({ [key]: Math.round(Math.min(field?.max ?? 0, Math.max(field?.min ?? 0, e.target.valueAsNumber))) }); } };
         } };
     return <>
-  <div className="registry-material-sample" style={materialStyle(state.values)} aria-label="实际材质预览"/>
+  <div className="registry-material-sample" role="img" style={materialStyle(state.values)} aria-label="实际材质预览"/>
   <div className="registry-preview-tools"><button type="button" disabled={!state.past.length || !!state.transaction} onClick={() => dispatch({ type: 'undo' })}>撤销</button><button type="button" disabled={!state.future.length || !!state.transaction} onClick={() => dispatch({ type: 'redo' })}>重做</button><label><input type="checkbox" checked={disabled} onChange={e => setDisabled(e.target.checked)}/>禁用编辑</label></div>
   {id === materialIds[0] ? <HexColorInput color={state.values.surface} disabled={disabled} label="表面 HEX" onCommit={surface => patch({ surface })}/> : id === materialIds[1] ? <GradientStopEditor {...props} onStart={begin} onMove={(key, value) => patch({ [key]: value })} onEnd={end}/> : <ShadowActions {...props}/>}
  </>;

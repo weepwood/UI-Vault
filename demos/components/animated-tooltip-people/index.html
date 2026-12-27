@@ -21,30 +21,37 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tip span{opacity:.75}
 .row{margin-top:14px;text-align:center}
 @media (prefers-reduced-motion: reduce){.tip{transition:none}}
+@media(max-width:370px){
+ .person{width:46px;height:46px;margin-left:-10px;font-size:14px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>人物头像悬停提示</h1><p class="muted">指针在一排头像上滑过时，姓名卡像被弹簧牵着一样跟随、轻摆</p></header>
 <section class="panel">
   <div class="stage" id="stage">
-    <div class="tip" id="tip" role="tooltip"><b id="tipName"></b><span id="tipRole"></span></div>
+    <div class="tip" id="tip" role="tooltip" hidden><b id="tipName" aria-hidden="true"></b><span id="tipRole"></span></div>
     <div class="people" id="people" role="group" aria-label="团队成员"></div>
   </div>
   <p class="muted row" role="status" id="status">在头像上移动指针，或用 Tab 聚焦——提示会跟到当前人物上方；键盘聚焦时直接定位、不摆动。</p>
 </section>
 </main>
 <script>
-const MEMBERS=[['林晓','LX','#3f7d5c','产品设计'],['陈默','CM','#4a6fa5','前端开发'],['苏晴','SQ','#a55a7d','视觉设计'],['周屿','ZY','#7d6a3f','后端开发'],['何棠','HT','#5c7d8a','项目管理'],['陆遥','LY','#6a5aa5','数据分析']];
+const MEMBERS=[['林晓','LX','#3f7d5c','产品设计'],['陈默','CM','#4a6fa5','前端开发'],['苏晴','SQ','#a55a7d','视觉设计'],['周屿','ZY','#7d6a3f','后端开发'],['何棠','HT','#4e707e','项目管理'],['陆遥','LY','#6a5aa5','数据分析']];
 const stage=document.getElementById('stage'),people=document.getElementById('people'),tip=document.getElementById('tip'),tipName=document.getElementById('tipName'),tipRole=document.getElementById('tipRole'),status=document.getElementById('status');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let targetX=null,curX=null,vel=0,raf=null,visible=false;
 const btns=MEMBERS.map(([name,ini,color,role])=>{
   const b=document.createElement('button');b.type='button';b.className='person';b.style.background=color;b.textContent=ini;
-  b.setAttribute('aria-label',`${name}，${role}`);b.dataset.name=name;b.dataset.role=role;
+  b.setAttribute('aria-label',name);b.dataset.name=name;b.dataset.role=role;
   people.append(b);return b;
 });
 function centerOf(b){
   const sr=stage.getBoundingClientRect(),r=b.getBoundingClientRect();
   return r.left-sr.left+r.width/2;
+}
+function anchor(b){
+  const half=tip.offsetWidth/2;
+  return Math.max(half,Math.min(centerOf(b),stage.clientWidth-half));
 }
 function loop(){
   if(curX===null)curX=targetX;
@@ -58,22 +65,34 @@ function loop(){
 }
 function kick(){if(raf===null)raf=requestAnimationFrame(loop);}
 function show(b,instant){
+  for(const item of btns)item.removeAttribute('aria-describedby');
+  b.setAttribute('aria-describedby','tip');
+  tip.hidden=false;
   tipName.textContent=b.dataset.name;tipRole.textContent=b.dataset.role;
   visible=true;tip.style.opacity='1';
-  targetX=centerOf(b);if(instant){curX=targetX;}
+  targetX=anchor(b);if(instant||reduce.matches){curX=targetX;}
   kick();
   status.textContent=`${b.dataset.name} · ${b.dataset.role}`;
 }
-function hide(){visible=false;tip.style.opacity='0';tip.style.transform+=' scale(0.85)';}
+function hide(){
+  for(const item of btns)item.removeAttribute('aria-describedby');
+  visible=false;tip.hidden=true;tip.style.opacity='0';
+  if(raf!==null)cancelAnimationFrame(raf);
+  raf=null;curX=null;vel=0;
+}
 btns.forEach(b=>{
   b.addEventListener('pointerenter',()=>show(b,false));
   b.addEventListener('focus',()=>show(b,true));
-  b.addEventListener('click',()=>{status.textContent=`已选择「${b.dataset.name}」（演示）。`;});
+  b.addEventListener('click',()=>{show(b,true);status.textContent=`已选择「${b.dataset.name}」（演示）。`;});
 });
 people.addEventListener('pointermove',e=>{
   const b=e.target.closest('.person');if(!b)return;
-  targetX=centerOf(b);kick();
+  if(visible){targetX=anchor(b);kick();}
 });
-people.addEventListener('pointerleave',hide);
+people.addEventListener('pointerleave',()=>{
+  const focused=people.querySelector('.person:focus-visible');
+  if(visible&&focused)show(focused,true);else hide();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
 people.addEventListener('focusout',e=>{if(!people.contains(e.relatedTarget))hide();});
 </script></body></html>

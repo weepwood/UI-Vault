@@ -93,6 +93,19 @@ function ExampleCard({ title, description, children, className = '' }) {
   return <Card size="small" className={`ant-component-card ${className}`} title={<span>{title}</span>} extra={<Text type="secondary">{description}</Text>}>{children}</Card>;
 }
 
+// WebKit 嵌套滚动区即使已有焦点，也可能把方向键交给外层预览。
+function scrollTable(event) {
+  const table = event.currentTarget;
+  if (event.target !== table || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (table.scrollWidth <= table.clientWidth) return;
+  const step = Math.max(48, Math.round(table.clientWidth / 3));
+  const positions = { ArrowLeft: table.scrollLeft - step, ArrowRight: table.scrollLeft + step, Home: 0, End: table.scrollWidth };
+  if (Object.hasOwn(positions, event.key)) {
+    event.preventDefault();
+    table.scrollLeft = positions[event.key];
+  }
+}
+
 function ComponentGallery() {
   const [query, setQuery] = useState('');
   const [activeNav, setActiveNav] = useState('overview');
@@ -146,7 +159,7 @@ function ComponentGallery() {
         <Content className="ant-catalog-content">
           <section id="overview" className="ant-catalog-hero">
             <div className="ant-hero-copy"><Text className="ant-section-kicker">DESIGN SYSTEM / COMPONENTS</Text><Title level={2}>Ant Design 组件图鉴</Title><Paragraph type="secondary">从基础操作到数据反馈，浏览常用组件的真实样式、组合方式和交互状态。</Paragraph></div>
-            <Input allowClear prefix={<SearchOutlined />} placeholder="搜索组件，例如 Button、表格、反馈" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input aria-label="组件搜索" allowClear prefix={<SearchOutlined />} placeholder="搜索组件，例如 Button、表格、反馈" value={query} onChange={(event) => setQuery(event.target.value)} />
           </section>
           <Row gutter={[12, 12]} className="ant-catalog-stats">
             <Col xs={8}><Card size="small"><Statistic title="组件分类" value={6} suffix="类" /></Card></Col>
@@ -157,19 +170,19 @@ function ComponentGallery() {
           {section('general', '通用', '按钮、文字、状态标记与基础操作', <>
             {matches('按钮 Button primary default dashed text link danger loading') && <ExampleCard title="Button 按钮" description="多种层级与状态"><Space wrap><Button type="primary">主按钮</Button><Button>次按钮</Button><Button type="dashed">虚线按钮</Button><Button type="text">文本按钮</Button><Button type="link">链接按钮</Button><Button type="primary" danger>危险操作</Button><Button type="primary" icon={<PlusOutlined />}>新建</Button></Space></ExampleCard>}
             {matches('Typography 文字 标题 段落 文本') && <ExampleCard title="Typography 排版" description="标题、正文与文本状态"><Title level={5}>设计系统让界面保持一致</Title><Paragraph className="ant-demo-paragraph">使用明确的层级呈现信息。<Text strong>重点内容</Text>、<Text type="secondary">辅助信息</Text>和<Text type="success">成功状态</Text>共享同一套排版规则。</Paragraph><Text code>npm install antd</Text></ExampleCard>}
-            {matches('Tag Badge 标签 徽标 头像 Avatar') && <ExampleCard title="Tag · Badge · Avatar" description="状态、计数与身份"><Space wrap><Tag>默认</Tag><Tag color="processing">进行中</Tag><Tag color="success">已完成</Tag><Tag color="warning">待处理</Tag><Badge count={5}><Button>待办事项</Button></Badge><Badge dot><Avatar style={{ background: '#1677ff' }}>林</Avatar></Badge><Avatar.Group><Avatar style={{ background: '#1677ff' }}>林</Avatar><Avatar style={{ background: '#13c2c2' }}>周</Avatar><Avatar style={{ background: '#9254de' }}>陈</Avatar><Avatar style={{ background: '#d9d9d9', color: '#555' }}>+2</Avatar></Avatar.Group></Space></ExampleCard>}
+            {matches('Tag Badge 标签 徽标 头像 Avatar') && <ExampleCard title="Tag · Badge · Avatar" description="状态、计数与身份"><Space wrap><Tag>默认</Tag><Tag color="processing">进行中</Tag><Tag color="success">已完成</Tag><Tag color="warning">待处理</Tag><Badge count={5}><Button>待办事项</Button></Badge><Badge dot><Avatar style={{ background: '#115fce' }}>林</Avatar></Badge><Avatar.Group><Avatar style={{ background: '#115fce' }}>林</Avatar><Avatar style={{ background: '#067378' }}>周</Avatar><Avatar style={{ background: '#7840bd' }}>陈</Avatar><Avatar style={{ background: '#d9d9d9', color: '#555' }}>+2</Avatar></Avatar.Group></Space></ExampleCard>}
           </>)}
 
           {section('entry', '数据录入', '输入、选择、日期和表单校验', <>
-            {matches('Input 输入框 Search Password InputNumber Select 下拉') && <ExampleCard title="Input · InputNumber · Select" description="文本与选项录入"><Space direction="vertical" className="ant-demo-stretch"><Input placeholder="输入项目名称" allowClear /><Space wrap><Input.Search placeholder="搜索设计资源" enterButton onSearch={(value) => messageApi.info(`搜索：${value || '全部资源'}`)} /><InputNumber min={0} max={999} defaultValue={24} addonAfter="px" /></Space><Select defaultValue="design" options={[{ value: 'design', label: '设计系统' }, { value: 'components', label: '组件文档' }, { value: 'motion', label: '动效规范' }]} /></Space></ExampleCard>}
-            {matches('Radio Checkbox Switch Slider Rate 单选 多选 开关 评分') && <ExampleCard title="Radio · Checkbox · Switch" description="偏好与状态切换"><Space direction="vertical"><Radio.Group value={radio} onChange={(event) => setRadio(event.target.value)} options={['日', '周', '月']} optionType="button" /><Checkbox checked={checked} onChange={(event) => setChecked(event.target.checked)}>订阅更新提醒</Checkbox><Space><Switch checked={switchOn} onChange={setSwitchOn} checkedChildren="开启" unCheckedChildren="关闭" /><Rate value={rating} onChange={setRating} /></Space><Slider value={slider} onChange={setSlider} tooltip={{ formatter: (value) => `${value}%` }} /></Space></ExampleCard>}
+            {matches('Input 输入框 Search Password InputNumber Select 下拉') && <ExampleCard title="Input · InputNumber · Select" description="文本与选项录入"><Space direction="vertical" className="ant-demo-stretch"><Input aria-label="项目名称" placeholder="输入项目名称" allowClear /><Space wrap><Input.Search aria-label="搜索设计资源" placeholder="搜索设计资源" enterButton onSearch={(value) => messageApi.info(`搜索：${value || '全部资源'}`)} /><InputNumber aria-label="间距（像素）" min={0} max={999} defaultValue={24} addonAfter="px" /></Space><Select aria-label="资源分类" defaultValue="design" options={[{ value: 'design', label: '设计系统' }, { value: 'components', label: '组件文档' }, { value: 'motion', label: '动效规范' }]} /></Space></ExampleCard>}
+            {matches('Radio Checkbox Switch Slider Rate 单选 多选 开关 评分') && <ExampleCard title="Radio · Checkbox · Switch" description="偏好与状态切换"><Space direction="vertical"><Radio.Group value={radio} onChange={(event) => setRadio(event.target.value)} options={['日', '周', '月']} optionType="button" /><Checkbox checked={checked} onChange={(event) => setChecked(event.target.checked)}>订阅更新提醒</Checkbox><Space><Switch aria-label="启用通知" checked={switchOn} onChange={setSwitchOn} checkedChildren="开启" unCheckedChildren="关闭" /><Rate aria-label="体验评分" value={rating} onChange={setRating} /></Space><Slider ariaLabelForHandle="完成百分比" value={slider} onChange={setSlider} tooltip={{ formatter: (value) => `${value}%` }} /></Space></ExampleCard>}
             {matches('DatePicker TimePicker 日期 时间') && <ExampleCard title="DatePicker · TimePicker" description="日期与时间选择"><Space wrap><DatePicker placeholder="选择日期" /><TimePicker placeholder="选择时间" /><RangePicker /></Space></ExampleCard>}
             {matches('Form 表单 校验 Form.Item') && <ExampleCard title="Form 表单" description="布局、规则与提交反馈"><Form form={form} layout="vertical" onFinish={submitDemoForm} className="ant-demo-form"><Form.Item name="name" label="项目名称" rules={[{ required: true, message: '请输入项目名称' }]}><Input placeholder="例如：组件文档改版" /></Form.Item><Form.Item name="type" label="项目类型" rules={[{ required: true, message: '请选择项目类型' }]}><Select placeholder="选择分类" options={[{ value: 'web', label: 'Web 应用' }, { value: 'mobile', label: '移动端' }]} /></Form.Item><Button type="primary" htmlType="submit">提交表单</Button></Form></ExampleCard>}
           </>)}
 
           {section('display', '数据展示', '表格、统计、进度、描述与时间线', <>
-            {matches('Table 表格 数据列表 表头') && <ExampleCard title="Table 表格" description="排序、状态与紧凑密度" className="ant-demo-table-card"><Table size="small" rowKey="key" columns={tableColumns} dataSource={tableData} pagination={false} /></ExampleCard>}
-            {matches('Statistic Progress 统计 进度') && <ExampleCard title="Statistic · Progress" description="指标和完成情况"><Row gutter={16}><Col span={12}><Statistic title="本周访问" value={12864} /></Col><Col span={12}><Statistic title="环比增长" value={12.8} suffix="%" valueStyle={{ color: '#389e0d' }} /></Col></Row><Divider /><Space direction="vertical" className="ant-demo-stretch"><Progress percent={72} status="active" /><Progress percent={100} status="success" /><Progress type="circle" percent={84} size={76} /></Space></ExampleCard>}
+            {matches('Table 表格 数据列表 表头') && <ExampleCard title="Table 表格" description="排序、状态与紧凑密度" className="ant-demo-table-card"><div className="ant-demo-scroll" tabIndex={0} onKeyDown={scrollTable} role="region" aria-label="项目状态表"><Table size="small" rowKey="key" columns={tableColumns} dataSource={tableData} pagination={false} /></div></ExampleCard>}
+            {matches('Statistic Progress 统计 进度') && <ExampleCard title="Statistic · Progress" description="指标和完成情况"><Row gutter={16}><Col span={12}><Statistic title="本周访问" value={12864} /></Col><Col span={12}><Statistic title="环比增长" value={12.8} suffix="%" valueStyle={{ color: '#389e0d' }} /></Col></Row><Divider /><Space direction="vertical" className="ant-demo-stretch"><Progress aria-label="当前迭代进度" percent={72} status="active" /><Progress aria-label="上一迭代进度" percent={100} status="success" /><Progress aria-label="总完成度" type="circle" percent={84} size={76} /></Space></ExampleCard>}
             {matches('Descriptions Timeline 描述 时间线') && <ExampleCard title="Descriptions · Timeline" description="结构化信息与过程记录"><Descriptions size="small" column={1} items={[{ key: 'owner', label: '负责人', children: '林晓' }, { key: 'team', label: '所属团队', children: '体验设计组' }, { key: 'updated', label: '最后更新', children: '2026-11-22 09:24' }]} /><Divider /><Timeline items={[{ children: '需求已确认', color: 'green' }, { children: '交互稿评审中', color: 'blue' }, { children: '等待开发排期' }]} /></ExampleCard>}
           </>)}
 
@@ -199,7 +212,9 @@ function ComponentGallery() {
 }
 
 function Root() {
-  return <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#1677ff', colorBgLayout: '#f5f7fa', borderRadius: 7, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif', controlHeight: 34 }, components: { Menu: { itemHeight: 38, itemBorderRadius: 6 }, Card: { headerFontSizeSM: 13 } } }}><AntApp><ComponentGallery /></AntApp></ConfigProvider>;
+  return <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#115fce', colorInfo: '#115fce', colorSuccess: '#237442',
+    colorError: '#c12e39', colorWarning: '#8c5606', colorSuccessBg: '#edf9f0', colorWarningBg: '#fff5dd', colorTextDescription: '#586679',
+    colorTextSecondary: '#586679', colorTextTertiary: '#5b6880', colorTextPlaceholder: '#657186', colorBgLayout: '#f5f7fa', borderRadius: 7, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif', controlHeight: 34 }, components: { Menu: { itemHeight: 38, itemBorderRadius: 6 }, Card: { headerFontSizeSM: 13 } } }}><AntApp><ComponentGallery /></AntApp></ConfigProvider>;
 }
 
 createRoot(document.getElementById('ant-demo-root')).render(<Root />);

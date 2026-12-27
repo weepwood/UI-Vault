@@ -30,12 +30,12 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .rowlabel{width:20px;text-align:center;color:var(--muted);font-size:12.5px;flex:none}
 .aisle{width:26px;flex:none}
 .seat{width:30px;height:27px;flex:none;border:1.5px solid #6b6484;border-radius:8px 8px 3px 3px;background:var(--seat);color:#d9d3e8;font-size:10.5px;padding:0;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
-.seat:hover:not(:disabled){border-color:var(--accent);color:#fff}
+.seat:hover:not([aria-disabled=true]){border-color:var(--accent);color:#fff}
 .seat:focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:2}
 .seat.zone-front{background:#3d4a63}.seat.zone-center{background:#5a4a72}.seat.zone-back{background:#44503f}
 .seat.selected{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .seat.recommended{box-shadow:0 0 0 2px var(--good);border-color:var(--good)}
-.seat.sold{background:repeating-linear-gradient(45deg,#2b2836 0 5px,#353145 5px 10px);color:#6f6884;border-color:#3a3549;cursor:not-allowed}
+.seat.sold{background:repeating-linear-gradient(45deg,#2b2836 0 5px,#353145 5px 10px);color:#b8b2c7;border-color:#3a3549;cursor:not-allowed}
 .seat.held{background:#4d3a3a;border-color:#8a5a52;color:#d8a79c;cursor:not-allowed}
 .seat.locked{background:var(--good);border-color:var(--good);color:#0d2417;font-weight:700;cursor:default}
 .seat.locked::after{content:"";position:absolute;top:-8px;right:-6px;width:12px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d2417' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2'/%3E%3Cpath d='M8 10.5V7a4 4 0 0 1 8 0v3.5'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -199,7 +199,7 @@ function buildSeats(){
 }
 /* 唯一状态：座位数组 + 已选集合 + 锁定截止时间 + 参数；推荐与总价全部派生。 */
 const state={seats:buildSeats(),selected:new Set(),partySize:2,maxSelect:6,lockSeconds:120,
-  lockUntil:0,focusId:null,simulateTimer:null,paid:false};
+  lockUntil:0,focusId:null,simulateTimer:null,lockTimer:null,paid:false};
 const seatById=id=>state.seats.find(s=>s.id===id);
 const isFree=s=>s.status==="available";
 function announce(msg){$("live").textContent="";requestAnimationFrame(()=>{$("live").textContent=msg;});}
@@ -255,25 +255,31 @@ function applyRecommendation(){
 }
 /* 锁定单入口：已选转 locked 并启动倒计时；过期/取消走 releaseLock 释放回可选。 */
 function lockSelection(){
-  if(!state.selected.size||state.lockUntil)return;
+  if(!state.selected.size||state.lockUntil||state.selected.size>state.maxSelect)return;
   state.selected.forEach(id=>{seatById(id).status="locked";});
   state.lockUntil=Date.now()+state.lockSeconds*1000;
   announce("已锁定 "+state.selected.size+" 个座位，请在 "+state.lockSeconds+" 秒内完成支付，过期将自动释放。");
-  render();tickLock();
+  render();tickLock();$("cancelLockBtn").focus({preventScroll:true});
 }
 function releaseLock(reason){
+  clearTimeout(state.lockTimer);
+  const restore=$("lockPanel").contains(document.activeElement);
   state.selected.forEach(id=>{const s=seatById(id);if(s.status==="locked")s.status="available";});
   state.selected.clear();state.lockUntil=0;
   announce(reason);
   render();
+  if(restore)$("applyRecommend").focus();
 }
 function expireLock(){releaseLock("锁定已过期，座位已释放，可重新选座。");}
 function paySelection(){
+  if(!state.lockUntil)return;
+  if(Date.now()>=state.lockUntil){expireLock();return;}
+  clearTimeout(state.lockTimer);
   state.selected.forEach(id=>{seatById(id).status="sold";});
   const ids=[...state.selected].join("、"),total=totalPrice();
   state.selected.clear();state.lockUntil=0;state.paid=true;
   announce("模拟支付完成："+ids+"，共 ¥"+total+"。座位已转为已售。");
-  render();
+  render();$("applyRecommend").focus();
 }
 function tickLock(){
   if(!state.lockUntil)return;
@@ -283,7 +289,7 @@ function tickLock(){
   $("lockText").classList.toggle("urgent",sec<=10);
   $("lockFill").style.width=(remain/(state.lockSeconds*1000)*100)+"%";
   if(remain<=0){expireLock();return;}
-  setTimeout(tickLock,250);
+  state.lockTimer=setTimeout(tickLock,250);
 }
 /* 模拟他人抢座：随机可选座变 held、held 变 sold 或释放；绝不碰我的已选/锁定。 */
 function simulateOthers(rand){
@@ -329,7 +335,10 @@ function onSeatKeydown(event){
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key)){
     event.preventDefault();
     const next=moveFocus(id,event.key);
-    if(next){state.focusId=next;const el=document.querySelector('[data-id="'+next+'"]');if(el)el.focus();}
+    if(next){
+      const el=document.querySelector('[data-id="'+next+'"]');
+      if(el)el.focus();
+    }
   }else if(event.key==="Enter"||event.key===" "){
     event.preventDefault();toggleSeat(id);
   }
@@ -341,6 +350,7 @@ function renderSeats(){
     const rowEl=document.createElement("div");
     rowEl.className="srow";rowEl.setAttribute("role","row");
     const label=document.createElement("span");label.className="rowlabel";label.textContent=row.label;
+    label.setAttribute("role","rowheader");label.setAttribute("aria-label",row.label+" 排");
     rowEl.appendChild(label);
     const aisles=aisleAfter(row.count);
     state.seats.filter(s=>s.row===row.label).forEach(s=>{
@@ -357,17 +367,24 @@ function renderSeats(){
         +(state.selected.has(s.id)&&s.status==="available"?"已选":statusText(s))
         +(recIds.has(s.id)?"，连座推荐":""));
       btn.setAttribute("aria-pressed",state.selected.has(s.id)?"true":"false");
-      btn.disabled=s.status==="sold"||s.status==="held";
+      // 保留已售与暂锁位置的键盘可达性，让用户能听到整排布局。toggleSeat 统一拦截不可选项。
+      btn.setAttribute("aria-disabled",String(!isFree(s)||Boolean(state.lockUntil)));
+      btn.addEventListener("focus",()=>{
+        const old=map.querySelector('.seat[tabindex="0"]');
+        if(old&&old!==btn)old.tabIndex=-1;
+        btn.tabIndex=0;state.focusId=s.id;
+      });
       btn.tabIndex=(state.focusId?s.id===state.focusId:s.id==="D8")?0:-1;
       btn.addEventListener("click",()=>{state.focusId=s.id;toggleSeat(s.id);});
       btn.addEventListener("keydown",onSeatKeydown);
-      rowEl.appendChild(btn);
+      const cell=document.createElement("div");cell.setAttribute("role","gridcell");
+      cell.style.display="flex";cell.appendChild(btn);rowEl.appendChild(cell);
       if(aisles.includes(s.col)){
         const gap=document.createElement("span");gap.className="aisle";gap.setAttribute("aria-hidden","true");
         rowEl.appendChild(gap);
       }
     });
-    const label2=document.createElement("span");label2.className="rowlabel";label2.textContent=row.label;
+    const label2=document.createElement("span");label2.className="rowlabel";label2.textContent=row.label;label2.setAttribute("aria-hidden","true");
     rowEl.appendChild(label2);
     map.appendChild(rowEl);
   });
@@ -399,7 +416,9 @@ function renderSummary(){
     chips.appendChild(chip);
   });
   $("totalText").textContent="¥"+totalPrice();
-  $("lockBtn").disabled=!ids.length||!!state.lockUntil;
+  $("lockBtn").disabled=!ids.length||!!state.lockUntil||ids.length>state.maxSelect;
+  $("lockSeconds").disabled=Boolean(state.lockUntil);
+  $("maxSelect").disabled=Boolean(state.lockUntil);
   $("lockBtn").hidden=!!state.lockUntil;
   $("lockPanel").hidden=!state.lockUntil;
   $("clearSelection").disabled=!ids.length||!!state.lockUntil;
@@ -415,6 +434,10 @@ function render(){
 }
 $("partySize").addEventListener("change",e=>{state.partySize=+e.target.value;render();});
 $("maxSelect").addEventListener("change",e=>{
+  if(state.selected.size>+e.target.value){
+    e.target.value=String(state.maxSelect);
+    announce("已选座位超过新上限，请先取消部分选择。");return;
+  }
   state.maxSelect=+e.target.value;
   announce("最多可选座位已改为 "+state.maxSelect+" 个。");render();
 });
@@ -432,7 +455,8 @@ $("simulateToggle").addEventListener("change",e=>{
   announce(e.target.checked?"已开启模拟他人抢座（本地脚本）。":"已关闭模拟他人抢座。");
 });
 $("resetBtn").addEventListener("click",()=>{
-  state.seats=buildSeats();state.selected.clear();state.lockUntil=0;state.focusId=null;
+  clearTimeout(state.lockTimer);
+  state.seats=buildSeats();state.selected.clear();state.lockUntil=0;state.focusId=null;state.paid=false;
   announce("场次已重置，座位状态恢复初始分布。");render();
 });
 render();
