@@ -9,7 +9,7 @@
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 已完整（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台滚动区定高 280px（与逻辑层 VIEW_H 同源），可滚动距离由 DOM 实测（scrollHeight − clientHeight）经 setMaxScroll 回填逻辑层（同 marquee-lab 的实测回填口径），逻辑层默认 900 仅供无 DOM 时派生。
    进度口径：阅读进度 progressOf = scrollTop / maxScroll 钳制 [0,1]，对应 Motion useScroll 的 scrollYProgress（0→1）；每词显现度由 wordOpacity 按词下标占比与进度的映射派生——对应 useTransform 把进度映射到 opacity 区间的做法，本实验以纯函数派生替代 Motion 的运行时 MotionValue 绑定（为可断言）。
-   映射口径：word（逐词线性：fade = p×N − i，第 i 词在进度越过其占比后用 1 个词的进度跨度走完淡入）与 sentence（逐句分段：同一句内所有词共享 fade = (p×N − 句首下标) / 句长，整句在其进度分段内均匀变亮）两档对照；未达词底显现度 DIM=0.18，实际 opacity = DIM + (1−DIM)×fade。
+   映射口径：word（逐词线性：fade = p×N − i，第 i 词在进度越过其占比后用 1 个词的进度跨度走完淡入）与 sentence（逐句分段：同一句内所有词共享 fade = (p×N − 句首下标) / 句长，整句在其进度分段内均匀变亮）两档对照；基础显现度 --reveal = DIM + (1−DIM)×fade，DIM=0.18。当前句和当前词另由 CSS 提亮。
    分词口径：简报文案在数据源里预先按词组切分（SENTENCES 逐句存词组数组），分词边界即数据边界、不做运行时分词；标点附在每句末词上，不单独计数。全文 168 词、8 句。
    滚动口径：滚动位置只经单入口 setScroll（原生滚动事件、按钮步进、键盘方向/Page/Home/End 汇入），越界钳制并分别计 at-top / at-bottom，非数字计 bad-value，同值不重复计次。
    播报口径：aria-live 只在整句首次完整显现时播报（scanSentences 结算，一次滚动使多句完整只播报一次并计数），不逐词、不逐帧刷屏；切口径时已完整句只静默标记、不补播报。舞台逐词文本 aria-hidden，另置 sr-only 全文供读屏按原文顺序读取。
@@ -50,8 +50,11 @@ table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4p
 .article{max-width:640px;margin:0 auto;font-size:18px;line-height:2.1}
 .article p{margin:0 0 18px}
 .article p.cur{background:linear-gradient(transparent 92%,var(--hl) 92%)}
-.w{transition:opacity .3s linear}
-.w.cur{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.w{opacity:var(--reveal);transition:opacity .3s linear}
+/* 当前句可停在任意进度，压缩淡入区间但保留连续映射。其余句仍从 DIM 起步。 */
+.article p.cur .w{opacity:calc(.6 + .4 * var(--reveal))}
+.w.cur{color:#094dbd;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.article p.cur .w.cur{opacity:calc(.85 + .15 * var(--reveal))}
 .endmark{color:var(--muted);font-size:13px;text-align:center;margin-top:4px}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -170,7 +173,7 @@ const scroller=document.getElementById('scroller');
 const article=document.getElementById('article');
 const wordEls=[];
 SENTENCES.forEach(function(s,si){const p=document.createElement('p');p.id='para-'+s.id;
-s.words.forEach(function(w){const span=document.createElement('span');span.className='w';span.textContent=w;span.style.opacity=DIM;p.appendChild(span);wordEls.push(span);});
+s.words.forEach(function(w){const span=document.createElement('span');span.className='w';span.textContent=w;span.style.setProperty('--reveal',DIM);p.appendChild(span);wordEls.push(span);});
 article.appendChild(p);});
 document.getElementById('sr-text').textContent=SENTENCES.map(function(s){return s.words.join('');}).join('');
 let lastAnnounce=0;
@@ -179,7 +182,7 @@ hooks.announce=announce;
 let syncing=false;
 function renderAll(){const s=summary();
 document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===s.mode?'true':'false');});
-for(let i=0;i<TOTAL;i+=1){const el=wordEls[i];el.style.opacity=wordOpacity(i).toFixed(3);el.classList.toggle('cur',i===s.currentWord);}
+for(let i=0;i<TOTAL;i+=1){const el=wordEls[i];el.style.setProperty('--reveal',wordOpacity(i).toFixed(3));el.classList.toggle('cur',i===s.currentWord);}
 SENTENCES.forEach(function(sent,si){document.getElementById('para-'+sent.id).classList.toggle('cur',si===s.currentSentence);});
 if(Math.abs(scroller.scrollTop-s.scrollTop)>0.5){syncing=true;scroller.scrollTop=s.scrollTop;syncing=false;}
 document.getElementById('pbar-fill').style.width=s.percent+'%';
@@ -187,7 +190,7 @@ document.getElementById('stats').innerHTML='<div><b>'+s.percent+'%</b><span>阅�
 let rows='<tr><th>句</th><th style="text-align:right">词数</th><th style="text-align:right">全显词</th><th style="text-align:right">平均显现</th><th>状态</th></tr>';
 SENTENCES.forEach(function(sent,si){const r=sentenceReadout(si);
 rows+='<tr><td>第 '+(si+1)+' 句</td><td style="text-align:right">'+r.words+'</td><td style="text-align:right">'+r.fullWords+'</td><td style="text-align:right">'+r.avgFade.toFixed(2)+'</td><td>'+(r.complete?'<span class="tag live">已完整</span>':(r.current?'<span class="tag pend">显现中</span>':'<span class="tag">未开始</span>'))+'</td></tr>';});
-rows+='<tr><td colspan="5" class="muted">当前口径：'+(s.mode==='word'?'逐词线性':'逐句分段')+'；全文 '+s.totalWords+' 词，未达词底显现度 0.18'+(s.reduced?'；减少动效已开启，全文直接全显、读数仍按进度派生':'')+'。</td></tr>';
+rows+='<tr><td colspan="5" class="muted">当前口径：'+(s.mode==='word'?'逐词线性':'逐句分段')+'；全文 '+s.totalWords+' 词，未达句底显现度 0.18，当前句与当前词提亮'+(s.reduced?'；减少动效已开启，全文直接全显、读数仍按进度派生':'')+'。</td></tr>';
 document.getElementById('sentence-table').innerHTML=rows;
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;

@@ -99,3 +99,32 @@
 .directory-similar select{flex:1;min-width:0}
 .directory-similar button{flex:none;color:var(--accent);font-weight:600}
 .directory-similar :is(button,select):hover{background:var(--hover)}
+
+/* 目录范围随分类和收藏变化。长标题、查询在各自的区域截断，保留计数和操作。 */
+.project-panel .list-controls .project-controls-label{min-width:0}
+.project-panel .directory-title,.project-panel .directory-query span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-panel .result-count{flex:none}
+.directory-scope{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 4px}
+.directory-scope button,.project-unfavorite{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;
+  padding:0 4px;background:transparent;border:0;border-radius:6px;color:var(--accent);font:inherit;
+  font-size:12px;font-weight:600;transition:background-color var(--motion-fast,120ms) ease,color var(--motion-fast,120ms) ease;
+}
+.directory-scope .directory-query{max-width:100%;color:var(--text)}
+.directory-scope .ui-icon,.project-unfavorite .ui-icon{flex:none;width:15px;height:15px}
+.project-unfavorite{flex:0 0 44px;align-self:center;color:var(--text)}
+.directory-scope button:hover,.project-unfavorite:hover{background:var(--hover);color:var(--ink)}
+.directory-scope button:active,.project-unfavorite:active{background:var(--hover-strong)}
+.directory-scope button:focus-visible,.project-unfavorite:focus-visible{outline-offset:-2px}
+.project-panel .empty-list button{min-height:44px;min-width:44px}
+#sidebar #favorite-count{color:var(--text)}
+@media (max-width:760px){
+  #sidebar .quick-filters .filter-button{min-height:44px;min-width:44px}
+}
+@media (any-pointer:coarse){
+  #sidebar .quick-filters .filter-button{min-height:44px;min-width:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion="reduced"]) .project-unfavorite .ui-icon{transition:transform var(--motion-base,160ms) var(--ease-out)}
+  html:not([data-motion="reduced"]) .project-unfavorite:active .ui-icon{transform:scale(.95)}
+}

@@ -50,47 +50,60 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
   for (const name of ['endfield-nav-tab', 'glass-panel']) assert.ok(entries.has('demos/components/' + name + '/index.html'));
   assert.equal(audited.size, 51);
   assert.equal(family.size, 59);
-  for (const name of [...family, ...Object.keys(required)]) assert.ok(entries.has('demos/curated/' + name + '/index.html'), name);
+  for (const name of [...family, ...Object.keys(required)]) {
+    const section = name.endsWith('-lab') ? 'curated' : 'components';
+    assert.ok(entries.has('demos/' + section + '/' + name + '/index.html'), name);
+  }
 });
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
   'audio-waveform-lab': ['.btn[aria-pressed="true"]'],
-  'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]'],
+  'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
   'desktop-shell-lab': ['.command-item[aria-selected="true"] small'],
-  'inertia-throw-lab': ['.puck.is-selected small'],
+  'inertia-throw-lab': [['.puck.is-selected small', 3]],
   'multi-cursor-lab': ['.line.current span.no'],
   'password-input-lab': ['button.act[aria-pressed="true"]'],
   'prescription-refill-lab': ['.card[aria-pressed="true"] span', '.med.on span'],
   'rich-text-toolbar-lab': ['.tbtn[aria-pressed="true"] span.kbd'],
   'tooltip-lab': ['button.act[aria-pressed="true"]'],
-  'translation-lab': ['.option[aria-pressed="true"] span'],
-  'video-timeline-lab': ['.transport button[aria-pressed="true"]', '.clip.selected small'],
+  'translation-lab': ['.option[aria-pressed="true"] span', '.stages li.now span.dot'],
+  'video-timeline-lab': ['.transport button[aria-pressed="true"]', ['.clip.selected small', 4]],
   'whiteboard-freehand-lab': ['.toolbar button[aria-pressed="true"]', '.controls button[aria-pressed="true"]'],
-  'xiangqi-lab': ['.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag']
+  'xiangqi-lab': ['.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag', ['.cell.selected span.piece', 2]],
+
+  // 第 23 批。数字为最少不同色对数，保证首个激活项之外的配色也被测量。
+  'activity-rings-lab': ['.col[aria-pressed="true"] span.num', '.col[aria-pressed="true"] span.lab'],
+  'gooey-nav-lab': ['.nav-item[aria-current="true"]'],
+  'packet-journey-lab': ['.node.is-current text.node-name', '.node.is-current text.node-role'],
+  'podcast-queue-lab': ['.chapters button[aria-current="true"] span', '.chapters button[aria-current="true"] span.at'],
+  'sticky-card-stack-lab': ['p.eyebrow', 'span.card-no', 'h3', 'p', 'span'].map(label =>
+    ['.stack-card[aria-current="true"] ' + label, label === 'span' ? 15 : 5]), // 5 组标签与 5 组左右页脚
+  'sticky-scrollytelling-lab': [['.scene.is-active p.kicker', 5], '.scene.is-active h2', ['.scene.is-active p.metric', 2],
+    '.scene.is-active small', '.scene.is-active p.note', ['.scene.is-active b', 2], '.scene.is-active strong'],
+  'word-reveal-lab': [['.article p.cur span.w', 4], ['.w.cur', 2]],
+  bookshelf: ['t', 'a'].flatMap(label => [
+    ['.book[aria-pressed="true"] span.' + label, 8], '.book.lean[aria-pressed="true"] span.' + label
+  ]),
+  'glass-panel': ['.sample.is-selected', '.pick[aria-pressed="true"]'].flatMap(selector =>
+    ['label', 'name', 'meta'].map(label => selector + ' span.material__' + label)),
+  'liquid-orb': ['.chips button[aria-pressed="true"]', '.palettes button[aria-pressed="true"]',
+    '.size-menu [aria-selected="true"] span', '.size-menu [aria-selected="true"] span.size-note', '#mic-toggle[aria-pressed="true"] span',
+    ...['', 'body[data-slider="glass"] '].flatMap(prefix =>
+      ['.switch-row', '.switch-row.invert', '.sw'].map(button => prefix + button + '[aria-pressed="true"] span'))]
 };
 
-// 只允许已人工核对过的复杂底层/动态效果和两条无法命中的规则进入未解析报告。
-// 新出现的未知对象单独报错，不能因无法计算而静默缩小覆盖范围。
-const unresolved = {
-  'activity-rings-lab': ['.col[aria-pressed="true"]'],
-  'collab-cursor-lab': ['.peer.acts button[aria-pressed="true"]'],
-  'gooey-nav-lab': ['.nav-item[aria-current="true"]'],
-  'lens-lab': ['.lens-view.on'],
-  'packet-journey-lab': ['.node.is-current'],
-  'podcast-queue-lab': ['.chapters button[aria-current="true"]'],
-  'sticky-card-stack-lab': ['article.stack-card[aria-current="true"]'],
-  'sticky-scrollytelling-lab': ['.scene.is-active'],
-  'translation-lab': ['.stages li.now.dot'],
-  'word-reveal-lab': ['.article p.cur', '.w.cur'],
-  'xiangqi-lab': ['.cell.selected'],
-  bookshelf: ['.book[aria-pressed="true"]', '.book.lean[aria-pressed="true"]'],
-  'endfield-nav-tab': ['.tab-wrap.is-active'],
-  'glass-panel': ['.sample.is-selected', 'button.pick[aria-pressed="true"]'],
-  'theme-studio-page': ['.chip input:checked + i', '.preset input:checked + i', '.seg button[aria-checked="true"]', 'button.tab[aria-selected="true"]'],
-  'liquid-orb': ['.chips button', '.switch-row', '.switch-row.invert', '.palettes button', '.sw', '.size-menu', '#mic-toggle',
-    'body[data-slider="glass"] .switch-row', 'body[data-slider="glass"] .sw']
-};
+// 只保留静态层无法取色的确切节点。原插画的字区由 endfield-nav-tab.test.mjs 锁定，
+// 定制台的动态深色变量由 theme-studio-colors.test.mjs 对五种灰阶逐一复核。
+function expectedUnknown(name, theme, row) {
+  if (name === 'endfield-nav-tab') {
+    return row.selector === '.tab-wrap.is-active span.tab-title' && row.reason === '图片或渐变底色';
+  }
+  return name === 'theme-studio-page' && theme === 'dark' && row.reason === '深色主题由脚本动态生成' && [
+    '.chip input:checked + i', '.preset input:checked + i b', '.preset input:checked + i small',
+    '.seg button[aria-checked="true"]', 'button.tab[aria-selected="true"]'
+  ].includes(row.selector);
+}
 
 function format(row) {
   return row.selector + ' ' + (row.reason ?? row.fg + ' / ' + row.bg + ' = ' + row.ratio.toFixed(3));
@@ -105,9 +118,10 @@ for (const theme of ['light', 'dark']) {
     for (const [file, {name, html}] of entries) {
       const rows = auditDemo(window, html, theme, (doc, targets, source) => prepare(name, doc, targets, source));
       if (rows.length) hits++;
-      const selectors = family.has(name) ? ['button.act[aria-pressed="true"]'] : required[name] ?? [];
-      for (const selector of selectors) {
-        const expected = selector === '.puck.is-selected small' ? 3 : selector === '.clip.selected small' ? 4 : 1;
+      const selectors = [...(required[name] ?? [])];
+      if (family.has(name)) selectors.push('button.act[aria-pressed="true"]');
+      for (const item of selectors) {
+        const [selector, expected] = Array.isArray(item) ? item : [item, 1];
         if (rows.filter(row => row.selector === selector && row.ratio).length < expected) {
           unexpected.push(file + ' ' + selector + ' 未测得全部配色');
         }
@@ -117,7 +131,7 @@ for (const theme of ['light', 'dark']) {
           graphic++;
         } else if (row.reason) {
           unknown.push(file + ' ' + format(row));
-          if (!unresolved[name]?.some(prefix => row.selector.startsWith(prefix))) unexpected.push(file + ' ' + format(row));
+          if (!expectedUnknown(name, theme, row)) unexpected.push(file + ' ' + format(row));
         } else {
           measured++;
           if (row.ratio < 4.5) failures.push(file + ' ' + format(row));
@@ -130,6 +144,76 @@ for (const theme of ['light', 'dark']) {
     assert.equal(failures.length + unexpected.length, 0, [...failures, ...unexpected].join('\n'));
   });
 }
+
+test('液态球的两种菜单打开时聚焦选中项，十二套主题下说明文字也应可读', t => {
+  const html = read('demos/components/liquid-orb/index.html');
+  const themes = [...html.matchAll(/body\[data-theme=(\w+)\]\{color-scheme:(light|dark);[^}]*--tint:(#[\da-f]+);/g)];
+  assert.equal(themes.length, 12);
+  for (const mode of ['light', 'dark']) {
+    const window = createWindow(mode);
+    t.after(() => window.happyDOM.close());
+    for (const [, preset, scheme, tint] of themes) {
+      if (scheme !== mode) continue;
+      for (const id of ['quality-menu', 'dialog-size-menu']) {
+        const rows = auditDemo(window, html, mode, (doc, targets, source) => {
+          prepare('liquid-orb', doc, targets, source);
+          doc.body.dataset.theme = preset;
+          const option = doc.querySelector('#' + id + ' [aria-selected="true"]');
+          option.focus();
+          assert.ok(option.matches(':focus-visible'));
+        });
+        const note = rows.find(row => row.selector === '.size-menu [aria-selected="true"] span.size-note' && row.bg === tint);
+        assert.ok(note?.ratio >= 4.5, [preset, id, note && format(note)].join(' '));
+        for (const row of rows) {
+          if (!row.graphic) assert.ok(row.ratio >= 4.5, preset + ' ' + format(row));
+        }
+      }
+    }
+  }
+});
+
+test('取最低对比度的渐变色标与玻璃边界，无法识别的叠图继续报未解析', t => {
+  const window = createWindow('light');
+  t.after(() => window.happyDOM.close());
+  const rows = auditDemo(window, `
+    <style>
+      body{color:#fff;background:#222}
+      .book.selected{background:linear-gradient(90deg,#222,#999 38%,#111)}
+      .crossing.selected{color:#757575;background:linear-gradient(90deg,#000,#fff)}
+      .glass.selected{background:rgba(0,0,0,.4)}
+      .unknown.selected{background:linear-gradient(180deg,#222,#111),url(photo.png)}
+    </style>
+    <div class="book">书名</div><div class="material"><div class="glass">副标题</div></div>
+    <div class="unknown">图片</div><div class="crossing">灰字</div>
+  `, 'light', doc => {
+    for (const node of doc.querySelectorAll('.book,.unknown,.crossing')) node.dataset.auditSample = 'gradient';
+    doc.querySelector('.material').dataset.auditSample = 'bounds';
+  });
+  for (const selector of ['.book.selected', '.glass.selected']) {
+    assert.ok(rows.some(r => r.selector === selector && r.bg === '#999999' && r.ratio < 4.5), selector);
+  }
+  assert.ok(rows.some(r => r.selector === '.unknown.selected' && r.reason));
+  assert.ok(rows.some(r => r.selector === '.crossing.selected' && r.reason));
+});
+
+test('绘图底层覆盖真实字区，节点说明避开圆环，窄屏长标签有同色衬底', () => {
+  const packet = read('demos/curated/packet-journey-lab/index.html');
+  const radius = Number(packet.match(/class="node-ring" r="(\d+)"/)[1]);
+  const stroke = Number(packet.match(/\.node\.is-current \.node-ring\{[^}]*stroke-width:([\d.]+)/)[1]);
+  const labels = [...packet.matchAll(/<text class="node-(name|role)" y="\$\{station.y<230\?(-\d+):(\d+)\}"/g)];
+  assert.equal(labels.length, 2);
+  for (const [, label, above, below] of labels) {
+    const font = Number(packet.match(new RegExp('\\.node-' + label + '\\{[^}]*font-size:([\\d.]+)px'))[1]);
+    // 基线以上预留一整字高，以下预留半字高。两排文字均应落在 .stage 上。
+    assert.ok(-Number(above) - font / 2 > radius + stroke / 2, label);
+    assert.ok(Number(below) - font > radius + stroke / 2, label);
+  }
+  const gooey = read('demos/curated/gooey-nav-lab/index.html');
+  const pill = gooey.match(/ctx\.fillStyle = '(#[\da-f]+)'/)[1];
+  assert.match(gooey, /\.stage-area\{[^}]*container-type:inline-size/);
+  assert.match(gooey, /@container [^{]+\{\s*\.nav-item\{[^}]*white-space:normal/);
+  assert.equal(gooey.match(/\.nav-item\[aria-current="true"\]::before\{[^}]*background:(#[\da-f]+)/)[1], pill);
+});
 
 test('真实上下文、变量覆盖、继承、同组不同选项与选中态子文字均参与检查', t => {
   const html = `

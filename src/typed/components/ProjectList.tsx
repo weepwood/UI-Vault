@@ -1,5 +1,6 @@
 import type {Asset,Project,Labels,Choose,GroupMode} from '../workbench-types.js';
 interface RowProps {
+ onRemoveFavorite?:Choose|undefined;
  group?:import('../core/catalog-consolidation.js').DirectoryHeading<Asset>|undefined;
  child?:boolean;expanded?:boolean;onToggle?:(id:string)=>void;
  labels:Labels;onSelect:Choose;query?:string|undefined}
@@ -29,7 +30,7 @@ function SearchHighlight({value,query}:{value:string;query:string}){
   return <>{highlightSearchText(value,query).map((part,i)=>
     part.matched?<mark key={i} className="search-match">{part.text}</mark>:part.text)}</>;
 }
-export function ProjectRow({asset,labels,selected,onSelect,query='',position,setSize,group,expanded,child,onToggle}:RowProps & {asset:Asset;selected:boolean;position?:number;setSize?:number}){
+export function ProjectRow({asset,labels,selected,onSelect,onRemoveFavorite,query='',position,setSize,group,expanded,child,onToggle}:RowProps & {asset:Asset;selected:boolean;position?:number;setSize?:number}){
   const delivery=getAssetDeliveryLabel(asset);
   const tunable=Boolean(parameterSchemaFor(asset));
   const theme=consolidatedThemeOf(asset);
@@ -52,6 +53,10 @@ export function ProjectRow({asset,labels,selected,onSelect,query='',position,set
         </span>
       </span>
     </button>
+    {onRemoveFavorite&&<button type="button" className="project-unfavorite" data-remove-favorite={asset.id}
+      aria-label={'取消收藏 '+asset.title} title="取消收藏" onClick={()=>onRemoveFavorite(asset.id)}>
+      <Icon name="x"/>
+    </button>}
     {group&&<button type="button" className="similar-toggle" aria-expanded={expanded}
       aria-label={(expanded?'收起':'展开')+group.name+'，共 '+group.count+' 项'}
       title={group.name+' · '+group.count+' 项，收起时保留当前项和收藏'}
@@ -64,7 +69,7 @@ export function ProjectRow({asset,labels,selected,onSelect,query='',position,set
 const MemoProjectRow=React.memo(ProjectRow);
 
 // 原生 details 的 open 属性需要真实受控状态，defaultOpen 不是该元素的标准属性。
-function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,virtualize,density,reveal}:GroupProps & {group:Group}){
+function AssetProjectGroup({group,labels,selectedId,onSelect,onRemoveFavorite,query,scrollRoot,virtualize,density,reveal}:GroupProps & {group:Group}){
   const [expanded,setExpanded]=React.useState(true);
   const [lastReveal,setLastReveal]=React.useState(reveal);
   if(reveal&&lastReveal!==reveal){
@@ -82,14 +87,14 @@ function AssetProjectGroup({group,labels,selectedId,onSelect,query,scrollRoot,vi
       {expanded&&(virtualize&&scrollRoot&&group.items.length>120
         ?<VirtualProjectList jump={reveal} items={group.items} selectedId={selectedId} scrollRoot={scrollRoot} density={density} grouped
           renderRow={(asset,index)=><MemoProjectRow asset={asset} labels={labels} selected={asset.id===selectedId}
-            onSelect={onSelect} query={query} position={index+1} setSize={group.items.length}/>}/>
+            onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query} position={index+1} setSize={group.items.length}/>}/>
         :group.items.map(asset=><MemoProjectRow key={asset.id} asset={asset} labels={labels}
-          selected={asset.id===selectedId} onSelect={onSelect} query={query}/>))}
+          selected={asset.id===selectedId} onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query}/>))}
     </div>
   </details>;
 }
 // 单个窗口处理超大多分组目录；小目录沿用原生 details 和已有视觉基线。
-function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,density,grouping,reveal}:GroupProps & {groups:Group[];scrollRoot:HTMLElement;grouping:string}){
+function GroupedWindow({groups,labels,selectedId,onSelect,onRemoveFavorite,query,scrollRoot,density,grouping,reveal}:GroupProps & {groups:Group[];scrollRoot:HTMLElement;grouping:string}){
   const [collapsed,setCollapsed]=React.useState(()=>new Set<string>());
   const [lastReveal,setLastReveal]=React.useState(reveal);
   if(reveal&&lastReveal!==reveal){
@@ -113,11 +118,11 @@ function GroupedWindow({groups,labels,selectedId,onSelect,query,scrollRoot,densi
             return next;
           })}><span className="asset-project-name">{row.group.name||row.group.project?.name||'未归组'}</span>
           <span className="asset-project-count">{row.group.items.length}</span></button></div>
-      :<MemoProjectRow asset={row.asset} labels={labels} selected={row.asset.id===selectedId} onSelect={onSelect} query={query}/>}/>;
+      :<MemoProjectRow asset={row.asset} labels={labels} selected={row.asset.id===selectedId} onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query}/>}/>;
 }
 const SKELETON_ROWS=[0,1,2,3,4,5,6];
 
-export function ProjectList({items,browse,labels,selectedId,onSelect,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable',reveal=null}:ListProps){
+export function ProjectList({items,browse,labels,selectedId,onSelect,onRemoveFavorite,query='',loading=false,projects=[],groupByProject=false,groupBy='none',scrollRoot,virtualize=false,density='comfortable',reveal=null}:ListProps){
   const grouping=groupByProject?'project':groupBy;
   const groups=React.useMemo(()=>grouping==='none'?[]:grouping==='project'?groupAssetsByProject(items,projects):groupCatalogAssets(items,grouping,{projects,labels}),[items,grouping,projects,labels]);
   const jump=reveal??browse?.jump;
@@ -140,16 +145,16 @@ export function ProjectList({items,browse,labels,selectedId,onSelect,query='',lo
     <span className="project-skeleton-lines"><span/><span/></span>
   </div>)}</>;
   if(grouping!=='none'){
-    if(virtualize&&scrollRoot&&items.length>=1000&&groups.length>=8)return <GroupedWindow reveal={reveal} key={grouping} grouping={grouping} groups={groups} labels={labels} selectedId={selectedId} onSelect={onSelect} query={query} scrollRoot={scrollRoot} density={density}/>;
+    if(virtualize&&scrollRoot&&items.length>=1000&&groups.length>=8)return <GroupedWindow reveal={reveal} key={grouping} grouping={grouping} groups={groups} labels={labels} selectedId={selectedId} onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query} scrollRoot={scrollRoot} density={density}/>;
     return <>{groups.map(group=>
       <AssetProjectGroup reveal={reveal&&group.items.some(item=>item.id===reveal.id)?reveal:null} key={grouping+':'+group.id} group={group} labels={labels}
-        selectedId={selectedId} onSelect={onSelect} query={query}
+        selectedId={selectedId} onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query}
         scrollRoot={scrollRoot} virtualize={virtualize} density={density}/>)}</>;
   }
   if(windowed)return <VirtualProjectList jump={jump}
     items={items} selectedId={selectedId} scrollRoot={scrollRoot} density={density} sessionKey={query?'':'flat'}
     renderRow={(asset,index)=><MemoProjectRow asset={asset} labels={labels} selected={asset.id===selectedId}
-      onSelect={onSelect} query={query} position={index+1} setSize={items.length} {...similarProps(asset)}/>}/>;
+      onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query} position={index+1} setSize={items.length} {...similarProps(asset)}/>}/>;
   return <>{items.map(asset=><MemoProjectRow key={asset.id} asset={asset} labels={labels} {...similarProps(asset)}
-    selected={asset.id===selectedId} onSelect={onSelect} query={query}/>)}</>;
+    selected={asset.id===selectedId} onSelect={onSelect} onRemoveFavorite={onRemoveFavorite} query={query}/>)}</>;
 }

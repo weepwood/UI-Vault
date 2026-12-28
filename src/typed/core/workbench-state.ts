@@ -171,14 +171,15 @@ export function setCatalogData(state:WorkbenchState,assets:WorkbenchAsset[],cate
   return state;
 }
 
-/** 切换分类/快捷筛选时保留搜索和排序；不同快捷筛选互斥。 */
+/** 收藏可与具体分类取交集。全部资源退出快捷筛选，三个快捷筛选仍互斥。 */
 export function changeCatalogFilter(state:WorkbenchState,kind:unknown,value?:unknown){
   if(kind==='category'){
     state.category=String(value);
-    for(const key of FILTER_MODES)state[key]=false;
+    state.importedOnly=state.curatedOnly=false;
+    if(state.category==='all')state.favoritesOnly=false;
   }else if(hasValue(FILTER_MODES,kind)){
     state[kind]=!state[kind];
-    state.category='all';
+    if(kind!=='favoritesOnly')state.category='all';
     for(const key of FILTER_MODES)if(key!==kind)state[key]=false;
   }else{
     throw new RangeError('未知目录筛选：'+kind);

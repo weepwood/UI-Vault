@@ -3,16 +3,17 @@ import {facetSelection} from '../core/catalog.js';
 import {Icon as UIIcon} from './WorkbenchSelect.jsx';
 
 export interface QuickFiltersProps {
+ favoriteCount?:number;
  state:WorkbenchSession;onFilter:(key:string,value?:string)=>void;onProject:(id:string)=>void;
 }
-export function QuickFilters({state,onFilter,onProject}:QuickFiltersProps){
+export function QuickFilters({state,onFilter,onProject,favoriteCount=state.favorites.size}:QuickFiltersProps){
   const options:{key:string;value?:string;label:string;icon:string;count:number;selected:boolean}[]=[
     {key:'category',value:'all',label:'全部资源',icon:'layout-grid',
       count:state.assets.length,selected:state.category==='all'&&!state.favoritesOnly&&!state.importedOnly&&!state.curatedOnly&&!facetSelection(state.projectId).length},
     {key:'curatedOnly',label:'手工精调',icon:'sliders-horizontal',
       count:state.assets.filter(a=>a.curated===true).length,selected:state.curatedOnly},
     {key:'favoritesOnly',label:'我的收藏',icon:'heart',
-      count:state.favorites.size,selected:state.favoritesOnly},
+      count:favoriteCount,selected:state.favoritesOnly},
     {key:'importedOnly',label:'跨仓资源',icon:'git-branch',
       count:state.assets.filter(a=>a.originRepo).length,selected:state.importedOnly}
   ];
@@ -26,6 +27,7 @@ export function QuickFilters({state,onFilter,onProject}:QuickFiltersProps){
     {...dataAttrs[item.key]}
     aria-pressed={state.view==='library'&&item.selected}
     aria-label={item.label} title={item.label}
+    aria-description={item.key==='favoritesOnly'&&!state.loading?favoriteCount+' 项收藏，可按分类筛选':undefined}
     onClick={()=>item.key==='category'&&facetSelection(state.projectId).length?onProject(''):onFilter(item.key,item.value)}>
     <UIIcon name={item.icon}/><span>{item.label}</span>
     <span className="filter-count" id={countIds[item.key]}>{state.loading?'—':item.count}</span>

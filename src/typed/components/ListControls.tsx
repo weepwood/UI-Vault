@@ -29,7 +29,9 @@ function facetLabel(key:FacetKey,value:string,projects:Project[]){
   if(key==='projectId')return projects.find(project=>project.id===value)?.name||value;
   return value;
 }
-export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseFilters,count,searching,retrySearch,toolsRoot,onDensity}:{
+export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear,onGroup,onApplyPreset,fullDirectory,onFullDirectory,reuseFilters,count,searching,retrySearch,toolsRoot,onDensity,
+  favoriteCount=0,onSearchFavorites,onCopyCategory,onClearQuery}:{
+ favoriteCount?:number;onSearchFavorites?:React.MouseEventHandler<HTMLButtonElement>;onCopyCategory?:Action;onClearQuery?:Action;
  browse?:import('../useCatalogResults.js').Browse|null; state:WorkbenchSession;facets:CatalogFacetOptions;onSort:(value:SortMode)=>void;onFacet:(key:FacetKey,value:unknown)=>void;
  onReuse:Choose;onClear:Action;onGroup:(value:GroupMode)=>void;onApplyPreset:(filters:WorkbenchFilters)=>void;
  fullDirectory:boolean;onFullDirectory:(value:boolean)=>void;reuseFilters:readonly ReuseFilter[];count:number;searching?:boolean;retrySearch?:Action|undefined;toolsRoot:HTMLElement;onDensity:Choose
@@ -93,11 +95,16 @@ export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear
   const activeCount=selected.length+Number(Boolean(state.reuse));
   const reuseOptions=reuseFilters.filter(filter=>!filter.legacy||filter.id===state.reuse);
   const reuseLabel=reuseOptions.find(filter=>filter.id===state.reuse)?.label||state.reuse;
+  const category=state.categories?.find(item=>item.id===state.category);
+  const favorites=state.favoritesOnly;
+  const query=state.query?.trim();
+  const title=favorites?'我的收藏'+(category?' · '+category.label:''):category?.label||'项目目录';
+  const result=favorites&&count!==favoriteCount?count+' / '+favoriteCount:count;
   return <>
     <div className="section-row project-controls-heading">
-      <span className="project-controls-label">项目目录
-        <span className="result-count" id="results-count" aria-label="当前项目数量">
-          {state.loading?'—':searching?'检索中…':retrySearch?'仅索引 '+count:count}
+      <span className="project-controls-label"><span className="directory-title" title={title}>{title}</span>
+        <span className="result-count" id="results-count" aria-label={favorites?'匹配收藏数 / 收藏总数':'当前项目数量'}>
+          {state.loading?'—':searching?'检索中…':retrySearch?'仅索引 '+count:result}
         </span>
         {retrySearch&&<button type="button" className="text-reset" onClick={()=>{
           filterTrigger.current?.focus({preventScroll:true});
@@ -121,6 +128,14 @@ export function ListControls({state,browse,facets,onSort,onFacet,onReuse,onClear
           <UIIcon name="sliders-horizontal"/><span>筛选{activeCount?' · '+activeCount:''}</span>
         </button>
       </div>
+      {(category||favorites&&favoriteCount>0||query)&&<div className="directory-scope">
+        {favorites&&favoriteCount>0&&<button type="button" id="favorites-search" onClick={onSearchFavorites}
+          title={category?'搜索此分类中的收藏':'搜索全部收藏'}><UIIcon name="search"/>搜索收藏</button>}
+        {category&&<button type="button" id="copy-category-link" onClick={onCopyCategory}
+          aria-label={'复制分类链接：'+category.label} title="仅复制分类，不含项目和个人筛选"><UIIcon name="copy"/>复制分类链接</button>}
+        {query&&onClearQuery&&<button type="button" className="directory-query" aria-label={'移除搜索条件：'+query}
+          onClick={event=>applyFilterRemoval(event,onClearQuery)}><span>搜索“{query}”</span><UIIcon name="x"/></button>}
+      </div>}
       {browse&&<div className="directory-similar">
         <select aria-label="跳至同类实现" value="" onChange={event=>browse.locate(event.target.value)}>
           <option value="" disabled>同类索引 · {browse.groups.length} 组</option>

@@ -135,7 +135,9 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
    const favorites=new Set(current.favorites);
    if(action.liked??!favorites.has(action.id))favorites.add(action.id);else favorites.delete(action.id);
    next.favorites=favorites;
-   return next.favoritesOnly?chooseVisible(next):next;
+   // 全局搜索或资产深链可预览目录外的项目。移除另一行时保持该预览和版本。
+   const removed=next.active?.id===action.id&&!favorites.has(action.id);
+   return next.favoritesOnly&&(!next.active||removed)?chooseVisible(next):next;
   }
   case 'syncFavorites':{
    const {favorites}=action;

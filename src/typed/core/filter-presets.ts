@@ -28,7 +28,10 @@ export function snapshotFilters(input:unknown={}):WorkbenchFilters{
   // 读取、应用和导入都保留原始主组 ID，只有新选的能力使用新值。
   if(!isReuseFilter(result.reuse))result.reuse='';
   const mode=FILTER_MODES.find(key=>result[key]);
-  if(mode){result.category='all';for(const key of FILTER_MODES)result[key]=key===mode;}
+  if(mode){
+    if(mode!=='favoritesOnly')result.category='all';
+    for(const key of FILTER_MODES)result[key]=key===mode;
+  }
   return result;
 }
 function normalizePresets(raw:unknown):FilterPreset[]{

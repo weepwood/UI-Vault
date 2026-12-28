@@ -1,5 +1,5 @@
 import {Window} from 'happy-dom';
-import {contrastRatio} from '../../scripts/lib/contrast.mjs';
+import {contrastRatio, relativeLuminance} from '../../scripts/lib/contrast.mjs';
 
 export function createWindow(prefersColorScheme) {
   return new Window({settings: {
@@ -141,10 +141,15 @@ function color(value, theme) {
     });
     return [...channels, 1];
   }
-  const mix = /^color-mix\(in srgb,\s*(#[a-f0-9]+)\s+([\d.]+)%,\s*transparent\)$/.exec(text);
+  const mix = /^color-mix\(in srgb,\s*(.+)\s+([\d.]+)%,\s*(transparent|#[a-f0-9]+)\)$/.exec(text);
   if (mix) {
     const base = color(mix[1], theme);
-    if (base && Number(mix[2]) <= 100) return [...base.slice(0, 3), base[3] * Number(mix[2]) / 100];
+    const other = color(mix[3], theme);
+    const weight = Number(mix[2]) / 100;
+    if (base && other && weight >= 0 && weight <= 1) {
+      if (!other[3]) return [...base.slice(0, 3), base[3] * weight];
+      if (base[3] === 1) return over([...base.slice(0, 3), weight], other);
+    }
   }
   const rgb = /^rgba?\(([^)]+)\)$/.exec(text);
   if (rgb) {
@@ -167,19 +172,41 @@ function hex(channels) {
   return '#' + channels.slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
 }
 
+// 仅对夹具标记的单层渐变取各色标。已核对文字比所有底色都深或都浅，
+// 相邻色标各通道同向变化。任意图片、多重渐变或其他语法仍须人工复核。
+function gradientStops(bg, theme) {
+  const match = /^(?:linear|radial)-gradient\((?:(?:90deg|180deg|circle(?: at 35% 30%)?),)?(.+)\)(?: 0 0\/26px 26px)?(?:,(#[\da-f]+))?$/i.exec(bg);
+  if (!match) return null;
+  const base = color(match[2] ?? 'transparent', theme);
+  const stops = match[1].split(',').map(stop => color(stop.trim().replace(/\s+[\d.]+(?:%|px)$/, ''), theme));
+  if (!base || stops.length < 2 || stops.some(stop => !stop)) return null;
+  return stops.map(stop => over(stop, base));
+}
+
+function opacityOf(value) {
+  // happy-dom 保留逐词渐显里已代入进度的 calc()，只接受这一种线性式。
+  const linear = /^calc\(([\d.]+) \+ ([\d.]+) \* ([\d.]+)\)$/.exec(value);
+  return linear ? Number(linear[1]) + Number(linear[2]) * Number(linear[3]) : Number(value || 1);
+}
+
 function measure(element, window, theme) {
   const layers = [];
   let ink;
   for (let node = element; node; node = node.parentElement) {
     const style = window.getComputedStyle(node);
     const read = name => style.getPropertyValue('--audit-' + name).replace(/^value\s*/, '').trim();
-    const opacity = Number(style.opacity || 1);
+    const opacity = opacityOf(style.opacity);
+    if (!(opacity >= 0 && opacity <= 1)) return {reason: '透明度无法解析 ' + style.opacity};
     if (opacity === 0 || style.visibility === 'hidden') return null;
+    if (node.dataset.auditSvg) {
+      ink = color(style.fill, theme);
+      if (!ink) return {reason: 'SVG 文字填充无法解析 ' + style.fill};
+    }
     if (!ink && !/^(?:auto|inherit|unset|currentcolor)$/i.test(read('ink'))) {
       ink = color(read('ink'), theme);
       if (!ink) return {reason: '文字颜色无法解析 ' + (read('ink') || 'var()')};
     }
-    layers.push({opacity, bg: read('bg'), image: read('image'), reason: node.dataset.auditReason});
+    layers.push({opacity, bg: read('bg'), image: read('image'), reason: node.dataset.auditReason, sample: node.dataset.auditSample});
     if (node.dataset.auditLayer) {
       const layer = window.document.querySelector(node.dataset.auditLayer);
       if (!layer) return {reason: '缺少独立选中底层 ' + node.dataset.auditLayer};
@@ -189,22 +216,41 @@ function measure(element, window, theme) {
   }
   if (!ink) return {reason: '未声明可继承的文字颜色'};
   // 分别合成有字和无字的像素。子树的 opacity 在本层背景合成后才生效。
-  let paper = [0, 0, 0, 0];
-  for (const {opacity, bg, image, reason} of layers) {
+  let samples = [{ink, paper: [0, 0, 0, 0]}];
+  for (const {opacity, bg, image, reason, sample} of layers) {
     if (reason) return {reason};
-    if (paper[3] < 1) {
-      if (image !== 'none' || /gradient\(|url\(/.test(bg)) return {reason: '图片或渐变底色'};
-      const layer = color(bg, theme);
-      if (!layer) return {reason: '背景无法解析 ' + (bg || 'var()')};
-      ink = over(ink, layer);
-      paper = over(paper, layer);
+    if (samples.some(pair => pair.paper[3] < 1)) {
+      let colors;
+      if (sample === 'bounds') {
+        // 玻璃折射可产生任意像素，衬底需在纯黑和纯白两个极端上都可读。
+        colors = [[0, 0, 0, 1], [255, 255, 255, 1]];
+      } else if (image !== 'none' || /gradient\(|url\(/.test(bg)) {
+        if (image === 'none' && sample === 'gradient') colors = gradientStops(bg, theme);
+        if (!colors) return {reason: '图片或渐变底色'};
+      } else {
+        const layer = color(bg, theme);
+        if (!layer) return {reason: '背景无法解析 ' + (bg || 'var()')};
+        colors = [layer];
+      }
+      samples = samples.flatMap(pair => colors.map(layer => ({
+        ink: over(pair.ink, layer), paper: over(pair.paper, layer)
+      })));
     }
-    ink[3] *= opacity;
-    paper[3] *= opacity;
+    for (const pair of samples) {
+      pair.ink[3] *= opacity;
+      pair.paper[3] *= opacity;
+    }
   }
-  if (paper[3] < 1) return {reason: '透明背景未找到不透明底色'};
-  const fg = hex(ink), bg = hex(paper);
-  return {fg, bg, ratio: contrastRatio(fg, bg)};
+  if (samples.some(pair => pair.paper[3] < 1)) return {reason: '透明背景未找到不透明底色'};
+  const pairs = samples.map(pair => {
+    const fg = hex(pair.ink), bg = hex(pair.paper);
+    return {fg, bg, ratio: contrastRatio(fg, bg)};
+  });
+  // 端点间若发生明暗反转，可能有中间色与文字等亮，不能凭端点宣告通过。
+  if (pairs.length > 1 && new Set(pairs.map(p => relativeLuminance(p.fg) > relativeLuminance(p.bg))).size > 1) {
+    return {reason: '背景亮度跨过文字亮度'};
+  }
+  return pairs.sort((a, b) => a.ratio - b.ratio)[0];
 }
 
 function textNodes(element) {
@@ -244,11 +290,12 @@ export function auditDemo(window, html, theme, prepare = () => {}) {
       const target = sibling ? element.nextElementSibling : element;
       if (target?.matches(selector)) {
         matched = true;
-        if (target.querySelector('svg text') || (target.closest('svg') && target.querySelector('text'))) {
+        const svgText = [...target.querySelectorAll('text')].filter(node => node.closest('svg'));
+        if (svgText.some(node => !node.dataset.auditSvg)) {
           results.set(selector, {selector, reason: 'SVG 文字使用 fill 与绘图底层'});
           visible = true;
         }
-        for (const node of textNodes(target)) {
+        for (const node of [...textNodes(target), ...svgText.filter(node => node.dataset.auditSvg)]) {
           const pair = measure(node, window, theme);
           if (!pair) continue;
           visible = true;
