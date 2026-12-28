@@ -47,8 +47,34 @@ h1{font-size:26px;margin:0 0 6px}
 .slot span{color:var(--muted);font-size:12px}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-button:disabled{opacity:.45;cursor:not-allowed}
-:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button{
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:#fbf6f3;--press-fill:#f6ebe4;
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
+}
+#warrantyBtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary,.chip[aria-pressed="true"],#warrantyBtn[aria-pressed="true"]{--hover-fill:#994819;--press-fill:#803c15}
+@media (hover: hover){
+  button:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--ring,var(--accent))}
+  #warrantyBtn:not(:disabled):hover,button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
+  }
+}
+button:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--ring,var(--accent));transition-duration:var(--motion-fast)}
+#warrantyBtn:not(:disabled):active,button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);box-shadow:inset 0 1px 3px #0003;
+  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
+}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button,button:disabled{transition:none}
+  #warrantyBtn:not(:disabled):hover,button.act:not(:disabled):hover,button.chip:not(:disabled):hover,
+  #warrantyBtn:not(:disabled):active,button.act:not(:disabled):active,button.chip:not(:disabled):active{transform:none}
+}
+:focus-visible{outline:2px solid;outline-color:var(--teal);outline-offset:2px}
 .quote{list-style:none;margin:0;padding:0;font-size:14px}
 .quote li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
 .quote li.total{border-bottom:0;font-size:17px;font-weight:800;padding-top:10px}

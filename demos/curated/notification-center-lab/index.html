@@ -101,6 +101,39 @@ footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
 @media (prefers-reduced-motion: reduce){
 *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(prefers-color-scheme:dark){.hidden-hint{background:#493b27;color:#ffd092;border-color:#685638}.btn.primary{color:#19212b}}
+
+/* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
+.btn,.tab{
+  --hover-fill:#eef5ff;--press-fill:#dfecff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.btn.primary{--hover-fill:#0c4dbf;--press-fill:#093d9a}
+.tab[aria-selected="true"]{--hover-fill:#d9eaff;--press-fill:#cfe4ff}
+@media (prefers-color-scheme: dark){
+  .btn,.tab{--hover-fill:#2b3a4d;--press-fill:#30425a}
+  .btn.primary{--hover-fill:#bdd0ff;--press-fill:#d0deff}
+  .tab[aria-selected="true"]{--hover-fill:#35517a;--press-fill:#405f8a;--count-ink:var(--ink)}
+}
+@media (hover: hover){
+  .tab:not(:disabled):hover .cnt{color:var(--count-ink,var(--muted))}
+  .btn:not(:disabled):hover,.tab:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+.tab:not(:disabled):active .cnt{color:var(--count-ink,var(--muted))}
+.btn:not(:disabled):active,.tab:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.tab:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled,.tab:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn,.tab{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  .btn,.tab{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

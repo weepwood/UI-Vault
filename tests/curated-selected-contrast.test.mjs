@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {auditDemo, createWindow} from './helpers/selected-contrast.mjs';
-import {prepare} from './helpers/selected-fixtures.mjs';
+import {prepare, segmentedButtonLabs} from './helpers/selected-fixtures.mjs';
+import {buttonStateGaps} from './helpers/button-state-audit.mjs';
 
 // 第 08 批前同一条蓝色选中规则的 51 个成员。即使有人改写规则或变量名，也不能漏测。
 const audited = new Set(`
@@ -18,7 +19,9 @@ const audited = new Set(`
 
 // 同一配色的其他声明顺序/主题变体也保留逐个命中检查。
 const variants = ['alert-dialog', 'meter', 'scroll-reveal', 'slider', 'sortable-table', 'toast', 'tweet-card', 'word-reveal'];
-const family = new Set([...audited, ...variants.map(name => name + '-lab')]);
+// 第 28 批。同一模板里只有这些入口有静态 aria-pressed 选项，逐个锁住选中态文字。
+const buttonFamily = ['avatar-group', 'breadcrumb', 'checkbox-group', 'listbox', 'menu-button', 'rating', 'spotlight'];
+const family = new Set([...audited, ...variants.map(name => name + '-lab'), ...buttonFamily.map(name => name + '-lab')]);
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const assets = decodeAssetManifest(JSON.parse(read('content/assets.json')));
@@ -36,6 +39,21 @@ for (const section of ['curated', 'components']) {
   }
 }
 
+test('单文件按钮按入口统计悬停、按压和缺项并集', t => {
+  const sample = new Map([
+    ['a', {html: '<button class="key"></button><style>.key:not(:disabled):hover{} @media(forced-colors:active){.key{}}</style>'}],
+    ['b', {html: '<button></button><style>/*button:hover{}*/.card:hover{}button:active{}</style>'}],
+    ['c', {html: '<button></button><style>.grip:active{}[aria-pressed="true"]{}</style>'}],
+    ['d', {html: '<style>button:hover{}button:active{}</style>'}],
+    ['e', {html: '<script>document.createElement("button")</script><style>button:hover{}button:active{}</style>'}]
+  ]);
+  assert.deepEqual(buttonStateGaps(sample), {
+    total: 4, hover: new Set(['b', 'c']), active: new Set(['a', 'c']), either: new Set(['a', 'b', 'c'])
+  });
+  const {total, hover, active, either} = buttonStateGaps(entries);
+  t.diagnostic(`单文件 ${entries.size}，含按钮 ${total}，缺 hover ${hover.size}，缺 active ${active.size}，至少缺一项 ${either.size}`);
+});
+
 test('按运行依赖划分单文件，登记的可复制演示全部纳入', () => {
   assert.deepEqual([...excluded], [
     ['demos/components/interaction-examples/index.html', '多文件'],
@@ -49,7 +67,7 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
   }
   for (const name of ['endfield-nav-tab', 'glass-panel']) assert.ok(entries.has('demos/components/' + name + '/index.html'));
   assert.equal(audited.size, 51);
-  assert.equal(family.size, 59);
+  assert.equal(family.size, 66);
   for (const name of [...family, ...Object.keys(required)]) {
     const section = name.endsWith('-lab') || name === 'command-palette' ? 'curated' : 'components';
     assert.ok(entries.has('demos/' + section + '/' + name + '/index.html'), name);
@@ -58,13 +76,33 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  'appliance-repair-lab': ['#warrantyBtn[aria-pressed="true"]'],
+  'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]'],
+  'florist-lab': ['#expressBtn[aria-pressed="true"]'],
+  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]'],
+  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]'],
+  'moving-service-lab': ['button[data-addon][aria-pressed="true"]', '#followRecommendation[aria-pressed="true"]'],
+  'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]'],
+  'anchor-nav-lab': ['.navitem.current span.done'],
+  'frozen-panes-lab': ['button.act[aria-pressed="true"]'],
+  'hex-minesweeper-lab': ['.chip[aria-pressed="true"]'],
+  'mental-math-lab': ['button.act[aria-pressed="true"]', '.chip[aria-pressed="true"]'],
+  'minesweeper-lab': ['.chip[aria-pressed="true"]'],
+  'sticky-footer-lab': ['button.act[aria-pressed="true"]'],
+  'two-way-stroke-lab': ['.head-chip.active'],
   'command-palette': ['.item.on span.label'],
   'number-input-lab': ['.chip[aria-pressed="true"]'],
   'signature-pad-lab': ['.chip[aria-pressed="true"]'],
   'circular-text': ['#dir[aria-pressed="true"]'],
   'notification-badge-pop': ['#dotBtn[aria-pressed="true"]'],
   'animated-pagination': ['.page-btn[aria-current="page"]'],
-  'audio-waveform-lab': ['.btn[aria-pressed="true"]'],
+  ...Object.fromEntries(segmentedButtonLabs.map(name => [name, ['.segmented button[aria-pressed="true"]']])),
+  'audio-waveform-lab': ['.btn[aria-pressed="true"]', '.chapter[aria-pressed="true"]'],
+  'diff-viewer-lab': ['.btn[aria-pressed="true"]'],
+  'email-thread-lab': ['.seg button[aria-pressed="true"]'],
+  'image-crop-lab': ['.ratio[aria-pressed="true"]'],
+  'merge-conflict-lab': ['.actions .btn[aria-pressed="true"]'],
+  'notification-center-lab': ['.tab[aria-selected="true"]', '.tab[aria-selected="true"] span.cnt'],
   'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
   'desktop-shell-lab': ['.command-item[aria-selected="true"] small'],
   'inertia-throw-lab': [['.puck.is-selected small', 3]],

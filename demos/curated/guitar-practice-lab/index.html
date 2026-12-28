@@ -41,8 +41,40 @@ select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9p
 .slot span{color:var(--muted);font-size:12px}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,.fret:focus-visible,.marker:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:#fbf4f4;--press-fill:#f6e7e6;
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
+}
+#target-hint[aria-pressed="true"],#sound[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary,.chip[aria-pressed="true"],#target-hint[aria-pressed="true"],#sound[aria-pressed="true"]{--hover-fill:#963127;--press-fill:#7d2921}
+@media (hover: hover){
+  button:is(.option,.task,.slot):not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--ring,var(--accent))}
+  #target-hint:not(:disabled):hover,#sound:not(:disabled):hover,button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
+  }
+}
+button:is(.option,.task,.slot):not(:disabled):active{box-shadow:inset 0 0 0 3px var(--ring,var(--accent));transition-duration:var(--motion-fast)}
+#target-hint:not(:disabled):active,#sound:not(:disabled):active,button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);box-shadow:inset 0 1px 3px #0003;
+  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
+}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
+/* 键位和指位固定，内描边与原有目标标记分层。 */
+:is(.fret,.marker)::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;transition:box-shadow 120ms}
+.fret.target::before{inset:3px}
+@media (hover: hover){:is(.fret,.marker):not(:disabled):hover::before{box-shadow:inset 0 0 0 1px currentColor}}
+:is(.fret,.marker):not(:disabled):active::before{box-shadow:inset 0 0 0 3px currentColor}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button,button:disabled{transition:none}
+  #target-hint:not(:disabled):hover,#sound:not(:disabled):hover,button.act:not(:disabled):hover,button.chip:not(:disabled):hover,
+  #target-hint:not(:disabled):active,#sound:not(:disabled):active,button.act:not(:disabled):active,button.chip:not(:disabled):active{transform:none}
+  :is(.fret,.marker)::before{transition:none}
+}
+button:focus-visible,.chip:focus-visible,.option:focus-visible,.slot:focus-visible,.task:focus-visible,.fret:focus-visible,.marker:focus-visible,select:focus-visible{outline:3px solid;outline-color:var(--accent);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td{padding:5px 0;border-bottom:1px dashed var(--line)}

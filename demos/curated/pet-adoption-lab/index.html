@@ -47,8 +47,31 @@ label.field input,label.field select{margin-top:4px;color:var(--ink)}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-button:disabled{opacity:.45;cursor:not-allowed}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:#faf5f3;--press-fill:#f4e9e5;
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
+}
+button.primary,.chip[aria-pressed="true"]{--hover-fill:#86341c;--press-fill:#74301c}
+button.act[aria-pressed="true"]{--hover-fill:#f7efed;--press-fill:#f0e1dd}
+@media (hover: hover){
+  button:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--ring,var(--accent))}
+  button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
+  }
+}
+button:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--ring,var(--accent));transition-duration:var(--motion-fast)}
+button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);box-shadow:inset 0 1px 3px #0003;
+  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
+}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button,button:disabled{transition:none}
+  button.act:not(:disabled):hover,button.chip:not(:disabled):hover,
+  button.act:not(:disabled):active,button.chip:not(:disabled):active{transform:none}
+}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
 .empty{border:1px dashed var(--line);border-radius:var(--radius);padding:36px;text-align:center;color:var(--muted)}
 section.block{margin-top:22px}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -81,8 +104,6 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 32px;color:var(--muted);fon
 .card .row:last-of-type button{flex:1 0 auto;padding-inline:8px}
 .card .row button,.chip{min-height:34px}
 button.jump{color:var(--accent);border-color:var(--accent);font-weight:600}
-button.act:hover:not(:disabled),.chip:hover{border-color:var(--accent)}
-button.primary:hover:not(:disabled){background:#86341c}
 #applyBody{overflow-wrap:anywhere}
 #applyBody [aria-invalid="true"]{border-color:#b3261e}
 #applyTitle,#compareTitle{scroll-margin-top:16px}
@@ -93,6 +114,10 @@ button.primary:hover:not(:disabled){background:#86341c}
 #shortlist button{padding-inline:8px}
 th .avatar{max-width:94px;border-radius:6px;margin-bottom:5px}
 thead th{vertical-align:bottom}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+  .card .row button{min-height:44px}
+}
 </style>
 </head>
 <body>
