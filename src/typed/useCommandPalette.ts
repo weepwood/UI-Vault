@@ -71,7 +71,8 @@ export function useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,clo
     cancelAnimationFrame(searchFocusFrame.current);
     if(restoreFocus)searchFocusFrame.current=requestAnimationFrame(()=>{
       const previous=searchReturnFocus.current;
-      const fallback=document.getElementById(settingsActive?'settings-title':'preview-search');
+      const fallback=document.querySelector<HTMLElement>('#start-view:not([hidden]) #start-search')||
+        document.getElementById(settingsActive?'settings-title':'preview-search');
       if(previous?.isConnected&&!previous.closest('[inert],[hidden]')&&previous.getClientRects().length){
         previous.focus({preventScroll:true});
         if(document.activeElement===previous&&previous!==document.body)return;

@@ -58,12 +58,12 @@ test('项目 emoji 继续无边框无底色',()=>{
   assert.match(def,/background:transparent/);
 });
 
-test('设置是唯一页脚入口，路由选中与悬停视觉分离',()=>{
+test('入门指南和设置是页脚入口，路由选中与悬停视觉分离',()=>{
  const html=read('index.html');
  const workbench=readWorkbenchSource();
  const css=read('assets/styles.css');
  const nav=html.slice(html.indexOf('<nav class="sidebar-footer"'),html.indexOf('</nav>',html.indexOf('<nav class="sidebar-footer"')));
- assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['settings-open','settings']]);
+ assert.deepEqual([...nav.matchAll(/<a id="([^"]+)"[^>]*href="[^"]*view=([^"]+)"/g)].map(match=>match.slice(1)),[['start-open','start'],['settings-open','settings']]);
  assert.doesNotMatch(workbench,/id="operations-open"/);
  assert.match(css,/sidebar-destination:not\(\[aria-current="page"\]\):hover \{ background:var\(--hover\)/);
  assert.match(css,/sidebar-destination\[aria-current="page"\] \{ background:var\(--accent-soft\)/);

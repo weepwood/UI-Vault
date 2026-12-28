@@ -34,8 +34,8 @@ import { loadSettingsPanel, loadSearchPanel, loadProjectDialog, loadSourcePanel,
 const EMPTY_PALETTE_RESULTS = Object.freeze([]);
 const EMPTY_PALETTE_SUGGESTIONS = Object.freeze([]);
 // 关闭手机目录后，等主区解除 inert 再归还焦点。选择分类始终回到资产库。
-function focusDirectoryToggle(settings) {
-    requestAnimationFrame(() => document.getElementById(settings ? 'settings-menu-toggle' : 'menu-toggle')?.focus({ preventScroll: true }));
+function focusDirectoryToggle(settings, start = false) {
+    requestAnimationFrame(() => document.getElementById(settings ? 'settings-menu-toggle' : start ? 'start-menu-toggle' : 'menu-toggle')?.focus({ preventScroll: true }));
 }
 function WorkbenchPortals({ nodes }) {
     const app = useWorkbench();
@@ -53,6 +53,7 @@ function WorkbenchPortals({ nodes }) {
     const activePrivateView = privateView.assetId === selected?.id ? selected?.privateViews?.find(v => v.id === privateView.id) : null;
     const previewAsset = activePrivateView && effectiveAsset ? { ...effectiveAsset, preview: activePrivateView.preview, privateLive: true } : effectiveAsset;
     const settingsActive = state.view === 'settings';
+    const startActive = state.view === 'start';
     const settingsModule = usePanelModule(settingsActive, loadSettingsPanel);
     const SettingsPanel = settingsModule.value?.SettingsPanel;
     const pageInfo = usePreviewInfo(previewAsset);
@@ -65,7 +66,7 @@ function WorkbenchPortals({ nodes }) {
     // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
     // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
     // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
-    const dialogKey = (selected?.id || '') + '|' + state.view;
+    const dialogKey = (selected?.id || '') + '|' + (startActive ? 'library' : state.view);
     const [dialogState, setDialogState] = useState({ key: dialogKey, open: false });
     if (dialogState.key !== dialogKey)
         setDialogState({ key: dialogKey, open: false });
@@ -134,10 +135,24 @@ function WorkbenchPortals({ nodes }) {
     }, [ParameterDock, dockOpen, dockKey]);
     useLayoutEffect(() => {
         // 仅切换宿主可见性，预览和已打开的参数编辑器保留节点及交互状态。
-        nodes.stage.toggleAttribute('hidden', codeOpen);
-        nodes.source.toggleAttribute('hidden', !codeOpen);
-        nodes.parameterDock.toggleAttribute('hidden', !dockOpen || codeOpen);
-    }, [nodes, codeOpen, dockOpen]);
+        nodes.stage.toggleAttribute('hidden', startActive || codeOpen);
+        nodes.source.toggleAttribute('hidden', startActive || !codeOpen);
+        nodes.parameterDock.toggleAttribute('hidden', startActive || !dockOpen || codeOpen);
+        nodes.topbar.toggleAttribute('hidden', startActive);
+    }, [nodes, codeOpen, dockOpen, startActive]);
+    useLayoutEffect(() => {
+        const wasInside = nodes.start.contains(document.activeElement);
+        nodes.main.classList.toggle('is-start', startActive);
+        nodes.start.toggleAttribute('hidden', !startActive);
+        if (startActive) {
+            closeDropdowns();
+            nodes.start.scrollTo(0, 0);
+            document.getElementById('start-title')?.focus({ preventScroll: true });
+        }
+        else if (wasInside) {
+            document.getElementById('preview-title')?.focus({ preventScroll: true });
+        }
+    }, [nodes, startActive]);
     useLayoutEffect(() => {
         if (dockOpen)
             nodes.parameterDock.scrollTo(0, 0);
@@ -161,13 +176,13 @@ function WorkbenchPortals({ nodes }) {
         for (const [id, assetId] of [['shortcut-components', 'workbench-components'], ['shortcut-recipe-lab', 'design-recipe-lab']]) {
             const link = document.getElementById(id);
             if (link) {
-                if (!notLibrary && selected?.id === assetId)
+                if (!notLibrary && !startActive && selected?.id === assetId)
                     link.setAttribute('aria-current', 'page');
                 else
                     link.removeAttribute('aria-current');
             }
         }
-    }, [notLibrary, selected?.id]);
+    }, [notLibrary, startActive, selected?.id]);
     const onSelect = useCallback((id, focusPreview = false) => {
         selectAsset(id);
         if (mobile || focusPreview)
@@ -220,10 +235,20 @@ function WorkbenchPortals({ nodes }) {
     }, [nodes, navCollapsed, mobile]);
     const closeDirectoryAndRestoreFocus = useCallback(() => {
         menu(false);
-        focusDirectoryToggle(settingsActive);
-    }, [menu, settingsActive]);
+        focusDirectoryToggle(settingsActive, startActive);
+    }, [menu, settingsActive, startActive]);
     const { searchMounted, compactSearchOpen, setCompactSearchOpen, compactSearchInputRef, searchInputMode, paletteQuery, setPaletteQuery, commandRecent, setCommandRecent, recentSearches, rememberSearch, pinyinIndex, openPalette, closePalette, finishSearchExit } = useCommandPalette({ nodes, mobile, menu, menuOpen, settingsActive, closeDirectoryAndRestoreFocus });
     const searchModule = usePanelModule(compactSearchOpen, loadSearchPanel);
+    useEffect(() => {
+        if (!startActive || menuOpen || searchMounted)
+            return;
+        const exit = (event) => {
+            if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing)
+                openView('library');
+        };
+        document.addEventListener('keydown', exit);
+        return () => document.removeEventListener('keydown', exit);
+    }, [startActive, menuOpen, searchMounted, openView]);
     // 加载完成时不要替换正在组词的输入框，否则浏览器会先提交拼音，再追加候选字。
     const [composing, setComposing] = useState(false);
     if (composing && !compactSearchOpen)
@@ -252,7 +277,7 @@ function WorkbenchPortals({ nodes }) {
     // 在目录中定位：关闭面板、回到目录并清除会隐藏目标的查询/筛选，再选中并滚动到该行。
     const locatePaletteItem = useCallback((id) => {
         closePalette(false);
-        if (state.view !== 'library')
+        if (state.view === 'settings')
             openView('library');
         if (state.query)
             changeSearch('');
@@ -443,12 +468,12 @@ function WorkbenchPortals({ nodes }) {
                     rememberSearch(paletteQuery);
                 setCommandRecent(ids => addCommandRecent(id, ids));
                 closePalette(false);
-                if (state.view !== 'library')
+                if (state.view === 'settings')
                     openView('library');
                 onSelect(id, true);
             }}/>, document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id => { reset(); changeFacet("projectId", id); }}/>, nodes.quickFilters)}
-    {createPortal(<CategoryNavigation categories={state.categories} counts={counts} current={state.category} settingsActive={notLibrary} onChange={id => {
+    {createPortal(<CategoryNavigation categories={state.categories} counts={counts} current={state.category} settingsActive={notLibrary || startActive} onChange={id => {
                 filter('category', id);
                 if (mobile)
                     focusDirectoryToggle(false);
@@ -478,6 +503,20 @@ function WorkbenchPortals({ nodes }) {
             }}/>, nodes.main)}
     {createPortal(SettingsPanel ? <SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference} onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen} favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}/> : settingsActive && <PanelPending name="设置" failed={settingsModule.failed} retry={settingsModule.retry} close={() => openView('library')}/>, nodes.settings)}
     {createPortal(<>
+      {mobile && <button id="start-menu-toggle" type="button" aria-controls="library-rail" aria-expanded={menuOpen} onClick={onMenuToggle}>目录</button>}
+      <button type="button" id="start-search" aria-haspopup="dialog" onClick={openPalette}>搜索组件</button>
+      <button type="button" onClick={() => openView('library')}>返回工作台</button>
+    </>, nodes.startActions)}
+    {createPortal(<>
+      <a id="start-open" className="sidebar-destination" href="./?view=start" aria-label="入门指南" title="入门指南" aria-current={startActive ? 'page' : undefined} onClick={event => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+                    return;
+                event.preventDefault();
+                openView('start');
+                setDialogOpen(false);
+                if (startActive)
+                    requestAnimationFrame(() => document.getElementById('start-title')?.focus());
+            }}><UIIcon name="book-open"/><span>入门指南</span></a>
       <a id="settings-open" className="sidebar-destination sidebar-settings" href="./?view=settings" aria-label="打开工作台设置" title="设置" aria-current={settingsActive ? 'page' : undefined} onPointerEnter={() => preloadPanel(loadSettingsPanel)} onFocus={() => preloadPanel(loadSettingsPanel)} onClick={event => {
                 event.preventDefault();
                 menu(false);
@@ -503,7 +542,7 @@ function workbenchNodes() {
         quickFilters: $('.quick-filters'), categories: $('#category-nav'),
         listControls: $('.list-controls'), directoryTools: $('#directory-tools'), directoryScroll: $('.project-scroll'), gallery: $('#gallery'),
         topbar: $('.topbar'), stage: $('#preview-stage'), source: $('#preview-source'), parameterDock: $('#parameter-dock'), settings: $('#settings-view'),
-        sidebarDestinations: $('.sidebar-footer'), collapseToggle: $('#nav-collapse-toggle'),
+        start: $('#start-view'), startActions: $('#start-actions'), sidebarDestinations: $('.sidebar-footer'), collapseToggle: $('#nav-collapse-toggle'),
         dialog: $('#project-dialog'),
         toast: $('#toast'), reset: $('#reset-filters'), empty: $('#empty'),
         emptyReset: $('#clear-filters'), emptyMessage: $('#empty-message'),
