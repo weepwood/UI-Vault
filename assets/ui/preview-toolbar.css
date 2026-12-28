@@ -213,11 +213,14 @@ html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transit
 
 /* 按预览列宽收起次要文字，为标题、版本切换和两个页签留出空间。 */
 @container preview-toolbar (max-width:1000px) {
-  .topbar .topbar-actions :is(.open-action,.info-action) {
-    width:34px; padding:0;
-  }
-  .topbar .topbar-actions :is(.open-action,.info-action) span { display:none }
   .topbar .select-field--version { flex-basis:108px; width:108px; min-width:108px }
+  /* 多版本资产需要为选择器留位。普通桌面保留“复制给 AI”等操作的文字。 */
+  .topbar .select-field--version ~ .topbar-actions :is(.open-action,.info-action) { width:34px; padding:0 }
+  .topbar .select-field--version ~ .topbar-actions :is(.open-action,.info-action) span { display:none }
+}
+@container preview-toolbar (max-width:820px) {
+  .topbar .topbar-actions :is(.open-action,.info-action) { width:34px; padding:0 }
+  .topbar .topbar-actions :is(.open-action,.info-action) span { display:none }
 }
 @container preview-toolbar (max-width:760px) {
   .topbar .viewport-controls, .topbar .select-field--version { width:34px; min-width:34px; flex-basis:34px }
@@ -229,7 +232,18 @@ html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transit
   .topbar .topbar-actions { gap:4px }
   .preview-tabs button { padding-inline:6px }
 }
-@container preview-toolbar (max-width:520px) {
+/* 三栏下预览列会随导航收放跨过 520px，保持单行，避免搜索和预览上下跳动。 */
+@media (min-width:761px) {
+  @container preview-toolbar (max-width:520px) {
+    .main > .topbar { padding-inline:6px; gap:4px }
+    .main .topbar-project, .main .topbar-tools, .topbar .topbar-actions { gap:3px }
+    .preview-tabs button { min-width:36px; padding-inline:4px }
+    .topbar .topbar-actions :is(.open-action,.info-action) { width:31px }
+    /* 与手机一致，仓库链接仍可从项目说明打开。 */
+    .topbar #preview-github { display:none }
+  }
+}
+@media (max-width:520px) {
   .main > .topbar { flex-direction:column; align-items:stretch; gap:5px }
   .main .topbar .topbar-project { flex:0 0 auto; width:100% }
   .main .topbar .topbar-tools { width:100%; flex-wrap:wrap; justify-content:flex-start }
