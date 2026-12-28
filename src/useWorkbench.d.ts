@@ -66,6 +66,7 @@ export declare function useWorkbench(): {
     clearFacets: () => void;
     reset: () => void;
     favorite: (id?: string) => void;
+    favoriteCount: number;
     importFavorites: (ids: readonly string[]) => Promise<{
         persisted: boolean;
         added: number;
@@ -83,6 +84,7 @@ export declare function useWorkbench(): {
     menu: (value: boolean) => void;
     copyText: (text: string, message: string) => Promise<boolean>;
     copyLink: () => void;
+    copyCategoryLink: () => void;
     copySource: (id: string) => Promise<void>;
 };
 export declare function useFullText({ state, readFull, dispatch }: ReturnType<typeof useWorkbench>, paletteText: string): {

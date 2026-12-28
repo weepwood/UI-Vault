@@ -39,7 +39,7 @@ function focusDirectoryToggle(settings, start = false) {
 }
 function WorkbenchPortals({ nodes }) {
     const app = useWorkbench();
-    const { state, codeOpen, setCodeOpen, filtered, browse, facets, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSearch, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
+    const { state, codeOpen, setCodeOpen, filtered, browse, facets, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSearch, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, favoriteCount, copyCategoryLink, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
     const [fullDirectory, setFullDirectory] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:760px)').matches);
     const [navCollapsed, setNavCollapsed] = useState(() => readNavCollapsed());
@@ -367,38 +367,67 @@ function WorkbenchPortals({ nodes }) {
             nodes.shade.removeEventListener('click', closeDirectoryAndRestoreFocus);
         };
     }, [nodes, closeDirectoryAndRestoreFocus]);
+    // 移除按钮随目录行卸载。记录所在位置，更新后优先聚焦同一位置，再回到上一行。
+    const removalIndex = useRef(-1);
+    const removeFavorite = useCallback((id) => {
+        const buttons = nodes.gallery.querySelectorAll('[data-remove-favorite]');
+        removalIndex.current = Array.from(buttons).findIndex(button => button === document.activeElement);
+        favorite(id);
+    }, [nodes.gallery, favorite]);
     useEffect(() => {
         const resetControl = nodes.reset;
         const emptyReset = nodes.emptyReset;
-        const handle = () => {
+        const showFavorites = state.favoritesOnly && favoriteCount > 0;
+        const handle = (event) => {
             if (state.loading)
                 return;
-            if (state.error)
+            if (state.error) {
                 retryCatalog();
+                return;
+            }
+            if (event.currentTarget === emptyReset && showFavorites) {
+                applyPreset({ favoritesOnly: true, sort: state.sort, groupBy: state.groupBy });
+            }
             else
                 reset();
+            if (document.activeElement === event.currentTarget)
+                nodes.directoryTools.querySelector('.directory-filter-toggle')?.focus({ preventScroll: true });
         };
         resetControl.addEventListener('click', handle);
         emptyReset.addEventListener('click', handle);
         // 复位按钮显隐与空状态文案在 effect 内直接同步（AGENTS.md 第 9-12 条）：
         // 这些是挂载区的原生 DOM 文本/显隐，改成 state 渲染会给纯展示文案多一次渲染并动到 iframe 宿主。
-        // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
-        resetControl.hidden = !filteredActive;
+        resetControl.toggleAttribute('hidden', !filteredActive);
         // 目录还在加载时不显示空状态，否则首屏会先闪出“没有找到项目”。
-        nodes.empty.hidden = state.loading || (filtered.length > 0 && !state.error);
-        emptyReset.textContent = state.error ? '重新加载' : '显示全部项目';
-        nodes.emptyMessage.textContent = state.error || directoryStatus ||
-            (state.favoritesOnly && state.favorites.size === 0 ? '这里还没有收藏的项目。' :
-                state.query.trim() ? '没有找到与“' + state.query.trim().slice(0, 36) + '”匹配的项目。请尝试减少关键词或清除筛选条件。' :
-                    '没有找到符合当前条件的项目。');
-        nodes.resultsStatus.textContent = state.loading ? '正在加载项目目录…' : state.error ? '目录加载失败' : directoryStatus || (state.query.trim() ?
+        nodes.empty.toggleAttribute('hidden', state.loading || (filtered.length > 0 && !state.error));
+        const action = state.error ? '重新加载' : showFavorites ? '查看全部收藏' : state.favoritesOnly ? '浏览全部资源' : '显示全部项目';
+        const message = state.error || directoryStatus ||
+            (showFavorites ? '当前条件下没有匹配的收藏。可查看全部 ' + favoriteCount + ' 项收藏。' :
+                state.favoritesOnly ? '这里还没有收藏的项目。打开项目，点击预览顶栏的心形按钮即可收藏。' :
+                    state.query.trim() ? '没有找到与“' + state.query.trim().slice(0, 36) + '”匹配的项目。请尝试减少关键词或清除筛选条件。' :
+                        '没有找到符合当前条件的项目。');
+        const summary = state.loading ? '正在加载项目目录…' : state.error ? '目录加载失败' : directoryStatus || (state.favoritesOnly ?
+            '我的收藏共 ' + favoriteCount + ' 项，当前显示 ' + filtered.length + ' 项' : state.query.trim() ?
             '搜索“' + state.query.trim().slice(0, 36) + '”，找到 ' + filtered.length + ' 个项目' :
             '当前显示 ' + filtered.length + ' 个项目');
+        if (emptyReset.textContent !== action)
+            emptyReset.replaceChildren(action);
+        if (nodes.emptyMessage.textContent !== message)
+            nodes.emptyMessage.replaceChildren(message);
+        if (nodes.resultsStatus.textContent !== summary)
+            nodes.resultsStatus.replaceChildren(summary);
+        if (removalIndex.current >= 0) {
+            const buttons = nodes.gallery.querySelectorAll('[data-remove-favorite]');
+            const target = buttons[Math.min(removalIndex.current, buttons.length - 1)] ||
+                (nodes.empty.hidden ? nodes.directoryTools.querySelector('.directory-filter-toggle') : emptyReset);
+            removalIndex.current = -1;
+            target?.focus();
+        }
         return () => {
             resetControl.removeEventListener('click', handle);
             emptyReset.removeEventListener('click', handle);
         };
-    }, [nodes, reset, retryCatalog, filteredActive, filtered.length, state.loading, state.error, state.favoritesOnly, state.favorites.size, state.query, directoryStatus]);
+    }, [nodes, reset, retryCatalog, applyPreset, filteredActive, filtered.length, state.loading, state.error, state.favoritesOnly, favoriteCount, state.sort, state.groupBy, state.query, directoryStatus]);
     useEffect(() => {
         if (!notice)
             return;
@@ -472,14 +501,25 @@ function WorkbenchPortals({ nodes }) {
                     openView('library');
                 onSelect(id, true);
             }}/>, document.body)}
-    {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id => { reset(); changeFacet("projectId", id); }}/>, nodes.quickFilters)}
+    {createPortal(<QuickFilters state={state} favoriteCount={favoriteCount} onFilter={(key, value) => {
+                // 指南和设置隐藏了选中态。返回已有的收藏范围时不反向关闭筛选。
+                if (key === 'favoritesOnly' && state.favoritesOnly && state.view !== 'library')
+                    openView('library');
+                else
+                    filter(key, value);
+                if (mobile)
+                    focusDirectoryToggle(false);
+            }} onProject={id => { reset(); changeFacet("projectId", id); }}/>, nodes.quickFilters)}
     {createPortal(<CategoryNavigation categories={state.categories} counts={counts} current={state.category} settingsActive={notLibrary || startActive} onChange={id => {
                 filter('category', id);
                 if (mobile)
                     focusDirectoryToggle(false);
             }}/>, nodes.categories)}
-    {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} searching={directoryPending} retrySearch={retryDirectory} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
-    {createPortal(<ProjectList items={filtered} browse={browse} labels={state.labels} selectedId={selected?.id} onSelect={onSelect} query={state.query} projects={state.projects} groupByProject={state.sort === 'project'} groupBy={state.groupBy} scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density} loading={state.loading} reveal={revealTarget}/>, nodes.gallery)}
+    {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort} favoriteCount={favoriteCount} onCopyCategory={copyCategoryLink} onClearQuery={() => changeSearch('')} onSearchFavorites={event => {
+                openPalette(event);
+                setPaletteQuery('fav:1 ' + (state.category === 'all' ? '' : 'type:' + state.category + ' '));
+            }} onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS} onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory} count={filtered.length} searching={directoryPending} retrySearch={retryDirectory} toolsRoot={nodes.directoryTools} onDensity={value => changePreference('density', value)}/>, nodes.listControls)}
+    {createPortal(<ProjectList items={filtered} browse={browse} labels={state.labels} onRemoveFavorite={state.favoritesOnly ? removeFavorite : undefined} selectedId={selected?.id} onSelect={onSelect} query={state.query} projects={state.projects} groupByProject={state.sort === 'project'} groupBy={state.groupBy} scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density} loading={state.loading} reveal={revealTarget}/>, nodes.gallery)}
     {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId} codeOpen={codeOpen} onCodeChange={setCodeOpen} loading={state.loading} error={state.error} searchStatus={directoryStatus} previewMode={state.previewSize} customWidth={state.customWidth} onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage} versionId={state.versionId} onChangeVersion={changeVersion} privateViewId={activePrivateView?.id || 'archive'} onPrivateView={id => setPrivateView({ assetId: selected?.id, id })} liked={liked} onFavorite={() => favorite(selected?.id)} onInfo={() => { if (selected) {
             preloadPanel(loadProjectDialog);
             closeDock();

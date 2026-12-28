@@ -25,12 +25,16 @@ test('侧栏分类按完整目录显示计数，折叠、收藏与筛选保留�
   assert.equal(new URL(window.location.href).searchParams.get('category'),'component');
   await click('#preview-favorite');
   await click('[data-favorites="toggle"]');
-  assert.equal(get(category).getAttribute('aria-pressed'),'false');
+  assert.equal(get(category).getAttribute('aria-pressed'),'true');
+  assert.equal(new URL(window.location.href).searchParams.get('fav'),'1');
   assert.equal(all('#gallery [data-open]').length,1);
   await click('#nav-collapse-toggle');
   assert.deepEqual(counts(),['3','1','0']);
   await click(category);
+  assert.equal(get('[data-favorites="toggle"]').getAttribute('aria-pressed'),'true');
+  await click('[data-favorites="toggle"]');
   assert.equal(get('[data-favorites="toggle"]').getAttribute('aria-pressed'),'false');
+  assert.equal(get(category).getAttribute('aria-pressed'),'true');
   assert.equal(get(category).title,'界面组件');
   check();
   await click('#category-nav [data-category="empty"]');

@@ -12,7 +12,7 @@ function calendarEntries(type, lastOwner) {
     (type === 'event' ? '<span class="event-meta">时间</span>' : '') + '</button>')).join('');
 }
 const fixtures = {
-  'activity-rings': {'#days': '<button class="day">周一<b>1</b></button>', '#metric-tabs': '<button>活动</button>', '#trend': '<button class="col"><span class="num">1</span></button>'},
+  'activity-rings': {'#days': '<button class="day">周一<b>1</b></button>', '#metric-tabs': '<button>活动</button>', '#trend': '<button class="col"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
   'anchor-nav': {'#navlist': '<button class="navitem"><span class="no">1</span><span>章节</span></button>'},
   'audio-waveform': {'#chapters': '<button class="chapter">章节</button>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
@@ -21,7 +21,7 @@ const fixtures = {
   'chart-brush': {'#chart': '<svg><circle class="point"></circle></svg>', '#detail-list': '<div class="detail-row">数据</div>'},
   'checkbox-group': {'#stage': '<span class="chk box">✓</span>'},
   'chess': {'#board': '<button class="cell light"><span class="piece">♟</span></button><button class="cell dark last"></button>'},
-  'collab-cursor': {'#presence': '<div class="peer"><div class="acts"><button aria-pressed="true">跟随</button></div></div>'},
+  'collab-cursor': {'#presence': '<div class="peer"><div class="acts"><button data-follow aria-pressed="true">跟随</button><button data-toggle aria-pressed="false">离线</button></div></div>'},
   'combobox': {'#comboListbox': ['', ' is-highlighted'].map(c => '<li class="combo-option' + c + '"><span class="opt-name">名称</span><span class="opt-code">ID</span><span class="opt-group">组</span></li>').join('')},
   'command-palette': {'#list': '<div class="hl show"></div><button class="item"><span class="ibox"></span>命令<span class="enter">回车</span></button>'},
   'counseling': {'#counselorGrid': '<button class="counselor">' + priced + '</button>', '#questionList': '<label class="answer"><input type="radio"><span>回答</span></label>'},
@@ -75,7 +75,7 @@ const fixtures = {
   'online-course': {'#lesson-body': '<button class="act" aria-pressed="true">已完成</button>', '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
   'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><span class="chip">当前</span></li>'},
   'otp-input': {'#otpInputStage': '<input class="cell filled" value="1">'},
-  'packet-journey': {'#nodes': '<svg><g class="node"><text class="node-name">站点</text></g></svg>', '#segments': '<button class="station-btn">站点</button>'},
+  'packet-journey': {'#nodes': '<g class="node"><text class="node-name">站点</text><text class="node-role">职责</text></g>', '#stations': '<button class="station-btn">站点</button>'},
   'pagination': {'#pager-stage': '<button class="pg">1</button>'},
   'palette-context': {'#paletteRow': '<button class="act">配色</button>'},
   'pet-adoption': {'#reviewList': '<li>审核<i class="dot"></i></li>'},
@@ -84,7 +84,7 @@ const fixtures = {
   'piano-practice': {'#beats': '<span class="beat">1</span>'},
   'pinned-horizontal-scroll': {'#track': '<article class="exhibit"><div class="exhibit-body"><p class="exhibit-index">1</p><h2 class="exhibit-name">标题</h2><p class="exhibit-desc">说明</p><p class="exhibit-meta">类别</p></div></article>', '#dots': '<button class="dot">01</button>'},
   'pivot-table': {'#zones': '<span class="chip selected"><button data-field aria-pressed="true">字段<span class="kind">维度</span></button></span><span class="chip measure selected"><button data-field aria-pressed="true">字段<span class="kind">数值</span></button></span>'},
-  'podcast-queue': {'#chapters': '<button>章节<span class="at">1</span></button>', '#queue': '<div class="row">节目<span class="show">标题</span><span class="meta">时长</span></div>'},
+  'podcast-queue': {'#chapters': '<li><button><span class="at">1</span><span>章节</span></button></li>', '#queue': '<div class="row">节目<span class="show">标题</span><span class="meta">时长</span></div>'},
   'pose-reference': {'#cards': '<button class="card">名称</button>'},
   'prescription-refill': {'#prescriptionGrid': '<button class="card">' + option + '</button>', '#medicineList': '<label class="med">' + option + '</label>'},
   'radio-group': {'#radioGroupStage': '<div class="option">选项<span class="option-desc">说明</span></div>'},
@@ -115,7 +115,7 @@ const fixtures = {
       '<td>主站</td><td class="num">18.5°C</td><td class="num">42%</td><td class="num">2026-11-28</td></tr>'
   },
   'spreadsheet-formula': {'#grid': '<tr><td>1</td><td class="refhl">2</td></tr>'},
-  'sticky-scrollytelling': {'#step-dots': '<button></button>'},
+  'sticky-scrollytelling': {'#step-dots': '<button>1</button>'},
   'sudoku': {
     '#levels': '<button class="chip" aria-pressed="true">入门</button>',
     '#puzzles': '<button class="puzzle" aria-pressed="true"><b>晨光一局</b><span>入门 · 给定 30 格 · 空格 51</span></button>',
@@ -147,8 +147,8 @@ const fixtures = {
   },
   'week-schedule': {'#calendar': calendarEntries('event', '个人')},
   'wizard': {'#stepsBar': '<div class="step-dot"><span class="n">1</span></div>', '#stepPanels': choice},
-  'word-reveal': {'#article': '<p><span class="w">词</span></p>'},
-  'xiangqi': {'#board': '<button class="cell"><span class="piece">将</span></button>'},
+  'translation': {'#orderBox': '<ol class="stages"><li><span class="dot">1</span><span><b>进度</b><span>说明</span></span></li></ol>'},
+  'xiangqi': {'#board': '<button class="cell red"><span class="piece">帅</span></button><button class="cell black"><span class="piece">将</span></button>'},
   'adaptive-stepper': {'#stepper': '<button class="step"><span class="dot">1</span><span class="sname">步骤</span></button>'},
   'animated-color-selector': {'#palette': '<button class="swatch" aria-checked="true"></button>'},
   'animated-breadcrumb': {'#crumbs': '<span class="ccur" aria-current="page">当前页</span><div class="cmenu"><a>目录</a></div>'},
@@ -186,6 +186,15 @@ const indicators = {
   'shared-layout-background': {'.seg button': '#segPill', '.menu button': '#rowPill'}
 };
 
+const gradients = {
+  'activity-rings-lab': '.card',
+  'podcast-queue-lab': '.card',
+  'sticky-scrollytelling-lab': '.stage',
+  'word-reveal-lab': '.article p',
+  'xiangqi-lab': '.piece',
+  bookshelf: '.book'
+};
+
 export function prepare(name, document, targets, source) {
   function add(parent, html) {
     const container = document.querySelector(parent);
@@ -199,6 +208,12 @@ export function prepare(name, document, targets, source) {
     }
   }
   for (const [parent, html] of Object.entries(fixtures[name.replace(/-lab$/, '')] ?? {})) add(parent, html);
+  if (name === 'otp-input') {
+    // 组件版已包含六个真实输入框，给当前格提供可测的数字。
+    const cell = document.querySelector('#otp input');
+    cell.value = '1';
+    cell.classList.add('filled');
+  }
   function missing(base) {
     return [...targets.values()].some(t => t.base === base) && !document.querySelector(base);
   }
@@ -234,25 +249,76 @@ export function prepare(name, document, targets, source) {
   for (const [selector, layer] of Object.entries(indicators[name] ?? {})) {
     for (const node of document.querySelectorAll(selector)) node.dataset.auditLayer = layer;
   }
-  if (name === 'theme-studio-page' && document.defaultView.matchMedia('(prefers-color-scheme: dark)').matches) {
-    // 此页 CSS 只声明浅色，深色由脚本根据当前参数生成。
+  if (name === 'theme-studio-page' && document.defaultView.matchMedia('(prefers-color-scheme: dark)').matches &&
+      !document.documentElement.style.getPropertyValue('--acc')) {
+    // 静态页只声明浅色。theme-studio-colors.test.mjs 另传入实际生成的整组变量。
     for (const node of document.querySelectorAll('.chip i,.preset i,#modeSeg button,button.tab')) {
       node.dataset.auditReason = '深色主题由脚本动态生成';
     }
   }
   if (name === 'combobox-search') document.querySelector('#list').hidden = false;
   if (name === 'sticky-card-stack-lab') {
+    // 右下角的圆形色块在页脚下方。保留左侧纯底，也测右侧最深叠色。
+    const opacity = source.match(/\.stack-card::after\s*\{[^}]*opacity:([\d.]+)/)?.[1];
     for (const card of document.querySelectorAll('.stack-card')) {
       card.setAttribute('aria-current', 'true');
-      card.dataset.auditReason = '卡片亮度和遮挡由滚动位置决定';
+      const corner = document.createElement('div');
+      corner.setAttribute('style', 'background:color-mix(in srgb,var(--card-soft) ' + Number(opacity) * 100 + '%,transparent)');
+      corner.append(card.querySelector('.card-foot').cloneNode(true));
+      card.append(corner);
     }
   }
-  if (name === 'gooey-nav-lab') document.querySelector('.nav-item').dataset.auditReason = '选中底色由 Canvas 动态绘制';
-  if (name === 'word-reveal-lab') document.querySelector('.w').dataset.auditReason = '透明度由滚动进度实时计算';
-  if (name === 'liquid-orb') {
-    for (const node of document.querySelectorAll('.switch-row,.sw,.palettes button,.chips button,.size-menu [aria-selected],#mic-toggle')) {
-      node.dataset.auditReason = '半透明面板叠加动态背景';
+  if (name === 'gooey-nav-lab') {
+    // 落定时头部胶囊覆盖选中标签，轨道的半透明填充与胶囊不同。
+    const fill = source.match(/ctx\.fillStyle = '(#[\da-f]+)'/)?.[1];
+    document.querySelector('#gooeyCanvas').style.background = fill;
+    document.querySelector('.nav-item').dataset.auditLayer = '#gooeyCanvas';
+  }
+  if (name === 'packet-journey-lab') {
+    // 名称与职责都在圆环外，实际底色来自 .stage。
+    for (const text of document.querySelectorAll('#nodes text')) text.dataset.auditSvg = 'fill';
+  }
+  if (name === 'sticky-scrollytelling-lab') {
+    for (const scene of document.querySelectorAll('.scene')) {
+      scene.classList.add('is-active');
+      scene.removeAttribute('aria-hidden');
     }
+    document.querySelector('.rings b').dataset.auditLayer = '.rings i:first-child';
+  }
+  if (name === 'word-reveal-lab') {
+    const dim = source.match(/const DIM=([\d.]+);/)?.[1];
+    for (const reveal of [dim, 1]) {
+      add('#article', '<p class="cur"><span class="w cur">当前</span><span class="w">同句</span></p>');
+      for (const word of document.querySelectorAll('#article p:last-child .w')) word.style.setProperty('--reveal', reveal);
+    }
+  }
+  if (name === 'glass-panel') {
+    // pick 和父级 sample 同步选中，六种材质都要覆盖。局部衬底下的画面按极端值取样。
+    for (const sample of document.querySelectorAll('.sample')) {
+      sample.classList.add('is-selected');
+      sample.querySelector('.pick').setAttribute('aria-pressed', 'true');
+      sample.querySelector('.material').dataset.auditSample = 'bounds';
+    }
+  }
+  if (name === 'liquid-orb') {
+    // .bg 裁切于相邻的 .canvas-area，侧栏实际叠在同色 body 上。
+    document.body.dataset.theme = document.defaultView.matchMedia('(prefers-color-scheme: dark)').matches ? 'graphite' : 'paper';
+    for (const menu of document.querySelectorAll('.size-menu')) menu.hidden = false;
+  }
+  if (gradients[name]) {
+    for (const node of document.querySelectorAll(gradients[name])) node.dataset.auditSample = 'gradient';
+  }
+  // 放大镜只显示同一标本的副本。若改为独立文字或取消了装饰标记，交回复核。
+  if (name === 'lens-lab') {
+    const specimen = document.querySelector('svg.specimen');
+    const lens = document.querySelector('.lens-view[aria-hidden="true"]');
+    if (lens && specimen && lens.textContent.replace(/\s/g, '') === specimen.textContent.replace(/\s/g, '')) {
+      targets.delete('.lens-view.on');
+    }
+  }
+  // li.now.dot 要求同一节点有两个类，实际编号是 li.now 内的 span.dot，后者必须实测。
+  if (name === 'translation-lab' && !document.querySelector('.stages li.dot') && document.querySelector('.stages li > span.dot')) {
+    targets.delete('.stages li.now.dot');
   }
   // 同名状态用于特效、货币符号或布局显示，不表示选择。
   const unrelated = {

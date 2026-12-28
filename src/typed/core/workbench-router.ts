@@ -20,6 +20,7 @@ export interface WorkbenchRouter {
   assetURL:(id?:string|null,variant?:string)=>URL;
   viewURL:(mode:string)=>URL;
   directoryURL:(filters:WorkbenchFilterInput)=>URL;
+  categoryURL:(id:string)=>URL;
   setAsset:(id?:string|null,historyMode?:HistoryMode,variant?:string)=>boolean;
   setVariant:(id:string,historyMode?:HistoryMode)=>boolean;
   setView:(mode:string,historyMode?:HistoryMode)=>boolean;
@@ -61,6 +62,13 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
     return url;
   };
   const directoryURL=(filters:WorkbenchFilterInput):URL=>writeDirectoryFilters(new URL(host.location.href),filters);
+  // 分享分类只带站点路径和分类。当前项目、指南、收藏、查询及私有筛选留在原页。
+  function categoryURL(id:string):URL {
+    const url=new URL(host.location.href);
+    url.search='';
+    url.hash='';
+    return writeDirectoryFilters(url,{category:id});
+  }
   function navigate(url:URL,historyMode:HistoryMode,state:HistoryState):boolean {
     if(!historyMode)return false;
     if(historyMode!=='push'&&historyMode!=='replace')throw new RangeError('不支持的历史记录操作');
@@ -96,5 +104,5 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
     host.addEventListener('popstate',handle);
     return ()=>host.removeEventListener('popstate',handle);
   }
-  return {read,assetURL,viewURL,directoryURL,setAsset,setVariant,setView,setDirectory,subscribe};
+  return {read,assetURL,viewURL,directoryURL,categoryURL,setAsset,setVariant,setView,setDirectory,subscribe};
 }

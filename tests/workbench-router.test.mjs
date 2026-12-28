@@ -4,6 +4,19 @@ import {createWorkbenchRouter} from '../assets/core/workbench-router.js';
 import {writeDirectoryFilters} from '../assets/core/workbench-state.js';
 import {DEFAULT_FILTERS,DIRECTORY_PARAMS,readDirectoryFilters} from '../assets/core/workbench-state.js';
 
+test('分类直达链接只分享站点路径和分类，生成时不改变指南、版本、目录或历史',()=>{
+ const original='https://example.test/UI-Vault/?asset=alpha&variant=v2&view=start&fav=1&project=demo&q=abc&theme=dark#sample';
+ const host=createHost(original);
+ const router=createWorkbenchRouter(host);
+ const link=router.categoryURL('design-style');
+ assert.equal(link.href,'https://example.test/UI-Vault/?category=design-style');
+ assert.equal(router.categoryURL('all').href,'https://example.test/UI-Vault/');
+ assert.equal(host.location.href,original);
+ assert.equal(host.history.calls.length,0);
+ const shared=createWorkbenchRouter(createHost(link.href)).read();
+ assert.deepEqual(shared,{asset:null,variant:'original',view:'library',filters:{...DEFAULT_FILTERS,category:'design-style'}});
+});
+
 function createHost(initial='https://example.test/UI-Vault/?asset=alpha&view=settings&theme=dark#sample'){
   const listeners=new Map();
   const host={

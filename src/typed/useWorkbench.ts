@@ -254,6 +254,9 @@ export function useWorkbench(){
   },[state.preferences]);
 
   const {filtered,tags,facets,browse}=useCatalogResults(state,selectCatalog);
+  // 存储可能保留另一份目录的 ID。只统计当前能访问的收藏，不改写备份。
+  const favoriteCount=useMemo(()=>state.assets.reduce((n,item)=>n+Number(state.favorites.has(item.id)),0),
+    [state.assets,state.favorites]);
   const detailReady=hasAssetDetail(state.active);
   const filteredActive=hasActiveCatalogFilters(state);
   const openView=useCallback((view:WorkbenchView,{historyMode='push'}:NavigationOptions={})=>{
@@ -326,6 +329,10 @@ export function useWorkbench(){
   const copyLink=useCallback(()=>{
     if(state.active)void copyText(router.assetURL(state.active.id,state.versionId).href,'项目链接已复制');
   },[state.active,state.versionId,copyText]);
+  const copyCategoryLink=useCallback(()=>{
+    if(state.categories.some(item=>item.id===state.category))
+      void copyText(router.categoryURL(state.category).href,'分类链接已复制');
+  },[state.categories,state.category,copyText]);
   const copySource=useCallback(async(id:string)=>{
     const original=state.assets.find(a=>a.id===id);
     const asset=selectAssetVersion(original,id===state.active?.id?state.versionId:'original');
@@ -342,7 +349,7 @@ export function useWorkbench(){
 
   return {state,codeOpen,setCodeOpen,filtered,tags,facets,browse,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,
     dispatch,readFull,retryCatalog,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
-    favorite,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
+    favorite,favoriteCount,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copyCategoryLink,copySource};
 }
 
 // 普通浏览与纯筛选不读取全文。不以已浏览分片做部分检索，避免访问历史影响命中。
