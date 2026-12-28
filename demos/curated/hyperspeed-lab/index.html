@@ -55,7 +55,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .btn{border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:9px 16px;font-size:14px;color:var(--ink)}
-.btn:hover{border-color:var(--accent);color:var(--accent)}
 .counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
 .counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
 .counters span{color:var(--muted)}
@@ -65,7 +64,30 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
 @media (max-width:560px){.counters{grid-template-columns:1fr}.card,.side{padding:16px}}
-@media (prefers-reduced-motion:reduce){.btn,.segmented button{transition:none}}
+
+/* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
+.btn,.segmented button{
+  --hover-fill:#edf8f6;--press-fill:#d9efec;--hover-ink:var(--accent);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.segmented button[aria-pressed="true"]{--hover-fill:#0d665f;--press-fill:#09534e;--hover-ink:#fff}
+@media (hover: hover){
+  .btn:not(:disabled):hover,.segmented button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);color:var(--hover-ink);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+.btn:not(:disabled):active,.segmented button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.btn:disabled,.segmented button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn,.segmented button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  .btn,.segmented button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

@@ -3,7 +3,13 @@
 const option = '<b>选项</b><span>说明</span>';
 const priced = option + '<span class="price">价格</span>';
 const choice = '<label class="choice"><input type="radio">选择</label>';
-const step = '<li><span class="step-dot">1</span><span class="step-label">步骤</span></li>';
+const step = '<li><button type="button" class="step-btn"><span class="step-dot">1</span><span class="step-label">步骤</span></button></li>';
+// 第 29 批。静态与脚本生成的分段键使用同一套按钮和选中态检查。
+export const segmentedButtonLabs = `
+  ballpit card-swap click-spark decay-card dock-magnify floating-panel flowing-menu gooey-nav hyperspeed
+  image-trail infinite-menu lanyard magnet-lines meta-balls navigation-menu pixel-trail ribbons
+  scramble-text splash-cursor threads timer
+`.trim().split(/\s+/).map(id => id + '-lab');
 const tick = '<button class="opt">选项<span class="code">ID</span><span class="tick">✓</span></button>';
 const day = '<button class="day">15</button>';
 const difficulty = '<button class="act" data-difficulty="easy" aria-pressed="true">入门</button>';
@@ -28,7 +34,7 @@ const fixtures = {
   'activity-rings': {'#days': '<button class="day">周一<b>1</b></button>', '#metric-tabs': '<button>活动</button>', '#trend': '<button class="col"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
   'anchor-nav': {'#navlist': '<li><button class="navitem current"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
   'alert-dialog': {'#action-list': '<button class="act" aria-pressed="true">确认动作</button>'},
-  'audio-waveform': {'#chapters': '<button class="chapter">章节</button>'},
+  'audio-waveform': {'#chapters': '<button class="chapter" aria-pressed="false">章节</button>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
   'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#slotGrid': availableSlot},
   'calligraphy': {...lesson, '#chars-area': practice},
@@ -87,6 +93,7 @@ const fixtures = {
   'day-night': {'#frames': '<button class="act" aria-pressed="true">清晨</button>', '#speeds': '<button class="act" aria-pressed="false">正常</button>'},
   'desktop-shell': {'#commands': '<button class="command-item">命令<small>说明</small></button>'},
   'diff-viewer': {'#panes': '<table><tr><td class="code">代码</td></tr></table>'},
+  'drop-upload': {'#queue': '<li class="item"><div class="ops"><button class="btn small">暂停</button></div></li>'},
   'electric-border': {'.card': '<button class="act">选项</button>'},
   'faceted-filter': {'#tag-list': '<button class="tagbtn">标签<span class="cnt">2</span></button>', '#cat-list': '<span class="badge">1</span>'},
   'feed': {'#feed': '<button class="act" aria-pressed="true">当前条目</button>'},
@@ -115,7 +122,11 @@ const fixtures = {
   'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
   'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow},
   'hover-preview-list': {'#projectList': '<li class="project"><button class="project-row"><span class="index">1</span><span class="project-name">项目</span><span class="project-desc">说明</span></button></li>'},
-  'image-crop': {'#ratios': '<button class="ratio">1:1</button>'},
+  'image-crop': {'#ratios': '<button class="ratio" aria-pressed="true">1:1</button>'},
+  'inline-edit': {
+    '#fields': '<div class="field"><div class="view"><button class="edit-btn">编辑</button></div></div>' +
+      '<div class="field"><div class="editor"><button class="btn primary">保存</button><button class="btn">取消</button></div></div>'
+  },
   'isometric-icon': {'#isometricIconStage': '<button class="icon-tile"><span class="tile-name">名称</span></button>'},
   'legal-consult': {'#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow, '#lawyerGrid': '<button class="lawyer">' + priced + '</button>'},
   'link-match': {'#board': '<button class="tile"><span class="face">图案</span></button>'},
@@ -124,7 +135,7 @@ const fixtures = {
   'logo-wall': {'.logo-wall': '<button class="logo-tile"><span class="tile-cat">类别</span></button>'},
   'map-cluster': {'#markerLayer': '<button class="marker"></button><button class="cluster">2</button>', '#storeList': '<button class="store-item">店铺</button>'},
   'mention-completion': {'#popup': '<div class="opt">名称</div>'},
-  'merge-conflict': {'#segments': '<div class="conflict"><div class="side current">当前</div><div class="actions"><button class="btn">保留</button></div></div>'},
+  'merge-conflict': {'#segments': '<div class="conflict"><div class="side current">当前</div><div class="actions"><button class="btn" aria-pressed="true">保留</button><button class="btn">撤销本块</button></div></div>'},
   'message-motion': {'#messages': '<div class="message-actions"><button><svg class="lucide-demo-icon"></svg></button></div>'},
   'minesweeper': {'#levels': levelChip, '#board': '<button class="cell"></button><button class="cell open">1</button>'},
   'month-calendar': {'#grid': '<div class="cell"><span class="dnum">1</span></div>' +
@@ -135,7 +146,10 @@ const fixtures = {
   'multi-step-form': {'#progress': step, '.panel': choice},
   'music-practice': {...lesson, '#piece-area': '<button class="section">' + option + '</button>'},
   'navigation-menu': {'#viewport': '<div class="nav-panel"></div>'},
-  'notification-center': {'#groups': '<div class="item"><span class="item-title">通知</span></div>'},
+  'notification-center': {
+    '#groups': '<div class="item"><span class="item-title">通知</span></div>',
+    '#cntAll': '12', '#cntUnread': '5', '#cntRead': '7'
+  },
   'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
   'online-course': {'#lesson-body': '<button class="act" aria-pressed="true">已完成</button>', '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
   'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><span class="chip">当前</span></li>'},
@@ -292,6 +306,13 @@ export function prepare(name, document, targets, source) {
     }
   }
   for (const [parent, html] of Object.entries(fixtures[name.replace(/-lab$/, '')] ?? {})) add(parent, html);
+  // 这些分段键由脚本生成。按钮状态测试不执行脚本，也需要真实的互斥选项和减少动效开关。
+  if (segmentedButtonLabs.includes(name) && document.querySelector('.segmented#reduceGroup:empty')) {
+    const menu = name === 'navigation-menu-lab';
+    const manual = ['timer-lab', 'floating-panel-lab'].includes(name) ? '减少动效' : '手动减少';
+    add('#reduceGroup', '<button type="button" data-value="false" aria-pressed="true">' + (menu ? '关闭' : '跟随系统') +
+      '</button><button type="button" data-value="true" aria-pressed="false">' + (menu ? '开启' : manual) + '</button>');
+  }
   // 第 24 批的两个开关保留原按钮。反向旋转后按钮显示下一次操作，点状模式下徽章不再显示数字。
   if (name === 'circular-text') {
     const direction = document.getElementById('dir');

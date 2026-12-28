@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {auditDemo, createWindow} from './helpers/selected-contrast.mjs';
-import {prepare} from './helpers/selected-fixtures.mjs';
+import {prepare, segmentedButtonLabs} from './helpers/selected-fixtures.mjs';
+import {buttonStateGaps} from './helpers/button-state-audit.mjs';
 
 // 第 08 批前同一条蓝色选中规则的 51 个成员。即使有人改写规则或变量名，也不能漏测。
 const audited = new Set(`
@@ -37,6 +38,21 @@ for (const section of ['curated', 'components']) {
     else entries.set(file, {name, html});
   }
 }
+
+test('单文件按钮按入口统计悬停、按压和缺项并集', t => {
+  const sample = new Map([
+    ['a', {html: '<button class="key"></button><style>.key:not(:disabled):hover{} @media(forced-colors:active){.key{}}</style>'}],
+    ['b', {html: '<button></button><style>/*button:hover{}*/.card:hover{}button:active{}</style>'}],
+    ['c', {html: '<button></button><style>.grip:active{}[aria-pressed="true"]{}</style>'}],
+    ['d', {html: '<style>button:hover{}button:active{}</style>'}],
+    ['e', {html: '<script>document.createElement("button")</script><style>button:hover{}button:active{}</style>'}]
+  ]);
+  assert.deepEqual(buttonStateGaps(sample), {
+    total: 4, hover: new Set(['b', 'c']), active: new Set(['a', 'c']), either: new Set(['a', 'b', 'c'])
+  });
+  const {total, hover, active, either} = buttonStateGaps(entries);
+  t.diagnostic(`单文件 ${entries.size}，含按钮 ${total}，缺 hover ${hover.size}，缺 active ${active.size}，至少缺一项 ${either.size}`);
+});
 
 test('按运行依赖划分单文件，登记的可复制演示全部纳入', () => {
   assert.deepEqual([...excluded], [
@@ -80,7 +96,13 @@ const required = {
   'circular-text': ['#dir[aria-pressed="true"]'],
   'notification-badge-pop': ['#dotBtn[aria-pressed="true"]'],
   'animated-pagination': ['.page-btn[aria-current="page"]'],
-  'audio-waveform-lab': ['.btn[aria-pressed="true"]'],
+  ...Object.fromEntries(segmentedButtonLabs.map(name => [name, ['.segmented button[aria-pressed="true"]']])),
+  'audio-waveform-lab': ['.btn[aria-pressed="true"]', '.chapter[aria-pressed="true"]'],
+  'diff-viewer-lab': ['.btn[aria-pressed="true"]'],
+  'email-thread-lab': ['.seg button[aria-pressed="true"]'],
+  'image-crop-lab': ['.ratio[aria-pressed="true"]'],
+  'merge-conflict-lab': ['.actions .btn[aria-pressed="true"]'],
+  'notification-center-lab': ['.tab[aria-selected="true"]', '.tab[aria-selected="true"] span.cnt'],
   'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
   'desktop-shell-lab': ['.command-item[aria-selected="true"] small'],
   'inertia-throw-lab': [['.puck.is-selected small', 3]],

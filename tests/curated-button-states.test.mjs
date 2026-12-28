@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Window} from 'happy-dom';
 import {contrastRatio} from '../scripts/lib/contrast.mjs';
-import {prepare} from './helpers/selected-fixtures.mjs';
+import {prepare, segmentedButtonLabs} from './helpers/selected-fixtures.mjs';
 
 // 第 25 批。单独登记三个焦点缺口，其余均为蓝色选中样式的控制按钮。
 const controls = `
@@ -34,6 +34,10 @@ const buttonFamilyDemos = `
   particle-burst press-charge progress-bar pulse-rings rating ripple scroll-snap scroll-velocity
   segmented-control skeleton-load spotlight spring-drawer
 `.trim().split(/\s+/).map(id => id + '-lab');
+const btnDemos = [...segmentedButtonLabs, ...`
+  audio-waveform diff-viewer drop-upload email-thread image-crop inline-edit merge-conflict multi-step-form notification-center
+`.trim().split(/\s+/).map(id => id + '-lab')];
+const btnSelector = '.btn,.segmented button,.chapter,.ratio,.seg button,.edit-btn,.tab';
 const actions = '.act,.pad button,.dpad button,.hitbtn,.dropbtn,.navitem,.nav,.dot,.del,.chip:not(.mag)';
 const hex = value => value === 'white' ? '#ffffff' : value.replace(/^#([a-f\d])([a-f\d])([a-f\d])$/i, '#$1$1$2$2$3$3');
 const read = name => readFileSync(new URL('../demos/curated/' + name + '/index.html', import.meta.url), 'utf8');
@@ -57,7 +61,17 @@ function mount(t, name, {touch = false, reduced = false, theme = 'light'} = {}) 
   }
   const buttons = [...document.querySelectorAll('button')];
   assert.ok(buttons.length, name);
-  return {window, document, buttons, style: node => window.getComputedStyle(node)};
+  // Happy DOM 的 :has() 只匹配到 #reduceGroup，忽略其后的后代条件。
+  // 使用相同的原始选择器查询完整条件，在切换开关后重新求值。
+  const sheet = document.querySelector('style');
+  const rules = sheet.textContent;
+  function syncMotion() {
+    if (!rules.includes('body:has(#reduceGroup ')) return;
+    sheet.textContent = rules.replace(/body:has\((#reduceGroup [^)]+)\)/g, (_, selector) =>
+      document.body.querySelector(selector) ? 'body' : 'body[data-no-match]');
+  }
+  syncMotion();
+  return {window, document, buttons, syncMotion, style: node => window.getComputedStyle(node)};
 }
 
 for (const theme of ['light', 'dark']) {
@@ -278,6 +292,122 @@ for (const reduced of [false, true]) {
     }
   });
 }
+
+for (const theme of ['light', 'dark']) {
+  test('第 29 批操作键与分段键的按压、回弹、可读性和禁用 · ' + theme, t => {
+    assert.equal(new Set(btnDemos).size, 30);
+    for (const name of btnDemos) {
+      const {document, style} = mount(t, name, {theme});
+      assert.ok(document.querySelector('button.btn'), name);
+      const segmented = segmentedButtonLabs.includes(name);
+      if (segmented) assert.ok(document.querySelector('.segmented button[aria-pressed]'), name);
+      for (const button of document.querySelectorAll(btnSelector)) {
+        const label = name + ' ' + (button.id || button.textContent);
+        const fixed = button.matches('.seg button:not(.btn)');
+        const attribute = ['aria-pressed', 'aria-selected'].find(key => button.hasAttribute(key));
+        button.disabled = false;
+        button.focus();
+        const css = style(button);
+        assert.equal(css.outlineWidth, segmented ? '3px' : '2px', label);
+        assert.equal(css.outlineStyle, 'solid', label);
+        for (const selected of attribute ? ['false', 'true'] : [null]) {
+          if (attribute) button.setAttribute(attribute, selected);
+          button.disabled = true;
+          const disabled = [css.backgroundColor, css.color, css.borderColor, css.boxShadow];
+          button.disabled = false;
+          const rest = css.backgroundColor;
+          if (!fixed) assert.match(css.transition, /transform 160ms/, label);
+          button.dataset.hover = '';
+          const hover = css.backgroundColor;
+          assert.notEqual(hover, rest, label);
+          assert.equal(css.transform || 'none', fixed ? 'none' : 'translateY(-1px)', label);
+          for (const state of ['hover', 'active']) {
+            if (state === 'active') button.dataset.active = '';
+            for (const text of [button, ...button.querySelectorAll('.cnt')]) {
+              assert.ok(contrastRatio(hex(style(text).color), hex(css.backgroundColor)) >= 4.5, label + ' ' + state);
+            }
+          }
+          assert.notEqual(css.backgroundColor, hover, label);
+          assert.equal(css.transform || 'none', fixed ? 'none' : 'translateY(1px) scale(.97)', label);
+          assert.equal(css.transitionDuration, '120ms', label);
+          delete button.dataset.active;
+          assert.equal(css.backgroundColor, hover, label);
+          button.dataset.active = '';
+          button.disabled = true;
+          assert.deepEqual([css.backgroundColor, css.color, css.borderColor, css.boxShadow], disabled, label);
+          if (!button.matches('.btn') || name !== 'timer-lab') assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
+          else assert.notEqual(css.backgroundColor, rest, label);
+          assert.equal(css.transform || 'none', 'none', label);
+          assert.equal(css.cursor, name === 'inline-edit-lab' && button.matches('.btn:not(#undo-btn)') ? 'wait' : 'not-allowed', label);
+          assert.equal(css.transition, 'opacity 220ms', label);
+          delete button.dataset.hover;
+          delete button.dataset.active;
+        }
+      }
+    }
+  });
+}
+
+for (const reduced of [false, true]) {
+  test('第 29 批粗指针不粘连悬停，按下保留底色 · ' + (reduced ? '减少动效' : '正常动效'), t => {
+    for (const name of btnDemos) {
+      const {document, style} = mount(t, name, {touch: true, reduced});
+      for (const button of document.querySelectorAll(btnSelector)) {
+        const label = name + ' ' + (button.id || button.textContent);
+        button.disabled = false;
+        const css = style(button);
+        assert.ok(parseFloat(css.minWidth) >= 44 && parseFloat(css.minHeight) >= 44, label);
+        const rest = css.backgroundColor;
+        button.dataset.hover = '';
+        assert.equal(css.backgroundColor, rest, label);
+        assert.equal(css.transform || 'none', 'none', label);
+        button.dataset.active = '';
+        assert.notEqual(css.backgroundColor, rest, label);
+        for (const text of [button, ...button.querySelectorAll('.cnt')]) {
+          assert.ok(contrastRatio(hex(style(text).color), hex(css.backgroundColor)) >= 4.5, label);
+        }
+        assert.equal(css.transform || 'none', reduced || button.matches('.seg button:not(.btn)') ? 'none' : 'translateY(1px) scale(1)', label);
+        if (reduced) assert.equal(css.transition, 'none', label);
+      }
+    }
+  });
+}
+
+test('第 29 批表单步骤原位按压，禁用时不覆盖进度信号', t => {
+  const {document, style} = mount(t, 'multi-step-form-lab');
+  const step = document.querySelector('.step-btn');
+  const dot = style(step.querySelector('.step-dot'));
+  const rest = [dot.backgroundColor, dot.borderColor, dot.boxShadow];
+  step.dataset.hover = '';
+  assert.notEqual(dot.borderColor, rest[1]);
+  step.dataset.active = '';
+  assert.match(dot.boxShadow, /inset 0 0 0 2px/);
+  assert.equal(dot.backgroundColor, rest[0]);
+  assert.equal(style(step).transform || 'none', 'none');
+  step.disabled = true;
+  assert.deepEqual([dot.backgroundColor, dot.borderColor, dot.boxShadow], rest);
+});
+
+test('第 29 批页面内手动减少动效也关闭按钮位移和过渡', t => {
+  let switches = 0;
+  for (const name of segmentedButtonLabs) {
+    const {document, style, syncMotion} = mount(t, name);
+    const toggle = document.querySelector('#reduceGroup button[data-value="true"]');
+    if (!toggle) continue;
+    switches++;
+    toggle.previousElementSibling.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-pressed', 'true');
+    syncMotion();
+    if (name === 'navigation-menu-lab') document.documentElement.classList.add('reduce-motion');
+    else if (!['magnet-lines-lab', 'meta-balls-lab', 'pixel-trail-lab'].includes(name)) document.body.classList.add('reduce-motion');
+    for (const button of [toggle, document.querySelector('.btn')]) {
+      button.dataset.active = '';
+      assert.equal(style(button).transform, 'none', name);
+      assert.equal(style(button).transition, 'none', name);
+    }
+  }
+  assert.equal(switches, 8);
+});
 
 test('预约时段、服务选项和步进键保持原位，按压加深内描边，禁用时不覆盖原样式', t => {
   for (const name of serviceDemos) {
