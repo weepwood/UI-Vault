@@ -23,7 +23,15 @@ const fixtures = {
   'chess': {'#board': '<button class="cell light"><span class="piece">♟</span></button><button class="cell dark last"></button>'},
   'collab-cursor': {'#presence': '<div class="peer"><div class="acts"><button data-follow aria-pressed="true">跟随</button><button data-toggle aria-pressed="false">离线</button></div></div>'},
   'combobox': {'#comboListbox': ['', ' is-highlighted'].map(c => '<li class="combo-option' + c + '"><span class="opt-name">名称</span><span class="opt-code">ID</span><span class="opt-group">组</span></li>').join('')},
-  'command-palette': {'#list': '<div class="hl show"></div><button class="item"><span class="ibox"></span>命令<span class="enter">回车</span></button>'},
+  'command-palette': {'#list': '<div class="hl show"></div><div class="group"><button class="item on" role="option" aria-selected="true"><span class="ibox"></span><span class="label">命令</span><span class="enter">回车</span></button></div>'},
+  'number-input': {
+    '#decimalChips': '<button class="chip" aria-pressed="true">0 位</button>',
+    '#stepChips': '<button class="chip" aria-pressed="true">×1</button>',
+    '#unitChips': '<button class="chip" aria-pressed="true">件</button>'
+  },
+  'signature-pad': {'#widthChips': '<button class="chip" aria-pressed="true">3.5px</button>'},
+  'marquee': {'#item-btns': '<button class="act" aria-pressed="true">公告</button>'},
+  'typewriter': {'#phrase-btns': '<button class="act" aria-pressed="true">第 1 句</button>'},
   'counseling': {'#counselorGrid': '<button class="counselor">' + priced + '</button>', '#questionList': '<label class="answer"><input type="radio"><span>回答</span></label>'},
   'coupon-promo': {'#promos': '<div class="promo"><span class="pname">优惠</span></div>'},
   'dance-course': {'#beat-track': '<button>1</button>'},
@@ -208,6 +216,19 @@ export function prepare(name, document, targets, source) {
     }
   }
   for (const [parent, html] of Object.entries(fixtures[name.replace(/-lab$/, '')] ?? {})) add(parent, html);
+  // 第 24 批的两个开关保留原按钮。反向旋转后按钮显示下一次操作，点状模式下徽章不再显示数字。
+  if (name === 'circular-text') {
+    const direction = document.getElementById('dir');
+    direction.setAttribute('aria-pressed', 'true');
+    direction.textContent = '顺时针';
+  }
+  if (name === 'notification-badge-pop') {
+    document.getElementById('dotBtn').setAttribute('aria-pressed', 'true');
+    for (const badge of document.querySelectorAll('.icon-btn .badge')) {
+      badge.textContent = '';
+      badge.classList.toggle('dot', badge.classList.contains('show'));
+    }
+  }
   if (name === 'otp-input') {
     // 组件版已包含六个真实输入框，给当前格提供可测的数字。
     const cell = document.querySelector('#otp input');

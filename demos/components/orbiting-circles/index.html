@@ -9,9 +9,24 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center;overflow:hidden}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{
+  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),opacity var(--motion-slow);
+}
+button[aria-pressed="true"]{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
+}
+button:not(:disabled):active{background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast)}
+button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none}
+}
 .orbit{position:relative;width:min(340px,84vw);aspect-ratio:1;margin:8px auto 18px}
 .core{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-weight:800;font-size:19px}
 .ring{position:absolute;border:1px dashed var(--rule);border-radius:50%;animation:spin var(--t,18s) linear infinite}
@@ -27,6 +42,9 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 .r2 .orb{animation-name:counter2}
 @keyframes counter2{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (any-pointer: coarse){
+  button{--press-scale:1;min-width:44px;min-height:44px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>轨道环绕</h1><p class="muted">图标沿双层轨道反向绕中心旋转，常用于集成生态展示</p></header>

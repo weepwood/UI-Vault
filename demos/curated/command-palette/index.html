@@ -103,7 +103,6 @@ body{
   background:color-mix(in oklab,var(--foreground) 10%,transparent);color:var(--muted-foreground);
 }
 .clear svg{width:9px;height:9px}
-.clear:hover{color:var(--foreground);background:color-mix(in oklab,var(--foreground) 16%,transparent)}
 .field.has-value .clear{display:flex}
 
 .count{
@@ -148,9 +147,7 @@ html.dark .count{background:var(--primary);color:var(--primary-foreground);box-s
   border-radius:8px;padding:6px 8px;text-align:left;
   background:none;border:0;font:inherit;color:inherit;cursor:pointer;
   -webkit-appearance:none;appearance:none;outline:0;
-  transition:transform .1s var(--ease);
 }
-.item:active,.item.press{transform:scale(.985)}
 
 .ibox{
   display:flex;width:22px;height:22px;flex-shrink:0;align-items:center;justify-content:center;
@@ -205,6 +202,33 @@ kbd{
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms !important;animation:none !important}
+}
+button{
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:var(--muted);--press-fill:var(--accent);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),opacity var(--motion-slow);
+}
+/* 列表通过 aria-activedescendant 导航，实际焦点留在输入框。 */
+button:focus-visible,.panel:has(.q:focus-visible) .item[aria-selected="true"]{
+  outline:2px solid;outline-color:var(--foreground);outline-offset:-3px;
+}
+.clear:focus-visible{outline-offset:2px}
+.clear{--hover-fill:color-mix(in oklab,var(--foreground) 16%,transparent);--press-fill:color-mix(in oklab,var(--foreground) 24%,transparent)}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);color:var(--foreground);transform:translateY(-1px)}
+}
+button:not(:disabled):active,button.item:not(:disabled).press{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
+}
+button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-slow)}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+  .clear{margin:-14px -6px;padding:14px;background-clip:content-box}
+  .clear:focus-visible{outline-offset:-3px}
+}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active,button.item:not(:disabled).press{transform:none}
 }
 </style>
 </head>

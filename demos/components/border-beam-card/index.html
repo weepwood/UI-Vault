@@ -10,9 +10,24 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{
+  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),opacity var(--motion-slow);
+}
+button[aria-pressed="true"]{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
+}
+button:not(:disabled):active{background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast)}
+button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none}
+}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .beam-card{position:relative;border-radius:12px;padding:24px;background:var(--surface);isolation:isolate}
 .beam-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--width,2px);background:conic-gradient(from var(--a),transparent 0 62%,var(--beam) 82%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin var(--dur,7s) linear infinite;z-index:-1}
@@ -31,6 +46,9 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 .embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .embedded .panel{margin-top:0}
 .embedded [data-dur]{display:none}
+@media (any-pointer: coarse){
+  button{--press-scale:1;min-width:44px;min-height:44px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>流光边框卡片</h1><p class="muted">一段光束沿卡片边框持续巡游，突出主推内容而不抢正文</p></header>
