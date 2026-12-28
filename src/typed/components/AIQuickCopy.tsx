@@ -6,8 +6,8 @@ import {AIContextAbortError,canCopyAIContext} from '../core/ai-context-policy.js
 import {writePreparedClipboard} from '../core/source-files.js';
 import {Icon} from './Icon.jsx';
 
-interface AIProps {asset:Asset;version:string;notify:Notify;onCopyText:CopyText;detailReady?:boolean}
-export function AIQuickCopy({asset,version,notify,onCopyText,detailReady=true}:AIProps){
+interface AIProps {asset:Asset;version:string;notify:Notify;onCopyText:CopyText;detailReady?:boolean;inline?:boolean}
+export function AIQuickCopy({asset,version,notify,onCopyText,detailReady=true,inline=false}:AIProps){
  const plan=useMemo(()=>detailReady&&canCopyAIContext(asset)?{asset,version}:null,[asset,version,detailReady]);
  const [preparing,setPreparing]=useState<typeof plan>(null);
  const busy=!!plan&&preparing===plan;
@@ -39,5 +39,12 @@ export function AIQuickCopy({asset,version,notify,onCopyText,detailReady=true}:A
    if(pending.current===controller){pending.current=null;setPreparing(null);}
   }
  }
- return <button type="button" id="preview-ai-copy" className="info-action ai-copy-action" aria-label="复制给 AI" title="复制给 AI：设计提示词与可附带源码" disabled={!onCopyText||!plan||busy} onPointerEnter={()=>preloadPanel(loadModule)} onFocus={()=>preloadPanel(loadModule)} onClick={copy}><Icon name="copy"/><span className="ai-action-label">{busy?'准备中…':'复制给 AI'}</span><span className="ai-action-short" aria-hidden="true">{busy?'…':'AI'}</span></button>;
+ // 阅读区准备资料时保留键盘焦点，pending 同步拦截重复触发。
+ return <button type="button" id={inline?'source-ai-copy':'preview-ai-copy'} className={inline?undefined:'info-action ai-copy-action'}
+   aria-label={inline?'复制给 AI 作为参考':'复制给 AI'} title="复制给 AI：设计提示词与可附带源码"
+   disabled={!onCopyText||!plan||(!inline&&busy)} aria-disabled={inline&&busy||undefined} aria-busy={busy||undefined}
+   onPointerEnter={()=>preloadPanel(loadModule)} onFocus={()=>preloadPanel(loadModule)} onClick={copy}>
+   <Icon name="copy"/><span className="ai-action-label">{busy?'准备中…':'复制给 AI'}</span>
+   {!inline&&<span className="ai-action-short" aria-hidden="true">{busy?'…':'AI'}</span>}
+ </button>;
 }

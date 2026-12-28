@@ -6,6 +6,7 @@ interface AIProps {
     notify: Notify;
     onCopyText: CopyText;
     detailReady?: boolean;
+    inline?: boolean;
 }
-export declare function AIQuickCopy({ asset, version, notify, onCopyText, detailReady }: AIProps): import("react").JSX.Element;
+export declare function AIQuickCopy({ asset, version, notify, onCopyText, detailReady, inline }: AIProps): import("react").JSX.Element;
 export {};

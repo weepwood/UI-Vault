@@ -81,13 +81,16 @@ function useCategoryIndicator(current, settingsActive) {
     }
     return { marker, prepare };
 }
-export function CategoryNavigation({ categories, current, settingsActive, onChange }) {
+export function CategoryNavigation({ categories, current, settingsActive, onChange, counts }) {
     const { marker, prepare } = useCategoryIndicator(current, settingsActive);
     return <><span ref={marker} className="category-indicator" aria-hidden="true" hidden/>
-    {categories.map(category => <button key={category.id} type="button" className={'nav-button' + (!settingsActive && current === category.id ? ' is-active' : '')} data-category={category.id} aria-pressed={!settingsActive && current === category.id ? 'true' : 'false'} aria-label={category.label} title={category.label} onClick={event => { prepare(category.id, event); onChange(category.id); }}>
-    <span className="nav-index" aria-hidden="true">
-      <Icon name={categoryIcons[category.id] || 'layout-grid'}/>
-      </span>
-    <span>{category.label}</span>
-  </button>)}</>;
+    {categories.map(({ id, label }) => {
+            const active = !settingsActive && current === id;
+            const count = counts?.get(id) ?? 0;
+            return <button key={id} type="button" className={'nav-button' + (active ? ' is-active' : '')} data-category={id} aria-pressed={active} aria-label={label} title={label} aria-description={counts ? count + ' 项资源' : undefined} onClick={event => { prepare(id, event); onChange(id); }}>
+        <span className="nav-index" aria-hidden="true"><Icon name={categoryIcons[id] || 'layout-grid'}/></span>
+        <span>{label}</span>
+        {counts && <span className="filter-count">{count}</span>}
+      </button>;
+        })}</>;
 }

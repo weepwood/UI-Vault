@@ -102,6 +102,9 @@ export function useWorkbench(){
     return {selectCatalog,workbenchReducer:createWorkbenchReducer(next=>selectCatalog(next).matches)};
   });
   const [state,dispatch]=useReducer(workbenchReducer,favoritesStore,initial);
+  // 视图选择仅在本次工作台内有效，不写入分享链接或设置。
+  const [codeOpen,setCodeOpen]=useState(false);
+  if(codeOpen&&!state.active)setCodeOpen(false);
   const [notice,setNotice]=useReducer((_old:string,next:string)=>next,'');
   const [noticeRevision,setNoticeRevision]=useState(0);
   const [previewHealthSnapshot,setPreviewHealthSnapshot]=useState<{assets:Record<string,ExternalEvidenceRow>}|null>(null);
@@ -336,7 +339,7 @@ export function useWorkbench(){
     finally{if(sourceCopyRequest.current===controller)sourceCopyRequest.current=null;}
   },[state.assets,state.active?.id,state.versionId,notify]);
 
-  return {state,filtered,tags,facets,browse,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,
+  return {state,codeOpen,setCodeOpen,filtered,tags,facets,browse,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,
     dispatch,readFull,retryCatalog,openView,leaveSettings,selectAsset,filter,changeSearch,changeSort,changeTag,changeReuse,changeFacet,changeGroup,applyPreset,clearFacets,reset,
     favorite,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,copyText,copyLink,copySource};
 }

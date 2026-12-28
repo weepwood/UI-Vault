@@ -40,6 +40,19 @@ test('英文和中文材质术语互通，slug 和技术栈允许无连接符搜
   assert.deepEqual(filterAssets([glass,cn,vue],{query:'vue3'}).map(x=>x.id),['vue-3-workbench']);
 });
 
+test('双语别名保留多词短语、单向匹配和同组英文词的边界',()=>{
+  const matches=(query,title)=>filterAssets([make('sample',title)],{query}).length===1;
+  assert.deepEqual(tokenizeSearch('International Typographic Style 动效'),['international typographic style','动效']);
+  assert.ok(matches('国际主义排版','International Typographic Style'));
+  assert.ok(matches('International Typographic Style','国际主义排版'));
+  assert.ok(matches('动效','animation'));
+  assert.ok(matches('motion','动效'));
+  assert.ok(!matches('motion','animation'));
+  assert.ok(matches('毛玻璃','mica'));
+  assert.ok(!matches('mica','毛玻璃'));
+  assert.ok(!matches('constructor','示例'));
+});
+
 test('显示真实匹配字段，截断长描述，纯文本片段可安全高亮',()=>{
   const item=make('sample','液态玻璃思考对话框',{technologies:['WebGPU'],tags:['Glass','Dialog']});
   const detail=searchMatchDetail(item,'液态 webgpu');

@@ -2,6 +2,7 @@ import {snapshotRow} from './core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import {ProjectRow,ProjectList} from './components/ProjectList.jsx';
 import {CategoryNavigation} from './components/CategoryNavigation.jsx';
+import {RelatedComponents} from './components/RelatedComponents.jsx';
 
 // React 单根通过 Portals 接管所有交互区域。
 // ProjectRow、ProjectList、CategoryNavigation、SearchField 拆到 src/components/，
@@ -15,7 +16,7 @@ import {addCommandRecent,searchCommandAssets,suggestSearchQueries} from './core/
 import {parseSearchQuery,EMPTY_PARSED_QUERY} from './core/search-query.js';
 import {ListControls} from './components/ListControls.jsx';
 import {QuickFilters} from './components/QuickFilters.jsx';
-import {REUSE_FILTERS,filterAssets} from './core/catalog.js';
+import {REUSE_FILTERS,categoryCounts,filterAssets} from './core/catalog.js';
 import {createPortal} from 'react-dom';
 import {Icon as UIIcon} from './components/WorkbenchSelect.jsx';
 import {componentFamilyOf,relatedComponentAssets} from './core/component-families.js';
@@ -32,13 +33,18 @@ import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from './core/sideba
 import {usePreviewInfo} from './usePreviewInfo.js';
 import {usePanelModule,DialogPending,PanelPending,trapSearchTab} from './components/PanelLoader.jsx';
 
-import {loadSettingsPanel,loadSearchPanel,loadProjectDialog,loadParameterDock,preloadPanel} from './panelModules.js';
+import {loadSettingsPanel,loadSearchPanel,loadProjectDialog,loadSourcePanel,loadParameterDock,preloadPanel} from './panelModules.js';
 
 const EMPTY_PALETTE_RESULTS=Object.freeze([]);
 const EMPTY_PALETTE_SUGGESTIONS=Object.freeze([]);
+// 关闭手机目录后，等主区解除 inert 再归还焦点。选择分类始终回到资产库。
+function focusDirectoryToggle(settings:boolean){
+  requestAnimationFrame(()=>document.getElementById(settings?'settings-menu-toggle':'menu-toggle')?.focus({preventScroll:true}));
+}
+
 function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const app=useWorkbench();
-  const {state,filtered,browse,facets,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,openView,
+  const {state,codeOpen,setCodeOpen,filtered,browse,facets,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSearch,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
     copyText,copyLink,copySource,retryCatalog}=app;
@@ -63,6 +69,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const notLibrary=settingsActive;
   const liked=selected?state.favorites.has(selected.id):false;
   const knownAssetIds=useMemo(()=>new Set(state.assets.map(asset=>asset.id)),[state.assets]);
+  const counts=useMemo(()=>categoryCounts(state.assets),[state.assets]);
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
   // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
   // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
@@ -89,6 +96,9 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   },[dialogOpen,nodes.dialog,takePendingOpener]);
   const dialogModule=usePanelModule(dialogOpen,loadProjectDialog);
   const ProjectDialog=dialogModule.value?.ProjectDialog;
+  const sourceActive=codeOpen&&!notLibrary;
+  const sourceModule=usePanelModule(sourceActive,loadSourcePanel);
+  const SourceReader=sourceModule.value?.SourceReader;
   // 来源按生效版本确定，数量始终来自完整目录，与筛选和弹窗开关无关。
   const projectId=effectiveAsset?.projectId;
   const project=useMemo(()=>projectById(state.projects,projectId),[state.projects,projectId]);
@@ -99,13 +109,15 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const defaultDock=isMotionDemo(effectiveAsset);
   const [dockState,setDockState]=useState({key:dockKey,open:defaultDock});
   if(dockState.key!==dockKey)setDockState({key:dockKey,open:defaultDock});
-  const dockOpen=dockState.open&&!notLibrary&&Boolean(parameterSchemaFor(effectiveAsset));
+  const parameters=parameterSchemaFor(effectiveAsset);
+  const dockOpen=dockState.open&&!notLibrary&&Boolean(parameters);
   const dockModule=usePanelModule(dockOpen,loadParameterDock);
   const ParameterDock=dockModule.value?.ParameterDock;
   const closeDock=()=>setDockState({key:dockKey,open:false});
   const focusDock=useRef(false);
   const openDock=()=>{
     setDialogOpen(false);
+    setCodeOpen(false);
     focusDock.current=true;
     setDockState({key:dockKey,open:true});
   };
@@ -118,7 +130,13 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     });
     return ()=>cancelAnimationFrame(frame);
   },[ParameterDock,dockOpen,dockKey]);
-  useLayoutEffect(()=>{nodes.parameterDock.toggleAttribute('hidden',!dockOpen);
+  useLayoutEffect(()=>{
+    // 仅切换宿主可见性，预览和已打开的参数编辑器保留节点及交互状态。
+    nodes.stage.toggleAttribute('hidden',codeOpen);
+    nodes.source.toggleAttribute('hidden',!codeOpen);
+    nodes.parameterDock.toggleAttribute('hidden',!dockOpen||codeOpen);
+  },[nodes,codeOpen,dockOpen]);
+  useLayoutEffect(()=>{
     if(dockOpen)nodes.parameterDock.scrollTo(0,0);
   },[nodes,dockOpen,dockKey]);
   const setDialogOpen=useCallback((value:boolean)=>setDialogState({key:dialogKey,open:Boolean(value)}),[dialogKey]);
@@ -131,7 +149,6 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     document.addEventListener('keydown',onKey);
     return ()=>document.removeEventListener('keydown',onKey);
   },[dialogOpen,ProjectDialog,cancelPendingDialog]);
-  const onDialogChange=useCallback((value:boolean)=>setDialogOpen(Boolean(value)),[setDialogOpen]);
   const onMenuToggle=useCallback(()=>menu(!state.menuOpen),[menu,state.menuOpen]);
   useLayoutEffect(()=>{
     for(const [id,assetId] of [['shortcut-components','workbench-components'],['shortcut-recipe-lab','design-recipe-lab']] as const){
@@ -186,11 +203,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   },[nodes,navCollapsed,mobile]);
   const closeDirectoryAndRestoreFocus=useCallback(()=>{
     menu(false);
-    // 目前主区仍是 inert，等抽屉状态提交后才能聚焦原入口。
-    requestAnimationFrame(()=>{
-      const target=document.getElementById(settingsActive?'settings-menu-toggle':'menu-toggle');
-      target?.focus({preventScroll:true});
-    });
+    focusDirectoryToggle(settingsActive);
   },[menu,settingsActive]);
   const {searchMounted,compactSearchOpen,setCompactSearchOpen,compactSearchInputRef,searchInputMode,paletteQuery,setPaletteQuery,
     commandRecent,setCommandRecent,recentSearches,rememberSearch,pinyinIndex,openPalette,closePalette,finishSearchExit}=useCommandPalette({nodes,mobile,menu,menuOpen,settingsActive,closeDirectoryAndRestoreFocus});
@@ -421,8 +434,11 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
           onSelect(id,true);
         }}/>,document.body)}
     {createPortal(<QuickFilters state={state} onFilter={filter} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
-    {createPortal(<CategoryNavigation categories={state.categories} current={state.category}
-      settingsActive={notLibrary} onChange={id=>filter('category',id)}/>,nodes.categories)}
+    {createPortal(<CategoryNavigation categories={state.categories} counts={counts} current={state.category}
+      settingsActive={notLibrary} onChange={id=>{
+        filter('category',id);
+        if(mobile)focusDirectoryToggle(false);
+      }}/>,nodes.categories)}
     {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort}
       onFacet={changeFacet} onReuse={changeReuse} onClear={clearFacets} reuseFilters={REUSE_FILTERS}
       onGroup={changeGroup} onApplyPreset={applyPreset} fullDirectory={fullDirectory} onFullDirectory={setFullDirectory}
@@ -433,6 +449,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       scrollRoot={nodes.directoryScroll} virtualize={!fullDirectory} density={state.preferences.density}
       loading={state.loading} reveal={revealTarget}/>,nodes.gallery)}
     {createPortal(<PreviewToolbar asset={selected} effectiveAsset={previewAsset} labels={state.labels} missingAssetId={state.missingAssetId}
+      codeOpen={codeOpen} onCodeChange={setCodeOpen}
       loading={state.loading} error={state.error} searchStatus={directoryStatus}
       previewMode={state.previewSize} customWidth={state.customWidth}
       onChangePreview={changePreview} onCustomWidth={changeCustomWidth} stageElement={nodes.stage}
@@ -440,17 +457,29 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       privateViewId={activePrivateView?.id||'archive'} onPrivateView={id=>setPrivateView({assetId:selected?.id,id})}
       liked={liked} onFavorite={()=>favorite(selected?.id)}
       onInfo={()=>{if(selected){preloadPanel(loadProjectDialog);closeDock();setDialogOpen(true);}}}
-      parametersOpen={dockOpen} onParameters={parameterSchemaFor(effectiveAsset)?()=>{if(dockOpen)closeDock();else openDock();}:undefined}
+      parametersOpen={dockOpen} onParameters={!codeOpen&&parameters?()=>{if(dockOpen)closeDock();else openDock();}:undefined}
       onMenu={onMenuToggle} menuOpen={menuOpen}
       onSearch={openPalette} searchOpen={compactSearchOpen} searchVisible={searchMounted} onCopyText={copyText} notify={notify} detailReady={detailReady}/>,nodes.topbar)}
     {createPortal(<PreviewFrame asset={previewAsset} key={previewAsset?.privateSnapshot?previewAsset.preview:undefined} mode={state.previewSize} customWidth={state.customWidth}
       searchStatus={selected?'':directoryStatus} retrySearch={selected?undefined:retryDirectory}
       onCustomWidth={changeCustomWidth} error={state.error} loading={state.loading} onRetryCatalog={retryCatalog} externalEvidence={externalEvidence} missingAssetId={state.missingAssetId} onSearch={openPalette}/>,nodes.stage)}
+    {createPortal(effectiveAsset&&(SourceReader
+      ?<SourceReader key={effectiveAsset.id+':'+state.versionId} asset={effectiveAsset} active={sourceActive} inline
+          version={state.versionId} detailReady={detailReady} onCopyText={copyText} notify={notify}/>
+      :sourceActive&&<PanelPending name="源码" failed={sourceModule.failed} retry={sourceModule.retry} close={()=>{
+        setCodeOpen(false);
+        document.getElementById('preview-tab')?.focus();
+      }}/>),nodes.source)}
     {createPortal(dockOpen&&effectiveAsset&&(ParameterDock?<ParameterDock dock={nodes.parameterDock} dockKey={dockKey} asset={effectiveAsset} assets={state.assets}
       defaultDock={defaultDock} onSelect={onSelect} notify={notify} onCopyText={copyText}
       onSource={()=>setDialogState({key:dialogKey,open:true,source:true})}
       onClose={()=>{closeDock();(document.getElementById('preview-parameters')||document.getElementById('preview-info'))?.focus({preventScroll:true});}}/>:
       <PanelPending name="实时参数" failed={dockModule.failed} retry={dockModule.retry} close={closeDock}/>),nodes.parameterDock)}
+    {previewAsset&&createPortal(<RelatedComponents key={previewAsset.id} asset={previewAsset}
+      assets={state.assets} labels={state.labels} onSelect={id=>{
+        nodes.main.scrollTo(0,0);
+        onSelect(id,true);
+      }}/>,nodes.main)}
     {createPortal(SettingsPanel?<SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference}
       onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen}
       favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}
@@ -476,7 +505,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       project={project} projectAssetCount={projectCount}
       componentFamily={componentFamilyOf(effectiveAsset)} relatedComponents={relatedComponents}
       consolidatedTheme={consolidatedThemeOf(effectiveAsset)} relatedThemes={relatedThemes}
-      open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={onDialogChange} onCopySource={copySource}
+      open={dialogOpen} openSource={dialogState.source} dockOpen={dockOpen} onOpenChange={setDialogOpen} onCopySource={copySource}
       onCopyLink={copyLink} onCopyText={copyText} notify={notify} detailReady={detailReady} retryDetail={retryDetail} onRelatedAsset={id=>{setDialogOpen(false);onSelect(id);}} onEditParameters={openDock}/>}
   </>;
 }
@@ -491,7 +520,7 @@ function workbenchNodes(){
     projectPanel:$('#project-panel'),shade:$('#mobile-shade'),
     quickFilters:$('.quick-filters'),categories:$('#category-nav'),
     listControls:$('.list-controls'),directoryTools:$('#directory-tools'),directoryScroll:$('.project-scroll'),gallery:$('#gallery'),
-    topbar:$('.topbar'),stage:$('#preview-stage'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),
+    topbar:$('.topbar'),stage:$('#preview-stage'),source:$('#preview-source'),parameterDock:$('#parameter-dock'),settings:$('#settings-view'),
     sidebarDestinations:$('.sidebar-footer'),collapseToggle:$('#nav-collapse-toggle'),
     dialog:$<HTMLDialogElement>('#project-dialog'),
     toast:$('#toast'),reset:$('#reset-filters'),empty:$('#empty'),
@@ -505,7 +534,7 @@ function workbenchNodes(){
 export function mountWorkbench(){
   const nodes=workbenchNodes();
   for(const key of ['quickFilters','categories','listControls','directoryTools','gallery',
-    'topbar','stage','parameterDock','settings','sidebarDestinations','dialog','toast'] as const){
+    'topbar','stage','source','parameterDock','settings','sidebarDestinations','dialog','toast'] as const){
     nodes[key].replaceChildren();
   }
   const mount=document.createElement('div');

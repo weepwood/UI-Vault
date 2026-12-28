@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { languageForHighlight, MAX_HIGHLIGHT_LENGTH, validHighlightTokens } from '../source-highlight.js';
 import { resolveAsset } from '../../assets/core/render.js';
-export function SourceCode({ text, language, enabled }) {
+export function SourceCode({ id = 'source-code', text, language, enabled }) {
     const supported = Boolean(languageForHighlight(language) && text.length <= MAX_HIGHLIGHT_LENGTH);
     const active = Boolean(enabled && supported);
     const [result, setResult] = useState(null);
@@ -36,5 +36,5 @@ export function SourceCode({ text, language, enabled }) {
     const current = active && result?.text === text && result?.language === language ? result : null;
     const tokens = current?.tokens;
     const state = !enabled ? 'off' : !supported ? 'unsupported' : current ? (tokens ? 'ready' : 'fallback') : 'loading';
-    return <code id="source-code" data-highlight-state={state}>{tokens ? tokens.map((token, index) => token.kind ? <span key={index} className={'syntax-' + token.kind}>{token.text}</span> : token.text) : text}</code>;
+    return <code id={id} data-highlight-state={state}>{tokens ? tokens.map((token, index) => token.kind ? <span key={index} className={'syntax-' + token.kind}>{token.text}</span> : token.text) : text}</code>;
 }

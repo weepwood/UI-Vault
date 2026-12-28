@@ -10,9 +10,11 @@ export const loadSearchPanel=moduleLoader(()=>import('./components/CompactSearch
 export const loadSettingsPanel=moduleLoader(()=>import('./components/SettingsPanel.jsx'));
 export const loadParameterDock=moduleLoader(()=>import('./components/ParameterDock.jsx'));
 export const loadAIContext=moduleLoader(()=>import('./components/AIContext.jsx'));
+// 内嵌阅读器与弹窗复用同一个按需块。只读源码时无需等待 AI 资料模块。
+export const loadSourcePanel=moduleLoader(()=>import('./components/ProjectDialog.jsx'));
 export const loadProjectDialog=moduleLoader(async()=>{
   // 独立的入口可以并行启动，避免浏览器先拿到说明模块才发现共享的 AI 依赖。
-  const [dialog,ai]=await Promise.all([import('./components/ProjectDialog.jsx'),loadAIContext()]);
+  const [dialog,ai]=await Promise.all([loadSourcePanel(),loadAIContext()]);
   return {ProjectDialog:dialog.ProjectDialog,AIContextPanel:ai.AIContextPanel};
 });
 export function preloadPanel(load:()=>Promise<unknown>){

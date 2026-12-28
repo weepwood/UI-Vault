@@ -26,8 +26,16 @@ test('工作台启动校验使用 GitHub 源码入口节点',async()=>{
  assert.match(app,/'preview-github'/);
  assert.doesNotMatch(app,/'preview-copy-link'/);
 });
-test('源码和说明只在原生资料弹窗显示，不占预览区高度',async()=>{
- const [html,css,dialogCss]=await Promise.all(['index.html','assets/styles.css','assets/ui/dialog.css'].map(read));
+test('预览与源码共用主栏，默认只显示预览，保留原生资料弹窗',async()=>{
+ const [html,css,dialogCss,app]=await Promise.all(['index.html','assets/styles.css','assets/ui/dialog.css','src/typed/app.ts'].map(read));
+ assert.match(html,/class="preview-tabs" role="tablist"/);
+ for(const [tab,panel,selected] of [['preview-tab','preview-stage',true],['code-tab','preview-source',false]]){
+   assert.match(html,new RegExp('role="tab" id="'+tab+'" aria-controls="'+panel+'" aria-selected="'+selected+'"'));
+   const section=html.match(new RegExp('<section id="'+panel+'"[^>]*>'))[0];
+   assert.ok(section.includes('role="tabpanel" aria-labelledby="'+tab+'"'));
+   assert.equal(section.includes('hidden'),!selected);
+   assert.ok(app.includes("'"+panel+"'"));
+ }
  assert.match(html,/<dialog id="project-dialog" class="project-dialog" aria-labelledby="dialog-title">/);
  assert.match(html,/id="dialog-overview".*role="tabpanel"/);
  assert.match(html,/id="dialog-source".*role="tabpanel"/);

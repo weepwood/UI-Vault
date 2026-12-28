@@ -6,126 +6,155 @@
 <title>航班值机 · 选座、行李额度与登机牌</title>
 <style>
 /* TUNING
-   主题 Token：--bg/--panel/--ink/--muted/--line/--accent 与座位分区三色 --z-extra/--z-front/--z-free。
-   布局阈值：>=920px 流程与侧栏双栏，<920px 单列堆叠；机舱图横向可滚。
-   可调交互：分区排号与选座费、行李单价与上限、值机截止倒计时起点；参数默认值见脚本顶部 PARAMS。
-   口径：全部为虚构演示数据，不真值机；费用整数元计算，确认后生成虚构登机牌。 */
-:root{--bg:#eef2f5;--panel:#fff;--ink:#1d2733;--muted:#526578;--line:#d8e0e7;--accent:#0b5fa5;--accent-ink:#fff;
---z-exit:var(--warn);--z-extra:#764396;--z-front:#086a65;--z-free:#586c80;--warn:#973d1d;--ok:#166633;--radius:14px}
+   主题 Token：蓝灰底 --bg、白色面板 --panel、次级表面 --soft、正文 --ink、说明 --muted。
+   分区色 --z-extra / --z-front / --z-exit / --z-free 仅用于可选座位和图例。
+   选中统一用 --accent-ink / --accent（文字对比度至少 4.5:1）和勾形，焦点环独立于选择。
+   布局阈值：>=920px 双栏，<920px 单列，<=560px 步骤分两行，<=480px 收紧座舱，320px 保留六列。
+   间距以 4px 为刻度。--motion-fast / --motion-base / --motion-slow 控制按压与阴影 120ms、回弹 160ms、主操作回弹 220ms。
+   减少动效时取消位移和过渡，保留按压、勾形与焦点提示。
+   脚本 PARAMS 控制分区排号、选座费、行李单价与上限、模拟倒计时。仅用虚构数据，费用按整数元计算。 */
+:root{
+  --bg:#eef2f5;--panel:#fff;--soft:#f3f7fa;--ink:#1d2733;--muted:#526578;--line:#d8e0e7;
+  --accent:#0b5fa5;--accent-ink:#fff;--accent-soft:#e7f2fc;--accent-hover:#084e89;
+  --warn:#973d1d;--ok:#166633;--z-extra:#764396;--z-front:#086a65;--z-exit:var(--warn);--z-free:#586c80;
+  --radius:16px;--lift:0 1px 2px rgb(25 54 80 / .08),0 4px 12px rgb(25 54 80 / .08);
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1080px;margin:0 auto;padding:28px 18px 40px}
-h1{font-size:24px;margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 18px;max-width:74ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
-.steps{display:flex;gap:6px;list-style:none;margin:0 0 18px;padding:0;flex-wrap:wrap}
-.steps li{flex:1;min-width:110px}
-.steps button{width:100%;text-align:left;border:1px solid var(--line);background:#f7fafc;border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer;color:var(--muted)}
-.steps button .no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#dbe4ec;color:var(--ink);font-size:12px;font-weight:700;margin-right:6px}
-.steps button[aria-current="step"]{border-color:var(--accent);color:var(--ink);font-weight:700;background:#e8f2fa}
-.steps button[aria-current="step"] .no{background:var(--accent);color:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:0 auto;padding:32px 24px}
+h1,h2{line-height:1.3;letter-spacing:-.02em}
+h1{font-size:24px;margin:0 0 8px}
+h2{font-size:20px;margin:0 0 16px}
+.sub{color:var(--muted);font-size:14px;line-height:1.65;margin:0 0 24px;max-width:74ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.card{min-width:0;background:var(--panel);border-radius:var(--radius);padding:24px}
+
+/* 通用悬停只改变表面，主操作和座位各自决定文字颜色。 */
+button{
+  font:inherit;font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;color:var(--ink);background:var(--panel);
+  border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 16px;cursor:pointer;
+  transition:transform var(--motion-base) var(--ease-out),box-shadow var(--motion-fast) var(--ease-out);
+}
+button:where(:enabled:hover){background:var(--accent-soft);border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);box-shadow:var(--lift);padding-inline:24px;transition-duration:var(--motion-slow),var(--motion-fast)}
+button.primary:enabled:hover{background:var(--accent-hover)}
+button:disabled{color:var(--muted);background:var(--soft);border-color:transparent;box-shadow:none;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#pass:focus-visible,#panel h2:focus-visible{outline-color:var(--accent);outline-offset:3px}
+
+.steps{display:grid;grid-template-columns:1fr .75fr 1fr 1.25fr;gap:4px;list-style:none;margin:0 0 24px;padding:4px;border-radius:12px;background:var(--soft)}
+.steps button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:8px 4px;border:0;background:transparent;color:var(--muted);font-weight:500}
+.steps button .no{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#dbe4ec;color:var(--ink);font-size:12px;font-weight:700}
+.steps button:enabled:hover{background:var(--accent-soft)}
+.steps button[aria-current="step"]{color:var(--ink);font-weight:700;background:var(--panel);box-shadow:var(--lift)}
+.steps button[aria-current="step"] .no{background:var(--accent);color:var(--accent-ink)}
 .steps button.done{color:var(--ok)}
-.steps button.done .no{background:var(--ok);color:#fff}
-.steps button:disabled{opacity:1;cursor:not-allowed;color:var(--muted)}
-h2{font-size:17px;margin:0 0 12px}
-.flight{display:flex;flex-wrap:wrap;gap:8px 22px;background:#f7fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
-.flight .route{font-size:19px;font-weight:800}
-.flight .meta{color:var(--muted);font-size:13px}
-label.check{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:0 0 10px;cursor:pointer}
-label.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
-label.check small{display:block;color:var(--muted)}
-.err{color:var(--warn);font-size:13.5px;min-height:20px;margin:6px 0}
-.nav{display:flex;gap:10px;justify-content:space-between;margin-top:16px}
-button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 16px;cursor:pointer}
-button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.68;cursor:not-allowed}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
-button:focus-visible,input:focus-visible,.seat:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.cabin-scroll{padding:4px 2px 10px}
+.steps button.done .no{background:var(--ok);color:var(--panel)}
+button:enabled:active{transform:translateY(1px);transition-duration:var(--motion-fast);box-shadow:inset 0 2px 0 rgb(29 39 51 / .16)}
+.flight{display:flex;flex-wrap:wrap;gap:4px 24px;background:var(--soft);border-radius:12px;padding:16px;margin-bottom:16px}
+.flight .route{width:100%;font-size:20px;line-height:1.3;font-weight:700}
+.flight .meta{color:var(--muted);font-size:14px}
+label.check{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:8px;margin:0 0 4px;cursor:pointer;font-weight:600}
+label.check:hover{background:var(--soft)}
+label.check:has(input:checked){background:var(--accent-soft)}
+label.check input{flex:none;margin:3px 0 0;width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+label.check small,.stepper small{display:block;margin-top:4px;color:var(--muted);font-size:14px;font-weight:400}
+.err{color:var(--warn);font-size:14px;font-weight:600;min-height:1.5em;margin:8px 0}
+.nav{display:flex;gap:12px;justify-content:space-between;margin-top:16px}
+
+.cabin-scroll{padding:4px 0 16px}
 .cabin{min-width:0;max-width:520px;margin:0 auto}
-.nose{text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-bottom:none;border-radius:90px 90px 0 0;padding:12px 0 4px}
-.cabin-body{border:1px solid var(--line);border-top:none;border-radius:0 0 26px 26px;padding:8px clamp(5px,1.6vw,18px) 16px;background:#fbfdff}
-.col-head,.seat-row{display:grid;grid-template-columns:21px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:clamp(3px,.65vw,6px);align-items:center}
-.col-head{color:var(--muted);font-size:12.5px;text-align:center;margin-bottom:4px}
-.seat-row{margin-bottom:6px}
-.row-no{color:var(--muted);font-size:12.5px;text-align:right;padding-right:2px}
-.aisle{text-align:center;font-size:10px;line-height:1.1;color:var(--muted)}
-.seat{height:38px;border-radius:9px 9px 4px 4px;border:1.5px solid;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#fff;padding:0}
-.seat[data-zone="extra"]{border-color:var(--z-extra);color:var(--z-extra)}
-.seat[data-zone="front"]{border-color:var(--z-front);color:var(--z-front)}
-.seat[data-zone="free"]{border-color:var(--z-free);color:var(--z-free)}
-.seat[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.seat:disabled{opacity:1;background:#e6ebef;border-color:#c6d0d8;color:#58697a;cursor:not-allowed;text-decoration:line-through}
-.exit-tag{grid-column:1/-1;text-align:center;color:var(--warn);font-size:12px;margin:2px 0}
-.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted);margin:10px 0}
-.legend .dot{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid;margin-right:5px;vertical-align:-1px}
-.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:14px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
-.stepper .grow{flex:1 1 174px}
-.stepper small{display:block;color:var(--muted)}
-.stepper .qty{display:flex;align-items:center;gap:10px}
-.stepper .qty b{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
-.stepper .qty button{width:36px;height:36px;padding:0;font-size:18px}
+.nose{text-align:center;color:var(--muted);font-size:12px;background:var(--soft);border-radius:90px 90px 0 0;padding:12px 0 4px}
+.cabin-body{border-radius:0 0 24px 24px;padding:8px 16px 16px;background:var(--soft)}
+.col-head,.seat-row{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:8px;align-items:center}
+.col-head,.row-no,.aisle{color:var(--muted);font-size:12px;text-align:center}
+.col-head{margin-bottom:8px;font-weight:700}
+.seat-row+.seat-row{margin-top:8px}
+.aisle{line-height:1.2}
+
+/* 分区只提供局部色值，选中和占用不继承分区文字色。 */
+.seat{--zone:var(--z-free);position:relative;min-width:0;min-height:40px;padding:0;border:1px solid var(--zone);border-radius:8px 8px 4px 4px;color:var(--zone);font-weight:600}
+.seat[data-zone="extra"]{--zone:var(--z-extra)}
+.seat[data-zone="front"]{--zone:var(--z-front)}
+.seat[data-zone="exit"]{--zone:var(--z-exit)}
+.seat:enabled:hover:not(:active){transform:translateY(-1px);box-shadow:var(--lift)}
+.seat:disabled{background:#e6ebef;border:1px dashed #bac8d3;color:var(--muted);font-weight:500;text-decoration:line-through}
+.seat[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800}
+.seat[aria-selected="true"]::after{
+  content:"";position:absolute;top:4px;right:4px;width:8px;height:4px;
+  border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);
+}
+.seat:focus-visible{outline-offset:1px}
+.exit-tag{text-align:center;color:var(--warn);background:#fff1e6;font-size:12px;font-weight:600;border-radius:4px;padding:4px 8px;margin:8px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--muted);margin:0 0 12px}
+.legend .dot{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid;margin-right:4px;vertical-align:-1px}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 0}
+.stepper+.stepper{border-top:1px solid var(--line)}
+.stepper .grow{flex:1 1 174px;min-width:0}
+.stepper .qty{display:flex;align-items:center;gap:12px}
+.stepper .qty b{min-width:64px;text-align:center}
+.stepper .qty button{width:44px;padding:0;font-size:20px}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-td.num,th.num{text-align:right}
-tr.total td{font-weight:800;border-bottom:none;font-size:16px}
-.pass{border:2px solid var(--accent);border-radius:16px;overflow:hidden;margin-top:6px}
-.pass-head{background:var(--accent);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
-.pass-head b{font-size:17px}
-.pass-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 16px;padding:16px}
+th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.total td{font-weight:700;border-bottom:none;font-size:16px}
+tr.total .num{color:var(--accent)}
+.pass{background:var(--soft);border-radius:12px;overflow:hidden;margin-top:16px}
+.pass-head{background:var(--accent);color:var(--accent-ink);padding:12px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pass-head b{font-size:18px}
+.pass-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:16px}
 .pass-grid .k{color:var(--muted);font-size:12px}
-.pass-grid .v{font-size:18px;font-weight:800}
-.pass-foot{display:flex;gap:18px;align-items:center;border-top:1px dashed var(--line);padding:14px 16px;flex-wrap:wrap}
-.barcode{display:flex;gap:2px;height:52px;align-items:stretch}
+.pass-grid .v{font-size:20px;line-height:1.3;font-weight:700;margin-top:4px}
+.pass-foot{display:flex;gap:16px;align-items:center;border-top:1px dashed var(--line);padding:16px;flex-wrap:wrap}
+.pass-foot .note{margin:0}
+.barcode{display:flex;gap:2px;height:52px;max-width:100%;overflow:hidden}
 .barcode i{background:var(--ink);display:block}
-.countdown{font-variant-numeric:tabular-nums;font-weight:800}
+.countdown{font-size:18px;font-weight:700}
 .countdown.urgent{color:var(--warn)}
-.note{color:var(--muted);font-size:13px;margin:12px 0 0}
-.side{display:grid;gap:20px}
-.readouts{display:grid;gap:8px;font-size:14px}
-.readouts .row{display:flex;justify-content:space-between;gap:12px}
-.readouts .row b{font-variant-numeric:tabular-nums}
-footer{margin-top:26px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+.note{color:var(--muted);font-size:14px;line-height:1.6;margin:12px 0 0}
+.side{display:grid;gap:16px;min-width:0}
+.side h2{font-size:18px}
+.readouts{display:grid;gap:8px;font-size:14px;color:var(--muted)}
+.readouts .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.readouts b{color:var(--ink);text-align:right}
+.readouts .total{padding-top:12px;margin-top:4px;border-top:1px solid var(--line);color:var(--ink);font-weight:600}
+.readouts .total b{color:var(--accent);font-size:24px;line-height:1.25}
+#new-window{margin-top:8px}
+#simulate-close{margin-top:16px}
+footer{margin-top:24px;color:var(--muted);font-size:12px;line-height:1.7}
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
-.layout>.card,.side,.stepper .grow{min-width:0}
-.seat[data-zone="exit"]{border-color:var(--warn);color:var(--warn)}
-.seat:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.seat[aria-selected="true"]:hover{color:#fff}
-.seat[aria-selected="true"]{box-shadow:inset 0 -4px rgba(0,0,0,.2)}
-.seat:not(:disabled):hover:not([aria-selected="true"]){background:#e5f0f8;color:#114872}
-#pass:focus-visible,#panel h2:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#new-window{margin-top:8px}
-#simulate-close{margin-top:12px}
-#new-window[hidden],#simulate-close[hidden]{display:none}
-.barcode{max-width:100%;overflow:hidden}
-td.num,th.num{white-space:nowrap}
-.steps button.done:disabled{color:var(--ok)}
-@media(max-width:919px){.layout{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:480px){
- main{padding-inline:12px}
- .card{padding:13px}
+@media (max-width:919px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}}
+@media (max-width:560px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){
+ main{padding:24px 12px}
+ .card{padding:16px}
+ .sub,.steps{margin-bottom:16px}
+ .steps button{gap:4px}
+ .legend{font-size:12px;column-gap:12px}
+ .cabin-body{padding-inline:8px}
+ .seat{min-height:38px;font-size:12px}
+ .seat-row+.seat-row{margin-top:4px}
+ .col-head,.seat-row{grid-template-columns:16px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:4px}
  .pass-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stepper{gap:8px}
  .stepper .grow{flex-basis:100%}
  .stepper .qty{justify-content:space-between;width:100%}
- .stepper .qty button{height:42px;width:44px}
- .steps button{font-size:13px;padding:9px 5px}
- .seat{height:37px;font-size:12px}
- .seat-row{margin-bottom:4px}
- .col-head,.seat-row{grid-template-columns:17px repeat(3,minmax(0,1fr)) 14px repeat(3,minmax(0,1fr))}
- .pass-head,.pass-grid,.pass-foot{padding:11px}
+ .pass-head,.pass-grid,.pass-foot{padding:12px}
  .nav{flex-wrap:wrap}
  #nextBtn{margin-left:auto}
+}
+@media (prefers-reduced-motion: reduce){
+ button{transition:none!important;transform:none!important}
 }
 </style>
 </head>
 <body>
 <main>
   <h1>航班值机 · 选座、行李额度与登机牌</h1>
-  <p class="sub">虚构演示：航班、乘客、座位与费用均为演示数据，不真值机、不联网。流程四步——确认行程与声明、机舱选座（或随机分配）、托运行李额度、确认生成登机牌；每步校验通过才能前进，已完成步骤可点回修改。</p>
+  <p class="sub">航班、乘客、座位与费用均为虚构数据。演示全程离线，不办理真实值机。提交前可返回已完成的步骤修改。</p>
 
   <div class="layout">
     <section class="card" aria-label="值机流程">
@@ -330,12 +359,15 @@ function panelSeat(){
     PARAMS.cols.slice(3).map(c => "<span>" + c + "</span>").join("") + "</div>";
   let rows = "";
   for (let r = 1; r <= PARAMS.rows; r++){
-    if (r === 7) rows += '<div class="exit-tag" aria-hidden="true">— 紧急出口排 · 选此排需确认协助机组条件 —</div>';
+    const zone = seatZone(r);
+    const hintId = zone.id === "exit" ? "exit-hint-" + r : "";
+    if (hintId) rows += '<div class="exit-tag" aria-hidden="true">紧急出口排 · <span id="' + hintId + '">选座后需确认能协助机组</span></div>';
     const cell = c => {
-      const id = r + c, occ = OCCUPIED.has(id), zone = seatZone(r);
+      const id = r + c, occ = OCCUPIED.has(id);
       const label = id + "，" + seatKind(c) + "，" + zone.label + (zone.fee ? "，选座费 " + money(zone.fee) : "，免费") + (occ ? "，已占用" : "");
       return '<button type="button" role="gridcell" class="seat" data-seat="' + id + '" data-zone="' + zone.id + '"' +
         ' aria-selected="' + (state.seat === id) + '" aria-label="' + label + '"' +
+        (hintId && !occ ? ' aria-describedby="' + hintId + '"' : "") +
         ' tabindex="' + (state.focusSeat === id ? 0 : -1) + '"' + (occ || state.checkedIn ? " disabled" : "") + ">" + c + "</button>";
     };
     rows += '<div class="seat-row" role="row"><span class="row-no" aria-hidden="true">' + r + "</span>" +
@@ -345,7 +377,7 @@ function panelSeat(){
   const legend = PARAMS.zones.map(z =>
     '<span><span class="dot" style="border-color:var(--z-' + z.id + ')"></span>' +
     z.label + (z.fee ? " " + money(z.fee) : " 免费") + "</span>").join("") +
-    "<span>划线为已占用</span>";
+    "<span>对勾为已选，划线为已占用</span>";
   const exitCheck = state.seat && seatZone(parseInt(state.seat,10)).id === "exit"
     ? '<label class="check"><input type="checkbox" id="exitAck"' + (state.exitAck ? " checked" : "") +
       "><span>我能协助机组操作紧急出口<small>仅用于演示二次确认，实际资格由航司核验。</small></span></label>" : "";
@@ -408,7 +440,7 @@ function renderSummary(){
     '<div class="row"><span>座位</span><b>' + (state.seat || (state.randomSeat ? "随机分配" : "未选")) + "</b></div>" +
     '<div class="row"><span>选座费</span><b>' + money(seatFee(state.seat)) + "</b></div>" +
     '<div class="row"><span>行李费</span><b>' + money(baggageFee()) + "</b></div>" +
-    '<div class="row"><span>应付合计</span><b>' + money(totalFee()) + "</b></div>" +
+    '<div class="row total"><span>应付合计</span><b>' + money(totalFee()) + "</b></div>" +
     '<div class="row"><span>状态</span><b>' + (state.checkedIn ? "已值机 · 序号 " + state.sequence : "未值机") + "</b></div>";
 }
 

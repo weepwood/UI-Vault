@@ -90,3 +90,21 @@ export function relatedComponentAssets<T extends FamilyAssetRef>(asset:FamilyAss
   // Safe: the preceding filter keeps only ids present in `available`.
   .map(id=>available.get(id) as T);
 }
+
+interface RelatedAssetRef extends FamilyAssetRef {type:string;privateLive?:boolean}
+const RELATED_LIMIT=8;
+
+// 弹窗的「相关实现」只列出登记的家族。预览下方另用同分类补足，按目录顺序从当前项向后循环一次。
+export function relatedNavigationAssets<T extends RelatedAssetRef>(asset:RelatedAssetRef|null|undefined,assets:readonly T[]):T[]{
+  if(!asset||asset.privateSnapshot||asset.privateLive)return [];
+  const related=relatedComponentAssets(asset,assets).filter(item=>!item.privateLive).slice(0,RELATED_LIMIT);
+  const seen=new Set([asset.id,...related.map(item=>item.id)]);
+  const start=assets.findIndex(item=>item.id===asset.id)+1;
+  for(let i=0;i<assets.length&&related.length<RELATED_LIMIT;i++){
+    const item=assets[(start+i)%assets.length]!;
+    if(item.type!==asset.type||item.privateSnapshot||item.privateLive||seen.has(item.id))continue;
+    seen.add(item.id);
+    related.push(item);
+  }
+  return related;
+}

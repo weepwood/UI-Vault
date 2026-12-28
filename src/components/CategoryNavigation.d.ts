@@ -5,5 +5,6 @@ export interface CategoryNavigationProps {
     current: string;
     settingsActive?: boolean;
     onChange: (id: string) => void;
+    counts?: ReadonlyMap<string, number>;
 }
-export declare function CategoryNavigation({ categories, current, settingsActive, onChange }: CategoryNavigationProps): import("react").JSX.Element;
+export declare function CategoryNavigation({ categories, current, settingsActive, onChange, counts }: CategoryNavigationProps): import("react").JSX.Element;

@@ -2,7 +2,7 @@
 import type { Asset, Labels, PreviewMode, Choose, Action, CopyText, Notify } from '../typed/workbench-types.js';
 import { ViewportSwitcher } from './ViewportSwitcher.jsx';
 export { ViewportSwitcher };
-export declare function PreviewToolbar({ asset, effectiveAsset, missingAssetId, loading, error, searchStatus, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId, onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, onInfo, onMenu, menuOpen, onSearch, searchOpen, searchVisible, onParameters, parametersOpen, onCopyText, notify, detailReady }: {
+export declare function PreviewToolbar({ asset, effectiveAsset, missingAssetId, loading, error, searchStatus, labels, previewMode, customWidth, onChangePreview, onCustomWidth, stageElement, versionId, onChangeVersion, privateViewId, onPrivateView, liked, onFavorite, codeOpen, onCodeChange, onInfo, onMenu, menuOpen, onSearch, searchOpen, searchVisible, onParameters, parametersOpen, onCopyText, notify, detailReady }: {
     asset: Asset | null;
     effectiveAsset?: Asset | null | undefined;
     missingAssetId: string | null;
@@ -24,6 +24,8 @@ export declare function PreviewToolbar({ asset, effectiveAsset, missingAssetId, 
     onInfo: Action;
     onMenu: Action;
     menuOpen: boolean;
+    codeOpen: boolean;
+    onCodeChange: (open: boolean) => void;
     onSearch: Action;
     searchOpen?: boolean;
     searchVisible?: boolean;
