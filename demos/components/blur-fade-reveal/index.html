@@ -8,8 +8,23 @@ main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{
+  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
+}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
+}
+button:not(:disabled):active{background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast)}
+button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none}
+}
 .reveal{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .7s ease,transform .7s ease,filter .7s ease}
 .reveal.in{opacity:1;transform:none;filter:blur(0)}
 .block{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(18px,4vw,26px);margin-top:16px}
@@ -17,6 +32,9 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 .block p{margin:0;color:var(--muted);font-size:14px}
 .spacer{height:34vh;display:grid;place-items:center;color:var(--muted);font-size:13px}
 @media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;filter:none;transition:none}}
+@media (any-pointer: coarse){
+  button{--press-scale:1;min-width:44px;min-height:44px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>模糊淡入揭示</h1><p class="muted">内容滚入视口时从模糊里浮现，向下滚动逐段观看</p></header>

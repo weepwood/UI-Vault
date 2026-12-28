@@ -9,9 +9,28 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
 .panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-button.primary{background:var(--accent);color:var(--on);border-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{
+  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),opacity var(--motion-slow);
+}
+button.primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
+.detents button[aria-pressed=true]{background:var(--accent);color:var(--on);--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+.grab:focus-visible{outline-offset:-3px}
+.grab:not(:disabled):active{cursor:grabbing;transform:none;box-shadow:inset 0 2px 3px rgb(0 0 0/.16)}
+.grab:not(:disabled):active::before{background:var(--accent)}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
+}
+button:not(:disabled):active{background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast)}
+button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none}
+}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
 .stage{position:relative;height:400px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden;padding:16px}
@@ -28,8 +47,12 @@ button.primary{background:var(--accent);color:var(--on);border-color:transparent
 .sheet-body li{margin:6px 0}
 .detents{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-.detents button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 .sheet-body:focus-visible{outline-offset:-4px}
+@media (any-pointer: coarse){
+  .sheet-head .x,.grab,button{--press-scale:1;min-width:44px;min-height:44px}
+  /* 窥视档保留原来 28px 的占位，扩大的拖动区避开右侧关闭键。 */
+  .grab{position:relative;align-self:center;width:calc(100% - 132px);margin-bottom:-16px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>底部抽屉</h1><p class="muted">拖拽把手多档吸附，遮罩同步淡入</p></header>

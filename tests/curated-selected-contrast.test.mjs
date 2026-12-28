@@ -51,13 +51,19 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
   assert.equal(audited.size, 51);
   assert.equal(family.size, 59);
   for (const name of [...family, ...Object.keys(required)]) {
-    const section = name.endsWith('-lab') ? 'curated' : 'components';
+    const section = name.endsWith('-lab') || name === 'command-palette' ? 'curated' : 'components';
     assert.ok(entries.has('demos/' + section + '/' + name + '/index.html'), name);
   }
 });
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  'command-palette': ['.item.on span.label'],
+  'number-input-lab': ['.chip[aria-pressed="true"]'],
+  'signature-pad-lab': ['.chip[aria-pressed="true"]'],
+  'circular-text': ['#dir[aria-pressed="true"]'],
+  'notification-badge-pop': ['#dotBtn[aria-pressed="true"]'],
+  'animated-pagination': ['.page-btn[aria-current="page"]'],
   'audio-waveform-lab': ['.btn[aria-pressed="true"]'],
   'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
   'desktop-shell-lab': ['.command-item[aria-selected="true"] small'],

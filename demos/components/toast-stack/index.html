@@ -9,8 +9,23 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
 .panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;min-height:300px;overflow:hidden}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:5px 14px;font-size:13px;font-weight:650}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{
+  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
+}
+:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
+@media (hover: hover){
+  button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
+}
+button:not(:disabled):active{background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast)}
+button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity var(--motion-slow)}
+@media (prefers-reduced-motion: reduce){
+  button:disabled,button{transition:none}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none}
+}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
 .stack{position:absolute;right:16px;bottom:16px;width:min(320px,calc(100% - 32px));display:flex;flex-direction:column;gap:8px}
 .toast{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:10px;padding:11px 12px;box-shadow:0 10px 22px rgb(0 0 0/.13);font-size:13px;transition:transform .35s cubic-bezier(.22,1.2,.36,1),opacity .3s;animation:in .35s cubic-bezier(.22,1.2,.36,1)}
@@ -23,6 +38,10 @@ button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);borde
 .stack:not(.expanded) .toast:first-child{position:relative;z-index:2}
 @keyframes in{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (any-pointer: coarse){
+  .toast .x,button{--press-scale:1;min-width:44px;min-height:44px}
+  .toast .x{margin-block:-6px;margin-right:-6px}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>通知堆叠</h1><p class="muted">多条通知收起为一摞，悬停或聚焦时展开，逐条可关闭</p></header>
