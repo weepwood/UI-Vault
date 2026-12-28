@@ -20,8 +20,15 @@ const primaryDemos = `
   nonogram nonogram-race number-merge one-stroke paddle-ball parallax rhythm-tap
   sliding-puzzle snake sokoban split-pane sticky-footer sticky-sidebar sudoku-race two-way-stroke whack-mole
 `.trim().split(/\s+/).map(id => id + '-lab');
+// 第 27 批。操作和筛选键沿用相同手感，选项、时段和步进键只在原位反馈。
+const serviceDemos = `
+  appliance-repair calligraphy car-maintenance coding counseling dance-course eyewear fitness-live florist
+  guitar-practice housekeeping legal-consult moving-service music-practice painting personal-training
+  pet-adoption pet-boarding pet-grooming pet-medical photography piano-practice prescription-refill
+  renovation rental-viewing translation tutoring wedding-planning yoga-course
+`.trim().split(/\s+/).map(id => id + '-lab');
 const actions = '.act,.pad button,.dpad button,.hitbtn,.dropbtn,.navitem,.nav,.dot,.del,.chip:not(.mag)';
-const hex = value => value.replace(/^#([a-f\d])([a-f\d])([a-f\d])$/i, '#$1$1$2$2$3$3');
+const hex = value => value === 'white' ? '#ffffff' : value.replace(/^#([a-f\d])([a-f\d])([a-f\d])$/i, '#$1$1$2$2$3$3');
 const read = name => readFileSync(new URL('../demos/curated/' + name + '/index.html', import.meta.url), 'utf8');
 
 function mount(t, name, {touch = false, reduced = false, theme = 'light'} = {}) {
@@ -108,18 +115,20 @@ for (const reduced of [false, true]) {
 
 for (const theme of ['light', 'dark']) {
   test('主操作与选中按钮悬停、按压时仍可读，禁用后不响应 · ' + theme, t => {
-    for (const name of primaryDemos) {
+    for (const name of [...primaryDemos, ...serviceDemos]) {
       const {buttons, style} = mount(t, name, {theme});
       const targets = buttons.filter(button => button.matches(actions));
       assert.ok(targets.some(button => button.matches('.act')), name);
       if (name !== 'magnetic-hover-lab') assert.ok(targets.some(button => button.hasAttribute('aria-pressed')), name);
+      if (serviceDemos.includes(name)) assert.ok(targets.some(button => button.matches('.chip[aria-pressed]')), name);
       for (const button of targets) {
         const label = name + ' ' + (button.id || button.className || button.textContent);
         button.disabled = false;
         button.hidden = false;
         button.focus();
         const css = style(button);
-        assert.equal(css.outlineWidth, '2px', label);
+        if (serviceDemos.includes(name)) assert.match(css.outlineWidth, /^[23]px$/, label);
+        else assert.equal(css.outlineWidth, '2px', label);
         assert.equal(css.outlineStyle, 'solid', label);
         assert.match(css.transition, /transform 160ms/, label);
         if (button.getAttribute('aria-disabled') === 'true') {
@@ -137,6 +146,13 @@ for (const theme of ['light', 'dark']) {
           delete button.dataset.active;
           const rest = css.backgroundColor;
           if (name === 'frozen-panes-lab' && pressed === 'true' && theme === 'dark') assert.equal(rest, '#314566');
+          // 书法的笔画按钮和私教的下一空档有独立的禁用底色。
+          let disabled = rest;
+          if (button.matches('.ink-actions button,#stroke-controls button,#next-open')) {
+            button.disabled = true;
+            disabled = css.backgroundColor;
+            button.disabled = false;
+          }
           button.dataset.hover = '';
           const hover = css.backgroundColor;
           assert.notEqual(hover, rest, label);
@@ -148,9 +164,10 @@ for (const theme of ['light', 'dark']) {
           assert.equal(css.transform, 'translateY(1px) scale(.97)', label);
           assert.equal(css.transitionDuration, '120ms', label);
           button.disabled = true;
-          assert.equal(css.cursor, 'not-allowed', label);
-          assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
-          assert.equal(css.backgroundColor, rest, label);
+          assert.equal(css.cursor, button.matches('#next-open') ? 'default' : 'not-allowed', label);
+          if (button.matches('.ink-actions button,#stroke-controls button')) assert.equal(css.borderStyle, 'dashed', label);
+          else assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
+          assert.equal(css.backgroundColor, disabled, label);
           assert.ok(!css.transform || css.transform === 'none', label);
           assert.equal(css.transition, 'opacity 220ms', label);
         }
@@ -161,7 +178,7 @@ for (const theme of ['light', 'dark']) {
 
 for (const reduced of [false, true]) {
   test('主操作与辅助键触控时不缩小，减少动效时保留按下底色 · ' + (reduced ? '减少动效' : '正常动效'), t => {
-    for (const name of primaryDemos) {
+    for (const name of [...primaryDemos, ...serviceDemos]) {
       const {buttons, style} = mount(t, name, {touch: true, reduced});
       for (const button of buttons.filter(button => button.matches(actions))) {
         const label = name + ' ' + (button.id || button.className);
@@ -184,6 +201,54 @@ for (const reduced of [false, true]) {
     }
   });
 }
+
+test('预约时段、服务选项和步进键保持原位，按压加深内描边，禁用时不覆盖原样式', t => {
+  for (const name of serviceDemos) {
+    const {buttons, style} = mount(t, name);
+    const fixed = buttons.filter(button => !button.matches('.act,.chip,.key,.fret,.marker'));
+    for (const button of fixed) {
+      const label = name + ' ' + (button.id || button.className || button.parentElement.className);
+      const css = style(button);
+      const rest = [css.backgroundColor, css.transform, css.boxShadow];
+      button.dataset.hover = '';
+      if (!button.disabled) assert.match(css.boxShadow, /inset 0 0 0 2px/, label);
+      button.dataset.active = '';
+      if (!button.disabled) assert.match(css.boxShadow, /inset 0 0 0 3px/, label);
+      else assert.equal(css.boxShadow, rest[2], label);
+      assert.equal(css.backgroundColor, rest[0], label);
+      assert.equal(css.transform, rest[1], label);
+      delete button.dataset.hover;
+      delete button.dataset.active;
+      assert.equal(css.boxShadow, rest[2], label);
+    }
+  }
+});
+
+test('钢琴黑键和吉他目标品位的按压不覆盖定位与提示', t => {
+  for (const name of ['piano-practice-lab', 'guitar-practice-lab']) {
+    const {buttons, document, style} = mount(t, name);
+    // Happy DOM 不计算伪元素。将按键的内描边挂在同一个按钮的测试子节点上。
+    const sheet = document.querySelector('style');
+    sheet.textContent = sheet.textContent.replaceAll('::before', ' > [data-edge]');
+    const keys = buttons.filter(button => button.matches('.key,.fret,.marker'));
+    assert.equal(keys.length, 2, name);
+    for (const key of keys) {
+      const edge = document.createElement('i');
+      edge.dataset.edge = '';
+      key.append(edge);
+      const css = style(key);
+      const position = () => [css.transform, css.boxShadow, css.backgroundColor];
+      const rest = position();
+      key.dataset.hover = '';
+      assert.match(style(edge).boxShadow, /inset 0 0 0 1px/, name);
+      key.dataset.active = '';
+      assert.match(style(edge).boxShadow, /inset 0 0 0 3px/, name);
+      assert.deepEqual(position(), rest, name);
+      key.disabled = true;
+      assert.ok(!style(edge).boxShadow || style(edge).boxShadow === 'none', name);
+    }
+  }
+});
 
 test('棋盘与画布的反馈不改变格子、连线节点或磁吸位移，松开后恢复', t => {
   const fixed = {

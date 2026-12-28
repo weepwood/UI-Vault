@@ -58,6 +58,13 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  'appliance-repair-lab': ['#warrantyBtn[aria-pressed="true"]'],
+  'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]'],
+  'florist-lab': ['#expressBtn[aria-pressed="true"]'],
+  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]'],
+  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]'],
+  'moving-service-lab': ['button[data-addon][aria-pressed="true"]', '#followRecommendation[aria-pressed="true"]'],
+  'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]'],
   'anchor-nav-lab': ['.navitem.current span.done'],
   'frozen-panes-lab': ['button.act[aria-pressed="true"]'],
   'hex-minesweeper-lab': ['.chip[aria-pressed="true"]'],

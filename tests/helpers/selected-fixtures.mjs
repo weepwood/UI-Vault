@@ -11,6 +11,14 @@ const level = '<button class="act" data-level="1" aria-pressed="true">第一关<
 const puzzle = '<button class="act" data-puzzle="0" aria-pressed="true">题目一</button>';
 const levelChip = '<button class="chip" data-level="easy" aria-pressed="true">入门</button>';
 const gridCell = '<div role="row"><button class="cell" role="gridcell"></button></div>';
+const filterChip = '<button class="chip" aria-pressed="true">筛选</button>';
+const serviceOption = '<button class="option" aria-pressed="true">' + option + '</button>';
+const availableSlot = '<button class="slot" aria-pressed="true">' + option + '</button>';
+const slotRow = '<tr><td><button class="slot free">10:00<small>可约</small></button></td>' +
+  '<td><button class="slot taken" disabled>11:00<small>已约</small></button></td></tr>';
+const addon = '<div class="addon on"><div>' + option + '</div><button class="act" data-addon aria-pressed="true">移除</button></div>';
+const lesson = {'#packages': serviceOption, '#addons': filterChip, '#slots': availableSlot};
+const practice = '<button class="task" aria-pressed="true">' + option + '</button>';
 function calendarEntries(type, lastOwner) {
   return ['产品', '设计', '工程', lastOwner].flatMap(owner => ['', ' conflict'].map(variant =>
     '<button class="' + type + variant + '" data-owner="' + owner + '"><span class="' + type + '-title">名称</span>' +
@@ -21,7 +29,11 @@ const fixtures = {
   'anchor-nav': {'#navlist': '<li><button class="navitem current"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
   'audio-waveform': {'#chapters': '<button class="chapter">章节</button>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
-  'car-maintenance': {'#itemList': '<label class="item">' + priced + '</label>', '#shopGrid': '<button class="shop">' + priced + '</button>'},
+  'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#slotGrid': availableSlot},
+  'calligraphy': {...lesson, '#chars-area': practice},
+  'car-maintenance': {'#vehicleChips': filterChip, '#slotTable': slotRow,
+    '#itemList': '<label class="item">' + priced + '</label>', '#shopGrid': '<button class="shop">' + priced + '</button>'},
+  'coding': {'#level-chips': filterChip, '#problems': serviceOption},
   'cascade-tree': {'#treeRoot': '<div class="row"><span class="box"></span>节点</div>'},
   'chart-brush': {'#chart': '<svg><circle class="point"></circle></svg>', '#detail-list': '<div class="detail-row">数据</div>'},
   'checkbox-group': {'#stage': '<span class="chk box">✓</span>'},
@@ -65,9 +77,10 @@ const fixtures = {
     '#pad': '<button data-digit="1">1<small>剩 5</small></button>'
   },
   'whack-mole': {'#difficulty-row': difficulty, '#board': '<div role="row"><button class="hole" role="gridcell">1</button></div>'},
-  'counseling': {'#counselorGrid': '<button class="counselor">' + priced + '</button>', '#questionList': '<label class="answer"><input type="radio"><span>回答</span></label>'},
+  'counseling': {'#areaChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow,
+    '#counselorGrid': '<button class="counselor">' + priced + '</button>', '#questionList': '<label class="answer"><input type="radio"><span>回答</span></label>'},
   'coupon-promo': {'#promos': '<div class="promo"><span class="pname">优惠</span></div>'},
-  'dance-course': {'#beat-track': '<button>1</button>'},
+  'dance-course': {...lesson, '#sections-area': practice, '#beat-track': '<button aria-pressed="true">1</button>'},
   'date-input': {'#cal-wrap': '<table class="cal"><tr><td>1</td></tr></table>'},
   'desktop-shell': {'#commands': '<button class="command-item">命令<small>说明</small></button>'},
   'diff-viewer': {'#panes': '<table><tr><td class="code">代码</td></tr></table>'},
@@ -75,7 +88,11 @@ const fixtures = {
   'faceted-filter': {'#tag-list': '<button class="tagbtn">标签<span class="cnt">2</span></button>', '#cat-list': '<span class="badge">1</span>'},
   'flight-checkin': {'#steps': '<button><span class="no">1</span>步骤</button>', '#panel': '<label class="check"><input type="checkbox"><span>接受</span><small>说明</small></label><button class="seat">1A</button>'},
   'flip-grid': {'#filters': '<button class="chip">筛选</button>'},
-  'fitness-live': {'#follow': '<ol class="moves"><li>动作</li></ol>'},
+  'eyewear': {'#shapeChips': filterChip, '#frameOptions': serviceOption, '#slotGrid': availableSlot},
+  'fitness-live': {'#follow': '<ol class="moves"><li>动作</li></ol>',
+    '#schedule': '<button class="act" data-reserve aria-pressed="true">取消预约</button>'},
+  'florist': {'#addonChips': filterChip, '#styleOptions': serviceOption, '#slotGrid': availableSlot,
+    '#stemBox': '<div class="stem"><div class="stepper"><button disabled>−</button><output>0</output><button>+</button></div></div>'},
   'floating-panel': {'#panelStage': '<div class="fpanel"><div class="fpanel-bar">面板</div></div>'},
   'flow-graph': {'#edgeLayer': '<svg><path class="edge"></path></svg>', '#nodeLayer': '<div class="node"><div class="kind">类型</div><div class="label">节点</div><div class="desc">说明</div><button class="port out" aria-pressed="true"></button></div>'},
   'gantt': {'#gantt':
@@ -88,13 +105,15 @@ const fixtures = {
     )).join('')},
   'gomoku': {'.moves': '<button>1</button>'},
   'gooey-nav': {'#gooeyNav': '<button class="nav-item">导航</button>'},
-  'guitar-practice': {'#fretboard': '<button class="fret"><span class="dot"></span></button>', '#progression': '<button class="step">C</button>'},
+  'guitar-practice': {...lesson, '#sections-area': practice,
+    '#fretboard': '<button class="marker">○</button><button class="fret target"><span class="dot"></span></button>',
+    '#progression': '<span class="step now">C</span>'},
   'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
-  'housekeeping': {'#svcGrid': '<button class="svc">' + priced + '</button>'},
+  'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow},
   'hover-preview-list': {'#projectList': '<li class="project"><button class="project-row"><span class="index">1</span><span class="project-name">项目</span><span class="project-desc">说明</span></button></li>'},
   'image-crop': {'#ratios': '<button class="ratio">1:1</button>'},
   'isometric-icon': {'#isometricIconStage': '<button class="icon-tile"><span class="tile-name">名称</span></button>'},
-  'legal-consult': {'#lawyerGrid': '<button class="lawyer">' + priced + '</button>'},
+  'legal-consult': {'#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow, '#lawyerGrid': '<button class="lawyer">' + priced + '</button>'},
   'link-match': {'#board': '<button class="tile"><span class="face">图案</span></button>'},
   'listbox': {'#listbox': '<li class="opt"><span>名称</span><span class="shift">班次</span></li>'},
   'logo-loop': {'#loopTrack': '<button class="logo">标志</button>'},
@@ -106,10 +125,11 @@ const fixtures = {
   'minesweeper': {'#levels': levelChip, '#board': '<button class="cell"></button><button class="cell open">1</button>'},
   'month-calendar': {'#grid': '<div class="cell"><span class="dnum">1</span></div>' +
     ['work', 'meet', 'deadline', 'leave'].map(c => '<button class="event-bar cat-' + c + '">事件</button>').join('')},
-  'moving-service': {'#itemGrid': '<label class="item">' + option + '</label>', '#vehicleGrid': '<button class="vehicle">' + priced + '</button>'},
+  'moving-service': {'#addonGrid': addon, '#slotTable': slotRow,
+    '#itemGrid': '<label class="item">' + option + '</label>', '#vehicleGrid': '<button class="vehicle">' + priced + '</button>'},
   'multi-cursor': {'#editor': '<div class="line"><span class="no">1</span>文本</div>'},
   'multi-step-form': {'#progress': step, '.panel': choice},
-  'music-practice': {'#piece-area': '<button class="section">' + option + '</button>'},
+  'music-practice': {...lesson, '#piece-area': '<button class="section">' + option + '</button>'},
   'navigation-menu': {'#viewport': '<div class="nav-panel"></div>'},
   'notification-center': {'#groups': '<div class="item"><span class="item-title">通知</span></div>'},
   'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
@@ -119,17 +139,29 @@ const fixtures = {
   'packet-journey': {'#nodes': '<g class="node"><text class="node-name">站点</text><text class="node-role">职责</text></g>', '#stations': '<button class="station-btn">站点</button>'},
   'pagination': {'#pager-stage': '<button class="pg">1</button>'},
   'palette-context': {'#paletteRow': '<button class="act">配色</button>'},
-  'pet-adoption': {'#reviewList': '<li>审核<i class="dot"></i></li>'},
-  'pet-boarding': {'#rooms': '<button class="card">' + option + '<span class="price-line">价格</span></button>', '#extras': '<label class="extra">' + option + '</label>', '#availability': '<button class="night">1<b>余量</b></button>'},
-  'photography': {'#proofs-area': '<button class="proof"><span class="tag">入选</span></button>'},
-  'piano-practice': {'#beats': '<span class="beat">1</span>'},
+  'painting': {...lesson, '#steps-area': practice},
+  'personal-training': {'#coaches': filterChip, '#schedule': '<tr><td><button class="slot free">可约</button></td></tr>'},
+  'pet-adoption': {'#speciesChips': filterChip, '#reviewList': '<li>审核<i class="dot"></i></li>',
+    '#petGrid': '<article class="card"><div class="row"><button class="act favorite" aria-pressed="true">已收藏</button>' +
+      '<button class="act compare" aria-pressed="false">加入对比</button><button class="act jump">查看</button></div></article>'},
+  'pet-boarding': {'#transport': filterChip, '#rooms': '<button class="card">' + option + '<span class="price-line">价格</span></button>',
+    '#extras': '<label class="extra">' + option + '</label>', '#availability': '<button class="night">1<b>余量</b></button>'},
+  'pet-grooming': {...lesson, '#care-area': practice},
+  'pet-medical': {'#deptChips': filterChip, '#petOptions': serviceOption, '#slotGrid': availableSlot},
+  'photography': {...lesson, '#proofs-area': '<button class="proof"><span class="tag">入选</span></button>'},
+  'piano-practice': {...lesson, '#sections-area': practice, '#beats': '<span class="beat">1</span>',
+    '#keyboard': '<div class="octave"><button class="key target"><span class="note">C</span></button><button class="key black"></button></div>'},
   'pinned-horizontal-scroll': {'#track': '<article class="exhibit"><div class="exhibit-body"><p class="exhibit-index">1</p><h2 class="exhibit-name">标题</h2><p class="exhibit-desc">说明</p><p class="exhibit-meta">类别</p></div></article>', '#dots': '<button class="dot">01</button>'},
   'pivot-table': {'#zones': '<span class="chip selected"><button data-field aria-pressed="true">字段<span class="kind">维度</span></button></span><span class="chip measure selected"><button data-field aria-pressed="true">字段<span class="kind">数值</span></button></span>'},
   'podcast-queue': {'#chapters': '<li><button><span class="at">1</span><span>章节</span></button></li>', '#queue': '<div class="row">节目<span class="show">标题</span><span class="meta">时长</span></div>'},
   'pose-reference': {'#cards': '<button class="card">名称</button>'},
-  'prescription-refill': {'#prescriptionGrid': '<button class="card">' + option + '</button>', '#medicineList': '<label class="med">' + option + '</label>'},
+  'prescription-refill': {'#insuranceChips': filterChip, '#prescriptionGrid': '<button class="card">' + option + '</button>',
+    '#medicineList': '<label class="med">' + option + '</label><div class="qty"><button data-dec disabled>−</button><output>1</output><button data-inc>+</button></div>'},
   'radio-group': {'#radioGroupStage': '<div class="option">选项<span class="option-desc">说明</span></div>'},
-  'renovation': {'#spaceGrid': '<button class="space">' + option + '<span class="amt">金额</span></button>', '#floor-plan': '<button>客厅</button>'},
+  'renovation': {'#layoutChips': filterChip, '#modeOptions': serviceOption, '#slotTable': slotRow,
+    '#spaceGrid': '<button class="space">' + option + '<span class="amt">金额</span></button>', '#floor-plan': '<button>客厅</button>'},
+  'rental-viewing': {'#districtChips': filterChip, '#listingGrid': '<article class="card"><div class="row"><button class="act" aria-pressed="true">已收藏</button></div></article>',
+    '#slotGrid': '<button class="slot" aria-pressed="true">10:00<small>可约</small></button>'},
   'rich-text-toolbar': {
     '#toolbar': '<div class="tool-group" role="group" aria-label="行内格式">' +
       '<button class="tbtn" data-cmd="bold" aria-pressed="true"><span class="glyph">B</span><span class="kbd">Ctrl+B</span></button></div>' +
@@ -191,7 +223,11 @@ const fixtures = {
   },
   'week-schedule': {'#calendar': calendarEntries('event', '个人')},
   'wizard': {'#stepsBar': '<div class="step-dot"><span class="n">1</span></div>', '#stepPanels': choice},
-  'translation': {'#orderBox': '<ol class="stages"><li><span class="dot">1</span><span><b>进度</b><span>说明</span></span></li></ol>'},
+  'translation': {'#domainChips': filterChip, '#directionOptions': serviceOption,
+    '#orderBox': '<ol class="stages"><li><span class="dot">1</span><span><b>进度</b><span>说明</span></span></li></ol>'},
+  'tutoring': {'#subject-chips': filterChip, '#packages': serviceOption, '#lesson-slots': availableSlot, '#homework-area': practice},
+  'wedding-planning': {'#catChips': filterChip, '#supplierGrid': '<div class="supplier"><button class="act primary">预订婚期档期</button></div>'},
+  'yoga-course': {...lesson, '#poses-area': practice},
   'xiangqi': {'#board': '<button class="cell red"><span class="piece">帅</span></button><button class="cell black"><span class="piece">将</span></button>'},
   'adaptive-stepper': {'#stepper': '<button class="step"><span class="dot">1</span><span class="sname">步骤</span></button>'},
   'animated-color-selector': {'#palette': '<button class="swatch" aria-checked="true"></button>'},
