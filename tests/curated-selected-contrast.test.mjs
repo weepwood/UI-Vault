@@ -18,7 +18,9 @@ const audited = new Set(`
 
 // 同一配色的其他声明顺序/主题变体也保留逐个命中检查。
 const variants = ['alert-dialog', 'meter', 'scroll-reveal', 'slider', 'sortable-table', 'toast', 'tweet-card', 'word-reveal'];
-const family = new Set([...audited, ...variants.map(name => name + '-lab')]);
+// 第 28 批。同一模板里只有这些入口有静态 aria-pressed 选项，逐个锁住选中态文字。
+const buttonFamily = ['avatar-group', 'breadcrumb', 'checkbox-group', 'listbox', 'menu-button', 'rating', 'spotlight'];
+const family = new Set([...audited, ...variants.map(name => name + '-lab'), ...buttonFamily.map(name => name + '-lab')]);
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const assets = decodeAssetManifest(JSON.parse(read('content/assets.json')));
@@ -49,7 +51,7 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
   }
   for (const name of ['endfield-nav-tab', 'glass-panel']) assert.ok(entries.has('demos/components/' + name + '/index.html'));
   assert.equal(audited.size, 51);
-  assert.equal(family.size, 59);
+  assert.equal(family.size, 66);
   for (const name of [...family, ...Object.keys(required)]) {
     const section = name.endsWith('-lab') || name === 'command-palette' ? 'curated' : 'components';
     assert.ok(entries.has('demos/' + section + '/' + name + '/index.html'), name);

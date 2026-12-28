@@ -27,6 +27,13 @@ const serviceDemos = `
   pet-adoption pet-boarding pet-grooming pet-medical photography piano-practice prescription-refill
   renovation rental-viewing translation tutoring wedding-planning yoga-course
 `.trim().split(/\s+/).map(id => id + '-lab');
+// 第 28 批。8px 圆角、8px 14px 内边距的通用操作键，非 act 控件保留原有交互与布局。
+const buttonFamilyDemos = `
+  alert-dialog avatar-group breadcrumb checkbox-group color-picker count-badge cursor-glow curved-loop
+  date-input day-night electric-border feed guided-tour lens listbox logo-loop magnet-button menu-button
+  particle-burst press-charge progress-bar pulse-rings rating ripple scroll-snap scroll-velocity
+  segmented-control skeleton-load spotlight spring-drawer
+`.trim().split(/\s+/).map(id => id + '-lab');
 const actions = '.act,.pad button,.dpad button,.hitbtn,.dropbtn,.navitem,.nav,.dot,.del,.chip:not(.mag)';
 const hex = value => value === 'white' ? '#ffffff' : value.replace(/^#([a-f\d])([a-f\d])([a-f\d])$/i, '#$1$1$2$2$3$3');
 const read = name => readFileSync(new URL('../demos/curated/' + name + '/index.html', import.meta.url), 'utf8');
@@ -193,6 +200,76 @@ for (const reduced of [false, true]) {
         const rest = css.backgroundColor;
         button.dataset.hover = '';
         assert.equal(css.backgroundColor, rest, label);
+        button.dataset.active = '';
+        assert.notEqual(css.backgroundColor, rest, label);
+        assert.equal(css.transform, reduced ? 'none' : 'translateY(1px) scale(1)', label);
+        if (reduced) assert.equal(css.transition, 'none', label);
+      }
+    }
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test('第 28 批通用操作键悬停、按压、选中和禁用 · ' + theme, t => {
+    for (const name of buttonFamilyDemos) {
+      const {buttons, style} = mount(t, name, {theme});
+      const targets = buttons.filter(button => button.matches('.act'));
+      assert.ok(targets.length, name);
+      for (const button of targets) {
+        const label = name + ' ' + (button.id || button.className || button.textContent);
+        button.hidden = false;
+        button.disabled = false;
+        button.focus();
+        const css = style(button);
+        assert.equal(css.outlineWidth, '2px', label);
+        assert.equal(css.outlineStyle, 'solid', label);
+        assert.match(css.transition, /transform 160ms/, label);
+        for (const pressed of button.hasAttribute('aria-pressed') ? ['false', 'true'] : [null]) {
+          if (pressed !== null) button.setAttribute('aria-pressed', pressed);
+          button.disabled = false;
+          delete button.dataset.hover;
+          delete button.dataset.active;
+          const rest = css.backgroundColor;
+          button.dataset.hover = '';
+          const hover = css.backgroundColor;
+          assert.notEqual(hover, rest, label);
+          assert.equal(css.transform, 'translateY(-1px)', label);
+          assert.ok(contrastRatio(hex(css.color), hex(hover)) >= 4.5, label);
+          button.dataset.active = '';
+          const active = css.backgroundColor;
+          assert.notEqual(active, hover, label);
+          assert.equal(css.transform, 'translateY(1px) scale(.97)', label);
+          assert.equal(css.transitionDuration, '120ms', label);
+          assert.ok(contrastRatio(hex(css.color), hex(active)) >= 4.5, label);
+          delete button.dataset.hover;
+          delete button.dataset.active;
+          button.disabled = true;
+          assert.equal(css.cursor, 'not-allowed', label);
+          assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
+          assert.ok(!css.transform || css.transform === 'none', label);
+          assert.equal(css.backgroundColor, rest, label);
+          assert.equal(css.transition, 'opacity 220ms', label);
+        }
+      }
+    }
+  });
+}
+
+for (const reduced of [false, true]) {
+  test('第 28 批通用操作键触控尺寸和减少动效 · ' + (reduced ? '减少动效' : '正常动效'), t => {
+    for (const name of buttonFamilyDemos) {
+      const {buttons, style} = mount(t, name, {touch: true, reduced});
+      for (const button of buttons.filter(button => button.matches('.act'))) {
+        const label = name + ' ' + (button.id || button.className || button.textContent);
+        const css = style(button);
+        assert.ok(parseFloat(css.minWidth) >= 44 && parseFloat(css.minHeight) >= 44, label);
+        button.disabled = false;
+        delete button.dataset.hover;
+        delete button.dataset.active;
+        const rest = css.backgroundColor;
+        button.dataset.hover = '';
+        assert.equal(css.backgroundColor, rest, label);
+        assert.ok(!css.transform || css.transform === 'none', label);
         button.dataset.active = '';
         assert.notEqual(css.backgroundColor, rest, label);
         assert.equal(css.transform, reduced ? 'none' : 'translateY(1px) scale(1)', label);
