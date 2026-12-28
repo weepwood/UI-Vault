@@ -37,7 +37,14 @@ const fixtures = {
   'fitness-live': {'#follow': '<ol class="moves"><li>动作</li></ol>'},
   'floating-panel': {'#panelStage': '<div class="fpanel"><div class="fpanel-bar">面板</div></div>'},
   'flow-graph': {'#edgeLayer': '<svg><path class="edge"></path></svg>', '#nodeLayer': '<div class="node"><div class="kind">类型</div><div class="label">节点</div><div class="desc">说明</div><button class="port out" aria-pressed="true"></button></div>'},
-  'gantt': {'#gantt': '<button class="row-label">任务<span>日期</span></button>' + calendarEntries('bar', '运营')},
+  'gantt': {'#gantt':
+    '<div class="gantt-head"><div class="day-head today" aria-current="date"><span class="dow">今天</span><span class="date">12/10</span></div></div>' +
+    '<button class="row-label" aria-pressed="true"><strong>任务</strong><b>关键</b><span>负责人 · 日期</span></button>' +
+    '<button class="row-label" aria-pressed="true"><strong>任务</strong><b class="conflict">冲突</b><span>负责人 · 日期</span></button>' +
+    ['产品', '设计', '工程', '运营'].flatMap(owner => ['', ' conflict'].map(state =>
+      '<button class="bar selected' + state + '" aria-pressed="true" data-owner="' + owner + '">' +
+      '<span class="bar-face"><span class="bar-title">任务</span><span class="bar-percent">35%</span><span class="bar-progress"></span></span></button>'
+    )).join('')},
   'gomoku': {'.moves': '<button>1</button>'},
   'gooey-nav': {'#gooeyNav': '<button class="nav-item">导航</button>'},
   'guitar-practice': {'#fretboard': '<button class="fret"><span class="dot"></span></button>', '#progression': '<button class="step">C</button>'},
@@ -88,6 +95,11 @@ const fixtures = {
       '<div class="tool-group" role="group" aria-label="段落与清除格式">' +
       '<button class="tbtn" data-cmd="heading" aria-pressed="true"><span class="glyph">H2</span></button></div>'
   },
+  'magic-bento': {
+    '#magicBentoStage': '<article class="bento-card" data-card="fixture" data-selected="true">' +
+      '<p class="kicker">Fixture · 选中</p><p class="value">层级样本</p>' +
+      '<p class="note">用于浅深主题选中态对比度扫描。</p></article>'
+  },
   'scroll-snap': {'#dots': '<i></i>'},
   'search-suggest': {'#popup': '<div class="option">建议</div>'},
   'select': {'#selectListbox': '<li class="select-option" aria-selected="true"><span class="opt-name">名称</span><span class="opt-key">ID</span><span class="opt-group">组</span></li>'},
@@ -104,6 +116,13 @@ const fixtures = {
   },
   'spreadsheet-formula': {'#grid': '<tr><td>1</td><td class="refhl">2</td></tr>'},
   'sticky-scrollytelling': {'#step-dots': '<button></button>'},
+  'sudoku': {
+    '#levels': '<button class="chip" aria-pressed="true">入门</button>',
+    '#puzzles': '<button class="puzzle" aria-pressed="true"><b>晨光一局</b><span>入门 · 给定 30 格 · 空格 51</span></button>',
+    '#board': '<div role="row">' + ['', ' given', ' hinted', ' conflict', ' wrong', ' given conflict', ' hinted conflict']
+      .map(state => '<button role="gridcell" class="cell selected' + state + '" aria-selected="true">5</button>').join('') +
+      '<button role="gridcell" class="cell selected" aria-selected="true"><span class="notes"><i>3</i></span></button></div>'
+  },
   'studio-project-workbench': {'#content': '<div class="task-row" aria-selected="true"><button class="task-select" aria-pressed="true">任务</button><span class="task-owner">成员</span><span class="task-date">日期</span></div>', '#bottom-body': '<button class="file-row">文件<span class="file-meta">说明</span></button>', '#command-list': '<button class="command-option">命令<small>说明</small></button>'},
   'switch-group': {'#stage': '<button class="sw"><span class="st">开</span></button>'},
   'tabs': {'#stage': '<button class="tab">标签</button>'},
@@ -112,7 +131,7 @@ const fixtures = {
     '<div class="toast ' + kind + ' paused"><div class="t-meta"><span data-state>已暂停</span></div></div>').join('')},
   'tooltip': {'#per-stage': '<li class="per"><span class="st">开</span></li>'},
   'two-way-stroke': {'#heads': '<button class="head-chip">起点</button>'},
-  'typing': {'#texts': '<button class="text-card">' + option + '</button>', '#passage': '<span class="current">字</span>'},
+  'typing': {'#texts': '<button class="text-card" aria-pressed="true">' + option + '</button>', '#passage': '<span class="current">字</span>'},
   'undo-history': {'#timeline': '<button class="node">操作<span class="tag">分支</span><span class="meta">说明</span></button>'},
   'video-timeline': {'#tracks': ['video:v1', 'video:v2', 'text:t1', 'audio:a1'].map(value => {
     const [kind, track] = value.split(':');

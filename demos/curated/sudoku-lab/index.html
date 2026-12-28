@@ -6,84 +6,132 @@
 <title>在线数独 · 棋盘填数、冲突提示与候选笔记</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 主操作与选中（朱红）、--ok 完成绿、--bad 冲突红、--peer 同行列宫底色、--same 同数字底色、--line 分隔线。
-   布局阈值：>=900px 双栏（左关卡/统计，右棋盘），<900px 单栏；棋盘最大 540px，宫格粗线以边框宽度区分。
-   可调交互：难度筛选、填数/候选笔记模式、冲突高亮口径、提示与错误计数、计时推进方式。
-   数据边界：题目本地预置、答案只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--bad:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--peer:#f3ece2;--same:#f8dcc9;--given:#ececea}
+   主题 Token：保留暖纸底 --bg、朱红 --accent、填数蓝 --entry 与提示绿 --ok；
+   --rule 宫线 / --grid-line 格线，--given 给定格、--peer 同行列宫、--same 同数、--bad 冲突。
+   3px 外框与宫线、1px 格线；选中用内框，同数带下划线，冲突 !，仅答案不符 ×。
+   布局阈值：≥900px 左关卡与统计、右棋盘；窄屏棋盘在前。棋盘最大 540px，
+   ≤520px 数字键盘改三列，<402px 棋盘按可用宽度等分，保持九列同屏，数字键仍 ≥44px。
+   交互：单一 Tab 入口，方向键移动，1–9 填数，N 笔记、H 提示、U 撤销。
+   颜色与边线 120ms、按压位移 160ms、选中环与进度 220ms。减少动效时取消过渡和位移，
+   仅手动推进计时。题目本地预置，答案只在页面内存，不联网、不保存成绩。 */
+:root{color-scheme:light;--ink:#1c1e21;--muted:#535860;--accent:#b3261e;--entry:#204f99;
+ --ok:#12612e;--ok-bg:#e6f4ea;--bad:#a51f18;--bad-bg:#fce8e6;
+ --rule:#292b2e;--grid-line:#616267;--line:#b9bdc3;--card:#ffffff;--bg:#f4f4f2;--soft:#ececea;
+ --peer:#f3ece2;--same:#f8dcc9;--given:#ececea;
+ --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-color-scheme:dark){
+ :root{color-scheme:dark;--ink:#f3f1ed;--muted:#c6c5c3;--accent:#ff9f91;--entry:#a9cdff;
+  --ok:#98e4ac;--ok-bg:#1b3c29;--bad:#ffaba1;--bad-bg:#492320;
+  --rule:#e0ddd7;--grid-line:#adaba9;--line:#636467;--card:#202124;--bg:#171819;--soft:#2c2d30;
+  --peer:#39332f;--same:#523820;--given:#2c2d30}
+}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
-.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button.act:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.puzzle{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;margin:0 0 8px;font-size:14px}
-.puzzle[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.puzzle b{display:block;font-size:15px}.puzzle span{color:var(--muted);font-size:13px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+ font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg)}
+main{max-width:960px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:21px;line-height:1.4;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}
+.sub,.muted,footer{color:var(--muted);font-size:13px;margin:0}
+.sub{margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.card{min-width:0;width:100%;max-width:574px;margin:auto}
+.play{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.library{margin-block:0}
+#board-title{font-size:18px;margin-bottom:2px}
+#board-help{margin-bottom:12px}
+@media (min-width:900px){
+ .grid{grid-template-columns:300px minmax(0,1fr);gap:24px}
+ .library{grid-column:1;grid-row:1}.play{grid-column:2;grid-row:1}
+}
+.row,.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row{margin:10px 0}
+button{font:inherit;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;
+ min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;
+ transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+  transform var(--motion-base) var(--ease-out),box-shadow var(--motion-slow) var(--ease-out)}
+:where(button):hover{background:var(--peer);border-color:var(--accent)}
+:where(button):active{transform:translateY(1px);box-shadow:inset 0 0 0 1px var(--accent)}
+button:focus-visible,footer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:1;cursor:not-allowed;background:var(--soft);border:1px dashed var(--line);color:var(--muted);
+ transform:none;box-shadow:none}
+.chip{flex:1;padding-inline:6px;border-radius:99px}
+.chip,#notes-mode{transition:transform var(--motion-base) var(--ease-out),border-color var(--motion-fast) ease}
+.chip[aria-pressed="true"],button.act[aria-pressed="true"]:not(:disabled){background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:700}
+.chip[aria-pressed="true"]:hover,button.act[aria-pressed="true"]:not(:disabled):hover{text-decoration:underline;text-underline-offset:3px}
+#puzzles{display:grid;gap:4px;margin-bottom:18px}
+.puzzle{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;width:100%;
+ text-align:left;border-color:transparent;background:transparent;padding:10px 12px}
+.puzzle[aria-pressed="true"]{background:var(--peer);box-shadow:inset 4px 0 var(--accent)}
+.puzzle span{color:var(--muted);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok);transition:width .3s}
-.board{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,540px);aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);background:#fff}
-.cell{position:relative;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font-size:clamp(18px,4.5vw,28px);font-variant-numeric:tabular-nums;color:#2456a6;padding:0;display:flex;align-items:center;justify-content:center;min-width:0}
-.cell:last-child{border-right:0}.board>[role=row]:last-child .cell{border-bottom:0}
-.cell.box-r{border-right:2px solid var(--ink)}.cell.box-b{border-bottom:2px solid var(--ink)}
-.cell.given{background:var(--given);color:var(--ink);font-weight:700;cursor:default}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--ok);transition:width var(--motion-slow) var(--ease-out)}
+#progress-info{font-variant-numeric:tabular-nums}
+.board{display:grid;grid-template-rows:repeat(9,minmax(0,1fr));width:min(100%,540px);aspect-ratio:1;
+ margin:0 auto;border:3px solid var(--rule);background:var(--card)}
+.board>[role="row"]{display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}
+.cell{position:relative;display:grid;place-items:center;border:0;border-radius:0;padding:0;
+ border-right:1px solid var(--grid-line);border-bottom:1px solid var(--grid-line);background:var(--card);
+ font-size:clamp(20px,5vw,28px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;color:var(--entry);
+ transition:background-color var(--motion-fast) ease,box-shadow var(--motion-slow) var(--ease-out)}
+.cell:last-child{border-right:0}.board>[role="row"]:last-child .cell{border-bottom:0}
+.cell.box-r{border-right:3px solid var(--rule)}.cell.box-b{border-bottom:3px solid var(--rule)}
+.cell.given{background:var(--given);color:var(--ink);font-weight:700}
 .cell.hinted{color:var(--ok);font-weight:700}
-.cell.peer{background:var(--peer)}.cell.same{background:var(--same)}
-.cell.selected{box-shadow:inset 0 0 0 3px var(--accent);z-index:1}
-.cell.conflict{background:#fce8e6;color:var(--bad);font-weight:700}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.12em}
+.cell:hover{box-shadow:inset 0 0 0 1px var(--rule)}
+.cell:active{transform:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.cell.selected,.cell[aria-selected="true"]{box-shadow:inset 0 0 0 3px var(--accent)}
+.cell:focus-visible{outline:2px dashed var(--ink);outline-offset:-3px}
+.cell.conflict{background:var(--bad-bg);color:var(--bad);font-weight:700}
 .cell.wrong{color:var(--bad)}
-.notes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:2px}
-.notes i{font-style:normal;font-size:clamp(8px,1.8vw,12px);color:var(--muted);display:flex;align-items:center;justify-content:center;line-height:1}
-.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;width:min(100%,540px);margin:12px auto 0}
-.pad button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 0;font-size:18px;cursor:pointer;position:relative}
-.pad button small{display:block;font-size:10px;color:var(--muted)}
-.pad button.done{opacity:.4}
-.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:var(--ok)}
-.feedback.bad{background:#fce8e6;color:var(--bad)}
-.muted{color:var(--muted);font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+.cell.conflict::after,.cell.wrong::after{position:absolute;top:3px;right:4px;font:bold 12px/1 system-ui;color:var(--bad)}
+.cell.conflict::after{content:"!"}.cell.wrong::after{content:"×"}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:4px}
+.notes i{font-style:normal;font-size:clamp(9px,2.4vw,12px);color:var(--muted);display:grid;place-items:center;
+ font-variant-numeric:tabular-nums;line-height:1}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(44px,1fr));gap:6px;margin:12px auto 0}
+.pad button{font-size:19px;font-weight:600;line-height:1.3;padding:6px 0;font-variant-numeric:tabular-nums}
+.pad button small{display:block;font-size:11px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.pad button.done{border-style:dashed;color:var(--muted);background:var(--soft)}
+.tools{justify-content:center;margin-top:12px}
+.feedback{border-radius:8px;padding:8px 12px;margin-top:12px;font-size:14px;background:var(--soft);font-variant-numeric:tabular-nums}
+.feedback.ok{background:var(--ok-bg);color:var(--ok)}
+.feedback.bad{background:var(--bad-bg);color:var(--bad)}
+footer{margin-top:20px;overflow-wrap:anywhere}footer a{color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:520px){
+ main{padding:14px 0 24px}
+ header,.library,footer,.play>:not(.board){width:calc(100% - 24px);margin-inline:auto}
+ .play{padding:0;background:transparent;border:0}
+ .pad{grid-template-columns:repeat(3,1fr)}
+ .pad button small{display:inline;margin-left:8px}
+ .tools .act{flex:1 1 auto}
+}
+@media (max-width:401px){
+ .cell{min-width:0;min-height:0}
+ .notes i{font-size:clamp(7px,2.3vw,9px)}
+ .cell.conflict::after,.cell.wrong::after{font-size:10px;right:3px}
+}
+@media (prefers-reduced-motion:reduce){
+ button,.cell,.bar>i{transition:none!important}
+ button:active{transform:none}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线数独 · 棋盘填数、冲突提示与候选笔记</h1>
-<p class="sub">虚构演示关卡：点选格子后填数，行、列、宫内重复会实时冲突高亮；可切换候选笔记模式小字标注。题目本地预置，答案只留在页面内存，不联网、不保存成绩。</p>
+<header>
+<h1>在线数独</h1>
+<p class="sub">在空格填入 1–9，每行、每列和每个九宫格内的数字不能重复。</p>
+</header>
 <div class="grid">
-<section class="card" aria-label="关卡与统计">
-<h2>难度关卡</h2>
-<div class="row" id="levels" role="group" aria-label="难度筛选"></div>
-<div id="puzzles"></div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="progress-info"></p>
-<div class="row">
-<button class="act" type="button" id="toggle-timer">开始计时</button>
-<button class="act" type="button" id="advance-timer">推进 10 秒</button>
-<button class="act" type="button" id="reset">重置演示</button>
-</div>
-<p class="muted">键盘：方向键在棋盘漫游，1–9 填数，退格/Delete 清除，N 切换笔记，H 提示，U 撤销。减少动效偏好下计时改为静态计数、手动推进。</p>
-</section>
-<section class="card" aria-label="数独棋盘">
+<section class="card play" aria-label="数独棋盘">
 <h2 id="board-title">棋盘</h2>
-<div class="board" id="board" role="grid" aria-label="九乘九数独棋盘"></div>
+<p class="muted" id="board-help">内框标出选中格，下划线标出同数。「!」表示冲突，「×」表示与答案不符。</p>
+<div class="board" id="board" role="grid" aria-label="九乘九数独棋盘" aria-describedby="keyboard-help"></div>
 <div class="pad" id="pad" role="group" aria-label="数字键盘"></div>
 <div class="tools">
 <button class="act" type="button" id="notes-mode" aria-pressed="false">候选笔记：关</button>
@@ -92,7 +140,22 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <button class="act" type="button" id="hint">提示一格</button>
 <button class="act" type="button" id="restart">重开本局</button>
 </div>
-<div class="feedback" id="feedback">选一格开始填数；给定数字不可修改。</div>
+<div class="feedback" id="feedback">选一格开始填数，给定数字不可修改。</div>
+</section>
+<section class="card library" aria-label="关卡与统计">
+<h2>难度关卡</h2>
+<div class="row" id="levels" role="group" aria-label="难度筛选"></div>
+<div id="puzzles"></div>
+<h2>本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="progress-info"></p>
+<div class="row">
+<button class="act" type="button" id="toggle-timer">开始计时</button>
+<button class="act" type="button" id="advance-timer">推进 10 秒</button>
+<button class="act" type="button" id="reset">重置演示</button>
+</div>
+<p class="muted" id="keyboard-help">用方向键移动，1–9 填数，退格、Delete 或 0 清除。按 N 切换笔记、H 提示、U 撤销。减少动效时可手动推进计时。</p>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。关卡为虚构演示题目。</footer>
@@ -110,7 +173,9 @@ const PUZZLES=[
  {id:'s5',level:'hard',name:'云巅一局',puzzle:'800000000003600000070090200050007000000045700000100030001000068008500010090000400',solution:'812753649943682175675491283154237896369845721287169534521974368438526917796318452'},
  {id:'s6',level:'hard',name:'雾岭一局',puzzle:'200000000007400000030010800050003000000065300000900070009000042002500090010000600',solution:'298357461167428935435619827956873214741265389823941576589136742672584193314792658'}
 ];
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+const boardEl=document.getElementById('board');
+const cells=[];
 const state={level:'all',puzzleId:'s1',board:[],given:[],hinted:new Set(),notes:new Map(),selected:0,notesMode:false,mistakes:0,hints:0,seconds:0,timerOn:false,timerId:null,history:[],finished:false,feedback:'选一格开始填数；给定数字不可修改。',feedbackKind:''};
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function currentPuzzle(){return PUZZLES.find(p=>p.id===state.puzzleId)||PUZZLES[0];}
@@ -133,7 +198,11 @@ function pushHistory(){state.history.push(snapshot());if(state.history.length>20
 function loadPuzzle(id){const p=PUZZLES.find(x=>x.id===id)||PUZZLES[0];state.puzzleId=p.id;state.board=[...p.puzzle].map(Number);state.given=state.board.map(v=>v!==0);state.hinted=new Set();state.notes=new Map();state.selected=state.board.findIndex(v=>v===0);if(state.selected<0)state.selected=0;state.mistakes=0;state.hints=0;state.seconds=0;state.history=[];state.finished=false;stopTimer();setFeedback('已载入「'+p.name+'」（'+LEVEL_LABEL[p.level]+'，给定 '+givenCount(p)+' 格）。选一格开始填数。','');renderAll();}
 function selectPuzzle(id){loadPuzzle(id);}
 function setLevel(level){state.level=level;const list=filterPuzzles(level);if(list.length&&!list.some(p=>p.id===state.puzzleId))loadPuzzle(list[0].id);else renderAll();}
-function selectCell(i){state.selected=i;renderBoard();}
+function selectCell(i){
+  state.selected=i;
+  renderBoard();
+  cells[i].focus();
+}
 function clearPeerNotes(i,value){for(const p of peersOf(i)){const set=state.notes.get(p);if(set){set.delete(value);if(!set.size)state.notes.delete(p);}}}
 function afterChange(){const p=currentPuzzle();if(isComplete(state.board,p.solution)){state.finished=true;stopTimer();setFeedback('完成！用时 '+formatTime(state.seconds)+'，错误 '+state.mistakes+' 次，提示 '+state.hints+' 次。','ok');}renderAll();}
 function placeNumber(value){const i=state.selected;if(state.finished){setFeedback('本局已完成，重开或换一局继续。','');renderAll();return;}
@@ -151,26 +220,163 @@ function useHint(){if(state.finished){setFeedback('本局已完成，无需提�
 function undoMove(){const prev=state.history.pop();if(!prev){setFeedback('没有可撤销的操作。','');renderAll();return;}state.board=prev.board;state.notes=prev.notes;state.hinted=prev.hinted;state.mistakes=prev.mistakes;state.hints=prev.hints;state.finished=prev.finished;setFeedback('已撤销上一步。','');renderAll();}
 function restartPuzzle(){loadPuzzle(state.puzzleId);}
 function tickTimer(){if(!state.timerOn||state.finished)return;state.seconds++;renderStats();}
-function advanceTimer(seconds){state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
-function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true;if(!reducedMotion)state.timerId=setInterval(tickTimer,1000);renderAll();}
-function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
-function toggleTimer(){if(state.timerOn){stopTimer();setFeedback('计时已暂停在 '+formatTime(state.seconds)+'。','');}else{startTimer();setFeedback(reducedMotion?'计时已开启（静态计数，用「推进 10 秒」手动推进）。':'计时已开始。','');}renderAll();}
+function advanceTimer(seconds){if(state.finished)return;state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
+function syncTimer(){
+  if(state.timerId!==null)clearInterval(state.timerId);
+  state.timerId=state.timerOn&&!motionQuery.matches?setInterval(tickTimer,1000):null;
+}
+function stopTimer(){state.timerOn=false;syncTimer();}
+function toggleTimer(){
+  if(state.finished)return;
+  state.timerOn=!state.timerOn;
+  syncTimer();
+  setFeedback(state.timerOn?(motionQuery.matches?'静态计时已开启，用「推进 10 秒」手动推进。':'计时已开始。')
+    :'计时已暂停在 '+formatTime(state.seconds)+'。','');
+  renderAll();
+}
+motionQuery.addEventListener('change',()=>{
+  syncTimer();
+  if(state.timerOn){
+    setFeedback(motionQuery.matches?'已切换为手动推进计时。':'已恢复自动计时。','');
+    renderAll();
+  }
+});
 function resetDemo(){state.level='all';state.notesMode=false;loadPuzzle('s1');}
-function onBoardKeydown(event){const i=state.selected;let next=null;if(event.key==='ArrowLeft')next=colOf(i)>0?i-1:i;else if(event.key==='ArrowRight')next=colOf(i)<8?i+1:i;else if(event.key==='ArrowUp')next=rowOf(i)>0?i-9:i;else if(event.key==='ArrowDown')next=rowOf(i)<8?i+9:i;else if(/^[1-9]$/.test(event.key)){event.preventDefault();placeNumber(Number(event.key));return;}else if(event.key==='Backspace'||event.key==='Delete'||event.key==='0'){event.preventDefault();eraseCell();return;}else if(event.key==='n'||event.key==='N'){event.preventDefault();toggleNotesMode();return;}else if(event.key==='h'||event.key==='H'){event.preventDefault();useHint();return;}else if(event.key==='u'||event.key==='U'){event.preventDefault();undoMove();return;}else return;event.preventDefault();state.selected=next;renderBoard();const el=document.querySelector('[data-cell="'+next+'"]');if(el)el.focus();}
-function renderLevels(){document.getElementById('levels').innerHTML=LEVELS.map(([v,label])=>'<button type="button" class="chip" data-level="'+v+'" aria-pressed="'+(state.level===v)+'">'+label+'</button>').join('');document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>setLevel(b.dataset.level)));}
-function renderPuzzles(){const list=filterPuzzles(state.level);document.getElementById('puzzles').innerHTML=list.map(p=>'<button type="button" class="puzzle" data-puzzle="'+p.id+'" aria-pressed="'+(state.puzzleId===p.id)+'"><b>'+escapeHtml(p.name)+'</b><span>'+LEVEL_LABEL[p.level]+' · 给定 '+givenCount(p)+' 格 · 空格 '+(81-givenCount(p))+'</span></button>').join('')||'<p class="muted">该难度暂无关卡。</p>';document.querySelectorAll('[data-puzzle]').forEach(b=>b.addEventListener('click',()=>selectPuzzle(b.dataset.puzzle)));}
+function onBoardKeydown(event){
+  if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+  const i=state.selected;
+  const moves={
+    ArrowLeft:colOf(i)>0?i-1:i,ArrowRight:colOf(i)<8?i+1:i,
+    ArrowUp:rowOf(i)>0?i-9:i,ArrowDown:rowOf(i)<8?i+9:i
+  };
+  const key=event.key.toLowerCase();
+  if(Object.hasOwn(moves,event.key))selectCell(moves[event.key]);
+  else if(/^[1-9]$/.test(key))placeNumber(Number(key));
+  else if(key==='backspace'||key==='delete'||key==='0')eraseCell();
+  else if(key==='n')toggleNotesMode();
+  else if(key==='h')useHint();
+  else if(key==='u')undoMove();
+  else return;
+  event.preventDefault();
+}
+function renderLevels(){
+  const levels=document.getElementById('levels');
+  if(!levels.childElementCount){
+    for(const [value,label] of LEVELS){
+      const button=document.createElement('button');
+      button.type='button';button.className='chip';button.dataset.level=value;button.textContent=label;
+      button.addEventListener('click',()=>setLevel(value));
+      levels.appendChild(button);
+    }
+  }
+  for(const button of levels.children)button.setAttribute('aria-pressed',String(button.dataset.level===state.level));
+}
+function renderPuzzles(){
+  const puzzles=document.getElementById('puzzles');
+  if(puzzles.dataset.filter!==state.level){
+    puzzles.dataset.filter=state.level;
+    puzzles.innerHTML=filterPuzzles(state.level).map(p=>'<button type="button" class="puzzle" data-puzzle="'+p.id+'"><b>'+
+      escapeHtml(p.name)+'</b><span>'+LEVEL_LABEL[p.level]+' · 给定 '+givenCount(p)+' 格 · 空格 '+(81-givenCount(p))+'</span></button>'
+    ).join('')||'<p class="muted">该难度暂无关卡。</p>';
+    for(const button of puzzles.querySelectorAll('[data-puzzle]'))button.addEventListener('click',()=>selectPuzzle(button.dataset.puzzle));
+  }
+  for(const button of puzzles.querySelectorAll('[data-puzzle]'))button.setAttribute('aria-pressed',String(button.dataset.puzzle===state.puzzleId));
+}
 function renderStats(){const filled=filledCount(state.board);const conflicts=conflictCells(state.board).size;document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.seconds)+'</b><span>用时</span></div><div><b>'+state.mistakes+'</b><span>错误</span></div><div><b>'+state.hints+'</b><span>提示</span></div><div><b>'+conflicts+'</b><span>冲突格</span></div>';document.getElementById('progress-bar').style.width=Math.round(filled/81*100)+'%';document.getElementById('progress-info').textContent='已填 '+filled+' / 81 格（'+Math.round(filled/81*100)+'%）'+(state.finished?'，本局完成。':'，还差 '+(81-filled)+' 格。');document.getElementById('toggle-timer').textContent=state.timerOn?'暂停计时':'开始计时';}
-function renderBoard(){const p=currentPuzzle();document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+LEVEL_LABEL[p.level]+'）';const conflicts=conflictCells(state.board);const peers=new Set(peersOf(state.selected));const selectedValue=state.board[state.selected];const boardEl=document.getElementById('board');
-const hadFocus=boardEl.contains(document.activeElement);
-boardEl.innerHTML=state.board.map((v,i)=>{const notes=state.notes.get(i);const cls=['cell'];if(state.given[i])cls.push('given');if(state.hinted.has(i))cls.push('hinted');if(peers.has(i))cls.push('peer');if(selectedValue&&v===selectedValue&&i!==state.selected)cls.push('same');if(i===state.selected)cls.push('selected');if(conflicts.has(i))cls.push('conflict');else if(v&&!state.given[i]&&v!==Number(p.solution[i]))cls.push('wrong');if(colOf(i)===2||colOf(i)===5)cls.push('box-r');if(rowOf(i)===2||rowOf(i)===5)cls.push('box-b');const label=cellLabel(i)+(state.given[i]?'，给定 '+v:v?'，已填 '+v:notes&&notes.size?'，候选 '+[...notes].sort().join('、'):'，空格')+(conflicts.has(i)?'，冲突':'');const inner=v?String(v):notes&&notes.size?'<span class="notes">'+[1,2,3,4,5,6,7,8,9].map(n=>'<i>'+(notes.has(n)?n:'')+'</i>').join('')+'</span>':'';
-const start=i%9===0?'<div role="row" style="display:contents">':'';
-const end=i%9===8?'</div>':'';
-return start+'<button type="button" role="gridcell" class="'+cls.join(' ')+'" data-cell="'+i+'" tabindex="'+(i===state.selected?'0':'-1')+'" aria-label="'+escapeHtml(label)+'" aria-selected="'+(i===state.selected)+'">'+inner+'</button>'+end;
-}).join('');
-if(hadFocus)boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
-document.querySelectorAll('[data-cell]').forEach(el=>{el.addEventListener('click',()=>selectCell(Number(el.dataset.cell)));el.addEventListener('keydown',onBoardKeydown);});const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
-function renderPad(){const counts=remainingCounts(state.board);document.getElementById('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-digit="'+n+'" class="'+(counts[n]<=0?'done':'')+'" aria-label="填入 '+n+'，还剩 '+Math.max(counts[n],0)+' 个">'+n+'<small>剩 '+Math.max(counts[n],0)+'</small></button>').join('');document.querySelectorAll('[data-digit]').forEach(b=>b.addEventListener('click',()=>placeNumber(Number(b.dataset.digit))));document.getElementById('notes-mode').textContent='候选笔记：'+(state.notesMode?'开':'关');document.getElementById('notes-mode').setAttribute('aria-pressed',String(state.notesMode));}
-function renderAll(){renderLevels();renderPuzzles();renderStats();renderBoard();renderPad();}
+// 只创建一次行与格。填数、切换模式及撤销时保留焦点和正在显示的选中环。
+function createBoard(){
+  for(let r=0;r<9;r++){
+    const row=document.createElement('div');
+    row.setAttribute('role','row');
+    for(let c=0;c<9;c++){
+      const i=r*9+c;
+      const cell=document.createElement('button');
+      cell.type='button';cell.setAttribute('role','gridcell');cell.dataset.cell=i;
+      cell.addEventListener('click',()=>selectCell(i));
+      row.appendChild(cell);
+      cells.push(cell);
+    }
+    boardEl.appendChild(row);
+  }
+  boardEl.addEventListener('keydown',onBoardKeydown);
+}
+function renderBoard(){
+  const p=currentPuzzle();
+  document.getElementById('board-title').textContent=p.name+' · '+LEVEL_LABEL[p.level];
+  const conflicts=conflictCells(state.board);
+  const peers=new Set(peersOf(state.selected));
+  const selectedValue=state.board[state.selected];
+  const hadFocus=boardEl.contains(document.activeElement);
+  cells.forEach((cell,i)=>{
+    const value=state.board[i],notes=state.notes.get(i);
+    const selected=i===state.selected,given=state.given[i],hinted=state.hinted.has(i);
+    const same=value!==0&&value===selectedValue&&!selected;
+    const conflict=conflicts.has(i),wrong=value!==0&&value!==Number(p.solution[i]);
+    const cls=['cell'];
+    if(colOf(i)===2||colOf(i)===5)cls.push('box-r');
+    if(rowOf(i)===2||rowOf(i)===5)cls.push('box-b');
+    if(given)cls.push('given');
+    if(hinted)cls.push('hinted');
+    if(peers.has(i))cls.push('peer');
+    if(same)cls.push('same');
+    if(selected)cls.push('selected');
+    if(conflict)cls.push('conflict');
+    else if(wrong)cls.push('wrong');
+    cell.className=cls.join(' ');
+    cell.tabIndex=selected?0:-1;
+    cell.setAttribute('aria-selected',String(selected));
+    cell.setAttribute('aria-readonly',String(given||hinted||state.finished));
+    const content=given?'给定 '+value:hinted?'提示 '+value+'，已锁定':value?'已填 '+value:
+      notes?'候选 '+[...notes].sort().join('、'):'空格';
+    cell.setAttribute('aria-label',cellLabel(i)+'，'+content+(same?'，同数':'')+
+      (conflict?'，冲突':'')+(wrong?'，与答案不符':''));
+    if(notes){
+      const noteGrid=document.createElement('span');
+      noteGrid.className='notes';
+      for(let n=1;n<=9;n++){
+        const digit=document.createElement('i');
+        if(notes.has(n))digit.textContent=n;
+        noteGrid.appendChild(digit);
+      }
+      cell.replaceChildren(noteGrid);
+    }else cell.textContent=value||'';
+  });
+  if(hadFocus)cells[state.selected].focus();
+  const fb=document.getElementById('feedback');
+  fb.textContent=state.feedback;
+  fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
+}
+function renderPad(){
+  const pad=document.getElementById('pad');
+  const counts=remainingCounts(state.board);
+  for(let n=1;n<=9;n++){
+    let button=pad.children[n-1];
+    if(!button){
+      button=document.createElement('button');
+      button.type='button';button.dataset.digit=n;
+      button.append(String(n),document.createElement('small'));
+      button.addEventListener('click',()=>placeNumber(n));
+      pad.appendChild(button);
+    }
+    const count=Math.max(counts[n],0);
+    button.classList.toggle('done',count===0);
+    button.setAttribute('aria-label',(state.notesMode?'候选 ':'填入 ')+n+'，还剩 '+count+' 个');
+    button.querySelector('small').textContent='剩 '+count;
+  }
+  const notes=document.getElementById('notes-mode');
+  notes.textContent='候选笔记：'+(state.notesMode?'开':'关');
+  notes.setAttribute('aria-pressed',String(state.notesMode));
+}
+function renderAll(){
+  renderLevels();renderPuzzles();renderStats();renderBoard();renderPad();
+  const focused=document.activeElement;
+  document.getElementById('undo').disabled=!state.history.length;
+  for(const button of document.querySelectorAll('#toggle-timer,#advance-timer,#notes-mode,#erase,#hint,[data-digit]')){
+    button.disabled=state.finished;
+  }
+  if(focused?.disabled)cells[state.selected].focus();
+}
+createBoard();
 document.getElementById('notes-mode').addEventListener('click',toggleNotesMode);
 document.getElementById('erase').addEventListener('click',eraseCell);
 document.getElementById('undo').addEventListener('click',undoMove);

@@ -265,9 +265,10 @@ export function useWorkbench(){
     // 重复选择当前风格时保留 V2/V3，切换到其它风格才回到原版 V1。
     const version=id===state.active?.id?state.versionId:'original';
     router.setAsset(id,options.historyMode||'push',version);
+    if(state.view==='start')dispatch({type:'view',value:'library'});
     dispatch({type:'select',id});
     dispatch({type:'menu',value:false});
-  },[state.active?.id,state.versionId]);
+  },[state.active?.id,state.versionId,state.view]);
   const filter=useCallback((kind:string,value?:unknown)=>{
     leaveSettings();
     dispatch({type:'filter',kind,value});

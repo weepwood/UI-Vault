@@ -7,7 +7,8 @@
 <style>
 /* TUNING
    主题：暖纸面 + 深青格墙，与 click-spark-lab / gooey-nav-lab 同族；
-   场景为虚构「雾港调度台」便当格，--focus 是键盘焦点环。
+   场景为虚构「雾港调度台」便当格，暖纸面和深青格墙保留原风格；
+   --space-1…--space-6 是 4px 刻度，--focus 是键盘焦点环。
    状态事实：真实指针 realPointer 与键盘虚拟指针 virtualPointer
    （有效指针优先级：真实 > 虚拟 > 无）、参数（衰减半径、辉光
    半宽角）。卡片矩形是固定逻辑布局常量（舞台 720x440），不存
@@ -16,59 +17,104 @@
    指针到卡矩形距离（点到矩形，指针在卡内距离为 0，不是点到
    中心）的余弦衰减，半径处归零、半径外严格为零；内部微光
    中心 = 指针在卡矩形上的最近点。边框辉光用 conic-gradient
-   在朝向指针一侧形成峰值，峰值半宽角可调。
+   在朝向指针一侧形成克制峰值，峰值半宽角可调；不使用外发光阴影。
+   最强卡由同一派生结果写入 data-selected，底色、短选中条和边框建立
+   层级，悬停只抬高 1px，舞台和控件保留独立焦点环。
    熄灭口径：真实指针离开舞台即撤销真实指针；若无虚拟指针，
    有效指针为空、整墙辉光同刻严格归零（无残留、无衰减动画），
    并计数一次「整墙熄灭」（仅当离开前确有受影响卡时）。
    减少动效：辉光强度恒为零，只呈现静态格墙；指针位置与读数
    照常派生，受影响卡数与最强辉光按零辉光口径呈现。
+   动效：颜色与边框 120ms、按压位移 160ms、选中条 220ms；减少动效
+   时移除过渡和位移，辉光强度仍由模型归零。浅深主题各有不透明文字与
+   状态底色，普通文字对比度保持至少 4.5:1；可操作控件最小 44px。
    布局阈值：<=860px 双栏堆叠；<=560px 卡片说明文字隐藏。
 */
 :root{
+  color-scheme:light;
   --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
   --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
-  color-scheme:light;
+  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309; --stage-focus:#ffd08a;
+  --stage:#10201d; --stage-line:#3b625b; --stage-ink:#edf8f5;
+  --card:#17312d; --card-line:#6f9d94; --card-hover:#1d3c36;
+  --card-selected:#24564d; --card-selected-line:#a8e6dc;
+  --card-ink:#edf8f5; --card-kicker:#a8e6dc; --card-note:#c3d7d2;
+  --selected-ink:#ffffff; --control:#ffffff; --control-hover:#eef5f3;
+  --control-active:#e0efeb; --motion-fast:120ms; --motion-base:160ms;
+  --motion-slow:220ms; --ease-out:cubic-bezier(.2,.8,.2,1);
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+  --space-5:20px; --space-6:24px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#17211f; --panel:#1e2b28; --panel-2:#25352f; --ink:#eef7f3;
+    --muted:#bdd0ca; --line:#466058; --accent:#70e0cf;
+    --accent-soft:#21453e; --warn:#f6c36a; --focus:#ffd08a; --stage-focus:#ffd08a;
+    --stage:#0c1917; --stage-line:#51776e; --stage-ink:#f1fbf8;
+    --card:#142b27; --card-line:#719d94; --card-hover:#1b3933;
+    --card-selected:#245c52; --card-selected-line:#a8efe2;
+    --card-ink:#f1fbf8; --card-kicker:#a8efe2; --card-note:#c8dad5;
+    --selected-ink:#09201c; --control:#25352f; --control-hover:#30473f;
+    --control-active:#3a554b;
+  }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+.eyebrow{margin:0 0 var(--space-2);color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:var(--space-4);align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:var(--space-5)}
+.card-title{margin:0 0 var(--space-1);font-size:19px;font-weight:700}
+.card-sub{margin:0 0 var(--space-4);color:var(--muted);font-size:13.5px;line-height:1.7}
 
-#magicBentoStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden}
-.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
-.stage-area{position:relative;aspect-ratio:720/440;overflow:hidden;border-radius:10px;cursor:crosshair;touch-action:none}
-.stage-area:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#magicBentoStage{position:relative;border:1px solid var(--stage-line);border-radius:16px;background:var(--stage);padding:var(--space-3);overflow:hidden}
+.stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--card-kicker)}
+.stage-area{position:relative;min-height:180px;aspect-ratio:720/440;overflow:hidden;border-radius:10px;cursor:crosshair;touch-action:none;background:var(--stage)}
+.stage-area:focus-visible{outline:3px solid var(--stage-focus);outline-offset:3px;box-shadow:inset 0 0 0 1px var(--stage-focus)}
 .bento-card{
-  position:absolute;border-radius:14px;padding:12px 14px;pointer-events:none;
+  position:absolute;border-radius:14px;padding:var(--space-3) var(--space-4);pointer-events:auto;
   background:
-    radial-gradient(circle at var(--px,50%) var(--py,50%), rgba(var(--rgb),calc(var(--intensity,0)*.20)), transparent 58%),
+    radial-gradient(circle at var(--px,50%) var(--py,50%), rgba(var(--rgb),calc(var(--intensity,0)*.12)), transparent 58%),
     linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
-  border:1px solid rgba(148,196,189,.22);
-  color:#e7f4f1;overflow:hidden;
+  background-color:var(--card);
+  border:1px solid var(--card-line); color:var(--card-ink);overflow:hidden;
+  transform:none;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+    transform var(--motion-base) var(--ease-out);
+}
+.bento-card:hover{background-color:var(--card-hover);border-color:var(--card-selected-line);transform:translateY(-1px)}
+.bento-card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stage-area:focus-visible .bento-card{border-color:var(--card-line)}
+.bento-card[data-selected="true"]{
+  background:var(--card-selected);border-color:var(--card-selected-line);color:var(--card-ink);
 }
 .bento-card::before{
   content:"";position:absolute;inset:0;border-radius:14px;padding:1.5px;
   background:conic-gradient(from calc(var(--glow-angle,0deg) - var(--spread,55deg)),
     transparent 0deg,
-    rgba(var(--rgb),calc(var(--intensity,0)*.95)) var(--spread,55deg),
+    rgba(var(--rgb),calc(var(--intensity,0)*.68)) var(--spread,55deg),
     transparent calc(var(--spread,55deg)*2),
     transparent 360deg);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;
           mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-          mask-composite:exclude;
+          mask-composite:exclude;pointer-events:none;
+  transition:opacity var(--motion-fast) ease;
 }
-.bento-card .kicker{margin:0 0 5px;font-size:10.5px;font-weight:750;letter-spacing:.12em;color:#8fd8cd;text-transform:uppercase}
-.bento-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(17px,2.6vw,27px);font-weight:650;line-height:1.15}
-.bento-card .note{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:rgba(231,244,241,.66)}
+.bento-card::after{
+  content:"";position:absolute;left:var(--space-4);bottom:var(--space-3);width:32px;height:3px;
+  border-radius:2px;background:var(--card-selected-line);transform:scaleX(0);transform-origin:left;
+  transition:transform var(--motion-slow) var(--ease-out);pointer-events:none;
+}
+.bento-card[data-selected="true"]::after{transform:scaleX(1)}
+.bento-card .kicker{margin:0 0 var(--space-1);font-size:10.5px;font-weight:750;letter-spacing:.12em;color:var(--card-kicker);text-transform:uppercase}
+.bento-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(17px,2.6vw,27px);font-weight:650;line-height:1.15;letter-spacing:-.01em}
+.bento-card .note{margin:var(--space-2) 0 0;font-size:11.5px;line-height:1.55;color:var(--card-note);max-width:34ch}
+.bento-card[data-selected="true"] .kicker,.bento-card[data-selected="true"] .note{color:var(--card-kicker)}
 .pointer-marker{
   position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
   border:2px solid #fbbf24;pointer-events:none;display:none;
@@ -76,7 +122,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .pointer-marker::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fbbf24}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 
-.side h2{margin:0 0 12px;font-size:16px}
+.side h2{margin:0 0 var(--space-3);font-size:16px}
 .readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
 .readout dt{color:var(--muted)}
 .readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
@@ -86,17 +132,24 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
 .segmented{display:flex;flex-wrap:wrap;gap:6px}
 .segmented button{
-  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
-  padding:6px 13px;font-size:13px;color:var(--ink);
+  min-width:44px;min-height:44px;border:1.5px solid var(--line);background:var(--control);
+  border-radius:999px;cursor:pointer;padding:6px 13px;font-size:13px;color:var(--ink);
+  transform:none;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,transform var(--motion-base) var(--ease-out);
 }
-.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.segmented button:hover,.btn:hover{background:var(--control-hover);border-color:var(--accent);color:var(--accent)}
+.segmented button:active,.btn:active{background:var(--control-active);transform:translateY(1px)}
+.segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--selected-ink);font-weight:700}
+.segmented button[aria-pressed="true"]:hover{background:var(--accent);color:var(--selected-ink)}
 .segmented button:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .btn{
-  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
-  padding:9px 18px;font-size:14px;color:var(--ink);
+  min-width:44px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;
+  background:var(--control);cursor:pointer;padding:9px 18px;font-size:14px;color:var(--ink);transform:none;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,transform var(--motion-base) var(--ease-out);
 }
-.btn:hover{border-color:var(--accent);color:var(--accent)}
 .counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
 .counters div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:5px}
 .counters span{color:var(--muted)}
@@ -109,11 +162,12 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   .layout{grid-template-columns:1fr}
 }
 @media (max-width:560px){
-  .bento-card{padding:8px 10px}
+  .bento-card{padding:var(--space-2) var(--space-3)}
   .bento-card .note{display:none}
 }
 @media (prefers-reduced-motion:reduce){
-  .btn,.segmented button{transition:none}
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+  .bento-card:hover,.btn:active,.segmented button:active{transform:none}
 }
 </style>
 </head>
@@ -412,6 +466,7 @@ function render() {
   const derived = deriveBentoState(state);
   derived.cards.forEach(function (c, i) {
     const el = cardEls[i];
+    el.dataset.selected = derived.strongestCard && c.id === derived.strongestCard.id ? 'true' : 'false';
     el.style.setProperty('--intensity', c.intensity.toFixed(4));
     el.style.setProperty('--spread', state.spread + 'deg');
     if (c.cssDeg != null) el.style.setProperty('--glow-angle', c.cssDeg.toFixed(2) + 'deg');
@@ -442,12 +497,12 @@ function render() {
   document.getElementById('readParams').textContent =
     '半径 ' + state.radius + 'px · 半宽角 ±' + state.spread + '°';
   document.getElementById('glowBarFill').style.width = (derived.maxIntensity * 100) + '%';
-  document.getElementById('countEnter').textContent = state.enterTotal;
-  document.getElementById('countLeave').textContent = state.leaveTotal;
-  document.getElementById('countExtinguish').textContent = state.extinguishTotal;
-  document.getElementById('countKeys').textContent = state.keyboardMoveTotal;
-  document.getElementById('countTour').textContent = state.tourTotal;
-  document.getElementById('countParams').textContent = state.paramSwitchTotal;
+  document.getElementById('countEnter').textContent = String(state.enterTotal);
+  document.getElementById('countLeave').textContent = String(state.leaveTotal);
+  document.getElementById('countExtinguish').textContent = String(state.extinguishTotal);
+  document.getElementById('countKeys').textContent = String(state.keyboardMoveTotal);
+  document.getElementById('countTour').textContent = String(state.tourTotal);
+  document.getElementById('countParams').textContent = String(state.paramSwitchTotal);
   return derived;
 }
 

@@ -4,7 +4,7 @@
  */
 import {normalizeDirectoryFilters,readDirectoryFilters,writeDirectoryFilters} from './workbench-state.js';
 import type {WorkbenchFilters,WorkbenchFilterInput} from './workbench-state.js';
-export type WorkbenchView='settings'|'library';
+export type WorkbenchView='settings'|'library'|'start';
 export interface WorkbenchRoute {asset:string|null;variant:string;view:WorkbenchView;filters:WorkbenchFilters}
 export type HistoryMode='push'|'replace'|null;
 /** 历史条目里随路由保存的状态；键与 app.js 读取的约定一致。 */
@@ -30,10 +30,11 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
   if(!host?.location||!host?.history)throw new TypeError('路由需要 location 与 history');
   const read=():WorkbenchRoute=>{
     const url=new URL(host.location.href);
+    const view=url.searchParams.get('view');
     return {
       asset:url.searchParams.get('asset'),
       variant:url.searchParams.get('variant')||'original',
-      view:url.searchParams.get('view')==='settings'?'settings':'library',
+      view:view==='settings'||view==='start'?view:'library',
       filters:readDirectoryFilters(url.searchParams)
     };
   };
@@ -55,7 +56,7 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
   };
   const viewURL=(mode:string):URL=>{
     const url=new URL(host.location.href);
-    if(mode==='settings')url.searchParams.set('view',mode);
+    if(mode==='settings'||mode==='start')url.searchParams.set('view',mode);
     else url.searchParams.delete('view');
     return url;
   };
@@ -70,13 +71,19 @@ export function createWorkbenchRouter(host:RouterHost=window):WorkbenchRouter {
     return true;
   }
   function setAsset(id?:string|null,historyMode:HistoryMode=null,variant='original'):boolean {
-    return navigate(assetURL(id,variant),historyMode,{asset:id,variant});
+    const url=assetURL(id,variant);
+    // 初始化的 replace 保留指南深链接，用户选项目时一步回到工作台。
+    if(historyMode==='push'&&url.searchParams.get('view')==='start'){
+      url.searchParams.delete('view');
+      return navigate(url,historyMode,{asset:id,variant,view:'library'});
+    }
+    return navigate(url,historyMode,{asset:id,variant});
   }
   function setVariant(id:string,historyMode:HistoryMode=null):boolean {
     return navigate(variantURL(id),historyMode,{variant:id});
   }
   function setView(mode:string,historyMode:HistoryMode=null):boolean {
-    if(!['settings','library'].includes(mode))throw new RangeError('未知视图');
+    if(!['settings','library','start'].includes(mode))throw new RangeError('未知视图');
     return navigate(viewURL(mode),historyMode,{view:mode});
   }
   /** 目录筛选默认使用 replaceState，避免每次输入/筛选都产生历史条目；选中资产仍由 setAsset 推送。 */
