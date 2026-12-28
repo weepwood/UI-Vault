@@ -6,127 +6,173 @@
 <title>在线表单字段 · 描述关联与错误显现口径</title>
 <style>
 /* TUNING
-   主题：暖纸面 + 深青强调，与 select-lab 同族但更「表单化」；
-   --accent 标记焦点环与主按钮，--error 只标记已显现的错误，
-   --warn 标记潜伏错误等拒绝/未显现读数，--focus 是键盘焦点环。
-   状态：state 只存事实输入——每字段的 value / touched（失焦过）/
-   dirty（改过）/ externalError（模拟服务端错误），全局的
-   submitAttempted、校验时机模式与各开关。label/helper/error 的
-   id、aria-describedby 组合、aria-invalid、aria-required、错误
-   是否显现全部由 deriveFieldState 同源派生，不回存第二份呈现。
-   id 派生规则：字段 id 为 field-<key>，label/helper/error 分别为
-   field-<key>-label / -helper / -error；describedby 按「helper 在
-   前、error 在后」的阅读顺序组合，只引用当前真正显示的文本——
-   错误未显现时 error id 不进 describedby，隐藏的帮助文本同理。
-   错误显现时机（本地校验）：未触碰不报；默认「失焦后报」——
-   touched 后显现；「输入即时」dirty 后显现；「仅提交时」只在
-   submitAttempted 后显现。任何模式下提交尝试后全部显现，且显现
-   后随输入实时重算（改对即消失）。aria-invalid 只跟随「已显现」
-   的错误，潜伏错误不标 invalid。服务端错误不受触碰门控、立即
-   显现，编辑该字段即清除。禁用字段跳过校验、抑制错误显现。
-   播报口径：错误显现/清除的跳变经 aria-live 播报并计数，逐字
-   输入不播报；提交被拒只播报汇总并聚焦首个错误字段（字段错误
-   靠 describedby 在聚焦时读出），不逐字段刷屏。
-   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时取消
-   错误文本与边框的过渡，显现与播报口径不变。
+   暖纸面与深青强调，深色跟随 prefers-color-scheme。--input-line 独立于外壳分隔线，
+   --accent 用于悬停与提交，--focus 是不覆盖错误/成功描边的外环。
+   输入框 48px / 16px，按钮与选项标签至少 44px。间距 4/8/12/16/24/32px。
+   舞台最大 520px；<=860px 设置下移，<=480px 主按钮独占一行。
+   动效：120ms 描边与按压、160ms 填充、220ms 结果反馈。系统或手动减少动效均关闭。
+   状态由 deriveFieldState 派生。非空先标记已填，校验时机到达且有效才显示通过；
+   邀请码禁用时跳过校验，备注只读时保留值、焦点与校验。重置保留开关与计数。
+   本地校验默认失焦后显示，也可选输入即时或仅提交时。提交尝试后全部实时校验。
+   模拟服务端错误立即显示，编辑清除。aria-invalid 只跟随已显示错误。
+   field-<key> 关联 -label；aria-describedby 按 -helper、-error 排序，隐藏即移除。
+   aria-live 只报错误出现、来源切换与清除；提交被拒只报汇总并聚焦首个错误。
 */
 :root{
-  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
-  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --error:#b42318; --error-soft:#fdecea;
-  --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309;
   color-scheme:light;
+  --bg:#f0ede6; --panel:#fffdf8; --control:#ffffff; --soft:#f4efe3;
+  --ink:#26241d; --muted:#5f5a4c; --placeholder:#686458; --line:#d8d2c2;
+  --input-line:#726c5e; --filled-line:#565e57; --filled:#f4f8f7; --disabled:#eae7df;
+  --accent:#0f7169; --accent-ink:#ffffff; --accent-soft:#d9efec;
+  --hover:#eaf5f3; --primary-hover:#0d6059; --primary-pressed:#094c47;
+  --error:#ac271e; --success:#216740; --warn:#8a4e0b; --focus:#a44809;
+  --motion-fast:120ms; --motion-base:160ms; --motion-slow:220ms;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#1c1b18; --panel:#262520; --control:#1e1d1a; --soft:#302f2a;
+    --ink:#f4f0e6; --muted:#c4beb1; --placeholder:#b5afa1; --line:#4e4b42;
+    --input-line:#a5a08f; --filled-line:#c1c7bd; --filled:#242e2b; --disabled:#35342e;
+    --accent:#74d7c8; --accent-ink:#102b27; --accent-soft:#23423e;
+    --hover:#243834; --primary-hover:#95e4d9; --primary-pressed:#58c4b5;
+    --error:#ff9e90; --success:#8adbab; --warn:#f1b973; --focus:#ffc072;
+  }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.5 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+button,input{font:inherit;font-variant-numeric:tabular-nums}
+.page{width:min(1000px,calc(100% - 48px));margin:auto;padding:24px 0;overflow-wrap:anywhere}
+h1{margin:0;font:650 clamp(24px,3vw,28px)/1.3 Georgia,"Songti SC",serif}
+.intro{margin:4px 0 24px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card-title{margin:0 0 4px;font-size:20px}
+.card-sub{margin:0 0 24px;color:var(--muted)}
 
 #fieldStage{max-width:520px}
-.field{margin:0 0 18px}
-.field-label{display:block;margin:0 0 7px;font-size:14px;font-weight:700}
-.field-label .required-mark{color:var(--error);margin-left:3px}
-.field-label .optional-mark{color:var(--muted);font-weight:400;font-size:12.5px;margin-left:6px}
-.field.is-disabled .field-label{color:var(--muted)}
+.field{margin-bottom:12px}
+.field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.field-label{font-size:16px;font-weight:700}
+.required-mark{color:var(--error);margin-left:4px}
+.optional-mark{color:var(--muted);font-size:14px;font-weight:400;margin-left:8px}
+.field-status,.is-disabled .field-label{color:var(--muted)}
+.is-success .field-status{color:var(--success);font-weight:600}
+.is-success .field-status::before{
+  content:"";display:inline-block;width:10px;height:6px;vertical-align:4px;margin-right:8px;
+  border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);
+}
 .field-input{
-  width:100%;border:1.5px solid var(--line);border-radius:12px;background:#fff;
-  padding:11px 13px;font-size:15px;color:var(--ink);
-  transition:border-color .14s ease,box-shadow .14s ease;
+  display:block;width:100%;min-width:0;min-height:48px;padding:8px 12px;
+  font-size:16px;color:var(--ink);caret-color:var(--accent);
+  border:1px solid var(--input-line);border-radius:12px;background:var(--control);
+  transition:border-color var(--motion-fast) ease,background-color var(--motion-base) ease;
 }
-.field-input:hover:not(:disabled){border-color:var(--accent)}
-.field-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.field-input[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 3px var(--error-soft)}
-.field-input:disabled{background:var(--panel-2);color:var(--muted);cursor:not-allowed}
-.field-helper{margin:7px 2px 0;color:var(--muted);font-size:13px;line-height:1.6}
-.field-error{
-  margin:7px 2px 0;color:var(--error);font-size:13.5px;font-weight:600;line-height:1.6;
-  transition:opacity .14s ease;
+.field-input::placeholder{color:var(--placeholder);opacity:1}
+.is-filled .field-input{border-color:var(--filled-line);background:var(--filled)}
+.field-input:hover{border-color:var(--accent);background:var(--hover)}
+.field-input:active{background:var(--accent-soft)}
+.field-input:focus{border-color:var(--accent)}
+.field-input:focus,.btn:focus-visible,.switch-row input:focus-visible,footer a:focus-visible{
+  outline:3px solid var(--focus);outline-offset:2px;
 }
-.field-error .error-mark{margin-right:5px}
-.field-helper[hidden],.field-error[hidden]{display:none}
-.form-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.is-success .field-input{border-color:var(--success)}
+.field-input[readonly]{background:var(--soft);border-color:var(--input-line);cursor:text}
+.field-input:disabled{
+  background:var(--disabled);border:1px dashed var(--input-line);
+  color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed;
+}
+.field-input[aria-invalid="true"]{border-color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}
+.field-messages{margin-top:8px;min-height:44px;line-height:20px}
+.field-helper,.field-error{margin:0;font-variant-numeric:tabular-nums}
+.field-helper{color:var(--muted)}
+.field-error{display:flex;align-items:flex-start;gap:8px;color:var(--error);font-weight:650}
+.error-mark{flex:none;margin-top:2px}
+.field-helper:not([hidden]) + .field-error{margin-top:4px}
+.field-error[hidden]{display:none}
+@keyframes feedback{from{transform:translateY(4px)}}
+.field-error:not([hidden]),.is-success .field-status,.submit-banner:not([hidden]){
+  animation:feedback var(--motion-slow) var(--ease-out);
+}
+
+.form-actions{display:flex;flex-wrap:wrap;gap:12px}
+.btn,.switch-row label{
+  min-height:44px;cursor:pointer;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+}
 .btn{
-  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
-  padding:10px 18px;font-size:14.5px;color:var(--ink);
+  min-width:44px;padding:8px 16px;border:1px solid var(--input-line);
+  border-radius:12px;background:var(--control);color:var(--ink);font-weight:600;
 }
-.btn:hover{border-color:var(--accent);color:var(--accent)}
-.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.btn-primary:hover{color:#fff;filter:brightness(1.08)}
-.submit-banner{
-  margin:16px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.7;
-  background:var(--accent-soft);color:var(--ink);
-}
-.submit-banner[hidden]{display:none}
-.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.btn:hover{border-color:var(--accent);background:var(--hover)}
+.btn:active{background:var(--accent-soft);border-color:var(--accent)}
+.btn-primary{border-color:transparent;background:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:var(--primary-hover);border-color:transparent}
+.btn-primary:active{background:var(--primary-pressed)}
+.submit-banner{margin:16px 0 0;padding:12px 16px;border-radius:12px;background:var(--accent-soft);color:var(--success)}
+.stage-hint{margin:16px 0 0;color:var(--muted)}
 
 .side h2{margin:0 0 12px;font-size:16px}
-.control-group{margin:0 0 16px}
-.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
-.switch-row{display:flex;flex-wrap:wrap;gap:14px}
-.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
-.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
-.readouts{margin:0 0 18px;padding:0;list-style:none;border-top:1px solid var(--line)}
-.readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
-.readouts li span{color:var(--muted)}
-.readouts li b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
-.readouts li b.warn{color:var(--warn)}
-.readouts li b.error{color:var(--error)}
-.field-readout{margin:0 0 14px;padding:12px 14px;background:var(--panel-2);border-radius:12px}
-.field-readout h3{margin:0 0 8px;font-size:13.5px}
+.control-group{margin-bottom:16px}
+.control-label{display:block;font-weight:650;color:var(--muted)}
+.switch-row{display:flex;flex-wrap:wrap;gap:0 8px}
+.switch-row label{display:flex;align-items:center;gap:8px;padding:0 4px;border-radius:8px}
+.switch-row label:hover{background:var(--panel)}
+.switch-row label:active{background:var(--accent-soft)}
+.switch-row input{margin:0;width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.readouts{margin:0 0 24px;padding:0;list-style:none;border-top:1px solid var(--line)}
+.readouts li,.field-readout .row{display:flex;justify-content:space-between;gap:12px}
+.readouts li{padding:8px 0;border-bottom:1px solid var(--line)}
+.readouts li span,.field-readout dt{color:var(--muted)}
+.readouts li b,.field-readout dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.field-readout{padding:12px 0;border-top:1px solid var(--line)}
+.field-readout h3{margin:0 0 8px;font-size:14px}
 .field-readout dl{margin:0}
-.field-readout .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:12.5px}
-.field-readout dt{color:var(--muted);flex:none}
-.field-readout dd{margin:0;text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
-.field-readout dd.warn{color:var(--warn);font-weight:700}
-.field-readout dd.error{color:var(--error);font-weight:700}
-.degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
-.degrade-note b{color:var(--ink)}
-footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
-footer a{color:var(--accent)}
+.field-readout .row{padding:4px 0}
+.field-readout dt{flex-shrink:0}
+.field-readout .warn{color:var(--warn);font-weight:600}
+.field-readout .error{color:var(--error);font-weight:600}
+.degrade-note,footer{color:var(--muted);line-height:1.6}
+.degrade-note{margin:8px 0 0}
+footer{margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
+footer a{display:inline-block;min-height:44px;padding:12px 0;color:var(--accent);text-underline-offset:4px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.field-input,.field-error{transition:none}}
-body.reduce-motion .field-input,body.reduce-motion .field-error{transition:none}
+@media (max-width:860px){
+  .page{max-width:570px}
+  .layout{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){
+  .page{width:calc(100% - 24px);padding:16px 0}
+  .card{padding:16px}
+  .intro,.card-sub{margin-bottom:16px}
+  .form-actions{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .btn{padding-inline:12px}
+  .btn-primary{grid-column:1/-1}
+  .field-readout .row{display:block}
+  .field-readout dd{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  .field-input,.btn,.switch-row label{transition:none}
+  .field-error:not([hidden]),.is-success .field-status,.submit-banner:not([hidden]){animation:none}
+}
+body.reduce-motion .field-input,body.reduce-motion .btn,body.reduce-motion .switch-row label{transition:none}
+body.reduce-motion .field-error,body.reduce-motion .field-status,body.reduce-motion .submit-banner{animation:none}
 </style>
 </head>
 <body>
-<div class="page">
-  <p class="eyebrow">Curated Lab · Field</p>
-  <h1>在线表单字段 · 描述关联与错误显现口径</h1>
-  <p class="intro">表单字段的难处不在校验规则本身，而在关联与时机：label、帮助文本、错误文本三段 id 如何组合进 <code>aria-describedby</code>，错误在未触碰、失焦后、提交尝试后分别该不该显现，<code>aria-invalid</code> 跟随潜伏错误还是已显现错误，播报又在何时发生才不刷屏。这里用一份虚构活动报名表做舞台：直接点「提交」看全部错误一起显现并聚焦首个错误字段，或先只填一个字再失焦，看单字段的显现跳变；右侧读数实时显示每个字段派生出的 describedby 组合。</p>
+<main class="page">
+  <h1>在线表单字段</h1>
+  <p class="intro">在昵称里填一个字，再移开焦点。补上第二个字，观察校验结果。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="stageTitle">
-      <h2 class="card-title" id="stageTitle">舞台 · 虚构活动报名</h2>
-      <p class="card-sub">三个字段共用同一套 Field 包装口径。默认「失焦后报」：没碰过的字段不报错，失焦后才显现，显现后随输入实时重算；提交尝试后全部显现。邀请码可注入模拟服务端错误，它不受触碰门控、立即显现，编辑即清除。</p>
+      <h2 class="card-title" id="stageTitle">活动报名</h2>
+      <p class="card-sub">星号表示必填。虚构演示，不联网、不保存。</p>
       <form id="fieldStage" novalidate>
         <div id="fieldList"></div>
         <div class="form-actions">
@@ -136,14 +182,14 @@ body.reduce-motion .field-input,body.reduce-motion .field-error{transition:none}
         </div>
         <p class="submit-banner" id="submitBanner" hidden></p>
       </form>
-      <p class="stage-hint">试法：昵称只填一个字后点别处（失焦显现），再补一个字（实时清除并播报）；把校验时机切到「仅提交时」后重复，失焦不再显现，直到提交才全报；关掉「错误时保留帮助文本」，看 describedby 如何从两段缩成一段。</p>
+      <p class="stage-hint">模拟服务端错误后，修改邀请码即可清除该错误。</p>
     </section>
 
     <aside class="side" aria-labelledby="controlTitle">
-      <h2 id="controlTitle">显现口径开关</h2>
+      <h2 id="controlTitle">校验设置</h2>
 
       <div class="control-group">
-        <span class="control-label" id="timingLabel">本地校验显现时机</span>
+        <span class="control-label" id="timingLabel">显示校验结果的时机</span>
         <div class="switch-row" role="radiogroup" aria-labelledby="timingLabel">
           <label><input type="radio" name="timing" value="blur" checked>失焦后报</label>
           <label><input type="radio" name="timing" value="live">输入即时</label>
@@ -152,16 +198,17 @@ body.reduce-motion .field-input,body.reduce-motion .field-error{transition:none}
       </div>
 
       <div class="control-group">
-        <span class="control-label">字段状态</span>
-        <div class="switch-row">
+        <span class="control-label" id="stateLabel">字段状态</span>
+        <div class="switch-row" role="group" aria-labelledby="stateLabel">
           <label><input type="checkbox" id="requiredToggle" checked>昵称必填</label>
           <label><input type="checkbox" id="disabledToggle">邀请码禁用</label>
+          <label><input type="checkbox" id="readonlyToggle">备注只读</label>
         </div>
       </div>
 
       <div class="control-group">
-        <span class="control-label">描述文本</span>
-        <div class="switch-row">
+        <span class="control-label" id="displayLabel">提示与动效</span>
+        <div class="switch-row" role="group" aria-labelledby="displayLabel">
           <label><input type="checkbox" id="helperToggle" checked>显示帮助文本</label>
           <label><input type="checkbox" id="keepHelperToggle" checked>错误时保留帮助</label>
           <label><input type="checkbox" id="motionToggle">减少动效</label>
@@ -179,16 +226,16 @@ body.reduce-motion .field-input,body.reduce-motion .field-error{transition:none}
       <h2>逐字段派生</h2>
       <div id="fieldReadouts"></div>
 
-      <p class="degrade-note"><b>播报口径：</b>错误显现与清除的跳变才播报，逐字输入不播报；提交被拒只播报「有 N 个字段需要修正」汇总并聚焦首个错误字段，字段错误靠 describedby 在聚焦时读出，不逐字段刷屏。潜伏错误（规则已不通过但时机未到）只在右侧读数里可见，页面上不标 aria-invalid。</p>
+      <p class="degrade-note">潜伏错误只在读数中显示。提交时会检查所有可用字段，播报错误总数，并聚焦首个出错的输入框。</p>
     </aside>
   </div>
 
-  <p class="sr-only" aria-live="polite" id="liveRegion"></p>
+  <p class="sr-only" aria-live="polite" aria-atomic="true" id="liveRegion"></p>
 
   <footer>
-    灵感来自 Ark UI 的 Field 组件（<a href="https://ark-ui.com/docs/components/field" target="_blank" rel="noreferrer">ark-ui.com/docs/components/field</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，id 派生、describedby 组合、错误显现时机与播报口径、状态模型与文案均为原创；报名数据为虚构演示，不联网、不保存。单文件可整份复制，复制时保留本署名。
+    灵感来自 <a href="https://ark-ui.com/docs/components/field" target="_blank" rel="noreferrer">Ark UI Field</a>（chakra-ui/ark，MIT 许可证）。本实验独立实现，未复制其源码。单文件可整份复制，请保留署名。
   </footer>
-</div>
+</main>
 
 <script>
 "use strict";
@@ -208,7 +255,7 @@ const FIELD_DEFS = [
   },
   {
     key: "invite", label: "邀请码", placeholder: "例如：MIST-2049",
-    helper: () => "选填；格式为 4 个字母、连字符、4 位数字。",
+    helper: () => "4 个字母、连字符和 4 位数字。",
     validate(value) {
       const text = value.trim();
       if (!text) return null;
@@ -218,7 +265,7 @@ const FIELD_DEFS = [
   },
   {
     key: "note", label: "备注", placeholder: "例如：需要靠窗座位",
-    helper: (value) => "选填，最多 20 个字（已输入 " + [...value].length + " / 20）。",
+    helper: (value) => "已输入 " + [...value].length + " / 20 个字。",
     validate(value) {
       const len = [...value].length;
       if (len > 20) return "备注最多 20 个字（当前 " + len + " 个）";
@@ -233,6 +280,7 @@ const state = {
   submitAttempted: false,      // 提交尝试过之后，本地错误全部显现
   nicknameRequired: true,
   inviteDisabled: false,
+  noteReadOnly: false,
   showHelper: true,
   keepHelperOnError: true,
   submittedOk: false,
@@ -241,7 +289,7 @@ const state = {
     touched: false,            // 失焦过
     dirty: false,              // 改过
     externalError: null,       // 模拟服务端错误，不受触碰门控
-    announcedError: null,      // 已播报的显现错误，用于跳变检测
+    announcedSource: null,     // 已显示错误的来源，字数变化不触发重复播报
   }])),
   submitTotal: 0,
   submitSuccessTotal: 0,
@@ -265,18 +313,31 @@ for (const def of FIELD_DEFS) {
   const wrap = document.createElement("div");
   wrap.className = "field";
   wrap.innerHTML =
-    '<label class="field-label" id="' + baseId + '-label" for="' + baseId + '"></label>' +
-    '<input class="field-input" id="' + baseId + '" type="text" autocomplete="off" ' +
-      'placeholder="' + def.placeholder + '">' +
-    '<p class="field-helper" id="' + baseId + '-helper"></p>' +
-    '<p class="field-error" id="' + baseId + '-error" hidden></p>';
+    '<div class="field-heading">' +
+      '<label class="field-label" id="' + baseId + '-label" for="' + baseId + '">' +
+        escapeHtml(def.label) + '<span class="required-mark" aria-hidden="true">*</span>' +
+        '<span class="optional-mark">选填</span></label>' +
+      '<span class="field-status"></span>' +
+    '</div>' +
+    '<input class="field-input" id="' + baseId + '" type="text" autocomplete="off">' +
+    '<div class="field-messages">' +
+      '<p class="field-helper" id="' + baseId + '-helper"></p>' +
+      '<p class="field-error" id="' + baseId + '-error" hidden>' +
+        '<svg class="error-mark" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" ' +
+          'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">' +
+          '<circle cx="8" cy="8" r="6.5"/><path d="M6 6l4 4M10 6l-4 4"/></svg>' +
+        '<span class="error-text"></span></p>' +
+    '</div>';
   fieldList.appendChild(wrap);
   fieldEls[def.key] = {
     wrap,
-    label: wrap.querySelector(".field-label"),
+    required: wrap.querySelector(".required-mark"),
+    optional: wrap.querySelector(".optional-mark"),
+    status: wrap.querySelector(".field-status"),
     input: wrap.querySelector(".field-input"),
     helper: wrap.querySelector(".field-helper"),
     error: wrap.querySelector(".field-error"),
+    errorText: wrap.querySelector(".error-text"),
   };
 }
 
@@ -294,6 +355,8 @@ function deriveFieldState(def, s) {
   const baseId = "field-" + def.key;
   const required = def.key === "nickname" && s.nicknameRequired;
   const disabled = def.key === "invite" && s.inviteDisabled;
+  const readOnly = def.key === "note" && s.noteReadOnly;
+  const filled = field.value.trim().length > 0;
 
   // 潜伏错误：规则当前不通过的原因（服务端优先于本地）；禁用跳过校验
   const localError = disabled ? null : def.validate(field.value, s);
@@ -301,13 +364,11 @@ function deriveFieldState(def, s) {
   const errorSource = !latentError ? null : (field.externalError ? "服务端" : "本地");
 
   // 显现门控：服务端错误立即显现；本地错误按时机模式与触碰/提交状态
-  let errorVisible = false;
-  if (latentError) {
-    if (field.externalError) errorVisible = true;
-    else if (s.submitAttempted) errorVisible = true;
-    else if (s.timingMode === "live" && field.dirty) errorVisible = true;
-    else if (s.timingMode === "blur" && field.touched) errorVisible = true;
-  }
+  const checked = s.submitAttempted || (s.timingMode === "live" && field.dirty)
+    || (s.timingMode === "blur" && field.touched);
+  const errorVisible = Boolean(latentError && (field.externalError || checked));
+  const success = filled && checked && !latentError && !disabled && !readOnly;
+  const status = disabled ? "已禁用" : readOnly ? "只读" : success ? "校验通过" : "";
 
   const helperShown = s.showHelper && !(errorVisible && !s.keepHelperOnError);
   // describedby 只引用当前真正显示的文本，helper 在前、error 在后
@@ -316,6 +377,7 @@ function deriveFieldState(def, s) {
   if (errorVisible) describedByParts.push(baseId + "-error");
 
   const phase = disabled ? "已禁用"
+    : readOnly ? "只读"
     : s.submitAttempted ? "提交尝试后"
     : field.touched ? "已失焦"
     : field.dirty ? "输入中未失焦"
@@ -325,10 +387,14 @@ function deriveFieldState(def, s) {
     baseId,
     required,
     disabled,
+    readOnly,
+    filled,
+    success,
+    status,
     latentError,
     errorSource,
     errorVisible,
-    visibleError: errorVisible ? latentError : null,
+    visibleError: errorVisible ? latentError + (readOnly ? "，请取消「备注只读」后修改" : "") : null,
     helperShown,
     helperText: def.helper(field.value),
     describedBy: describedByParts.join(" "),
@@ -348,11 +414,14 @@ function render() {
     const field = state.fields[def.key];
 
     els.wrap.classList.toggle("is-disabled", d.disabled);
-    els.label.innerHTML = escapeHtml(def.label) +
-      (d.required
-        ? '<span class="required-mark" aria-hidden="true">*</span>'
-        : '<span class="optional-mark">选填</span>');
+    els.wrap.classList.toggle("is-filled", d.filled);
+    els.wrap.classList.toggle("is-success", d.success);
+    els.required.hidden = !d.required;
+    els.optional.hidden = d.required;
+    els.status.textContent = d.status;
     els.input.disabled = d.disabled;
+    els.input.readOnly = d.readOnly;
+    els.input.placeholder = d.readOnly ? "未填写备注" : def.placeholder;
     if (d.required) els.input.setAttribute("aria-required", "true");
     else els.input.removeAttribute("aria-required");
     if (d.ariaInvalid) els.input.setAttribute("aria-invalid", "true");
@@ -362,29 +431,28 @@ function render() {
 
     els.helper.textContent = d.helperText;
     els.helper.hidden = !d.helperShown;
-    els.error.innerHTML = d.errorVisible
-      ? '<span class="error-mark" aria-hidden="true">✕</span>' + escapeHtml(d.visibleError)
-      : "";
+    els.errorText.textContent = d.visibleError;
     els.error.hidden = !d.errorVisible;
 
     // 显现/清除跳变播报：逐字输入不播报，只报状态跳变
-    if (d.visibleError !== field.announcedError) {
+    const source = d.errorVisible ? d.errorSource : null;
+    if (source !== field.announcedSource) {
       if (!suppressFieldAnnounce) {
         if (d.visibleError) {
-          state.errorShownTotal++;
+          if (!field.announcedSource) state.errorShownTotal++;
           announce(def.label + "：" + d.visibleError);
         } else {
           state.errorClearedTotal++;
           announce(def.label + " 的错误已清除");
         }
       }
-      field.announcedError = d.visibleError;
+      field.announcedSource = source;
     }
   });
 
   submitBanner.hidden = !state.submittedOk;
   if (state.submittedOk) {
-    submitBanner.textContent = "报名已提交（虚构演示，不联网、不保存）。再编辑任意字段，此提示会消失。";
+    submitBanner.textContent = "报名已提交（虚构演示，不联网、不保存）。";
   }
 
   document.getElementById("roSubmits").textContent =
@@ -419,6 +487,10 @@ for (const def of FIELD_DEFS) {
   const els = fieldEls[def.key];
   const field = state.fields[def.key];
   els.input.addEventListener("input", () => {
+    if (els.input.disabled || els.input.readOnly) {
+      els.input.value = field.value;
+      return;
+    }
     field.value = els.input.value;
     field.dirty = true;
     state.submittedOk = false;
@@ -465,6 +537,7 @@ document.getElementById("submitButton").addEventListener("click", submitRegistra
 
 document.getElementById("externalErrorButton").addEventListener("click", () => {
   const invite = state.fields.invite;
+  state.submittedOk = false;
   invite.externalError = "邀请码已被使用（模拟服务端返回）";
   state.externalInjectedTotal++;
   render();
@@ -497,10 +570,16 @@ document.querySelectorAll('input[name="timing"]').forEach(radio => {
 });
 document.getElementById("requiredToggle").addEventListener("change", (e) => {
   state.nicknameRequired = e.target.checked;
+  state.submittedOk = false;
   render();
 });
 document.getElementById("disabledToggle").addEventListener("change", (e) => {
   state.inviteDisabled = e.target.checked;
+  state.submittedOk = false;
+  render();
+});
+document.getElementById("readonlyToggle").addEventListener("change", (e) => {
+  state.noteReadOnly = e.target.checked;
   render();
 });
 document.getElementById("helperToggle").addEventListener("change", (e) => {

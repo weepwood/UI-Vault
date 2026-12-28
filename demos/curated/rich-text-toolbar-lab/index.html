@@ -3,97 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#19212b" media="(prefers-color-scheme:dark)">
 <title>富文本工具栏实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
-   主题 Token：--bg / --surface / --ink / --accent / --pressed（按钮按下态）与圆角 --radius 可调。
-   布局阈值：900px 以下控制栏移到舞台下方；工具栏本身 flex 换行，窄屏按钮不压缩、自然折行。
-   交互参数：JS 顶部 PARAMS（historyLimit 撤销栈上限、syncState 选区状态同步开关、
-   announceDelayMs 播报合并延迟）；选区同步在 syncToolbarState，格式化在 toggleInlineMark /
-   setBlockFormat / clearFormatting，撤销栈在 pushHistory / undoEdit / redoEdit，
-   工具栏键盘导航在 onToolbarKeydown（roving tabindex，Alt+F10 从编辑区进入、Esc 返回）。
-   不用已弃用的 document.execCommand：行内标记用 Range 提取/包裹/拆分自写，块级格式换标签保留选区偏移。
-   折叠选区（无选中文字）时行内按钮切换「待输入标记」，随后输入的文字自动带标记。 */
-:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059cf;--accent-soft:#e3eff8;--pressed:#1059cf;--pressed-ink:#fff;--ok:#137333;--radius:16px}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
-button,input,select{font:inherit}button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
-.tbtn{border:1px solid transparent;background:transparent;color:var(--ink);border-radius:8px;min-width:34px;height:34px;padding:0 9px;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:background .12s ease,color .12s ease}
-.tbtn:hover{border-color:var(--line);background:var(--surface)}
-.tbtn[aria-pressed="true"]{background:var(--pressed);color:var(--pressed-ink)}
-.tbtn[disabled]{opacity:.38;cursor:not-allowed}
-.tbtn .kbd{font-size:10px;color:var(--muted)}
-.tbtn[aria-pressed="true"] .kbd{color:var(--pressed-ink);opacity:.9}
-.sep{flex:none;width:1px;height:22px;background:var(--line);margin:0 4px}
-.editor{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-height:300px;line-height:1.85;font-size:15px;background:var(--surface)}
-.editor:focus{outline:2px solid var(--accent);outline-offset:2px}
+   保留冷灰 --bg、白色 --surface 和蓝色 --accent，深色跟随系统。--kbd 快捷键、--pressed / --pressed-ink
+   选中格式，--hover 悬停、--active 按下。快捷键和禁用态使用不透明文字，选中条与焦点环独立。
+   单栏上限 1000px，三个工具组按 DOM 顺序排列。≤800px 两排，≤500px 三排，按钮至少 44px。
+   120ms 边框与底色、160ms 按压回弹、220ms 选中条。减少动效时去掉过渡和位移。
+   PARAMS：historyLimit 50 步，syncState 默认开启，announceDelayMs 120ms。字号默认 15px。
+   syncToolbarState 按选区更新格式，onToolbarKeydown 管理方向键及 Home / End，Alt+F10 进入、Esc 返回。
+   toggleInlineMark / setBlockFormat / clearFormatting 使用 Range，折叠选区用 pendingMarks。
+   pushHistory / undoEdit / redoEdit 保存内容与选区，连续输入合并间隔 600ms。 */
+:root{
+ color-scheme:light;
+ --bg:#eef1f4;--surface:#ffffff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#4c606e;--line:#d8e0e6;
+ --accent:#1059cf;--kbd:#415768;--edge:#778693;--hover:#eaf0f6;--active:#dce6f1;
+ --pressed:#dbeaff;--pressed-ink:#103f89;--pressed-hover:#cfe2ff;--pressed-active:#bfd8fa;
+ --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){
+ :root{
+  color-scheme:dark;
+  --bg:#19212b;--surface:#222b36;--panel:#1d2530;--ink:#e5eaf0;--muted:#b8c5d6;--line:#3b4655;
+  --accent:#abc6ff;--kbd:#cad5e5;--edge:#8796a8;--hover:#2b394a;--active:#35475c;
+  --pressed:#2c4161;--pressed-ink:#deebff;--pressed-hover:#344c6e;--pressed-active:#3a5376;
+ }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit}
+button,.check,.check input,input[type=range],summary{cursor:pointer}
+:focus-visible,.editor:focus{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1000px;margin:auto;padding:20px clamp(10px,3vw,28px) 28px;overflow-wrap:anywhere}
+header,.feedback,.params,.ctl label,.check{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,.feedback,.params{flex-wrap:wrap}
+h1{font-size:20px;line-height:1.4;margin:0}
+.source,.sub,.note,.status,.controls,.readout,footer{color:var(--muted)}
+.source,.note,.status,.readout,footer{font-size:12px}
+.sub{font-size:13px;margin:5px 0 14px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.toolbar,.tool-group{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.toolbar{padding:12px;background:var(--panel);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0;gap:12px}
+.tool-group+.tool-group{border-left:1px solid var(--line);padding-left:12px}
+.tool-group:last-child{margin-left:auto}
+.tbtn,.btn{
+ border:1px solid transparent;background:var(--panel);color:var(--ink);
+ min-width:44px;min-height:44px;border-radius:7px;padding:5px 9px;font-size:13px;
+ transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,transform var(--motion-base) var(--ease-out);
+}
+.tbtn{position:relative;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:54px;padding-inline:6px;line-height:1.2}
+.glyph{font-size:14px;line-height:18px}
+.tbtn .kbd{color:var(--kbd);font-size:11px;font-weight:550;line-height:15px;white-space:nowrap}
+.tbtn:hover,.btn:hover{border-color:var(--edge);background:var(--hover)}
+.tbtn:active,.btn:active{background:var(--active);transform:translateY(1px)}
+.tbtn[aria-pressed="true"]{background:var(--pressed);color:var(--pressed-ink);font-weight:700}
+.tbtn[aria-pressed="true"] .kbd{color:var(--pressed-ink)}
+.tbtn[aria-pressed="true"]:hover{background:var(--pressed-hover)}
+.tbtn[aria-pressed="true"]:active{background:var(--pressed-active)}
+.tbtn::after{
+ content:"";position:absolute;bottom:1px;left:25%;width:50%;border-bottom:3px solid currentColor;
+ transform:scaleX(0);border-radius:2px;
+}
+.tbtn[aria-pressed="true"]::after{transform:scaleX(1);transition:transform var(--motion-slow) var(--ease-out)}
+.tbtn:disabled{
+ color:var(--muted);background:var(--panel);border:1px dashed var(--edge);cursor:not-allowed;transform:none;
+}
+.tbtn:disabled .kbd{color:var(--muted)}
+.editor{padding:20px 24px;min-height:300px;line-height:1.85;font-size:15px;background:var(--surface);overflow-wrap:anywhere}
+.editor:focus{outline-offset:-3px}
 .editor>*:first-child{margin-top:0}.editor>*:last-child{margin-bottom:0}
 .editor h2{font-size:20px;line-height:1.4;margin:18px 0 8px}
 .editor p{margin:0 0 12px}
 .editor blockquote{margin:0 0 12px;padding:6px 14px;border-left:3px solid var(--accent);color:var(--muted);background:var(--panel);border-radius:0 8px 8px 0}
 .editor ul{margin:0 0 12px;padding-left:24px}
 .editor code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.92em}
-.editor a{color:var(--accent)}
-.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
-.btn:hover{border-color:var(--accent)}
-.ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.ctl input[type="range"]{width:100%;accent-color:var(--accent)}
-.ctl .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
-.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
-.readout strong{color:var(--ink)}
-footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
+.editor a,footer a{color:var(--accent);text-underline-offset:3px}
+.feedback{border-top:1px solid var(--line);padding:8px 14px}
+.status,.note{margin:0}
+.status{flex:1;min-width:12em}
+.btn{background:var(--surface);border-color:var(--line)}
+.note{margin-top:10px;line-height:1.8}
+.controls{font-size:13px;margin-top:4px}
+summary{min-height:44px;padding:12px 0;font-weight:600}
+summary:hover{text-decoration:underline;text-underline-offset:3px}
+.params{gap:12px 24px}
+.ctl{flex:1;min-width:170px}
+.ctl input{display:block;width:100%;margin:0;min-height:44px}
+.ctl input,.check input{accent-color:var(--accent)}
+.check{min-height:44px}
+.check input{width:18px;height:18px;margin:0}
+.kbd,.note,.readout,.ctl,.status{font-variant-numeric:tabular-nums}
+.readout{border-top:1px solid var(--line);padding:10px 0;line-height:1.9}
+.status strong,.readout strong,.ctl span{color:var(--ink)}
+footer{margin-top:4px;line-height:1.7}
+footer a{display:inline-flex;align-items:center;min-height:44px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:1fr}.editor{padding:14px}}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-#editor{overflow-wrap:anywhere}
+@media (max-width:800px){
+ .toolbar{display:grid;grid-template-columns:auto 1fr;gap:8px}
+ .tool-group:first-child{grid-column:1/-1}
+ .tool-group:nth-child(2){border-left:0;padding-left:0}
+ .editor{padding:16px}
+}
+@media (max-width:500px){
+ .wrap{padding-top:14px}
+ .toolbar,.params{display:grid;grid-template-columns:minmax(0,1fr)}
+ .toolbar{padding:8px}
+ .tool-group+.tool-group{border-left:0;border-top:1px solid var(--line);padding:8px 0 0;margin-left:0}
+ .tbtn{flex:1;min-height:48px;padding:4px 2px}
+ .editor{padding:14px}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+ .tbtn:active,.btn:active{transform:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
 <header>
-  <div>
-    <h1>富文本工具栏 · 选区状态同步与快捷键</h1>
-    <p class="sub">虚构文档可直接编辑：选中文字后工具栏按钮的按下态随选区实时同步，加粗 / 斜体 / 标题 / 列表 / 引用一键切换，Ctrl/⌘+B、I、U、Z 快捷键与自写撤销栈齐全。文档全部虚构，不保存、不提交。</p>
-  </div>
-  <span class="source">手工精选 · draft</span>
+ <h1>富文本工具栏</h1>
+ <span class="source">手工精选 · draft</span>
 </header>
-<div class="layout">
-<section class="stage" aria-label="富文本工具栏实验舞台">
-  <h2>编辑区（工具栏状态随选区同步）</h2>
-  <p class="note">选中任意文字看按钮按下态；无选中文字时先点「加粗」再打字，新文字自动带标记（待输入标记）。键盘：编辑区按 Alt+F10 进入工具栏，←→ 移动、Home/End 首尾、Esc 返回编辑区；Ctrl/⌘+B/I/U 切换标记，Ctrl/⌘+Z 撤销、Ctrl/⌘+Shift+Z 重做。</p>
-  <div class="toolbar" id="toolbar" role="toolbar" aria-label="文本格式化工具栏"></div>
-  <div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="虚构文档编辑区" spellcheck="false"></div>
+<p class="sub">选中文字修改格式，或先点加粗再输入。文档仅供练习，刷新后恢复原文。</p>
+<section class="stage" aria-label="文档编辑">
+ <div class="toolbar" id="toolbar" role="toolbar" aria-label="文本格式化工具栏" aria-describedby="keys"></div>
+ <div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="虚构文档编辑区" aria-describedby="keys" aria-keyshortcuts="Alt+F10" spellcheck="false"></div>
+ <div class="feedback">
   <p class="status" id="statusLine">尚未编辑。</p>
+  <button type="button" class="btn" id="resetBtn">重置文档</button>
+ </div>
 </section>
-<aside class="controls" aria-label="实验参数">
-  <h2>可调参数</h2>
-  <p class="note">关掉「选区状态同步」可对照状态过期时工具栏有多误导；撤销栈上限调小后更早的历史会被丢弃。</p>
+<p class="note" id="keys">Alt+F10 进入工具栏 · 方向键移动 · Home / End 首尾 · Esc 返回编辑区。Ctrl 或 ⌘ 配合 B / I / U 切换格式，Z 撤销，Shift+Z 重做。</p>
+<details class="controls">
+ <summary>编辑参数与选区读数</summary>
+ <div class="params">
   <div class="ctl"><label for="historyRange">撤销栈上限 <span id="historyVal"></span></label>
-    <input id="historyRange" type="range" min="5" max="100" step="5"></div>
+   <input id="historyRange" type="range" min="5" max="100" step="5"></div>
   <div class="ctl"><label for="fontRange">编辑区字号 <span id="fontVal"></span></label>
-    <input id="fontRange" type="range" min="13" max="19" step="1"></div>
-  <div class="ctl"><label class="check"><input type="checkbox" id="syncCheck" checked> 选区状态同步（selectionchange）</label></div>
-  <div class="ctl"><button type="button" class="btn" id="resetBtn">重置文档</button></div>
-  <div class="readout" id="readout"></div>
-</aside>
-</div>
-<footer>
-  工具栏键盘与焦点方向参考 W3C WAI-ARIA Authoring Practices Guide 的 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/">Toolbar Pattern</a>（单一 Tab 停靠点、方向键 roving tabindex、为编辑器工具栏提供快捷键入口）；APG 以 W3C Software and Document License 发布，署名复用。本实验为独立重实现，未复制或移植 APG 示例源码，未引入依赖；格式化不用已弃用的 <code>document.execCommand</code>，行内标记与撤销栈均为自写 Range 操作，生产环境建议评估 ProseMirror / Tiptap 等文档模型方案。文档内容为虚构演示数据。
-</footer>
+   <input id="fontRange" type="range" min="13" max="19" step="1"></div>
+  <label class="check"><input type="checkbox" id="syncCheck" checked> 选区状态同步</label>
+ </div>
+ <div class="readout" id="readout"></div>
+</details>
+<footer>键盘与焦点设计参考 W3C WAI-ARIA APG 的 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/">Toolbar Pattern</a>（W3C Software and Document License）。独立实现，未复制上游源码，无外部依赖。</footer>
 <p class="sr-only" role="status" aria-live="polite" id="live"></p>
-</div>
+</main>
 <script>
 'use strict';
 const PARAMS={historyLimit:50,syncState:true,announceDelayMs:120};
@@ -114,7 +170,7 @@ const INLINE_MARKS=[
  {id:'bold',tag:'strong',label:'加粗',glyph:'B',style:'font-weight:700',kbd:'⌘B'},
  {id:'italic',tag:'em',label:'斜体',glyph:'I',style:'font-style:italic',kbd:'⌘I'},
  {id:'underline',tag:'u',label:'下划线',glyph:'U',style:'text-decoration:underline',kbd:'⌘U'},
- {id:'code',tag:'code',label:'行内代码',glyph:'&lt;/&gt;',style:'font-family:ui-monospace,monospace',kbd:''},
+ {id:'code',tag:'code',label:'行内代码',glyph:'</>',style:'font-family:ui-monospace,monospace',kbd:''},
  {id:'link',tag:'a',label:'链接（占位）',glyph:'链接',style:'',kbd:''}];
 const BLOCK_FORMATS=[
  {id:'heading',tag:'h2',label:'标题',glyph:'H2'},
@@ -132,40 +188,59 @@ function announce(message){
 function setStatus(html){statusLine.innerHTML=html;}
 function buildToolbar(){
  const groups=[
-  INLINE_MARKS.map(m=>({id:m.id,label:m.label,glyph:m.glyph,style:m.style,kbd:m.kbd,pressed:true})),
-  BLOCK_FORMATS.map(b=>({id:b.id,label:b.label,glyph:b.glyph,pressed:true})),
-  [{id:'clear',label:'清除格式',glyph:'清除'}],
-  [{id:'undo',label:'撤销',glyph:'↩ 撤销',kbd:'⌘Z'},{id:'redo',label:'重做',glyph:'↪ 重做',kbd:'⇧⌘Z'}]];
- toolbar.innerHTML='';
- groups.forEach((group,gi)=>{
-  if(gi>0){const sep=document.createElement('span');sep.className='sep';sep.setAttribute('aria-hidden','true');toolbar.appendChild(sep);}
-  for(const item of group){
+  {label:'行内格式',items:INLINE_MARKS},
+  {label:'段落与清除格式',items:[...BLOCK_FORMATS,{id:'clear',label:'清除格式',glyph:'清除'}]},
+  {label:'编辑历史',items:[{id:'undo',label:'撤销',glyph:'↩ 撤销',kbd:'⌘Z'},{id:'redo',label:'重做',glyph:'↪ 重做',kbd:'⇧⌘Z'}]}
+ ];
+ const apple=/Mac|iPhone|iPad|iPod/.test(navigator.platform);
+ toolbar.replaceChildren();
+ for(const {label,items} of groups){
+  const group=document.createElement('div');
+  group.className='tool-group';
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',label);
+  for(const item of items){
    const btn=document.createElement('button');
    btn.type='button';btn.className='tbtn';btn.dataset.cmd=item.id;
-   btn.setAttribute('aria-label',item.label+(item.kbd?'（'+item.kbd+'）':''));
-   btn.title=item.label+(item.kbd?' '+item.kbd:'');
-   if(item.pressed)btn.setAttribute('aria-pressed','false');
+   btn.setAttribute('aria-label',item.label);
+   btn.title=item.label;
+   if(item.tag)btn.setAttribute('aria-pressed','false');
    btn.tabIndex=item.id===rovingId?0:-1;
-   const span=document.createElement('span');span.innerHTML=item.glyph;if(item.style)span.setAttribute('style',item.style);
+   const span=document.createElement('span');
+   span.className='glyph';span.textContent=item.glyph;
+   if(item.style)span.setAttribute('style',item.style);
    btn.appendChild(span);
-   if(item.kbd){const k=document.createElement('span');k.className='kbd';k.textContent=item.kbd;btn.appendChild(k);}
-   btn.addEventListener('mousedown',e=>e.preventDefault());
+   if(item.kbd){
+    const key=item.kbd.slice(-1);
+    const shift=item.kbd.includes('⇧')?'Shift+':'';
+    const hint=apple?item.kbd:'Ctrl+'+shift+key;
+    const k=document.createElement('span');k.className='kbd';k.textContent=hint;
+    btn.appendChild(k);
+    btn.title+=' · '+hint;
+    btn.setAttribute('aria-keyshortcuts','Control+'+shift+key+' Meta+'+shift+key+(item.id==='redo'?' Control+Y':''));
+   }
+   btn.addEventListener('mousedown',e=>{saveSelection();e.preventDefault();});
    btn.addEventListener('click',()=>runCommand(item.id));
-   toolbar.appendChild(btn);
+   group.appendChild(btn);
   }
- });
+  toolbar.appendChild(group);
+ }
 }
 function toolbarButtons(){return [...toolbar.querySelectorAll('.tbtn')];}
 function setRoving(id,focus){
- rovingId=id;
- for(const btn of toolbarButtons())btn.tabIndex=btn.dataset.cmd===id?0:-1;
- if(focus){const btn=toolbar.querySelector('[data-cmd="'+id+'"]');if(btn)btn.focus();}
+ const buttons=toolbarButtons();
+ const target=buttons.find(btn=>btn.dataset.cmd===id&&!btn.disabled)||buttons.find(btn=>!btn.disabled);
+ if(!target)return;
+ rovingId=target.dataset.cmd;
+ for(const btn of buttons)btn.tabIndex=btn===target?0:-1;
+ if(focus)target.focus();
 }
 function onToolbarKeydown(event){
+ if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
  const btns=toolbarButtons().filter(b=>!b.disabled);
  const current=document.activeElement;
  const idx=btns.indexOf(current);
- if(event.key==='Escape'){event.preventDefault();restoreSelection();editor.focus();announce('已返回编辑区。');return;}
+ if(event.key==='Escape'){event.preventDefault();editor.focus();restoreSelection();announce('已返回编辑区。');return;}
  if(idx<0)return;
  let next=null;
  if(event.key==='ArrowRight'||event.key==='ArrowDown')next=btns[(idx+1)%btns.length];
@@ -208,47 +283,47 @@ function currentBlock(node){
 function activeMarks(range){
  const marks=new Set();
  for(const m of INLINE_MARKS){
-  if(markAncestor(range.startContainer,m.tag)&&markAncestor(range.endContainer,m.tag))marks.add(m.id);
+  const mark=markAncestor(range.startContainer,m.tag);
+  if(mark&&mark===markAncestor(range.endContainer,m.tag))marks.add(m.id);
  }
  return marks;
 }
 function syncToolbarState(){
- if(!PARAMS.syncState)return;
- const range=saveSelection();
- const marks=range?(range.collapsed&&pendingMarks.size?pendingMarks:activeMarks(range)):new Set();
+ const range=saveSelection()||lastRange;
+ if(!PARAMS.syncState){updateReadout(range);return;}
+ const marks=range?activeMarks(range):new Set();
+ if(range?.collapsed)for(const id of pendingMarks)marks.add(id);
  const block=range?currentBlock(range.startContainer):null;
+ const blocks=range?blocksInRange(range):[];
  for(const m of INLINE_MARKS){
-  const btn=toolbar.querySelector('[data-cmd="'+m.id+'"]');
-  if(btn)btn.setAttribute('aria-pressed',String(marks.has(m.id)));
+  toolbar.querySelector('[data-cmd="'+m.id+'"]').setAttribute('aria-pressed',String(marks.has(m.id)));
  }
  for(const b of BLOCK_FORMATS){
-  const btn=toolbar.querySelector('[data-cmd="'+b.id+'"]');
-  if(!btn)continue;
-  const on=block&&(b.id==='list'?block.tagName==='UL':block.tagName===b.tag.toUpperCase());
-  btn.setAttribute('aria-pressed',String(!!on));
+  const on=blocks.length>0&&blocks.every(el=>el.tagName===b.tag.toUpperCase());
+  toolbar.querySelector('[data-cmd="'+b.id+'"]').setAttribute('aria-pressed',String(on));
  }
  updateReadout(range,block);
 }
 document.addEventListener('selectionchange',()=>{
  const range=selectionInEditor();
  if(!range)return;
- if(!range.collapsed&&pendingMarks.size)pendingMarks.clear();
+ if(!range.collapsed||range.startContainer!==lastRange?.startContainer||range.startOffset!==lastRange?.startOffset)pendingMarks.clear();
  syncToolbarState();
 });
-
 function textOffsets(range){
  const pre=document.createRange();
  pre.selectNodeContents(editor);pre.setEnd(range.startContainer,range.startOffset);
  const start=pre.toString().length;
- return {start,end:start+range.toString().length};
+ // 上一段末尾和下一段开头的全文偏移相同，光标还要记录靠哪一侧。
+ return {start,end:start+range.toString().length,atStart:range.startOffset===0&&start<editor.textContent.length};
 }
-function restoreOffsets(start,end){
+function restoreOffsets(start,end,atStart=false){
  const walker=document.createTreeWalker(editor,NodeFilter.SHOW_TEXT);
  let node,seen=0,startNode=null,startOff=0,endNode=null,endOff=0;
  while((node=walker.nextNode())){
   const len=node.textContent.length;
-  if(!startNode&&seen+len>=start){startNode=node;startOff=start-seen;}
-  if(seen+len>=end){endNode=node;endOff=end-seen;break;}
+  if(!startNode&&(seen+len>start||(start===end&&!atStart&&seen+len===start))){startNode=node;startOff=start-seen;}
+  if(startNode&&seen+len>=end){endNode=node;endOff=end-seen;break;}
   seen+=len;
  }
  if(!startNode){editor.focus();return;}
@@ -261,7 +336,7 @@ function restoreOffsets(start,end){
 function snapshot(){
  const range=selectionInEditor()||lastRange;
  const off=range?textOffsets(range):{start:0,end:0};
- return {html:editor.innerHTML,start:off.start,end:off.end};
+ return {html:editor.innerHTML,...off};
 }
 function trimHistory(){
  const extra=historyStack.length-PARAMS.historyLimit;
@@ -301,7 +376,7 @@ function applyHistory(entry,label){
  applyingHistory=true;
  editor.innerHTML=entry.html;
  pendingMarks.clear();
- editor.focus();restoreOffsets(entry.start,entry.end);
+ editor.focus();restoreOffsets(entry.start,entry.end,entry.atStart);
  applyingHistory=false;
  updateHistoryButtons();syncToolbarState();
  setStatus(label);announce(label);
@@ -331,7 +406,7 @@ function splitUnwrap(mark,range){
  const parent=mark.parentNode;
  const after=mark.nextSibling;
  parent.insertBefore(selected,after);
- if(tailFrag.textContent||tailFrag.childNodes.length){
+ if(tailFrag.textContent||tailFrag.querySelector('br,img')){
   const tailMark=document.createElement(mark.tagName.toLowerCase());
   if(mark.tagName==='A'){tailMark.href='#';tailMark.dataset.placeholder='true';}
   tailMark.appendChild(tailFrag);parent.insertBefore(tailMark,after);
@@ -351,13 +426,36 @@ function wrapRange(range,tag){
  lastRange=next.cloneRange();
  return el;
 }
+// 在已有标记内部关闭格式时，把光标放到两段标记之间，保留其余嵌套格式。
+function leaveMark(range,mark){
+ const keep=activeMarks(range);
+ keep.delete(mark.id);
+ const current=markAncestor(range.startContainer,mark.tag);
+ const tail=range.cloneRange();
+ tail.setEnd(current,current.childNodes.length);
+ const rest=tail.extractContents();
+ if(rest.textContent||rest.querySelector('br,img')){
+  const after=current.cloneNode(false);
+  after.appendChild(rest);
+  current.after(after);
+ }
+ range.setStartAfter(current);
+ range.collapse(true);
+ if(!current.textContent)current.remove();
+ const remaining=activeMarks(range);
+ for(const id of keep)if(!remaining.has(id)&&id!=='link')pendingMarks.add(id);
+ lastRange=range.cloneRange();
+ restoreSelection();
+}
 function toggleInlineMark(mark){
  restoreSelection();
  const range=selectionInEditor();
  if(!range){announce('先把光标放进编辑区。');editor.focus();return;}
  if(range.collapsed){
   if(mark.tag==='a'){announce('链接需要先选中文字。');setStatus('链接是占位演示：先选中文字再点「链接」。');editor.focus();restoreSelection();return;}
-  if(pendingMarks.has(mark.id))pendingMarks.delete(mark.id);else pendingMarks.add(mark.id);
+  if(markAncestor(range.startContainer,mark.tag))leaveMark(range,mark);
+  else if(pendingMarks.has(mark.id))pendingMarks.delete(mark.id);
+  else pendingMarks.add(mark.id);
   const on=pendingMarks.has(mark.id);
   syncToolbarState();
   setStatus('待输入标记：<strong>'+mark.label+'</strong> '+(on?'已开启，接下来输入的文字会带此格式。':'已关闭。'));
@@ -379,6 +477,10 @@ function toggleInlineMark(mark){
  editor.focus();restoreSelection();syncToolbarState();
 }
 function blocksInRange(range){
+ if(range.collapsed){
+  const block=currentBlock(range.startContainer);
+  return block?[block]:[];
+ }
  const blocks=[...editor.children];
  return blocks.filter(b=>range.intersectsNode(b));
 }
@@ -412,16 +514,25 @@ function setBlockFormat(format){
    }
   }
  }
- restoreOffsets(off.start,off.end);
+ restoreOffsets(off.start,off.end,off.atStart);
  const label=already?'已取消'+format.label+'，恢复为段落。':'已设为'+format.label+'。';
  pushHistory(label);announce(label);
  editor.focus();restoreSelection();syncToolbarState();
 }
 function clearFormatting(){
  restoreSelection();
- const range=selectionInEditor();
+ let range=selectionInEditor();
  if(!range||range.collapsed){announce('先选中要清除格式的文字。');editor.focus();return;}
  const off=textOffsets(range);
+ // extractContents 不会带出完整包围选区的祖先，先把这类标记从两端拆开。
+ for(const mark of INLINE_MARKS){
+  const wrapper=markAncestor(range.startContainer,mark.tag);
+  if(wrapper&&wrapper===markAncestor(range.endContainer,mark.tag)){
+   splitUnwrap(wrapper,range);
+   restoreOffsets(off.start,off.end);
+   range=selectionInEditor();
+  }
+ }
  const frag=range.extractContents();
  frag.querySelectorAll('strong,em,u,code,a').forEach(unwrapElement);
  range.insertNode(frag);
@@ -430,6 +541,7 @@ function clearFormatting(){
  editor.focus();restoreSelection();syncToolbarState();
 }
 function runCommand(id){
+ saveSelection();
  flushTyping();
  if(id!=='undo'&&id!=='redo')pushHistory();
  const mark=INLINE_MARKS.find(m=>m.id===id);
@@ -496,7 +608,7 @@ editor.addEventListener('keydown',event=>{
  else if(mod&&key==='y'){event.preventDefault();redoEdit();}
 });
 
-function updateReadout(range,block){
+function updateReadout(range=selectionInEditor()||lastRange,block=range?currentBlock(range.startContainer):null){
  const text=editor.textContent.replace(/\s+/g,'');
  const selLen=range?range.toString().length:0;
  const blockName=block?({H2:'标题',P:'段落',BLOCKQUOTE:'引用',UL:'列表'}[block.tagName]||block.tagName):'—';
