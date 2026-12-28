@@ -2,9 +2,32 @@
 <style>
 :root{color-scheme:light;--bg:#edf1f4;--panel:#fff;--ink:#26333f;--muted:#5b6b7a;--line:#d7dfe7;--soft:#f4f6f8;--accent:#2d6485;--selected:#e0edf5;--track:#e2e9ef;--thumb:#fff;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181f26;--panel:#242d36;--ink:#edf2f7;--muted:#b0bfcd;--line:#435261;--soft:#303d49;--accent:#a4d5f4;--selected:#344f64;--track:#34414e;--thumb:#344c61}}
-*{box-sizing:border-box}body{margin:0;padding:clamp(12px,4vw,40px);background:var(--bg);color:var(--ink)}main{max-width:760px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:44px}button{cursor:pointer}button:hover{background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,4vw,40px);background:var(--bg);color:var(--ink)}main{max-width:760px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:44px}button{cursor:pointer}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .panel{margin-top:22px;padding:clamp(14px,3vw,24px);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #142b3c0b}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading strong{font-size:22px;letter-spacing:-.025em}.stage{margin:22px 0 12px;padding:20px clamp(40px,8vw,64px) 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}.rail{height:64px;position:relative;display:flex;justify-content:space-between;align-items:center;isolation:isolate}.rail::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;transform:translateY(-50%);border-radius:10px;background:var(--track);border:1px solid var(--line)}.stop{height:10px;width:10px;border-radius:50%;background:var(--muted);position:absolute;left:0;top:50%;transform:translate(-50%,-50%)}.stop:nth-child(2){left:50%}.stop:nth-child(3){left:100%}.stop[data-target=true]{background:var(--accent);box-shadow:0 0 0 4px var(--selected)}.knob{position:absolute;z-index:2;top:50%;left:0;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:var(--thumb);border:2px solid var(--accent);box-shadow:0 5px 12px #101d3026;display:grid;place-items:center;color:var(--accent);cursor:grab;touch-action:none;user-select:none;outline:none}.knob:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.knob[data-dragging=true]{cursor:grabbing;background:var(--selected)}.knob svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}.labels{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted);margin-top:8px}.labels span:first-child{transform:translateX(-30%)}.labels span:last-child{transform:translateX(30%)}.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.choices button{padding-inline:5px;font-size:12px}.controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.field{display:grid;gap:6px;flex:1;min-width:160px;font-size:12px;font-weight:600}.field select{width:100%;min-width:0}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.metrics div{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--soft);min-width:0}.metrics span{display:block;font-size:11px;color:var(--muted)}.metrics strong{font:14px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}.status{font-size:12px;color:var(--muted);margin-top:14px}.curve{width:100%;display:block;height:76px;margin-top:16px;border-bottom:1px solid var(--line);overflow:visible}.curve path{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}.curve line{stroke:var(--muted);stroke-dasharray:3 3;stroke-width:.6}.curve-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
 @media(max-width:380px){.stage{padding-inline:40px}.metrics div{padding:6px}.metrics strong{font-size:12px}.controls button{width:100%}.heading strong{font-size:20px}}
+
+button{
+  --hover-fill:var(--soft);--press-fill:var(--selected);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed=true]{--hover-fill:light-dark(#d4e6f1,#3c5a70);--press-fill:light-dark(#c3deed,#43657e)}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style></head><body><main>
 <header><h1>弹簧停靠 · 手势驱动</h1><p class="hint">三段停靠控制器：拖动、释放、反向切换，观察连续位置与速度。</p></header>
 <section class="panel" aria-labelledby="title"><div class="heading"><div><h2 id="title">停靠状态</h2><p class="hint">以同一动力学状态驱动滑块</p></div><strong id="target-name">平衡</strong></div>

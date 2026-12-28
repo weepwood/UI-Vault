@@ -23,8 +23,8 @@ canvas,.hero{position:absolute;inset:0;width:100%;height:100%;pointer-events:non
 .tools{border-bottom:1px solid var(--line);padding-block:12px}
 .readout{flex:1;min-width:140px;letter-spacing:0;font-weight:500}
 button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:36px;padding:6px 14px;cursor:pointer;font:600 13px system-ui}
-button:hover:enabled,button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.6;cursor:default}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .controls{gap:16px 36px;padding-block:20px}
 .ctl{flex:1;min-width:150px;font-weight:600;font-size:14px}
@@ -40,6 +40,29 @@ input[type=range]{display:block;width:100%;margin:10px 0 0;height:18px;cursor:po
 .hero small{color:#8bf3df}
 .hero p{color:#c8e0f6;letter-spacing:.22em}
 .hero:after{content:"+";position:absolute;top:6%;right:4%;font:24px monospace;color:#fff}
+
+button{
+  --hover-fill:light-dark(#f0f2fd,#2a3045);--press-fill:light-dark(#e3e8fc,#323953);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed=true]{--hover-fill:light-dark(#e7ebff,#313853);--press-fill:light-dark(#d8dfff,#39415f)}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.6;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">FIELD STUDIES　/　01　HALFTONE</p><h1>抖动点阵背景</h1><p class="muted">调小格距让纹理更细。暂停后可逐步切换相位，挑选适合标题的静帧。</p></header>

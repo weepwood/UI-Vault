@@ -44,7 +44,6 @@ input[type="range"]{flex:1;min-width:120px}
 .dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:28px 14px;padding-top:34px}
 .cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
 button.trigger{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer;font-size:15px}
-button.trigger:hover{background:var(--soft)}
 .cell .cap{font-size:13px;color:var(--muted)}
 .tip{position:fixed;left:var(--tip-x,0px);top:var(--tip-y,0px);width:max-content;max-width:min(240px,calc(100vw - 20px));background:var(--tip);color:#fff;border-radius:7px;padding:8px 12px;font-size:13px;line-height:1.5;z-index:5;box-shadow:0 4px 16px #0002;opacity:1;transition:opacity 120ms ease,display 120ms allow-discrete}
 .tip[hidden]{display:none;opacity:0;pointer-events:none}
@@ -63,6 +62,34 @@ li.per .st.on{color:var(--accent);font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act,button.trigger{
+  --hover-fill:#f2f6ff;--press-fill:#e6efff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
+@media (prefers-color-scheme: dark){
+  button.act,button.trigger{--hover-fill:#2b3a4d;--press-fill:#30425a}
+  button.act[aria-pressed="true"]{--hover-fill:#293e5a;--press-fill:#304960}
+}
+@media (hover: hover){
+  button.act:not(:disabled):hover,button.trigger:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button.act:not(:disabled):active,button.trigger:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.act:disabled,button.trigger:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act,button.trigger{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act,button.trigger{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

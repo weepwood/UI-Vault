@@ -18,7 +18,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .bar .item .lb{transition:opacity .18s ease}
 .bar.closed .item .lb{opacity:0}
 .bar .item[aria-pressed="true"]{background:var(--pill);color:var(--ink);font-weight:600}
-.bar .item:hover{color:var(--ink)}
 .bar .sp{flex:1}
 .toggle{align-self:flex-start}
 .stage{flex:1;padding:20px;overflow:hidden}
@@ -31,6 +30,20 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .bar.opening .item:nth-child(6){animation-delay:.15s}
 @keyframes in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.bar{transition:none}.bar .item .lb{transition:none}.bar.opening .item{animation:none}}
+
+.bar .item{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .bar .item:not(:disabled):hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+}
+.bar .item:not(:disabled):active{color:var(--ink);box-shadow:inset 0 0 0 2px var(--accent)}
+.bar .item:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .bar .item{min-width:44px;min-height:44px}
+  .bar.closed .item{margin-inline:-3px}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>弹跳侧边栏</h1><p class="muted">图标侧边栏弹性展开与收起，菜单项在展开时交错入场</p></header>

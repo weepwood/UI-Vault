@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Window} from 'happy-dom';
 import {contrastRatio} from '../scripts/lib/contrast.mjs';
+import {prepare} from './helpers/selected-fixtures.mjs';
 
 // 固定第 24 批名单，改写某个按钮的基础样式后仍要验证它。
 const family = `
@@ -17,8 +18,8 @@ const hex = value => value.replace(/^#([a-f\d])([a-f\d])([a-f\d])$/i, '#$1$1$2$2
 const dynamic = new Set(['adaptive-stepper', 'animated-pagination', 'bottom-sheet', 'floating-action-menu', 'sortable-drag-list',
   'expandable-search', 'split-flap-display', 'swipe-actions-list', 'toast-stack', 'typing-text']);
 
-function openDemo(t, name, {theme = 'light', touch = false, reduced = false, run = dynamic.has(name)} = {}) {
-  const window = new Window({width: touch ? 320 : 1280, settings: {
+function openDemo(t, name, {theme = 'light', touch = false, reduced = false, run = dynamic.has(name), width = touch ? 320 : 1280} = {}) {
+  const window = new Window({width, settings: {
     navigator: {maxTouchPoints: touch ? 1 : 0},
     device: {prefersColorScheme: theme, prefersReducedMotion: reduced ? 'reduce' : 'no-preference'}
   }});
@@ -27,11 +28,12 @@ function openDemo(t, name, {theme = 'light', touch = false, reduced = false, run
   const {document} = window;
   // Happy DOM 没有指针状态，也不能计算 light-dark()。只替换这两项，保留层叠、媒体查询和禁用判断。
   const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '').replace(/<style>[\s\S]*?<\/style>/g, css => css
-    .replaceAll(':hover', '[data-hover]').replaceAll(':active', '[data-active]')
+    .replaceAll('@media(', '@media (').replaceAll(':hover', '[data-hover]').replaceAll(':active', '[data-active]')
     .replace(/light-dark\((#[\da-f]+),(#[\da-f]+)\)/gi, theme === 'dark' ? '$2' : '$1'));
   document.write(markup);
   document.close();
   if (run) window.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  else if (motionControls[name] || toolbarControls[name]) prepare(name, document, new Map(), html);
   const get = selector => document.querySelector(selector);
   if (name === 'bottom-sheet') get('#openBtn').click();
   if (name === 'expandable-search') {
@@ -164,4 +166,286 @@ test('点状模式在通知清零后仍可辨识，关闭后恢复默认描边',
   toggle.click();
   assert.equal(toggle.getAttribute('aria-pressed'), 'false');
   assert.equal(style(toggle).boxShadow, rest);
+});
+
+// 第 31 批。逐个锁定操作键和原位反馈控件，避免只测到静态按钮而漏掉动态列表。
+const motionControls = {
+  'animated-alert-banner': ['.btn', '.banner .x'],
+  'animated-color-selector': ['.trigger,.fmt', '.swatch'],
+  'animated-hero-section': ['.cta,.ghost,.replay'],
+  'animated-tooltip-people': ['', '.person'],
+  'avatar-group-motion': ['.avatar,.more'],
+  'bento-grid-layout': ['#focusBtn,#cleanBtn'],
+  'bounce-sidebar': ['', '.item[aria-pressed],.toggle'],
+  'bouncy-accordion': ['', '.head'],
+  'calendar-heatmap': ['#enlarge', 'button.cell'],
+  'calendar-picker': ['.navbtn', '.day'],
+  'combobox-search': ['.empty button', '.chev,.opt'],
+  'cylinder-carousel': ['.switch button,.arrow', '.dot'],
+  'data-table-sortable': ['.pgbtn', '.sortbtn,.row-pick'],
+  'date-range-picker': ['.navbtn,.preset', '.day'],
+  'file-tree': ['', '.row'],
+  'glare-hover': ['', '.glare-card'],
+  'image-viewer-lightbox': ['.lbbtn', '.navbtn,.thumb'],
+  'loaders-collection': ['.btn,.copy'],
+  'magnetic-button': ['', '.magnet'],
+  'mega-footer-section': ['.sub button,.top-btn'],
+  'morphing-modal': ['.actions button', '.trigger'],
+  'multi-select-tags': ['', '.opt,.chip button'],
+  'preview-rail': ['.nav', '.thumb'],
+  'pricing-page-section': ['.cta,.buy,.buy.solid', '.switch,.qa button'],
+  'pricing-toggle': ['', '.seg button'],
+  'shader-background': ['#playBtn,#palGroup button'],
+  'shared-layout-background': ['', '.seg button,.menu button'],
+  'text-highlighter': ['.btn'],
+  'theme-toggle-motion': ['#system', '.switch'],
+  'wave-reveal': ['.btn', '.seg button']
+};
+
+// 第 32 批。第一组选择器是操作键，第二组保持脚本定位或浮层锚点。
+const toolbarControls = {
+  'adjustable-property-inspector': ['.tabs button,.reset,.top-actions button'],
+  'advanced-setting-disclosure': ['#confirm'],
+  'anchored-overlays': ['.popover footer button', '#open,#tip'],
+  'canvas-alignment-workbench': ['button'],
+  'contextual-floating-toolbar': ['.board-head button,.toolbar button', '.tile'],
+  'directional-material-swatch': ['button'],
+  'dither-background': ['button'],
+  'draft-save-conflict': ['button'],
+  'draggable-event-timeline': ['.controls button', 'button.card'],
+  'editor-selection-motion': ['button:not(.object)', 'button.object'],
+  'editorial-composition-study': ['button'],
+  'file-selection-queue': ['#demo,#queue button[data-id]'],
+  'flow-allocation': ['button:not(.node)', 'button.node'],
+  'form-controls': ['button'],
+  'heatwave-background': ['button'],
+  'hierarchy-resource-tree': ['button'],
+  'job-recovery-panel': ['button'],
+  'linked-activity-timeline': ['button'],
+  'luminous-flow-field': ['button'],
+  'magnetic-view-switcher': ['', '.magnet'],
+  'marquee-loop': ['button'],
+  'meteors-background': ['button'],
+  'refractive-glass-panel': ['button'],
+  'shared-element-motion': ['#reset', '.card-toggle'],
+  'spring-detent-slider': ['button'],
+  'tilt-card': ['button'],
+  'timeline-range-selector': ['button'],
+  'transfer-picker': ['.tools button,#available .action,#chosen .action'],
+  'visual-comparison-slider': ['button'],
+  'zone-planner': ['.cities button,.date button,#best,#copy']
+};
+const wideFocus = ['dither-background', 'heatwave-background', 'meteors-background', 'flow-allocation', 'transfer-picker', 'zone-planner'];
+const controlFamilies = [[31, motionControls], [32, toolbarControls]];
+
+function motionDemo(t, name, options) {
+  const demo = openDemo(t, name, options);
+  const {get, buttons} = demo;
+  const [actions, fixed] = motionControls[name] ?? toolbarControls[name];
+  const selectors = [actions, fixed].filter(Boolean).join(',');
+  for (const selector of selectors.split(',')) {
+    assert.ok(get(selector), name + ' ' + selector);
+  }
+  if (name === 'anchored-overlays') get('#popover').hidden = false;
+  if (name === 'contextual-floating-toolbar') get('#toolbar').hidden = false;
+  if (name === 'draggable-event-timeline') get('button.card').style.transform = 'scale(.87)';
+  if (name === 'flow-allocation') get('button.node').style.setProperty('--shift', '-50%');
+  if (name === 'magnetic-view-switcher') {
+    for (const button of buttons) button.style.setProperty('--x', '3px');
+  }
+  if (name === 'animated-color-selector') {
+    get('#palwrap').classList.add('open');
+    get('#palwrap').inert = false;
+    get('#palwrap').removeAttribute('aria-hidden');
+  }
+  if (name === 'image-viewer-lightbox') get('#lb').classList.add('open');
+  if (name === 'combobox-search') get('#field').classList.add('open');
+  if (name === 'magnetic-button') get('#magnet').style.transform = 'translate(12px, 6px)';
+  if (name === 'preview-rail') assert.equal(get('#rail').children.length, 6);
+  for (const button of buttons) {
+    button.disabled = false;
+    assert.ok(button.matches(selectors), name + ' ' + button.className);
+  }
+  function expose(button) {
+    if (name !== 'morphing-modal') return;
+    const open = button.matches('.actions button');
+    get('#morph').classList.toggle('open', open);
+    get('#form').inert = !open;
+    get('#form').setAttribute('aria-hidden', String(!open));
+    get('#trigger').inert = open;
+  }
+  return {...demo, expose, moves: button => Boolean(actions && button.matches(actions))};
+}
+
+function feedback(css) {
+  const {backgroundColor, borderColor, boxShadow, filter, color, opacity} = css;
+  return {backgroundColor, borderColor, boxShadow, filter, color, opacity};
+}
+
+for (const [batch, controls] of controlFamilies) for (const theme of ['light', 'dark']) {
+  test('第 ' + batch + ' 批动效按钮悬停、按压、松开和禁用均保留选中及定位 · ' + theme, t => {
+    assert.equal(Object.keys(controls).length, 30);
+    for (const name of Object.keys(controls)) {
+      const {buttons, expose, style, moves} = motionDemo(t, name, {theme});
+      for (const button of buttons) {
+        const label = name + ' ' + (button.id || button.className || button.textContent);
+        expose(button);
+        const css = style(button);
+        const surface = name === 'magnetic-view-switcher' ? style(button.querySelector('.face')) : css;
+        const geometry = () => [css.transform, surface.transform, css.width, css.height, css.flexBasis, css.position];
+        for (const pressed of button.hasAttribute('aria-pressed') ? ['false', 'true'] : [null]) {
+          if (pressed !== null) button.setAttribute('aria-pressed', pressed);
+          button.focus();
+          assert.equal(css.outlineWidth, wideFocus.includes(name) ? '3px' : '2px', label);
+          assert.equal(css.outlineStyle, 'solid', label);
+          const rest = feedback(surface), position = geometry();
+          const locked = button.getAttribute('aria-disabled') === 'true';
+          const check = () => {
+            if (!moves(button)) assert.deepEqual(geometry(), position, label);
+            if (locked) assert.deepEqual(feedback(surface), rest, label);
+            else if (button.textContent.trim() && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(surface.backgroundColor)) {
+              assert.ok(contrastRatio(hex(surface.color), hex(surface.backgroundColor)) >= 4.5, label + ' ' + surface.color + ' / ' + surface.backgroundColor);
+            }
+          };
+          button.dataset.hover = '';
+          check();
+          const hover = feedback(surface);
+          if (!locked) assert.notDeepEqual(hover, rest, label);
+          if (moves(button)) {
+            if (!button.matches('.avatar')) assert.notEqual(hover.backgroundColor, rest.backgroundColor, label);
+            assert.match(css.transition, /transform 160ms/, label);
+            assert.equal(css.transform, button.matches('.avatar') ? 'translateY(-6px) scale(1.08)' : 'translateY(-1px)', label);
+          }
+          button.dataset.active = '';
+          check();
+          if (!locked) assert.notDeepEqual(feedback(surface), hover, label);
+          if (moves(button)) {
+            if (!button.matches('.avatar')) assert.notEqual(css.backgroundColor, hover.backgroundColor, label);
+            assert.equal(css.transform, 'translateY(1px) scale(.97)', label);
+            assert.equal(css.transitionDuration, '120ms', label);
+            assert.match(css.boxShadow, /inset/, label);
+          }
+          delete button.dataset.active;
+          assert.deepEqual(feedback(surface), hover, label);
+          delete button.dataset.hover;
+          assert.deepEqual(feedback(surface), rest, label);
+          assert.deepEqual(geometry(), position, label);
+          button.blur();
+          button.disabled = true;
+          const disabled = feedback(surface), disabledPosition = geometry();
+          button.dataset.hover = '';
+          button.dataset.active = '';
+          assert.deepEqual(feedback(surface), disabled, label);
+          assert.deepEqual(geometry(), disabledPosition, label);
+          assert.equal(css.cursor, 'not-allowed', label);
+          assert.equal(css.transition, 'opacity 220ms', label);
+          // 日历禁用日期已有专门的文字色和删除线，不再叠加透明度。
+          if (!button.matches('.day')) assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
+          delete button.dataset.hover;
+          delete button.dataset.active;
+          button.disabled = false;
+        }
+      }
+    }
+  });
+}
+
+for (const [batch, controls] of controlFamilies) for (const reduced of [false, true]) {
+  test('第 ' + batch + ' 批触控无悬停残留，操作键至少 44px 且按下不缩小 · ' + (reduced ? '减少动效' : '正常动效'), t => {
+    for (const name of Object.keys(controls)) {
+      const {buttons, expose, style, moves} = motionDemo(t, name, {touch: true, reduced});
+      for (const button of buttons) {
+        const label = name + ' ' + (button.id || button.className || button.textContent);
+        expose(button);
+        const css = style(button);
+        const surface = name === 'magnetic-view-switcher' ? style(button.querySelector('.face')) : css;
+        const rest = feedback(surface), transform = css.transform;
+        button.dataset.hover = '';
+        assert.deepEqual(feedback(surface), rest, label);
+        assert.equal(css.transform, transform, label);
+        button.dataset.active = '';
+        if (button.getAttribute('aria-disabled') === 'true') assert.deepEqual(feedback(surface), rest, label);
+        else assert.notDeepEqual(feedback(surface), rest, label);
+        if (moves(button)) {
+          assert.ok(parseFloat(css.minHeight) >= 44 && parseFloat(css.minWidth) >= 44, label);
+          assert.equal(css.transform, reduced ? 'none' : 'translateY(1px) scale(1)', label);
+        } else assert.equal(css.transform, transform, label);
+        if (reduced) assert.equal(css.transition, 'none', label);
+      }
+    }
+  });
+}
+
+test('第 31 批日历脚本选中后，今天、区间、端点和预设在两种主题下仍可读', t => {
+  for (const theme of ['light', 'dark']) {
+    for (const name of ['calendar-picker', 'date-range-picker']) {
+      const {get, style} = openDemo(t, name, {theme, run: true, reduced: true, width: 768});
+      const range = name === 'date-range-picker';
+      get(range ? '[data-preset="next7"]' : '.day.today').click();
+      const selectors = range ? ['.preset.on', '.day.today.endpoint', '.day.inrange', '.day.endpoint:not(.today)'] : ['.day.today.selected'];
+      for (const selector of selectors) {
+        const button = get(selector);
+        assert.ok(button, selector);
+        const css = style(button);
+        const rest = css.backgroundColor;
+        button.dataset.hover = '';
+        const hover = css.backgroundColor;
+        button.dataset.active = '';
+        const down = css.backgroundColor;
+        assert.equal(new Set([rest, hover, down]).size, 3, selector);
+        for (const fill of [rest, hover, down]) {
+          assert.ok(contrastRatio(hex(css.color), hex(fill)) >= 4.5, selector + ' ' + fill);
+        }
+        assert.equal(css.transition, 'none', selector);
+        assert.equal(css.transform || 'none', 'none', selector);
+        if (button.matches('.today')) assert.match(css.boxShadow, /1.5px/, selector);
+      }
+    }
+  }
+});
+
+test('第 31 批箭头键切换分段、菜单和缩略图，按压不影响指示层定位与键盘焦点', t => {
+  for (const [name, selector, key] of [
+    ['shared-layout-background', '.seg', 'ArrowRight'],
+    ['shared-layout-background', '.menu', 'ArrowDown'],
+    ['preview-rail', '.rail', 'ArrowRight']
+  ]) {
+    const {window, get, style} = openDemo(t, name, {run: true, width: 768});
+    const current = get(selector + ' button[aria-pressed="true"]');
+    const next = current.nextElementSibling;
+    current.focus();
+    next.dataset.active = '';
+    current.dispatchEvent(new window.KeyboardEvent('keydown', {key, bubbles: true}));
+    assert.equal(current.getAttribute('aria-pressed'), 'false', selector);
+    assert.equal(next.getAttribute('aria-pressed'), 'true', selector);
+    assert.ok(window.document.activeElement === next, selector);
+    assert.match(style(next).boxShadow, /inset/, selector);
+    assert.equal(style(next).transform || 'none', 'none', selector);
+    const width = style(next).flexBasis;
+    delete next.dataset.active;
+    assert.equal(style(next).flexBasis, width, selector);
+    assert.equal(style(next).outlineStyle, 'solid', selector);
+  }
+});
+
+test('第 32 批保留键盘焦点的 aria-disabled 按钮不响应指针，解除锁定后恢复', t => {
+  for (const [name, selector] of [
+    ['canvas-alignment-workbench', '#out'], ['draft-save-conflict', '#save'],
+    ['job-recovery-panel', '#run'], ['luminous-flow-field', '#play']
+  ]) {
+    const {get, style, window} = motionDemo(t, name);
+    const button = get(selector);
+    button.focus();
+    button.setAttribute('aria-disabled', 'true');
+    const css = style(button), locked = feedback(css);
+    button.dataset.hover = '';
+    button.dataset.active = '';
+    assert.deepEqual(feedback(css), locked, name);
+    assert.equal(css.transform || 'none', 'none', name);
+    assert.equal(css.cursor, 'not-allowed', name);
+    assert.equal(css.outlineStyle, 'solid', name);
+    assert.ok(window.document.activeElement === button, name);
+    button.setAttribute('aria-disabled', 'false');
+    assert.equal(css.transform, 'translateY(1px) scale(.97)', name);
+  }
 });

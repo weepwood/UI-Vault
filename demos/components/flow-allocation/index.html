@@ -17,7 +17,7 @@ header svg{color:var(--ink);width:40px}
 button,summary{cursor:pointer;font:inherit;color:inherit}
 button{border:1px solid var(--line);border-radius:6px;background:var(--base);font-weight:550;padding:8px 14px;min-height:41px}
 button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-button:hover{box-shadow:inset 0 0 0 1px currentColor}
+
 :focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 .period{gap:6px}
 .facts{padding:15px 0 24px}
@@ -61,6 +61,34 @@ tfoot{font-weight:700}
 @media(prefers-color-scheme:dark){
  :root{color-scheme:dark;--paper:#0c1f24;--ink:#e1f5f6;--label:#b4cbd0;--line:#4e686b;--base:#122c31;--a:#60d7b7;--b:#759ef3;--c:#f1a060;--focus:#f5ba68}
  #water path{mix-blend-mode:screen}
+}
+
+/* 节点位置与流线对齐，按压不改变位移。 */
+button:not(.node){
+  --hover-fill:light-dark(#e8f2f2,#1a3c41);--press-fill:light-dark(#d9e9e9,#23494f);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed=true]{--hover-fill:light-dark(#0d252b,#eefafa);--press-fill:light-dark(#071e23,#ffffff)}
+.node{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  button:not(.node):not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:currentColor;
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .node:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+button:not(.node):not(:disabled):active{
+  background-color:var(--press-fill);border-color:currentColor;
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.node:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor}
+button:not(.node):disabled,.node:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button:not(.node){min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  button:not(.node){transform:none!important}
 }
 </style>
 </head>

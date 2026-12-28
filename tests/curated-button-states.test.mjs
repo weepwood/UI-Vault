@@ -66,8 +66,8 @@ function mount(t, name, {touch = false, reduced = false, theme = 'light'} = {}) 
   const sheet = document.querySelector('style');
   const rules = sheet.textContent;
   function syncMotion() {
-    if (!rules.includes('body:has(#reduceGroup ')) return;
-    sheet.textContent = rules.replace(/body:has\((#reduceGroup [^)]+)\)/g, (_, selector) =>
+    if (!rules.includes('body:has(#reduce')) return;
+    sheet.textContent = rules.replace(/body:has\((#reduce[^)]+)\)/g, (_, selector) =>
       document.body.querySelector(selector) ? 'body' : 'body[data-no-match]');
   }
   syncMotion();
@@ -407,6 +407,141 @@ test('第 29 批页面内手动减少动效也关闭按钮位移和过渡', t =>
     }
   }
   assert.equal(switches, 8);
+});
+
+// 第 30 批。27 个操作键模板和 3 个同类的绿色圆角按钮模板。
+const roundedActions = `
+  accordion character-mix chart-brush chess flip-grid go-game meter month-calendar online-course
+  order-timeline palette-context password-input scroll-reveal search-suggest secondhand-inspection
+  slider split-text stepper sticky-card-stack tabs tag-input telehealth tilt time-input tooltip
+  treegrid video-dialog wizard word-reveal xiangqi
+`.trim().split(/\s+/).map(id => id + '-lab');
+
+function actionButtons(document, name) {
+  const selector = {
+    'month-calendar-lab': 'button:not(.event-bar):not(.more-btn)',
+    'order-timeline-lab': 'button:not(.node-btn)',
+    'search-suggest-lab': 'button'
+  }[name] ?? 'button.act,button.chip,.step-btn,.player-bar button,.chips button,button.trigger';
+  const controls = [...document.querySelectorAll(selector)];
+  assert.ok(controls.length > 0, name);
+  return controls;
+}
+
+for (const theme of ['light', 'dark']) {
+  test('第 30 批操作键与筛选键的焦点、选中、悬停、按压和禁用 · ' + theme, t => {
+    assert.equal(new Set(roundedActions).size, 30);
+    for (const name of roundedActions) {
+      const {document, style} = mount(t, name, {theme});
+      for (const button of actionButtons(document, name)) {
+        const label = name + ' ' + (button.id || button.textContent);
+        const fixed = button.matches('.step-btn,#visibility-toggle');
+        const css = style(button);
+        for (const pressed of button.hasAttribute('aria-pressed') ? ['false', 'true'] : [null]) {
+          if (pressed !== null) button.setAttribute('aria-pressed', pressed);
+          button.disabled = true;
+          const colors = () => [css.color, css.backgroundColor, css.borderColor, css.boxShadow];
+          const disabled = colors();
+          button.disabled = false;
+          button.focus();
+          assert.match(css.outlineWidth, /^[23]px$/, label);
+          assert.equal(css.outlineStyle, 'solid', label);
+          assert.match(css.transition, /transform 160ms/, label);
+          const rest = css.backgroundColor;
+          button.dataset.hover = '';
+          const hover = css.backgroundColor;
+          assert.notEqual(hover, rest, label);
+          assert.equal(css.transform, fixed ? 'none' : 'translateY(-1px)', label);
+          assert.ok(contrastRatio(hex(css.color), hex(hover)) >= 4.5, label + ' hover ' + css.color + ' / ' + hover);
+          button.dataset.active = '';
+          assert.notEqual(css.backgroundColor, hover, label);
+          assert.ok(contrastRatio(hex(css.color), hex(css.backgroundColor)) >= 4.5, label + ' active ' + css.color + ' / ' + css.backgroundColor);
+          assert.equal(css.transform, fixed ? 'none' : 'translateY(1px) scale(.97)', label);
+          assert.equal(css.transitionDuration, '120ms', label);
+          assert.match(css.boxShadow, /inset/, label);
+          delete button.dataset.active;
+          assert.equal(css.backgroundColor, hover, label);
+          button.dataset.active = '';
+          button.disabled = true;
+          assert.deepEqual(colors(), disabled, label);
+          assert.equal(css.transform || 'none', 'none', label);
+          assert.equal(css.cursor, 'not-allowed', label);
+          assert.ok(Number(css.opacity) > 0 && Number(css.opacity) < 1, label);
+          assert.equal(css.transition, 'opacity 220ms', label);
+          delete button.dataset.hover;
+          delete button.dataset.active;
+        }
+      }
+    }
+  });
+}
+
+for (const reduced of [false, true]) {
+  test('第 30 批触控目标至少 44px，按下不缩小 · ' + (reduced ? '减少动效' : '正常动效'), t => {
+    for (const name of roundedActions) {
+      const {document, style} = mount(t, name, {touch: true, reduced});
+      for (const button of actionButtons(document, name)) {
+        const label = name + ' ' + (button.id || button.textContent);
+        button.disabled = false;
+        const css = style(button);
+        assert.ok(parseFloat(css.minHeight) >= 44 && parseFloat(css.minWidth) >= 44, label);
+        const rest = css.backgroundColor;
+        button.dataset.hover = '';
+        assert.equal(css.backgroundColor, rest, label);
+        assert.equal(css.transform || 'none', 'none', label);
+        button.dataset.active = '';
+        assert.notEqual(css.backgroundColor, rest, label);
+        assert.equal(css.transform, reduced || button.matches('.step-btn,#visibility-toggle') ? 'none' : 'translateY(1px) scale(1)', label);
+        if (reduced) assert.equal(css.transition, 'none', label);
+      }
+    }
+  });
+}
+
+test('第 30 批手动减少动效立即关闭按压位移，保留颜色和焦点', t => {
+  for (const name of ['split-text-lab', 'stepper-lab', 'sticky-card-stack-lab']) {
+    const {document, style, syncMotion} = mount(t, name);
+    const toggle = document.querySelector('#reducedBtn,#reduced-toggle');
+    toggle.setAttribute('aria-pressed', 'true');
+    syncMotion();
+    toggle.focus();
+    const css = style(toggle);
+    const rest = css.backgroundColor;
+    toggle.dataset.active = '';
+    assert.notEqual(css.backgroundColor, rest, name);
+    assert.equal(css.transition, 'none', name);
+    assert.equal(css.transform, 'none', name);
+    assert.equal(css.outlineStyle, 'solid', name);
+  }
+});
+
+test('第 30 批棋盘、日历、刻度和列表原位反馈不覆盖定位，锁定时不响应', t => {
+  const controls = {
+    accordion: '.acc-btn', tabs: '.tab', 'character-mix': '.swatch', 'palette-context': '.role-row',
+    xiangqi: '.cell', 'go-game': '.point', 'month-calendar': '.more-btn,.event-bar',
+    'online-course': '.lesson', telehealth: '.doctor', 'order-timeline': '.node-btn',
+    'tag-input': '.rm', slider: '.tick-label', wizard: '.step-dot'
+  };
+  for (const [id, selector] of Object.entries(controls)) {
+    const {document, style} = mount(t, id + '-lab');
+    const buttons = document.querySelectorAll(selector);
+    assert.ok(buttons.length, id);
+    for (const node of buttons) {
+      const surface = style(node.querySelector('.n') ?? node);
+      const position = () => [style(node).transform, style(node).position, style(node).width, style(node).height];
+      const signal = () => [surface.boxShadow, surface.filter];
+      const rest = signal(), geometry = position();
+      node.dataset.hover = '';
+      assert.deepEqual(position(), geometry, id);
+      const hover = signal();
+      node.dataset.active = '';
+      assert.notDeepEqual(signal(), hover, id);
+      assert.deepEqual(position(), geometry, id);
+      if (node.matches('.tab,.acc-btn,.step-dot')) node.setAttribute('aria-disabled', 'true');
+      else node.disabled = true;
+      assert.deepEqual(signal(), rest, id);
+    }
+  }
 });
 
 test('预约时段、服务选项和步进键保持原位，按压加深内描边，禁用时不覆盖原样式', t => {

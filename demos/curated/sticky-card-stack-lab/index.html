@@ -98,6 +98,32 @@ footer a{color:var(--accent)}
 
 /* 预览优先 */
 .embedded main{padding:10px}.embedded main>h1,.embedded main>.sub{display:none}.embedded main>.grid{grid-template-columns:minmax(0,1fr)}.embedded main>.grid>section:nth-child(2){order:-1;min-width:0;padding:10px}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act{
+  --hover-fill:#f2f6ff;--press-fill:#e6efff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
+button.primary{--hover-fill:#0c4dbf;--press-fill:#093d9a}
+@media (hover: hover){
+  button.act:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button.act:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act{min-width:44px;min-height:44px;--press-scale:1}
+}
+body:has(#reducedBtn[aria-pressed="true"]) button.act{transform:none!important;transition:none!important}
+@media (prefers-reduced-motion: reduce){
+  button.act{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

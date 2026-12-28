@@ -24,6 +24,29 @@ button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#1229
 .prog i{display:block;height:100%;width:100%;transform:scaleX(.68);transform-origin:left center;background:var(--accent);border-radius:99px;transition:transform .5s ease}
 @media (max-width:620px){.bento{grid-template-columns:repeat(2,1fr)}.big{grid-column:span 2}.wide{grid-column:span 2}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+
+button{
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed="true"]{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>便当网格</h1><p class="muted">大小不一的功能格拼成一面信息墙，主次靠面积说话</p></header>

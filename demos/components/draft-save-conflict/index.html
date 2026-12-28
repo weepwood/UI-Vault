@@ -11,7 +11,7 @@ h1,h2,p,pre{margin:0}h1{font-size:clamp(25px,5vw,40px);line-height:1.16;margin:5
 textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px}
 textarea{width:100%;min-height:148px;resize:vertical;padding:10px 12px;line-height:1.65}
 button{min-height:44px;cursor:pointer;font-size:13px;font-weight:650;padding:6px 12px}
-button:hover:not([aria-disabled=true]){border-color:var(--accent)}button[aria-disabled=true]{color:var(--quiet);cursor:default}
+button[aria-disabled=true]{color:var(--quiet);cursor:default}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
 button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #notice{font-size:13px;flex:1 1 190px;color:var(--quiet)}#notice[data-phase="conflict"],#notice[data-phase="error"]{color:var(--warn);font-weight:650}
@@ -19,6 +19,30 @@ button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px so
 #conflict pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0}#conflict .toolbar{justify-content:start}
 details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;min-height:44px;display:list-item;padding-top:9px;font-size:13px}
 details .toolbar{justify-content:start}[hidden]{display:none!important}
+
+button{
+  --hover-fill:var(--paper);--press-fill:light-dark(#dae5f1,#394554);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:light-dark(#1f426c,#bfdaff);--press-fill:light-dark(#193857,#d6e7ff)}
+@media (hover: hover){
+  button:not(:disabled):not([aria-disabled="true"]):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):not([aria-disabled="true"]):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+button[aria-disabled=true]{cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="kicker">可复用交互 / 保存反馈</p><h1>草稿保存与冲突处理</h1><p class="note">编辑一段素材说明，观察保存回执、失败重试与另一端改动。</p></header>

@@ -45,8 +45,6 @@ input[type="range"]{flex:1;min-width:120px}
 .chip{display:inline-flex;align-items:center;gap:2px;background:#e8f0fe;border:1px solid #b9d0fb;color:var(--ink);border-radius:999px;padding:2px 4px 2px 12px;font-size:14px;min-height:32px}
 .chip.over{border-style:dashed;border-color:var(--warn);background:#fdf0e0}
 .chip .rm{flex:none;width:24px;height:24px;border:none;border-radius:50%;background:transparent;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;padding:0}
-.chip .rm:hover{background:#d3e0fd;color:var(--ink)}
-.chip.over .rm:hover{background:#f5ddba}
 .chip .overmark{color:var(--warn);font-weight:700;font-size:12px}
 #tag-input{flex:1;min-width:140px;border:none;font-size:15px;padding:6px 4px;background:transparent;color:var(--ink)}
 #tag-input:focus-visible{outline:none}
@@ -56,6 +54,31 @@ input[type="range"]{flex:1;min-width:120px}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act{
+  --hover-fill:#f2f6ff;--press-fill:#e6efff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+@media (hover: hover){
+  button.act:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button.rm:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink)}
+}
+button.act:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.rm:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
+button.act:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

@@ -32,14 +32,12 @@ h1{font-size:28px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:1
 button{font:inherit;color:inherit;cursor:pointer}
 button.act{border:1px solid transparent;border-radius:6px;background:transparent;padding:5px 12px;min-height:30px}
 button.act[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--accent);font-weight:600}
-button.act:hover{color:var(--accent)}
 button:focus-visible,summary:focus-visible,.panel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .muted{color:var(--muted);font-size:12px}
 .tab-scroll{overflow-x:auto;border-bottom:1px solid var(--line);padding:0 22px}
 .tablist{display:grid;grid-template-columns:repeat(5,minmax(96px,1fr));position:relative;min-width:480px;--active-index:0}
 .tablist::after{content:"";position:absolute;bottom:0;left:0;width:20%;height:2px;background:var(--accent);transform:translateX(calc(var(--active-index)*100%));transition:transform 220ms cubic-bezier(.2,.75,.25,1);pointer-events:none}
 button.tab{min-height:48px;border:0;background:transparent;padding:10px 12px;font-size:14px;color:var(--muted)}
-button.tab:hover{background:var(--soft)}
 button.tab[aria-selected=true]{color:var(--accent);font-weight:650}
 button.tab[aria-disabled=true]{cursor:not-allowed;opacity:.64}
 button.tab:focus-visible{outline-offset:-4px;border-radius:6px}
@@ -62,6 +60,37 @@ button.tab.focused:focus{outline:2px dashed var(--warn);outline-offset:-4px;bord
 footer{margin-top:24px;color:var(--muted);font-size:12px}a{color:var(--accent)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;scroll-behavior:auto!important}}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act{
+  --hover-fill:#f2f6ff;--press-fill:#e6efff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
+@media (prefers-color-scheme: dark){
+  button.act{--hover-fill:#2b3a4d;--press-fill:#30425a}
+  button.act[aria-pressed="true"]{--hover-fill:#293e5a;--press-fill:#304960}
+}
+@media (hover: hover){
+  button.act:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button.act:not(:disabled):hover{color:var(--accent)}
+  button.tab:not([aria-disabled="true"]):not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent);background:var(--soft);color:var(--ink)}
+}
+button.act:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.tab:not([aria-disabled="true"]):not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
+button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

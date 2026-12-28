@@ -11,7 +11,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .panel{container-type:inline-size;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left}
-.trigger:hover{border-color:var(--accent)}
 .trigger .dot{width:30px;height:30px;border-radius:50%;background:var(--sel,#e5484d);flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.12);transition:background .25s ease}
 .trigger .name{font-weight:700;font-size:16px}
 .trigger .hex{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -23,12 +22,10 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .palette{--gap:clamp(8px,3cqi,12px);--diameter:min(52px,calc((100cqi - 4 * var(--gap) - 16px) / 5));position:relative;display:grid;grid-template-columns:repeat(5,var(--diameter));gap:var(--gap);justify-content:center;padding:18px 8px 8px}
 .swatch{width:var(--diameter);height:var(--diameter);border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.12);opacity:0;transform:scale(.5);transition:opacity .25s ease,transform .38s cubic-bezier(.34,1.9,.4,1)}
 .palwrap.open .swatch{opacity:1;transform:scale(1)}
-.swatch:hover{filter:brightness(1.08)}
 .marker{position:absolute;left:0;top:0;width:calc(var(--diameter) + 8px);height:calc(var(--diameter) + 8px);border-radius:50%;border:2.5px solid var(--ink);pointer-events:none;opacity:0;transition:transform .5s cubic-bezier(.3,1.75,.35,1),opacity .2s ease;z-index:1}
 .palwrap.open .marker{opacity:1}
 .formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
 .fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
-.fmt:hover{border-color:var(--accent)}
 .fmt .k{font:600 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:34px;flex:none}
 .fmt .v{font-variant-numeric:tabular-nums}
 .fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -45,6 +42,32 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .fmt .cp{flex:none}
 @container (max-width:300px){.trigger{gap:8px;padding-inline:10px}.fmt{gap:6px;padding-inline:9px}.fmt .v{font-size:13px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 色样与选择环共用中心点，按压不改变色样的位置和展开缩放。 */
+.trigger,.fmt{
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+@media (hover: hover){
+  .trigger:not(:disabled):hover,.fmt:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .swatch:not(:disabled):hover{filter:brightness(1.08);box-shadow:inset 0 0 0 2px #fff9}
+}
+.trigger:not(:disabled):active,.fmt:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.swatch:not(:disabled):active{filter:none;box-shadow:inset 0 0 0 3px #0006}
+.palwrap.open .swatch:disabled,button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .trigger,.fmt{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .trigger,.fmt{transform:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>动效颜色选择器</h1><p class="muted">点开色板挑一个颜色：选中标记弹性滑过去，HEX / RGB / HSL 点一下就复制</p></header>

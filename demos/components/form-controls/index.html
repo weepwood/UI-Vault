@@ -19,14 +19,37 @@ input[aria-invalid=true]{border-color:var(--error)}.error{font-size:12px;color:v
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:16px 0;margin-top:16px;border-top:1px solid var(--line);cursor:pointer}
 .switch-row span{display:grid;gap:3px;min-width:0}.switch-row small{font-size:12px;color:var(--muted);font-weight:400}
-input[type=checkbox]{appearance:none;flex:none;position:relative;width:42px;height:26px;margin:0;border:1px solid var(--line);border-radius:99px;background:var(--line);cursor:pointer;transition:background var(--duration) ease}
+input[type=checkbox]{appearance:none;flex:none;position:relative;width:42px;height:26px;margin:0;border:1px solid var(--line);border-radius:99px;background:var(--line);cursor:pointer}
 input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px #0002;transition:transform var(--duration) cubic-bezier(.2,.8,.2,1)}
 input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}input[type=checkbox]:checked::after{transform:translateX(16px);background:var(--accent-ink)}
-.actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}button{min-height:44px;border-radius:var(--radius);padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:background var(--duration) ease}button:hover{background:var(--soft)}
-.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}.primary:hover{filter:brightness(.92);background:var(--accent)}
+.actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}button{min-height:44px;border-radius:var(--radius);padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .result{margin:14px 0 0;padding:13px 0 0;border-top:1px solid var(--line);color:var(--muted);font-size:12px;overflow-wrap:anywhere;min-height:32px}
 @media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}.actions button{flex:1}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
+button{
+  --hover-fill:var(--soft);--press-fill:light-dark(#d5e7dc,#3b5145);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:light-dark(#2c5b4a,#b6e1ca);--press-fill:light-dark(#214a3a,#c8edd9)}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

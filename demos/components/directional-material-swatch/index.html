@@ -2,12 +2,35 @@
 <style>
 :root{color-scheme:light;--bg:#edf0f2;--surface:#fff;--ink:#28323a;--muted:#596975;--line:#d8e0e5;--soft:#f4f6f7;--accent:#426d7b;--selected:#e3eef0;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181f25;--surface:#252e36;--ink:#e9eff3;--muted:#b4c1cb;--line:#45525e;--soft:#303b44;--accent:#a4d4df;--selected:#354d55}}
-*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}button:disabled,input:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,36px);background:var(--bg);color:var(--ink)}main{max-width:1000px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.025em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}input:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
 .workbench{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}.top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.presets{display:flex;gap:6px;flex-wrap:wrap}.presets button{font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 252px}.preview{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}.scene{flex:1;min-height:310px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:24px 18px;background:radial-gradient(ellipse at 35% 12%,#52626d,#202931 65%,#192229);border-radius:12px;overflow:hidden}.plate{position:relative;width:min(100%,470px);aspect-ratio:480/256;isolation:isolate;border-radius:20px;background:var(--fallback,#aab6bd);border:1px solid #ffffff64;box-shadow:0 3px 1px #0b141a8c,0 12px 28px #0007,0 30px 60px #0004;overflow:hidden}.plate canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.plate::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 1px 2px #ffffffb0,inset 0 -2px 3px #17232c65,inset 1px 0 1px #ffffff40; border:1px solid #ffffff40}.plate[data-edge=off]::after{display:none}.plate[data-edge=off]{box-shadow:none;border-color:transparent}.bolt{position:absolute;width:7px;height:7px;border-radius:50%;background:linear-gradient(145deg,#fff8,#24313a80);border:1px solid #27323c50;box-shadow:0 1px 1px #fff6}.bolt:nth-of-type(1){left:10px;top:10px}.bolt:nth-of-type(2){right:10px;top:10px}.bolt:nth-of-type(3){left:10px;bottom:10px}.bolt:nth-of-type(4){right:10px;bottom:10px}.scene-caption{display:flex;justify-content:space-between;gap:10px;width:min(100%,470px);color:#e0eaf0;font-size:11px;letter-spacing:.06em;flex-wrap:wrap}.scene-caption strong{font-weight:600;font-size:12px}.description{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.description span{font-size:12px;color:var(--muted)}.description button{font-size:12px}.controls{background:var(--soft);border-left:1px solid var(--line);padding:16px;display:grid;align-content:start;gap:12px;min-width:0}.field{display:grid;gap:5px}.field>div{display:flex;justify-content:space-between;align-items:center;gap:6px}.field label{font-size:12px;font-weight:600}.field output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.field input{width:100%;min-width:0;margin:0;height:28px;accent-color:var(--accent)}.separator{border-top:1px solid var(--line);margin:2px 0}.status{font-size:12px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}.reset{font-size:12px}
 @media(max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line)}.preview{padding:10px}.scene{min-height:235px;padding:18px 12px}.plate{border-radius:13px}.top{padding:12px}.presets{width:100%}.presets button{flex:1;padding-inline:6px}.scene-caption{letter-spacing:0}}
 
 /* 预览优先 */
 .embedded main{padding:10px;margin:0 auto}.embedded main>header{display:none}.embedded main>section{margin-top:0}.embedded .top{padding:8px 12px}
+
+button{
+  --hover-fill:var(--soft);--press-fill:var(--selected);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed=true]{--hover-fill:light-dark(#d6e7eb,#3c5b65);--press-fill:light-dark(#c6dce3,#436773)}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.55;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style></head><body><main>
 <header><h1>方向性材质 · 拉丝与磨砂</h1><p class="hint">同一块样片，观察纹理、粗糙度与方向性高光的关系。</p></header>
 <section class="workbench" aria-label="方向性材质实验"><div class="top"><div><h2>Surface / 材质样片</h2><p id="renderer" class="hint">正在生成表面…</p></div><div class="presets" role="group" aria-label="材质预设"><button id="aluminum" aria-pressed="true">拉丝铝</button><button id="ceramic" aria-pressed="false">磨砂陶瓷</button><button id="titanium" aria-pressed="false">缎面钛</button></div></div>

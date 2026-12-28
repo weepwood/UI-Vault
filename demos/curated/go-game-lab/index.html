@@ -40,7 +40,6 @@ h1{font-size:26px;margin:0 0 6px}
 .point.black .stone{display:block;background:radial-gradient(circle at 35% 30%,#5a5a5a,#111 70%);box-shadow:0 1px 2px rgba(0,0,0,.45)}
 .point.white .stone{display:block;background:radial-gradient(circle at 35% 30%,#fff,#d8d2c4 75%);box-shadow:0 1px 2px rgba(0,0,0,.35)}
 .point.last .stone{outline:3px solid #c0392b;outline-offset:-6px}
-.point:hover .ghost{position:absolute;inset:6%;border-radius:50%;background:rgba(20,20,20,.35);z-index:1}
 .point:focus-visible{outline:3px solid var(--accent-dark);outline-offset:-3px;z-index:2}
 .point:disabled{cursor:default}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -69,6 +68,33 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act,button.chip{
+  --hover-fill:#fbf5e9;--press-fill:#f3e5cb;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:#644118;--press-fill:#4d3112}
+button.chip[aria-pressed="true"]{--hover-fill:#644118;--press-fill:#4d3112}
+@media (hover: hover){
+  button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .point:not(:disabled):hover .ghost{position:absolute;inset:6%;border-radius:50%;background:rgba(20,20,20,.35);z-index:1}
+}
+button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.point:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--accent-dark)}
+button.act:disabled,button.chip:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act,button.chip{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

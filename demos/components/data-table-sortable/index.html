@@ -24,7 +24,6 @@ th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--rule);whit
 th{font-size:12.5px;color:var(--muted);background:light-dark(#f0eee2,#222823)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tbody tr{cursor:pointer;transition:background .15s ease,opacity .18s ease}
-tbody tr:hover{background:var(--hover)}
 tbody tr.selected{background:var(--sel)}
 tbody tr:last-child td{border-bottom:0}
 .row-pick{font:inherit;color:inherit;border:0;background:none;padding:4px 0;text-align:left;cursor:pointer}.row-pick[aria-pressed=true]{color:var(--accent);font-weight:650}
@@ -35,11 +34,37 @@ tbody tr:last-child td{border-bottom:0}
 .pager{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
 .pager .pages{font-size:13px;color:var(--muted)}
 .pgbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
-.pgbtn:disabled{opacity:.45;cursor:not-allowed}
 .readout{margin-top:12px;font-size:14px;min-height:1.6em}
 .readout b{font-variant-numeric:tabular-nums}
 .empty{padding:28px 12px;text-align:center;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+.pgbtn{
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.sortbtn,.row-pick{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .pgbtn:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  tbody tr:not(.selected):hover{background:var(--hover)}
+  .sortbtn:not(:disabled):hover,.row-pick:not(:disabled):hover{box-shadow:inset 0 -1px var(--accent)}
+}
+.pgbtn:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.sortbtn:not(:disabled):active,.row-pick:not(:disabled):active{box-shadow:inset 0 -3px var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .pgbtn{transform:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>可排序数据表格</h1><p class="muted">点列头就排序，搜产品名就过滤，翻页只看五条</p></header>
