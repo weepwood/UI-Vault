@@ -3,107 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#19212b" media="(prefers-color-scheme:dark)">
 <title>虚拟滚动长列表实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
-   主题 Token：--bg / --surface / --ink / --accent / --ok / --warn / --danger，行状态与级别色由此派生。
-   布局阈值：900px 以下控制栏移到列表下方；560px 以下隐藏服务列、工具栏纵向堆叠。
-   交互参数：JS 顶部 PARAMS（rowHeight 行高、overscan 预渲染行数、totalCount 总条数、anchorEnabled 滚动锚定）；
-   窗口计算集中在 getVirtualRange，渲染在 renderWindow，定位在 scrollToIndex，顶部插入锚定在 prependRows / anchorScroll。 */
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059cf;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;--warn:#8a5a00;--warn-soft:#fdf3e0;
---danger:#b3261e;--danger-soft:#fdecea;--radius:14px;--row-height:44px}
-@media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#1d2530;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27;--danger:#ffaaa4;--danger-soft:#4a2e30}.btn.primary{color:#19212b}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
-button,input,select{font:inherit}button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:70ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.toolbar label{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
-.toolbar input[type=number]{width:104px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink)}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:650}
-.btn:hover{border-color:var(--accent)}
-.viewport{position:relative;height:480px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);overscroll-behavior:contain;overflow-anchor:none}
-.viewport:focus-visible{outline-offset:-2px}
+   --bg / --surface 冷灰底与白色列表，--ink / --muted 区分正文和元数据，深色跟随系统。
+   --hover / --selected / --selected-hover 为行底色，
+   --accent 用于定位、焦点环和滚动刻度，--ok / --warn / --danger 保留级别含义。
+   列表最大容器 1120px，视口高 480px；≤900px 高 420px，参数单列；≤560px 高 380px，
+   工具栏分两排，隐藏服务列，日志 ID 移到正文下方。行高 32–64px，默认 44px，行内两行最多 29px。
+   PARAMS：rowHeight 44、overscan 6、totalCount 10000、anchorEnabled true。
+   getVirtualRange / renderWindow 同步窗口与滚动刻度；scrollToIndex 即时定位，prependRows / anchorScroll 按 ID 和偏移锚定。
+   120ms 控件与行底色、160ms 边框与行号、220ms 选中条。减少动效时全部即时，滚动和窗口位移始终无过渡。 */
+:root{
+  color-scheme:light;
+  --bg:#eef1f4;--surface:#ffffff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#4c606e;--line:#d8e0e6;--control-line:#778693;
+  --hover:#f0f5fa;--selected:#e3effc;--selected-hover:#d6e7fc;
+  --accent:#1059cf;--on-accent:#ffffff;--accent-hover:#0c4db7;--accent-soft:#e3eff8;
+  --ok:#137333;--ok-soft:#e6f4ea;--warn:#8a5a00;--warn-soft:#fdf3e0;--danger:#b3261e;--danger-soft:#fdecea;
+  --row-height:44px;--mono:ui-monospace,Consolas,"Liberation Mono",monospace;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#19212b;--surface:#222b36;--panel:#1d2530;--ink:#e5eaf0;--muted:#b8c5d6;--line:#3b4655;--control-line:#8796a8;
+    --hover:#293747;--selected:#2c4161;--selected-hover:#344c6e;
+    --accent:#abc6ff;--on-accent:#19212b;--accent-hover:#c1d5ff;--accent-soft:#314566;
+    --ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27;--danger:#ffaaa4;--danger-soft:#4a2e30;
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+button,input,select{font:inherit;min-width:44px;min-height:44px}
+button,summary,select,.switch,.switch input,input[type=range]{cursor:pointer}
+button,input,select,output,.row,.seq,.time,.log-id,.position,.status,.readout{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:auto;padding:20px clamp(10px,3vw,28px) 28px;overflow-wrap:anywhere}
+header,.toolbar,.position,.meta{display:flex;align-items:center;gap:8px}
+header,.meta{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+.source,.sub,.toolbar label,.position,.meta,.controls,footer{color:var(--muted)}
+.source,.meta,footer{font-size:12px}
+.sub{font-size:13px;margin:4px 0 14px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.toolbar{flex-wrap:wrap}
+.toolbar label{display:flex;gap:6px;align-items:center;font-size:13px}
+.toolbar input,.ctl select,.btn{
+  border:1px solid var(--control-line);border-radius:7px;background:var(--surface);color:var(--ink);
+  padding:6px 10px;transition:background-color var(--motion-fast) ease,border-color var(--motion-base) ease;
+}
+.toolbar input{width:100px;font-size:14px}
+.toolbar input[aria-invalid="true"]{border:2px solid var(--danger);background:var(--danger-soft)}
+.error{margin:8px 0 0;color:var(--danger);font-size:13px}
+.btn{font-size:13px;font-weight:550}
+.btn.primary{padding-inline:16px;background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+#topBtn{margin-left:auto}
+.btn:hover,.toolbar input:hover,.ctl select:hover{border-color:var(--accent)}
+.btn:hover{background:var(--hover)}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn:active{background:var(--selected-hover)}
+.btn.primary:active{background:var(--ink)}
+.btn:hover,summary:hover,.row:hover .msg{text-decoration:underline;text-underline-offset:2px}
+
+.position{margin:12px 0 10px;font-size:13px;white-space:nowrap}
+.position>span:first-child{min-width:15em}
+.position strong,.status strong,.readout strong,.ctl output{color:var(--ink);font-weight:650}
+.track{flex:1;height:4px;border-radius:2px;background:var(--line)}
+#progress{display:block;height:100%;background:var(--accent);border-radius:inherit;transform:scaleX(0);transform-origin:left}
+#percent{min-width:7ch;text-align:right;color:var(--accent);font-weight:650}
+.viewport{
+  position:relative;height:480px;overflow:auto;background:var(--panel);border-block:1px solid var(--line);
+  overscroll-behavior:contain;overflow-anchor:none;
+}
 .spacer{position:relative;width:100%}
 .window{position:absolute;top:0;left:0;right:0;will-change:transform}
-.row{display:grid;grid-template-columns:86px 74px 118px minmax(0,1fr);gap:10px;align-items:center;height:var(--row-height);
-padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
-.row:hover{background:var(--panel)}.row.is-active{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
-.row .seq{color:var(--muted);font-size:12px}.row .svc{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.row .msg{overflow:hidden;text-overflow:ellipsis}
-.level{justify-self:start;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
-.level.info{color:var(--accent);background:var(--accent-soft)}.level.ok{color:var(--ok);background:var(--ok-soft)}
-.level.warn{color:var(--warn);background:var(--warn-soft)}.level.error{color:var(--danger);background:var(--danger-soft)}
-.status{color:var(--muted);font-size:12px;line-height:1.7;margin:10px 2px 0;font-variant-numeric:tabular-nums}
-.status strong{color:var(--ink)}
-.ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.ctl label output{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
-.ctl input[type=range]{width:100%;accent-color:var(--accent)}
-.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
-.switch{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 14px}.switch input{accent-color:var(--accent);width:16px;height:16px}
-.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
-.readout strong{color:var(--ink)}
-footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
+.row{
+  position:relative;display:grid;grid-template-columns:72px 58px 100px minmax(0,1fr) 68px;gap:10px;
+  align-items:center;height:var(--row-height);padding:0 12px;border-bottom:1px solid var(--line);
+  cursor:pointer;white-space:nowrap;overflow:hidden;background:var(--surface);
+  transition:background-color var(--motion-fast) ease;
+}
+.seq,.svc,.log-id{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.seq{display:flex;flex-direction:column;line-height:14px;font-weight:600;transition:color var(--motion-base) ease}
+.time{color:var(--muted);font-size:11px;line-height:13px;font-weight:400}
+.svc,.msg,.log-id{overflow:hidden;text-overflow:ellipsis}
+.msg{font-weight:500}
+.log-id{text-align:right}
+.level{justify-self:start;min-width:56px;font:700 11px/16px var(--mono);text-align:center;border-radius:999px;padding:2px 6px}
+.level.info{color:var(--accent);background:var(--accent-soft)}
+.level.ok{color:var(--ok);background:var(--ok-soft)}
+.level.warn{color:var(--warn);background:var(--warn-soft)}
+.level.error{color:var(--danger);background:var(--danger-soft)}
+.row:hover{background:var(--hover)}
+.row[aria-selected="true"]{background:var(--selected)}
+.row[aria-selected="true"]:hover{background:var(--selected-hover)}
+.row[aria-selected="true"] .msg,.row[aria-selected="true"] .seq{font-weight:700}
+.row[aria-selected="true"] .seq{color:var(--accent)}
+.row[aria-selected="true"] .level.info{background:var(--surface)}
+.row::before{
+  content:"";position:absolute;inset:4px auto 4px 0;border-left:4px solid var(--accent);
+  border-radius:2px;transform:scaleY(0);
+}
+.row[aria-selected="true"]::before{transform:scaleY(1);transition:transform var(--motion-slow) var(--ease-out)}
+.meta{margin-top:12px}
+.status,.note{margin:0}
+.status{display:flex;gap:12px;flex-wrap:wrap}
+
+.controls{margin:8px 2px 0;font-size:13px}
+summary{min-height:44px;padding:12px 0;font-weight:600}
+.params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px;align-items:end}
+.ctl label,.switch,.readout{display:flex;align-items:center;gap:8px}
+.ctl label{justify-content:space-between;margin-bottom:4px}
+.ctl input,.ctl select{width:100%;display:block;margin:0;accent-color:var(--accent)}
+.switch{min-height:44px;width:fit-content}
+.switch input{margin:0;accent-color:var(--accent);min-width:18px;min-height:18px}
+.readout{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap;column-gap:20px}
+footer{line-height:1.7;margin-top:4px}
+footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-underline-offset:3px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:1fr}.viewport{height:420px}}
-@media (max-width:560px){.row{grid-template-columns:72px 66px minmax(0,1fr)}.row .svc{display:none}.toolbar .btn{flex:1}.viewport{height:380px}}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
-.row .seq{display:flex;flex-direction:column;line-height:1.2;font-size:12px}
-.row .seq span{font-size:11px}
-@media(max-width:560px){.row{grid-template-columns:54px 50px minmax(0,1fr);gap:6px;padding:0 8px}.level{padding:2px 5px}}
+@media (max-width:900px){
+  .viewport{height:420px}
+  .params{grid-template-columns:minmax(0,1fr)}
+  .toolbar input{width:84px}
+  .btn,.btn.primary{padding-inline:6px}
+}
+@media (max-width:560px){
+  .wrap{padding-top:14px}
+  .stage{padding:10px}
+  .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  .toolbar label{grid-column:span 2}
+  .toolbar input{flex:1;width:0}
+  #topBtn{margin-left:0}
+  .position{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:12px}
+  .position>span:first-child{min-width:0}
+  .track{grid-column:1/-1;grid-row:2}
+  .viewport{height:380px}
+  .row{
+    grid-template-columns:60px 52px minmax(0,1fr);grid-template-rows:16px 13px;
+    align-content:center;gap:0 6px;padding:0 8px;
+  }
+  .seq,.level{grid-row:span 2}
+  .level{min-width:50px;padding-inline:4px}
+  .svc{display:none}
+  .msg{font-size:13px;line-height:16px}
+  .log-id{grid-column:3;text-align:left;font-size:11px;line-height:13px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
 <header>
-  <div>
-    <h1>虚拟滚动长列表 · 窗口渲染、键盘定位与滚动锚定</h1>
-    <p class="sub">一万条虚构日志只渲染可视窗口附近的几十行：滚动时按位置计算起止索引，上下用总高占位撑住滚动条。试试键盘跳行、输入行号定位，再点「顶部插入」看锚定如何让当前首行不跳位。数据全部虚构。</p>
-  </div>
+  <h1>虚拟滚动长列表</h1>
   <span class="source">手工精选 · draft</span>
 </header>
-<div class="layout">
-<section class="stage" aria-label="虚拟滚动长列表实验">
-  <h2>虚构日志流</h2>
-  <p class="note">点进列表后用 ↑ ↓ 移动活动行，PageUp / PageDown 翻页，Home / End 到首尾；也可以直接输入行号跳转。</p>
+<p class="sub">只渲染可视区和附近的虚构日志。试试滚到中间，再从顶部插入 50 条，观察首行的 ID 和位置。</p>
+<section class="stage" aria-label="虚构日志流">
   <div class="toolbar">
-    <label>跳到第 <input id="jumpInput" type="number" min="1" value="5000" aria-label="目标行号"> 行</label>
+    <label>跳到第 <input id="jumpInput" type="number" min="1" value="5000" aria-label="目标行号" aria-errormessage="jumpError"> 行</label>
     <button type="button" class="btn primary" id="jumpBtn">定位</button>
     <button type="button" class="btn" id="prependBtn">顶部插入 50 条</button>
     <button type="button" class="btn" id="topBtn">回到顶部</button>
     <button type="button" class="btn" id="bottomBtn">去到底部</button>
   </div>
-  <div class="viewport" id="viewport" tabindex="0" role="listbox" aria-label="虚构日志列表，共一万条，仅渲染可视窗口" aria-activedescendant="">
+  <p class="error" id="jumpError" hidden>请输入有效的整数行号。</p>
+  <div class="position">
+    <span>可见 <strong id="visibleRange"></strong> / <span id="totalRows"></span> 行</span>
+    <span class="track" aria-hidden="true"><span id="progress"></span></span>
+    <span id="percent"><span class="sr-only">滚动位置 </span><span id="percentValue"></span></span>
+  </div>
+  <div class="viewport" id="viewport" tabindex="0" role="listbox" aria-label="虚构日志列表" aria-describedby="keys">
     <div class="spacer" id="spacer"><div class="window" id="window"></div></div>
   </div>
-  <p class="status" id="status"></p>
+  <div class="meta">
+    <p class="status" id="status"><strong id="selection"></strong> <span id="rendered"></span></p>
+    <p class="note" id="keys">↑ ↓ 选行 · PageUp / PageDown 翻页 · Home / End 首尾</p>
+  </div>
 </section>
 <details class="controls" aria-label="调参">
   <summary>窗口参数与渲染读数</summary>
-  <div class="ctl"><label for="rowHeight">行高 <output id="rowHeightOut">44px</output></label>
-    <input id="rowHeight" type="range" min="32" max="64" step="2" value="44"></div>
-  <div class="ctl"><label for="overscan">预渲染行数（overscan） <output id="overscanOut">6 行</output></label>
-    <input id="overscan" type="range" min="0" max="20" step="1" value="6"></div>
-  <div class="ctl"><label for="totalCount">总条数</label>
-    <select id="totalCount"><option value="1000">1,000 条</option><option value="5000">5,000 条</option>
-    <option value="10000" selected>10,000 条</option><option value="30000">30,000 条</option></select></div>
+  <div class="params">
+    <div class="ctl"><label for="rowHeight">行高 <output id="rowHeightOut">44px</output></label>
+      <input id="rowHeight" type="range" min="32" max="64" step="2" value="44"></div>
+    <div class="ctl"><label for="overscan">预渲染行数（overscan） <output id="overscanOut">6 行</output></label>
+      <input id="overscan" type="range" min="0" max="20" step="1" value="6"></div>
+    <div class="ctl"><label for="totalCount">总条数（重新生成）</label>
+      <select id="totalCount"><option value="1000">1,000 条</option><option value="5000">5,000 条</option>
+      <option value="10000" selected>10,000 条</option><option value="30000">30,000 条</option></select></div>
+  </div>
   <label class="switch"><input type="checkbox" id="anchorToggle" checked> 顶部插入时滚动锚定</label>
-  <div class="readout" id="readout"></div>
+  <div class="readout" id="readout">
+    <span>总条数 <strong id="countOut"></strong></span>
+    <span>DOM 行数 <strong id="domOut"></strong></span>
+    <span>渲染窗口 <strong id="windowOut"></strong></span>
+    <span>总高度 <strong id="heightOut"></strong></span>
+    <span>scrollTop <strong id="offsetOut"></strong></span>
+    <span>上次渲染 <strong id="timeOut"></strong></span>
+  </div>
 </details>
-</div>
-<footer>设计参考：<a href="https://tanstack.com/virtual/latest/docs/api/virtualizer">TanStack Virtual 官方文档</a>的窗口化交互方向（count / estimateSize / overscan / scrollToIndex）；上游 <a href="https://github.com/TanStack/virtual">TanStack/virtual</a> 为 MIT 许可证。本页为独立重实现，未复制或移植其源码，未引入依赖；日志为虚构演示数据。</footer>
-</div>
-<p class="sr-only" aria-live="polite" id="live"></p>
+<footer>设计参考 <a href="https://tanstack.com/virtual/latest/docs/api/virtualizer">TanStack Virtual 官方文档</a> · 上游 <a href="https://github.com/TanStack/virtual">TanStack/virtual</a>（MIT 许可证）。本页独立实现，未复制或移植上游源码，无外部依赖。</footer>
+</main>
+<p class="sr-only" aria-live="polite" aria-atomic="true" id="live"></p>
 <script>
 'use strict';
 /* 参数：rowHeight 固定行高、overscan 窗口外预渲染行数、totalCount 数据总量、anchorEnabled 顶部插入锚定开关。 */
@@ -111,14 +218,16 @@ const PARAMS={rowHeight:44,overscan:6,totalCount:10000,anchorEnabled:true};
 const viewport=document.getElementById('viewport');
 const spacer=document.getElementById('spacer');
 const windowEl=document.getElementById('window');
-const statusEl=document.getElementById('status');
-const readoutEl=document.getElementById('readout');
+const progress=document.getElementById('progress');
+const jumpInput=document.getElementById('jumpInput');
+const jumpError=document.getElementById('jumpError');
 const liveEl=document.getElementById('live');
+const numbers=new Intl.NumberFormat('zh-CN');
 const rows=new Map();
 const SERVICES=['api-gateway','auth','billing','search','worker','cache','notify','media'];
 const LEVELS=[['info','INFO'],['ok','OK'],['warn','WARN'],['error','ERROR']];
 const MESSAGES=['请求处理完成','缓存命中率更新','后台任务已排队','连接池扩容','索引增量同步','限流阈值复核','图片转码完成','会话令牌轮换','慢查询已标记','部署健康检查通过'];
-let items=[];let activeIndex=0;let nextSeq=1;let renderQueued=false;let lastRenderMs=0;
+let items=[];let activeIndex=0;let nextSeq=1;let renderFrame=null;
 function makeItem(seq){
   const seed=(seq*2654435761)>>>0;
   const level=LEVELS[seed%17===0?3:(seed%7===0?2:(seed%3===0?1:0))];
@@ -126,21 +235,42 @@ function makeItem(seq){
   const mm=String(Math.floor(seq/60)%60).padStart(2,'0');
   const ss=String(seq%60).padStart(2,'0');
   return {id:'log-'+seq,seq:seq,time:hh+':'+mm+':'+ss,level:level[0],levelLabel:level[1],
-    service:SERVICES[seed%SERVICES.length],message:MESSAGES[(seed>>>3)%MESSAGES.length]+' · #'+seq};
+    service:SERVICES[seed%SERVICES.length],message:MESSAGES[(seed>>>3)%MESSAGES.length]};
 }
-function generateItems(count){items=[];for(let i=0;i<count;i++)items.push(makeItem(nextSeq++));}
+function updateText(id,value){
+  const el=document.getElementById(id);
+  if(el.textContent!==value)el.textContent=value;
+}
+function updateHeight(){
+  const height=items.length*PARAMS.rowHeight;
+  spacer.style.height=height+'px';
+  updateText('heightOut',numbers.format(height)+' px');
+}
+function updateSize(){
+  updateHeight();
+  viewport.setAttribute('aria-label','虚构日志列表，共 '+items.length+' 条');
+  updateText('totalRows',numbers.format(items.length));
+  updateText('countOut',numbers.format(items.length)+' 条');
+}
+function generateItems(count){
+  items=[];nextSeq=1;
+  for(let i=0;i<count;i++)items.push(makeItem(nextSeq++));
+  updateSize();
+}
 function getVirtualRange(){
-  const scrollTop=Math.max(0,Math.min(viewport.scrollTop,items.length*PARAMS.rowHeight-viewport.clientHeight));
+  const height=viewport.clientHeight;
+  const maxScroll=Math.max(0,items.length*PARAMS.rowHeight-height);
+  const scrollTop=Math.max(0,Math.min(viewport.scrollTop,maxScroll));
   const visibleStart=Math.floor(scrollTop/PARAMS.rowHeight);
-  const visibleEnd=Math.ceil((scrollTop+viewport.clientHeight)/PARAMS.rowHeight);
+  const visibleEnd=Math.min(items.length,Math.ceil((scrollTop+height)/PARAMS.rowHeight));
   const start=Math.max(0,visibleStart-PARAMS.overscan);
   const end=Math.min(items.length,visibleEnd+PARAMS.overscan);
-  return {start:start,end:end,visibleStart:visibleStart,visibleEnd:Math.min(items.length,visibleEnd)};
+  return {start,end,visibleStart,visibleEnd,scrollTop,maxScroll};
 }
 function renderWindow(){
-  renderQueued=false;
+  // 键盘和定位立即渲染，同时收掉尚未执行的滚动帧。
+  if(renderFrame!==null){cancelAnimationFrame(renderFrame);renderFrame=null;}
   const t0=performance.now();
-  spacer.style.height=(items.length*PARAMS.rowHeight)+'px';
   const range=getVirtualRange();
   windowEl.style.transform='translateY('+(range.start*PARAMS.rowHeight)+'px)';
   // 窗口外的节点立即释放。其余行随数据对象复用，顶部插入时只校正序号。
@@ -158,12 +288,13 @@ function renderWindow(){
       row.id='row-'+item.id;
       row.setAttribute('role','option');
       const seq=document.createElement('span');seq.className='seq';
-      const time=document.createElement('span');time.textContent=item.time;
+      const time=document.createElement('span');time.className='time';time.textContent=item.time;
       seq.append(document.createTextNode(''),time);
       const lv=document.createElement('span');lv.className='level '+item.level;lv.textContent=item.levelLabel;
       const svc=document.createElement('span');svc.className='svc';svc.textContent=item.service;
       const msg=document.createElement('span');msg.className='msg';msg.textContent=item.message;
-      row.append(seq,lv,svc,msg);
+      const id=document.createElement('span');id.className='log-id';id.textContent='ID '+item.seq;
+      row.append(seq,lv,svc,msg,id);
       rows.set(item,row);
     }
     if(row.dataset.index!==String(i)){
@@ -183,26 +314,33 @@ function renderWindow(){
   if(activeRow){
     if(viewport.getAttribute('aria-activedescendant')!==activeRow.id)viewport.setAttribute('aria-activedescendant',activeRow.id);
   }else{viewport.removeAttribute('aria-activedescendant');}
-  lastRenderMs=performance.now()-t0;
-  updateReadout(range);
+  updateReadout(range,performance.now()-t0);
 }
-function queueRender(){if(!renderQueued){renderQueued=true;requestAnimationFrame(renderWindow);}}
-function updateReadout(range){
+function queueRender(){
+  if(renderFrame!==null)return;
+  renderFrame=requestAnimationFrame(()=>{renderFrame=null;renderWindow();});
+}
+function formatPercent(ratio){
+  if(ratio===0||ratio===1)return ratio*100+'%';
+  const value=(ratio*100).toFixed(1);
+  if(value==='0.0')return '<0.1%';
+  if(value==='100.0')return '>99.9%';
+  return value+'%';
+}
+function updateReadout(range,lastRenderMs){
+  const ratio=range.maxScroll ? range.scrollTop/range.maxScroll : 0;
+  const outside=activeIndex<range.visibleStart||activeIndex>=range.visibleEnd;
   const rendered=range.end-range.start;
-  const saved=items.length?Math.round((1-rendered/items.length)*100):0;
-  statusEl.textContent='';
-  const strong=document.createElement('strong');
-  strong.textContent='第 '+(range.visibleStart+1)+'–'+range.visibleEnd+' 行可见';
-  statusEl.append(strong,document.createTextNode(' · 实际渲染 '+rendered+' 行（窗口 '+(range.start+1)+'–'+range.end+'）· 活动行第 '+(activeIndex+1)+' 行'));
-  readoutEl.textContent='';
-  const lines=[['总条数',items.length.toLocaleString()+' 条'],['DOM 行数',rendered+' 行（省 '+saved+'%）'],
-    ['总高度',(items.length*PARAMS.rowHeight).toLocaleString()+'px'],['scrollTop',Math.round(viewport.scrollTop).toLocaleString()+'px'],
-    ['上次渲染',lastRenderMs.toFixed(1)+'ms']];
-  lines.forEach(function(pair,index){
-    if(index)readoutEl.appendChild(document.createElement('br'));
-    readoutEl.append(document.createTextNode(pair[0]+' '));
-    const b=document.createElement('strong');b.textContent=pair[1];readoutEl.appendChild(b);
-  });
+  const saved=formatPercent(1-rendered/items.length);
+  progress.style.transform='scaleX('+ratio+')';
+  updateText('percentValue',formatPercent(ratio));
+  updateText('visibleRange',(range.visibleStart+1)+'–'+range.visibleEnd);
+  updateText('selection','选中第 '+(activeIndex+1)+' 行'+(outside?'（视口外）':''));
+  updateText('rendered','渲染 '+rendered+' 行');
+  updateText('domOut',rendered+' 行（省 '+saved+'）');
+  updateText('windowOut',(range.start+1)+'–'+range.end);
+  updateText('offsetOut',numbers.format(Math.round(range.scrollTop))+' px');
+  updateText('timeOut',lastRenderMs.toFixed(1)+' ms');
 }
 function announce(text){liveEl.textContent=text;}
 function ensureVisible(index){
@@ -219,6 +357,7 @@ function scrollToIndex(index,align){
   target=Math.max(0,Math.min(items.length*PARAMS.rowHeight-viewport.clientHeight,target));
   viewport.scrollTo({top:target,behavior:'instant'});
   renderWindow();
+  viewport.focus({preventScroll:true});
   announce('已定位到第 '+(clamped+1)+' 行，共 '+items.length+' 行');
 }
 function setActive(index,scroll){
@@ -237,23 +376,26 @@ function anchorScroll(insertedCount,firstVisibleId,offsetInRow){
 function prependRows(count){
   const range=getVirtualRange();
   const firstVisible=items[range.visibleStart];
-  const offsetInRow=Math.max(0,Math.min(PARAMS.rowHeight-1,viewport.scrollTop-range.visibleStart*PARAMS.rowHeight));
+  const offsetInRow=range.scrollTop-range.visibleStart*PARAMS.rowHeight;
   const fresh=[];for(let i=0;i<count;i++)fresh.push(makeItem(nextSeq++));
-  items=fresh.concat(items);viewport.setAttribute('aria-label','虚构日志列表，共 '+items.length+' 条');
+  items=fresh.concat(items);
   activeIndex+=count;
-  spacer.style.height=(items.length*PARAMS.rowHeight)+'px';
+  updateSize();
   const anchored=anchorScroll(count,firstVisible?firstVisible.id:'',offsetInRow);
   renderWindow();
-  const nowFirst=items[getVirtualRange().visibleStart];
-  announce('顶部插入 '+count+' 条'+(anchored?'，已锚定，当前首行仍是 '+(nowFirst?nowFirst.message:''):'，未锚定，视图已跳位')+'，共 '+items.length+' 行');
+  announce('顶部插入 '+count+' 条'+(anchored?'，已锚定首行 ID '+firstVisible.seq:'，未锚定，视图已跳位')+'，共 '+items.length+' 行');
 }
 viewport.addEventListener('scroll',queueRender,{passive:true});
 viewport.addEventListener('click',function(event){
   const row=event.target.closest('.row');if(!row)return;
-  setActive(Number(row.dataset.index),false);viewport.focus();
+  setActive(Number(row.dataset.index),true);viewport.focus({preventScroll:true});
 });
-viewport.addEventListener('focus',()=>{const r=getVirtualRange();if(activeIndex<r.visibleStart||activeIndex>=r.visibleEnd)setActive(r.visibleStart,false);});
+viewport.addEventListener('focus',()=>{
+  const r=getVirtualRange();
+  if(activeIndex<r.visibleStart||activeIndex>=r.visibleEnd)setActive(Math.ceil(r.scrollTop/PARAMS.rowHeight),false);
+});
 viewport.addEventListener('keydown',function(event){
+  if(event.isComposing||event.altKey||event.metaKey)return;
   const r=getVirtualRange();
   if(['ArrowDown','ArrowUp','PageDown','PageUp'].includes(event.key)&&(activeIndex<r.visibleStart||activeIndex>=r.visibleEnd))activeIndex=r.visibleStart;
   const pageSize=Math.max(1,Math.floor(viewport.clientHeight/PARAMS.rowHeight)-1);
@@ -267,33 +409,45 @@ viewport.addEventListener('keydown',function(event){
   else handled=false;
   if(handled){event.preventDefault();announce('活动行第 '+(activeIndex+1)+' 行，共 '+items.length+' 行');}
 });
+function clearJumpError(){
+  jumpInput.removeAttribute('aria-invalid');
+  jumpError.hidden=true;
+}
 document.getElementById('jumpBtn').addEventListener('click',function(){
-  const input=document.getElementById('jumpInput');const value=Number(input.value);
-  if(!input.value.trim()||!Number.isSafeInteger(value)){input.setAttribute('aria-invalid','true');announce('请输入有效整数行号');return;}
-  input.removeAttribute('aria-invalid');scrollToIndex(value-1,'center');input.value=String(activeIndex+1);
+  const value=Number(jumpInput.value);
+  if(!jumpInput.value.trim()||!Number.isSafeInteger(value)){
+    jumpInput.setAttribute('aria-invalid','true');
+    jumpError.hidden=false;
+    jumpInput.focus();
+    announce(jumpError.textContent);
+    return;
+  }
+  clearJumpError();
+  scrollToIndex(value-1,'center');
+  jumpInput.value=String(activeIndex+1);
 });
-document.getElementById('jumpInput').addEventListener('keydown',function(event){
+jumpInput.addEventListener('input',clearJumpError);
+jumpInput.addEventListener('keydown',function(event){
   if(event.key==='Enter'&&!event.isComposing){event.preventDefault();document.getElementById('jumpBtn').click();}
 });
 document.getElementById('prependBtn').addEventListener('click',function(){prependRows(50);});
 document.getElementById('topBtn').addEventListener('click',function(){scrollToIndex(0,'start');});
 document.getElementById('bottomBtn').addEventListener('click',function(){scrollToIndex(items.length-1,'end');});
 document.getElementById('rowHeight').addEventListener('input',function(event){
-  const anchorIndex=getVirtualRange().visibleStart;
-  const fraction=Math.max(0,Math.min(1,viewport.scrollTop/PARAMS.rowHeight-anchorIndex));
+  const rowPosition=getVirtualRange().scrollTop/PARAMS.rowHeight;
   PARAMS.rowHeight=Number(event.target.value);
   document.documentElement.style.setProperty('--row-height',PARAMS.rowHeight+'px');
   document.getElementById('rowHeightOut').textContent=PARAMS.rowHeight+'px';
-  spacer.style.height=(items.length*PARAMS.rowHeight)+'px';
-  viewport.scrollTop=(anchorIndex+fraction)*PARAMS.rowHeight;renderWindow();
+  updateHeight();
+  viewport.scrollTop=rowPosition*PARAMS.rowHeight;renderWindow();
 });
 document.getElementById('overscan').addEventListener('input',function(event){
   PARAMS.overscan=Number(event.target.value);
   document.getElementById('overscanOut').textContent=PARAMS.overscan+' 行';renderWindow();
 });
 document.getElementById('totalCount').addEventListener('change',function(event){
-  PARAMS.totalCount=Number(event.target.value);nextSeq=1;generateItems(PARAMS.totalCount);
-  activeIndex=0;viewport.scrollTop=0;viewport.setAttribute('aria-label','虚构日志列表，共 '+items.length+' 条');renderWindow();
+  PARAMS.totalCount=Number(event.target.value);generateItems(PARAMS.totalCount);
+  activeIndex=0;viewport.scrollTop=0;renderWindow();
   announce('已重新生成 '+items.length+' 条虚构日志');
 });
 document.getElementById('anchorToggle').addEventListener('change',function(event){

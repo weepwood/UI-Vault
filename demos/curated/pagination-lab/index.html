@@ -6,85 +6,139 @@
 <title>在线分页 · 页码窗口、省略折叠与每页条数</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前页与链接强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局：单一记录工作台，页长与跳转紧邻分页操作，技术读数默认折叠；页码按钮最小 36×36px，记录行最小高度 39px。浅/深色采用系统偏好。
-来源口径：主来源为 Carbon Design System 的 Pagination 用法（每页条数 Items per page、当前显示范围 Range of items、当前页与总页数 Current page、上一页/下一页按钮、分页导航变体里的省略号溢出按钮且省略号不出现在序列首尾）；WAI-ARIA APG 没有分页器专门模式页，当前页的 aria-current="page" 与 nav 地标命名按 APG 通用条目落实，不冒充规范原文（差异写在 DESIGN）。
-核心口径一（页码窗口由纯函数派生）：pageWindow(page, pageCount) 是无副作用纯函数——总页数 <= WINDOW_FULL（7）时全显；超过时保留集合 {首页 1, 末页 pageCount, 当前页-1, 当前页, 当前页+1}，排序后在不相邻处插入省略段。由此窗口天然随当前页在首/中/尾滑动（第 1 页 → 1 2 … 末页；中间页 → 1 … 当前±1 … 末页；末页 → 1 … 末页-1 末页），省略段永不出现在首尾（首页与末页恒在集合内），且窗口至多 7 项。省略段是纯呈现（span + aria-hidden），不可点、不计入可达页码。
-核心口径二（翻页单入口）：一切翻页只经 setPage(n, source)——上一页/下一页（经 stepPage 包装）、页码点选、跳转输入提交（经 commitJump 解析后）共用同一条落值路径：非整数以 bad-page 拦截；超界先钳制到 [1, 总页数] 并计 clamped、播报文案注明钳制；钳制后与当前页相同则不重复翻页。首尾页时 stepPage 的 prev/next 以 at-first/at-last 在逻辑层拦截并计数——Carbon 的产品口径是到头禁用按钮或开启循环，本实验选逻辑层拦截是为了让边界行为可断言、可读数，差异写在 DESIGN。
-核心口径三（每页条数切换重锚）：setPageSize 只接受 PAGE_SIZES（10/20/50）；切换时先取原当前页首条记录的全局下标 firstIndex = (page-1)*perPage，再算新页码 floor(firstIndex / 新条数) + 1，保证切换前后同一条记录仍在当前页（「首条记录不丢失」），而不是简单把页码钳到新总页数内。
-核心口径四（跳转输入）：parseJump 只接受整数（全角数字归一化、允许首尾空白与负号，负数随后在 setPage 钳制并注明）；解析失败 commitJump 计 jumpErrors、把输入框回填为当前页、播报回退原因，不翻页。与 stepper-lab 的输入口径呼应，但对象是页码而非数量。
-可调交互：每页条数（10/20/50)、跳转输入、换种子（记录由 mulberry32 确定性生成、同种子可复现）、恢复默认。
-减少动效：本页无逻辑时钟，翻页为直接换页；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
-与近邻区别：breadcrumb-lab 是层级路径折叠（父级链 + 当前页不可点），本实验是同层页码序列的窗口省略；anchor-nav-lab 是滚动 scrollspy；virtual-scroll-lab 是单页虚拟滚动（不分页）；普通资产 animated-pagination 是 8 页胶囊滑动的动效成品组件（非 curated，其自述页数超过 10 不适用），本实验是窗口派生与重锚口径的语义实验台。
-数据边界：记录与文案均为本地虚构占位（种子生成），状态只在页面内存，不联网、不保存。 */
-/* Product-facing stage: one surface, a quiet divider, aligned columns and local controls. */
-:root{color-scheme:light dark;--ink:#20242b;--muted:#626975;--accent:#245ccb;--accent-soft:#eaf1ff;--warn:#a0520b;--line:#e1e4e9;--card:#fff;--bg:#f6f7f9;--soft:#f1f3f6;--hover:#f6f8fb}
-@media(prefers-color-scheme:dark){:root{--ink:#e5e8ee;--muted:#a4aebd;--accent:#a5c1ff;--accent-soft:#263d62;--warn:#ffc489;--line:#343b46;--card:#20252d;--bg:#171b22;--soft:#2a303a;--hover:#272d37}}
+   延续观测记录的浅蓝强调与单一表面，颜色跟随系统。--accent / --accent-soft
+   搭配当前页的粗体、实线框和短横线，--focus 独立标识键盘焦点。
+   触控目标至少 44px。<=840px 跳转另起一行，<=600px 收起翻页文字，
+   <=456px 页码占一行、上/下一页恢复文字。<=520px 编号与站点上下排列。
+   120ms 描边和按压、160ms 底色、220ms 指示线位移。减少动效时立即定位。
+   pageWindow：<=7 页全显，否则保留首尾和当前页 ±1。省略号不可操作，
+   大页数也只生成最多 7 项。setPage 统一钳制，首尾原生禁用，方向键保留越界计数。
+   每页 10/20/50 条，切换后保留原首条所在页。跳转接受全角数字和安全整数。
+   Tab / Enter / Space 保持原生行为，分页内 ← → 逐页、Home / End 到首尾。
+   237 条记录由种子确定生成，换种子与重置位于折叠区，仅使用本页内存。
+*/
+:root{
+  color-scheme:light;
+  --ink:#20242b;--muted:#596372;--accent:#1f54bb;--accent-soft:#eaf1ff;
+  --selected-hover:#dce8ff;--pressed:#ccdeff;--focus:#184db4;--control-line:#8995a8;
+  --line:#e1e4e9;--card:#ffffff;--bg:#f6f7f9;--soft:#f1f3f6;--hover:#e9edf4;
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --ink:#e5e8ee;--muted:#b1bbca;--accent:#b2cdff;--accent-soft:#263d62;
+    --selected-hover:#304873;--pressed:#374f7a;--focus:#aacbff;--control-line:#8290a6;
+    --line:#343b46;--card:#20252d;--bg:#171b22;--soft:#2a303a;--hover:#333e50;
+  }
+}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;font-size:14px}
-main{max-width:1100px;margin:0 auto;padding:32px clamp(16px,4vw,40px) 32px}
-h1{font-size:23px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
-.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:0 0 5px}
-.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}
-.sub{color:var(--muted);margin:6px 0 0;font-size:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.stage-heading{padding:18px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.segmented{display:inline-flex;align-items:center;gap:2px;background:var(--soft);border-radius:8px;padding:3px}
-button,input{font:inherit;color:inherit}
-button.act{border:1px solid transparent;background:transparent;border-radius:6px;min-height:32px;padding:5px 11px;cursor:pointer}
-button.act:hover{background:var(--soft)}
-.segmented button.act{min-width:38px;min-height:28px;padding:3px 8px}
-.segmented button.act[aria-pressed="true"]{background:var(--card);border-color:var(--line);font-weight:600;color:var(--ink)}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input.jump{width:60px;border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--card);min-height:34px;font-variant-numeric:tabular-nums}
-.jump-action{border-color:var(--line)!important}
-.muted{color:var(--muted);font-size:12px}
-.record-header,li.rec{display:grid;grid-template-columns:minmax(84px,1.05fr) minmax(66px,.8fr) minmax(145px,2fr) minmax(68px,.8fr);gap:12px;align-items:center;padding:0 20px}
-.record-header{min-height:36px;background:var(--soft);border-block:1px solid var(--line);font-size:12px;color:var(--muted)}
-.record-header span:last-child{text-align:right}
-ul.records{list-style:none;margin:0;padding:0;display:grid}
-li.rec{min-height:39px;border-bottom:1px solid var(--line)}
+body{
+  margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);
+}
+main{max-width:1064px;margin:auto;padding:32px 24px;overflow-wrap:anywhere}
+h1{font-size:20px;letter-spacing:-.02em;margin:0;font-weight:650}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.stage-heading,.pagination-bar,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.stage-heading,.pagination-bar{justify-content:space-between;padding:16px 20px;gap:16px}
+.range-line{margin:4px 0 0;font-variant-numeric:tabular-nums}
+.muted,.range-line,.feedback,.diagnostics summary,.stats span,footer{color:var(--muted)}
+.segmented{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px}
+button,input{font:inherit;color:inherit;font-variant-numeric:tabular-nums}
+button,input.jump{
+  min-width:44px;min-height:44px;border:1px solid transparent;border-radius:8px;
+  background:transparent;padding:8px;cursor:pointer;
+  transition:border-color var(--motion-fast) ease,background-color var(--motion-base) ease;
+}
+button:not([disabled]):hover{background:var(--hover);border-color:var(--control-line)}
+button:not([disabled]):active{background:var(--pressed);border-color:var(--accent);transition-duration:var(--motion-fast)}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{
+  outline:3px solid var(--focus);outline-offset:2px;
+}
+button:disabled{
+  cursor:not-allowed;opacity:1;background:var(--soft);color:var(--muted);
+  border:1px dashed var(--control-line);
+}
+.segmented button[aria-pressed="true"]{background:var(--card);border-color:var(--control-line);font-weight:700}
+.segmented button[aria-pressed="true"]:hover{background:var(--accent-soft)}
+.segmented button[aria-pressed="true"]:active{background:var(--pressed)}
+.pagination-bar{border-top:1px solid var(--line);padding-block:20px}
+.pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:min(100%,540px)}
+.page-window{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
+button.pg{position:relative;font-size:16px;font-weight:500;padding:8px 4px}
+button.step{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding-inline:8px;font-size:14px}
+.step svg{flex:none}
+button.pg[aria-current="page"]{
+  background:var(--accent-soft);color:var(--accent);border:2px solid currentColor;font-weight:750;
+}
+button.pg[aria-current="page"]:hover{background:var(--selected-hover)}
+button.pg[aria-current="page"]:active{background:var(--pressed)}
+.page-marker{
+  position:absolute;left:calc(50% - 8px);bottom:4px;z-index:1;
+  width:16px;height:3px;border-radius:2px;background:currentColor;pointer-events:none;
+}
+span.gap{width:24px;text-align:center;color:var(--muted);user-select:none;font-size:16px}
+input.jump,.jump-action{border-color:var(--control-line);background:var(--card)}
+input.jump{width:68px;cursor:text;text-align:center;font-size:16px}
+input.jump:hover,input.jump:focus{border-color:var(--accent)}
+.jump-action{padding-inline:12px;font-weight:600}
+
+.record-header,li.rec{
+  display:grid;grid-template-columns:1fr .8fr 2fr minmax(84px,.8fr);
+  gap:12px;align-items:center;padding:0 20px;
+}
+.record-header{min-height:36px;background:var(--soft);border-block:1px solid var(--line);color:var(--muted)}
+.record-header span:last-child,li.rec .val{text-align:right}
+ul.records{list-style:none;margin:0;padding:0}
+li.rec{min-height:40px;border-bottom:1px solid var(--line)}
 li.rec:last-child{border-bottom:0}
-li.rec:hover{background:var(--hover)}
-li.rec .code,li.rec .val{font-variant-numeric:tabular-nums}
+li.rec:hover{background:var(--soft)}
+li.rec .code,li.rec .val{font-variant-numeric:tabular-nums;white-space:nowrap}
 li.rec .code,li.rec .station{color:var(--muted)}
 li.rec .kind{font-weight:500}
-li.rec .val{text-align:right;white-space:nowrap}
-.range-line{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.pagination-bar{border-top:1px solid var(--line);padding:13px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.pager{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
-button.pg{border:1px solid transparent;background:transparent;border-radius:7px;min-width:36px;min-height:36px;padding:6px 9px;cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums;transition:background-color 120ms,color 120ms}
-button.pg:hover{background:var(--soft)}
-button.pg:active{background:var(--accent-soft)}
-button.pg[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:650}
-button.pg.edge{color:var(--muted)}
-button.pg.edge:hover{background:transparent}
-span.gap{min-width:24px;text-align:center;color:var(--muted);user-select:none}
-.feedback{margin:10px 2px 0;color:var(--muted);font-size:12px;min-height:18px}
-.diagnostics{margin-top:22px;border-top:1px solid var(--line)}
-.diagnostics summary{cursor:pointer;padding:12px 0;color:var(--muted);font-weight:500}
-.diagnostic-body{padding:0 0 10px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;padding:14px 0}
-.stats b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
-.stats span{font-size:11px;color:var(--muted)}
-.diagnostic-body p{margin:10px 0;max-width:76ch}
-footer{margin-top:18px;color:var(--muted);font-size:12px}
-a{color:var(--accent);text-underline-offset:3px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(max-width:640px){main{padding:20px 12px}.stage-heading,.pagination-bar{padding:12px}.record-header,li.rec{padding-inline:12px;gap:8px;grid-template-columns:minmax(70px,1fr) minmax(52px,.7fr) minmax(92px,1.4fr) minmax(56px,.7fr)}li.rec{font-size:12px}.page-heading{align-items:flex-start}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.feedback{margin:12px 0 0;min-height:1.5em;font-variant-numeric:tabular-nums}
+.diagnostics{margin-top:16px;border-top:1px solid var(--line)}
+.diagnostics summary{cursor:pointer;padding:12px 0;font-weight:500;min-height:44px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;padding:16px 0}
+.stats b{display:block;font-variant-numeric:tabular-nums}
+.diagnostic-body p{margin:8px 0;max-width:76ch}
+footer{margin-top:12px}
+a{display:inline-block;min-height:44px;padding:12px 0;color:var(--accent);text-underline-offset:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:840px){
+  .pagination-bar{flex-direction:column}
+}
+@media (max-width:600px){
+  main{padding:16px 12px}
+  .stage-heading,.pagination-bar{padding:12px;gap:12px}
+  .step span{display:none}
+  .pager{gap:4px}
+  .record-header,li.rec{padding-inline:12px;gap:8px}
+}
+@media (max-width:520px){
+  .record-header,li.rec{grid-template-columns:minmax(0,1fr) 48px 80px}
+  .record-header span:nth-child(3){display:none}
+  li.rec{padding-block:8px;row-gap:0}
+  li.rec .station{grid-column:1/-1;grid-row:2}
+  li.rec .val{grid-column:3;grid-row:1}
+}
+@media (max-width:456px){
+  .pager{grid-template-columns:1fr 1fr;gap:8px}
+  .page-window{grid-row:1;grid-column:1/-1;gap:2px}
+  span.gap{width:16px}
+  .step span{display:inline}
+}
+@media (prefers-reduced-motion:reduce){
+  button,input.jump{transition:none}
+}
 </style>
 </head>
 <body>
 <main>
-<header class="page-heading">
-<div><p class="eyebrow">Pagination / 组件实验</p><h1>观测记录</h1><p class="sub">云岭观测站 · 分页窗口、条数切换与页码跳转</p></div>
-<span class="muted">237 条模拟数据</span>
-</header>
-<section class="card" aria-label="观测记录列表">
+<section class="card" aria-labelledby="stage-title">
 <div class="stage-heading">
-<div><h2>全部记录</h2><p class="range-line" id="range-line">—</p></div>
+<div><h1 id="stage-title">云岭观测记录</h1><p class="range-line" id="range-line">—</p></div>
 <div class="row"><span class="muted" id="page-size-label">每页条数</span>
 <div class="segmented" role="group" aria-labelledby="page-size-label">
 <button class="act" type="button" id="size-10" aria-pressed="true">10</button>
@@ -92,14 +146,24 @@ a{color:var(--accent);text-underline-offset:3px}
 <button class="act" type="button" id="size-50" aria-pressed="false">50</button>
 </div></div>
 </div>
-<div class="record-header" aria-hidden="true"><span>编号</span><span>指标</span><span>观测站 · 时间</span><span>数值</span></div>
-<div id="list-stage"></div>
 <div class="pagination-bar">
-<div id="pager-stage"></div>
+<nav class="pager" id="pager-stage" aria-label="观测记录分页">
+  <button type="button" class="pg step" data-kind="prev" aria-label="上一页" disabled>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3 5 8l5 5"/></svg>
+    <span>上一页</span>
+  </button>
+  <div class="page-window" id="page-window"></div>
+  <button type="button" class="pg step" data-kind="next" aria-label="下一页">
+    <span>下一页</span>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 5 5-5 5"/></svg>
+  </button>
+</nav>
 <div class="row"><label class="muted" for="jump-input">跳至</label>
-<input class="jump" id="jump-input" type="text" inputmode="numeric" autocomplete="off" value="1">
+<input class="jump" id="jump-input" aria-label="跳至页码" type="text" inputmode="numeric" autocomplete="off" value="1">
 <span class="muted">页</span><button class="act jump-action" type="button" id="jump-button">跳转</button></div>
 </div>
+<div class="record-header" aria-hidden="true"><span>编号</span><span>指标</span><span>观测站 · 时间</span><span>数值</span></div>
+<div id="list-stage"></div>
 </section>
 <div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics">
@@ -119,12 +183,12 @@ a{color:var(--accent);text-underline-offset:3px}
 <div><b id="stat-counts2">—</b><span>条数切换 / 跳转失败 / 换种子</span></div>
 <div><b id="stat-seed">—</b><span>当前种子</span></div>
 </div>
-<p class="muted">页码窗口：总页数 ≤ 7 全显，否则保留首页、末页和当前页前后各一页，中间以不可点击的省略号表示。切换每页条数时保留原首条记录所在的新页。首尾页点击仍进入逻辑层，以便观察边界拦截；生产组件宜禁用或循环。输入非安全整数时回退，超出范围的安全整数钳制到有效页。</p>
-<p class="muted">键盘：Tab 到达分页按钮与输入框，Enter / Space 激活按钮，← / → 逐页翻页，跳转框内 Enter 提交。数据仅在内存中，不联网、不保存。</p>
+<p class="muted">页码窗口：总页数 ≤ 7 全显，否则保留首页、末页和当前页前后各一页，中间以不可点击的省略号表示。切换每页条数时保留原首条记录所在的新页。首尾页禁用相应按钮，方向键越界仍计入边界拦截。输入非安全整数时回退，超出范围的安全整数钳制到有效页。</p>
+<p class="muted">键盘：Tab 到达分页按钮与输入框，Enter / Space 激活按钮，← / → 逐页翻页，Home / End 到首页或末页，跳转框内 Enter 提交。数据仅在内存中，不联网、不保存。</p>
 </div>
 </details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://carbondesignsystem.com/components/pagination/usage/">Carbon Design System · Pagination</a> 用法（IBM，Apache-2.0：每页条数、当前显示范围、当前页与总页数、上一页/下一页按钮、分页导航变体的省略号溢出按钮且不出现在序列首尾）；当前页的 aria-current="page" 与 nav 地标命名按 WAI-ARIA 通用条目落实（APG 没有分页器专门模式页，此处不冒充规范原文）。本页为独立重实现，未复制 Carbon 组件源码。记录文案均为虚构占位（种子生成）。</footer>
+<footer>设计参考 <a href="https://carbondesignsystem.com/components/pagination/usage/">Carbon Design System · Pagination</a>（IBM，Apache-2.0）。本页独立实现，观测数据均为模拟记录。</footer>
 </main>
 <script>
 'use strict';
@@ -204,12 +268,12 @@ if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
 const pc=pageCountFor(RECORD_COUNT,state.perPage);
 if(dir<0&&state.page<=1){
 state.counts.blocked++;
-state.lastNote='已经是第一页，「上一页」被拦截（Carbon 产品口径为到头禁用或循环，本实验用逻辑层拦截计数）';
+state.lastNote='已经是第一页';
 return{ok:false,reason:'at-first'};
 }
 if(dir>0&&state.page>=pc){
 state.counts.blocked++;
-state.lastNote='已经是最后一页（第 '+pc+' 页），「下一页」被拦截';
+state.lastNote='已经是最后一页（第 '+pc+' 页）';
 return{ok:false,reason:'at-last'};
 }
 return setPage(state.page+dir,source||'step');
@@ -274,12 +338,14 @@ counts:{changes:s.counts.changes,clamped:s.counts.clamped,blocked:s.counts.block
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
 const listEl=$('list-stage'),pagerEl=$('pager-stage'),liveEl=$('live'),feedbackEl=$('feedback'),jumpEl=$('jump-input');
-let lastAnnounce=0;
+const windowEl=$('page-window');
+const prev=pagerEl.querySelector('[data-kind="prev"]'),next=pagerEl.querySelector('[data-kind="next"]');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+let slide;
+reduced.addEventListener('change',()=>{if(reduced.matches)slide?.cancel();});
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function announce(msg){
-const now=Date.now();
-if(now-lastAnnounce<600)return;
-lastAnnounce=now;liveEl.textContent=msg;
+liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function renderList(s){
@@ -291,28 +357,52 @@ html+='<li class="rec"><span class="code">'+escapeHtml(r.code)+'</span><span cla
 }
 html+='</ul>';
 listEl.innerHTML=html;
-$('range-line').textContent='第 '+s.rangeStart+'–'+s.rangeEnd+' 条，共 '+s.total+' 条 · 第 '+s.page+' 页 / 共 '+s.pageCount+' 页 · 每页 '+s.perPage+' 条';
+$('range-line').textContent='第 '+s.rangeStart+'–'+s.rangeEnd+' 条，共 '+s.total+' 条 · 第 '+s.page+' / '+s.pageCount+' 页';
 }
-function renderPager(s){
-let html='<nav class="pager" aria-label="观测记录分页">';
-html+='<button type="button" class="pg'+(s.page<=1?' edge':'')+'" data-kind="prev">‹ 上一页</button>';
-for(const item of s.window){
-if(item===GAP){
-html+='<span class="gap" aria-hidden="true">…</span>';
-}else if(item===s.page){
-html+='<button type="button" class="pg" data-kind="page" data-page="'+item+'" aria-current="page" aria-label="第 '+item+' 页（当前页）">'+item+'</button>';
-}else{
-html+='<button type="button" class="pg" data-kind="page" data-page="'+item+'" aria-label="第 '+item+' 页">'+item+'</button>';
+function renderPager(s,followPage){
+  const active=document.activeElement;
+  const previous=windowEl.querySelector('[aria-current="page"]');
+  const oldPage=Number(previous?.dataset.page);
+  if(oldPage===s.page && windowEl.dataset.total===String(s.pageCount)){
+    if(followPage)previous.focus();
+    return;
+  }
+  windowEl.dataset.total=String(s.pageCount);
+  const moving=previous && oldPage!==s.page && !reduced.matches;
+  // 先读动画中的实际位置，再替换页码。指示线始终属于当前按钮，换行或缩放无需重新定位。
+  const start=moving ? previous.querySelector('.page-marker').getBoundingClientRect() : null;
+  slide?.cancel();
+  prev.disabled=s.page===1;
+  next.disabled=s.page===s.pageCount;
+  windowEl.innerHTML=s.window.map(item=>{
+    if(item===GAP)return '<span class="gap" aria-hidden="true">…</span>';
+    const selected=item===s.page;
+    return '<button type="button" class="pg" data-kind="page" data-page="'+item+'" '+
+      (selected?'aria-current="page" ':'')+'aria-label="第 '+item+' 页">'+item+
+      (selected?'<span class="page-marker" aria-hidden="true"></span>':'')+'</button>';
+  }).join('');
+  const current=windowEl.querySelector('[aria-current="page"]');
+  if(followPage || ((active===prev || active===next) && active.disabled)){
+    current.focus();
+  }else if(active?.dataset.kind==='page'){
+    (windowEl.querySelector('[data-page="'+active.dataset.page+'"]') || current).focus();
+  }
+  if(!start)return;
+  const marker=current.querySelector('.page-marker');
+  if(!marker.animate)return;
+  const end=marker.getBoundingClientRect();
+  if(Math.abs(start.top-end.top)>1)return;
+  // 中间页可能占用同一格，此时仅沿翻页方向小幅归位。
+  const dx=start.left-end.left || Math.sign(oldPage-s.page)*8;
+  const css=getComputedStyle(document.documentElement);
+  slide=marker.animate([{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{
+    duration:parseFloat(css.getPropertyValue('--motion-slow')),easing:css.getPropertyValue('--ease-out').trim()
+  });
 }
-}
-html+='<button type="button" class="pg'+(s.page>=s.pageCount?' edge':'')+'" data-kind="next">下一页 ›</button>';
-html+='</nav>';
-pagerEl.innerHTML=html;
-}
-function renderAll(){
+function renderAll(followPage=false){
 const s=summary(state);
 renderList(s);
-renderPager(s);
+renderPager(s,followPage);
 $('stat-total').textContent=String(s.total);
 $('stat-pages').textContent=String(s.pageCount);
 $('stat-page').textContent='第 '+s.page+' 页';
@@ -324,39 +414,28 @@ $('stat-seed').textContent=String(s.seed);
 for(const n of PAGE_SIZES) $('size-'+n).setAttribute('aria-pressed',String(s.perPage===n));
 if(document.activeElement!==jumpEl)jumpEl.value=String(s.page);
 }
-function focusedKey(){
-const el=document.activeElement;
-if(el&&el.dataset&&el.dataset.kind)return el.dataset.kind+':'+(el.dataset.page||'');
-return null;
-}
-function restoreFocus(key){
-if(!key)return;
-const parts=key.split(':');
-const sel=parts[1]===''?('[data-kind="'+parts[0]+'"]'):('[data-kind="'+parts[0]+'"][data-page="'+parts[1]+'"]');
-const el=pagerEl.querySelector(sel)||pagerEl.querySelector('[aria-current=page]');
-if(el)el.focus();
-}
-function afterChange(msg){
-const key=focusedKey();
-renderAll();
-restoreFocus(key);
-if(msg)setFeedback(msg);
+function afterChange(msg,followPage=false){
+  renderAll(followPage);
+  if(msg)setFeedback(msg);
 }
 pagerEl.addEventListener('click',e=>{
-const btn=e.target.closest('[data-kind]');
-if(!btn)return;
-const kind=btn.dataset.kind;
-if(kind==='prev'){stepPage(-1,'pointer');afterChange(state.lastNote);}
-else if(kind==='next'){stepPage(1,'pointer');afterChange(state.lastNote);}
-else if(kind==='page'){setPage(Number(btn.dataset.page),'pointer');afterChange(state.lastNote);}
+  const btn=e.target.closest('[data-kind]');
+  if(!btn || btn.disabled)return;
+  const kind=btn.dataset.kind;
+  if(kind==='page')setPage(Number(btn.dataset.page),'pointer');
+  else stepPage(kind==='prev'?-1:1,'pointer');
+  afterChange(state.lastNote);
 });
 pagerEl.addEventListener('keydown',e=>{
-const btn=e.target.closest('[data-kind]');
-if(!btn)return;
-if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-e.preventDefault();stepPage(e.key==='ArrowLeft'?-1:1,'keyboard');afterChange(state.lastNote);
-if(btn.dataset.kind==='page')pagerEl.querySelector('[aria-current=page]')?.focus();
-}
+  const btn=e.target.closest('[data-kind]');
+  if(!btn || btn.disabled || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)return;
+  if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+    stepPage(e.key==='ArrowLeft'?-1:1,'keyboard');
+  }else if(e.key==='Home' || e.key==='End'){
+    setPage(e.key==='Home'?1:pageCountFor(RECORD_COUNT,state.perPage),'keyboard');
+  }else return;
+  e.preventDefault();
+  afterChange(state.lastNote,true);
 });
 function doJump(){
 commitJump(jumpEl.value,'jump');
@@ -367,7 +446,7 @@ jumpEl.select();
 }
 $('jump-button').addEventListener('click',doJump);
 jumpEl.addEventListener('keydown',e=>{
-if(e.key==='Enter'){e.preventDefault();doJump();}
+if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doJump();}
 });
 for(const n of PAGE_SIZES){
 $('size-'+n).addEventListener('click',()=>{setPageSize(n,'pointer');afterChange(state.lastNote);});
@@ -375,7 +454,7 @@ $('size-'+n).addEventListener('click',()=>{setPageSize(n,'pointer');afterChange(
 $('seed-button').addEventListener('click',()=>{nextSeed('pointer');afterChange(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-setFeedback('使用页码、每页条数或跳转输入浏览记录。');
+feedbackEl.textContent='聚焦分页后，使用 ← / → 逐页翻页，Home / End 到首页或末页。';
 </script>
 </body>
 </html>

@@ -82,7 +82,12 @@ const fixtures = {
   'prescription-refill': {'#prescriptionGrid': '<button class="card">' + option + '</button>', '#medicineList': '<label class="med">' + option + '</label>'},
   'radio-group': {'#radioGroupStage': '<div class="option">选项<span class="option-desc">说明</span></div>'},
   'renovation': {'#spaceGrid': '<button class="space">' + option + '<span class="amt">金额</span></button>', '#floor-plan': '<button>客厅</button>'},
-  'rich-text-toolbar': {'#toolbar': '<button class="tbtn"><span>B</span><span class="kbd">Ctrl B</span></button>'},
+  'rich-text-toolbar': {
+    '#toolbar': '<div class="tool-group" role="group" aria-label="行内格式">' +
+      '<button class="tbtn" data-cmd="bold" aria-pressed="true"><span class="glyph">B</span><span class="kbd">Ctrl+B</span></button></div>' +
+      '<div class="tool-group" role="group" aria-label="段落与清除格式">' +
+      '<button class="tbtn" data-cmd="heading" aria-pressed="true"><span class="glyph">H2</span></button></div>'
+  },
   'scroll-snap': {'#dots': '<i></i>'},
   'search-suggest': {'#popup': '<div class="option">建议</div>'},
   'select': {'#selectListbox': '<li class="select-option" aria-selected="true"><span class="opt-name">名称</span><span class="opt-key">ID</span><span class="opt-group">组</span></li>'},
@@ -90,13 +95,21 @@ const fixtures = {
   'secondhand-inspection': {'#escrowSteps': '<li>步骤<span class="dot"></span></li>'},
   'segmented-control': {'#seg-track': '<i class="seg-indicator"></i><button class="seg">选项</button>'},
   'smart-home': {'#scenes': '<button class="scene">场景<small>说明</small><span class="key">1</span></button>', '#rooms': '<button class="chip">房间</button><button class="switch"></button>'},
-  'sortable-table': {'#thead': '<span class="ind">↑</span>'},
+  'sortable-table': {
+    '#thead': '<tr><th scope="col" aria-sort="ascending"><button type="button" class="sort-btn sorted" data-sort="name">' +
+      '<span>设备名称</span><span class="signal" aria-hidden="true"><span class="ind on">↑</span></span></button></th></tr>',
+    '#tbody': '<tr data-id="dev-01" class="selected"><td><button type="button" class="row-select" aria-pressed="true">' +
+      '<svg class="check" aria-hidden="true"></svg>巡天相机 A<span class="orig">原 #1</span></button></td>' +
+      '<td>主站</td><td class="num">18.5°C</td><td class="num">42%</td><td class="num">2026-11-28</td></tr>'
+  },
   'spreadsheet-formula': {'#grid': '<tr><td>1</td><td class="refhl">2</td></tr>'},
   'sticky-scrollytelling': {'#step-dots': '<button></button>'},
   'studio-project-workbench': {'#content': '<div class="task-row" aria-selected="true"><button class="task-select" aria-pressed="true">任务</button><span class="task-owner">成员</span><span class="task-date">日期</span></div>', '#bottom-body': '<button class="file-row">文件<span class="file-meta">说明</span></button>', '#command-list': '<button class="command-option">命令<small>说明</small></button>'},
   'switch-group': {'#stage': '<button class="sw"><span class="st">开</span></button>'},
   'tabs': {'#stage': '<button class="tab">标签</button>'},
   'telehealth': {'#doctorList': '<button class="doctor">' + option + '</button>'},
+  'toast': {'#stack': ['info', 'success', 'warning', 'error'].map(kind =>
+    '<div class="toast ' + kind + ' paused"><div class="t-meta"><span data-state>已暂停</span></div></div>').join('')},
   'tooltip': {'#per-stage': '<li class="per"><span class="st">开</span></li>'},
   'two-way-stroke': {'#heads': '<button class="head-chip">起点</button>'},
   'typing': {'#texts': '<button class="text-card">' + option + '</button>', '#passage': '<span class="current">字</span>'},
@@ -105,7 +118,14 @@ const fixtures = {
     const [kind, track] = value.split(':');
     return '<div class="clip" data-kind="' + kind + '" data-track="' + track + '"><span>片段</span><small>时长</small></div>';
   }).join('')},
-  'virtual-scroll': {'#window': '<div class="row">条目</div>'},
+  'virtual-scroll': {
+    '#window': ['info', 'ok', 'warn', 'error'].map(level =>
+      '<div class="row is-active" role="option" aria-selected="true">' +
+      '<span class="seq">#10050 <span class="time">02:46:40</span></span>' +
+      '<span class="level ' + level + '">' + level.toUpperCase() + '</span>' +
+      '<span class="svc">api-gateway</span><span class="msg">请求处理完成</span><span class="log-id">ID 10000</span></div>'
+    ).join('')
+  },
   'week-schedule': {'#calendar': calendarEntries('event', '个人')},
   'wizard': {'#stepsBar': '<div class="step-dot"><span class="n">1</span></div>', '#stepPanels': choice},
   'word-reveal': {'#article': '<p><span class="w">词</span></p>'},

@@ -3,118 +3,225 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#eef1f4">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#171c24">
 <title>模态对话框实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
-   主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，遮罩 --backdrop 与圆角 --radius 可调。
-   布局阈值：900px 以下控制栏移到舞台下方；560px 以下对话框贴近全屏、按钮纵向堆叠。
-   交互参数：JS 顶部 PARAMS（initialFocus 初始焦点策略、backdropClose 遮罩点击关闭、trapStrict 严格陷阱、
-   scrollLock 滚动锁定）；焦点栈在 focusStack，陷阱在 trapTabKey，背景隔离在 setBackgroundInert，
-   返回焦点在 returnFocus。本实验自写焦点管理以便看清机制；生产环境优先原生 <dialog> + showModal()。 */
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059cf;--accent-soft:#e3eff8;--ok:#137333;--ok-soft:#e6f4ea;
---danger:#b3261e;--danger-soft:#fdecea;--radius:16px;--backdrop:rgba(18,28,36,.52)}
-@media(prefers-color-scheme:dark){:root{--bg:#171c24;--surface:#232b36;--panel:#293340;--ink:#e5ebf2;--muted:#b2becc;--line:#394554;--accent:#8db1ff;--accent-soft:#304467;--ok:#9de0ad;--ok-soft:#253f30;--danger:#ff9c98;--danger-soft:#4b292c;--backdrop:rgba(5,9,16,.68)}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
-html{scrollbar-gutter:stable}body.scroll-locked{overflow:hidden}
-button,input,select{font:inherit}button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0}
-.card{border:0;border-top:1px solid var(--line);padding:18px 14px;background:transparent}
-.card h3{font-size:14px;margin:0 0 6px}.card p{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:650}
-.btn:hover{border-color:var(--accent)}
-@media(prefers-color-scheme:dark){.btn.primary,.btn.danger{color:#182333}}
-.filler{margin-top:14px;border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:12px;line-height:1.9}
-.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0;font-variant-numeric:tabular-nums}
-.status strong{color:var(--ink)}
-.ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
-.switch{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px}.switch input{accent-color:var(--accent);width:16px;height:16px}
-.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
+   延续蓝灰界面，浅深色跟随系统。--backdrop / --nested-backdrop 分隔两层，
+   --surface 面板、--panel 操作区、--accent 主操作、--danger 危险操作、--focus 焦点环。
+   外层入口统一描边，<=640px 单列。桌面面板上限 480px，嵌套确认 416px，正文独立滚动。
+   <=560px 贴底，<=420px 放弃修改单独一行。长说明正文上限 20rem，高度不足 480px 时整板滚动。
+   触控区至少 44px，表单字号 16px。120ms 控件反馈、160ms 遮罩与退场、220ms 面板进入。
+   prefers-reduced-motion 关闭过渡。进出可中断，退场层立即 inert。
+   PARAMS 控制 initialFocus / backdropClose / trapStrict / scrollLock。
+   focusStack 仅允许栈顶交互。trapTabKey 跳过隐藏与禁用控件，Esc 逐层关闭；
+   最后一层关闭后才解除 setBackgroundInert 和 lockScroll，returnFocus 逐层回退到可用目标。
+   本实验自写焦点管理以便精调，生产环境优先原生 <dialog> + showModal()。
+*/
+:root{
+  color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#eef1f4;--surface:#ffffff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;
+  --line:#d8e0e6;--control-line:#74848e;--pressed:#d4e4f2;--disabled:#e0e7ef;
+  --accent:#1059cf;--accent-hover:#094dbd;--accent-active:#073a96;--accent-soft:#e3eff8;
+  --danger:#b3261e;--danger-hover:#98201a;--danger-active:#7d1713;--danger-soft:#fdecea;
+  --on-action:#ffffff;--focus:#1059cf;--radius:16px;
+  --backdrop:rgba(18,28,36,.54);--nested-backdrop:rgba(18,28,36,.42);
+  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#171c24;--surface:#232b36;--panel:#293340;--ink:#e5ebf2;--muted:#b2becc;
+    --line:#435160;--control-line:#8291a4;--pressed:#3a5276;--disabled:#354258;
+    --accent:#8db1ff;--accent-hover:#a4c1ff;--accent-active:#779ff2;--accent-soft:#304467;
+    --danger:#ff9c98;--danger-hover:#ffb2ae;--danger-active:#f68b86;--danger-soft:#4b292c;
+    --on-action:#182333;--focus:#aacbff;
+    --backdrop:rgba(5,9,16,.72);--nested-backdrop:rgba(5,9,16,.56);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+html{scrollbar-gutter:stable}
+html.scroll-locked,body.scroll-locked{overflow:hidden;overscroll-behavior:none}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button,summary,.switch,.switch input,select{cursor:pointer}
+:focus-visible,.dialog h2:focus,h1:focus{outline:3px solid var(--focus);outline-offset:2px}
+button,input,select,[tabindex]{scroll-margin-block:8px}
+a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;color:var(--accent);text-underline-offset:4px}
+.wrap{width:min(824px,calc(100% - 48px));margin:auto;padding:32px 0;overflow-wrap:anywhere}
+h1{font-size:20px;margin:0}
+.sub,.note,.card p,.status,footer,.readout,.filler{color:var(--muted)}
+.sub{margin:4px 0 20px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:0 20px 16px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.card{padding:20px 0}
+.card:nth-child(n+3),.filler,.readout{border-top:1px solid var(--line)}
+.card h2{font-size:16px;margin:0}
+.card p{margin:4px 0 16px}
+.card-actions,.filler{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filler{padding-top:12px}
+.status,.readout{font-variant-numeric:tabular-nums}
+.status{margin:12px 0 0}
+.controls summary{min-height:44px;padding:12px 0;font-weight:600}
+.note{margin:4px 0 12px}
+.ctl{max-width:360px;margin-bottom:8px}
+.switch{display:flex;align-items:center;min-height:44px;gap:12px}
+.switch input{width:20px;height:20px;flex:none;accent-color:var(--accent);margin:0}
+.readout{padding-top:12px;margin-top:12px;line-height:1.9}
 .readout strong{color:var(--ink)}
-footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.backdrop{position:fixed;inset:0;background:var(--backdrop);display:none;opacity:0;align-items:center;justify-content:center;padding:18px;z-index:40;pointer-events:none;transition:opacity 180ms ease,display 180ms allow-discrete}
-.backdrop.is-open{display:flex;opacity:1;pointer-events:auto}
-@starting-style{.backdrop.is-open{opacity:0}}
-.backdrop.is-nested{z-index:50;background:rgba(18,28,36,.38)}
-.dialog{background:var(--surface);color:var(--ink);border-radius:var(--radius);box-shadow:0 24px 64px rgba(10,20,30,.32);
-width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;transform:translateY(6px) scale(.985);transition:transform 180ms cubic-bezier(.2,.75,.25,1)}
-.backdrop.is-open .dialog{transform:none}
-@starting-style{.backdrop.is-open .dialog{transform:translateY(6px) scale(.985)}}
-.dialog h2{font-size:17px;margin:0 28px 8px 0}.dialog h2:focus{outline:2px solid var(--accent);outline-offset:3px}
-.dialog .desc{color:var(--muted);line-height:1.7;margin:0 0 14px}
-.dialog .x{float:right;border:0;background:transparent;font-size:18px;line-height:1;padding:6px 8px;border-radius:8px;color:var(--muted)}
-.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
-.field{margin-bottom:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
-.field input,.field select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--ink);background:var(--surface)}
-.field .err{display:none;color:var(--danger);font-size:12px;margin-top:6px}
-.field.has-error input{border-color:var(--danger)}.field.has-error .err{display:block}
-.long p{color:var(--muted);line-height:1.8;margin:0 0 10px}
-@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
-@media (max-width:900px){.layout{grid-template-columns:1fr}}
-@media (max-width:560px){.dialog{padding:18px}.actions{flex-direction:column-reverse}.actions .btn{width:100%}}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+footer{margin-top:16px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.btn,.x{
+  display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;min-width:44px;
+  padding:8px 16px;border:1px solid var(--control-line);border-radius:9px;
+  color:var(--ink);background:var(--surface);font-weight:550;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+}
+.btn svg,.x svg,.dialog h2 svg{flex:none}
+.x{border-color:transparent;color:var(--muted);background:transparent;padding:0}
+.btn:hover,.x:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.btn:active,.x:active{background:var(--pressed);color:var(--ink);border-color:var(--accent)}
+.btn.primary,.btn.danger{border-color:transparent;color:var(--on-action);font-weight:700}
+.btn.primary{background:var(--accent)}
+.btn.primary:hover:not([disabled]){background:var(--accent-hover)}
+.btn.primary:active:not([disabled]){background:var(--accent-active)}
+.btn.danger{background:var(--danger)}
+.btn.danger:hover:not([disabled]){background:var(--danger-hover)}
+.btn.danger:active:not([disabled]){background:var(--danger-active)}
+button.btn:disabled,button.x:disabled{
+  border:1px dashed var(--control-line);background:var(--disabled);color:var(--muted);
+  cursor:not-allowed;opacity:1;transition:none;
+}
+
+.backdrop{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:var(--backdrop);z-index:40;visibility:hidden;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);
+}
+.backdrop.is-open{visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s}
+.backdrop.is-nested{z-index:50;background:var(--nested-backdrop)}
+.backdrop[inert]{pointer-events:none}
+.dialog{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(480px,100%);min-width:0;
+  max-height:min(760px,calc(100vh - 48px));max-height:min(760px,calc(100dvh - 48px));
+  overflow:hidden;overflow-wrap:anywhere;overscroll-behavior:contain;
+  background:var(--surface);color:var(--ink);border-radius:var(--radius);
+  box-shadow:0 0 0 1px var(--line),0 16px 52px rgba(10,20,30,.26);
+  transform:translateY(8px);
+  transition:transform var(--motion-base) ease-in;
+}
+.backdrop.is-open .dialog{transform:none;transition:transform var(--motion-slow) var(--ease-out)}
+.dialog-head{display:flex;align-items:center;gap:12px;padding:16px 16px 12px 24px}
+.dialog h2{display:flex;align-items:center;gap:12px;flex:1;min-width:0;font-size:20px;line-height:1.35;margin:0}
+.dialog h2 svg{color:var(--danger);background:var(--danger-soft);border-radius:50%;padding:7px}
+.dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 24px 24px}
+.dialog-body:focus-visible{outline-offset:-4px}
+.long .dialog-body{max-height:20rem}
+.desc,.long p{margin:0;line-height:1.75;color:var(--muted)}
+.long p+p{margin-top:16px;color:var(--ink)}
+.dialog-body .switch{margin-top:12px}
+.actions{
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;
+  padding:16px 24px;background:var(--panel);border-top:1px solid var(--line);
+}
+#openNested{margin-right:auto}
+.field{margin-top:16px}
+.field label,.ctl label{display:block;font-weight:600;margin-bottom:8px}
+.field input,.field select,.ctl select{
+  width:100%;min-width:0;min-height:44px;font-size:16px;
+  border:1px solid var(--control-line);border-radius:9px;padding:8px 12px;
+  color:var(--ink);background:var(--surface);transition:border-color var(--motion-fast) ease;
+}
+.field input:hover,.field select:hover,.ctl select:hover{border-color:var(--accent)}
+.field .err{display:none;color:var(--danger);font-weight:600;margin:8px 0 0}
+.field.has-error input{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+.field.has-error .err{display:block}
+
+@media (max-width:640px){
+  .wrap{width:calc(100% - 24px);padding:16px 0}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .stage{padding-inline:16px}
+  .card{padding:16px 0}
+  .card+.card{border-top:1px solid var(--line)}
+  .card p{margin-bottom:12px}
+}
+@media (min-width:561px){
+  .is-nested .dialog{width:min(416px,100%)}
+}
+@media (max-width:560px){
+  .backdrop{align-items:flex-end;padding:16px 0 0}
+  .dialog{
+    width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);
+    border-radius:20px 20px 0 0;transform:translateY(24px);
+  }
+  .dialog-head{padding:12px 12px 8px 16px}
+  .dialog h2{font-size:18px;gap:8px}
+  .dialog-body{padding:4px 16px 16px}
+  .actions{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));gap:8px}
+  .actions .btn{flex:1 1 auto;padding-inline:12px}
+}
+@media (max-width:420px){
+  #openNested{flex-basis:100%}
+}
+@media (max-height:479px){
+  .dialog{display:block;overflow:auto}
+  .dialog-body{overflow:visible}
+  .long .dialog-body{max-height:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .backdrop,.dialog,.btn,.x,.field input,.field select,.ctl select{transition:none}
+  .dialog{transform:none}
+  .backdrop.is-open .dialog{transition:none}
+}
 </style>
 </head>
 <body>
 <div class="wrap" id="pageWrap">
 <header>
-  <div>
-    <h1>模态对话框 · 焦点陷阱、背景隔离与返回焦点</h1>
-    <p class="sub">从不同入口打开确认型、表单型与长说明模态：焦点移入后 Tab 只在框内循环，背景被 inert 隔离并锁定滚动，Esc 或遮罩关闭后焦点回到原触发按钮。表单里还能再开一层嵌套确认，看焦点栈逐层返回。数据全部虚构，不真提交。</p>
-  </div>
-  <span class="source">手工精选 · draft</span>
+  <h1 tabindex="-1">模态对话框</h1>
+  <p class="sub">打开一个示例，用 Tab 切换焦点，按 Esc 返回。所有操作只在本页演示。</p>
 </header>
-<div class="layout">
-<section class="stage" aria-label="模态对话框实验舞台">
-  <h2>触发入口（多入口同一套焦点生命周期）</h2>
-  <p class="note">用键盘 Tab 走到任意按钮按回车打开；打开后反复按 Tab / Shift+Tab 验证循环，Esc 关闭并观察焦点落点。</p>
+<main class="layout">
+<section class="stage" aria-label="对话框示例">
   <div class="cards">
     <div class="card">
-      <h3>删除虚构项目</h3>
-      <p>确认型（破坏性）：按 APG 建议初始焦点落在破坏性最小的「取消」上，而不是「确认删除」。</p>
-      <button type="button" class="btn danger" id="triggerDelete" data-open="confirmDialog">删除项目…</button>
+      <h2>删除确认</h2>
+      <p>先聚焦「取消」，避免误删。</p>
+      <button type="button" class="btn" id="triggerDelete" data-open="confirmDialog" aria-haspopup="dialog">删除项目…</button>
     </div>
     <div class="card">
-      <h3>编辑虚构资料</h3>
-      <p>表单型：初始焦点进第一个输入框；保存前可从框内再打开嵌套确认，逐层返回。</p>
-      <button type="button" class="btn primary" id="triggerEdit" data-open="formDialog">编辑资料…</button>
+      <h2>编辑资料</h2>
+      <p>编辑名称或角色，试试嵌套确认。</p>
+      <button type="button" class="btn" id="triggerEdit" data-open="formDialog" aria-haspopup="dialog">编辑资料…</button>
     </div>
     <div class="card">
-      <h3>阅读长说明</h3>
-      <p>长内容型：初始焦点落在标题，避免首个按钮把开头内容滚出视野；描述用 aria-describedby 关联。</p>
-      <button type="button" class="btn" id="triggerLong" data-open="longDialog">阅读说明…</button>
+      <h2>长说明</h2>
+      <p>从标题开始阅读，在框内滚动正文。</p>
+      <button type="button" class="btn" id="triggerLong" data-open="longDialog" aria-haspopup="dialog">阅读说明…</button>
     </div>
     <div class="card">
-      <h3>触发元素消失时</h3>
-      <p>打开确认框后勾选「关闭时移除触发按钮」，关闭后焦点应回退到本卡片的备用入口，而不是丢到页首。</p>
-      <button type="button" class="btn" id="triggerVanish" data-open="confirmDialog" data-vanish="1">打开后移除我…</button>
-      <button type="button" class="btn" id="fallbackTrigger" data-open="confirmDialog" style="margin-top:8px">备用入口</button>
+      <h2>焦点回退</h2>
+      <p>在确认框中勾选移除按钮，再关闭。</p>
+      <div class="card-actions">
+        <button type="button" class="btn" id="triggerVanish" data-open="confirmDialog" data-vanish="1" aria-haspopup="dialog">测试回退…</button>
+        <button type="button" class="btn" id="fallbackTrigger" data-open="confirmDialog" aria-haspopup="dialog">备用入口</button>
+      </div>
     </div>
   </div>
-  <div class="filler" aria-label="背景滚动填充区">
-    背景填充区（用来验证滚动锁定）：模态打开时整页背景 inert，鼠标点不中、键盘 Tab 不到、页面也滚不动；关闭后全部恢复。
-    <br>· 背景链接示例：<a href="#pageWrap">回到顶部</a>（模态打开时应不可达）
-    <br>· 背景按钮示例：<button type="button" class="btn" id="bgButton">背景按钮</button>
+  <div class="filler">
+    <span>背景交互测试</span>
+    <button type="button" class="btn" id="bgButton">背景按钮</button>
+    <a href="#pageWrap">回到顶部</a>
   </div>
-  <p class="status" id="statusLine">尚未打开过模态。</p>
+  <p class="status" id="statusLine">尚未打开对话框。</p>
 </section>
 <details class="controls" aria-label="实验参数">
   <summary>实验参数与焦点读数</summary>
-  <p class="note" style="margin-top:12px">初始焦点策略只影响表单型与长说明；破坏性确认始终先聚焦「取消」。</p>
+  <p class="note">初始焦点策略只影响编辑资料和长说明。删除与放弃修改时，焦点先落在「取消」或「继续编辑」。</p>
   <div class="ctl">
     <label for="initialFocus">初始焦点策略</label>
     <select id="initialFocus">
@@ -125,7 +232,7 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;tran
     </select>
   </div>
   <label class="switch"><input type="checkbox" id="backdropClose" checked> 点击遮罩关闭</label>
-  <label class="switch"><input type="checkbox" id="trapStrict" checked> 严格焦点陷阱（关掉可对照逃逸）</label>
+  <label class="switch"><input type="checkbox" id="trapStrict" checked> 严格焦点陷阱（关闭后取消 Tab 回绕）</label>
   <label class="switch"><input type="checkbox" id="scrollLock" checked> 背景滚动锁定</label>
   <div class="readout" id="readout">
     焦点栈深度 <strong id="roDepth">0</strong><br>
@@ -134,74 +241,94 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;tran
     上次返回焦点 <strong id="roReturn">—</strong>
   </div>
 </details>
-</div>
+</main>
 <footer>
-  交互方向参考 W3C WAI-ARIA Authoring Practices Guide 的
-  <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">Dialog (Modal) Pattern</a>
-  （W3C Software and Document License，署名复用）；焦点陷阱、背景隔离与焦点栈代码为独立实现，未复制 APG 示例源码、未引入依赖。
-  本页是独立 Demo 实验；UI Vault 主站的弹窗范围约束针对主站界面，不限制本实验研究模态本身。
+  交互参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">W3C WAI-ARIA APG · Dialog (Modal) Pattern</a>
+  （W3C Software and Document License）。本页独立实现，未复制示例源码。
 </footer>
 </div>
 
-<div class="backdrop" id="backdrop-confirmDialog" data-backdrop-for="confirmDialog">
-  <div class="dialog" id="confirmDialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
-    <button type="button" class="x" data-close aria-label="关闭确认对话框">×</button>
-    <h2 id="confirmTitle" tabindex="-1">删除虚构项目？</h2>
-    <p class="desc" id="confirmDesc">这只是演示，不会删除任何真实数据。注意打开时焦点先落在「取消」上，避免回车误触破坏性操作。</p>
-    <label class="switch"><input type="checkbox" id="removeTriggerOnClose"> 关闭时移除触发按钮（验证焦点回退）</label>
+<div class="backdrop" id="backdrop-confirmDialog" data-backdrop-for="confirmDialog" inert>
+  <div class="dialog" id="confirmDialog" role="dialog" tabindex="-1" aria-modal="false" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <div class="dialog-head">
+      <h2 id="confirmTitle" tabindex="-1"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2 21h20L12 3ZM12 10v4m0 3v.5"/></svg>删除虚构项目？</h2>
+      <button type="button" class="x" data-close aria-label="关闭确认对话框"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="desc" id="confirmDesc">删除后将无法恢复项目和其中的记录。本次演示不会删除真实数据。</p>
+      <label class="switch" id="removeOption" hidden>
+        <input type="checkbox" id="removeTriggerOnClose"> 关闭时移除触发按钮，返回备用入口
+      </label>
+    </div>
     <div class="actions">
       <button type="button" class="btn" data-close id="confirmCancel">取消</button>
-      <button type="button" class="btn danger" id="confirmOk">确认删除（演示）</button>
+      <button type="button" class="btn danger" id="confirmOk" data-close="确认删除（演示）">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8v6m3-6v6"/></svg>
+        确认删除
+      </button>
     </div>
   </div>
 </div>
 
-<div class="backdrop" id="backdrop-formDialog" data-backdrop-for="formDialog">
-  <div class="dialog" id="formDialog" role="dialog" aria-modal="true" aria-labelledby="formTitle" aria-describedby="formDesc">
-    <button type="button" class="x" data-close aria-label="关闭编辑对话框">×</button>
-    <h2 id="formTitle" tabindex="-1">编辑虚构资料</h2>
-    <p class="desc" id="formDesc">保存只更新本页状态。点「放弃修改…」会在本框之上再开一层嵌套确认，Esc 只关最上层。</p>
-    <form id="editForm" novalidate>
-      <div class="field" id="nameField">
-        <label for="nameInput">显示名称（必填）</label>
-        <input id="nameInput" name="name" aria-describedby="nameError" value="虚构用户" autocomplete="off">
-        <p class="err" id="nameError" role="alert">名称不能为空。</p>
-      </div>
-      <div class="field">
-        <label for="roleSelect">角色</label>
-        <select id="roleSelect" name="role">
-          <option>设计</option><option>工程</option><option>产品</option>
-        </select>
-      </div>
-      <div class="actions">
-        <button type="button" class="btn" id="openNested">放弃修改…</button>
-        <button type="button" class="btn" data-close>取消</button>
-        <button type="submit" class="btn primary" id="formSave">保存（演示）</button>
-      </div>
-    </form>
+<div class="backdrop" id="backdrop-formDialog" data-backdrop-for="formDialog" inert>
+  <div class="dialog" id="formDialog" role="dialog" tabindex="-1" aria-modal="false" aria-labelledby="formTitle" aria-describedby="formDesc">
+    <div class="dialog-head">
+      <h2 id="formTitle" tabindex="-1">编辑虚构资料</h2>
+      <button type="button" class="x" data-close aria-label="关闭编辑对话框"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="desc" id="formDesc">修改只保留在本页，刷新后恢复初始资料。</p>
+      <form id="editForm" novalidate>
+        <div class="field" id="nameField">
+          <label for="nameInput">显示名称（必填）</label>
+          <input id="nameInput" name="name" required value="虚构用户" autocomplete="off">
+          <p class="err" id="nameError" role="alert">名称不能为空，请输入显示名称。</p>
+        </div>
+        <div class="field">
+          <label for="roleSelect">角色</label>
+          <select id="roleSelect" name="role">
+            <option>设计</option><option>工程</option><option>产品</option>
+          </select>
+        </div>
+      </form>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="openNested" data-open="nestedDialog" aria-haspopup="dialog">放弃修改…</button>
+      <button type="button" class="btn" data-close>取消</button>
+      <button type="submit" form="editForm" class="btn primary" id="formSave">保存资料</button>
+    </div>
   </div>
 </div>
 
-<div class="backdrop is-nested" id="backdrop-nestedDialog" data-backdrop-for="nestedDialog">
-  <div class="dialog" id="nestedDialog" role="alertdialog" aria-modal="true" aria-labelledby="nestedTitle" aria-describedby="nestedDesc">
-    <button type="button" class="x" data-close aria-label="关闭嵌套确认">×</button>
-    <h2 id="nestedTitle" tabindex="-1">放弃未保存修改？</h2>
-    <p class="desc" id="nestedDesc">这是第二层模态。关闭它只回到下面的编辑框，焦点回到「放弃修改…」按钮；再关编辑框才回到页面入口。</p>
+<div class="backdrop is-nested" id="backdrop-nestedDialog" data-backdrop-for="nestedDialog" inert>
+  <div class="dialog" id="nestedDialog" role="alertdialog" tabindex="-1" aria-modal="false" aria-labelledby="nestedTitle" aria-describedby="nestedDesc">
+    <div class="dialog-head">
+      <h2 id="nestedTitle" tabindex="-1"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2 21h20L12 3ZM12 10v4m0 3v.5"/></svg>放弃未保存的修改？</h2>
+      <button type="button" class="x" data-close aria-label="关闭嵌套确认"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="desc" id="nestedDesc">放弃后将关闭编辑窗口，刚才对名称和角色的修改都会丢失。</p>
+    </div>
     <div class="actions">
       <button type="button" class="btn" data-close id="nestedKeep">继续编辑</button>
-      <button type="button" class="btn danger" id="nestedDiscard">放弃并关闭全部</button>
+      <button type="button" class="btn danger" id="nestedDiscard" data-close="放弃修改" data-close-all>放弃并关闭</button>
     </div>
   </div>
 </div>
 
-<div class="backdrop" id="backdrop-longDialog" data-backdrop-for="longDialog">
-  <div class="dialog long" id="longDialog" role="dialog" aria-modal="true" aria-labelledby="longTitle" aria-describedby="longDesc">
-    <button type="button" class="x" data-close aria-label="关闭长说明对话框">×</button>
-    <h2 id="longTitle" tabindex="-1">长说明：为什么初始焦点先落在标题</h2>
-    <p class="desc" id="longDesc">内容较长时，若直接聚焦底部按钮，开头文字会被滚出视野，辅助技术用户也会错过上下文。</p>
-    <p>APG 的建议是：内容包含需要按顺序感知的语义结构、或长到首个交互元素会把开头滚走时，把初始焦点放在标题或首段（tabindex="-1"），让用户从头读起，再用 Tab 进入操作区。</p>
-    <p>反过来，短确认框应直接聚焦最常用或破坏性最小的按钮；表单型则聚焦第一个输入框。初始焦点不是固定答案，而是按内容性质选择。</p>
-    <p>无论哪种，关闭后焦点都应回到触发元素；触发元素已不存在时，回到逻辑上相邻的入口。本实验右侧读数区会记录每次返回落点，方便对照精调。</p>
+<div class="backdrop" id="backdrop-longDialog" data-backdrop-for="longDialog" inert>
+  <div class="dialog long" id="longDialog" role="dialog" tabindex="-1" aria-modal="false" aria-labelledby="longTitle" aria-describedby="longDesc">
+    <div class="dialog-head">
+      <h2 id="longTitle" tabindex="-1">为什么先聚焦标题？</h2>
+      <button type="button" class="x" data-close aria-label="关闭长说明对话框"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+    </div>
+    <div class="dialog-body" tabindex="0" role="region" aria-label="说明正文">
+      <p class="desc" id="longDesc">长内容打开时，若直接聚焦底部按钮，开头的文字可能滚出视野。</p>
+      <p>让标题先获得焦点，使用键盘或读屏软件的人可以从头了解这一页。标题使用了 tabindex="-1"，下次按 Tab 时会进入可操作的控件。</p>
+      <p>试着将焦点移到正文，再用方向键或翻页键滚动。按 Tab 可以继续前往底部的操作区，Shift + Tab 则按相反顺序移动。</p>
+      <p>对于删除项目等无法撤销的操作，初始焦点放在「取消」上，可以避免误按回车直接确认。填写资料时，焦点通常放在第一个输入框。</p>
+      <p>关闭后，焦点返回打开对话框的按钮。若原按钮已移除，就回到相邻的备用入口。展开页面上的实验参数可以查看上次返回的位置。</p>
+    </div>
     <div class="actions">
       <button type="button" class="btn" data-close>稍后再看</button>
       <button type="button" class="btn primary" data-close id="longOk">知道了</button>
@@ -209,7 +336,7 @@ width:min(480px,100%);max-height:min(86vh,760px);overflow:auto;padding:24px;tran
   </div>
 </div>
 
-<p class="sr-only" aria-live="polite" id="announcer"></p>
+<p class="sr-only" aria-live="polite" aria-atomic="true" id="announcer"></p>
 
 <script>
 "use strict";
@@ -217,20 +344,38 @@ const PARAMS={initialFocus:"auto",backdropClose:true,trapStrict:true,scrollLock:
 const pageWrap=document.getElementById("pageWrap");
 const announcer=document.getElementById("announcer");
 const statusLine=document.getElementById("statusLine");
-const focusStack=[]; // {id, trigger, label}
+const focusStack=[]; // {id, trigger}
 let wrapCount=0;
 const LABELS={confirmDialog:"删除确认",formDialog:"编辑资料",nestedDialog:"嵌套确认",longDialog:"长说明"};
-function announce(msg){announcer.textContent="";requestAnimationFrame(()=>{announcer.textContent=msg;});}
+function announce(msg){
+  statusLine.textContent=msg;
+  announcer.textContent=msg;
+}
+function isAvailable(el){
+  if(!el?.isConnected||el.matches(":disabled")||el.closest("[inert],[hidden]"))return false;
+  // 祖先 display:none 也会让控件退出 Tab 顺序。入场时不按遮罩的透明度过滤。
+  if(el.checkVisibility)return el.checkVisibility({visibilityProperty:true});
+  for(let node=el;node;node=node.parentElement){
+    if(getComputedStyle(node).display==="none")return false;
+  }
+  return getComputedStyle(el).visibility!=="hidden";
+}
 function focusableIn(root){
-  return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
-    .filter(el=>el.offsetParent!==null||el===document.activeElement);
+  return [...root.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+    .filter(el=>el.tabIndex>=0&&isAvailable(el));
+}
+function focusTarget(el){
+  if(!isAvailable(el))return false;
+  el.focus();
+  return document.activeElement===el;
 }
 function setBackgroundInert(on){
-  // 背景隔离：inert 同时挡指针、键盘与辅助技术；不用 aria-hidden 以免焦点落在隐藏子树。
-  if(on){pageWrap.setAttribute("inert","");}else{pageWrap.removeAttribute("inert");}
+  pageWrap.inert=on;
 }
 function lockScroll(on){
-  document.body.classList.toggle("scroll-locked",!!on&&PARAMS.scrollLock);
+  const locked=on&&PARAMS.scrollLock;
+  document.documentElement.classList.toggle("scroll-locked",locked);
+  document.body.classList.toggle("scroll-locked",locked);
 }
 function updateReadout(returnLabel){
   document.getElementById("roDepth").textContent=String(focusStack.length);
@@ -247,12 +392,16 @@ function initialTarget(id){
     return dialog.querySelector(id==="confirmDialog"?"#confirmCancel":"#nestedKeep");
   }
   if(strategy==="title")return dialog.querySelector("h2");
-  if(strategy==="primary")return dialog.querySelector(".btn.primary")||focusableIn(dialog)[0];
+  if(strategy==="primary")return dialog.querySelector(".btn.primary:not([disabled])")||focusableIn(dialog)[0];
   if(strategy==="first")return focusableIn(dialog)[0];
   // auto：表单进首个输入框，长说明落标题。
   if(id==="formDialog")return document.getElementById("nameInput");
   if(id==="longDialog")return document.getElementById("longTitle");
   return focusableIn(dialog)[0];
+}
+function focusInside(id){
+  const dialog=document.getElementById(id);
+  if(!focusTarget(initialTarget(id))&&!focusTarget(dialog.querySelector("h2")))dialog.focus();
 }
 function syncLayers(){
   const top=focusStack.at(-1)?.id;
@@ -265,76 +414,85 @@ function syncLayers(){
 function openDialog(id,trigger){
   const backdrop=document.getElementById("backdrop-"+id);
   if(!backdrop||focusStack.some(f=>f.id===id))return;
-  focusStack.push({id,trigger:trigger||document.activeElement});
+  const opener=trigger||document.activeElement;
+  if(!isAvailable(opener))return;
+  if(id==="formDialog")resetProfile();
+  if(id==="confirmDialog"){
+    document.getElementById("removeOption").hidden=!opener.dataset.vanish;
+    document.getElementById("removeTriggerOnClose").checked=false;
+  }
+  focusStack.push({id,trigger:opener});
   backdrop.classList.add("is-open");
   syncLayers();
   setBackgroundInert(true);
   lockScroll(true);
-  const target=initialTarget(id);
-  if(target)target.focus();
+  const dialog=document.getElementById(id);
+  dialog.scrollTop=0;
+  dialog.querySelector(".dialog-body").scrollTop=0;
+  focusInside(id);
   updateReadout();
-  statusLine.innerHTML="已打开<strong>"+LABELS[id]+"</strong>，焦点栈深度 "+focusStack.length+"；背景已 inert 隔离"+(PARAMS.scrollLock?"并锁定滚动":"")+"。";
-  announce("已打开"+LABELS[id]+"对话框");
+  announce("已打开"+LABELS[id]+"对话框。");
 }
 function returnFocus(entry){
-  const trigger=entry&&entry.trigger;
-  if(trigger&&document.contains(trigger)&&!trigger.closest("[inert]")&&!trigger.disabled){trigger.focus();if(document.activeElement===trigger)return trigger.textContent.trim()||trigger.id;}
-  const top=focusStack.at(-1);if(top){const target=initialTarget(top.id);if(target){target.focus();return target.textContent.trim()||target.id;}}
-  const fallback=document.getElementById("fallbackTrigger");
-  if(fallback){fallback.focus();return "备用入口（触发元素已移除）";}
-  return "无可用落点";
-}
-function closeTopDialog(reason){
-  const entry=focusStack.pop();
-  if(!entry)return null;
-  document.getElementById("backdrop-"+entry.id).classList.remove("is-open");
-  syncLayers();
-  if(entry.id==="confirmDialog"&&document.getElementById("removeTriggerOnClose").checked){
-    if(entry.trigger&&entry.trigger.dataset&&entry.trigger.dataset.vanish)entry.trigger.remove();
-    document.getElementById("removeTriggerOnClose").checked=false;
+  if(!focusTarget(entry.trigger)){
+    const top=focusStack.at(-1);
+    if(top)focusInside(top.id);
+    else if(!focusTarget(document.getElementById("fallbackTrigger")))focusTarget(pageWrap.querySelector("h1"));
   }
-  let returnLabel;
-  if(focusStack.length===0){
+  const target=document.activeElement;
+  return target.getAttribute("aria-label")||target.labels?.[0]?.textContent.trim()||target.textContent.trim();
+}
+function closeTopDialog(reason,closeAll=false){
+  if(!focusStack.length)return;
+  // 连关两层时只恢复一次焦点，避免先聚焦即将关闭的编辑框。
+  let entry;
+  do{
+    entry=focusStack.pop();
+    document.getElementById("backdrop-"+entry.id).classList.remove("is-open");
+    if(entry.trigger.dataset.vanish&&document.getElementById("removeTriggerOnClose").checked){
+      entry.trigger.remove();
+    }
+  }while(closeAll&&focusStack.length);
+  syncLayers();
+  if(!focusStack.length){
     setBackgroundInert(false);
     lockScroll(false);
-    returnLabel=returnFocus(entry);
-  }else{
-    // 嵌套逐层返回：焦点回到下一层里打开本层的按钮，背景继续隔离。
-    const t=entry.trigger;
-    if(t&&document.contains(t)&&!t.closest("[inert]")&&!t.disabled){t.focus();returnLabel=t.textContent.trim()||t.id;}
-    else returnLabel=returnFocus(entry);
   }
+  const returnLabel=returnFocus(entry);
   updateReadout(returnLabel);
-  statusLine.innerHTML="已关闭<strong>"+LABELS[entry.id]+"</strong>（"+reason+"），焦点返回「"+returnLabel+"」，栈深度 "+focusStack.length+"。";
-  announce("已关闭"+LABELS[entry.id]+"，焦点返回"+returnLabel);
-  return entry;
+  announce("已关闭"+LABELS[entry.id]+"（"+reason+"），焦点返回「"+returnLabel+"」。");
 }
 function trapTabKey(event){
   const top=focusStack[focusStack.length-1];
   if(!top||!PARAMS.trapStrict)return;
   const items=focusableIn(document.getElementById(top.id));
-  if(items.length===0){event.preventDefault();return;}
+  if(!items.length){event.preventDefault();focusInside(top.id);return;}
   const first=items[0],last=items[items.length-1];
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();wrapCount++;updateReadout();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();wrapCount++;updateReadout();}
   else if(!items.includes(document.activeElement)){event.preventDefault();(event.shiftKey?last:first).focus();}
 }
 document.addEventListener("keydown",event=>{
-  if(focusStack.length===0)return;
-  if(event.key==="Escape"){event.preventDefault();closeTopDialog("Esc");}
+  if(!focusStack.length||event.isComposing||event.defaultPrevented)return;
+  if(event.key==="Escape"){event.preventDefault();if(!event.repeat)closeTopDialog("Esc");}
   else if(event.key==="Tab")trapTabKey(event);
 });
 document.querySelectorAll("[data-open]").forEach(btn=>{
   btn.addEventListener("click",()=>openDialog(btn.dataset.open,btn));
 });
 document.querySelectorAll("[data-close]").forEach(btn=>{
-  btn.addEventListener("click",()=>closeTopDialog("按钮关闭"));
+  btn.addEventListener("click",()=>{
+    if(btn.closest(".dialog").id!==focusStack.at(-1)?.id)return;
+    closeTopDialog(btn.dataset.close||"按钮关闭",btn.hasAttribute("data-close-all"));
+  });
 });
 document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
   let pointer=null,releaseOutside=false;
   backdrop.addEventListener("pointerdown",event=>{
     if(!event.isPrimary)return;
     pointer=event.target===backdrop&&event.button===0?event.pointerId:null;
+    // 遮罩不可聚焦。保留原焦点，待抬起并确认点击后再决定是否关窗。
+    if(pointer!==null)event.preventDefault();
     releaseOutside=false;
   });
   backdrop.addEventListener("pointerup",event=>{
@@ -349,37 +507,44 @@ document.querySelectorAll("[data-backdrop-for]").forEach(backdrop=>{
     if(top&&top.id===backdrop.dataset.backdropFor&&PARAMS.backdropClose)closeTopDialog("遮罩点击");
   });
 });
-document.getElementById("openNested").addEventListener("click",event=>openDialog("nestedDialog",event.currentTarget));
-document.getElementById("nestedDiscard").addEventListener("click",()=>{
-  closeTopDialog("放弃修改");
-  if(focusStack.length)closeTopDialog("放弃修改连带关闭");
-});
-document.getElementById("confirmOk").addEventListener("click",()=>closeTopDialog("确认删除（演示）"));
 const editForm=document.getElementById("editForm");
-let savedProfile={name:document.getElementById("nameInput").value,role:document.getElementById("roleSelect").value};
-function resetProfile(){
-  const input=document.getElementById("nameInput");
-  input.value=savedProfile.name;
-  document.getElementById("roleSelect").value=savedProfile.role;
-  input.removeAttribute("aria-invalid");
-  document.getElementById("nameField").classList.remove("has-error");
+const nameInput=document.getElementById("nameInput");
+const roleSelect=document.getElementById("roleSelect");
+const formSave=document.getElementById("formSave");
+let savedProfile={name:nameInput.value,role:roleSelect.value};
+function setNameError(invalid){
+  document.getElementById("nameField").classList.toggle("has-error",invalid);
+  formSave.disabled=invalid;
+  if(invalid){
+    nameInput.setAttribute("aria-invalid","true");
+    nameInput.setAttribute("aria-describedby","nameError");
+  }else{
+    nameInput.removeAttribute("aria-invalid");
+    nameInput.removeAttribute("aria-describedby");
+  }
 }
-document.getElementById("triggerEdit").addEventListener("click",resetProfile);
+function resetProfile(){
+  nameInput.value=savedProfile.name;
+  roleSelect.value=savedProfile.role;
+  setNameError(false);
+}
+nameInput.addEventListener("input",()=>{
+  if(nameInput.value.trim())setNameError(false);
+});
 function saveProfile(event){
   event.preventDefault();
-  const input=document.getElementById("nameInput");
-  const field=document.getElementById("nameField");
-  if(!input.value.trim()){
-    field.classList.add("has-error");input.setAttribute("aria-invalid","true");input.focus();
-    announce("保存失败：名称不能为空");
+  if(focusStack.at(-1)?.id!=="formDialog")return;
+  const name=nameInput.value.trim();
+  if(!name){
+    setNameError(true);
+    nameInput.focus();
     return;
   }
-  field.classList.remove("has-error");input.removeAttribute("aria-invalid");
-  savedProfile={name:input.value.trim(),role:document.getElementById("roleSelect").value};
-  closeTopDialog("保存成功（演示）");
+  savedProfile={name,role:roleSelect.value};
+  closeTopDialog("保存成功");
 }
 editForm.addEventListener("submit",saveProfile);
-document.getElementById("formSave").addEventListener("click",saveProfile);
+formSave.addEventListener("click",saveProfile);
 document.getElementById("initialFocus").addEventListener("change",e=>{PARAMS.initialFocus=e.target.value;});
 document.getElementById("backdropClose").addEventListener("change",e=>{PARAMS.backdropClose=e.target.checked;});
 document.getElementById("trapStrict").addEventListener("change",e=>{
