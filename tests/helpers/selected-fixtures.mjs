@@ -6,6 +6,11 @@ const choice = '<label class="choice"><input type="radio">选择</label>';
 const step = '<li><span class="step-dot">1</span><span class="step-label">步骤</span></li>';
 const tick = '<button class="opt">选项<span class="code">ID</span><span class="tick">✓</span></button>';
 const day = '<button class="day">15</button>';
+const difficulty = '<button class="act" data-difficulty="easy" aria-pressed="true">入门</button>';
+const level = '<button class="act" data-level="1" aria-pressed="true">第一关</button>';
+const puzzle = '<button class="act" data-puzzle="0" aria-pressed="true">题目一</button>';
+const levelChip = '<button class="chip" data-level="easy" aria-pressed="true">入门</button>';
+const gridCell = '<div role="row"><button class="cell" role="gridcell"></button></div>';
 function calendarEntries(type, lastOwner) {
   return ['产品', '设计', '工程', lastOwner].flatMap(owner => ['', ' conflict'].map(variant =>
     '<button class="' + type + variant + '" data-owner="' + owner + '"><span class="' + type + '-title">名称</span>' +
@@ -13,7 +18,7 @@ function calendarEntries(type, lastOwner) {
 }
 const fixtures = {
   'activity-rings': {'#days': '<button class="day">周一<b>1</b></button>', '#metric-tabs': '<button>活动</button>', '#trend': '<button class="col"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
-  'anchor-nav': {'#navlist': '<button class="navitem"><span class="no">1</span><span>章节</span></button>'},
+  'anchor-nav': {'#navlist': '<li><button class="navitem current"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
   'audio-waveform': {'#chapters': '<button class="chapter">章节</button>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
   'car-maintenance': {'#itemList': '<label class="item">' + priced + '</label>', '#shopGrid': '<button class="shop">' + priced + '</button>'},
@@ -32,6 +37,34 @@ const fixtures = {
   'signature-pad': {'#widthChips': '<button class="chip" aria-pressed="true">3.5px</button>'},
   'marquee': {'#item-btns': '<button class="act" aria-pressed="true">公告</button>'},
   'typewriter': {'#phrase-btns': '<button class="act" aria-pressed="true">第 1 句</button>'},
+  'carousel': {'#dots': '<button class="dot" aria-disabled="true">1</button><button class="dot">2</button>'},
+  'connect-four': {'#difficulty-row': difficulty, '#droprow': '<button class="dropbtn">↓</button>', '#board': gridCell},
+  'equal-height': {'#col-btns': '<button class="act" data-cols="auto" aria-pressed="true">自动断点</button>'},
+  'magnetic-hover': {'#stage': ['primary', 'card', 'badge', 'chip', 'wide'].map(kind =>
+    '<button class="mag ' + kind + '"><span class="lbl">磁吸元素</span></button>').join('')},
+  'masonry': {
+    '#col-switch': '<button class="act" data-cols="2" aria-pressed="true">2 列</button>',
+    '#board': '<article class="mcard"><div class="head"><button class="del" aria-label="删除卡片">×</button></div></article>'
+  },
+  'memory-match': {'#board': '<div role="row"><button class="tile" role="gridcell"><span class="glyph">?</span></button></div>'},
+  'mental-math': {
+    '#types': '<button class="chip" data-type="addsub" aria-pressed="true">加减</button>',
+    '#levels': '<button class="chip" data-level="1" aria-pressed="true">入门</button>',
+    '#pad': '<button data-key="1">1</button>',
+    '#checkin-row': '<button class="act" data-checkin="15" disabled>打卡 15 分钟</button>',
+    '#wrong-list': '<div class="wrong-item"><button class="act" data-remove>移出</button></div>'
+  },
+  'nonogram': {'#puzzle-switch': puzzle, '#board': gridCell},
+  'nonogram-race': {'#puzzle-switch': puzzle, '#board': gridCell},
+  'rhythm-tap': {'#difficulty-row': difficulty, '#hitrow': '<button class="hitbtn"><b>D</b>第 1 轨</button>'},
+  'sliding-puzzle': {'#board': '<div role="row"><button class="tile" role="gridcell">1</button></div>'},
+  'sokoban': {'#level-row': level},
+  'sticky-footer': {'#presets': '<button class="act" data-preset="short" aria-pressed="true">短</button>'},
+  'sudoku-race': {
+    '#puzzle-switch': puzzle, '#board': gridCell,
+    '#pad': '<button data-digit="1">1<small>剩 5</small></button>'
+  },
+  'whack-mole': {'#difficulty-row': difficulty, '#board': '<div role="row"><button class="hole" role="gridcell">1</button></div>'},
   'counseling': {'#counselorGrid': '<button class="counselor">' + priced + '</button>', '#questionList': '<label class="answer"><input type="radio"><span>回答</span></label>'},
   'coupon-promo': {'#promos': '<div class="promo"><span class="pname">优惠</span></div>'},
   'dance-course': {'#beat-track': '<button>1</button>'},
@@ -56,7 +89,7 @@ const fixtures = {
   'gomoku': {'.moves': '<button>1</button>'},
   'gooey-nav': {'#gooeyNav': '<button class="nav-item">导航</button>'},
   'guitar-practice': {'#fretboard': '<button class="fret"><span class="dot"></span></button>', '#progression': '<button class="step">C</button>'},
-  'hex-minesweeper': {'#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
+  'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
   'housekeeping': {'#svcGrid': '<button class="svc">' + priced + '</button>'},
   'hover-preview-list': {'#projectList': '<li class="project"><button class="project-row"><span class="index">1</span><span class="project-name">项目</span><span class="project-desc">说明</span></button></li>'},
   'image-crop': {'#ratios': '<button class="ratio">1:1</button>'},
@@ -70,7 +103,7 @@ const fixtures = {
   'mention-completion': {'#popup': '<div class="opt">名称</div>'},
   'merge-conflict': {'#segments': '<div class="conflict"><div class="side current">当前</div><div class="actions"><button class="btn">保留</button></div></div>'},
   'message-motion': {'#messages': '<div class="message-actions"><button><svg class="lucide-demo-icon"></svg></button></div>'},
-  'minesweeper': {'#board': '<button class="cell open">1</button>'},
+  'minesweeper': {'#levels': levelChip, '#board': '<button class="cell"></button><button class="cell open">1</button>'},
   'month-calendar': {'#grid': '<div class="cell"><span class="dnum">1</span></div>' +
     ['work', 'meet', 'deadline', 'leave'].map(c => '<button class="event-bar cat-' + c + '">事件</button>').join('')},
   'moving-service': {'#itemGrid': '<label class="item">' + option + '</label>', '#vehicleGrid': '<button class="vehicle">' + priced + '</button>'},
@@ -79,7 +112,7 @@ const fixtures = {
   'music-practice': {'#piece-area': '<button class="section">' + option + '</button>'},
   'navigation-menu': {'#viewport': '<div class="nav-panel"></div>'},
   'notification-center': {'#groups': '<div class="item"><span class="item-title">通知</span></div>'},
-  'one-stroke': {'#board': '<button class="node">1</button>'},
+  'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
   'online-course': {'#lesson-body': '<button class="act" aria-pressed="true">已完成</button>', '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
   'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><span class="chip">当前</span></li>'},
   'otp-input': {'#otpInputStage': '<input class="cell filled" value="1">'},
@@ -138,7 +171,10 @@ const fixtures = {
   'toast': {'#stack': ['info', 'success', 'warning', 'error'].map(kind =>
     '<div class="toast ' + kind + ' paused"><div class="t-meta"><span data-state>已暂停</span></div></div>').join('')},
   'tooltip': {'#per-stage': '<li class="per"><span class="st">开</span></li>'},
-  'two-way-stroke': {'#heads': '<button class="head-chip">起点</button>'},
+  'two-way-stroke': {
+    '#level-row': level, '#board': '<button class="node headA activeHead">A</button>',
+    '#heads': '<div class="head-chip a active">笔头甲</div><div class="head-chip b">笔头乙</div>'
+  },
   'typing': {'#texts': '<button class="text-card" aria-pressed="true">' + option + '</button>', '#passage': '<span class="current">字</span>'},
   'undo-history': {'#timeline': '<button class="node">操作<span class="tag">分支</span><span class="meta">说明</span></button>'},
   'video-timeline': {'#tracks': ['video:v1', 'video:v2', 'text:t1', 'audio:a1'].map(value => {

@@ -58,6 +58,13 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  'anchor-nav-lab': ['.navitem.current span.done'],
+  'frozen-panes-lab': ['button.act[aria-pressed="true"]'],
+  'hex-minesweeper-lab': ['.chip[aria-pressed="true"]'],
+  'mental-math-lab': ['button.act[aria-pressed="true"]', '.chip[aria-pressed="true"]'],
+  'minesweeper-lab': ['.chip[aria-pressed="true"]'],
+  'sticky-footer-lab': ['button.act[aria-pressed="true"]'],
+  'two-way-stroke-lab': ['.head-chip.active'],
   'command-palette': ['.item.on span.label'],
   'number-input-lab': ['.chip[aria-pressed="true"]'],
   'signature-pad-lab': ['.chip[aria-pressed="true"]'],
