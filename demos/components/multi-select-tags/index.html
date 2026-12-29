@@ -17,7 +17,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .chip.enter{animation:pop .28s cubic-bezier(.34,1.6,.4,1)}
 .chip.out{animation:shrink .18s ease forwards}
 .chip button{border:0;background:none;color:var(--muted);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
-.chip button:hover{color:var(--ink);background:light-dark(#d3ded4,#46564d)}
 .more{font-size:13px;color:var(--muted);font-weight:600;padding:4px 2px}
 @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @keyframes shrink{to{opacity:0;transform:scale(.7)}}
@@ -35,6 +34,23 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
 .kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+.opt,.chip button{transition:background-color 120ms,box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .opt:not(:disabled):hover{background-color:light-dark(#e8f0e8,#33443b);box-shadow:inset 0 0 0 1px var(--accent)}
+  .chip button:not(:disabled):hover{color:var(--ink);background:light-dark(#d3ded4,#46564d)}
+}
+.opt:not(:disabled):active{background-color:light-dark(#d6e6da,#3b5145);box-shadow:inset 0 0 0 2px var(--accent)}
+.chip button:not(:disabled):active{color:var(--ink);background:light-dark(#c2d8c8,#51675a);box-shadow:inset 0 0 0 2px var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .opt{min-width:44px;min-height:44px}
+  .chip button{width:28px;height:28px;position:relative}
+  .chip button::before{content:"";position:absolute;inset:-8px}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>多选标签输入</h1><p class="muted">输入过滤候选、回车或点选成标签，标签带弹性入场与收缩离场；最多选 5 个，超出部分在折叠计数里汇总</p></header>

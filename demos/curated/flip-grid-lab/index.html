@@ -36,12 +36,10 @@ h1{font-size:20px;margin:0}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
-  padding:7px 14px;font-size:13px;transition:background .18s ease,border-color .18s ease}
-.chip:hover{background:var(--accent-soft)}
+  padding:7px 14px;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .act{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;
   padding:7px 14px;font-size:13px}
-.act:hover{background:var(--accent-soft);border-color:var(--accent)}
 .grid{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));gap:12px}
 .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);
   padding:12px;display:grid;gap:8px;align-content:start;will-change:transform}
@@ -83,6 +81,30 @@ footer a{color:var(--accent)}
 }
 @media (prefers-reduced-motion: reduce){
   .chip{transition:none}
+}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act,button.chip{
+  --hover-fill:#e3eff8;--press-fill:#d4e6f3;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.chip[aria-pressed="true"]{--hover-fill:#304557;--press-fill:#43596b}
+@media (hover: hover){
+  button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.act:disabled,button.chip:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act,button.chip{transform:none!important;transition:none!important}
 }
 </style>
 </head>

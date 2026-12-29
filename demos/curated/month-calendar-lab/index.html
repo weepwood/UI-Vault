@@ -21,7 +21,6 @@ header p{color:var(--muted);margin:0 0 20px;max-width:76ch}
 .cal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .cal-head h2{font-size:20px;margin:0;flex:1;min-width:140px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 13px}
-button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -45,7 +44,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visibl
 .event-bar.picked{box-shadow:0 0 0 2px var(--ink)}
 .cat-work{background:#2e6f5e}.cat-meet{background:#3d6391}.cat-deadline{background:#b3402e}.cat-leave{background:#8a6d2f}
 .more-btn{position:absolute;min-width:24px;height:24px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;padding:0 6px;text-align:left;pointer-events:auto;cursor:pointer}
-.more-btn:hover{text-decoration:underline}
 .hint{color:var(--muted);font-size:13px;margin-top:12px}
 kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace}
 .controls{display:grid;gap:14px}
@@ -72,6 +70,34 @@ footer a{color:var(--accent)}
 }
 #picked{overflow-wrap:anywhere;font-weight:600;color:var(--ink)}
 .detail{overflow-wrap:anywhere}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button:not(.event-bar):not(.more-btn){
+  --hover-fill:#edf6f1;--press-fill:#dcece5;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary:not(.event-bar):not(.more-btn){--hover-fill:#12503f;--press-fill:#0c4032}
+@media (hover: hover){
+  button:not(.event-bar):not(.more-btn):not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button.more-btn:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent);text-decoration:underline}
+  .event-bar:not(:disabled):hover{filter:brightness(.92)}
+}
+button:not(.event-bar):not(.more-btn):not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.more-btn:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
+.event-bar:not(:disabled):active{filter:brightness(.8)}
+button:not(.event-bar):not(.more-btn):disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button:not(.event-bar):not(.more-btn){min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button:not(.event-bar):not(.more-btn){transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

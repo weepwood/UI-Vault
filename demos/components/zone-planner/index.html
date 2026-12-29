@@ -13,7 +13,7 @@ h1,h2,p{margin:0}
 h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.03em}
 button,select,input{font:inherit;color:inherit;accent-color:var(--sun);min-width:0}
 button,select,input[type=date]{border:1px solid #516981;border-radius:8px;background:var(--panel);padding:8px 13px;min-height:42px;cursor:pointer}
-button:hover,select:hover{border-color:var(--work)}
+select:hover{border-color:var(--work)}
 button[aria-pressed=true]{border-color:var(--work);color:var(--work);background:#183a3f}
 button:disabled{color:var(--sub);cursor:default}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
@@ -56,7 +56,7 @@ header p,.caption,.city time,.legend,#status{color:var(--sub);font-size:14px}
 .bottom{align-items:center}
 #summary{font-size:17px;font-weight:650}
 #best{font-weight:650;background:var(--sun);color:var(--sky);border-color:var(--sun)}
-#best:hover{background:#ffe0a9}
+
 #agenda{width:100%;resize:vertical;background:var(--panel);color:var(--ink);font:14px/1.65 ui-monospace,monospace;border:1px solid var(--line);padding:12px;margin:12px 0 0;border-radius:8px}
 #agenda:not([hidden]){display:block}
 #status{min-height:1.6em;margin-top:8px}
@@ -74,6 +74,32 @@ header p,.caption,.city time,.legend,#status{color:var(--sub);font-size:14px}
  .controls{align-items:center}
 }
 @media(max-width:420px){.local p{width:100%}.hours{font-size:16px}.track{height:30px}.options{gap:6px}#duration{max-width:120px}.legend{gap:5px 10px}}
+
+button{
+  --hover-fill:#20344e;--press-fill:#2c425d;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed=true]{--hover-fill:#204944;--press-fill:#2d5752}
+#best{--hover-fill:#ffe0a9;--press-fill:#ffb84d}
+@media (hover: hover){
+  #best:not(:disabled):hover,button:not(:disabled):hover{
+    background-color:var(--hover-fill);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button:not(:disabled):not(#best):hover{border-color:var(--work)}
+}
+#best:not(:disabled):active,button:not(:disabled):active{
+  background-color:var(--press-fill);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+  .cities button{min-height:44px}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

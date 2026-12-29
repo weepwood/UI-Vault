@@ -25,6 +25,21 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .menu button[aria-pressed="true"] .dot{opacity:1;color:var(--accent)}
 .readout{margin-top:16px;font-size:14px;min-height:1.6em;text-align:center}
 @media (prefers-reduced-motion: reduce){.pill,.rowpill{transition:none}}
+
+/* 选中底色由滑块提供，按钮保持透明和原位，避免改变滑块的测量结果。 */
+button{transition:box-shadow 120ms,opacity 220ms}
+.menu button:focus-visible{outline-offset:-4px}
+@media (hover: hover){
+  button:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+button:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>共享布局背景</h1><p class="muted">同一个高亮背景在选项之间滑动，而不是每个选项各画一份选中态</p></header>

@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .glare-card{position:relative;display:block;width:100%;text-align:left;overflow:hidden;border:1px solid var(--rule);border-radius:16px;padding:26px;background:linear-gradient(150deg,var(--soft),var(--surface) 55%);--angle:115deg}
 .glare-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(var(--angle),transparent calc(50% - var(--width,8%)),light-dark(rgb(255 255 255/.55),rgb(255 255 255/.16)) 50%,transparent calc(50% + var(--width,8%)));opacity:0;transition:opacity .3s;pointer-events:none}
-.glare-card:hover::after,.glare-card:focus-visible::after{opacity:1}
+.glare-card:focus-visible::after{opacity:1}
 .glare-card.sweep::after{opacity:1;animation:sweep var(--duration,.8s) ease}
 @keyframes sweep{from{transform:translateX(-45%) rotate(0.001deg)}to{transform:translateX(45%) rotate(0.001deg)}}
 .glare-card h2{margin:0 0 6px;font-size:20px}
@@ -28,6 +28,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .embedded .panel{margin-top:0}
 
+.glare-card{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .glare-card:not(:disabled):hover{box-shadow:0 2px 3px #0002,0 5px 10px #0001}
+  .glare-card:not(:disabled):hover::after{opacity:1}
+}
+.glare-card:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>眩光悬停卡片</h1><p class="muted">一道斜光随指针角度扫过卡面——只有眩光、没有倾斜，卡片本身保持端正</p></header>

@@ -72,6 +72,33 @@ footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);fon
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:980px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act,button.chip{
+  --hover-fill:#edf6f1;--press-fill:#dcece5;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:#12503f;--press-fill:#0c4032}
+button.chip[aria-pressed="true"]{--hover-fill:#12503f;--press-fill:#0c4032}
+@media (hover: hover){
+  button.act:not(:disabled):hover,button.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button.doctor:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent)}
+}
+button.act:not(:disabled):active,button.chip:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.doctor:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
+button.act:disabled,button.chip:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act,button.chip{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

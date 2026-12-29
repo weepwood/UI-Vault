@@ -76,6 +76,38 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 32 批。动态素材、时间线、流量节点和城市切换须命中真实文字。
+  ...Object.fromEntries([
+    'adjustable-property-inspector', 'canvas-alignment-workbench', 'directional-material-swatch',
+    'dither-background', 'editorial-composition-study', 'heatwave-background', 'linked-activity-timeline',
+    'luminous-flow-field', 'marquee-loop', 'meteors-background', 'refractive-glass-panel', 'spring-detent-slider', 'zone-planner'
+  ].map(name => [name, ['button[aria-pressed="true"]']])),
+  'contextual-floating-toolbar': ['strong', 'span.mark', 'span.meta-sub'].map(label => '.tile[aria-pressed="true"] ' + label),
+  'draggable-event-timeline': ['.year.active', '.card[aria-current="true"] time', '.card[aria-current="true"] h3', '.card[aria-current="true"] p.meta'],
+  'editor-selection-motion': ['button[aria-pressed="true"]', '.object[aria-pressed="true"] span.state'],
+  'flow-allocation': ['button[aria-pressed="true"]', '.node[aria-pressed="true"] strong'],
+  'magnetic-view-switcher': ['.magnet[aria-pressed="true"] span.face'],
+  // 第 31 批。核对动态按钮、选中日期、透明滑块上的文字和缩略图标题。
+  'animated-alert-banner': ['.btn[aria-pressed="true"]'],
+  'avatar-group-motion': [['.avatar[aria-pressed="true"]', 9]],
+  'bento-grid-layout': ['button[aria-pressed="true"]'],
+  'bounce-sidebar': ['.bar .item[aria-pressed="true"] span.lb'],
+  'calendar-heatmap': ['#enlarge[aria-pressed="true"]'],
+  'calendar-picker': ['.day.selected'],
+  'combobox-search': ['.opt[aria-selected="true"]', '.opt[aria-selected="true"] span.code', '.opt.active span.code'],
+  'cylinder-carousel': ['.switch button[aria-pressed="true"]'],
+  'data-table-sortable': ['tbody tr.selected button.row-pick', '.row-pick[aria-pressed="true"]'],
+  'date-range-picker': ['.preset.on', '.day.inrange', '.day.endpoint'],
+  'loaders-collection': ['.btn[aria-pressed="true"]'],
+  'multi-select-tags': ['.opt[aria-selected="true"]', '.opt.active'],
+  'preview-rail': ['.thumb[aria-pressed="true"] span'],
+  'pricing-toggle': ['.seg button[aria-pressed="true"]', '.seg button[aria-pressed="true"] span.save'],
+  'shader-background': ['.controls button[aria-pressed="true"]'],
+  'shared-layout-background': ['.seg button[aria-pressed="true"]', '.menu button[aria-pressed="true"] span'],
+  'wave-reveal': ['.seg button[aria-pressed="true"]'],
+  // 第 30 批。保留脚本生成的棋局、科室筛选与操作键的真实选中配色。
+  ...Object.fromEntries(['chess', 'go-game', 'flip-grid', 'telehealth'].map(id => [id + '-lab', ['.chip[aria-pressed="true"]']])),
+  ...Object.fromEntries(['accordion', 'tabs', 'split-text', 'stepper', 'wizard'].map(id => [id + '-lab', ['button.act[aria-pressed="true"]']])),
   'appliance-repair-lab': ['#warrantyBtn[aria-pressed="true"]'],
   'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]'],
   'florist-lab': ['#expressBtn[aria-pressed="true"]'],
@@ -114,7 +146,7 @@ const required = {
   'translation-lab': ['.option[aria-pressed="true"] span', '.stages li.now span.dot'],
   'video-timeline-lab': ['.transport button[aria-pressed="true"]', ['.clip.selected small', 4]],
   'whiteboard-freehand-lab': ['.toolbar button[aria-pressed="true"]', '.controls button[aria-pressed="true"]'],
-  'xiangqi-lab': ['.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag', ['.cell.selected span.piece', 2]],
+  'xiangqi-lab': ['.chip[aria-pressed="true"]', '.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag', ['.cell.selected span.piece', 2]],
 
   // 第 23 批。数字为最少不同色对数，保证首个激活项之外的配色也被测量。
   'activity-rings-lab': ['.col[aria-pressed="true"] span.num', '.col[aria-pressed="true"] span.lab'],

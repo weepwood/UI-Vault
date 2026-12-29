@@ -24,8 +24,30 @@ h1,p,figure{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.18;letter-s
 input{margin:0;width:100%;min-height:44px;accent-color:var(--accent);cursor:ew-resize}
 .presets{justify-content:space-between;gap:6px}
 button{min-height:44px;background:transparent;color:var(--ink);font:inherit;font-size:13px;border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer;flex:1 1 auto}
-button:hover{border-color:var(--accent)}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .description{margin-top:10px;overflow-wrap:anywhere}
+
+button{
+  --hover-fill:light-dark(#f4e8dc,#3c302c);--press-fill:light-dark(#eddace,#503e36);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+@media (hover: hover){
+  button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

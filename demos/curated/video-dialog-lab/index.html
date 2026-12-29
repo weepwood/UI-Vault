@@ -75,6 +75,31 @@ footer a{color:var(--accent)}
   #seek{grid-area:2/1/3/4;width:100%;min-width:0;margin:0;height:28px}
   .player-bar button{padding-inline:11px;min-height:40px}
 }
+
+/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
+button.act,.player-bar button{
+  --hover-fill:#f2f6ff;--press-fill:#e6efff;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
+.player-bar button{--hover-fill:#2b3b50;--press-fill:#384e69}
+@media (hover: hover){
+  button.act:not(:disabled):hover,.player-bar button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button.act:not(:disabled):active,.player-bar button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.act:disabled,.player-bar button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button.act,.player-bar button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button.act,.player-bar button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

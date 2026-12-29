@@ -26,6 +26,33 @@ input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(
 .primary{background:var(--accent);border:1px solid var(--accent);color:var(--on)}
 .ghost{background:var(--surface);border:1px solid var(--rule)}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.actions button{
+  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.actions .primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+.trigger:focus-visible{outline-offset:-5px;outline-color:var(--on)}
+@media (hover: hover){
+  .actions button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .trigger:not(:disabled):hover{background-color:light-dark(#1c4e3a,#b6e2c9)}
+}
+.actions button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.trigger:not(:disabled):active{background-color:light-dark(#143e2d,#c8eed8);box-shadow:inset 0 1px 3px #0003}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .actions button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .actions button{transform:none!important}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>形变弹窗</h1><p class="muted">按钮原地形变为弹窗面板，共享同一元素，空间关系不断裂</p></header>

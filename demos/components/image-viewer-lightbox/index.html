@@ -15,8 +15,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .thumb .pic{display:block;aspect-ratio:4/3}
 .thumb .pic svg{width:100%;height:100%;display:block}
 .thumb .cap{display:block;padding:8px 11px;font-size:13.5px;font-weight:600}
-.thumb:hover{border-color:var(--accent)}
-.thumb:hover .pic svg{transform:scale(1.05)}
 .thumb .pic svg{transition:transform .45s cubic-bezier(.2,.8,.3,1)}
 .thumb .pic{overflow:hidden}
 .kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:16px}
@@ -27,7 +25,6 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .lbcap{color:#c8d2c9;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbbtns{margin-left:auto;display:flex;gap:8px}
 .lbbtn{width:38px;height:38px;border-radius:10px;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
-.lbbtn:hover{background:rgb(255 255 255/.2)}
 .viewport{flex:1;overflow:hidden;position:relative;touch-action:none}
 .inner{position:absolute;inset:0;display:grid;place-items:center;will-change:transform}
 .holder{width:min(86vw,980px);aspect-ratio:4/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0/.5)}
@@ -39,10 +36,41 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 @keyframes inL{from{transform:translateX(-56px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .navbtn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgb(255 255 255/.35);background:rgb(0 0 0/.35);color:#fff;font-size:22px;cursor:pointer;z-index:3}
-.navbtn:hover{background:rgb(0 0 0/.6)}
 .navprev{left:14px}.navnext{right:14px}
 @media (max-width:560px){.gallery{grid-template-columns:repeat(2,1fr)}.holder{width:92vw}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 查看器左右键依赖 translateY(-50%) 居中，反馈只改变底色和内描边。 */
+.lbbtn{
+  --hover-fill:rgb(255 255 255/.2);--press-fill:rgb(255 255 255/.3);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.thumb,.navbtn{transition:background-color 120ms,border-color 120ms,box-shadow 120ms,opacity 220ms}
+.lb button:focus-visible{outline-color:#fff}
+@media (hover: hover){
+  .lbbtn:not(:disabled):hover{
+    background-color:var(--hover-fill);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .thumb:not(:disabled):hover{border-color:var(--accent);background-color:light-dark(#e8f0e8,#33443b)}
+  .thumb:not(:disabled):hover .pic svg{transform:scale(1.05)}
+  .navbtn:not(:disabled):hover{background-color:rgb(0 0 0/.6);box-shadow:inset 0 0 0 1px #fff}
+}
+.lbbtn:not(:disabled):active{
+  background-color:var(--press-fill);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.thumb:not(:disabled):active{border-color:var(--accent);background-color:light-dark(#d6e6da,#3b5145)}
+.navbtn:not(:disabled):active{background-color:rgb(0 0 0/.8);box-shadow:inset 0 0 0 2px #fff}
+button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .lbbtn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .lbbtn{transform:none!important}
+  .thumb:not(:disabled):hover .pic svg{transform:none}
+}
 </style></head>
 <body><main>
 <header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>图片查看器</h1><p class="muted">点缩略图打开大图：滚轮缩放、拖拽平移、方向键翻页；六张图都是页面内生成的 SVG 场景，没有外部图片</p></header>
