@@ -46,6 +46,11 @@ border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:1
 .thread.is-unread{border-color:#c4dcfb}
 .thread-head{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px}
 .thread-head input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent)}
+.thread-check{display:grid;place-items:center;min-height:44px;cursor:pointer}
+.thread-check:hover input:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+.thread-check input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.thread-check:has(input:disabled){cursor:not-allowed}
+.thread-check input:disabled{opacity:.6;cursor:not-allowed}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;
 font-size:13px;color:#fff;flex:none;background:#007d79}
 .avatar.alt{background:#8a3ffc}.avatar.alt2{background:#b26a00}.avatar.alt3{background:#525252}
@@ -426,11 +431,13 @@ function renderThreads(){
     const open=expandedThreads.has(thread.id);
     const item=el('li','thread'+(unread?' is-unread':''));
     const head=el('div','thread-head');
+    const check=el('label','thread-check');
     const box=document.createElement('input');
     box.type='checkbox';box.checked=selected.has(thread.id);
     box.dataset.select=thread.id;
     box.setAttribute('aria-label','选择线程：'+thread.subject);
     box.addEventListener('change',()=>toggleSelect(thread.id,box.checked));
+    check.append(box);
     const latest=thread.messages[thread.messages.length-1];
     const avatar=el('span',AVATAR_CLASSES[index%AVATAR_CLASSES.length],latest.from.slice(0,1));
     avatar.setAttribute('aria-hidden','true');
@@ -461,7 +468,7 @@ function renderThreads(){
         t=>{t.archived=!t.archived;});
     });
     actions.append(readBtn,archBtn);
-    head.append(box,avatar,main,actions);
+    head.append(check,avatar,main,actions);
     item.append(head);
     const panel=el('div','thread-panel');
     panel.id='panel-'+thread.id;

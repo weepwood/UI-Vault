@@ -31,7 +31,7 @@ h1{font-size:26px;margin:0 0 6px}
 .budget-row b{font-size:14px}
 .budget-row .nums{font-size:12px;color:var(--muted);text-align:right}
 .budget-row .nums strong{color:var(--ink);font-size:13px}
-input[type="range"]{width:100%;accent-color:var(--accent)}
+input[type="range"]{width:100%;min-width:0;min-height:44px;margin-inline:0;accent-color:var(--accent)}
 .bar{height:8px;border-radius:99px;background:#efe4de;overflow:hidden;margin-top:5px}
 .bar i{display:block;height:100%;background:var(--gold);border-radius:99px;transition:width .25s}
 .bar.near i{background:var(--warn)}
@@ -87,8 +87,13 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
 .tasks{list-style:none;margin:0;padding:0}
 .tasks li{padding:5px 0;border-bottom:1px dashed var(--line)}
-.tasks label{display:flex;gap:9px;align-items:center;cursor:pointer;font-size:14px}
+.tasks label{min-height:44px;display:flex;gap:9px;align-items:center;cursor:pointer;font-size:14px}
 .tasks input{width:17px;height:17px;accent-color:var(--accent);flex:none}
+label:has(input:disabled){cursor:not-allowed}
+label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:disabled{opacity:.6;cursor:not-allowed}
 .tasks .done{color:var(--muted);text-decoration:line-through}
 .tasks .due{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
 .tasks .overdue{color:var(--bad);font-weight:700}
@@ -97,7 +102,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:1fr}.budget-row{grid-template-columns:76px 1fr 120px}}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}.budget-row{grid-template-columns:min(76px,24%) minmax(0,1fr) min(120px,40%)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -357,6 +362,34 @@ function renderLog() {
   }
 }
 
+// 拖动和连续方向键输入期间保留滑杆节点，只同步预算和进度读数。
+const budgetRows = CATEGORIES.map((cat) => {
+  const row = document.createElement('div');
+  row.className = 'budget-row';
+  const name = document.createElement('b');
+  name.textContent = cat.name;
+  const mid = document.createElement('div');
+  const slider = document.createElement('input');
+  slider.type = 'range'; slider.min = '0'; slider.max = '60'; slider.step = '1';
+  slider.setAttribute('aria-label', cat.name + '预算占比');
+  slider.addEventListener('input', () => setAlloc(cat.id, Number(slider.value)));
+  const bar = document.createElement('div');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', cat.name + '已订占分配预算');
+  bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+  const fill = document.createElement('i');
+  bar.appendChild(fill);
+  mid.append(slider, bar);
+  const nums = document.createElement('div');
+  nums.className = 'nums';
+  const strong = document.createElement('strong');
+  const sub = document.createElement('div');
+  nums.append(strong, sub);
+  row.append(name, mid, nums);
+  $('budgetRows').appendChild(row);
+  return {cat, slider, bar, fill, strong, sub};
+});
+
 function renderBudget() {
   $('totalBudgetOut').textContent = formatMoney(state.totalBudgetWan * WAN);
   const totalPct = allocTotalPct();
@@ -364,45 +397,19 @@ function renderBudget() {
   $('allocHint').textContent = '已分配 ' + totalPct + '%（' + formatMoney(allocated) + '）' +
     (totalPct > 100 ? '，超过总预算 ' + formatMoney(allocated - state.totalBudgetWan * WAN) + '，请下调某品类' :
      totalPct < 100 ? '，尚有 ' + (100 - totalPct) + '% 未分配' : '，刚好分完');
-  const wrap = $('budgetRows');
-  wrap.textContent = '';
-  for (const cat of CATEGORIES) {
+  for (const {cat, slider, bar, fill, strong, sub} of budgetRows) {
     const budget = categoryBudgetCents(cat.id);
     const booked = bookedCents(cat.id);
     const status = budgetStatus(cat.id);
-    const row = document.createElement('div');
-    row.className = 'budget-row';
-    const name = document.createElement('b');
-    name.textContent = cat.name;
-    const mid = document.createElement('div');
-    const slider = document.createElement('input');
-    slider.type = 'range'; slider.min = '0'; slider.max = '60'; slider.step = '1';
-    slider.value = String(state.alloc[cat.id]);
-    slider.setAttribute('aria-label', cat.name + '预算占比');
-    slider.addEventListener('input', () => setAlloc(cat.id, Number(slider.value)));
-    const bar = document.createElement('div');
+    if (Number(slider.value) !== state.alloc[cat.id]) slider.value = String(state.alloc[cat.id]);
     bar.className = 'bar' + (status === 'over' ? ' over' : status === 'near' ? ' near' : '');
-    bar.setAttribute('role', 'progressbar');
-    bar.setAttribute('aria-label', cat.name + '已订占分配预算');
-    bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
     const ratio = budget > 0 ? Math.min(100, Math.round(booked / budget * 100)) : 0;
     bar.setAttribute('aria-valuenow', String(ratio));
-    const fill = document.createElement('i');
     fill.style.width = ratio + '%';
-    bar.appendChild(fill);
-    mid.append(slider, bar);
-    const nums = document.createElement('div');
-    nums.className = 'nums';
-    const strong = document.createElement('strong');
     strong.textContent = state.alloc[cat.id] + '% · ' + formatMoney(budget);
-    nums.appendChild(strong);
-    const sub = document.createElement('div');
     sub.textContent = booked
       ? '已订 ' + formatMoney(booked) + (status === 'over' ? '（超支）' : status === 'near' ? '（接近上限）' : '')
       : '尚未预订';
-    nums.appendChild(sub);
-    row.append(name, mid, nums);
-    wrap.appendChild(row);
   }
 }
 
@@ -501,6 +508,35 @@ function renderSummary() {
   });
 }
 
+function buildTaskGroups() {
+  const rows = [];
+  const wrap = $('taskGroups');
+  const phases = [...new Set(TASKS.map((t) => t.phase))];
+  for (const phase of phases) {
+    const h = document.createElement('h3');
+    h.textContent = phase;
+    const ul = document.createElement('ul');
+    ul.className = 'tasks';
+    for (const task of TASKS.filter((t) => t.phase === phase)) {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.addEventListener('change', () => toggleTask(task.id));
+      const text = document.createElement('span');
+      text.textContent = task.name;
+      const due = document.createElement('span');
+      label.append(box, text, due);
+      li.appendChild(label);
+      ul.appendChild(li);
+      rows.push({task, box, text, due});
+    }
+    wrap.append(h, ul);
+  }
+  return rows;
+}
+const taskRows = buildTaskGroups();
+
 function renderTasks() {
   const p = taskProgress();
   const overdue = TASKS.filter((t) => taskStatus(t) === 'overdue').length;
@@ -509,35 +545,13 @@ function renderTasks() {
   const bar = $('taskBar');
   bar.setAttribute('aria-valuenow', String(p.pct));
   bar.firstElementChild.style.width = p.pct + '%';
-  const wrap = $('taskGroups');
-  wrap.textContent = '';
-  const phases = [...new Set(TASKS.map((t) => t.phase))];
-  for (const phase of phases) {
-    const h = document.createElement('h3');
-    h.textContent = phase;
-    wrap.appendChild(h);
-    const ul = document.createElement('ul');
-    ul.className = 'tasks';
-    for (const task of TASKS.filter((t) => t.phase === phase)) {
-      const status = taskStatus(task);
-      const li = document.createElement('li');
-      const label = document.createElement('label');
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.checked = status === 'done';
-      box.addEventListener('change', () => toggleTask(task.id));
-      const text = document.createElement('span');
-      text.textContent = task.name;
-      if (status === 'done') text.className = 'done';
-      const due = document.createElement('span');
-      due.className = 'due' + (status === 'overdue' ? ' overdue' : '');
-      due.textContent = status === 'overdue' ? '已逾期（应于婚前 ' + task.dueDaysBefore + ' 天完成）'
-        : '婚前 ' + task.dueDaysBefore + ' 天';
-      label.append(box, text, due);
-      li.appendChild(label);
-      ul.appendChild(li);
-    }
-    wrap.appendChild(ul);
+  for (const {task, box, text, due} of taskRows) {
+    const status = taskStatus(task);
+    box.checked = status === 'done';
+    text.classList.toggle('done', box.checked);
+    due.className = 'due' + (status === 'overdue' ? ' overdue' : '');
+    due.textContent = status === 'overdue' ? '已逾期（应于婚前 ' + task.dueDaysBefore + ' 天完成）'
+      : '婚前 ' + task.dueDaysBefore + ' 天';
   }
 }
 

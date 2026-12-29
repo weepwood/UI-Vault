@@ -76,6 +76,7 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  'logo-loop-lab': [['.logo[aria-pressed="true"] span.mark', 8], '.logo[aria-pressed="true"] b'],
   // 第 40 批。可接诊和忙碌的医生均可选中，步骤序号、分支和合并次数有独立配色。
   'telehealth-lab': ['.chip[aria-pressed="true"]', ['.doctor[aria-pressed="true"] span.badge', 2]],
   'pet-medical-lab': ['.stages li.now span.dot', '.stages li.now b'],
