@@ -76,6 +76,22 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 59 批。分类计数、图块文字和选中按钮分别取色。
+  'isometric-icon-lab': ['.icon-tile[aria-pressed="true"] span.tile-name', '.chip[aria-pressed="true"] span.chip-count'],
+  'logo-wall-lab': ['.logo-tile[aria-pressed="true"] span.tile-cat', '.chip[aria-pressed="true"] span.chip-count'],
+  'link-match-lab': ['button.act[aria-pressed="true"]'],
+  'masonry-lab': ['button.act[aria-pressed="true"]'],
+  'memory-match-lab': ['button.act[aria-pressed="true"]'],
+  // 第 58 批。日历的当前日期、配镜进度和预览列表的次级文字都需实际命中。
+  'date-input-lab': ['table.cal td.sel'],
+  'eyewear-lab': ['.stages li.now span.dot', '.stages li.now b', '.stages li.now span'],
+  'hover-preview-list-lab': ['.project.is-active span.index', '.project.is-active span.project-name',
+    '.project.is-active span.project-desc', '.project.is-active span.meta'],
+  // 第 57 批。页脚来源链接独立于订单、判题和下拉选择的当前项。
+  'appliance-repair-lab': ['.stages li.now span.dot', '.stages li.now b', '#warrantyBtn[aria-pressed="true"]'],
+  'calligraphy-lab': ['span.stage.now[aria-current="step"]'],
+  'coding-lab': ['span.stage.now[aria-current="step"]'],
+  'dance-course-lab': ['span.stage.now[aria-current="step"]'],
   // 第 56 批。动态行的名称与次级文字、分段键及订单阶段都需实际取色。
   'cascade-tree-lab': ['.row[aria-checked="true"] span.label', '.row[aria-checked="true"] span.meta'],
   'checkbox-group-lab': ['.chk[aria-checked="true"] span', '.chk[aria-checked="true"] span.cnt'],
@@ -120,13 +136,15 @@ const required = {
   // 第 38 批。键帽、别名和预约说明均在选中底色上单独取色。
   'command-palette': ['.item.on span.label', '.item.on span.alias', '.item.on kbd'],
   'rare-interactions': ['.picker-option[aria-selected="true"] small', '.effort-group button[aria-pressed="true"]'],
-  'car-maintenance-lab': ['.slot.picked small'],
-  'counseling-lab': ['.slot.picked small', '.counselor[aria-pressed="true"] span.tag'],
-  'legal-consult-lab': ['.slot.picked small', '.lawyer[aria-pressed="true"] span.tag', '.steps li.now', 'li.now[aria-current="step"]'],
+  'car-maintenance-lab': ['.slot.picked small', '.steps li.now', 'li.now[aria-current="step"]'],
+  'counseling-lab': ['.slot.picked small', '.counselor[aria-pressed="true"] span.tag',
+    '.steps li.now', 'li.now[aria-current="step"]'],
+  'legal-consult-lab': ['.slot.picked small', '.lawyer[aria-pressed="true"] span.tag', '.lawyer[aria-pressed="true"] span.price',
+    '.steps li.now', 'li.now[aria-current="step"]'],
   'renovation-lab': ['.slot.picked small', '.stages li.now span.dot'],
   'rental-viewing-lab': ['.slot[aria-pressed="true"] small'],
   'pet-boarding-lab': ['.steps li.now', '.night[aria-pressed="true"] span', '.night[aria-pressed="true"] b'],
-  'flow-graph-lab': ['.node.selected div.kind'],
+  'flow-graph-lab': ['.node.selected div.kind', '.node.selected div.label', '.node.selected div.desc'],
   // 第 37 批。选中的文件、画布对象和展开后的详情都要实际读取次级文字。
   'action-swap-button': ['.swap-btn[aria-pressed="true"] span.swap-face'],
   'dashboard-overview-page': ['nav a[aria-current="page"]'],
@@ -152,7 +170,8 @@ const required = {
     [id + '-lab', ['.chip[aria-pressed="true"]', ...(id === 'angle-slider' ? [] : ['.toggle[aria-pressed="true"]'])]])),
   'faceted-filter-lab': ['.tagbtn[aria-pressed="true"]', '.tagbtn[aria-pressed="true"] span.cnt', '.seg button[aria-pressed="true"]', '.badge.cur'],
   'map-cluster-lab': [['.marker.selected', 5], ['.cluster.selected', 3],
-    ...['store-name', 'store-meta', 'store-rating'].map(part => '.store-item.selected span.' + part)],
+    ...['.store-item.selected', 'button.store-item.selected[aria-selected="true"]'].flatMap(selector =>
+      ['store-name', 'store-meta', 'store-rating'].map(part => selector + ' span.' + part))],
   'mention-completion-lab': ['name', 'role', 'ini'].map(part => '.opt[aria-selected="true"] span.' + part),
   'message-motion-lab': ['.chat-nav button[aria-current="page"] strong', '.chat-nav button[aria-current="page"] small'],
   'online-meeting-lab': ['.tgl[aria-pressed="true"]', '.tgl[aria-pressed="true"] span.st',
@@ -167,6 +186,7 @@ const required = {
   'week-schedule-lab': ['.event.conflict.selected span.conflict-badge', ...['.event.selected', '.event.conflict.selected'].flatMap(selector =>
     ['event-title', 'event-meta'].map(part => [selector + ' span.' + part, 4]))],
   'gantt-lab': ['.row-label[aria-pressed="true"] span', '.row-label[aria-pressed="true"] b', '.row-label[aria-pressed="true"] b.conflict',
+    'div.day-head.today[aria-current="date"] span.dow', 'div.day-head.today[aria-current="date"] span.date',
     ['.bar.selected span.bar-percent', 4], ['.bar.conflict.selected span.bar-percent', 4]],
   'virtual-scroll-lab': ['.row[aria-selected="true"] span.time', ['.row[aria-selected="true"] span.level', 4], '.row[aria-selected="true"] span.log-id'],
   'hierarchy-resource-tree': ['.treeitem[aria-selected="true"] span.badge'],
@@ -201,14 +221,16 @@ const required = {
   'shared-layout-background': ['.seg button[aria-pressed="true"]', '.menu button[aria-pressed="true"] span'],
   'wave-reveal': ['.seg button[aria-pressed="true"]'],
   // 第 30 批。保留脚本生成的棋局、科室筛选与操作键的真实选中配色。
-  ...Object.fromEntries(['go-game', 'flip-grid'].map(id => [id + '-lab', ['.chip[aria-pressed="true"]']])),
+  'go-game-lab': ['.chip[aria-pressed="true"]', '.moves li.now'],
+  'flip-grid-lab': ['.chip[aria-pressed="true"]'],
   'chess-lab': ['.chip[aria-pressed="true"]', '.puzzle[aria-pressed="true"] span.tag'],
   ...Object.fromEntries(['accordion', 'tabs', 'split-text', 'stepper', 'wizard'].map(id => [id + '-lab', ['button.act[aria-pressed="true"]']])),
-  'appliance-repair-lab': ['#warrantyBtn[aria-pressed="true"]'],
-  'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]'],
-  'florist-lab': ['#expressBtn[aria-pressed="true"]', '.chip[aria-pressed="true"] span.tag', '.stages li.now span.dot'],
-  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]', '.stage.now'],
-  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]', '.slot.picked small', '.steps li.now'],
+  'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]', '.moves li.now b', '.moves li.now span'],
+  'florist-lab': ['#expressBtn[aria-pressed="true"]', '.chip[aria-pressed="true"] span.tag',
+    '.stages li.now span.dot', '.stages li.now b', '.stages li.now span'],
+  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]', '.stage.now',
+    'span.stage.now[aria-current="step"]', '.seq .step.now'],
+  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]', '.slot.picked small', '.steps li.now', 'li.now[aria-current="step"]'],
   'moving-service-lab': ['button[data-addon][aria-pressed="true"]', '#followRecommendation[aria-pressed="true"]',
     '.slot.picked small', '.vehicle[aria-pressed="true"] span.tag', '.steps li.now', 'li.now[aria-current="step"]'],
   'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]', 'span.stage.now[aria-current="step"]'],
@@ -216,7 +238,9 @@ const required = {
   'frozen-panes-lab': ['button.act[aria-pressed="true"]'],
   'hex-minesweeper-lab': ['.chip[aria-pressed="true"]'],
   'mental-math-lab': ['button.act[aria-pressed="true"]', '.chip[aria-pressed="true"]'],
-  'minesweeper-lab': ['.chip[aria-pressed="true"]'],
+  'minesweeper-lab': ['.chip[aria-pressed="true"]', '.cell.selected span.n1',
+    'button.cell.open.selected[aria-selected="true"] span.n1',
+    ...[2, 3, 4, 5, 6, 7, 8].map(n => 'button.cell.open[aria-selected="true"] span.n' + n)],
   'sticky-footer-lab': ['button.act[aria-pressed="true"]'],
   'two-way-stroke-lab': ['.head-chip.active'],
   'number-input-lab': ['.chip[aria-pressed="true"]'],
@@ -224,12 +248,13 @@ const required = {
   'circular-text': ['#dir[aria-pressed="true"]'],
   'notification-badge-pop': ['#dotBtn[aria-pressed="true"]'],
   'animated-pagination': ['.page-btn[aria-current="page"]'],
-  ...Object.fromEntries(segmentedButtonLabs.map(name => [name, ['.segmented button[aria-pressed="true"]']])),
   'audio-waveform-lab': ['.btn[aria-pressed="true"]', '.chapter[aria-pressed="true"]'],
-  'diff-viewer-lab': ['.btn[aria-pressed="true"]'],
+  'diff-viewer-lab': ['.btn[aria-pressed="true"]', 'tr.current td.no', ['tr.current td.code', 2],
+    'tr.current span.word-del', 'tr.current span.word-add'],
   'email-thread-lab': ['.seg button[aria-pressed="true"]'],
   'image-crop-lab': ['.ratio[aria-pressed="true"]'],
-  'merge-conflict-lab': ['.actions .btn[aria-pressed="true"]', '.conflict.active span.badge'],
+  'merge-conflict-lab': ['.actions .btn[aria-pressed="true"]', ['.conflict.active span.badge', 2],
+    '.conflict.active h3', '.conflict.active span.hint'],
   'notification-center-lab': ['.tab[aria-selected="true"]', '.tab[aria-selected="true"] span.cnt',
     '.item.is-selected div.item-title', '.item.is-selected div.item-body', '.item.is-selected span'],
   'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
@@ -267,6 +292,11 @@ const required = {
     ...['', 'body[data-slider="glass"] '].flatMap(prefix =>
       ['.switch-row', '.switch-row.invert', '.sw'].map(button => prefix + button + '[aria-pressed="true"] span'))]
 };
+
+// 分段键与当前导航项可出现在同一页（如 gooey-nav-lab），保留两组断言。
+for (const name of segmentedButtonLabs) {
+  (required[name] ??= []).push('.segmented button[aria-pressed="true"]');
+}
 
 // 只保留静态层无法取色的确切节点。原插画的字区由 endfield-nav-tab.test.mjs 锁定，
 // 定制台的动态深色变量由 theme-studio-colors.test.mjs 对五种灰阶逐一复核。
