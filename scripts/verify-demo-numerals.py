@@ -39,10 +39,8 @@ CASES = {
     'sticky-sidebar-lab': ('#offset-readout', '#offset-slider', 'End'),
     'translation-lab': ('#quoteList .total b', '#rushOptions button[aria-pressed=false]:not(:disabled)', 'click'),
     'wedding-planning-lab': ('#totalBudgetOut', '#totalBudget', 'Home'),
-}
 
-# Other confirmed readouts, measured only on request.
-REVIEW = {
+    # Second group: selection counts, parameters, motion and progress.
     'arc-picker': ('#readout', '#arc', 'ArrowDown'),
     'data-table-sortable': ('#count', '#q', 'fill:xyz'),
     'editor-selection-motion': ('#count', '#clear', 'click'),
@@ -50,32 +48,20 @@ REVIEW = {
     'multi-select-tags': ('#readout b', '.chip button', 'click'),
     'tilt-card': ('#status', '#card', 'ArrowRight'),
     'wheel-picker': ('#out', '#wheel', 'ArrowDown'),
-    'calligraphy-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
     'cascade-tree-lab': ('#statusLine strong', '#selectAllBtn', 'click'),
     'chart-brush-lab': ('#stat-peak-time', '#end-range', 'Home'),
     'coding-lab': ('#code-stats', '#code', 'fill:abcdefgh'),
-    'dance-course-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
     'diff-viewer-lab': ('#hunkReadout', '#nextBtn', 'click'),
     'electric-border-lab': ('#zapCount', '#zapBtn', 'click'),
     'faceted-filter-lab': ('#result-count b', '#cat-list input', 'click'),
     'flow-graph-lab': ('#nodeCount', '#addNode', 'click'),
-    'gomoku-lab': ('#status-line strong', '#board button.point', 'click'),
     'gr8r-task-workbench': ('#radius-output', '#radius', 'Home'),
-    'guitar-practice-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
-    'hex-minesweeper-lab': ('#progress-info', '#board .hex', 'click'),
-    'link-match-lab': ('#progress-info', '#advance-timer', 'click'),
     'map-cluster-lab': ('#zoomStat', '#zoomIn', 'click'),
     'marquee-lab': ('#stage-readout', '#speed-slider', 'End'),
     'merge-conflict-lab': ('#resolved-count', '.conflict .actions button', 'click'),
-    'minesweeper-lab': ('#progress-info', '#board .cell', 'click'),
-    'number-merge-lab': ('#progress-info', '#advance-timer', 'click'),
     'online-course-lab': ('#progress-pct', '#mark-lesson', 'click'),
-    'painting-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
     'permission-matrix-lab': ('.group-count', '[data-col-select=editor]', 'click'),
-    'personal-training-lab': ('.packnum', '#renewals button', 'click'),
     'pet-adoption-lab': ('#resultCount', '#speciesChips button[aria-pressed=false]', 'click'),
-    'pet-grooming-lab': (UNIT_PRICE, '#addons button[aria-pressed=false]', 'click'),
-    'piano-practice-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
     'pose-reference-lab': ('#library-count', '#category-chips button[aria-pressed=false]', 'click'),
     'rare-interactions': ('#taskStatus', '#taskList input', 'click'),
     'rental-viewing-lab': ('#resultCount', '#districtChips button[aria-pressed=false]', 'click'),
@@ -85,6 +71,20 @@ REVIEW = {
     'typing-lab': ('#progress-info', '#passage', 'a'),
     'undo-history-lab': ('#nodeCount', '#addBtn', 'click'),
     'week-schedule-lab': ('#eventCount strong', '#weekendCheck', 'click'),
+
+    # Third group: board progress, lesson prices, duration and remaining sessions.
+    'calligraphy-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
+    'dance-course-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
+    'gomoku-lab': ('#status-line strong', '#board button.point', 'click'),
+    'guitar-practice-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
+    'hex-minesweeper-lab': ('#progress-info', '#board .hex', 'click'),
+    'link-match-lab': ('#progress-info', '#advance-timer', 'click'),
+    'minesweeper-lab': ('#progress-info', '#board .cell', 'click'),
+    'number-merge-lab': ('#progress-info', '#advance-timer', 'click'),
+    'painting-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
+    'personal-training-lab': ('.packnum', '#renewals button', 'click'),
+    'pet-grooming-lab': (UNIT_PRICE, '#addons button[aria-pressed=false]', 'click'),
+    'piano-practice-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
     'yoga-course-lab': (UNIT_PRICE, '#packages button[aria-pressed=false]', 'click'),
 }
 
@@ -97,6 +97,14 @@ ANCHORS = {
     'carousel-lab': '#resume-readout',
     'sticky-sidebar-lab': '#offset-readout',
     'wedding-planning-lab': '#totalBudget',
+    'data-table-sortable': '#q',
+    'cascade-tree-lab': '#statusLine strong',
+    'faceted-filter-lab': '#result-count b',
+    'pet-adoption-lab': '#sortSelect',
+    'rental-viewing-lab': '#sortSelect',
+    'gr8r-task-workbench': '#radius-output',
+    'diff-viewer-lab': '#hunkReadout',
+    'online-course-lab': '#progress-pct',
 }
 
 LOAD_FACE = """async encoded => {
@@ -157,7 +165,7 @@ MEASURE = r"""async ([selector, anchor, alternate]) => {
   const native = spread(css.fontFamily);
   const fallback = alternate ? spread('AuditDigits,' + css.fontFamily) : null;
   sample.remove();
-  const split = [...document.querySelectorAll('.quote li.total > :last-child,table.quote td:last-child,table.settle td:last-child')]
+  const split = [...document.querySelectorAll('.quote li.total > :last-child,table.quote td:last-child,table.settle td:last-child,#quote table td:last-child')]
     .some(el => {
       const range = new Range();
       range.selectNodeContents(el);
@@ -220,7 +228,7 @@ def main():
     parser.add_argument('--review', action='store_true', help='Measure all candidates with confirmed interactions at 390px')
     parser.add_argument('--json', type=Path)
     args = parser.parse_args()
-    cases = CASES | REVIEW if args.review else CASES
+    cases = CASES
     font = base64.b64encode(args.digit_font.read_bytes()).decode('ascii') if args.digit_font else None
     sources = {}
     for name in cases:

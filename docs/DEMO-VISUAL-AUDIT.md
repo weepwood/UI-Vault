@@ -1,6 +1,21 @@
-# 单文件 Demo 视觉精致度复核 · 第 72 批
+# 单文件 Demo 视觉精致度复核 · 第 74 批（已完成）
 
-基线 `c9db94fd`。**首组选定数字与英文排版。118 页候选中确认 68 页动态数字缺口，修复 25 页，剩余 43 页。** 英文紧字距未命中。另确认间距 4 页，其中 2 页与本组排版重合。按入口去重，本轮复核共 70 页有缺口，修后仍有 47 页至少一项待处理。
+本批基线 `56f9c287`。**修复最后 17 页，数字与英文排版 13 页、间距节奏 4 页。八个视觉家族复核后均无待修项，去重剩余 0 页。** 结论限于本轮审计范围和已验证状态，保留原始候选及排除依据。
+
+| 家族 | 最初确认缺口 | 第 74 批修复 | 剩余 |
+| --- | ---: | ---: | ---: |
+| 数字与英文排版 | 68 | 13 | 0 |
+| 间距节奏 | 4 | 4 | 0 |
+| 阴影层次、圆角一致性、图标与文字对齐、分隔线重量、卡片边界、暗色模式质感 | 各 0 | 各 0 | 各 0 |
+
+| 复核阶段 | 本批修复排版 | 剩余排版 | 剩余间距 | 仍有缺口的入口（去重） |
+| --- | ---: | ---: | ---: | ---: |
+| 初筛后人工确认（`c9db94fd`） | — | 68 | 4 | 70 |
+| 第 72 批第一组 | 25 | 43 | 4 | 47 |
+| 第 73 批第二组 | 30 | 13 | 4 | 17 |
+| 第 74 批收尾 | 13 | 0 | 0 | 0 |
+
+118 页排版候选中确认 68 页，三批累计修复 68 页。间距 4 页中，`counseling-lab`、`legal-consult-lab` 的读数已在第一组修复，本批补齐间距。合计修复 72 个页面问题，按入口去重共 70 页。
 
 ## 初筛范围
 
@@ -60,16 +75,50 @@
 | `pet-boarding-lab`、`prescription-refill-lab` | 房型、附加服务、住宿晚数、盒数、单价和结算表。加一晚、增加一盒后复测金额列。 |
 | `renovation-lab`、`secondhand-inspection-lab` | 面积、分项报价与总价，验机标价、参考区间、扣分列及让步比例。实测面积上限与让步下限。 |
 
-## 剩余排版 · 43 页
+## 第二组 · 30 页
 
-- 选区、筛选与计数（14 页）含 `data-table-sortable`、`editor-selection-motion`、`multi-select-tags`、`cascade-tree-lab`、`coding-lab`、`electric-border-lab`、`faceted-filter-lab`、`flow-graph-lab`、`permission-matrix-lab`、`pet-adoption-lab`、`pose-reference-lab`、`rental-viewing-lab`、`undo-history-lab`、`week-schedule-lab`。
-- 参数、区间与运动读数（10 页）含 `arc-picker`、`linked-activity-timeline`、`tilt-card`、`wheel-picker`、`chart-brush-lab`、`gr8r-task-workbench`、`map-cluster-lab`、`marquee-lab`、`scroll-snap-lab`、`typewriter-lab`。
-- 进度、计时和动态统计（11 页）含 `diff-viewer-lab`、`gomoku-lab`、`hex-minesweeper-lab`、`link-match-lab`、`merge-conflict-lab`、`minesweeper-lab`、`number-merge-lab`、`online-course-lab`、`rare-interactions`、`smart-home-lab`、`typing-lab`。
+本批覆盖选区、筛选与计数 14 页，参数、区间与运动读数 10 页，进度与动态统计 6 页。仅改各入口内的 CSS，在读数及相关数值列启用 `font-variant-numeric:tabular-nums`。跨位数会挤动控件时，按本页量程和单位留宽。保留各自的字体、字号、主题色、断点和脚本。
+
+| 入口 | 处理与换值复测 |
+| --- | --- |
+| `data-table-sortable`、`editor-selection-motion`、`multi-select-tags` | 筛到空表、清空画布选区、移除标签。表格总数、库存、页码和选中行详情使用等宽数字，库存按三位数留宽。 |
+| `cascade-tree-lab`、`faceted-filter-lab`、`permission-matrix-lab` | 全选 17 个叶子、按类别筛选、切换编辑者整列授权。树汇总和筛选结果保留两位数字空间，授权分组、变更与延迟读数沿用原有层级。 |
+| `coding-lab`、`electric-border-lab`、`flow-graph-lab` | 编辑代码、点击计数、增加节点。覆盖行数与字符数、通过率、打卡和进度、按钮点击次数、节点与连线、历史计数及吸附半径。 |
+| `pet-adoption-lab`、`rental-viewing-lab`、`pose-reference-lab` | 切换物种、区域和姿势类别。目录从 12 项筛到个位数，前两页按各自的结果文案留宽，另覆盖收藏、费用、时段和会话序号。 |
+| `undo-history-lab`、`week-schedule-lab` | 新增图形和切换周末显示。合并窗口与历史上限按毫秒和节点数量留宽，日程覆盖可见数、隐藏数、冲突数、时长及小时高度。 |
+| `arc-picker`、`tilt-card`、`wheel-picker` | 方向键改变风级、倾角和提醒分钟数。保留风速区间的小数、正负角度和滚轮的选中字重。 |
+| `linked-activity-timeline`、`chart-brush-lab` | 选最后 7 天、调整区间终点。补齐累计和峰值附注、峰值时刻及图内选区时间。 |
+| `gr8r-task-workbench`、`map-cluster-lab` | 圆角调至 2px、地图放大一级。半径分别按两位、三位和 px 留宽，任务数、聚类数、缩放倍数、评分及门店时间使用原主题字形。 |
+| `marquee-lab`、`scroll-snap-lab`、`typewriter-lab` | 调到最高速、前进一页、切换下一句。仅补舞台位移、速度、距离、句序、字数和耗时读数，保留原运动逻辑。 |
+| `diff-viewer-lab`、`merge-conflict-lab` | 定位下一处变更、接受一侧冲突。变更摘要与当前序号共用稳定宽度，行号、增删数、已解决与剩余数量对齐。 |
+| `online-course-lab`、`rare-interactions` | 标记课程完成、勾选任务。总进度按 100% 留宽，章节计数、课时、任务完成数、未读数与计数差值沿用原字号。 |
+| `smart-home-lab`、`typing-lab` | 调高电价、实际击键。补齐电费、设备状态、传感器与触发时刻，以及练习字数、进度、击键、速度和打卡统计。 |
+
+## 第三组 · 17 页（已完成）
+
+### 数字与英文排版 · 13 页
+
+各页只给读数及关联数值列启用 `font-variant-numeric:tabular-nums`，保留原字体、字号、配色、主题及计算逻辑。
+
+- 棋盘与游戏的进度、计时和动态统计（5 页）含 `gomoku-lab`、`hex-minesweeper-lab`、`link-match-lab`、`minesweeper-lab`、`number-merge-lab`。
 - 课包折算、剩余次数与服务时长（8 页）含 `calligraphy-lab`、`dance-course-lab`、`guitar-practice-lab`、`painting-lab`、`personal-training-lab`、`pet-grooming-lab`、`piano-practice-lab`、`yoga-course-lab`。
 
-上述 43 页后续仍需逐页处理。间距的 4 页独立保留，咨询两页本批只修读数。初筛命中的固定按钮或说明文字无需为清零而统一加样式。
+五子棋覆盖手数、棋子序号与棋谱。两种扫雷覆盖安全格进度，连连看和数字合并覆盖计时与统计。六个课包页的折合单价和宠物洗护时长位于合计行首列，末列金额保持整段，时钟、时段和附加费同步处理。私教页覆盖课包余量、排班和预约读数。
+
+### 间距节奏 · 4 页
+
+| 入口 | 按钮组与间距 |
+| --- | --- |
+| `counseling-lab` | 咨询流派和价格上限沿用筛选区的 8px 间距。 |
+| `legal-consult-lab` | 执业年限下限沿用筛选区的 8px 间距。 |
+| `flip-grid-lab` | 分类按钮按工具栏的 8px 间距换行。 |
+| `podcast-queue-lab` | 倍速按钮沿用播放控制区的 9px 间距。用带名称的按钮组关联原倍速文字，修正原标签指向不存在的控件的问题。 |
+
+五组按钮均使用可换行的弹性布局，保留选中态、按钮大小和操作逻辑。
 
 ## 复测与复现
+
+### 第 72 批第一组记录
 
 - 全库 Firefox 离线复扫 364 页、1,456 页次。排版原始候选 **118 → 106 页**，其中普通数字 105 页，原生 output 2 页，交集 1 页，紧字距英文 0 页。其余七项数量与初筛相同。本组仍被初筛标出的 13 页按节点复查如下。
 
@@ -87,23 +136,50 @@
 - `renovation-lab` 仍命中 `div.row > #clockBtn`、`div.row > #clockDayBtn`。
 - `translation-lab` 仍命中 `section.panel > #countHint`。
 
-这些标签与本次复测的动态数值分别核对，保留原始探针和阈值。
-- 390px 浅色下，修前与修后对同一组 68 页执行相同操作。默认字体下单字宽差超出 0.1px 的均为 0 页，比例数字样本由 68 页降到 **43 页**。余下 43 页与上文逐页名单一致。修复页不通过修改初筛正则或删去测量目标来消除命中。
+这些标签与第一组复测的动态数值分别核对，保留原始探针和阈值。
+
+- 390px 浅色下，修前与修后对同一组 68 页执行相同操作。默认字体下单字宽差超出 0.1px 的均为 0 页，比例数字样本由 68 页降到 **43 页**。这 43 页即第二组 30 页与第三组排版 13 页。修复页不通过修改初筛正则或删去测量目标来消除命中。
 - 本组 25 页在 320、390、768、1280 × 850px 浅深环境、触控及减少动效下共 **200 页次通过**。点击或按键前后均取读数，实际数字发生变化。两种字体测量均等宽，无整页横向溢出或所测金额断行。另对 7 页核对读数或相邻控件的横坐标和宽度，变化均未超过 0.1px。
 - [选中态夹具](../tests/helpers/selected-fixtures.mjs)和[共享字段](../tests/helpers/field-fixtures.json)在原入口同步目标值、报价行、时段、数量、费用与说明。续方单价与小计跟随药品行，移除原有的后置补入路径。核对对象字面量、共享字段展开、`Object.fromEntries` 与 21 页分段追加，保留 208 个唯一夹具键、228 个唯一必测入口和原 609 条选择器。汽车保养、心理咨询、家政、寄养共增 6 条，合计 **615 条**，同入口内无重复。
 - Node 专项 **505 项通过**，失败、跳过、取消均为 0。[选中态对比度](../tests/curated-selected-contrast.test.mjs)浅色测得 1,247 项，深色 1,242 项，低于 4.5∶1 均为 0。浅色 1 项、深色 6 项静态未解析，保留原插画和动态主题专项。两份 Python 脚本语法、新文件行尾与 `git diff --check` 通过。未跑完整 `check:fast`，未截图，未做视觉验收。
+
+### 第 73 批第二组记录
+
+- Firefox 离线复扫 364 页、1,456 页次。排版初筛候选 **106 → 80 页**，其中普通数字 105 → 80 页，原生 output 2 → 0 页，紧字距英文保持 0 页。其余七项的候选名单不变。
+- 复扫的 80 页包含初筛排除的 50 页、第一组仍命中的 13 页、本组仍命中的 4 页和余下 13 页待修读数。本组仍命中 `linked-activity-timeline` 的 `#status` 日期选择反馈、`marquee-lab` 和 `typewriter-lab` 的 `#advance-time`、`typing-lab` 的 `#advance-timer` 固定推进步长。保留这些说明与按钮，分别检查实际变化的区间附注、舞台和打字进度读数。
+- 修前 390px 下表格库存从 641 件筛到 0 件，搜索框从 326px 缩至约 180px，计数从第二行挤回第一行。领养和租房筛选的排序框各左移约 7.2px。320px 下差异查看器由“共 8 处变更”切到“变更 1 / 8”，序号从单独一行移到按钮旁。
+- [换值专项](../scripts/verify-demo-numerals.py)将第二组 30 页从 `REVIEW` 移入 `CASES`。两组共 55 页，待复核 13 页，原 68 个入口的读数目标、操作控件与动作均保留。几何检查新增表格搜索框、树选中数、分面结果数、两处排序框、圆角、变更位置和课程总进度。
+- 390 × 850px 浅色下对 68 页做前后对照，默认字体下单字宽差超过 0.1px 的均为 0 页。比例数字样本由 **43 页降至 13 页**，逐页与第三组排版名单一致。
+- 320、390、768、1280 × 850px 浅深环境下启用触控和减少动效。第二组 **240 页次通过**，连同第一组共 **440 页次通过**。读数实际变化，两种字体的等位数宽差均未超过 0.1px，无整页横向溢出或所测金额断行。15 页另测控件或读数的横坐标和宽度，最大变化为 0px。
+- 另在 320、768px 浅色和 390、1280px 深色下，每档补测 11 次操作，合计 44 次通过。包含合并窗口 1200 → 0ms、历史上限 24 → 8 个节点、聚类半径 56 → 104px、热度筛选 60 → 0 条、滚轮 15 → 120 分钟，以及表格单行结果、短名单收藏、保存延迟、折叠行数、端口吸附和圆角上限。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)在原有 208 个入口中补充 30 个容器样本，复用已有静态读数和权限矩阵共享字段。两套主题中 30 个代表性读数都能取得数字。表格数值单元格、选中题目的通过率和选中时段明细新增 3 条[对比度断言](../tests/curated-selected-contrast.test.mjs)。核对对象字面量、共享字段展开、`Object.fromEntries` 及分段追加，原 615 条选择器全部保留，合计 229 个必测入口、618 条选择器，同入口内无重复。
+- Node 专项 **513 项通过**，失败、跳过、取消均为 0。选中态对比度浅色测得 1,248 项，深色 1,243 项，低于 4.5∶1 均为 0。浅色 1 项、深色 6 项静态未解析，涉及原插画与动态主题，保留对应专项。Python 语法检查与 `git diff --check` 通过。未跑完整 `check:fast`，未截图，未做视觉验收。
+
+### 第 74 批收尾记录（已完成）
+
+- Firefox 离线复扫 364 页、1,456 页次，初筛门槛未改。间距候选 **32 → 28 页**，减少的正是本批 4 页。其余 28 页保留上文复核结论。排版候选 **80 → 78 页**，原生 output 和紧字距英文均为 0 页，其余六个家族的候选名单未变。
+- 排版初筛仍包含原排除的 50 页、前两组已说明的 13 页与 4 页，以及本组的 11 页固定操作步长。逐节点核对本组余下命中，仅涉及 `#advance-timer`、`#clock-6h`、`#clock-1d`。实际动态读数均通过换值复测，八个家族待修量均为 0。
+- [数字换值专项](../scripts/verify-demo-numerals.py)保留原 68 个目标、操作控件与动作，全部纳入常规检查，扩展到课包和洗护表格的金额断行。390px 浅色下比例字体单字宽差超过 0.1px 的页数 **13 → 0**，默认字体保持 0 页。320、390、768、1280 × 850px 浅深环境，触控、减少动效下 **544 页次通过**，其中本批新增 104 页次。每项实际换值，两种字体字宽差均未超过 0.1px，无整页横溢或所测金额断行。原 15 页几何检查全部通过。
+- [换行间距专项](../scripts/verify-demo-spacing.py)在同样的四档宽度、两套主题中逐组切换选项，检查选中项实际变更、触控尺寸、整页横溢及同排和跨行间距。320px 修前五组横向约 3.13–3.37px，跨行 0px。修后分别为 8px 或 9px，32 页次、40 组操作全部通过，触控目标至少 44 × 44px。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)更新原入口的读数、报价表与多选项样本，新增数字合并入口，播客复用静态倍速按钮。对象字面量、共享字段展开、`Object.fromEntries` 与分段追加核对通过。209 个唯一夹具入口、532 个容器样本，原 618 条必测选择器全部保留，新增 14 条，合计 229 个必测入口、632 条选择器，同入口内无重复。
+- Node 专项 **513 项通过**，失败、跳过、取消均为 0。[选中态对比度](../tests/curated-selected-contrast.test.mjs)浅色 1,248 项、深色 1,243 项，低于 4.5∶1 均为 0。原有静态未解析项仍为浅色 1 项、深色 6 项，保留插画与动态主题专项。Python 语法检查与 `git diff --check` 通过。未跑完整 `check:fast`，未截图，未做截图视觉验收。
+
+### 第 74 批复现命令
 
 在装有 Playwright 的 Python 环境运行。令 `FF` 指向本机 Playwright Firefox，`DIGITS` 指向本机 Alegreya Sans Medium TTF。字体仅用于内存中的测量样本。省略 `--digit-font` 可检查默认字体，无法复现比例数字列。基线提取至仓库外，当前工作区保持不变。
 
 ```bash
 TMP=$(mktemp -d)
-git archive c9db94fd demos/components demos/curated | tar -x -C "$TMP"
+git archive 56f9c287 demos/components demos/curated | tar -x -C "$TMP"
 python3 scripts/audit-demo-visual.py --executable "$FF" --demos "$TMP/demos" --json "$TMP/before.json"
 python3 scripts/audit-demo-visual.py --executable "$FF" --json "$TMP/after.json"
 python3 scripts/verify-demo-numerals.py --executable "$FF" --digit-font "$DIGITS" --review --demos "$TMP/demos" --json "$TMP/baseline.json"
 python3 scripts/verify-demo-numerals.py --executable "$FF" --digit-font "$DIGITS" --review --json "$TMP/review.json"
 python3 scripts/verify-demo-numerals.py --executable "$FF" --digit-font "$DIGITS" --json "$TMP/fixed.json"
-node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,studio-project-workbench.behavior,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide,ai-context,magic-bento-lab}.test.mjs
+# 基线应报告间距不足，当前版本应全部通过。
+python3 scripts/verify-demo-spacing.py --executable "$FF" --demos "$TMP/demos" || echo "请核对基线间距报告"
+python3 scripts/verify-demo-spacing.py --executable "$FF"
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,studio-project-workbench.behavior,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide,ai-context,magic-bento-lab,rare-interactions,typing-lab}.test.mjs
 git diff --check
 ```
 
