@@ -6,22 +6,68 @@
 <title>在线摄影 · 摄影师筛选、约拍档期与选片交付</title>
 <style>
 /* TUNING
-主题：暖灰底 + 深梅红点缀；档期占用、选片配额与交付阶段均用文字加边框/纹理
+主题：暖白纸底与深梅红标记，摄影师目录以四时光线切换构图；档期占用、选片配额与交付阶段均用文字加边框/纹理
 双表达，不只靠颜色区分。九景各有四种光线，均为内嵌 SVG 构图小样，不采集或上传真实照片。
-布局阈值：>1040px 左侧摄影师/套餐/档期/选片 + 右侧试算/订单栏；<1040px 单列。
+布局阈值：>1020px 右侧试算/订单栏，窄屏单列。构图预览与实际预约时段分别存储。
 可调交互：摄影师在 PHOTOGRAPHERS，套餐在 PACKAGES，附加服务在 ADDONS，
 加修单价、周末系数、订金与取消规则在 PARAMS，阶段在 STAGES。
 */
-:root{--bg:#f4f0ec;--panel:#fffdfa;--ink:#33262b;--muted:#67545d;--line:#e3d5d8;--accent:#8c2f4b;--accent-dark:#6e2339;--accent-soft:#f7e3e9;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#fbfaf6;--panel:#fff;--ink:#221f1b;--muted:#67615c;--line:#ddd9d0;--accent:#8c2f4b;--accent-dark:#6e2339;--accent-soft:#f7e3e9;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
-.panel h2{font-size:16px;margin:0 0 12px}
+main{max-width:1440px;margin:auto;padding:0 clamp(14px,3.6vw,54px) 48px}
+.mast{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:22px 0 17px;border-bottom:2px solid var(--ink)}
+h1{font:700 24px/1.2 "Songti SC",serif;display:flex;align-items:center;gap:12px;margin:0}
+h1 svg{width:34px;fill:var(--accent)}
+.mast p{margin:0;font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,366px);gap:clamp(22px,3vw,48px);align-items:start}
+.panel{padding:24px 0;border-top:1px solid var(--line)}
+.panel:first-child{border:0}
+.panel h2{font-size:18px;margin:0 0 14px}
 .panel h3{font-size:14px;margin:16px 0 8px}
+.directory{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+.directory h2{margin:0}
+.directory .row{margin:0;font-size:13px;color:var(--muted)}
+.directory label{display:flex;align-items:center;gap:8px}
+.contact{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0 16px}
+#style-chips{gap:4px}
+#style-chips button{border-radius:4px;padding:5px 12px}
+#style-chips button[aria-pressed=false]{background:transparent;border-color:transparent}
+#style-chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
+.lighting{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.lighting button{padding:10px 7px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.lighting button[aria-pressed=true]{color:var(--accent);font-weight:700;box-shadow:inset 0 -2px var(--accent)}
+#photographers{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px}
+#photographers>.hint{grid-column:1/-1;padding:24px;border:1px dashed var(--line)}
+#photographers button{padding:0 0 12px;overflow:hidden;border:0;border-radius:3px;background:transparent;color:var(--ink);box-shadow:0 1px var(--line)}
+#photographers button:is(:hover,[aria-pressed=true]){box-shadow:0 2px var(--accent);background:#f3ebe7}
+#photographers .print{position:relative;margin-bottom:11px}
+.print svg{display:block;width:100%;aspect-ratio:1.65}
+.print em{position:absolute;bottom:0;left:0;color:#fff;background:#1b1917df;padding:3px 7px;font:12px/1.5 ui-monospace,monospace;font-style:normal}
+#photographers [aria-pressed=true] .print:after{content:'✓ 已选';position:absolute;right:7px;top:7px;padding:3px 8px;background:white;color:var(--accent);border-radius:3px;font-weight:bold}
+#photographers .byline,#photographers .rate{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:1px 5px;margin:3px 7px}
+.byline b{color:var(--ink);font-size:16px}
+.rate strong{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+#photographer-hint{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin:16px 0 0}
+#photographer-hint b{color:var(--ink)}
+#photographer-hint a{color:var(--accent);font-weight:600;text-underline-offset:4px}
+.layout>div+div{margin-top:22px}
+.layout section[aria-labelledby=h-quote]{background:#f1ede5;padding:20px;border-top:3px solid var(--accent);margin-bottom:24px}
+#quote td{border-color:#c9beb3;padding:9px 0}
+#quote tr.total td:last-child{font:600 20px Georgia,serif}
+#place{min-height:42px;flex:1}
+#packages .option,.slot{border-radius:5px}
+@media(max-width:1110px) and (min-width:1021px),(max-width:780px){#photographers{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:590px){
+  #photographers{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px}
+  .mast{padding:16px 0 12px;gap:8px}
+  .mast p{font-size:12px}
+  .panel{padding:18px 0}
+  .directory .row{justify-content:space-between;width:100%}
+  .directory label{display:grid;gap:3px;flex:1;min-width:0}
+  #style-chips button{padding-inline:7px}
+  .contact{gap:4px}
+}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
@@ -29,7 +75,7 @@ select{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9p
 select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--panel);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option{border:1px solid var(--line);background:#fff;border-radius:5px;padding:12px;cursor:pointer;font:inherit;text-align:left}
 .option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .option b{display:block;font-size:14px}
 .option span{color:var(--muted);font-size:12px;display:block}
@@ -96,7 +142,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .proof-head{position:sticky;top:0;background:var(--panel);padding:6px 0 10px;z-index:1;border-bottom:1px solid var(--line)}
 .proof-head .hint{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -113,13 +159,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线摄影 · 摄影师筛选、约拍档期与选片交付</h1>
-<p class="lede">选摄影师和套餐、预约档期，再模拟推进到选片。36 张构图小样演示精修配额和交付。人物、价格和档期均为虚构，不上传照片或联系摄影师。</p>
+<header class="mast">
+<h1><svg aria-hidden="true" viewBox="0 0 40 40"><path id="blade" d="M5.4 8.6 A18.5 18.5 0 0 1 21 1.5 L30.5 18 L26 18 L22.5 12 L7.6 12Z"/><use href="#blade" transform="rotate(60 20 20)"/><use href="#blade" transform="rotate(120 20 20)"/><use href="#blade" transform="rotate(180 20 20)"/><use href="#blade" transform="rotate(240 20 20)"/><use href="#blade" transform="rotate(300 20 20)"/></svg>光景约拍</h1>
+<p>预约与选片演示 · 人物、构图及档期均为虚构，不上传照片</p>
+</header>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-photographers">
-<h2 id="h-photographers">1 · 选摄影师</h2>
-<div class="chips" id="style-chips" role="group" aria-label="按风格筛选"></div>
+<div class="directory">
+<h2 id="h-photographers">选摄影师</h2>
 <div class="row">
 <label>时薪上限 <select id="price-cap" aria-label="时薪上限">
 <option value="0">不限</option><option value="40000">¥400/小时内</option><option value="60000">¥600/小时内</option><option value="80000">¥800/小时内</option>
@@ -128,18 +176,23 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <option value="rating">评分优先</option><option value="priceAsc">时薪低到高</option><option value="priceDesc">时薪高到低</option><option value="shoots">拍摄场次</option>
 </select></label>
 </div>
-<div class="options" id="photographers" style="margin-top:12px"></div>
-<p class="hint" id="photographer-hint"></p>
+</div>
+<div class="contact">
+<div class="chips" id="style-chips" role="group" aria-label="按风格筛选"></div>
+<div class="lighting" id="light-choices" role="group" aria-label="预览构图光线，不影响档期">样片光线</div>
+</div>
+<div class="options" id="photographers"></div>
+<p class="hint" id="photographer-hint" aria-live="polite"></p>
 </section>
 <section class="panel" aria-labelledby="h-package">
-<h2 id="h-package">2 · 套餐与附加服务</h2>
+<h2 id="h-package" tabindex="-1">套餐与附加服务</h2>
 <div class="options" id="packages"></div>
 <h3>附加服务</h3>
 <div class="chips" id="addons" role="group" aria-label="附加服务"></div>
 <p class="hint">套餐含底片与精修配额；选片超出配额的每张加修 ¥40，提交选片时计入总价。周末档期拍摄费加收 15%。</p>
 </section>
 <section class="panel" aria-labelledby="h-slots">
-<h2 id="h-slots">3 · 约拍档期</h2>
+<h2 id="h-slots">约拍档期</h2>
 <p class="hint" id="clock-hint"></p>
 <div class="slots" id="slots" role="group" aria-labelledby="h-slots" style="margin-top:10px"></div>
 <div class="row">
@@ -150,7 +203,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="hint">档期按摄影师独立占用：种子预置、脚本模拟他人与我的订单三源合并判定；方向键可在档期间漫游。</p>
 </section>
 <section class="panel" aria-labelledby="h-proofs">
-<h2 id="h-proofs">4 · 选片（拍摄后解锁）</h2>
+<h2 id="h-proofs">精修选片</h2>
 <div id="proofs-area"><p class="hint">下单并模拟推进到「选片中」后，这里会出现 36 张 SVG 构图小样供勾选精修。</p></div>
 </section>
 </div>
@@ -198,7 +251,7 @@ const ADDONS=[
 const STAGES=["待拍摄","拍摄中","选片中","精修中","已交付"];
 const SCENES=["窗边","街角","草坪","天台","书店","河畔","楼梯","市集","林荫道"];
 let state;
-function initialState(){return{style:"全部",priceCap:0,sort:"rating",photographerId:"p1",packageId:"standard",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,selected:new Set(),onlyChosen:false,log:[]};}
+function initialState(){return{light:-1,style:"全部",priceCap:0,sort:"rating",photographerId:"p1",packageId:"standard",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,selected:new Set(),onlyChosen:false,log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -252,10 +305,10 @@ const VIEWS=[
   '<path fill="var(--deep)" d="M13 37H19V78H13ZM97 37H103V78H97ZM7 57H109V84H7Z"/><path fill="var(--warm)" d="M19 14H103L117 43H3Z"/><path fill="var(--glow)" d="M28 14H39L32 43H18ZM50 14H61V43H45ZM72 14H83L90 43H75ZM94 14H103L117 43H104Z"/><g fill="var(--warm)"><circle cx="25" cy="56" r="6"/><circle cx="36" cy="54" r="7"/><circle cx="72" cy="55" r="6"/><circle cx="87" cy="56" r="6"/></g><path fill="var(--mid)" d="M9 61H109V66H9Z"/>',
   '<path fill="var(--glow)" d="M56 55H67L96 90H26Z"/><path fill="var(--deep)" d="M0 0H120V19L88 29 65 18 40 36 0 44Z"/><path stroke="var(--dark)" stroke-width="7" d="M15 0L19 82M104 5L101 79M32 0L35 69M89 0L84 69"/><path stroke="var(--mid)" stroke-width="3" d="M44 14V62M76 18V61"/><path stroke="var(--deep)" stroke-width="2" d="M8 78L74 87M117 68L44 73M13 55L63 65"/>'
 ];
-function photoSvg(i){
+function photoSvg(i,crop=false){
   const [label,sky,glow,warm,mid,deep,dark]=LIGHT[Math.floor(i/SCENES.length)%LIGHT.length];
   const scene=i%SCENES.length;
-  return '<svg aria-hidden="true" viewBox="0 0 120 90" style="--mid:'+mid+';--dark:'+dark+';--deep:'+deep+';--glow:'+glow+';--warm:'+warm+'">'
+  return '<svg aria-hidden="true" viewBox="0 0 120 90" '+(crop?'preserveAspectRatio="xMidYMid slice" ':'')+'style="--mid:'+mid+';--dark:'+dark+';--deep:'+deep+';--glow:'+glow+';--warm:'+warm+'">'
     +'<path fill="'+sky+'" d="M0 0H120V90H0Z"/><circle cx="'+(label==="薄暮"?38:78)+'" cy="'+(label==="午后"?19:32)+'" r="12" fill="'+glow+'"/>'
     +'<path fill="'+mid+'" d="M0 60Q40 40 68 53T120 40V90H0Z"/>'+VIEWS[scene]+'</svg>';
 }
@@ -293,7 +346,38 @@ function onSlotKeydown(ev){
 }
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
-function renderPhotographers(){$("style-chips").innerHTML=STYLES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.style===s)+'" data-style="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));const list=sortPhotographers(filterPhotographers());$("photographers").innerHTML=list.length?list.map(p=>'<button type="button" class="option" aria-pressed="'+(state.photographerId===p.id)+'" data-photographer="'+p.id+'"><b>'+escapeHtml(p.name)+" · "+p.styles.join("/")+"</b><span>评分 "+p.rating.toFixed(1)+" · 已拍 "+p.shoots+" 场 · "+escapeHtml(p.city)+"</span><span>时薪 "+formatMoney(p.hourlyCents)+"/小时</span></button>").join(""):'<p class="hint">没有符合筛选的摄影师，请放宽条件。</p>';document.querySelectorAll("[data-photographer]").forEach(b=>b.addEventListener("click",()=>selectPhotographer(b.dataset.photographer)));const cur=photographerById(state.photographerId);$("photographer-hint").textContent="当前选择："+cur.name+"（"+cur.styles.join("/")+"，时薪 "+formatMoney(cur.hourlyCents)+"）"+(list.some(p=>p.id===cur.id)?"":"；不在当前筛选结果中，下单将被拦截。");}
+// 目录按摄影师展示不同取景，和选片网格共享场景与四种光线。
+const locations={p1:1,p2:5,p3:2,p4:6,p5:4,p6:8,p7:7,p8:0};
+[["原样"],...LIGHT].forEach(([label],position)=>{
+  const index=position-1;
+  const button=document.createElement("button");
+  button.type="button";
+  button.textContent=label;
+  button.addEventListener("click",()=>{state.light=index;renderPhotographers()});
+  $("light-choices").append(button);
+});
+function renderPhotographers(){
+  $("style-chips").innerHTML=STYLES.map(s=>`<button type="button" class="chip" aria-pressed="${state.style===s}" data-style="${s}">${s}</button>`).join("");
+  document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));
+  $("light-choices").querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i-1===state.light)));
+  const list=sortPhotographers(filterPhotographers());
+  $("photographers").innerHTML=list.length?list.map(p=>{
+    const view=locations[p.id]??0;
+    const light=state.light<0?[0,2,1,3,0,1,3,2,0][view]:state.light;
+    const sample=light*SCENES.length+view;
+    return `<button type="button" class="option" aria-pressed="${state.photographerId===p.id}" data-photographer="${p.id}">
+      <span class="print">${photoSvg(sample,true)}<em>${SCENES[view]} · ${LIGHT[light][0]}</em></span>
+      <span class="byline"><b>${escapeHtml(p.name)}</b>${p.styles.join(" / ")}</span>
+      <span class="rate"><strong>¥${p.hourlyCents/100} / 小时</strong>${escapeHtml(p.city)}</span>
+      <span class="rate">★ ${p.rating.toFixed(1)} · 已拍 ${p.shoots} 场</span>
+    </button>`;
+  }).join(""):'<p class="hint">没有匹配的摄影师，试试其他风格或提高时薪上限。</p>';
+  document.querySelectorAll("[data-photographer]").forEach(b=>b.addEventListener("click",()=>selectPhotographer(b.dataset.photographer)));
+  const cur=photographerById(state.photographerId);
+  $("photographer-hint").innerHTML=list.some(p=>p.id===cur.id)
+    ?`<b>已选 ${escapeHtml(cur.name)} · 预计 ${formatMoney(computeQuote().totalCents)}</b><a href="#h-package">选套餐与档期 ↓</a>`
+    :`已选的 ${escapeHtml(cur.name)} 不在筛选结果中，请重新选择后再预约。`;
+}
 function renderPackages(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+"</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
 function renderSlots(){
   const grid=$("slots"),first=firstDay();
@@ -330,7 +414,7 @@ function renderSlots(){
   const entry=selected||available;
   if(entry)entry.tabIndex=0;
 }
-function renderQuote(){const q=computeQuote();const ph=photographerById(state.photographerId);const pkg=packageById(state.packageId);let rows="<tr><td>拍摄费（"+escapeHtml(ph.name)+" "+formatMoney(ph.hourlyCents)+" × "+pkg.hours+" 小时）</td><td>"+formatMoney(q.shootCents)+"</td></tr>";if(q.weekendCents)rows+="<tr><td>周末加收 15%</td><td>"+formatMoney(q.weekendCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>合计（选片超额另计）</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>订金 30%</td><td>"+formatMoney(q.depositCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=orderBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("place").disabled=!!blocker;}
+function renderQuote(){const q=computeQuote();const ph=photographerById(state.photographerId);const pkg=packageById(state.packageId);let rows="<tr><td>"+escapeHtml(ph.name)+" · ¥"+ph.hourlyCents/100+" × "+pkg.hours+" 小时</td><td>"+formatMoney(q.shootCents)+"</td></tr>";if(q.weekendCents)rows+="<tr><td>周末加收 15%</td><td>"+formatMoney(q.weekendCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>预计费用</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>订金 30%</td><td>"+formatMoney(q.depositCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=orderBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("place").disabled=!!blocker;}
 function makeProofs(area){
   area.innerHTML='<div class="proof-head"><p class="hint" id="selection-summary"></p>'
     +'<div class="meter" id="selection-meter" role="progressbar" aria-valuemin="0" aria-label="选片配额"><i></i></div>'
@@ -445,7 +529,7 @@ function renderAll(){
   const token=attr&&active.getAttribute(attr);
   $("price-cap").value=String(state.priceCap);
   $("sort").value=state.sort;
-  renderPhotographers();renderPackages();renderSlots();renderQuote();renderProofs();renderOrder();
+  renderSlots();renderPhotographers();renderPackages();renderQuote();renderProofs();renderOrder();
   if(!active||active===document.body||active.isConnected&&!active.disabled)return;
   const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
   const target=replacement&&!replacement.disabled?replacement:$("h-order");

@@ -7,16 +7,29 @@
 <style>
 /* TUNING
    主题：浅灰蓝纸底 + 深蓝主色；到期状态用文字 + 符号双表达（已逾期红、即将到期黄、正常绿），时段已约斜纹。
-   布局阈值：>1020px 项目区 + 右侧试算/工单栏；<1020 单列堆叠，时段表横向滚动。
+   布局阈值：>830px 项目区 + 右侧试算/工单栏，窄屏单列堆叠，时段表横向滚动。
    可调交互：保养周期与配件价在脚本顶部 ITEMS，门店工时费率在 SHOPS，到期提醒里程在 PARAMS。
 */
-:root{--bg:#eef1f5;--panel:#fdfefe;--ink:#1d2733;--muted:#515f6c;--line:#d5dde6;--accent:#1a5fb4;--accent-soft:#e1edfa;--ok:#236541;--warn:#84510b;--bad:#b3261e;--radius:16px}
+:root{--bg:#eef1f5;--panel:#fff;--ink:#1d2733;--muted:#515f6c;--line:#d5dde6;--accent:#1a5fb4;--accent-soft:#e1edfa;--ok:#236541;--warn:#84510b;--bad:#b3261e;--radius:9px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:78ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+h1{font-size:clamp(24px,3vw,30px);letter-spacing:-.04em;margin:0}
+.lede{font-size:13px;color:var(--muted);margin:5px 0 20px}
+.garage{display:grid;grid-template-columns:minmax(210px,32%) 1fr;align-items:center;gap:22px;padding:24px;background:#152337;color:#eff6ff;border-radius:12px;margin-bottom:22px}
+.garage .row label,.garage .hint{color:#cfdded}.garage input{accent-color:#78bbff;min-width:90px}
+.garage input:focus-visible,.garage button:focus-visible{outline-color:white}
+.garage .chip{--hover-fill:#29425f;--press-fill:#364b66;background:#1d3049;border:1px solid #62728b;color:#dce6ef;border-radius:6px;min-height:44px;text-align:left}
+ .garage .chip[aria-pressed="true"]{--hover-fill:#c3d7ee;--press-fill:#adc7e4;background:#eef7ff;color:#142943;border-color:#eef7ff}
+.garage .chip small{display:block}
+.garage .readout{font:600 clamp(17px,2.4vw,26px)/1.2 ui-monospace,monospace;white-space:nowrap}
+#silhouette svg{width:100%;display:block;margin:auto;max-width:310px}
+#workEstimate{color:#a8d6ff;margin-top:10px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:740px){.garage{grid-template-columns:minmax(0,1fr);padding:16px;gap:14px}#silhouette svg{max-width:220px}main{padding:16px 12px}.garage .chip{flex:1;min-width:0;display:grid;gap:3px;padding:8px 4px;font-size:13px;text-align:center}
+.garage .chip small{font-size:11px}
+.garage .row{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+.garage input{width:100%;grid-area:2/1/3/-1}.garage .readout{font-size:21px}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -29,9 +42,9 @@ h1{font-size:26px;margin:0 0 6px}
 input[type=range]{min-height:44px;flex:1;min-width:160px;accent-color:var(--accent)}
 .readout{font-weight:700;min-width:84px}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
-.items{display:grid;gap:8px}
-.item{min-height:44px;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:12px;align-items:center}
-.item.on{border-color:var(--accent);background:var(--accent-soft)}
+.items{display:grid;gap:0}
+.item{min-height:44px;cursor:pointer;border:0;border-top:1px solid var(--line);padding:12px 10px;background:#fff;display:flex;gap:12px;align-items:center}
+.item.on{background:#f6f9fd}
 .item input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 .item:has(input:enabled):hover{box-shadow:0 0 0 1px var(--accent)}
 .item:has(input:disabled){cursor:not-allowed;border-style:dashed}
@@ -43,11 +56,11 @@ input:disabled{opacity:.6;cursor:not-allowed}
 .item span{color:var(--muted);font-size:12px;display:block}
 .item .price{text-align:right;font-size:13px;white-space:nowrap}
 .item .price b{color:var(--accent)}
-.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
+.item .tag{display:inline-block;border-radius:4px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
 .tag.overdue{background:#fdecea;color:var(--bad)}
 .tag.soon{background:#fdf6e3;color:var(--warn)}
 .tag.ok{background:#e6f4ec;color:var(--ok)}
-.meter{height:6px;border-radius:3px;background:#e3e9f0;margin-top:6px;overflow:hidden}
+ .meter{height:3px;border-radius:3px;background:#e3e9f0;margin-top:6px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--ok)}
 .meter i.soon{background:#d9a514}
 .meter i.overdue{background:var(--bad)}
@@ -126,7 +139,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}.shops{grid-template-columns:1fr}}
+@media (max-width:830px){.layout{grid-template-columns:minmax(0,1fr)}.shops{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
 table.slots{min-width:550px}
@@ -142,12 +155,11 @@ table.slots th{white-space:nowrap}
 </head>
 <body>
 <main>
-  <h1>汽车保养 · 保养项目试算、门店时段与工单进度</h1>
-  <p class="lede">虚构汽车保养演示：调整里程，核对到期项目。门店按相同清单列出含工时总价，便于比较。工位与他人预约均由本地脚本模拟，不真下单、不联网、不保存。</p>
-  <div class="layout">
+  <h1>车辆保养计划</h1>
+  <p class="lede">根据里程推算到期项目，按同一份清单比较门店费用。车辆记录和他人预约均为本地模拟。</p>
+  <section class="garage" aria-label="车型与里程">
+    <div><div id="silhouette" aria-hidden="true"></div><div id="workEstimate"></div></div>
     <div>
-      <section class="panel" aria-labelledby="car-h">
-        <h2 id="car-h">1 · 车型与里程</h2>
         <div class="chips" id="vehicleChips" role="group" aria-label="车型"></div>
         <div class="row">
           <label for="mileageRange">当前里程</label>
@@ -155,16 +167,19 @@ table.slots th{white-space:nowrap}
           <span class="readout" id="mileageOut">68,000 km</span>
         </div>
         <p class="hint" id="dueHint"></p>
-      </section>
+    </div>
+  </section>
+  <div class="layout">
+    <div>
 
       <section class="panel" aria-labelledby="item-h">
-        <h2 id="item-h">2 · 保养项目</h2>
+        <h2 id="item-h">保养清单</h2>
         <div class="items" id="itemList"></div>
         <p class="hint"><span id="serviceScope" aria-live="polite"></span></p>
       </section>
 
       <section class="panel" aria-labelledby="shop-h">
-        <h2 id="shop-h">3 · 门店与工位时段</h2>
+        <h2 id="shop-h">门店与工位</h2>
         <div class="shops" id="shopGrid" role="group" aria-label="门店"></div>
         <p class="hint" id="slotHint" style="margin-top:12px"></p>
         <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约工位时段"></table></div>
@@ -446,7 +461,22 @@ function advanceClock(hours){
   renderAll();
 }
 /* 渲染 */
+function vehicleDrawing(){
+  const suv=state.vehicleId==='suv',electric=state.vehicleId==='ev';
+  const roof=suv?'M23 60 39 24Q50 18 157 20L214 54':'M23 60 65 47Q90 24 113 24H153Q172 26 211 54';
+  const windows=suv?'M47 28H154L194 52H40Z':'M79 47Q96 31 116 31H151Q169 35 193 52Z';
+  return `<svg viewBox="0 0 290 121" fill="none" stroke-linejoin="round">
+    <path d="M7 101H281" stroke="#4e6380" stroke-width="2"/>
+    <path d="${roof} Q255 56 268 72L272 89H15L14 68Z" fill="${electric?'#67c2c4':suv?'#dcb483':'#95bde9'}" stroke="#e5f3ff" stroke-width="1.8"/>
+    <path d="${windows}" fill="#2a445d" stroke="#c1daf3" stroke-width="2"/>
+    <path d="M128 24 132 54M81 56l103 3m-51 0v24m-43 0h106" stroke="#405e75" stroke-width="2"/>
+    <path d="M101 62h12m35 0h12" stroke="#29415c" stroke-width="3"/>
+    <path d="M15 68h20" stroke="#fa6b57" stroke-width="6"/><path d="M246 67l19 7" stroke="#fff" stroke-width="6"/>
+    ${[61,222].map(x=>`<g transform="translate(${x},83)"><circle r="20" fill="#0d1420" stroke="#7287a0"/><circle r="12" fill="#44566f" stroke="#c2d2e4" stroke-width="4"/><circle r="4" fill="#cfdef1"/></g>`).join('')}
+  </svg>`;
+}
 function renderCar(){
+  $('silhouette').innerHTML=vehicleDrawing();
   $('vehicleChips').innerHTML=VEHICLES.map(v=>
     '<button type="button" class="chip" data-vehicle="'+v.id+'" aria-pressed="'+(state.vehicleId===v.id)+'">'+v.name+' <small>'+v.desc+'</small></button>').join('');
   $('mileageOut').textContent=state.mileage.toLocaleString('zh-CN')+' km';
@@ -495,6 +525,7 @@ function renderSlots(){
 function renderQuote(){
   const items=selectedItems(),quote=computeQuote(items,shopOf(),false);
   const omitted=dueItems(state.mileage).filter(item=>!state.checked[item.id]);
+  $('workEstimate').textContent=items.length?items.length+' 项 · '+quote.minutes+' 分钟 · '+formatMoney(quote.totalCents):'尚未选择保养项目';
   $('serviceScope').textContent='已选 '+items.length+' 项，合计 '+quote.minutes+' 分钟，含工时 '+formatMoney(quote.totalCents)+'。'+(omitted.length?'本次未包含的到期项目有'+omitted.map(item=>item.name).join('、')+'。':'');
   $('quoteList').innerHTML=(quote.lines.length?quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join(''):'<li><span>尚未勾选项目</span><span>¥0.00</span></li>')+
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';

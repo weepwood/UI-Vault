@@ -8,38 +8,53 @@
 /* TUNING
 主题：奶油底 + 玫瑰红点缀；时段余量、节日溢价与订单阶段用文字与纹理双表达，
 不只靠颜色区分可约/已满/已过与制作/配送/送达。
-布局阈值：>1040px 左侧款式/花材/贺卡/时段 + 右侧试算/订单栏；<1040px 单列堆叠。
+布局阈值：花束图与花材在 660px 起并排，1040px 以上右边单列显示费用和订单。
 可调交互：款式与花材单价在 STYLES/FLOWERS，包装与附加项在 PACKAGING/ADDONS，
 节日溢价在 FESTIVALS，时段容量与取消费在 PARAMS，阶段在 STAGES。
 */
-:root{--bg:#faf5ef;--panel:#fffdfa;--ink:#33261f;--muted:#675246;--line:#eadfd2;--accent:#b23a48;--accent-dark:#8c2b38;--accent-soft:#fbe9ea;--teal:#1d7a5f;--teal-soft:#e2f2ea;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:16px}
+:root{--bg:#fdfbf6;--panel:#fffefa;--ink:#243f34;--muted:#62665a;--line:#dddcd1;--accent:#9b3746;--accent-dark:#772939;--accent-soft:#f9ece9;--teal:#1d7a5f;--teal-soft:#e2f2ea;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:92ch}
-.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
-.panel h2{font-size:16px;margin:0 0 12px}
+main{max-width:1410px;margin:0 auto;padding:0 clamp(14px,3.2vw,50px) 42px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:20px 0 16px;border-bottom:1px solid var(--ink)}
+h1{display:flex;gap:9px;align-items:center;font:700 26px/1.3 "Songti SC",STSong,serif;letter-spacing:.08em;margin:0}
+h1 svg{color:var(--accent);width:38px}
+header p{margin:0;font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(22px,3.2vw,48px);align-items:start}
+.panel{padding:22px 0;margin:0;border-bottom:1px solid var(--line)}
+.panel h2,.worktable h3{font:700 19px/1.5 "Songti SC",STSong,serif;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
+.panel[aria-labelledby=h-quote]{padding:22px;background:#f2f2e8;margin-top:22px;border:0}
+#h-style small{font:400 12px system-ui;color:var(--muted);margin-left:6px}
+#styleOptions{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#styleOptions button{padding:10px 12px;border-radius:4px;color:var(--ink);display:flex;align-items:center;gap:10px;background:transparent}
+#styleOptions button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-dark)}
+#styleOptions b{color:var(--ink);font-size:15px;font-family:"Songti SC",STSong,serif}
+#styleOptions .flower{width:clamp(26px,3vw,46px)}
+#styleOptions span{margin-top:2px;font-variant-numeric:tabular-nums}
+.flower{width:34px;flex:none;display:block}
+@media(max-width:1140px){#styleOptions button{padding:11px 8px;gap:6px}#styleOptions .flower{display:none}}
+@media(max-width:760px){#styleOptions{grid-template-columns:repeat(2,minmax(0,1fr))}#styleOptions .flower{display:block}}
+@media(max-width:530px){#styleOptions .flower{display:none}#styleOptions button{padding:8px 10px}header{padding:14px 0}.panel{padding:15px 0}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .chip .tag{display:inline-block;padding:1px 3px;font-size:12px;line-height:1.4;font-weight:700;white-space:nowrap}
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-.option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
+.option{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:12px;cursor:pointer;font:inherit;text-align:left}
 .option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .option b{display:block;font-size:14px}
 .option span{color:var(--muted);font-size:12px;display:block}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
-.stem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#fff;margin-bottom:8px}
+.stem{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+.stem:last-child{border:0}
 .stem .name{flex:1}
 .stem .name b{display:block;font-size:14px}
 .stem .name span{color:var(--muted);font-size:12px}
 .stepper{display:flex;align-items:center;gap:8px}
-.stepper button{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit;font-size:16px;line-height:1}
+.stepper button{width:33px;height:33px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:50%;cursor:pointer;font:inherit;font-size:16px;line-height:1}
 .stepper output{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums;font-size:13px}
-.progress{height:10px;background:#f0e2d4;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress{height:4px;background:#f0e2d4;border-radius:999px;overflow:hidden;margin:8px 0}
 .progress i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width.25s ease}
 textarea,input[type="text"]{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink)}
 textarea{min-height:76px;resize:vertical}
@@ -113,10 +128,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.worktable{margin-top:18px;display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.25fr);gap:16px;align-items:start}
-.worktable h3{margin-top:0}
-.bouquet{margin:0;padding:8px 6px 15px;text-align:center;background:#f8ede0;border-radius:14px}
-.bouquet svg,.order-art svg{display:block;width:100%;height:auto;max-width:346px;margin:auto}
+.worktable{margin-top:22px;display:grid;grid-template-columns:minmax(220px,1fr) minmax(322px,1fr);gap:clamp(20px,2.6vw,40px);align-items:start}
+.worktable .recipe{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.recipe h3{font-size:18px;margin:0}
+.recipe output{color:var(--accent-dark);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.bouquet{margin:0;padding:18px 8px 22px;text-align:center;background:#f4e7dc;border-radius:45% 45% 6px 6px / 27% 27% 6px 6px}
+.bouquet svg,.order-art svg{display:block;width:100%;height:auto;max-width:416px;margin:auto}
+.bouquet b{font:700 20px/1.6 "Songti SC",STSong,serif}
+#copy-bouquet{border-color:#a59586;background:transparent;color:var(--ink);border-radius:4px}
+#stemHint{font-size:12px}
 .bouquet figcaption{padding:0 9px}
 .bouquet b,.bouquet span{display:block}
 .bouquet .hint{font-size:12px;margin:4px auto 10px}
@@ -130,8 +150,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 #cardMessage[aria-invalid="true"]{border-color:var(--bad)}
 .card{overflow-wrap:anywhere}
 @media(min-width:660px) and (min-height:515px){.bouquet{position:sticky;top:10px}}
-@media(max-width:659px){.worktable{grid-template-columns:minmax(0,1fr)}.bouquet svg{max-width:234px}}
-@media(max-width:374px){.stem{padding-inline:8px;gap:5px}.stepper{gap:5px}.stepper button{width:32px;height:32px}}
+@media(max-width:659px){.worktable{grid-template-columns:minmax(0,1fr)}.bouquet svg{max-width:240px}}
+@media(max-width:374px){.stem{gap:5px}.stem .flower{width:24px}.stepper{gap:5px}.stepper button{width:32px;height:32px}}
 
 textarea[readonly]{background:var(--panel);cursor:text}
 textarea[readonly]:enabled:hover{border-color:var(--accent);border-style:dashed}
@@ -149,12 +169,14 @@ textarea{line-height:1.5}
 </head>
 <body>
 <main>
-<h1>在线花店 · 花束定制、配送时段与贺卡留言</h1>
-<p class="lede">虚构演示：选花束款式后增减花材支数、换包装档位与附加项，选配送日期（演示节日有溢价系数）与时段（每时段有制作容量），填写贺卡留言后下单，模拟接单、制作、出库、配送与送达。花束、价格、节日与预约均为虚构，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+<header>
+<h1><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path id="petal" d="M20 15C6 -3 34 -3 20 15Z"/><use href="#petal" transform="rotate(45 20 20)"/><use href="#petal" transform="rotate(90 20 20)"/><use href="#petal" transform="rotate(135 20 20)"/><use href="#petal" transform="rotate(180 20 20)"/><use href="#petal" transform="rotate(225 20 20)"/><use href="#petal" transform="rotate(270 20 20)"/><use href="#petal" transform="rotate(315 20 20)"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>花束定制</h1>
+<p>自选花材、包装与贺卡。模拟配送，不会下单。</p>
+</header>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-style">
-<h2 id="h-style">1 · 花束款式与花材定制</h2>
+<h2 id="h-style">选择基础花束 <small>仅计花材</small></h2>
 <div class="options" id="styleOptions"></div>
 <div class="worktable">
 <figure class="bouquet">
@@ -168,7 +190,7 @@ textarea{line-height:1.5}
 </figcaption>
 </figure>
 <div>
-<h3>花材支数（总支数 5–60 支）</h3>
+<div class="recipe"><h3>花材用量</h3><output id="recipe-total" aria-live="off"></output></div>
 <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" aria-label="花材总支数" id="stemProgress"><i style="width:0%"></i></div>
 <div id="stemBox"></div>
 <p class="hint" id="stemHint"></p>
@@ -176,7 +198,7 @@ textarea{line-height:1.5}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-pack">
-<h2 id="h-pack">2 · 包装与附加项</h2>
+<h2 id="h-pack">包装与附加项</h2>
 <div class="options" id="packOptions"></div>
 <h3>附加项（可选）</h3>
 <div class="chips" id="addonChips" role="group" aria-label="附加项"></div>
@@ -186,7 +208,7 @@ textarea{line-height:1.5}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-card">
-<h2 id="h-card">3 · 贺卡留言</h2>
+<h2 id="h-card">贺卡留言</h2>
 <div class="field">
 <label for="cardTo">收花人称呼（可选）</label>
 <input type="text" id="cardTo" maxlength="20" placeholder="例如：小满">
@@ -200,7 +222,7 @@ textarea{line-height:1.5}
 <div class="card" id="cardPreview" aria-label="贺卡预览" hidden></div>
 </section>
 <section class="panel" aria-labelledby="h-slots">
-<h2 id="h-slots">4 · 配送日期与时段</h2>
+<h2 id="h-slots">配送日期与时段</h2>
 <div class="chips" id="dateChips" role="group" aria-label="配送日期"></div>
 <p class="hint" id="festivalHint"></p>
 <div class="slots" id="slotGrid" role="group" aria-labelledby="h-slots" style="margin-top:10px"></div>
@@ -213,7 +235,7 @@ textarea{line-height:1.5}
 </div>
 <div>
 <section class="panel" aria-labelledby="h-quote">
-<h2 id="h-quote">试算</h2>
+<h2 id="h-quote">费用明细</h2>
 <div id="quoteBanner"></div>
 <ul class="quote" id="quoteList"></ul>
 <div class="row">
@@ -515,10 +537,15 @@ function botanicalSymbols(){
  const eucalyptus='<path d="M0 41Q-8-8 4-30" fill="none" stroke="#415c4c" stroke-width="1.8"/>'+
   '<path fill="#57796c" d="M-2 24Q-32 19-23 3Q-9 0-2 24M-1 7Q5-13 19-8Q28 9-1 7M1-14Q-20-18-14-32Q0-33 1-14"/>'+
   '<path fill="#86a38a" d="M-2 28C0 13 19 6 22 18Q23 30-2 28M-3 1Q-25-4-20-15Q-12-21-3 1M2-16Q9-34 17-23Q24-14 2-16M3-25Q-4-43 9-43Q19-37 3-25"/>';
- const symbols={rose,lily,sunflower,tulip,gypsophila,eucalyptus};
- return '<defs>'+Object.entries(symbols).map(([id,art])=>'<g id="floral-'+id+'">'+art+'</g>').join('')+'</defs>';
+ return {rose,lily,sunflower,tulip,gypsophila,eucalyptus};
 }
-const floralDefs=botanicalSymbols();
+const symbols=botanicalSymbols();
+const floralDefs='<defs>'+Object.entries(symbols).map(([id,art])=>'<g id="floral-'+id+'">'+art+'</g>').join('')+'</defs>';
+// 缩略图直接使用花瓣路径。即使花束被清空，单品仍可辨认，也不会与导出 SVG 的 ID 冲突。
+function specimen(id){
+ const size=id==='eucalyptus'||id==='gypsophila'?46:id==='rose'?23:32;
+ return '<svg class="flower" aria-hidden="true" viewBox="'+[-size,-size,size*2,size*2].join(' ')+'">'+symbols[id]+'</svg>';
+}
 function wrapFlowerHeads(pack){
  const kraft=pack==='kraft',satin=pack==='satin';
  const main=kraft?'#e2ad71':satin?'#5f476c':'#f4bbb2',edge=kraft?'#bd814f':satin?'#432f50':'#d6928b';
@@ -583,7 +610,7 @@ function renderArt(){
  artSvg=bouquetSvg(state.stems,state.packagingId);
  $('bouquet-view').innerHTML=artSvg;
  $('bouquet-title').textContent=totalStems()+' 支 · '+PACKAGING.find(p=>p.id===state.packagingId).name;
- $('bouquet-note').textContent='花材与包装示意，附加礼物和贺卡不入图。';
+ $('bouquet-note').textContent='花束示意图 · 不含另选的礼物与贺卡';
  $('copy-status').textContent='';
  $('bouquet-code').hidden=true;
  $('bouquet-code').value='';
@@ -612,13 +639,13 @@ function restoreStemFocus(active){
 }
 function renderStyles(){
  $('styleOptions').innerHTML=STYLES.map(s=>
-  '<button type="button" class="option" data-style="'+s.id+'" aria-pressed="'+(state.styleId===s.id)+'"><b>'+escapeHtml(s.name)+'</b><span>'+escapeHtml(s.note)+'</span></button>'
+  '<button type="button" class="option" data-style="'+s.id+'" aria-pressed="'+(state.styleId===s.id)+'" title="'+escapeHtml(s.note)+'" aria-label="'+escapeHtml(s.name+'，'+s.note)+'">'+specimen(Object.keys(s.stems)[0])+'<span><b>'+escapeHtml(s.name)+'</b><span>'+Object.values(s.stems).reduce((n,count)=>n+count,0)+' 支 · '+formatMoney(Object.entries(s.stems).reduce((sum,[id,n])=>sum+n*flowerById(id).priceCents,0))+'</span></span></button>'
  ).join('');
 }
 function renderStems(){
  $('stemBox').innerHTML=FLOWERS.map(f=>{
   const n=state.stems[f.id]||0;
-  return '<div class="stem"><div class="name"><b>'+escapeHtml(f.name)+'</b><span>'+escapeHtml(f.note)+' · '+formatMoney(f.priceCents)+'/支</span></div>'
+  return '<div class="stem">'+specimen(f.id)+'<div class="name"><b>'+escapeHtml(f.name)+'</b><span>'+escapeHtml(f.note.split(' · ')[0])+' · ¥'+f.priceCents/100+' / 支</span></div>'
    +'<div class="stepper"><button type="button" data-stem="'+f.id+'" data-delta="-1" aria-label="减少'+escapeHtml(f.name)+'"'+(n<=0?' disabled':'')+'>−</button>'
    +'<output aria-label="'+escapeHtml(f.name)+'支数">'+n+' 支</output>'
    +'<button type="button" data-stem="'+f.id+'" data-delta="1" aria-label="增加'+escapeHtml(f.name)+'"'+(n>=PARAMS.maxPerFlower||totalStems()>=PARAMS.maxStems?' disabled':'')+'>+</button></div></div>';
@@ -627,7 +654,8 @@ function renderStems(){
  const bar=$('stemProgress');
  bar.setAttribute('aria-valuenow',String(total));
  bar.firstElementChild.style.width=Math.min(100,total/PARAMS.maxStems*100)+'%';
- $('stemHint').textContent='当前总支数 '+total+' 支（成束范围 '+PARAMS.minStems+'–'+PARAMS.maxStems+' 支，单种花材最多 '+PARAMS.maxPerFlower+' 支）。';
+ $('stemHint').textContent='每束 '+PARAMS.minStems+'–'+PARAMS.maxStems+' 支，每种最多 '+PARAMS.maxPerFlower+' 支。花材小计不含包装、节日加价及配送。';
+ $('recipe-total').textContent=total+' 支 · '+formatMoney(computeQuote().flowerCents);
 }
 function renderPackaging(){
  $('packOptions').innerHTML=PACKAGING.map(p=>

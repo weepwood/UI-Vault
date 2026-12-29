@@ -7,21 +7,39 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级、--accent 主操作（朱红）、--ok 正确绿、--line 分隔线、--card 卡片底。
-   布局阈值：>=900px 双栏（左设置/统计，右答题区），<900px 单栏堆叠；数字键盘 3 列。
+   布局阈值：>=740px 双栏（左答题，右设置/统计），<740px 单栏堆叠；数字键盘 3 列。
    可调交互：题型/难度/题量/每题时限/种子、限时开关、错题重练、打卡分钟档位。
    数据边界：题目本地种子生成，答案只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--line:#d8dade;--card:#fff;--bg:#f4f4f2;--soft:#ececea}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--line:#d8dade;--card:#fff;--bg:#f4f3ee;--soft:#e8e7df}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}
+main{max-width:1040px;margin:auto;padding:clamp(12px,3vw,28px)}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+h1{font-size:26px;margin:0;letter-spacing:-.04em}
 h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.sub{color:var(--muted);margin:0;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 334px;gap:20px;align-items:start}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+#stats{width:min(400px,100%)}
+.scoreboard{background:#192b35;color:white;border-radius:14px;padding:18px clamp(14px,3.5vw,32px) 22px}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+.board-head h2{margin:0;color:#ffe5aa;font-size:14px}
+#timer-text{margin:0;color:#d3e2ec;line-height:1.5}
+#answer-title:focus-visible{outline:2px solid #ffcf82;outline-offset:3px}
+#answerbox{color:#ffe5aa}
+#feedback{font-size:14px}
+#feedback:empty{display:none}
+#progress-text,.muted{margin:8px 0}
+.board-controls{justify-content:center;margin-top:8px}
+.board-controls button{min-height:44px}
+#start{min-width:130px}
+#types,#levels{gap:6px}
+@media(max-width:739px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ header{justify-content:center;text-align:center}
+}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:14px}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.chip,.pad button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -42,7 +60,7 @@ button.act:not(:disabled):active,.chip:not(:disabled):active,.pad button:not(:di
   background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
   box-shadow:inset 0 1px 3px #0003;transition-duration:var(--motion-fast);
 }
-button.act:disabled,.chip:disabled,.pad button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
+button.act:disabled,.chip:disabled,.pad button:disabled{opacity:.65;cursor:not-allowed;transition:opacity var(--motion-slow)}
 @media (any-pointer: coarse){
   button.act,.chip,.pad button{min-width:44px;min-height:44px;--press-scale:1}
 }
@@ -57,14 +75,14 @@ input[type=number]{width:88px;padding:6px 8px;border:1px solid var(--line);borde
 input[type=number]:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 input[type=number]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type=number]:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
-.question{font-size:40px;font-weight:650;text-align:center;margin:18px 0 4px;font-variant-numeric:tabular-nums}
+.question{font-size:clamp(26px,5vw,52px);line-height:1.25;font-weight:650;text-align:center;margin:16px 0 4px;font-variant-numeric:tabular-nums}
 .answerbox{text-align:center;font-size:28px;min-height:44px;font-variant-numeric:tabular-nums}
-.answerbox .placeholder{color:var(--muted);font-size:18px}
+.answerbox .placeholder{color:#c4d3da;font-size:14px;display:block;padding-top:8px}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--accent);transition:width .3s}
-.bar.time>i{background:var(--warn)}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:14px auto 0}
-.pad button{font-size:20px;padding:14px 0;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}
+.bar.time{height:4px;background:#50606b}.bar.time>i{background:#ffca68}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:420px;margin:12px auto}
+.pad button{font:600 22px/1.2 ui-monospace,monospace;color:var(--ink);padding:8px 0;min-height:44px;box-shadow:0 2px 0 #d8dade;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
@@ -84,10 +102,26 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线速算 · 题型筛选、限时答题与错题本</h1>
-<p class="sub">虚构练习演示：题目由本地确定性种子生成，答案只留在页面内存，不联网、不保存成绩，也不构成考试或测评结果。</p>
+<header><div><h1>速算练习</h1><p class="sub">本地出题 · 本轮成绩仅保留在本页</p></div><div class="stats" id="stats"></div></header>
 <div class="grid">
-<section class="card" aria-label="练习设置与统计">
+<section aria-label="答题区">
+  <div class="scoreboard">
+    <div class="board-head"><h2 id="answer-title" tabindex="-1">第一题预览</h2><p id="timer-text" class="muted"></p></div>
+    <div class="bar time" aria-hidden="true"><i id="time-bar"></i></div>
+    <div class="question" id="question"></div>
+    <div class="answerbox" id="answerbox"></div>
+  </div>
+  <div id="feedback"></div>
+  <div class="pad" id="pad" role="group" aria-label="数字键盘"></div>
+  <div class="row board-controls">
+    <button class="act primary" type="button" id="start">开始一轮</button>
+    <button class="act primary" type="button" id="submit" disabled>提交答案</button>
+    <button class="act" type="button" id="skip" disabled>跳过</button>
+    <button class="act primary" type="button" id="next" disabled>下一题</button>
+    <button class="act" type="button" id="tick" hidden>推进 1 秒</button>
+  </div>
+</section>
+<div><section class="card" aria-label="练习设置与统计">
 <h2>题型与难度</h2>
 <div class="row" id="types" role="group" aria-label="题型筛选"></div>
 <div class="row" id="levels" role="group" aria-label="难度筛选"></div>
@@ -98,33 +132,17 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="row">
 <button class="act" type="button" id="toggle-timed" aria-pressed="true">限时：开</button>
-<button class="act primary" type="button" id="start">开始一轮</button>
+
 <button class="act" type="button" id="reset">重置演示</button>
 </div>
 <p class="muted" id="set-info"></p>
-<h2 style="margin-top:18px">本轮统计</h2>
-<div class="stats" id="stats"></div>
+<h2 style="margin-top:18px">本轮进度</h2>
+
 <div class="bar" aria-hidden="true"><i id="progress-bar" style="width:0%"></i></div>
 <p class="muted" id="progress-text">尚未开始。</p>
 <h2 style="margin-top:18px">练习打卡</h2>
 <div class="row" id="checkin-row"></div>
 <p class="muted" id="checkin-info">完成一轮后可打卡，累计只记在页面内存。</p>
-</section>
-<section>
-<section class="card" aria-label="答题区">
-<h2 id="answer-title" tabindex="-1">答题区</h2>
-<p class="muted" id="timer-text">限时模式下每题倒计时，超时按答错计入错题本；减少动效时改为静态计数、手动推进。</p>
-<div class="bar time" aria-hidden="true"><i id="time-bar" style="width:100%"></i></div>
-<div class="question" id="question">选好题型后点「开始一轮」</div>
-<div class="answerbox" id="answerbox"><span class="placeholder">用下方数字键盘或电脑键盘输入答案</span></div>
-<div class="pad" id="pad" role="group" aria-label="数字键盘"></div>
-<div class="row" style="justify-content:center">
-<button class="act primary" type="button" id="submit" disabled>提交答案</button>
-<button class="act" type="button" id="skip" disabled>跳过</button>
-<button class="act" type="button" id="next" disabled>下一题</button>
-<button class="act" type="button" id="tick" hidden>推进 1 秒</button>
-</div>
-<div id="feedback"></div>
 </section>
 <section class="card" style="margin-top:16px" aria-label="错题本">
 <h2>错题本 <span class="muted" id="wrong-count"></span></h2>
@@ -133,8 +151,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="retry-wrong" disabled>重练错题</button>
 <button class="act" type="button" id="clear-wrong" disabled>清空错题本</button>
 </div>
-</section>
-</section>
+</section></div>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（上游 carbon-design-system/carbon，Apache-2.0）；本页为独立重实现，未复制其源码或图标。题目与成绩均为虚构演示。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -189,8 +206,8 @@ function generateSet(type,level,count,seed){
 }
 function currentQuestion(){return state.questions[state.index]||null;}
 function accuracy(){return state.answered?Math.round(state.correct/state.answered*100):0;}
-function setType(id){state.type=id;renderSetup();}
-function setLevel(id){state.level=id;renderSetup();}
+function setType(id){state.type=id;renderSetup();if(state.phase==="idle")renderQuestion();}
+function setLevel(id){state.level=id;renderSetup();if(state.phase==="idle")renderQuestion();}
 function toggleTimed(){
  state.timed=!state.timed;
  if(state.phase==="answering")startTimer();
@@ -234,6 +251,7 @@ function tickTimer(){
  renderTimer();
 }
 function appendDigit(d){
+ if(state.phase==="idle")startSession("normal");
  if(state.phase!=="answering")return;
  if(state.input.replace("-","").length>=7)return;
  state.input+=d;renderAnswer();
@@ -302,7 +320,7 @@ function renderSetup(){
  $("types").innerHTML=TYPES.map(t=>'<button class="chip" type="button" data-type="'+t.id+'" aria-pressed="'+(state.type===t.id)+'">'+t.name+"</button>").join("");
  $("levels").innerHTML=LEVELS.map(l=>'<button class="chip" type="button" data-level="'+l.id+'" aria-pressed="'+(state.level===l.id)+'">'+l.name+"</button>").join("");
  if(key)document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]').focus({preventScroll:true});
- $("start").textContent=["answering","feedback"].includes(state.phase)?"重新开始一轮":"开始一轮";
+ $("start").textContent=state.phase==="finished"?"再练一轮":"开始一轮";
  $("toggle-timed").textContent="限时："+(state.timed?"开":"关");
  $("toggle-timed").setAttribute("aria-pressed",String(state.timed));
  const t=TYPES.find(x=>x.id===state.type);
@@ -324,23 +342,32 @@ function renderStats(){
  $("checkin-info").textContent=state.finishedRounds<1?"完成一轮后可打卡，累计只记在页面内存。":"已完成 "+state.finishedRounds+" 轮，累计打卡 "+state.checkinMinutes+" 分钟。";
 }
 function renderTimer(){
- const pct=state.timed&&state.limit?Math.max(0,Math.round(state.timeLeft/state.limit*100)):100;
+ const pct=state.phase==="idle"?100:state.timed&&state.limit?Math.max(0,Math.round(state.timeLeft/state.limit*100)):100;
  $("time-bar").style.width=pct+"%";
- $("timer-text").textContent=!state.timed?"不限时模式：慢慢算，提交后即时判分。"
-  :state.phase==="answering"?("本题剩余 "+formatTime(state.timeLeft)+(reduced?"（减少动效：静态计数，点「推进 1 秒」手动计时）":"，超时按答错计入错题本。"))
-  :"限时模式下每题倒计时，超时按答错计入错题本。";
+ $("timer-text").textContent=!state.timed?"不限时"
+  :state.phase==="answering"?("本题剩余 "+formatTime(state.timeLeft)+(reduced?" · 手动推进":" · 超时收进错题本"))
+  :"每题 "+($("limit").value||20)+" 秒";
  $("tick").hidden=!(reduced&&state.timed&&state.phase==="answering");
 }
 function renderAnswer(){
  if(state.phase==="answering")$("feedback").textContent="";
- $("answerbox").innerHTML=state.input?escapeHtml(state.input):'<span class="placeholder">用下方数字键盘或电脑键盘输入答案</span>';
+ $("answerbox").innerHTML=state.phase==="idle"?'<span class="placeholder">输入第一位数字开始，也可以先调整题型</span>':
+  state.phase==="finished"?'<span class="placeholder">本轮已结束，可重新练习</span>':
+  state.input?escapeHtml(state.input):'<span class="placeholder">输入答案，回车提交</span>';
 }
 function renderQuestion(){
  const q=currentQuestion();
- if(state.phase==="idle"){$("question").textContent="选好题型后点「开始一轮」";}
- else if(state.phase==="finished"){$("question").textContent="本轮完成 · 答对 "+state.correct+" / "+state.answered;}
- else if(q){$("question").textContent="第 "+(state.index+1)+" 题："+q.text;}
- for(const key of $("pad").children)key.disabled=state.phase!=="answering";
+ const idle=state.phase==="idle",playing=state.phase==="answering",feedback=state.phase==="feedback";
+ $("answer-title").textContent=idle?"首题预览":state.phase==="finished"?"本轮成绩":"第 "+(state.index+1)+" / "+state.questions.length+" 题";
+ if(idle){
+  const seed=Number($("seed").value)||82;
+  $("question").textContent=generateSet(state.type,state.level,1,seed)[0].text;
+ }else if(state.phase==="finished")$("question").textContent="答对 "+state.correct+" / "+state.answered;
+ else if(q)$("question").textContent=q.text;
+ for(const key of $("pad").children)key.disabled=!playing&&(!idle||!/^[0-9]$/.test(key.dataset.key));
+ $("submit").hidden=$("skip").hidden=!playing;
+ $("next").hidden=!feedback;
+ $("start").hidden=playing||feedback;
  $("submit").disabled=state.phase!=="answering";
  $("skip").disabled=state.phase!=="answering";
  $("next").disabled=state.phase!=="feedback";
@@ -390,13 +417,15 @@ document.addEventListener("keydown",e=>{
   if(e.target?.closest?.("button,a"))return;
   e.preventDefault();
  }
- if(state.phase==="answering"){
+ if(state.phase==="answering"||state.phase==="idle"){
   if(/^[0-9]$/.test(e.key))appendDigit(e.key);
   else if(e.key==="Backspace"){e.preventDefault();backspace();}
   else if(e.key==="-")toggleSign();
-  else if(e.key==="Enter")submitAnswer();
+  else if(e.key==="Enter"){if(state.phase==="idle")startSession("normal");else submitAnswer();}
  }else if(state.phase==="feedback"&&e.key==="Enter")nextQuestion();
 });
+$("seed").oninput=()=>{if(state.phase==="idle")renderQuestion();};
+$("limit").oninput=()=>{if(state.phase==="idle")renderTimer();};
 renderPad();renderAll();
 </script>
 </body>

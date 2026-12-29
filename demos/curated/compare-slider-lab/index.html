@@ -7,14 +7,14 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一幅本地绘制的同景双版本
+   布局阈值：>=900px 双栏（左舞台，右控制/读数），<900px 单栏；舞台是一幅本地绘制的同景双版本
    （上层「雪后」盖在「晴日」之上），竖直分割线把上层裁出左半，拖动分割线即对比——
    两版本同构图是前提：同景不同时，差异才全部来自版本本身，这条是对比图的第一纪律。
    位置口径：pos（0–1）是唯一状态；上层裁剪 = clip-path: inset(0 (1−pos)×100% 0 0)，把手 left = pos，
    两者同源派生、不单独存。输入双路：舞台任意处指针按下即拖（不必瞄准把手，把手只是位置的广告），
    把手本体可聚焦、←/→ 步进（1%、Shift 10%）——瞄不准把手不是用户的错，输入面要宽容。
    跟随口径：拖动时 dispPos 向 pos 逼近（系数 0.35），点击、松手和键盘输入立即定位。静止后停止请求帧。
-   标注口径：左右上角固定标签（晴日 / 雪后）随分割显隐（标签在被裁掉的一侧时淡出，由 pos 与标签位派生）；
+   标注口径：左右上角固定标签（雪后 / 晴日）随分割显隐（标签在被裁掉的一侧时淡出，由 pos 与标签位派生）；
    中线把手带双向箭头符号，控制区显示左图占比和分割线距左边的像素数。
    参数口径：初始位置可调（25%、50%、75%）、版本对可切换（晴日/雪后、昼/夜、图片压缩，
    切换只换绘制不换 pos）；暂停不适用于本实验（无时钟动画），自动摆动明确不做（对比是用户驱动的检查动作）。
@@ -29,12 +29,23 @@
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 296px}}
 .card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.scene-header{display:flex;justify-content:space-between;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-bottom:14px}
+.scene-header h2{margin:0}
+.modes{display:flex;gap:4px;flex-wrap:wrap}
+.modes button.act{font-size:13px;padding:8px 12px}
+#compressionPanel{margin-top:16px}
+.positions{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:500px){
+ main{padding:16px 10px 26px}.card{padding:10px}
+ .modes button.act{padding:7px 9px}
+ .scene-header{margin-bottom:10px}
+}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
@@ -60,15 +71,15 @@ button.act[aria-pressed="true"]{--hover-fill:#dbe9ff;--press-fill:#cbdefd;backgr
 @media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a;--hover-fill:#213f65;--press-fill:#284971}}
 button:focus-visible,.handle:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:left;margin:18px 0 0;gap:16px 10px;padding:16px 0;border-block:1px solid var(--line)}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.75}
 .muted{color:var(--muted);font-size:13px}
-.stage{position:relative;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;aspect-ratio:760/360;box-sizing:content-box;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
 .layer{position:absolute;inset:0}
 .layer svg{display:block;width:100%;height:100%}
-.stage.compression{height:auto;aspect-ratio:760/360;box-sizing:content-box;background:var(--soft)}
+.stage.compression{background:var(--soft)}
 .layer canvas{display:block;width:100%;height:100%;transform-origin:58% 46%}
 .stage.compression.enlarged canvas{transform:scale(2)}
 .stage.compression #layerBottom{background:repeating-linear-gradient(135deg,var(--soft) 0 7px,#f6f7f9 7px 14px)}
@@ -105,33 +116,25 @@ footer a{color:var(--accent)}
 </head>
 <body>
 <main>
-  <h1>对比滑杆 · 同景换色与图片压缩实测</h1>
-  <p class="sub">按住画面任意处左右拖动。切到「图片压缩」，看看减小文件后，灯塔的栏杆和海面细纹还能留下多少。</p>
+  <h1>图片对比</h1>
+  <p class="sub">左右拖动画面，比较同一场景的两种版本。切到图片压缩可查看编码前后的细节和体积。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
-        <span class="muted">分割位置</span>
-        <button class="act" type="button" data-pos="0.25">25%</button>
-        <button class="act" type="button" data-pos="0.5">50%</button>
-        <button class="act" type="button" data-pos="0.75">75%</button>
-      </div>
-      <div class="row">
-        <span class="muted">版本对</span>
-        <button class="act" type="button" id="pairSnow" aria-pressed="true">晴日 / 雪后</button>
-        <button class="act" type="button" id="pairNight" aria-pressed="false">昼 / 夜</button>
+    <section class="card" aria-labelledby="sceneTitle">
+      <div class="scene-header">
+        <h2 id="sceneTitle">山间信号塔</h2>
+        <div class="modes" role="group" aria-label="对比模式">
+        <button class="act" type="button" id="pairSnow" aria-pressed="true">雪后 / 晴日</button>
+        <button class="act" type="button" id="pairNight" aria-pressed="false">夜 / 昼</button>
         <button class="act" type="button" id="pairCompression" aria-pressed="false" aria-controls="compressionPanel">图片压缩</button>
+        </div>
       </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPos">50%</b><span>左图占比</span></div>
-        <div><b id="statPx">0px</b><span>分割线距左边</span></div>
-        <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
-        <div><b id="statPair">晴日/雪后</b><span>当前版本对</span></div>
+      <div class="stage" id="compareStage" role="group" aria-label="对比舞台，按下任意处拖动分割线">
+        <div class="layer" id="layerBottom"></div>
+        <div class="layer" id="layerTop"></div>
+        <span class="tag left" id="tagLeft">雪后</span>
+        <span class="tag right" id="tagRight">晴日</span>
+        <div class="handle" id="compareHandle" tabindex="0" role="slider" aria-label="对比分割位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="knob">↔</div></div>
       </div>
-      <div class="feedback" id="feedback"></div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2 id="sceneTitle">山间信号塔</h2>
       <div id="compressionPanel" hidden>
         <div class="compression-options">
           <div role="group" aria-label="输出格式" class="compression-options">
@@ -153,14 +156,22 @@ footer a{color:var(--accent)}
         <p id="encodeStatus" class="muted" role="status" aria-atomic="true"></p>
         <button type="button" class="act" id="retryEncoding" hidden>重新编码</button>
       </div>
-      <div class="stage" id="compareStage" role="group" aria-label="对比舞台，按下任意处拖动分割线">
-        <div class="layer" id="layerBottom"></div>
-        <div class="layer" id="layerTop"></div>
-        <span class="tag left" id="tagLeft">雪后</span>
-        <span class="tag right" id="tagRight">晴日</span>
-        <div class="handle" id="compareHandle" tabindex="0" role="slider" aria-label="对比分割位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="knob">↔</div></div>
+      <p class="muted" style="margin:12px 0 0">← → 微调分割线，按住 Shift 移动 10%。Home 只看右图，End 只看左图。</p>
+    </section>
+    <section class="card" aria-label="控制与读数">
+      <h2>分割位置</h2>
+      <div class="positions">
+        <button class="act" type="button" data-pos="0.25">25%</button>
+        <button class="act" type="button" data-pos="0.5">50%</button>
+        <button class="act" type="button" data-pos="0.75">75%</button>
       </div>
-      <p class="muted" style="margin-top:10px">聚焦把手后用 ← / → 移动 1%，按住 Shift 移动 10%。Home 只看右图，End 只看左图。</p>
+      <div class="stats" role="group" aria-label="读数">
+        <div><b id="statPos">50%</b><span>左图占比</span></div>
+        <div><b id="statPx">0px</b><span>分割线距左边</span></div>
+        <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
+        <div><b id="statPair">雪后/晴日</b><span>当前版本对</span></div>
+      </div>
+      <div class="feedback" id="feedback"></div>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -176,20 +187,47 @@ const state={pos:0.5,dispPos:0.5,pair:'snow',dragCount:0,dragging:false,reduced:
 const el=id=>document.getElementById(id);
 const stage=el('compareStage'),topLayer=el('layerTop'),bottomLayer=el('layerBottom'),handle=el('compareHandle');
 function scene(kind){
-  const sky=kind==='day'?['#a9c8e6','#e6efe9']:kind==='snow'?['#c3d3e2','#eef2f0']:kind==='night'?['#131c2e','#2a3648']:['#d8e4ee','#f2f4ef'];
-  const hill=kind==='snow'?'#e8eef2':kind==='night'?'#1d2a24':'#5c7a52';
-  const hill2=kind==='snow'?'#dbe5ec':kind==='night'?'#16211b':'#47663f';
-  const sun=kind==='night'?'<circle cx="600" cy="62" r="24" fill="#e8ecdf"/><circle cx="592" cy="56" r="20" fill="'+sky[0]+'"/>':'<circle cx="600" cy="62" r="26" fill="#f6d67c"/>';
-  const cap=kind==='snow'?'<path d="M0 118 L760 118 L760 132 L0 132 Z" fill="#ffffff" opacity="0.55"/>':'';
-  return '<svg viewBox="0 0 760 360" preserveAspectRatio="none" aria-hidden="true">'
-    +'<rect width="760" height="360" fill="'+sky[0]+'"/>'
-    +'<rect y="200" width="760" height="160" fill="'+sky[1]+'"/>'+sun+cap
-    +'<path d="M0 235 L150 160 L300 225 L470 150 L620 220 L760 170 L760 360 L0 360 Z" fill="'+hill+'"/>'
-    +'<path d="M0 285 L200 235 L420 280 L760 240 L760 360 L0 360 Z" fill="'+hill2+'"/>'
-    +'<rect x="392" y="128" width="7" height="66" fill="'+(kind==='night'?'#0f1712':'#3d5540')+'"/>'
-    +'<path d="M378 130 L396 100 L414 130 Z" fill="'+(kind==='night'?'#0f1712':'#31473a')+'"/>'
-    +(kind==='night'?'<circle cx="396" cy="96" r="4" fill="#ffd98a"/>':'')
-    +'</svg>';
+  const night=kind==='night',snow=kind==='snow';
+  const [sky,haze,peak,ridge,shade,slope,ground,pine,light]={
+    day:['#62b6d2','#f6e6b1','#809da6','#517e80','#306e5f','#b6be61','#699552','#1e5449','#ffc572'],
+    snow:['#748dac','#ffdfce','#9aafca','#728baa','#566c88','#f4f6fa','#c2d5e3','#335164','#fff3c4'],
+    night:['#081932','#495785','#323c61','#262d4a','#1b2944','#2a4658','#1b3344','#0a1f31','#ffc86e']
+  }[kind];
+  const gradient='horizon-'+kind;
+  const fir='pine-'+kind;
+  const trees=[[31,128,1.6],[72,193,1.1],[126,229,.9],[159,246,.75],[209,262,.55],
+    [534,261,.6],[588,210,.95],[640,179,1.35],[707,103,1.95],[759,174,1.15]];
+  return `<svg viewBox="0 0 760 360" aria-hidden="true">
+    <defs>
+      <linearGradient id="${gradient}" x2="0%" y2="100%"><stop stop-color="${sky}"/><stop offset="1" stop-color="${haze}"/></linearGradient>
+      <g id="${fir}" fill="${pine}">
+        <path d="M0 0L-12 36L-7 33L-23 66L-13 62L-30 99L-4 94V114H4V94L30 99L13 62L23 66L7 33L12 36Z"/>
+        ${snow?'<path fill="#edf3fa" d="M0 0L-10 31L1 22L10 31ZM-9 38L-21 61L-6 48ZM-15 68L-29 98L-8 76Z"/>':''}
+      </g>
+    </defs>
+    <rect width="760" height="244" fill="url(#${gradient})"/>
+    <circle cx="550" cy="78" r="44" fill="${night?'#fff3ce':'#fff7c9'}"/>
+    ${night?'<path fill="#fff" d="M101 59h3v3h-3zM159 38h2v2h-2zM246 83h3v3h-3zM321 47h2v2h-2zM456 51h3v3h-3zM636 74h3v3h-3z"/>':''}
+    <path fill="${haze}" opacity=".6" d="M0 73H165L82 79L221 91H0ZM760 104H510L547 109L482 117H760Z"/>
+    <path fill="${peak}" d="M0 117L83 150L136 109L174 119L232 66L293 128L311 126L366 165L451 121L487 142L545 115L566 122L615 86L672 132L760 64V268H0Z"/>
+    <path fill="${night?'#62799c':'#fffaf1'}" d="M172 121L232 66L293 128L250 103L245 110L229 91L206 115L207 104ZM566 122L615 86L672 132L628 110L633 122L611 106L604 115L605 106Z"/>
+    <path fill="${ridge}" d="M0 165L105 118L144 141L168 137L218 157L266 156L334 191L460 167L528 144L563 162L647 112L760 135V330H0Z"/>
+    <path fill="${shade}" d="M0 104L166 191L206 185L291 215L388 193L436 199L537 185L583 195L760 152V350H0Z"/>
+    <g stroke="${pine}" stroke-width="3.5" fill="none" stroke-linejoin="round">
+      <path d="M346 235L389 96L432 235M389 96V44M370 157H408M361 188H417M373 151L417 188L346 235M405 151L361 188L432 235"/>
+      <path d="M369 118H409M373 104H405M376 84H402" stroke-width="7"/>
+    </g>
+    <circle cx="389" cy="44" r="6" fill="${night?'#ffdd7a':'#df5741'}"/>
+    <path fill="${slope}" d="M0 176L138 220L194 242L335 213L426 207L497 235L760 153V360H0Z"/>
+    <path fill="#8c443a" d="M266 201L292 180L320 201V233H266Z"/>
+    <path stroke="${snow?'#fff':'#503638'}" stroke-width="8" fill="none" d="M256 209L292 177L328 209"/>
+    <path fill="${light}" d="M273 206H283V216H273ZM301 206H311V216H301Z"/>
+    <path fill="${pine}" d="M287 211H297V232H287Z"/>
+    <path fill="${ground}" d="M0 229Q140 271 294 229Q388 247 510 265Q624 241 760 204V360H0Z"/>
+    <path fill="${slope}" d="M291 229Q352 258 428 274T372 360H289Q533 287 382 269Q320 253 288 229Z"/>
+    ${trees.map(([x,y,k])=>`<use href="#${fir}" transform="translate(${x} ${y}) scale(${k})"/>`).join('')}
+    <path fill="${pine}" d="M0 265L87 297L153 306L294 360H0ZM760 242L671 282L560 316L454 360H760Z"/>
+  </svg>`;
 }
 // 固定尺寸、构图和纹理。编码时只更换格式和质量，不重新抽样场景。
 const WIDTH=760,HEIGHT=360;
@@ -409,8 +447,8 @@ function paintPair(){
   topLayer.innerHTML=scene(state.pair);
   el('tagLeft').textContent=isSnow?'雪后':'夜';
   el('tagRight').textContent=isSnow?'晴日':'昼';
-  el('statPair').textContent=isSnow?'晴日/雪后':'昼/夜';
-  el('feedback').textContent='把分割线拖到山脊上的信号塔，观察塔身与山脊在两侧是否对齐。切换版本会保留当前分割位置。';
+  el('statPair').textContent=isSnow?'雪后/晴日':'夜/昼';
+  el('feedback').textContent='把分割线移到信号塔，比较塔身和山脊。切换版本时，分割线保持原位。';
 }
 function render(){
   const W=stage.clientWidth||640;
@@ -424,6 +462,9 @@ function render(){
   el('tagLeft').style.opacity=split>el('tagLeft').offsetWidth+14?'1':'0';
   el('tagRight').style.opacity=W-split>el('tagRight').offsetWidth+14?'1':'0';
   el('statPos').textContent=Math.round(state.dispPos*100)+'%';
+  document.querySelectorAll('[data-pos]').forEach(btn=>{
+    btn.setAttribute('aria-pressed',String(Math.abs(Number(btn.dataset.pos)-state.pos)<.0001));
+  });
   el('statPx').textContent=Math.round(state.dispPos*W)+'px';
   el('statDrag').textContent=String(state.dragCount);
 }

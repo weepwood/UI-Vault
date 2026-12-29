@@ -10,12 +10,25 @@
    布局阈值：>1020px 排班表 + 右侧课包栏；<1020 单列堆叠，排班表横向滚动。
    可调交互：免费取消提前小时数、模拟时钟推进、续费档位在脚本顶部 PARAMS 与 RENEWALS。
 */
-:root{--bg:#f4efe9;--panel:#fffdfa;--ink:#2b2118;--muted:#665649;--line:#e3d8cc;--accent:#ab4109;--accent-soft:#fbe9dc;--ok:#2e7d4f;--warn:#76500b;--bad:#b3261e;--radius:16px}
+:root{--bg:#f4f3ef;--panel:#fff;--ink:#232a2a;--muted:#5a6161;--line:#e0e2dc;--accent:#a73c0f;--accent-soft:#fbe9dc;--ok:#2e7d4f;--warn:#76500b;--bad:#b3261e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:76ch}
+main{max-width:1240px;margin:0 auto;padding:clamp(12px,2.4vw,28px)}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#263030;color:#fff;border-radius:14px;margin-bottom:16px;padding:18px 22px;flex-wrap:wrap}
+h1{font-size:26px;margin:0 0 4px}
+.lede{color:#d5dddd;margin:0;font-size:13px}
+#balance-link{min-height:46px;background:#ffd9b8;border:0;color:#542c16;text-align:left;font-weight:650;font-variant-numeric:tabular-nums}
+#balance-link:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#coaches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#coaches .chip{border-radius:12px;text-align:left;padding:12px;font-size:16px;font-weight:650}
+#coaches small{font-size:13px;display:block;font-weight:450;margin-top:4px}
+#coaches em{float:right;font-size:13px;font-style:normal;font-weight:500}
+#coaches .availability{display:flex;gap:3px;align-items:end;height:26px;margin:10px 0 4px}
+.availability i{flex:1;display:block;background:#647a72;min-height:2px;border-radius:2px}
+.availability i.none{background:#d2d8d4}
+[aria-pressed="true"] .availability i{background:#ffe2b1}
+[aria-pressed="true"] .availability i.none{background:#d19a7a}
+@media(max-width:680px){#coaches{grid-template-columns:repeat(2,minmax(0,1fr))}#coaches .chip{padding:10px}.panel{min-width:0}header{padding:16px}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
@@ -25,11 +38,14 @@ h1{font-size:26px;margin:0 0 6px}
 .chip small{font-size:12px}
 .legend{color:var(--muted);font-size:13px;margin:0 0 12px}
 .scroll{overflow-x:auto}
-table.schedule{border-collapse:separate;border-spacing:6px;min-width:760px;width:100%}
+table.schedule{border-collapse:separate;border-spacing:5px;min-width:688px;width:100%;font-variant-numeric:tabular-nums}
+table.schedule th:first-child{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:4px 0 0 var(--panel)}
 table.schedule th{font-size:13px;color:var(--muted);font-weight:600;padding:2px}
 table.schedule th.today{color:var(--accent)}
 table.schedule td{padding:0}
-.slot{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.4}
+.slot{width:100%;min-height:46px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 3px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:1.4}
+.slot.free{background:#e4f2e8;color:#245c38;border-color:#ccdfd2;font-weight:650}
+.slot.free small{color:inherit;font-size:13px}
 .slot small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--muted)}
 .slot.full{background:repeating-linear-gradient(45deg,#f3ede6 0 6px,#e9dfd2 6px 12px);color:var(--muted)}
 .slot.mine{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
@@ -99,7 +115,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 .session-summary{margin-block:8px}
-.scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
+.scroll{scroll-padding-inline:58px 8px;overscroll-behavior-inline:contain}
 .slot{scroll-margin:5px}
 .slot:disabled{opacity:1;cursor:default}
 .slot.conflict,.slot.expired{color:var(--muted);border-style:dashed;background:#f7f3ee}
@@ -113,18 +129,19 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>私教约课 · 教练时段、课包消耗与取消规则</h1>
-  <p class="lede">虚构教练一周排班：点「可约」时段约课并扣减课包 1 节；已满时段可加入候补，模拟他人取消时自动递补（明确标注模拟）。取消按距开课时长判定返还或扣课，课包到期与续费试算见「我的课包」。教练、课包与占用均为虚构演示数据，不真约课、不联网、不保存。</p>
+  <header><div><h1>私教约课</h1>
+  <p class="lede">一对一训练 · 每节 60 分钟。预约扣 1 节，候补成功后才扣课。全程本地模拟。</p></div>
+  <button type="button" class="act" id="balance-link"></button></header>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="sched-h">
-        <h2 id="sched-h">教练排班（未来七天）</h2>
+        <h2 id="sched-h">未来七天 · 教练空档</h2>
         <div class="chips" id="coaches" role="group" aria-label="选择教练"></div>
         <p class="legend" id="coach-meta"></p>
-        <p class="legend">图例：可约 = 白底；已满 = 斜纹（点按加入候补）；我的已约 = 深橙实心；我的候补 = 虚线边；休息 / 已过 = 灰底禁用。同一时段只能选一位教练，开课日须在课包有效期内。方向键移动，Home / End 到首末可选时段，Enter 约课、候补或取消。</p>
         <div class="row session-summary"><button type="button" class="act" id="next-open"></button><span id="overview" class="meta"></span></div>
         <p id="session-note" class="meta"></p>
         <div class="scroll" role="region" aria-label="可横向滚动的时段表"><table class="schedule" id="schedule" aria-label="教练一周排班时段"></table></div>
+        <p class="legend">斜纹时段可候补，已约或候补时段再次点选可取消。方向键移动，Home / End 到首末，Enter 确认。</p>
         <div class="row" style="margin-top:12px">
           <label class="inline">免费取消需提前
             <select id="cancel-window" aria-label="免费取消提前小时数">
@@ -355,13 +372,23 @@ function renderCoaches(){
   for(const c of COACHES){
     const b=document.createElement('button');
     b.type='button';b.dataset.coach=c.id;b.className='chip';b.setAttribute('aria-pressed',String(c.id===state.coachId));
-    b.textContent=c.name+' · '+c.specialty+' ';
-    const s=document.createElement('small');s.textContent='评分 '+c.rating;b.appendChild(s);
+    const daily=activeDates().map(day=>PARAMS.times.filter(hour=>slotState(c.id,day,hour)==='free').length);
+    const total=daily.reduce((sum,n)=>sum+n,0);
+    const rating=document.createElement('em');rating.textContent='★ '+c.rating;
+    const specialty=document.createElement('small');specialty.textContent=c.specialty;
+    const bars=document.createElement('span');bars.className='availability';bars.setAttribute('aria-hidden','true');
+    for(const n of daily){
+      const bar=document.createElement('i');bar.style.height=(100*n/PARAMS.times.length)+'%';
+      if(!n)bar.className='none';
+      bars.appendChild(bar);
+    }
+    const count=document.createElement('small');count.textContent=total+' 个空档';
+    b.append(rating,c.name,specialty,bars,count);
     b.addEventListener('click',()=>{state.coachId=c.id;announce('已切换教练：'+c.name+'（'+c.specialty+'）');renderAll();});
     box.appendChild(b);
   }
   const c=coachById(state.coachId);
-  $('coach-meta').textContent=c.name+' · '+c.specialty+' · 评分 '+c.rating+' · 每周休息一天（灰底「休息」）· 一对一私教，每时段 1 小时。';
+  $('coach-meta').textContent='柱高表示每天的空档数，从今天起按日期排列。'+c.name+'每周'+'日一二三四五六'[c.restDay]+'休息。';
 }
 function renderSchedule(){
   const table=$('schedule');
@@ -385,7 +412,7 @@ function renderSchedule(){
       b.type='button';b.className='slot '+st;
       b.dataset.day=day;b.dataset.hour=hour;b.dataset.row=rowIdx;
       const consequence=st==='mine'?(cancelOutcome(day,hour).refund?'取消返还':'取消不退'):'';
-      b.innerHTML=hour+':00<small>'+slotLabel(st,hour)+'</small>'+(consequence?'<small>'+consequence+'</small>':'');
+      b.innerHTML='<small>'+slotLabel(st,hour)+'</small>'+(consequence?'<small>'+consequence+'</small>':'');
       b.setAttribute('aria-label',dateLabel(day)+' '+hour+':00 '+coachById(state.coachId).name+'，'+slotLabel(st,hour)+(st==='free'?'，点按约课扣 1 节':st==='full'?'，点按加入候补':st==='mine'?'，点按'+consequence:st==='wait'?'，点按退出候补':''));
       b.disabled=!!slotBlocked(st);
       b.tabIndex=-1;
@@ -445,6 +472,7 @@ function refreshEntry(prior){
 }
 function renderPack(){
   const pack=packStatus();
+  $('balance-link').textContent='我的课包 · 剩余 '+pack.remaining+' / '+pack.total+' 节'+(pack.expired?' · 已过期':'')+' ↓';
   const box=$('pack');box.innerHTML='';
   if(pack.expired){
     const b=document.createElement('div');b.className='banner bad';
@@ -525,6 +553,7 @@ function renderAll(){
   const target=selector&&document.querySelector(selector);
   (target||$('bookings').querySelector('button')||$('mine-h')).focus({preventScroll:true});
 }
+$('balance-link').addEventListener('click',()=>$('pack-h').focus());
 $('cancel-window').addEventListener('change',e=>{
   state.cancelWindowHours=+e.target.value;
   announce('免费取消提前时长已改为 '+state.cancelWindowHours+' 小时，已约课程的取消判定随之更新。');

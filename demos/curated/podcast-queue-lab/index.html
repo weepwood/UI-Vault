@@ -15,30 +15,40 @@
    播放为模拟推进（不加载音频），模拟速度可调，播完自动下一集；
    睡眠定时按模拟聆听秒数倒计时，到时暂停，「本集结束」则播完不自动下一集。
    键盘：空格播放/暂停，[ ] 快退/快进 30 秒，Alt+↑/↓ 移动聚焦行，Delete 移除。 */
-:root{--bg:#12101a;--panel:#1c1930;--panel2:#252140;--ink:#f3f1fb;--muted:#aaa4c7;--line:#37315a;--accent:#a78bfa;--accent2:#f472b6;--good:#4ade80;--warn:#fbbf24;--radius:16px}
+:root{--bg:#100f17;--panel:#191925;--panel2:#201f30;--ink:#f3f1fb;--muted:#bebad0;--line:#343346;--accent:#c3acff;--accent2:#f472b6;--good:#4ade80;--warn:#fbbf24;--radius:16px}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(900px 500px at 15% -10%,#33275e 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
-header h1{font-size:27px;margin:0 0 6px}
-header p{color:var(--muted);margin:0 0 20px;max-width:84ch}
-.layout{display:grid;grid-template-columns:400px minmax(0,1fr);gap:18px;align-items:start}
-.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,2vw,22px) 36px}
+header h1{font-size:23px;margin:0 0 3px}
+header p{color:var(--muted);margin:0 0 18px;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(328px,36%) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
 .card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
-.cover{height:150px;border-radius:12px;background:linear-gradient(135deg,#4c1d95,#be185d 70%);display:flex;align-items:flex-end;padding:14px;margin-bottom:14px}
-.cover b{font-size:19px;line-height:1.35;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.cover{position:relative;overflow:hidden;aspect-ratio:2/1;background:#252052;border-radius:11px;margin-bottom:16px}
+.cover svg{display:block;width:100%;height:100%}
+.cover[data-show="产品茶话会"] svg{filter:hue-rotate(55deg)}
+.cover[data-show="历史边角料"] svg{filter:sepia(.5) hue-rotate(310deg)}
+.cover[data-show="代码之外"] svg{filter:hue-rotate(275deg)}
+.cover b{position:absolute;left:6%;top:20%;max-width:51%;font-size:clamp(22px,2.75vw,33px);letter-spacing:.06em;line-height:1.25;color:#fff}
 .nowshow{color:var(--muted);font-size:13.5px;margin:0}
 .nowtitle{font-size:19px;font-weight:800;margin:2px 0 10px;line-height:1.4}
 .seekrow{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
 .seekrow input{flex:1;accent-color:var(--accent);min-height:44px;min-width:0}
+.playback{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 16px}
+.playback button,.playback button.primary{padding:6px 3px;font-size:13px;min-height:42px;white-space:nowrap}
+.rate-btn{padding:6px 10px;font-size:14px}
+.field>label{white-space:nowrap}
+.field>span:last-child{min-width:0}
+.field output{display:inline-block}
 .controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
-button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#17142a;color:var(--ink);border-radius:99px;padding:6px 14px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#151421;color:var(--ink);border-radius:99px;padding:6px 14px}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
 button.primary{background:var(--accent);color:#1b1035;border-color:var(--accent);font-weight:800;padding:8px 22px}
-button[aria-pressed="true"]{background:#fff;color:#17142a;border-color:#fff;font-weight:700}
-select{font:inherit;background:#17142a;color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:16px;min-height:44px;max-width:100%}
+button[aria-pressed="true"]{background:#fff;color:#151421;border-color:#fff;font-weight:700}
+select{font:inherit;background:#151421;color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:16px;min-height:44px;max-width:100%}
 .field{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:11px 0;color:var(--muted);font-size:14px}
-.rates{display:flex;flex-wrap:wrap;gap:9px;align-items:center;min-width:0}
+.rates{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
 .field output{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=range].param{width:150px;accent-color:var(--accent);min-height:44px;max-width:100%}
 .chapters{list-style:none;margin:8px 0 0;padding:0}
@@ -46,28 +56,33 @@ input[type=range].param{width:150px;accent-color:var(--accent);min-height:44px;m
 .chapters button{width:100%;text-align:left;border:0;border-top:1px dashed var(--line);border-radius:0;background:none;padding:8px 4px;display:flex;gap:10px;color:var(--muted)}
 .chapters button[aria-current="true"]{color:#fff;font-weight:700}
 .chapters .at{font-variant-numeric:tabular-nums;color:var(--accent);min-width:52px}
-.queue{list-style:none;margin:0;padding:0}
-.row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);background:#17142a;border-radius:12px;padding:10px 12px;margin-bottom:9px;position:relative}
-.row.current{border-color:var(--accent);background:#241d47}
-.row.played{opacity:.62}
+.queue{container-type:inline-size;list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:12px 8px 12px 0;position:relative}
+.row.current{background:#302847;border-radius:10px;border-color:transparent}
+.row.current+.row{border-color:transparent}
+.row.played .title{color:var(--muted)}
 .row.dragging{opacity:.55;border-style:dashed}
 .row.dropbefore::before,.row.dropafter::after{content:"";position:absolute;left:8px;right:8px;height:3px;border-radius:2px;background:var(--warn)}
 .row.dropbefore::before{top:-7px}.row.dropafter::after{bottom:-7px}
-.handle{cursor:grab;color:var(--muted);text-align:center;font-size:17px;touch-action:none;user-select:none;padding:8px 0}
+.handle{cursor:grab;color:var(--muted);text-align:center;font-size:17px;touch-action:none;user-select:none;padding:11px 0}
 .handle:active{cursor:grabbing}
 .row .show{color:var(--muted);font-size:12.5px}
-.row .title{font-weight:700;line-height:1.4}
+.row .title{display:block;font-weight:650;line-height:1.5;margin:2px 0 4px}
+.episode-progress{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
+.episode-progress .minibar{flex-basis:100%;margin-top:3px}
 .row .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
-.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;margin-right:6px;color:var(--muted);white-space:nowrap}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12px;margin-right:5px;color:var(--muted);white-space:nowrap}
 .chip.playing{color:#1b1035;background:var(--accent);border-color:var(--accent);font-weight:700}
 .chip.done{color:var(--good);border-color:var(--good)}
 .chip.dl{color:var(--warn);border-color:var(--warn)}
-.row .ops{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
-.row .ops button{padding:3px 10px;font-size:13px}
-.minibar{height:5px;background:#0d0b1a;border-radius:99px;overflow:hidden;margin-top:7px}
+.row .ops{display:flex;flex-wrap:wrap;gap:3px;align-items:center;justify-content:flex-end}
+.row .ops button{padding:6px 7px;min-height:34px;font-size:13px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:6px}
+.row .ops button[data-op="play"]{color:var(--accent);background:var(--panel2);border-color:var(--line);font-weight:650}
+.row .ops button[data-op="remove"]:hover{color:#ffa9ae}
+.minibar{display:block;height:4px;background:#0d0b1a;border-radius:99px;overflow:hidden;margin-top:7px}
 .minibar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-.stat{background:#17142a;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat{border-top:1px solid var(--line);padding:12px 0}
 .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:12.5px}
 footer{background:var(--bg);color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -76,7 +91,23 @@ footer a:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.row{grid-template-columns:22px minmax(0,1fr)}.row .ops{grid-column:2;justify-content:flex-start}.stats{grid-template-columns:1fr}}
+@container (max-width:570px){
+ .row{grid-template-columns:26px minmax(0,1fr)}
+ .row .ops{grid-column:2;justify-content:flex-start}
+}
+@media(max-width:920px){
+ .cover{max-height:260px;margin-inline:auto}
+ .cover b{font-size:clamp(21px,6vw,35px)}
+}
+@media(max-width:520px){
+ .card{padding:12px}
+ .field{flex-wrap:wrap;gap:6px}
+ .stat b{font-size:16px}
+ .stats{grid-template-columns:1fr 1.2fr .7fr}
+ .row .ops{gap:1px}
+ .row .ops button{padding:5px}
+}
+@media(max-width:365px){.playback{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){.minibar i{transition:none}}
 
 /* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
@@ -119,14 +150,41 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <body>
 <div class="wrap">
 <header>
-<h1>播客播放队列 · 拖拽排序、倍速与睡眠定时</h1>
-<p>虚构播客单集队列：拖拽把手或 Alt+方向键排序，置顶移到当前集之后、稍后播移到队尾；当前集模拟播放推进（不加载音频，模拟速度可调），章节可跳转，倍速与睡眠定时联动，播完自动下一集。下载与已播状态用符号加文字芯片表达，不只靠颜色。</p>
+<h1>播客播放器</h1>
+<p>本地模拟播放与下载，不加载音频。可跳转章节、调整倍速或定时暂停。</p>
 </header>
 <div class="layout">
 <section class="card" aria-labelledby="player-h">
-<h2 id="player-h">正在播放（模拟）</h2>
-<p class="sub">播放为本地模拟推进，不加载真实音频。</p>
-<div class="cover"><b id="cover-title">—</b></div>
+<h2 id="player-h" class="sr">当前节目</h2>
+<div class="cover">
+<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="dusk" x1="0%" y1="0%" x2="50%" y2="100%">
+<stop stop-color="#131b52"/><stop offset=".5" stop-color="#5c488f"/><stop offset=".83" stop-color="#e88595"/><stop offset="1" stop-color="#ffaa80"/>
+</linearGradient>
+<pattern id="windows" width="12" height="8" patternUnits="userSpaceOnUse">
+<rect width="3" height="4" x="1" y="1" fill="#fdcb9c"/><rect width="3" height="4" x="7" y="1" fill="#866da3"/>
+</pattern>
+</defs>
+<rect width="400" height="200" fill="url(#dusk)"/>
+<g fill="#fff8d4">
+<circle cx="280" cy="84" r="63" opacity=".12"/><circle cx="280" cy="84" r="54"/>
+<path d="M30 21h2v2h-2zM212 40h2v2h-2zM366 56h2v2h-2zM177 109h2v2h-2zM72 100h2v2h-2zM199 80h2v2h-2zM241 19h2v2h-2zM329 20h2v2h-2z"/>
+</g>
+<path fill="#ac6f96" d="M0 127L59 116L107 123L145 101L223 137L280 113L326 120L400 88V200H0Z"/>
+<path fill="#614e85" d="M0 105H32V124H59V135H77V118H97V149H112V104H126V133H153V129H186V150H210V118H227V150H246V104H254V142H289V131H330V106H344V118H370V91H400V200H0Z"/>
+<g fill="none" stroke="#251c45" stroke-width="2">
+<path d="M249 180L280 73L311 180M280 73V38M269 109H291M263 132H297M268 110L297 132L249 172M291 110L263 132L311 172"/>
+<path stroke-width="4" d="M265 92H295M268 78H292"/>
+<path d="M269 33q-10 10 0 20M291 33q10 10 0 20M263 27q-17 16 0 32M297 27q17 16 0 32"/>
+</g>
+<circle fill="#f37a62" cx="280" cy="43" r="4"/>
+<path fill="#211e46" d="M0 130H36V153H55V137H88V160H131V153H145V116H169V159H189V130H204V165H247V154H313V135H331V122H356V156H383V114H400V200H0Z"/>
+<path fill="url(#windows)" d="M4 137H27V174H4ZM61 144H81V161H61ZM149 121H166V150H149ZM193 137H200V144H193ZM335 125H351V159H335ZM387 121H400V150H387Z"/>
+<path fill="#11152c" d="M0 179H37V169H98V188H125V167H170V176H196V162H220V183H264V176H316V168H349V159H400V200H0Z"/>
+</svg>
+<b id="cover-title">—</b>
+</div>
 <p class="nowshow" id="now-show">—</p>
 <p class="nowtitle" id="now-title">—</p>
 <div class="seekrow">
@@ -134,11 +192,11 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="播放进度（秒）">
 <span id="time-dur">0:00</span>
 </div>
-<div class="controls">
+<div class="playback">
+<button id="back-btn" aria-label="后退 30 秒">−30 秒</button>
 <button id="play-btn" class="primary" aria-pressed="false">▶ 播放</button>
-<button id="back-btn">⏪ 30 秒</button>
-<button id="fwd-btn">30 秒 ⏩</button>
-<button id="next-btn">下一集 ⏭</button>
+<button id="fwd-btn" aria-label="前进 30 秒">+30 秒</button>
+<button id="next-btn">下一集</button>
 </div>
 <div class="field"><span id="rate-label">倍速</span>
 <span class="rates" role="group" aria-labelledby="rate-label"><button class="rate-btn" data-rate="0.75">0.75×</button> <button class="rate-btn" data-rate="1">1×</button> <button class="rate-btn" data-rate="1.5">1.5×</button> <button class="rate-btn" data-rate="2">2×</button></span></div>
@@ -147,14 +205,14 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <option value="off">关闭</option><option value="5">5 分钟后</option><option value="10">10 分钟后</option>
 <option value="15">15 分钟后</option><option value="30">30 分钟后</option><option value="episode">本集结束</option>
 </select> <output id="sleep-out">未开启</output></span></div>
-<div class="field"><label for="simspeed">模拟速度（演示）</label>
+<div class="field"><label for="simspeed">模拟速度</label>
 <span><input class="param" id="simspeed" type="range" min="1" max="60" step="1" value="20"> <output id="simspeed-out">20×</output></span></div>
 <h2 style="margin-top:18px">本集章节</h2>
 <ul class="chapters" id="chapters"></ul>
 </section>
 <section class="card" aria-labelledby="queue-h">
 <h2 id="queue-h">播放队列</h2>
-<p class="sub">拖拽左侧把手排序；聚焦一行后 Alt+↑/↓ 移动、Delete 移除。置顶移到当前集之后，稍后播移到队尾。</p>
+<p class="sub">拖动左侧把手或按 Alt + ↑ ↓ 排序。置顶后紧接当前集播放，稍后播移到队尾。</p>
 <ol class="queue" id="queue"></ol>
 <div class="controls">
 <button id="undo-btn" disabled>撤销移除</button>
@@ -267,7 +325,7 @@ const state={episodes:cloneEpisodes(),currentId:'ep1',playing:false,rate:1,
   sleepMode:'off',sleepRemain:null,simSpeed:PARAMS.defaultSimSpeed,removed:null};
 function announce(msg){$('live').textContent=msg}
 function statusChip(ep){
-  if(ep.id===state.currentId)return `<span class="chip playing">● ${state.playing?'正在播放':'当前集（已暂停）'}</span>`;
+  if(ep.id===state.currentId)return `<span class="chip playing">● ${state.playing?'正在播放':'已暂停'}</span>`;
   if(ep.played)return '<span class="chip done">✓ 已播</span>';
   if(ep.later)return '<span class="chip">◷ 稍后播</span>';
   return '<span class="chip">○ 待播</span>';
@@ -279,8 +337,11 @@ function downloadChip(ep){
 }
 function renderPlayer(){
   const ep=currentEpisode(state);
-  $('cover-title').textContent=ep?ep.show:'队列已播完';
-  $('now-show').textContent=ep?ep.show:'—';
+  const coverTitle=$('cover-title'),show=ep?ep.show:'队列已播完';
+  if(coverTitle.textContent!==show){
+    coverTitle.textContent=show;
+    coverTitle.parentElement.dataset.show=show;
+  }
   $('now-title').textContent=ep?ep.title:'没有可播放的单集';
   const seek=$('seek');
   seek.max=ep?ep.dur:100;seek.value=ep?Math.floor(ep.progress):0;seek.disabled=!ep;
@@ -300,6 +361,7 @@ function renderPlayer(){
     state.sleepMode==='episode'?'本集结束时暂停':
     `还剩 ${formatClock(state.sleepRemain||0)}`;
   const cur=ep?chapterAt(ep,ep.progress):null;
+  $('now-show').textContent=cur?'当前章节 · '+cur.label:'—';
   const chapters=$('chapters');
   if(chapters.dataset.episode!==(ep?.id||'')){
     chapters.dataset.episode=ep?.id||'';
@@ -325,7 +387,7 @@ function renderQueue(focusId){
     return `<li class="row${ep.id===state.currentId?' current':''}${ep.played?' played':''}" data-id="${ep.id}" tabindex="0"
       aria-label="第 ${i+1} 集：${ep.show}《${ep.title}》，${ep.played?'已播':ep.id===state.currentId?'当前集':'待播'}">
       <span class="handle" data-handle="${ep.id}" title="拖拽排序" aria-hidden="true">⠿</span>
-      <span><span class="show">${ep.show}</span><br><span class="title">${ep.title}</span><br>
+      <span><span class="show">${ep.show}</span><span class="title">${ep.title}</span>
       <span class="episode-progress">${episodeProgress(ep)}</span></span>
       <span class="ops">
         <button data-op="play" data-id="${ep.id}">播放</button>

@@ -15,9 +15,15 @@
 :root{--bg:#eef2ec;--panel:#fffefa;--ink:#26312b;--muted:#505e54;--line:#d8e0d5;--accent:#4f7461;--accent-dark:#385847;--accent-soft:#e3eee7;--violet:#63557f;--violet-soft:#eeeaf6;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:88ch}
+main{max-width:1260px;margin:0 auto;padding:clamp(12px,2.5vw,30px)}
+h1{font:650 clamp(24px,3vw,32px)/1.35 "Songti SC","STSong",serif;margin:0 0 8px}
+.lede{color:var(--muted);margin:0;font-size:13px}
+.appointment{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;flex-wrap:wrap;gap:14px 24px;justify-content:space-between;background:#e0e9dc;padding:clamp(18px,3vw,32px);border-radius:20px;margin-bottom:18px}
+.appointment svg{position:absolute;right:0;bottom:0;width:45%;height:100%;z-index:-1;opacity:.62}
+.appointment .act{min-height:46px;max-width:100%;text-align:left}
+.appointment .act strong{display:block;font-size:15px}
+.appointment .act span{display:block;font-size:12px;margin-top:1px}
+@media(max-width:720px){.appointment svg{width:55%;opacity:.32}.appointment .act{width:100%}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
@@ -28,13 +34,15 @@ h1{font-size:26px;margin:0 0 6px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 select{font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:44px;max-width:100%;color:var(--ink)}
-.counselors{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px;margin-top:12px}
-.counselor{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.counselors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,278px),1fr));gap:12px;margin-top:20px}
+.counselor{border:1px solid var(--line);background:#fff;border-radius:16px;padding:16px;cursor:pointer;font:inherit;color:var(--ink);text-align:left;display:flex;gap:14px;align-items:flex-start}
 .counselor[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.avatar{width:48px;height:48px;border-radius:50%;background:var(--violet);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
+.counselor .avatar{width:54px;height:64px;border-radius:28px 28px 9px 9px;background:var(--tint);color:#314738;display:grid;place-items:center;font:650 24px/1 "Songti SC","STSong",serif;flex:none}
+.counselor .bio{display:grid;gap:3px;min-width:0}
+.counselor .bio>b{font-size:17px;color:var(--ink)}
 .counselor b{display:block;font-size:15px}
 .counselor span{color:var(--muted);font-size:12px;display:block}
-.counselor .price{color:var(--accent-dark);font-weight:700;font-size:13px;margin-top:3px}
+.counselor .price{color:var(--accent-dark);font-weight:700;font-size:14px;margin-top:4px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--violet);color:#fff;margin-left:6px;vertical-align:1px}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);margin-top:12px;background:#fff}
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
@@ -45,7 +53,7 @@ select{font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
 .progress{height:10px;background:#e5ebe2;border-radius:999px;overflow:hidden;margin:8px 0}
 .progress i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .25s ease}
-.question{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;margin:10px 0}
+.question{border:0;border-top:1px solid var(--line);padding:4px 0;margin:15px 0}
 .question legend{font-weight:650;padding:0 4px}
 .answers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .answer{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 4px;cursor:pointer;font:inherit;font-size:13px}
@@ -156,8 +164,16 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <main>
-  <h1>在线心理咨询 · 咨询师筛选、时段预约与偏好自评</h1>
-  <p class="lede">按领域、流派和预算筛选咨询师，试算不同方式与时长的费用，再选择可约时段。也可以先替虚构访客整理希望了解的服务细节。所有预约与占位均在本页模拟，不联网、不保存。</p>
+  <header class="appointment">
+    <svg viewBox="0 0 360 144" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <circle cx="280" cy="70" r="58" fill="#fff5d8"/>
+      <path d="M15 144Q65 39 172 85T360 18V144" fill="#adbea5"/>
+      <path d="M100 144Q150 67 251 112Q325 136 360 85V144" fill="#8ca894"/>
+      <g stroke="#638769" stroke-width="1.8" fill="none"><path d="M101 148Q107 58 182 26M112 96Q89 75 96 46Q123 63 112 96M126 74Q150 50 181 67Q153 86 126 74M147 48Q136 23 158 7Q166 31 147 48"/></g>
+    </svg>
+    <div><h1>在线心理咨询</h1><p class="lede">按领域、流派与预算选择咨询师。预约与偏好自评均为虚构演示。</p></div>
+    <button class="act primary" type="button" id="nearestSlot"></button>
+  </header>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="counselor-h">
@@ -533,7 +549,7 @@ function renderCounselors(){
   $('counselorGrid').innerHTML=list.length?list.map(c=>{
     const top=c.rating>=4.9&&c.years>=9;
     return '<button type="button" class="counselor" data-counselor="'+c.id+'" aria-pressed="'+(state.counselorId===c.id)+'">'+
-      '<span class="avatar" aria-hidden="true">'+c.name[0]+'</span><span><b>'+c.name+(top?'<span class="tag">资深</span>':'')+'</b>'+
+      '<span class="avatar" style="--tint:'+['#d4e4cd','#e5def0','#f6e1c6','#d3e7e3'][COUNSELORS.indexOf(c)%4]+'" aria-hidden="true">'+c.name[0]+'</span><span class="bio"><b>'+c.name+(top?'<span class="tag">资深</span>':'')+'</b>'+
       '<span>'+c.areas.join(' · ')+' · '+c.approach+'</span>'+
       '<span>从业 '+c.years+' 年 · 评分 '+c.rating+' · 已咨询 '+c.sessions+' 次</span>'+
       '<span>'+c.org+'</span><span class="price">'+formatMoney(c.rateCents)+' / 50 分钟起</span></span></button>';
@@ -584,6 +600,15 @@ function renderSlots(){
       ' aria-label="'+dateLabel(day)+' '+hour+'点，'+label+'" aria-pressed="'+!!picked+'">'+hour+':00<small>'+label+'</small></button></td>';
   }).join('')+'</tr>').join('');
   updateSlots(head,rows);
+  const next=visibleDays().flatMap(day=>SLOT_HOURS.map(hour=>({day,hour}))).find(t=>slotState(t.day,t.hour)==='free');
+  const jump=$('nearestSlot');
+  jump.disabled=!next;
+  jump.innerHTML='<strong>'+counselorOf().name+' · '+(next?'查看最近空档 →':'未来五天暂无空档')+'</strong>'+
+    '<span>'+(next?dateLabel(next.day)+' '+next.hour+':00 · ':'')+modeOf().name+' '+state.minutes+' 分钟 · '+formatMoney(computeQuote().totalCents)+'</span>';
+  jump.onclick=next?()=>{
+    const cell=$('slotTable').querySelector('[data-day="'+next.day+'"][data-hour="'+next.hour+'"]');
+    cell?.focus();cell?.scrollIntoView({block:'center',inline:'nearest'});
+  }:null;
   $('slotHint').textContent=counselorOf().name+'未来五天时段（每时段一位来访者）；方向键在时段间漫游，Enter 选定。';
 }
 function renderQuote(){

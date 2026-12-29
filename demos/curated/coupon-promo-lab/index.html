@@ -8,22 +8,40 @@
 /* TUNING
    主题：结算页浅色 + 促销红强调；优惠状态不只靠颜色——可用带「可叠加/互斥」文字芯片，
    未达门槛带进度条与差额文字，被拦截时给出原因与「替换」入口。
-   布局：桌面左购物车+优惠清单、右试算明细粘性栏，920px 以下单列。
+   布局：宽屏购物车、优惠与明细并排，1200px 以下优惠移至购物车下方，830px 以下置顶显示两种金额。
    交互：勾选商品/优惠实时试算；门槛按优惠前适用金额判定；金额全程整数分；
    一键最优枚举全部合法组合。键盘全用原生复选框与按钮，金额变化 aria-live 播报。 */
-:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#26221c;--muted:#655d4e;--line:#e3dccf;--accent:#af3126;--accent-soft:#fbeae7;--good:#246642;--warn:#884e00;--radius:14px}
+:root{--bg:#f4f5f4;--panel:#fff;--ink:#202321;--muted:#5c625f;--line:#dfe3df;--accent:#ac3426;--accent-soft:#fff0eb;--good:#16644d;--warn:#884e00;--radius:10px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
-header h1{font-size:26px;margin:0 0 6px}
-header p{color:var(--muted);margin:0 0 20px;max-width:80ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.wrap{max-width:1540px;margin:auto;padding:0 clamp(14px,2.5vw,40px) 40px}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:24px 0 18px}
+header h1{display:flex;align-items:center;font-size:22px;margin:0;gap:10px}
+header svg{width:32px;fill:var(--accent)}
+header p{color:var(--muted);font-size:13px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
+main{display:grid;grid-template-columns:minmax(420px,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+.compare{display:flex;align-items:center;justify-content:space-between;padding:14px 0 16px;border-bottom:1px dashed #c2c9c3;margin-bottom:12px}
+.compare span{font-size:13px;color:var(--muted)}
+.compare b{display:block;font-size:22px;line-height:1.4;letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.compare span:last-child{color:var(--accent);text-align:right}
+.compare span:last-child b{color:inherit}
+.compare i{font-size:18px;color:var(--muted);font-style:normal}
+.quick{display:none}
+#cart-h{display:flex;align-items:center;justify-content:space-between}
+#cart-h span{font-weight:400;font-size:13px;color:var(--muted)}
+.product{width:44px;height:44px;flex:none;border-radius:7px;background:#f3f4f2}
+#cart .price{min-width:76px;text-align:right;font-weight:600}
+#cart .off .price{font-weight:400}
+#cart .qty button{border-radius:50%}
+#cart .qty{gap:4px}
+@media(max-width:1200px){main{display:block}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
 .card h2{font-size:17px;margin:0 0 4px}
 .card .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
-.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
+.item{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .item:first-of-type{border-top:0}
-.item .name{flex:1;min-width:0}
+.item .name{flex:1;min-width:0;display:flex;align-items:center;gap:11px}
 .item .name b{display:block;font-weight:600}
 .item .cat{color:var(--muted);font-size:12.5px}
 .item.off .name,.item.off .price{color:var(--muted)}
@@ -32,7 +50,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:80ch}
 .qty button{width:26px;height:26px;border-radius:8px;padding:0;line-height:1}
 .qty output{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none}
-.promo{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:#fff}
+.promo{display:flex;gap:8px;padding:12px 10px 12px 4px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;background:#fff}
 .promo.selected{border-color:var(--accent);background:var(--accent-soft)}
 .promo.ineligible .pname{color:var(--muted)}
 .promo .pbody{flex:1;min-width:0}
@@ -50,7 +68,13 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .gap button{margin-top:6px;min-height:44px;max-width:100%}
 .notice{border:1px solid #e5cfa8;background:#fdf6e3;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:none}
 .notice.show{display:block}
-aside{position:sticky;top:18px}
+aside{position:sticky;top:14px}
+aside .summary{border-top:4px solid var(--ink)}
+.summary button,.notice button,.gap button{border-radius:7px}
+#best-note:empty{display:none}
+#best-btn{background-color:var(--accent)}
+#best-btn:hover{background-color:#962819}
+#best-btn:active{background-color:#822018}
 .lines{margin:0;padding:0;list-style:none}
 .lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px dashed var(--line);font-variant-numeric:tabular-nums}
 .lines li:first-child{border-top:0}
@@ -70,7 +94,17 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.layout{grid-template-columns:1fr}aside{position:static}}
+@media(max-width:830px){
+ .layout{grid-template-columns:minmax(0,1fr);gap:0}
+ aside{position:static}
+ header{padding:16px 0 10px}
+ .quick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:#252d29;color:#fff;gap:5px;padding:10px 13px;margin-bottom:12px;border-radius:7px;font-size:13px}
+ .quick a{color:#fff;display:inline-block;padding:5px 2px;text-underline-offset:4px}
+ .quick b{font-size:15px;font-variant-numeric:tabular-nums}
+ #sum-h,#cart-h,#promo-h,input,button{scroll-margin-top:100px}
+ .card{margin-bottom:12px}
+}
+@media(min-width:831px) and (max-width:900px){.layout{grid-template-columns:minmax(0,1fr) 285px;gap:12px}.card{padding:14px}.product{width:34px;height:34px}}
 @media (prefers-reduced-motion: reduce){.progress i{transition:none}}
 .item .name,.promo .pname{cursor:pointer}
 .item .cat{display:block}
@@ -88,9 +122,10 @@ input[type=checkbox]:disabled{opacity:.6;cursor:not-allowed}
 #undo-best[hidden]{display:none}
 .promo .gap{line-height:1.65}
 @media(max-width:520px){
+ .card{padding:14px}
  .item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 10px;padding-block:12px}
  .item .check-target{grid-row:1/3}
- .item .name{grid-column:2/4}
+ .item .name{grid-column:2/4}.item .check-target{align-self:start}
  .qty{justify-self:start;gap:4px}
  .qty button{width:33px;height:33px}
  .price{font-size:14px}
@@ -132,27 +167,35 @@ button:disabled{transition:opacity 220ms}
 <body>
 <div class="wrap">
 <header>
-<h1>优惠券促销试算</h1>
-<p>虚构购物车与优惠清单：勾选商品和优惠实时试算应付，满减门槛带进度与凑单差额，可叠与互斥规则拦截时说明原因，一键枚举全部合法组合给出最优解。金额全程以整数分计算，避免浮点误差；门槛按优惠前的适用金额判定。</p>
+<h1><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 7h28v6a3 3 0 0 0 0 6v6H2v-6a3 3 0 0 0 0-6Z"/><path d="M21 7v18" stroke="white" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="10" cy="13" r="1.5" fill="white"/><circle cx="16" cy="19" r="1.5" fill="white"/><path d="m10 19 6-6" stroke="white" stroke-width="1.5"/></svg>购物车优惠试算</h1>
+<p>调整数量或选券，比较当前应付与最低价。仅作演示。</p>
 </header>
+<nav class="quick" aria-label="试算导航">
+<div>应付 <b id="quick-due"></b> · 最低 <b id="quick-best"></b></div>
+<div><a href="#cart-h">商品</a> <a href="#promo-h">优惠</a> <a href="#sum-h">明细</a></div>
+</nav>
 <div class="layout">
 <main>
 <section class="card" aria-labelledby="cart-h">
-<h2 id="cart-h">购物车</h2>
-<p class="sub">取消勾选或改数量，优惠门槛与试算立即重算。</p>
+<h2 id="cart-h" tabindex="-1">购物车 <span id="count"></span></h2>
+<p class="sub">按勾选商品的折前金额计算用券门槛。</p>
 <div id="cart"></div>
 </section>
 <section class="card" aria-labelledby="promo-h">
-<h2 id="promo-h">优惠清单</h2>
-<p class="sub">同组优惠只能选一张；标「互斥」的活动不能与满减活动同享。未达门槛可以先勾选，凑满后自动生效。</p>
+<h2 id="promo-h" tabindex="-1">优惠清单</h2>
+<p class="sub">同组限选一张。可提前勾选，满额自动生效。</p>
 <div class="notice" id="notice" role="alert"></div>
 <div id="promos"></div>
 </section>
 </main>
 <aside>
 <section class="card summary" aria-labelledby="sum-h">
-<h2 id="sum-h">试算明细</h2>
-<p class="sub">折扣顺序：品类券与折扣券 → 满减活动 → 免邮。</p>
+<h2 id="sum-h" tabindex="-1">试算明细</h2>
+<div class="compare">
+<span>当前应付<b id="due"></b></span><i aria-hidden="true">→</i>
+<span>最低应付<b id="lowest"></b></span>
+</div>
+<p class="sub">品类券与折扣券 → 满减活动 → 免邮</p>
 <ul class="lines" id="lines"></ul>
 <p class="saved" id="saved"></p>
 <button class="primary" id="best-btn" type="button">一键最优组合</button>
@@ -160,7 +203,7 @@ button:disabled{transition:opacity 220ms}
 <p class="sub" id="best-note" style="margin-top:10px"></p>
 </section>
 <section class="card controls" aria-labelledby="ctl-h">
-<h2 id="ctl-h">参数</h2>
+<h2 id="ctl-h">试算设置</h2>
 <label><input type="checkbox" id="opt-shipping" checked> 计运费（未用免邮券时 ¥12.00）</label>
 <label><input type="checkbox" id="opt-hint" checked> 显示凑单提示</label>
 <p>试算不真下单；真实结算的优惠资格、库存与价格须由服务端复核。</p>
@@ -356,6 +399,17 @@ function checkTarget(input){
   label.append(input);
   return label;
 }
+// 商品示意图均为本页静态路径，无图片请求。
+const productPaths={
+ earbuds:'<rect x="11" y="25" width="34" height="22" rx="10" fill="#40546a"/><path d="M11 33h34M26 38h4" stroke="#8daad0"/><path d="M24 24v-8a5 5 0 1 0-5 5M32 24v-8a5 5 0 1 1 5 5" fill="#40546a" stroke="#40546a" stroke-width="3"/>',
+ keyboard:'<g transform="rotate(-12 28 28)"><rect x="5" y="15" width="46" height="26" rx="5" fill="#46505b"/><path d="M10 21h36M10 27h36M10 33h12m15 0h9" stroke="white" stroke-width="4" stroke-dasharray="4 2"/><path d="M22 33h12" stroke="#f6b66d" stroke-width="4"/></g>',
+ coat:'<path d="M19 13q9-18 18 0l8 5 5 23-7 3-5-15v18H18V29l-5 15-7-3 5-23Z" fill="#cc7545"/><path d="M28 14v33M18 23h20M18 30h20M18 37h20M21 12l7 5 7-5" fill="none" stroke="#8e4825"/>',
+ shoes:'<path fill="#5e8e77" d="M6 36q4-6 14-8l10-14q8 9 15 4l5 16q-16 8-44 2Z"/><path d="M6 37q20 6 44-2M22 25l6 3M25 21l6 3" fill="none" stroke="#e2c691" stroke-width="3"/>',
+ nuts:'<path d="M10 19h36v27H10Z" fill="#aa4236"/><path d="M8 16h40v8H8Z" fill="#cc5d50"/><path d="M28 16v30M28 16C7 16 18 1 28 16C39 1 49 16 28 16Z" fill="none" stroke="#f3c881" stroke-width="4"/>',
+ coffee:'<path d="M14 8h28l-2 11 4 28H12l4-28Z" fill="#b28a63"/><path d="M14 12h28" stroke="#795035" stroke-width="3"/><circle cx="28" cy="30" r="10" fill="#f1dfc0"/><ellipse cx="28" cy="30" rx="5" ry="7" fill="#593825" transform="rotate(27 28 30)"/>',
+ lamp:'<path d="M15 46h25M26 46l12-18-12-15" fill="none" stroke="#455056" stroke-width="4"/><circle cx="19" cy="26" r="7" fill="#fad88d"/><path d="M7 20 20 9q7-4 10 5l-1 15Z" fill="#d49336"/>',
+ bedding:'<path d="M9 11h38v33H9Z" fill="#85a8b7"/><path d="M13 15h13v9H13Zm17 0h13v9H30Z" fill="#fff9e8"/><path d="M6 26h44v21H6Z" fill="#536f7c"/><path d="M6 32h44M6 39h44" stroke="#94b1bd"/>'
+};
 function renderCart(){
   const box=$('cart');box.textContent='';
   for(const item of state.items){
@@ -369,7 +423,12 @@ function renderCart(){
     const b=document.createElement('b');b.textContent=item.name;
     const cat=document.createElement('span');cat.className='cat';
     cat.textContent=item.cat+' · 单价 '+formatMoney(item.priceCents);
-    name.append(b,cat);
+    const art=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    art.setAttribute('viewBox','0 0 56 56');
+    art.setAttribute('aria-hidden','true');art.classList.add('product');
+    art.innerHTML=productPaths[item.id]||'';
+    const detail=document.createElement('span');detail.append(b,cat);
+    name.append(art,detail);
     const qty=document.createElement('span');qty.className='qty';
     const minus=document.createElement('button');minus.type='button';minus.textContent='−';
     minus.setAttribute('aria-label',item.name+' 减少数量');
@@ -485,6 +544,13 @@ function renderPromos(){
 }
 function renderSummary(){
   const r=currentResult();
+  const chosen=state.items.filter(i=>i.checked);
+  const best=findBestCombination(state.items,state.chargeShipping);
+  const extra=r.payable-best.payable;
+  $('count').textContent='已选 '+chosen.length+' 款 · '+chosen.reduce((sum,i)=>sum+i.qty,0)+' 件';
+  $('quick-due').textContent=$('due').textContent=formatMoney(r.payable);
+  $('quick-best').textContent=$('lowest').textContent=formatMoney(best.payable);
+  $('best-btn').textContent=extra>0?'一键最优组合 · 再省 '+formatMoney(extra):'一键最优组合';
   const ul=$('lines');ul.textContent='';
   for(const line of r.lines){
     const li=document.createElement('li');
@@ -500,7 +566,8 @@ function renderSummary(){
   const tv=document.createElement('span');tv.textContent=formatMoney(r.payable);
   total.append(tl,tv);ul.append(total);
   const saved=r.discount+(state.chargeShipping&&r.shipping===0&&r.subtotal>0?SHIPPING_CENTS:0);
-  $('saved').textContent=saved>0?'本次共优惠 '+formatMoney(saved)+'。':'尚未使用任何优惠。';
+  $('saved').textContent=chosen.length===0?'先勾选商品，再比较优惠。':
+    (saved>0?'已省 '+formatMoney(saved):'暂未减免')+(extra===0?' · 已是最低应付':'');
 }
 function renderAll(){
   const active=document.activeElement;

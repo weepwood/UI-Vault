@@ -6,36 +6,42 @@
 <title>二手验机 · 验机报告、成色分级与议价出价</title>
 <style>
 /* TUNING
-   主题：暖灰底色 + 靛蓝主色，状态色仅用于通过/瑕疵/异常三态与议价结果。
-   布局阈值：>1020px 验机报告左置 + 议价区右置；<=1020px 单列堆叠，机身示意横向居中。
+   主题：冷灰底色 + 靛蓝主色，验机状态保留文字和符号，价格标尺同步显示参考区间与双方报价。
+   布局阈值：>875px 验机报告左置 + 议价区右置，窄屏把议价区放到检测概要之后。
    可调交互：卖家让步幅度 PARAMS.concessionRate、最多还价轮次 PARAMS.maxRounds、
    底价与标价 PARAMS.floorCents/listCents、成色扣分权重 ITEMS[].deduction。
 */
-:root{--bg:#f2f0ea;--panel:#fdfcf9;--ink:#26241f;--muted:#6f6a5e;--line:#ddd6c8;--accent:#3b4a8f;--accent-soft:#e2e5f4;--warn:#934307;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#236940;--ok-soft:#e0efe4;--radius:16px}
+:root{--bg:#f0f2f5;--panel:#fff;--ink:#19283b;--muted:#526078;--line:#dae0e9;--accent:#284ea0;--accent-soft:#e8effd;--warn:#934307;--warn-soft:#f7e8d3;--bad:#b3261e;--bad-soft:#f9e2e0;--ok:#236940;--ok-soft:#e0efe4;--radius:12px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1220px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 14px;max-width:78ch}
-.notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
-.layout{display:grid;grid-template-columns:1fr 400px;gap:20px;align-items:start}
+h1{font-size:clamp(24px,3vw,30px);margin:0;letter-spacing:-.02em}
+.notice{color:var(--muted);margin:4px 0 22px;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:20px;align-items:start}
+#offerScale{position:relative;display:flex;justify-content:space-between;padding-top:20px;gap:10px;overflow-wrap:anywhere;color:var(--muted);font-size:12px;margin:20px 0 24px;background:linear-gradient(to right,#d2dbe9 0 25%,#5e80d1 25% 75%,#d2dbe9 75%) top/100% 9px no-repeat;font-variant-numeric:tabular-nums}
+#offerScale i{position:absolute;top:-4px;transform:translateX(-50%);width:4px;height:17px;border-radius:2px;background:var(--ink)}
+#offerScale i.bid{background:#c45220}
+#offerRange{font-size:14px;color:var(--accent);font-weight:600}
+#offerAsk{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
-.product{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-.phone{flex:0 0 auto}
-.phone figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;max-width:180px}
+.product{display:grid;grid-template-columns:minmax(146px,34%) minmax(0,1fr);gap:20px;align-items:center}
+.phone{border-radius:10px;padding:14px 10px;background:#e9edf3}
+#phoneSvg{display:block;margin:auto;width:min(100%,158px);height:auto}
+.phone figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
 .marker{cursor:pointer}
 .marker circle{stroke:#fff;stroke-width:2}
 .marker[aria-pressed="true"] circle{stroke:#ffde65;stroke-width:5}
 .marker text{fill:#fff;font-size:12px;line-height:1.35;font-weight:700;text-anchor:middle;pointer-events:none}
 .marker:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.summary{flex:1 1 260px;min-width:240px}
-.grade-big{font-size:34px;font-weight:800;color:var(--accent);line-height:1.1}
-.meta{color:var(--muted);font-size:13px;margin-top:4px}
-.price-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
-.price-box{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
-.price-box .k{font-size:12px;color:var(--muted)}
-.price-box .v{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800}
+.summary{min-width:0}
+.grade-big{font-size:36px;font-weight:800;color:var(--ink);line-height:1.1}
+.meta{color:var(--muted);font-size:13px;margin-top:8px}
+.price-row{display:grid;margin-top:18px}
+.price-box{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.price-box .k{font-size:13px;color:var(--muted)}
+.price-box .v{font-variant-numeric:tabular-nums;font-size:19px;font-weight:700}
+#refRange{color:var(--accent);font-size:17px}
 #concessionOut,#offerInput{font-variant-numeric:tabular-nums}
 th:last-child,td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -80,7 +86,9 @@ footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);fon
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:875px){.layout{grid-template-columns:minmax(0,1fr)}.layout>div{display:contents}.panel[aria-labelledby="h-report"]{order:3}.panel{margin-bottom:0}}
+@media(max-width:540px){.product{grid-template-columns:100px minmax(0,1fr);gap:14px}.phone{padding:12px 5px}.grade-big{font-size:26px}.price-box{padding:5px 0}.price-box .v,#refRange{font-size:15px}#productMeta{font-size:12px}.price-row{margin-top:7px}}
+@media(max-width:355px){.product{grid-template-columns:minmax(0,1fr)}#phoneSvg{max-width:110px}}
 @media (max-width:480px){
   main{padding-inline:12px}.panel{padding-inline:12px}
   th,td{padding-inline:4px}.badge{padding-inline:6px}
@@ -129,24 +137,23 @@ input[type=range]:disabled{opacity:.65;cursor:not-allowed}
 </head>
 <body>
 <main>
-<h1>二手验机 · 验机报告、成色分级与议价出价</h1>
-<p class="lede">虚构二手手机的验机报告逐项列出通过、瑕疵与异常，成色分级和参考价区间由扣分派生；出价后由脚本模拟卖家还价轮次，成交后走担保交易步骤。金额全程以整数分计算。</p>
-<p class="notice">演示说明：商品、验机结果与卖家回应均为虚构数据，卖家还价由本地脚本模拟，不真交易、不联网、不保存。</p>
+<h1>星野 X2 Pro · 验机报告</h1>
+<p class="notice">机身与检测结果为虚构示例。还价与担保交易均在本地模拟。</p>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-product">
-<h2 id="h-product">商品与成色</h2>
+<h2 id="h-product">机身检测</h2>
 <div class="product">
 <figure class="phone" style="margin:0">
 <svg id="phoneSvg" width="170" height="340" viewBox="0 0 170 340" role="group" aria-label="机身瑕疵点位示意"></svg>
-<figcaption>瑕疵点位示意：编号与报告行对应，点击或回车定位。</figcaption>
+<figcaption>点击编号定位瑕疵</figcaption>
 </figure>
 <div class="summary">
 <div class="grade-big" id="gradeText">—</div>
 <div class="meta" id="gradeMeta"></div>
 <div class="price-row">
 <div class="price-box"><div class="k">卖家标价</div><div class="v" id="listPrice"></div></div>
-<div class="price-box"><div class="k">参考价区间</div><div class="v" id="refRange" style="font-size:16px;padding-top:4px"></div></div>
+<div class="price-box"><div class="k">参考价区间</div><div class="v" id="refRange"></div></div>
 <div class="price-box"><div class="k">验机得分</div><div class="v" id="scoreText"></div></div>
 </div>
 <p class="meta" id="productMeta"></p>
@@ -165,6 +172,7 @@ input[type=range]:disabled{opacity:.65;cursor:not-allowed}
 <div>
 <section class="panel" aria-labelledby="h-offer">
 <h2 id="h-offer">议价出价</h2>
+<div id="offerRange"></div><div id="offerScale" aria-hidden="true"></div><p id="offerAsk"></p>
 <div class="offer-row">
 <label for="offerInput">出价（元）</label>
 <input id="offerInput" type="text" inputmode="decimal" autocomplete="off" aria-describedby="offerHint" placeholder="如 2600">
@@ -267,7 +275,7 @@ function renderLog(){
     div.append(who,document.createTextNode(entry.text));box.append(div);
   }
 }
-function setHint(text,level){const h=$("offerHint");h.textContent=text;h.className="hint "+(level||"");}
+function setHint(text,level){renderOfferScale();const h=$("offerHint");h.textContent=text;h.className="hint "+(level||"");}
 function highlightItem(id){
   document.querySelectorAll("tr[data-item]").forEach(tr=>tr.classList.toggle("hl",tr.dataset.item===id));
   document.querySelectorAll("#phoneSvg .marker").forEach(marker=>marker.setAttribute("aria-pressed",String(marker.dataset.item===id)));
@@ -296,26 +304,41 @@ function renderReport(){
   $("reportMeta").textContent="共 "+ITEMS.length+" 项：通过 "+counts.pass+"、瑕疵 "+counts.flaw+"、异常 "+counts.fail+"。编号对应机身瑕疵点位。";
   const score=inspectionScore(),range=referenceRangeCents();
   $("gradeText").textContent=gradeFor(score);
-  $("gradeMeta").textContent="星野 X2 Pro · 256GB · 曜石黑 · 购入 14 个月 · 配件：原装充电器、手机壳";
+  $("gradeMeta").textContent="256 GB · 曜石黑 · 购入 14 个月 · 含原装充电器和手机壳";
   $("listPrice").textContent=fmt(PARAMS.listCents);
   $("refRange").textContent=fmt(range.low)+" – "+fmt(range.high);
   $("scoreText").textContent=score+" 分";
-  $("productMeta").textContent="成色由验机扣分派生：100 分起扣，异常项扣分最重。参考价区间按得分折算，仅供议价参考。";
+  $("productMeta").textContent=counts.flaw+" 项瑕疵、"+counts.fail+" 项异常，共扣 "+(100-score)+" 分。"+ITEMS.filter(i=>i.status==="fail").map(i=>i.note).join("。");
+  renderOfferScale();
+}
+function renderOfferScale(){
+  const {low,high}=referenceRangeCents(),span=high-low;
+  const ask=state.sellerAskCents,offer=state.dealCents??parseOfferCents($("offerInput").value);
+  const lower=Math.min(low-span/2,offer??low,ask);
+  const upper=Math.max(high+span/2,offer??high,ask);
+  const position=price=>100*(price-lower)/(upper-lower);
+  $('offerScale').style.backgroundImage='linear-gradient(to right,#d2dbe9 0 '+position(low)+'%,#5e80d1 '+position(low)+'% '+position(high)+'%,#d2dbe9 '+position(high)+'%)';
+  $("offerRange").textContent="参考区间 "+fmt(low)+" – "+fmt(high);
+  $("offerScale").innerHTML='<span>'+fmt(lower)+'</span><span>'+fmt(upper)+'</span><i style="left:'+position(ask)+'%"></i>'+
+    (offer?'<i class="bid" style="left:'+position(offer)+'%"></i>':'');
+  $("offerAsk").textContent="卖家要价 "+fmt(ask)+(offer?" · "+(state.dealCents?"成交":"出价")+" "+fmt(offer):" · 蓝色段为参考区间");
 }
 function renderPhone(){
-  const svg=$("phoneSvg");svg.textContent="";
+  const svg=$("phoneSvg");
   const NS="http://www.w3.org/2000/svg";
-  const rect=document.createElementNS(NS,"rect");
-  rect.setAttribute("x",10);rect.setAttribute("y",6);rect.setAttribute("width",150);rect.setAttribute("height",328);
-  rect.setAttribute("rx",22);rect.setAttribute("fill","#2b2f3a");rect.setAttribute("stroke","#171a22");rect.setAttribute("stroke-width","3");
-  svg.append(rect);
-  const screen=document.createElementNS(NS,"rect");
-  screen.setAttribute("x",20);screen.setAttribute("y",18);screen.setAttribute("width",130);screen.setAttribute("height",304);
-  screen.setAttribute("rx",14);screen.setAttribute("fill","#454e66");
-  svg.append(screen);
-  const cam=document.createElementNS(NS,"circle");
-  cam.setAttribute("cx",42);cam.setAttribute("cy",42);cam.setAttribute("r",13);cam.setAttribute("fill","#171a22");
-  svg.append(cam);
+  svg.innerHTML=`<defs>
+    <linearGradient id="shell" x2=".85" y2="1"><stop stop-color="#626c7c"/><stop offset=".37" stop-color="#363e4b"/><stop offset="1" stop-color="#1d2630"/></linearGradient>
+    <radialGradient id="lens"><stop stop-color="#6384a3"/><stop offset=".4" stop-color="#14263b"/><stop offset="1" stop-color="#070f19"/></radialGradient>
+   </defs>
+   <rect x="10" y="6" width="150" height="328" rx="24" fill="url(#shell)" stroke="#212833" stroke-width="4"/>
+   <rect x="13" y="9" width="144" height="322" rx="21" stroke="#87909e" fill="none"/>
+   <rect x="21" y="19" width="75" height="83" rx="18" fill="#333c48" stroke="#7c8695"/>
+   <g fill="url(#lens)" stroke="#9198a4" stroke-width="2">
+    <circle cx="42" cy="42" r="15"/><circle cx="42" cy="79" r="15"/><circle cx="75" cy="60" r="15"/>
+   </g>
+   <circle cx="74" cy="32" r="6" fill="#eae8d6"/><circle cx="75" cy="87" r="3" fill="#191e27"/>
+   <path d="M96 233l33-31m-38 30 17-19M16 307l9 12m-10-4 4 4" stroke="#a5adba" fill="none"/>
+   <rect x="158" y="80" width="5" height="34" rx="2" fill="#374151"/>`;
   let n=0;
   ITEMS.filter(i=>i.mark).forEach(item=>{
     n++;

@@ -6,20 +6,36 @@
 <title>在线家教 · 老师筛选、试听预约与课时包</title>
 <style>
 /* TUNING
-主题：暖纸底 + 靛蓝点缀；试听/正式课时段占用、课时包解锁与作业进度均用
+主题：淡蓝灰背景 + 靛蓝点缀；试听/正式课时段占用、课时包解锁与作业进度均用
 文字加边框/纹理双表达，不只靠颜色区分。不采集真实学生信息。
-布局阈值：>1040px 左侧老师/时段/课时包/作业 + 右侧试算/进度栏；<1040px 单列。
+布局阈值：760px 起老师与试听日程并排，窄屏单列。每行按一天的时段数排布。
 可调交互：老师在 TEACHERS，时长/课时包在 DURATIONS/PACKAGES，附加服务在
 ADDONS，作业在 HOMEWORK，取消规则在 PARAMS，阶段在 TRIAL_STAGES/LESSON_STAGES。
 */
-:root{--bg:#f3f1ea;--panel:#fffefa;--ink:#2a2c3a;--muted:#555970;--line:#dcd9cd;--accent:#3b4a9e;--accent-dark:#2c3878;--accent-soft:#e3e6f7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#f2f5fa;--panel:#fff;--ink:#1d2541;--muted:#515c78;--line:#dce1eb;--accent:#3b4a9e;--accent-dark:#2c3878;--accent-soft:#e3e6f7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1232px;margin:auto;padding:clamp(12px,2.5vw,28px)}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+header>div{margin-right:auto}
+h1{font-size:25px;letter-spacing:-.03em;margin:0}
+.lede{font-size:13px;color:var(--muted);margin:2px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,2vw,22px)}
+.panel[aria-labelledby=h-order],.panel[aria-labelledby=h-lesson]{grid-column:1/-1}
+#teachers{grid-template-columns:repeat(auto-fit,minmax(min(188px,100%),1fr));max-height:490px;overflow:auto;padding:4px}
+#teachers .option{border-radius:8px;line-height:1.65;padding:10px}
+#teachers .option[aria-pressed="true"] b:after{content:" ✓";color:var(--accent)}
+#teachers .option b{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#teachers .option b i{display:grid;place-items:center;font:600 16px Georgia,serif;width:32px;height:32px;border-radius:50%;background:#e3e6fc;color:#33407c}
+#teachers .option b i[data-field="英语"]{background:#f7e6d6;color:#8d4515}
+#teachers .option b i[data-field="语文"]{background:#e3f1e4;color:#245d38}
+#teachers .option b i[data-field="物理"]{background:#f7e1ea;color:#8d344a}
+.panel[aria-labelledby=h-teachers] label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px;color:var(--muted);font-size:12px}
+#h-trial{color:var(--accent);font-size:19px;margin-bottom:4px}
+#clock-hint{margin-top:0}
+#trial-confirm{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:14px;border-block:1px solid var(--line);padding-block:12px}
+#trial-choice{font-size:13px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -35,12 +51,15 @@ select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var
 .option span{color:var(--muted);font-size:12px;display:block}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
 .warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
-.slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
-.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.slot.full{background:repeating-linear-gradient(45deg,#f3f1ea 0 6px,#ddd9cc 6px 12px);color:var(--muted);cursor:not-allowed}
+.slots{display:grid;grid-template-columns:repeat(var(--columns,5),minmax(0,1fr));gap:30px 6px;padding-top:26px}
+.slot{position:relative;border:1px solid var(--line);background:#fff;border-radius:6px;min-height:48px;padding:4px 0;cursor:pointer;font:inherit;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.slot[data-date]::before{content:attr(data-date);position:absolute;white-space:nowrap;top:-25px;left:0;color:var(--ink);font-size:12px;font-weight:600;pointer-events:none}
+.slot[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:white}
+.slot.full{background:repeating-linear-gradient(45deg,#f6f7fa 0 6px,#eceff5 6px 12px);color:var(--muted);cursor:not-allowed}
 .slot b{display:block}
-.slot span{color:var(--muted);font-size:12px}
+.slot span{color:var(--accent);font-size:12px}
+.slot.full span,.slot[aria-pressed="true"] span{color:inherit}
+@media(max-width:400px){.slots{column-gap:4px}.slot{font-size:12px}}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 button{
@@ -96,7 +115,10 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:759px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ #teachers{max-height:300px}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .slot:disabled{opacity:1;cursor:default}
 #h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -104,16 +126,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线家教 · 老师筛选、试听预约与课时包</h1>
-<p class="lede">虚构演示：家教老师、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实学生信息，试听反馈为脚本模拟，不真上课、不联网、不保存。先预约免费试听，试听完成生成反馈后解锁课时包购买，再预约正式课并勾选作业进度。</p>
-<div class="row" style="margin-bottom:14px">
-  <button class="act primary" type="button" id="jump-start"></button>
-  <button class="act" type="button" id="jump-order">查看预约进度</button>
-</div>
+<header><div>
+<h1>家教试听预约</h1><p class="lede">选老师，约 30 分钟免费试听。查看反馈后解锁课时包。</p>
+<p class="lede">本地模拟 · 不采集学生信息，不实际预约或扣费</p></div>
+<button class="act primary" type="button" id="jump-start"></button>
+<button class="act" type="button" id="jump-order">查看预约进度</button>
+</header>
 <div class="layout">
-<div>
 <section class="panel" aria-labelledby="h-teachers">
-<h2 id="h-teachers">1 · 选家教老师</h2>
+<h2 id="h-teachers">选择家教老师</h2>
 <div class="chips" id="subject-chips" role="group" aria-label="按学科筛选"></div>
 <div class="row">
 <label>年级段 <select id="grade" aria-label="年级段">
@@ -133,6 +154,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2 id="h-trial" tabindex="-1">2 · 预约免费试听（30 分钟）</h2>
 <p class="hint" id="clock-hint"></p>
 <div class="slots" id="trial-slots" role="group" aria-labelledby="h-trial" style="margin-top:10px"></div>
+<div id="trial-confirm"><span id="trial-choice"></span><button class="act primary" type="button" id="book-trial">预约试听（模拟）</button></div>
 <div class="row">
 <button class="act" type="button" id="simulate">模拟他人预约（演示）</button>
 <button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
@@ -140,8 +162,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <p class="hint">方向键可切换时段。已约或已完成的时间会同步锁定试听和正式课，换老师也不会撞课。</p>
 </section>
+<section class="panel" aria-labelledby="h-order">
+<h2 id="h-order" tabindex="-1">试听与上课进度</h2>
+<div id="order"><p class="hint">尚未预约试听。</p></div>
+<ul class="log" id="log"></ul>
+</section>
 <section class="panel" aria-labelledby="h-package">
-<h2 id="h-package" tabindex="-1">3 · 课时包（试听完成后解锁）</h2>
+<h2 id="h-package" tabindex="-1">课时包（试听完成后解锁）</h2>
 <div id="package-lock"></div>
 <h3>单节时长</h3>
 <div class="chips" id="durations" role="group" aria-label="单节时长"></div>
@@ -151,32 +178,24 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="chips" id="addons" role="group" aria-label="附加服务"></div>
 <p class="hint">单节价以 60 分钟为基准；课时包节数越多折扣越大。未完成试听时只能试算，不能购买。</p>
 </section>
-<section class="panel" aria-labelledby="h-lesson">
-<h2 id="h-lesson" tabindex="-1">4 · 正式课时段与作业</h2>
-<div class="slots" id="lesson-slots" role="group" aria-labelledby="h-lesson"></div>
-<p class="hint">正式课时段与试听时段分开占用；购买课时包后可预约，预约占用 1 节，完成正式课后扣减。</p>
-<h3>本周作业清单</h3>
-<div id="homework-area"></div>
-</section>
-</div>
-<div>
 <section class="panel" aria-labelledby="h-quote">
 <h2 id="h-quote">费用试算</h2>
 <div id="quote"></div>
 <div id="blocker"></div>
 <div class="row">
-<button class="act primary" type="button" id="book-trial">预约试听（模拟）</button>
+
 <button class="act primary" type="button" id="buy-package">购买课时包（模拟）</button>
 <button class="act primary" type="button" id="book-lesson">预约正式课（模拟）</button>
 <button class="act" type="button" id="reset">重置演示</button>
 </div>
 </section>
-<section class="panel" aria-labelledby="h-order">
-<h2 id="h-order" tabindex="-1">试听与上课进度</h2>
-<div id="order"><p class="hint">尚未预约试听。</p></div>
-<ul class="log" id="log"></ul>
+<section class="panel" aria-labelledby="h-lesson">
+<h2 id="h-lesson" tabindex="-1">正式课时段与作业</h2>
+<div class="slots" id="lesson-slots" role="group" aria-labelledby="h-lesson"></div>
+<p class="hint">购买课时包后可约正式课，每次占用 1 节，课后扣减。已有试听的时段不可重复预约。</p>
+<h3>本周作业清单</h3>
+<div id="homework-area"></div>
 </section>
-</div>
 </div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。老师与作业均为虚构演示。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -304,17 +323,19 @@ function onSlotKeydown(ev){
 }
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
-function renderTeachers(){$("subject-chips").innerHTML=SUBJECTS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.subject===s)+'" data-subject="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-subject]").forEach(b=>b.addEventListener("click",()=>setSubject(b.dataset.subject)));const list=sortTeachers(filterTeachers());$("teachers").innerHTML=list.length?list.map(t=>'<button type="button" class="option" aria-pressed="'+(state.teacherId===t.id)+'" data-teacher="'+t.id+'"><b>'+escapeHtml(t.name)+" · "+t.subject+"</b><span>"+t.grades.join("/")+" · 评分 "+t.rating.toFixed(1)+" · 已授课 "+t.lessons+" 节</span><span>"+escapeHtml(t.note)+" · "+formatMoney(t.priceCents)+"/60分钟</span></button>").join(""):'<p class="hint">没有符合筛选的老师，请放宽条件。</p>';document.querySelectorAll("[data-teacher]").forEach(b=>b.addEventListener("click",()=>selectTeacher(b.dataset.teacher)));const cur=teacherById(state.teacherId);$("teacher-hint").textContent="当前选择："+cur.name+"（"+cur.subject+"，"+formatMoney(cur.priceCents)+"/60分钟）"+(list.some(t=>t.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
+function renderTeachers(){$("subject-chips").innerHTML=SUBJECTS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.subject===s)+'" data-subject="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-subject]").forEach(b=>b.addEventListener("click",()=>setSubject(b.dataset.subject)));const list=sortTeachers(filterTeachers());$("teachers").innerHTML=list.length?list.map(t=>'<button type="button" class="option" aria-pressed="'+(state.teacherId===t.id)+'" data-teacher="'+t.id+'"><b><i aria-hidden="true" data-field="'+t.subject+'">'+({数学:"∑",英语:"Aa",语文:"文",物理:"λ"}[t.subject]||"学")+"</i>"+escapeHtml(t.name)+" · "+t.subject+"</b><span>"+t.grades.join("/")+" · 评分 "+t.rating.toFixed(1)+" · 已授课 "+t.lessons+" 节</span><span>"+escapeHtml(t.note)+" · "+formatMoney(t.priceCents)+"/60分钟</span></button>").join(""):'<p class="hint">没有符合筛选的老师，请放宽条件。</p>';document.querySelectorAll("[data-teacher]").forEach(b=>b.addEventListener("click",()=>selectTeacher(b.dataset.teacher)));const cur=teacherById(state.teacherId);$("teacher-hint").textContent="当前选择："+cur.name+"（"+cur.subject+"，"+formatMoney(cur.priceCents)+"/60分钟）"+(list.some(t=>t.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
 function renderOptions(){$("package-lock").innerHTML=state.pack?'<div class="card">已购买 '+escapeHtml(teacherById(state.pack.teacherId).name)+' 的课时包，余 '+state.pack.remaining+' 节。下方试算不改变已购课时。</div>':packageUnlocked()?'<div class="card">试听已完成，课时包购买已解锁（脚本模拟反馈）。</div>':'<div class="lock">课时包未解锁：完成所选老师的试听并查看反馈后才能购买；下方可先试算。</div>';$("durations").innerHTML=DURATIONS.map(d=>'<button type="button" class="chip" aria-pressed="'+(state.durationId===d.id)+'" data-duration="'+d.id+'">'+d.name+"</button>").join("");document.querySelectorAll("[data-duration]").forEach(b=>b.addEventListener("click",()=>selectDuration(b.dataset.duration)));$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+"</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
 function renderSlotGrid(elId,kind,chosenKey){
   const grid=$(elId),first=firstDay();
   if(grid.dataset.firstDay!==String(first)){
     grid.dataset.firstDay=String(first);
+    grid.style.setProperty("--columns",PARAMS.slotTimes.length);
     const cells=document.createDocumentFragment();
     for(let d=first;d<first+PARAMS.days;d++)for(const time of PARAMS.slotTimes){
       const button=document.createElement("button");
       button.type="button";button.className="slot";button.dataset.slotKind=kind;button.dataset.slot=d+"|"+time;
-      const date=document.createElement("b");date.textContent=dateLabel(d,time);
+      const date=document.createElement("b");date.textContent=time;
+      if(time===PARAMS.slotTimes[0])button.dataset.date=dateLabel(d,time).slice(0,-time.length).trim();
       button.append(date,document.createElement("span"));
       button.addEventListener("click",()=>selectSlot(kind,d,time));
       button.addEventListener("keydown",onSlotKeydown);
@@ -331,7 +352,8 @@ function renderSlotGrid(elId,kind,chosenKey){
     button.classList.toggle("full",button.disabled);
     button.setAttribute("aria-pressed",String(active));
     const label={past:"已过",taken:"已被约",mine:"我的预约",done:"已上课",free:active?"已选":"可约"}[status];
-    if(button.lastChild.textContent!==label)button.lastChild.textContent=label;
+    button.setAttribute("aria-label",dateLabel(Number(day),time)+" · "+label);
+    button.lastChild.textContent=status==="mine"?"已约":label;
     button.tabIndex=-1;
     if(active)selected=button;
     if(!available&&!button.disabled)available=button;
@@ -339,6 +361,9 @@ function renderSlotGrid(elId,kind,chosenKey){
   if(!selected)state[kind+"SlotKey"]=null;
   const entry=selected||available;
   if(entry)entry.tabIndex=0;
+  if(kind==="trial"){
+    $("trial-choice").textContent=trialBlocker()||selected?.getAttribute("aria-label")||"请选择试听时段。";
+  }
   let next=$(kind+"-next");
   if(!next){
     next=document.createElement("button");
@@ -347,12 +372,13 @@ function renderSlotGrid(elId,kind,chosenKey){
   }
   const pending=state[kind]?.stage===0;
   const action=pending?"reschedule-"+kind:"book-"+kind;
-  next.hidden=!selected||!!(pending?state[kind].teacherId!==state.teacherId:kind==="trial"?trialBlocker():lessonBlocker());
+  next.hidden=!selected||kind==="trial"&&!pending||!!(pending?state[kind].teacherId!==state.teacherId:kind==="trial"?trialBlocker():lessonBlocker());
   next.textContent=pending?"去确认改期":kind==="trial"?"去确认免费试听":"去确认正式课";
   next.onclick=()=>$(action).focus();
 }
-function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+teacherById(state.teacherId).name+"未来 "+PARAMS.days+" 天。";renderSlotGrid("trial-slots","trial",state.trialSlotKey);renderSlotGrid("lesson-slots","lesson",state.lessonSlotKey);}
-function renderQuote(){const q=computeQuote();const t=teacherById(state.teacherId);const dur=durationById(state.durationId);const pkg=packageById(state.packageId);let rows="<tr><td>免费试听（30 分钟）</td><td>"+formatMoney(0)+"</td></tr><tr><td>单节价（"+escapeHtml(t.name)+" "+dur.name+"）</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+pkg.lessons+" 节）</td><td>"+formatMoney(q.listCents)+"</td></tr>";if(q.discountCents)rows+="<tr><td>课时包折扣</td><td>-"+formatMoney(q.discountCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>课时包合计</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>折合每节</td><td>"+formatMoney(q.perLessonCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const notes=[trialBlocker(),packageBlocker(),lessonBlocker()].filter(Boolean);$("blocker").innerHTML=notes.map(n=>'<p class="warn">'+escapeHtml(n)+"</p>").join("");$("book-trial").disabled=!!trialBlocker();$("buy-package").disabled=!!packageBlocker();$("book-lesson").disabled=!!lessonBlocker();}
+function renderSlots(){$("h-trial").textContent=teacherById(state.teacherId).name+" · 试听时段";
+  $("clock-hint").textContent="未来 "+PARAMS.days+" 天 · 每次 30 分钟 · 模拟时钟 +"+state.clockOffsetHours+" 小时";renderSlotGrid("trial-slots","trial",state.trialSlotKey);renderSlotGrid("lesson-slots","lesson",state.lessonSlotKey);}
+function renderQuote(){const q=computeQuote();const t=teacherById(state.teacherId);const dur=durationById(state.durationId);const pkg=packageById(state.packageId);let rows="<tr><td>免费试听（30 分钟）</td><td>"+formatMoney(0)+"</td></tr><tr><td>单节价（"+escapeHtml(t.name)+" "+dur.name+"）</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+pkg.lessons+" 节）</td><td>"+formatMoney(q.listCents)+"</td></tr>";if(q.discountCents)rows+="<tr><td>课时包折扣</td><td>-"+formatMoney(q.discountCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>课时包合计</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>折合每节</td><td>"+formatMoney(q.perLessonCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const notes=[packageBlocker(),lessonBlocker()].filter(Boolean);$("blocker").innerHTML=notes.map(n=>'<p class="warn">'+escapeHtml(n)+"</p>").join("");$("book-trial").disabled=!!trialBlocker();$("buy-package").disabled=!!packageBlocker();$("book-lesson").disabled=!!lessonBlocker();}
 function renderHomework(){const p=homeworkProgress();const t=teacherById(state.teacherId);let html='<p class="hint">'+escapeHtml(t.subject)+"作业已完成 "+p.done+"/"+p.total+" 项（"+p.pct+'%），勾选为演示记录，不采集真实学生信息。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="作业完成进度"><i style="width:'+p.pct+'%"></i></div>';html+='<div class="tasks">';HOMEWORK.forEach((name,i)=>{const done=tasksFor().has(i);html+='<button type="button" class="task" aria-pressed="'+done+'" data-homework="'+i+'"><b>'+escapeHtml(name)+"</b><span>"+(done?"已完成":"待完成")+"</span></button>";});html+="</div>";$("homework-area").innerHTML=html;document.querySelectorAll("[data-homework]").forEach(b=>b.addEventListener("click",()=>toggleHomework(Number(b.dataset.homework))));}
 function stageHtml(stages,stage){return '<div class="stages">'+stages.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
 function renderOrder(){const el=$("order");let html="";const tr=state.trial;if(tr){const t=teacherById(tr.teacherId);html+="<p><b>试听 · "+escapeHtml(t.name)+" · "+t.subject+"</b><br>"+dateLabel(tr.day,tr.time)+" · 30 分钟 · 免费</p>"+stageHtml(TRIAL_STAGES,tr.stage);if(tr.stage===2)html+='<div class="card">试听反馈（脚本模拟）：基础概念掌握较稳，薄弱点在限时题的步骤完整性；建议先用 20 节课时包按周推进，并配合错题订正。</div>';if(tr.stage===3)html+='<div class="card">试听已完成（模拟）：反馈已生成，'+escapeHtml(t.name)+' 的课时包购买已解锁。</div>';html+='<div class="row">';if(tr.stage<3)html+='<button class="act primary" type="button" id="advance-trial">模拟推进：'+TRIAL_STAGES[tr.stage+1]+"</button>";if(tr.stage===0)html+='<button class="act" type="button" id="reschedule-trial">改期到所选试听时段</button>';if(tr.stage<3)html+='<button class="act" type="button" id="cancel-trial" '+(cancelFeeCents("trial")<0?"disabled":"")+">取消试听"+(cancelFeeCents("trial")<0?"（已开始不可取消）":"（免费）")+"</button>";html+="</div>";}
@@ -396,7 +422,8 @@ function renderNext(){
     if(state.pack&&state.pack.teacherId!==state.teacherId)selectTeacher(state.pack.teacherId);
     goTo(target);
   };
-  $("jump-order").hidden=!state.trial||!!trial&&!state.pack;
+  $("h-order").closest("section").hidden=!state.trial&&!state.lesson&&!state.log.length;
+  $("jump-order").hidden=(!state.trial&&!state.pack)||!!trial&&!state.pack;
 }
 function renderAll(){
   const active=document.activeElement;
@@ -415,7 +442,7 @@ $("sort").addEventListener("change",e=>setSort(e.target.value));
 $("simulate").addEventListener("click",simulateOthers);
 $("clock-6h").addEventListener("click",()=>advanceClock(6));
 $("clock-1d").addEventListener("click",()=>advanceClock(24));
-$("book-trial").addEventListener("click",bookTrial);
+$("book-trial").addEventListener("click",()=>{bookTrial();if(state.trial)goTo("h-order");});
 $("buy-package").addEventListener("click",buyPackage);
 $("book-lesson").addEventListener("click",bookLesson);
 $("reset").addEventListener("click",resetDemo);

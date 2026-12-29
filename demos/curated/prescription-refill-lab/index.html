@@ -6,18 +6,26 @@
 <title>复诊配药 · 续方审核、医保结算与配送跟踪</title>
 <style>
 /* TUNING
-   主题：浅青灰纸底 + 深青主色；审核、医保与配送状态均用文字和符号双表达，不只靠颜色。
+   主题：浅蓝灰纸底 + 深蓝主色。费用分摊条同步显示金额，处方时限同时标注剩余天数与状态。
    布局阈值：>1020px 左侧处方/药品、右侧审核结算；<1020px 单列堆叠，结算表可横向滚动。
    可调交互：虚构处方与药品在 PRESCRIPTIONS，医保比例/起付线/封顶线在 INSURANCE_PLANS，
    配送费与阶段在 DELIVERY_METHODS；金额全程整数分。
 */
-:root{--bg:#edf3f2;--panel:#fdfefe;--ink:#1d2b2a;--muted:#61726f;--line:#d3dfdc;--accent:#0f766e;--accent-soft:#e0f2ef;--ok:#2e7d4f;--warn:#93630b;--bad:#b3261e;--radius:16px}
+:root{--bg:#f2f5f9;--panel:#fff;--ink:#192c46;--muted:#526376;--line:#dae2ed;--accent:#1c548f;--accent-soft:#eaf2fd;--ok:#226549;--warn:#785009;--bad:#b3261e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 14px;max-width:82ch}
-.notice{border:1px solid #ead9a8;background:#fdf6e3;color:#6b520d;border-radius:12px;padding:10px 12px;margin-bottom:20px;font-size:13px}
+main{max-width:1240px;margin:0 auto;padding:clamp(12px,2.8vw,32px)}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:.02em}
+.notice{font-size:13px;margin:0 0 18px;color:var(--muted)}
+.receipt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:20px;padding:20px 24px;margin-bottom:18px;background:#183659;color:#eef5fd;border-radius:14px;font-variant-numeric:tabular-nums}
+.receipt strong{display:block;font-size:clamp(27px,3.4vw,36px);line-height:1.3;color:#fff;letter-spacing:-.02em}
+.receipt span{display:block;font-size:13px}
+.split{display:flex;height:11px;overflow:hidden;border-radius:6px;background:#415975;margin-bottom:9px}
+.split i{background:#7cdfc6}
+.split i+i{background:#bdd4ff}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px}
+.key span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7cdfc6;margin-right:6px}
+.key span+span::before{background:#bdd4ff}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
@@ -25,7 +33,12 @@ h1{font-size:26px;margin:0 0 6px}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;color:inherit}
 .card[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.card b{display:block;font-size:15px}
+.card b{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:15px;align-items:center}
+.card .tag{display:inline-block;margin:0;padding:2px 7px}
+.card .expiry{display:block;color:var(--ink);font-size:16px;font-weight:650;margin:14px 0 5px}
+.card .scale{display:block;position:relative;height:5px;background:#e2e7ec;border-radius:3px;margin:4px 0 12px;overflow:hidden}
+.scale i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.card:has(.warn) .scale i{background:#b77719}
 .card span{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
 .tag.ok{background:#e6f4ec;color:var(--ok)}
@@ -33,8 +46,8 @@ h1{font-size:26px;margin:0 0 6px}
 .tag.bad{background:#fdecea;color:var(--bad)}
 .tag.info{background:var(--accent-soft);color:var(--accent)}
 .meds{display:grid;gap:8px}
-.med{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:12px;align-items:center}
-.med.on{border-color:var(--accent);background:var(--accent-soft)}
+.med{border-top:1px solid var(--line);padding:12px 4px;background:#fff;display:flex;gap:12px;align-items:center}
+.med:not(.on) .price b{color:var(--muted);text-decoration:line-through}
 .med-toggle{display:grid;place-items:center;flex:none;width:44px;min-height:44px;margin-inline:-8px;cursor:pointer}
 .med input[type=checkbox]{margin:0;width:18px;height:18px;accent-color:var(--accent);flex:none}
 .med .grow{flex:1;min-width:0}
@@ -42,7 +55,7 @@ h1{font-size:26px;margin:0 0 6px}
 .med span{color:var(--muted);font-size:12px;display:block}
 .card[aria-pressed="true"] span,.med.on span{color:#485c58}
 .qty{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.qty button{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit}
+.qty button{width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit;color:var(--accent)}
 .qty output{min-width:52px;text-align:center;font-weight:700}
 .price{text-align:right;font-size:13px;white-space:nowrap;min-width:82px}
 .price b{color:var(--accent)}
@@ -112,8 +125,20 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:1fr}}
-@media (max-width:620px){.med{align-items:flex-start;flex-wrap:wrap}.price{text-align:left}}
+@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){
+  .cards{grid-template-columns:minmax(0,1fr);gap:6px}
+  .card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:10px}
+  .card .scale,.card .expiry{grid-column:2;grid-row:2;margin:0;align-self:end}
+  .card .expiry{grid-row:1;font-size:13px}
+  .card b{justify-content:start;font-size:14px}
+  .receipt{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+  .receipt strong{display:inline-block;font-size:24px;margin-left:12px}
+  .receipt>div>span{display:inline-block}
+  .med{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px}
+  .med .qty{grid-column:2/-1;grid-row:2}
+  .price{grid-column:3;grid-row:1;min-width:0}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -127,13 +152,13 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <main>
-  <h1>复诊配药 · 续方审核、医保结算与配送跟踪</h1>
-  <p class="lede">虚构复诊配药演示：选择历史处方与药品后提交续方申请，由本地脚本模拟药师审核；审核通过后切换医保类型、起付线与封顶线实时试算统筹支付和个人自付（整数分），再选择取药方式并推进配送进度。</p>
-  <p class="notice"><strong>虚构模拟：</strong>处方、药品、医生、药师、医保参数与配送均为演示数据；不作医疗建议、不下诊断、不写用法用量，页面处方不能凭此购药。不联网、不保存、不真实结算。</p>
+  <h1>复诊配药</h1>
+  <p class="notice">虚构处方与医保参数，仅供试算。审核和配送由本页模拟，不提供诊疗建议，不可用于购药或结算。</p>
 
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="rx-h">
+        <div id="costPreview" class="receipt" aria-label="费用分摊试算" role="group"></div>
         <h2 id="rx-h">1 · 历史处方</h2>
         <div class="cards" id="prescriptionGrid" role="group" aria-label="历史处方"></div>
         <p class="hint" id="prescriptionHint"></p>
@@ -142,7 +167,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
       <section class="panel" aria-labelledby="med-h">
         <h2 id="med-h">2 · 本次续方药品</h2>
         <div class="meds" id="medicineList"></div>
-        <p class="hint">只展示虚构药品名称、规格占位、数量与金额，不展示用法用量。数量不得超过历史处方上限；甲类按全额计入医保基数，乙类先自付 20%，自费类不计入。</p>
+        <p class="hint">本页试算规则 · 甲类全额计入医保基数，乙类先自付 20%，自费类不计入。数量受原处方上限限制。</p>
       </section>
 
       <section class="panel" aria-labelledby="condition-h">
@@ -441,13 +466,13 @@ function renderPrescriptions(){
     '<button type="button" class="card" data-rx="'+prescription.id+'" aria-pressed="'+
     (prescription.id===state.prescriptionId)+'" '+(locked()||state.review.phase==='reviewing'?'disabled':'')+'>'+
     '<b>'+prescription.name+statusTag(prescription)+'</b>'+
-    '<span>'+prescription.doctor+' · '+prescription.issued+'开具</span>'+
-    '<span>'+(prescription.validDays>=0?'续方有效期剩余 '+prescription.validDays+' 天':'已超过续方期限 '+Math.abs(prescription.validDays)+' 天')+'</span>'+
-    '<span>'+prescription.note+'</span></button>').join('');
+    '<span class="expiry">'+(prescription.validDays>=0?'剩余 '+prescription.validDays+' 天':'已过期 '+Math.abs(prescription.validDays)+' 天')+'</span>'+
+    '<span>'+prescription.doctor+' · '+prescription.issued+'</span>'+
+    '<span class="scale" aria-hidden="true"><i style="width:'+Math.max(0,prescription.validDays)*100/Math.max(1,...PRESCRIPTIONS.map(p=>p.validDays))+'%"></i></span></button>').join('');
   document.querySelectorAll('[data-rx]').forEach(button=>{
     button.addEventListener('click',()=>selectPrescription(button.dataset.rx));
   });
-  $('prescriptionHint').textContent='当前选择：'+prescriptionOf().name+'。切换处方会重置药品勾选与审核状态；审核中和下单后锁定。';
+  $('prescriptionHint').textContent=prescriptionOf().note+'。'+(locked()||state.review.phase==='reviewing'?'当前处方已锁定。':'切换处方将重置清单和审核状态。');
 }
 function renderMedicines(){
   const disabled=locked()||state.review.phase==='reviewing'||state.review.phase==='approved';
@@ -528,6 +553,10 @@ function renderSettlement(){
     button.addEventListener('click',()=>selectDelivery(button.dataset.delivery));
   });
   const s=currentSettlement();
+  const split=s.totalCents?s.pooledCents/s.totalCents*100:0;
+  $('costPreview').innerHTML='<div><span>'+(locked()?'已确认自付':'预计个人自付')+'</span><strong>'+formatMoney(s.selfCents)+'</strong></div>'+
+    '<div><div class="split" aria-hidden="true"><i style="width:'+split+'%"></i><i style="width:'+(s.totalCents?100-split:0)+'%"></i></div>'+
+    '<div class="key"><span>统筹 '+formatMoney(s.pooledCents)+'</span><span>个人 '+formatMoney(s.selfCents)+'</span></div></div>';
   const rows=s.lines.map(line=>'<tr><td>'+line.name+' × '+line.qty+
     '<span class="sub">'+line.category+' · 医保基数 '+formatMoney(line.eligibleCents)+'</span></td><td>'+
     formatMoney(line.amountCents)+'</td></tr>').join('');

@@ -8,17 +8,34 @@
 /* TUNING
    主题：暖白底 + 酒红主色 + 香槟金点缀；预算状态用文字 + 进度条双表达（正常/接近上限/超支），
    档期状态用文字 + 纹理双表达（已约斜纹、我已订实心勾），任务逾期用文字徽标，不只靠颜色。
-   布局阈值：>1020px 策划区 + 右侧汇总/清单栏；<1020 单列堆叠。
+   布局阈值：>920px 策划区 + 右侧汇总/清单栏，760px 及以下预算图与滑杆改为上下排列。
    可调交互：品类与默认分配在脚本顶部 CATEGORIES，供应商名录与订金比例在 SUPPLIERS，
    筹备任务与阶段在 TASKS，超支预警阈值在 PARAMS。
 */
-:root{--bg:#faf6f2;--panel:#fffdfa;--ink:#2b2226;--muted:#7a6a70;--line:#e7dcd6;--accent:#8c2f45;--accent-soft:#f7e8ec;--gold:#b08a3c;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#fffaf6;--panel:#fff;--ink:#39242b;--muted:#72565c;--line:#e7dcd6;--accent:#8c2f45;--accent-soft:#f7e8ec;--gold:#b08a3c;--warn:#b45309;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:9px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:82ch}
-.layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:22px}
+h1{font:600 clamp(24px,3.6vw,38px)/1.35 "Songti SC",serif;letter-spacing:.06em;color:#702f42;margin:0}
+.lede{color:var(--muted);margin:4px 0 0;font-size:13px}
+#countdown{display:flex;align-items:baseline;gap:10px;color:#702f42;font-size:14px}
+#countdown strong{font:italic 48px/1 Georgia,serif}
+.budget{display:grid;grid-template-columns:minmax(265px,34%) minmax(0,1fr);gap:clamp(16px,4vw,64px);align-items:center;border-block:1px solid #d6bdbc;padding-block:20px 26px;margin-bottom:28px}
+.budget figure{min-width:0;text-align:center}
+.ring{position:relative;width:min(90%,265px);aspect-ratio:1;margin:0 auto}
+#allocation{width:100%;height:100%;border-radius:50%}
+.ring figcaption{position:absolute;inset:11%;background:var(--bg);display:grid;place-content:center;gap:4px;border-radius:50%;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ring figcaption strong{font:400 clamp(31px,4.6vw,50px)/1.1 Georgia,serif;color:var(--accent)}
+#allocHint{font-size:14px;text-align:center;margin:16px auto 0;max-width:260px}
+#budget-h{margin:0 0 16px;color:#743349;font:600 21px/1.3 "Songti SC",serif;text-align:center}
+.budget-row b{white-space:nowrap}
+.budget-row b::before{content:"";display:inline-block;background:var(--swatch);width:10px;height:10px;margin-right:8px;border-radius:50%}
+.budget-row input[type=range]{accent-color:var(--swatch)}
+.budget-row .bar{height:3px;margin:0}
+.budget-row .bar[data-empty]{visibility:hidden}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+@media(max-width:760px){.budget{grid-template-columns:minmax(0,1fr)}header{gap:4px;padding-bottom:12px}.ring{width:min(100%,190px)}.ring figcaption strong{font-size:33px}#countdown strong{font-size:32px}main{padding:16px 12px}#allocHint{margin-top:10px}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -26,7 +43,7 @@ h1{font-size:26px;margin:0 0 6px}
 .chips .cap{font-size:13px;color:var(--muted);margin-right:2px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.budget-row{display:grid;grid-template-columns:92px 1fr 150px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.budget-row{display:grid;grid-template-columns:92px minmax(0,1fr) 150px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .budget-row:last-child{border-bottom:0}
 .budget-row b{font-size:14px}
 .budget-row .nums{font-size:12px;color:var(--muted);text-align:right}
@@ -38,7 +55,7 @@ input[type="range"]{width:100%;min-width:0;min-height:44px;margin-inline:0;accen
 .bar.over i{background:var(--bad)}
 .total-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .total-row output{min-width:calc(8ch + 1.8em);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;color:var(--accent)}
-.total-row input[type="range"]{flex:1;min-width:180px}
+.total-row input[type="range"]{flex:1;min-width:90px}
 .suppliers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;margin-top:12px}
 .supplier{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;text-align:left}
 .supplier.mine{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -108,29 +125,39 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline-color:var(--accent)}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:1fr}.budget-row{grid-template-columns:min(76px,24%) minmax(0,1fr) min(120px,40%)}}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}.budget-row{grid-template-columns:76px minmax(0,1fr) 114px;gap:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>婚礼策划 · 预算分配、供应商排期与筹备清单</h1>
-  <p class="lede">虚构婚礼策划演示：总预算按品类滑杆分配并与已订金额对比，超支预警并拦截预订；供应商按品类筛选，婚期当天档期占用由固定种子预置、他人预订由本地脚本模拟并明确标注；订金按比例整数分试算；筹备任务按距婚期天数分组勾选，模拟时钟推进后逾期任务高亮。供应商与价格均为虚构，不真预订、不联网、不保存。</p>
-  <div class="layout">
+  <header>
+    <div><h1>婚礼筹备手册</h1><p class="lede">按预算挑选供应商，跟进婚期前的待办。报价与他人预订均为本地模拟。</p></div>
+    <div id="countdown"></div>
+  </header>
+  <section class="budget" aria-labelledby="budget-h">
     <div>
-      <section class="panel" aria-labelledby="budget-h">
-        <h2 id="budget-h">1 · 总预算与品类分配</h2>
+      <h2 id="budget-h">预算分配</h2>
+      <figure class="ring">
+        <div id="allocation" aria-hidden="true"></div>
+        <figcaption>已分配<strong id="share"></strong><span id="spent"></span></figcaption>
+      </figure>
+      <p class="hint" id="allocHint"></p>
+    </div>
+    <div>
         <div class="total-row">
           <label for="totalBudget">总预算</label>
           <input type="range" id="totalBudget" min="8" max="50" step="1" value="20" aria-describedby="totalBudgetOut">
           <output id="totalBudgetOut" for="totalBudget">¥200,000.00</output>
         </div>
-        <p class="hint" id="allocHint"></p>
         <div id="budgetRows"></div>
-      </section>
+    </div>
+  </section>
+  <div class="layout">
+    <div>
 
       <section class="panel" aria-labelledby="supplier-h">
-        <h2 id="supplier-h">2 · 供应商与婚期档期</h2>
+        <h2 id="supplier-h">供应商档期</h2>
         <div class="chips" id="catChips" role="group" aria-label="供应商品类"></div>
         <div class="suppliers" id="supplierGrid"></div>
         <div class="row" style="margin-top:10px">
@@ -371,9 +398,11 @@ function renderLog() {
 }
 
 // 拖动和连续方向键输入期间保留滑杆节点，只同步预算和进度读数。
-const budgetRows = CATEGORIES.map((cat) => {
+const swatches=['#883f56','#ba6a67','#b37b37','#647f75','#6c6686','#a85d82'];
+const budgetRows = CATEGORIES.map((cat,index) => {
   const row = document.createElement('div');
   row.className = 'budget-row';
+  row.style.setProperty('--swatch',swatches[index]);
   const name = document.createElement('b');
   name.textContent = cat.name;
   const mid = document.createElement('div');
@@ -402,7 +431,19 @@ function renderBudget() {
   $('totalBudgetOut').textContent = formatMoney(state.totalBudgetWan * WAN);
   const totalPct = allocTotalPct();
   const allocated = Math.round(state.totalBudgetWan * WAN * totalPct / 100);
-  $('allocHint').textContent = '已分配 ' + totalPct + '%（' + formatMoney(allocated) + '）' +
+  let start = 0;
+  const stops=[];
+  CATEGORIES.forEach((cat,i)=>{
+    const end=start+state.alloc[cat.id]/Math.max(totalPct,100)*360;
+    if(end>start)stops.push(swatches[i]+' '+start+'deg '+end+'deg');
+    start=end;
+  });
+  stops.push('#e9ded9 '+Math.min(start,360)+'deg 360deg');
+  $('allocation').style.background='conic-gradient('+stops.join(',')+')';
+  $('share').textContent=totalPct+'%';
+  $('spent').textContent='已订 '+formatMoney(totalBookedCents());
+  $('allocHint').style.color=totalPct>100?'var(--bad)':'var(--muted)';
+  $('allocHint').textContent = '合计 ' + formatMoney(allocated) +
     (totalPct > 100 ? '，超过总预算 ' + formatMoney(allocated - state.totalBudgetWan * WAN) + '，请下调某品类' :
      totalPct < 100 ? '，尚有 ' + (100 - totalPct) + '% 未分配' : '，刚好分完');
   for (const {cat, slider, bar, fill, strong, sub} of budgetRows) {
@@ -410,6 +451,7 @@ function renderBudget() {
     const booked = bookedCents(cat.id);
     const status = budgetStatus(cat.id);
     if (Number(slider.value) !== state.alloc[cat.id]) slider.value = String(state.alloc[cat.id]);
+    bar.toggleAttribute('data-empty',!booked);
     bar.className = 'bar' + (status === 'over' ? ' over' : status === 'near' ? ' near' : '');
     const ratio = budget > 0 ? Math.min(100, Math.round(booked / budget * 100)) : booked ? 100 : 0;
     bar.setAttribute('aria-valuenow', String(ratio));
@@ -561,6 +603,7 @@ function buildTaskGroups() {
 const taskRows = buildTaskGroups();
 
 function renderTasks() {
+  $('countdown').innerHTML='距婚期 <strong>'+state.daysLeft+'</strong> 天';
   $('advance7Btn').disabled = $('advance30Btn').disabled = state.daysLeft === 0;
   const p = taskProgress();
   const overdue = TASKS.filter((t) => taskStatus(t) === 'overdue').length;

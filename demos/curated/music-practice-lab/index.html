@@ -8,18 +8,36 @@
 /* TUNING
 主题：米纸底 + 深青点缀；时段占用、熟练度与陪练阶段均用文字加边框/纹理
 双表达，不只靠颜色区分。不采集真实音频，练习记录为脚本模拟。
-布局阈值：>1040px 左侧老师/课时/时段/曲目 + 右侧试算/订单栏；<1040px 单列。
+布局阈值：820px 起左侧练习、右侧陪练与预约，窄屏先展示曲目。
 可调交互：老师在 TEACHERS，曲目在 PIECES，时长/课时包在 DURATIONS/PACKAGES，
 附加服务在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
 */
 :root{--bg:#f2f0e9;--panel:#fffdf7;--ink:#26302c;--muted:#536059;--line:#d9ddd2;--accent:#14665a;--accent-dark:#0e4f45;--accent-soft:#e0f0ea;--amber:#96600f;--amber-soft:#fdf3df;--bad:#a33b32;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1260px;margin:auto;padding:clamp(12px,2.7vw,32px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:18px}
+header>div{margin-right:auto}
+h1{font:700 clamp(24px,3.5vw,32px)/1.25 "Songti SC",serif;margin:0}
+.lede{color:var(--muted);font-size:13px;margin:4px 0 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 20px;align-items:start}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(14px,2vw,24px);margin-bottom:20px}
+.panel[aria-labelledby="h-piece"]{overflow:hidden;padding:0}
+.repertoire{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#103f39;color:#faf7e7;padding:clamp(16px,2.8vw,28px)}
+.repertoire p{font-size:13px;margin:0;color:#c4ded5;letter-spacing:.06em}
+#h-piece{font:600 clamp(22px,3vw,32px)/1.3 "Songti SC",serif;margin:8px 0}
+.dial{display:grid;place-items:center;width:clamp(80px,11vw,110px);flex:none}
+.dial>*{grid-area:1/1}
+.dial svg{width:100%}
+.dial b{font:normal 24px Georgia,serif;color:#f4dc8d}
+#piece-area{padding:clamp(14px,2vw,24px)}
+#piece-area .chips{padding-bottom:8px}
+#piece-help{margin-bottom:10px}
+#checkin-hint{border-top:1px solid var(--line);padding-top:16px;margin-top:16px;line-height:1.8}
+#teachers{max-height:390px;overflow:auto;padding:4px;grid-template-columns:repeat(auto-fit,minmax(min(182px,100%),1fr))}
+#teachers .option{border-radius:6px;padding:10px 12px;line-height:1.7}
+#teachers .option[aria-pressed=true] b:after{content:" ✓";color:var(--accent)}
+.panel[aria-labelledby=h-teachers] label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:108px;color:var(--muted);font-size:12px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -77,12 +95,13 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
 .meter i{display:block;height:100%;background:var(--accent)}
-.sections{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-.section{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:left}
-.section b{display:block;font-size:13px}
-.section span{color:var(--muted)}
-.section[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.section[aria-pressed="true"] span{color:var(--accent-dark);font-weight:700}
+.sections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:420px){.sections{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.section{border:1px solid var(--line);border-bottom-width:3px;background:#fff;border-radius:5px;padding:8px 4px;cursor:pointer;font:inherit;font-size:12px;color:var(--muted)}
+.section b{display:block;font:600 19px/1.2 ui-monospace,monospace;color:var(--ink)}
+.section[aria-pressed="true"]{border-color:var(--accent-dark);background:var(--accent);color:white}
+.section[aria-pressed="true"] b{color:#fff}
+.section[aria-pressed="true"] span:before{content:"✓ "}
 .stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .stage{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted);background:#fff}
 .stage.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
@@ -95,25 +114,35 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:819px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .slot:disabled{opacity:1;cursor:default}
 #h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#checkin-hint,#progress-hint{font-variant-numeric:tabular-nums}
+#checkin-hint,#piece-summary{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <main>
-<h1>在线乐器陪练 · 老师筛选、陪练时段与曲目进度</h1>
-<p class="lede">虚构演示：陪练老师、曲目、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音频，练习记录与课后反馈为脚本模拟，不真上课、不联网、不保存。选老师与课时包、挑时段预约，勾选曲目小节推进熟练度并打卡练习。</p>
-<div class="row" style="margin-bottom:14px">
-  <button class="act primary" type="button" id="jump-start"></button>
-  <button class="act" type="button" id="jump-order">查看预约进度</button>
-</div>
+<header>
+<div><h1>乐器练习册</h1><p class="lede">虚构曲目与陪练演示 · 不采集音频，记录仅保留在本页</p></div>
+<button class="act" type="button" id="jump-start">更换陪练</button>
+<button class="act primary" type="button" id="jump-order"></button>
+</header>
 <div class="layout">
-<div>
+<section class="panel" aria-labelledby="h-piece">
+<div class="repertoire">
+  <div><p id="instrument-note"></p><h2 id="h-piece" tabindex="-1"></h2><p id="piece-summary"></p></div>
+  <div class="dial" aria-hidden="true">
+    <svg viewBox="0 0 100 100" fill="none" stroke-width="7" transform="rotate(-90)">
+      <circle cx="50" cy="50" r="44" stroke="#426a60"/>
+      <circle id="ring" cx="50" cy="50" r="44" stroke="#f4dc8d" pathLength="100" stroke-dasharray="0 100"/>
+    </svg><b id="pct"></b>
+  </div>
+</div>
+<div id="piece-area"></div>
+</section>
 <section class="panel" aria-labelledby="h-teachers">
-<h2 id="h-teachers">1 · 选陪练老师</h2>
+<h2 id="h-teachers" tabindex="-1">1 · 选择陪练老师</h2>
 <div class="chips" id="instrument-chips" role="group" aria-label="按乐器筛选"></div>
 <div class="row">
 <label>适合级别 <select id="level" aria-label="适合级别">
@@ -128,8 +157,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="options" id="teachers" style="margin-top:12px"></div>
 <p class="hint" id="teacher-hint"></p>
+<button class="act" id="practice-current" type="button" style="margin-top:12px">练习当前乐器</button>
 </section>
-<section class="panel" aria-labelledby="h-options">
+<div><section class="panel" aria-labelledby="h-options">
 <h2 id="h-options">2 · 课时时长与课时包</h2>
 <h3>单节时长</h3>
 <div class="chips" id="durations" role="group" aria-label="单节时长"></div>
@@ -150,14 +180,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
 </div>
 <p class="hint">方向键可切换时段。已完成的陪练时间会保留，换老师也不能重复预约。</p>
-</section>
-<section class="panel" aria-labelledby="h-piece">
-<h2 id="h-piece" tabindex="-1">4 · 曲目进度与练习打卡</h2>
-<div id="piece-area"></div>
-</section>
-</div>
-<div>
-<section class="panel" aria-labelledby="h-quote">
+</section></div>
+<div><section class="panel" aria-labelledby="h-quote">
 <h2 id="h-quote" tabindex="-1">费用试算</h2>
 <div id="quote"></div>
 <div id="blocker"></div>
@@ -168,8 +192,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2 id="h-order" tabindex="-1">陪练进度</h2>
 <div id="order"><p class="hint">尚未预约。</p></div>
 <ul class="log" id="log"></ul>
-</section>
-</div>
+</section></div>
 </div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。老师与曲目均为虚构演示。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -325,14 +348,18 @@ function renderPiece(){
   const t=teacherById(state.teacherId),pieces=PIECES.filter(p=>p.instrument===t.instrument);
   const piece=pieceById(state.pieceId),p=proficiency(),set=checkedSet(piece.id);
   $("jump-order").textContent=state.order?"查看预约进度":"选择陪练时段";
-  $("jump-start").textContent="练习《"+piece.name+"》 · "+p.done+"/"+p.total+" 小节";
+  $("h-piece").textContent=piece.name.replace(/[《》]|（虚构）/g,"");
+  $("piece-summary").textContent="已练 "+p.done+" / "+p.total+" 小节 · 本曲 "+(state.minutes[piece.id]||0)+" 分钟";
+  $("instrument-note").textContent=piece.instrument+"  /  "+piece.level+"  ·  陪练 "+t.name;
+  $("practice-current").textContent="练习《"+$("h-piece").textContent+"》";
+  $("pct").textContent=p.pct+"%";
+  $("ring").setAttribute("stroke-dasharray",p.pct+" 100");
   const area=$("piece-area");
   if(area.dataset.activePiece!==piece.id){
     area.dataset.activePiece=piece.id;
     area.innerHTML='<div class="chips" role="group" aria-label="选择曲目"></div>'+
-      '<p class="hint" id="progress-hint"></p>'+
-      '<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="曲目熟练度"><i></i></div>'+
-      '<p id="piece-help" class="hint">方向键移动，空格切换练习状态。</p>'+
+      '<div class="meter sr" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="曲目熟练度"><i></i></div>'+
+      '<p id="piece-help" class="hint">点按小节标记练熟，或用方向键移动、空格切换。</p>'+
       '<div class="sections" role="group" aria-label="小节练习" aria-describedby="piece-help"></div>'+
       '<div class="row"><button type="button" class="act" id="resume-section">去下一个未练小节</button>'+
       '<button type="button" class="act" id="undo-section">撤销标记</button></div>'+
@@ -341,7 +368,7 @@ function renderPiece(){
       const b=document.createElement("button");
       b.type="button";b.className="chip";b.dataset.piece=option.id;
       b.setAttribute("aria-pressed",String(option===piece));
-      b.textContent=option.name+" "+option.level;
+      b.textContent=option.name.replace("（虚构）","")+" "+option.level;
       b.addEventListener("click",()=>selectPiece(option.id));
       area.querySelector(".chips").append(b);
     }
@@ -349,7 +376,7 @@ function renderPiece(){
     for(let i=0;i<p.total;i++){
       const b=document.createElement("button");
       b.type="button";b.className="section";b.dataset.section=i;b.tabIndex=i===0?0:-1;
-      b.innerHTML="<b>第 "+(i+1)+" 小节</b><span></span>";
+      b.innerHTML="<b>"+String(i+1).padStart(2,"0")+"</b><span></span>";
       b.addEventListener("click",()=>toggleSection(i));
       b.addEventListener("keydown",onSlotKeydown);
       b.addEventListener("focus",()=>{
@@ -373,7 +400,7 @@ function renderPiece(){
       $("checkins").append(b);
     }
   }
-  $("progress-hint").textContent=piece.name+" 共 "+p.total+" 个小节，已练 "+p.done+" 个，熟练度 "+p.pct+"%";
+
   const meter=area.querySelector(".meter");
   meter.setAttribute("aria-valuenow",p.pct);
   meter.firstElementChild.style.width=p.pct+"%";
@@ -382,12 +409,13 @@ function renderPiece(){
     const b=cells[i],done=set.has(i);
     if(b.getAttribute("aria-pressed")===String(done))continue;
     b.setAttribute("aria-pressed",String(done));
+    b.setAttribute("aria-label","第 "+(i+1)+" 小节，"+(done?"已练熟":"待练习"));
     b.lastChild.textContent=done?"已练熟":"待练习";
   }
   $("resume-section").disabled=p.done===p.total;
   $("undo-section").disabled=!state.history[piece.id]?.length;
-  $("checkin-hint").textContent="本曲 "+(state.minutes[piece.id]||0)+" 分钟 · 全部曲目累计打卡 "+state.checkins+" 次、"+
-    state.practiceMinutes+" 分钟（模拟，不采集音频）。"+(p.done?"":"先勾选一个已练小节再打卡。");
+  $("checkin-hint").textContent="全部曲目累计打卡 "+state.checkins+" 次、"+
+    state.practiceMinutes+" 分钟。"+(p.done?"":"先勾选一个已练小节再打卡。");
   for(const b of $("checkins").children)b.disabled=!p.done;
 }
 function renderOrder(){const o=state.order;const el=$("order");if(!o){el.innerHTML='<p class="hint">尚未预约。</p>';}
@@ -414,7 +442,8 @@ function goTo(id){
   target.scrollIntoView({block:"start"});
 }
 $("jump-order").addEventListener("click",()=>goTo(state.order?"h-order":"h-slots"));
-$("jump-start").addEventListener("click",()=>goTo("h-piece"));
+$("practice-current").onclick=()=>goTo("h-piece");
+$("jump-start").addEventListener("click",()=>goTo("h-teachers"));
 function renderAll(){
   const active=document.activeElement;
   const attr=["data-instrument","data-teacher","data-duration","data-package","data-addon","data-piece"].find(key=>active?.hasAttribute(key));

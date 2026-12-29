@@ -1,42 +1,55 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日历选择器 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f5f2e9,#201f1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
---weekend:light-dark(#8a5a1b,#e8b06a);--past:light-dark(#a9b3a6,#5c6a60)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f2ec,#221f1c);--surface:light-dark(#fffefa,#292724);--ink:light-dark(#272727,#faf4eb);--muted:light-dark(#68635e,#c7bfb6);--rule:light-dark(#e5ded5,#524b44);--accent:light-dark(#ac3426,#ffab92);--on:light-dark(#fff,#39170e);--weekend:light-dark(#ab3c24,#ffc0a1);--past:light-dark(#a29f97,#90887e)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:minmax(0,1fr);align-content:center;min-height:100svh;padding:18px 12px;font-variant-numeric:tabular-nums}
+main{width:min(660px,100%);min-width:0;margin:auto}
+.panel{display:grid;grid-template-columns:32% 1fr;border-radius:20px;box-shadow:0 16px 42px -24px #46352966,0 0 0 1px var(--rule);background:var(--surface)}
+header{display:flex;flex-direction:column;justify-content:space-between;background:#a93326;color:#fff;border-radius:20px 0 0 20px;padding:26px;gap:16px}
+h1{display:flex;align-items:center;gap:9px;font-weight:650;font-size:17px;margin:0}
+h1 svg{width:21px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.cal{max-width:420px;margin:0 auto}
-.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.calhead h2{font-size:19px;margin:0;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;width:36px;height:36px;cursor:pointer}
-.gridwrap{overflow:hidden}
-.grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-
-.wday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}
-.day{aspect-ratio:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
-.day.weekend{color:var(--weekend)}
-.day.other{color:var(--past);cursor:default}
-.day.past{color:var(--past);cursor:not-allowed;text-decoration:line-through;text-decoration-color:light-dark(#c3cbc0,#46544a)}
-.day.today{--today-ring:inset 0 0 0 1.5px var(--accent);box-shadow:var(--today-ring);font-weight:700}
+.readout{margin:0;font-size:16px}
+.readout span,.readout strong{display:block}
+.readout strong{font:500 clamp(80px,14vw,100px)/1.16 Georgia,"Times New Roman",serif;letter-spacing:-.06em;margin:4px 0}
+.readout small{display:block;margin-bottom:4px;font-size:12px;color:#ffdfd4}
+.hint{margin:0;color:#ffdfd4;font-size:13px}
+.cal{min-width:0;padding:22px clamp(16px,3vw,28px)}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.calhead h2{font-size:18px;margin:0;letter-spacing:-.01em}
+.navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:20px;border-radius:50%;width:36px;height:36px;cursor:pointer}
+.gridwrap{overflow:hidden;padding:4px;margin:-4px}
+.grid{display:grid;gap:2px}
+.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.wday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0 10px;border-bottom:1px solid var(--rule);margin-bottom:6px}
+.wday:nth-last-child(-n+2),.day.weekend{color:var(--weekend)}
+.day{min-width:0;min-height:42px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day.past{color:var(--past);cursor:not-allowed;text-decoration:line-through;text-decoration-color:var(--rule)}
+.day.other{color:var(--past);cursor:default;opacity:.5;text-decoration:none}
+.day.today{--today-ring:inset 0 0 0 1.5px var(--accent);box-shadow:var(--today-ring);font-weight:700;color:var(--accent)}
 .day.selected{background:var(--accent);color:var(--on);font-weight:700}
-.readout{margin-top:14px;text-align:center;font-size:15px;min-height:1.6em}
-.readout b{font-variant-numeric:tabular-nums}
-.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center}
+.kbd{font-size:12px;line-height:1.75;color:var(--muted);text-align:center;margin:18px 0 0}
+@media(max-width:570px){
+  main{max-width:420px}
+  .panel{grid-template-columns:minmax(0,1fr)}
+  header{border-radius:20px 20px 0 0;padding:16px 20px;gap:8px}
+  h1{font-size:15px}
+  .readout{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}
+  .readout strong{grid-area:1/1/4/2;font-size:66px;margin:0}
+  .readout small{margin:0}
+  .hint{display:none}
+  .cal{padding:16px 12px}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
 /* 日期格保留七列尺寸和今天的描边，选中日期沿用主色。 */
 .navbtn{
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#fbe8e2,#44352e);--press-fill:light-dark(#f7d5cf,#513830);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
-.day{--hover-fill:light-dark(#eef2e8,#313b34);--press-fill:light-dark(#d6e6da,#374d41);transition:box-shadow 120ms,opacity 220ms}
-.day.selected{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+.day{--hover-fill:light-dark(#fbeee9,#422e28);--press-fill:light-dark(#f9dfd7,#51352d);transition:box-shadow 120ms,opacity 220ms}
+.day.selected{--hover-fill:light-dark(#94251a,#ffbda7);--press-fill:light-dark(#781c11,#ffd0bd)}
 @media (hover: hover){
   .navbtn:not(:disabled):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
@@ -60,11 +73,17 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 }
 </style></head>
 <body><main>
-<header>
-  <h1>日历选择器</h1>
-  <p class="muted">可选今天及以后的日期。今天带描边，周末用暖色标出。</p>
-</header>
 <section class="panel">
+  <header>
+    <h1><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3v2H8z"/></svg>选择日期</h1>
+    <p class="readout" role="status" aria-atomic="true" id="readout">
+      <small id="selectionLabel"></small>
+      <span id="selectedMonth"></span>
+      <strong id="selectedDay"></strong>
+      <span id="selectedWeekday"></span>
+    </p>
+    <p class="hint">可选今天及以后的日期</p>
+  </header>
   <div class="cal">
     <div class="calhead">
       <button class="navbtn" id="prev" type="button" aria-label="上个月">‹</button>
@@ -74,14 +93,12 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
     <div class="gridwrap">
       <div class="grid" id="grid" role="grid" aria-label="月视图日历，方向键移动日期，PgUp/PgDn 切换月份"></div>
     </div>
-    <p class="readout" role="status" id="readout">点一个日期，或用键盘选一天。</p>
-    <p class="kbd">方向键移动日期 · PgUp / PgDn 切换月份 · Enter 选中</p>
   </div>
 </section>
+<p class="kbd">方向键移动 · PgUp / PgDn 切月 · Home 回今天 · Enter 选中</p>
 </main>
 <script>
 const gridEl=document.getElementById('grid'),titleEl=document.getElementById('title'),
-readout=document.getElementById('readout'),
 prevEl=document.getElementById('prev'),nextEl=document.getElementById('next');
 const WD=['日','一','二','三','四','五','六'];
 const HEAD=['一','二','三','四','五','六','日']; // 表头按周一起始排，与网格列对齐（WD 仍按 getDay() 索引供日期格式化用）
@@ -148,10 +165,16 @@ function restoreGridFocus(restore){
   const btn=gridEl.querySelector('.day:not(.other):not(.past)[tabindex="0"]');
   if(btn)btn.focus();
 }
+function showDate(d){
+  document.getElementById('selectionLabel').textContent=selected?'已选日期':'今天 · 请选择一天';
+  document.getElementById('selectedMonth').textContent=d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月';
+  document.getElementById('selectedDay').textContent=String(d.getDate()).padStart(2,'0');
+  document.getElementById('selectedWeekday').textContent='星期'+WD[d.getDay()]+(selected&&sameDay(d,today)?' · 今天':'');
+}
 function select(d,focus){
   selected=new Date(d);focusDate=new Date(d);
-  viewY=d.getFullYear();viewM=d.getMonth(); // 视图跟随选中日期（如 Home 从别月回今天），否则选中日不在网格内、无高亮也无焦点格
-  readout.innerHTML=`已选 <b>${fmt(d)}</b>${sameDay(d,today)?'（今天）':''}。`;
+  viewY=d.getFullYear();viewM=d.getMonth();
+  showDate(selected);
   render(0,()=>restoreGridFocus(focus));
 }
 function moveFocus(delta){
@@ -189,5 +212,6 @@ gridEl.addEventListener('keydown',e=>{
 });
 prevEl.addEventListener('click',()=>shiftMonth(-1));
 nextEl.addEventListener('click',()=>shiftMonth(1));
+showDate(today);
 render(0);
 </script></body></html>

@@ -8,22 +8,32 @@
 /* TUNING
    主题：暖纸底 + 深蓝主色 + 橙色警示；时段状态用文字 + 纹理双表达（约满斜纹、我的订单实心勾、太晚灰显），
    装载率进度条超载变红并配文字说明，不只靠颜色。
-   布局阈值：>1020px 估价区 + 右侧试算/订单栏；<1020 单列堆叠，时段表横向滚动。
+   布局阈值：>880px 估价区 + 右侧试算/订单栏，窄屏单列堆叠，时段表横向滚动。
    可调交互：物品体积重量在脚本顶部 ITEMS，车型容量与起步价在 VEHICLES，楼层/里程费率与取消阶梯在 PARAMS。
 */
-:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#232a33;--muted:#515a65;--line:#e0dacf;--accent:#1d4e89;--accent-soft:#e3edf7;--warn:#91400b;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#246540;--radius:16px}
+:root{--bg:#f4f5f6;--panel:#fff;--ink:#232a33;--muted:#515a65;--line:#d9dfe4;--accent:#1d4e89;--accent-soft:#e3edf7;--warn:#91400b;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#246540;--radius:10px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:80ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+h1{font-size:clamp(25px,3.3vw,34px);margin:0;letter-spacing:-.035em}
+.lede{color:var(--muted);margin:4px 0 20px;font-size:13px}
+.freight{background:#fff7e7;border:1px solid #e2d6bf;display:grid;grid-template-columns:minmax(225px,.85fr) 1.3fr;align-items:center;gap:16px 44px;padding:24px clamp(16px,4vw,48px);border-radius:var(--radius);margin-bottom:20px}
+#truckView .transport{display:block;width:min(100%,280px);margin:auto}
+#truckView{padding-bottom:10px;border-bottom:2px solid #9e8662}
+#vehicleEstimate{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:10px;justify-content:center;font-size:14px;color:#58472e}
+#vehicleEstimate b{font-size:21px;color:var(--ink)}
+#loadHint{margin-top:15px;color:#55432e}
+@media(max-width:670px){.freight{grid-template-columns:minmax(0,1fr);padding:16px;gap:8px}#truckView .transport{max-width:175px}#truckView{padding:0}main{padding:16px 12px}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
-.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
-.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}
-.item.on{border-color:var(--accent);background:var(--accent-soft)}
+.items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr));gap:0 20px}
+.item{border:0;border-bottom:1px solid var(--line);padding:12px 4px;background:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item.on b{color:var(--accent)}
+.item .stepper{background:#f3f5f8;border-radius:9px;padding:3px}
+.item .stepper button{height:36px;width:36px;font-size:19px;color:var(--accent)}
+@media(any-pointer:coarse){.item .stepper button{width:44px;height:44px}}
 .item b{font-size:14px;display:block}
 .item span{color:var(--muted);font-size:12px}
 .stepper{display:inline-flex;align-items:center;gap:7px;flex:none}
@@ -132,7 +142,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
 table.slots{min-width:550px}
@@ -162,19 +172,23 @@ table.slots th{white-space:nowrap}
 </head>
 <body>
 <main>
-  <h1>搬家服务 · 物品估价、车辆调度与搬运进度</h1>
-  <p class="lede">虚构搬家服务演示：增减家具和纸箱，系统按体积和重量推荐最小可用车型。手动选车后可看还能装多少箱。他人预约由本地脚本模拟，不真下单、不联网、不保存。</p>
-  <div class="layout">
+  <h1>搬家装载估算</h1>
+  <p class="lede">清点物品，比较车厢余量和搬运费。车辆、计价和他人预约仅为本地模拟。</p>
+  <section class="freight" aria-label="当前车辆与装载情况">
+    <div><div id="truckView"></div><div id="vehicleEstimate"></div></div>
     <div>
-      <section class="panel" aria-labelledby="items-h">
-        <h2 id="items-h">1 · 物品清单</h2>
-        <div class="items" id="itemGrid"></div>
-        <h3>装载估算</h3>
         <p class="hint" id="loadBarText"></p>
         <div class="loadbar" id="loadBar" role="progressbar" aria-label="所选车型容积占用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill"></i></div>
         <p class="hint" id="weightBarText"></p>
         <div class="loadbar" id="weightBar" role="progressbar" aria-label="所选车型载重占用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <p class="hint" id="loadHint"></p>
+    </div>
+  </section>
+  <div class="layout">
+    <div>
+      <section class="panel" aria-labelledby="items-h">
+        <h2 id="items-h">1 · 物品清单</h2>
+        <div class="items" id="itemGrid"></div>
       </section>
 
       <section class="panel" aria-labelledby="vehicle-h">
@@ -513,7 +527,7 @@ function advanceClock(hours){
 }
 /* 渲染 */
 // 车身是四种车型的图例，容量与载重在下方按数据分别计算。
-function vehicleIcon(v){
+function vehicleIcon(v,ratio){
   const van=v.id.startsWith("van"),long=v.id.endsWith("l"),short=v.id==="van-s";
   const rear=short?37:van?24:long?4:16,top=short?20:van?15:long?4:10;
   let body;
@@ -528,6 +542,13 @@ function vehicleIcon(v){
       '<path fill="#cfe4ed" d="M92 25h10l6 10H92Z"/>'+
       '<path d="M'+(rear+6)+' '+(top+5)+'V40H78V'+(top+5)+'Z" stroke="#b57233" fill="none"/>'+
       '<path d="M37 27h26m-6-6 6 6-6 6" fill="none" stroke="#814621" stroke-width="3"/>';
+  }
+  if(ratio!=null){
+    const x=rear+5,y=top+5,w=80-rear,h=(van?36:41)-y;
+    const used=Math.min(1,ratio)*w;
+    body+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff7e7"/>'+
+      '<rect x="'+x+'" y="'+y+'" width="'+used+'" height="'+h+'" fill="'+(ratio>1?'#b83826':'#e79b33')+'"/>'+
+      [1,2,3].map(n=>'<path d="M'+(x+w*n/4)+' '+y+'v'+h+'" stroke="#ba8845" stroke-width=".6"/>').join('');
   }
   const tires=long?[17,35,104]:[rear+14,104];
   return '<svg class="transport" viewBox="0 0 126 60" aria-hidden="true">'+body+
@@ -552,6 +573,7 @@ function renderItems(){
       '<button type="button" data-item="'+item.id+'" data-delta="1" aria-label="增加'+item.name+'" '+(qty>=item.max?'disabled':'')+'>＋</button></span></div>';
   }).join('');
   const info=overloadInfo();
+  $("truckView").innerHTML=vehicleIcon(info.vehicle,info.volume/info.vehicle.capacityM3);
   showLoad("loadBar",info.volume,info.vehicle.capacityM3,"m³","容积");
   showLoad("weightBar",info.weight,info.vehicle.capacityKg,"kg","载重");
   $("followRecommendation").setAttribute("aria-pressed",String(!state.vehicleId));
@@ -616,6 +638,7 @@ function renderSlots(){
 }
 function renderQuote(){
   const quote=computeQuote(),blocker=orderBlocker();
+  $('vehicleEstimate').innerHTML=itemCount()?'<b>'+vehicleOf().name+'</b><span>'+(blocker?'已超载 · 请调整清单':(state.vehicleId?'手选':'推荐')+' · 预估 '+formatMoney(quote.totalCents))+'</span>':'等待添加物品';
   $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+blocker+'</div>':'';
   $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>'+

@@ -5,7 +5,7 @@
 - 设计参考：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的表单与状态反馈方向。Carbon Patterns 说明模式通常由多个组件组合解决一个用户需求；Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式。实施前实际打开官方模式总览页核实。
 - 上游：carbon-design-system/carbon（IBM），Apache-2.0；复用已注册参考项目 `ref-carbon-design-system`。
 - 方式：独立重实现，未复制 Carbon 源码或图标，未引入依赖。家电、师傅、价格与预约均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不真下单、不联网、不保存。页面页脚保留署名与原链接。
-- 安全边界：自检仅为交互演示，不能替代专业检测；页面显著提示涉及拆机、电路、燃气与高空作业请勿自行操作，焦糊味、漏电、漏气时先断电/关阀并远离。
+- 安全边界：自检仅为交互演示，不能替代专业检测；页面显著提示涉及拆机、电路、燃气与高空作业请勿自行操作。自检仅使用已观察到的现象。
 
 ## 状态模型
 

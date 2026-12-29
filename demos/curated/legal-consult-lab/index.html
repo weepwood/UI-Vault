@@ -8,19 +8,31 @@
 /* TUNING
    主题：暖纸底 + 藏青主色 + 金色点缀；时段状态用文字 + 纹理双表达（已约斜纹、我的预约实心勾、已过灰显），
    文书阶段用圆点 + 文字双表达，不只靠颜色。
-   布局阈值：>1020px 律师/预约区 + 右侧试算/订单栏；<1020 单列堆叠，时段表横向滚动。
+   布局阈值：>895px 律师/预约区 + 右侧试算/订单栏，窄屏单列堆叠，时段表横向滚动。
    可调交互：律师名录与费率在脚本顶部 LAWYERS，咨询方式系数在 MODES，时长档位折扣在 DURATIONS，
    文书类型与材料清单在 DOC_TYPES，取消阶梯在 PARAMS。
 */
-:root{--bg:#f2f0ea;--panel:#fffdf8;--ink:#22262e;--muted:#4e5767;--line:#ddd8cc;--accent:#2b3a55;--accent-soft:#e6eaf1;--gold:#815b1d;--warn:#94410a;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:16px}
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#22262e;--muted:#4e5767;--line:#ddd8cc;--accent:#2b3a55;--accent-soft:#e6eaf1;--gold:#815b1d;--warn:#94410a;--warn-soft:#fdf3e0;--bad:#b3261e;--bad-soft:#fdecea;--ok:#2e7d4f;--radius:7px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:82ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+header{display:flex;gap:16px 32px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:6px 20px;border-bottom:3px double var(--accent);margin-bottom:20px}
+h1{font:700 clamp(26px,3.4vw,36px)/1.3 "Songti SC",serif;margin:0;color:var(--accent)}
+.lede{font-size:13px;color:var(--muted);margin:0;max-width:38em}
+.appointment{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;border-left:4px solid #bd9656;padding:16px 20px;background:var(--accent);color:white;margin:0 0 22px}
+.appointment b{font:700 21px/1.5 "Songti SC",serif}
+.appointment span{font-size:14px;color:#e1e7f0}
+.appointment strong{margin-left:auto;font-size:24px;font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:24px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
-.panel h2{font-size:16px;margin:0 0 12px}
+.panel h2{font:700 19px/1.5 "Songti SC",serif;color:var(--accent);margin:0 0 16px}
+.panel[aria-labelledby="lawyer-h"]{padding:2px;background:none;border:0}
+#fieldChips{gap:4px}
+#fieldChips .chip{border-radius:4px}
+.lawyer .details{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;flex:1;align-items:center}
+.details span.firm{grid-column:1/-1}
+@media(max-width:520px){.lawyer .details{grid-template-columns:1fr}.appointment{gap:4px 16px;padding:12px}.appointment strong{margin:0}.appointment span{flex-basis:100%}}
+
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #yearsChips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
@@ -28,14 +40,15 @@ h1{font-size:26px;margin:0 0 6px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 select{font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:44px;max-width:100%;color:var(--ink)}
-.lawyers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px}
-.lawyer{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;display:flex;gap:12px;align-items:flex-start}
-.lawyer[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.avatar{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
-.lawyer b{display:block;font-size:15px}
-.lawyer span{color:var(--muted);font-size:12px;display:block}
-.lawyer .price{color:var(--gold);font-weight:700;font-size:13px;margin-top:3px}
-.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--gold);color:#fff;margin-left:6px;vertical-align:1px}
+.lawyers{display:grid;grid-template-columns:minmax(0,1fr);margin-top:18px;border-top:1px solid var(--line)}
+.lawyer{display:flex;gap:16px;align-items:center;padding:14px;background:var(--panel);border:0;border-bottom:1px solid var(--line);font:inherit;text-align:left;cursor:pointer}
+.lawyer[aria-pressed="true"]{background:#edf1f6;box-shadow:inset 4px 0 var(--accent)}
+.lawyer .avatar{width:48px;height:52px;flex:none;display:grid;place-items:center;font:600 24px/1 "Songti SC",serif;color:var(--accent);border:1px solid #bbc2cc;border-radius:22px 22px 4px 4px}
+.lawyer[aria-pressed="true"] .avatar{color:white;background:var(--accent);border-color:var(--accent)}
+.lawyer b{display:block;font-size:17px;color:var(--ink)}
+.lawyer span{color:var(--muted);font-size:13px;display:block}
+.lawyer .price{color:var(--gold);font-weight:700;font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:3px;padding:1px 8px;background:var(--gold);color:#fff;margin-left:6px;vertical-align:1px}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);margin-top:12px;background:#fff}
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .option{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left}
@@ -121,7 +134,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:895px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .scroll{scroll-padding-inline:8px;overscroll-behavior-inline:contain}
 table.slots{min-width:550px}
@@ -148,12 +161,13 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <main>
-  <h1>在线法律咨询 · 律师筛选、咨询时段与文书进度</h1>
-  <p class="lede">虚构法律服务演示：按领域、执业年限与评分筛选律师，咨询方式与时长档位实时试算（整数分），选日期时段预约后模拟咨询与文书起草进度（材料清单勾选、初稿/修订/定稿），改期取消按距开始时长判定。时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；律师与费用均为虚构，<b>不构成法律意见</b>，不真咨询、不联网、不保存。</p>
+  <header><h1>法律咨询预约</h1>
+  <p class="lede">律师与报价为虚构示例，预约仅在本地模拟。<b>不构成法律意见。</b></p></header>
+  <div class="appointment" id="appointment" role="group" aria-label="当前咨询方案"></div>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="lawyer-h">
-        <h2 id="lawyer-h">1 · 选择律师</h2>
+        <h2 id="lawyer-h">律师名录</h2>
         <div class="chips" id="fieldChips" role="group" aria-label="执业领域"></div>
         <div class="chips" style="margin-top:10px">
           <span class="cap">执业年限</span>
@@ -166,12 +180,12 @@ input:disabled{opacity:.6;cursor:not-allowed}
             <option value="price">价格最低</option>
           </select>
         </div>
-        <div class="lawyers" id="lawyerGrid"></div>
         <p class="hint" id="lawyerHint"></p>
+        <div class="lawyers" id="lawyerGrid"></div>
       </section>
 
       <section class="panel" aria-labelledby="mode-h">
-        <h2 id="mode-h">2 · 咨询方式与时长</h2>
+        <h2 id="mode-h">咨询方案</h2>
         <div class="options" id="modeGrid" role="group" aria-label="咨询方式"></div>
         <h3>时长档位</h3>
         <div class="options" id="durationGrid" role="group" aria-label="咨询时长"></div>
@@ -180,7 +194,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
       </section>
 
       <section class="panel" aria-labelledby="slot-h">
-        <h2 id="slot-h">3 · 预约日期与时段</h2>
+        <h2 id="slot-h">选择咨询时间</h2>
         <p class="hint" id="slotHint"></p>
         <div class="scroll"><table class="slots" id="slotTable" aria-label="未来五天可预约时段"></table></div>
         <div class="row" style="margin-top:10px">
@@ -492,9 +506,9 @@ function renderLawyers(){
   $('lawyerGrid').innerHTML=list.length?list.map(l=>{
     const top=l.rating>=4.9&&l.years>=10;
     return '<button type="button" class="lawyer" data-lawyer="'+l.id+'" aria-pressed="'+(state.lawyerId===l.id)+'">'+
-      '<span class="avatar" aria-hidden="true">'+l.name[0]+'</span><span><b>'+l.name+(top?'<span class="tag">资深</span>':'')+'</b>'+
-      '<span>'+l.field+' · 执业 '+l.years+' 年 · 评分 '+l.rating+' · 已咨询 '+l.cases+' 次</span>'+
-      '<span>'+l.firm+'</span><span class="price">'+formatMoney(l.rateCents)+' / 30 分钟起</span></span></button>';
+      '<span class="avatar" aria-hidden="true">'+l.name[0]+'</span><span class="details"><b>'+l.name+(top?'<span class="tag">资深</span>':'')+'</b>'+
+      '<span class="price">'+formatMoney(l.rateCents)+' / 30 分钟</span><span class="firm">'+l.field+' · 执业 '+l.years+' 年 · 评分 '+l.rating+' · 已咨询 '+l.cases+' 次</span>'+
+      '<span class="firm">'+l.firm+(state.lawyerId===l.id?' · 已选':'')+'</span></span></button>';
   }).join(''):'<div class="empty">该筛选下暂无律师，试着放宽领域或年限。</div>';
   const selected=lawyerOf();
   $('lawyerHint').textContent='共 '+list.length+' 位律师；当前所选 '+selected.name+'（'+selected.field+'）'+
@@ -524,6 +538,7 @@ function renderSlots(){
 }
 function renderQuote(){
   const quote=computeQuote();
+  $('appointment').innerHTML='<b>'+lawyerOf().name+' 律师</b><span>'+lawyerOf().field+'　'+modeOf().name+' · '+state.minutes+' 分钟'+(quote.docCents?' · '+docOf().name:'')+'</span><strong>'+formatMoney(quote.totalCents)+'</strong>';
   $('quoteList').innerHTML=quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join('')+
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
   const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';

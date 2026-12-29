@@ -15,10 +15,20 @@
 :root{--bg:#eef6f1;--panel:#fbfffc;--ink:#1f3329;--muted:#4b6054;--line:#d7e6dc;--accent:#0f766e;--accent-dark:#0b5a54;--accent-soft:#dff2ec;--amber:#9a5a12;--amber-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:94ch}
-.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+main{max-width:1260px;margin:0 auto;padding:clamp(12px,2.6vw,32px)}
+h1{font-size:26px;margin:0 0 4px}
+.lede{color:var(--muted);margin:0 0 18px;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.panel[aria-labelledby="h-pet"]{background:#fff}
+.filters{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;align-items:center}
+.filters h3{margin:0;color:var(--muted);font-size:13px}
+#petOptions{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#petOptions b{font-size:16px}
+#petOptions button{min-height:106px;color:var(--ink);padding:16px}
+#petOptions button[aria-pressed="true"]{background:#d5f0e6}
+.record-heading{margin-top:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.record-heading h3{margin:0;font-size:16px}
+.record-heading span{font-size:12px;color:var(--muted)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -31,8 +41,15 @@ h1{font-size:26px;margin:0 0 6px}
 .option b{display:block;font-size:14px}
 .option span{color:var(--muted);font-size:12px;display:block}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
-.vaccines{list-style:none;margin:10px 0 0;padding:0}
-.vaccines li{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px}
+.vaccines{list-style:none;margin:10px 0 0;padding:0;border-block:1px solid var(--line)}
+.vaccines li{display:grid;grid-template-columns:120px minmax(0,1fr) 115px;gap:12px;align-items:center;padding:13px 0;font-size:13px}
+.vaccines li+li{border-top:1px solid #e8f0ea}
+.vaccines .badge{justify-self:end}
+.date-track{position:relative;display:block;height:6px;border-radius:4px;background:linear-gradient(to right,#f4ceca 0 22%,#f4d696 22% 48%,#b9e1d5 48%)}
+.date-track::before{content:"";position:absolute;left:22%;top:-5px;height:16px;width:1px;background:#53665b}
+.date-track::after{content:"";position:absolute;left:var(--position);top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid #fff;background:#116557;border-radius:50%;box-shadow:0 0 0 1px #116557}
+.date-track.overdue::after{background:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.date-track.soon::after{background:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 .vaccines b{display:block;font-size:14px}
 .vaccines span{color:var(--muted);font-size:12px}
 .badge{flex:none;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff}
@@ -107,19 +124,31 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #h-order:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .slot.full:disabled{color:var(--muted);opacity:1;cursor:default}
-.portrait{width:56px;height:56px;float:right;margin-left:6px}
+.portrait{width:clamp(65px,7vw,86px);height:auto;float:left;margin-right:12px}
+@media(max-width:760px){
+ #petOptions{gap:6px}
+ #petOptions button{padding:10px 4px;text-align:center}
+ #petOptions b{font-size:13px}
+ .portrait{display:block;float:none;margin:0 auto 8px;width:min(62px,100%)}
+ .vaccines li{grid-template-columns:minmax(76px,1fr) minmax(40px,2fr) auto;gap:8px}
+ .vaccines .badge{padding-inline:6px}
+ .filters{display:block}
+ .filters h3{margin:12px 0 5px}
+ .panel{padding:12px}
+}
 [data-pet] span{line-height:1.6;text-wrap:pretty}
 </style>
 </head>
 <body>
 <main>
-<h1>宠物医疗 · 医院医生筛选、就诊预约与疫苗提醒</h1>
-<p class="lede">虚构演示：选宠物查看疫苗记录推导的到期状态，按科室、距离与排序筛选医院医生，选就诊类型与附加项试算费用，预约日期时段后模拟候诊、就诊与完成；疫苗就诊完成会更新到期记录。宠物、医院、医生、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；本页不作诊断与用药建议，不真预约、不联网、不保存。宠物不适请及时线下就医。</p>
+<h1>宠物门诊预约</h1>
+<p class="lede">查看档案，选择医生与时段。提醒和就诊全程模拟，记录均为虚构，不提供诊断或用药建议。</p>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-pet">
-<h2 id="h-pet">1 · 宠物档案与疫苗记录</h2>
+<h2 id="h-pet">为谁预约？</h2>
 <div class="options" id="petOptions"></div>
+<div class="record-heading"><h3 id="recordsTitle">记录到期时间</h3><span id="recordScale"></span></div>
 <ul class="vaccines" id="vaccineList"></ul>
 <div class="row">
 <button class="act" id="reminderBtn" type="button" aria-pressed="true">疫苗到期提醒：已开启</button>
@@ -127,25 +156,27 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-doc">
-<h2 id="h-doc">2 · 医院医生筛选</h2>
+<h2 id="h-doc">选择门诊医生</h2>
+<div class="filters">
 <h3>科室</h3>
 <div class="chips" id="deptChips" role="group" aria-label="科室筛选"></div>
 <h3>距离上限</h3>
 <div class="chips" id="distanceChips" role="group" aria-label="距离上限"></div>
 <h3>排序</h3>
 <div class="chips" id="sortChips" role="group" aria-label="排序方式"></div>
+</div>
 <div class="options" id="doctorOptions" style="margin-top:12px"></div>
 <p class="hint" id="doctorHint"></p>
 </section>
 <section class="panel" aria-labelledby="h-visit">
-<h2 id="h-visit">3 · 就诊类型与附加项</h2>
+<h2 id="h-visit">就诊类型与附加项</h2>
 <div class="options" id="visitOptions"></div>
 <h3>附加项（可选）</h3>
 <div class="chips" id="addonChips" role="group" aria-label="附加项"></div>
 <p class="hint" id="visitHint"></p>
 </section>
 <section class="panel" aria-labelledby="h-slots">
-<h2 id="h-slots">4 · 就诊日期与时段</h2>
+<h2 id="h-slots">就诊日期与时段</h2>
 <div class="chips" id="dateChips" role="group" aria-label="就诊日期"></div>
 <div class="slots" id="slotGrid" role="group" aria-labelledby="h-slots" style="margin-top:10px"></div>
 <div class="row">
@@ -158,7 +189,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div>
 <section class="panel" aria-labelledby="h-quote">
-<h2 id="h-quote">试算</h2>
+<h2 id="h-quote">预约明细</h2>
+<p id="visitRecap" class="hint"></p>
 <div id="quoteBanner"></div>
 <ul class="quote" id="quoteList"></ul>
 <div class="row">
@@ -437,9 +469,16 @@ function renderPets(){
   return '<button type="button" class="option" aria-pressed="'+(p.id===state.petId)+'" data-pet="'+p.id+'">'+petPortrait(p.id)+'<b>'+escapeHtml(p.name)+' · '+p.species+'</b><span>'+p.age+' · '+p.weightKg+' kg<br>'+(due?due+' 项疫苗需留意':'暂无疫苗提醒')+'</span></button>';
  }).join('');
  document.querySelectorAll('[data-pet]').forEach(el=>el.addEventListener('click',()=>selectPet(el.dataset.pet)));
- $('vaccineList').innerHTML=vaccineItems().map(item=>{
-  const s=vaccineStatus(item);
-  return '<li><div><b>'+escapeHtml(item.name)+'</b><span>'+(item.id==='deworm'?'单列记录 · 不计入疫苗提醒':'疫苗演示记录')+' · 阈值 '+PARAMS.soonDays+' 天内为临近到期</span></div><span class="badge '+s.code+'">'+s.label+'</span></li>';
+ $('recordsTitle').textContent=petOf().name+' · 档案到期时间';
+ $('recordScale').textContent='竖线为今天，右侧依次为 '+PARAMS.soonDays+' 天内和更晚';
+ const entries=vaccineItems().map(item=>({item,status:vaccineStatus(item)}));
+ const maxDays=Math.max(90,...entries.map(e=>e.status.daysLeft));
+ $('vaccineList').innerHTML=entries.map(({item,status:s})=>{
+  const position=s.daysLeft<0?Math.max(4,22+s.daysLeft*0.6):
+    s.daysLeft<=PARAMS.soonDays?22+26*s.daysLeft/PARAMS.soonDays:48+48*(s.daysLeft-PARAMS.soonDays)/(maxDays-PARAMS.soonDays);
+  return '<li><div><b>'+escapeHtml(item.name)+'</b>'+(item.id==='deworm'?'<span>不计入提醒</span>':'')+'</div>'+
+    '<i aria-hidden="true" class="date-track '+s.code+'" style="--position:'+position+'%"></i>'+
+    '<span class="badge '+s.code+'">'+s.label+'</span></li>';
  }).join('');
  const on=state.reminders[state.petId];
  $('reminderBtn').setAttribute('aria-pressed',String(on));
@@ -491,6 +530,7 @@ function renderSlots(){
  $('clockHint').textContent='模拟时钟：第 '+(clockDays()+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
 }
 function renderQuote(){
+ $('visitRecap').textContent=petOf().name+' · '+doctorOf().name+' · '+dateLabel(state.day)+(state.slotHour==null?' · 待选时段':' '+state.slotHour+':00');
  const q=computeQuote();const blocker=orderBlocker();
  $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约：'+escapeHtml(petOf().name)+' · '+visitOf().name+'，'+dateLabel(state.day)+' '+state.slotHour+':00，'+escapeHtml(doctorOf().name)+'。</div>';
  $('quoteList').innerHTML=q.lines.map(l=>'<li><span>'+escapeHtml(l.label)+(l.sub?'<span class="sub"> '+escapeHtml(l.sub)+'</span>':'')+'</span><span>'+formatMoney(l.cents)+'</span></li>').join('')

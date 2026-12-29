@@ -15,9 +15,18 @@
 :root{--bg:#f4f2ea;--panel:#fffefa;--ink:#29332f;--muted:#505e56;--line:#d9ddd2;--accent:#17705f;--accent-dark:#0f5548;--accent-soft:#e0f0ea;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
+main{max-width:1260px;margin:0 auto;padding:clamp(12px,2.5vw,32px)}
+h1{font-size:28px;margin:0 0 4px}
+.lede{color:var(--muted);margin:0 0 18px;font-size:13px}
+.estimate{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2.4fr) auto;gap:12px 28px;align-items:center;margin-bottom:18px;padding:20px 22px;color:#fff;background:#12483f;border-radius:16px;font-size:13px}
+.estimate .duration{display:block;font-weight:700;font-size:23px;font-variant-numeric:tabular-nums}
+.estimate .duration span{font-size:14px;font-weight:450}
+.duration-chart{height:10px;display:flex;gap:4px;border-radius:6px;overflow:hidden;margin:0 0 10px}
+.duration-chart i{height:100%;background:var(--color)}
+.duration-key{display:flex;gap:6px 16px;flex-wrap:wrap}
+.duration-key span::before{content:"";display:inline-block;width:8px;height:8px;background:var(--color);border-radius:50%;margin-right:6px}
+.estimate .act{min-height:44px;color:#12483f;background:#f7ecd2;border:0;font-weight:600}
+.estimate .act:focus-visible{outline-color:#fff}
 .layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
@@ -79,8 +88,10 @@ td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 tr.total td{border-bottom:none;font-weight:700;font-size:15px}
 .meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
 .meter i{display:block;height:100%;background:var(--accent)}
-.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.task{border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:left}
+.tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.task{display:flex;align-items:center;min-height:44px;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px;cursor:pointer;font:inherit;font-size:12px;text-align:left;color:var(--ink);background:#fff}
+.task span{box-sizing:border-box;flex:none;border-radius:4px;width:17px;height:17px;border:1px solid #7c958d;text-align:center}
+.task[aria-pressed="true"] span{font-size:12px;line-height:15px;background:#fff;border-color:var(--accent)}
 .task b{display:block;font-size:13px}
 .task span{color:var(--muted)}
 .task[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -99,7 +110,22 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-.portrait{width:64px;height:64px;float:right;margin:0 0 5px 7px}
+.portrait{display:block;width:min(96px,90%);height:auto;margin:0 auto 8px}
+#pets{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#pets button{text-align:center;color:var(--ink)}
+#pets button b{font-size:17px}
+#pets .option[aria-pressed="true"]{background:#e7f2df}
+@media(max-width:680px){
+ .estimate{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px}
+ .estimate>div:nth-child(2){grid-column:1/-1;grid-row:2}
+ .estimate .duration{font-size:20px}
+ .panel{padding:12px}
+ #pets{gap:6px}
+ #pets .option{padding:10px 4px}
+ #pets .option b{font-size:13px}
+ .portrait{width:min(64px,92%)}
+ .tasks{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 [data-pet] span:last-child{clear:both;padding-top:8px;text-wrap:pretty}
 [data-pet] span:first-of-type{line-height:1.65}
 [data-package]:disabled,.slot:disabled{opacity:1;cursor:default}
@@ -109,15 +135,20 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线宠物美容 · 门店美容师筛选、造型选择与洗护进度</h1>
-<p class="lede">虚构演示：宠物、门店、美容师、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不作诊断与用药建议，不真预约、不联网、不保存。先选宠物档案推导洗护时长与基础价，再选造型套餐、美容师与时段，预约后模拟洗护五阶段进度。</p>
+<h1>宠物洗护预约</h1>
+<p class="lede">根据宠物、套餐和附加项估算洗护时长。门店、占位和洗护进度均为本地模拟。</p>
+<section class="estimate" aria-label="本次洗护时长试算">
+<div id="service-time"></div>
+<div id="time-split"></div>
+<button class="act" id="jump-time" type="button">查看时段 ↓</button>
+</section>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-pet">
 <h2 id="h-pet">1 · 选宠物档案</h2>
 <div class="options" id="pets"></div>
 <p class="hint" id="pet-hint"></p>
-<h3>护理备注（演示勾选）</h3>
+<h3>交接给美容师</h3>
 <div id="care-area"></div>
 <p class="hint">备注按虚构宠物分别保留，预约后写入交接单。之后修改只影响下次预约。</p>
 </section>
@@ -312,8 +343,8 @@ function petPortrait(id){
     '<path fill="none" stroke="#382934" stroke-width="1.4" stroke-linecap="round" d="M36 44v2q-3 6-7 2m7-2q3 6 7 2"/>'+
     '<g fill="white"><circle cx="25" cy="33" r="1"/><circle cx="45" cy="33" r="1"/></g></svg>';
 }
-function renderPets(){$("pets").innerHTML=PETS.map(p=>{const est=baseEstimate(p);return '<button type="button" class="option" aria-pressed="'+(state.petId===p.id)+'" data-pet="'+p.id+'">'+petPortrait(p.id)+'<b>'+escapeHtml(p.name)+" · "+p.species+"</b><span>"+escapeHtml(p.breed)+"<br>"+p.weightKg+" kg · "+p.coat+"</span><span>"+escapeHtml(p.note)+" · 基础约 "+est.minutes+" 分钟 / "+formatMoney(est.cents)+"</span></button>";}).join("");document.querySelectorAll("[data-pet]").forEach(b=>b.addEventListener("click",()=>selectPet(b.dataset.pet)));const pet=petById(state.petId);const est=baseEstimate(pet);$("pet-hint").textContent="当前宠物："+pet.name+"（"+pet.species+"，"+est.weightLabel+"，"+pet.coat+"），基础洗护约 "+est.minutes+" 分钟、"+formatMoney(est.cents)+"；套餐与附加项会在右侧试算中叠加。";}
-function renderCare(){const p=careProgress();let html='<p class="hint">'+escapeHtml(petById(state.petId).name)+'已勾选 '+p.done+"/"+p.total+' 项护理备注，预约时会冻结到订单交接单（演示）。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="护理备注勾选进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';CARE_NOTES.forEach((name,i)=>{const done=careForPet().has(i);html+='<button type="button" class="task" aria-pressed="'+done+'" data-care="'+i+'"><b>'+escapeHtml(name)+"</b><span>"+(done?"已备注":"未备注")+"</span></button>";});html+="</div>";$("care-area").innerHTML=html;document.querySelectorAll("[data-care]").forEach(b=>b.addEventListener("click",()=>toggleCareNote(Number(b.dataset.care))));}
+function renderPets(){$("pets").innerHTML=PETS.map(p=>{const est=baseEstimate(p);return '<button type="button" class="option" aria-pressed="'+(state.petId===p.id)+'" data-pet="'+p.id+'">'+petPortrait(p.id)+'<b>'+escapeHtml(p.name)+" · "+p.species+"</b><span>"+escapeHtml(p.breed)+"<br>"+p.weightKg+" kg · "+p.coat+"</span><span>约 "+est.minutes+" 分钟</span></button>";}).join("");document.querySelectorAll("[data-pet]").forEach(b=>b.addEventListener("click",()=>selectPet(b.dataset.pet)));const pet=petById(state.petId);const est=baseEstimate(pet);$("pet-hint").textContent=pet.name+" · "+pet.note+"。基础价 "+formatMoney(est.cents)+"，套餐按基础价乘倍率计费。";}
+function renderCare(){const p=careProgress();let html='<p class="hint">'+escapeHtml(petById(state.petId).name)+'已备注 '+p.done+"/"+p.total+' 项。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="护理备注勾选进度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';CARE_NOTES.forEach((name,i)=>{const done=careForPet().has(i);html+='<button type="button" class="task" aria-pressed="'+done+'" data-care="'+i+'"><span aria-hidden="true">'+(done?'✓':'')+'</span><b>'+escapeHtml(name)+"</b></button>";});html+="</div>";$("care-area").innerHTML=html;document.querySelectorAll("[data-care]").forEach(b=>b.addEventListener("click",()=>toggleCareNote(Number(b.dataset.care))));}
 function renderGroomers(){$("store-chips").innerHTML=STORES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.store===s)+'" data-store="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-store]").forEach(b=>b.addEventListener("click",()=>setStore(b.dataset.store)));const pet=petById(state.petId);const list=sortGroomers(filterGroomers());$("groomers").innerHTML=list.length?list.map(g=>'<button type="button" class="option" aria-pressed="'+(state.groomerId===g.id)+'" data-groomer="'+g.id+'"><b>'+escapeHtml(g.name)+" · "+g.store+"</b><span>擅长"+g.specialty+" · 评分 "+g.rating.toFixed(1)+" · "+g.distanceKm+"km · 已洗护 "+g.jobs+" 单</span><span>"+escapeHtml(g.note)+" · 服务费 "+Math.round(g.feeRate*100)+"%"+(specialtyFits(g,pet)?"":" · 与当前宠物不匹配")+"</span></button>").join(""):'<p class="hint">没有符合筛选的美容师，请放宽条件。</p>';document.querySelectorAll("[data-groomer]").forEach(b=>b.addEventListener("click",()=>selectGroomer(b.dataset.groomer)));const cur=groomerById(state.groomerId);$("groomer-hint").textContent="当前选择："+cur.name+"（"+cur.store+"，擅长"+cur.specialty+"）"+(list.some(g=>g.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。")+(specialtyFits(cur,pet)?"":"；与"+pet.name+"物种不匹配，预约将被拦截。");}
 function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'" '+(p.id==="styling"&&petById(state.petId).species==="猫"?"disabled":"")+'><b>'+p.name+"</b><span>"+p.note+" · 基础价 ×"+p.factor+(p.extraMinutes?" · +"+p.extraMinutes+" 分钟":"")+"</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));$("transports").innerHTML=TRANSPORTS.map(t=>'<button type="button" class="chip" aria-pressed="'+(state.transportId===t.id)+'" data-transport="'+t.id+'">'+t.name+(t.cents?" +"+formatMoney(t.cents):" 免费")+"</button>").join("");document.querySelectorAll("[data-transport]").forEach(b=>b.addEventListener("click",()=>selectTransport(b.dataset.transport)));}
 function renderSlots(){
@@ -350,6 +381,17 @@ function renderSlots(){
   if(!selected)state.slotKey=null;
   const entry=selected||available;
   if(entry)entry.tabIndex=0;
+  $("jump-time").disabled=!entry;
+  $("jump-time").textContent=selected?"查看已选时段 ↓":available?"查看时段 ↓":"暂无空档";
+  $("jump-time").onclick=entry?()=>{entry.focus();entry.scrollIntoView({block:"center"});}:null;
+}
+function renderDuration(){
+  const pet=petById(state.petId),q=computeQuote();
+  const coat=coatBand(pet).minutes,weight=weightBand(pet).minutes,pkg=packageById(state.packageId).extraMinutes;
+  const parts=[["洗护",q.baseMinutes-coat-weight,"#a4e1ce"],["体重",weight,"#ffd994"],["毛发",coat,"#eba692"],["套餐",pkg,"#cec5ff"],["附加项",q.minutes-q.baseMinutes-pkg,"#e4ed92"]].filter(part=>part[1]>0);
+  $("service-time").innerHTML=escapeHtml(pet.name)+" · "+escapeHtml(packageById(state.packageId).name)+'<b class="duration">'+q.minutes+' 分钟 <span>'+formatMoney(q.totalCents)+'</span></b>';
+  $("time-split").innerHTML='<div class="duration-chart" aria-hidden="true">'+parts.map(([,n,c])=>'<i style="--color:'+c+';flex:'+n+'"></i>').join('')+'</div>'+
+    '<div class="duration-key">'+parts.map(([title,n,c])=>'<span style="--color:'+c+'">'+title+' '+n+' 分</span>').join('')+'</div>';
 }
 function renderQuote(){const q=computeQuote();const pet=petById(state.petId);const groomer=groomerById(state.groomerId);const pkg=packageById(state.packageId);let rows="<tr><td>基础价参考（"+escapeHtml(pet.name)+" "+pet.species+" "+baseEstimate(pet).weightLabel+" "+pet.coat+"）</td><td>"+formatMoney(q.baseCents)+"<br>已含在套餐内</td></tr><tr><td>"+pkg.name+"套餐（含基础价 ×"+pkg.factor+"）</td><td>"+formatMoney(q.packageCents)+"</td></tr>";if(q.groomerFeeCents)rows+="<tr><td>美容师服务费（"+escapeHtml(groomer.name)+" "+Math.round(groomer.feeRate*100)+"%）</td><td>"+formatMoney(q.groomerFeeCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+="<tr><td>"+transportById(state.transportId).name+"</td><td>"+formatMoney(q.transportCents)+"</td></tr>";rows+='<tr class="total"><td>合计（预计 '+q.minutes+' 分钟）</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>订金（30%）</td><td>"+formatMoney(q.depositCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const blocker=bookingBlocker();$("blocker").innerHTML=blocker?'<p class="warn">'+escapeHtml(blocker)+"</p>":"";$("book").disabled=!!blocker;}
 function stageHtml(stage){return '<div class="stages">'+STAGES.map((s,i)=>'<span class="stage '+(i<stage?"done":i===stage?"now":"")+'"'+(i===stage?' aria-current="step"':"")+">"+s+"</span>").join("")+"</div>";}
@@ -375,7 +417,7 @@ function renderAll(){
   const attr=["data-pet","data-care","data-store","data-groomer","data-package","data-addon","data-transport"].find(key=>active?.hasAttribute(key));
   const token=attr&&active.getAttribute(attr);
   $("specialty").value=state.specialty;$("sort").value=state.sort;$("distance-cap").value=state.distanceCap;
-  renderPets();renderCare();renderGroomers();renderOptions();renderSlots();renderQuote();renderOrder();
+  renderPets();renderCare();renderGroomers();renderOptions();renderSlots();renderDuration();renderQuote();renderOrder();
   if(!active||active===document.body||active.isConnected&&!active.disabled)return;
   const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
   const target=replacement&&!replacement.disabled?replacement:$("h-order");

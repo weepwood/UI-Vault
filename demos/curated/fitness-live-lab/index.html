@@ -7,24 +7,30 @@
 <style>
 /* TUNING
    主题：深墨绿直播间 + 荧光柠檬主色；未开播/直播中/回放三态用文字标签与符号双表达，不只靠颜色。
-   布局阈值：>1020px 左侧课表、右侧直播间与跟练；<1020px 单列堆叠，弹幕舞台保持 16:9。
+   布局阈值：>815px 左侧直播间与跟练，右侧课表。更窄时直播间优先，弹幕舞台最小高度 310px。
    可调交互：虚构课程在 CLASSES，弹幕模拟池在 DANMAKU_POOL，屏蔽词在 BLOCKED_WORDS，
    密度档位在 DENSITY（每轮条数/轨道数），跟练动作在每节课 moves；模拟时钟以分钟推进。
    prefers-reduced-motion 时弹幕不滚动，改为静止列表呈现，自动模拟默认关闭。
 */
-:root{--bg:#eef2ec;--panel:#fbfdf9;--ink:#1d2a20;--muted:#5f7163;--line:#d5dfd2;--accent:#336914;--accent-soft:#e7f3dc;--live:#c62f1d;--warn:#93630b;--radius:16px}
+:root{--bg:#e9edea;--panel:#fff;--ink:#14271e;--muted:#526458;--line:#d7ded7;--accent:#255b29;--accent-soft:#e6f4df;--live:#b62c1b;--warn:#825403;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 14px;max-width:82ch}
-.notice{border:1px solid #d9e4b8;background:#f4f9e6;color:#4c5c1d;border-radius:12px;padding:10px 12px;margin-bottom:20px;font-size:13px}
-.layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+main{max-width:1270px;margin:0 auto;padding:clamp(12px,2.3vw,32px)}
+header{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+header .row{margin:0}
+h1{font-size:26px;margin:0;line-height:1.2;letter-spacing:-.03em}
+h1::before{content:"";display:inline-block;width:7px;height:21px;transform:skew(-20deg);background:#245d36;box-shadow:10px 0 #78b941;margin:0 22px 0 4px}
+.notice{color:var(--muted);font-size:13px;margin:6px 0 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,32%);gap:18px;align-items:start}
+.layout>div{min-width:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
-.cls{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
-.cls.entered{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cls{border-top:1px solid var(--line);padding:14px 8px}
+.cls.entered{background:#edf6df;box-shadow:inset 3px 0 var(--accent)}
+.cls .row{margin-top:6px}
+.cls button.act{min-height:40px}
+.cls.entered button:disabled{background:transparent;color:var(--accent);border:0;padding:0;opacity:1;cursor:default}
 .cls b{font-size:15px}
 .cls .meta{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
@@ -67,11 +73,16 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stage{width:100%;min-height:300px;position:relative;background:#14231a;color:#eef6e9;border-radius:14px;aspect-ratio:16/9;overflow:hidden}
-.stage .coach{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
-.stage .coach .avatar{width:92px;height:92px;border-radius:50%;background:#274434;display:grid;place-items:center;font-size:34px;font-weight:800;color:#cdeeb0;margin:0 auto 10px}
-.stage .coach b{font-size:18px;display:block}
-.stage .coach span{color:#a9c4ae;font-size:13px}
+.stage{width:100%;min-height:310px;position:relative;background:#112920;color:#fff;border-radius:12px;aspect-ratio:16/9;overflow:hidden;isolation:isolate}
+.studio-art{position:absolute;right:0;bottom:0;width:72%;height:100%;z-index:-1}
+.stage .coach{position:absolute;left:5%;bottom:13%;width:48%;text-shadow:0 1px 6px #112920}
+.stage .coach b{font-size:clamp(22px,3.1vw,44px);display:block;font-weight:900;letter-spacing:-.02em;line-height:1.16;margin:8px 0 16px}
+.stage .coach span{color:#d2edcb;font-size:13px;display:block}
+.stage .coach strong{font-size:15px;color:#c1fb73}
+.track{position:absolute;inset:auto 5% 6%;display:flex;gap:5px}
+.track i{height:6px;background:#456456;border-radius:3px}
+.track .checked{background:#c1fb73}
+.track .current{background:#fff}
 .stage .badge{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.45);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
 .stage .viewers{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.45);border-radius:999px;padding:3px 11px;font-size:12px}
 .danmaku-layer{position:absolute;inset:44px 0 12px;pointer-events:none;overflow:hidden}
@@ -110,43 +121,31 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:450px){
   .stage .viewers{left:12px;right:auto;top:44px}
-  .stage .coach{padding:62px 12px 8px}
-  .stage{min-height:330px}
+  .stage{min-height:310px}
+  .studio-art{width:78%;height:85%;right:-5%;bottom:7%}
+  .panel{padding:12px}
   .danmaku-layer{top:70px}
 }
-@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:815px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  #schedule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(238px,100%),1fr));gap:8px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.danmaku{animation:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>健身直播课 · 课表预约、弹幕互动与跟练进度</h1>
-  <p class="lede">虚构健身直播演示：课表含未开播、直播中与回放三态，未开播可预约提醒，模拟时钟推进到开播后进入直播间；弹幕由本地脚本模拟滚动，可发送自己的弹幕（屏蔽词拦截）、调节密度或关闭；跟练动作逐个推进完成，全部完成生成打卡卡片。</p>
-  <div class="notice">演示说明：教练、课程、弹幕与观看人数均为虚构数据，他人弹幕由本地脚本模拟并明确标注；不真直播、不采集音视频、不联网、不保存。跟练强度与热量为演示估算，不构成健身或医疗建议。</div>
-  <div class="row" style="margin-bottom:14px">
+  <header><div>
+  <h1>健身直播课</h1>
+  <p class="notice">本地模拟直播与跟练打卡，不采集音视频。课程与热量仅为示例。</p>
+  </div><div class="row">
     <button class="act primary" type="button" id="jump-follow"></button>
-    <button class="act" type="button" id="jump-stage">查看当前直播间</button>
-  </div>
+    <button class="act" type="button" id="jump-schedule">查看课表</button>
+  </div></header>
   <div class="layout">
     <div>
-      <section class="panel" aria-labelledby="schedule-h">
-        <h2 id="schedule-h">1 · 今日课表（模拟时钟）</h2>
-        <div id="schedule"></div>
-        <div class="row">
-          <button class="act" type="button" id="clock-10">模拟时钟 +10 分钟</button>
-          <button class="act" type="button" id="clock-30">+30 分钟</button>
-          <button class="act" type="button" id="reset">重置演示</button>
-        </div>
-        <p class="hint" id="clock-hint"></p>
-      </section>
-      <section class="panel" aria-labelledby="log-h">
-        <h2 id="log-h">互动记录</h2>
-        <ul class="log" id="log"></ul>
-      </section>
-    </div>
-    <div>
       <section class="panel" aria-labelledby="stage-h">
-        <h2 id="stage-h" tabindex="-1">2 · 直播间</h2>
+        <h2 id="stage-h" tabindex="-1">训练直播间</h2>
         <div id="stage"></div>
         <div class="row" role="group" aria-label="弹幕设置">
           <button class="chip" type="button" id="danmaku-toggle" aria-pressed="true">弹幕开</button>
@@ -165,8 +164,25 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <div id="send-feedback"></div>
       </section>
       <section class="panel" aria-labelledby="follow-h">
-        <h2 id="follow-h" tabindex="-1">3 · 跟练进度</h2>
+        <h2 id="follow-h" tabindex="-1">我的跟练进度</h2>
         <div id="follow"></div>
+      </section>
+    </div>
+    <div>
+      <section class="panel" aria-labelledby="schedule-h">
+        <h2 id="schedule-h" tabindex="-1">今日课表</h2>
+        <div id="schedule"></div>
+        <div class="row">
+          <button class="act" type="button" id="clock-10">模拟时钟 +10 分钟</button>
+          <button class="act" type="button" id="clock-30">+30 分钟</button>
+          <button class="act" type="button" id="reset">重置演示</button>
+        </div>
+        <p class="hint" id="clock-hint"></p>
+        <button class="act" type="button" id="jump-stage">查看当前直播间</button>
+      </section>
+      <section class="panel" aria-labelledby="log-h">
+        <h2 id="log-h">互动记录</h2>
+        <ul class="log" id="log"></ul>
       </section>
     </div>
   </div>
@@ -270,7 +286,7 @@ function completeMove(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cl
  if(f.current>=cls.moves.length){announceThrottled("全部动作已完成，可打卡",true);return;}
  f.done.add(f.current);pushLog("完成动作「"+cls.moves[f.current][0]+"」");
  f.current++;announceThrottled("动作完成，跟练进度 "+followProgress(cls).percent+"%",true);
- renderFollow();
+ renderStage();renderFollow();
  (document.getElementById("complete-btn")||document.getElementById("checkin-btn")).focus({preventScroll:true});}
 function checkIn(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cls)return false;
  const p=followProgress(cls);
@@ -311,6 +327,27 @@ function renderSchedule(){const el=document.getElementById("schedule");
  el.querySelectorAll("[data-reserve]").forEach(b=>b.addEventListener("click",()=>toggleReserve(b.dataset.reserve)));
  el.querySelectorAll("[data-enter]").forEach(b=>b.addEventListener("click",()=>enterClass(b.dataset.enter)));
  document.getElementById("clock-hint").textContent="模拟时钟已推进 "+state.clockMin+" 分钟；推进时钟可让未开播课程开播、直播课程转回放。";}
+// 海报只表达课程氛围。底部各段长度按动作时长计算，完成情况来自个人跟练记录。
+function studioPoster(cls){
+ const tone={hiit:"#b6ed64",core:"#f3b86e",dance:"#fa9a85",yoga:"#b4d9ff",stretch:"#c2c8ff"}[cls.id]||"#b6ed64";
+ return '<svg class="studio-art" viewBox="0 0 440 360" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+
+ '<circle cx="265" cy="171" r="151" fill="#275540"/><circle cx="265" cy="171" r="121" fill="'+tone+'"/>'+
+ '<g fill="none" stroke="#d7fdb2" opacity=".34"><circle cx="265" cy="171" r="171"/><path d="M31 310H440M73 326H440M98 343H440M120 360L188 310M402 360L334 310"/></g>'+
+ '<ellipse cx="260" cy="312" rx="147" ry="9" fill="#0a201d"/>'+
+ '<g stroke-linejoin="round" stroke-linecap="round">'+
+ '<path d="M248 159L180 180L128 118" fill="none" stroke="#132c2c" stroke-width="29"/>'+
+ '<path d="M130 116l-20-22-9 6 8 13-9 27q-1 12 29-12z" fill="#fcf7e9"/>'+
+ '<path d="M240 156Q233 185 274 226L320 292L340 284 309 205 278 142Z" fill="#173d3a"/>'+
+ '<path d="M319 287l3 21h60q2-8-12-11l-27-15z" fill="#fcf7e9"/>'+
+ '<path d="M257 105L207 89L173 135" fill="none" stroke="#ba644b" stroke-width="18"/>'+
+ '<path d="M230 122Q230 81 289 77L326 104Q283 124 279 164L231 151Z" fill="#f77945"/>'+
+ '<path d="M269 96L306 145L354 107" fill="none" stroke="#e9a279" stroke-width="19"/>'+
+ '<path d="M351 108l10-18 11 5-9 13z" fill="#e9a279"/>'+
+ '<path d="M287 85l10-30 18 19-10 20z" fill="#bc654b"/>'+
+ '<path d="M290 47q28-28 39 6l5 18-7 1-6 13q-29-1-31-38" fill="#eba57b"/>'+
+ '<path d="M327 52q-3-25-27-21-33 6-8 39l9-3 1-13 7 3 4-9z" fill="#102c2a"/>'+
+ '<path d="M280 106l-36 27M261 165l39 53 27 55" fill="none" stroke="#f6e8c8" stroke-width="3"/></g></svg>';
+}
 function renderStage(){const el=document.getElementById("stage");
  const cls=CLASSES.find(c=>c.id===state.enteredId);
  if(!cls){el.innerHTML='<p class="hint">从课表进入一节直播或回放课程。</p>';return;}
@@ -325,10 +362,13 @@ function renderStage(){const el=document.getElementById("stage");
    layer='<div class="danmaku-layer" aria-hidden="true">'
    +state.danmaku.slice(-24).filter(d=>now-d.created<d.speed*1000).map(d=>'<span class="danmaku'+(d.mine?" mine":"")+'" style="top:'
      +(d.lane*30)+'px;animation-delay:'+(d.created-now)+'ms;animation-duration:'+d.speed+'s">'+esc(d.name)+"："+esc(d.text)+"</span>").join("")+"</div>";}}
- el.innerHTML='<div class="stage"><span class="badge">'+statusLabel(s)+" · "+esc(cls.title)+"</span>"
+ const f=followOf(cls.id),p=followProgress(cls);
+ const current=cls.moves.findIndex((_,i)=>!f.done.has(i));
+ el.innerHTML='<div class="stage">'+studioPoster(cls)+'<span class="badge">'+statusLabel(s)+" · 模拟画面</span>"
   +'<span class="viewers">'+viewersOf(cls).toLocaleString()+" 人"+(s==="live"?"在看":"看过")+"</span>"
-  +'<div class="coach"><div><div class="avatar" aria-hidden="true">'+esc(cls.coach.slice(0,1))+"</div><b>"
-  +esc(cls.coach)+"</b><span>"+(s==="live"?"直播画面为占位示意，不采集音视频":s==="replay"?"回放画面为占位示意":"尚未开播")+"</span></div></div>"
+  +'<div class="coach"><span>'+esc(cls.coach)+' · '+esc(cls.level)+' · '+cls.durationMin+' 分钟</span><b>'+esc(cls.title)+'</b>'
+  +'<strong>'+(current<0?'已全部完成':'跟练 '+(current+1)+' / '+p.total)+'</strong><span>'+(current<0?'查看打卡记录':esc(cls.moves[current][0]))+'</span></div>'
+  +'<div class="track" aria-hidden="true">'+cls.moves.map((m,i)=>'<i style="flex:'+m[1]+'" class="'+(f.done.has(i)?'checked':i===current?'current':'')+'"></i>').join('')+'</div>'
   +layer+"</div>"
   +'<p class="hint">弹幕为本地脚本模拟'+(s==="replay"?"的历史记录":"")+"；当前密度 "+DENSITY[state.density].label
   +"，已模拟 "+state.seq+" 条，屏蔽拦截 "+state.blockedCount+" 次。"
@@ -370,6 +410,7 @@ function jumpTo(id){
  target.focus({preventScroll:true});target.scrollIntoView({block:"start"});
 }
 document.getElementById("jump-stage").onclick=()=>jumpTo("stage-h");
+document.getElementById("jump-schedule").onclick=()=>jumpTo("schedule-h");
 document.getElementById("jump-follow").onclick=()=>jumpTo("follow-h");
 document.getElementById("clock-10").addEventListener("click",()=>advanceClock(10));
 document.getElementById("clock-30").addEventListener("click",()=>advanceClock(30));

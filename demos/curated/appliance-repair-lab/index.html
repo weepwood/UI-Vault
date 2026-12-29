@@ -8,17 +8,38 @@
 /* TUNING
 主题：暖灰 + 橙色点缀；自检推导、时段占用与维修阶段用文字与纹理双表达，
 不只靠颜色区分可约/已约/已过与待确认/维修中/已验收。
-布局阈值：>1040px 左侧品类/故障/自检/时段 + 右侧预估/订单栏；<1040px 单列堆叠。
+布局阈值：>880px 左侧品类/故障/自检/时段 + 右侧预估/订单栏，窄屏单列堆叠。
 可调交互：品类与故障在 APPLIANCES，师傅在 TECHNICIANS，检测费/保修天数/
 取消费在 PARAMS，阶段在 STAGES，时段在 SLOT_TIMES。
 */
-:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#2b2620;--muted:#756a5c;--line:#e3d9cb;--accent:#b4551d;--accent-dark:#8c3f12;--accent-soft:#fbeadd;--teal:#177e70;--teal-soft:#e0f2ee;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:16px}
+:root{--bg:#f7f6f3;--panel:#fff;--ink:#262d2e;--muted:#5c6263;--line:#e1ded9;--accent:#a44719;--accent-dark:#8c3f12;--accent-soft:#fbeadd;--teal:#177e70;--teal-soft:#e0f2ee;--warn:#9a5a12;--warn-soft:#fdf3df;--bad:#a33b32;--bad-soft:#fdecea;--radius:10px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:92ch}
-.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+h1{font-size:clamp(25px,3.4vw,32px);margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 18px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 338px;gap:20px;align-items:start}
+#applianceChips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#applianceChips .chip{padding:13px 2px 10px;border-radius:9px;font-size:14px;font-weight:600;color:var(--ink)}
+#applianceChips .chip[aria-pressed="true"]{color:#853911;border-color:#be622e;background:#fff1e5;--hover-fill:#ffead8;--press-fill:#f4dcc6}
+#applianceChips svg{display:block;width:min(88%,68px);margin:0 auto 6px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#applianceChips [aria-pressed="true"] svg{fill:#ffd2ab}
+#faultOptions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#faultOptions .option{border-radius:7px;padding:12px}
+#faultOptions .option b{margin-bottom:4px}
+#rangePlot{display:grid;gap:14px;margin:14px 0 20px}
+#rangePlot p{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:13px;margin:0 0 5px;gap:4px}
+#rangePlot .track{background:#eeeae5;height:7px;border-radius:4px;overflow:hidden}
+#rangePlot i{display:block;background:#62747a;height:100%;border-radius:4px}
+#rangePlot .leading i{background:var(--accent)}
+#rangePlot .leading b{color:var(--accent-dark)}
+#rangeAmount{display:block;font-size:clamp(21px,2.4vw,25px);font-weight:700;letter-spacing:-.03em;color:#91380d}
+#rangeCaption{color:var(--muted);font-size:13px}
+#mobileEstimate{display:none}
+#quoteBanner{margin-top:12px}
+#quoteBanner .banner{font-size:14px}
+.safety{font-size:13px;color:#704420;background:#fff2df;border-left:3px solid #c57931;padding:10px 14px;margin-bottom:18px}
+@media(max-width:600px){#applianceChips{gap:4px}.panel[aria-labelledby="h-appliance"]{padding:10px}#applianceChips .chip{font-size:13px}#faultOptions{grid-template-columns:minmax(0,1fr)}#faultOptions .option{padding:9px 12px}main{padding:16px 12px}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
@@ -31,13 +52,13 @@ h1{font-size:26px;margin:0 0 6px}
 .option b{display:block;font-size:14px}
 .option span{color:var(--muted);font-size:12px;display:block}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
-.question{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;margin-bottom:10px}
+.question{border-bottom:1px solid var(--line);padding:12px 0 16px}
 .question b{display:block;font-size:14px;margin-bottom:8px}
 .cause{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;margin-bottom:8px;font-size:13px}
 .cause.top{border-color:var(--accent);background:var(--accent-soft)}
 .cause b{display:block;font-size:14px}
 .cause span{color:var(--muted)}
-.progress{height:10px;background:#eadfcf;border-radius:999px;overflow:hidden;margin:8px 0}
+.progress{height:5px;background:#eadfcf;border-radius:999px;overflow:hidden;margin:8px 0}
 .progress i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width.25s ease}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
 .slot{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;cursor:pointer;font:inherit;font-size:13px;text-align:left}
@@ -104,19 +125,20 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (max-width:880px){#mobileEstimate{display:block;color:var(--accent-dark);font-weight:700;margin-top:14px}.layout{grid-template-columns:minmax(0,1fr);gap:12px}.layout>div{display:contents}.layout .panel{margin:0}
+.panel[aria-labelledby="h-appliance"]{order:1}.panel[aria-labelledby="h-check"]{order:2}.panel[aria-labelledby="h-slots"]{order:3}.panel[aria-labelledby="h-quote"]{order:4}.panel[aria-labelledby="h-order"]{order:5}.panel[aria-labelledby="h-log"]{order:6}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>家电维修 · 故障自检、师傅派单与维修进度</h1>
-<p class="lede">虚构演示：选家电品类与故障现象，逐题自检推导可能原因与预估维修区间，选上门时段下单后模拟师傅派单、上门检测、配件报价确认与验收，完成后生成保修卡。家电、师傅、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
-<div class="banner" role="note">安全提示：本页自检仅为交互演示，不能替代专业检测。涉及拆机、电路、燃气与高空作业请勿自行操作，应联系正规维修服务；出现焦糊味、漏电、漏气时先断电/关阀并远离。</div>
+<h1>家电故障自检</h1>
+<p class="lede">根据已观察到的现象，查看可能原因与维修费范围。自检、报价和预约仅在本页模拟。</p>
+<div class="safety" role="note"><b>安全提示</b>　自检不能替代专业检测。请勿自行拆机、处理电路或燃气、进行高空作业。</div>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-appliance">
-<h2 id="h-appliance">1 · 家电品类与故障现象</h2>
+<h2 id="h-appliance">选择家电</h2>
 <div class="chips" id="applianceChips" role="group" aria-label="家电品类"></div>
 <h3>故障现象</h3>
 <div class="options" id="faultOptions"></div>
@@ -126,15 +148,16 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 </section>
 <section class="panel" aria-labelledby="h-check">
-<h2 id="h-check">2 · 故障自检（逐题作答）</h2>
+<h2 id="h-check">核对现象</h2>
 <p class="hint">答案只用于本页推导可能原因，不上传、不保存；改答案会实时更新预估。</p>
 <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="自检进度" id="checkProgress"><i style="width:0%"></i></div>
+<div id="mobileEstimate"></div>
 <div id="questionBox"></div>
 <h3>可能原因推导</h3>
 <div id="causeBox"></div>
 </section>
 <section class="panel" aria-labelledby="h-slots">
-<h2 id="h-slots">3 · 上门时段</h2>
+<h2 id="h-slots">预约上门检测</h2>
 <p class="hint">未来五天每日五个时段；斜纹为已约（种子预置或脚本模拟他人预约），方向键可在时段间漫游。</p>
 <div class="slots" id="slotGrid"></div>
 <div class="row">
@@ -146,9 +169,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div>
 <section class="panel" aria-labelledby="h-quote">
-<h2 id="h-quote">预估与费用</h2>
-<div id="quoteBanner"></div>
+<h2 id="h-quote">维修费估算</h2>
+<output id="rangeAmount"></output>
+<span id="rangeCaption"></span>
+<div id="rangePlot"></div>
 <ul class="quote" id="quoteList"></ul>
+<div id="quoteBanner"></div>
 <div class="row">
 <button class="act primary" id="orderBtn" type="button">确认预约（模拟）</button>
 <button class="act" id="resetBtn" type="button">重置演示</button>
@@ -512,9 +538,16 @@ const delta=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:event.key==='A
 const next=buttons[Math.min(buttons.length-1,Math.max(0,idx+delta))];
 if(next)next.focus();
 }
+const deviceArt={
+ ac:'<rect x="5" y="12" width="54" height="27" rx="5"/><path d="M9 31h46m-43 4h40M43 19h8M20 43l-3 6m15-6v8m12-8 3 6"/>',
+ fridge:'<rect x="16" y="3" width="32" height="49" rx="4"/><path d="M16 24h32m-25-7v3m0 8v8m-4 16v2m26-2v2"/>',
+ washer:'<rect x="12" y="4" width="40" height="49" rx="4"/><path d="M13 15h38M18 10h9m13 0h1m4 0h1"/><circle cx="32" cy="33" r="13" fill="#fff"/><circle cx="32" cy="33" r="9"/><path d="M24 34q4-4 8 0t8 0"/>',
+ heater:'<rect x="6" y="10" width="52" height="29" rx="13"/><path d="M15 14q-8 10 0 20m6 5v7h-4v6m26-13v7h4v6"/><circle cx="39" cy="25" r="6" fill="#fff"/><path d="M39 25l2-3"/>',
+ hood:'<path d="M22 5h20v16l17 12v6H5v-6l17-12ZM5 33h54M22 21h20M17 45q4 3 0 7m15-7q4 3 0 7m15-7q4 3 0 7"/>'
+};
 function renderAppliances(){
 if(typeof document==='undefined')return;
-$('applianceChips').innerHTML=APPLIANCES.map(a=>'<button type="button" class="chip" data-appliance="'+a.id+'" aria-pressed="'+(a.id===state.applianceId)+'">'+a.name+'</button>').join('');
+$('applianceChips').innerHTML=APPLIANCES.map(a=>'<button type="button" class="chip" data-appliance="'+a.id+'" aria-pressed="'+(a.id===state.applianceId)+'"><svg aria-hidden="true" viewBox="0 0 64 56">'+deviceArt[a.id]+'</svg>'+a.name+'</button>').join('');
 $('faultOptions').innerHTML=appliance().faults.map(f=>'<button type="button" class="option" data-fault="'+f.id+'" aria-pressed="'+(f.id===state.faultId)+'"><b>'+f.name+'</b><span>'+f.desc+'</span></button>').join('');
 document.querySelectorAll('[data-appliance]').forEach(b=>b.addEventListener('click',()=>selectAppliance(b.dataset.appliance)));
 document.querySelectorAll('[data-fault]').forEach(b=>b.addEventListener('click',()=>selectFault(b.dataset.fault)));
@@ -556,13 +589,18 @@ $('clockHint').textContent='模拟时钟已推进 +'+state.clockOffsetHours+' �
 function renderEstimate(){
 if(typeof document==='undefined')return;
 const est=estimateRange();const d=est.diagnosis;const blocker=orderBlocker();
-$('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约（模拟）：'+dateLabel(state.slot.day)+' '+state.slot.time+':00 上门，自检置信度'+d.confidence+'。</div>';
+const compact=cents=>'¥'+(cents/100).toLocaleString('zh-CN');
+$('rangeAmount').textContent=state.inWarranty?'保修期内 · ¥0':compact(est.low)+' – '+compact(est.high);
+$('mobileEstimate').textContent='预估维修费 '+$('rangeAmount').textContent;
+$('rangeCaption').textContent=state.inWarranty?'保修期内免费，下列为保修期外参考价。':d.complete?'按得分领先的原因估算。':'答完 '+d.total+' 道题后按结果缩小范围。';
+const max=Math.max(...d.ranked.map(c=>c.high));
+$('rangePlot').innerHTML=d.ranked.map(c=>'<div class="'+(d.answered&&c.score===d.top.score?'leading':'')+'"><p><b>'+escapeHtml(c.name)+'</b><span>'+compact(c.low)+'–'+compact(c.high)+'</span></p><div class="track" aria-hidden="true"><i style="margin-left:'+c.low/max*100+'%;width:'+(c.high-c.low)/max*100+'%"></i></div></div>').join('');
+$('quoteBanner').innerHTML=blocker?'<div class="banner">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约（模拟）：'+dateLabel(state.slot.day)+' '+state.slot.time+':00 上门，自检置信度'+d.confidence+'。</div>';
 $('quoteList').innerHTML=
 '<li><span>品类 / 故障</span><b>'+appliance().name+' · '+fault().name+'</b></li>'+
 '<li><span>得分领先 <span class="sub">自检 '+d.answered+'/'+d.total+' 题</span></span><b>'+escapeHtml(d.causeLabel)+'</b></li>'+
 '<li><span>上门检测费 <span class="sub">确认维修后抵扣</span></span><b>'+formatMoney(state.inWarranty?0:PARAMS.inspectionFeeCents)+'</b></li>'+
-'<li><span>保修状态</span><b>'+(state.inWarranty?'保修期内（免费）':'保修期外')+'</b></li>'+
-'<li class="total"><span>预估维修区间</span><b>'+formatMoney(est.low)+' – '+formatMoney(est.high)+'</b></li>';
+'<li><span>保修状态</span><b>'+(state.inWarranty?'保修期内（免费）':'保修期外')+'</b></li>';
 $('orderBtn').disabled=Boolean(blocker);
 }
 function renderOrder(){
@@ -605,7 +643,14 @@ const rp=$('rejectPartBtn');if(rp)rp.addEventListener('click',rejectPart);
 const rs=$('rescheduleBtn');if(rs)rs.addEventListener('click',rescheduleOrder);
 const can=$('cancelBtn');if(can)can.addEventListener('click',cancelOrder);
 }
-function renderAll(){renderAppliances();renderQuestions();renderSlots();renderEstimate();renderOrder();renderLog()}
+function renderAll(){
+const active=typeof document!=='undefined'?document.activeElement:null;
+renderAppliances();renderQuestions();renderSlots();renderEstimate();renderOrder();renderLog();
+if(!active||active.isConnected)return;
+for(const attr of ['data-appliance','data-fault']){
+ if(active.hasAttribute(attr))document.querySelector('['+attr+'="'+active.getAttribute(attr)+'"]')?.focus({preventScroll:true});
+}
+}
 function init(){
 $('warrantyBtn').addEventListener('click',toggleWarranty);
 $('othersBtn').addEventListener('click',simulateOthers);

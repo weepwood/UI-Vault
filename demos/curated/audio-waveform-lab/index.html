@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#f2f4f5">
 <title>音频波形选区实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --wave / --wave-played /
    --selection 与圆角 --radius 可调；波形是固定种子生成的虚构峰值数据，
-   不加载任何音频文件，播放时用 WebAudio 合成提示音并明确标注。
+   不加载任何音频文件，播放时用 播放合成提示音并明确标注。
    布局阈值：920px 以下控制栏移到波形下方；波形区高度固定 220px，
    时间轴用「秒」作唯一坐标，像素位置全部由 pxPerSec 与 viewStart 派生。
    交互参数：JS 顶部 PARAMS（duration 总时长、peaksPerSecond 峰值密度、
@@ -20,43 +20,48 @@
    播放推进只有一个入口 advancePlayhead()，循环回跳与到尾停止都在
    这里判定，避免 rAF 回调与按钮各写一份。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--wave:#9db8c8;--wave-played:#0f62fe;
---selection:rgba(15,98,254,.16);--selection-line:#0f62fe;--playhead:#d92d20;--radius:16px}
+--bg:#f2f4f5;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--accent:#175dba;--accent-soft:#e1f1ff;--wave:#92b0e2;--wave-played:#56e2ca;--wave-selected:#e4dffd;
+--selection:rgba(159,139,249,.26);--selection-line:#bdabff;--playhead:#ffad7d;--radius:12px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
+.wrap{max-width:1190px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 18px;margin-bottom:15px}
+h1{font-size:23px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin:0;line-height:1.65}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.wave-wrap{position:relative;container-type:inline-size;border:1px solid var(--line);border-radius:12px;background:var(--panel);
-overflow:hidden}
+.wave-wrap{position:relative;container-type:inline-size;border-radius:9px;background:#111f35;overflow:hidden}
 .wave-wrap canvas{display:block;width:100%;height:220px;touch-action:none;cursor:crosshair}
 .wave-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.ruler{position:relative;height:25px;border-top:1px solid var(--line);color:var(--muted);
-font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow:hidden;background:var(--surface)}
+.ruler{position:relative;height:30px;border-top:1px solid #30405c;color:#cad6eb;
+font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;overflow:hidden;background:#192942}
 .ruler span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
-.ruler span:first-child{transform:none}
-.ruler span:last-child{transform:translateX(-100%)}
+.ruler span:first-child{transform:translateX(4px)}
+.ruler span:last-child{transform:translateX(calc(-100% - 4px))}
 @container (max-width:700px){.ruler span:nth-child(even){display:none}}
 @container (max-width:360px){.ruler span:not(:nth-child(4n+1)){display:none}}
 .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:9px 14px;color:var(--ink)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650;min-width:96px}
 .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd;font-weight:650}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.readout{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;color:var(--muted);font-size:12px;
-font-variant-numeric:tabular-nums}
-.readout strong{color:var(--ink);font-size:13px}
+.readout{display:flex;gap:10px clamp(12px,2.5vw,30px);flex-wrap:wrap;align-items:baseline;margin:0 0 14px;color:var(--muted);font-size:12px}
+.readout strong{display:block;color:var(--ink);font-size:15px;font-weight:600;line-height:30px;font-variant-numeric:tabular-nums}
+#roPlayhead{color:var(--accent);font-size:24px;letter-spacing:-.04em}
+.scroll-row:has(input:disabled){display:none}
 .scroll-row{display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--muted);font-size:12px}
 .scroll-row input{flex:1;min-height:44px;min-width:0}
-.chapters{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chapter{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;
-color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
+h2#chapters-title{font-size:13px;margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
+.chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:6px}
+.chapter{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:10px 6px;
+color:var(--ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.chapter span{display:block;font-size:12px;font-weight:400;margin-top:4px}
+.zoom-actions{display:grid;grid-template-columns:44px 1fr 44px;gap:6px}
+summary{cursor:pointer;margin-top:10px;font-size:13px;font-weight:600;line-height:44px}
 .chapter[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 #zoomValue{font-variant-numeric:tabular-nums}
 .field{margin:12px 0}.field label{display:flex;justify-content:space-between;font-size:12px;
@@ -75,6 +80,21 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+ .stage-card{padding:10px}
+ .readout{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px}
+ .readout span:nth-child(2){grid-column:span 2}
+ .readout strong{font-size:13px;line-height:24px}
+ .transport{gap:6px}.transport .btn{min-width:44px;padding-inline:8px}
+ .chapters{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .chapter{grid-column:span 2}.chapter:nth-child(-n+2){grid-column:span 3}
+ .chapter span{font-size:11px;text-wrap:balance}
+}
+@media (max-width:430px){
+ .chapters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chapter,.chapter:nth-child(-n+2){grid-column:span 1}.chapter:last-child{grid-column:1/-1}
+ .chapter span{font-size:12px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
@@ -105,7 +125,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--panel);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
-input[type=range]{accent-color:var(--accent)}
+input{accent-color:var(--accent)}
 label:has(input:disabled){cursor:not-allowed}
 label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
@@ -116,13 +136,19 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <body>
 <div class="wrap">
 <header>
-<h1>音频波形选区 · 拖选片段、播放头与循环试听</h1>
-<p class="sub">虚构的 48 秒录音波形（固定种子合成峰值，不加载音频文件）。在波形上拖拽选片段，拖选区边缘微调、拖选区内部整体移动；播放为模拟推进，可开启 WebAudio 合成提示音。参考 wavesurfer.js 的波形与 regions 交互方向独立实现。</p>
+<h1>波形选区</h1>
+<p class="sub">48 秒模拟音频 · 单击定位，拖动框选。拉动两侧微调，拖动选区内部整体移动。</p>
 </header>
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">波形与选区</h2>
-<p class="note">拖拽新建选区，单击定位播放头，双击全选，Esc 清除选区。Ctrl/⌘+滚轮以指针为中心缩放，Shift+滚轮横向平移。</p>
+<h2 class="sr-only" id="stage-title">波形与选区</h2>
+<div class="readout" aria-hidden="true">
+<span>播放头 <strong id="roPlayhead">0:00.0</strong></span>
+<span>选区 <strong id="roSelection">未选</strong></span>
+<span>选区时长 <strong id="roDuration">—</strong></span>
+<span>缩放 <strong id="roZoom">1.0×</strong></span>
+<span>已循环 <strong id="roLoops">0 次</strong></span>
+</div>
 <div class="wave-wrap" id="waveWrap" tabindex="0" role="slider" aria-label="波形时间轴，左右方向键移动播放头，Shift 加左右扩缩选区，空格播放或暂停"
 aria-valuemin="0" aria-valuemax="48" aria-valuenow="0" aria-valuetext="播放头 0:00.0，未选片段">
 <canvas id="waveCanvas" aria-hidden="true"></canvas>
@@ -137,23 +163,13 @@ aria-valuemin="0" aria-valuemax="48" aria-valuenow="0" aria-valuetext="播放头
 <button class="btn" id="stopBtn" type="button">停止</button>
 <button class="btn" id="loopBtn" type="button" aria-pressed="false">循环</button>
 <button class="btn" id="clearBtn" type="button">清除选区</button>
-<button class="btn" id="zoomOutBtn" type="button" aria-label="缩小波形">−</button>
-<button class="btn" id="zoomFitBtn" type="button">适配全长</button>
-<button class="btn" id="zoomInBtn" type="button" aria-label="放大波形">＋</button>
 </div>
-<div class="readout" aria-hidden="true">
-<span>播放头 <strong id="roPlayhead">0:00.0</strong></span>
-<span>选区 <strong id="roSelection">未选</strong></span>
-<span>选区时长 <strong id="roDuration">—</strong></span>
-<span>缩放 <strong id="roZoom">1.0×</strong></span>
-<span>已循环 <strong id="roLoops">0 次</strong></span>
-</div>
+<h2 id="chapters-title">按段落选择</h2>
 <div class="chapters" id="chapters" role="group" aria-label="虚构段落，点击选中该段"></div>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
 <h2 id="rail-title">播放与选区设置</h2>
-<p class="note">合成提示音只是按峰值调制的正弦音，帮助感知播放头位置，不是真实录音内容。</p>
-<label class="check"><input type="checkbox" id="synthToggle" checked> WebAudio 合成提示音</label>
+<label class="check"><input type="checkbox" id="synthToggle" checked> 播放合成提示音</label>
 <label class="check"><input type="checkbox" id="snapToggle" checked> 选区吸附到 0.5 秒网格</label>
 <label class="check"><input type="checkbox" id="followToggle" checked> 播放时视图跟随播放头</label>
 <div class="field"><label for="speedSelect"><span>播放速度</span></label>
@@ -163,14 +179,20 @@ aria-valuemin="0" aria-valuemax="48" aria-valuenow="0" aria-valuetext="播放头
 </select></div>
 <div class="field"><label for="zoomRange"><span>波形缩放</span><span id="zoomValue">1.0×</span></label>
 <input id="zoomRange" type="range" min="1" max="12" step="0.1" value="1"></div>
-<h2 style="margin-top:16px">键盘</h2>
+<div class="zoom-actions"><button class="btn" id="zoomOutBtn" type="button" aria-label="缩小波形">−</button>
+<button class="btn" id="zoomFitBtn" type="button">适配全长</button>
+<button class="btn" id="zoomInBtn" type="button" aria-label="放大波形">＋</button>
+</div>
+<details><summary>键盘与鼠标操作</summary>
 <ul class="keys">
 <li><kbd>←</kbd><kbd>→</kbd> 移动播放头（<kbd>Alt</kbd> 精细）</li>
 <li><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 扩缩选区右端</li>
 <li><kbd>[</kbd> / <kbd>]</kbd> 以播放头设选区起 / 止</li>
 <li><kbd>空格</kbd> 播放暂停，<kbd>L</kbd> 循环，<kbd>Esc</kbd> 清除选区</li>
 <li><kbd>Home</kbd>/<kbd>End</kbd> 跳到开头 / 结尾</li>
+<li>双击全选，Ctrl/⌘ + 滚轮缩放，Shift + 滚轮横向平移</li>
 </ul>
+</details>
 <div class="export-box" id="exportBox">模拟导出：未选片段时导出全长 0:00.0–0:48.0。</div>
 </aside>
 </div>
@@ -248,6 +270,9 @@ function renderWaveform(){
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,width,height);
  const mid=height/2,sel=state.selection;
+ ctx.fillStyle='rgba(173,208,245,.10)';
+ for(const t of rulerTicks())ctx.fillRect(timeToX(t,width),0,1,height);
+ for(const y of [mid/2,mid,mid*1.5])ctx.fillRect(0,y,width,1);
  if(sel){
   const x1=timeToX(sel.start,width),x2=timeToX(sel.end,width);
   ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--selection');
@@ -259,13 +284,14 @@ function renderWaveform(){
  const endIdx=Math.min(peaks.length,Math.ceil((state.viewStart+viewDuration())*PARAMS.peaksPerSecond));
  const styles=getComputedStyle(document.documentElement);
  const waveColor=styles.getPropertyValue('--wave').trim();
+ const selectedColor=styles.getPropertyValue('--wave-selected').trim();
  const playedColor=styles.getPropertyValue('--wave-played').trim();
  for(let i=startIdx;i<endIdx;i++){
   const t=i/PARAMS.peaksPerSecond,x=timeToX(t,width);
   if(x<-step||x>width+step)continue;
   const h=Math.max(2,peaks[i]*(height-36));
   const inSel=sel&&t>=sel.start&&t<sel.end;
-  ctx.fillStyle=t<=state.playhead?playedColor:(inSel?'#5b8def':waveColor);
+  ctx.fillStyle=t<=state.playhead?playedColor:(inSel?selectedColor:waveColor);
   ctx.globalAlpha=inSel||t<=state.playhead?1:.75;
   ctx.fillRect(x,mid-h/2,barWidth,h);
  }
@@ -284,12 +310,15 @@ function renderWaveform(){
  ctx.beginPath();ctx.moveTo(px-6,0);ctx.lineTo(px+6,0);ctx.lineTo(px,9);ctx.closePath();ctx.fill();
  renderRuler(width);syncReadout();
 }
-function renderRuler(width){
- const ruler=$('ruler');ruler.textContent='';
+function* rulerTicks(){
  const span=viewDuration();
  const step=span>36?6:span>18?3:span>9?2:span>4.5?1:.5;
  const first=Math.ceil(state.viewStart/step)*step;
- for(let t=first;t<=state.viewStart+span+.001;t+=step){
+ for(let t=first;t<=state.viewStart+span+.001;t+=step)yield t;
+}
+function renderRuler(width){
+ const ruler=$('ruler');ruler.textContent='';
+ for(const t of rulerTicks()){
   const el=document.createElement('span');
   el.style.left=timeToX(t,width)+'px';el.textContent=formatTime(t);
   ruler.appendChild(el);
@@ -318,7 +347,7 @@ function syncReadout(){
  $('exportBox').textContent=sel?
   '模拟导出片段：'+formatTime(sel.start)+'–'+formatTime(sel.end)+
   '（'+(sel.end-sel.start).toFixed(1)+' 秒）'+(state.chapter?'，段落「'+state.chapter+'」':'')+
-  '。真实产品在此按采样点裁切并编码，本页不生成文件。':
+  '。本页不生成文件。':
   '模拟导出：未选片段时导出全长 0:00.0–'+formatTime(PARAMS.duration)+'。';
  document.querySelectorAll('.chapter').forEach(btn=>{
   btn.setAttribute('aria-pressed',String(btn.dataset.name===state.chapter));
@@ -357,7 +386,7 @@ function zoomAt(anchorTime,factor){
  state.viewStart=anchorTime-ratio*viewDuration();clampView();renderWaveform();
 }
 
-/* ---- 模拟播放 + WebAudio 合成提示音 ---- */
+/* ---- 模拟播放 + 播放合成提示音 ---- */
 let audioCtx=null,oscillator=null,gainNode=null,rafId=null,lastStamp=null;
 function startSynth(){
  if(!state.synth)return;
@@ -571,7 +600,10 @@ const chaptersEl=$('chapters');
 for(const chapter of CHAPTERS){
  const btn=document.createElement('button');
  btn.type='button';btn.className='chapter';btn.dataset.name=chapter.name;
- btn.textContent=chapter.name+' '+formatTime(chapter.start)+'–'+formatTime(chapter.end);
+ btn.textContent=chapter.name;
+ const range=document.createElement('span');
+ range.textContent=formatTime(chapter.start)+'–'+formatTime(chapter.end);
+ btn.appendChild(range);
  btn.setAttribute('aria-pressed',String(chapter.name===state.chapter));
  btn.addEventListener('click',()=>selectChapter(chapter));
  chaptersEl.appendChild(btn);

@@ -9,26 +9,28 @@
    主题 Token：蓝灰底 --bg、白色面板 --panel、次级表面 --soft、正文 --ink、说明 --muted。
    分区色 --z-extra / --z-front / --z-exit / --z-free 仅用于可选座位和图例。
    选中统一用 --accent-ink / --accent（文字对比度至少 4.5:1）和勾形，焦点环独立于选择。
-   布局阈值：>=920px 双栏，<920px 单列，<=560px 步骤分两行，<=480px 收紧座舱，320px 保留六列。
+   布局阈值：>=820px 双栏，<820px 单列，<=560px 步骤纵排编号，<=480px 收紧座舱，320px 保留六列。
    间距以 4px 为刻度。--motion-fast / --motion-base / --motion-slow 控制按压与阴影 120ms、回弹 160ms、主操作回弹 220ms。
    减少动效时取消位移和过渡，保留按压、勾形与焦点提示。
    脚本 PARAMS 控制分区排号、选座费、行李单价与上限、模拟倒计时。仅用虚构数据，费用按整数元计算。 */
 :root{
-  --bg:#eef2f5;--panel:#fff;--soft:#f3f7fa;--ink:#1d2733;--muted:#526578;--line:#d8e0e7;
-  --accent:#0b5fa5;--accent-ink:#fff;--accent-soft:#e7f2fc;--accent-hover:#084e89;
+  --bg:#edf2f8;--panel:#fff;--soft:#f4f7fb;--ink:#132848;--muted:#52647b;--line:#d8e3ee;
+  --accent:#144fc2;--accent-ink:#fff;--accent-soft:#e7f2fc;--accent-hover:#123e9b;
   --warn:#973d1d;--ok:#166633;--z-extra:#764396;--z-front:#086a65;--z-exit:var(--warn);--z-free:#586c80;
   --radius:16px;--lift:0 1px 2px rgb(25 54 80 / .08),0 4px 12px rgb(25 54 80 / .08);
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1080px;margin:0 auto;padding:32px 24px}
+main{max-width:1060px;margin:0 auto;padding:clamp(16px,3vw,32px)}
 h1,h2{line-height:1.3;letter-spacing:-.02em}
-h1{font-size:24px;margin:0 0 8px}
-h2{font-size:20px;margin:0 0 16px}
-.sub{color:var(--muted);font-size:14px;line-height:1.65;margin:0 0 24px;max-width:74ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
-.card{min-width:0;background:var(--panel);border-radius:var(--radius);padding:24px}
+header{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:23px;margin:0;display:flex;gap:10px;align-items:center}
+h1 svg{width:29px;color:var(--accent)}
+h2{font-size:18px;margin:0 0 14px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 0 auto}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,29vw,304px);gap:18px;align-items:start}
+.card{min-width:0;background:var(--panel);border-radius:var(--radius);padding:clamp(18px,2vw,24px);border:1px solid var(--line)}
 
 /* 通用悬停只改变表面，主操作和座位各自决定文字颜色。 */
 button{
@@ -43,18 +45,35 @@ button:disabled{color:var(--muted);background:var(--soft);border-color:transpare
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #pass:focus-visible,#panel h2:focus-visible{outline-color:var(--accent);outline-offset:3px}
 
-.steps{display:grid;grid-template-columns:1fr .75fr 1fr 1.25fr;gap:4px;list-style:none;margin:0 0 24px;padding:4px;border-radius:12px;background:var(--soft)}
+.steps{display:grid;grid-template-columns:1fr .75fr 1fr 1.25fr;gap:4px;list-style:none;margin:0 0 20px;padding:0 0 14px;border-bottom:1px solid var(--line)}
 .steps button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:8px 4px;border:0;background:transparent;color:var(--muted);font-weight:500}
 .steps button .no{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#dbe4ec;color:var(--ink);font-size:12px;font-weight:700}
 .steps button:enabled:hover{background:var(--accent-soft)}
-.steps button[aria-current="step"]{color:var(--ink);font-weight:700;background:var(--panel);box-shadow:var(--lift)}
+.steps button[aria-current="step"]{color:var(--accent);font-weight:700;background:var(--accent-soft)}
 .steps button[aria-current="step"] .no{background:var(--accent);color:var(--accent-ink)}
 .steps button.done{color:var(--ok)}
 .steps button.done .no{background:var(--ok);color:var(--panel)}
 button:enabled:active{transform:translateY(1px);transition-duration:var(--motion-fast);box-shadow:inset 0 2px 0 rgb(29 39 51 / .16)}
-.flight{display:flex;flex-wrap:wrap;gap:4px 24px;background:var(--soft);border-radius:12px;padding:16px;margin-bottom:16px}
-.flight .route{width:100%;font-size:20px;line-height:1.3;font-weight:700}
-.flight .meta{color:var(--muted);font-size:14px}
+/* 航段和乘机人合在一张行程单里。两端显示当地时刻，中间为飞行方向。 */
+.flight{padding:16px 20px;margin-bottom:16px;background:var(--soft);border-radius:12px;font-size:14px}
+.itinerary{color:#fff;background:#153969;overflow:hidden}
+.itinerary .meta,.passenger{display:flex;align-items:baseline;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.itinerary .meta{font-size:14px;color:#d3e5fc}
+.itinerary .meta b{letter-spacing:.08em;color:#fff}
+.route{display:grid;grid-template-columns:auto 1fr auto;gap:clamp(10px,3vw,32px);align-items:center;margin:14px 0 18px}
+.route>div:last-child{text-align:right}
+.route span{display:block;color:#daeafa;font-size:14px}
+.route b{display:block;font:650 clamp(26px,4vw,38px)/1.22 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.route svg{display:block;width:100%;max-width:186px;margin:auto}
+.passenger{position:relative;padding-top:14px;border-top:1px dashed #7793b5;font-size:13px;color:#daeafa}
+.passenger b{color:#fff;font-size:15px}
+.passenger::before,.passenger::after{content:"";position:absolute;top:-8px;border-radius:50%;background:var(--panel);height:16px;width:16px}
+.passenger::before{left:-28px}
+.passenger::after{right:-28px}
+.allowance{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;background:var(--accent-soft);color:var(--accent);font-size:16px}
+.allowance b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.allowance small{font-size:13px}
+.allowance span:last-child{text-align:right}
 label.check{display:flex;min-height:44px;gap:12px;align-items:flex-start;padding:12px;border-radius:8px;margin:0 0 4px;cursor:pointer;font-weight:600}
 label.check:has(input:enabled):hover{background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
 label.check:has(input:disabled){cursor:not-allowed}
@@ -63,18 +82,19 @@ label.check input:disabled{opacity:.6;cursor:not-allowed}
 label.check:has(input:checked){background:var(--accent-soft)}
 label.check input{flex:none;margin:3px 0 0;width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
 label.check small,.stepper small{display:block;margin-top:4px;color:var(--muted);font-size:14px;font-weight:400}
-.err{color:var(--warn);font-size:14px;font-weight:600;min-height:1.5em;margin:8px 0}
-.nav{display:flex;gap:12px;justify-content:space-between;margin-top:16px}
+.err{color:var(--warn);font-size:14px;font-weight:600;margin:8px 0}
+.nav{display:flex;gap:12px;justify-content:space-between;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
 
 .cabin-scroll{padding:4px 0 16px}
-.cabin{min-width:0;max-width:520px;margin:0 auto}
-.nose{text-align:center;color:var(--muted);font-size:12px;background:var(--soft);border-radius:90px 90px 0 0;padding:12px 0 4px}
+.cabin{min-width:0;max-width:416px;margin:0 auto}
+.nose{text-align:center;color:var(--muted);font-size:12px;background:var(--soft);border-radius:50% 50% 0 0/48px 48px 0 0;padding:20px 0 4px}
 .cabin-body{border-radius:0 0 24px 24px;padding:8px 16px 16px;background:var(--soft)}
-.col-head,.seat-row{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:8px;align-items:center}
+.col-head,.seat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 28px repeat(3,minmax(0,1fr));gap:8px;align-items:center}
 .col-head,.row-no,.aisle{color:var(--muted);font-size:12px;text-align:center}
 .col-head{margin-bottom:8px;font-weight:700}
-.seat-row+.seat-row{margin-top:8px}
+.seat-row+.seat-row{margin-top:6px}
 .aisle{line-height:1.2}
+.seat-row .aisle{font-weight:600;font-variant-numeric:tabular-nums}
 
 /* 分区只提供局部色值，选中和占用不继承分区文字色。 */
 .seat{--zone:var(--z-free);position:relative;min-width:0;min-height:40px;padding:0;border:1px solid var(--zone);border-radius:8px 8px 4px 4px;color:var(--zone);font-weight:600}
@@ -114,11 +134,17 @@ tr.total .num{color:var(--accent)}
 .pass-foot .note{margin:0}
 .barcode{display:flex;gap:2px;height:52px;max-width:100%;overflow:hidden}
 .barcode i{background:var(--ink);display:block}
-.countdown{font-size:18px;font-weight:700}
+.countdown{font-size:19px;font-weight:700;letter-spacing:-.015em}
 .countdown.urgent{color:var(--warn)}
 .note{color:var(--muted);font-size:14px;line-height:1.6;margin:12px 0 0}
 .side{display:grid;gap:16px;min-width:0}
-.side h2{font-size:18px}
+.side h2{font-size:17px}
+.side .note{font-size:13px}
+.side button{width:100%}
+@media(min-width:820px) and (min-height:640px){.side{position:sticky;top:16px}}
+#summary .row:first-child b{color:var(--accent);font-size:18px}
+#summary .total{border-top-style:dashed}
+#summary .row:last-child{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .readouts{display:grid;gap:8px;font-size:14px;color:var(--muted)}
 .readouts .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .readouts b{color:var(--ink);text-align:right}
@@ -131,8 +157,19 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:919px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}}
-@media (max-width:560px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:819px){
+ .layout{grid-template-columns:minmax(0,1fr);gap:16px}
+ .side{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+ .steps{grid-template-columns:1fr .75fr 1fr 1.35fr;padding-bottom:10px}
+ .steps button{flex-direction:column;gap:5px;font-size:12px;padding-inline:0}
+ .side{grid-template-columns:minmax(0,1fr)}
+ .sub{margin:0}
+ .flight{padding:14px}
+ .passenger::before{left:-22px}
+ .passenger::after{right:-22px}
+}
 @media (max-width:480px){
  main{padding:24px 12px}
  .card{padding:16px}
@@ -142,7 +179,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
  .cabin-body{padding-inline:8px}
  .seat{min-height:38px;font-size:12px}
  .seat-row+.seat-row{margin-top:4px}
- .col-head,.seat-row{grid-template-columns:16px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));gap:4px}
+ .col-head,.seat-row{grid-template-columns:repeat(3,minmax(0,1fr)) 22px repeat(3,minmax(0,1fr));gap:4px}
  .pass-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stepper{gap:8px}
  .stepper .grow{flex-basis:100%}
@@ -158,8 +195,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>航班值机 · 选座、行李额度与登机牌</h1>
-  <p class="sub">航班、乘客、座位与费用均为虚构数据。演示全程离线，不办理真实值机。提交前可返回已完成的步骤修改。</p>
+  <header>
+    <h1><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M2 9l11 11h6l-9-11zm13 0 8 9 7-12h-7l-2 5-2-2zM5 24h22v3H5z"/></svg>在线值机</h1>
+    <p class="sub">离线演示 · 航班与费用均为虚构数据</p>
+  </header>
 
   <div class="layout">
     <section class="card" aria-label="值机流程">
@@ -177,7 +216,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       <section class="card" aria-label="费用汇总">
         <h2>费用汇总</h2>
         <div class="readouts" id="summary"></div>
-        <p class="note">选座费与行李费为虚构演示价；随机分配座位免费，票价已含 20kg 托运行李。</p>
+        <p class="note">票价含 20kg 托运行李，随机分配座位免费。</p>
       </section>
       <section class="card" aria-label="时限">
         <h2>值机时限（模拟）</h2>
@@ -186,7 +225,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
           <div class="row"><span>登机口关闭</span><b>起飞前 15 分钟</b></div>
         </div>
         <button type="button" id="simulate-close">模拟值机截止</button>
-        <p class="note">本地模拟截止后不能提交。重开窗口保留选择，真实值机以航司服务端时间为准。</p>
+        <p class="note">截止后暂停提交，重开窗口保留选择。</p>
       </section>
     </div>
   </div>
@@ -345,9 +384,12 @@ function renderSteps(){
 }
 
 function flightCard(){
-  return '<div class="flight"><span class="route">' + FLIGHT.from + " → " + FLIGHT.to + "</span>" +
-    '<span class="meta">' + FLIGHT.no + " · " + FLIGHT.date + " " + FLIGHT.dep + " 起飞 · " + FLIGHT.arr + " 到达</span>" +
-    '<span class="meta">乘机人 ' + FLIGHT.pax + "（" + FLIGHT.paxId + "）</span></div>";
+  return '<div class="flight itinerary">' +
+    '<div class="meta"><b>' + FLIGHT.no + '</b><span>' + FLIGHT.date + '</span></div>' +
+    '<div class="route"><div><b>' + FLIGHT.dep + '</b><span>' + FLIGHT.from + '</span></div>' +
+    '<svg aria-hidden="true" viewBox="0 0 180 44" fill="none" stroke="#a6c6e9" stroke-width="1.5"><path d="M7 33 Q90 -6 173 33" stroke-dasharray="5 4"/><circle cx="5" cy="34" r="4"/><circle cx="175" cy="34" r="4"/><path fill="#fff" stroke="none" d="M74 8l5 1 5 4h7L85 1h5l10 12h7q8 2 0 5h-7L90 30h-5l6-12h-7l-5 4h-5l4-7z"/></svg>' +
+    '<div><b>' + FLIGHT.arr + '</b><span>' + FLIGHT.to + '</span></div></div>' +
+    '<div class="passenger"><span>乘机人　<b>' + FLIGHT.pax + '</b></span><span>' + FLIGHT.paxId + '</span></div></div>';
 }
 
 function panelConfirm(){
@@ -359,7 +401,7 @@ function panelConfirm(){
 function panelSeat(){
   const free=seatIds().filter(id=>!OCCUPIED.has(id));
   if(!free.includes(state.focusSeat))state.focusSeat=free[0]||null;
-  const head = '<div class="col-head" aria-hidden="true"><span></span>' +
+  const head = '<div class="col-head" aria-hidden="true">' +
     PARAMS.cols.slice(0,3).map(c => "<span>" + c + "</span>").join("") + "<span></span>" +
     PARAMS.cols.slice(3).map(c => "<span>" + c + "</span>").join("") + "</div>";
   let rows = "";
@@ -375,8 +417,8 @@ function panelSeat(){
         (hintId && !occ ? ' aria-describedby="' + hintId + '"' : "") +
         ' tabindex="' + (state.focusSeat === id ? 0 : -1) + '"' + (occ || state.checkedIn ? " disabled" : "") + ">" + c + "</button>";
     };
-    rows += '<div class="seat-row" role="row"><span class="row-no" aria-hidden="true">' + r + "</span>" +
-      PARAMS.cols.slice(0,3).map(cell).join("") + '<span class="aisle" aria-hidden="true">过道</span>' +
+    rows += '<div class="seat-row" role="row" aria-label="第 '+r+' 排">' +
+      PARAMS.cols.slice(0,3).map(cell).join("") + '<span class="aisle" aria-hidden="true">' + r + '</span>' +
       PARAMS.cols.slice(3).map(cell).join("") + "</div>";
   }
   const legend = PARAMS.zones.map(z =>
@@ -404,11 +446,12 @@ function stepper(id, title, desc, value, unit, min, max, step){
 }
 function panelBaggage(){
   return "<h2>托运行李额度</h2>" +
-    '<div class="flight"><span class="meta">票价已含托运行李 <b>' + PARAMS.includedKg + 'kg</b>（1 件）· 随身行李 7kg · 单件上限 50kg</span></div>' +
+    '<div class="flight allowance"><span><small>托运总额度 · ' + (1+state.extraPieces) + ' 件</small><b>' +
+      (PARAMS.includedKg + state.extraKg + state.extraPieces * 20) + ' kg</b></span><span><small>行李费</small><b>' +
+      money(baggageFee()) + '</b></span></div>' +
     stepper("kg", "增购重量", "每 " + PARAMS.extraKgStep + "kg 一档，" + money(PARAMS.extraKgPrice) + "/kg", state.extraKg, " kg", 0, PARAMS.extraKgMax, PARAMS.extraKgStep) +
     stepper("piece", "额外行李件", "每件 " + money(PARAMS.extraPieceFee) + "，含 20kg 额度", state.extraPieces, " 件", 0, 3, 1) +
-    '<p class="note">托运总件数 ' + (1 + state.extraPieces) + " 件 · 总额度 " + (PARAMS.includedKg + state.extraKg + state.extraPieces * 20) +
-    "kg · 行李费 <b>" + money(baggageFee()) + "</b>。超重部分在机场柜台按更高标准收费（演示口径）。</p>";
+    '<p class="note">票价含 1 件 ' + PARAMS.includedKg + 'kg 托运行李，单件上限 50kg。随身行李 7kg。</p>';
 }
 
 function barcode(){

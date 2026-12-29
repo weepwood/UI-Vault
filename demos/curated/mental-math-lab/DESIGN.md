@@ -12,6 +12,7 @@
 
 - 唯一状态 `state`：题型（加减/乘除/混合/估算）、难度（入门/进阶/挑战）、题量、每题秒数、种子、限时开关。
 - `mulberry32` 确定性种子 + `generateQuestion`/`generateSet` 本地生成题目，同种子同题型同难度题目可复现，题面去重；估算题答案为四舍五入到整百。
+- 待练时按当前题型、难度和种子预览第一题。输入首位数字即开练，该数字同时写入答案。也可用开始按钮进入答题，等待预览不计时。
 - 阶段机：`idle → answering → feedback → finished`；`submitAnswer`/`skipQuestion`/`tickTimer` 超时统一走 `gradeAnswer` 即时判分并给出解析，`nextQuestion` 推进。
 - 限时：真实倒计时每秒 `tickTimer`；`prefers-reduced-motion` 时不自动计时，改为静态计数、手动「推进 1 秒」；关闭限时则不限时。
 - 统计同源派生：答对/已答、正确率 `accuracy`、当前连对与最高连对、进度条。

@@ -9,7 +9,7 @@
    主题：保留暖灰纸面、白色工作面和朱红强调，--ink/--muted 建立正文层级，
    --accent/--ok/--bad 表示操作、正确和错误；浅深主题各自声明不透明状态底色。
    --space-1…--space-6 使用 4px 刻度，外壳只提供细边框和留白，练习区承担主要层级。
-   布局阈值：>=900px 双栏（左筛选/统计，右练习区），<900px 单栏；练习文本等宽大字号、行高 1.9。
+   布局阈值：>=860px 双栏（左练习与统计，右筛选），<860px 单栏先练习；练习文本等宽大字号、行高 1.9。
    可调交互：文本构成与长度分档、限时时长档位、WPM 口径（正确字符/5/分钟）、退格修正规则、打卡门槛。
    状态：按钮和文本卡有默认、悬停、按下、选中、禁用和焦点；当前字使用静态 2px 光标，
    不闪烁、不叠加持续辉光。颜色/边框 120ms、按压位移 160ms、选中指示条 220ms。
@@ -39,16 +39,28 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:var(--space-6) var(--space-4) 40px}
+main{max-width:1180px;margin:0 auto;padding:var(--space-6) var(--space-4) 40px}
 h1{font-size:clamp(24px,3vw,30px);line-height:1.2;margin:0 0 var(--space-1)}h2{font-size:16px;line-height:1.35;margin:0 0 var(--space-3)}
 .sub{color:var(--muted);margin:0 0 var(--space-5);font-size:14px;line-height:1.7;max-width:78ch}
-.grid{display:grid;grid-template-columns:1fr;gap:var(--space-4)}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:var(--space-5)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,1fr) 320px}}
+.card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:clamp(14px,2.4vw,28px)}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+header .sub{margin:0;font-size:13px}
+.card.library{background:transparent;border:0;border-left:1px solid var(--line);padding:0 0 0 18px;border-radius:0}
+#passage-title{font-size:18px;margin-bottom:8px}
+#mode-controls{margin:0 0 12px;gap:5px}
+#mode-controls button{font-size:13px;padding:6px 10px}
+#stats>div+div{border-left:1px solid var(--line)}
+#stats>div:first-child b{color:var(--accent)}
+#progress-info{margin:0 0 16px}
+#texts{max-height:370px;overflow:auto;padding:4px}
+#capture:focus-visible{outline-color:var(--focus)}
+@media(max-width:859px){.card.library{border:0;padding:0}}
 .row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-2) 0}
 .chip,button.act{
  min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
- border-radius:999px;padding:var(--space-2) var(--space-3);cursor:pointer;font-size:14px;transform:none;
+ border-radius:6px;padding:var(--space-2) 9px;cursor:pointer;font-size:14px;transform:none;
  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,
    transform var(--motion-base) var(--ease-out);
 }
@@ -73,19 +85,19 @@ button:focus-visible,.chip:focus-visible,.passage:focus-visible,input:focus-visi
 .text-card[aria-pressed="true"]::after{transform:scaleX(1)}
 .text-card b{display:block;font-size:15px;line-height:1.35;font-weight:700}
 .text-card span{display:block;margin-top:var(--space-1);color:var(--muted);font-size:13px;line-height:1.4}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2);text-align:center}
-.stats b{display:block;font-size:21px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stats{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2);text-align:center}
+.stats b{display:block;font:600 clamp(19px,2.6vw,28px) ui-monospace,Menlo,monospace;letter-spacing:-.04em;line-height:1.2;font-variant-numeric:tabular-nums}
 #progress-info,#checkin-info,.text-card span{font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:var(--space-3) 0}
 .bar>i{display:block;height:100%;background:var(--ok);transition:width var(--motion-slow) var(--ease-out)}
-.passage{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC",monospace;font-size:clamp(18px,2.2vw,21px);line-height:1.9;letter-spacing:.02em;background:var(--passage);color:var(--passage-ink);border:1px solid var(--line);border-radius:12px;padding:var(--space-5);min-height:150px;cursor:text;word-break:break-all;transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease}
+.passage{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC",monospace;font-size:clamp(20px,2.65vw,27px);line-height:1.9;letter-spacing:.02em;background:var(--passage);color:var(--passage-ink);border:1px solid var(--line);border-radius:6px;padding:clamp(14px,2.2vw,24px);min-height:140px;cursor:text;word-break:break-all;transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease}
 .passage:focus{border-color:var(--accent)}
 .passage .ch{border-radius:3px;transition:color var(--motion-fast) ease,background-color var(--motion-fast) ease}
 .passage .done{color:var(--ok)}
 .passage .wrong{color:var(--bad-ink);background:var(--bad)}
-.passage .current{color:var(--passage-ink);background:transparent;box-shadow:none;border-bottom:2px solid var(--cursor)}
-.passage .current::after{content:"";display:inline-block;width:2px;height:1.15em;margin-inline:2px;vertical-align:-.16em;border-radius:1px;background:var(--cursor)}
+.passage .current{position:relative;color:var(--passage-ink);background:var(--active);border-bottom:2px solid var(--cursor)}
+.passage .current::after{content:"";position:absolute;left:-1px;top:0;width:2px;height:100%;border-radius:1px;background:var(--cursor)}
 .passage .pending{color:var(--pending)}
 input.capture{width:100%;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:var(--space-3);font-size:16px;margin-top:var(--space-3);background:var(--surface);color:var(--ink);transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease}
 input.capture:enabled:hover{border-color:var(--accent);background:var(--hover)}
@@ -95,13 +107,21 @@ input.capture::placeholder{color:var(--muted);opacity:1}
 .feedback.ok{background:var(--success-bg);color:var(--ok)}
 .feedback.bad{background:var(--error-bg);color:var(--bad)}
 .muted{color:var(--muted);font-size:13px}
+summary{cursor:pointer;min-height:44px;padding-block:10px}
+summary:hover{text-decoration:underline}
+summary:focus-visible{outline:2px solid var(--accent)}
 footer{margin-top:var(--space-6);color:var(--muted);font-size:13px;line-height:1.7}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:430px){
+ #stats{gap:3px}
+ #stats b{font-size:16px}
+ #mode-controls button{font-size:13px;padding-inline:6px}
+}
+@media(max-width:349px){.stats{grid-template-columns:repeat(2,1fr)}#stats>div:nth-child(3){border:0}}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
  .chip:active,button.act:active,.text-card:active,.text-card:hover{transform:none}
@@ -110,34 +130,35 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线打字 · 文本筛选、逐字输入与速度统计</h1>
-<p class="sub">虚构练习文本：按语言、难度与长度筛选，点练习区或下方输入框开始逐字输入；对错即时高亮，退格可回退修正。输入只在页面内存，不联网、不保存成绩。</p>
+<header>
+<div><h1>打字练习</h1><p class="sub">首字开始计时，退格可修正。输入和成绩只保留在本页。</p></div>
+<button class="act" type="button" id="browse">更换练习文本</button>
+</header>
 <div class="grid">
-<section class="card" aria-label="文本筛选与统计">
-<h2>筛选文本</h2>
-<div class="row" id="lang-filters" role="group" aria-label="语言筛选"></div>
-<div class="row" id="level-filters" role="group" aria-label="难度筛选"></div>
-<div class="row" id="length-filters" role="group" aria-label="长度筛选"></div>
-<div class="texts" id="texts"></div>
-<h2 style="margin-top:18px">本轮统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="progress-info"></p>
-<p class="muted">口径：WPM = 正确字符 ÷ 5 ÷ 分钟；准确率 = 正确击键 ÷ 总击键（退格不计）。减少动效偏好下计时改为静态计数、手动推进。</p>
-</section>
 <section class="card" aria-label="打字练习区">
 <h2 id="passage-title">练习区</h2>
 <div class="row" id="mode-controls" role="group" aria-label="模式与时长"></div>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="progress-info"></p>
 <div class="passage" id="passage" tabindex="0" role="textbox" aria-label="练习文本，聚焦后直接打字" aria-readonly="true"></div>
 <input class="capture" id="capture" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="打字输入框（支持中文输入法）" placeholder="点这里或上方文本后开始打字…">
 <div class="row">
-<button class="act primary" type="button" id="restart">重开本轮</button>
+<button class="act primary" type="button" id="restart">重新开始</button>
 <button class="act" type="button" id="next-text">下一篇</button>
 <button class="act" type="button" id="advance-timer">推进 10 秒</button>
 <button class="act" type="button" id="checkin">练习打卡</button>
 </div>
 <div class="feedback" id="feedback">选好文本后开始输入，首字落下即开始计时。</div>
-<p class="muted" id="checkin-info"></p>
+<p class="muted" id="checkin-info"></p><details><summary class="muted">计时与成绩口径</summary><p class="muted">口径：WPM = 正确字符 ÷ 5 ÷ 分钟；准确率 = 正确击键 ÷ 总击键（退格不计）。减少动效偏好下计时改为静态计数、手动推进。</p>
+</details>
+</section>
+<section class="card library" aria-label="文本筛选">
+<h2 id="library-title" tabindex="-1">练习文本</h2>
+<div class="row" id="lang-filters" role="group" aria-label="语言筛选"></div>
+<div class="row" id="level-filters" role="group" aria-label="难度筛选"></div>
+<div class="row" id="length-filters" role="group" aria-label="长度筛选"></div>
+<div class="texts" id="texts"></div>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。练习文本为虚构演示。</footer>
@@ -180,6 +201,10 @@ function startTimer(){if(reducedMotion||state.timerId||state.finished)return;sta
 function tickTimer(){if(!state.started||state.finished)return;state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}renderStats();}
 function advanceTimer(){if(!state.started||state.finished){setFeedback('先输入第一个字开始计时，再推进时间。','bad');renderAll();return;}for(let i=0;i<10;i++){state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}}setFeedback('已推进 10 秒，用时 '+formatTime(state.seconds)+'。','');renderAll();}
 function startSession(){stopTimer();state.pos=0;state.results=[];state.attempts=0;state.correctAttempts=0;state.seconds=0;state.started=false;state.finished=false;state.checkedIn=false;state.lastMilestone=0;const cap=document.getElementById('capture');if(cap)cap.value='';setFeedback('「'+currentText().title+'」共 '+textLength(currentText())+' 字，'+(state.mode==='timed'?'限时 '+state.duration+' 秒':'全文模式')+'。开始输入，首字落下即计时。','');renderAll();}
+document.getElementById("browse").onclick=()=>{
+ const library=document.getElementById("library-title");
+ library.focus({preventScroll:true});library.scrollIntoView({block:"start"});
+};
 function selectText(id){if(!TEXTS.some(t=>t.id===id))return;state.selectedId=id;startSession();}
 function nextText(){const list=sortTexts(filterTexts());if(!list.length){setFeedback('没有匹配的文本，请先调整筛选条件。','bad');renderAll();return;}const pool=list;const idx=pool.findIndex(t=>t.id===state.selectedId);selectText(pool[(idx+1)%pool.length].id);}
 function setFilter(kind,value){state[kind]=value;const list=filterTexts();if(list.length&&!list.some(t=>t.id===state.selectedId)){state.selectedId=sortTexts(list)[0].id;startSession();return;}renderAll();}
@@ -202,7 +227,13 @@ function renderFilters(){
 }
 function renderTexts(){const list=sortTexts(filterTexts());const box=document.getElementById('texts');
  box.innerHTML=list.length?list.map(t=>'<button class="text-card" type="button" aria-pressed="'+(t.id===state.selectedId)+'" data-text="'+t.id+'"><b>'+escapeHtml(t.title)+'</b><span>'+t.lang+' · '+t.level+' · '+textLength(t)+' 字</span></button>').join(''):'<p class="muted">没有符合筛选的文本，换个条件试试。</p>';
- box.querySelectorAll('[data-text]').forEach(btn=>btn.addEventListener('click',()=>selectText(btn.dataset.text)));}
+ box.querySelectorAll('[data-text]').forEach(btn=>btn.addEventListener('click',()=>{
+  selectText(btn.dataset.text);
+  const target=document.getElementById('capture');
+  target.focus({preventScroll:true});
+  document.getElementById('passage').scrollIntoView({block:'nearest'});
+  target.scrollIntoView({block:'nearest'});
+ }));}
 function renderStats(){const remain=state.mode==='timed'?Math.max(0,state.duration-state.seconds):null;
  document.getElementById('stats').innerHTML=
   '<div><b>'+Math.round(wordsPerMinute())+'</b><span>WPM</span></div>'+
@@ -211,17 +242,18 @@ function renderStats(){const remain=state.mode==='timed'?Math.max(0,state.durati
   '<div><b>'+(remain===null?formatTime(state.seconds):formatTime(remain))+'</b><span>'+(remain===null?'用时':'剩余')+'</span></div>';
  document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';
  document.getElementById('progress-info').textContent='进度 '+Math.round(progressRate()*100)+'%，正确 '+correctCount()+' 字，击键 '+state.attempts+' 次，'+Math.round(charsPerMinute())+' 字/分钟。';
- document.getElementById('checkin').disabled=state.checkedIn;
+ document.getElementById('checkin').disabled=!state.finished||state.checkedIn;
+ document.getElementById('advance-timer').disabled=!state.started||state.finished;
  document.getElementById('checkin').textContent=state.checkedIn?'本轮已打卡':'练习打卡';
- document.getElementById('checkin-info').textContent='累计打卡 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。';}
+ document.getElementById('checkin-info').textContent='完成一轮可打卡 · 累计 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。';}
 function renderPassage(){const chars=[...currentText().body];
- document.getElementById('passage-title').textContent='练习区 · '+currentText().title+'（'+currentText().lang+' · '+currentText().level+'）';
+ document.getElementById('passage-title').textContent=currentText().title+'（'+currentText().lang+' · '+currentText().level+'）';
  document.getElementById('passage').innerHTML=chars.map((ch,i)=>{
   const cls=i<state.pos?(state.results[i]?'done':'wrong'):i===state.pos&&!state.finished?'current':'pending';
   return '<span class="ch '+cls+'">'+escapeHtml(ch===' '?'␣':ch)+'</span>';}).join('');}
 function renderControls(){
  document.getElementById('mode-controls').innerHTML=
-  chip('全文模式',state.mode==='full','mode:full')+chip('限时模式',state.mode==='timed','mode:timed')+
+  chip('全文',state.mode==='full','mode:full')+chip('限时',state.mode==='timed','mode:timed')+
   DURATIONS.map(d=>chip(d+' 秒',state.mode==='timed'&&state.duration===d,'duration:'+d)).join('');
  document.querySelectorAll('#mode-controls [data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');if(kind==='mode')setMode(value);else setDuration(Number(value));}));
  const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}

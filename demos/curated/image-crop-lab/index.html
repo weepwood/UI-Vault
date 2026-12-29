@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#f6f5f1">
 <title>图片裁剪实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --handle（手柄色）与圆角
-   --radius 可调；虚构图片是内嵌 SVG 场景（渐变天空、太阳、山形、主体圆），
+   --radius 可调；虚构图片是内嵌 SVG 场景（日落、山林、湖面与帆船），
    不引外部图片资源，裁切预览用同一场景的 viewBox 平移缩放实现。
    布局阈值：900px 以下控制栏移到舞台下方；舞台固定 3:2，对应虚构原图
    1200×800，几何全部用归一化坐标（0–1）存储，读数再换算自然像素。
@@ -17,31 +17,33 @@
    几何约束只有一个入口 clampCrop()：框不越界、最小尺寸、比例锁定都在
    这里收口，指针拖拽、八向缩放与键盘微调共用，避免三处各写一份钳制。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059db;--accent-soft:#e3eff8;--handle:#fff;--radius:16px}
+--bg:#f6f5f1;--surface:#fff;--panel:#f3f3ee;--ink:#1f2d30;--muted:#596664;--line:#dfdfd7;
+--accent:#145451;--accent-soft:#ecf4ee;--handle:#fff;--radius:12px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1080px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.wrap{max-width:1176px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-bottom:16px}
+h1{font-size:23px;margin:0}
+.sub{color:var(--muted);margin:0;font-size:13px;line-height:1.6}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 282px;gap:18px;align-items:start}
+.stage-card{min-width:0}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.stage{position:relative;aspect-ratio:3/2;border-radius:12px;overflow:hidden;background:#9db8c8;
+.stage{position:relative;aspect-ratio:3/2;border-radius:var(--radius);overflow:hidden;background:#9db8c8;
 touch-action:none;user-select:none;-webkit-user-select:none}
 .stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .crop-box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(10,22,32,.55);
 cursor:move;outline-offset:3px}
-.crop-box:focus-visible{outline:2px solid var(--accent)}
+.crop-box:focus-visible{outline:2px solid #fff}
 .grid-lines{position:absolute;inset:0;pointer-events:none}
 .grid-lines i{position:absolute;background:rgba(255,255,255,.55)}
 .grid-lines .v1{left:33.333%;top:0;bottom:0;width:1px}.grid-lines .v2{left:66.666%;top:0;bottom:0;width:1px}
 .grid-lines .h1{top:33.333%;left:0;right:0;height:1px}.grid-lines .h2{top:66.666%;left:0;right:0;height:1px}
-.handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
-background:var(--handle);border:2px solid var(--accent);padding:0;touch-action:none;z-index:2}
-.handle::before{content:"";position:absolute;inset:-5px}
+.handle{position:absolute;left:auto;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;
+background:var(--handle);box-shadow:0 1px 4px #19242666;touch-action:none;z-index:2}
+.handle::before{content:"";position:absolute;inset:-9px}
 .handle[data-dir="nw"]{left:0;top:0;cursor:nwse-resize}.handle[data-dir="n"]{left:50%;top:0;cursor:ns-resize}
 .handle[data-dir="ne"]{left:100%;top:0;cursor:nesw-resize}.handle[data-dir="e"]{left:100%;top:50%;cursor:ew-resize}
 .handle[data-dir="se"]{left:100%;top:100%;cursor:nwse-resize}.handle[data-dir="s"]{left:50%;top:100%;cursor:ns-resize}
@@ -49,12 +51,17 @@ background:var(--handle);border:2px solid var(--accent);padding:0;touch-action:n
 .readout{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;color:var(--muted);font-size:12px;
 font-variant-numeric:tabular-nums}
 .readout strong{color:var(--ink);font-size:13px}
-.ratios{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
-.ratio{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;color:var(--ink)}
+.ratios{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px;margin:12px 0}
+.ratio{display:grid;grid-template-rows:22px auto;place-items:center;gap:3px;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:6px 0;color:var(--ink)}
+.ratio::before{content:"";border:1.5px solid;border-radius:2px;width:14px;height:14px}
+.ratio:first-child::before{border-style:dashed;width:16px;height:12px}
+.ratio:nth-child(3)::before{width:16px;height:12px}
+.ratio:nth-child(4)::before{width:18px;height:10px}
+.ratio:nth-child(5)::before{width:12px;height:16px}
 .ratio[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.field{margin:12px 0}.field label{display:flex;justify-content:space-between;font-size:12px;
+.field{margin:4px 0}.field label{display:flex;justify-content:space-between;font-size:12px;
 color:var(--muted);margin-bottom:5px}.field input[type="range"]{width:100%;min-height:44px;margin-inline:0}
-.check{display:flex;min-height:44px;gap:8px;align-items:center;margin:10px 0;cursor:pointer}
+.check{display:flex;min-height:44px;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
 input{accent-color:var(--accent)}
 label:has(input:disabled){cursor:not-allowed}
 label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
@@ -63,11 +70,12 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{opacity:.6;cursor:not-allowed}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;color:var(--ink)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.btn.block{width:100%;margin-top:8px}
-.preview{margin-top:14px}.preview-frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;
-background:var(--panel);display:grid;place-items:center;min-height:120px}
-.preview-frame svg{display:block;max-width:100%;height:auto}
-.preview-empty{color:var(--muted);font-size:12px;padding:28px 12px;text-align:center;line-height:1.7}
+.actions{display:grid;grid-template-columns:1fr auto;gap:8px}
+.btn.block{min-height:42px}
+.preview{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.preview-frame{background:var(--panel);margin-top:10px;border-radius:6px;overflow:hidden;display:flex;justify-content:center;align-items:center;--height:160px;height:var(--height)}
+.preview-frame svg{display:block;width:min(100%,calc(var(--height) * var(--aspect)));height:auto;overflow:hidden}
+#previewNote{font-size:12px;line-height:1.6;margin:6px 0 0;color:var(--accent);font-variant-numeric:tabular-nums}
 .kbd-hint{color:var(--muted);font-size:12px;line-height:1.8;margin:12px 0 0}
 kbd{display:inline-block;white-space:nowrap;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;
 background:var(--panel);font-family:inherit;font-size:12px;line-height:1.4}
@@ -76,15 +84,16 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.rail{padding:12px}}
+@media (max-width:300px){.ratios{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
 .btn,.ratio{
-  --hover-fill:#eef5ff;--press-fill:#dfecff;
+  --hover-fill:#f1f7f2;--press-fill:#dcece6;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
-.btn.primary,.ratio[aria-pressed="true"]{--hover-fill:#0c4dbf;--press-fill:#093d9a}
+.btn.primary,.ratio[aria-pressed="true"]{--hover-fill:#0b4946;--press-fill:#093431}
 @media (hover: hover){
   .btn:not(:disabled):hover,.ratio:not(:disabled):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
@@ -107,14 +116,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <body>
 <div class="wrap">
 <header>
-<h1>图片裁剪 · 裁剪框拖拽、比例锁定与键盘微调</h1>
-<p class="sub">虚构原图 1200×800（内嵌 SVG 场景，不引外部图片）。拖动裁剪框移动、拖八个手柄缩放，
-比例预设锁定后按对角约束；框不越界且有最小尺寸。确认后右侧给出裁切预览与输出尺寸。</p>
+<h1>图片裁剪</h1>
+<p class="sub">拖动选框构图，拉动边角缩放。按 Esc 可撤销当前拖动。</p>
 </header>
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">裁剪舞台</h2>
-<p class="note">点选裁剪框后可用键盘微调。支持触摸拖动，拖动中按 Esc 可撤销。</p>
+<h2 id="stage-title" class="sr-only">日落湖畔 · 1200 × 800 px</h2>
 <div class="stage" id="stage">
 <svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><use href="#sceneArt"/></svg>
 <div class="crop-box" id="cropBox" tabindex="0" role="slider" aria-label="裁剪框"
@@ -134,20 +141,21 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="readout" id="readout"></div>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
-<h2 id="rail-title">裁剪控制</h2>
-<p class="note">比例锁定后拖任意手柄都保持比例；切回「自由」解除约束。</p>
+<h2 id="rail-title">裁剪比例</h2>
 <div class="ratios" id="ratios" role="group" aria-label="比例预设"></div>
 <label class="check"><input type="checkbox" id="gridToggle" checked> 显示三分网格</label>
 <div class="field"><label for="dimRange">框外暗化 <span id="dimVal"></span></label>
 <input type="range" id="dimRange" min="0" max="85" step="5" value="55"></div>
+<div class="actions">
 <button type="button" class="btn primary block" id="confirmBtn">确认裁剪</button>
 <button type="button" class="btn block" id="resetBtn">重置裁剪框</button>
-<div class="preview">
-<h2>裁切预览</h2>
-<div class="preview-frame" id="previewFrame">
-<p class="preview-empty">尚未确认。调整裁剪框后点「确认裁剪」，这里按输出比例显示裁切结果。</p>
 </div>
-<p class="note" id="previewNote" style="margin-top:8px"></p>
+<div class="preview">
+<h2 id="previewTitle">实时预览</h2>
+<div class="preview-frame" id="previewFrame">
+<svg role="img" aria-label="裁切预览"><use href="#sceneArt"/></svg>
+</div>
+<p id="previewNote"></p>
 </div>
 <p class="kbd-hint"><kbd>←→↑↓</kbd> 移动 · <kbd>Shift</kbd>+方向键 缩放 ·
 <kbd>Alt</kbd> 一像素步长 · <kbd>Home</kbd> 回默认框</p>
@@ -158,22 +166,37 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 图片为虚构 SVG 场景，不真上传、不保存。</footer>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="#7fb2d9"/><stop offset=".55" stop-color="#cfe3ee"/><stop offset="1" stop-color="#f2e3c2"/>
+<linearGradient id="sky" x2="0%" y2="100%">
+<stop stop-color="#716d99"/><stop offset=".42" stop-color="#eb9280"/><stop offset=".75" stop-color="#ffc988"/><stop offset="1" stop-color="#ffeeaf"/>
 </linearGradient>
+<linearGradient id="lake" x2="0%" y2="100%">
+<stop stop-color="#fff0a9"/><stop offset=".19" stop-color="#edaa8d"/><stop offset=".52" stop-color="#79869f"/><stop offset="1" stop-color="#31516c"/>
+</linearGradient>
+<path id="fir" d="M0 0L-10 31L-5 28L-19 53L-10 50L-26 79L-16 75L-30 105L-4 100V122H4V100L30 105L16 75L26 79L10 50L19 53L5 28L10 31Z"/>
 <g id="sceneArt">
-<rect width="1200" height="800" fill="url(#sky)"/>
-<circle cx="905" cy="185" r="86" fill="#f6c453"/><circle cx="905" cy="185" r="118" fill="#f6c453" opacity=".25"/>
-<polygon points="0,800 330,330 560,800" fill="#5b7d8c"/>
-<polygon points="300,800 640,250 980,800" fill="#47687a"/>
-<polygon points="640,250 560,380 720,380" fill="#eef4f7"/>
-<polygon points="700,800 1010,430 1200,800" fill="#6d8f9c"/>
-<rect y="660" width="1200" height="140" fill="#3f6b57"/>
-<circle cx="430" cy="520" r="92" fill="#d95d39"/><circle cx="430" cy="520" r="92" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="14 10"/>
-<circle cx="430" cy="520" r="14" fill="#fff"/>
-<g fill="#fff" opacity=".85"><ellipse cx="250" cy="150" rx="110" ry="30"/><ellipse cx="330" cy="128" rx="80" ry="26"/>
-<ellipse cx="700" cy="105" rx="90" ry="24"/></g>
-<g stroke="#ffffff" stroke-opacity=".35"><path d="M0 200H1200M0 400H1200M0 600H1200M300 0V800M600 0V800M900 0V800"/></g>
+<rect width="1200" height="474" fill="url(#sky)"/>
+<circle cx="706" cy="273" r="100" fill="#ffdc9a" opacity=".22"/>
+<circle cx="706" cy="273" r="82" fill="#fff5c7"/>
+<path fill="#ffcf9d" opacity=".7" d="M0 142L293 166L128 165L420 189L0 178ZM1200 226L773 253L1008 248L832 268L1200 255Z"/>
+<path fill="none" stroke="#582f46" stroke-linecap="round" stroke-width="4" d="M435 244q15 0 21 10q5-15 22-19M389 207q11 2 15 9q6-9 15-12M463 187q9 0 13 6q4-6 12-9"/>
+<path fill="#c87f80" d="M0 450L210 323L261 342L390 287L462 337L504 325L612 381L737 317L764 323L887 227L965 301L1200 222V480H0Z"/>
+<path fill="#975f79" d="M0 450L202 317L262 344L305 325L375 363L521 391L603 380L695 412L811 340L841 347L928 285L955 301L1200 158V480H0Z"/>
+<path fill="#614e71" d="M0 219L118 259L228 356L273 359L364 402L503 433L594 468H0ZM1200 280L1015 328L949 375L899 377L868 392L825 397L751 431L647 455L615 478H1200Z"/>
+<rect y="458" width="1200" height="342" fill="url(#lake)"/>
+<path fill="#fff5be" d="M640 473H777L668 479L796 482L696 490L752 496L597 501L727 506L636 512L779 518L684 522L755 535H606L704 528L594 519L653 510L563 500L681 489L629 483ZM615 551L785 546L676 556L735 560ZM602 586L733 578L832 585Z"/>
+<path fill="#334560" d="M0 265L142 377L223 398L285 435L390 467L476 476H0ZM1200 347L1024 376L913 431L847 453L806 466H1200Z"/>
+<g fill="#334560"><use href="#fir" transform="translate(178 345) scale(.6)"/><use href="#fir" transform="translate(204 361) scale(.5)"/><use href="#fir" transform="translate(991 334) scale(.8)"/></g>
+<path stroke="#ffd4a3" stroke-width="3" opacity=".8" d="M87 489h222m62 5h61m412-5h116m49 18h173M185 547h191m387 3h126M265 613h320m172 7h211m-400 16h148"/>
+<path fill="#132f49" d="M483 555H578L562 567H499ZM534 551V451H538V551Z"/>
+<path fill="#fffbe5" d="M531 459V547H478Q513 518 531 459Z"/>
+<path fill="#ffdfa3" d="M541 480L573 547H541Z"/>
+<path fill="#243953" opacity=".56" d="M484 573L578 575L506 582L558 587L518 594L545 601L536 623L487 584Z"/>
+<g fill="#18364a">
+<path d="M0 576L136 617L271 646L347 693L539 723L728 800H0ZM1200 425L1039 536L957 577L845 661L736 690L612 800H1200Z"/>
+<use href="#fir" transform="translate(31 188) scale(4)"/><use href="#fir" transform="translate(149 353) scale(2.6)"/><use href="#fir" transform="translate(201 507) scale(1.5)"/>
+<use href="#fir" transform="translate(1151 84) scale(4.7)"/><use href="#fir" transform="translate(1049 302) scale(2.5)"/>
+<use href="#fir" transform="translate(976 414) scale(1.8)"/><use href="#fir" transform="translate(926 525) scale(1.2)"/>
+</g>
 </g>
 </defs></svg>
 <p class="sr-only" aria-live="polite" id="live"></p>
@@ -221,6 +244,12 @@ function renderCrop(){
   box.style.left=(crop.x*100)+'%';box.style.top=(crop.y*100)+'%';
   box.style.width=(crop.w*100)+'%';box.style.height=(crop.h*100)+'%';
   const p=cropPixels();
+  const preview=previewFrame.querySelector('svg');
+  preview.setAttribute('viewBox',[p.x,p.y,p.w,p.h].join(' '));
+  preview.style.setProperty('--aspect',String(p.w/p.h));
+  preview.setAttribute('aria-label','裁切预览 '+p.w+' 乘 '+p.h+' 像素');
+  document.getElementById('previewTitle').textContent='实时预览';
+  previewNote.textContent=p.w+' × '+p.h+' px';
   box.setAttribute('aria-valuenow',String(Math.round(crop.w*100)));
   box.setAttribute('aria-valuetext','裁剪框宽 '+p.w+' 像素，高 '+p.h+' 像素，左上角 '+p.x+'，'+p.y);
   readout.innerHTML='<span>输出尺寸 <strong>'+p.w+' × '+p.h+' px</strong></span>'+
@@ -327,11 +356,8 @@ dimRange.addEventListener('input',applyDim);applyDim();
 /* 确认裁剪：预览用同一 SVG 场景按裁剪矩形设 viewBox，输出尺寸与读数一致。 */
 function confirmCrop(){
   const p=cropPixels();
-  previewFrame.innerHTML='<svg viewBox="'+p.x+' '+p.y+' '+p.w+' '+p.h+
-   '" width="'+Math.min(p.w,360)+'" role="img" aria-label="裁切预览 '+p.w+' 乘 '+p.h+' 像素">'+
-   '<use href="#sceneArt"/></svg>';
-  previewNote.textContent='已确认：输出 '+p.w+' × '+p.h+' px，取自原图 ('+p.x+', '+p.y+')。'+
-   '真实产品在此把矩形交给 canvas drawImage 或服务端裁切。';
+  document.getElementById('previewTitle').textContent='已确认裁剪';
+  previewNote.textContent='已确认：输出 '+p.w+' × '+p.h+' px，取自原图 ('+p.x+', '+p.y+')。';
   live.textContent='裁剪已确认，输出 '+p.w+' 乘 '+p.h+' 像素';
 }
 document.getElementById('confirmBtn').addEventListener('click',confirmCrop);

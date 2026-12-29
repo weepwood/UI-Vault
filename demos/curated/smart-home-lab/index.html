@@ -18,26 +18,38 @@
 :root{--bg:#171512;--panel:#221f1a;--panel2:#2b2721;--ink:#f5efe4;--muted:#b8ab94;--line:#3d372d;--accent:#f5b544;--accent2:#7dd3a8;--bad:#f87171;--radius:12px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
-header h1{font-size:27px;margin:0 0 6px}
-header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
+.wrap{max-width:1220px;margin:0 auto;padding:20px clamp(12px,2vw,22px) 40px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 18px;margin:0 0 14px}
+header h1{font-size:23px;margin:0}
+header p{color:var(--muted);margin:0;font-size:13px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
 .card h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
-.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:.9fr 1fr 1fr 1.25fr;gap:10px 0;margin:0 0 20px;
+padding:12px 0;background:var(--panel);border-radius:var(--radius);font-variant-numeric:tabular-nums}
+.stat{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:0 18px;border-left:1px solid var(--line)}
+.stat:first-child{border:0}
+.stat b{font-size:clamp(18px,2vw,22px);line-height:1.4;margin-top:4px;font-weight:650}
+.stat:first-child b{color:var(--accent)}
 .stat span{color:var(--muted);font-size:12.5px}
 .stat span,#sensor-readout,.rule .last{font-variant-numeric:tabular-nums}
-.scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.scene{text-align:left;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:12px;padding:14px;cursor:pointer;font:inherit}
-
+.quick{margin:0 0 20px}
+.quick-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}
+.quick-head h2{font-size:17px;margin:0}
+.quick-head .sub{margin:0;font-size:12px}
+.quick-head .controls{margin:0 0 0 auto;gap:6px}
+.quick-head button{font-size:13px;border-radius:7px;padding:6px 9px}
+.scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.scene{text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:var(--radius);padding:12px;cursor:pointer;font:inherit}
+.scene svg{float:left;width:20px;height:20px;margin:2px 8px 0 0;color:var(--accent)}
 .scene[aria-pressed="true"]{border-color:var(--accent);background:#3a2c14;box-shadow:inset 0 0 0 1px var(--accent)}
 .scene b{display:block;font-size:16px;margin-bottom:4px}
 .scene small{color:var(--muted);line-height:1.45;display:block}
 .scene .key{float:right;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:12px}
 .rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
-.room h3{margin:0 0 4px;font-size:16px}
-.room .roompower{color:var(--muted);font-size:13px;margin:0 0 12px;font-variant-numeric:tabular-nums}
+.room{padding:14px}
+.room-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.room h3{margin:0;font-size:17px}
+.room .roompower{color:var(--muted);font-size:13px;margin:0;font-variant-numeric:tabular-nums}
 .device{border:1px solid var(--line);background:#1b1813;border-radius:12px;padding:12px;margin-bottom:10px}
 .device.offline{background:#26211d;border-style:dashed;border-color:#938274}
 .device .top{display:flex;align-items:center;gap:10px}
@@ -88,8 +100,16 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media(max-width:980px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}.scenes{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.bottom{grid-template-columns:1fr}}
-@media(max-width:640px){.rooms,.scenes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){.bottom{grid-template-columns:minmax(0,1fr)}.rooms{gap:10px}.room{padding:10px}.device .icon{display:none}}
+@media(max-width:890px){
+ .rooms,.scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat:nth-child(odd){border:0}
+ .quick-head .sub{order:3;flex-basis:100%}
+}
+@media(max-width:640px){.rooms{grid-template-columns:minmax(0,1fr)}.scenes{gap:8px}}
+@media(max-width:490px){.quick-head .sub{display:none}.scene .key{display:none}.scene{padding:10px}.scene b{font-size:15px}}
+@media(max-width:365px){.scene svg{margin-right:4px}.quick-head .controls{margin-left:0}.scene small{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.switch::after{transition:none}}
 .device .top{flex-wrap:wrap}.device .top>*{min-width:0}.field{flex-wrap:wrap}.field>span{max-width:100%}
 .interior{display:block;width:100%;height:auto;background:#191a1e;border-radius:10px;margin:0 0 14px}
@@ -99,9 +119,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .device .switch{margin-left:auto}
 @media(max-width:440px){
  .wrap{padding:16px 12px}
- .stats{gap:8px}
- .stat{padding:10px;min-width:0}
- .stat b{font-size:18px}
+ .stats{gap:12px 0}
+ .stat{padding:0 10px;min-width:0}
+ .stat b{font-size:16px}
  .device{padding:10px}
  .device .icon{display:none}
  .device .name{flex-basis:78px}
@@ -139,20 +159,22 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <body>
 <div class="wrap">
 <header>
-<h1>智能家居场景 · 设备联动、场景触发与能耗汇总</h1>
-<p>虚构三房间十三台设备：灯光亮度与色温、空调温度、窗帘开合、智能插座。场景一键应用逐台写入，离线设备跳过并说明；自动化规则可启停，由下方按钮模拟传感器事件触发；能耗按额定功率与当前状态实时汇总，模拟时钟跨日时自动结算，页面隐藏期间暂停。不连接真实家居设备。</p>
+<h1>智能家居</h1>
+<p>本地模拟 · 切换场景，查看房间和用电变化。离线设备会自动跳过。</p>
 </header>
 
 <section class="stats" aria-label="能耗与状态汇总" id="stats"></section>
 
-<section class="card" aria-labelledby="scene-h">
-<h2 id="scene-h">场景</h2>
-<p class="sub">点击应用（或按数字键 1–4）。当前状态与场景一致时卡片高亮；离线设备会被跳过并在日志说明。撤销场景时保留之后手动修改的参数。</p>
-<div class="scenes" id="scenes"></div>
+<section class="quick" aria-labelledby="scene-h">
+<div class="quick-head">
+<h2 id="scene-h">快捷场景</h2>
+<p class="sub">按 1–4 应用，高亮表示设备与场景一致。</p>
 <div class="controls">
-<button id="undo-btn" disabled>撤销上次场景/自动化</button>
-<button id="reset-btn">重置演示数据</button>
+<button id="undo-btn" disabled title="撤销上次场景或自动化，保留之后的手动修改" aria-label="撤销上次场景或自动化">撤销联动</button>
+<button id="reset-btn">重置演示</button>
 </div>
+</div>
+<div class="scenes" id="scenes"></div>
 </section>
 
 <section aria-label="房间与设备"><div class="rooms" id="rooms"></div></section>
@@ -211,10 +233,10 @@ function freshDevices(){return[
  {id:'study-pc',room:'书房',name:'台式机插座',kind:'switch',on:true,ratedW:180,online:true}
 ];}
 const SCENES=[
- {id:'home',name:'回家模式',desc:'客厅主灯与落地灯亮起，窗帘打开，空调 25°C',targets:{'living-main':{on:true,brightness:85,tempK:4000},'living-floor':{on:true,brightness:60},'living-curtain':{on:true,open:80},'living-ac':{on:true,temp:25},'living-tv':{on:true}}},
- {id:'movie',name:'观影模式',desc:'客厅调暗、窗帘关闭，电视插座通电',targets:{'living-main':{on:true,brightness:15,tempK:2700},'living-floor':{on:false},'living-curtain':{on:false,open:0},'living-tv':{on:true},'study-desk':{on:false}}},
- {id:'sleep',name:'睡眠模式',desc:'床头灯保留 20%，卧室空调 26°C，关闭其他灯光',targets:{'living-main':{on:false},'living-floor':{on:false},'living-tv':{on:false},'bed-lamp':{on:true,brightness:20,tempK:2700},'bed-ac':{on:true,temp:26},'bed-curtain':{on:false,open:0},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}},
- {id:'away',name:'离家模式',desc:'关闭灯光、空调与插座，客厅窗帘半开',targets:{'living-main':{on:false},'living-floor':{on:false},'living-ac':{on:false},'living-tv':{on:false},'living-curtain':{on:true,open:50},'bed-lamp':{on:false},'bed-ac':{on:false},'bed-humidifier':{on:false},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}}
+ {id:'home',name:'回家模式',desc:'开客厅灯和窗帘，空调 25°C',targets:{'living-main':{on:true,brightness:85,tempK:4000},'living-floor':{on:true,brightness:60},'living-curtain':{on:true,open:80},'living-ac':{on:true,temp:25},'living-tv':{on:true}}},
+ {id:'movie',name:'观影模式',desc:'调暗灯光，关窗帘，开电视插座',targets:{'living-main':{on:true,brightness:15,tempK:2700},'living-floor':{on:false},'living-curtain':{on:false,open:0},'living-tv':{on:true},'study-desk':{on:false}}},
+ {id:'sleep',name:'睡眠模式',desc:'床头灯 20%，卧室空调 26°C',targets:{'living-main':{on:false},'living-floor':{on:false},'living-tv':{on:false},'bed-lamp':{on:true,brightness:20,tempK:2700},'bed-ac':{on:true,temp:26},'bed-curtain':{on:false,open:0},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}},
+ {id:'away',name:'离家模式',desc:'关闭灯光、空调和插座',targets:{'living-main':{on:false},'living-floor':{on:false},'living-ac':{on:false},'living-tv':{on:false},'living-curtain':{on:true,open:50},'bed-lamp':{on:false},'bed-ac':{on:false},'bed-humidifier':{on:false},'study-desk':{on:false},'study-strip':{on:false},'study-pc':{on:false}}}
 ];
 const RULES=[
  {id:'sunset-lights',name:'日落开灯',desc:'光照低于阈值时，打开客厅主灯与落地灯（70%）',sensor:'sunset'},
@@ -348,9 +370,9 @@ function renderStats(){
  const top=[...state.devices].sort((a,b)=>devicePower(b)-devicePower(a))[0];
  const values=[
   [formatPower(w),'当前总功率'],
-  [state.todayKwh.toFixed(2)+' kWh','今日已用电（模拟）· 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2)],
-  [onCount+' / '+state.devices.length+' 台','开启中设备'+(offline?' · '+offline+' 台离线':'')],
-  [top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—','当前最大耗电设备']
+  [state.todayKwh.toFixed(2)+' kWh','今日用电 · 约 ¥'+(state.todayKwh*PARAMS.tariffYuanPerKwh).toFixed(2)],
+  [onCount+' / '+state.devices.length+' 台','已开启'+(offline?' · '+offline+' 台离线':'')],
+  [top&&devicePower(top)>0?top.name+' '+formatPower(devicePower(top)):'—','耗电最高']
  ];
  const stats=$('stats');
  if(!stats.children.length)stats.innerHTML='<div class="stat"><b></b><span></span></div>'.repeat(values.length);
@@ -489,6 +511,12 @@ function syncDrawing(s,room){
  const right=svg.querySelector('.right');
  right.setAttribute('x',70-shade);right.setAttribute('width',shade);
 }
+const sceneIcons={
+ home:'M3 11L12 3L21 11V21H15V14H9V21H3Z',
+ movie:'M3 8H21V21H3ZM3 8L2 4L20 1L21 5ZM6 4L9 7M13 3L16 6M10 12L15 15L10 18Z',
+ sleep:'M19.8 15.2A9 9 0 0 1 8.8 4.2A9 9 0 1 0 19.8 15.2ZM17 3V9M14 6H20',
+ away:'M10 4H3V20H10M9 12H21M16 7L21 12L16 17'
+};
 function renderScenes(){
  if($('scenes').childElementCount){
   SCENES.forEach((scene,i)=>$('scenes').children[i].setAttribute('aria-pressed',String(sceneMatches(state,scene))));
@@ -498,7 +526,9 @@ function renderScenes(){
  SCENES.forEach((scene,i)=>{
   const btn=document.createElement('button');btn.className='scene';btn.type='button';btn.dataset.scene=scene.id;
   btn.setAttribute('aria-pressed',String(sceneMatches(state,scene)));
-  btn.innerHTML='<span class="key">'+(i+1)+'</span><b></b><small></small>';
+  btn.innerHTML='<span class="key">'+(i+1)+'</span>'+
+   '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+sceneIcons[scene.id]+'"/></svg>'+
+   '<b></b><small></small>';
   btn.querySelector('b').textContent=scene.name;btn.querySelector('small').textContent=scene.desc;
   btn.addEventListener('click',()=>doScene(scene.id));
   $('scenes').append(btn);
@@ -551,7 +581,8 @@ function renderRooms(){
   const h=document.createElement('h3');h.textContent=room;
   const rp=document.createElement('p');rp.className='roompower';
   rp.textContent='房间功率 '+formatPower(roomPower(state,room));
-  sec.append(h,rp,roomDrawing(room));
+  const heading=document.createElement('div');heading.className='room-head';
+  heading.append(h,rp);sec.append(heading,roomDrawing(room));
   for(const d of state.devices.filter(x=>x.room===room)){
    const card=document.createElement('article');card.className='device'+(d.online?'':' offline');
    card.dataset.device=d.id;

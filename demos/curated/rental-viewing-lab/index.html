@@ -6,23 +6,27 @@
 <title>租房看房 · 房源筛选对比与预约时段</title>
 <style>
 /* TUNING
-   主题：雾蓝纸底 + 深青主色；户型占位色相由数据 hue 驱动，已约时段用斜纹 + 文字双表达。
+   主题：雾蓝纸底 + 深青主色；户型示意色相由数据 hue 驱动，已约时段用斜纹 + 文字双表达。
    布局阈值：>1080px 筛选栏左置 + 房源三列；720–1080 两列；<720 单列。
    可调交互：收藏上限 PARAMS.favoriteMax、对比上限 PARAMS.compareMax、预约天数 PARAMS.bookingDays、每日时段 PARAMS.slots。
 */
-:root{--bg:#eef3f4;--panel:#fbfdfd;--ink:#1d2b2e;--muted:#5d7278;--line:#d3e0e2;--accent:#0f6f6a;--accent-soft:#dceeea;--ok:#2e7d4f;--warn:#a86a12;--bad:#b3261e;--radius:16px}
+:root{--bg:#f5f6f3;--panel:#fff;--ink:#132e2e;--muted:#4f6262;--line:#dce2de;--accent:#006b61;--accent-soft:#dceeea;--ok:#2e7d4f;--warn:#a86a12;--bad:#b3261e;--radius:10px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:74ch}
-.layout{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.03em;margin:0}
+.lede{color:var(--muted);margin:4px 0 22px;font-size:14px}
+aside.panel{background:none;border:none;padding:0 8px 0 0}
+aside.panel h2{border-bottom:1px solid var(--line);padding:8px 0 12px}
+#toggleFilters{display:none}
+#filters fieldset{min-inline-size:0}
+.layout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .panel h2{font-size:16px;margin:0 0 12px}
 fieldset{border:0;margin:0 0 14px;padding:0}
 legend{font-weight:600;font-size:13px;color:var(--muted);margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:underline 2px;text-underline-offset:3px}
 select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;font-size:16px;min-height:44px;max-width:100%;color:var(--ink)}
 .check{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer;min-height:44px}
@@ -34,16 +38,20 @@ select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px}
 .card.compare-on{outline:2px solid var(--accent);outline-offset:-2px}
-.plan{margin:0;border-radius:12px}
-.plan svg{display:block;width:100%;height:auto}
-.plan figcaption{padding:0 4.375% 6px;font-size:12px;color:var(--muted)}
+.plan{margin:-14px -14px 6px;position:relative;border-radius:10px 10px 0 0;background:var(--paper);overflow:hidden}
+.plan svg{display:block;width:100%;height:auto;max-height:230px;padding:8px}
+.plan figcaption{font-size:13px;color:var(--ink);background:#ffffffa8;display:flex;justify-content:space-between;padding:6px 14px;border-bottom:1px solid var(--line)}
 .card h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .badge{font-size:12px;line-height:1.5;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-weight:600}
 .meta{color:var(--muted);font-size:13px;margin:0}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .tag{font-size:12px;background:#e3edee;border-radius:6px;padding:1px 7px}
 .card .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.rent{font-weight:700;color:var(--accent);font-size:17px}
+.rent{font-weight:700;color:var(--accent);font-size:21px}
+.card .row:last-child{gap:6px;margin-top:5px}
+.card .row button{flex:1 1 auto;font-size:13px;padding:8px 6px;border-radius:7px}
+.card .meta{line-height:1.65}
+.card .row button.primary{flex-grow:2}
 .rent small{font-weight:400;color:var(--muted);font-size:12px}
 .unit{color:var(--muted);font-size:12px;margin-left:auto}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
@@ -110,7 +118,10 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1080px){.grid{grid-template-columns:repeat(2,1fr)}.slots{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:1fr}.toolbar select{margin-left:0}.slots{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:minmax(0,1fr)}.layout{gap:8px}main{padding:18px 14px}aside.panel{padding:0}aside.panel h2{display:none}
+ #toggleFilters{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-bottom:10px}
+ #toggleFilters::after{content:'＋'}#toggleFilters[aria-expanded="true"]::after{content:'−'}
+ #toggleFilters[aria-expanded="false"]+#filters{display:none}.toolbar select{margin-left:0}.slots{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -124,11 +135,13 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <main>
-<h1>租房看房 · 房源筛选对比与预约时段</h1>
-<p class="lede">虚构房源名录 12 套：按区域、户型、租金区间、朝向筛选排序，收藏短名单，勾选两套并排对比，再选日期时段预约看房。已约时段占用禁用，他人预约由本地脚本模拟并明确标注；户型图为内嵌 SVG 占位，不引外部图片；不真预约、不联网、不保存。</p>
+<h1>找一套合适的房子</h1>
+<p class="lede">挑两套对照月租、首期支出和通勤。户型仅作示意，看房预约和他人占用均为本地模拟。</p>
 <div class="layout">
 <aside class="panel" aria-label="筛选条件">
-<h2>筛选</h2>
+<h2>筛选房源</h2>
+<button class="act" type="button" id="toggleFilters" aria-controls="filters" aria-expanded="false">筛选房源</button>
+<div id="filters">
 <fieldset><legend>区域</legend><div class="chips" id="districtChips"></div></fieldset>
 <fieldset><legend>户型</legend><div class="chips" id="layoutChips"></div></fieldset>
 <fieldset><legend>朝向</legend><div class="chips" id="orientationChips"></div></fieldset>
@@ -137,6 +150,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <label class="check"><input type="checkbox" id="onlyElevator"> 只看有电梯</label>
 <button class="act" id="clearFilters" type="button">清除全部筛选</button>
 <p class="meta" id="favSummary" style="margin-top:14px"></p>
+</div>
 </aside>
 <div>
 <div class="toolbar">
@@ -246,19 +260,52 @@ metroAsc:(a,b)=>a.metroMin-b.metroMin
 return [...list].sort(by[state.sort]||by.rentAsc);
 }
 function floorplanSvg(l){
-const rooms={'一居':2,'两居':3,'三居':4,'四居':5}[l.layout]||3;
-const w=320,h=150,pad=14,iw=w-pad*2,ih=h-pad*2;
-let cells='';
-const cols=rooms, cw=iw/cols;
-for(let i=0;i<cols;i++){
-cells+='<rect x="'+(pad+i*cw+2)+'" y="'+(pad+2)+'" width="'+(cw-4)+'" height="'+(ih-34)+'" rx="4" fill="hsl('+l.hue+',45%,'+(82-i*4)+'%)"/>';
-}
-cells+='<rect x="'+(pad+2)+'" y="'+(h-pad-26)+'" width="'+(iw-4)+'" height="22" rx="4" fill="hsl('+l.hue+',40%,68%)"/>';
-const winY=l.orientation.includes('南')?h-pad-4:pad-6;
-cells+='<rect x="'+(w/2-26)+'" y="'+winY+'" width="52" height="5" rx="2" fill="hsl('+l.hue+',70%,45%)"/>';
-return '<figure class="plan" style="background:hsl('+l.hue+',35%,93%)">'+
-'<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+l.name+' 户型占位图，'+l.rooms+'，朝'+l.orientation+'">'+cells+'</svg>'+
-'<figcaption>'+l.rooms+' · '+l.area+'㎡ · 朝'+l.orientation+'</figcaption></figure>';
+  const bedrooms=Number(l.rooms[0]),baths=Number(l.rooms[4]);
+  const left=bedrooms>1?2:1,right=bedrooms-left;
+  const w=right?282:l.area<40?206:224,mid=right?206:w,wall='#294843';
+  const paper='hsl('+l.hue+',25%,94%)',tint='hsl('+l.hue+',37%,87%)';
+  // 墙体留出门洞，卧室、卫浴和餐区随户型变化，图仅表达分区。
+  const bed=(x,y,height,flip)=>`<g transform="translate(${x} ${y}) ${flip?'translate(76 0) scale(-1 1)':''}">
+    <rect width="76" height="${height}" fill="${tint}"/>
+    <path d="M0 0H76V${height-22}M76 ${height-5}V${height}H0" stroke="${wall}" stroke-width="3" fill="none"/>
+    <path d="M76 ${height-22}h-17q0 17 17 17" stroke="#819793" fill="none"/>
+    <g transform="translate(6 ${(height-39)/2})" stroke="#80918d" fill="white">
+     <rect width="46" height="39" rx="2"/><path d="M14 0V39M19 0V39"/>
+     <rect x="2" y="2" width="9" height="16" rx="2"/><rect x="2" y="21" width="9" height="16" rx="2"/>
+    </g>
+    <path d="M0 ${height/2-16}v32" stroke="#fff" stroke-width="5"/><path d="M0 ${height/2-16}v32" stroke="#59a79f" stroke-width="2"/>
+   </g>`;
+  const rooms=(n,x,flip)=>Array.from({length:n},(_,i)=>bed(x,i*148/n,148/n,flip)).join('');
+  const bathWidth=baths===3?28:33;
+  const bath=Array.from({length:baths},(_,i)=>`<g transform="translate(${78+i*bathWidth} 1)">
+    <rect width="${bathWidth}" height="37" fill="#dcecea"/>
+    <path d="M${bathWidth} 0v37h-9m-13 0H0" stroke="${wall}" stroke-width="2.5"/>
+    <rect x="5" y="4" width="16" height="14" rx="3" fill="white" stroke="#8aa19d"/><circle cx="13" cy="11" r="2" fill="#87a6a1"/>
+   </g>`).join('');
+  const angle=({东:90,西:-90,南:180,南北:180,北:0})[l.orientation];
+  return `<figure class="plan" style="--paper:${paper}">
+   <svg viewBox="0 0 350 196" role="img" aria-label="${l.name} 户型示意，${l.rooms}，朝${l.orientation}">
+    <g transform="translate(${(326-w)/2} 18) ${l.orientation==='北'||l.orientation==='西'?'translate('+w+' 0) scale(-1 1)':''}">
+     <rect width="${w}" height="148" fill="#fffefb"/>
+     ${rooms(left,0,false)}${rooms(right,mid,true)}${bath}
+     <path d="M${mid-11} 2v52h-21" stroke="#c1c8bb" stroke-width="16" fill="none"/>
+     <g fill="#f8f9f5" stroke="#87948e">
+      <rect x="${mid-18}" y="12" width="13" height="18" rx="2"/>
+      <circle cx="${mid-12}" cy="38" r="4"/><circle cx="${mid-12}" cy="49" r="4"/>
+      <rect x="111" y="106" width="44" height="25" rx="3"/><path d="M114 125h38m-22-19v19m10-19v19"/>
+      <rect x="119" y="85" width="28" height="12" rx="4"/>
+      <rect x="172" y="90" width="15" height="39" rx="2"/>
+      ${l.rooms[2]==='2'?'<circle cx="141" cy="62" r="14"/><rect x="118" y="56" width="7" height="12" rx="2"/><rect x="157" y="56" width="7" height="12" rx="2"/>':''}
+     </g>
+     <path d="M${mid-21} 0H${w}V148H0V0H${mid-40}" fill="none" stroke="${wall}" stroke-width="4"/>
+     <path d="M${mid-40} 0v19q19 0 19-19" stroke="#84928d" fill="none"/>
+     <path d="M100 148h77" stroke="#fff" stroke-width="6"/><path d="M100 148h77" stroke="#59a79f" stroke-width="2"/>
+     ${l.id==='l03'||l.id==='l07'?'<path d="M0 151v20h133v-20" fill="#cfe2cc" stroke="#749072"/><path d="M56 151v20m5-20v20m5-20v20" stroke="white"/><g fill="#7da588"><circle cx="19" cy="156" r="10"/><circle cx="33" cy="161" r="8"/><circle cx="112" cy="159" r="10"/></g>':'<path d="M94 151v14h92v-14" fill="none" stroke="#82918b"/>'}
+    </g>
+    <g transform="translate(326 29)" fill="${wall}"><path transform="rotate(${angle})" d="M0-12 6 9 0 5-6 9Z"/>
+     <text y="28" font-size="12" text-anchor="middle">${l.orientation}</text>
+    </g>
+   </svg><figcaption><b>${l.rooms} · ${l.area}㎡</b><span>地铁步行 ${l.metroMin} 分钟</span></figcaption></figure>`;
 }
 function toggleFavorite(id){
 if(state.favorites.has(id)){state.favorites.delete(id);announce('已取消收藏 '+listingById(id).name);}
@@ -382,7 +429,7 @@ list.forEach(l=>{
 const card=document.createElement('article');card.className='card'+(state.compare.includes(l.id)?' compare-on':'');
 card.innerHTML=floorplanSvg(l)
 +'<h3>'+l.name+'<span class="badge">'+l.district+'</span></h3>'
-+'<p class="meta">'+l.rooms+' · '+l.area+'㎡ · 朝'+l.orientation+' · '+l.floor+'/'+l.totalFloors+' 层'+(l.elevator?' · 电梯':' · 无电梯')+' · 地铁步行 '+l.metroMin+' 分钟</p>'
++'<p class="meta">朝'+l.orientation+' · '+l.floor+'/'+l.totalFloors+' 层'+(l.elevator?' · 电梯':' · 无电梯')+'</p>'
 +'<div class="tags">'+l.tags.map(t=>'<span class="tag">'+t+'</span>').join('')+'</div>'
 +'<p class="meta" style="flex:1">'+l.desc+'</p>'
 +'<div class="row"><span class="rent">'+formatMoney(l.rentCents)+'<small>/月 · 押'+l.depositMonths+'付一</small></span><span class="unit">'+formatMoney(unitPriceCents(l))+'/㎡</span></div>';
@@ -399,7 +446,10 @@ const book=document.createElement('button');book.type='button';book.className='a
 book.addEventListener('click',()=>startViewing(l));
 row.append(fav,cmp,book);card.appendChild(row);grid.appendChild(card);
 });
-if(active?.id&&!active.isConnected)($(active.id)||$('onlyFav')).focus({preventScroll:true});
+if(active?.id&&!active.isConnected){
+ const fallback=$('onlyFav').getClientRects().length?$('onlyFav'):$('toggleFilters');
+ ($(active.id)||fallback).focus({preventScroll:true});
+}
 }
 function renderCompare(){
 const actions=$('compareActions');
@@ -476,6 +526,8 @@ renderChips($('orientationChips'),['南','南北','东','西','北'],state.filte
 renderRentChips();renderListings();renderCompare();
 }
 function init(){
+const toggle=$('toggleFilters');
+toggle.addEventListener('click',()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true')));
 const sel=$('bookListing');
 LISTINGS.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.name+'（'+l.district+' · '+formatMoney(l.rentCents)+'/月）';sel.appendChild(o);});
 sel.value=state.bookListingId;

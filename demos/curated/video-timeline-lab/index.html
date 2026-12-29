@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#15181f">
 <title>视频时间轴实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
@@ -19,47 +19,64 @@
    不匹配都在这里判定，指针拖拽、两端修剪、键盘移动与分割共用；
    吸附只有一个入口 snapTime()：播放头与其它片段边缘的候选点统一
    比较，吸附线与落点预览都读它的结果，避免各写一份。 */
-:root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--playhead:#d92d20;--snap:#f79009;--bad:#d92d20;
---clip-v2:#7a5af8;--clip-v1:#0f62fe;--clip-t1:#067647;--clip-a1:#b54708;--radius:16px}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+--bg:#15181f;--surface:#20242e;--panel:#14171e;--ink:#f1f4fb;--muted:#b6bece;--line:#393f50;
+--accent:#90bcff;--accent-soft:#354e72;--playhead:#ff8174;--snap:#ffcf64;--bad:#b73335;
+--clip-v2:#7049b1;--clip-v1:#235db5;--clip-t1:#9a490c;--clip-a1:#116559;--radius:10px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:80ch}
+.wrap{max-width:1280px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin:6px 0 0;line-height:1.5}
+.time{font:600 clamp(16px,2vw,22px)/1.4 ui-monospace,monospace;color:var(--accent);white-space:nowrap}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-width:0}
 .stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.transport button{border:1px solid var(--line);background:var(--surface);border-radius:10px;
-padding:6px 12px;color:var(--ink)}
-.transport button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd}
-.transport .time{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
-.tl-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.transport button{border:1px solid var(--line);background:var(--surface);border-radius:6px;
+padding:8px 10px;color:var(--ink)}
+.transport button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#playBtn{background:var(--accent);color:#121e31;border-color:transparent;font-weight:650;min-width:80px}
+#playBtn:hover{background:#b8d6ff}
+#playBtn[aria-pressed="true"]{background:#ffca85}
+#deleteBtn{color:#ffb7ac}
+#live{border:0;padding:0;margin:12px 0 0;color:var(--muted);background:transparent}
+#readout{display:grid;gap:6px;margin:12px 0;color:var(--muted)}
+#readout strong{font-size:15px;color:var(--ink)}
+#readout span{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#readout b{color:var(--ink);font-weight:500}
+summary{cursor:pointer;font-size:13px;line-height:44px}
+.tl-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 .tl{position:relative}
 .ruler{position:relative;height:44px;border-bottom:1px solid var(--line);background:var(--surface);
 color:var(--muted);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:none}
 .ruler span{position:absolute;top:10px;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
-.ruler i{position:absolute;bottom:0;width:1px;height:7px;background:var(--line);pointer-events:none}
+.ruler i{position:absolute;bottom:0;width:1px;height:9px;background:#646d80;pointer-events:none}
 .tracks{position:relative}
-.track{display:flex;border-bottom:1px solid var(--line);min-height:56px}
+.track{display:flex;border-bottom:1px solid var(--line);min-height:72px}
 .track:last-child{border-bottom:0}
 .track-head{position:sticky;left:0;z-index:6;flex:0 0 76px;background:var(--surface);
-border-right:1px solid var(--line);padding:8px;font-size:12px;color:var(--muted);line-height:1.5}
-.track-head b{display:block;color:var(--ink);font-size:13px}
+border-right:1px solid var(--line);padding:15px 10px;font-size:12px;color:var(--muted);line-height:1.5}
+.track-head b{display:block;color:var(--ink);font-size:14px}
+.track-head b::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:2px;background:#73adff}
+.track[data-track="v2"] b::before{background:#bf9aff}
+.track[data-track="t1"] b::before{background:#ffb468}
+.track[data-track="a1"] b::before{background:#78debf}
 .lane{position:relative;flex:1;background-image:linear-gradient(to right,rgba(82,102,113,.12) 1px,transparent 1px)}
-.clip{position:absolute;top:7px;height:42px;border-radius:9px;color:#fff;padding:2px 16px 2px 10px;
+.clip{position:absolute;top:7px;height:56px;border-radius:6px;color:#fff;padding:7px 10px 2px 12px;
 font-size:12px;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
 cursor:grab;touch-action:none;user-select:none;border:2px solid transparent}
-.clip small{display:block;font-size:inherit;overflow:hidden;text-overflow:ellipsis;opacity:.85;font-variant-numeric:tabular-nums}
+.clip small{display:block;font-size:inherit;overflow:hidden;text-overflow:ellipsis;opacity:.94;margin-top:3px;font-variant-numeric:tabular-nums}
 .clip[data-kind="video"]{background:var(--clip-v1)}
 .clip[data-track="v2"]{background:var(--clip-v2)}
 .clip[data-kind="text"]{background:var(--clip-t1)}
 .clip[data-kind="audio"]{background:var(--clip-a1)}
-.clip.selected{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.clip[data-kind="audio"]::before{content:"";position:absolute;left:165px;right:12px;top:7px;height:38px;
+background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 38' width='60' height='38'%3E%3Cpath stroke='%2386e3c5' stroke-width='2' d='M2 13v12M6 6v26M10 8v22M14 0v38M18 10v18M22 13v12M26 16v6M30 14v10M34 8v22M38 5v28M42 9v20M46 15v8M50 14v10M54 10v18M58 16v6'/%3E%3C/svg%3E") repeat-x;opacity:.72;pointer-events:none}
+.clip.selected{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .clip.selected small{opacity:1}
 .clip.dragging{cursor:grabbing;opacity:.88;z-index:5}
 .clip.invalid{background:repeating-linear-gradient(45deg,var(--bad) 0 8px,#912018 8px 16px)}
@@ -83,25 +100,31 @@ input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid va
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{opacity:.6;cursor:not-allowed}
 .rail .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.rail button{border:1px solid var(--line);background:var(--surface);border-radius:10px;
-padding:6px 12px;color:var(--ink)}
+.rail button{border:1px solid var(--line);background:var(--surface);border-radius:6px;
+padding:8px 10px;color:var(--ink)}
 .readout{background:var(--panel);border:1px solid var(--line);border-radius:12px;
 padding:10px 12px;font-size:12.5px;line-height:1.8;font-variant-numeric:tabular-nums}
 .keys{color:var(--muted);font-size:12px;line-height:1.9;margin:10px 0 0;padding-left:16px}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:#094dbd;text-underline-offset:3px}
+footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}.track-head{flex-basis:60px}}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:590px){
+ .stage-card{padding:10px}
+ .transport{gap:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .transport button{font-size:12px;padding-inline:2px}
+ #playBtn{min-width:0}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
 button{
-  --hover-fill:#edf5fb;--press-fill:#dcecf8;
+  --hover-fill:#333c4f;--press-fill:#3c485e;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
-.transport button[aria-pressed="true"]{--hover-fill:#d7e8f9;--press-fill:#c9def5}
+.transport button[aria-pressed="true"]{--hover-fill:#263b56;--press-fill:#203556}
 @media (hover: hover){
   button:not(:disabled):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
@@ -124,13 +147,15 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <div class="wrap">
 <header>
-<h1>视频时间轴 · 片段拖拽、分割与吸附</h1>
-<p class="sub">虚构素材片段分布在叠加、主视频、字幕、音频四条轨道上：拖拽移动与跨轨、两端修剪、播放头处分割，边缘自动吸附播放头与相邻片段，同轨重叠的落点会被拒绝。不加载真实视频，播放为模拟推进。</p>
+<div>
+<h1>多轨视频剪辑</h1>
+<p class="sub">模拟时间轴 · 点标尺定位，拖动片段两端修剪。视频可在 V1 和 V2 之间移动。</p>
+</div>
+<span class="time" id="timeReadout">00:00.0 / 01:00.0</span>
 </header>
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">时间轴</h2>
-<p class="note">拖片段本体移动，拖左右边缘修剪；视频片段可在 V2/V1 间跨轨。点标尺定位播放头，S 在播放头处分割选中片段。</p>
+<h2 id="stage-title" class="sr-only">时间轴</h2>
 <div class="transport">
 <button id="playBtn" type="button" aria-pressed="false">播放</button>
 <button id="toStartBtn" type="button">回到开头</button>
@@ -138,7 +163,6 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <button id="deleteBtn" type="button">删除选中</button>
 <button id="undoBtn" type="button">撤销</button>
 <button id="redoBtn" type="button">重做</button>
-<span class="time" id="timeReadout">00:00.0 / 01:00.0</span>
 </div>
 <div class="tl-scroll" id="tlScroll">
 <div class="tl" id="tl">
@@ -149,10 +173,11 @@ aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" aria-valuetext="0 秒"></
 <div class="playhead" id="playhead"></div>
 </div>
 </div>
-<p class="readout" aria-live="polite" id="live">选中片段后可拖动，或用左右方向键微调位置。</p>
+<p class="readout" aria-live="polite" id="live">按 S 在播放头处分割选中片段，按 ← → 微调位置。</p>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
-<h2 id="rail-title">调节与读数</h2>
+<h2 id="rail-title">所选片段</h2>
+<div class="readout" id="readout"></div>
 <label for="zoomRange">时间轴缩放 <span id="zoomVal"></span></label>
 <input id="zoomRange" type="range" min="6" max="40" step="1" value="16">
 <label><span>边缘吸附</span><input id="snapToggle" type="checkbox" checked></label>
@@ -161,7 +186,7 @@ aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" aria-valuetext="0 秒"></
 <button id="addBtn" type="button">在播放头添加片段</button>
 <button id="resetBtn" type="button">重置演示</button>
 </div>
-<p class="readout" id="readout"></p>
+<details><summary>键盘操作</summary>
 <ul class="keys">
 <li>←/→ 移动选中片段（Shift 为 1 秒）</li>
 <li>Alt+←/→ 修剪右边缘，[ / ] 修剪左/右边缘</li>
@@ -169,6 +194,7 @@ aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" aria-valuetext="0 秒"></
 <li>S 分割，Delete 删除，Ctrl/⌘+Z 撤销</li>
 <li>↑/↓ 在片段间切换选中</li>
 </ul>
+</details>
 </aside>
 </div>
 <footer>交互方向参考 <a href="https://github.com/OpenCut-app/OpenCut" rel="noreferrer">OpenCut</a>（开源视频编辑器，MIT 许可证）的多轨道时间轴、片段拖拽修剪与吸附；本页为独立重实现，未复制或移植其源码，未引入任何依赖，素材与时长均为虚构演示数据。</footer>
@@ -194,8 +220,8 @@ function initialClips(){return [
  {id:'c8',name:'字幕：要点',kind:'text',track:'t1',start:10,duration:9,sourceIn:0,sourceLen:30},
  {id:'c9',name:'字幕：结尾',kind:'text',track:'t1',start:32,duration:5,sourceIn:0,sourceLen:30},
  {id:'c10',name:'背景音乐',kind:'audio',track:'a1',start:0,duration:38,sourceIn:0,sourceLen:60},
- {id:'c11',name:'转场音效',kind:'audio',track:'a1',start:20,duration:2,sourceIn:0,sourceLen:4}];}
-const state={clips:initialClips(),selectedId:'c4',playhead:8,pxPerSec:16,
+ {id:'c11',name:'转场音效',kind:'audio',track:'a1',start:38,duration:2,sourceIn:0,sourceLen:4}];}
+const state={clips:initialClips(),selectedId:'c4',playhead:10,pxPerSec:16,
  playing:false,loop:false,snap:true,undoStack:[],redoStack:[]};
 const $=id=>document.getElementById(id);
 const tl=$('tl'),tracksEl=$('tracks'),ruler=$('ruler'),playheadEl=$('playhead'),
@@ -319,14 +345,20 @@ function renderPlayhead(){
 }
 function renderReadout(){
  const clip=clipById(state.selectedId);
- const lines=['片段 '+state.clips.length+' 个 · 内容结束 '+formatTime(totalEnd())+
-  ' · 播放头 '+formatTime(state.playhead)];
- if(clip)lines.push('选中「'+clip.name+'」 '+trackById(clip.track).label+
-  ' 轨 '+formatTime(clip.start)+'–'+formatTime(clip.start+clip.duration)+
-  '（'+clip.duration.toFixed(1)+'s，源入点 '+formatTime(clip.sourceIn)+'）');
- else lines.push('未选中片段');
- readout.textContent=lines.join('\n');
- readout.style.whiteSpace='pre-line';
+ const name=document.createElement('strong');
+ name.textContent=clip?trackById(clip.track).label+' · '+clip.name:'未选中片段';
+ readout.replaceChildren(name);
+ function addRow(label,value){
+  const row=document.createElement('span'),number=document.createElement('b');
+  number.textContent=value;
+  row.append(label,number);readout.append(row);
+ }
+ if(clip){
+  addRow('起止',formatTime(clip.start)+' – '+formatTime(clip.start+clip.duration));
+  addRow('时长',clip.duration.toFixed(1)+' 秒');
+  addRow('源入点',formatTime(clip.sourceIn));
+ }
+ addRow('项目',state.clips.length+' 段 · '+formatTime(totalEnd()));
 }
 function selectClip(id,announceIt=true){
  state.selectedId=id;
@@ -339,7 +371,11 @@ function selectClip(id,announceIt=true){
 }
 function setPlayhead(t,announceIt=false){
  state.playhead=round2(clamp(t,0,PARAMS.duration));
- renderPlayhead();renderReadout();
+ renderPlayhead();
+ if(scrubPointer===null){
+  const view=$('tlScroll'),x=timeToX(state.playhead)-view.scrollLeft;
+  if(x<HEAD_W||x>view.clientWidth-36)view.scrollLeft=timeToX(state.playhead)-HEAD_W-30;
+ }
  if(announceIt)announce('播放头 '+formatTime(state.playhead));
 }
 
@@ -536,9 +572,6 @@ function advancePlayhead(dt){
   else{t=PARAMS.duration;togglePlay(false);}
  }
  setPlayhead(t);
- const scroller=$('tlScroll');
- const x=timeToX(state.playhead)-scroller.scrollLeft;
- if(x>scroller.clientWidth-60)scroller.scrollLeft=timeToX(state.playhead)-120;
 }
 function playLoop(ts){
  if(!state.playing)return;
@@ -589,13 +622,13 @@ $('undoBtn').addEventListener('click',undoEdit);
 $('redoBtn').addEventListener('click',redoEdit);
 $('addBtn').addEventListener('click',addClipAtPlayhead);
 $('resetBtn').addEventListener('click',()=>{
- pushHistory();state.clips=initialClips();state.selectedId='c4';setPlayhead(8);
+ pushHistory();state.clips=initialClips();state.selectedId='c4';setPlayhead(10);
  renderTimeline();announce('已重置演示片段');
 });
 $('zoomRange').addEventListener('input',e=>{
  state.pxPerSec=Number(e.target.value);
  $('zoomVal').textContent=state.pxPerSec+' px/秒';
- renderTimeline();
+ renderTimeline();setPlayhead(state.playhead);
 });
 $('snapToggle').addEventListener('change',e=>{
  state.snap=e.target.checked;
@@ -610,7 +643,7 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
   e.shiftKey?redoEdit():undoEdit();e.preventDefault();return;
  }
- if(e.ctrlKey||e.metaKey||tag==='BUTTON')return;
+ if(e.ctrlKey||e.metaKey||tag==='BUTTON'||tag==='SUMMARY')return;
  if(e.key===' '&&!e.target.classList?.contains('clip')){
   togglePlay();e.preventDefault();
  }else if(e.key==='s'||e.key==='S'){splitAtPlayhead();}

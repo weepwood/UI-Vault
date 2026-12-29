@@ -6,20 +6,34 @@
 <title>在线编程 · 题单筛选、代码编辑与判题进度</title>
 <style>
 /* TUNING
-主题：纸面暖白底 + 墨色代码区 + 朱红点缀；判题阶段、用例通过/失败与题目难度
+主题：雾灰底 + 深蓝编辑区 + 砖红操作色；判题阶段、用例通过/失败与题目难度
 均用文字加边框/标记双表达，不只靠颜色区分。题目虚构，判题为本地脚本模拟。
-布局阈值：>1040px 左侧题单/题目/编辑器 + 右侧判题/进度栏；<1040px 单列。
+布局阈值：760px 起左侧题目，右侧代码与判题；窄屏单列。题单按需展开。
 可调交互：题目在 PROBLEMS，判题阶段在 STAGES，打卡时长在 CHECKIN_MINUTES，
 队列与取消规则在 PARAMS，模拟判题口径在 judgeSignals/verdictFor。
 */
-:root{--bg:#f2efe9;--panel:#fdfcf9;--ink:#26221d;--muted:#5f584e;--line:#ddd4c4;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--code-bg:#26221d;--code-ink:#f2ead9;--radius:16px}
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#192437;--muted:#505f74;--line:#d6dde5;--accent:#b03a2e;--accent-dark:#8c2b21;--accent-soft:#fbeae7;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--code-bg:#142134;--code-ink:#e0f2fd;--radius:8px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1260px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:1fr 390px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1320px;margin:auto;padding:clamp(12px,2.5vw,28px)}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+h1{display:flex;align-items:center;gap:12px;font-size:23px;margin:0 auto 0 0;letter-spacing:-.02em}
+h1 svg{width:32px;height:32px;color:var(--accent)}
+.lede{font-size:13px;color:var(--muted);margin:4px 0 16px}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-areas:"problem editor" "progress judge";gap:14px;align-items:start}
+[aria-labelledby="h-problem"]{grid-area:problem}
+[aria-labelledby="h-editor"]{grid-area:editor}
+[aria-labelledby="h-judge"]{grid-area:judge}
+[aria-labelledby="h-progress"]{grid-area:progress}
+.panel,details{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(14px,2vw,22px);min-width:0}
+details{padding-block:0;margin:0 0 14px}
+summary{min-height:48px;padding-block:12px;color:var(--accent);font-weight:700;cursor:pointer}
+summary:hover{text-decoration:underline}
+summary:focus-visible{outline:2px solid var(--accent)}
+details[open]{padding-bottom:16px}
+#h-problem,#h-editor{color:var(--muted);font-size:13px;font-weight:600}
+#problem>p{font-size:13px;color:var(--muted);line-height:1.8}
+#problem>p:first-child b{display:block;font-size:clamp(21px,2.6vw,28px);line-height:1.25;margin-bottom:8px;color:var(--ink)}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -81,19 +95,24 @@ tr.fail td{color:var(--accent-dark);font-weight:600}
 .card{border:1px solid var(--ok);background:var(--ok-soft);border-radius:12px;padding:12px;font-size:13px;margin-top:10px}
 .card.bad{border-color:var(--accent);background:var(--accent-soft)}
 .log{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
-.sample{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sample pre,.statement{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;white-space:pre-wrap;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.sample{display:grid;grid-template-columns:minmax(0,2fr) minmax(72px,1fr);gap:8px;margin-top:12px}
+.statement{font-size:16px;line-height:1.8;border-top:1px solid var(--line);padding:16px 0 4px}
+.sample pre{overflow-wrap:anywhere;background:var(--bg);border-radius:4px;padding:10px 12px;font-size:13px;white-space:pre-wrap;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
 .sample b{font-size:12px;color:var(--muted)}
-.editor{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--code-bg)}
-.gutter{color:#c9bca4;contain:size;min-height:0;text-align:right;padding:12px 8px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #453e33}
-textarea{border:none;background:transparent;color:var(--code-ink);font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:12px;min-height:220px;resize:vertical;white-space:pre;overflow:auto}
+.editor{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--code-bg)}
+.gutter{color:#a2b4c9;contain:size;min-height:0;text-align:right;padding:12px 8px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #3b4961}
+textarea{border:none;background:transparent;color:var(--code-ink);font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:12px;min-height:clamp(202px,26vh,320px);resize:vertical;white-space:pre;overflow:auto}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent-dark);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}.sample{grid-template-columns:1fr}}
+@media(max-width:759px){
+ .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"problem" "editor" "judge" "progress"}
+ h1{flex-basis:100%}
+}
+@media(max-width:360px){.sample{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 textarea{min-width:0;tab-size:2;caret-color:#ffcf82}
 textarea:enabled:hover{box-shadow:inset 0 0 0 1px #c9bca4}
@@ -110,16 +129,14 @@ textarea:disabled{outline:1px dashed #c9bca4;outline-offset:-3px;color:#c9bca4;o
 </head>
 <body>
 <main>
-<h1>在线编程 · 题单筛选、代码编辑与判题进度</h1>
-<p class="lede">虚构演示：题目、通过率与判题结果均为虚构数据；<strong>不执行你的代码、不联网判题</strong>，运行自测与提交判题都由本地脚本按预置用例与代码关键词命中模拟并明确标注，代码只留在页面内存、不保存。先按难度与标签筛选题目，在编辑器里写解法（Tab 缩进、行号同步），再跑样例自测、提交看判题四阶段与逐条用例结果。</p>
-<div class="row" style="margin-bottom:14px">
-<button class="act primary" id="read-current" type="button"></button>
-<button class="act" id="edit-current" type="button">进入编辑器</button>
-</div>
-<div class="layout">
-<div>
-<section class="panel" aria-labelledby="h-list">
-<h2 id="h-list">1 · 选题单</h2>
+<header>
+<h1><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9 2 16l6 7M24 9l6 7-6 7M19 5l-6 22"/></svg>编程练习</h1>
+<button class="act" id="read-current" type="button"></button>
+<button class="act" id="edit-current" type="button"></button>
+</header>
+<p class="lede">本地模拟判题，按解法关键词估算通过数。代码只留在本页，不执行、不上传。</p>
+<details id="catalog">
+<summary id="h-list">切换题目与筛选</summary>
 <div class="chips" id="level-chips" role="group" aria-label="按难度筛选"></div>
 <div class="row">
 <label>标签 <select id="tag" aria-label="标签">
@@ -134,13 +151,14 @@ textarea:disabled{outline:1px dashed #c9bca4;outline-offset:-3px;color:#c9bca4;o
 </div>
 <div class="options" id="problems" style="margin-top:12px"></div>
 <p class="hint" id="list-hint"></p>
-</section>
+</details>
+<div class="layout">
 <section class="panel" aria-labelledby="h-problem">
-<h2 id="h-problem" tabindex="-1">2 · 题目与样例</h2>
+<h2 id="h-problem" tabindex="-1">题目与样例</h2>
 <div id="problem"></div>
 </section>
 <section class="panel" aria-labelledby="h-editor">
-<h2 id="h-editor">3 · 代码编辑（仅页面内存）</h2>
+<h2 id="h-editor">解题代码</h2>
 <div class="row" style="margin:0 0 10px">
 <label>语言 <select id="language" aria-label="语言">
 <option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="C++">C++</option>
@@ -154,22 +172,17 @@ textarea:disabled{outline:1px dashed #c9bca4;outline-offset:-3px;color:#c9bca4;o
 <div class="gutter" id="gutter" aria-hidden="true">1</div>
 <textarea id="code" aria-label="代码编辑区" aria-describedby="code-help" wrap="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
 </div>
-<p class="hint" id="code-help">缩进模式下 Tab 插入两个空格，支持多行选择。Shift+Tab 减少缩进，Esc 关闭模式后按 Tab 离开。</p>
-<p class="hint">模拟判题按题目关键词命中估算通过用例，补全解法关键词（如循环、排序、哈希表）可提高通过数——这只是演示口径，不代表真实判题。</p>
+<p class="hint" id="code-help">Tab 缩进两格，Shift+Tab 反向缩进。按 Esc 关闭缩进后可用 Tab 离开。</p>
+
 <div class="row">
-<button class="act" type="button" id="selftest">运行样例自测（模拟）</button>
+<button class="act" type="button" id="selftest">运行样例</button>
 <button class="act primary" type="button" id="submit">提交判题（模拟）</button>
-<button class="act" type="button" id="simulate-queue">模拟他人提交排队（演示）</button>
+<button class="act" type="button" id="simulate-queue">模拟排队</button>
 </div>
 <div id="blocker"></div>
-<h3>练习打卡</h3>
-<div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
-<p class="hint" id="checkin-hint"></p>
 </section>
-</div>
-<div>
 <section class="panel" aria-labelledby="h-judge">
-<h2 id="h-judge" tabindex="-1">判题进度（模拟）</h2>
+<h2 id="h-judge" tabindex="-1">判题进度</h2>
 <div id="judge"><p class="hint">尚未运行自测或提交。</p></div>
 <div class="row">
 <button class="act" type="button" id="reset">重置演示</button>
@@ -178,9 +191,11 @@ textarea:disabled{outline:1px dashed #c9bca4;outline-offset:-3px;color:#c9bca4;o
 <section class="panel" aria-labelledby="h-progress">
 <h2 id="h-progress">题单完成进度</h2>
 <div id="progress"></div>
+<h3>练习打卡</h3>
+<div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
+<p class="hint" id="checkin-hint"></p>
 <ul class="log" id="log"></ul>
 </section>
-</div>
 </div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。题目与判题均为虚构模拟。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -218,7 +233,8 @@ function setRateCap(v){state.rateCap=Number(v);renderAll();}
 function setSort(v){state.sort=v;renderAll();}
 function codeKey(){return state.problemId+"|"+state.language;}
 function currentCode(){const k=codeKey();if(state.codes[k]===undefined)state.codes[k]=STARTERS[state.language];return state.codes[k];}
-function selectProblem(id){saveCode();state.problemId=id;const p=problemById(id);announce("已选择题目 "+p.title+"（"+p.level+" · 通过率 "+p.passRate+"%）");renderAll();}
+function selectProblem(id){saveCode();state.problemId=id;const p=problemById(id);announce("已选择题目 "+p.title+"（"+p.level+" · 通过率 "+p.passRate+"%）");renderAll();
+ $("catalog").open=false;$("h-problem").focus();}
 function setLanguage(v){saveCode();state.language=v;announce("语言已切换为 "+v+"，各语言代码分别保留在页面内存。");renderAll();}
 function bookmark(el){
   return {start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection,top:el.scrollTop,left:el.scrollLeft};
@@ -259,7 +275,7 @@ function updateLineNumbers(){
     gutter.style.width=Math.max(5,String(s.lines).length+3)+"ch";
   }
   gutter.scrollTop=el.scrollTop;
-  $("code-stats").textContent="共 "+s.lines+" 行 · "+s.chars+" 字符（仅页面内存）";
+  $("code-stats").textContent="共 "+s.lines+" 行 · "+s.chars+" 字符";
   $("starter").disabled=el.value===STARTERS[state.language];
   $("undo-template").hidden=!state.backups[codeKey()];
 }
@@ -319,7 +335,7 @@ function renderProblems(){$("level-chips").innerHTML=LEVELS.map(s=>'<button type
 function renderProblem(){const p=problemById(state.problemId);
   $("read-current").textContent="看题目 · "+p.title;
   $("edit-current").textContent="编辑 "+state.language;
-  let html="<p><b>"+escapeHtml(p.title)+"</b> · "+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"% · 提交 "+p.submissions+"<br>时间限制 "+p.timeLimitMs+"ms · 内存限制 "+p.memoryLimitMB+"MB · 判题用例 "+p.caseCount+" 个 · 本题已提交 "+(state.attempts[p.id]||0)+" 次（模拟）</p>";html+='<div class="statement">'+escapeHtml(p.statement)+"</div>";p.samples.forEach((s,i)=>{html+='<div class="sample"><div><b>样例 '+(i+1)+' 输入</b><pre>'+escapeHtml(s.input)+'</pre></div><div><b>样例 '+(i+1)+' 输出</b><pre>'+escapeHtml(s.output)+"</pre></div></div>";});$("problem").innerHTML=html;}
+  let html="<p><b>"+escapeHtml(p.title)+"</b>"+p.level+" · "+p.tags.join(" / ")+" · 通过率 "+p.passRate+"% · 提交 "+p.submissions+"<br>时间限制 "+p.timeLimitMs+"ms · 内存限制 "+p.memoryLimitMB+"MB · 判题用例 "+p.caseCount+" 个 · 本题已提交 "+(state.attempts[p.id]||0)+" 次（模拟）</p>";html+='<div class="statement">'+escapeHtml(p.statement)+"</div>";p.samples.forEach((s,i)=>{html+='<div class="sample"><div><b>样例 '+(i+1)+' 输入</b><pre>'+escapeHtml(s.input)+'</pre></div><div><b>样例 '+(i+1)+' 输出</b><pre>'+escapeHtml(s.output)+"</pre></div></div>";});$("problem").innerHTML=html;}
 function renderEditor(){const el=$("code");const code=currentCode(),key=codeKey();
   if(el.dataset.key!==key||el.value!==code){
     el.dataset.key=key;
