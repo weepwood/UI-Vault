@@ -177,12 +177,12 @@ test('点击扫连续触发从头开始，完整一遍才计数，禁用后不�
   assert.equal(frames.size, 1);
 });
 
-test('窄屏舞台在前，手机滑杆触控高度为 44px，900px 起使用双栏', t => {
+test('窄屏舞台在前，三条滑杆在各宽度下均高 44px，900px 起使用双栏', t => {
   for (const width of [320, 480, 768, 899, 900, 1440]) {
     const {get, style} = openDemo(t, {width});
     assert.ok(get('.grid').firstElementChild === get('#shimmerStage'));
     assert.equal(style('.grid').gridTemplateColumns, width < 900 ? 'minmax(0,1fr)' : '320px minmax(0,1fr)');
-    assert.equal(style('#sweep').height, width <= 480 ? '44px' : '36px');
+    for (const slider of ['#sweep', '#band', '#hue']) assert.equal(style(slider).height, '44px', slider);
     assert.equal(style('.act').minHeight, '44px');
   }
 });

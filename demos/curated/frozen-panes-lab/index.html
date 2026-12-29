@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 主操作与冻结边界（蓝）、--line 分隔线、--hl 冻结区底色、--soft 斑马纹与弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右表格舞台），<900px 单栏；表格逻辑几何固定：可视区 VIEW_W=560 × VIEW_H=352、表头高 HEADER_H=40、行高 ROW_H=32、10 列总宽 1100、24 行总高 808，最大滚动 (540, 456)；渲染按同一几何定尺寸，逻辑读数与实际滚动一致。
+   布局：表格下方展开参数与读数。表头高 40px、行高 32px、10 列总宽 1100px、24 行含表头总高 808px。可视区按实际宽高更新，无滚动空间的轴禁用位置滑杆。
    可调交互：冻结列数 0/1/2 切换对照（冻结宽 0/150/260px）；四向阴影由滚动位置同源派生（表头阴影 top>0、冻结列阴影需 frozen>0 且 left>0、右/下阴影在未滚到底时出现）；滚动驱动/手动步进双模式共用同一 setScroll 状态机，手动步进 STEP_X=120 / STEP_Y=96，减少动效只影响视觉过渡，滚动方式保持正常。
    与 spreadsheet-formula-lab 的区别：对方是单元格公式计算，本实验不算值、只研究宽表双向滚动时的粘性冻结与阴影派生；与 pivot-table-lab 的区别：对方是字段拖拽透视聚合；与 permission-matrix-lab 的区别：对方是权限网格编辑，均不覆盖冻结窗格布局状态机。
    数据边界：表格数据为本地虚构气象观测占位，状态只在页面内存，不联网、不保存。 */
@@ -51,7 +51,9 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--moti
   button.act:not(:disabled):active{transform:none}
 }
 button:focus-visible,input:focus-visible,.viewport:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-input[type="range"]{flex:1;min-width:120px}
+input[type="range"]{flex:1;min-width:120px;height:44px;margin:0;cursor:pointer;accent-color:var(--accent)}
+input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
@@ -305,7 +307,6 @@ function renderChrome(){
   for(let n=0;n<=2;n++)$('fz-'+n).setAttribute('aria-pressed',String(state.frozen===n));
   $('mode-scroll').setAttribute('aria-pressed',String(state.mode==='scroll'));
   $('mode-manual').setAttribute('aria-pressed',String(state.mode==='manual'));
-  posX.max=String(maxScrollLeft());posY.max=String(maxScrollTop());posX.step=posY.step="1";
   posX.value=String(state.left);posY.value=String(state.top);
   const ms=milestoneFor(overallPercent(state.left,state.top));
   if(ms>state.lastMilestone){state.lastMilestone=ms;announce('已滚动全程约 '+ms+'%');}
@@ -367,6 +368,9 @@ viewport.addEventListener('keydown',e=>{
 });
 function syncGeometry(){
   VIEW_W=viewport.clientWidth;VIEW_H=viewport.clientHeight;
+  const maxX=maxScrollLeft(),maxY=maxScrollTop();
+  posX.max=String(maxX);posY.max=String(maxY);posX.step=posY.step="1";
+  posX.disabled=maxX===0;posY.disabled=maxY===0;
   setScroll(state.left,state.top);applyFrozen();renderAll();
 }
 renderTable();

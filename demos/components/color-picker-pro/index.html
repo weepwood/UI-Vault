@@ -12,15 +12,21 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sv{position:relative;height:210px;border-radius:12px;cursor:crosshair;touch-action:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15)}
 .svthumb{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgb(0 0 0/.45),inset 0 0 0 1px rgb(0 0 0/.2);transform:translate(-50%,-50%);cursor:grab;background:transparent}
+.svthumb::after{content:"";position:absolute;inset:-15px}
 .svthumb:active{cursor:grabbing}
-.rows{margin-top:16px;display:grid;gap:12px}
+.rows{margin-top:24px;display:grid;gap:12px}
 .sld{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:12px}
 .sld label{font-size:13px;color:var(--muted);font-weight:600}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:99px;cursor:pointer;border:0;padding:0}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
+/* 保留 16px 色带，整条 44px 高的原生滑杆都可点按和拖动。 */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:44px;margin:0;background:transparent;cursor:pointer;border:0;padding:0}
+input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:disabled{opacity:.6;cursor:not-allowed}
+input[type=range]::-webkit-slider-runnable-track{height:16px;border-radius:99px;background:var(--track)}
+input[type=range]::-moz-range-track{height:16px;border-radius:99px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-2px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
-.hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-.alpha{background:linear-gradient(90deg,transparent,var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
+.hue{--track:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.alpha{--track:linear-gradient(90deg,transparent,var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
 .tools{display:flex;gap:10px;align-items:stretch;margin-top:16px}
 .big{width:64px;height:48px;border-radius:10px;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);background:linear-gradient(var(--ac,#3e63dd),var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
 .drop{flex:1;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-weight:600;border-radius:10px;padding:10px;cursor:pointer}

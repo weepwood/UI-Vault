@@ -1,6 +1,6 @@
 """Measure standalone Demo form controls without running their scripts or taking screenshots.
 
-Use --first-group through --fifth-group to check a batch. A full scan reports
+Use --first-group through --eighth-group to check a batch. A full scan reports
 remaining gaps without treating the rest of the library as a release gate.
 """
 import argparse
@@ -91,7 +91,46 @@ FIFTH_GROUP = {
     'evervault-card-lab': 3, 'flickering-grid-lab': 5, 'magnet-button-lab': 4,
     'spotlight-lab': 2, 'true-focus-lab': 3, 'wobble-card-lab': 4,
 }
-CONTROL_COUNTS = {**SECOND_GROUP, **THIRD_GROUP, **FOURTH_GROUP, **FIFTH_GROUP}
+
+# Remaining checkboxes, radios and file pickers at 3c8c42c, plus related sliders.
+# field-lab still validates its three text inputs alongside the nine settings.
+SIXTH_GROUP = {
+    'anchored-overlays': 3, 'file-selection-queue': 1, 'magnetic-view-switcher': 3,
+    'visual-comparison-slider': 1, 'activity-rings-lab': 3, 'car-maintenance-lab': 2,
+    'count-badge-lab': 5, 'coupon-promo-lab': 4, 'diff-viewer-lab': 4,
+    'drop-upload-lab': 4, 'email-thread-lab': 1, 'field-lab': 12,
+    'flight-checkin-lab': 4, 'gantt-lab': 4, 'housekeeping-lab': 1,
+    'image-crop-lab': 2, 'inertia-throw-lab': 5, 'moving-service-lab': 1,
+    'online-course-lab': 3, 'order-timeline-lab': 2, 'permission-matrix-lab': 7,
+    'renovation-lab': 1, 'rich-text-toolbar-lab': 3, 'scroll-snap-lab': 3,
+    'shimmer-button-lab': 3, 'smart-home-lab': 6, 'spring-cursor-lab': 6,
+    'sticky-scrollytelling-lab': 3, 'video-timeline-lab': 3, 'wedding-planning-lab': 3,
+}
+
+# All remaining component sliders at 7a8a057 and the first 17 curated slider demos.
+SEVENTH_GROUP = {
+    'animated-breadcrumb': 1, 'circular-text': 1, 'color-picker-pro': 2,
+    'directional-material-swatch': 6, 'dither-background': 2, 'glass-panel': 3,
+    'heatwave-background': 2, 'meteors-background': 1, 'refractive-glass-panel': 5,
+    'scroll-velocity-marquee': 2, 'text-generate-effect': 1,
+    'anchor-nav-lab': 2, 'avatar-group-lab': 1, 'carousel-lab': 2, 'confetti-lab': 5,
+    'day-night-lab': 1, 'electric-border-lab': 5, 'flip-counter-lab': 1, 'frozen-panes-lab': 2,
+    'icon-cloud-lab': 4, 'interactive-grid-lab': 4, 'lamp-glow-lab': 6, 'lens-lab': 2,
+    'link-preview-lab': 3, 'logo-loop-lab': 3, 'magnetic-hover-lab': 2, 'marquee-lab': 1,
+    'neon-gradient-card-lab': 5,
+}
+
+# Final 27 slider demos at 9656e76. All 70 ranges are present in the static markup.
+EIGHTH_GROUP = {
+    'parallax-gallery-lab': 1, 'parallax-lab': 2, 'particle-burst-lab': 4, 'presence-lab': 1,
+    'press-charge-lab': 3, 'prize-wheel-lab': 2, 'progress-bar-lab': 1, 'pulse-rings-lab': 4,
+    'rainbow-button-lab': 2, 'retro-grid-lab': 5, 'ripple-lab': 3, 'scroll-area-lab': 2,
+    'scroll-velocity-lab': 3, 'skeleton-load-lab': 2, 'sparkles-lab': 4, 'spring-bounce-lab': 2,
+    'spring-drawer-lab': 1, 'star-border-lab': 4, 'sticky-card-stack-lab': 3, 'sticky-footer-lab': 1,
+    'sticky-sidebar-lab': 2, 'tilt-lab': 2, 'tooltip-lab': 2, 'tracing-beam-lab': 3,
+    'typewriter-lab': 5, 'video-dialog-lab': 1, 'vortex-lab': 5,
+}
+CONTROL_COUNTS = {**SECOND_GROUP, **THIRD_GROUP, **FOURTH_GROUP, **FIFTH_GROUP, **SIXTH_GROUP, **SEVENTH_GROUP, **EIGHTH_GROUP}
 
 PROBE = r"""({source, fixtures, validation, name, dark}) => {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
@@ -284,6 +323,8 @@ def check_group(results):
             if found != expected:
                 problems.append(f'{name} {viewport}: expected {expected} validated fields, found {found}')
             for row in group:
+                if (name in SEVENTH_GROUP or name in EIGHTH_GROUP) and row['kind'] != 'range':
+                    problems.append(f'{name} {viewport} {row["target"]}: expected range, found {row["kind"]}')
                 if row['miss']:
                     problems.append(f'{name} {viewport} {row["target"]}: {", ".join(row["miss"])}')
     if problems:
@@ -298,7 +339,8 @@ def main():
     parser.add_argument('--demos', type=Path, default=ROOT / 'demos', help='Demo directory, e.g. an archived baseline')
     groups = parser.add_mutually_exclusive_group()
     batches = {'first': FIRST_GROUP, 'second': SECOND_GROUP, 'third': THIRD_GROUP,
-               'fourth': FOURTH_GROUP, 'fifth': FIFTH_GROUP}
+               'fourth': FOURTH_GROUP, 'fifth': FIFTH_GROUP, 'sixth': SIXTH_GROUP,
+               'seventh': SEVENTH_GROUP, 'eighth': EIGHTH_GROUP}
     for batch in batches:
         groups.add_argument(f'--{batch}-group', dest='batch', action='store_const', const=batch)
     args = parser.parse_args()

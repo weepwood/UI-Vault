@@ -50,10 +50,10 @@ const fixtures = {
     '<button class="acc-btn" aria-expanded="true">参观指南<span class="acc-tag"></span></button></h3></div>' +
     '<div class="acc-item"><h3 class="acc-head"><button class="acc-btn" aria-disabled="true" aria-expanded="false">' +
     '团体接待如何申请？<span class="acc-tag">暂不可用</span></button></h3></div></div>'},
-  'activity-rings': {'#days': '<button class="day" aria-pressed="true">周一<b>1</b></button>', '#metric-tabs': '<button aria-pressed="true">活动</button>', '#trend': '<div class="goalline"><span>目标 500 千卡</span></div><button class="col" aria-pressed="true"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
+  'activity-rings': {...fieldFixtures['activity-rings-lab'], '#days': '<button class="day" aria-pressed="true">周一<b>1</b></button>', '#metric-tabs': '<button aria-pressed="true">活动</button>', '#trend': '<div class="goalline"><span>目标 500 千卡</span></div><button class="col" aria-pressed="true"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
   'angle-slider': {'#snapChips': '<button class="chip" data-snap-step="1" aria-pressed="true">1° 精确</button>',
     '#directionChips': '<button class="chip" data-direction-index="1" aria-pressed="false">东北</button>'},
-  'anchor-nav': {'#navlist': '<li><button class="navitem current"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
+  'anchor-nav': {'#navlist': '<li><button class="navitem current" data-sec="0" aria-current="true"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
   'alert-dialog': {'#action-list': '<div class="action-row done"><div class="meta"><b>确认动作 <span class="tag warn">已执行</span></b></div>' +
     '<button class="act" aria-pressed="true">确认动作</button></div>'},
   'audio-waveform': {'#chapters': '<button class="chapter" aria-pressed="false">章节</button>', '#ruler': '<span>0:00.0</span>'},
@@ -61,7 +61,7 @@ const fixtures = {
   'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': orderStages},
   'calligraphy': {...lesson, '#chars-area': practice},
   'car-maintenance': {'#vehicleChips': filterChip, '#slotTable': slotRow,
-    '#itemList': '<label class="item">' + priced + '</label>', '#shopGrid': '<button class="shop">' + priced + '</button>'},
+    ...fieldFixtures['car-maintenance-lab'], '#shopGrid': '<button class="shop">' + priced + '</button>'},
   'coding': {'#level-chips': filterChip, '#problems': serviceOption},
   'cascade-tree': {
     '#treeRoot': '<div class="row" aria-expanded="true"><button class="chev" tabindex="-1" aria-hidden="true"></button><span class="box"></span>节点</div>',
@@ -87,7 +87,7 @@ const fixtures = {
   'collab-cursor': {'#presence': '<div class="peer"><div class="acts"><button data-follow aria-pressed="true">跟随</button><button data-toggle aria-pressed="false">离线</button></div></div>',
     '#doc': '<p class="para"><span class="pnum">¶1</span><span class="caret local"><span class="flag">我</span></span>' +
       '<span class="seg">正文</span><span class="caret"><span class="flag">阿岚</span></span></p>'},
-  'count-badge': {'#sources': '<div class="src"><div class="shead"><span class="tag">静音中 · 不计入总徽章</span></div></div>'},
+  'count-badge': fieldFixtures['count-badge-lab'],
   'combobox': {'#comboListbox': ['', ' is-highlighted'].map(c => '<li class="combo-option' + c + '"><span class="opt-name">名称</span><span class="opt-code">ID</span><span class="opt-group">组</span></li>').join('')},
   'command-palette': {
     '#list': '<div class="hl show"></div><div class="group" role="group"><span class="glabel">Actions</span>' +
@@ -104,7 +104,9 @@ const fixtures = {
   },
   'signature-pad': {'#widthChips': '<button class="chip" aria-pressed="true">3.5px</button>'},
   'marquee': {'#item-btns': '<button class="act" aria-pressed="true">公告</button>'},
-  'typewriter': {'#phrase-btns': '<button class="act" aria-pressed="true">第 1 句</button>'},
+  // 第 48 批的滑杆均在静态 HTML 中，只补脚本生成的当前与可切换标语。
+  'typewriter': {'#phrase-btns': [1, 2, 3, 4].map(i =>
+    '<button type="button" class="act" aria-pressed="' + (i === 1) + '">第 ' + i + ' 句</button>').join('')},
   'carousel': {'#dots': '<button class="dot" aria-disabled="true">1</button><button class="dot">2</button>'},
   'connect-four': {'#difficulty-row': difficulty, '#droprow': '<button class="dropbtn">↓</button>', '#board': gridCell},
   'equal-height': {'#col-btns': '<button class="act" data-cols="auto" aria-pressed="true">自动断点</button>'},
@@ -136,16 +138,17 @@ const fixtures = {
   'counseling': {'#areaChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow,
     '#counselorGrid': '<button class="counselor" aria-pressed="true">' + senior + '</button>', ...fieldFixtures['counseling-lab']},
   'coupon-promo': {
-    '#promos': '<div class="promo"><span class="pname">优惠</span></div>',
-    '#cart': '<div class="item"><span class="qty"><button disabled>−</button><output>1</output><button>+</button></span></div>',
+    ...fieldFixtures['coupon-promo-lab'],
     '#notice': '<button id="replace-promo">替换</button><button>保留原券</button>'
   },
   'dance-course': {...lesson, '#sections-area': practice, '#beat-track': '<button aria-pressed="true">1</button>'},
   'date-input': {'#cal-wrap': '<table class="cal"><tr><td>1</td></tr></table>',
     '#history': '<li><span class="hiso">2026-12-10</span><span class="tag live">ISO 格式</span><span class="tag armed">在口径内</span></li>'},
-  'email-thread': {'#threads': '<li class="thread is-unread"><div class="thread-head"><div class="thread-main">' +
-    '<div class="thread-meta"><span>未读</span><span class="badge">2</span></div></div></div></li>'},
-  'day-night': {'#frames': '<button class="act" aria-pressed="true">清晨</button>', '#speeds': '<button class="act" aria-pressed="false">正常</button>'},
+  'email-thread': fieldFixtures['email-thread-lab'],
+  'day-night': {
+    '#frames': '<button class="frame" data-frame="2"><span class="chip"></span><span class="nm">黎明</span><span class="tm">07:30</span></button>',
+    '#speeds': '<button class="act" data-speed="normal" aria-pressed="true">常速 · 20/s</button>'
+  },
   'desktop-shell': {...fieldFixtures['desktop-shell-lab'], '#commands': '<button class="command-item">命令<small>说明</small></button>'},
   'diff-viewer': {'#panes': '<table><tr><td class="code">代码</td></tr></table>'},
   'drop-upload': {'#queue': '<li class="item"><div class="ops"><button class="btn small">暂停</button></div></li>'},
@@ -160,7 +163,8 @@ const fixtures = {
   },
   'feed': {'#feed': '<button class="act" aria-pressed="true">当前条目</button>',
     '#item-table': '<tr><td>1</td><td>条目</td><td><span class="tag live">正在读</span></td><td class="num">1 / 3</td></tr>'},
-  'flight-checkin': {'#steps': '<button><span class="no">1</span>步骤</button>', '#panel': '<label class="check"><input type="checkbox"><span>接受</span><small>说明</small></label><button class="seat">1A</button>'},
+  'flight-checkin': {'#steps': '<button><span class="no">1</span>步骤</button>',
+    '#panel': fieldFixtures['flight-checkin-lab']['#panel'] + '<button class="seat">1A</button>'},
   'flip-grid': {'#filters': filterChip},
   'go-game': {
     '#controls': '<button class="act">停一手</button><button class="act primary">重开一局</button>',
@@ -223,7 +227,7 @@ const fixtures = {
   'legal-consult': {...fieldFixtures['legal-consult-lab'], '#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow, '#lawyerGrid': '<button class="lawyer" aria-pressed="true">' + senior + '</button>'},
   'link-match': {'#board': '<button class="tile"><span class="face">图案</span></button>'},
   'listbox': {'#listbox': '<li class="opt"><span>名称</span><span class="shift">班次</span></li>'},
-  'logo-loop': {'#loopTrack': '<button class="logo">标志</button>'},
+  'logo-loop': {'#loopTrack': '<div class="set set-a"></div>'},
   'logo-wall': {'#catChips': '<button class="chip" aria-pressed="true">类别<span class="chip-count">1</span></button>',
     '#logoWall': '<button class="logo-tile" aria-pressed="true"><span class="tile-cat">类别</span></button>'},
   'map-cluster': {
@@ -260,12 +264,7 @@ const fixtures = {
       '<button class="ctl leave" id="ctlLeave">离开<span class="st">结束参会</span></button>'
   },
   'permission-matrix': {
-    '#matrix': '<thead><tr><th class="rowhead">权限</th><th><div class="head-check"><span><span class="role-name">管理员</span>' +
-      '<span class="role-meta">全部权限 · 锁定</span></span><span class="lock-tag">列锁定</span></div></th></tr></thead>' +
-      '<tbody><tr class="group-row"><td class="rowhead" colspan="2"><button class="group-toggle" data-group-toggle="content" aria-expanded="true">' +
-      '<span class="chev" aria-hidden="true">▾</span>内容管理</button><span class="group-count">5 项权限 · 已授权 7 格（不含管理员）</span></td></tr>' +
-      '<tr><td class="rowhead"><div class="rowhead-inner"><span><span class="perm-name">发布内容</span>' +
-      '<span class="perm-dep">依赖：编辑内容</span></span></div></td><td class="is-locked"><span class="lock-tag">锁定</span></td></tr></tbody>',
+    ...fieldFixtures['permission-matrix-lab'],
     '#change-list': '<li><span class="tag add">新增</span><span>编辑者 · 发布内容</span></li>'
   },
   'multi-step-form': {'#progress': step, '.panel': choice},
@@ -277,7 +276,7 @@ const fixtures = {
     '#cntAll': '12', '#cntUnread': '5', '#cntRead': '7'
   },
   'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
-  'online-course': {'#lesson-body': '<div class="controls"><button class="act" aria-pressed="true">已完成</button><span class="badge done">已完成</span></div>', '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
+  'online-course': {...fieldFixtures['online-course-lab'], '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
   'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><button class="node-btn"><span class="name">运输中</span><span class="chip">当前</span></button></li>'},
   'packet-journey': {'#nodes': '<g class="node"><text class="node-name">站点</text><text class="node-role">职责</text></g>', '#stations': '<button class="station-btn" aria-current="true">站点</button>'},
   'pagination': {'#pager-stage': '<button class="pg">1</button>'},
@@ -363,7 +362,7 @@ const fixtures = {
   'segmented-control': {'#seg-track': '<i class="seg-indicator"></i><button class="seg">选项</button>'},
   'smart-home': {
     '#scenes': '<button class="scene" aria-pressed="true"><b>场景</b><small>说明</small><span class="key">1</span></button>',
-    '#rooms': '<article class="device"><span class="chip">设备</span><button class="switch" role="switch" aria-checked="true"></button></article>',
+    ...fieldFixtures['smart-home-lab'],
     '#rules': '<div class="rule"><button class="switch" role="switch" aria-checked="false"></button></div>'
   },
   'sortable-table': {
@@ -432,7 +431,7 @@ const fixtures = {
   'translation': {'#domainChips': filterChip, '#directionOptions': serviceOption,
     '#orderBox': detailedStages('span')},
   'tutoring': {'#subject-chips': filterChip, '#packages': serviceOption, '#lesson-slots': availableSlot, '#homework-area': practice},
-  'wedding-planning': {'#catChips': filterChip, '#supplierGrid': '<div class="supplier"><b>工作室<span class="tag">摄影</span></b><button class="act primary">预订婚期档期</button></div>'},
+  'wedding-planning': {...fieldFixtures['wedding-planning-lab'], '#catChips': filterChip, '#supplierGrid': '<div class="supplier"><b>工作室<span class="tag">摄影</span></b><button class="act primary">预订婚期档期</button></div>'},
   'yoga-course': {...lesson, '#poses-area': practice},
   'xiangqi': {'#puzzles': '<button class="puzzle" aria-pressed="true"><b>残局</b><span class="tag">入门</span><span>一步取胜</span></button>',
     '#difficulty-chips': filterChip, '#level-chips': levelChip, '#board': '<button class="cell red"><span class="piece">帅</span></button><button class="cell black"><span class="piece">将</span></button>'},
@@ -446,6 +445,8 @@ const fixtures = {
   },
   'animated-breadcrumb': {'#crumbs': '<button class="cfold" aria-expanded="false">…</button>' +
     '<span class="ccur" aria-current="page">当前页</span><div class="cmenu"><a>目录</a></div>'},
+  'color-picker-pro': {'#formats': ['HEX', 'RGB', 'HSL', 'RGBA'].map(format =>
+    '<button class="fmt"><span class="k">' + format + '</span><span class="v">色值</span><span class="cp">复制</span></button>').join('')},
   'animated-pagination': {'#pager': '<button class="page-btn">1</button>'},
   'arc-picker': {'#arc': '<div class="opt" id="opt-0" role="option" aria-selected="true"><b>软风</b><span>0.3–1.5 m/s</span></div>' +
     '<div class="opt" id="opt-7" role="option" aria-selected="false"><b>大风</b><span>17.2–20.7 m/s</span></div>'},
@@ -555,6 +556,18 @@ export function prepare(name, document, targets, source) {
     for (const [parent, html] of Object.entries(fieldFixtures[name])) add(parent, html);
   }
   if (name === 'nonogram-lab' || name === 'nonogram-race-lab') document.getElementById('board').classList.add('small');
+  if (name === 'logo-loop-lab') {
+    // 滑杆调整同一组标志的大小和间距。只取有交互的中间组，按实际色块测量文字。
+    const brands = source.match(/const BRANDS=\[([^;]+)\];/)?.[1] ?? '';
+    for (const [, mark, color, hatch] of brands.matchAll(/\['([^']+)','(#[\da-f]{6})','([^']+)'\]/gi)) {
+      add('#loopTrack .set-a', '<button class="logo" aria-pressed="false"><span class="mark" aria-hidden="true"></span><b></b></button>');
+      const button = document.querySelector('#loopTrack .logo:last-child');
+      button.dataset.brand = hatch;
+      button.querySelector('.mark').style.background = color;
+      button.querySelector('.mark').textContent = mark;
+      button.querySelector('b').textContent = hatch;
+    }
+  }
   if (name === 'map-cluster-lab') {
     for (const [, icon, color] of source.matchAll(/icon:'(.)',color:'(#[\da-f]{6})'/gi)) {
       add('#markerLayer', '<button class="marker" aria-pressed="false"></button>');

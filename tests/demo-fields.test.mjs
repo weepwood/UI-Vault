@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Window} from 'happy-dom';
 
 // 扫描器隔离了 Demo 脚本。这里单独走真实事件，避免只有样式、没有状态切换。
-function openDemo(t, path) {
+function openDemo(t, path, setup) {
   const html = readFileSync(new URL('../demos/' + path + '/index.html', import.meta.url), 'utf8');
   const script = html.match(/<script>([\s\S]*?)<\/script>/);
   const window = new Window({settings: {device: {prefersReducedMotion: 'reduce'}}});
@@ -25,6 +25,7 @@ function openDemo(t, path) {
     return option;
   };
   window.structuredClone ??= structuredClone;
+  setup?.(window);
   window.eval(script[1]);
   const get = selector => {
     const el = document.querySelector(selector);
@@ -47,6 +48,158 @@ function openDemo(t, path) {
   assert.equal(document.querySelector('[data-valid]'), null, path + ' 初始未校验');
   return {get, click, fill, key, state};
 }
+
+test('取色器调节色相和透明度时保留焦点，色带与复制色值同步', t => {
+  const {get, fill} = openDemo(t, 'components/color-picker-pro');
+  const hue = get('#hue'), alpha = get('#alpha');
+  for (const slider of [hue, alpha]) {
+    const style = slider.ownerDocument.defaultView.getComputedStyle(slider);
+    assert.equal(style.height, '44px');
+    assert.match(style.getPropertyValue('--track'), /linear-gradient/);
+  }
+  hue.focus();
+  fill('#hue', 120);
+  assert.equal(hue.ownerDocument.activeElement, hue);
+  assert.equal(get('#formats .v').textContent, '#2EA32E');
+  assert.equal(alpha.style.getPropertyValue('--ac'), 'rgb(46,163,46)');
+  alpha.focus();
+  fill('#alpha', 37);
+  assert.equal(alpha.ownerDocument.activeElement, alpha);
+  assert.equal(get('#formats .fmt:last-child .v').textContent, 'rgba(46, 163, 46, 0.37)');
+});
+
+test('背景参数的标签与读数都指向各自的滑杆', t => {
+  const window = new Window();
+  t.after(() => window.happyDOM.close());
+  for (const name of ['dither-background', 'heatwave-background', 'meteors-background']) {
+    const html = readFileSync(new URL('../demos/components/' + name + '/index.html', import.meta.url), 'utf8');
+    const document = new window.DOMParser().parseFromString(html, 'text/html');
+    const sliders = document.querySelectorAll('input[type=range]');
+    assert.equal(sliders.length, name === 'meteors-background' ? 1 : 2);
+    for (const slider of sliders) {
+      assert.ok(document.querySelector('label[for="' + slider.id + '"]')?.textContent.trim(), name);
+      assert.ok(document.querySelector('output[for="' + slider.id + '"]'), name);
+    }
+  }
+});
+
+test('冻结窗格仅禁用没有滚动空间的轴，收窄后恢复原滑杆', t => {
+  let resize, width = 1120;
+  const {get, fill} = openDemo(t, 'curated/frozen-panes-lab', window => {
+    const viewport = window.document.getElementById('viewport');
+    Object.defineProperty(viewport, 'clientWidth', {get: () => width});
+    Object.defineProperty(viewport, 'clientHeight', {value: 352});
+    window.ResizeObserver = class {
+      constructor(callback) { resize = callback; }
+      observe(element) { assert.equal(element, viewport); }
+    };
+  });
+  const horizontal = get('#pos-x');
+  assert.ok(horizontal.disabled);
+  assert.ok(!get('#pos-y').disabled);
+  width = 560;
+  resize();
+  assert.equal(horizontal.max, '540');
+  assert.ok(!horizontal.disabled);
+  fill('#pos-x', 120);
+  assert.equal(get('#viewport').scrollLeft, 120);
+  width = 1120;
+  resize();
+  assert.equal(get('#pos-x'), horizontal);
+  assert.ok(horizontal.disabled);
+  assert.equal(horizontal.value, '0');
+  assert.equal(get('#viewport').scrollLeft, 0);
+});
+
+test('翻转计数器连续调节步长后用最新读数走字', t => {
+  const {get, fill, click} = openDemo(t, 'curated/flip-counter-lab');
+  const step = get('#step');
+  step.focus();
+  for (const value of [24, 105]) {
+    fill('#step', value);
+    assert.equal(get('#stepVal').textContent, String(value));
+    assert.equal(step.ownerDocument.activeElement, step);
+  }
+  click('#plusBtn');
+  assert.equal(get('#statValue').textContent, '105');
+});
+
+test('勾选线程标签只更新批选，不展开邮件或改变未读数', t => {
+  const {get, click} = openDemo(t, 'curated/email-thread-lab');
+  const unread = get('#cnt-unread').textContent;
+  const expanded = get('.thread-toggle').getAttribute('aria-expanded');
+  click('.thread-check');
+  assert.ok(get('.thread-check input').checked);
+  assert.equal(get('#batch-label').textContent, '已选 1 个线程');
+  assert.equal(get('#cnt-unread').textContent, unread);
+  assert.equal(get('.thread-toggle').getAttribute('aria-expanded'), expanded);
+  click('.thread-check');
+  assert.ok(get('#batch').hidden);
+});
+
+test('商品和优惠券的复选框标签与名称操作同一项，重绘后保留键盘焦点', t => {
+  const {get, click} = openDemo(t, 'curated/coupon-promo-lab');
+  const total = get('#lines .total').textContent;
+  for (const [row, field] of [['#cart', '#item-earbuds'], ['#promos', '#promo-digital60']]) {
+    const checked = get(field).checked;
+    get(field).focus();
+    click(row + ' .check-target');
+    assert.equal(get(field).checked, !checked);
+    assert.equal(get(field).ownerDocument.activeElement, get(field));
+    click('label[for="' + field.slice(1) + '"]');
+    assert.equal(get(field).checked, checked);
+  }
+  assert.equal(get('#lines .total').textContent, total);
+});
+
+test('权限矩阵的标签支持行列和单格操作，锁定项不变，方向键从重绘后的格子继续', t => {
+  const {get, click, key} = openDemo(t, 'curated/permission-matrix-lab');
+  const cell = '[data-cell="content.publish|editor"]';
+  const locked = get('.is-locked input');
+  assert.ok(locked.disabled && locked.checked);
+  click('.is-locked .cell-target');
+  assert.equal(get('#ro-changed').textContent, '0');
+  get(cell).focus();
+  get(cell).closest('label').click();
+  assert.ok(get(cell).checked);
+  assert.equal(get(cell).ownerDocument.activeElement, get(cell));
+  key(cell, 'ArrowRight');
+  assert.equal(get(cell).ownerDocument.activeElement, get('[data-cell="content.publish|reviewer"]'));
+  get('[data-row-select="content.publish"]').closest('label').click();
+  assert.ok(get('[data-cell="content.publish|viewer"]').checked);
+  assert.ok(get('[data-cell="content.edit|viewer"]').checked);
+  get('[data-col-select="viewer"]').closest('label').click();
+  assert.ok(get('[data-col-select="viewer"]').checked);
+  click('#undo-btn');
+  assert.ok(!get(cell).checked);
+  assert.equal(get('#ro-changed').textContent, '0');
+});
+
+test('婚礼预算连续调整和任务勾选保留原控件，重置同步读数和完成状态', t => {
+  const {get, click, fill} = openDemo(t, 'curated/wedding-planning-lab');
+  const slider = get('.budget-row input');
+  const task = get('.tasks input');
+  const initial = get('.budget-row .nums strong').textContent;
+  slider.focus();
+  for (const pct of ['26', '27']) {
+    fill('.budget-row input', pct);
+    assert.equal(get('.budget-row input'), slider);
+    assert.equal(slider.ownerDocument.activeElement, slider);
+    assert.ok(get('.budget-row .nums strong').textContent.startsWith(pct + '%'));
+  }
+  task.focus();
+  click('.tasks label');
+  assert.equal(task.ownerDocument.activeElement, task);
+  assert.ok(task.checked);
+  assert.ok(task.nextElementSibling.classList.contains('done'));
+  assert.match(get('#taskHint').textContent, /已完成 1\//);
+  click('#resetBtn');
+  assert.equal(slider.value, '25');
+  assert.equal(get('.budget-row .nums strong').textContent, initial);
+  assert.ok(!task.checked);
+  assert.ok(!task.nextElementSibling.classList.contains('done'));
+  assert.match(get('#taskHint').textContent, /已完成 0\//);
+});
 
 test('穿梭选择无匹配时禁用全选，移动后聚焦目标行，撤销恢复筛选', t => {
   const {get, click, fill} = openDemo(t, 'components/transfer-picker');

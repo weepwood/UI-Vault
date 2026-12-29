@@ -61,7 +61,7 @@ button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;width:100%;padding:10px 14px;margin-top:14px}
-.controls label{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 0;cursor:pointer}
+.controls label{display:flex;min-height:44px;align-items:center;gap:8px;font-size:14px;padding:5px 0;cursor:pointer}
 .controls p{color:var(--muted);font-size:13px;margin:8px 0 0}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -71,13 +71,20 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
 .item .cat{display:block}
 .lines li>span:last-child{white-space:nowrap}
 .item input,.promo input{height:22px;width:22px;cursor:pointer;margin-inline:0}
+.check-target{display:grid;place-items:center;min-height:44px;flex:none;cursor:pointer}
+label:hover input:where(:enabled:not(:focus-visible)),
+.item:has(.name:hover) input:where(:enabled:not(:focus-visible)),
+.promo:has(.pname:hover) input:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label:has(input:disabled),.item:has(input:disabled) .name,.promo:has(input:disabled) .pname{cursor:not-allowed}
+input[type=checkbox]:disabled{opacity:.6;cursor:not-allowed}
 .qty button{width:30px;height:30px}
 #undo-best{margin:6px 0 0;width:100%}
 #undo-best[hidden]{display:none}
 .promo .gap{line-height:1.65}
 @media(max-width:520px){
  .item{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:6px 10px;padding-block:12px}
- .item input{grid-row:1/3}
+ .item .check-target{grid-row:1/3}
  .item .name{grid-column:2/4}
  .qty{justify-self:start;gap:4px}
  .qty button{width:33px;height:33px}
@@ -338,6 +345,12 @@ function toggleItem(id){
   renderAll();
 }
 
+function checkTarget(input){
+  const label=document.createElement('label');
+  label.className='check-target';
+  label.append(input);
+  return label;
+}
 function renderCart(){
   const box=$('cart');box.textContent='';
   for(const item of state.items){
@@ -368,7 +381,7 @@ function renderCart(){
     qty.append(minus,out,plus);
     const price=document.createElement('span');price.className='price';
     price.textContent=formatMoney(item.priceCents*item.qty);
-    row.append(cb,name,qty,price);
+    row.append(checkTarget(cb),name,qty,price);
     box.append(row);
   }
 }
@@ -423,7 +436,7 @@ function renderPromos(){
       ?(prog.met&&state.chargeShipping?SHIPPING_CENTS:0)
       :promoDiscount(state.items,promo);
     amount.textContent=d>0?'-'+formatMoney(d):'—';
-    row.append(cb,body,amount);
+    row.append(checkTarget(cb),body,amount);
     box.append(row);
   }
   const notice=$('notice');
