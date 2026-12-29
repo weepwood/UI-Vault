@@ -10,12 +10,82 @@
 #term-name{scroll-margin-top:44px}
 #term-name:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(hover:none){.key-hint{display:none}}
+/* 宽屏并排显示目录和样稿，窄屏缩短目录。 */
+header{padding:12px max(16px,calc((100% - 1120px) / 2));gap:6px}
+header h1{display:flex;gap:10px;align-items:center;font-size:21px;letter-spacing:.01em;margin:0}
+h1 svg{color:var(--accent);width:28px}
+h1 span{font:italic 18px Georgia,serif;color:var(--muted)}
+main{max-width:1184px;padding:0 clamp(14px,2.6vw,32px) 32px}
+.filters{margin:16px 0;gap:12px}
+.filters label{font-size:13px}
+.filters input{font-size:16px;color:var(--ink)}
+.filters label:first-child{flex-grow:2}
+.directory{background:color-mix(in srgb,var(--bg) 46%,var(--surface))}
+.only{display:flex;align-items:center;gap:8px;padding:0 15px;cursor:pointer;font-size:13px;min-height:44px}
+.only input{min-height:16px;width:16px;accent-color:var(--accent);margin:0}
+.only span{color:var(--muted);font-variant-numeric:tabular-nums}
+.key-hint{font-size:12px}
+.terms{position:relative;overflow-anchor:none;border-top:1px solid var(--line);max-height:clamp(340px,68vh,740px);padding:6px}
+.term{position:relative;padding-right:28px}
+.term[data-demo]::after{content:'';position:absolute;right:12px;top:calc(50% - 4px);border:solid var(--accent);border-width:0 1.5px 1.5px 0;width:6px;height:6px;transform:rotate(-45deg)}
+.term[data-demo] span:first-child{font-weight:650}
+.term:focus-visible{outline-offset:-2px}
+.term[aria-current=true]{border-color:var(--accent)}
+.detail .zh{margin-bottom:12px;color:var(--accent)}
+.detail h2{letter-spacing:-.02em}
+.example{margin:18px 0;padding:clamp(12px,2vw,22px)}
+.example>strong{font-size:12px;color:var(--accent)}
+.example input[type=range]{accent-color:var(--accent);margin:0;cursor:ew-resize}
+.example label{font-weight:600;margin:6px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+.example label input[type=checkbox]{min-height:16px;width:16px;accent-color:var(--accent);margin:0 8px 0 0;vertical-align:-2px}
+.example summary{cursor:pointer;padding:8px 0;font-size:13px;color:var(--accent)}
+.example .sample.clamp{max-width:24em;margin:5px 0 0;line-height:1.6}
+.sample-card{display:grid;grid-template-columns:minmax(90px,27%) 1fr;align-items:start;background:var(--surface);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.print{width:100%;height:100%;min-height:106px;background:#223d50}
+.sample-copy{padding:14px;min-width:0}
+.sample-copy b{color:var(--ink);font-size:16px}
+.sample-copy p{font-size:14px}
+.example .type-specimen{background:var(--surface);padding:16px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.example .type-specimen strong{font-family:Georgia,"Songti SC",serif;font-size:22px;display:block;margin-bottom:8px;line-height:1.4}
+.example .type-specimen p{font-size:16px;margin:0}
+.example .demo-badge{display:inline-block;background:var(--selected);color:var(--accent);font-weight:600;font-size:13px;padding:4px 12px}
+.example .frame{margin-inline:auto;max-width:240px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
+.example .frame .print{min-height:0;height:100%;display:block;position:absolute;inset:0}
+.avatar-row{display:flex;align-items:center}
+.avatar-row span{border-radius:50%;color:white;border:3px solid var(--surface);height:52px;width:52px;display:grid;place-items:center;font-weight:bold;flex-shrink:0}
+.steps{display:flex;gap:4px;align-items:center;list-style:none;padding:0;flex-wrap:wrap}
+.steps li{flex:auto;border-top:4px solid var(--line);padding:8px 0;font-size:13px}
+.steps .passed,.steps [aria-current]{border-color:var(--accent);color:var(--accent);font-weight:650}
+.actions button,#copy{background:var(--accent);color:var(--surface)}
+.actions button:hover,#copy:hover{text-decoration:underline}
+@media(max-width:610px){
+  .filters{margin:12px 0;gap:7px}
+  .filters label:first-child{flex-basis:100%}
+  .filters label:not(:first-child){flex:1 1 0}
+  header h1 span,.key-hint{display:none}
+  .result-heading{display:inline-flex;align-items:center;border:0;padding:8px 10px}
+  .only{display:inline-flex;padding:0 6px}
+  .terms{max-height:148px}
+  .term{padding:6px 20px 6px 9px;min-height:44px}
+  .term span{display:inline-block}
+  .term .meta{margin-left:7px}
+  .detail{padding:15px}
+  .sample-card{display:block}
+  .print{display:block;min-height:0;height:76px}
+  .sample-copy{padding:10px}
+  .avatar-row span{height:38px;width:38px}
+}
 </style></head>
-<body><header><p>UI Vault / 设计资源 / Vocabulary</p><button type="button" id="theme">切换主题</button></header>
-<main><p class="eyebrow">DESIGN REFERENCE · 2026.11</p><h1>Design Vocabulary</h1><p class="intro">设计词汇库 · 从设计语言到可执行的界面规范。按英文、中文或关键词检索，阅读设计原理、实现提示与可直接使用的 AI 指令。</p>
+<body>
+<header>
+  <h1><svg viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 6C11 2 7 2 2 3v18c5-1 9-1 13 2 4-3 8-3 13-2V3c-5-1-9-1-13 3v17"/><path d="M6 9h5m-5 4h5m8-4h5m-5 4h5"/></svg>设计词汇库 <span lang="en">Design Vocabulary</span></h1>
+  <button type="button" id="theme">切换主题</button>
+</header>
+<main>
 <div class="filters"><label>检索词汇<input type="search" id="search" placeholder="例如：Line Clamp、圆角、动效"></label><label>设计分类<select id="category"><option value="">全部分类</option></select></label><label>来源<select id="source"><option value="">全部来源</option><option value="topinspo-index">Topinspo 目录</option><option value="ui-vault-extension">UI-Vault 补充</option></select></label></div>
-<div class="workbench"><section class="directory" aria-label="词汇目录"><div class="result-heading" id="count" role="status"></div><p class="meta key-hint" id="keys">上下键选词，回车查看释义</p><ul class="terms" id="terms" aria-label="词汇" aria-describedby="keys"></ul></section>
-<article class="detail" aria-labelledby="term-name"><p id="term-meta" class="meta"></p><h2 id="term-name" tabindex="-1">选择词汇</h2><p id="term-zh" class="zh"></p><div id="content"><p id="definition" class="definition"></p><h3>实践与边界</h3><p id="practice"></p><h3>工程实现关键词</h3><code id="implementation"></code><section class="example" id="example" hidden aria-label="交互示例"></section><h3>Say to AI · 原创指令</h3><textarea class="prompt" id="prompt" readonly aria-label="当前词汇 AI 指令"></textarea><div class="actions"><button id="copy" type="button">复制指令</button><span class="meta" id="copy-status" role="status"></span></div></div></article></div>
+<div class="workbench"><section class="directory" aria-label="词汇目录"><div class="result-heading" id="count" role="status"></div><label class="only"><input type="checkbox" id="only-examples">只看交互示例 <span id="example-count"></span></label>
+<p class="meta key-hint" id="keys">上下键选词，回车查看释义</p><ul class="terms" id="terms" aria-label="词汇" aria-describedby="keys"></ul></section>
+<article class="detail" aria-labelledby="term-name"><p id="term-meta" class="meta"></p><h2 id="term-name" tabindex="-1">选择词汇</h2><p id="term-zh" class="zh"></p><div id="content"><p id="definition" class="definition"></p><section class="example" id="example" hidden aria-label="交互示例"></section><h3>实践与边界</h3><p id="practice"></p><h3>工程实现关键词</h3><code id="implementation"></code><h3>用于设计评审的 AI 指令</h3><textarea class="prompt" id="prompt" readonly aria-label="当前词汇 AI 指令"></textarea><div class="actions"><button id="copy" type="button">复制指令</button><span class="meta" id="copy-status" role="status"></span></div></div></article></div>
 <p class="notice">来源：<a href="https://topinspo.design/vocabulary?feel=new" target="_blank" rel="noopener noreferrer">Topinspo · Design Vocabulary</a>。2026-11-28 依据可读取的公开搜索索引核对 80 项英文术语，另收录 5 项 UI-Vault 扩展词汇。未逐项核对原站详情及许可；中文定义、实践、指令和示例均为原创整理，不复制原站代码、截图或媒体。工程关键词不是经过生产验收的组件。原站内容及权利归其权利人。</p>
 </main>
 <script id="vocabulary-data" type="application/json">{"version":1,"checkedAt":"2026-11-28","sourceUrl":"https://topinspo.design/vocabulary?feel=new","sourceScope":"公开搜索索引核对英文目录；未逐项核实详情及原站许可。中文说明、实践和提示词均为独立整理。","categories":[{"id":"layout","label":"布局与空间"},{"id":"typography","label":"排版与文字"},{"id":"color","label":"色彩与状态"},{"id":"visual","label":"视觉细节与材质"},{"id":"motion","label":"动画与交互"},{"id":"patterns","label":"组件与交互模式"},{"id":"ai","label":"AI 界面设计"}],"terms":[{"id":"padding","category":"layout","name":"Padding","zh":"内边距","definition":"内容与容器边缘之间的距离，决定组件内部的空间感。","practice":"采用统一的间距 Token；检查内容是否紧贴边缘。","implementation":"padding","source":"topinspo-index"},{"id":"gap","category":"layout","name":"Gap","zh":"元素间距","definition":"同级元素之间的间隔，用来建立稳定的布局节奏。","practice":"使用 Flex 或 Grid 的 gap，避免散落的外边距。","implementation":"gap","source":"topinspo-index"},{"id":"line-height","category":"layout","name":"Line Height","zh":"行高","definition":"文字行框的高度，影响多行阅读密度。","practice":"正文使用合适的无单位行高，验证中英文混排。","implementation":"line-height","source":"topinspo-index"},{"id":"proximity","category":"layout","name":"Proximity","zh":"邻近性","definition":"相关元素靠近、不同组拉开距离，表达信息归属。","practice":"组内间距小于组间间距，先验证阅读顺序。","implementation":"Gestalt","source":"topinspo-index"},{"id":"whitespace","category":"layout","name":"Whitespace","zh":"留白","definition":"利用空白建立焦点、分组与阅读节奏。","practice":"优先调整空间关系，而不是增加装饰。","implementation":"spacing","source":"topinspo-index"},{"id":"divider-vs-space","category":"layout","name":"Divider vs. Space","zh":"分割线与空间分隔","definition":"根据内容关系选择边线或留白，减少视觉噪声。","practice":"保留必要边界；同一语义层级使用一致的分隔方式。","implementation":"border / gap","source":"topinspo-index"},{"id":"key-value-alignment","category":"layout","name":"Key-Value Alignment","zh":"键值对齐","definition":"统一属性名称与值的排列方式，便于扫读和比较。","practice":"使用 Grid 约束列宽，长值允许合理换行。","implementation":"grid-template-columns","source":"topinspo-index"},{"id":"bottom-aligned-cta","category":"layout","name":"Bottom-Aligned CTA","zh":"底部对齐行动按钮","definition":"让不同内容高度的卡片的主要操作保持在相同底部位置。","practice":"使用纵向 Flex 和 margin-block-start:auto，不固定正文高度。","implementation":"flex","source":"ui-vault-extension"},{"id":"hierarchy","category":"typography","name":"Hierarchy","zh":"信息层级","definition":"通过字号、字重、颜色、位置区分主要与次要信息。","practice":"定义标题、正文、元信息层级；检查首屏视觉焦点。","implementation":"type scale","source":"topinspo-index"},{"id":"font-weight","category":"typography","name":"Font Weight","zh":"字重","definition":"文字笔画的粗细，决定强调程度和视觉重量。","practice":"使用字体真实支持的字重，避免所有标题都过粗。","implementation":"font-weight","source":"topinspo-index"},{"id":"tracking","category":"typography","name":"Tracking","zh":"字符间距","definition":"调整字符之间的整体距离，改善排版密度。","practice":"按文字语言和字号调节，中文不照搬拉丁字母负间距。","implementation":"letter-spacing","source":"topinspo-index"},{"id":"tabular-numbers","category":"typography","name":"Tabular Numbers","zh":"等宽数字","definition":"数字采用相同字宽，避免数值变化造成视觉抖动。","practice":"在计时器、数值列使用等宽数字特性并确认字体支持。","implementation":"font-variant-numeric: tabular-nums","source":"topinspo-index"},{"id":"text-balance","category":"typography","name":"Text Balance","zh":"文本平衡","definition":"优化短标题的多行换行，使行长更均衡。","practice":"短标题尝试 text-wrap:balance，检查窄屏和浏览器支持。","implementation":"text-wrap","source":"topinspo-index"},{"id":"line-clamp","category":"typography","name":"Line Clamp","zh":"多行文本截断","definition":"限制展示行数，将溢出的文字截断并提供完整内容访问方式。","practice":"避免截断关键操作信息；提供详情或展开入口。","implementation":"line-clamp / -webkit-line-clamp","source":"topinspo-index"},{"id":"baseline-alignment","category":"typography","name":"Baseline Alignment","zh":"基线对齐","definition":"依据文字基线对齐不同字号的文本，而非几何中心。","practice":"数字与单位采用 baseline 对齐，检查混合字体。","implementation":"align-items: baseline","source":"topinspo-index"},{"id":"shortcut-hint","category":"typography","name":"Shortcut Hint","zh":"快捷键提示","definition":"在命令附近提示可用键盘快捷键，帮助熟练用户。","practice":"显示实际生效的快捷键，区分不同系统修饰键。","implementation":"kbd","source":"topinspo-index"},{"id":"middle-truncation","category":"typography","name":"Middle Truncation","zh":"中间截断","definition":"保留文件名、路径或标识符首尾，从中间省略。","practice":"按字符边界裁剪并保留扩展名，可查看完整值。","implementation":"text truncation","source":"topinspo-index"},{"id":"inline-code","category":"typography","name":"Inline Code","zh":"行内代码","definition":"在正文中明确区分代码、标识符与普通叙述。","practice":"使用语义 code 元素及适度的等宽字体和背景。","implementation":"code","source":"topinspo-index"},{"id":"accent","category":"color","name":"Accent","zh":"强调色","definition":"用于主要操作、选中状态和重点信息的颜色。","practice":"使用语义强调色 Token，避免所有元素争夺焦点。","implementation":"color tokens","source":"topinspo-index"},{"id":"contrast","category":"color","name":"Contrast","zh":"对比度","definition":"元素之间的明暗、颜色或视觉重量差异。","practice":"按实际前景与背景测量文字和控件对比度。","implementation":"WCAG contrast","source":"topinspo-index"},{"id":"muted-text","category":"color","name":"Muted Text","zh":"弱化文字","definition":"降低辅助文本的视觉权重，同时维持可读性。","practice":"不要仅靠极低透明度表达次要信息。","implementation":"secondary text","source":"topinspo-index"},{"id":"semantic-color","category":"color","name":"Semantic Color","zh":"语义色","definition":"以稳定的颜色含义表达成功、错误、警告和信息。","practice":"颜色与文字或图标共同表达状态，适配双主题。","implementation":"semantic tokens","source":"topinspo-index"},{"id":"tint-shade","category":"color","name":"Tint & Shade","zh":"色彩明暗变体","definition":"通过与白色或黑色混合生成浅色与深色变体。","practice":"按主题检查实际对比度，不把固定混合比例当通用规则。","implementation":"color-mix","source":"topinspo-index"},{"id":"disabled-state","category":"color","name":"Disabled State","zh":"禁用状态","definition":"明确表达控件当前不可操作。","practice":"原生控件使用 disabled；解释不可用原因，避免伪交互。","implementation":"disabled / aria-disabled","source":"topinspo-index"},{"id":"destructive-action","category":"color","name":"Destructive Action","zh":"破坏性操作","definition":"明确区别删除、清空等可能造成损失的操作。","practice":"根据可逆性选择撤销或确认，危险操作不默认聚焦。","implementation":"confirmation","source":"topinspo-index"},{"id":"status-dot","category":"color","name":"Status Dot","zh":"状态圆点","definition":"用小型圆点辅助表示在线、运行或异常等状态。","practice":"同时显示可读状态文字，不只依赖颜色。","implementation":"status indicator","source":"ui-vault-extension"},{"id":"border-radius","category":"visual","name":"Border Radius","zh":"边框圆角","definition":"控制边角曲率，建立统一的几何语言。","practice":"从既有圆角 Token 选择，按组件尺寸核对。","implementation":"border-radius","source":"topinspo-index"},{"id":"concentric-radius","category":"visual","name":"Concentric Radius","zh":"同心圆角","definition":"按嵌套间距协调内外圆角，使曲线自然衔接。","practice":"均匀内缩时可用内圆角约等于外圆角减去内缩距离。","implementation":"border-radius","source":"topinspo-index"},{"id":"nested-cards","category":"visual","name":"Nested Cards","zh":"嵌套卡片","definition":"通过容器层级组织内容，避免无意义的重复包装。","practice":"先用留白分组，仅在需要区分表面时加边框。","implementation":"surface","source":"topinspo-index"},{"id":"hairline-border","category":"visual","name":"Hairline Border","zh":"极细边框","definition":"用纤细、低视觉重量的边线区分界面区域。","practice":"检查不同 DPR 与主题下的可见性，不强制所有设备半像素。","implementation":"border","source":"topinspo-index"},{"id":"optical-alignment","category":"visual","name":"Optical Alignment","zh":"视觉对齐","definition":"按人眼感知微调元素，弥补几何对齐的视觉偏差。","practice":"先建立几何基线，再对图标或标点局部校正。","implementation":"optical alignment","source":"topinspo-index"},{"id":"avatar-stack","category":"visual","name":"Avatar Stack","zh":"头像堆叠","definition":"通过部分重叠头像紧凑展示多人关系。","practice":"用重叠与表面色描边区分头像，提供人数说明。","implementation":"overlap","source":"topinspo-index"},{"id":"icon-container","category":"visual","name":"Icon Container","zh":"图标容器","definition":"统一图标承载区域的尺寸和形状，稳定视觉权重。","practice":"统一图标盒、描边和可点击面积。","implementation":"icon slot","source":"topinspo-index"},{"id":"badge-counter","category":"visual","name":"Badge Counter","zh":"计数徽标","definition":"以紧凑数字标记未读数量或待办数。","practice":"处理零值、超大数值及可访问名称。","implementation":"badge","source":"topinspo-index"},{"id":"aspect-ratio","category":"visual","name":"Aspect Ratio","zh":"宽高比","definition":"约束媒体或容器的比例，减少响应式布局抖动。","practice":"使用 aspect-ratio 和 object-fit，避免图片拉伸。","implementation":"aspect-ratio","source":"topinspo-index"},{"id":"layered-shadow","category":"visual","name":"Layered Shadow","zh":"多层阴影","definition":"组合接触阴影与环境阴影，表达空间层级。","practice":"只在有层级意义时使用，深色主题单独审查。","implementation":"box-shadow","source":"topinspo-index"},{"id":"scrim","category":"visual","name":"Scrim","zh":"遮罩层","definition":"覆盖半透明表面以弱化背景或改善前景可读性。","practice":"模态遮罩应与真实焦点限制配合；检查文字对比度。","implementation":"overlay","source":"topinspo-index"},{"id":"edge-fade","category":"visual","name":"Edge Fade","zh":"边缘渐隐","definition":"用透明度渐变弱化边缘或暗示更多滚动内容。","practice":"渐隐不遮挡关键操作；滚动到底时考虑取消提示。","implementation":"mask-image","source":"topinspo-index"},{"id":"sticky-header","category":"visual","name":"Sticky Header","zh":"粘性头部","definition":"滚动时让标题栏保持在指定位置。","practice":"检查滚动容器、层级及锚点内容遮挡。","implementation":"position: sticky","source":"topinspo-index"},{"id":"floating-bar","category":"visual","name":"Floating Bar","zh":"悬浮工具栏","definition":"将高频操作独立于正文流并保持可达。","practice":"预留安全空间，避免遮住正文、焦点与移动端操作。","implementation":"position: fixed","source":"topinspo-index"},{"id":"card-stack","category":"visual","name":"Card Stack","zh":"卡片堆叠","definition":"借助位置偏移、遮挡和尺寸表达多个卡片的关系。","practice":"确保隐藏内容可访问，不依赖视觉遮挡表达唯一顺序。","implementation":"stacking","source":"ui-vault-extension"},{"id":"easing","category":"motion","name":"Easing","zh":"缓动曲线","definition":"控制过渡随时间变化的速度与节奏。","practice":"进入、退出采用合适曲线，复用已有动效 Token。","implementation":"cubic-bezier","source":"topinspo-index"},{"id":"directional-motion","category":"motion","name":"Directional Motion","zh":"方向性动效","definition":"用运动方向表达进入、返回和空间关系。","practice":"保持导航方向一致，并提供减少动效降级。","implementation":"transform","source":"topinspo-index"},{"id":"spring","category":"motion","name":"Spring","zh":"弹簧动画","definition":"依据刚度、阻尼等参数模拟自然运动和回弹。","practice":"优先成熟弹簧实现，快速反向时保留位置与速度连续性。","implementation":"spring","source":"topinspo-index"},{"id":"stagger","category":"motion","name":"Stagger","zh":"交错动画","definition":"为多个元素设置时间偏移，形成依次出现的节奏。","practice":"限制总延迟，不能阻碍用户立即操作。","implementation":"animation-delay","source":"topinspo-index"},{"id":"press-state","category":"motion","name":"Press State","zh":"按压状态","definition":"按下控件时提供即时视觉反馈。","practice":"按下反馈轻量且可取消，保留焦点与点击目标大小。","implementation":":active","source":"topinspo-index"},{"id":"shared-element","category":"motion","name":"Shared Element","zh":"共享元素过渡","definition":"在不同状态间连续变换同一视觉对象。","practice":"保持对象身份，采用成熟布局动画或 FLIP，验证中断。","implementation":"FLIP / layout animation","source":"topinspo-index"},{"id":"origin-aware-motion","category":"motion","name":"Origin-Aware Motion","zh":"感知起点的动效","definition":"让浮层从触发位置附近展开并合理收回。","practice":"按触发器和碰撞后的实际位置决定过渡起点。","implementation":"transform-origin","source":"topinspo-index"},{"id":"hover-reveal","category":"motion","name":"Hover Reveal","zh":"悬停揭示","definition":"指针悬停时显示辅助操作或信息。","practice":"同时支持键盘焦点和触屏，不隐藏唯一入口。","implementation":":hover / :focus-within","source":"topinspo-index"},{"id":"loading-button","category":"motion","name":"Loading Button","zh":"加载状态按钮","definition":"异步处理时展示进度或等待状态并防止重复提交。","practice":"保留按钮宽度，真实任务结束后恢复并报告失败。","implementation":"aria-busy","source":"topinspo-index"},{"id":"exit-motion","category":"motion","name":"Exit Motion","zh":"退出动效","definition":"元素关闭或移除时提供自然过渡。","practice":"先处理焦点和不可交互状态，再完成退出视觉；支持中断。","implementation":"exit transition","source":"topinspo-index"},{"id":"scroll-snap","category":"motion","name":"Scroll Snap","zh":"滚动吸附","definition":"滚动停止时将内容对齐预设位置。","practice":"使用原生吸附，避免强制跳过长内容或困住滚动。","implementation":"scroll-snap-type","source":"topinspo-index"},{"id":"button-hierarchy","category":"patterns","name":"Button Hierarchy","zh":"按钮层级","definition":"按操作优先级区分主按钮、次按钮与弱化操作。","practice":"同一任务区域保持清晰的主操作，危险语义单独表达。","implementation":"button variants","source":"topinspo-index"},{"id":"touch-target","category":"patterns","name":"Touch Target","zh":"触控目标区域","definition":"提供足够点击面积以减少误触。","practice":"结合平台和适用无障碍要求检查实际可点击范围。","implementation":"min-size","source":"topinspo-index"},{"id":"empty-state","category":"patterns","name":"Empty State","zh":"空状态","definition":"在没有内容时解释原因并提供合理下一步。","practice":"区分首次空态、筛选无结果、权限不足与请求失败。","implementation":"empty state","source":"topinspo-index"},{"id":"inline-validation","category":"patterns","name":"Inline Validation","zh":"行内校验","definition":"在输入附近显示具体的校验结果和修复方法。","practice":"不在输入尚未完成时过早报错，关联错误文字。","implementation":"aria-describedby","source":"topinspo-index"},{"id":"skeleton","category":"patterns","name":"Skeleton","zh":"骨架屏","definition":"以接近实际布局的占位结构表示加载。","practice":"减少布局跳动，静态替代闪动并处理请求失败。","implementation":"aria-busy","source":"topinspo-index"},{"id":"popover-vs-tooltip","category":"patterns","name":"Popover vs. Tooltip","zh":"弹出层与工具提示","definition":"Popover 可承载交互内容，Tooltip 通常用于简短非交互说明。","practice":"选用成熟原语，检查键盘触发、关闭和焦点。","implementation":"APG","source":"topinspo-index"},{"id":"modal-vs-drawer","category":"patterns","name":"Modal vs. Drawer","zh":"模态弹窗与抽屉","definition":"模态聚焦独立任务，抽屉用于边缘展开的辅助内容。","practice":"是否模态应由任务决定；阻断式界面管理焦点。","implementation":"dialog","source":"topinspo-index"},{"id":"tabs-vs-segmented","category":"patterns","name":"Tabs vs. Segmented","zh":"页签与分段控件","definition":"页签切换内容面板，分段控件通常切换少量互斥选项。","practice":"根据语义使用 tabs、radio 或按钮，而非只凭外观选择。","implementation":"tablist / radiogroup","source":"topinspo-index"},{"id":"switch-vs-checkbox","category":"patterns","name":"Switch vs. Checkbox","zh":"开关与复选框","definition":"开关常表达即时生效设置，复选框表达选择或确认。","practice":"明确生效时机与标签，优先原生或成熟控件。","implementation":"switch / checkbox","source":"topinspo-index"},{"id":"command-palette","category":"patterns","name":"Command Palette","zh":"命令面板","definition":"统一搜索入口帮助快速访问命令与页面。","practice":"支持键盘导航、搜索、Escape 和焦点恢复。","implementation":"combobox / dialog","source":"topinspo-index"},{"id":"bento-grid","category":"patterns","name":"Bento Grid","zh":"便当盒布局","definition":"组合不同尺寸的网格模块，形成紧凑的空间节奏。","practice":"按内容重要性分配网格，窄屏保持合理阅读顺序。","implementation":"CSS Grid","source":"topinspo-index"},{"id":"progressive-disclosure","category":"patterns","name":"Progressive Disclosure","zh":"渐进式披露","definition":"先呈现核心信息，再按需展开高级选项。","practice":"确保重要信息不会被隐藏，展开状态清晰可辨。","implementation":"details / disclosure","source":"topinspo-index"},{"id":"combobox","category":"patterns","name":"Combobox","zh":"组合输入框","definition":"结合文本输入与选项列表，支持搜索或选择。","practice":"复用成熟原语，检查 IME、键盘与无结果。","implementation":"combobox","source":"topinspo-index"},{"id":"input-affix","category":"patterns","name":"Input Affix","zh":"输入框前后缀","definition":"在输入附近加入单位、图标或辅助操作。","practice":"区分装饰与可交互内容；单位不替代可访问标签。","implementation":"input group","source":"topinspo-index"},{"id":"split-button","category":"patterns","name":"Split Button","zh":"分裂按钮","definition":"组合默认操作和其他相关操作的选择入口。","practice":"主操作与菜单按钮分别可访问，菜单关闭后回焦。","implementation":"button / menu","source":"topinspo-index"},{"id":"breadcrumb","category":"patterns","name":"Breadcrumb","zh":"面包屑导航","definition":"显示当前位置的层级路径，便于返回上级。","practice":"使用语义导航与当前页标记，长路径可收纳。","implementation":"aria-current","source":"topinspo-index"},{"id":"step-indicator","category":"patterns","name":"Step Indicator","zh":"步骤指示器","definition":"展示多步骤任务的当前、完成及待处理阶段。","practice":"区分进度展示与可点击步骤，不能虚报完成。","implementation":"aria-current: step","source":"topinspo-index"},{"id":"selection-card","category":"patterns","name":"Selection Card","zh":"选择卡片","definition":"将单选或多选的可点击范围扩展到整张卡片。","practice":"优先使用原生 radio/checkbox 与 label，避免嵌套交互。","implementation":"label","source":"topinspo-index"},{"id":"otp-input","category":"patterns","name":"OTP Input","zh":"一次性验证码输入框","definition":"为短验证码提供清晰输入、粘贴及焦点体验。","practice":"支持完整粘贴、自动填充及键盘编辑，不限制辅助技术。","implementation":"autocomplete: one-time-code","source":"topinspo-index"},{"id":"inline-edit","category":"patterns","name":"Inline Edit","zh":"原位编辑","definition":"直接在内容位置修改，减少打开独立编辑器的成本。","practice":"支持确认、取消、失败保留草稿和焦点恢复。","implementation":"inline editing","source":"ui-vault-extension"},{"id":"secret-field","category":"patterns","name":"Secret Field","zh":"敏感信息输入框","definition":"默认遮蔽密码或密钥，并允许受控查看。","practice":"使用密码输入语义，切换可见性时保留值与焦点，不记录秘密。","implementation":"input[type=password]","source":"ui-vault-extension"},{"id":"prompt-composer","category":"ai","name":"Prompt Composer","zh":"提示词编辑器","definition":"整合文字、附件、模型及上下文配置的 AI 输入区域。","practice":"明确附件和发送状态，兼容输入法与键盘操作。","implementation":"composer","source":"topinspo-index"},{"id":"streaming-text","category":"ai","name":"Streaming Text","zh":"流式文本","definition":"生成时逐步呈现结果，降低等待感。","practice":"处理取消、部分结果与失败；避免逐字打扰读屏。","implementation":"streaming","source":"topinspo-index"},{"id":"thinking-disclosure","category":"ai","name":"Thinking Disclosure","zh":"思考过程披露","definition":"按需展示可公开的处理阶段或推理摘要。","practice":"仅展示实际可公开信息，不伪造内部推理或进度。","implementation":"disclosure","source":"topinspo-index"},{"id":"citation-pill","category":"ai","name":"Citation Pill","zh":"引用胶囊","definition":"用紧凑的引用标记关联内容与真实来源。","practice":"链接应真实可达并与具体主张关联。","implementation":"citation","source":"topinspo-index"},{"id":"slash-command","category":"ai","name":"Slash Command","zh":"斜杠命令","definition":"通过斜杠唤起可搜索命令列表。","practice":"兼容普通文本输入和输入法，提供键盘取消。","implementation":"command menu","source":"topinspo-index"},{"id":"diff-view","category":"ai","name":"Diff View","zh":"差异视图","definition":"对比修改前后，突出新增、删除和替换。","practice":"保留上下文和可读标记，不只使用红绿色。","implementation":"diff","source":"topinspo-index"},{"id":"undo-toast","category":"ai","name":"Undo Toast","zh":"可撤销通知","definition":"操作后反馈结果并提供短期撤销入口。","practice":"仅在实际支持撤销时展示，失败应明确反馈。","implementation":"toast","source":"topinspo-index"},{"id":"suggested-prompts","category":"ai","name":"Suggested Prompts","zh":"推荐提示词","definition":"提供可直接采用的示例问题或后续操作。","practice":"允许编辑后发送，避免误触自动执行高风险操作。","implementation":"suggestions","source":"topinspo-index"},{"id":"tool-call-steps","category":"ai","name":"Tool Call Steps","zh":"工具调用步骤","definition":"展示 AI 实际调用工具的状态和结果。","practice":"区分进行中、成功、失败与未执行，不模拟真实状态。","implementation":"activity log","source":"topinspo-index"},{"id":"context-chips","category":"ai","name":"Context Chips","zh":"上下文标签","definition":"紧凑表示文件、页面或数据等输入上下文。","practice":"显示实际关联来源、删除操作与访问限制。","implementation":"chips","source":"topinspo-index"},{"id":"approval-gate","category":"ai","name":"Approval Gate","zh":"授权确认关卡","definition":"在高风险动作前要求用户审核并明确授权。","practice":"显示具体范围、影响、取消路径及真实执行结果。","implementation":"approval","source":"topinspo-index"},{"id":"structured-output","category":"ai","name":"Structured Output","zh":"结构化输出","definition":"按约定字段、表格或 JSON 组织生成结果。","practice":"按 schema 验证并区分未知、缺失及错误数据。","implementation":"schema","source":"topinspo-index"}]}</script>
@@ -27,14 +97,90 @@ const elements={search:$('search'),category:$('category'),source:$('source'),lis
 let selected='line-clamp';
 for(const group of data.categories){const option=document.createElement('option');option.textContent=group.label+' · '+data.terms.filter(t=>t.category===group.id).length;option.value=group.id;elements.category.append(option)}
 const byId=new Map(data.terms.map(t=>[t.id,t]));
-function matches(t){const q=elements.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);const text=[t.name,t.zh,t.definition,t.practice,t.implementation].join(' ').toLowerCase();return (!elements.category.value||t.category===elements.category.value)&&(!elements.source.value||t.source===elements.source.value)&&q.every(s=>text.includes(s))}
+function matches(t){if($('only-examples').checked&&!interactive.has(t.id))return false;const q=elements.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);const text=[t.name,t.zh,t.definition,t.practice,t.implementation].join(' ').toLowerCase();return (!elements.category.value||t.category===elements.category.value)&&(!elements.source.value||t.source===elements.source.value)&&q.every(s=>text.includes(s))}
 function element(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n}
-function showExample(t){const box=elements.example;box.replaceChildren();box.hidden=true;if(!['line-clamp','concentric-radius','tabular-numbers','gap'].includes(t.id))return;box.hidden=false;box.style.marginTop='20px';box.append(element('strong','交互示例 · 原创'));
+// 数值控件共用测量逻辑，不同样稿只修改对应属性。
+const measures={
+ 'padding':['内边距',0,30,14,'px'], 'whitespace':['分区留白',0,56,22,'px'],
+ 'line-height':['行高',1,2.4,1.65,'',.05], 'tracking':['字距',-.05,.25,.04,'em',.01],
+ 'font-weight':['标题字重',100,900,600,'',100], 'border-radius':['卡片圆角',0,42,10,'px'],
+ 'avatar-stack':['重叠距离',0,24,13,'px'], 'badge-counter':['未读消息',0,120,8,''],
+ 'aspect-ratio':['取景比例',0,3,2,''], 'scrim':['遮罩不透明度',0,90,42,'%'],
+ 'step-indicator':['当前步骤',1,4,2,''], 'layered-shadow':['阴影高度',0,16,6,'px']
+};
+const interactive=new Set(['line-clamp','concentric-radius','tabular-numbers','gap',...Object.keys(measures)]);
+$('example-count').textContent=interactive.size;
+function landscape(){
+ const node=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ node.setAttribute('class','print');node.setAttribute('aria-hidden','true');
+ node.setAttribute('viewBox','0 0 220 150');node.setAttribute('preserveAspectRatio','xMidYMid slice');
+ node.innerHTML='<path fill="#f9d4a7" d="M0 0h220v150H0Z"/><circle cx="135" cy="55" r="23" fill="#ee7652"/><path d="M0 85 64 37 119 91 170 63 220 99V150H0" fill="#89a8a1"/><path d="M0 105 85 72 131 103 220 78V150H0" fill="#3b716c"/><path d="M0 119Q45 91 139 119L220 95V150H0" fill="#183d4c"/><path stroke="#fcdfb1" stroke-width="2" d="M99 120h38m-49 7h36m-8 7h29m-70 6h42"/>';
+ return node;
+}
+function measureDemo(box,id){
+ const [title,low,high,initial,unit,step=1]=measures[id];
+ const input=element('input'),label=element('label');
+ Object.assign(input,{type:'range',id:'demo-range',min:low,max:high,step,value:initial});label.htmlFor=input.id;
+ const sheet=element('div','','type-specimen');
+ const heading=element('strong','Field Notes · 海岸观察');
+ const text=element('p','涨潮时，沿着岸线慢慢走。潮水淹没岩石间的小径，灯塔在暮色中亮起，海面漂着长长的一道光。');
+ sheet.append(heading,text);box.append(label,input,sheet);
+ let change;
+ if(id==='avatar-stack'){
+  sheet.className='avatar-row';sheet.replaceChildren();
+  ['田','夏','纪','陆','乔'].forEach((s,i)=>{
+   const item=element('span',s);item.style.background=['#315970','#993f4b','#69518b','#22675c','#8e5420'][i];sheet.append(item);
+  });
+  change=v=>{for(const item of sheet.children)item.style.marginLeft=item===sheet.firstChild?'0':-v+'px'};
+ }else if(id==='badge-counter'){
+  const badge=element('span','','demo-badge');
+  sheet.replaceChildren('收件箱　',badge);
+  change=v=>{badge.textContent=v>99?'99+':String(v);badge.hidden=!v;badge.style.display=v?'inline-block':'none';badge.setAttribute('aria-label',v+' 条未读消息')};
+ }else if(id==='step-indicator'){
+  const stages=['资料','收件','核对','完成'];
+  const list=element('ol','','steps');sheet.replaceChildren(list);
+  stages.forEach(s=>list.append(element('li',s)));
+  change=v=>Array.from(list.children).forEach((item,i)=>{
+   item.classList.toggle('passed',i+1<v);
+   if(i+1===v)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+   item.textContent=(i+1<v?'✓ ':i+1+' ')+stages[i];
+  });
+ }else if(id==='aspect-ratio'||id==='scrim'){
+  sheet.className='frame';sheet.style.position='relative';sheet.style.aspectRatio='3/2';sheet.replaceChildren(landscape());
+  if(id==='aspect-ratio')change=v=>{sheet.style.aspectRatio=['1/1','4/3','3/2','16/9'][v]};
+  else{
+   const shade=element('div','海岸观察');
+   shade.style.cssText='position:absolute;inset:0;display:grid;place-items:center;font-size:21px;font-weight:bold;color:white';
+   sheet.append(shade);change=v=>shade.style.background='rgb(0 0 0 / '+v+'%)';
+  }
+ }else{
+  const [target,property]={
+   padding:[sheet,'padding'],whitespace:[heading,'marginBottom'],'font-weight':[heading,'fontWeight'],
+   tracking:[heading,'letterSpacing'],'line-height':[text,'lineHeight'],'border-radius':[sheet,'borderRadius'],
+   'layered-shadow':[sheet,'boxShadow']
+  }[id];
+  sheet.style.border='1px solid var(--line)';
+  change=v=>target.style[property]=id==='layered-shadow'?'0 1px '+v+'px #14213218,0 '+v+'px '+(v*2)+'px #14213226':v+unit;
+ }
+ function update(){
+  const v=Number(input.value);
+  const readout=id==='aspect-ratio'?['1 ∶ 1','4 ∶ 3','3 ∶ 2','16 ∶ 9'][v]:v+unit;
+  label.textContent=title+'　'+readout;input.setAttribute('aria-valuetext',readout);change(v);
+ }
+ input.addEventListener('input',update);update();
+}
+function showExample(t){
+ const box=elements.example;box.replaceChildren();box.hidden=!interactive.has(t.id);
+ if(box.hidden)return;
+ box.append(element('strong','交互示例'));
+ if(measures[t.id]){measureDemo(box,t.id);return}
 if(t.id==='tabular-numbers'){const label=element('label','等宽数字');const check=document.createElement('input');check.type='checkbox';check.checked=true;label.prepend(check);const sample=element('div','11:11:11 / 88:88:88','sample number');check.addEventListener('change',()=>{sample.style.fontVariantNumeric=check.checked?'tabular-nums':'normal'});box.append(label,sample);return}
 const settings={'line-clamp':['显示行数',1,4,2,'--lines',''], 'concentric-radius':['外圆角',13,36,24,'--r','px'],gap:['元素间距',0,24,12,'--g','px']}[t.id];
 const [label,min,max,value,prop,unit]=settings;
 const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.value=value;input.id='demo-range';const lab=element('label',label+'：'+value+unit);lab.htmlFor=input.id;let sample;
-if(t.id==='line-clamp'){sample=element('p','设计词汇让界面问题变得更明确。通过限定文本显示行数，可以使不同内容长度的卡片保持稳定布局，同时保留查看全文的入口。实际设计需要测试窄屏与长文本。','sample clamp');const full=element('details');full.append(element('summary','查看全文'),element('p',sample.textContent));box.append(lab,input,sample,full)}
+if(t.id==='line-clamp'){sample=element('p','傍晚退潮后，沿着礁石向北走，水洼里藏着小小的潮间带。翻开手册，认一认岩缝里的藤壶、海葵和寄居蟹。新版收录了四季观察笔记、手绘图鉴和六条步行路线。','sample clamp');const full=element('details');full.append(element('summary','查看全文'),element('p',sample.textContent));const card=element('div','','sample-card'),copy=element('div','','sample-copy');
+copy.append(element('b','海岸观察手册 · 第二版'),sample);card.append(landscape(),copy);
+box.append(lab,input,card,full)}
 else if(t.id==='concentric-radius'){sample=element('div','','radius-outer');sample.append(element('div','','radius-inner'));box.append(lab,input,sample)}
 else{sample=element('div','','gap-demo');for(let i=0;i<3;i++)sample.append(element('span'));box.append(lab,input,sample)}
 function update(){lab.textContent=label+'：'+input.value+unit;sample.style.setProperty(prop,input.value+unit)}input.addEventListener('input',update);update()}
@@ -59,7 +205,7 @@ elements.list.addEventListener('keydown',event=>{
  selectTerm(rows[next].dataset.id);
  rows[next].focus();
 });
-function render(){const rows=data.terms.filter(matches);if(!rows.some(t=>t.id===selected))selected=rows[0]?.id||'';elements.count.textContent=rows.length+' / '+data.terms.length+' 个词汇';elements.list.replaceChildren();for(const t of rows){const li=element('li');const b=element('button','','term');b.type='button';b.dataset.id=t.id;mark(b);b.append(element('span',t.name),element('span',t.zh,'meta'));b.addEventListener('click',e=>{
+function render(){const rows=data.terms.filter(matches);if(!rows.some(t=>t.id===selected))selected=rows[0]?.id||'';elements.count.textContent=rows.length+' / '+data.terms.length+' 个词汇';elements.list.replaceChildren();for(const t of rows){const li=element('li');const b=element('button','','term');b.type='button';b.dataset.id=t.id;if(interactive.has(t.id))b.dataset.demo='';mark(b);b.append(element('span',t.name),element('span',t.zh,'meta'));b.addEventListener('click',e=>{
   selectTerm(t.id);
   if(e.detail===0||matchMedia('(max-width:610px)').matches)elements.name.focus();
  });li.append(b);elements.list.append(li)}if(!rows.length){
@@ -67,15 +213,16 @@ function render(){const rows=data.terms.filter(matches);if(!rows.some(t=>t.id===
   const clear=element('button','清除全部筛选');
   clear.type='button';
   clear.addEventListener('click',()=>{
-   elements.search.value='';elements.category.value='';elements.source.value='';
+   elements.search.value='';elements.category.value='';elements.source.value='';$('only-examples').checked=false;
    render();elements.search.focus();
   });
   empty.append(clear);elements.list.append(empty);
  }
  detail(byId.get(selected));elements.list.scrollTop=0;
  const active=elements.list.querySelector('[aria-current="true"]');
- if(active)elements.list.scrollTop=Math.max(0,active.offsetTop-elements.list.offsetTop-elements.list.clientHeight/2);
+ if(active)elements.list.scrollTop=Math.max(0,active.offsetTop-(elements.list.clientHeight-active.offsetHeight)/2);
 }
+$('only-examples').addEventListener('change',render);
 elements.search.addEventListener('input',render);elements.category.addEventListener('change',render);elements.source.addEventListener('change',render);
 $('copy').addEventListener('click',async()=>{const value=elements.prompt.value;try{await navigator.clipboard.writeText(value);if(elements.prompt.value===value)elements.status.textContent='已复制'}catch{if(elements.prompt.value!==value)return;elements.prompt.focus();elements.prompt.select();elements.status.textContent='剪贴板不可用，已选中文字，请手动复制。'}});
 $('theme').addEventListener('click',()=>{const root=document.documentElement;const dark=root.dataset.theme==='dark'||(!root.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);root.dataset.theme=dark?'light':'dark';$('theme').textContent=dark?'切换至深色':'切换至浅色'});

@@ -10,13 +10,29 @@
 body{margin:0;background:var(--bg);color:var(--ink)}
 :focus-visible{outline:2px solid var(--acc-strong);outline-offset:2px}
 body,header.top,.panel,.btn,.pill,.alert,.segc,button.tab,input.inp,.tokbox{transition:background-color .45s ease,border-color .45s ease,color .45s ease}
-header.top{display:flex;align-items:center;gap:14px;padding:15px clamp(16px,3vw,30px);border-bottom:1px solid var(--rule);background:var(--surface);position:sticky;top:0;z-index:5}
+header.top{display:flex;align-items:center;gap:14px;min-height:66px;padding:9px clamp(14px,3vw,30px);border-bottom:1px solid var(--rule);background:var(--surface);position:sticky;top:0;z-index:5}
 header.top h1{font-size:19px;margin:0;letter-spacing:-.02em}
-header.top h1 small{display:block;font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;color:var(--acc-strong)}
-header.top .sub{color:var(--muted);font-size:12.5px;margin-left:2px}
-header.top .reset{margin-left:auto}
-.layout{display:grid;grid-template-columns:302px 1fr;align-items:start;max-width:1360px;margin:0 auto}
-aside{position:sticky;top:57px;max-height:calc(100vh - 57px);overflow:auto;padding:20px 18px 26px;border-right:1px solid var(--rule);display:grid;gap:22px;align-content:start}
+header.top .reset{padding:10px 12px}
+header.top .seg{margin-left:auto}
+.layout{display:grid;grid-template-columns:302px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start;max-width:1360px;margin:0 auto}
+aside{grid-area:1/1/3/2;position:sticky;top:66px;max-height:calc(100vh - 66px);overflow:auto;padding:20px 18px 26px;border-right:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-content:start}
+.proof{margin:22px clamp(16px,3vw,30px) 0;display:grid;grid-template-columns:minmax(160px,1fr) minmax(224px,1.2fr);align-items:stretch;border-radius:calc(var(--radius) + 4px);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--rule)}
+.specimen{display:flex;gap:10px;align-items:center;justify-content:space-between;position:relative;isolation:isolate;overflow:hidden;background:var(--acc);color:var(--on-acc);padding:var(--pad)}
+.specimen svg{height:160%;position:absolute;top:-24%;right:-28px;z-index:-1;opacity:.28}
+.specimen strong{display:block;font:600 50px/1.06 Georgia,serif;letter-spacing:-.06em}
+.specimen code{font:600 13px/2 ui-monospace,monospace}
+.proof-data{padding:var(--pad);display:flex;flex-direction:column;justify-content:center;gap:9px}
+.proof-data p{margin:0;font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.proof-data b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.scale{height:24px;border-radius:var(--radius);display:flex;overflow:hidden}
+.scale i{flex:1}
+.scale i:nth-child(1){background:var(--acc-strong)}
+.scale i:nth-child(2){background:var(--acc)}
+.scale i:nth-child(3){background:color-mix(in srgb,var(--acc),var(--acc-soft))}
+.scale i:nth-child(4){background:var(--acc-soft)}
+.scale i:nth-child(5){background:var(--surface2)}
+.proof a{font-size:13px;font-weight:620;color:var(--acc-strong);text-underline-offset:3px}
+#stage,#tokOut,:focus{scroll-margin-top:74px}
 .ctl h2,.tokbox h2{font-size:13px;margin:0 0 4px;letter-spacing:.02em}
 .ctl .hint,.tokbox .hint{font-size:12px;color:var(--muted);margin:0 0 10px}
 .swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-inline:4px}
@@ -52,8 +68,8 @@ input[type=range].hue::-moz-range-thumb{width:18px;height:18px;border-radius:50%
 .preset b{font-size:13.5px}
 .preset small{display:block;color:var(--muted);font-size:12px;line-height:1.5;font-weight:500}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:99px;padding:3px;background:var(--surface2);gap:2px}
-.seg button{border:0;background:transparent;color:var(--muted);font:600 13px/1 inherit;padding:7px 16px;border-radius:99px;cursor:pointer}
-.seg button[aria-checked="true"]{background:var(--acc);color:var(--on-acc);text-decoration:underline 2px;text-underline-offset:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 13px/1.2 system-ui;padding:9px 16px;min-height:38px;border-radius:99px;cursor:pointer}
+.seg button[aria-checked="true"]{background:var(--acc);color:var(--on-acc);font-weight:720}
 .btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;line-height:1.2;padding:9px 16px;border-radius:var(--radius);cursor:pointer}
 @media (hover: hover){.btn:hover:where(:not(:disabled)){border-color:var(--acc)}}
 .btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
@@ -64,7 +80,7 @@ input[type=range].hue::-moz-range-thumb{width:18px;height:18px;border-radius:50%
 .tokbox pre{margin:0 0 10px;background:var(--surface2);border:1px solid var(--rule);border-radius:var(--radius);padding:12px;font:12px/1.65 ui-monospace,monospace;overflow:auto;max-height:264px;white-space:pre}
 .tokrow{display:flex;align-items:center;gap:10px}
 .tokrow .st{font-size:12.5px;color:var(--acc-strong);font-weight:600}
-main.stage{padding:22px clamp(16px,3vw,30px) 34px;display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);min-width:0}
+main.stage{padding:var(--gap) clamp(16px,3vw,30px) 34px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);min-width:0}
 .panel{background:var(--surface);border:1px solid var(--rule);border-radius:calc(var(--radius) + 4px);padding:var(--pad);animation:rise .55s cubic-bezier(.3,1.2,.3,1) backwards;min-width:0}
 .panel:nth-child(2){animation-delay:.06s}.panel:nth-child(3){animation-delay:.12s}.panel:nth-child(4){animation-delay:.18s}.panel:nth-child(5){animation-delay:.24s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -129,9 +145,48 @@ button.tab{font-family:inherit;font-weight:600}
 .avatars span:nth-child(2){background:var(--acc-strong)}
 .avatars span:nth-child(3){background:var(--muted)}
 .avatars em{font-style:normal;margin-left:10px;font-size:12.5px;color:var(--muted)}
-footer{color:var(--muted);font-size:12.5px;text-align:center;padding:2px 0 6px}
-@media (max-width:1080px){main.stage{grid-template-columns:1fr}}
-@media (max-width:860px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--rule)}header.top .sub{display:none}}
+footer{grid-column:1/-1;color:var(--muted);font-size:12.5px;text-align:center;padding:2px 0 6px}
+@media(max-width:956px){main.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:815px){
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  aside{grid-area:auto;position:static;max-height:none;border-right:0;border-bottom:1px solid var(--rule);padding:16px}
+  .proof{margin-top:16px}
+  .presets{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .preset i{height:100%;padding:8px;gap:7px}
+  .preset small{font-size:11.5px}
+  .chip i{padding-inline:9px}
+  .swatches{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .sw span{font-size:11px}
+  .chips{gap:5px}
+  .tokbox pre{max-height:176px}
+}
+@media(max-width:530px){
+  header.top{gap:6px;padding:8px 12px}
+  header.top h1{font-size:17px}
+  header.top .reset{padding:8px;font-size:12px;min-height:44px}
+  .seg button{padding:8px 10px}
+  .proof{grid-template-columns:minmax(98px,.65fr) minmax(0,1.35fr)}
+  .specimen{padding:12px}.specimen strong{font-size:40px}
+  .specimen svg{height:100%;right:-62px}
+  .proof-data{padding:12px;gap:5px}
+  .proof-data p,.proof a{font-size:12px}
+  .proof-data b{font-size:13px}
+  .scale{height:20px}
+  .proof a{padding-block:5px}
+  .swatches{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sw i{height:27px}
+  .preset .pv{width:18px;height:20px}
+  .preset small{font-size:11px}
+  .chip i{padding-inline:7px}
+  .btnrow .btn{min-height:44px}
+}
+@media(max-width:355px){
+  header.top{padding-inline:7px}
+  .seg button{padding-inline:6px}
+  .proof{margin-inline:10px}
+  .proof-data{padding:9px}
+  .preset .pv{display:none}
+}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
@@ -162,15 +217,31 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
 </style></head>
 <body>
 <header class="top">
-  <h1>主题定制台<small>THEME STUDIO · 整页模式第五弹</small></h1>
-  <span class="sub">选主色、灰阶与风格预设，整页组件实时换肤，最后把令牌复制走。</span>
+  <h1>主题定制台</h1>
+  <div class="seg" role="radiogroup" aria-label="明暗模式" id="modeSeg">
+        <button type="button" role="radio" data-mode="light">浅色</button>
+        <button type="button" role="radio" data-mode="dark">深色</button>
+      </div>
   <button class="btn reset" id="resetBtn" type="button">恢复默认</button>
 </header>
 <div class="layout">
+  <section class="proof" aria-label="当前主题样张">
+    <div class="specimen">
+      <div><strong aria-hidden="true">Aa</strong><code id="proofHex"></code></div>
+      <svg viewBox="0 0 160 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="18">
+        <circle cx="80" cy="80" r="69"/><circle cx="80" cy="80" r="43"/><circle cx="80" cy="80" r="17"/>
+      </svg>
+    </div>
+    <div class="proof-data">
+      <p>按钮文字对比度 <b class="tnum" id="contrast"></b></p>
+      <div class="scale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p><a href="#stage">预览组件</a> <a href="#tokOut">查看 CSS 令牌</a></p>
+    </div>
+  </section>
   <aside aria-label="主题控制">
     <section class="ctl">
       <h2>主色</h2>
-      <p class="hint">八个预置色相，或用滑杆取任意色相。</p>
+      <p class="hint">选择色样，或拖动滑杆微调色相。</p>
       <div class="swatches" role="radiogroup" aria-label="预置主色" id="swatches"></div>
       <input class="hue" id="hueRange" type="range" min="0" max="360" step="1" value="262" aria-label="主色色相">
       <div class="hexrow"><span class="dot" aria-hidden="true"></span>当前主色 <b id="hexOut">#000000</b><span id="hueOut">色相 262°</span></div>
@@ -182,16 +253,8 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
     </section>
     <section class="ctl">
       <h2>风格预设</h2>
-      <p class="hint">预设改的是圆角、间距与数字字体，不只是颜色。</p>
+      <p class="hint">同时调整圆角、间距与数字字体。</p>
       <div class="presets" id="presets" role="radiogroup" aria-label="风格预设"></div>
-    </section>
-    <section class="ctl">
-      <h2>明暗</h2>
-      <p class="hint">同一套令牌在两种明暗下的派生值不同。</p>
-      <div class="seg" role="radiogroup" aria-label="明暗模式" id="modeSeg">
-        <button type="button" role="radio" data-mode="light">浅色</button>
-        <button type="button" role="radio" data-mode="dark">深色</button>
-      </div>
     </section>
     <section class="tokbox">
       <h2>CSS 令牌</h2>
@@ -203,10 +266,10 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
       </div>
     </section>
   </aside>
-  <main class="stage" id="stage">
+  <main class="stage" id="stage" tabindex="-1">
     <section class="panel" aria-labelledby="p1t">
       <h2 id="p1t">按钮与徽标</h2>
-      <p class="hint">主按钮用主色实色，次按钮描边，徽标用主色浅底。</p>
+      <p class="hint">保存当前配色，再换一组预设作比较。</p>
       <div class="btnrow">
         <button class="btn primary" type="button" id="ctaBtn">切换风格预设</button>
         <button class="btn" type="button" id="saveDraft">保存草稿</button>
@@ -231,7 +294,7 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
     </section>
     <section class="panel" aria-labelledby="p3t">
       <h2 id="p3t">表单控件</h2>
-      <p class="hint">输入框、开关与滑杆都是真控件，可直接操作。</p>
+      <p class="hint">查看输入、聚焦和开关的选中状态。</p>
       <div class="field">
         <label for="teamInp">团队名称</label>
         <input class="inp" id="teamInp" type="text" value="星汀设计组">
@@ -273,7 +336,7 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
         </tbody>
       </table></div>
     </section>
-    <footer>主题定制台 · 整页模式第五弹 — 品牌、客户与数据均为虚构，令牌算法与页面编排为本仓原创。</footer>
+    <footer>品牌、客户与数据均为虚构。草稿仅保留在当前页面。</footer>
   </main>
 </div>
 <script>
@@ -347,6 +410,8 @@ function apply(){
   root.style.colorScheme=state.mode;
   $('#sparkLine').setAttribute('stroke',t['--primary']);
   $('#hexOut').textContent=t['--primary'];
+  $('#proofHex').textContent=t['--primary'];
+  $('#contrast').textContent=ratio(t['--on-primary'],t['--primary']).toFixed(2)+' ∶ 1';
   $('#hueOut').textContent='色相 '+state.hue+'°';
   $('#hueRange').setAttribute('aria-valuetext',state.hue+' 度，主色 '+t['--primary']);
   ++copyGen;
