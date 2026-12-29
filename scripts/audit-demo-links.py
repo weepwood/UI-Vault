@@ -48,7 +48,38 @@ THIRD_GROUP = {
     'hyperspeed-lab': 1, 'icon-cloud-lab': 1, 'image-crop-lab': 1, 'image-trail-lab': 1,
     'import-mapping-lab': 1, 'inertia-throw-lab': 3,
 }
-GROUPS = {'first': FIRST_GROUP, 'second': SECOND_GROUP, 'third': THIRD_GROUP}
+FOURTH_GROUP = {
+    'infinite-menu-lab': 1, 'inline-edit-lab': 3, 'interactive-grid-lab': 1, 'isometric-icon-lab': 1,
+    'kanban-drag-lab': 2, 'lamp-glow-lab': 1, 'lanyard-lab': 1, 'legal-consult-lab': 1,
+    'lens-lab': 1, 'link-match-lab': 1, 'listbox-lab': 1, 'logo-loop-lab': 1,
+    'logo-wall-lab': 1, 'magic-bento-lab': 1, 'magnet-button-lab': 1, 'magnet-lines-lab': 1,
+    'magnetic-hover-lab': 2, 'map-cluster-lab': 1, 'marquee-lab': 2, 'masonry-lab': 2,
+    'memory-match-lab': 1, 'mental-math-lab': 1, 'mention-completion-lab': 1, 'menu-button-lab': 2,
+    'merge-conflict-lab': 2, 'meta-balls-lab': 1, 'meter-lab': 1, 'minesweeper-lab': 1,
+    'month-calendar-lab': 3, 'moving-service-lab': 1,
+}
+FIFTH_GROUP = {
+    'multi-cursor-lab': 1, 'multi-step-form-lab': 2, 'music-practice-lab': 1, 'neon-gradient-card-lab': 1,
+    'nonogram-lab': 1, 'nonogram-race-lab': 1, 'notification-center-lab': 2, 'number-input-lab': 1,
+    'number-merge-lab': 1, 'one-stroke-lab': 1, 'online-course-lab': 1, 'online-meeting-lab': 1,
+    'order-timeline-lab': 1, 'otp-input-lab': 1, 'packet-journey-lab': 1, 'paddle-ball-lab': 1,
+    'painting-lab': 1, 'palette-context-lab': 1, 'parallax-lab': 2, 'particle-burst-lab': 2,
+    'password-input-lab': 2, 'permission-matrix-lab': 1, 'personal-training-lab': 1, 'pet-adoption-lab': 1,
+    'pet-boarding-lab': 1, 'pet-grooming-lab': 1, 'pet-medical-lab': 1, 'photography-lab': 1,
+    'piano-practice-lab': 1, 'pinned-horizontal-scroll-lab': 1,
+}
+SIXTH_GROUP = {
+    'pivot-table-lab': 1, 'pixel-trail-lab': 1, 'podcast-queue-lab': 1, 'popover-lab': 1,
+    'pose-reference-lab': 1, 'prescription-refill-lab': 1, 'presence-lab': 2, 'press-charge-lab': 2,
+    'price-range-lab': 1, 'prize-wheel-lab': 1, 'progress-bar-lab': 2, 'radio-group-lab': 2,
+    'rainbow-button-lab': 1, 'rating-lab': 1, 'renovation-lab': 1, 'rental-viewing-lab': 1,
+    'retro-grid-lab': 1, 'rhythm-tap-lab': 1, 'ribbons-lab': 1, 'rich-text-toolbar-lab': 1,
+    'ripple-lab': 2, 'scramble-text-lab': 1, 'screenshot-beautify-lab': 1, 'scroll-area-lab': 2,
+    'scroll-reveal-lab': 1, 'scroll-snap-lab': 1, 'scroll-velocity-lab': 1, 'search-suggest-lab': 1,
+    'seat-map-lab': 1, 'secondhand-inspection-lab': 1,
+}
+GROUPS = {'first': FIRST_GROUP, 'second': SECOND_GROUP, 'third': THIRD_GROUP, 'fourth': FOURTH_GROUP,
+          'fifth': FIFTH_GROUP, 'sixth': SIXTH_GROUP}
 CURRENT = {'changelog-page', 'dashboard-overview-page', 'pricing-page-section',
            'anchor-nav-lab', 'gooey-nav-lab', 'pagination-lab'}
 

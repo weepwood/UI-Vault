@@ -76,6 +76,24 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 54 批。卡片、搜索建议和担保进度的次级文字各有独立配色。
+  'pose-reference-lab': ['.card[aria-current="true"] span.card-name', '.card[aria-current="true"] span.card-meta'],
+  'search-suggest-lab': ['.option.active span.kind', '.option.active span.main', '.option.active span.meta',
+    '.option.active mark', 'div.option.active[aria-selected="true"] mark'],
+  'seat-map-lab': ['.seat.selected', 'button.seat.zone-front.selected[aria-pressed="true"]'],
+  'secondhand-inspection-lab': ['.steps li.current span.dot', 'li.current[aria-current="step"] span.dot',
+    '.steps li.current div.t', '.steps li.current div.d'],
+  // 第 53 批。当前步骤虽禁止重复点击，仍需读清序号和标题。订单与课程的次级文字分别取色。
+  'multi-step-form-lab': ['.step-btn[aria-current="step"] span.step-dot', '.step-btn[aria-current="step"] span.step-label'],
+  'online-course-lab': ['button.lesson[aria-current="true"] span.tt', 'button.lesson[aria-current="true"] span.kind'],
+  'order-timeline-lab': ['name', 'chip', 'when'].map(part => 'button.node-btn[aria-current="step"] span.' + part),
+  'otp-input-lab': ['.cell[aria-current]'],
+  'pet-adoption-lab': ['.steps li[aria-current="step"]', '.review li.current', '.review li.current span.dot'],
+  'pinned-horizontal-scroll-lab': ['.dot[aria-current="true"]'],
+  'music-practice-lab': ['span.stage.now[aria-current="step"]'],
+  'painting-lab': ['span.stage.now[aria-current="step"]'],
+  'pet-grooming-lab': ['span.stage.now[aria-current="step"]'],
+  'photography-lab': ['span.stage.now[aria-current="step"]'],
   // 第 51 批。当前值机步骤的序号有独立衬底，棋谱按当前手取色。
   'flight-checkin-lab': ['.steps button[aria-current="step"]', '.steps button[aria-current="step"] span.no'],
   'gomoku-lab': ['.moves button[aria-current="true"]'],
@@ -96,7 +114,7 @@ const required = {
   'rare-interactions': ['.picker-option[aria-selected="true"] small', '.effort-group button[aria-pressed="true"]'],
   'car-maintenance-lab': ['.slot.picked small'],
   'counseling-lab': ['.slot.picked small', '.counselor[aria-pressed="true"] span.tag'],
-  'legal-consult-lab': ['.slot.picked small', '.lawyer[aria-pressed="true"] span.tag'],
+  'legal-consult-lab': ['.slot.picked small', '.lawyer[aria-pressed="true"] span.tag', '.steps li.now', 'li.now[aria-current="step"]'],
   'renovation-lab': ['.slot.picked small', '.stages li.now span.dot'],
   'rental-viewing-lab': ['.slot[aria-pressed="true"] small'],
   'pet-boarding-lab': ['.steps li.now', '.night[aria-pressed="true"] span', '.night[aria-pressed="true"] b'],
@@ -184,8 +202,8 @@ const required = {
   'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]', '.stage.now'],
   'housekeeping-lab': ['button[data-addon][aria-pressed="true"]', '.slot.picked small', '.steps li.now'],
   'moving-service-lab': ['button[data-addon][aria-pressed="true"]', '#followRecommendation[aria-pressed="true"]',
-    '.slot.picked small', '.vehicle[aria-pressed="true"] span.tag'],
-  'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]'],
+    '.slot.picked small', '.vehicle[aria-pressed="true"] span.tag', '.steps li.now', 'li.now[aria-current="step"]'],
+  'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]', 'span.stage.now[aria-current="step"]'],
   'anchor-nav-lab': ['.navitem.current span.done'],
   'frozen-panes-lab': ['button.act[aria-pressed="true"]'],
   'hex-minesweeper-lab': ['.chip[aria-pressed="true"]'],
@@ -220,8 +238,9 @@ const required = {
   // 第 23 批。数字为最少不同色对数，保证首个激活项之外的配色也被测量。
   'activity-rings-lab': ['.col[aria-pressed="true"] span.num', '.col[aria-pressed="true"] span.lab'],
   'gooey-nav-lab': ['.nav-item[aria-current="true"]'],
-  'packet-journey-lab': ['.node.is-current text.node-name', '.node.is-current text.node-role'],
-  'podcast-queue-lab': ['.chapters button[aria-current="true"] span', '.chapters button[aria-current="true"] span.at'],
+  'packet-journey-lab': ['.node.is-current text.node-name', '.node.is-current text.node-role', '.station-btn[aria-current="true"]'],
+  'podcast-queue-lab': ['.chapters button[aria-current="true"] span', '.chapters button[aria-current="true"] span.at',
+    '.row.current span.show', '.row.current span.title', ['.row.current span.chip', 2], '.row.current span.meta'],
   'sticky-card-stack-lab': ['p.eyebrow', 'span.card-no', 'h3', 'p', 'span'].map(label =>
     ['.stack-card[aria-current="true"] ' + label, label === 'span' ? 15 : 5]), // 5 组标签与 5 组左右页脚
   'sticky-scrollytelling-lab': [['.scene.is-active p.kicker', 5], '.scene.is-active h2', ['.scene.is-active p.metric', 2],

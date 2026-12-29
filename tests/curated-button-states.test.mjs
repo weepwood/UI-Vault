@@ -375,11 +375,16 @@ for (const reduced of [false, true]) {
 
 test('第 29 批表单步骤原位按压，禁用时不覆盖进度信号', t => {
   const {document, style} = mount(t, 'multi-step-form-lab');
-  const step = document.querySelector('.step-btn');
+  const current = document.querySelector('.step-btn[aria-current="step"]');
+  assert.ok(current.disabled);
+  assert.equal(Number(style(current).opacity || 1), 1);
+  assert.equal(Number(style(document.querySelector('.step-btn:disabled:not([aria-current])')).opacity), 0.55);
+  const step = document.querySelector('.step-btn:not([disabled])');
   const dot = style(step.querySelector('.step-dot'));
   const rest = [dot.backgroundColor, dot.borderColor, dot.boxShadow];
   step.dataset.hover = '';
   assert.notEqual(dot.borderColor, rest[1]);
+  assert.match(dot.boxShadow, /inset 0 0 0 1px/);
   step.dataset.active = '';
   assert.match(dot.boxShadow, /inset 0 0 0 2px/);
   assert.equal(dot.backgroundColor, rest[0]);
