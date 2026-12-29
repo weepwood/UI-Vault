@@ -57,7 +57,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
   padding:12px 14px;font-size:15px;color:var(--ink);
 }
-#selectTrigger:hover{border-color:var(--accent)}
 #selectTrigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #selectTrigger[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .trigger-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -69,7 +68,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
   color:var(--muted);padding:0 14px;font-size:13.5px;
 }
-#selectClear:hover{color:var(--accent);border-color:var(--accent)}
 #selectClear:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #selectClear[hidden]{display:none}
 .select-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
@@ -99,11 +97,15 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .side h2{margin:0 0 12px;font-size:16px}
 .control-group{margin:0 0 16px}
 .control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
-.switch-row{display:flex;flex-wrap:wrap;gap:14px}
-.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row{display:flex;flex-wrap:wrap;gap:4px 14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;min-height:44px}
 .switch-row input{width:17px;height:17px;accent-color:var(--accent)}
 .slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
-.slider-row input{flex:1;accent-color:var(--accent)}
+.slider-row input{flex:1;accent-color:var(--accent);min-width:0;min-height:44px}
+.switch-row label:hover input:where(:enabled:not(:focus-visible)),
+.slider-row input:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+.switch-row input:focus-visible,.slider-row input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.switch-row input:disabled,.slider-row input:disabled{opacity:.6;cursor:not-allowed}
 .slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px;text-align:right}
 .readouts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
@@ -118,6 +120,21 @@ footer a{color:var(--accent)}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#selectListbox,.trigger-chevron{transition:none}}
 body.reduce-motion #selectListbox,body.reduce-motion .trigger-chevron{transition:none}
+
+/* 触发器和清除键原位反馈，保留展开时的外环与列表锚点。 */
+#selectTrigger,#selectClear{transition:border-color 120ms,box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  #selectTrigger:not(:disabled):hover,#selectClear:not(:disabled):hover{border-color:var(--accent);background:var(--panel-2)}
+}
+#selectTrigger:not(:disabled):active,#selectClear:not(:disabled):active{border-color:var(--accent);background:var(--accent-soft)}
+#selectTrigger:disabled,#selectClear:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  #selectTrigger,#selectClear{min-width:44px;min-height:44px}
+}
+body.reduce-motion button{transition:none!important}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style>
 </head>
 <body>

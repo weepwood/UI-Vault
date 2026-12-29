@@ -30,7 +30,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .rowlabel{width:20px;text-align:center;color:var(--muted);font-size:12.5px;flex:none}
 .aisle{width:26px;flex:none}
 .seat{width:30px;height:27px;flex:none;border:1.5px solid #6b6484;border-radius:8px 8px 3px 3px;background:var(--seat);color:#d9d3e8;font-size:10.5px;padding:0;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
-.seat:hover:not([aria-disabled=true]){border-color:var(--accent);color:#fff}
+
 .seat:focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:2}
 .seat.zone-front{background:#3d4a63}.seat.zone-center{background:#5a4a72}.seat.zone-back{background:#44503f}
 .seat.selected{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -51,32 +51,67 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .controls .group{border-top:1px solid var(--line);padding:12px 0}
 .controls .group:first-of-type{border-top:0;padding-top:0}
 .controls label{display:block;font-size:13.5px;color:var(--muted);margin-bottom:6px}
-.controls select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#2b2838;color:var(--ink)}
+.controls select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#2b2838;color:var(--ink);min-height:44px;font-size:16px;max-width:100%}
+.controls select:enabled:hover{border-color:var(--accent)}
+.controls select:disabled{border:1px dashed var(--muted);background:var(--bg);color:var(--muted);opacity:1;cursor:not-allowed}
 .controls p{color:var(--muted);font-size:13px;margin:6px 0 0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#2b2838;color:var(--ink);border-radius:99px;padding:5px 14px}
-button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
-button.primary:hover:not(:disabled){color:var(--accent-ink);filter:brightness(1.07)}
+
 .btnrow{display:flex;flex-wrap:wrap;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#322d44;border:1px solid var(--line);border-radius:99px;padding:3px 6px 3px 11px;font-size:13px;font-variant-numeric:tabular-nums}
 .chip button{border:0;background:none;padding:0 5px;color:var(--muted);font-size:14px;line-height:1}
-.chip button:hover{color:var(--warn)}
+
 .total{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums;margin:10px 0}
 .total .big{font-size:22px;font-weight:700;color:var(--accent)}
 .lockbar{height:8px;border-radius:99px;background:#322d44;overflow:hidden;margin:8px 0}
 .lockbar i{display:block;height:100%;background:var(--good);transition:width .25s linear}
 .locktext{font-variant-numeric:tabular-nums;font-size:14px}
 .locktext.urgent{color:var(--warn);font-weight:700}
-.switch{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink);cursor:pointer}
+.controls .switch{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink);cursor:pointer;min-height:44px}
+.switch:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+.switch input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.switch input:disabled{opacity:.6;cursor:not-allowed}
 .switch input{width:17px;height:17px;accent-color:var(--accent)}
 footer{color:var(--muted);font-size:13px;margin-top:22px}
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+#applyRecommend,#clearSelection,#lockBtn,#payBtn,#cancelLockBtn,#simulateOnce,#resetBtn{
+  --hover-fill:#373249;--press-fill:#453e58;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:#f7c96c;--press-fill:#dda342}
+.seat,.chip button{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  #applyRecommend:not(:disabled):hover,#clearSelection:not(:disabled):hover,#lockBtn:not(:disabled):hover,#payBtn:not(:disabled):hover,#cancelLockBtn:not(:disabled):hover,#simulateOnce:not(:disabled):hover,#resetBtn:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .seat:not(:disabled):not([aria-disabled="true"]):hover,.chip button:not(:disabled):not([aria-disabled="true"]):hover{box-shadow:inset 0 0 0 1px currentColor}
+  .seat.recommended:not(:disabled):not([aria-disabled="true"]):hover{box-shadow:inset 0 0 0 1px currentColor,0 0 0 2px var(--good)}
+}
+#applyRecommend:not(:disabled):active,#clearSelection:not(:disabled):active,#lockBtn:not(:disabled):active,#payBtn:not(:disabled):active,#cancelLockBtn:not(:disabled):active,#simulateOnce:not(:disabled):active,#resetBtn:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.seat:not(:disabled):not([aria-disabled="true"]):active,.chip button:not(:disabled):not([aria-disabled="true"]):active{box-shadow:inset 0 0 0 2px currentColor;transition-duration:120ms}
+.seat.recommended:not(:disabled):not([aria-disabled="true"]):active{box-shadow:inset 0 0 0 2px currentColor,0 0 0 2px var(--good)}
+#applyRecommend:disabled,#clearSelection:disabled,#lockBtn:disabled,#payBtn:disabled,#cancelLockBtn:disabled,#simulateOnce:disabled,#resetBtn:disabled,.seat:disabled,.chip button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  #applyRecommend,#clearSelection,#lockBtn,#payBtn,#cancelLockBtn,#simulateOnce,#resetBtn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  #applyRecommend,#clearSelection,#lockBtn,#payBtn,#cancelLockBtn,#simulateOnce,#resetBtn{transform:none!important}
+}
 </style>
 </head>
 <body>

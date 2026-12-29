@@ -34,13 +34,11 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 #radioGroupStage{display:grid;gap:9px}
-.option{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:13px 15px;cursor:pointer;transition:border-color .15s ease,background .15s ease}
-.option:hover{border-color:var(--accent)}
+.option{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:13px 15px;cursor:pointer}
 .option:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .option[data-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .option[data-focused="true"]{box-shadow:inset 0 0 0 1px var(--focus)}
 .option[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
-.option[aria-disabled="true"]:hover{border-color:var(--line)}
 .radio-dot{flex:none;width:21px;height:21px;border:2px solid #9fb3aa;border-radius:50%;display:grid;place-items:center;transition:border-color .15s ease}
 .radio-dot::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .15s ease}
 .option[data-checked="true"] .radio-dot{border-color:var(--accent)}
@@ -55,7 +53,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .option[data-pending="true"] .pending-tag{display:inline-block}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px}
-.btn:hover{border-color:var(--accent)}
 .btn:focus-visible,.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .btn-primary[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
@@ -65,7 +62,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .controls{display:grid;gap:18px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
-.chip:hover{border-color:var(--accent)}
 .chip[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
 .readout{margin:0;display:grid;gap:8px;font-size:13.5px}
 .readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
@@ -76,6 +72,36 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
 footer a{color:var(--focus)}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.option,.radio-dot,.radio-dot::after{transition:none}}
+
+/* 保持单选项与焦点环原位。操作键按下 120ms，松开 160ms。 */
+.btn,.chip{
+  --hover-fill:#e1f4ec;--press-fill:#c6ebdf;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.chip[aria-pressed="true"]{--hover-fill:#314640;--press-fill:#405a52}
+.btn-primary{--hover-fill:#0a685f;--press-fill:#08574f}
+.option{transition:border-color 120ms,box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .btn:not(:disabled):not([aria-disabled="true"]):hover,.chip:not(:disabled):not([aria-disabled="true"]):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .option:not(:disabled):not([aria-disabled="true"]):hover{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+}
+.btn:not(:disabled):not([aria-disabled="true"]):active,.chip:not(:disabled):not([aria-disabled="true"]):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.option:not(:disabled):not([aria-disabled="true"]):active{border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--accent)}
+button[aria-disabled="true"]{transition:opacity 220ms}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn,.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .btn,.chip{transform:none!important}
+}
 </style>
 </head>
 <body>

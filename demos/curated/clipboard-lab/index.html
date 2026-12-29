@@ -43,10 +43,11 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .row-name{font-weight:750}
 .row-kind{color:var(--muted);font-size:12.5px}
 .value-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
-.value-input{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);color:var(--ink);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+.value-input{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);color:var(--ink);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;min-height:44px;cursor:text}
+.value-input:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+.value-input:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .value-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.copy-btn{min-width:112px;border:1px solid var(--accent);border-radius:11px;background:var(--accent);color:#fff;padding:10px 14px;cursor:pointer;font-weight:700;transition:background .16s ease,transform .16s ease}
-.copy-btn:hover{transform:translateY(-1px)}
+.copy-btn{min-width:112px;border:1px solid var(--accent);border-radius:11px;background:var(--accent);color:#fff;padding:10px 14px;cursor:pointer;font-weight:700}
 .copy-btn:focus-visible,.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .copy-row[data-state="copied"] .copy-btn{background:var(--success);border-color:var(--success)}
 .copy-row[data-state="fallback"] .copy-btn{background:#fff;color:var(--warn);border-color:var(--warn)}
@@ -70,7 +71,35 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
 footer a{color:var(--focus)}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.value-line{grid-template-columns:1fr}.copy-btn{width:100%}}
-@media (prefers-reduced-motion:reduce){.copy-row,.copy-btn,.progress-bar{transition:none}.copy-btn:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.copy-row,.copy-btn,.progress-bar{transition:none}}
+
+/* 复制中保留等待光标，成功与重试保留各自配色。按下 120ms，松开 160ms。 */
+button{
+  --hover-fill:#e0eafa;--press-fill:#ccdef6;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.chip[aria-pressed="true"],.toggle[aria-pressed="true"]{--hover-fill:#304559;--press-fill:#41566c}
+.copy-btn{--hover-fill:#194ba7;--press-fill:#103b8b}
+.copy-row[data-state="copied"] .copy-btn{--button-line:var(--success);--hover-fill:#066e4e;--press-fill:#055739}
+.copy-row[data-state="fallback"] .copy-btn{--button-line:var(--warn);--hover-fill:#fff6e4;--press-fill:#ffecc7}
+@media (hover: hover){
+  button:not(:disabled):not([aria-disabled="true"]):hover{
+    background-color:var(--hover-fill);border-color:var(--button-line,var(--accent));
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+button:not(:disabled):not([aria-disabled="true"]):active{
+  background-color:var(--press-fill);border-color:var(--button-line,var(--accent));
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.copy-btn[aria-disabled="true"]{transition:opacity 220ms}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>

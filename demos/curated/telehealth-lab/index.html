@@ -35,7 +35,7 @@ h1{font-size:26px;margin:0 0 6px}
 .doctor .name{font-weight:700;font-size:15px}
 .doctor .meta{color:var(--muted);font-size:13px;margin-top:2px}
 .doctor .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
-.badge{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.badge{font-size:12px;line-height:1.4;white-space:nowrap;border-radius:999px;padding:2px 8px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
 .badge.busy{background:var(--warn-soft);color:var(--warn)}
 .badge.off{background:#e5e7eb;color:#515965}
 .fee{margin-left:auto;font-weight:700;color:var(--accent)}
@@ -47,10 +47,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .progress{height:10px;background:#e2ece9;border-radius:999px;overflow:hidden;margin:12px 0}
 .progress>i{display:block;height:100%;background:var(--accent);transition:width .4s ease}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
-.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
-select,input[type="text"]{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;min-height:44px}
+select,input[type="text"]{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;font-size:16px;min-height:44px;color:var(--ink)}
+input[type="text"]::placeholder{color:var(--muted);opacity:1}
+select:enabled:hover,input[type="text"]:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+select:disabled,input[type="text"]:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--bg);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .chat{display:grid;gap:10px;max-height:420px;overflow:auto;padding:4px 2px}
-.msg{max-width:82%;border-radius:14px;padding:9px 13px;font-size:14px}
+.msg{max-width:82%;overflow-wrap:anywhere;border-radius:14px;padding:9px 13px;font-size:14px}
 .msg .who{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
 .msg.doctor{background:#fff;border:1px solid var(--line);justify-self:start}
 .msg.me{background:var(--accent);color:#fff;justify-self:end}
@@ -67,10 +71,15 @@ td.num,th.num{text-align:right}
 .meta{color:var(--muted);font-size:13px}
 .total{font-size:18px;font-weight:800;color:var(--accent)}
 .radio-row{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0}
-.radio-row label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:14px}
+.radio-row label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:14px;min-height:44px}
+.controls label:has(input:enabled){cursor:pointer}
+.controls input,.radio-row input{accent-color:var(--accent);flex:none}
+label:hover input:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+.controls label:has(input:disabled),.radio-row label:has(input:disabled){color:var(--muted);cursor:not-allowed}
+.controls input:disabled,.radio-row input:disabled{opacity:.6;cursor:not-allowed}
 footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:980px){.layout{grid-template-columns:1fr}}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 /* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
@@ -438,7 +447,8 @@ function renderBill(items){
 }
 function choosePharmacy(id){
  if(state.pickupConfirmed)return;
- state.pharmacyId=id;renderPrescription();
+ // 原生单选组已经更新选中项。只重算账单，保留方向键操作的焦点。
+ state.pharmacyId=id;renderBill();
  const p=PHARMACY.find(x=>x.id===id);
  announce('取药方式已改为'+p.label+'，合计已重算。');
 }

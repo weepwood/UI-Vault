@@ -25,7 +25,7 @@ header.top .latest{margin-left:auto;font:700 12.5px/1 ui-monospace,monospace;bac
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .filters .flabel{font-size:12.5px;font-weight:700;color:var(--muted);margin-right:2px}
 .chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 13px/1 inherit;padding:8px 14px;border-radius:99px;cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease}
-.chip:hover{border-color:var(--acc);color:var(--ink)}
+
 .chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0e241a)}
 .fstatus{margin:12px 0 0;font-size:13px;color:var(--muted);min-height:1.6em}
 .fstatus b{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -73,6 +73,33 @@ footer{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,36px) 44px;color:
  html{scroll-behavior:auto}
  *,*::before,*::after{animation:none!important;transition:none!important}
  section.ver.reveal{opacity:1;transform:none}
+}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.chip{
+  --hover-fill:light-dark(#edf5f0,#293a33);--press-fill:light-dark(#e0efe6,#33483e);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.chip[aria-pressed="true"]{--hover-fill:color-mix(in srgb,var(--acc) 92%,var(--ink));--press-fill:color-mix(in srgb,var(--acc) 82%,var(--ink))}
+@media (hover: hover){
+  .chip:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .chip:not(:disabled):not([aria-pressed="true"]):hover{color:var(--ink)}
+}
+.chip:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.chip:not(:disabled):not([aria-pressed="true"]):active{color:var(--ink)}
+.chip:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .chip{transform:none!important}
 }
 </style></head>
 <body>

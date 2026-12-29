@@ -24,7 +24,8 @@ function openDemo(t, name, {theme = 'light', touch = false, reduced = false, run
     device: {prefersColorScheme: theme, prefersReducedMotion: reduced ? 'reduce' : 'no-preference'}
   }});
   t.after(() => window.happyDOM.close());
-  const html = readFileSync(new URL('../demos/components/' + name + '/index.html', import.meta.url), 'utf8');
+  const section = panelControls[name] ? 'curated' : 'components';
+  const html = readFileSync(new URL('../demos/' + section + '/' + name + '/index.html', import.meta.url), 'utf8');
   const {document} = window;
   // Happy DOM 没有指针状态，也不能计算 light-dark()。只替换这两项，保留层叠、媒体查询和禁用判断。
   const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '').replace(/<style>[\s\S]*?<\/style>/g, css => css
@@ -33,7 +34,7 @@ function openDemo(t, name, {theme = 'light', touch = false, reduced = false, run
   document.write(markup);
   document.close();
   if (run) window.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
-  else if (motionControls[name] || toolbarControls[name]) prepare(name, document, new Map(), html);
+  else if (allControls[name]) prepare(name, document, new Map(), html);
   const get = selector => document.querySelector(selector);
   if (name === 'bottom-sheet') get('#openBtn').click();
   if (name === 'expandable-search') {
@@ -235,13 +236,54 @@ const toolbarControls = {
   'visual-comparison-slider': ['button'],
   'zone-planner': ['.cities button,.date button,#best,#copy']
 };
-const wideFocus = ['dither-background', 'heatwave-background', 'meteors-background', 'flow-allocation', 'transfer-picker', 'zone-planner'];
-const controlFamilies = [[31, motionControls], [32, toolbarControls]];
+// 第 33 批。第二组包括表格、地图、浮层锚点和工具栏内不应随按压移动的控件。
+const panelControls = {
+  'angle-slider-lab': ['.btn,#snapChips .chip,#directionChips .chip'],
+  'cascade-tree-lab': ['.btn', 'button.chev,.chip button'],
+  'clipboard-lab': ['.toggle,.chip,.copy-btn'],
+  'collab-cursor-lab': ['.toolbar button,[data-follow],[data-toggle]'],
+  'combobox-lab': ['', '#comboClear,#comboToggle'],
+  'coupon-promo-lab': ['#best-btn,#undo-best,.notice button', '.qty button'],
+  'faceted-filter-lab': ['.btn,.tagbtn', '.clear-one,.seg button,.chip button'],
+  'flow-graph-lab': ['.btn', '.port.in,.port.out'],
+  'hover-card-lab': ['.toggle,#openDelayChips .chip,#closeDelayChips .chip', '.mention'],
+  'import-mapping-lab': ['.btn,#toggle-failed'],
+  'kanban-drag-lab': ['.btn,.move-trigger,#move-confirm,#move-cancel'],
+  'map-cluster-lab': ['.btn', '.marker,.cluster,.store-item'],
+  'mention-completion-lab': ['.btn', 'button.opt'],
+  'message-motion-lab': ['.small-btn,.composer button,.test-actions button', '.chat-nav button,.message-actions button,.reply-block button'],
+  'multi-cursor-lab': ['button'],
+  'online-meeting-lab': ['.tgl,.primary,.ghost,.chat button,.ctl,#pageNext,#ctlMic,#ctlCam,#ctlShare,#ctlHand,#ctlChat,#ctlLeave'],
+  'permission-matrix-lab': ['.btn', '.group-toggle'],
+  'pivot-table-lab': ['#resetBtn', '.chip [data-field],.chip .x'],
+  'popover-lab': ['.panel-action,.seg button,.preset-row button', '#popoverTrigger'],
+  'price-range-lab': ['#clearBtn,#presets button', '.thumb'],
+  'prize-wheel-lab': ['#addBtn,#resetBtn', '.hub'],
+  'radio-group-lab': ['.btn,.chip', 'button.option'],
+  'scroll-area-lab': ['.tool-btn,.toggle,#modeChips .chip,#lengthChips .chip'],
+  'select-lab': ['', '#selectTrigger,#selectClear'],
+  'spreadsheet-formula-lab': ['.controls button,.errlist button', 'button.cell,.chip button'],
+  'spring-cursor-lab': ['.actions button', '.target'],
+  'sticky-scrollytelling-lab': ['.nav-buttons button', '.dots button'],
+  'video-timeline-lab': ['.transport button,.rail button'],
+  'week-schedule-lab': ['.btn', 'button.event,button.event.conflict'],
+  'whiteboard-freehand-lab': ['button:not(.swatch)', '.swatch']
+};
+const wideFocus = ['dither-background', 'heatwave-background', 'meteors-background', 'flow-allocation', 'transfer-picker', 'zone-planner',
+  'clipboard-lab', 'combobox-lab', 'flow-graph-lab', 'hover-card-lab', 'popover-lab', 'prize-wheel-lab', 'scroll-area-lab', 'select-lab'];
+const controlFamilies = [[31, motionControls], [32, toolbarControls], [33, panelControls]];
+const allControls = {...motionControls, ...toolbarControls, ...panelControls};
+
+function focusWidth(name, button) {
+  if (name === 'map-cluster-lab') return button.matches('.store-item') ? '2px' : '3px';
+  if (name === 'radio-group-lab' && button.matches('.option')) return '3px';
+  return wideFocus.includes(name) ? '3px' : '2px';
+}
 
 function motionDemo(t, name, options) {
   const demo = openDemo(t, name, options);
   const {get, buttons} = demo;
-  const [actions, fixed] = motionControls[name] ?? toolbarControls[name];
+  const [actions, fixed] = allControls[name];
   const selectors = [actions, fixed].filter(Boolean).join(',');
   for (const selector of selectors.split(',')) {
     assert.ok(get(selector), name + ' ' + selector);
@@ -262,7 +304,17 @@ function motionDemo(t, name, options) {
   if (name === 'combobox-search') get('#field').classList.add('open');
   if (name === 'magnetic-button') get('#magnet').style.transform = 'translate(12px, 6px)';
   if (name === 'preview-rail') assert.equal(get('#rail').children.length, 6);
+  if (name === 'kanban-drag-lab') get('#move-dialog').open = true;
+  if (name === 'coupon-promo-lab') get('#notice').classList.add('show');
+  if (name === 'map-cluster-lab') get('#markerLayer').style.setProperty('--inv', '.6');
+  if (name === 'select-lab') get('#selectTrigger').setAttribute('aria-expanded', 'true');
+  if (name === 'whiteboard-freehand-lab') assert.equal(get('#swatches').children.length, 6);
+  if (name === 'radio-group-lab') get('#submitBtn').setAttribute('aria-disabled', 'false');
   for (const button of buttons) {
+    if (panelControls[name]) {
+      button.closest('[hidden]')?.removeAttribute('hidden');
+      button.closest('.hidden')?.classList.remove('hidden');
+    }
     button.disabled = false;
     assert.ok(button.matches(selectors), name + ' ' + button.className);
   }
@@ -295,13 +347,20 @@ for (const [batch, controls] of controlFamilies) for (const theme of ['light', '
         const geometry = () => [css.transform, surface.transform, css.width, css.height, css.flexBasis, css.position];
         for (const pressed of button.hasAttribute('aria-pressed') ? ['false', 'true'] : [null]) {
           if (pressed !== null) button.setAttribute('aria-pressed', pressed);
+          if (name === 'week-schedule-lab' || name === 'map-cluster-lab') {
+            if (pressed !== null) button.classList.toggle('selected', pressed === 'true');
+          }
           button.focus();
-          assert.equal(css.outlineWidth, wideFocus.includes(name) ? '3px' : '2px', label);
+          assert.equal(css.outlineWidth, focusWidth(name, button), label);
           assert.equal(css.outlineStyle, 'solid', label);
           const rest = feedback(surface), position = geometry();
           const locked = button.getAttribute('aria-disabled') === 'true';
           const check = () => {
             if (!moves(button)) assert.deepEqual(geometry(), position, label);
+            if (button.matches('.swatch') && name === 'whiteboard-freehand-lab') {
+              assert.equal(surface.backgroundColor, rest.backgroundColor, label);
+              if (pressed === 'true') assert.ok(surface.boxShadow.endsWith(rest.boxShadow), label);
+            }
             if (locked) assert.deepEqual(feedback(surface), rest, label);
             else if (button.textContent.trim() && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(surface.backgroundColor)) {
               assert.ok(contrastRatio(hex(surface.color), hex(surface.backgroundColor)) >= 4.5, label + ' ' + surface.color + ' / ' + surface.backgroundColor);
@@ -447,5 +506,58 @@ test('第 32 批保留键盘焦点的 aria-disabled 按钮不响应指针，解�
     assert.ok(window.document.activeElement === button, name);
     button.setAttribute('aria-disabled', 'false');
     assert.equal(css.transform, 'translateY(1px) scale(.97)', name);
+  }
+});
+
+test('第 33 批复制中、缩放边界、抽取中及不可用选项保持焦点，解除锁定后恢复反馈', t => {
+  for (const [name, selector, cursor] of [
+    ['clipboard-lab', '.copy-btn', 'wait'], ['map-cluster-lab', '#zoomOut', 'default'],
+    ['prize-wheel-lab', '#spinBtn', 'default'], ['radio-group-lab', '#submitBtn', 'not-allowed'],
+    ['radio-group-lab', '.option', 'not-allowed']
+  ]) {
+    const {get, style, window} = openDemo(t, name);
+    const button = get(selector);
+    if (name === 'clipboard-lab') button.closest('.copy-row').dataset.state = 'pending';
+    button.setAttribute('aria-disabled', 'true');
+    button.focus();
+    const css = style(button), locked = feedback(css), position = css.transform;
+    button.dataset.hover = '';
+    assert.deepEqual(feedback(css), locked, name);
+    button.dataset.active = '';
+    assert.deepEqual(feedback(css), locked, name);
+    assert.equal(css.transform, position, name);
+    assert.equal(css.cursor, cursor, name);
+    assert.equal(css.outlineStyle, 'solid', name);
+    assert.ok(window.document.activeElement === button, name);
+    button.setAttribute('aria-disabled', 'false');
+    if (name === 'clipboard-lab') button.closest('.copy-row').dataset.state = 'idle';
+    const down = feedback(css);
+    delete button.dataset.active;
+    assert.notDeepEqual(feedback(css), down, name);
+  }
+});
+
+test('第 33 批手动减少动效时保留按钮反馈，关闭位移和过渡', t => {
+  for (const name of ['combobox-lab', 'message-motion-lab', 'popover-lab', 'scroll-area-lab', 'select-lab',
+    'spring-cursor-lab', 'sticky-scrollytelling-lab']) {
+    const {window, get, buttons, style, moves} = motionDemo(t, name, {width: 768});
+    const {body, documentElement} = window.document;
+    if (name === 'message-motion-lab') documentElement.dataset.reduceMotion = 'true';
+    else if (name === 'scroll-area-lab') body.dataset.reducedMotion = 'true';
+    else if (name === 'spring-cursor-lab') get('#reduce').checked = true;
+    else if (name === 'sticky-scrollytelling-lab') documentElement.classList.add('reduce-motion');
+    else body.classList.add('reduce-motion');
+    for (const button of buttons) {
+      const label = name + ' ' + (button.id || button.className);
+      const css = style(button), rest = feedback(css), position = css.transform;
+      button.dataset.hover = '';
+      const hover = feedback(css);
+      assert.notDeepEqual(hover, rest, label);
+      assert.equal(css.transform, moves(button) ? 'none' : position, label);
+      button.dataset.active = '';
+      assert.notDeepEqual(feedback(css), hover, label);
+      assert.equal(css.transition, 'none', label);
+      assert.equal(css.transform, moves(button) ? 'none' : position, label);
+    }
   }
 });

@@ -39,12 +39,12 @@ h1{font-size:26px;margin:0 0 6px}
 .meter{height:10px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden;margin:8px 0}
 .meter i{display:block;height:100%;background:var(--accent)}
 label.field{display:block;font-size:13px;color:var(--muted)}
-input[type="range"]{width:100%}
+input[type="range"]{width:100%;margin-inline:0}
 .rx-grid{display:grid;grid-template-columns:86px repeat(3,1fr);gap:10px;align-items:end}
 .rx-head{font-size:12px;color:var(--muted);font-weight:700}
 .eye-label{font-weight:700;padding-bottom:9px}
 .stepper{display:grid;grid-template-columns:34px 1fr 34px;gap:5px}
-.stepper button,.stepper input{height:38px;border:1px solid var(--line);background:#fff;border-radius:9px;font:inherit}
+.stepper button,.stepper input{height:44px;border:1px solid var(--line);background:#fff;border-radius:9px;font:inherit}
 .stepper button{cursor:pointer;font-size:17px}
 .stepper input{min-width:0;text-align:center;padding:0 4px}
 .stepper input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
@@ -96,7 +96,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .stages li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;font-size:13px}
 .stages li.done{background:var(--ok-soft);border-color:#bfd9d4}
 .stages li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.stages .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.stages .dot{flex:none;width:24px;height:24px;padding:1px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;line-height:1.4;font-weight:800;color:var(--muted)}
 .stages li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
 .stages li.now .dot{border-color:var(--accent);color:var(--accent-dark)}
 .stages b{display:block;font-size:14px}
@@ -126,6 +126,19 @@ footer a{color:var(--accent-dark)}
 [data-color] i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff}
 [data-frame] span{text-wrap:pretty}
 @media(max-width:450px){.sample{height:78px}}
+
+@media(max-width:360px){.rx-grid .stepper{grid-template-columns:36px minmax(0,1fr) 36px}.rx-grid .stepper::before{grid-column:1/-1}}
+.stepper input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0;border-color:var(--muted)}
+.stepper input:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.stepper input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stepper input[data-valid]:enabled{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}
+.stepper input[aria-invalid=true]:enabled{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.stepper input:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
+input[type=range]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=range]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){.stepper input{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -512,7 +525,10 @@ function advanceClock(hours){
  log('模拟时钟推进 '+hours+' 小时，当前为第 '+(firstDay()+1)+' 天；已过验光时段自动禁用。');
  renderAll();
 }
-function resetDemo(){state=freshState();syncRxInputs();log('演示已重置。');renderAll();}
+function resetDemo(){
+ document.querySelectorAll('.stepper input').forEach(el=>delete el.dataset.edited);
+ state=freshState();syncRxInputs();log('演示已重置。');renderAll();
+}
 function onSlotKeydown(ev){
   const grid=ev.currentTarget.closest(".slots");
   const buttons=[...grid.querySelectorAll(".slot")];
@@ -612,17 +628,21 @@ function syncRxInputs(){
  }
  $('rx-pd').value=Number.isFinite(state.rx.pd)?(isStepValue(state.rx.pd,PARAMS.rxRanges.pd.step)?state.rx.pd.toFixed(1):String(state.rx.pd)):'';
 }
+function markRx(input,invalid){
+ input.setAttribute('aria-invalid',String(invalid));
+ input.toggleAttribute('data-valid',input.dataset.edited==='true' && !invalid && !input.disabled && input.value.trim()!=='');
+}
 function renderRxState(){
  const validation=validatePrescription();
  for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
   const input=$('rx-'+side+'-'+field);
   const sideLabel=side==='right'?'右眼':'左眼';
   const fieldLabel=field==='sphere'?'球镜':field==='cyl'?'柱镜':'轴位';
-  input.setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes(sideLabel+fieldLabel))));
   if(field==='axis')input.disabled=state.rx[side].cyl===0;
+  markRx(input,validation.errors.some(e=>e.includes(sideLabel+fieldLabel)));
  }
  document.querySelectorAll('[data-step-field="axis"]').forEach(btn=>{btn.disabled=state.rx[btn.dataset.stepEye].cyl===0;});
- $('rx-pd').setAttribute('aria-invalid',String(validation.errors.some(e=>e.includes('瞳距'))));
+ markRx($('rx-pd'),validation.errors.some(e=>e.includes('瞳距')));
  if(validation.errors.length){
   $('rxBanner').innerHTML='<div class="banner err">度数校验未通过：'+escapeHtml(validation.errors.join('；'))+'。</div>';
  }else if(validation.warnings.length){
@@ -716,10 +736,16 @@ function initDemo(){
  document.querySelectorAll('[data-step-eye]').forEach(btn=>btn.addEventListener('click',()=>stepPrescription(btn.dataset.stepEye,btn.dataset.stepField,Number(btn.dataset.step))));
  document.querySelectorAll('[data-step-pd]').forEach(btn=>btn.addEventListener('click',()=>stepPd(Number(btn.dataset.stepPd))));
  for(const side of ['right','left'])for(const field of ['sphere','cyl','axis']){
-  $('rx-'+side+'-'+field).addEventListener('input',event=>setPrescription(side,field,event.target.value));
+  $('rx-'+side+'-'+field).addEventListener('input',event=>{
+   event.target.dataset.edited='true';
+   setPrescription(side,field,event.target.value);
+  });
   $('rx-'+side+'-'+field).addEventListener('change',syncRxInputs);
  }
- $('rx-pd').addEventListener('input',event=>setPd(event.target.value));
+ $('rx-pd').addEventListener('input',event=>{
+  event.target.dataset.edited='true';
+  setPd(event.target.value);
+ });
  $('rx-pd').addEventListener('change',syncRxInputs);
  $('othersBtn').addEventListener('click',simulateOthers);
  $('clock6Btn').addEventListener('click',()=>advanceClock(6));

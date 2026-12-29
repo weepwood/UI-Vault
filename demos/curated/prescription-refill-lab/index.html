@@ -35,7 +35,8 @@ h1{font-size:26px;margin:0 0 6px}
 .meds{display:grid;gap:8px}
 .med{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:12px;align-items:center}
 .med.on{border-color:var(--accent);background:var(--accent-soft)}
-.med input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.med-toggle{display:grid;place-items:center;flex:none;width:44px;min-height:44px;margin-inline:-8px;cursor:pointer}
+.med input[type=checkbox]{margin:0;width:18px;height:18px;accent-color:var(--accent);flex:none}
 .med .grow{flex:1;min-width:0}
 .med b{font-size:14px}
 .med span{color:var(--muted);font-size:12px;display:block}
@@ -47,7 +48,7 @@ h1{font-size:26px;margin:0 0 6px}
 .price b{color:var(--accent)}
 .field{display:grid;gap:6px;margin-bottom:12px}
 .field label{font-size:13px;color:var(--muted);font-weight:600}
-select,input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;font:inherit;color:inherit}
+select,input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;font:inherit;color:inherit;min-height:44px;font-size:16px;min-width:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
@@ -94,7 +95,7 @@ table.settle th:first-child,table.settle td:first-child{text-align:left}
 table.settle tr.total td{border-bottom:0;font-size:16px;font-weight:800;padding-top:10px}
 table.settle .sub{color:var(--muted);font-size:12px;display:block;font-weight:400}
 .steps{display:flex;margin:12px 0;list-style:none;padding:0}
-.steps li{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:18px}
+.steps li{flex:1;min-width:0;text-align:center;font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:var(--muted);position:relative;padding:20px 2px 0}
 .steps li::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#b9cdc9}
 .steps li::after{content:"";position:absolute;top:9px;left:calc(-50% + 8px);right:calc(50% + 8px);height:2px;background:#b9cdc9}
 .steps li:first-child::after{display:none}
@@ -107,8 +108,16 @@ table.settle .sub{color:var(--muted);font-size:12px;display:block;font-weight:40
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:1fr}}
-@media (max-width:620px){.med{align-items:flex-start;flex-wrap:wrap}.price{text-align:left}.steps li{font-size:11px}}
+@media (max-width:620px){.med{align-items:flex-start;flex-wrap:wrap}.price{text-align:left}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--panel);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
+label:has(input:disabled){cursor:not-allowed}
+label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:disabled{opacity:.6;cursor:not-allowed}
+.med:has(input:disabled){border-style:dashed}
 </style>
 </head>
 <body>
@@ -440,7 +449,7 @@ function renderMedicines(){
     const qty=state.quantities[medicine.id]||medicine.defaultQty;
     const on=Boolean(state.selected[medicine.id]);
     return '<div class="med'+(on?' on':'')+'">'+
-      '<input type="checkbox" id="med-'+medicine.id+'" data-med="'+medicine.id+'" '+(on?'checked':'')+' '+(disabled?'disabled':'')+'>'+
+      '<label class="med-toggle"><input type="checkbox" id="med-'+medicine.id+'" data-med="'+medicine.id+'" '+(on?'checked':'')+' '+(disabled?'disabled':'')+'></label>'+
       '<div class="grow"><label for="med-'+medicine.id+'"><b>'+medicine.name+'</b></label>'+
       '<span>'+medicine.spec+' · '+medicine.category+' · 历史上限 '+medicine.maxQty+' 盒</span></div>'+
       '<div class="qty" aria-label="'+medicine.name+'数量">'+
@@ -450,7 +459,11 @@ function renderMedicines(){
       '<div class="price"><b>'+formatMoney(medicine.unitCents*qty)+'</b><span>'+formatMoney(medicine.unitCents)+' / 盒</span></div></div>';
   }).join('');
   document.querySelectorAll('[data-med]').forEach(input=>{
-    input.addEventListener('change',()=>toggleMedicine(input.dataset.med,input.checked));
+    input.addEventListener('change',()=>{
+      const focused=document.activeElement===input;
+      toggleMedicine(input.dataset.med,input.checked);
+      if(focused)$(input.id)?.focus({preventScroll:true});
+    });
   });
   document.querySelectorAll('[data-inc]').forEach(button=>{
     button.addEventListener('click',()=>setQuantity(button.dataset.inc,1));

@@ -30,20 +30,20 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px)
 .controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
 .transport{display:flex;gap:10px;align-items:center}
 .play-btn{border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);padding:10px 22px;font-weight:750;cursor:pointer;min-width:118px}
-.play-btn:hover:not(:disabled){filter:brightness(1.07)}
+
 .play-btn:disabled{opacity:.35;cursor:default}
 .step-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);font-size:17px;cursor:pointer;display:grid;place-items:center}
-.step-btn:hover:not(:disabled){border-color:var(--trail);color:var(--trail)}
+
 .step-btn:disabled{opacity:.32;cursor:default}
 .control{display:grid;gap:7px;color:var(--muted);font-size:13px}
-.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.check{display:flex;gap:8px;align-items:center;padding-bottom:9px;color:var(--ink);font-size:14px}
+.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px;max-width:100%;min-width:0}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:44px;cursor:pointer}
 .check input{width:18px;height:18px;accent-color:var(--accent)}
 .reset{margin-left:auto;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
-.reset:hover{background:var(--ink);color:var(--bg)}
+
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .timeline-row{display:flex;align-items:center;gap:14px;margin:16px 2px 0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.timeline-row input[type="range"]{flex:1;accent-color:var(--accent);height:28px}
+.timeline-row input[type="range"]{flex:1;accent-color:var(--accent);min-height:44px;min-width:0}
 .stage{margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:10px 10px 2px}
 .stage svg{display:block;width:100%;height:auto}
 .route-base{fill:none;stroke:var(--path);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 12}
@@ -79,7 +79,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px)
 .segment.is-done .seg-ms{color:var(--ok)}
 .stations{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .station-btn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
-.station-btn:hover{border-color:var(--trail);color:var(--ink)}
+
 .station-btn[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
 .station-btn.is-passed{color:var(--trail);border-color:var(--path)}
 .readout{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:16px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
@@ -97,6 +97,42 @@ footer a{color:var(--trail)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.play-btn,.step-btn,.reset,.station-btn{
+  --hover-fill:#202e48;--press-fill:#2a3954;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.play-btn,.station-btn[aria-current="true"]{--hover-fill:#ffc66b;--press-fill:#e29f3e}
+@media (hover: hover){
+  .play-btn:not(:disabled):hover,.step-btn:not(:disabled):hover,.reset:not(:disabled):hover,.station-btn:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+.play-btn:not(:disabled):active,.step-btn:not(:disabled):active,.reset:not(:disabled):active,.station-btn:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.play-btn:disabled,.step-btn:disabled,.reset:disabled,.station-btn:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .play-btn{min-height:44px;--press-scale:1}
+  .step-btn,.reset,.station-btn{min-width:44px;min-height:44px;--press-scale:1}
+}
+body:has(#reduceMotion:checked) button{transition:none!important}
+body:has(#reduceMotion:checked) .play-btn,body:has(#reduceMotion:checked) .step-btn,body:has(#reduceMotion:checked) .reset,body:has(#reduceMotion:checked) .station-btn{transform:none!important}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .play-btn,.step-btn,.reset,.station-btn{transform:none!important}
+}
+select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--bg);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
+label:has(input:disabled){cursor:not-allowed}
+label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input:disabled{opacity:.6;cursor:not-allowed}
 </style>
 </head>
 <body>

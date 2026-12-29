@@ -94,7 +94,6 @@ h1{font-size:20px;margin:0}
 .nav-buttons{display:flex;gap:8px}
 .nav-buttons button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
   border-radius:10px;padding:8px 14px;font-size:13px}
-.nav-buttons button:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent)}
 .nav-buttons button:disabled{opacity:.42;cursor:not-allowed}
 .dots{display:flex;gap:7px}
 .dots button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
@@ -148,6 +147,35 @@ footer a{color:var(--accent)}
 html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{
   transition-duration:0ms!important;animation-duration:0ms!important}
 html.reduce-motion .scene,html.reduce-motion .step-card{transform:none}
+
+/* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
+.nav-buttons button{
+  --hover-fill:var(--accent-soft);--press-fill:#cfe5f7;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.dots button{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .nav-buttons button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .dots button:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+.nav-buttons button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.dots button:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .nav-buttons button{min-width:44px;min-height:44px;--press-scale:1}
+}
+html.reduce-motion button{transition:none!important}
+html.reduce-motion .nav-buttons button{transform:none!important}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .nav-buttons button{transform:none!important}
+}
 </style>
 </head>
 <body>

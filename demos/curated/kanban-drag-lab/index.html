@@ -32,11 +32,11 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .column{flex:0 0 var(--col-w);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;max-height:520px}
 .column.is-target{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .column.is-full-target{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
-.col-head{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+.col-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 2px 10px}
 .col-head h3{font-size:13px;margin:0;flex:1}
 .count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 8px}
 .count.is-over{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
-.wip{font-size:11px;color:var(--muted)}
+.wip{font-size:12px;line-height:1.5;color:var(--muted)}
 .card-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px;min-height:64px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px 11px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:border-color .15s ease,box-shadow .15s ease}
 .card:hover{border-color:var(--accent)}
@@ -44,7 +44,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .card.is-source{opacity:.35;border-style:dashed}
 .card.is-carried{border-color:var(--accent);box-shadow:0 6px 18px rgba(15,98,254,.22);transform:rotate(-1deg)}
 .card .title{font-weight:600;line-height:1.45}
-.card .meta{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:11px;color:var(--muted)}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;font-size:12px;line-height:1.5;color:var(--muted)}
 .tag{border-radius:999px;padding:1px 7px;background:var(--accent-soft);color:var(--accent)}
 .tag.warn{background:#fdf0dc;color:#894e00}.tag.done{background:#e5f3e8;color:var(--ok)}
 .pts{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -56,10 +56,9 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .empty{color:var(--muted);font-size:12px;text-align:center;padding:14px 0;border:1px dashed var(--line);border-radius:11px}
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
-.btn:hover{border-color:var(--accent)}
 .ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.ctl input[type="range"]{width:100%;accent-color:var(--accent)}
-.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
+.ctl input[type="range"]{width:100%;accent-color:var(--accent);min-height:44px;min-width:0;margin-inline:0}
+.ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink);min-height:44px;font-size:16px}
 .readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
 .readout strong{color:var(--ink)}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
@@ -77,7 +76,42 @@ details.controls summary{cursor:pointer;font-weight:600}details.controls[open] s
 #move-dialog select,#move-dialog button{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0;max-width:100%;font:inherit;padding:9px}
 #move-dialog .move-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 #move-dialog #move-confirm{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+#move-dialog select{min-height:44px;font-size:16px}
 #move-dialog :focus-visible,.move-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
+button{
+  --hover-fill:#edf5fb;--press-fill:#dcecf8;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+#move-confirm{--hover-fill:#0c4dbf;--press-fill:#093d9a}
+@media (prefers-color-scheme: dark){
+  button{--hover-fill:#2b3a4d;--press-fill:#30425a}
+  #move-confirm{--hover-fill:#bdd0ff;--press-fill:#d0deff}
+}
+@media (hover: hover){
+  .btn:not(:disabled):hover,.move-trigger:not(:disabled):hover,#move-dialog #move-confirm:not(:disabled):hover,#move-dialog button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+}
+.btn:not(:disabled):active,.move-trigger:not(:disabled):active,#move-dialog #move-confirm:not(:disabled):active,#move-dialog button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.card .move-trigger:disabled,button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn,.card .move-trigger,#move-dialog button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transform:none!important;transition:none!important}
+}
+.ctl select:enabled:hover,#move-dialog select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+.ctl select:focus-visible,#move-dialog select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ctl select:disabled,#move-dialog select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--panel);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
+input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:disabled{opacity:.6;cursor:not-allowed}
 </style>
 </head>
 <body>

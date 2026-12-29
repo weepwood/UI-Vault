@@ -27,10 +27,14 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.search{flex:1 1 220px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--ink);background:var(--surface)}
+.search{flex:1 1 220px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--ink);background:var(--surface);min-width:0}
+.search,.ctl select{min-height:44px;font-size:16px}
+.search::placeholder{color:var(--muted);opacity:1}
+.search:enabled:hover,.ctl select:enabled:hover{border-color:var(--accent)}
+.search:focus-visible,.ctl select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.search:disabled,.ctl select:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;cursor:not-allowed}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.btn:hover{border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:not-allowed}
 .tree{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px;max-height:560px;overflow:auto}
 [role="group"]{margin-left:var(--indent);border-left:1px dashed var(--line);padding-left:4px}
 [role="group"][hidden]{display:none}
@@ -38,7 +42,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .row:hover{background:var(--accent-soft)}
 .row.is-focused{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .row.is-hidden{display:none}
-.chev{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center;transition:transform .16s ease}
+.chev{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center}
 .chev svg{width:14px;height:14px}
 .row[aria-expanded="true"]>.chev{transform:rotate(90deg)}
 .chev.is-leaf{visibility:hidden}
@@ -56,14 +60,46 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
 .ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .ctl select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
-.switch{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px}.switch input{accent-color:var(--accent);width:16px;height:16px}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px;min-height:44px;cursor:pointer}
+.switch:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+.switch input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.switch input:disabled{opacity:.6;cursor:not-allowed}.switch input{accent-color:var(--accent);width:16px;height:16px}
 .readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
 .readout strong{color:var(--ink)}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:1fr}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.toolbar .btn{flex:1}.meta{display:none}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* 展开箭头保留旋转，移除键原位反馈。操作键按下 120ms，松开 160ms。 */
+.btn{
+  --hover-fill:#edf5fb;--press-fill:#dcecf8;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.btn.primary{--hover-fill:#0c4dbf;--press-fill:#093d9a}
+.chev{transition:transform 160ms ease,box-shadow 120ms,opacity 220ms}
+.chip button{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .btn:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .chev:not(:disabled):hover,.chip button:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent)}
+}
+.btn:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.chev:not(:disabled):active,.chip button:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .btn{transform:none!important}
+}
 </style>
 </head>
 <body>

@@ -30,13 +30,17 @@ header{margin-bottom:14px}h1{font-size:20px;margin:0}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
 .fxbar{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
 .addr-box{border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:56px;
-text-align:center;font-weight:600;background:var(--panel);font-variant-numeric:tabular-nums}
+text-align:center;font-weight:600;background:var(--panel);font-variant-numeric:tabular-nums;display:grid;place-items:center}
 .fx-wrap{position:relative;flex:1;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-.fx-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.fx-wrap:has(.fx-input:enabled):hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+.fx-wrap:focus-within{border-color:var(--accent);outline:3px solid var(--accent);outline-offset:2px}
+.fx-wrap:has(.fx-input:disabled){border:1px dashed var(--muted);background:var(--panel)}
+.fx-input:disabled{cursor:not-allowed}
+/* 输入光标与引用高亮层共用字形、行高和内边距。 */
 .fx-backdrop,.fx-input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-font-size:14px;padding:7px 10px;white-space:pre}
+font-size:16px;line-height:24px;padding:10px;white-space:pre}
 .fx-backdrop{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--ink)}
-.fx-input{position:relative;width:100%;border:0;background:transparent;color:transparent;
+.fx-input{position:relative;display:block;width:100%;min-height:44px;border:0;background:transparent;color:transparent;
 caret-color:var(--ink);outline:none}
 .fx-input::selection{background:rgba(15,98,254,.25)}
 .fx-backdrop .ref{font-weight:700;border-radius:3px}
@@ -71,7 +75,10 @@ border-radius:999px;padding:2px 10px;font-size:12px;background:var(--surface)}
 .controls .row{display:flex;gap:8px;flex-wrap:wrap}
 .controls button,.controls select{border:1px solid var(--line);background:var(--surface);
 border-radius:10px;padding:6px 12px;color:var(--ink)}
-.controls button:hover{border-color:var(--accent);color:var(--accent)}
+.controls select{min-height:44px;font-size:16px;max-width:100%}
+.controls select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+.controls select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.controls select:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .controls button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .readout{display:grid;gap:6px;font-size:12px;color:var(--muted);line-height:1.6}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -93,6 +100,38 @@ table.grid td .cell:focus-visible{outline:2px solid var(--ink);outline-offset:-4
 .readout,.legend,.chip{overflow-wrap:anywhere;min-width:0}
 @media(max-width:520px){.fxbar{flex-wrap:wrap}.fx-result{flex-basis:100%;max-width:100%;min-height:22px}}
 @media(forced-colors:active){.fx-input{background:Canvas;color:CanvasText}.fx-backdrop{display:none}}
+
+/* 表格单元格与定位链接原位反馈，不移动引用框。操作键按下 120ms，松开 160ms。 */
+.controls button,.errlist button{
+  --hover-fill:#edf5fb;--press-fill:#dcecf8;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.controls button[aria-pressed="true"]{--hover-fill:#d9e9fa;--press-fill:#cfe2f7}
+.errlist button{--button-line:var(--bad);--hover-fill:#ffebe9;--press-fill:#ffe3e0}
+.chip button{transition:box-shadow 120ms,opacity 220ms}
+.cell{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .controls button:not(:disabled):hover,.errlist button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--button-line,var(--accent));
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .chip button:not(:disabled):hover{box-shadow:inset 0 -1px currentColor}
+  .cell:not(:disabled):hover{box-shadow:inset 0 -2px currentColor}
+}
+.controls button:not(:disabled):active,.errlist button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--button-line,var(--accent));
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.chip button:not(:disabled):active{box-shadow:inset 0 -2px currentColor}
+.cell:not(:disabled):active{box-shadow:inset 0 -3px currentColor}
+table.grid td .cell:disabled,button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .controls button,.errlist button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .controls button,.errlist button{transform:none!important}
+}
 </style>
 </head>
 <body>

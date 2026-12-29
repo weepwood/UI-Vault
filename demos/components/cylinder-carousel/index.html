@@ -1,19 +1,17 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>圆柱轮播 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f6f5f2,#1c1e21);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header,.switch,.controls,.dots,.meta{display:flex;align-items:center}
 header,.meta{justify-content:space-between;gap:10px}
-header .tag{margin:0;font-size:11px;letter-spacing:.04em}
-header h1{margin:6px 0 0}
+header{flex-wrap:wrap}
 button{color:inherit;border:0;background:none;cursor:pointer;font:inherit;touch-action:manipulation}
 .switch{padding:3px;border:1px solid var(--rule);border-radius:24px;flex-shrink:0}
 .switch button{border-radius:20px;padding:7px 14px;font-size:13px}
@@ -24,11 +22,11 @@ button{color:inherit;border:0;background:none;cursor:pointer;font:inherit;touch-
 .card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;border-radius:8px;overflow:hidden;box-shadow:0 8px 15px #19281923,inset 0 0 0 1px #18221c1c;backface-visibility:hidden}
 .card svg{width:100%;display:block}
 .card .info{padding:10px 16px 17px;display:grid;gap:3px;flex:1;align-content:center}
-.meta{font:600 11px/1.2 ui-monospace,monospace;letter-spacing:.05em}
+.meta{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.02em}
 .card b{font:700 28px/1.3 "Songti SC","STSong",serif;letter-spacing:.1em}
-.record .info{padding:10px 14px 15px;gap:6px}
+.record .info{padding:9px 12px 12px;gap:5px}
 .record b{font:700 18px/1.14 Georgia,serif;letter-spacing:.01em}
-.record .meta{font-size:10px;line-height:1.5}
+.record .meta{letter-spacing:0;overflow-wrap:anywhere}
 .record .disc{height:51%;display:grid;place-items:center;background:linear-gradient(35deg,#0001,transparent 60%,#ffffff1a)}
 .disc::before{content:"";height:84%;aspect-ratio:1;border-radius:50%;box-shadow:2px 4px 8px #17130a55;background:radial-gradient(circle,#f1e6c9 2%,#b7492d 2.4% 22%,transparent 23%),repeating-radial-gradient(circle,#fff1 0 1px,transparent 1px 4px),conic-gradient(#212122,#555456,#19181b,#222124,#4f5054,#19181b,#212122)}
 .controls{justify-content:center;gap:16px;margin-top:8px}
@@ -39,14 +37,14 @@ button{color:inherit;border:0;background:none;cursor:pointer;font:inherit;touch-
 .dot::before{content:"";width:8px;height:8px;border-radius:12px;background:var(--muted);opacity:.66;transition:width .18s}
 .dot[aria-current=true]::before{width:21px;background:var(--accent);opacity:1}
 .readout{margin:18px 0 0;min-height:1.6em;text-align:center;text-wrap:balance}
-.readout small{display:block;color:var(--accent);font:600 11px/1.9 ui-monospace,monospace;letter-spacing:.08em}
+.readout small{display:block;color:var(--accent);font:600 12px/1.75 ui-monospace,monospace;letter-spacing:.08em}
 .hint{margin:6px 0;text-align:center;text-wrap:balance}
 @media (max-width:410px){
-  header .tag{font-size:9px}
   .controls{gap:3px}
   .dot{width:25px}
   .arrow{width:36px;height:36px}
   .switch button{padding:7px 12px}
+  .card .info{padding:8px 10px 10px}
   .record b{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -85,7 +83,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 </style></head>
 <body><main>
 <header>
-  <div><p class="tag">MOTION COMPONENTS　/　06</p><h1>圆柱轮播</h1></div>
+  <h1>圆柱轮播</h1>
   <div class="switch" role="group" aria-label="卡片主题">
     <button type="button" aria-pressed="true" data-theme="hours">时光</button>
     <button type="button" aria-pressed="false" data-theme="records">唱片</button>

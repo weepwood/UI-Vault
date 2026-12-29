@@ -26,7 +26,7 @@ h1{font-size:26px;margin:0 0 6px}
 .phone figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;max-width:180px}
 .marker{cursor:pointer}
 .marker circle{stroke:#fff;stroke-width:2}
-.marker text{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none}
+.marker text{fill:#fff;font-size:12px;line-height:1.35;font-weight:700;text-anchor:middle;pointer-events:none}
 .marker:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .summary{flex:1 1 260px;min-width:240px}
 .grade-big{font-size:34px;font-weight:800;color:var(--accent);line-height:1.1}
@@ -40,7 +40,7 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 th{font-size:12px;color:var(--muted);font-weight:600}
 tr[data-item]{cursor:pointer}
 tr.hl td{background:var(--accent-soft)}
-.badge{display:inline-block;font-size:11px;border-radius:999px;padding:1px 9px;font-weight:700;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;line-height:1.4;border-radius:999px;padding:2px 9px;font-weight:700;white-space:nowrap}
 .badge.pass{background:var(--ok-soft);color:var(--ok)}
 .badge.flaw{background:var(--warn-soft);color:var(--warn)}
 .badge.fail{background:var(--bad-soft);color:var(--bad)}
@@ -51,7 +51,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .offer-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .offer-row input{width:150px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}
-.offer-row input[aria-invalid="true"]{border-color:var(--bad);outline:2px solid var(--bad-soft)}
+.offer-row input[aria-invalid="true"]{border-color:var(--bad)}
 .hint{font-size:13px;margin-top:8px;min-height:20px}
 .hint.err{color:var(--bad)}
 .hint.warn{color:var(--warn)}
@@ -74,7 +74,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .steps .d{color:var(--muted);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{max-width:1220px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
-@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){
+  main{padding-inline:12px}.panel{padding-inline:12px}
+  th,td{padding-inline:4px}.badge{padding-inline:6px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
@@ -100,6 +104,21 @@ button.act:disabled{transition:opacity 220ms}
 @media (prefers-reduced-motion: reduce){
   button.act{transform:none!important;transition:none!important}
 }
+
+.controls label{flex-wrap:wrap;max-width:100%}
+#roundsSelect{border:1px solid var(--muted);border-radius:8px;background:white;padding-inline:10px}
+:is(.offer-row input,.controls select){min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0;border-color:var(--muted)}
+:is(.offer-row input,.controls select)::placeholder{color:var(--muted);opacity:1}
+:is(.offer-row input,.controls select):hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+:is(.offer-row input,.controls select):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+:is(.offer-row input,.controls select)[data-valid]:enabled{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}
+:is(.offer-row input,.controls select)[aria-invalid=true]:enabled{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+:is(.offer-row input,.controls select):disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
+input[type=range]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=range]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){:is(.offer-row input,.controls select){transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -334,6 +353,7 @@ function submitOffer(){
   if(state.phase!=="negotiating")return;
   const cents=parseOfferCents($("offerInput").value);
   const v=validateOffer(cents);
+  $("offerInput").toggleAttribute("data-valid",v.ok);
   $("offerInput").setAttribute("aria-invalid",v.ok?"false":"true");
   if(!v.ok){setHint(v.msg,"err");announce(v.msg);return;}
   state.round++;
@@ -362,6 +382,7 @@ function resetNegotiation(){
   state.phase="negotiating";state.round=0;state.sellerAskCents=PARAMS.listCents;
   state.dealCents=null;state.escrowStep=-1;state.log=[];
   $("offerBtn").disabled=false;$("acceptBtn").disabled=true;$("offerInput").disabled=false;
+  $("offerInput").removeAttribute("aria-invalid");$("offerInput").removeAttribute("data-valid");
   $("offerInput").value="";setHint("","");renderLog();renderEscrow();
   announce("已重新开始议价。");
 }
@@ -378,6 +399,8 @@ $("resetBtn").addEventListener("click",resetNegotiation);
 $("escrowBtn").addEventListener("click",advanceEscrow);
 $("offerInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submitOffer();}});
 $("offerInput").addEventListener("input",()=>{
+  $("offerInput").removeAttribute("aria-invalid");
+  $("offerInput").removeAttribute("data-valid");
   const cents=parseOfferCents($("offerInput").value);
   if($("offerInput").value.trim()===""){setHint("","");return;}
   const v=validateOffer(cents);setHint(v.msg,v.level);

@@ -23,7 +23,7 @@ header.head p{margin:0;color:var(--muted);font-size:13.5px;max-width:62em}
 input[type=range].w{width:190px;accent-color:var(--acc);cursor:pointer}
 .ctl:has(.w){display:grid;grid-template-columns:1fr auto;gap:3px 14px;flex:1 1 186px;max-width:300px}.ctl .w{grid-area:2/1/auto/-1;width:100%;margin-inline:0;height:28px}.wval{text-align:right;font:600 12.5px/1 ui-monospace,monospace;color:var(--muted);min-width:86px}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px/1 inherit;padding:8px 14px;border-radius:99px;cursor:pointer}
-.btn:hover{border-color:var(--acc)}
+
 .stagebar{margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;transition:width .25s ease;max-width:100%}
 .stagebar .winrow{display:flex;align-items:center;gap:7px;margin-bottom:11px}
 .stagebar .winrow i{width:10px;height:10px;border-radius:50%;background:var(--surface2);border:1px solid var(--line)}
@@ -40,13 +40,13 @@ a.clink{color:var(--muted);text-decoration:none;font-weight:550;transition:color
 a.clink:hover{color:var(--ink);background:var(--surface2)}
 span.ccur{display:block;color:var(--acc);font-weight:700;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 button.cfold{border:0;background:transparent;color:var(--muted);font-weight:700;cursor:pointer;letter-spacing:.06em;padding:6px 10px;transition:color .18s ease,background-color .18s ease}
-button.cfold:hover{color:var(--ink);background:var(--surface2)}
+
 li.sep{color:var(--muted);opacity:.55;font-size:12px;padding:0 1px;user-select:none;flex:none}
 .cmenu{position:absolute;top:calc(100% + 9px);left:0;z-index:30;width:min(196px,100vw - 48px);overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);padding:5px;display:grid;transform-origin:12px -6px;animation:menu-in .18s cubic-bezier(.3,1.2,.3,1)}
 @keyframes menu-in{from{opacity:0;transform:scale(.96) translateY(-3px)}to{opacity:1;transform:none}}
 .cmenu a{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:550}
 .cmenu a .ord{font:600 11px/1 ui-monospace,monospace;color:var(--muted)}
-.cmenu a:hover,.cmenu a.active{background:var(--acc-soft)}
+.cmenu a.active{background:var(--acc-soft)}
 .cmenu a:focus-visible{outline-offset:-2px}
 .status{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 16px;display:grid;gap:3px}
 .status .row{font-size:13.5px;color:var(--muted)}
@@ -54,6 +54,33 @@ li.sep{color:var(--muted);opacity:.55;font-size:12px;padding:0 1px;user-select:n
 .status .row .path{color:var(--ink)}
 @media (prefers-reduced-motion: reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.btn{
+  --hover-fill:light-dark(#eef4f1,#273a33);--press-fill:light-dark(#dcebe4,#30483c);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.seg button,button.cfold{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .btn:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .seg button:not(:disabled):hover,button.cfold:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+.btn:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.seg button:not(:disabled):active,button.cfold:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;transition-duration:120ms}
+.btn:disabled,.seg button:disabled,button.cfold:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .btn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .btn{transform:none!important}
 }
 </style></head>
 <body>

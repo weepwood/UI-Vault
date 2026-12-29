@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>翻牌字幕牌 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f1f1ec,#1b1e1c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -34,7 +35,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .dots button[aria-current="true"]{border-color:var(--accent)}
 .dots button[aria-current="true"] i{background:var(--accent)}
 .board{margin-top:22px;background:light-dark(#22252a,#101214);border-radius:14px;padding:clamp(14px,3.4vw,24px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -12px 24px rgba(0,0,0,.35)}
-.board-head{display:flex;justify-content:space-between;align-items:baseline;color:#9aa3ab;font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.14em;margin-bottom:12px}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;color:#9aa3ab;font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;flex-wrap:wrap;gap:4px 8px;margin-bottom:12px}
 .board-head b{color:#e8b34b;font-weight:600}
 .cells{display:flex;gap:clamp(4px,1.2vw,8px);justify-content:center}
 .cell{position:relative;flex:1 1 0;max-width:64px;aspect-ratio:5/7;perspective:220px;border-radius:6px}
@@ -51,11 +52,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .readout{margin-top:16px;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
 .readout output{font:600 13px/1.5 ui-monospace,monospace}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-@media (max-width:420px){.board-head{letter-spacing:.08em}}
+@media (max-width:420px){.board-head{letter-spacing:.04em}}
 
 .embedded body{display:grid;min-height:100dvh;align-items:center}
 .embedded main{padding-block:16px;min-width:0}
-.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded header{position:absolute;padding:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .embedded .panel{margin-top:0}
 
 .embedded main{width:min(840px,100% - 32px)}
@@ -65,14 +66,17 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .embedded .cell{max-width:84px}
 .embedded .readout{order:-1;justify-content:space-between;margin:16px 0;padding-bottom:14px;border-bottom:1px solid var(--rule)}
 .embedded .controls{justify-content:center}
-@media(max-width:540px){.dots{flex-basis:100%;justify-content:center}.readout{gap:4px}.board-head{font-size:10px}}
+@media(max-width:540px){.dots{flex-basis:100%;justify-content:center}.readout{gap:4px}}
 
 @media (any-pointer: coarse){
   .dots button,button{--press-scale:1;min-width:44px;min-height:44px}
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>翻牌字幕牌</h1><p class="muted">机场时刻牌式的机械翻牌：每个字格是一片带中缝的翻片，沿固定字轮单向前翻，哒哒地落到目标字上</p></header>
+<header>
+  <h1>翻牌字幕牌</h1>
+  <p class="muted">切换到下一条，观察每个字符如何逐格翻到目标位置。</p>
+</header>
 <section class="panel">
   <div class="controls">
     <button type="button" id="replay">重播</button>

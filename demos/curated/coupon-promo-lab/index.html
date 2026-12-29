@@ -58,11 +58,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .lines .total .minus{color:var(--ink)}
 .saved{color:var(--good);font-size:13.5px;margin:8px 0 0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:5px 14px}
-button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;width:100%;padding:10px 14px;margin-top:14px}
-button.primary:hover:not(:disabled){color:#fff;filter:brightness(1.07)}
 .controls label{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 0;cursor:pointer}
 .controls p{color:var(--muted);font-size:13px;margin:8px 0 0}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
@@ -88,6 +86,34 @@ footer{color:var(--muted);font-size:13px;margin-top:8px}
  .pamount{grid-column:2;font-size:14px}
  .pname .chip{margin:2px 0 0 5px}
  .notice button{margin:6px 0 0}
+}
+
+/* 数量步进保持原位。操作键按下 120ms，松开 160ms。 */
+.summary button,.notice button{
+  --hover-fill:#fff3f1;--press-fill:#fbe3df;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:#9a2a21;--press-fill:#832319}
+.qty button{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .summary button:not(:disabled):hover,.notice button:not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .qty button:not(:disabled):hover{background:var(--accent-soft);border-color:var(--accent)}
+}
+.summary button:not(:disabled):active,.notice button:not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.qty button:not(:disabled):active{background:#f8d6d1;box-shadow:inset 0 0 0 1px var(--accent)}
+button:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .summary button,.notice button{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .summary button,.notice button{transform:none!important}
 }
 </style>
 </head>

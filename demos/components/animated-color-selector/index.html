@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动效颜色选择器 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{container-type:inline-size;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{container-type:inline-size;padding-block:clamp(16px,4vw,28px);margin-top:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left}
 .trigger .dot{width:30px;height:30px;border-radius:50%;background:var(--sel,#e5484d);flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.12);transition:background .25s ease}
@@ -25,7 +26,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .marker{position:absolute;left:0;top:0;width:calc(var(--diameter) + 8px);height:calc(var(--diameter) + 8px);border-radius:50%;border:2.5px solid var(--ink);pointer-events:none;opacity:0;transition:transform .5s cubic-bezier(.3,1.75,.35,1),opacity .2s ease;z-index:1}
 .palwrap.open .marker{opacity:1}
 .formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
-.fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
+.fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
 .fmt .k{font:600 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:34px;flex:none}
 .fmt .v{font-variant-numeric:tabular-nums}
 .fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -37,7 +38,10 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .preview .txt{flex:1;min-width:0}
 .preview .sample-action{border-radius:9px;background:var(--sel,#e5484d);color:var(--on-sel,#000);font-weight:600;padding:8px 14px;flex:none}
 .kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
-#manual{width:100%;border:1px solid var(--muted);font:14px ui-monospace,monospace;color:var(--ink);background:var(--surface);padding:10px;border-radius:8px}
+#manual{width:100%;border:1px solid var(--muted);font:16px ui-monospace,monospace;color:var(--ink);background:var(--surface);padding:10px;border-radius:8px;min-height:44px;cursor:text}
+#manual:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+#manual:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#manual:disabled{border:1px dashed var(--muted);background:var(--bg);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .fmt .v{min-width:0;overflow-wrap:anywhere}
 .fmt .cp{flex:none}
 @container (max-width:300px){.trigger{gap:8px;padding-inline:10px}.fmt{gap:6px;padding-inline:9px}.fmt .v{font-size:13px}}
@@ -70,7 +74,10 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>动效颜色选择器</h1><p class="muted">点开色板挑一个颜色：选中标记弹性滑过去，HEX / RGB / HSL 点一下就复制</p></header>
+<header>
+  <h1>动效颜色选择器</h1>
+  <p class="muted">展开色板挑选颜色，再点按 HEX、RGB 或 HSL 色值复制。</p>
+</header>
 <section class="panel">
   <button class="trigger" id="trigger" type="button" aria-expanded="false" aria-controls="palwrap">
     <span class="dot" id="tdot"></span>

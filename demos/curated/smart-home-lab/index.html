@@ -29,7 +29,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
 .stat span{color:var(--muted);font-size:12.5px}
 .scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .scene{text-align:left;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:12px;padding:14px;cursor:pointer;font:inherit}
-.scene:hover{border-color:var(--accent)}
+
 .scene[aria-pressed="true"]{border-color:var(--accent);background:#3a2c14;box-shadow:inset 0 0 0 1px var(--accent)}
 .scene b{display:block;font-size:16px;margin-bottom:4px}
 .scene small{color:var(--muted);line-height:1.45;display:block}
@@ -65,7 +65,7 @@ header p{color:var(--muted);margin:0 0 20px;max-width:86ch}
 .rule .last{font-size:12.5px;color:var(--accent2)}
 .sensors{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#1b1813;color:var(--ink);border-radius:99px;padding:6px 14px}
-button:hover:not(:disabled){border-color:var(--accent)}
+
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 .log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
@@ -97,6 +97,33 @@ footer{color:var(--muted);font-size:13px}
  .device .icon{display:none}
  .device .name{flex-basis:78px}
  .device .top{gap:6px}
+}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+#undo-btn,#reset-btn,button[data-sensor]{
+  --hover-fill:#30291e;--press-fill:#413726;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.scene,button.switch{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  #undo-btn:not(:disabled):hover,#reset-btn:not(:disabled):hover,button[data-sensor]:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .scene:not(:disabled):hover,button.switch:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent)}
+}
+#undo-btn:not(:disabled):active,#reset-btn:not(:disabled):active,button[data-sensor]:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.scene:not(:disabled):active,button.switch:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent);transition-duration:120ms}
+#undo-btn:disabled,#reset-btn:disabled,button[data-sensor]:disabled,.scene:disabled,button.switch:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  #undo-btn,#reset-btn,button[data-sensor]{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  #undo-btn,#reset-btn,button[data-sensor]{transform:none!important}
 }
 </style>
 </head>
