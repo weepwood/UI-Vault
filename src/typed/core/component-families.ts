@@ -30,6 +30,7 @@ export const COMPONENT_FAMILIES=Object.freeze([
     {name:'骨架屏 · Skeleton',keywords:['加载占位','skeleton loading'],ids:['skeleton-load-lab','skeleton-shimmer']},
     {name:'计数徽章 · Badge',keywords:['未读徽章','计数角标','notification badge'],ids:['count-badge-lab','notification-badge-pop']},
     {name:'进度反馈 · Progress',keywords:['进度指示','progress indicator'],ids:['progress-bar-lab','continuous-progress-panel','scroll-progress-indicator']},
+    {name:'任务执行与恢复 · Task Recovery',keywords:['任务进度','部分失败','失败重试'],ids:['job-recovery-panel','agent-approval-lab']},
     {name:'浮层定位 · Popover',keywords:['锚点浮层','弹出面板'],ids:['anchored-overlays','popover-lab','floating-panel-lab']},
     {name:'悬停预览 · Hover Preview',keywords:['悬浮预览','预览浮层'],ids:['hover-preview-list-lab','hover-card-lab','link-preview-lab']},
     {name:'抽屉面板 · Drawer',keywords:['滑出面板','抽屉交互'],ids:['bottom-sheet','spring-drawer-lab']},
@@ -50,7 +51,7 @@ export const COMPONENT_FAMILIES=Object.freeze([
   ...section('动效与手势',[
     {name:'磁吸反馈 · Magnetic Hover',keywords:['磁吸交互','指针吸附','magnetic interaction'],ids:['magnetic-button','magnetic-hover-lab','magnetic-view-switcher','magnet-button-lab']},
     {name:'卡片效果 · Card Effects',keywords:['卡面效果','卡片悬停','card effect'],ids:['border-beam-card','spotlight-card','tilt-card','evervault-card-lab','neon-gradient-card-lab','tweet-card-lab','wobble-card-lab']},
-    {name:'拖拽 · Drag and Drop',keywords:['拖拽排序','拖放','drag and drop'],ids:['kanban-drag-lab','sortable-drag-list','draggable-event-timeline']},
+    {name:'拖拽 · Drag and Drop',keywords:['拖拽排序','拖放','drag and drop'],ids:['kanban-drag-lab','sortable-drag-list','batch-reorder-lab','draggable-event-timeline']},
     {name:'粒子反馈 · Particle Burst',keywords:['点击粒子','粒子发射'],ids:['click-spark-lab','particle-burst-lab','like-particle-button','confetti-lab']},
     {name:'指针轨迹 · Pointer Trail',keywords:['鼠标轨迹','指针拖尾'],ids:['image-trail-lab','pixel-trail-lab','splash-cursor-lab','ribbons-lab']}
   ]),
@@ -64,7 +65,7 @@ export const COMPONENT_FAMILIES=Object.freeze([
     {name:'卡片排布 · Card Layout',keywords:['卡片布局','网格排版'],ids:['masonry-lab','equal-height-lab','magic-bento-lab','bento-grid-layout']}
   ]),
   ...section('文字与数字',[
-    {name:'计数 · Counter',keywords:['数字滚动','计数动画','count up'],ids:['animated-counter','count-up-lab','flip-counter-lab']},
+    {name:'计数 · Counter',keywords:['数字滚动','计数动画','count up'],ids:['animated-counter','count-up-lab','flip-counter-lab','amount-transition-lab']},
     {name:'圆形文字 · Circular Text',keywords:['环形文字','圆环文字'],ids:['circular-text','circular-text-lab']},
     {name:'文字入场 · Text Reveal',keywords:['文字揭示','逐字显示'],ids:['split-text-reveal','split-text-lab','text-generate-effect','typing-text','typewriter-lab']},
     {name:'文字解码 · Text Scramble',keywords:['乱码文字','字符解密'],ids:['scramble-text-lab','decrypted-text']},

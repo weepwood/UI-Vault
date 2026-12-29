@@ -22,10 +22,12 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 async def prepare_clock(page, asset_id):
-    """Only the simulated upload queue needs deterministic timing before navigation."""
-    if asset_id == "drop-upload-lab":
-        # A real interval can complete the first file while another page is busy.
-        # Drive the registered interval itself and leave all other demos on real time.
+    """Drive the demos' own timers and animation frames at deterministic checkpoints."""
+    if asset_id in {
+        "drop-upload-lab", "search-suggest-lab", "animated-counter", "count-up-lab",
+        "flip-counter-lab", "alert-dialog-lab", "contextual-empty-states", "job-recovery-panel",
+        "amount-transition-lab", "agent-approval-lab",
+    }:
         await page.clock.install(time=1_700_000_000)
         await page.clock.pause_at(1_700_000_060)
 
@@ -108,6 +110,49 @@ async def audit(origin, paths, executable):
                         await expect(active).to_have_attribute("id", "tab-archive")
                         assert await page.evaluate("window.__tabNode===document.querySelector('#tab-overview')")
                         result["interaction"] = "auto/manual/Tab reentry/disabled/roving tabindex/stable DOM"
+                    elif path.parent.name == "search-suggest-lab":
+                        field = page.locator("#q")
+                        await page.locator("#race").click()
+                        await expect(field).to_be_focused()
+                        await page.clock.run_for(400)
+                        await expect(page.locator("#race-status")).to_contain_text("先返回")
+                        table = page.locator("#popup .option .main").filter(has_text="表格公式")
+                        await expect(table).to_be_visible()
+                        await page.clock.run_for(1100)
+                        await expect(page.locator("#roStale")).to_have_text("1")
+                        await expect(page.locator("#race-status")).to_contain_text("已丢弃")
+                        await expect(field).to_have_value("表格")
+                        await expect(table).to_be_visible()
+                        await field.press("ArrowDown")
+                        await expect(field).to_have_attribute("aria-activedescendant", "opt-0")
+                        await expect(page.locator("#opt-0")).to_have_attribute("aria-selected", "true")
+                        await field.press("Escape")
+                        await expect(field).to_have_value("表格")
+                        await expect(field).to_have_attribute("aria-expanded", "false")
+                        assert await field.get_attribute("aria-activedescendant") is None
+                        await page.locator("#race").click()
+                        await field.press("Escape")
+                        await page.clock.run_for(1500)
+                        await expect(page.locator("#popup")).to_be_hidden()
+                        await expect(field).to_have_value("表格")
+                        # Model the composition event sequence, including Enter before compositionend.
+                        await field.evaluate("""el => {
+                            el.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}));
+                            el.value='月球基地';
+                            el.dispatchEvent(new InputEvent('input', {isComposing:true, bubbles:true}));
+                        }""")
+                        await field.press("Enter")
+                        await page.clock.run_for(700)
+                        await expect(page.locator("#result h2")).to_have_text("尚未搜索")
+                        await expect(page.locator("#roState")).to_have_text("输入法选词中")
+                        await expect(page.locator("#roSeq")).to_have_text("4")
+                        await field.evaluate("el => el.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true}))")
+                        await page.clock.run_for(700)
+                        await expect(page.locator("#popup .empty")).to_be_visible()
+                        await field.press("Enter")
+                        await expect(page.locator("#result h2")).to_have_text("「月球基地」命中 0 条")
+                        await expect(field).to_have_attribute("aria-expanded", "false")
+                        result["interaction"] = "out-of-order replies/keyboard/Escape keeps query/composition guard/free submission"
                     elif path.parent.name == "combobox-search":
                         field = page.locator("#input")
                         await field.focus()
@@ -132,6 +177,46 @@ async def audit(origin, paths, executable):
                         }""")
                         assert geometry["above"] and geometry["inside"], geometry
                         result["interaction"] = "select/escape/tab/active-descendant/viewport flip"
+                    elif path.parent.name == "alert-dialog-lab":
+                        trigger = page.locator("#btn-delete-record")
+                        dialog = page.get_by_role("alertdialog")
+                        confirm = page.locator("#ad-confirm")
+                        log = page.locator("#log-list li")
+                        await trigger.click()
+                        await expect(page.locator("#ad-cancel")).to_be_focused()
+                        await page.keyboard.press("Escape")
+                        await expect(dialog).to_be_hidden()
+                        await expect(trigger).to_be_focused()
+                        await expect(log).to_have_count(0)
+                        await page.locator("#fail-once").click()
+                        await trigger.click()
+                        await confirm.click()
+                        await expect(confirm).to_have_attribute("aria-disabled", "true")
+                        await expect(page.locator("#ad-status")).to_contain_text("正在提交")
+                        await page.keyboard.press("Escape")
+                        await expect(trigger).to_be_focused()
+                        await trigger.click()
+                        await page.clock.run_for(1000)
+                        error = dialog.locator("#ad-error[role=alert]")
+                        await expect(error).to_be_empty()
+                        await expect(log).to_have_count(0)
+                        target = await page.locator("#ad-target").inner_text()
+                        await confirm.click()
+                        await page.keyboard.press("Enter")
+                        await page.clock.run_for(1000)
+                        await expect(error).to_contain_text("提交失败")
+                        await expect(page.locator("#ad-target")).to_have_text(target)
+                        await expect(confirm).to_contain_text("重试删除")
+                        await expect(confirm).to_be_focused()
+                        await expect(log).to_have_count(0)
+                        await confirm.click()
+                        await page.keyboard.press("Enter")
+                        await page.clock.run_for(1000)
+                        await expect(dialog).to_be_hidden()
+                        await expect(log).to_have_count(1)
+                        await expect(trigger).to_have_count(0)
+                        await expect(page.locator("#result-title")).to_be_focused()
+                        result["interaction"] = "cancel focus/Escape/stale submit/error in place/single retry/fallback focus"
                     elif path.parent.name == "modal-dialog-lab":
                         await page.locator("#triggerDelete").click()
                         await expect(page.locator("#confirmCancel")).to_be_focused()
@@ -272,6 +357,53 @@ async def audit(origin, paths, executable):
                             await page.locator("#advance").click()
                         await expect(active).to_have_count(0)
                         result["interaction"]="queue promotion/stable DOM/focus and hover pause/Escape/manual expiry"
+                    elif path.parent.name == "color-picker-pro":
+                        # Exercise the fallback without requesting screen access.
+                        await page.add_init_script("Object.defineProperty(window,'EyeDropper',{value:undefined})")
+                        await page.reload()
+                        await expect(page.locator("#drop")).to_be_hidden()
+                        await expect(page.locator("#dropHint")).to_be_visible()
+                        field = page.locator("#hex")
+                        saved = page.locator("#committedValue")
+                        preview = page.locator("#previewValue")
+                        count = page.locator("#count")
+                        old = await saved.inner_text()
+                        area = page.locator("#sv")
+                        await area.scroll_into_view_if_needed()
+                        box = await area.bounding_box()
+                        assert box and box["width"] and box["height"]
+                        for cancel in (True, False):
+                            await page.mouse.move(box["x"] + box["width"] * .2, box["y"] + box["height"] * .6)
+                            await page.mouse.down()
+                            await page.mouse.move(box["x"] + box["width"] * .8, box["y"] + box["height"] * .2)
+                            await expect(preview).not_to_have_text(old)
+                            await expect(saved).to_have_text(old)
+                            await expect(count).to_have_text("0")
+                            candidate = await preview.inner_text()
+                            if cancel:
+                                await page.keyboard.press("Escape")
+                            await page.mouse.up()
+                            await expect(saved).to_have_text(old if cancel else candidate)
+                            await expect(preview).to_have_text(old if cancel else candidate)
+                            await expect(count).to_have_text("0" if cancel else "1")
+                        await page.locator("#alpha").fill("60")
+                        previous = await saved.inner_text()
+                        await field.fill("#GGG")
+                        await field.press("Enter")
+                        await expect(field).to_be_focused()
+                        await expect(field).to_have_attribute("aria-invalid", "true")
+                        await expect(saved).to_have_text(previous)
+                        await field.fill("3a8")
+                        await field.press("Enter")
+                        await expect(field).to_have_value("#33AA88")
+                        await expect(saved).to_have_text("#33AA88 60%")
+                        await expect(page.locator("#formats .v").first).to_have_text("#33AA88")
+                        await page.emulate_media(forced_colors="active")
+                        await page.locator("#svthumb").press("Home")
+                        await expect(page.locator("#svthumb")).to_be_focused()
+                        await expect(page.locator("#svthumb")).to_have_attribute("aria-valuenow", "0")
+                        await expect(saved).to_have_text("#AAAAAA 60%")
+                        result["interaction"] = "drag preview/Escape rollback/release commit/HEX fallback/alpha/forced-colors keyboard"
                     elif path.parent.name == "slider-lab":
                         thumb=page.locator("#thumb-temp")
                         track=page.locator("#track-temp")
@@ -396,6 +528,71 @@ async def audit(origin, paths, executable):
                         await expect(page.locator('[data-row="site-north"][data-col="0"]')).to_be_focused()
                         await expect(page.locator('[data-row="north-optics"][data-col="0"]')).to_be_visible()
                         result["interaction"]="native focus/column navigation/collapse ancestor fallback/chevron"
+                    elif path.parent.name == "batch-reorder-lab":
+                        rows = page.locator("#list > li[data-id]")
+                        handle = page.locator("#list [data-id=B] .handle")
+                        undo = page.locator("#undo")
+                        sequence = page.locator("#sequence")
+                        move = page.locator("#move")
+
+                        async def check_order(order):
+                            await expect(sequence).to_have_text(" ".join(order))
+                            actual = await rows.evaluate_all("rows => rows.map(row => row.dataset.id)")
+                            selected = await rows.evaluate_all("""rows => rows.filter(row =>
+                                row.querySelector('.pick').getAttribute('aria-pressed') === 'true').map(row => row.dataset.id)""")
+                            assert actual == list(order) and selected == ["B", "D"], (actual, selected)
+
+                        await check_order("ABCDEF")
+                        # Select B after D so insertion order differs from document order.
+                        pick_b = page.locator("#list [data-id=B] .pick")
+                        await pick_b.click()
+                        await expect(pick_b).to_have_attribute("aria-pressed", "false")
+                        await pick_b.click()
+                        await expect(page.locator("#scope")).to_have_text("已选 2 项")
+                        await page.locator("[data-filter=photo]").click()
+                        await expect(page.locator("#scope")).to_contain_text("隐藏 D")
+                        await expect(move).to_be_disabled()
+                        await expect(handle).to_be_disabled()
+                        await page.locator("[data-filter=all]").click()
+                        await move.click()
+                        destination = page.locator("#destinations [data-after=E]")
+                        await expect(destination).to_be_focused()
+                        await destination.click()
+                        await check_order("ACEBDF")
+                        await undo.click()
+                        await check_order("ABCDEF")
+                        await expect(undo).to_be_disabled()
+                        for key in ("Escape", "Enter"):
+                            await handle.press("Space")
+                            await page.keyboard.press("ArrowDown")
+                            await page.keyboard.press("ArrowDown")
+                            await expect(sequence).to_have_text("A C E B D F")
+                            await expect(page.locator("#line")).to_be_visible()
+                            await expect(page.locator("#status")).to_contain_text("2 项，放在 E 后")
+                            assert await rows.evaluate_all("rows => rows.map(row => row.dataset.id)") == list("ABCDEF")
+                            await page.keyboard.press(key)
+                            await expect(handle).to_be_focused()
+                            await expect(page.locator("#line")).to_be_hidden()
+                            await check_order("ABCDEF" if key == "Escape" else "ACEBDF")
+                        await undo.click()
+                        for cancel in (True, False):
+                            await page.locator("#list").scroll_into_view_if_needed()
+                            source = await handle.bounding_box()
+                            target = await page.locator("#list [data-id=E]").bounding_box()
+                            assert source and target
+                            await page.mouse.move(source["x"]+source["width"]/2, source["y"]+source["height"]/2)
+                            await page.mouse.down()
+                            await page.mouse.move(target["x"]+target["width"]/2, target["y"]+target["height"]*.75, steps=8)
+                            await expect(sequence).to_have_text("A C E B D F")
+                            await expect(page.locator("#ghost")).to_be_visible()
+                            await expect(page.locator("#landing")).to_have_text("放在 E 后")
+                            if cancel:
+                                await page.keyboard.press("Escape")
+                            await page.mouse.up()
+                            await expect(page.locator("#ghost")).to_be_hidden()
+                            await expect(handle).to_be_focused()
+                            await check_order("ABCDEF" if cancel else "ACEBDF")
+                        result["interaction"] = "nonadjacent selection/hidden scope/menu/keyboard/pointer/cancel/undo"
                     elif path.parent.name == "sortable-drag-list":
                         grip=page.locator(".sort-item").first.locator(".grip")
                         original=await page.locator(".sort-item").evaluate_all("(els)=>els.map(e=>e.dataset.name)")
@@ -508,6 +705,167 @@ async def audit(origin, paths, executable):
                             "items.some(it=>it.willFail===false&&it.attempts===2&&it.status==='done')"
                         ), "retry should resume and finish on the second attempt"
                         result["interaction"]="global pause/new enqueue/cap/stable progress/focus/cancel/zero-byte duplicate/retry"
+                    elif path.parent.name == "contextual-empty-states":
+                        scenario = page.locator("#scenario")
+                        action = page.locator("#action")
+                        items = page.locator("#items li")
+                        task = page.locator("#task-name")
+                        await task.fill("   ")
+                        await task.press("Enter")
+                        await expect(task).to_have_attribute("aria-invalid", "true")
+                        await expect(items).to_have_count(0)
+                        await task.fill("检查交付文档")
+                        await task.press("Enter")
+                        await expect(items).to_have_count(1)
+                        await expect(items).to_contain_text("检查交付文档")
+                        await scenario.select_option("filter")
+                        await expect(page.locator("#summary")).to_contain_text("已收藏 1 项")
+                        await expect(action).to_have_text("清除筛选")
+                        await action.click()
+                        await expect(items).to_have_count(2)
+                        await items.nth(1).get_by_role("button").click()
+                        await page.locator("#overdue").check()
+                        await page.locator("#unassigned").check()
+                        await expect(page.locator("#items")).to_be_hidden()
+                        await action.click()
+                        await expect(page.locator("#items button[aria-pressed=true]")).to_have_count(2)
+                        await expect(page.locator("#overdue")).not_to_be_checked()
+                        await expect(page.locator("#unassigned")).not_to_be_checked()
+                        await scenario.select_option("failed")
+                        await page.locator("#outcome").select_option("timeout")
+                        await action.click()
+                        await expect(action).to_have_attribute("aria-disabled", "true")
+                        await page.clock.run_for(650)
+                        await expect(page.locator("#result")).to_contain_text("再次超时")
+                        await page.locator("#outcome").select_option("ok")
+                        await action.click()
+                        await page.clock.run_for(650)
+                        await expect(items).to_have_count(2)
+                        await page.locator("#restart").click()
+                        await action.click()
+                        await scenario.select_option("denied")
+                        await page.clock.run_for(650)
+                        await expect(page.locator("#sample")).to_have_attribute("data-state", "denied")
+                        await expect(items).to_have_count(0)
+                        await action.click()
+                        await expect(page.locator("#access")).to_be_visible()
+                        await page.locator("#select-draft").click()
+                        assert await page.locator("#draft").evaluate(
+                            "el => el.readOnly && el.value.length > 0 && el.selectionStart === 0 && el.selectionEnd === el.value.length"
+                        )
+                        result["interaction"] = "first task/filter preserves favorites/timeout retry/stale response/access request"
+                    elif path.parent.name == "agent-approval-lab":
+                        app = page.locator("#app")
+                        covers = page.locator("#covers [data-item]")
+                        approved = page.locator("#events [data-event=approved]")
+                        approve = page.locator("#approve")
+                        export = page.locator("#export")
+                        details = page.locator("#details")
+
+                        async def check_covers(states, attempts):
+                            actual = await covers.evaluate_all(
+                                "rows => rows.map(el => [el.dataset.state, Number(el.dataset.attempts)])"
+                            )
+                            assert actual == [[s, n] for s, n in zip(states, attempts)], actual
+
+                        await expect(app).to_have_attribute("data-phase", "reading")
+                        await page.clock.run_for(400)
+                        await expect(app).to_have_attribute("data-phase", "planning")
+                        await page.clock.run_for(800)
+                        await expect(app).to_have_attribute("data-phase", "awaiting")
+                        await expect(approved).to_have_count(0)
+                        await expect(export).to_be_disabled()
+                        await expect(details).to_have_js_property("open", False)
+                        await details.locator("summary").click()
+                        await expect(page.locator("#resultHint")).to_have_text("尚无执行结果")
+                        await expect(page.locator("#result")).to_be_empty()
+                        await check_covers(["pending"]*3, [0, 0, 0])
+                        await page.locator("#reject").click()
+                        await page.clock.run_for(3000)
+                        await expect(app).to_have_attribute("data-phase", "rejected")
+                        await expect(approved).to_have_count(0)
+                        await check_covers(["pending"]*3, [0, 0, 0])
+                        await page.locator("#reset").click()
+                        await page.clock.run_for(1200)
+                        await approve.click()
+                        await page.clock.run_for(850)
+                        await page.locator("#stop").click()
+                        await expect(app).to_have_attribute("data-phase", "stopped")
+                        stopped_log = await page.locator("#events li").all_text_contents()
+                        await page.clock.run_for(3500)
+                        await expect(app).to_have_attribute("data-phase", "stopped")
+                        await check_covers(["success", "stopped", "pending"], [1, 1, 0])
+                        assert await page.locator("#events li").all_text_contents() == stopped_log
+                        await page.locator("#reset").click()
+                        await page.clock.run_for(1200)
+                        await page.locator("#inject").check()
+                        await approve.dblclick()
+                        await expect(approved).to_have_count(1)
+                        await expect(app).to_have_attribute("data-phase", "running")
+                        log = page.locator("#log")
+                        await log.press("Home")
+                        await expect(log).to_have_attribute("data-follow", "false")
+                        await log.evaluate("el => {el.scrollTop = 0;}")
+                        await page.clock.run_for(3500)
+                        await expect(app).to_have_attribute("data-phase", "partial")
+                        assert await log.evaluate("el => el.scrollHeight > el.clientHeight")
+                        await expect(log).to_have_js_property("scrollTop", 0)
+                        await check_covers(["success", "error", "success"], [1, 1, 1])
+                        await page.locator("#follow").click()
+                        await expect(log).to_have_attribute("data-follow", "true")
+                        await page.locator("#retry").click()
+                        await check_covers(["success", "running", "success"], [1, 2, 1])
+                        await page.clock.run_for(1200)
+                        await expect(app).to_have_attribute("data-phase", "complete")
+                        await check_covers(["success"]*3, [1, 2, 1])
+                        await expect(approved).to_have_count(1)
+                        await expect(page.locator("#events [data-event=error]")).to_have_count(1)
+                        await details.locator("summary").click()
+                        await expect(page.locator("#result")).to_be_visible()
+                        async with page.expect_download() as pending_download:
+                            await export.click()
+                        download = await pending_download.value
+                        assert download.suggested_filename == "simulated-cover-summary.json"
+                        summary = json.loads((await download.path()).read_text(encoding="utf-8"))
+                        assert summary == {
+                            "simulated": True, "task": "整理三张封面", "phase": "complete", "total": 3,
+                            "succeeded": 3, "failed": 0, "stopped": 0, "notStarted": 0, "attempts": 4,
+                        }, summary
+                        result["interaction"] = "approval required/rejection/stop/double submit/log position/partial retry/summary only"
+                    elif path.parent.name == "job-recovery-panel":
+                        run = page.locator("#run")
+                        files = page.locator("#files li")
+                        for denied in (False, True):
+                            if denied:
+                                await page.locator("#reset").click()
+                                await expect(page.locator("#history")).to_be_hidden()
+                                await expect(page.locator("#history-entries p")).to_have_count(0)
+                                await page.locator("#simulate-denied").check()
+                            await run.click()
+                            await expect(run).to_have_attribute("aria-disabled", "true")
+                            await page.clock.run_for(2200)
+                            await expect(page.locator("#phase")).to_have_text("部分失败")
+                            await expect(page.locator("#progress")).to_have_js_property("value", 4)
+                            await expect(page.locator("#job-succeeded")).to_have_text("2" if denied else "3")
+                            await expect(page.locator("#job-failed")).to_have_text("1")
+                            await expect(page.locator("#job-blocked")).to_have_text("1" if denied else "0")
+                            await expect(files.nth(2)).to_have_attribute("data-state", "failed")
+                            await run.click()
+                            await expect(page.locator("#files li[data-state=working] .name")).to_have_text(["图标清单.svg"])
+                            await expect(page.locator("#files li[data-state=done]")).to_have_count(2 if denied else 3)
+                            await page.clock.run_for(600)
+                            await expect(page.locator("#phase")).to_have_text("需授权" if denied else "全部完成")
+                            await expect(page.locator("#job-succeeded")).to_have_text("3" if denied else "4")
+                            await expect(page.locator("#job-failed")).to_have_text("0")
+                            await expect(files.nth(2)).to_have_attribute("data-state", "done")
+                            await expect(files.nth(3)).to_have_attribute("data-state", "blocked" if denied else "done")
+                            await expect(run).to_have_attribute("aria-disabled", "true")
+                            await page.locator("#history summary").click()
+                            await expect(page.locator("#history-count")).to_have_text("2" if denied else "1")
+                            await expect(page.locator("#history-entries")).to_contain_text("图标清单.svg · 首次导出超时，已确认未生成文件。重试成功")
+                            if denied:
+                                await expect(page.locator("#history-entries")).to_contain_text("缺少导出权限")
+                        result["interaction"] = "processed vs succeeded/timeout-only retry/permission denial/history/reset"
                     elif path.parent.name == "notification-center-lab":
                         row=page.locator('[data-id=n1]')
                         check=row.locator("input")
@@ -640,6 +998,200 @@ async def audit(origin, paths, executable):
                         await expect(page.locator('[data-card-id=c2]')).to_have_attribute("data-col-id","done")
                         await expect(page.locator("#board .card")).to_have_count(11)
                         result["interaction"]="keyboard move/WIP reject/Escape/outside drop/valid pointer drop/card conservation"
+                    elif path.parent.name == "amount-transition-lab":
+                        quote = page.locator("#quote")
+                        value = page.locator("#value[role=status]")
+                        amount = page.locator("#amount[aria-hidden=true]")
+
+                        async def check_amount(minor, locale="zh-CN", currency="CNY", *, settled=True):
+                            expected = await page.evaluate("""([minor,locale,currency]) => {
+                                const format = new Intl.NumberFormat(locale,{style:'currency',currency});
+                                return format.format(minor / (currency === 'JPY' ? 1 : 100));
+                            }""", [minor, locale, currency])
+                            await expect(quote).to_have_attribute("data-minor", str(minor))
+                            await expect(value).to_have_attribute("lang", locale)
+                            await expect(value).to_have_text(expected)
+                            if settled:
+                                await expect(value).to_have_attribute("aria-busy", "false")
+                                await expect(amount.locator(".past")).to_have_count(0)
+                                await expect(amount).to_have_text(expected)
+                            return expected
+
+                        await check_amount(99999)
+                        await expect(page.locator("#duration")).to_be_disabled()
+                        await page.locator("#carry").click()
+                        await check_amount(100000)
+                        await page.locator("#refund").click()
+                        await check_amount(-1250)
+                        await page.locator("#locale").select_option("de-DE")
+                        await check_amount(-1250, "de-DE")
+                        await page.locator("#currency").select_option("EUR")
+                        await check_amount(99999, "de-DE", "EUR")
+                        await page.locator("#locale").select_option("ja-JP")
+                        await page.locator("#currency").select_option("JPY")
+                        await check_amount(999, "ja-JP", "JPY")
+                        await expect(amount.locator(".fraction, .decimal")).to_have_count(0)
+                        await page.locator("#carry").click()
+                        await check_amount(1000, "ja-JP", "JPY")
+                        await page.locator("#refund").click()
+                        await check_amount(-12, "ja-JP", "JPY")
+                        await page.locator("#locale").select_option("zh-CN")
+                        await page.locator("#currency").select_option("CNY")
+
+                        # Exercise in-flight copy without depending on system clipboard permissions.
+                        await page.add_init_script("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                        await page.emulate_media(reduced_motion="no-preference")
+                        await page.reload()
+                        await expect(page.locator("#duration")).to_be_enabled()
+                        await page.locator("#rapid").click()
+                        await page.clock.run_for(150)
+                        await expect(value).to_have_attribute("aria-busy", "true")
+                        await page.locator("#refund").click()
+                        await check_amount(-1250, settled=False)
+                        await page.clock.run_for(1200)
+                        await check_amount(-1250)
+                        await page.locator("#rapid").click()
+                        await page.clock.run_for(150)
+                        await expect(value).to_have_attribute("aria-busy", "true")
+                        await page.locator("#copy").click()
+                        submitted = await check_amount(102480)
+                        await expect(page.locator("#manualCopy")).to_be_visible()
+                        await expect(page.locator("#manualCopy")).to_be_focused()
+                        await expect(page.locator("#manualCopy")).to_have_value(submitted)
+                        await page.clock.run_for(1200)
+                        await check_amount(102480)
+                        await page.locator("#rapid").click()
+                        await page.clock.run_for(1500)
+                        await check_amount(102480)
+                        await page.locator("#rapid").click()
+                        await page.clock.run_for(150)
+                        await page.locator("#currency").select_option("JPY")
+                        await page.clock.run_for(1000)
+                        await check_amount(999, "zh-CN", "JPY")
+                        await page.locator("#currency").select_option("CNY")
+                        await page.locator("#reduce").check()
+                        await page.locator("#refund").click()
+                        await check_amount(-1250)
+                        await expect(page.locator("#duration")).to_be_disabled()
+                        assert await amount.evaluate("el => el.getAnimations({subtree:true}).length") == 0
+                        result["interaction"] = "minor units/locale/currency digits/latest edit/in-flight copy/reduced motion"
+                    elif path.parent.name == "animated-counter":
+                        numbers = page.locator("#grid [data-count][aria-hidden=true]")
+                        playback = page.locator("#playback")
+                        grid = page.locator("#grid")
+                        totals = ["571", "12,580", "98%"]
+                        await expect(numbers).to_have_text(totals)
+                        await expect(playback).to_contain_text("直接显示终值")
+                        await page.emulate_media(reduced_motion="no-preference")
+                        await page.set_viewport_size({"width": 1280, "height": 180})
+                        await page.reload()
+                        await expect(grid).not_to_be_in_viewport()
+                        await expect(numbers).to_have_text(["0", "0", "0%"])
+                        await expect(page.locator("#grid .stat .sr-only")).to_have_text(totals)
+                        await page.set_viewport_size({"width": 1280, "height": 900})
+                        await expect(playback).to_contain_text("同时计数")
+                        await page.clock.run_for(300)
+                        assert 0 < int(await numbers.first.inner_text()) < 571
+                        await page.clock.run_for(1100)
+                        await expect(numbers).to_have_text(totals)
+                        await expect(playback).to_have_text("计数完成")
+                        await expect(page.locator("#status")).to_contain_text("累计复用次数 12,580")
+                        await page.set_viewport_size({"width": 1280, "height": 180})
+                        await expect(grid).not_to_be_in_viewport()
+                        await page.set_viewport_size({"width": 1280, "height": 900})
+                        await expect(grid).to_be_in_viewport()
+                        await expect(playback).to_have_text("计数完成")
+                        await page.locator("#replay").press("Enter")
+                        await expect(numbers).to_have_text(["0", "0", "0%"])
+                        await page.clock.run_for(600)
+                        await page.locator("#replay").press("Enter")
+                        await page.clock.run_for(800)
+                        await expect(playback).to_contain_text("同时计数")
+                        await expect(page.locator("#status")).to_be_empty()
+                        await page.emulate_media(reduced_motion="reduce")
+                        await expect(numbers).to_have_text(totals)
+                        await expect(playback).to_contain_text("直接显示终值")
+                        result["interaction"] = "first viewport entry/one shot/replay/stable accessible totals/reduced motion"
+                    elif path.parent.name == "count-up-lab":
+                        start = page.locator("#retarget-demo")
+                        note = page.locator("#retarget-state")
+                        counter = page.locator("#stage .counter").first
+                        number = counter.locator(".big")
+                        await start.click()
+                        await expect(number).to_have_text("18,000 条")
+                        await expect(note).to_have_attribute("data-arrivals", "1")
+                        await page.emulate_media(reduced_motion="no-preference")
+                        await page.reload()
+                        await page.locator("#reset-all").click()
+                        await page.locator("#ease-linear").click()
+                        await page.locator("#duration-slider").fill("1000")
+                        await start.click()
+                        await expect(note).to_have_attribute("data-stage", "1")
+                        # Each click advances the same clock as RAF. Stop at the exact retarget boundaries.
+                        step = page.locator("#advance-time")
+                        for stage, value, target in (("2", "12,000 条", "6,000 条"), ("3", "9,000 条", "18,000 条")):
+                            await step.press("Enter")
+                            await step.press("Enter")
+                            await expect(note).to_have_attribute("data-stage", stage)
+                            await expect(note).to_have_attribute("data-arrivals", "0")
+                            await expect(number).to_have_text(value)
+                            await expect(counter.locator(".tgt")).to_contain_text("目标 " + target)
+                        await page.clock.run_for(1200)
+                        await expect(number).to_have_text("18,000 条")
+                        await expect(note).to_have_attribute("data-arrivals", "1")
+                        await start.click()
+                        await step.press("Enter")
+                        before = await number.inner_text()
+                        field = counter.locator("input")
+                        await field.fill("4321")
+                        await field.press("Enter")
+                        await expect(number).to_have_text(before)
+                        await page.clock.run_for(2200)
+                        await expect(number).to_have_text("4,321 条")
+                        await expect(counter.locator(".tgt")).to_contain_text("到达 2 次")
+                        await start.click()
+                        await page.locator("#reset-all").click()
+                        await page.clock.run_for(2200)
+                        await expect(number).to_have_text("0 条")
+                        assert await note.get_attribute("data-stage") is None
+                        result["interaction"] = "continuous retarget at half progress/latest target/manual takeover/reset/reduced motion"
+                    elif path.parent.name == "flip-counter-lab":
+                        carry = page.locator("#carryBtn")
+                        digits = page.locator("#flipRow .d")
+                        await carry.click()
+                        await expect(digits).to_have_text(list("010000"))
+                        await expect(page.locator("#statFlipping")).to_have_text("0")
+                        await expect(page.locator("#autoBtn")).to_be_disabled()
+                        await page.locator("#maxBtn").click()
+                        await page.locator("#plusBtn").click()
+                        await expect(digits).to_have_text(list("999999"))
+                        await expect(page.locator("#statReject")).to_have_text("1")
+                        await page.emulate_media(reduced_motion="no-preference")
+                        await page.reload()
+                        await carry.click()
+                        await expect(page.locator("#transition")).to_have_text("009999 → 010000")
+                        await expect(digits).to_have_text(list("009999"))
+                        await expect(page.locator("#places .changed")).to_have_text(["万", "千", "百", "十", "个"])
+                        await expect(page.locator("#statFlipping")).to_have_text("5")
+                        await page.clock.run_for(950)
+                        await expect(digits).to_have_text(list("010000"))
+                        await expect(page.locator("#statFlips")).to_have_text("5")
+                        await carry.click()
+                        await expect(page.locator("#transition")).to_have_text("010000 → 009999")
+                        await page.clock.run_for(600)
+                        await expect(digits).to_have_text(list("009999"))
+                        await expect(page.locator("#statFlips")).to_have_text("10")
+                        await carry.press("Enter")
+                        await carry.press("Enter")
+                        await expect(page.locator("#statPending")).to_have_text("5")
+                        await expect(page.locator("#statQueued")).to_have_text("5")
+                        await carry.press("Enter")
+                        await expect(page.locator("#statMerged")).to_have_text("5")
+                        await page.clock.run_for(1000)
+                        await expect(digits).to_have_text(list("010000"))
+                        await expect(page.locator("#statPending")).to_have_text("0")
+                        await expect(page.locator("#statFlipping")).to_have_text("0")
+                        result["interaction"] = "six digits/carry/borrow/per-place queue coalescing/upper limit/reduced motion"
                     elif path.parent.name == "spring-bounce-lab":
                         await page.emulate_media(reduced_motion="no-preference")
                         await page.wait_for_function("()=>!state.reduced")
@@ -929,6 +1481,15 @@ async def audit(origin, paths, executable):
                         await expect(current).to_have_text("1")
                         await expect(page.locator(".rec")).to_have_count(10)
                         result["interaction"] = "jump/clamp/invalid/keyboard-focus/anchor/reset"
+                    if path.parent.name in {"amount-transition-lab", "batch-reorder-lab", "agent-approval-lab"}:
+                        await page.set_viewport_size({"width": 320, "height": 844})
+                        narrow = await page.evaluate("""async () => {
+                            await document.fonts.ready;
+                            return {viewport:innerWidth, content:document.documentElement.scrollWidth,
+                                    lang:document.documentElement.lang, fonts:document.fonts.status};
+                        }""")
+                        result["narrow"] = narrow
+                        assert narrow["viewport"] == 320 and narrow["content"] <= 321, narrow
                 except Exception as error:
                     errors.append(repr(error))
                 finally:
@@ -949,7 +1510,13 @@ def main():
     paths = sorted(ROOT.glob("demos/curated/*/index.html"))
     if not paths:
         raise SystemExit("No curated demos")
-    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in ("combobox-search", "action-swap-button", "calendar-picker", "date-range-picker", "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion", "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail"))
+    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in (
+        "combobox-search", "action-swap-button", "calendar-picker", "date-range-picker",
+        "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion",
+        "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail",
+        "animated-counter", "color-picker-pro", "job-recovery-panel",
+    ))
+    paths.append(ROOT / "demos/experiments/contextual-empty-states/index.html")
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()

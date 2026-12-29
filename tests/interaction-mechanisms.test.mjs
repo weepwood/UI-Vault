@@ -8,6 +8,31 @@ import {searchCommandAssets} from '../assets/core/global-search.js';
 
 const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
 const byId=new Map(assets.map(a=>[a.id,a]));
+test('三个新案例在详情尚未加载时也能通过具体任务找到',()=>{
+  for(const [id,queries] of [
+    ['amount-transition-lab',['金额变化','NumberFlow','currency formatting']],
+    ['batch-reorder-lab',['多选排序','batch reorder']],
+    ['agent-approval-lab',['工具调用','agent approval','选择性重试']]
+  ]){
+    for(const query of queries){
+      const result=filterAssets(assets,{query,includeDetail:false});
+      assert.ok(result.some(item=>item.id===id),query);
+      assert.deepEqual(searchCommandAssets(assets,query,{},{includeDetail:false}),result);
+    }
+  }
+});
+test('自动补全按候选行为检索，区分自由输入、限定单选与仅展开的入口',()=>{
+  // 索引阶段不依赖使用说明和正文中的对照词。
+  const samples=['search-suggest-lab','combobox-search','expandable-search'].map(id=>byId.get(id));
+  const search=query=>filterAssets(samples,{query,includeDetail:false});
+  for(const query of ['自动补全','Autocomplete','Autosuggest']){
+    const results=search(query);
+    assert.deepEqual(results.map(a=>a.id).sort(),['combobox-search','search-suggest-lab']);
+    assert.deepEqual(searchCommandAssets(samples,query,{},{includeDetail:false}),results);
+  }
+  assert.deepEqual(search('自动补全 自由输入').map(a=>a.id),['search-suggest-lab']);
+  assert.deepEqual(search('自动补全 限定单选').map(a=>a.id),['combobox-search']);
+});
 test('交互机制引用真实公开资产，关系不重复且支持多机制',()=>{
   assert.equal(new Set(INTERACTION_MECHANISMS.map(m=>m.name)).size,INTERACTION_MECHANISMS.length);
   for(const m of INTERACTION_MECHANISMS){
