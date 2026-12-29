@@ -8,11 +8,16 @@ import {searchCommandAssets} from '../assets/core/global-search.js';
 
 const assets=decodeAssetManifest(JSON.parse(readFileSync(new URL('../content/assets.json',import.meta.url),'utf8')));
 const byId=new Map(assets.map(a=>[a.id,a]));
-test('三个新案例在详情尚未加载时也能通过具体任务找到',()=>{
+test('在详情尚未加载时也能通过任务或参考项目找到演示',()=>{
   for(const [id,queries] of [
     ['amount-transition-lab',['金额变化','NumberFlow','currency formatting']],
     ['batch-reorder-lab',['多选排序','batch reorder']],
-    ['agent-approval-lab',['工具调用','agent approval','选择性重试']]
+    ['agent-approval-lab',['工具调用','agent approval','选择性重试']],
+    ['fluid-type-ruler',['混排测量','实际行数','Pretext']],
+    ['file-selection-queue',['文件预检','部分接收','发送方撤回','selective acceptance','LocalSend']],
+    ['job-recovery-panel',['部分接收 选择性重试','LocalSend']],
+    ['compare-slider-lab',['画质对比','image compression','Squoosh']],
+    ['screenshot-beautify-lab',['图片压缩','过期编码','Squoosh']]
   ]){
     for(const query of queries){
       const result=filterAssets(assets,{query,includeDetail:false});

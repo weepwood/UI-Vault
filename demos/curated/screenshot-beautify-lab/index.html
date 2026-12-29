@@ -6,14 +6,15 @@
 <title>在线截图美化 · 内边距、圆角与渐变背景预设</title>
 <style>
 /* TUNING
-   主题：深色工作台 + 纸面控制区；--accent 控制主操作与选中态。
+   主题：深色工作台，--accent 控制主操作与选中态。
    状态：state.params（padding / radius / shadow / gradientId / ratioId）
    是唯一参数源；成图预览、预设「已修改」标记、导出尺寸读数全部由
    deriveBeautifyState 派生，不单独存储。预设只是参数快照，点选即
    整组写入 params；滑杆微调后与快照逐字段比对得出 isModified。
-   几何：虚构截图逻辑尺寸 1280×800，内边距为导出像素；预览按
-   padding / 14.4 换算为百分比内边距等比缩放。比例画布把
-   「截图 + 内边距」扩到目标宽高比，多出的方向居中留白。
+   几何：虚构截图逻辑尺寸 1280×800，内边距单位为成图像素。
+   画布只扩不裁，按成图尺寸绘制背景、阴影和裁圆角的截图。
+   JPEG 质量独立于五项样式。静止 150ms 后编码，旧回调无权覆盖新预览。
+   参考 Squoosh 的过期任务隔离，原创实现，未引入编码库。状态 draft。
    布局阈值：<=900px 预览与控制区上下堆叠；减少动效时关过渡。
 */
 :root{
@@ -33,12 +34,28 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .stage-panel,.control-panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
 .stage-panel{position:sticky;top:16px}
 .stage-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.stage-title{margin:0;font-size:19px;font-weight:700}
+.stage-title{margin:0;font-size:19px;font-weight:700;overflow-wrap:anywhere}
 .modified-tag{border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
 .export-readout{margin-left:auto;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
 .export-readout strong{color:var(--ink)}
 .canvas-wrap{margin-top:14px;display:grid;place-items:center;background:repeating-conic-gradient(#20232a 0% 25%,#1c1f25 0% 50%) 0 0/22px 22px;border:1px solid var(--line);border-radius:16px;padding:clamp(8px,2vw,18px);grid-template-columns:minmax(0,1fr)}
 .canvas{position:relative;width:100%;overflow:hidden}
+.canvas .raster{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill}
+.canvas .raster[hidden],.canvas .divider[hidden]{display:none}
+.canvas[data-detail] .raster{object-fit:none;object-position:50% 50%}
+#encodedPreview{clip-path:inset(0 0 0 var(--split,50%))}
+.divider{position:absolute;top:0;bottom:0;left:var(--split,50%);width:2px;transform:translateX(-1px);background:white;box-shadow:0 0 0 1px #0006,0 0 6px #0005;pointer-events:none}
+.compare,.encoding-head{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}
+.compare{margin-top:6px}
+.compare input{flex:1}
+.compare span{flex:none}
+.encoding-head{flex-wrap:wrap;justify-content:space-between}
+.encoding-head .chip{min-height:44px}
+#encodedBytes{font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+#encodeStatus{font-size:13px;line-height:1.55;color:var(--muted);margin:6px 0 0}
+#encodeResult[data-state="error"] #encodeStatus{color:var(--bad)}
+#retryEncode{margin-top:10px}
+#shot{pointer-events:none}
 .shot-model{width:50%;height:50%;display:grid;grid-template-rows:auto 1fr;transform:scale(2);transform-origin:top left}
 .shot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--scale,0));background:#f7f5f0;color:#2b2b30;overflow:hidden;transition:border-radius .25s ease,box-shadow .25s ease}
 .shot-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#ece9e1;border-bottom:1px solid #ddd8cc}
@@ -67,7 +84,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:7px}
 
 .chip[aria-pressed="true"]{background:var(--ink);color:#1d1f24;border-color:var(--ink);font-weight:700}
-.chip-wrap{display:inline-flex;align-items:center;gap:2px}
+.chip-wrap{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.chip-wrap .chip{overflow-wrap:anywhere;min-width:0}
 .chip-wrap .del{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;border-radius:999px;width:26px;height:26px;font-size:14px;line-height:1}
 
 .swatches{display:flex;flex-wrap:wrap;gap:9px}
@@ -89,7 +107,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);font-weight:650}
 
 .btn:disabled{opacity:.35;cursor:default;filter:none}
-.feedback{min-height:22px;margin:9px 0 0;font-size:13.5px;color:var(--muted)}
+.feedback{min-height:22px;margin:9px 0 0;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
 .feedback.bad{color:var(--bad)}
 .feedback.good{color:var(--good)}
 .foot{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.7}
@@ -107,7 +125,10 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:560px){
  .slider-row{grid-template-columns:1fr auto;gap:3px}
  .slider-row input{grid-row:2;grid-column:1/-1}
-
+ .page{padding-top:18px;width:calc(100% - 20px)}
+ .stage-panel,.control-panel{padding:14px}
+ .stage-head{gap:6px 10px}
+ .export-readout{margin-left:0}
 }
 
 /* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
@@ -132,7 +153,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .swatch:not(:disabled):active,.chip-wrap .del:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--accent);transition-duration:120ms}
 .chip:disabled,.btn:disabled,.swatch:disabled,.chip-wrap .del:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .chip,.btn{min-width:44px;min-height:44px;--press-scale:1}
+  .chip,.btn,.chip-wrap .del,.swatch{min-width:44px;min-height:44px;--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -144,7 +165,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 <main class="page">
   <p class="eyebrow">Curated Lab · Screenshot Beautify</p>
   <h1>在线截图美化</h1>
-  <p class="intro">给截图套上内边距、圆角、阴影与渐变背景，一键成图——这是截图美化工具的通用模式。先选一组预设，再用滑杆微调；微调后预设会被标记为「已修改」，也可以把当前参数命名保存为自己的预设。舞台里的界面是原创虚构线框，不是真实截图；本实验只演示参数与预览的派生关系，不做真实图片导出。</p>
+  <p class="intro">为示例画面挑一组预设，调整留白与圆角。降低 JPEG 质量，再切到原寸对照文字边缘和文件大小。所有处理都在本页完成。</p>
 
   <div class="layout">
     <section class="stage-panel" id="screenshotBeautifyStage" aria-label="成图预览">
@@ -192,7 +213,28 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
               </div>
             </div>
           </div>
+          <canvas class="raster" id="sourceCanvas" aria-hidden="true" hidden></canvas>
+          <img class="raster" id="encodedPreview" alt="" hidden>
+          <span class="divider" id="splitLine" aria-hidden="true" hidden></span>
         </div>
+      </div>
+      <div id="encodeResult" data-state="queued">
+        <div class="compare">
+          <span>原图</span>
+          <input type="range" id="compareRange" min="0" max="100" step="1" value="50" aria-label="原图与 JPEG 分界" disabled>
+          <span>JPEG</span>
+        </div>
+        <div class="encoding-head">
+          <div>JPEG · <span id="encodedBytes">等待编码</span></div>
+          <button type="button" class="chip" id="detailBtn" aria-pressed="false" aria-controls="canvas" disabled>原寸局部</button>
+        </div>
+        <div class="slider-row">
+          <label for="qualityRange">JPEG 质量</label>
+          <input type="range" id="qualityRange" min="5" max="100" step="1" value="82">
+          <output id="qualityOut" for="qualityRange">82%</output>
+        </div>
+        <p id="encodeStatus" role="status" aria-atomic="true"></p>
+        <button type="button" class="btn ghost" id="retryEncode" hidden>重新编码</button>
       </div>
       <p class="stage-note" id="stageNote"></p>
     </section>
@@ -243,7 +285,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
     </section>
   </div>
 
-  <p class="foot">灵感来自 fa 收藏的 Snow Shot 一类截图美化工具（<a href="https://snowshot.top" rel="noreferrer">snowshot.top</a>）所代表的「预设 + 微调」模式；对方许可未核实/未声明。本实验为独立重实现，未使用其代码、素材、截图与文案；舞台界面、预设与渐变均为原创虚构，状态只在页面内存，不联网、不保存、不导出真实图片。</p>
+  <p class="foot">美化预设参考 <a href="https://snowshot.top" target="_blank" rel="noopener noreferrer">Snow Shot</a>（许可未核实），过期任务处理参考 Squoosh（Apache-2.0）。原创虚构画面，不读取屏幕或本地文件。预设与编码结果只保留在当前页。</p>
 </main>
 
 <script>
@@ -251,13 +293,17 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 /* 参数模型：params 是唯一参数源；预设是参数快照。
    isModified、导出尺寸、预览样式全部由 deriveBeautifyState 派生。 */
 const SHOT_W = 1280, SHOT_H = 800;
+function background(id, name, start, middle, end, pivot = 55) {
+  return {id, name, start, middle, end, pivot,
+    css:"linear-gradient(135deg," + start + "," + middle + " " + pivot + "%," + end + ")"};
+}
 const GRADIENTS = [
-  { id:"dusk",   name:"暮橙", css:"linear-gradient(135deg,#f6c177,#e87d6a 55%,#b5658f)" },
-  { id:"lagoon", name:"潟湖", css:"linear-gradient(135deg,#8fd8d2,#4f9fc4 55%,#3e6b9e)" },
-  { id:"moss",   name:"苔原", css:"linear-gradient(135deg,#cfe3a8,#7fae6d 55%,#3f6b52)" },
-  { id:"grape",  name:"葡萄", css:"linear-gradient(135deg,#c9a8e8,#7d6bc4 55%,#463a7d)" },
-  { id:"ink",    name:"墨夜", css:"linear-gradient(135deg,#4a4f5e,#262a33 60%,#14161b)" },
-  { id:"paper",  name:"纸白", css:"linear-gradient(135deg,#fdfbf6,#eee7d8 60%,#ddd2ba)" },
+  background("dusk", "暮橙", "#f6c177", "#e87d6a", "#b5658f"),
+  background("lagoon", "潟湖", "#8fd8d2", "#4f9fc4", "#3e6b9e"),
+  background("moss", "苔原", "#cfe3a8", "#7fae6d", "#3f6b52"),
+  background("grape", "葡萄", "#c9a8e8", "#7d6bc4", "#463a7d"),
+  background("ink", "墨夜", "#4a4f5e", "#262a33", "#14161b", 60),
+  background("paper", "纸白", "#fdfbf6", "#eee7d8", "#ddd2ba", 60),
 ];
 const RATIOS = [
   { id:"auto", name:"自适应", value:null },
@@ -304,9 +350,10 @@ function deriveBeautifyState() {
   const exportSize = { width: exportW, height: exportH };
   /* 阴影：强度 0–100 线性映射到偏移/模糊/不透明度。 */
   const s = p.shadow / 100;
-  const shadowCss = p.shadow === 0 ? "none" :
-    `0 ${Math.round(6 + s * 30)}px ${Math.round(16 + s * 64)}px rgba(18,16,24,${(0.12 + s * 0.34).toFixed(2)})`;
-  return { preset, isModified, gradient, ratio, exportSize, shadowCss };
+  const shadow = { y:Math.round(6 + s * 30), blur:Math.round(16 + s * 64),
+    color:"rgba(18,16,24," + (0.12 + s * 0.34).toFixed(2) + ")" };
+  const shadowCss = p.shadow === 0 ? "none" : `0 ${shadow.y}px ${shadow.blur}px ${shadow.color}`;
+  return { preset, isModified, gradient, ratio, exportSize, shadow, shadowCss };
 }
 
 /* 固定逻辑画布，改变预览栏宽度不应触发虚构界面的二次重排。 */
@@ -319,6 +366,189 @@ function sizePreview() {
   shot.style.width = SHOT_W + "px";
   shot.style.height = SHOT_H + "px";
   shot.style.setProperty("--scale", String(canvas.getBoundingClientRect().width / width));
+}
+
+// 仅绘制本页原创线框。取本页元素的位置与文字，不采集屏幕、别的窗口或本地文件。
+function paintDashboard(ctx) {
+  const shot = $("shot");
+  const bounds = shot.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) throw Error("画布暂不可见");
+  const sx = SHOT_W / bounds.width, sy = SHOT_H / bounds.height;
+  function box(item) {
+    const rect = item.getBoundingClientRect();
+    return [Math.round((rect.left - bounds.left) * sx), Math.round((rect.top - bounds.top) * sy),
+      Math.round(rect.width * sx), Math.round(rect.height * sy)];
+  }
+  function fill(node, color, radius = 0, border = null) {
+    const [x, y, w, h] = box(node);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (border) {
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  const bar = shot.querySelector(".shot-bar"), side = shot.querySelector(".shot-side");
+  fill(bar, "#ece9e1");
+  ctx.fillStyle = "#ddd8cc";
+  ctx.fillRect(0, box(bar)[3] - 2, SHOT_W, 2);
+  ctx.fillRect(box(side)[2] - 2, box(bar)[3], 2, SHOT_H);
+  fill(shot.querySelector(".shot-url"), "#fff", 14, "#ddd8cc");
+  for (const node of shot.querySelectorAll(".dot,.side-ic")) {
+    fill(node, getComputedStyle(node).backgroundColor, node.matches(".dot") ? 11 : 10);
+  }
+  for (const node of shot.querySelectorAll(".stat,.chart")) fill(node, "#fff", 24, "#e4e0d4");
+  for (const node of shot.querySelectorAll(".bar")) {
+    const [, y, , height] = box(node), alt = node.classList.contains("alt");
+    const paint = ctx.createLinearGradient(0, y, 0, y + height);
+    paint.addColorStop(0, alt ? "#7db8e8" : "#e8a04c");
+    paint.addColorStop(1, alt ? "#4f8fc4" : "#d97f36");
+    fill(node, paint, [10, 10, 4, 4]);
+  }
+  ctx.textBaseline = "middle";
+  for (const node of shot.querySelectorAll(".shot-url,.side-item,.shot-h,.shot-sub,.stat b,.stat span")) {
+    const text = node.lastChild, range = document.createRange();
+    range.selectNodeContents(text);
+    const [x, y, , height] = box(range), style = getComputedStyle(node);
+    // .shot-model 以两倍尺寸绘制，外层预览缩放不影响成图字号。
+    ctx.font = style.fontWeight + " " + parseFloat(style.fontSize) * 2 + "px " + style.fontFamily;
+    ctx.fillStyle = style.color;
+    ctx.fillText(text.textContent, x, y + height / 2);
+  }
+}
+
+function paintSource(job) {
+  const surface = $("sourceCanvas"), {width, height} = job.exportSize;
+  surface.width = width;
+  surface.height = height;
+  const ctx = surface.getContext("2d", {alpha:false});
+  if (!ctx) throw Error("无法创建画布");
+  // CSS 135° 渐变线的端点是矩形两个对角在中心斜线上的投影。
+  const delta = (width - height) / 4;
+  const bg = ctx.createLinearGradient(delta, -delta, width - delta, height + delta);
+  bg.addColorStop(0, job.gradient.start);
+  bg.addColorStop(job.gradient.pivot / 100, job.gradient.middle);
+  bg.addColorStop(1, job.gradient.end);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.translate((width - SHOT_W) / 2, (height - SHOT_H) / 2);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, SHOT_W, SHOT_H, job.params.radius);
+  ctx.save();
+  if (job.params.shadow) {
+    ctx.shadowOffsetY = job.shadow.y;
+    ctx.shadowBlur = job.shadow.blur;
+    ctx.shadowColor = job.shadow.color;
+  }
+  ctx.fillStyle = "#f7f5f0";
+  ctx.fill();
+  ctx.restore();
+  ctx.clip();
+  paintDashboard(ctx);
+}
+
+let currentJob = null, paintedKey = null;
+const isCurrent = job => job === currentJob && !job.controller.signal.aborted;
+
+function splitPreview() {
+  const input = $("compareRange"), split = input.valueAsNumber;
+  $("canvas").style.setProperty("--split", split + "%");
+  input.setAttribute("aria-valuetext", "原图 " + split + "%，JPEG " + (100 - split) + "%");
+  $("splitLine").hidden = $("encodedPreview").hidden || split === 0 || split === 100;
+}
+
+function releaseImage(job) {
+  const image = $("encodedPreview");
+  image.hidden = true;
+  image.removeAttribute("src");
+  if (job.url) URL.revokeObjectURL(job.url);
+  job.url = null;
+  splitPreview();
+}
+
+function setEncodingState(phase, message, bytes = null) {
+  const result = $("encodeResult"), readout = $("encodedBytes");
+  result.dataset.state = phase;
+  $("compareRange").disabled = phase !== "ready";
+  $("detailBtn").disabled = $("sourceCanvas").hidden;
+  $("retryEncode").hidden = phase !== "error";
+  if (bytes === null) {
+    delete readout.dataset.bytes;
+    readout.textContent = phase === "error" ? "未生成" : "正在处理";
+  } else {
+    readout.dataset.bytes = String(bytes);
+    readout.textContent = bytes.toLocaleString("zh-CN") + " 字节";
+  }
+  if ($("encodeStatus").textContent !== message) $("encodeStatus").textContent = message;
+}
+
+function failEncoding(job) {
+  if (!isCurrent(job)) return;
+  releaseImage(job);
+  setEncodingState("error", "本地 JPEG 编码或解码失败。原图仍可查看，请调整质量或重新编码。");
+}
+
+async function showEncoded(job, blob) {
+  if (!isCurrent(job)) return;
+  try {
+    if (!blob || blob.size === 0 || blob.type !== "image/jpeg") throw Error("未生成 JPEG");
+    job.url = URL.createObjectURL(blob);
+    const image = $("encodedPreview");
+    image.src = job.url;
+    await image.decode();
+    if (!isCurrent(job)) return;
+    if (image.naturalWidth !== job.exportSize.width || image.naturalHeight !== job.exportSize.height) {
+      throw Error("图像尺寸不匹配");
+    }
+    image.hidden = false;
+    splitPreview();
+    setEncodingState("ready", "质量 " + job.quality + "%，共 " + blob.size.toLocaleString("zh-CN") +
+      " 字节。拖动分界，左侧原图，右侧为解码后的 JPEG。", blob.size);
+  } catch {
+    failEncoding(job);
+  }
+}
+
+function queueEncoding(force = false) {
+  const params = {...state.params}, quality = $("qualityRange").valueAsNumber;
+  const sourceKey = JSON.stringify(params), key = sourceKey + ":" + quality;
+  if (!force && currentJob?.key === key) return;
+  currentJob?.controller.abort();
+  const {exportSize, gradient, shadow} = deriveBeautifyState();
+  const job = {key, params, quality, exportSize, gradient, shadow, controller:new AbortController(), url:null};
+  currentJob = job;
+  $("qualityOut").textContent = quality + "%";
+  $("qualityRange").setAttribute("aria-valuetext", quality + "%");
+  $("sourceCanvas").hidden = paintedKey !== sourceKey;
+  setEncodingState("queued", "正在等待调节结束，暂时显示原图。");
+  const timer = setTimeout(() => {
+    if (!isCurrent(job)) return;
+    if (!$("canvas").getBoundingClientRect().width) {
+      job.waitingForSize = true;
+      setEncodingState("queued", "等待预览区显示后编码。");
+      return;
+    }
+    try {
+      if (paintedKey !== sourceKey) {
+        paintedKey = null;
+        paintSource(job);
+        paintedKey = sourceKey;
+      }
+      $("sourceCanvas").hidden = false;
+      setEncodingState("encoding", "正在本地编码并读取 JPEG。");
+      $("sourceCanvas").toBlob(blob => showEncoded(job, blob), "image/jpeg", quality / 100);
+    } catch {
+      failEncoding(job);
+    }
+  }, 150);
+  // 已交给浏览器的 toBlob 不能强停。取消等待中的调用，并在编码、解码返回后再次核对任务。
+  job.controller.signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    releaseImage(job);
+  }, {once:true});
 }
 
 function render() {
@@ -337,10 +567,10 @@ function render() {
   $("stageTitle").textContent = d.preset ? d.preset.name : "自定义";
   $("modifiedTag").hidden = !d.isModified;
   $("exportReadout").innerHTML =
-    `导出尺寸 <strong>${d.exportSize.width} × ${d.exportSize.height}</strong> px（口径演示）`;
+    `成图尺寸 <strong>${d.exportSize.width} × ${d.exportSize.height}</strong> px`;
   $("stageNote").textContent =
-    `内边距 ${p.padding}px · 圆角 ${p.radius}px · 阴影 ${p.shadow} · 背景「${d.gradient.name}」· 比例 ${d.ratio.name}。` +
-    `导出尺寸由虚构截图 ${SHOT_W}×${SHOT_H} 加双侧内边距、再扩到目标比例派生；本实验不生成真实图片文件。`;
+    `内边距 ${p.padding}px · 圆角 ${p.radius}px · 阴影 ${p.shadow} · 背景「${d.gradient.name}」· 比例 ${d.ratio.name}。`;
+  queueEncoding();
   /* 预设 chips */
   const chips = $("presetChips");
   chips.replaceChildren();
@@ -449,8 +679,20 @@ function savePreset() {
 $("paddingRange").addEventListener("input", (e) => { state.params.padding = Number(e.target.value); render(); });
 $("radiusRange").addEventListener("input", (e) => { state.params.radius = Number(e.target.value); render(); });
 $("shadowRange").addEventListener("input", (e) => { state.params.shadow = Number(e.target.value); render(); });
+$("qualityRange").addEventListener("input", () => queueEncoding());
+$("compareRange").addEventListener("input", splitPreview);
+$("detailBtn").addEventListener("click", () => {
+  const enabled = $("canvas").toggleAttribute("data-detail");
+  $("detailBtn").setAttribute("aria-pressed", String(enabled));
+});
+$("retryEncode").addEventListener("click", () => {
+  $("qualityRange").focus({preventScroll:true});
+  queueEncoding(true);
+});
 $("saveBtn").addEventListener("click", savePreset);
-$("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") savePreset(); });
+$("presetName").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) savePreset();
+});
 $("resetBtn").addEventListener("click", () => applyPreset(state.activePresetId));
 $("copyBtn").addEventListener("click", async () => {
   const d = deriveBeautifyState();
@@ -459,6 +701,7 @@ $("copyBtn").addEventListener("click", async () => {
     modified: d.isModified,
     params: state.params,
     exportSize: d.exportSize,
+    jpegQuality: $("qualityRange").valueAsNumber,
   }, null, 2);
   try {
     await navigator.clipboard.writeText(payload);
@@ -468,9 +711,28 @@ $("copyBtn").addEventListener("click", async () => {
   }
 });
 
+if (window.parent !== window) {
+  const link = document.querySelector(".foot a");
+  link.replaceWith(document.createTextNode(link.textContent));
+}
+window.addEventListener("pagehide", () => {
+  currentJob?.controller.abort();
+  currentJob = null;
+  paintedKey = null;
+  $("sourceCanvas").hidden = true;
+  $("sourceCanvas").width = 0;
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) render();
+});
+splitPreview();
 render();
-if (typeof ResizeObserver === "function") new ResizeObserver(sizePreview).observe($("canvas"));
-else window.addEventListener("resize", sizePreview);
+function resizeStage() {
+  sizePreview();
+  if (currentJob?.waitingForSize && $("canvas").getBoundingClientRect().width) queueEncoding(true);
+}
+if (typeof ResizeObserver === "function") new ResizeObserver(resizeStage).observe($("canvas"));
+else window.addEventListener("resize", resizeStage);
 </script>
 </body>
 </html>

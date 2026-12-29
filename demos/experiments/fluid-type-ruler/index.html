@@ -15,7 +15,7 @@ header{border-bottom:3px solid var(--ink);padding-bottom:16px;align-items:baseli
 h1{font-size:clamp(24px,3.5vw,36px);letter-spacing:-.03em;line-height:1.25}
 h1 span{font:italic 500 1.07em Georgia,serif;color:var(--red)}
 h2,legend{font-size:17px;font-weight:680}
-button,input,select{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:8px 10px;min-height:41px;min-width:0;max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:8px 10px;min-height:44px;min-width:0;max-width:100%}
 button,select{cursor:pointer}
 button{font-weight:580;padding-inline:15px}
 button:hover,select:hover{border-color:var(--ink)}
@@ -57,8 +57,37 @@ code{font:15px/1.7 ui-monospace,monospace;flex:1 1 370px;overflow-wrap:anywhere;
 #copy:hover:not(:disabled){background:var(--red);border-color:var(--red)}
 #copy:disabled{background:var(--sub);cursor:default}
 #status{min-height:1.5em}
+.measurement{border-top:2px solid var(--ink);padding-top:22px;margin-top:12px}
+.measurement h2{font-size:clamp(20px,3vw,26px);line-height:1.3;margin-bottom:6px}
+.measure-grid{display:grid;grid-template-columns:clamp(230px,29vw,264px) minmax(0,1fr);gap:24px clamp(22px,3vw,34px);margin-top:20px}
+.measure-grid>*{min-width:0}
+.measure-grid label{font-weight:620}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+.presets button{padding:6px 10px;font-size:14px}
+.presets button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--field)}
+.presets button:hover{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.presets button:active{background:var(--red);color:var(--field)}
+#mixed-text{width:100%;display:block;font-size:16px;line-height:1.5;resize:vertical;tab-size:4;overflow-wrap:anywhere;border-color:var(--sub)}
+#mixed-text:hover{border-color:var(--ink)}
+#mixed-text:disabled{cursor:not-allowed;opacity:.6}
+#column-width-value,.metrics strong,#actual-width{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#column-width-value{font-size:16px;font-weight:600}
+#measure-stage{max-height:288px;overflow:auto;border-block:1px solid var(--line);padding:16px 10px;background:var(--field)}
+#mixed-sample{max-width:100%;font-size:18px;line-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;box-shadow:inset -1px 0 var(--line)}
+.metrics{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.metrics th,.metrics td{padding:6px 0;text-align:right;font-weight:400}
+.metrics th:first-child{text-align:left}
+.metrics thead{color:var(--sub)}
+.metrics strong{font-size:16px}
+.metrics tbody tr:first-child{color:var(--red)}
+.metrics tbody tr+tr{border-top:1px solid var(--line)}
+#measure-delta{font-weight:650;margin-bottom:4px}
+#measure-note{font-size:14px;color:var(--sub)}
 @media(max-width:715px){
  .workspace{grid-template-columns:minmax(0,1fr);gap:22px;margin:18px 0}
+ .measure-grid{grid-template-columns:minmax(0,1fr);row-gap:12px}
+ #mixed-text{height:104px}
+ #mixed-text+.tools{margin-top:12px}
  #sample{min-height:125px}
  .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
  #error,.foot{grid-column:1/-1}
@@ -115,6 +144,39 @@ code{font:15px/1.7 ui-monospace,monospace;flex:1 1 370px;overflow-wrap:anywhere;
 </div>
 <div class="out"><code id="css" tabindex="0"></code><button id="copy">复制 CSS</button></div>
 <p id="status" role="status"></p>
+<section class="measurement" aria-labelledby="measure-heading">
+  <h2 id="measure-heading">混排与换行</h2>
+  <p class="note">拖动栏宽，观察同一段文字要占几行。正文沿用上方字体，固定字号 18 px、行高 28 px。</p>
+  <div class="measure-grid">
+    <div>
+      <label for="mixed-text">试排正文</label>
+      <div class="presets" role="group" aria-label="替换试排正文">
+        <button type="button" data-preset="mixed" aria-pressed="true">中英混排</button>
+        <button type="button" data-preset="long" aria-pressed="false">超长单词</button>
+        <button type="button" data-preset="emoji" aria-pressed="false">表情与换行</button>
+      </div>
+      <textarea id="mixed-text" rows="5" maxlength="600" spellcheck="false">周六 14:30，去看「风与形」展。入口在 West Hall B2，步行约 850 m。门票 ¥48.00，凭预约码 A-017 入场。</textarea>
+      <div class="tools"><label for="column-width">目标栏宽</label><output id="column-width-value" for="column-width"></output></div>
+      <input id="column-width" type="range" min="144" max="680" value="420" step="1">
+    </div>
+    <div>
+      <div class="readout"><span>实际栏宽</span><span><strong id="actual-width">—</strong> px</span></div>
+      <div id="measure-stage" tabindex="0" role="region" aria-label="正文试排">
+        <p id="mixed-sample" data-face="serif"></p>
+        <p id="empty-note" class="note" hidden>输入文字或选择一组样文。</p>
+      </div>
+      <table class="metrics" aria-label="浏览器排版与估算对照">
+        <thead><tr><th scope="col">测量方式</th><th scope="col">行数</th><th scope="col">高度（px）</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">浏览器实测</th><td><strong id="actual-lines">—</strong></td><td><strong id="actual-height">—</strong></td></tr>
+          <tr><th scope="row">Canvas 估算</th><td><strong id="estimated-lines">—</strong></td><td><strong id="estimated-height">—</strong></td></tr>
+        </tbody>
+      </table>
+      <p id="measure-delta" role="status"></p>
+      <p id="measure-note"></p>
+    </div>
+  </div>
+</section>
 </main>
 <script>
 'use strict';
@@ -172,6 +234,8 @@ function render(){
 $('reset').onclick=()=>{
   for(const input of document.querySelectorAll('input'))input.value=input.defaultValue;
   $('face').selectedIndex=0;render();
+  mixed.value=mixed.defaultValue;
+  updateParagraph();
 };
 $('copy').onclick=async()=>{
   const turn=++copyTurn;
@@ -188,6 +252,148 @@ $('copy').onclick=async()=>{
 };
 for(const input of [...fields,$('width'),$('text'),$('face')])input.addEventListener('input',render);
 render();
+
+// 正文试排隔离栏宽的影响。估算只接收文本、字体和可用宽度，不使用浏览器实测高度。
+const mixed=$('mixed-text'),column=$('column-width'),sample=$('mixed-sample');
+const texts={
+  mixed:mixed.defaultValue,
+  long:'资料编号 ExhibitionArchiveTypographyAndLetterSpacing2026WestHallB2ReservationA017。请保留完整编号，方便离线核对。',
+  emoji:'展厅导览 👩🏽‍🎨  Studio 03\n\n15:00 见！带上相机 📷，再去看「雨后的城市」🌦️。'
+};
+const presets=document.querySelectorAll('[data-preset]');
+const pixels=value=>String(+value.toFixed(2));
+let context,graphemes,cache,frame;
+try{
+  context=document.createElement('canvas').getContext('2d');
+  graphemes=new Intl.Segmenter('zh-CN',{granularity:'grapheme'});
+}catch{ /* 保留实际排版和原有 CSS 标尺。 */ }
+
+function prepareWords(text,font){
+  if(cache?.text===text&&cache.font===font)return cache;
+  context.font=font;
+  const widths=new Map();
+  function advance(token){
+    if(!widths.has(token))widths.set(token,context.measureText(token).width);
+    const size=widths.get(token);
+    if(!Number.isFinite(size)||size<0)throw Error('无法读取字宽');
+    return size;
+  }
+  const space=advance(' ');
+  if(!space)throw Error('无法读取空格宽度');
+  // pre-wrap 段落末尾的换行结束当前行，不额外生成一行。
+  const rows=text.split('\n');
+  if(!rows.at(-1))rows.pop();
+  const paragraphs=rows.map(row=>{
+    const tokens=[];
+    let word='';
+    function flush(){
+      if(!word)return;
+      tokens.push({width:advance(word),parts:Array.from(word,advance)});
+      word='';
+    }
+    for(const {segment} of graphemes.segment(row)){
+      if(/^[A-Za-z0-9_]$/.test(segment)){word+=segment;continue;}
+      flush();
+      tokens.push({width:advance(segment),space:segment===' ',tab:segment==='\t'});
+    }
+    flush();
+    return tokens;
+  });
+  cache={text,font,paragraphs,tabSize:space*4};
+  return cache;
+}
+function estimateLines(text,style,width){
+  if(!text)return 0;
+  if(!context||!graphemes)return null;
+  const font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+  const {paragraphs,tabSize}=prepareWords(text,font);
+  let count=0;
+  for(const tokens of paragraphs){
+    count++;
+    let used=0;
+    function place(size){
+      if(used>0&&used+size>width){count++;used=0;}
+      used+=size;
+    }
+    for(const token of tokens){
+      if(token.tab)used=(Math.floor(used/tabSize)+1)*tabSize;
+      else if(token.space)used+=token.width;
+      else if(token.parts&&token.width>width){
+        if(used>0){count++;used=0;}
+        for(const size of token.parts)place(size);
+      }else place(token.width);
+    }
+  }
+  return count;
+}
+function countDomLines(bounds,lineHeight){
+  if(!bounds.height)return 0;
+  // 同一行的回退字体、双向文本会产生多个矩形。按行中心归并，空白行从无内边距的段落盒补足。
+  const physicalRows=Math.round(bounds.height/lineHeight);
+  const range=document.createRange();
+  if(!range.getClientRects)return physicalRows;
+  range.selectNodeContents(sample);
+  const lines=new Set();
+  for(const rect of range.getClientRects()){
+    if(rect.height>0)lines.add(Math.floor((rect.top+rect.height/2-bounds.top)/lineHeight));
+  }
+  return Math.max(lines.size,physicalRows);
+}
+function measure(){
+  frame=null;
+  const bounds=sample.getBoundingClientRect();
+  if(!bounds.width)return;
+  const style=getComputedStyle(sample),lineHeight=parseFloat(style.lineHeight);
+  const actual=countDomLines(bounds,lineHeight);
+  let estimate=null;
+  try{estimate=estimateLines(sample.textContent,style,bounds.width);}
+  catch{cache=null;}
+  const capped=bounds.width<column.valueAsNumber;
+  const height=estimate===null?null:estimate*lineHeight;
+  $('actual-width').textContent=pixels(bounds.width);
+  $('actual-lines').textContent=actual;
+  $('actual-height').textContent=pixels(bounds.height);
+  $('estimated-lines').textContent=estimate??'—';
+  $('estimated-height').textContent=height===null?'—':pixels(height);
+  const difference=height===null?null:height-bounds.height;
+  const delta=difference===null?'仅显示浏览器实测':
+    !sample.textContent?'暂无正文':
+    Math.abs(difference)<0.01?'两种高度相同':
+    '估算比实测'+(difference>0?'高':'低')+' '+pixels(Math.abs(difference))+' px';
+  const summary='实测 '+actual+' 行，'+pixels(bounds.height)+' px。'+delta+'。';
+  if($('measure-delta').textContent!==summary)$('measure-delta').textContent=summary;
+  $('measure-note').textContent=(capped?'栏宽已按可用空间收窄。':'')+
+    (estimate===null?'当前环境无法测量字宽或分割字素。':'估算按英文单词和字素换行。标点位置、字体回退可能改变实际断行。');
+}
+function queueMeasure(){
+  if(frame==null)frame=requestAnimationFrame(measure);
+}
+function updateParagraph(){
+  const value=mixed.value.replace(/\r\n?/g,'\n');
+  if(sample.textContent!==value){
+    sample.textContent=value;
+    $('measure-stage').scrollTop=0;
+  }
+  $('empty-note').hidden=!!value;
+  sample.dataset.face=$('face').value;
+  sample.style.width=column.value+'px';
+  $('column-width-value').textContent=column.value+' px';
+  column.setAttribute('aria-valuetext',column.value+' 像素');
+  for(const button of presets)button.setAttribute('aria-pressed',String(value===texts[button.dataset.preset]));
+  queueMeasure();
+}
+for(const button of presets)button.addEventListener('click',()=>{
+  mixed.value=texts[button.dataset.preset];
+  updateParagraph();
+});
+for(const control of [mixed,column,$('face')])control.addEventListener('input',updateParagraph);
+function refreshMetrics(){cache=null;queueMeasure();}
+if(typeof ResizeObserver==='function')new ResizeObserver(queueMeasure).observe(sample);
+window.addEventListener('resize',refreshMetrics);
+document.fonts?.ready?.then(refreshMetrics,refreshMetrics);
+document.fonts?.addEventListener?.('loadingdone',refreshMetrics);
+document.fonts?.addEventListener?.('loadingerror',refreshMetrics);
+updateParagraph();
 </script>
 </body>
 </html>

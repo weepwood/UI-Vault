@@ -45,6 +45,24 @@ test('相关导航优先按家族登记顺序跨分类推荐，之后同分类�
   assert.deepEqual(relatedNavigationAssets(before,items),[context,current,after]);
 });
 
+test('配套案例在预览中双向直达，不改变家族归属或带出私有版本',()=>{
+  for(const [left,right] of [
+    ['file-selection-queue','job-recovery-panel'],
+    ['compare-slider-lab','screenshot-beautify-lab'],
+    ['design-vocabulary','design-resource-library']
+  ]){
+    for(const [id,other] of [[left,right],[right,left]]){
+      const current=byId.get(id),target=byId.get(other);
+      assert.equal(relatedNavigationAssets(current,assets)[0]?.id,other);
+      assert.ok(!relatedComponentAssets(current,assets).includes(target));
+      for(const flag of ['privateSnapshot','privateLive']){
+        assert.deepEqual(relatedNavigationAssets(current,[current,{...target,[flag]:true}]),[]);
+        assert.deepEqual(relatedNavigationAssets({...current,[flag]:true},assets),[]);
+      }
+    }
+  }
+});
+
 test('相关导航最多八项，未登记家族也可使用，候选不足时不混入私有资产或其他分类',()=>{
   const current={id:'pagination-lab',type:'component'};
   const family={id:'animated-pagination',type:'effect'};

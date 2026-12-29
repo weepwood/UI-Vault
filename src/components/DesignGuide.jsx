@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { downloadSourceText, isPrivateSourceAsset, readSourceText, safeSourcePath } from '../../assets/core/source-files.js';
 import { resolveAsset } from '../../assets/core/render.js';
 import { Icon } from './Icon.jsx';
@@ -7,22 +7,22 @@ import { Icon } from './Icon.jsx';
 const guideCache = new Map();
 const MAX_CACHED_GUIDES = 12;
 const INLINE = /(\*\*[^*]+\*\*|\u0060[^\u0060]+\u0060|\[[^\]]+\]\(https:\/\/[^)\s]+\))/g;
-function Inline({ text }) {
+function Inline({ text, plain = false }) {
     return <>{String(text).split(INLINE).map((part, index) => {
             if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
-                return <strong key={index}>{part.slice(2, -2)}</strong>;
+                return plain ? part.slice(2, -2) : <strong key={index}>{part.slice(2, -2)}</strong>;
             if (part.charCodeAt(0) === 96 && part.charCodeAt(part.length - 1) === 96)
-                return <code key={index}>{part.slice(1, -1)}</code>;
+                return plain ? part.slice(1, -1) : <code key={index}>{part.slice(1, -1)}</code>;
             const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/);
             if (link && link[1] !== undefined && link[2] !== undefined)
-                return <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
+                return plain ? link[1] : <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
             return <React.Fragment key={index}>{part}</React.Fragment>;
         })}</>;
 }
 const HEADER = /^(#{1,6})\s+(.+)$/;
 const LIST = /^\s*(?:[-*+]|\d+\.)\s+(.+)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,})\s*$/;
-const FENCE = /^(`{3,})([^`]*)$/;
+const FENCE = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
 function tableCells(line) { return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(s => s.trim()); }
 function isTableRule(line) { return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.includes('-'); }
 function startsBlock(line) {
@@ -30,9 +30,37 @@ function startsBlock(line) {
     return !value || HEADER.test(value) || LIST.test(value) || RULE.test(value) ||
         FENCE.test(value) || value.startsWith('|') || value.startsWith('>');
 }
+// 使用真实按钮和局部滚动，避免锚点改写工作台的分享地址、历史或外层滚动位置。
+function moveInGuide(event) {
+    const button = event.currentTarget;
+    const target = button.ownerDocument.getElementById(button.getAttribute('aria-controls') || '');
+    if (!target || !button.closest('.design-guide-markdown')?.contains(target))
+        return;
+    const toc = target.closest('details');
+    if (toc)
+        toc.open = true;
+    target.focus({ preventScroll: true });
+    const pane = target.closest('.design-guide-pane');
+    if (!pane)
+        return;
+    const rect = target.getBoundingClientRect(), start = toc?.getBoundingClientRect().top;
+    // 回到前几项时同时露出目录标题，长目录的后半段则直接对准对应按钮。
+    const top = start !== undefined && rect.bottom - start <= pane.clientHeight - 24 ? start : rect.top;
+    pane.scrollTop = Math.max(0, pane.scrollTop + top - pane.getBoundingClientRect().top - pane.clientTop - 12);
+}
 export function MarkdownGuide({ text }) {
-    const lines = String(text).replace(/\r\n?/g, '\n').split('\n'), content = [];
-    let i = 0;
+    const prefix = useId();
+    const article = useRef(null);
+    useLayoutEffect(() => {
+        const pane = article.current?.closest('.design-guide-pane');
+        if (pane) {
+            pane.scrollTop = 0;
+            pane.scrollLeft = 0;
+        }
+    }, [text]);
+    const source = String(text).replace(/\r\n?/g, '\n');
+    const lines = source.split('\n'), content = [], sections = [];
+    let i = 0, tocSlot = 0;
     while (i < lines.length) {
         const line = (lines[i] ?? '').trim();
         if (!line) {
@@ -44,7 +72,7 @@ export function MarkdownGuide({ text }) {
             const language = fence[2]?.trim(), start = ++i, code = [];
             while (i < lines.length) {
                 const body = lines[i++] ?? '', closing = body.trim();
-                if (closing.length >= fence[1].length && /^`+$/.test(closing))
+                if (closing.length >= fence[1].length && closing[0] === fence[1][0] && /^(`+|~+)$/.test(closing))
                     break;
                 code.push(body);
             }
@@ -54,7 +82,15 @@ export function MarkdownGuide({ text }) {
         const heading = line.match(HEADER);
         if (heading) {
             const level = Math.min((heading[1] ?? '').length, 4);
-            content.push(React.createElement('h' + level, { key: i }, <Inline text={heading[2]}/>));
+            if (level === 1 && !content.length)
+                tocSlot = 1;
+            // 在渲染器识别标题时保留位置。代码块、引用、表格内的文本都不会再次解析。
+            if (level === 2 || level === 3) {
+                sections.push({ id: prefix + '-section-' + i, level, title: heading[2] ?? '', slot: content.length });
+                content.push(null);
+            }
+            else
+                content.push(React.createElement('h' + level, { key: i }, <Inline text={heading[2]}/>));
             i++;
             continue;
         }
@@ -102,7 +138,26 @@ export function MarkdownGuide({ text }) {
         }
         content.push(<p key={key}><Inline text={paragraph.join(' ')}/></p>);
     }
-    return <article className="design-guide-markdown">{content}</article>;
+    const showToc = sections.length >= 4 && source.trim().length >= 900;
+    for (const { id, level, title, slot } of sections) {
+        const heading = React.createElement(level === 2 ? 'h2' : 'h3', { key: id, id: showToc ? id : undefined, tabIndex: showToc ? -1 : undefined }, <Inline text={title}/>);
+        content[slot] = showToc ? <div key={id} className="guide-section-heading">
+      {heading}
+      <button type="button" aria-controls={id + '-entry'} onClick={moveInGuide}>回到目录</button>
+    </div> : heading;
+    }
+    if (showToc)
+        content.splice(tocSlot, 0, <nav key="toc" className="guide-toc" aria-labelledby={prefix + '-toc'}>
+      <details open={sections.length <= 8}>
+        <summary id={prefix + '-toc'}>本页目录 <span>{sections.length} 节</span></summary>
+        <ol>{sections.map(({ id, level, title }, index) => <li key={id} data-level={level}>
+          <button type="button" id={id + '-entry'} aria-controls={id} onClick={moveInGuide}>
+            <span>{index + 1}.</span><span><Inline text={title} plain/></span>
+          </button>
+        </li>)}</ol>
+      </details>
+    </nav>);
+    return <article ref={article} className="design-guide-markdown">{content}</article>;
 }
 export function DesignGuide({ asset, onCopyText, notify }) {
     const path = asset?.designGuidePath;
@@ -167,7 +222,7 @@ export function DesignGuide({ asset, onCopyText, notify }) {
         {url && <a href={url} target="_blank" rel="noopener noreferrer"><Icon name="external-link"/>查看归档文件</a>}
       </div>
     </div>
-    {ready ? <MarkdownGuide text={text}/> : status === 'error'
+    {ready ? <MarkdownGuide key={assetId + ':' + url} text={text}/> : status === 'error'
             ? <div className="design-guide-state" role="alert"><strong>暂时无法读取设计指南</strong>
         <p>可能是网络中断或 UI-Vault 尚未发布此文件。{url ? attempt?.error : '未登记有效的公开 Markdown 路径。'}</p>
         {url && <button type="button" onClick={() => setRetry(n => n + 1)}>重试加载</button>}

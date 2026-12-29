@@ -95,10 +95,28 @@ export function relatedComponentAssets<T extends FamilyAssetRef>(asset:FamilyAss
 interface RelatedAssetRef extends FamilyAssetRef {type:string;privateLive?:boolean}
 const RELATED_LIMIT=8;
 
-// 弹窗的「相关实现」只列出登记的家族。预览下方另用同分类补足，按目录顺序从当前项向后循环一次。
+// 同一个任务的两个环节可以互相跳转，仍分别保留各自的组件家族和目录位置。
+const companions=new Map<string,string>();
+for(const [left,right] of [
+  ['file-selection-queue','job-recovery-panel'],
+  ['compare-slider-lab','screenshot-beautify-lab'],
+  ['design-vocabulary','design-resource-library']
+] as const){
+  companions.set(left,right);
+  companions.set(right,left);
+}
+export function companionIdOf(asset:RelatedAssetRef):string|undefined{
+  return asset.privateSnapshot||asset.privateLive?undefined:companions.get(asset.id);
+}
+
+// 预览优先展示配套案例，再列同家族实现，按目录顺序用同分类补足。弹窗只列家族。
 export function relatedNavigationAssets<T extends RelatedAssetRef>(asset:RelatedAssetRef|null|undefined,assets:readonly T[]):T[]{
   if(!asset||asset.privateSnapshot||asset.privateLive)return [];
-  const related=relatedComponentAssets(asset,assets).filter(item=>!item.privateLive).slice(0,RELATED_LIMIT);
+  const companionId=companionIdOf(asset);
+  const companion=companionId&&assets.find(item=>item.id===companionId&&item.type===asset.type&&!item.privateSnapshot&&!item.privateLive);
+  const related=relatedComponentAssets(asset,assets).filter(item=>!item.privateLive&&item.id!==companionId);
+  if(companion)related.unshift(companion);
+  if(related.length>RELATED_LIMIT)related.length=RELATED_LIMIT;
   const seen=new Set([asset.id,...related.map(item=>item.id)]);
   const start=assets.findIndex(item=>item.id===asset.id)+1;
   for(let i=0;i<assets.length&&related.length<RELATED_LIMIT;i++){

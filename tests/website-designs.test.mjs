@@ -116,3 +116,75 @@ test('W32 越界指南没有归档链接、下载或远程请求',async t=>{
   assert.ok(get('.design-guide-toolbar button:nth-child(2)').disabled);
   assert.deepEqual(requests,[]);
 });
+
+test('长指南用正文标题生成目录，往返聚焦同名章节时只滚动指南且复制保留原文',async t=>{
+  const markdown=['# 使用指南','## **示例**','甲'.repeat(920),
+    '````md','## 围栏内','```','### 仍在围栏内','````',
+    '### `示例`','~~~md `标题`','## 波浪线围栏内','~~~','> ## 引文',
+    '## [参考](https://example.org/guide)','#### 四级','## <img src=x>'].join('\r\n');
+  const item=exampleAsset('guide-long',{designGuidePath:'demos/guide-long/DESIGN.md'});
+  const {window,document,get,all,find,click,watchPreview}=await mountLibrary(t,{
+    items:[item],fetchFile:()=>new Response(markdown)
+  });
+  const checkPreview=watchPreview(),copy=t.mock.method(window.navigator.clipboard,'writeText',async()=>{});
+  await click('#preview-info');
+  await click('#tab-design-guide');
+  const pane=get('#dialog-design-guide'),entries=all('.guide-toc button');
+  assert.equal(entries.length,4);
+  assert.equal(new Set(entries.map(b=>b.getAttribute('aria-controls'))).size,4);
+  assert.equal(find('.guide-toc a'),null);
+  assert.equal(find('.design-guide-markdown img'),null);
+  assert.equal(get('.design-guide-markdown h2 a').textContent,'参考');
+  assert.deepEqual(entries.map(b=>b.lastElementChild.textContent),['示例','示例','参考','<img src=x>']);
+  assert.ok(get('.guide-toc details').open);
+  const entry=entries[1],heading=document.getElementById(entry.getAttribute('aria-controls'));
+  assert.equal(heading.tagName,'H3');
+  assert.equal(heading.tabIndex,-1);
+  const {href}=window.location,{length}=window.history,main=get('#main');
+  main.scrollTop=73;
+  // happy-dom 不排版。构造弹窗内的目标位置，单独核对焦点和滚动容器。
+  t.mock.method(heading,'getBoundingClientRect',()=>new window.DOMRect(0,500,300,30));
+  entry.focus();
+  await click('.guide-toc li:nth-child(2) button');
+  assert.ok(document.activeElement===heading);
+  assert.ok(pane.scrollTop>0);
+  const reading=pane.scrollTop;
+  t.mock.method(entry,'getBoundingClientRect',()=>new window.DOMRect(0,-200,200,36));
+  await act(async()=>heading.nextElementSibling.click());
+  assert.ok(document.activeElement===entry);
+  assert.ok(pane.scrollTop<reading);
+  assert.equal(main.scrollTop,73);
+  assert.equal(window.location.href,href);
+  assert.equal(window.history.length,length);
+  await click('.design-guide-toolbar button:first-child');
+  assert.equal(copy.mock.calls.at(-1).arguments[0],markdown);
+  checkPreview();
+});
+
+test('指南换资产后滚动归零，短文、章节不足和未闭合围栏不产生额外导航',async t=>{
+  const sections=['## 目的','## 操作','### 参数','## 反例'];
+  const guides={
+    many:['# 长文','甲'.repeat(950),...Array.from({length:10},(_,i)=>'## 章节 '+i)].join('\n'),
+    brief:['# 速查',...sections].join('\n'),
+    few:['# 附录','乙'.repeat(950),...sections.slice(0,3),'```md','## 此行仍是代码'].join('\n')
+  };
+  const items=Object.keys(guides).map(id=>exampleAsset(id,{designGuidePath:'demos/guide-switch/'+id+'.md'}));
+  const {get,find,click}=await mountLibrary(t,{items,fetchFile:({path})=>new Response(guides[path.split('/').at(-1).slice(0,-3)])});
+  for(const id of Object.keys(guides)){
+    await click('[data-open="'+id+'"]');
+    await click('#preview-info');
+    await click('#tab-design-guide');
+    const pane=get('#dialog-design-guide');
+    assert.equal(pane.scrollTop,0);
+    assert.ok(get('.design-guide-markdown h1').textContent);
+    if(id==='many'){
+      assert.equal(get('.guide-toc details').open,false);
+      pane.scrollTop=400;
+    }else{
+      assert.equal(find('.guide-toc'),null);
+      assert.equal(find('.guide-section-heading'),null);
+      if(id==='few')assert.match(get('.guide-code').textContent,/此行仍是代码/);
+    }
+    await click('#dialog-close');
+  }
+});

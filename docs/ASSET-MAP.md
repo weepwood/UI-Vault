@@ -15,6 +15,10 @@
 | 精确呈现金额 | 金额变化、NumberFlow | 在[多语言金额变化](../demos/curated/amount-transition-lab/DESIGN.md)中切换地区和币种，改变报价时观察符号与小数位 |
 | 多选后保持相对顺序 | 多选排序、Batch Reorder | 在[素材清单](../demos/curated/batch-reorder-lab/DESIGN.md)里把 B、D 放到 E 后，分别用键盘和指针试一次 |
 | 决定是否执行 AI 提议 | 工具调用、Agent Approval | 在[封面改名](../demos/curated/agent-approval-lab/DESIGN.md)中拒绝一个方案，或模拟部分失败后仅重试第二项 |
+| 估算正文会占多少行 | 混排测量、Pretext | 在[流式字号标尺](../demos/experiments/fluid-type-ruler/DESIGN.md)中固定字号、收窄正文栏，对照浏览器的实际行数和高度 |
+| 只接收部分文件 | 部分接收、LocalSend | 在[文件队列](../demos/components/file-selection-queue/DESIGN.md)中模拟邀请和撤回，再到[任务恢复](../demos/components/job-recovery-panel/DESIGN.md)选「部分接收」，检查只有已选文件会进入任务。两页使用同一组样例，各自独立运行 |
+| 看清减小图片的代价 | 图片压缩、Squoosh | 在[对比滑杆](../demos/curated/compare-slider-lab/DESIGN.md)里选择「图片压缩」，比较输出字节数与灯塔边缘，再到[截图美化](../demos/curated/screenshot-beautify-lab/DESIGN.md)检查文字细节 |
+| 从设计问题找到规范 | 设计词汇库、设计资源索引 | 从[多行文本截断](../demos/experiments/design-vocabulary/DESIGN.md)或[输入法选词误提交](../demos/experiments/design-resource-library/DESIGN.md)出发。在「项目说明 / 源码」中打开 Design.md，可从「本页目录」直达参数和反例 |
 | 看相同用途的不同做法 | 网格特效、图标坞、验证码输入、选座（任选其一） | 打开详情的「相关实现」，比较行为及来源 |
 | 区分输入建议和选择 | 自动补全、Autocomplete 或 Autosuggest | 能提交任意词时看[搜索建议](../demos/curated/search-suggest-lab/DESIGN.md)，只接受列表值时看[限定单选](../demos/components/combobox-search/DESIGN.md)，要执行动作时看[命令面板](../demos/curated/command-palette/DESIGN.md) |
 | 选择数字反馈 | 入场计数、计数 动画中断、逐位翻牌 | 对照[一次进入](../demos/components/animated-counter/DESIGN.md)、[连续改变目标](../demos/curated/count-up-lab/DESIGN.md)和[逐位进借位](../demos/curated/flip-counter-lab/DESIGN.md)的终值与中断处理 |
@@ -28,12 +32,16 @@
 
 **分类**决定浏览入口，**组件家族**连接相同用途的实现，**交互机制**描述具体行为，**交付能力**说明能拿到什么。比如点阵背景登记在界面组件，互动网格登记在动效实验，两者能通过「网格特效」一起找到。想跨分类时先清空当前分类或使用全局搜索。来源、许可、参数和评审状态按各自 ID 保留。
 
+预览下方的「相关组件」会把文件接收与重试、图片对比与截图美化、设计词汇与资源索引分别列为「配套案例」。这些入口能双向跳转，保留各自的家族、收藏与来源。切换时不传递输入内容。
+
+长指南的目录参考 [Starlight 的章节导航](https://github.com/withastro/starlight/blob/ea2fd28b3ee3bba3ae4b55409af02d993ab7be8b/packages/starlight/src/components/TableOfContents.astro#L7)。正文至少 900 个字符且含至少 4 个二、三级标题时，Design.md 标签页会列出章节。超过 8 节时默认折叠。选中标题后按「回到目录」，焦点返回对应条目。带井号的代码示例留在代码块内，页面分享地址保持不变。
+
 ## 读懂目录
 
 - 86 个来源项目，564 条公开资产，480 项本地、84 项外部。默认收起时，空收藏且未选中备选的目录展示 420 行。57 个组件家族覆盖 168 项，18 个视觉主题覆盖 51 项，共 75 组。另有 345 个独立入口。
 - 原始类型中，界面组件 304、动效实验 62、布局模板 28、独立 Demo 9、视觉风格 58、设计风格 37、设计资源 5、设计参考 61。精选是跨类型集合，251 项均为草稿，不另计入总数。
 - 精确标题、预览入口、单个本地入口文件字节三项比对均未发现重复。结果不涵盖相似视觉、依赖目录、URL 跳转或外站内容。相似项先做关联，只有核对指南、实现差异和许可后才考虑按主题收拢。
-- 480 项本地资产均已登记 `designGuidePath`。其中 49 个原版在复制 AI 参考时附带专项行为约束与建议验收场景。此统计只反映已登记的内容，不表明已通过浏览器验收。
+- 480 项本地资产均已登记 `designGuidePath`。其中 53 个原版在复制 AI 参考时附带专项行为约束与建议验收场景。此统计只反映已登记的内容，不表明已通过浏览器验收。
 - 两个历史入口有明确用途，保留 [旧玻璃演示](GLASS-MATERIAL-LAB.md) 和 [风格导入记录](WEBSITE-DESIGNS.md)。未登记为当前预览不能作为删除依据。
 
 ### 复用时先看什么

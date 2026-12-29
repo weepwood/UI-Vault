@@ -1812,12 +1812,10 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 
 ### 201. 在线对比滑杆（compare-slider-lab）
 
-- 来源与授权：通用技法，无单一上游组件；本实验由 UI-Vault 独立实现，登记在 ui-vault 项目下，代码原创、双版本场景为本地 SVG 绘制、无外部图片。立项前已盘点 compare 类资产全库为空，是真缺口。
-- 文件：`demos/curated/compare-slider-lab/index.html`，设计说明同目录 `DESIGN.md`。
-- 能力：pos 唯一状态，clip-path 裁剪、把手、标签显隐与读数由 dispPos 同源派生（亚帧级逼近不表演滑行）；双版本共用构图坐标换色板、锚点严丝合缝；全域按下即拖、把手 slider 键盘步进；版本对切换不重置 pos。
-- 精调优先点：同景纪律（差异只许来自版本变量）；输入宽容（把手只是广告）；自动摆动不做。
-- 授权边界：状态只在页面内存，不联网、不保存。
-- 日期与批次：2026-12-09 第十四批新增（替换原重复选题）；curationStage 为 draft，待人工评审；已做无头渲染核查（零控制台错误）。
+- [对比滑杆演示](../demos/curated/compare-slider-lab/index.html)和[设计指南](../demos/curated/compare-slider-lab/DESIGN.md)保留晴日、雪后和昼夜场景。拖动、方向键和首尾键都控制同一条分割线。切换场景后分割线保留原位置。
+- 选择「图片压缩」，把灯塔栏杆放大两倍，在相同位置比较原图和浏览器实际解码的 JPEG 或 WebP。对照同尺寸 PNG 的字节数，输出较大时也显示增幅。
+- 旧任务失效的处理参考 [Squoosh](https://github.com/GoogleChromeLabs/squoosh/blob/e8d35e0fb66eb16eff6fe8fc773eabcbb7128de3/src/client/lazy-app/Compress/index.tsx#L658)。快速调节时取消等待中的编码，只允许最新任务显示结果。可继续在[截图美化](../demos/curated/screenshot-beautify-lab/DESIGN.md)中比较文字和界面细节。
+- 2026-12-09 第十四批收录，2026-12-30 补充压缩对比。SVG 与灯塔画面均为本仓原创，处理仅在本地进行。维持 `draft`，新增交互待浏览器评审。
 
 ### 202. 在线引导巡演（guided-tour-lab）
 
@@ -1913,10 +1911,9 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 
 - 来源与授权：灵感来自 fa 收藏的 Snow Shot（[snowshot.top](https://snowshot.top)）一类截图美化工具所代表的「预设 + 微调」模式；对方许可未核实/未声明，原站无可登记的 GitHub 仓库，登记在 `ui-vault` 项目下。只根据效果概念独立重实现，未打开或参考对方的具体实现、素材、截图与文案；虚构界面线框、预设、渐变与状态模型均为本实验原创。
 - 文件：`demos/curated/screenshot-beautify-lab/index.html`，设计说明同目录 `DESIGN.md`。
-- 能力：`state.params`（内边距/圆角/阴影/渐变/比例）唯一参数源，成图预览、导出尺寸读数与参数说明全部由 `deriveBeautifyState` 派生；五组内置预设整组套用，微调后与活动预设逐字段比对派生「已修改」标记（微调回原值自动消失）；可命名保存本地预设，空名/重名拒绝并计数，删除活动预设时标记回落、参数保留；导出尺寸按 1280×800 逻辑截图加双侧内边距、只扩不裁到目标比例派生，标注口径演示、不做真实图片导出；减少动效关预览过渡。
-- 精调优先点：竖版比例下预览内边距占比与导出像素口径的一致性；阴影线性映射高强度段是否过重；渐变库是否需要纯色与角度调节。
-- 授权边界：界面与数据为本地虚构原创，状态只在页面内存，不联网、不保存、不导出真实图片。
-- 日期与批次：2026-12-11 链式收录第 7 轮新增（Snow Shot 截图美化模式）；curationStage 为 draft，待人工评审。
+- 五组内置预设与自存预设共用内边距、圆角、阴影、渐变和比例五个参数。`deriveBeautifyState` 根据当前值计算「已修改」状态和画布尺寸。以 1280 × 800 的虚构界面为基准，加上双侧内边距后只扩不裁。
+- 调低 JPEG 质量，查看实际编码字节数和局部原尺寸图，再改变留白与比例。观察文字轮廓与渐变色带的变化。连续修改时旧结果应当失效，处理方式参考 [Squoosh](https://github.com/GoogleChromeLabs/squoosh/blob/e8d35e0fb66eb16eff6fe8fc773eabcbb7128de3/src/client/lazy-app/Compress/index.tsx#L658)。
+- 2026-12-11 链式收录第 7 轮新增，2026-12-30 补充本地编码预览。只处理本页原创画面，不读取屏幕、上传或下载文件。维持 `draft`，新增交互待浏览器评审。
 
 ### 213. 在线等距图标（isometric-icon-lab）
 

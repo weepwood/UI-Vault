@@ -26,10 +26,40 @@ async def prepare_clock(page, asset_id):
     if asset_id in {
         "drop-upload-lab", "search-suggest-lab", "animated-counter", "count-up-lab",
         "flip-counter-lab", "alert-dialog-lab", "contextual-empty-states", "job-recovery-panel",
-        "amount-transition-lab", "agent-approval-lab",
+        "amount-transition-lab", "agent-approval-lab", "file-selection-queue",
     }:
         await page.clock.install(time=1_700_000_000)
         await page.clock.pause_at(1_700_000_060)
+
+
+async def observe_encodings(page):
+    """Record native encoder results and allow one callback to be delivered out of order."""
+    await page.add_init_script("""(() => {
+        const encode = HTMLCanvasElement.prototype.toBlob;
+        const probe = window.__encodingProbe = {outputs: {}};
+        const latest = new Map();
+        HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+            if (this.id !== 'sourceCanvas') return encode.apply(this, arguments);
+            const hold = probe.hold, request = Symbol();
+            probe.hold = false;
+            latest.set(type, request);
+            delete probe.outputs[type];
+            return encode.call(this, blob => {
+                if (blob && latest.get(type) === request) probe.outputs[blob.type] = [blob.size, quality];
+                if (!hold) return callback(blob);
+                probe.release = (fail = false) => {
+                    delete probe.release;
+                    return callback(fail ? null : blob);
+                };
+            }, type, quality);
+        };
+    })()""")
+
+
+async def hold_encoding(page, action):
+    await page.evaluate("window.__encodingProbe.hold = true")
+    await action()
+    await page.wait_for_function("typeof window.__encodingProbe.release === 'function'", timeout=10000)
 
 
 async def audit(origin, paths, executable):
@@ -48,6 +78,8 @@ async def audit(origin, paths, executable):
                 result = {"id": path.parent.name, "errors": errors}
                 try:
                     await prepare_clock(page, path.parent.name)
+                    if path.parent.name in {"compare-slider-lab", "screenshot-beautify-lab"}:
+                        await observe_encodings(page)
                     response = await page.goto(origin + path.relative_to(ROOT).as_posix(), wait_until="load", timeout=15000)
                     result["http"] = response.status if response else None
                     result.update(await page.evaluate("""() => ({
@@ -832,6 +864,242 @@ async def audit(origin, paths, executable):
                             "succeeded": 3, "failed": 0, "stopped": 0, "notStarted": 0, "attempts": 4,
                         }, summary
                         result["interaction"] = "approval required/rejection/stop/double submit/log position/partial retry/summary only"
+                    elif path.parent.name == "compare-slider-lab":
+                        panel = page.locator("#compressionPanel")
+                        handle = page.locator("#compareHandle")
+                        quality = page.locator("#qualityRange")
+                        source = page.locator("#layerTop #sourceCanvas")
+                        decoded = page.locator("#layerBottom #resultCanvas")
+
+                        async def check_compression(mime, percent):
+                            await expect(panel).to_have_attribute("data-state", "ready", timeout=10000)
+                            await expect(panel).to_have_attribute("data-format", mime)
+                            await expect(panel).to_have_attribute("data-quality", str(percent))
+                            outputs = await page.evaluate("window.__encodingProbe.outputs")
+                            original = outputs["image/png"][0]
+                            size, requested = outputs[mime]
+                            assert original > 0 and size > 0 and requested == percent / 100, outputs
+                            await expect(panel).to_have_attribute("data-original-bytes", str(original))
+                            await expect(panel).to_have_attribute("data-output-bytes", str(size))
+                            await expect(page.locator("#outputBytes")).to_have_text(f"{size:,} B")
+                            delta = "减少" if size < original else "增加" if size > original else "相同"
+                            await expect(page.locator("#sizeChange")).to_contain_text(delta)
+                            await expect(decoded).to_be_visible()
+                            return size
+
+                        await expect(page.locator("#pairSnow")).to_have_attribute("aria-pressed", "true")
+                        await page.locator("#pairCompression").click()
+                        low = await check_compression("image/jpeg", 24)
+                        for canvas in (source, decoded):
+                            await expect(canvas).to_have_js_property("width", 760)
+                            await expect(canvas).to_have_js_property("height", 360)
+                        await handle.press("Home")
+                        await handle.press("Shift+ArrowRight")
+                        await expect(handle).to_have_attribute("aria-valuenow", "10")
+                        assert await page.locator("#layerTop").evaluate("el => el.style.clipPath.includes('90%')")
+                        initial = await source.bounding_box()
+                        await page.locator("#detailZoom").click()
+                        zoomed = await source.bounding_box()
+                        assert initial and zoomed and abs(zoomed["width"] - initial["width"] * 2) < 1
+                        assert await decoded.bounding_box() == zoomed
+                        await quality.fill("90")
+                        high = await check_compression("image/jpeg", 90)
+                        assert high != low
+                        await hold_encoding(page, lambda: quality.fill("60"))
+                        await expect(panel).to_have_attribute("data-state", "pending")
+                        await expect(decoded).to_be_hidden()
+                        await expect(page.locator("#outputBytes")).to_have_text("—")
+                        await page.locator("#formatWebp").click()
+                        await check_compression("image/webp", 60)
+                        # Release a late JPEG failure after a successful WebP decode.
+                        await page.evaluate("window.__encodingProbe.release(true)")
+                        await check_compression("image/webp", 60)
+                        # Let the native decode finish, but switch scenes before the bitmap reaches the demo.
+                        await page.evaluate("""() => {
+                            const decode = window.createImageBitmap;
+                            window.createImageBitmap = async (...args) => {
+                                window.createImageBitmap = decode;
+                                const bitmap = await decode.apply(window, args);
+                                return new Promise(resolve => {
+                                    window.__encodingProbe.resume = () => {
+                                        delete window.__encodingProbe.resume;
+                                        resolve(bitmap);
+                                    };
+                                });
+                            };
+                        }""")
+                        await page.locator("#formatJpeg").click()
+                        await page.wait_for_function("typeof window.__encodingProbe.resume === 'function'", timeout=10000)
+                        await page.locator("#pairNight").click()
+                        await page.evaluate("window.__encodingProbe.resume()")
+                        await expect(panel).to_be_hidden()
+                        await expect(panel).to_have_attribute("data-state", "idle")
+                        await expect(page.locator("#statPair")).to_have_text("昼/夜")
+                        await expect(page.locator("#compareStage svg")).to_have_count(2)
+                        await expect(handle).to_have_attribute("aria-valuenow", "10")
+                        await page.locator("#pairCompression").click()
+                        await check_compression("image/jpeg", 60)
+                        await hold_encoding(page, page.locator("#formatWebp").click)
+                        await page.evaluate("window.__encodingProbe.release(true)")
+                        await check_compression("image/jpeg", 60)
+                        await expect(page.locator("#encodeStatus")).to_contain_text("已改用 JPEG")
+                        result["interaction"] = "JPEG/WebP native bytes/quality/keyboard split/aligned zoom/stale failure/late decode/format fallback"
+                    elif path.parent.name == "screenshot-beautify-lab":
+                        panel = page.locator("#encodeResult")
+                        source = page.locator("#sourceCanvas")
+                        preview = page.locator("#encodedPreview")
+                        quality = page.locator("#qualityRange")
+                        split = page.locator("#compareRange")
+                        byte_count = page.locator("#encodedBytes")
+
+                        async def check_preview(percent):
+                            await expect(panel).to_have_attribute("data-state", "ready", timeout=10000)
+                            await expect(preview).to_be_visible()
+                            width, height = await source.evaluate("canvas => [canvas.width, canvas.height]")
+                            await expect(page.locator("#exportReadout strong")).to_have_text(f"{width} × {height}")
+                            await expect(preview).to_have_js_property("naturalWidth", width)
+                            await expect(preview).to_have_js_property("naturalHeight", height)
+                            size, requested = await page.evaluate("window.__encodingProbe.outputs['image/jpeg']")
+                            assert size > 0 and requested == percent / 100
+                            await expect(byte_count).to_have_attribute("data-bytes", str(size))
+                            await expect(page.locator("#encodeStatus")).to_contain_text(f"质量 {percent}%")
+                            return size
+
+                        high = await check_preview(82)
+                        await quality.press("Home")
+                        low = await check_preview(5)
+                        assert high != low
+                        await page.locator("#detailBtn").click()
+                        for layer in (source, preview):
+                            await expect(layer).to_have_css("object-fit", "none")
+                        await split.press("End")
+                        await expect(page.locator("#splitLine")).to_be_hidden()
+                        await split.fill("40")
+                        await expect(page.locator("#splitLine")).to_be_visible()
+                        await expect(split).to_have_attribute("aria-valuetext", "原图 40%，JPEG 60%")
+                        await hold_encoding(page, lambda: quality.fill("45"))
+                        await expect(preview).to_be_hidden()
+                        await expect(split).to_be_disabled()
+                        assert await byte_count.get_attribute("data-bytes") is None
+                        await page.locator("#presetChips button").filter(has_text="极简留白").click()
+                        await page.locator("#ratioChips button").filter(has_text="1 : 1").click()
+                        await quality.fill("75")
+                        await check_preview(75)
+                        await expect(page.locator("#exportReadout strong")).to_have_text("1600 × 1600")
+                        current = await preview.get_attribute("src")
+                        assert current and current.startswith("blob:")
+                        await page.evaluate("window.__encodingProbe.release()")
+                        await expect(preview).to_have_attribute("src", current)
+                        await check_preview(75)
+                        await hold_encoding(page, lambda: quality.fill("55"))
+                        await page.evaluate("window.__encodingProbe.release(true)")
+                        await expect(panel).to_have_attribute("data-state", "error")
+                        await expect(source).to_be_visible()
+                        await expect(preview).to_be_hidden()
+                        await expect(split).to_be_disabled()
+                        await expect(page.locator("#paddingRange")).to_be_enabled()
+                        await page.locator("#retryEncode").click()
+                        await check_preview(55)
+                        await expect(split).to_be_enabled()
+                        result["interaction"] = "JPEG bytes/rendered dimensions/detail/split/rapid preset and ratio/stale result/failure and retry"
+                    elif path.parent.name == "fluid-type-ruler":
+                        mixed = page.locator("#mixed-text")
+                        sample = page.locator("#mixed-sample")
+                        column = page.locator("#column-width")
+                        actual = page.locator("#actual-lines")
+                        estimate = page.locator("#estimated-lines")
+                        await expect(page.locator("#actual-width")).to_have_text("420")
+                        await expect(sample).to_have_text(await mixed.input_value())
+                        await expect(page.locator("#css")).to_contain_text("clamp(")
+                        await page.locator("#face").select_option("sans")
+                        for selector in ("#sample", "#mixed-sample"):
+                            await expect(page.locator(selector)).to_have_attribute("data-face", "sans")
+                        await mixed.fill("A")
+                        await expect(actual).to_have_text("1")
+                        await mixed.fill("A\n\nB")
+                        await expect(actual).to_have_text("3")
+                        await expect(estimate).to_have_text("3")
+                        await expect(page.locator("#actual-height")).to_have_text("84")
+                        await expect(page.locator("#estimated-height")).to_have_text("84")
+                        await mixed.fill("")
+                        for selector in ("#actual-lines", "#estimated-lines", "#actual-height", "#estimated-height"):
+                            await expect(page.locator(selector)).to_have_text("0")
+                        await page.locator("button[data-preset=long]").click()
+                        await expect(actual).not_to_have_text("0")
+                        wide_lines = int(await actual.inner_text())
+                        await column.press("Home")
+                        await expect(page.locator("#actual-width")).to_have_text("144")
+                        lines = int(await actual.inner_text())
+                        assert lines > wide_lines > 0
+                        assert await sample.evaluate("""(el, lines) => {
+                            const box = el.getBoundingClientRect();
+                            return box.width === 144 && box.height === lines * 28 &&
+                                   el.scrollWidth <= el.clientWidth + 1;
+                        }""", lines)
+                        await expect(page.locator("#actual-height")).to_have_text(str(lines * 28))
+                        estimated_lines = int(await estimate.inner_text())
+                        assert estimated_lines > 0
+                        await expect(page.locator("#estimated-height")).to_have_text(str(estimated_lines * 28))
+                        await page.locator("#reset").click()
+                        await expect(page.locator("#actual-width")).to_have_text("420")
+                        await expect(sample).to_have_attribute("data-face", "serif")
+                        await expect(page.locator("button[data-preset=mixed]")).to_have_attribute("aria-pressed", "true")
+                        await page.add_init_script("Object.defineProperty(Intl, 'Segmenter', {value: undefined})")
+                        await page.reload(wait_until="load")
+                        await expect(page.locator("#measure-delta")).to_contain_text("仅显示浏览器实测")
+                        await expect(estimate).to_have_text("—")
+                        assert int(await actual.inner_text()) > 0
+                        result["interaction"] = "mixed script/font/blank lines/empty/long word reflow/measured height/reset/DOM-only fallback"
+                    elif path.parent.name == "file-selection-queue":
+                        invitation = page.locator("#receive")
+                        choices = page.locator("#receive-files button[data-file]")
+                        selected = page.locator("#receive-files button[aria-pressed=true]")
+                        stages = page.locator("#receive-files .file-stage")
+                        accept = page.locator("#receive-accept")
+                        reset = page.locator("#receive-reset")
+                        await page.locator("#demo").click()
+                        await expect(page.locator("#queue li")).to_have_count(3)
+                        await expect(page.locator("#queue .error")).to_have_count(2)
+                        await expect(selected).to_have_count(2)
+                        await page.locator("#receive-toggle").click()
+                        await expect(selected).to_have_count(4)
+                        await page.locator("#receive-toggle").click()
+                        await expect(selected).to_have_count(0)
+                        await expect(accept).to_be_disabled()
+                        await choices.nth(1).press("Space")
+                        await expect(page.locator("#receive-count")).to_contain_text("1 / 4 项 · 12 KiB")
+                        await accept.click()
+                        await expect(invitation).to_have_attribute("data-state", "receiving")
+                        await expect(stages).to_have_text(["已跳过", "等回执", "已跳过", "已跳过"])
+                        await page.locator("#receive-withdraw").click()
+                        await page.clock.run_for(6100)
+                        await expect(invitation).to_have_attribute("data-state", "withdrawn")
+                        await expect(stages).to_have_text(["未接收"] * 4)
+                        await reset.click()
+                        await expect(choices.first).to_be_focused()
+                        await page.locator("#receive-decline").click()
+                        await expect(invitation).to_have_attribute("data-state", "declined")
+                        await expect(selected).to_have_count(0)
+                        await reset.click()
+                        await accept.click()
+                        await page.clock.run_for(2000)
+                        await reset.click()
+                        await choices.nth(2).click()
+                        await accept.click()
+                        # The previous receipt is due before the new one. It cannot complete this invitation.
+                        await page.clock.run_for(4100)
+                        await expect(invitation).to_have_attribute("data-state", "receiving")
+                        await page.clock.run_for(2000)
+                        await expect(invitation).to_have_attribute("data-state", "received")
+                        await expect(stages).to_have_text(["已接收", "已跳过", "已跳过", "已跳过"])
+                        await reset.click()
+                        await accept.click()
+                        await page.locator("#receive-complete").click()
+                        await expect(stages).to_have_text(["已接收", "已跳过", "已接收", "已跳过"])
+                        assert await selected.evaluate_all("nodes => nodes.map(el => el.dataset.file)") == ["颜色.json", "图标清单.svg"]
+                        await expect(page.locator("#queue li")).to_have_count(3)
+                        await expect(page.locator("#notice")).to_contain_text("1 项通过，2 项未通过")
+                        result["interaction"] = "independent preflight/subset/empty/refusal/withdrawal/stale receipt after reset/manual receipt"
                     elif path.parent.name == "job-recovery-panel":
                         run = page.locator("#run")
                         files = page.locator("#files li")
@@ -865,7 +1133,40 @@ async def audit(origin, paths, executable):
                             await expect(page.locator("#history-entries")).to_contain_text("图标清单.svg · 首次导出超时，已确认未生成文件。重试成功")
                             if denied:
                                 await expect(page.locator("#history-entries")).to_contain_text("缺少导出权限")
-                        result["interaction"] = "processed vs succeeded/timeout-only retry/permission denial/history/reset"
+                        scope = page.locator("#receipt-scope")
+                        await page.locator("#reset").click()
+                        await scope.select_option("partial")
+                        excluded = page.locator("#files li[data-state=excluded] .name")
+                        skipped_names = ["组件说明.md", "暗色主题.css"]
+                        await expect(excluded).to_have_text(skipped_names)
+                        await expect(page.locator("#progress")).to_have_js_property("max", 2)
+                        await run.click()
+                        await expect(scope).to_be_disabled()
+                        await page.clock.run_for(1200)
+                        await expect(page.locator("#phase")).to_have_text("部分失败")
+                        await expect(page.locator("#progress")).to_have_js_property("value", 2)
+                        await expect(page.locator("#files li[data-state=done] .name")).to_have_text(["颜色.json"])
+                        await expect(page.locator("#files li[data-state=failed] .name")).to_have_text(["图标清单.svg"])
+                        await run.click()
+                        await expect(page.locator("#files li[data-state=working] .name")).to_have_text(["图标清单.svg"])
+                        await expect(excluded).to_have_text(skipped_names)
+                        await page.clock.run_for(600)
+                        await expect(page.locator("#phase")).to_have_text("全部完成")
+                        await expect(page.locator("#job-succeeded")).to_have_text("2")
+                        await expect(page.locator("#history-count")).to_have_text("1")
+                        await expect(excluded).to_have_text(skipped_names)
+                        await page.locator("#reset").click()
+                        await expect(scope).to_have_value("local")
+                        for option, phase in (("declined", "已拒绝"), ("withdrawn", "已撤回")):
+                            await scope.select_option(option)
+                            await expect(page.locator("#phase")).to_have_text(phase)
+                            await expect(page.locator("#summary")).to_contain_text("未创建任务")
+                            await expect(run).to_have_attribute("aria-disabled", "true")
+                            await expect(page.locator("#files")).to_be_hidden()
+                            await expect(page.locator("#batch-result")).to_be_hidden()
+                            await expect(page.locator("#history")).to_be_hidden()
+                        await scope.select_option("partial")
+                        result["interaction"] = "processed vs succeeded/timeout-only retry/permission denial/history/reset/partial receipt/refusal/withdrawal"
                     elif path.parent.name == "notification-center-lab":
                         row=page.locator('[data-id=n1]')
                         check=row.locator("input")
@@ -1481,7 +1782,11 @@ async def audit(origin, paths, executable):
                         await expect(current).to_have_text("1")
                         await expect(page.locator(".rec")).to_have_count(10)
                         result["interaction"] = "jump/clamp/invalid/keyboard-focus/anchor/reset"
-                    if path.parent.name in {"amount-transition-lab", "batch-reorder-lab", "agent-approval-lab"}:
+                    if path.parent.name in {
+                        "amount-transition-lab", "batch-reorder-lab", "agent-approval-lab",
+                        "fluid-type-ruler", "file-selection-queue", "job-recovery-panel",
+                        "compare-slider-lab", "screenshot-beautify-lab",
+                    }:
                         await page.set_viewport_size({"width": 320, "height": 844})
                         narrow = await page.evaluate("""async () => {
                             await document.fonts.ready;
@@ -1514,9 +1819,10 @@ def main():
         "combobox-search", "action-swap-button", "calendar-picker", "date-range-picker",
         "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion",
         "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail",
-        "animated-counter", "color-picker-pro", "job-recovery-panel",
+        "animated-counter", "color-picker-pro", "job-recovery-panel", "file-selection-queue",
     ))
     paths.append(ROOT / "demos/experiments/contextual-empty-states/index.html")
+    paths.append(ROOT / "demos/experiments/fluid-type-ruler/index.html")
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()

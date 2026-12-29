@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>任务进度与失败重试 · UI Vault</title>
 <style>
-/* TUNING 暖纸色与深绿强调沿用下方变量。窄屏三项计数上下对齐，单项回执间隔由 step 控制。 */
+/* TUNING 暖纸色与深绿强调沿用下方变量。440px 内三项计数上下对齐。receivedNames 决定部分接收的样本，step 控制单项回执间隔。 */
 :root{
  color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
  --background:light-dark(#f1f0e9,#1a1e1c);--surface:light-dark(#fdfdf8,#242a27);--ink:light-dark(#212922,#f2f4ed);
@@ -14,6 +14,7 @@
  --warning-bg:light-dark(#faeae0,#452e24);--sheet-shadow:0 14px 35px light-dark(#26372813,#0003);
 }
 *{box-sizing:border-box}body{background:var(--background);color:var(--ink);margin:0}
+[hidden]{display:none!important}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,5vw,54px) 0}
 h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,35px);line-height:1.18;letter-spacing:-.032em;margin:8px 0}
 .kicker,.figure,.count{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.05em}
@@ -47,7 +48,15 @@ li:is([data-state="failed"],[data-state="blocked"]) .row-status{color:var(--warn
 li:is([data-state="failed"],[data-state="blocked"]) .row-status::before{border-radius:1px;transform:rotate(45deg)}
 .footer{padding:16px clamp(16px,4vw,26px);border-top:1px solid var(--line)}
 .summary{flex:1 1 240px}.note{margin-top:12px}
-.scenario,.history{font-size:13px;color:var(--subtle)}
+.scenario,.history,.receipt,.receipt-note{font-size:13px;color:var(--subtle)}
+.receipt{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px}
+.receipt select{min-height:44px;min-width:0;max-width:100%;border:1px solid var(--subtle);border-radius:8px;background:var(--surface);color:var(--ink);padding:5px 10px;font:inherit;font-size:16px;cursor:pointer}
+.receipt select:enabled:hover{background:var(--soft);border-color:var(--accent)}
+.receipt select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.receipt select:disabled{cursor:not-allowed;color:var(--subtle);border-color:var(--line);background:var(--soft);opacity:1}
+.receipt-note{margin-top:12px}
+li[data-state="excluded"]{color:var(--subtle)}
+li[data-state="excluded"] .row-status::before{height:0;border-width:1px 0 0;border-radius:0}
 .scenario{display:flex;gap:8px;align-items:center;min-height:44px;width:fit-content;cursor:pointer}
 .scenario input{accent-color:var(--accent);width:17px;height:17px;flex:none;margin:0;cursor:pointer}
 .scenario:has(input:disabled),.scenario input:disabled{cursor:not-allowed}
@@ -102,10 +111,22 @@ button[aria-disabled=true]{cursor:not-allowed;transition:opacity 220ms}
 <section class="card" id="job" aria-labelledby="job-title">
  <div class="head">
   <div class="headline"><h2 id="job-title">导出设计资产</h2><span id="phase" class="badge" aria-hidden="true"></span></div>
-  <div class="metrics"><label id="progress-label" for="progress">已处理文件</label><span class="count" id="count" aria-hidden="true"></span></div>
-  <progress class="progress" id="progress" aria-labelledby="progress-label" value="0" max="4"></progress>
-  <dl class="totals" aria-label="批次结果"><div><dt>已成功</dt><dd id="job-succeeded">0</dd></div><div><dt>待重试</dt><dd id="job-failed">0</dd></div><div><dt>需授权</dt><dd id="job-blocked">0</dd></div></dl>
+  <div class="receipt">
+   <label for="receipt-scope">文件来源</label>
+   <select id="receipt-scope">
+    <option value="local">本地文件 · 4 项</option>
+    <option value="partial">部分接收 · 2 项</option>
+    <option value="declined">接收方已拒绝</option>
+    <option value="withdrawn">发送方已撤回</option>
+   </select>
+  </div>
+  <div id="batch-result">
+   <div class="metrics"><label id="progress-label" for="progress">已处理文件</label><span class="count" id="count" aria-hidden="true"></span></div>
+   <progress class="progress" id="progress" aria-labelledby="progress-label" value="0" max="4"></progress>
+   <dl class="totals" aria-label="批次结果"><div><dt>已成功</dt><dd id="job-succeeded">0</dd></div><div><dt>待重试</dt><dd id="job-failed">0</dd></div><div><dt>需授权</dt><dd id="job-blocked">0</dd></div></dl>
+  </div>
   <label class="scenario" for="simulate-denied"><input type="checkbox" id="simulate-denied">同时模拟「暗色主题.css」无导出权限</label>
+  <p class="receipt-note" id="receipt-note" hidden>只导出已接收的颜色和图标清单。另两项未选择，不计入进度或重试。</p>
  </div>
  <ul id="files" aria-label="文件结果"></ul>
  <div class="footer">
@@ -117,12 +138,15 @@ button[aria-disabled=true]{cursor:not-allowed;transition:opacity 220ms}
   <div id="history-entries"></div>
  </details>
 </section>
-<p class="note">离线模拟。图标清单首次导出会超时。重试后仍可展开失败记录，重置示例会清空记录。全程不写入或上传文件。</p>
+<p class="note">离线模拟，不读取或传输文件。图标清单首次导出会超时。重置示例可清空记录，重新选择文件来源。</p>
 </main>
 <script>
 const get=id=>document.getElementById(id);
 const card=get('job'),progress=get('progress'),phase=get('phase'),count=get('count'),summary=get('summary'),run=get('run');
 const denied=get('simulate-denied'),historyPanel=get('history'),failures=new Map();
+const receipt=get('receipt-scope');
+// 与文件选择示例共用同一组示意名称，两个独立页面不交换数据。
+const receivedNames=new Set(['颜色.json','图标清单.svg']);
 const rows=['颜色.json','组件说明.md','图标清单.svg','暗色主题.css'].map((name,i)=>{
  const row=document.createElement('li');
  const index=document.createElement('span');index.className='figure';index.textContent=String(i+1).padStart(2,'0');index.setAttribute('aria-hidden','true');
@@ -130,8 +154,8 @@ const rows=['颜色.json','组件说明.md','图标清单.svg','暗色主题.css
  const status=document.createElement('span');status.className='row-status';row.append(index,label,status);get('files').append(row);
  return {row,status,name};
 });
-const labels={queued:'待处理',working:'处理中',failed:'失败 · 暂时超时',blocked:'失败 · 需授权',done:'已导出'};
-const phases={ready:'等待开始',running:'正在导出',retrying:'正在重试',partial:'部分失败',blocked:'需授权',done:'全部完成'};
+const labels={queued:'待处理',working:'处理中',failed:'失败 · 暂时超时',blocked:'失败 · 需授权',done:'已导出',excluded:'未选择'};
+const phases={ready:'等待开始',running:'正在导出',retrying:'正在重试',partial:'部分失败',blocked:'需授权',done:'全部完成',declined:'已拒绝',withdrawn:'已撤回'};
 let states,mode,timer,generation=0;
 function recordFailure(index,reason){
  const entry=document.createElement('p');
@@ -147,11 +171,18 @@ function render(){
  const complete=states.filter(s=>s==='done').length,failed=states.filter(s=>s==='failed').length;
  const blocked=states.filter(s=>s==='blocked').length;
  const processed=complete+failed+blocked;
+ const total=states.filter(s=>s!=='excluded').length;
+ const received=receipt.value==='partial';
+ receipt.disabled=total>0&&mode!=='ready';
+ get('receipt-note').hidden=!received;
+ get('batch-result').hidden=get('files').hidden=!total;
+ denied.parentElement.hidden=receipt.value!=='local';
  get('job-succeeded').textContent=complete;get('job-failed').textContent=failed;
  get('job-blocked').textContent=blocked;get('job-blocked').dataset.active=String(blocked>0);
  card.dataset.state=mode;phase.textContent=phases[mode];
- progress.value=processed;count.textContent=processed+' / '+rows.length;
- progress.setAttribute('aria-valuetext','已处理 '+processed+' 个，共 '+rows.length+' 个，已成功 '+complete+' 个');
+ if(total)progress.max=total;
+ progress.value=processed;count.textContent=processed+' / '+total;
+ progress.setAttribute('aria-valuetext','已处理 '+processed+' 个，共 '+total+' 个，已成功 '+complete+' 个');
  rows.forEach(({row,status},index)=>{
   const state=states[index];
   if(row.dataset.state===state)return;
@@ -160,25 +191,33 @@ function render(){
   const outcome=failures.get(index);
   if(outcome)outcome.textContent={failed:'可重试',blocked:'需向管理员申请权限',working:'正在重试',done:'重试成功'}[state];
  });
- denied.disabled=mode!=='ready';
+ denied.disabled=mode!=='ready'||receipt.value!=='local';
  run.setAttribute('aria-disabled',String(mode!=='ready'&&mode!=='partial'));
- run.textContent={ready:'开始导出',running:'正在导出…',retrying:'正在重试…',partial:blocked?'仅重试超时项':'仅重试失败项',blocked:'无可重试项',done:'导出已完成'}[mode];
+ run.textContent=total?{ready:'开始导出',running:'正在导出…',retrying:'正在重试…',partial:blocked?'仅重试超时项':'仅重试失败项',blocked:'无可重试项',done:'导出已完成'}[mode]:'无可导出文件';
  const text={
-  ready:'等待开始。共 '+rows.length+' 个文件。',
+  ready:received?'只处理已接收的 '+total+' 个文件。':'等待开始。共 '+total+' 个文件。',
+  declined:'接收方已拒绝邀请，未创建任务。请切换文件来源。',
+  withdrawn:'发送方已撤回邀请，未创建任务。请等待新的邀请或切换文件来源。',
   running:'正在导出，请稍候。',
   retrying:'正在重试图标清单，已导出的文件不受影响。',
   partial:'已处理 '+processed+' 个，成功 '+complete+' 个，'+failed+' 个超时可重试'+(blocked?'，'+blocked+' 个需授权':'')+'。',
   blocked:'成功 '+complete+' 个。请向管理员申请暗色主题的导出权限。',
-  done:complete+' 个文件全部导出。'
+  done:received?'已接收的 '+complete+' 个文件全部导出。':complete+' 个文件全部导出。'
  }[mode];
  if(summary.textContent!==text)summary.textContent=text;
+}
+function chooseScope(){
+ const scope=receipt.value;
+ denied.checked=false;
+ states=rows.map(({name})=>scope==='local'||(scope==='partial'&&receivedNames.has(name))?'queued':'excluded');
+ mode=states.includes('queued')?'ready':scope;
+ render();
 }
 function reset(){
  generation++;clearTimeout(timer);
  failures.clear();historyPanel.open=false;historyPanel.hidden=true;
  get('history-entries').replaceChildren();get('history-count').textContent='0';
- denied.checked=false;
- states=rows.map(()=>'queued');mode='ready';render();
+ receipt.value='local';chooseScope();
 }
 function start(){
  if(mode!=='ready'&&mode!=='partial')return;
@@ -203,6 +242,7 @@ function start(){
  step();
 }
 run.addEventListener('click',start);
+receipt.addEventListener('change',()=>{if(!receipt.disabled)chooseScope();});
 get('reset').addEventListener('click',reset);
 reset();
 </script>

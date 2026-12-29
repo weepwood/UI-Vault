@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>对比滑杆 · 分割位置状态、裁剪派生与双路输入口径</title>
+<title>对比滑杆 · 同景换色与图片压缩实测</title>
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
@@ -13,18 +13,19 @@
    位置口径：pos（0–1）是唯一状态；上层裁剪 = clip-path: inset(0 (1−pos)×100% 0 0)，把手 left = pos，
    两者同源派生、不单独存。输入双路：舞台任意处指针按下即拖（不必瞄准把手，把手只是位置的广告），
    把手本体可聚焦、←/→ 步进（1%、Shift 10%）——瞄不准把手不是用户的错，输入面要宽容。
-   跟随口径：呈现位置 dispPos 向 pos 轻逼近（ease 0.35，近乎直达但不跳变）；跳点输入（点舞台右侧）
-   时 pos 直达、dispPos 一帧内追上，禁止长距离滑行表演——对比工具求即时，滑行只许藏在亚帧级。
+   跟随口径：拖动时 dispPos 向 pos 逼近（系数 0.35），点击、松手和键盘输入立即定位。静止后停止请求帧。
    标注口径：左右上角固定标签（晴日 / 雪后）随分割显隐（标签在被裁掉的一侧时淡出，由 pos 与标签位派生）；
-   中线把手带双向箭头符号；舞台底部有位置刻度读数（百分比），与左侧读数同源。
-   参数口径：初始位置可调（20%–80% 预设按钮三档）、版本对可切换（晴日/雪后、昼/夜——同景重绘，
+   中线把手带双向箭头符号，控制区显示左图占比和分割线距左边的像素数。
+   参数口径：初始位置可调（25%、50%、75%）、版本对可切换（晴日/雪后、昼/夜、图片压缩，
    切换只换绘制不换 pos）；暂停不适用于本实验（无时钟动画），自动摆动明确不做（对比是用户驱动的检查动作）。
    读数口径：当前 pos 百分比、把手像素位、累计拖动次数（按下到抬起计一次）在读数区呈现，均可核对。
    减少动效口径：dispPos 直达 pos（本就近乎直达，差异仅亚帧）；CSS 侧 @media (prefers-reduced-motion: reduce)
    关掉标签淡入淡出过渡。
    与 lens-lab 的区别：放大镜是局部放大看细节；对比滑杆是全局分版本看差异，一个查「是什么」、一个查「差在哪」。
    与 parallax-gallery 的区别：对方三层异速造景深；本实验两层同位只裁剪，层间没有相对运动。
-   数据边界：双版本场景为本地 CSS/SVG 绘制，状态只在页面内存，不联网、不保存、无外部图片。 */
+   压缩实测：760×360 原创灯塔图，两侧对齐同一像素坐标。原图编码 PNG 作为体积基准，右图为实际解码结果。
+   JPEG / WebP，质量 1–100，等待 150ms 才提交编码。分割位置和两倍放大只影响显示，不触发编码。
+   数据边界：场景为本地 SVG / Canvas 绘制，状态只在页面内存，不联网、不保存、无外部图片。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -33,7 +34,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
 @media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
@@ -67,11 +68,33 @@ button:focus-visible,.handle:focus-visible{outline:2px solid;outline-color:var(-
 .stage{position:relative;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
 .layer{position:absolute;inset:0}
 .layer svg{display:block;width:100%;height:100%}
+.stage.compression{height:auto;aspect-ratio:760/360;box-sizing:content-box;background:var(--soft)}
+.layer canvas{display:block;width:100%;height:100%;transform-origin:58% 46%}
+.stage.compression.enlarged canvas{transform:scale(2)}
+.stage.compression #layerBottom{background:repeating-linear-gradient(135deg,var(--soft) 0 7px,#f6f7f9 7px 14px)}
+.compression-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#qualityRange{accent-color:var(--accent);min-width:80px;height:44px;flex:1;cursor:pointer}
+#qualityRange:enabled:hover{outline:1px solid var(--accent);outline-offset:2px}
+#qualityRange:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#qualityRange:disabled{opacity:.6;cursor:not-allowed}
+#qualityValue{min-width:3ch}
+.bytes{margin:10px 0 6px;background:var(--bg);border-radius:8px;padding:10px 12px;display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.bytes dt{font-size:13px;color:var(--muted)}
+.bytes dd{margin:0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#encodeStatus{margin:8px 0;min-height:1.55em;font-variant-numeric:tabular-nums}
+#compressionPanel[data-state="error"] #encodeStatus{color:#9e3729}
+#retryEncoding{margin-bottom:10px}
+@media(max-width:500px){
+  .bytes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bytes div:last-child{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+  .compression-options button.act{padding-inline:9px}
+}
 .tag{position:absolute;top:12px;z-index:4;background:rgba(16,24,32,.62);color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;transition:opacity 200ms ease;pointer-events:none}
 .tag.left{left:12px}.tag.right{right:12px}
 .handle{position:absolute;top:0;bottom:0;width:44px;z-index:5;cursor:ew-resize}
 .handle::before{content:"";position:absolute;inset:0 auto 0 clamp(1.5px,var(--line-x,50%),100% - 1.5px);transform:translateX(-50%);width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .handle .knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:15px;color:#333;font-weight:800}
+.handle:focus-visible .knob{outline:3px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 6px #fff}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -82,13 +105,13 @@ footer a{color:var(--accent)}
 </head>
 <body>
 <main>
-  <h1>对比滑杆 · 分割位置状态、裁剪派生与双路输入口径</h1>
-  <p class="sub">前后对比（before/after）通用技法的独立实验：同一幅景的两个版本同构叠放，分割位置是唯一状态，裁剪与把手都由它派生。舞台任意处可拖，不必瞄准把手——输入面宽容，是对比工具的基本礼貌。</p>
+  <h1>对比滑杆 · 同景换色与图片压缩实测</h1>
+  <p class="sub">按住画面任意处左右拖动。切到「图片压缩」，看看减小文件后，灯塔的栏杆和海面细纹还能留下多少。</p>
   <div class="grid">
     <section class="card" aria-label="控制与读数">
       <h2>控制</h2>
       <div class="row">
-        <span class="muted">初始位置</span>
+        <span class="muted">分割位置</span>
         <button class="act" type="button" data-pos="0.25">25%</button>
         <button class="act" type="button" data-pos="0.5">50%</button>
         <button class="act" type="button" data-pos="0.75">75%</button>
@@ -97,17 +120,39 @@ footer a{color:var(--accent)}
         <span class="muted">版本对</span>
         <button class="act" type="button" id="pairSnow" aria-pressed="true">晴日 / 雪后</button>
         <button class="act" type="button" id="pairNight" aria-pressed="false">昼 / 夜</button>
+        <button class="act" type="button" id="pairCompression" aria-pressed="false" aria-controls="compressionPanel">图片压缩</button>
       </div>
       <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPos">50%</b><span>分割位置 pos</span></div>
-        <div><b id="statPx">0px</b><span>把手像素位（派生）</span></div>
+        <div><b id="statPos">50%</b><span>左图占比</span></div>
+        <div><b id="statPx">0px</b><span>分割线距左边</span></div>
         <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
         <div><b id="statPair">晴日/雪后</b><span>当前版本对</span></div>
       </div>
-      <div class="feedback" id="feedback">把分割线拖到信号塔的位置对齐看：两版本的塔必须严丝合缝地接上——同景同构图，差异才只来自季节。点舞台最右侧，分割会直达（不滑行表演），对比工具求的是即时。</div>
+      <div class="feedback" id="feedback"></div>
     </section>
     <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
+      <h2 id="sceneTitle">山间信号塔</h2>
+      <div id="compressionPanel" hidden>
+        <div class="compression-options">
+          <div role="group" aria-label="输出格式" class="compression-options">
+            <button type="button" class="act" id="formatJpeg" aria-pressed="true">JPEG</button>
+            <button type="button" class="act" id="formatWebp" aria-pressed="false">WebP</button>
+          </div>
+          <button type="button" class="act" id="detailZoom" aria-pressed="false">放大 2 倍</button>
+        </div>
+        <div class="row">
+          <label for="qualityRange">编码质量</label>
+          <input id="qualityRange" type="range" min="1" max="100" step="1" value="24">
+          <span class="rval" id="qualityValue">24</span>
+        </div>
+        <dl class="bytes">
+          <div><dt>原图 PNG</dt><dd id="originalBytes">—</dd></div>
+          <div><dt id="outputLabel">输出 JPEG</dt><dd id="outputBytes">—</dd></div>
+          <div><dt>相对 PNG</dt><dd id="sizeChange">—</dd></div>
+        </dl>
+        <p id="encodeStatus" class="muted" role="status" aria-atomic="true"></p>
+        <button type="button" class="act" id="retryEncoding" hidden>重新编码</button>
+      </div>
       <div class="stage" id="compareStage" role="group" aria-label="对比舞台，按下任意处拖动分割线">
         <div class="layer" id="layerBottom"></div>
         <div class="layer" id="layerTop"></div>
@@ -115,12 +160,12 @@ footer a{color:var(--accent)}
         <span class="tag right" id="tagRight">晴日</span>
         <div class="handle" id="compareHandle" tabindex="0" role="slider" aria-label="对比分割位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="knob">↔</div></div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：把手可聚焦，←/→ 步进 1%，Shift+方向键 10%。</p>
+      <p class="muted" style="margin-top:10px">聚焦把手后用 ← / → 移动 1%，按住 Shift 移动 10%。Home 只看右图，End 只看左图。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
-    来源与授权：前后对比滑杆为设计评审与前端社区的通用技法，无单一上游组件；本实验由 UI-Vault 独立实现（同景双版本本地绘制、裁剪派生与双路输入口径均为自定），登记在 ui-vault 项目下，代码原创、无外部图片。状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    UI-Vault 原创示例。前后对比滑杆采用通用裁剪技法，任务取消思路参考 GoogleChromeLabs / Squoosh（Apache-2.0）。未引入其代码。图像在浏览器内绘制和处理，不上传、不保存。
   </footer>
 </main>
 <script>
@@ -146,9 +191,226 @@ function scene(kind){
     +(kind==='night'?'<circle cx="396" cy="96" r="4" fill="#ffd98a"/>':'')
     +'</svg>';
 }
+// 固定尺寸、构图和纹理。编码时只更换格式和质量，不重新抽样场景。
+const WIDTH=760,HEIGHT=360;
+function drawCape(ctx){
+  let seed=8742;
+  function random(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  function rect(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
+  function shape(color,path){ctx.fillStyle=color;ctx.fill(new Path2D(path));}
+  function line(color,width,x1,y1,x2,y2){
+    ctx.strokeStyle=color;ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  }
+  function wash(top,bottom,colors){
+    const gradient=ctx.createLinearGradient(0,top,0,bottom);
+    colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color));
+    rect(gradient,0,top,WIDTH,bottom-top);
+  }
+  const ink='#102e44',cream='#fff1c7',red='#ea493d';
+  // 暮色、落日、两层山脊。天空中的浅色带用来观察低质量下的色阶。
+  wash(0,211,['#146686','#77c4c4','#ffe4ac','#f58965']);
+  ctx.fillStyle='#fff5ba';ctx.beginPath();ctx.arc(215,146,65,0,2*Math.PI);ctx.fill();
+  for(let i=0;i<48;i++){
+    const x=random()*WIDTH,y=39+random()*143;
+    rect('rgba(255,242,213,.35)',x,y,12+random()*122,0.4+random()*1.8);
+  }
+  shape('#64788b','M0 127 L69 168 113 150 178 187 217 174 248 178 301 147 348 179 404 187 481 136 519 149 619 98 666 125 698 121 760 154 V218 H0 Z');
+  shape('#ffd5aa','M589 113 L619 98 665 125 632 114 626 120 614 108 600 123 603 112 Z');
+  shape('#345566','M0 160 Q62 163 138 190 T273 202 L363 180 469 185 546 145 583 168 706 141 760 130 V220 H0 Z');
+  for(let i=0;i<8;i++){
+    const x=290+random()*82,y=50+random()*58,s=4+random()*7;
+    line(ink,1.4,x-s,y-3,x,y);line(ink,1.4,x,y,x+s*.8,y-5);
+  }
+  // 碧色海面、渐宽的倒影及细小浪花。
+  wash(207,HEIGHT,['#4caca5','#197888','#0d4057']);
+  for(let i=0;i<2100;i++){
+    const x=random()*WIDTH,y=207+random()*153,z=(y-206)/154;
+    const glow=Math.abs(x-218)<random()*(64+72*z);
+    const color=glow?(i%4?'#ffe4a4':'#ff8458'):(i%3?'#96e3ce':'#0b344f');
+    ctx.globalAlpha=(glow ? .52 : .18)+random()*.33;
+    rect(color,x,y,1+random()*(8+24*z),.5+random()*1.65);
+  }
+  ctx.globalAlpha=1;
+  // 远处航船、索具和航标。
+  shape(cream,'M142 242 L156 203 V241 Z M159 241 V211 L170 241 Z');
+  shape(ink,'M138 244 H175 L169 249 H144 Z');line(ink,1,157,201,157,245);
+  // 近处的岬角。岩层与草叶给压缩器提供方向、频率不同的轮廓。
+  shape(ink,'M247 360 L284 328 323 321 331 304 382 282 397 240 455 219 528 228 599 261 681 250 760 197 V360 Z');
+  shape('#26605d','M300 360 L353 315 406 295 437 245 501 245 560 276 637 282 760 216 V360 Z');
+  for(let i=0;i<430;i++){
+    const x=305+random()*478,y=319+random()*65-58*Math.sin((x-305)/174);
+    line(i%3?'#082f44':'#398077',.6+random()*2,x,y,x-random()*34,y+10+random()*26);
+  }
+  // 灯塔的竖条、窗棂和白色栏杆是重点对比区域。
+  shape(cream,'M420 131 H462 L480 250 H402 Z');
+  shape(red,'M417 151 H465 L470 183 H412 Z M408 212 H474 L478 237 H404 Z');
+  shape('rgba(17,44,72,.34)','M447 132 H462 L480 250 H453 Z');
+  rect(ink,434,221,12,29);rect(cream,437,225,6,5);
+  [161,193].forEach(y=>{rect(ink,437,y,8,12);rect(cream,439,y+1,2,8);});
+  rect(ink,410,125,62,8);rect(cream,411,126,60,2);
+  rect(ink,422,92,38,33);rect('#ffd560',425,96,32,23);
+  rect('#fff9bd',431,100,20,14);
+  for(let x=428;x<=454;x+=6)line(ink,1.5,x,95,x,120);
+  shape(red,'M415 92 L441 74 467 92 Z');rect(ink,415,92,52,3);
+  line(ink,2,441,57,441,76);shape(red,'M442 57 L461 62 442 67 Z');
+  rect(ink,407,111,68,2);rect(cream,407,113,68,1);
+  for(let x=408;x<=474;x+=5){rect(ink,x,113,2,12);rect(cream,x,113,1,12);}
+  rect(cream,476,208,71,37);shape(red,'M468 208 L486 184 H535 L555 208 Z');
+  for(let x=482;x<=534;x+=12){
+    rect(ink,x,216,7,15);rect(cream,x+3,216,1,15);rect(cream,x,223,7,1);
+  }
+  for(let i=0;i<280;i++){
+    const x=357+random()*264,y=257+.002*(x-454)**2+random()*16;
+    line(i%4?'#df9a48':'#f5da68',.8,x,y,x+random()*7,y-3-random()*12);
+  }
+  // 印刷海报式小字和刻度，便于在两倍视图检查文字边缘。
+  ctx.fillStyle=cream;ctx.font='700 25px monospace';ctx.fillText('CAPE 08',540,310);
+  ctx.font='12px monospace';ctx.fillText('LIGHTHOUSE   /   07:42',541,331);
+  for(let i=0;i<=44;i++)rect(cream,542+i*3.5,277,1,i%4===0?8:3);
+}
+
+const panel=el('compressionPanel');
+const sourceCanvas=document.createElement('canvas'),resultCanvas=document.createElement('canvas');
+sourceCanvas.id='sourceCanvas';
+resultCanvas.id='resultCanvas';
+for(const canvas of [sourceCanvas,resultCanvas]){
+  canvas.width=WIDTH;canvas.height=HEIGHT;
+  canvas.setAttribute('aria-hidden','true');
+}
+const formats={'image/jpeg':'JPEG','image/webp':'WebP'};
+const bytes=n=>n.toLocaleString('zh-CN')+' B';
+let selectedFormat='image/jpeg',delayId=null,generation=0,originalBytes=0;
+function cancelEncoding(){
+  generation+=1;
+  clearTimeout(delayId);
+  delayId=null;
+  // 旧结果不与新设置同屏。原图固定，可在多次编码间复用 PNG 字节数。
+  resultCanvas.style.visibility='hidden';
+  for(const key of ['format','quality','originalBytes','outputBytes'])delete panel.dataset[key];
+  panel.dataset.state='idle';
+}
+function encode(type,quality){
+  return new Promise((resolve,reject)=>{
+    sourceCanvas.toBlob(blob=>{
+      // 部分浏览器遇到不支持的编码会悄悄输出 PNG。
+      if(!blob||!blob.size||blob.type!==type)reject(new Error('编码格式不可用'));
+      else resolve(blob);
+    },type,quality);
+  });
+}
+function publishResult(blob,quality,requested){
+  const actual=formats[blob.type],delta=blob.size-originalBytes;
+  const change=delta===0?'大小相同':(delta<0?'减少 ':'增加 ')+(Math.abs(delta)/originalBytes*100).toFixed(1)+'%';
+  const fallback=blob.type!==requested?'当前浏览器无法完成 WebP 编解码，已改用 JPEG。':'';
+  el('tagRight').textContent=actual;
+  el('statPair').textContent='原图/'+actual;
+  el('outputLabel').textContent='输出 '+actual;
+  el('originalBytes').textContent=bytes(originalBytes);
+  el('outputBytes').textContent=bytes(blob.size);
+  el('sizeChange').textContent=change;
+  el('encodeStatus').textContent=fallback+'左侧原图，右侧 '+actual+'（质量 '+quality+'）。相比 PNG '+change+'。';
+  resultCanvas.style.visibility='visible';
+  Object.assign(panel.dataset,{format:blob.type,quality,originalBytes,outputBytes:blob.size,state:'ready'});
+  render();
+}
+async function runEncoding(job,requested,quality){
+  let failure='无法绘制灯塔图。';
+  try{
+    if(!originalBytes){
+      const ctx=sourceCanvas.getContext('2d');
+      if(!ctx)throw new Error();
+      drawCape(ctx);
+      failure='浏览器无法生成 PNG 基准图。';
+      const png=await encode('image/png');
+      if(job!==generation)return;
+      originalBytes=png.size;
+      el('originalBytes').textContent=bytes(originalBytes);
+    }
+    if(typeof createImageBitmap!=='function'){
+      failure='当前浏览器不支持在内存中解码位图。';
+      throw new Error();
+    }
+    const candidates=requested==='image/webp'?[requested,'image/jpeg']:[requested];
+    for(const type of candidates){
+      let bitmap;
+      try{
+        failure='无法编码 '+formats[type]+' 图像。';
+        const output=await encode(type,quality/100);
+        if(job!==generation)return;
+        failure='无法解码 '+formats[type]+' 图像。';
+        // 直接从内存解码，不创建对象 URL，也不需要额外的 img-src 或同源权限。
+        bitmap=await createImageBitmap(output);
+        if(job!==generation)return;
+        if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT)throw new Error();
+        const ctx=resultCanvas.getContext('2d');
+        if(!ctx)throw new Error();
+        ctx.drawImage(bitmap,0,0);
+        publishResult(output,quality,requested);
+        return;
+      }catch(error){
+        if(job!==generation)return;
+        if(type!=='image/webp')throw error;
+      }finally{
+        bitmap?.close?.();
+      }
+    }
+  }catch{
+    if(job!==generation)return;
+    panel.dataset.state='error';
+    el('tagRight').textContent='无结果';
+    el('statPair').textContent='压缩失败';
+    el('encodeStatus').textContent=(requested==='image/webp'&&failure.includes('JPEG')?'WebP 不可用，尝试 JPEG 后仍失败。':'')+
+      failure+'请重试或切换格式，仍可查看另两组场景。';
+    el('retryEncoding').hidden=false;
+    render();
+  }
+}
+function queueEncoding(){
+  if(state.pair!=='compression')return;
+  cancelEncoding();
+  const job=generation,requested=selectedFormat,quality=Number(el('qualityRange').value);
+  el('qualityValue').textContent=quality;
+  el('outputLabel').textContent='输出 '+formats[requested];
+  el('originalBytes').textContent=originalBytes?bytes(originalBytes):'—';
+  el('outputBytes').textContent=el('sizeChange').textContent='—';
+  el('statPair').textContent='图片压缩';
+  el('tagRight').textContent='处理中';
+  if(document.activeElement===el('retryEncoding'))el('qualityRange').focus({preventScroll:true});
+  el('retryEncoding').hidden=true;
+  if(el('encodeStatus').textContent!=='正在生成对比图…')el('encodeStatus').textContent='正在生成对比图…';
+  panel.dataset.state='pending';
+  render();
+  delayId=setTimeout(()=>{
+    if(job!==generation)return;
+    delayId=null;
+    runEncoding(job,requested,quality);
+  },150);
+}
 function paintPair(){
-  if(state.pair==='snow'){bottomLayer.innerHTML=scene('day');topLayer.innerHTML=scene('snow');el('tagLeft').textContent='雪后';el('tagRight').textContent='晴日';el('statPair').textContent='晴日/雪后';}
-  else{bottomLayer.innerHTML=scene('day');topLayer.innerHTML=scene('night');el('tagLeft').textContent='夜';el('tagRight').textContent='昼';el('statPair').textContent='昼/夜';}
+  const isCompression=state.pair==='compression';
+  const isSnow=state.pair==='snow';
+  stage.classList.toggle('compression',isCompression);
+  panel.hidden=!isCompression;
+  el('sceneTitle').textContent=isCompression?'青岬灯塔 · 760 × 360 px':'山间信号塔';
+  if(isCompression){
+    topLayer.replaceChildren(sourceCanvas);
+    bottomLayer.replaceChildren(resultCanvas);
+    el('tagLeft').textContent='原图';
+    el('feedback').textContent='把分割线移到灯塔栏杆，再把质量从 10 调到 90。对照海面的反光、旗帜边缘和小字，看看多出的字节换来了什么。';
+    queueEncoding();
+    return;
+  }
+  cancelEncoding();
+  bottomLayer.innerHTML=scene('day');
+  topLayer.innerHTML=scene(state.pair);
+  el('tagLeft').textContent=isSnow?'雪后':'夜';
+  el('tagRight').textContent=isSnow?'晴日':'昼';
+  el('statPair').textContent=isSnow?'晴日/雪后':'昼/夜';
+  el('feedback').textContent='把分割线拖到山脊上的信号塔，观察塔身与山脊在两侧是否对齐。切换版本会保留当前分割位置。';
 }
 function render(){
   const W=stage.clientWidth||640;
@@ -159,57 +421,93 @@ function render(){
   handle.style.left=left+'px';
   handle.style.setProperty('--line-x',(split-left)+'px');
   handle.setAttribute('aria-valuenow',String(Math.round(state.dispPos*100)));
-  el('tagLeft').style.opacity=state.dispPos>0.14?'1':'0';
-  el('tagRight').style.opacity=state.dispPos<0.86?'1':'0';
+  el('tagLeft').style.opacity=split>el('tagLeft').offsetWidth+14?'1':'0';
+  el('tagRight').style.opacity=W-split>el('tagRight').offsetWidth+14?'1':'0';
   el('statPos').textContent=Math.round(state.dispPos*100)+'%';
   el('statPx').textContent=Math.round(state.dispPos*W)+'px';
   el('statDrag').textContent=String(state.dragCount);
 }
+let nextFrame=null;
 function stepFrame(){
+  nextFrame=null;
   state.dispPos=state.reduced?state.pos:state.dispPos+(state.pos-state.dispPos)*0.35;
   if(Math.abs(state.pos-state.dispPos)<0.001)state.dispPos=state.pos;
   render();
-  requestAnimationFrame(stepFrame);
+  if(state.dispPos!==state.pos)nextFrame=requestAnimationFrame(stepFrame);
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setPos(v,fromDrag){
   state.pos=clampNum(v,0,1);
-  if(!fromDrag)render();
+  if(!fromDrag||state.reduced){
+    if(nextFrame!==null)cancelAnimationFrame(nextFrame);
+    nextFrame=null;
+    state.dispPos=state.pos;
+    render();
+  }else if(nextFrame===null)nextFrame=requestAnimationFrame(stepFrame);
 }
 function announce(text){el('live').textContent=text;}
 function posFromEvent(e){
   const r=stage.getBoundingClientRect();
   return (e.clientX-r.left)/r.width;
 }
+let dragId=null;
 stage.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||dragId!==null)return;
+  dragId=e.pointerId;
   state.dragging=true;state.dragCount++;
   stage.setPointerCapture(e.pointerId);
-  setPos(posFromEvent(e),true);render();
+  setPos(posFromEvent(e),false);
 });
-stage.addEventListener('pointermove',e=>{if(state.dragging){setPos(posFromEvent(e),true);}});
-stage.addEventListener('pointerup',()=>{state.dragging=false;});
-stage.addEventListener('pointercancel',()=>{state.dragging=false;});
+stage.addEventListener('pointermove',e=>{if(e.pointerId===dragId)setPos(posFromEvent(e),true);});
+function endDrag(e){
+  if(e.pointerId!==dragId)return;
+  dragId=null;state.dragging=false;
+  if(e.type==='pointerup')setPos(posFromEvent(e),false);
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,endDrag);
 handle.addEventListener('keydown',e=>{
   const step=e.shiftKey?0.1:0.01;
-  if(e.key==='ArrowLeft'){e.preventDefault();setPos(state.pos-step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
-  else if(e.key==='ArrowRight'){e.preventDefault();setPos(state.pos+step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
+  const target={ArrowLeft:state.pos-step,ArrowRight:state.pos+step,ArrowUp:state.pos+step,ArrowDown:state.pos-step,Home:0,End:1};
+  if(!Object.hasOwn(target,e.key))return;
+  e.preventDefault();setPos(target[e.key],false);announce('分割位置 '+Math.round(state.pos*100)+'%');
 });
 document.querySelectorAll('[data-pos]').forEach(b=>b.addEventListener('click',()=>{setPos(Number(b.dataset.pos),false);announce('分割位置已设为 '+b.dataset.pos*100+'%');}));
 function setPair(p){
+  if(!['snow','night','compression'].includes(p)||p===state.pair)return;
   state.pair=p;
   el('pairSnow').setAttribute('aria-pressed',String(p==='snow'));
   el('pairNight').setAttribute('aria-pressed',String(p==='night'));
+  el('pairCompression').setAttribute('aria-pressed',String(p==='compression'));
   paintPair();render();
 }
 el('pairSnow').addEventListener('click',()=>setPair('snow'));
 el('pairNight').addEventListener('click',()=>setPair('night'));
-function setReduced(on){state.reduced=!!on;}
+el('pairCompression').addEventListener('click',()=>setPair('compression'));
+function selectFormat(type){
+  if(type===selectedFormat)return;
+  selectedFormat=type;
+  el('formatJpeg').setAttribute('aria-pressed',String(type==='image/jpeg'));
+  el('formatWebp').setAttribute('aria-pressed',String(type==='image/webp'));
+  queueEncoding();
+}
+el('formatJpeg').addEventListener('click',()=>selectFormat('image/jpeg'));
+el('formatWebp').addEventListener('click',()=>selectFormat('image/webp'));
+el('qualityRange').addEventListener('input',queueEncoding);
+el('detailZoom').addEventListener('click',()=>{
+  const enlarged=stage.classList.toggle('enlarged');
+  el('detailZoom').setAttribute('aria-pressed',String(enlarged));
+});
+el('retryEncoding').addEventListener('click',queueEncoding);
+window.addEventListener('pagehide',cancelEncoding);
+window.addEventListener('pageshow',e=>{if(e.persisted)queueEncoding();});
+function setReduced(on){state.reduced=!!on;if(state.reduced)setPos(state.pos,false);}
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 paintPair();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+if(typeof ResizeObserver==='function')new ResizeObserver(render).observe(stage);
+else window.addEventListener('resize',render);
 render();
-requestAnimationFrame(stepFrame);
 </script>
 </body>
 </html>

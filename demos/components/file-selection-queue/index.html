@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件选择与校验队列 · UI Vault</title>
 <style>
+/* TUNING · 沿用淡紫主题，--soft 表示已选文件。960px 以上并排显示两个独立流程。
+   脚本中的 receiptDelay 控制模拟回执等待时间，与本机预检无关。 */
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f1eef4,#1f2024);--surface:light-dark(#fdfaff,#26282e);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#584775,#c9b7e8);--on:light-dark(#fff,#12291d);--soft:light-dark(#ede7f3,#3e354e);--error:light-dark(#903b26,#ffb19c)}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,39px);line-height:1.2;margin:4px 0;letter-spacing:-.04em}h2{font-size:17px}header{margin-bottom:20px}.muted,small{color:var(--muted);font-size:13px}.panel{background:var(--surface);border-radius:10px;padding:clamp(14px,4vw,25px)}.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.push{margin-inline-start:auto}[hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}button,select,input:not([type=file]){min-height:44px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:5px 11px}button{cursor:pointer;font-size:13px;font-weight:650}button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -15,6 +17,67 @@ input::file-selector-button{min-height:44px;cursor:inherit;font:inherit;border:1
 button{
   --hover-fill:var(--soft);--press-fill:light-dark(#e1d7ed,#4d415f);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button.primary{--hover-fill:light-dark(#463562,#dbc9f7);--press-fill:light-dark(#392b52,#eadfff)}
+.workflows{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.panel{min-width:0}
+.panel h2{font-size:19px}
+.source{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.source p{margin-top:3px}
+#notice,#receive-status,#receive-count{overflow-wrap:anywhere}
+#receive-phase{font-size:13px;font-weight:650;color:var(--accent)}
+#receive:is([data-state=withdrawn],[data-state=declined]) :is(#receive-phase,#receive-status){color:var(--error)}
+.invitation{display:grid;gap:6px}
+#receive-count{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+#receive-toggle{border-color:transparent;color:var(--accent);min-width:56px}
+#receive-files{display:grid;gap:6px}
+#receive-files button{
+  display:grid;grid-template-columns:18px 48px minmax(0,1fr) auto;align-items:center;text-align:left;
+  gap:12px;padding:10px 12px;min-width:0;min-height:60px;--press-scale:1;
+}
+#receive-files button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+#receive-files button[aria-pressed=true]:enabled:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+#receive-files button:disabled{opacity:1;cursor:default}
+.checkmark{width:18px;height:18px;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px}
+[aria-pressed=true] .checkmark{background:var(--accent);border-color:var(--accent)}
+[aria-pressed=true] .checkmark::after{
+  content:"";width:6px;height:11px;border:solid var(--on);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(42deg)
+}
+.format{
+  position:relative;padding:12px 0 6px;border-radius:3px;text-align:center;font:650 12px/1.4 ui-monospace,monospace;
+  background:var(--ink);color:var(--surface);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);
+}
+.format::after{content:"";position:absolute;right:0;top:0;width:9px;height:9px;background:currentColor;opacity:.55}
+.format.json{background:#604785;color:#fff}
+.format.md{background:#385885;color:#fff}
+.format.svg{background:#196557;color:#fff}
+.format.css{background:#894c31;color:#fff}
+.file-detail{overflow-wrap:anywhere;font-size:14px}
+.file-detail small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+.file-stage{color:var(--muted);font-size:13px;font-weight:500}
+[aria-pressed=true] .file-stage{color:var(--accent);font-weight:650}
+#receive-status{font-size:14px}
+#receive-actions button{min-width:84px;font-size:14px}
+.simulation{border-top:1px solid var(--rule);padding-top:12px;display:grid;gap:8px}
+.simulation button{font-weight:550}
+.simulation .line{gap:8px}
+#receive-next{color:var(--accent);font-size:13px}
+@media (min-width:960px){
+  main{width:min(1050px,100% - 64px)}
+  .workflows{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px}
+}
+@media (max-width:420px){
+  #receive-files button{grid-template-columns:18px 40px minmax(0,1fr) auto;gap:7px;padding:8px}
+  .file-stage{font-size:12px}
+  .simulation button{padding-inline:8px}
+}
+@media (forced-colors:active){
+  .format{clip-path:none;border:1px solid}
+  .checkmark{border:1px solid ButtonText}
+  [aria-pressed=true] .checkmark{forced-color-adjust:none;background:Highlight;border-color:Highlight}
+  [aria-pressed=true] .checkmark::after{border-color:HighlightText}
+  #receive-files button[aria-pressed=true]{border:2px solid Highlight}
+  :focus-visible{outline:3px solid Highlight}
 }
 @media (hover: hover){
   button:not(:disabled):not([aria-disabled="true"]):hover{
@@ -36,15 +99,61 @@ button[aria-disabled=true]{opacity:.72;cursor:not-allowed;transition:opacity 220
 @media (prefers-reduced-motion: reduce){
   button{transform:none!important;transition:none!important}
 }
-</style></head><body><main><header><h1>文件选择与校验队列</h1><p class="muted">选择本地图像或加载示例文件，查看每个文件的预检结果。</p></header>
+</style></head><body><main><header><h1>文件选择与校验队列</h1><p class="muted">本机图像只做预检。接收邀请使用独立的虚构清单，两边都不会传输文件。</p></header>
 
+<div class="workflows">
 <section class="panel stack" aria-labelledby="panel-title">
- <h2 id="panel-title">准备入库的图像</h2>
- <div class="stack"><label for="file">添加 PNG 或 JPEG 文件</label><input id="file" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="bounds"><p class="muted" id="bounds">每张 2 MiB 以内，最多 12 条记录。本页只读取名称、大小和给定类型，不上传。</p></div>
+ <h2 id="panel-title">本机图像预检</h2>
+ <div class="stack"><label for="file">添加 PNG 或 JPEG 文件</label><input id="file" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="bounds"><p class="muted" id="bounds">每张 2 MiB 以内，最多 12 条记录。只检查文件名、大小、类型和修改时间，不读取内容。</p></div>
  <div><button id="demo" type="button">加载示例文件</button></div>
  <p id="notice" role="status" class="muted">队列为空。</p>
  <ul id="queue" aria-label="文件校验结果" hidden></ul>
 </section>
+<section class="panel stack" id="receive" data-state="pending" aria-labelledby="receive-title">
+ <div class="source">
+  <div><h2 id="receive-title">模拟接收邀请</h2><p class="muted">来自「设计组的平板」 · 4 份虚构文件</p></div>
+  <span id="receive-phase" tabindex="-1">待确认</span>
+ </div>
+ <div class="invitation">
+  <div class="line">
+   <span id="receive-count">已选 2 / 4 项 · 36 KiB</span>
+   <button type="button" class="push" id="receive-toggle" aria-controls="receive-files">全选</button>
+  </div>
+  <div id="receive-files" role="group" aria-label="选择要接收的文件">
+   <button type="button" data-file="颜色.json" data-kib="8" aria-pressed="true">
+    <span class="checkmark" aria-hidden="true"></span><span class="format json" aria-hidden="true">JSON</span>
+    <span class="file-detail">颜色.json<small>8 KiB</small></span><span class="file-stage" aria-hidden="true">已选</span>
+   </button>
+   <button type="button" data-file="组件说明.md" data-kib="12" aria-pressed="false">
+    <span class="checkmark" aria-hidden="true"></span><span class="format md" aria-hidden="true">MD</span>
+    <span class="file-detail">组件说明.md<small>12 KiB</small></span><span class="file-stage" aria-hidden="true">未选</span>
+   </button>
+   <button type="button" data-file="图标清单.svg" data-kib="28" aria-pressed="true">
+    <span class="checkmark" aria-hidden="true"></span><span class="format svg" aria-hidden="true">SVG</span>
+    <span class="file-detail">图标清单.svg<small>28 KiB</small></span><span class="file-stage" aria-hidden="true">已选</span>
+   </button>
+   <button type="button" data-file="暗色主题.css" data-kib="16" aria-pressed="false">
+    <span class="checkmark" aria-hidden="true"></span><span class="format css" aria-hidden="true">CSS</span>
+    <span class="file-detail">暗色主题.css<small>16 KiB</small></span><span class="file-stage" aria-hidden="true">未选</span>
+   </button>
+  </div>
+ </div>
+ <p id="receive-status" aria-live="polite" aria-atomic="true">可以只接收部分文件。拒绝将结束整份邀请。</p>
+ <div id="receive-actions" class="line">
+  <button id="receive-accept" type="button" class="primary" aria-describedby="receive-count">接收 2 项</button>
+  <button id="receive-decline" type="button">拒绝邀请</button>
+ </div>
+ <p id="receive-next" hidden></p>
+ <div class="simulation">
+  <p class="muted">模拟事件只影响这份邀请。没有设备连接或文件写入。</p>
+  <div class="line">
+   <button id="receive-withdraw" type="button">发送方撤回</button>
+   <button id="receive-complete" type="button" hidden>立即模拟完成</button>
+   <button id="receive-reset" type="button" class="push">重置邀请</button>
+  </div>
+ </div>
+</section>
+</div>
 </main><script>
 
 const get=id=>document.getElementById(id);
@@ -52,8 +161,8 @@ const file=get('file'),queue=get('queue'),notice=get('notice');
 const records=[];let next=1;
 const mime={'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg'};
 function classify(entry){
- const allowed=mime[entry.name.toLowerCase().split('.').at(-1)];
- if(!entry.name.includes('.')||!allowed||(entry.type&&allowed!==entry.type))return '仅支持 PNG、JPEG';
+ const ext=entry.name.toLowerCase().split('.').at(-1);
+ if(!entry.name.includes('.')||!Object.hasOwn(mime,ext)||(entry.type&&mime[ext]!==entry.type))return '仅支持 PNG、JPEG';
  if(!entry.size)return '文件为空';
  if(entry.size>2*1024*1024)return '大于 2 MiB';
  return '';
@@ -94,4 +203,119 @@ queue.addEventListener('click',event=>{
  (queue.querySelectorAll('button')[Math.min(index,records.length-1)]||file).focus();
 });
 
+// 邀请只使用本区的四条虚构元数据，与上方 FileList 和 records 完全分开。
+const receive=get('receive'),phaseLabel=get('receive-phase'),summary=get('receive-status');
+const choices=[...get('receive-files').querySelectorAll('button[data-file]')];
+const toggle=get('receive-toggle'),accept=get('receive-accept'),decline=get('receive-decline');
+const withdraw=get('receive-withdraw'),complete=get('receive-complete'),reset=get('receive-reset');
+const initialChoice=choices.filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.file);
+const receiptDelay=6000;
+let chosen=new Set(initialChoice),phase='pending',pendingReceipt=null;
+
+function renderInvitation(){
+ const pending=phase==='pending',waiting=phase==='receiving',received=phase==='received';
+ const count=chosen.size,total=choices.length;
+ const label={pending:'待确认',receiving:'等待回执',received:'模拟完成',declined:'已拒绝',withdrawn:'发送方已撤回'};
+ receive.dataset.state=phase;
+ phaseLabel.textContent=label[phase];
+ let size=0;
+ for(const button of choices){
+  const included=chosen.has(button.dataset.file);
+  if(included)size+=Number(button.dataset.kib);
+  const stage=button.querySelector('.file-stage');
+  button.setAttribute('aria-pressed',String(included));
+  button.disabled=!pending;
+  stage.setAttribute('aria-hidden',String(pending));
+  if(pending)stage.textContent=included?'已选':'未选';
+  else if(waiting)stage.textContent=included?'等回执':'已跳过';
+  else if(received)stage.textContent=included?'已接收':'已跳过';
+  else stage.textContent='未接收';
+ }
+ const scope=received?'模拟接收':pending?'已选':waiting?'待接收':'接收';
+ get('receive-count').textContent=scope+' '+count+' / '+total+' 项 · '+size+' KiB';
+ toggle.textContent=count===total?'清空':'全选';
+ toggle.disabled=!pending;
+ accept.disabled=!pending||!count;
+ accept.textContent='接收 '+count+' 项';
+ decline.disabled=!pending;
+ get('receive-actions').hidden=!pending&&!waiting;
+ withdraw.disabled=!pending&&!waiting;
+ complete.hidden=!waiting;
+ complete.disabled=!waiting;
+ const nextHint=get('receive-next');
+ nextHint.hidden=!received;
+ const sameSubset=count===initialChoice.length&&initialChoice.every(name=>chosen.has(name));
+ nextHint.textContent=received&&sameSubset
+  ?'可在独立示例「任务进度与失败重试」中选「部分接收」，用同一组示例文件练习重试。'
+  :'此模拟已结束，不会向其他页面发送文件或结果。';
+ const message={
+  pending:count?'可以只接收部分文件。拒绝将结束整份邀请。':'请至少选一项才能接收。也可以拒绝整份邀请。',
+  receiving:'正在模拟接收 '+count+' 项，约 '+receiptDelay/1000+' 秒后完成。此时仍可撤回。',
+  received:'已模拟接收 '+count+' 项，跳过 '+(total-count)+' 项。没有保存实际文件。',
+  declined:'已拒绝整份邀请。未接收文件，也不会生成任务。',
+  withdrawn:'发送方已撤回邀请。未接收文件，后续回执已失效。'
+ };
+ if(summary.textContent!==message[phase])summary.textContent=message[phase];
+}
+
+// 每轮都有独立的回执函数。即使旧定时任务已经排队，也无法完成新一轮。
+function invalidateReceipt(){
+ if(!pendingReceipt)return;
+ const old=pendingReceipt;
+ pendingReceipt=null;
+ clearTimeout(old.timer);
+ complete.removeEventListener('click',old.finish);
+}
+function closeInvitation(result){
+ const restore=receive.contains(document.activeElement)&&document.activeElement!==reset;
+ invalidateReceipt();
+ phase=result;
+ if(result!=='received')chosen.clear();
+ renderInvitation();
+ if(restore)phaseLabel.focus();
+}
+function acceptInvitation(){
+ if(phase!=='pending'||!chosen.size)return;
+ const request={names:new Set(chosen)};
+ request.finish=()=>{
+  if(pendingReceipt!==request||phase!=='receiving')return;
+  chosen=request.names;
+  closeInvitation('received');
+ };
+ pendingReceipt=request;
+ phase='receiving';
+ request.timer=setTimeout(request.finish,receiptDelay);
+ complete.addEventListener('click',request.finish);
+ renderInvitation();
+ phaseLabel.focus();
+}
+for(const button of choices){
+ button.addEventListener('click',()=>{
+  if(phase!=='pending')return;
+  const name=button.dataset.file;
+  if(chosen.has(name))chosen.delete(name);
+  else chosen.add(name);
+  renderInvitation();
+ });
+}
+toggle.addEventListener('click',()=>{
+ if(phase!=='pending')return;
+ chosen=chosen.size===choices.length?new Set():new Set(choices.map(button=>button.dataset.file));
+ renderInvitation();
+});
+accept.addEventListener('click',acceptInvitation);
+decline.addEventListener('click',()=>{
+ if(phase==='pending')closeInvitation('declined');
+});
+withdraw.addEventListener('click',()=>{
+ if(phase==='pending'||phase==='receiving')closeInvitation('withdrawn');
+});
+reset.addEventListener('click',()=>{
+ invalidateReceipt();
+ chosen=new Set(initialChoice);
+ phase='pending';
+ renderInvitation();
+ choices[0].focus();
+});
+renderInvitation();
 </script></body></html>

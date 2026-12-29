@@ -1,6 +1,6 @@
 import {useMemo,type KeyboardEvent} from 'react';
 import type {Asset,Choose,Labels} from '../workbench-types.js';
-import {relatedNavigationAssets} from '../core/component-families.js';
+import {companionIdOf,relatedNavigationAssets} from '../core/component-families.js';
 
 // 方向键只移动焦点，让浏览者可以先读完名称与分类，再用原生按钮确认切换。
 function moveFocus(event:KeyboardEvent<HTMLDivElement>){
@@ -19,12 +19,13 @@ export function RelatedComponents({asset,assets,labels,onSelect}:{
 }){
   const items=useMemo(()=>relatedNavigationAssets(asset,assets),[asset,assets]);
   if(!items.length)return null;
+  const companionId=companionIdOf(asset);
   return <nav className="related-components" aria-labelledby="related-title">
     <h2 id="related-title">相关组件</h2>
     <div className="related-items" onKeyDown={moveFocus}>
       {items.map(item=><button key={item.id} type="button" title={item.title} onClick={()=>onSelect(item.id)}>
         <span>{item.title}</span>
-        <small>{labels[item.type]||item.type}</small>
+        <small>{item.id===companionId?'配套案例 · ':''}{labels[item.type]||item.type}</small>
       </button>)}
     </div>
   </nav>;

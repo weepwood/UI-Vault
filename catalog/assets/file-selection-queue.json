@@ -1,8 +1,8 @@
 {
   "id": "file-selection-queue",
   "title": "文件选择与校验队列",
-  "subtitle": "选择之后先预检，不把文件选择当成上传成功",
-  "description": "把「选文件」与「上传成功」分开的预检队列：原生入口接受 PNG 与 JPEG，单张上限二兆、队列最多十二条，每条独立给出接受或拒绝结论，拒绝须写清类型、大小或重复等原因，接受项不受牵连，条目可键盘删除。",
+  "subtitle": "本机图像逐项预检，模拟邀请可部分接收、拒绝或撤回",
+  "description": "本机文件选择器按类型、大小和重复情况预检 PNG、JPEG，每张上限 2 MiB，最多记录 12 项。另有四份虚构文件供练习选择性接收。空选时禁用接收，拒绝结束整份邀请，发送方在确认前或等待回执时都能撤回。两个流程互相独立，均不读取内容或传输文件。",
   "type": "component",
   "source": "local",
   "tags": [
@@ -26,8 +26,9 @@
   "designGuidePath": "demos/components/file-selection-queue/DESIGN.md",
   "sourceUrl": "https://design-system.service.gov.uk/components/file-upload/",
   "reuseNotes": [
-    "保留原生文件入口和支持类型说明。",
-    "每个拒绝项写清原因，成功项不受影响。",
-    "客户端类型和大小检查只提供反馈，不替代服务端校验。"
+    "保留原生文件入口、格式与大小说明。逐项报告失败原因，删除后恢复焦点。客户端预检只提供反馈，生产环境仍需服务端验证。",
+    "模拟邀请与本机队列分开。接收时固定所选文件，拒绝或撤回都不产生结果。每轮回执只对当前邀请有效，重置后旧回执失效。",
+    "默认选择颜色.json 和图标清单.svg。在 job-recovery-panel 独立选择「部分接收」可继续练习重试，两页不传递状态。",
+    "接收决策参考 LocalSend（Apache-2.0）的 https://github.com/localsend/localsend/blob/0ec50e5829e8cdb3e8b53379b25edccbdb42f47d/app/lib/pages/receive_page.dart#L340 。本例独立实现，不含上游代码、网络协议或设备连接。"
   ]
 }
